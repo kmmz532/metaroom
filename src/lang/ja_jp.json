@@ -11,5 +11,13 @@
   "metaroom.menu.back": "戻る",
   "metaroom.menu.close": "閉じる",
   "metaroom.menu.previous": "前のページ",
-  "metaroom.menu.next": "次のページ"
+  "metaroom.menu.next": "次のページ",
+  "metaroom.settings.title": "設定",
+  "metaroom.settings.sections": "設定の項目",
+  "metaroom.keys.waiting": "キーを押す…",
+  "metaroom.keys.unbindable": "このキーは割り当てられません（英数字・Ctrl・Shift・Alt・Space）",
+  "metaroom.keys.swapped": "「{label}」を {key} に入れ替えました",
+  "metaroom.keys.other": "その他",
+  "metaroom.keys.change": "{label}のキーを変更",
+  "metaroom.keys.reset": "初期設定に戻す"
 }

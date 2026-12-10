@@ -139,3 +139,5 @@ setup(context) {
 | `dispatchKeyAction(e, bindings, actions, allow)` | 押されたキーに割り当てた操作を実行する |
 | `createJoystick(base, knob)` | タッチ用のバーチャルスティック。`vector` に -1〜1 の傾きを保持する |
 | `createPinchZoom(element, onZoom)` | 2本指のピンチで拡大率の変化を通知する |
+| `createSettings({sections, openDialog, onDialogClose, t})` | 左のサイドバーで節を選ぶ設定画面を作る。節は `items`（toggle・range・select・button）か `build(context)` で中身を定義する |
+| `buildKeyBindingEditor({keyBindings, defaults, groups, labels, …})` | キー設定の編集画面を作る |

@@ -11,5 +11,13 @@
   "metaroom.menu.back": "Back",
   "metaroom.menu.close": "Close",
   "metaroom.menu.previous": "Previous page",
-  "metaroom.menu.next": "Next page"
+  "metaroom.menu.next": "Next page",
+  "metaroom.settings.title": "Settings",
+  "metaroom.settings.sections": "Setting sections",
+  "metaroom.keys.waiting": "Press a key…",
+  "metaroom.keys.unbindable": "This key cannot be assigned (letters, digits, Ctrl, Shift, Alt, Space)",
+  "metaroom.keys.swapped": "Swapped \"{label}\" to {key}",
+  "metaroom.keys.other": "Other",
+  "metaroom.keys.change": "Change key for {label}",
+  "metaroom.keys.reset": "Reset to defaults"
 }
