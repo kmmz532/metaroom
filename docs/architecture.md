@@ -105,7 +105,7 @@ createMetaroom({ container, world, plugins: [furniture(), monitor({ sites })] })
 | `emotes` | エモート（手を振るなど） |
 | `doors` | 開け閉めできるドアと、ドアを通って隣の部屋へ移る動き |
 
-プラグインは metaroom リポジトリの `plugins/` に置き、`metaroom/plugins/<名前>` で読み込めるようにする。ほかのプラグインに依存せず単独で使えるものは、利用が増えた時点で別パッケージ（`@metaroom/plugin-<名前>`）に分ける。
+プラグインは metaroom リポジトリの `src/plugins/` に置き、`metaroom/plugins/<名前>` で読み込めるようにする。ほかのプラグインに依存せず単独で使えるものは、利用が増えた時点で別パッケージ（`@metaroom/plugin-<名前>`）に分ける。
 
 PCの組み立てなど、部室に固有の仕掛けは clubroom-walkthrough 側のプラグインとして残す。
 

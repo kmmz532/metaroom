@@ -5,10 +5,12 @@
   "type": "module",
   "exports": {
     ".": "./src/index.js",
-    "./plugins/*": "./plugins/*/index.js",
+    "./plugins/*": "./src/plugins/*/index.js",
     "./*": "./src/*"
   },
-  "files": ["src", "plugins"],
+  "files": [
+    "src"
+  ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "lint": "biome lint .",
@@ -19,5 +21,9 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kmmz532/metaroom.git"
   }
 }
