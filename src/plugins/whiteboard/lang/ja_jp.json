@@ -1,0 +1,16 @@
+{
+  "whiteboard.saveFailed": "ホワイトボードの保存に失敗しました",
+  "whiteboard.canvas": "ホワイトボードの描画領域",
+  "whiteboard.color": "ペンの色",
+  "whiteboard.size": "ペンの太さ",
+  "whiteboard.thin": "細",
+  "whiteboard.medium": "中",
+  "whiteboard.thick": "太",
+  "whiteboard.extraThick": "極太",
+  "whiteboard.eraser": "消しゴム",
+  "whiteboard.pen": "ペンに戻す",
+  "whiteboard.undo": "元に戻す",
+  "whiteboard.clear": "全消去",
+  "whiteboard.reset": "初期状態",
+  "whiteboard.title": "ホワイトボード"
+}

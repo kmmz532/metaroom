@@ -1,0 +1,16 @@
+{
+  "whiteboard.saveFailed": "Failed to save the whiteboard",
+  "whiteboard.canvas": "Whiteboard drawing area",
+  "whiteboard.color": "Pen color",
+  "whiteboard.size": "Pen size",
+  "whiteboard.thin": "Thin",
+  "whiteboard.medium": "Medium",
+  "whiteboard.thick": "Thick",
+  "whiteboard.extraThick": "Extra thick",
+  "whiteboard.eraser": "Eraser",
+  "whiteboard.pen": "Back to pen",
+  "whiteboard.undo": "Undo",
+  "whiteboard.clear": "Clear",
+  "whiteboard.reset": "Reset",
+  "whiteboard.title": "Whiteboard"
+}
