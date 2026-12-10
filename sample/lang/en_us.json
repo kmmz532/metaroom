@@ -20,7 +20,6 @@
   "sample.mp.joined": "{name} joined",
   "sample.mp.left": "{name} left",
   "sample.mp.copied": "Invite link copied",
-  "sample.mp.chatOffline": "Not connected to a room, so the message was not sent",
   "sample.mp.status.preparing": "Preparing",
   "sample.mp.status.hosting": "Waiting for others with code {code}",
   "sample.mp.status.joining": "Connecting to the room",
@@ -74,5 +73,12 @@
   "sample.keys.jump": "Jump",
   "sample.keys.sneak": "Crouch",
   "sample.keys.sprint": "Run",
-  "sample.keys.interact": "Interact"
+  "sample.keys.interact": "Interact",
+  "sample.settings.sensitivity": "Look sensitivity",
+  "sample.settings.invertY": "Invert look Y",
+  "sample.settings.touchUi": "Touch controls",
+  "sample.settings.touchUi.auto": "Auto",
+  "sample.settings.touchUi.on": "Always",
+  "sample.settings.touchUi.off": "Hidden",
+  "sample.bar.photo": "Photo"
 }

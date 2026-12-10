@@ -138,6 +138,7 @@ export function setupMultiplayer({ scene, player, host, t, showToast, elements, 
   const pool = new AvatarPool();
   let mine = null; // { root, hash, bytes } | null（標準のアバター）
   let encoding = null;
+  let tried = null;
   const store = new Map(); // ホストが中継するアバター: ハッシュ → bytes
   const jobs = new Map(); // 送信中の転送: <接続先>|<ID>|<ハッシュ> → job
   const receiver = createChunkReceiver({ maxTotal: MAX_AVATAR * 2 });
@@ -147,8 +148,9 @@ export function setupMultiplayer({ scene, player, host, t, showToast, elements, 
       mine = null;
       return;
     }
-    if (mine?.root === root || encoding === root) return;
-    encoding = root;
+    // 変換は重いため、部屋に入っている間だけ、アバターごとに1回だけ行う（失敗しても繰り返さない）
+    if (mine?.root === root || encoding === root || tried === root || !session.anyOpen()) return;
+    encoding = tried = root;
     try {
       const scene = { annotate: avatar.annotateShared, partTargets: avatar.partTargets, clothTargets: avatar.clothVariantTargets };
       const { bytes, hash } = await encodeAvatar(root, 'medium', () => {}, null, scene);
@@ -285,9 +287,10 @@ export function setupMultiplayer({ scene, player, host, t, showToast, elements, 
   // chat プラグインの入力欄で送信した発言は、フック chat:send で届く
   host.hooks.on('chat:send', (text) => {
     const sent = relay.sendChat(text);
-    if (sent.error === 'offline') return chat.overlay.show({ text: t('sample.mp.chatOffline'), kind: 'system' });
     if (sent.error) return;
+    // 部屋に入っていなくても、自分の画面には表示する
     chat.overlay.show({ name: t('sample.mp.self'), text: sent.text, kind: 'self' });
+    chat.bubbles.show('self', sent.text, (target) => target.copy(player.position).setY(player.position.y + (avatar.height || 1.6) + 0.3));
   });
 
   // ---- 受信 ----

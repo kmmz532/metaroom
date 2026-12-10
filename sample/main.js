@@ -1,4 +1,6 @@
 // metaroom のサンプルの部屋。metaroom の部品だけで、歩ける部屋とプラグインを組み立てる
+import 'metaroom/ui/style.css';
+import './style.css';
 import {
   buildKeyBindingEditor,
   createDialog,
@@ -44,6 +46,7 @@ import {
 import chat, { lang as chatLang } from 'metaroom/plugins/chat';
 import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
 import { setupMultiplayer } from './multiplayer.js';
+import { createLookInput, createTouchUi } from 'metaroom/input/look.js';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 
 // ---- 言語 ----
@@ -54,7 +57,8 @@ for (const table of [coreLang, { ja_jp, en_us }, lampLang, chatLang, emoteLang])
 document.documentElement.lang = translator.locale === 'en_us' ? 'en' : 'ja';
 const helpText = document.getElementById('help');
 helpText.textContent = t('sample.help');
-document.getElementById('btn-help').addEventListener('click', () => helpText.classList.toggle('hidden'));
+const helpCard = document.getElementById('help-card');
+document.getElementById('btn-help').addEventListener('click', () => helpCard.classList.toggle('hidden'));
 // 上部のバーは、マウスを画面の上端へ寄せている間だけ出す
 const topBar = document.getElementById('top-bar');
 addEventListener('pointermove', (e) => {
@@ -68,7 +72,7 @@ for (const element of document.querySelectorAll('[data-t-placeholder]')) element
 // ---- 描画 ----
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-document.body.prepend(renderer.domElement);
+document.getElementById('canvas-container').append(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1f2937);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 100);
@@ -124,7 +128,7 @@ player.position.set(0, 0, 2);
 scene.add(player);
 
 // ---- アバター（metaroom の createAvatarLoader。VRM・GLB・FBX・MMD・ZIP・unitypackage・フォルダを読み込める） ----
-const avatarName = document.getElementById('avatar-name');
+const avatarName = document.getElementById('avatar-name-label');
 const resetAvatar = document.getElementById('btn-reset-avatar');
 const clothButton = document.getElementById('btn-cloth');
 const avatar = createAvatarLoader({
@@ -151,7 +155,7 @@ bindFileDrop({ overlay: document.getElementById('drop-overlay'), onFiles: (files
 void avatar.restore();
 
 // ---- UI とプラグイン ----
-const showToast = createToast(document.getElementById('toast'));
+const showToast = createToast(document.getElementById('toast-box'));
 const host = createPluginHost({ t });
 const { hooks } = host;
 const dialog = createDialog({ t, hooks });
@@ -277,7 +281,7 @@ const keyBindings = createKeyBindings({
 });
 const { bindings } = keyBindings;
 const keyboard = createKeyboardInput({ bindings, canPress: () => !dialog.isDialogOpen() && !roomDialog.open && !chatUi.overlay.isOpen() });
-const joystick = createJoystick(document.getElementById('joystick'), document.getElementById('joystick-knob'));
+const joystick = createJoystick(document.getElementById('joystick-base'), document.getElementById('joystick-knob'));
 
 // ---- 視点（V で 1人称 → 2人称 → 3人称。ドラッグで回し、ホイールでズーム） ----
 const viewCamera = createViewCamera({ camera, actor: player, ceiling: CEILING });
@@ -286,18 +290,16 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   viewCamera.updateFov();
 });
-let dragging = null;
-renderer.domElement.addEventListener('pointerdown', (e) => {
-  dragging = { x: e.clientX, y: e.clientY };
-  renderer.domElement.setPointerCapture(e.pointerId);
+// 視点の操作（クリックでポインターロック。タッチや対応しない端末ではドラッグ）
+const look = createLookInput({
+  canvas: renderer.domElement,
+  rotate: (dx, dy) => {
+    viewCamera.setYaw(viewCamera.state.yaw - dx);
+    viewCamera.setPitch(viewCamera.state.pitch + dy);
+  },
+  blocked: () => menu.state.open || dialog.isDialogOpen() || roomDialog.open || chatUi.overlay.isOpen()
 });
-renderer.domElement.addEventListener('pointermove', (e) => {
-  if (!dragging) return;
-  viewCamera.setYaw(viewCamera.state.yaw - (e.clientX - dragging.x) * 0.005);
-  viewCamera.setPitch(viewCamera.state.pitch + (e.clientY - dragging.y) * 0.005);
-  dragging = { x: e.clientX, y: e.clientY };
-});
-for (const type of ['pointerup', 'pointercancel']) renderer.domElement.addEventListener(type, () => (dragging = null));
+const touchUi = createTouchUi();
 renderer.domElement.addEventListener('wheel', (e) => viewCamera.zoom(Math.exp(e.deltaY * 0.0012)), { passive: true });
 // 1人称では腕だけを表示する（設定で切り替え）
 const renderArms = createFirstPersonArms(avatar);
@@ -403,6 +405,24 @@ const settings = createSettings({
           label: t('sample.settings.hands'),
           value: () => showArms,
           set: (on) => savePref('sample:first-person-hands', (showArms = on))
+        },
+        {
+          type: 'range',
+          label: t('sample.settings.sensitivity'),
+          min: 0.2,
+          max: 3,
+          step: 0.1,
+          value: () => look.state.sensitivity,
+          set: (v) => look.setSensitivity(v),
+          format: (v) => `×${v.toFixed(1)}`
+        },
+        { type: 'toggle', label: t('sample.settings.invertY'), value: () => look.state.invertY, set: () => look.toggleInvertY() },
+        {
+          type: 'select',
+          label: t('sample.settings.touchUi'),
+          options: { auto: t('sample.settings.touchUi.auto'), on: t('sample.settings.touchUi.on'), off: t('sample.settings.touchUi.off') },
+          value: () => touchUi.state.mode,
+          set: (mode) => touchUi.setMode(mode)
         }
       ]
     },
@@ -505,6 +525,14 @@ const menu = createRadialMenu({
   t
 });
 addEventListener('pointermove', (e) => menu.state.open && menu.moveCursor(e));
+// 右下のバー（メニュー・写真・視点）。視点のボタンには現在の視点を出す
+const viewButton = document.getElementById('btn-view');
+const showView = () => (viewButton.textContent = `${t('sample.menu.view')}：${t('sample.view.' + viewCamera.state.mode)}`);
+document.getElementById('btn-action-menu').addEventListener('click', () => menu.toggle());
+document.getElementById('btn-photo').addEventListener('click', () => photo.toggle());
+viewButton.addEventListener('click', () => viewCamera.cycle());
+let shownView = viewCamera.state.mode;
+showView();
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('input, textarea') || dialog.isDialogOpen() || e.repeat) return;
   if (roomDialog.open || chatUi.overlay.isOpen()) return;
@@ -574,6 +602,7 @@ renderer.setAnimationLoop(() => {
   const crouchDrop = avatar.root ? Math.min(0, avatar.root.position.y) : 0;
   const eyeY = THREE.MathUtils.lerp(avatar.height * 0.9 + crouchDrop, 0.26, proneAmt);
   eye.set(player.position.x + photo.state.shift.x, player.position.y + eyeY + photo.state.lift, player.position.z + photo.state.shift.z);
+  if (shownView !== viewCamera.state.mode) showView((shownView = viewCamera.state.mode));
   viewCamera.update({
     head: eye,
     baseY: player.position.y + photo.state.lift,

@@ -49,5 +49,5 @@ test('sending chat reports offline and empty text', () => {
     myName: () => ''
   });
   assert.deepEqual(relay.sendChat('  '), { error: 'empty' });
-  assert.deepEqual(relay.sendChat('a'), { error: 'offline' });
+  assert.equal(relay.sendChat('a').offline, true);
 });

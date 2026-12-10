@@ -12,6 +12,8 @@ export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   base: './',
   resolve: {
+    // 隣のリポジトリから読み込むときも、three などは1つにまとめる
+    dedupe: ['three', '@pixiv/three-vrm', 'fflate'],
     alias: [
       { find: /^metaroom$/, replacement: src + 'index.js' },
       { find: /^metaroom\/plugins\/([^/]+)$/, replacement: src + 'plugins/$1/index.js' },

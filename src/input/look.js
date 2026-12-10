@@ -1,0 +1,175 @@
+// 視点の操作。マウスでクリックするとポインターロックし、タッチや対応しない端末ではドラッグで視点を動かす。
+// 感度と上下反転は設定として保存する（look-sensitivity・invert-look-y）
+//
+//   const look = createLookInput({ canvas, rotate(dx, dy), blocked(), isPinching(), onClick(e), onAltClick(e), onLockChange(locked) })
+//     rotate(dx, dy): 視点を回す量（ラジアン。dx は左右、dy は上下）
+//     blocked(): 視点を動かさない間（メニューやダイアログを開いている間）は true
+//     onClick(e): 動かさずにクリックしたとき（マウスのみ）
+//   look.state: { sensitivity, invertY } / look.setSensitivity(v) / look.toggleInvertY() / look.requestLock() / look.cancel()
+import { loadPref, savePref } from '../prefs.js';
+
+const SENSITIVITY_LOCKED = 0.003; // ポインターロック中（1 px あたりのラジアン）
+const SENSITIVITY_DRAG = 0.0055; // ドラッグ・タッチ操作中
+const CLICK_DISTANCE = 5;
+
+export function createLookInput({
+  canvas,
+  rotate,
+  blocked = () => false,
+  isPinching = () => false,
+  onClick = () => {},
+  onAltClick = null,
+  onLockChange = () => {}
+}) {
+  const state = {
+    sensitivity: loadPref('look-sensitivity', 1, (v) => v >= 0.2 && v <= 3),
+    invertY: loadPref('invert-look-y', false)
+  };
+  // iPad などはポインターロックが使いにくいため、ドラッグで動かす
+  const prefersDrag = navigator.maxTouchPoints > 1 && /iPad|Mac/i.test(navigator.platform);
+  let pointer = null;
+  let last = { x: 0, y: 0 };
+  let down = { x: 0, y: 0 };
+  let cursorHidden = false;
+  const turn = (dx, dy, base) => {
+    const scale = base * state.sensitivity;
+    rotate(dx * scale, (state.invertY ? -dy : dy) * scale);
+  };
+  function hideCursor(hidden) {
+    cursorHidden = hidden;
+    document.body.classList.toggle('look-cursor-hidden', hidden);
+  }
+  async function requestLock() {
+    if (prefersDrag || !canvas.requestPointerLock) return hideCursor(true);
+    try {
+      await canvas.requestPointerLock();
+    } catch {
+      hideCursor(true);
+    }
+  }
+  const locked = () => document.pointerLockElement === canvas;
+  document.addEventListener('pointerlockerror', () => hideCursor(true));
+  canvas.addEventListener('pointerdown', (e) => {
+    if (blocked() || pointer !== null || e.button !== 0) return;
+    pointer = e.pointerId;
+    last = { x: e.clientX, y: e.clientY };
+    down = { ...last };
+    if (!locked()) canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== pointer) return;
+    pointer = null;
+    if (blocked()) return;
+    if (onAltClick && e.altKey) return onAltClick(e);
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_DISTANCE) return;
+    if (!locked()) void requestLock();
+    onClick(e);
+  });
+  document.addEventListener('pointerlockchange', () => {
+    if (locked() && blocked()) document.exitPointerLock();
+    pointer = null;
+    hideCursor(false);
+    onLockChange(locked() && !blocked());
+  });
+  addEventListener('pointermove', (e) => {
+    if (blocked()) {
+      pointer = null;
+      if (cursorHidden) hideCursor(false);
+      return;
+    }
+    if (locked() && e.pointerType === 'mouse') return turn(e.movementX, e.movementY, SENSITIVITY_LOCKED);
+    if (pointer !== e.pointerId || isPinching()) return;
+    if (e.pointerType === 'mouse' && prefersDrag) hideCursor(true);
+    turn(e.clientX - last.x, e.clientY - last.y, SENSITIVITY_DRAG);
+    last = { x: e.clientX, y: e.clientY };
+  });
+  for (const type of ['pointercancel', 'lostpointercapture'])
+    canvas.addEventListener(type, (e) => {
+      if (e.pointerId === pointer) pointer = null;
+    });
+  addEventListener('blur', () => {
+    pointer = null;
+    hideCursor(false);
+  });
+  return {
+    state,
+    locked,
+    prefersDrag,
+    requestLock,
+    hideCursor,
+    // ピンチの終わりなど、ドラッグをやめさせるとき
+    cancel: () => (pointer = null),
+    setSensitivity(value) {
+      state.sensitivity = value;
+      savePref('look-sensitivity', value);
+    },
+    toggleInvertY() {
+      state.invertY = !state.invertY;
+      savePref('invert-look-y', state.invertY);
+    }
+  };
+}
+
+// タッチ用の操作（スティックなど）は、最後に使った入力がタッチのときだけ出す（body に touch-ui クラスを付ける）。
+// 設定で常に表示（on）・表示しない（off）にも固定できる（touch-ui）
+export const TOUCH_UI_MODES = ['auto', 'on', 'off'];
+export function createTouchUi() {
+  const hasTouch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
+  document.body.classList.toggle('has-touch', hasTouch);
+  const state = { mode: loadPref('touch-ui', 'auto', (v) => TOUCH_UI_MODES.includes(v)), lastTouch: hasTouch };
+  const update = () =>
+    document.body.classList.toggle('touch-ui', state.mode === 'on' || (state.mode === 'auto' && state.lastTouch));
+  update();
+  addEventListener('keydown', (e) => {
+    if (!e.isTrusted || !state.lastTouch) return;
+    state.lastTouch = false;
+    update();
+  });
+  addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.pointerType !== 'touch' || state.lastTouch) return;
+      state.lastTouch = true;
+      update();
+    },
+    true
+  );
+  return {
+    state,
+    hasTouch,
+    setMode(mode) {
+      state.mode = mode;
+      savePref('touch-ui', mode);
+      update();
+    }
+  };
+}
+
+// 全画面にして、ブラウザーの操作に使われるキー（Ctrl+W など）を部屋の操作に割り当てる（Keyboard Lock API）。
+// 戻り値は 'locked'・'released'・'unsupported'・'failed' のいずれか
+export function createKeyboardLock() {
+  const state = { locked: false };
+  document.addEventListener('fullscreenchange', () => {
+    if (!state.locked || document.fullscreenElement === document.documentElement) return;
+    state.locked = false;
+    navigator.keyboard?.unlock?.();
+  });
+  async function toggle(codes) {
+    const keyboard = navigator.keyboard;
+    try {
+      if (state.locked && document.fullscreenElement) {
+        await document.exitFullscreen();
+        return 'released';
+      }
+      if (!keyboard?.lock || !document.documentElement.requestFullscreen) return 'unsupported';
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      await keyboard.lock([...new Set(codes)]);
+      state.locked = document.fullscreenElement === document.documentElement;
+      return state.locked ? 'locked' : 'failed';
+    } catch {
+      return 'failed';
+    }
+  }
+  return { state, toggle };
+}

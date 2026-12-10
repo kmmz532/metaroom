@@ -17,12 +17,13 @@ export function createChatRelay({ room, myName, limiter = createRateLimiter(), e
     const name = myName();
     room.broadcast(room.isHost() ? { type: 'profile', id: self, name } : { type: 'profile', name });
   }
-  // 自分の発言を送る。送れなかったときは理由（offline・rate）を返す
+  // 自分の発言を送る。送れなかったときは理由（empty・rate）を返す。
+  // 部屋に入っていないときは送らずに offline: true を返す（自分の画面にだけ表示する）
   function sendChat(value) {
     const text = cleanText(value, MAX_TEXT_LENGTH);
     if (!text) return { error: 'empty' };
     const self = room.selfId();
-    if (!self || !room.connected()) return { error: 'offline' };
+    if (!self || !room.connected()) return { text, name: myName(), offline: true };
     if (!limiter.allow(self)) return { error: 'rate' };
     const name = myName();
     room.broadcast(room.isHost() ? { type: 'chat', id: self, name, text } : { type: 'chat', name, text });

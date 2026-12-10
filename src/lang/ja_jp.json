@@ -58,5 +58,13 @@
   "metaroom.photo.up": "上へ",
   "metaroom.photo.moveAvatar": "移動: 本人",
   "metaroom.photo.moveCamera": "移動: カメラ",
-  "metaroom.photo.saved": "写真を保存しました"
+  "metaroom.photo.saved": "写真を保存しました",
+  "metaroom.debug.title": "デバッグログ",
+  "metaroom.debug.copy": "コピー",
+  "metaroom.debug.copied": "コピー済み",
+  "metaroom.debug.full": "詳細",
+  "metaroom.debug.fullCopied": "詳細コピー済み",
+  "metaroom.debug.close": "閉じる",
+  "metaroom.debug.open": "開く",
+  "metaroom.debug.noHit": "アバターに当たりませんでした"
 }

@@ -20,7 +20,6 @@
   "sample.mp.joined": "{name} が参加しました",
   "sample.mp.left": "{name} が退出しました",
   "sample.mp.copied": "招待リンクをコピーしました",
-  "sample.mp.chatOffline": "ルームに接続していないため、送信できません",
   "sample.mp.status.preparing": "接続準備中",
   "sample.mp.status.hosting": "招待コード {code} で参加を待っています",
   "sample.mp.status.joining": "ルームに接続中",
@@ -74,5 +73,12 @@
   "sample.keys.jump": "ジャンプ",
   "sample.keys.sneak": "しゃがむ",
   "sample.keys.sprint": "走る",
-  "sample.keys.interact": "調べる"
+  "sample.keys.interact": "調べる",
+  "sample.settings.sensitivity": "視点の感度",
+  "sample.settings.invertY": "視点の上下反転",
+  "sample.settings.touchUi": "タッチ操作の表示",
+  "sample.settings.touchUi.auto": "自動",
+  "sample.settings.touchUi.on": "常に表示",
+  "sample.settings.touchUi.off": "表示しない",
+  "sample.bar.photo": "写真"
 }

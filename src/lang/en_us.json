@@ -58,5 +58,13 @@
   "metaroom.photo.up": "Up",
   "metaroom.photo.moveAvatar": "Move: avatar",
   "metaroom.photo.moveCamera": "Move: camera",
-  "metaroom.photo.saved": "Photo saved"
+  "metaroom.photo.saved": "Photo saved",
+  "metaroom.debug.title": "Debug log",
+  "metaroom.debug.copy": "Copy",
+  "metaroom.debug.copied": "Copied",
+  "metaroom.debug.full": "Details",
+  "metaroom.debug.fullCopied": "Details copied",
+  "metaroom.debug.close": "Close",
+  "metaroom.debug.open": "Open",
+  "metaroom.debug.noHit": "Nothing on the avatar was hit"
 }
