@@ -74,7 +74,7 @@ host.hooks.emit('frame', dt, camera);
 | `interactable` | 調べる・座るなど、操作できる物 |
 | `lang` | 言語ファイルの内容 |
 
-登録先はプラグインからも追加できる。たとえば `pc-build` は `pc-part` を定義し、ほかのプラグインが部品を追加できるようにする。
+登録先はプラグインからも追加できる。次の例では、あるプラグインが `pc-part` を定義し、別のプラグインが部品を追加する。
 
 ```js
 setup(context) {
@@ -111,3 +111,4 @@ setup(context) {
 | `menu:items` | 書き換え | アクションメニューの項目の配列 |
 | `player:sit` | 判定 | 座る場所 |
 | `furniture:move` | 判定 | 家具の `id` |
+| `pc-build:start` | 判定 | 取り付けるパーツの `id`。電源の操作なら `null` |
