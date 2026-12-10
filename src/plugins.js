@@ -133,7 +133,7 @@ function createMenuRegistry() {
 }
 
 // コアが用意する登録先の種類。プラグインは defineRegistry で種類を追加できる
-export const CORE_REGISTRIES = ['emote', 'command', 'keybind', 'setting', 'interactable', 'lang'];
+export const CORE_REGISTRIES = ['emote', 'command', 'keybind', 'setting', 'interactable', 'lang', 'movement'];
 
 // 登録先の種類ごとの一覧。登録と取り消しは registry:<種類> のフックで通知する
 export function createRegistries(hooks = createHooks()) {

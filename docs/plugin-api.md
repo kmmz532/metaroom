@@ -73,6 +73,7 @@ host.hooks.emit('frame', dt, camera);
 | `setting` | 設定の項目 |
 | `interactable` | 調べる・座るなど、操作できる物 |
 | `lang` | 言語ファイルの内容 |
+| `movement` | 通常の移動に代わる動き（`{ active(), update(dt) }`）。`active()` が真の間、`update` が移動を引き受ける（ドアをくぐるなど） |
 
 登録先はプラグインからも追加できる。次の例では、あるプラグインが `pc-part` を定義し、別のプラグインが部品を追加する。
 
