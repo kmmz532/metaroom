@@ -1,0 +1,185 @@
+// 椅子や床に座る動作。座るときは「椅子の前まで歩く → 振り向く → 腰を下ろす」、立つときは「立ち上がる」の順に進める。
+// phase: none（立っている）/ approach / turn / lower / seated / rise
+//
+//   const state = createSitState();   // createMovement の sitting.state にも同じものを渡す
+//   createSitting({ state, actor, seats, hipY, ... })
+//     seats(): 椅子の一覧 { x, wz, seatY, faceYaw, approachYaw? }
+//     hipY(): 立ったときの股関節の高さ / walkSpeed: 椅子へ歩く速さ（数か、数を返す関数）
+//     movement: { jumping(), isProne(), leaveProne(), resolveCollisions(pos), advanceGait(dt, speed) }
+//     canSit(seat): 座れるか（false で取りやめる） / canStand(): 立てるか
+//     isSeatOccupied(seat): ほかの参加者が座っているか
+import * as THREE from 'three';
+import { SIT_POSE } from '../avatar/pose.js';
+
+const SIT_RANGE = 0.9;
+const SIT_FRONT = 0.42; // 椅子の前で振り向く位置（座面中心からの距離）
+const SIT_DURATION = 0.9;
+const RISE_DURATION = 0.75;
+const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export function createSitState() {
+  return { active: false, phase: 'none', seat: null, blend: 0, t: 0, front: new THREE.Vector3(), seatPos: new THREE.Vector3() };
+}
+
+export function createSitting({
+  state = createSitState(),
+  actor,
+  seats = () => [],
+  hipY = () => 0.8,
+  walkSpeed = 1.6,
+  movement,
+  canSit = () => true,
+  canStand = () => true,
+  isSeatOccupied = () => false,
+  showToast = () => {},
+  t = (key) => key
+}) {
+  const sitState = state;
+  let occupiedNoticeShown = false;
+
+  function nearestSeat() {
+    let best = null;
+    let bestD = SIT_RANGE;
+    occupiedNoticeShown = false;
+    for (const seat of seats()) {
+      const d = Math.hypot(seat.x - actor.position.x, seat.wz - actor.position.z);
+      if (d >= bestD) continue;
+      if (isSeatOccupied(seat)) {
+        occupiedNoticeShown = true;
+        continue;
+      }
+      bestD = d;
+      best = seat;
+    }
+    return best;
+  }
+  // 床に座ったときの股関節の高さ。脚の長さ（立ったときの股関節の高さ）を太ももとすねで半分ずつとみなし、
+  // 足が床に着き、お尻も床より下に沈まない高さにする
+  function floorSitHipHeight() {
+    const { hip, knee } = SIT_POSE.floor;
+    const footDepth = ((Math.cos(hip) + Math.cos(hip - knee)) * hipY()) / 2; // 股関節から足首までの高さの差
+    const ANKLE = 0.06; // 足首から足の裏まで
+    const SEAT = 0.1; // 股関節からお尻の下まで
+    return Math.max(footDepth + ANKLE, SEAT);
+  }
+  // 床に座る。その場で、今の向きのまま腰を下ろす
+  function sitOnFloor({ faceYaw = actor.rotation.y, back = 0.08 } = {}) {
+    // 空中では座らない（着地までジャンプの処理が高さを動かすため）
+    if (movement.jumping() || !canSit(null) || actor.position.y > 0) return null;
+    const fromProne = movement.isProne();
+    if (fromProne) movement.leaveProne();
+    Object.assign(sitState, { active: true, phase: fromProne ? 'lower' : 'turn', t: 0 });
+    sitState.seat = { floor: true, faceYaw, hasMonitor: false };
+    sitState.front.set(actor.position.x, 0, actor.position.z);
+    // 脚を前へ伸ばすため、お尻はその場より少しだけ後ろに着く
+    const seatBack = fromProne ? 0 : back;
+    sitState.seatPos.set(
+      actor.position.x - Math.sin(faceYaw) * seatBack,
+      floorSitHipHeight() - hipY(),
+      actor.position.z - Math.cos(faceYaw) * seatBack
+    );
+    movement.resolveCollisions(sitState.seatPos);
+    return sitState.seat;
+  }
+  function sitDown(seat) {
+    if (movement.jumping() || movement.isProne() || actor.position.y > 0 || !canSit(seat)) return;
+    if (isSeatOccupied(seat)) {
+      showToast(t('metaroom.sit.occupied'));
+      return;
+    }
+    Object.assign(sitState, { active: true, phase: 'approach', seat });
+    const approachYaw = seat.approachYaw ?? seat.faceYaw;
+    sitState.front.set(seat.x + Math.sin(approachYaw) * SIT_FRONT, 0, seat.wz + Math.cos(approachYaw) * SIT_FRONT);
+    // 机の下に入り込まないよう、振り向く位置は当たり判定の外に置く
+    movement.resolveCollisions(sitState.front);
+    // 股関節を座面中心より少し背もたれ寄りに置き、太ももの厚み分だけ浮かせる
+    const back = 0.05;
+    sitState.seatPos.set(seat.x - Math.sin(seat.faceYaw) * back, seat.seatY + 0.07 - hipY(), seat.wz - Math.cos(seat.faceYaw) * back);
+  }
+  function standUp() {
+    if (!canStand()) return;
+    if (sitState.phase !== 'seated' && sitState.phase !== 'lower') return;
+    sitState.phase = 'rise';
+    sitState.t = 0;
+  }
+  function cancel() {
+    sitState.active = false;
+    sitState.phase = 'none';
+  }
+  // 座るキー: 近くに椅子があればそこへ、なければ床に座る。座っていれば立つ
+  function toggle({ allowSeats = true } = {}) {
+    if (sitState.active) return standUp();
+    const seat = movement.isProne() || !allowSeats ? null : nearestSeat();
+    if (seat) sitDown(seat);
+    else if (occupiedNoticeShown) showToast(t('metaroom.sit.occupied'));
+    else sitOnFloor();
+  }
+  function turnToward(yaw, dt, rate) {
+    const diff = wrapAngle(yaw - actor.rotation.y);
+    actor.rotation.y += diff * Math.min(1, dt * rate);
+    return Math.abs(diff);
+  }
+  // 腰の高さと前後位置を別々の曲線で動かす（先にお尻を後ろへ引き、そのあと腰を落とす）
+  function placeOnSitCurve(k) {
+    const back = THREE.MathUtils.smootherstep(k, 0, 0.7);
+    const down = THREE.MathUtils.smootherstep(k, 0.15, 1);
+    actor.position.x = THREE.MathUtils.lerp(sitState.front.x, sitState.seatPos.x, back);
+    actor.position.z = THREE.MathUtils.lerp(sitState.front.z, sitState.seatPos.z, back);
+    actor.position.y = THREE.MathUtils.lerp(0, sitState.seatPos.y, down);
+    sitState.blend = THREE.MathUtils.smootherstep(k, 0, 0.85);
+  }
+  // 座る・立つ動作を進める。歩いて椅子へ向かっている間は true を返す（歩行ポーズに使う）
+  function update(dt, wantsToMove) {
+    switch (sitState.phase) {
+      case 'approach': {
+        // 移動の入力があれば座るのをやめる
+        if (wantsToMove) {
+          cancel();
+          return false;
+        }
+        const dx = sitState.front.x - actor.position.x;
+        const dz = sitState.front.z - actor.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.03) {
+          sitState.phase = 'turn';
+          return false;
+        }
+        const speed = typeof walkSpeed === 'function' ? walkSpeed() : walkSpeed;
+        const step = Math.min(dist, speed * dt);
+        actor.position.x += (dx / dist) * step;
+        actor.position.z += (dz / dist) * step;
+        turnToward(Math.atan2(dx, dz), dt, 12);
+        movement.advanceGait(dt, speed);
+        return true;
+      }
+      case 'turn':
+        if (wantsToMove) cancel();
+        else if (turnToward(sitState.seat.faceYaw, dt, 9) < 0.06) {
+          sitState.phase = 'lower';
+          sitState.t = 0;
+        }
+        return false;
+      case 'lower':
+        sitState.t = Math.min(1, sitState.t + dt / SIT_DURATION);
+        turnToward(sitState.seat.faceYaw, dt, 10);
+        placeOnSitCurve(sitState.t);
+        if (sitState.t >= 1) sitState.phase = 'seated';
+        return false;
+      case 'seated':
+        if (wantsToMove) standUp();
+        return false;
+      case 'rise':
+        sitState.t = Math.min(1, sitState.t + dt / RISE_DURATION);
+        placeOnSitCurve(1 - sitState.t);
+        if (sitState.t >= 1) {
+          actor.position.set(sitState.front.x, 0, sitState.front.z);
+          sitState.blend = 0;
+          cancel();
+        }
+        return false;
+      default:
+        return false;
+    }
+  }
+  return { state: sitState, sitDown, sitOnFloor, standUp, toggle, update };
+}

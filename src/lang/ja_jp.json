@@ -50,5 +50,13 @@
   "metaroom.face.ended": "Webカメラトラッキングを停止しました",
   "metaroom.face.loading": "モデル読み込み中",
   "metaroom.face.lookForward": "正面を向いてください",
-  "metaroom.face.startFailed": "Webカメラを開始できませんでした。カメラの許可と通信環境を確認してください"
+  "metaroom.face.startFailed": "Webカメラを開始できませんでした。カメラの許可と通信環境を確認してください",
+  "metaroom.sit.occupied": "この椅子にはほかの参加者が座っています",
+  "metaroom.photo.shutter": "撮影",
+  "metaroom.photo.exit": "終了",
+  "metaroom.photo.down": "下へ",
+  "metaroom.photo.up": "上へ",
+  "metaroom.photo.moveAvatar": "移動: 本人",
+  "metaroom.photo.moveCamera": "移動: カメラ",
+  "metaroom.photo.saved": "写真を保存しました"
 }

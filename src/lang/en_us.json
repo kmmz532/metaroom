@@ -50,5 +50,13 @@
   "metaroom.face.ended": "Webcam tracking stopped",
   "metaroom.face.loading": "Loading the model",
   "metaroom.face.lookForward": "Look straight at the camera",
-  "metaroom.face.startFailed": "Could not start the webcam. Check the camera permission and your connection"
+  "metaroom.face.startFailed": "Could not start the webcam. Check the camera permission and your connection",
+  "metaroom.sit.occupied": "Someone else is sitting in this chair",
+  "metaroom.photo.shutter": "Take photo",
+  "metaroom.photo.exit": "Exit",
+  "metaroom.photo.down": "Down",
+  "metaroom.photo.up": "Up",
+  "metaroom.photo.moveAvatar": "Move: avatar",
+  "metaroom.photo.moveCamera": "Move: camera",
+  "metaroom.photo.saved": "Photo saved"
 }
