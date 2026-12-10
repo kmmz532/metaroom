@@ -1,0 +1,11 @@
+{
+  "metaroom.speed.0": "ゆっくり歩く",
+  "metaroom.speed.1": "歩く",
+  "metaroom.speed.2": "早歩き",
+  "metaroom.speed.3": "小走り",
+  "metaroom.speed.4": "走る",
+  "metaroom.speed.changed": "速度: {label}",
+  "metaroom.prone.noSpace": "床の空いているところで横になれます",
+  "metaroom.dialog.close": "閉じる",
+  "metaroom.dialog.cancel": "キャンセル"
+}

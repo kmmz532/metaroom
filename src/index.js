@@ -10,3 +10,6 @@ export {
 } from './plugins.js';
 export { fetchJson, loadPluginConfig, mergeConfig } from './config.js';
 export { createTranslator, DEFAULT_LOCALE, localeFromLanguage } from './i18n.js';
+export { lang } from './lang/index.js';
+export { createMovement, SPEEDS } from './player/movement.js';
+export { createDialog } from './ui/dialog.js';

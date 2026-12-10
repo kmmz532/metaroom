@@ -721,7 +721,13 @@ export function createPcBuild({ sfx = () => {}, hasPart = () => true, t: tr = (k
         sfx('power');
         setTimeout(() => sfx('beep'), 1600);
       }
-      return { kind: 'power', target: powerButton, duration: 1.2, pressAt: 0.45, label: powered ? tr('pc-build.start') : tr('pc-build.stop') };
+      return {
+        kind: 'power',
+        target: powerButton,
+        duration: 1.2,
+        pressAt: 0.45,
+        label: powered ? tr('pc-build.start') : tr('pc-build.stop')
+      };
     }
     const step = steps.find((s) => s.id === id);
     if (powered || !step || installed.has(id) || !hasPart(id) || missingPart(step)) return null;

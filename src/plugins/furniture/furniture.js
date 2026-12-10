@@ -175,7 +175,9 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
     // ダイアログの外（背景）をクリックしたら閉じる。中で押して外で離したときは閉じない
     const outside = (e) => {
       const r = dialog.getBoundingClientRect();
-      return e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+      return (
+        e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+      );
     };
     let pressedOutside = false;
     dialog.addEventListener('pointerdown', (e) => (pressedOutside = outside(e)));
@@ -493,5 +495,28 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
     c.locks.release(c.key);
     return true;
   }
-  return { readFurniture, validateFurniture, applyFurniture, editFurniture, CARRY_DISTANCE, CARRY_REACH, CARRY_LIFT, getFurnitureCarry, validateFurnitureCarry, advanceRemoteCarry, carryPlacement, isFurnitureIdCarried, isFurnitureCarried, portableFurnitureColliders, furnitureCarryBusy, sampleFurnitureCarry, updateCarriedFurniture, beginFurnitureCarry, rotateCarriedFurniture, canPlaceCarriedFurniture, placeCarriedFurniture, cancelFurnitureCarry };
+  return {
+    readFurniture,
+    validateFurniture,
+    applyFurniture,
+    editFurniture,
+    CARRY_DISTANCE,
+    CARRY_REACH,
+    CARRY_LIFT,
+    getFurnitureCarry,
+    validateFurnitureCarry,
+    advanceRemoteCarry,
+    carryPlacement,
+    isFurnitureIdCarried,
+    isFurnitureCarried,
+    portableFurnitureColliders,
+    furnitureCarryBusy,
+    sampleFurnitureCarry,
+    updateCarriedFurniture,
+    beginFurnitureCarry,
+    rotateCarriedFurniture,
+    canPlaceCarriedFurniture,
+    placeCarriedFurniture,
+    cancelFurnitureCarry
+  };
 }

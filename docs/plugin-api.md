@@ -121,3 +121,15 @@ setup(context) {
 | `player:sit` | 判定 | 座る場所 |
 | `furniture:move` | 判定 | 家具の `id` |
 | `pc-build:start` | 判定 | 取り付けるパーツの `id`。電源の操作なら `null` |
+| `dialog:open` | 判定 | ダイアログの種類。`false` を返すと開かない |
+| `dialog:open` | 通知 | ダイアログの種類 |
+| `dialog:close` | 通知 | ダイアログの種類 |
+
+## コアの部品
+
+| 名前 | 内容 |
+|---|---|
+| `createMovement(context)` | プレイヤーの移動・姿勢・当たり判定。部屋の範囲や当たり判定、入力は引数で渡す（`src/player/movement.js` の先頭に一覧がある） |
+| `createDialog({ t, hooks })` | 共通のダイアログ。一度に1つだけ開く |
+| `lang` | コアの言語ファイル（`metaroom.*`）。翻訳の関数に追加して使う |
+
