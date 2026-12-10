@@ -1,0 +1,23 @@
+{
+  "name": "metaroom",
+  "version": "0.1.0",
+  "description": "ブラウザーで動く3Dの部屋を作るための土台。部屋の形状はワールド、仕掛けはプラグインとして渡す",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./plugins/*": "./plugins/*/index.js",
+    "./*": "./src/*"
+  },
+  "files": ["src", "plugins"],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "lint": "biome lint .",
+    "format": "biome format --write ."
+  },
+  "peerDependencies": {
+    "three": "^0.168.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10"
+  }
+}

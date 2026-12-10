@@ -1,0 +1,119 @@
+# metaroom の設計
+
+metaroom は、ブラウザーで動く3Dの部屋（アバターで歩き回り、ほかの参加者と同じ部屋に入れる空間）を作るための土台である。電研部室ウォークスルー（clubroom-walkthrough）から、部室に固有でない部分を切り出して作る。
+
+## 構成
+
+部屋そのもの（形状・当たり判定・座席）は「ワールド」として、部屋の中の仕掛け（家具の移動、ブラウザーを表示するモニターなど）は「プラグイン」として、利用する側が metaroom に渡す。metaroom 本体は、どの部屋でも共通する処理だけを持つ。
+
+```
+アプリ（例: clubroom-walkthrough）
+├─ ワールド定義（部屋の形状・当たり判定・座席・出現位置）
+├─ プラグインの指定（metaroom プラグイン＋アプリ独自のプラグイン）
+└─ metaroom
+    ├─ コア（シーン・プレイヤー・視点・入力・UI・プラグイン登録）
+    ├─ @metaroom/avatar（アバターの読み込み）
+    └─ @metaroom/p2p（参加者どうしの接続と同期）
+```
+
+## パッケージ
+
+| パッケージ | リポジトリ | 内容 | 依存 |
+| --- | --- | --- | --- |
+| `metaroom` | metaroom | コア。シーン、プレイヤー（移動・視点・着席・姿勢）、入力とキー設定、UI（アクションメニュー・設定画面・ダイアログ・トースト）、設定の保存、プラグインの登録。metaroom プラグイン（`plugins/`） | three、@metaroom/avatar、@metaroom/p2p |
+| `@metaroom/avatar` | metaroom-avatar | VRM・PMX・FBX・GLB・ZIP・unitypackage の読み込み、材質の変換、ボーンの判定、表情 | three、@pixiv/three-vrm |
+| `@metaroom/p2p` | metaroom-p2p | PeerJS によるルームの作成と参加、通信形式、共有状態の同期、ロック、送信回数の制限 | peerjs |
+
+`@metaroom/avatar` と `@metaroom/p2p` は metaroom がなくても使えるようにする。たとえば `@metaroom/avatar` は、three.js のシーンにアバターを読み込むだけの用途にも使用できる。そのため、これらのパッケージは metaroom のコアを import しない。
+
+npm のスコープ（`@metaroom`）は、公開の前に取得する。取得できない場合は名前を変更する。
+
+## ワールド
+
+ワールドは、部屋の形状と、プレイヤーが動ける範囲を metaroom に渡すオブジェクトである。
+
+```js
+const world = {
+  root, // THREE.Object3D。シーンに追加する
+  spawn: { x, z, yaw }, // 出現位置
+  // プレイヤーの位置を、動ける範囲に収める（壁・廊下・隣の部屋など）
+  constrain(position, radius) {},
+  colliders: [], // 当たり判定の箱 { minX, maxX, minZ, maxZ, top }
+  cameraSurfaces: [], // 3人称のカメラがめり込まないようにする面
+  ceilingHeight(position) {},
+  seats: [], // 座れる場所
+  update(dt) {} // 毎フレームの処理（扇風機の回転など）
+};
+```
+
+## プラグイン
+
+プラグインは `id` と `setup(context)` を持つオブジェクトである。`setup` の中で、context を通して metaroom の機能に処理を登録する。プラグインどうしは直接 import せず、必要なものは context で受け渡す。
+
+```js
+export default {
+  id: 'furniture',
+  setup(context) {
+    context.on('frame', (dt) => {});
+    context.actions.add({ find: (player) => null }); // 近くで実行できる操作（右クリック）
+    context.menu.add('tools', { label: '家具配置', icon: 'couch', run() {} });
+    context.settings.addSection({ id: 'furniture', label: '家具', items: [] });
+    context.colliders.add(() => []); // 当たり判定を追加する
+    context.blockers.add('movement', () => false); // 移動などを止める条件
+    context.shared.define('furniture', { read() {}, apply(value) {}, validate(value) {} });
+  }
+};
+```
+
+context の主な項目は次のとおり。
+
+| 項目 | 内容 |
+| --- | --- |
+| `on(event, listener)` | `frame`（毎フレーム）、`avatar-change`、`view-change` などの通知を受け取る |
+| `scene`・`camera`・`player` | three.js のシーン、カメラ、プレイヤーのオブジェクト |
+| `actions` | 近くで実行できる操作（調べる・座る・持つなど）を登録する |
+| `menu` | アクションメニューに項目を追加する |
+| `settings` | 設定画面に項目を追加する |
+| `dialog` | 共通のダイアログを開く |
+| `colliders` | 当たり判定を追加する（持ち運べる家具など） |
+| `blockers` | 移動・姿勢の変更・ダイアログを止める条件を登録する |
+| `shared` | マルチプレイで共有する状態を定義する |
+| `prefs` | 設定をブラウザーに保存する |
+
+## metaroom プラグイン
+
+コアに必須ではないが、多くの部屋で使える機能は「metaroom プラグイン」として提供する。コアはプラグインがなくても、部屋を歩き回り、ほかの参加者と同じ部屋に入れる状態で動く。利用する側は、使うプラグインを選んで渡す。
+
+```js
+import { createMetaroom } from 'metaroom';
+import furniture from 'metaroom/plugins/furniture';
+import monitor from 'metaroom/plugins/monitor';
+
+createMetaroom({ container, world, plugins: [furniture(), monitor({ sites })] });
+```
+
+| プラグイン | 内容 |
+| --- | --- |
+| `furniture` | 家具を持ち運ぶ・数値で配置する |
+| `monitor` | ブラウザーのページや画面共有を表示するモニター |
+| `whiteboard` | 書き込めるホワイトボード |
+| `inspect` | 物を調べて説明を表示する |
+| `collectibles` | 隠しアイテムを拾う・インベントリ |
+| `photo` | 写真モード |
+| `face-tracking` | Webカメラによる顔と手の追跡 |
+| `chat` | チャットと吹き出し |
+| `emotes` | エモート（手を振るなど） |
+| `doors` | 開け閉めできるドアと、ドアを通って隣の部屋へ移る動き |
+
+プラグインは metaroom リポジトリの `plugins/` に置き、`metaroom/plugins/<名前>` で読み込めるようにする。ほかのプラグインに依存せず単独で使えるものは、利用が増えた時点で別パッケージ（`@metaroom/plugin-<名前>`）に分ける。
+
+PCの組み立てなど、部室に固有の仕掛けは clubroom-walkthrough 側のプラグインとして残す。
+
+## 移行の手順
+
+部室がどの段階でも動く状態を保つため、次の順に移す。
+
+1. metaroom・@metaroom/avatar・@metaroom/p2p のリポジトリと、プラグインの登録の仕組みを作る。clubroom-walkthrough に Vite を導入し、`file:` の依存で metaroom を読み込めるようにする。
+2. 部屋や家具に依存しないモジュール（設定の保存・アバターの読み込み・P2P の通信など）を移す。
+3. コアが部屋の形状や仕掛けを直接 import している箇所を、ワールドとプラグインの context 経由に置き換える。
+4. 置き換えが済んだモジュール（プレイヤー・入力・UI・マルチプレイ）と、metaroom プラグインを移す。
