@@ -1,5 +1,5 @@
 {
-  "sample.help": "WASD: 移動（2回押しで走る） / Space: ジャンプ / C: しゃがむ / ドラッグ: 視点 / E: 調べる / R: メニュー / VRMをドロップ: アバター / T: チャット / 画面の上端: メニューバー",
+  "sample.help": "WASD: 移動（2回押しで走る） / Space: ジャンプ / C: しゃがむ / ドラッグ: 視点 / E: 調べる / R: メニュー / モデルをドロップ: アバター / T: チャット / 画面の上端: メニューバー",
   "sample.prompt": "E: {name}を{verb}",
   "sample.sign.name": "看板",
   "sample.sign.verb": "読む",
@@ -43,14 +43,12 @@
   "sample.menu.help": "操作方法",
   "sample.menu.avatar": "アバターを読み込む",
   "sample.menu.avatarReset": "アバターを外す",
-  "sample.avatar.drop": "VRMファイルをドロップしてアバターにする",
-  "sample.avatar.loading": "アバターを読み込んでいます",
-  "sample.avatar.loaded": "アバターを読み込みました",
-  "sample.avatar.failed": "アバターを読み込めませんでした",
-  "sample.avatar.notVrm": "VRMファイルを選択してください",
+  "sample.avatar.drop": "アバターのファイルをドロップ（.vrm / .pmx / .pmd / .fbx / .glb / .zip / .unitypackage）",
   "sample.bar.load": "モデル読込",
   "sample.bar.reset": "標準に戻す",
-  "sample.bar.capsule": "標準（カプセル）",
   "sample.bar.help": "操作",
-  "sample.mp.close": "閉じる"
+  "sample.mp.close": "閉じる",
+  "sample.bar.folder": "フォルダ",
+  "sample.bar.cloth": "衣装切替",
+  "sample.menu.parts": "パーツ"
 }

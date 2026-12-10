@@ -20,7 +20,9 @@
     "sample:build": "vite build --config sample/vite.config.js"
   },
   "peerDependencies": {
-    "three": "^0.168.0"
+    "three": "^0.168.0",
+    "@metaroom/avatar": "*",
+    "@pixiv/three-vrm": "^3.1.5"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
@@ -38,5 +40,13 @@
   "dependencies": {
     "idb": "^8.0.0"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "peerDependenciesMeta": {
+    "@metaroom/avatar": {
+      "optional": true
+    },
+    "@pixiv/three-vrm": {
+      "optional": true
+    }
+  }
 }

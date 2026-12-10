@@ -15,8 +15,13 @@
           <span class="app-title">metaroom sample</span>
           <label class="btn btn-blue">
             <span data-t="sample.bar.load"></span>
-            <input id="avatar-input" type="file" accept=".vrm" hidden />
+            <input id="avatar-input" type="file" multiple hidden />
           </label>
+          <label class="btn">
+            <span data-t="sample.bar.folder"></span>
+            <input id="avatar-folder" type="file" webkitdirectory directory multiple hidden />
+          </label>
+          <button id="btn-cloth" class="btn hidden" type="button" data-t="sample.bar.cloth"></button>
           <button id="btn-reset-avatar" class="btn hidden" type="button" data-t="sample.bar.reset"></button>
           <span id="avatar-name"></span>
           <button id="btn-room" class="btn" type="button" data-t="sample.mp.title"></button>

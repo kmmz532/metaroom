@@ -15,9 +15,9 @@ import {
 import * as THREE from 'three';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
+import { AVATAR_FILE_ACCEPT, createAvatarLoader } from 'metaroom/avatar/avatar-loader.js';
 import { bindFileDrop, bindFileInputs } from 'metaroom/ui/file-drop.js';
 import chat, { lang as chatLang } from 'metaroom/plugins/chat';
-import { createAvatarSlot } from './avatar.js';
 import { setupMultiplayer } from './multiplayer.js';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 
@@ -84,42 +84,36 @@ const sign = addBox({ x: -3, z: -3.5, w: 0.8, d: 0.1, h: 1.2, color: 0x065f46 })
 
 // ---- プレイヤー ----
 const RADIUS = 0.25;
-const HEIGHT = 1.6;
 const player = new THREE.Group();
-const body = new THREE.Mesh(new THREE.CapsuleGeometry(RADIUS, HEIGHT - RADIUS * 2, 4, 12), new THREE.MeshStandardMaterial({ color: 0xf472b6 }));
-body.position.y = HEIGHT / 2;
-player.add(body);
 player.position.set(0, 0, 2);
 scene.add(player);
 
-// ---- アバター（VRM を選ぶか、画面へドロップすると差し替える） ----
-const avatar = createAvatarSlot({ player, placeholder: body });
-async function loadAvatar(files) {
-  const file = [...files].find((f) => /\.vrm$/i.test(f.name));
-  if (!file) return showToast(t('sample.avatar.notVrm'));
-  showToast(t('sample.avatar.loading'));
-  try {
-    await avatar.load(file);
-    avatarName.textContent = file.name;
-    resetAvatar.classList.remove('hidden');
-    showToast(t('sample.avatar.loaded'));
-  } catch (error) {
-    console.error(error);
-    showToast(t('sample.avatar.failed'));
-  }
-}
-const avatarInput = document.getElementById('avatar-input');
+// ---- アバター（metaroom の createAvatarLoader。VRM・GLB・FBX・MMD・ZIP・unitypackage・フォルダを読み込める） ----
 const avatarName = document.getElementById('avatar-name');
 const resetAvatar = document.getElementById('btn-reset-avatar');
-function unloadAvatar() {
-  avatar.unload();
-  avatarName.textContent = t('sample.bar.capsule');
-  resetAvatar.classList.add('hidden');
-}
-avatarName.textContent = t('sample.bar.capsule');
-resetAvatar.addEventListener('click', unloadAvatar);
-bindFileInputs([avatarInput], loadAvatar);
-bindFileDrop({ overlay: document.getElementById('drop-overlay'), onFiles: loadAvatar });
+const clothButton = document.getElementById('btn-cloth');
+const avatar = createAvatarLoader({
+  scene,
+  camera,
+  renderer,
+  parent: player,
+  t,
+  showToast: (message) => showToast(message),
+  session: { dbName: 'metaroom-sample', cookieName: 'metaroom_sample_avatar' },
+  onChange({ name, isDefault, hasClothVariants }) {
+    avatarName.textContent = name;
+    resetAvatar.classList.toggle('hidden', isDefault);
+    clothButton.classList.toggle('hidden', !hasClothVariants);
+  }
+});
+avatarName.textContent = avatar.name;
+const avatarInput = document.getElementById('avatar-input');
+avatarInput.accept = AVATAR_FILE_ACCEPT;
+resetAvatar.addEventListener('click', () => avatar.reset());
+clothButton.addEventListener('click', () => avatar.cycleClothTexture());
+bindFileInputs([avatarInput, document.getElementById('avatar-folder')], (files) => avatar.loadFiles(files));
+bindFileDrop({ overlay: document.getElementById('drop-overlay'), onFiles: (files) => avatar.loadFiles(files) });
+void avatar.restore();
 
 // ---- UI とプラグイン ----
 const showToast = createToast(document.getElementById('toast'));
@@ -207,7 +201,7 @@ const movement = createMovement({
     supports: () => colliders,
     ceiling: CEILING
   },
-  avatarHeight: () => HEIGHT,
+  avatarHeight: () => avatar.height,
   view: { firstPerson: () => false, secondPerson: () => false, yaw: () => view.yaw + Math.PI },
   input: {
     sprintHeld: () => keyboard.state.sprintHeld || keyboard.bindingHeld('sprint'),
@@ -246,7 +240,16 @@ const menu = createRadialMenu({
         run: () => host.registries.of('interactable').get('lamp')?.action().run()
       },
       { label: t('sample.menu.avatar'), dialog: true, run: () => avatarInput.click() },
-      ...(avatar.loaded() ? [{ label: t('sample.menu.avatarReset'), run: unloadAvatar }] : []),
+      ...(avatar.hasSource(avatar.root) ? [{ label: t('sample.menu.avatarReset'), run: () => avatar.reset() }] : []),
+      ...(avatar.availableParts().length
+        ? [
+            {
+              label: t('sample.menu.parts'),
+              children: () =>
+                avatar.availableParts().map(({ index, label, visible }) => ({ label, active: visible, run: () => avatar.togglePart(index) }))
+            }
+          ]
+        : []),
       { label: t('sample.menu.respawn'), run: () => player.position.copy(SPAWN) },
       {
         label: t('sample.menu.help'),
@@ -305,8 +308,6 @@ renderer.setAnimationLoop(() => {
   }
   movement.updateCrouchJump(dt);
   movement.updatePlayerMovement(dt, { forward, right });
-  body.scale.y = 1 - movement.state.crouchBlend * 0.35;
-  body.position.y = (HEIGHT / 2) * body.scale.y;
 
   currentAction = dialog.isDialogOpen() ? null : findAction();
   prompt.hidden = !currentAction;
@@ -314,7 +315,7 @@ renderer.setAnimationLoop(() => {
 
   hooks.emit('frame', dt, camera);
   updateMultiplayer(dt);
-  avatar.update(dt);
+  avatar.vrm?.update(dt);
   cameraTarget.set(player.position.x, player.position.y + 1.3, player.position.z);
   const distance = 3.2;
   camera.position.set(

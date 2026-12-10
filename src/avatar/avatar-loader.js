@@ -1,0 +1,551 @@
+// アバターの読み込み（VRM / GLB / FBX / MMD / ZIP / UnityPackage）と、表示中のアバターの状態。
+// 画面の部品（ボタンなど）は持たず、状態が変わると onChange で知らせる。
+//
+//   createAvatarLoader({ scene, camera, renderer, parent, t, showToast, debugLog, debug, session, fflate, onChange })
+//     parent: アバターを入れる Object3D（プレイヤー）
+//     session: { dbName, cookieName } を渡すと、読み込んだアバターを保管し、restore() で復元できる
+//     onChange(state): 表示するアバターが変わったとき。state は { name, isDefault, hasClothVariants }
+//
+// 戻り値の root・vrm・bones などは、表示中のアバターの状態を返すゲッター
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MMDLoader } from 'three/addons/loaders/MMDLoader.js';
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import { FBXLoader } from '@metaroom/avatar/vendor/FBXLoader.js'; // シェイプキーの生成を省ける改変版
+import { avatarContext } from '@metaroom/avatar/avatar-context.js';
+import { setupNaturalPoseAndBones } from '@metaroom/avatar/avatar-bones.js';
+import {
+  AVATAR_HEIGHT,
+  buildTexturePool,
+  centerVrmHairSprings,
+  collectAvatarParts,
+  createDefaultAvatar,
+  logAvatarMeshes,
+  normalizeAvatarSize,
+  prepareAvatarMeshes,
+  recordHipHeight
+} from '@metaroom/avatar/avatar-convert.js';
+import { collectExpressions, isExpressionMorph } from '@metaroom/avatar/avatar-expression-state.js';
+import { extractAvatarFiles } from '@metaroom/avatar/avatar-files.js';
+import { applyBlendShapeDefaults, pruneMorphTargets, readUnityBlendShapeDefaults } from '@metaroom/avatar/avatar-mesh.js';
+import { annotateSharedVrm, captureSharedRestPose } from '@metaroom/avatar/avatar-shared-rig.js';
+import {
+  createAvatarTextures,
+  guessMimeType,
+  materialsOf,
+  trackPendingLoads,
+  waitForTextures
+} from '@metaroom/avatar/avatar-textures.js';
+import { createLoadingPanel, createStopwatch, nextFrame } from '../ui/loading-panel.js';
+import { createAvatarSession } from './avatar-session.js';
+
+// 選べるファイルの種類（input の accept に使う）
+export const AVATAR_FILE_ACCEPT =
+  '.vrm,.glb,.gltf,.fbx,.pmx,.pmd,.zip,.unitypackage,.png,.jpg,.jpeg,.tga,.bmp,.webp,.mat,.meta,.prefab,.anim';
+
+const hex = (buffer) => Array.from(new Uint8Array(buffer), (v) => v.toString(16).padStart(2, '0')).join('');
+
+// Unity の .mat から、材質名 → { guid（_MainTex）, renderMode, cull, cutoff, color } を読む
+async function readUnityMaterials(fileEntries) {
+  const map = new Map();
+  for (const mf of fileEntries.filter((item) => item.name.toLowerCase().endsWith('.mat'))) {
+    try {
+      const txt = await mf.blob.text();
+      const nameMatch = txt.match(/m_Name:\s*([^\r\n]+)/);
+      const matName = (nameMatch ? nameMatch[1] : mf.name.replace(/\.mat$/i, '')).trim().toLowerCase();
+      // 直後の m_Texture 行だけを見る（未設定時に次の項目の GUID を拾わないようにする）
+      const texMatch = txt.match(/-\s*(?:_MainTex|_BaseMap|_BaseColorMap):\s*\r?\n\s*m_Texture:\s*\{[^}]*guid:\s*([a-f0-9]{32})/i);
+      const colMatch = txt.match(/-\s*(?:_Color|_BaseColor):\s*\{r:\s*([\d.eE-]+),\s*g:\s*([\d.eE-]+),\s*b:\s*([\d.eE-]+)/);
+      if (!texMatch || !matName) continue;
+      // 描画モード（lilToon の _TransparentMode、または RenderType / 描画キューから判定）
+      const ltMode = txt.match(/-\s*_TransparentMode:\s*(\d+)/);
+      const renderType = (txt.match(/RenderType:\s*(\w+)/) || [])[1] || '';
+      const queue = Number((txt.match(/m_CustomRenderQueue:\s*(-?\d+)/) || [])[1] || -1);
+      let renderMode = null; // 判定材料がなければ null（モデル側の設定に任せる）
+      if (ltMode) renderMode = ['opaque', 'cutout', 'transparent'][Number(ltMode[1])] || 'transparent';
+      else if (/TransparentCutout/i.test(renderType) || (queue >= 2450 && queue < 3000)) renderMode = 'cutout';
+      else if (/Transparent/i.test(renderType) || queue >= 3000) renderMode = 'transparent';
+      else if (renderType || queue >= 0) renderMode = 'opaque';
+      const num = (re) => {
+        const m = txt.match(re);
+        return m ? Number(m[1]) : null;
+      };
+      map.set(matName, {
+        renderMode,
+        guid: texMatch[1].toLowerCase(),
+        cull: num(/-\s*_Cull:\s*(\d+)/),
+        cutoff: num(/-\s*_Cutoff:\s*([\d.eE-]+)/),
+        color: colMatch ? [Number(colMatch[1]), Number(colMatch[2]), Number(colMatch[3])] : null
+      });
+    } catch {}
+  }
+  return map;
+}
+
+// モデル本体の優先度（vrm > glb/gltf > pmx/pmd > fbx。同じならファイルの大きい方）
+function modelPriority(name) {
+  const l = name.toLowerCase();
+  if (l.endsWith('.vrm')) return 4;
+  if (l.endsWith('.glb') || l.endsWith('.gltf')) return 3;
+  if (l.endsWith('.pmx') || l.endsWith('.pmd')) return 2;
+  return 1;
+}
+
+export function createAvatarLoader({
+  scene,
+  camera,
+  renderer,
+  parent,
+  t = (key) => key,
+  showToast = () => {},
+  debugLog = () => {},
+  debug = false,
+  session = null,
+  fflate,
+  onChange = () => {}
+}) {
+  avatarContext.debugLog = debugLog;
+  avatarContext.showToast = showToast;
+
+  const state = {
+    root: null,
+    vrm: null,
+    bones: null,
+    browOverlays: [],
+    height: AVATAR_HEIGHT,
+    defaultParts: null,
+    name: ''
+  };
+  let parts = [];
+  let pendingPartSettings = null;
+  let texturePool = [];
+  let clothVariantIndex = 0;
+  let clothTargets = [];
+  let pendingBlendShapeDefaults = null;
+  let mountCount = 0; // 表示に成功したアバターの数（保管の判定に使う）
+  let loading = false;
+  const sources = new WeakMap();
+
+  const textures = createAvatarTextures({
+    anisotropy: () => renderer.capabilities.getMaxAnisotropy(),
+    onError: (url) => debugLog('textureError', { url: url.slice(0, 60) })
+  });
+  const avatarSession = session ? createAvatarSession(session) : null;
+  const serializeParts = () => parts.map(({ key, target }) => ({ key, visible: target.visible }));
+  const stopwatch = (label) => createStopwatch(label, (data) => debugLog('timing', data));
+  const stages = ['extract', 'images', 'parse', 'setup', 'upload'];
+  const loadingUI = createLoadingPanel({
+    stages: { extract: [0, 0.3], images: [0.3, 0.6], parse: [0.6, 0.8], setup: [0.8, 0.9], upload: [0.9, 1] },
+    names: Object.fromEntries(stages.map((s) => [s, t(`metaroom.avatar.stage.${s}`)])),
+    log: (data) => debugLog('timing', data)
+  });
+
+  const notify = () =>
+    onChange({ name: state.name, isDefault: !sources.has(state.root), hasClothVariants: !state.vrm && clothTargets.length > 0 });
+
+  function showDefault() {
+    const { root, parts: defaultParts } = createDefaultAvatar();
+    state.defaultParts = defaultParts;
+    state.root = root;
+    state.height = AVATAR_HEIGHT;
+    state.name = t('metaroom.avatar.default');
+    parent.add(root);
+  }
+
+  function clear() {
+    collectExpressions(null, null);
+    if (state.vrm) {
+      VRMUtils.deepDispose(state.vrm.scene);
+      state.vrm = null;
+    }
+    if (state.root) {
+      parent.remove(state.root);
+      // 前のアバターのジオメトリ・マテリアル・テクスチャを GPU から解放する
+      state.root.traverse((obj) => {
+        obj.geometry?.dispose();
+        for (const m of materialsOf(obj)) {
+          for (const v of Object.values(m)) if (v?.isTexture) v.dispose();
+          m.dispose();
+        }
+      });
+      state.root = null;
+    }
+    // 前のアバターの Blob URL だけを解放する（読み込み中の新しいアバター分は残す）
+    textures.release();
+    state.bones = null;
+    state.browOverlays = [];
+    parts = [];
+    texturePool = [];
+    clothTargets = [];
+    clothVariantIndex = 0;
+  }
+
+  // シェーダーのコンパイルとテクスチャ転送を先に済ませ、表示した瞬間の引っかかりを防ぐ
+  async function preupload(wrapper, sw) {
+    try {
+      await waitForTextures(wrapper);
+      sw.lap('テクスチャのデコード待ち');
+      parent.add(wrapper);
+      wrapper.visible = false;
+      if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
+      sw.lap('シェーダーのコンパイル');
+      wrapper.traverse((obj) => {
+        for (const m of materialsOf(obj)) if (m.map?.image) renderer.initTexture(m.map);
+      });
+      sw.lap('テクスチャの GPU 転送');
+    } catch (e) {
+      console.warn(e);
+    }
+    wrapper.visible = true;
+  }
+
+  async function mount(model, fileName, { facingPositiveZ = false, imageEntries = [], vrm = null, unityMaterials, texturesSettled }) {
+    const sw = stopwatch('表示の準備');
+    loadingUI.set('setup', 0, fileName);
+    await nextFrame();
+    // モデル内のテクスチャ参照が読み込まれるのを待つ（最大1.5秒）。失敗した参照も完了として扱う
+    const timeout = new Promise((resolve) => setTimeout(resolve, 1500));
+    await Promise.race([texturesSettled ? texturesSettled() : waitForTextures(model), timeout]);
+    sw.lap('モデル内のテクスチャの読み込み待ち');
+    // VRM は表情をモーフで動かすため対象外
+    if (!vrm) {
+      // Unity の既定値を先に反映し、重みが入ったシェイプキーを残す
+      if (pendingBlendShapeDefaults) applyBlendShapeDefaults(model, pendingBlendShapeDefaults);
+      debugLog('morphPruned', { removed: pruneMorphTargets(model) });
+    }
+    pendingBlendShapeDefaults = null;
+    clear();
+    state.vrm = vrm;
+    texturePool = buildTexturePool(imageEntries);
+
+    const wrapper = new THREE.Group();
+    wrapper.add(model);
+    if (facingPositiveZ) model.rotation.y = Math.PI;
+    const browQueue = prepareAvatarMeshes(model, {
+      imageEntries,
+      vrmInstance: vrm,
+      unityMatTexGuidMap: unityMaterials,
+      texturePool,
+      textures,
+      anisotropy: renderer.capabilities.getMaxAnisotropy(),
+      debug,
+      clothTargets
+    });
+    if (debug) logAvatarMeshes(model);
+    for (const { source, overlay } of browQueue) source.parent.add(overlay);
+    state.browOverlays = browQueue.map((q) => q.overlay);
+    debugLog('browOverlay', { meshes: state.browOverlays.map((o) => o.name) });
+    // VRM でない場合は自然な A ポーズを適用する
+    state.bones = setupNaturalPoseAndBones(model, vrm);
+    normalizeAvatarSize(wrapper, model);
+    recordHipHeight(state.bones);
+    sw.lap('材質・ボーン・大きさ');
+
+    loadingUI.set('upload', 0, fileName);
+    await nextFrame();
+    await preupload(wrapper, sw);
+    loadingUI.set('upload', 1, fileName);
+
+    state.root = wrapper;
+    captureSharedRestPose(wrapper);
+    parent.add(wrapper);
+    centerVrmHairSprings(vrm);
+    collectExpressions(wrapper, vrm, fileName);
+    parts = collectAvatarParts(model, pendingPartSettings);
+    pendingPartSettings = null;
+    state.height = AVATAR_HEIGHT;
+    state.name = fileName;
+    debugLog('loaded', {
+      file: fileName,
+      texturePool: texturePool.map((im) => im.name),
+      clothTargets: clothTargets.map((c) => ({ material: c.mat.name, variants: c.variants.map((v) => v.name) }))
+    });
+    mountCount++;
+    showToast(t('metaroom.avatar.loaded', { name: fileName }));
+    sw.end();
+  }
+
+  // 展開済みのファイル一覧からアバターを組み立てる（保管したアバターの復元でも使う）
+  async function loadEntries(fileEntries, restoring = false) {
+    const mountBefore = mountCount;
+    const sw = stopwatch('読み込み');
+    const urlByPath = new Map();
+    const urlByName = new Map();
+    const imageEntries = [];
+    const unityMaterials = await readUnityMaterials(fileEntries);
+    sw.lap('.mat の読み取り');
+
+    // 画像の変換と登録。同じ名前・同じサイズの画像（Unity 側と配布フォルダの重複など）は1回だけ変換する
+    const imageFiles = fileEntries.filter((item) => /\.(png|jpg|jpeg|bmp|webp|tga|sph|spa)$/i.test(item.name));
+    const urlCache = new Map();
+    const pooledKeys = new Set();
+    let imagesDone = 0;
+    loadingUI.set('images', 0, t('metaroom.avatar.images', { count: imageFiles.length }));
+    await Promise.all(
+      imageFiles.map(async (item) => {
+        const dupKey = `${item.name.toLowerCase()}:${item.blob.size}`;
+        let urlPromise = urlCache.get(dupKey);
+        if (!urlPromise) {
+          urlPromise = /\.tga$/i.test(item.name)
+            ? textures.addTga(item.blob)
+            : textures.addImage(item.blob, guessMimeType(item.name));
+          urlCache.set(dupKey, urlPromise);
+        }
+        const url = await urlPromise;
+        loadingUI.set('images', ++imagesDone / imageFiles.length, item.name);
+        if (!url) return;
+        urlByPath.set(item.path, url);
+        urlByName.set(item.name.toLowerCase(), url);
+        if (item.guid) urlByName.set(item.guid.toLowerCase(), url);
+        // GUID 照合用に重複分も登録するが、候補一覧（名前一致での選択や切り替え）には1枚だけ入れる
+        if (/\.(png|jpg|jpeg|bmp|webp|tga)$/i.test(item.name)) {
+          if (!item.guid && pooledKeys.has(dupKey)) return;
+          pooledKeys.add(dupKey);
+          imageEntries.push({ name: item.name, path: item.path, guid: item.guid || '', dataUrl: url });
+        }
+      })
+    );
+    sw.lap('画像の準備');
+    // .mat に割り当てられた画像は表示に使うため、モデルの解析と並行して縮小を始めておく
+    const matGuids = new Set([...unityMaterials.values()].map((v) => v.guid));
+    textures.prewarm(imageEntries.filter((im) => im.guid && matGuids.has(im.guid.toLowerCase())).map((im) => im.dataUrl));
+    debugLog('files', {
+      files: fileEntries.map((f) => `${f.path}${f.guid ? ` [${f.guid}]` : ''} (${f.blob.size} B)`),
+      images: imageEntries.map((im) => im.name)
+    });
+
+    const candidates = fileEntries.filter((item) => /\.(vrm|glb|gltf|pmx|pmd|fbx)$/i.test(item.name));
+    if (candidates.length === 0) {
+      showToast(t('metaroom.avatar.noModel'));
+      return;
+    }
+    candidates.sort((a, b) => modelPriority(b.name) - modelPriority(a.name) || b.blob.size - a.blob.size);
+    const target = candidates[0];
+    const ext = target.name.split('.').pop().toLowerCase();
+    // Unity 側のシェイプキー既定値を読む（表示時に FBX へ反映する）
+    loadingUI.set('parse', 0, t('metaroom.avatar.readingExpressions'));
+    try {
+      pendingBlendShapeDefaults = await readUnityBlendShapeDefaults(fileEntries, target);
+    } catch (e) {
+      console.warn(e);
+      pendingBlendShapeDefaults = null;
+    }
+
+    // アーカイブ内のテクスチャを、パスかファイル名で探す
+    const manager = new THREE.LoadingManager();
+    const texturesSettled = trackPendingLoads(manager);
+    manager.setURLModifier((url) => {
+      if (url.startsWith('data:')) return url;
+      const clean = decodeURIComponent(url).replace(/\\/g, '/');
+      if (urlByPath.has(clean)) return urlByPath.get(clean);
+      return urlByName.get(clean.split('/').pop().toLowerCase()) ?? url;
+    });
+    const common = { imageEntries, unityMaterials, texturesSettled };
+
+    try {
+      if (ext === 'vrm' || ext === 'glb' || ext === 'gltf') {
+        const loader = new GLTFLoader(manager);
+        if (ext === 'vrm') loader.register((parser) => new VRMLoaderPlugin(parser));
+        const buf = await target.blob.arrayBuffer();
+        loadingUI.set('parse', 0.1, target.name);
+        await nextFrame();
+        let gltf;
+        try {
+          gltf = await loader.parseAsync(buf, '');
+        } catch (err) {
+          console.error(err);
+          showToast(t('metaroom.avatar.parseFailed', { format: 'GLTF/VRM' }));
+          return;
+        }
+        const vrm = gltf.userData.vrm || null;
+        if (vrm) VRMUtils.rotateVRM0(vrm);
+        await mount(vrm ? vrm.scene : gltf.scene, target.name, { ...common, vrm });
+      } else if (ext === 'fbx') {
+        const loader = new FBXLoader(manager);
+        // 使わないシェイプキーは表示後に削除するため、最初から生成しない（数百個あると解析時間の大半を占める）。
+        // 生成するのは、表情に使うものと、Unity 側で重みが名前で設定されたものだけ。番号で設定されている場合は全部生成する
+        const defaults = pendingBlendShapeDefaults;
+        if (!defaults) loader.morphTargetFilter = isExpressionMorph;
+        else if (defaults.byIndex.size === 0) {
+          const named = new Set([...defaults.byName.values()].flatMap((m) => [...m.keys()]));
+          loader.morphTargetFilter = (name) => isExpressionMorph(name) || named.has(name);
+        }
+        const buf = await target.blob.arrayBuffer();
+        // FBX の解析は分割できないため、直前に進捗表示を描画しておく
+        loadingUI.set('parse', 0.1, `${target.name}（${(buf.byteLength / 1048576).toFixed(1)} MB）`);
+        await nextFrame();
+        await mount(loader.parse(buf, ''), target.name, common);
+      } else {
+        urlByName.set(target.name.toLowerCase(), textures.track(target.blob));
+        const loader = new MMDLoader(manager);
+        loadingUI.set('parse', 0.1, target.name);
+        await nextFrame();
+        let mesh;
+        try {
+          mesh = await loader.loadAsync(target.name);
+        } catch (err) {
+          console.error(err);
+          showToast(t('metaroom.avatar.parseFailed', { format: 'MMD' }));
+          return;
+        }
+        await mount(mesh, target.name, { ...common, facingPositiveZ: true });
+      }
+    } catch (err) {
+      console.error(err);
+      showToast(t('metaroom.avatar.error'));
+    }
+    sw.end();
+    if (mountCount === mountBefore) return;
+    sources.set(state.root, { entries: fileEntries });
+    notify();
+    // 表示できたアバターだけを保管する（復元時は保管済みのため不要）
+    if (!restoring) avatarSession?.save(fileEntries, serializeParts()).catch((e) => console.warn(e));
+  }
+
+  // 選択・ドロップされたファイルから読み込む
+  async function loadFiles(fileList) {
+    const files = Array.from(fileList || []);
+    // ここから作る URL は新しいアバター用。前のアバター分は表示を差し替えた後に解放する
+    textures.retire();
+    if (files.length === 0) return;
+    if (loading) {
+      showToast(t('metaroom.avatar.busy'));
+      return;
+    }
+    loading = true;
+    loadingUI.show();
+    loadingUI.set('extract', 0, t('metaroom.avatar.files', { count: files.length }));
+    await nextFrame();
+    try {
+      const entries = await extractAvatarFiles(files, { fflate, onProgress: (ratio, text) => loadingUI.set('extract', ratio, text) });
+      await loadEntries(entries);
+    } catch (error) {
+      console.error('Avatar archive extraction failed', error);
+      showToast(t('metaroom.avatar.failed', { reason: String(error?.message || error) }));
+    } finally {
+      loading = false;
+      loadingUI.hide();
+    }
+  }
+
+  // 保管したアバターを復元する
+  async function restore() {
+    if (!avatarSession) return;
+    try {
+      const saved = await avatarSession.load();
+      if (!saved || loading) return;
+      pendingPartSettings = saved.parts;
+      loading = true;
+      loadingUI.show();
+      loadingUI.set('images', 0, t('metaroom.avatar.restoring'));
+      await nextFrame();
+      try {
+        await loadEntries(saved.entries, true);
+      } finally {
+        pendingPartSettings = null;
+        loading = false;
+        loadingUI.hide();
+      }
+    } catch (e) {
+      console.warn('アバターの復元に失敗しました', e);
+    }
+  }
+
+  // 標準アバターに戻す
+  function reset() {
+    if (loading) return false;
+    textures.retire();
+    clear();
+    showDefault();
+    avatarSession?.clear();
+    notify();
+    showToast(t('metaroom.avatar.reset'));
+    return true;
+  }
+
+  // 衣装テクスチャを、材質ごとのカラーバリエーションの中で順に切り替える
+  function cycleClothTexture() {
+    if (clothTargets.length === 0) return;
+    clothVariantIndex++;
+    const names = new Set();
+    for (const target of clothTargets) {
+      target.index = (target.index + 1) % target.variants.length;
+      const entry = target.variants[target.index];
+      target.mat.map = textures.get(entry.dataUrl);
+      target.mat.needsUpdate = true;
+      names.add(entry.name);
+    }
+    showToast(t('metaroom.avatar.clothChanged', { names: [...names].join(', ') }));
+  }
+
+  function togglePart(index) {
+    const part = parts[index];
+    if (!part) return;
+    part.target.visible = !part.target.visible;
+    avatarSession?.saveParts(serializeParts()).catch((e) => console.warn(e));
+  }
+
+  // 元のファイルと表示状態から作る識別子（同じアバターを送り直さないために使う）
+  async function sourceIdentity(root) {
+    const source = sources.get(root);
+    if (!source) return null;
+    source.hash ??= (async () => {
+      const rows = [];
+      for (const item of source.entries) {
+        const digest = await crypto.subtle.digest('SHA-256', await item.blob.arrayBuffer());
+        rows.push([item.path || item.name, item.guid || '', hex(digest)]);
+      }
+      rows.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+      return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(rows))));
+    })();
+    const visibility = [];
+    root.traverse((o) => {
+      if (o.isMesh) visibility.push(o.visible ? 1 : 0);
+    });
+    return `${await source.hash}:${visibility.join('')}:${clothVariantIndex}`;
+  }
+
+  showDefault();
+
+  return {
+    get root() {
+      return state.root;
+    },
+    get vrm() {
+      return state.vrm;
+    },
+    get bones() {
+      return state.bones;
+    },
+    get browOverlays() {
+      return state.browOverlays;
+    },
+    get height() {
+      return state.height;
+    },
+    get defaultParts() {
+      return state.defaultParts;
+    },
+    get name() {
+      return state.name;
+    },
+    isLoading: () => loading,
+    loadFiles,
+    loadEntries,
+    restore,
+    reset,
+    cycleClothTexture,
+    togglePart,
+    hasSource: (root) => sources.has(root),
+    sourceIdentity,
+    // マルチプレイの共有で、パーツの表示状態や衣装の切り替え候補を送るために使用する
+    partTargets: () => parts.map((part) => part.target),
+    hiddenParts: () => parts.flatMap((part, index) => (part.target.visible ? [] : [index])),
+    availableParts: () => parts.map(({ target, label }, index) => ({ index, label, visible: target.visible })),
+    clothVariantTargets: () => clothTargets.map((c) => ({ mat: c.mat, variants: c.variants.map((v) => v.dataUrl), index: c.index })),
+    clothVariantIndices: () => clothTargets.map((c) => c.index),
+    // マルチプレイで送るアバターの複製に、表示中のアバターの情報を書き込む
+    annotateShared: (source, target) =>
+      annotateSharedVrm(source, target, { root: state.root, vrm: state.vrm, rig: state.bones || state.defaultParts })
+  };
+}

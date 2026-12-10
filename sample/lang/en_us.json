@@ -1,5 +1,5 @@
 {
-  "sample.help": "WASD: move (double-tap to run) / Space: jump / C: crouch / Drag: look / E: interact / R: menu / Drop a VRM: avatar / T: chat / Top edge: menu bar",
+  "sample.help": "WASD: move (double-tap to run) / Space: jump / C: crouch / Drag: look / E: interact / R: menu / Drop a model: avatar / T: chat / Top edge: menu bar",
   "sample.prompt": "E: {verb} the {name}",
   "sample.sign.name": "sign",
   "sample.sign.verb": "Read",
@@ -43,14 +43,12 @@
   "sample.menu.help": "Controls",
   "sample.menu.avatar": "Load avatar",
   "sample.menu.avatarReset": "Remove avatar",
-  "sample.avatar.drop": "Drop a VRM file to use it as your avatar",
-  "sample.avatar.loading": "Loading the avatar",
-  "sample.avatar.loaded": "Avatar loaded",
-  "sample.avatar.failed": "Could not load the avatar",
-  "sample.avatar.notVrm": "Choose a VRM file",
+  "sample.avatar.drop": "Drop avatar files (.vrm / .pmx / .pmd / .fbx / .glb / .zip / .unitypackage)",
   "sample.bar.load": "Load model",
   "sample.bar.reset": "Reset",
-  "sample.bar.capsule": "Default (capsule)",
   "sample.bar.help": "Controls",
-  "sample.mp.close": "Close"
+  "sample.mp.close": "Close",
+  "sample.bar.folder": "Folder",
+  "sample.bar.cloth": "Switch outfit",
+  "sample.menu.parts": "Parts"
 }
