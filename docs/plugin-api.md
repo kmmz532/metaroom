@@ -141,3 +141,25 @@ setup(context) {
 | `createPinchZoom(element, onZoom)` | 2本指のピンチで拡大率の変化を通知する |
 | `createSettings({sections, openDialog, onDialogClose, t})` | 左のサイドバーで節を選ぶ設定画面を作る。節は `items`（toggle・range・select・button）か `build(context)` で中身を定義する |
 | `buildKeyBindingEditor({keyBindings, defaults, groups, labels, …})` | キー設定の編集画面を作る |
+
+## chat プラグインの部品
+
+| 名前 | 内容 |
+|---|---|
+| `createChatRelay({ room, myName, events })` | 表示名とチャットの中継。参加者はホストへ送信し、ホストが送信者の ID を付けて全員へ中継する。`room` には `selfId`・`isHost`・`connected`・`isMember`・`broadcast`・`send` の関数を渡す |
+| `loadName(storage, key)`・`saveName(storage, name, key)` | 表示名の読み込みと保存 |
+
+`metaroom/plugins/chat/chat-relay.js` と `metaroom/plugins/chat/chat-text.js` から読み込む。
+
+設定（`config/chat.json`）の `nameStorageKey` で、表示名を保存するキーを指定する。既定値は `metaroom:player-name` である。既存のアプリから移行する場合は、従来のキーを指定すると保存済みの表示名を引き継げる。
+
+## 共有状態
+
+`context.shared.define(key, spec)` で、参加者と共有する状態を定義する。`spec` には次の関数を渡す。
+
+| 名前 | 内容 |
+|---|---|
+| `read()` | 現在の値を返す |
+| `apply(value)` | ほかの参加者から届いた値を反映する |
+| `validate(value)` | 届いた値を受け付けるかを返す（省略可） |
+| `equal(a, b)` | 値が変わったかの比較（省略可。既定は `Object.is`）。配列などを値で比べる場合に指定する |
