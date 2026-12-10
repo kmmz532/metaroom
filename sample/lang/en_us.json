@@ -1,0 +1,11 @@
+{
+  "sample.help": "WASD: move (double-tap to run) / Space: jump / C: crouch / Drag: look / E: interact",
+  "sample.prompt": "E: {verb} the {name}",
+  "sample.sign.name": "sign",
+  "sample.sign.verb": "Read",
+  "sample.sign.title": "metaroom sample",
+  "sample.sign.body": "This room is built only from metaroom parts. The lamp is a sample plugin (sample/plugins/lamp).",
+  "sample.lampChanged": "Lamp {state}",
+  "sample.lampOn": "on",
+  "sample.lampOff": "off"
+}

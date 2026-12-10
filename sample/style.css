@@ -1,0 +1,104 @@
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #111827;
+  color: #f9fafb;
+  font-family: system-ui, sans-serif;
+}
+canvas {
+  display: block;
+  touch-action: none;
+}
+#hud {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  pointer-events: none;
+}
+#help,
+#prompt {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 55%);
+  font-size: 14px;
+}
+#prompt {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#toast {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: rgb(17 24 39 / 90%);
+}
+#toast.hidden {
+  display: none;
+}
+#joystick {
+  position: fixed;
+  left: 24px;
+  bottom: 24px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 12%);
+  display: none;
+}
+#joystick-knob {
+  position: absolute;
+  left: 40px;
+  top: 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 45%);
+}
+@media (pointer: coarse) {
+  #joystick {
+    display: block;
+  }
+}
+.game-dialog {
+  max-width: min(480px, 90vw);
+  border: none;
+  border-radius: 10px;
+  padding: 20px;
+  background: #1f2937;
+  color: inherit;
+}
+.game-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+.game-dialog h2 {
+  margin-top: 0;
+  font-size: 18px;
+}
+.game-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.btn {
+  padding: 6px 14px;
+  border: 1px solid #4b5563;
+  border-radius: 6px;
+  background: #374151;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

@@ -1,0 +1,11 @@
+{
+  "sample.help": "WASD: 移動（2回押しで走る） / Space: ジャンプ / C: しゃがむ / ドラッグ: 視点 / E: 調べる",
+  "sample.prompt": "E: {name}を{verb}",
+  "sample.sign.name": "看板",
+  "sample.sign.verb": "読む",
+  "sample.sign.title": "metaroom のサンプル",
+  "sample.sign.body": "metaroom の部品だけで作った部屋です。ランプはサンプルのプラグイン（sample/plugins/lamp）として置いています。",
+  "sample.lampChanged": "ランプを{state}",
+  "sample.lampOn": "点けた",
+  "sample.lampOff": "消した"
+}
