@@ -75,6 +75,14 @@ host.hooks.emit('frame', dt, camera);
 | `lang` | 言語ファイルの内容 |
 | `movement` | 通常の移動に代わる動き（`{ active(), update(dt) }`）。`active()` が真の間、`update` が移動を引き受ける（ドアをくぐるなど） |
 
+`interactable` には `{ action(), stage? }` を登録する。`action()` は、そのときに行える操作（`{ target, margin, verb, name, run, available?, reach? }`）を返し、なければ `null` を返す。`stage` は判定の順番を表す。
+
+| stage | 判定 |
+|---|---|
+| 省略 | 近くの物の中で、最も近いものを選ぶ |
+| `override` | `reach` の距離にいれば、近くのほかの物より優先する |
+| `first` | ドアなどの操作より先に判定する |
+
 登録先はプラグインからも追加できる。次の例では、あるプラグインが `pc-part` を定義し、別のプラグインが部品を追加する。
 
 ```js
