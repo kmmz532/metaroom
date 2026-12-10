@@ -172,6 +172,17 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
     dialog.addEventListener('cancel', (e) => {
       if (finishing) e.preventDefault();
     });
+    // ダイアログの外（背景）をクリックしたら閉じる。中で押して外で離したときは閉じない
+    const outside = (e) => {
+      const r = dialog.getBoundingClientRect();
+      return e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+    };
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (e) => (pressedOutside = outside(e)));
+    dialog.addEventListener('click', (e) => {
+      if (pressedOutside && outside(e) && !finishing) dialog.close();
+      pressedOutside = false;
+    });
     button(tr('furniture.reset'), () => {
       f.initial.forEach((v, i) => (inputs[i].value = String(i === 2 ? (v * 180) / Math.PI : v)));
       refresh();
