@@ -242,7 +242,30 @@ const updateMultiplayer = setupMultiplayer({
     leave: byId('room-leave'),
     copy: byId('room-copy')
   },
-  chat: chatUi
+  chat: chatUi,
+  avatar,
+  resolveEmote: (id) => (typeof id === 'string' ? emoteRegistry.get(id) : null),
+  // AvatarController に渡す形の、自分の姿勢（[sit, crouch, deep, prone, walk, run, sprint, phase]）と動作
+  localPose: () => ({
+    pose: [
+      sitState.blend,
+      movement.state.crouchBlend,
+      movement.state.deepCrouchBlend,
+      movement.state.proneBlend,
+      gait.state.walk,
+      gait.state.run,
+      gait.state.sprint,
+      gait.state.cycle
+    ].map((v) => Math.round((v || 0) * 1000) / 1000),
+    action: {
+      id: emote.id,
+      t: emote.id ? emote.t : 0,
+      params: emote.params,
+      look: [headLook.yaw, headLook.pitch],
+      floor: !!sitState.seat?.floor,
+      tuck: movement.jumpTuck()
+    }
+  })
 });
 
 // ---- 入力 ----
