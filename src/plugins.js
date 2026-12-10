@@ -110,9 +110,10 @@ export function createBlockers() {
 export function createSharedStates() {
   const states = new Map();
   return {
-    define(key, { read, apply, validate = () => true }) {
+    // spec: { read, apply, validate?, equal? }（equal は値が変わったかの比較。既定は Object.is）
+    define(key, spec) {
       if (states.has(key)) throw new Error(`共有状態 ${key} はすでに定義されています`);
-      states.set(key, { read, apply, validate });
+      states.set(key, { validate: () => true, ...spec });
       return () => states.delete(key);
     },
     get: (key) => states.get(key),
