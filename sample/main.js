@@ -47,6 +47,9 @@ import chat, { lang as chatLang } from 'metaroom/plugins/chat';
 import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
 import { setupMultiplayer } from './multiplayer.js';
 import { createLookInput, createTouchUi } from 'metaroom/input/look.js';
+import { updateBrowOverlays } from 'metaroom/avatar/brow-overlay.js';
+import { createRenderQuality } from 'metaroom/render-quality.js';
+import { registerPwa } from 'metaroom/pwa/register.js';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 
 // ---- 言語 ----
@@ -71,7 +74,8 @@ for (const element of document.querySelectorAll('[data-t-placeholder]')) element
 
 // ---- 描画 ----
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderQuality = createRenderQuality(renderer);
+registerPwa({ name: 'metaroom-sample' });
 document.getElementById('canvas-container').append(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1f2937);
@@ -286,6 +290,12 @@ const joystick = createJoystick(document.getElementById('joystick-base'), docume
 // ---- 視点（V で 1人称 → 2人称 → 3人称。ドラッグで回し、ホイールでズーム） ----
 const viewCamera = createViewCamera({ camera, actor: player, ceiling: CEILING });
 const firstPerson = () => viewCamera.state.mode === VIEW.FIRST;
+// 透け眉（前髪越しに眉毛を見せる）。既定はオフで、設定画面か B キーで切り替える
+let browOverlay = loadPref('sample:brow-overlay', false);
+function toggleBrowOverlay() {
+  savePref('sample:brow-overlay', (browOverlay = !browOverlay));
+  showToast(t(browOverlay ? 'sample.brow.on' : 'sample.brow.off'));
+}
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   viewCamera.updateFov();
@@ -391,6 +401,13 @@ const settings = createSettings({
       label: t('sample.settings.view'),
       items: [
         {
+          type: 'select',
+          label: t('sample.settings.quality'),
+          options: { low: t('sample.settings.quality.low'), standard: t('sample.settings.quality.standard'), high: t('sample.settings.quality.high') },
+          value: () => renderQuality.state.quality,
+          set: (v) => renderQuality.set(v)
+        },
+        {
           type: 'range',
           label: t('sample.settings.fov'),
           min: 50,
@@ -431,6 +448,7 @@ const settings = createSettings({
       label: t('sample.settings.avatar'),
       items: [
         { type: 'toggle', label: t('sample.settings.blink'), value: getAutoBlinkEnabled, set: () => toggleAutoBlink() },
+        { type: 'toggle', label: t('sample.settings.brow'), value: () => browOverlay, set: toggleBrowOverlay },
         {
           type: 'toggle',
           label: t('sample.settings.webcam'),
@@ -522,6 +540,16 @@ const menu = createRadialMenu({
     ]
   },
   canOpen: () => !dialog.isDialogOpen() && !roomDialog.open && !chatUi.overlay.isOpen(),
+  // 開いている間はポインターロックを外し、マウスで項目を選べるようにする。閉じたら元に戻す
+  onOpen() {
+    const locked = look.locked();
+    if (locked) document.exitPointerLock();
+    return locked;
+  },
+  onClose: (relock) => {
+    if (relock) void look.requestLock();
+  },
+  isMovementKey: (code) => keyboard.isMovementKey(code),
   t
 });
 addEventListener('pointermove', (e) => menu.state.open && menu.moveCursor(e));
@@ -543,6 +571,7 @@ addEventListener('keydown', (e) => {
   }
   if (menu.state.open) return;
   if (e.code === 'KeyP') return photo.toggle();
+  if (e.code === 'KeyB') return toggleBrowOverlay();
   if (photo.state.active) return;
   if (e.code === 'KeyV') viewCamera.cycle();
   if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') viewCamera.setMode(Number(e.code.at(-1)));
@@ -602,6 +631,7 @@ renderer.setAnimationLoop(() => {
   const crouchDrop = avatar.root ? Math.min(0, avatar.root.position.y) : 0;
   const eyeY = THREE.MathUtils.lerp(avatar.height * 0.9 + crouchDrop, 0.26, proneAmt);
   eye.set(player.position.x + photo.state.shift.x, player.position.y + eyeY + photo.state.lift, player.position.z + photo.state.shift.z);
+  updateBrowOverlays(avatar.browOverlays, { camera, actor: player, enabled: browOverlay, firstPerson: firstPerson() });
   if (shownView !== viewCamera.state.mode) showView((shownView = viewCamera.state.mode));
   viewCamera.update({
     head: eye,

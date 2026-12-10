@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { servePwaWorker } from '../src/pwa/register.js';
 
 // サンプルは、このリポジトリの src/ を metaroom として直接読み込む
 const src = fileURLToPath(new URL('../src/', import.meta.url));
@@ -22,6 +23,8 @@ export default defineConfig({
       ...(existsSync(p2p) ? [{ find: /^@metaroom\/p2p\/(.*)$/, replacement: p2p + '$1' }] : [])
     ]
   },
+  // オフラインでも開けるよう、metaroom の Service Worker を sw.js として置く
+  plugins: [servePwaWorker(src + 'pwa/sw.js')],
   server: { fs: { allow: ['..', '../../metaroom-p2p', '../../metaroom-avatar'] } },
   build: { outDir: '../dist-sample', emptyOutDir: true, target: 'es2022' }
 });

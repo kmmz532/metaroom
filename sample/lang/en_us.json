@@ -80,5 +80,12 @@
   "sample.settings.touchUi.auto": "Auto",
   "sample.settings.touchUi.on": "Always",
   "sample.settings.touchUi.off": "Hidden",
-  "sample.bar.photo": "Photo"
+  "sample.bar.photo": "Photo",
+  "sample.settings.brow": "Eyebrows through hair",
+  "sample.brow.on": "Eyebrows through hair: on",
+  "sample.brow.off": "Eyebrows through hair: off",
+  "sample.settings.quality": "Quality",
+  "sample.settings.quality.low": "Power saving",
+  "sample.settings.quality.standard": "Standard",
+  "sample.settings.quality.high": "High"
 }

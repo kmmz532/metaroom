@@ -1430,3 +1430,77 @@ body.photo-mode .chat-bubble-layer {
 .furniture-controls .btn {
   justify-content: center;
 }
+/* 達成の表示 */
+.achievement {
+  position: fixed;
+  top: clamp(64px, 14%, 120px);
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 14px 18px;
+  border: var(--panel-border);
+  border-radius: 14px;
+  background: var(--panel-bg);
+  color: var(--panel-text);
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: achievement-in 0.25s ease-out both;
+}
+.achievement.is-leaving {
+  animation: achievement-out 0.4s ease-in both;
+}
+.achievement-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #334155;
+  color: #e0f2fe;
+  font-size: 18px;
+}
+.achievement-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+.achievement-detail {
+  margin-top: 2px;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+@keyframes achievement-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+@keyframes achievement-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .achievement,
+  .achievement.is-leaving {
+    animation: none;
+  }
+}
+
+.game-dialog[data-kind="multiplayer"],
+.game-dialog[data-kind="furniture"] {
+  width: min(460px, calc(100% - 32px));
+  box-sizing: border-box;
+  overflow: auto;
+}
+.multiplayer-form {
+  display: grid;
+  gap: 10px;
+}
+.multiplayer-form p {
+  margin: 0;
+}

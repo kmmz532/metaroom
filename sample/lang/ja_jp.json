@@ -80,5 +80,12 @@
   "sample.settings.touchUi.auto": "自動",
   "sample.settings.touchUi.on": "常に表示",
   "sample.settings.touchUi.off": "表示しない",
-  "sample.bar.photo": "写真"
+  "sample.bar.photo": "写真",
+  "sample.settings.brow": "透け眉",
+  "sample.brow.on": "透け眉: オン",
+  "sample.brow.off": "透け眉: オフ",
+  "sample.settings.quality": "画質",
+  "sample.settings.quality.low": "省電力",
+  "sample.settings.quality.standard": "標準",
+  "sample.settings.quality.high": "高画質"
 }
