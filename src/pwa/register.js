@@ -13,22 +13,3 @@ export function registerPwa({ url = './sw.js', name = 'metaroom' } = {}) {
   if (document.readyState === 'complete') start();
   else addEventListener('load', start, { once: true });
 }
-
-// Vite のプラグイン。開発中は /sw.js を返し、ビルドでは sw.js を出力する
-export function servePwaWorker(source) {
-  return {
-    name: 'metaroom-pwa-worker',
-    configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
-        if (!req.url?.split('?')[0].endsWith('/sw.js')) return next();
-        const { readFileSync } = await import('node:fs');
-        res.setHeader('Content-Type', 'text/javascript');
-        res.end(readFileSync(source));
-      });
-    },
-    async generateBundle() {
-      const { readFileSync } = await import('node:fs');
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source: readFileSync(source) });
-    }
-  };
-}
