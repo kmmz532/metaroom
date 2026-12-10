@@ -17,14 +17,25 @@ import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 import { AVATAR_FILE_ACCEPT, createAvatarLoader } from 'metaroom/avatar/avatar-loader.js';
 import { bindFileDrop, bindFileInputs } from 'metaroom/ui/file-drop.js';
+import {
+  advanceEmote,
+  applyBodyPose,
+  createEmoteState,
+  createGait,
+  headLookToward,
+  keepAboveFloor,
+  startEmote,
+  updateAvatarHeadLook
+} from 'metaroom/avatar/pose.js';
 import chat, { lang as chatLang } from 'metaroom/plugins/chat';
+import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
 import { setupMultiplayer } from './multiplayer.js';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 
 // ---- 言語 ----
 const translator = createTranslator(localeFromLanguage(navigator.language, ['ja_jp', 'en_us']));
 const { t } = translator;
-for (const table of [coreLang, { ja_jp, en_us }, lampLang, chatLang])
+for (const table of [coreLang, { ja_jp, en_us }, lampLang, chatLang, emoteLang])
   for (const [name, entries] of Object.entries(table)) translator.add(name, entries);
 document.documentElement.lang = translator.locale === 'en_us' ? 'en' : 'ja';
 const helpText = document.getElementById('help');
@@ -140,6 +151,39 @@ host.registries.register('interactable', 'sign', {
 
 // ---- チャット（chat プラグインの画面。送受信はマルチプレイが行う） ----
 host.use(chat({ t, toolbar: document.querySelector('.toolbar') }));
+
+// ---- アバターの動き（metaroom の avatar/pose.js。歩行・しゃがむ・伏せる・エモート・首の向き） ----
+host.use(emotes());
+const emoteRegistry = host.registries.of('emote');
+const emote = createEmoteState();
+const gait = createGait();
+const headLook = { yaw: 0, pitch: 0 };
+function updateAvatarPose(dt, moving) {
+  gait.blend(dt, moving, moving ? gait.state.speed : 0);
+  advanceEmote(emote, dt);
+  const rig = avatar.bones || (avatar.vrm ? null : avatar.defaultParts);
+  const context = {
+    root: avatar.root,
+    actor: player,
+    rig,
+    emote,
+    crouch: movement.state.crouchBlend,
+    deep: movement.state.deepCrouchBlend,
+    prone: movement.state.proneBlend,
+    tuck: movement.jumpTuck(),
+    hipY: rig?.hipY ?? 0.8,
+    height: avatar.height,
+    local: true
+  };
+  if (rig) {
+    applyBodyPose(gait.state.cycle, gait.state.walk, gait.state.run, gait.state.sprint, 0, dt, context);
+    // 首はカメラの方へ向ける（エモート中と伏せているときは正面）
+    const look = emote.id || movement.state.proneBlend > 0 ? { yaw: 0, pitch: 0 } : headLookToward(rig, player, camera.position);
+    updateAvatarHeadLook(headLook, look, dt, context);
+  }
+  avatar.vrm?.update(dt);
+  if (movement.state.proneBlend > 0 && avatar.root) keepAboveFloor(avatar.root, player);
+}
 const chatUi = host.plugins.get('chat');
 
 // ---- マルチプレイ ----
@@ -212,8 +256,8 @@ const movement = createMovement({
   },
   sitting: { state: { active: false, phase: 'none' }, standUp() {} },
   canChangePosture: () => true,
-  canLieDown: () => false,
-  advanceGait() {},
+  canLieDown: () => true,
+  advanceGait: (dt, speed) => gait.advance(dt, speed),
   playFootstep() {},
   showToast,
   t,
@@ -226,6 +270,11 @@ const menu = createRadialMenu({
   root: {
     label: t('sample.menu.title'),
     children: () => [
+      {
+        label: t('emotes.menu'),
+        children: () =>
+          emoteRegistry.entries().map(([id, def]) => ({ label: def.label, active: emote.id === id, run: () => startEmote(emote, id, def) }))
+      },
       {
         label: t('sample.menu.speed'),
         children: () =>
@@ -276,6 +325,7 @@ addEventListener('keydown', (e) => {
   }
   if (menu.state.open) return;
   if (e.code === bindings.jump) movement.startJump();
+  if (e.code === 'KeyZ') movement.toggleProne();
   if (e.code === bindings.interact) currentAction?.run();
 });
 
@@ -307,7 +357,7 @@ renderer.setAnimationLoop(() => {
     right += joystick.vector.x;
   }
   movement.updateCrouchJump(dt);
-  movement.updatePlayerMovement(dt, { forward, right });
+  const moving = movement.updatePlayerMovement(dt, { forward, right });
 
   currentAction = dialog.isDialogOpen() ? null : findAction();
   prompt.hidden = !currentAction;
@@ -315,7 +365,7 @@ renderer.setAnimationLoop(() => {
 
   hooks.emit('frame', dt, camera);
   updateMultiplayer(dt);
-  avatar.vrm?.update(dt);
+  updateAvatarPose(dt, moving);
   cameraTarget.set(player.position.x, player.position.y + 1.3, player.position.z);
   const distance = 3.2;
   camera.position.set(

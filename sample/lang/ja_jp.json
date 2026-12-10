@@ -1,5 +1,5 @@
 {
-  "sample.help": "WASD: 移動（2回押しで走る） / Space: ジャンプ / C: しゃがむ / ドラッグ: 視点 / E: 調べる / R: メニュー / モデルをドロップ: アバター / T: チャット / 画面の上端: メニューバー",
+  "sample.help": "WASD: 移動（2回押しで走る） / Space: ジャンプ / C: しゃがむ / ドラッグ: 視点 / Z: 横になる / E: 調べる / R: メニュー / モデルをドロップ: アバター / T: チャット / 画面の上端: メニューバー",
   "sample.prompt": "E: {name}を{verb}",
   "sample.sign.name": "看板",
   "sample.sign.verb": "読む",
