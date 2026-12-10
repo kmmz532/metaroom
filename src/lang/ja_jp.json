@@ -37,5 +37,18 @@
   "metaroom.avatar.stage.images": "テクスチャを準備しています",
   "metaroom.avatar.stage.parse": "モデルを解析しています",
   "metaroom.avatar.stage.setup": "マテリアルとボーンを設定しています",
-  "metaroom.avatar.stage.upload": "GPU へ転送しています"
+  "metaroom.avatar.stage.upload": "GPU へ転送しています",
+  "metaroom.face.preparing": "準備中",
+  "metaroom.face.stop": "停止",
+  "metaroom.face.off": "Webカメラトラッキング: オフ",
+  "metaroom.face.on": "Webカメラトラッキング: オン",
+  "metaroom.face.tracking": "顔・手を追跡中",
+  "metaroom.face.noFace": "顔を認識できません",
+  "metaroom.face.failed": "顔トラッキングの処理に失敗しました",
+  "metaroom.face.unavailable": "この環境ではWebカメラを利用できません。HTTPS接続か確認してください",
+  "metaroom.face.starting": "Webカメラトラッキングを準備しています",
+  "metaroom.face.ended": "Webカメラトラッキングを停止しました",
+  "metaroom.face.loading": "モデル読み込み中",
+  "metaroom.face.lookForward": "正面を向いてください",
+  "metaroom.face.startFailed": "Webカメラを開始できませんでした。カメラの許可と通信環境を確認してください"
 }

@@ -37,5 +37,18 @@
   "metaroom.avatar.stage.images": "Preparing textures",
   "metaroom.avatar.stage.parse": "Parsing the model",
   "metaroom.avatar.stage.setup": "Setting up materials and bones",
-  "metaroom.avatar.stage.upload": "Uploading to the GPU"
+  "metaroom.avatar.stage.upload": "Uploading to the GPU",
+  "metaroom.face.preparing": "Preparing",
+  "metaroom.face.stop": "Stop",
+  "metaroom.face.off": "Webcam tracking: off",
+  "metaroom.face.on": "Webcam tracking: on",
+  "metaroom.face.tracking": "Tracking face and hands",
+  "metaroom.face.noFace": "No face detected",
+  "metaroom.face.failed": "Face tracking failed",
+  "metaroom.face.unavailable": "The webcam is not available here. Check that the page uses HTTPS",
+  "metaroom.face.starting": "Preparing webcam tracking",
+  "metaroom.face.ended": "Webcam tracking stopped",
+  "metaroom.face.loading": "Loading the model",
+  "metaroom.face.lookForward": "Look straight at the camera",
+  "metaroom.face.startFailed": "Could not start the webcam. Check the camera permission and your connection"
 }
