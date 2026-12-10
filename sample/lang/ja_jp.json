@@ -1,5 +1,5 @@
 {
-  "sample.help": "WASD: 移動（2回押しで走る） / Space: ジャンプ / C: しゃがむ / ドラッグ: 視点 / E: 調べる / R: メニュー / VRMをドロップ: アバター",
+  "sample.help": "WASD: 移動（2回押しで走る） / Space: ジャンプ / C: しゃがむ / ドラッグ: 視点 / E: 調べる / R: メニュー / VRMをドロップ: アバター / T: チャット / 画面の上端: メニューバー",
   "sample.prompt": "E: {name}を{verb}",
   "sample.sign.name": "看板",
   "sample.sign.verb": "読む",
@@ -14,8 +14,6 @@
   "sample.mp.create": "ルーム作成",
   "sample.mp.join": "参加",
   "sample.mp.leave": "退出",
-  "sample.mp.chat": "チャット",
-  "sample.mp.send": "送信",
   "sample.mp.count": "参加者: {count}",
   "sample.mp.member": "参加者 {id}",
   "sample.mp.self": "自分",
@@ -49,5 +47,10 @@
   "sample.avatar.loading": "アバターを読み込んでいます",
   "sample.avatar.loaded": "アバターを読み込みました",
   "sample.avatar.failed": "アバターを読み込めませんでした",
-  "sample.avatar.notVrm": "VRMファイルを選択してください"
+  "sample.avatar.notVrm": "VRMファイルを選択してください",
+  "sample.bar.load": "モデル読込",
+  "sample.bar.reset": "標準に戻す",
+  "sample.bar.capsule": "標準（カプセル）",
+  "sample.bar.help": "操作",
+  "sample.mp.close": "閉じる"
 }

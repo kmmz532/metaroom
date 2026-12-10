@@ -8,31 +8,41 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <div id="hud">
-      <p id="help"></p>
-      <p id="prompt" hidden></p>
+    <!-- 上部のバー。マウスを画面の上端へ寄せると出てくる（タッチ操作では常に表示する） -->
+    <div id="top-area">
+      <div id="top-bar" class="glass-panel">
+        <div class="toolbar">
+          <span class="app-title">metaroom sample</span>
+          <label class="btn btn-blue">
+            <span data-t="sample.bar.load"></span>
+            <input id="avatar-input" type="file" accept=".vrm" hidden />
+          </label>
+          <button id="btn-reset-avatar" class="btn hidden" type="button" data-t="sample.bar.reset"></button>
+          <span id="avatar-name"></span>
+          <button id="btn-room" class="btn" type="button" data-t="sample.mp.title"></button>
+        </div>
+        <button id="btn-help" class="btn" type="button" data-t="sample.bar.help"></button>
+      </div>
+      <p id="help" class="glass-panel hidden"></p>
+      <div id="toast" class="glass-panel hidden" aria-live="polite"></div>
     </div>
-    <input id="avatar-input" type="file" accept=".vrm" hidden />
+    <p id="prompt" hidden></p>
     <div id="drop-overlay" class="hidden" data-t="sample.avatar.drop"></div>
-    <div id="toast" class="hidden" aria-live="polite"></div>
-    <section id="room" aria-labelledby="room-title">
+    <!-- マルチプレイのダイアログ -->
+    <dialog id="room" aria-labelledby="room-title">
       <h2 id="room-title" data-t="sample.mp.title"></h2>
       <p><span id="room-status"></span> / <span id="room-count"></span></p>
       <div class="row">
         <input id="room-code" maxlength="8" autocomplete="off" autocapitalize="characters" data-t-placeholder="sample.mp.code" />
-        <button class="btn" id="room-copy" data-t="sample.mp.copy"></button>
+        <button class="btn" id="room-copy" type="button" data-t="sample.mp.copy"></button>
       </div>
       <div class="row">
-        <button class="btn" id="room-create" data-t="sample.mp.create"></button>
-        <button class="btn" id="room-join" data-t="sample.mp.join"></button>
-        <button class="btn" id="room-leave" data-t="sample.mp.leave"></button>
+        <button class="btn" id="room-create" type="button" data-t="sample.mp.create"></button>
+        <button class="btn" id="room-join" type="button" data-t="sample.mp.join"></button>
+        <button class="btn" id="room-leave" type="button" data-t="sample.mp.leave"></button>
       </div>
-      <div id="chat-log" aria-live="polite"></div>
-      <form id="chat-form" class="row">
-        <input id="chat-input" maxlength="200" autocomplete="off" data-t-placeholder="sample.mp.chat" />
-        <button class="btn" data-t="sample.mp.send"></button>
-      </form>
-    </section>
+      <form method="dialog" class="row end"><button class="btn" data-t="sample.mp.close"></button></form>
+    </dialog>
     <div id="joystick" aria-hidden="true"><div id="joystick-knob"></div></div>
     <script type="module" src="./main.js"></script>
   </body>

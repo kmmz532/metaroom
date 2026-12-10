@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 import { bindFileDrop, bindFileInputs } from 'metaroom/ui/file-drop.js';
+import chat, { lang as chatLang } from 'metaroom/plugins/chat';
 import { createAvatarSlot } from './avatar.js';
 import { setupMultiplayer } from './multiplayer.js';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
@@ -23,10 +24,19 @@ import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 // ---- 言語 ----
 const translator = createTranslator(localeFromLanguage(navigator.language, ['ja_jp', 'en_us']));
 const { t } = translator;
-for (const table of [coreLang, { ja_jp, en_us }, lampLang])
+for (const table of [coreLang, { ja_jp, en_us }, lampLang, chatLang])
   for (const [name, entries] of Object.entries(table)) translator.add(name, entries);
 document.documentElement.lang = translator.locale === 'en_us' ? 'en' : 'ja';
-document.getElementById('help').textContent = t('sample.help');
+const helpText = document.getElementById('help');
+helpText.textContent = t('sample.help');
+document.getElementById('btn-help').addEventListener('click', () => helpText.classList.toggle('hidden'));
+// 上部のバーは、マウスを画面の上端へ寄せている間だけ出す
+const topBar = document.getElementById('top-bar');
+addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  document.body.classList.toggle('top-bar-visible', e.clientY <= 56 || topBar.matches(':hover'));
+});
+document.documentElement.addEventListener('pointerleave', () => document.body.classList.remove('top-bar-visible'));
 for (const element of document.querySelectorAll('[data-t]')) element.textContent = t(element.dataset.t);
 for (const element of document.querySelectorAll('[data-t-placeholder]')) element.placeholder = t(element.dataset.tPlaceholder);
 
@@ -90,6 +100,8 @@ async function loadAvatar(files) {
   showToast(t('sample.avatar.loading'));
   try {
     await avatar.load(file);
+    avatarName.textContent = file.name;
+    resetAvatar.classList.remove('hidden');
     showToast(t('sample.avatar.loaded'));
   } catch (error) {
     console.error(error);
@@ -97,6 +109,15 @@ async function loadAvatar(files) {
   }
 }
 const avatarInput = document.getElementById('avatar-input');
+const avatarName = document.getElementById('avatar-name');
+const resetAvatar = document.getElementById('btn-reset-avatar');
+function unloadAvatar() {
+  avatar.unload();
+  avatarName.textContent = t('sample.bar.capsule');
+  resetAvatar.classList.add('hidden');
+}
+avatarName.textContent = t('sample.bar.capsule');
+resetAvatar.addEventListener('click', unloadAvatar);
 bindFileInputs([avatarInput], loadAvatar);
 bindFileDrop({ overlay: document.getElementById('drop-overlay'), onFiles: loadAvatar });
 
@@ -123,8 +144,14 @@ host.registries.register('interactable', 'sign', {
   })
 });
 
+// ---- チャット（chat プラグインの画面。送受信はマルチプレイが行う） ----
+host.use(chat({ t, toolbar: document.querySelector('.toolbar') }));
+const chatUi = host.plugins.get('chat');
+
 // ---- マルチプレイ ----
 const byId = (id) => document.getElementById(id);
+const roomDialog = byId('room');
+byId('btn-room').addEventListener('click', () => roomDialog.showModal());
 const updateMultiplayer = setupMultiplayer({
   scene,
   player,
@@ -138,18 +165,16 @@ const updateMultiplayer = setupMultiplayer({
     create: byId('room-create'),
     join: byId('room-join'),
     leave: byId('room-leave'),
-    copy: byId('room-copy'),
-    chatForm: byId('chat-form'),
-    chatInput: byId('chat-input'),
-    chatLog: byId('chat-log')
-  }
+    copy: byId('room-copy')
+  },
+  chat: chatUi
 });
 
 // ---- 入力 ----
 const { bindings } = createKeyBindings({
   defaults: { forward: 'KeyW', backward: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sneak: 'KeyC', sprint: 'Shift', interact: 'KeyE' }
 });
-const keyboard = createKeyboardInput({ bindings, canPress: () => !dialog.isDialogOpen() });
+const keyboard = createKeyboardInput({ bindings, canPress: () => !dialog.isDialogOpen() && !roomDialog.open && !chatUi.overlay.isOpen() });
 const joystick = createJoystick(document.getElementById('joystick'), document.getElementById('joystick-knob'));
 
 // 視点（3人称）。ドラッグで回す
@@ -221,7 +246,7 @@ const menu = createRadialMenu({
         run: () => host.registries.of('interactable').get('lamp')?.action().run()
       },
       { label: t('sample.menu.avatar'), dialog: true, run: () => avatarInput.click() },
-      ...(avatar.loaded() ? [{ label: t('sample.menu.avatarReset'), run: () => avatar.unload() }] : []),
+      ...(avatar.loaded() ? [{ label: t('sample.menu.avatarReset'), run: unloadAvatar }] : []),
       { label: t('sample.menu.respawn'), run: () => player.position.copy(SPAWN) },
       {
         label: t('sample.menu.help'),
@@ -234,13 +259,18 @@ const menu = createRadialMenu({
       }
     ]
   },
-  canOpen: () => !dialog.isDialogOpen(),
+  canOpen: () => !dialog.isDialogOpen() && !roomDialog.open && !chatUi.overlay.isOpen(),
   t
 });
 addEventListener('pointermove', (e) => menu.state.open && menu.moveCursor(e));
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('input, textarea') || dialog.isDialogOpen() || e.repeat) return;
+  if (roomDialog.open || chatUi.overlay.isOpen()) return;
   if (e.code === 'KeyR') return menu.toggle();
+  if (e.code === 'KeyT' || e.code === 'Enter') {
+    e.preventDefault();
+    return chatUi.overlay.open();
+  }
   if (menu.state.open) return;
   if (e.code === bindings.jump) movement.startJump();
   if (e.code === bindings.interact) currentAction?.run();

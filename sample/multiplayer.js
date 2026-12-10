@@ -13,8 +13,8 @@ import * as THREE from 'three';
 const PROTOCOL = 1;
 const SEND_INTERVAL = 0.1;
 
-export function setupMultiplayer({ scene, player, host, t, showToast, elements }) {
-  const { code, status, count, create, join, leave, copy, chatForm, chatInput, chatLog } = elements;
+export function setupMultiplayer({ scene, player, host, t, showToast, elements, chat }) {
+  const { code, status, count, create, join, leave, copy } = elements;
   const remotes = new Map(); // 参加者の ID → { mesh, target, yaw }
   const sequences = createSequenceFilter();
   let sequence = 0;
@@ -57,6 +57,7 @@ export function setupMultiplayer({ scene, player, host, t, showToast, elements }
       showToast(t('sample.mp.left', { name: label(id) }));
       removeRemote(id);
       relay.forget(id);
+      chat.bubbles.remove(id);
     },
     onChange: () => {
       count.textContent = t('sample.mp.count', { count: members.size + 1 });
@@ -105,22 +106,20 @@ export function setupMultiplayer({ scene, player, host, t, showToast, elements }
       send: session.send
     },
     myName: () => '',
-    events: { chat: (sender, chat) => appendChat(label(sender), chat.text) }
+    events: {
+      chat: (sender, message) => {
+        chat.overlay.show({ name: label(sender), text: message.text });
+        const remote = remotes.get(sender);
+        if (remote) chat.bubbles.show(sender, message.text, (target) => target.copy(remote.mesh.position).setY(remote.mesh.position.y + 1.1));
+      }
+    }
   });
-  function appendChat(name, text) {
-    const line = document.createElement('p');
-    line.textContent = `${name}: ${text}`;
-    chatLog.append(line);
-    while (chatLog.childElementCount > 30) chatLog.firstElementChild.remove();
-    chatLog.scrollTop = chatLog.scrollHeight;
-  }
-  chatForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const sent = relay.sendChat(chatInput.value);
-    if (sent.error === 'offline') showToast(t('sample.mp.chatOffline'));
+  // chat プラグインの入力欄で送信した発言は、フック chat:send で届く
+  host.hooks.on('chat:send', (text) => {
+    const sent = relay.sendChat(text);
+    if (sent.error === 'offline') return chat.overlay.show({ text: t('sample.mp.chatOffline'), kind: 'system' });
     if (sent.error) return;
-    appendChat(t('sample.mp.self'), sent.text);
-    chatInput.value = '';
+    chat.overlay.show({ name: t('sample.mp.self'), text: sent.text, kind: 'self' });
   });
 
   // ---- 受信 ----
