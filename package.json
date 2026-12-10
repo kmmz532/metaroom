@@ -25,5 +25,8 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/kmmz532/metaroom.git"
+  },
+  "dependencies": {
+    "idb": "^8.0.0"
   }
 }
