@@ -132,4 +132,6 @@ setup(context) {
 | `createMovement(context)` | プレイヤーの移動・姿勢・当たり判定。部屋の範囲や当たり判定、入力は引数で渡す（`src/player/movement.js` の先頭に一覧がある） |
 | `createDialog({ t, hooks })` | 共通のダイアログ。一度に1つだけ開く |
 | `lang` | コアの言語ファイル（`metaroom.*`）。翻訳の関数に追加して使う |
-
+| `createRadialMenu({ root, canOpen, onOpen, onClose })` | 円形のアクションメニュー。項目の階層を渡す。9個以上の項目はページに分ける |
+| `createKeyBindings({ defaults, load, save })` | キーの割り当て。重複の解消と入れ替え、初期化を行う |
+| `createToast(element)` | 短いお知らせを一定時間表示する関数を返す |

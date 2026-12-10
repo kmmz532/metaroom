@@ -7,5 +7,9 @@
   "metaroom.speed.changed": "速度: {label}",
   "metaroom.prone.noSpace": "床の空いているところで横になれます",
   "metaroom.dialog.close": "閉じる",
-  "metaroom.dialog.cancel": "キャンセル"
+  "metaroom.dialog.cancel": "キャンセル",
+  "metaroom.menu.back": "戻る",
+  "metaroom.menu.close": "閉じる",
+  "metaroom.menu.previous": "前のページ",
+  "metaroom.menu.next": "次のページ"
 }
