@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.js",
+    "./plugins/*.js": "./src/plugins/*.js",
     "./plugins/*": "./src/plugins/*/index.js",
     "./*": "./src/*"
   },
