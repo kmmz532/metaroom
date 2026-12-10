@@ -45,4 +45,7 @@ test('display name is saved and cleared through storage', () => {
   assert.equal(loadName(storage), '部員B');
   saveName(storage, '');
   assert.equal(loadName(storage), '');
+  saveName(storage, '部員C', 'app:name');
+  assert.equal(loadName(storage, 'app:name'), '部員C');
+  assert.equal(loadName(storage), '');
 });

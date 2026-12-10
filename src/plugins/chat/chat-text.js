@@ -3,7 +3,8 @@
 export const MAX_NAME_LENGTH = 24;
 export const MAX_TEXT_LENGTH = 200;
 export const MIN_INTERVAL_MS = 500; // 1人あたりの送信間隔の下限
-const NAME_KEY = 'clubroom-walkthrough:player-name';
+// 表示名を保存するキー。アプリごとに config の nameStorageKey で変える
+export const DEFAULT_NAME_KEY = 'metaroom:player-name';
 
 // 制御文字を除いて前後の空白を詰め、長さを制限する。空になれば null
 export function cleanText(value, max) {
@@ -23,18 +24,18 @@ export function validateChat(message) {
   return { text, name: cleanText(message.name, MAX_NAME_LENGTH) };
 }
 
-export function loadName(storage) {
+export function loadName(storage, key = DEFAULT_NAME_KEY) {
   try {
-    return cleanText(storage.getItem(NAME_KEY), MAX_NAME_LENGTH) || '';
+    return cleanText(storage.getItem(key), MAX_NAME_LENGTH) || '';
   } catch {
     return '';
   }
 }
-export function saveName(storage, name) {
+export function saveName(storage, name, key = DEFAULT_NAME_KEY) {
   try {
     const value = cleanText(name, MAX_NAME_LENGTH);
-    if (value) storage.setItem(NAME_KEY, value);
-    else storage.removeItem(NAME_KEY);
+    if (value) storage.setItem(key, value);
+    else storage.removeItem(key);
   } catch {}
 }
 
