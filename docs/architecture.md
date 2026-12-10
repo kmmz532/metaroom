@@ -109,6 +109,23 @@ createMetaroom({ container, world, plugins: [furniture(), monitor({ sites })] })
 
 PCの組み立てなど、部室に固有の仕掛けは clubroom-walkthrough 側のプラグインとして残す。
 
+### 設定と言語ファイル
+
+プラグインは次の構成とする。
+
+```text
+src/plugins/<id>/
+  index.js
+  config.json      既定の設定
+  lang/
+    ja_jp.json
+    en_us.json
+```
+
+利用する側は、既定の設定を上書きする値を `config/<id>.json` に置く。プラグインに渡す設定は、`config.json` に `config/<id>.json` を重ねたものとする。
+
+言語ファイルは、キーと文字列を対応させた平坦なJSONとする。キーは `<id>.<項目>` の形式にする（例: `chat.send`）。コアの文字列は `metaroom.` で始め、コアの `src/lang/` に置く。表示する言語は `navigator.language` から選択し、該当するファイルがなければ `ja_jp` を使用する。
+
 ## 移行の手順
 
 部室がどの段階でも動く状態を保つため、次の順に移す。
