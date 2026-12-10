@@ -135,3 +135,7 @@ setup(context) {
 | `createRadialMenu({ root, canOpen, onOpen, onClose })` | 円形のアクションメニュー。項目の階層を渡す。9個以上の項目はページに分ける |
 | `createKeyBindings({ defaults, load, save })` | キーの割り当て。重複の解消と入れ替え、初期化を行う |
 | `createToast(element)` | 短いお知らせを一定時間表示する関数を返す |
+| `createKeyboardInput({bindings, canPress, sprintTapActions})` | 押下中のキー、移動キーの二度押しによる走行、修飾キーの左右を扱う |
+| `dispatchKeyAction(e, bindings, actions, allow)` | 押されたキーに割り当てた操作を実行する |
+| `createJoystick(base, knob)` | タッチ用のバーチャルスティック。`vector` に -1〜1 の傾きを保持する |
+| `createPinchZoom(element, onZoom)` | 2本指のピンチで拡大率の変化を通知する |

@@ -15,4 +15,6 @@ export { createMovement, SPEEDS } from './player/movement.js';
 export { createDialog } from './ui/dialog.js';
 export { createToast } from './ui/toast.js';
 export { bindableKey, createKeyBindings, KEY_OPTIONS, keyLabel, matchesBinding, resolveBindings } from './input/key-bindings.js';
+export { createKeyboardInput, dispatchKeyAction } from './input/keyboard.js';
+export { createJoystick, createPinchZoom } from './input/touch.js';
 export { createRadialMenu, radialPages } from './ui/radial-menu.js';
