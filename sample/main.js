@@ -482,54 +482,65 @@ const settings = createSettings({
 document.getElementById('btn-settings').addEventListener('click', () => settings.open());
 // ---- アクションメニュー（R） ----
 const SPAWN = new THREE.Vector3(0, 0, 2);
+// メニューのアイコン（Font Awesome の名前）
+const SPEED_ICONS = ['person-walking', 'person-walking', 'person-walking-arrow-right', 'person-running', 'person-running'];
+const VIEW_ICONS = { [VIEW.FIRST]: 'eye', [VIEW.SECOND]: 'user', [VIEW.THIRD]: 'street-view' };
 const menu = createRadialMenu({
   root: {
     label: t('sample.menu.title'),
     children: () => [
       {
         label: t('emotes.menu'),
+        icon: 'hand',
         children: () =>
-          emoteRegistry.entries().map(([id, def]) => ({ label: def.label, active: emote.id === id, run: () => startEmote(emote, id, def) }))
+          emoteRegistry.entries().map(([id, def]) => ({ label: def.label, icon: def.icon, active: emote.id === id, run: () => startEmote(emote, id, def) }))
       },
       {
         label: t('sample.menu.speed'),
+        icon: 'person-running',
         children: () =>
           ['slow', 'walk', 'normal', 'fast', 'fastest'].map((name, i) => ({
             label: t('sample.menu.speed.' + name),
+            icon: SPEED_ICONS[i],
             active: movement.state.speedLevel === i,
             run: () => movement.setSpeedLevel(i)
           }))
       },
       {
         label: t('lamp.name'),
+        icon: 'lightbulb',
         run: () => host.registries.of('interactable').get('lamp')?.action().run()
       },
       {
         label: t('sample.menu.view'),
+        icon: 'video',
         children: () =>
           [VIEW.FIRST, VIEW.SECOND, VIEW.THIRD].map((mode) => ({
             label: t(`sample.view.${mode}`),
+            icon: VIEW_ICONS[mode],
             active: viewCamera.state.mode === mode,
             run: () => viewCamera.setMode(mode)
           }))
       },
-      { label: t(sitState.active ? 'sample.menu.stand' : 'sample.menu.sit'), run: () => sitting.toggle() },
-      { label: t('sample.menu.photo'), run: () => photo.toggle() },
-      { label: t('sample.menu.settings'), dialog: true, run: () => settings.open() },
-      { label: t('sample.menu.avatar'), dialog: true, run: () => avatarInput.click() },
-      ...(avatar.hasSource(avatar.root) ? [{ label: t('sample.menu.avatarReset'), run: () => avatar.reset() }] : []),
+      { label: t(sitState.active ? 'sample.menu.stand' : 'sample.menu.sit'), icon: 'chair', run: () => sitting.toggle() },
+      { label: t('sample.menu.photo'), icon: 'camera', run: () => photo.toggle() },
+      { label: t('sample.menu.settings'), icon: 'gear', dialog: true, run: () => settings.open() },
+      { label: t('sample.menu.avatar'), icon: 'user-gear', dialog: true, run: () => avatarInput.click() },
+      ...(avatar.hasSource(avatar.root) ? [{ label: t('sample.menu.avatarReset'), icon: 'rotate-left', run: () => avatar.reset() }] : []),
       ...(avatar.availableParts().length
         ? [
             {
               label: t('sample.menu.parts'),
+              icon: 'hat-cowboy',
               children: () =>
-                avatar.availableParts().map(({ index, label, visible }) => ({ label, active: visible, run: () => avatar.togglePart(index) }))
+                avatar.availableParts().map(({ index, label, visible }) => ({ label, icon: visible ? 'eye' : 'eye-slash', active: visible, run: () => avatar.togglePart(index) }))
             }
           ]
         : []),
-      { label: t('sample.menu.respawn'), run: () => player.position.copy(SPAWN) },
+      { label: t('sample.menu.respawn'), icon: 'house', run: () => player.position.copy(SPAWN) },
       {
         label: t('sample.menu.help'),
+        icon: 'circle-question',
         dialog: true,
         run: () => {
           const text = document.createElement('p');
