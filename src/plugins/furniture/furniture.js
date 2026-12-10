@@ -3,7 +3,8 @@
 //   world: { movableFurniture, seats, halfW, halfD, zOffset, rotorSource }
 //   colliders: 壁や家具の当たり判定の配列 / showToast(text) / wrapAngle(angle) / t(key)
 //   modules: 必要になったときに読み込む機能（multiplayer, sitting, scene, util, movement, interaction, photo）
-export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr, modules }) {
+//   hooks: 省略可。判定のフック furniture:move（家具の id）で、編集と持ち運びを取りやめられる
+export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr, modules, hooks }) {
   const { movableFurniture, seats, halfW, halfD, zOffset: ROOM_Z_OFFSET, rotorSource: fanRotor } = world;
   function readFurniture(id) {
     const f = movableFurniture.get(id);
@@ -47,6 +48,7 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
   async function editFurniture(id) {
     const f = movableFurniture.get(id);
     if (!f || carryingFurniture || carryPending || carriedVisuals.has(id)) return;
+    if (hooks && !hooks.check('furniture:move', id)) return;
     const [{ sharedLocks, flushSharedState }, { sitState }, { playerGroup }, { showToast }] = await Promise.all([
       modules.multiplayer(),
       modules.sitting(),
@@ -365,6 +367,7 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
   async function beginFurnitureCarry(id) {
     const f = movableFurniture.get(id);
     if (!f || carryingFurniture || carryPending || carriedVisuals.has(id)) return;
+    if (hooks && !hooks.check('furniture:move', id)) return;
     carryPending = true;
     let locked = false;
     let locks;

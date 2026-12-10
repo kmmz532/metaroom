@@ -20,6 +20,14 @@ export function createEmotes({ config = {}, t = (key) => key } = {}) {
   return emotes;
 }
 
-export default function emotes(options) {
-  return { id: 'emotes', setup: () => ({ emotes: createEmotes(options) }) };
+// エモートを context.register('emote', id, 定義) で登録する
+export default function emotes(options = {}) {
+  return {
+    id: 'emotes',
+    setup(context) {
+      const list = createEmotes({ t: context.t, ...options });
+      for (const [id, def] of Object.entries(list)) context.register('emote', id, def);
+      return { emotes: list };
+    }
+  };
 }

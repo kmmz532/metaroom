@@ -1,0 +1,113 @@
+# プラグインの API
+
+metaroom の機能は、プラグインから登録（register）とフック（hook）を通して拡張する。プラグインはコアの内部を直接 import せず、`setup` に渡される context だけを使用する。
+
+## プラグインの形式
+
+```js
+export default function myPlugin(options = {}) {
+  return {
+    id: 'my-plugin',
+    requires: ['chat'], // 先に登録されている必要があるプラグイン（省略可）
+    setup(context, options) {
+      // 登録とフックはここで行う。戻り値はほかのプラグインに公開する API とする
+      return { hello: () => 'hi' };
+    }
+  };
+}
+```
+
+- `id` は一意とする。同じ `id` のプラグインは登録できない。
+- `setup` は Promise を返してもよい。その場合、`host.ready()` で完了を待つ。
+- `setup` の中で登録したもの（register、フック、`onDispose`）は、`host.unload(id)` でまとめて取り消される。
+
+## ホスト
+
+```js
+import { createPluginHost } from 'metaroom';
+
+const host = createPluginHost({ scene, camera, t });
+host.use(chat()).use(emotes(), { enabled: ['wave'] });
+await host.ready();
+host.hooks.emit('frame', dt, camera);
+```
+
+| 名前 | 内容 |
+|---|---|
+| `use(plugin, options)` | プラグインを登録する。`requires` が揃っていなければ例外とする |
+| `ready()` | 非同期の `setup` がすべて終わるまで待つ |
+| `unload(id)` | プラグインを外す。ほかのプラグインに `requires` されていれば例外とする |
+| `plugins` | `id` → `setup` の戻り値 |
+| `hooks` | フック（後述） |
+| `registries` | 登録先（後述）。`of(type)` で一覧を引く |
+
+`createPluginHost` に渡した値（`scene`・`camera`・`t` など）は、そのまま context に含まれる。
+
+## context
+
+| 名前 | 内容 |
+|---|---|
+| `id` | プラグインの `id` |
+| `register(type, id, value)` | 登録先 `type` に登録する。取り消す関数を返す |
+| `registry(type)` | 登録先を読む（`get`・`has`・`entries`・`values`） |
+| `defineRegistry(type, { validate })` | 登録先の種類を追加する。ほかのプラグインが登録できるようになる |
+| `plugin(id)` | ほかのプラグインの API を取得する |
+| `hooks` | フック（後述） |
+| `on(name, fn)`・`emit(name, ...args)` | `hooks.on`・`hooks.emit` と同じ |
+| `onDispose(fn)` | プラグインを外すときに呼ぶ処理を追加する |
+| `menu.add(group, item)` | アクションメニューに項目を追加する |
+| `colliders.add(fn)` | 当たり判定を返す関数を追加する |
+| `blockers.add(kind, condition)` | 移動やダイアログを止める条件を追加する |
+| `shared.define(key, { read, apply, validate })` | マルチプレイで共有する状態を定義する |
+| `settings.addSection(section)` | 設定画面に項目を追加する |
+
+## 登録先
+
+コアは次の登録先を用意する。登録時と取り消し時には、フック `registry:<type>` に `{ action: 'add' | 'remove', id, value }` を通知する。
+
+| type | 登録するもの |
+|---|---|
+| `emote` | エモート（`{ label, icon, duration, aim(t), ... }`） |
+| `command` | 名前付きの処理。キー操作やメニューから呼ぶ |
+| `keybind` | キー操作（`{ key, command }`） |
+| `setting` | 設定の項目 |
+| `interactable` | 調べる・座るなど、操作できる物 |
+| `lang` | 言語ファイルの内容 |
+
+登録先はプラグインからも追加できる。たとえば `pc-build` は `pc-part` を定義し、ほかのプラグインが部品を追加できるようにする。
+
+```js
+setup(context) {
+  context.defineRegistry('pc-part', { validate: (part) => { if (!part.slot) throw new Error('slot が必要です'); } });
+}
+// 別のプラグイン
+setup(context) {
+  context.register('pc-part', 'gpu-large', { slot: 'pcie', model: '...' });
+}
+```
+
+## フック
+
+フックは次の3種類とする。いずれも登録時に `{ priority }` を指定でき、値が小さいものから呼ぶ。同じ優先度は登録順とする。
+
+| 種類 | 登録 | 呼び出し | 用途 |
+|---|---|---|---|
+| 通知 | `on(name, fn, { once })` | `emit(name, ...args)` | 起きたことを知らせる。戻り値は使用しない |
+| 書き換え | `filter(name, fn)` | `applyFilters(name, value, ...args)` | 値を順に渡して書き換える |
+| 判定 | `guard(name, fn)` | `check(name, ...args)` | 1つでも `false` を返せば、処理を取りやめる |
+
+コアとプラグインが使用するフックの名前は次のとおりとする。
+
+| 名前 | 種類 | 引数 |
+|---|---|---|
+| `frame` | 通知 | `dt`・`camera` |
+| `plugin:ready` | 通知 | プラグインの `id` |
+| `plugin:unload` | 通知 | プラグインの `id` |
+| `registry:<type>` | 通知 | `{ action, id, value }` |
+| `avatar:change` | 通知 | アバター |
+| `chat:send` | 通知 | 送信する文字列 |
+| `chat:receive` | 書き換え | `{ name, text }`。`null` を返すと表示しない |
+| `player:speed` | 書き換え | 移動速度 |
+| `menu:items` | 書き換え | アクションメニューの項目の配列 |
+| `player:sit` | 判定 | 座る場所 |
+| `furniture:move` | 判定 | 家具の `id` |

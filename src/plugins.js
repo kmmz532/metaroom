@@ -1,5 +1,5 @@
 // プラグインの登録と、プラグインから metaroom の機能に処理を登録する口（context）
-// DOM や three.js に依存しない部分だけをここに置く
+// DOM や three.js に依存しない部分だけをここに置く。API の一覧は docs/plugin-api.md を参照
 
 // 登録した項目の一覧。add は登録を取り消す関数を返す
 export function createRegistry() {
@@ -13,19 +13,84 @@ export function createRegistry() {
   };
 }
 
-// 通知（frame・avatar-change など）を受け取る仕組み
-export function createEvents() {
-  const listeners = new Map();
+// ID 付きの登録先（エモート・コマンド・キー操作など）。同じ ID は2回登録できない
+export function createKeyedRegistry({ validate } = {}) {
+  const items = new Map();
   return {
-    on(event, listener) {
-      if (!listeners.has(event)) listeners.set(event, new Set());
-      listeners.get(event).add(listener);
-      return () => listeners.get(event)?.delete(listener);
+    register(id, value) {
+      if (typeof id !== 'string' || !id) throw new Error('登録には ID が必要です');
+      if (items.has(id)) throw new Error(`${id} はすでに登録されています`);
+      validate?.(value, id);
+      items.set(id, value);
+      return () => {
+        if (items.get(id) === value) items.delete(id);
+      };
     },
-    emit(event, ...args) {
-      for (const listener of listeners.get(event) || []) listener(...args);
-    }
+    get: (id) => items.get(id),
+    has: (id) => items.has(id),
+    entries: () => [...items.entries()],
+    values: () => [...items.values()]
   };
+}
+
+// 優先度順に並べた処理の一覧。priority が小さいものから呼ぶ。同じ優先度は登録順
+function createOrderedList() {
+  let items = [];
+  return {
+    add(fn, priority = 0) {
+      const item = { fn, priority };
+      const index = items.findIndex((other) => other.priority > priority);
+      items = index < 0 ? [...items, item] : [...items.slice(0, index), item, ...items.slice(index)];
+      return () => {
+        items = items.filter((other) => other !== item);
+      };
+    },
+    // 呼んでいる途中で登録や取り消しがあっても、呼び始めた時点の一覧を使う
+    snapshot: () => items
+  };
+}
+
+// フック。3種類ある
+// - on / emit: 通知。戻り値は使わない（frame・avatar:change など）
+// - filter / applyFilters: 値を順に渡して書き換える（移動速度・メニューの項目など）
+// - guard / check: 処理の前に呼び、どれか1つでも false を返せば取りやめる（着席・家具の移動など）
+export function createHooks() {
+  const kinds = { on: new Map(), filter: new Map(), guard: new Map() };
+  const listOf = (kind, name) => {
+    if (!kinds[kind].has(name)) kinds[kind].set(name, createOrderedList());
+    return kinds[kind].get(name);
+  };
+  const items = (kind, name) => kinds[kind].get(name)?.snapshot() || [];
+  return {
+    on(name, fn, { priority = 0, once = false } = {}) {
+      let off = null;
+      const handler = once
+        ? (...args) => {
+            off();
+            return fn(...args);
+          }
+        : fn;
+      off = listOf('on', name).add(handler, priority);
+      return off;
+    },
+    emit(name, ...args) {
+      for (const { fn } of items('on', name)) fn(...args);
+    },
+    filter: (name, fn, { priority = 0 } = {}) => listOf('filter', name).add(fn, priority),
+    applyFilters(name, value, ...args) {
+      let result = value;
+      for (const { fn } of items('filter', name)) result = fn(result, ...args);
+      return result;
+    },
+    guard: (name, fn, { priority = 0 } = {}) => listOf('guard', name).add(fn, priority),
+    check: (name, ...args) => items('guard', name).every(({ fn }) => fn(...args) !== false)
+  };
+}
+
+// on / emit だけを持つ通知の仕組み
+export function createEvents() {
+  const { on, emit } = createHooks();
+  return { on, emit };
 }
 
 // 移動・姿勢の変更・ダイアログなどを止める条件。種類ごとに、どれか1つでも真なら止める
@@ -55,39 +120,6 @@ export function createSharedStates() {
   };
 }
 
-// プラグインに渡す context を作る。services には、コアが用意した機能（scene・dialog など）を渡す
-export function createPluginHost(services = {}) {
-  const events = createEvents();
-  const host = {
-    events,
-    actions: createRegistry(),
-    colliders: createRegistry(),
-    blockers: createBlockers(),
-    shared: createSharedStates(),
-    menu: createMenuRegistry(),
-    settings: createRegistry(),
-    plugins: new Map()
-  };
-  const context = {
-    ...services,
-    on: events.on,
-    actions: { add: host.actions.add },
-    colliders: { add: host.colliders.add },
-    blockers: { add: host.blockers.add },
-    shared: { define: host.shared.define },
-    menu: { add: host.menu.add },
-    settings: { addSection: host.settings.add }
-  };
-  // プラグインを順に登録する。同じ id は2回登録できない
-  host.use = (plugin) => {
-    if (!plugin?.id || typeof plugin.setup !== 'function') throw new Error('プラグインには id と setup が必要です');
-    if (host.plugins.has(plugin.id)) throw new Error(`プラグイン ${plugin.id} はすでに登録されています`);
-    host.plugins.set(plugin.id, plugin.setup(context) ?? {});
-    return host;
-  };
-  return host;
-}
-
 // アクションメニューの項目。group（tools など）ごとに並べる
 function createMenuRegistry() {
   const groups = new Map();
@@ -98,4 +130,138 @@ function createMenuRegistry() {
     },
     list: (group) => groups.get(group)?.list() || []
   };
+}
+
+// コアが用意する登録先の種類。プラグインは defineRegistry で種類を追加できる
+export const CORE_REGISTRIES = ['emote', 'command', 'keybind', 'setting', 'interactable', 'lang'];
+
+// 登録先の種類ごとの一覧。登録と取り消しは registry:<種類> のフックで通知する
+export function createRegistries(hooks = createHooks()) {
+  const types = new Map();
+  const api = {
+    define(type, options) {
+      if (types.has(type)) throw new Error(`登録先 ${type} はすでにあります`);
+      types.set(type, createKeyedRegistry(options));
+      return () => types.delete(type);
+    },
+    of(type) {
+      const registry = types.get(type);
+      if (!registry) throw new Error(`登録先 ${type} はありません`);
+      return registry;
+    },
+    has: (type) => types.has(type),
+    types: () => [...types.keys()],
+    register(type, id, value) {
+      const unregister = api.of(type).register(id, value);
+      hooks.emit(`registry:${type}`, { action: 'add', id, value });
+      return () => {
+        unregister();
+        hooks.emit(`registry:${type}`, { action: 'remove', id, value });
+      };
+    }
+  };
+  for (const type of CORE_REGISTRIES) api.define(type);
+  return api;
+}
+
+// プラグインを管理する。services には、コアが用意した機能（scene・dialog など）を渡す。
+// プラグインは { id, requires?, setup(context, options) } の形。setup の戻り値（API）は host.plugins に保持し、
+// ほかのプラグインからは context.plugin(id) で使う
+export function createPluginHost(services = {}) {
+  const hooks = createHooks();
+  const registries = createRegistries(hooks);
+  const host = {
+    hooks,
+    events: { on: hooks.on, emit: hooks.emit },
+    registries,
+    actions: createRegistry(),
+    colliders: createRegistry(),
+    blockers: createBlockers(),
+    shared: createSharedStates(),
+    menu: createMenuRegistry(),
+    settings: createRegistry(),
+    plugins: new Map()
+  };
+  const records = new Map(); // プラグインの id → { requires, disposers }
+  const pending = [];
+
+  const createContext = (id) => {
+    const { disposers } = records.get(id);
+    // 登録を取り消す関数を記録し、プラグインを外すときにまとめて呼ぶ
+    const track =
+      (fn) =>
+      (...args) => {
+        const off = fn(...args);
+        if (typeof off === 'function') disposers.push(off);
+        return off;
+      };
+    return {
+      ...services,
+      id,
+      hooks: {
+        on: track(hooks.on),
+        emit: hooks.emit,
+        filter: track(hooks.filter),
+        applyFilters: hooks.applyFilters,
+        guard: track(hooks.guard),
+        check: hooks.check
+      },
+      on: track(hooks.on),
+      emit: hooks.emit,
+      register: track(registries.register),
+      registry: (type) => {
+        const { get, has, entries, values } = registries.of(type);
+        return { get, has, entries, values };
+      },
+      defineRegistry: track(registries.define),
+      plugin: (other) => {
+        if (!host.plugins.has(other)) throw new Error(`プラグイン ${other} は読み込まれていません`);
+        return host.plugins.get(other);
+      },
+      onDispose: (fn) => disposers.push(fn),
+      actions: { add: track(host.actions.add) },
+      colliders: { add: track(host.colliders.add) },
+      blockers: { add: track(host.blockers.add) },
+      shared: { define: track(host.shared.define) },
+      menu: { add: track(host.menu.add) },
+      settings: { addSection: track(host.settings.add) }
+    };
+  };
+
+  // プラグインを登録する。同じ id は2回登録できない。requires のプラグインは先に登録しておく
+  host.use = (plugin, options = {}) => {
+    if (!plugin?.id || typeof plugin.setup !== 'function') throw new Error('プラグインには id と setup が必要です');
+    const { id, requires = [] } = plugin;
+    if (host.plugins.has(id)) throw new Error(`プラグイン ${id} はすでに登録されています`);
+    const missing = requires.filter((other) => !host.plugins.has(other));
+    if (missing.length) throw new Error(`プラグイン ${id} には ${missing.join('・')} が必要です`);
+    records.set(id, { requires, disposers: [] });
+    const result = plugin.setup(createContext(id), options);
+    const ready = (api) => {
+      host.plugins.set(id, api ?? {});
+      hooks.emit('plugin:ready', id);
+    };
+    if (typeof result?.then === 'function') {
+      host.plugins.set(id, {});
+      pending.push(result.then(ready));
+    } else ready(result);
+    return host;
+  };
+
+  // 非同期の setup がすべて終わるまで待つ
+  host.ready = () => Promise.all(pending).then(() => host);
+
+  // プラグインを外し、そのプラグインが登録したものをすべて取り消す
+  host.unload = (id) => {
+    if (!records.has(id)) return false;
+    const dependents = [...records].filter(([, record]) => record.requires.includes(id)).map(([other]) => other);
+    if (dependents.length) throw new Error(`${dependents.join('・')} が ${id} を必要としています`);
+    hooks.emit('plugin:unload', id);
+    for (const off of records.get(id).disposers.reverse()) off();
+    records.delete(id);
+    host.plugins.delete(id);
+    return true;
+  };
+
+  return host;
 }

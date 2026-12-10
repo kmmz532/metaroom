@@ -14,9 +14,17 @@ export default function chat({ config = {}, t, onSend, parent, toolbar } = {}) {
   const merged = mergeConfig(defaults, config);
   return {
     id: 'chat',
-    setup() {
-      const overlay = createChatOverlay({ config: merged.overlay, t, onSend, parent, toolbar });
+    setup(context = {}) {
+      const translate = t || context.t || ((key) => key);
+      // 送信はフック chat:send でも受け取れる。onSend を渡せばそちらも呼ぶ
+      const send = (text) => {
+        context.emit?.('chat:send', text);
+        onSend?.(text);
+      };
+      const overlay = createChatOverlay({ config: merged.overlay, t: translate, onSend: send, parent, toolbar });
       const bubbles = createChatBubbles({ config: merged.bubble, parent });
+      context.register?.('command', 'chat.open', overlay.open);
+      context.on?.('frame', (dt, camera) => camera && bubbles.update(camera));
       return { overlay, bubbles };
     }
   };

@@ -164,6 +164,8 @@ plugins/<id>/     そのアプリに固有のプラグイン（構成は metaroo
 config/<id>.json  プラグインの設定の上書き
 ```
 
+プラグインの context・登録先・フックの一覧は [plugin-api.md](plugin-api.md) に記載する。
+
 ### 設定と言語ファイル
 
 プラグインは次の構成とする。
