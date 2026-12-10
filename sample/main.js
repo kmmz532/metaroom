@@ -15,6 +15,8 @@ import {
 import * as THREE from 'three';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
+import { bindFileDrop, bindFileInputs } from 'metaroom/ui/file-drop.js';
+import { createAvatarSlot } from './avatar.js';
 import { setupMultiplayer } from './multiplayer.js';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 
@@ -79,6 +81,24 @@ body.position.y = HEIGHT / 2;
 player.add(body);
 player.position.set(0, 0, 2);
 scene.add(player);
+
+// ---- アバター（VRM を選ぶか、画面へドロップすると差し替える） ----
+const avatar = createAvatarSlot({ player, placeholder: body });
+async function loadAvatar(files) {
+  const file = [...files].find((f) => /\.vrm$/i.test(f.name));
+  if (!file) return showToast(t('sample.avatar.notVrm'));
+  showToast(t('sample.avatar.loading'));
+  try {
+    await avatar.load(file);
+    showToast(t('sample.avatar.loaded'));
+  } catch (error) {
+    console.error(error);
+    showToast(t('sample.avatar.failed'));
+  }
+}
+const avatarInput = document.getElementById('avatar-input');
+bindFileInputs([avatarInput], loadAvatar);
+bindFileDrop({ overlay: document.getElementById('drop-overlay'), onFiles: loadAvatar });
 
 // ---- UI とプラグイン ----
 const showToast = createToast(document.getElementById('toast'));
@@ -200,6 +220,8 @@ const menu = createRadialMenu({
         label: t('lamp.name'),
         run: () => host.registries.of('interactable').get('lamp')?.action().run()
       },
+      { label: t('sample.menu.avatar'), dialog: true, run: () => avatarInput.click() },
+      ...(avatar.loaded() ? [{ label: t('sample.menu.avatarReset'), run: () => avatar.unload() }] : []),
       { label: t('sample.menu.respawn'), run: () => player.position.copy(SPAWN) },
       {
         label: t('sample.menu.help'),
@@ -262,6 +284,7 @@ renderer.setAnimationLoop(() => {
 
   hooks.emit('frame', dt, camera);
   updateMultiplayer(dt);
+  avatar.update(dt);
   cameraTarget.set(player.position.x, player.position.y + 1.3, player.position.z);
   const distance = 3.2;
   camera.position.set(

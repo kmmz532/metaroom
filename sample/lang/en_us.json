@@ -1,5 +1,5 @@
 {
-  "sample.help": "WASD: move (double-tap to run) / Space: jump / C: crouch / Drag: look / E: interact / R: menu",
+  "sample.help": "WASD: move (double-tap to run) / Space: jump / C: crouch / Drag: look / E: interact / R: menu / Drop a VRM: avatar",
   "sample.prompt": "E: {verb} the {name}",
   "sample.sign.name": "sign",
   "sample.sign.verb": "Read",
@@ -42,5 +42,12 @@
   "sample.menu.speed.fast": "Fast",
   "sample.menu.speed.fastest": "Fastest",
   "sample.menu.respawn": "Back to start",
-  "sample.menu.help": "Controls"
+  "sample.menu.help": "Controls",
+  "sample.menu.avatar": "Load avatar",
+  "sample.menu.avatarReset": "Remove avatar",
+  "sample.avatar.drop": "Drop a VRM file to use it as your avatar",
+  "sample.avatar.loading": "Loading the avatar",
+  "sample.avatar.loaded": "Avatar loaded",
+  "sample.avatar.failed": "Could not load the avatar",
+  "sample.avatar.notVrm": "Choose a VRM file"
 }

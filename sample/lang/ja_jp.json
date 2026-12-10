@@ -1,5 +1,5 @@
 {
-  "sample.help": "WASD: 移動（2回押しで走る） / Space: ジャンプ / C: しゃがむ / ドラッグ: 視点 / E: 調べる / R: メニュー",
+  "sample.help": "WASD: 移動（2回押しで走る） / Space: ジャンプ / C: しゃがむ / ドラッグ: 視点 / E: 調べる / R: メニュー / VRMをドロップ: アバター",
   "sample.prompt": "E: {name}を{verb}",
   "sample.sign.name": "看板",
   "sample.sign.verb": "読む",
@@ -42,5 +42,12 @@
   "sample.menu.speed.fast": "速い",
   "sample.menu.speed.fastest": "最速",
   "sample.menu.respawn": "初期位置へ戻る",
-  "sample.menu.help": "操作方法"
+  "sample.menu.help": "操作方法",
+  "sample.menu.avatar": "アバターを読み込む",
+  "sample.menu.avatarReset": "アバターを外す",
+  "sample.avatar.drop": "VRMファイルをドロップしてアバターにする",
+  "sample.avatar.loading": "アバターを読み込んでいます",
+  "sample.avatar.loaded": "アバターを読み込みました",
+  "sample.avatar.failed": "アバターを読み込めませんでした",
+  "sample.avatar.notVrm": "VRMファイルを選択してください"
 }
