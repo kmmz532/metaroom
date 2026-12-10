@@ -1,0 +1,6 @@
+{
+  "homeUrl": "https://example.com/",
+  "editorUrl": "https://christianjann.github.io/vscode-web/",
+  "screenWidthPx": 1280,
+  "zoom": { "min": 50, "max": 300, "step": 10 }
+}
