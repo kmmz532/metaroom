@@ -1,0 +1,86 @@
+// チャットの画面（画面左下に重ねて表示する）
+// - 届いた発言は一定時間表示し、徐々に消す
+// - open() で入力欄を開き、Enter で送信、Esc で閉じる。開いている間は過去の発言も表示する
+// - 送信した文字列は onSend に渡す。送受信そのものはこの画面の外で行う
+const el = (tag, className, props = {}) => Object.assign(document.createElement(tag), { className }, props);
+
+export function createChatOverlay({ config, t, onSend, parent = document.body, toolbar }) {
+  const root = el('div', 'chat-overlay');
+  root.setAttribute('aria-label', t('chat.label'));
+  const log = el('ol', 'chat-overlay-log');
+  log.setAttribute('aria-live', 'polite');
+  const form = el('form', 'chat-overlay-form');
+  const input = el('input', 'chat-overlay-input', {
+    type: 'text',
+    maxLength: config.maxLength,
+    autocomplete: 'off',
+    placeholder: t('chat.placeholder')
+  });
+  input.setAttribute('aria-label', t('chat.input'));
+  input.setAttribute('enterkeyhint', 'send');
+  form.append(input);
+  root.append(log, form);
+  parent.append(root);
+
+  let isOpen = false;
+  const open = () => {
+    if (isOpen) return;
+    isOpen = true;
+    document.exitPointerLock?.();
+    root.classList.add('is-open');
+    input.value = '';
+    // 開くキーの文字が入力欄に入らないよう、次のフレームで移る
+    requestAnimationFrame(() => input.focus());
+    log.scrollTop = log.scrollHeight;
+  };
+  const close = () => {
+    if (!isOpen) return;
+    isOpen = false;
+    root.classList.remove('is-open');
+    input.blur();
+    log.scrollTop = log.scrollHeight;
+  };
+
+  // kind: chat（発言）/ self（自分の発言）/ system（参加・退出などのお知らせ）
+  const show = ({ name = '', text, kind = 'chat' }) => {
+    const line = el('li', `chat-overlay-line is-${kind}`);
+    if (name) line.append(el('span', 'chat-overlay-name', { textContent: name }));
+    line.append(document.createTextNode(text));
+    log.append(line);
+    while (log.children.length > config.maxLines) log.firstElementChild.remove();
+    log.scrollTop = log.scrollHeight;
+    setTimeout(() => line.classList.add('is-fading'), config.visibleMs);
+    setTimeout(() => line.classList.add('is-old'), config.visibleMs + config.fadeMs);
+  };
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (text) onSend?.(text);
+    close();
+  });
+  input.addEventListener('keydown', (e) => {
+    // 部屋の操作キーやメニューの Esc として扱わない
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+    }
+  });
+  input.addEventListener('keyup', (e) => e.stopPropagation());
+  input.addEventListener('blur', () => {
+    if (isOpen && !input.value.trim()) close();
+  });
+  for (const type of ['pointerdown', 'wheel', 'touchstart']) root.addEventListener(type, (e) => e.stopPropagation());
+
+  // キーボードのない環境向けのボタン
+  if (toolbar) {
+    const button = el('button', 'btn', { type: 'button', title: t('chat.button') });
+    button.innerHTML = '<i class="icon fa-solid fa-comment" aria-hidden="true"></i><span></span>';
+    button.querySelector('span').textContent = t('chat.button');
+    button.addEventListener('click', () => (isOpen ? close() : open()));
+    toolbar.append(button);
+  }
+
+  return { open, close, show, isOpen: () => isOpen };
+}

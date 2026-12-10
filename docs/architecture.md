@@ -157,6 +157,13 @@ createMetaroom({ container, world, plugins: [furniture(), monitor({ sites })] })
 
 冷蔵庫や扇風機など、部室に固有の仕掛けは clubroom-walkthrough 側のプラグインとして残す。
 
+利用する側のリポジトリは、次のように配置する。
+
+```text
+plugins/<id>/     そのアプリに固有のプラグイン（構成は metaroom のプラグインと同じ）
+config/<id>.json  プラグインの設定の上書き
+```
+
 ### 設定と言語ファイル
 
 プラグインは次の構成とする。

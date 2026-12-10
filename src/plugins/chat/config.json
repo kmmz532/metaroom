@@ -1,0 +1,16 @@
+{
+  "overlay": {
+    "maxLines": 100,
+    "visibleMs": 8000,
+    "fadeMs": 1500,
+    "maxLength": 200
+  },
+  "bubble": {
+    "baseMs": 5000,
+    "perCharMs": 60,
+    "maxMs": 12000,
+    "fadeMs": 600,
+    "minDistance": 0.6,
+    "maxDistance": 14
+  }
+}
