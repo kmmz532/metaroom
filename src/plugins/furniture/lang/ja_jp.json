@@ -1,0 +1,19 @@
+{
+  "furniture.busy": "他の参加者が操作中です",
+  "furniture.syncFailed": "家具の同期に失敗しました",
+  "furniture.carryStart": "家具を持ちました。右クリックで置く・Escで戻す",
+  "furniture.cannotPlace": "この位置には置けません",
+  "furniture.cannotPlaceHere": "この位置には配置できません",
+  "furniture.placeable": "配置可能",
+  "furniture.notPlaceable": "配置できない位置",
+  "furniture.back": "奥",
+  "furniture.front": "手前",
+  "furniture.left": "左",
+  "furniture.right": "右",
+  "furniture.rotateLeft": "左回転",
+  "furniture.rotateRight": "右回転",
+  "furniture.reset": "初期位置",
+  "furniture.cancel": "キャンセル",
+  "furniture.confirm": "配置確定",
+  "furniture.rotation": "回転 (度)"
+}
