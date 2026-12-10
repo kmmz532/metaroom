@@ -1,5 +1,6 @@
 // metaroom のサンプルの部屋。metaroom の部品だけで、歩ける部屋とプラグインを組み立てる
 import {
+  buildKeyBindingEditor,
   createDialog,
   createJoystick,
   createKeyBindings,
@@ -7,8 +8,11 @@ import {
   createMovement,
   createPluginHost,
   createRadialMenu,
+  createSettings,
   createToast,
   createTranslator,
+  keyLabel,
+  bindableKey,
   lang as coreLang,
   localeFromLanguage
 } from 'metaroom';
@@ -16,13 +20,23 @@ import * as THREE from 'three';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 import { AVATAR_FILE_ACCEPT, createAvatarLoader } from 'metaroom/avatar/avatar-loader.js';
+import { createFaceTracking } from 'metaroom/avatar/face-tracking.js';
+import { createFirstPersonArms } from 'metaroom/avatar/first-person.js';
+import { getAutoBlinkEnabled, setFaceTrackingWeights, toggleAutoBlink } from '@metaroom/avatar/avatar-expression-state.js';
+import { createPhotoMode } from 'metaroom/player/photo.js';
+import { createSitState, createSitting } from 'metaroom/player/sitting.js';
+import { VIEW, createViewCamera } from 'metaroom/player/view-camera.js';
+import { loadPref, savePref } from 'metaroom/prefs.js';
 import { bindFileDrop, bindFileInputs } from 'metaroom/ui/file-drop.js';
 import {
   advanceEmote,
   applyBodyPose,
   createEmoteState,
   createGait,
+  createTrackedHands,
+  clampHeadLook,
   headLookToward,
+  setTrackedHands,
   keepAboveFloor,
   startEmote,
   updateAvatarHeadLook
@@ -58,13 +72,7 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1f2937);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 100);
-function resize() {
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-}
-addEventListener('resize', resize);
-resize();
+renderer.setSize(innerWidth, innerHeight);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.2));
 
 // ---- 部屋（幅 8 m × 奥行き 8 m、天井 2.8 m） ----
@@ -92,6 +100,22 @@ function addBox({ x, z, w, d, h, color }) {
 addBox({ x: 1.5, z: -1.5, w: 1.6, d: 0.8, h: 0.72, color: 0x92400e }); // 机
 addBox({ x: -2, z: 1.5, w: 0.6, d: 0.6, h: 0.4, color: 0x2563eb }); // 乗れる箱
 const sign = addBox({ x: -3, z: -3.5, w: 0.8, d: 0.1, h: 1.2, color: 0x065f46 }); // 看板
+// 椅子（X キーで座る）。faceYaw は座ったときに向く方向（机のある -Z 向き）
+const seats = [{ x: 1.5, wz: -0.75, seatY: 0.45, faceYaw: Math.PI }];
+for (const seat of seats) {
+  const chair = new THREE.Group();
+  const material = new THREE.MeshStandardMaterial({ color: 0x374151 });
+  const seatMesh = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.45), material);
+  seatMesh.position.y = seat.seatY - 0.03;
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.5, 0.05), material);
+  back.position.set(0, seat.seatY + 0.25, 0.2);
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, seat.seatY), material);
+  leg.position.y = seat.seatY / 2;
+  chair.add(seatMesh, back, leg);
+  chair.position.set(seat.x, 0, seat.wz);
+  chair.rotation.y = seat.faceYaw;
+  scene.add(chair);
+}
 
 // ---- プレイヤー ----
 const RADIUS = 0.25;
@@ -158,7 +182,11 @@ const emoteRegistry = host.registries.of('emote');
 const emote = createEmoteState();
 const gait = createGait();
 const headLook = { yaw: 0, pitch: 0 };
+const trackedHands = createTrackedHands();
+let trackedHead = null;
+const shownHands = [];
 function updateAvatarPose(dt, moving) {
+  shownHands.length = 0;
   gait.blend(dt, moving, moving ? gait.state.speed : 0);
   advanceEmote(emote, dt);
   const rig = avatar.bones || (avatar.vrm ? null : avatar.defaultParts);
@@ -173,12 +201,21 @@ function updateAvatarPose(dt, moving) {
     tuck: movement.jumpTuck(),
     hipY: rig?.hipY ?? 0.8,
     height: avatar.height,
+    floor: !!sitState.seat?.floor,
+    hands: trackedHands,
+    hideTrackedHands: firstPerson(),
+    shownHands,
     local: true
   };
   if (rig) {
-    applyBodyPose(gait.state.cycle, gait.state.walk, gait.state.run, gait.state.sprint, 0, dt, context);
-    // 首はカメラの方へ向ける（エモート中と伏せているときは正面）
-    const look = emote.id || movement.state.proneBlend > 0 ? { yaw: 0, pitch: 0 } : headLookToward(rig, player, camera.position);
+    applyBodyPose(gait.state.cycle, gait.state.walk, gait.state.run, gait.state.sprint, sitState.blend, dt, context);
+    // 首はカメラの方へ向ける。Webカメラで追跡しているときはその向き（1人称・エモート中・伏せているときは正面）
+    const still = firstPerson() || emote.id || movement.state.proneBlend > 0;
+    const look = still
+      ? { yaw: 0, pitch: 0 }
+      : trackedHead
+        ? clampHeadLook(trackedHead.yaw, trackedHead.pitch)
+        : headLookToward(rig, player, camera.position);
     updateAvatarHeadLook(headLook, look, dt, context);
   }
   avatar.vrm?.update(dt);
@@ -209,14 +246,23 @@ const updateMultiplayer = setupMultiplayer({
 });
 
 // ---- 入力 ----
-const { bindings } = createKeyBindings({
-  defaults: { forward: 'KeyW', backward: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sneak: 'KeyC', sprint: 'Shift', interact: 'KeyE' }
+const DEFAULT_KEYS = { forward: 'KeyW', backward: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sneak: 'KeyC', sprint: 'Shift', interact: 'KeyE' };
+const keyBindings = createKeyBindings({
+  defaults: DEFAULT_KEYS,
+  load: () => loadPref('sample:keys', {}),
+  save: (value) => savePref('sample:keys', value)
 });
+const { bindings } = keyBindings;
 const keyboard = createKeyboardInput({ bindings, canPress: () => !dialog.isDialogOpen() && !roomDialog.open && !chatUi.overlay.isOpen() });
 const joystick = createJoystick(document.getElementById('joystick'), document.getElementById('joystick-knob'));
 
-// 視点（3人称）。ドラッグで回す
-const view = { yaw: Math.PI, pitch: 0.25 };
+// ---- 視点（V で 1人称 → 2人称 → 3人称。ドラッグで回し、ホイールでズーム） ----
+const viewCamera = createViewCamera({ camera, actor: player, ceiling: CEILING });
+const firstPerson = () => viewCamera.state.mode === VIEW.FIRST;
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  viewCamera.updateFov();
+});
 let dragging = null;
 renderer.domElement.addEventListener('pointerdown', (e) => {
   dragging = { x: e.clientX, y: e.clientY };
@@ -224,13 +270,18 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 });
 renderer.domElement.addEventListener('pointermove', (e) => {
   if (!dragging) return;
-  view.yaw -= (e.clientX - dragging.x) * 0.005;
-  view.pitch = THREE.MathUtils.clamp(view.pitch + (e.clientY - dragging.y) * 0.005, -0.4, 1.2);
+  viewCamera.setYaw(viewCamera.state.yaw - (e.clientX - dragging.x) * 0.005);
+  viewCamera.setPitch(viewCamera.state.pitch + (e.clientY - dragging.y) * 0.005);
   dragging = { x: e.clientX, y: e.clientY };
 });
 for (const type of ['pointerup', 'pointercancel']) renderer.domElement.addEventListener(type, () => (dragging = null));
+renderer.domElement.addEventListener('wheel', (e) => viewCamera.zoom(Math.exp(e.deltaY * 0.0012)), { passive: true });
+// 1人称では腕だけを表示する（設定で切り替え）
+const renderArms = createFirstPersonArms(avatar);
+let showArms = loadPref('sample:first-person-hands', true);
 
 // ---- 移動 ----
+const sitState = createSitState();
 const movement = createMovement({
   player,
   radius: RADIUS,
@@ -246,7 +297,7 @@ const movement = createMovement({
     ceiling: CEILING
   },
   avatarHeight: () => avatar.height,
-  view: { firstPerson: () => false, secondPerson: () => false, yaw: () => view.yaw + Math.PI },
+  view: { firstPerson, secondPerson: () => viewCamera.state.mode === VIEW.SECOND, yaw: () => viewCamera.state.yaw },
   input: {
     sprintHeld: () => keyboard.state.sprintHeld || keyboard.bindingHeld('sprint'),
     setSprintHeld: (on) => (keyboard.state.sprintHeld = on),
@@ -254,7 +305,7 @@ const movement = createMovement({
     showCrouch() {},
     showProne() {}
   },
-  sitting: { state: { active: false, phase: 'none' }, standUp() {} },
+  sitting: { state: sitState, standUp: () => sitting.standUp() },
   canChangePosture: () => true,
   canLieDown: () => true,
   advanceGait: (dt, speed) => gait.advance(dt, speed),
@@ -264,6 +315,110 @@ const movement = createMovement({
   hooks,
   controllers: host.registries.of('movement')
 });
+// ---- 座る（X: 近くに椅子があればそこへ、なければ床に座る） ----
+const sitting = createSitting({
+  state: sitState,
+  actor: player,
+  seats: () => seats,
+  hipY: () => (avatar.bones || avatar.defaultParts)?.hipY ?? avatar.height * 0.5,
+  movement: {
+    jumping: () => movement.jump.active,
+    isProne: () => movement.isProne(),
+    leaveProne: () => movement.leaveProne(),
+    resolveCollisions: (pos) => movement.resolveCollisions(pos),
+    advanceGait: (dt, speed) => gait.advance(dt, speed)
+  },
+  showToast,
+  t
+});
+
+// ---- 写真モード（P） ----
+const photo = createPhotoMode({
+  t,
+  showToast,
+  canvas: renderer.domElement,
+  render: () => renderer.render(scene, camera),
+  actor: player,
+  yaw: () => viewCamera.state.yaw,
+  mirrored: () => viewCamera.state.mode === VIEW.SECOND,
+  bounds: () => ({ minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF }),
+  filePrefix: 'metaroom-sample'
+});
+
+// ---- Webカメラの顔・手の追跡（設定で開始） ----
+const faceTracking = createFaceTracking({
+  t,
+  showToast,
+  onExpressions: setFaceTrackingWeights,
+  onHeadPose: (pose) => (trackedHead = pose),
+  onHands: (hands) => setTrackedHands(trackedHands, hands),
+  mirrored: () => viewCamera.state.mode === VIEW.THIRD
+});
+
+// ---- 設定 ----
+const KEY_LABELS = Object.fromEntries(
+  ['forward', 'backward', 'left', 'right', 'jump', 'sneak', 'sprint', 'interact'].map((action) => [action, t(`sample.keys.${action}`)])
+);
+const settings = createSettings({
+  sections: () => [
+    {
+      id: 'view',
+      label: t('sample.settings.view'),
+      items: [
+        {
+          type: 'range',
+          label: t('sample.settings.fov'),
+          min: 50,
+          max: 90,
+          step: 1,
+          value: viewCamera.firstPersonFov,
+          set: (v) => viewCamera.setFirstPersonFov(Number(v)),
+          format: (v) => `${v}°`
+        },
+        {
+          type: 'toggle',
+          label: t('sample.settings.hands'),
+          value: () => showArms,
+          set: (on) => savePref('sample:first-person-hands', (showArms = on))
+        }
+      ]
+    },
+    {
+      id: 'avatar',
+      label: t('sample.settings.avatar'),
+      items: [
+        { type: 'toggle', label: t('sample.settings.blink'), value: getAutoBlinkEnabled, set: () => toggleAutoBlink() },
+        {
+          type: 'toggle',
+          label: t('sample.settings.webcam'),
+          note: t('sample.settings.webcamNote'),
+          value: faceTracking.enabled,
+          set: () => faceTracking.toggle()
+        }
+      ]
+    },
+    {
+      id: 'keys',
+      label: t('sample.settings.keys'),
+      build: ({ onDialogClose }) =>
+        buildKeyBindingEditor({
+          keyBindings,
+          defaults: DEFAULT_KEYS,
+          groups: [[t('sample.settings.keys'), Object.keys(KEY_LABELS)]],
+          labels: KEY_LABELS,
+          keyLabel,
+          bindableKey,
+          onDialogClose,
+          showToast,
+          t
+        })
+    }
+  ],
+  openDialog: dialog.openDialog,
+  onDialogClose: dialog.onDialogClose,
+  t
+});
+document.getElementById('btn-settings').addEventListener('click', () => settings.open());
 // ---- アクションメニュー（R） ----
 const SPAWN = new THREE.Vector3(0, 0, 2);
 const menu = createRadialMenu({
@@ -288,6 +443,18 @@ const menu = createRadialMenu({
         label: t('lamp.name'),
         run: () => host.registries.of('interactable').get('lamp')?.action().run()
       },
+      {
+        label: t('sample.menu.view'),
+        children: () =>
+          [VIEW.FIRST, VIEW.SECOND, VIEW.THIRD].map((mode) => ({
+            label: t(`sample.view.${mode}`),
+            active: viewCamera.state.mode === mode,
+            run: () => viewCamera.setMode(mode)
+          }))
+      },
+      { label: t(sitState.active ? 'sample.menu.stand' : 'sample.menu.sit'), run: () => sitting.toggle() },
+      { label: t('sample.menu.photo'), run: () => photo.toggle() },
+      { label: t('sample.menu.settings'), dialog: true, run: () => settings.open() },
       { label: t('sample.menu.avatar'), dialog: true, run: () => avatarInput.click() },
       ...(avatar.hasSource(avatar.root) ? [{ label: t('sample.menu.avatarReset'), run: () => avatar.reset() }] : []),
       ...(avatar.availableParts().length
@@ -324,6 +491,11 @@ addEventListener('keydown', (e) => {
     return chatUi.overlay.open();
   }
   if (menu.state.open) return;
+  if (e.code === 'KeyP') return photo.toggle();
+  if (photo.state.active) return;
+  if (e.code === 'KeyV') viewCamera.cycle();
+  if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') viewCamera.setMode(Number(e.code.at(-1)));
+  if (e.code === 'KeyX') sitting.toggle();
   if (e.code === bindings.jump) movement.startJump();
   if (e.code === 'KeyZ') movement.toggleProne();
   if (e.code === bindings.interact) currentAction?.run();
@@ -345,7 +517,7 @@ function findAction() {
 
 // ---- 毎フレーム ----
 const clock = new THREE.Clock();
-const cameraTarget = new THREE.Vector3();
+const eye = new THREE.Vector3();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   let forward = 0;
@@ -357,7 +529,14 @@ renderer.setAnimationLoop(() => {
     right += joystick.vector.x;
   }
   movement.updateCrouchJump(dt);
-  const moving = movement.updatePlayerMovement(dt, { forward, right });
+  // 写真モードでは、移動キーでカメラを動かす（Space・C で上下）
+  let moving = false;
+  if (photo.state.active && !photo.state.movesAvatar) {
+    photo.move(forward, right, dt);
+    photo.lift(Number(keyboard.bindingHeld('jump')) - Number(keyboard.bindingHeld('sneak')), dt, -1, 1.2);
+  } else moving = movement.updatePlayerMovement(dt, { forward, right });
+  const walkingToSeat = sitting.update(dt, moving);
+  moving = sitState.active ? walkingToSeat : moving && !movement.jump.active;
 
   currentAction = dialog.isDialogOpen() ? null : findAction();
   prompt.hidden = !currentAction;
@@ -366,13 +545,22 @@ renderer.setAnimationLoop(() => {
   hooks.emit('frame', dt, camera);
   updateMultiplayer(dt);
   updateAvatarPose(dt, moving);
-  cameraTarget.set(player.position.x, player.position.y + 1.3, player.position.z);
-  const distance = 3.2;
-  camera.position.set(
-    cameraTarget.x + Math.sin(view.yaw) * Math.cos(view.pitch) * distance,
-    cameraTarget.y + Math.sin(view.pitch) * distance,
-    cameraTarget.z + Math.cos(view.yaw) * Math.cos(view.pitch) * distance
-  );
-  camera.lookAt(cameraTarget);
-  renderer.render(scene, camera);
+  // 目の高さ（しゃがむ・伏せると下がる）から、視点ごとにカメラを置く
+  if (avatar.root) avatar.root.visible = !firstPerson();
+  const proneAmt = THREE.MathUtils.smoothstep(movement.state.proneBlend, 0, 1);
+  const crouchDrop = avatar.root ? Math.min(0, avatar.root.position.y) : 0;
+  const eyeY = THREE.MathUtils.lerp(avatar.height * 0.9 + crouchDrop, 0.26, proneAmt);
+  eye.set(player.position.x + photo.state.shift.x, player.position.y + eyeY + photo.state.lift, player.position.z + photo.state.shift.z);
+  viewCamera.update({
+    head: eye,
+    baseY: player.position.y + photo.state.lift,
+    height: avatar.height,
+    clamp: (pos) => {
+      pos.x = THREE.MathUtils.clamp(pos.x, -HALF + 0.1, HALF - 0.1);
+      pos.z = THREE.MathUtils.clamp(pos.z, -HALF + 0.1, HALF - 0.1);
+      pos.y = THREE.MathUtils.clamp(pos.y, 0.1, CEILING - 0.1);
+    }
+  });
+  if (firstPerson() && showArms) renderArms(() => renderer.render(scene, camera), shownHands);
+  else renderer.render(scene, camera);
 });
