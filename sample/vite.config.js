@@ -1,8 +1,11 @@
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 // サンプルは、このリポジトリの src/ を metaroom として直接読み込む
 const src = fileURLToPath(new URL('../src/', import.meta.url));
+// 隣に metaroom-p2p のリポジトリがあれば、開発中はそちらを直接読み込む
+const p2p = fileURLToPath(new URL('../../metaroom-p2p/src/', import.meta.url));
 
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
@@ -11,8 +14,10 @@ export default defineConfig({
     alias: [
       { find: /^metaroom$/, replacement: src + 'index.js' },
       { find: /^metaroom\/plugins\/([^/]+)$/, replacement: src + 'plugins/$1/index.js' },
-      { find: /^metaroom\/(.*)$/, replacement: src + '$1' }
+      { find: /^metaroom\/(.*)$/, replacement: src + '$1' },
+      ...(existsSync(p2p) ? [{ find: /^@metaroom\/p2p\/(.*)$/, replacement: p2p + '$1' }] : [])
     ]
   },
+  server: { fs: { allow: ['..', '../../metaroom-p2p'] } },
   build: { outDir: '../dist-sample', emptyOutDir: true, target: 'es2022' }
 });

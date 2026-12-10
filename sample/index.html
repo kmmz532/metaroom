@@ -13,6 +13,24 @@
       <p id="prompt" hidden></p>
     </div>
     <div id="toast" class="hidden" aria-live="polite"></div>
+    <section id="room" aria-labelledby="room-title">
+      <h2 id="room-title" data-t="sample.mp.title"></h2>
+      <p><span id="room-status"></span> / <span id="room-count"></span></p>
+      <div class="row">
+        <input id="room-code" maxlength="8" autocomplete="off" autocapitalize="characters" data-t-placeholder="sample.mp.code" />
+        <button class="btn" id="room-copy" data-t="sample.mp.copy"></button>
+      </div>
+      <div class="row">
+        <button class="btn" id="room-create" data-t="sample.mp.create"></button>
+        <button class="btn" id="room-join" data-t="sample.mp.join"></button>
+        <button class="btn" id="room-leave" data-t="sample.mp.leave"></button>
+      </div>
+      <div id="chat-log" aria-live="polite"></div>
+      <form id="chat-form" class="row">
+        <input id="chat-input" maxlength="200" autocomplete="off" data-t-placeholder="sample.mp.chat" />
+        <button class="btn" data-t="sample.mp.send"></button>
+      </form>
+    </section>
     <div id="joystick" aria-hidden="true"><div id="joystick-knob"></div></div>
     <script type="module" src="./main.js"></script>
   </body>

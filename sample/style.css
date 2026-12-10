@@ -102,3 +102,213 @@ canvas {
   font: inherit;
   cursor: pointer;
 }
+#room {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  width: min(300px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgb(17 24 39 / 85%);
+  font-size: 13px;
+}
+#room h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+#room p {
+  margin: 0 0 6px;
+}
+#room .row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+#room input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid #4b5563;
+  border-radius: 6px;
+  background: #111827;
+  color: inherit;
+  font: inherit;
+}
+#room .btn {
+  padding: 4px 10px;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#chat-log {
+  max-height: 120px;
+  overflow-y: auto;
+  margin-bottom: 6px;
+}
+#chat-log p {
+  margin: 0 0 2px;
+  overflow-wrap: anywhere;
+}
+/* アクションメニュー（metaroom の createRadialMenu）の見た目 */
+#radial-menu button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.key-cap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6em;
+  height: 1.6em;
+  padding: 0 0.35em;
+  border: 2px solid #fff;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.55);
+  box-shadow:
+    0 2px 0 rgba(255, 255, 255, 0.35),
+    0 2px 8px rgba(0, 0, 0, 0.5);
+  font: 700 0.85em / 1 inherit;
+  text-shadow: none;
+}
+#radial-menu {
+  --radial-size: min(300px, 84vw);
+  --radial-center: 92px;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  font-family: inherit;
+}
+/* パソコン: 画面の中央（キャラクター）に重ならないよう右下寄りに出す */
+@media (hover: hover) and (pointer: fine) {
+  #radial-menu {
+    --radial-size: 380px;
+    --radial-center: 120px;
+    padding: 0;
+  }
+}
+#radial-menu {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.18s ease,
+    visibility 0s linear 0.18s;
+}
+#radial-menu.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+#radial-menu > * {
+  grid-area: 1 / 1;
+}
+.radial-highlight,
+.radial-items {
+  position: relative;
+  width: var(--radial-size);
+  height: var(--radial-size);
+  border-radius: 50%;
+}
+.radial-items {
+  background: rgba(15, 23, 42, 0.72);
+  box-shadow:
+    0 10px 40px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+}
+/* 選んでいる方向の扇形（中央の円の部分は抜く） */
+.radial-highlight {
+  z-index: 1;
+  display: none;
+  pointer-events: none;
+  background: conic-gradient(from var(--from), rgba(37, 99, 235, 0.6) 0 var(--span), transparent var(--span));
+  -webkit-mask: radial-gradient(
+    circle,
+    transparent calc(var(--radial-center) / 2 + 4px),
+    #000 calc(var(--radial-center) / 2 + 5px)
+  );
+  mask: radial-gradient(
+    circle,
+    transparent calc(var(--radial-center) / 2 + 4px),
+    #000 calc(var(--radial-center) / 2 + 5px)
+  );
+}
+.radial-item {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 96px;
+  transform: translate(-50%, -50%);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  transition:
+    transform 0.12s,
+    color 0.12s;
+}
+.radial-item.is-hover {
+  color: #fff;
+  transform: translate(-50%, -50%) scale(1.12);
+}
+.radial-item.is-active {
+  color: #93c5fd;
+}
+.radial-item.is-disabled {
+  opacity: 0.5;
+}
+.radial-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+.radial-item .key-cap {
+  font-size: 10px;
+}
+/* スマホではキー操作がないため、キーの表示とマウス用の丸い印を出さない */
+@media not ((hover: hover) and (pointer: fine)) {
+  .radial-item .key-cap,
+  .radial-cursor {
+    display: none;
+  }
+  .radial-item {
+    width: 76px;
+    font-size: 12px;
+  }
+}
+.radial-center {
+  white-space: pre-line;
+  z-index: 3;
+  width: var(--radial-center);
+  height: var(--radial-center);
+  border-radius: 50%;
+  background: rgba(30, 41, 59, 0.95);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+  color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 600;
+}
+.radial-center:hover {
+  color: #fff;
+}
+.radial-cursor {
+  z-index: 4;
+  position: relative;
+  left: 6px;
+  top: 6px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.6);
+}

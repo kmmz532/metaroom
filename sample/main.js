@@ -6,6 +6,7 @@ import {
   createKeyboardInput,
   createMovement,
   createPluginHost,
+  createRadialMenu,
   createToast,
   createTranslator,
   lang as coreLang,
@@ -14,6 +15,7 @@ import {
 import * as THREE from 'three';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
+import { setupMultiplayer } from './multiplayer.js';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 
 // ---- 言語 ----
@@ -23,6 +25,8 @@ for (const table of [coreLang, { ja_jp, en_us }, lampLang])
   for (const [name, entries] of Object.entries(table)) translator.add(name, entries);
 document.documentElement.lang = translator.locale === 'en_us' ? 'en' : 'ja';
 document.getElementById('help').textContent = t('sample.help');
+for (const element of document.querySelectorAll('[data-t]')) element.textContent = t(element.dataset.t);
+for (const element of document.querySelectorAll('[data-t-placeholder]')) element.placeholder = t(element.dataset.tPlaceholder);
 
 // ---- 描画 ----
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -45,6 +49,8 @@ const HALF = 4;
 const CEILING = 2.8;
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2), new THREE.MeshStandardMaterial({ color: 0x9ca3af }));
 floor.rotation.x = -Math.PI / 2;
+// 壁の箱の底面と同じ高さだとちらつくため、床をわずかに上げる
+floor.position.y = 0.002;
 scene.add(floor);
 const wallMaterial = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, side: THREE.BackSide });
 const walls = new THREE.Mesh(new THREE.BoxGeometry(HALF * 2, CEILING, HALF * 2), wallMaterial);
@@ -95,6 +101,28 @@ host.registries.register('interactable', 'sign', {
       dialog.openDialog('sign', t('sample.sign.title'), text);
     }
   })
+});
+
+// ---- マルチプレイ ----
+const byId = (id) => document.getElementById(id);
+const updateMultiplayer = setupMultiplayer({
+  scene,
+  player,
+  host,
+  t,
+  showToast,
+  elements: {
+    code: byId('room-code'),
+    status: byId('room-status'),
+    count: byId('room-count'),
+    create: byId('room-create'),
+    join: byId('room-join'),
+    leave: byId('room-leave'),
+    copy: byId('room-copy'),
+    chatForm: byId('chat-form'),
+    chatInput: byId('chat-input'),
+    chatLog: byId('chat-log')
+  }
 });
 
 // ---- 入力 ----
@@ -153,8 +181,45 @@ const movement = createMovement({
   hooks,
   controllers: host.registries.of('movement')
 });
+// ---- アクションメニュー（R） ----
+const SPAWN = new THREE.Vector3(0, 0, 2);
+const menu = createRadialMenu({
+  root: {
+    label: t('sample.menu.title'),
+    children: () => [
+      {
+        label: t('sample.menu.speed'),
+        children: () =>
+          ['slow', 'walk', 'normal', 'fast', 'fastest'].map((name, i) => ({
+            label: t('sample.menu.speed.' + name),
+            active: movement.state.speedLevel === i,
+            run: () => movement.setSpeedLevel(i)
+          }))
+      },
+      {
+        label: t('lamp.name'),
+        run: () => host.registries.of('interactable').get('lamp')?.action().run()
+      },
+      { label: t('sample.menu.respawn'), run: () => player.position.copy(SPAWN) },
+      {
+        label: t('sample.menu.help'),
+        dialog: true,
+        run: () => {
+          const text = document.createElement('p');
+          text.textContent = t('sample.help');
+          dialog.openDialog('help', t('sample.menu.help'), text);
+        }
+      }
+    ]
+  },
+  canOpen: () => !dialog.isDialogOpen(),
+  t
+});
+addEventListener('pointermove', (e) => menu.state.open && menu.moveCursor(e));
 addEventListener('keydown', (e) => {
-  if (dialog.isDialogOpen() || e.repeat) return;
+  if (e.target.closest?.('input, textarea') || dialog.isDialogOpen() || e.repeat) return;
+  if (e.code === 'KeyR') return menu.toggle();
+  if (menu.state.open) return;
   if (e.code === bindings.jump) movement.startJump();
   if (e.code === bindings.interact) currentAction?.run();
 });
@@ -196,6 +261,7 @@ renderer.setAnimationLoop(() => {
   if (currentAction) prompt.textContent = t('sample.prompt', { verb: currentAction.verb, name: currentAction.name });
 
   hooks.emit('frame', dt, camera);
+  updateMultiplayer(dt);
   cameraTarget.set(player.position.x, player.position.y + 1.3, player.position.z);
   const distance = 3.2;
   camera.position.set(
