@@ -136,7 +136,8 @@ export function createObjects(host, { parent }) {
         // box: [minX, maxX, minZ, maxZ] を指定すると、見た目ではなく物のローカル座標の範囲を使う（取っ手などを除く）
         if (options.box) {
           const [x0, x1, z0, z1] = options.box;
-          const top = box.setFromObject(object).max.y;
+          const height = box.setFromObject(object).max.y;
+          const top = Number.isFinite(height) ? height : 0;
           box.makeEmpty();
           for (const [x, z] of [
             [x0, z0],
