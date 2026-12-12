@@ -1,3 +1,4 @@
+import { keyLabel } from '../input/key-bindings.js';
 const el = (tag, className = '', props = {}) => Object.assign(document.createElement(tag), { className, ...props });
 
 // 項目の見出しと補足
@@ -194,4 +195,23 @@ export function buildKeyBindingEditor({
   fragment.append(reset);
   render();
   return fragment;
+}
+
+// createControls の割り当てを編集する「キー設定」の内容
+export function buildControlsEditor(controls, { onDialogClose, showToast, t }) {
+  const all = controls.groups();
+  // グループのない操作は「その他」に並べる
+  const groups = all.filter(([name]) => name);
+  const labels = Object.fromEntries(all.flatMap(([, ids]) => ids).map((id) => [id, controls.label(id)]));
+  return buildKeyBindingEditor({
+    keyBindings: controls,
+    defaults: controls.defaults,
+    groups,
+    labels,
+    keyLabel,
+    bindableKey: controls.bindableKey,
+    onDialogClose,
+    showToast,
+    t
+  });
 }

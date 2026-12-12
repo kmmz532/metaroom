@@ -68,8 +68,8 @@ host.hooks.emit('frame', dt, camera);
 | type | 登録するもの |
 |---|---|
 | `emote` | エモート（`{ label, icon, duration, aim(t), ... }`） |
-| `command` | 名前付きの処理。キー操作やメニューから呼ぶ |
-| `keybind` | キー操作（`{ key, command }`） |
+| `command` | 名前付きの処理（関数か `{ run }`）。キー操作・ゲームコントローラー・メニューから ID で呼ぶ |
+| `keybind` | キー操作（`{ key, label, group? }`）。同じ ID の `command` をそのキーで実行する。割り当ては `createControls` が保存し、`buildControlsEditor` で設定画面に出す |
 | `setting` | 設定の項目 |
 | `interactable` | 調べる・座るなど、操作できる物 |
 | `lang` | 言語ファイルの内容 |

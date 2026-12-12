@@ -9,6 +9,7 @@
 //   canMove(): 省略可。スティックで移動・視点操作をしてよいか
 import { createGamepadInput, DEFAULT_GAMEPAD_BINDINGS } from '../../input/gamepad.js';
 
+// command レジストリの操作を ID で実行する
 export const runCommand = (context, id) => {
   const command = context.registry('command').get(id);
   if (typeof command === 'function') command();

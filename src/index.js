@@ -14,7 +14,13 @@ export { lang } from './lang/index.js';
 export { createMovement, SPEEDS } from './player/movement.js';
 export { createDialog } from './ui/dialog.js';
 export { createToast } from './ui/toast.js';
-export { buildKeyBindingEditor, buildSettingRow, createSettings, settingText } from './ui/settings.js';
+export {
+  buildControlsEditor,
+  buildKeyBindingEditor,
+  buildSettingRow,
+  createSettings,
+  settingText
+} from './ui/settings.js';
 export {
   bindableKey,
   createKeyBindings,
@@ -24,6 +30,7 @@ export {
   resolveBindings
 } from './input/key-bindings.js';
 export { createKeyboardInput, dispatchKeyAction } from './input/keyboard.js';
+export { createControls, runCommandIn, updateKeyHints } from './input/controls.js';
 export { createJoystick, createPinchZoom } from './input/touch.js';
 export {
   applyDeadzone,
