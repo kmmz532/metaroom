@@ -160,7 +160,9 @@ createMetaroom({ container, world, plugins: [objectMove({ objects }), monitor({ 
 | プラグイン | 内容 |
 | --- | --- |
 | `object-move` | 物を持ち運ぶ・数値で配置する |
-| `monitor` | ブラウザーのページや画面共有を表示するモニター |
+| `screen` | 物に付けた画面（性質 `screen`）に、画面共有などの映像や URL のページを映す。URL は参加者と共有できる |
+| `monitor` | モニターの設定と URL の扱い（画面の操作は利用する側にある） |
+| `multiplayer` | ルームの作成と参加、参加者の表示、アバター共有、共有状態とロック、マルチプレイのパネル |
 | `paint` | 物に貼った絵を描いて編集する（ホワイトボードなど） |
 | `photo` | 写真モード |
 | `face-tracking` | Webカメラによる顔と手の追跡 |

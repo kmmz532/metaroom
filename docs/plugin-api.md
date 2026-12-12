@@ -144,6 +144,13 @@ setup(context) {
 | `player:sit` | 判定 | 座る場所 |
 | `object:move` | 判定 | 動かす物の `id` |
 | `portal:use` | 判定 | 出入口の `id` |
+| `screen:url` | 通知 | `{ id, url }`。ほかの参加者が画面に URL を映したとき |
+| `multiplayer:action` | 書き換え | 送る自分の動作。プラグインが項目を足す |
+| `multiplayer:receive-action` | 書き換え | 届いた動作の検証済みの値・届いた値・送り主の ID |
+| `multiplayer:remotes` | 通知 | 参加者の一覧（`{ id, position, heading, action, actionAt, overrides }`）と `dt` |
+| `multiplayer:leave` | 通知 | 部屋を離れたとき |
+| `multiplayer:names` | 通知 | 表示名が変わったとき |
+| `multiplayer:screen` | 通知 | `{ stream, id }`。画面共有が届いたとき |
 | `portal:enter` | 通知 | `{ id, from, to }`。出入口を通り、エリアが変わったとき |
 | `action:find` | 判定 | なし。`false` を返すと操作を選ばない |
 | `action:select` | 書き換え | 選んだ操作と、候補（`[登録, 操作]`）の一覧。`null` を返すと操作を出さない |
@@ -191,3 +198,4 @@ setup(context) {
 | `apply(value)` | ほかの参加者から届いた値を反映する |
 | `validate(value)` | 届いた値を受け付けるかを返す（省略可） |
 | `equal(a, b)` | 値が変わったかの比較（省略可。既定は `Object.is`）。配列などを値で比べる場合に指定する |
+| `lock` | `true` にすると、ロックを持っている参加者だけが書き換えられる（省略可） |
