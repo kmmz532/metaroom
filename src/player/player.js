@@ -500,7 +500,8 @@ export function createPlayer(
     const headForward = firstPerson() ? (avatar.height * 0.9 - hipY()) * prone : 0;
     if (photo.state.active) {
       const base = group.position.y + eyeY;
-      const top = Number.isFinite(ceiling) ? ceiling - 0.2 : base + 2;
+      // photo.maxHeight: カメラを上げられる高さ（m）。省略すると天井の 0.2 m 下
+      const top = photoOptions.maxHeight ?? (Number.isFinite(ceiling) ? ceiling - 0.2 : base + 2);
       photo.lift(
         Number(keyboard.bindingHeld('jump')) - Number(keyboard.bindingHeld('sneak')),
         dt,

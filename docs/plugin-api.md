@@ -196,6 +196,7 @@ setup(context) {
 | `view` | 上記に加え、`hideAvatar()`（アバターを隠す間は `true`）・`override(dt)`（`true` を返すとカメラを置かない）・`showArms()`（`false` の間は1人称の腕を重ねない） |
 | `pose` | `footstep(run, side)`（足音）・`context()`（姿勢の計算に加える状態）・`apply(...)`（姿勢を当てる処理の置き換え）・`lookAt()`（首を向ける位置。`null` ならカメラの方） |
 | `showArms` | 1人称の腕の表示の既定（既定は `true`） |
+| `photo.maxHeight` | 写真モードでカメラを上げられる高さ（m）。省略すると天井の 0.2 m 下 |
 
 登録する操作は `forward`・`backward`・`left`・`right`・`sprint`・`sneak`・`jump`・`sit`・`prone`・`cycleView`・`firstView`・`secondView`・`thirdView`・`photo`・`brow` である。同じ ID がすでに登録されていれば、そちらを優先する。
 
