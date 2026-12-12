@@ -170,6 +170,10 @@ setup(context) {
 - 毎フレーム `applyFilters('input:move', { forward, right })` で移動量を求め、`look:rotate` を受けてカメラを回す。
 - `vr` を利用する場合は、描画ループを `renderer.setAnimationLoop` で回し、`isPresenting()` の間はカメラの制御を止める。
 
+## createMetaroom
+
+アプリの土台をまとめて作る。言語、プラグインのホスト、描画（`scene`・`camera`・`renderer`）、画面の枠、通知、ダイアログ、キー操作（`createControls`）、設定画面、アクションメニューを返す。`start(update)` で描画ループを始め、毎フレーム `update(dt)` の後に `frame` フックを呼んで描画する。`update` が自分で描画した場合は `true` を返す。部屋・物・プラグインはアプリが登録する。
+
 ## コアの部品
 
 | 名前 | 内容 |

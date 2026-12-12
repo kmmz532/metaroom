@@ -1,0 +1,118 @@
+// metaroom のアプリの土台。言語・プラグインのホスト・描画・画面の枠・ダイアログ・通知・キー操作・設定画面・
+// アクションメニュー・毎フレームの処理をまとめて作る。部屋・物・プラグインはアプリが登録する。
+//
+//   const app = createMetaroom({ title, help, locales, lang, container, renderer, background, menu })
+//     title: 上部のバーのアプリ名 / help: 操作ガイドの中身（createFrame の help）
+//     locales: 使う言語（既定 ['ja_jp', 'en_us']）/ lang: 追加する文字列の表の配列（{ ja_jp: {...}, en_us: {...} }）
+//     container: 描画先の要素（既定 #canvas-container か body）
+//     renderer: WebGLRenderer の追加の設定 / background: 背景色
+//     menu: { label, canOpen(), onOpen(), onClose(relock), isMovementKey(code) }（createRadialMenu に渡す）
+//     keys: { load(), save(bindings), onChange(bindings) }（createControls に渡す）
+//   app.start(update): 描画ループを始める。毎フレーム update(dt) の後に emit('frame', dt, camera) を呼び、描画する。
+//     update が描画を自分で行う場合は true を返す
+import * as THREE from 'three';
+import { createTranslator, localeFromLanguage } from './i18n.js';
+import { createControls } from './input/controls.js';
+import { lang as coreLang } from './lang/index.js';
+import { createPluginHost } from './plugins.js';
+import { createRenderQuality } from './render-quality.js';
+import { createDialog } from './ui/dialog.js';
+import { createFrame } from './ui/frame.js';
+import { menuRoot, settingSections } from './ui/menu-tree.js';
+import { createRadialMenu } from './ui/radial-menu.js';
+import { createSettings } from './ui/settings.js';
+import { createToast } from './ui/toast.js';
+
+export function createMetaroom({
+  title = '',
+  help = null,
+  locales = ['ja_jp', 'en_us'],
+  lang = [],
+  container = document.getElementById('canvas-container') ?? document.body,
+  renderer: rendererOptions = {},
+  background = 0xe2e8f0,
+  autoHide,
+  menu: menuOptions = {},
+  keys = {},
+  maxDelta = 0.05
+} = {}) {
+  // ---- 言語 ----
+  const translator = createTranslator(localeFromLanguage(navigator.language, locales));
+  const { t } = translator;
+  const addLang = (table) => {
+    for (const [name, entries] of Object.entries(table)) translator.add(name, entries);
+  };
+  for (const table of [coreLang, ...lang]) addLang(table);
+  document.documentElement.lang = translator.locale.split('_')[0];
+
+  // ---- プラグイン ----
+  const host = createPluginHost({ t });
+  const { hooks } = host;
+
+  // ---- 画面の枠・通知・ダイアログ ----
+  const frame = createFrame({ title, help, autoHide });
+  const showToast = createToast(frame.toast);
+  const dialog = createDialog({ t, hooks });
+
+  // ---- 描画 ----
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(background);
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.02, 30);
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: true,
+    powerPreference: 'high-performance',
+    ...rendererOptions
+  });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const quality = createRenderQuality(renderer);
+  container.append(renderer.domElement);
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  // ---- キー操作・設定画面・アクションメニュー ----
+  const controls = createControls({ registries: host.registries, hooks, ...keys });
+  const settings = createSettings({
+    sections: () => settingSections(host.settings),
+    openDialog: (...args) => dialog.openDialog(...args),
+    onDialogClose: (fn) => dialog.onDialogClose(fn),
+    t
+  });
+  const { label: menuLabel = t('metaroom.menu.title'), ...radialOptions } = menuOptions;
+  const menu = createRadialMenu({ root: menuRoot(host.menu, { label: menuLabel, hooks }), t, ...radialOptions });
+
+  // ---- 毎フレーム ----
+  const clock = new THREE.Clock();
+  function start(update = () => {}) {
+    renderer.setAnimationLoop(() => {
+      const dt = Math.min(clock.getDelta(), maxDelta);
+      const rendered = update(dt);
+      hooks.emit('frame', dt, camera);
+      if (rendered !== true) renderer.render(scene, camera);
+    });
+  }
+
+  return {
+    translator,
+    t,
+    addLang,
+    host,
+    hooks,
+    frame,
+    showToast,
+    dialog,
+    scene,
+    camera,
+    renderer,
+    quality,
+    controls,
+    settings,
+    menu,
+    clock,
+    start
+  };
+}

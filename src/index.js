@@ -8,6 +8,7 @@ export {
   createRegistries,
   createRegistry
 } from './plugins.js';
+export { createMetaroom } from './app.js';
 export { fetchJson, loadPluginConfig, mergeConfig } from './config.js';
 export { createTranslator, DEFAULT_LOCALE, localeFromLanguage } from './i18n.js';
 export { lang } from './lang/index.js';

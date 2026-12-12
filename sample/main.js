@@ -5,22 +5,16 @@ import {
   buildKeyBindingEditor,
   createActionPrompt,
   createActions,
-  createDialog,
-  createFrame,
   createJoystick,
   createKeyBindings,
   createKeyboardInput,
   createMovement,
-  createPluginHost,
   createRadialMenu,
   createSettings,
-  createToast,
-  createTranslator,
   keyCapIcon,
   keyLabel,
   bindableKey,
-  lang as coreLang,
-  localeFromLanguage
+  createMetaroom
 } from 'metaroom';
 import * as THREE from 'three';
 import en_us from './lang/en_us.json';
@@ -57,21 +51,18 @@ import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplay
 import { AvatarController } from 'metaroom/avatar/avatar-controller.js';
 import { createLookInput, createTouchUi } from 'metaroom/input/look.js';
 import { updateBrowOverlays } from 'metaroom/avatar/brow-overlay.js';
-import { createRenderQuality } from 'metaroom/render-quality.js';
 import { registerPwa } from 'metaroom/pwa/register.js';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 
-// ---- 言語 ----
-const translator = createTranslator(localeFromLanguage(navigator.language, ['ja_jp', 'en_us']));
-const { t } = translator;
-for (const table of [coreLang, { ja_jp, en_us }, lampLang, chatLang, emoteLang, multiplayerLang])
-  for (const [name, entries] of Object.entries(table)) translator.add(name, entries);
-document.documentElement.lang = translator.locale === 'en_us' ? 'en' : 'ja';
-// ---- 画面の枠（上部のバー・通知・操作ガイド・右下のボタン列） ----
-const frame = createFrame({
+// ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ。metaroom の createMetaroom） ----
+const app = createMetaroom({
   title: 'metaroom sample',
-  help: Object.assign(document.createElement('p'), { textContent: t('sample.help') })
+  lang: [{ ja_jp, en_us }, lampLang, chatLang, emoteLang, multiplayerLang],
+  background: 0x1f2937
 });
+const { t, frame, scene, camera, renderer, host, hooks, dialog, showToast } = app;
+const renderQuality = app.quality;
+frame.helpCard.append(Object.assign(document.createElement('p'), { textContent: t('sample.help') }));
 frame.toolbar.append(document.getElementById('toolbar-items').content.cloneNode(true));
 frame.addButton({ area: 'toolbarEnd', id: 'btn-settings', icon: 'gear', label: t('sample.menu.settings') });
 frame.addButton({ area: 'toolbarEnd', id: 'btn-help', label: t('sample.bar.help'), onClick: () => frame.toggleHelp() });
@@ -84,14 +75,7 @@ for (const element of document.querySelectorAll('[data-t-placeholder]'))
   element.placeholder = t(element.dataset.tPlaceholder);
 
 // ---- 描画 ----
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-const renderQuality = createRenderQuality(renderer);
 registerPwa({ name: 'metaroom-sample' });
-document.getElementById('canvas-container').append(renderer.domElement);
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x1f2937);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 100);
-renderer.setSize(innerWidth, innerHeight);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.2));
 
 // ---- 部屋（幅 8 m × 奥行き 8 m、天井 2.8 m） ----
@@ -172,11 +156,7 @@ bindFileInputs([avatarInput, document.getElementById('avatar-folder')], (files) 
 bindFileDrop({ overlay: document.getElementById('drop-overlay'), onFiles: (files) => avatar.loadFiles(files) });
 void avatar.restore();
 
-// ---- UI とプラグイン ----
-const showToast = createToast(document.getElementById('toast-box'));
-const host = createPluginHost({ t });
-const { hooks } = host;
-const dialog = createDialog({ t, hooks });
+// ---- プラグイン ----
 host.use(lamp({ scene, position: new THREE.Vector3(2.8, 0, 2.8) }));
 // プラグインが知らせる出来事は、フックで受け取る
 hooks.on('lamp:change', (on) =>
@@ -334,10 +314,7 @@ function toggleBrowOverlay() {
   savePref('sample:brow-overlay', (browOverlay = !browOverlay));
   showToast(t(browOverlay ? 'sample.brow.on' : 'sample.brow.off'));
 }
-addEventListener('resize', () => {
-  renderer.setSize(innerWidth, innerHeight);
-  viewCamera.updateFov();
-});
+addEventListener('resize', () => viewCamera.updateFov());
 // 視点の操作（クリックでポインターロック。タッチや対応しない端末ではドラッグ）
 const look = createLookInput({
   canvas: renderer.domElement,
@@ -553,14 +530,12 @@ const menu = createRadialMenu({
         label: t('emotes.menu'),
         icon: 'hand',
         children: () =>
-          emoteRegistry
-            .entries()
-            .map(([id, def]) => ({
-              label: def.label,
-              icon: def.icon,
-              active: emote.id === id,
-              run: () => startEmote(emote, id, def)
-            }))
+          emoteRegistry.entries().map(([id, def]) => ({
+            label: def.label,
+            icon: def.icon,
+            active: emote.id === id,
+            run: () => startEmote(emote, id, def)
+          }))
       },
       {
         label: t('sample.menu.speed'),
@@ -606,14 +581,12 @@ const menu = createRadialMenu({
               label: t('sample.menu.parts'),
               icon: 'hat-cowboy',
               children: () =>
-                avatar
-                  .availableParts()
-                  .map(({ index, label, visible }) => ({
-                    label,
-                    icon: visible ? 'eye' : 'eye-slash',
-                    active: visible,
-                    run: () => avatar.togglePart(index)
-                  }))
+                avatar.availableParts().map(({ index, label, visible }) => ({
+                  label,
+                  icon: visible ? 'eye' : 'eye-slash',
+                  active: visible,
+                  run: () => avatar.togglePart(index)
+                }))
             }
           ]
         : []),
@@ -688,10 +661,9 @@ const actions = createActions({
 document.getElementById('btn-action').addEventListener('click', () => actions.run());
 
 // ---- 毎フレーム ----
-const clock = new THREE.Clock();
 const eye = new THREE.Vector3();
-renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.05);
+// 描画は自分で行うため true を返す（frame フックは createMetaroom が呼ぶ）
+app.start((dt) => {
   let forward = 0;
   let right = 0;
   if (!dialog.isDialogOpen()) {
@@ -712,7 +684,6 @@ renderer.setAnimationLoop(() => {
 
   actions.update();
 
-  hooks.emit('frame', dt, camera);
   mp.update(dt);
   updateAvatarPose(dt, moving);
   // 目の高さ（しゃがむ・伏せると下がる）から、視点ごとにカメラを置く
@@ -739,4 +710,5 @@ renderer.setAnimationLoop(() => {
   });
   if (firstPerson() && showArms) renderArms(() => renderer.render(scene, camera), shownHands);
   else renderer.render(scene, camera);
+  return true;
 });
