@@ -1,0 +1,78 @@
+// 画面の枠。上部のバー（タイトル・ツールバー）、通知と操作ガイド、操作ボタン、右下のボタン列を作る。
+// 見た目は style.css（#top-bar・#toast-box・#help-card・#action-buttons・#view-bar）に合わせる。
+// 上部のバーは、マウスを画面の上端へ寄せたときだけ出す（タッチ操作では常に出す）
+//
+//   const frame = createFrame({ title, help, parent, autoHide })
+//     title: アプリ名 / help: 操作ガイドの中身（Node・HTML の文字列・関数 (card) => void）
+//     autoHide(): 省略可。false を返す間は上部のバーを出さない（ポインターロック中など）
+//   frame.addButton({ area, id, label, icon, className, shortcut, shortcutLabel, onClick })
+//     area: 'toolbar'（上部の左）・'toolbarEnd'（上部の右）・'view'（右下）
+//     shortcut: keybind の ID。押すキーを表記に添え、updateKeyHints で今の割り当てに合わせる
+const el = (tag, props = {}, children = []) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+
+export function createFrame({ title = '', help = null, parent = document.body, autoHide = () => true } = {}) {
+  const toolbar = el(
+    'div',
+    { className: 'toolbar' },
+    title ? [el('span', { className: 'app-title', textContent: title })] : []
+  );
+  const toolbarEnd = el('div', { className: 'toolbar' });
+  const topBar = el('div', { id: 'top-bar', className: 'glass-panel' }, [toolbar, toolbarEnd]);
+  const toast = el('div', { id: 'toast-box', className: 'glass-panel hidden' });
+  toast.setAttribute('aria-live', 'polite');
+  const helpCard = el('div', { id: 'help-card', className: 'glass-panel hidden' });
+  if (typeof help === 'function') help(helpCard);
+  else if (typeof help === 'string') helpCard.innerHTML = help;
+  else if (help) helpCard.append(help);
+  const topArea = el('div', { id: 'top-area' }, [topBar, el('div', { id: 'top-messages' }, [toast, helpCard])]);
+  const actionButtons = el('div', { id: 'action-buttons' });
+  const viewBar = el('div', { id: 'view-bar', className: 'glass-panel' });
+  parent.prepend(topArea, actionButtons, viewBar);
+
+  const areas = { toolbar, toolbarEnd, view: viewBar, action: actionButtons };
+  function addButton({ area = 'toolbar', id, label = '', icon, className, shortcut, shortcutLabel, onClick } = {}) {
+    const button = el('button', { type: 'button' });
+    if (id) button.id = id;
+    button.className = className ?? (area === 'view' ? '' : 'btn');
+    if (icon) button.append(el('i', { className: `icon fa-solid fa-${icon}`, ariaHidden: 'true' }));
+    button.append(el('span', { textContent: label }));
+    if (shortcut) {
+      button.dataset.shortcut = shortcut;
+      button.dataset.shortcutLabel = shortcutLabel ?? label;
+      const key = el('span');
+      key.dataset.binding = shortcut;
+      button.append(el('span', { className: 'key-hint' }, [' [', key, ']']));
+    }
+    if (onClick) button.addEventListener('click', onClick);
+    areas[area].append(button);
+    return button;
+  }
+
+  const setTopBar = (visible) => document.body.classList.toggle('top-bar-visible', visible);
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    setTopBar(autoHide() !== false && (e.clientY <= 56 || topBar.matches(':hover')));
+  });
+  window.addEventListener('pointerout', (e) => {
+    if (e.pointerType === 'mouse' && !e.relatedTarget) setTopBar(false);
+  });
+  window.addEventListener('blur', () => setTopBar(false));
+
+  return {
+    topArea,
+    topBar,
+    toolbar,
+    toolbarEnd,
+    toast,
+    helpCard,
+    actionButtons,
+    viewBar,
+    addButton,
+    toggleHelp: (force) => helpCard.classList.toggle('hidden', force === undefined ? undefined : !force),
+    hideTopBar: () => setTopBar(false)
+  };
+}

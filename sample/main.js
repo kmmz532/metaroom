@@ -6,6 +6,7 @@ import {
   createActionPrompt,
   createActions,
   createDialog,
+  createFrame,
   createJoystick,
   createKeyBindings,
   createKeyboardInput,
@@ -27,7 +28,11 @@ import ja_jp from './lang/ja_jp.json';
 import { AVATAR_FILE_ACCEPT, createAvatarLoader } from 'metaroom/avatar/avatar-loader.js';
 import { createFaceTracking } from 'metaroom/avatar/face-tracking.js';
 import { createFirstPersonArms } from 'metaroom/avatar/first-person.js';
-import { getAutoBlinkEnabled, setFaceTrackingWeights, toggleAutoBlink } from '@metaroom/avatar/avatar-expression-state.js';
+import {
+  getAutoBlinkEnabled,
+  setFaceTrackingWeights,
+  toggleAutoBlink
+} from '@metaroom/avatar/avatar-expression-state.js';
 import { createPhotoMode } from 'metaroom/player/photo.js';
 import { createSitState, createSitting } from 'metaroom/player/sitting.js';
 import { VIEW, createViewCamera } from 'metaroom/player/view-camera.js';
@@ -62,19 +67,21 @@ const { t } = translator;
 for (const table of [coreLang, { ja_jp, en_us }, lampLang, chatLang, emoteLang, multiplayerLang])
   for (const [name, entries] of Object.entries(table)) translator.add(name, entries);
 document.documentElement.lang = translator.locale === 'en_us' ? 'en' : 'ja';
-const helpText = document.getElementById('help');
-helpText.textContent = t('sample.help');
-const helpCard = document.getElementById('help-card');
-document.getElementById('btn-help').addEventListener('click', () => helpCard.classList.toggle('hidden'));
-// 上部のバーは、マウスを画面の上端へ寄せている間だけ出す
-const topBar = document.getElementById('top-bar');
-addEventListener('pointermove', (e) => {
-  if (e.pointerType !== 'mouse') return;
-  document.body.classList.toggle('top-bar-visible', e.clientY <= 56 || topBar.matches(':hover'));
+// ---- 画面の枠（上部のバー・通知・操作ガイド・右下のボタン列） ----
+const frame = createFrame({
+  title: 'metaroom sample',
+  help: Object.assign(document.createElement('p'), { textContent: t('sample.help') })
 });
-document.documentElement.addEventListener('pointerleave', () => document.body.classList.remove('top-bar-visible'));
+frame.toolbar.append(document.getElementById('toolbar-items').content.cloneNode(true));
+frame.addButton({ area: 'toolbarEnd', id: 'btn-settings', icon: 'gear', label: t('sample.menu.settings') });
+frame.addButton({ area: 'toolbarEnd', id: 'btn-help', label: t('sample.bar.help'), onClick: () => frame.toggleHelp() });
+frame.addButton({ area: 'action', id: 'btn-action', className: 'hidden' });
+frame.addButton({ area: 'view', id: 'btn-action-menu', label: `${t('sample.menu.title')} [R]` });
+frame.addButton({ area: 'view', id: 'btn-photo', label: `${t('sample.bar.photo')} [P]` });
+frame.addButton({ area: 'view', id: 'btn-view' });
 for (const element of document.querySelectorAll('[data-t]')) element.textContent = t(element.dataset.t);
-for (const element of document.querySelectorAll('[data-t-placeholder]')) element.placeholder = t(element.dataset.tPlaceholder);
+for (const element of document.querySelectorAll('[data-t-placeholder]'))
+  element.placeholder = t(element.dataset.tPlaceholder);
 
 // ---- 描画 ----
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -90,7 +97,10 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.2));
 // ---- 部屋（幅 8 m × 奥行き 8 m、天井 2.8 m） ----
 const HALF = 4;
 const CEILING = 2.8;
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2), new THREE.MeshStandardMaterial({ color: 0x9ca3af }));
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(HALF * 2, HALF * 2),
+  new THREE.MeshStandardMaterial({ color: 0x9ca3af })
+);
 floor.rotation.x = -Math.PI / 2;
 // 壁の箱の底面と同じ高さだとちらつくため、床をわずかに上げる
 floor.position.y = 0.002;
@@ -169,7 +179,9 @@ const { hooks } = host;
 const dialog = createDialog({ t, hooks });
 host.use(lamp({ scene, position: new THREE.Vector3(2.8, 0, 2.8) }));
 // プラグインが知らせる出来事は、フックで受け取る
-hooks.on('lamp:change', (on) => showToast(t('sample.lampChanged', { state: t(on ? 'sample.lampOn' : 'sample.lampOff') })));
+hooks.on('lamp:change', (on) =>
+  showToast(t('sample.lampChanged', { state: t(on ? 'sample.lampOn' : 'sample.lampOff') }))
+);
 // アプリからも、プラグインと同じ登録先に調べられる物を加えられる
 host.registries.register('interactable', 'sign', {
   action: () => ({
@@ -249,7 +261,14 @@ host.use(
     toolbar: document.querySelector('.toolbar'),
     isSharedEmote: (id) => emoteRegistry.has(id),
     createController: (ref) =>
-      new AvatarController({ root: ref.root, actor: ref.actor || ref.root, rig: ref.rig, height: ref.height, humanoid: ref.humanoid, resolveEmote }),
+      new AvatarController({
+        root: ref.root,
+        actor: ref.actor || ref.root,
+        rig: ref.rig,
+        height: ref.height,
+        humanoid: ref.humanoid,
+        resolveEmote
+      }),
     chat: { show: chatUi.overlay.show, bubble: chatUi.bubbles.show, removeBubble: chatUi.bubbles.remove },
     // 自分の姿勢（[sit, crouch, deep, prone, walk, run, sprint, phase]）と動作
     localState: () => ({
@@ -277,17 +296,33 @@ host.use(
   })
 );
 const mp = host.plugins.get('multiplayer');
-const roomDialog = { get open() { return mp.isPanelOpen(); } };
+const roomDialog = {
+  get open() {
+    return mp.isPanelOpen();
+  }
+};
 
 // ---- 入力 ----
-const DEFAULT_KEYS = { forward: 'KeyW', backward: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sneak: 'KeyC', sprint: 'Shift', interact: 'KeyE' };
+const DEFAULT_KEYS = {
+  forward: 'KeyW',
+  backward: 'KeyS',
+  left: 'KeyA',
+  right: 'KeyD',
+  jump: 'Space',
+  sneak: 'KeyC',
+  sprint: 'Shift',
+  interact: 'KeyE'
+};
 const keyBindings = createKeyBindings({
   defaults: DEFAULT_KEYS,
   load: () => loadPref('sample:keys', {}),
   save: (value) => savePref('sample:keys', value)
 });
 const { bindings } = keyBindings;
-const keyboard = createKeyboardInput({ bindings, canPress: () => !dialog.isDialogOpen() && !roomDialog.open && !chatUi.overlay.isOpen() });
+const keyboard = createKeyboardInput({
+  bindings,
+  canPress: () => !dialog.isDialogOpen() && !roomDialog.open && !chatUi.overlay.isOpen()
+});
 const joystick = createJoystick(document.getElementById('joystick-base'), document.getElementById('joystick-knob'));
 
 // ---- 視点（V で 1人称 → 2人称 → 3人称。ドラッグで回し、ホイールでズーム） ----
@@ -395,7 +430,10 @@ const faceTracking = createFaceTracking({
 
 // ---- 設定 ----
 const KEY_LABELS = Object.fromEntries(
-  ['forward', 'backward', 'left', 'right', 'jump', 'sneak', 'sprint', 'interact'].map((action) => [action, t(`sample.keys.${action}`)])
+  ['forward', 'backward', 'left', 'right', 'jump', 'sneak', 'sprint', 'interact'].map((action) => [
+    action,
+    t(`sample.keys.${action}`)
+  ])
 );
 const settings = createSettings({
   sections: () => [
@@ -406,7 +444,11 @@ const settings = createSettings({
         {
           type: 'select',
           label: t('sample.settings.quality'),
-          options: { low: t('sample.settings.quality.low'), standard: t('sample.settings.quality.standard'), high: t('sample.settings.quality.high') },
+          options: {
+            low: t('sample.settings.quality.low'),
+            standard: t('sample.settings.quality.standard'),
+            high: t('sample.settings.quality.high')
+          },
           value: () => renderQuality.state.quality,
           set: (v) => renderQuality.set(v)
         },
@@ -436,11 +478,20 @@ const settings = createSettings({
           set: (v) => look.setSensitivity(v),
           format: (v) => `×${v.toFixed(1)}`
         },
-        { type: 'toggle', label: t('sample.settings.invertY'), value: () => look.state.invertY, set: () => look.toggleInvertY() },
+        {
+          type: 'toggle',
+          label: t('sample.settings.invertY'),
+          value: () => look.state.invertY,
+          set: () => look.toggleInvertY()
+        },
         {
           type: 'select',
           label: t('sample.settings.touchUi'),
-          options: { auto: t('sample.settings.touchUi.auto'), on: t('sample.settings.touchUi.on'), off: t('sample.settings.touchUi.off') },
+          options: {
+            auto: t('sample.settings.touchUi.auto'),
+            on: t('sample.settings.touchUi.on'),
+            off: t('sample.settings.touchUi.off')
+          },
           value: () => touchUi.state.mode,
           set: (mode) => touchUi.setMode(mode)
         }
@@ -486,7 +537,13 @@ document.getElementById('btn-settings').addEventListener('click', () => settings
 // ---- アクションメニュー（R） ----
 const SPAWN = new THREE.Vector3(0, 0, 2);
 // メニューのアイコン（Font Awesome の名前）
-const SPEED_ICONS = ['person-walking', 'person-walking', 'person-walking-arrow-right', 'person-running', 'person-running'];
+const SPEED_ICONS = [
+  'person-walking',
+  'person-walking',
+  'person-walking-arrow-right',
+  'person-running',
+  'person-running'
+];
 const VIEW_ICONS = { [VIEW.FIRST]: 'eye', [VIEW.SECOND]: 'user', [VIEW.THIRD]: 'street-view' };
 const menu = createRadialMenu({
   root: {
@@ -496,7 +553,14 @@ const menu = createRadialMenu({
         label: t('emotes.menu'),
         icon: 'hand',
         children: () =>
-          emoteRegistry.entries().map(([id, def]) => ({ label: def.label, icon: def.icon, active: emote.id === id, run: () => startEmote(emote, id, def) }))
+          emoteRegistry
+            .entries()
+            .map(([id, def]) => ({
+              label: def.label,
+              icon: def.icon,
+              active: emote.id === id,
+              run: () => startEmote(emote, id, def)
+            }))
       },
       {
         label: t('sample.menu.speed'),
@@ -525,18 +589,31 @@ const menu = createRadialMenu({
             run: () => viewCamera.setMode(mode)
           }))
       },
-      { label: t(sitState.active ? 'sample.menu.stand' : 'sample.menu.sit'), icon: 'chair', run: () => sitting.toggle() },
+      {
+        label: t(sitState.active ? 'sample.menu.stand' : 'sample.menu.sit'),
+        icon: 'chair',
+        run: () => sitting.toggle()
+      },
       { label: t('sample.menu.photo'), icon: 'camera', run: () => photo.toggle() },
       { label: t('sample.menu.settings'), icon: 'gear', dialog: true, run: () => settings.open() },
       { label: t('sample.menu.avatar'), icon: 'user-gear', dialog: true, run: () => avatarInput.click() },
-      ...(avatar.hasSource(avatar.root) ? [{ label: t('sample.menu.avatarReset'), icon: 'rotate-left', run: () => avatar.reset() }] : []),
+      ...(avatar.hasSource(avatar.root)
+        ? [{ label: t('sample.menu.avatarReset'), icon: 'rotate-left', run: () => avatar.reset() }]
+        : []),
       ...(avatar.availableParts().length
         ? [
             {
               label: t('sample.menu.parts'),
               icon: 'hat-cowboy',
               children: () =>
-                avatar.availableParts().map(({ index, label, visible }) => ({ label, icon: visible ? 'eye' : 'eye-slash', active: visible, run: () => avatar.togglePart(index) }))
+                avatar
+                  .availableParts()
+                  .map(({ index, label, visible }) => ({
+                    label,
+                    icon: visible ? 'eye' : 'eye-slash',
+                    active: visible,
+                    run: () => avatar.togglePart(index)
+                  }))
             }
           ]
         : []),
@@ -569,7 +646,8 @@ const menu = createRadialMenu({
 addEventListener('pointermove', (e) => menu.state.open && menu.moveCursor(e));
 // 右下のバー（メニュー・写真・視点）。視点のボタンには現在の視点を出す
 const viewButton = document.getElementById('btn-view');
-const showView = () => (viewButton.textContent = `${t('sample.menu.view')}：${t('sample.view.' + viewCamera.state.mode)}`);
+const showView = () =>
+  (viewButton.textContent = `${t('sample.menu.view')}：${t('sample.view.' + viewCamera.state.mode)}`);
 document.getElementById('btn-action-menu').addEventListener('click', () => menu.toggle());
 document.getElementById('btn-photo').addEventListener('click', () => photo.toggle());
 viewButton.addEventListener('click', () => viewCamera.cycle());
@@ -603,7 +681,9 @@ const actions = createActions({
   reach: 1.5,
   distanceTo: (target) => Math.hypot(target.x - player.position.x, target.z - player.position.z),
   canAct: () => !dialog.isDialogOpen(),
-  onChange: createActionPrompt(document.getElementById('btn-action'), { icon: () => keyCapIcon(keyLabel(bindings.interact)) })
+  onChange: createActionPrompt(document.getElementById('btn-action'), {
+    icon: () => keyCapIcon(keyLabel(bindings.interact))
+  })
 });
 document.getElementById('btn-action').addEventListener('click', () => actions.run());
 
@@ -640,7 +720,11 @@ renderer.setAnimationLoop(() => {
   const proneAmt = THREE.MathUtils.smoothstep(movement.state.proneBlend, 0, 1);
   const crouchDrop = avatar.root ? Math.min(0, avatar.root.position.y) : 0;
   const eyeY = THREE.MathUtils.lerp(avatar.height * 0.9 + crouchDrop, 0.26, proneAmt);
-  eye.set(player.position.x + photo.state.shift.x, player.position.y + eyeY + photo.state.lift, player.position.z + photo.state.shift.z);
+  eye.set(
+    player.position.x + photo.state.shift.x,
+    player.position.y + eyeY + photo.state.lift,
+    player.position.z + photo.state.shift.z
+  );
   updateBrowOverlays(avatar.browOverlays, { camera, actor: player, enabled: browOverlay, firstPerson: firstPerson() });
   if (shownView !== viewCamera.state.mode) showView((shownView = viewCamera.state.mode));
   viewCamera.update({
