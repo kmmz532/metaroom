@@ -75,7 +75,16 @@ export function createMetaroom({
   });
 
   // ---- キー操作・設定画面・アクションメニュー ----
-  const controls = createControls({ registries: host.registries, hooks, ...keys });
+  // 割り当てが変わると、フック keys:change でも知らせる（画面のキー表記の更新など）
+  const controls = createControls({
+    registries: host.registries,
+    hooks,
+    ...keys,
+    onChange: (bindings) => {
+      keys.onChange?.(bindings);
+      hooks.emit('keys:change', bindings);
+    }
+  });
   const settings = createSettings({
     sections: () => settingSections(host.settings),
     openDialog: (...args) => dialog.openDialog(...args),

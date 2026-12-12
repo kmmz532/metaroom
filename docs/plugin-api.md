@@ -144,6 +144,7 @@ setup(context) {
 | `look:rotate` | 通知 | `{ dx, dy }`（ラジアン）。視点を回す量。アプリが受けてカメラを回す |
 | `gamepad:connect` | 通知 | `{ connected, pad }`。コントローラーをつないだとき・外したとき |
 | `vr:change` | 通知 | `{ active }`。VR に入ったとき・出たとき |
+| `keys:change` | 通知 | キーの割り当て。createMetaroom のキー操作の割り当てが変わったとき |
 | `menu:items` | 書き換え | アクションメニューの項目の配列 |
 | `player:sit` | 判定 | 座る場所 |
 | `object:move` | 判定 | 動かす物の `id` |
