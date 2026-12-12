@@ -75,6 +75,27 @@ host.hooks.emit('frame', dt, camera);
 | `lang` | 言語ファイルの内容 |
 | `movement` | 通常の移動に代わる動き（`{ active(), update(dt) }`）。`active()` が真の間、`update` が移動を引き受ける（ドアをくぐるなど） |
 
+### 物と部屋
+
+`createObjects(host, { parent })` を呼ぶと、次の登録先が加わる。物は `parent`（three.js のグループ）に置く。
+
+| type | 登録するもの |
+|---|---|
+| `object-type` | 物の種類（`{ create(params, def), traits? }`）。`create` は three.js のオブジェクトを返す。`traits` はその種類に既定で付ける性質 |
+| `object-trait` | 性質の処理（`{ apply({ id, def, value, object, objects, label }) }`）。取り消す関数を返してもよい |
+| `object` | 置いた物（`{ type, position, rotation, params?, label?, <性質>: 値 }`）。`position` は `[x, z]` か `[x, y, z]`、`rotation` は度 |
+| `room` | 部屋（`defineRoom({ id, requires, objects })`）。`loadRoom(room)` で物を置く |
+
+性質は、種類の `traits` に置いた物の指定を重ねて決める。`false` を指定すると、その性質を外す。metaroom は次の性質を用意する。「調べる」「画面を映す」など、そのほかの性質はプラグインが `object-trait` に登録する。
+
+| 性質 | 値 | 内容 |
+|---|---|---|
+| `seat` | `{ height, face?, approach?, ... }` | 座れる。`face` は座った人が向く方向、`approach` は近づく方向（物の向きからの差・度）。座席は `seats` に入る |
+| `movable` | `{ radius, gripHeight, gripWidth, lift }` | 持ち運べる。`movable`（Map）に入り、object-move プラグインの `objects` に渡す |
+| `collider` | `true` か `{ top }` | 通れない。物の大きさの箱を `colliders` に入れる。`top: true` で上に乗れる |
+
+物を置いたときと片付けたときに、フック `object:place`（`{ id, def, object }`）と `object:remove`（`{ id }`）を通知する。
+
 `interactable` には `{ action(), stage? }` を登録する。`action()` は、そのときに行える操作（`{ target, margin?, reach?, verb, name?, run, available?, opensUi? }`）を返し、なければ `null` を返す。複数の操作を出す場合は配列を返す。`target` は `x` と `z`（または `wz`）を持つ位置、`margin` は物の大きさの分だけ距離を縮める値、`reach` は届く距離（省略すると既定の距離）とする。`stage` は判定の順番を表す。
 
 | stage | 判定 |

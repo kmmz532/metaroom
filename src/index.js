@@ -21,3 +21,4 @@ export { createJoystick, createPinchZoom } from './input/touch.js';
 export { createRadialMenu, radialPages } from './ui/radial-menu.js';
 export { createActionFinder, createActions } from './interaction/actions.js';
 export { createActionPrompt, keyCapIcon, mouseRightIcon, renderActionPrompt } from './ui/action-prompt.js';
+export { createObjects, defineRoom } from './world/objects.js';

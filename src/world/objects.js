@@ -1,0 +1,170 @@
+// 部屋に置く物（オブジェクト）。物の種類・置いた物・性質・部屋を登録先で管理する。
+//
+// 登録先
+//   object-type: 物の種類。{ create(params, def), traits? }。create は three.js のオブジェクトを返す。
+//                traits は、その種類の物に既定で付ける性質（椅子なら seat と movable）
+//   object-trait: 性質の処理。{ apply({ id, def, value, object, objects }) }。登録を取り消す関数を返してもよい
+//   object: 置いた物。{ type, position: [x, z] | [x, y, z], rotation（度）, params?, label?, <性質の名前>: 値 }
+//   room: 部屋。{ id, requires?, objects: { id: 物 } }。defineRoom で作り、loadRoom で物を置く
+//
+// metaroom が用意する性質
+//   seat: 座れる。{ height, face?（座った人が向く方向。物の向きからの差・度）, approach?（近づく方向・度）, ...ほかの項目 }
+//   movable: 持ち運べる・配置を変えられる（object-move プラグインに渡す）。{ radius, gripHeight, gripWidth, lift }
+//   collider: 通れない。true で物の大きさの箱を作る。{ top: true } で上に乗れる（机など）
+// 「調べる」「画面を映す」などの性質は、プラグインが object-trait に登録して追加する
+import * as THREE from 'three';
+
+const DEG = Math.PI / 180;
+const CORE_TRAITS = ['seat', 'movable', 'collider'];
+const RESERVED = new Set(['type', 'position', 'rotation', 'params', 'label']);
+
+export function defineRoom(room) {
+  if (!room?.id) throw new Error('部屋には id が必要です');
+  return { requires: [], objects: {}, ...room };
+}
+
+export function createObjects(host, { parent }) {
+  const { registries } = host;
+  for (const type of ['object-type', 'object-trait', 'object', 'room']) if (!registries.has(type)) registries.define(type);
+  const placed = new Map(); // id → { def, object, disposers }
+  const seats = [];
+  const movable = new Map();
+  const colliders = [];
+  const worldPos = new THREE.Vector3();
+  const box = new THREE.Box3();
+
+  // 性質を合わせる。種類の既定（traits）に、置いた物の指定を重ねる。false を指定するとその性質を外す
+  function traitsOf(type, def) {
+    const traits = { ...(type.traits ?? {}) };
+    for (const [key, value] of Object.entries(def)) if (!RESERVED.has(key)) traits[key] = value;
+    for (const key of Object.keys(traits)) if (traits[key] === false || traits[key] == null) delete traits[key];
+    return traits;
+  }
+
+  function place(id, def) {
+    if (placed.has(id)) throw new Error(`物 ${id} はすでに置かれています`);
+    const type = registries.of('object-type').get(def.type);
+    if (!type) throw new Error(`物の種類 ${def.type} はありません`);
+    const object = type.create(def.params ?? {}, def);
+    const [x, a, b] = def.position ?? [0, 0];
+    if (b === undefined) object.position.set(x, 0, a);
+    else object.position.set(x, a, b);
+    object.rotation.y = (def.rotation ?? 0) * DEG;
+    object.name ||= id;
+    parent.add(object);
+    object.updateMatrixWorld(true);
+    const record = { def, object, disposers: [] };
+    placed.set(id, record);
+    const traits = traitsOf(type, def);
+    // 座席を先に作る（持ち運べる椅子は、座席と一緒に動かすため）
+    const order = Object.keys(traits).sort((p, q) => (p === 'seat' ? -1 : q === 'seat' ? 1 : 0));
+    for (const name of order) {
+      const trait = registries.of('object-trait').get(name);
+      if (!trait) throw new Error(`性質 ${name} はありません（物 ${id}）`);
+      const off = trait.apply({ id, def, value: traits[name], object, objects: api, label: def.label ?? id });
+      if (typeof off === 'function') record.disposers.push(off);
+    }
+    host.hooks.emit('object:place', { id, def, object });
+    return object;
+  }
+
+  function remove(id) {
+    const record = placed.get(id);
+    if (!record) return false;
+    for (const off of record.disposers.reverse()) off();
+    record.object.removeFromParent();
+    placed.delete(id);
+    host.hooks.emit('object:remove', { id });
+    return true;
+  }
+
+  // 置いた物（object の登録）を、登録と取り消しに合わせて置く・片付ける
+  host.hooks.on('registry:object', ({ action, id, value }) => (action === 'add' ? place(id, value) : remove(id)));
+
+  const listItem = (list, item) => {
+    list.push(item);
+    return () => {
+      const i = list.indexOf(item);
+      if (i >= 0) list.splice(i, 1);
+    };
+  };
+
+  const coreTraits = {
+    seat: {
+      apply({ id, value, object, label }) {
+        const { height, face = 0, approach, ...rest } = value === true ? {} : value;
+        object.getWorldPosition(worldPos);
+        const seat = {
+          ...rest,
+          id,
+          label: rest.label ?? label,
+          x: worldPos.x,
+          z: worldPos.z,
+          wz: worldPos.z,
+          seatY: height ?? 0.45,
+          faceYaw: object.rotation.y + face * DEG,
+          ...(approach === undefined ? {} : { approachYaw: object.rotation.y + approach * DEG })
+        };
+        placed.get(id).seat = seat;
+        return listItem(seats, seat);
+      }
+    },
+    movable: {
+      apply({ id, value, object, label }) {
+        const seat = placed.get(id).seat ?? null;
+        object.getWorldPosition(worldPos);
+        const { radius = 0.34, gripHeight = 0.44, gripWidth = 0.21, lift = 0.32 } = value === true ? {} : value;
+        movable.set(id, {
+          id,
+          group: object,
+          seat,
+          target: seat ?? { x: worldPos.x, z: worldPos.z, wz: worldPos.z },
+          label,
+          radius,
+          gripHeight,
+          gripWidth,
+          lift,
+          initial: [object.position.x, object.position.z, object.rotation.y]
+        });
+        return () => movable.delete(id);
+      }
+    },
+    collider: {
+      apply({ value, object }) {
+        box.setFromObject(object);
+        const options = value === true ? {} : value;
+        const collider = { minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z };
+        if (options.top === true) collider.topY = box.max.y;
+        else if (Number.isFinite(options.top)) collider.topY = options.top;
+        return listItem(colliders, collider);
+      }
+    }
+  };
+  for (const name of CORE_TRAITS)
+    if (!registries.of('object-trait').has(name)) registries.register('object-trait', name, coreTraits[name]);
+
+  // 部屋の物を置く。部屋を登録し、物を object に登録する。取り消す関数を返す
+  function loadRoom(room) {
+    const missing = room.requires.filter((id) => !host.plugins.has(id));
+    if (missing.length) throw new Error(`部屋 ${room.id} には ${missing.join('・')} が必要です`);
+    const offs = [registries.register('room', room.id, room)];
+    for (const [id, def] of Object.entries(room.objects)) offs.push(registries.register('object', id, def));
+    return () => {
+      for (const off of offs.reverse()) off();
+    };
+  }
+
+  const api = {
+    place,
+    remove,
+    loadRoom,
+    get: (id) => placed.get(id)?.object,
+    definition: (id) => placed.get(id)?.def,
+    ids: () => [...placed.keys()],
+    // 座れる場所の配列（player/sitting に渡す）・持ち運べる物の Map（object-move に渡す）・当たり判定の配列
+    seats,
+    movable,
+    colliders
+  };
+  return api;
+}

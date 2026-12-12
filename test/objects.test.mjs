@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import { createPluginHost } from '../src/plugins.js';
+import { createObjects, defineRoom } from '../src/world/objects.js';
+
+const setup = () => {
+  const host = createPluginHost();
+  const parent = new THREE.Group();
+  const objects = createObjects(host, { parent });
+  const box = (w, h, d) => () => {
+    const g = new THREE.Group();
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d));
+    mesh.position.y = h / 2;
+    g.add(mesh);
+    return g;
+  };
+  host.registries.register('object-type', 'chair', {
+    create: box(0.4, 0.8, 0.4),
+    traits: { seat: { height: 0.47, face: 180 }, movable: { radius: 0.3 } }
+  });
+  host.registries.register('object-type', 'desk', { create: box(1, 0.7, 0.6) });
+  return { host, parent, objects };
+};
+
+test('種類の既定の性質で、座席と持ち運べる物を作る', () => {
+  const { host, objects, parent } = setup();
+  host.registries.register('object', 'chair-1', { type: 'chair', position: [1, 2], rotation: 90, label: '椅子' });
+  assert.equal(parent.children.length, 1);
+  const [seat] = objects.seats;
+  assert.equal(seat.label, '椅子');
+  assert.equal(seat.x, 1);
+  assert.equal(seat.wz, 2);
+  assert.ok(Math.abs(seat.faceYaw - (Math.PI / 2 + Math.PI)) < 1e-9);
+  const item = objects.movable.get('chair-1');
+  assert.equal(item.seat, seat);
+  assert.equal(item.target, seat);
+  assert.equal(item.radius, 0.3);
+});
+
+test('collider は物の大きさの箱を作り、top で上に乗れる', () => {
+  const { host, objects } = setup();
+  host.registries.register('object', 'desk', { type: 'desk', position: [0, 0], collider: { top: true } });
+  const [c] = objects.colliders;
+  assert.ok(Math.abs(c.maxX - 0.5) < 1e-6 && Math.abs(c.minZ + 0.3) < 1e-6);
+  assert.ok(Math.abs(c.topY - 0.7) < 1e-6);
+});
+
+test('false で既定の性質を外し、取り消すと片付ける', () => {
+  const { host, objects, parent } = setup();
+  const off = host.registries.register('object', 'chair-2', { type: 'chair', position: [0, 0], movable: false });
+  assert.equal(objects.seats.length, 1);
+  assert.equal(objects.movable.size, 0);
+  off();
+  assert.equal(objects.seats.length, 0);
+  assert.equal(parent.children.length, 0);
+});
+
+test('プラグインが性質を追加でき、部屋から物を置ける', () => {
+  const { host, objects } = setup();
+  const inspected = [];
+  host.registries.register('object-trait', 'inspect', { apply: ({ id, value }) => inspected.push([id, value]) });
+  const room = defineRoom({ id: 'room', objects: { shelf: { type: 'desk', position: [0, 1], inspect: 'shelf' } } });
+  const unload = objects.loadRoom(room);
+  assert.deepEqual(inspected, [['shelf', 'shelf']]);
+  unload();
+  assert.deepEqual(objects.ids(), []);
+  assert.throws(() => objects.loadRoom(defineRoom({ id: 'x', requires: ['none'] })));
+});
