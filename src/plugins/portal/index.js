@@ -1,0 +1,184 @@
+// 出入口（ポータル）のプラグイン。プレイヤーがいるエリアを管理し、出入口を通って別のエリアへ移る動きを行う。
+// ドアの開け閉めなどの演出は、出入口ごとに prepare（通る前）と finish（通った後）で利用する側が行う。
+//
+// options
+//   portals: 出入口の配列（後から add でも追加できる）。各要素は次のとおり
+//     id: 一意の名前 / areas: [エリア, エリア] この出入口がつなぐ2つのエリア
+//     anchor: 近づく位置の three.js のオブジェクト（ドアノブなど）/ reach: 使える距離（既定 0.62 m）
+//     name・verb: 操作の案内の文言（文字列か、文字列を返す関数）
+//     destination(from): 通り抜けた先の位置 { x, z }。from は出発したエリア
+//     waypoint(from, position, destination): 省略可。次に向かう位置 { x, z }（既定は destination）。
+//       開口部へ斜めに寄るなど、まっすぐ歩けない場合に指定する
+//     canUse(): 省略可。そのときに使えるか
+//     prepare(dt, info): 省略可。通る前の動き（向きを変える・ドアを開けるなど）。終わったら true を返す
+//     finish(dt, info): 省略可。通った後の動き（ドアを閉めるなど）。終わったら true を返す
+//       info は { portal, from, to }
+//   area: 最初にいるエリア
+//   player: { group, radius } / view: { firstPerson(), yaw() } 一人称視点では、カメラの向きを保ったまま歩く
+//   posture: 省略可。{ isProne(), isJumping(), isSitting() } 伏せている・跳んでいる・座っている間は使えない
+//   canUse(): 省略可。すべての出入口に共通の条件
+//   advanceGait(dt, speed): 歩く動きを進める / wrapAngle(angle) / speed: 通るときの速さ（既定 1.6 m/s）
+//   actions: false にすると、操作（interactable）を登録しない
+//
+// フック: 判定 portal:use（出入口の id）、通知 portal:enter（{ id, from, to }）
+const call = (value) => (typeof value === 'function' ? value() : value);
+
+export function createPortals({
+  portals = [],
+  area: initialArea,
+  player: { group: player },
+  view = {},
+  posture = {},
+  canUse: canUseAll = () => true,
+  advanceGait = () => {},
+  wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a)),
+  speed = 1.6,
+  hooks
+}) {
+  let area = initialArea;
+  let active = null; // { portal, from, to, phase: 'prepare' | 'crossing' | 'finish' }
+  portals = [...portals];
+  const byId = new Map(portals.map((portal) => [portal.id, portal]));
+  const point = player.position.clone();
+
+  // anchor のワールド座標（three.js のオブジェクトでなければ、そのまま位置として使う）
+  const anchorOf = (portal) => (portal.anchor.getWorldPosition ? portal.anchor.getWorldPosition(point) : portal.anchor);
+  function distanceTo(portal) {
+    const p = anchorOf(portal);
+    return Math.hypot(p.x - player.position.x, p.z - player.position.z);
+  }
+  const otherArea = (portal, from) => (portal.areas[0] === from ? portal.areas[1] : portal.areas[0]);
+
+  function canUse(id) {
+    const portal = byId.get(id);
+    return Boolean(
+      portal &&
+        !active &&
+        portal.areas.includes(area) &&
+        !posture.isProne?.() &&
+        !posture.isJumping?.() &&
+        !posture.isSitting?.() &&
+        player.position.y === 0 &&
+        canUseAll() &&
+        (portal.canUse?.() ?? true) &&
+        distanceTo(portal) <= (portal.reach ?? 0.62)
+    );
+  }
+  // 使える出入口のうち、最も近いもの
+  function nearby() {
+    let best = null;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const portal of portals) {
+      if (!canUse(portal.id)) continue;
+      const distance = distanceTo(portal);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = portal;
+      }
+    }
+    return best;
+  }
+  function use(id = nearby()?.id) {
+    if (!canUse(id) || (hooks && !hooks.check('portal:use', id))) return false;
+    const portal = byId.get(id);
+    active = { portal, from: area, to: otherArea(portal, area), phase: 'prepare' };
+    return true;
+  }
+
+  function walkToward(dt, target) {
+    const pos = player.position;
+    const dx = target.x - pos.x;
+    const dz = target.z - pos.z;
+    const distance = Math.hypot(dx, dz);
+    const step = Math.min(distance, speed * dt);
+    if (distance > 0) {
+      pos.x += (dx * step) / distance;
+      pos.z += (dz * step) / distance;
+      const yaw = view.firstPerson?.() ? view.yaw() : Math.atan2(dx, dz);
+      player.rotation.y += wrapAngle(yaw - player.rotation.y) * Math.min(1, dt * 12);
+      advanceGait(dt, speed);
+    }
+    return step > 0;
+  }
+
+  // 移動の処理に登録する。出入口を使っている間は、通常の移動の代わりにこの動きを行う
+  const controller = {
+    active: () => active !== null,
+    update(dt) {
+      const current = active;
+      if (!current) return false;
+      const info = { portal: current.portal, from: current.from, to: current.to };
+      if (current.phase === 'prepare') {
+        if (current.portal.prepare && !current.portal.prepare(dt, info)) return false;
+        current.phase = 'crossing';
+      }
+      if (current.phase === 'crossing') {
+        const destination = current.portal.destination(current.from);
+        const target = current.portal.waypoint?.(current.from, player.position, destination) ?? destination;
+        const walking = walkToward(dt, target);
+        if (Math.hypot(player.position.x - destination.x, player.position.z - destination.z) < 0.001) {
+          area = current.to;
+          current.phase = 'finish';
+          hooks?.emit('portal:enter', { id: current.portal.id, from: current.from, to: current.to });
+        }
+        return walking;
+      }
+      if (!current.portal.finish || current.portal.finish(dt, info)) active = null;
+      return false;
+    }
+  };
+
+  // 出入口を追加する。取り消す関数を返す
+  function add(portal) {
+    if (byId.has(portal.id)) throw new Error(`出入口 ${portal.id} はすでにあります`);
+    byId.set(portal.id, portal);
+    portals.push(portal);
+    return () => {
+      if (active?.portal === portal) return;
+      byId.delete(portal.id);
+      portals = portals.filter((other) => other !== portal);
+    };
+  }
+
+  return {
+    controller,
+    add,
+    area: () => area,
+    setArea: (next) => {
+      area = next;
+    },
+    isUsing: (id) => (id ? active?.portal.id === id : active !== null),
+    // 使っている出入口の { portal, from, to, phase }（なければ null）
+    current: () => active,
+    canUse,
+    nearby,
+    use,
+    distanceTo: (id) => distanceTo(byId.get(id))
+  };
+}
+
+export default function portal({ actions = true, ...options }) {
+  return {
+    id: 'portal',
+    setup(context) {
+      const api = createPortals({ hooks: context.hooks, ...options });
+      context.register('movement', 'portal', api.controller);
+      // 出入口の操作は、ほかの操作より先に判定する（stage: first）
+      if (actions)
+        context.register('interactable', 'portal', {
+          stage: 'first',
+          action: () => {
+            const near = api.nearby();
+            if (!near) return null;
+            return {
+              target: near.anchor,
+              verb: call(near.verb),
+              name: call(near.name),
+              run: () => api.use(near.id)
+            };
+          }
+        });
+      return api;
+    }
+  };
+}
