@@ -7,7 +7,10 @@
 import { loadPref, savePref } from './prefs.js';
 
 export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume' } = {}) {
-  const urls = new Map([...Object.entries(effects).map(([name, e]) => [name, e.url]), ...footsteps.map((url, i) => [`footstep-${i}`, url])]);
+  const urls = new Map([
+    ...Object.entries(effects).map(([name, e]) => [name, e.url]),
+    ...footsteps.map((url, i) => [`footstep-${i}`, url])
+  ]);
   const recordings = new Map(
     [...urls].map(([name, url]) => [
       name,
@@ -25,7 +28,10 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
     if (!context) {
       context = new AudioContext();
       for (const [name, recording] of recordings)
-        buffers.set(name, recording.then((data) => (data ? context.decodeAudioData(data) : null)).catch(() => null));
+        buffers.set(
+          name,
+          recording.then((data) => (data ? context.decodeAudioData(data) : null)).catch(() => null)
+        );
     }
     return context;
   }

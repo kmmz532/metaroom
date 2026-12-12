@@ -66,7 +66,10 @@ export function projectQuad(mesh, size, camera, viewport = { width: window.inner
   if (tmp.v.copy(camera.position).sub(tmp.center).dot(tmp.normal) <= 0) return null;
   for (let i = 0; i < 4; i++) {
     const [cx, cy] = CORNERS[i];
-    const v = tmp.v.set((cx * w) / 2, (cy * h) / 2, 0).applyQuaternion(tmp.q).add(tmp.center);
+    const v = tmp.v
+      .set((cx * w) / 2, (cy * h) / 2, 0)
+      .applyQuaternion(tmp.q)
+      .add(tmp.center);
     if (tmp.viewPos.copy(v).applyMatrix4(camera.matrixWorldInverse).z > -camera.near) return null;
     v.project(camera);
     points[i][0] = ((v.x + 1) / 2) * viewport.width;
@@ -230,7 +233,10 @@ function screenMesh(object, value) {
     if (!mesh) throw new Error(`画面のメッシュ ${value.mesh} がありません`);
     return mesh;
   }
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(value.width, value.height), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(value.width, value.height),
+    new THREE.MeshBasicMaterial({ color: 0x0f172a })
+  );
   const [x = 0, y = 0, z = 0] = value.offset ?? [];
   mesh.position.set(x, y, z);
   mesh.rotation.y = (value.rotation ?? 0) * DEG;

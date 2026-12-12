@@ -64,7 +64,14 @@ export function buildSettingRow(item, refreshers) {
 
 // 設定画面。左のサイドバーで節を選び、右に内容を出す。
 // sections() は開くたびに呼ぶ。節は { id, label, icon?, items? | build?(context) }。
-export function createSettings({ sections, openDialog, onDialogClose, t, refreshMs = 500, iconClass = (icon) => 'fa-solid fa-' + icon }) {
+export function createSettings({
+  sections,
+  openDialog,
+  onDialogClose,
+  t,
+  refreshMs = 500,
+  iconClass = (icon) => 'fa-solid fa-' + icon
+}) {
   let current = null;
   function open() {
     const list = sections();
@@ -115,7 +122,17 @@ export function createSettings({ sections, openDialog, onDialogClose, t, refresh
 
 // キー設定の内容。キーの枠を押してから、割り当てるキーを押す。
 // groups は [[見出し, [操作名…]]…]、labels は操作名 → 表示名
-export function buildKeyBindingEditor({ keyBindings, defaults, groups, labels, keyLabel, bindableKey, onDialogClose, showToast, t }) {
+export function buildKeyBindingEditor({
+  keyBindings,
+  defaults,
+  groups,
+  labels,
+  keyLabel,
+  bindableKey,
+  onDialogClose,
+  showToast,
+  t
+}) {
   const { bindings, setBinding, resetBindings } = keyBindings;
   const fragment = document.createDocumentFragment();
   const caps = new Map();

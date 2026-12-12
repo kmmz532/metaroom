@@ -12,7 +12,9 @@ export const DEBUG_ENABLED =
 
 const NL = '\n';
 const formatError = (e) => [`ERROR ${e.message || ''} ${e.at || e.url || ''}`];
-const formatJson = (e) => [`${e.kind}: ${JSON.stringify(Object.fromEntries(Object.entries(e).filter(([k]) => k !== 'kind')))}`];
+const formatJson = (e) => [
+  `${e.kind}: ${JSON.stringify(Object.fromEntries(Object.entries(e).filter(([k]) => k !== 'kind')))}`
+];
 // アバターの読み込み（metaroom/avatar/avatar-loader.js）が記録する種類の書式
 export const AVATAR_DEBUG_FORMATS = {
   files: (e) => [
@@ -129,7 +131,8 @@ export function createDebugPanel({ log, t, bars = [] }) {
     return row;
   });
   // パネル上の操作で、視点やキー操作が反応しないようにする
-  for (const type of ['pointerdown', 'wheel', 'touchstart', 'keydown']) panel.addEventListener(type, (e) => e.stopPropagation());
+  for (const type of ['pointerdown', 'wheel', 'touchstart', 'keydown'])
+    panel.addEventListener(type, (e) => e.stopPropagation());
   panel.append(bar, ...rows, area);
   document.body.append(panel);
   addEventListener('error', (e) => log('error', { message: e.message, at: `${e.filename}:${e.lineno}:${e.colno}` }));

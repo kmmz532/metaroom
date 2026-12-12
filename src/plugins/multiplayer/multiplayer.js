@@ -52,7 +52,11 @@ import { SharedLocks } from '@metaroom/p2p/shared-locks.js';
 import { StateSync } from '@metaroom/p2p/state-sync.js';
 import * as THREE from 'three';
 import { AvatarController } from '../../avatar/avatar-controller.js';
-import { matchSharePreference, readSharePreference, writeSharePreference } from '../../multiplayer/avatar-share-preference.js';
+import {
+  matchSharePreference,
+  readSharePreference,
+  writeSharePreference
+} from '../../multiplayer/avatar-share-preference.js';
 import { nextRemoteFootstep, spatialFootstep } from '../../multiplayer/remote-footsteps.js';
 import { decodeState, encodeState, PROTOCOL_VERSION } from '../../multiplayer/state-codec.js';
 import { createChatRelay } from '../chat/chat-relay.js';
@@ -68,7 +72,13 @@ export function createMultiplayer({
   localState,
   isSharedEmote = () => false,
   createController = (ref) =>
-    new AvatarController({ root: ref.root, actor: ref.actor || ref.root, rig: ref.rig, height: ref.height, humanoid: ref.humanoid }),
+    new AvatarController({
+      root: ref.root,
+      actor: ref.actor || ref.root,
+      rig: ref.rig,
+      height: ref.height,
+      humanoid: ref.humanoid
+    }),
   playFootstep = () => {},
   chat = {},
   ui = { isOpen: () => false, open() {}, close() {} },
@@ -81,8 +91,13 @@ export function createMultiplayer({
   bounds = { x: 12, yMin: -1, yMax: 5, z: 12 }
 }) {
   const { hooks, shared } = host;
-  const avatarScene = { annotate: avatar.annotateShared, partTargets: avatar.partTargets, clothTargets: avatar.clothVariantTargets };
-  const encodeAvatar = (root, quality, onProgress, limits) => encodeSharedAvatar(root, quality, onProgress, limits, avatarScene);
+  const avatarScene = {
+    annotate: avatar.annotateShared,
+    partTargets: avatar.partTargets,
+    clothTargets: avatar.clothVariantTargets
+  };
+  const encodeAvatar = (root, quality, onProgress, limits) =>
+    encodeSharedAvatar(root, quality, onProgress, limits, avatarScene);
   const borrowLocalAvatar = (source) => borrowAvatar(source, avatar.annotateShared);
   const showChatMessage = (message) => chat.show?.(message);
   const showChatBubble = (id, text, head) => chat.bubble?.(id, text, head);
@@ -122,7 +137,9 @@ export function createMultiplayer({
     isHost: () => session.isHost,
     // lock: true の状態はロックを持つ参加者だけが、それ以外はロックがないかロックを持つ参加者が書き換えられる
     authorize: (key, sender) =>
-      shared.get(key)?.lock ? sharedLocks.owner(key) === sender : !sharedLocks.owner(key) || sharedLocks.owner(key) === sender,
+      shared.get(key)?.lock
+        ? sharedLocks.owner(key) === sender
+        : !sharedLocks.owner(key) || sharedLocks.owner(key) === sender,
     isConnected: () => !!session.peer?.open && session.anyOpen()
   });
   const pool = new AvatarPool(),
@@ -153,7 +170,8 @@ export function createMultiplayer({
   function isSeatOccupied(seat) {
     for (const r of remotes.values()) {
       const sit = r.renderPose?.[0] ?? r.pose?.[0] ?? 0;
-      if (sit > 0.3 && Math.hypot(r.mesh.position.x - seat.x, r.mesh.position.z - (seat.wz ?? seat.z)) < 0.45) return true;
+      if (sit > 0.3 && Math.hypot(r.mesh.position.x - seat.x, r.mesh.position.z - (seat.wz ?? seat.z)) < 0.45)
+        return true;
     }
     return false;
   }
@@ -437,7 +455,8 @@ export function createMultiplayer({
   };
   // 相手から受け取るアバターを片付ける（相手が共有をやめた・変えたとき）。自分が相手へ送っている分は続ける
   function releaseIncomingAvatar(id) {
-    if (pending.has(id) && session.peer?.open) routeAvatar({ type: 'avatar-cancel', id: session.peer.id, to: id, hash: pending.get(id) });
+    if (pending.has(id) && session.peer?.open)
+      routeAvatar({ type: 'avatar-cancel', id: session.peer.id, to: id, hash: pending.get(id) });
     clearTransfers(id);
     avatarRefs.get(id)?.release();
     avatarRefs.delete(id);
@@ -640,7 +659,12 @@ export function createMultiplayer({
     if (!link) return;
     if (m.type === 'state') {
       const sender = session.isHost ? c.peer : m.id;
-      if (typeof sender !== 'string' || (!session.isHost && !members.has(sender)) || !link.sequences.accept(sender, m.seq)) return;
+      if (
+        typeof sender !== 'string' ||
+        (!session.isHost && !members.has(sender)) ||
+        !link.sequences.accept(sender, m.seq)
+      )
+        return;
       const now = performance.now();
       if (session.isHost && now - link.last < 30) return;
       link.last = now;
@@ -926,7 +950,11 @@ export function createMultiplayer({
         }
         const a = await encodeAvatar(root, choice.quality, (size) => {
           if (!valid()) throw Error(t('multiplayer.cancelled'));
-          avatarProgress(t('multiplayer.convert.progress', { size: Number.isFinite(size) ? size + 'px' : t('multiplayer.quality.original') }));
+          avatarProgress(
+            t('multiplayer.convert.progress', {
+              size: Number.isFinite(size) ? size + 'px' : t('multiplayer.quality.original')
+            })
+          );
         });
         if (!valid()) return;
         localAvatar = { ...a, mode: choice.mode, source };
@@ -1041,7 +1069,13 @@ export function createMultiplayer({
       });
       return;
     }
-    routeAvatar({ type: 'avatar-request', id: session.peer.id, to: id, hash: o.hash, compact: LOW_MEMORY_AVATAR_DEVICE });
+    routeAvatar({
+      type: 'avatar-request',
+      id: session.peer.id,
+      to: id,
+      hash: o.hash,
+      compact: LOW_MEMORY_AVATAR_DEVICE
+    });
   }
   async function installAvatar(id, hash, bytes, poolHash = hash) {
     const ref = await pool.acquire(poolHash, bytes);
@@ -1117,7 +1151,7 @@ export function createMultiplayer({
       try {
         await startUpload(m.id, m.hash, m.compact === true);
       } catch (error) {
-      avatarProgress(t('multiplayer.send.failed', { error: String(error?.message || error) }));
+        avatarProgress(t('multiplayer.send.failed', { error: String(error?.message || error) }));
         routeAvatar({ type: 'avatar-failed', id: session.peer.id, to: m.id, hash: m.hash });
       }
       return;
@@ -1140,7 +1174,13 @@ export function createMultiplayer({
     }
     const k = transferKey(m);
     if (m.type === 'avatar-begin') {
-      if (!receiveAvatars || !Number.isInteger(m.size) || m.size < 20 || m.size > MAX_AVATAR_BYTES + 16 || receiver.has(k))
+      if (
+        !receiveAvatars ||
+        !Number.isInteger(m.size) ||
+        m.size < 20 ||
+        m.size > MAX_AVATAR_BYTES + 16 ||
+        receiver.has(k)
+      )
         return;
       if (!/^[a-f0-9]{64}$/.test(m.payloadHash || '') || m.size > MAX_RECEIVING_BYTES) {
         pending.delete(m.id);
@@ -1180,7 +1220,9 @@ export function createMultiplayer({
       decodingAvatars.set(m.id, transfer);
       try {
         const bytes =
-          o.mode === 'private' ? await decryptAvatar({ bytes: transfer.bytes.buffer, iv: transfer.iv, key: transfer.key }) : transfer.bytes.buffer;
+          o.mode === 'private'
+            ? await decryptAvatar({ bytes: transfer.bytes.buffer, iv: transfer.iv, key: transfer.key })
+            : transfer.bytes.buffer;
         transfer.bytes = null;
         await installAvatar(m.id, m.hash, bytes, transfer.payloadHash);
         avatarProgress(

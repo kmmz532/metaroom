@@ -10,7 +10,8 @@ export const KEY_OPTIONS = [
 ];
 export const keyLabel = (code) => (code === 'Control' ? 'Ctrl' : code.replace(/^(Key|Digit)/, ''));
 // 左右の Ctrl などは区別しない
-export const matchesBinding = (code, binding) => code === binding || code === `${binding}Left` || code === `${binding}Right`;
+export const matchesBinding = (code, binding) =>
+  code === binding || code === `${binding}Left` || code === `${binding}Right`;
 // 押されたキーを、割り当てに使う名前へ直す。使えないキーは null
 export function bindableKey(code, options = KEY_OPTIONS) {
   const key = code.replace(/(Left|Right)$/, '');
@@ -32,7 +33,13 @@ export function resolveBindings(defaults, saved = {}, options = KEY_OPTIONS) {
 
 // defaults: { 操作: 初期キー } / load(): 保存した割り当て / save(bindings) / onChange(bindings)
 // bindings は同じオブジェクトを書き換えるため、受け取った側はそのまま最新の割り当てを読める
-export function createKeyBindings({ defaults, load = () => ({}), save = () => {}, onChange = () => {}, options = KEY_OPTIONS }) {
+export function createKeyBindings({
+  defaults,
+  load = () => ({}),
+  save = () => {},
+  onChange = () => {},
+  options = KEY_OPTIONS
+}) {
   const bindings = resolveBindings(defaults, load() || {}, options);
   const changed = () => {
     save(bindings);

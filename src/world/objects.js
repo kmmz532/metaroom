@@ -25,7 +25,8 @@ export function defineRoom(room) {
 
 export function createObjects(host, { parent }) {
   const { registries } = host;
-  for (const type of ['object-type', 'object-trait', 'object', 'room']) if (!registries.has(type)) registries.define(type);
+  for (const type of ['object-type', 'object-trait', 'object', 'room'])
+    if (!registries.has(type)) registries.define(type);
   const placed = new Map(); // id → { def, object, disposers }
   const seats = [];
   const movable = new Map();

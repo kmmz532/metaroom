@@ -27,7 +27,11 @@ import {
 } from '@metaroom/avatar/avatar-convert.js';
 import { collectExpressions, isExpressionMorph } from '@metaroom/avatar/avatar-expression-state.js';
 import { extractAvatarFiles } from '@metaroom/avatar/avatar-files.js';
-import { applyBlendShapeDefaults, pruneMorphTargets, readUnityBlendShapeDefaults } from '@metaroom/avatar/avatar-mesh.js';
+import {
+  applyBlendShapeDefaults,
+  pruneMorphTargets,
+  readUnityBlendShapeDefaults
+} from '@metaroom/avatar/avatar-mesh.js';
 import { annotateSharedVrm, captureSharedRestPose } from '@metaroom/avatar/avatar-shared-rig.js';
 import {
   createAvatarTextures,
@@ -54,8 +58,12 @@ async function readUnityMaterials(fileEntries) {
       const nameMatch = txt.match(/m_Name:\s*([^\r\n]+)/);
       const matName = (nameMatch ? nameMatch[1] : mf.name.replace(/\.mat$/i, '')).trim().toLowerCase();
       // 直後の m_Texture 行だけを見る（未設定時に次の項目の GUID を拾わないようにする）
-      const texMatch = txt.match(/-\s*(?:_MainTex|_BaseMap|_BaseColorMap):\s*\r?\n\s*m_Texture:\s*\{[^}]*guid:\s*([a-f0-9]{32})/i);
-      const colMatch = txt.match(/-\s*(?:_Color|_BaseColor):\s*\{r:\s*([\d.eE-]+),\s*g:\s*([\d.eE-]+),\s*b:\s*([\d.eE-]+)/);
+      const texMatch = txt.match(
+        /-\s*(?:_MainTex|_BaseMap|_BaseColorMap):\s*\r?\n\s*m_Texture:\s*\{[^}]*guid:\s*([a-f0-9]{32})/i
+      );
+      const colMatch = txt.match(
+        /-\s*(?:_Color|_BaseColor):\s*\{r:\s*([\d.eE-]+),\s*g:\s*([\d.eE-]+),\s*b:\s*([\d.eE-]+)/
+      );
       if (!texMatch || !matName) continue;
       // 描画モード（lilToon の _TransparentMode、または RenderType / 描画キューから判定）
       const ltMode = txt.match(/-\s*_TransparentMode:\s*(\d+)/);
@@ -141,7 +149,11 @@ export function createAvatarLoader({
   });
 
   const notify = () =>
-    onChange({ name: state.name, isDefault: !sources.has(state.root), hasClothVariants: !state.vrm && clothTargets.length > 0 });
+    onChange({
+      name: state.name,
+      isDefault: !sources.has(state.root),
+      hasClothVariants: !state.vrm && clothTargets.length > 0
+    });
 
   function showDefault() {
     const { root, parts: defaultParts } = createDefaultAvatar();
@@ -199,7 +211,11 @@ export function createAvatarLoader({
     wrapper.visible = true;
   }
 
-  async function mount(model, fileName, { facingPositiveZ = false, imageEntries = [], vrm = null, unityMaterials, texturesSettled }) {
+  async function mount(
+    model,
+    fileName,
+    { facingPositiveZ = false, imageEntries = [], vrm = null, unityMaterials, texturesSettled }
+  ) {
     const sw = stopwatch('表示の準備');
     loadingUI.set('setup', 0, fileName);
     await nextFrame();
@@ -308,7 +324,9 @@ export function createAvatarLoader({
     sw.lap('画像の準備');
     // .mat に割り当てられた画像は表示に使うため、モデルの解析と並行して縮小を始めておく
     const matGuids = new Set([...unityMaterials.values()].map((v) => v.guid));
-    textures.prewarm(imageEntries.filter((im) => im.guid && matGuids.has(im.guid.toLowerCase())).map((im) => im.dataUrl));
+    textures.prewarm(
+      imageEntries.filter((im) => im.guid && matGuids.has(im.guid.toLowerCase())).map((im) => im.dataUrl)
+    );
     debugLog('files', {
       files: fileEntries.map((f) => `${f.path}${f.guid ? ` [${f.guid}]` : ''} (${f.blob.size} B)`),
       images: imageEntries.map((im) => im.name)
@@ -417,7 +435,10 @@ export function createAvatarLoader({
     loadingUI.set('extract', 0, t('metaroom.avatar.files', { count: files.length }));
     await nextFrame();
     try {
-      const entries = await extractAvatarFiles(files, { fflate, onProgress: (ratio, text) => loadingUI.set('extract', ratio, text) });
+      const entries = await extractAvatarFiles(files, {
+        fflate,
+        onProgress: (ratio, text) => loadingUI.set('extract', ratio, text)
+      });
       await loadEntries(entries);
     } catch (error) {
       console.error('Avatar archive extraction failed', error);
@@ -542,7 +563,8 @@ export function createAvatarLoader({
     partTargets: () => parts.map((part) => part.target),
     hiddenParts: () => parts.flatMap((part, index) => (part.target.visible ? [] : [index])),
     availableParts: () => parts.map(({ target, label }, index) => ({ index, label, visible: target.visible })),
-    clothVariantTargets: () => clothTargets.map((c) => ({ mat: c.mat, variants: c.variants.map((v) => v.dataUrl), index: c.index })),
+    clothVariantTargets: () =>
+      clothTargets.map((c) => ({ mat: c.mat, variants: c.variants.map((v) => v.dataUrl), index: c.index })),
     clothVariantIndices: () => clothTargets.map((c) => c.index),
     // マルチプレイで送るアバターの複製に、表示中のアバターの情報を書き込む
     annotateShared: (source, target) =>

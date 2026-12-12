@@ -296,8 +296,7 @@ export function createObjectMover({
         maxZ: f.target.wz + f.radius
       }));
   }
-  const carryBusy = () =>
-    !!carrying && (carrying.phase !== 'hold' || carrying.finishing);
+  const carryBusy = () => !!carrying && (carrying.phase !== 'hold' || carrying.finishing);
   const smooth = (t) => {
     t = Math.max(0, Math.min(1, t));
     return t * t * (3 - 2 * t);
@@ -435,8 +434,7 @@ export function createObjectMover({
     }
   }
   function rotateCarry(angle) {
-    if (carrying?.phase === 'hold' && !carrying.finishing)
-      carrying.yaw = wrapAngle(carrying.yaw + angle);
+    if (carrying?.phase === 'hold' && !carrying.finishing) carrying.yaw = wrapAngle(carrying.yaw + angle);
   }
   function canPlaceCarry() {
     const c = carrying;

@@ -18,7 +18,15 @@ const RISE_DURATION = 0.75;
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function createSitState() {
-  return { active: false, phase: 'none', seat: null, blend: 0, t: 0, front: new THREE.Vector3(), seatPos: new THREE.Vector3() };
+  return {
+    active: false,
+    phase: 'none',
+    seat: null,
+    blend: 0,
+    t: 0,
+    front: new THREE.Vector3(),
+    seatPos: new THREE.Vector3()
+  };
 }
 
 export function createSitting({
@@ -94,7 +102,11 @@ export function createSitting({
     movement.resolveCollisions(sitState.front);
     // 股関節を座面中心より少し背もたれ寄りに置き、太ももの厚み分だけ浮かせる
     const back = 0.05;
-    sitState.seatPos.set(seat.x - Math.sin(seat.faceYaw) * back, seat.seatY + 0.07 - hipY(), seat.wz - Math.cos(seat.faceYaw) * back);
+    sitState.seatPos.set(
+      seat.x - Math.sin(seat.faceYaw) * back,
+      seat.seatY + 0.07 - hipY(),
+      seat.wz - Math.cos(seat.faceYaw) * back
+    );
   }
   function standUp() {
     if (!canStand()) return;

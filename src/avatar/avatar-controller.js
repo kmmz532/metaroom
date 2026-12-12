@@ -7,7 +7,11 @@
 //
 // update(dt, { pose, action, actionAge }) の pose は
 //   [sit, crouch, deep, prone, walk, run, sprint, phase]（相手は受け取った値、自分は crouch などを context から読む）
-import { createExpressionController, extrapolateBlinkClock, getLocalBlinkClock } from '@metaroom/avatar/avatar-expression.js';
+import {
+  createExpressionController,
+  extrapolateBlinkClock,
+  getLocalBlinkClock
+} from '@metaroom/avatar/avatar-expression.js';
 import {
   collectMorphTargets,
   getLocalExpressionBindings,
@@ -17,7 +21,16 @@ import { createSharedExpressions, createSharedSprings } from '@metaroom/avatar/a
 import { applyBodyPose, updateAvatarHeadLook, updateRemoteHandTargets } from './pose.js';
 
 export class AvatarController {
-  constructor({ root, actor = root, rig = null, height = 1.6, humanoid = null, resolveEmote = () => null, local = null, applyPose = applyBodyPose } = {}) {
+  constructor({
+    root,
+    actor = root,
+    rig = null,
+    height = 1.6,
+    humanoid = null,
+    resolveEmote = () => null,
+    local = null,
+    applyPose = applyBodyPose
+  } = {}) {
     this.root = root;
     this.actor = actor;
     this.rig = rig;
@@ -33,7 +46,10 @@ export class AvatarController {
     this.springPosition = null;
     this.expression = local
       ? null
-      : createExpressionController(this.sharedExpressions?.targets || collectMorphTargets(root), this.sharedExpressions);
+      : createExpressionController(
+          this.sharedExpressions?.targets || collectMorphTargets(root),
+          this.sharedExpressions
+        );
   }
 
   getPoseContext(action, pose, actionAge) {
@@ -72,7 +88,9 @@ export class AvatarController {
           context.root.rotation.set(0, 0, 0);
         }
         this.applyPose(phase, walk, run, sprint, sit, dt, context);
-        const target = this.local ? this.local.lookTarget() : { yaw: action.look?.[0] || 0, pitch: action.look?.[1] || 0 };
+        const target = this.local
+          ? this.local.lookTarget()
+          : { yaw: action.look?.[0] || 0, pitch: action.look?.[1] || 0 };
         updateAvatarHeadLook(this.look, target, dt, context);
       }
     }

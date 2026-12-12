@@ -234,7 +234,9 @@ export function createFaceTracking({
       status.textContent = t('metaroom.face.loading');
       await cameraVideo.play();
 
-      const { FaceLandmarker, FilesetResolver, HandLandmarker } = await import(`${TASKS_VISION_BASE}/vision_bundle.mjs`);
+      const { FaceLandmarker, FilesetResolver, HandLandmarker } = await import(
+        `${TASKS_VISION_BASE}/vision_bundle.mjs`
+      );
       if (requestId !== generation) return;
       const vision = await FilesetResolver.forVisionTasks(`${TASKS_VISION_BASE}/wasm`);
       if (requestId !== generation) return;

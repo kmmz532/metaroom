@@ -8,7 +8,8 @@ import ja_jp from './lang/ja_jp.json';
 export const lang = { ja_jp, en_us };
 export { createObjectMover };
 
-const sameList = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
+const sameList = (a, b) =>
+  Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
 
 export default function objectMove(options) {
   return {

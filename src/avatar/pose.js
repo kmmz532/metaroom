@@ -71,8 +71,16 @@ function sampleGait(keysList, u, peak) {
 export function legAngles(u, runAmt, sprintAmt) {
   const hipPeak = THREE.MathUtils.lerp(42, 60, sprintAmt);
   const kneePeak = THREE.MathUtils.lerp(90, 110, sprintAmt);
-  const hip = THREE.MathUtils.lerp(sampleGait(GAIT_KEYS.walk.hip, u, 0), sampleGait(GAIT_KEYS.run.hip, u, hipPeak), runAmt);
-  const knee = THREE.MathUtils.lerp(sampleGait(GAIT_KEYS.walk.knee, u, 0), sampleGait(GAIT_KEYS.run.knee, u, kneePeak), runAmt);
+  const hip = THREE.MathUtils.lerp(
+    sampleGait(GAIT_KEYS.walk.hip, u, 0),
+    sampleGait(GAIT_KEYS.run.hip, u, hipPeak),
+    runAmt
+  );
+  const knee = THREE.MathUtils.lerp(
+    sampleGait(GAIT_KEYS.walk.knee, u, 0),
+    sampleGait(GAIT_KEYS.run.knee, u, kneePeak),
+    runAmt
+  );
   return { hip: hip * DEG, knee: knee * DEG };
 }
 // 座った姿勢。椅子は太ももを水平にし、床はお尻を着けて脚を前へ伸ばし、膝を軽く立てる
@@ -144,7 +152,12 @@ const aimTmp = {
 };
 // 世界座標での回転 q をボーンに加える。親の座標系への変換は行列で行う。
 // FBX には左右反転（負のスケール）を含む階層があり、クォータニオンへの分解では回転の向きが逆になるため
-const boneTmp = { m: new THREE.Matrix4(), p: new THREE.Matrix4(), pInv: new THREE.Matrix4(), local: new THREE.Matrix4() };
+const boneTmp = {
+  m: new THREE.Matrix4(),
+  p: new THREE.Matrix4(),
+  pInv: new THREE.Matrix4(),
+  local: new THREE.Matrix4()
+};
 export function rotateBoneWorld(bone, q) {
   bone.parent.updateWorldMatrix(true, false);
   boneTmp.p.copy(bone.parent.matrixWorld).setPosition(0, 0, 0);
@@ -214,7 +227,13 @@ export function reachHand(upper, lower, hand, target, weight, bendHint) {
 }
 
 // 前腕をねじり、手のひらを指定した向き（アバター基準）へ近づける
-const twistTmp = { axis: new THREE.Vector3(), cur: new THREE.Vector3(), want: new THREE.Vector3(), a: new THREE.Vector3(), q: new THREE.Quaternion() };
+const twistTmp = {
+  axis: new THREE.Vector3(),
+  cur: new THREE.Vector3(),
+  want: new THREE.Vector3(),
+  a: new THREE.Vector3(),
+  q: new THREE.Quaternion()
+};
 export function twistToPalm(lower, hand, palmLocal, dir, weight, actor) {
   if (!lower || !hand || !palmLocal || weight <= 0) return;
   lower.getWorldPosition(twistTmp.a);
@@ -229,7 +248,10 @@ export function twistToPalm(lower, hand, palmLocal, dir, weight, actor) {
   twistTmp.cur.addScaledVector(twistTmp.axis, -twistTmp.cur.dot(twistTmp.axis));
   twistTmp.want.addScaledVector(twistTmp.axis, -twistTmp.want.dot(twistTmp.axis));
   if (twistTmp.cur.lengthSq() < 1e-8 || twistTmp.want.lengthSq() < 1e-8) return;
-  const angle = Math.atan2(twistTmp.a.crossVectors(twistTmp.cur, twistTmp.want).dot(twistTmp.axis), twistTmp.cur.dot(twistTmp.want));
+  const angle = Math.atan2(
+    twistTmp.a.crossVectors(twistTmp.cur, twistTmp.want).dot(twistTmp.axis),
+    twistTmp.cur.dot(twistTmp.want)
+  );
   twistTmp.q.setFromAxisAngle(twistTmp.axis, angle * weight);
   rotateBoneWorld(lower, twistTmp.q);
 }
@@ -251,7 +273,15 @@ export function applyEmoteAim(rig, emote, actor, remote = false, shownHands = nu
     const target = pose[`${side}Target`];
     const upperDirection = pose[`${side}Upper`];
     const lowerDirection = pose[`${side}Lower`];
-    if (shownHands && emote.def.showHands && w > 0 && upper && lower && wrist && (target || upperDirection || lowerDirection))
+    if (
+      shownHands &&
+      emote.def.showHands &&
+      w > 0 &&
+      upper &&
+      lower &&
+      wrist &&
+      (target || upperDirection || lowerDirection)
+    )
       shownHands.push(side);
     if (target && upper && lower && wrist) {
       reachHand(upper.bone, lower.bone, wrist, target, w, pose[`${side}Bend`]);
@@ -312,9 +342,21 @@ function applyTrackedHandPose(rig, dt, proneAmt, context) {
     const upper = rig[`${side}UpperArm`];
     const lower = rig[`${side}LowerArm`];
     const hand = rig[`${side}Hand`];
-    if (state.weight < 0.001 || context.hideTrackedHands || proneAmt > 0.01 || context.emote?.id || !upper || !lower || !hand)
+    if (
+      state.weight < 0.001 ||
+      context.hideTrackedHands ||
+      proneAmt > 0.01 ||
+      context.emote?.id ||
+      !upper ||
+      !lower ||
+      !hand
+    )
       continue;
-    const target = trackedHandTargets[side].set((0.5 - state.x) * height, (1.15 - state.y * 0.85) * height, (0.15 - state.z * 0.8) * height);
+    const target = trackedHandTargets[side].set(
+      (0.5 - state.x) * height,
+      (1.15 - state.y * 0.85) * height,
+      (0.15 - state.z * 0.8) * height
+    );
     context.actor.localToWorld(target);
     reachHand(upper.bone, lower.bone, hand, target, state.weight, null);
   }
@@ -369,8 +411,14 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   const proneMix = (normal, degrees) => THREE.MathUtils.lerp(normal, degrees * DEG, proneAmt);
   setJoint(rig.leftUpperLeg, proneMix(-(mix(l.hip, sit.hip) + crouchHip + tuckHip), 4 * crawlSwing));
   setJoint(rig.rightUpperLeg, proneMix(-(mix(r.hip, sit.hip) + crouchHip + tuckHip * 0.8), -4 * crawlSwing));
-  setJoint(rig.leftLowerLeg, proneMix(mix(l.knee, sit.knee) + crouchKnee + tuckKnee, 12 + 13 * Math.max(0, crawlSwing)));
-  setJoint(rig.rightLowerLeg, proneMix(mix(r.knee, sit.knee) + crouchKnee + tuckKnee, 12 + 13 * Math.max(0, -crawlSwing)));
+  setJoint(
+    rig.leftLowerLeg,
+    proneMix(mix(l.knee, sit.knee) + crouchKnee + tuckKnee, 12 + 13 * Math.max(0, crawlSwing))
+  );
+  setJoint(
+    rig.rightLowerLeg,
+    proneMix(mix(r.knee, sit.knee) + crouchKnee + tuckKnee, 12 + 13 * Math.max(0, -crawlSwing))
+  );
   // 肘は歩行中も軽く曲げ、座ると手を膝に置く程度に曲げる
   const arms = {
     leftUpper: mix(armL, sit.upperArm) + jumpArm,
@@ -413,7 +461,8 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   root.rotation.x = tilt;
   // 腰を支点にして体を倒し、頭と足を前後に伸ばす
   const proneHipY = 0.18 - actor.position.y;
-  root.position.y = THREE.MathUtils.lerp(hipY * Math.cos(standingTilt) + standingY, proneHipY, proneAmt) - hipY * Math.cos(tilt);
+  root.position.y =
+    THREE.MathUtils.lerp(hipY * Math.cos(standingTilt) + standingY, proneHipY, proneAmt) - hipY * Math.cos(tilt);
   root.position.z = hipY * (Math.sin(standingTilt) * (1 - proneAmt) - Math.sin(tilt));
   // エモートの腕は、上体の傾きなどを反映したあとの姿勢から向きを合わせる
   if ((!proneAmt || emote?.def?.allowProne) && !context.firstPersonSwing)
@@ -548,7 +597,8 @@ export function keepAboveFloor(root, actor) {
         break;
       }
     }
-    if (!visible || (!Array.isArray(mesh.material) && (!mesh.material.visible || mesh.material.opacity === 0))) continue;
+    if (!visible || (!Array.isArray(mesh.material) && (!mesh.material.visible || mesh.material.opacity === 0)))
+      continue;
     for (const vertex of vertices) {
       mesh.getVertexPosition(vertex, floorSample).applyMatrix4(mesh.matrixWorld);
       if (Number.isFinite(floorSample.y)) lowestY = Math.min(lowestY, floorSample.y);

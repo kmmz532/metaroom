@@ -79,7 +79,11 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
   }
   // 1人称で見ている向き
   const lookDirection = (target) =>
-    target.set(Math.sin(state.yaw) * Math.cos(state.pitch), -Math.sin(state.pitch), Math.cos(state.yaw) * Math.cos(state.pitch));
+    target.set(
+      Math.sin(state.yaw) * Math.cos(state.pitch),
+      -Math.sin(state.pitch),
+      Math.cos(state.yaw) * Math.cos(state.pitch)
+    );
 
   const tmpCam = new THREE.Vector3();
   const tmpDir = new THREE.Vector3();
