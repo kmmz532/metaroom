@@ -173,7 +173,7 @@ setup(context) {
 
 ## createMetaroom
 
-アプリの土台をまとめて作る。言語、プラグインのホスト、描画（`scene`・`camera`・`renderer`）、画面の枠、通知、ダイアログ、キー操作（`createControls`）、設定画面、アクションメニューを返す。`start(update)` で描画ループを始め、毎フレーム `update(dt)` の後に `frame` フックを呼んで描画する。`update` が自分で描画した場合は `true` を返す。部屋・物・プラグインはアプリが登録する。
+アプリの土台をまとめて作る。言語、プラグインのホスト、描画（`scene`・`camera`・`renderer`）、画面の枠、通知、ダイアログ、キー操作（`createControls`）、設定画面、アクションメニューを返す。`start(update)` で描画ループを始め、毎フレーム `update(dt)` の後に `frame` フックを呼んで描画する。`update` が自分で描画した場合は `true` を返す。既定と別のカメラを使う場合は `{ camera, rendered }` を返す。`frame` フックと描画にはそのカメラを使用し、`rendered` が `true` であれば描画を省略する。部屋・物・プラグインはアプリが登録する。
 
 ## コアの部品
 

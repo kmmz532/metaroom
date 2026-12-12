@@ -9,8 +9,10 @@
 //     menu: { label, canOpen(), onOpen(), onClose(relock), isMovementKey(code) }（createRadialMenu に渡す）
 //     keys: { load(), save(bindings), onChange(bindings) }（createControls に渡す）
 //   app.start(update): 描画ループを始める。毎フレーム update(dt) の後に emit('frame', dt, camera) を呼び、描画する。
+//     update は描画済みなら true、別のカメラを使うなら { camera, rendered } を返す
 //     update が描画を自分で行う場合は true を返す
 import * as THREE from 'three';
+import { Timer } from 'three/addons/misc/Timer.js';
 import { createTranslator, localeFromLanguage } from './i18n.js';
 import { createControls } from './input/controls.js';
 import { lang as coreLang } from './lang/index.js';
@@ -95,13 +97,17 @@ export function createMetaroom({
   const menu = createRadialMenu({ root: menuRoot(host.menu, { label: menuLabel, hooks }), t, ...radialOptions });
 
   // ---- 毎フレーム ----
-  const clock = new THREE.Clock();
+  const timer = new Timer();
   function start(update = () => {}) {
-    renderer.setAnimationLoop(() => {
-      const dt = Math.min(clock.getDelta(), maxDelta);
-      const rendered = update(dt);
-      hooks.emit('frame', dt, camera);
-      if (rendered !== true) renderer.render(scene, camera);
+    renderer.setAnimationLoop((time) => {
+      timer.update(time);
+      const dt = Math.min(timer.getDelta(), maxDelta);
+      // update の戻り値: true は描画済み。{ camera, rendered } は使ったカメラと、描画済みかどうか
+      const result = update(dt);
+      const view = result?.camera ?? camera;
+      const rendered = result === true || result?.rendered === true;
+      hooks.emit('frame', dt, view);
+      if (!rendered) renderer.render(scene, view);
     });
   }
 
@@ -121,7 +127,7 @@ export function createMetaroom({
     controls,
     settings,
     menu,
-    clock,
+    timer,
     start
   };
 }
