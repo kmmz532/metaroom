@@ -1,6 +1,5 @@
 {
   "sample.help": "WASD: 移動（2回押しで走る） / Space: ジャンプ / C: しゃがむ / X: 座る / Z: 横になる / V・1〜3: 視点 / P: 写真 / ドラッグ: 視点 / ホイール: ズーム / E: 調べる / R: メニュー / T: チャット / モデルをドロップ: アバター / 画面の上端: メニューバー",
-  "sample.prompt": "E: {name}を{verb}",
   "sample.sign.name": "看板",
   "sample.sign.verb": "読む",
   "sample.sign.title": "metaroom のサンプル",

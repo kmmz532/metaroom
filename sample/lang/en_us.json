@@ -1,6 +1,5 @@
 {
   "sample.help": "WASD: move (double-tap to run) / Space: jump / C: crouch / X: sit / Z: lie down / V, 1-3: view / P: photo / Drag: look / Wheel: zoom / E: interact / R: menu / T: chat / Drop a model: avatar / Top edge: menu bar",
-  "sample.prompt": "E: {verb} the {name}",
   "sample.sign.name": "sign",
   "sample.sign.verb": "Read",
   "sample.sign.title": "metaroom sample",

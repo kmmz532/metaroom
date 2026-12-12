@@ -3,19 +3,7 @@
   margin: 0;
   white-space: pre-line;
 }
-#prompt {
-  position: fixed;
-  bottom: 24px;
-  left: 50%;
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: rgb(0 0 0 / 55%);
-  color: #fff;
-  font-size: 14px;
-  transform: translateX(-50%);
-}
-body.photo-mode #prompt {
+body.photo-mode #action-buttons {
   display: none;
 }
 .touch-ui #photo-bar button.touch-controls {

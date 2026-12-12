@@ -3,6 +3,8 @@ import 'metaroom/ui/style.css';
 import './style.css';
 import {
   buildKeyBindingEditor,
+  createActionPrompt,
+  createActions,
   createDialog,
   createJoystick,
   createKeyBindings,
@@ -13,6 +15,7 @@ import {
   createSettings,
   createToast,
   createTranslator,
+  keyCapIcon,
   keyLabel,
   bindableKey,
   lang as coreLang,
@@ -589,22 +592,20 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyX') sitting.toggle();
   if (e.code === bindings.jump) movement.startJump();
   if (e.code === 'KeyZ') movement.toggleProne();
-  if (e.code === bindings.interact) currentAction?.run();
+  if (e.code === bindings.interact) actions.run();
 });
 
 // ---- 調べる ----
-const prompt = document.getElementById('prompt');
-let currentAction = null;
-function findAction() {
-  let best = null;
-  for (const entry of host.registries.of('interactable').values()) {
-    const action = entry.action();
-    if (!action || action.available?.() === false) continue;
-    const distance = Math.hypot(action.target.x - player.position.x, action.target.z - player.position.z);
-    if (distance <= (action.reach ?? 1.5) && (!best || distance < best.distance)) best = { ...action, distance };
-  }
-  return best;
-}
+// 近くの操作は、登録先 interactable から metaroom が選ぶ
+const actions = createActions({
+  registries: host.registries,
+  hooks,
+  reach: 1.5,
+  distanceTo: (target) => Math.hypot(target.x - player.position.x, target.z - player.position.z),
+  canAct: () => !dialog.isDialogOpen(),
+  onChange: createActionPrompt(document.getElementById('btn-action'), { icon: () => keyCapIcon(keyLabel(bindings.interact)) })
+});
+document.getElementById('btn-action').addEventListener('click', () => actions.run());
 
 // ---- 毎フレーム ----
 const clock = new THREE.Clock();
@@ -629,9 +630,7 @@ renderer.setAnimationLoop(() => {
   const walkingToSeat = sitting.update(dt, moving);
   moving = sitState.active ? walkingToSeat : moving && !movement.jump.active;
 
-  currentAction = dialog.isDialogOpen() ? null : findAction();
-  prompt.hidden = !currentAction;
-  if (currentAction) prompt.textContent = t('sample.prompt', { verb: currentAction.verb, name: currentAction.name });
+  actions.update();
 
   hooks.emit('frame', dt, camera);
   updateMultiplayer(dt);

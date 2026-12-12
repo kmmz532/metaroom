@@ -75,13 +75,15 @@ host.hooks.emit('frame', dt, camera);
 | `lang` | 言語ファイルの内容 |
 | `movement` | 通常の移動に代わる動き（`{ active(), update(dt) }`）。`active()` が真の間、`update` が移動を引き受ける（ドアをくぐるなど） |
 
-`interactable` には `{ action(), stage? }` を登録する。`action()` は、そのときに行える操作（`{ target, margin, verb, name, run, available?, reach? }`）を返し、なければ `null` を返す。`stage` は判定の順番を表す。
+`interactable` には `{ action(), stage? }` を登録する。`action()` は、そのときに行える操作（`{ target, margin?, reach?, verb, name?, run, available?, opensUi? }`）を返し、なければ `null` を返す。複数の操作を出す場合は配列を返す。`target` は `x` と `z`（または `wz`）を持つ位置、`margin` は物の大きさの分だけ距離を縮める値、`reach` は届く距離（省略すると既定の距離）とする。`stage` は判定の順番を表す。
 
 | stage | 判定 |
 |---|---|
-| 省略 | 近くの物の中で、最も近いものを選ぶ |
+| 省略 | 届く距離の中で最も近いものを選ぶ。同じ距離なら先に登録したもの |
 | `override` | `reach` の距離にいれば、近くのほかの物より優先する |
-| `first` | ドアなどの操作より先に判定する |
+| `first` | ほかの操作より先に判定する |
+
+操作の選択は `createActions` が行う（後述）。
 
 登録先はプラグインからも追加できる。次の例では、あるプラグインが `pc-part` を定義し、別のプラグインが部品を追加する。
 
@@ -121,6 +123,8 @@ setup(context) {
 | `player:sit` | 判定 | 座る場所 |
 | `furniture:move` | 判定 | 家具の `id` |
 | `pc-build:start` | 判定 | 取り付けるパーツの `id`。電源の操作なら `null` |
+| `action:find` | 判定 | なし。`false` を返すと操作を選ばない |
+| `action:select` | 書き換え | 選んだ操作と、候補（`[登録, 操作]`）の一覧。`null` を返すと操作を出さない |
 | `dialog:open` | 判定 | ダイアログの種類。`false` を返すと開かない |
 | `dialog:open` | 通知 | ダイアログの種類 |
 | `dialog:close` | 通知 | ダイアログの種類 |
@@ -130,6 +134,8 @@ setup(context) {
 | 名前 | 内容 |
 |---|---|
 | `createMovement(context)` | プレイヤーの移動・姿勢・当たり判定。部屋の範囲や当たり判定、入力は引数で渡す（`src/player/movement.js` の先頭に一覧がある） |
+| `createActions({ registries, distanceTo, reach, accept, hooks, canAct, onChange })` | 登録先 `interactable` から近くの操作を選ぶ。`update()` を毎フレーム呼び、選んだ操作が変わると `onChange` を呼ぶ。`run()` で実行する。`accept(action)` で候補を絞る |
+| `createActionPrompt(element, { icon })` | 操作の案内を「アイコン・動作・対象」の形で表示する関数を返す。`createActions` の `onChange` に渡す。アイコンは `mouseRightIcon()`・`keyCapIcon(key)` |
 | `createDialog({ t, hooks })` | 共通のダイアログ。一度に1つだけ開く |
 | `lang` | コアの言語ファイル（`metaroom.*`）。翻訳の関数に追加して使う |
 | `createRadialMenu({ root, canOpen, onOpen, onClose })` | 円形のアクションメニュー。項目の階層を渡す。9個以上の項目はページに分ける |

@@ -19,3 +19,5 @@ export { bindableKey, createKeyBindings, KEY_OPTIONS, keyLabel, matchesBinding, 
 export { createKeyboardInput, dispatchKeyAction } from './input/keyboard.js';
 export { createJoystick, createPinchZoom } from './input/touch.js';
 export { createRadialMenu, radialPages } from './ui/radial-menu.js';
+export { createActionFinder, createActions } from './interaction/actions.js';
+export { createActionPrompt, keyCapIcon, mouseRightIcon, renderActionPrompt } from './ui/action-prompt.js';
