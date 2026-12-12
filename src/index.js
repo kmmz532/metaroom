@@ -15,9 +15,24 @@ export { createMovement, SPEEDS } from './player/movement.js';
 export { createDialog } from './ui/dialog.js';
 export { createToast } from './ui/toast.js';
 export { buildKeyBindingEditor, buildSettingRow, createSettings, settingText } from './ui/settings.js';
-export { bindableKey, createKeyBindings, KEY_OPTIONS, keyLabel, matchesBinding, resolveBindings } from './input/key-bindings.js';
+export {
+  bindableKey,
+  createKeyBindings,
+  KEY_OPTIONS,
+  keyLabel,
+  matchesBinding,
+  resolveBindings
+} from './input/key-bindings.js';
 export { createKeyboardInput, dispatchKeyAction } from './input/keyboard.js';
 export { createJoystick, createPinchZoom } from './input/touch.js';
+export {
+  applyDeadzone,
+  createGamepadInput,
+  DEFAULT_GAMEPAD_BINDINGS,
+  GAMEPAD_BUTTONS,
+  readGamepad
+} from './input/gamepad.js';
+export { createVr, createVrButton, isVrSupported } from './xr/vr.js';
 export { createRadialMenu, radialPages } from './ui/radial-menu.js';
 export { createActionFinder, createActions } from './interaction/actions.js';
 export { createActionPrompt, keyCapIcon, mouseRightIcon, renderActionPrompt } from './ui/action-prompt.js';
