@@ -55,11 +55,11 @@ host.hooks.emit('frame', dt, camera);
 | `hooks` | フック（後述） |
 | `on(name, fn)`・`emit(name, ...args)` | `hooks.on`・`hooks.emit` と同じ |
 | `onDispose(fn)` | プラグインを外すときに呼ぶ処理を追加する |
-| `menu.add(group, item)` | アクションメニューに項目を追加する |
+| `menu.add(group, item)` | アクションメニューに項目を追加する。最上位は `root`。項目の `menu` に別のグループ名を指定すると、そのグループの項目を子の階層に並べる。`order`（既定 50）の順に並ぶ。関数を登録すると、開くたびに呼んで項目を得る |
 | `colliders.add(fn)` | 当たり判定を返す関数を追加する |
 | `blockers.add(kind, condition)` | 移動やダイアログを止める条件を追加する |
 | `shared.define(key, { read, apply, validate })` | マルチプレイで共有する状態を定義する |
-| `settings.addSection(section)` | 設定画面に項目を追加する |
+| `settings.addSection(section)` | 設定画面に節を追加する。`order`（既定 50）の順に並ぶ |
 
 ## 登録先
 

@@ -41,6 +41,7 @@ export {
 } from './input/gamepad.js';
 export { createVr, createVrButton, isVrSupported } from './xr/vr.js';
 export { createRadialMenu, radialPages } from './ui/radial-menu.js';
+export { menuItems, menuRoot, settingSections } from './ui/menu-tree.js';
 export { createActionFinder, createActions } from './interaction/actions.js';
 export { createActionPrompt, keyCapIcon, mouseRightIcon, renderActionPrompt } from './ui/action-prompt.js';
 export { createObjects, defineRoom } from './world/objects.js';
