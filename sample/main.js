@@ -2,65 +2,39 @@
 import 'metaroom/ui/style.css';
 import './style.css';
 import {
-  buildKeyBindingEditor,
+  buildControlsEditor,
   createActionPrompt,
   createActions,
-  createJoystick,
-  createKeyBindings,
-  createKeyboardInput,
-  createMovement,
+  createPlayer,
   createRadialMenu,
-  createSettings,
   keyCapIcon,
   keyLabel,
-  bindableKey,
   createMetaroom
 } from 'metaroom';
 import * as THREE from 'three';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
-import { AVATAR_FILE_ACCEPT, createAvatarLoader } from 'metaroom/avatar/avatar-loader.js';
-import { createFaceTracking } from 'metaroom/avatar/face-tracking.js';
-import { createFirstPersonArms } from 'metaroom/avatar/first-person.js';
-import {
-  getAutoBlinkEnabled,
-  setFaceTrackingWeights,
-  toggleAutoBlink
-} from '@metaroom/avatar/avatar-expression-state.js';
-import { createPhotoMode } from 'metaroom/player/photo.js';
-import { createSitState, createSitting } from 'metaroom/player/sitting.js';
-import { VIEW, createViewCamera } from 'metaroom/player/view-camera.js';
+import { AVATAR_FILE_ACCEPT } from 'metaroom/avatar/avatar-loader.js';
+import { VIEW } from 'metaroom/player/view-camera.js';
 import { loadPref, savePref } from 'metaroom/prefs.js';
 import { bindFileDrop, bindFileInputs } from 'metaroom/ui/file-drop.js';
-import {
-  advanceEmote,
-  applyBodyPose,
-  createEmoteState,
-  createGait,
-  createTrackedHands,
-  clampHeadLook,
-  headLookToward,
-  setTrackedHands,
-  keepAboveFloor,
-  startEmote,
-  updateAvatarHeadLook
-} from 'metaroom/avatar/pose.js';
+import { startEmote } from 'metaroom/avatar/pose.js';
 import chat, { lang as chatLang } from 'metaroom/plugins/chat';
 import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
 import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
 import { AvatarController } from 'metaroom/avatar/avatar-controller.js';
-import { createLookInput, createTouchUi } from 'metaroom/input/look.js';
-import { updateBrowOverlays } from 'metaroom/avatar/brow-overlay.js';
 import { registerPwa } from 'metaroom/pwa/register.js';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 
-// ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ。metaroom の createMetaroom） ----
+// ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ・キー操作・設定画面。metaroom の createMetaroom） ----
 const app = createMetaroom({
   title: 'metaroom sample',
   lang: [{ ja_jp, en_us }, lampLang, chatLang, emoteLang, multiplayerLang],
-  background: 0x1f2937
+  background: 0x1f2937,
+  keys: { load: () => loadPref('sample:keys', {}), save: (value) => savePref('sample:keys', value) }
 });
-const { t, frame, scene, camera, renderer, host, hooks, dialog, showToast } = app;
+const { t, frame, scene, camera, host, hooks, dialog, showToast, controls } = app;
+const settings = app.settings;
 const renderQuality = app.quality;
 frame.helpCard.append(Object.assign(document.createElement('p'), { textContent: t('sample.help') }));
 frame.toolbar.append(document.getElementById('toolbar-items').content.cloneNode(true));
@@ -123,30 +97,46 @@ for (const seat of seats) {
   scene.add(chair);
 }
 
-// ---- プレイヤー ----
-const RADIUS = 0.25;
-const player = new THREE.Group();
-player.position.set(0, 0, 2);
-scene.add(player);
+// ---- エモート（emotes プラグイン。メニューから選ぶ） ----
+host.use(emotes());
+const emoteRegistry = host.registries.of('emote');
 
-// ---- アバター（metaroom の createAvatarLoader。VRM・GLB・FBX・MMD・ZIP・unitypackage・フォルダを読み込める） ----
+// ---- プレイヤー（metaroom の createPlayer。アバター・移動・座る・視点・写真・Webカメラ追跡） ----
+// アバターは VRM・GLB・FBX・MMD・ZIP・unitypackage・フォルダを読み込める
+const SPAWN = new THREE.Vector3(0, 0, 2);
 const avatarName = document.getElementById('avatar-name-label');
 const resetAvatar = document.getElementById('btn-reset-avatar');
 const clothButton = document.getElementById('btn-cloth');
-const avatar = createAvatarLoader({
-  scene,
-  camera,
-  renderer,
-  parent: player,
-  t,
-  showToast: (message) => showToast(message),
-  session: { dbName: 'metaroom-sample', cookieName: 'metaroom_sample_avatar' },
-  onChange({ name, isDefault, hasClothVariants }) {
-    avatarName.textContent = name;
-    resetAvatar.classList.toggle('hidden', isDefault);
-    clothButton.classList.toggle('hidden', !hasClothVariants);
-  }
+const me = createPlayer(app, {
+  spawn: SPAWN.toArray(),
+  ceiling: CEILING,
+  // 部屋の内側に収める。箱の当たり判定も使うため true を返す
+  world: {
+    clampToArea(pos, r) {
+      pos.x = THREE.MathUtils.clamp(pos.x, -HALF + r, HALF - r);
+      pos.z = THREE.MathUtils.clamp(pos.z, -HALF + r, HALF - r);
+      return true;
+    },
+    colliders: () => colliders,
+    supports: () => colliders
+  },
+  seats: () => seats,
+  bounds: () => ({ minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF }),
+  prefPrefix: 'sample:',
+  blocked: () => menu.state.open || roomDialog.open || chatUi.overlay.isOpen(),
+  avatar: {
+    session: { dbName: 'metaroom-sample', cookieName: 'metaroom_sample_avatar' },
+    onChange({ name, isDefault, hasClothVariants }) {
+      avatarName.textContent = name;
+      resetAvatar.classList.toggle('hidden', isDefault);
+      clothButton.classList.toggle('hidden', !hasClothVariants);
+    }
+  },
+  photo: { filePrefix: 'metaroom-sample' }
 });
+const { avatar, movement, sitState, sitting, photo, look, keyboard, bindings, gait, emote, headLook } = me;
+const player = me.group;
+const viewCamera = me.view;
 avatarName.textContent = avatar.name;
 const avatarInput = document.getElementById('avatar-input');
 avatarInput.accept = AVATAR_FILE_ACCEPT;
@@ -179,54 +169,7 @@ host.registries.register('interactable', 'sign', {
 
 // ---- チャット（chat プラグインの画面。送受信はマルチプレイが行う） ----
 host.use(chat({ t, toolbar: document.querySelector('.toolbar') }));
-
-// ---- アバターの動き（metaroom の avatar/pose.js。歩行・しゃがむ・伏せる・エモート・首の向き） ----
-host.use(emotes());
-const emoteRegistry = host.registries.of('emote');
-const emote = createEmoteState();
-const gait = createGait();
-const headLook = { yaw: 0, pitch: 0 };
-const trackedHands = createTrackedHands();
-let trackedHead = null;
-const shownHands = [];
-function updateAvatarPose(dt, moving) {
-  shownHands.length = 0;
-  gait.blend(dt, moving, moving ? gait.state.speed : 0);
-  advanceEmote(emote, dt);
-  const rig = avatar.bones || (avatar.vrm ? null : avatar.defaultParts);
-  const context = {
-    root: avatar.root,
-    actor: player,
-    rig,
-    emote,
-    crouch: movement.state.crouchBlend,
-    deep: movement.state.deepCrouchBlend,
-    prone: movement.state.proneBlend,
-    tuck: movement.jumpTuck(),
-    hipY: rig?.hipY ?? 0.8,
-    height: avatar.height,
-    floor: !!sitState.seat?.floor,
-    hands: trackedHands,
-    hideTrackedHands: firstPerson(),
-    shownHands,
-    local: true
-  };
-  if (rig) {
-    applyBodyPose(gait.state.cycle, gait.state.walk, gait.state.run, gait.state.sprint, sitState.blend, dt, context);
-    // 首はカメラの方へ向ける。Webカメラで追跡しているときはその向き（1人称・エモート中・伏せているときは正面）
-    const still = firstPerson() || emote.id || movement.state.proneBlend > 0;
-    const look = still
-      ? { yaw: 0, pitch: 0 }
-      : trackedHead
-        ? clampHeadLook(trackedHead.yaw, trackedHead.pitch)
-        : headLookToward(rig, player, camera.position);
-    updateAvatarHeadLook(headLook, look, dt, context);
-  }
-  avatar.vrm?.update(dt);
-  if (movement.state.proneBlend > 0 && avatar.root) keepAboveFloor(avatar.root, player);
-}
 const chatUi = host.plugins.get('chat');
-
 // ---- マルチプレイ（multiplayer プラグイン。パネルとボタンはプラグインが作る） ----
 const resolveEmote = (id) => (typeof id === 'string' ? emoteRegistry.get(id) : null);
 host.use(
@@ -282,237 +225,43 @@ const roomDialog = {
   }
 };
 
-// ---- 入力 ----
-const DEFAULT_KEYS = {
-  forward: 'KeyW',
-  backward: 'KeyS',
-  left: 'KeyA',
-  right: 'KeyD',
-  jump: 'Space',
-  sneak: 'KeyC',
-  sprint: 'Shift',
-  interact: 'KeyE'
-};
-const keyBindings = createKeyBindings({
-  defaults: DEFAULT_KEYS,
-  load: () => loadPref('sample:keys', {}),
-  save: (value) => savePref('sample:keys', value)
-});
-const { bindings } = keyBindings;
-const keyboard = createKeyboardInput({
-  bindings,
-  canPress: () => !dialog.isDialogOpen() && !roomDialog.open && !chatUi.overlay.isOpen()
-});
-const joystick = createJoystick(document.getElementById('joystick-base'), document.getElementById('joystick-knob'));
+// ---- キー操作（調べる・メニュー・チャット。移動・姿勢・視点・写真は createPlayer が登録する） ----
+const SAMPLE_KEYS = { interact: 'KeyE', menu: 'KeyR', chat: 'KeyT' };
+for (const [id, key] of Object.entries(SAMPLE_KEYS))
+  host.registries.register('keybind', id, { key, label: t(`sample.keys.${id}`), group: t('sample.settings.other') });
+host.registries.register('command', 'interact', () => actions.run());
+host.registries.register('command', 'menu', () => menu.toggle());
+host.registries.register('command', 'chat', () => chatUi.overlay.open());
 
-// ---- 視点（V で 1人称 → 2人称 → 3人称。ドラッグで回し、ホイールでズーム） ----
-const viewCamera = createViewCamera({ camera, actor: player, ceiling: CEILING });
-const firstPerson = () => viewCamera.state.mode === VIEW.FIRST;
-// 透け眉（前髪越しに眉毛を見せる）。既定はオフで、設定画面か B キーで切り替える
-let browOverlay = loadPref('sample:brow-overlay', false);
-function toggleBrowOverlay() {
-  savePref('sample:brow-overlay', (browOverlay = !browOverlay));
-  showToast(t(browOverlay ? 'sample.brow.on' : 'sample.brow.off'));
-}
-addEventListener('resize', () => viewCamera.updateFov());
-// 視点の操作（クリックでポインターロック。タッチや対応しない端末ではドラッグ）
-const look = createLookInput({
-  canvas: renderer.domElement,
-  rotate: (dx, dy) => {
-    viewCamera.setYaw(viewCamera.state.yaw - dx);
-    viewCamera.setPitch(viewCamera.state.pitch + dy);
-  },
-  blocked: () => menu.state.open || dialog.isDialogOpen() || roomDialog.open || chatUi.overlay.isOpen()
-});
-const touchUi = createTouchUi();
-renderer.domElement.addEventListener('wheel', (e) => viewCamera.zoom(Math.exp(e.deltaY * 0.0012)), { passive: true });
-// 1人称では腕だけを表示する（設定で切り替え）
-const renderArms = createFirstPersonArms(avatar);
-let showArms = loadPref('sample:first-person-hands', true);
-
-// ---- 移動 ----
-const sitState = createSitState();
-const movement = createMovement({
-  player,
-  radius: RADIUS,
-  world: {
-    // 部屋の内側に収める。箱の当たり判定も使うため true を返す
-    clampToArea(pos, r) {
-      pos.x = THREE.MathUtils.clamp(pos.x, -HALF + r, HALF - r);
-      pos.z = THREE.MathUtils.clamp(pos.z, -HALF + r, HALF - r);
-      return true;
-    },
-    colliders: () => colliders,
-    supports: () => colliders,
-    ceiling: CEILING
-  },
-  avatarHeight: () => avatar.height,
-  view: { firstPerson, secondPerson: () => viewCamera.state.mode === VIEW.SECOND, yaw: () => viewCamera.state.yaw },
-  input: {
-    sprintHeld: () => keyboard.state.sprintHeld || keyboard.bindingHeld('sprint'),
-    setSprintHeld: (on) => (keyboard.state.sprintHeld = on),
-    sneakHeld: () => keyboard.bindingHeld('sneak'),
-    showCrouch() {},
-    showProne() {}
-  },
-  sitting: { state: sitState, standUp: () => sitting.standUp() },
-  canChangePosture: () => true,
-  canLieDown: () => true,
-  advanceGait: (dt, speed) => gait.advance(dt, speed),
-  playFootstep() {},
-  showToast,
-  t,
-  hooks,
-  controllers: host.registries.of('movement')
-});
-// ---- 座る（X: 近くに椅子があればそこへ、なければ床に座る） ----
-const sitting = createSitting({
-  state: sitState,
-  actor: player,
-  seats: () => seats,
-  hipY: () => (avatar.bones || avatar.defaultParts)?.hipY ?? avatar.height * 0.5,
-  movement: {
-    jumping: () => movement.jump.active,
-    isProne: () => movement.isProne(),
-    leaveProne: () => movement.leaveProne(),
-    resolveCollisions: (pos) => movement.resolveCollisions(pos),
-    advanceGait: (dt, speed) => gait.advance(dt, speed)
-  },
-  showToast,
-  t
-});
-
-// ---- 写真モード（P） ----
-const photo = createPhotoMode({
-  t,
-  showToast,
-  canvas: renderer.domElement,
-  render: () => renderer.render(scene, camera),
-  actor: player,
-  yaw: () => viewCamera.state.yaw,
-  mirrored: () => viewCamera.state.mode === VIEW.SECOND,
-  bounds: () => ({ minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF }),
-  filePrefix: 'metaroom-sample'
-});
-
-// ---- Webカメラの顔・手の追跡（設定で開始） ----
-const faceTracking = createFaceTracking({
-  t,
-  showToast,
-  onExpressions: setFaceTrackingWeights,
-  onHeadPose: (pose) => (trackedHead = pose),
-  onHands: (hands) => setTrackedHands(trackedHands, hands),
-  mirrored: () => viewCamera.state.mode === VIEW.THIRD
-});
-
-// ---- 設定 ----
-const KEY_LABELS = Object.fromEntries(
-  ['forward', 'backward', 'left', 'right', 'jump', 'sneak', 'sprint', 'interact'].map((action) => [
-    action,
-    t(`sample.keys.${action}`)
-  ])
-);
-const settings = createSettings({
-  sections: () => [
+// ---- 設定（createPlayer の「表示」「アバター」に、画質とキー設定を加える） ----
+host.settings.add({
+  id: 'quality',
+  order: 10,
+  label: t('sample.settings.quality'),
+  icon: 'display',
+  items: () => [
     {
-      id: 'view',
-      label: t('sample.settings.view'),
-      items: [
-        {
-          type: 'select',
-          label: t('sample.settings.quality'),
-          options: {
-            low: t('sample.settings.quality.low'),
-            standard: t('sample.settings.quality.standard'),
-            high: t('sample.settings.quality.high')
-          },
-          value: () => renderQuality.state.quality,
-          set: (v) => renderQuality.set(v)
-        },
-        {
-          type: 'range',
-          label: t('sample.settings.fov'),
-          min: 50,
-          max: 90,
-          step: 1,
-          value: viewCamera.firstPersonFov,
-          set: (v) => viewCamera.setFirstPersonFov(Number(v)),
-          format: (v) => `${v}°`
-        },
-        {
-          type: 'toggle',
-          label: t('sample.settings.hands'),
-          value: () => showArms,
-          set: (on) => savePref('sample:first-person-hands', (showArms = on))
-        },
-        {
-          type: 'range',
-          label: t('sample.settings.sensitivity'),
-          min: 0.2,
-          max: 3,
-          step: 0.1,
-          value: () => look.state.sensitivity,
-          set: (v) => look.setSensitivity(v),
-          format: (v) => `×${v.toFixed(1)}`
-        },
-        {
-          type: 'toggle',
-          label: t('sample.settings.invertY'),
-          value: () => look.state.invertY,
-          set: () => look.toggleInvertY()
-        },
-        {
-          type: 'select',
-          label: t('sample.settings.touchUi'),
-          options: {
-            auto: t('sample.settings.touchUi.auto'),
-            on: t('sample.settings.touchUi.on'),
-            off: t('sample.settings.touchUi.off')
-          },
-          value: () => touchUi.state.mode,
-          set: (mode) => touchUi.setMode(mode)
-        }
-      ]
-    },
-    {
-      id: 'avatar',
-      label: t('sample.settings.avatar'),
-      items: [
-        { type: 'toggle', label: t('sample.settings.blink'), value: getAutoBlinkEnabled, set: () => toggleAutoBlink() },
-        { type: 'toggle', label: t('sample.settings.brow'), value: () => browOverlay, set: toggleBrowOverlay },
-        {
-          type: 'toggle',
-          label: t('sample.settings.webcam'),
-          note: t('sample.settings.webcamNote'),
-          value: faceTracking.enabled,
-          set: () => faceTracking.toggle()
-        }
-      ]
-    },
-    {
-      id: 'keys',
-      label: t('sample.settings.keys'),
-      build: ({ onDialogClose }) =>
-        buildKeyBindingEditor({
-          keyBindings,
-          defaults: DEFAULT_KEYS,
-          groups: [[t('sample.settings.keys'), Object.keys(KEY_LABELS)]],
-          labels: KEY_LABELS,
-          keyLabel,
-          bindableKey,
-          onDialogClose,
-          showToast,
-          t
-        })
+      type: 'select',
+      label: t('sample.settings.quality'),
+      options: {
+        low: t('sample.settings.quality.low'),
+        standard: t('sample.settings.quality.standard'),
+        high: t('sample.settings.quality.high')
+      },
+      value: () => renderQuality.state.quality,
+      set: (v) => renderQuality.set(v)
     }
-  ],
-  openDialog: dialog.openDialog,
-  onDialogClose: dialog.onDialogClose,
-  t
+  ]
+});
+host.settings.add({
+  id: 'keys',
+  order: 40,
+  label: t('sample.settings.keys'),
+  icon: 'keyboard',
+  build: ({ onDialogClose }) => buildControlsEditor(controls, { onDialogClose, showToast, t })
 });
 document.getElementById('btn-settings').addEventListener('click', () => settings.open());
 // ---- アクションメニュー（R） ----
-const SPAWN = new THREE.Vector3(0, 0, 2);
 // メニューのアイコン（Font Awesome の名前）
 const SPEED_ICONS = [
   'person-walking',
@@ -624,26 +373,16 @@ const showView = () =>
 document.getElementById('btn-action-menu').addEventListener('click', () => menu.toggle());
 document.getElementById('btn-photo').addEventListener('click', () => photo.toggle());
 viewButton.addEventListener('click', () => viewCamera.cycle());
-let shownView = viewCamera.state.mode;
-showView();
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('input, textarea') || dialog.isDialogOpen() || e.repeat) return;
   if (roomDialog.open || chatUi.overlay.isOpen()) return;
-  if (e.code === 'KeyR') return menu.toggle();
-  if (e.code === 'KeyT' || e.code === 'Enter') {
+  // メニューを開いている間は、メニューの開閉だけを受け付ける。写真モード中は視点・姿勢を変えない
+  const photoKeys = ['menu', 'chat', 'photo', 'brow'];
+  if (e.code === 'Enter') {
     e.preventDefault();
     return chatUi.overlay.open();
   }
-  if (menu.state.open) return;
-  if (e.code === 'KeyP') return photo.toggle();
-  if (e.code === 'KeyB') return toggleBrowOverlay();
-  if (photo.state.active) return;
-  if (e.code === 'KeyV') viewCamera.cycle();
-  if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') viewCamera.setMode(Number(e.code.at(-1)));
-  if (e.code === 'KeyX') sitting.toggle();
-  if (e.code === bindings.jump) movement.startJump();
-  if (e.code === 'KeyZ') movement.toggleProne();
-  if (e.code === bindings.interact) actions.run();
+  controls.dispatch(e, (id) => (menu.state.open ? id === 'menu' : !photo.state.active || photoKeys.includes(id)));
 });
 
 // ---- 調べる ----
@@ -661,54 +400,12 @@ const actions = createActions({
 document.getElementById('btn-action').addEventListener('click', () => actions.run());
 
 // ---- 毎フレーム ----
-const eye = new THREE.Vector3();
-// 描画は自分で行うため true を返す（frame フックは createMetaroom が呼ぶ）
+// 移動・ポーズ・カメラ・描画は createPlayer の update が行う（描画するため true を返す）
+let shownView = viewCamera.state.mode;
+showView();
 app.start((dt) => {
-  let forward = 0;
-  let right = 0;
-  if (!dialog.isDialogOpen()) {
-    forward = Number(keyboard.movementKeyHeld('forward')) - Number(keyboard.movementKeyHeld('backward'));
-    right = Number(keyboard.movementKeyHeld('right')) - Number(keyboard.movementKeyHeld('left'));
-    forward -= joystick.vector.y;
-    right += joystick.vector.x;
-  }
-  movement.updateCrouchJump(dt);
-  // 写真モードでは、移動キーでカメラを動かす（Space・C で上下）
-  let moving = false;
-  if (photo.state.active && !photo.state.movesAvatar) {
-    photo.move(forward, right, dt);
-    photo.lift(Number(keyboard.bindingHeld('jump')) - Number(keyboard.bindingHeld('sneak')), dt, -1, 1.2);
-  } else moving = movement.updatePlayerMovement(dt, { forward, right });
-  const walkingToSeat = sitting.update(dt, moving);
-  moving = sitState.active ? walkingToSeat : moving && !movement.jump.active;
-
   actions.update();
-
   mp.update(dt);
-  updateAvatarPose(dt, moving);
-  // 目の高さ（しゃがむ・伏せると下がる）から、視点ごとにカメラを置く
-  if (avatar.root) avatar.root.visible = !firstPerson();
-  const proneAmt = THREE.MathUtils.smoothstep(movement.state.proneBlend, 0, 1);
-  const crouchDrop = avatar.root ? Math.min(0, avatar.root.position.y) : 0;
-  const eyeY = THREE.MathUtils.lerp(avatar.height * 0.9 + crouchDrop, 0.26, proneAmt);
-  eye.set(
-    player.position.x + photo.state.shift.x,
-    player.position.y + eyeY + photo.state.lift,
-    player.position.z + photo.state.shift.z
-  );
-  updateBrowOverlays(avatar.browOverlays, { camera, actor: player, enabled: browOverlay, firstPerson: firstPerson() });
   if (shownView !== viewCamera.state.mode) showView((shownView = viewCamera.state.mode));
-  viewCamera.update({
-    head: eye,
-    baseY: player.position.y + photo.state.lift,
-    height: avatar.height,
-    clamp: (pos) => {
-      pos.x = THREE.MathUtils.clamp(pos.x, -HALF + 0.1, HALF - 0.1);
-      pos.z = THREE.MathUtils.clamp(pos.z, -HALF + 0.1, HALF - 0.1);
-      pos.y = THREE.MathUtils.clamp(pos.y, 0.1, CEILING - 0.1);
-    }
-  });
-  if (firstPerson() && showArms) renderArms(() => renderer.render(scene, camera), shownHands);
-  else renderer.render(scene, camera);
-  return true;
+  return me.update(dt);
 });

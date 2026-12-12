@@ -175,6 +175,40 @@ setup(context) {
 
 アプリの土台をまとめて作る。言語、プラグインのホスト、描画（`scene`・`camera`・`renderer`）、画面の枠、通知、ダイアログ、キー操作（`createControls`）、設定画面、アクションメニューを返す。`start(update)` で描画ループを始め、毎フレーム `update(dt)` の後に `frame` フックを呼んで描画する。`update` が自分で描画した場合は `true` を返す。既定と別のカメラを使う場合は `{ camera, rendered }` を返す。`frame` フックと描画にはそのカメラを使用し、`rendered` が `true` であれば描画を省略する。部屋・物・プラグインはアプリが登録する。
 
+## createPlayer
+
+`createPlayer(app, options)` は、自分のアバターと、移動・座る・視点・視点入力・タッチ操作・写真モード・Webカメラ追跡をまとめて作る。`app` には `createMetaroom` の戻り値を渡す。
+
+| オプション | 内容 |
+|---|---|
+| `spawn` | 初期位置 `[x, y, z]` |
+| `ceiling` | 天井の高さ（m） |
+| `world` | `createMovement` の `world`（`clampToArea`・`colliders`・`supports`） |
+| `seats` | 座れる椅子の一覧を返す関数 |
+| `bounds` | 写真のカメラとカメラを収める範囲 `{ minX, maxX, minZ, maxZ }` を返す関数 |
+| `clampCamera` | カメラの位置を収める処理。省略すると `bounds` と天井から求める |
+| `blocked` | 部屋の操作を止める間（メニューなど）に `true` を返す関数。ダイアログを開いている間は常に止める |
+| `prefPrefix` | 設定の保存名の前に付ける文字列 |
+| `keys` | 既定のキーの変更（`{ sprint: 'Control' }` など） |
+| `commands` | `false` のとき、操作（`command`・`keybind`）を登録しない |
+| `settings` | `false` のとき、設定画面に「表示」「アバター」を加えない |
+| `avatar`・`movement`・`sitting`・`view`・`look`・`keyboard`・`photo`・`faceTracking` | 各部品のオプションの上書き |
+
+登録する操作は `forward`・`backward`・`left`・`right`・`sprint`・`sneak`・`jump`・`sit`・`prone`・`cycleView`・`firstView`・`secondView`・`thirdView`・`photo`・`brow` である。同じ ID がすでに登録されていれば、そちらを優先する。
+
+戻り値は各部品（`group`・`avatar`・`movement`・`sitting`・`sitState`・`view`・`look`・`touchUi`・`keyboard`・`joystick`・`photo`・`faceTracking`・`emote`・`gait`）と、次の関数を持つ。
+
+| 関数 | 内容 |
+|---|---|
+| `update(dt)` | 移動・ポーズ・カメラ・描画を行い、`true` を返す。`app.start((dt) => player.update(dt))` で使用する |
+| `step(dt, move)` | 移動と座る動作だけを進め、歩いているかどうかを返す |
+| `updatePose(dt, moving)` | アバターのポーズを更新する |
+| `updateCamera(dt, { focus })` | 目の高さからカメラを置く |
+| `render(camera)` | 描画する。1人称で腕を表示する設定のときは腕を重ねる |
+| `readMove()` | 移動の入力 `{ forward, right }` を返す。フィルター `input:move` を通す |
+
+`update` は移動の後にフック `player:update`（引数 `dt`・`moving`）を呼ぶ。
+
 ## コアの部品
 
 | 名前 | 内容 |

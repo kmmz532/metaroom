@@ -1,0 +1,480 @@
+// プレイヤー（自分のアバターと、移動・座る・視点・写真・入力）をまとめて作る。
+// createMetaroom の戻り値 app を受け取り、各部品（createAvatarLoader・createMovement・createSitting・
+// createViewCamera・createLookInput・createTouchUi・createKeyboardInput・createJoystick・createPhotoMode・
+// createFaceTracking）を組み合わせる。部品ごとのオプションは、同じ名前のオプションで上書きできる。
+//
+//   const player = createPlayer(app, { world, seats, bounds, ceiling });
+//   app.start((dt) => player.update(dt));
+//
+// 操作は command・keybind のレジストリに登録する（commands: false で登録しない）。
+// 設定画面には「表示」「アバター」の項目を加える（settings: false で加えない）。
+import * as THREE from 'three';
+import {
+  setFaceTrackingWeights,
+  getAutoBlinkEnabled,
+  toggleAutoBlink
+} from '@metaroom/avatar/avatar-expression-state.js';
+import { createAvatarLoader } from '../avatar/avatar-loader.js';
+import { updateBrowOverlays } from '../avatar/brow-overlay.js';
+import { createFaceTracking } from '../avatar/face-tracking.js';
+import { createFirstPersonArms } from '../avatar/first-person.js';
+import {
+  advanceEmote,
+  applyBodyPose,
+  clampHeadLook,
+  createEmoteState,
+  createGait,
+  createTrackedHands,
+  headLookToward,
+  keepAboveFloor,
+  setTrackedHands,
+  updateAvatarHeadLook
+} from '../avatar/pose.js';
+import { createKeyboardInput } from '../input/keyboard.js';
+import { createLookInput, createTouchUi } from '../input/look.js';
+import { createJoystick } from '../input/touch.js';
+import { loadPref, savePref } from '../prefs.js';
+import { createMovement } from './movement.js';
+import { createPhotoMode } from './photo.js';
+import { createSitState, createSitting } from './sitting.js';
+import { VIEW, createViewCamera } from './view-camera.js';
+
+// 既定のキー割り当て。[キー, 言語のキー, グループ]
+const KEYBINDS = {
+  forward: ['KeyW', 'forward', 'move'],
+  backward: ['KeyS', 'backward', 'move'],
+  left: ['KeyA', 'left', 'move'],
+  right: ['KeyD', 'right', 'move'],
+  sprint: ['Shift', 'sprint', 'move'],
+  sneak: ['KeyC', 'sneak', 'move'],
+  jump: ['Space', 'jump', 'move'],
+  sit: ['KeyX', 'sit', 'posture'],
+  prone: ['KeyZ', 'prone', 'posture'],
+  cycleView: ['KeyV', 'cycleView', 'view'],
+  firstView: ['Digit1', 'firstView', 'view'],
+  secondView: ['Digit2', 'secondView', 'view'],
+  thirdView: ['Digit3', 'thirdView', 'view'],
+  photo: ['KeyP', 'photo', 'view'],
+  brow: ['KeyB', 'brow', 'view']
+};
+
+export function createPlayer(
+  app,
+  {
+    spawn = [0, 0, 0],
+    radius = 0.25,
+    ceiling = Infinity,
+    world,
+    seats = () => [],
+    // 写真のカメラとカメラ全体を収める範囲 { minX, maxX, minZ, maxZ }
+    bounds = () => ({ minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity }),
+    // カメラの位置を収める処理。省略すると bounds の少し内側と、床から天井の間に収める
+    clampCamera,
+    // 設定の保存名の前に付ける文字列
+    prefPrefix = '',
+    // 部屋の操作を止める間（ダイアログ・メニューなど）は true を返す
+    blocked = () => false,
+    keys = {},
+    commands = true,
+    settings = true,
+    settingsOrder = 20,
+    joystick: joystickElements = {
+      base: document.getElementById('joystick-base'),
+      knob: document.getElementById('joystick-knob')
+    },
+    avatar: avatarOptions = {},
+    movement: movementOptions = {},
+    sitting: sittingOptions = {},
+    view: viewOptions = {},
+    look: lookOptions = {},
+    keyboard: keyboardOptions = {},
+    photo: photoOptions = {},
+    faceTracking: faceTrackingOptions = {}
+  } = {}
+) {
+  const { t, scene, camera, renderer, host, hooks, showToast, dialog, controls } = app;
+  const pref = (key) => prefPrefix + key;
+  const isBlocked = () => dialog.isDialogOpen() || blocked();
+
+  // ---- プレイヤーとアバター ----
+  const group = new THREE.Group();
+  group.position.set(...spawn);
+  scene.add(group);
+  const avatar = createAvatarLoader({ scene, camera, renderer, parent: group, t, showToast, ...avatarOptions });
+
+  // ---- キー入力 ----
+  if (commands) {
+    for (const [id, [key, label, keyGroup]] of Object.entries(KEYBINDS)) {
+      if (host.registries.of('keybind').has(id)) continue;
+      host.registries.register('keybind', id, {
+        key: keys[id] ?? key,
+        label: t(`metaroom.player.keys.${label}`),
+        group: t(`metaroom.player.keys.group.${keyGroup}`)
+      });
+    }
+  }
+  const { bindings } = controls;
+  const keyboard = createKeyboardInput({ bindings, canPress: () => !isBlocked(), ...keyboardOptions });
+  const joystick = joystickElements.base ? createJoystick(joystickElements.base, joystickElements.knob) : null;
+
+  // ---- 視点 ----
+  const view = createViewCamera({ camera, actor: group, ceiling, firstPersonFovKey: pref('first-person-fov') });
+  const firstPerson = () => view.state.mode === VIEW.FIRST;
+  addEventListener('resize', () => view.updateFov());
+  const look = createLookInput({
+    canvas: renderer.domElement,
+    rotate: (dx, dy) => {
+      view.setYaw(view.state.yaw - dx);
+      view.setPitch(view.state.pitch + dy);
+    },
+    blocked: isBlocked,
+    ...lookOptions
+  });
+  const touchUi = createTouchUi();
+  renderer.domElement.addEventListener('wheel', (e) => view.zoom(Math.exp(e.deltaY * 0.0012)), { passive: true });
+  hooks.on('look:rotate', ({ dx, dy }) => {
+    view.setYaw(view.state.yaw - dx);
+    view.setPitch(view.state.pitch - dy);
+  });
+  // 透け眉（前髪越しに眉毛を見せる）と、1人称の腕の表示
+  const display = {
+    brow: loadPref(pref('brow-overlay'), false),
+    arms: loadPref(pref('first-person-hands'), true)
+  };
+  function toggleBrowOverlay() {
+    savePref(pref('brow-overlay'), (display.brow = !display.brow));
+    showToast(t(display.brow ? 'metaroom.player.brow.on' : 'metaroom.player.brow.off'));
+  }
+  function setArms(on) {
+    savePref(pref('first-person-hands'), (display.arms = on));
+  }
+  const renderArms = createFirstPersonArms(avatar);
+
+  // ---- アバターの動き ----
+  const emote = createEmoteState();
+  const gait = createGait();
+  const headLook = { yaw: 0, pitch: 0 };
+  const trackedHands = createTrackedHands();
+  const tracked = { head: null };
+  const shownHands = [];
+
+  // ---- 移動・座る ----
+  const sitState = createSitState();
+  const { input: movementInput = {}, ...movementRest } = movementOptions;
+  const movement = createMovement({
+    player: group,
+    radius,
+    world: { ceiling, ...world },
+    avatarHeight: () => avatar.height,
+    view: { firstPerson, secondPerson: () => view.state.mode === VIEW.SECOND, yaw: () => view.state.yaw },
+    input: {
+      sprintHeld: () => keyboard.state.sprintHeld || keyboard.bindingHeld('sprint'),
+      setSprintHeld: (on) => (keyboard.state.sprintHeld = on),
+      sneakHeld: () => keyboard.bindingHeld('sneak'),
+      showCrouch() {},
+      showProne() {},
+      ...movementInput
+    },
+    sitting: { state: sitState, standUp: () => sitting.standUp() },
+    canChangePosture: () => true,
+    canLieDown: () => true,
+    advanceGait: (dt, speed) => gait.advance(dt, speed),
+    playFootstep() {},
+    showToast,
+    t,
+    hooks,
+    controllers: host.registries.of('movement'),
+    ...movementRest
+  });
+  const hipY = () => (avatar.bones || avatar.defaultParts)?.hipY || avatar.height * 0.5;
+  const sitting = createSitting({
+    state: sitState,
+    actor: group,
+    seats,
+    hipY,
+    movement: {
+      jumping: () => movement.jump.active,
+      isProne: () => movement.isProne(),
+      leaveProne: () => movement.leaveProne(),
+      resolveCollisions: (pos) => movement.resolveCollisions(pos),
+      advanceGait: (dt, speed) => gait.advance(dt, speed)
+    },
+    showToast,
+    t,
+    ...sittingOptions
+  });
+
+  // ---- 写真モード ----
+  const photo = createPhotoMode({
+    t,
+    showToast,
+    canvas: renderer.domElement,
+    render: () => render(camera),
+    actor: group,
+    yaw: () => view.state.yaw,
+    mirrored: () => view.state.mode === VIEW.SECOND,
+    bounds,
+    ...photoOptions
+  });
+
+  // ---- Webカメラの顔・手の追跡 ----
+  const faceTracking = createFaceTracking({
+    t,
+    showToast,
+    onExpressions: setFaceTrackingWeights,
+    onHeadPose: (pose) => (tracked.head = pose),
+    onHands: (hands) => setTrackedHands(trackedHands, hands),
+    mirrored: () => view.state.mode === VIEW.THIRD,
+    ...faceTrackingOptions
+  });
+
+  // ---- 操作（command） ----
+  const COMMANDS = {
+    jump: () => movement.startJump(),
+    sit: () => sitting.toggle(),
+    prone: () => movement.toggleProne(),
+    cycleView: () => view.cycle(),
+    firstView: () => view.setMode(VIEW.FIRST),
+    secondView: () => view.setMode(VIEW.SECOND),
+    thirdView: () => view.setMode(VIEW.THIRD),
+    photo: () => photo.toggle(),
+    brow: toggleBrowOverlay
+  };
+  if (commands) {
+    for (const [id, run] of Object.entries(COMMANDS)) {
+      if (!host.registries.of('command').has(id)) host.registries.register('command', id, run);
+    }
+  }
+
+  // ---- 設定画面 ----
+  if (settings) {
+    host.settings.add({
+      id: 'view',
+      order: settingsOrder,
+      label: t('metaroom.player.settings.view'),
+      icon: 'eye',
+      items: () => [
+        {
+          type: 'range',
+          label: t('metaroom.player.settings.fov'),
+          min: 50,
+          max: 90,
+          step: 1,
+          value: view.firstPersonFov,
+          set: (v) => view.setFirstPersonFov(Number(v)),
+          format: (v) => `${v}°`
+        },
+        { type: 'toggle', label: t('metaroom.player.settings.hands'), value: () => display.arms, set: setArms },
+        {
+          type: 'range',
+          label: t('metaroom.player.settings.sensitivity'),
+          min: 0.2,
+          max: 3,
+          step: 0.1,
+          value: () => look.state.sensitivity,
+          set: (v) => look.setSensitivity(v),
+          format: (v) => `×${v.toFixed(1)}`
+        },
+        {
+          type: 'toggle',
+          label: t('metaroom.player.settings.invertY'),
+          value: () => look.state.invertY,
+          set: () => look.toggleInvertY()
+        },
+        {
+          type: 'select',
+          label: t('metaroom.player.settings.touchUi'),
+          options: Object.fromEntries(
+            ['auto', 'on', 'off'].map((mode) => [mode, t(`metaroom.player.settings.touchUi.${mode}`)])
+          ),
+          value: () => touchUi.state.mode,
+          set: (mode) => touchUi.setMode(mode)
+        }
+      ]
+    });
+    host.settings.add({
+      id: 'avatar',
+      order: settingsOrder + 1,
+      label: t('metaroom.player.settings.avatar'),
+      icon: 'user',
+      items: () => [
+        {
+          type: 'toggle',
+          label: t('metaroom.player.settings.blink'),
+          value: getAutoBlinkEnabled,
+          set: () => toggleAutoBlink()
+        },
+        {
+          type: 'toggle',
+          label: t('metaroom.player.settings.brow'),
+          value: () => display.brow,
+          set: toggleBrowOverlay
+        },
+        {
+          type: 'toggle',
+          label: t('metaroom.player.settings.webcam'),
+          note: t('metaroom.player.settings.webcamNote'),
+          value: faceTracking.enabled,
+          set: () => faceTracking.toggle()
+        }
+      ]
+    });
+  }
+
+  // ---- 毎フレーム ----
+  // 移動の入力（キー・バーチャルスティック。input:move フックでゲームコントローラーなども加わる）
+  function readMove() {
+    let forward = 0;
+    let right = 0;
+    if (!isBlocked()) {
+      forward = Number(keyboard.movementKeyHeld('forward')) - Number(keyboard.movementKeyHeld('backward'));
+      right = Number(keyboard.movementKeyHeld('right')) - Number(keyboard.movementKeyHeld('left'));
+      if (joystick) {
+        forward -= joystick.vector.y;
+        right += joystick.vector.x;
+      }
+    }
+    return hooks.applyFilters('input:move', { forward, right });
+  }
+
+  function updatePose(dt, moving) {
+    shownHands.length = 0;
+    gait.blend(dt, moving, moving ? gait.state.speed : 0);
+    advanceEmote(emote, dt);
+    const rig = avatar.bones || (avatar.vrm ? null : avatar.defaultParts);
+    const context = {
+      root: avatar.root,
+      actor: group,
+      rig,
+      emote,
+      crouch: movement.state.crouchBlend,
+      deep: movement.state.deepCrouchBlend,
+      prone: movement.state.proneBlend,
+      tuck: movement.jumpTuck(),
+      hipY: rig?.hipY ?? 0.8,
+      height: avatar.height,
+      floor: !!sitState.seat?.floor,
+      hands: trackedHands,
+      hideTrackedHands: firstPerson(),
+      shownHands,
+      local: true
+    };
+    if (rig) {
+      applyBodyPose(gait.state.cycle, gait.state.walk, gait.state.run, gait.state.sprint, sitState.blend, dt, context);
+      // 首はカメラの方へ向ける。Webカメラで追跡しているときはその向き（1人称・エモート中・伏せているときは正面）
+      const still = firstPerson() || emote.id || movement.state.proneBlend > 0;
+      const target = still
+        ? { yaw: 0, pitch: 0 }
+        : tracked.head
+          ? clampHeadLook(tracked.head.yaw, tracked.head.pitch)
+          : headLookToward(rig, group, camera.position);
+      updateAvatarHeadLook(headLook, target, dt, context);
+    }
+    avatar.vrm?.update(dt);
+    if (movement.state.proneBlend > 0 && avatar.root) keepAboveFloor(avatar.root, group);
+  }
+
+  const defaultClamp = (pos) => {
+    const b = bounds();
+    pos.x = THREE.MathUtils.clamp(pos.x, b.minX + 0.1, b.maxX - 0.1);
+    pos.z = THREE.MathUtils.clamp(pos.z, b.minZ + 0.1, b.maxZ - 0.1);
+    pos.y = THREE.MathUtils.clamp(pos.y, 0.1, ceiling - 0.1);
+  };
+  const eye = new THREE.Vector3();
+  // 目の高さ（しゃがむ・伏せると下がる）から、視点ごとにカメラを置く。
+  // 写真モードでは、ジャンプ・スニークのキーでカメラを上下に動かす（床から天井の手前まで）
+  function updateCamera(dt, { focus = viewOptions.focus?.() ?? null } = {}) {
+    if (avatar.root) avatar.root.visible = !firstPerson();
+    const prone = THREE.MathUtils.smoothstep(movement.state.proneBlend, 0, 1);
+    const crouchDrop = avatar.root ? Math.min(0, avatar.root.position.y) : 0;
+    const eyeY = THREE.MathUtils.lerp(avatar.height * 0.9 + crouchDrop, 0.26, prone);
+    if (photo.state.active) {
+      const base = group.position.y + eyeY;
+      const top = Number.isFinite(ceiling) ? ceiling - 0.2 : base + 2;
+      photo.lift(
+        Number(keyboard.bindingHeld('jump')) - Number(keyboard.bindingHeld('sneak')),
+        dt,
+        0.15 - base,
+        top - base
+      );
+    }
+    eye.set(
+      group.position.x + photo.state.shift.x,
+      group.position.y + eyeY + photo.state.lift,
+      group.position.z + photo.state.shift.z
+    );
+    updateBrowOverlays(avatar.browOverlays, {
+      camera,
+      actor: group,
+      enabled: display.brow,
+      firstPerson: firstPerson()
+    });
+    view.update({
+      head: eye,
+      baseY: group.position.y + photo.state.lift,
+      height: avatar.height,
+      focus,
+      clamp: clampCamera ?? defaultClamp
+    });
+  }
+
+  // 1人称で腕を表示するときは、腕だけを重ねて描画する
+  function render(renderCamera = camera) {
+    const draw = () => renderer.render(scene, renderCamera);
+    if (firstPerson() && display.arms && renderCamera === camera) return renderArms(draw, shownHands);
+    return draw();
+  }
+
+  // 1フレーム分を進める。戻り値は歩いているかどうか（歩行のポーズに使う）
+  function step(dt, move = readMove()) {
+    movement.updateCrouchJump(dt);
+    let moving = false;
+    // 写真モードでは、移動キーでカメラを動かす
+    if (photo.state.active && !photo.state.movesAvatar) photo.move(move.forward, move.right, dt);
+    else moving = movement.updatePlayerMovement(dt, move);
+    const walkingToSeat = sitting.update(dt, moving);
+    return sitState.active ? walkingToSeat : moving && !movement.jump.active;
+  }
+
+  // 移動・ポーズ・カメラ・描画をまとめて行う。app.start((dt) => player.update(dt)) で使う
+  function update(dt) {
+    const moving = step(dt);
+    hooks.emit('player:update', dt, moving);
+    updatePose(dt, moving);
+    updateCamera(dt);
+    render(camera);
+    return true;
+  }
+
+  return {
+    group,
+    avatar,
+    keyboard,
+    joystick,
+    bindings,
+    view,
+    look,
+    touchUi,
+    movement,
+    sitState,
+    sitting,
+    photo,
+    faceTracking,
+    emote,
+    gait,
+    headLook,
+    trackedHands,
+    shownHands,
+    display,
+    firstPerson,
+    hipY,
+    toggleBrowOverlay,
+    setArms,
+    readMove,
+    step,
+    updatePose,
+    updateCamera,
+    render,
+    update
+  };
+}
