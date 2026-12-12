@@ -28,3 +28,27 @@ test('押した瞬間に1回だけ操作を呼ぶ', () => {
   assert.deepEqual(pressed, ['jump']);
   assert.equal(input.held('jump'), true);
 });
+
+test('プラグインはボタンで command を呼び、スティックを移動に足す', async () => {
+  const { createPluginHost } = await import('../src/plugins.js');
+  const { default: gamepad } = await import('../src/plugins/gamepad/index.js');
+  let current = pad([0.5, -1, 0, 0]);
+  globalThis.navigator ??= {};
+  const original = Object.getOwnPropertyDescriptor(globalThis.navigator, 'getGamepads');
+  Object.defineProperty(globalThis.navigator, 'getGamepads', { value: () => [current], configurable: true });
+  try {
+    const host = createPluginHost();
+    let jumped = 0;
+    host.registries.register('command', 'jump', () => jumped++);
+    host.use(gamepad());
+    host.hooks.emit('frame', 0.016);
+    current = pad([0.5, -1, 0, 0], [0]);
+    host.hooks.emit('frame', 0.016);
+    assert.equal(jumped, 1);
+    const move = host.hooks.applyFilters('input:move', { forward: 0, right: 0 });
+    assert.ok(move.forward > 0.85 && move.right > 0.4);
+  } finally {
+    if (original) Object.defineProperty(globalThis.navigator, 'getGamepads', original);
+    else delete globalThis.navigator.getGamepads;
+  }
+});

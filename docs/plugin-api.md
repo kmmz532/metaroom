@@ -140,6 +140,10 @@ setup(context) {
 | `chat:send` | 通知 | 送信する文字列 |
 | `chat:receive` | 書き換え | `{ name, text }`。`null` を返すと表示しない |
 | `player:speed` | 書き換え | 移動速度 |
+| `input:move` | 書き換え | `{ forward, right }`。アプリが毎フレーム求める移動の入力。gamepad・vr プラグインがスティックの量を足す |
+| `look:rotate` | 通知 | `{ dx, dy }`（ラジアン）。視点を回す量。アプリが受けてカメラを回す |
+| `gamepad:connect` | 通知 | `{ connected, pad }`。コントローラーをつないだとき・外したとき |
+| `vr:change` | 通知 | `{ active }`。VR に入ったとき・出たとき |
 | `menu:items` | 書き換え | アクションメニューの項目の配列 |
 | `player:sit` | 判定 | 座る場所 |
 | `object:move` | 判定 | 動かす物の `id` |
@@ -157,6 +161,14 @@ setup(context) {
 | `dialog:open` | 判定 | ダイアログの種類。`false` を返すと開かない |
 | `dialog:open` | 通知 | ダイアログの種類 |
 | `dialog:close` | 通知 | ダイアログの種類 |
+
+## gamepad・vr プラグイン
+
+`gamepad` はゲームコントローラー、`vr` は WebXR の VR に対応する。どちらもボタンを押すと、`command` レジストリに登録した同じ名前の操作を呼ぶ。アプリは次を行う。
+
+- 押したときに実行する操作を `command` に登録する（`jump`・`action`・`menu`・`back`・`crouch`・`settings` など）。
+- 毎フレーム `applyFilters('input:move', { forward, right })` で移動量を求め、`look:rotate` を受けてカメラを回す。
+- `vr` を利用する場合は、描画ループを `renderer.setAnimationLoop` で回し、`isPresenting()` の間はカメラの制御を止める。
 
 ## コアの部品
 
