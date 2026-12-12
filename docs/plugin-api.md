@@ -81,7 +81,7 @@ host.hooks.emit('frame', dt, camera);
 
 | type | 登録するもの |
 |---|---|
-| `object-type` | 物の種類（`{ create(params, def), traits? }`）。`create` は three.js のオブジェクトを返す。`traits` はその種類に既定で付ける性質 |
+| `object-type` | 物の種類（`{ create(params, def), traits? }`）。`create` は three.js のオブジェクトを返す。`traits` はその種類に既定で付ける性質 コアは見た目のない目印 `marker` を用意する（位置と性質だけを持つ物に使う） |
 | `object-trait` | 性質の処理（`{ apply({ id, def, value, object, objects, label }) }`）。取り消す関数を返してもよい |
 | `object` | 置いた物（`{ type, position, rotation, params?, label?, <性質>: 値 }`）。`position` は `[x, z]` か `[x, y, z]`、`rotation` は度 |
 | `room` | 部屋（`defineRoom({ id, requires, objects })`）。`loadRoom(room)` で物を置く |

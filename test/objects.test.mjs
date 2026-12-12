@@ -67,3 +67,13 @@ test('プラグインが性質を追加でき、部屋から物を置ける', ()
   assert.deepEqual(objects.ids(), []);
   assert.throws(() => objects.loadRoom(defineRoom({ id: 'x', requires: ['none'] })));
 });
+
+test('marker は見た目のない目印として置ける', async () => {
+  const THREE = await import('three');
+  const { createPluginHost } = await import('../src/plugins.js');
+  const { createObjects } = await import('../src/world/objects.js');
+  const host = createPluginHost();
+  const objects = createObjects(host, { parent: new THREE.Group() });
+  objects.place('spot', { type: 'marker', position: [1, 2] });
+  assert.equal(objects.get('spot').position.z, 2);
+});

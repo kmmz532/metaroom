@@ -143,6 +143,9 @@ export function createObjects(host, { parent }) {
   };
   for (const name of CORE_TRAITS)
     if (!registries.of('object-trait').has(name)) registries.register('object-trait', name, coreTraits[name]);
+  // 見た目のない目印。調べる場所など、位置と性質だけを持つ物に使う
+  if (!registries.of('object-type').has('marker'))
+    registries.register('object-type', 'marker', { create: () => new THREE.Group() });
 
   // 部屋の物を置く。部屋を登録し、物を object に登録する。取り消す関数を返す
   function loadRoom(room) {
