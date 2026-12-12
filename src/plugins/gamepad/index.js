@@ -9,13 +9,10 @@
 //   canMove(): 省略可。スティックで移動・視点操作をしてよいか
 //   settings: 設定画面に「コントローラー」の節を追加するか（既定 true）。割り当ては gamepad-bindings に保存する
 //   order: その節の並び順
+// 文言は metaroom/plugins/gamepad/lang/index.js の lang をアプリが登録する（Node のテストで JSON を読まないよう分けている）
 // 操作の名前は keybind レジストリの label、なければ lang の gamepad.action.<操作> を使う
 import { createGamepadInput, DEFAULT_GAMEPAD_BINDINGS, GAMEPAD_BUTTONS } from '../../input/gamepad.js';
 import { loadPref, savePref } from '../../prefs.js';
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
-
-export const lang = { ja_jp, en_us };
 const BUTTON_LABELS = {
   a: 'A',
   b: 'B',
