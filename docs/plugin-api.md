@@ -193,6 +193,9 @@ setup(context) {
 | `commands` | `false` のとき、操作（`command`・`keybind`）を登録しない |
 | `settings` | `false` のとき、設定画面に「表示」「アバター」を加えない |
 | `avatar`・`movement`・`sitting`・`view`・`look`・`keyboard`・`photo`・`faceTracking` | 各部品のオプションの上書き |
+| `view` | 上記に加え、`hideAvatar()`（アバターを隠す間は `true`）・`override(dt)`（`true` を返すとカメラを置かない）・`showArms()`（`false` の間は1人称の腕を重ねない） |
+| `pose` | `footstep(run, side)`（足音）・`context()`（姿勢の計算に加える状態）・`apply(...)`（姿勢を当てる処理の置き換え）・`lookAt()`（首を向ける位置。`null` ならカメラの方） |
+| `showArms` | 1人称の腕の表示の既定（既定は `true`） |
 
 登録する操作は `forward`・`backward`・`left`・`right`・`sprint`・`sneak`・`jump`・`sit`・`prone`・`cycleView`・`firstView`・`secondView`・`thirdView`・`photo`・`brow` である。同じ ID がすでに登録されていれば、そちらを優先する。
 
@@ -201,8 +204,13 @@ setup(context) {
 | 関数 | 内容 |
 |---|---|
 | `update(dt)` | 移動・ポーズ・カメラ・描画を行い、`true` を返す。`app.start((dt) => player.update(dt))` で使用する |
+| `updateFirstPersonPose(dt)` | 1人称で腕を振るときの腕の向きを、カメラを置いた後に決める |
+| `updateBrows()` | 透け眉の表示を更新する |
+| `playEmote(id, def, params)`・`startSwing()` | エモートや動作（腕を振る `swing`・拾う `pickup`・調べる `inspect`）を始める |
+| `resolveEmote(id, params)`・`isSharedEmote(id)`・`applyPose(...)` | 相手のアバターの `AvatarController` に渡す |
+| `sharedLook()` | マルチプレイで送る顔の向き `{ yaw, pitch }` |
 | `step(dt, move)` | 移動と座る動作だけを進め、歩いているかどうかを返す |
-| `updatePose(dt, moving)` | アバターのポーズを更新する |
+| `updatePose(dt, moving)` | アバターのポーズ・首の向き・表情を更新する（`AvatarController`） |
 | `updateCamera(dt, { focus })` | 目の高さからカメラを置く |
 | `render(camera)` | 描画する。1人称で腕を表示する設定のときは腕を重ねる |
 | `readMove()` | 移動の入力 `{ forward, right }` を返す。フィルター `input:move` を通す |

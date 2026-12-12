@@ -18,9 +18,12 @@ import { createAvatarLoader } from '../avatar/avatar-loader.js';
 import { updateBrowOverlays } from '../avatar/brow-overlay.js';
 import { createFaceTracking } from '../avatar/face-tracking.js';
 import { createFirstPersonArms } from '../avatar/first-person.js';
+import { AVATAR_ACTION_IDS, createAvatarActions } from '../avatar/actions.js';
+import { AvatarController } from '../avatar/avatar-controller.js';
 import {
   advanceEmote,
   applyBodyPose,
+  applyEmoteAim,
   clampHeadLook,
   createEmoteState,
   createGait,
@@ -28,7 +31,7 @@ import {
   headLookToward,
   keepAboveFloor,
   setTrackedHands,
-  updateAvatarHeadLook
+  startEmote
 } from '../avatar/pose.js';
 import { createKeyboardInput } from '../input/keyboard.js';
 import { createLookInput, createTouchUi } from '../input/look.js';
@@ -89,7 +92,10 @@ export function createPlayer(
     look: lookOptions = {},
     keyboard: keyboardOptions = {},
     photo: photoOptions = {},
-    faceTracking: faceTrackingOptions = {}
+    faceTracking: faceTrackingOptions = {},
+    pose: poseOptions = {},
+    // 1人称の腕の表示の既定
+    showArms = true
   } = {}
 ) {
   const { t, scene, camera, renderer, host, hooks, showToast, dialog, controls } = app;
@@ -139,24 +145,118 @@ export function createPlayer(
   // 透け眉（前髪越しに眉毛を見せる）と、1人称の腕の表示
   const display = {
     brow: loadPref(pref('brow-overlay'), false),
-    arms: loadPref(pref('first-person-hands'), true)
+    arms: loadPref(pref('first-person-hands'), showArms),
+    // 2人称・3人称で、顔をカメラの方へ向ける
+    headLook: loadPref(pref('head-look'), true)
   };
   function toggleBrowOverlay() {
     savePref(pref('brow-overlay'), (display.brow = !display.brow));
     showToast(t(display.brow ? 'metaroom.player.brow.on' : 'metaroom.player.brow.off'));
+  }
+  function toggleHeadLook() {
+    savePref(pref('head-look'), (display.headLook = !display.headLook));
+    showToast(t(display.headLook ? 'metaroom.player.headLook.on' : 'metaroom.player.headLook.off'));
   }
   function setArms(on) {
     savePref(pref('first-person-hands'), (display.arms = on));
   }
   const renderArms = createFirstPersonArms(avatar);
 
-  // ---- アバターの動き ----
+  // ---- アバターの動き（歩行・エモート・動作・首の向き・手の追跡） ----
+  // 片足が着くたびに pose.footstep(run, side) を呼ぶ（足音）
+  const gait = createGait({ onStep: (run, side) => poseOptions.footstep?.(run, side) });
   const emote = createEmoteState();
-  const gait = createGait();
   const headLook = { yaw: 0, pitch: 0 };
   const trackedHands = createTrackedHands();
   const tracked = { head: null };
   const shownHands = [];
+  const rig = () => avatar.bones || (avatar.vrm ? null : avatar.defaultParts);
+  const actions = createAvatarActions({
+    camera,
+    actor: group,
+    rig,
+    height: () => avatar.height,
+    firstPerson,
+    prone: () => movement.state.proneBlend
+  });
+  const emotes = () => (host.registries.has('emote') ? host.registries.of('emote') : null);
+  // エモート・動作の定義（相手のアバターにも使う）
+  function resolveEmote(id, params) {
+    if (typeof id !== 'string') return null;
+    return actions.resolve(id, params) ?? emotes()?.get(id) ?? null;
+  }
+  const isSharedEmote = (id) => AVATAR_ACTION_IDS.includes(id) || Boolean(emotes()?.has(id));
+  function playEmote(id, def = resolveEmote(id), params = null) {
+    startEmote(emote, id, def, params);
+  }
+  // 腕を振る。2人称・3人称では顔の向いている方へ振る
+  function startSwing() {
+    if (emote.id === 'pickup' || emote.id === 'swing') return;
+    const face = !firstPerson() && avatar.bones?.head ? headLook : null;
+    actions.swingFacing.yaw = face?.yaw ?? 0;
+    actions.swingFacing.pitch = face?.pitch ?? 0;
+    playEmote('swing', actions.swing, { facing: [actions.swingFacing.yaw, actions.swingFacing.pitch] });
+  }
+  const isFirstPersonSwing = () => firstPerson() && emote.id === 'swing';
+  // 姿勢の計算に渡す状態。pose.context() の値を加える（家具を持つ姿勢など）
+  function poseContext() {
+    return {
+      root: avatar.root,
+      actor: group,
+      rig: rig(),
+      emote,
+      crouch: movement.state.crouchBlend,
+      deep: movement.state.deepCrouchBlend,
+      prone: movement.state.proneBlend,
+      tuck: movement.jumpTuck(),
+      floor: !!sitState.seat?.floor,
+      hipY: hipY(),
+      height: avatar.height,
+      hands: trackedHands,
+      local: true,
+      firstPersonSwing: isFirstPersonSwing(),
+      ...poseOptions.context?.()
+    };
+  }
+  // 姿勢を当てる。pose.apply で置き換えられる（相手のアバターにも使う）
+  function applyPose(phase, walk, run, sprint, sit, dt, context = poseContext()) {
+    if (context.local) shownHands.length = 0;
+    const apply = poseOptions.apply ?? applyBodyPose;
+    apply(phase, walk, run, sprint, sit, dt, { ...context, shownHands: context.local ? shownHands : null });
+  }
+  // 首の向き。1人称・伏せているときは動かさない。pose.lookAt() が位置を返せばそこを見る（調べている物など）。
+  // なければ Webカメラで追跡した向きか、カメラの方を見る。全力で走るほど前を向く
+  function lookTarget() {
+    const bones = avatar.bones;
+    if (!bones?.head) return { yaw: 0, pitch: 0 };
+    const still = firstPerson() || movement.state.proneBlend > 0;
+    const point = poseOptions.lookAt?.() ?? null;
+    const target = still ? null : point ? point : display.headLook && !emote.id ? camera.position : null;
+    let look = { yaw: 0, pitch: 0 };
+    if (tracked.head && !firstPerson() && movement.state.proneBlend <= 0 && !point && !emote.id)
+      look = clampHeadLook(tracked.head.yaw, tracked.head.pitch);
+    else if (emote.id === 'swing' && !firstPerson()) look = { ...actions.swingFacing };
+    else if (target) look = headLookToward(bones, group, target);
+    const focus = emote.id === 'swing' ? 1 : 1 - gait.state.sprint * gait.state.walk;
+    return { yaw: look.yaw * focus, pitch: look.pitch * focus };
+  }
+  // マルチプレイで送る顔の向き。1人称では自分の頭を動かさないため、視線（カメラの向き）から求める
+  function sharedLook() {
+    if (!firstPerson()) return { yaw: headLook.yaw, pitch: headLook.pitch };
+    if (!avatar.bones?.head || movement.state.proneBlend > 0) return { yaw: 0, pitch: 0 };
+    const wrap = (a) => THREE.MathUtils.euclideanModulo(a + Math.PI, Math.PI * 2) - Math.PI;
+    const yaw = tracked.head ? tracked.head.yaw : display.headLook ? wrap(view.state.yaw - group.rotation.y) : 0;
+    const pitch = tracked.head ? tracked.head.pitch : display.headLook ? view.state.pitch : 0;
+    return clampHeadLook(yaw, pitch);
+  }
+  // 自分のアバターの毎フレームの更新（姿勢・首の向き・表情）は AvatarController が行う
+  const controller = new AvatarController({
+    resolveEmote,
+    applyPose,
+    local: { context: poseContext, lookTarget, look: headLook }
+  });
+  // 伏せたときに体が床に埋まらないよう持ち上げた量（m）
+  let floorLift = 0;
 
   // ---- 移動・座る ----
   const sitState = createSitState();
@@ -306,6 +406,12 @@ export function createPlayer(
         },
         {
           type: 'toggle',
+          label: t('metaroom.player.settings.headLook'),
+          value: () => display.headLook,
+          set: toggleHeadLook
+        },
+        {
+          type: 'toggle',
           label: t('metaroom.player.settings.brow'),
           value: () => display.brow,
           set: toggleBrowOverlay
@@ -337,41 +443,42 @@ export function createPlayer(
     return hooks.applyFilters('input:move', { forward, right });
   }
 
+  // アバターの姿勢を更新する。moving は歩いているかどうか
+  let poseError = null;
   function updatePose(dt, moving) {
-    shownHands.length = 0;
     gait.blend(dt, moving, moving ? gait.state.speed : 0);
-    advanceEmote(emote, dt);
-    const rig = avatar.bones || (avatar.vrm ? null : avatar.defaultParts);
-    const context = {
-      root: avatar.root,
-      actor: group,
-      rig,
-      emote,
-      crouch: movement.state.crouchBlend,
-      deep: movement.state.deepCrouchBlend,
-      prone: movement.state.proneBlend,
-      tuck: movement.jumpTuck(),
-      hipY: rig?.hipY ?? 0.8,
-      height: avatar.height,
-      floor: !!sitState.seat?.floor,
-      hands: trackedHands,
-      hideTrackedHands: firstPerson(),
-      shownHands,
-      local: true
-    };
-    if (rig) {
-      applyBodyPose(gait.state.cycle, gait.state.walk, gait.state.run, gait.state.sprint, sitState.blend, dt, context);
-      // 首はカメラの方へ向ける。Webカメラで追跡しているときはその向き（1人称・エモート中・伏せているときは正面）
-      const still = firstPerson() || emote.id || movement.state.proneBlend > 0;
-      const target = still
-        ? { yaw: 0, pitch: 0 }
-        : tracked.head
-          ? clampHeadLook(tracked.head.yaw, tracked.head.pitch)
-          : headLookToward(rig, group, camera.position);
-      updateAvatarHeadLook(headLook, target, dt, context);
+    if (emote.id) {
+      // face を持つ動作は、その位置の方へ体を向ける（座っているとき・伏せているとき・歩いているときは向かない）
+      const face = emote.def.face;
+      if (face && !sitState.active && movement.state.proneBlend === 0 && gait.state.walk < 0.1) {
+        const yaw = Math.atan2(face.x - group.position.x, face.z - group.position.z);
+        const diff = THREE.MathUtils.euclideanModulo(yaw - group.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+        group.rotation.y += diff * Math.min(1, dt * 10);
+      }
+      advanceEmote(emote, dt);
     }
-    avatar.vrm?.update(dt);
-    if (movement.state.proneBlend > 0 && avatar.root) keepAboveFloor(avatar.root, group);
+    const { walk, run, sprint, cycle } = gait.state;
+    try {
+      controller.update(dt, { pose: [sitState.blend, 0, 0, 0, walk, run, sprint, cycle] });
+      if (avatar.vrm && !isFirstPersonSwing()) avatar.vrm.update(dt);
+      floorLift = movement.state.proneBlend && avatar.root ? keepAboveFloor(avatar.root, group) : 0;
+      poseError = null;
+    } catch (error) {
+      const message = String(error?.message || error);
+      if (poseError !== message) console.error('Local avatar update failed', error);
+      poseError = message;
+    }
+  }
+  // 1人称で腕を振るときは、カメラを置いた後に腕の向きを決める
+  function updateFirstPersonPose(dt) {
+    if (!isFirstPersonSwing() || poseError) return;
+    try {
+      const bones = rig();
+      if (bones) applyEmoteAim(bones, emote, group, false, shownHands);
+      avatar.vrm?.update(dt);
+    } catch (error) {
+      console.error('First person avatar update failed', error);
+    }
   }
 
   const defaultClamp = (pos) => {
@@ -382,12 +489,15 @@ export function createPlayer(
   };
   const eye = new THREE.Vector3();
   // 目の高さ（しゃがむ・伏せると下がる）から、視点ごとにカメラを置く。
-  // 写真モードでは、ジャンプ・スニークのキーでカメラを上下に動かす（床から天井の手前まで）
-  function updateCamera(dt, { focus = viewOptions.focus?.() ?? null } = {}) {
-    if (avatar.root) avatar.root.visible = !firstPerson();
+  // 写真モードでは、ジャンプ・スニークのキーでカメラを上下に動かす（床から天井の手前まで）。
+  // view.hideAvatar() が true の間はアバターを隠し、view.override(dt) が true を返せばカメラを置かない
+  function updateCamera(dt) {
+    if (avatar.root) avatar.root.visible = !firstPerson() && !viewOptions.hideAvatar?.();
+    const crouchDrop = avatar.root ? Math.min(0, avatar.root.position.y - floorLift) : 0;
     const prone = THREE.MathUtils.smoothstep(movement.state.proneBlend, 0, 1);
-    const crouchDrop = avatar.root ? Math.min(0, avatar.root.position.y) : 0;
-    const eyeY = THREE.MathUtils.lerp(avatar.height * 0.9 + crouchDrop, 0.26, prone);
+    const eyeY = THREE.MathUtils.lerp(avatar.height * 0.9 + crouchDrop, 0.26, prone) + floorLift;
+    // 1人称で伏せるときは、目を頭の位置（腰より前）へ送る
+    const headForward = firstPerson() ? (avatar.height * 0.9 - hipY()) * prone : 0;
     if (photo.state.active) {
       const base = group.position.y + eyeY;
       const top = Number.isFinite(ceiling) ? ceiling - 0.2 : base + 2;
@@ -399,29 +509,35 @@ export function createPlayer(
       );
     }
     eye.set(
-      group.position.x + photo.state.shift.x,
+      group.position.x + photo.state.shift.x + Math.sin(group.rotation.y) * headForward,
       group.position.y + eyeY + photo.state.lift,
-      group.position.z + photo.state.shift.z
+      group.position.z + photo.state.shift.z + Math.cos(group.rotation.y) * headForward
     );
+    if (viewOptions.override?.(dt)) return;
+    // 1人称で拾う物などを見る動作の間は、視線をそちらへ寄せる
+    const target = firstPerson() && !photo.state.active && emote.def?.viewTarget?.();
+    view.update({
+      head: eye,
+      baseY: group.position.y + photo.state.lift,
+      height: avatar.height,
+      focus: target ? { target, weight: emote.blend * (emote.def.viewWeight?.(emote.t) ?? 1) } : null,
+      clamp: clampCamera ?? defaultClamp
+    });
+  }
+  function updateBrows() {
     updateBrowOverlays(avatar.browOverlays, {
       camera,
       actor: group,
       enabled: display.brow,
       firstPerson: firstPerson()
     });
-    view.update({
-      head: eye,
-      baseY: group.position.y + photo.state.lift,
-      height: avatar.height,
-      focus,
-      clamp: clampCamera ?? defaultClamp
-    });
   }
 
-  // 1人称で腕を表示するときは、腕だけを重ねて描画する
+  // 1人称で腕を表示するときは、腕だけを重ねて描画する（view.showArms() が false の間は重ねない）
   function render(renderCamera = camera) {
     const draw = () => renderer.render(scene, renderCamera);
-    if (firstPerson() && display.arms && renderCamera === camera) return renderArms(draw, shownHands);
+    const arms = firstPerson() && display.arms && renderCamera === camera && viewOptions.showArms?.() !== false;
+    if (arms) return renderArms(draw, shownHands);
     return draw();
   }
 
@@ -442,6 +558,8 @@ export function createPlayer(
     hooks.emit('player:update', dt, moving);
     updatePose(dt, moving);
     updateCamera(dt);
+    updateFirstPersonPose(dt);
+    updateBrows();
     render(camera);
     return true;
   }
@@ -466,14 +584,30 @@ export function createPlayer(
     trackedHands,
     shownHands,
     display,
+    actions,
+    controller,
     firstPerson,
     hipY,
+    floorLift: () => floorLift,
+    poseContext,
+    applyPose,
+    resolveEmote,
+    isSharedEmote,
+    playEmote,
+    startSwing,
+    isFirstPersonSwing,
+    lookTarget,
+    sharedLook,
+    trackedHead: () => tracked.head,
     toggleBrowOverlay,
+    toggleHeadLook,
     setArms,
     readMove,
     step,
     updatePose,
+    updateFirstPersonPose,
     updateCamera,
+    updateBrows,
     render,
     update
   };

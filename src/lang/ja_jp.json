@@ -101,5 +101,8 @@
   "metaroom.player.settings.webcam": "Webカメラ追跡",
   "metaroom.player.settings.webcamNote": "顔の向き・表情・手の位置をブラウザー内で処理します。映像は送信しません",
   "metaroom.player.brow.on": "透け眉: オン",
-  "metaroom.player.brow.off": "透け眉: オフ"
+  "metaroom.player.brow.off": "透け眉: オフ",
+  "metaroom.player.settings.headLook": "顔の向き連動",
+  "metaroom.player.headLook.on": "顔の向き連動: オン",
+  "metaroom.player.headLook.off": "顔の向き連動: オフ"
 }

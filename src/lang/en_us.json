@@ -101,5 +101,8 @@
   "metaroom.player.settings.webcam": "Webcam tracking",
   "metaroom.player.settings.webcamNote": "Head direction, expressions and hands are processed in the browser. Video is not sent.",
   "metaroom.player.brow.on": "Brows through hair: on",
-  "metaroom.player.brow.off": "Brows through hair: off"
+  "metaroom.player.brow.off": "Brows through hair: off",
+  "metaroom.player.settings.headLook": "Face the camera",
+  "metaroom.player.headLook.on": "Face the camera: on",
+  "metaroom.player.headLook.off": "Face the camera: off"
 }

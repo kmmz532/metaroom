@@ -134,7 +134,7 @@ const me = createPlayer(app, {
   },
   photo: { filePrefix: 'metaroom-sample' }
 });
-const { avatar, movement, sitState, sitting, photo, look, keyboard, bindings, gait, emote, headLook } = me;
+const { avatar, movement, sitState, sitting, photo, look, keyboard, bindings, gait, emote } = me;
 const player = me.group;
 const viewCamera = me.view;
 avatarName.textContent = avatar.name;
@@ -171,7 +171,6 @@ host.registries.register('interactable', 'sign', {
 host.use(chat({ t, toolbar: document.querySelector('.toolbar') }));
 const chatUi = host.plugins.get('chat');
 // ---- マルチプレイ（multiplayer プラグイン。パネルとボタンはプラグインが作る） ----
-const resolveEmote = (id) => (typeof id === 'string' ? emoteRegistry.get(id) : null);
 host.use(
   multiplayer({
     scene,
@@ -182,7 +181,7 @@ host.use(
     nameStorageKey: 'metaroom-sample:player-name',
     sharePreferenceKey: 'metaroom-sample:avatar-sharing:v1',
     toolbar: document.querySelector('.toolbar'),
-    isSharedEmote: (id) => emoteRegistry.has(id),
+    isSharedEmote: me.isSharedEmote,
     createController: (ref) =>
       new AvatarController({
         root: ref.root,
@@ -190,7 +189,8 @@ host.use(
         rig: ref.rig,
         height: ref.height,
         humanoid: ref.humanoid,
-        resolveEmote
+        resolveEmote: me.resolveEmote,
+        applyPose: me.applyPose
       }),
     chat: { show: chatUi.overlay.show, bubble: chatUi.bubbles.show, removeBubble: chatUi.bubbles.remove },
     // 自分の姿勢（[sit, crouch, deep, prone, walk, run, sprint, phase]）と動作
@@ -211,7 +211,7 @@ host.use(
         t: emote.id ? emote.t : 0,
         blend: emote.id ? 1 : 0,
         params: emote.params,
-        look: [headLook.yaw, headLook.pitch],
+        look: Object.values(me.sharedLook()),
         floor: !!sitState.seat?.floor,
         tuck: movement.jumpTuck()
       }
