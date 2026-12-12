@@ -1,0 +1,8 @@
+{
+  "gamepad.settings": "Controller",
+  "gamepad.reset": "Reset to defaults",
+  "gamepad.resetButton": "Reset",
+  "gamepad.action.action": "Action",
+  "gamepad.action.back": "Back",
+  "gamepad.action.settings": "Settings"
+}

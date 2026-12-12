@@ -64,7 +64,7 @@ export function buildSettingRow(item, refreshers) {
 }
 
 // 設定画面。左のサイドバーで節を選び、右に内容を出す。
-// sections() は開くたびに呼ぶ。節は { id, label, icon?, items? | build?(context) }。
+// sections() は開くたびに呼ぶ。節は { id, label, icon?, items?（配列か、開くたびに呼ぶ関数） | build?(context) }。
 export function createSettings({
   sections,
   openDialog,
@@ -90,7 +90,8 @@ export function createSettings({
       let content;
       if (section.items) {
         content = document.createDocumentFragment();
-        for (const item of section.items) content.append(buildSettingRow(item, refreshers));
+        for (const item of typeof section.items === 'function' ? section.items() : section.items)
+          content.append(buildSettingRow(item, refreshers));
       } else {
         content = section.build({ refreshers, onDialogClose });
       }

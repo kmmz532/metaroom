@@ -52,3 +52,11 @@ test('プラグインはボタンで command を呼び、スティックを移�
     else delete globalThis.navigator.getGamepads;
   }
 });
+
+test('保存した割り当ては使えるボタン名だけを残す', async () => {
+  const { loadGamepadBindings } = await import('../src/plugins/gamepad/index.js');
+  assert.deepEqual(loadGamepadBindings({ jump: 'a', menu: 'y' }, { jump: 'b', menu: 'nope', other: 'x' }), {
+    jump: 'b',
+    menu: 'y'
+  });
+});
