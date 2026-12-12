@@ -1,0 +1,16 @@
+{
+  "paint.saveFailed": "絵の保存に失敗しました",
+  "paint.canvas": "描画領域",
+  "paint.color": "ペンの色",
+  "paint.size": "ペンの太さ",
+  "paint.thin": "細",
+  "paint.medium": "中",
+  "paint.thick": "太",
+  "paint.extraThick": "極太",
+  "paint.eraser": "消しゴム",
+  "paint.pen": "ペンに戻す",
+  "paint.undo": "元に戻す",
+  "paint.clear": "全消去",
+  "paint.reset": "初期状態",
+  "paint.title": "お絵描き"
+}

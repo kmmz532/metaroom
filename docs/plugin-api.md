@@ -122,7 +122,6 @@ setup(context) {
 | `menu:items` | 書き換え | アクションメニューの項目の配列 |
 | `player:sit` | 判定 | 座る場所 |
 | `object:move` | 判定 | 動かす物の `id` |
-| `pc-build:start` | 判定 | 取り付けるパーツの `id`。電源の操作なら `null` |
 | `action:find` | 判定 | なし。`false` を返すと操作を選ばない |
 | `action:select` | 書き換え | 選んだ操作と、候補（`[登録, 操作]`）の一覧。`null` を返すと操作を出さない |
 | `dialog:open` | 判定 | ダイアログの種類。`false` を返すと開かない |

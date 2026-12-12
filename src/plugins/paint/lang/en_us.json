@@ -1,0 +1,16 @@
+{
+  "paint.saveFailed": "Failed to save the drawing",
+  "paint.canvas": "Drawing area",
+  "paint.color": "Pen color",
+  "paint.size": "Pen size",
+  "paint.thin": "Thin",
+  "paint.medium": "Medium",
+  "paint.thick": "Thick",
+  "paint.extraThick": "Extra thick",
+  "paint.eraser": "Eraser",
+  "paint.pen": "Back to pen",
+  "paint.undo": "Undo",
+  "paint.clear": "Clear",
+  "paint.reset": "Reset",
+  "paint.title": "Paint"
+}

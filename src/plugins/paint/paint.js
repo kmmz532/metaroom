@@ -1,54 +1,67 @@
-// ホワイトボードのプラグイン。板の絵（canvas のテクスチャ）を描画用のダイアログで編集し、ブラウザーに保存する。
-// 描いた内容は readWhiteboard（PNG の data URL）と applyWhiteboard で、マルチプレイの共有状態として読み書きする。
-//   texture: 板に貼る CanvasTexture / storageKey: localStorage のキー
+// 絵を描くプラグイン。任意の物に貼った canvas のテクスチャを、描画用のダイアログで編集し、ブラウザーに保存する。
+// 描いた内容は read（PNG の data URL）と apply で、マルチプレイの共有状態として読み書きする。
+//   texture: 物に貼る CanvasTexture / storageKey: localStorage のキー（省略すると保存しない）
+//   title: ダイアログの見出し。文字列か、文字列を返す関数（省略すると paint.title）/ dialogId: ダイアログの種類（既定は paint）
+//   background: 消しゴムと全消去の色
 //   openDialog(id, title, body) / onDialogClose(fn) / showToast(text) / t(key)
 const createElement = (tag, className = '', props = {}) =>
   Object.assign(document.createElement(tag), { className, ...props });
 
-export function createWhiteboard({ texture: whiteboardTex, storageKey, openDialog, onDialogClose, showToast, t: tr }) {
+export function createPaint({
+  texture,
+  storageKey,
+  title,
+  dialogId = 'paint',
+  background = '#f8fafc',
+  openDialog,
+  onDialogClose,
+  showToast,
+  t: tr
+}) {
   const remoteListeners = new Set();
-  const whiteboardCanvas = whiteboardTex.image;
-  const whiteboardCtx = whiteboardCanvas.getContext('2d');
-  const whiteboardDefault = whiteboardCtx.getImageData(0, 0, whiteboardCanvas.width, whiteboardCanvas.height);
-  let whiteboardRevision = 0;
-  let whiteboardSnapshot = whiteboardCanvas.toDataURL('image/png');
-  const readWhiteboard = () => whiteboardSnapshot;
-  function applyWhiteboard(value) {
-    whiteboardSnapshot = value;
-    const revision = ++whiteboardRevision;
+  const board = texture.image;
+  const boardCtx = board.getContext('2d');
+  const initial = boardCtx.getImageData(0, 0, board.width, board.height);
+  let revision = 0;
+  let snapshot = board.toDataURL('image/png');
+  const read = () => snapshot;
+  function apply(value) {
+    snapshot = value;
+    const revision = ++revision;
     const img = new Image();
     img.onload = () => {
-      if (revision !== whiteboardRevision) return;
-      if (img.width !== whiteboardCanvas.width || img.height !== whiteboardCanvas.height) return;
-      whiteboardCtx.drawImage(img, 0, 0);
-      whiteboardTex.needsUpdate = true;
+      if (revision !== revision) return;
+      if (img.width !== board.width || img.height !== board.height) return;
+      boardCtx.drawImage(img, 0, 0);
+      texture.needsUpdate = true;
       remoteListeners.forEach((fn) => fn());
     };
     img.src = value;
   }
   try {
-    const saved = localStorage.getItem(storageKey);
+    const saved = storageKey && localStorage.getItem(storageKey);
     if (saved) {
       const img = new Image();
       img.onload = () => {
-        if (whiteboardRevision !== 0) return;
-        whiteboardCtx.drawImage(img, 0, 0, whiteboardCanvas.width, whiteboardCanvas.height);
-        whiteboardTex.needsUpdate = true;
-        whiteboardSnapshot = whiteboardCanvas.toDataURL('image/png');
+        if (revision !== 0) return;
+        boardCtx.drawImage(img, 0, 0, board.width, board.height);
+        texture.needsUpdate = true;
+        snapshot = board.toDataURL('image/png');
       };
       img.src = saved;
     }
   } catch {}
-  function saveWhiteboard() {
-    whiteboardTex.needsUpdate = true;
-    whiteboardSnapshot = whiteboardCanvas.toDataURL('image/png');
+  function save() {
+    texture.needsUpdate = true;
+    snapshot = board.toDataURL('image/png');
+    if (!storageKey) return;
     try {
-      localStorage.setItem(storageKey, whiteboardSnapshot);
+      localStorage.setItem(storageKey, snapshot);
     } catch {
-      showToast(tr('whiteboard.saveFailed'));
+      showToast(tr('paint.saveFailed'));
     }
   }
-  function openWhiteboard() {
+  function open() {
     const panel = createElement('div', '');
     const toolbar = createElement('div', '');
     Object.assign(toolbar.style, {
@@ -59,8 +72,8 @@ export function createWhiteboard({ texture: whiteboardTex, storageKey, openDialo
       marginBottom: '8px'
     });
     const canvas = document.createElement('canvas');
-    canvas.width = whiteboardCanvas.width;
-    canvas.height = whiteboardCanvas.height;
+    canvas.width = board.width;
+    canvas.height = board.height;
     Object.assign(canvas.style, {
       display: 'block',
       width: 'auto',
@@ -68,30 +81,30 @@ export function createWhiteboard({ texture: whiteboardTex, storageKey, openDialo
       maxWidth: '100%',
       maxHeight: '48dvh',
       margin: 'auto',
-      background: '#f8fafc',
+      background,
       touchAction: 'none',
       cursor: 'crosshair',
       border: '1px solid #94a3b8'
     });
-    canvas.setAttribute('aria-label', tr('whiteboard.canvas'));
+    canvas.setAttribute('aria-label', tr('paint.canvas'));
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(whiteboardCanvas, 0, 0);
+    ctx.drawImage(board, 0, 0);
     const sync = () => {
-      whiteboardRevision++;
-      whiteboardCtx.drawImage(canvas, 0, 0);
-      whiteboardTex.needsUpdate = true;
+      revision++;
+      boardCtx.drawImage(canvas, 0, 0);
+      texture.needsUpdate = true;
     };
     const color = document.createElement('input');
     color.type = 'color';
     color.value = '#1e293b';
-    color.setAttribute('aria-label', tr('whiteboard.color'));
+    color.setAttribute('aria-label', tr('paint.color'));
     const size = document.createElement('select');
-    size.setAttribute('aria-label', tr('whiteboard.size'));
+    size.setAttribute('aria-label', tr('paint.size'));
     for (const [value, label] of [
-      [2, tr('whiteboard.thin')],
-      [4, tr('whiteboard.medium')],
-      [8, tr('whiteboard.thick')],
-      [16, tr('whiteboard.extraThick')]
+      [2, tr('paint.thin')],
+      [4, tr('paint.medium')],
+      [8, tr('paint.thick')],
+      [16, tr('paint.extraThick')]
     ]) {
       size.add(new Option(label, value));
     }
@@ -102,14 +115,14 @@ export function createWhiteboard({ texture: whiteboardTex, storageKey, openDialo
       b.addEventListener('click', fn);
       return b;
     };
-    const eraser = button(tr('whiteboard.eraser'), () => {
+    const eraser = button(tr('paint.eraser'), () => {
       erasing = !erasing;
-      eraser.textContent = erasing ? tr('whiteboard.pen') : tr('whiteboard.eraser');
+      eraser.textContent = erasing ? tr('paint.pen') : tr('paint.eraser');
       eraser.setAttribute('aria-pressed', String(erasing));
     });
     color.addEventListener('input', () => {
       erasing = false;
-      eraser.textContent = tr('whiteboard.eraser');
+      eraser.textContent = tr('paint.eraser');
       eraser.setAttribute('aria-pressed', 'false');
     });
     const undo = [];
@@ -119,27 +132,27 @@ export function createWhiteboard({ texture: whiteboardTex, storageKey, openDialo
     };
     const commit = () => {
       sync();
-      saveWhiteboard();
+      save();
     };
     toolbar.append(
       color,
       size,
       eraser,
-      button(tr('whiteboard.undo'), () => {
+      button(tr('paint.undo'), () => {
         if (undo.length) {
           ctx.putImageData(undo.pop(), 0, 0);
           commit();
         }
       }),
-      button(tr('whiteboard.clear'), () => {
+      button(tr('paint.clear'), () => {
         remember();
-        ctx.fillStyle = '#f8fafc';
+        ctx.fillStyle = background;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         commit();
       }),
-      button(tr('whiteboard.reset'), () => {
+      button(tr('paint.reset'), () => {
         remember();
-        ctx.putImageData(whiteboardDefault, 0, 0);
+        ctx.putImageData(initial, 0, 0);
         commit();
       })
     );
@@ -153,7 +166,7 @@ export function createWhiteboard({ texture: whiteboardTex, storageKey, openDialo
       ];
     };
     const draw = (p) => {
-      ctx.strokeStyle = erasing ? '#f8fafc' : color.value;
+      ctx.strokeStyle = erasing ? background : color.value;
       ctx.lineWidth = erasing ? Math.max(12, Number(size.value)) : Number(size.value);
       ctx.lineCap = ctx.lineJoin = 'round';
       ctx.beginPath();
@@ -179,19 +192,19 @@ export function createWhiteboard({ texture: whiteboardTex, storageKey, openDialo
       if (e.pointerId !== pointer) return;
       pointer = null;
       last = null;
-      saveWhiteboard();
+      save();
     };
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, finish);
     const refresh = () => {
       if (pointer === null) {
-        ctx.drawImage(whiteboardCanvas, 0, 0);
+        ctx.drawImage(board, 0, 0);
         undo.length = 0;
       }
     };
     panel.append(toolbar, canvas);
-    if (!openDialog('whiteboard', tr('whiteboard.title'), panel)) return;
+    if (!openDialog(dialogId, (typeof title === 'function' ? title() : title) ?? tr('paint.title'), panel)) return;
     remoteListeners.add(refresh);
     onDialogClose(() => remoteListeners.delete(refresh));
   }
-  return { readWhiteboard, applyWhiteboard, openWhiteboard };
+  return { read, apply, open };
 }

@@ -161,13 +161,12 @@ createMetaroom({ container, world, plugins: [objectMove({ objects }), monitor({ 
 | --- | --- |
 | `object-move` | 物を持ち運ぶ・数値で配置する |
 | `monitor` | ブラウザーのページや画面共有を表示するモニター |
-| `whiteboard` | 書き込めるホワイトボード |
+| `paint` | 物に貼った絵を描いて編集する（ホワイトボードなど） |
 | `photo` | 写真モード |
 | `face-tracking` | Webカメラによる顔と手の追跡 |
 | `chat` | チャットと吹き出し |
 | `emotes` | エモート（手を振るなど） |
 | `doors` | 開け閉めできるドアと、ドアを通って隣の部屋へ移る動き |
-| `pc-build` | 作業台でPCを組み立てる（部品の選択と、組み込みの動き） |
 
 プラグインは metaroom リポジトリの `src/plugins/` に置き、`metaroom/plugins/<名前>` で読み込めるようにする。ほかのプラグインに依存せず単独で使えるものは、利用が増えた時点で別パッケージ（`@metaroom/plugin-<名前>`）に分ける。
 
