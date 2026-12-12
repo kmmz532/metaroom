@@ -223,7 +223,7 @@ export function createPluginHost(services = {}) {
       actions: { add: track(host.actions.add) },
       colliders: { add: track(host.colliders.add) },
       blockers: { add: track(host.blockers.add) },
-      shared: { define: track(host.shared.define) },
+      shared: { define: track(host.shared.define), get: host.shared.get, keys: host.shared.keys },
       menu: { add: track(host.menu.add) },
       settings: { addSection: track(host.settings.add) }
     };

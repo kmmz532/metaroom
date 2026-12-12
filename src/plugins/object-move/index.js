@@ -21,7 +21,9 @@ export default function objectMove(options) {
           read: () => mover.read(id),
           apply: (v) => mover.apply(id, v),
           validate: (v) => mover.validate(id, v),
-          equal: sameList
+          equal: sameList,
+          // 動かしている参加者（ロックを持つ参加者）だけが書き換えられる
+          lock: true
         });
       return mover;
     }

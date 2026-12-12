@@ -29,7 +29,6 @@
           <span id="avatar-name-label"></span>
         </div>
         <div class="toolbar">
-          <button id="btn-room" class="btn" type="button"><i class="icon fa-solid fa-users" aria-hidden="true"></i><span data-t="sample.mp.title"></span></button>
           <button id="btn-settings" class="btn" type="button"><i class="icon fa-solid fa-gear" aria-hidden="true"></i><span data-t="sample.menu.settings"></span></button>
           <button id="btn-help" class="btn" type="button" data-t="sample.bar.help"></button>
         </div>
@@ -41,23 +40,6 @@
     </div>
     <div id="action-buttons"><button id="btn-action" class="hidden"></button></div>
     <div id="drop-overlay" class="hidden"><div data-t="sample.avatar.drop"></div></div>
-    <!-- マルチプレイのダイアログ -->
-    <dialog id="room" class="game-dialog" aria-labelledby="room-title">
-      <h2 id="room-title" data-t="sample.mp.title"></h2>
-      <div class="game-dialog-content multiplayer-form">
-        <p><span id="room-status"></span> / <span id="room-count"></span></p>
-        <div class="multiplayer-row">
-          <input id="room-code" maxlength="8" autocomplete="off" autocapitalize="characters" data-t-placeholder="sample.mp.code" />
-          <button class="btn" id="room-copy" type="button" data-t="sample.mp.copy"></button>
-        </div>
-        <div class="multiplayer-row">
-          <button class="btn btn-blue" id="room-create" type="button" data-t="sample.mp.create"></button>
-          <button class="btn" id="room-join" type="button" data-t="sample.mp.join"></button>
-          <button class="btn btn-slate" id="room-leave" type="button" data-t="sample.mp.leave"></button>
-        </div>
-      </div>
-      <form method="dialog" class="game-dialog-actions"><button class="btn" data-t="sample.mp.close"></button></form>
-    </dialog>
     <div id="view-bar" class="glass-panel">
       <button id="btn-action-menu" type="button"><span data-t="sample.menu.title"></span><span class="key-hint"> [R]</span></button>
       <button id="btn-photo" type="button"><span data-t="sample.bar.photo"></span><span class="key-hint"> [P]</span></button>

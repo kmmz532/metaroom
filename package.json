@@ -20,9 +20,11 @@
     "sample:build": "vite build --config sample/vite.config.js"
   },
   "peerDependencies": {
-    "three": "^0.168.0",
     "@metaroom/avatar": "*",
-    "@pixiv/three-vrm": "^3.1.5"
+    "@pixiv/three-vrm": "^3.1.5",
+    "three": "^0.168.0",
+    "@metaroom/p2p": "*",
+    "peerjs": "1.5.5"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
@@ -38,7 +40,8 @@
     "url": "git+https://github.com/kmmz532/metaroom.git"
   },
   "dependencies": {
-    "idb": "^8.0.0"
+    "idb": "^8.0.0",
+    "qrcode-generator": "^1.5.2"
   },
   "license": "MIT",
   "peerDependenciesMeta": {
@@ -46,6 +49,12 @@
       "optional": true
     },
     "@pixiv/three-vrm": {
+      "optional": true
+    },
+    "@metaroom/p2p": {
+      "optional": true
+    },
+    "peerjs": {
       "optional": true
     }
   }

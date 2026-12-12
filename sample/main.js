@@ -48,7 +48,8 @@ import {
 } from 'metaroom/avatar/pose.js';
 import chat, { lang as chatLang } from 'metaroom/plugins/chat';
 import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
-import { setupMultiplayer } from './multiplayer.js';
+import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
+import { AvatarController } from 'metaroom/avatar/avatar-controller.js';
 import { createLookInput, createTouchUi } from 'metaroom/input/look.js';
 import { updateBrowOverlays } from 'metaroom/avatar/brow-overlay.js';
 import { createRenderQuality } from 'metaroom/render-quality.js';
@@ -58,7 +59,7 @@ import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 // ---- 言語 ----
 const translator = createTranslator(localeFromLanguage(navigator.language, ['ja_jp', 'en_us']));
 const { t } = translator;
-for (const table of [coreLang, { ja_jp, en_us }, lampLang, chatLang, emoteLang])
+for (const table of [coreLang, { ja_jp, en_us }, lampLang, chatLang, emoteLang, multiplayerLang])
   for (const [name, entries] of Object.entries(table)) translator.add(name, entries);
 document.documentElement.lang = translator.locale === 'en_us' ? 'en' : 'ja';
 const helpText = document.getElementById('help');
@@ -234,50 +235,49 @@ function updateAvatarPose(dt, moving) {
 }
 const chatUi = host.plugins.get('chat');
 
-// ---- マルチプレイ ----
-const byId = (id) => document.getElementById(id);
-const roomDialog = byId('room');
-byId('btn-room').addEventListener('click', () => roomDialog.showModal());
-const updateMultiplayer = setupMultiplayer({
-  scene,
-  player,
-  host,
-  t,
-  showToast,
-  elements: {
-    code: byId('room-code'),
-    status: byId('room-status'),
-    count: byId('room-count'),
-    create: byId('room-create'),
-    join: byId('room-join'),
-    leave: byId('room-leave'),
-    copy: byId('room-copy')
-  },
-  chat: chatUi,
-  avatar,
-  resolveEmote: (id) => (typeof id === 'string' ? emoteRegistry.get(id) : null),
-  // AvatarController に渡す形の、自分の姿勢（[sit, crouch, deep, prone, walk, run, sprint, phase]）と動作
-  localPose: () => ({
-    pose: [
-      sitState.blend,
-      movement.state.crouchBlend,
-      movement.state.deepCrouchBlend,
-      movement.state.proneBlend,
-      gait.state.walk,
-      gait.state.run,
-      gait.state.sprint,
-      gait.state.cycle
-    ].map((v) => Math.round((v || 0) * 1000) / 1000),
-    action: {
-      id: emote.id,
-      t: emote.id ? emote.t : 0,
-      params: emote.params,
-      look: [headLook.yaw, headLook.pitch],
-      floor: !!sitState.seat?.floor,
-      tuck: movement.jumpTuck()
-    }
+// ---- マルチプレイ（multiplayer プラグイン。パネルとボタンはプラグインが作る） ----
+const resolveEmote = (id) => (typeof id === 'string' ? emoteRegistry.get(id) : null);
+host.use(
+  multiplayer({
+    scene,
+    camera,
+    player,
+    avatar,
+    idPrefix: 'metaroom-sample-',
+    nameStorageKey: 'metaroom-sample:player-name',
+    sharePreferenceKey: 'metaroom-sample:avatar-sharing:v1',
+    toolbar: document.querySelector('.toolbar'),
+    isSharedEmote: (id) => emoteRegistry.has(id),
+    createController: (ref) =>
+      new AvatarController({ root: ref.root, actor: ref.actor || ref.root, rig: ref.rig, height: ref.height, humanoid: ref.humanoid, resolveEmote }),
+    chat: { show: chatUi.overlay.show, bubble: chatUi.bubbles.show, removeBubble: chatUi.bubbles.remove },
+    // 自分の姿勢（[sit, crouch, deep, prone, walk, run, sprint, phase]）と動作
+    localState: () => ({
+      pose: [
+        sitState.blend,
+        movement.state.crouchBlend,
+        movement.state.deepCrouchBlend,
+        movement.state.proneBlend,
+        gait.state.walk,
+        gait.state.run,
+        gait.state.sprint,
+        gait.state.cycle
+      ],
+      action: {
+        steps: Math.floor((gait.state.cycle || 0) / Math.PI) >>> 0,
+        id: emote.id,
+        t: emote.id ? emote.t : 0,
+        blend: emote.id ? 1 : 0,
+        params: emote.params,
+        look: [headLook.yaw, headLook.pitch],
+        floor: !!sitState.seat?.floor,
+        tuck: movement.jumpTuck()
+      }
+    })
   })
-});
+);
+const mp = host.plugins.get('multiplayer');
+const roomDialog = { get open() { return mp.isPanelOpen(); } };
 
 // ---- 入力 ----
 const DEFAULT_KEYS = { forward: 'KeyW', backward: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sneak: 'KeyC', sprint: 'Shift', interact: 'KeyE' };
@@ -633,7 +633,7 @@ renderer.setAnimationLoop(() => {
   actions.update();
 
   hooks.emit('frame', dt, camera);
-  updateMultiplayer(dt);
+  mp.update(dt);
   updateAvatarPose(dt, moving);
   // 目の高さ（しゃがむ・伏せると下がる）から、視点ごとにカメラを置く
   if (avatar.root) avatar.root.visible = !firstPerson();
