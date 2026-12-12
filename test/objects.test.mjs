@@ -77,3 +77,12 @@ test('marker は見た目のない目印として置ける', async () => {
   objects.place('spot', { type: 'marker', position: [1, 2] });
   assert.equal(objects.get('spot').position.z, 2);
 });
+
+test('collider の box はローカル座標の範囲を使う', async () => {
+  const host = createPluginHost();
+  const objects = createObjects(host, { parent: new THREE.Group() });
+  objects.place('crate', { type: 'marker', position: [1, 2], rotation: 90, collider: { box: [-0.5, 0.5, -0.2, 0.2] } });
+  const [c] = objects.colliders;
+  assert.ok(Math.abs(c.minX - 0.8) < 1e-6 && Math.abs(c.maxX - 1.2) < 1e-6);
+  assert.ok(Math.abs(c.minZ - 1.5) < 1e-6 && Math.abs(c.maxZ - 2.5) < 1e-6);
+});

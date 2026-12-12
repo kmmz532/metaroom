@@ -132,8 +132,20 @@ export function createObjects(host, { parent }) {
     },
     collider: {
       apply({ value, object }) {
-        box.setFromObject(object);
         const options = value === true ? {} : value;
+        // box: [minX, maxX, minZ, maxZ] を指定すると、見た目ではなく物のローカル座標の範囲を使う（取っ手などを除く）
+        if (options.box) {
+          const [x0, x1, z0, z1] = options.box;
+          const top = box.setFromObject(object).max.y;
+          box.makeEmpty();
+          for (const [x, z] of [
+            [x0, z0],
+            [x1, z0],
+            [x0, z1],
+            [x1, z1]
+          ])
+            box.expandByPoint(object.localToWorld(worldPos.set(x, top, z)));
+        } else box.setFromObject(object);
         const collider = { minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z };
         if (options.top === true) collider.topY = box.max.y;
         else if (Number.isFinite(options.top)) collider.topY = options.top;

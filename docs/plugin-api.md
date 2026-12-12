@@ -92,7 +92,7 @@ host.hooks.emit('frame', dt, camera);
 |---|---|---|
 | `seat` | `{ height, face?, approach?, ... }` | 座れる。`face` は座った人が向く方向、`approach` は近づく方向（物の向きからの差・度）。座席は `seats` に入る |
 | `movable` | `{ radius, gripHeight, gripWidth, lift }` | 持ち運べる。`movable`（Map）に入り、object-move プラグインの `objects` に渡す |
-| `collider` | `true` か `{ top }` | 通れない。物の大きさの箱を `colliders` に入れる。`top: true` で上に乗れる |
+| `collider` | `true` か `{ top, box }` | 通れない。物の大きさの箱を `colliders` に入れる。`top: true` で上に乗れる。`box: [minX, maxX, minZ, maxZ]` を指定すると、見た目の大きさではなく物のローカル座標のその範囲を使う |
 
 物を置いたときと片付けたときに、フック `object:place`（`{ id, def, object }`）と `object:remove`（`{ id }`）を通知する。
 
