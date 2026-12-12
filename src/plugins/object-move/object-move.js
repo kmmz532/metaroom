@@ -1,34 +1,61 @@
-// 家具を動かすプラグイン。編集のダイアログでの配置変更と、持ち運び（持つ・回す・置く）を扱う。
-// 部屋の形状や他の機能は、createFurniture に渡す context から受け取る。
-//   world: { movableFurniture, seats, halfW, halfD, zOffset, rotorSource }
-//   colliders: 壁や家具の当たり判定の配列 / showToast(text) / wrapAngle(angle) / t(key)
-//   modules: 必要になったときに読み込む機能（multiplayer, sitting, scene, util, movement, interaction, photo）
-//   hooks: 省略可。判定のフック furniture:move（家具の id）で、編集と持ち運びを取りやめられる
-export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr, modules, hooks }) {
-  const { movableFurniture, seats, halfW, halfD, zOffset: ROOM_Z_OFFSET, rotorSource: fanRotor } = world;
-  function readFurniture(id) {
-    const f = movableFurniture.get(id);
+// オブジェクトを動かすプラグイン。編集のダイアログでの配置変更と、持ち運び（持つ・回す・置く）を扱う。
+// 部屋の形状やほかの機能は、createObjectMover に渡す options から受け取る。
+//   objects: 動かせる物の Map（id → { id, label, group, target, initial, radius, lift, gripHeight, gripWidth, seat? }）
+//     group は動かす three.js のオブジェクト、target はプレイヤーとの距離を測る位置（x・z・wz）、
+//     initial は初期の [x, z, 向き]、seat はその物に付いた座席（椅子など）
+//   area: { halfW, halfD, zOffset, allow?(x, z, radius) } 置ける範囲。zOffset は部屋のローカル座標とワールド座標の Z の差
+//   seats: 座席の一覧（座席に重ねて置けないようにする）
+//   colliders: 壁や固定の家具の当たり判定の配列
+//   player(): プレイヤーの three.js のオブジェクト
+//   locks(): 共有のロック（acquire・release・renew・owner・self）。flush(key): 共有状態の送信を待つ
+//   isSeated(): 座っているか。canCarry(): 持ち運びを続けられるか（伏せている・ドアを使っているなどで false）
+//   ui: { isOpen(), open(), close() } ダイアログを開いている間の扱い
+//   syncCarry(id, model, original): 省略可。持ち運び中の見た目を毎フレーム合わせる（回転する羽根など）
+//   showToast(text) / wrapAngle(angle) / t(key)
+//   keyPrefix: 共有状態とロックのキーの接頭辞（既定は object.）
+//   hooks: 省略可。判定のフック object:move（物の id）で、編集と持ち運びを取りやめられる
+export function createObjectMover({
+  objects,
+  area,
+  seats = [],
+  colliders,
+  player,
+  locks: getLocks,
+  flush,
+  isSeated,
+  canCarry = () => true,
+  ui,
+  syncCarry,
+  showToast,
+  wrapAngle,
+  t: tr,
+  keyPrefix = 'object.',
+  hooks
+}) {
+  const { halfW, halfD, zOffset: ROOM_Z_OFFSET = 0, allow = () => true } = area;
+  function read(id) {
+    const f = objects.get(id);
     return f ? [f.group.position.x, f.group.position.z, f.group.rotation.y] : null;
   }
-  function validateFurniture(id, v) {
-    const f = movableFurniture.get(id);
+  function validate(id, v) {
+    const f = objects.get(id);
     if (!f || !Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite) || Math.abs(v[2]) > Math.PI * 2)
       return false;
     if (v.every((n, i) => n === f.initial[i])) return true;
     const [x, z] = v,
       r = f.radius || 0.34;
-    if (Math.abs(x) + r > halfW || Math.abs(z) + r > halfD || z > halfD - 0.85) return false;
+    if (Math.abs(x) + r > halfW || Math.abs(z) + r > halfD || !allow(x, z, r)) return false;
     if (colliders.some((c) => x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ)) return false;
     return (
       !seats.some((seat) => seat !== f.seat && Math.hypot(x - seat.x, z - seat.z) < r + 0.28) &&
-      ![...movableFurniture.values()].some(
+      ![...objects.values()].some(
         (other) => other !== f && !other.seat && Math.hypot(x - other.target.x, z - other.target.z) < r + other.radius
       )
     );
   }
-  function applyFurniture(id, v) {
-    if (!validateFurniture(id, v)) return false;
-    const f = movableFurniture.get(id),
+  function apply(id, v) {
+    if (!validate(id, v)) return false;
+    const f = objects.get(id),
       [x, z, yaw] = v,
       delta = yaw - f.group.rotation.y;
     f.group.position.set(x, 0, z);
@@ -45,38 +72,33 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
     return true;
   }
 
-  async function editFurniture(id) {
-    const f = movableFurniture.get(id);
-    if (!f || carryingFurniture || carryPending || carriedVisuals.has(id)) return;
-    if (hooks && !hooks.check('furniture:move', id)) return;
-    const [{ sharedLocks, flushSharedState }, { sitState }, { playerGroup }, { showToast }] = await Promise.all([
-      modules.multiplayer(),
-      modules.sitting(),
-      modules.scene(),
-      modules.util()
-    ]);
-    const { uiModal, setUiModal, hideInspect } = await modules.interaction();
-    if (sitState.active || uiModal) return;
-    const key = 'furniture.' + id;
+  async function edit(id) {
+    const f = objects.get(id);
+    if (!f || carrying || carryPending || carriedVisuals.has(id)) return;
+    if (hooks && !hooks.check('object:move', id)) return;
+    const sharedLocks = getLocks();
+    const playerGroup = player();
+    if (isSeated() || ui.isOpen()) return;
+    const key = keyPrefix + id;
     if (!(await sharedLocks.acquire(key))) {
-      showToast(tr('furniture.busy'));
+      showToast(tr('objectMove.busy'));
       return;
     }
     const dialog = document.createElement('dialog');
-    if (uiModal || sitState.active) {
+    if (ui.isOpen() || isSeated()) {
       sharedLocks.release(key);
       return;
     }
     dialog.className = 'game-dialog';
-    dialog.dataset.kind = 'furniture';
+    dialog.dataset.kind = 'object-move';
     dialog.setAttribute('aria-label', f.label);
     const title = document.createElement('h3');
     title.textContent = f.label;
     dialog.append(title);
-    const draft = readFurniture(id);
-    const inputs = ['X (m)', 'Z (m)', tr('furniture.rotation')].map((label, i) => {
+    const draft = read(id);
+    const inputs = ['X (m)', 'Z (m)', tr('objectMove.rotation')].map((label, i) => {
       const row = document.createElement('label');
-      row.className = 'furniture-field';
+      row.className = 'object-move-field';
       row.textContent = label;
       const input = document.createElement('input');
       input.type = 'number';
@@ -116,22 +138,22 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
       preview.updateMatrix();
       preview.updateMatrixWorld(true);
       const ok =
-        validateFurniture(id, v) &&
+        validate(id, v) &&
         Math.hypot(v[0] - playerGroup.position.x, v[1] + ROOM_Z_OFFSET - playerGroup.position.z) >= 0.5;
       for (const m of previewMaterials) if (m.color) m.color.set(ok ? 0x66ddaa : 0xff5555);
-      status.textContent = ok ? tr('furniture.placeable') : tr('furniture.notPlaceable');
+      status.textContent = ok ? tr('objectMove.placeable') : tr('objectMove.notPlaceable');
     }
     inputs.forEach((input) => input.addEventListener('input', refresh));
     const controls = document.createElement('div');
-    controls.className = 'furniture-controls';
+    controls.className = 'object-move-controls';
     dialog.append(controls);
     for (const [label, i, delta] of [
-      [tr('furniture.back'), 1, -0.1],
-      [tr('furniture.front'), 1, 0.1],
-      [tr('furniture.left'), 0, -0.1],
-      [tr('furniture.right'), 0, 0.1],
-      [tr('furniture.rotateLeft'), 2, -15],
-      [tr('furniture.rotateRight'), 2, 15]
+      [tr('objectMove.back'), 1, -0.1],
+      [tr('objectMove.front'), 1, 0.1],
+      [tr('objectMove.left'), 0, -0.1],
+      [tr('objectMove.right'), 0, 0.1],
+      [tr('objectMove.rotateLeft'), 2, -15],
+      [tr('objectMove.rotateRight'), 2, 15]
     ]) {
       const b = document.createElement('button');
       b.className = 'btn';
@@ -160,7 +182,7 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
     dialog.addEventListener(
       'close',
       () => {
-        setUiModal(false);
+        ui.close();
         clearInterval(timer);
         preview.removeFromParent();
         for (const m of previewMaterials) m.dispose();
@@ -185,56 +207,55 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
       if (pressedOutside && outside(e) && !finishing) dialog.close();
       pressedOutside = false;
     });
-    button(tr('furniture.reset'), () => {
+    button(tr('objectMove.reset'), () => {
       f.initial.forEach((v, i) => (inputs[i].value = String(i === 2 ? (v * 180) / Math.PI : v)));
       refresh();
     });
-    const cancel = button(tr('furniture.cancel'), () => dialog.close());
+    const cancel = button(tr('objectMove.cancel'), () => dialog.close());
     const save = button(
-      tr('furniture.confirm'),
+      tr('objectMove.confirm'),
       async () => {
         if (finishing) return;
         const v = values();
         if (
-          sitState.active ||
+          isSeated() ||
           Math.hypot(v[0] - playerGroup.position.x, v[1] + ROOM_Z_OFFSET - playerGroup.position.z) < 0.5 ||
-          !validateFurniture(id, v)
+          !validate(id, v)
         ) {
-          status.textContent = tr('furniture.cannotPlaceHere');
+          status.textContent = tr('objectMove.cannotPlaceHere');
           return;
         }
         finishing = true;
         save.disabled = cancel.disabled = true;
-        if (!applyFurniture(id, v) || !(await flushSharedState(key))) showToast(tr('furniture.syncFailed'));
+        if (!apply(id, v) || !(await flush(key))) showToast(tr('objectMove.syncFailed'));
         dialog.close();
       },
       'btn btn-blue'
     );
     if (document.pointerLockElement) document.exitPointerLock();
-    hideInspect();
-    setUiModal(true);
+    ui.open();
     document.body.append(dialog);
     dialog.showModal();
   }
 
-  // The committed chair stays at its last valid position until the carrier places it.
-  // Only a transient visual is moved, so the shared furniture state is never invalid.
+  // 持ち運び中は、置き終えるまで元の物を最後に置いた位置に残し、見た目だけの複製を動かす。
+  // そのため、共有する位置が置けない位置になることはない
   const CARRY_DISTANCE = 0.72;
   const CARRY_REACH = 0.95;
   const LIFT_SECONDS = 0.9,
     LOWER_SECONDS = 0.8;
   const CARRY_LIFT = 0.32;
-  let carryingFurniture = null;
+  let carrying = null;
   let carryPending = false;
   const carriedVisuals = new Map();
-  const getFurnitureCarry = () =>
-    carryingFurniture && !carryingFurniture.finishing
-      ? { id: carryingFurniture.id, yaw: carryingFurniture.yaw, phase: carryingFurniture.phase, t: carryingFurniture.t }
+  const getCarry = () =>
+    carrying && !carrying.finishing
+      ? { id: carrying.id, yaw: carrying.yaw, phase: carrying.phase, t: carrying.t }
       : null;
-  function validateFurnitureCarry(value) {
+  function validateCarry(value) {
     return value &&
       typeof value === 'object' &&
-      movableFurniture.has(value.id) &&
+      objects.has(value.id) &&
       Number.isFinite(value.yaw) &&
       Math.abs(value.yaw) <= Math.PI
       ? {
@@ -257,17 +278,17 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
       wrapAngle(heading + offset)
     ];
   }
-  function isFurnitureIdCarried(id) {
-    return carriedVisuals.has(id) || carryingFurniture?.id === id;
+  function isCarried(id) {
+    return carriedVisuals.has(id) || carrying?.id === id;
   }
-  function isFurnitureCarried(seat) {
+  function isSeatCarried(seat) {
     if (!seat) return false;
-    for (const [id, f] of movableFurniture) if (f.seat === seat) return isFurnitureIdCarried(id);
+    for (const [id, f] of objects) if (f.seat === seat) return isCarried(id);
     return false;
   }
-  function portableFurnitureColliders() {
-    return [...movableFurniture.values()]
-      .filter((f) => !f.seat && !isFurnitureIdCarried(f.id))
+  function carriedColliders() {
+    return [...objects.values()]
+      .filter((f) => !f.seat && !isCarried(f.id))
       .map((f) => ({
         minX: f.target.x - f.radius,
         maxX: f.target.x + f.radius,
@@ -275,16 +296,16 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
         maxZ: f.target.wz + f.radius
       }));
   }
-  const furnitureCarryBusy = () =>
-    !!carryingFurniture && (carryingFurniture.phase !== 'hold' || carryingFurniture.finishing);
+  const carryBusy = () =>
+    !!carrying && (carrying.phase !== 'hold' || carrying.finishing);
   const smooth = (t) => {
     t = Math.max(0, Math.min(1, t));
     return t * t * (3 - 2 * t);
   };
   const lerp = (a, b, t) => a + (b - a) * t;
-  // Shared by both the object animation and the avatar's hand IK.
-  function sampleFurnitureCarry(carry, position, heading) {
-    const f = movableFurniture.get(carry?.id);
+  // 物の動きと、アバターの手の位置の両方で使う
+  function sampleCarry(carry, position, heading) {
+    const f = objects.get(carry?.id);
     if (!f) return null;
     const phase = carry.phase || 'hold',
       t = carry.t ?? 1;
@@ -294,7 +315,7 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
       weight = 1;
     if (phase === 'lift') {
       const u = smooth((t - 0.28) / 0.72);
-      const from = readFurniture(f.id);
+      const from = read(f.id);
       x = lerp(from[0], x, u);
       z = lerp(from[1], z, u);
       yaw = from[2] + wrapAngle(yaw - from[2]) * u;
@@ -310,29 +331,21 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
     return { x, y, z, yaw, bend, weight, gripHeight: f.gripHeight, gripWidth: f.gripWidth, radius: f.radius };
   }
   function carryVisual(id, position, heading, carry) {
-    const f = movableFurniture.get(id);
+    const f = objects.get(id);
     if (!f) return;
     let entry = carriedVisuals.get(id);
     if (!entry) {
       const model = f.group.clone(true);
       model.visible = true;
       f.group.parent.add(model);
-      entry = {
-        model,
-        original: f.group,
-        wasVisible: f.group.visible,
-        rotor: id === 'fan' ? model.getObjectByName('portable-fan-rotor') : null
-      };
+      entry = { model, original: f.group, wasVisible: f.group.visible };
       carriedVisuals.set(id, entry);
       f.group.visible = false;
     }
-    const sample = sampleFurnitureCarry(carry, position, heading);
+    const sample = sampleCarry(carry, position, heading);
     entry.model.position.set(sample.x, sample.y, sample.z);
     entry.model.rotation.y = sample.yaw;
-    if (entry.rotor) {
-      entry.rotor.rotation.z = fanRotor.rotation.z;
-      entry.rotor.updateMatrix();
-    }
+    syncCarry?.(id, entry.model, entry.original);
     entry.model.updateMatrix();
     entry.model.updateMatrixWorld(true);
   }
@@ -343,12 +356,12 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
     entry.original.visible = entry.wasVisible;
     carriedVisuals.delete(id);
   }
-  function updateCarriedFurniture(remote = [], dt = 0) {
+  function updateCarry(remote = [], dt = 0) {
     const active = new Set();
-    const c = carryingFurniture;
+    const c = carrying;
     if (c && !c.finishing) {
       if (c.invalid() || (c.self && c.locks.owner(c.key) !== c.self)) {
-        cancelFurnitureCarry();
+        cancelCarry();
       } else {
         c.locks.renew(c.key);
         if (c.phase === 'lift') {
@@ -361,7 +374,7 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
         } else if (c.phase === 'lower') {
           c.t = Math.min(1, c.t + dt / LOWER_SECONDS);
           if (c.t === 1) {
-            void commitFurniturePlacement(c);
+            void commitPlacement(c);
           }
         }
         if (!c.finishing) {
@@ -377,55 +390,36 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
     }
     for (const id of carriedVisuals.keys()) if (!active.has(id)) removeCarryVisual(id);
   }
-  async function beginFurnitureCarry(id) {
-    const f = movableFurniture.get(id);
-    if (!f || carryingFurniture || carryPending || carriedVisuals.has(id)) return;
-    if (hooks && !hooks.check('furniture:move', id)) return;
+  async function beginCarry(id) {
+    const f = objects.get(id);
+    if (!f || carrying || carryPending || carriedVisuals.has(id)) return;
+    if (hooks && !hooks.check('object:move', id)) return;
     carryPending = true;
     let locked = false;
-    let locks;
-    const key = 'furniture.' + id;
+    const locks = getLocks();
+    const key = keyPrefix + id;
     try {
-      const [{ sharedLocks, flushSharedState }, { sitState }, { playerGroup }, movement, interaction, photo] =
-        await Promise.all([
-          modules.multiplayer(),
-          modules.sitting(),
-          modules.scene(),
-          modules.movement(),
-          modules.interaction(),
-          modules.photo()
-        ]);
-      locks = sharedLocks;
+      const playerGroup = player();
       const self = locks.self();
-      const invalid = () =>
-        locks.self() !== self ||
-        sitState.active ||
-        movement.isProne() ||
-        movement.jump.active ||
-        movement.isUsingDoor() ||
-        movement.isInCorridor() ||
-        movement.isInEmptyRoom() ||
-        photo.photoMode ||
-        interaction.uiModal;
+      const invalid = () => locks.self() !== self || isSeated() || ui.isOpen() || !canCarry();
       const nearby = () =>
         Math.hypot(f.target.x - playerGroup.position.x, f.target.wz - playerGroup.position.z) < CARRY_REACH;
       if (invalid() || !nearby()) return;
       locked = await locks.acquire(key);
       if (!locked) {
-        showToast(tr('furniture.busy'));
+        showToast(tr('objectMove.busy'));
         return;
       }
       if (invalid() || !nearby() || (self && locks.owner(key) !== self) || carriedVisuals.has(id)) return;
-      interaction.hideInspect();
       const heading = Math.atan2(f.target.x - playerGroup.position.x, f.target.wz - playerGroup.position.z);
-      carryingFurniture = {
+      carrying = {
         id,
         key,
         locks,
         self,
         player: playerGroup,
         invalid,
-        flush: flushSharedState,
+        flush,
         yaw: wrapAngle(f.group.rotation.y - heading),
         heading,
         phase: 'lift',
@@ -433,90 +427,90 @@ export function createFurniture({ world, colliders, showToast, wrapAngle, t: tr,
         finishing: false
       };
       locked = false;
-      carryVisual(id, playerGroup.position, playerGroup.rotation.y, carryingFurniture);
-      showToast(tr('furniture.carryStart'));
+      carryVisual(id, playerGroup.position, playerGroup.rotation.y, carrying);
+      showToast(tr('objectMove.carryStart'));
     } finally {
       carryPending = false;
       if (locked) locks.release(key);
     }
   }
-  function rotateCarriedFurniture(angle) {
-    if (carryingFurniture?.phase === 'hold' && !carryingFurniture.finishing)
-      carryingFurniture.yaw = wrapAngle(carryingFurniture.yaw + angle);
+  function rotateCarry(angle) {
+    if (carrying?.phase === 'hold' && !carrying.finishing)
+      carrying.yaw = wrapAngle(carrying.yaw + angle);
   }
-  function canPlaceCarriedFurniture() {
-    const c = carryingFurniture;
+  function canPlaceCarry() {
+    const c = carrying;
     if (!c || c.finishing || c.phase !== 'hold' || c.invalid()) return false;
-    return validateFurniture(c.id, carryPlacement(c.player.position, c.player.rotation.y, c.yaw));
+    return validate(c.id, carryPlacement(c.player.position, c.player.rotation.y, c.yaw));
   }
-  async function placeCarriedFurniture() {
-    const c = carryingFurniture;
+  async function placeCarry() {
+    const c = carrying;
     if (!c || c.finishing || c.phase !== 'hold') return;
     if ((c.self && c.locks.owner(c.key) !== c.self) || c.invalid()) {
-      cancelFurnitureCarry();
+      cancelCarry();
       return;
     }
     const v = carryPlacement(c.player.position, c.player.rotation.y, c.yaw);
-    if (!validateFurniture(c.id, v)) {
-      showToast(tr('furniture.cannotPlace'));
+    if (!validate(c.id, v)) {
+      showToast(tr('objectMove.cannotPlace'));
       return;
     }
     c.phase = 'lower';
     c.t = 0;
     c.placement = v;
   }
-  async function commitFurniturePlacement(c) {
-    if (carryingFurniture !== c || c.finishing) return;
+  async function commitPlacement(c) {
+    if (carrying !== c || c.finishing) return;
     const v = c.placement;
-    if (!validateFurniture(c.id, v)) {
+    if (!validate(c.id, v)) {
       c.phase = 'hold';
       c.t = 1;
-      showToast(tr('furniture.cannotPlace'));
+      showToast(tr('objectMove.cannotPlace'));
       return;
     }
     c.finishing = true;
-    const previous = readFurniture(c.id);
+    const previous = read(c.id);
     removeCarryVisual(c.id);
     try {
-      if (!applyFurniture(c.id, v) || !(await c.flush(c.key))) {
-        applyFurniture(c.id, previous);
-        showToast(tr('furniture.syncFailed'));
+      if (!apply(c.id, v) || !(await c.flush(c.key))) {
+        apply(c.id, previous);
+        showToast(tr('objectMove.syncFailed'));
       }
     } finally {
-      if (carryingFurniture === c) carryingFurniture = null;
+      if (carrying === c) carrying = null;
       c.locks.release(c.key);
     }
   }
-  function cancelFurnitureCarry() {
-    const c = carryingFurniture;
+  function cancelCarry() {
+    const c = carrying;
     if (!c || c.finishing) return false;
-    carryingFurniture = null;
+    carrying = null;
     removeCarryVisual(c.id);
     c.locks.release(c.key);
     return true;
   }
   return {
-    readFurniture,
-    validateFurniture,
-    applyFurniture,
-    editFurniture,
+    read,
+    validate,
+    apply,
+    edit,
     CARRY_DISTANCE,
     CARRY_REACH,
     CARRY_LIFT,
-    getFurnitureCarry,
-    validateFurnitureCarry,
+    getCarry,
+    validateCarry,
     advanceRemoteCarry,
     carryPlacement,
-    isFurnitureIdCarried,
-    isFurnitureCarried,
-    portableFurnitureColliders,
-    furnitureCarryBusy,
-    sampleFurnitureCarry,
-    updateCarriedFurniture,
-    beginFurnitureCarry,
-    rotateCarriedFurniture,
-    canPlaceCarriedFurniture,
-    placeCarriedFurniture,
-    cancelFurnitureCarry
+    isCarried,
+    isSeatCarried,
+    carriedColliders,
+    carryBusy,
+    sampleCarry,
+    updateCarry,
+    beginCarry,
+    rotateCarry,
+    canPlaceCarry,
+    placeCarry,
+    cancelCarry
   };
 }

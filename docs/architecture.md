@@ -117,15 +117,15 @@ const world = {
 
 ```js
 export default {
-  id: 'furniture',
+  id: 'lamp',
   setup(context) {
     context.on('frame', (dt) => {});
-    context.actions.add({ find: (player) => null }); // 近くで実行できる操作（右クリック）
-    context.menu.add('tools', { label: '家具配置', icon: 'couch', run() {} });
-    context.settings.addSection({ id: 'furniture', label: '家具', items: [] });
+    context.register('interactable', 'lamp', { action: () => null }); // 近くで実行できる操作（右クリック）
+    context.menu.add('tools', { label: 'ランプ', icon: 'lightbulb', run() {} });
+    context.settings.addSection({ id: 'lamp', label: 'ランプ', items: [] });
     context.colliders.add(() => []); // 当たり判定を追加する
     context.blockers.add('movement', () => false); // 移動などを止める条件
-    context.shared.define('furniture', { read() {}, apply(value) {}, validate(value) {} });
+    context.shared.define('lamp', { read() {}, apply(value) {}, validate(value) {} });
   }
 };
 ```
@@ -136,7 +136,7 @@ context の主な項目は次のとおり。
 | --- | --- |
 | `on(event, listener)` | `frame`（毎フレーム）、`avatar-change`、`view-change` などの通知を受け取る |
 | `scene`・`camera`・`player` | three.js のシーン、カメラ、プレイヤーのオブジェクト |
-| `actions` | 近くで実行できる操作（調べる・座る・持つなど）を登録する |
+| `register('interactable', …)` | 近くで実行できる操作（調べる・座る・持つなど）を登録する |
 | `menu` | アクションメニューに項目を追加する |
 | `settings` | 設定画面に項目を追加する |
 | `dialog` | 共通のダイアログを開く |
@@ -151,19 +151,17 @@ context の主な項目は次のとおり。
 
 ```js
 import { createMetaroom } from 'metaroom';
-import furniture from 'metaroom/plugins/furniture';
+import objectMove from 'metaroom/plugins/object-move';
 import monitor from 'metaroom/plugins/monitor';
 
-createMetaroom({ container, world, plugins: [furniture(), monitor({ sites })] });
+createMetaroom({ container, world, plugins: [objectMove({ objects }), monitor({ sites })] });
 ```
 
 | プラグイン | 内容 |
 | --- | --- |
-| `furniture` | 家具を持ち運ぶ・数値で配置する |
+| `object-move` | 物を持ち運ぶ・数値で配置する |
 | `monitor` | ブラウザーのページや画面共有を表示するモニター |
 | `whiteboard` | 書き込めるホワイトボード |
-| `inspect` | 物を調べて説明を表示する |
-| `collectibles` | 隠しアイテムを拾う・インベントリ |
 | `photo` | 写真モード |
 | `face-tracking` | Webカメラによる顔と手の追跡 |
 | `chat` | チャットと吹き出し |

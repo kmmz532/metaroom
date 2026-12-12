@@ -1,0 +1,19 @@
+{
+  "objectMove.busy": "Someone else is using this",
+  "objectMove.syncFailed": "Failed to sync the position",
+  "objectMove.carryStart": "Picked up. Right-click to place, Esc to put back",
+  "objectMove.cannotPlace": "Cannot place it here",
+  "objectMove.cannotPlaceHere": "Cannot place it here",
+  "objectMove.placeable": "Can be placed",
+  "objectMove.notPlaceable": "Cannot be placed",
+  "objectMove.back": "Back",
+  "objectMove.front": "Front",
+  "objectMove.left": "Left",
+  "objectMove.right": "Right",
+  "objectMove.rotateLeft": "Rotate left",
+  "objectMove.rotateRight": "Rotate right",
+  "objectMove.reset": "Reset",
+  "objectMove.cancel": "Cancel",
+  "objectMove.confirm": "Place",
+  "objectMove.rotation": "Rotation (deg)"
+}
