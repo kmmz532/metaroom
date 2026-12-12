@@ -84,7 +84,7 @@ host.hooks.emit('frame', dt, camera);
 | `object-type` | 物の種類（`{ create(params, def), traits? }`）。`create` は three.js のオブジェクトを返す。`traits` はその種類に既定で付ける性質。コアは見た目のない目印 `marker` を用意する（位置と性質だけを持つ物に使う） |
 | `object-trait` | 性質の処理（`{ apply({ id, def, value, object, objects, label }) }`）。取り消す関数を返してもよい |
 | `object` | 置いた物（`{ type, position, rotation, params?, label?, <性質>: 値 }`）。`position` は `[x, z]` か `[x, y, z]`、`rotation` は度 |
-| `room` | 部屋（`defineRoom({ id, requires, objects })`）。`loadRoom(room)` で物を置く |
+| `room` | 部屋（`defineRoom({ id, requires, objects })`）。`loadRoom(room, { parent })` で物を置く。`parent` を指定すると、その部屋の物をそのグループに入れる |
 
 性質は、種類の `traits` に置いた物の指定を重ねて決める。`false` を指定すると、その性質を外す。metaroom は次の性質を用意する。「調べる」「画面を映す」など、そのほかの性質はプラグインが `object-trait` に登録する。
 

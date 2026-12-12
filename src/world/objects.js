@@ -28,6 +28,7 @@ export function createObjects(host, { parent }) {
   for (const type of ['object-type', 'object-trait', 'object', 'room'])
     if (!registries.has(type)) registries.define(type);
   const placed = new Map(); // id → { def, object, disposers }
+  const parents = new Map(); // id → 置く先（loadRoom の parent。なければ createObjects の parent）
   const seats = [];
   const movable = new Map();
   const colliders = [];
@@ -52,7 +53,7 @@ export function createObjects(host, { parent }) {
     else object.position.set(x, a, b);
     object.rotation.y = (def.rotation ?? 0) * DEG;
     object.name ||= id;
-    parent.add(object);
+    (parents.get(id) ?? parent).add(object);
     object.updateMatrixWorld(true);
     const record = { def, object, disposers: [] };
     placed.set(id, record);
@@ -161,11 +162,16 @@ export function createObjects(host, { parent }) {
     registries.register('object-type', 'marker', { create: () => new THREE.Group() });
 
   // 部屋の物を置く。部屋を登録し、物を object に登録する。取り消す関数を返す
-  function loadRoom(room) {
+  // options.parent: この部屋の物を置く three.js のグループ（部屋ごとに表示を切り替える場合など）
+  function loadRoom(room, { parent: roomParent } = {}) {
     const missing = room.requires.filter((id) => !host.plugins.has(id));
     if (missing.length) throw new Error(`部屋 ${room.id} には ${missing.join('・')} が必要です`);
     const offs = [registries.register('room', room.id, room)];
-    for (const [id, def] of Object.entries(room.objects)) offs.push(registries.register('object', id, def));
+    for (const [id, def] of Object.entries(room.objects)) {
+      if (roomParent) parents.set(id, roomParent);
+      offs.push(registries.register('object', id, def));
+      if (roomParent) offs.push(() => parents.delete(id));
+    }
     return () => {
       for (const off of offs.reverse()) off();
     };
