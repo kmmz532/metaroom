@@ -214,7 +214,7 @@ export function createAvatarLoader({
   async function mount(
     model,
     fileName,
-    { facingPositiveZ = false, imageEntries = [], vrm = null, unityMaterials, texturesSettled }
+    { imageEntries = [], vrm = null, unityMaterials, texturesSettled }
   ) {
     const sw = stopwatch('表示の準備');
     loadingUI.set('setup', 0, fileName);
@@ -236,7 +236,6 @@ export function createAvatarLoader({
 
     const wrapper = new THREE.Group();
     wrapper.add(model);
-    if (facingPositiveZ) model.rotation.y = Math.PI;
     const browQueue = prepareAvatarMeshes(model, {
       imageEntries,
       vrmInstance: vrm,
@@ -406,7 +405,7 @@ export function createAvatarLoader({
           showToast(t('metaroom.avatar.parseFailed', { format: 'MMD' }));
           return;
         }
-        await mount(mesh, target.name, { ...common, facingPositiveZ: true });
+        await mount(mesh, target.name, common);
       }
     } catch (err) {
       console.error(err);
