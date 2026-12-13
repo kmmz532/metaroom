@@ -175,7 +175,7 @@ const me = createPlayer(app, {
   },
   photo: { filePrefix: 'metaroom-sample' }
 });
-const { avatar, movement, sitState, photo, gait, emote } = me;
+const { avatar, movement, sitState, gait, emote } = me;
 const player = me.group;
 // ポータルはプレイヤーを動かすため、createPlayer の後で使う
 host.use(

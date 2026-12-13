@@ -37,15 +37,30 @@ export default function worldLink({
     setup(context) {
       const { t, hooks } = context;
       links = [...links];
-      const area = () => (currentArea ? currentArea() : context.plugin('portal').area());
+      // portal プラグインもなければ、エリアを問わず使う
+      const portalArea = () => {
+        try {
+          return context.plugin('portal').area();
+        } catch {
+          return undefined;
+        }
+      };
+      const area = () => (currentArea ? currentArea() : portalArea());
       const point = { x: 0, z: 0 };
       const anchorOf = (link) => (link.anchor.getWorldPosition ? link.anchor.getWorldPosition(point) : link.anchor);
       const distanceTo = (link) => {
         const p = anchorOf(link);
         return Math.hypot(p.x - player.position.x, p.z - player.position.z);
       };
-      const inReach = (link) => (!link.area || link.area === area()) && distanceTo(link) <= (link.reach ?? 0.62);
+      const inReach = (link) =>
+        (!link.area || area() === undefined || link.area === area()) && distanceTo(link) <= (link.reach ?? 0.62);
       let leaving = false;
+      // 戻るボタンでこのページに戻ったとき（bfcache）は、また使えるようにする
+      const reset = (e) => {
+        if (e.persisted) leaving = false;
+      };
+      window.addEventListener('pageshow', reset);
+      context.onDispose(() => window.removeEventListener('pageshow', reset));
 
       function go(link) {
         const here = new URL(window.location.href);
