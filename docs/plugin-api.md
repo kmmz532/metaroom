@@ -151,6 +151,7 @@ setup(context) {
 | `menu:items` | 書き換え | アクションメニューの項目の配列 |
 | `input:keydown` | 判定 | キーの `KeyboardEvent`。`false` を返すと createPlayer はそのキーを扱わない（選択画面のキー操作など） |
 | `input:command` | 書き換え | 実行してよいか（`true`）と操作の ID。メニューを開いている間・写真モードの間は使える操作を絞る |
+| `player:swing` | 判定 | なし。`false` を返すと、クリックしても腕を振らない |
 | `input:interact-click` | 判定 | 右クリックの `PointerEvent`。`false` を返すと操作 `interact` を実行しない |
 | `escape` | 書き換え | すでに閉じたか（`false`）。Esc で手前に開いているものを1つ閉じ、閉じたら `true` を返す |
 | `menu:open` | 判定 | なし。`false` を返すとアクションメニューを開かない |
@@ -217,7 +218,7 @@ setup(context) {
 | `keys` | 既定のキーの変更（`{ sprint: 'Control' }` など） |
 | `commands` | `false` のとき、操作（`command`・`keybind`）を登録しない |
 | `settings` | `false` のとき、設定画面に「表示」「アバター」を加えない |
-| `input` | `false` のとき、キー・Esc・右クリック・タッチのボタン（`btn-touch-jump`・`btn-touch-sit`・`btn-touch-prone`・`btn-touch-crouch`）・照準を扱わない。`{ crosshair: false, touchButtons: { id: 要素の ID } }` で変えられる |
+| `input` | `false` のとき、キー・Esc・右クリック・タッチのボタン（`btn-touch-jump`・`btn-touch-sit`・`btn-touch-prone`・`btn-touch-crouch`）・照準を扱わない。`{ crosshair: false, touchButtons: { id: 要素の ID } }` で変えられる（要素の ID に `null` を渡すとそのボタンを扱わない）。2本指のピンチでズームし、クリックで腕を振る |
 | `menu` | `false` のとき、アクションメニューに標準の項目を加えない。標準の項目は「表情」「エモート」「速度」「視点」「アバター」「ツール」（グループ `tools`。「座る」を含む）とする |
 | `avatar`・`movement`・`sitting`・`view`・`look`・`keyboard`・`photo`・`faceTracking` | 各部品のオプションの上書き |
 | `view` | 上記に加え、`hideAvatar()`（アバターを隠す間は `true`）・`override(dt)`（`true` を返すとカメラを置かない）・`showArms()`（`false` の間は1人称の腕を重ねない） |

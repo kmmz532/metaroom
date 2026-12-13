@@ -38,7 +38,7 @@ import {
 } from '../avatar/pose.js';
 import { createKeyboardInput } from '../input/keyboard.js';
 import { createKeyboardLock, createLookInput, createTouchUi } from '../input/look.js';
-import { createJoystick } from '../input/touch.js';
+import { createJoystick, createPinchZoom } from '../input/touch.js';
 import { loadPref, savePref } from '../prefs.js';
 import { createMovement } from './movement.js';
 import { createPhotoMode } from './photo.js';
@@ -163,6 +163,11 @@ export function createPlayer(
       view.setPitch(view.state.pitch + dy);
     },
     blocked: isBlocked,
+    isPinching: () => pinch?.isPinching() ?? false,
+    // クリックすると腕を振る。フック player:swing（判定）で止められる
+    onClick: () => {
+      if (!isBlocked() && hooks.check('player:swing')) startSwing();
+    },
     ...lookOptions,
     onLockChange(locked) {
       if (locked) document.body.classList.remove('top-bar-visible');
@@ -404,6 +409,7 @@ export function createPlayer(
     const result = await keyboardLock.toggle(['KeyW', ...codes.filter((code) => !modifiers.includes(code))]);
     if (['locked', 'unsupported', 'failed'].includes(result)) showToast(t(`metaroom.player.fullscreen.${result}`));
   }
+  let pinch = null;
   if (inputOptions !== false) bindInput(inputOptions);
   function bindInput({ touchButtons = {} } = {}) {
     // Esc はフック escape（書き換え）で、手前に開いているものを1つだけ閉じる。閉じたら true を返す
@@ -430,6 +436,8 @@ export function createPlayer(
     });
     // 部屋の上で右クリックすると、操作 interact を実行する。フック input:interact-click（判定）で止められる
     const canvas = renderer.domElement;
+    // 2本指のピンチでズームする
+    pinch = createPinchZoom(canvas, (factor) => view.zoom(factor), { onEnd: () => look.cancel() });
     const isRoomClick = (e) => e.target === canvas || document.pointerLockElement === canvas;
     addEventListener(
       'pointerdown',
@@ -450,7 +458,7 @@ export function createPlayer(
       ...touchButtons
     };
     for (const [id, elementId] of Object.entries(buttons))
-      document.getElementById(elementId)?.addEventListener('click', () => runCommand(id));
+      if (elementId) document.getElementById(elementId)?.addEventListener('click', () => runCommand(id));
   }
   function runCommand(id) {
     const command = host.registries.has('command') ? host.registries.of('command').get(id) : null;
