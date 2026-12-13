@@ -238,11 +238,10 @@ export function createMetaroom({
     scene,
     camera,
     renderer,
-    controls,
-    app: { settings, menu }
+    controls
   });
 
-  return {
+  const metaroom = {
     translator,
     t,
     addLang,
@@ -268,4 +267,7 @@ export function createMetaroom({
       services[name] = value;
     }
   };
+  // プラグインの context.app は、createMetaroom が返すもの全体（createPlayer(context.app, …) のように使う）
+  services.app = metaroom;
+  return metaroom;
 }
