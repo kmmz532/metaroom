@@ -86,7 +86,6 @@ const SPEED_ICONS = [
 ];
 // メニューを開いている間と写真モードの間に使える操作
 const MENU_COMMANDS = ['menu', 'sit', 'crouch', 'jump', 'prone'];
-const PHOTO_COMMANDS = ['menu', 'chat', 'photo', 'brow', 'cycleView', 'firstView', 'secondView', 'thirdView'];
 const VIEW_ICONS = { [VIEW.FIRST]: 'eye', [VIEW.SECOND]: 'user', [VIEW.THIRD]: 'street-view' };
 
 export function createPlayer(
@@ -425,12 +424,11 @@ export function createPlayer(
     // Esc はフック escape（書き換え）で、手前に開いているものを1つだけ閉じる。閉じたら true を返す
     hooks.filter('escape', (done) => done || (app.menu.state.open && (app.menu.back(), true)), { priority: 20 });
     hooks.filter('escape', (done) => done || (photo.state.active && (photo.toggle(), true)), { priority: 50 });
-    // メニューを開いている間と写真モードの間に使える操作。フック input:command（書き換え）で変えられる
+    // メニューを開いている間に使える操作。写真モードの間も、ほかの操作はそのまま使える。フック input:command（書き換え）で変えられる
     hooks.filter('input:command', (ok, id) => {
       // 画面を開いている間は部屋の操作をしない（Esc は閉じるために受け付ける）
       if (!ok || app.modal.isOpen()) return false;
       if (app.menu.state.open) return MENU_COMMANDS.includes(id);
-      if (photo.state.active) return PHOTO_COMMANDS.includes(id);
       return true;
     });
     addEventListener('keydown', (e) => {
