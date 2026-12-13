@@ -13,16 +13,17 @@ import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
 import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
 import { AvatarController } from 'metaroom/avatar/avatar-controller.js';
 import { registerPwa } from 'metaroom/pwa/register.js';
-import assets from 'virtual:metaroom-assets';
+import assets, { shaders } from 'virtual:metaroom-assets';
 import audio from 'metaroom/plugins/audio';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 import portal from 'metaroom/plugins/portal';
-import { createPortalGate } from './portal-gate.js';
+import portalGate from './plugins/portal-gate/index.js';
 
 // ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ・キー操作・設定画面。metaroom の createMetaroom） ----
 const app = createMetaroom({
   title: 'metaroom sample',
   assets,
+  shaders,
   lang: [{ ja_jp, en_us }, lampLang, chatLang, emoteLang, multiplayerLang],
   background: 0x1f2937,
   keys: { load: () => loadPref('sample:keys', {}), save: (value) => savePref('sample:keys', value) }
@@ -126,11 +127,13 @@ const gates = [
     rotation: Math.PI,
     color: 0xf472b6
   }
-].map((def) => ({ ...def, gate: createPortalGate({ color: def.color }) }));
-for (const { gate, at, rotation } of gates) {
-  gate.group.position.set(at[0], 0, at[1]);
-  gate.group.rotation.y = rotation;
-  scene.add(gate.group);
+];
+host.use(portalGate());
+for (const def of gates) {
+  def.gate = host.plugins.get('portal-gate').create({ color: def.color });
+  def.gate.position.set(def.at[0], 0, def.at[1]);
+  def.gate.rotation.y = def.rotation;
+  scene.add(def.gate);
 }
 // 移った先は、向こうのポータルの 1.2 m 手前で、ポータルに背を向ける
 const exitOf = (id) => {
@@ -182,7 +185,7 @@ host.use(
       return {
         id,
         areas,
-        anchor: gate.group,
+        anchor: gate,
         reach: 0.5,
         auto: true,
         teleport: true,
@@ -343,6 +346,5 @@ hooks.guard('input:keydown', (e) => {
 // 移動・ポーズ・カメラ・描画は createPlayer の update が行う（描画するため true を返す）
 app.start((dt) => {
   mp.update(dt);
-  for (const { gate } of gates) gate.update(dt);
   return me.update(dt);
 });

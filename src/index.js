@@ -49,3 +49,4 @@ export { createActionFinder, createActions } from './interaction/actions.js';
 export { createActionPrompt, keyCapIcon, mouseRightIcon, renderActionPrompt } from './ui/action-prompt.js';
 export { createObjects, defineRoom } from './world/objects.js';
 export { createAreas } from './world/areas.js';
+export { createShaders } from './shaders.js';

@@ -69,6 +69,7 @@ host.hooks.emit('frame', dt, camera);
 |---|---|
 | `emote` | エモート（`{ label, icon, duration, aim(t), ... }`） |
 | `asset` | 素材の URL。名前は「プラグインの ID/ファイル名」（`audio/click` など）。`assets/` に置いた素材より優先する |
+| `shader` | シェーダーの GLSL（`{ vertex?, fragment? }`）。名前は素材と同じ「プラグインの ID/ファイル名」。`.vsh`・`.fsh` のファイルより優先する |
 | `avatar-action` | エモートの一覧に出さない動作（`(params) => 定義`）。マルチプレイで共有し、相手の画面では登録した関数から定義を求める |
 | `command` | 名前付きの処理（関数か `{ run }`）。キー操作・ゲームコントローラー・メニューから ID で呼ぶ |
 | `keybind` | キー操作（`{ key, label, group? }`）。同じ ID の `command` をそのキーで実行する。割り当ては `createControls` が保存し、`buildControlsEditor` で設定画面に出す |
@@ -220,6 +221,19 @@ setup(context) {
 音・画像などの素材は、それを使うプラグインや部屋のフォルダーの `assets/` に置く。名前は「プラグインの ID/ファイル名（拡張子を除く）」とする（`audio/click`・`pc-build/screw` など）。metaroom の audio プラグインは既定の足音と、UI 用のクリック音（`audio/click`）を持つ。アプリの `assets/` に同じ名前（`assets/audio/footstep-1.mp3` など）で置くと、そちらを使用する。プラグインは登録先 `asset` に URL を登録して上書きできる。
 
 アプリは `vite.config.js` に `metaroomAssets()`（`metaroom/vite/assets.js`）を加え、`import assets from 'virtual:metaroom-assets'` で得た一覧を `createMetaroom({ assets })` に渡す。`app.assets.url(name)` とプラグインの `context.assets.url(name)` で URL を引く。`assets.names(prefix)` は名前の一覧を返す。
+
+## シェーダー
+
+シェーダーの GLSL は、プラグインの `assets/` に `.vsh`（または `.vert`）と `.fsh`（または `.frag`）で置く。名前は素材と同じく「プラグインの ID/ファイル名（拡張子を除く）」とし、頂点と断片は同じ名前で対にする。`virtual:metaroom-assets` は中身を名前付きの `shaders` として返すため、`createMetaroom({ assets, shaders })` に渡す。
+
+プラグインは `context.shaders.material(名前, { uniforms, ... })` で `THREE.ShaderMaterial` を作る。`context.shaders.source(名前, 既定)` は `{ vertex, fragment }` を返す。引く順番は次のとおりで、頂点と断片は別々に上書きできる。
+
+1. 登録先 `shader` に登録した GLSL
+2. アプリの `assets/` に置いたファイル（同じ名前のプラグインのファイルを上書きする）
+3. プラグインの `assets/` に置いたファイル
+4. `material`・`source` に渡した既定
+
+最後にフック `shader:source`（書き換え）で、`{ vertex, fragment }` と名前を受け取って手を加えられる。
 
 ## audio プラグイン
 

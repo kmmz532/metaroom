@@ -139,6 +139,7 @@ export const CORE_REGISTRIES = [
   'avatar-action',
   'area',
   'asset',
+  'shader',
   'command',
   'keybind',
   'setting',
