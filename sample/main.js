@@ -326,9 +326,8 @@ host.menu.add('tools', () => [
     }
   }
 ]);
-// 右下のバー（メニュー・写真）。視点のボタンは createPlayer が扱う
+// 右下のバー（メニュー）。視点と写真のボタンは createPlayer が扱う
 document.getElementById('btn-action-menu').addEventListener('click', () => menu.toggle());
-document.getElementById('btn-photo').addEventListener('click', () => photo.toggle());
 // キー操作は createPlayer が行う。部屋のパネルやチャットを開いている間は渡さず、Enter でチャットを開く
 hooks.guard('input:keydown', (e) => {
   if (roomDialog.open || chatUi.overlay.isOpen()) return false;

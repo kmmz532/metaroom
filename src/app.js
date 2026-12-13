@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 import { Timer } from 'three/addons/misc/Timer.js';
 import { createTranslator, localeFromLanguage } from './i18n.js';
-import { createControls } from './input/controls.js';
+import { createControls, updateKeyHints } from './input/controls.js';
 import { lang as coreLang } from './lang/index.js';
 import { createPluginHost } from './plugins.js';
 import { createAssets } from './assets.js';
@@ -120,6 +120,11 @@ export function createMetaroom({
       hooks.emit('keys:change', bindings);
     }
   });
+  // 画面のキー表記（data-binding・data-shortcut）は、割り当てが変わったときと写真モードの切り替えで更新する
+  const refreshKeyHints = () => updateKeyHints(controls);
+  hooks.on('keys:change', refreshKeyHints);
+  hooks.on('photo:change', refreshKeyHints);
+  queueMicrotask(refreshKeyHints);
   const settings = createSettings({
     sections: () => settingSections(host.settings),
     openDialog: (...args) => dialog.openDialog(...args),

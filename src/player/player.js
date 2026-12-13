@@ -372,7 +372,8 @@ export function createPlayer(
     controllers: host.registries.of('movement'),
     ...movementRest,
     // 姿勢を変えられるか・うつ伏せになれるか・うつ伏せから起きられるかは、フック（判定）でも止められる
-    canChangePosture: () => (movementRest.canChangePosture?.() ?? true) && hooks.check('player:posture'),
+    canChangePosture: () =>
+      !isBlocked() && (movementRest.canChangePosture?.() ?? true) && hooks.check('player:posture'),
     canLieDown: () => (movementRest.canLieDown?.() ?? true) && hooks.check('player:lie-down'),
     canStandFromProne: () => (movementRest.canStandFromProne?.() ?? true) && hooks.check('player:stand-from-prone')
   });
@@ -405,7 +406,8 @@ export function createPlayer(
     t,
     showToast,
     canvas: renderer.domElement,
-    render: () => render(camera),
+    // 撮影の描画は、フック photo:render（書き換え）で包める（画面のテクスチャを差し替えて撮るなど）
+    render: () => hooks.applyFilters('photo:render', () => render(camera))(),
     actor: group,
     yaw: () => view.state.yaw,
     mirrored: () => view.state.mode === VIEW.SECOND,
@@ -465,7 +467,9 @@ export function createPlayer(
   let viewButtonElement = null;
   let shownViewMode = null;
   if (inputOptions !== false) bindInput(inputOptions);
-  function bindInput({ touchButtons = {}, viewButton = 'btn-view' } = {}) {
+  function bindInput({ touchButtons = {}, viewButton = 'btn-view', photoButton = 'btn-photo' } = {}) {
+    // 写真モードのボタン
+    if (photoButton) document.getElementById(photoButton)?.addEventListener('click', () => photo.toggle());
     // 視点のボタン。押すと視点を切り替え、今の視点を表示する（updateCamera で更新する）
     viewButtonElement = viewButton ? document.getElementById(viewButton) : null;
     viewButtonElement?.addEventListener('click', () => view.cycle());
