@@ -68,6 +68,7 @@ host.hooks.emit('frame', dt, camera);
 | type | 登録するもの |
 |---|---|
 | `emote` | エモート（`{ label, icon, duration, aim(t), ... }`） |
+| `asset` | 素材の URL。名前は拡張子を除いたパス（`audio/click` など）。`assets/` に置いた素材より優先する |
 | `avatar-action` | エモートの一覧に出さない動作（`(params) => 定義`）。マルチプレイで共有し、相手の画面では登録した関数から定義を求める |
 | `command` | 名前付きの処理（関数か `{ run }`）。キー操作・ゲームコントローラー・メニューから ID で呼ぶ |
 | `keybind` | キー操作（`{ key, label, group? }`）。同じ ID の `command` をそのキーで実行する。割り当ては `createControls` が保存し、`buildControlsEditor` で設定画面に出す |
@@ -175,9 +176,15 @@ setup(context) {
 | `dialog:open` | 通知 | ダイアログの種類 |
 | `dialog:close` | 通知 | ダイアログの種類 |
 
+## 素材（assets）
+
+音・画像などの素材は `assets/` に置き、拡張子を除いたパス（`audio/click` など）で引く。metaroom の `assets/` には既定の素材（生成した足音・クリック音）がある。アプリの `assets/` に同じ名前の素材を置くと、そちらを使用する。プラグインは登録先 `asset` に URL を登録して上書きできる。
+
+アプリは `vite.config.js` に `metaroomAssets()`（`metaroom/vite/assets.js`）を加え、`import assets from 'virtual:metaroom-assets'` で得た一覧を `createMetaroom({ assets })` に渡す。`app.assets.url(name)` とプラグインの `context.assets.url(name)` で URL を引く。`assets.names(prefix)` は名前の一覧を返す。
+
 ## audio プラグイン
 
-`audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。`footsteps` を省略すると、生成した足音を使用する。戻り値の API は `playSfx(name, { delay, at, share, spatial })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`settings: false` を指定しない限り、設定画面に「サウンド」（音量）を加える。`testSound` に効果音の名前を渡すと、音量を変えたときに鳴らす。`playSfx` に `at`（`{ x, y, z }`）を渡すと、マルチプレイの参加者の画面でもその位置の音として鳴らす。`share: false` を指定すると送らない。`spatial`（`{ gain, pan }`）は自分の画面で鳴らす音量と左右とする。
+`audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。`effects` の `url` を省略すると素材 `audio/<名前>` を、`footsteps` を省略すると素材 `audio/footstep-*` を使用する。戻り値の API は `playSfx(name, { delay, at, share, spatial })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`settings: false` を指定しない限り、設定画面に「サウンド」（音量）を加える。`testSound` に効果音の名前を渡すと、音量を変えたときに鳴らす。`playSfx` に `at`（`{ x, y, z }`）を渡すと、マルチプレイの参加者の画面でもその位置の音として鳴らす。`share: false` を指定すると送らない。`spatial`（`{ gain, pan }`）は自分の画面で鳴らす音量と左右とする。
 
 ## gamepad・vr プラグイン
 

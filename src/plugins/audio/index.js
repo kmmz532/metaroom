@@ -1,21 +1,28 @@
 // 効果音と足音のプラグイン。自分の足音（player:footstep）と参加者の足音（multiplayer:footstep）を鳴らす。
-// options は createAudio と同じ（effects・footsteps・volumeKey）。footsteps を省略すると、生成した足音を使用する。
-// settings: 設定画面に「サウンド」（音量）を加えるか（既定 true）/ testSound: 音量を変えたときに鳴らす効果音の名前
+//   effects: { 名前: { gain, url } }。url を省略すると、素材 audio/<名前> を使用する（context.assets）
+//   footsteps: 足音の URL の配列。省略すると、素材 audio/footstep-1・audio/footstep-2… を使用する
+//   volumeKey: 全体の音量を保存する名前（prefs.js）
+//   settings: 設定画面に「サウンド」（音量）を加えるか（既定 true）/ testSound: 音量を変えたときに鳴らす効果音の名前
 // 戻り値の API:
 //   playSfx(name, { delay, at, share, spatial }): 効果音を鳴らす。at（{ x, y, z }）を渡すと、マルチプレイの参加者にも
 //     その位置の音として鳴らす（share: false で送らない）。spatial（{ gain, pan }）で自分の画面での音量と左右を変える
 //   playFootstep(run, side, { gain, pan })・volume()・setVolume(value)
 import { createAudio } from '../../audio.js';
-import { footstepUrls } from './footsteps.js';
 
-export { footstepUrls };
-
-export default function audio({ footsteps, settings = true, testSound = null, ...options } = {}) {
+export default function audio({ effects = {}, footsteps, settings = true, testSound = null, ...options } = {}) {
   return {
     id: 'audio',
     setup(context) {
-      const base = createAudio({ ...options, footsteps: footsteps ?? footstepUrls() });
-      const { hooks } = context;
+      const { hooks, assets } = context;
+      const asset = (name) => assets?.url?.(`audio/${name}`) ?? null;
+      const resolvedEffects = Object.fromEntries(
+        Object.entries(effects)
+          .map(([name, effect]) => [name, { ...effect, url: effect.url ?? asset(name) }])
+          .filter(([, effect]) => effect.url)
+      );
+      const steps =
+        footsteps ?? (assets?.names?.('audio/footstep-') ?? []).map((name) => assets.url(name)).filter(Boolean);
+      const base = createAudio({ ...options, effects: resolvedEffects, footsteps: steps });
       hooks.on('player:footstep', (run, side) => base.playFootstep(run, side));
       hooks.on('multiplayer:footstep', (run, side, spatial) => base.playFootstep(run, side, spatial));
       // 参加者が鳴らした効果音を、その位置の音として鳴らす

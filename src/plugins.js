@@ -137,6 +137,7 @@ function createMenuRegistry() {
 export const CORE_REGISTRIES = [
   'emote',
   'avatar-action',
+  'asset',
   'command',
   'keybind',
   'setting',

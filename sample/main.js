@@ -13,12 +13,14 @@ import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
 import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
 import { AvatarController } from 'metaroom/avatar/avatar-controller.js';
 import { registerPwa } from 'metaroom/pwa/register.js';
+import assets from 'virtual:metaroom-assets';
 import audio from 'metaroom/plugins/audio';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 
 // ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ・キー操作・設定画面。metaroom の createMetaroom） ----
 const app = createMetaroom({
   title: 'metaroom sample',
+  assets,
   lang: [{ ja_jp, en_us }, lampLang, chatLang, emoteLang, multiplayerLang],
   background: 0x1f2937,
   keys: { load: () => loadPref('sample:keys', {}), save: (value) => savePref('sample:keys', value) }
@@ -90,7 +92,7 @@ for (const seat of seats) {
 // ---- エモート（emotes プラグイン。メニューから選ぶ） ----
 host.use(emotes());
 // 自分と参加者の足音（audio プラグイン）
-host.use(audio({ volumeKey: 'sample:volume' }));
+host.use(audio({ volumeKey: 'sample:volume', effects: { click: { gain: 0.4 } }, testSound: 'click' }));
 
 // ---- プレイヤー（metaroom の createPlayer。アバター・移動・座る・視点・写真・Webカメラ追跡） ----
 // アバターは VRM・GLB・FBX・MMD・ZIP・unitypackage・フォルダを読み込める

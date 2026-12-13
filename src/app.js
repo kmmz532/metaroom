@@ -10,6 +10,7 @@
 //       既定では、開くときにポインターロックを外し、閉じるときにフック menu:relock で戻すよう知らせる。
 //       開けるかどうかはフック menu:open（判定）、移動のキーかどうかはフック menu:movement-key（書き換え。false とキーのコード）で決める
 //     menuKey: アクションメニューを開くキー（既定 KeyR。null で登録しない）
+//     assets: 素材の一覧（{ 名前: URL }。virtual:metaroom-assets）。app.assets.url(名前) で引く
 //     settings: { keys, quality } 設定画面に「キー設定」「画質」の節を加えるか（既定はどちらも true）
 //     keys: { load(), save(bindings), onChange(bindings) }（createControls に渡す）
 //   app.start(update): 描画ループを始める。毎フレーム update(dt) の後に emit('frame', dt, camera) を呼び、描画する。
@@ -21,6 +22,7 @@ import { createTranslator, localeFromLanguage } from './i18n.js';
 import { createControls } from './input/controls.js';
 import { lang as coreLang } from './lang/index.js';
 import { createPluginHost } from './plugins.js';
+import { createAssets } from './assets.js';
 import { createRenderQuality } from './render-quality.js';
 import { createDialog } from './ui/dialog.js';
 import { createFrame } from './ui/frame.js';
@@ -41,6 +43,7 @@ export function createMetaroom({
   menu: menuOptions = {},
   keys = {},
   menuKey = 'KeyR',
+  assets: assetFiles = {},
   settings: settingsOptions = {},
   maxDelta = 0.05
 } = {}) {
@@ -54,7 +57,10 @@ export function createMetaroom({
   document.documentElement.lang = translator.locale.split('_')[0];
 
   // ---- プラグイン ----
-  const host = createPluginHost({ t });
+  // 素材はプラグインの context.assets からも引ける。登録先 asset で URL を上書きできる
+  const assets = {};
+  const host = createPluginHost({ t, assets });
+  Object.assign(assets, createAssets({ files: assetFiles, registries: host.registries }));
   const { hooks } = host;
 
   // ---- 画面の枠・通知・ダイアログ ----
@@ -180,6 +186,7 @@ export function createMetaroom({
     camera,
     renderer,
     quality,
+    assets,
     controls,
     settings,
     menu,
