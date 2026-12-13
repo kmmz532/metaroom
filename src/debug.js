@@ -1,6 +1,6 @@
 // デバッグ表示。URL に ?debug または #debug を付けたときに使用する。
 //
-//   const log = createDebugLog({ enabled, renderer, formats })
+//   const log = createDebugLog({ enabled, renderer, formats })（renderer は、あとで決まる場合は関数で渡せる）
 //     log(kind, data): 記録する（無効のときは何もしない）
 //     log.summary(): 貼り付けやすい要約 / log.full(): 環境と記録の JSON
 //   createDebugPanel({ log, t, bars }): 画面右下のパネル。bars は追加する行（要素の配列）
@@ -70,7 +70,7 @@ export function createDebugLog({ enabled = DEBUG_ENABLED, renderer = null, forma
       userAgent: navigator.userAgent,
       viewport: `${innerWidth}x${innerHeight} @${devicePixelRatio}`,
       three: THREE.REVISION,
-      maxAnisotropy: renderer?.capabilities.getMaxAnisotropy()
+      maxAnisotropy: (typeof renderer === 'function' ? renderer() : renderer)?.capabilities.getMaxAnisotropy()
     };
     return ['```json', JSON.stringify({ env, entries }, null, 2), '```'].join(NL);
   };
