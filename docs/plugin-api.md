@@ -158,7 +158,7 @@ setup(context) {
 | `menu:open` | 判定 | なし。`false` を返すとアクションメニューを開かない |
 | `menu:relock` | 通知 | アクションメニューを閉じ、視点のポインターロックを戻すとき |
 | `menu:movement-key` | 書き換え | 移動のキーかどうか（`false`）とキーのコード。移動のキーはメニューの数字キーの処理から除く |
-| `player:sit` | 判定 | 座る椅子。`false` を返すとその椅子に座らない |
+| `player:sit` | 判定 | 座る椅子（床に座るときは `null`）。`false` を返すと座らない |
 | `player:stand` | 判定 | なし。`false` を返すと立ち上がらない |
 | `player:seat-occupied` | 書き換え | ほかの参加者が座っているか（`false`）と椅子 |
 | `player:posture` | 判定 | なし。`false` を返すと、しゃがむ・ジャンプなど姿勢を変えない |
