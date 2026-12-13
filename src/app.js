@@ -9,7 +9,7 @@
 //     menu: { label, canOpen(), onOpen(), onClose(relock), isMovementKey(code) }（createRadialMenu に渡す）。
 //       既定では、開くときにポインターロックを外し、閉じるときにフック menu:relock で戻すよう知らせる。
 //       開けるかどうかはフック menu:open（判定）、移動のキーかどうかはフック menu:movement-key（書き換え。false とキーのコード）で決める
-//     menuKey: アクションメニューを開くキー（既定 KeyR。null で登録しない）
+//     menuKey: アクションメニューを開くキー（既定 KeyR。null で登録しない）/ helpKey: 操作ガイドのキー（既定 KeyH）
 //     assets: 素材の一覧（{ 名前: URL }。virtual:metaroom-assets）。app.assets.url(名前) で引く
 //     shaders: シェーダーの一覧（virtual:metaroom-assets の shaders）。app.shaders.material(名前, 既定) で使う
 //     settings: { keys, quality } 設定画面に「キー設定」「画質」の節を加えるか（既定はどちらも true）
@@ -45,6 +45,7 @@ export function createMetaroom({
   menu: menuOptions = {},
   keys = {},
   menuKey = 'KeyR',
+  helpKey = 'KeyH',
   assets: assetFiles = {},
   shaders: shaderFiles = {},
   settings: settingsOptions = {},
@@ -146,6 +147,12 @@ export function createMetaroom({
   });
   host.registries.register('command', 'menu', () => menu.toggle());
   host.registries.register('command', 'help', () => frame.toggleHelp());
+  if (helpKey)
+    host.registries.register('keybind', 'help', {
+      key: helpKey,
+      label: t('metaroom.help'),
+      group: t('metaroom.keys.group.other')
+    });
   if (menuKey)
     host.registries.register('keybind', 'menu', {
       key: menuKey,

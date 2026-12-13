@@ -37,7 +37,7 @@ import {
   startEmote
 } from '../avatar/pose.js';
 import { createKeyboardInput } from '../input/keyboard.js';
-import { keyLabel } from '../input/key-bindings.js';
+import { keyLabel, matchesBinding } from '../input/key-bindings.js';
 import { createActions } from '../interaction/actions.js';
 import { keyCapIcon, mouseRightIcon, renderActionPrompt } from '../ui/action-prompt.js';
 import { createKeyboardLock, createLookInput, createTouchUi } from '../input/look.js';
@@ -166,7 +166,17 @@ export function createPlayer(
     }
   }
   const { bindings } = controls;
-  const keyboard = createKeyboardInput({ bindings, canPress: () => !isBlocked(), ...keyboardOptions });
+  // 2回押しで走るキーは、1人称では前だけ、ほかの視点ではどの方向でもよい（体が進む向きへ回るため）。
+  // 走るキー（Ctrl など）は、写真モード以外ではブラウザーの既定の動作を止める
+  const keyboard = createKeyboardInput({
+    bindings,
+    canPress: () => !isBlocked(),
+    sprintTapActions: () => (firstPerson() ? ['forward'] : ['forward', 'backward', 'left', 'right']),
+    preventDefault: (e) => !photo.state.active && matchesBinding(e.code, bindings.sprint),
+    ...keyboardOptions
+  });
+  // ダイアログを開くと keyup が届かず、押したままの扱いになるため、すべて離した扱いにする
+  hooks.on('dialog:open', () => keyboard.releaseKeys());
   const joystick = joystickElements.base ? createJoystick(joystickElements.base, joystickElements.knob) : null;
 
   // ---- 視点 ----
@@ -183,11 +193,11 @@ export function createPlayer(
     isPinching: () => pinch?.isPinching() ?? false,
     // クリックすると腕を振る。フック player:swing（判定）で止められる
     onClick: () => {
-      if (!isBlocked() && hooks.check('player:swing')) startSwing();
+      if (!isBlocked() && !movement.isProne() && hooks.check('player:swing')) startSwing();
     },
     ...lookOptions,
     // フック look:enabled（判定）で、視点を回さない間を決められる（モニターや選択画面を開いている間など）
-    blocked: () => isBlocked() || lookOptions.blocked?.() || !hooks.check('look:enabled'),
+    blocked: () => isBlocked() || app.menu.state.open || lookOptions.blocked?.() || !hooks.check('look:enabled'),
     onLockChange(locked) {
       if (locked) document.body.classList.remove('top-bar-visible');
       if (crosshair) crosshair.style.display = locked && firstPerson() ? 'block' : 'none';
@@ -477,6 +487,17 @@ export function createPlayer(
     addEventListener('keydown', (e) => {
       // プラグインはフック input:keydown（判定）でキーを先に受け取れる。false を返すとここでは扱わない
       if (!hooks.check('input:keydown', e)) return;
+      // ダイアログを開いている間は、そのダイアログと同じ ID の操作のキーで閉じる（インベントリのキーなど）
+      if (dialog.isDialogOpen() && !e.repeat) {
+        const id = Object.keys(bindings).find(
+          (name) => matchesBinding(e.code, bindings[name]) && dialog.isDialogOpen(name)
+        );
+        if (id) {
+          e.preventDefault();
+          dialog.closeDialog();
+          return;
+        }
+      }
       if (dialog.isDialogOpen() || e.repeat || keyboard.isTyping(e)) return;
       if (e.code === 'Escape') {
         look.hideCursor(false);
@@ -509,8 +530,11 @@ export function createPlayer(
       crouch: 'btn-touch-crouch',
       ...touchButtons
     };
+    // 座るボタンは、近くに椅子があればそこに座る（キーの sit は差し替えられるため、ここでは直接座る）
+    const press = { sit: () => sitting.toggle() };
     for (const [id, elementId] of Object.entries(buttons))
-      if (elementId) document.getElementById(elementId)?.addEventListener('click', () => runCommand(id));
+      if (elementId)
+        document.getElementById(elementId)?.addEventListener('click', () => (press[id] ? press[id]() : runCommand(id)));
   }
   function runCommand(id) {
     const command = host.registries.has('command') ? host.registries.of('command').get(id) : null;
