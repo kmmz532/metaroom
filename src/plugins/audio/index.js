@@ -1,8 +1,8 @@
 // 効果音と足音のプラグイン。自分の足音（player:footstep）と参加者の足音（multiplayer:footstep）を鳴らす。
 // options は createAudio と同じ（effects・footsteps・volumeKey）。footsteps を省略すると、生成した足音を使用する。
 // 戻り値の API:
-//   playSfx(name, { delay, at, share }): 効果音を鳴らす。at（{ x, y, z }）を渡すと、マルチプレイの参加者にも
-//     その位置の音として鳴らす（share: false で送らない）
+//   playSfx(name, { delay, at, share, spatial }): 効果音を鳴らす。at（{ x, y, z }）を渡すと、マルチプレイの参加者にも
+//     その位置の音として鳴らす（share: false で送らない）。spatial（{ gain, pan }）で自分の画面での音量と左右を変える
 //   playFootstep(run, side, { gain, pan })・volume()・setVolume(value)
 import { createAudio } from '../../audio.js';
 import { footstepUrls } from './footsteps.js';
@@ -23,8 +23,8 @@ export default function audio({ footsteps, ...options } = {}) {
         const at = Array.isArray(data.at) ? { x: data.at[0], y: data.at[1], z: data.at[2] } : null;
         base.playSfx(data.name, 0, spatial(at));
       });
-      function playSfx(name, { delay = 0, at = null, share = true } = {}) {
-        base.playSfx(name, delay);
+      function playSfx(name, { delay = 0, at = null, share = true, spatial } = {}) {
+        base.playSfx(name, delay, spatial);
         if (share && at) {
           const send = () => hooks.emit('multiplayer:send', 'audio:sfx', { name, at: [at.x, at.y, at.z] });
           if (delay > 0) setTimeout(send, delay * 1000);

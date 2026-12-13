@@ -170,7 +170,7 @@ setup(context) {
 
 ## audio プラグイン
 
-`audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。`footsteps` を省略すると、生成した足音を使用する。戻り値の API は `playSfx(name, { delay, at, share })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`playSfx` に `at`（`{ x, y, z }`）を渡すと、マルチプレイの参加者の画面でもその位置の音として鳴らす。`share: false` を指定すると送らない。
+`audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。`footsteps` を省略すると、生成した足音を使用する。戻り値の API は `playSfx(name, { delay, at, share, spatial })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`playSfx` に `at`（`{ x, y, z }`）を渡すと、マルチプレイの参加者の画面でもその位置の音として鳴らす。`share: false` を指定すると送らない。`spatial`（`{ gain, pan }`）は自分の画面で鳴らす音量と左右とする。
 
 ## gamepad・vr プラグイン
 
