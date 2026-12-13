@@ -4,7 +4,7 @@
 //
 // 登録先 area の値
 //   bounds: 歩ける範囲 { minX, maxX, minZ, maxZ }
-//   camera: 省略可。{ margin }（カメラが範囲の外へ出られる距離。既定 0）
+//   camera: 省略可。{ margin, bounds }（カメラが範囲の外へ出られる距離。既定 0。bounds はカメラだけの範囲で、既定は歩ける範囲）
 //   colliders(): 省略可。このエリアにいる間の当たり判定の箱の配列
 //   supports(): 省略可。このエリアにいる間の乗れる箱の配列
 //
@@ -44,7 +44,7 @@ export function createAreas(host, { current, next = current } = {}) {
       ['minZ', -1],
       ['maxZ', 1]
     ]) {
-      const goal = area.bounds[key] + sign * margin;
+      const goal = (area.camera?.bounds ?? area.bounds)[key] + sign * margin;
       camera[key] = cameraReady && Number.isFinite(camera[key]) ? THREE.MathUtils.damp(camera[key], goal, 6, dt) : goal;
     }
     cameraReady = true;

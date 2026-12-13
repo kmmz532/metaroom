@@ -85,7 +85,7 @@ host.hooks.emit('frame', dt, camera);
 | 項目 | 内容 |
 |---|---|
 | `bounds` | 歩ける範囲 `{ minX, maxX, minZ, maxZ }` |
-| `camera` | 省略可。`{ margin }`。カメラが範囲の外へ出られる距離（既定 0） |
+| `camera` | 省略可。`{ margin, bounds }`。`margin` はカメラが範囲の外へ出られる距離（既定 0）、`bounds` はカメラだけの範囲（既定は歩ける範囲） |
 | `colliders()` | 省略可。このエリアにいる間の当たり判定の箱の配列 |
 | `supports()` | 省略可。このエリアにいる間の乗れる箱の配列 |
 
