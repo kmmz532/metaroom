@@ -134,5 +134,6 @@
   "metaroom.player.menu.fullscreen": "全画面（Ctrl対応）",
   "metaroom.player.menu.fullscreenExit": "全画面を終了",
   "metaroom.player.touch.prone": "横になる",
-  "metaroom.player.touch.rise": "起きる"
+  "metaroom.player.touch.rise": "起きる",
+  "metaroom.player.viewButton": "視点：{mode}"
 }

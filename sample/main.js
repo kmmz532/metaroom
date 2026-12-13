@@ -129,7 +129,6 @@ const me = createPlayer(app, {
 });
 const { avatar, movement, sitState, photo, bindings, gait, emote } = me;
 const player = me.group;
-const viewCamera = me.view;
 avatarName.textContent = avatar.name;
 const avatarInput = document.getElementById('avatar-input');
 avatarInput.accept = AVATAR_FILE_ACCEPT;
@@ -262,13 +261,9 @@ host.menu.add('tools', () => [
     }
   }
 ]);
-// 右下のバー（メニュー・写真・視点）。視点のボタンには現在の視点を出す
-const viewButton = document.getElementById('btn-view');
-const showView = () =>
-  (viewButton.textContent = `${t('sample.menu.view')}：${t('sample.view.' + viewCamera.state.mode)}`);
+// 右下のバー（メニュー・写真）。視点のボタンは createPlayer が扱う
 document.getElementById('btn-action-menu').addEventListener('click', () => menu.toggle());
 document.getElementById('btn-photo').addEventListener('click', () => photo.toggle());
-viewButton.addEventListener('click', () => viewCamera.cycle());
 // キー操作は createPlayer が行う。部屋のパネルやチャットを開いている間は渡さず、Enter でチャットを開く
 hooks.guard('input:keydown', (e) => {
   if (roomDialog.open || chatUi.overlay.isOpen()) return false;
@@ -294,11 +289,8 @@ document.getElementById('btn-action').addEventListener('click', () => actions.ru
 
 // ---- 毎フレーム ----
 // 移動・ポーズ・カメラ・描画は createPlayer の update が行う（描画するため true を返す）
-let shownView = viewCamera.state.mode;
-showView();
 app.start((dt) => {
   actions.update();
   mp.update(dt);
-  if (shownView !== viewCamera.state.mode) showView((shownView = viewCamera.state.mode));
   return me.update(dt);
 });

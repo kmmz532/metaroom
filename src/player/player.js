@@ -410,8 +410,13 @@ export function createPlayer(
     if (['locked', 'unsupported', 'failed'].includes(result)) showToast(t(`metaroom.player.fullscreen.${result}`));
   }
   let pinch = null;
+  let viewButtonElement = null;
+  let shownViewMode = null;
   if (inputOptions !== false) bindInput(inputOptions);
-  function bindInput({ touchButtons = {} } = {}) {
+  function bindInput({ touchButtons = {}, viewButton = 'btn-view' } = {}) {
+    // 視点のボタン。押すと視点を切り替え、今の視点を表示する（updateCamera で更新する）
+    viewButtonElement = viewButton ? document.getElementById(viewButton) : null;
+    viewButtonElement?.addEventListener('click', () => view.cycle());
     // Esc はフック escape（書き換え）で、手前に開いているものを1つだけ閉じる。閉じたら true を返す
     hooks.filter('escape', (done) => done || (app.menu.state.open && (app.menu.back(), true)), { priority: 20 });
     hooks.filter('escape', (done) => done || (photo.state.active && (photo.toggle(), true)), { priority: 50 });
@@ -730,6 +735,12 @@ export function createPlayer(
   // 写真モードでは、ジャンプ・スニークのキーでカメラを上下に動かす（床から天井の手前まで）。
   // view.hideAvatar() が true の間はアバターを隠し、view.override(dt) が true を返せばカメラを置かない
   function updateCamera(dt) {
+    if (viewButtonElement && shownViewMode !== view.state.mode) {
+      shownViewMode = view.state.mode;
+      viewButtonElement.textContent = t('metaroom.player.viewButton', {
+        mode: t(`metaroom.player.view.${shownViewMode}`)
+      });
+    }
     if (avatar.root) avatar.root.visible = !firstPerson() && !viewOptions.hideAvatar?.();
     const crouchDrop = avatar.root ? Math.min(0, avatar.root.position.y - floorLift) : 0;
     const prone = THREE.MathUtils.smoothstep(movement.state.proneBlend, 0, 1);

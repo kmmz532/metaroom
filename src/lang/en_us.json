@@ -134,5 +134,6 @@
   "metaroom.player.menu.fullscreen": "Fullscreen (Ctrl keys)",
   "metaroom.player.menu.fullscreenExit": "Exit fullscreen",
   "metaroom.player.touch.prone": "Lie down",
-  "metaroom.player.touch.rise": "Get up"
+  "metaroom.player.touch.rise": "Get up",
+  "metaroom.player.viewButton": "View: {mode}"
 }
