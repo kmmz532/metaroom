@@ -16,6 +16,8 @@ import { registerPwa } from 'metaroom/pwa/register.js';
 import assets from 'virtual:metaroom-assets';
 import audio from 'metaroom/plugins/audio';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
+import portal from 'metaroom/plugins/portal';
+import { createPortalGate } from './portal-gate.js';
 
 // ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ・キー操作・設定画面。metaroom の createMetaroom） ----
 const app = createMetaroom({
@@ -89,6 +91,52 @@ for (const seat of seats) {
   scene.add(chair);
 }
 
+// ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 10 m × 奥行き 10 m） ----
+const GARDEN = { x: 0, z: -20, half: 5 };
+const grass = new THREE.Mesh(
+  new THREE.PlaneGeometry(GARDEN.half * 2, GARDEN.half * 2),
+  new THREE.MeshStandardMaterial({ color: 0x4d7c0f })
+);
+grass.rotation.x = -Math.PI / 2;
+grass.position.set(GARDEN.x, 0.002, GARDEN.z);
+scene.add(grass);
+
+// ---- エリア（歩ける空間。createPlayer が今いるエリアの範囲にプレイヤーとカメラを収める） ----
+host.registries.register('area', 'room', {
+  bounds: { minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF },
+  colliders: () => colliders,
+  supports: () => colliders
+});
+host.registries.register('area', 'garden', {
+  bounds: {
+    minX: GARDEN.x - GARDEN.half,
+    maxX: GARDEN.x + GARDEN.half,
+    minZ: GARDEN.z - GARDEN.half,
+    maxZ: GARDEN.z + GARDEN.half
+  }
+});
+
+// ---- ポータル（portal プラグイン。入ると、もう一方のエリアのポータルの前へ移る） ----
+const gates = [
+  { id: 'to-garden', areas: ['room', 'garden'], at: [-2.5, -HALF + 0.3], rotation: 0, color: 0x38bdf8 },
+  {
+    id: 'to-room',
+    areas: ['garden', 'room'],
+    at: [GARDEN.x, GARDEN.z + GARDEN.half - 0.5],
+    rotation: Math.PI,
+    color: 0xf472b6
+  }
+].map((def) => ({ ...def, gate: createPortalGate({ color: def.color }) }));
+for (const { gate, at, rotation } of gates) {
+  gate.group.position.set(at[0], 0, at[1]);
+  gate.group.rotation.y = rotation;
+  scene.add(gate.group);
+}
+// 移った先は、向こうのポータルの 1.2 m 手前で、ポータルに背を向ける
+const exitOf = (id) => {
+  const { at, rotation } = gates.find((g) => g.id === id);
+  return { x: at[0] + Math.sin(rotation) * 1.2, z: at[1] + Math.cos(rotation) * 1.2, facing: rotation };
+};
 // ---- エモート（emotes プラグイン。メニューから選ぶ） ----
 host.use(emotes());
 // 自分と参加者の足音（audio プラグイン）
@@ -103,18 +151,8 @@ const clothButton = document.getElementById('btn-cloth');
 const me = createPlayer(app, {
   spawn: SPAWN.toArray(),
   ceiling: CEILING,
-  // 部屋の内側に収める。箱の当たり判定も使うため true を返す
-  world: {
-    clampToArea(pos, r) {
-      pos.x = THREE.MathUtils.clamp(pos.x, -HALF + r, HALF - r);
-      pos.z = THREE.MathUtils.clamp(pos.z, -HALF + r, HALF - r);
-      return true;
-    },
-    colliders: () => colliders,
-    supports: () => colliders
-  },
+  // 歩ける範囲と当たり判定は、上で登録したエリアから決まる
   seats: () => seats,
-  bounds: () => ({ minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF }),
   prefPrefix: 'sample:',
   blocked: () => menu.state.open || roomDialog.open || chatUi.overlay.isOpen(),
   avatar: {
@@ -129,6 +167,32 @@ const me = createPlayer(app, {
 });
 const { avatar, movement, sitState, photo, gait, emote } = me;
 const player = me.group;
+// ポータルはプレイヤーを動かすため、createPlayer の後で使う
+host.use(
+  portal({
+    area: 'room',
+    player: { group: player },
+    posture: {
+      isSitting: () => sitState.active,
+      isJumping: () => movement.jump.active,
+      isProne: () => movement.isProne()
+    },
+    portals: gates.map(({ id, areas, gate }) => {
+      const other = id === 'to-garden' ? 'to-room' : 'to-garden';
+      return {
+        id,
+        areas,
+        anchor: gate.group,
+        reach: 0.5,
+        auto: true,
+        teleport: true,
+        destination: () => exitOf(other),
+        facing: () => exitOf(other).facing
+      };
+    })
+  })
+);
+
 avatarName.textContent = avatar.name;
 const avatarInput = document.getElementById('avatar-input');
 avatarInput.accept = AVATAR_FILE_ACCEPT;
@@ -279,5 +343,6 @@ hooks.guard('input:keydown', (e) => {
 // 移動・ポーズ・カメラ・描画は createPlayer の update が行う（描画するため true を返す）
 app.start((dt) => {
   mp.update(dt);
+  for (const { gate } of gates) gate.update(dt);
   return me.update(dt);
 });

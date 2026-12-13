@@ -91,6 +91,8 @@ host.hooks.emit('frame', dt, camera);
 
 createPlayer は、今いるエリアの範囲にプレイヤーとカメラを収め、写真モードのカメラの範囲（`bounds` の既定）にも使う。今いるエリアは portal プラグインのエリアとし、portal がなければ最初に登録したエリアとする。出入口を通る間は、カメラの範囲を行き先のエリアへ滑らかに移す。エリアを1つも登録しなければ、範囲には収めない。`createAreas(host, { current, next })` で、createPlayer を使わずに作ることもできる。
 
+エリアどうしは portal プラグインの出入口でつなぐ。出入口は、ドアのように歩いて通り抜けるもののほか、`teleport: true` で離れた場所へすぐ移るもの（`facing(from)` で移った後の向き）にもできる。`auto: true` の出入口は、操作を選ばなくても `reach` の中に入っただけで使う。サンプルは、部屋と庭を楕円のポータルでつないでいる。
+
 ### 物と部屋
 
 `createObjects(host, { parent })` を呼ぶと、次の登録先が加わる。物は `parent`（three.js のグループ）に置く。

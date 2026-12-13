@@ -12,6 +12,9 @@
 //     canUse(): 省略可。そのときに使えるか
 //     prepare(dt, info): 省略可。通る前の動き（向きを変える・ドアを開けるなど）。終わったら true を返す
 //     finish(dt, info): 省略可。通った後の動き（ドアを閉めるなど）。終わったら true を返す
+//     teleport: true にすると、歩かずに destination へすぐ移る（離れた場所へつなぐポータルなど）
+//     facing(from): 省略可。teleport で移った後に向く方向（ラジアン）
+//     auto: true にすると、reach の中に入っただけで使う（操作の案内を出さない）
 //       info は { portal, from, to }
 //   area: 最初にいるエリア
 //   player: { group, radius } / view: { firstPerson(), yaw() } 一人称視点では、カメラの向きを保ったまま歩く
@@ -69,7 +72,7 @@ export function createPortals({
     let best = null;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const portal of portals) {
-      if (!canUse(portal.id)) continue;
+      if (portal.auto || !canUse(portal.id)) continue;
       const distance = distanceTo(portal);
       if (distance < bestDistance) {
         bestDistance = distance;
@@ -114,6 +117,12 @@ export function createPortals({
       }
       if (current.phase === 'crossing') {
         const destination = current.portal.destination(current.from);
+        if (current.portal.teleport) {
+          player.position.x = destination.x;
+          player.position.z = destination.z;
+          const facing = current.portal.facing?.(current.from);
+          if (facing !== undefined) player.rotation.y = facing;
+        }
         const target = current.portal.waypoint?.(current.from, player.position, destination) ?? destination;
         const walking = walkToward(dt, target);
         if (Math.hypot(player.position.x - destination.x, player.position.z - destination.z) < 0.001) {
@@ -150,6 +159,7 @@ export function createPortals({
     isUsing: (id) => (id ? active?.portal.id === id : active !== null),
     // 使っている出入口の { portal, from, to, phase }（なければ null）
     current: () => active,
+    list: () => [...portals],
     canUse,
     nearby,
     use,
@@ -163,6 +173,17 @@ export default function portal({ actions = true, ...options }) {
     setup(context) {
       const api = createPortals({ hooks: context.hooks, ...options });
       context.register('movement', 'portal', api.controller);
+      // auto の出入口は、届く距離に入ったら使う（入ったまま戻ってこないよう、出るまで同じ出入口は使わない）
+      let inside = new Set();
+      context.hooks.on('player:before-update', () => {
+        const now = new Set();
+        for (const portal of api.list()) {
+          if (!portal.auto || api.distanceTo(portal.id) > (portal.reach ?? 0.62)) continue;
+          now.add(portal.id);
+          if (!inside.has(portal.id) && api.canUse(portal.id)) api.use(portal.id);
+        }
+        inside = now;
+      });
       // 出入口の操作は、ほかの操作より先に判定する（stage: first）
       if (actions)
         context.register('interactable', 'portal', {
