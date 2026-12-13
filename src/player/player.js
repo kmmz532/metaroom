@@ -144,11 +144,14 @@ export function createPlayer(
   // ---- キー入力 ----
   if (commands) {
     for (const [id, [key, label, keyGroup]] of Object.entries(KEYBINDS)) {
-      if (host.registries.of('keybind').has(id)) continue;
+      if (host.registries.of('keybind').has(id) || keys[id] === null) continue;
+      // keys[id] はキーの文字列か { key, label, group }（省略した値は既定のまま）
+      const custom = typeof keys[id] === 'string' ? { key: keys[id] } : (keys[id] ?? {});
       host.registries.register('keybind', id, {
-        key: keys[id] ?? key,
+        key: key,
         label: t(`metaroom.player.keys.${label}`),
-        group: t(`metaroom.player.keys.group.${keyGroup}`)
+        group: t(`metaroom.player.keys.group.${keyGroup}`),
+        ...custom
       });
     }
   }
@@ -398,9 +401,11 @@ export function createPlayer(
     crouch: () => movement.toggleDeepCrouch(),
     fullscreen: () => toggleFullscreen()
   };
+  // commands にオブジェクトを渡すと、同じ ID の操作を差し替える（null で登録しない）
   if (commands) {
-    for (const [id, run] of Object.entries(COMMANDS)) {
-      if (!host.registries.of('command').has(id)) host.registries.register('command', id, run);
+    const overrides = typeof commands === 'object' ? commands : {};
+    for (const [id, run] of Object.entries({ ...COMMANDS, ...overrides })) {
+      if (run && !host.registries.of('command').has(id)) host.registries.register('command', id, run);
     }
   }
 

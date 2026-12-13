@@ -220,8 +220,8 @@ setup(context) {
 | `clampCamera` | カメラの位置を収める処理。省略すると `bounds` と天井から求める |
 | `blocked` | 部屋の操作を止める間（メニューなど）に `true` を返す関数。`app.modal` で画面を開いている間（ダイアログを含む）は常に止める |
 | `prefPrefix` | 設定の保存名の前に付ける文字列 |
-| `keys` | 既定のキーの変更（`{ sprint: 'Control' }` など） |
-| `commands` | `false` のとき、操作（`command`・`keybind`）を登録しない |
+| `keys` | 既定のキーの変更。値はキー（`{ sprint: 'Control' }` など）か `{ key, label, group }` とする。`null` を渡すと、そのキーを登録しない |
+| `commands` | `false` のとき、操作（`command`・`keybind`）を登録しない。`{ sit: fn }` のようにオブジェクトを渡すと、同じ ID の操作を差し替える（`null` で登録しない） |
 | `settings` | `false` のとき、設定画面に「表示」「アバター」を加えない |
 | `input` | `false` のとき、キー・Esc・右クリック・タッチのボタン（`btn-touch-jump`・`btn-touch-sit`・`btn-touch-prone`・`btn-touch-crouch`）・照準を扱わない。`{ crosshair: false, touchButtons: { id: 要素の ID } }` で変えられる（要素の ID に `null` を渡すとそのボタンを扱わない）。`viewButton`（既定 `btn-view`）の要素は、押すと視点を切り替え、今の視点を表示する。2本指のピンチでズームし、クリックで腕を振る |
 | `interaction` | `false` のとき、近くの操作を扱わない。既定では、登録先 `interactable` から届く距離（`reach`。既定 1.5 m。座っている間は `seatedReach`）の操作を選んで `button`（既定 `btn-action`）に案内し、操作 `interact` で実行する。座っている間は `seatedOk` の操作だけを選び、`standButton`（既定 `btn-sit-sub`）に「立つ」を出す。`seats` の椅子に座る操作も登録する（`seats: false` で登録しない） |
