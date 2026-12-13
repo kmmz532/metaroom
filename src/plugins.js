@@ -145,7 +145,12 @@ export const CORE_REGISTRIES = [
   'setting',
   'interactable',
   'lang',
-  'movement'
+  'movement',
+  // 物と部屋（createObjects より前に読み込むプラグインも、物の種類と性質を登録できるようにする）
+  'object-type',
+  'object-trait',
+  'object',
+  'room'
 ];
 
 // 登録先の種類ごとの一覧。登録と取り消しは registry:<種類> のフックで通知する
