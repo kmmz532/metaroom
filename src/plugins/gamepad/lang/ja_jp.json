@@ -1,4 +1,6 @@
 {
+  "gamepad.connected": "コントローラーを接続しました",
+  "gamepad.disconnected": "コントローラーを切断しました",
   "gamepad.settings": "コントローラー",
   "gamepad.reset": "初期設定に戻す",
   "gamepad.resetButton": "戻す",

@@ -356,7 +356,9 @@ export function createPlayer(
     avatarHeight: () => avatar.height,
     view: { firstPerson, secondPerson: () => view.state.mode === VIEW.SECOND, yaw: () => view.state.yaw },
     input: {
-      sprintHeld: () => keyboard.state.sprintHeld || keyboard.bindingHeld('sprint'),
+      // フック input:sprint（書き換え）で、ゲームコントローラーなどからも走れる
+      sprintHeld: () =>
+        keyboard.state.sprintHeld || keyboard.bindingHeld('sprint') || hooks.applyFilters('input:sprint', false),
       setSprintHeld: (on) => (keyboard.state.sprintHeld = on),
       sneakHeld: () => keyboard.bindingHeld('sneak'),
       showCrouch,

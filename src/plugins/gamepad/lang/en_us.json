@@ -1,4 +1,6 @@
 {
+  "gamepad.connected": "Controller connected",
+  "gamepad.disconnected": "Controller disconnected",
   "gamepad.settings": "Controller",
   "gamepad.reset": "Reset to defaults",
   "gamepad.resetButton": "Reset",

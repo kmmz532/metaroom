@@ -64,7 +64,10 @@ export function createMetaroom({
   // 素材はプラグインの context.assets からも引ける。登録先 asset で URL を上書きできる
   const assets = {};
   const shaders = {};
-  const host = createPluginHost({ t, assets, shaders });
+  // プラグインの context には、下で作る画面の部品（dialog・modal・showToast・frame・scene など）も渡す。
+  // 設定画面とアクションメニューは context.app.settings・context.app.menu で使う
+  const services = { t, assets, shaders };
+  const host = createPluginHost(services);
   Object.assign(assets, createAssets({ files: assetFiles, registries: host.registries }));
   const { hooks } = host;
   // シェーダーはプラグインの context.shaders からも引ける。登録先 shader と .vsh・.fsh で上書きできる
@@ -204,6 +207,18 @@ export function createMetaroom({
       if (!rendered) renderer.render(scene, view);
     });
   }
+
+  Object.assign(services, {
+    dialog,
+    modal,
+    showToast,
+    frame,
+    scene,
+    camera,
+    renderer,
+    controls,
+    app: { settings, menu }
+  });
 
   return {
     translator,

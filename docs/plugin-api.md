@@ -242,11 +242,12 @@ setup(context) {
 
 ## gamepad・vr プラグイン
 
-`gamepad` はゲームコントローラー、`vr` は WebXR の VR に対応する。どちらもボタンを押すと、`command` レジストリに登録した同じ名前の操作を呼ぶ。アプリは次を行う。
+`gamepad` はゲームコントローラー、`vr` は WebXR の VR に対応する。どちらもボタンを押すと、`command` レジストリに登録した同じ名前の操作を呼ぶ（`jump`・`menu`・`crouch` などは createMetaroom と createPlayer が登録する）。
 
-- 押したときに実行する操作を `command` に登録する（`jump`・`action`・`menu`・`back`・`crouch`・`settings` など）。
-- 毎フレーム `applyFilters('input:move', { forward, right })` で移動量を求め、`look:rotate` を受けてカメラを回す。
-- `vr` を利用する場合は、描画ループを `renderer.setAnimationLoop` で回し、`isPresenting()` の間はカメラの制御を止める。
+- `gamepad` は、`action`（操作 `interact` を実行）・`back`（ダイアログを閉じるか Esc と同じ）・`settings`（設定画面を開く）を登録し、左スティックの押し込みで走る（フック `input:sprint`）。接続と切断は通知で知らせる。`defaults: false` でこれらを行わない。画面を開いている間は `back`・`settings` だけを受け付け、画面やメニューを開いている間はスティックで動かない。
+- 移動量はフック `input:move` に加え、視点は `look:rotate` で回す。createPlayer はどちらも扱う。
+- `vr` の間は、フック `camera:update` でカメラの制御を止める。描画ループは `renderer.setAnimationLoop` で回す（createMetaroom の `start` が行う）。
+- `input:sprint`（書き換え）: 走るキーのほかに走るか。既定は `false`
 
 ## createMetaroom
 

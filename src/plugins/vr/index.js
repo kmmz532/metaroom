@@ -41,6 +41,8 @@ export default function vr({
       const rig = new THREE.Group();
       scene.add(rig);
       const api = createVr({ renderer, camera, rig, onChange: (active) => context.emit('vr:change', { active }) });
+      // VR の間は、カメラを VR が動かす（createPlayer はカメラを置かない）
+      context.hooks.guard('camera:update', () => !api.isPresenting());
       const previous = {};
       let snapped = false;
       let move = { x: 0, y: 0 };

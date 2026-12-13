@@ -54,29 +54,53 @@ export default function gamepad({
   canPress = () => true,
   canMove = () => true,
   settings = true,
-  order = 47
+  order = 47,
+  // 既定の操作（action・back・settings）と、左スティックの押し込みで走る処理を登録するか
+  defaults = true
 } = {}) {
   return {
     id: 'gamepad',
     setup(context) {
       const t = context.t ?? ((key) => key);
+      // 画面を開いている間は、戻る・設定のボタンだけを受け付け、スティックで動かない
+      const modalOpen = () => context.modal?.isOpen() ?? false;
+      if (defaults) {
+        const defaultsList = {
+          action: () => runCommand(context, 'interact'),
+          back: () => {
+            if (context.dialog?.isDialogOpen()) context.dialog.closeDialog();
+            else window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+          },
+          settings: () => context.app?.settings.open()
+        };
+        for (const [id, run] of Object.entries(defaultsList))
+          if (!context.registry('command').has(id)) context.register('command', id, run);
+      }
+      const allowPress = (id) => (!modalOpen() || id === 'back' || id === 'settings') && canPress(id);
+      const allowMove = () => !modalOpen() && !context.app?.menu.state.open && canMove();
       const saved = settings ? loadPref('gamepad-bindings', {}, (v) => v !== null && !Array.isArray(v)) : {};
       const input = createGamepadInput({
         bindings: loadGamepadBindings(bindings, saved),
         onPress: (id) => {
-          if (canPress(id)) runCommand(context, id);
+          if (allowPress(id)) runCommand(context, id);
         },
-        onConnect: (connected, pad) => context.emit('gamepad:connect', { connected, pad })
+        onConnect: (connected, pad) => {
+          context.emit('gamepad:connect', { connected, pad });
+          if (defaults) context.showToast?.(t(connected ? 'gamepad.connected' : 'gamepad.disconnected'));
+        }
       });
       context.on('frame', (dt) => {
         const { look, connected } = input.poll();
-        if (!connected || !canMove()) return;
+        if (!connected || !allowMove()) return;
         if (look.x || look.y) context.emit('look:rotate', { dx: look.x * lookSpeed * dt, dy: look.y * lookSpeed * dt });
       });
       context.hooks.filter('input:move', (move) => {
-        if (!input.state.connected || !canMove()) return move;
+        if (!input.state.connected || !allowMove()) return move;
         return { forward: move.forward - input.state.move.y, right: move.right + input.state.move.x };
       });
+      // 左スティックの押し込み（操作 sprint）で走る
+      if (defaults)
+        context.hooks.filter('input:sprint', (held) => held || (input.state.connected && input.held('sprint')));
       // 同じボタンを使っていた操作とは入れ替える
       function setBinding(id, name) {
         const other = Object.keys(input.bindings).find((key) => key !== id && input.bindings[key] === name);
