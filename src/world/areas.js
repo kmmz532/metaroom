@@ -7,6 +7,8 @@
 //   camera: 省略可。{ margin, bounds }（カメラが範囲の外へ出られる距離。既定 0。bounds はカメラだけの範囲で、既定は歩ける範囲）
 //   colliders(): 省略可。このエリアにいる間の当たり判定の箱の配列
 //   supports(): 省略可。このエリアにいる間の乗れる箱の配列
+//   group: 省略可。このエリアの three.js のグループ。今いるエリアと移る先のエリアだけを表示する
+//          （ほかのエリアも見せる場合は、フック area:visible（書き換え）で true を返す）
 //
 // 今いるエリアは current() で決める（portal プラグインがあれば、そのエリア）。
 // 移る途中のエリアは next() で決める（カメラの範囲を先に移すため。既定は current と同じ）
@@ -15,7 +17,7 @@ import * as THREE from 'three';
 const EVERYWHERE = { minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity };
 
 export function createAreas(host, { current, next = current } = {}) {
-  const { registries } = host;
+  const { registries, hooks } = host;
   if (!registries.has('area')) registries.define('area');
   const areas = registries.of('area');
   // current を省略すると、最初に登録したエリアにいるものとする
@@ -51,7 +53,18 @@ export function createAreas(host, { current, next = current } = {}) {
     return camera;
   }
 
+  // group を持つエリアの表示を切り替える。毎フレーム呼ぶ
+  function updateVisibility() {
+    const shown = new Set([currentId(), next?.()]);
+    for (const [id, area] of areas.entries()) {
+      if (!area.group) continue;
+      const visible = shown.has(id);
+      area.group.visible = hooks ? hooks.applyFilters('area:visible', visible, id) : visible;
+    }
+  }
+
   return {
+    updateVisibility,
     current: here,
     currentId,
     get,

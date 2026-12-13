@@ -48,6 +48,10 @@ registerPwa({ name: 'metaroom-sample' });
 scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.2));
 
 // ---- 部屋（幅 8 m × 奥行き 8 m、天井 2.8 m） ----
+// 部屋と庭は別のエリア。それぞれのグループに入れ、今いるエリアだけを表示する
+const roomGroup = new THREE.Group();
+const gardenGroup = new THREE.Group();
+scene.add(roomGroup, gardenGroup);
 const HALF = 4;
 const CEILING = 2.8;
 const floor = new THREE.Mesh(
@@ -57,18 +61,18 @@ const floor = new THREE.Mesh(
 floor.rotation.x = -Math.PI / 2;
 // 壁の箱の底面と同じ高さだとちらつくため、床をわずかに上げる
 floor.position.y = 0.002;
-scene.add(floor);
+roomGroup.add(floor);
 const wallMaterial = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, side: THREE.BackSide });
 const walls = new THREE.Mesh(new THREE.BoxGeometry(HALF * 2, CEILING, HALF * 2), wallMaterial);
 walls.position.y = CEILING / 2;
-scene.add(walls);
+roomGroup.add(walls);
 
 // 当たり判定のある箱。topY を持つ箱には乗れる
 const colliders = [];
 function addBox({ x, z, w, d, h, color }) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
   mesh.position.set(x, h / 2, z);
-  scene.add(mesh);
+  roomGroup.add(mesh);
   colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, topY: h });
   return mesh;
 }
@@ -89,7 +93,7 @@ for (const seat of seats) {
   chair.add(seatMesh, back, leg);
   chair.position.set(seat.x, 0, seat.wz);
   chair.rotation.y = seat.faceYaw;
-  scene.add(chair);
+  roomGroup.add(chair);
 }
 
 // ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 10 m × 奥行き 10 m） ----
@@ -100,15 +104,17 @@ const grass = new THREE.Mesh(
 );
 grass.rotation.x = -Math.PI / 2;
 grass.position.set(GARDEN.x, 0.002, GARDEN.z);
-scene.add(grass);
+gardenGroup.add(grass);
 
 // ---- エリア（歩ける空間。createPlayer が今いるエリアの範囲にプレイヤーとカメラを収める） ----
 host.registries.register('area', 'room', {
   bounds: { minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF },
+  group: roomGroup,
   colliders: () => colliders,
   supports: () => colliders
 });
 host.registries.register('area', 'garden', {
+  group: gardenGroup,
   bounds: {
     minX: GARDEN.x - GARDEN.half,
     maxX: GARDEN.x + GARDEN.half,
@@ -133,7 +139,7 @@ for (const def of gates) {
   def.gate = host.plugins.get('portal-gate').create({ color: def.color });
   def.gate.position.set(def.at[0], 0, def.at[1]);
   def.gate.rotation.y = def.rotation;
-  scene.add(def.gate);
+  (def.areas[0] === 'room' ? roomGroup : gardenGroup).add(def.gate);
 }
 // 移った先は、向こうのポータルの 1.2 m 手前で、ポータルに背を向ける
 const exitOf = (id) => {
@@ -206,7 +212,7 @@ bindFileDrop({ overlay: document.getElementById('drop-overlay'), onFiles: (files
 void avatar.restore();
 
 // ---- プラグイン ----
-host.use(lamp({ scene, position: new THREE.Vector3(2.8, 0, 2.8) }));
+host.use(lamp({ scene: roomGroup, position: new THREE.Vector3(2.8, 0, 2.8) }));
 // プラグインが知らせる出来事は、フックで受け取る
 hooks.on('lamp:change', (on) =>
   showToast(t('sample.lampChanged', { state: t(on ? 'sample.lampOn' : 'sample.lampOff') }))

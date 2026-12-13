@@ -975,6 +975,7 @@ export function createPlayer(
     if (hooks.check('camera:update')) updateCamera(dt);
     updateFirstPersonPose(dt);
     const renderCamera = hooks.applyFilters('render:camera', camera);
+    areas.updateVisibility();
     hooks.emit('player:render', renderCamera);
     updateBrows();
     render(renderCamera);
