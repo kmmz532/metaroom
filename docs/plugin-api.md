@@ -209,6 +209,8 @@ setup(context) {
 | `multiplayer:footstep` | 通知 | `run`・`side`・`{ gain, pan }`。参加者が足を着いたとき。音量と左右は聞く人からの位置で求めた値 |
 | `portal:enter` | 通知 | `{ id, from, to }`。出入口を通り、エリアが変わったとき |
 | `action:enabled` | 判定 | なし。`false` を返すと、createPlayer は近くの操作を選ばない |
+| `action:find` | 判定 | なし。`false` を返すと操作を選ばない（出入口を通っている間は portal プラグインが止める） |
+| `action:select` | 書き換え | 選んだ操作と候補の一覧（`[登録, 操作]` の配列）。部屋や状態に合わせて操作を差し替える |
 | `action:accept` | 書き換え | 候補にするか（`true`）と操作。`false` を返すとその操作を候補から除く |
 | `action:find` | 判定 | なし。`false` を返すと操作を選ばない |
 | `action:select` | 書き換え | 選んだ操作と、候補（`[登録, 操作]`）の一覧。`null` を返すと操作を出さない |

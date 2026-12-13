@@ -173,6 +173,8 @@ export default function portal({ actions = true, ...options }) {
     setup(context) {
       const api = createPortals({ hooks: context.hooks, ...options });
       context.register('movement', 'portal', api.controller);
+      // 出入口を通っている間は、近くの操作を選ばない
+      context.hooks.guard('action:find', () => !api.current());
       // auto の出入口は、届く距離に入ったら使う（入ったまま戻ってこないよう、出るまで同じ出入口は使わない）
       let inside = new Set();
       context.hooks.on('player:before-update', () => {

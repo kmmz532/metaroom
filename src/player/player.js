@@ -551,7 +551,8 @@ export function createPlayer(
       distanceTo,
       reach: () => (sitState.active ? seatedReach : reach),
       accept: (action) => (!sitState.active || action.seatedOk) && hooks.applyFilters('action:accept', true, action),
-      canAct: () => !isBlocked() && hooks.check('action:enabled'),
+      // 椅子へ歩いている間・座る途中・立つ途中は、操作を選ばない
+      canAct: () => !isBlocked() && (!sitState.active || sitState.phase === 'seated') && hooks.check('action:enabled'),
       onChange(action) {
         if (!buttonElement) return;
         if (action) renderActionPrompt(buttonElement, icon(), action.verb, action.name);
