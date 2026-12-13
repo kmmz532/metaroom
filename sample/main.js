@@ -87,7 +87,8 @@ for (const seat of seats) {
   const seatMesh = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.45), material);
   seatMesh.position.y = seat.seatY - 0.03;
   const back = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.5, 0.05), material);
-  back.position.set(0, seat.seatY + 0.25, 0.2);
+  // 背もたれは、座った人が向く方向（faceYaw）の反対側に置く
+  back.position.set(0, seat.seatY + 0.25, -0.2);
   const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, seat.seatY), material);
   leg.position.y = seat.seatY / 2;
   chair.add(seatMesh, back, leg);
