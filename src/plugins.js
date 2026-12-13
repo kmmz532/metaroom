@@ -208,8 +208,8 @@ export function createPluginHost(services = {}) {
         if (typeof off === 'function') disposers.push(off);
         return off;
       };
-    return {
-      ...services,
+    // services は後から追加されることがある（createPlayer の player など）ため、コピーせずに参照する
+    return Object.assign(Object.create(services), {
       id,
       hooks: {
         on: track(hooks.on),
@@ -238,7 +238,7 @@ export function createPluginHost(services = {}) {
       shared: { define: track(host.shared.define), get: host.shared.get, keys: host.shared.keys },
       menu: { add: track(host.menu.add) },
       settings: { addSection: track(host.settings.add) }
-    };
+    });
   };
 
   // プラグインを登録する。同じ id は2回登録できない。requires のプラグインは先に登録しておく

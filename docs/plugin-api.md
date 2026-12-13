@@ -60,7 +60,7 @@ host.hooks.emit('frame', dt, camera);
 | `blockers.add(kind, condition)` | 移動やダイアログを止める条件を追加する |
 | `shared.define(key, { read, apply, validate })` | マルチプレイで共有する状態を定義する |
 | `settings.addSection(section)` | 設定画面に節を追加する。`order`（既定 50）の順に並ぶ |
-| `player` | createPlayer の戻り値。createPlayer の後に `host.use` したプラグインで使用できる |
+| `player` | createPlayer の戻り値。createPlayer を呼ぶ前は `undefined` のため、setup の中ではなく、毎フレームの処理などで参照する |
 | そのほか | `t`・`assets`・`shaders`・`dialog`・`modal`・`showToast`・`frame`・`scene`・`camera`・`renderer`・`controls`・`app`。アプリは createMetaroom の戻り値の `provide(name, value)` で項目を追加できる |
 
 ## 登録先
