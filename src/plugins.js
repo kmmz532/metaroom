@@ -227,9 +227,11 @@ export function createPluginHost(services = {}) {
         return { get, has, entries, values };
       },
       defineRegistry: track(registries.define),
-      plugin: (other) => {
-        if (!host.plugins.has(other)) throw new Error(`プラグイン ${other} は読み込まれていません`);
-        return host.plugins.get(other);
+      // optional: true なら、読み込まれていないときに例外ではなく undefined を返す（任意の依存）
+      plugin: (other, { optional = false } = {}) => {
+        if (host.plugins.has(other)) return host.plugins.get(other);
+        if (optional) return undefined;
+        throw new Error(`プラグイン ${other} は読み込まれていません`);
       },
       onDispose: (fn) => disposers.push(fn),
       actions: { add: track(host.actions.add) },
@@ -277,4 +279,41 @@ export function createPluginHost(services = {}) {
   };
 
   return host;
+}
+
+// プラグインをまとめて読み込む。modules は { パス: モジュール }（import.meta.glob('./plugins/*/index.js', { eager: true }) など）。
+// 設定の名前はパスのフォルダー名（plugins/<名前>/index.js）とし、各モジュールの default（プラグインを返す関数）を
+// config[名前] のオプションで呼ぶ。config[名前].enabled が false なら読み込まない。
+// requires と optional のプラグインを先に host.use する。モジュールが lang を export していれば addLang に渡す。
+// 読み込んだプラグインの id の配列を返す
+export function loadPlugins(host, modules, { config = {}, addLang } = {}) {
+  const entries = [];
+  for (const [path, module] of Object.entries(modules)) {
+    if (typeof module?.default !== 'function') continue;
+    const name = path.split('/').at(-2);
+    const options = config[name] ?? {};
+    if (options.enabled === false) continue;
+    entries.push({ plugin: module.default(options), lang: module.lang });
+  }
+  // 依存するプラグイン（requires と、読み込む中にある optional）を先にする
+  const byId = new Map(entries.map((entry) => [entry.plugin.id, entry]));
+  const order = [];
+  const state = new Map();
+  const visit = (id, path = []) => {
+    if (state.get(id) === 'done') return;
+    if (state.get(id) === 'visiting') throw new Error(`プラグインの依存が循環しています: ${[...path, id].join(' → ')}`);
+    const entry = byId.get(id);
+    if (!entry) return;
+    state.set(id, 'visiting');
+    for (const other of [...(entry.plugin.requires ?? []), ...(entry.plugin.optional ?? [])])
+      visit(other, [...path, id]);
+    state.set(id, 'done');
+    order.push(entry);
+  };
+  for (const id of byId.keys()) visit(id);
+  for (const { plugin, lang } of order) {
+    if (lang && addLang) addLang(lang);
+    if (!host.plugins.has(plugin.id)) host.use(plugin);
+  }
+  return order.map((entry) => entry.plugin.id);
 }

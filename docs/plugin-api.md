@@ -9,6 +9,7 @@ export default function myPlugin(options = {}) {
   return {
     id: 'my-plugin',
     requires: ['chat'], // 先に登録されている必要があるプラグイン（省略可）
+    optional: ['multiplayer'], // あれば使うプラグイン（省略可）。loadPlugins はこれらを先に読み込む
     setup(context, options) {
       // 登録とフックはここで行う。戻り値はほかのプラグインに公開する API とする
       return { hello: () => 'hi' };
@@ -43,6 +44,23 @@ host.hooks.emit('frame', dt, camera);
 
 `createPluginHost` に渡した値（`scene`・`camera`・`t` など）は、そのまま context に含まれる。
 
+### プラグインの自動読み込み
+
+```js
+import { loadPlugins } from 'metaroom';
+
+const modules = import.meta.glob('./plugins/*/index.js', { eager: true });
+loadPlugins(host, modules, { config: { lights: { reach: 0.7 }, debug: { enabled: false } }, addLang });
+```
+
+`loadPlugins(host, modules, { config, addLang })` は、プラグインをまとめて読み込む。
+
+- 設定の名前は、パスのフォルダー名（`plugins/<名前>/index.js`）とする。各モジュールの `default` を `config[名前]` のオプションで呼び、プラグインを作る。
+- `config[名前].enabled` が `false` のプラグインは読み込まない。
+- `requires` と `optional` に書いたプラグインを先に読み込む。依存が循環していれば例外とする。
+- モジュールが `lang` を export していれば、`addLang` に渡す。
+- 読み込んだプラグインの `id` の配列を返す。
+
 ## context
 
 | 名前 | 内容 |
@@ -51,7 +69,7 @@ host.hooks.emit('frame', dt, camera);
 | `register(type, id, value)` | 登録先 `type` に登録する。取り消す関数を返す |
 | `registry(type)` | 登録先を読む（`get`・`has`・`entries`・`values`） |
 | `defineRegistry(type, { validate })` | 登録先の種類を追加する。ほかのプラグインが登録できるようになる |
-| `plugin(id)` | ほかのプラグインの API を取得する |
+| `plugin(id, { optional })` | ほかのプラグインの API を取得する。読み込まれていなければ例外とする。`optional: true` なら `undefined` を返す |
 | `hooks` | フック（後述） |
 | `on(name, fn)`・`emit(name, ...args)` | `hooks.on`・`hooks.emit` と同じ |
 | `onDispose(fn)` | プラグインを外すときに呼ぶ処理を追加する |

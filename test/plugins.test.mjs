@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createBlockers, createPluginHost } from '../src/plugins.js';
+import { createBlockers, createPluginHost, loadPlugins } from '../src/plugins.js';
 
 test('プラグインの setup に context を渡し、戻り値を保持する', () => {
   const host = createPluginHost({ scene: 'scene' });
@@ -137,4 +137,43 @@ test('非同期の setup は ready で待てる', async () => {
   host.use({ id: 'late', setup: async () => ({ value: 2 }) });
   await host.ready();
   assert.equal(host.plugins.get('late').value, 2);
+});
+
+test('任意の依存は、読み込まれていなければ undefined になる', () => {
+  const host = createPluginHost();
+  host.use({ id: 'a', setup: (context) => ({ other: context.plugin('none', { optional: true }) }) });
+  assert.equal(host.plugins.get('a').other, undefined);
+});
+
+test('loadPlugins は依存の順に読み込み、enabled: false のプラグインを除く', () => {
+  const host = createPluginHost();
+  const order = [];
+  const plugin = (id, deps = {}) => ({
+    default: (options) => ({ id, ...deps, setup: () => (order.push(id), { options }) }),
+    lang: { ja_jp: { [id]: id } }
+  });
+  const langs = [];
+  const ids = loadPlugins(
+    host,
+    {
+      './plugins/carry/index.js': plugin('carry', { requires: ['base'], optional: ['net'] }),
+      './plugins/net/index.js': plugin('net'),
+      './plugins/base/index.js': plugin('base'),
+      './plugins/off/index.js': plugin('off')
+    },
+    { config: { base: { size: 2 }, off: { enabled: false } }, addLang: (table) => langs.push(table) }
+  );
+  assert.deepEqual(order, ['base', 'net', 'carry']);
+  assert.deepEqual(ids, order);
+  assert.equal(host.plugins.get('base').options.size, 2);
+  assert.equal(langs.length, 3);
+});
+
+test('loadPlugins は依存の循環を知らせる', () => {
+  const host = createPluginHost();
+  const plugin = (id, other) => ({ default: () => ({ id, requires: [other], setup() {} }) });
+  assert.throws(
+    () => loadPlugins(host, { './plugins/a/index.js': plugin('a', 'b'), './plugins/b/index.js': plugin('b', 'a') }),
+    /循環/
+  );
 });

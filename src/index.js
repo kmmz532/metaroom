@@ -6,7 +6,8 @@ export {
   createKeyedRegistry,
   createPluginHost,
   createRegistries,
-  createRegistry
+  createRegistry,
+  loadPlugins
 } from './plugins.js';
 export { createMetaroom } from './app.js';
 export { fetchJson, loadPluginConfig, mergeConfig } from './config.js';
