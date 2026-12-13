@@ -1,5 +1,6 @@
 // 効果音と足音のプラグイン。自分の足音（player:footstep）と参加者の足音（multiplayer:footstep）を鳴らす。
 // options は createAudio と同じ（effects・footsteps・volumeKey）。footsteps を省略すると、生成した足音を使用する。
+// settings: 設定画面に「サウンド」（音量）を加えるか（既定 true）/ testSound: 音量を変えたときに鳴らす効果音の名前
 // 戻り値の API:
 //   playSfx(name, { delay, at, share, spatial }): 効果音を鳴らす。at（{ x, y, z }）を渡すと、マルチプレイの参加者にも
 //     その位置の音として鳴らす（share: false で送らない）。spatial（{ gain, pan }）で自分の画面での音量と左右を変える
@@ -9,7 +10,7 @@ import { footstepUrls } from './footsteps.js';
 
 export { footstepUrls };
 
-export default function audio({ footsteps, ...options } = {}) {
+export default function audio({ footsteps, settings = true, testSound = null, ...options } = {}) {
   return {
     id: 'audio',
     setup(context) {
@@ -31,6 +32,27 @@ export default function audio({ footsteps, ...options } = {}) {
           else send();
         }
       }
+      if (settings)
+        context.settings.addSection({
+          id: 'sound',
+          order: 30,
+          label: context.t('metaroom.audio.settings'),
+          icon: 'volume-high',
+          items: () => [
+            {
+              type: 'range',
+              label: context.t('metaroom.audio.volume'),
+              min: 0,
+              max: 1,
+              step: 0.05,
+              format: (v) => (v === 0 ? context.t('metaroom.audio.mute') : `${Math.round(v * 100)}%`),
+              value: () => base.volume(),
+              set: (v) => base.setVolume(Number(v)),
+              // 動かし終えたときに、変更後の音量で鳴らして確かめられるようにする
+              commit: () => testSound && base.playSfx(testSound)
+            }
+          ]
+        });
       return { ...base, playSfx };
     }
   };

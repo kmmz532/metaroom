@@ -148,6 +148,9 @@ setup(context) {
 | `vr:change` | 通知 | `{ active }`。VR に入ったとき・出たとき |
 | `keys:change` | 通知 | キーの割り当て。createMetaroom のキー操作の割り当てが変わったとき |
 | `menu:items` | 書き換え | アクションメニューの項目の配列 |
+| `menu:open` | 判定 | なし。`false` を返すとアクションメニューを開かない |
+| `menu:relock` | 通知 | アクションメニューを閉じ、視点のポインターロックを戻すとき |
+| `menu:movement-key` | 書き換え | 移動のキーかどうか（`false`）とキーのコード。移動のキーはメニューの数字キーの処理から除く |
 | `player:sit` | 判定 | 座る場所 |
 | `object:move` | 判定 | 動かす物の `id` |
 | `portal:use` | 判定 | 出入口の `id` |
@@ -170,7 +173,7 @@ setup(context) {
 
 ## audio プラグイン
 
-`audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。`footsteps` を省略すると、生成した足音を使用する。戻り値の API は `playSfx(name, { delay, at, share, spatial })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`playSfx` に `at`（`{ x, y, z }`）を渡すと、マルチプレイの参加者の画面でもその位置の音として鳴らす。`share: false` を指定すると送らない。`spatial`（`{ gain, pan }`）は自分の画面で鳴らす音量と左右とする。
+`audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。`footsteps` を省略すると、生成した足音を使用する。戻り値の API は `playSfx(name, { delay, at, share, spatial })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`settings: false` を指定しない限り、設定画面に「サウンド」（音量）を加える。`testSound` に効果音の名前を渡すと、音量を変えたときに鳴らす。`playSfx` に `at`（`{ x, y, z }`）を渡すと、マルチプレイの参加者の画面でもその位置の音として鳴らす。`share: false` を指定すると送らない。`spatial`（`{ gain, pan }`）は自分の画面で鳴らす音量と左右とする。
 
 ## gamepad・vr プラグイン
 
@@ -183,6 +186,8 @@ setup(context) {
 ## createMetaroom
 
 アプリの土台をまとめて作る。言語、プラグインのホスト、描画（`scene`・`camera`・`renderer`）、画面の枠、通知、ダイアログ、キー操作（`createControls`）、設定画面、アクションメニューを返す。`start(update)` で描画ループを始め、毎フレーム `update(dt)` の後に `frame` フックを呼んで描画する。`update` が自分で描画した場合は `true` を返す。既定と別のカメラを使う場合は `{ camera, rendered }` を返す。`frame` フックと描画にはそのカメラを使用し、`rendered` が `true` であれば描画を省略する。部屋・物・プラグインはアプリが登録する。
+
+アクションメニューは `host.menu` の `root` に登録した項目を並べる。開く操作 `menu` を `command` に登録し、`menuKey`（既定 `KeyR`。`null` で登録しない）を `keybind` に登録する。開くときはポインターロックを外し、閉じるときにフック `menu:relock` で知らせる。開けるかどうかはフック `menu:open`（判定）で決める。設定画面には「画質」と「キー設定」の節を加える。`settings: { quality: false, keys: false }` で加えないようにできる。
 
 ## createPlayer
 
@@ -201,6 +206,7 @@ setup(context) {
 | `keys` | 既定のキーの変更（`{ sprint: 'Control' }` など） |
 | `commands` | `false` のとき、操作（`command`・`keybind`）を登録しない |
 | `settings` | `false` のとき、設定画面に「表示」「アバター」を加えない |
+| `menu` | `false` のとき、アクションメニューに標準の項目を加えない。標準の項目は「表情」「エモート」「速度」「視点」「アバター」「ツール」（グループ `tools`。「座る」を含む）とする |
 | `avatar`・`movement`・`sitting`・`view`・`look`・`keyboard`・`photo`・`faceTracking` | 各部品のオプションの上書き |
 | `view` | 上記に加え、`hideAvatar()`（アバターを隠す間は `true`）・`override(dt)`（`true` を返すとカメラを置かない）・`showArms()`（`false` の間は1人称の腕を重ねない） |
 | `pose` | `footstep(run, side)`（足音）・`context()`（姿勢の計算に加える状態）・`apply(...)`（姿勢を当てる処理の置き換え）・`lookAt()`（首を向ける位置。`null` ならカメラの方） |

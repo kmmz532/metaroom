@@ -1,24 +1,13 @@
 // metaroom のサンプルの部屋。metaroom の部品だけで、歩ける部屋とプラグインを組み立てる
 import 'metaroom/ui/style.css';
 import './style.css';
-import {
-  buildControlsEditor,
-  createActionPrompt,
-  createActions,
-  createPlayer,
-  createRadialMenu,
-  keyCapIcon,
-  keyLabel,
-  createMetaroom
-} from 'metaroom';
+import { createActionPrompt, createActions, createPlayer, keyCapIcon, keyLabel, createMetaroom } from 'metaroom';
 import * as THREE from 'three';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 import { AVATAR_FILE_ACCEPT } from 'metaroom/avatar/avatar-loader.js';
-import { VIEW } from 'metaroom/player/view-camera.js';
 import { loadPref, savePref } from 'metaroom/prefs.js';
 import { bindFileDrop, bindFileInputs } from 'metaroom/ui/file-drop.js';
-import { startEmote } from 'metaroom/avatar/pose.js';
 import chat, { lang as chatLang } from 'metaroom/plugins/chat';
 import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
 import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
@@ -36,7 +25,7 @@ const app = createMetaroom({
 });
 const { t, frame, scene, camera, host, hooks, dialog, showToast, controls } = app;
 const settings = app.settings;
-const renderQuality = app.quality;
+const menu = app.menu;
 frame.helpCard.append(Object.assign(document.createElement('p'), { textContent: t('sample.help') }));
 frame.toolbar.append(document.getElementById('toolbar-items').content.cloneNode(true));
 frame.addButton({ area: 'toolbarEnd', id: 'btn-settings', icon: 'gear', label: t('sample.menu.settings') });
@@ -102,7 +91,6 @@ for (const seat of seats) {
 host.use(emotes());
 // 自分と参加者の足音（audio プラグイン）
 host.use(audio({ volumeKey: 'sample:volume' }));
-const emoteRegistry = host.registries.of('emote');
 
 // ---- プレイヤー（metaroom の createPlayer。アバター・移動・座る・視点・写真・Webカメラ追跡） ----
 // アバターは VRM・GLB・FBX・MMD・ZIP・unitypackage・フォルダを読み込める
@@ -137,7 +125,7 @@ const me = createPlayer(app, {
   },
   photo: { filePrefix: 'metaroom-sample' }
 });
-const { avatar, movement, sitState, sitting, photo, look, keyboard, bindings, gait, emote } = me;
+const { avatar, movement, sitState, photo, bindings, gait, emote } = me;
 const player = me.group;
 const viewCamera = me.view;
 avatarName.textContent = avatar.name;
@@ -228,147 +216,50 @@ const roomDialog = {
   }
 };
 
-// ---- キー操作（調べる・メニュー・チャット。移動・姿勢・視点・写真は createPlayer が登録する） ----
-const SAMPLE_KEYS = { interact: 'KeyE', menu: 'KeyR', chat: 'KeyT' };
+// ---- キー操作（調べる・チャット。メニューは createMetaroom、移動・姿勢・視点・写真は createPlayer が登録する） ----
+const SAMPLE_KEYS = { interact: 'KeyE', chat: 'KeyT' };
 for (const [id, key] of Object.entries(SAMPLE_KEYS))
   host.registries.register('keybind', id, { key, label: t(`sample.keys.${id}`), group: t('sample.settings.other') });
 host.registries.register('command', 'interact', () => actions.run());
-host.registries.register('command', 'menu', () => menu.toggle());
 host.registries.register('command', 'chat', () => chatUi.overlay.open());
 
-// ---- 設定（createPlayer の「表示」「アバター」に、画質とキー設定を加える） ----
-host.settings.add({
-  id: 'quality',
-  order: 10,
-  label: t('sample.settings.quality'),
-  icon: 'display',
-  items: () => [
-    {
-      type: 'select',
-      label: t('sample.settings.quality'),
-      options: {
-        low: t('sample.settings.quality.low'),
-        standard: t('sample.settings.quality.standard'),
-        high: t('sample.settings.quality.high')
-      },
-      value: () => renderQuality.state.quality,
-      set: (v) => renderQuality.set(v)
-    }
-  ]
-});
-host.settings.add({
-  id: 'keys',
-  order: 40,
-  label: t('sample.settings.keys'),
-  icon: 'keyboard',
-  build: ({ onDialogClose }) => buildControlsEditor(controls, { onDialogClose, showToast, t })
-});
+// ---- 設定（画質・キー設定は createMetaroom、表示・アバターは createPlayer、サウンドは audio プラグインが加える） ----
 document.getElementById('btn-settings').addEventListener('click', () => settings.open());
 // ---- アクションメニュー（R） ----
-// メニューのアイコン（Font Awesome の名前）
-const SPEED_ICONS = [
-  'person-walking',
-  'person-walking',
-  'person-walking-arrow-right',
-  'person-running',
-  'person-running'
-];
-const VIEW_ICONS = { [VIEW.FIRST]: 'eye', [VIEW.SECOND]: 'user', [VIEW.THIRD]: 'street-view' };
-const menu = createRadialMenu({
-  root: {
-    label: t('sample.menu.title'),
-    children: () => [
-      {
-        label: t('emotes.menu'),
-        icon: 'hand',
-        children: () =>
-          emoteRegistry.entries().map(([id, def]) => ({
-            label: def.label,
-            icon: def.icon,
-            active: emote.id === id,
-            run: () => startEmote(emote, id, def)
-          }))
-      },
-      {
-        label: t('sample.menu.speed'),
-        icon: 'person-running',
-        children: () =>
-          ['slow', 'walk', 'normal', 'fast', 'fastest'].map((name, i) => ({
-            label: t('sample.menu.speed.' + name),
-            icon: SPEED_ICONS[i],
-            active: movement.state.speedLevel === i,
-            run: () => movement.setSpeedLevel(i)
-          }))
-      },
-      {
-        label: t('lamp.name'),
-        icon: 'lightbulb',
-        run: () => host.registries.of('interactable').get('lamp')?.action().run()
-      },
-      {
-        label: t('sample.menu.view'),
-        icon: 'video',
-        children: () =>
-          [VIEW.FIRST, VIEW.SECOND, VIEW.THIRD].map((mode) => ({
-            label: t(`sample.view.${mode}`),
-            icon: VIEW_ICONS[mode],
-            active: viewCamera.state.mode === mode,
-            run: () => viewCamera.setMode(mode)
-          }))
-      },
-      {
-        label: t(sitState.active ? 'sample.menu.stand' : 'sample.menu.sit'),
-        icon: 'chair',
-        run: () => sitting.toggle()
-      },
-      { label: t('sample.menu.photo'), icon: 'camera', run: () => photo.toggle() },
-      { label: t('sample.menu.settings'), icon: 'gear', dialog: true, run: () => settings.open() },
-      { label: t('sample.menu.avatar'), icon: 'user-gear', dialog: true, run: () => avatarInput.click() },
-      ...(avatar.hasSource(avatar.root)
-        ? [{ label: t('sample.menu.avatarReset'), icon: 'rotate-left', run: () => avatar.reset() }]
-        : []),
-      ...(avatar.availableParts().length
-        ? [
-            {
-              label: t('sample.menu.parts'),
-              icon: 'hat-cowboy',
-              children: () =>
-                avatar.availableParts().map(({ index, label, visible }) => ({
-                  label,
-                  icon: visible ? 'eye' : 'eye-slash',
-                  active: visible,
-                  run: () => avatar.togglePart(index)
-                }))
-            }
-          ]
-        : []),
-      { label: t('sample.menu.respawn'), icon: 'house', run: () => player.position.copy(SPAWN) },
-      {
-        label: t('sample.menu.help'),
-        icon: 'circle-question',
-        dialog: true,
-        run: () => {
-          const text = document.createElement('p');
-          text.textContent = t('sample.help');
-          dialog.openDialog('help', t('sample.menu.help'), text);
-        }
-      }
-    ]
+// 部屋のパネルやチャットを開いている間は開かない
+hooks.guard('menu:open', () => !roomDialog.open && !chatUi.overlay.isOpen());
+// 表情・エモート・速度・視点・アバター・座るは createPlayer が加える。ここではサンプルの項目を加える
+host.menu.add('root', () => [
+  {
+    label: t('lamp.name'),
+    icon: 'lightbulb',
+    order: 70,
+    run: () => host.registries.of('interactable').get('lamp')?.action().run()
   },
-  canOpen: () => !dialog.isDialogOpen() && !roomDialog.open && !chatUi.overlay.isOpen(),
-  // 開いている間はポインターロックを外し、マウスで項目を選べるようにする。閉じたら元に戻す
-  onOpen() {
-    const locked = look.locked();
-    if (locked) document.exitPointerLock();
-    return locked;
+  { label: t('sample.menu.settings'), icon: 'gear', order: 90, dialog: true, run: () => settings.open() }
+]);
+host.menu.add('tools', () => [
+  { label: t('sample.menu.avatar'), icon: 'user-gear', order: 20, dialog: true, run: () => avatarInput.click() },
+  {
+    label: t('sample.menu.avatarReset'),
+    icon: 'rotate-left',
+    order: 21,
+    visible: () => avatar.hasSource(avatar.root),
+    run: () => avatar.reset()
   },
-  onClose: (relock) => {
-    if (relock) void look.requestLock();
-  },
-  isMovementKey: (code) => keyboard.isMovementKey(code),
-  t
-});
-addEventListener('pointermove', (e) => menu.state.open && menu.moveCursor(e));
+  { label: t('sample.menu.respawn'), icon: 'house', order: 30, run: () => player.position.copy(SPAWN) },
+  {
+    label: t('sample.menu.help'),
+    icon: 'circle-question',
+    order: 40,
+    dialog: true,
+    run: () => {
+      const text = document.createElement('p');
+      text.textContent = t('sample.help');
+      dialog.openDialog('help', t('sample.menu.help'), text);
+    }
+  }
+]);
 // 右下のバー（メニュー・写真・視点）。視点のボタンには現在の視点を出す
 const viewButton = document.getElementById('btn-view');
 const showView = () =>

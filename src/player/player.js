@@ -10,6 +10,9 @@
 // 設定画面には「表示」「アバター」の項目を加える（settings: false で加えない）。
 import * as THREE from 'three';
 import {
+  availableExpressions,
+  getActiveExpression,
+  setExpression,
   setFaceTrackingWeights,
   getAutoBlinkEnabled,
   toggleAutoBlink
@@ -61,6 +64,25 @@ const KEYBINDS = {
   brow: ['KeyB', 'brow', 'view']
 };
 
+// アクションメニューのアイコン（Font Awesome の名前から fa- を除いたもの）
+const EXPRESSION_ICONS = {
+  joy: 'face-laugh-beam',
+  angry: 'face-angry',
+  sad: 'face-sad-tear',
+  surprised: 'face-surprise',
+  wink: 'face-grin-wink',
+  blink: 'face-tired',
+  jito: 'face-rolling-eyes'
+};
+const SPEED_ICONS = [
+  'person-walking',
+  'person-walking',
+  'person-walking-arrow-right',
+  'person-running',
+  'person-running'
+];
+const VIEW_ICONS = { [VIEW.FIRST]: 'eye', [VIEW.SECOND]: 'user', [VIEW.THIRD]: 'street-view' };
+
 export function createPlayer(
   app,
   {
@@ -81,6 +103,8 @@ export function createPlayer(
     commands = true,
     settings = true,
     settingsOrder = 20,
+    // アクションメニューに標準の項目（表情・エモート・速度・視点・アバター・座る）を登録するか
+    menu = true,
     joystick: joystickElements = {
       base: document.getElementById('joystick-base'),
       knob: document.getElementById('joystick-knob')
@@ -352,6 +376,104 @@ export function createPlayer(
     for (const [id, run] of Object.entries(COMMANDS)) {
       if (!host.registries.of('command').has(id)) host.registries.register('command', id, run);
     }
+  }
+
+  // ---- アクションメニュー ----
+  // メニューを閉じたら視点のポインターロックを戻し、移動のキーはメニューの数字キーの処理から除く
+  hooks.on('menu:relock', () => void look.requestLock());
+  hooks.filter('menu:movement-key', (moving, code) => moving || keyboard.isMovementKey(code));
+  if (menu) registerMenu();
+  function registerMenu() {
+    const label = (key) => t(`metaroom.player.menu.${key}`);
+    host.menu.add('root', () => [
+      {
+        label: label('expression'),
+        icon: 'face-smile',
+        order: 10,
+        // 表情（ブレンドシェイプ）を持つアバターのときだけ出す
+        visible: () => availableExpressions().length > 0,
+        children: () => {
+          const active = getActiveExpression();
+          const list = availableExpressions().map(({ id, label: name }) => ({
+            label: name,
+            icon: EXPRESSION_ICONS[id] ?? 'face-smile',
+            active: id === active,
+            run: () => setExpression(id)
+          }));
+          if (active) list.push({ label: label('reset'), icon: 'rotate-left', run: () => setExpression(active) });
+          return list;
+        }
+      },
+      {
+        label: label('emotes'),
+        icon: 'hand',
+        order: 20,
+        visible: () => (emotes()?.entries().length ?? 0) > 0,
+        children: () =>
+          emotes()
+            .entries()
+            .map(([id, def]) => ({
+              label: def.label,
+              icon: def.icon,
+              active: emote.id === id,
+              run: () => playEmote(id, def)
+            }))
+      },
+      {
+        label: label('speed'),
+        icon: 'person-running',
+        order: 30,
+        children: () =>
+          movement.SPEED_LEVELS.map((level, i) => ({
+            label: level.label,
+            icon: SPEED_ICONS[i],
+            active: movement.state.speedLevel === i,
+            run: () => movement.setSpeedLevel(i)
+          }))
+      },
+      {
+        label: label('view'),
+        icon: 'video',
+        order: 40,
+        children: () => [
+          ...[VIEW.FIRST, VIEW.SECOND, VIEW.THIRD].map((mode) => ({
+            label: t(`metaroom.player.view.${mode}`),
+            icon: VIEW_ICONS[mode],
+            active: view.state.mode === mode,
+            run: () => view.setMode(mode)
+          })),
+          { label: label('photo'), icon: 'camera', run: () => photo.toggle() }
+        ]
+      },
+      {
+        label: label('avatar'),
+        icon: 'user-gear',
+        order: 50,
+        visible: () => avatar.availableParts().length > 0,
+        children: () => [
+          {
+            label: label('parts'),
+            icon: 'hat-cowboy',
+            children: () =>
+              avatar.availableParts().map((part) => ({
+                label: part.label,
+                icon: part.visible ? 'eye' : 'eye-slash',
+                active: part.visible,
+                run: () => avatar.togglePart(part.index)
+              }))
+          }
+        ]
+      },
+      // プラグインは host.menu.add('tools', ...) で「ツール」に項目を加える
+      { label: label('tools'), icon: 'toolbox', order: 60, menu: 'tools' }
+    ]);
+    // メニューからはその場の床に座る
+    host.menu.add('tools', () => ({
+      label: label(sitState.active ? 'stand' : 'sit'),
+      icon: 'chair',
+      order: 10,
+      run: () => (sitState.active ? sitting.standUp() : sitting.sitOnFloor())
+    }));
   }
 
   // ---- 設定画面 ----

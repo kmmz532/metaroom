@@ -6,7 +6,11 @@
 //     locales: 使う言語（既定 ['ja_jp', 'en_us']）/ lang: 追加する文字列の表の配列（{ ja_jp: {...}, en_us: {...} }）
 //     container: 描画先の要素（既定 #canvas-container か body）
 //     renderer: WebGLRenderer の追加の設定 / background: 背景色
-//     menu: { label, canOpen(), onOpen(), onClose(relock), isMovementKey(code) }（createRadialMenu に渡す）
+//     menu: { label, canOpen(), onOpen(), onClose(relock), isMovementKey(code) }（createRadialMenu に渡す）。
+//       既定では、開くときにポインターロックを外し、閉じるときにフック menu:relock で戻すよう知らせる。
+//       開けるかどうかはフック menu:open（判定）、移動のキーかどうかはフック menu:movement-key（書き換え。false とキーのコード）で決める
+//     menuKey: アクションメニューを開くキー（既定 KeyR。null で登録しない）
+//     settings: { keys, quality } 設定画面に「キー設定」「画質」の節を加えるか（既定はどちらも true）
 //     keys: { load(), save(bindings), onChange(bindings) }（createControls に渡す）
 //   app.start(update): 描画ループを始める。毎フレーム update(dt) の後に emit('frame', dt, camera) を呼び、描画する。
 //     update は描画済みなら true、別のカメラを使うなら { camera, rendered } を返す
@@ -22,7 +26,7 @@ import { createDialog } from './ui/dialog.js';
 import { createFrame } from './ui/frame.js';
 import { menuRoot, settingSections } from './ui/menu-tree.js';
 import { createRadialMenu } from './ui/radial-menu.js';
-import { createSettings } from './ui/settings.js';
+import { buildControlsEditor, createSettings } from './ui/settings.js';
 import { createToast } from './ui/toast.js';
 
 export function createMetaroom({
@@ -36,6 +40,8 @@ export function createMetaroom({
   autoHide,
   menu: menuOptions = {},
   keys = {},
+  menuKey = 'KeyR',
+  settings: settingsOptions = {},
   maxDelta = 0.05
 } = {}) {
   // ---- 言語 ----
@@ -94,7 +100,56 @@ export function createMetaroom({
     t
   });
   const { label: menuLabel = t('metaroom.menu.title'), ...radialOptions } = menuOptions;
-  const menu = createRadialMenu({ root: menuRoot(host.menu, { label: menuLabel, hooks }), t, ...radialOptions });
+  const menu = createRadialMenu({
+    root: menuRoot(host.menu, { label: menuLabel, hooks }),
+    t,
+    canOpen: () => !dialog.isDialogOpen() && hooks.check('menu:open'),
+    onOpen() {
+      const locked = Boolean(document.pointerLockElement);
+      if (locked) document.exitPointerLock();
+      return locked;
+    },
+    onClose: (relock) => {
+      if (relock) hooks.emit('menu:relock');
+    },
+    isMovementKey: (code) => hooks.applyFilters('menu:movement-key', false, code),
+    ...radialOptions
+  });
+  addEventListener('pointermove', (e) => {
+    if (menu.state.open) menu.moveCursor(e);
+  });
+  host.registries.register('command', 'menu', () => menu.toggle());
+  if (menuKey)
+    host.registries.register('keybind', 'menu', {
+      key: menuKey,
+      label: t('metaroom.menu.title'),
+      group: t('metaroom.keys.group.other')
+    });
+  const { keys: keySettings = true, quality: qualitySettings = true } = settingsOptions;
+  if (qualitySettings)
+    host.settings.add({
+      id: 'quality',
+      order: 10,
+      label: t('metaroom.settings.quality'),
+      icon: 'display',
+      items: () => [
+        {
+          type: 'select',
+          label: t('metaroom.settings.quality'),
+          options: Object.fromEntries(['low', 'standard', 'high'].map((q) => [q, t(`metaroom.settings.quality.${q}`)])),
+          value: () => quality.state.quality,
+          set: (v) => quality.set(v)
+        }
+      ]
+    });
+  if (keySettings)
+    host.settings.add({
+      id: 'keys',
+      order: 40,
+      label: t('metaroom.settings.keys'),
+      icon: 'keyboard',
+      build: ({ onDialogClose }) => buildControlsEditor(controls, { onDialogClose, showToast, t })
+    });
 
   // ---- 毎フレーム ----
   const timer = new Timer();
