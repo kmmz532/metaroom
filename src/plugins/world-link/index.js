@@ -1,0 +1,120 @@
+// ほかのサーバー（別の URL の metaroom）へ移るプラグイン。出入口に近づいて操作するか、auto なら入っただけで移る。
+// 移る先の URL には、着いた場所（spawn）と出発したページ（from）を付ける。着いた側は arrive で受け取る。
+//
+// options
+//   links: 出入口の配列（後から add でも追加できる）。各要素は次のとおり
+//     id: 一意の名前 / url: 移る先の URL / spawn: 省略可。移る先で着く場所の名前
+//     area: 省略可。このエリアにいる間だけ使う / anchor: 近づく位置（three.js のオブジェクトか { x, z }）
+//     reach: 使える距離（既定 0.62 m）/ name・verb: 操作の案内の文言（文字列か、文字列を返す関数）
+//     auto: true にすると、reach の中に入っただけで使う / confirm: false にすると、確認のダイアログを出さない
+//   player: { group } / currentArea(): 省略可。今いるエリア（既定は portal プラグインのエリア）
+//   from: 省略可。出発したページとして送る URL（既定は今のページ。クエリは除く）
+//   arrive({ spawn, from }): 省略可。spawn か from を付けて開かれたとき、最初の更新の前に呼ぶ（プレイヤーを着いた場所に置くなど）
+//   navigate(url): 省略可。移る処理（既定は location.assign）
+//
+// フック: 判定 world-link:leave（出入口）、書き換え world-link:url（URL オブジェクト, 出入口）で送る値を足せる、
+//         通知 world-link:leave（{ link, url }）・world-link:arrive（{ spawn, from }）
+import en_us from './lang/en_us.json';
+import ja_jp from './lang/ja_jp.json';
+
+import { linkUrl, PARAMS, readArrival } from './link-url.js';
+
+export const lang = { ja_jp, en_us };
+export { linkUrl, PARAMS, readArrival };
+
+const call = (value) => (typeof value === 'function' ? value() : value);
+
+export default function worldLink({
+  links = [],
+  player: { group: player },
+  currentArea,
+  from,
+  arrive,
+  navigate = (url) => window.location.assign(url)
+}) {
+  return {
+    id: 'world-link',
+    setup(context) {
+      const { t, hooks } = context;
+      links = [...links];
+      const area = () => (currentArea ? currentArea() : context.plugin('portal').area());
+      const point = { x: 0, z: 0 };
+      const anchorOf = (link) => (link.anchor.getWorldPosition ? link.anchor.getWorldPosition(point) : link.anchor);
+      const distanceTo = (link) => {
+        const p = anchorOf(link);
+        return Math.hypot(p.x - player.position.x, p.z - player.position.z);
+      };
+      const inReach = (link) => (!link.area || link.area === area()) && distanceTo(link) <= (link.reach ?? 0.62);
+      let leaving = false;
+
+      function go(link) {
+        const here = new URL(window.location.href);
+        here.search = '';
+        here.hash = '';
+        const url = hooks.applyFilters('world-link:url', linkUrl(link, { from: from ?? here.href, base: here }), link);
+        leaving = true;
+        hooks.emit('world-link:leave', { link, url });
+        navigate(url.href);
+      }
+      function use(id) {
+        const link = links.find((candidate) => candidate.id === id);
+        if (!link || leaving || !hooks.check('world-link:leave', link)) return false;
+        if (link.confirm === false) {
+          go(link);
+          return true;
+        }
+        const button = Object.assign(document.createElement('button'), {
+          type: 'button',
+          className: 'btn btn-blue',
+          textContent: t('worldLink.go')
+        });
+        button.addEventListener('click', () => {
+          context.dialog.closeDialog();
+          go(link);
+        });
+        const body = Object.assign(document.createElement('p'), {
+          textContent: t('worldLink.confirm', { name: call(link.name) ?? link.url })
+        });
+        return context.dialog.openDialog('world-link', t('worldLink.title'), body, button);
+      }
+
+      // 着いたときは、最初の更新の前に着いた場所へ置き、URL から付けた値を外す
+      const arrival = readArrival(window.location.search);
+      if (arrival) {
+        hooks.on(
+          'player:before-update',
+          () => {
+            arrive?.(arrival);
+            hooks.emit('world-link:arrive', arrival);
+            const url = new URL(window.location.href);
+            for (const key of Object.values(PARAMS)) url.searchParams.delete(key);
+            window.history.replaceState(window.history.state, '', url.href);
+          },
+          { once: true }
+        );
+      }
+
+      // auto の出入口は、届く距離に入ったら使う（出るまで同じ出入口は使わない）
+      let inside = new Set();
+      hooks.on('player:before-update', () => {
+        const now = new Set(links.filter((link) => link.auto && inReach(link)).map((link) => link.id));
+        for (const id of now) if (!inside.has(id)) use(id);
+        inside = now;
+      });
+      context.register('interactable', 'world-link', {
+        stage: 'first',
+        action: () => {
+          const near = links.find((link) => !link.auto && inReach(link));
+          if (!near) return null;
+          return {
+            target: anchorOf(near),
+            verb: call(near.verb) ?? t('worldLink.verb'),
+            name: call(near.name) ?? near.url,
+            run: () => use(near.id)
+          };
+        }
+      });
+      return { add: (link) => links.push(link), list: () => [...links], use, arrival: () => arrival };
+    }
+  };
+}
