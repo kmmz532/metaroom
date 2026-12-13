@@ -203,6 +203,7 @@ setup(context) {
 | `multiplayer:action` | 書き換え | 送る自分の動作。プラグインが項目を足す |
 | `multiplayer:receive-action` | 書き換え | 届いた動作の検証済みの値・届いた値・送り主の ID |
 | `multiplayer:remotes` | 通知 | 参加者の一覧（`{ id, position, heading, action, actionAt, overrides }`）と `dt` |
+| `multiplayer:remote-visible` | 判定 | 参加者（`multiplayer:remotes` の一覧の 1 件）を表示するか。`false` で隠す |
 | `multiplayer:leave` | 通知 | 部屋を離れたとき |
 | `multiplayer:names` | 通知 | 表示名が変わったとき |
 | `multiplayer:screen` | 通知 | `{ stream, id }`。画面共有が届いたとき |

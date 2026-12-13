@@ -24,6 +24,7 @@
 //   multiplayer:receive-action（書き換え）: 届いた動作の検証済みの値（clean, raw, id）。足した項目を検証して加える
 //   multiplayer:remotes（通知）: 毎フレーム、参加者の一覧（[{ id, position, heading, action, actionAt, overrides }]）と dt。
 //                              overrides に入れた項目は、アバターの姿勢を付けるときの動作に重ねる
+//   multiplayer:remote-visible（判定）: 毎フレーム、参加者（multiplayer:remotes の一覧の 1 件）を表示するか。false で隠す
 //   multiplayer:leave（通知）: 部屋を離れたとき / multiplayer:names（通知）: 表示名が変わったとき
 //   multiplayer:screen（通知）: 画面共有が届いたとき（{ stream, id }）
 //   multiplayer:footstep（通知）: 参加者が足を着いたとき（run, side, spatial）
@@ -832,12 +833,21 @@ export function createMultiplayer({
       });
     }
     hooks.emit('multiplayer:remotes', listed, dt);
+    // ほかのエリアにいる参加者などを隠す（multiplayer:remote-visible が false を返した参加者）
+    const shown = new Set();
+    for (const remote of listed) {
+      const visible = hooks.check('multiplayer:remote-visible', remote);
+      if (visible) shown.add(remote.id);
+      const r = remotes.get(remote.id);
+      r.mesh.visible = visible && !avatarRefs.has(remote.id);
+    }
     const updatedMaterials = new Set();
     for (const [id, ref] of avatarRefs) {
       const r = remotes.get(id);
       if (!r) continue;
       const a = { ...r.action, ...r.overrides },
         actor = ref.actor || ref.root;
+      actor.visible = shown.has(id);
       const clothKey = (a.cloth || []).join(',');
       if (ref.clothTargets?.size && ref.clothKey !== clothKey) {
         ref.clothKey = clothKey;
