@@ -10,7 +10,8 @@ import { createChatOverlay } from './chat-overlay.js';
 export const lang = { ja_jp, en_us };
 export { defaults };
 
-export default function chat({ config = {}, t, onSend, parent, toolbar } = {}) {
+// key: 入力欄を開くキー（既定 KeyT。null で登録しない）。操作 chat と同じ ID のキー操作として登録する
+export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'KeyT' } = {}) {
   const merged = mergeConfig(defaults, config);
   return {
     id: 'chat',
@@ -24,6 +25,14 @@ export default function chat({ config = {}, t, onSend, parent, toolbar } = {}) {
       const overlay = createChatOverlay({ config: merged.overlay, t: translate, onSend: send, parent, toolbar });
       const bubbles = createChatBubbles({ config: merged.bubble, parent });
       context.register?.('command', 'chat.open', overlay.open);
+      if (key && context.register) {
+        context.register('command', 'chat', overlay.open);
+        context.register('keybind', 'chat', {
+          key,
+          label: translate('chat.label'),
+          group: translate('metaroom.keys.group.other')
+        });
+      }
       context.on?.('frame', (dt, camera) => camera && bubbles.update(camera));
       return { overlay, bubbles };
     }

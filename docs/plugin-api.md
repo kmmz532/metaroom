@@ -320,6 +320,10 @@ setup(context) {
 | `createSettings({sections, openDialog, onDialogClose, t})` | 左のサイドバーで節を選ぶ設定画面を作る。節は `items`（toggle・range・select・button）か `build(context)` で中身を定義する |
 | `buildKeyBindingEditor({keyBindings, defaults, groups, labels, …})` | キー設定の編集画面を作る |
 
+## chat プラグイン
+
+チャットの入力欄（`overlay`）と吹き出し（`bubbles`）を作る。入力欄を開く操作 `chat` を `command` に登録し、`key`（既定 `KeyT`。`null` で登録しない）を `keybind` に登録する。
+
 ## chat プラグインの部品
 
 | 名前 | 内容 |
