@@ -262,6 +262,10 @@ export function createMetaroom({
     settings,
     menu,
     timer,
-    start
+    start,
+    // プラグインの context に機能を追加する（createPlayer が player を渡すなど）。この後に使うプラグインから見える
+    provide: (name, value) => {
+      services[name] = value;
+    }
   };
 }

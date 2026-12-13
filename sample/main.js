@@ -18,13 +18,14 @@ import audio from 'metaroom/plugins/audio';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 import portal from 'metaroom/plugins/portal';
 import portalGate from './plugins/portal-gate/index.js';
+import worldLink, { lang as worldLinkLang } from 'metaroom/plugins/world-link';
 
 // ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ・キー操作・設定画面。metaroom の createMetaroom） ----
 const app = createMetaroom({
   title: 'metaroom sample',
   assets,
   shaders,
-  lang: [{ ja_jp, en_us }, lampLang, chatLang, emoteLang, multiplayerLang],
+  lang: [{ ja_jp, en_us }, lampLang, chatLang, emoteLang, multiplayerLang, worldLinkLang],
   background: 0x1f2937,
   keys: { load: () => loadPref('sample:keys', {}), save: (value) => savePref('sample:keys', value) }
 });
@@ -200,6 +201,37 @@ host.use(
         facing: () => exitOf(other).facing
       };
     })
+  })
+);
+
+// ---- ほかのワールドへのポータル（world-link プラグイン） ----
+// サンプルでは同じページへつなぐ。移った先では、庭のこのポータルの前に着く
+const WORLD_GATE = { x: GARDEN.x + 3, z: GARDEN.z - GARDEN.half + 0.5 };
+const worldGate = host.plugins.get('portal-gate').create({ color: 0xa78bfa });
+worldGate.position.set(WORLD_GATE.x, 0, WORLD_GATE.z);
+gardenGroup.add(worldGate);
+host.use(
+  worldLink({
+    player: { group: player },
+    links: [
+      {
+        id: 'sample-world',
+        url: './',
+        spawn: 'world-gate',
+        area: 'garden',
+        anchor: worldGate,
+        reach: 0.5,
+        auto: true,
+        name: 'metaroom sample'
+      }
+    ],
+    arrive: ({ spawn }) => {
+      if (spawn !== 'world-gate') return;
+      host.plugins.get('portal').setArea('garden');
+      player.position.set(WORLD_GATE.x, 0, WORLD_GATE.z + 1.2);
+      player.rotation.y = 0;
+      me.view.setYaw(0);
+    }
   })
 );
 

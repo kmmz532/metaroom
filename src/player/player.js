@@ -987,7 +987,7 @@ export function createPlayer(
     return { camera: renderCamera, rendered: true };
   }
 
-  return {
+  const api = {
     group,
     areas,
     avatar,
@@ -1036,4 +1036,7 @@ export function createPlayer(
     render,
     update
   };
+  // プラグインの context から context.player で使えるようにする
+  app.provide?.('player', api);
+  return api;
 }
