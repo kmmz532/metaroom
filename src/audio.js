@@ -4,6 +4,7 @@
 //     effects: { 名前: { url, gain } }（playSfx(名前) で鳴らす）
 //     footsteps: 足音の URL の配列（順に変えながら鳴らす）
 //     volumeKey: 全体の音量を保存する名前（prefs.js）
+//   addEffect(name, { url, gain }): 効果音を後から加える（同じ名前があれば何もしない）
 import { loadPref, savePref } from './prefs.js';
 
 export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume' } = {}) {
@@ -11,15 +12,15 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
     ...Object.entries(effects).map(([name, e]) => [name, e.url]),
     ...footsteps.map((url, i) => [`footstep-${i}`, url])
   ]);
-  const recordings = new Map(
-    [...urls].map(([name, url]) => [
-      name,
-      fetch(url)
-        .then((response) => (response.ok ? response.arrayBuffer() : null))
-        .catch(() => null)
-    ])
-  );
+  const fetchRecording = (url) =>
+    fetch(url)
+      .then((response) => (response.ok ? response.arrayBuffer() : null))
+      .catch(() => null);
+  const recordings = new Map([...urls].map(([name, url]) => [name, fetchRecording(url)]));
+  const gains = new Map(Object.entries(effects).map(([name, e]) => [name, e.gain ?? 1]));
   const buffers = new Map();
+  const decode = (recording) =>
+    recording.then((data) => (data ? context.decodeAudioData(data) : null)).catch(() => null);
   let context = null;
   let volume = loadPref(volumeKey, 1, (v) => v >= 0 && v <= 1);
   let lastFootstep = -1;
@@ -27,11 +28,7 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
   function getContext() {
     if (!context) {
       context = new AudioContext();
-      for (const [name, recording] of recordings)
-        buffers.set(
-          name,
-          recording.then((data) => (data ? context.decodeAudioData(data) : null)).catch(() => null)
-        );
+      for (const [name, recording] of recordings) buffers.set(name, decode(recording));
     }
     return context;
   }
@@ -73,8 +70,15 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
       savePref(volumeKey, value);
     },
     // spatial: 聞く人に対する音量と左右（{ gain, pan }）。離れた場所の音に使用する
+    addEffect(name, { url, gain = 1 }) {
+      if (recordings.has(name) || !url) return;
+      const recording = fetchRecording(url);
+      recordings.set(name, recording);
+      gains.set(name, gain);
+      if (context) buffers.set(name, decode(recording));
+    },
     playSfx(name, delay = 0, { gain: level = 1, pan = 0 } = {}) {
-      const gain = effects[name]?.gain;
+      const gain = gains.get(name);
       if (gain !== undefined && level > 0) play(name, { gain: gain * level, delay, pan });
     },
     // runAmt: 走っている度合い（0〜1）。side: -1 で左足、1 で右足
