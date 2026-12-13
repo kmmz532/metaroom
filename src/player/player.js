@@ -165,6 +165,11 @@ export function createPlayer(
       });
     }
   }
+  // keys に既定にない ID を { key, label, group } で渡すと、そのキー操作も登録する（crouch など、既定でキーのない操作）
+  if (commands)
+    for (const [id, value] of Object.entries(keys))
+      if (!(id in KEYBINDS) && value?.key && !host.registries.of('keybind').has(id))
+        host.registries.register('keybind', id, { group: t('metaroom.keys.group.other'), ...value });
   const { bindings } = controls;
   // 2回押しで走るキーは、1人称では前だけ、ほかの視点ではどの方向でもよい（体が進む向きへ回るため）。
   // 走るキー（Ctrl など）は、写真モード以外ではブラウザーの既定の動作を止める

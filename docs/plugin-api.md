@@ -256,7 +256,7 @@ setup(context) {
 
 `modal` は画面（モニター・選択画面・パネルなど）を開いている間を表す。`open(id)`・`close(id)` で開閉し、`isOpen(id)` で確かめる。`id` を省略した `isOpen()` は、どれか1つでも開いているか、ダイアログを開いているときに `true` を返す。開閉はフック `modal:change` で知らせる。アクションメニューと createPlayer の部屋の操作は、開いている間は止まる。
 
-アクションメニューは `host.menu` の `root` に登録した項目を並べる。開く操作 `menu` を `command` に登録し、`menuKey`（既定 `KeyR`。`null` で登録しない）を `keybind` に登録する。操作ガイドの操作 `help` も登録し、`helpKey`（既定 `KeyH`）を `keybind` に登録する。開くときはポインターロックを外し、閉じるときにフック `menu:relock` で知らせる。開けるかどうかはフック `menu:open`（判定）で決める。設定画面には「画質」と「キー設定」の節を加える。`settings: { quality: false, keys: false }` で加えないようにできる。
+アクションメニューは `host.menu` の `root` に登録した項目を並べる。開く操作 `menu` を `command` に登録し、`menuKey`（既定 `KeyR`。`null` で登録しない）を `keybind` に登録する。操作ガイドの操作 `help` も登録し、`helpKey`（既定 `KeyH`）を `keybind` に登録する。`menu.button`（既定 `btn-action-menu`）の要素を押すとメニューを開く。メニューには「設定」と「ツール → 操作ガイド」を加える（`menu: { items: false }` で加えない）。開くときはポインターロックを外し、閉じるときにフック `menu:relock` で知らせる。開けるかどうかはフック `menu:open`（判定）で決める。設定画面には「画質」と「キー設定」の節を加える。`settings: { quality: false, keys: false }` で加えないようにできる。
 
 ## createPlayer
 
@@ -272,7 +272,7 @@ setup(context) {
 | `clampCamera` | カメラの位置を収める処理。省略すると `bounds` と天井から求める |
 | `blocked` | 部屋の操作を止める間（メニューなど）に `true` を返す関数。`app.modal` で画面を開いている間（ダイアログを含む）は常に止める |
 | `prefPrefix` | 設定の保存名の前に付ける文字列 |
-| `keys` | 既定のキーの変更。値はキー（`{ sprint: 'Control' }` など）か `{ key, label, group }` とする。`null` を渡すと、そのキーを登録しない |
+| `keys` | 既定のキーの変更。値はキー（`{ sprint: 'Control' }` など）か `{ key, label, group }` とする。`null` を渡すと、そのキーを登録しない。既定にない ID（`crouch` など）も `{ key, label, group }` で登録できる |
 | `commands` | `false` のとき、操作（`command`・`keybind`）を登録しない。`{ sit: fn }` のようにオブジェクトを渡すと、同じ ID の操作を差し替える（`null` で登録しない） |
 | `settings` | `false` のとき、設定画面に「表示」「アバター」を加えない |
 | `input` | `false` のとき、キー・Esc・右クリック・タッチのボタン（`btn-touch-jump`・`btn-touch-sit`・`btn-touch-prone`・`btn-touch-crouch`）・照準を扱わない。`{ crosshair: false, touchButtons: { id: 要素の ID } }` で変えられる（要素の ID に `null` を渡すとそのボタンを扱わない）。`viewButton`（既定 `btn-view`）の要素は、押すと視点を切り替え、今の視点を表示する。`photoButton`（既定 `btn-photo`）の要素は、押すと写真モードを切り替える。2本指のピンチでズームし、クリックで腕を振る |

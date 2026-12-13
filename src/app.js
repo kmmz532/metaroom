@@ -134,7 +134,13 @@ export function createMetaroom({
     onDialogClose: (fn) => dialog.onDialogClose(fn),
     t
   });
-  const { label: menuLabel = t('metaroom.menu.title'), ...radialOptions } = menuOptions;
+  // menu: { label, button（開くボタンの要素の ID。既定 btn-action-menu）, items（「設定」と「ツール → 操作ガイド」を加えるか。既定 true）}
+  const {
+    label: menuLabel = t('metaroom.menu.title'),
+    button: menuButton = 'btn-action-menu',
+    items: menuItems = true,
+    ...radialOptions
+  } = menuOptions;
   const menu = createRadialMenu({
     root: menuRoot(host.menu, { label: menuLabel, hooks }),
     t,
@@ -154,6 +160,7 @@ export function createMetaroom({
     if (menu.state.open) menu.moveCursor(e);
   });
   host.registries.register('command', 'menu', () => menu.toggle());
+  if (menuButton) document.getElementById(menuButton)?.addEventListener('click', () => menu.toggle());
   host.registries.register('command', 'help', () => frame.toggleHelp());
   if (helpKey)
     host.registries.register('keybind', 'help', {
@@ -167,6 +174,21 @@ export function createMetaroom({
       label: t('metaroom.menu.title'),
       group: t('metaroom.keys.group.other')
     });
+  if (menuItems) {
+    host.menu.add('root', () => ({
+      label: t('metaroom.settings.title'),
+      icon: 'gear',
+      order: 90,
+      dialog: true,
+      run: () => settings.open()
+    }));
+    host.menu.add('tools', () => ({
+      label: t('metaroom.help'),
+      icon: 'circle-question',
+      order: 40,
+      run: () => frame.toggleHelp()
+    }));
+  }
   const { keys: keySettings = true, quality: qualitySettings = true } = settingsOptions;
   if (qualitySettings)
     host.settings.add({

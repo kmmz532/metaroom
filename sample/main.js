@@ -307,8 +307,7 @@ host.menu.add('root', () => [
     icon: 'lightbulb',
     order: 70,
     run: () => host.registries.of('interactable').get('lamp')?.action().run()
-  },
-  { label: t('sample.menu.settings'), icon: 'gear', order: 90, dialog: true, run: () => settings.open() }
+  }
 ]);
 host.menu.add('tools', () => [
   { label: t('sample.menu.avatar'), icon: 'user-gear', order: 20, dialog: true, run: () => avatarInput.click() },
@@ -319,21 +318,9 @@ host.menu.add('tools', () => [
     visible: () => avatar.hasSource(avatar.root),
     run: () => avatar.reset()
   },
-  { label: t('sample.menu.respawn'), icon: 'house', order: 30, run: () => player.position.copy(SPAWN) },
-  {
-    label: t('sample.menu.help'),
-    icon: 'circle-question',
-    order: 40,
-    dialog: true,
-    run: () => {
-      const text = document.createElement('p');
-      text.textContent = t('sample.help');
-      dialog.openDialog('help', t('sample.menu.help'), text);
-    }
-  }
+  { label: t('sample.menu.respawn'), icon: 'house', order: 30, run: () => player.position.copy(SPAWN) }
 ]);
-// 右下のバー（メニュー）。視点と写真のボタンは createPlayer が扱う
-document.getElementById('btn-action-menu').addEventListener('click', () => menu.toggle());
+// 右下のバーのメニューのボタンは createMetaroom、視点と写真のボタンは createPlayer が扱う
 // キー操作は createPlayer が行う。部屋のパネルやチャットを開いている間は渡さず、Enter でチャットを開く
 hooks.guard('input:keydown', (e) => {
   if (roomDialog.open || chatUi.overlay.isOpen()) return false;
