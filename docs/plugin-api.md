@@ -80,6 +80,7 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 | `hooks` | フック（後述） |
 | `on(name, fn)`・`emit(name, ...args)` | `hooks.on`・`hooks.emit` と同じ |
 | `onDispose(fn)` | プラグインを外すときに呼ぶ処理を追加する |
+| `use(plugin, options)` | ほかのプラグインを登録する。metaroom のプラグインに、このプラグインの設定を渡して使うときなどに使用する |
 | `menu.add(group, item)` | アクションメニューに項目を追加する。最上位は `root`。項目の `menu` に別のグループ名を指定すると、そのグループの項目を子の階層に並べる。`order`（既定 50）の順に並ぶ。関数を登録すると、開くたびに呼んで項目を得る |
 | `colliders.add(fn)` | 当たり判定を返す関数を追加する |
 | `blockers.add(kind, condition)` | 移動やダイアログを止める条件を追加する |

@@ -239,6 +239,8 @@ export function createPluginHost(services = {}) {
         throw new Error(`プラグイン ${other} は読み込まれていません`);
       },
       onDispose: (fn) => disposers.push(fn),
+      // ほかのプラグインを登録する（metaroom のプラグインに、このプラグインの設定を渡して使うときなど）
+      use: (plugin, options) => host.use(plugin, options),
       actions: { add: track(host.actions.add) },
       colliders: { add: track(host.colliders.add) },
       blockers: { add: track(host.blockers.add) },
