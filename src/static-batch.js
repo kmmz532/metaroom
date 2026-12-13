@@ -6,6 +6,17 @@ import * as THREE from 'three';
 // 表示の切り替え・移動・マテリアルの差し替えに使用されるため、まとめずに残す。
 // 参照されているグループ（壁の面・扉・移動できる家具など）は境界とし、まとめたメッシュはその中に置く。
 
+// 動かない什器の行列の毎フレームの再計算を止める。userData.moving が true の物（扉・羽根など）だけは止めない。
+// 動く部品を作る・動かすプラグインが、その部品に userData.moving = true を付ける
+export function freezeStatic(roots) {
+  for (const root of roots) {
+    root.updateMatrixWorld(true);
+    root.traverse((object) => {
+      object.matrixAutoUpdate = object.userData.moving === true;
+    });
+  }
+}
+
 // モジュールの export から、参照されている Object3D を集める
 export function collectReferencedObjects(modules) {
   const found = new Set();
