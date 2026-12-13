@@ -7,7 +7,8 @@
 //   areas: 省略可。ほかのエリアにも置く場合の { [エリアの ID]: { bounds, group, allow?(x, wz, radius), colliders?() } }。
 //     bounds はワールド座標の範囲 { minX, maxX, minZ, maxZ }、group は置いた物を入れる three.js のグループ
 //   currentArea(): 省略可。プレイヤーが今いるエリアの ID（areas を使う場合に渡す）
-//   位置の値は、元のエリアでは [x, z, 向き]（z は部屋のローカル座標）、ほかのエリアでは [x, ワールドの z, 向き, エリアの ID]
+//   home: 省略可。元の部屋のエリアの ID（既定は home）
+//   位置の値は [x, ワールドの z, 向き, エリアの ID]
 //   seats: 座席の一覧（座席に重ねて置けないようにする）
 //   colliders: 壁や固定の家具の当たり判定の配列
 //   player(): プレイヤーの three.js のオブジェクト
@@ -24,6 +25,7 @@ export function createObjectMover({
   objects,
   area,
   areas = {},
+  home: homeId = 'home',
   currentArea = () => null,
   seats = [],
   colliders,
@@ -45,11 +47,14 @@ export function createObjectMover({
   const homeParents = new Map([...objects].map(([id, f]) => [id, f.group.parent]));
   const point = new THREE.Vector3();
   // 位置の値を { area, x, wz, z, yaw } にする（area が null なら元のエリア。z は元の部屋のローカル座標）
-  function where(v) {
-    if (v.length === 3) return { area: null, x: v[0], z: v[1], wz: v[1] + ROOM_Z_OFFSET, yaw: v[2] };
-    return { area: v[3], x: v[0], z: v[1] - ROOM_Z_OFFSET, wz: v[1], yaw: v[2] };
-  }
-  const value = (areaId, x, wz, yaw) => (areaId == null ? [x, wz - ROOM_Z_OFFSET, yaw] : [x, wz, yaw, areaId]);
+  const where = (v) => ({
+    area: v[3] === homeId ? null : v[3],
+    x: v[0],
+    z: v[1] - ROOM_Z_OFFSET,
+    wz: v[1],
+    yaw: v[2]
+  });
+  const value = (areaId, x, wz, yaw) => [x, wz, yaw, areaId ?? homeId];
   function read(id) {
     const f = objects.get(id);
     return f ? value(f.target.area ?? null, f.target.x, f.target.wz, f.group.rotation.y) : null;
@@ -59,12 +64,14 @@ export function createObjectMover({
     if (
       !f ||
       !Array.isArray(v) ||
-      (v.length !== 3 && !(v.length === 4 && Object.hasOwn(areas, v[3]))) ||
+      v.length !== 4 ||
+      (v[3] !== homeId && !Object.hasOwn(areas, v[3])) ||
       !v.slice(0, 3).every(Number.isFinite) ||
       Math.abs(v[2]) > Math.PI * 2
     )
       return false;
-    if (v.length === 3 && v.every((n, i) => n === f.initial[i])) return true;
+    const [ix, iz, iyaw] = f.initial;
+    if (v[3] === homeId && v[0] === ix && v[1] === iz + ROOM_Z_OFFSET && v[2] === iyaw) return true;
     const p = where(v),
       r = f.radius || 0.34;
     if (p.area == null) {
@@ -177,7 +184,7 @@ export function createObjectMover({
     const editArea = f.target.area ?? null;
     function values() {
       const v = inputs.map((input, i) => (i === 2 ? (input.valueAsNumber * Math.PI) / 180 : input.valueAsNumber));
-      return editArea == null ? v : [...v, editArea];
+      return [...v, editArea ?? homeId];
     }
     const awayFromPlayer = (v) => {
       const p = where(v);
@@ -260,7 +267,8 @@ export function createObjectMover({
     button(tr('objectMove.reset'), () => {
       // 元の位置は元のエリアにあるため、ほかのエリアに置いた物ではこのボタンを使わない
       if (editArea != null) return;
-      f.initial.forEach((v, i) => (inputs[i].value = String(i === 2 ? (v * 180) / Math.PI : v)));
+      const [ix, iz, iyaw] = f.initial;
+      [ix, iz + ROOM_Z_OFFSET, (iyaw * 180) / Math.PI].forEach((v, i) => (inputs[i].value = String(v)));
       refresh();
     });
     const cancel = button(tr('objectMove.cancel'), () => dialog.close());

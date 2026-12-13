@@ -32,13 +32,14 @@ test('ほかのエリアに置き、元のエリアへ戻す', () => {
   assert.equal(mover.validate('box', [11, 0, 0, 'hall']), true);
   assert.equal(mover.validate('box', [13, 0, 0, 'hall']), false);
   assert.equal(mover.validate('box', [11, 0, 0, 'nowhere']), false);
+  assert.equal(mover.validate('box', [1, 1, 0]), false);
   assert.equal(mover.apply('box', [11, 0.5, 1, 'hall']), true);
   assert.equal(group.parent, hall);
   assert.equal(group.position.x, 1);
   assert.deepEqual(mover.read('box'), [11, 0.5, 1, 'hall']);
-  assert.equal(mover.apply('box', [1, 1, 0]), true);
+  assert.equal(mover.apply('box', [1, 1, 0, 'home']), true);
   assert.equal(group.parent, home);
-  assert.deepEqual(mover.read('box'), [1, 1, 0]);
+  assert.deepEqual(mover.read('box'), [1, 1, 0, 'home']);
 });
 
 test('持っている物は今いるエリアに置く', () => {
@@ -47,5 +48,5 @@ test('持っている物は今いるエリアに置く', () => {
   const v = mover.carryPlacement(new THREE.Vector3(10, 0, 0), 0, 0);
   assert.equal(v[3], 'hall');
   setArea('home');
-  assert.equal(mover.carryPlacement(new THREE.Vector3(0, 0, 0), 0, 0).length, 3);
+  assert.equal(mover.carryPlacement(new THREE.Vector3(0, 0, 0), 0, 0)[3], 'home');
 });
