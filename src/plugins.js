@@ -281,19 +281,31 @@ export function createPluginHost(services = {}) {
   return host;
 }
 
-// プラグインをまとめて読み込む。modules は { パス: モジュール }（import.meta.glob('./plugins/*/index.js', { eager: true }) など）。
+// プラグインをまとめて読み込む。modules は virtual:metaroom-plugins の配列（ビルド時に決めた順。src/vite/plugins.js）か、
+// { パス: モジュール }（import.meta.glob('./plugins/*/index.js', { eager: true }) など。この場合は実行時に順を決める）。
 // 設定の名前はパスのフォルダー名（plugins/<名前>/index.js）とし、各モジュールの default（プラグインを返す関数）を
 // config[名前] のオプションで呼ぶ。config[名前].enabled が false なら読み込まない。
 // requires と optional のプラグインを先に host.use する。モジュールが lang を export していれば addLang に渡す。
 // 読み込んだプラグインの id の配列を返す
 export function loadPlugins(host, modules, { config = {}, addLang } = {}) {
+  // 配列（virtual:metaroom-plugins の [{ name, module }]）は、ビルド時に決めた順のまま読み込む
+  const ordered = Array.isArray(modules);
+  const list = ordered
+    ? modules
+    : Object.entries(modules).map(([path, module]) => ({ name: path.split('/').at(-2), module }));
   const entries = [];
-  for (const [path, module] of Object.entries(modules)) {
+  for (const { name, module } of list) {
     if (typeof module?.default !== 'function') continue;
-    const name = path.split('/').at(-2);
     const options = config[name] ?? {};
     if (options.enabled === false) continue;
     entries.push({ plugin: module.default(options), lang: module.lang });
+  }
+  if (ordered) {
+    for (const { plugin, lang } of entries) {
+      if (lang && addLang) addLang(lang);
+      if (!host.plugins.has(plugin.id)) host.use(plugin);
+    }
+    return entries.map((entry) => entry.plugin.id);
   }
   // 依存するプラグイン（requires と、読み込む中にある optional）を先にする
   const byId = new Map(entries.map((entry) => [entry.plugin.id, entry]));

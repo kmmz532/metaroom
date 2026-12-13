@@ -177,3 +177,15 @@ test('loadPlugins は依存の循環を知らせる', () => {
     /循環/
   );
 });
+
+test('loadPlugins は配列を渡すと、その順のまま読み込む', () => {
+  const host = createPluginHost();
+  const order = [];
+  const module = (id) => ({ default: () => ({ id, setup: () => order.push(id) }) });
+  loadPlugins(host, [
+    { name: 'b', module: module('b') },
+    { name: 'a', module: module('a') },
+    { name: 'off', module: module('off') }
+  ], { config: { off: { enabled: false } } });
+  assert.deepEqual(order, ['b', 'a']);
+});
