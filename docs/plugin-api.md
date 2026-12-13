@@ -68,6 +68,7 @@ host.hooks.emit('frame', dt, camera);
 | type | 登録するもの |
 |---|---|
 | `emote` | エモート（`{ label, icon, duration, aim(t), ... }`） |
+| `avatar-action` | エモートの一覧に出さない動作（`(params) => 定義`）。マルチプレイで共有し、相手の画面では登録した関数から定義を求める |
 | `command` | 名前付きの処理（関数か `{ run }`）。キー操作・ゲームコントローラー・メニューから ID で呼ぶ |
 | `keybind` | キー操作（`{ key, label, group? }`）。同じ ID の `command` をそのキーで実行する。割り当ては `createControls` が保存し、`buildControlsEditor` で設定画面に出す |
 | `setting` | 設定の項目 |
@@ -157,6 +158,8 @@ setup(context) {
 | `multiplayer:leave` | 通知 | 部屋を離れたとき |
 | `multiplayer:names` | 通知 | 表示名が変わったとき |
 | `multiplayer:screen` | 通知 | `{ stream, id }`。画面共有が届いたとき |
+| `multiplayer:send` | 通知 | `name`・`data`。出来事を参加者に送る。`data` は JSON にした長さが512文字以下の値 |
+| `multiplayer:event` | 通知 | `name`・`data`・`{ id, spatial(position) }`。参加者から出来事が届いたとき。`spatial` は位置から、聞く人に対する `{ gain, pan }` を求める |
 | `multiplayer:footstep` | 通知 | `run`・`side`・`{ gain, pan }`。参加者が足を着いたとき。音量と左右は聞く人からの位置で求めた値 |
 | `portal:enter` | 通知 | `{ id, from, to }`。出入口を通り、エリアが変わったとき |
 | `action:find` | 判定 | なし。`false` を返すと操作を選ばない |
@@ -167,7 +170,7 @@ setup(context) {
 
 ## audio プラグイン
 
-`audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。`footsteps` を省略すると、生成した足音を使用する。戻り値の API は `playSfx(name, delay)`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。
+`audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。`footsteps` を省略すると、生成した足音を使用する。戻り値の API は `playSfx(name, { delay, at, share })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`playSfx` に `at`（`{ x, y, z }`）を渡すと、マルチプレイの参加者の画面でもその位置の音として鳴らす。`share: false` を指定すると送らない。
 
 ## gamepad・vr プラグイン
 

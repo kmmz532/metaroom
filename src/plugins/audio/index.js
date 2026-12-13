@@ -1,6 +1,9 @@
 // 効果音と足音のプラグイン。自分の足音（player:footstep）と参加者の足音（multiplayer:footstep）を鳴らす。
 // options は createAudio と同じ（effects・footsteps・volumeKey）。footsteps を省略すると、生成した足音を使用する。
-// 戻り値の API: playSfx(name, delay)・playFootstep(run, side, { gain, pan })・volume()・setVolume(value)
+// 戻り値の API:
+//   playSfx(name, { delay, at, share }): 効果音を鳴らす。at（{ x, y, z }）を渡すと、マルチプレイの参加者にも
+//     その位置の音として鳴らす（share: false で送らない）
+//   playFootstep(run, side, { gain, pan })・volume()・setVolume(value)
 import { createAudio } from '../../audio.js';
 import { footstepUrls } from './footsteps.js';
 
@@ -10,10 +13,25 @@ export default function audio({ footsteps, ...options } = {}) {
   return {
     id: 'audio',
     setup(context) {
-      const api = createAudio({ ...options, footsteps: footsteps ?? footstepUrls() });
-      context.hooks.on('player:footstep', (run, side) => api.playFootstep(run, side));
-      context.hooks.on('multiplayer:footstep', (run, side, spatial) => api.playFootstep(run, side, spatial));
-      return api;
+      const base = createAudio({ ...options, footsteps: footsteps ?? footstepUrls() });
+      const { hooks } = context;
+      hooks.on('player:footstep', (run, side) => base.playFootstep(run, side));
+      hooks.on('multiplayer:footstep', (run, side, spatial) => base.playFootstep(run, side, spatial));
+      // 参加者が鳴らした効果音を、その位置の音として鳴らす
+      hooks.on('multiplayer:event', (name, data, { spatial }) => {
+        if (name !== 'audio:sfx' || typeof data?.name !== 'string') return;
+        const at = Array.isArray(data.at) ? { x: data.at[0], y: data.at[1], z: data.at[2] } : null;
+        base.playSfx(data.name, 0, spatial(at));
+      });
+      function playSfx(name, { delay = 0, at = null, share = true } = {}) {
+        base.playSfx(name, delay);
+        if (share && at) {
+          const send = () => hooks.emit('multiplayer:send', 'audio:sfx', { name, at: [at.x, at.y, at.z] });
+          if (delay > 0) setTimeout(send, delay * 1000);
+          else send();
+        }
+      }
+      return { ...base, playSfx };
     }
   };
 }

@@ -185,12 +185,15 @@ export function createPlayer(
     prone: () => movement.state.proneBlend
   });
   const emotes = () => (host.registries.has('emote') ? host.registries.of('emote') : null);
+  // プラグインが登録した動作（エモートの一覧には出さず、マルチプレイで共有する）。値は (params) => 定義
+  const avatarActions = () => (host.registries.has('avatar-action') ? host.registries.of('avatar-action') : null);
   // エモート・動作の定義（相手のアバターにも使う）
   function resolveEmote(id, params) {
     if (typeof id !== 'string') return null;
-    return actions.resolve(id, params) ?? emotes()?.get(id) ?? null;
+    return actions.resolve(id, params) ?? avatarActions()?.get(id)?.(params || {}) ?? emotes()?.get(id) ?? null;
   }
-  const isSharedEmote = (id) => AVATAR_ACTION_IDS.includes(id) || Boolean(emotes()?.has(id));
+  const isSharedEmote = (id) =>
+    AVATAR_ACTION_IDS.includes(id) || Boolean(avatarActions()?.has(id)) || Boolean(emotes()?.has(id));
   function playEmote(id, def = resolveEmote(id), params = null) {
     startEmote(emote, id, def, params);
   }

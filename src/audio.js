@@ -72,9 +72,10 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
       volume = value;
       savePref(volumeKey, value);
     },
-    playSfx(name, delay = 0) {
+    // spatial: 聞く人に対する音量と左右（{ gain, pan }）。離れた場所の音に使用する
+    playSfx(name, delay = 0, { gain: level = 1, pan = 0 } = {}) {
       const gain = effects[name]?.gain;
-      if (gain !== undefined) play(name, { gain, delay });
+      if (gain !== undefined && level > 0) play(name, { gain: gain * level, delay, pan });
     },
     // runAmt: 走っている度合い（0〜1）。side: -1 で左足、1 で右足
     playFootstep(runAmt, side, { gain = 1, pan = 0 } = {}) {

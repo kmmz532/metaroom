@@ -27,6 +27,9 @@
 //   multiplayer:leave（通知）: 部屋を離れたとき / multiplayer:names（通知）: 表示名が変わったとき
 //   multiplayer:screen（通知）: 画面共有が届いたとき（{ stream, id }）
 //   multiplayer:footstep（通知）: 参加者が足を着いたとき（run, side, spatial）
+//   multiplayer:send（通知）を受け取り、出来事（name, data）を参加者に送る。data は JSON にできる小さな値
+//   multiplayer:event（通知）: 参加者から出来事が届いたとき（name, data, { id, spatial(position) }）。
+//                             spatial は位置から、聞く人に対する音量と左右（{ gain, pan }）を求める
 //   chat:send（通知）を受け取り、発言を送る / chat:receive（書き換え）で届いた発言を書き換える
 //
 // 共有状態の spec に lock: true を指定すると、ロックを持っている参加者だけが書き換えられる
@@ -649,6 +652,40 @@ export function createMultiplayer({
     relay.introduce(c);
     announceAvatar();
   }
+  // 出来事（効果音など）。ホストは送り主を付けてほかの参加者に中継する。1つの接続から送れるのは1秒に30件まで
+  const EVENT_LIMIT = 30;
+  const eventCounts = new WeakMap();
+  hooks.on('multiplayer:send', (name, data = null) => {
+    if (!isConnected() || typeof name !== 'string') return;
+    const msg = { type: 'event', name, data };
+    if (!validEvent(msg)) return;
+    broadcast(session.isHost ? { ...msg, id: session.peer?.id } : msg);
+  });
+  function validEvent(m) {
+    if (typeof m.name !== 'string' || !/^[\w.:-]{1,64}$/.test(m.name)) return false;
+    try {
+      return JSON.stringify(m.data ?? null).length <= 512;
+    } catch {
+      return false;
+    }
+  }
+  function receiveEvent(c, m) {
+    if (!validEvent(m)) return;
+    const now = performance.now();
+    const count = eventCounts.get(c);
+    if (!count || now - count.since > 1000) eventCounts.set(c, { since: now, n: 1 });
+    else if (++count.n > EVENT_LIMIT) return;
+    const sender = session.isHost ? c.peer : m.id;
+    if (typeof sender !== 'string' || !members.has(sender)) return;
+    if (session.isHost) broadcast({ type: 'event', name: m.name, data: m.data, id: sender }, c.peer);
+    hooks.emit('multiplayer:event', m.name, m.data, { id: sender, spatial: spatialFor });
+  }
+  function spatialFor(position) {
+    if (!position || ![position.x, position.y, position.z].every(Number.isFinite)) return { gain: 1, pan: 0 };
+    camera.updateWorldMatrix(true, false);
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    return spatialFootstep(position, playerGroup.position, right);
+  }
   function onLinkMessage(c, m) {
     if (sharedLocks.receive(c, m) || stateSync.receive(m, c.peer, c)) return;
     if (m.type?.startsWith?.('avatar-')) {
@@ -657,6 +694,10 @@ export function createMultiplayer({
     }
     if (relay.receive(c, m)) return;
     if (m.type === 'display') return;
+    if (m.type === 'event') {
+      receiveEvent(c, m);
+      return;
+    }
     const link = linkState.get(c);
     if (!link) return;
     if (m.type === 'state') {
