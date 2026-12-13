@@ -64,6 +64,7 @@ const KEYBINDS = {
   secondView: ['Digit2', 'secondView', 'view'],
   thirdView: ['Digit3', 'thirdView', 'view'],
   photo: ['KeyP', 'photo', 'view'],
+  photoAvatar: ['Alt', 'photoAvatar', 'view'],
   brow: ['KeyB', 'brow', 'view']
 };
 
@@ -459,6 +460,11 @@ export function createPlayer(
       if (app.menu.state.open) return MENU_COMMANDS.includes(id);
       return true;
     });
+    // 写真モードで Alt を離したときに、ブラウザーのメニューへ移らないようにする
+    for (const type of ['keydown', 'keyup'])
+      addEventListener(type, (e) => {
+        if (e.key === 'Alt' && photo.state.active) e.preventDefault();
+      });
     addEventListener('keydown', (e) => {
       // プラグインはフック input:keydown（判定）でキーを先に受け取れる。false を返すとここでは扱わない
       if (!hooks.check('input:keydown', e)) return;
@@ -896,25 +902,33 @@ export function createPlayer(
 
   // 1フレーム分を進める。戻り値は歩いているかどうか（歩行のポーズに使う）
   function step(dt, move = readMove()) {
-    movement.updateCrouchJump(dt);
+    // フック player:height（判定）が false の間は、しゃがみ・ジャンプで高さを変えない（ドアをくぐる間など）
+    movement.updateCrouchJump(dt, !hooks.check('player:height'));
     let moving = false;
-    // 写真モードでは、移動キーでカメラを動かす
-    if (photo.state.active && !photo.state.movesAvatar) photo.move(move.forward, move.right, dt);
+    // 写真モードでは、移動キーでカメラを動かす（キー photoAvatar を押している間は本人を動かす）
+    if (photo.state.active && !photo.state.movesAvatar && !keyboard.bindingHeld('photoAvatar'))
+      photo.move(move.forward, move.right, dt);
     else moving = movement.updatePlayerMovement(dt, move);
     const walkingToSeat = sitting.update(dt, moving);
     return sitState.active ? walkingToSeat : moving && !movement.jump.active;
   }
 
   // 移動・ポーズ・カメラ・描画をまとめて行う。app.start((dt) => player.update(dt)) で使う
+  // フック player:before-update（通知）は移動の前、player:walking（書き換え）で歩行のポーズにするかを変え、
+  // player:update（通知）は移動の後に呼ぶ。camera:update（判定）が false の間はカメラを置かない（VR など）。
+  // render:camera（書き換え）で描画に使うカメラを変え、player:render（通知）は描画の直前に呼ぶ
   function update(dt) {
-    const moving = step(dt);
+    hooks.emit('player:before-update', dt);
+    const moving = hooks.applyFilters('player:walking', step(dt), dt);
     hooks.emit('player:update', dt, moving);
     updatePose(dt, moving);
-    updateCamera(dt);
+    if (hooks.check('camera:update')) updateCamera(dt);
     updateFirstPersonPose(dt);
+    const renderCamera = hooks.applyFilters('render:camera', camera);
+    hooks.emit('player:render', renderCamera);
     updateBrows();
-    render(camera);
-    return true;
+    render(renderCamera);
+    return { camera: renderCamera, rendered: true };
   }
 
   return {

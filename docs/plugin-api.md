@@ -170,6 +170,13 @@ setup(context) {
 | `view:avatar` | 判定 | なし。`false` を返すと自分のアバターを隠す |
 | `view:arms` | 判定 | なし。`false` を返すと1人称の腕を重ねない |
 | `photo:start` | 判定 | なし。`false` を返すと写真モードを始めない |
+| `player:before-update` | 通知 | 経過時間（秒）。createPlayer の `update` で、移動の前に呼ぶ |
+| `player:update` | 通知 | 経過時間（秒）と歩いているか。createPlayer の `update` で、移動の後に呼ぶ |
+| `player:walking` | 書き換え | 歩行のポーズにするか（`true`・`false`）と経過時間。自前で歩かせる動作（PC の前へ歩くなど）が加える |
+| `player:height` | 判定 | なし。`false` を返す間は、しゃがみ・ジャンプで高さを変えない（ドアをくぐる間など） |
+| `camera:update` | 判定 | なし。`false` を返す間は、createPlayer がカメラを置かない（VR など） |
+| `render:camera` | 書き換え | 描画に使うカメラ。作業台を映すときなどに差し替える |
+| `player:render` | 通知 | 描画に使うカメラ。描画の直前に呼ぶ |
 | `photo:change` | 通知 | 写真モードの状態 `{ active, movesAvatar, ... }`。開始・終了と、移動の対象を切り替えたとき |
 | `object:move` | 判定 | 動かす物の `id` |
 | `portal:use` | 判定 | 出入口の `id` |
@@ -244,7 +251,7 @@ setup(context) {
 | `showArms` | 1人称の腕の表示の既定（既定は `true`） |
 | `photo.maxHeight` | 写真モードでカメラを上げられる高さ（m）。省略すると天井の 0.2 m 下 |
 
-登録する操作は `forward`・`backward`・`left`・`right`・`sprint`・`sneak`・`jump`・`sit`・`prone`・`cycleView`・`firstView`・`secondView`・`thirdView`・`photo`・`brow`・`crouch`・`fullscreen` である。右クリックでは操作 `interact` を実行するため、アプリが登録する。同じ ID がすでに登録されていれば、そちらを優先する。
+登録する操作は `forward`・`backward`・`left`・`right`・`sprint`・`sneak`・`jump`・`sit`・`prone`・`cycleView`・`firstView`・`secondView`・`thirdView`・`photo`・`photoAvatar`・`brow`・`crouch`・`fullscreen` である。右クリックでは操作 `interact` を実行するため、アプリが登録する。同じ ID がすでに登録されていれば、そちらを優先する。
 
 戻り値は各部品（`group`・`avatar`・`movement`・`sitting`・`sitState`・`view`・`look`・`touchUi`・`keyboard`・`joystick`・`photo`・`faceTracking`・`emote`・`gait`）と、次の関数を持つ。
 
