@@ -4,6 +4,10 @@
 //     group は動かす three.js のオブジェクト、target はプレイヤーとの距離を測る位置（x・z・wz）、
 //     initial は初期の [x, z, 向き]、seat はその物に付いた座席（椅子など）
 //   area: { halfW, halfD, zOffset, allow?(x, z, radius) } 置ける範囲。zOffset は部屋のローカル座標とワールド座標の Z の差
+//   areas: 省略可。ほかのエリアにも置く場合の { [エリアの ID]: { bounds, group, allow?(x, wz, radius), colliders?() } }。
+//     bounds はワールド座標の範囲 { minX, maxX, minZ, maxZ }、group は置いた物を入れる three.js のグループ
+//   currentArea(): 省略可。プレイヤーが今いるエリアの ID（areas を使う場合に渡す）
+//   位置の値は、元のエリアでは [x, z, 向き]（z は部屋のローカル座標）、ほかのエリアでは [x, ワールドの z, 向き, エリアの ID]
 //   seats: 座席の一覧（座席に重ねて置けないようにする）
 //   colliders: 壁や固定の家具の当たり判定の配列
 //   player(): プレイヤーの three.js のオブジェクト
@@ -14,9 +18,13 @@
 //   showToast(text) / wrapAngle(angle) / t(key)
 //   keyPrefix: 共有状態とロックのキーの接頭辞（既定は object.）
 //   hooks: 省略可。判定のフック object:move（物の id）で、編集と持ち運びを取りやめられる
+import * as THREE from 'three';
+
 export function createObjectMover({
   objects,
   area,
+  areas = {},
+  currentArea = () => null,
   seats = [],
   colliders,
   player,
@@ -33,38 +41,77 @@ export function createObjectMover({
   hooks
 }) {
   const { halfW, halfD, zOffset: ROOM_Z_OFFSET = 0, allow = () => true } = area;
+  // 元のエリアの親（物ごと。ほかのエリアから戻すときに使う）
+  const homeParents = new Map([...objects].map(([id, f]) => [id, f.group.parent]));
+  const point = new THREE.Vector3();
+  // 位置の値を { area, x, wz, z, yaw } にする（area が null なら元のエリア。z は元の部屋のローカル座標）
+  function where(v) {
+    if (v.length === 3) return { area: null, x: v[0], z: v[1], wz: v[1] + ROOM_Z_OFFSET, yaw: v[2] };
+    return { area: v[3], x: v[0], z: v[1] - ROOM_Z_OFFSET, wz: v[1], yaw: v[2] };
+  }
+  const value = (areaId, x, wz, yaw) => (areaId == null ? [x, wz - ROOM_Z_OFFSET, yaw] : [x, wz, yaw, areaId]);
   function read(id) {
     const f = objects.get(id);
-    return f ? [f.group.position.x, f.group.position.z, f.group.rotation.y] : null;
+    return f ? value(f.target.area ?? null, f.target.x, f.target.wz, f.group.rotation.y) : null;
   }
   function validate(id, v) {
     const f = objects.get(id);
-    if (!f || !Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite) || Math.abs(v[2]) > Math.PI * 2)
+    if (
+      !f ||
+      !Array.isArray(v) ||
+      (v.length !== 3 && !(v.length === 4 && Object.hasOwn(areas, v[3]))) ||
+      !v.slice(0, 3).every(Number.isFinite) ||
+      Math.abs(v[2]) > Math.PI * 2
+    )
       return false;
-    if (v.every((n, i) => n === f.initial[i])) return true;
-    const [x, z] = v,
+    if (v.length === 3 && v.every((n, i) => n === f.initial[i])) return true;
+    const p = where(v),
       r = f.radius || 0.34;
-    if (Math.abs(x) + r > halfW || Math.abs(z) + r > halfD || !allow(x, z, r)) return false;
-    if (colliders.some((c) => x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ)) return false;
-    return (
-      !seats.some((seat) => seat !== f.seat && Math.hypot(x - seat.x, z - seat.z) < r + 0.28) &&
-      ![...objects.values()].some(
-        (other) => other !== f && !other.seat && Math.hypot(x - other.target.x, z - other.target.z) < r + other.radius
-      )
+    if (p.area == null) {
+      const { x, z } = p;
+      if (Math.abs(x) + r > halfW || Math.abs(z) + r > halfD || !allow(x, z, r)) return false;
+      if (colliders.some((c) => x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ)) return false;
+      if (seats.some((seat) => seat !== f.seat && Math.hypot(x - seat.x, z - seat.z) < r + 0.28)) return false;
+    } else {
+      const a = areas[p.area],
+        b = a.bounds,
+        { x, wz } = p;
+      if (x - r < b.minX || x + r > b.maxX || wz - r < b.minZ || wz + r > b.maxZ || !(a.allow?.(x, wz, r) ?? true))
+        return false;
+      if ((a.colliders?.() ?? []).some((c) => x + r > c.minX && x - r < c.maxX && wz + r > c.minZ && wz - r < c.maxZ))
+        return false;
+    }
+    return ![...objects.values()].some(
+      (other) =>
+        other !== f &&
+        !other.seat &&
+        (other.target.area ?? null) === p.area &&
+        Math.hypot(p.x - other.target.x, p.wz - other.target.wz) < r + other.radius
     );
+  }
+  // three.js のオブジェクトを、エリアのグループ（null なら元の親）に入れて、ワールドの位置 x・wz に置く
+  function place(object, home, areaId, x, wz, yaw) {
+    const parent = areaId == null ? home : areas[areaId].group;
+    if (object.parent !== parent) parent.add(object);
+    if (areaId == null) object.position.set(x, 0, wz - ROOM_Z_OFFSET);
+    else {
+      parent.updateWorldMatrix(true, false);
+      object.position.copy(parent.worldToLocal(point.set(x, 0, wz)));
+    }
+    object.rotation.y = yaw;
+    object.updateMatrix();
+    object.updateMatrixWorld(true);
   }
   function apply(id, v) {
     if (!validate(id, v)) return false;
     const f = objects.get(id),
-      [x, z, yaw] = v,
-      delta = yaw - f.group.rotation.y;
-    f.group.position.set(x, 0, z);
-    f.group.rotation.y = yaw;
-    f.group.updateMatrix();
-    f.group.updateMatrixWorld(true);
-    f.target.x = x;
-    f.target.z = z;
-    f.target.wz = z + ROOM_Z_OFFSET;
+      p = where(v),
+      delta = p.yaw - f.group.rotation.y;
+    place(f.group, homeParents.get(id), p.area, p.x, p.wz, p.yaw);
+    f.target.x = p.x;
+    f.target.z = p.z;
+    f.target.wz = p.wz;
+    f.target.area = p.area;
     if (f.seat) {
       f.seat.faceYaw += delta;
       if (Number.isFinite(f.seat.approachYaw)) f.seat.approachYaw += delta;
@@ -126,20 +173,23 @@ export function createObjectMover({
     f.group.parent.add(preview);
     const status = document.createElement('p');
     dialog.append(status);
+    // 今の物があるエリアのまま、位置と向きだけを変える
+    const editArea = f.target.area ?? null;
     function values() {
-      return inputs.map((input, i) => (i === 2 ? (input.valueAsNumber * Math.PI) / 180 : input.valueAsNumber));
+      const v = inputs.map((input, i) => (i === 2 ? (input.valueAsNumber * Math.PI) / 180 : input.valueAsNumber));
+      return editArea == null ? v : [...v, editArea];
     }
+    const awayFromPlayer = (v) => {
+      const p = where(v);
+      return Math.hypot(p.x - playerGroup.position.x, p.wz - playerGroup.position.z) >= 0.5;
+    };
     function refresh() {
       const v = values();
-      preview.visible = v.every(Number.isFinite);
+      preview.visible = v.slice(0, 3).every(Number.isFinite);
       if (!preview.visible) return;
-      preview.position.set(v[0], 0, v[1]);
-      preview.rotation.y = v[2];
-      preview.updateMatrix();
-      preview.updateMatrixWorld(true);
-      const ok =
-        validate(id, v) &&
-        Math.hypot(v[0] - playerGroup.position.x, v[1] + ROOM_Z_OFFSET - playerGroup.position.z) >= 0.5;
+      const p = where(v);
+      place(preview, homeParents.get(id), p.area, p.x, p.wz, p.yaw);
+      const ok = validate(id, v) && awayFromPlayer(v);
       for (const m of previewMaterials) if (m.color) m.color.set(ok ? 0x66ddaa : 0xff5555);
       status.textContent = ok ? tr('objectMove.placeable') : tr('objectMove.notPlaceable');
     }
@@ -208,6 +258,8 @@ export function createObjectMover({
       pressedOutside = false;
     });
     button(tr('objectMove.reset'), () => {
+      // 元の位置は元のエリアにあるため、ほかのエリアに置いた物ではこのボタンを使わない
+      if (editArea != null) return;
       f.initial.forEach((v, i) => (inputs[i].value = String(i === 2 ? (v * 180) / Math.PI : v)));
       refresh();
     });
@@ -217,11 +269,7 @@ export function createObjectMover({
       async () => {
         if (finishing) return;
         const v = values();
-        if (
-          isSeated() ||
-          Math.hypot(v[0] - playerGroup.position.x, v[1] + ROOM_Z_OFFSET - playerGroup.position.z) < 0.5 ||
-          !validate(id, v)
-        ) {
+        if (isSeated() || !awayFromPlayer(v) || !validate(id, v)) {
           status.textContent = tr('objectMove.cannotPlaceHere');
           return;
         }
@@ -271,12 +319,15 @@ export function createObjectMover({
     const duration = carry.phase === 'lift' ? LIFT_SECONDS : LOWER_SECONDS;
     return { ...carry, t: Math.min(1, carry.t + Math.max(0, Math.min(0.15, age)) / duration) };
   }
+  // 持っている物を置く位置の値。プレイヤーが今いるエリアに置く
   function carryPlacement(position, heading, offset) {
-    return [
+    const id = currentArea();
+    return value(
+      Object.hasOwn(areas, id) ? id : null,
       position.x + Math.sin(heading) * CARRY_DISTANCE,
-      position.z - ROOM_Z_OFFSET + Math.cos(heading) * CARRY_DISTANCE,
+      position.z + Math.cos(heading) * CARRY_DISTANCE,
       wrapAngle(heading + offset)
-    ];
+    );
   }
   function isCarried(id) {
     return carriedVisuals.has(id) || carrying?.id === id;
@@ -286,9 +337,11 @@ export function createObjectMover({
     for (const [id, f] of objects) if (f.seat === seat) return isCarried(id);
     return false;
   }
+  // 今いるエリアに置いてある物（持ち運び中の物と座席を除く）の当たり判定
   function carriedColliders() {
+    const here = Object.hasOwn(areas, currentArea()) ? currentArea() : null;
     return [...objects.values()]
-      .filter((f) => !f.seat && !isCarried(f.id))
+      .filter((f) => !f.seat && !isCarried(f.id) && (f.target.area ?? null) === here)
       .map((f) => ({
         minX: f.target.x - f.radius,
         maxX: f.target.x + f.radius,
@@ -308,13 +361,14 @@ export function createObjectMover({
     if (!f) return null;
     const phase = carry.phase || 'hold',
       t = carry.t ?? 1;
-    let [x, z, yaw] = carryPlacement(position, heading, carry.yaw);
+    const placement = where(carryPlacement(position, heading, carry.yaw));
+    let { x, z, yaw } = placement;
     let y = position.y + f.lift,
       bend = 0,
       weight = 1;
     if (phase === 'lift') {
       const u = smooth((t - 0.28) / 0.72);
-      const from = read(f.id);
+      const from = [f.target.x, f.target.z, f.group.rotation.y];
       x = lerp(from[0], x, u);
       z = lerp(from[1], z, u);
       yaw = from[2] + wrapAngle(yaw - from[2]) * u;
@@ -336,13 +390,16 @@ export function createObjectMover({
     if (!entry) {
       const model = f.group.clone(true);
       model.visible = true;
-      f.group.parent.add(model);
+      // どのエリアでも表示されるよう、シーンの直下に置く（シーンは移動・回転しないものとする）
+      let root = f.group;
+      while (root.parent) root = root.parent;
+      root.add(model);
       entry = { model, original: f.group, wasVisible: f.group.visible };
       carriedVisuals.set(id, entry);
       f.group.visible = false;
     }
     const sample = sampleCarry(carry, position, heading);
-    entry.model.position.set(sample.x, sample.y, sample.z);
+    entry.model.position.set(sample.x, sample.y, sample.z + ROOM_Z_OFFSET);
     entry.model.rotation.y = sample.yaw;
     syncCarry?.(id, entry.model, entry.original);
     entry.model.updateMatrix();
