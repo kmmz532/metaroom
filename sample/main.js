@@ -1,7 +1,7 @@
 // metaroom のサンプルの部屋。metaroom の部品だけで、歩ける部屋とプラグインを組み立てる
 import 'metaroom/ui/style.css';
 import './style.css';
-import { createActionPrompt, createActions, createPlayer, keyCapIcon, keyLabel, createMetaroom } from 'metaroom';
+import { createPlayer, createMetaroom } from 'metaroom';
 import * as THREE from 'three';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
@@ -127,7 +127,7 @@ const me = createPlayer(app, {
   },
   photo: { filePrefix: 'metaroom-sample' }
 });
-const { avatar, movement, sitState, photo, bindings, gait, emote } = me;
+const { avatar, movement, sitState, photo, gait, emote } = me;
 const player = me.group;
 avatarName.textContent = avatar.name;
 const avatarInput = document.getElementById('avatar-input');
@@ -221,7 +221,6 @@ const roomDialog = {
 const SAMPLE_KEYS = { interact: 'KeyE', chat: 'KeyT' };
 for (const [id, key] of Object.entries(SAMPLE_KEYS))
   host.registries.register('keybind', id, { key, label: t(`sample.keys.${id}`), group: t('sample.settings.other') });
-host.registries.register('command', 'interact', () => actions.run());
 host.registries.register('command', 'chat', () => chatUi.overlay.open());
 
 // ---- 設定（画質・キー設定は createMetaroom、表示・アバターは createPlayer、サウンドは audio プラグインが加える） ----
@@ -274,23 +273,11 @@ hooks.guard('input:keydown', (e) => {
 });
 
 // ---- 調べる ----
-// 近くの操作は、登録先 interactable から metaroom が選ぶ
-const actions = createActions({
-  registries: host.registries,
-  hooks,
-  reach: 1.5,
-  distanceTo: (target) => Math.hypot(target.x - player.position.x, target.z - player.position.z),
-  canAct: () => !dialog.isDialogOpen(),
-  onChange: createActionPrompt(document.getElementById('btn-action'), {
-    icon: () => keyCapIcon(keyLabel(bindings.interact))
-  })
-});
-document.getElementById('btn-action').addEventListener('click', () => actions.run());
+// 近くの操作は、登録先 interactable から createPlayer が選び、案内のボタン（btn-action）に出す
 
 // ---- 毎フレーム ----
 // 移動・ポーズ・カメラ・描画は createPlayer の update が行う（描画するため true を返す）
 app.start((dt) => {
-  actions.update();
   mp.update(dt);
   return me.update(dt);
 });

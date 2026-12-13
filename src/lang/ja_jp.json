@@ -135,5 +135,6 @@
   "metaroom.player.menu.fullscreenExit": "全画面を終了",
   "metaroom.player.touch.prone": "横になる",
   "metaroom.player.touch.rise": "起きる",
-  "metaroom.player.viewButton": "視点：{mode}"
+  "metaroom.player.viewButton": "視点：{mode}",
+  "metaroom.player.rightClick": "右クリック"
 }
