@@ -1,0 +1,64 @@
+// エリア（部屋・廊下など、歩ける1つの空間）。登録先 area にエリアを登録し、今いるエリアの範囲に収める。
+//
+//   const areas = createAreas(host, { current: () => 'room' });
+//
+// 登録先 area の値
+//   bounds: 歩ける範囲 { minX, maxX, minZ, maxZ }
+//   camera: 省略可。{ margin }（カメラが範囲の外へ出られる距離。既定 0）
+//   colliders(): 省略可。このエリアにいる間の当たり判定の箱の配列
+//   supports(): 省略可。このエリアにいる間の乗れる箱の配列
+//
+// 今いるエリアは current() で決める（portal プラグインがあれば、そのエリア）。
+// 移る途中のエリアは next() で決める（カメラの範囲を先に移すため。既定は current と同じ）
+import * as THREE from 'three';
+
+const EVERYWHERE = { minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity };
+
+export function createAreas(host, { current, next = current } = {}) {
+  const { registries } = host;
+  if (!registries.has('area')) registries.define('area');
+  const areas = registries.of('area');
+  // current を省略すると、最初に登録したエリアにいるものとする
+  const currentId = () => current?.() ?? areas.entries()[0]?.[0];
+  const get = (id) => (id == null ? null : (areas.get(id) ?? null));
+  const here = () => get(currentId());
+
+  // 位置を今いるエリアの範囲に収める（r はプレイヤーの半径）
+  function clamp(pos, r = 0) {
+    const b = here()?.bounds;
+    if (!b) return;
+    pos.x = THREE.MathUtils.clamp(pos.x, b.minX + r, b.maxX - r);
+    pos.z = THREE.MathUtils.clamp(pos.z, b.minZ + r, b.maxZ - r);
+  }
+
+  // カメラの範囲。エリアを移るときは、次のエリアの範囲へ滑らかに移す
+  const camera = { ...EVERYWHERE };
+  let cameraReady = false;
+  function cameraBounds(dt = 0) {
+    const area = get(next?.() ?? currentId()) ?? here();
+    if (!area?.bounds) return camera;
+    const margin = area.camera?.margin ?? 0;
+    for (const [key, sign] of [
+      ['minX', -1],
+      ['maxX', 1],
+      ['minZ', -1],
+      ['maxZ', 1]
+    ]) {
+      const goal = area.bounds[key] + sign * margin;
+      camera[key] = cameraReady && Number.isFinite(camera[key]) ? THREE.MathUtils.damp(camera[key], goal, 6, dt) : goal;
+    }
+    cameraReady = true;
+    return camera;
+  }
+
+  return {
+    current: here,
+    currentId,
+    get,
+    clamp,
+    bounds: () => here()?.bounds ?? EVERYWHERE,
+    cameraBounds,
+    colliders: () => here()?.colliders?.() ?? [],
+    supports: () => here()?.supports?.() ?? []
+  };
+}

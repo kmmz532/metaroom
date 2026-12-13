@@ -45,6 +45,7 @@ import { createJoystick, createPinchZoom } from '../input/touch.js';
 import { loadPref, savePref } from '../prefs.js';
 import { createMovement } from './movement.js';
 import { createPhotoMode } from './photo.js';
+import { createAreas } from '../world/areas.js';
 import { createSitState, createSitting } from './sitting.js';
 import { VIEW, createViewCamera } from './view-camera.js';
 
@@ -98,7 +99,7 @@ export function createPlayer(
     world,
     seats = () => [],
     // 写真のカメラとカメラ全体を収める範囲 { minX, maxX, minZ, maxZ }
-    bounds = () => ({ minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity }),
+    bounds = () => areas.bounds(),
     // カメラの位置を収める処理。省略すると bounds の少し内側と、床から天井の間に収める
     clampCamera,
     // 設定の保存名の前に付ける文字列
@@ -135,6 +136,14 @@ export function createPlayer(
   const { t, scene, camera, renderer, host, hooks, showToast, dialog, controls } = app;
   const pref = (key) => prefPrefix + key;
   const isBlocked = () => app.modal.isOpen() || blocked();
+
+  // ---- エリア ----
+  // 登録先 area のエリアの範囲に収める。今いるエリアは portal プラグインがあればそのエリア、なければ最初のエリア
+  const portal = () => host.plugins.get('portal');
+  const areas = createAreas(host, {
+    current: () => portal()?.area(),
+    next: () => portal()?.current()?.to ?? portal()?.area()
+  });
 
   // ---- プレイヤーとアバター ----
   const group = new THREE.Group();
@@ -329,10 +338,10 @@ export function createPlayer(
     radius,
     world: {
       ceiling,
-      clampToArea: () => true,
+      clampToArea: (pos, r) => (areas.clamp(pos, r), true),
       ...world,
-      colliders: () => hooks.applyFilters('player:colliders', world?.colliders?.() ?? []),
-      supports: () => hooks.applyFilters('player:supports', world?.supports?.() ?? [])
+      colliders: () => hooks.applyFilters('player:colliders', [...(world?.colliders?.() ?? []), ...areas.colliders()]),
+      supports: () => hooks.applyFilters('player:supports', [...(world?.supports?.() ?? []), ...areas.supports()])
     },
     avatarHeight: () => avatar.height,
     view: { firstPerson, secondPerson: () => view.state.mode === VIEW.SECOND, yaw: () => view.state.yaw },
@@ -828,7 +837,16 @@ export function createPlayer(
     }
   }
 
+  // カメラは、今いるエリアの範囲（camera.margin だけ外まで）に収める。エリアがなければ bounds の少し内側
+  let cameraDt = 0;
   const defaultClamp = (pos) => {
+    if (areas.current()) {
+      const b = areas.cameraBounds(cameraDt);
+      pos.x = THREE.MathUtils.clamp(pos.x, b.minX, b.maxX);
+      pos.z = THREE.MathUtils.clamp(pos.z, b.minZ, b.maxZ);
+      pos.y = THREE.MathUtils.clamp(pos.y, 0.1, ceiling - 0.1);
+      return;
+    }
     const b = bounds();
     pos.x = THREE.MathUtils.clamp(pos.x, b.minX + 0.1, b.maxX - 0.1);
     pos.z = THREE.MathUtils.clamp(pos.z, b.minZ + 0.1, b.maxZ - 0.1);
@@ -839,6 +857,7 @@ export function createPlayer(
   // 写真モードでは、ジャンプ・スニークのキーでカメラを上下に動かす（床から天井の手前まで）。
   // view.hideAvatar() が true の間はアバターを隠し、view.override(dt) が true を返せばカメラを置かない
   function updateCamera(dt) {
+    cameraDt = dt;
     if (viewButtonElement && shownViewMode !== view.state.mode) {
       shownViewMode = view.state.mode;
       viewButtonElement.textContent = t('metaroom.player.viewButton', {
@@ -933,6 +952,7 @@ export function createPlayer(
 
   return {
     group,
+    areas,
     avatar,
     keyboard,
     joystick,
