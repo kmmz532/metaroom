@@ -924,7 +924,8 @@ export function createPlayer(
       group.position.y + eyeY + photo.state.lift,
       group.position.z + photo.state.shift.z + Math.cos(group.rotation.y) * headForward
     );
-    if (viewOptions.override?.(dt)) return;
+    // フック view:override（書き換え）: プラグインがカメラを置いたときは true を返す（モニターの前へ寄せるなど）
+    if (viewOptions.override?.(dt) || hooks.applyFilters('view:override', false, dt)) return;
     // 1人称で拾う物などを見る動作の間は、視線をそちらへ寄せる
     const target = firstPerson() && !photo.state.active && emote.def?.viewTarget?.();
     view.update({

@@ -174,6 +174,7 @@ setup(context) {
 | `player:swing` | 判定 | なし。`false` を返すと、クリックしても腕を振らない |
 | `input:interact-click` | 判定 | 右クリックの `PointerEvent`。`false` を返すと操作 `interact` を実行しない |
 | `input:alt-click` | 書き換え | 扱ったか（`false`）とクリックのイベント。Alt を押しながらクリックしたとき、扱ったプラグインは `true` を返す（返さなければ、ふつうのクリックになる） |
+| `view:override` | 書き換え | カメラを置いたか（`false`）と `dt`。プラグインがカメラを置いたときは `true` を返し、createPlayer はカメラを置かない |
 | `escape` | 書き換え | すでに閉じたか（`false`）。Esc で手前に開いているものを1つ閉じ、閉じたら `true` を返す |
 | `modal:change` | 通知 | 開いたか（`true`・`false`）と画面の `id` |
 | `menu:open` | 判定 | なし。`false` を返すとアクションメニューを開かない |
