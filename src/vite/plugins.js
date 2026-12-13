@@ -42,7 +42,8 @@ export function orderPlugins(list) {
 }
 
 // dir: アプリのプラグインのフォルダー（既定 plugins）/ configDir: 設定のフォルダー（既定 config）
-export function metaroomPlugins({ dir = 'plugins', configDir = 'config' } = {}) {
+// exclude: 一覧に含めないプラグインの名前（部屋の側で host.use するものなど）
+export function metaroomPlugins({ dir = 'plugins', configDir = 'config', exclude = [] } = {}) {
   let root = '';
   const enabled = (name) => {
     const file = resolve(root, configDir, `${name}.json`);
@@ -69,7 +70,7 @@ export function metaroomPlugins({ dir = 'plugins', configDir = 'config' } = {}) 
               if (!/export\s+default\s+function/.test(source)) return null;
               return { name: entry.name, file, ...readPluginInfo(source) };
             })
-            .filter((item) => item && enabled(item.name))
+            .filter((item) => item && !exclude.includes(item.name) && enabled(item.name))
         : [];
       const order = orderPlugins(found);
       const imports = order.map(({ file }, i) => `import * as p${i} from ${JSON.stringify(file.replace(/\\/g, '/'))};`);

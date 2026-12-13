@@ -251,6 +251,8 @@ export function createPluginHost(services = {}) {
     const missing = requires.filter((other) => !host.plugins.has(other));
     if (missing.length) throw new Error(`プラグイン ${id} には ${missing.join('・')} が必要です`);
     records.set(id, { requires, disposers: [] });
+    // プラグインの言語ファイル（lang）は、登録するときに追加する
+    if (plugin.lang) services.addLang?.(plugin.lang);
     const result = plugin.setup(createContext(id), options);
     const ready = (api) => {
       host.plugins.set(id, api ?? {});

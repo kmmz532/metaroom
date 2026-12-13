@@ -10,6 +10,7 @@ export default function myPlugin(options = {}) {
     id: 'my-plugin',
     requires: ['chat'], // 先に登録されている必要があるプラグイン（省略可）
     optional: ['multiplayer'], // あれば使うプラグイン（省略可）。loadPlugins はこれらを先に読み込む
+    lang: { ja_jp, en_us }, // 言語ファイル（省略可）。host.use で登録するときに追加する
     setup(context, options) {
       // 登録とフックはここで行う。戻り値はほかのプラグインに公開する API とする
       return { hello: () => 'hi' };
@@ -47,13 +48,19 @@ host.hooks.emit('frame', dt, camera);
 ### プラグインの自動読み込み
 
 ```js
-import { loadPlugins } from 'metaroom';
+// vite.config.js
+import { metaroomPlugins } from 'metaroom/vite/plugins.js';
+export default { plugins: [metaroomPlugins()] };
 
-const modules = import.meta.glob('./plugins/*/index.js', { eager: true });
-loadPlugins(host, modules, { config: { lights: { reach: 0.7 }, debug: { enabled: false } }, addLang });
+// アプリ
+import { loadPlugins } from 'metaroom';
+import plugins from 'virtual:metaroom-plugins';
+loadPlugins(host, plugins, { config: { lights: { reach: 0.7 } } });
 ```
 
-`loadPlugins(host, modules, { config, addLang })` は、プラグインをまとめて読み込む。
+Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`plugins/<名前>/index.js` の一覧を、ビルド時に読み込む順に並べて仮想モジュール `virtual:metaroom-plugins`（`[{ name, module }]`）として返す。実行時にファイルを探したり依存を調べたりはしない。順番は各 `index.js` の `id`・`requires`・`optional`（文字列の配列で書く）から決める。`config/<名前>.json` に `"enabled": false` と書いたプラグインと、`exclude` に指定したプラグインは一覧に含めない。
+
+`loadPlugins(host, modules, { config, addLang })` は、プラグインをまとめて読み込む。`modules` に配列を渡すとその順のまま読み込み、`import.meta.glob` の結果（`{ パス: モジュール }`）を渡すと実行時に順を決める。
 
 - 設定の名前は、パスのフォルダー名（`plugins/<名前>/index.js`）とする。各モジュールの `default` を `config[名前]` のオプションで呼び、プラグインを作る。
 - `config[名前].enabled` が `false` のプラグインは読み込まない。

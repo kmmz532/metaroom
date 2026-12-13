@@ -66,7 +66,7 @@ export function createMetaroom({
   const shaders = {};
   // プラグインの context には、下で作る画面の部品（dialog・modal・showToast・frame・scene など）も渡す。
   // 設定画面とアクションメニューは context.app.settings・context.app.menu で使う
-  const services = { t, assets, shaders };
+  const services = { t, addLang, assets, shaders };
   const host = createPluginHost(services);
   Object.assign(assets, createAssets({ files: assetFiles, registries: host.registries }));
   const { hooks } = host;
