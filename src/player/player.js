@@ -200,6 +200,8 @@ export function createPlayer(
     onClick: () => {
       if (!isBlocked() && !movement.isProne() && hooks.check('player:swing')) startSwing();
     },
+    // Alt を押しながらのクリックは、フック input:alt-click（書き換え）で扱う。扱ったプラグインは true を返す
+    onAltClick: (e) => hooks.applyFilters('input:alt-click', false, e),
     ...lookOptions,
     // フック look:enabled（判定）で、視点を回さない間を決められる（モニターや選択画面を開いている間など）
     blocked: () => isBlocked() || app.menu.state.open || lookOptions.blocked?.() || !hooks.check('look:enabled'),

@@ -60,7 +60,8 @@ export function createLookInput({
     if (e.pointerId !== pointer) return;
     pointer = null;
     if (blocked()) return;
-    if (onAltClick && e.altKey) return onAltClick(e);
+    // onAltClick が false を返したときは、ふつうのクリックとして扱う
+    if (onAltClick && e.altKey && onAltClick(e) !== false) return;
     if (e.pointerType !== 'mouse' || e.button !== 0) return;
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_DISTANCE) return;
     if (!locked()) void requestLock();
