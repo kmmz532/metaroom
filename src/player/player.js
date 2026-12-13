@@ -427,7 +427,8 @@ export function createPlayer(
     hooks.filter('escape', (done) => done || (photo.state.active && (photo.toggle(), true)), { priority: 50 });
     // メニューを開いている間と写真モードの間に使える操作。フック input:command（書き換え）で変えられる
     hooks.filter('input:command', (ok, id) => {
-      if (!ok) return false;
+      // 画面を開いている間は部屋の操作をしない（Esc は閉じるために受け付ける）
+      if (!ok || app.modal.isOpen()) return false;
       if (app.menu.state.open) return MENU_COMMANDS.includes(id);
       if (photo.state.active) return PHOTO_COMMANDS.includes(id);
       return true;
