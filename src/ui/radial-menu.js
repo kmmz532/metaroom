@@ -13,7 +13,7 @@ const DEADZONE = 40; // 中央からこの距離（px）までは何も選ばな
 const RADIUS = 150;
 const PAGE_SIZE = 8; // 1ページに置ける項目の数（ページ送りの項目を含む）。数字キー1〜8で選べる
 
-const el = (tag, className = '', props = {}) => Object.assign(document.createElement(tag), { className, ...props });
+import { createElement as el } from '../util.js';
 
 // 項目が多い階層は、ページ送りの項目を含めて1ページ8個までに分ける。
 // 最初のページは「次のページ」、最後のページは「前のページ」、途中のページは両方を置く

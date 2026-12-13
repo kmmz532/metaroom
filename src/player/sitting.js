@@ -10,12 +10,12 @@
 //     isSeatOccupied(seat): ほかの参加者が座っているか
 import * as THREE from 'three';
 import { SIT_POSE } from '../avatar/pose.js';
+import { wrapAngle } from '../util.js';
 
 const SIT_RANGE = 0.9;
 const SIT_FRONT = 0.42; // 椅子の前で振り向く位置（座面中心からの距離）
 const SIT_DURATION = 0.9;
 const RISE_DURATION = 0.75;
-const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function createSitState() {
   return {

@@ -8,10 +8,10 @@
 //     onChange(state): 写真モードの開始・終了と、移動の対象（カメラ・本人）を切り替えたとき
 //   戻り値の state は { active, lift, shift, movesAvatar }。lift は上下、shift は水平に動かしたカメラの量（m）
 import * as THREE from 'three';
+import { createElement as el } from '../util.js';
 
 export const PHOTO_LIFT_SPEED = 0.9;
 
-const el = (tag, className = '', props = {}) => Object.assign(document.createElement(tag), { className, ...props });
 
 export function createPhotoMode({
   t = (key) => key,

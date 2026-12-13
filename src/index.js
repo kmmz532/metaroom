@@ -50,3 +50,5 @@ export { createActionPrompt, keyCapIcon, mouseRightIcon, renderActionPrompt } fr
 export { createObjects, defineRoom } from './world/objects.js';
 export { createAreas } from './world/areas.js';
 export { createShaders } from './shaders.js';
+export { createElement, wrapAngle } from './util.js';
+export { VIEW } from './player/view-camera.js';

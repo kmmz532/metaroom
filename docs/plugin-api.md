@@ -331,6 +331,9 @@ setup(context) {
 | `createPinchZoom(element, onZoom)` | 2本指のピンチで拡大率の変化を通知する |
 | `createSettings({sections, openDialog, onDialogClose, t})` | 左のサイドバーで節を選ぶ設定画面を作る。節は `items`（toggle・range・select・button）か `build(context)` で中身を定義する |
 | `buildKeyBindingEditor({keyBindings, defaults, groups, labels, …})` | キー設定の編集画面を作る |
+| `createElement(tag, className, props)` | DOM 要素を作り、クラスとプロパティをまとめて設定する |
+| `wrapAngle(angle)` | 角度を -π〜π に収める |
+| `VIEW` | 視点モードの値（`FIRST`・`SECOND`・`THIRD`） |
 
 ## chat プラグイン
 

@@ -3,7 +3,7 @@
 //     判定のフック dialog:open（kind）で開くのを取りやめられる
 //     通知のフック dialog:open（kind）・dialog:close（kind）で、開閉に合わせた処理を行える
 //   parent: ダイアログを置く要素
-const el = (tag, className = '', props = {}) => Object.assign(document.createElement(tag), { className, ...props });
+import { createElement as el } from '../util.js';
 
 export function createDialog({ t = (key) => key, hooks, parent = document.body } = {}) {
   const dialog = el('dialog', 'game-dialog');

@@ -1,5 +1,5 @@
 import { keyLabel } from '../input/key-bindings.js';
-const el = (tag, className = '', props = {}) => Object.assign(document.createElement(tag), { className, ...props });
+import { createElement as el } from '../util.js';
 
 // 項目の見出しと補足
 export function settingText(item) {
