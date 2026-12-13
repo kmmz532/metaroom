@@ -20,9 +20,8 @@ npm run lint
 ```
 
 ## 効果音
-audio プラグインの既定の音（`src/plugins/audio/assets/`）は、Freesound の CC0 素材から切り出し、長さと音量を調整したもの。
+audio プラグインの既定の足音（`src/plugins/audio/assets/`）は、Freesound の CC0 素材から切り出し、長さと音量を調整したもの。UI 用のクリック音（`click`）は生成した音。
 
 | 音 | Freesound の素材 |
 | --- | --- |
 | 足音（`footstep-1`〜`footstep-3`） | [Walking on Tile Floor.wav](https://freesound.org/people/Flem0527/sounds/630020/)（Flem0527） |
-| クリック（`click`） | [Mouse Click](https://freesound.org/people/HunteR4708/sounds/256455/)（HunteR4708） |

@@ -178,7 +178,7 @@ setup(context) {
 
 ## 素材（assets）
 
-音・画像などの素材は、それを使うプラグインや部屋のフォルダーの `assets/` に置く。名前は「プラグインの ID/ファイル名（拡張子を除く）」とする（`audio/click`・`pc-build/screw` など）。metaroom の audio プラグインは既定の足音とクリック音を持つ。アプリの `assets/` に同じ名前（`assets/audio/footstep-1.mp3` など）で置くと、そちらを使用する。プラグインは登録先 `asset` に URL を登録して上書きできる。
+音・画像などの素材は、それを使うプラグインや部屋のフォルダーの `assets/` に置く。名前は「プラグインの ID/ファイル名（拡張子を除く）」とする（`audio/click`・`pc-build/screw` など）。metaroom の audio プラグインは既定の足音と、UI 用のクリック音（`audio/click`）を持つ。アプリの `assets/` に同じ名前（`assets/audio/footstep-1.mp3` など）で置くと、そちらを使用する。プラグインは登録先 `asset` に URL を登録して上書きできる。
 
 アプリは `vite.config.js` に `metaroomAssets()`（`metaroom/vite/assets.js`）を加え、`import assets from 'virtual:metaroom-assets'` で得た一覧を `createMetaroom({ assets })` に渡す。`app.assets.url(name)` とプラグインの `context.assets.url(name)` で URL を引く。`assets.names(prefix)` は名前の一覧を返す。
 

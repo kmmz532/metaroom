@@ -92,7 +92,7 @@ for (const seat of seats) {
 // ---- エモート（emotes プラグイン。メニューから選ぶ） ----
 host.use(emotes());
 // 自分と参加者の足音（audio プラグイン）
-host.use(audio({ volumeKey: 'sample:volume', effects: { 'audio/click': { gain: 0.4 } } }));
+host.use(audio({ volumeKey: 'sample:volume' }));
 
 // ---- プレイヤー（metaroom の createPlayer。アバター・移動・座る・視点・写真・Webカメラ追跡） ----
 // アバターは VRM・GLB・FBX・MMD・ZIP・unitypackage・フォルダを読み込める
