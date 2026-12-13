@@ -154,6 +154,7 @@ setup(context) {
 | `player:swing` | 判定 | なし。`false` を返すと、クリックしても腕を振らない |
 | `input:interact-click` | 判定 | 右クリックの `PointerEvent`。`false` を返すと操作 `interact` を実行しない |
 | `escape` | 書き換え | すでに閉じたか（`false`）。Esc で手前に開いているものを1つ閉じ、閉じたら `true` を返す |
+| `modal:change` | 通知 | 開いたか（`true`・`false`）と画面の `id` |
 | `menu:open` | 判定 | なし。`false` を返すとアクションメニューを開かない |
 | `menu:relock` | 通知 | アクションメニューを閉じ、視点のポインターロックを戻すとき |
 | `menu:movement-key` | 書き換え | 移動のキーかどうか（`false`）とキーのコード。移動のキーはメニューの数字キーの処理から除く |
@@ -201,6 +202,8 @@ setup(context) {
 
 アプリの土台をまとめて作る。言語、プラグインのホスト、描画（`scene`・`camera`・`renderer`）、画面の枠、通知、ダイアログ、キー操作（`createControls`）、設定画面、アクションメニューを返す。`start(update)` で描画ループを始め、毎フレーム `update(dt)` の後に `frame` フックを呼んで描画する。`update` が自分で描画した場合は `true` を返す。既定と別のカメラを使う場合は `{ camera, rendered }` を返す。`frame` フックと描画にはそのカメラを使用し、`rendered` が `true` であれば描画を省略する。部屋・物・プラグインはアプリが登録する。
 
+`modal` は画面（モニター・選択画面・パネルなど）を開いている間を表す。`open(id)`・`close(id)` で開閉し、`isOpen(id)` で確かめる。`id` を省略した `isOpen()` は、どれか1つでも開いているか、ダイアログを開いているときに `true` を返す。開閉はフック `modal:change` で知らせる。アクションメニューと createPlayer の部屋の操作は、開いている間は止まる。
+
 アクションメニューは `host.menu` の `root` に登録した項目を並べる。開く操作 `menu` を `command` に登録し、`menuKey`（既定 `KeyR`。`null` で登録しない）を `keybind` に登録する。開くときはポインターロックを外し、閉じるときにフック `menu:relock` で知らせる。開けるかどうかはフック `menu:open`（判定）で決める。設定画面には「画質」と「キー設定」の節を加える。`settings: { quality: false, keys: false }` で加えないようにできる。
 
 ## createPlayer
@@ -215,7 +218,7 @@ setup(context) {
 | `seats` | 座れる椅子の一覧を返す関数 |
 | `bounds` | 写真のカメラとカメラを収める範囲 `{ minX, maxX, minZ, maxZ }` を返す関数 |
 | `clampCamera` | カメラの位置を収める処理。省略すると `bounds` と天井から求める |
-| `blocked` | 部屋の操作を止める間（メニューなど）に `true` を返す関数。ダイアログを開いている間は常に止める |
+| `blocked` | 部屋の操作を止める間（メニューなど）に `true` を返す関数。`app.modal` で画面を開いている間（ダイアログを含む）は常に止める |
 | `prefPrefix` | 設定の保存名の前に付ける文字列 |
 | `keys` | 既定のキーの変更（`{ sprint: 'Control' }` など） |
 | `commands` | `false` のとき、操作（`command`・`keybind`）を登録しない |

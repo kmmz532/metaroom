@@ -67,6 +67,20 @@ export function createMetaroom({
   const frame = createFrame({ title, help, autoHide });
   const showToast = createToast(frame.toast);
   const dialog = createDialog({ t, hooks });
+  // 画面（モニター・選択画面・パネルなど）を開いている間。ダイアログを開いている間も含む。
+  // 開閉はフック modal:change（開いたか, ID）で知らせる。createPlayer は開いている間、部屋の操作を止める
+  const openModals = new Set();
+  const modal = {
+    open(id = 'modal') {
+      if (openModals.has(id)) return;
+      openModals.add(id);
+      hooks.emit('modal:change', true, id);
+    },
+    close(id = 'modal') {
+      if (openModals.delete(id)) hooks.emit('modal:change', false, id);
+    },
+    isOpen: (id) => (id ? openModals.has(id) : openModals.size > 0 || dialog.isDialogOpen())
+  };
 
   // ---- 描画 ----
   const scene = new THREE.Scene();
@@ -109,7 +123,7 @@ export function createMetaroom({
   const menu = createRadialMenu({
     root: menuRoot(host.menu, { label: menuLabel, hooks }),
     t,
-    canOpen: () => !dialog.isDialogOpen() && hooks.check('menu:open'),
+    canOpen: () => !modal.isOpen() && hooks.check('menu:open'),
     onOpen() {
       const locked = Boolean(document.pointerLockElement);
       if (locked) document.exitPointerLock();
@@ -182,6 +196,7 @@ export function createMetaroom({
     frame,
     showToast,
     dialog,
+    modal,
     scene,
     camera,
     renderer,

@@ -134,7 +134,7 @@ export function createPlayer(
 ) {
   const { t, scene, camera, renderer, host, hooks, showToast, dialog, controls } = app;
   const pref = (key) => prefPrefix + key;
-  const isBlocked = () => dialog.isDialogOpen() || blocked();
+  const isBlocked = () => app.modal.isOpen() || blocked();
 
   // ---- プレイヤーとアバター ----
   const group = new THREE.Group();
