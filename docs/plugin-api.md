@@ -150,7 +150,7 @@ setup(context) {
 | `keys:change` | 通知 | キーの割り当て。createMetaroom のキー操作の割り当てが変わったとき |
 | `menu:items` | 書き換え | アクションメニューの項目の配列 |
 | `input:keydown` | 判定 | キーの `KeyboardEvent`。`false` を返すと createPlayer はそのキーを扱わない（選択画面のキー操作など） |
-| `input:command` | 書き換え | 実行してよいか（`true`）と操作の ID。メニューを開いている間・写真モードの間は使える操作を絞る |
+| `input:command` | 書き換え | 実行してよいか（`true`）と操作の ID。メニューを開いている間は使える操作を絞る |
 | `player:swing` | 判定 | なし。`false` を返すと、クリックしても腕を振らない |
 | `input:interact-click` | 判定 | 右クリックの `PointerEvent`。`false` を返すと操作 `interact` を実行しない |
 | `escape` | 書き換え | すでに閉じたか（`false`）。Esc で手前に開いているものを1つ閉じ、閉じたら `true` を返す |
@@ -158,7 +158,19 @@ setup(context) {
 | `menu:open` | 判定 | なし。`false` を返すとアクションメニューを開かない |
 | `menu:relock` | 通知 | アクションメニューを閉じ、視点のポインターロックを戻すとき |
 | `menu:movement-key` | 書き換え | 移動のキーかどうか（`false`）とキーのコード。移動のキーはメニューの数字キーの処理から除く |
-| `player:sit` | 判定 | 座る場所 |
+| `player:sit` | 判定 | 座る椅子。`false` を返すとその椅子に座らない |
+| `player:stand` | 判定 | なし。`false` を返すと立ち上がらない |
+| `player:seat-occupied` | 書き換え | ほかの参加者が座っているか（`false`）と椅子 |
+| `player:posture` | 判定 | なし。`false` を返すと、しゃがむ・ジャンプなど姿勢を変えない |
+| `player:lie-down` | 判定 | なし。`false` を返すとうつ伏せにならない |
+| `player:stand-from-prone` | 判定 | なし。`false` を返すと、ジャンプのキーでうつ伏せから起きない |
+| `player:colliders` | 書き換え | 当たり判定の箱の配列 `{ minX, maxX, minZ, maxZ, topY? }` |
+| `player:supports` | 書き換え | 乗れる箱（`topY` を持つもの）の配列 |
+| `look:enabled` | 判定 | なし。`false` を返すと、マウスやタッチで視点を回さない |
+| `view:avatar` | 判定 | なし。`false` を返すと自分のアバターを隠す |
+| `view:arms` | 判定 | なし。`false` を返すと1人称の腕を重ねない |
+| `photo:start` | 判定 | なし。`false` を返すと写真モードを始めない |
+| `photo:change` | 通知 | 写真モードの状態 `{ active, movesAvatar, ... }`。開始・終了と、移動の対象を切り替えたとき |
 | `object:move` | 判定 | 動かす物の `id` |
 | `portal:use` | 判定 | 出入口の `id` |
 | `screen:url` | 通知 | `{ id, url }`。ほかの参加者が画面に URL を映したとき |

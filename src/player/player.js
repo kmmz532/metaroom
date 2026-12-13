@@ -176,6 +176,8 @@ export function createPlayer(
       if (!isBlocked() && hooks.check('player:swing')) startSwing();
     },
     ...lookOptions,
+    // フック look:enabled（判定）で、視点を回さない間を決められる（モニターや選択画面を開いている間など）
+    blocked: () => isBlocked() || lookOptions.blocked?.() || !hooks.check('look:enabled'),
     onLockChange(locked) {
       if (locked) document.body.classList.remove('top-bar-visible');
       if (crosshair) crosshair.style.display = locked && firstPerson() ? 'block' : 'none';
@@ -320,10 +322,17 @@ export function createPlayer(
   // ---- 移動・座る ----
   const sitState = createSitState();
   const { input: movementInput = {}, ...movementRest } = movementOptions;
+  // 当たり判定と乗れる箱は、フック player:colliders・player:supports（書き換え）で加えられる
   const movement = createMovement({
     player: group,
     radius,
-    world: { ceiling, ...world },
+    world: {
+      ceiling,
+      clampToArea: () => true,
+      ...world,
+      colliders: () => hooks.applyFilters('player:colliders', world?.colliders?.() ?? []),
+      supports: () => hooks.applyFilters('player:supports', world?.supports?.() ?? [])
+    },
     avatarHeight: () => avatar.height,
     view: { firstPerson, secondPerson: () => view.state.mode === VIEW.SECOND, yaw: () => view.state.yaw },
     input: {
@@ -335,15 +344,17 @@ export function createPlayer(
       ...movementInput
     },
     sitting: { state: sitState, standUp: () => sitting.standUp() },
-    canChangePosture: () => true,
-    canLieDown: () => true,
     advanceGait: (dt, speed) => gait.advance(dt, speed),
     playFootstep: (run, side) => hooks.emit('player:footstep', run, side),
     showToast,
     t,
     hooks,
     controllers: host.registries.of('movement'),
-    ...movementRest
+    ...movementRest,
+    // 姿勢を変えられるか・うつ伏せになれるか・うつ伏せから起きられるかは、フック（判定）でも止められる
+    canChangePosture: () => (movementRest.canChangePosture?.() ?? true) && hooks.check('player:posture'),
+    canLieDown: () => (movementRest.canLieDown?.() ?? true) && hooks.check('player:lie-down'),
+    canStandFromProne: () => (movementRest.canStandFromProne?.() ?? true) && hooks.check('player:stand-from-prone')
   });
   const hipY = () => (avatar.bones || avatar.defaultParts)?.hipY || avatar.height * 0.5;
   const sitting = createSitting({
@@ -360,7 +371,13 @@ export function createPlayer(
     },
     showToast,
     t,
-    ...sittingOptions
+    ...sittingOptions,
+    // 座れるか（椅子なら player:sit、床なら seat が null）・立てるかはフック（判定）、
+    // ほかの参加者が座っている椅子かはフック player:seat-occupied（書き換え）でも決められる
+    canSit: (seat) => (sittingOptions.canSit?.(seat) ?? true) && (!seat || hooks.check('player:sit', seat)),
+    canStand: () => (sittingOptions.canStand?.() ?? true) && hooks.check('player:stand'),
+    isSeatOccupied: (seat) =>
+      hooks.applyFilters('player:seat-occupied', sittingOptions.isSeatOccupied?.(seat) ?? false, seat)
   });
 
   // ---- 写真モード ----
@@ -373,7 +390,13 @@ export function createPlayer(
     yaw: () => view.state.yaw,
     mirrored: () => view.state.mode === VIEW.SECOND,
     bounds,
-    ...photoOptions
+    ...photoOptions,
+    // 始められるかはフック photo:start（判定）、開始・終了はフック photo:change（通知）でも扱える
+    canStart: () => (photoOptions.canStart?.() ?? true) && hooks.check('photo:start'),
+    onChange: (state) => {
+      photoOptions.onChange?.(state);
+      hooks.emit('photo:change', state);
+    }
   });
 
   // ---- Webカメラの顔・手の追跡 ----
@@ -816,7 +839,7 @@ export function createPlayer(
         mode: t(`metaroom.player.view.${shownViewMode}`)
       });
     }
-    if (avatar.root) avatar.root.visible = !firstPerson() && !viewOptions.hideAvatar?.();
+    if (avatar.root) avatar.root.visible = !firstPerson() && !viewOptions.hideAvatar?.() && hooks.check('view:avatar');
     const crouchDrop = avatar.root ? Math.min(0, avatar.root.position.y - floorLift) : 0;
     const prone = THREE.MathUtils.smoothstep(movement.state.proneBlend, 0, 1);
     const eyeY = THREE.MathUtils.lerp(avatar.height * 0.9 + crouchDrop, 0.26, prone) + floorLift;
@@ -861,7 +884,12 @@ export function createPlayer(
   // 1人称で腕を表示するときは、腕だけを重ねて描画する（view.showArms() が false の間は重ねない）
   function render(renderCamera = camera) {
     const draw = () => renderer.render(scene, renderCamera);
-    const arms = firstPerson() && display.arms && renderCamera === camera && viewOptions.showArms?.() !== false;
+    const arms =
+      firstPerson() &&
+      display.arms &&
+      renderCamera === camera &&
+      viewOptions.showArms?.() !== false &&
+      hooks.check('view:arms');
     if (arms) return renderArms(draw, shownHands);
     return draw();
   }
