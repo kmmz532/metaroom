@@ -140,6 +140,7 @@ setup(context) {
 | `chat:send` | 通知 | 送信する文字列 |
 | `chat:receive` | 書き換え | `{ name, text }`。`null` を返すと表示しない |
 | `player:speed` | 書き換え | 移動速度 |
+| `player:footstep` | 通知 | `run`・`side`。自分のアバターが足を着いたとき（着地を含む） |
 | `input:move` | 書き換え | `{ forward, right }`。アプリが毎フレーム求める移動の入力。gamepad・vr プラグインがスティックの量を足す |
 | `look:rotate` | 通知 | `{ dx, dy }`（ラジアン）。視点を回す量。アプリが受けてカメラを回す |
 | `gamepad:connect` | 通知 | `{ connected, pad }`。コントローラーをつないだとき・外したとき |
@@ -156,12 +157,17 @@ setup(context) {
 | `multiplayer:leave` | 通知 | 部屋を離れたとき |
 | `multiplayer:names` | 通知 | 表示名が変わったとき |
 | `multiplayer:screen` | 通知 | `{ stream, id }`。画面共有が届いたとき |
+| `multiplayer:footstep` | 通知 | `run`・`side`・`{ gain, pan }`。参加者が足を着いたとき。音量と左右は聞く人からの位置で求めた値 |
 | `portal:enter` | 通知 | `{ id, from, to }`。出入口を通り、エリアが変わったとき |
 | `action:find` | 判定 | なし。`false` を返すと操作を選ばない |
 | `action:select` | 書き換え | 選んだ操作と、候補（`[登録, 操作]`）の一覧。`null` を返すと操作を出さない |
 | `dialog:open` | 判定 | ダイアログの種類。`false` を返すと開かない |
 | `dialog:open` | 通知 | ダイアログの種類 |
 | `dialog:close` | 通知 | ダイアログの種類 |
+
+## audio プラグイン
+
+`audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。`footsteps` を省略すると、生成した足音を使用する。戻り値の API は `playSfx(name, delay)`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。
 
 ## gamepad・vr プラグイン
 

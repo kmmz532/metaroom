@@ -163,8 +163,13 @@ export function createPlayer(
   const renderArms = createFirstPersonArms(avatar);
 
   // ---- アバターの動き（歩行・エモート・動作・首の向き・手の追跡） ----
-  // 片足が着くたびに pose.footstep(run, side) を呼ぶ（足音）
-  const gait = createGait({ onStep: (run, side) => poseOptions.footstep?.(run, side) });
+  // 片足が着くたびに pose.footstep(run, side) を呼び、フック player:footstep で知らせる（足音）
+  const gait = createGait({
+    onStep(run, side) {
+      poseOptions.footstep?.(run, side);
+      hooks.emit('player:footstep', run, side);
+    }
+  });
   const emote = createEmoteState();
   const headLook = { yaw: 0, pitch: 0 };
   const trackedHands = createTrackedHands();
@@ -279,7 +284,7 @@ export function createPlayer(
     canChangePosture: () => true,
     canLieDown: () => true,
     advanceGait: (dt, speed) => gait.advance(dt, speed),
-    playFootstep() {},
+    playFootstep: (run, side) => hooks.emit('player:footstep', run, side),
     showToast,
     t,
     hooks,

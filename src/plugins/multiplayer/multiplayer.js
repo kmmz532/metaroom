@@ -12,7 +12,7 @@
 //   localState(): 自分の { pose, action }。pose は [着席, しゃがみ, 深いしゃがみ, 伏せ, 歩行, 走行, 全力, 歩行の位相]、
 //                 action は { steps, id, params, t, blend, floor, tuck, blink, blinkClock, expression, look, hands, face }
 //   isSharedEmote(id): 共有してよいエモートか / createController(ref): 参加者のアバターの AvatarController を作る（省略可）
-//   playFootstep(run, side, spatial): 参加者の足音を鳴らす（省略可）
+//   playFootstep(run, side, spatial): 参加者の足音を鳴らす（省略可。フック multiplayer:footstep でも知らせる）
 //   chat: { show({ name, text, kind }), bubble(id, text, head), removeBubble(id) } チャットの表示
 //   ui: { isOpen(), open(), close() } パネルを開いている間の扱い / toolbar: パネルを開くボタンを置く要素
 //   idPrefix: PeerJS の ID の接頭辞 / protocol: 通信形式の版（既定は state-codec の PROTOCOL_VERSION）
@@ -26,6 +26,7 @@
 //                              overrides に入れた項目は、アバターの姿勢を付けるときの動作に重ねる
 //   multiplayer:leave（通知）: 部屋を離れたとき / multiplayer:names（通知）: 表示名が変わったとき
 //   multiplayer:screen（通知）: 画面共有が届いたとき（{ stream, id }）
+//   multiplayer:footstep（通知）: 参加者が足を着いたとき（run, side, spatial）
 //   chat:send（通知）を受け取り、発言を送る / chat:receive（書き換え）で届いた発言を書き換える
 //
 // 共有状態の spec に lock: true を指定すると、ロックを持っている参加者だけが書き換えられる
@@ -624,6 +625,7 @@ export function createMultiplayer({
         const spatial = spatialFootstep({ x: p[0], y: p[1], z: p[2] }, playerGroup.position, right);
         const run = Number.isFinite(pose?.[5]) ? Math.max(0, Math.min(1, pose[5])) : 0;
         playFootstep(run, side, spatial);
+        hooks.emit('multiplayer:footstep', run, side, spatial);
       }
     }
     if (offers.has(id) && !avatarRefs.has(id) && !pending.has(id)) requestAvatar(id);

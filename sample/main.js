@@ -24,8 +24,7 @@ import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
 import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
 import { AvatarController } from 'metaroom/avatar/avatar-controller.js';
 import { registerPwa } from 'metaroom/pwa/register.js';
-import { createAudio } from 'metaroom/audio.js';
-import { footstepUrls } from './footsteps.js';
+import audio from 'metaroom/plugins/audio';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 
 // ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ・キー操作・設定画面。metaroom の createMetaroom） ----
@@ -101,6 +100,8 @@ for (const seat of seats) {
 
 // ---- エモート（emotes プラグイン。メニューから選ぶ） ----
 host.use(emotes());
+// 自分と参加者の足音（audio プラグイン）
+host.use(audio({ volumeKey: 'sample:volume' }));
 const emoteRegistry = host.registries.of('emote');
 
 // ---- プレイヤー（metaroom の createPlayer。アバター・移動・座る・視点・写真・Webカメラ追跡） ----
@@ -109,8 +110,6 @@ const SPAWN = new THREE.Vector3(0, 0, 2);
 const avatarName = document.getElementById('avatar-name-label');
 const resetAvatar = document.getElementById('btn-reset-avatar');
 const clothButton = document.getElementById('btn-cloth');
-// 足音（自分の足音と、マルチプレイの参加者の足音）
-const audio = createAudio({ footsteps: footstepUrls(), volumeKey: 'sample:volume' });
 const me = createPlayer(app, {
   spawn: SPAWN.toArray(),
   ceiling: CEILING,
@@ -136,8 +135,6 @@ const me = createPlayer(app, {
       clothButton.classList.toggle('hidden', !hasClothVariants);
     }
   },
-  movement: { playFootstep: audio.playFootstep },
-  pose: { footstep: audio.playFootstep },
   photo: { filePrefix: 'metaroom-sample' }
 });
 const { avatar, movement, sitState, sitting, photo, look, keyboard, bindings, gait, emote } = me;
@@ -188,7 +185,6 @@ host.use(
     sharePreferenceKey: 'metaroom-sample:avatar-sharing:v1',
     toolbar: document.querySelector('.toolbar'),
     isSharedEmote: me.isSharedEmote,
-    playFootstep: audio.playFootstep,
     createController: (ref) =>
       new AvatarController({
         root: ref.root,

@@ -1,4 +1,4 @@
-// 足音の音声。音声ファイルを同梱しないため、減衰する雑音から短い WAV を作り、その URL を返す
+// 既定の足音。音声ファイルを同梱しないため、減衰する雑音から短い WAV を作り、その URL を返す
 export function footstepUrls(count = 3) {
   const rate = 22050;
   const length = Math.floor(rate * 0.09);
