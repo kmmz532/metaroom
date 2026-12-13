@@ -119,6 +119,7 @@ export function createMetaroom({
     if (menu.state.open) menu.moveCursor(e);
   });
   host.registries.register('command', 'menu', () => menu.toggle());
+  host.registries.register('command', 'help', () => frame.toggleHelp());
   if (menuKey)
     host.registries.register('keybind', 'menu', {
       key: menuKey,

@@ -127,5 +127,12 @@
   "metaroom.player.view.3": "3人称",
   "metaroom.audio.settings": "サウンド",
   "metaroom.audio.volume": "音量",
-  "metaroom.audio.mute": "ミュート"
+  "metaroom.audio.mute": "ミュート",
+  "metaroom.player.fullscreen.locked": "全画面でキーボードを確保しました",
+  "metaroom.player.fullscreen.unsupported": "このブラウザーでは Ctrl+W を部屋の操作に割り当てられません",
+  "metaroom.player.fullscreen.failed": "キーボードを確保できませんでした。走るキーは Q などに変更できます",
+  "metaroom.player.menu.fullscreen": "全画面（Ctrl対応）",
+  "metaroom.player.menu.fullscreenExit": "全画面を終了",
+  "metaroom.player.touch.prone": "横になる",
+  "metaroom.player.touch.rise": "起きる"
 }

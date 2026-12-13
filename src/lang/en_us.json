@@ -127,5 +127,12 @@
   "metaroom.player.view.3": "Third person",
   "metaroom.audio.settings": "Sound",
   "metaroom.audio.volume": "Volume",
-  "metaroom.audio.mute": "Mute"
+  "metaroom.audio.mute": "Mute",
+  "metaroom.player.fullscreen.locked": "Fullscreen: the keyboard is captured",
+  "metaroom.player.fullscreen.unsupported": "This browser cannot give Ctrl+W to the room",
+  "metaroom.player.fullscreen.failed": "Could not capture the keyboard. You can change the sprint key to Q or another key",
+  "metaroom.player.menu.fullscreen": "Fullscreen (Ctrl keys)",
+  "metaroom.player.menu.fullscreenExit": "Exit fullscreen",
+  "metaroom.player.touch.prone": "Lie down",
+  "metaroom.player.touch.rise": "Get up"
 }

@@ -23,7 +23,7 @@ const app = createMetaroom({
   background: 0x1f2937,
   keys: { load: () => loadPref('sample:keys', {}), save: (value) => savePref('sample:keys', value) }
 });
-const { t, frame, scene, camera, host, hooks, dialog, showToast, controls } = app;
+const { t, frame, scene, camera, host, hooks, dialog, showToast } = app;
 const settings = app.settings;
 const menu = app.menu;
 frame.helpCard.append(Object.assign(document.createElement('p'), { textContent: t('sample.help') }));
@@ -267,16 +267,13 @@ const showView = () =>
 document.getElementById('btn-action-menu').addEventListener('click', () => menu.toggle());
 document.getElementById('btn-photo').addEventListener('click', () => photo.toggle());
 viewButton.addEventListener('click', () => viewCamera.cycle());
-addEventListener('keydown', (e) => {
-  if (e.target.closest?.('input, textarea') || dialog.isDialogOpen() || e.repeat) return;
-  if (roomDialog.open || chatUi.overlay.isOpen()) return;
-  // メニューを開いている間は、メニューの開閉だけを受け付ける。写真モード中は視点・姿勢を変えない
-  const photoKeys = ['menu', 'chat', 'photo', 'brow'];
-  if (e.code === 'Enter') {
-    e.preventDefault();
-    return chatUi.overlay.open();
-  }
-  controls.dispatch(e, (id) => (menu.state.open ? id === 'menu' : !photo.state.active || photoKeys.includes(id)));
+// キー操作は createPlayer が行う。部屋のパネルやチャットを開いている間は渡さず、Enter でチャットを開く
+hooks.guard('input:keydown', (e) => {
+  if (roomDialog.open || chatUi.overlay.isOpen()) return false;
+  if (e.code !== 'Enter' || e.repeat || dialog.isDialogOpen() || e.target.closest?.('input, textarea')) return true;
+  e.preventDefault();
+  chatUi.overlay.open();
+  return false;
 });
 
 // ---- 調べる ----

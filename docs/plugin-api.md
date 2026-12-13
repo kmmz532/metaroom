@@ -148,6 +148,10 @@ setup(context) {
 | `vr:change` | 通知 | `{ active }`。VR に入ったとき・出たとき |
 | `keys:change` | 通知 | キーの割り当て。createMetaroom のキー操作の割り当てが変わったとき |
 | `menu:items` | 書き換え | アクションメニューの項目の配列 |
+| `input:keydown` | 判定 | キーの `KeyboardEvent`。`false` を返すと createPlayer はそのキーを扱わない（選択画面のキー操作など） |
+| `input:command` | 書き換え | 実行してよいか（`true`）と操作の ID。メニューを開いている間・写真モードの間は使える操作を絞る |
+| `input:interact-click` | 判定 | 右クリックの `PointerEvent`。`false` を返すと操作 `interact` を実行しない |
+| `escape` | 書き換え | すでに閉じたか（`false`）。Esc で手前に開いているものを1つ閉じ、閉じたら `true` を返す |
 | `menu:open` | 判定 | なし。`false` を返すとアクションメニューを開かない |
 | `menu:relock` | 通知 | アクションメニューを閉じ、視点のポインターロックを戻すとき |
 | `menu:movement-key` | 書き換え | 移動のキーかどうか（`false`）とキーのコード。移動のキーはメニューの数字キーの処理から除く |
@@ -206,6 +210,7 @@ setup(context) {
 | `keys` | 既定のキーの変更（`{ sprint: 'Control' }` など） |
 | `commands` | `false` のとき、操作（`command`・`keybind`）を登録しない |
 | `settings` | `false` のとき、設定画面に「表示」「アバター」を加えない |
+| `input` | `false` のとき、キー・Esc・右クリック・タッチのボタン（`btn-touch-jump`・`btn-touch-sit`・`btn-touch-prone`・`btn-touch-crouch`）・照準を扱わない。`{ crosshair: false, touchButtons: { id: 要素の ID } }` で変えられる |
 | `menu` | `false` のとき、アクションメニューに標準の項目を加えない。標準の項目は「表情」「エモート」「速度」「視点」「アバター」「ツール」（グループ `tools`。「座る」を含む）とする |
 | `avatar`・`movement`・`sitting`・`view`・`look`・`keyboard`・`photo`・`faceTracking` | 各部品のオプションの上書き |
 | `view` | 上記に加え、`hideAvatar()`（アバターを隠す間は `true`）・`override(dt)`（`true` を返すとカメラを置かない）・`showArms()`（`false` の間は1人称の腕を重ねない） |
@@ -213,7 +218,7 @@ setup(context) {
 | `showArms` | 1人称の腕の表示の既定（既定は `true`） |
 | `photo.maxHeight` | 写真モードでカメラを上げられる高さ（m）。省略すると天井の 0.2 m 下 |
 
-登録する操作は `forward`・`backward`・`left`・`right`・`sprint`・`sneak`・`jump`・`sit`・`prone`・`cycleView`・`firstView`・`secondView`・`thirdView`・`photo`・`brow` である。同じ ID がすでに登録されていれば、そちらを優先する。
+登録する操作は `forward`・`backward`・`left`・`right`・`sprint`・`sneak`・`jump`・`sit`・`prone`・`cycleView`・`firstView`・`secondView`・`thirdView`・`photo`・`brow`・`crouch`・`fullscreen` である。右クリックでは操作 `interact` を実行するため、アプリが登録する。同じ ID がすでに登録されていれば、そちらを優先する。
 
 戻り値は各部品（`group`・`avatar`・`movement`・`sitting`・`sitState`・`view`・`look`・`touchUi`・`keyboard`・`joystick`・`photo`・`faceTracking`・`emote`・`gait`）と、次の関数を持つ。
 

@@ -37,7 +37,7 @@ import {
   startEmote
 } from '../avatar/pose.js';
 import { createKeyboardInput } from '../input/keyboard.js';
-import { createLookInput, createTouchUi } from '../input/look.js';
+import { createKeyboardLock, createLookInput, createTouchUi } from '../input/look.js';
 import { createJoystick } from '../input/touch.js';
 import { loadPref, savePref } from '../prefs.js';
 import { createMovement } from './movement.js';
@@ -81,6 +81,9 @@ const SPEED_ICONS = [
   'person-running',
   'person-running'
 ];
+// メニューを開いている間と写真モードの間に使える操作
+const MENU_COMMANDS = ['menu', 'sit', 'crouch', 'jump', 'prone'];
+const PHOTO_COMMANDS = ['menu', 'chat', 'photo', 'brow', 'cycleView', 'firstView', 'secondView', 'thirdView'];
 const VIEW_ICONS = { [VIEW.FIRST]: 'eye', [VIEW.SECOND]: 'user', [VIEW.THIRD]: 'street-view' };
 
 export function createPlayer(
@@ -105,6 +108,8 @@ export function createPlayer(
     settingsOrder = 20,
     // アクションメニューに標準の項目（表情・エモート・速度・視点・アバター・座る）を登録するか
     menu = true,
+    // キー・Esc・右クリック・タッチのボタン・照準の処理を行うか（false で行わない）。{ crosshair, touchButtons }
+    input: inputOptions = {},
     joystick: joystickElements = {
       base: document.getElementById('joystick-base'),
       knob: document.getElementById('joystick-knob')
@@ -158,8 +163,18 @@ export function createPlayer(
       view.setPitch(view.state.pitch + dy);
     },
     blocked: isBlocked,
-    ...lookOptions
+    ...lookOptions,
+    onLockChange(locked) {
+      if (locked) document.body.classList.remove('top-bar-visible');
+      if (crosshair) crosshair.style.display = locked && firstPerson() ? 'block' : 'none';
+      lookOptions.onLockChange?.(locked);
+    }
   });
+  // 1人称でポインターロックしている間に出す照準
+  const crosshair =
+    inputOptions !== false && inputOptions.crosshair !== false
+      ? document.body.appendChild(Object.assign(document.createElement('div'), { className: 'crosshair' }))
+      : null;
   const touchUi = createTouchUi();
   renderer.domElement.addEventListener('wheel', (e) => view.zoom(Math.exp(e.deltaY * 0.0012)), { passive: true });
   hooks.on('look:rotate', ({ dx, dy }) => {
@@ -303,8 +318,8 @@ export function createPlayer(
       sprintHeld: () => keyboard.state.sprintHeld || keyboard.bindingHeld('sprint'),
       setSprintHeld: (on) => (keyboard.state.sprintHeld = on),
       sneakHeld: () => keyboard.bindingHeld('sneak'),
-      showCrouch() {},
-      showProne() {},
+      showCrouch,
+      showProne,
       ...movementInput
     },
     sitting: { state: sitState, standUp: () => sitting.standUp() },
@@ -370,12 +385,88 @@ export function createPlayer(
     secondView: () => view.setMode(VIEW.SECOND),
     thirdView: () => view.setMode(VIEW.THIRD),
     photo: () => photo.toggle(),
-    brow: toggleBrowOverlay
+    brow: toggleBrowOverlay,
+    crouch: () => movement.toggleDeepCrouch(),
+    fullscreen: () => toggleFullscreen()
   };
   if (commands) {
     for (const [id, run] of Object.entries(COMMANDS)) {
       if (!host.registries.of('command').has(id)) host.registries.register('command', id, run);
     }
+  }
+
+  // ---- キー・Esc・右クリック・タッチのボタン ----
+  // 全画面にして、Ctrl+W などのキーも部屋の操作に使えるようキーボードを確保する
+  const keyboardLock = createKeyboardLock();
+  async function toggleFullscreen() {
+    const codes = Object.keys(keyboard.arrowKeys).flatMap(keyboard.movementKeys);
+    const modifiers = ['Control', 'Shift', 'Alt'];
+    const result = await keyboardLock.toggle(['KeyW', ...codes.filter((code) => !modifiers.includes(code))]);
+    if (['locked', 'unsupported', 'failed'].includes(result)) showToast(t(`metaroom.player.fullscreen.${result}`));
+  }
+  if (inputOptions !== false) bindInput(inputOptions);
+  function bindInput({ touchButtons = {} } = {}) {
+    // Esc はフック escape（書き換え）で、手前に開いているものを1つだけ閉じる。閉じたら true を返す
+    hooks.filter('escape', (done) => done || (app.menu.state.open && (app.menu.back(), true)), { priority: 20 });
+    hooks.filter('escape', (done) => done || (photo.state.active && (photo.toggle(), true)), { priority: 50 });
+    // メニューを開いている間と写真モードの間に使える操作。フック input:command（書き換え）で変えられる
+    hooks.filter('input:command', (ok, id) => {
+      if (!ok) return false;
+      if (app.menu.state.open) return MENU_COMMANDS.includes(id);
+      if (photo.state.active) return PHOTO_COMMANDS.includes(id);
+      return true;
+    });
+    addEventListener('keydown', (e) => {
+      // プラグインはフック input:keydown（判定）でキーを先に受け取れる。false を返すとここでは扱わない
+      if (!hooks.check('input:keydown', e)) return;
+      if (dialog.isDialogOpen() || e.repeat || keyboard.isTyping(e)) return;
+      if (e.code === 'Escape') {
+        look.hideCursor(false);
+        hooks.applyFilters('escape', false);
+        return;
+      }
+      if (look.prefersDrag && keyboard.isMovementKey(e.code) && !app.menu.state.open) look.hideCursor(true);
+      controls.dispatch(e, (id) => hooks.applyFilters('input:command', true, id));
+    });
+    // 部屋の上で右クリックすると、操作 interact を実行する。フック input:interact-click（判定）で止められる
+    const canvas = renderer.domElement;
+    const isRoomClick = (e) => e.target === canvas || document.pointerLockElement === canvas;
+    addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.button !== 2 || app.menu.state.open || !isRoomClick(e) || !hooks.check('input:interact-click', e)) return;
+        e.preventDefault();
+        runCommand('interact');
+      },
+      true
+    );
+    addEventListener('contextmenu', (e) => isRoomClick(e) && e.preventDefault(), true);
+    // タッチ用のボタン。押すと同じ名前の操作を実行する
+    const buttons = {
+      jump: 'btn-touch-jump',
+      sit: 'btn-touch-sit',
+      prone: 'btn-touch-prone',
+      crouch: 'btn-touch-crouch',
+      ...touchButtons
+    };
+    for (const [id, elementId] of Object.entries(buttons))
+      document.getElementById(elementId)?.addEventListener('click', () => runCommand(id));
+  }
+  function runCommand(id) {
+    const command = host.registries.has('command') ? host.registries.of('command').get(id) : null;
+    (typeof command === 'function' ? command : command?.run)?.();
+  }
+  // タッチのボタンに、深くしゃがんでいるか・横になっているかを出す
+  function showCrouch(active) {
+    const button = document.getElementById('btn-touch-crouch');
+    if (button && button.getAttribute('aria-pressed') !== String(active))
+      button.setAttribute('aria-pressed', String(active));
+  }
+  function showProne(active) {
+    const button = document.getElementById('btn-touch-prone');
+    if (!button) return;
+    button.setAttribute('aria-pressed', String(active));
+    button.textContent = t(active ? 'metaroom.player.touch.rise' : 'metaroom.player.touch.prone');
   }
 
   // ---- アクションメニュー ----
@@ -468,12 +559,21 @@ export function createPlayer(
       { label: label('tools'), icon: 'toolbox', order: 60, menu: 'tools' }
     ]);
     // メニューからはその場の床に座る
-    host.menu.add('tools', () => ({
-      label: label(sitState.active ? 'stand' : 'sit'),
-      icon: 'chair',
-      order: 10,
-      run: () => (sitState.active ? sitting.standUp() : sitting.sitOnFloor())
-    }));
+    host.menu.add('tools', () => [
+      {
+        label: label(sitState.active ? 'stand' : 'sit'),
+        icon: 'chair',
+        order: 10,
+        run: () => (sitState.active ? sitting.standUp() : sitting.sitOnFloor())
+      },
+      {
+        label: label(keyboardLock.state.locked ? 'fullscreenExit' : 'fullscreen'),
+        icon: keyboardLock.state.locked ? 'compress' : 'expand',
+        order: 80,
+        dialog: true,
+        run: toggleFullscreen
+      }
+    ]);
   }
 
   // ---- 設定画面 ----
