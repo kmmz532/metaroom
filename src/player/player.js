@@ -99,7 +99,7 @@ export function createPlayer(
     world,
     seats = () => [],
     // 写真のカメラとカメラ全体を収める範囲 { minX, maxX, minZ, maxZ }
-    bounds = () => areas.bounds(),
+    bounds: boundsOption,
     // カメラの位置を収める処理。省略すると bounds の少し内側と、床から天井の間に収める
     clampCamera,
     // 設定の保存名の前に付ける文字列
@@ -144,6 +144,7 @@ export function createPlayer(
     current: () => portal()?.area(),
     next: () => portal()?.current()?.to ?? portal()?.area()
   });
+  const bounds = boundsOption ?? (() => areas.bounds());
 
   // ---- プレイヤーとアバター ----
   const group = new THREE.Group();
