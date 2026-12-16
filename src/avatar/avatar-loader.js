@@ -39,6 +39,7 @@ import {
   trackPendingLoads,
   waitForTextures
 } from '@metaroom/avatar/avatar-textures.js';
+import { hideInactiveObjects, readUnityModelSettings } from '@metaroom/avatar/avatar-unity.js';
 import { createLoadingPanel, createStopwatch, nextFrame } from '../ui/loading-panel.js';
 import { createAvatarSession } from './avatar-session.js';
 
@@ -48,7 +49,7 @@ export const AVATAR_FILE_ACCEPT =
 
 const hex = (buffer) => Array.from(new Uint8Array(buffer), (v) => v.toString(16).padStart(2, '0')).join('');
 
-// Unity の .mat から、材質名 → { guid（_MainTex）, renderMode, cull, cutoff, color } を読む
+// Unity の .mat から、材質名 → { guid（_MainTex）, renderMode, cull, cutoff, color, matGuid（.mat 自体） } を読む
 async function readUnityMaterials(fileEntries) {
   const map = new Map();
   for (const mf of fileEntries.filter((item) => item.name.toLowerCase().endsWith('.mat'))) {
@@ -79,6 +80,7 @@ async function readUnityMaterials(fileEntries) {
       };
       map.set(matName, {
         renderMode,
+        matGuid: (mf.guid || '').toLowerCase(),
         guid: texMatch[1].toLowerCase(),
         cull: num(/-\s*_Cull:\s*(\d+)/),
         cutoff: num(/-\s*_Cutoff:\s*([\d.eE-]+)/),
@@ -355,9 +357,18 @@ export function createAvatarLoader({
       showToast(t('metaroom.avatar.noModel'));
       return;
     }
-    candidates.sort((a, b) => modelPriority(b.name) - modelPriority(a.name) || b.blob.size - a.blob.size);
+    // 同じ優先度なら、材質や表示の設定をたどれる UnityPackage 内のモデル（guid がある）を選ぶ
+    candidates.sort(
+      (a, b) => modelPriority(b.name) - modelPriority(a.name) || !!b.guid - !!a.guid || b.blob.size - a.blob.size
+    );
     const target = candidates[0];
     const ext = target.name.split('.').pop().toLowerCase();
+    // モデルの .meta に材質の割り当てがあれば、名前の照合より優先する
+    const unityModel = await readUnityModelSettings(fileEntries, target);
+    for (const [name, matGuid] of unityModel.materials) {
+      const info = [...unityMaterials.values()].find((v) => v.matGuid === matGuid);
+      if (info) unityMaterials.set(name, info);
+    }
     // Unity 側のシェイプキー既定値を読む（表示時に FBX へ反映する）
     loadingUI.set('parse', 0, t('metaroom.avatar.readingExpressions'));
     try {
@@ -412,7 +423,9 @@ export function createAvatarLoader({
         // FBX の解析は分割できないため、直前に進捗表示を描画しておく
         loadingUI.set('parse', 0.1, `${target.name}（${(buf.byteLength / 1048576).toFixed(1)} MB）`);
         await nextFrame();
-        await mount(loader.parse(buf, ''), target.name, common);
+        const model = loader.parse(buf, '');
+        hideInactiveObjects(model, unityModel.inactive);
+        await mount(model, target.name, common);
       } else {
         urlByName.set(target.name.toLowerCase(), textures.track(target.blob));
         const { MMDLoader } = await import('./mmd-loader.js');
