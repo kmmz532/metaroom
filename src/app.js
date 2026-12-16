@@ -25,7 +25,7 @@ import { lang as coreLang } from './lang/index.js';
 import { createPluginHost } from './plugins.js';
 import { createAssets } from './assets.js';
 import { createShaders } from './shaders.js';
-import { createRenderQuality } from './render-quality.js';
+import { createRenderQuality, RENDER_QUALITY_LEVELS } from './render-quality.js';
 import { createDialog } from './ui/dialog.js';
 import { createFrame } from './ui/frame.js';
 import { menuRoot, settingSections } from './ui/menu-tree.js';
@@ -109,6 +109,7 @@ export function createMetaroom({
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
+    quality.apply();
     renderer.setSize(innerWidth, innerHeight);
   });
 
@@ -127,6 +128,8 @@ export function createMetaroom({
   const refreshKeyHints = () => updateKeyHints(controls);
   hooks.on('keys:change', refreshKeyHints);
   hooks.on('photo:change', refreshKeyHints);
+  // 写真は、負荷に合わせて下げた解像度では撮らない
+  hooks.on('photo:change', (state) => quality.hold(state.active));
   queueMicrotask(refreshKeyHints);
   const settings = createSettings({
     sections: () => settingSections(host.settings),
@@ -200,7 +203,7 @@ export function createMetaroom({
         {
           type: 'select',
           label: t('metaroom.settings.quality'),
-          options: Object.fromEntries(['low', 'standard', 'high'].map((q) => [q, t(`metaroom.settings.quality.${q}`)])),
+          options: Object.fromEntries(RENDER_QUALITY_LEVELS.map((q) => [q, t(`metaroom.settings.quality.${q}`)])),
           value: () => quality.state.quality,
           set: (v) => quality.set(v)
         }
@@ -220,6 +223,7 @@ export function createMetaroom({
   function start(update = () => {}) {
     renderer.setAnimationLoop((time) => {
       timer.update(time);
+      quality.update(time);
       const dt = Math.min(timer.getDelta(), maxDelta);
       // update の戻り値: true は描画済み。{ camera, rendered } は使ったカメラと、描画済みかどうか
       const result = update(dt);

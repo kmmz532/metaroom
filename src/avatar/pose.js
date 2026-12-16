@@ -167,7 +167,8 @@ export function rotateBoneWorld(bone, q) {
   boneTmp.local.makeRotationFromQuaternion(bone.quaternion);
   boneTmp.local.premultiply(boneTmp.p).premultiply(boneTmp.m).premultiply(boneTmp.pInv);
   bone.quaternion.setFromRotationMatrix(boneTmp.local).normalize();
-  bone.updateMatrixWorld(true);
+  // 子孫の行列は、getWorldPosition などで読むときと描画の前に計算されるため、ここでは更新しない（髪の揺れものなどで数が多い）
+  bone.updateWorldMatrix(false, false);
 }
 // bone から child への向きを、世界座標の direction へ近づける。weight は 0〜1（0 なら今の姿勢のまま）
 export function aimBoneWorld(bone, child, direction, weight) {
@@ -498,6 +499,7 @@ const headTmp = {
   body: new THREE.Quaternion(),
   inverse: new THREE.Quaternion(),
   q: new THREE.Quaternion(),
+  yaw: new THREE.Quaternion(),
   axis: new THREE.Vector3(),
   head: new THREE.Vector3()
 };
@@ -535,10 +537,10 @@ export function applyAvatarHeadLook(rig, actor, root, yaw, pitch, prone = 0) {
   for (const p of parts) {
     const share = parts.length === 1 ? 1 : p === rig.neck ? 0.4 : 0.6;
     headTmp.axis.set(0, 1, 0).applyQuaternion(headTmp.body);
-    headTmp.q.setFromAxisAngle(headTmp.axis, yaw * share);
-    rotateBoneWorld(p.bone, headTmp.q);
+    headTmp.yaw.setFromAxisAngle(headTmp.axis, yaw * share);
     headTmp.axis.set(1, 0, 0).applyQuaternion(headTmp.body);
-    headTmp.q.setFromAxisAngle(headTmp.axis, pitch * share);
+    // 左右に回してから上下に回す。1つの回転にまとめ、行列の計算を1回で済ませる
+    headTmp.q.setFromAxisAngle(headTmp.axis, pitch * share).multiply(headTmp.yaw);
     rotateBoneWorld(p.bone, headTmp.q);
   }
 }
@@ -584,26 +586,44 @@ function getFloorSamples(root) {
   floorSampleCache.set(root, samples);
   return samples;
 }
+// いちばん低い点の高さ。低い点は続けて同じ辺りにあるため、すべての代表点は数フレームに1回だけ調べ、
+// その間は前に調べたときの低い点だけを測り直す
+const FLOOR_SCAN_INTERVAL = 6;
+const FLOOR_CANDIDATES = 48;
+const floorScans = new WeakMap(); // root → { wait, candidates: [{ mesh, vertex, y }] }
+const floorPointY = (mesh, vertex) => mesh.getVertexPosition(vertex, floorSample).applyMatrix4(mesh.matrixWorld).y;
+function isShown(mesh, root) {
+  for (let node = mesh; node && node !== root; node = node.parent) if (!node.visible) return false;
+  return Array.isArray(mesh.material) || (mesh.material.visible && mesh.material.opacity !== 0);
+}
+function lowestPoint(root) {
+  const scan = floorScans.get(root);
+  if (scan && scan.wait > 0) {
+    scan.wait--;
+    let lowest = Infinity;
+    for (const { mesh, vertex } of scan.candidates) {
+      const y = floorPointY(mesh, vertex);
+      if (y < lowest) lowest = y;
+    }
+    return lowest;
+  }
+  const points = [];
+  for (const { mesh, vertices } of getFloorSamples(root)) {
+    if (!isShown(mesh, root)) continue;
+    for (const vertex of vertices) {
+      const y = floorPointY(mesh, vertex);
+      if (Number.isFinite(y)) points.push({ mesh, vertex, y });
+    }
+  }
+  points.sort((a, b) => a.y - b.y);
+  floorScans.set(root, { wait: FLOOR_SCAN_INTERVAL - 1, candidates: points.slice(0, FLOOR_CANDIDATES) });
+  return points[0]?.y ?? Infinity;
+}
 // 伏せているアバターが床に沈まないよう、いちばん低い点が床の上に来るまで root を持ち上げる。持ち上げた量を返す
 export function keepAboveFloor(root, actor) {
   // スキンと VRM のボーンが今の姿勢を反映したあとで、床に近い点を測る
   actor.updateMatrixWorld(true);
-  let lowestY = Infinity;
-  for (const { mesh, vertices } of getFloorSamples(root)) {
-    let visible = true;
-    for (let node = mesh; node && node !== root; node = node.parent) {
-      if (!node.visible) {
-        visible = false;
-        break;
-      }
-    }
-    if (!visible || (!Array.isArray(mesh.material) && (!mesh.material.visible || mesh.material.opacity === 0)))
-      continue;
-    for (const vertex of vertices) {
-      mesh.getVertexPosition(vertex, floorSample).applyMatrix4(mesh.matrixWorld);
-      if (Number.isFinite(floorSample.y)) lowestY = Math.min(lowestY, floorSample.y);
-    }
-  }
+  const lowestY = lowestPoint(root);
   const lift = Math.max(0, 0.012 - lowestY);
   root.position.y += lift;
   return lift;

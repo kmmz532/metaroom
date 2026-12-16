@@ -9,9 +9,7 @@
 // 戻り値の root・vrm・bones などは、表示中のアバターの状態を返すゲッター
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MMDLoader } from 'three/addons/loaders/MMDLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-import { FBXLoader } from '@metaroom/avatar/vendor/FBXLoader.js'; // シェイプキーの生成を省ける改変版
 import { avatarContext } from '@metaroom/avatar/avatar-context.js';
 import { setupNaturalPoseAndBones } from '@metaroom/avatar/avatar-bones.js';
 import {
@@ -374,6 +372,8 @@ export function createAvatarLoader({
         if (vrm) VRMUtils.rotateVRM0(vrm);
         await mount(vrm ? vrm.scene : gltf.scene, target.name, { ...common, vrm });
       } else if (ext === 'fbx') {
+        // FBX と MMD の読み込み処理は大きいため、使うときだけ取得する。FBXLoader はシェイプキーの生成を省ける改変版
+        const { FBXLoader } = await import('@metaroom/avatar/vendor/FBXLoader.js');
         const loader = new FBXLoader(manager);
         // 使わないシェイプキーは表示後に削除するため、最初から生成しない（数百個あると解析時間の大半を占める）。
         // 生成するのは、表情に使うものと、Unity 側で重みが名前で設定されたものだけ。番号で設定されている場合は全部生成する
@@ -390,6 +390,7 @@ export function createAvatarLoader({
         await mount(loader.parse(buf, ''), target.name, common);
       } else {
         urlByName.set(target.name.toLowerCase(), textures.track(target.blob));
+        const { MMDLoader } = await import('./mmd-loader.js');
         const loader = new MMDLoader(manager);
         loadingUI.set('parse', 0.1, target.name);
         await nextFrame();

@@ -109,6 +109,7 @@
   "metaroom.player.headLook.off": "Face the camera: off",
   "metaroom.keys.group.other": "Other",
   "metaroom.settings.quality": "Quality",
+  "metaroom.settings.quality.auto": "Auto",
   "metaroom.settings.quality.low": "Low",
   "metaroom.settings.quality.standard": "Standard",
   "metaroom.settings.quality.high": "High",

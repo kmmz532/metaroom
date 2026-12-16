@@ -1,5 +1,5 @@
 // マルチプレイ。@metaroom/p2p で部屋をつなぎ、次のものを参加者と共有する。
-//   - 参加者の位置・向き・姿勢・動作（毎秒15回。ホストが中継する）
+//   - 参加者の位置・向き・姿勢・動作（変化がある間は毎秒15回、ない間は毎秒2回。ホストが中継する）
 //   - アバター（@metaroom/avatar で GLB に変換し、分割して送る。Private は暗号化する。共有の設定は保存する）
 //   - プラグインが context.shared.define で定義した状態（StateSync）と、同時に1人だけが操作するためのロック
 //   - 表示名とチャット（chat プラグインの createChatRelay）・画面共有
@@ -57,6 +57,7 @@ import { SharedLocks } from '@metaroom/p2p/shared-locks.js';
 import { StateSync } from '@metaroom/p2p/state-sync.js';
 import * as THREE from 'three';
 import { AvatarController } from '../../avatar/avatar-controller.js';
+import { createAvatarLod, setAvatarBounds } from '../../avatar/avatar-lod.js';
 import {
   matchSharePreference,
   readSharePreference,
@@ -64,6 +65,7 @@ import {
 } from '../../multiplayer/avatar-share-preference.js';
 import { nextRemoteFootstep, spatialFootstep } from '../../multiplayer/remote-footsteps.js';
 import { decodeState, encodeState, PROTOCOL_VERSION } from '../../multiplayer/state-codec.js';
+import { compactAction, createStateGate } from '../../multiplayer/state-gate.js';
 import { createChatRelay } from '../chat/chat-relay.js';
 import { cleanText, loadName, MAX_NAME_LENGTH, saveName } from '../chat/chat-text.js';
 
@@ -109,6 +111,8 @@ export function createMultiplayer({
   const removeChatBubble = (id) => chat.removeBubble?.(id);
   let elapsed = 0,
     offerElapsed = 0;
+  const stateGate = createStateGate();
+  const lod = createAvatarLod(camera);
   // 接続の開始・切断・再接続とホストの中継は @metaroom/p2p の createStarSession が扱う。
   // 位置などの状態は混雑した接続へは送らない
   const session = createStarSession({
@@ -540,9 +544,9 @@ export function createMultiplayer({
     ['params', null]
   ];
   function encodeStateFallback(msg) {
-    let payload = encodeState(msg);
-    if (payload || !msg.action) return payload;
-    const action = { ...msg.action };
+    const action = compactAction(msg.action);
+    let payload = encodeState({ ...msg, action });
+    if (payload || !action) return payload;
     for (const [field, empty] of OPTIONAL_ACTION_FIELDS) {
       action[field] = empty;
       payload = encodeState({ ...msg, action });
@@ -641,6 +645,7 @@ export function createMultiplayer({
   // 接続ごとの受信の状態（状態の通し番号と、ホストが受け付けた時刻）
   const linkState = new WeakMap();
   function onLinkOpen(c) {
+    stateGate.reset();
     linkState.set(c, { last: 0, sequences: createSequenceFilter() });
     if (session.isHost) {
       for (const [id, o] of offers) if (id !== c.peer) send(c, { type: 'avatar-offer', id, ...o });
@@ -842,6 +847,7 @@ export function createMultiplayer({
       r.mesh.visible = visible && !avatarRefs.has(remote.id);
     }
     const updatedMaterials = new Set();
+    lod.begin();
     for (const [id, ref] of avatarRefs) {
       const r = remotes.get(id);
       if (!r) continue;
@@ -863,11 +869,18 @@ export function createMultiplayer({
       actor.position.y -= 0.72;
       actor.rotation.y = r.mesh.rotation.y;
       try {
-        ref.controller.update(dt, {
-          pose: r.renderPose,
-          action: a,
-          actionAge: Math.max(0, (performance.now() - (r.actionAt || performance.now())) / 1000)
+        // 遠くにいる・画面の外にいる参加者は、姿勢の更新を間引く
+        const step = lod.due(ref, dt, {
+          position: actor.position,
+          height: ref.height ?? avatar.height,
+          visible: actor.visible
         });
+        if (step > 0)
+          ref.controller.update(step, {
+            pose: r.renderPose,
+            action: a,
+            actionAge: Math.max(0, (performance.now() - (r.actionAt || performance.now())) / 1000)
+          });
         if (!ref.localSource)
           for (const material of ref.animatedMaterials || []) {
             if (!updatedMaterials.has(material)) {
@@ -916,7 +929,7 @@ export function createMultiplayer({
         )
       })
     };
-    broadcast(state);
+    if (stateGate.shouldSend(state, performance.now() / 1000)) broadcast(state);
   }
 
   // Names plus occurrence index preserve duplicate bone names in a model.
@@ -1147,6 +1160,7 @@ export function createMultiplayer({
       return;
     }
     prepareRemoteAvatar(ref, { createController });
+    setAvatarBounds(ref);
     avatarRefs.get(id)?.release();
     avatarRefs.set(id, ref);
     r.mesh.visible = false;
