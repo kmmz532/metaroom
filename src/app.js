@@ -163,7 +163,11 @@ export function createMetaroom({
     if (menu.state.open) menu.moveCursor(e);
   });
   host.registries.register('command', 'menu', () => menu.toggle());
-  if (menuButton) document.getElementById(menuButton)?.addEventListener('click', () => menu.toggle());
+  // ボタンはこの後に追加されることが多いため、押されたときに探す
+  if (menuButton)
+    document.addEventListener('click', (e) => {
+      if (e.target.closest?.(`#${CSS.escape(menuButton)}`)) menu.toggle();
+    });
   host.registries.register('command', 'help', () => frame.toggleHelp());
   if (helpKey)
     host.registries.register('keybind', 'help', {

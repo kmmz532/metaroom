@@ -1,4 +1,7 @@
 {
-  "vr.enter": "VR",
-  "vr.exit": "VR終了"
+  "vr.settings": "VR",
+  "vr.mode": "VRモード",
+  "vr.enter": "開始",
+  "vr.exit": "終了",
+  "vr.failed": "VRを開始または終了できませんでした"
 }

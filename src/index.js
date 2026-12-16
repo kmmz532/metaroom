@@ -43,7 +43,7 @@ export {
   GAMEPAD_BUTTONS,
   readGamepad
 } from './input/gamepad.js';
-export { createVr, createVrButton, isVrSupported } from './xr/vr.js';
+export { createVr, isVrSupported } from './xr/vr.js';
 export { createRadialMenu, radialPages } from './ui/radial-menu.js';
 export { menuItems, menuRoot, settingSections } from './ui/menu-tree.js';
 export { createActionFinder, createActions } from './interaction/actions.js';

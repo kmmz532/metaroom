@@ -287,6 +287,7 @@ setup(context) {
 - `gamepad` は、`action`（操作 `interact` を実行）・`back`（ダイアログを閉じるか Esc と同じ）・`settings`（設定画面を開く）を登録し、左スティックの押し込みで走る（フック `input:sprint`）。接続と切断は通知で知らせる。`defaults: false` でこれらを行わない。画面を開いている間は `back`・`settings` だけを受け付け、画面やメニューを開いている間はスティックで動かない。
 - 移動量はフック `input:move` に加え、視点は `look:rotate` で回す。createPlayer はどちらも扱う。
 - `vr` の間は、フック `camera:update` でカメラの制御を止める。描画ループは `renderer.setAnimationLoop` で回す（createMetaroom の `start` が行う）。
+- `vr` は、VR に対応した環境でだけ、設定画面に VR を開始・終了する節を加える。`settings: false` で加えない。
 - `input:sprint`（書き換え）: 走るキーのほかに走るか。既定は `false`
 
 ## createMetaroom

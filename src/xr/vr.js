@@ -11,13 +11,15 @@ export async function isVrSupported(xr = globalThis.navigator?.xr) {
   }
 }
 
-export function createVr({ renderer, camera, rig, onChange, sessionInit = { optionalFeatures: ['local-floor'] } }) {
+export function createVr({
+  renderer,
+  camera,
+  rig,
+  onChange = () => {},
+  sessionInit = { optionalFeatures: ['local-floor'] }
+}) {
   renderer.xr.enabled = true;
   let session = null;
-  const listeners = new Set(onChange ? [onChange] : []);
-  const notify = (active) => {
-    for (const listener of listeners) listener(active);
-  };
   let parent = null;
   const saved = { position: camera.position.clone(), quaternion: camera.quaternion.clone() };
   function attach() {
@@ -49,9 +51,9 @@ export function createVr({ renderer, camera, rig, onChange, sessionInit = { opti
     session.addEventListener('end', () => {
       session = null;
       detach();
-      notify(false);
+      onChange(false);
     });
-    notify(true);
+    onChange(true);
     return session;
   }
   // コントローラーのスティック。左を移動、右を回転に使う
@@ -77,36 +79,6 @@ export function createVr({ renderer, camera, rig, onChange, sessionInit = { opti
     enter,
     exit: () => session?.end(),
     isPresenting: () => Boolean(session),
-    // VR に入ったとき（true）と終わったとき（false）に呼ぶ。取り消す関数を返す
-    onChange(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
     controllers
   };
-}
-
-// VR に入るボタン。対応していないときは表示しない
-export async function createVrButton(
-  vr,
-  { container = document.body, label = 'VR', exitLabel = 'VR終了', className = 'vr-button' } = {}
-) {
-  if (!(await isVrSupported())) return null;
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = className;
-  button.textContent = label;
-  button.addEventListener('click', async () => {
-    try {
-      await (vr.isPresenting() ? vr.exit() : vr.enter());
-    } catch (error) {
-      console.warn('VR could not be started or ended', error);
-    }
-  });
-  // ヘッドセットの側で終わったときも、表示を合わせる
-  vr.onChange((active) => {
-    button.textContent = active ? exitLabel : label;
-  });
-  container.append(button);
-  return button;
 }

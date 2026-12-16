@@ -1,4 +1,7 @@
 {
-  "vr.enter": "Enter VR",
-  "vr.exit": "Exit VR"
+  "vr.settings": "VR",
+  "vr.mode": "VR mode",
+  "vr.enter": "Enter",
+  "vr.exit": "Exit",
+  "vr.failed": "VR could not be started or ended"
 }

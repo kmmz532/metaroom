@@ -9,9 +9,9 @@
 //   follow(): { position, yaw } rig を置く位置（プレイヤーの足もと）と向き
 //   bindings: { ボタン: 操作 }（ボタンは leftTrigger・rightGrip・rightPrimary など）
 //   snapAngle: 右スティックで1回に回す角度（ラジアン）
-//   button: VR に入るボタンを置く要素（false で置かない）
+//   settings: 設定画面に VR の節を加えるか（既定 true。VR に対応していない環境では加えない）/ order: 節の並び順
 import * as THREE from 'three';
-import { createVr, createVrButton } from '../../xr/vr.js';
+import { createVr, isVrSupported } from '../../xr/vr.js';
 import { runCommand } from '../gamepad/index.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
@@ -32,7 +32,8 @@ export default function vr({
   follow,
   bindings = DEFAULT_VR_BINDINGS,
   snapAngle = Math.PI / 6,
-  button = globalThis.document?.body
+  settings = true,
+  order = 48
 } = {}) {
   return {
     id: 'vr',
@@ -64,19 +65,38 @@ export default function vr({
       context.hooks.filter('input:move', (value) =>
         api.isPresenting() ? { forward: value.forward - move.y, right: value.right + move.x } : value
       );
+      async function toggle() {
+        // 先に設定画面を閉じる（VR を終えたときに、部屋へ戻れるようにする）
+        context.dialog?.closeDialog();
+        try {
+          await (api.isPresenting() ? api.exit() : api.enter());
+        } catch (error) {
+          console.warn('VR could not be started or ended', error);
+          context.showToast?.(t('vr.failed'));
+        }
+      }
       let disposed = false;
-      let enterButton = null;
-      if (button)
-        void createVrButton(api, { container: button, label: t('vr.enter'), exitLabel: t('vr.exit') }).then(
-          (created) => {
-            enterButton = created;
-            if (disposed) enterButton?.remove();
-          }
-        );
+      if (settings)
+        void isVrSupported().then((supported) => {
+          if (!supported || disposed) return;
+          context.settings.addSection({
+            id: 'vr',
+            order,
+            label: t('vr.settings'),
+            icon: 'vr-cardboard',
+            items: () => [
+              {
+                type: 'button',
+                label: t('vr.mode'),
+                button: t(api.isPresenting() ? 'vr.exit' : 'vr.enter'),
+                run: toggle
+              }
+            ]
+          });
+        });
       context.onDispose(() => {
         disposed = true;
         void api.exit();
-        enterButton?.remove();
         scene.remove(rig);
       });
       return { ...api, rig };
