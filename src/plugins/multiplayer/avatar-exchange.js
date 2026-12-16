@@ -2,6 +2,7 @@
 //   - 参加者は avatar-offer（ハッシュと公開の種類）で知らせ合い、持っていないアバターだけを avatar-request で求める
 //   - 本体は分割して送る（avatar-begin・avatar-chunk・avatar-chunk-ack）。Private は暗号化する
 //   - 標準アバターは全員が同じファイルを取得できるため、id（model）だけを知らせ、本体は送らない。共有の設定も不要とする
+//     カスタマイズの設定（custom）も知らせ、設定だけが変わったときは、表示中のアバターに反映する
 //   - 共有の選択は保存し、次に同じアバターを読み込んだときに戻す
 //
 // 戻り値の refs は、参加者の ID → 表示に使うアバター（@metaroom/avatar の AvatarPool の参照）
@@ -18,6 +19,7 @@ import {
   encryptAvatar
 } from '@metaroom/avatar/avatar-share.js';
 import { acknowledge, CHUNK_SIZE, createChunkReceiver, sendChunks } from '@metaroom/p2p/chunk-transfer.js';
+import { readCustomValue } from '../../avatar/avatar-customize.js';
 import { setAvatarBounds } from '../../avatar/avatar-lod.js';
 import {
   matchSharePreference,
@@ -57,7 +59,9 @@ export function createAvatarExchange({
     avatarGeneration = 0,
     approvedRoot = null,
     observedRoot = null,
-    observedModel = null;
+    observedModel = null,
+    observedCustom = null,
+    customTimer = 0;
   let approvedChoice = null,
     preferenceRevision = 0,
     restoreChecked = false;
@@ -193,8 +197,19 @@ export function createAvatarExchange({
       hash: localAvatar?.hash || null,
       mode: localAvatar?.mode || 'local',
       source: localAvatar?.source || null,
-      model: avatar.modelId ?? null
+      model: avatar.modelId ?? null,
+      custom: customValue()
     });
+  }
+  const customValue = () => (avatar.modelId && avatar.customization?.value) || null;
+  // 色を選んでいる間は続けて変わるため、間隔を空けて知らせる
+  function announceCustom() {
+    observedCustom = customValue();
+    if (customTimer) return;
+    customTimer = setTimeout(() => {
+      customTimer = 0;
+      if (session.peer?.open) announceAvatar();
+    }, 500);
   }
   function getStoredSharingChoice() {
     try {
@@ -353,7 +368,11 @@ export function createAvatarExchange({
     try {
       const ref = await avatar.defaultAvatars.acquire(o.model);
       try {
+        const { custom } = o;
+        if (custom) await ref.customize(custom);
         attachAvatarRef(id, o.hash, ref);
+        // 塗り直している間に届いた設定
+        if (o.custom !== custom) ref.customize(o.custom);
       } catch (error) {
         ref.release();
         throw error;
@@ -453,6 +472,7 @@ export function createAvatarExchange({
     if (m.type === 'avatar-offer') {
       if (!members.has(m.id)) return;
       if (m.hash !== null && (!/^[a-f0-9]{64}$/.test(m.hash) || !['public', 'private'].includes(m.mode))) return;
+      m.custom = readCustomValue(m.custom);
       if (session.isHost) broadcast(m, c.peer);
       // 標準アバターは、ハッシュの代わりに id で区別する
       const model = typeof m.model === 'string' && avatar.defaultAvatars?.has(m.model) ? m.model : null;
@@ -460,6 +480,10 @@ export function createAvatarExchange({
       // 共有していない相手の知らせ（hash: null）は、記録がない状態と同じに扱う
       const known = offers.get(m.id);
       if ((known?.hash ?? null) === hash && (!hash || known.mode === m.mode)) {
+        if (model && JSON.stringify(known.custom) !== JSON.stringify(m.custom)) {
+          known.custom = m.custom;
+          refs.get(m.id)?.customize(m.custom);
+        }
         if (hash && !refs.has(m.id) && !pending.has(m.id)) requestAvatar(m.id);
         return;
       }
@@ -470,6 +494,7 @@ export function createAvatarExchange({
         offers.set(m.id, {
           hash,
           model,
+          custom: model ? m.custom : null,
           mode: m.mode,
           source: typeof m.source === 'string' && m.source.length <= 12000 ? m.source : null
         });
@@ -609,6 +634,7 @@ export function createAvatarExchange({
       }
       observedRoot = avatar.root;
       observedModel = modelId;
+      observedCustom = customValue();
       preferenceRevision++;
       restoreChecked = false;
       approvedChoice = null;
@@ -621,9 +647,10 @@ export function createAvatarExchange({
     } else if (observedModel !== modelId) {
       // 標準アバターかどうかは、表示した少し後に決まる
       observedModel = modelId;
+      observedCustom = customValue();
       if (modelId) panel.querySelector('[data-avatar]').value = 'public';
       announceAvatar();
-    }
+    } else if (observedCustom !== customValue()) announceCustom();
     if (!restoreChecked && !modelId && observedRoot && avatar.hasSource(observedRoot)) {
       restoreChecked = true;
       void restoreSharingChoice(observedRoot);

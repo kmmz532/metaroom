@@ -1,0 +1,39 @@
+// 標準アバターのカスタマイズ。アクションメニューの「アバター」に項目を加え、色・着せ替え・アクセサリを変える画面を開く。
+// 設定は標準アバターの id ごとに保存する。見た目の反映は本体の avatar/avatar-customize.js が行う
+//
+// options
+//   player: createPlayer の戻り値 { avatar, view }
+//   storageKey: 設定を保存する名前（prefs.js。既定 avatar-custom）
+import { loadPref, savePref } from '../../prefs.js';
+import { openCustomizeDialog } from './dialog.js';
+import en_us from './lang/en_us.json';
+import ja_jp from './lang/ja_jp.json';
+import './style.css';
+
+export const lang = { ja_jp, en_us };
+
+export default function avatarCustomize({ player: { avatar, view }, storageKey = 'avatar-custom' }) {
+  return {
+    id: 'avatar-customize',
+    setup(context) {
+      const { t, hooks, dialog } = context;
+      const saved = () => loadPref(storageKey, {});
+      const open = () =>
+        openCustomizeDialog({ dialog, t, avatar, view, rotate: (dx, dy) => hooks.emit('look:rotate', { dx, dy }) });
+      hooks.filter('avatar:custom', (value, id) => saved()[id] ?? value);
+      hooks.on('avatar:customize', (id, value) => savePref(storageKey, { ...saved(), [id]: value }));
+      // すでに表示しているアバターにも反映する
+      const value = avatar.customization && saved()[avatar.modelId];
+      if (value) avatar.customization.set(value);
+      context.menu.add('avatar', () => ({
+        label: t('avatarCustomize.menu'),
+        icon: 'palette',
+        order: 30,
+        visible: () => Boolean(avatar.customization),
+        dialog: true,
+        run: open
+      }));
+      return { open };
+    }
+  };
+}

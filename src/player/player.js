@@ -132,6 +132,9 @@ export function createPlayer(
     t,
     showToast,
     choiceKey: pref('default-avatar'),
+    // 標準アバターのカスタマイズは、プラグイン（avatar-customize）がフックで設定を渡し、変更を保存する
+    customValue: (id) => hooks.applyFilters('avatar:custom', null, id),
+    onCustomize: (id, value) => hooks.emit('avatar:customize', id, value),
     ...avatarOptions
   });
 

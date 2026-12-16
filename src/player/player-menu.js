@@ -101,46 +101,49 @@ export function registerPlayerMenu({
       label: label('avatar'),
       icon: 'user-gear',
       order: 50,
+      menu: 'avatar'
+    },
+    // プラグインは host.menu.add('avatar', ...)・host.menu.add('tools', ...) で「アバター」「ツール」に項目を加える
+    { label: label('tools'), icon: 'toolbox', order: 60, menu: 'tools' }
+  ]);
+  host.menu.add('avatar', () => [
+    {
+      label: label('avatarSelect'),
+      icon: 'user',
+      order: 10,
       children: () => [
+        // 標準のモデルがないときは、箱を組み合わせたアバターだけを出す
+        ...(avatar.defaultIds.length > 0 ? [...avatar.defaultIds, 'legacy'] : ['legacy']).map((id) => ({
+          label: id === 'legacy' && avatar.defaultIds.length > 0 ? label('avatarLegacy') : avatar.defaultName(id),
+          icon: id === 'legacy' ? 'cube' : 'user',
+          active: avatar.choice === id,
+          run: () => avatar.choice !== id && avatar.reset(id)
+        })),
         {
-          label: label('avatarSelect'),
-          icon: 'user',
-          children: () => [
-            // 標準のモデルがないときは、箱を組み合わせたアバターだけを出す
-            ...(avatar.defaultIds.length > 0 ? [...avatar.defaultIds, 'legacy'] : ['legacy']).map((id) => ({
-              label: id === 'legacy' && avatar.defaultIds.length > 0 ? label('avatarLegacy') : avatar.defaultName(id),
-              icon: id === 'legacy' ? 'cube' : 'user',
-              active: avatar.choice === id,
-              run: () => avatar.choice !== id && avatar.reset(id)
-            })),
-            {
-              label: label('avatarLoad'),
-              icon: 'upload',
-              active: avatar.choice === 'custom',
-              dialog: true,
-              run: () => avatar.pickFiles()
-            }
-          ]
-        },
-        ...(avatar.availableParts().length > 0
-          ? [
-              {
-                label: label('parts'),
-                icon: 'hat-cowboy',
-                children: () =>
-                  avatar.availableParts().map((part) => ({
-                    label: part.label,
-                    icon: part.visible ? 'eye' : 'eye-slash',
-                    active: part.visible,
-                    run: () => avatar.togglePart(part.index)
-                  }))
-              }
-            ]
-          : [])
+          label: label('avatarLoad'),
+          icon: 'upload',
+          active: avatar.choice === 'custom',
+          dialog: true,
+          run: () => avatar.pickFiles()
+        }
       ]
     },
-    // プラグインは host.menu.add('tools', ...) で「ツール」に項目を加える
-    { label: label('tools'), icon: 'toolbox', order: 60, menu: 'tools' }
+    ...(avatar.availableParts().length > 0
+      ? [
+          {
+            label: label('parts'),
+            icon: 'hat-cowboy',
+            order: 20,
+            children: () =>
+              avatar.availableParts().map((part) => ({
+                label: part.label,
+                icon: part.visible ? 'eye' : 'eye-slash',
+                active: part.visible,
+                run: () => avatar.togglePart(part.index)
+              }))
+          }
+        ]
+      : [])
   ]);
   // メニューからはその場の床に座る
   host.menu.add('tools', () => [

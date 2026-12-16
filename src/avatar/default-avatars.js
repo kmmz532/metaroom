@@ -12,6 +12,7 @@ import {
 } from '@metaroom/avatar/avatar-convert.js';
 import { borrowLocalAvatar } from '@metaroom/avatar/avatar-share.js';
 import { annotateSharedVrm } from '@metaroom/avatar/avatar-shared-rig.js';
+import { createCustomizer, readCustomization } from './avatar-customize.js';
 
 // モデルを、指定した身長に合わせて wrapper に入れる
 export function fitAvatar(wrapper, model, height) {
@@ -24,9 +25,9 @@ export function fitAvatar(wrapper, model, height) {
 async function loadVrm(url) {
   const loader = new GLTFLoader();
   loader.register((parser) => new VRMLoaderPlugin(parser));
-  const { vrm } = (await loader.loadAsync(url)).userData;
-  if (!vrm) throw new Error('VRM ではありません');
-  return vrm;
+  const { parser, userData } = await loader.loadAsync(url);
+  if (!userData.vrm) throw new Error('VRM ではありません');
+  return { vrm: userData.vrm, definition: readCustomization(parser) };
 }
 
 // models: [{ id, url, height }]、prepare(): 材質の変換に渡す { textures, anisotropy }。
@@ -35,7 +36,7 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
   const templates = new Map();
 
   async function createTemplate({ url, height = AVATAR_HEIGHT }) {
-    const vrm = await load(url);
+    const { vrm, definition } = await load(url);
     VRMUtils.rotateVRM0(vrm);
     const model = vrm.scene;
     const root = new THREE.Group();
@@ -49,14 +50,16 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
       vrmInstance: vrm
     });
     for (const { source, overlay } of overlays) source.parent.add(overlay);
+    if (definition) createCustomizer(definition, model); // 標準の見た目にする
     const rig = setupNaturalPoseAndBones(model, vrm);
     fitAvatar(root, model, height);
-    return { root, vrm, rig, parts: collectAvatarParts(model) };
+    return { root, vrm, rig, definition, parts: definition ? [] : collectAvatarParts(model) };
   }
 
   return {
     has: (id) => models.some((m) => m.id === id),
-    // 表示に使うアバターの参照（AvatarPool.acquire と同じ形式）を返す
+    // 表示に使うアバターの参照（AvatarPool.acquire と同じ形式）を返す。
+    // customize(value) で、カスタマイズの設定を反映する
     async acquire(id) {
       const model = models.find((m) => m.id === id);
       if (!model) throw new Error(`標準アバターがありません: ${id}`);
@@ -77,7 +80,15 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
           if (node) node.userData.sharedPart = index;
         });
       });
-      return { root, release };
+      const customizer = template.definition && createCustomizer(template.definition, root, { shared: true });
+      return {
+        root,
+        customize: async (value) => customizer?.set(value),
+        release() {
+          customizer?.dispose();
+          release();
+        }
+      };
     }
   };
 }

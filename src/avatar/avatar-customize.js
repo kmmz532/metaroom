@@ -1,0 +1,271 @@
+// アバターのカスタマイズ（色の変更・着せ替え・アクセサリの取り外し）。
+// 対応するモデルは、GLB の extras.customize に次の定義を持つ。
+//   zones: [{ id, color, label }]           色を変えられる部分と標準の色
+//   masks: { 材質の名前: { view, zones } }   塗り分けの画像（bufferView の番号）と、そこに含まれる部分。
+//                                           画像の各画素は R: 部分の番号（1 から）、G: 混ざる部分の番号、B: 混ざる割合
+//   choices: [{ id, value, label, options: [{ id, label, nodes, morphs }] }]  どれか1つを選ぶ項目
+//   toggles: [{ id, nodes, instead, label }] 外せる部位。instead は、外したときに代わりに表示するメッシュ（省略可）
+// label は省略でき、省略すると id に応じた文言（metaroom.avatar.customize.*）を表示する。
+//
+// 設定は { colors: { 部分: '#rrggbb' }, choices: { 項目: 選択肢 }, hidden: [項目] } とし、標準と異なるものだけを持つ
+import * as THREE from 'three';
+import { materialsOf } from '@metaroom/avatar/avatar-textures.js';
+
+const COLOR = /^#[0-9a-f]{6}$/;
+const MAX_LENGTH = 2000;
+const CACHE_TIME = 30000;
+
+// 定義との照合の前に、形式と大きさを確かめる（ほかの参加者から届いた値に使用する）
+export function readCustomValue(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { colors = {}, choices = {}, hidden = [] } = value;
+  if (!colors || typeof colors !== 'object' || !choices || typeof choices !== 'object' || !Array.isArray(hidden))
+    return null;
+  const clean = { colors, choices, hidden };
+  return JSON.stringify(clean).length <= MAX_LENGTH ? clean : null;
+}
+
+// 定義にない項目と、標準と同じ値を除く
+export function cleanCustomValue(definition, value) {
+  const { colors, choices, hidden } = readCustomValue(value) ?? { colors: {}, choices: {}, hidden: [] };
+  const result = { colors: {}, choices: {}, hidden: [] };
+  for (const { id, color } of definition.zones) {
+    const next = Object.hasOwn(colors, id) ? String(colors[id]).toLowerCase() : color;
+    if (COLOR.test(next) && next !== color) result.colors[id] = next;
+  }
+  for (const choice of definition.choices) {
+    const next = Object.hasOwn(choices, choice.id) ? choices[choice.id] : choice.value;
+    if (next !== choice.value && choice.options.some((o) => o.id === next)) result.choices[choice.id] = next;
+  }
+  result.hidden = definition.toggles.map((t) => t.id).filter((id) => hidden.includes(id));
+  return result;
+}
+
+// GLTFLoader の parser から定義を読む。対応していないモデルでは null を返す
+export function readCustomization(parser) {
+  const source = parser.json.extras?.customize;
+  if (!Array.isArray(source?.zones) || !source.zones.every((z) => COLOR.test(z.color))) return null;
+  const layers = new Map();
+  for (const [material, { view, zones }] of Object.entries(source.masks ?? {}))
+    layers.set(material, { zones, mask: () => parser.getDependency('bufferView', view) });
+  return { zones: source.zones, choices: source.choices ?? [], toggles: source.toggles ?? [], layers };
+}
+
+const rgb = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+const luminance = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
+
+// 標準の色 base の絵を、色 target で塗り直す。元の画素の明るさを陰影として使い、
+// 元の色味は、標準の色に近い色を選んだときだけ残す。base・target は部分の番号ごとの [r, g, b]（0 番は対象外）。
+// changed が true の部分を含む画素だけを書き換える
+export function recolorPixels(output, pixels, mask, base, target, changed) {
+  const a = [0, 0, 0];
+  const b = [0, 0, 0];
+  for (let i = 0; i < pixels.length; i += 4) {
+    const zone = mask[i];
+    const mixed = mask[i + 1];
+    if (!zone || !(changed[zone] || (mixed && changed[mixed]))) continue;
+    const ratio = mixed ? mask[i + 2] / 255 : 0;
+    let distance = 0;
+    for (let c = 0; c < 3; c++) {
+      a[c] = base[zone][c];
+      b[c] = target[zone][c];
+      if (ratio) {
+        a[c] += (base[mixed][c] - a[c]) * ratio;
+        b[c] += (target[mixed][c] - b[c]) * ratio;
+      }
+      distance = Math.max(distance, Math.abs(a[c] - b[c]));
+    }
+    const shade = luminance(pixels[i], pixels[i + 1], pixels[i + 2]) / Math.max(1, luminance(a[0], a[1], a[2]));
+    const lighten = Math.min(1, Math.max(0, (shade - 1) * 0.5));
+    const keep = Math.max(0, 1 - distance / 96);
+    for (let c = 0; c < 3; c++) {
+      const before = shade <= 1 ? a[c] * shade : a[c] + (255 - a[c]) * lighten;
+      const after = shade <= 1 ? b[c] * shade : b[c] + (255 - b[c]) * lighten;
+      output[i + c] = after + (pixels[i + c] - before) * keep;
+    }
+  }
+}
+
+function readPixels(image, width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.drawImage(image, 0, 0, width, height);
+  return context.getImageData(0, 0, width, height).data;
+}
+
+async function loadPixels(layer, texture) {
+  const image = await createImageBitmap(new Blob([await layer.mask()], { type: 'image/png' }), {
+    colorSpaceConversion: 'none',
+    premultiplyAlpha: 'none'
+  });
+  const { width, height } = image;
+  const mask = readPixels(image, width, height);
+  image.close();
+  return { width, height, mask, pixels: readPixels(texture.image, width, height) };
+}
+
+// 塗り直しに使う画素。大きいため、しばらく使わなければ破棄する
+function cachedPixels(layer, texture) {
+  const clear = () => {
+    layer.loaded = null;
+  };
+  if (!layer.loaded) {
+    layer.loaded = loadPixels(layer, texture);
+    layer.loaded.catch(clear);
+  }
+  clearTimeout(layer.timer);
+  layer.timer = setTimeout(clear, CACHE_TIME);
+  return layer.loaded;
+}
+
+const TEXTURE_KEYS = ['map', 'shadeMultiplyTexture'];
+// 輪郭線の材質は、元の材質と同じ絵を使う
+const layerName = (material) => (material?.name || '').replace(/ \(Outline\)$/, '');
+
+// root（アバターのモデル）に設定を適用する。
+// shared: ほかの表示と材質を共有しているとき true とし、色を変えるときに材質を複製する
+export function createCustomizer(definition, root, { shared = false } = {}) {
+  const standard = definition.zones.map((zone) => rgb(zone.color));
+  const nodes = new Map();
+  root.traverse((node) => {
+    if (node.name && !nodes.has(node.name)) nodes.set(node.name, node);
+  });
+  // GLTFLoader は、名前の空白などを置き換える
+  const findNode = (name) => nodes.get(THREE.PropertyBinding.sanitizeNodeName(name));
+  const painted = new Map(); // 材質の名前 → { colors, data, texture, targets: [{ material, key, original }] }
+  const owned = [];
+  let value = cleanCustomValue(definition, null);
+  let shown = value;
+  let running = null;
+  let disposed = false;
+
+  function applyShape({ choices, hidden }) {
+    const show = (name, visible) => {
+      const node = findNode(name);
+      if (node) node.visible = visible;
+    };
+    for (const choice of definition.choices) {
+      const selected = choice.options.find((o) => o.id === (choices[choice.id] ?? choice.value));
+      for (const option of choice.options) for (const name of option.nodes ?? []) show(name, option === selected);
+      for (const [name, weight] of Object.entries(selected?.morphs ?? {}))
+        root.traverse((mesh) => {
+          const index = mesh.morphTargetDictionary?.[name];
+          if (index !== undefined) mesh.morphTargetInfluences[index] = weight;
+        });
+    }
+    const chosen = new Set(definition.choices.flatMap((c) => c.options.flatMap((o) => o.nodes ?? [])));
+    for (const { id, nodes: names, instead = [] } of definition.toggles) {
+      const off = hidden.includes(id);
+      // 選択肢で切り替えるメッシュは、選択の結果を残して、外したときだけ隠す
+      for (const name of names) if (off || !chosen.has(name)) show(name, !off);
+      for (const name of instead) show(name, off);
+    }
+  }
+
+  // 材質を、このアバターだけが使う複製に置き換える
+  function ownMaterials(name) {
+    const copies = new Map();
+    const own = (material) => {
+      if (layerName(material) !== name) return material;
+      if (!copies.has(material)) copies.set(material, material.clone());
+      return copies.get(material);
+    };
+    root.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
+    });
+    owned.push(...copies.values());
+  }
+
+  function collectTargets(name) {
+    if (shared) ownMaterials(name);
+    const materials = new Set();
+    root.traverse((mesh) => {
+      for (const material of materialsOf(mesh)) if (layerName(material) === name) materials.add(material);
+    });
+    const targets = [];
+    for (const material of materials)
+      for (const key of TEXTURE_KEYS)
+        if (material[key]?.isTexture) targets.push({ material, key, original: material[key] });
+    return targets;
+  }
+
+  function restoreLayer(layer) {
+    for (const { material, key, original } of layer.targets) material[key] = original;
+    layer.texture?.dispose();
+    layer.texture = null;
+    layer.data = null;
+    layer.colors = {};
+  }
+
+  async function paintLayer(name, source, colors) {
+    let layer = painted.get(name);
+    const before = layer?.colors ?? {};
+    if (source.zones.every((zone) => colors[zone] === before[zone])) return;
+    if (!layer) {
+      layer = { colors: {}, data: null, texture: null, targets: collectTargets(name) };
+      painted.set(name, layer);
+    }
+    const original = layer.targets[0]?.original;
+    if (!original) return;
+    if (source.zones.every((zone) => !colors[zone])) {
+      restoreLayer(layer);
+      return;
+    }
+    const { width, height, mask, pixels } = await cachedPixels(source, original);
+    if (disposed) return;
+    const fresh = !layer.texture;
+    if (fresh) {
+      layer.data = new ImageData(new Uint8ClampedArray(pixels), width, height);
+      // clone は画像の入れ物を元のテクスチャと共有するため、分ける
+      layer.texture = original.clone();
+      layer.texture.source = new THREE.Source(layer.data);
+    }
+    const base = [[0, 0, 0], ...standard];
+    const target = [[0, 0, 0], ...definition.zones.map(({ id }, i) => (colors[id] ? rgb(colors[id]) : standard[i]))];
+    const changed = [false, ...definition.zones.map(({ id }) => colors[id] !== layer.colors[id])];
+    recolorPixels(layer.data.data, pixels, mask, base, target, changed);
+    layer.texture.needsUpdate = true;
+    layer.colors = { ...colors };
+    if (fresh) for (const { material, key } of layer.targets) material[key] = layer.texture;
+  }
+
+  async function paint() {
+    while (!disposed && shown !== value) {
+      const next = value;
+      for (const [name, source] of definition.layers) {
+        if (disposed) return;
+        await paintLayer(name, source, next.colors);
+      }
+      shown = next;
+    }
+  }
+
+  applyShape(value);
+  return {
+    get value() {
+      return value;
+    },
+    // 形はすぐに、色は塗り直しが終わりしだい反映する。塗り直しの間に変わった設定は、最後のものだけを反映する
+    set(next) {
+      value = cleanCustomValue(definition, next);
+      applyShape(value);
+      running ??= paint()
+        .catch((error) => {
+          shown = value;
+          console.warn('アバターの色を変更できませんでした', error);
+        })
+        .finally(() => {
+          running = null;
+        });
+      return running;
+    },
+    dispose() {
+      disposed = true;
+      for (const layer of painted.values()) restoreLayer(layer);
+      for (const material of owned) material.dispose();
+    }
+  };
+}

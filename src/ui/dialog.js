@@ -14,6 +14,7 @@ export function createDialog({ t = (key) => key, hooks, parent = document.body }
   const closeButton = el('button', 'btn', { type: 'button', textContent: t('metaroom.dialog.close') });
   let kind = '';
   let closeListeners = [];
+  let onDrag = null;
 
   // 閉じた後の状態に戻す。close イベントは後から届くため、closeDialog からも呼ぶ。
   // 閉じてすぐ別のダイアログを開いたときは、前のダイアログの close イベントを無視する
@@ -41,11 +42,18 @@ export function createDialog({ t = (key) => key, hooks, parent = document.body }
     );
   };
   let pressedOutside = false;
+  let last = null;
   dialog.addEventListener('pointerdown', (e) => {
     pressedOutside = outside(e);
+    last = e;
+  });
+  dialog.addEventListener('pointermove', (e) => {
+    if (!onDrag || !pressedOutside || !e.buttons) return;
+    onDrag(e.clientX - last.clientX, e.clientY - last.clientY);
+    last = e;
   });
   dialog.addEventListener('click', (e) => {
-    if (pressedOutside && outside(e)) closeDialog();
+    if (pressedOutside && !onDrag && outside(e)) closeDialog();
     pressedOutside = false;
   });
   dialog.append(title, content, actions);
@@ -55,9 +63,11 @@ export function createDialog({ t = (key) => key, hooks, parent = document.body }
   const isDialogOpen = (which) => dialog.open && (which === undefined || kind === which);
 
   // confirm を渡すと「キャンセル」と並べて置く。開けなかったときは false を返す
-  function openDialog(which, heading, body, confirm) {
+  // onDrag(dx, dy) を渡すと、背景を押しても閉じず、背景のドラッグを知らせる
+  function openDialog(which, heading, body, confirm, { onDrag: drag = null } = {}) {
     if (dialog.open || (hooks && !hooks.check('dialog:open', which))) return false;
     kind = which;
+    onDrag = drag;
     dialog.dataset.kind = which;
     closeButton.textContent = t(confirm ? 'metaroom.dialog.cancel' : 'metaroom.dialog.close');
     actions.replaceChildren(closeButton, ...(confirm ? [confirm] : []));

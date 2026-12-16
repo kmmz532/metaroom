@@ -185,6 +185,8 @@ setup(context) {
 | `plugin:unload` | 通知 | プラグインの `id` |
 | `registry:<type>` | 通知 | `{ action, id, value }` |
 | `avatar:change` | 通知 | アバター |
+| `avatar:custom` | 書き換え | カスタマイズの設定（`null`）と標準アバターの `id`。標準アバターを表示するときに反映する設定を返す |
+| `avatar:customize` | 通知 | 標準アバターの `id` とカスタマイズの設定。設定が変わったとき |
 | `chat:send` | 通知 | 送信する文字列 |
 | `chat:receive` | 書き換え | `{ name, text }`。`null` を返すと表示しない |
 | `player:speed` | 書き換え | 移動速度 |
@@ -280,6 +282,19 @@ setup(context) {
 
 `world-link` は、ほかのサーバー（別の URL の metaroom）へ移る出入口を扱う。`links` の各要素は `{ id, url, spawn, area, anchor, reach, name, verb, auto, confirm }` とする。出入口に近づいて操作するか、`auto: true` なら入っただけで移る。移る前に確認のダイアログを出す（`confirm: false` で出さない）。移る先の URL には、着く場所 `metaroom-spawn` と出発したページ `metaroom-from` を追加する。着いた側では `arrive({ spawn, from })` を最初の更新の前に呼び、URL からこれらの値を削除する。`area` を指定した出入口は、そのエリアにいる間だけ使用できる（今いるエリアは `currentArea()`、省略時は portal プラグインのエリア）。戻り値の API は `add(link)`（取り消す関数を返す）・`list()`・`use(id)`・`arrival()` とする。
 
+## avatar-customize プラグイン
+
+`avatar-customize` は、アクションメニューの「アバター」に「カスタマイズ」を加え、標準アバターの色・着せ替え・部位の表示を変更する画面を開く。`player` に `createPlayer` の戻り値を渡す。設定は標準アバターの `id` ごとに `storageKey`（既定 `avatar-custom`）へ保存し、マルチプレイの参加者の画面にも反映する。戻り値の API は `open()` とする。
+
+対応するモデルは、GLB の `extras.customize` に次の定義を持つ。定義のないモデルでは項目を表示しない。`label` は省略でき、省略すると `id` に応じた文言を表示する。
+
+| 項目 | 内容 |
+|---|---|
+| `zones` | 色を変えられる部分 `{ id, color, label }` の配列。`color` は標準の色（`#rrggbb`） |
+| `masks` | 材質の名前ごとの塗り分け `{ view, zones }`。`view` は PNG 画像の bufferView の番号、`zones` は含まれる部分の `id`。画素の R は部分の番号（1 から。0 は対象外）、G は混ざる部分の番号、B は混ざる割合 |
+| `choices` | 1つを選ぶ項目 `{ id, value, label, options }` の配列。`value` は標準の選択肢、`options` の要素は `{ id, label, nodes, morphs }` とし、選ばれた選択肢の `nodes` だけを表示して `morphs`（名前と重み）を適用する |
+| `toggles` | 外せる部位 `{ id, nodes, instead, label }` の配列。`instead` は、外したときに代わりに表示するメッシュとする（省略可）。メニューの「パーツ表示」にも表示する |
+
 ## gamepad・vr プラグイン
 
 `gamepad` はゲームコントローラー、`vr` は WebXR の VR に対応する。どちらもボタンを押すと、`command` レジストリに登録した同じ名前の操作を呼ぶ（`jump`・`menu`・`crouch` などは createMetaroom と createPlayer が登録する）。
@@ -317,7 +332,7 @@ setup(context) {
 | `settings` | `false` のとき、設定画面に「表示」「アバター」を加えない |
 | `input` | `false` のとき、キー・Esc・右クリック・タッチのボタン（`btn-touch-jump`・`btn-touch-sit`・`btn-touch-prone`・`btn-touch-crouch`）・照準を扱わない。`{ crosshair: false, touchButtons: { id: 要素の ID } }` で変えられる（要素の ID に `null` を渡すとそのボタンを扱わない）。`viewButton`（既定 `btn-view`）の要素は、押すと視点を切り替え、今の視点を表示する。`photoButton`（既定 `btn-photo`）の要素は、押すと写真モードを切り替える。2本指のピンチでズームし、クリックで腕を振る |
 | `interaction` | `false` のとき、近くの操作を扱わない。既定では、登録先 `interactable` から届く距離（`reach`。既定 1.5 m。座っている間は `seatedReach`）の操作を選んで `button`（既定 `btn-action`）に案内し、操作 `interact` で実行する。座っている間は `seatedOk` の操作だけを選び、`standButton`（既定 `btn-sit-sub`）に「立つ」を出す。`seats` の椅子に座る操作も登録する（`seats: false` で登録しない） |
-| `menu` | `false` のとき、アクションメニューに標準の項目を加えない。標準の項目は「表情」「エモート」「速度」「視点」「アバター」「ツール」（グループ `tools`。「座る」を含む）とする。「アバター」では、標準アバター（`avatar.defaultModels` に指定したモデル `{ id, name, url, height }` の配列。`name` は省略できる）、レガシーアバター（箱を組み合わせたもの）、ファイルの読み込みと、パーツの表示を選ぶ |
+| `menu` | `false` のとき、アクションメニューに標準の項目を加えない。標準の項目は「表情」「エモート」「速度」「視点」「アバター」「ツール」（グループ `tools`。「座る」を含む）とする。「アバター」では、標準アバター（`avatar.defaultModels` に指定したモデル `{ id, name, url, height }` の配列。`name` は省略できる）、レガシーアバター（箱を組み合わせたもの）、ファイルの読み込みと、パーツの表示を選ぶ。プラグインはグループ `avatar`・`tools` に項目を加えられる |
 | `avatar`・`movement`・`sitting`・`view`・`look`・`keyboard`・`photo`・`faceTracking` | 各部品のオプションの上書き |
 | `view` | 上記に加え、`hideAvatar()`（アバターを隠す間は `true`）・`override(dt)`（`true` を返すとカメラを置かない）・`showArms()`（`false` の間は1人称の腕を重ねない） |
 | `pose` | `footstep(run, side)`（足音）・`context()`（姿勢の計算に加える状態）・`apply(...)`（姿勢を当てる処理の置き換え）・`lookAt()`（首を向ける位置。`null` ならカメラの方） |

@@ -208,8 +208,10 @@ function renderArms(state, avatar, render, sides) {
       const originals = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       const faded = Array.isArray(material) ? material : [material];
       for (let i = 0; i < faded.length; i++) {
-        if (faded[i].map !== originals[i].map) {
-          faded[i].map = originals[i].map;
+        // 衣装の切り替えやカスタマイズで変わった絵を合わせる
+        for (const key of ['map', 'shadeMultiplyTexture']) {
+          if (faded[i][key] === originals[i][key]) continue;
+          faded[i][key] = originals[i][key];
           faded[i].needsUpdate = true;
         }
       }

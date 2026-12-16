@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as THREE from 'three';
+import {
+  cleanCustomValue,
+  createCustomizer,
+  readCustomValue,
+  recolorPixels
+} from '../src/avatar/avatar-customize.js';
+import { hexToHsv, hsvToHex } from '../src/plugins/avatar-customize/color-wheel.js';
+
+const definition = {
+  zones: [
+    { id: 'cap', color: '#4080c0' },
+    { id: 'coat', color: '#ffffff' }
+  ],
+  choices: [
+    {
+      id: 'legs',
+      value: 'long',
+      options: [
+        { id: 'long', nodes: ['Long Part'], morphs: { hem: 0 } },
+        { id: 'short', nodes: ['Short Part'], morphs: { hem: 1 } }
+      ]
+    }
+  ],
+  toggles: [
+    { id: 'pin', nodes: ['Pin'], instead: ['Under'] },
+    { id: 'lower', nodes: ['Long Part', 'Short Part'] }
+  ],
+  layers: new Map()
+};
+
+test('定義にない項目・標準と同じ値・不正な値を除く', () => {
+  const value = {
+    colors: { cap: '#FF0000', coat: '#ffffff', other: '#000000' },
+    choices: { legs: 'short', other: 'x' },
+    hidden: ['pin', 'other']
+  };
+  assert.deepEqual(cleanCustomValue(definition, value), {
+    colors: { cap: '#ff0000' },
+    choices: { legs: 'short' },
+    hidden: ['pin']
+  });
+  const standard = { colors: {}, choices: {}, hidden: [] };
+  assert.deepEqual(cleanCustomValue(definition, { colors: { cap: 'url(x)' }, choices: { legs: 1 } }), standard);
+  for (const broken of [null, 'a', [], { colors: 1 }, { hidden: 'pin' }]) {
+    assert.equal(readCustomValue(broken), null);
+    assert.deepEqual(cleanCustomValue(definition, broken), standard);
+  }
+  assert.equal(readCustomValue({ hidden: ['x'.repeat(3000)] }), null);
+});
+
+test('選択に合わせて、メッシュの表示とモーフを切り替える', () => {
+  const root = new THREE.Group();
+  const [long, short, pin, under, body] = ['Long_Part', 'Short_Part', 'Pin', 'Under', 'Body'].map((name) => {
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    mesh.name = name;
+    root.add(mesh);
+    return mesh;
+  });
+  body.morphTargetDictionary = { hem: 0 };
+  body.morphTargetInfluences = [0];
+  const customizer = createCustomizer(definition, root);
+  assert.deepEqual([long.visible, short.visible, pin.visible, under.visible], [true, false, true, false]);
+  customizer.set({ choices: { legs: 'short' }, hidden: ['pin'] });
+  assert.deepEqual([long.visible, short.visible, pin.visible, under.visible], [false, true, false, true]);
+  assert.equal(body.morphTargetInfluences[0], 1);
+  customizer.set({ choices: { legs: 'short' }, hidden: ['lower'] });
+  assert.deepEqual([long.visible, short.visible], [false, false]);
+});
+
+test('標準の色では元の画素を保ち、変えた部分だけを陰影を残して塗り直す', () => {
+  // 標準の色・その半分の明るさ・対象外・別の部分
+  const pixels = Uint8ClampedArray.from([64, 128, 192, 255, 32, 64, 96, 255, 9, 9, 9, 255, 255, 255, 255, 255]);
+  const mask = Uint8ClampedArray.from([1, 0, 0, 255, 1, 0, 0, 255, 0, 0, 0, 255, 2, 0, 0, 255]);
+  const base = [[0, 0, 0], [64, 128, 192], [255, 255, 255]];
+  const same = new Uint8ClampedArray(pixels);
+  recolorPixels(same, pixels, mask, base, base, [false, true, true]);
+  assert.deepEqual(same, pixels);
+  const output = new Uint8ClampedArray(pixels);
+  recolorPixels(output, pixels, mask, base, [[0, 0, 0], [200, 100, 0], [0, 0, 0]], [false, true, false]);
+  assert.deepEqual([...output.slice(0, 3)], [200, 100, 0]);
+  assert.deepEqual([...output.slice(4, 7)], [100, 50, 0]);
+  assert.deepEqual([...output.slice(8)], [...pixels.slice(8)]);
+});
+
+test('色環の色は、カラーコードと相互に変換できる', () => {
+  for (const hex of ['#000000', '#ffffff', '#ff0000', '#3c9a5f', '#276fd8', '#fabec4'])
+    assert.equal(hsvToHex(hexToHsv(hex)), hex);
+});

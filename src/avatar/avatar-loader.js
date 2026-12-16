@@ -1,11 +1,12 @@
 // アバターの読み込み（VRM / GLB / FBX / MMD / ZIP / UnityPackage）と、表示中のアバターの状態。
 // 画面の部品（ボタンなど）は持たず、状態が変わると onChange で知らせる。
 //
-//   createAvatarLoader({ scene, camera, renderer, parent, t, showToast, debugLog, debug, session, fflate, defaultModels, choiceKey, onChange })
+//   createAvatarLoader({ scene, camera, renderer, parent, t, showToast, debugLog, debug, session, fflate, defaultModels, choiceKey, customValue, onCustomize, onChange })
 //     parent: アバターを入れる Object3D（プレイヤー）
 //     session: { dbName, cookieName } を渡すと、読み込んだアバターを保管し、restore() で復元できる
 //     defaultModels: 標準アバターに使うモデル [{ id, name, url, height }]（name は省略可）。先頭を初期値とする。読み込むまでと失敗したときは、箱を組み合わせたアバター（レガシーアバター）を表示する
 //     choiceKey: 選んだ標準アバター（モデルの id。レガシーアバターは 'legacy'）を保存するキー（prefs.js）
+//     customValue(id)・onCustomize(id, value): 標準のモデルを表示するときのカスタマイズの設定を返す・設定が変わったときに呼ぶ
 //     onChange(state): 表示するアバターが変わったとき。state は { name, isDefault, hasClothVariants }
 //
 // 戻り値の root・vrm・bones などは、表示中のアバターの状態を返すゲッター
@@ -43,6 +44,7 @@ import { hideInactiveObjects, readUnityModelSettings } from '@metaroom/avatar/av
 import { loadPref, savePref } from '../prefs.js';
 import { createLoadingPanel, createStopwatch, nextFrame } from '../ui/loading-panel.js';
 import { bindFileInputs } from '../ui/file-drop.js';
+import { createCustomizer, readCustomization } from './avatar-customize.js';
 import { createAvatarSession } from './avatar-session.js';
 import { createDefaultAvatars, fitAvatar } from './default-avatars.js';
 
@@ -129,6 +131,8 @@ export function createAvatarLoader({
   fflate,
   defaultModels = [],
   choiceKey = 'default-avatar',
+  customValue = () => null,
+  onCustomize = () => {},
   onChange = () => {}
 }) {
   avatarContext.debugLog = debugLog;
@@ -141,6 +145,7 @@ export function createAvatarLoader({
     browOverlays: [],
     height: AVATAR_HEIGHT,
     defaultParts: null,
+    customizer: null,
     name: ''
   };
   let parts = [];
@@ -173,6 +178,22 @@ export function createAvatarLoader({
   // 表示中のアバター: custom（読み込んだもの）・legacy・標準のモデルの id
   const choice = () => (sources.has(state.root) && state.root !== defaultRoot ? 'custom' : selected);
   const sources = new WeakMap();
+  let customDefinition = null;
+  // 表示中の標準のモデルが対応していなければ null
+  const currentCustomization = () => (customDefinition && state.root === defaultRoot ? customization : null);
+  const customization = {
+    get definition() {
+      return customDefinition;
+    },
+    get value() {
+      return state.customizer.value;
+    },
+    set(value) {
+      const done = state.customizer.set(value);
+      onCustomize(selected, state.customizer.value);
+      return done;
+    }
+  };
 
   const textures = createAvatarTextures({
     anisotropy: () => renderer.capabilities.getMaxAnisotropy(),
@@ -210,6 +231,9 @@ export function createAvatarLoader({
 
   function clear() {
     collectExpressions(null, null);
+    state.customizer?.dispose();
+    state.customizer = null;
+    customDefinition = null;
     if (state.vrm) {
       VRMUtils.deepDispose(state.vrm.scene);
       state.vrm = null;
@@ -258,7 +282,7 @@ export function createAvatarLoader({
   async function mount(
     model,
     fileName,
-    { imageEntries = [], vrm = null, unityMaterials, meshMaterials, texturesSettled }
+    { imageEntries = [], vrm = null, unityMaterials, meshMaterials, texturesSettled, definition = null }
   ) {
     const sw = stopwatch('表示の準備');
     loadingUI.set('setup', 0, fileName);
@@ -281,7 +305,7 @@ export function createAvatarLoader({
     const wrapper = new THREE.Group();
     wrapper.add(model);
     try {
-      await show(wrapper, model, fileName, { imageEntries, vrm, unityMaterials, meshMaterials, sw });
+      await show(wrapper, model, fileName, { imageEntries, vrm, unityMaterials, meshMaterials, definition, sw });
     } catch (error) {
       // 前のアバターは片付けているため、標準アバターを表示する
       parent.remove(wrapper);
@@ -297,7 +321,8 @@ export function createAvatarLoader({
   }
 
   // 読み込んだモデル（wrapper の子の model）の材質・ボーン・大きさを整えて表示する
-  async function show(wrapper, model, fileName, { imageEntries, vrm, unityMaterials, meshMaterials, sw }) {
+  async function show(wrapper, model, fileName, options) {
+    const { imageEntries, vrm, unityMaterials, meshMaterials, definition, sw } = options;
     const browQueue = prepareAvatarMeshes(model, {
       imageEntries,
       vrmInstance: vrm,
@@ -313,6 +338,12 @@ export function createAvatarLoader({
     for (const { source, overlay } of browQueue) source.parent.add(overlay);
     state.browOverlays = browQueue.map((q) => q.overlay);
     debugLog('browOverlay', { meshes: state.browOverlays.map((o) => o.name) });
+    if (definition) {
+      // カスタマイズの設定は、標準のモデルだけに反映する。読み込んだファイルでは標準の見た目にする
+      state.customizer = createCustomizer(definition, model);
+      customDefinition = definition;
+      if (loadingDefault) await state.customizer.set(customValue(selected));
+    }
     // VRM でない場合は自然な A ポーズを適用する
     state.bones = setupNaturalPoseAndBones(model, vrm);
     const height = (loadingDefault && defaultModel()?.height) || AVATAR_HEIGHT;
@@ -332,7 +363,7 @@ export function createAvatarLoader({
     state.root = wrapper;
     parent.add(wrapper);
     collectExpressions(wrapper, vrm, fileName);
-    parts = collectAvatarParts(model, pendingPartSettings);
+    parts = definition && loadingDefault ? [] : collectAvatarParts(model, pendingPartSettings);
     pendingPartSettings = null;
     state.height = height;
     state.name = loadingDefault ? defaultName() : fileName;
@@ -450,7 +481,11 @@ export function createAvatarLoader({
         }
         const vrm = gltf.userData.vrm || null;
         if (vrm) VRMUtils.rotateVRM0(vrm);
-        await mount(vrm ? vrm.scene : gltf.scene, target.name, { ...common, vrm });
+        await mount(vrm ? vrm.scene : gltf.scene, target.name, {
+          ...common,
+          vrm,
+          definition: readCustomization(gltf.parser)
+        });
       } else if (ext === 'fbx') {
         // FBX と MMD の読み込み処理は大きいため、使うときだけ取得する。FBXLoader はシェイプキーの生成を省ける改変版
         const { FBXLoader } = await import('@metaroom/avatar/vendor/FBXLoader.js');
@@ -619,7 +654,25 @@ export function createAvatarLoader({
     showToast(t('metaroom.avatar.clothChanged', { names: [...names].join(', ') }));
   }
 
+  // カスタマイズに対応した標準のモデルでは、定義の部位をパーツとする
+  function availableParts() {
+    const custom = currentCustomization();
+    if (!custom) return parts.map(({ target, label }, index) => ({ index, label, visible: target.visible }));
+    return custom.definition.toggles.map(({ id, label }, index) => ({
+      index,
+      label: label ?? t(`metaroom.avatar.part.${id}`),
+      visible: !custom.value.hidden.includes(id)
+    }));
+  }
+
   function togglePart(index) {
+    const custom = currentCustomization();
+    if (custom) {
+      const { hidden } = custom.value;
+      const id = custom.definition.toggles[index]?.id;
+      custom.set({ ...custom.value, hidden: hidden.includes(id) ? hidden.filter((h) => h !== id) : [...hidden, id] });
+      return;
+    }
     const part = parts[index];
     if (!part) return;
     part.target.visible = !part.target.visible;
@@ -680,6 +733,10 @@ export function createAvatarLoader({
     get modelId() {
       return state.root && state.root === defaultRoot ? selected : null;
     },
+    // 表示中の標準のモデルのカスタマイズ { definition, value, set(value) }。対応していないアバターでは null
+    get customization() {
+      return currentCustomization();
+    },
     // マルチプレイで、ほかの参加者が使用している標準のモデルを用意する
     defaultAvatars,
     isLoading: () => loading,
@@ -695,7 +752,7 @@ export function createAvatarLoader({
     // マルチプレイの共有で、パーツの表示状態や衣装の切り替え候補を送るために使用する
     partTargets: () => parts.map((part) => part.target),
     hiddenParts: () => parts.flatMap((part, index) => (part.target.visible ? [] : [index])),
-    availableParts: () => parts.map(({ target, label }, index) => ({ index, label, visible: target.visible })),
+    availableParts,
     clothVariantTargets: () =>
       clothTargets.map((c) => ({ mat: c.mat, variants: c.variants.map((v) => v.dataUrl), index: c.index })),
     clothVariantIndices: () => clothTargets.map((c) => c.index),
