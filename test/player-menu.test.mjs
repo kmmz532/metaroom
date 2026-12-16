@@ -17,6 +17,7 @@ test('アバターのメニューで、標準・レガシー・読み込みを�
   const avatar = {
     choice: 'a',
     defaultIds: ['a', 'b'],
+    defaultName: (id) => `名前${id}`,
     availableParts: () => [],
     reset: (id) => calls.push(id),
     pickFiles: () => calls.push('load')
@@ -27,8 +28,8 @@ test('アバターのメニューで、標準・レガシー・読み込みを�
   assert.deepEqual(
     choices.map((c) => [c.label, c.active]),
     [
-      ['avatarDefaulta', true],
-      ['avatarDefaultb', false],
+      ['名前a', true],
+      ['名前b', false],
       ['avatarLegacy', false],
       ['avatarLoad', false]
     ]
@@ -41,12 +42,13 @@ test('標準のモデルがないときはレガシーを分けず、パーツ�
   const avatar = {
     choice: 'custom',
     defaultIds: [],
+    defaultName: () => '標準',
     availableParts: () => [{ index: 0, label: '帽子', visible: true }]
   };
   const [select, parts] = avatarMenu(avatar);
   assert.deepEqual(
     select.children().map((c) => c.label),
-    ['avatarDefault', 'avatarLoad']
+    ['標準', 'avatarLoad']
   );
   assert.equal(parts.children()[0].label, '帽子');
 });

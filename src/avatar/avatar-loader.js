@@ -4,7 +4,7 @@
 //   createAvatarLoader({ scene, camera, renderer, parent, t, showToast, debugLog, debug, session, fflate, defaultModels, choiceKey, onChange })
 //     parent: アバターを入れる Object3D（プレイヤー）
 //     session: { dbName, cookieName } を渡すと、読み込んだアバターを保管し、restore() で復元できる
-//     defaultModels: 標準アバターに使うモデル [{ id, url, height }]。先頭を初期値とする。読み込むまでと失敗したときは、箱を組み合わせたアバター（レガシーアバター）を表示する
+//     defaultModels: 標準アバターに使うモデル [{ id, name, url, height }]（name は省略可）。先頭を初期値とする。読み込むまでと失敗したときは、箱を組み合わせたアバター（レガシーアバター）を表示する
 //     choiceKey: 選んだ標準アバター（モデルの id。レガシーアバターは 'legacy'）を保存するキー（prefs.js）
 //     onChange(state): 表示するアバターが変わったとき。state は { name, isDefault, hasClothVariants }
 //
@@ -167,7 +167,9 @@ export function createAvatarLoader({
   const defaultName = () =>
     defaultModels.length > 0 && !defaultModel()
       ? t('metaroom.avatar.legacy')
-      : t('metaroom.avatar.default', { id: defaultModels.length > 1 ? selected : '' }).trim();
+      : (defaultModel()?.name ?? modelLabel(selected));
+  // 名前のない標準のモデルは、id で区別する
+  const modelLabel = (id) => t('metaroom.avatar.default', { id: defaultModels.length > 1 ? id : '' }).trim();
   // 表示中のアバター: custom（読み込んだもの）・legacy・標準のモデルの id
   const choice = () => (sources.has(state.root) && state.root !== defaultRoot ? 'custom' : selected);
   const sources = new WeakMap();
@@ -673,6 +675,7 @@ export function createAvatarLoader({
       return choice();
     },
     defaultIds: defaultModels.map((m) => m.id),
+    defaultName: (id) => defaultModels.find((m) => m.id === id)?.name ?? modelLabel(id),
     // 表示中の標準のモデルの id（読み込んだアバターとレガシーアバターでは null）
     get modelId() {
       return state.root && state.root === defaultRoot ? selected : null;

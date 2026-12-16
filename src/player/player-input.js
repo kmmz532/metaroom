@@ -7,7 +7,7 @@ import { createPinchZoom } from '../input/touch.js';
 const MENU_COMMANDS = ['menu', 'sit', 'crouch', 'jump', 'prone'];
 
 export function bindPlayerInput(
-  { app, renderer, keyboard, look, view, photo, sitting },
+  { app, renderer, keyboard, look, view, photo, sitting, movement },
   { touchButtons = {}, viewButton = 'btn-view', photoButton = 'btn-photo' } = {}
 ) {
   const { t, host, hooks, dialog, controls } = app;
@@ -89,9 +89,21 @@ export function bindPlayerInput(
     if (elementId)
       document.getElementById(elementId)?.addEventListener('click', () => (press[id] ? press[id]() : runCommand(id)));
 
+  // 今できない操作のボタンを薄く表示する（aria-disabled）。押すと、できない理由を表示する
+  const proneButton = document.getElementById('btn-touch-prone');
+  let checkedAt = 0;
+
   let shownViewMode = null;
   return {
     isPinching: () => pinch.isPinching(),
+    // 横になれるかを、タッチ用のボタンに表示する（毎フレーム呼ぶ。周りの当たり判定を調べるため、間隔を空けて確かめる）
+    updateTouchButtons() {
+      const now = performance.now();
+      if (!proneButton || !document.body.classList.contains('touch-ui') || now - checkedAt < 200) return;
+      checkedAt = now;
+      const disabled = String(!movement.canToggleProne());
+      if (proneButton.getAttribute('aria-disabled') !== disabled) proneButton.setAttribute('aria-disabled', disabled);
+    },
     // 視点のボタンに、今の視点を表示する（毎フレーム呼ぶ）
     updateViewButton() {
       if (!viewButtonElement || shownViewMode === view.state.mode) return;

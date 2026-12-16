@@ -108,10 +108,7 @@ export function registerPlayerMenu({
           children: () => [
             // 標準のモデルがないときは、箱を組み合わせたアバターだけを出す
             ...(avatar.defaultIds.length > 0 ? [...avatar.defaultIds, 'legacy'] : ['legacy']).map((id) => ({
-              label:
-                id === 'legacy' && avatar.defaultIds.length > 0
-                  ? label('avatarLegacy')
-                  : t('metaroom.player.menu.avatarDefault', { id: avatar.defaultIds.length > 1 ? id : '' }).trim(),
+              label: id === 'legacy' && avatar.defaultIds.length > 0 ? label('avatarLegacy') : avatar.defaultName(id),
               icon: id === 'legacy' ? 'cube' : 'user',
               active: avatar.choice === id,
               run: () => avatar.choice !== id && avatar.reset(id)

@@ -349,7 +349,7 @@ export function createPlayer(
       sprintHeld: () =>
         keyboard.state.sprintHeld || keyboard.bindingHeld('sprint') || hooks.applyFilters('input:sprint', false),
       setSprintHeld: (on) => (keyboard.state.sprintHeld = on),
-      sneakHeld: () => keyboard.bindingHeld('sneak'),
+      sneakHeld: () => !movesCamera() && keyboard.bindingHeld('sneak'),
       showCrouch: showCrouchButton,
       showProne: (active) => showProneButton(active, t),
       ...movementInput
@@ -423,6 +423,10 @@ export function createPlayer(
     ...faceTrackingOptions
   });
 
+  // 写真モードで、移動・上下のキーがカメラを動かすか（キー photoAvatar を押している間は本人を動かす）
+  const movesCamera = () => photo.state.active && !photo.state.movesAvatar && !keyboard.bindingHeld('photoAvatar');
+  hooks.filter('input:command', (ok, id) => ok && !(id === 'jump' && movesCamera()));
+
   // ---- 操作（command） ----
   const COMMANDS = {
     jump: () => movement.startJump(),
@@ -457,7 +461,7 @@ export function createPlayer(
   const playerInput =
     inputOptions === false
       ? null
-      : bindPlayerInput({ app, renderer, keyboard, look, view, photo, sitting }, inputOptions);
+      : bindPlayerInput({ app, renderer, keyboard, look, view, photo, sitting, movement }, inputOptions);
 
   // ---- 近くの操作（調べる・座るなど） ----
   const interaction =
@@ -582,6 +586,7 @@ export function createPlayer(
   function updateCamera(dt) {
     cameraDt = dt;
     playerInput?.updateViewButton();
+    playerInput?.updateTouchButtons();
     if (avatar.root) avatar.root.visible = !firstPerson() && !viewOptions.hideAvatar?.() && hooks.check('view:avatar');
     const crouchDrop = avatar.root ? Math.min(0, avatar.root.position.y - floorLift) : 0;
     const prone = THREE.MathUtils.smoothstep(movement.state.proneBlend, 0, 1);
@@ -593,7 +598,7 @@ export function createPlayer(
       // photo.maxHeight: カメラを上げられる高さ（m）。省略すると天井の 0.2 m 下
       const top = photoOptions.maxHeight ?? (Number.isFinite(ceiling) ? ceiling - 0.2 : base + 2);
       photo.lift(
-        Number(keyboard.bindingHeld('jump')) - Number(keyboard.bindingHeld('sneak')),
+        movesCamera() ? Number(keyboard.bindingHeld('jump')) - Number(keyboard.bindingHeld('sneak')) : 0,
         dt,
         0.15 - base,
         top - base
@@ -643,9 +648,7 @@ export function createPlayer(
     // フック player:height（判定）が false の間は、しゃがみ・ジャンプで高さを変えない（ドアをくぐる間など）
     movement.updateCrouchJump(dt, !hooks.check('player:height'));
     let moving = false;
-    // 写真モードでは、移動キーでカメラを動かす（キー photoAvatar を押している間は本人を動かす）
-    if (photo.state.active && !photo.state.movesAvatar && !keyboard.bindingHeld('photoAvatar'))
-      photo.move(move.forward, move.right, dt);
+    if (movesCamera()) photo.move(move.forward, move.right, dt);
     else moving = movement.updatePlayerMovement(dt, move);
     const walkingToSeat = sitting.update(dt, moving);
     return sitState.active ? walkingToSeat : moving && !movement.jump.active;

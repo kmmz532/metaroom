@@ -100,6 +100,15 @@ export function createMovement(ctx) {
     input.showProne(false);
   }
 
+  // 横になる・起きる操作が、今できるか
+  const canToggleProne = () =>
+    prone ||
+    (ctx.canLieDown() &&
+      !sitState.active &&
+      !jump.active &&
+      player.position.y === 0 &&
+      hasProneSpace(player.position, player.rotation.y));
+
   function toggleProne() {
     if (prone) {
       leaveProne();
@@ -286,6 +295,7 @@ export function createMovement(ctx) {
     resolveCollisions,
     isProne,
     leaveProne,
+    canToggleProne,
     toggleProne,
     toggleDeepCrouch,
     startJump,
