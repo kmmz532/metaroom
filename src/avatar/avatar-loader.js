@@ -189,7 +189,7 @@ export function createAvatarLoader({
   const notify = () =>
     onChange({
       name: state.name,
-      isDefault: kind() === 'default',
+      isDefault: choice() !== 'custom',
       hasClothVariants: !state.vrm && clothTargets.length > 0
     });
 
