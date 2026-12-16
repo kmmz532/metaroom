@@ -40,7 +40,7 @@ export default function worldLink({
       // portal プラグインもなければ、エリアを問わず使う
       const portalArea = () => context.plugin('portal', { optional: true })?.area();
       const area = () => (currentArea ? currentArea() : portalArea());
-      const point = { x: 0, z: 0 };
+      const point = player.position.clone();
       const anchorOf = (link) => (link.anchor.getWorldPosition ? link.anchor.getWorldPosition(point) : link.anchor);
       const distanceTo = (link) => {
         const p = anchorOf(link);
@@ -116,7 +116,7 @@ export default function worldLink({
           const near = links.find((link) => !link.auto && inReach(link));
           if (!near) return null;
           return {
-            target: anchorOf(near),
+            target: near.anchor,
             verb: call(near.verb) ?? t('worldLink.verb'),
             name: call(near.name) ?? near.url,
             run: () => use(near.id)
