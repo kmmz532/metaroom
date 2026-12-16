@@ -1,0 +1,117 @@
+// プレイヤーの入力の登録。キー・Esc・右クリック・ピンチ・画面のボタンを、操作（command）や視点につなぐ。
+// createPlayer が、部品を作り終えた後に1度だけ呼ぶ
+import { matchesBinding } from '../input/key-bindings.js';
+import { createPinchZoom } from '../input/touch.js';
+
+// メニューを開いている間と写真モードの間に使える操作
+const MENU_COMMANDS = ['menu', 'sit', 'crouch', 'jump', 'prone'];
+
+export function bindPlayerInput(
+  { app, renderer, keyboard, look, view, photo, sitting },
+  { touchButtons = {}, viewButton = 'btn-view', photoButton = 'btn-photo' } = {}
+) {
+  const { t, host, hooks, dialog, controls } = app;
+  const { bindings } = controls;
+  function runCommand(id) {
+    const command = host.registries.has('command') ? host.registries.of('command').get(id) : null;
+    (typeof command === 'function' ? command : command?.run)?.();
+  }
+
+  // 写真モードのボタン
+  if (photoButton) document.getElementById(photoButton)?.addEventListener('click', () => photo.toggle());
+  // 視点のボタン。押すと視点を切り替え、今の視点を表示する（updateCamera で更新する）
+  const viewButtonElement = viewButton ? document.getElementById(viewButton) : null;
+  viewButtonElement?.addEventListener('click', () => view.cycle());
+  // Esc はフック escape（書き換え）で、手前に開いているものを1つだけ閉じる。閉じたら true を返す
+  hooks.filter('escape', (done) => done || (app.menu.state.open && (app.menu.back(), true)), { priority: 20 });
+  hooks.filter('escape', (done) => done || (photo.state.active && (photo.toggle(), true)), { priority: 50 });
+  // メニューを開いている間に使える操作。写真モードの間も、ほかの操作はそのまま使える。フック input:command（書き換え）で変えられる
+  hooks.filter('input:command', (ok, id) => {
+    // 画面を開いている間は部屋の操作をしない（Esc は閉じるために受け付ける）
+    if (!ok || app.modal.isOpen()) return false;
+    if (app.menu.state.open) return MENU_COMMANDS.includes(id);
+    return true;
+  });
+  // 写真モードで Alt を離したときに、ブラウザーのメニューへ移らないようにする
+  for (const type of ['keydown', 'keyup'])
+    addEventListener(type, (e) => {
+      if (e.key === 'Alt' && photo.state.active) e.preventDefault();
+    });
+  addEventListener('keydown', (e) => {
+    // プラグインはフック input:keydown（判定）でキーを先に受け取れる。false を返すとここでは扱わない
+    if (!hooks.check('input:keydown', e)) return;
+    // ダイアログを開いている間は、そのダイアログと同じ ID の操作のキーで閉じる（インベントリのキーなど）
+    if (dialog.isDialogOpen() && !e.repeat) {
+      const id = Object.keys(bindings).find(
+        (name) => matchesBinding(e.code, bindings[name]) && dialog.isDialogOpen(name)
+      );
+      if (id) {
+        e.preventDefault();
+        dialog.closeDialog();
+        return;
+      }
+    }
+    if (dialog.isDialogOpen() || e.repeat || keyboard.isTyping(e)) return;
+    if (e.code === 'Escape') {
+      look.hideCursor(false);
+      hooks.applyFilters('escape', false);
+      return;
+    }
+    if (look.prefersDrag && keyboard.isMovementKey(e.code) && !app.menu.state.open) look.hideCursor(true);
+    controls.dispatch(e, (id) => hooks.applyFilters('input:command', true, id));
+  });
+  // 部屋の上で右クリックすると、操作 interact を実行する。フック input:interact-click（判定）で止められる
+  const canvas = renderer.domElement;
+  // 2本指のピンチでズームする
+  const pinch = createPinchZoom(canvas, (factor) => view.zoom(factor), { onEnd: () => look.cancel() });
+  const isRoomClick = (e) => e.target === canvas || document.pointerLockElement === canvas;
+  addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.button !== 2 || app.menu.state.open || !isRoomClick(e) || !hooks.check('input:interact-click', e)) return;
+      e.preventDefault();
+      runCommand('interact');
+    },
+    true
+  );
+  addEventListener('contextmenu', (e) => isRoomClick(e) && e.preventDefault(), true);
+  // タッチ用のボタン。押すと同じ名前の操作を実行する
+  const buttons = {
+    jump: 'btn-touch-jump',
+    sit: 'btn-touch-sit',
+    prone: 'btn-touch-prone',
+    crouch: 'btn-touch-crouch',
+    ...touchButtons
+  };
+  // 座るボタンは、近くに椅子があればそこに座る（キーの sit は差し替えられるため、ここでは直接座る）
+  const press = { sit: () => sitting.toggle() };
+  for (const [id, elementId] of Object.entries(buttons))
+    if (elementId)
+      document.getElementById(elementId)?.addEventListener('click', () => (press[id] ? press[id]() : runCommand(id)));
+
+  let shownViewMode = null;
+  return {
+    isPinching: () => pinch.isPinching(),
+    // 視点のボタンに、今の視点を表示する（毎フレーム呼ぶ）
+    updateViewButton() {
+      if (!viewButtonElement || shownViewMode === view.state.mode) return;
+      shownViewMode = view.state.mode;
+      viewButtonElement.textContent = t('metaroom.player.viewButton', {
+        mode: t(`metaroom.player.view.${shownViewMode}`)
+      });
+    }
+  };
+}
+
+// タッチのボタンに、深くしゃがんでいるか・横になっているかを出す
+export function showCrouchButton(active) {
+  const button = document.getElementById('btn-touch-crouch');
+  if (button && button.getAttribute('aria-pressed') !== String(active))
+    button.setAttribute('aria-pressed', String(active));
+}
+export function showProneButton(active, t) {
+  const button = document.getElementById('btn-touch-prone');
+  if (!button) return;
+  button.setAttribute('aria-pressed', String(active));
+  button.textContent = t(active ? 'metaroom.player.touch.rise' : 'metaroom.player.touch.prone');
+}

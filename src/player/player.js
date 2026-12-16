@@ -9,14 +9,7 @@
 // 操作は command・keybind のレジストリに登録する（commands: false で登録しない）。
 // 設定画面には「表示」「アバター」の項目を加える（settings: false で加えない）。
 import * as THREE from 'three';
-import {
-  availableExpressions,
-  getActiveExpression,
-  setExpression,
-  setFaceTrackingWeights,
-  getAutoBlinkEnabled,
-  toggleAutoBlink
-} from '@metaroom/avatar/avatar-expression-state.js';
+import { setFaceTrackingWeights } from '@metaroom/avatar/avatar-expression-state.js';
 import { createAvatarLoader } from '../avatar/avatar-loader.js';
 import { updateBrowOverlays } from '../avatar/brow-overlay.js';
 import { createFaceTracking } from '../avatar/face-tracking.js';
@@ -37,14 +30,16 @@ import {
   startEmote
 } from '../avatar/pose.js';
 import { createKeyboardInput } from '../input/keyboard.js';
-import { keyLabel, matchesBinding } from '../input/key-bindings.js';
-import { createActions } from '../interaction/actions.js';
-import { keyCapIcon, mouseRightIcon, renderActionPrompt } from '../ui/action-prompt.js';
+import { matchesBinding } from '../input/key-bindings.js';
 import { createKeyboardLock, createLookInput, createTouchUi } from '../input/look.js';
-import { createJoystick, createPinchZoom } from '../input/touch.js';
+import { createJoystick } from '../input/touch.js';
 import { loadPref, savePref } from '../prefs.js';
 import { createMovement } from './movement.js';
 import { createPhotoMode } from './photo.js';
+import { bindPlayerInput, showCrouchButton, showProneButton } from './player-input.js';
+import { createPlayerInteraction } from './player-interaction.js';
+import { registerPlayerMenu } from './player-menu.js';
+import { registerPlayerSettings } from './player-settings.js';
 import { createAreas } from '../world/areas.js';
 import { createSitState, createSitting } from './sitting.js';
 import { VIEW, createViewCamera } from './view-camera.js';
@@ -68,27 +63,6 @@ const KEYBINDS = {
   photoAvatar: ['Alt', 'photoAvatar', 'view'],
   brow: ['KeyB', 'brow', 'view']
 };
-
-// アクションメニューのアイコン（Font Awesome の名前から fa- を除いたもの）
-const EXPRESSION_ICONS = {
-  joy: 'face-laugh-beam',
-  angry: 'face-angry',
-  sad: 'face-sad-tear',
-  surprised: 'face-surprise',
-  wink: 'face-grin-wink',
-  blink: 'face-tired',
-  jito: 'face-rolling-eyes'
-};
-const SPEED_ICONS = [
-  'person-walking',
-  'person-walking',
-  'person-walking-arrow-right',
-  'person-running',
-  'person-running'
-];
-// メニューを開いている間と写真モードの間に使える操作
-const MENU_COMMANDS = ['menu', 'sit', 'crouch', 'jump', 'prone'];
-const VIEW_ICONS = { [VIEW.FIRST]: 'eye', [VIEW.SECOND]: 'user', [VIEW.THIRD]: 'street-view' };
 
 export function createPlayer(
   app,
@@ -133,7 +107,7 @@ export function createPlayer(
     showArms = true
   } = {}
 ) {
-  const { t, scene, camera, renderer, host, hooks, showToast, dialog, controls } = app;
+  const { t, scene, camera, renderer, host, hooks, showToast, controls } = app;
   const pref = (key) => prefPrefix + key;
   const isBlocked = () => app.modal.isOpen() || blocked();
 
@@ -197,7 +171,7 @@ export function createPlayer(
   const look = createLookInput({
     canvas: renderer.domElement,
     rotate: rotateView,
-    isPinching: () => pinch?.isPinching() ?? false,
+    isPinching: () => playerInput?.isPinching() ?? false,
     // クリックすると腕を振る。フック player:swing（判定）で止められる
     onClick: () => {
       if (!isBlocked() && !movement.isProne() && hooks.check('player:swing')) startSwing();
@@ -367,8 +341,8 @@ export function createPlayer(
         keyboard.state.sprintHeld || keyboard.bindingHeld('sprint') || hooks.applyFilters('input:sprint', false),
       setSprintHeld: (on) => (keyboard.state.sprintHeld = on),
       sneakHeld: () => keyboard.bindingHeld('sneak'),
-      showCrouch,
-      showProne,
+      showCrouch: showCrouchButton,
+      showProne: (active) => showProneButton(active, t),
       ...movementInput
     },
     sitting: { state: sitState, standUp: () => sitting.standUp() },
@@ -471,353 +445,56 @@ export function createPlayer(
     const result = await keyboardLock.toggle(['KeyW', ...codes.filter((code) => !modifiers.includes(code))]);
     if (['locked', 'unsupported', 'failed'].includes(result)) showToast(t(`metaroom.player.fullscreen.${result}`));
   }
-  let pinch = null;
-  let viewButtonElement = null;
-  let shownViewMode = null;
-  if (inputOptions !== false) bindInput(inputOptions);
-  function bindInput({ touchButtons = {}, viewButton = 'btn-view', photoButton = 'btn-photo' } = {}) {
-    // 写真モードのボタン
-    if (photoButton) document.getElementById(photoButton)?.addEventListener('click', () => photo.toggle());
-    // 視点のボタン。押すと視点を切り替え、今の視点を表示する（updateCamera で更新する）
-    viewButtonElement = viewButton ? document.getElementById(viewButton) : null;
-    viewButtonElement?.addEventListener('click', () => view.cycle());
-    // Esc はフック escape（書き換え）で、手前に開いているものを1つだけ閉じる。閉じたら true を返す
-    hooks.filter('escape', (done) => done || (app.menu.state.open && (app.menu.back(), true)), { priority: 20 });
-    hooks.filter('escape', (done) => done || (photo.state.active && (photo.toggle(), true)), { priority: 50 });
-    // メニューを開いている間に使える操作。写真モードの間も、ほかの操作はそのまま使える。フック input:command（書き換え）で変えられる
-    hooks.filter('input:command', (ok, id) => {
-      // 画面を開いている間は部屋の操作をしない（Esc は閉じるために受け付ける）
-      if (!ok || app.modal.isOpen()) return false;
-      if (app.menu.state.open) return MENU_COMMANDS.includes(id);
-      return true;
-    });
-    // 写真モードで Alt を離したときに、ブラウザーのメニューへ移らないようにする
-    for (const type of ['keydown', 'keyup'])
-      addEventListener(type, (e) => {
-        if (e.key === 'Alt' && photo.state.active) e.preventDefault();
-      });
-    addEventListener('keydown', (e) => {
-      // プラグインはフック input:keydown（判定）でキーを先に受け取れる。false を返すとここでは扱わない
-      if (!hooks.check('input:keydown', e)) return;
-      // ダイアログを開いている間は、そのダイアログと同じ ID の操作のキーで閉じる（インベントリのキーなど）
-      if (dialog.isDialogOpen() && !e.repeat) {
-        const id = Object.keys(bindings).find(
-          (name) => matchesBinding(e.code, bindings[name]) && dialog.isDialogOpen(name)
-        );
-        if (id) {
-          e.preventDefault();
-          dialog.closeDialog();
-          return;
-        }
-      }
-      if (dialog.isDialogOpen() || e.repeat || keyboard.isTyping(e)) return;
-      if (e.code === 'Escape') {
-        look.hideCursor(false);
-        hooks.applyFilters('escape', false);
-        return;
-      }
-      if (look.prefersDrag && keyboard.isMovementKey(e.code) && !app.menu.state.open) look.hideCursor(true);
-      controls.dispatch(e, (id) => hooks.applyFilters('input:command', true, id));
-    });
-    // 部屋の上で右クリックすると、操作 interact を実行する。フック input:interact-click（判定）で止められる
-    const canvas = renderer.domElement;
-    // 2本指のピンチでズームする
-    pinch = createPinchZoom(canvas, (factor) => view.zoom(factor), { onEnd: () => look.cancel() });
-    const isRoomClick = (e) => e.target === canvas || document.pointerLockElement === canvas;
-    addEventListener(
-      'pointerdown',
-      (e) => {
-        if (e.button !== 2 || app.menu.state.open || !isRoomClick(e) || !hooks.check('input:interact-click', e)) return;
-        e.preventDefault();
-        runCommand('interact');
-      },
-      true
-    );
-    addEventListener('contextmenu', (e) => isRoomClick(e) && e.preventDefault(), true);
-    // タッチ用のボタン。押すと同じ名前の操作を実行する
-    const buttons = {
-      jump: 'btn-touch-jump',
-      sit: 'btn-touch-sit',
-      prone: 'btn-touch-prone',
-      crouch: 'btn-touch-crouch',
-      ...touchButtons
-    };
-    // 座るボタンは、近くに椅子があればそこに座る（キーの sit は差し替えられるため、ここでは直接座る）
-    const press = { sit: () => sitting.toggle() };
-    for (const [id, elementId] of Object.entries(buttons))
-      if (elementId)
-        document.getElementById(elementId)?.addEventListener('click', () => (press[id] ? press[id]() : runCommand(id)));
-  }
-  function runCommand(id) {
-    const command = host.registries.has('command') ? host.registries.of('command').get(id) : null;
-    (typeof command === 'function' ? command : command?.run)?.();
-  }
-  // タッチのボタンに、深くしゃがんでいるか・横になっているかを出す
-  function showCrouch(active) {
-    const button = document.getElementById('btn-touch-crouch');
-    if (button && button.getAttribute('aria-pressed') !== String(active))
-      button.setAttribute('aria-pressed', String(active));
-  }
-  function showProne(active) {
-    const button = document.getElementById('btn-touch-prone');
-    if (!button) return;
-    button.setAttribute('aria-pressed', String(active));
-    button.textContent = t(active ? 'metaroom.player.touch.rise' : 'metaroom.player.touch.prone');
-  }
+  const playerInput =
+    inputOptions === false
+      ? null
+      : bindPlayerInput({ app, renderer, keyboard, look, view, photo, sitting }, inputOptions);
 
   // ---- 近くの操作（調べる・座るなど） ----
-  // 登録先 interactable から近くの操作を選び、案内のボタンに出す。操作 interact（右クリック・キー）で実行する。
-  // 座っている間は、座ったまま使える操作（seatedOk）だけを、短い届く距離で選ぶ
-  const interaction = interactionOptions === false ? null : createInteraction(interactionOptions);
-  function createInteraction({
-    button = 'btn-action',
-    standButton = 'btn-sit-sub',
-    reach = 1.5,
-    seatedReach = 0.9,
-    seats: seatActions = true
-  } = {}) {
-    const buttonElement = document.getElementById(button);
-    const standElement = document.getElementById(standButton);
-    const distanceTo = (target) => Math.hypot(target.x - group.position.x, (target.wz ?? target.z) - group.position.z);
-    const icon = () =>
-      bindings.interact ? keyCapIcon(keyLabel(bindings.interact)) : mouseRightIcon(t('metaroom.player.rightClick'));
-    const finder = createActions({
-      registries: host.registries,
-      hooks,
-      distanceTo,
-      reach: () => (sitState.active ? seatedReach : reach),
-      accept: (action) => (!sitState.active || action.seatedOk) && hooks.applyFilters('action:accept', true, action),
-      // 椅子へ歩いている間・座る途中・立つ途中は、操作を選ばない
-      canAct: () => !isBlocked() && (!sitState.active || sitState.phase === 'seated') && hooks.check('action:enabled'),
-      onChange(action) {
-        if (!buttonElement) return;
-        if (action) renderActionPrompt(buttonElement, icon(), action.verb, action.name);
-        buttonElement.classList.toggle('hidden', !action);
-      }
-    });
-    buttonElement?.addEventListener('click', () => finder.run());
-    if (!host.registries.of('command').has('interact'))
-      host.registries.register('command', 'interact', () => finder.run());
-    // 座っている間は「立つ」のボタンを出す
-    const showStandKey = () =>
-      standElement &&
-      renderActionPrompt(standElement, keyCapIcon(keyLabel(bindings.sit)), t('metaroom.player.menu.stand'));
-    showStandKey();
-    hooks.on('keys:change', showStandKey);
-    standElement?.addEventListener('click', () => sitState.active && sitting.standUp());
-    // 椅子（seats）に座る操作
-    if (seatActions)
-      host.registries.register('interactable', 'seats', {
-        action: () =>
-          seats().map((seat) => ({
-            target: seat,
-            margin: 0.1,
-            verb: t('metaroom.player.menu.sit'),
-            name: seat.label ?? '',
-            available: () => group.position.y <= 0 && hooks.check('player:sit', seat),
-            run: () => sitting.sitDown(seat)
-          }))
-      });
-    return {
-      ...finder,
-      distanceTo,
-      update() {
-        const action = finder.update();
-        const showStand = sitState.phase === 'seated' && !isBlocked();
-        if (standElement && standElement.classList.contains('hidden') === showStand)
-          standElement.classList.toggle('hidden', !showStand);
-        return action;
-      }
-    };
-  }
+  const interaction =
+    interactionOptions === false
+      ? null
+      : createPlayerInteraction(
+          { host, hooks, t, bindings, group, sitState, sitting, seats, isBlocked },
+          interactionOptions
+        );
 
   // ---- アクションメニュー ----
   // メニューを閉じたら視点のポインターロックを戻し、移動のキーはメニューの数字キーの処理から除く
   hooks.on('menu:relock', () => void look.requestLock());
   hooks.filter('menu:movement-key', (moving, code) => moving || keyboard.isMovementKey(code));
-  if (menu) registerMenu();
-  function registerMenu() {
-    const label = (key) => t(`metaroom.player.menu.${key}`);
-    host.menu.add('root', () => [
-      {
-        label: label('expression'),
-        icon: 'face-smile',
-        order: 10,
-        // 表情（ブレンドシェイプ）を持つアバターのときだけ出す
-        visible: () => availableExpressions().length > 0,
-        children: () => {
-          const active = getActiveExpression();
-          const list = availableExpressions().map(({ id, label: name }) => ({
-            label: name,
-            icon: EXPRESSION_ICONS[id] ?? 'face-smile',
-            active: id === active,
-            run: () => setExpression(id)
-          }));
-          if (active) list.push({ label: label('reset'), icon: 'rotate-left', run: () => setExpression(active) });
-          return list;
-        }
-      },
-      {
-        label: label('emotes'),
-        icon: 'hand',
-        order: 20,
-        visible: () => (emotes()?.entries().length ?? 0) > 0,
-        children: () =>
-          emotes()
-            .entries()
-            .map(([id, def]) => ({
-              label: def.label,
-              icon: def.icon,
-              active: emote.id === id,
-              run: () => playEmote(id, def)
-            }))
-      },
-      {
-        label: label('speed'),
-        icon: 'person-running',
-        order: 30,
-        children: () =>
-          movement.SPEED_LEVELS.map((level, i) => ({
-            label: level.label,
-            icon: SPEED_ICONS[i],
-            active: movement.state.speedLevel === i,
-            run: () => movement.setSpeedLevel(i)
-          }))
-      },
-      {
-        label: label('view'),
-        icon: 'video',
-        order: 40,
-        children: () => [
-          ...[VIEW.FIRST, VIEW.SECOND, VIEW.THIRD].map((mode) => ({
-            label: t(`metaroom.player.view.${mode}`),
-            icon: VIEW_ICONS[mode],
-            active: view.state.mode === mode,
-            run: () => view.setMode(mode)
-          })),
-          { label: label('photo'), icon: 'camera', run: () => photo.toggle() }
-        ]
-      },
-      {
-        label: label('avatar'),
-        icon: 'user-gear',
-        order: 50,
-        visible: () => avatar.availableParts().length > 0,
-        children: () => [
-          {
-            label: label('parts'),
-            icon: 'hat-cowboy',
-            children: () =>
-              avatar.availableParts().map((part) => ({
-                label: part.label,
-                icon: part.visible ? 'eye' : 'eye-slash',
-                active: part.visible,
-                run: () => avatar.togglePart(part.index)
-              }))
-          }
-        ]
-      },
-      // プラグインは host.menu.add('tools', ...) で「ツール」に項目を加える
-      { label: label('tools'), icon: 'toolbox', order: 60, menu: 'tools' }
-    ]);
-    // メニューからはその場の床に座る
-    host.menu.add('tools', () => [
-      {
-        label: label(sitState.active ? 'stand' : 'sit'),
-        icon: 'chair',
-        order: 10,
-        run: () => (sitState.active ? sitting.standUp() : sitting.sitOnFloor())
-      },
-      {
-        label: label(keyboardLock.state.locked ? 'fullscreenExit' : 'fullscreen'),
-        icon: keyboardLock.state.locked ? 'compress' : 'expand',
-        order: 80,
-        dialog: true,
-        run: toggleFullscreen
-      }
-    ]);
-  }
+  if (menu)
+    registerPlayerMenu({
+      host,
+      t,
+      avatar,
+      movement,
+      view,
+      photo,
+      emote,
+      emotes,
+      playEmote,
+      sitState,
+      sitting,
+      keyboardLock,
+      toggleFullscreen
+    });
 
   // ---- 設定画面 ----
-  if (settings) {
-    host.settings.add({
-      id: 'view',
+  if (settings)
+    registerPlayerSettings({
+      host,
+      t,
       order: settingsOrder,
-      label: t('metaroom.player.settings.view'),
-      icon: 'eye',
-      items: () => [
-        {
-          type: 'range',
-          label: t('metaroom.player.settings.fov'),
-          min: 50,
-          max: 90,
-          step: 1,
-          value: view.firstPersonFov,
-          set: (v) => view.setFirstPersonFov(Number(v)),
-          format: (v) => `${v}°`
-        },
-        { type: 'toggle', label: t('metaroom.player.settings.hands'), value: () => display.arms, set: setArms },
-        {
-          type: 'range',
-          label: t('metaroom.player.settings.sensitivity'),
-          min: 0.2,
-          max: 3,
-          step: 0.1,
-          value: () => look.state.sensitivity,
-          set: (v) => look.setSensitivity(v),
-          format: (v) => `×${v.toFixed(1)}`
-        },
-        {
-          type: 'toggle',
-          label: t('metaroom.player.settings.invertY'),
-          value: () => look.state.invertY,
-          set: () => look.toggleInvertY()
-        },
-        {
-          type: 'select',
-          label: t('metaroom.player.settings.touchUi'),
-          options: Object.fromEntries(
-            ['auto', 'on', 'off'].map((mode) => [mode, t(`metaroom.player.settings.touchUi.${mode}`)])
-          ),
-          value: () => touchUi.state.mode,
-          set: (mode) => touchUi.setMode(mode)
-        }
-      ]
+      view,
+      look,
+      touchUi,
+      display,
+      setArms,
+      toggleHeadLook,
+      toggleBrowOverlay,
+      faceTracking
     });
-    host.settings.add({
-      id: 'avatar',
-      order: settingsOrder + 1,
-      label: t('metaroom.player.settings.avatar'),
-      icon: 'user',
-      items: () => [
-        {
-          type: 'toggle',
-          label: t('metaroom.player.settings.blink'),
-          value: getAutoBlinkEnabled,
-          set: () => toggleAutoBlink()
-        },
-        {
-          type: 'toggle',
-          label: t('metaroom.player.settings.headLook'),
-          value: () => display.headLook,
-          set: toggleHeadLook
-        },
-        {
-          type: 'toggle',
-          label: t('metaroom.player.settings.brow'),
-          value: () => display.brow,
-          set: toggleBrowOverlay
-        },
-        {
-          type: 'toggle',
-          label: t('metaroom.player.settings.webcam'),
-          note: t('metaroom.player.settings.webcamNote'),
-          value: faceTracking.enabled,
-          set: () => faceTracking.toggle()
-        }
-      ]
-    });
-  }
 
   // ---- 毎フレーム ----
   // 移動の入力（キー・バーチャルスティック。input:move フックでゲームコントローラーなども加わる）
@@ -895,12 +572,7 @@ export function createPlayer(
   // view.hideAvatar() が true の間はアバターを隠し、view.override(dt) が true を返せばカメラを置かない
   function updateCamera(dt) {
     cameraDt = dt;
-    if (viewButtonElement && shownViewMode !== view.state.mode) {
-      shownViewMode = view.state.mode;
-      viewButtonElement.textContent = t('metaroom.player.viewButton', {
-        mode: t(`metaroom.player.view.${shownViewMode}`)
-      });
-    }
+    playerInput?.updateViewButton();
     if (avatar.root) avatar.root.visible = !firstPerson() && !viewOptions.hideAvatar?.() && hooks.check('view:avatar');
     const crouchDrop = avatar.root ? Math.min(0, avatar.root.position.y - floorLift) : 0;
     const prone = THREE.MathUtils.smoothstep(movement.state.proneBlend, 0, 1);

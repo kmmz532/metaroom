@@ -32,6 +32,10 @@ npm のスコープ（`@metaroom`）は、公開の前に取得する。取得�
 
 | モジュール | 内容 |
 | --- | --- |
+| `player/player.js` | プレイヤーの各部品の組み立てと、毎フレームの更新 |
+| `player/player-input.js` | キー・右クリック・ピンチ・画面のボタンと操作の接続 |
+| `player/player-interaction.js` | 近くの操作の選択と案内の表示 |
+| `player/player-menu.js`・`player/player-settings.js` | アクションメニューと設定画面の標準の項目 |
 | `player/movement.js` | 歩行・走行・ジャンプ・しゃがみ・うつ伏せと当たり判定 |
 | `player/view-camera.js` | 一人称・二人称・三人称の視点と、ズーム・視野角 |
 | `player/sitting.js` | 椅子や床に座る処理と、ほかの参加者が座っている席の判定 |

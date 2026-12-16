@@ -1,0 +1,94 @@
+// 設定画面の「表示」と「アバター」の節
+import { getAutoBlinkEnabled, toggleAutoBlink } from '@metaroom/avatar/avatar-expression-state.js';
+
+export function registerPlayerSettings({
+  host,
+  t,
+  order,
+  view,
+  look,
+  touchUi,
+  display,
+  setArms,
+  toggleHeadLook,
+  toggleBrowOverlay,
+  faceTracking
+}) {
+  host.settings.add({
+    id: 'view',
+    order,
+    label: t('metaroom.player.settings.view'),
+    icon: 'eye',
+    items: () => [
+      {
+        type: 'range',
+        label: t('metaroom.player.settings.fov'),
+        min: 50,
+        max: 90,
+        step: 1,
+        value: view.firstPersonFov,
+        set: (v) => view.setFirstPersonFov(Number(v)),
+        format: (v) => `${v}°`
+      },
+      { type: 'toggle', label: t('metaroom.player.settings.hands'), value: () => display.arms, set: setArms },
+      {
+        type: 'range',
+        label: t('metaroom.player.settings.sensitivity'),
+        min: 0.2,
+        max: 3,
+        step: 0.1,
+        value: () => look.state.sensitivity,
+        set: (v) => look.setSensitivity(v),
+        format: (v) => `×${v.toFixed(1)}`
+      },
+      {
+        type: 'toggle',
+        label: t('metaroom.player.settings.invertY'),
+        value: () => look.state.invertY,
+        set: () => look.toggleInvertY()
+      },
+      {
+        type: 'select',
+        label: t('metaroom.player.settings.touchUi'),
+        options: Object.fromEntries(
+          ['auto', 'on', 'off'].map((mode) => [mode, t(`metaroom.player.settings.touchUi.${mode}`)])
+        ),
+        value: () => touchUi.state.mode,
+        set: (mode) => touchUi.setMode(mode)
+      }
+    ]
+  });
+  host.settings.add({
+    id: 'avatar',
+    order: order + 1,
+    label: t('metaroom.player.settings.avatar'),
+    icon: 'user',
+    items: () => [
+      {
+        type: 'toggle',
+        label: t('metaroom.player.settings.blink'),
+        value: getAutoBlinkEnabled,
+        set: () => toggleAutoBlink()
+      },
+      {
+        type: 'toggle',
+        label: t('metaroom.player.settings.headLook'),
+        value: () => display.headLook,
+        set: toggleHeadLook
+      },
+      {
+        type: 'toggle',
+        label: t('metaroom.player.settings.brow'),
+        value: () => display.brow,
+        set: toggleBrowOverlay
+      },
+      {
+        type: 'toggle',
+        label: t('metaroom.player.settings.webcam'),
+        note: t('metaroom.player.settings.webcamNote'),
+        value: faceTracking.enabled,
+        set: () => faceTracking.toggle()
+      }
+    ]
+  });
+}
