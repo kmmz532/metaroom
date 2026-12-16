@@ -20,7 +20,6 @@ import {
   collectAvatarParts,
   createDefaultAvatar,
   logAvatarMeshes,
-  normalizeAvatarSize,
   prepareAvatarMeshes,
   recordHipHeight
 } from '@metaroom/avatar/avatar-convert.js';
@@ -45,6 +44,7 @@ import { loadPref, savePref } from '../prefs.js';
 import { createLoadingPanel, createStopwatch, nextFrame } from '../ui/loading-panel.js';
 import { bindFileInputs } from '../ui/file-drop.js';
 import { createAvatarSession } from './avatar-session.js';
+import { createDefaultAvatars, fitAvatar } from './default-avatars.js';
 
 // 選べるファイルの種類（input の accept に使う）
 export const AVATAR_FILE_ACCEPT =
@@ -175,6 +175,10 @@ export function createAvatarLoader({
   const textures = createAvatarTextures({
     anisotropy: () => renderer.capabilities.getMaxAnisotropy(),
     onError: (url) => debugLog('textureError', { url: url.slice(0, 60) })
+  });
+  const defaultAvatars = createDefaultAvatars({
+    models: defaultModels,
+    prepare: () => ({ textures, anisotropy: renderer.capabilities.getMaxAnisotropy() })
   });
   const avatarSession = session ? createAvatarSession(session) : null;
   const serializeParts = () => parts.map(({ key, target }) => ({ key, visible: target.visible }));
@@ -309,11 +313,12 @@ export function createAvatarLoader({
     debugLog('browOverlay', { meshes: state.browOverlays.map((o) => o.name) });
     // VRM でない場合は自然な A ポーズを適用する
     state.bones = setupNaturalPoseAndBones(model, vrm);
-    normalizeAvatarSize(wrapper, model);
     const height = (loadingDefault && defaultModel()?.height) || AVATAR_HEIGHT;
-    model.scale.multiplyScalar(height / AVATAR_HEIGHT);
-    model.position.multiplyScalar(height / AVATAR_HEIGHT);
-    wrapper.updateMatrixWorld(true);
+    fitAvatar(wrapper, model, height);
+    // 描画の準備を待つ間も揺れものが動くため、共有に使う初期姿勢は、待つ前に記録する。
+    // 後で記録すると、揺れて乱れた髪の形が、ほかの参加者の画面で基準になる
+    captureSharedRestPose(wrapper);
+    stabilizeVrmSprings(vrm);
     recordHipHeight(state.bones);
     sw.lap('材質・ボーン・大きさ');
 
@@ -323,9 +328,7 @@ export function createAvatarLoader({
     loadingUI.set('upload', 1, fileName);
 
     state.root = wrapper;
-    captureSharedRestPose(wrapper);
     parent.add(wrapper);
-    stabilizeVrmSprings(vrm);
     collectExpressions(wrapper, vrm, fileName);
     parts = collectAvatarParts(model, pendingPartSettings);
     pendingPartSettings = null;
@@ -635,8 +638,9 @@ export function createAvatarLoader({
       return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(rows))));
     })();
     const visibility = [];
+    // 透け眉は視点に応じて毎フレーム切り替わるため、アバターの違いには含めない
     root.traverse((o) => {
-      if (o.isMesh) visibility.push(o.visible ? 1 : 0);
+      if (o.isMesh && !o.userData.isBrowOverlay) visibility.push(o.visible ? 1 : 0);
     });
     return `${await source.hash}:${visibility.join('')}:${clothVariantIndex}`;
   }
@@ -669,6 +673,12 @@ export function createAvatarLoader({
       return choice();
     },
     defaultIds: defaultModels.map((m) => m.id),
+    // 表示中の標準のモデルの id（読み込んだアバターとレガシーアバターでは null）
+    get modelId() {
+      return state.root && state.root === defaultRoot ? selected : null;
+    },
+    // マルチプレイで、ほかの参加者が使用している標準のモデルを用意する
+    defaultAvatars,
     isLoading: () => loading,
     loadFiles,
     pickFiles,

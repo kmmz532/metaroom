@@ -7,7 +7,7 @@
 // options
 //   host: プラグインのホスト / t(key, params): 翻訳
 //   scene・camera・player: three.js のシーン・カメラ・プレイヤーのオブジェクト
-//   avatar: createAvatarLoader の戻り値（root・height・hasSource・sourceIdentity・annotateShared・partTargets・
+//   avatar: createAvatarLoader の戻り値（root・height・modelId・defaultAvatars・hasSource・sourceIdentity・annotateShared・partTargets・
 //           clothVariantTargets・clothVariantIndices・hiddenParts）
 //   localState(): 自分の { pose, action }。pose は [着席, しゃがみ, 深いしゃがみ, 伏せ, 歩行, 走行, 全力, 歩行の位相]、
 //                 action は { steps, id, params, t, blend, floor, tuck, blink, blinkClock, expression, look, hands, face }

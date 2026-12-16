@@ -33,6 +33,7 @@
   "multiplayer.share.otherAvatar": "Not shared because this is a different avatar",
   "multiplayer.share.restored": "Restored the previous sharing setting",
   "multiplayer.share.appearanceChanged": "The avatar appearance changed; please set sharing again",
+  "multiplayer.share.default": "Default avatars are shown to participants regardless of the sharing setting",
   "multiplayer.share.savedLocal": "Saved: do not share",
   "multiplayer.share.saved": "Sharing setting saved. The model will be prepared when connected",
   "multiplayer.share.stopped": "Stopped sharing and receiving avatars",

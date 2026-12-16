@@ -33,6 +33,7 @@
   "multiplayer.share.otherAvatar": "別のアバターのため共有しません",
   "multiplayer.share.restored": "前回の共有設定を復元しました",
   "multiplayer.share.appearanceChanged": "アバターの外観が変更されたため再設定してください",
+  "multiplayer.share.default": "標準アバターは、共有の設定にかかわらず参加者に表示されます",
   "multiplayer.share.savedLocal": "共有しない設定を保存しました",
   "multiplayer.share.saved": "共有設定を保存しました。接続時にモデルを準備します",
   "multiplayer.share.stopped": "アバター共有・受信を停止した",

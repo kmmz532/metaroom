@@ -1,6 +1,7 @@
 // アバターの共有。自分のアバターを GLB に変換して参加者へ送り、参加者のアバターを受け取って表示に使う形に整える。
 //   - 参加者は avatar-offer（ハッシュと公開の種類）で知らせ合い、持っていないアバターだけを avatar-request で求める
 //   - 本体は分割して送る（avatar-begin・avatar-chunk・avatar-chunk-ack）。Private は暗号化する
+//   - 標準アバターは全員が同じファイルを取得できるため、id（model）だけを知らせ、本体は送らない。共有の設定も不要とする
 //   - 共有の選択は保存し、次に同じアバターを読み込んだときに戻す
 //
 // 戻り値の refs は、参加者の ID → 表示に使うアバター（@metaroom/avatar の AvatarPool の参照）
@@ -55,7 +56,8 @@ export function createAvatarExchange({
   let localAvatar = null,
     avatarGeneration = 0,
     approvedRoot = null,
-    observedRoot = null;
+    observedRoot = null,
+    observedModel = null;
   let approvedChoice = null,
     preferenceRevision = 0,
     restoreChecked = false;
@@ -190,7 +192,8 @@ export function createAvatarExchange({
       id: session.peer?.id,
       hash: localAvatar?.hash || null,
       mode: localAvatar?.mode || 'local',
-      source: localAvatar?.source || null
+      source: localAvatar?.source || null,
+      model: avatar.modelId ?? null
     });
   }
   function getStoredSharingChoice() {
@@ -242,6 +245,7 @@ export function createAvatarExchange({
     if (
       !choice ||
       choice.root !== avatar.root ||
+      avatar.modelId ||
       localAvatar ||
       encodingAvatar ||
       encodingAttempt === avatarGeneration ||
@@ -291,6 +295,11 @@ export function createAvatarExchange({
   panel.querySelector('[data-apply]').onclick = async () => {
     receiveAvatars = true;
     failedAvatars.clear();
+    if (avatar.modelId) {
+      panel.querySelector('[data-avatar]').value = 'public';
+      avatarProgress(t('multiplayer.share.default'));
+      return;
+    }
     const mode = panel.querySelector('[data-avatar]').value;
     const quality = panel.querySelector('[data-quality]').value;
     const root = avatar.root;
@@ -338,7 +347,31 @@ export function createAvatarExchange({
     }
     avatarProgress(t('multiplayer.share.stopped'));
   };
+  // 標準アバターを手元で読み込んで表示する
+  async function loadDefaultAvatar(id, o) {
+    pending.set(id, o.hash);
+    try {
+      const ref = await avatar.defaultAvatars.acquire(o.model);
+      try {
+        attachAvatarRef(id, o.hash, ref);
+      } catch (error) {
+        ref.release();
+        throw error;
+      }
+    } catch (error) {
+      console.warn('Default avatar loading failed', error);
+      if (pending.get(id) !== o.hash) return;
+      pending.delete(id);
+      failedAvatars.set(id, o.hash);
+    }
+  }
   async function requestAvatar(id) {
+    const offer = offers.get(id);
+    if (offer?.model) {
+      if (receiveAvatars && !pending.has(id) && remotes.has(id) && failedAvatars.get(id) !== offer.hash)
+        await loadDefaultAvatar(id, offer);
+      return;
+    }
     if (
       !receiveAvatars ||
       pending.has(id) ||
@@ -421,18 +454,22 @@ export function createAvatarExchange({
       if (!members.has(m.id)) return;
       if (m.hash !== null && (!/^[a-f0-9]{64}$/.test(m.hash) || !['public', 'private'].includes(m.mode))) return;
       if (session.isHost) broadcast(m, c.peer);
+      // 標準アバターは、ハッシュの代わりに id で区別する
+      const model = typeof m.model === 'string' && avatar.defaultAvatars?.has(m.model) ? m.model : null;
+      const hash = model ? `model:${model}` : m.hash;
       // 共有していない相手の知らせ（hash: null）は、記録がない状態と同じに扱う
       const known = offers.get(m.id);
-      if ((known?.hash ?? null) === m.hash && (!m.hash || known.mode === m.mode)) {
-        if (m.hash && !refs.has(m.id) && !pending.has(m.id)) requestAvatar(m.id);
+      if ((known?.hash ?? null) === hash && (!hash || known.mode === m.mode)) {
+        if (hash && !refs.has(m.id) && !pending.has(m.id)) requestAvatar(m.id);
         return;
       }
       releaseIncomingAvatar(m.id);
       const r = remotes.get(m.id);
       if (r) r.mesh.visible = true;
-      if (m.hash) {
+      if (hash) {
         offers.set(m.id, {
-          hash: m.hash,
+          hash,
+          model,
           mode: m.mode,
           source: typeof m.source === 'string' && m.source.length <= 12000 ? m.source : null
         });
@@ -560,6 +597,7 @@ export function createAvatarExchange({
 
   // 毎フレーム呼ぶ。自分のアバターが変わったら共有をやり直し、保存した選択があれば戻す
   function update() {
+    const modelId = avatar.modelId ?? null;
     if (observedRoot !== avatar.root) {
       for (const [id, ref] of refs) {
         if (ref.localSource) {
@@ -570,6 +608,7 @@ export function createAvatarExchange({
         }
       }
       observedRoot = avatar.root;
+      observedModel = modelId;
       preferenceRevision++;
       restoreChecked = false;
       approvedChoice = null;
@@ -578,9 +617,14 @@ export function createAvatarExchange({
       approvedRoot = null;
       panel.querySelector('[data-avatar]').value = 'local';
       announceAvatar();
-      if (session.peer?.open) avatarProgress(t('multiplayer.share.recheck'));
+      if (session.peer?.open && !modelId) avatarProgress(t('multiplayer.share.recheck'));
+    } else if (observedModel !== modelId) {
+      // 標準アバターかどうかは、表示した少し後に決まる
+      observedModel = modelId;
+      if (modelId) panel.querySelector('[data-avatar]').value = 'public';
+      announceAvatar();
     }
-    if (!restoreChecked && observedRoot && avatar.hasSource(observedRoot)) {
+    if (!restoreChecked && !modelId && observedRoot && avatar.hasSource(observedRoot)) {
       restoreChecked = true;
       void restoreSharingChoice(observedRoot);
     }
@@ -619,7 +663,8 @@ export function createAvatarExchange({
     },
     // 後から参加した人に、ほかの参加者の共有を知らせる
     introduce(c) {
-      for (const [id, o] of offers) if (id !== c.peer) send(c, { type: 'avatar-offer', id, ...o });
+      for (const [id, o] of offers)
+        if (id !== c.peer) send(c, { type: 'avatar-offer', id, ...o, hash: o.model ? null : o.hash });
     }
   };
 }
