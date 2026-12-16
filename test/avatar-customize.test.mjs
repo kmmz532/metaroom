@@ -25,7 +25,7 @@ const definition = {
     }
   ],
   toggles: [
-    { id: 'pin', nodes: ['Pin'], instead: ['Under'] },
+    { id: 'pin', nodes: ['Pin'], covers: ['Under'] },
     { id: 'lower', nodes: ['Long Part', 'Short Part'] }
   ],
   layers: new Map()

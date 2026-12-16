@@ -4,7 +4,7 @@
 //   masks: { 材質の名前: { view, zones } }   塗り分けの画像（bufferView の番号）と、そこに含まれる部分。
 //                                           画像の各画素は R: 部分の番号（1 から）、G: 混ざる部分の番号、B: 混ざる割合
 //   choices: [{ id, value, label, options: [{ id, label, nodes, morphs }] }]  どれか1つを選ぶ項目
-//   toggles: [{ id, nodes, instead, label }] 外せる部位。instead は、外したときに代わりに表示するメッシュ（省略可）
+//   toggles: [{ id, nodes, covers, label }]  外せる部位。covers は、着けている間だけ隠すメッシュ（省略可）
 // label は省略でき、省略すると id に応じた文言（metaroom.avatar.customize.*）を表示する。
 //
 // 設定は { colors: { 部分: '#rrggbb' }, choices: { 項目: 選択肢 }, hidden: [項目] } とし、標準と異なるものだけを持つ
@@ -142,25 +142,26 @@ export function createCustomizer(definition, root, { shared = false } = {}) {
   let disposed = false;
 
   function applyShape({ choices, hidden }) {
-    const show = (name, visible) => {
-      const node = findNode(name);
-      if (node) node.visible = visible;
-    };
+    // メッシュは、選択肢に選ばれ、属する部位をすべて着けていて、覆う部位を着けていないときに表示する
+    const visible = new Map();
+    const need = (name, condition) => visible.set(name, condition && (visible.get(name) ?? true));
     for (const choice of definition.choices) {
       const selected = choice.options.find((o) => o.id === (choices[choice.id] ?? choice.value));
-      for (const option of choice.options) for (const name of option.nodes ?? []) show(name, option === selected);
+      for (const option of choice.options) for (const name of option.nodes ?? []) need(name, option === selected);
       for (const [name, weight] of Object.entries(selected?.morphs ?? {}))
         root.traverse((mesh) => {
           const index = mesh.morphTargetDictionary?.[name];
           if (index !== undefined) mesh.morphTargetInfluences[index] = weight;
         });
     }
-    const chosen = new Set(definition.choices.flatMap((c) => c.options.flatMap((o) => o.nodes ?? [])));
-    for (const { id, nodes: names, instead = [] } of definition.toggles) {
+    for (const { id, nodes: names, covers = [] } of definition.toggles) {
       const off = hidden.includes(id);
-      // 選択肢で切り替えるメッシュは、選択の結果を残して、外したときだけ隠す
-      for (const name of names) if (off || !chosen.has(name)) show(name, !off);
-      for (const name of instead) show(name, off);
+      for (const name of names) need(name, !off);
+      for (const name of covers) need(name, off);
+    }
+    for (const [name, value] of visible) {
+      const node = findNode(name);
+      if (node) node.visible = value;
     }
   }
 
