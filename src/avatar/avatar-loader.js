@@ -1,9 +1,10 @@
 // アバターの読み込み（VRM / GLB / FBX / MMD / ZIP / UnityPackage）と、表示中のアバターの状態。
 // 画面の部品（ボタンなど）は持たず、状態が変わると onChange で知らせる。
 //
-//   createAvatarLoader({ scene, camera, renderer, parent, t, showToast, debugLog, debug, session, fflate, onChange })
+//   createAvatarLoader({ scene, camera, renderer, parent, t, showToast, debugLog, debug, session, fflate, defaultModel, onChange })
 //     parent: アバターを入れる Object3D（プレイヤー）
 //     session: { dbName, cookieName } を渡すと、読み込んだアバターを保管し、restore() で復元できる
+//     defaultModel: 標準アバターに使うモデル { url, height }。読み込むまでと失敗したときは、箱を組み合わせたアバターを表示する
 //     onChange(state): 表示するアバターが変わったとき。state は { name, isDefault, hasClothVariants }
 //
 // 戻り値の root・vrm・bones などは、表示中のアバターの状態を返すゲッター
@@ -108,6 +109,7 @@ export function createAvatarLoader({
   debug = false,
   session = null,
   fflate,
+  defaultModel = null,
   onChange = () => {}
 }) {
   avatarContext.debugLog = debugLog;
@@ -130,6 +132,8 @@ export function createAvatarLoader({
   let pendingBlendShapeDefaults = null;
   let mountCount = 0; // 表示に成功したアバターの数（保管の判定に使う）
   let loading = false;
+  let loadingDefault = false;
+  let defaultRoot = null; // 標準のモデルを表示しているときの root
   const sources = new WeakMap();
 
   const textures = createAvatarTextures({
@@ -149,7 +153,7 @@ export function createAvatarLoader({
   const notify = () =>
     onChange({
       name: state.name,
-      isDefault: !sources.has(state.root),
+      isDefault: !sources.has(state.root) || state.root === defaultRoot,
       hasClothVariants: !state.vrm && clothTargets.length > 0
     });
 
@@ -242,7 +246,7 @@ export function createAvatarLoader({
       throw error;
     }
     mountCount++;
-    showToast(t('metaroom.avatar.loaded', { name: fileName }));
+    if (!loadingDefault) showToast(t('metaroom.avatar.loaded', { name: fileName }));
     sw.end();
   }
 
@@ -265,6 +269,10 @@ export function createAvatarLoader({
     // VRM でない場合は自然な A ポーズを適用する
     state.bones = setupNaturalPoseAndBones(model, vrm);
     normalizeAvatarSize(wrapper, model);
+    const height = (loadingDefault && defaultModel.height) || AVATAR_HEIGHT;
+    model.scale.multiplyScalar(height / AVATAR_HEIGHT);
+    model.position.multiplyScalar(height / AVATAR_HEIGHT);
+    wrapper.updateMatrixWorld(true);
     recordHipHeight(state.bones);
     sw.lap('材質・ボーン・大きさ');
 
@@ -280,8 +288,8 @@ export function createAvatarLoader({
     collectExpressions(wrapper, vrm, fileName);
     parts = collectAvatarParts(model, pendingPartSettings);
     pendingPartSettings = null;
-    state.height = AVATAR_HEIGHT;
-    state.name = fileName;
+    state.height = height;
+    state.name = loadingDefault ? t('metaroom.avatar.default') : fileName;
     debugLog('loaded', {
       file: fileName,
       texturePool: texturePool.map((im) => im.name),
@@ -428,6 +436,7 @@ export function createAvatarLoader({
     sw.end();
     if (mountCount === mountBefore) return;
     sources.set(state.root, { entries: fileEntries });
+    defaultRoot = loadingDefault ? state.root : null;
     notify();
     // 表示できたアバターだけを保管する（復元時は保管済みのため不要）
     if (!restoring) avatarSession?.save(fileEntries, serializeParts()).catch((e) => console.warn(e));
@@ -460,8 +469,30 @@ export function createAvatarLoader({
     }
   }
 
-  // 保管したアバターを復元する
+  // 標準のモデルを読み込んで表示する
+  async function loadDefault() {
+    if (!defaultModel || loading) return;
+    loading = loadingDefault = true;
+    try {
+      const response = await fetch(defaultModel.url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      const name = 'default.vrm';
+      await loadEntries([{ path: name, name, guid: '', blob }], true);
+    } catch (e) {
+      console.warn('標準アバターの読み込みに失敗しました', e);
+    } finally {
+      loading = loadingDefault = false;
+      loadingUI.hide();
+    }
+  }
+
+  // 保管したアバターを復元する。なければ標準のモデルを表示する
   async function restore() {
+    await restoreSession();
+    if (!sources.has(state.root)) await loadDefault();
+  }
+  async function restoreSession() {
     if (!avatarSession) return;
     try {
       const saved = await avatarSession.load();
@@ -492,6 +523,7 @@ export function createAvatarLoader({
     avatarSession?.clear();
     notify();
     showToast(t('metaroom.avatar.reset'));
+    loadDefault();
     return true;
   }
 
