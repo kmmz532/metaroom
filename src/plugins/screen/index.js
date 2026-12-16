@@ -9,9 +9,9 @@
 //     キャンバスの背景は透明にしておく
 //
 // options
-//   camera: 射影に使うカメラ / container: ページの要素を置く場所（既定は document.body）
-//   sharedUrls: true にすると、showUrl で開いた URL を参加者と共有する（キーは screen.<物の id>.url）
-// フック: 通知 screen:url（{ id, url }）ほかの参加者が URL を共有したとき
+//   camera: 射影に使うカメラ（既定は context.camera）/ container: ページの要素を置く場所（既定は document.body）
+//   sharedUrls: true にすると、showUrl で開いた URL と、clear で閉じたことを参加者と共有する（キーは screen.<物の id>.url）
+// フック: 通知 screen:url（{ id, url }）ほかの参加者が URL を共有したとき。閉じたときは url が null
 import * as THREE from 'three';
 
 const DEG = Math.PI / 180;
@@ -52,7 +52,8 @@ const tmp = {
   center: new THREE.Vector3(),
   v: new THREE.Vector3(),
   normal: new THREE.Vector3(),
-  viewPos: new THREE.Vector3()
+  viewPos: new THREE.Vector3(),
+  eye: new THREE.Vector3()
 };
 const points = CORNERS.map(() => [0, 0]);
 
@@ -63,7 +64,9 @@ export function projectQuad(mesh, size, camera, viewport = { width: window.inner
   mesh.getWorldPosition(tmp.center);
   mesh.getWorldQuaternion(tmp.q);
   tmp.normal.set(0, 0, 1).applyQuaternion(tmp.q);
-  if (tmp.v.copy(camera.position).sub(tmp.center).dot(tmp.normal) <= 0) return null;
+  // VR ではカメラが rig の子になるため、ワールド座標で比べる
+  tmp.eye.setFromMatrixPosition(camera.matrixWorld);
+  if (tmp.v.copy(tmp.eye).sub(tmp.center).dot(tmp.normal) <= 0) return null;
   for (let i = 0; i < 4; i++) {
     const [cx, cy] = CORNERS[i];
     const v = tmp.v
@@ -90,10 +93,10 @@ export function safeUrl(value) {
 }
 
 export function createScreens({ camera, container = document.body, hooks }) {
-  const screens = new Map(); // 物の id → { id, mesh, size, original, video, element }
+  const screens = new Map(); // 物の id → { id, mesh, size, original, video, element, url }
 
   function add(id, { mesh, size }) {
-    const screen = { id, mesh, size, original: mesh.material, video: null, element: null, pixels: null };
+    const screen = { id, mesh, size, original: mesh.material, video: null, element: null, url: null };
     screens.set(id, screen);
     return () => {
       clear(id);
@@ -105,13 +108,21 @@ export function createScreens({ camera, container = document.body, hooks }) {
     const screen = screens.get(id);
     if (!screen) return;
     if (screen.video) {
-      screen.video.texture.dispose();
+      const { element, texture, material, owned } = screen.video;
+      texture.dispose();
+      material.dispose();
+      // 渡された video 要素は利用する側のものなので、そのままにする
+      if (owned) {
+        element.pause();
+        element.srcObject = null;
+      }
       screen.video = null;
     }
     if (screen.element) {
       screen.element.wrapper.remove();
       screen.element = null;
     }
+    screen.url = null;
     screen.mesh.material = screen.original;
   }
 
@@ -121,7 +132,8 @@ export function createScreens({ camera, container = document.body, hooks }) {
     if (!screen) return null;
     clear(id);
     let element = video;
-    if (!(video instanceof HTMLVideoElement)) {
+    const owned = !(video instanceof HTMLVideoElement);
+    if (owned) {
       element = document.createElement('video');
       element.muted = true;
       element.playsInline = true;
@@ -130,8 +142,9 @@ export function createScreens({ camera, container = document.body, hooks }) {
     }
     const texture = new THREE.VideoTexture(element);
     texture.colorSpace = THREE.SRGBColorSpace;
-    screen.video = { element, texture };
-    screen.mesh.material = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
+    const material = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
+    screen.video = { element, texture, material, owned };
+    screen.mesh.material = material;
     return element;
   }
 
@@ -248,38 +261,30 @@ export default function screen(options = {}) {
   return {
     id: 'screen',
     setup(context) {
-      const api = createScreens({ hooks: context.hooks, ...options });
-      // 物の仕組み（createObjects）があれば、性質 screen を登録する
-      let hasObjects = true;
-      try {
-        context.registry('object-trait');
-      } catch {
-        hasObjects = false;
-      }
-      if (hasObjects) {
-        context.register('object-trait', 'screen', {
-          apply({ id, value, object }) {
-            const mesh = screenMesh(object, value);
-            const off = api.add(id, { mesh, size: [value.width, value.height] });
-            if (!options.sharedUrls) return off;
-            // 開いた URL を参加者と共有する
-            const offShared = context.shared.define(`screen.${id}.url`, {
-              read: () => api.get(id)?.url ?? null,
-              apply: (url) => {
-                if (url && api.get(id)?.url !== url) {
-                  api.showUrl(id, url);
-                  context.emit('screen:url', { id, url });
-                }
-              },
-              validate: (v) => v === null || safeUrl(v) === v
-            });
-            return () => {
-              offShared();
-              off();
-            };
-          }
-        });
-      }
+      const api = createScreens({ camera: context.camera, hooks: context.hooks, ...options });
+      const currentUrl = (id) => api.get(id)?.url ?? null;
+      context.register('object-trait', 'screen', {
+        apply({ id, value, object }) {
+          const mesh = screenMesh(object, value);
+          const off = api.add(id, { mesh, size: [value.width, value.height] });
+          if (!options.sharedUrls) return off;
+          // 開いた URL と、閉じたことを参加者と共有する
+          const offShared = context.shared.define(`screen.${id}.url`, {
+            read: () => currentUrl(id),
+            apply: (url) => {
+              if (currentUrl(id) === url) return;
+              if (url) api.showUrl(id, url);
+              else api.clear(id);
+              context.emit('screen:url', { id, url });
+            },
+            validate: (v) => v === null || safeUrl(v) === v
+          });
+          return () => {
+            offShared();
+            off();
+          };
+        }
+      });
       context.on('frame', api.update);
       return api;
     }

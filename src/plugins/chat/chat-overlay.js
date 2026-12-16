@@ -2,7 +2,7 @@
 // - 届いた発言は一定時間表示し、徐々に消す
 // - open() で入力欄を開き、Enter で送信、Esc で閉じる。開いている間は過去の発言も表示する
 // - 送信した文字列は onSend に渡す。送受信そのものはこの画面の外で行う
-const el = (tag, className, props = {}) => Object.assign(document.createElement(tag), { className }, props);
+import { createElement as el } from '../../util.js';
 
 export function createChatOverlay({ config, t, onSend, parent = document.body, toolbar }) {
   const root = el('div', 'chat-overlay');
@@ -74,13 +74,19 @@ export function createChatOverlay({ config, t, onSend, parent = document.body, t
   for (const type of ['pointerdown', 'wheel', 'touchstart']) root.addEventListener(type, (e) => e.stopPropagation());
 
   // キーボードのない環境向けのボタン
+  let button = null;
   if (toolbar) {
-    const button = el('button', 'btn', { type: 'button', title: t('chat.button') });
+    button = el('button', 'btn', { type: 'button', title: t('chat.button') });
     button.innerHTML = '<i class="icon fa-solid fa-comment" aria-hidden="true"></i><span></span>';
     button.querySelector('span').textContent = t('chat.button');
     button.addEventListener('click', () => (isOpen ? close() : open()));
     toolbar.append(button);
   }
 
-  return { open, close, show, isOpen: () => isOpen };
+  const dispose = () => {
+    root.remove();
+    button?.remove();
+  };
+
+  return { open, close, show, isOpen: () => isOpen, dispose };
 }

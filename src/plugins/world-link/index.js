@@ -38,13 +38,7 @@ export default function worldLink({
       const { t, hooks } = context;
       links = [...links];
       // portal プラグインもなければ、エリアを問わず使う
-      const portalArea = () => {
-        try {
-          return context.plugin('portal').area();
-        } catch {
-          return undefined;
-        }
-      };
+      const portalArea = () => context.plugin('portal', { optional: true })?.area();
       const area = () => (currentArea ? currentArea() : portalArea());
       const point = { x: 0, z: 0 };
       const anchorOf = (link) => (link.anchor.getWorldPosition ? link.anchor.getWorldPosition(point) : link.anchor);

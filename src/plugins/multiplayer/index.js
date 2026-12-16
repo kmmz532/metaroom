@@ -22,7 +22,7 @@ export default function multiplayer(options) {
           return context.player.group.rotation;
         }
       };
-      return createMultiplayer({
+      const api = createMultiplayer({
         t: context.t,
         scene: context.scene,
         camera: context.camera,
@@ -30,6 +30,8 @@ export default function multiplayer(options) {
         ...options,
         host: { hooks: context.hooks, shared: context.shared }
       });
+      context.onDispose(api.dispose);
+      return api;
     }
   };
 }

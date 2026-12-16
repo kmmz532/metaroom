@@ -14,6 +14,7 @@
 //   collider: 通れない。true で物の大きさの箱を作る。{ top: true } で上に乗れる（机など）
 // 「調べる」「画面を映す」などの性質は、プラグインが object-trait に登録して追加する
 import * as THREE from 'three';
+import { runDisposers } from '../plugins.js';
 
 const DEG = Math.PI / 180;
 const CORE_TRAITS = ['seat', 'movable', 'collider'];
@@ -61,23 +62,35 @@ export function createObjects(host, { parent }) {
     const traits = traitsOf(type, def);
     // 座席を先に作る（持ち運べる椅子は、座席と一緒に動かすため）
     const order = Object.keys(traits).sort((p, q) => (p === 'seat' ? -1 : q === 'seat' ? 1 : 0));
-    for (const name of order) {
-      const trait = registries.of('object-trait').get(name);
-      if (!trait) throw new Error(`性質 ${name} はありません（物 ${id}）`);
-      const off = trait.apply({ id, def, value: traits[name], object, objects: api, label: def.label ?? id });
-      if (typeof off === 'function') record.disposers.push(off);
+    try {
+      for (const name of order) {
+        const trait = registries.of('object-trait').get(name);
+        if (!trait) throw new Error(`性質 ${name} はありません（物 ${id}）`);
+        const off = trait.apply({ id, def, value: traits[name], object, objects: api, label: def.label ?? id });
+        if (typeof off === 'function') record.disposers.push(off);
+      }
+    } catch (error) {
+      // 途中まで付けた性質と物を片付ける
+      discard(id, record);
+      throw error;
     }
     host.hooks.emit('object:place', { id, def, object });
     return object;
   }
 
+  function discard(id, record) {
+    const failure = runDisposers(record.disposers);
+    record.object.removeFromParent();
+    placed.delete(id);
+    return failure;
+  }
+
   function remove(id) {
     const record = placed.get(id);
     if (!record) return false;
-    for (const off of record.disposers.reverse()) off();
-    record.object.removeFromParent();
-    placed.delete(id);
+    const failure = discard(id, record);
     host.hooks.emit('object:remove', { id });
+    if (failure) throw failure.error;
     return true;
   }
 
@@ -168,14 +181,22 @@ export function createObjects(host, { parent }) {
     const missing = room.requires.filter((id) => !host.plugins.has(id));
     if (missing.length) throw new Error(`部屋 ${room.id} には ${missing.join('・')} が必要です`);
     const offs = [registries.register('room', room.id, room)];
-    for (const [id, area] of Object.entries(room.areas ?? {})) offs.push(registries.register('area', id, area));
-    for (const [id, def] of Object.entries(room.objects)) {
-      if (roomParent) parents.set(id, roomParent);
-      offs.push(registries.register('object', id, def));
-      if (roomParent) offs.push(() => parents.delete(id));
+    try {
+      for (const [id, area] of Object.entries(room.areas ?? {})) offs.push(registries.register('area', id, area));
+      for (const [id, def] of Object.entries(room.objects)) {
+        if (roomParent) {
+          parents.set(id, roomParent);
+          offs.push(() => parents.delete(id));
+        }
+        offs.push(registries.register('object', id, def));
+      }
+    } catch (error) {
+      runDisposers(offs);
+      throw error;
     }
     return () => {
-      for (const off of offs.reverse()) off();
+      const failure = runDisposers(offs);
+      if (failure) throw failure.error;
     };
   }
 

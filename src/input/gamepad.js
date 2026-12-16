@@ -62,7 +62,7 @@ export function createGamepadInput({
   onConnect = () => {},
   getGamepads = () => globalThis.navigator?.getGamepads?.() ?? []
 } = {}) {
-  const previous = {};
+  let previous = {};
   const state = { connected: false, move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, buttons: {} };
   function poll() {
     const pad = [...getGamepads()].find((p) => p?.connected);
@@ -74,6 +74,8 @@ export function createGamepadInput({
       state.move = { x: 0, y: 0 };
       state.look = { x: 0, y: 0 };
       state.buttons = {};
+      // 押したまま切断しても、つなぎ直した後の押下を受け付ける
+      previous = {};
       return state;
     }
     Object.assign(state, readGamepad(pad, { bindings, deadzone }));

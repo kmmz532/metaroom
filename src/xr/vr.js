@@ -11,15 +11,13 @@ export async function isVrSupported(xr = globalThis.navigator?.xr) {
   }
 }
 
-export function createVr({
-  renderer,
-  camera,
-  rig,
-  onChange = () => {},
-  sessionInit = { optionalFeatures: ['local-floor'] }
-}) {
+export function createVr({ renderer, camera, rig, onChange, sessionInit = { optionalFeatures: ['local-floor'] } }) {
   renderer.xr.enabled = true;
   let session = null;
+  const listeners = new Set(onChange ? [onChange] : []);
+  const notify = (active) => {
+    for (const listener of listeners) listener(active);
+  };
   let parent = null;
   const saved = { position: camera.position.clone(), quaternion: camera.quaternion.clone() };
   function attach() {
@@ -38,16 +36,22 @@ export function createVr({
   }
   async function enter() {
     if (session) return session;
-    session = await globalThis.navigator.xr.requestSession('immersive-vr', sessionInit);
-    renderer.xr.setReferenceSpaceType?.('local-floor');
-    await renderer.xr.setSession(session);
+    const next = await globalThis.navigator.xr.requestSession('immersive-vr', sessionInit);
+    try {
+      renderer.xr.setReferenceSpaceType?.('local-floor');
+      await renderer.xr.setSession(next);
+    } catch (error) {
+      await next.end().catch(() => {});
+      throw error;
+    }
+    session = next;
     attach();
     session.addEventListener('end', () => {
       session = null;
       detach();
-      onChange(false);
+      notify(false);
     });
-    onChange(true);
+    notify(true);
     return session;
   }
   // コントローラーのスティック。左を移動、右を回転に使う
@@ -73,6 +77,11 @@ export function createVr({
     enter,
     exit: () => session?.end(),
     isPresenting: () => Boolean(session),
+    // VR に入ったとき（true）と終わったとき（false）に呼ぶ。取り消す関数を返す
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
     controllers
   };
 }
@@ -88,9 +97,15 @@ export async function createVrButton(
   button.className = className;
   button.textContent = label;
   button.addEventListener('click', async () => {
-    if (vr.isPresenting()) vr.exit();
-    else await vr.enter();
-    button.textContent = vr.isPresenting() ? exitLabel : label;
+    try {
+      await (vr.isPresenting() ? vr.exit() : vr.enter());
+    } catch (error) {
+      console.warn('VR could not be started or ended', error);
+    }
+  });
+  // ヘッドセットの側で終わったときも、表示を合わせる
+  vr.onChange((active) => {
+    button.textContent = active ? exitLabel : label;
   });
   container.append(button);
   return button;

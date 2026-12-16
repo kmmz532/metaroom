@@ -142,9 +142,9 @@ export function createPortals({
     if (byId.has(portal.id)) throw new Error(`出入口 ${portal.id} はすでにあります`);
     byId.set(portal.id, portal);
     portals.push(portal);
+    // 通っている途中でも取り除く。通り終えるまでの動きは active の出入口で続ける
     return () => {
-      if (active?.portal === portal) return;
-      byId.delete(portal.id);
+      if (byId.get(portal.id) === portal) byId.delete(portal.id);
       portals = portals.filter((other) => other !== portal);
     };
   }

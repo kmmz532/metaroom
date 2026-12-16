@@ -64,7 +64,21 @@ export default function vr({
       context.hooks.filter('input:move', (value) =>
         api.isPresenting() ? { forward: value.forward - move.y, right: value.right + move.x } : value
       );
-      if (button) void createVrButton(api, { container: button, label: t('vr.enter'), exitLabel: t('vr.exit') });
+      let disposed = false;
+      let enterButton = null;
+      if (button)
+        void createVrButton(api, { container: button, label: t('vr.enter'), exitLabel: t('vr.exit') }).then(
+          (created) => {
+            enterButton = created;
+            if (disposed) enterButton?.remove();
+          }
+        );
+      context.onDispose(() => {
+        disposed = true;
+        void api.exit();
+        enterButton?.remove();
+        scene.remove(rig);
+      });
       return { ...api, rig };
     }
   };

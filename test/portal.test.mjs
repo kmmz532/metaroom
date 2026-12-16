@@ -53,3 +53,19 @@ test('prepare が終わるまで歩き出さず、finish が終わるまで使�
   portals.controller.update(0.05);
   assert.equal(portals.isUsing(), false);
 });
+
+test('通っている途中で取り除いた出入口は、通り終えた後に使えない', () => {
+  const { portals } = setup();
+  const remove = portals.add({
+    id: 'gate',
+    areas: ['room', 'yard'],
+    anchor: { x: 0, z: 0.1 },
+    destination: (from) => ({ x: 0, z: from === 'room' ? 0.5 : 0 })
+  });
+  assert.ok(portals.use('gate'));
+  remove();
+  for (let i = 0; i < 100 && portals.isUsing(); i++) portals.controller.update(0.05);
+  assert.equal(portals.area(), 'yard');
+  assert.deepEqual(portals.list().map((p) => p.id), ['door']);
+  assert.equal(portals.canUse('gate'), false);
+});

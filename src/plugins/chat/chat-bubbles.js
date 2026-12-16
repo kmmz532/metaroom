@@ -7,6 +7,7 @@ export function createChatBubbles({ config, parent = document.body }) {
   parent.append(layer);
   const bubbles = new Map(); // key → { el, until, getPosition }
   const tmp = new THREE.Vector3();
+  const eye = new THREE.Vector3();
 
   // getPosition(target) は、頭の上の位置を target に入れて返す。表示しないときは null を返す
   const show = (key, text, getPosition) => {
@@ -30,13 +31,15 @@ export function createChatBubbles({ config, parent = document.body }) {
   const update = (camera) => {
     if (!bubbles.size) return;
     const now = performance.now();
+    // VR の間はカメラが rig の子になるため、ワールド座標で比べる
+    camera.getWorldPosition(eye);
     for (const [key, bubble] of bubbles) {
       if (now > bubble.until) {
         remove(key);
         continue;
       }
       const position = bubble.getPosition(tmp);
-      const distance = position ? position.distanceTo(camera.position) : 0;
+      const distance = position ? position.distanceTo(eye) : 0;
       if (!position || distance < config.minDistance || distance > config.maxDistance) {
         bubble.el.hidden = true;
         continue;
@@ -55,5 +58,5 @@ export function createChatBubbles({ config, parent = document.body }) {
     }
   };
 
-  return { show, remove, update };
+  return { show, remove, update, dispose: () => layer.remove() };
 }

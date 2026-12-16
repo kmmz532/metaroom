@@ -60,3 +60,15 @@ test('保存した割り当ては使えるボタン名だけを残す', async ()
     menu: 'y'
   });
 });
+
+test('押したまま切断しても、つなぎ直した後の押下を受け付ける', () => {
+  let pads = [pad([0, 0, 0, 0], [0])];
+  const pressed = [];
+  const input = createGamepadInput({ getGamepads: () => pads, onPress: (a) => pressed.push(a) });
+  input.poll();
+  pads = [];
+  input.poll();
+  pads = [pad([0, 0, 0, 0], [0])];
+  input.poll();
+  assert.deepEqual(pressed, ['jump', 'jump']);
+});

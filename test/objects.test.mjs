@@ -95,3 +95,21 @@ test('loadRoom の parent に部屋の物を置く', () => {
   objects.loadRoom(defineRoom({ id: 'hall', objects: { sign: { type: 'marker', position: [0, 0] } } }), { parent: hall });
   assert.equal(objects.get('sign').parent, hall);
 });
+
+test('性質を付けられなかった物と、その部屋の登録を残さない', () => {
+  const { host, parent, objects } = setup();
+  const room = defineRoom({
+    id: 'broken',
+    objects: {
+      ok: { type: 'chair', position: [0, 0] },
+      bad: { type: 'chair', position: [1, 0], missing: true }
+    }
+  });
+  assert.throws(() => objects.loadRoom(room), /missing/);
+  assert.equal(parent.children.length, 0);
+  assert.equal(objects.seats.length, 0);
+  assert.equal(objects.movable.size, 0);
+  assert.deepEqual(objects.ids(), []);
+  assert.equal(host.registries.of('object').has('bad'), false);
+  assert.equal(host.registries.of('room').has('broken'), false);
+});

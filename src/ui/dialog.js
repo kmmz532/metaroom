@@ -13,15 +13,25 @@ export function createDialog({ t = (key) => key, hooks, parent = document.body }
   const actions = el('div', 'game-dialog-actions');
   const closeButton = el('button', 'btn', { type: 'button', textContent: t('metaroom.dialog.close') });
   let kind = '';
+  let closeListeners = [];
 
-  // 閉じた後の状態に戻す。close イベントは後から届くため、closeDialog からも呼ぶ
+  // 閉じた後の状態に戻す。close イベントは後から届くため、closeDialog からも呼ぶ。
+  // 閉じてすぐ別のダイアログを開いたときは、前のダイアログの close イベントを無視する
   const reset = () => {
-    if (!kind) return;
+    if (!kind || dialog.open) return;
     const closed = kind;
     kind = '';
+    const listeners = closeListeners;
+    closeListeners = [];
     hooks?.emit('dialog:close', closed);
+    for (const listener of listeners) listener();
   };
-  closeButton.addEventListener('click', () => dialog.close());
+  function closeDialog() {
+    if (!dialog.open) return;
+    dialog.close();
+    reset();
+  }
+  closeButton.addEventListener('click', closeDialog);
   dialog.addEventListener('close', reset);
   // ダイアログの外（背景）をクリックしたら閉じる。中で押して外で離したときは閉じない
   const outside = (e) => {
@@ -35,7 +45,7 @@ export function createDialog({ t = (key) => key, hooks, parent = document.body }
     pressedOutside = outside(e);
   });
   dialog.addEventListener('click', (e) => {
-    if (pressedOutside && outside(e)) dialog.close();
+    if (pressedOutside && outside(e)) closeDialog();
     pressedOutside = false;
   });
   dialog.append(title, content, actions);
@@ -58,12 +68,10 @@ export function createDialog({ t = (key) => key, hooks, parent = document.body }
     dialog.showModal();
     return true;
   }
-  function closeDialog() {
-    if (!dialog.open) return;
-    dialog.close();
-    reset();
-  }
-  const onDialogClose = (listener) => dialog.addEventListener('close', listener, { once: true });
+  // 次に閉じたときに1回だけ呼ぶ
+  const onDialogClose = (listener) => {
+    closeListeners.push(listener);
+  };
   function dialogIcon(icon) {
     const element = el('i', `fa-solid fa-${icon}`);
     element.setAttribute('aria-hidden', 'true');

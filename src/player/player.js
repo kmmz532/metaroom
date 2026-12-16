@@ -189,13 +189,14 @@ export function createPlayer(
   const view = createViewCamera({ camera, actor: group, ceiling, firstPersonFovKey: pref('first-person-fov') });
   const firstPerson = () => view.state.mode === VIEW.FIRST;
   addEventListener('resize', () => view.updateFov());
+  // dx は右、dy は下へ向ける量（ラジアン）
+  function rotateView(dx, dy) {
+    view.setYaw(view.state.yaw - dx);
+    view.setPitch(view.state.pitch + dy);
+  }
   const look = createLookInput({
     canvas: renderer.domElement,
-    rotate: (dx, dy) => {
-      view.setYaw(view.state.yaw - dx);
-      view.setPitch(view.state.pitch + dy);
-    },
-    blocked: isBlocked,
+    rotate: rotateView,
     isPinching: () => pinch?.isPinching() ?? false,
     // クリックすると腕を振る。フック player:swing（判定）で止められる
     onClick: () => {
@@ -219,10 +220,7 @@ export function createPlayer(
       : null;
   const touchUi = createTouchUi();
   renderer.domElement.addEventListener('wheel', (e) => view.zoom(Math.exp(e.deltaY * 0.0012)), { passive: true });
-  hooks.on('look:rotate', ({ dx, dy }) => {
-    view.setYaw(view.state.yaw - dx);
-    view.setPitch(view.state.pitch - dy);
-  });
+  hooks.on('look:rotate', ({ dx, dy }) => rotateView(dx, dy));
   // 透け眉（前髪越しに眉毛を見せる）と、1人称の腕の表示
   const display = {
     brow: loadPref(pref('brow-overlay'), false),

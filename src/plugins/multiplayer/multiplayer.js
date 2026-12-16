@@ -17,7 +17,7 @@
 //   ui: { isOpen(), open(), close() } パネルを開いている間の扱い / toolbar: パネルを開くボタンを置く要素
 //   idPrefix: PeerJS の ID の接頭辞 / protocol: 通信形式の版（既定は state-codec の PROTOCOL_VERSION）
 //   nameStorageKey・sharePreferenceKey: 表示名・アバターの共有設定の保存先
-//   maxRemotes: 表示する参加者の上限 / bounds: 受け付ける位置の範囲 { x, yMin, yMax, z }
+//   maxRemotes: 表示する参加者の上限 / bounds: 受け付ける位置の範囲 { x, yMin, yMax, z }（既定は通信形式の上限の ±32 m）
 //
 // フック
 //   multiplayer:action（書き換え）: 送る自分の動作。プラグインが項目を足す（持ち運んでいる物など）
@@ -34,7 +34,7 @@
 //   chat:send（通知）を受け取り、発言を送る / chat:receive（書き換え）で届いた発言を書き換える
 //
 // 共有状態の spec に lock: true を指定すると、ロックを持っている参加者だけが書き換えられる
-import { getLocalBlinkClock, validateBlinkClock } from '@metaroom/avatar/avatar-expression.js';
+import { getLocalBlinkClock } from '@metaroom/avatar/avatar-expression.js';
 import { applyClothVariants, prepareRemoteAvatar } from '@metaroom/avatar/avatar-remote.js';
 import {
   AVATAR_MEMORY_BUDGET,
@@ -63,6 +63,13 @@ import {
   readSharePreference,
   writeSharePreference
 } from '../../multiplayer/avatar-share-preference.js';
+import {
+  cleanAction,
+  cleanEmoteParams,
+  cleanPose,
+  DEFAULT_BOUNDS,
+  isValidPosition
+} from '../../multiplayer/remote-action.js';
 import { nextRemoteFootstep, spatialFootstep } from '../../multiplayer/remote-footsteps.js';
 import { decodeState, encodeState, PROTOCOL_VERSION } from '../../multiplayer/state-codec.js';
 import { compactAction, createStateGate } from '../../multiplayer/state-gate.js';
@@ -95,7 +102,7 @@ export function createMultiplayer({
   nameStorageKey = 'metaroom:player-name',
   sharePreferenceKey = 'metaroom:avatar-sharing:v1',
   maxRemotes = 7,
-  bounds = { x: 12, yMin: -1, yMax: 5, z: 12 }
+  bounds = DEFAULT_BOUNDS
 }) {
   const { hooks, shared } = host;
   const avatarScene = {
@@ -166,13 +173,22 @@ export function createMultiplayer({
     restoreChecked = false;
   let encodingAvatar = false,
     encodingAttempt = -1;
-  // 共有状態は、持ち主のプラグインが context.shared.define で定義する。後から定義されたものも、毎フレーム登録する
-  const registeredKeys = new Set();
+  // 共有状態は、持ち主のプラグインが context.shared.define で定義する。
+  // 後から定義されたものの登録と、取り消されたものの除去を、毎フレーム行う
+  const registeredStates = new Map(); // キー → 登録した spec
   function registerSharedStates() {
+    for (const [key, spec] of registeredStates) {
+      if (shared.get(key) === spec) continue;
+      registeredStates.delete(key);
+      stateSync.fields.delete(key);
+      stateSync.baseline.delete(key);
+      stateSync.pending.delete(key);
+    }
     for (const key of shared.keys()) {
-      if (registeredKeys.has(key)) continue;
-      registeredKeys.add(key);
-      stateSync.register(key, shared.get(key));
+      if (registeredStates.has(key)) continue;
+      const spec = shared.get(key);
+      registeredStates.set(key, spec);
+      stateSync.register(key, spec);
     }
   }
   // ほかの参加者が座っている椅子か（腰を下ろした参加者が、座面の近くにいるか）
@@ -557,18 +573,7 @@ export function createMultiplayer({
   function broadcast(msg, except) {
     session.broadcast(msg, except);
   }
-  function valid(p) {
-    return (
-      Array.isArray(p) &&
-      p.length === 4 &&
-      p.every(Number.isFinite) &&
-      Math.abs(p[0]) <= bounds.x &&
-      p[1] >= bounds.yMin &&
-      p[1] <= bounds.yMax &&
-      Math.abs(p[2]) <= bounds.z &&
-      Math.abs(p[3]) <= 10000
-    );
-  }
+  const valid = (p) => isValidPosition(p, bounds);
   function receive(id, p, pose, action) {
     if (!valid(p) || id === session.peer?.id) return;
     let r = remotes.get(id);
@@ -584,53 +589,14 @@ export function createMultiplayer({
       remotes.set(id, r);
     }
     r.target.set(p[0], p[1] + 0.72, p[2]);
-    r.action =
-      action && typeof action === 'object'
-        ? {
-            id: typeof action.id === 'string' && isSharedEmote(action.id) ? action.id : null,
-            t: Number.isFinite(action.t) ? Math.max(0, Math.min(10, action.t)) : 0,
-            blend: Number.isFinite(action.blend) ? Math.max(0, Math.min(1, action.blend)) : 0,
-            floor: action.floor === true,
-            tuck: Number.isFinite(action.tuck) ? Math.max(0, Math.min(1, action.tuck)) : 0,
-            blink: action.blink !== false,
-            blinkClock: validateBlinkClock(action.blinkClock),
-            expression: typeof action.expression === 'string' ? action.expression.slice(0, 64) : null,
-            cloth: Array.isArray(action.cloth)
-              ? action.cloth.slice(0, 32).map((i) => (Number.isInteger(i) && i >= 0 && i < 16 ? i : 0))
-              : [],
-            hidden: Array.isArray(action.hidden)
-              ? action.hidden.slice(0, 64).filter((i) => Number.isInteger(i) && i >= 0 && i < 256)
-              : [],
-            look: [0, 1].map((i) =>
-              Number.isFinite(action.look?.[i]) ? Math.max(-1.3, Math.min(1.3, action.look[i])) : 0
-            ),
-            face: Object.fromEntries(
-              Object.entries(action.face && typeof action.face === 'object' ? action.face : {})
-                .slice(0, 16)
-                .filter(([k, v]) => k.length <= 32 && Number.isFinite(v))
-                .map(([k, v]) => [k, Math.max(0, Math.min(1, v))])
-            )
-          }
-        : null;
-    if (r.action) r.action.params = cleanEmoteParams(action.params);
-    if (r.action)
-      r.action.hands = Object.fromEntries(
-        ['left', 'right']
-          .filter(
-            (k) =>
-              Array.isArray(action.hands?.[k]) && action.hands[k].length === 3 && action.hands[k].every(Number.isFinite)
-          )
-          .map((k) => [k, action.hands[k].map((v, i) => Math.max(i === 2 ? -0.5 : 0, Math.min(i === 2 ? 0.5 : 1, v)))])
-      );
+    r.action = cleanAction(action, { isSharedEmote });
     if (r.action) r.action = hooks.applyFilters('multiplayer:receive-action', r.action, action, id);
     r.actionAt = performance.now();
     if (r.action && Number.isInteger(action.steps) && action.steps >= 0 && action.steps <= 0xffffffff) {
       r.action.steps = action.steps;
       const side = nextRemoteFootstep(r.footsteps, action.steps, r.actionAt);
       if (side !== null) {
-        camera.updateWorldMatrix(true, false);
-        const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
-        const spatial = spatialFootstep({ x: p[0], y: p[1], z: p[2] }, playerGroup.position, right);
+        const spatial = spatialFor({ x: p[0], y: p[1], z: p[2] });
         const run = Number.isFinite(pose?.[5]) ? Math.max(0, Math.min(1, pose[5])) : 0;
         playFootstep(run, side, spatial);
         hooks.emit('multiplayer:footstep', run, side, spatial);
@@ -638,8 +604,7 @@ export function createMultiplayer({
     }
     if (offers.has(id) && !avatarRefs.has(id) && !pending.has(id)) requestAvatar(id);
     r.yaw = p[3];
-    if (Array.isArray(pose) && pose.length === 8 && pose.every(Number.isFinite))
-      r.pose = pose.map((v, i) => (i === 7 ? Math.max(-10000, Math.min(10000, v)) : Math.max(0, Math.min(1, v))));
+    r.pose = cleanPose(pose) ?? r.pose;
   }
   let stateSequence = 0;
   // 接続ごとの受信の状態（状態の通し番号と、ホストが受け付けた時刻）
@@ -760,7 +725,7 @@ export function createMultiplayer({
   // タブが裏にある間は描画のループが止まるため、一定間隔で同期だけを続ける（止まると相手からは固まって見える）
   let backgroundTimer = null;
   let backgroundTick = 0;
-  document.addEventListener('visibilitychange', () => {
+  function onVisibilityChange() {
     clearInterval(backgroundTimer);
     backgroundTimer = null;
     if (!document.hidden) return;
@@ -775,7 +740,8 @@ export function createMultiplayer({
         console.warn('Background multiplayer update failed', error);
       }
     }, 250);
-  });
+  }
+  document.addEventListener('visibilitychange', onVisibilityChange);
   function updateMultiplayer(dt) {
     registerSharedStates();
     try {
@@ -890,7 +856,10 @@ export function createMultiplayer({
           }
       } catch (error) {
         console.warn('Remote avatar update failed', error);
-        releaseAvatar(id);
+        // 同じアバターを受け取り直しても失敗するため、別のアバターが届くまで求めない
+        ref.release();
+        avatarRefs.delete(id);
+        failedAvatars.set(id, offers.get(id)?.hash);
         r.mesh.visible = true;
       }
     }
@@ -1318,18 +1287,17 @@ export function createMultiplayer({
     return stateSync.settled(key);
   }
 
-  function cleanEmoteParams(p) {
-    if (!p || typeof p !== 'object') return null;
-    const vec = (v, n, max) =>
-      Array.isArray(v) && v.length === n && v.every(Number.isFinite)
-        ? v.map((x) => Math.round(Math.max(-max, Math.min(max, x)) * 1000) / 1000)
-        : undefined;
-    return {
-      low: Number.isFinite(p.low) ? Math.max(0, Math.min(1, p.low)) : undefined,
-      target: vec(p.target, 3, 12),
-      position: vec(p.position, 3, 32),
-      facing: vec(p.facing, 2, Math.PI)
-    };
+  // プラグインを外すときに、部屋を離れて画面の部品を片付ける
+  function dispose() {
+    session.leave();
+    clearInterval(backgroundTimer);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    if (panel.open) {
+      panel.close();
+      ui.close();
+    }
+    panel.remove();
+    button.remove();
   }
 
   return {
@@ -1343,6 +1311,7 @@ export function createMultiplayer({
     shareScreen,
     openPanel,
     isPanelOpen: () => panel.open,
-    leave
+    leave,
+    dispose
   };
 }

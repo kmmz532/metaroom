@@ -230,6 +230,24 @@ export function createAvatarLoader({
 
     const wrapper = new THREE.Group();
     wrapper.add(model);
+    try {
+      await show(wrapper, model, fileName, { imageEntries, vrm, unityMaterials, sw });
+    } catch (error) {
+      // 前のアバターは片付けているため、標準アバターを表示する
+      parent.remove(wrapper);
+      state.root = wrapper;
+      clear();
+      showDefault();
+      notify();
+      throw error;
+    }
+    mountCount++;
+    showToast(t('metaroom.avatar.loaded', { name: fileName }));
+    sw.end();
+  }
+
+  // 読み込んだモデル（wrapper の子の model）の材質・ボーン・大きさを整えて表示する
+  async function show(wrapper, model, fileName, { imageEntries, vrm, unityMaterials, sw }) {
     const browQueue = prepareAvatarMeshes(model, {
       imageEntries,
       vrmInstance: vrm,
@@ -269,13 +287,12 @@ export function createAvatarLoader({
       texturePool: texturePool.map((im) => im.name),
       clothTargets: clothTargets.map((c) => ({ material: c.mat.name, variants: c.variants.map((v) => v.name) }))
     });
-    mountCount++;
-    showToast(t('metaroom.avatar.loaded', { name: fileName }));
-    sw.end();
   }
 
   // 展開済みのファイル一覧からアバターを組み立てる（保管したアバターの復元でも使う）
   async function loadEntries(fileEntries, restoring = false) {
+    // ここから作る URL は新しいアバター用。前のアバター分は表示を差し替えた後に解放する
+    textures.retire();
     const mountBefore = mountCount;
     const sw = stopwatch('読み込み');
     const urlByPath = new Map();
@@ -419,8 +436,6 @@ export function createAvatarLoader({
   // 選択・ドロップされたファイルから読み込む
   async function loadFiles(fileList) {
     const files = Array.from(fileList || []);
-    // ここから作る URL は新しいアバター用。前のアバター分は表示を差し替えた後に解放する
-    textures.retire();
     if (files.length === 0) return;
     if (loading) {
       showToast(t('metaroom.avatar.busy'));

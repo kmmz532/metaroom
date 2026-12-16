@@ -189,3 +189,69 @@ test('loadPlugins は配列を渡すと、その順のまま読み込む', () =>
   ], { config: { off: { enabled: false } } });
   assert.deepEqual(order, ['b', 'a']);
 });
+
+test('setup に失敗したプラグインの登録は残さず、登録し直せる', () => {
+  const host = createPluginHost();
+  const broken = {
+    id: 'a',
+    setup(context) {
+      context.register('command', 'run', () => {});
+      throw new Error('setup failed');
+    }
+  };
+  assert.throws(() => host.use(broken), /setup failed/);
+  assert.equal(host.registries.of('command').has('run'), false);
+  assert.equal(host.plugins.has('a'), false);
+  host.use({ id: 'a', setup: (context) => void context.register('command', 'run', () => {}) });
+  assert.equal(host.registries.of('command').has('run'), true);
+});
+
+test('非同期の setup の途中で外すと、その後の登録も取り消す', async () => {
+  const host = createPluginHost();
+  let resume;
+  const waiting = new Promise((resolve) => {
+    resume = resolve;
+  });
+  host.use({
+    id: 'a',
+    async setup(context) {
+      await waiting;
+      context.register('command', 'late', () => {});
+    }
+  });
+  host.unload('a');
+  resume();
+  await host.ready();
+  assert.equal(host.plugins.has('a'), false);
+  assert.equal(host.registries.of('command').has('late'), false);
+});
+
+test('非同期の setup の失敗は ready で知らせ、登録を残さない', async () => {
+  const host = createPluginHost();
+  host.use({
+    id: 'a',
+    async setup(context) {
+      context.register('command', 'run', () => {});
+      throw new Error('setup failed');
+    }
+  });
+  await assert.rejects(host.ready(), /setup failed/);
+  assert.equal(host.plugins.has('a'), false);
+  assert.equal(host.registries.of('command').has('run'), false);
+});
+
+test('取り消しの処理が失敗しても、残りを取り消す', () => {
+  const host = createPluginHost();
+  host.use({
+    id: 'a',
+    setup(context) {
+      context.register('command', 'run', () => {});
+      context.onDispose(() => {
+        throw new Error('dispose failed');
+      });
+    }
+  });
+  assert.throws(() => host.unload('a'), /dispose failed/);
+  assert.equal(host.registries.of('command').has('run'), false);
+  assert.equal(host.plugins.has('a'), false);
+});

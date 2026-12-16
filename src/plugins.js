@@ -171,7 +171,13 @@ export function createRegistries(hooks = createHooks()) {
     types: () => [...types.keys()],
     register(type, id, value) {
       const unregister = api.of(type).register(id, value);
-      hooks.emit(`registry:${type}`, { action: 'add', id, value });
+      // 通知を受けた処理（物を置くなど）が失敗したら、登録も取り消す
+      try {
+        hooks.emit(`registry:${type}`, { action: 'add', id, value });
+      } catch (error) {
+        unregister();
+        throw error;
+      }
       return () => {
         unregister();
         hooks.emit(`registry:${type}`, { action: 'remove', id, value });
@@ -180,6 +186,19 @@ export function createRegistries(hooks = createHooks()) {
   };
   for (const type of CORE_REGISTRIES) api.define(type);
   return api;
+}
+
+// 取り消しの処理を、登録と逆の順にすべて呼ぶ。途中で失敗しても残りを呼び、最初の例外を返す
+export function runDisposers(disposers) {
+  let failure = null;
+  for (const off of disposers.splice(0).reverse()) {
+    try {
+      off();
+    } catch (error) {
+      failure ??= { error };
+    }
+  }
+  return failure;
 }
 
 // プラグインを管理する。services には、コアが用意した機能（scene・dialog など）を渡す。
@@ -257,17 +276,37 @@ export function createPluginHost(services = {}) {
     if (host.plugins.has(id)) throw new Error(`プラグイン ${id} はすでに登録されています`);
     const missing = requires.filter((other) => !host.plugins.has(other));
     if (missing.length) throw new Error(`プラグイン ${id} には ${missing.join('・')} が必要です`);
-    records.set(id, { requires, disposers: [] });
+    const record = { requires, disposers: [] };
+    records.set(id, record);
     // プラグインの言語ファイル（lang）は、登録するときに追加する
     if (plugin.lang) services.addLang?.(plugin.lang);
-    const result = plugin.setup(createContext(id), options);
+    // setup に失敗したら、それまでに登録したものを取り消す
+    const fail = (error) => {
+      runDisposers(record.disposers);
+      if (records.get(id) === record) {
+        records.delete(id);
+        host.plugins.delete(id);
+      }
+      throw error;
+    };
+    let result;
+    try {
+      result = plugin.setup(createContext(id), options);
+    } catch (error) {
+      fail(error);
+    }
     const ready = (api) => {
+      // 非同期の setup の途中で外されていたら、その後に登録したものを取り消す
+      if (records.get(id) !== record) {
+        runDisposers(record.disposers);
+        return;
+      }
       host.plugins.set(id, api ?? {});
       hooks.emit('plugin:ready', id);
     };
     if (typeof result?.then === 'function') {
       host.plugins.set(id, {});
-      pending.push(result.then(ready));
+      pending.push(result.then(ready, fail));
     } else ready(result);
     return host;
   };
@@ -281,9 +320,10 @@ export function createPluginHost(services = {}) {
     const dependents = [...records].filter(([, record]) => record.requires.includes(id)).map(([other]) => other);
     if (dependents.length) throw new Error(`${dependents.join('・')} が ${id} を必要としています`);
     hooks.emit('plugin:unload', id);
-    for (const off of records.get(id).disposers.reverse()) off();
+    const failure = runDisposers(records.get(id).disposers);
     records.delete(id);
     host.plugins.delete(id);
+    if (failure) throw failure.error;
     return true;
   };
 
@@ -309,13 +349,14 @@ export function loadPlugins(host, modules, { config = {}, addLang } = {}) {
     if (options.enabled === false) continue;
     entries.push({ plugin: module.default(options), lang: module.lang });
   }
-  if (ordered) {
-    for (const { plugin, lang } of entries) {
+  const useAll = (items) => {
+    for (const { plugin, lang } of items) {
       if (lang && addLang) addLang(lang);
       if (!host.plugins.has(plugin.id)) host.use(plugin);
     }
-    return entries.map((entry) => entry.plugin.id);
-  }
+    return items.map((entry) => entry.plugin.id);
+  };
+  if (ordered) return useAll(entries);
   // 依存するプラグイン（requires と、読み込む中にある optional）を先にする
   const byId = new Map(entries.map((entry) => [entry.plugin.id, entry]));
   const order = [];
@@ -332,9 +373,5 @@ export function loadPlugins(host, modules, { config = {}, addLang } = {}) {
     order.push(entry);
   };
   for (const id of byId.keys()) visit(id);
-  for (const { plugin, lang } of order) {
-    if (lang && addLang) addLang(lang);
-    if (!host.plugins.has(plugin.id)) host.use(plugin);
-  }
-  return order.map((entry) => entry.plugin.id);
+  return useAll(order);
 }

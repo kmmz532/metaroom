@@ -4,8 +4,7 @@
 //   title: ダイアログの見出し。文字列か、文字列を返す関数（省略すると paint.title）/ dialogId: ダイアログの種類（既定は paint）
 //   background: 消しゴムと全消去の色
 //   openDialog(id, title, body) / onDialogClose(fn) / showToast(text) / t(key)
-const createElement = (tag, className = '', props = {}) =>
-  Object.assign(document.createElement(tag), { className, ...props });
+import { createElement } from '../../util.js';
 
 export function createPaint({
   texture,
@@ -27,10 +26,11 @@ export function createPaint({
   const read = () => snapshot;
   function apply(value) {
     snapshot = value;
-    const revision = ++revision;
+    const current = ++revision;
     const img = new Image();
     img.onload = () => {
-      if (revision !== revision) return;
+      // 読み込んでいる間に、新しい絵が届いたか描き足されたときは使わない
+      if (current !== revision) return;
       if (img.width !== board.width || img.height !== board.height) return;
       boardCtx.drawImage(img, 0, 0);
       texture.needsUpdate = true;

@@ -24,6 +24,10 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
       };
       const overlay = createChatOverlay({ config: merged.overlay, t: translate, onSend: send, parent, toolbar });
       const bubbles = createChatBubbles({ config: merged.bubble, parent });
+      context.onDispose?.(() => {
+        overlay.dispose();
+        bubbles.dispose();
+      });
       context.register?.('command', 'chat.open', overlay.open);
       if (key && context.register) {
         context.register('command', 'chat', overlay.open);

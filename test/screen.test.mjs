@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, test } from 'node:test';
+import * as THREE from 'three';
+import { createPluginHost } from '../src/plugins.js';
+import screen, { projectQuad } from '../src/plugins/screen/index.js';
+
+const element = () => ({ style: {}, append() {}, setAttribute() {}, remove() {} });
+const saved = {};
+beforeEach(() => {
+  for (const key of ['document', 'window', 'HTMLVideoElement']) saved[key] = globalThis[key];
+  globalThis.window = { innerWidth: 800, innerHeight: 600 };
+  globalThis.HTMLVideoElement = class {};
+  globalThis.document = {
+    body: element(),
+    createElement: (tag) =>
+      tag === 'video'
+        ? Object.assign(element(), {
+            paused: false,
+            play: async () => {},
+            pause() {
+              this.paused = true;
+            }
+          })
+        : element()
+  };
+});
+afterEach(() => Object.assign(globalThis, saved));
+
+const setup = () => {
+  const camera = new THREE.PerspectiveCamera();
+  const host = createPluginHost({ camera });
+  host.use(screen({ sharedUrls: true }));
+  const object = new THREE.Group();
+  const apply = host.registries.of('object-trait').get('screen').apply;
+  apply({ id: 'tv', value: { width: 2, height: 1 }, object });
+  return { host, api: host.plugins.get('screen'), shared: host.shared.get('screen.tv.url') };
+};
+
+test('画面を閉じると、共有する URL も消える', () => {
+  const { api, shared } = setup();
+  api.showUrl('tv', 'https://example.com/a');
+  assert.equal(shared.read(), 'https://example.com/a');
+  api.clear('tv');
+  assert.equal(shared.read(), null);
+});
+
+test('ほかの参加者が開いた URL を映し、閉じたら閉じる', () => {
+  const { host, api, shared } = setup();
+  const events = [];
+  host.hooks.on('screen:url', (e) => events.push(e.url));
+  shared.apply('https://example.com/a');
+  assert.ok(api.get('tv').element);
+  shared.apply(null);
+  assert.equal(api.get('tv').element, null);
+  assert.deepEqual(events, ['https://example.com/a', null]);
+});
+
+test('MediaStream 用に作った video と材質を、閉じるときに片付ける', () => {
+  const { api } = setup();
+  const video = api.showVideo('tv', { stream: true });
+  let disposed = false;
+  api.get('tv').mesh.material.addEventListener('dispose', () => {
+    disposed = true;
+  });
+  api.clear('tv');
+  assert.equal(video.srcObject, null);
+  assert.equal(video.paused, true);
+  assert.equal(disposed, true);
+});
+
+test('カメラが別の物の子でも、ワールド座標で表裏を判定する', () => {
+  const camera = new THREE.PerspectiveCamera();
+  const rig = new THREE.Group();
+  rig.add(camera);
+  rig.position.z = 3;
+  rig.updateMatrixWorld(true);
+  const mesh = new THREE.Object3D();
+  assert.ok(projectQuad(mesh, [1, 1], camera, { width: 800, height: 600 }));
+});

@@ -190,7 +190,7 @@ setup(context) {
 | `player:speed` | 書き換え | 移動速度 |
 | `player:footstep` | 通知 | `run`・`side`。自分のアバターが足を着いたとき（着地を含む） |
 | `input:move` | 書き換え | `{ forward, right }`。アプリが毎フレーム求める移動の入力。gamepad・vr プラグインがスティックの量を足す |
-| `look:rotate` | 通知 | `{ dx, dy }`（ラジアン）。視点を回す量。アプリが受けてカメラを回す |
+| `look:rotate` | 通知 | `{ dx, dy }`（ラジアン）。視点を回す量。正の値で右・下を向く。アプリが受けてカメラを回す |
 | `gamepad:connect` | 通知 | `{ connected, pad }`。コントローラーをつないだとき・外したとき |
 | `vr:change` | 通知 | `{ active }`。VR に入ったとき・出たとき |
 | `keys:change` | 通知 | キーの割り当て。createMetaroom のキー操作の割り当てが変わったとき |
@@ -229,7 +229,7 @@ setup(context) {
 | `photo:change` | 通知 | 写真モードの状態 `{ active, movesAvatar, ... }`。開始・終了と、移動の対象を切り替えたとき |
 | `object:move` | 判定 | 動かす物の `id` |
 | `portal:use` | 判定 | 出入口の `id` |
-| `screen:url` | 通知 | `{ id, url }`。ほかの参加者が画面に URL を映したとき |
+| `screen:url` | 通知 | `{ id, url }`。ほかの参加者が画面に URL を映したとき。映すのをやめたときは `url` が null |
 | `multiplayer:action` | 書き換え | 送る自分の動作。プラグインが項目を足す |
 | `multiplayer:receive-action` | 書き換え | 届いた動作の検証済みの値・届いた値・送り主の ID |
 | `multiplayer:remotes` | 通知 | 参加者の一覧（`{ id, position, heading, action, actionAt, overrides }`）と `dt` |

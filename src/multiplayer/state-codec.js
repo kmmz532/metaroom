@@ -2,6 +2,8 @@ const encoder = new TextEncoder(),
   decoder = new TextDecoder('utf-8', { fatal: true });
 const MAGIC = 0x4357;
 export const PROTOCOL_VERSION = 10;
+// 送れる位置の範囲（原点からの距離。m）。1 mm 単位の int16 で送るため
+export const POSITION_LIMIT = 32;
 const HEADER = 39,
   MAX_ACTION = 1024;
 export function encodeState(m) {
@@ -9,7 +11,7 @@ export function encodeState(m) {
     !Array.isArray(m.p) ||
     m.p.length !== 4 ||
     !m.p.every(Number.isFinite) ||
-    m.p.slice(0, 3).some((v) => Math.abs(v) > 32) ||
+    m.p.slice(0, 3).some((v) => Math.abs(v) > POSITION_LIMIT) ||
     !Number.isInteger(m.seq) ||
     m.seq < 0 ||
     m.seq > 0xffffffff
