@@ -49,7 +49,7 @@ export const AVATAR_FILE_ACCEPT =
 
 const hex = (buffer) => Array.from(new Uint8Array(buffer), (v) => v.toString(16).padStart(2, '0')).join('');
 
-// Unity の .mat から、材質名 → { guid（_MainTex）, renderMode, cull, cutoff, color, matGuid（.mat 自体） } を読む
+// Unity の .mat から、材質名 → { guid（_MainTex）, renderMode, cull, cutoff, color, opacity, matGuid（.mat 自体） } を読む
 async function readUnityMaterials(fileEntries) {
   const map = new Map();
   for (const mf of fileEntries.filter((item) => item.name.toLowerCase().endsWith('.mat'))) {
@@ -61,9 +61,16 @@ async function readUnityMaterials(fileEntries) {
       const texMatch = txt.match(
         /-\s*(?:_MainTex|_BaseMap|_BaseColorMap):\s*\r?\n\s*m_Texture:\s*\{[^}]*guid:\s*([a-f0-9]{32})/i
       );
-      const colMatch = txt.match(
-        /-\s*(?:_Color|_BaseColor):\s*\{r:\s*([\d.eE-]+),\s*g:\s*([\d.eE-]+),\s*b:\s*([\d.eE-]+)/
-      );
+      // lilToon の .mat には使われない _BaseColor も書かれているため、_Color を優先する
+      const readColor = (key) =>
+        txt.match(
+          new RegExp(
+            `-\\s*${key}:\\s*\\{r:\\s*([\\d.eE-]+),\\s*g:\\s*([\\d.eE-]+),\\s*b:\\s*([\\d.eE-]+)(?:,\\s*a:\\s*([\\d.eE-]+))?`
+          )
+        );
+      const colMatch = /-\s*_TransparentMode:/.test(txt)
+        ? readColor('_Color')
+        : (readColor('_BaseColor') ?? readColor('_Color'));
       if (!texMatch || !matName) continue;
       // 描画モード（lilToon の _TransparentMode、または RenderType / 描画キューから判定）
       const ltMode = txt.match(/-\s*_TransparentMode:\s*(\d+)/);
@@ -74,6 +81,8 @@ async function readUnityMaterials(fileEntries) {
       else if (/TransparentCutout/i.test(renderType) || (queue >= 2450 && queue < 3000)) renderMode = 'cutout';
       else if (/Transparent/i.test(renderType) || queue >= 3000) renderMode = 'transparent';
       else if (renderType || queue >= 0) renderMode = 'opaque';
+      // 専用シェーダーの .mat では _TransparentMode が0のまま残るため、合成方法（OneMinusSrcAlpha）でも判定する
+      if (renderMode === 'opaque' && /-\s*_DstBlend:\s*10\b/.test(txt)) renderMode = 'transparent';
       const num = (re) => {
         const m = txt.match(re);
         return m ? Number(m[1]) : null;
@@ -84,7 +93,8 @@ async function readUnityMaterials(fileEntries) {
         guid: texMatch[1].toLowerCase(),
         cull: num(/-\s*_Cull:\s*(\d+)/),
         cutoff: num(/-\s*_Cutoff:\s*([\d.eE-]+)/),
-        color: colMatch ? [Number(colMatch[1]), Number(colMatch[2]), Number(colMatch[3])] : null
+        color: colMatch ? [Number(colMatch[1]), Number(colMatch[2]), Number(colMatch[3])] : null,
+        opacity: colMatch?.[4] ? Math.min(1, Number(colMatch[4])) : null
       });
     } catch {}
   }
@@ -215,7 +225,11 @@ export function createAvatarLoader({
     wrapper.visible = true;
   }
 
-  async function mount(model, fileName, { imageEntries = [], vrm = null, unityMaterials, texturesSettled }) {
+  async function mount(
+    model,
+    fileName,
+    { imageEntries = [], vrm = null, unityMaterials, meshMaterials, texturesSettled }
+  ) {
     const sw = stopwatch('表示の準備');
     loadingUI.set('setup', 0, fileName);
     await nextFrame();
@@ -237,7 +251,7 @@ export function createAvatarLoader({
     const wrapper = new THREE.Group();
     wrapper.add(model);
     try {
-      await show(wrapper, model, fileName, { imageEntries, vrm, unityMaterials, sw });
+      await show(wrapper, model, fileName, { imageEntries, vrm, unityMaterials, meshMaterials, sw });
     } catch (error) {
       // 前のアバターは片付けているため、標準アバターを表示する
       parent.remove(wrapper);
@@ -253,11 +267,12 @@ export function createAvatarLoader({
   }
 
   // 読み込んだモデル（wrapper の子の model）の材質・ボーン・大きさを整えて表示する
-  async function show(wrapper, model, fileName, { imageEntries, vrm, unityMaterials, sw }) {
+  async function show(wrapper, model, fileName, { imageEntries, vrm, unityMaterials, meshMaterials, sw }) {
     const browQueue = prepareAvatarMeshes(model, {
       imageEntries,
       vrmInstance: vrm,
       unityMatTexGuidMap: unityMaterials,
+      meshMaterials,
       texturePool,
       textures,
       anisotropy: renderer.capabilities.getMaxAnisotropy(),
@@ -387,7 +402,7 @@ export function createAvatarLoader({
       if (urlByPath.has(clean)) return urlByPath.get(clean);
       return urlByName.get(clean.split('/').pop().toLowerCase()) ?? url;
     });
-    const common = { imageEntries, unityMaterials, texturesSettled };
+    const common = { imageEntries, unityMaterials, meshMaterials: unityModel.meshMaterials, texturesSettled };
 
     try {
       if (ext === 'vrm' || ext === 'glb' || ext === 'gltf') {
