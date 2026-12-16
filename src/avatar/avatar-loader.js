@@ -17,7 +17,6 @@ import { setupNaturalPoseAndBones } from '@metaroom/avatar/avatar-bones.js';
 import {
   AVATAR_HEIGHT,
   buildTexturePool,
-  centerVrmHairSprings,
   collectAvatarParts,
   createDefaultAvatar,
   logAvatarMeshes,
@@ -33,6 +32,7 @@ import {
   readUnityBlendShapeDefaults
 } from '@metaroom/avatar/avatar-mesh.js';
 import { annotateSharedVrm, captureSharedRestPose } from '@metaroom/avatar/avatar-shared-rig.js';
+import { stabilizeVrmSprings } from '@metaroom/avatar/avatar-springs.js';
 import {
   createAvatarTextures,
   guessMimeType,
@@ -52,7 +52,7 @@ export const AVATAR_FILE_ACCEPT =
 
 const hex = (buffer) => Array.from(new Uint8Array(buffer), (v) => v.toString(16).padStart(2, '0')).join('');
 
-// Unity の .mat から、材質名 → { guid（_MainTex）, renderMode, cull, cutoff, color, opacity, matGuid（.mat 自体） } を読む
+// Unity の .mat から、材質名 → { guid（_MainTex）, renderMode, cull, cutoff, color, opacity, zWrite, matGuid（.mat 自体） } を読む
 async function readUnityMaterials(fileEntries) {
   const map = new Map();
   for (const mf of fileEntries.filter((item) => item.name.toLowerCase().endsWith('.mat'))) {
@@ -85,7 +85,9 @@ async function readUnityMaterials(fileEntries) {
       else if (/Transparent/i.test(renderType) || queue >= 3000) renderMode = 'transparent';
       else if (renderType || queue >= 0) renderMode = 'opaque';
       // 専用シェーダーの .mat では _TransparentMode が0のまま残るため、合成方法（OneMinusSrcAlpha）でも判定する
-      if (renderMode === 'opaque' && /-\s*_DstBlend:\s*10\b/.test(txt)) renderMode = 'transparent';
+      // 切り抜きの材質も同じ合成方法を持つことがあり、_AlphaToMask で見分ける
+      if (renderMode === 'opaque' && /-\s*_DstBlend:\s*10\b/.test(txt))
+        renderMode = /-\s*_AlphaToMask:\s*1\b/.test(txt) ? 'cutout' : 'transparent';
       const num = (re) => {
         const m = txt.match(re);
         return m ? Number(m[1]) : null;
@@ -96,6 +98,7 @@ async function readUnityMaterials(fileEntries) {
         guid: texMatch[1].toLowerCase(),
         cull: num(/-\s*_Cull:\s*(\d+)/),
         cutoff: num(/-\s*_Cutoff:\s*([\d.eE-]+)/),
+        zWrite: num(/-\s*_ZWrite:\s*(\d+)/),
         color: colMatch ? [Number(colMatch[1]), Number(colMatch[2]), Number(colMatch[3])] : null,
         opacity: colMatch?.[4] ? Math.min(1, Number(colMatch[4])) : null
       });
@@ -316,7 +319,7 @@ export function createAvatarLoader({
     state.root = wrapper;
     captureSharedRestPose(wrapper);
     parent.add(wrapper);
-    centerVrmHairSprings(vrm);
+    stabilizeVrmSprings(vrm);
     collectExpressions(wrapper, vrm, fileName);
     parts = collectAvatarParts(model, pendingPartSettings);
     pendingPartSettings = null;

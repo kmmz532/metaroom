@@ -120,9 +120,10 @@ export class AvatarController {
       const reset = !this.springPosition || this.springPosition.distanceToSquared(position) > 0.5 * 0.5;
       this.springProbe = this.springPosition;
       this.springPosition = position;
-      this.actor.updateMatrixWorld(true);
-      if (reset) this.springs.reset();
-      else this.springs.update(Math.min(dt, 0.05));
+      if (reset) {
+        this.actor.updateMatrixWorld(true);
+        this.springs.reset();
+      } else this.springs.update(dt);
     }
   }
 }
