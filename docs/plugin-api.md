@@ -278,7 +278,7 @@ setup(context) {
 
 ## world-link プラグイン
 
-`world-link` は、ほかのサーバー（別の URL の metaroom）へ移る出入口を扱う。`links` の各要素は `{ id, url, spawn, area, anchor, reach, name, verb, auto, confirm }` とする。出入口に近づいて操作するか、`auto: true` なら入っただけで移る。移る前に確認のダイアログを出す（`confirm: false` で出さない）。移る先の URL には、着く場所 `metaroom-spawn` と出発したページ `metaroom-from` を追加する。着いた側では `arrive({ spawn, from })` を最初の更新の前に呼び、URL からこれらの値を削除する。`area` を指定した出入口は、そのエリアにいる間だけ使用できる（今いるエリアは `currentArea()`、省略時は portal プラグインのエリア）。戻り値の API は `add(link)`・`list()`・`use(id)`・`arrival()` とする。
+`world-link` は、ほかのサーバー（別の URL の metaroom）へ移る出入口を扱う。`links` の各要素は `{ id, url, spawn, area, anchor, reach, name, verb, auto, confirm }` とする。出入口に近づいて操作するか、`auto: true` なら入っただけで移る。移る前に確認のダイアログを出す（`confirm: false` で出さない）。移る先の URL には、着く場所 `metaroom-spawn` と出発したページ `metaroom-from` を追加する。着いた側では `arrive({ spawn, from })` を最初の更新の前に呼び、URL からこれらの値を削除する。`area` を指定した出入口は、そのエリアにいる間だけ使用できる（今いるエリアは `currentArea()`、省略時は portal プラグインのエリア）。戻り値の API は `add(link)`（取り消す関数を返す）・`list()`・`use(id)`・`arrival()` とする。
 
 ## gamepad・vr プラグイン
 

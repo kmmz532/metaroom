@@ -123,7 +123,14 @@ export default function worldLink({
           };
         }
       });
-      return { add: (link) => links.push(link), list: () => [...links], use, arrival: () => arrival };
+      // 出入口を追加する。取り消す関数を返す
+      function add(link) {
+        links.push(link);
+        return () => {
+          links = links.filter((other) => other !== link);
+        };
+      }
+      return { add, list: () => [...links], use, arrival: () => arrival };
     }
   };
 }

@@ -32,16 +32,13 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
     }
     return context;
   }
-  for (const event of ['pointerdown', 'keydown', 'touchstart']) {
-    window.addEventListener(
-      event,
-      () => {
-        const ctx = getContext();
-        if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
-      },
-      { capture: true, once: true }
-    );
-  }
+  // タッチでは指を離すまで再生が許可されない。着信などで止まった後も戻せるよう、操作のたびに確かめる
+  const unlock = () => {
+    const ctx = getContext();
+    if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+  };
+  for (const event of ['pointerdown', 'pointerup', 'touchend', 'keydown'])
+    window.addEventListener(event, unlock, { capture: true, passive: true });
 
   function play(name, { gain, delay = 0, pan = 0, rate = 1 }) {
     if (!context || volume <= 0) return;
