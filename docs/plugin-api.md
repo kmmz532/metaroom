@@ -317,7 +317,7 @@ setup(context) {
 | `settings` | `false` のとき、設定画面に「表示」「アバター」を加えない |
 | `input` | `false` のとき、キー・Esc・右クリック・タッチのボタン（`btn-touch-jump`・`btn-touch-sit`・`btn-touch-prone`・`btn-touch-crouch`）・照準を扱わない。`{ crosshair: false, touchButtons: { id: 要素の ID } }` で変えられる（要素の ID に `null` を渡すとそのボタンを扱わない）。`viewButton`（既定 `btn-view`）の要素は、押すと視点を切り替え、今の視点を表示する。`photoButton`（既定 `btn-photo`）の要素は、押すと写真モードを切り替える。2本指のピンチでズームし、クリックで腕を振る |
 | `interaction` | `false` のとき、近くの操作を扱わない。既定では、登録先 `interactable` から届く距離（`reach`。既定 1.5 m。座っている間は `seatedReach`）の操作を選んで `button`（既定 `btn-action`）に案内し、操作 `interact` で実行する。座っている間は `seatedOk` の操作だけを選び、`standButton`（既定 `btn-sit-sub`）に「立つ」を出す。`seats` の椅子に座る操作も登録する（`seats: false` で登録しない） |
-| `menu` | `false` のとき、アクションメニューに標準の項目を加えない。標準の項目は「表情」「エモート」「速度」「視点」「アバター」「ツール」（グループ `tools`。「座る」を含む）とする |
+| `menu` | `false` のとき、アクションメニューに標準の項目を加えない。標準の項目は「表情」「エモート」「速度」「視点」「アバター」「ツール」（グループ `tools`。「座る」を含む）とする。「アバター」では、デフォルトアバター、レガシーアバター（箱を組み合わせたもの。`avatar.defaultModel` を指定したとき）、ファイルの読み込みと、パーツの表示を選ぶ |
 | `avatar`・`movement`・`sitting`・`view`・`look`・`keyboard`・`photo`・`faceTracking` | 各部品のオプションの上書き |
 | `view` | 上記に加え、`hideAvatar()`（アバターを隠す間は `true`）・`override(dt)`（`true` を返すとカメラを置かない）・`showArms()`（`false` の間は1人称の腕を重ねない） |
 | `pose` | `footstep(run, side)`（足音）・`context()`（姿勢の計算に加える状態）・`apply(...)`（姿勢を当てる処理の置き換え）・`lookAt()`（首を向ける位置。`null` ならカメラの方） |

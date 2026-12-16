@@ -124,7 +124,16 @@ export function createPlayer(
   const group = new THREE.Group();
   group.position.set(...spawn);
   scene.add(group);
-  const avatar = createAvatarLoader({ scene, camera, renderer, parent: group, t, showToast, ...avatarOptions });
+  const avatar = createAvatarLoader({
+    scene,
+    camera,
+    renderer,
+    parent: group,
+    t,
+    showToast,
+    legacyKey: pref('legacy-avatar'),
+    ...avatarOptions
+  });
 
   // ---- キー入力 ----
   if (commands) {

@@ -101,19 +101,52 @@ export function registerPlayerMenu({
       label: label('avatar'),
       icon: 'user-gear',
       order: 50,
-      visible: () => avatar.availableParts().length > 0,
       children: () => [
         {
-          label: label('parts'),
-          icon: 'hat-cowboy',
-          children: () =>
-            avatar.availableParts().map((part) => ({
-              label: part.label,
-              icon: part.visible ? 'eye' : 'eye-slash',
-              active: part.visible,
-              run: () => avatar.togglePart(part.index)
-            }))
-        }
+          label: label('avatarSelect'),
+          icon: 'user',
+          children: () => [
+            {
+              label: label('avatarDefault'),
+              icon: 'user',
+              active: avatar.kind === 'default',
+              run: () => avatar.kind !== 'default' && avatar.reset()
+            },
+            // 標準のモデルがないときは、デフォルトとレガシーが同じアバターになる
+            ...(avatar.hasDefaultModel
+              ? [
+                  {
+                    label: label('avatarLegacy'),
+                    icon: 'cube',
+                    active: avatar.kind === 'legacy',
+                    run: () => avatar.kind !== 'legacy' && avatar.reset(true)
+                  }
+                ]
+              : []),
+            {
+              label: label('avatarLoad'),
+              icon: 'upload',
+              active: avatar.kind === 'custom',
+              dialog: true,
+              run: () => avatar.pickFiles()
+            }
+          ]
+        },
+        ...(avatar.availableParts().length > 0
+          ? [
+              {
+                label: label('parts'),
+                icon: 'hat-cowboy',
+                children: () =>
+                  avatar.availableParts().map((part) => ({
+                    label: part.label,
+                    icon: part.visible ? 'eye' : 'eye-slash',
+                    active: part.visible,
+                    run: () => avatar.togglePart(part.index)
+                  }))
+              }
+            ]
+          : [])
       ]
     },
     // プラグインは host.menu.add('tools', ...) で「ツール」に項目を加える

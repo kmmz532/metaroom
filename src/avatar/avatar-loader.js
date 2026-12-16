@@ -1,10 +1,11 @@
 // アバターの読み込み（VRM / GLB / FBX / MMD / ZIP / UnityPackage）と、表示中のアバターの状態。
 // 画面の部品（ボタンなど）は持たず、状態が変わると onChange で知らせる。
 //
-//   createAvatarLoader({ scene, camera, renderer, parent, t, showToast, debugLog, debug, session, fflate, defaultModel, onChange })
+//   createAvatarLoader({ scene, camera, renderer, parent, t, showToast, debugLog, debug, session, fflate, defaultModel, legacyKey, onChange })
 //     parent: アバターを入れる Object3D（プレイヤー）
 //     session: { dbName, cookieName } を渡すと、読み込んだアバターを保管し、restore() で復元できる
-//     defaultModel: 標準アバターに使うモデル { url, height }。読み込むまでと失敗したときは、箱を組み合わせたアバターを表示する
+//     defaultModel: 標準アバターに使うモデル { url, height }。読み込むまでと失敗したときは、箱を組み合わせたアバター（レガシーアバター）を表示する
+//     legacyKey: レガシーアバターを選んだことを保存するキー（prefs.js）
 //     onChange(state): 表示するアバターが変わったとき。state は { name, isDefault, hasClothVariants }
 //
 // 戻り値の root・vrm・bones などは、表示中のアバターの状態を返すゲッター
@@ -40,7 +41,9 @@ import {
   waitForTextures
 } from '@metaroom/avatar/avatar-textures.js';
 import { hideInactiveObjects, readUnityModelSettings } from '@metaroom/avatar/avatar-unity.js';
+import { loadPref, savePref } from '../prefs.js';
 import { createLoadingPanel, createStopwatch, nextFrame } from '../ui/loading-panel.js';
+import { bindFileInputs } from '../ui/file-drop.js';
 import { createAvatarSession } from './avatar-session.js';
 
 // 選べるファイルの種類（input の accept に使う）
@@ -122,6 +125,7 @@ export function createAvatarLoader({
   session = null,
   fflate,
   defaultModel = null,
+  legacyKey = 'legacy-avatar',
   onChange = () => {}
 }) {
   avatarContext.debugLog = debugLog;
@@ -146,6 +150,17 @@ export function createAvatarLoader({
   let loading = false;
   let loadingDefault = false;
   let defaultRoot = null; // 標準のモデルを表示しているときの root
+  // 標準のモデルがあっても、レガシーアバターを使う
+  let legacy = Boolean(defaultModel) && loadPref(legacyKey, false);
+  const setLegacy = (on) => {
+    legacy = on;
+    if (defaultModel) savePref(legacyKey, on);
+  };
+  // 表示中のアバターの種類: custom（読み込んだもの）・legacy・default
+  const kind = () => {
+    if (sources.has(state.root) && state.root !== defaultRoot) return 'custom';
+    return legacy ? 'legacy' : 'default';
+  };
   const sources = new WeakMap();
 
   const textures = createAvatarTextures({
@@ -165,7 +180,7 @@ export function createAvatarLoader({
   const notify = () =>
     onChange({
       name: state.name,
-      isDefault: !sources.has(state.root) || state.root === defaultRoot,
+      isDefault: kind() === 'default',
       hasClothVariants: !state.vrm && clothTargets.length > 0
     });
 
@@ -174,7 +189,7 @@ export function createAvatarLoader({
     state.defaultParts = defaultParts;
     state.root = root;
     state.height = AVATAR_HEIGHT;
-    state.name = t('metaroom.avatar.default');
+    state.name = t(legacy ? 'metaroom.avatar.legacy' : 'metaroom.avatar.default');
     parent.add(root);
   }
 
@@ -465,9 +480,23 @@ export function createAvatarLoader({
     if (mountCount === mountBefore) return;
     sources.set(state.root, { entries: fileEntries });
     defaultRoot = loadingDefault ? state.root : null;
+    if (!loadingDefault) setLegacy(false);
     notify();
     // 表示できたアバターだけを保管する（復元時は保管済みのため不要）
     if (!restoring) avatarSession?.save(fileEntries, serializeParts()).catch((e) => console.warn(e));
+  }
+
+  // ファイルの選択画面を開き、選んだファイルを読み込む（クリックなどの操作の中で呼ぶ）
+  let picker = null;
+  function pickFiles() {
+    if (!picker) {
+      picker = document.createElement('input');
+      picker.type = 'file';
+      picker.multiple = true;
+      picker.accept = AVATAR_FILE_ACCEPT;
+      bindFileInputs([picker], loadFiles);
+    }
+    picker.click();
   }
 
   // 選択・ドロップされたファイルから読み込む
@@ -515,10 +544,12 @@ export function createAvatarLoader({
     }
   }
 
-  // 保管したアバターを復元する。なければ標準のモデルを表示する
+  // 保管したアバターを復元する。なければ標準のモデルを表示する（レガシーアバターを選んでいるときを除く）
   async function restore() {
     await restoreSession();
-    if (!sources.has(state.root)) await loadDefault();
+    if (sources.has(state.root)) return;
+    if (legacy) notify();
+    else await loadDefault();
   }
   async function restoreSession() {
     if (!avatarSession) return;
@@ -542,16 +573,20 @@ export function createAvatarLoader({
     }
   }
 
-  // 標準アバターに戻す
-  function reset() {
-    if (loading) return false;
+  // 標準アバターに戻す。toLegacy を true にすると、レガシーアバターにする
+  function reset(toLegacy = false) {
+    if (loading) {
+      showToast(t('metaroom.avatar.busy'));
+      return false;
+    }
+    setLegacy(toLegacy && Boolean(defaultModel));
     textures.retire();
     clear();
     showDefault();
     avatarSession?.clear();
     notify();
-    showToast(t('metaroom.avatar.reset'));
-    loadDefault();
+    showToast(t(legacy ? 'metaroom.avatar.resetLegacy' : 'metaroom.avatar.reset'));
+    if (!legacy) loadDefault();
     return true;
   }
 
@@ -621,8 +656,13 @@ export function createAvatarLoader({
     get name() {
       return state.name;
     },
+    get kind() {
+      return kind();
+    },
+    hasDefaultModel: Boolean(defaultModel),
     isLoading: () => loading,
     loadFiles,
+    pickFiles,
     loadEntries,
     restore,
     reset,
