@@ -131,7 +131,7 @@ export function createPlayer(
     parent: group,
     t,
     showToast,
-    legacyKey: pref('legacy-avatar'),
+    choiceKey: pref('default-avatar'),
     ...avatarOptions
   });
 

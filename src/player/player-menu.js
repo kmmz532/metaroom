@@ -106,27 +106,20 @@ export function registerPlayerMenu({
           label: label('avatarSelect'),
           icon: 'user',
           children: () => [
-            {
-              label: label('avatarDefault'),
-              icon: 'user',
-              active: avatar.kind === 'default',
-              run: () => avatar.kind !== 'default' && avatar.reset()
-            },
-            // 標準のモデルがないときは、デフォルトとレガシーが同じアバターになる
-            ...(avatar.hasDefaultModel
-              ? [
-                  {
-                    label: label('avatarLegacy'),
-                    icon: 'cube',
-                    active: avatar.kind === 'legacy',
-                    run: () => avatar.kind !== 'legacy' && avatar.reset(true)
-                  }
-                ]
-              : []),
+            // 標準のモデルがないときは、箱を組み合わせたアバターだけを出す
+            ...(avatar.defaultIds.length > 0 ? [...avatar.defaultIds, 'legacy'] : ['legacy']).map((id) => ({
+              label:
+                id === 'legacy' && avatar.defaultIds.length > 0
+                  ? label('avatarLegacy')
+                  : t('metaroom.player.menu.avatarDefault', { id: avatar.defaultIds.length > 1 ? id : '' }).trim(),
+              icon: id === 'legacy' ? 'cube' : 'user',
+              active: avatar.choice === id,
+              run: () => avatar.choice !== id && avatar.reset(id)
+            })),
             {
               label: label('avatarLoad'),
               icon: 'upload',
-              active: avatar.kind === 'custom',
+              active: avatar.choice === 'custom',
               dialog: true,
               run: () => avatar.pickFiles()
             }

@@ -1,11 +1,11 @@
 // アバターの読み込み（VRM / GLB / FBX / MMD / ZIP / UnityPackage）と、表示中のアバターの状態。
 // 画面の部品（ボタンなど）は持たず、状態が変わると onChange で知らせる。
 //
-//   createAvatarLoader({ scene, camera, renderer, parent, t, showToast, debugLog, debug, session, fflate, defaultModel, legacyKey, onChange })
+//   createAvatarLoader({ scene, camera, renderer, parent, t, showToast, debugLog, debug, session, fflate, defaultModels, choiceKey, onChange })
 //     parent: アバターを入れる Object3D（プレイヤー）
 //     session: { dbName, cookieName } を渡すと、読み込んだアバターを保管し、restore() で復元できる
-//     defaultModel: 標準アバターに使うモデル { url, height }。読み込むまでと失敗したときは、箱を組み合わせたアバター（レガシーアバター）を表示する
-//     legacyKey: レガシーアバターを選んだことを保存するキー（prefs.js）
+//     defaultModels: 標準アバターに使うモデル [{ id, url, height }]。先頭を初期値とする。読み込むまでと失敗したときは、箱を組み合わせたアバター（レガシーアバター）を表示する
+//     choiceKey: 選んだ標準アバター（モデルの id。レガシーアバターは 'legacy'）を保存するキー（prefs.js）
 //     onChange(state): 表示するアバターが変わったとき。state は { name, isDefault, hasClothVariants }
 //
 // 戻り値の root・vrm・bones などは、表示中のアバターの状態を返すゲッター
@@ -127,8 +127,8 @@ export function createAvatarLoader({
   debug = false,
   session = null,
   fflate,
-  defaultModel = null,
-  legacyKey = 'legacy-avatar',
+  defaultModels = [],
+  choiceKey = 'default-avatar',
   onChange = () => {}
 }) {
   avatarContext.debugLog = debugLog;
@@ -153,17 +153,23 @@ export function createAvatarLoader({
   let loading = false;
   let loadingDefault = false;
   let defaultRoot = null; // 標準のモデルを表示しているときの root
-  // 標準のモデルがあっても、レガシーアバターを使う
-  let legacy = Boolean(defaultModel) && loadPref(legacyKey, false);
-  const setLegacy = (on) => {
-    legacy = on;
-    if (defaultModel) savePref(legacyKey, on);
+  // 使う標準アバター（モデルの id、または legacy）。分からない値は、先頭のモデルにする
+  const validChoice = (id) =>
+    defaultModels.length > 0 && (id === 'legacy' || defaultModels.some((m) => m.id === id))
+      ? id
+      : (defaultModels[0]?.id ?? 'legacy');
+  let selected = validChoice(loadPref(choiceKey, ''));
+  const select = (id) => {
+    selected = validChoice(id);
+    if (defaultModels.length > 0) savePref(choiceKey, selected);
   };
-  // 表示中のアバターの種類: custom（読み込んだもの）・legacy・default
-  const kind = () => {
-    if (sources.has(state.root) && state.root !== defaultRoot) return 'custom';
-    return legacy ? 'legacy' : 'default';
-  };
+  const defaultModel = () => defaultModels.find((m) => m.id === selected) ?? null;
+  const defaultName = () =>
+    defaultModels.length > 0 && !defaultModel()
+      ? t('metaroom.avatar.legacy')
+      : t('metaroom.avatar.default', { id: defaultModels.length > 1 ? selected : '' }).trim();
+  // 表示中のアバター: custom（読み込んだもの）・legacy・標準のモデルの id
+  const choice = () => (sources.has(state.root) && state.root !== defaultRoot ? 'custom' : selected);
   const sources = new WeakMap();
 
   const textures = createAvatarTextures({
@@ -192,7 +198,7 @@ export function createAvatarLoader({
     state.defaultParts = defaultParts;
     state.root = root;
     state.height = AVATAR_HEIGHT;
-    state.name = t(legacy ? 'metaroom.avatar.legacy' : 'metaroom.avatar.default');
+    state.name = defaultName();
     parent.add(root);
   }
 
@@ -304,7 +310,7 @@ export function createAvatarLoader({
     // VRM でない場合は自然な A ポーズを適用する
     state.bones = setupNaturalPoseAndBones(model, vrm);
     normalizeAvatarSize(wrapper, model);
-    const height = (loadingDefault && defaultModel.height) || AVATAR_HEIGHT;
+    const height = (loadingDefault && defaultModel()?.height) || AVATAR_HEIGHT;
     model.scale.multiplyScalar(height / AVATAR_HEIGHT);
     model.position.multiplyScalar(height / AVATAR_HEIGHT);
     wrapper.updateMatrixWorld(true);
@@ -324,7 +330,7 @@ export function createAvatarLoader({
     parts = collectAvatarParts(model, pendingPartSettings);
     pendingPartSettings = null;
     state.height = height;
-    state.name = loadingDefault ? t('metaroom.avatar.default') : fileName;
+    state.name = loadingDefault ? defaultName() : fileName;
     debugLog('loaded', {
       file: fileName,
       texturePool: texturePool.map((im) => im.name),
@@ -483,7 +489,6 @@ export function createAvatarLoader({
     if (mountCount === mountBefore) return;
     sources.set(state.root, { entries: fileEntries });
     defaultRoot = loadingDefault ? state.root : null;
-    if (!loadingDefault) setLegacy(false);
     notify();
     // 表示できたアバターだけを保管する（復元時は保管済みのため不要）
     if (!restoring) avatarSession?.save(fileEntries, serializeParts()).catch((e) => console.warn(e));
@@ -531,10 +536,11 @@ export function createAvatarLoader({
 
   // 標準のモデルを読み込んで表示する
   async function loadDefault() {
-    if (!defaultModel || loading) return;
+    const model = defaultModel();
+    if (!model || loading) return;
     loading = loadingDefault = true;
     try {
-      const response = await fetch(defaultModel.url);
+      const response = await fetch(model.url);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const blob = await response.blob();
       const name = 'default.vrm';
@@ -551,8 +557,8 @@ export function createAvatarLoader({
   async function restore() {
     await restoreSession();
     if (sources.has(state.root)) return;
-    if (legacy) notify();
-    else await loadDefault();
+    if (defaultModel()) await loadDefault();
+    else notify();
   }
   async function restoreSession() {
     if (!avatarSession) return;
@@ -576,20 +582,20 @@ export function createAvatarLoader({
     }
   }
 
-  // 標準アバターに戻す。toLegacy を true にすると、レガシーアバターにする
-  function reset(toLegacy = false) {
+  // 標準アバターに切り替える。id は標準のモデルの id、または legacy。省略すると、最後に選んだ標準アバターに戻す
+  function reset(id = selected) {
     if (loading) {
       showToast(t('metaroom.avatar.busy'));
       return false;
     }
-    setLegacy(toLegacy && Boolean(defaultModel));
+    select(id);
     textures.retire();
     clear();
     showDefault();
     avatarSession?.clear();
     notify();
-    showToast(t(legacy ? 'metaroom.avatar.resetLegacy' : 'metaroom.avatar.reset'));
-    if (!legacy) loadDefault();
+    showToast(t('metaroom.avatar.reset', { name: defaultName() }));
+    loadDefault();
     return true;
   }
 
@@ -659,10 +665,10 @@ export function createAvatarLoader({
     get name() {
       return state.name;
     },
-    get kind() {
-      return kind();
+    get choice() {
+      return choice();
     },
-    hasDefaultModel: Boolean(defaultModel),
+    defaultIds: defaultModels.map((m) => m.id),
     isLoading: () => loading,
     loadFiles,
     pickFiles,
