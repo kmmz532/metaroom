@@ -180,8 +180,8 @@ export function createObjectMover({
     f.group.parent.add(preview);
     const status = document.createElement('p');
     dialog.append(status);
-    // 今の物があるエリアのまま、位置と向きだけを変える
-    const editArea = f.target.area ?? null;
+    // 今の物があるエリアのまま、位置と向きだけを変える（「元の位置」を選ぶと、元のエリアへ移す）
+    let editArea = f.target.area ?? null;
     function values() {
       const v = inputs.map((input, i) => (i === 2 ? (input.valueAsNumber * Math.PI) / 180 : input.valueAsNumber));
       return [...v, editArea ?? homeId];
@@ -265,8 +265,8 @@ export function createObjectMover({
       pressedOutside = false;
     });
     button(tr('objectMove.reset'), () => {
-      // 元の位置は元のエリアにあるため、ほかのエリアに置いた物ではこのボタンを使わない
-      if (editArea != null) return;
+      if (finishing) return;
+      editArea = null;
       const [ix, iz, iyaw] = f.initial;
       [ix, iz + ROOM_Z_OFFSET, (iyaw * 180) / Math.PI].forEach((v, i) => (inputs[i].value = String(v)));
       refresh();

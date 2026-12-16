@@ -19,7 +19,6 @@
 import * as THREE from 'three';
 import { wrapAngle } from '../util.js';
 
-
 // 移動速度（m/s）。メニューの「速度」で選ぶ
 export const SPEEDS = [1.0, 1.6, 2.15, 3.0, 4.2];
 const CROUCH_SPEED = 0.8;

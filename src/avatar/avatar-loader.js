@@ -211,11 +211,7 @@ export function createAvatarLoader({
     wrapper.visible = true;
   }
 
-  async function mount(
-    model,
-    fileName,
-    { imageEntries = [], vrm = null, unityMaterials, texturesSettled }
-  ) {
+  async function mount(model, fileName, { imageEntries = [], vrm = null, unityMaterials, texturesSettled }) {
     const sw = stopwatch('表示の準備');
     loadingUI.set('setup', 0, fileName);
     await nextFrame();

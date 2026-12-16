@@ -12,7 +12,6 @@ import { createElement as el } from '../util.js';
 
 export const PHOTO_LIFT_SPEED = 0.9;
 
-
 export function createPhotoMode({
   t = (key) => key,
   showToast = () => {},
