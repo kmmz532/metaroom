@@ -33,7 +33,8 @@
 //                             spatial は位置から、聞く人に対する音量と左右（{ gain, pan }）を求める
 //   chat:send（通知）を受け取り、発言を送る / chat:receive（書き換え）で届いた発言を書き換える
 //
-// 共有状態の spec に lock: true を指定すると、ロックを持っている参加者だけが書き換えられる
+// 共有状態の spec に lock: true を指定すると、ロックを持っている参加者だけが書き換えられる。
+// accept(value) を指定すると、ホストから届いた値は validate の代わりにこれで確かめる
 import { getLocalBlinkClock } from '@metaroom/avatar/avatar-expression.js';
 import { applyClothVariants, prepareRemoteAvatar } from '@metaroom/avatar/avatar-remote.js';
 import {
@@ -188,7 +189,10 @@ export function createMultiplayer({
       if (registeredStates.has(key)) continue;
       const spec = shared.get(key);
       registeredStates.set(key, spec);
-      stateSync.register(key, spec);
+      stateSync.register(key, {
+        ...spec,
+        validate: (value) => (session.isHost ? spec.validate : (spec.accept ?? spec.validate))(value)
+      });
     }
   }
   // ほかの参加者が座っている椅子か（腰を下ろした参加者が、座面の近くにいるか）

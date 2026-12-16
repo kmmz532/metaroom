@@ -50,3 +50,31 @@ test('持っている物は今いるエリアに置く', () => {
   setArea('home');
   assert.equal(mover.carryPlacement(new THREE.Vector3(0, 0, 0), 0, 0)[3], 'home');
 });
+
+test('ホストが確かめた位置は、まだ動かしていない物と重なっていても反映する', () => {
+  const home = new THREE.Group();
+  const item = (id, x) => {
+    const group = new THREE.Group();
+    group.position.x = x;
+    home.add(group);
+    return [id, { id, group, target: { x, z: 0, wz: 0 }, initial: [x, 0, 0], radius: 0.3, lift: 0.5 }];
+  };
+  const mover = createObjectMover({
+    objects: new Map([item('a', 0), item('b', 1)]),
+    area: { halfW: 2, halfD: 2 },
+    colliders: [],
+    player: () => new THREE.Group(),
+    wrapAngle: (a) => a
+  });
+  const received = [1, 0, 0, 'home'];
+  assert.equal(mover.validate('a', received), false);
+  assert.equal(mover.apply('a', received, { overlap: false }), true);
+  assert.deepEqual(mover.read('a'), received);
+  assert.equal(mover.apply('a', [9, 0, 0, 'home'], { overlap: false }), false);
+});
+
+test('元の位置へは、向きの計算の誤差があっても戻せる', () => {
+  const { mover } = setup();
+  assert.equal(mover.validate('box', [0, 0, 2 * Math.PI, 'home']), true);
+  assert.equal(mover.validate('box', [1e-9, 0, 1e-9, 'home']), true);
+});

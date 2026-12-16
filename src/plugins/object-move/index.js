@@ -20,8 +20,10 @@ export default function objectMove(options) {
       for (const id of options.objects.keys())
         context.shared.define(prefix + id, {
           read: () => mover.read(id),
-          apply: (v) => mover.apply(id, v),
+          // 重なりは、書き換えを受け付けるとき（ホストの validate）にだけ確かめる
+          apply: (v) => mover.apply(id, v, { overlap: false }),
           validate: (v) => mover.validate(id, v),
+          accept: (v) => mover.validate(id, v, { overlap: false }),
           equal: sameList,
           // 動かしている参加者（ロックを持つ参加者）だけが書き換えられる
           lock: true

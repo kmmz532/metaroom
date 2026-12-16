@@ -59,7 +59,9 @@ export function createObjectMover({
     const f = objects.get(id);
     return f ? value(f.target.area ?? null, f.target.x, f.target.wz, f.group.rotation.y) : null;
   }
-  function validate(id, v) {
+  // overlap: false は、ほかの動かせる物や座席との重なりを見ない。ホストが確かめた位置を受け取るときに使う
+  // （届く順番によっては、まだ動かしていない物と一時的に重なるため）
+  function validate(id, v, { overlap = true } = {}) {
     const f = objects.get(id);
     if (
       !f ||
@@ -71,14 +73,23 @@ export function createObjectMover({
     )
       return false;
     const [ix, iz, iyaw] = f.initial;
-    if (v[3] === homeId && v[0] === ix && v[1] === iz + ROOM_Z_OFFSET && v[2] === iyaw) return true;
+    const same = (a, b) => Math.abs(a - b) < 1e-6;
+    if (
+      v[3] === homeId &&
+      same(v[0], ix) &&
+      same(v[1], iz + ROOM_Z_OFFSET) &&
+      same(Math.sin(v[2]), Math.sin(iyaw)) &&
+      same(Math.cos(v[2]), Math.cos(iyaw))
+    )
+      return true;
     const p = where(v),
       r = f.radius || 0.34;
     if (p.area == null) {
       const { x, z } = p;
       if (Math.abs(x) + r > halfW || Math.abs(z) + r > halfD || !allow(x, z, r)) return false;
       if (colliders.some((c) => x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ)) return false;
-      if (seats.some((seat) => seat !== f.seat && Math.hypot(x - seat.x, z - seat.z) < r + 0.28)) return false;
+      if (overlap && seats.some((seat) => seat !== f.seat && Math.hypot(x - seat.x, z - seat.z) < r + 0.28))
+        return false;
     } else {
       const a = areas[p.area],
         b = a.bounds,
@@ -88,6 +99,7 @@ export function createObjectMover({
       if ((a.colliders?.() ?? []).some((c) => x + r > c.minX && x - r < c.maxX && wz + r > c.minZ && wz - r < c.maxZ))
         return false;
     }
+    if (!overlap) return true;
     return ![...objects.values()].some(
       (other) =>
         other !== f &&
@@ -109,8 +121,8 @@ export function createObjectMover({
     object.updateMatrix();
     object.updateMatrixWorld(true);
   }
-  function apply(id, v) {
-    if (!validate(id, v)) return false;
+  function apply(id, v, options) {
+    if (!validate(id, v, options)) return false;
     const f = objects.get(id),
       p = where(v),
       delta = p.yaw - f.group.rotation.y;
@@ -183,7 +195,9 @@ export function createObjectMover({
     // 今の物があるエリアのまま、位置と向きだけを変える（「元の位置」を選ぶと、元のエリアへ移す）
     let editArea = f.target.area ?? null;
     function values() {
-      const v = inputs.map((input, i) => (i === 2 ? (input.valueAsNumber * Math.PI) / 180 : input.valueAsNumber));
+      const v = inputs.map((input, i) =>
+        i === 2 ? wrapAngle((input.valueAsNumber * Math.PI) / 180) : input.valueAsNumber
+      );
       return [...v, editArea ?? homeId];
     }
     const awayFromPlayer = (v) => {
