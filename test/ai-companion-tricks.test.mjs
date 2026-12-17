@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import ja from '../sample/plugins/ai-companion/lang/ja_jp.json' with { type: 'json' };
 import { createBody } from '../sample/plugins/ai-companion/body.js';
 import { readOrder } from '../sample/plugins/ai-companion/orders.js';
 import { answerEmote, createTricks, readTrick } from '../sample/plugins/ai-companion/tricks.js';
@@ -14,7 +15,8 @@ test('requested tricks are read from chat and ordinary talk is ignored', () => {
     jump: ['ジャンプして', 'ジャンプしてみて', '跳んでみて'],
     wave: ['手を振って', '手振ってみて'],
     cheer: ['バンザイして', 'ばんざい！'],
-    clap: ['拍手して']
+    clap: ['拍手して'],
+    wander: ['うろうろして', '適当に歩いてて']
   };
   for (const [id, texts] of Object.entries(asks)) for (const text of texts) assert.equal(readTrick(text)?.id, id, text);
   assert.equal(readTrick('僕の周りを3周して').count, 3);
@@ -60,4 +62,39 @@ test('the companion walks once around the player and gives up when the way is bl
   assert.ok(open.nearest > 0.45, String(open.nearest));
   const wall = circle([{ minX: -5, maxX: 5, minZ: -1.2, maxZ: -0.9 }, { minX: -5, maxX: 5, minZ: 0.1, maxZ: 0.4 }]);
   assert.equal(wall.say, 'circleBlocked');
+});
+
+test('wandering stays near its start, avoids furniture and ends by itself', () => {
+  const player = { group: new THREE.Group() };
+  const friend = player.group.position;
+  const body = createBody({ id: 'ai', scene: new THREE.Scene(), player, renderer: null, models: [], onStep() {} });
+  const box = { minX: 1.5, maxX: 2.2, minZ: -0.5, maxZ: 0.5 };
+  const world = { boxes: () => [box], bounds: { minX: -5, maxX: 5, minZ: -5, maxZ: 5 } };
+  body.update(0, { place: true }, world);
+  const origin = body.record.position.clone();
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const tricks = createTricks({ durationOf, random });
+  tricks.start(readTrick('うろうろして'));
+  let walked = 0;
+  for (let time = 0; time < 15; time += 1 / 30) {
+    const before = body.record.position.clone();
+    const { patch, say } = tricks.update(1 / 30, body.record.position, friend, world);
+    if (say) {
+      assert.equal(say, 'wanderDone');
+      assert.ok(walked > 2, String(walked));
+      return;
+    }
+    body.update(1 / 30, patch, world);
+    const { x, z } = body.record.position;
+    walked += body.record.position.distanceTo(before);
+    assert.ok(body.record.position.distanceTo(origin) < 3.2);
+    assert.ok(!(x > box.minX && x < box.maxX && z > box.minZ && z < box.maxZ));
+  }
+  assert.fail('did not end');
+});
+
+test('every trick has its reply in the language files', () => {
+  for (const key of ['circle', 'spin', 'jump', 'wander', 'emote', 'later', 'circled', 'circleBlocked', 'wanderDone', 'wanderBlocked'])
+    assert.ok(ja[`aiCompanion.trick.${key}`], key);
 });

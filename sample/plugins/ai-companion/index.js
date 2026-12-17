@@ -373,20 +373,20 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
           if (shown && Math.hypot(position.x - x, position.z - z) < 8 && (game?.calm?.() ?? true)) tricks.notice(shown);
         }
         if (moved || (game && tricks.active())) tricks.cancel();
-        const { patch, say: done } = tricks.update(dt, body.record.position, near[0].position);
+        const world = game?.world() ?? { boxes: () => areas.colliders(), bounds: areas.bounds() };
+        const { patch, say: done } = tricks.update(dt, body.record.position, near[0].position, world);
         const { emote, ...motion } = patch;
         if (!game) Object.assign(intent, motion);
         if (emote && !intent.action?.id && !intent.action?.hotelHidden) {
           intent.action = { ...intent.action, id: emote };
           if (!moodTime) [mood, moodTime] = ['joy', 1];
         }
-        if (done) say(t(`aiCompanion.trick.${done}`), done === 'circled' ? 'joy' : 'sad');
+        if (done) say(t(`aiCompanion.trick.${done}`), done.endsWith('Blocked') ? 'sad' : 'joy');
         moodTime = Math.max(0, moodTime - dt);
         // 怖がる視線と震え（hotelFear・hotelGaze）も表情に含める
         intent.action = face
           ? { ...intent.action, expression: moodTime ? mood : undefined }
           : { ...intent.action, hotelFear: 0, hotelGaze: 0 };
-        const world = game?.world() ?? { boxes: () => areas.colliders(), bounds: areas.bounds() };
         body.update(dt, intent, world, player.avatar.overhead?.(head) ?? head.copy(player.group.position).setY(player.avatar.height));
         for (const key of intent.say ?? []) say(t(`aiCompanion.say.${key}`), moodOf(key));
         sendClock += dt;
