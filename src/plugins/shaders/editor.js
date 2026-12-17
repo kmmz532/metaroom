@@ -1,5 +1,5 @@
 // 「カスタム」のコードを入力する画面。部屋を見ながら書けるよう、画面の端に置く
-import { createElement as el } from 'metaroom/util.js';
+import { createElement as el } from '../../util.js';
 import './style.css';
 
 // draft: 編集中の { code }。閉じても残す / sample: 最初のコード

@@ -1,7 +1,7 @@
 {
   "shaders.title": "シェーダー",
   "shaders.style": "見た目",
-  "shaders.sample": "サンプル",
+  "shaders.none": "なし",
   "shaders.simple": "シンプル",
   "shaders.rich": "リッチ",
   "shaders.custom": "カスタム",

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { doorNumber, roomId, sideSlots, CHASE_START } from './game.js';
+import { doorNumber, roomId, sideSlots } from './game.js';
 import { batchRoom } from './render.js';
 import { chaseLayout,chaseLanes } from './chase-layout.js';
 import { lockpickModel, lighterModel } from './items.js';

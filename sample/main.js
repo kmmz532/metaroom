@@ -22,7 +22,7 @@ import audio from 'metaroom/plugins/audio';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 import portal from 'metaroom/plugins/portal';
 import portalGate from './plugins/portal-gate/index.js';
-import shaderStyles from './plugins/shaders/index.js';
+import shaderStyles from 'metaroom/plugins/shaders';
 import worldLink, { lang as worldLinkLang } from 'metaroom/plugins/world-link';
 import nightHotel, { lang as hotelLang } from './plugins/night-hotel/index.js';
 
@@ -63,7 +63,10 @@ for (const element of document.querySelectorAll('[data-t-placeholder]'))
 
 // ---- 描画 ----
 if (import.meta.env.PROD) registerPwa({ name: 'metaroom-sample' });
-scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.2), new THREE.DirectionalLight(0xffffff, 0));
+// 天井からの光は、影を付ける見た目（shaders プラグイン）のときだけ点ける
+const ceilingLight = new THREE.DirectionalLight(0xffffff, 0);
+ceilingLight.userData.shadowIntensity = 1;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.2), ceilingLight);
 
 // ---- 部屋（幅 8 m × 奥行き 8 m、天井 2.8 m） ----
 // 部屋と庭は別のエリア。それぞれのグループに入れ、今いるエリアだけを表示する
@@ -229,7 +232,7 @@ void avatar.restore();
 
 // ---- プラグイン ----
 host.use(lamp({ scene: roomGroup, position: new THREE.Vector3(2.8, 0, 2.8) }));
-host.use(shaderStyles());
+host.use(shaderStyles({ prefPrefix: 'sample:' }));
 // プラグインが知らせる出来事は、フックで受け取る
 hooks.on('lamp:change', (on) =>
   showToast(t('sample.lampChanged', { state: t(on ? 'sample.lampOn' : 'sample.lampOff') }))

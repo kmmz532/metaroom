@@ -1,4 +1,6 @@
-// 天井からの光で、家具と人の影を落とす。描画する間だけ、シーンのライトの配分を変えて影を付ける。
+// 天井からの光で、物と人の影を落とす。描画する間だけ、シーンのライトの配分を変えて影を付ける。
+// 天井からの光には、シーンの直下の DirectionalLight を使う（なければ影を付けない）。普段は消しておくライトでは、
+// light.userData.shadowIntensity に、影を付ける間の強さを書く。
 // 影を付けるのはプレイヤーの周りだけとし、範囲の移動で影の縁が揺れないよう、影の画像の 1 画素ずつ動かす
 import * as THREE from 'three';
 
@@ -40,14 +42,21 @@ export function createShadows(context, { ambient: ambientScale, direct: directSc
     return mesh.geometry.boundingSphere.radius * mesh.matrixWorld.getMaxScaleOnAxis() >= MIN_RADIUS;
   };
   // 画面などの光る面、半透明の面、アバターの輪郭線、userData.castShadow が false の素材（天井や壁）は影を作らない
+  // 独自のシェーダーも、形を変えることがあるため除く（VRM の素材 MToon は ShaderMaterial だが、影を作る）
   const casts = (m) =>
-    !m.isMeshBasicMaterial && !m.isShaderMaterial && !m.transparent && !m.isOutline && m.userData.castShadow !== false;
+    !m.isMeshBasicMaterial &&
+    (!m.isShaderMaterial || m.isMToonMaterial) &&
+    !m.transparent &&
+    !m.isOutline &&
+    m.userData.castShadow !== false;
   function prepare(mesh) {
     if (!mesh.isMesh || scanned.get(mesh) === mesh.material) return;
     scanned.set(mesh, mesh.material);
     const materials = [].concat(mesh.material);
     mesh.receiveShadow = true;
     mesh.castShadow = materials.some(casts) && isLarge(mesh);
+    // 光の側を向いた面だけで影を作り、内側を向いた天井や壁の面が部屋全体を陰にしないようにする
+    for (const m of materials) if (m.isMeshLambertMaterial) m.shadowSide = THREE.FrontSide;
   }
   function scan() {
     const now = performance.now() / 1000;
@@ -81,7 +90,7 @@ export function createShadows(context, { ambient: ambientScale, direct: directSc
     center(direct.target.position, context.player.group.position);
     direct.target.updateMatrixWorld();
     direct.position.copy(direct.target.position).addScaledVector(DIRECTION, DISTANCE);
-    direct.intensity = directScale;
+    direct.intensity = (direct.userData.shadowIntensity ?? direct.intensity) * directScale;
     for (const light of ambient) light.intensity *= ambientScale;
     direct.castShadow = true;
     renderer.shadowMap.enabled = true;

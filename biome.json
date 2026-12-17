@@ -26,6 +26,12 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["sample/sw.js"],
+      "javascript": { "globals": ["BUILD", "PRECACHE"] }
+    }
+  ],
   "assist": {
     "enabled": false
   }

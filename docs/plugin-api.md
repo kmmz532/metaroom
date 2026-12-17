@@ -318,6 +318,26 @@ context.hooks.filter('object:material', (material, { def }) =>
 
 フック `render:frame` で描画の関数を包み、レンダーターゲットに描画した画像を、シェーダーを通して画面に描画する。
 
+## shaders プラグイン
+
+`shaders` は、設定画面に「シェーダー」を加え、部屋の見た目を切り替える。オプションは次のとおりとする。
+
+| オプション | 内容 | 既定 |
+|---|---|---|
+| `style` | 選択していないときの見た目 | `simple` |
+| `prefPrefix` | 設定を保存する名前の先頭に付ける文字列 | なし |
+
+| 見た目 | 内容 |
+|---|---|
+| `none`（なし） | 効果を通さずに描画する |
+| `simple`（シンプル） | 薄い影を付ける |
+| `rich`（リッチ） | 影、物の隅の陰、明るい部分のにじみ、物の艶を加える |
+| `custom`（カスタム） | 設定画面で入力した GLSL の断片シェーダーを画面全体に適用する。`image`・`depth`・`resolution`・`time`・`vUv` を宣言なしで利用できる |
+
+見た目は、登録先 `shader-style` に `{ label, order, objects, create(context) }` を登録して追加できる。`create` は `{ render(draw, camera), dispose() }` を返す。`objects`（0〜1）は、`createObjects` で置いた物の艶の強さとする。
+
+影は、シーンの直下に追加した `DirectionalLight` を使用して付ける。通常の描画で消灯するライトには、`light.userData.shadowIntensity` に影を付ける間の強さを指定する。素材の `userData.castShadow` を `false` にすると、その素材の面は影を作らない。戻り値の API は `current()`・`set(id)` とする。
+
 ## audio プラグイン
 
 `audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。効果音の名前は素材の名前とし、音声の素材は最初にまとめて読み込む。`effects`（`{ 名前: { gain, url } }`）で既定の音量や、素材にない音の URL を指定できる。`footsteps` を省略すると素材 `audio/footstep-*` を使用する。戻り値の API は `playSfx(name, { gain, delay, at, share, spatial })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`settings: false` を指定しない限り、設定画面に「サウンド」（音量）を加える。音量を変えたときは `testSound`（既定 `audio/click`）を鳴らす。`playSfx` に `at`（`{ x, y, z }`）を渡すと、マルチプレイの参加者の画面でもその位置の音として鳴らす。`share: false` を指定すると送らない。`spatial`（`{ gain, pan }`）は自分の画面で鳴らす音量と左右とする。
