@@ -58,5 +58,16 @@
   "hotel.sideKey": "客室の鍵",
   "hotel.sideLocked": "客室の鍵が必要だ。",
   "hotel.closeDoor": "閉める",
-  "hotel.desk": "大きな机の下"
+  "hotel.desk": "大きな机の下",
+  "hotel.hint.drawer": "ヒント：引き出しの中を確認しよう。",
+  "hotel.hint.desk": "ヒント：小さな机の上を確認しよう。",
+  "hotel.hint.shelf": "ヒント：棚の上を確認しよう。",
+  "hotel.hint.crate": "ヒント：木箱の上を確認しよう。",
+  "hotel.hint.dresser": "ヒント：引き出し付きの家具の天板を確認しよう。",
+  "hotel.hint.sideKey": "ヒント：まず客室の鍵を別の客室で探そう。",
+  "hotel.hint.side": "ヒント：廊下に並ぶ客室の家具を確認しよう。",
+  "hotel.hint.left": "左",
+  "hotel.hint.right": "右",
+  "hotel.hint.sideKeyExact": "ヒント：入口から進んで{side}側の{row}番目の客室に客室の鍵がある。",
+  "hotel.hint.sideExact": "ヒント：入口から進んで{side}側の{row}番目の客室を探そう。"
 }

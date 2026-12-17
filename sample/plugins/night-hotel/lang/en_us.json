@@ -58,5 +58,16 @@
   "hotel.sideKey": "Guest room key",
   "hotel.sideLocked": "A guest room key is required.",
   "hotel.closeDoor": "Close",
-  "hotel.desk": "Under the large desk"
+  "hotel.desk": "Under the large desk",
+  "hotel.hint.drawer": "Hint: Check inside the drawers.",
+  "hotel.hint.desk": "Hint: Check the small desk.",
+  "hotel.hint.shelf": "Hint: Check the shelf.",
+  "hotel.hint.crate": "Hint: Check the crate.",
+  "hotel.hint.dresser": "Hint: Check the top of the dresser.",
+  "hotel.hint.sideKey": "Hint: Look for a guest room key in another room.",
+  "hotel.hint.side": "Hint: Search the furniture in the guest rooms.",
+  "hotel.hint.left": "left",
+  "hotel.hint.right": "right",
+  "hotel.hint.sideKeyExact": "Hint: The guest room key is in room {row} on the {side}, counting from the entrance.",
+  "hotel.hint.sideExact": "Hint: Search room {row} on the {side}, counting from the entrance."
 }

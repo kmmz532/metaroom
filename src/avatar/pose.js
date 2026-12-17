@@ -451,8 +451,9 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   setJoint(rig.leftLowerArm, proneMix(-arms.leftLower, -45 - 10 * crawlSwing));
   setJoint(rig.rightLowerArm, proneMix(-arms.rightLower, -45 + 10 * crawlSwing));
   // 指を曲げて握る（親指は浅く曲げる）。指さしでは人差し指だけ伸ばす
-  const hold = context.heldRight && !emote?.id && prone < 0.1;
-  const grip = Math.max(emoteGrip(emote), carryPose?.weight || 0, hold ? 0.85 : 0, context.debugGrip ? 1 : 0);
+  const hold = !emote?.id && prone < 0.1 ? THREE.MathUtils.clamp(Number(context.heldRight) || 0, 0, 1) : 0;
+  const draw = hold * hold * (3 - 2 * hold);
+  const grip = Math.max(emoteGrip(emote), carryPose?.weight || 0, 0.85 * draw, context.debugGrip ? 1 : 0);
   const pointing = emote?.def?.hand === 'point';
   const fingers = emote?.def?.fingers?.(emote.t);
   for (const side of HAND_SIDES)
@@ -518,10 +519,12 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   if (hold && rig.rightUpperArm && rig.rightLowerArm && rig.rightHand) {
     const yaw = actor.rotation.y;
     const height = context.height ?? 1.6;
-    const target = new THREE.Vector3(actor.position.x - Math.cos(yaw) * height * 0.15 + Math.sin(yaw) * height * 0.28,
-      actor.position.y + height * (0.65 - 0.16 * crouch - 0.12 * deep - 0.19 * sitAmt),
-      actor.position.z + Math.sin(yaw) * height * 0.15 + Math.cos(yaw) * height * 0.28);
-    reachHand(rig.rightUpperArm.bone, rig.rightLowerArm.bone, rig.rightHand, target, 0.95, new THREE.Vector3(0, -1, 0));
+    const lateral = height * THREE.MathUtils.lerp(0.22, 0.15, draw);
+    const forward = height * THREE.MathUtils.lerp(-0.04, 0.28, draw);
+    const target = new THREE.Vector3(actor.position.x - Math.cos(yaw) * lateral + Math.sin(yaw) * forward,
+      actor.position.y + height * (THREE.MathUtils.lerp(0.48, 0.65, draw) - 0.16 * crouch - 0.12 * deep - 0.19 * sitAmt),
+      actor.position.z + Math.sin(yaw) * lateral + Math.cos(yaw) * forward);
+    reachHand(rig.rightUpperArm.bone, rig.rightLowerArm.bone, rig.rightHand, target, Math.min(0.95, hold * 3), new THREE.Vector3(0, -1, 0));
     context.shownHands?.push('right');
   }
 }
