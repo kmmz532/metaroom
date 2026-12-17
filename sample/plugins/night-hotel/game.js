@@ -289,7 +289,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     elapsedMs = Math.min(604800000, elapsedMs + Math.max(0, Number.isFinite(elapsed) ? elapsed : 0)*1000);
     state.stats[0] = Math.round(elapsedMs);
     if(state.phase==='chase-intro'){
-      if(chaseReady){state.time=Math.max(0,state.time-dt);if(state.time===0)state.phase='chase';}
+      if(chaseReady||state.time<2.5){state.time=Math.max(0,state.time-dt);if(state.time===0)state.phase='chase';}
       return;
     }
     if(state.phase==='chase'){

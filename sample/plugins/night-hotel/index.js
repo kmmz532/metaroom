@@ -486,6 +486,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           attackClock = 0;
           animation.fear(['waiting', 'warning', 'passing', 'rebound', 'failed','chase-intro','chase'].includes(s.phase), s.phase === 'waiting' ? 0.35 : s.phase === 'rebound' ? 0.65 : s.phase === 'warning' ? 0.8 : 1);
           // Checkpoints are saved when physically reached, not when the preceding door opens.
+          if (s.phase === 'chase-intro') sound.play('presence', .85);
           if (s.phase === 'waiting') sound.play('presence', 0.55);
           if (s.phase === 'warning' || s.phase === 'rebound') sound.play('warning', 0.55);
           if (s.phase === 'passing') sound.play(frontier.plan.threat, 0.65);
@@ -770,7 +771,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       });
 
       hooks.filter('player:speed', speed=>inHotel()&&snapshot?.phase==='chase'?Math.max(3.7,speed):speed);
-      const frozen = () => Boolean(travel || pending || (inHotel() && (localHidden || hideMotion || snapshot.phase === 'failed')));
+      const frozen = () => Boolean(travel || pending || (inHotel() && (localHidden || hideMotion || (snapshot.phase === 'failed'||snapshot.phase==='chase-intro'&&snapshot.time<2.5))));
       hooks.filter('input:move', (move) => {
         if (frozen()) return { forward: 0, right: 0 };
         if (deskAssist) {
@@ -1005,9 +1006,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           rattleClock = 0.85;
         }
         hotelLights.update(visible, actor.position);
-        if (s.phase === 'passing' || s.phase === 'failed' || s.phase==='chase') {
+        if (s.phase === 'passing' || s.phase === 'failed' || s.phase==='chase' || s.phase==='chase-intro'&&s.time<2.5) {
           const chasing=isChaseRoom(s.room);
-          const z = chasing?chasePosition(positions,s.time):threatPosition(s, positions);
+          const intro=s.phase==='chase-intro';
+          const z = intro?rooms[s.room-1].bounds.maxZ-1.1:chasing?chasePosition(positions,s.time):threatPosition(s, positions);
           const attacked = s.phase === 'failed' && !localHidden && !coveredByFurniture(room, actor.position, actor.rotation.y, player.avatar.height, player.movement.state.proneBlend, sittingOnFloor());
           attackClock += dt;
           const target = attacked ? room : roomAt(z);
@@ -1017,6 +1019,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             target.creature.userData.setKind(kind);
             target.creature.position.set(Math.sin(clock * 13) * 0.12, 1.5 + Math.sin(clock * 9) * 0.12, z - target.centre.z);
             target.creature.rotation.y = s.pass ? 0 : Math.PI;
+            if(chasing){target.creature.userData.animateChase(clock);if(intro){target.creature.position.y=-.65+2.15*ease(1-s.time/2.5);}}
             if (attacked) {
               const approach = 2.7 - 2.4 * ease(attackClock / 0.85);
               const yaw = actor.rotation.y;
@@ -1091,6 +1094,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           camera.position.z=THREE.MathUtils.clamp(camera.position.z,b.minZ+.12,b.maxZ-.12);
           camera.position.y=THREE.MathUtils.clamp(camera.position.y,.15,2.66);
           camera.lookAt(actor.position.x,actor.position.y+viewHeight()*.72,actor.position.z);
+        }
+        if (snapshot?.phase === 'chase-intro' && snapshot.time<2.5 && !reducedMotion.matches) {
+          camera.position.y += Math.sin(clock*24)*.018;
         }
         if (snapshot?.phase === 'chase' && !reducedMotion.matches) {
           camera.position.y += Math.sin(clock*13)*.012;
