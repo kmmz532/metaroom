@@ -1,6 +1,8 @@
 // 頼まれた動き（一周する、回る、跳ねる、エモート）と、プレイヤーのエモートへの返事。
 // 動きは intent（body.js）に重ねる値として返す
+import { clearLine, isFree } from './path.js';
 const TRICKS = [
+  ['wander', /うろうろ|ウロウロ|ぶらぶら|ブラブラ|(適当|てきとう|テキトー|テキトウ|自由|好き)に.{0,6}(歩|ある|動|うご)|\b(wander|roam)\b/i],
   ['circle', /(周り|まわり|周囲).{0,8}(一周|1周|１周|二周|[2-5２-５]周|周って|回って|まわって|ぐるぐる|歩いて|走って)|(一|二|三|[1-5１-５])周(し|回|まわ)/],
   ['spin', /(くるっと|くるくる|くるりと|その場で).{0,4}(回|まわ|して)|^(回って|まわって)/],
   ['jump', /(ジャンプ|じゃんぷ)(して|してみて|できる)|(跳んで|とんで|飛んで|跳ねて)(み|[!！]|$)|\bjump\b/i],
@@ -36,7 +38,7 @@ const JUMP_SECONDS = 0.55;
 const JUMP_HEIGHT = 0.42;
 const turn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-export function createTricks({ durationOf }) {
+export function createTricks({ durationOf, random = Math.random }) {
   let move = null; // circle、spin、jump のどれか
   let emote = null;
   let answer = null;
@@ -54,9 +56,10 @@ export function createTricks({ durationOf }) {
     active: () => Boolean(move),
     cancel,
     play,
-    start({ id, count }) {
+    start({ id, count=1, seconds=10 }) {
       if (EMOTES.includes(id)) return play(id);
-      move = { id, count, time: 0, turned: 0, stalled: 0 };
+      if(!['circle','spin','jump','wander'].includes(id))return false;
+      move = { id, count, seconds:Math.max(3,Math.min(30,seconds)), time: 0, turned: 0, stalled: 0 };
       return true;
     },
     // プレイヤーがエモートを始めたとき。少し間を置いて返す
@@ -67,7 +70,7 @@ export function createTricks({ durationOf }) {
       cooldown = 4;
     },
     // intent に重ねる値と、終わったときの発言のキー { patch, say }
-    update(dt, at, friend) {
+    update(dt, at, friend, world=null) {
       cooldown = Math.max(0, cooldown - dt);
       if (answer && (answer.wait -= dt) <= 0) {
         play(answer.id);
@@ -77,6 +80,24 @@ export function createTricks({ durationOf }) {
       const patch = emote ? { emote: emote.id } : {};
       if (!move) return { patch };
       move.time += dt;
+      if(move.id==='wander'){
+        if(move.time>=move.seconds){move=null;return {patch:{...patch,goal:null},say:'wanderDone'};}
+        if(!world){move=null;return {patch,say:'wanderBlocked'};}
+        move.origin??={x:at.x,z:at.z};
+        const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+        if(!move.goal||dist(at,move.goal)<.3||move.time-move.chosen>3.5){
+          const boxes=world.boxes(),bounds=world.bounds;
+          move.goal=null;move.chosen=move.time;
+          for(let i=0;i<16;i++){
+            const angle=random()*Math.PI*2,r=1+random()*1.8;
+            const goal={x:move.origin.x+Math.sin(angle)*r,z:move.origin.z+Math.cos(angle)*r};
+            if(dist(at,goal)<.7||goal.x<bounds.minX+.25||goal.x>bounds.maxX-.25||goal.z<bounds.minZ+.25||goal.z>bounds.maxZ-.25||dist(goal,friend)<.65)continue;
+            if(isFree(goal,boxes,.25)&&clearLine(at,goal,boxes,.22)){move.goal=goal;break;}
+          }
+          if(!move.goal){move=null;return {patch:{...patch,goal:null},say:'wanderBlocked'};}
+        }
+        return {patch:{...patch,goal:move.goal,reach:.22,run:false,rescue:false,face:null}};
+      }
       if (move.id === 'spin') {
         const left = SPIN_SECONDS * move.count - move.time;
         if (left <= 0) move = null;
