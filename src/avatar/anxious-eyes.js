@@ -19,6 +19,14 @@ export function anxiousGaze(time,strength){
  const blend=Math.min(1,elapsed/.07),smooth=blend*blend*(3-2*blend);
  return {yaw:THREE.MathUtils.lerp(prev.yaw,next.yaw,smooth)*s,pitch:THREE.MathUtils.lerp(prev.pitch,next.pitch,smooth)*s};
 }
+// Shared by the sender's VRM and the reconstructed receiver-side applier.
+export function gazeAngles(time,strength){
+ const {yaw,pitch}=anxiousGaze(time,strength);
+ return {yaw:THREE.MathUtils.radToDeg(yaw),pitch:THREE.MathUtils.radToDeg(pitch)};
+}
+export function gazeStrength(value,reduced=false){
+ return THREE.MathUtils.clamp(Number.isFinite(value)?value:0,0,1)*(reduced?.35:1);
+}
 function eyeNodes(root,humanoid){
  if(humanoid){
   const mapped=['leftEye','rightEye'].map(name=>humanoid.getRawBoneNode?.(name)).filter(n=>n?.parent);
@@ -58,8 +66,8 @@ export class AnxiousEyes {
   }
   look.autoUpdate=false;
   this.time+=Math.max(0,Math.min(dt,.1));
-  const {yaw,pitch}=anxiousGaze(this.time,strength);
-  look.yaw=THREE.MathUtils.radToDeg(yaw);look.pitch=THREE.MathUtils.radToDeg(pitch);
+  const {yaw,pitch}=gazeAngles(this.time,strength);
+  look.yaw=yaw;look.pitch=pitch;
   return true;
  }
  update(dt,root,humanoid,actor,strength,head=null,sampleTime=null){
