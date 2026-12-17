@@ -44,6 +44,9 @@ export function parseAgentOutput(raw){
  if(text.includes('<|tool_call_'))return null;
  const native=parseNative(text);
  if(native)return native;
+ // Some tokenizers remove the tool markers but leave the call and narration.
+ const leading=/^\s*(\[\s*[A-Za-z][A-Za-z0-9_-]*\s*\([^\n]*?\)\s*\])(?:\s+|(?=[^\x00-\x7f]))/.exec(text);
+ if(leading)return parseNative(leading[1]);
  let value;
  try{value=JSON.parse(text);}catch{
   // Never display malformed tool markup as conversational text.
