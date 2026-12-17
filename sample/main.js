@@ -260,7 +260,7 @@ host.use(
 );
 const mp = host.plugins.get('multiplayer');
 // AIの仲間。設定画面で有効にするまで、姿・メニュー・会話モデルは用意しない
-host.use(aiCompanion({ avatars }));
+host.use(aiCompanion({ avatars, seats:()=>me.areas.currentId()==='room'?seats:[] }));
 host.use(nightHotel({ roomGroup }));
 host.use(surprised({ player: me }));
 const roomDialog = {
@@ -280,14 +280,6 @@ document.getElementById('btn-settings').addEventListener('click', () => settings
 // 部屋のパネルやチャットを開いている間は開かない
 hooks.guard('menu:open', () => !roomDialog.open && !chatUi.overlay.isOpen());
 // 表情・エモート・速度・視点・アバター・座るは createPlayer が加える。ここではサンプルの項目を加える
-host.menu.add('root', () => [
-  {
-    label: t('lamp.name'),
-    icon: 'lightbulb',
-    order: 70,
-    run: () => host.registries.of('interactable').get('lamp')?.action().run()
-  }
-]);
 host.menu.add('tools', () => [
   { label: t('sample.update.check'), icon: 'arrows-rotate', order: 31, visible: () => Boolean(samplePwa) && host.plugins.get('portal').area()!=='night-hotel', run: async () => {
     try {const status=await samplePwa.update();if(status==='current')showToast(t('sample.update.current'));}
