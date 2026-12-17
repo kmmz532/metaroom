@@ -69,12 +69,26 @@ function collectScope(scope, referenced, out) {
   }
 }
 
+// userData.bakeColor を付けた単色の素材は、色を頂点に書き込み、色の違う物どうしも1つにまとめる。
+// 後から色を変えない MeshLambertMaterial（color 以外は既定のまま）だけに付ける
+const bakedMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+const canBake = (mesh) =>
+  mesh.material.userData.bakeColor === true &&
+  !Object.hasOwn(mesh.material, 'onBeforeCompile') &&
+  !mesh.geometry.attributes.color;
+function bakeColor(geometry, { r, g, b }) {
+  const { count } = geometry.attributes.position;
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) colors.set([r, g, b], i * 3);
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+}
+
 function mergeScope(scope, referenced) {
   const meshes = [];
   collectScope(scope, referenced, meshes);
   const buckets = new Map();
   for (const mesh of meshes) {
-    const key = `${mesh.material.uuid}|${mesh.castShadow}|${mesh.receiveShadow}|${geometryKey(mesh.geometry)}`;
+    const key = `${(canBake(mesh) ? bakedMaterial : mesh.material).uuid}|${mesh.castShadow}|${mesh.receiveShadow}|${geometryKey(mesh.geometry)}`;
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(mesh);
   }
@@ -84,16 +98,18 @@ function mergeScope(scope, referenced) {
   let merged = 0;
   for (const list of buckets.values()) {
     if (list.length < 2) continue;
+    const baked = canBake(list[0]);
     const geometry = mergeGeometries(
       list.map((mesh) => {
         const g = mesh.geometry.clone();
         g.clearGroups();
+        if (baked) bakeColor(g, mesh.material.color);
         return g.applyMatrix4(local.multiplyMatrices(toScope, mesh.matrixWorld));
       }),
       false
     );
     if (!geometry) continue;
-    const batch = new THREE.Mesh(geometry, list[0].material);
+    const batch = new THREE.Mesh(geometry, baked ? bakedMaterial : list[0].material);
     batch.castShadow = list[0].castShadow;
     batch.receiveShadow = list[0].receiveShadow;
     batch.matrixAutoUpdate = false;

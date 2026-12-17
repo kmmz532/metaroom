@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 import { HOTEL_ENTRANCE, DOOR_OPENING, wallSpans } from './doorway.js';
 
 function canvasTexture(paint, repeat = 1) {
@@ -12,7 +13,9 @@ function canvasTexture(paint, repeat = 1) {
   return texture;
 }
 
-export function createLobby(group, half, ceiling) {
+export function createLobby(room, half, ceiling) {
+  const group = new THREE.Group();
+  room.add(group);
   const material = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...options });
   const walnut = material(0x73503b);
   const dark = material(0x312721);
@@ -175,5 +178,8 @@ export function createLobby(group, half, ceiling) {
     box(x, 1.65, 3.76, 0.045, 1.27, 0.04, bronze);
     box(x, 1.65, 3.76, 1.48, 0.045, 0.04, bronze);
   }
+  // 動かないため、素材ごとにまとめて描画の回数を減らす
+  freezeStatic([group]);
+  mergeStaticMeshes([group], new Set());
   return { colliders, seats };
 }
