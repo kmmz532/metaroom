@@ -2,12 +2,19 @@
 import { pipeline } from '@huggingface/transformers';
 import { MODEL, REVISION } from './model.js';
 
+let reported = 0;
+function progress_callback() {
+  const now = Date.now();
+  if (now - reported < 1000) return;
+  reported = now;
+  postMessage({ type: 'progress' });
+}
 async function load() {
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('WebGPU adapter is unavailable');
   // 16ビット浮動小数点に対応しない GPU では、少し大きい q4 を使う
   const dtype = adapter.features.has('shader-f16') ? 'q4f16' : 'q4';
-  const generate = await pipeline('text-generation', MODEL, { revision: REVISION, device: 'webgpu', dtype });
+  const generate = await pipeline('text-generation', MODEL, { revision: REVISION, device: 'webgpu', dtype, progress_callback });
   // 実際に生成できることを確かめ、シェーダーの準備も済ませる
   await generate([{ role: 'user', content: 'こんにちは' }], { max_new_tokens: 1 });
   return generate;

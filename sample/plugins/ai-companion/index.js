@@ -13,6 +13,7 @@ import { createBody } from './body.js';
 import { createBrain } from './brain.js';
 import { deleteModel } from './model.js';
 import { cleanReply, readOrder } from './orders.js';
+import { createTricks, EMOTES, readTrick } from './tricks.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 
@@ -224,7 +225,9 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
 
       // ---- 指示と会話 ----
       const alone = () => Boolean(body) && !mp.isConnected();
+      const tricks = createTricks({ durationOf: (id) => player.resolveEmote(id)?.duration ?? 0 });
       function give(next) {
+        tricks.cancel();
         order = next;
         say(t(`aiCompanion.order.${next}.reply`));
       }
@@ -251,7 +254,16 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       }
       hooks.on('chat:send', (text) => {
         if (!alone() || !text.trim()) return;
-        const next = readOrder(text, { calm: currentGame()?.calm?.() ?? true });
+        const playing = currentGame();
+        const calm = playing?.calm?.() ?? true;
+        const trick = readTrick(text);
+        if (trick) {
+          const gesture = EMOTES.includes(trick.id);
+          // ゲーム中は持ち場を離れず、危険のないときのエモートだけに応じる
+          if (playing && !(gesture && calm)) return say(t('aiCompanion.trick.later'));
+          if (tricks.start(trick)) return say(t(`aiCompanion.trick.${gesture ? 'emote' : trick.id}`), 'joy');
+        }
+        const next = readOrder(text, { calm });
         if (next) give(next);
         else void answer(text);
       });
@@ -302,6 +314,21 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
             action: { area: here }
           };
         }
+        const emoteId = player.emote.id;
+        if (emoteId !== seenEmote) {
+          seenEmote = emoteId;
+          const near = player.group.position.distanceTo(body.record.position) < 8;
+          if (emoteId && near && (game?.calm?.() ?? true)) tricks.notice(emoteId);
+        }
+        if (moved || (game && tricks.active())) tricks.cancel();
+        const { patch, say: done } = tricks.update(dt, body.record.position, player.group.position);
+        const { emote, ...motion } = patch;
+        if (!game) Object.assign(intent, motion);
+        if (emote && !intent.action?.id && !intent.action?.hotelHidden) {
+          intent.action = { ...intent.action, id: emote };
+          if (!moodTime) [mood, moodTime] = ['joy', 1];
+        }
+        if (done) say(t(`aiCompanion.trick.${done}`), done === 'circled' ? 'joy' : 'sad');
         moodTime = Math.max(0, moodTime - dt);
         // 怖がる視線と震え（hotelFear・hotelGaze）も表情に含める
         intent.action = face
@@ -312,6 +339,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         for (const key of intent.say ?? []) say(t(`aiCompanion.say.${key}`), moodOf(key));
       });
       const head = player.group.position.clone();
+      let seenEmote = null;
 
       context.onDispose(stop);
       if (enabled) start();

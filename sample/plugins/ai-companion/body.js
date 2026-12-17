@@ -112,7 +112,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     placed = true;
   }
 
-  // intent: { visible, place, fixed, goal, reach, accept, run, crouch, rescue, action }（companion-game と index.js が作る）
+  // intent: { visible, place, fixed, goal, reach, accept, run, crouch, rescue, face, turn, lift, action }（companion-game と index.js が作る）
   // world: { boxes(), bounds }
   function update(dt, intent, world, look) {
     let speed = 0;
@@ -199,6 +199,8 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       record.actionAt = performance.now();
     record.action = { blink: true, look: [0, 0], ...intent.action };
 
+    if (intent.turn) record.heading += intent.turn;
+    position.y = intent.lift ?? 0;
     const actor = ref && (ref.actor || ref.root);
     if (!actor) return;
     // カメラが体の中に入るときは描かない

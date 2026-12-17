@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearLine, findPath, freeSpotNear, isFree } from '../sample/plugins/ai-companion/path.js';
+import { createBrain } from '../sample/plugins/ai-companion/brain.js';
 import { deleteModel, MODEL } from '../sample/plugins/ai-companion/model.js';
 import { cleanReply, readOrder } from '../sample/plugins/ai-companion/orders.js';
 import en from '../sample/plugins/ai-companion/lang/en_us.json' with { type: 'json' };
@@ -63,6 +64,25 @@ test('deleting the model removes only its own files from the shared cache', asyn
   assert.equal(await deleteModel(storage), 1);
   assert.deepEqual(files.map(({ url }) => url), ['https://huggingface.co/other/model/config.json']);
   assert.equal(await deleteModel({ has: async () => false }), 0);
+});
+
+test('a stalled model load is retried once and then reported as failed', async () => {
+  const workers = [];
+  const states = [];
+  const spawn = () => workers[workers.push({ terminate() { this.ended = true; } }) - 1];
+  const brain = createBrain({ spawn, gpu: () => ({}), stalledMs: 20, onStatus: (state) => states.push(state) });
+  const { error } = console;
+  console.error = () => {};
+  brain.start();
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  console.error = error;
+  assert.equal(workers.length, 2);
+  assert.ok(workers.every(({ ended }) => ended));
+  assert.deepEqual(states, ['loading', 'failed']);
+  brain.start();
+  workers[2].onmessage({ data: { type: 'ready' } });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(brain.status(), 'ready');
 });
 
 test('both languages define the same texts', () => {
