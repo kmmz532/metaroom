@@ -86,3 +86,22 @@ export function serviceLeverPlacement(depth){
  return {x:-1.65,z:-depth/2+.17,targetZ:-depth/2+.90,yaw:0,
   clearance:footprint(-1.65,-depth/2+.85,1.1,1.3)};
 }
+
+// Cosmetic guest-room variation: never obstruct the door, key surface,
+// wardrobe access or the path between them. Work in unmirrored room space.
+export function guestAccessoryPlacement(seed,index,side,z,blocked=[]){
+ if(index===2)return null; // keep the large desk's hiding area open
+ const roll=(Math.imul((seed^(index+1))>>>0,0x9e3779b1)>>>0);
+ const type=['crate','lamp','plant'][roll%3];
+ const w=.64,d=.55,h=type==='crate'?.49:.58;
+ const candidates=[[4,1.65],[4.35,2.20],[3.65,2.25],[4.55,1.45]];
+ const used=[...blocked,footprint(side*2.85,z,1.8,1.6),
+  footprint(side*4.65,z-.80,2.6,1.3)];
+ for(let i=0;i<candidates.length;i++){
+  const [cx,dz]=candidates[(i+(roll>>>8)%candidates.length)%candidates.length];
+  const x=side*cx,at=z+dz,bounds=footprint(x,at,w,d);
+  if(used.some(b=>overlaps(bounds,b,.22)))continue;
+  return {type,x,z:at,w,d,h,bounds};
+ }
+ return null;
+}
