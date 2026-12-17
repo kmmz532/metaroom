@@ -23,6 +23,11 @@ export function buildSettingRow(item, refreshers) {
     refreshers.push(() => {
       control.checked = item.value();
     });
+  } else if (item.type === 'text') {
+    control=el('input','',{type:'text',maxLength:item.maxLength??64,placeholder:item.placeholder??''});
+    control.addEventListener('change',()=>{item.set(control.value);control.value=item.value();});
+    control.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();control.blur();}});
+    refreshers.push(()=>{if(document.activeElement!==control)control.value=item.value();});
   } else if (item.type === 'select') {
     control = el('select');
     for (const [value, label] of Object.entries(item.options)) {
@@ -56,6 +61,7 @@ export function buildSettingRow(item, refreshers) {
   } else if (item.type === 'button') {
     control = el('button', 'btn', { type: 'button', textContent: item.button });
     control.addEventListener('click', item.run);
+    if(item.disabled)refreshers.push(()=>{control.disabled=Boolean(item.disabled());});
   } else {
     throw new Error(`unknown setting type: ${item.type}`);
   }
