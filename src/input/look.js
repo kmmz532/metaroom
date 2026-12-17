@@ -22,8 +22,8 @@ export function createLookInput({
   onLockChange = () => {}
 }) {
   const state = {
-    sensitivity: loadPref('look-sensitivity', 1, (v) => v >= 0.2 && v <= 3),
-    invertY: loadPref('invert-look-y', false)
+    sensitivity: loadPref('look-sensitivity', 1, (v) => v >= 0.2 && v <= 3, { share: 'look-sensitivity' }),
+    invertY: loadPref('invert-look-y', false, undefined, { share: 'invert-look-y' })
   };
   // iPad などはポインターロックが使いにくいため、ドラッグで動かす
   const prefersDrag = navigator.maxTouchPoints > 1 && /iPad|Mac/i.test(navigator.platform);
@@ -118,7 +118,7 @@ export const TOUCH_UI_MODES = ['auto', 'on', 'off'];
 export function createTouchUi() {
   const hasTouch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
   document.body.classList.toggle('has-touch', hasTouch);
-  const state = { mode: loadPref('touch-ui', 'auto', (v) => TOUCH_UI_MODES.includes(v)), lastTouch: hasTouch };
+  const state = { mode: loadPref('touch-ui', 'auto', (v) => TOUCH_UI_MODES.includes(v), { share: 'touch-ui' }), lastTouch: hasTouch };
   const update = () =>
     document.body.classList.toggle('touch-ui', state.mode === 'on' || (state.mode === 'auto' && state.lastTouch));
   update();

@@ -17,7 +17,13 @@ export default function avatarCustomize({ player: { avatar, view }, storageKey =
     id: 'avatar-customize',
     setup(context) {
       const { t, hooks, dialog } = context;
-      const saved = () => loadPref(storageKey, {});
+      const saved = () =>
+        loadPref(storageKey, {}, undefined, {
+          share: 'avatar-custom',
+          merge: (current, carried) => ({ ...current, ...carried })
+        });
+      // 標準アバターを使っていなくても、引き継ぎの対象として登録する
+      saved();
       const rotate = (dx, dy) => hooks.emit('look:rotate', { dx, dy });
       const open = () => openCustomizeDialog({ dialog, t, avatar, view, rotate });
       hooks.filter('avatar:custom', (value, id) => saved()[id] ?? value);

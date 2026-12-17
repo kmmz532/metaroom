@@ -71,7 +71,12 @@ export default function gamepad({
       }
       const allowPress = (id) => (!modalOpen() || id === 'back' || id === 'settings') && canPress(id);
       const allowMove = () => !modalOpen() && !context.app?.menu.state.open && canMove();
-      const saved = settings ? loadPref('gamepad-bindings', {}, (v) => v !== null && !Array.isArray(v)) : {};
+      const saved = settings
+        ? loadPref('gamepad-bindings', {}, (v) => v !== null && !Array.isArray(v), {
+            share: 'gamepad-bindings',
+            merge: (current, carried) => ({ ...current, ...carried })
+          })
+        : {};
       const input = createGamepadInput({
         bindings: loadGamepadBindings(bindings, saved),
         onPress: (id) => {

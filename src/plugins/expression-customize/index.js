@@ -26,9 +26,10 @@ export default function expressionCustomize({ player: { view }, storageKey = 'ex
     setup(context) {
       const { t, hooks, dialog, showToast } = context;
       const save = (value) => savePref(storageKey, value);
-      setCustomExpression(loadPref(storageKey, {}));
+      setCustomExpression(loadPref(storageKey, {}, undefined, { share: 'expression-custom' }));
       const store = createPresetStore({
         storageKey: `${storageKey}-presets`,
+        share: 'expression-presets',
         valid: (value) => value !== null && typeof value === 'object'
       });
       const matches = ({ value }) => sameWeights(value, getCustomExpression());

@@ -22,6 +22,7 @@ import assets, { shaders } from 'virtual:metaroom-assets';
 import avatars from 'virtual:metaroom-avatars';
 import audio from 'metaroom/plugins/audio';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
+import mirror from 'metaroom/plugins/mirror';
 import portal from 'metaroom/plugins/portal';
 import portalGate from './plugins/portal-gate/index.js';
 import shaderStyles from 'metaroom/plugins/shaders';
@@ -193,8 +194,15 @@ host.use(
   })
 );
 
+// ---- 庭の鏡（mirror プラグイン） ----
+host.use(mirror({ prefPrefix: 'sample:' }));
+const gardenMirror = host.plugins.get('mirror').create({ width: 2.4, height: 2.1 });
+gardenMirror.position.set(GARDEN.x - GARDEN.half + 0.05, 0, GARDEN.z);
+gardenMirror.rotation.y = Math.PI / 2;
+gardenGroup.add(gardenMirror);
+
 // ---- ほかのワールドへのポータル（world-link プラグイン） ----
-// サンプルでは同じページへつなぐ。移った先では、庭のこのポータルの前に着く
+// 部室のワールドへつなぐ。spawn に world-gate を付けて開かれたときは、庭のこのポータルの前に着く
 const WORLD_GATE = { x: GARDEN.x + 3, z: GARDEN.z - GARDEN.half + 0.5 };
 const worldGate = host.plugins.get('portal-gate').create({ color: 0xa78bfa });
 worldGate.position.set(WORLD_GATE.x, 0, WORLD_GATE.z);
@@ -204,14 +212,14 @@ host.use(
     player: { group: player },
     links: [
       {
-        id: 'sample-world',
-        url: './',
-        spawn: 'world-gate',
+        id: 'clubroom',
+        url: 'https://osu-denken.net/clubroom-walkthrough/',
+        carry: true,
         area: 'garden',
         anchor: worldGate,
         reach: 0.5,
         auto: true,
-        name: 'metaroom sample'
+        name: () => t('sample.world.clubroom')
       }
     ],
     arrive: ({ spawn }) => {

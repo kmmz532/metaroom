@@ -21,7 +21,11 @@ export default function emoteCustomize({ player, storageKey = 'emote-custom' }) 
     id: 'emote-customize',
     setup(context) {
       const { t, hooks, dialog, showToast } = context;
-      const store = createPresetStore({ storageKey, valid: (value) => decodeMotion(value) !== null });
+      const store = createPresetStore({
+        storageKey,
+        share: 'emote-presets',
+        valid: (value) => decodeMotion(value) !== null
+      });
 
       // 参加者の動作の定義は毎フレーム求められるため、作ったものを使い回す。
       // 定義は姿勢の値を使い回すが、求めた直後に反映するため、複数のアバターで共有できる

@@ -34,7 +34,7 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
   const decode = (recording) =>
     recording.then((data) => (data ? context.decodeAudioData(data) : null)).catch(() => null);
   let context = null;
-  let volume = loadPref(volumeKey, 1, (v) => v >= 0 && v <= 1);
+  let volume = loadPref(volumeKey, 1, (v) => v >= 0 && v <= 1, { share: 'volume' });
   let lastFootstep = -1;
   let primed = false;
   let resumePending = null;

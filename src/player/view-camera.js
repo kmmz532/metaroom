@@ -35,7 +35,7 @@ export const BODY_PARTS = {
 
 export function createViewCamera({ camera, actor, ceiling = Infinity, firstPersonFovKey = 'first-person-fov' }) {
   const vfov = { [VIEW.FIRST]: 60, [VIEW.SECOND]: 35, [VIEW.THIRD]: 45 };
-  vfov[VIEW.FIRST] = loadPref(firstPersonFovKey, 60, (v) => v >= 50 && v <= 90);
+  vfov[VIEW.FIRST] = loadPref(firstPersonFovKey, 60, (v) => v >= 50 && v <= 90, { share: 'first-person-fov' });
   const state = { mode: VIEW.THIRD, yaw: Math.PI, pitch: 0.08, distance: 2.45 };
   let viewVfov = vfov[VIEW.THIRD];
   let zoomFovScale = 1; // 1人称のズーム倍率（視野角を狭めて拡大）

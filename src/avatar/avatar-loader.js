@@ -44,6 +44,7 @@ import {
   waitForTextures
 } from '@metaroom/avatar/avatar-textures.js';
 import { hideInactiveObjects, readUnityModelSettings } from '@metaroom/avatar/avatar-unity.js';
+import { carriedFrom, carryValue } from '../carry.js';
 import { loadPref, savePref } from '../prefs.js';
 import { createLoadingPanel, createStopwatch, nextFrame } from '../ui/loading-panel.js';
 import { bindFileInputs } from '../ui/file-drop.js';
@@ -56,6 +57,15 @@ export const AVATAR_FILE_ACCEPT =
   '.vrm,.glb,.gltf,.fbx,.pmx,.pmd,.zip,.unitypackage,.png,.jpg,.jpeg,.tga,.bmp,.webp,.mat,.meta,.prefab,.anim';
 
 const hex = (buffer) => Array.from(new Uint8Array(buffer), (v) => v.toString(16).padStart(2, '0')).join('');
+
+// 引き継いだアバターの URL は、出発したワールドと同じオリジンのものだけを使う
+function isCarriedUrl(url) {
+  try {
+    return typeof url === 'string' && new URL(url).origin === carriedFrom();
+  } catch {
+    return false;
+  }
+}
 
 // Unity の .mat から、材質名 → { guid（_MainTex）, renderMode, cull, cutoff, color, opacity, zWrite, matGuid（.mat 自体） } を読む
 async function readUnityMaterials(fileEntries) {
@@ -173,6 +183,19 @@ export function createAvatarLoader({
     selected = validChoice(id);
     if (defaultModels.length > 0) savePref(choiceKey, selected);
   };
+  const isDefaultChoice = (id) => defaultModels.length > 0 && validChoice(id) === id;
+  // ほかのワールドから引き継いだ標準アバター。同じ id のモデルがあればそれを選び、
+  // なければ出発したワールドのファイルを取得する（そのサーバーが CORS を許可している場合）
+  const carried = carryValue('avatar', () => {
+    if (choice() === 'custom') return undefined;
+    const model = defaultModel();
+    return model
+      ? { id: model.id, name: model.name, url: new URL(model.url, window.location.href).href }
+      : { id: selected };
+  });
+  const carriedChoice = typeof carried?.id === 'string' && isDefaultChoice(carried.id);
+  const carriedUrl = !carriedChoice && isCarriedUrl(carried?.url) ? carried.url : null;
+  if (carriedChoice) select(carried.id);
   const defaultModel = () => defaultModels.find((m) => m.id === selected) ?? null;
   const defaultName = () =>
     defaultModels.length > 0 && !defaultModel()
@@ -627,9 +650,33 @@ export function createAvatarLoader({
     }
   }
 
+  // 引き継いだ標準アバターのファイルを読み込む。表示できたら true
+  async function loadCarried() {
+    if (!carriedUrl || loading) return false;
+    loading = true;
+    loadingUI.show();
+    loadingUI.set('extract', 0, '');
+    let blob;
+    try {
+      const response = await fetch(carriedUrl, { credentials: 'omit' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      blob = await response.blob();
+    } catch (e) {
+      console.warn('引き継いだアバターの取得に失敗しました', e);
+      loadingUI.hide();
+      return false;
+    } finally {
+      loading = false;
+    }
+    const name = String(carried.name || carried.id || 'avatar').replace(/[\\/:*?"<>|]/g, '_');
+    await loadFiles([new File([blob], `${name}.vrm`)]);
+    return sources.has(state.root);
+  }
+
   // 保管したアバターを復元する。なければ標準のモデルを表示する（レガシーアバターを選んでいるときを除く）
   async function restore() {
-    await restoreSession();
+    if (carriedChoice) avatarSession?.clear();
+    else if (!(await loadCarried())) await restoreSession();
     if (sources.has(state.root)) return;
     if (defaultModel()) await loadDefault();
     else notify();

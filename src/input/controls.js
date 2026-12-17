@@ -3,6 +3,7 @@
 // command の値は関数か { run }。キー以外（ゲームコントローラー・メニューなど）からも ID で呼ぶ。
 // 保存した割り当ての重複や使えないキーは、初期キーか空いているキーに置き換える（key-bindings.js の resolveBindings）
 import { bindableKey, KEY_OPTIONS, keyLabel, matchesBinding, resolveBindings } from './key-bindings.js';
+import { carryValue } from '../carry.js';
 
 // 操作を ID で実行する。commands は登録先 command（registries.of('command') か context.registry('command')）
 export function runCommand(commands, id) {
@@ -25,6 +26,15 @@ export function createControls({
   const bindings = {};
   const defaults = {};
   let saved = load() || {};
+  // ほかのワールドへは、初期キーから変えた割り当てだけを引き継ぐ
+  const carried = carryValue('key-bindings', () => {
+    const custom = Object.entries(bindings).filter(([id, key]) => key !== defaults[id]);
+    return custom.length ? Object.fromEntries(custom) : undefined;
+  });
+  if (carried !== null && typeof carried === 'object' && !Array.isArray(carried)) {
+    saved = { ...saved, ...carried };
+    save(saved);
+  }
   const keybindIds = () => order.filter((id) => keybinds.has(id));
   function rebuild() {
     for (const key of Object.keys(defaults)) delete defaults[key];

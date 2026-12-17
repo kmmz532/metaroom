@@ -224,10 +224,10 @@ export function createPlayer(
   hooks.on('look:rotate', ({ dx, dy }) => rotateView(dx, dy));
   // 透け眉（前髪越しに眉毛を見せる）と、1人称の腕の表示
   const display = {
-    brow: loadPref(pref('brow-overlay'), false),
-    arms: loadPref(pref('first-person-hands'), showArms),
+    brow: loadPref(pref('brow-overlay'), false, undefined, { share: 'brow-overlay' }),
+    arms: loadPref(pref('first-person-hands'), showArms, undefined, { share: 'first-person-hands' }),
     // 2人称・3人称で、顔をカメラの方へ向ける
-    headLook: loadPref(pref('head-look'), true)
+    headLook: loadPref(pref('head-look'), true, undefined, { share: 'head-look' })
   };
   function toggleBrowOverlay() {
     savePref(pref('brow-overlay'), (display.brow = !display.brow));

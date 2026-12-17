@@ -87,7 +87,7 @@ export function createResolutionScaler() {
 }
 
 export function createRenderQuality(renderer) {
-  const state = { quality: loadPref('render-quality', 'auto', (v) => RENDER_QUALITY_LEVELS.includes(v)) };
+  const state = { quality: loadPref('render-quality', 'auto', (v) => RENDER_QUALITY_LEVELS.includes(v), { share: 'render-quality' }) };
   let scaler = createResolutionScaler();
   let held = false;
   let last = null;

@@ -53,7 +53,11 @@ export default function shaders({ style: initial = 'simple', prefPrefix = '' } =
         create: (c) => createCustomStyle(c, code, createShadows(c, SIMPLE_SHADOWS))
       });
 
-      let selected = loadPref(styleKey, initial, (value) => typeof value === 'string');
+      let selected = loadPref(styleKey, initial, (value) => typeof value === 'string', {
+        share: 'shader-style',
+        // 入力した GLSL は引き継がないため、カスタムの選択も引き継がない
+        merge: (current, carried) => (carried !== CUSTOM && styles.has(carried) ? carried : current)
+      });
       const current = () => [selected, initial].find((id) => styles.has(id)) ?? NONE;
       // 作った画面全体の効果。{ id, effect }
       let active = null;

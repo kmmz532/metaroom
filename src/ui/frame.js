@@ -65,7 +65,7 @@ export function createFrame({ title = '', help = null, barLabel = '', parent = d
 
   const suppressions = new Map();
   const fullySuppressed = () => [...suppressions.values()].some(allowHover => !allowHover);
-  let mode = loadPref('top-bar', 'auto', (v) => TOP_BAR_MODES.includes(v));
+  let mode = loadPref('top-bar', 'auto', (v) => TOP_BAR_MODES.includes(v), { share: 'top-bar' });
   const setTopBar = (visible) => document.body.classList.toggle('top-bar-visible', visible && mode !== 'hidden' && !fullySuppressed());
   let hideTimer;
   function showForTouch() {

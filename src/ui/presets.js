@@ -6,9 +6,12 @@ export const MAX_PRESET_NAME = 20;
 const MAX_PRESETS = 20;
 
 // storageKey: 保存する名前（prefs.js）/ valid(value): 保存した値を読み込めるか
+// share: ほかのワールドへ引き継ぐときの id（prefs.js）。引き継いだものは、今あるものに加える
 // 各プリセットは { id, name, value }（value は JSON にできる値）
-export function createPresetStore({ storageKey, valid = () => true }) {
-  let saved = loadPref(storageKey, [], Array.isArray).filter(
+export const mergePresets = (current, carried) =>
+  [...current, ...carried.filter((p) => !current.some(({ id }) => id === p?.id))].slice(0, MAX_PRESETS);
+export function createPresetStore({ storageKey, share, valid = () => true }) {
+  let saved = loadPref(storageKey, [], Array.isArray, { share, merge: mergePresets }).filter(
     (p) => typeof p?.id === 'string' && typeof p.name === 'string' && valid(p.value)
   );
   const store = (next) => {

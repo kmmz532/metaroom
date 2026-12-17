@@ -27,7 +27,7 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
       const overlay = createChatOverlay({ config: merged.overlay, t: translate, onSend: send, parent, toolbar });
       const bubbles = createChatBubbles({ config: merged.bubble, parent });
       const namePreference = 'chat-show-names';
-      let showNames = loadPref(namePreference, true);
+      let showNames = loadPref(namePreference, true, undefined, { share: namePreference });
       bubbles.showNames(showNames);
       context.settings?.addSection({
         id: 'chat',

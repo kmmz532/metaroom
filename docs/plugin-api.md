@@ -362,7 +362,37 @@ host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.t
 
 ## world-link プラグイン
 
-`world-link` は、ほかのサーバー（別の URL の metaroom）へ移る出入口を扱う。`links` の各要素は `{ id, url, spawn, area, anchor, reach, name, verb, auto, confirm }` とする。出入口に近づいて操作するか、`auto: true` なら入っただけで移る。移る前に確認のダイアログを出す（`confirm: false` で出さない）。移る先の URL には、着く場所 `metaroom-spawn` と出発したページ `metaroom-from` を追加する。着いた側では `arrive({ spawn, from })` を最初の更新の前に呼び、URL からこれらの値を削除する。`area` を指定した出入口は、そのエリアにいる間だけ使用できる（今いるエリアは `currentArea()`、省略時は portal プラグインのエリア）。戻り値の API は `add(link)`（取り消す関数を返す）・`list()`・`use(id)`・`arrival()` とする。
+`world-link` は、ほかのサーバー（別の URL の metaroom）へ移る出入口を扱う。`links` の各要素は `{ id, url, spawn, area, anchor, reach, name, verb, auto, confirm, carry }` とする。出入口に近づいて操作するか、`auto: true` なら入っただけで移る。移る前に確認のダイアログを出す（`confirm: false` で出さない）。移る先の URL には、着く場所 `metaroom-spawn` と出発したページ `metaroom-from` を追加する。着いた側では `arrive({ spawn, from })` を最初の更新の前に呼び、URL からこれらの値を削除する。`area` を指定した出入口は、そのエリアにいる間だけ使用できる（今いるエリアは `currentArea()`、省略時は portal プラグインのエリア）。戻り値の API は `add(link)`（取り消す関数を返す）・`list()`・`use(id)`・`arrival()` とする。
+
+### 設定とアバターの引き継ぎ
+
+`carry: true` の出入口は、次の値を移る先へ引き継ぐ。両方のワールドに共通する機能とプラグインの値だけが反映される。
+
+- 画質、視点、表示、音量、初期設定から変更したキーとコントローラーの割り当て
+- 見た目の選択（入力した GLSL は除く）、鏡の画質、表示名
+- 標準アバターの選択とカスタマイズ、表情とエモートのプリセット
+
+標準アバターは、移る先に同じ `id` のモデルがあればそれを選択する。なければ出発したワールドの VRM を取得するため、そのサーバーが CORS を許可している必要がある。ファイルから読み込んだアバターは引き継がない。
+
+値は URL の `#metaroom-carry=` に付けて渡し、着いた側は読み込み後に URL から削除する。受け取るのは、同じオリジンか、着いた側の HTML で指定したオリジンから移ってきた場合だけとする。
+
+```html
+<meta name="metaroom-trusted-origins" content="https://a.example https://b.example">
+```
+
+プラグインの設定を引き継ぎの対象にするには、`loadPref(name, fallback, valid, { share: 'id', merge })` を使用する。`merge(今の値, 引き継いだ値)` は省略でき、省略すると引き継いだ値で置き換える。
+
+## mirror プラグイン
+
+`mirror` は、周りの物とアバターを映す鏡を作る。`create({ width, height, frame })` は、下端の中央を原点として +z を向いた `THREE.Group` を返す。1人称でも自分のアバターの全身を映す。見えている鏡ごとにシーンをもう一度描画するため、画面外、裏側、`distance`（既定 12 m）より遠い鏡は描画しない。
+
+```js
+host.use(mirror());
+const glass = host.plugins.get('mirror').create({ width: 1.2, height: 2 });
+room.add(glass);
+```
+
+画質は `off`・`low`・`standard`・`high` とし、設定画面の「画質」で変更する。既定はタッチ端末では `low`、ほかは `standard` とする。設定画面の「画質」には、フック `settings:quality`（書き換え、項目の配列）で項目を追加できる。
 
 ## avatar-customize プラグイン
 

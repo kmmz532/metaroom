@@ -58,6 +58,7 @@ import { decodeState, encodeState, PROTOCOL_VERSION } from '../../multiplayer/st
 import { compactAction, createStateGate } from '../../multiplayer/state-gate.js';
 import { wrapAngle } from '../../util.js';
 import { createChatRelay } from '../chat/chat-relay.js';
+import { carryValue } from '../../carry.js';
 import { cleanText, loadName, MAX_NAME_LENGTH, saveName } from '../chat/chat-text.js';
 import { createAvatarExchange } from './avatar-exchange.js';
 import { createPanel } from './panel.js';
@@ -214,6 +215,9 @@ export function createMultiplayer({
   // ------------------------------------------
   const nameInput = panel.querySelector('[data-name]');
   const NAME_STORAGE_KEY = nameStorageKey;
+  // 表示名は、ほかのワールドへ移るとき（world-link の carry）に引き継ぐ
+  const carriedName = carryValue('player-name', () => loadName(localStorage, NAME_STORAGE_KEY) || undefined);
+  if (cleanText(carriedName, MAX_NAME_LENGTH)) saveName(localStorage, carriedName, NAME_STORAGE_KEY);
   nameInput.value = loadName(localStorage, NAME_STORAGE_KEY);
   const myName = () => cleanText(nameInput.value, MAX_NAME_LENGTH);
   // 画面共有の選択などで使用する、参加者の表示名（未設定なら ID の先頭）

@@ -204,7 +204,8 @@ export function createMetaroom({
       order: 10,
       label: t('metaroom.settings.quality'),
       icon: 'display',
-      items: () => [
+      // プラグインはフック settings:quality で項目を加えられる
+      items: () => hooks.applyFilters('settings:quality', [
         {
           type: 'select',
           label: t('metaroom.settings.quality'),
@@ -212,7 +213,7 @@ export function createMetaroom({
           value: () => quality.state.quality,
           set: (v) => quality.set(v)
         }
-      ]
+      ])
     });
   if (keySettings)
     host.settings.add({

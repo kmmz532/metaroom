@@ -190,6 +190,8 @@ createMetaroom({ container, world, plugins: [objectMove({ objects }), monitor({ 
 | `expression-customize` | 表情の調節 |
 | `emote-customize` | エモートの作成とプリセットの登録 |
 | `shaders` | 見た目の切り替え（影、画面全体の効果、入力した GLSL） |
+| `mirror` | 周りの物とアバターを映す鏡。設定画面の「画質」に鏡の画質を加える |
+| `world-link` | ほかのサーバー（別の URL の metaroom）へ移る出入口。設定と標準アバターを引き継げる |
 | `portal` | エリアの管理と、出入口を通って別のエリアへ移る動き（ドアの開け閉めは利用する側が行う） |
 
 プラグインは metaroom リポジトリの `src/plugins/` に置き、`metaroom/plugins/<名前>` で読み込めるようにする。

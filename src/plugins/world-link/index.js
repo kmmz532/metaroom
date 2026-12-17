@@ -7,6 +7,7 @@
 //     area: 省略可。このエリアにいる間だけ使う / anchor: 近づく位置（three.js のオブジェクトか { x, z }）
 //     reach: 使える距離（既定 0.62 m）/ name・verb: 操作の案内の文言（文字列か、文字列を返す関数）
 //     auto: true にすると、reach の中に入っただけで使う / confirm: false にすると、確認のダイアログを出さない
+//     carry: true にすると、設定と標準アバターを引き継ぐ。移る先は、このページのオリジンを metaroom-trusted-origins に書く（src/carry.js）
 //   player: { group } / currentArea(): 省略可。今いるエリア（既定は portal プラグインのエリア）
 //   from: 省略可。出発したページとして送る URL（既定は今のページ。クエリは除く）
 //   arrive({ spawn, from }): 省略可。spawn か from を付けて開かれたとき、最初の更新の前に呼ぶ（プレイヤーを着いた場所に置くなど）
@@ -14,6 +15,7 @@
 //
 // フック: 判定 world-link:leave（出入口）、書き換え world-link:url（URL オブジェクト, 出入口）で送る値を足せる、
 //         通知 world-link:leave（{ link, url }）・world-link:arrive（{ spawn, from }）
+import { carryHash } from '../../carry.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 
@@ -61,6 +63,7 @@ export default function worldLink({
         here.search = '';
         here.hash = '';
         const url = hooks.applyFilters('world-link:url', linkUrl(link, { from: from ?? here.href, base: here }), link);
+        if (link.carry) url.hash = carryHash();
         leaving = true;
         hooks.emit('world-link:leave', { link, url });
         navigate(url.href);
@@ -84,6 +87,7 @@ export default function worldLink({
         const body = Object.assign(document.createElement('p'), {
           textContent: t('worldLink.confirm', { name: call(link.name) ?? link.url })
         });
+        if (link.carry) body.append(document.createElement('br'), t('worldLink.carry'));
         return context.dialog.openDialog('world-link', t('worldLink.title'), body, button);
       }
 
