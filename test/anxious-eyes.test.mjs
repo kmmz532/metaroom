@@ -68,3 +68,18 @@ test('gaze samples use sender phase and bounded packet age',()=>{
  eyes.update(.1,root,null,root,1,null,.18);const q=bone.quaternion.clone();
  eyes.update(.1,root,null,root,1,null,.18);assert.ok(bone.quaternion.angleTo(q)<1e-7);
 });
+
+test('optional VRM eye mapping falls back to named eye bones',()=>{
+ const root=new THREE.Group(),left=new THREE.Bone(),right=new THREE.Bone();
+ left.name='LeftEye';right.name='RightEye';root.add(left,right);
+ const humanoid={getRawBoneNode:()=>null},eyes=new AnxiousEyes();
+ const base=left.quaternion.clone();
+ eyes.update(.18,root,humanoid,root,1);
+ assert.ok(left.quaternion.angleTo(base)>.1);
+ eyes.update(.1,root,humanoid,root,0);
+ assert.ok(left.quaternion.angleTo(base)<1e-7);
+});
+test('reduced-strength gaze retains alternating targets',()=>{
+ assert.ok(anxiousGaze(.18,.35).yaw<-.08);
+ assert.ok(anxiousGaze(.45,.35).yaw>.1);
+});
