@@ -52,5 +52,8 @@
   "sample.update.available": "An update is ready. Apply it from the lobby menu.",
   "sample.update.check": "Check / apply update",
   "sample.update.current": "Already up to date.",
-  "sample.update.error": "Could not update. Check your connection."
+  "sample.update.error": "Could not update. Check your connection.",
+  "sample.touch.sit": "Sit / stand",
+  "sample.touch.crouch": "Crouch",
+  "sample.touch.jump": "Jump"
 }
