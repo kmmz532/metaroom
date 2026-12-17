@@ -247,6 +247,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           return { minX: Math.min(...active.map(r => r.bounds.minX)), maxX: Math.max(...active.map(r => r.bounds.maxX)),
             minZ: active.at(-1).bounds.minZ, maxZ: active[0].bounds.maxZ };
         },
+        supports: () => activeRooms().flatMap(room => room.supports),
         colliders: () => {
           const key = `${builtSeed}:${snapshot?.start}:${snapshot?.room}:${snapshot?.d}:${localCloset?.index ?? -1}:${localRoom?.number}:${localHidden}:${hideMotion?.kind ?? 0}`;
           if (collisionKey === key) return collisionBoxes;

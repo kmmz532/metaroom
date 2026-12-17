@@ -206,12 +206,15 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   }
   // A dresser, drawer pulls, a book and a small framed picture.
   const tableX = WIDTH / 2 - 0.65;
-  const tableZ = plan.layout === 'ballroom' ? 0.9 : plan.tableZ;
-  box(group, palette.wood, tableX, 0.48, tableZ, 0.9, 0.89, 1.15);
-  box(group, palette.trim, tableX, 0.95, tableZ, 1.0, 0.10, 1.23);
+  const tableZ = plan.layout === 'ballroom' ? 1.25 : plan.tableZ;
+  const dy = y => y * 0.76;
+  let keyHintPlace = plan.keyPlace;
+  box(group, palette.wood, tableX, dy(0.48), tableZ, 0.9, dy(0.89), 1.15);
+  box(group, palette.trim, tableX, dy(0.95), tableZ, 1.0, dy(0.10), 1.23);
   const drawers = [0.27, 0.53, 0.78].map((y, index) => {
     const drawer = new THREE.Group();
-    drawer.position.set(tableX - 0.46, y, tableZ);
+    drawer.position.set(tableX - 0.46, dy(y), tableZ);
+    drawer.scale.y = 0.76;
     group.add(drawer);
     box(drawer, palette.trim, 0, 0, 0, 0.045, 0.22, 1.04);
     const handle = box(drawer, palette.gold, -0.06, 0, 0, 0.08, 0.04, 0.22);
@@ -219,14 +222,14 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     for (const side of [-1, 1]) box(drawer, palette.wood, 0.23, 0, side * 0.48, 0.46, 0.16, 0.04);
     return { mesh: drawer, handle, index, target: { x: x + tableX - 0.90, z: z + tableZ } };
   });
-  box(group, palette.red, tableX, 1.03, tableZ + 0.34, 0.29, 0.06, 0.39);
-  box(group, palette.paper, tableX, 1.03, tableZ + 0.34, 0.27, 0.035, 0.37);
+  box(group, palette.red, tableX, dy(1.03), tableZ + 0.34, 0.29, 0.06, 0.39);
+  box(group, palette.paper, tableX, dy(1.03), tableZ + 0.34, 0.27, 0.035, 0.37);
   box(group, palette.gold, WIDTH / 2 - 0.08, 1.77, tableZ, 0.06, 0.72, 0.86);
   box(group, palette.dark, WIDTH / 2 - 0.12, 1.77, tableZ, 0.04, 0.60, 0.73);
   box(group, palette.red, WIDTH / 2 - 0.15, 1.70, tableZ, 0.015, 0.26, 0.38);
-  colliders.push(solid(tableX, tableZ, 1.0, 1.23));
+  colliders.push({...solid(tableX, tableZ, 1.0, 1.23), topY: dy(1.0)});
   const key = new THREE.Group();
-  key.position.set(-0.12, 0.02, 0.12);
+  key.position.set(0.12, -0.015, -0.18);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.026, 8, 20), palette.gold);
   ring.rotation.x = Math.PI / 2;
   key.add(ring);
@@ -236,7 +239,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   if (plan.keyPlace === 'drawer') drawers[plan.keyDrawer].mesh.add(key);
   else group.add(key);
   const battery = new THREE.Group();
-  battery.position.set(tableX, 1.08, tableZ - 0.27);
+  battery.position.set(tableX, dy(1.0) + 0.09, tableZ - 0.27);
   const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.17, 16), palette.gold);
   battery.add(cell);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.10, 16), palette.dark);
@@ -252,7 +255,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   // Distinct furniture silhouettes in each layout; keep the centre route and closet clear.
   function furniture(cx, cz, w, d, h, material = palette.wood) {
     box(group, material, cx, h / 2, cz, w, h, d);
-    colliders.push(solid(cx, cz, w, d));
+    colliders.push({...solid(cx, cz, w, d), ...(h < 1.45 ? {topY: h} : {})});
   }
   function largeDesk(cx, cz, approachSide = 1) {
     const {width: w, depth: d, clearance} = LARGE_DESK;
@@ -267,14 +270,14 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     box(desk, palette.trim, 0, clearance + 0.12, 0, w + 0.06, 0.035, d + 0.06);
     box(desk, palette.red, -0.30, clearance + 0.16, 0.1, 0.34, 0.04, 0.47);
     box(desk, palette.paper, 0.45, clearance + 0.15, -0.25, 0.32, 0.025, 0.24);
-    const bounds = { ...solid(cx, cz, w, d), seatedPass: true, pronePass: true, clearance };
+    const bounds = { ...solid(cx, cz, w, d), seatedPass: true, pronePass: true, clearance, topY: clearance + 0.14 };
     colliders.push(bounds);
     desks.push({ bounds, cx, cz, approachSide });
     moving.push({ node: desk, kind: 'desk', x: cx, z: cz });
   }
   let bedCollider = null;
   if (plan.layout === 'bedroom') {
-    bedCollider = { ...solid(-2.1, -2.1, 1.55, 2.1), pronePass: true };
+    bedCollider = { ...solid(-2.1, -2.1, 1.55, 2.1), pronePass: true, topY: 0.94 };
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91]) colliders.push(solid(-2.1 + dx, -2.1 + dz, 0.12, 0.12));
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91])
       box(group, palette.trim, -2.1 + dx, 0.32, -2.1 + dz, 0.12, 0.64, 0.12);
@@ -329,7 +332,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
         for (let j = 0; j < 4; j++) box(shelf, [palette.red, palette.paper, palette.dark][j % 3], -0.35 + j * 0.17, 1.10, -0.10, 0.12, 0.35, 0.26);
         moving.push({ node: shelf, kind: 'shelf', z: sz, x: sx });
       }
-      if (index !== 2) colliders.push(solid(sx, sz, 1.10, 0.80));
+      if (index !== 2) colliders.push({...solid(sx, sz, 1.10, 0.80), ...(type === 0 ? {topY: SMALL_DESK_HEIGHT + 0.04} : type === 1 ? {topY: 0.925} : {})});
       const itemY = index === 2 ? 1.38 : type === 0 ? SMALL_DESK_HEIGHT + 0.06 : 0.96;
       const itemX = sx;
       if (index === plan.keySide) {
@@ -441,10 +444,21 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     }
   }
   if (['desk', 'shelf', 'crate'].includes(plan.keyPlace)) {
-    const sx = plan.surfaceSide * 1.5;
-    const sz = DEPTH / 2 - 1.5;
+    const obstacles = [...reserved, ...colliders.map(b => ({
+      minX: b.minX - x, maxX: b.maxX - x, minZ: b.minZ - z, maxZ: b.maxZ - z
+    }))];
+    obstacles.push(footprint(tableX - 0.55, tableZ, 1.9, 1.4));
+    if (bedCollider) obstacles.push(footprint(-2.1, -2.1, 1.55, 2.1));
+    for (const desk of desks) obstacles.push(footprint(desk.cx + desk.approachSide * 0.9, desk.cz, 1.4, 1.1));
+    const spot = chooseSurface(WIDTH, DEPTH, plan.surfaceSide, obstacles);
+    if (!spot) {
+      keyHintPlace = 'dresser';
+      key.position.set(tableX - 0.30, dy(1.0) + 0.04, tableZ - 0.05);
+      surfaceTarget = {x: x + (tableX - 0.90) * plan.mirror, z: z + tableZ};
+    } else {
+    const sx = spot.x, sz = spot.z;
     const support = new THREE.Group(); support.position.set(sx, 0, sz); group.add(support);
-    const y = plan.keyPlace === 'crate' ? 0.62 : plan.keyPlace === 'shelf' ? 1.16 : 0.9;
+    const y = plan.keyPlace === 'crate' ? 0.62 : plan.keyPlace === 'shelf' ? 1.16 : SMALL_DESK_HEIGHT;
     if (plan.keyPlace === 'desk') {
       for (const dx of [-0.42, 0.42]) for (const dz of [-0.26, 0.26]) box(support, palette.wood, dx, y / 2, dz, 0.08, y, 0.08);
     } else if (plan.keyPlace === 'shelf') {
@@ -455,8 +469,9 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     } else box(support, palette.wood, 0, y / 2, 0, 0.94, y, 0.68);
     box(support, palette.trim, 0, y, 0, 1.03, 0.08, 0.72);
     support.add(key); key.position.set(-0.13, y + 0.06, 0.02);
-    colliders.push(solid(sx, sz, 1.03, 0.72));
-    surfaceTarget = { x: x + (sx - Math.sign(sx) * 0.72) * plan.mirror, z: z + sz };
+    colliders.push({...solid(sx, sz, 1.03, 0.72), ...(plan.keyPlace !== 'shelf' ? {topY: y + 0.04} : {})});
+    surfaceTarget = { x: x + spot.targetX * plan.mirror, z: z + sz };
+    }
   }
   // Tall rain-streaked window and curtains opposite the furniture.
   const windowZ = 2.4;
@@ -502,7 +517,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   return { index, shutters, collider: solid(cx, cz, 0.9, 1.36), cx, cz, direction };
   });
   const loot = new THREE.Group();
-  loot.position.set(tableX, 1.07, tableZ + 0.08);
+  loot.position.set(tableX, dy(1.0) + 0.04, tableZ + 0.08);
   if (plan.loot === 'lockpick') {
     box(loot, palette.gold, 0, 0, 0, 0.025, 0.025, 0.28);
     box(loot, palette.gold, 0.04, 0, 0.13, 0.10, 0.025, 0.025);
@@ -572,10 +587,12 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     bedTarget: { x: worldX(-0.95), z: z - 2.1 },
     bedPosition: { x: worldX(-2.1), z: z - 2.1 },
     terminalTarget: { x: worldX(-2.15), z: z - 1.15 },
+    keyHintPlace,
     keyTarget: plan.keyPlace === 'drawer' ? drawers[plan.keyDrawer].target : surfaceTarget ?? { x: worldX(tableX - 0.90), z: z + tableZ },
     drawerTarget: { x: worldX(tableX - 0.90), z: z + tableZ },
     batteryTarget: { x: worldX(tableX - 0.70), z: z + tableZ - 0.27 },
     lootTarget: { x: worldX(tableX - 0.75), z: z + tableZ + 0.08 },
+    supports: [...colliders, ...(bedCollider ? [bedCollider] : [])].filter(c => Number.isFinite(c.topY)),
     centre: { x, z }
   };
 }
