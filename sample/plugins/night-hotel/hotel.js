@@ -243,7 +243,7 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirro
   pivot.userData.moving = true;
   frame.add(pivot);
   box(pivot, (service?palette.serviceDoor:palette.door)??palette.wood, 0.59, 1.13, 0, 1.18, 2.26, 0.12);
-  const handles=[];
+  const handles=[],locks=[];
   for(const face of [1,-1]){
     if(!service)for (const y of [0.52, 1.35, 1.86]) {
       box(pivot, palette.trim, 0.59, y, face*.075, 0.9, y === 1.35 ? 0.58 : 0.46, 0.035);
@@ -255,16 +255,22 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirro
     const stem=new THREE.Mesh(new THREE.CylinderGeometry(.027,.027,.095,12),palette.gold);stem.rotation.x=Math.PI/2;stem.position.z=face*.05;handle.add(stem);
     const lever=new THREE.Mesh(new THREE.CapsuleGeometry(.025,.12,4,12),palette.gold);lever.rotation.z=Math.PI/2;lever.position.set(-.065,0,face*.095);handle.add(lever);
     if (label) plaque(pivot, label, 0.59, 1.86, face*.13, 0.52, mirror);
+    const lock=new THREE.Group();lock.position.set(1.03,.91,face*.125);pivot.add(lock);
+    box(lock,palette.gold,0,0,0,.065,.085,.022);
+    const hole=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.006,12),palette.dark??palette.trim);
+    hole.rotation.x=Math.PI/2;hole.position.z=face*.014;lock.add(hole);
+    box(lock,palette.dark??palette.trim,0,-.016,face*.014,.014,.025,.007);
+    locks.push(lock);
     handles.push(handle);
   }
-  return { frame, pivot, handle:handles[0], handles };
+  return { frame, pivot, handle:handles[0], handles, locks };
 }
 
 // Both handles share the moving leaf; use the one facing the actor.
-export function doorHandleAt(door,position){
+export function doorHandleAt(door,position,lock=false){
  if(!door)return null;
  const point=new THREE.Vector3();
- return (door.handles??[door.handle]).filter(Boolean).reduce((best,handle)=>{
+ return (lock?door.locks??[]:door.handles??[door.handle]).filter(Boolean).reduce((best,handle)=>{
   const distance=handle.getWorldPosition(point).distanceToSquared(position);
   return !best||distance<best.distance?{handle,distance}:best;
  },null)?.handle??null;

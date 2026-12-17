@@ -6,6 +6,15 @@ function box(group,mat,x,y,z,w,h,d){
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
  mesh.position.set(x,y,z);group.add(mesh);return mesh;
 }
+export function keyModel(){
+ const group=new THREE.Group(),brass=material(0xb69a60,.65,.36);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.045,.009,8,20),brass);
+ ring.rotation.x=Math.PI/2;ring.position.x=-.062;group.add(ring);
+ box(group,brass,.045,0,0,.14,.014,.022);
+ box(group,brass,.105,0,.023,.025,.014,.045);
+ box(group,brass,.073,0,.014,.018,.014,.028);
+ return group;
+}
 export function lockpickModel(){
  const g=new THREE.Group(), steel=material(0xa6a8a5,.75,.32), handle=material(0x4c3425,.1);
  box(g,steel,0,0,0,.022,.018,.27);

@@ -106,7 +106,7 @@ export const keyAccessible = (s, plan, room) => Boolean(plan.keyPlace &&
 const isActive = (phase) => !['failed', 'complete', 'opening'].includes(phase);
 
 export function createRun(seed, leader, start = 1, attempt = 0) {
-  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, c: 0, p: 0, d: '00'.repeat(ROOM_COUNT), stats: [0,0,0,0,0,1], party: [[leader, false, 'F']] };
+  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, keyMethod: null, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, c: 0, p: 0, d: '00'.repeat(ROOM_COUNT), stats: [0,0,0,0,0,1], party: [[leader, false, 'F']] };
   // Elapsed milliseconds, exit keys, guest keys, encounters survived, lockpicks spent, peak party.
   let elapsedMs = 0;
   const closetPressure = new Map();
@@ -116,7 +116,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     closetCooldown.clear();
     const plan = planRoom(state.seed, number);
     Object.assign(state, { room: number, phase: isChaseRoom(number)?'chase-intro':plan.threat ? 'waiting' : 'safe', time: isChaseRoom(number)?2.5:plan.threat ? plan.delay : 0,
-      key: false, opened: 0, pass: 0 });
+      key: false, keyMethod:null, opened: 0, pass: 0 });
     for (const member of state.party) member[1] = false;
   }
   enter(start);
@@ -243,12 +243,12 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
       if (state.phase !== 'safe' || state.key || !planRoom(state.seed, room).keyPlace || lockpickCount(state,id) === 0) return false;
       member[2]=member[2].replace('P','');
       state.stats[4]++;
-      state.key = true;
+      state.key = true;state.keyMethod='pick';
       return true;
     }
     if (kind === 'key') {
       if (state.key || !keyAccessible(state, planRoom(state.seed, state.room), room)) return false;
-      state.key = true;
+      state.key = true;state.keyMethod='key';
       state.stats[1]++;
       return true;
     }
@@ -309,7 +309,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
       if(chaseExit){
         state.history+=String(state.opened);
         if(state.room===CHASE_END){state.stats[3]++;enter(CHASE_END+1);}
-        else {state.room++;state.key=false;state.opened=0;}
+        else {state.room++;state.key=false;state.keyMethod=null;state.opened=0;}
       }
       return;
     }
@@ -365,7 +365,7 @@ export function validSnapshot(s) {
     Number.isInteger(s.room) && s.room >= 1 && s.room <= ROOM_COUNT &&
     ['safe', 'waiting', 'warning', 'passing', 'rebound', 'opening', 'failed', 'complete','chase-intro','chase'].includes(s.phase) && (!isChasePhase(s.phase)||isChaseRoom(s.room)) &&
     Number.isFinite(s.time) && s.time >= 0 && s.time <= (isChasePhase(s.phase)||s.phase==='failed'&&isChaseRoom(s.room)?90:13) &&
-    typeof s.key === 'boolean' && Number.isInteger(s.opened) && s.opened >= 0 && s.opened <= 7 &&
+    typeof s.key === 'boolean' && (s.keyMethod===undefined||s.keyMethod===null||s.key&&['key','pick'].includes(s.keyMethod)) && Number.isInteger(s.opened) && s.opened >= 0 && s.opened <= 7 &&
     [1,...CHECKPOINTS].includes(s.start) && s.start <= s.room && Number.isSafeInteger(s.attempt) && s.attempt >= 0 &&
     (s.pass === 0 || s.pass === 1) && typeof s.history === 'string' && /^[0-7]*$/.test(s.history) &&
     s.history.length === s.room - 1 && Number.isInteger(s.broken) && s.broken >= 0 && s.broken < LOOT_BASE && Array.isArray(s.party) && s.party.length > 0 && s.party.length <= MAX_PLAYERS &&

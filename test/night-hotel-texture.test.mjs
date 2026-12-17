@@ -65,3 +65,10 @@ test('both faces of door leaf have matching panels and reachable handles',()=>{
   assert.equal(door.pivot.position.x,-.59);
  }
 });
+
+test('keyholes are present on both faces and nearest lock follows the leaf',()=>{
+ const palette=Object.fromEntries(['wood','trim','gold','door','serviceDoor','dark'].map(k=>[k,new THREE.MeshBasicMaterial()]));
+ const parent=new THREE.Group(),door=createDoor(parent,palette,{label:''});
+ assert.equal(door.locks.length,2);
+ for(const angle of [0,Math.PI/2]){door.pivot.rotation.y=angle;parent.updateMatrixWorld(true);for(const lock of door.locks)assert.equal(doorHandleAt(door,lock.getWorldPosition(new THREE.Vector3()),true),lock);}
+});

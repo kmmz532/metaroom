@@ -19,6 +19,7 @@ export function createHotelAnimation(context) {
     const point = new THREE.Vector3(...params.position);
     const target = new THREE.Vector3();
     const low = THREE.MathUtils.clamp((1 - point.y) * 0.9, 0, 0.65);
+    const release=params.mode==='unlock'?.87:params.mode==='pickup'?.67:.85;
     return {
       duration: 1.1,
       blendTime: 0.14,
@@ -27,16 +28,16 @@ export function createHotelAnimation(context) {
       aim(time) {
         if (handle) handle.getWorldPosition(target);
         else target.copy(point);
-        return { rightTarget: target, rightPalm: [0, 0, 1], weight: 1 - ease((time - 0.85) / 0.25) };
+        return { rightTarget: target, rightPalm: [0, 0, 1], weight: 1 - ease((time - release) / (1.1-release)) };
       },
       body: () => ({ lean: 12 + low * 18, crouch: low }),
-      grip: (time) => ease((time - 0.12) / 0.15) * (1 - ease((time - 0.78) / 0.2))
+      grip: (time) => ease((time - 0.12) / 0.15) * (1 - ease((time - release) / (1.1-release)))
     };
   }
   context.register('avatar-action', 'hotel-reach', (params) => reach(params));
-  function play(handle) {
+  function play(handle, mode='reach') {
     if (!handle) return;
-    const params = { position: handle.getWorldPosition(new THREE.Vector3()).toArray() };
+    const params = { position: handle.getWorldPosition(new THREE.Vector3()).toArray(), mode };
     player.playEmote('hotel-reach', reach(params, handle), params);
   }
   function fear(on, intensity = 1) {

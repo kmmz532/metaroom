@@ -1,6 +1,7 @@
 {
   "hotel.name": "ナイトホテル",
   "hotel.open": "扉を開ける",
+  "hotel.unlock": "鍵で開ける",
   "hotel.retry": "再挑戦",
   "hotel.exit": "ホテルを出る",
   "hotel.hide": "隠れる",

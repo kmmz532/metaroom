@@ -1,6 +1,7 @@
 {
   "hotel.name": "Night Hotel",
   "hotel.open": "Open door",
+  "hotel.unlock": "Unlock with key",
   "hotel.retry": "Try again",
   "hotel.exit": "Leave hotel",
   "hotel.hide": "Hide",
