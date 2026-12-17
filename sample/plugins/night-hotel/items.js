@@ -43,9 +43,17 @@ export function placeHandTool(model,code,hand,forward,twist=0){
 }
 export function resetHeldModels(...models){for(const model of models)model.visible=false;}
 // Copies share the merged geometry, as every room holds at least one key.
-const templates=new Map();
+const templates=new Map(),templateResources=new WeakSet();
+export const isSharedItemResource=resource=>templateResources.has(resource);
 function shared(name,build){
- if(!templates.has(name))templates.set(name,build());
+ if(!templates.has(name)){
+  const template=build();
+  template.traverse(node=>{
+   if(node.geometry)templateResources.add(node.geometry);
+   for(const mat of Array.isArray(node.material)?node.material:[node.material])if(mat)templateResources.add(mat);
+  });
+  templates.set(name,template);
+ }
  return templates.get(name).clone(true);
 }
 export const keyModel=()=>shared('key',buildKey);
@@ -96,7 +104,12 @@ export function glowStickModel(){
  return compact(g);
 }
 export function disposeItem(model){
- const mats=new Set();model.traverse(n=>{n.geometry?.dispose();if(n.material)mats.add(n.material);});for(const m of mats)m.dispose();
+ const resources=new Set();
+ model.traverse(n=>{
+  if(n.geometry&&!isSharedItemResource(n.geometry))resources.add(n.geometry);
+  for(const mat of Array.isArray(n.material)?n.material:[n.material])if(mat&&!isSharedItemResource(mat))resources.add(mat);
+ });
+ for(const resource of resources)resource.dispose();
  model.removeFromParent();
 }
 export function createItemThumbnails(){

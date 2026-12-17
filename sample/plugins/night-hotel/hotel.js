@@ -6,7 +6,7 @@ import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
 import { CLOSET_LOUVERS } from './closet-view.js';
 import { createChaseCreature } from './chase-creature.js';
 import { chaseLayout,chaseLanes,chaseLowPass } from './chase-layout.js';
-import { keyModel, lockpickModel, lighterModel, glowStickModel } from './items.js';
+import { keyModel, lockpickModel, lighterModel, glowStickModel, isSharedItemResource } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
 import { DOOR_OPENING, wallSpans } from '../../doorway.js';
 
@@ -1012,9 +1012,9 @@ export function disposeHotel(groups, palette = null) {
   for (const group of groups) {
     group.userData.hotelDisposed=true;
     group.traverse((node) => {
-      if (node.geometry && !isSharedArtGeometry(node.geometry)) resources.add(node.geometry);
+      if (node.geometry && !isSharedArtGeometry(node.geometry) && !isSharedItemResource(node.geometry)) resources.add(node.geometry);
       for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
-        if (!material || shared.has(material)) continue;
+        if (!material || shared.has(material) || isSharedItemResource(material)) continue;
         resources.add(material);
         if (material.map && ![...shared].some((m) => m.map === material.map)) resources.add(material.map);
       }

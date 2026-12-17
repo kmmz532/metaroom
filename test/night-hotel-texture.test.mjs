@@ -89,3 +89,17 @@ test('unlock tools align their tip with both lock faces, even on mirrored doors'
   }
  }
 });
+
+test('disposing item instances or rooms does not dispose cached key and pick resources',async()=>{
+ const {keyModel,lockpickModel,lighterModel,disposeItem}=await import('../sample/plugins/night-hotel/items.js');
+ const {disposeHotel}=await import('../sample/plugins/night-hotel/hotel.js');
+ for(const make of [keyModel,lockpickModel]){
+  const a=make(),b=make();const geo=b.children[0].geometry,mat=b.children[0].material;let disposed=0;
+  const onDispose=()=>disposed++;geo.addEventListener('dispose',onDispose);mat.addEventListener('dispose',onDispose);
+  const scene=new THREE.Group();scene.add(a,b);disposeItem(a);assert.equal(a.parent,null);assert.equal(disposed,0);
+  const room=new THREE.Group();room.add(make());disposeHotel([room]);assert.equal(disposed,0);
+  assert.equal(make().children[0].geometry,geo);assert.equal(b.parent,scene);
+  geo.removeEventListener('dispose',onDispose);mat.removeEventListener('dispose',onDispose);
+ }
+ const unique=lighterModel();let disposed=0;unique.children[0].geometry.addEventListener('dispose',()=>disposed++);disposeItem(unique);assert.equal(disposed,1);
+});
