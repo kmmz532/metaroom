@@ -89,5 +89,33 @@
     "to": "art/icons/body-height.svg",
     "license": "CC-BY-3.0",
     "sha": "cf010186b1a5d7d05ee15ea545ba8bb04ffbfc76"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "2d/Retro Textures Fantasy/floor_stone_pattern_small.png",
+    "to": "art/textures/floor_stone_pattern_small.png",
+    "license": "CC0",
+    "sha": "561597bafc6b97f55acccfd9ae14611cd29aac28"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "2d/Retro Textures Fantasy/floor_wood_planks_damaged.png",
+    "to": "art/textures/floor_wood_planks_damaged.png",
+    "license": "CC0",
+    "sha": "cb7df2de6fd65abf6a44270b61a2d122b14e3b1b"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "2d/Pattern Pack/pattern_03.png",
+    "to": "art/textures/pattern_03.png",
+    "license": "CC0",
+    "sha": "1f1cf0ea0bc363414af10f33f1959cc7f9aa0ffc"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "2d/Pattern Pack/pattern_07.png",
+    "to": "art/textures/pattern_07.png",
+    "license": "CC0",
+    "sha": "b6c46558d326098850eff3c8c322593e2eec06fa"
   }
 ]

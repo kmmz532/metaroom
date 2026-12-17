@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots } from './game.js';
 import { batchRoom } from './render.js';
-import { architecturalBox, buildWall, buildDoorLintel, boundaryWallZ, WALL_THICKNESS, floorSurface, rugDimensions, buildRug } from './walls.js';
+import { architecturalBox, buildWall, buildDoorLintel, boundaryWallZ, WALL_THICKNESS, floorSurface, planRugs, buildRug } from './walls.js';
 import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
 import { chaseLayout,chaseLanes } from './chase-layout.js';
 import { lockpickModel, lighterModel } from './items.js';
@@ -114,8 +114,17 @@ export function createPalette() {
   const serviceMap=texture(ctx=>{ctx.fillStyle='#49372c';ctx.fillRect(0,0,256,256);});
   applyArtTexture(doorMap,artTextures.door);
   applyArtTexture(serviceMap,artTextures.serviceDoor);
-  applyArtTexture(wood,artTextures.wood);
+  // Furniture has fine grain; do not stamp an entire floorboard onto its faces.
   applyArtTexture(floor,artTextures.wood);
+  const variant=(base,url,ink=null)=>{
+    const map=texture(ctx=>ctx.drawImage(base.image,0,0));
+    applyArtTexture(map,url,ink);return map;
+  };
+  const wideFloor=variant(floor,artTextures.floor);
+  const wornFloor=variant(floor,artTextures.wornFloor);
+  const stoneFloor=variant(floor,artTextures.stone);
+  const stripe=variant(wallpaper,artTextures.stripe,[[71,65,55],[91,84,69]]);
+  const alternateRug=variant(carpet,artTextures.zigzag,[[45,51,43],[77,87,66]]);
   applyArtTexture(wallpaper,artTextures.wall,[[82,88,73],[107,112,91]]);
   applyArtTexture(carpet,artTextures.carpet,[[77,32,36],[116,52,48]]);
   wallpaper.repeat.set(1,1);carpet.repeat.set(1,1);
@@ -125,8 +134,14 @@ export function createPalette() {
     door: mat(0xe6d2b7, {map:doorMap,roughness:.68}),
     serviceDoor: mat(0xd2c4b4,{map:serviceMap,roughness:.8}),
     wall: mat(0xffffff, { map: wallpaper }),
-    floor: mat(0xe1d1c0, { map: floor, bumpMap: floor, bumpScale: .012, roughness: .74 }),
+    stripeWall: mat(0xffffff,{map:stripe}),
+    serviceWall: mat(0x656258,{roughness:.96}),
+    floor: mat(0xe1d1c0, { map: floor, roughness: .74 }),
+    wideFloor: mat(0xd6c1a7,{map:wideFloor,roughness:.68}),
+    wornFloor: mat(0xc7b6a5,{map:wornFloor,roughness:.88}),
+    stoneFloor: mat(0xbcb8ad,{map:stoneFloor,roughness:.93}),
     carpet: mat(0xffffff, { map: carpet, roughness:.95 }),
+    alternateRug: mat(0xffffff,{map:alternateRug,roughness:.96}),
     rugBorder: mat(0x7c5834,{roughness:.9}),
     trim: mat(0x402a20),
     molding: mat(0x76563b,{roughness:.62}),
@@ -232,7 +247,7 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirro
   for(const face of [1,-1]){
     if(!service)for (const y of [0.52, 1.35, 1.86]) {
       box(pivot, palette.trim, 0.59, y, face*.075, 0.9, y === 1.35 ? 0.58 : 0.46, 0.035);
-      box(pivot, palette.door??palette.wood, 0.59, y, face*.1, 0.79, y === 1.35 ? 0.47 : 0.35, 0.025);
+      box(pivot, palette.wood, 0.59, y, face*.1, 0.79, y === 1.35 ? 0.47 : 0.35, 0.025);
     }
     box(pivot, palette.gold, 1.03, 1.05, face*.10, 0.085, 0.23, 0.04);
     const handle = new THREE.Group();handle.position.set(1.03,1.05,face*.15);pivot.add(handle);
@@ -283,9 +298,10 @@ export function buildPendant(parent,palette,bulb){
 
 export function createHotelRoom(scene, palette, number, plan, { centre: z, depth: DEPTH, width: WIDTH }) {
   const x = 40;
-  const wall = palette.wall.clone();
-  wall.color.setHex([0xe3d7bf, 0xb5c5af, 0xd3a7a0][plan.tint]);
   const serviceWalls=['storage','chase','finale'].includes(plan.layout);
+  const wall=(serviceWalls?palette.serviceWall:['bedroom','library','reception'].includes(plan.layout)?palette.stripeWall:palette.wall).clone();
+  if(!serviceWalls)wall.color.setHex([0xe3d7bf,0xb5c5af,0xd3a7a0][plan.tint]);
+  const floorMaterial=serviceWalls?palette.stoneFloor:plan.layout==='ballroom'?palette.wideFloor:plan.layout==='maze'?palette.wornFloor:palette.floor;
   const group = new THREE.Group();
   group.position.set(x, 0, z);
   group.visible = false;
@@ -293,6 +309,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   const bounds = { minX: x - WIDTH / 2, maxX: x + WIDTH / 2, minZ: z - DEPTH / 2, maxZ: z + DEPTH / 2 };
   const colliders = [];
   const cutaways = [];
+  const rugObstacles=[];
   const CUT_HEIGHT=.28;
   function cutPart(full,cx,cz,w,d,height=HEIGHT,lowWall=true){
     const low=lowWall?new THREE.Group():null;
@@ -301,7 +318,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     cutaways.push({full,low,bounds});
     return full;
   }
-  function wallSection(cx,cz,w,d){const full=new THREE.Group();group.add(full);full.userData.staticWall=true;return cutPart(full,cx,cz,w,d);}
+  function wallSection(cx,cz,w,d){rugObstacles.push(footprint(cx,cz,w,d));const full=new THREE.Group();group.add(full);full.userData.staticWall=true;return cutPart(full,cx,cz,w,d);}
   function cutDoor(door,cx,cz,w,d){const full=new THREE.Group();for(const child of [...door.frame.children])full.add(child);door.frame.add(full);cutPart(full,cx,cz,w,d,2.45,false);}
   const sideWalls=new Map();
   const closetSlots = slotsFor(plan, DEPTH);
@@ -309,11 +326,10 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   const solid = (cx, cz, w, d) => ({
     minX: x + cx - w / 2, maxX: x + cx + w / 2, minZ: z + cz - d / 2, maxZ: z + cz + d / 2
   });
-  floorSurface(group,palette.floor,WIDTH,DEPTH);
+  floorSurface(group,floorMaterial,WIDTH,DEPTH);
   const roof=new THREE.Group();group.add(roof);
   box(roof, palette.ceiling, 0, HEIGHT + 0.05, 0, WIDTH, 0.1, DEPTH);
-  const rug=rugDimensions(plan.layout,DEPTH);
-  buildRug(group,palette,rug.width,rug.depth);
+
   for (const side of [-1, 1]) {
     const wallX = side * (WIDTH / 2 + 0.06);
     const sideWall=wallSection(wallX,0,.20,DEPTH);
@@ -753,7 +769,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     box(hinge, palette.wood, 0, 0.78, -side * 0.295, 0.10, 1.48, 0.59);
     // Raised joinery on the solid lower panel, leaving the upper louvers open.
     box(hinge, palette.trim, 0.059, 0.78, -side * 0.295, 0.026, 1.22, 0.43);
-    box(hinge, palette.door??palette.wood, 0.077, 0.78, -side * 0.295, 0.025, 1.10, 0.34);
+    box(hinge, palette.wood, 0.077, 0.78, -side * 0.295, 0.025, 1.10, 0.34);
     for (const y of [0.22, 1.34]) box(hinge, palette.trim, 0.095, y, -side * 0.295, 0.025, 0.035, 0.41);
     box(hinge, palette.wood, 0, 2.04, -side * 0.295, 0.10, 0.25, 0.59);
     for (const edge of [0.025, 0.56]) box(hinge, palette.wood, 0, 1.72, -side * edge, 0.10, 0.46, 0.05);
@@ -866,6 +882,8 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     drawer.target.x = worldX(tableX - 0.9);
     drawer.target.z = z + tableZ + (drawer.index - 1) * 0.36;
   }
+  const rugPalette={...palette,carpet:['bedroom','library'].includes(plan.layout)?palette.alternateRug:palette.carpet};
+  for(const rug of planRugs(plan.layout,WIDTH,DEPTH,rugObstacles))buildRug(group,rugPalette,rug.width,rug.depth,rug.z);
   for(const part of cutaways)if(part.full.userData.staticWall)batchRoom(part.full);
   batchRoom(group);
   return {

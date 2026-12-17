@@ -3,6 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 export const artTextures={
  floor:new URL('./art/textures/floor_wood_planks_wide.png',import.meta.url).href,
+ stone:new URL('./art/textures/floor_stone_pattern_small.png',import.meta.url).href,
+ wornFloor:new URL('./art/textures/floor_wood_planks_damaged.png',import.meta.url).href,
+ stripe:new URL('./art/textures/pattern_03.png',import.meta.url).href,
+ zigzag:new URL('./art/textures/pattern_07.png',import.meta.url).href,
  wood:new URL('./art/textures/floor_wood_planks.png',import.meta.url).href,
  wall:new URL('./art/textures/pattern_23.png',import.meta.url).href,
  carpet:new URL('./art/textures/pattern_12.png',import.meta.url).href,

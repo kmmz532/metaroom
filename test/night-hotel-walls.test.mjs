@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {architecturalBox,buildWall,buildWallShell,floorSurface,FLOOR_TILE,WALL_TILE,panelSpans,buildDoorLintel,boundaryWallZ,WALL_THICKNESS,rugDimensions,buildRug,CARPET_TILE} from '../sample/plugins/night-hotel/walls.js';
+import {architecturalBox,buildWall,buildWallShell,floorSurface,FLOOR_TILE,WALL_TILE,panelSpans,buildDoorLintel,boundaryWallZ,WALL_THICKNESS,rugDimensions,buildRug,CARPET_TILE,planRugs} from '../sample/plugins/night-hotel/walls.js';
 import {batchRoom} from '../sample/plugins/night-hotel/render.js';
 test('wallpaper UV scale is constant across widths and adjacent wall segments',()=>{
  const parent=new THREE.Group(),material=new THREE.MeshBasicMaterial();
@@ -102,4 +102,12 @@ test('a single bordered rug uses physical UV density at every room size',()=>{
   rug.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(rug);
   assert.ok(Math.abs(bounds.max.x-width/2)<1e-6&&Math.abs(bounds.max.z-length/2)<1e-6);
  }
+});
+
+test('runners do not intersect partition walls and service rooms have bare floors',()=>{
+ const walls=[{minX:-3,maxX:.7,minZ:-1.22,maxZ:-.98},{minX:-.7,maxX:3,minZ:-3.62,maxZ:-3.38}];
+ const rugs=planRugs('maze',6.4,12,walls);assert.ok(rugs.length>1);
+ for(const r of rugs)for(const wall of walls)assert.ok(r.z+r.depth/2<=wall.minZ-.15||r.z-r.depth/2>=wall.maxZ+.15);
+ assert.ok(planRugs('corridor',15.2,19.2,[])[0].width<3.2);
+ assert.deepEqual(planRugs('chase',6.4,12,[]),[]);
 });

@@ -32,8 +32,23 @@ export function rugDimensions(layout,depth){
  if(layout==='ballroom')return {width:4.1,depth:8.5};
  return {width:1.85,depth:depth-.3};
 }
-export function buildRug(parent,palette,width,depth){
- const rug=new THREE.Group();parent.add(rug);
+// Cut runner segments around solid walls including their finish, not around
+// furniture legs (a rug may legitimately sit under furniture).
+export function planRugs(layout,width,depth,obstacles){
+ if(['storage','chase','finale'].includes(layout))return [];
+ const size=rugDimensions(layout,depth),gap=.16;
+ const w=Math.min(size.width,layout==='corridor'?3.15:width-.5);
+ const half=Math.min(size.depth/2,depth/2-.30);
+ let spans=[[-half,half]];
+ for(const wall of obstacles){
+  if(wall.maxX+gap<=-w/2||wall.minX-gap>=w/2)continue;
+  const lo=wall.minZ-gap,hi=wall.maxZ+gap;
+  spans=spans.flatMap(([a,b])=>hi<=a||lo>=b?[[a,b]]:[[a,Math.min(b,lo)],[Math.max(a,hi),b]].filter(([x,y])=>y-x>=.65));
+ }
+ return spans.map(([a,b])=>({width:w,depth:b-a,z:(a+b)/2}));
+}
+export function buildRug(parent,palette,width,depth,z=0){
+ const rug=new THREE.Group();rug.position.z=z;parent.add(rug);
  architecturalBox(rug,palette.carpet,0,.006,0,width,.012,depth,CARPET_TILE);
  const edge=.055;
  const border=(x,z,w,d)=>architecturalBox(rug,palette.rugBorder,x,.012,z,w,.008,d);
