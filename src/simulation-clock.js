@@ -12,16 +12,27 @@ export function createSimulationClock(tick,{
  schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id),
  onError=error=>console.error('Simulation tick failed',error)
 }={}){
- let running=false,timer=null,previous=0;
- const queue=()=>{if(running)timer=schedule(step,hidden()?100:33);};
- function step(){
+ let running=false,timer=null,previous=0,generation=0;
+ function clear(){
+  generation++;
+  if(timer!==null)cancel(timer);
+  timer=null;
+ }
+ function queue(){
+  if(!running||timer!==null)return;
+  const token=generation;
+  timer=schedule(()=>{if(token===generation&&running)step();},hidden()?100:33);
+ }
+ function step(woke=false){
   timer=null;if(!running)return;
   const current=now(),sample=simulationStep(previous,current);previous=current;
-  try{tick(sample.dt,sample);}catch(error){onError(error);}finally{queue();}
+  try{tick(sample.dt,{...sample,woke});}catch(error){onError(error);}finally{queue();}
  }
  return {
   start(){if(running)return;running=true;previous=now();queue();},
-  stop(){running=false;if(timer!==null)cancel(timer);timer=null;},
+  stop(){running=false;clear();},
+  // A visible page need not wait for an already throttled background timer.
+  wake(){if(!running)return;clear();step(true);},
   get running(){return running;}
  };
 }
