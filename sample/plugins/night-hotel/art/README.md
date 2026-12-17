@@ -7,3 +7,7 @@
 No asset is fetched from a third-party host at runtime.
 
 Tables, cabinets, shelves, ceiling lights and boxes use the same CC0 Furniture Kit. Door and wardrobe panels use Retro Textures Fantasy; service rooms use a distinct planked-door texture. Models reuse immutable source geometry and retain existing interaction footprints. The lamp material is linked to the room's light state.
+
+## Paintings and windows
+
+The Metropolitan Museum of Art Open Access (CC0): Vincent van Gogh, *Wheat Field with Cypresses* (1889); Paul Cézanne, *Still Life with Apples and a Pot of Primroses* (ca. 1890); Auguste Renoir, *Still Life with Peaches* (1881). Files obtained via Openhall's documented Met image copies. See interiors.json for original object pages and source blob IDs. The windows and potted plant are Kenney CC0 assets. Curtain meshes are original geometry.

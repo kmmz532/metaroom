@@ -7,7 +7,9 @@ export const artTextures={
  wall:new URL('./art/textures/pattern_23.png',import.meta.url).href,
  carpet:new URL('./art/textures/pattern_12.png',import.meta.url).href,
  door:new URL('./art/textures/wall_wood_trimsheet.png',import.meta.url).href,
- serviceDoor:new URL('./art/textures/door_wood.png',import.meta.url).href
+ serviceDoor:new URL('./art/textures/door_wood.png',import.meta.url).href,
+ windows:[new URL('./art/textures/window_tall_divided.png',import.meta.url).href,new URL('./art/textures/window_tall_rounded.png',import.meta.url).href,new URL('./art/textures/window_tall_divided_damaged.png',import.meta.url).href],
+ paintings:[new URL('./art/paintings/vangogh-wheatfield.jpg',import.meta.url).href,new URL('./art/paintings/cezanne-apples.jpg',import.meta.url).href,new URL('./art/paintings/renoir-peaches.jpg',import.meta.url).href]
 };
 const urls={
  books:new URL('./art/models/books.glb',import.meta.url).href,
@@ -19,7 +21,8 @@ const urls={
  cabinet:new URL('./art/models/bookcaseClosed.glb',import.meta.url).href,
  shelf:new URL('./art/models/bookcaseOpen.glb',import.meta.url).href,
  pendant:new URL('./art/models/lampSquareCeiling.glb',import.meta.url).href,
- crate:new URL('./art/models/cardboardBoxClosed.glb',import.meta.url).href
+ crate:new URL('./art/models/cardboardBoxClosed.glb',import.meta.url).href,
+ plant:new URL('./art/models/pottedPlant.glb',import.meta.url).href
 };
 const models=new Map();
 const sharedGeometries=new WeakSet();

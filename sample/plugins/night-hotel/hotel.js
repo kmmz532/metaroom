@@ -22,14 +22,16 @@ function texture(paint, repeatX = 1, repeatY = 1) {
   return map;
 }
 
-function applyArtTexture(map,url,ink=null){
+function applyArtTexture(map,url,ink=null,mirror=1){
  if(typeof Image==='undefined')return;
  const img=new Image();
  let disposed=false;map.addEventListener('dispose',()=>{disposed=true;});
  img.onload=()=>{
   if(disposed)return;
   const ctx=map.image.getContext('2d'),w=map.image.width,h=map.image.height;
-  ctx.save();ctx.globalAlpha=1;ctx.imageSmoothingEnabled=false;ctx.drawImage(img,0,0,w,h);
+  ctx.save();ctx.globalAlpha=1;ctx.imageSmoothingEnabled=!ink;
+  if(mirror===-1){ctx.translate(w,0);ctx.scale(-1,1);}
+  ctx.drawImage(img,0,0,w,h);
   if(ink){
    const data=ctx.getImageData(0,0,w,h);
    for(let i=0;i<data.data.length;i+=4){
@@ -145,6 +147,31 @@ export function orientTextTexture(map, mirror = 1) {
   return map;
 }
 
+function painting(parent,palette,x,y,z,side,index,width=.86,mirror=1){
+ const map=texture(ctx=>{ctx.fillStyle='#30291f';ctx.fillRect(0,0,256,256);});
+ applyArtTexture(map,artTextures.paintings[index%artTextures.paintings.length],null,mirror*side);
+ const frame=new THREE.Group();parent.add(frame);frame.position.set(x,y,z);frame.rotation.y=-side*Math.PI/2;
+ const height=width/[1.28,1.27,1.22][index%3];
+ box(frame,palette.wood,0,0,0,width+.10,height+.10,.065);
+ box(frame,palette.gold,0,0,.038,width+.035,height+.035,.025);
+ box(frame,new THREE.MeshStandardMaterial({map,roughness:.92}),0,0,.054,width,height,.015);
+ return frame;
+}
+function curtain(parent,material,x,y,z,side){
+ const group=new THREE.Group();group.position.set(x,y,z);parent.add(group);
+ // Fabric has curved pleats rather than disconnected rectangular blocks.
+ const vertices=[],uv=[],indices=[],columns=24,rows=12;
+ for(let j=0;j<=rows;j++)for(let i=0;i<=columns;i++){
+  const u=i/columns,v=j/rows;
+  const width=.40+.09*v;
+  vertices.push(-.045*Math.cos(u*Math.PI*6)*(.7+.3*v),-1.78*v,side*(u-.5)*width);
+  uv.push(u,v);
+ }
+ for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){const a=j*(columns+1)+i;indices.push(a,a+1,a+columns+1,a+1,a+columns+2,a+columns+1);}
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(indices);geometry.computeVertexNormals();
+ const fabric=material.clone();fabric.side=THREE.DoubleSide;group.add(new THREE.Mesh(geometry,fabric));
+ return group;
+}
 function plaque(parent, text, x, y, z, width = 0.52, mirror = 1) {
   const paint = (ctx) => {
     ctx.fillStyle = '#362820';
@@ -316,9 +343,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   box(dresserBooks,palette.red,tableX,dy(1.03),tableZ+.34,.29,.06,.39);
   box(dresserBooks,palette.paper,tableX,dy(1.03),tableZ+.34,.27,.035,.37);
   if(plan.layout!=='chase')mountArt(group,'books',{x:tableX,y:dy(1.0),z:tableZ+.36,w:.28,h:.16,d:.35,yaw:Math.PI/2},dresserBooks);
-  box(group, palette.gold, WIDTH / 2 - 0.08, 1.77, tableZ, 0.06, 0.72, 0.86);
-  box(group, palette.dark, WIDTH / 2 - 0.12, 1.77, tableZ, 0.04, 0.60, 0.73);
-  box(group, palette.red, WIDTH / 2 - 0.15, 1.70, tableZ, 0.015, 0.26, 0.38);
+  if(!['chase','storage','finale'].includes(plan.layout))painting(sideWalls.get(1),palette,WIDTH/2-.13,1.77,tableZ,1,number%3,.73,plan.mirror);
   colliders.push({...solid(tableX, tableZ, 1.0, 1.23), topY: dy(1.0)});
   const key = new THREE.Group();
   key.position.set(0.12, -0.015, -0.18);
@@ -523,9 +548,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
         mountArt(group,'bench',{x:sx*4.45,y:0,z:cz,w:.85,h:.58,d:1.7,yaw:Math.PI/2},benchFallback);
       }
       for (const cz of [-4, 0, 4]) {
-        box(group, palette.gold, sx * 5.10, 1.65, cz, 0.10, 1.32, 1.1);
-        box(group, palette.dark, sx * 5.03, 1.65, cz, 0.03, 1.15, 0.94);
-        box(group, palette.red, sx * 5.00, 1.65, cz, 0.02, 0.75, 0.58);
+        painting(sideWalls.get(sx),palette,sx*5.0,1.65,cz,sx,(number+Math.round(cz/4)+3)%3,.94,plan.mirror);
       }
     }
     largeDesk(-2.1, -2.5, 1);
@@ -610,12 +633,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
         box(group, palette.paper, -2.38 + col * 0.05, 1.17, -1.89 + row * 0.065, 0.035, 0.013, 0.045);
     }
   } else {
-    for (const dz of [-2.7, -1.4]) {
-      box(group, palette.gold, -3.12, 1.62, dz, 0.09, 1.1, 0.94);
-      box(group, palette.dark, -3.06, 1.62, dz, 0.04, 0.94, 0.78);
-      box(group, palette.red, -3.03, 1.52, dz, 0.02, 0.35, 0.5);
-      box(group, palette.paper, -3.02, 1.82, dz, 0.02, 0.2, 0.25);
-    }
+    for (const [index,dz] of [-2.7,-1.4].entries())painting(sideWalls.get(-1),palette,-3.03,1.62,dz,-1,(number+index)%3,.78,plan.mirror);
   }
   if (['desk', 'shelf', 'crate'].includes(plan.keyPlace)) {
     const obstacles = [...reserved, ...colliders.map(b => ({
@@ -649,19 +667,25 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     surfaceTarget = { x: x + spot.targetX * plan.mirror, z: z + sz };
     }
   }
-  // Tall rain-streaked window and curtains opposite the furniture.
-  const windowZ = 2.4;
-  const windowOffset = WIDTH / 2 - 3.2;
-  box(sideWalls.get(1), palette.trim, 3.10 + windowOffset, 1.72, windowZ, 0.13, 1.62, 1.45);
-  const night = new THREE.MeshStandardMaterial({ color: 0x142b38, emissive: 0x203748, emissiveIntensity: 0.55 });
-  box(sideWalls.get(1), night, 3.02 + windowOffset, 1.72, windowZ, 0.03, 1.43, 1.27);
-  for (const dz of [-0.46, -0.16, 0.19, 0.49]) box(sideWalls.get(1), palette.paper, 3.00 + windowOffset, 1.55 + dz * 0.35, windowZ + dz, 0.015, 0.27, 0.012);
-  box(sideWalls.get(1), palette.trim, 2.97 + windowOffset, 1.72, windowZ, 0.07, 1.5, 0.065);
-  box(sideWalls.get(1), palette.trim, 2.97 + windowOffset, 1.72, windowZ, 0.07, 0.065, 1.38);
-  for (const side of [-1, 1]) {
-    for (let fold = 0; fold < 4; fold++) box(sideWalls.get(1), palette.red, 2.90 + windowOffset - (fold % 2) * 0.035, 1.66,
-      windowZ + side * (0.59 + fold * 0.10), 0.13, 1.85, 0.115);
+  // Real window artwork, selected by room style. No extra colliders.
+  const windowZ=2.4,wx=WIDTH/2-.18;
+  const windowWall=sideWalls.get(1);
+  const windowMap=texture(ctx=>{ctx.fillStyle='#142b38';ctx.fillRect(0,0,256,256);});
+  const windowKind=['storage','chase','finale'].includes(plan.layout)?2:plan.layout==='ballroom'?1:0;
+  applyArtTexture(windowMap,artTextures.windows[windowKind]);
+  box(windowWall,palette.trim,wx,1.72,windowZ,.12,1.72,1.21);
+  box(windowWall,new THREE.MeshStandardMaterial({map:windowMap,emissive:0x253849,emissiveIntensity:.22,roughness:.77}),wx-.075,1.72,windowZ,.025,1.60,1.10);
+  box(windowWall,palette.wood,wx-.13,.91,windowZ,.29,.09,1.32);
+  if(windowKind!==2){
+    const rod=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,1.82,12),palette.gold);
+    rod.rotation.x=Math.PI/2;rod.position.set(wx-.24,2.62,windowZ);windowWall.add(rod);
+    for(const side of [-1,1]){
+      const fabric=curtain(windowWall,palette.red,wx-.27,2.59,windowZ+side*.70,side);
+      moving.push({node:fabric,kind:'curtain',x:wx,z:windowZ});
+    }
   }
+  // Small plants sit on furniture, not on the escape route or key surface.
+  if(['reception','ballroom'].includes(plan.layout))mountArt(group,'plant',{x:tableX,y:dy(1.0),z:tableZ-.48,w:.20,h:.32,d:.20});
   const closets = closetSlots.slice(0, plan.closets).map(([cx, cz, direction], index) => {
   const closet = new THREE.Group();
   closet.position.set(cx, 0, cz);

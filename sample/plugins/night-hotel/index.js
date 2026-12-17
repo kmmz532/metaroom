@@ -970,11 +970,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const threatened = n >= s.room - 2 && n <= s.room;
           const vibration = threatZ === null ? (threatened && s.phase === 'warning' ? 0.13 : 0) : Math.max(0, 1 - Math.abs(threatZ - candidate.centre.z) / 8);
           for (const fixture of candidate.moving) {
-            const magnitude = fixture.kind === 'lamp' ? 0.095 : 0.008;
+            const magnitude = fixture.kind === 'lamp' ? 0.095 : fixture.kind==='curtain'?.075:.008;
             const wave = Math.sin(clock * (fixture.kind === 'lamp' ? 8 : 47) + fixture.z);
             fixture.node.rotation.z = THREE.MathUtils.damp(fixture.node.rotation.z, wave * magnitude * vibration, 8, dt);
             fixture.node.rotation.x = THREE.MathUtils.damp(fixture.node.rotation.x, Math.cos(clock * 11 + fixture.z) * magnitude * vibration * 0.55, 8, dt);
-            if (fixture.kind !== 'lamp' && vibration > 0.18) {
+            if (!['lamp','curtain'].includes(fixture.kind) && vibration > 0.18) {
               const at = { x: candidate.centre.x + fixture.x * candidate.plan.mirror, z: candidate.centre.z + fixture.z };
               const d = distance(actor.position, at);
               if (d < 12 && (!nearestRattle || d < nearestRattle.distance)) nearestRattle = { at, distance: d, vibration, kind: fixture.kind };
