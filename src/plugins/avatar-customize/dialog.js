@@ -2,7 +2,7 @@
 // 背景のドラッグで視点を回せる。変更はその場で反映・保存する
 import { createColorWheel } from './color-wheel.js';
 import { createElement as el } from '../../util.js';
-import { VIEW } from '../../player/view-camera.js';
+import { openBesideAvatar } from './side-dialog.js';
 
 export function openCustomizeDialog({ dialog, t, avatar, view, rotate }) {
   const customization = avatar.customization;
@@ -146,13 +146,5 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate }) {
   wheel.set(colorOf(selected));
   refresh();
 
-  const { mode } = view.state;
-  const title = t('avatarCustomize.title', { name: avatar.name });
-  const onDrag = (dx, dy) => rotate(dx * 0.008, dy * 0.005);
-  if (!dialog.openDialog('avatar-customize', title, body, null, { onDrag })) return false;
-  if (mode !== VIEW.SECOND) view.setMode(VIEW.SECOND);
-  dialog.onDialogClose(() => {
-    if (mode !== VIEW.SECOND && view.state.mode === VIEW.SECOND) view.setMode(mode);
-  });
-  return true;
+  return openBesideAvatar({ dialog, title: t('avatarCustomize.title', { name: avatar.name }), body, view, rotate });
 }

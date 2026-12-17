@@ -72,7 +72,7 @@ export function cleanAction(action, { isSharedEmote = () => false } = {}) {
     look: [0, 1].map((i) => numberIn(action.look?.[i], -1.3, 1.3)),
     face: Object.fromEntries(
       Object.entries(face)
-        .slice(0, 16)
+        .slice(0, 32)
         .filter(([k, v]) => k.length <= 32 && Number.isFinite(v))
         .map(([k, v]) => [k, clamp(v, 0, 1)])
     ),

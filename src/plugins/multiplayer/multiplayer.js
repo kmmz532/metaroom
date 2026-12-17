@@ -708,7 +708,7 @@ export function createMultiplayer({
         look: (action.look ?? []).map((v) => Math.round(v * 1000) / 1000),
         face: Object.fromEntries(
           Object.entries(action.face ?? {})
-            .slice(0, 16)
+            .slice(0, 32)
             .map(([k, v]) => [k, Math.round(v * 100) / 100])
         )
       })

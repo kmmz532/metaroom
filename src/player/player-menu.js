@@ -46,15 +46,15 @@ export function registerPlayerMenu({
       visible: () => availableExpressions().length > 0,
       children: () => {
         const active = getActiveExpression();
-        const list = availableExpressions().map(({ id, label: name }) => ({
+        return availableExpressions().map(({ id, label: name }) => ({
           label: name,
           icon: EXPRESSION_ICONS[id] ?? 'face-smile',
           active: id === active,
-          run: () => setExpression(id)
+          run: () => setExpression(id) // 同じ表情をもう一度選ぶと元に戻す
         }));
-        if (active) list.push({ label: label('reset'), icon: 'rotate-left', run: () => setExpression(active) });
-        return list;
-      }
+      },
+      // プラグインは host.menu.add('expression', ...) で項目を加える
+      menu: 'expression'
     },
     {
       label: label('emotes'),
