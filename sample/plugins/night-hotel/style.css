@@ -304,7 +304,7 @@ body:has(.night-hotel-hud[data-ending]:not([hidden])) :is(#joystick-base,#action
 .hotel-terminal-slots small {font-size:11px;}
 .hotel-terminal-history {margin-top:4px;}
 
-body.night-hotel-spectating :is(#joystick-base,#action-buttons,.night-hotel-inventory,.night-hotel-touch,.night-hotel-touch-actions){visibility:hidden;}
+body.night-hotel-spectating :is(#joystick-base,#action-buttons,.night-hotel-inventory,.night-hotel-touch-actions){visibility:hidden;}
 
 /* HTML is confined to the projected glass of the reception's real monitor. */
 .hotel-monitor-frame {
