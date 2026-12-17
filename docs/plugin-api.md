@@ -181,7 +181,7 @@ setup(context) {
 | 名前 | 種類 | 引数 |
 |---|---|---|
 | `frame` | 通知 | `dt`・`camera` |
-| `simulation:tick` | 通知 | `dt`（秒）と `{ elapsed, interrupted }`。描画とは独立したタイマー。表示中約30 Hz、非表示時約10 Hzを目安とする。ブラウザの制限で遅延することがあり、2秒を超える中断は追いつき処理をせず `dt=0` とする |
+| `simulation:tick` | 通知 | `dt`（秒）と `{ elapsed, interrupted, woke }`。描画とは独立したタイマー。`woke` はページの表示状態の変更や履歴キャッシュからの復帰で即時更新した場合に `true`。表示中約30 Hz、非表示時約10 Hzを目安とする。ブラウザの制限で遅延することがあり、2秒を超える中断は追いつき処理をせず `dt=0` とする |
 | `plugin:ready` | 通知 | プラグインの `id` |
 | `plugin:unload` | 通知 | プラグインの `id` |
 | `registry:<type>` | 通知 | `{ action, id, value }` |
