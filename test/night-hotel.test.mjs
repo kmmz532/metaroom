@@ -591,3 +591,21 @@ test('orbit camera remains outside the opaque cabinet at close zoom',()=>{
   }
  }
 });
+
+import {passageIsOpen,checkpointDoorClosed,walkableRooms} from '../sample/plugins/night-hotel/game.js';
+test('checkpoint rear door can be reopened from either side without repeating progression',()=>{
+ for(const from of [20,21]){
+  const run=createRun(42,'host',21,1);run.join('guest');
+  assert.deepEqual(walkableRooms(run.state),{first:17,last:21});
+  assert.equal(doorIsOpen(run.state,20),true);assert.equal(passageIsOpen(run.state,20),false);
+  assert.equal(passageIsOpen(run.state,19),true);assert.equal(checkpointDoorClosed(run.state),true);
+  assert.equal(run.act('guest','reopen',null,19),false);
+  assert.equal(run.act('guest','reopen',null,from),true);
+  assert.equal(run.act('host','reopen',null,21),false);
+  assert.equal(passageIsOpen(run.state,20),true);assert.equal(run.state.room,21);
+  assert.equal(run.state.history.length,20);assert.equal(validSnapshot(run.snapshot()),true);
+  assert.equal(run.act('host','hide',0,20),true);assert.equal(validSnapshot(run.snapshot()),true);
+  assert.equal(run.act('host','unhide'),true);
+  assert.equal(run.act('host','drawer',0,20),false);
+ }
+});

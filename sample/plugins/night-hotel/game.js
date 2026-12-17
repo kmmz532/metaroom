@@ -110,7 +110,7 @@ export const keyAccessible = (s, plan, room) => Boolean(plan.keyPlace &&
 const isActive = (phase) => !['failed', 'complete', 'opening'].includes(phase);
 
 export function createRun(seed, leader, start = 1, attempt = 0) {
-  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, keyMethod: null, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, c: 0, p: 0, d: '00'.repeat(ROOM_COUNT), stats: [0,0,0,0,0,1], party: [[leader, false, 'F']] };
+  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, keyMethod: null, backOpen:false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, c: 0, p: 0, d: '00'.repeat(ROOM_COUNT), stats: [0,0,0,0,0,1], party: [[leader, false, 'F']] };
   // Elapsed milliseconds, exit keys, guest keys, encounters survived, lockpicks spent, peak party.
   let elapsedMs = 0;
   const closetPressure = new Map();
@@ -155,7 +155,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
       if (kind === 'hide-bed') member[1] = 2;
       else {
         const slot = index ?? 0;
-        if (!Number.isInteger(room) || room < Math.max(state.start, firstRoom(state.room)) || room > state.room ||
+        if (!Number.isInteger(room) || room < firstRoom(state.room) || room > state.room ||
           !Number.isInteger(slot) || slot < 0 || slot >= planRoom(state.seed, room).closets) return false;
         const code = closetCode(room, slot);
         if (state.party.some(([, hidden]) => hidden === code)) return false;
@@ -170,6 +170,10 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
       return true;
     }
     if (member[1]) return false;
+    if(kind==='reopen'){
+      if(!checkpointDoorClosed(state)||![state.start-1,state.start].includes(room))return false;
+      state.backOpen=true;return true;
+    }
     if ((kind === 'drawer' || kind === 'drawer-close') && Number.isInteger(index) && index >= 0 && index < 3 &&
       Number.isInteger(room) && room >= Math.max(state.start, firstRoom(state.room)) && room <= state.room) {
       const mask = openedDrawers(state, room);
@@ -369,12 +373,12 @@ export function validSnapshot(s) {
     Number.isInteger(s.room) && s.room >= 1 && s.room <= ROOM_COUNT &&
     ['safe', 'waiting', 'warning', 'passing', 'rebound', 'opening', 'failed', 'complete','chase-intro','chase'].includes(s.phase) && (!isChasePhase(s.phase)||isChaseRoom(s.room)) &&
     Number.isFinite(s.time) && s.time >= 0 && s.time <= (isChasePhase(s.phase)||s.phase==='failed'&&isChaseRoom(s.room)?90:13) &&
-    typeof s.key === 'boolean' && (s.keyMethod===undefined||s.keyMethod===null||s.key&&['key','pick'].includes(s.keyMethod)) && Number.isInteger(s.opened) && s.opened >= 0 && s.opened <= 7 &&
+    (s.backOpen===undefined||typeof s.backOpen==='boolean') && typeof s.key === 'boolean' && (s.keyMethod===undefined||s.keyMethod===null||s.key&&['key','pick'].includes(s.keyMethod)) && Number.isInteger(s.opened) && s.opened >= 0 && s.opened <= 7 &&
     [1,...CHECKPOINTS].includes(s.start) && s.start <= s.room && Number.isSafeInteger(s.attempt) && s.attempt >= 0 &&
     (s.pass === 0 || s.pass === 1) && typeof s.history === 'string' && /^[0-7]*$/.test(s.history) &&
     s.history.length === s.room - 1 && Number.isInteger(s.broken) && s.broken >= 0 && s.broken < LOOT_BASE && Array.isArray(s.party) && s.party.length > 0 && s.party.length <= MAX_PLAYERS &&
     s.party.every((m) => Array.isArray(m) && m.length === 3 && validInventory(m[2]) && typeof m[0] === 'string' &&
-      m[0].length > 0 && m[0].length <= 64 && (m[1] === false || m[1] === 2 || (isClosetHidden(m[1]) && closetRoom(m[1]) >= Math.max(s.start, firstRoom(s.room)) && closetRoom(m[1]) <= s.room && closetIndex(m[1]) < planRoom(s.seed, closetRoom(m[1])).closets))) &&
+      m[0].length > 0 && m[0].length <= 64 && (m[1] === false || m[1] === 2 || (isClosetHidden(m[1]) && closetRoom(m[1]) >= firstRoom(s.room) && closetRoom(m[1]) <= s.room && closetIndex(m[1]) < planRoom(s.seed, closetRoom(m[1])).closets))) &&
     validStats(s.stats) && s.stats[5] >= s.party.length &&
     typeof s.d === 'string' && s.d.length===ROOM_COUNT*2 && /^[0-9a-f]+$/.test(s.d) &&
     Number.isSafeInteger(s.c)&&s.c>=0&&s.c<LOOT_BASE &&
@@ -388,12 +392,20 @@ export function doorIsOpen(s, number) {
   return number < s.room || (number === s.room && s.phase === 'complete');
 }
 
+// Cleared progress and physical door state are different at a checkpoint.
+export function checkpointDoorClosed(s){
+ return s.start>1&&s.start-1>=firstRoom(s.room)&&s.backOpen!==true;
+}
+export function passageIsOpen(s,number){
+ return doorIsOpen(s,number)&&!(number===s.start-1&&checkpointDoorClosed(s));
+}
+
 export function openedDrawers(s, number) {
   return number < s.room ? Number(s.history[number - 1] ?? 0) : number === s.room ? s.opened : 0;
 }
 
 export function walkableRooms(s) {
-  return { first: Math.max(s.start, firstRoom(s.room)), last: Math.min(ROOM_COUNT, s.room) };
+  return { first: firstRoom(s.room), last: Math.min(ROOM_COUNT, s.room) };
 }
 
 // Independent seed roll; does not change existing room, loot or threat rolls.
