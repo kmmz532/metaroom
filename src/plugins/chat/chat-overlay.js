@@ -23,14 +23,15 @@ export function createChatOverlay({ config, t, onSend, parent = document.body, t
   parent.append(root);
 
   let isOpen = false;
-  const open = () => {
+  const open = ({ immediate = false } = {}) => {
     if (isOpen) return;
     isOpen = true;
     document.exitPointerLock?.();
     root.classList.add('is-open');
     input.value = '';
     // 開くキーの文字が入力欄に入らないよう、次のフレームで移る
-    requestAnimationFrame(() => input.focus());
+    if (immediate) input.focus({ preventScroll: true });
+    else requestAnimationFrame(() => { if (isOpen) input.focus({ preventScroll: true }); });
     log.scrollTop = log.scrollHeight;
   };
   const close = () => {
@@ -62,6 +63,7 @@ export function createChatOverlay({ config, t, onSend, parent = document.body, t
   input.addEventListener('keydown', (e) => {
     // 部屋の操作キーやメニューの Esc として扱わない
     e.stopPropagation();
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       close();
@@ -79,7 +81,7 @@ export function createChatOverlay({ config, t, onSend, parent = document.body, t
     button = el('button', 'btn', { type: 'button', title: t('chat.button') });
     button.innerHTML = '<i class="icon fa-solid fa-comment" aria-hidden="true"></i><span></span>';
     button.querySelector('span').textContent = t('chat.button');
-    button.addEventListener('click', () => (isOpen ? close() : open()));
+    button.addEventListener('click', () => (isOpen ? close() : open({ immediate: true })));
     toolbar.append(button);
   }
 
