@@ -60,9 +60,13 @@ button, [role="button"], input, select, textarea, a {
   touch-action: manipulation;
 }
 /* iOS Safari zooms focused text fields below 16px. Keep form controls readable. */
-@media (pointer: coarse) {
-  body :is(input:not([type]), input[type="text"], input[type="number"], input[type="url"], input[type="email"], input[type="password"], input[type="search"], input[type="tel"], textarea, select) {
+@media (any-pointer: coarse) {
+  html body :is(input, textarea, select, [contenteditable]:not([contenteditable="false"])) {
     font-size: max(16px, 1em) !important;
+  }
+  html body :is(input, textarea, [contenteditable]:not([contenteditable="false"])) {
+    -webkit-user-select: text;
+    user-select: text;
   }
 }
 /* ダイアログ内のフォーム部品。クラスを付けず、要素の種類だけで見た目をそろえる */
