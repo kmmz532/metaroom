@@ -39,7 +39,7 @@
   "aiCompanion.order.open.reply": "うん、開けるね",
   "aiCompanion.order.hide": "隠れて",
   "aiCompanion.order.hide.reply": "隠れるね",
-  "aiCompanion.say.help": "「ついてきて」「待って」「鍵を探して」「扉を開けて」「隠れて」ならわかるよ",
+  "aiCompanion.say.help": "ついていく、待つ、散歩する、ジャンプするなどの指示がわかるよ。もっと自由に話すには設定で会話をオンにしてね。",
   "aiCompanion.say.loading": "ちょっと待ってね、まだ話す準備をしてるところ",
   "aiCompanion.say.warning": "何か来る！隠れて！",
   "aiCompanion.say.hush": "動かないで。じっとしてて",
@@ -66,5 +66,10 @@
   "aiCompanion.settings.auto": "AIが次の部屋の扉を自分から開ける",
   "aiCompanion.settings.autoNote": "オフのときは、指示された場合だけ開けます。鍵探しや客室の扉は、設定にかかわらず手伝います",
   "aiCompanion.settings.face": "AIの表情",
-  "aiCompanion.settings.faceNote": "場面や会話に合わせて表情と視線を変えます"
+  "aiCompanion.settings.faceNote": "場面や会話に合わせて表情と視線を変えます",
+  "aiCompanion.trick.wander": "うん、ちょっと歩き回ってみるね",
+  "aiCompanion.trick.wanderDone": "散歩してきたよ",
+  "aiCompanion.trick.wanderBlocked": "ここは狭くて歩き回れないみたい",
+  "aiCompanion.say.cannotAct": "今はその動きができないみたい",
+  "aiCompanion.say.unclear": "ごめん、どうしたらいいかよくわからなかった"
 }
