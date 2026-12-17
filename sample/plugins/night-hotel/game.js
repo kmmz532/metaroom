@@ -101,6 +101,8 @@ export function planRoom(seed, number) {
   if(isChaseRoom(number))Object.assign(plan,{layout:'chase',threat:null,keyPlace:null,keyDrawer:-1,closets:0,battery:false,loot:null,lootDrawer:-1,chest:false,powerPanel:false,dark:false,tableZ:0});
   // Geometry variation must not silently remove hiding places, power or key mechanics.
   if(turnRooms(seed).includes(number))Object.assign(plan,{layout:'turn',tableZ:2.1});
+  // A small service-room objective, independent of difficulty. No new state field.
+  if(number===7 || number===45&&plan.layout!=='turn')Object.assign(plan,{layout:'storage',lever:true,keyPlace:null,keyDrawer:-1,tableZ:0,powerPanel:false});
   if(number===ROOM_COUNT)Object.assign(plan,{layout:'finale',threat:'echo',keyPlace:null,keyDrawer:-1,closets:4,mirror:1,tableZ:0,powerPanel:false,loot:null,lootDrawer:-1,chest:false,dark:false});
   return plan;
 }
@@ -109,7 +111,8 @@ export const sideSlots = () => Array.from({ length: 6 }, (_, index) => ({
   index, side: index % 2 ? -1 : 1, z: CORRIDOR.depth * (1 - Math.floor(index / 2))
 }));
 export const sideState = (s, room) => parseInt(s.d.slice((room - 1) * 2, room * 2), 16) || 0;
-export const circuitOn = (s,index) => Boolean(sideState(s,ROOM_COUNT)&(1<<index));
+export const circuitOn = (s,index,room=ROOM_COUNT) => Boolean(sideState(s,room)&(1<<index));
+export const objectiveReady = (s,plan=planRoom(s.seed,s.room),room=s.room) => !plan.lever||circuitOn(s,0,room);
 export const finaleCount = s => Array.from({length:FINALE_CIRCUITS},(_,i)=>circuitOn(s,i)).filter(Boolean).length;
 export const finaleReady = s => s.room!==ROOM_COUNT || finaleCount(s)===FINALE_CIRCUITS;
 export const sideOpen = (s, room, index) => Boolean(sideState(s, room) & (1 << index));
@@ -161,7 +164,7 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
     }
   }
   const canAdvance = () => state.phase === 'safe' && livingMembers(state).length>0 && !livingMembers(state).some(([, hidden]) => hidden) &&
-    (!planRoom(state.seed, state.room).keyPlace || state.key) && finaleReady(state);
+    (!planRoom(state.seed, state.room).keyPlace || state.key) && finaleReady(state) && objectiveReady(state);
   function act(id, kind, index, room = state.room) {
     const member = memberOf(id);
     if (!member || member[1]===ELIMINATED || !isActive(state.phase) || isChasePhase(state.phase)) return false;
@@ -258,9 +261,10 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
     }
     if (room !== state.room) return false;
     if (kind === 'circuit') {
-      if(room!==ROOM_COUNT||state.phase!=='safe'||!Number.isInteger(index)||index<0||index>=FINALE_CIRCUITS||circuitOn(state,index))return false;
+      const count=room===ROOM_COUNT?FINALE_CIRCUITS:planRoom(state.seed,room).lever?1:0;
+      if(state.phase!=='safe'||!Number.isInteger(index)||index<0||index>=count||circuitOn(state,index,room))return false;
       const mask=sideState(state,room)|(1<<index);
-      state.d=state.d.slice(0,(room-1)*2)+mask.toString(16).padStart(2,'0');
+      state.d=state.d.slice(0,(room-1)*2)+mask.toString(16).padStart(2,'0')+state.d.slice(room*2);
       return true;
     }
     if (kind === 'pick-lock') {
