@@ -52,5 +52,10 @@
   "hotel.lockpick": "Lockpick",
   "hotel.glowstick": "Glow stick",
   "hotel.pickLock": "Pick lock",
-  "hotel.occupied": "Someone is hiding here."
+  "hotel.occupied": "Someone is hiding here.",
+  "hotel.layout.corridor": "Guest corridor",
+  "hotel.sideDoor": "Guest room door",
+  "hotel.sideKey": "Guest room key",
+  "hotel.sideLocked": "A guest room key is required.",
+  "hotel.closeDoor": "Close"
 }

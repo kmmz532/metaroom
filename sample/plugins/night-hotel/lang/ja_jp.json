@@ -52,5 +52,10 @@
   "hotel.lockpick": "ロックピック",
   "hotel.glowstick": "ケミカルライト",
   "hotel.pickLock": "解錠する",
-  "hotel.occupied": "誰かが隠れている。"
+  "hotel.occupied": "誰かが隠れている。",
+  "hotel.layout.corridor": "客室廊下",
+  "hotel.sideDoor": "客室の扉",
+  "hotel.sideKey": "客室の鍵",
+  "hotel.sideLocked": "客室の鍵が必要だ。",
+  "hotel.closeDoor": "閉める"
 }

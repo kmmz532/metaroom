@@ -30,6 +30,7 @@ export function batchRoom(group) {
 
 export function createHotelLights(scene) {
   const group = new THREE.Group();
+  const point = new THREE.Vector3();
   const lights = Array.from({ length: 6 }, () => {
     const light = new THREE.PointLight(0xffbd76, 0, 8, 2);
     group.add(light);
@@ -46,7 +47,8 @@ export function createHotelLights(scene) {
       for (const room of nearest) {
         for (const fixture of room.lights) {
           const light = lights[index++];
-          light.position.set(room.centre.x + fixture.x * room.plan.mirror, fixture.y, room.centre.z + fixture.z);
+          if (fixture.mount) light.position.copy(fixture.mount.localToWorld(point.set(0, -0.41, 0)));
+          else light.position.set(room.centre.x + fixture.x * room.plan.mirror, fixture.y, room.centre.z + fixture.z);
           light.intensity = room.lightLevel;
         }
       }

@@ -1,15 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth } from '../sample/plugins/night-hotel/game.js';
+import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked } from '../sample/plugins/night-hotel/game.js';
 
 function advance(run) {
   const s = run.state;
-  const drawer = planRoom(s.seed, s.room).keyDrawer;
-  if (drawer >= 0) {
+  const plan = planRoom(s.seed, s.room);
+  if (plan.keyPlace === 'drawer') {
     assert.equal(run.act('host', 'key'), false);
-    assert.equal(run.act('host', 'drawer', drawer), true);
-    assert.equal(run.act('guest', 'key'), true);
+    assert.equal(run.act('host', 'drawer', plan.keyDrawer), true);
   }
+  if (plan.layout === 'corridor') {
+    assert.equal(run.act('host', 'side-open', plan.sideLocked), false);
+    assert.equal(run.act('host', 'side-key'), true);
+    assert.equal(run.act('host', 'side-open', plan.sideLocked), true);
+  }
+  if (plan.keyPlace) assert.equal(run.act('guest', 'key'), true);
   if (s.phase !== 'safe') {
     run.act('host', 'hide');
     run.act('guest', 'hide', 1);
@@ -200,7 +205,7 @@ test('independent closet occupancy and wide rooms', () => {
   assert.equal(validSnapshot(run.snapshot()), true);
 });
 test('lockpick can be collected only once and spent at a locked door', () => {
-  const seed = Array.from({length:100}, (_,i)=>i).find(s => planRoom(s,11).loot === 'lockpick' && planRoom(s,12).keyDrawer >= 0);
+  const seed = Array.from({length:100}, (_,i)=>i).find(s => planRoom(s,11).loot === 'lockpick' && planRoom(s,12).keyPlace);
   const run = createRun(seed, 'host', 11);
   assert.equal(run.act('host', 'lockpick'), true);
   assert.equal(run.act('host', 'lockpick'), false);
@@ -212,4 +217,27 @@ test('lockpick can be collected only once and spent at a locked door', () => {
   assert.equal(lockpickCount(run.state),0);
   assert.equal(run.state.key,true);
   assert.equal(validSnapshot(run.snapshot()),true);
+});
+
+test('corridor locks, separate keys, and open doors persist', () => {
+  const run = createRun(42, 'host');
+  run.join('guest');
+  while (run.state.room < 6) advance(run);
+  const plan = planRoom(42, 6);
+  assert.equal(plan.layout, 'corridor');
+  assert.notEqual(plan.sideLocked, plan.sideKeyRoom);
+  assert.equal(run.act('host', 'side-open', plan.sideLocked), false);
+  assert.equal(run.act('host', 'side-key'), true);
+  assert.equal(sideKeyTaken(run.state, 6), true);
+  assert.equal(run.act('guest', 'side-open', plan.sideLocked), true);
+  assert.equal(sideUnlocked(run.state, 6), true);
+  assert.equal(sideOpen(run.state, 6, plan.sideLocked), true);
+  assert.equal(run.act('guest', 'side-close', plan.sideLocked), true);
+  assert.equal(sideOpen(run.state, 6, plan.sideLocked), false);
+  assert.equal(run.act('host', 'side-open', plan.sideLocked), true);
+  assert.equal(validSnapshot(run.snapshot()), true);
+});
+test('key locations vary across seeded plans', () => {
+  const plans = Array.from({length:100}, (_,i) => planRoom(i, 12));
+  assert.ok(['drawer','desk','shelf','crate'].every(place => plans.some(p => p.keyPlace === place)));
 });
