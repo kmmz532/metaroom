@@ -1412,7 +1412,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (searchId !== searchRoom) { searchRoom = searchId; searchClock = 0; }
         if (!s.key && room.plan.keyPlace && number === s.room && !context.app.modal.isOpen() && !localHidden && !bedCovered && s.phase==='safe') searchClock += dt;
         let text = t(`hotel.${message}`);
-        const needsCrouch=message==='chaseRun'&&room.lowPass&&worldToLocal(room.layout,actor.position).z>room.lowPass.z-room.lowPass.depth/2-.3;
+        const chaseLocal=message==='chaseRun'&&room.lowPass?worldToLocal(room.layout,actor.position):null;
+        const needsCrouch=Boolean(chaseLocal&&chaseLocal.z<=room.lowPass.z+room.lowPass.depth/2+3.5&&chaseLocal.z>room.lowPass.z-room.lowPass.depth/2-.3);
         touchUi.guide(needsCrouch?'crouch':null);
         if(needsCrouch)text=chaseCrouchHint(t,{touch:document.body.classList.contains('touch-ui'),key:keyLabel(player.bindings.sneak||'KeyC')});
         else if((message==='chaseRun'||message==='next')&&room.decoy)text=t('hotel.chooseDoor',{number:doorNumber(number)});
