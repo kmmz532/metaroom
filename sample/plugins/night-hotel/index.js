@@ -879,8 +879,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(data.kind==='hide'&&(!shortApproach(at,target,id===self()? .85 : 1.15)||!closetApproachClear(room,room.closets[data.index??0],at,run.state,id===self() ? .25 : .20)))return;
         if (data.kind === 'side-close') {
           const door = room.sideDoors[data.index];
-          const inThreshold = pos => Math.abs(pos.x - door.target.x) < 0.43 && Math.abs(pos.z - door.target.z) < 0.9;
-          if (inThreshold(actor.position) || remotes.some(p => p.action?.area === HOTEL_AREA && inThreshold(p.position))) return;
+          // The transformed collider follows the actual door orientation even
+          // after a quarter turn. Eliminated spectators cannot hold doors open.
+          const inThreshold = pos => contains(door.collider,pos,.34);
+          if ((!isEliminated(run.state,self())&&inThreshold(actor.position)) || remotes.some(p => p.action?.area === HOTEL_AREA && !isEliminated(run.state,p.id) && inThreshold(p.position))) return;
         }
         if (run.act(id, data.kind, data.index, data.room)) publish();
       }
