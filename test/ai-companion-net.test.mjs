@@ -50,3 +50,30 @@ test('in a room with other people only messages that call the AI are heard', () 
   assert.equal(addressed('AIくん 待って', true), '待って');
   assert.equal(addressed('ねえAI、鍵を探して', true), 'ねえ、鍵を探して');
 });
+
+test('a chair request approaches, sits, synchronizes posture and releases the seat after rising',async()=>{
+ const host=bodyOf(),guest=bodyOf();
+ await Promise.all([host.setAvatar(null),guest.setAvatar(null)]);
+ const friend={position:new THREE.Vector3(0,0,0),yaw:0};
+ const intent={friend,action:{area:'room'}};
+ host.update(0,{...intent,place:true},world);
+ const seat={x:2,wz:1,seatY:.45,faceYaw:0};
+ assert.equal(host.sit(seat),true);
+ for(let i=0;i<600&&host.seatStatus()!=='done';i++)host.update(1/60,intent,world);
+ assert.equal(host.seatStatus(),'done');
+ assert.equal(host.record.seated,1);
+ const net=readState(packState(host.record,{avatar:'legacy',name:'ミナ',...host.motion()}));
+ assert.equal(net.name,'ミナ');assert.equal(net.seated,1);
+ guest.follow(1/60,net,net.action,true);
+ assert.equal(guest.record.seated,1);
+ host.stand();
+ for(let i=0;i<120;i++)host.update(1/60,intent,world);
+ assert.equal(host.record.seated,0);assert.equal(host.seat,null);
+ assert.equal(host.sit(seat),true);
+});
+test('custom names can address the companion without matching unrelated prefixes',()=>{
+ assert.equal(addressed('ミナちゃん、椅子に座って',true,'ミナ'),'椅子に座って');
+ assert.equal(addressed('Mina, sit down',true,'Mina'),'sit down');
+ assert.equal(addressed('Minato, hello',true,'Mina'),null);
+ assert.equal(addressed('AI、ついてきて',true,'ミナ'),'ついてきて');
+});
