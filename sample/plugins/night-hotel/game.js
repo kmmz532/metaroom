@@ -1,8 +1,9 @@
-export const ROOM_COUNT = 12;
+export const ROOM_COUNT = 30;
 export const MAX_PLAYERS = 4;
 export const BACKTRACK = 4;
+export const checkpoint = (room) => room >= 21 ? 21 : room >= 11 ? 11 : 1;
 export const firstRoom = (frontier) => Math.max(1, frontier - BACKTRACK);
-export const roomDepth = (layout) => ({ reception: 9, bedroom: 8, library: 10, gallery: 9, storage: 7.6 })[layout];
+export const roomDepth = (layout) => ({ reception: 9, bedroom: 8, library: 10, gallery: 9, storage: 7.6, maze: 12 })[layout];
 export const roomId = (number) => `night-hotel-${number}`;
 export const doorNumber = (number) => String(number).padStart(3, '0');
 export const LAYOUTS = ['reception', 'bedroom', 'library', 'gallery', 'storage'];
@@ -19,32 +20,34 @@ function random(seed) {
 
 export function planRoom(seed, number) {
   const rng = random(seed ^ Math.imul(number, 0x9e3779b9));
-  const layout = number === 1 ? 'reception' : LAYOUTS[1 + Math.floor(rng() * 4)];
-  const keyDrawer = number > 1 && (number === ROOM_COUNT || rng() < 0.58) ? Math.floor(rng() * 3) : -1;
-  const threat = number < 3 ? null : number === ROOM_COUNT ? 'echo' :
-    number === 3 ? 'rush' : rng() < 0.48 ? (rng() < 0.50 ? 'rush' : 'echo') : null;
+  const safe = number === 11 || number === 21;
+  const layout = number === 1 || safe ? 'reception' : number === 2 ? 'bedroom' : number === 3 ? 'gallery' :
+    number === 5 || rng() < 0.24 ? 'maze' : LAYOUTS[1 + Math.floor(rng() * 4)];
+  const keyDrawer = number > 3 && !safe && (number === ROOM_COUNT || rng() < 0.58) ? Math.floor(rng() * 3) : -1;
+  const threat = number <= 3 || safe ? null : number === ROOM_COUNT ? 'echo' :
+    number === 4 ? 'rush' : rng() < 0.48 ? (rng() < 0.50 ? 'rush' : 'echo') : null;
   return {
     layout, keyDrawer, threat,
     delay: 4 + rng() * 4,
-    dark: number > 3 && rng() < 0.25,
+    dark: number > 3 && !safe && rng() < 0.25,
     mirror: rng() < 0.5 ? -1 : 1,
-    battery: number === 1 || rng() < 0.36,
-    tableZ: Math.floor(rng() * 3) - 1,
+    battery: number === 1 || safe || rng() < 0.36,
+    tableZ: layout === 'maze' ? 1.8 : Math.floor(rng() * 3) - 1,
     tint: Math.floor(rng() * 3)
   };
 }
 
 const isActive = (phase) => !['failed', 'complete', 'opening'].includes(phase);
 
-export function createRun(seed, leader) {
-  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, opened: 0, pass: 0, history: '', broken: 0, party: [[leader, false]] };
+export function createRun(seed, leader, start = 1, attempt = 0) {
+  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, party: [[leader, false]] };
   function enter(number) {
     const plan = planRoom(state.seed, number);
     Object.assign(state, { room: number, phase: plan.threat ? 'waiting' : 'safe', time: plan.threat ? plan.delay : 0,
       key: false, opened: 0, pass: 0 });
     for (const member of state.party) member[1] = false;
   }
-  enter(1);
+  enter(start);
   const memberOf = (id) => state.party.find(([member]) => member === id);
   function join(id) {
     if (memberOf(id)) return true;
@@ -64,9 +67,10 @@ export function createRun(seed, leader) {
   function act(id, kind, index, room = state.room) {
     const member = memberOf(id);
     if (!member || !isActive(state.phase)) return false;
-    if (kind === 'hide') {
+    if (kind === 'hide' || kind === 'hide-bed') {
       if (member[1]) return false;
-      member[1] = true;
+      if (kind === 'hide-bed' && planRoom(state.seed, room).layout !== 'bedroom') return false;
+      member[1] = kind === 'hide-bed' ? 2 : true;
       return true;
     }
     if (kind === 'unhide') {
@@ -76,7 +80,7 @@ export function createRun(seed, leader) {
     }
     if (member[1]) return false;
     if ((kind === 'drawer' || kind === 'drawer-close') && Number.isInteger(index) && index >= 0 && index < 3 &&
-      Number.isInteger(room) && room >= firstRoom(state.room) && room <= state.room) {
+      Number.isInteger(room) && room >= Math.max(state.start, firstRoom(state.room)) && room <= state.room) {
       const mask = openedDrawers(state, room);
       const next = kind === 'drawer' ? mask | (1 << index) : mask & ~(1 << index);
       if (mask === next) return false;
@@ -144,10 +148,11 @@ export function validSnapshot(s) {
     ['safe', 'waiting', 'warning', 'passing', 'rebound', 'opening', 'failed', 'complete'].includes(s.phase) &&
     Number.isFinite(s.time) && s.time >= 0 && s.time <= 10 &&
     typeof s.key === 'boolean' && Number.isInteger(s.opened) && s.opened >= 0 && s.opened <= 7 &&
+    [1, 11, 21].includes(s.start) && s.start <= s.room && Number.isSafeInteger(s.attempt) && s.attempt >= 0 &&
     (s.pass === 0 || s.pass === 1) && typeof s.history === 'string' && /^[0-7]*$/.test(s.history) &&
     s.history.length === s.room - 1 && Number.isInteger(s.broken) && s.broken >= 0 && s.broken < (1 << ROOM_COUNT) && Array.isArray(s.party) && s.party.length > 0 && s.party.length <= MAX_PLAYERS &&
     s.party.every((m) => Array.isArray(m) && m.length === 2 && typeof m[0] === 'string' &&
-      m[0].length > 0 && m[0].length <= 64 && typeof m[1] === 'boolean') &&
+      m[0].length > 0 && m[0].length <= 64 && (typeof m[1] === 'boolean' || m[1] === 2)) &&
     new Set(s.party.map(([id]) => id)).size === s.party.length);
 }
 
@@ -160,7 +165,7 @@ export function openedDrawers(s, number) {
 }
 
 export function walkableRooms(s) {
-  return { first: firstRoom(s.room), last: Math.min(ROOM_COUNT, s.room) };
+  return { first: Math.max(s.start, firstRoom(s.room)), last: Math.min(ROOM_COUNT, s.room) };
 }
 
 // Rooms share a threshold; there is one actual door, on the preceding room.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom } from '../sample/plugins/night-hotel/game.js';
+import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint } from '../sample/plugins/night-hotel/game.js';
 
 function advance(run) {
   const s = run.state;
@@ -42,7 +42,8 @@ test('one exposed party member loses the round', () => {
   run.join('guest');
   advance(run);
   advance(run);
-  assert.equal(run.state.room, 3);
+  advance(run);
+  assert.equal(run.state.room, 4);
   run.act('host', 'hide');
   run.tick(30);
   assert.equal(run.state.phase, 'failed');
@@ -110,4 +111,27 @@ test('drawers can be closed, reopened and toggled in previous rooms', () => {
   assert.equal(run.act('host', 'drawer', 0, 1), true);
   assert.equal(openedDrawers(run.state, 1), 1);
   assert.equal(validSnapshot(run.snapshot()), true);
+});
+
+test('checkpoints, simple opening rooms, maze and bed hiding', () => {
+  assert.equal(ROOM_COUNT, 30);
+  for (let n = 1; n <= 3; n++) {
+    assert.equal(planRoom(42, n).threat, null);
+    assert.equal(planRoom(42, n).keyDrawer, -1);
+  }
+  assert.equal(planRoom(42, 5).layout, 'maze');
+  assert.equal(checkpoint(10), 1);
+  assert.equal(checkpoint(11), 11);
+  assert.equal(checkpoint(30), 21);
+  const run = createRun(42, 'host', 21, 1);
+  assert.equal(run.state.phase, 'safe');
+  assert.equal(run.state.history.length, 20);
+  assert.equal(validSnapshot(run.snapshot()), true);
+  assert.equal(run.act('host', 'hide-bed'), false);
+  const early = createRun(42, 'host');
+  early.act('host', 'door');
+  early.tick(0.8);
+  assert.equal(early.act('host', 'hide-bed'), true);
+  assert.equal(early.state.party[0][1], 2);
+  assert.equal(early.act('host', 'unhide'), true);
 });
