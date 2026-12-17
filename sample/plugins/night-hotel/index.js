@@ -538,6 +538,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (['side-open', 'side-close', 'side-pick'].includes(kind)) return room.sideDoors[index]?.target;
         return null;
       }
+      function closetNotice(forced) {
+        sound.play('closet-pressure', forced ? 0.6 : 0.42);
+        context.showToast(t(forced?'hotel.closetEjected':'hotel.closetPressure'));
+      }
       function hostAct(id, data) {
         if (!run || !data || data.kind === 'hide-bed' || data.seed !== run.state.seed || !Number.isInteger(data.room) || data.room < oldest(run.state) || data.room > run.state.room) return;
         if (data.kind==='discard-lighter') { if(run.act(id,data.kind))publish();return; }
@@ -581,6 +585,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             heartbeat = 0;
             if (data.s === null) { requested = false; snapshot = null; returnLobby(); }
             else if (requested) apply(data.s);
+          } else if(kind==='closet-pressure'&&requested&&data?.to===self()&&typeof data.forced==='boolean') {
+            closetNotice(data.forced);
           } else if (kind === 'notice' && data?.to === self()) {
             requested = false;
             travel = null;
@@ -791,6 +797,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (run && !authority()) { run = null; requested = false; returnLobby(); }
         if (run && authority()) {
           let changed = false;
+          if(!context.app.modal.isOpen()||mp.isConnected())for(const event of run.updateClosetPressure(dt)){
+            if(event.id===self())closetNotice(event.forced);
+            else send('closet-pressure',{to:event.id,forced:event.forced});
+            if(event.forced)changed=true;
+          }
           for (const [id, hidden] of run.state.party) {
             if (isClosetHidden(hidden)) continue;
             const remote = remotes.find((p) => p.id === id);

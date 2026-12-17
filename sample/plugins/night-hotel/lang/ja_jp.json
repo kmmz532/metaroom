@@ -96,5 +96,7 @@
   "hotel.inventoryFull": "持ち物がいっぱいだ。",
   "hotel.emptySlot": "空き枠",
   "hotel.shared": "共有鍵",
-  "hotel.chest": "宝箱"
+  "hotel.chest": "宝箱",
+  "hotel.closetPressure": "クローゼットの中に何かいる……。",
+  "hotel.closetEjected": "何かに追い出された。少しの間、入り直せない。"
 }

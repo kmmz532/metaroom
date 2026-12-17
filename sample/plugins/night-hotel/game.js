@@ -87,7 +87,11 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
   const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, c: 0, d: '00'.repeat(ROOM_COUNT), stats: [0,0,0,0,0,1], party: [[leader, false, 'F']] };
   // Elapsed milliseconds, exit keys, guest keys, encounters survived, lockpicks spent, peak party.
   let elapsedMs = 0;
+  const closetPressure = new Map();
+  const closetCooldown = new Map();
   function enter(number) {
+    closetPressure.clear();
+    closetCooldown.clear();
     const plan = planRoom(state.seed, number);
     Object.assign(state, { room: number, phase: plan.threat ? 'waiting' : 'safe', time: plan.threat ? plan.delay : 0,
       key: false, opened: 0, pass: 0 });
@@ -104,10 +108,15 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
   }
   function remove(id) {
     state.party = state.party.filter(([member]) => member !== id);
+    closetPressure.delete(id);
+    closetCooldown.delete(id);
   }
   function rename(oldId, newId) {
     const member = memberOf(oldId);
-    if (member && !memberOf(newId)) member[0] = newId;
+    if (member && !memberOf(newId)) {
+      member[0] = newId;
+      for(const map of [closetPressure,closetCooldown]) if(map.has(oldId)){map.set(newId,map.get(oldId));map.delete(oldId);}
+    }
   }
   const canAdvance = () => state.phase === 'safe' && !state.party.some(([, hidden]) => hidden) &&
     (!planRoom(state.seed, state.room).keyPlace || state.key);
@@ -115,7 +124,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     const member = memberOf(id);
     if (!member || !isActive(state.phase)) return false;
     if (kind === 'hide' || kind === 'hide-bed') {
-      if (member[1]) return false;
+      if (member[1] || (kind==='hide' && (closetCooldown.get(id)??0)>0)) return false;
       if (kind === 'hide-bed' && planRoom(state.seed, room).layout !== 'bedroom') return false;
       if (kind === 'hide-bed') member[1] = 2;
       else {
@@ -131,6 +140,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     if (kind === 'unhide') {
       if (!member[1]) return false;
       member[1] = false;
+      closetPressure.delete(id);
       return true;
     }
     if (member[1]) return false;
@@ -219,6 +229,36 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     member[1] = hidden ? 2 : false;
     return true;
   }
+  // The closet itself becomes hostile if occupied for too long outside
+  // an encounter. Pause and reset pressure during dangerous passes.
+  // Physical hiding under furniture is intentionally unaffected.
+  function updateClosetPressure(dt) {
+    if(!isActive(state.phase))return [];
+    const delta=Number.isFinite(dt)?Math.max(0,dt):0;
+    const safeToExit=state.phase==='safe'||state.phase==='waiting';
+    const events=[];
+    for(const member of state.party){
+      const [id,hidden]=member;
+      const remaining=Math.max(0,(closetCooldown.get(id)??0)-delta);
+      if(remaining>0)closetCooldown.set(id,remaining);else closetCooldown.delete(id);
+      if(!safeToExit || !isClosetHidden(hidden) || [1,2,3,11,21].includes(closetRoom(hidden))){
+        closetPressure.delete(id);
+        continue;
+      }
+      const previous=closetPressure.get(id)??0;
+      const age=previous+delta;
+      if(age>=25){
+        member[1]=false;
+        closetPressure.delete(id);
+        closetCooldown.set(id,5);
+        events.push({id,forced:true});
+      }else{
+        closetPressure.set(id,age);
+        if(previous<18&&age>=18)events.push({id,forced:false});
+      }
+    }
+    return events;
+  }
   function tick(dt, { ready = true, exposed = null, elapsed = dt } = {}) {
     if (['complete','failed'].includes(state.phase)) return;
     elapsedMs = Math.min(604800000, elapsedMs + Math.max(0, Number.isFinite(elapsed) ? elapsed : 0)*1000);
@@ -267,7 +307,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     }
   }
   const snapshot = () => ({ ...state, time: Math.round(state.time * 100) / 100, stats: [...state.stats], party: state.party.map((m) => [...m]) });
-  return { state, join, remove, rename, act, setBedHidden, tick, canAdvance, snapshot };
+  return { state, join, remove, rename, act, setBedHidden, updateClosetPressure, tick, canAdvance, snapshot };
 }
 
 export function validSnapshot(s) {

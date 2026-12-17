@@ -319,3 +319,32 @@ test('chests must be opened before taking their contents and persist',()=>{
  assert.equal(run.act('guest',kind),false);
  assert.equal(validSnapshot(run.snapshot()),true);
 });
+
+test('wardrobe pressure warns and ejects only outside encounters',()=>{
+ const run=createRun(42,'host',11);run.act('host','door');run.tick(.8);
+ if(run.state.phase!=='safe')run.tick(30,{exposed:()=>false});
+ assert.equal(run.state.room,12);
+ assert.equal(run.state.phase,'safe');
+ assert.equal(run.act('host','hide'),true);
+ assert.deepEqual(run.updateClosetPressure(17),[]);
+ assert.deepEqual(run.updateClosetPressure(1),[{id:'host',forced:false}]);
+ assert.deepEqual(run.updateClosetPressure(7),[{id:'host',forced:true}]);
+ assert.equal(run.state.party[0][1],false);
+ assert.equal(run.act('host','hide'),false);
+ run.updateClosetPressure(5);
+ assert.equal(run.act('host','hide'),true);
+ run.state.phase='warning';
+ assert.deepEqual(run.updateClosetPressure(30),[]);
+ assert.equal(run.state.party[0][1],closetCode(12,0));
+ run.state.phase='safe';
+ assert.deepEqual(run.updateClosetPressure(17),[]);
+});
+test('wardrobe pressure leaves checkpoints and physical furniture hiding alone',()=>{
+ const run=createRun(42,'host',11);
+ assert.equal(run.act('host','hide'),true);
+ assert.deepEqual(run.updateClosetPressure(60),[]);
+ assert.equal(run.act('host','unhide'),true);
+ run.setBedHidden('host',true);
+ assert.deepEqual(run.updateClosetPressure(60),[]);
+ assert.equal(run.state.party[0][1],2);
+});
