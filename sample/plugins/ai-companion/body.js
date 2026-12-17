@@ -6,8 +6,9 @@ import { createAvatarTextures } from '@metaroom/avatar/avatar-textures.js';
 import { AvatarController } from 'metaroom/avatar/avatar-controller.js';
 import { createDefaultAvatars } from 'metaroom/avatar/default-avatars.js';
 import { createOverheadAnchor } from 'metaroom/avatar/overhead-anchor.js';
-import { createGait, headLookToward } from 'metaroom/avatar/pose.js';
+import { createGait, headLookToward, rigHipY } from 'metaroom/avatar/pose.js';
 import { findPath, freeSpotNear, spotBeside } from './path.js';
+import { createSitting } from 'metaroom/player/sitting.js';
 import { companionFearFace } from '../surprised/scared-face.js';
 
 const WALK = 1.9;
@@ -53,6 +54,20 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   let actions = 0; // 動作を始めた回数。受け取る側が、同じ動作のやり直しを見分ける
   let count = 0;
   let fearTime=0,previousFear=0;
+  let requestedSeat=null;
+  const seatActor={position,rotation:{y:0}};
+  const sitting=createSitting({
+    actor:seatActor,hipY:()=>ref?.controller?.rig?rigHipY(ref.controller.rig,ref.height):.78,
+    movement:{jumping:()=>false,isProne:()=>false,resolveCollisions(){},advanceGait(){}}
+  });
+  function stand(){
+    requestedSeat=null;
+    if(['approach','turn'].includes(sitting.state.phase))sitting.reset();
+    else sitting.standUp();
+  }
+  function sit(seat){if(sitting.state.active)return false;requestedSeat=seat;return true;}
+  function seatStatus(){return sitting.state.phase==='seated'?'done':requestedSeat||sitting.state.active?'running':'failed';}
+
 
   const createController = ({ root, actor, rig, height, humanoid }) =>
     new AvatarController({
@@ -130,7 +145,26 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     };
     visible = intent.visible !== false;
     record.blocked = false;
-    if (visible && (intent.place || !placed)) beside();
+    if (visible && (intent.place || !placed)) {sitting.reset();requestedSeat=null;beside();}
+    if(sitting.state.active){
+      seatActor.rotation.y=record.heading;
+      const walking=sitting.update(dt,!requestedSeat);
+      record.heading=seatActor.rotation.y;
+      record.seated=sitting.state.blend;
+      render(dt,walking?1.6:0,{...intent,crouch:false},null);
+      return;
+    }
+    record.seated=0;
+    if(requestedSeat){
+      const seat=requestedSeat,yaw=seat.approachYaw??seat.faceYaw;
+      const front={x:seat.x+Math.sin(yaw)*.42,z:seat.wz+Math.cos(yaw)*.42};
+      if(distance(position,front)<.18){
+        seatActor.rotation.y=record.heading;sitting.sitDown(seat);
+        if(!sitting.state.active)requestedSeat=null;
+        render(dt,0,{...intent,crouch:false},null);return;
+      }
+      intent={...intent,goal:front,reach:.16,rescue:false,run:false,crouch:false,face:null};
+    }
     let { goal, reach } = intent;
     if (goal && goal === friend) {
       // プレイヤーがその場で向きを変えただけでは、立ち位置を変えない
@@ -218,7 +252,8 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       count = net.count;
       record.action = {};
     }
-    render(dt, speed > 0.15 ? speed : 0, { crouch: net.crouch, action }, null);
+    record.seated=net.seated??0;
+    render(dt, record.seated>.1?0:speed > 0.15 ? speed : 0, { crouch: net.crouch, action }, null);
   }
 
   function render(dt, speed, intent, look) {
@@ -249,7 +284,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     previousFear=fear;
     const expression=fear>0?companionFearFace(ref.controller.expressionTargets??new Map(),fear,fearTime,{waiting:fear<.5,reduced:typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches}):{};
     ref.controller.update(dt, {
-      pose: [0, crouch, crouch, 0, walk, run, sprint, cycle],
+      pose: [record.seated, crouch, crouch, 0, walk, run, sprint, cycle],
       action: { ...record.action, ...expression },
       actionAge: (performance.now() - record.actionAt) / 1000
     });
@@ -259,9 +294,10 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   return {
     record,
     setAvatar,
+    sit,stand,seatStatus,
     update,
     follow,
-    motion: () => ({ crouch: crouch > 0.5 ? 1 : 0, count: actions }),
+    motion: () => ({ crouch: crouch > 0.5 ? 1 : 0, count: actions, seated:record.seated }),
     isVisible: () => Boolean(ref) && visible,
     overhead(target) {
       if (!ref || !visible) return null;
