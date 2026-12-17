@@ -1019,7 +1019,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         clock += dt;
         const active = activeRooms();
         const threatZ = s.phase === 'passing' ? threatPosition(s, positions) : null;
-        const threatRoom = threatZ === null ? null : roomAt(threatZ) ?? rooms[s.room - 1];
+        const threatRoom = threatZ === null ? null : roomAtProgress(threatZ) ?? rooms[s.room - 1];
         sound.update(dt, { phase: s.phase, room: s.room, hidden: localHidden,
           threat: threatRoom && { kind: rooms[s.room - 1]?.plan.threat ?? 'rush', ...hear({ x: threatRoom.centre.x, z: threatZ }, 7) } },
         (name) => {

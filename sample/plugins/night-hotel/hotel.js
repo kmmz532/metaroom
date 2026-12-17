@@ -1,4 +1,4 @@
-import { BEND_Z, canonicalPoint, canonicalBounds, localToWorld } from './world-map.js';
+import { BEND_Z, canonicalPoint, canonicalBounds } from './world-map.js';
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots } from './game.js';
 import { batchRoom } from './render.js';
