@@ -5,6 +5,7 @@ export function createJoystick(base, knob, { reach = 0.36, target = window } = {
   function update(clientX, clientY) {
     const rect = base.getBoundingClientRect();
     const maxR = rect.width * reach;
+    if (!(maxR > 0)) { reset(); return; }
     let dx = clientX - (rect.left + rect.width / 2);
     let dy = clientY - (rect.top + rect.height / 2);
     const dist = Math.hypot(dx, dy);
@@ -41,33 +42,34 @@ export function createJoystick(base, knob, { reach = 0.36, target = window } = {
 }
 
 // 2本指のピンチ。onZoom には前回からの距離の比（開始距離 / 現在距離）を渡す。
-export function createPinchZoom(element, onZoom, { onEnd } = {}) {
+export function createPinchZoom(element, onZoom, { onEnd, blocked = () => false } = {}) {
+  let pair = null;
   let startDist = 0;
   const distance = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  element.addEventListener(
-    'touchstart',
-    (e) => {
-      if (e.targetTouches.length === 2) startDist = distance(e.targetTouches);
-    },
-    { passive: true }
-  );
-  element.addEventListener(
-    'touchmove',
-    (e) => {
-      if (e.targetTouches.length !== 2 || startDist <= 0) return;
-      const d = distance(e.targetTouches);
-      if (d <= 0) return;
-      onZoom(startDist / d);
-      startDist = d;
-    },
-    { passive: true }
-  );
-  for (const event of ['touchend', 'touchcancel']) {
-    element.addEventListener(event, (e) => {
-      if (e.targetTouches.length >= 2) return;
-      startDist = 0;
-      onEnd?.();
-    });
+  function reset() {
+    if (!pair) return;
+    pair = null;
+    startDist = 0;
+    onEnd?.();
   }
-  return { isPinching: () => startDist > 0 };
+  function sample(e, move = false) {
+    const touches = Array.from(e.targetTouches);
+    if (blocked() || touches.length !== 2) { reset(); return; }
+    const ids = touches.map(t => t.identifier).sort((a, b) => a - b);
+    const d = distance(touches);
+    if (!(d > 0) || !Number.isFinite(d)) { reset(); return; }
+    if (!pair || pair[0] !== ids[0] || pair[1] !== ids[1]) {
+      reset();
+      pair = ids;
+      startDist = d;
+      return;
+    }
+    if (move && startDist > 0) onZoom(startDist / d);
+    startDist = d;
+  }
+  element.addEventListener('touchstart', e => sample(e), { passive: true });
+  element.addEventListener('touchmove', e => sample(e, true), { passive: true });
+  element.addEventListener('touchend', e => sample(e), { passive: true });
+  element.addEventListener('touchcancel', reset, { passive: true });
+  return { isPinching: () => pair !== null, reset };
 }
