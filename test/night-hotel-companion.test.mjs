@@ -165,12 +165,15 @@ test('the companion joins, finds keys, hides, runs and opens doors from room 1 t
   }
 });
 
-test('the companion looks for keys and opens doors only on request unless told to move ahead', () => {
-  const still = simulate(42, 2, 2, { auto: false, maxSeconds: 60 });
-  assert.equal(still.s.room, 2);
-  assert.equal(still.log.keys, 0);
-  const asked = simulate(42, 2, 2, { auto: false, maxSeconds: 120, orders: { 2: 'search', 60: 'open' } });
-  assert.ok(asked.s.room > 2, `room ${asked.s.room}, keys ${asked.log.keys}, said ${[...asked.log.said.keys()]}`);
+test('the companion helps to find the key but opens the next door only on request unless allowed', () => {
+  for (const [seed, room] of [[42, 2], [42, 6]]) {
+    const alone = simulate(seed, room, room, { auto: false, maxSeconds: 150 });
+    assert.equal(alone.s.room, room);
+    assert.equal(alone.s.phase, 'safe');
+    assert.ok(alone.s.key || !planRoom(seed, room).keyPlace, `room ${room}: the key was not found`);
+  }
+  const asked = simulate(42, 2, 2, { auto: false, maxSeconds: 150, orders: { 100: 'open' } });
+  assert.ok(asked.s.room > 2, `room ${asked.s.room}, said ${[...asked.log.said.keys()]}`);
 });
 
 test('the companion carries on alone until the eliminated player revives at a checkpoint', () => {

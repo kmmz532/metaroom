@@ -56,8 +56,8 @@
   "aiCompanion.prompt.exampleReply": "Then let's take a short break.",
   "aiCompanion.say.circuit": "I pulled the lever",
   "aiCompanion.say.down": "Sorry, it got me... I'll rejoin at the next checkpoint",
-  "aiCompanion.settings.auto": "Let the AI move ahead on its own",
-  "aiCompanion.settings.autoNote": "Finds keys and opens the next door without being asked. When off, it only does so on request",
+  "aiCompanion.settings.auto": "Let the AI open the next door on its own",
+  "aiCompanion.settings.autoNote": "When off, it opens the next door only on request. It always helps to find keys and open guest rooms",
   "aiCompanion.settings.face": "AI expressions",
   "aiCompanion.settings.faceNote": "Changes its expression and gaze to match the scene and conversation"
 }

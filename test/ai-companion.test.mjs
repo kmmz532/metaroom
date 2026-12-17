@@ -32,6 +32,25 @@ test('orders are read from chat, and questions are left to conversation', () => 
   for (const text of ['鍵ってどこにあると思う？', 'こわいね', '隠れなくていいよ', '怪物が来てる', 'where should we hide', 'ありがとう'])
     assert.equal(readOrder(text), null, text);
 });
+test('indirect requests are followed only when it is calm', () => {
+  const asks = {
+    follow: ['一緒に行こうよ', 'そばにいて', '横にいてね', '置いていかないでね', 'こっちこっち！', 'ひとりにしないで', 'あんまり離れないでね'],
+    wait: ['ちょっとそこにいてくれる？', '先に見てくるから動かずにいてね', '少し休憩してていいよ', 'ここで見張ってて', 'ここにいてね'],
+    search: ['鍵どこかにあるはずだから見てきてくれない？', '引き出しを調べてほしいな', '鍵お願い', '引き出し見てくれない？', '鍵探すの手伝って', 'カギ頼む', '部屋を調べてくれる？'],
+    open: ['次行こ次', '扉お願い', '早く先へ行こう', '次の部屋に行きたいな', '次の部屋に行こう'],
+    hide: ['どこかに身を隠したほうがいいよ', 'クローゼットに入っといて']
+  };
+  for (const [order, texts] of Object.entries(asks))
+    for (const text of texts) {
+      assert.equal(readOrder(text, { calm: true }), order, text);
+      assert.equal(readOrder(text), null, text);
+    }
+  const chat = ['こわいね', 'きみの名前は？', 'ありがとう', 'お腹すいた', '扉が大きいね', '鍵って重いの？', 'さっきは隠れるの早かったね', 'このホテル広いなあ',
+    'やったね！', '待つのって退屈だよね', '疲れた', 'おはよう', '怪物こわすぎ', 'どこから来たの？', '鍵を見つけたね', '次の部屋こわそう', '部屋が暗いね', 'そばにいてくれてよかった',
+    'クローゼットに入ったら暗かった', '先に行きたくない', 'この鍵を見てよかった', '隣の部屋はなに？'];
+  for (const text of chat) assert.equal(readOrder(text, { calm: true }), null, text);
+});
+
 test('replies are limited to two short sentences without markup', () => {
   assert.equal(cleanReply('<think>考え中</think>うん、行こう。**大丈夫**だよ。三つ目。'), 'うん、行こう。 大丈夫 だよ。');
   assert.ok(cleanReply('あ'.repeat(500)).length <= 90);

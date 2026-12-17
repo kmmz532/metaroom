@@ -8,7 +8,7 @@ import { atExitApproach, contains } from './world-map.js';
 
 const FOLLOW = 1.7;
 const REACH = 0.45;
-const HELP_DELAY = 10; // 自分から進める設定のとき、プレイヤーが自分で探せるよう動き始めるまで待つ秒数
+const HELP_DELAY = 10; // 指示がないとき、プレイヤーが自分で探せるよう手伝い始めるまで待つ秒数
 const ACT_PAUSE = 1.2;
 const SHUTTER_SECONDS = 0.3; // クローゼットの扉が開くのを待ってから出入りする
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -105,7 +105,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     doing = { ...task, room, time: motionDelay(gesture.params.mode) };
   };
 
-  // 仲間の動きを1フレーム分決める。auto は、指示がなくても鍵を探して次の扉を開けるか。
+  // 仲間の動きを1フレーム分決める。auto は、指示がなくても次の部屋への扉を開けるか。
   // 返す値は ai-companion の body.js の intent と say（発言のキー）
   function update(body, order, dt, { auto = false } = {}) {
     const view = session();
@@ -270,8 +270,8 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     const ready = s.phase === 'safe' && (!frontier.plan.keyPlace || s.key) && finaleReady(s) && objectiveReady(s) && !livingMembers(s).some(([, code]) => code);
     const playerRoom = rooms.find((room) => contains(room.bounds, player));
     if (playerRoom === frontier && s.phase !== 'opening') roomTime += dt;
-    const helping = auto && order === 'follow' && roomTime > HELP_DELAY && playerRoom === frontier;
-    const opening = helping && ready && !checked.has('door:undefined');
+    const helping = order === 'follow' && roomTime > HELP_DELAY && playerRoom === frontier;
+    const opening = auto && helping && ready && !checked.has('door:undefined');
     if (order === 'open' && !lead || (lead || opening) && ready) {
       if (opening && body.blocked) {
         checked.add('door:undefined');
@@ -353,6 +353,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       return on;
     },
     paused,
+    calm: () => session()?.state.phase === 'safe',
     update,
     // 画面から消すときに party から外す
     leave: (id) => {

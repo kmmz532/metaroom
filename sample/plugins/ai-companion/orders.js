@@ -8,9 +8,24 @@ const ORDERS = [
 ];
 const NOT_AN_ORDER = /[?？]|(待|隠れ|かくれ|探さ|開け|来|こ)なくて|\b(don't|do not|where|what|who|why|how)\b/i;
 
-export function readOrder(text) {
-  if (NOT_AN_ORDER.test(text)) return null;
-  return ORDERS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+// 遠回しな頼み方。会話の途中で出やすい言葉のため、危険のないときだけ指示とみなす
+const ASK = '(て|で)(い|お)?(て)?(ほしい|欲しい|くれ|ください|もらえ|ちょうだい|ね|よ|$)|お願い|おねがい|頼む|頼んだ|手伝って';
+const HINTS = [
+  ['hide', /(身を隠|クローゼット(に|へ)(入|はい))(?!った|ってた|ってる)/],
+  ['wait', new RegExp(`(そこ|ここ|その場)(で|に)?.{0,4}(い|見張っ|休ん)(${ASK})|動かずに|休憩してて|留守番`)],
+  ['search', new RegExp(`(鍵|カギ|かぎ|引き出し|部屋|周り|まわり).{0,12}(調べ|見てき|見つけ|見|探すの|さがすの|頼|お願い|おねがい|手伝)(${ASK}|よう|$)|(鍵|カギ|かぎ).{0,4}(お願い|おねがい|頼)`)],
+  ['open', /(次|先|隣|となり)(の部屋)?(に|へ|を)?.{0,4}(行こ|いこ|進も|すすも|行きたい|進みたい)|次行こ|(扉|ドア|とびら).{0,3}(お願い|おねがい|頼)|\b(let's go on|next room)\b/i],
+  ['follow', /一緒に(来|行こ|いこ|歩こ)|(そば|側|近く|隣|となり|横)に(い|居)て|(置いて|おいて)(い)?かないで|(離れ|はなれ)ないで|(ひとり|一人|1人)にしないで|こっち(こっち|だよ|おいで)|\b(with me|stay close)\b/i]
+];
+const NOT_A_HINT = /[?？]$|(よかった|良かった|だった|でした|ました|たね|たよ|らしい)[。！!]*$/;
+const REQUEST = /(くれる|くれない|もらえる|もらえない|いこう|行こう|進もう)[?？]$/;
+
+export function readOrder(text, { calm = false } = {}) {
+  const plain = text.trim();
+  const direct = !NOT_AN_ORDER.test(plain) && ORDERS.find(([, pattern]) => pattern.test(plain))?.[0];
+  if (direct) return direct;
+  if (!calm || (NOT_A_HINT.test(plain) && !REQUEST.test(plain)) || /なくて/.test(plain)) return null;
+  return HINTS.find(([, pattern]) => pattern.test(plain))?.[0] ?? null;
 }
 
 // 会話モデルの出力を、吹き出しに出せる長さの1、2文にする

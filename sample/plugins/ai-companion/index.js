@@ -3,8 +3,9 @@
 //
 // ゲームは登録先 ai-game に次を登録して対応する（night-hotel/companion-game.js が例）
 //   active(): 今そのゲームの中か / paused(): 一時停止中か
-//   update(body, order, dt, { auto }): 仲間の動き（body.js の intent）に { order, say } を加えて返す。auto は指示なしで先へ進めるか
+//   update(body, order, dt, { auto }): 仲間の動き（body.js の intent）に { order, say } を加えて返す。auto は指示なしで次の部屋への扉を開けるか
 //   world(): { boxes(), bounds }（避ける箱と歩ける範囲） / leave(id): 参加を取りやめる
+//   calm(): 危険がなく、遠回しな頼み方にも応じてよいか（省略可）
 //   situation(): 会話モデルに渡す状況。[言語ファイルのキー, 値] の配列
 import { createAvatarSession } from 'metaroom/avatar/avatar-session.js';
 import { loadPref, savePref } from 'metaroom/prefs.js';
@@ -250,7 +251,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       }
       hooks.on('chat:send', (text) => {
         if (!alone() || !text.trim()) return;
-        const next = readOrder(text);
+        const next = readOrder(text, { calm: currentGame()?.calm?.() ?? true });
         if (next) give(next);
         else void answer(text);
       });
