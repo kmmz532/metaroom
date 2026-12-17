@@ -1,5 +1,5 @@
 import { bestResult, formatDuration, resultOutcome, clearedRooms } from './results.js';
-import { doorNumber } from './game.js';
+import { doorNumber, difficultyOf } from './game.js';
 function el(tag,text,className){
   const n=document.createElement(tag);
   if(text!==undefined)n.textContent=text;
@@ -24,6 +24,7 @@ export function resultView(r,rows,t,saved,actions=null){
   body.append(metrics);
   const list=el('dl',undefined,'night-hotel-result-details');
   const details=[['rooms',clearedRooms(r)]];
+  list.append(el('dt',t('hotel.difficulty')),el('dd',t('hotel.difficulty.'+difficultyOf(r))));
   if(r.start!==1)details.unshift(['start',doorNumber(r.start)]);
   for(const [key,value] of [['keys',r.stats[1]],['sideKeys',r.stats[2]],['encounters',r.stats[3]],['picks',r.stats[4]]])if(value>0)details.push([key,value]);
   if(r.stats[5]>1)details.push(['party',r.stats[5]]);
@@ -48,7 +49,7 @@ export function historyView(rows,t,onSelect){
   for(const r of rows){
     const b=el('button',undefined,'btn night-hotel-history-row');b.type='button';
     const label=el('span',doorNumber(r.start)+' → '+doorNumber(r.end??30));
-    label.append(el('small',t(resultOutcome(r)==='failed'?'hotel.result.failed':'hotel.result.clear')+' · '+new Date(r.date).toLocaleString()));
+    label.append(el('small',t(resultOutcome(r)==='failed'?'hotel.result.failed':'hotel.result.clear')+' · '+t('hotel.difficulty.'+difficultyOf(r))+' · '+new Date(r.date).toLocaleString()));
     const value=el('span',r.score.toLocaleString());value.append(el('small',formatDuration(r.stats[0])));
     b.append(label,value);b.addEventListener('click',()=>onSelect(r));body.append(b);
   }
