@@ -449,6 +449,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
   let sideKey = null;
   let sideKeyTarget = null;
   let surfaceTarget = null;
+  let terminalDisplay = null;
   const bulbMaterial = palette.glass.clone();
   const fixtures = plan.layout === 'corridor' ? corridorFixtures() : [-2.3, 2.1].map(z => ({ x: 0, z, range: 8, strength: 1 }));
   yield;
@@ -826,7 +827,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
       box(group,casing,-2.15,1.29,-2.20,.20,.18,.19);
       box(group,casing,-2.15,1.53,-2.24,.69,.49,.33);
       box(group,bezel,-2.15,1.54,-2.06,.62,.41,.045);
-      const monitor=texture(ctx=>{
+      const paintTerminal=(ctx,mode)=>{
         ctx.fillStyle='#132720';ctx.fillRect(0,0,256,256);
         ctx.fillStyle='#405b47';ctx.fillRect(12,14,232,34);
         ctx.fillStyle='#d8e4be';ctx.font='bold 17px monospace';ctx.fillText('NIGHT HOTEL',22,37);
@@ -835,9 +836,12 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
         ctx.fillStyle='#a6c197';ctx.fillText('01  DIFFICULTY',25,109);
         ctx.fillText('02  CHECKPOINTS',25,142);
         ctx.fillText('03  RUN RECORDS',25,175);
-        ctx.fillStyle='#819b7d';ctx.fillText('SYSTEM READY   _',20,235);
+        ctx.fillStyle='#819b7d';ctx.fillText(mode==='hard'?'HARD MODE / READY':'CLASSIC / READY',20,235);
         for(let y=0;y<256;y+=4){ctx.fillStyle='#00000018';ctx.fillRect(0,y,256,1);}
-      });
+      };
+      const monitor=texture(ctx=>paintTerminal(ctx,'classic'));
+      let displayed='classic';
+      terminalDisplay=mode=>{if(mode===displayed)return;displayed=mode;paintTerminal(monitor.image.getContext('2d'),mode);monitor.needsUpdate=true;};
       box(group,new THREE.MeshBasicMaterial({map:orientTextTexture(monitor,plan.mirror)}),-2.15,1.54,-2.033,.56,.35,.01);
       box(group,new THREE.MeshBasicMaterial({color:0x91c476}),-1.86,1.32,-2.057,.025,.018,.015);
       for(let i=0;i<5;i++)box(group,bezel,-2.15+(i-2)*.047,1.77,-2.23,.018,.006,.13);
@@ -1038,6 +1042,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
     entrance: { x:x+entryX, z: z + DEPTH / 2 - 0.34 },
     bedTarget: { x: worldX(-0.95), z: z - 2.1 },
     bedPosition: { x: worldX(-2.1), z: z - 2.1 },
+    terminalDisplay,
     terminalTarget: { x: worldX(-2.15), z: z - 1.15 },
     keyHintPlace,
     keyTarget: plan.keyPlace === 'drawer' ? drawers[plan.keyDrawer].target : surfaceTarget ?? { x: worldX(tableX - 0.90), z: z + tableZ },
