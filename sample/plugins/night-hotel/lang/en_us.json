@@ -107,5 +107,9 @@
   "hotel.chaseRun": "RUN! Dodge the obstacles and reach the next door.",
   "hotel.circuit": "Circuit",
   "hotel.finaleObjective": "Restore the three circuits to unlock the exit.",
-  "hotel.finaleLocked": "Some circuits still need to be restored."
+  "hotel.finaleLocked": "Some circuits still need to be restored.",
+  "hotel.touch.menu": "Menu",
+  "hotel.touch.prone": "Prone",
+  "hotel.touch.crouch": "Crouch",
+  "hotel.touch.jump": "Jump"
 }

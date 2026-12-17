@@ -21,5 +21,9 @@
   "sample.menu.settings": "Settings",
   "sample.keys.interact": "Interact",
   "sample.bar.photo": "Photo",
-  "sample.settings.other": "Actions"
+  "sample.settings.other": "Actions",
+  "sample.update.available": "An update is ready. Apply it from the lobby menu.",
+  "sample.update.check": "Check / apply update",
+  "sample.update.current": "Already up to date.",
+  "sample.update.error": "Could not update. Check your connection."
 }

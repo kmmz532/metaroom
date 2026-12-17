@@ -8,10 +8,12 @@ function el(tag,text,className){
 }
 export function resultView(r,rows,t,saved){
   const body=el('div',undefined,'night-hotel-result');
-  body.append(el('div',t('hotel.result.clear'),'night-hotel-result-heading'));
+  const heading=el('div',undefined,'night-hotel-result-heading');
+  const medal=el('i',undefined,'night-hotel-icon icon-trophy');medal.setAttribute('aria-hidden','true');
+  heading.append(medal,el('span',t('hotel.result.clear')));body.append(heading);
   const metrics=el('div',undefined,'night-hotel-result-metrics');
   for(const [key,value] of [['time',formatDuration(r.stats[0])],['score',r.score.toLocaleString()]]){
-    const cell=el('div');cell.append(el('small',t('hotel.result.'+key)),el('strong',value));metrics.append(cell);
+    const cell=el('div');const icon=el('i',undefined,'night-hotel-icon '+(key==='time'?'icon-hourglass':'icon-trophy'));icon.setAttribute('aria-hidden','true');cell.append(icon,el('small',t('hotel.result.'+key)),el('strong',value));metrics.append(cell);
   }
   body.append(metrics);
   const list=el('dl',undefined,'night-hotel-result-details');

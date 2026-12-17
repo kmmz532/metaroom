@@ -32,7 +32,7 @@ export function createHotelLights(scene) {
   const group = new THREE.Group();
   const point = new THREE.Vector3();
   const lights = Array.from({ length: 11 }, () => {
-    const light = new THREE.PointLight(0xffbd76, 0, 8, 2);
+    const light = new THREE.PointLight(0xffd3a0, 0, 8, 2);
     group.add(light);
     return light;
   });
@@ -49,7 +49,7 @@ export function createHotelLights(scene) {
       let index = 0;
       for (const {room, fixture} of candidates.slice(0, lights.length)) {
         const light = lights[index++];
-        if (fixture.mount) light.position.copy(fixture.mount.localToWorld(point.set(0, -0.41, 0)));
+        if (fixture.mount) light.position.copy(fixture.mount.localToWorld(point.set(0, -0.48, 0)));
         else light.position.set(room.centre.x + fixture.x * room.plan.mirror, fixture.y, room.centre.z + fixture.z);
         light.distance = fixture.range ?? 8;
         light.intensity = room.lightLevel * (fixture.strength ?? 1);

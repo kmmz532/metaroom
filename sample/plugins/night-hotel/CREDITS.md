@@ -14,3 +14,7 @@ Other effects are original procedural PCM sounds. Existing core footstep assets 
 ## Fonts
 
 - Cinzel Latin 600 (The Cinzel Project Authors), via [Fontsource](https://github.com/fontsource/font-files/tree/main/fonts/google/cinzel). SIL Open Font License 1.1; see `fonts/OFL-Cinzel.txt`. Used for hotel display numerals and door plaques. Japanese text uses local system font fallbacks.
+
+## Visual assets
+
+Kenney Furniture Kit, Retro Textures Fantasy and Pattern Pack (CC0 1.0); Game-icons.net icons by Delapouite and Lorc (CC BY 3.0). See [art/README.md](art/README.md) for attribution and source blob IDs.

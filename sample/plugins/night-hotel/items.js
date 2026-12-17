@@ -43,7 +43,7 @@ export function createItemThumbnails(){
    const pivot=new THREE.Group();model.position.sub(center);pivot.add(model);
    pivot.rotation.set(-.20,-.60,-.27);scene.add(pivot);
    const radius=Math.max(size.x,size.y,size.z)*.5;
-   camera.position.set(1,.85,1.2).normalize().multiplyScalar(radius/Math.tan(Math.PI*32/360)*1.65);camera.lookAt(0,0,0);
+   camera.position.set(1,.85,1.2).normalize().multiplyScalar(radius/Math.tan(Math.PI*32/360)*1.24);camera.lookAt(0,0,0);
    renderer.render(scene,camera);urls[id]=renderer.domElement.toDataURL('image/png');
    disposeItem(model);pivot.removeFromParent();
   }

@@ -1,0 +1,26 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+test('sample captures console errors, runtime errors and rejected promises without replacing original logging', async ()=>{
+ const source=readFileSync('sample/public/error-log.js','utf8'),html=readFileSync('sample/index.html','utf8');
+ assert.ok(html.indexOf('error-log.js')<html.indexOf('main.js"></script>'));
+ const events=new Map(),nodes=new Map(),logged=[],copied=[];
+ const make=()=>({hidden:false,value:'',textContent:'',events:new Map(),setAttribute(){},addEventListener(name,cb){this.events.set(name,cb);},focus(){},select(){}});
+ for(const key of ['#toggle','section','textarea','p','#close','#clear','#copy'])nodes.set(key,make());
+ const root=make();root.attachShadow=()=>({querySelector:key=>nodes.get(key)});
+ const sandbox={console:{error(...args){logged.push(args);}},window:{addEventListener(name,cb){events.set(name,cb);}},document:{body:{append(){}},createElement:()=>root},location:{origin:'https://example.test',pathname:'/metaroom/'},navigator:{userAgent:'test',clipboard:{async writeText(value){copied.push(value);}}}};
+ runInNewContext(source,sandbox);
+ assert.equal(root.hidden,true);
+ const circular={a:1};circular.self=circular;
+ sandbox.console.error('broken',circular);
+ sandbox.console.error('broken',circular);
+ events.get('error')({message:'startup failed',filename:'main.js',lineno:3,colno:7});
+ events.get('unhandledrejection')({reason:'rejected'});
+ assert.equal(logged.length,2);assert.equal(root.hidden,false);
+ nodes.get('#toggle').events.get('click')();
+ await nodes.get('#copy').events.get('click')();
+ assert.match(copied[0],/console.error \(×2\)/);
+ assert.match(copied[0],/Circular/);assert.match(copied[0],/main.js:3:7/);assert.match(copied[0],/rejected/);
+ nodes.get('#clear').events.get('click')();assert.equal(root.hidden,true);
+});

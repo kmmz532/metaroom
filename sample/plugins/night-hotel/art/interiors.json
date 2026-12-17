@@ -1,0 +1,54 @@
+[
+  {
+    "source": "shorepine/kenney",
+    "from": "2d/Retro Textures Fantasy/window_tall_divided.png",
+    "to": "art/textures/window_tall_divided.png",
+    "license": "CC0",
+    "sha": "7536827ec76d75b24493557b9ea15e19a86b9edc"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "2d/Retro Textures Fantasy/window_tall_rounded.png",
+    "to": "art/textures/window_tall_rounded.png",
+    "license": "CC0",
+    "sha": "bb98307741c1f01895cf642b9084389a0c0cc254"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "2d/Retro Textures Fantasy/window_tall_divided_damaged.png",
+    "to": "art/textures/window_tall_divided_damaged.png",
+    "license": "CC0",
+    "sha": "d4c697ad1e65818eed7e87f4e03382db77b0376f"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "3d/furniture/pottedPlant.glb",
+    "to": "art/models/pottedPlant.glb",
+    "license": "CC0",
+    "sha": "774d659a2d2be3f9af3fea78e13b2f250fdbb262"
+  },
+  {
+    "source": "HuiYingChung/Openhall",
+    "from": "public/demo/vangogh-wheatfield.jpg",
+    "to": "art/paintings/vangogh-wheatfield.jpg",
+    "license": "CC0",
+    "original": "https://www.metmuseum.org/art/collection/search/436535",
+    "sha": "44fb2155e61a6256d5abd43354318a10f19f058c"
+  },
+  {
+    "source": "HuiYingChung/Openhall",
+    "from": "public/demo/cezanne-apples.jpg",
+    "to": "art/paintings/cezanne-apples.jpg",
+    "license": "CC0",
+    "original": "https://www.metmuseum.org/art/collection/search/435882",
+    "sha": "d8368348c45331edfd868e3871ceaff9ebc65f38"
+  },
+  {
+    "source": "HuiYingChung/Openhall",
+    "from": "public/demo/renoir-peaches.jpg",
+    "to": "art/paintings/renoir-peaches.jpg",
+    "license": "CC0",
+    "original": "https://www.metmuseum.org/art/collection/search/437429",
+    "sha": "76be8ed9c1ed1de7f39df1359705b3afda923c63"
+  }
+]

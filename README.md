@@ -22,6 +22,8 @@ npm run sample:build  # dist-sample/ に書き出す
 | `shell.vrm` | シェル |
 
 ## 開発
+開発方針・調査・現在地は [開発資料](docs/README.md) を参照。
+
 ```sh
 npm install
 npm test

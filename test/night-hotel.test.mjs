@@ -502,3 +502,9 @@ test('chase checkpoint allows the whole party to restart before the intro',()=>{
  run.tick(.5,{chaseReady:true});assert.equal(run.join('late'),false);
  assert.equal(validSnapshot(run.snapshot()),true);
 });
+
+test('bundled visual assets have provenance and valid file signatures',async()=>{
+ const {readFileSync}=await import('node:fs');const root='sample/plugins/night-hotel/';
+ const rows=['models','textures-icons','interiors'].flatMap(name=>JSON.parse(readFileSync(root+'art/'+name+'.json','utf8')));
+ for(const row of rows){const bytes=readFileSync(root+row.to);assert.match(row.sha,/^[0-9a-f]{40}$/);assert.ok(['CC0','CC-BY-3.0'].includes(row.license));if(row.to.endsWith('.glb'))assert.equal(bytes.toString('ascii',0,4),'glTF');if(row.to.endsWith('.png'))assert.equal(bytes.toString('ascii',1,4),'PNG');if(row.to.endsWith('.svg'))assert.match(bytes.toString(),/<svg/);if(row.to.endsWith('.jpg'))assert.equal(bytes.readUInt16BE(0),0xffd8);}
+});
