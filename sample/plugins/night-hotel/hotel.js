@@ -19,7 +19,7 @@ const brass = 0xb99350;
 function texture(paint, repeatX = 1, repeatY = 1) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   paint(ctx);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -35,7 +35,7 @@ function applyArtTexture(map,url,ink=null,mirror=1){
  if(typeof Image==='undefined')return;
  const img=new Image();
  let disposed=false;map.addEventListener('dispose',()=>{disposed=true;});
- img.onload=()=>{
+ const draw=()=>{
   if(disposed)return;
   const ctx=map.image.getContext('2d'),w=map.image.width,h=map.image.height;
   ctx.save();ctx.globalAlpha=1;ctx.imageSmoothingEnabled=!ink;
@@ -52,7 +52,8 @@ function applyArtTexture(map,url,ink=null,mirror=1){
   }
   ctx.restore();map.needsUpdate=true;
  };
- img.src=url;
+ // 画像の展開を裏で済ませてから描く
+ img.src=url;img.decode().then(draw,()=>{});
 }
 export function createPalette() {
   const wood = texture((ctx) => {

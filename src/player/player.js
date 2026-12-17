@@ -9,6 +9,7 @@
 // 操作は command・keybind のレジストリに登録する（commands: false で登録しない）。
 // 設定画面には「表示」「アバター」の項目を加える（settings: false で加えない）。
 import * as THREE from 'three';
+import { compileShadows } from '../shader-warmup.js';
 import { setFaceTrackingWeights } from '@metaroom/avatar/avatar-expression-state.js';
 import { createAvatarLoader } from '../avatar/avatar-loader.js';
 import { updateBrowOverlays } from '../avatar/brow-overlay.js';
@@ -135,6 +136,20 @@ export function createPlayer(
     // 標準アバターのカスタマイズは、プラグイン（avatar-customize）がフックで設定を渡し、変更を保存する
     customValue: (id) => hooks.applyFilters('avatar:custom', null, id),
     onCustomize: (id, value) => hooks.emit('avatar:customize', id, value),
+    // 影や画面全体の効果が変えるライトの設定もシェーダーの一部のため、実際の描画と同じフックを通して準備する
+    compile: () => {
+      let shadows = null;
+      hooks.applyFilters(
+        'render:frame',
+        () => {
+          renderer.compile(scene, camera);
+          if (renderer.shadowMap.enabled) shadows = compileShadows(renderer, scene, camera);
+          renderer.render(scene, camera);
+        },
+        camera
+      )();
+      return shadows;
+    },
     ...avatarOptions
   });
 

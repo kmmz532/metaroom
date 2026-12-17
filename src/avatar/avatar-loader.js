@@ -11,6 +11,7 @@
 //
 // 戻り値の root・vrm・bones などは、表示中のアバターの状態を返すゲッター
 import * as THREE from 'three';
+import { settlePrograms } from '../shader-warmup.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { avatarContext } from '@metaroom/avatar/avatar-context.js';
@@ -135,7 +136,9 @@ export function createAvatarLoader({
   choiceKey = 'default-avatar',
   customValue = () => null,
   onCustomize = () => {},
-  onChange = () => {}
+  onChange = () => {},
+  // 読み込んだモデルのシェーダーを、表示する前に作り始める。{ dispose } を返すと、表示の少し後に呼ぶ
+  compile = () => renderer.compile(scene, camera)
 }) {
   avatarContext.debugLog = debugLog;
   avatarContext.showToast = showToast;
@@ -263,6 +266,12 @@ export function createAvatarLoader({
     clothVariantIndex = 0;
   }
 
+  // 素材が使うテクスチャ。VRM の素材（MToon）など、シェーダーに直接渡す分も含める
+  const texturesOf = (material) =>
+    [...Object.values(material), ...Object.values(material.uniforms ?? {}).map((uniform) => uniform?.value)].filter(
+      (value) => value?.isTexture && value.image
+    );
+
   // シェーダーのコンパイルとテクスチャ転送を先に済ませ、表示した瞬間の引っかかりを防ぐ
   async function preupload(wrapper, sw) {
     try {
@@ -270,11 +279,20 @@ export function createAvatarLoader({
       sw.lap('テクスチャのデコード待ち');
       parent.add(wrapper);
       wrapper.visible = false;
-      if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
+      const known = new Set(renderer.info.programs);
+      const temporary = compile();
+      if (temporary?.dispose) setTimeout(() => temporary.dispose(), 5000);
+      await settlePrograms(renderer, renderer.info.programs.filter((program) => !known.has(program)), nextFrame);
       sw.lap('シェーダーのコンパイル');
+      // まとめて送ると描画が止まるため、1枚ずつフレームを空けて送る
+      const uploads = new Set();
       wrapper.traverse((obj) => {
-        for (const m of materialsOf(obj)) if (m.map?.image) renderer.initTexture(m.map);
+        for (const m of materialsOf(obj)) for (const v of texturesOf(m)) uploads.add(v);
       });
+      for (const texture of uploads) {
+        renderer.initTexture(texture);
+        await nextFrame();
+      }
       sw.lap('テクスチャの GPU 転送');
     } catch (e) {
       console.warn(e);
