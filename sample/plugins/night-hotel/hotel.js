@@ -137,8 +137,8 @@ export function createPalette() {
   const mat = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
   return {
     wood: mat(0xd5b39c, { map: wood, roughness: .67 }),
-    door: mat(0xe6d2b7, {map:doorMap,roughness:.68}),
-    serviceDoor: mat(0xd2c4b4,{map:serviceMap,roughness:.8}),
+    door: mat(0xe6d2b7, {map:doorMap,roughness:.68,transparent:false,opacity:1,alphaTest:0,depthTest:true,depthWrite:true}),
+    serviceDoor: mat(0xd2c4b4,{map:serviceMap,roughness:.8,transparent:false,opacity:1,alphaTest:0,depthTest:true,depthWrite:true}),
     wall: mat(0xffffff, { map: wallpaper }),
     stripeWall: mat(0xffffff,{map:stripe}),
     serviceWall: mat(0x656258,{roughness:.96}),
@@ -271,7 +271,13 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirro
   pivot.position.x = -0.59;
   pivot.userData.moving = true;
   frame.add(pivot);
-  box(pivot, (service?palette.serviceDoor:palette.door)??palette.wood, 0.59, 1.13, 0, 1.18, 2.26, 0.12);
+  // A full, independent opaque slab. Keep it out of static batches and the
+  // dimension-keyed geometry cache: removing another room must not dispose
+  // the GPU geometry of a door that is still visible.
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.18,2.26,.12),(service?palette.serviceDoor:palette.door)??palette.wood);
+  leaf.position.set(.59,1.13,0);
+  leaf.userData.keepSeparate=true;
+  pivot.add(leaf);
   const handles=[],locks=[];
   for(const face of [1,-1]){
     if(!service)for (const y of [0.52, 1.35, 1.86]) {
@@ -292,7 +298,7 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirro
     locks.push(lock);
     handles.push(handle);
   }
-  return { frame, pivot, handle:handles[0], handles, locks };
+  return { frame, pivot, leaf, handle:handles[0], handles, locks };
 }
 
 // Both handles share the moving leaf; use the one facing the actor.
