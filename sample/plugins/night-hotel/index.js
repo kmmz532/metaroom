@@ -292,11 +292,12 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         },
         supports: () => activeRooms().flatMap(room => room.supports),
         colliders: () => {
-          const key = `${builtSeed}:${snapshot?.start}:${snapshot?.room}:${snapshot?.d}:${localCloset?.index ?? -1}:${localRoom?.number}:${localHidden}:${hideMotion?.kind ?? 0}`;
+          const crouched=player.movement.state.crouchBlend>.75||player.movement.state.proneBlend>.90;
+          const key = `${builtSeed}:${snapshot?.start}:${snapshot?.room}:${snapshot?.d}:${localCloset?.index ?? -1}:${localRoom?.number}:${localHidden}:${hideMotion?.kind ?? 0}:${crouched}`;
           if (collisionKey === key) return collisionBoxes;
           const boxes = [];
           for (const room of activeRooms()) {
-            boxes.push(...room.colliders);
+            boxes.push(...room.colliders.filter(c=>!c.crouchPass||!crouched));
             for (const door of room.sideDoors) if (!sideOpen(snapshot, room.number, door.index)) boxes.push(door.collider);
             const hiding = room === localRoom && (localHidden || hideMotion);
             for (const closet of room.closets) if (!(hiding && closet === localCloset)) boxes.push(closet.collider);
@@ -814,6 +815,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       });
 
       hooks.filter('player:speed', speed=>inHotel()&&snapshot?.phase==='chase'?Math.max(3.7,speed):speed);
+      hooks.filter('player:crouch-speed', speed=>inHotel()&&snapshot?.phase==='chase'?Math.max(2.35,speed):speed);
       const frozen = () => Boolean(travel || pending || (inHotel() && (localHidden || hideMotion || (snapshot.phase === 'failed'||snapshot.phase==='chase-intro'&&snapshot.time<2.5))));
       hooks.filter('input:move', (move) => {
         if (frozen()) return { forward: 0, right: 0 };
@@ -1121,7 +1123,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (searchId !== searchRoom) { searchRoom = searchId; searchClock = 0; }
         if (!s.key && room.plan.keyPlace && number === s.room && !context.app.modal.isOpen() && !localHidden && !bedCovered && !['failed','complete','opening'].includes(s.phase)) searchClock += dt;
         let text = t(`hotel.${message}`);
-        if((message==='chaseRun'||message==='next')&&room.decoy)text=t('hotel.chooseDoor',{number:doorNumber(number)});
+        if(message==='chaseRun'&&room.lowPass&&actor.position.z>room.centre.z+room.lowPass.z-.5)text=t('hotel.chaseCrouch');
+        else if((message==='chaseRun'||message==='next')&&room.decoy)text=t('hotel.chooseDoor',{number:doorNumber(number)});
         if(message==='finaleObjective')text+=' '+finaleCount(s)+' / '+FINALE_CIRCUITS;
         if(rooms[s.room-1]?.plan.threat==='hush'&&['presence','warning','passing'].includes(message))text=t(message==='presence'?'hotel.hushPresence':message==='warning'?'hotel.hushWarning':'hotel.hushPassing');
         if (message === 'findKey' && searchClock >= 60) {

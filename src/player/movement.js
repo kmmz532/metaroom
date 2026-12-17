@@ -55,7 +55,7 @@ export function createMovement(ctx) {
   }
   // 走るキー（または二度押し）で加速し、しゃがむ間は遅くする。プラグインはフック player:speed で変えられる
   function currentMoveSpeed() {
-    if (crouching) return deepCrouch ? DEEP_CROUCH_SPEED : CROUCH_SPEED;
+    if (crouching) return hooks.applyFilters('player:crouch-speed',deepCrouch ? DEEP_CROUCH_SPEED : CROUCH_SPEED);
     const level = input.sprintHeld() ? (state.speedLevel < 3 ? 3 : 4) : state.speedLevel;
     return hooks.applyFilters('player:speed', SPEEDS[level]);
   }

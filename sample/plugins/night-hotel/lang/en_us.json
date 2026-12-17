@@ -4,6 +4,7 @@
   "hotel.unlock": "Unlock with key",
   "hotel.chooseDoor": "Choose door {number}.",
   "hotel.wrongDoor": "Wrong door. Check the room number.",
+  "hotel.chaseCrouch": "Crouch to get under the low barrier!",
   "hotel.retry": "Try again",
   "hotel.exit": "Leave hotel",
   "hotel.hide": "Hide",

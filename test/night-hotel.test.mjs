@@ -463,7 +463,7 @@ test('legacy 30-room records remain valid but do not compete with 50-room result
  assert.equal(validResult(old),true);assert.equal(current.end,50);assert.equal(bestResult([old,current],old).id,'old');
 });
 
-import {chaseLayout,chaseLanes} from '../sample/plugins/night-hotel/chase-layout.js';
+import {chaseLayout,chaseLanes,chaseLowPass} from '../sample/plugins/night-hotel/chase-layout.js';
 test('chase layouts have varied, unobstructed side lanes',()=>{
  const layouts=Array.from({length:5},(_,i)=>chaseLayout(30+i));
  assert.equal(new Set(layouts.map(JSON.stringify)).size,5);
@@ -522,4 +522,9 @@ test('rare branches connect to the adjacent entrance and retain deterministic la
   assert.notEqual(positions[31].decoyX,null);assert.equal(positions.slice(29,34).filter(r=>r.decoyX!==null).length,1);
  }
  assert.ok(normal>0&&normal/total<.08);
+});
+
+test('chase low barriers are limited to two rooms, separated from solid obstacles',()=>{
+ assert.deepEqual([30,31,32,33,34].filter(n=>chaseLowPass(n)),[31,33]);
+ for(const n of [31,33]){const b=chaseLowPass(n);for(const o of chaseLayout(n))assert.ok(Math.abs(b.z-o.z)>(b.depth+o.d)/2);}
 });

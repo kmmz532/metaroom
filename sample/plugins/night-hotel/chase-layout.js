@@ -9,3 +9,6 @@ export const CHASE_LAYOUTS = [
 export function chaseLayout(number,start=30){return CHASE_LAYOUTS[number-start]??[];}
 // The cue is on the open side of the obstacle, or on both sides of a centre barrier.
 export function chaseLanes(obstacle){return obstacle.x===0?[-2.1,2.1]:[-Math.sign(obstacle.x)*1.65];}
+
+// Short full-width underpasses alternate with the existing dodge lanes.
+export function chaseLowPass(number){return number===31?{z:-.35,clearance:1.15,depth:.38}:number===33?{z:-1.55,clearance:1.15,depth:.38}:null;}

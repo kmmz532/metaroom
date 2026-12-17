@@ -3,7 +3,7 @@ import { doorNumber, roomId, sideSlots } from './game.js';
 import { batchRoom } from './render.js';
 import { architecturalBox, buildWall, buildDoorLintel, boundaryWallZ, WALL_THICKNESS, floorSurface, planRugs, buildRug } from './walls.js';
 import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
-import { chaseLayout,chaseLanes } from './chase-layout.js';
+import { chaseLayout,chaseLanes,chaseLowPass } from './chase-layout.js';
 import { lockpickModel, lighterModel } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
 import { DOOR_OPENING, wallSpans } from '../../doorway.js';
@@ -479,8 +479,17 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     moving.push({ node: desk, kind: 'desk', x: cx, z: cz });
   }
   let bedCollider = null;
+  const lowPass=plan.layout==='chase'?chaseLowPass(number):null;
   if(plan.layout==='chase'){
     const guidance=new THREE.MeshBasicMaterial({color:0xe2bc78});
+    if(lowPass){
+      const {z:cz,clearance,depth}=lowPass;
+      // Fallen timber header: a visible underside and short traversal.
+      box(group,palette.trim,0,clearance+.18,cz,WIDTH,.36,depth);
+      box(group,palette.wood,0,clearance+.36,cz,WIDTH,.12,depth+.07);
+      for(const sx of [-1,1])box(group,palette.gold,sx*1.2,clearance+.08,cz+depth/2+.015,.23,.045,.04);
+      colliders.push({...solid(0,cz,WIDTH,depth),crouchPass:true});
+    }
     for(const obstacle of chaseLayout(number)){
       const {x:cx,z:cz,w,d,h}=obstacle;
       furniture(cx,cz,w,d,h,palette.wood);
@@ -906,7 +915,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   batchRoom(group);
   return {
     number, bulbMaterial, lightLevel: 6.8,
-    id: roomId(number), group, roof, cutaways, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, decoy, drawers, battery, loot, chest, powerPanel, circuits, plan, tableX, bedCollider,
+    id: roomId(number), group, roof, cutaways, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, decoy, lowPass, drawers, battery, loot, chest, powerPanel, circuits, plan, tableX, bedCollider,
     spawn: { x:x+entryX, z: z + DEPTH / 2 - 1.2 },
     exit: { x:x+exitX, z: z - DEPTH / 2 + 0.34 },
     entrance: { x:x+entryX, z: z + DEPTH / 2 - 0.34 },

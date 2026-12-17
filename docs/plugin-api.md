@@ -188,7 +188,8 @@ setup(context) {
 | `avatar:customize` | 通知 | 標準アバターの `id` とカスタマイズの設定。設定が変わったとき |
 | `chat:send` | 通知 | 送信する文字列 |
 | `chat:receive` | 書き換え | `{ name, text }`。`null` を返すと表示しない |
-| `player:speed` | 書き換え | 移動速度 |
+| `player:speed` | 書き換え | 通常の移動速度 |
+| `player:crouch-speed` | 書き換え | しゃがみ中の移動速度（深いしゃがみを含む） |
 | `player:footstep` | 通知 | `run`・`side`。自分のアバターが足を着いたとき（着地を含む） |
 | `input:move` | 書き換え | `{ forward, right }`。アプリが毎フレーム求める移動の入力。gamepad・vr プラグインがスティックの量を足す |
 | `look:rotate` | 通知 | `{ dx, dy }`（ラジアン）。視点を回す量。正の値で右・下を向く。アプリが受けてカメラを回す |
