@@ -16,12 +16,12 @@ export function surfacePose(seed,salt,zone,shape,heading=0,spread=.35){
 }
 export function dresserProps(seed){
  return {
-  key:surfacePose(seed,0,{x:-.245,z:-.065,w:.44,d:.61},{w:.40,d:.15},Math.PI/2,.48),
+  key:surfacePose(seed,0,{x:-.27,z:-.065,w:.42,d:.61},{w:.40,d:.15},Math.PI/2,.48),
   chest:surfacePose(seed,1,{x:.225,z:.12,w:.54,d:.49},{w:.49,d:.38},0,.06),
   loot:surfacePose(seed,2,{x:.225,z:.12,w:.54,d:.49},{w:.13,d:.30},0,.55),
   battery:surfacePose(seed,3,{x:.225,z:-.40,w:.54,d:.32},{w:.20,d:.12},0,.70),
-  books:surfacePose(seed,4,{x:-.23,z:.425,w:.47,d:.32},{w:.27,d:.21},0,.27),
-  plant:surfacePose(seed,5,{x:-.23,z:-.48,w:.47,d:.24},{w:.18,d:.18},0,.30)
+  books:surfacePose(seed,4,{x:-.27,z:.425,w:.42,d:.32},{w:.27,d:.21},0,.27),
+  plant:surfacePose(seed,5,{x:-.27,z:-.48,w:.42,d:.24},{w:.18,d:.18},0,.30)
  };
 }
 export function drawerPose(seed,index,kind){
