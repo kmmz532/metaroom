@@ -20,7 +20,7 @@ export default function multiplayer(options = {}) {
       const { player } = context;
       if (!player) throw new Error('multiplayer プラグインは createPlayer の後に登録してください');
       const chat = context.plugin('chat', { optional: true });
-      const { update, ...api } = createMultiplayer({
+      const { update, updateNetwork, ...api } = createMultiplayer({
         t: context.t,
         scene: context.scene,
         camera: context.camera,
@@ -33,8 +33,10 @@ export default function multiplayer(options = {}) {
           removeBubble: chat.bubbles.remove
         },
         ...options,
+        independentNetwork: true,
         host: { hooks: context.hooks, shared: context.shared }
       });
+      context.hooks.on('simulation:tick', updateNetwork);
       context.onDispose(api.dispose);
       connectPlayer(context, player, { update, isSeatOccupied: api.isSeatOccupied });
       return api;
