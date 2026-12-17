@@ -1,6 +1,8 @@
 export const ROOM_COUNT = 30;
 export const MAX_PLAYERS = 4;
 export const BACKTRACK = 4;
+export const PASS_TIME = 3.6;
+export const threatStartRoom = (s) => Math.max(s.start, firstRoom(s.room), s.room - 2);
 export const checkpoint = (room) => room >= 21 ? 21 : room >= 11 ? 11 : 1;
 export const firstRoom = (frontier) => Math.max(1, frontier - BACKTRACK);
 export const roomDepth = (layout) => ({ reception: 9, bedroom: 8, library: 10, gallery: 9, storage: 7.6, maze: 12 })[layout];
@@ -28,8 +30,8 @@ export function planRoom(seed, number) {
     number === 4 ? 'rush' : rng() < 0.48 ? (rng() < 0.50 ? 'rush' : 'echo') : null;
   return {
     layout, keyDrawer, threat,
-    delay: 4 + rng() * 4,
-    dark: number > 3 && !safe && rng() < 0.25,
+    delay: 5 + rng() * 5,
+    dark: number > 3 && !safe && rng() < (number > 20 ? 0.45 : 0.28),
     mirror: rng() < 0.5 ? -1 : 1,
     battery: number === 1 || safe || rng() < 0.36,
     tableZ: layout === 'maze' ? 1.8 : Math.floor(rng() * 3) - 1,
@@ -108,10 +110,16 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     member[1] = hidden ? 2 : false;
     return true;
   }
-  function tick(dt) {
+  function tick(dt, { ready = true, exposed = null } = {}) {
+    if (state.phase === 'waiting' && !ready) return;
     let remaining = Math.max(0, dt);
     // Preserve elapsed time across phase boundaries.
     while (remaining > 0 && ['waiting', 'warning', 'passing', 'rebound', 'opening'].includes(state.phase)) {
+      const elapsed = Math.min(remaining, state.time);
+      if (state.phase === 'passing' && exposed?.(state, state.time, state.time - elapsed)) {
+        state.phase = 'failed';
+        return;
+      }
       if (remaining < state.time) {
         state.time -= remaining;
         return;
@@ -129,8 +137,8 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
         state.time = state.pass ? 3.5 : 7;
       } else if (state.phase === 'warning') {
         state.phase = 'passing';
-        state.time = 2.6;
-      } else if (state.party.some(([, hidden]) => !hidden)) {
+        state.time = PASS_TIME;
+      } else if (!exposed && state.party.some(([, hidden]) => !hidden)) {
         state.phase = 'failed';
       } else if (planRoom(state.seed, state.room).threat === 'echo' && state.pass === 0) {
         state.pass = 1;
@@ -196,4 +204,17 @@ export function underBed(bounds, at, yaw, height, prone) {
     if (x >= bounds.minX && x <= bounds.maxX && z >= bounds.minZ && z <= bounds.maxZ) return true;
   }
   return false;
+}
+
+export function threatPosition(s, positions, time = s.time) {
+  const first = positions[threatStartRoom(s) - 1];
+  const last = positions[s.room - 1];
+  const from = first.centre + first.depth / 2 - 0.4;
+  const to = last.centre - last.depth / 2 + 0.4;
+  const t = Math.max(0, Math.min(1, 1 - time / PASS_TIME));
+  return s.pass ? to + (from - to) * t : from + (to - from) * t;
+}
+
+export function sweptThreatHits(z, before, after, radius = 1.25) {
+  return z >= Math.min(before, after) - radius && z <= Math.max(before, after) + radius;
 }

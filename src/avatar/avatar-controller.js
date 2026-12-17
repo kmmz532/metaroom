@@ -74,6 +74,7 @@ export class AvatarController {
       tuck: action.tuck || 0,
       floor: action.floor,
       carry: action.carry,
+      heldRight: action.hotelLight === true,
       emote: { id: active ? action.id : null, def: active ? def : null, t, blend, params: action.params, prone }
     };
   }

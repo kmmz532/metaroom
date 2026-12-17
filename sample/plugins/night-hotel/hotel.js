@@ -224,9 +224,15 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   else group.add(key);
   const battery = new THREE.Group();
   battery.position.set(tableX, 1.08, tableZ - 0.27);
-  box(battery, palette.gold, 0, 0, 0, 0.10, 0.16, 0.10);
-  box(battery, palette.dark, 0, -0.04, 0, 0.105, 0.075, 0.105);
-  box(battery, palette.paper, 0, 0.09, 0, 0.045, 0.025, 0.045);
+  const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.17, 16), palette.gold);
+  battery.add(cell);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.10, 16), palette.dark);
+  band.position.y = -0.035;
+  battery.add(band);
+  const terminal = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.018, 12), palette.paper);
+  terminal.position.y = 0.094;
+  battery.add(terminal);
+  box(battery, palette.paper, 0, -0.035, 0.056, 0.036, 0.012, 0.004);
   battery.visible = plan.battery;
   group.add(battery);
 
@@ -277,6 +283,24 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     box(group, palette.trim, -2.08, 1.06, -2.0, 1.82, 0.09, 1.1);
     box(group, palette.gold, -1.8, 1.16, -2, 0.19, 0.16, 0.19);
     box(group, palette.dark, -2.4, 1.16, -2, 0.35, 0.12, 0.27);
+    if (number === 1) {
+      box(group, palette.dark, -2.15, 1.30, -2.12, 0.25, 0.40, 0.20);
+      box(group, palette.dark, -2.15, 1.56, -2.20, 0.64, 0.45, 0.19);
+      const monitor = texture((ctx) => {
+        ctx.fillStyle = '#102421'; ctx.fillRect(0, 0, 256, 256);
+        ctx.fillStyle = '#9acbb0'; ctx.font = 'bold 20px monospace';
+        ctx.fillText('NIGHT HOTEL', 18, 45);
+        ctx.font = '15px monospace';
+        ctx.fillText('CHECKPOINT', 18, 88);
+        ctx.fillText('> 001', 18, 132);
+        ctx.fillText('> 011 / 021', 18, 166);
+        for (let y = 0; y < 256; y += 4) { ctx.fillStyle = '#00000019'; ctx.fillRect(0, y, 256, 1); }
+      });
+      box(group, new THREE.MeshBasicMaterial({ map: monitor }), -2.15, 1.56, -2.095, 0.56, 0.36, 0.01);
+      box(group, palette.dark, -2.15, 1.14, -1.82, 0.54, 0.045, 0.23);
+      for (let row = 0; row < 3; row++) for (let col = 0; col < 10; col++)
+        box(group, palette.paper, -2.38 + col * 0.05, 1.17, -1.89 + row * 0.065, 0.035, 0.013, 0.045);
+    }
   } else {
     for (const dz of [-2.7, -1.4]) {
       box(group, palette.gold, -3.12, 1.62, dz, 0.09, 1.1, 0.94);
@@ -322,12 +346,23 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   const creature = new THREE.Group();
   const shadow = new THREE.MeshBasicMaterial({ color: 0x080609 });
   const eye = new THREE.MeshBasicMaterial({ color: plan.threat === 'echo' ? 0x9cdbff : 0xff8862 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.48, 12, 10), shadow);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.48, 20, 16), shadow);
   body.scale.set(1, 1.5, 0.7);
   creature.add(body);
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 12), new THREE.MeshBasicMaterial({ color: 0x271b24, transparent: true, opacity: 0.22, depthWrite: false }));
+  halo.scale.set(1.1, 1.55, 0.85);
+  creature.add(halo);
+  for (let n = 0; n < 6; n++) {
+    const shard = new THREE.Mesh(new THREE.ConeGeometry(0.07 + n * 0.009, 0.6 + n * 0.08, 5), shadow);
+    const angle = n * Math.PI / 3;
+    shard.position.set(Math.sin(angle) * 0.4, -0.35, Math.cos(angle) * 0.35);
+    shard.rotation.z = Math.sin(angle) * 0.5;
+    creature.add(shard);
+  }
   for (const side of [-1, 1]) {
     const orb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), eye);
     orb.position.set(side * 0.18, 0.13, 0.36);
+    orb.scale.set(1.35, 0.6, 1);
     creature.add(orb);
     const tail = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.85, 8), shadow);
     tail.position.set(side * 0.31, -0.42, 0);
@@ -355,8 +390,9 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     entrance: { x, z: z + DEPTH / 2 - 0.34 },
     bedTarget: { x: worldX(-0.95), z: z - 2.1 },
     bedPosition: { x: worldX(-2.1), z: z - 2.1 },
+    terminalTarget: { x: worldX(-2.15), z: z - 1.15 },
     keyTarget: { x: worldX(tableX - 0.90), z: z + tableZ },
-    batteryTarget: { x: worldX(tableX - 0.90), z: z + tableZ - 0.65 },
+    batteryTarget: { x: worldX(tableX - 0.70), z: z + tableZ - 0.27 },
     hideTarget: { x: worldX(-1.85), z: z + 0.65 },
     hidePosition: { x: worldX(-2.65), z: z + 0.65 },
     hideYaw: plan.mirror * Math.PI / 2,

@@ -446,7 +446,8 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   setJoint(rig.leftLowerArm, proneMix(-arms.leftLower, -45 - 10 * crawlSwing));
   setJoint(rig.rightLowerArm, proneMix(-arms.rightLower, -45 + 10 * crawlSwing));
   // 指を曲げて握る（親指は浅く曲げる）。指さしでは人差し指だけ伸ばす
-  const grip = Math.max(emoteGrip(emote), carryPose?.weight || 0, context.debugGrip ? 1 : 0);
+  const hold = context.heldRight && !emote?.id && prone < 0.1;
+  const grip = Math.max(emoteGrip(emote), carryPose?.weight || 0, hold ? 0.85 : 0, context.debugGrip ? 1 : 0);
   const pointing = emote?.def?.hand === 'point';
   const fingers = emote?.def?.fingers?.(emote.t);
   for (const side of HAND_SIDES)
@@ -509,6 +510,15 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
       if (carryPose.weight > 0) context.shownHands?.push(side);
     }
   } else applyTrackedHandPose(rig, dt, proneAmt, context);
+  if (hold && rig.rightUpperArm && rig.rightLowerArm && rig.rightHand) {
+    const yaw = actor.rotation.y;
+    const height = context.height ?? 1.6;
+    const target = new THREE.Vector3(actor.position.x - Math.cos(yaw) * height * 0.15 + Math.sin(yaw) * height * 0.28,
+      actor.position.y + height * (0.65 - 0.16 * crouch - 0.12 * deep - 0.19 * sitAmt),
+      actor.position.z + Math.sin(yaw) * height * 0.15 + Math.cos(yaw) * height * 0.28);
+    reachHand(rig.rightUpperArm.bone, rig.rightLowerArm.bone, rig.rightHand, target, 0.95, new THREE.Vector3(0, -1, 0));
+    context.shownHands?.push('right');
+  }
 }
 
 // ---- 首の向き ----

@@ -273,7 +273,7 @@ export function createPlayer(
   const isFirstPersonSwing = () => firstPerson() && emote.id === 'swing';
   // 姿勢の計算に渡す状態。pose.context() の値を加える（家具を持つ姿勢など）
   function poseContext() {
-    return {
+    return hooks.applyFilters('player:pose-context', {
       root: avatar.root,
       actor: group,
       rig: rig(),
@@ -289,7 +289,7 @@ export function createPlayer(
       local: true,
       firstPersonSwing: isFirstPersonSwing(),
       ...poseOptions.context?.()
-    };
+    });
   }
   // 姿勢を当てる。pose.apply で置き換えられる（相手のアバターにも使う）
   function applyPose(phase, walk, run, sprint, sit, dt, context = poseContext()) {
