@@ -29,6 +29,8 @@ export function keepDoorsVisible(rooms,camera,head,clearance=.18,nearest=.7){
   const distance=closest*length-clearance;
   if(distance<nearest)return;
   for(const axis of ['x','y','z'])camera[axis]=head[axis]+(camera[axis]-head[axis])*distance/length;
+  // Close behind the avatar, rise to look over the shoulder instead of at its back.
+  camera.y=Math.min(Math.max(camera.y,2.6),camera.y+Math.max(0,1.8-distance)*.42);
 }
 export function updateCutaway(rooms,camera,actor,height,enabled){
   const target={x:actor.x,y:actor.y+height*.72,z:actor.z};
