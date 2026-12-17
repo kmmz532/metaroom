@@ -1,0 +1,20 @@
+import { scaredBrows } from './scared-brows.js';
+import { scaredMouth } from './scared-mouth.js';
+
+export function fearWeights(parts,strength,time=0,{reduced=false,waiting=false,initial=false}={}){
+ const has=id=>parts.has(id),weights={};
+ const shock=Math.exp(-Math.max(0,time)*2.5)*(waiting?.45:1);
+ if(has('eyeWide'))weights.eyeWide=initial?.65+.35*strength:Math.min(1,.42+.43*strength+.20*shock);
+ Object.assign(weights,scaredBrows({lift:initial?.85+.15*strength:.8+.2*strength,has}));
+ Object.assign(weights,scaredMouth({open:initial?.42+.48*strength:.25+.25*strength+.45*shock,time,tremble:initial||reduced?0:strength,has}));
+ return weights;
+}
+
+// A native surprised preset is only needed when individual eye controls
+// are unavailable. A companion uses its OWN model's targets, not the player's.
+export function companionFearFace(parts,strength,time,options={}){
+ if(!(strength>0))return {};
+ const face=fearWeights(parts,Math.min(1,strength),time,options);
+ if(!parts.has('eyeWide')&&parts.has('surprised'))return {expression:'surprised',face:{}};
+ return Object.keys(face).length?{expression:undefined,face}:parts.has('surprised')?{expression:'surprised',face:{}}:{};
+}
