@@ -32,7 +32,7 @@ onmessage = ({ data: { id, messages, structured } }) => {
     try {
       const generate = await loading;
       const [output] = await generate(messages, {
-        max_new_tokens: structured ? 128 : 64,
+        max_new_tokens: structured ? 192 : 64,
         return_full_text: false,
         do_sample: !structured,
         ...(!structured && { temperature: 0.5, top_k: 50 }),
