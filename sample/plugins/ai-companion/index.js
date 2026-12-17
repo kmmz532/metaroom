@@ -74,7 +74,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
 
       // 仲間を動かすのは、1人のときは自分、ルームではホスト。ほかの参加者は、届いた姿（guest）を表示する
       const leads = () => !mp.isConnected() || mp.isHost();
-      const crowded = () => mp.isConnected() && mp.members().length > 1;
+      const crowded = () => mp.isConnected() && mp.members().some((id) => id !== mp.selfId());
       const send = (kind, data) => {
         if (crowded()) hooks.emit('multiplayer:send', `${ID}:${kind}`, data);
       };
@@ -283,7 +283,8 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       }
       hooks.on('chat:send', (text) => hear(text, null));
       hooks.filter('chat:receive', (shown, sender) => {
-        if (shown) hear(shown.text, sender);
+        // 発言が画面に出た後で答える
+        if (shown) queueMicrotask(() => hear(shown.text, sender));
         return shown;
       });
       function hear(said, sender) {
