@@ -423,6 +423,8 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
     // The wrong door is locked and backed by solid wall.
     decoy={...createDoor(group,palette,{x:dx,z:dz,label:doorNumber(number+1),mirror:plan.mirror,service:plan.layout==='chase'}),target:{x:x+decoyX,z:z+dz+.45},label:doorNumber(number+1),rattle:0};
     cutDoor(decoy,dx,dz,1.64,.42);
+    // The false leaf is solid even though the wall behind it is already closed.
+    colliders.push(solid(dx,dz,1.44,.18));
     if(plan.layout==='chase'&&!bend){
       const cue=new THREE.MeshBasicMaterial({color:0xd4b471});
       box(group,cue,localExit,2.54,-DEPTH/2+.24,.54,.07,.035);
