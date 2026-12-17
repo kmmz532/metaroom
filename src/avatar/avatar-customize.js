@@ -146,8 +146,11 @@ export function createCustomizer(definition, root, { shared = false } = {}) {
     // メッシュは、選択肢に選ばれ、属する部位をすべて着けていて、覆う部位を着けていないときに表示する
     const visible = new Map();
     const need = (name, condition) => visible.set(name, condition && (visible.get(name) ?? true));
-    for (const choice of definition.choices) {
-      const selected = choice.options.find((o) => o.id === (choices[choice.id] ?? choice.value));
+    const selections = definition.choices.map((choice) => ({
+      choice,
+      selected: choice.options.find((o) => o.id === (choices[choice.id] ?? choice.value))
+    }));
+    for (const { choice, selected } of selections) {
       for (const option of choice.options) for (const name of option.nodes ?? []) need(name, option === selected);
       for (const [name, weight] of Object.entries(selected?.morphs ?? {}))
         root.traverse((mesh) => {
@@ -160,11 +163,10 @@ export function createCustomizer(definition, root, { shared = false } = {}) {
       for (const name of names) need(name, !off);
       for (const name of covers) need(name, off);
     }
-    for (const choice of definition.choices) {
-      const { nodes: names = [], covers = [] } =
-        choice.options.find((o) => o.id === (choices[choice.id] ?? choice.value)) ?? {};
-      const shownNodes = names.some((name) => visible.get(name));
-      for (const name of covers) need(name, !shownNodes);
+    // 選択肢の covers は、外した部位（toggles）を反映した後の表示で決める
+    for (const { selected } of selections) {
+      const worn = selected?.nodes?.some((name) => visible.get(name)) ?? false;
+      for (const name of selected?.covers ?? []) need(name, !worn);
     }
     for (const [name, value] of visible) {
       const node = findNode(name);

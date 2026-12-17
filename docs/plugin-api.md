@@ -276,7 +276,7 @@ import avatars from 'virtual:metaroom-avatars';
 createPlayer(app, { avatar: { defaultModels: avatars } });
 ```
 
-`id` はファイル名（拡張子を除く）とする。表示名・身長・並び順は `avatars/avatars.json` で指定する。
+`id` はファイル名（拡張子を除く）とする。`legacy` と `custom` は使用できない。表示名・身長・並び順は `avatars/avatars.json` で指定する。
 
 ```json
 {

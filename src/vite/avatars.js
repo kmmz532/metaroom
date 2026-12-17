@@ -8,11 +8,13 @@
 //   { "ファイル名": { "name": "表示名", "height": 1.5 } }
 // avatars.json に書いた順に並べ、書いていない VRM はファイル名の順で後に続ける。先頭が初期のアバターになる
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
 const ID = 'virtual:metaroom-avatars';
 const RESOLVED = `\0${ID}`;
 const SETTINGS = 'avatars.json';
+// 標準アバターの選択で、別の意味に使う id（avatar/avatar-loader.js）
+const RESERVED = ['legacy', 'custom'];
 const isModel = (file) => /\.vrm$/i.test(file);
 
 function readSettings(file) {
@@ -43,6 +45,8 @@ export function listAvatars(dir) {
       .map((entry) => [entry.name.replace(/\.vrm$/i, ''), join(dir, entry.name)])
       .sort(([a], [b]) => (a < b ? -1 : 1))
   );
+  for (const id of RESERVED)
+    if (files.has(id)) throw new Error(`${files.get(id)} は使えないファイル名です。別の名前に変えてください`);
   const settings = readSettings(join(dir, SETTINGS));
   return [...new Set([...Object.keys(settings), ...files.keys()])]
     .filter((id) => files.has(id))
@@ -63,18 +67,17 @@ export function metaroomAvatars({ dir = 'avatars' } = {}) {
     // 開発中に VRM や avatars.json を加える・消す・書き換えると、一覧を作り直す
     configureServer(server) {
       server.watcher.add(base);
-      const refresh = (path, changed) => {
+      const refresh = (event, path) => {
         const file = resolve(path);
         if (dirname(file) !== base) return;
-        if (!file.endsWith(SETTINGS) && (changed || !isModel(file))) return;
+        // VRM の中身だけが変わったときは、一覧は変わらない
+        if (basename(file) !== SETTINGS && (event === 'change' || !isModel(file))) return;
         const module = server.moduleGraph.getModuleById(RESOLVED);
         if (!module) return;
         server.moduleGraph.invalidateModule(module);
         server.ws.send({ type: 'full-reload' });
       };
-      server.watcher.on('add', (path) => refresh(path, false));
-      server.watcher.on('unlink', (path) => refresh(path, false));
-      server.watcher.on('change', (path) => refresh(path, true));
+      for (const event of ['add', 'unlink', 'change']) server.watcher.on(event, (path) => refresh(event, path));
     },
     resolveId: (id) => (id === ID ? RESOLVED : null),
     load(id) {

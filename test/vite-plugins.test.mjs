@@ -63,6 +63,10 @@ test('avatars.json の順・表示名・身長を反映し、ファイルのな�
   ]);
 });
 
+test('標準アバターの選択で使う id と同じファイル名を知らせる', () => {
+  assert.throws(() => listAvatars(avatarFolder({ 'legacy.vrm': '' })), /legacy\.vrm/);
+});
+
 test('avatars.json の誤りを、ファイル名を付けて知らせる', () => {
   for (const text of ['{', '[]', '{"a":"x"}', '{"a":{"height":"1.5"}}', '{"a":{"name":1}}'])
     assert.throws(() => listAvatars(avatarFolder({ 'avatars.json': text })), /avatars\.json/);
