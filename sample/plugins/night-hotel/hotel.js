@@ -355,6 +355,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
   const sideWalls=new Map();
   const closetSlots = slotsFor(plan, DEPTH);
   const reserved = closetSlots.map(closetClearance);
+  if(layout.junction)reserved.push(footprint(0,-DEPTH/2+.8,2,1.8),footprint(-WIDTH/2+.8,-1.35,1.6,1.6));
   const solid = (cx, cz, w, d) => ({
     minX: x + cx - w / 2, maxX: x + cx + w / 2, minZ: z + cz - d / 2, maxZ: z + cz + d / 2
   });
@@ -419,17 +420,26 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
   else cutDoor(door,localExit,-DEPTH/2+.03,1.64,.42);
   cutDoor(rear,localEntry,DEPTH/2-.03,1.64,.42);
   let decoy=null;
+  const decoys=[];
   if(decoyX!==null){
     const dx=decoyX*plan.mirror,dz=-DEPTH/2+.36;
     // The wrong door is locked and backed by solid wall.
     decoy={...createDoor(group,palette,{x:dx,z:dz,label:doorNumber(number+1),mirror:plan.mirror,service:plan.layout==='chase'}),target:{x:x+decoyX,z:z+dz+.45},label:doorNumber(number+1),rattle:0};
     cutDoor(decoy,dx,dz,1.64,.42);
+    decoys.push(decoy);
     // The false leaf is solid even though the wall behind it is already closed.
     colliders.push(solid(dx,dz,1.44,.18));
     if(plan.layout==='chase'&&!bend){
       const cue=new THREE.MeshBasicMaterial({color:0xd4b471});
       box(group,cue,localExit,2.54,-DEPTH/2+.24,.54,.07,.035);
     }
+  }
+  if(layout.junction){
+    // A second false leaf on the opposite side; the real side exit remains physical.
+    const dx=-WIDTH/2+.36,dz=-1.35,label=doorNumber(Math.max(1,number-2));
+    const sideDecoy={...createDoor(group,palette,{x:dx,z:dz,label,mirror:plan.mirror}),target:{x:x+(dx+.45)*plan.mirror,z:z+dz},label,rattle:0};
+    sideDecoy.frame.rotation.y=Math.PI/2;cutDoor(sideDecoy,dx,dz,.42,1.64);
+    colliders.push(solid(dx,dz,.18,1.44));decoys.push(sideDecoy);
   }
   const lights = [];
   const moving = [];
@@ -1010,7 +1020,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
   if(!turn&&!bend)for(const rug of planRugs(plan.layout,WIDTH,DEPTH,rugObstacles))buildRug(group,rugPalette,rug.width,rug.depth,rug.z);
   const room={
     number, bulbMaterial, lightLevel: 6.8,
-    id: roomId(number), group, roof, cutaways, cameraObstacles, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, decoy, lowPass, drawers, battery, loot, chest, powerPanel, circuits, plan, tableX, bedCollider,
+    id: roomId(number), group, roof, cutaways, cameraObstacles, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, decoy, decoys, lowPass, drawers, battery, loot, chest, powerPanel, circuits, plan, tableX, bedCollider,
     spawn: { x:x+entryX, z: z + DEPTH / 2 - 1.2 },
     exit: turn||bend?{x:worldX(turnX-.52),z:z+turnZ}:{ x:x+exitX, z: z - DEPTH / 2 + 0.34 },
     thresholdExit:{x:x+exitX,z:z-DEPTH/2+.34},turnCollider,
@@ -1063,7 +1073,7 @@ function placeRoomGeometry(room,p){
   Object.assign(part.bounds.min,{x:Math.min(a.x,b.x),z:Math.min(a.z,b.z)});
   Object.assign(part.bounds.max,{x:Math.max(a.x,b.x),z:Math.max(a.z,b.z)});
  }
- for(const item of [...room.closets,...room.desks,...room.sideDoors,...room.drawers,...room.circuits,room.powerPanel,room.decoy].filter(Boolean)){
+ for(const item of [...room.closets,...room.desks,...room.sideDoors,...room.drawers,...room.circuits,room.powerPanel,...room.decoys].filter(Boolean)){
   point(item.target);point(item.position);box(item.collider);box(item.bounds);
   if(Number.isFinite(item.yaw))item.yaw+=yaw;
  }
