@@ -371,6 +371,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
   const sideWalls=new Map();
   const closetSlots = slotsFor(plan, DEPTH);
   const reserved = closetSlots.map(closetClearance);
+  if(plan.lever)reserved.push(footprint(1.35,DEPTH/2-.85,1.2,1.25));
   reserved.push(...numberedDoorClearances(layout,plan.mirror));
   const solid = (cx, cz, w, d) => ({
     minX: x + cx - w / 2, maxX: x + cx + w / 2, minZ: z + cz - d / 2, maxZ: z + cz + d / 2
@@ -490,6 +491,20 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
     const led=box(panel,ledMat,.09,.13,-.10,.045,.045,.018);
     const handle=box(panel,palette.gold,-.055,-.055,-.12,.075,.14,.065);
     powerPanel={handle,led,ledMat,target:{x:x+panelX*plan.mirror,z:z+DEPTH/2-.85}};
+  }
+  if(plan.lever){
+    const px=1.35,pz=DEPTH/2-.17;
+    const panel=new THREE.Group();panel.position.set(px,1.28,pz);panel.rotation.y=Math.PI;group.add(panel);
+    box(panel,palette.dark,0,0,0,.48,.62,.16);
+    box(panel,palette.trim,0,0,.09,.41,.55,.035);
+    for(const sx of [-1,1])for(const sy of [-1,1])box(panel,palette.gold,sx*.165,sy*.23,.115,.025,.025,.015);
+    const ledMat=new THREE.MeshStandardMaterial({color:0xc05d40,emissive:0x8a2619,emissiveIntensity:.65});
+    box(panel,ledMat,0,.19,.12,.075,.055,.025);
+    const handle=box(panel,palette.gold,0,-.035,.18,.10,.24,.095);
+    plaque(panel,'RELEASE',0,.42,.13,.44,plan.mirror);
+    const exitLed=new THREE.MeshBasicMaterial({color:0x8a3021});
+    box(group,exitLed,localExit,2.53,-DEPTH/2+.16,.18,.08,.035);
+    circuits.push({index:0,handle,ledMat,exitLed,target:{x:x+px*plan.mirror,z:z+DEPTH/2-.85}});
   }
   // A dresser, drawer pulls, a book and a small framed picture.
   const {x:tableX,z:tableZ}=dresserPlacement(plan,DEPTH,WIDTH,bend);
@@ -681,7 +696,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
       }
       // Vary interior fittings: writing desk, stacked luggage, or bookcase.
       const {x: sx, z: sz} = corridorFurniture(index, side, cz);
-      const type = (index + plan.tint) % 3;
+      const type = (index + plan.tint + ((decor >>> (index*3)) & 3)) % 3;
       if (index === 2) {
         largeDesk(sx, sz, -side);
       } else if (type === 0) {
@@ -711,6 +726,22 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
           mountArt(shelf,'books',{x:0,y:1.81,z:0,w:.55,h:.20,d:.26});
         }
         moving.push({ node: shelf, kind: 'shelf', z: sz, x: sx });
+      }
+      // Room-specific possessions, away from the key surface and door.
+      const accessoryZ=cz+1.85,accessoryX=side*(WIDTH/2-1.05);
+      const accessory=(decor >>> (index*4))%3;
+      if(index!==2){
+        const fallback=new THREE.Group();group.add(fallback);
+        if(accessory===0){
+          box(fallback,palette.wood,accessoryX,.23,accessoryZ,.64,.46,.42);
+          box(fallback,palette.gold,accessoryX,.46,accessoryZ,.28,.045,.08);
+          mountArt(group,'crate',{x:accessoryX,y:0,z:accessoryZ,w:.64,h:.49,d:.42,yaw:side*.15},fallback);
+        }else{
+          box(fallback,palette.wood,accessoryX,.29,accessoryZ,.64,.58,.55);
+          mountArt(group,'table',{x:accessoryX,y:0,z:accessoryZ,w:.64,h:.58,d:.55},fallback);
+          mountArt(group,accessory===1?'lamp':'plant',{x:accessoryX,y:.58,z:accessoryZ,w:.23,h:.32,d:.23});
+        }
+        colliders.push({...solid(accessoryX,accessoryZ,.64,.55),topY:accessory===0?.49:.58});
       }
       if (index !== 2) colliders.push({...solid(sx, sz, 1.10, 0.80), ...(type === 0 ? {topY: SMALL_DESK_HEIGHT + 0.04} : type === 1 ? {topY: 0.925} : {})});
       const itemY=index===2?LARGE_DESK.clearance+.14:type===0?SMALL_DESK_HEIGHT+.04:type===1?.925:.92;
