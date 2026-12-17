@@ -78,6 +78,8 @@ export function createDialog({ t = (key) => key, hooks, parent = document.body }
     if (document.pointerLockElement) document.exitPointerLock();
     hooks?.emit('dialog:open', which);
     dialog.showModal();
+    // 下の方のボタンにフォーカスが移っても、先頭から見せる
+    dialog.scrollTop = 0;
     return true;
   }
   // 次に閉じたときに1回だけ呼ぶ
