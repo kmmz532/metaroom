@@ -573,7 +573,7 @@ test('low barrier auto crouch starts only after entering the collision footprint
 test('turn rooms reserve the entry and align the lateral corridor with the next entrance',()=>{
  for(let seed=0;seed<100;seed++){
   const positions=roomPositions(seed);
-  for(const n of [12,22,37]){const p=positions[n-1];assert.equal(planRoom(seed,n).layout,'turn');assert.equal(p.entryX,0);assert.equal(p.exitX,p.mirror*1.95);assert.equal(positions[n].entryX,0);assert.equal(p.decoyX,null);}
+  for(const n of positions.flatMap((p,i)=>p.turn?[i+1]:[])){const p=positions[n-1];assert.equal(planRoom(seed,n).layout,'turn');assert.equal(p.entryX,0);assert.equal(p.exitX,p.mirror*1.95);assert.equal(positions[n].entryX,0);assert.equal(p.decoyX,null);}
  }
 });
 

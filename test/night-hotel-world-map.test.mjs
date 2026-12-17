@@ -48,3 +48,22 @@ test('all generated hotel rooms fit the extended multiplayer codec',async()=>{
   }
  }
 });
+
+import {turnRooms,planRoom} from '../sample/plugins/night-hotel/game.js';
+import {dresserPlacement,footprint,overlaps} from '../sample/plugins/night-hotel/layout.js';
+test('seeded turn rooms vary by run while keeping the first eleven and special rooms straight',()=>{
+ const variants=new Set();
+ for(let seed=0;seed<100;seed++){
+  const turns=turnRooms(seed);variants.add(turns.join(','));assert.equal(turns.length,3);
+  const rooms=roomPositions(seed);assert.deepEqual(rooms.flatMap((p,i)=>p.turn?[i+1]:[]),turns);
+  assert.ok(rooms.slice(0,11).every(p=>p.quarter===0&&!p.bend));
+  assert.ok(rooms.filter(p=>p.bend).length>=1);
+  for(const n of turns){const p=rooms[n-1],plan=planRoom(seed,n);if(!p.bend)continue;
+   const dresser=dresserPlacement(plan,p.depth,p.width,p.bend);
+   const bounds=footprint(dresser.x,dresser.z,1,1.23);
+   assert.ok(!overlaps(bounds,footprint(0,1.5,1.3,6)));
+   assert.ok(!overlaps(bounds,footprint(p.width/2-.6,-1.35,1.6,2.3)));
+  }
+ }
+ assert.ok(variants.size>30);
+});

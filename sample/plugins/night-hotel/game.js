@@ -17,7 +17,9 @@ export const CLOSET_PRESSURE = Object.freeze({ warning: 32, eject: 42, cooldown:
 export const threatStartRoom = (s) => Math.max(s.start, firstRoom(s.room), s.room - 2);
 export const checkpoint = room => [1,...CHECKPOINTS].filter(n=>n<=room).at(-1)??1;
 export const firstRoom = (frontier) => Math.max(1, frontier - BACKTRACK);
-export const TURN_ROOMS=Object.freeze([12,22,37]);
+const TURN_WINDOWS=Object.freeze([[12,13,15,17,19,20],[22,23,26,28,29],[36,37,39,42,43,44,45,47,49]]);
+// Independent roll: changing the topology must not change the loot RNG stream.
+export function turnRooms(seed){return TURN_WINDOWS.map((rooms,i)=>rooms[Math.floor(random(seed^Math.imul(i+1,0x23a3b195))()*rooms.length)]);}
 export const roomDepth = (layout) => ({ turn:9, finale: 15, chase: 12, reception: 9, bedroom: 8, library: 10, gallery: 9, storage: 7.6, maze: 12, ballroom: 15, corridor: CORRIDOR.depth * 3 })[layout];
 export const roomWidth = (layout) => layout === 'corridor' ? CORRIDOR.width : ['ballroom','finale'].includes(layout) ? 10.4 : 6.4;
 export const closetCode = (room, index) => 3 + (room - 1) * 4 + index;
@@ -88,7 +90,7 @@ export function planRoom(seed, number) {
   if(number===14 || number===24 || (number>14 && number<ROOM_COUNT && !safe && plan.threat==='rush' && random(seed ^ Math.imul(number,0x85ebca6b))()<.22))plan.threat='hush';
   if(isChaseRoom(number))Object.assign(plan,{layout:'chase',threat:null,keyPlace:null,keyDrawer:-1,closets:0,battery:false,loot:null,lootDrawer:-1,chest:false,powerPanel:false,dark:false,tableZ:0});
   // Geometry variation must not silently remove hiding places, power or key mechanics.
-  if(TURN_ROOMS.includes(number))Object.assign(plan,{layout:'turn',tableZ:2.1});
+  if(turnRooms(seed).includes(number))Object.assign(plan,{layout:'turn',tableZ:2.1});
   if(number===ROOM_COUNT)Object.assign(plan,{layout:'finale',threat:'echo',keyPlace:null,keyDrawer:-1,closets:4,mirror:1,tableZ:0,powerPanel:false,loot:null,lootDrawer:-1,chest:false,dark:false});
   return plan;
 }
@@ -418,7 +420,7 @@ export function walkableRooms(s) {
 
 // Independent seed roll; does not change existing room, loot or threat rolls.
 export function branchDoors(seed,number,layout){
- if(number!==32&&(TURN_ROOMS.includes(number+1)||number<4||number>=ROOM_COUNT||isChaseRoom(number)||CHECKPOINTS.includes(number)||!['bedroom','gallery','library','maze'].includes(layout)))return {exit:0,decoy:null};
+ if(number!==32&&(number<4||number>=ROOM_COUNT||isChaseRoom(number)||CHECKPOINTS.includes(number)||!['bedroom','gallery','library','maze'].includes(layout)))return {exit:0,decoy:null};
  const roll=random(seed^Math.imul(number,0x517cc1b7));
  if(number!==32&&roll()>=.08)return {exit:0,decoy:null};
  const exit=roll()<.5?-1.55:1.55;
