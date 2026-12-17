@@ -341,14 +341,6 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           return trickFailed?'failed':tricks.busy()?'running':'done';
         },cancel:()=>tricks.cancel()};
       }
-      function trickHandle(trick,sender){
-        let started=false;
-        body.stand();
-        return {poll(){
-          if(!started){if(body.seat)return 'running';if(!doTrick(trick,sender))return 'failed';started=true;}
-          return trickFailed?'failed':tricks.busy()?'running':'done';
-        },cancel:()=>tricks.cancel()};
-      }
       const countArg={type:'integer',min:1,max:5,default:1};
       for(const [id,description] of Object.entries({
         circle:'Walk around the speaker in a circle / 周りを一周する',
