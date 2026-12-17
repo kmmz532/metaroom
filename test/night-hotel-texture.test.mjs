@@ -133,3 +133,21 @@ test('door slab stays solid after batching, mirroring and disposal of another do
   disposeHotel([group],palette);assert.equal(disposed,1);
  }
 });
+
+test('door trim geometry is shared locally but not disposed by another room',async()=>{
+ const {disposeHotel}=await import('../sample/plugins/night-hotel/hotel.js');
+ const {optimizeRoom}=await import('../sample/plugins/night-hotel/optimize.js');
+ const material=new THREE.MeshStandardMaterial();
+ const palette={wood:material,trim:material,gold:material};
+ const group=new THREE.Group(),other=new THREE.Group();
+ const a=createDoor(group,palette,{label:''}),b=createDoor(other,palette,{label:''});
+ const geometry=a.frame.children[0].geometry;
+ assert.equal(geometry,a.frame.children.find(n=>n.isMesh&&n.position.x===.67&&n.position.y===1.17).geometry);
+ assert.notEqual(geometry,b.frame.children[0].geometry);
+ let disposed=0;geometry.addEventListener('dispose',()=>disposed++);
+ disposeHotel([other],palette);assert.equal(disposed,0);
+ const creature=new THREE.Group();group.add(creature);
+ optimizeRoom({group,creature,door:a,sideDoors:[]});
+ disposeHotel([group],palette);assert.equal(disposed,1);
+ disposeHotel([group],palette);assert.equal(disposed,1);
+});

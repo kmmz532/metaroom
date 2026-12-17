@@ -29,7 +29,7 @@
   "overrides": [
     {
       "includes": ["sample/sw.js"],
-      "javascript": { "globals": ["BUILD", "PRECACHE"] }
+      "javascript": { "globals": ["BUILD", "PRECACHE", "INTEGRITY"] }
     }
   ],
   "assist": {

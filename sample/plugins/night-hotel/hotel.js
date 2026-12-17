@@ -160,15 +160,22 @@ export function createPalette() {
   };
 }
 
-// Equal parts share one geometry. Merging copies it, and a disposed one is uploaded again on use.
-const boxes = new Map();
-function boxGeometry(w, h, d) {
-  const key = `${w},${h},${d}`;
-  if (!boxes.has(key)) boxes.set(key, new THREE.BoxGeometry(w, h, d));
-  return boxes.get(key);
+// Equal parts share geometry only within the same room (or standalone door).
+// A room owns its cache, including source meshes removed by static batching.
+const boxCaches = new WeakMap();
+function boxGeometry(parent,w,h,d) {
+  let owner=parent;
+  for(let node=parent;node;node=node.parent){
+    if(node.userData.hotelGeometryScope){owner=node;break;}
+  }
+  let cache=boxCaches.get(owner);
+  if(!cache){cache=new Map();boxCaches.set(owner,cache);}
+  const key=`${w},${h},${d}`;
+  if(!cache.has(key))cache.set(key,new THREE.BoxGeometry(w,h,d));
+  return cache.get(key);
 }
 function box(parent, material, x, y, z, w, h, d) {
-  const mesh = new THREE.Mesh(boxGeometry(w, h, d), material);
+  const mesh = new THREE.Mesh(boxGeometry(parent,w,h,d), material);
   mesh.position.set(x, y, z);
   parent.add(mesh);
   return mesh;
@@ -251,6 +258,7 @@ function plaque(parent, text, x, y, z, width = 0.52, mirror = 1) {
 // The door faces +Z; its pivot is at the left edge.
 export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirror = 1, service = false } = {}) {
   const frame = new THREE.Group();
+  frame.userData.hotelGeometryScope=true;
   frame.position.set(x, 0, z);
   parent.add(frame);
   // Full-depth jamb and matching casings on both sides. The clear opening
@@ -353,6 +361,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
   if(!serviceWalls)wall.color.setHex([0xe3d7bf,0xb5c5af,0xd3a7a0][plan.tint]);
   const floorMaterial=serviceWalls?palette.stoneFloor:plan.layout==='ballroom'?palette.wideFloor:plan.layout==='maze'?palette.wornFloor:palette.floor;
   const group = new THREE.Group();
+  group.userData.hotelGeometryScope=true;
   group.position.set(x, 0, z);
   group.visible = false;
   scene.add(group);
@@ -1132,8 +1141,11 @@ export function disposeHotel(groups, palette = null) {
   const resources = new Set();
   const shared = new Set(Object.values(palette ?? {}));
   for (const group of groups) {
+    if(group.userData.hotelDisposed)continue;
     group.userData.hotelDisposed=true;
     group.traverse((node) => {
+      const cache=boxCaches.get(node);
+      if(cache){for(const geometry of cache.values())resources.add(geometry);boxCaches.delete(node);}
       if (node.geometry && !isSharedArtGeometry(node.geometry) && !isSharedItemResource(node.geometry)) resources.add(node.geometry);
       for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
         if (!material || shared.has(material) || isSharedItemResource(material)) continue;
