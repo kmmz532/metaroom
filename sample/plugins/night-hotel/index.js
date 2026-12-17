@@ -65,6 +65,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       glowLight.visible = false;
       scene.add(glowLight);
       let savedView = false;
+      let releaseTopBar = null;
       let collisionKey = '';
       let collisionBoxes = [];
       let areaKey = '';
@@ -319,6 +320,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       function beginView() {
         if (savedView) return;
         savedView = true;
+        releaseTopBar = context.frame.suppressTopBar();
         savedBackground = scene.background;
         savedFog = scene.fog;
         if (player.photo.state.active) player.photo.toggle();
@@ -328,6 +330,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         hud.hidden = false;
       }
       function restoreView() {
+        releaseTopBar?.();
+        releaseTopBar = null;
         if (savedView) {
           for (const [lamp, intensity] of hemispheres) lamp.intensity = intensity;
           scene.background = savedBackground;

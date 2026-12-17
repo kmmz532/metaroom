@@ -485,3 +485,12 @@ host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.t
 | `accept(value)` | ホストから届いた値を受け付けるかを返す（省略可。既定は `validate`）。ほかの状態との兼ね合いで決まる条件は `validate` にだけ書く |
 | `equal(a, b)` | 値が変わったかの比較（省略可。既定は `Object.is`）。配列などを値で比べる場合に指定する |
 | `lock` | `true` にすると、ロックを持っている参加者だけが書き換えられる（省略可） |
+
+### 上部ツールバーの一時非表示
+
+`context.frame.suppressTopBar()` は端末やポインターの種類によらず上部バーを非表示にし、解除関数を返す。複数のプラグインが抑止している場合はすべてが解除されるまで非表示を維持する。退出時や `context.onDispose` で解除する。通知・下部の操作ボタンは対象外。従来の `hideTopBar()` はマウスによる一時表示を閉じるだけで、継続的な抑止は行わない。
+
+```js
+const release = context.frame.suppressTopBar();
+context.onDispose(release);
+```

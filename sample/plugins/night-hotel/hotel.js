@@ -105,7 +105,14 @@ function box(parent, material, x, y, z, w, h, d) {
   return mesh;
 }
 
-function plaque(parent, text, x, y, z, width = 0.52) {
+// The room may be mirrored geometrically, but text must remain readable.
+export function orientTextTexture(map, mirror = 1) {
+  map.repeat.x = mirror === -1 ? -1 : 1;
+  map.offset.x = mirror === -1 ? 1 : 0;
+  return map;
+}
+
+function plaque(parent, text, x, y, z, width = 0.52, mirror = 1) {
   const paint = (ctx) => {
     ctx.fillStyle = '#362820';
     ctx.fillRect(0, 0, 256, 256);
@@ -118,7 +125,7 @@ function plaque(parent, text, x, y, z, width = 0.52) {
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 128, 128, 220);
   };
-  const map=texture(paint);
+  const map=orientTextTexture(texture(paint), mirror);
   // Canvas textures are created synchronously, then redrawn once the local font
   // is available. Do not update a texture already disposed by a room reset.
   let disposed=false;
@@ -132,7 +139,7 @@ function plaque(parent, text, x, y, z, width = 0.52) {
 }
 
 // The door faces +Z; its pivot is at the left edge.
-export function createDoor(parent, palette, { x = 0, z = 0, label = '001' } = {}) {
+export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirror = 1 } = {}) {
   const frame = new THREE.Group();
   frame.position.set(x, 0, z);
   parent.add(frame);
@@ -152,7 +159,7 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001' } = {}
   }
   box(pivot, palette.gold, 1.03, 1.05, 0.10, 0.085, 0.23, 0.04);
   const handle = box(pivot, palette.gold, 1.00, 1.05, 0.18, 0.18, 0.055, 0.12);
-  if (label) plaque(pivot, label, 0.59, 1.86, 0.13);
+  if (label) plaque(pivot, label, 0.59, 1.86, 0.13, 0.52, mirror);
   return { frame, pivot, handle };
 }
 
@@ -211,10 +218,10 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     cutaways.at(-1).bounds.min.y=DOOR_OPENING.height;
   }
   // Adjacent rooms share one threshold and the previous room owns the door.
-  const rear = createDoor(group, palette, { z: DEPTH / 2 - 0.03, label: number === 1 ? 'EXIT' : doorNumber(number - 1) });
+  const rear = createDoor(group, palette, { z: DEPTH / 2 - 0.03, label: number === 1 ? 'EXIT' : doorNumber(number - 1), mirror: plan.mirror });
   rear.frame.rotation.y = Math.PI;
   rear.frame.visible = number === 1;
-  const door = createDoor(group, palette, { z: -DEPTH / 2 + 0.03, label: doorNumber(number) });
+  const door = createDoor(group, palette, { z: -DEPTH / 2 + 0.03, label: doorNumber(number), mirror: plan.mirror });
   cutDoor(door,0,-DEPTH/2+.03,1.48,.24);
   cutDoor(rear,0,DEPTH/2-.03,1.48,.24);
   const lights = [];
@@ -503,9 +510,10 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
         ctx.fillText('CHECKPOINT', 18, 88);
         ctx.fillText('> 001', 18, 132);
         ctx.fillText('> 011 / 021', 18, 166);
+        ctx.fillText('> 035 / 041', 18, 200);
         for (let y = 0; y < 256; y += 4) { ctx.fillStyle = '#00000019'; ctx.fillRect(0, y, 256, 1); }
       });
-      box(group, new THREE.MeshBasicMaterial({ map: monitor }), -2.15, 1.56, -2.095, 0.56, 0.36, 0.01);
+      box(group, new THREE.MeshBasicMaterial({ map: orientTextTexture(monitor, plan.mirror) }), -2.15, 1.56, -2.095, 0.56, 0.36, 0.01);
       box(group, palette.dark, -2.15, 1.14, -1.82, 0.54, 0.045, 0.23);
       for (let row = 0; row < 3; row++) for (let col = 0; col < 10; col++)
         box(group, palette.paper, -2.38 + col * 0.05, 1.17, -1.89 + row * 0.065, 0.035, 0.013, 0.045);
