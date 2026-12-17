@@ -130,5 +130,6 @@
   "hotel.terminal.system": "NIGHT HOTEL / FRONT DESK",
   "hotel.terminal.checkpoints": "Checkpoints",
   "hotel.wrongDoorHard": "Wrong door. The lights have failed.",
-  "hotel.checkDoorNumber": "Check the door numbers before proceeding."
+  "hotel.checkDoorNumber": "Check the door numbers before proceeding.",
+  "hotel.difficulty.shortHelp": "Hard: shorter warnings; wrong doors damage lights."
 }
