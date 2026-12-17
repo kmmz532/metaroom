@@ -50,7 +50,7 @@ test('all generated hotel rooms fit the extended multiplayer codec',async()=>{
 });
 
 import {turnRooms,planRoom} from '../sample/plugins/night-hotel/game.js';
-import {dresserPlacement,footprint,overlaps,numberedDoorClearances,furnishRoom} from '../sample/plugins/night-hotel/layout.js';
+import {dresserPlacement,footprint,overlaps,numberedDoorClearances,furnishRoom,serviceLeverPlacement,closetSlots,closetClearance} from '../sample/plugins/night-hotel/layout.js';
 test('seeded turn rooms vary by run while keeping introductory rooms and special room layouts intact',()=>{
  const variants=new Set();
  for(let seed=0;seed<100;seed++){
@@ -103,4 +103,15 @@ test('optional furnishings respect the approaches to all numbered doors',()=>{
   }
  }
  assert.ok(junctions>0);
+});
+
+test('release lever approaches are clear of the exit and mandatory storage furniture',()=>{
+ for(let seed=0;seed<100;seed++){
+  const plan=planRoom(seed,7),room=roomPositions(seed)[6],lever=serviceLeverPlacement(room.depth);
+  assert.ok(plan.lever);
+  const target=footprint(lever.x,lever.targetZ,.5,.5);
+  const blocked=[...numberedDoorClearances(room),...closetSlots(plan,room.depth).map(closetClearance)];
+  for(let i=0;i<3;i++)blocked.push(footprint(-2.68,-2.9+i*.75,.8,.66));
+  assert.ok(blocked.every(b=>!overlaps(b,target)));
+ }
 });

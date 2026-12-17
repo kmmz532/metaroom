@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {anxiousGaze,AnxiousEyes} from '../src/avatar/anxious-eyes.js';
+import {anxiousGaze,AnxiousEyes,gazeAngles,gazeStrength} from '../src/avatar/anxious-eyes.js';
 test('anxious eye motion stays bounded, changes targets, and vanishes at zero intensity',()=>{
  const values=new Set();
  for(let i=0;i<200;i++){const p=anxiousGaze(i*.037,1);assert.ok(Math.abs(p.yaw)<=.36&&Math.abs(p.pitch)<=.105);values.add(p.yaw);}
@@ -38,7 +38,7 @@ test('switching VRM models restores the previous model and MMD combined eye cont
  eyes.update(.1,root,null,root,0);assert.ok(bone.quaternion.angleTo(q)<1e-7);
 });
 
-import { VRMExpression, VRMExpressionManager, VRMExpressionMorphTargetBind, VRMLookAtExpressionApplier, VRMLookAtRangeMap } from '@pixiv/three-vrm';
+import { VRMExpression, VRMExpressionManager, VRMExpressionMorphTargetBind, VRMLookAtExpressionApplier, VRMLookAtRangeMap, VRMLookAtBoneApplier, VRMHumanoid } from '@pixiv/three-vrm';
 import { annotateSharedGaze, createSharedGaze, gazeSampleTime } from '../src/avatar/shared-gaze.js';
 test('shared expression gaze uses actual VRM applier, model ranges and override rules',()=>{
  const source=new THREE.Group(),mesh=new THREE.Mesh();
@@ -82,4 +82,31 @@ test('optional VRM eye mapping falls back to named eye bones',()=>{
 test('reduced-strength gaze retains alternating targets',()=>{
  assert.ok(anxiousGaze(.18,.35).yaw<-.08);
  assert.ok(anxiousGaze(.45,.35).yaw>.1);
+});
+
+test('shared VRM bone gaze reproduces model-specific eye rotations and VRM0 face direction',()=>{
+ const source=new THREE.Group(),model=new THREE.Group();source.add(model);
+ const head=new THREE.Bone(),left=new THREE.Bone(),right=new THREE.Bone();
+ head.rotation.z=.13;left.position.set(.04,.1,0);right.position.set(-.04,.1,0);
+ left.rotation.y=.12;right.rotation.y=-.09;head.add(left,right);model.add(head);
+ model.updateMatrixWorld(true);
+ const humanoid=new VRMHumanoid({head:{node:head},leftEye:{node:left},rightEye:{node:right}});
+ model.add(humanoid.normalizedHumanBonesRoot);
+ const applier=new VRMLookAtBoneApplier(humanoid,...[[90,12],[90,18],[90,5],[90,8]].map(r=>new VRMLookAtRangeMap(...r)));
+ applier.faceFront.set(0,0,-1);
+ const target=source.clone(true),remoteModel=target.children[0],remoteHead=remoteModel.children[0];
+ const remoteLeft=remoteHead.children[0],remoteRight=remoteHead.children[1];
+ annotateSharedGaze(source,target,{root:source,vrm:{scene:model,lookAt:{applier}}},(_src,dst)=>{dst.children[0].userData.sharedVrmModel=1;});
+ assert.equal(remoteModel.userData.sharedGaze.type,'bone');
+ const remoteHumanoid=new VRMHumanoid({head:{node:remoteHead},leftEye:{node:remoteLeft},rightEye:{node:remoteRight}});
+ remoteModel.add(remoteHumanoid.normalizedHumanBonesRoot);
+ remoteModel.rotation.y=Math.PI;target.rotation.y=.8;target.updateMatrixWorld(true);
+ const remote=createSharedGaze(target,null,remoteHumanoid);assert.ok(remote);
+ for(const t of [0,.18,.45,1.22,1.8]){
+  const {yaw,pitch}=gazeAngles(t,gazeStrength(.8));
+  applier.applyYawPitch(yaw,pitch);remote.applyYawPitch(yaw,pitch);
+  assert.ok(left.quaternion.angleTo(remoteLeft.quaternion)<1e-6);
+  assert.ok(right.quaternion.angleTo(remoteRight.quaternion)<1e-6);
+ }
+ remoteModel.userData.sharedGaze.front=[0,0,0];assert.equal(createSharedGaze(target,null,remoteHumanoid),null);
 });

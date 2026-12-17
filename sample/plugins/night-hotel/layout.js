@@ -79,3 +79,10 @@ export function numberedDoorClearances(layout, mirror = layout.renderMirror ?? l
  if(junction)clearances.push(footprint(-width/2+.85,-1.35,1.7,2));
  return clearances;
 }
+
+// Place the release handle beside the exit, not immediately at the entrance.
+// Coordinates are before the room mirror. Keep away from storage crates at x=-2.68.
+export function serviceLeverPlacement(depth){
+ return {x:-1.65,z:-depth/2+.17,targetZ:-depth/2+.90,yaw:0,
+  clearance:footprint(-1.65,-depth/2+.85,1.1,1.3)};
+}

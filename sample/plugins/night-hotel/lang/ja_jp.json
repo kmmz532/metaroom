@@ -131,5 +131,12 @@
   "hotel.terminal.checkpoints": "中間地点",
   "hotel.wrongDoorHard": "違う扉だ。照明が故障した。",
   "hotel.checkDoorNumber": "扉の番号を確かめてから進もう。",
-  "hotel.difficulty.shortHelp": "高難度：警告短縮・誤った扉で照明故障"
+  "hotel.difficulty.shortHelp": "高難度：警告短縮・誤った扉で照明故障",
+  "hotel.eliminated": "脱落した。生存者を観戦する。",
+  "hotel.revived": "中間地点で復活した。",
+  "hotel.spectating": "観戦中 — 次の中間地点で復活",
+  "hotel.terminal.hostOnly": "ホストのみ再開できる。",
+  "hotel.releaseLever": "解錠レバー",
+  "hotel.leverLocked": "解錠レバーを操作しよう。",
+  "hotel.leverObjective": "解錠レバーを探そう。"
 }

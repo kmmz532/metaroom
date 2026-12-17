@@ -4,17 +4,18 @@ import {
   getActiveExpression, getCustomExpression, setCustomExpression, setExpression
 } from '@metaroom/avatar/avatar-expression-state.js';
 import { scaredMouth } from './scared-mouth.js';
+import { scaredBrows } from './scared-brows.js';
 
 export function surpriseWeights(parts, time=0, reduced=false) {
   const weights={};
   if(parts.has('eyeWide'))weights.eyeWide=1;
-  if(parts.has('browUp'))weights.browUp=.85;
+  Object.assign(weights,scaredBrows({lift:1,has:id=>parts.has(id)}));
   Object.assign(weights,scaredMouth({open:.72,time,tremble:reduced?.3:1,has:id=>parts.has(id)}));
   return weights;
 }
 export function surpriseMode(parts, native) {
   const eyes=parts.has('eyeWide'), mouth=parts.has('mouthO')||parts.has('mouthOpen');
-  return eyes&&mouth||!native&&(eyes||mouth||parts.has('browUp'))?'custom':native?'native':null;
+  return eyes&&mouth||!native&&(eyes||mouth||parts.has('browUp')||parts.has('browSad'))?'custom':native?'native':null;
 }
 
 export default function surprised({ player }) {
@@ -43,7 +44,7 @@ export default function surprised({ player }) {
         previous=getCustomExpression();time=0;apply();
         if(getActiveExpression()!==CUSTOM_EXPRESSION)setExpression(CUSTOM_EXPRESSION);
       }
-      const gaze=()=>isActive()?(reducedMotion.matches?.28:.8):0;
+      const gaze=()=>isActive()?.8:0;
       context.hooks.on('player:update',dt=>{
         if(previous!==null&&!isActive()){
           if(ownsCustom())setCustomExpression(previous);
@@ -53,7 +54,7 @@ export default function surprised({ player }) {
         time+=Math.max(0,Number.isFinite(dt)?dt:0);apply();
       });
       context.hooks.filter('render:rate',rate=>isActive()?Math.max(rate,30):rate);
-      context.hooks.filter('player:pose-context',pose=>({...pose,anxiousGaze:Math.max(pose.anxiousGaze??0,gaze())}));
+      context.hooks.filter('player:pose-context',pose=>({...pose,anxiousGaze:Math.max(pose.anxiousGaze??0,gaze()*(reducedMotion.matches?.35:1))}));
       context.hooks.filter('multiplayer:action',action=>gaze()>(action.hotelGaze??0)
         ? {...action,hotelGaze:gaze(),hotelGazeTime:Math.round(player.controller.eyes.time*1000)/1000}:action);
       // Prefer the composed expression if the model has usable individual eye

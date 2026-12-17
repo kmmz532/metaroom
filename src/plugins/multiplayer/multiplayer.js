@@ -46,6 +46,7 @@ import { SharedLocks } from '@metaroom/p2p/shared-locks.js';
 import { StateSync } from '@metaroom/p2p/state-sync.js';
 import * as THREE from 'three';
 import { createAvatarLod } from '../../avatar/avatar-lod.js';
+import { followBlend } from '../../avatar/pose.js';
 import {
   cleanAction,
   cleanEmoteParams,
@@ -444,6 +445,7 @@ export function createMultiplayer({
         new THREE.MeshLambertMaterial({ color: 0x60a5fa })
       );
       mesh.position.set(p[0], p[1] + 0.72, p[2]);
+      mesh.rotation.y = p[3];
       scene.add(mesh);
       r = { mesh, target: new THREE.Vector3(), yaw: 0, footsteps: {} };
       remotes.set(id, r);
@@ -604,6 +606,7 @@ export function createMultiplayer({
     }, 250);
   }
   document.addEventListener('visibilitychange', onVisibilityChange);
+  const TELEPORT_DISTANCE = 4; // m。通信が0.5秒ほど途切れて走った距離より長くする
   function updateMultiplayer(dt) {
     registerSharedStates();
     try {
@@ -614,11 +617,16 @@ export function createMultiplayer({
     }
     avatars.update();
     for (const r of remotes.values()) {
+      // 部屋の移動などで離れた場所へ移ったときは、壁を抜けて滑らないようすぐに移す
+      if (r.mesh.position.distanceToSquared(r.target) > TELEPORT_DISTANCE ** 2) {
+        r.mesh.position.copy(r.target);
+        r.mesh.rotation.y = r.yaw;
+      }
       r.mesh.position.lerp(r.target, 1 - Math.exp(-12 * dt));
       r.mesh.rotation.y += wrapAngle(r.yaw - r.mesh.rotation.y) * (1 - Math.exp(-12 * dt));
       if (r.pose) {
         if (!r.renderPose) r.renderPose = r.pose.slice();
-        for (let i = 0; i < 7; i++) r.renderPose[i] = THREE.MathUtils.damp(r.renderPose[i], r.pose[i], 15, dt);
+        for (let i = 0; i < 7; i++) r.renderPose[i] = followBlend(r.renderPose[i], r.pose[i], dt);
         r.renderPose[7] += wrapAngle(r.pose[7] - r.renderPose[7]) * (1 - Math.exp(-20 * dt));
         const [sit, crouch, deep, prone] = r.renderPose;
         r.mesh.scale.y = 1 - Math.max(sit * 0.45, crouch * 0.25, deep * 0.5, prone * 0.75);

@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import { AvatarController } from '../src/avatar/avatar-controller.js';
+import { createTrackedHands, followBlend } from '../src/avatar/pose.js';
+
+// 棒と箱だけの人形。同じものを自分用と相手用に作り、同じ入力で同じ姿勢になるかを確かめる
+function figure() {
+  const actor = new THREE.Group();
+  const root = new THREE.Group();
+  actor.add(root);
+  const rig = { hipY: 0, leftFingers: [], rightFingers: [] };
+  const add = (name, parent, x, y) => {
+    const bone = new THREE.Bone();
+    bone.position.set(x, y, 0);
+    parent.add(bone);
+    bone.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1)));
+    rig[name] = { bone, axis: new THREE.Vector3(1, 0, 0), baseQuat: new THREE.Quaternion() };
+    return bone;
+  };
+  const hips = add('hips', root, 0, 0.8);
+  const spine = add('spine', hips, 0, 0.15);
+  const chest = add('chest', spine, 0, 0.2);
+  add('head', add('neck', chest, 0, 0.2), 0, 0.1);
+  for (const [side, x] of [['left', 0.15], ['right', -0.15]]) {
+    const lower = add(`${side}LowerArm`, add(`${side}UpperArm`, chest, x, 0.15), 0, -0.25);
+    const hand = new THREE.Bone();
+    hand.position.y = -0.25;
+    lower.add(hand);
+    rig[`${side}Hand`] = hand;
+    add(`${side}LowerLeg`, add(`${side}UpperLeg`, hips, x / 2, 0), 0, -0.4);
+  }
+  return { actor, root, rig, height: 1.7 };
+}
+const emoteDef = { duration: 2, blendTime: 0.4, body: () => ({ lean: 20, crouch: 0.3 }) };
+
+for (const [name, p, action] of [
+  ['walking', [0, 0, 0, 0, 1, 0.5, 0, 1.2], {}],
+  ['crouching', [0, 1, 0.5, 0, 0, 0, 0, 0], {}],
+  ['lying down', [0, 0, 0, 1, 0, 0, 0, 0], {}],
+  ['sitting on the floor', [1, 0, 0, 0, 0, 0, 0, 0], { floor: true }],
+  ['jumping', [0, 0, 0, 0, 0, 0, 0, 0], { tuck: 0.7 }],
+  ['an emote', [0, 0, 0, 0, 0, 0, 0, 0], { id: 'bow', t: 0.3 }]
+])
+  test(`${name} looks the same to the player and to others`, () => {
+    const mine = figure();
+    const theirs = figure();
+    const [, crouch, deep, prone] = p;
+    const t = action.t ?? 0;
+    const local = new AvatarController({
+      local: {
+        look: { yaw: 0, pitch: 0 },
+        lookTarget: () => ({ yaw: 0.3, pitch: 0.1 }),
+        context: () => ({
+          ...mine,
+          hipY: mine.height * 0.5,
+          local: true,
+          hands: createTrackedHands(),
+          crouch,
+          deep,
+          prone,
+          tuck: action.tuck ?? 0,
+          floor: action.floor,
+          emote: action.id ? { id: 'bow', def: emoteDef, t, blend: t / 0.4 } : { id: null }
+        })
+      }
+    });
+    const remote = new AvatarController({ ...theirs, resolveEmote: (id) => (id === 'bow' ? emoteDef : null) });
+    for (let i = 0; i < 30; i++) {
+      local.update(1 / 60, { pose: p });
+      remote.update(1 / 60, { pose: p, action: { ...action, look: [0.3, 0.1] } });
+    }
+    for (const f of [mine, theirs]) f.actor.updateMatrixWorld(true);
+    for (const key of Object.keys(mine.rig)) {
+      if (!mine.rig[key]?.bone) continue;
+      const a = mine.rig[key].bone.matrixWorld.elements;
+      theirs.rig[key].bone.matrixWorld.elements.forEach((v, i) => assert.ok(Math.abs(v - a[i]) < 1e-6, `${key} differs`));
+    }
+    assert.equal(remote.floorLift, local.floorLift);
+    if (prone) assert.ok(new THREE.Box3().setFromObject(theirs.root).min.y > -1e-3);
+  });
+
+test('a received posture settles exactly, so lying down ends for others too', () => {
+  let prone = 1;
+  for (let i = 0; i < 60; i++) prone = followBlend(prone, 0, 1 / 60);
+  assert.equal(prone, 0);
+});

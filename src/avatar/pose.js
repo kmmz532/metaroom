@@ -114,6 +114,13 @@ export function createGait({ onStep = () => {} } = {}) {
   };
 }
 
+// 届いた姿勢の割合（0〜1）を滑らかに追う。近づいたら目標と同じ値にする。
+// 0 にならずに残ると、伏せ終えた後も伏せている扱いが続き、エモートの腕などが動かない
+export function followBlend(value, target, dt) {
+  const next = THREE.MathUtils.damp(value, target, 15, dt);
+  return Math.abs(next - target) < 1e-3 ? target : next;
+}
+
 // ---- エモート ----
 // state は { id, def, t, blend, params }。def は emotes プラグインの定義と同じ形
 export function createEmoteState() {
@@ -125,13 +132,16 @@ export function startEmote(state, id, def, params = null) {
 export function stopEmote(state) {
   Object.assign(state, { id: null, def: null, t: 0, blend: 0, params: null });
 }
-// 時間を進める。始めと終わりは blendTime（既定 0.25秒）かけて通常の動きと混ぜる
+// t 秒の時点で通常の動きと混ぜる割合。始めと終わりは blendTime（既定 0.25秒）かけて変える
+export function emoteBlend({ duration, blendTime = 0.25 }, t) {
+  return Math.max(0, Math.min(1, t / blendTime, (duration - t) / blendTime));
+}
+// 時間を進める
 export function advanceEmote(state, dt) {
   if (!state.id) return;
   state.t += dt;
-  const { duration, blendTime = 0.25 } = state.def;
-  state.blend = Math.min(1, state.t / blendTime, (duration - state.t) / blendTime);
-  if (state.t >= duration) stopEmote(state);
+  state.blend = emoteBlend(state.def, state.t);
+  if (state.t >= state.def.duration) stopEmote(state);
 }
 // 右手の握り具合（0: 開く 〜 1: 握る）
 export function emoteGrip(emote) {
@@ -659,6 +669,8 @@ function lowestPoint(root) {
   floorScans.set(root, { wait: FLOOR_SCAN_INTERVAL - 1, candidates: points.slice(0, FLOOR_CANDIDATES) });
   return points[0]?.y ?? Infinity;
 }
+// 股関節の高さ。ボーンから測れないときは身長の半分とする
+export const rigHipY = (rig, height) => rig?.hipY || height * 0.5;
 // 伏せているアバターが床に沈まないよう、いちばん低い点が床の上に来るまで root を持ち上げる。持ち上げた量を返す
 export function keepAboveFloor(root, actor) {
   // スキンと VRM のボーンが今の姿勢を反映したあとで、床に近い点を測る

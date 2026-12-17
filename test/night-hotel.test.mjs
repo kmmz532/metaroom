@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked, underDesk, chestOpen, CLOSET_PRESSURE, lootAccessible, roomUnpowered, powerRestored, threatDuration, stillness, threatExposes, circuitOn, finaleCount, finaleReady } from '../sample/plugins/night-hotel/game.js';
+import { createRun, isEliminated, livingMembers, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked, underDesk, chestOpen, CLOSET_PRESSURE, lootAccessible, roomUnpowered, powerRestored, threatDuration, stillness, threatExposes, circuitOn, finaleCount, finaleReady, objectiveReady } from '../sample/plugins/night-hotel/game.js';
 
 function advance(run) {
   const s = run.state;
@@ -25,6 +25,7 @@ function advance(run) {
     run.act('host', 'unhide');
     run.act('guest', 'unhide');
   }
+  if(plan.lever)assert.equal(run.act('host','circuit',0),true);
   if(s.room===ROOM_COUNT)for(let n=0;n<3;n++)assert.equal(run.act('host','circuit',n),true);
   assert.equal(run.act('host', 'door'), true);
   run.tick(0.8);
@@ -45,7 +46,7 @@ test('party shares keys and completes all rooms including echo', () => {
   assert.equal(validSnapshot(run.snapshot()), true);
 });
 
-test('one exposed party member loses the round', () => {
+test('one exposed party member is eliminated, the survivor can advance, and checkpoints revive the party', () => {
   const run = createRun(42, 'host');
   run.join('guest');
   advance(run);
@@ -54,10 +55,31 @@ test('one exposed party member loses the round', () => {
   assert.equal(run.state.room, 4);
   run.act('host', 'hide');
   run.tick(30);
-  assert.equal(run.state.phase, 'failed');
+  assert.equal(run.state.phase, 'safe');
+  assert.ok(isEliminated(run.state,'guest'));
+  assert.equal(run.act('guest','unhide'),false);
+  assert.equal(run.setBedHidden('guest',false),false);
+  assert.ok(validSnapshot(run.snapshot()));
+  assert.ok(run.act('host','unhide'));
+  while(run.state.room<11){
+    const plan=planRoom(run.state.seed,run.state.room);
+    if(plan.keyPlace==='drawer')run.act('host','drawer',plan.keyDrawer);
+    if(plan.layout==='corridor'){
+      run.act('host','side-key');run.act('host','side-open',plan.sideLocked);
+    }
+    if(plan.keyPlace&&!run.state.key)assert.ok(run.act('host','key'));
+    run.tick(40,{exposed:()=>[]});
+    if(plan.lever)assert.ok(run.act('host','circuit',0));
+    assert.ok(run.act('host','door'));
+    run.tick(.8);
+    if(run.state.room<11)assert.ok(isEliminated(run.state,'guest'));
+  }
+  assert.equal(run.state.room,11);
+  assert.equal(livingMembers(run.state).length,2);
+  assert.ok(validSnapshot(run.snapshot()));
 });
 
-test('echo has a second pass and all members must remain safe', () => {
+test('echo has a second pass and only exposes the unprotected member', () => {
   const run = createRun(42, 'host');
   run.join('guest');
   while (run.state.room < ROOM_COUNT) advance(run);
@@ -67,7 +89,9 @@ test('echo has a second pass and all members must remain safe', () => {
   assert.equal(run.state.phase, 'rebound');
   run.act('guest', 'unhide');
   run.tick(20);
-  assert.equal(run.state.phase, 'failed');
+  assert.equal(run.state.phase, 'safe');
+  assert.ok(isEliminated(run.state,'guest'));
+  assert.equal(isEliminated(run.state,'host'),false);
 });
 
 test('party cap, invalid actions, disconnect and snapshot validation', () => {
@@ -673,4 +697,43 @@ test('failure transition separates attack, blackout, pause, title and result',as
  assert.equal(failureFrame(2.6).title,1);assert.equal(failureFrame(3.39).ready,false);
  assert.equal(failureFrame(3.4).ready,true);assert.equal(failureFrame(3.4).title,0);
  assert.equal(failureFrame(.4,true).darkness,1);assert.equal(failureFrame(.4,true).attack,false);assert.equal(failureFrame(1.8,true).ready,true);
+});
+
+test('chase catches individual players, revives them at 035 and fails only when none remain',()=>{
+ const run=createRun(42,'host',30);run.join('guest');run.tick(3,{chaseReady:true});
+ run.tick(.2,{chaseCaught:()=>[{id:'guest',room:30}]});
+ assert.equal(run.state.phase,'chase');
+ assert.ok(isEliminated(run.state,'guest'));
+ assert.equal(livingMembers(run.state).length,1);
+ for(let i=30;i<=34;i++)run.tick(1,{chaseExit:true});
+ assert.equal(run.state.room,35);
+ assert.equal(livingMembers(run.state).length,2);
+ const lost=createRun(42,'host',30);lost.join('guest');lost.tick(3,{chaseReady:true});
+ lost.tick(.2,{chaseCaught:()=>[{id:'host',room:30},{id:'guest',room:30}]});
+ assert.equal(lost.state.phase,'failed');
+ assert.ok(validSnapshot(lost.snapshot()));
+});
+
+test('service-room lever replaces key search and synchronizes without expanding the snapshot',()=>{
+ for(const difficulty of ['classic','hard']){
+  const run=createRun(42,'host',1,0,difficulty);run.join('guest');
+  while(run.state.room<7)advance(run);
+  const keysBefore=run.state.stats[1];
+  const plan=planRoom(42,7);
+  assert.equal(plan.lever,true);assert.equal(plan.keyPlace,null);
+  run.tick(40,{exposed:()=>[]});
+  assert.equal(objectiveReady(run.state),false);
+  assert.equal(run.act('host','door'),false);
+  assert.equal(run.act('guest','circuit',1),false);
+  assert.equal(run.act('guest','circuit',0),true);
+  assert.equal(run.act('host','circuit',0),false);
+  assert.equal(circuitOn(run.state,0,7),true);
+  assert.equal(circuitOn(run.state,0),false);
+  assert.equal(run.state.d.length,ROOM_COUNT*2);
+  assert.equal(run.state.stats[1],0);
+  assert.ok(validSnapshot({...run.snapshot(),start:1})); // The run starts at room 7 only to reach the lever; real runs start at checkpoints.
+  assert.ok(run.act('host','door'));run.tick(.8);
+  assert.equal(run.state.room,8);
+  assert.ok(circuitOn(run.state,0,7));
+ }
 });
