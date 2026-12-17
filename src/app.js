@@ -26,6 +26,7 @@ import { createPluginHost } from './plugins.js';
 import { createAssets } from './assets.js';
 import { createShaders } from './shaders.js';
 import { createRenderPacer, RATES } from './render-pacing.js';
+import { createSimulationClock } from './simulation-clock.js';
 import { createRenderQuality, RENDER_QUALITY_LEVELS } from './render-quality.js';
 import { createDialog } from './ui/dialog.js';
 import { createFrame } from './ui/frame.js';
@@ -227,9 +228,11 @@ export function createMetaroom({
   // ---- 毎フレーム ----
   const timer = new Timer();
   const pacer = createRenderPacer();
+  const simulation = createSimulationClock((dt, info) => hooks.emit('simulation:tick', dt, info));
   for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'touchmove', 'resize'])
     addEventListener(event, () => pacer.touch(performance.now()), { capture: true, passive: true });
   function start(update = () => {}) {
+    simulation.start();
     renderer.setAnimationLoop((time) => {
       let rate = Infinity;
       if (!renderer.xr.isPresenting && quality.state.quality !== 'high') {
@@ -282,6 +285,7 @@ export function createMetaroom({
     menu,
     timer,
     start,
+    stop(){simulation.stop();renderer.setAnimationLoop(null);},
     // プラグインの context に機能を追加する（createPlayer が player を渡すなど）。この後に使うプラグインから見える
     provide: (name, value) => {
       services[name] = value;
