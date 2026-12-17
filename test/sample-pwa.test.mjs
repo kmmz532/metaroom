@@ -60,3 +60,34 @@ test('opt-in AI files are not precached for everyone',()=>{
  plugin.generateBundle.call({emitFile:v=>result=v},{},{'index.html':item,'assets/ort-wasm-simd-threaded.asyncify-abc.wasm':item,'assets/brain-worker-abc.js':item});
  assert.ok(result.source.includes('index.html'));assert.doesNotMatch(result.source,/ort-wasm|brain-worker-/);
 });
+
+import vm from 'node:vm';
+import {createHash,webcrypto} from 'node:crypto';
+test('sample worker rejects a successful HTTP response from the wrong build',async()=>{
+ const scope='https://example.com/metaroom/';
+ const entries=[['index.html','expected html'],['assets/door-12345678.png','expected image']];
+ const integrity=entries.map(([name,body])=>[name,createHash('sha256').update(body).digest('hex')]);
+ const listeners={},stores=new Map([['metaroom-sample:'+scope+':previous',new Map()]]);
+ let corrupt=true;
+ const caches={
+  async open(name){
+   if(!stores.has(name))stores.set(name,new Map());
+   const store=stores.get(name);
+   return {
+    async addAll(requests){for(const request of requests){const name=new URL(request.url).pathname.slice('/metaroom/'.length);const body=entries.find(e=>e[0]===name)?.[1];store.set(request.url,new Response(corrupt&&name.endsWith('.png')?'wrong image':body));}},
+    async match(url){return store.get(url)?.clone();},
+    async add(){}
+   };
+  },
+  async delete(name){return stores.delete(name);}
+ };
+ const self={registration:{scope},addEventListener:(name,fn)=>{listeners[name]=fn;}};
+ const worker=readFileSync('sample/sw.js','utf8');
+ vm.runInNewContext('const BUILD="next";const PRECACHE='+JSON.stringify(entries.map(e=>e[0]))+';const INTEGRITY='+JSON.stringify(integrity)+';'+worker,{self,caches,crypto:webcrypto,URL,Request,Response,Uint8Array});
+ const install=()=>{let pending;listeners.install({waitUntil:p=>{pending=p;}});return pending;};
+ await assert.rejects(install(),/integrity mismatch: assets\/door/);
+ assert.equal(stores.has('metaroom-sample:'+scope+':previous'),true);
+ assert.equal(stores.has('metaroom-sample:'+scope+':next'),false);
+ corrupt=false;await install();
+ assert.equal(stores.has('metaroom-sample:'+scope+':next'),true);
+});
