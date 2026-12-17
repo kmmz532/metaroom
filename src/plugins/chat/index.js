@@ -4,8 +4,10 @@ import defaults from './config.json';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 import { mergeConfig } from '../../config.js';
+import { loadPref, savePref } from '../../prefs.js';
 import { createChatBubbles } from './chat-bubbles.js';
 import { createChatOverlay } from './chat-overlay.js';
+import './chat-bubbles.css';
 
 export const lang = { ja_jp, en_us };
 export { defaults };
@@ -24,6 +26,27 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
       };
       const overlay = createChatOverlay({ config: merged.overlay, t: translate, onSend: send, parent, toolbar });
       const bubbles = createChatBubbles({ config: merged.bubble, parent });
+      const namePreference = 'chat-show-names';
+      let showNames = loadPref(namePreference, true);
+      bubbles.showNames(showNames);
+      context.settings?.addSection({
+        id: 'chat',
+        order: 16,
+        icon: 'comment',
+        label: translate('chat.label'),
+        items: [
+          {
+            type: 'toggle',
+            label: translate('chat.showNames'),
+            value: () => showNames,
+            set(value) {
+              showNames = value;
+              savePref(namePreference, value);
+              bubbles.showNames(value);
+            }
+          }
+        ]
+      });
       context.onDispose?.(() => {
         overlay.dispose();
         bubbles.dispose();
@@ -37,7 +60,9 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
           group: translate('metaroom.keys.group.other')
         });
       }
-      context.on?.('frame', (dt, camera) => camera && bubbles.update(camera));
+      context.on?.('frame', (_dt, camera) => {
+        if (camera && !document.body.classList.contains('photo-mode')) bubbles.update(camera);
+      });
       return { overlay, bubbles };
     }
   };

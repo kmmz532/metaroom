@@ -33,6 +33,7 @@ import {
 } from '@metaroom/avatar/avatar-mesh.js';
 import { annotateSharedVrm, captureSharedRestPose } from '@metaroom/avatar/avatar-shared-rig.js';
 import { stabilizeVrmSprings } from '@metaroom/avatar/avatar-springs.js';
+import { createOverheadAnchor } from './overhead-anchor.js';
 import {
   createAvatarTextures,
   guessMimeType,
@@ -253,6 +254,7 @@ export function createAvatarLoader({
     // 前のアバターの Blob URL だけを解放する（読み込み中の新しいアバター分は残す）
     textures.release();
     state.bones = null;
+    state.overhead = null;
     state.browOverlays = [];
     parts = [];
     texturePool = [];
@@ -348,6 +350,7 @@ export function createAvatarLoader({
     state.bones = setupNaturalPoseAndBones(model, vrm);
     const height = (loadingDefault && defaultModel()?.height) || AVATAR_HEIGHT;
     fitAvatar(wrapper, model, height);
+    state.overhead = createOverheadAnchor(wrapper, state.bones, height);
     // 描画の準備を待つ間も揺れものが動くため、共有に使う初期姿勢は、待つ前に記録する。
     // 後で記録すると、揺れて乱れた髪の形が、ほかの参加者の画面で基準になる
     captureSharedRestPose(wrapper);
@@ -717,6 +720,9 @@ export function createAvatarLoader({
     },
     get height() {
       return state.height;
+    },
+    get overhead() {
+      return state.overhead;
     },
     get defaultParts() {
       return state.defaultParts;

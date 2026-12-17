@@ -26,7 +26,12 @@ export default function multiplayer(options = {}) {
         camera: context.camera,
         player: player.group,
         ...playerOptions(player),
-        chat: chat && { show: chat.overlay.show, bubble: chat.bubbles.show, removeBubble: chat.bubbles.remove },
+        chat: chat && {
+          show: chat.overlay.show,
+          bubble: chat.bubbles.show,
+          setName: chat.bubbles.setName,
+          removeBubble: chat.bubbles.remove
+        },
         ...options,
         host: { hooks: context.hooks, shared: context.shared }
       });

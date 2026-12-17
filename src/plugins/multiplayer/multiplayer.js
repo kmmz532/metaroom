@@ -13,7 +13,7 @@
 //                 action は { steps, id, params, t, blend, floor, tuck, blink, blinkClock, expression, look, hands, face }
 //   isSharedEmote(id): 共有してよいエモートか / createController(ref): 参加者のアバターの AvatarController を作る
 //   playFootstep(run, side, spatial): 参加者の足音を鳴らす（省略可。フック multiplayer:footstep でも知らせる）
-//   chat: { show({ name, text, kind }), bubble(id, text, head), removeBubble(id) } チャットの表示
+//   chat: { show({ name, text, kind }), bubble(id, text, head), setName(id, name, head), removeBubble(id) }
 //   ui: { isOpen(), open(), close() } パネルを開いている間の扱い / toolbar: パネルを開くボタンを置く要素
 //   idPrefix: PeerJS の ID の接頭辞 / protocol: 通信形式の版（既定は state-codec の PROTOCOL_VERSION）
 //   nameStorageKey・sharePreferenceKey: 表示名・アバターの共有設定の保存先
@@ -224,16 +224,31 @@ export function createMultiplayer({
     showChatMessage({ name: label, text, kind: self ? 'self' : 'chat' });
   }
   const systemMessage = (text) => showChatMessage({ text, kind: 'system' });
-  // 吹き出しを出す頭の上の位置。共有アバターがあればその高さ、なければ標準の高さを使用する
-  const BUBBLE_GAP = 0.28;
   const remoteHead = (id) => (target) => {
     const r = remotes.get(id);
     if (!r) return null;
-    const height = avatars.refs.get(id)?.height ?? avatar.height;
-    return target.set(r.mesh.position.x, r.mesh.position.y - 0.72 + height + BUBBLE_GAP, r.mesh.position.z);
+    const ref = avatars.refs.get(id);
+    if (ref) {
+      if (!(ref.actor || ref.root).visible) return null;
+      if (ref.overhead) return ref.overhead(target);
+      ref.root.getWorldPosition(target);
+      target.y += ref.height;
+      return target;
+    }
+    if (!r.mesh.visible) return null;
+    // カプセルの上端。縮んだり横を向いたりしても、表示中のカプセル自身に追従する。
+    const halfHeight = r.mesh.geometry.parameters.length / 2 + r.mesh.geometry.parameters.radius;
+    return r.mesh.localToWorld(target.set(0, halfHeight, 0));
   };
-  const selfHead = (target) =>
-    target.set(playerGroup.position.x, playerGroup.position.y + avatar.height + BUBBLE_GAP, playerGroup.position.z);
+  const selfHead = (target) => {
+    if (!avatar.root?.visible) return null;
+    if (avatar.overhead) return avatar.overhead(target);
+    avatar.root.getWorldPosition(target);
+    target.y += avatar.height;
+    return target;
+  };
+  const setRemoteName = (id, name) => chat.setName?.(id, name, remoteHead(id));
+  const setSelfName = () => chat.setName?.('self', myName(), selfHead);
   // 表示名とチャットの中継は chat プラグインの createChatRelay が扱う
   const relay = createChatRelay({
     room: {
@@ -246,20 +261,25 @@ export function createMultiplayer({
     },
     myName,
     events: {
-      name: () => hooks.emit('multiplayer:names'),
+      name: (id, name) => {
+        if (remotes.has(id)) setRemoteName(id, name);
+        hooks.emit('multiplayer:names');
+      },
       chat: (sender, chat) => {
         // プラグインはフック chat:receive で発言を書き換えられる。null を返すと表示しない
         const shown = hooks.applyFilters('chat:receive', { name: memberLabel(sender), text: chat.text }, sender);
         if (!shown) return;
         appendChat(shown.name, shown.text);
-        showChatBubble(sender, shown.text, remoteHead(sender));
+        if (remotes.has(sender)) showChatBubble(sender, shown.text, remoteHead(sender));
       }
     }
   });
   const sendProfile = () => relay.sendProfile();
+  setSelfName();
   nameInput.addEventListener('change', () => {
     saveName(localStorage, nameInput.value, NAME_STORAGE_KEY);
     nameInput.value = myName() || '';
+    setSelfName();
     sendProfile();
   });
   // チャットの入力欄で送信された発言（フック chat:send）を送る
@@ -342,13 +362,13 @@ export function createMultiplayer({
   function remove(id) {
     removeChatBubble(id);
     avatars.release(id);
-    relay.forget(id);
     const r = remotes.get(id);
+    remotes.delete(id);
+    relay.forget(id);
     if (!r) return;
     scene.remove(r.mesh);
     r.mesh.geometry.dispose();
     r.mesh.material.dispose();
-    remotes.delete(id);
   }
   const SESSION_STATUS = {
     preparing: () => t('multiplayer.status.preparing'),
@@ -422,6 +442,7 @@ export function createMultiplayer({
       scene.add(mesh);
       r = { mesh, target: new THREE.Vector3(), yaw: 0, footsteps: {} };
       remotes.set(id, r);
+      setRemoteName(id, relay.nameOf(id));
     }
     r.target.set(p[0], p[1] + 0.72, p[2]);
     r.action = cleanAction(action, { isSharedEmote });
@@ -714,6 +735,7 @@ export function createMultiplayer({
   // プラグインを外すときに、部屋を離れて画面の部品を片付ける
   function dispose() {
     session.leave();
+    removeChatBubble('self');
     clearInterval(backgroundTimer);
     document.removeEventListener('visibilitychange', onVisibilityChange);
     if (panel.open) {

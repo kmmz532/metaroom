@@ -2,5 +2,6 @@
   "chat.label": "チャット",
   "chat.input": "チャットのメッセージ",
   "chat.placeholder": "メッセージを入力して Enter（Esc で閉じる）",
-  "chat.button": "チャット"
+  "chat.button": "チャット",
+  "chat.showNames": "アバターの表示名を出す"
 }

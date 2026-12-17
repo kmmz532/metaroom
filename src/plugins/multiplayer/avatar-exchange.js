@@ -21,6 +21,7 @@ import {
 import { acknowledge, CHUNK_SIZE, createChunkReceiver, sendChunks } from '@metaroom/p2p/chunk-transfer.js';
 import { readCustomValue } from '../../avatar/avatar-customize.js';
 import { setAvatarBounds } from '../../avatar/avatar-lod.js';
+import { createOverheadAnchor } from '../../avatar/overhead-anchor.js';
 import {
   matchSharePreference,
   readSharePreference,
@@ -461,6 +462,7 @@ export function createAvatarExchange({
       return;
     }
     prepareRemoteAvatar(ref, { createController });
+    ref.overhead = createOverheadAnchor(ref.root, ref.rig, ref.height);
     setAvatarBounds(ref);
     refs.get(id)?.release();
     refs.set(id, ref);
