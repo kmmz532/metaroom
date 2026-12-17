@@ -16,8 +16,8 @@ npm run sample:build  # dist-sample/ に書き出す
 
 | ファイル | 名前 |
 | --- | --- |
-| `pixel.vrm` | ピクセル |
-| `voxel.vrm` | ボクセル |
+| `pixel.vrm` | 紬 |
+| `voxel.vrm` | 凪 |
 | `kernel.vrm` | カーネル |
 | `shell.vrm` | シェル |
 

@@ -234,7 +234,8 @@ body.night-hotel-active:has(> dialog[open]) .night-hotel-guide{visibility:hidden
 .night-hotel-result-actions{display:grid;gap:8px;margin-top:4px;}
 .night-hotel-result-actions .btn{min-height:44px;white-space:normal;}
 
-/* Notices share the top edge with the room plaque and the menu button on phones. */
+/* Notices share the top edge with the room plaque, and with the menu button on phones. */
+body.night-hotel-active #toast-box{margin-inline:auto;}
 body.touch-ui.night-hotel-active #toast-box{margin:84px auto 0;}
 @media(orientation:landscape) and (max-height:500px){
  body.touch-ui.night-hotel-active #toast-box{max-width:calc(100% - 260px);margin-top:12px;}

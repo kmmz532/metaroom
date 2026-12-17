@@ -431,6 +431,18 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const roomProgress=at=>{const room=roomAt(at);return room?progressZ(room.layout,at):null;};
       const spawnYaw=room=>Math.PI+(room.layout.quarter??0)*Math.PI/2;
       hooks.filter('area:visible', (visible, id) => visible || (id === HOTEL_AREA && inHotel()));
+      // Start a little further in than the threshold, as far as the aisle is clear,
+      // so the camera has room between the avatar and the closed door.
+      function startSpot(room) {
+        const yaw = spawnYaw(room), margin = 0.3;
+        let spot = room.spawn;
+        for (let step = 0.1; step <= 0.91; step += 0.1) {
+          const at = { x: room.spawn.x + Math.sin(yaw) * step, z: room.spawn.z + Math.cos(yaw) * step };
+          if (room.colliders.some((b) => at.x > b.minX - margin && at.x < b.maxX + margin && at.z > b.minZ - margin && at.z < b.maxZ + margin)) break;
+          spot = at;
+        }
+        return spot;
+      }
       function beginView() {
         if (savedView) return;
         savedView = true;
@@ -550,7 +562,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             const target = localToWorld(room.layout, { x: room.layout.entryX, z: room.layout.depth / 2 - 2.1 });
             travel = { kind: 'arrive', door: room.rear, target, finish: () => playAt('door-close', room.entrance, 0.65), phase: 'walk', time: 0 };
             if (room.number === oldest(s)) room.rear.pivot.rotation.y = Math.PI / 2;
-          } else {travel=null;position(room.spawn,spawnYaw(room));}
+          } else {travel=null;position(startSpot(room),spawnYaw(room));}
           lastPhase = '';
           lastMasks = new Map();
           lastSideMasks = new Map();
