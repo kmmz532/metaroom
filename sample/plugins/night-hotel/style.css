@@ -146,11 +146,7 @@ body.touch-ui.night-hotel-active .night-hotel-touch{display:contents;}
 .night-hotel-touch-button[aria-pressed='true']{background:#574323;border-color:#e3c690;}
 .night-hotel-touch-button:active,.night-hotel-touch-menu:active{background:#6a5030;}
 body.touch-ui.night-hotel-active #action-buttons{top:auto;left:auto;right:var(--hotel-safe-right);bottom:calc(var(--hotel-control-bottom) + 72px);transform:none;align-items:flex-end;max-width:min(52vw,260px);}
-body.touch-ui.night-hotel-active #action-buttons button:not(.hidden){
- background:#211c17f2;color:#f1e6d0;border:1px solid #b49a6d;border-radius:3px;
- min-height:48px;padding:8px 12px;font-size:13px;text-shadow:none;white-space:normal;flex-wrap:wrap;justify-content:center;
-}
-body.touch-ui.night-hotel-active #action-buttons :is(.key-cap,.mouse-right-icon){display:none;}
+
 body.touch-ui.night-hotel-active.radial-open :is(.night-hotel-touch-actions,.night-hotel-inventory,#action-buttons,#joystick-base),
 body.touch-ui.night-hotel-active:has(> dialog[open]) :is(.night-hotel-touch,.night-hotel-inventory,#action-buttons){visibility:hidden;}
 @media(orientation:landscape) and (max-height:500px){
@@ -167,20 +163,9 @@ body.touch-ui.night-hotel-active:has(> dialog[open]) :is(.night-hotel-touch,.nig
 }
 @media(prefers-reduced-motion:reduce){.night-hotel-touch-button,.night-hotel-touch-menu{transition:none;}}
 
-/* Shared game presentation: an aged brass frame, not the core blue web UI.
-   Use solid backing on text so the world lighting cannot erase the label. */
-body.night-hotel-active #action-buttons button:not(.hidden){
- background:#191510f5;color:#f1e6d0;border:1px solid #a88b5d;border-radius:2px;
- box-shadow:inset 0 0 0 2px #191510,inset 0 0 0 3px #62513b;
- padding:6px 12px;font-weight:600;text-shadow:none;
-}
-body.night-hotel-active #action-buttons button:not(.hidden):focus-visible,
+/* Core interaction prompts retain their original presentation. */
 .night-hotel-touch-menu:focus-visible,.night-hotel-touch-button:focus-visible,
 .night-hotel-controls button:focus-visible{outline:2px solid #fff0d2;outline-offset:2px;}
-body.night-hotel-active #action-buttons .key-cap{
- color:#f3e4c6;background:#3b3021;border:1px solid #b49a6d;border-radius:2px;box-shadow:none;
-}
-body.touch-ui.night-hotel-active #action-buttons button:not(.hidden){min-height:48px;padding:8px 12px;}
 .night-hotel-touch-menu{box-shadow:inset 0 0 0 2px #211c17,inset 0 0 0 3px #62513b;}
 .night-hotel-touch-button[aria-pressed='true']{outline:2px solid #e3c690;outline-offset:-4px;}
 body.touch-ui.night-hotel-active .night-hotel-controls button{min-height:44px;}
