@@ -15,3 +15,5 @@ The Metropolitan Museum of Art Open Access (CC0): Vincent van Gogh, *Wheat Field
 Touch controls use Delapouite's jump-across, half-body-crawling, hamburger-menu and body-height icons (CC BY 3.0, Game-icons.net). Background removed and tinted using CSS masks.
 
 Additional CC0 Retro Textures Fantasy and Pattern Pack assets (stone floor, worn boards, stripes, zigzag) are recorded in textures-icons.json. Service halls use bare stone, bedroom/library use restrained alternate patterns, and furniture uses its own procedural grain. Rugs are segmented around structural walls.
+
+Chase obstacles now use the existing CC0 closed/open bookcase assets fitted to their collision footprint, with paneled geometry as a loading fallback. Book props remain within the obstacle footprint.

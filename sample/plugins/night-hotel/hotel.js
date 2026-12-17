@@ -515,10 +515,36 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     }
     for(const obstacle of chaseLayout(number)){
       const {x:cx,z:cz,w,d,h}=obstacle;
-      furniture(cx,cz,w,d,h,palette.wood);
-      box(group,palette.trim,cx,h+.025,cz,w+.03,.05,d+.02);
-      for(let j=0;j<3;j++)box(group,palette.paper,cx+(j-1)*w*.24,h+.065,cz,.24,.06,.24);
-      // Broken timber and an arrow on the open side; no collision on debris.
+      // The silhouette matches the collision footprint. Low obstacles are
+      // overturned cabinets; taller ones are shelves and closed cupboards.
+      const debris=new THREE.Group();debris.position.set(cx,0,cz);group.add(debris);
+      const fallback=new THREE.Group();debris.add(fallback);
+      const low=h<.5,open=(number+Math.round(cz*10))%2===0;
+      const border=Math.min(.09,h*.18,d*.15);
+      box(fallback,palette.wood,0,border/2,0,w,border,d);
+      box(fallback,palette.wood,0,h-border/2,0,w,border,d);
+      for(const s of [-1,1])box(fallback,palette.trim,s*(w-border)/2,h/2,0,border,h-2*border,d);
+      box(fallback,palette.wood,0,h/2,-(d-border)/2,w-2*border,h-2*border,border);
+      if(open&&!low){
+        for(const y of [h/3,2*h/3])box(fallback,palette.wood,0,y,0,w-2*border,border,d);
+        box(fallback,palette.trim,0,h/2,0,border,h-2*border,d);
+      }else{
+        for(const s of [-1,1]){
+          box(fallback,palette.wood,s*w*.23,h/2,(d-border)/2,w*.44,h-2*border,border);
+          box(fallback,palette.gold,s*.08,h/2,d/2-.005,.035,.07,.025);
+        }
+      }
+      // CC0 furniture assets are fitted to the actual blocker, not added
+      // over the fallback. Loading failures leave a coherent visual.
+      mountArt(debris,open&&!low?'shelf':'cabinet',{x:0,y:0,z:0,w,h,d,yaw:0},fallback);
+      colliders.push({...solid(cx,cz,w,d),...(h<1.45?{topY:h}:{})});
+      // Place book models on the obstacle only, never across the safe lane.
+      if(!low){
+        const bookFallback=new THREE.Group();debris.add(bookFallback);
+        box(bookFallback,palette.red,-w*.18,h+.025,0,.22,.05,.18);
+        mountArt(debris,'books',{x:-w*.18,y:h,z:0,w:.25,h:.09,d:.20,yaw:Math.PI/2},bookFallback);
+      }
+      // Guidance stays on the open side of the obstacle.
       for(const lane of chaseLanes(obstacle)){
         for(const side of [-1,1]){
           const arrow=box(group,guidance,lane+side*.17,.024,cz+.65,.045,.025,.46);
