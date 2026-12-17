@@ -12,11 +12,14 @@ import { loadPref, savePref } from 'metaroom/prefs.js';
 import { createBody } from './body.js';
 import { createBrain } from './brain.js';
 import { deleteModel } from './model.js';
-import { addressed, packState, readState, SEND_SECONDS, STALE_SECONDS } from './net.js';
+import { addressed, cleanCompanionName, packState, readState, SEND_SECONDS, STALE_SECONDS } from './net.js';
 import { cleanReply, readOrder } from './orders.js';
 import { availableTools, toolPrompt, parseAgentOutput } from './agent-tools.js';
 import { createTricks, EMOTES, readTrick } from './tricks.js';
 import { createActionPlan } from './action-plan.js';
+import { openCustomizeDialog } from 'metaroom/plugins/avatar-customize/dialog.js';
+import { readCustomValue } from 'metaroom/avatar/avatar-customize.js';
+import { findPath } from './path.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 
@@ -37,7 +40,7 @@ const moodOfReply = (text) =>
 const BOX = 'legacy';
 const CUSTOM = 'custom';
 
-export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-companion:' } = {}) {
+export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = 'sample:ai-companion:' } = {}) {
   return {
     id: ID,
     requires: ['chat', 'multiplayer'],
@@ -56,6 +59,10 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       let talk = loadPref(pref('talk'), false);
       let face = loadPref(pref('face'), true);
       let auto = loadPref(pref('auto'), false);
+      let companionName=cleanCompanionName(loadPref(pref('name'),''));
+      const displayName=()=>companionName||t('aiCompanion.name');
+      const customValues=()=>loadPref(pref('customization'),{},v=>v&&typeof v==='object'&&!Array.isArray(v));
+      let receivedProfile=null;
       // 一覧にない値（外した標準アバターなど）は、最初のアバターにする
       const choices = { ...Object.fromEntries(avatars.map((a) => [a.id, a.name ?? a.id])), [BOX]: t('aiCompanion.avatar.box') };
       let choice = loadPref(pref('avatar'), avatars[0]?.id ?? BOX, (id) => id === CUSTOM || id in choices);
@@ -85,7 +92,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         if (crowded()) hooks.emit('multiplayer:send', `${ID}:${kind}`, data);
       };
       const show = (text, shown) => {
-        chat.overlay.show({ name: t('aiCompanion.name'), text, kind: 'chat' });
+        chat.overlay.show({ name: shown===guest?.body?(guest.name||t('aiCompanion.name')):displayName(), text, kind: 'chat' });
         if (shown?.isVisible()) chat.bubbles.show(ID, text, shown.overhead);
       };
       const say = (text, nextMood) => {
@@ -118,12 +125,27 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
             savePref(pref('avatar'), choice);
             model = choice;
           }
-          await target.setAvatar(model === BOX ? null : model);
+          await target.setAvatar(model === BOX ? null : model,customValues()[choice]??null);
         } catch (error) {
           console.error('AI companion avatar failed', error);
           showToast(t('aiCompanion.avatar.failed'));
           if (body === target && !target.isVisible()) await target.setAvatar(null);
         }
+      }
+      function setName(value){
+        companionName=cleanCompanionName(value);savePref(pref('name'),companionName);
+        if(body&&leads())chat.bubbles.setName(ID,displayName(),body.overhead);
+      }
+      function customizeAvatar(){
+        const target=body,original=target?.customization,id=choice;
+        if(!original||!leads())return;
+        const avatar={name:displayName(),get customization(){return body===target&&choice===id&&target.customization===original?editor:null;}};
+        const editor={definition:original.definition,get value(){return original.value;},set(value){
+          if(avatar.customization!==editor)return;
+          original.set(value);savePref(pref('customization'),{...customValues(),[id]:original.value});
+        }};
+        context.dialog.closeDialog();
+        if(openCustomizeDialog({dialog:context.dialog,t,avatar}))context.dialog.onDialogClose(()=>context.app.settings.open());
       }
       function setAvatar(id) {
         choice = id;
@@ -166,7 +188,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         order = 'follow';
         history = [];
         body = makeBody();
-        chat.bubbles.setName(ID, t('aiCompanion.name'), body.overhead);
+        chat.bubbles.setName(ID, displayName(), body.overhead);
         void showAvatar();
         if (talk) brain.start();
       }
@@ -208,12 +230,13 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       }
 
       context.settings.addSection({
-        id: 'experimental',
+        id: 'ai-companion',
         order: 90,
-        icon: 'flask',
+        icon: 'robot',
         label: t('aiCompanion.settings.section'),
         items: () => [
           { type: 'toggle', label: t('aiCompanion.settings.enabled'), note: t('aiCompanion.settings.enabledNote'), value: () => enabled, set: setEnabled },
+          {type:'text',label:t('aiCompanion.settings.name'),value:()=>companionName,placeholder:t('aiCompanion.name'),maxLength:24,set:setName},
           {
             type: 'select',
             label: t('aiCompanion.settings.avatar'),
@@ -222,6 +245,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
             set: setAvatar
           },
           { type: 'button', label: t('aiCompanion.settings.file'), button: t('aiCompanion.settings.choose'), run: () => picker.click() },
+          {type:'button',label:t('aiCompanion.settings.customize'),button:t('avatarCustomize.menu'),disabled:()=>!body?.customization||!leads(),run:customizeAvatar},
           {
             type: 'toggle',
             label: t('aiCompanion.settings.auto'),
@@ -265,6 +289,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       const tricks = createTricks({ durationOf: (id) => player.resolveEmote(id)?.duration ?? 0 });
       function give(next) {
         tricks.cancel();
+        if(next!=='wait')body?.stand();
         order = next;
         say(t(`aiCompanion.order.${next}.reply`));
       }
@@ -300,7 +325,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       function doTrick(trick,sender){
         const playing=currentGame(),gesture=EMOTES.includes(trick.id);
         if(playing&&!(gesture&&playing.calm?.()))return false;
-        tricks.cancel();trickFailed=false;
+        tricks.cancel();trickFailed=false;body?.stand();
         if(!tricks.start(trick))return false;
         leader=sender;
         say(t(`aiCompanion.trick.${gesture?'emote':trick.id}`),'joy');
@@ -323,8 +348,32 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         available:()=>present()&&(!currentGame()||currentGame()?.calm?.()),
         execute:({name},{sender})=>doTrick({id:name,count:1},sender)?{poll:()=>tricks.busy()?'running':'done',cancel:()=>tricks.cancel()}:false
       });
+      function occupied(seat){
+        const close=p=>Math.hypot(p.x-seat.x,p.z-seat.wz)<.45;
+        return Boolean(player.sitState.active&&close(player.group.position)||mp.isSeatOccupied(seat));
+      }
+      const chairCandidates=()=>seats().filter(s=>!occupied(s));
+      function startSit(sender){
+        if(currentGame()||!body?.isVisible())return false;
+        const at=body.record.position,world={boxes:player.areas.colliders(),bounds:player.areas.bounds()};
+        const candidates=chairCandidates().sort((a,b)=>Math.hypot(a.x-at.x,a.wz-at.z)-Math.hypot(b.x-at.x,b.wz-at.z));
+        const seat=candidates.find(s=>{
+          const yaw=s.approachYaw??s.faceYaw,front={x:s.x+Math.sin(yaw)*.42,z:s.wz+Math.cos(yaw)*.42};
+          return findPath(at,front,{...world,done:p=>Math.hypot(p.x-front.x,p.z-front.z)<.18})!==null;
+        });
+        if(!seat||!body.sit(seat))return false;
+        tricks.cancel();leader=sender;order='wait';say(t('aiCompanion.trick.sit'));
+        return {poll:()=>occupied(seat)?'failed':body?.seatStatus()??'failed',cancel:()=>body?.stand()};
+      }
+      context.register('ai-action','sit',{description:'Find a nearby available chair, walk to it and sit / 近くの空いている椅子に座る',available:()=>present()&&!currentGame()&&chairCandidates().length>0,execute:(_args,{sender})=>startSit(sender)});
+      context.register('ai-action','stand',{description:'Stand up from a chair / 椅子から立つ',available:()=>present()&&!currentGame(),execute:()=>{body.stand();return {poll:()=>body.record.seated<=0.01?'done':'running'};}});
+      hooks.filter('player:seat-occupied',(value,seat)=>value||Boolean((leads()?body:guest?.body)?.isVisible()&&((leads()?body:guest?.body)?.record.seated??0)>.3&&Math.hypot((leads()?body:guest.body).record.position.x-seat.x,(leads()?body:guest.body).record.position.z-seat.wz)<.45));
       function fallback(text,sender){
         const playing=currentGame(),calm=playing?.calm?.()??true;
+        if(!playing&&/(椅子|いす|イス|chair|seat).{0,12}(座|すわ|sit)|\bsit down\b/i.test(text)&&!/ないで|なくて|don't|do not/i.test(text)){
+          const offered=availableTools(actions);if(!plan.start([{tool:'sit',args:{}}],offered,{sender,valid:()=>present()&&!currentGame()}))say(t('aiCompanion.say.cannotAct'));return true;
+        }
+        if(!playing&&/立って|立ち上がって|\bstand up\b/i.test(text)&&!/ないで|なくて|don't|do not/i.test(text)){body.stand();return true;}
         const trick=readTrick(text);
         if(trick){if(!doTrick(trick,sender))say(t('aiCompanion.trick.later'));return true;}
         const next=readOrder(text,{calm});
@@ -342,14 +391,14 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
             const facts=(playing?.situation()??[['aiCompanion.prompt.lobby']]).map(([key,values])=>t(key,values));
             const offered=availableTools(actions);
             const raw=await brain.reply([
-              {role:'system',content:`${t('aiCompanion.prompt.system')}\n${t('aiCompanion.prompt.now')}${facts.join('')}\n${toolPrompt(offered)}`},
+              {role:'system',content:`${t('aiCompanion.prompt.system')}\nYour name: ${JSON.stringify(displayName())}\n${t('aiCompanion.prompt.now')}${facts.join('')}\n${toolPrompt(offered)}`},
               ...history.slice(-HISTORY),
               {role:'user',content:text}
             ],{structured:true});
             if(version!==requestVersion||!present()||!talk||here!==player.areas.currentId()||playing!==currentGame()||sender&&!people().some(p=>p.id===sender))continue;
             const call=parseAgentOutput(raw);
             if(call?.tool||call?.steps){
-              const accepted=plan.start(call.steps??[call],offered,{sender,valid:()=>version===requestVersion&&present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!playing||playing.calm?.())&&(!sender||people().some(p=>p.id===sender))});
+              const accepted=plan.start(call.steps??[call],offered,{sender,valid:()=>version===requestVersion&&present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!playing||!playing.progress?.(ID)?.danger)&&(!sender||people().some(p=>p.id===sender))});
               if(!accepted)say(t('aiCompanion.say.cannotAct'));
               history.push({role:'user',content:text},{role:'assistant',content:accepted?JSON.stringify(call):JSON.stringify({reply:t('aiCompanion.say.cannotAct')})});
             }else if(call?.reply){
@@ -374,7 +423,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       });
       function hear(said,sender){
         if(!present())return;
-        const text=addressed(said,crowded())?.trim();
+        const text=addressed(said,crowded(),companionName)?.trim();
         if(!text)return;
         cancelAgent();
         // Emergency orders must not wait for a language model.
@@ -390,7 +439,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       }
       const icons = { follow: 'person-walking', wait: 'hand', search: 'magnifying-glass', open: 'door-open', hide: 'eye-slash' };
       context.menu.add('root', () => ({
-        label: t('aiCompanion.name'),
+        label: displayName(),
         icon: 'robot',
         order: 65,
         visible: present,
@@ -420,16 +469,18 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
             body.hide();
             showToast(t('aiCompanion.guest'));
           }
-          game = null;
+          cancelAgent();game = null;
           return;
         }
         game = currentGame();
         if (game?.paused()) return;
-        plan.tick(dt);
         const { areas } = player;
         const here = areas.currentId() ?? null;
         const moved = here !== area;
         area = here;
+        if(moved){cancelAgent();body.stand();}
+        else plan.tick(dt);
+        if(body.seat&&occupied(body.seat))body.stand();
         const near = people();
         let intent;
         if (game) {
@@ -454,7 +505,6 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
           const { x, z } = body.record.position;
           if (shown && Math.hypot(position.x - x, position.z - z) < 8 && (game?.calm?.() ?? true)) tricks.notice(shown);
         }
-        if(moved)cancelAgent();
         if (moved || (game && tricks.active())) tricks.cancel();
         const world = game?.world() ?? { boxes: () => areas.colliders(), bounds: areas.bounds() };
         const { patch, say: done } = tricks.update(dt, body.record.position, near[0].position, world);
@@ -476,7 +526,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         if (sendClock >= SEND_SECONDS) {
           sendClock %= SEND_SECONDS;
           // 読み込んだ VRM はほかの参加者が持っていないため、標準のアバターで表示してもらう
-          if (body.isVisible()) send('state', packState(body.record, { avatar: choice === CUSTOM ? '' : choice, ...body.motion() }));
+          if (body.isVisible()) send('state', packState(body.record, { avatar: choice === CUSTOM ? '' : choice, name:companionName, ...body.motion() }));
           else if (sentVisible) send('state', null);
           sentVisible = body.isVisible();
         }
@@ -489,7 +539,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         guest.body.dispose();
         guest = null;
         chat.bubbles.remove(ID);
-        if (body) chat.bubbles.setName(ID, t('aiCompanion.name'), body.overhead);
+        if (body) chat.bubbles.setName(ID, displayName(), body.overhead);
       }
       hooks.on('multiplayer:event', (name, data, { id }) => {
         if (leads() || id !== mp.hostId() || !name.startsWith(`${ID}:`)) return;
@@ -503,20 +553,28 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         if (!net) return dropGuest();
         if (!guest) {
           guest = { body: makeBody() };
-          chat.bubbles.setName(ID, t('aiCompanion.name'), guest.body.overhead);
+          chat.bubbles.setName(ID, net.name||t('aiCompanion.name'), guest.body.overhead);
         }
+        if(guest.name!==net.name){guest.name=net.name;chat.bubbles.setName(ID,net.name||t('aiCompanion.name'),guest.body.overhead);}
         Object.assign(guest, { net, age: 0, action: hooks.applyFilters('multiplayer:receive-action', net.action, net.raw, id) });
         const model = net.avatar === BOX ? null : (avatars.find((a) => a.id === net.avatar) ?? avatars[0])?.id ?? null;
         if (guest.avatar !== model) {
           guest.avatar = model;
           const { body: target } = guest;
-          target.setAvatar(model).catch((error) => {
+          target.setAvatar(model,receivedProfile?.avatar===model?receivedProfile.value:null).then(()=>{if(guest?.body===target&&guest.avatar===model&&receivedProfile?.avatar===model)target.customization?.set(receivedProfile.value);}).catch((error) => {
             console.error('AI companion avatar failed', error);
             return target.setAvatar(null);
           });
         }
       });
-      hooks.on('multiplayer:leave', dropGuest);
+      context.shared.define('ai-companion:appearance',{
+        read:()=>leads()?{avatar:choice===CUSTOM||choice===BOX?null:choice,value:choice===CUSTOM?null:readCustomValue(customValues()[choice])}:receivedProfile,
+        validate:()=>false,
+        accept:v=>v===null||Boolean(v&&typeof v==='object'&&(v.avatar===null||avatars.some(a=>a.id===v.avatar))&&(v.value===null||readCustomValue(v.value))),
+        equal:(a,b)=>JSON.stringify(a)===JSON.stringify(b),
+        apply:v=>{receivedProfile=v;if(guest&&guest.avatar===v?.avatar)guest.body.customization?.set(v.value);}
+      });
+      hooks.on('multiplayer:leave',()=>{dropGuest();receivedProfile=null;});
       function updateGuest(dt) {
         if (!guest) return;
         guest.age += dt;
