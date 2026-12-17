@@ -4,6 +4,8 @@ import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawe
 
 function advance(run) {
   const s = run.state;
+  if(s.phase==='chase-intro')run.tick(3,{chaseReady:true});
+  if(s.phase==='chase'){run.tick(1,{chaseExit:true});return;}
   const plan = planRoom(s.seed, s.room);
   if (plan.keyPlace === 'drawer') {
     assert.equal(run.act('host', 'key'), false);
@@ -77,7 +79,7 @@ test('party cap, invalid actions, disconnect and snapshot validation', () => {
   assert.equal(run.join('d'), true);
   assert.equal(validSnapshot(run.snapshot()), true);
   assert.equal(validSnapshot({ ...run.snapshot(), room: 100 }), false);
-  assert.ok(JSON.stringify({seq: 1000, s: {...run.snapshot(), party: Array.from({length: 4}, (_, i) => [String(i).repeat(64), false, 'FPPPL'])}}).length <= 704);
+  assert.ok(JSON.stringify({seq: 1000, s: {...run.snapshot(), party: Array.from({length: 4}, (_, i) => [String(i).repeat(64), false, 'FPPPL'])}}).length <= 896);
 });
 
 test('open doors and searched drawers persist across rooms', () => {
@@ -119,7 +121,7 @@ test('drawers can be closed, reopened and toggled in previous rooms', () => {
 });
 
 test('checkpoints, simple opening rooms, maze and bed hiding', () => {
-  assert.equal(ROOM_COUNT, 30);
+  assert.equal(ROOM_COUNT, 50);
   for (let n = 1; n <= 3; n++) {
     assert.equal(planRoom(42, n).threat, null);
     assert.equal(planRoom(42, n).keyDrawer, -1);
@@ -285,14 +287,14 @@ test('run statistics freeze on completion and fit the network envelope', () => {
  const s=run.snapshot();assert.equal(s.phase,'complete');assert.ok(s.stats[1]>0&&s.stats[3]>0);assert.equal(s.stats[5],2);
  run.tick(100);assert.deepEqual(run.snapshot(),s);
  assert.equal(validSnapshot(s),true);
- assert.ok(JSON.stringify({seq:100000,s:{...s,party:Array.from({length:4},(_,i)=>[String(i).repeat(64),false]),stats:[604800000,30,3,30,30,4]}}).length<=704);
+ assert.ok(JSON.stringify({seq:100000,s:{...s,party:Array.from({length:4},(_,i)=>[String(i).repeat(64),false]),stats:[604800000,30,3,30,30,4]}}).length<=896);
 });
 test('results persist and compare only equal start and mode',async()=>{
  const {createResult,storeResult,loadResults,bestResult,formatDuration}=await import('../sample/plugins/night-hotel/results.js');
  const storage={v:null,getItem(){return this.v},setItem(k,v){this.v=v}};
  const s={phase:'complete',seed:42,start:1,attempt:0,stats:[123456,10,2,5,1,1]};
  const a=createResult(s,'a',1),b=createResult({...s,start:11},'b',2),c=createResult({...s,stats:[1000,10,2,5,1,2]},'c',3);
- assert.equal(a.score,3000+750+600+777);
+ assert.equal(a.score,5000+750+600+1377);
  assert.equal(storeResult(storage,a),true);storeResult(storage,a);storeResult(storage,b);storeResult(storage,c);
  assert.equal(loadResults(storage).length,3);assert.equal(bestResult(loadResults(storage),a).id,'a');assert.equal(formatDuration(123456),'02:03.4');
 });
@@ -433,4 +435,21 @@ test('slow continuous movement cannot accumulate stillness at high frame rates',
    previous={...position,still,anchor:still>0?previous.anchor:position};
    assert.ok(still<.65);
  }
+});
+
+import {hasRoomBit,setRoomBit,chasePosition} from '../sample/plugins/night-hotel/game.js';
+test('50-room state preserves bits above 32 and chase advances to new checkpoint',()=>{
+ let mask=setRoomBit(0,50);mask=setRoomBit(mask,32);assert.equal(hasRoomBit(mask,50),true);assert.equal(hasRoomBit(mask,32),true);assert.equal(hasRoomBit(setRoomBit(mask,32,false),50),true);
+ const run=createRun(42,'host',21);run.join('guest');
+ while(run.state.room<30)advance(run);
+ assert.equal(run.state.phase,'chase-intro');run.tick(3,{chaseReady:true});assert.equal(run.state.phase,'chase');
+ for(let n=30;n<=34;n++){assert.equal(run.state.room,n);run.tick(1,{chaseExit:true});}
+ assert.equal(run.state.room,35);assert.equal(run.state.phase,'safe');assert.equal(checkpoint(39),35);
+ assert.equal(validSnapshot(run.snapshot()),true);
+});
+test('chase fails if pursuer catches a player and cannot be skipped with the door action',()=>{
+ const run=createRun(42,'host',21);run.join('guest');while(run.state.room<30)advance(run);
+ run.tick(3,{chaseReady:true});assert.equal(run.act('host','door'),false);
+ const pos=roomPositions(42);assert.ok(chasePosition(pos,2)<chasePosition(pos,1));
+ run.tick(1,{chaseCaught:()=>true});assert.equal(run.state.phase,'failed');
 });

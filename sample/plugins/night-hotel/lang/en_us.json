@@ -12,7 +12,7 @@
   "hotel.wait": "Something is still nearby…",
   "hotel.locked": "The door needs a key.",
   "hotel.failed": "Someone was caught by the presence. Try again.",
-  "hotel.complete": "Escaped. Return to the lobby through door 030.",
+  "hotel.complete": "Escaped. Return to the lobby through door 050.",
   "hotel.warning": "The lights are flickering. Find a hiding place!",
   "hotel.passing": "Something is passing…",
   "hotel.hidden": "Holding your breath…",
@@ -102,5 +102,7 @@
   "hotel.restorePower": "Restore power",
   "hotel.hushPresence": "Faint footsteps are approaching…",
   "hotel.hushWarning": "It senses movement. Hide or stand perfectly still.",
-  "hotel.hushPassing": "Stay still until the footsteps pass."
+  "hotel.hushPassing": "Stay still until the footsteps pass.",
+  "hotel.chaseIntro": "Something is behind you… Get ready to run.",
+  "hotel.chaseRun": "RUN! Dodge the obstacles and reach the next door."
 }

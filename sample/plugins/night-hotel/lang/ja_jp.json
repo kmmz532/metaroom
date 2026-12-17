@@ -12,7 +12,7 @@
   "hotel.wait": "まだ気配がする…",
   "hotel.locked": "鍵が必要だ。",
   "hotel.failed": "仲間の誰かが怪異に見つかった。もう一度挑戦しよう。",
-  "hotel.complete": "脱出成功。030の扉からロビーへ戻ろう。",
+  "hotel.complete": "脱出成功。050の扉からロビーへ戻ろう。",
   "hotel.warning": "照明が揺れている。隠れ場所を探せ！",
   "hotel.passing": "何かが通過している…",
   "hotel.hidden": "息を潜めている…",
@@ -102,5 +102,7 @@
   "hotel.restorePower": "照明を復旧する",
   "hotel.hushPresence": "微かな足音が近づいてくる……。",
   "hotel.hushWarning": "動くと気付かれる。隠れるか、じっとしていよう。",
-  "hotel.hushPassing": "足音が通り過ぎるまで、動かないように。"
+  "hotel.hushPassing": "足音が通り過ぎるまで、動かないように。",
+  "hotel.chaseIntro": "背後に何かいる……走る準備をしろ。",
+  "hotel.chaseRun": "走れ！ 障害物を避けて次の扉へ。"
 }

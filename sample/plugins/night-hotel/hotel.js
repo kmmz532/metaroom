@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { doorNumber, roomId, sideSlots } from './game.js';
+import { doorNumber, roomId, sideSlots, CHASE_START } from './game.js';
 import { batchRoom } from './render.js';
 import { lockpickModel, lighterModel } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
@@ -320,7 +320,21 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     moving.push({ node: desk, kind: 'desk', x: cx, z: cz });
   }
   let bedCollider = null;
-  if (plan.layout === 'bedroom') {
+  if(plan.layout==='chase'){
+    // Wide, alternating openings with optional low jump shortcuts. No mandatory
+    // crawling, so both keyboard and touch players can complete the route.
+    const lane=(number-CHASE_START)%2?1:-1;
+    for(const [cz,side] of [[2.0,lane],[-2.0,-lane]]){
+      const cx=side*1.72;
+      furniture(cx,cz,2.85,.55,1.36,palette.wood);
+      box(group,palette.trim,cx,1.39,cz,2.92,.10,.62);
+      for(let j=0;j<3;j++)box(group,palette.paper,cx-.85+j*.78,1.47,cz,.32,.08,.36);
+      // A low obstacle leaves an equally viable wide walking route.
+      furniture(-side*1.88,cz-.9,.68,.40,.30,palette.trim);
+      box(group,palette.glass,-side*1.38,.035,cz,.12,.055,1.1);
+    }
+    for(const dz of [-4.8,0,4.8])box(group,palette.glass,0,.022,dz,.12,.035,.68);
+  } else if (plan.layout === 'bedroom') {
     bedCollider = { ...solid(-2.1, -2.1, 1.55, 2.1), pronePass: true, topY: 0.94 };
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91]) colliders.push(solid(-2.1 + dx, -2.1 + dz, 0.12, 0.12));
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91])
@@ -638,8 +652,8 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   creature.userData.setKind=kind=>{
     if(creatureKind===kind)return;
     creatureKind=kind;
-    eye.color.setHex(kind==='echo'?0x9cdbff:kind==='hush'?0xc4ef9b:0xff8862);
-    creature.scale.set(...(kind==='echo'?[.7,1.45,.8]:kind==='hush'?[1.12,.82,1.25]:[1,1,1]));
+    eye.color.setHex(kind==='echo'?0x9cdbff:kind==='hush'?0xc4ef9b:kind==='chase'?0xffdfaa:0xff8862);
+    creature.scale.set(...(kind==='echo'?[.7,1.45,.8]:kind==='hush'?[1.12,.82,1.25]:kind==='chase'?[1.15,1.75,1.12]:[1,1,1]));
     halo.material.color.setHex(kind==='hush'?0x293829:0x271b24);
   };
   creature.userData.setKind(plan.threat??'rush');

@@ -23,6 +23,18 @@ function wav(seconds, sample) {
   return URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
 }
 const sine = (hz, t) => Math.sin(2 * Math.PI * hz * t);
+// Original 144 BPM eight-bar loop, generated locally. No borrowed melody or sample.
+function chaseMusic(t,n){
+  const beat=144/60, b=t*beat, q=Math.floor(b*2), f=b*2-q;
+  const notes=[45,45,48,43,45,51,48,43,41,41,44,48,41,46,44,39,43,43,46,50,43,48,46,38,45,45,48,51,43,46,40,43];
+  const hz=440*2**((notes[q%notes.length]-69)/12);
+  const pulse=(sine(hz,t)+.45*sine(hz*2,t)+.23*sine(hz*3,t))*Math.exp(-3.8*f)*.23;
+  const kick=sine(55+42*Math.exp(-17*(b%1)),t)*Math.exp(-14*(b%1))*.40;
+  const snare=(q%4===2?n*.55:0)*Math.exp(-10*f);
+  const hat=n*.16*Math.exp(-13*f);
+  const root=440*2**((notes[Math.floor(q/8)*8%notes.length]-81)/12);
+  return pulse+kick+snare+hat+.12*sine(root,t)+.07*sine(root*1.5,t);
+}
 export function createHotelSound(audio) {
   const sounds = {
     'drawer-open': wav(0.65, (t, n) => n * 0.6 * Math.sin(Math.PI * t / 0.65) +
@@ -66,12 +78,15 @@ export function createHotelSound(audio) {
     const name = path.split('/').at(-1).replace(/\.mp3$/, '');
     audio.addEffect(`night-hotel/${name}`, { url });
   }
+  const chaseUrl=wav(32*60/144,chaseMusic);
+  const music=new Audio(chaseUrl);music.loop=true;music.preload='auto';
   return {
+    chase(on){if(!on){music.pause();music.currentTime=0;return;}music.volume=Math.min(1,Math.max(0,(audio.volume?.()??.7)*.55));music.play().catch(()=>{});},
     play(name, gain = 0.55, spatial = { gain: 1, pan: 0 }) {
       const recording = name === 'win' ? 'success' : name;
       audio.playSfx(`night-hotel/${recording}`, { gain, spatial, share: false });
       if (name === 'drawer-close') audio.playSfx('night-hotel/wood-thump', { gain: gain * 0.45, delay: 0.23, spatial, share: false });
     },
-    dispose: () => Object.values(sounds).forEach((url) => URL.revokeObjectURL(url))
+    dispose: () => {music.pause();music.removeAttribute('src');URL.revokeObjectURL(chaseUrl);Object.values(sounds).forEach((url) => URL.revokeObjectURL(url));}
   };
 }

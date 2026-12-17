@@ -1,29 +1,36 @@
 import { CORRIDOR } from './layout.js';
 
-export const ROOM_COUNT = 30;
+export const ROOM_COUNT = 50;
+export const CHASE_START = 30, CHASE_END = 34;
+export const CHECKPOINTS = [11,21,35,41];
+export const isChaseRoom = n => n>=CHASE_START&&n<=CHASE_END;
+export const isChasePhase = phase => phase==='chase-intro'||phase==='chase';
+export const hasRoomBit = (mask,room) => Math.floor(mask/2**(room-1))%2===1;
+export const setRoomBit = (mask,room,on=true) => hasRoomBit(mask,room)===on?mask:mask+(on?1:-1)*2**(room-1);
+export const chasePosition = (positions,elapsed) => positions[CHASE_START-1].centre+positions[CHASE_START-1].depth/2+7-2.25*elapsed;
 export const MAX_PLAYERS = 4;
 export const BACKTRACK = 4;
 export const PASS_TIME = 3.6;
 export const CLOSET_PRESSURE = Object.freeze({ warning: 32, eject: 42, cooldown: 3 });
 export const threatStartRoom = (s) => Math.max(s.start, firstRoom(s.room), s.room - 2);
-export const checkpoint = (room) => room >= 21 ? 21 : room >= 11 ? 11 : 1;
+export const checkpoint = room => [1,...CHECKPOINTS].filter(n=>n<=room).at(-1)??1;
 export const firstRoom = (frontier) => Math.max(1, frontier - BACKTRACK);
-export const roomDepth = (layout) => ({ reception: 9, bedroom: 8, library: 10, gallery: 9, storage: 7.6, maze: 12, ballroom: 15, corridor: CORRIDOR.depth * 3 })[layout];
+export const roomDepth = (layout) => ({ chase: 12, reception: 9, bedroom: 8, library: 10, gallery: 9, storage: 7.6, maze: 12, ballroom: 15, corridor: CORRIDOR.depth * 3 })[layout];
 export const roomWidth = (layout) => layout === 'corridor' ? CORRIDOR.width : layout === 'ballroom' ? 10.4 : 6.4;
 export const closetCode = (room, index) => 3 + (room - 1) * 4 + index;
 export const isClosetHidden = (value) => Number.isInteger(value) && value >= 3 && value <= closetCode(ROOM_COUNT, 3);
 export const closetIndex = (value) => (value - 3) % 4;
 export const closetRoom = (value) => Math.floor((value - 3) / 4) + 1;
 const LOOT_BASE = 2 ** ROOM_COUNT;
-export const chestOpen=(s,room)=>Boolean(s.c & (1 << (room-1)));
-export const powerRestored = (s,room) => Boolean(s.p & (1 << (room-1)));
-export const roomUnpowered = (s,plan,room) => Boolean(s.broken & (1 << (room-1))) || (plan.dark && !powerRestored(s,room));
+export const chestOpen=(s,room)=>hasRoomBit(s.c,room);
+export const powerRestored = (s,room) => hasRoomBit(s.p,room);
+export const roomUnpowered = (s,plan,room) => hasRoomBit(s.broken,room) || (plan.dark && !powerRestored(s,room));
 export const lootAccessible = (s,plan,room) => Boolean(plan.loot && (!plan.chest || chestOpen(s,room)) && (plan.lootDrawer < 0 || (openedDrawers(s,room) & (1 << plan.lootDrawer))));
 export const INVENTORY_CAPACITY = 5;
 export const inventoryOf = (s,id) => s.party.find(m=>m[0]===id)?.[2] ?? '';
 export const lockpickCount = (s,id) => (id === undefined ? s.party.map(m=>m[2]).join('') : inventoryOf(s,id)).split('P').length-1;
 export const validInventory = value => typeof value === 'string' && /^F[PL]{0,4}$/.test(value) && value.split('L').length<=2;
-export const lockpickTaken = (s, room) => Boolean((s.l % LOOT_BASE) & (1 << (room - 1)));
+export const lockpickTaken = (s, room) => hasRoomBit(s.l,room);
 export const roomId = (number) => `night-hotel-${number}`;
 export const doorNumber = (number) => String(number).padStart(3, '0');
 export const LAYOUTS = ['reception', 'bedroom', 'library', 'gallery', 'storage'];
@@ -40,9 +47,9 @@ function random(seed) {
 
 export function planRoom(seed, number) {
   const rng = random(seed ^ Math.imul(number, 0x9e3779b9));
-  const safe = number === 11 || number === 21;
+  const safe = CHECKPOINTS.includes(number);
   const layout = number === 1 || safe ? 'reception' : number === 2 ? 'bedroom' : number === 3 ? 'gallery' :
-    [6, 16, 25].includes(number) ? 'corridor' : [8, 18, 27].includes(number) ? 'ballroom' : number === 5 || rng() < 0.24 ? 'maze' : LAYOUTS[1 + Math.floor(rng() * 4)];
+    [6, 16, 25, 38, 46].includes(number) ? 'corridor' : [8, 18, 27, 40, 48].includes(number) ? 'ballroom' : number === 5 || rng() < 0.24 ? 'maze' : LAYOUTS[1 + Math.floor(rng() * 4)];
   const keyDrawer = number > 3 && !safe && (number === ROOM_COUNT || layout === 'ballroom' || rng() < 0.58) ? Math.floor(rng() * 3) : -1;
   const threat = number <= 3 || safe ? null : number === ROOM_COUNT ? 'echo' :
     number === 4 ? 'rush' : rng() < 0.48 ? (rng() < 0.50 ? 'rush' : 'echo') : null;
@@ -75,7 +82,8 @@ export function planRoom(seed, number) {
   plan.lootDrawer = plan.loot && !plan.chest && number > 3 && rng()<0.42 ? drawers[Math.floor(rng()*drawers.length)] : -1;
   plan.powerPanel = number > 3 && !safe && (number===9 || number===19 || number===28 || rng()<0.30);
   // A separate seeded roll preserves the established room and loot layouts.
-  if(number===14 || number===24 || (number>14 && number<30 && !safe && plan.threat==='rush' && random(seed ^ Math.imul(number,0x85ebca6b))()<.22))plan.threat='hush';
+  if(number===14 || number===24 || (number>14 && number<ROOM_COUNT && !safe && plan.threat==='rush' && random(seed ^ Math.imul(number,0x85ebca6b))()<.22))plan.threat='hush';
+  if(isChaseRoom(number))Object.assign(plan,{layout:'chase',threat:null,keyPlace:null,keyDrawer:-1,closets:0,battery:false,loot:null,lootDrawer:-1,chest:false,powerPanel:false,dark:false,tableZ:0});
   return plan;
 }
 
@@ -102,7 +110,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     closetPressure.clear();
     closetCooldown.clear();
     const plan = planRoom(state.seed, number);
-    Object.assign(state, { room: number, phase: plan.threat ? 'waiting' : 'safe', time: plan.threat ? plan.delay : 0,
+    Object.assign(state, { room: number, phase: isChaseRoom(number)?'chase-intro':plan.threat ? 'waiting' : 'safe', time: isChaseRoom(number)?2.5:plan.threat ? plan.delay : 0,
       key: false, opened: 0, pass: 0 });
     for (const member of state.party) member[1] = false;
   }
@@ -131,7 +139,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     (!planRoom(state.seed, state.room).keyPlace || state.key);
   function act(id, kind, index, room = state.room) {
     const member = memberOf(id);
-    if (!member || !isActive(state.phase)) return false;
+    if (!member || !isActive(state.phase) || isChasePhase(state.phase)) return false;
     if (kind === 'hide' || kind === 'hide-bed') {
       if (member[1] || (kind==='hide' && (closetCooldown.get(id)??0)>0)) return false;
       if (kind === 'hide-bed' && planRoom(state.seed, room).layout !== 'bedroom') return false;
@@ -171,14 +179,13 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
       if(state.phase!=='safe'||!Number.isInteger(room)||room<Math.max(state.start,firstRoom(state.room))||room>state.room)return false;
       const plan=planRoom(state.seed,room);
       if(!plan.powerPanel||!roomUnpowered(state,plan,room))return false;
-      const bit=1 << (room-1);
-      state.p |= bit;
-      state.broken &= ~bit;
+      state.p=setRoomBit(state.p,room);
+      state.broken=setRoomBit(state.broken,room,false);
       return true;
     }
     if (kind === 'chest') {
       if(!Number.isInteger(room)||room<Math.max(state.start,firstRoom(state.room))||room>state.room||!planRoom(state.seed,room).chest||chestOpen(state,room))return false;
-      state.c |= 1 << (room-1);
+      state.c=setRoomBit(state.c,room);
       return true;
     }
     if (kind === 'lockpick' || kind === 'lighter') {
@@ -186,7 +193,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
         planRoom(state.seed, room).loot !== kind || !lootAccessible(state,planRoom(state.seed,room),room) || lockpickTaken(state, room) || member[2].length >= INVENTORY_CAPACITY ||
         (kind==='lighter' && member[2].includes('L'))) return false;
       member[2] += kind==='lockpick'?'P':'L';
-      state.l |= 1 << (room - 1);
+      state.l=setRoomBit(state.l,room);
       return true;
     }
     if (['side-key', 'side-open', 'side-close', 'side-pick'].includes(kind)) {
@@ -259,7 +266,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
       const [id,hidden]=member;
       const remaining=Math.max(0,(closetCooldown.get(id)??0)-delta);
       if(remaining>0)closetCooldown.set(id,remaining);else closetCooldown.delete(id);
-      if(!safeToExit || !isClosetHidden(hidden) || [1,2,3,11,21].includes(closetRoom(hidden))){
+      if(!safeToExit || !isClosetHidden(hidden) || [1,2,3,...CHECKPOINTS].includes(closetRoom(hidden))){
         closetPressure.delete(id);
         continue;
       }
@@ -277,10 +284,24 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     }
     return events;
   }
-  function tick(dt, { ready = true, exposed = null, elapsed = dt } = {}) {
+  function tick(dt, { ready = true, exposed = null, elapsed = dt, chaseReady = false, chaseExit = false, chaseCaught = null } = {}) {
     if (['complete','failed'].includes(state.phase)) return;
     elapsedMs = Math.min(604800000, elapsedMs + Math.max(0, Number.isFinite(elapsed) ? elapsed : 0)*1000);
     state.stats[0] = Math.round(elapsedMs);
+    if(state.phase==='chase-intro'){
+      if(chaseReady){state.time=Math.max(0,state.time-dt);if(state.time===0)state.phase='chase';}
+      return;
+    }
+    if(state.phase==='chase'){
+      state.time=Math.min(90,state.time+Math.max(0,dt));
+      if(chaseCaught?.(state)||state.time>=90){state.phase='failed';return;}
+      if(chaseExit){
+        state.history+=String(state.opened);
+        if(state.room===CHASE_END){state.stats[3]++;enter(CHASE_END+1);}
+        else {state.room++;state.key=false;state.opened=0;}
+      }
+      return;
+    }
     if (state.phase === 'waiting' && !ready) return;
     let remaining = Math.max(0, dt);
     // Preserve elapsed time across phase boundaries.
@@ -317,7 +338,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
         state.time = 3;
       } else {
         if (planRoom(state.seed, state.room).threat === 'rush') {
-          for (let n = Math.max(firstRoom(state.room), state.room - 2); n <= state.room; n++) state.broken |= 1 << (n - 1);
+          for (let n = Math.max(firstRoom(state.room), state.room - 2); n <= state.room; n++) state.broken=setRoomBit(state.broken,n);
         }
         state.stats[3]++;
         state.phase = 'safe';
@@ -331,16 +352,16 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
 export function validSnapshot(s) {
   return Boolean(s && Number.isInteger(s.seed) && s.seed >= 0 && s.seed <= 0xffffffff &&
     Number.isInteger(s.room) && s.room >= 1 && s.room <= ROOM_COUNT &&
-    ['safe', 'waiting', 'warning', 'passing', 'rebound', 'opening', 'failed', 'complete'].includes(s.phase) &&
-    Number.isFinite(s.time) && s.time >= 0 && s.time <= 13 &&
+    ['safe', 'waiting', 'warning', 'passing', 'rebound', 'opening', 'failed', 'complete','chase-intro','chase'].includes(s.phase) && (!isChasePhase(s.phase)||isChaseRoom(s.room)) &&
+    Number.isFinite(s.time) && s.time >= 0 && s.time <= (isChasePhase(s.phase)||s.phase==='failed'&&isChaseRoom(s.room)?90:13) &&
     typeof s.key === 'boolean' && Number.isInteger(s.opened) && s.opened >= 0 && s.opened <= 7 &&
-    [1, 11, 21].includes(s.start) && s.start <= s.room && Number.isSafeInteger(s.attempt) && s.attempt >= 0 &&
+    [1,...CHECKPOINTS].includes(s.start) && s.start <= s.room && Number.isSafeInteger(s.attempt) && s.attempt >= 0 &&
     (s.pass === 0 || s.pass === 1) && typeof s.history === 'string' && /^[0-7]*$/.test(s.history) &&
-    s.history.length === s.room - 1 && Number.isInteger(s.broken) && s.broken >= 0 && s.broken < (1 << ROOM_COUNT) && Array.isArray(s.party) && s.party.length > 0 && s.party.length <= MAX_PLAYERS &&
+    s.history.length === s.room - 1 && Number.isInteger(s.broken) && s.broken >= 0 && s.broken < LOOT_BASE && Array.isArray(s.party) && s.party.length > 0 && s.party.length <= MAX_PLAYERS &&
     s.party.every((m) => Array.isArray(m) && m.length === 3 && validInventory(m[2]) && typeof m[0] === 'string' &&
       m[0].length > 0 && m[0].length <= 64 && (m[1] === false || m[1] === 2 || (isClosetHidden(m[1]) && closetRoom(m[1]) >= Math.max(s.start, firstRoom(s.room)) && closetRoom(m[1]) <= s.room && closetIndex(m[1]) < planRoom(s.seed, closetRoom(m[1])).closets))) &&
     validStats(s.stats) && s.stats[5] >= s.party.length &&
-    typeof s.d === 'string' && /^[0-9a-f]{60}$/.test(s.d) &&
+    typeof s.d === 'string' && s.d.length===ROOM_COUNT*2 && /^[0-9a-f]+$/.test(s.d) &&
     Number.isSafeInteger(s.c)&&s.c>=0&&s.c<LOOT_BASE &&
     Number.isSafeInteger(s.p)&&s.p>=0&&s.p<LOOT_BASE &&
     Number.isSafeInteger(s.l) && s.l >= 0 && s.l < LOOT_BASE &&
@@ -421,5 +442,5 @@ export function underDesk(bounds, at, height, seated, prone = 0, yaw = 0) {
 }
 
 export function validStats(s) {
-  return Array.isArray(s) && s.length===6 && s.every(Number.isSafeInteger) && s.every((n,i)=>n>=(i===5?1:0)&&n<=[604800000,30,3,30,30,4][i]);
+  return Array.isArray(s) && s.length===6 && s.every(Number.isSafeInteger) && s.every((n,i)=>n>=(i===5?1:0)&&n<=[604800000,ROOM_COUNT,5,ROOM_COUNT,ROOM_COUNT,4][i]);
 }

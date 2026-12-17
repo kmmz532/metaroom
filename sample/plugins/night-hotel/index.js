@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRun, doorNumber, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes } from './game.js';
+import { createRun, doorNumber, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, CHECKPOINTS, isChaseRoom, isChasePhase, chasePosition, hasRoomBit } from './game.js';
 import { createDoor, createHotelRoom, createPalette, disposeHotel } from './hotel.js';
 import { createHotelSound } from './sound.js';
 import { createFlashlight } from './flashlight.js';
@@ -169,7 +169,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const intro = document.createElement('p');
         intro.textContent = t('hotel.saveHelp');
         body.append(intro);
-        if (authority() && run?.state.room === 1) for (const number of [11, 21]) {
+        if (authority() && run?.state.room === 1) for (const number of CHECKPOINTS) {
           const button = document.createElement('button');
           button.type = 'button';
           button.className = 'btn';
@@ -359,6 +359,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         glowTime = 0;
         glowLight.intensity = 0;
         glowLight.visible = false;
+        sound.chase(false);
         motionSamples.clear();
         hud.hidden = true;
       }
@@ -480,8 +481,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
         if (lastPhase !== s.phase) {
           lastPhase = s.phase;
+          sound.chase(s.phase==='chase');
           attackClock = 0;
-          animation.fear(['waiting', 'warning', 'passing', 'rebound', 'failed'].includes(s.phase), s.phase === 'waiting' ? 0.35 : s.phase === 'rebound' ? 0.65 : s.phase === 'warning' ? 0.8 : 1);
+          animation.fear(['waiting', 'warning', 'passing', 'rebound', 'failed','chase-intro','chase'].includes(s.phase), s.phase === 'waiting' ? 0.35 : s.phase === 'rebound' ? 0.65 : s.phase === 'warning' ? 0.8 : 1);
           // Checkpoints are saved when physically reached, not when the preceding door opens.
           if (s.phase === 'waiting') sound.play('presence', 0.55);
           if (s.phase === 'warning' || s.phase === 'rebound') sound.play('warning', 0.55);
@@ -675,7 +677,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             });
           }, 1.45);
           if (s.phase === 'complete') return number === ROOM_COUNT ? exitDoor(room.exit, room.door) : null;
-          if (s.phase === 'opening') return null;
+          if (s.phase === 'opening' || isChasePhase(s.phase)) return null;
           if (localHidden && localCloset) return action(localCloset.position, 'unhide', t('hotel.closet'), () => act('unhide', closetCode(room.number, localCloset.index)));
           const actions = room.closets.map(closet => {
             const occupied = s.party.some(([, hidden]) => hidden === closetCode(number, closet.index));
@@ -766,6 +768,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
       });
 
+      hooks.filter('player:speed', speed=>inHotel()&&snapshot?.phase==='chase'?Math.max(3.7,speed):speed);
       const frozen = () => Boolean(travel || pending || (inHotel() && (localHidden || hideMotion || snapshot.phase === 'failed')));
       hooks.filter('input:move', (move) => {
         if (frozen()) return { forward: 0, right: 0 };
@@ -860,6 +863,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const ready = Boolean(frontierRoom && partyPositions.some(({ at }) => at && at.z <= frontierRoom.bounds.maxZ - 0.6 && at.z >= frontierRoom.bounds.minZ));
           if (!context.app.modal.isOpen() || mp.isConnected()) run.tick(dt, {
             ready, elapsed,
+            chaseReady: Boolean(frontierRoom&&partyPositions.every(({at})=>at&&at.z<=frontierRoom.bounds.maxZ-.45&&at.z>=frontierRoom.bounds.minZ)),
+            chaseExit: Boolean(frontierRoom&&partyPositions.every(({at})=>at&&at.z<=frontierRoom.bounds.minZ+1.35&&Math.abs(at.x-frontierRoom.exit.x)<.85)),
+            chaseCaught: state=>partyPositions.some(({at})=>at&&at.z>=chasePosition(positions,state.time)-.9),
             exposed: (state, before, after) => {
               const from = threatPosition(state, positions, before);
               const to = threatPosition(state, positions, after);
@@ -891,7 +897,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (!localHidden && !hideMotion) localRoom = roomAt(actor.position.z);
         const room = localRoom;
         const number = room.number;
-        if ((number === 11 || number === 21) && savedMark !== `${s.seed}:${number}`) {
+        if (CHECKPOINTS.includes(number) && savedMark !== `${s.seed}:${number}`) {
           savedMark = `${s.seed}:${number}`;
           try {
             if (saveCheckpoint(window.localStorage, number, s.seed)) context.showToast(t('hotel.saved'));
@@ -934,7 +940,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
         clock += dt;
         ambient -= dt;
-        if (ambient <= 0 && s.phase !== 'failed') { sound.play('ambient', 0.4); ambient = 7; }
+        if (ambient <= 0 && s.phase !== 'failed' && !isChasePhase(s.phase)) { sound.play('ambient', 0.4); ambient = 7; }
         const active = activeRooms();
         const threatZ = s.phase === 'passing' ? threatPosition(s, positions) : null;
         rattleClock = Math.max(0, rattleClock - dt);
@@ -960,7 +966,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
               if (d < 12 && (!nearestRattle || d < nearestRattle.distance)) nearestRattle = { at, distance: d, vibration, kind: fixture.kind };
             }
           }
-          const flicker = (s.broken & (1 << (n - 1))) ? 0 : threatened && s.phase === 'warning' ? 0.58 + 0.30 * Math.sin(clock * 5) :
+          const flicker = hasRoomBit(s.broken,n) ? 0 : isChasePhase(s.phase)&&isChaseRoom(n)? .72+.20*Math.sin(clock*6+n): threatened && s.phase === 'warning' ? 0.58 + 0.30 * Math.sin(clock * 5) :
             threatened && s.phase === 'passing' ? 0.07 : threatened && s.phase === 'rebound' ? 0.25 : roomUnpowered(s,candidate.plan,n) ? 0.16 : 1;
           if(candidate.powerPanel){
             const dark=roomUnpowered(s,candidate.plan,n);
@@ -997,14 +1003,15 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           rattleClock = 0.85;
         }
         hotelLights.update(visible, actor.position);
-        if (s.phase === 'passing' || s.phase === 'failed') {
-          const z = threatPosition(s, positions);
+        if (s.phase === 'passing' || s.phase === 'failed' || s.phase==='chase') {
+          const chasing=isChaseRoom(s.room);
+          const z = chasing?chasePosition(positions,s.time):threatPosition(s, positions);
           const attacked = s.phase === 'failed' && !localHidden && !coveredByFurniture(room, actor.position, actor.rotation.y, player.avatar.height, player.movement.state.proneBlend, sittingOnFloor());
           attackClock += dt;
           const target = attacked ? room : roomAt(z);
           if (target) {
             target.creature.visible = true;
-            const kind=rooms[s.room-1]?.plan.threat??'rush';
+            const kind=chasing?'chase':rooms[s.room-1]?.plan.threat??'rush';
             target.creature.userData.setKind(kind);
             target.creature.position.set(Math.sin(clock * 13) * 0.12, 1.5 + Math.sin(clock * 9) * 0.12, z - target.centre.z);
             target.creature.rotation.y = s.pass ? 0 : Math.PI;
@@ -1047,10 +1054,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const roomLabel = doorNumber(number);
         if (title.textContent !== roomLabel) title.textContent = roomLabel;
         ui.update(s,room,battery,selected,glowTime,self(),lighterFuel,Boolean(localHidden)||terminal(s.phase));
-        const message = s.phase === 'failed' ? 'failed' : s.phase === 'complete' ? 'complete' :
+        const message = s.phase === 'failed' ? 'failed' : s.phase === 'complete' ? 'complete' : s.phase==='chase-intro'?'chaseIntro':s.phase==='chase'?'chaseRun':
           s.phase === 'warning' ? 'warning' : s.phase === 'passing' ? 'passing' : s.phase === 'rebound' ? 'rebound' : s.phase === 'waiting' ? 'presence' :
           s.phase === 'opening' ? 'opening' : localHidden || bedCovered ? 'hidden' :
-          (number === 11 || number === 21) && number === s.room ? 'checkpoint' :
+          CHECKPOINTS.includes(number) && number === s.room ? 'checkpoint' :
           number === s.room && Boolean(room.plan.keyPlace) && !s.key ? 'findKey' : number < s.room ? 'backtrack' : 'next';
         const searchId = `${s.seed}:${s.attempt}:${s.room}`;
         if (searchId !== searchRoom) { searchRoom = searchId; searchClock = 0; }
@@ -1066,7 +1073,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           } else text = t(`hotel.hint.${room.keyHintPlace || room.plan.keyPlace}`);
         }
         if (hint.textContent !== text) hint.textContent = text;
-        hint.parentElement.dataset.danger=String(['warning','passing','rebound','failed'].includes(s.phase));
+        hint.parentElement.dataset.danger=String(['warning','passing','rebound','failed','chase'].includes(s.phase));
         retry.hidden = s.phase !== 'failed';
         resultButton.hidden = !completedResult || s.phase !== 'complete';
         if(completedResult && s.phase==='complete'&&!resultShown&&!context.app.modal.isOpen()&&!travel) resultShown=openResult();

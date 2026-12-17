@@ -1,10 +1,10 @@
-import { inventoryOf, sideKeyTaken, sideUnlocked } from './game.js';
+import { inventoryOf, sideKeyTaken, sideUnlocked, ROOM_COUNT, doorNumber } from './game.js';
 import { createItemThumbnails } from './items.js';
 const labels={F:'flashlight',P:'lockpick',L:'lighter'};
 const setText=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
 export function createHotelHud(t){
  const hud=document.createElement('section');hud.className='night-hotel-hud';hud.hidden=true;
- hud.innerHTML='<div class="night-hotel-vignette"></div><div class="night-hotel-panel"><strong><span data-room></span><small>/ 030</small></strong></div><div class="night-hotel-objective"><p aria-live="polite"></p></div><div class="night-hotel-inventory"></div><div class="night-hotel-status"><div data-shared></div><div data-effect></div><div data-party></div><div class="night-hotel-controls"><button type="button" data-retry hidden></button><button type="button" data-result hidden></button></div></div>';
+ hud.innerHTML='<div class="night-hotel-vignette"></div><div class="night-hotel-panel"><strong><span data-room></span><small>/ '+doorNumber(ROOM_COUNT)+'</small></strong></div><div class="night-hotel-objective"><p aria-live="polite"></p></div><div class="night-hotel-inventory"></div><div class="night-hotel-status"><div data-shared></div><div data-effect></div><div data-party></div><div class="night-hotel-controls"><button type="button" data-retry hidden></button><button type="button" data-result hidden></button></div></div>';
  const inventory=hud.querySelector('.night-hotel-inventory');inventory.setAttribute('aria-label',t('hotel.inventory'));
  const images=createItemThumbnails();
  const items=Array.from({length:5},(_,index)=>{
