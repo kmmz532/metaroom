@@ -50,7 +50,7 @@ test('all generated hotel rooms fit the extended multiplayer codec',async()=>{
 });
 
 import {turnRooms,planRoom} from '../sample/plugins/night-hotel/game.js';
-import {dresserPlacement,footprint,overlaps} from '../sample/plugins/night-hotel/layout.js';
+import {dresserPlacement,footprint,overlaps,numberedDoorClearances,furnishRoom} from '../sample/plugins/night-hotel/layout.js';
 test('seeded turn rooms vary by run while keeping introductory rooms and special room layouts intact',()=>{
  const variants=new Set();
  for(let seed=0;seed<100;seed++){
@@ -88,4 +88,19 @@ test('rare junctions occur only in real turn rooms and stay uncommon',()=>{
  }
  assert.ok(turns>300);
  assert.ok(junctions>0&&junctions/total<.04);
+});
+
+test('optional furnishings respect the approaches to all numbered doors',()=>{
+ let junctions=0;
+ for(let seed=0;seed<100;seed++)for(const [index,p] of roomPositions(seed).entries()){
+  if(!p.junction)continue;
+  junctions++;
+  const plan={...planRoom(seed,index+1),mirror:p.renderMirror};
+  const blocked=numberedDoorClearances(p,plan.mirror);
+  assert.equal(blocked.length,3);
+  for(const prop of furnishRoom({plan,width:p.width,depth:p.depth,bend:p.bend,exitX:p.exitX*plan.mirror,blocked,number:index+1})){
+   assert.ok(!blocked.some(b=>overlaps(b,prop.bounds,.19)));
+  }
+ }
+ assert.ok(junctions>0);
 });
