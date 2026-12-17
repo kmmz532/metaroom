@@ -50,7 +50,7 @@ test('all generated hotel rooms fit the extended multiplayer codec',async()=>{
 });
 
 import {turnRooms,planRoom} from '../sample/plugins/night-hotel/game.js';
-import {dresserPlacement,footprint,overlaps,numberedDoorClearances,furnishRoom,serviceLeverPlacement,closetSlots,closetClearance} from '../sample/plugins/night-hotel/layout.js';
+import {dresserPlacement,footprint,overlaps,numberedDoorClearances,furnishRoom,serviceLeverPlacement,closetSlots,closetClearance,guestAccessoryPlacement,corridorFurniture,CORRIDOR} from '../sample/plugins/night-hotel/layout.js';
 test('seeded turn rooms vary by run while keeping introductory rooms and special room layouts intact',()=>{
  const variants=new Set();
  for(let seed=0;seed<100;seed++){
@@ -114,4 +114,28 @@ test('release lever approaches are clear of the exit and mandatory storage furni
   for(let i=0;i<3;i++)blocked.push(footprint(-2.68,-2.9+i*.75,.8,.66));
   assert.ok(blocked.every(b=>!overlaps(b,target)));
  }
+});
+
+test('guest accessories vary deterministically without obstructing access',()=>{
+ const types=new Set(),locations=new Set();
+ for(let seed=0;seed<100;seed++)for(const n of [6,16,25,38,46]){
+  const plan=planRoom(seed,n),blocked=closetSlots(plan,CORRIDOR.depth*3).map(closetClearance);
+  for(let index=0;index<6;index++){
+   const side=index%2?-1:1,z=CORRIDOR.depth*(1-Math.floor(index/2));
+   const furniture=corridorFurniture(index,side,z);
+   const reserve=[...blocked,footprint(furniture.x,furniture.z,1.1,.8)];
+   const a=guestAccessoryPlacement(plan.decorSeed,index,side,z,reserve);
+   assert.deepEqual(a,guestAccessoryPlacement(plan.decorSeed,index,side,z,reserve));
+   if(index===2){assert.equal(a,null);continue;}
+   assert.ok(a);
+   types.add(a.type);locations.add(a.x+','+(a.z-z).toFixed(2));
+   assert.ok(!reserve.some(b=>overlaps(b,a.bounds,.21)));
+   assert.ok(!overlaps(a.bounds,footprint(side*2.85,z,1.8,1.6),.21));
+   assert.ok(!overlaps(a.bounds,footprint(side*4.65,z-.80,2.6,1.3),.21));
+   assert.ok(a.bounds.minZ>z-CORRIDOR.depth/2&&a.bounds.maxZ<z+CORRIDOR.depth/2);
+  }
+ }
+ assert.equal(types.size,3);
+ assert.ok(locations.size>=4);
+ assert.equal(guestAccessoryPlacement(42,0,1,0,[footprint(4,1.8,4,3)]),null);
 });
