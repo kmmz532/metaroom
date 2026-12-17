@@ -116,7 +116,7 @@ test('first touch release primes audio and unlocks footsteps without a door acti
     resume(){attempts.push(permitted);if(permitted){this.state='running';return Promise.resolve();}return new Promise(()=>{});}
     createBuffer(){return {silent:true};}
     decodeAudioData=async()=>({silent:false});
-    createBufferSource(){const n=node({start(){sources.push(n.buffer);}});return n;}
+    createBufferSource(){const n=node({playbackRate:param(),start(){sources.push(n.buffer);}});return n;}
     createGain(){return node({gain:param()});}
   };
   try{
