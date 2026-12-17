@@ -1,7 +1,7 @@
 {
   "aiCompanion.name": "AI",
   "aiCompanion.guest": "ルームでは、ホストのAIの仲間だけが参加します",
-  "aiCompanion.settings.section": "試験的機能",
+  "aiCompanion.settings.section": "AIの仲間",
   "aiCompanion.settings.enabled": "AIの仲間",
   "aiCompanion.settings.enabledNote": "AIが部屋やHOTELを一緒に歩きます。ルームではホストのAIが参加し、「AI、ついてきて」のように呼ぶと応じます",
   "aiCompanion.settings.avatar": "AIのアバター",
@@ -18,9 +18,9 @@
   "aiCompanion.trick.circle": "うん、回るね",
   "aiCompanion.trick.spin": "くるっ！",
   "aiCompanion.trick.jump": "ぴょん！",
-  "aiCompanion.trick.wander": "うん、ちょっと歩いてくるね",
-  "aiCompanion.trick.wanderDone": "ただいま！",
-  "aiCompanion.trick.wanderBlocked": "狭くて歩けなかった",
+  "aiCompanion.trick.wander": "うん、ちょっと歩き回ってみるね",
+  "aiCompanion.trick.wanderDone": "散歩してきたよ",
+  "aiCompanion.trick.wanderBlocked": "ここは狭くて歩き回れないみたい",
   "aiCompanion.trick.emote": "うん！",
   "aiCompanion.trick.later": "今は無理かも。あとでね",
   "aiCompanion.trick.circled": "一周したよ！",
@@ -70,9 +70,9 @@
   "aiCompanion.settings.autoNote": "オフのときは、指示された場合だけ開けます。鍵探しや客室の扉は、設定にかかわらず手伝います",
   "aiCompanion.settings.face": "AIの表情",
   "aiCompanion.settings.faceNote": "場面や会話に合わせて表情と視線を変えます",
-  "aiCompanion.trick.wander": "うん、ちょっと歩き回ってみるね",
-  "aiCompanion.trick.wanderDone": "散歩してきたよ",
-  "aiCompanion.trick.wanderBlocked": "ここは狭くて歩き回れないみたい",
   "aiCompanion.say.cannotAct": "今はその動きができないみたい",
-  "aiCompanion.say.unclear": "ごめん、どうしたらいいかよくわからなかった"
+  "aiCompanion.say.unclear": "ごめん、どうしたらいいかよくわからなかった",
+  "aiCompanion.settings.name": "名前",
+  "aiCompanion.settings.customize": "アバターの外見",
+  "aiCompanion.trick.sit": "うん、近くの椅子に座るね"
 }
