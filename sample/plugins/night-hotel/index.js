@@ -100,6 +100,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let clock = 0;
       let networkClock = 0;
       const hostWatch=createHostWatch();
+      let lastSyncReply=-Infinity;
       let battery = 100;
       let flashlightOn = false;
       let selected = -1;
@@ -1021,8 +1022,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if (run && remote && remote.action?.area === 'room' && distance(remote.position, entrance) < 2.3 && run.join(id)) publish();
           else send('notice', { to: id });
         } else if(kind==='sync') {
-          if(run?.state.party.some(([member])=>member===id))publish();
-          else send('session-ended',{to:id});
+          if(run?.state.party.some(([member])=>member===id)){
+            const now=performance.now();
+            if(now-lastSyncReply>=500){
+              lastSyncReply=now;
+              // A recovery request needs only the snapshot, not another local apply.
+              send('state',{seq:++serial,s:run.snapshot()});
+            }
+          }else send('session-ended',{to:id});
         } else if (kind === 'leave' && run) {
           run.remove(id);
           publish();
