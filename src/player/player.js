@@ -547,6 +547,7 @@ export function createPlayer(
     try {
       controller.update(dt, { pose: [sitState.blend, 0, 0, 0, walk, run, sprint, cycle] });
       if (avatar.vrm && !isFirstPersonSwing()) avatar.vrm.update(dt);
+      controller.eyes.update(dt,avatar.root,avatar.vrm?.humanoid,group,poseContext().anxiousGaze,avatar.vrm?.humanoid?.getRawBoneNode?.('head'));
       floorLift = movement.state.proneBlend && avatar.root ? keepAboveFloor(avatar.root, group) : 0;
       poseError = null;
     } catch (error) {

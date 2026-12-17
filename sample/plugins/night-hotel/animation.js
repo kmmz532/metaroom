@@ -14,6 +14,7 @@ export function createHotelAnimation(context) {
   let activeFear = null;
   let scared = false;
   let strength = 0;
+  let fearPhase='', fearTime=0, faceClock=0, faceParts=null;
   const validPosition = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
   function reach(params = {}, handle = null) {
     if (!validPosition(params.position)) return null;
@@ -43,8 +44,9 @@ export function createHotelAnimation(context) {
     const params = { position: point.toArray(), mode, prop };
     player.playEmote('hotel-reach', reach(params, handle), params);
   }
-  function fear(on, intensity = 1) {
-    if (on === scared && (!on || strength === intensity)) return;
+  function fear(on, intensity = 1, phase='') {
+    if (on === scared && (!on || strength === intensity && phase===fearPhase)) return;
+    fearPhase=phase;fearTime=0;faceClock=0;
     const beginning = on && !scared;
     scared = on;
     strength = intensity;
@@ -54,6 +56,7 @@ export function createHotelAnimation(context) {
         previousWeights = getCustomExpression();
       }
       const available = new Set(adjustableExpressions().map(({ id }) => id));
+      faceParts=available;
       const weights = {};
       if (available.has('eyeWide')) weights.eyeWide = 0.65 + 0.35 * intensity;
       if (available.has('browUp')) weights.browUp = 0.64 + 0.36 * intensity;
@@ -71,8 +74,23 @@ export function createHotelAnimation(context) {
     } else {
       if (activeFear === CUSTOM_EXPRESSION && previousWeights) setCustomExpression(previousWeights);
       if (activeFear && getActiveExpression() === activeFear && previous !== activeFear) setExpression(previous);
-      activeFear = null;
+      activeFear = null;faceParts=null;
     }
   }
-  return { play, fear };
+  function updateFear(dt){
+    if(!scared||activeFear!==CUSTOM_EXPRESSION||getActiveExpression()!==CUSTOM_EXPRESSION||!faceParts)return;
+    fearTime+=dt;faceClock+=dt;if(faceClock<.12)return;faceClock=0;
+    // Brief startle, then sustained fear rather than an unchanging open mouth.
+    const shock=Math.exp(-fearTime*2.5)*(fearPhase==='waiting'?.45:1);
+    const tense=.42+.43*strength;
+    const weights={};
+    const add=(id,value)=>{if(faceParts.has(id))weights[id]=Math.min(1,Math.max(0,value));};
+    add('eyeWide',tense+.20*shock);add('browUp',.44+.24*strength+.23*shock);
+    add('browSad',.17+.24*strength*(1-shock));
+    if(faceParts.has('mouthO'))add('mouthO',.13+.20*strength+.53*shock);
+    else add('mouthOpen',.12+.24*strength+.52*shock);
+    add('mouthFrown',.15*strength*(1-shock));
+    setCustomExpression(weights);
+  }
+  return { play, fear, updateFear };
 }

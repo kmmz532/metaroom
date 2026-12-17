@@ -160,9 +160,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       function fearMotion() {
         if (!inHotel() || reducedMotion.matches) return 0;
         const phase = snapshot?.phase;
-        return phase === 'waiting' ? 0.25 : phase === 'warning' || phase === 'rebound' ? 0.65 : phase === 'passing' ? 1 : 0;
+        return phase === 'waiting' ? 0.35 : phase === 'warning' || phase === 'rebound' ? 0.75 : ['passing','chase-intro','chase','failed'].includes(phase) ? 1 : 0;
       }
-      hooks.filter('player:pose-context', (pose) => ({ ...pose, heldRight: canHoldLight() ? lightDraw : 0, tremor: fearMotion() }));
+      hooks.filter('player:pose-context', (pose) => ({ ...pose, heldRight: canHoldLight() ? lightDraw : 0, tremor: fearMotion(), anxiousGaze: fearMotion() }));
       function resumeCheckpoint(room, value) {
         if (!authority() || !run || run.state.room !== 1 || !inHotel()) return;
         const party = run.state.party.map(([id]) => id);
@@ -515,7 +515,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           lastPhase = s.phase;
           sound.chase(s.phase==='chase');
           attackClock = 0;
-          animation.fear(['waiting', 'warning', 'passing', 'rebound', 'failed','chase-intro','chase'].includes(s.phase), s.phase === 'waiting' ? 0.35 : s.phase === 'rebound' ? 0.65 : s.phase === 'warning' ? 0.8 : 1);
+          animation.fear(['waiting', 'warning', 'passing', 'rebound', 'failed','chase-intro','chase'].includes(s.phase), s.phase === 'waiting' ? 0.35 : s.phase === 'rebound' ? 0.65 : s.phase === 'warning' ? 0.8 : 1,s.phase);
           // Checkpoints are saved when physically reached, not when the preceding door opens.
           if (s.phase === 'chase-intro') sound.play('presence', .85);
           if (s.phase === 'waiting') sound.play('presence', 0.55);
@@ -967,6 +967,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         gate.pivot.rotation.y = THREE.MathUtils.damp(gate.pivot.rotation.y, travel?.door === gate && travel.phase !== 'approach' ? Math.PI / 2 : 0, 6, dt);
         if (!inHotel()) return;
         const s = run && authority() ? run.state : snapshot;
+        animation.updateFear(dt);
         if (!localHidden && !hideMotion) localRoom = roomAt(actor.position.z);
         const room = localRoom;
         const number = room.number;

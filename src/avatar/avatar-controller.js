@@ -19,6 +19,7 @@ import {
 } from '@metaroom/avatar/avatar-expression-state.js';
 import { createSharedExpressions, createSharedSprings } from '@metaroom/avatar/avatar-vrm-runtime.js';
 import { applyBodyPose, updateAvatarHeadLook, updateRemoteHandTargets } from './pose.js';
+import { AnxiousEyes } from './anxious-eyes.js';
 
 export class AvatarController {
   constructor({
@@ -40,6 +41,7 @@ export class AvatarController {
     this.resolveEmote = resolveEmote;
     this.applyPose = applyPose;
     this.hands = {};
+    this.eyes = new AnxiousEyes();
     this.look = local ? local.look : { yaw: 0, pitch: 0 };
     this.sharedExpressions = local ? null : createSharedExpressions(root);
     this.springs = local ? null : createSharedSprings(root);
@@ -115,6 +117,7 @@ export class AvatarController {
         };
     this.expression.update(dt, input);
     this.humanoid?.update();
+    if(!this.local){const strength=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches?0:action.hotelFear;this.eyes.update(dt,this.root,this.humanoid,this.actor,strength,this.humanoid?.getRawBoneNode?.('head'));}
     this.sharedExpressions?.expressionManager.update();
     if (this.springs) {
       // 毎フレームの割り当てを避けるため、前回と今回の位置のベクトルを入れ替えて使用する
