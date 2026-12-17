@@ -411,6 +411,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
         beginView();
         const frontier = rooms[s.room - 1];
+        if(prior&&prior.seed===s.seed&&prior.attempt===s.attempt&&prior.phase==='chase'&&s.room===prior.room+1)playAt('door-open',rooms[prior.room-1].exit,.9);
         const room = !localRoom || fresh ? frontier : roomAt(actor.position.z);
         if (!localRoom || fresh || portal.area() !== HOTEL_AREA) {
           localRoom = room;
@@ -939,6 +940,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           ensureRoom(s.room + 3);
         }
         clock += dt;
+        sound.updateChase();
         ambient -= dt;
         if (ambient <= 0 && s.phase !== 'failed' && !isChasePhase(s.phase)) { sound.play('ambient', 0.4); ambient = 7; }
         const active = activeRooms();
@@ -1089,6 +1091,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           camera.position.z=THREE.MathUtils.clamp(camera.position.z,b.minZ+.12,b.maxZ-.12);
           camera.position.y=THREE.MathUtils.clamp(camera.position.y,.15,2.66);
           camera.lookAt(actor.position.x,actor.position.y+viewHeight()*.72,actor.position.z);
+        }
+        if (snapshot?.phase === 'chase' && !reducedMotion.matches) {
+          camera.position.y += Math.sin(clock*13)*.012;
+          camera.position.x += Math.sin(clock*6.5)*.008;
         }
         if (snapshot?.phase === 'passing' && !reducedMotion.matches) {
           const strength = Math.max(0, 1 - Math.abs(threatPosition(snapshot, positions) - actor.position.z) / 5);

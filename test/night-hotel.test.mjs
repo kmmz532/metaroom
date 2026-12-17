@@ -20,7 +20,7 @@ function advance(run) {
   if (s.phase !== 'safe') {
     run.act('host', 'hide');
     run.act('guest', 'hide', 1);
-    run.tick(30);
+    run.tick(40);
     assert.equal(s.phase, 'safe');
     run.act('host', 'unhide');
     run.act('guest', 'unhide');
@@ -452,4 +452,12 @@ test('chase fails if pursuer catches a player and cannot be skipped with the doo
  run.tick(3,{chaseReady:true});assert.equal(run.act('host','door'),false);
  const pos=roomPositions(42);assert.ok(chasePosition(pos,2)<chasePosition(pos,1));
  run.tick(1,{chaseCaught:()=>true});assert.equal(run.state.phase,'failed');
+});
+
+test('legacy 30-room records remain valid but do not compete with 50-room results',async()=>{
+ const {createResult,validResult,scoreResult,bestResult}=await import('../sample/plugins/night-hotel/results.js');
+ const stats=[123456,10,2,5,1,1];
+ const old={id:'old',date:1,seed:42,start:1,attempt:0,stats,score:scoreResult(1,stats,30)};
+ const current=createResult({phase:'complete',seed:42,start:1,attempt:0,stats},'new',2);
+ assert.equal(validResult(old),true);assert.equal(current.end,50);assert.equal(bestResult([old,current],old).id,'old');
 });

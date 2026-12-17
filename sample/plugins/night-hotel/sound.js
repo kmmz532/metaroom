@@ -80,13 +80,19 @@ export function createHotelSound(audio) {
   }
   const chaseUrl=wav(32*60/144,chaseMusic);
   const music=new Audio(chaseUrl);music.loop=true;music.preload='auto';
+  let chasing=false;
+  const syncVolume=()=>{music.volume=Math.min(1,Math.max(0,(audio.volume?.()??.7)*.55));};
+  // Retry only on genuine input if autoplay was blocked.
+  const resume=()=>{if(chasing&&music.paused){syncVolume();music.play().catch(()=>{});}};
+  addEventListener('pointerdown',resume,true);addEventListener('keydown',resume,true);
   return {
-    chase(on){if(!on){music.pause();music.currentTime=0;return;}music.volume=Math.min(1,Math.max(0,(audio.volume?.()??.7)*.55));music.play().catch(()=>{});},
+    chase(on){chasing=on;if(!on){music.pause();music.currentTime=0;return;}syncVolume();music.play().catch(()=>{});},
+    updateChase(){if(chasing)syncVolume();},
     play(name, gain = 0.55, spatial = { gain: 1, pan: 0 }) {
       const recording = name === 'win' ? 'success' : name;
       audio.playSfx(`night-hotel/${recording}`, { gain, spatial, share: false });
       if (name === 'drawer-close') audio.playSfx('night-hotel/wood-thump', { gain: gain * 0.45, delay: 0.23, spatial, share: false });
     },
-    dispose: () => {music.pause();music.removeAttribute('src');URL.revokeObjectURL(chaseUrl);Object.values(sounds).forEach((url) => URL.revokeObjectURL(url));}
+    dispose: () => {chasing=false;removeEventListener('pointerdown',resume,true);removeEventListener('keydown',resume,true);music.pause();music.removeAttribute('src');URL.revokeObjectURL(chaseUrl);Object.values(sounds).forEach((url) => URL.revokeObjectURL(url));}
   };
 }

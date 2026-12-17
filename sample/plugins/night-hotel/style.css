@@ -62,3 +62,6 @@ body.top-bar-visible .night-hotel-hud{--hud-top:84px;}
 body.touch-ui .night-hotel-hud{--hud-top:max(88px,calc(env(safe-area-inset-top) + 76px));}
 body.touch-ui .night-hotel-inventory{bottom:max(190px,calc(env(safe-area-inset-bottom) + 180px));}
 @media(max-width:650px){.night-hotel-hud{--hud-left:8px;--hud-right:8px;}.night-hotel-inventory{--slot:clamp(42px,12vw,52px);gap:3px;}.night-hotel-panel strong{font-size:21px;}.night-hotel-objective p{font-size:11px;}.night-hotel-slot>small,.night-hotel-slot>b{font-size:9px;}}
+
+.night-hotel-hud[data-phase='chase'] .night-hotel-vignette{background:radial-gradient(ellipse at center,transparent 42%,#421d1444 76%,#230807c4);}
+.night-hotel-hud[data-phase='chase'] .night-hotel-objective p{font-size:14px;font-weight:600;color:#f6c8a8;}
