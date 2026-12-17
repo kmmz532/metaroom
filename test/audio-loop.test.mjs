@@ -56,6 +56,8 @@ test('a loop starts after unlocking, follows level and volume, and stops once', 
 });
 
 test('hotel loops follow the threat and fall silent at the end of a run', () => {
+  assert.ok(loopLevels({ phase: 'safe', room: 1 })['reception-groove']);
+  assert.equal(loopLevels({ phase: 'safe', room: 2, swell: true })['reception-groove'], undefined);
   assert.deepEqual(loopLevels({ phase: 'safe', room: 5 }), {});
   assert.ok(loopLevels({ phase: 'safe', room: 5, swell: true }).ambient);
   const threat = { kind: 'echo', gain: 0.4, pan: -0.5 };
@@ -76,7 +78,7 @@ test('every hotel sound that is played has a recording', () => {
   const played = [...source.matchAll(/(?:playAt|sound\.play)\(([^;]*?)[,)]/g)].flatMap((m) => [...m[1].matchAll(/'([a-z][a-z-]+)'/g)].map((n) => n[1]));
   assert.ok(played.length > 15);
   for (const name of [...played, 'lighter', 'unlock', 'drawer-close', 'shelf-rattle',
-    ...['ambient', 'deep', 'chase', 'heart-slow', 'heart-fast', 'rush', 'echo', 'hush'].map((n) => `loop-${n}`),
+    ...['reception-groove', 'ambient', 'deep', 'chase', 'heart-slow', 'heart-fast', 'rush', 'echo', 'hush'].map((n) => `loop-${n}`),
     ...['creak-1', 'creak-2', 'door', 'knock', 'moan'].map((n) => `distant-${n}`)]) {
     if (/^(desk|[A-Z])$/.test(name)) continue;
     assert.ok(files.has(name), name);

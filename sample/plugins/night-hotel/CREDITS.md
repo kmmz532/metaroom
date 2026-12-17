@@ -37,6 +37,15 @@ The three new loops were arranged from these Freesound recordings, each publishe
 - [Floor Tom by timgosden](https://freesound.org/people/timgosden/sounds/58899/) and [Metal pipe strike by Anthousai](https://freesound.org/people/Anthousai/sounds/406555/) appear in Last Circuit.
 - [Creaky Metal Door and Spooky Wind by Breviceps](https://freesound.org/people/Breviceps/sounds/683012/) appears in Still Corridor.
 
+## Room 001 music
+
+Reception Groove uses CC0 recordings from Freesound, arranged with the original piano melody and chords.
+
+- [Upright Piano Remeau - A4 by Sadiquecat](https://freesound.org/people/Sadiquecat/sounds/794432/)
+- [Floor Tom by timgosden](https://freesound.org/people/timgosden/sounds/58899/)
+- [Acoustic Snare Rimshot by KEVOY](https://freesound.org/people/KEVOY/sounds/82281/)
+- [Metal pipe strike by Anthousai](https://freesound.org/people/Anthousai/sounds/406555/)
+
 ## Fonts
 
 - Cinzel Latin 600 (The Cinzel Project Authors), via [Fontsource](https://github.com/fontsource/font-files/tree/main/fonts/google/cinzel). SIL Open Font License 1.1; see `fonts/OFL-Cinzel.txt`. Used for hotel display numerals and door plaques. Japanese text uses local system font fallbacks.

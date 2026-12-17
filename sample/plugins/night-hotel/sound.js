@@ -7,12 +7,13 @@ const THREATENED = ['waiting', 'warning', 'passing', 'rebound', 'chase-intro', '
 
 const bedFor = (room) => room === ROOM_COUNT ? 'last-circuit' : room > CHASE_END ? 'still-corridor' : room > 15 ? 'deep' : 'ambient';
 // Long recordings are decoded only when they are about to be used, to save memory on phones.
-const MUSIC = ['ambient', 'deep', 'chase', 'narrow-passage', 'still-corridor', 'last-circuit'];
+const MUSIC = ['reception-groove', 'ambient', 'deep', 'chase', 'narrow-passage', 'still-corridor', 'last-circuit'];
 const SWELL_SECONDS = 22;
 
 // Target level of every loop for the current situation. Loops that are not listed fade out.
 export function loopLevels({ phase, room, hidden = false, threat = null, swell = false }) {
   if (phase === 'failed' || phase === 'complete') return {};
+  if (room === 1 && phase === 'safe') return { 'reception-groove': { gain: 0.34 } };
   if (phase === 'chase-intro') return { 'heart-fast': { gain: 0.6 } };
   if (phase === 'chase') {
     const music = room > CHASE_START ? 'narrow-passage' : 'chase';
@@ -77,7 +78,7 @@ export function createHotelSound(audio, random = Math.random) {
         else loops.get(name).set(level);
       }
       for (const [name, loop] of loops) if (!levels[name]) {
-        loop.stop(name === 'chase' || name === 'narrow-passage' ? 1.5 : MUSIC.includes(name) ? 5 : 0.9);
+        loop.stop(name === 'reception-groove' ? 1.2 : name === 'chase' || name === 'narrow-passage' ? 1.5 : MUSIC.includes(name) ? 5 : 0.9);
         loops.delete(name);
       }
       if (situation.phase !== 'safe') return;
