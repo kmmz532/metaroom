@@ -278,6 +278,9 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
       const count=layout.junction?2:layout.decoyX!==null?1:0;
       if(!Number.isInteger(index)||index<0||index>=count)return false;
       state.broken=setRoomBit(state.broken,room);
+      // A mistake can draw an already approaching presence closer. Do not
+      // spawn an unplanned threat in a room without suitable hiding places.
+      if(state.phase==='waiting')state.time=Math.min(state.time,1.5);
       return true;
     }
     if (kind === 'door' && canAdvance()) {
