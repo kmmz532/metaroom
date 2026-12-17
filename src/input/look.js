@@ -123,15 +123,17 @@ export function createTouchUi() {
     document.body.classList.toggle('touch-ui', state.mode === 'on' || (state.mode === 'auto' && state.lastTouch));
   update();
   addEventListener('keydown', (e) => {
-    if (!e.isTrusted || !state.lastTouch) return;
+    if (!e.isTrusted || !state.lastTouch || e.isComposing || e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
     state.lastTouch = false;
     update();
   });
   addEventListener(
     'pointerdown',
     (e) => {
-      if (e.pointerType !== 'touch' || state.lastTouch) return;
-      state.lastTouch = true;
+      if (e.pointerType !== 'touch' && e.pointerType !== 'mouse') return;
+      const next = e.pointerType === 'touch';
+      if (state.lastTouch === next) return;
+      state.lastTouch = next;
       update();
     },
     true
