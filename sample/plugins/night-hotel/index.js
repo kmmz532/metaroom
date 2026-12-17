@@ -728,14 +728,23 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         sound.play('closet-pressure', forced ? 0.6 : 0.42);
         context.showToast(t(forced?'hotel.closetEjected':'hotel.closetPressure'));
       }
-      function closetApproachClear(room,closet,at,state,radius=.25){
-        if(!closet||!at)return false;
+      function interactionBoxes(room,state){
         const boxes=[...room.colliders,...room.closets.map(c=>c.collider)];
         if(room.bedCollider)boxes.push(room.bedCollider);
         for(const door of room.sideDoors)if(!sideOpen(state,room.number,door.index))boxes.push(door.collider);
         if(room.turnCollider&&!passageIsOpen(state,room.number))boxes.push(room.turnCollider);
         boxes.push(...perimeter(room.layout,{rearOpen:room.number>oldest(state)&&passageIsOpen(state,room.number-1),exitOpen:room.number<state.room&&passageIsOpen(state,room.number)}));
-        return clearApproach(at,closet.target,boxes,radius);
+        return boxes;
+      }
+      function closetApproachClear(room,closet,at,state,radius=.25){
+        return Boolean(closet&&at&&clearApproach(at,closet.target,interactionBoxes(room,state),radius));
+      }
+      function pickupReachable(room,at,target,state){
+        if(!room||!at||!target)return false;
+        // The interaction point may touch the furniture supporting the item.
+        // Test the line up to that point without expanding the furniture footprint.
+        const boxes=interactionBoxes(room,state);
+        return clearApproach(at,target,boxes,0);
       }
       function hostAct(id, data) {
         if (!run || !data || data.kind === 'hide-bed' || data.seed !== run.state.seed || data.attempt !== run.state.attempt || !Number.isInteger(data.room) || data.room < oldest(run.state) || data.room > run.state.room) return;
@@ -747,6 +756,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const remote = remotes.find((p) => p.id === id);
         const at = id === self() ? actor.position : remote?.action?.area === HOTEL_AREA ? remote.position : null;
         if (!target || !at || distance(at, target) > (id === self() ? 1.6 : 2.15)) return;
+        if(['key','side-key','lockpick','lighter'].includes(data.kind)&&!pickupReachable(room,at,target,run.state))return;
         if(data.kind==='hide'&&(!shortApproach(at,target,id===self()? .85 : 1.15)||!closetApproachClear(room,room.closets[data.index??0],at,run.state,id===self() ? .25 : .20)))return;
         if (data.kind === 'side-close') {
           const door = room.sideDoors[data.index];
@@ -780,6 +790,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (['hide', 'hide-bed'].includes(kind) && (actor.position.y !== 0 || player.sitState.active)) return;
         const room = localRoom;
         if(kind==='hide'&&(!room.closets[index??0]||!shortApproach(actor.position,room.closets[index??0].target)||!closetApproachClear(room,room.closets[index??0],actor.position,snapshot))){
+          context.showToast(t('hotel.approachBlocked'));return;
+        }
+        if(['key','side-key','lockpick','lighter'].includes(kind)&&!pickupReachable(room,actor.position,targetFor(room,kind,index),snapshot)){
           context.showToast(t('hotel.approachBlocked'));return;
         }
         const data = { kind, index, seed: snapshot.seed, attempt:snapshot.attempt, room: room.number };
@@ -972,16 +985,16 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
               `${t('hotel.drawer')} ${drawer.index + 1}`, () => act(open ? 'drawer-close' : 'drawer', drawer.index), 1.25));
           }
           if (room.plan.battery && !collected.has(number) && battery < 99.5) actions.push(action(
-            room.batteryTarget, 'take', t('hotel.battery'), () => localPickup(room.battery,()=>{
+            room.batteryTarget, 'take', t('hotel.battery'), () => {if(!pickupReachable(room,actor.position,room.batteryTarget,s)){context.showToast(t('hotel.approachBlocked'));return;}localPickup(room.battery,()=>{
               collected.add(number);
               battery = Math.min(100, battery + 45);
               sound.play('pickup', 0.6);
-            }), 1.3));
+            });}, 1.3));
           if(room.chest&&!chestOpen(s,number))actions.push(action(room.lootTarget,'open',t('hotel.chest'),()=>act('chest'),1.35));
           if (lootAccessible(s,room.plan,number) && (room.plan.lootDrawer<0||canTakeLoot) && ['lockpick','lighter'].includes(room.plan.loot) && !lockpickTaken(s,number) && !(room.plan.loot==='lighter'&&bag.includes('L'))) actions.push(action(room.lootTarget,'take',t('hotel.'+room.plan.loot),()=>bag.length>=INVENTORY_CAPACITY?context.showToast(t('hotel.inventoryFull')):act(room.plan.loot),1.35));
-          if (room.plan.loot === 'glowstick' && canTakeLoot) actions.push(action(room.lootTarget, 'take', t('hotel.glowstick'), () => localPickup(room.loot,()=>{
+          if (room.plan.loot === 'glowstick' && canTakeLoot) actions.push(action(room.lootTarget, 'take', t('hotel.glowstick'), () => {if(!pickupReachable(room,actor.position,room.lootTarget,s)){context.showToast(t('hotel.approachBlocked'));return;}localPickup(room.loot,()=>{
             glowCollected.add(number); glowTime = Math.min(120, glowTime + 65); sound.play('glow-stick', 0.7);
-          }), 1.35));
+          });}, 1.35));
           if (number === s.room && s.phase === 'safe' && Boolean(room.plan.keyPlace) && !s.key && lockpickCount(s,self()) > 0) {
             actions.push(action(room.exit, 'pickLock', t('hotel.lockpick'), () => act('pick-lock'), 1.45));
             return actions;
@@ -1342,7 +1355,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           number === s.room && Boolean(room.plan.keyPlace) && !s.key ? 'findKey' : number < s.room ? 'backtrack' : 'next';
         const searchId = `${s.seed}:${s.attempt}:${s.room}`;
         if (searchId !== searchRoom) { searchRoom = searchId; searchClock = 0; }
-        if (!s.key && room.plan.keyPlace && number === s.room && !context.app.modal.isOpen() && !localHidden && !bedCovered && !['failed','complete','opening'].includes(s.phase)) searchClock += dt;
+        if (!s.key && room.plan.keyPlace && number === s.room && !context.app.modal.isOpen() && !localHidden && !bedCovered && s.phase==='safe') searchClock += dt;
         let text = t(`hotel.${message}`);
         const needsCrouch=message==='chaseRun'&&room.lowPass&&worldToLocal(room.layout,actor.position).z>room.lowPass.z-room.lowPass.depth/2-.3;
         touchUi.guide(needsCrouch?'crouch':null);
