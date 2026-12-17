@@ -12,6 +12,7 @@ export function createHotelAnimation(context) {
   let previousWeights = null;
   let activeFear = null;
   let scared = false;
+  let strength = 0;
   const validPosition = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
   function reach(params = {}, handle = null) {
     if (!validPosition(params.position)) return null;
@@ -38,21 +39,26 @@ export function createHotelAnimation(context) {
     const params = { position: handle.getWorldPosition(new THREE.Vector3()).toArray() };
     player.playEmote('hotel-reach', reach(params, handle), params);
   }
-  function fear(on) {
-    if (on === scared) return;
+  function fear(on, intensity = 1) {
+    if (on === scared && (!on || strength === intensity)) return;
+    const beginning = on && !scared;
     scared = on;
+    strength = intensity;
     if (on) {
-      previous = getActiveExpression();
-      previousWeights = getCustomExpression();
+      if (beginning) {
+        previous = getActiveExpression();
+        previousWeights = getCustomExpression();
+      }
       const available = new Set(adjustableExpressions().map(({ id }) => id));
       const weights = {};
-      if (available.has('eyeWide')) weights.eyeWide = 1;
-      if (available.has('browUp')) weights.browUp = 0.85;
-      if (available.has('mouthO')) weights.mouthO = 0.7;
-      else if (available.has('mouthOpen')) weights.mouthOpen = 0.75;
+      if (available.has('eyeWide')) weights.eyeWide = 0.65 + 0.35 * intensity;
+      if (available.has('browUp')) weights.browUp = 0.64 + 0.36 * intensity;
+      if (available.has('browSad')) weights.browSad = 0.12 + 0.16 * intensity;
+      if (available.has('mouthO')) weights.mouthO = 0.42 + 0.48 * intensity;
+      else if (available.has('mouthOpen')) weights.mouthOpen = 0.45 + 0.5 * intensity;
       const surprised = availableExpressions().some(({ id }) => id === 'surprised');
       // Use the whole expression when it is the only way to open the eyes.
-      if (!available.has('eyeWide') && surprised) activeFear = 'surprised';
+      if (!available.has('eyeWide') && surprised && !available.has('browUp')) activeFear = 'surprised';
       else if (Object.keys(weights).length) {
         activeFear = CUSTOM_EXPRESSION;
         setCustomExpression(weights);

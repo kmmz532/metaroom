@@ -5,7 +5,15 @@ export const PASS_TIME = 3.6;
 export const threatStartRoom = (s) => Math.max(s.start, firstRoom(s.room), s.room - 2);
 export const checkpoint = (room) => room >= 21 ? 21 : room >= 11 ? 11 : 1;
 export const firstRoom = (frontier) => Math.max(1, frontier - BACKTRACK);
-export const roomDepth = (layout) => ({ reception: 9, bedroom: 8, library: 10, gallery: 9, storage: 7.6, maze: 12 })[layout];
+export const roomDepth = (layout) => ({ reception: 9, bedroom: 8, library: 10, gallery: 9, storage: 7.6, maze: 12, ballroom: 15 })[layout];
+export const roomWidth = (layout) => layout === 'ballroom' ? 10.4 : 6.4;
+export const closetCode = (room, index) => 3 + (room - 1) * 4 + index;
+export const isClosetHidden = (value) => Number.isInteger(value) && value >= 3 && value <= closetCode(ROOM_COUNT, 3);
+export const closetIndex = (value) => (value - 3) % 4;
+export const closetRoom = (value) => Math.floor((value - 3) / 4) + 1;
+const LOOT_BASE = 2 ** ROOM_COUNT;
+export const lockpickCount = (s) => Math.floor(s.l / LOOT_BASE);
+export const lockpickTaken = (s, room) => Boolean((s.l % LOOT_BASE) & (1 << (room - 1)));
 export const roomId = (number) => `night-hotel-${number}`;
 export const doorNumber = (number) => String(number).padStart(3, '0');
 export const LAYOUTS = ['reception', 'bedroom', 'library', 'gallery', 'storage'];
@@ -24,7 +32,7 @@ export function planRoom(seed, number) {
   const rng = random(seed ^ Math.imul(number, 0x9e3779b9));
   const safe = number === 11 || number === 21;
   const layout = number === 1 || safe ? 'reception' : number === 2 ? 'bedroom' : number === 3 ? 'gallery' :
-    number === 5 || rng() < 0.24 ? 'maze' : LAYOUTS[1 + Math.floor(rng() * 4)];
+    [8, 18, 27].includes(number) ? 'ballroom' : number === 5 || rng() < 0.24 ? 'maze' : LAYOUTS[1 + Math.floor(rng() * 4)];
   const keyDrawer = number > 3 && !safe && (number === ROOM_COUNT || rng() < 0.58) ? Math.floor(rng() * 3) : -1;
   const threat = number <= 3 || safe ? null : number === ROOM_COUNT ? 'echo' :
     number === 4 ? 'rush' : rng() < 0.48 ? (rng() < 0.50 ? 'rush' : 'echo') : null;
@@ -35,14 +43,16 @@ export function planRoom(seed, number) {
     mirror: rng() < 0.5 ? -1 : 1,
     battery: number === 1 || safe || rng() < 0.36,
     tableZ: layout === 'maze' ? 1.8 : Math.floor(rng() * 3) - 1,
-    tint: Math.floor(rng() * 3)
+    tint: Math.floor(rng() * 3),
+    closets: layout === 'ballroom' ? 4 : number <= 3 || safe ? 1 : threat ? 2 + Math.floor(rng() * 2) : 1 + Math.floor(rng() * 2),
+    loot: number <= 3 ? (number === 2 ? 'glowstick' : null) : rng() < 0.34 ? 'lockpick' : rng() < 0.55 ? 'glowstick' : null
   };
 }
 
 const isActive = (phase) => !['failed', 'complete', 'opening'].includes(phase);
 
 export function createRun(seed, leader, start = 1, attempt = 0) {
-  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, party: [[leader, false]] };
+  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, party: [[leader, false]] };
   function enter(number) {
     const plan = planRoom(state.seed, number);
     Object.assign(state, { room: number, phase: plan.threat ? 'waiting' : 'safe', time: plan.threat ? plan.delay : 0,
@@ -72,7 +82,15 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     if (kind === 'hide' || kind === 'hide-bed') {
       if (member[1]) return false;
       if (kind === 'hide-bed' && planRoom(state.seed, room).layout !== 'bedroom') return false;
-      member[1] = kind === 'hide-bed' ? 2 : true;
+      if (kind === 'hide-bed') member[1] = 2;
+      else {
+        const slot = index ?? 0;
+        if (!Number.isInteger(room) || room < Math.max(state.start, firstRoom(state.room)) || room > state.room ||
+          !Number.isInteger(slot) || slot < 0 || slot >= planRoom(state.seed, room).closets) return false;
+        const code = closetCode(room, slot);
+        if (state.party.some(([, hidden]) => hidden === code)) return false;
+        member[1] = code;
+      }
       return true;
     }
     if (kind === 'unhide') {
@@ -90,7 +108,19 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
       else state.history = state.history.slice(0, room - 1) + next + state.history.slice(room);
       return true;
     }
+    if (kind === 'lockpick') {
+      if (!Number.isInteger(room) || room < Math.max(state.start, firstRoom(state.room)) || room > state.room ||
+        planRoom(state.seed, room).loot !== 'lockpick' || lockpickTaken(state, room) || lockpickCount(state) >= 3) return false;
+      state.l += LOOT_BASE + (1 << (room - 1));
+      return true;
+    }
     if (room !== state.room) return false;
+    if (kind === 'pick-lock') {
+      if (state.phase !== 'safe' || state.key || planRoom(state.seed, room).keyDrawer < 0 || lockpickCount(state) === 0) return false;
+      state.l -= LOOT_BASE;
+      state.key = true;
+      return true;
+    }
     if (kind === 'key') {
       const drawer = planRoom(state.seed, state.room).keyDrawer;
       if (drawer < 0 || state.key || !(state.opened & (1 << drawer))) return false;
@@ -106,7 +136,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
   }
   function setBedHidden(id, hidden) {
     const member = memberOf(id);
-    if (!member || member[1] === true || member[1] === (hidden ? 2 : false)) return false;
+    if (!member || isClosetHidden(member[1]) || member[1] === (hidden ? 2 : false)) return false;
     member[1] = hidden ? 2 : false;
     return true;
   }
@@ -167,8 +197,10 @@ export function validSnapshot(s) {
     (s.pass === 0 || s.pass === 1) && typeof s.history === 'string' && /^[0-7]*$/.test(s.history) &&
     s.history.length === s.room - 1 && Number.isInteger(s.broken) && s.broken >= 0 && s.broken < (1 << ROOM_COUNT) && Array.isArray(s.party) && s.party.length > 0 && s.party.length <= MAX_PLAYERS &&
     s.party.every((m) => Array.isArray(m) && m.length === 2 && typeof m[0] === 'string' &&
-      m[0].length > 0 && m[0].length <= 64 && (typeof m[1] === 'boolean' || m[1] === 2)) &&
-    new Set(s.party.map(([id]) => id)).size === s.party.length);
+      m[0].length > 0 && m[0].length <= 64 && (m[1] === false || m[1] === 2 || (isClosetHidden(m[1]) && closetRoom(m[1]) >= Math.max(s.start, firstRoom(s.room)) && closetRoom(m[1]) <= s.room && closetIndex(m[1]) < planRoom(s.seed, closetRoom(m[1])).closets))) &&
+    Number.isSafeInteger(s.l) && s.l >= 0 && s.l < 4 * LOOT_BASE &&
+    new Set(s.party.map(([id]) => id)).size === s.party.length &&
+    new Set(s.party.map(([, v]) => v).filter(isClosetHidden)).size === s.party.filter(([, v]) => isClosetHidden(v)).length);
 }
 
 export function doorIsOpen(s, number) {
@@ -191,7 +223,7 @@ export function roomPositions(seed) {
     const depth = roomDepth(plan.layout);
     const centre = rear - depth / 2;
     rear -= depth;
-    return { centre, depth };
+    return { centre, depth, width: roomWidth(plan.layout) };
   });
 }
 
