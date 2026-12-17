@@ -1,3 +1,5 @@
+import { CORRIDOR } from './layout.js';
+
 export const ROOM_COUNT = 30;
 export const MAX_PLAYERS = 4;
 export const BACKTRACK = 4;
@@ -5,8 +7,8 @@ export const PASS_TIME = 3.6;
 export const threatStartRoom = (s) => Math.max(s.start, firstRoom(s.room), s.room - 2);
 export const checkpoint = (room) => room >= 21 ? 21 : room >= 11 ? 11 : 1;
 export const firstRoom = (frontier) => Math.max(1, frontier - BACKTRACK);
-export const roomDepth = (layout) => ({ reception: 9, bedroom: 8, library: 10, gallery: 9, storage: 7.6, maze: 12, ballroom: 15, corridor: 15.6 })[layout];
-export const roomWidth = (layout) => layout === 'corridor' ? 11.6 : layout === 'ballroom' ? 10.4 : 6.4;
+export const roomDepth = (layout) => ({ reception: 9, bedroom: 8, library: 10, gallery: 9, storage: 7.6, maze: 12, ballroom: 15, corridor: CORRIDOR.depth * 3 })[layout];
+export const roomWidth = (layout) => layout === 'corridor' ? CORRIDOR.width : layout === 'ballroom' ? 10.4 : 6.4;
 export const closetCode = (room, index) => 3 + (room - 1) * 4 + index;
 export const isClosetHidden = (value) => Number.isInteger(value) && value >= 3 && value <= closetCode(ROOM_COUNT, 3);
 export const closetIndex = (value) => (value - 3) % 4;
@@ -33,7 +35,7 @@ export function planRoom(seed, number) {
   const safe = number === 11 || number === 21;
   const layout = number === 1 || safe ? 'reception' : number === 2 ? 'bedroom' : number === 3 ? 'gallery' :
     [6, 16, 25].includes(number) ? 'corridor' : [8, 18, 27].includes(number) ? 'ballroom' : number === 5 || rng() < 0.24 ? 'maze' : LAYOUTS[1 + Math.floor(rng() * 4)];
-  const keyDrawer = number > 3 && !safe && (number === ROOM_COUNT || rng() < 0.58) ? Math.floor(rng() * 3) : -1;
+  const keyDrawer = number > 3 && !safe && (number === ROOM_COUNT || layout === 'ballroom' || rng() < 0.58) ? Math.floor(rng() * 3) : -1;
   const threat = number <= 3 || safe ? null : number === ROOM_COUNT ? 'echo' :
     number === 4 ? 'rush' : rng() < 0.48 ? (rng() < 0.50 ? 'rush' : 'echo') : null;
   const plan = {
@@ -51,7 +53,8 @@ export function planRoom(seed, number) {
   plan.surfaceSide = rng() < 0.5 ? -1 : 1;
   if (layout === 'corridor') {
     plan.mirror = 1;
-    plan.tableZ = 5.2;
+    plan.tableZ = 1.65;
+    plan.dark = false;
     plan.sideLocked = Math.floor(rng() * 6);
     plan.sideKeyRoom = (plan.sideLocked + 1 + Math.floor(rng() * 5)) % 6;
     plan.keyPlace = 'side';
@@ -63,7 +66,7 @@ export function planRoom(seed, number) {
 }
 
 export const sideSlots = () => Array.from({ length: 6 }, (_, index) => ({
-  index, side: index % 2 ? -1 : 1, z: 5.2 - Math.floor(index / 2) * 5.2
+  index, side: index % 2 ? -1 : 1, z: CORRIDOR.depth * (1 - Math.floor(index / 2))
 }));
 export const sideState = (s, room) => parseInt(s.d.slice((room - 1) * 2, room * 2), 16) || 0;
 export const sideOpen = (s, room, index) => Boolean(sideState(s, room) & (1 << index));

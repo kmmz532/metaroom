@@ -252,3 +252,26 @@ test('large desk cover requires enough clearance and a low pose', () => {
   assert.equal(underDesk({ ...b, clearance: 0.7 }, at, 1.6, 1), false);
   assert.equal(underDesk(b, { ...at, y: 0 }, 1.6, 0, 1, 0), true);
 });
+
+import { CORRIDOR, corridorFixtures, corridorFurniture, closetSlots, closetClearance, footprint, overlaps } from '../sample/plugins/night-hotel/layout.js';
+test('expanded guest corridors have lights in every chamber and a clear aisle', () => {
+  assert.equal(CORRIDOR.halfAisle*2, 3.8);
+  const lights = corridorFixtures();
+  assert.equal(lights.length,9);
+  assert.equal(lights.filter(l => l.x !== 0).length,6);
+  for (const n of [6,16,25]) {
+    const plan=planRoom(42,n);
+    assert.equal(plan.dark,false);
+    const reserved=closetSlots(plan,19.2).map(closetClearance);
+    for(let i=0;i<6;i++){
+      const side=i%2?-1:1;
+      const f=corridorFurniture(i,side,CORRIDOR.depth*(1-Math.floor(i/2)));
+      const box=footprint(f.x,f.z,i===2?2.12:1.1,i===2?1.48:0.8);
+      assert.ok(reserved.every(b=>!overlaps(b,box,0.12)));
+      assert.ok(Math.abs(f.x)>CORRIDOR.halfAisle+1);
+    }
+  }
+});
+test('ballrooms always require a key', () => {
+  for(let seed=0;seed<100;seed++) for(const n of [8,18,27]) assert.ok(planRoom(seed,n).keyPlace);
+});
