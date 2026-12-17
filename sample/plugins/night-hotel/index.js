@@ -501,7 +501,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if (s.phase === 'opening') return null;
           if (localHidden) return action(localHidden === 2 ? room.bedPosition : room.hidePosition, 'unhide', t(localHidden === 2 ? 'hotel.bed' : 'hotel.closet'), () => act('unhide', localHidden));
           const actions = [action(room.hideTarget, 'hide', t('hotel.closet'), () => act('hide'))];
-          if (room.bedCollider && !bedAssist && !underBed(room.bedCollider, actor.position, actor.rotation.y, player.avatar.height, player.movement.state.proneBlend)) {
+          if (room.bedCollider && underBed(room.bedCollider, actor.position, actor.rotation.y, player.avatar.height, player.movement.state.proneBlend)) {
+            return action(actor.position, 'unhide', t('hotel.bed'), () => {
+              const side = room.plan.mirror;
+              const x = side === 1 ? room.bedCollider.maxX : room.bedCollider.minX;
+              bedAssist = { room, target: { x: x + side * (player.avatar.height * 0.5 + 0.32), z: actor.position.z }, until: performance.now() + 6500 };
+            }, 1.1);
+          }
+          if (room.bedCollider && !bedAssist) {
             actions.push(action(room.bedTarget, 'hide', t('hotel.bed'), () => {
               if (actor.position.y !== 0 || player.sitState.active) return;
               if (!player.movement.isProne()) {
@@ -546,8 +553,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (frozen()) return { forward: 0, right: 0 };
         if (!bedAssist) return move;
         if (Math.abs(move.forward) + Math.abs(move.right) > 0.01 || !player.movement.isProne() || performance.now() > bedAssist.until) { bedAssist = null; return move; }
-        const dx = bedAssist.room.bedPosition.x - actor.position.x;
-        const dz = bedAssist.room.bedPosition.z - actor.position.z;
+        const target = bedAssist.target ?? bedAssist.room.bedPosition;
+        const dx = target.x - actor.position.x;
+        const dz = target.z - actor.position.z;
         if (Math.hypot(dx, dz) < 0.15) { bedAssist = null; return move; }
         const yaw = player.view.state.yaw;
         const sign = player.view.state.mode === 2 ? -1 : 1;
