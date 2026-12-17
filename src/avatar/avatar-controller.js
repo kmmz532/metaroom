@@ -2,11 +2,13 @@
 //
 //   new AvatarController({ root, actor, rig, height, humanoid, resolveEmote, local })
 //     resolveEmote(id, params): 相手のエモートの定義を返す
-//     local: 自分のアバターのときに渡す { context(), lookTarget(), look }
-//       context(): applyBodyPose に渡す姿勢の状態 / lookTarget(): 首の向き { yaw, pitch } / look: 首の向きの状態
+//     local: 自分のアバターのときに渡す { context(), lookTarget(), look, vrm() }
+//       context(): applyBodyPose に渡す姿勢の状態 / lookTarget(): 首の向き { yaw, pitch } / look: 首の向きの状態 / vrm(): 表示中の VRM
 //
 // update(dt, { pose, action, actionAge }) の pose は
 //   [sit, crouch, deep, prone, walk, run, sprint, phase]（相手は受け取った値、自分は crouch などを context から読む）
+// 自分と相手で違うのは入力（context・表情・視線の値）とモデルの更新方法だけとし、手順は update にまとめる。
+// floorLift は、伏せた体が床に沈まないよう持ち上げた量（m）
 import {
   createExpressionController,
   extrapolateBlinkClock,
@@ -18,7 +20,14 @@ import {
   getLocalExpressionInput
 } from '@metaroom/avatar/avatar-expression-state.js';
 import { createSharedExpressions, createSharedSprings } from '@metaroom/avatar/avatar-vrm-runtime.js';
-import { applyBodyPose, updateAvatarHeadLook, updateRemoteHandTargets } from './pose.js';
+import {
+  applyBodyPose,
+  emoteBlend,
+  keepAboveFloor,
+  rigHipY,
+  updateAvatarHeadLook,
+  updateRemoteHandTargets
+} from './pose.js';
 import { AnxiousEyes, gazeAngles, gazeStrength } from './anxious-eyes.js';
 import { createSharedGaze, gazeSampleTime } from './shared-gaze.js';
 
@@ -47,6 +56,7 @@ export class AvatarController {
     this.sharedExpressions = local ? null : createSharedExpressions(root);
     this.sharedGaze = local ? null : createSharedGaze(root,this.sharedExpressions?.expressionManager,humanoid);
     this.gazeTime=0;
+    this.floorLift = 0;
     this.springs = local ? null : createSharedSprings(root);
     this.springPosition = null;
     this.expression = local
@@ -64,15 +74,14 @@ export class AvatarController {
     const def = this.resolveEmote(action.id, action.params || {});
     const t = (action.t || 0) + Math.max(0, actionAge);
     const active = def && t < def.duration;
-    const fade = def?.blendTime || 0.25;
-    const blend = active ? Math.max(0, Math.min(1, t / fade, (def.duration - t) / fade)) : 0;
+    const blend = active ? emoteBlend(def, t) : 0;
     return {
       root: this.root,
       actor: this.actor,
       rig: this.rig,
       hands: this.hands,
       height: this.height,
-      hipY: this.rig?.hipY || 0.8,
+      hipY: rigHipY(this.rig, this.height),
       crouch,
       deep,
       prone,
@@ -86,8 +95,8 @@ export class AvatarController {
   }
 
   update(dt, { pose, action = {}, actionAge = 0 } = {}) {
+    const context = pose ? this.getPoseContext(action, pose, actionAge) : null;
     if (pose) {
-      const context = this.getPoseContext(action, pose, actionAge);
       const [sit, , , , walk, run, sprint, phase] = pose;
       if (context.rig) {
         if (!context.local) {
@@ -119,16 +128,32 @@ export class AvatarController {
           blinkClock: extrapolateBlinkClock(action.blinkClock, actionAge)
         };
     this.expression.update(dt, input);
+    if (this.local) this.updateLocalModel(dt, context ?? this.local.context());
+    else this.updateSharedModel(dt, action, actionAge);
+    // スキンと揺れものを反映した後に測る
+    this.floorLift = context?.root && context.prone ? keepAboveFloor(context.root, context.actor) : 0;
+  }
+
+  // 自分のアバター。VRM が持つ視線・表情・揺れものの処理に任せる
+  updateLocalModel(dt, { root, actor, rig, anxiousGaze: gaze, firstPersonSwing }) {
+    const vrm = this.local.vrm?.() ?? null;
+    const nativeGaze = this.eyes.updateVrm(dt, vrm, gaze);
+    // 1人称で腕を振るときは、カメラを置いて腕の向きを決めた後に player.js が更新する
+    if (!firstPersonSwing) vrm?.update(dt);
+    if (!nativeGaze)
+      this.eyes.update(dt, root, vrm?.humanoid, actor, gaze, vrm?.humanoid?.getRawBoneNode?.('head') ?? rig?.head?.bone);
+  }
+
+  // 相手のアバター。共有用のモデルから作り直した視線・表情・揺れものを更新する
+  updateSharedModel(dt, action, actionAge) {
     this.humanoid?.update();
-    if(!this.local){
-      const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const strength=gazeStrength(action.hotelGaze??action.hotelFear??0,reduced);
-      this.gazeTime=strength>0?(gazeSampleTime(action.hotelGazeTime,actionAge)??this.gazeTime+Math.max(0,Math.min(dt,.1))):0;
-      if(this.sharedGaze){
-        const {yaw,pitch}=gazeAngles(this.gazeTime,strength);
-        this.sharedGaze.applyYawPitch(yaw,pitch);
-      }else this.eyes.update(dt,this.root,this.humanoid,this.actor,this.humanoid?0:strength,this.humanoid?.getRawBoneNode?.('head')??this.rig?.head?.bone,this.gazeTime);
-    }
+    const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const strength=gazeStrength(action.hotelGaze??action.hotelFear??0,reduced);
+    this.gazeTime=strength>0?(gazeSampleTime(action.hotelGazeTime,actionAge)??this.gazeTime+Math.max(0,Math.min(dt,.1))):0;
+    if(this.sharedGaze){
+      const {yaw,pitch}=gazeAngles(this.gazeTime,strength);
+      this.sharedGaze.applyYawPitch(yaw,pitch);
+    }else this.eyes.update(dt,this.root,this.humanoid,this.actor,this.humanoid?0:strength,this.humanoid?.getRawBoneNode?.('head')??this.rig?.head?.bone,this.gazeTime);
     this.sharedExpressions?.expressionManager.update();
     if (this.springs) {
       // 毎フレームの割り当てを避けるため、前回と今回の位置のベクトルを入れ替えて使用する

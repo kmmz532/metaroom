@@ -26,7 +26,7 @@ import {
   createGait,
   createTrackedHands,
   headLookToward,
-  keepAboveFloor,
+  rigHipY,
   setTrackedHands,
   startEmote
 } from '../avatar/pose.js';
@@ -341,7 +341,7 @@ export function createPlayer(
   const controller = new AvatarController({
     resolveEmote,
     applyPose,
-    local: { context: poseContext, lookTarget, look: headLook }
+    local: { context: poseContext, lookTarget, look: headLook, vrm: () => avatar.vrm }
   });
   // 伏せたときに体が床に埋まらないよう持ち上げた量（m）
   let floorLift = 0;
@@ -386,7 +386,7 @@ export function createPlayer(
     canLieDown: () => (movementRest.canLieDown?.() ?? true) && hooks.check('player:lie-down'),
     canStandFromProne: () => (movementRest.canStandFromProne?.() ?? true) && hooks.check('player:stand-from-prone')
   });
-  const hipY = () => (avatar.bones || avatar.defaultParts)?.hipY || avatar.height * 0.5;
+  const hipY = () => rigHipY(avatar.bones || avatar.defaultParts, avatar.height);
   const sitting = createSitting({
     state: sitState,
     actor: group,
@@ -562,11 +562,7 @@ export function createPlayer(
     const { walk, run, sprint, cycle } = gait.state;
     try {
       controller.update(dt, { pose: [sitState.blend, 0, 0, 0, walk, run, sprint, cycle] });
-      const gaze=poseContext().anxiousGaze;
-      const nativeGaze=controller.eyes.updateVrm(dt,avatar.vrm,gaze);
-      if (avatar.vrm && !isFirstPersonSwing()) avatar.vrm.update(dt);
-      if(!nativeGaze)controller.eyes.update(dt,avatar.root,avatar.vrm?.humanoid,group,gaze,avatar.vrm?.humanoid?.getRawBoneNode?.('head')??rig()?.head?.bone);
-      floorLift = movement.state.proneBlend && avatar.root ? keepAboveFloor(avatar.root, group) : 0;
+      floorLift = controller.floorLift;
       poseError = null;
     } catch (error) {
       const message = String(error?.message || error);
