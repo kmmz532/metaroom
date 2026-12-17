@@ -202,19 +202,19 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         try { saves = loadCheckpoints(window.localStorage,difficultyOf(snapshot)); } catch { /* Storage may be disabled. */ }
         const body = document.createElement('div');
         body.className = 'night-hotel-terminal';
-        const intro = document.createElement('p');
-        intro.textContent = t('hotel.saveHelp');
-        const header=document.createElement('header');header.textContent=t('hotel.terminal.system');body.append(header,intro);
+        const header=document.createElement('header');
+        const crest=document.createElement('span');crest.className='hotel-terminal-crest';crest.setAttribute('aria-hidden','true');header.append(crest);body.append(header);
         const difficulty=difficultyOf(snapshot);
-        const label=document.createElement('h3');label.textContent=t('hotel.difficulty')+': '+t('hotel.difficulty.'+difficulty);body.append(label);
+        const label=document.createElement('h3');label.textContent=t('hotel.difficulty');body.append(label);
         if(authority()&&run?.state.room===1){
           const modes=document.createElement('div');modes.className='hotel-terminal-modes';body.append(modes);
           for(const mode of DIFFICULTIES){
             const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=t('hotel.difficulty.'+mode);button.setAttribute('aria-pressed',String(mode===difficulty));button.disabled=mode===difficulty;
             button.addEventListener('click',()=>{if(!authority()||!run?.setDifficulty(mode))return;context.dialog.closeDialog();publish();openTerminal();});modes.append(button);
           }
-          const help=document.createElement('p');help.textContent=t('hotel.difficulty.help');body.append(help);
+          const help=document.createElement('p');help.textContent=t('hotel.difficulty.shortHelp');body.append(help);
         }
+        if(!authority()||run?.state.room!==1){label.textContent=t('hotel.difficulty')+': '+t('hotel.difficulty.'+difficulty);}
         const checkpointLabel=document.createElement('h3');checkpointLabel.textContent=t('hotel.terminal.checkpoints');body.append(checkpointLabel);
         const slots=document.createElement('div');slots.className='hotel-terminal-slots';body.append(slots);
         if (authority() && run?.state.room === 1) for (const number of CHECKPOINTS) {
