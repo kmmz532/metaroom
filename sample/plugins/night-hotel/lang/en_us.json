@@ -98,5 +98,7 @@
   "hotel.shared": "Shared keys",
   "hotel.chest": "Chest",
   "hotel.closetPressure": "Something is inside the wardrobe…",
-  "hotel.closetEjected": "Something pushed you out. You cannot hide in a wardrobe for a few seconds."
+  "hotel.closetEjected": "Something pushed you out. You cannot hide in a wardrobe for a few seconds.",
+  "hotel.powerPanel": "Electrical panel",
+  "hotel.restorePower": "Restore power"
 }

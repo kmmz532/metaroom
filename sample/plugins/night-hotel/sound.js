@@ -45,6 +45,7 @@ export function createHotelSound(audio) {
       const d = t - start;
       return a + (d < 0 ? 0 : (sine(1400 + i * 120, d) + sine(2273 + i * 90, d) * 0.35) * Math.exp(-15 * d) * 0.22);
     }, 0)),
+    'chest-open': wav(.72,(t,n)=> (n*.45+sine(132+t*45,t)*.15)*Math.sin(Math.PI*t/.72)+sine(260,t)*.25*Math.exp(-45*Math.abs(t-.12))),
     'closet-pressure': wav(1.6,(t,n,d)=>(n*.38+sine(56,t)*.24+sine(109,t)*.12)*Math.sin(Math.PI*t/d)*(.35+.65*Math.pow(Math.sin(t*11),2))),
     presence: wav(3.4, (t, n, d) => (sine(47, t) * 0.17 + sine(92, t) * 0.08 + n * 0.21) * Math.sin(Math.PI * t / d) * (0.65 + 0.35 * Math.sin(t * 4))),
     warning: wav(2.6, (t, n) => (sine(310, t) * 0.08 + n * 0.35) * (0.5 + 0.5 * sine(7, t)) *

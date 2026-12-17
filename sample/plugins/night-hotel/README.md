@@ -34,4 +34,6 @@ Five personal inventory slots are filled left-to-right in pickup order. The flas
 
 The compact HUD uses square item slots at all screen sizes and a minimal corner room counter. Some personal items are stored in small hinged chests on existing furniture. Chest opening is shared and synchronized before loot can be taken.
 
-Wardrobe pressure encourages movement: outside an encounter, occupying a wardrobe for 18 seconds triggers a warning and after 25 seconds forces the player to exit, with a 5-second re-entry cooldown. The host controls this mechanic. It resets during dangerous passes and is disabled in introductory and checkpoint rooms; crawling under furniture is unaffected.
+Wardrobe pressure encourages movement: outside an encounter, occupying a wardrobe for 32 seconds triggers a warning and after 42 seconds forces the player to exit, with a 3-second re-entry cooldown. Pressure only accumulates during the safe phase. The host controls this mechanic. It resets during dangerous passes and is disabled in introductory and checkpoint rooms; crawling under furniture is unaffected.
+
+Some loot is hidden inside drawers, independently of key placement. Opening a drawer or chest is synchronized before loot can be collected. Electrical panels in selected rooms restore local lighting after darkness or damage; restoration is synchronized and only available outside an encounter.

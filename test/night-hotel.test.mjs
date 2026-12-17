@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked, underDesk, chestOpen } from '../sample/plugins/night-hotel/game.js';
+import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked, underDesk, chestOpen, CLOSET_PRESSURE, lootAccessible, roomUnpowered, powerRestored } from '../sample/plugins/night-hotel/game.js';
 
 function advance(run) {
   const s = run.state;
@@ -208,6 +208,7 @@ test('lockpick can be collected only once and spent at a locked door', () => {
   const seed = Array.from({length:100}, (_,i)=>i).find(s => planRoom(s,11).loot === 'lockpick' && planRoom(s,12).keyPlace);
   const run = createRun(seed, 'host', 11);
   if(planRoom(seed,11).chest)assert.equal(run.act('host','chest'),true);
+  if(planRoom(seed,11).lootDrawer>=0)assert.equal(run.act('host','drawer',planRoom(seed,11).lootDrawer),true);
   assert.equal(run.act('host', 'lockpick'), true);
   assert.equal(run.act('host', 'lockpick'), false);
   assert.equal(lockpickCount(run.state), 1);
@@ -300,6 +301,7 @@ test('personal inventory stores items in acquisition order with shared keys excl
  const seed=Array.from({length:1000},(_,i)=>i).find(i=>planRoom(i,11).loot==='lockpick');
  const run=createRun(seed,'host',11);run.join('guest');
  if(planRoom(seed,11).chest)assert.equal(run.act('guest','chest'),true);
+ if(planRoom(seed,11).lootDrawer>=0)assert.equal(run.act('guest','drawer',planRoom(seed,11).lootDrawer),true);
  assert.equal(run.act('guest','lockpick'),true);
  assert.equal(run.state.party[0][2],'F');assert.equal(run.state.party[1][2],'FP');
  assert.equal(run.act('host','lockpick'),false);
@@ -326,12 +328,14 @@ test('wardrobe pressure warns and ejects only outside encounters',()=>{
  assert.equal(run.state.room,12);
  assert.equal(run.state.phase,'safe');
  assert.equal(run.act('host','hide'),true);
- assert.deepEqual(run.updateClosetPressure(17),[]);
+ assert.deepEqual(run.updateClosetPressure(CLOSET_PRESSURE.warning-1),[]);
  assert.deepEqual(run.updateClosetPressure(1),[{id:'host',forced:false}]);
- assert.deepEqual(run.updateClosetPressure(7),[{id:'host',forced:true}]);
+ assert.deepEqual(run.updateClosetPressure(CLOSET_PRESSURE.eject-CLOSET_PRESSURE.warning),[{id:'host',forced:true}]);
  assert.equal(run.state.party[0][1],false);
  assert.equal(run.act('host','hide'),false);
- run.updateClosetPressure(5);
+ run.updateClosetPressure(CLOSET_PRESSURE.cooldown-.1);
+ assert.equal(run.act('host','hide'),false);
+ run.updateClosetPressure(.2);
  assert.equal(run.act('host','hide'),true);
  run.state.phase='warning';
  assert.deepEqual(run.updateClosetPressure(30),[]);
@@ -347,4 +351,41 @@ test('wardrobe pressure leaves checkpoints and physical furniture hiding alone',
  run.setBedHidden('host',true);
  assert.deepEqual(run.updateClosetPressure(60),[]);
  assert.equal(run.state.party[0][1],2);
+});
+
+test('drawer loot is inaccessible until opened, and cannot share the key drawer',()=>{
+ const seed=Array.from({length:1000},(_,i)=>i).find(i=>['lockpick','lighter'].includes(planRoom(i,11).loot)&&planRoom(i,11).lootDrawer>=0);
+ const run=createRun(seed,'host',11),plan=planRoom(seed,11);
+ assert.notEqual(plan.lootDrawer,plan.keyDrawer);
+ assert.equal(lootAccessible(run.snapshot(),plan,11),false);
+ assert.equal(run.act('host',plan.loot),false);
+ assert.equal(run.act('host','drawer',plan.lootDrawer),true);
+ assert.equal(lootAccessible(run.snapshot(),plan,11),true);
+ assert.equal(run.act('host',plan.loot),true);
+ assert.equal(run.act('host',plan.loot),false);
+});
+test('electrical panels restore only local dark or damaged rooms outside an encounter',()=>{
+ const seed=Array.from({length:2000},(_,i)=>i).find(i=>planRoom(i,12).powerPanel&&planRoom(i,12).dark);
+ const run=createRun(seed,'host',11);run.act('host','door');run.tick(.8);
+ const plan=planRoom(seed,12);
+ if(run.state.phase!=='safe'){
+   assert.equal(run.act('host','restore-power'),false);
+   run.tick(30,{exposed:()=>false});
+ }
+ assert.equal(roomUnpowered(run.snapshot(),plan,12),true);
+ assert.equal(run.act('host','restore-power',null,11),false);
+ assert.equal(run.act('host','restore-power'),true);
+ assert.equal(powerRestored(run.snapshot(),12),true);
+ assert.equal(roomUnpowered(run.snapshot(),plan,12),false);
+ assert.equal(run.act('host','restore-power'),false);
+ run.state.broken |= 1<<11;
+ assert.equal(run.act('host','restore-power'),true);
+ assert.equal(roomUnpowered(run.snapshot(),plan,12),false);
+ assert.equal(validSnapshot(run.snapshot()),true);
+});
+test('wardrobe pressure does not accumulate while an encounter is pending',()=>{
+ const run=createRun(42,'host',11);run.act('host','door');run.tick(.8);
+ run.state.phase='waiting';run.act('host','hide');
+ assert.deepEqual(run.updateClosetPressure(120),[]);
+ assert.equal(run.state.party[0][1],closetCode(12,0));
 });

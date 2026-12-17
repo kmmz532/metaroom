@@ -98,5 +98,7 @@
   "hotel.shared": "共有鍵",
   "hotel.chest": "宝箱",
   "hotel.closetPressure": "クローゼットの中に何かいる……。",
-  "hotel.closetEjected": "何かに追い出された。少しの間、入り直せない。"
+  "hotel.closetEjected": "何かに追い出された。少しの間、入り直せない。",
+  "hotel.powerPanel": "配電盤",
+  "hotel.restorePower": "照明を復旧する"
 }

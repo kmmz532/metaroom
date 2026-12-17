@@ -205,6 +205,17 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     moving.push({ node: pendant, kind: 'lamp', z: dz, x: fx });
     lights.push({ x: fx, y: 2.24, z: dz, mount: pendant, range, strength });
   }
+  // Recessed electrical panel near the entrance; it does not occupy floor space.
+  let powerPanel=null;
+  if(plan.powerPanel){
+    const panel=new THREE.Group();panel.position.set(1.22,1.32,DEPTH/2-.16);group.add(panel);
+    box(panel,palette.dark,0,0,0,.37,.46,.12);
+    box(panel,palette.trim,0,0,-.075,.32,.4,.035);
+    const ledMat=new THREE.MeshStandardMaterial({color:0x8ba58b,emissive:0x436e46,emissiveIntensity:.65});
+    const led=box(panel,ledMat,.09,.13,-.10,.045,.045,.018);
+    const handle=box(panel,palette.gold,-.055,-.055,-.12,.075,.14,.065);
+    powerPanel={handle,led,ledMat,target:{x:x+1.22*plan.mirror,z:z+DEPTH/2-.85}};
+  }
   // A dresser, drawer pulls, a book and a small framed picture.
   const tableX = WIDTH / 2 - 0.65;
   const tableZ = plan.layout === 'ballroom' ? 1.25 : plan.tableZ;
@@ -546,8 +557,11 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     const handle=box(lid,palette.gold,0,-.01,.365,.08,.08,.028);
     loot.position.set(0,.063,0);body.add(loot);
     chest={lid,handle};
+  }else if(plan.lootDrawer>=0){
+    loot.position.set(.18,.005,.06);
+    drawers[plan.lootDrawer].mesh.add(loot);
   }else group.add(loot);
-  loot.visible = Boolean(plan.loot)&&!plan.chest;
+  loot.visible = Boolean(plan.loot)&&!plan.chest&&plan.lootDrawer<0;
   const creature = new THREE.Group();
   const shadow = new THREE.MeshBasicMaterial({ color: 0x080609 });
   const eye = new THREE.MeshBasicMaterial({ color: plan.threat === 'echo' ? 0x9cdbff : 0xff8862 });
@@ -598,7 +612,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   batchRoom(group);
   return {
     number, bulbMaterial, lightLevel: 8,
-    id: roomId(number), group, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, drawers, battery, loot, chest, plan, tableX, bedCollider,
+    id: roomId(number), group, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, drawers, battery, loot, chest, powerPanel, plan, tableX, bedCollider,
     spawn: { x, z: z + DEPTH / 2 - 1.2 },
     exit: { x, z: z - DEPTH / 2 + 0.34 },
     entrance: { x, z: z + DEPTH / 2 - 0.34 },
@@ -609,7 +623,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     keyTarget: plan.keyPlace === 'drawer' ? drawers[plan.keyDrawer].target : surfaceTarget ?? { x: worldX(tableX - 0.90), z: z + tableZ },
     drawerTarget: { x: worldX(tableX - 0.90), z: z + tableZ },
     batteryTarget: { x: worldX(tableX - 0.70), z: z + tableZ - 0.27 },
-    lootTarget: { x: worldX(tableX - 0.75), z: z + tableZ + 0.08 },
+    lootTarget: plan.lootDrawer>=0 ? drawers[plan.lootDrawer].target : { x: worldX(tableX - 0.75), z: z + tableZ + 0.08 },
     supports: [...colliders, ...(bedCollider ? [bedCollider] : [])].filter(c => Number.isFinite(c.topY)),
     centre: { x, z }
   };

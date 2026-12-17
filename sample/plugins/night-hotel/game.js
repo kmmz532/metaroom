@@ -4,6 +4,7 @@ export const ROOM_COUNT = 30;
 export const MAX_PLAYERS = 4;
 export const BACKTRACK = 4;
 export const PASS_TIME = 3.6;
+export const CLOSET_PRESSURE = Object.freeze({ warning: 32, eject: 42, cooldown: 3 });
 export const threatStartRoom = (s) => Math.max(s.start, firstRoom(s.room), s.room - 2);
 export const checkpoint = (room) => room >= 21 ? 21 : room >= 11 ? 11 : 1;
 export const firstRoom = (frontier) => Math.max(1, frontier - BACKTRACK);
@@ -15,6 +16,9 @@ export const closetIndex = (value) => (value - 3) % 4;
 export const closetRoom = (value) => Math.floor((value - 3) / 4) + 1;
 const LOOT_BASE = 2 ** ROOM_COUNT;
 export const chestOpen=(s,room)=>Boolean(s.c & (1 << (room-1)));
+export const powerRestored = (s,room) => Boolean(s.p & (1 << (room-1)));
+export const roomUnpowered = (s,plan,room) => Boolean(s.broken & (1 << (room-1))) || (plan.dark && !powerRestored(s,room));
+export const lootAccessible = (s,plan,room) => Boolean(plan.loot && (!plan.chest || chestOpen(s,room)) && (plan.lootDrawer < 0 || (openedDrawers(s,room) & (1 << plan.lootDrawer))));
 export const INVENTORY_CAPACITY = 5;
 export const inventoryOf = (s,id) => s.party.find(m=>m[0]===id)?.[2] ?? '';
 export const lockpickCount = (s,id) => (id === undefined ? s.party.map(m=>m[2]).join('') : inventoryOf(s,id)).split('P').length-1;
@@ -67,6 +71,9 @@ export function planRoom(seed, number) {
   }
   plan.chest = Boolean(['lockpick','lighter'].includes(plan.loot) && number > 3 && rng() < 0.42);
   if (plan.keyPlace !== 'drawer') plan.keyDrawer = -1;
+  const drawers = [0,1,2].filter(i=>i!==plan.keyDrawer);
+  plan.lootDrawer = plan.loot && !plan.chest && number > 3 && rng()<0.42 ? drawers[Math.floor(rng()*drawers.length)] : -1;
+  plan.powerPanel = number > 3 && !safe && (number===9 || number===19 || number===28 || rng()<0.30);
   return plan;
 }
 
@@ -84,7 +91,7 @@ export const keyAccessible = (s, plan, room) => Boolean(plan.keyPlace &&
 const isActive = (phase) => !['failed', 'complete', 'opening'].includes(phase);
 
 export function createRun(seed, leader, start = 1, attempt = 0) {
-  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, c: 0, d: '00'.repeat(ROOM_COUNT), stats: [0,0,0,0,0,1], party: [[leader, false, 'F']] };
+  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, c: 0, p: 0, d: '00'.repeat(ROOM_COUNT), stats: [0,0,0,0,0,1], party: [[leader, false, 'F']] };
   // Elapsed milliseconds, exit keys, guest keys, encounters survived, lockpicks spent, peak party.
   let elapsedMs = 0;
   const closetPressure = new Map();
@@ -158,6 +165,15 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
       member[2]=member[2].replace('L','');
       return true;
     }
+    if (kind === 'restore-power') {
+      if(state.phase!=='safe'||!Number.isInteger(room)||room<Math.max(state.start,firstRoom(state.room))||room>state.room)return false;
+      const plan=planRoom(state.seed,room);
+      if(!plan.powerPanel||!roomUnpowered(state,plan,room))return false;
+      const bit=1 << (room-1);
+      state.p |= bit;
+      state.broken &= ~bit;
+      return true;
+    }
     if (kind === 'chest') {
       if(!Number.isInteger(room)||room<Math.max(state.start,firstRoom(state.room))||room>state.room||!planRoom(state.seed,room).chest||chestOpen(state,room))return false;
       state.c |= 1 << (room-1);
@@ -165,7 +181,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     }
     if (kind === 'lockpick' || kind === 'lighter') {
       if (!Number.isInteger(room) || room < Math.max(state.start, firstRoom(state.room)) || room > state.room ||
-        planRoom(state.seed, room).loot !== kind || (planRoom(state.seed,room).chest&&!chestOpen(state,room)) || lockpickTaken(state, room) || member[2].length >= INVENTORY_CAPACITY ||
+        planRoom(state.seed, room).loot !== kind || !lootAccessible(state,planRoom(state.seed,room),room) || lockpickTaken(state, room) || member[2].length >= INVENTORY_CAPACITY ||
         (kind==='lighter' && member[2].includes('L'))) return false;
       member[2] += kind==='lockpick'?'P':'L';
       state.l |= 1 << (room - 1);
@@ -235,7 +251,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
   function updateClosetPressure(dt) {
     if(!isActive(state.phase))return [];
     const delta=Number.isFinite(dt)?Math.max(0,dt):0;
-    const safeToExit=state.phase==='safe'||state.phase==='waiting';
+    const safeToExit=state.phase==='safe';
     const events=[];
     for(const member of state.party){
       const [id,hidden]=member;
@@ -247,14 +263,14 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
       }
       const previous=closetPressure.get(id)??0;
       const age=previous+delta;
-      if(age>=25){
+      if(age>=CLOSET_PRESSURE.eject){
         member[1]=false;
         closetPressure.delete(id);
-        closetCooldown.set(id,5);
+        closetCooldown.set(id,CLOSET_PRESSURE.cooldown);
         events.push({id,forced:true});
       }else{
         closetPressure.set(id,age);
-        if(previous<18&&age>=18)events.push({id,forced:false});
+        if(previous<CLOSET_PRESSURE.warning&&age>=CLOSET_PRESSURE.warning)events.push({id,forced:false});
       }
     }
     return events;
@@ -324,6 +340,7 @@ export function validSnapshot(s) {
     validStats(s.stats) && s.stats[5] >= s.party.length &&
     typeof s.d === 'string' && /^[0-9a-f]{60}$/.test(s.d) &&
     Number.isSafeInteger(s.c)&&s.c>=0&&s.c<LOOT_BASE &&
+    Number.isSafeInteger(s.p)&&s.p>=0&&s.p<LOOT_BASE &&
     Number.isSafeInteger(s.l) && s.l >= 0 && s.l < LOOT_BASE &&
     new Set(s.party.map(([id]) => id)).size === s.party.length &&
     new Set(s.party.map(([, v]) => v).filter(isClosetHidden)).size === s.party.filter(([, v]) => isClosetHidden(v)).length);
