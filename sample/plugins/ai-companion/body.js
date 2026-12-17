@@ -8,6 +8,7 @@ import { createDefaultAvatars } from 'metaroom/avatar/default-avatars.js';
 import { createOverheadAnchor } from 'metaroom/avatar/overhead-anchor.js';
 import { createGait, headLookToward } from 'metaroom/avatar/pose.js';
 import { findPath, freeSpotNear, spotBeside } from './path.js';
+import { companionFearFace } from '../../scared-face.js';
 
 const WALK = 1.9;
 const RUN = 3.9;
@@ -51,6 +52,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   let visible = false;
   let actions = 0; // 動作を始めた回数。受け取る側が、同じ動作のやり直しを見分ける
   let count = 0;
+  let fearTime=0,previousFear=0;
 
   const createController = ({ root, actor, rig, height, humanoid }) =>
     new AvatarController({
@@ -241,9 +243,14 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       record.action.look = [yaw, pitch];
     }
     const { walk, run, sprint, cycle } = gait.state;
+    const fear=record.action.hotelFear??0;
+    if(fear!==previousFear)fearTime=0;
+    else fearTime+=dt;
+    previousFear=fear;
+    const expression=fear>0?companionFearFace(ref.controller.expressionTargets??new Map(),fear,fearTime,{waiting:fear<.5,reduced:typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches}):{};
     ref.controller.update(dt, {
       pose: [0, crouch, crouch, 0, walk, run, sprint, cycle],
-      action: record.action,
+      action: { ...record.action, ...expression },
       actionAge: (performance.now() - record.actionAt) / 1000
     });
     for (const material of ref.animatedMaterials ?? []) material.update(dt);

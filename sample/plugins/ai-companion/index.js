@@ -1,5 +1,5 @@
 // AIの仲間。プレイヤーについて歩き、チャットの指示に従い、ゲームにも参加する。
-// 行動はルールで決め、会話だけを端末内の言語モデル（brain-worker.js）で作る。
+// 行動はルールで実行し、会話がオンなら端末内のモデルが登録済みツールを選ぶ。
 //
 // ゲームは登録先 ai-game に次を登録して対応する（night-hotel/companion-game.js が例）
 //   active(): 今そのゲームの中か / paused(): 一時停止中か
@@ -14,6 +14,7 @@ import { createBrain } from './brain.js';
 import { deleteModel } from './model.js';
 import { addressed, packState, readState, SEND_SECONDS, STALE_SECONDS } from './net.js';
 import { cleanReply, readOrder } from './orders.js';
+import { availableTools, toolPrompt, parseAgentOutput, executeTool } from './agent-tools.js';
 import { createTricks, EMOTES, readTrick } from './tricks.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
@@ -44,6 +45,8 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       const chat = context.plugin('chat');
       const mp = context.plugin('multiplayer');
       context.defineRegistry('ai-game');
+      context.defineRegistry('ai-action');
+      const actions=context.registry('ai-action');
       const games = context.registry('ai-game');
       const currentGame = () => games.values().find((game) => game.active()) ?? null;
 
@@ -62,6 +65,8 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       let order = 'follow';
       let area = null;
       let history = [];
+      let requestVersion=0,queued=null,thinking=false;
+      function cancelAgent(){requestVersion++;queued=null;}
       let mood;
       let moodTime = 0;
       const models = [...avatars];
@@ -165,6 +170,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         if (talk) brain.start();
       }
       function stop() {
+        cancelAgent();
         if (!body) return;
         if (body.isVisible()) send('state', null);
         game?.leave(ID);
@@ -184,6 +190,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         talk = value;
         savePref(pref('talk'), value);
         if (!value) {
+          cancelAgent();
           if (brain.status() !== 'off') brain.stop();
         } else if (body) brain.start();
       }
@@ -260,53 +267,104 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         order = next;
         say(t(`aiCompanion.order.${next}.reply`));
       }
-      async function answer(text) {
-        if (brain.status() !== 'ready') {
-          say(t(brain.status() === 'loading' ? 'aiCompanion.say.loading' : 'aiCompanion.say.help'));
-          return;
-        }
-        const facts = (currentGame()?.situation() ?? [['aiCompanion.prompt.lobby']]).map(([key, values]) => t(key, values));
-        history.push({ role: 'user', content: text });
-        history = history.slice(-HISTORY);
-        const asked = history;
-        const reply = cleanReply(
-          await brain.reply([
-            { role: 'system', content: `${t('aiCompanion.prompt.system')}\n${t('aiCompanion.prompt.now')}${facts.join('')}` },
-            { role: 'user', content: t('aiCompanion.prompt.example') },
-            { role: 'assistant', content: t('aiCompanion.prompt.exampleReply') },
-            ...asked
-          ])
-        );
-        if (!present()) return;
-        if (reply) history.push({ role: 'assistant', content: reply });
-        say(reply || t('aiCompanion.say.help'), moodOfReply(reply) ?? moodOfReply(text));
+      // Model tools are registered capabilities with runtime availability.
+      const allowedOrder=id=>present()&&(id==='follow'||id==='wait'||Boolean(currentGame()));
+      for(const [id,description] of Object.entries({
+        follow:'Follow the person speaking / ついていく',
+        wait:'Stop and wait here / 待つ',
+        search:'Search for hotel keys and objectives / 鍵や仕掛けを探す',
+        open:'Open the next hotel door / 次の扉を開ける',
+        hide:'Hide from danger in the hotel / 隠れる'
+      }))context.register('ai-action',id,{
+        description,available:()=>allowedOrder(id),
+        execute:(_args,{sender})=>{leader=sender;give(id);return true;}
+      });
+      function doTrick(trick,sender){
+        const playing=currentGame(),gesture=EMOTES.includes(trick.id);
+        if(playing&&!(gesture&&playing.calm?.()))return false;
+        tricks.cancel();
+        if(!tricks.start(trick))return false;
+        leader=sender;
+        say(t(`aiCompanion.trick.${gesture?'emote':trick.id}`),'joy');
+        return true;
+      }
+      const countArg={type:'integer',min:1,max:5,default:1};
+      for(const [id,description] of Object.entries({
+        circle:'Walk around the speaker in a circle / 周りを一周する',
+        spin:'Spin in place / その場で回る',
+        jump:'Jump / ジャンプする',
+        wander:'Walk around nearby at random / うろうろする、散歩する'
+      }))context.register('ai-action',id,{
+        description,available:()=>present()&&!currentGame(),
+        args:id==='wander'?{seconds:{type:'integer',min:3,max:30,default:10}}:{count:countArg},
+        execute:(args,{sender})=>doTrick({id,...args},sender)
+      });
+      context.register('ai-action','emote',{
+        description:'Play a gesture / 身振りをする',
+        args:{name:{type:'enum',values:EMOTES}},
+        available:()=>present()&&(!currentGame()||currentGame()?.calm?.()),
+        execute:({name},{sender})=>doTrick({id:name,count:1},sender)
+      });
+      function fallback(text,sender){
+        const playing=currentGame(),calm=playing?.calm?.()??true;
+        const trick=readTrick(text);
+        if(trick){if(!doTrick(trick,sender))say(t('aiCompanion.trick.later'));return true;}
+        const next=readOrder(text,{calm});
+        if(next&&allowedOrder(next)){leader=sender;give(next);return true;}
+        return false;
+      }
+      async function drainAgent(){
+        if(thinking)return;
+        thinking=true;
+        try{
+          while(queued){
+            const {text,sender,version}=queued;queued=null;
+            if(!present()||!talk||brain.status()!=='ready')continue;
+            const playing=currentGame(),here=player.areas.currentId();
+            const facts=(playing?.situation()??[['aiCompanion.prompt.lobby']]).map(([key,values])=>t(key,values));
+            const offered=availableTools(actions);
+            const raw=await brain.reply([
+              {role:'system',content:`${t('aiCompanion.prompt.system')}\n${t('aiCompanion.prompt.now')}${facts.join('')}\n${toolPrompt(offered)}`},
+              ...history.slice(-HISTORY),
+              {role:'user',content:text}
+            ],{structured:true});
+            if(version!==requestVersion||!present()||!talk||here!==player.areas.currentId()||playing!==currentGame()||sender&&!people().some(p=>p.id===sender))continue;
+            const call=parseAgentOutput(raw);
+            if(call?.tool){
+              let accepted=false;
+              try{accepted=executeTool(actions,call,offered,{sender})===true;}catch(error){console.warn('AI companion tool failed',error);}
+              if(!accepted)say(t('aiCompanion.say.cannotAct'));
+              history.push({role:'user',content:text},{role:'assistant',content:accepted?JSON.stringify(call):JSON.stringify({reply:t('aiCompanion.say.cannotAct')})});
+            }else if(call?.reply){
+              const reply=cleanReply(call.reply);
+              say(reply||t('aiCompanion.say.unclear'),moodOfReply(reply)??moodOfReply(text));
+              history.push({role:'user',content:text},{role:'assistant',content:JSON.stringify({reply})});
+            }else if(!fallback(text,sender))say(t('aiCompanion.say.unclear'));
+            history=history.slice(-HISTORY);
+          }
+        }catch(error){console.warn('AI companion inference failed',error);}
+        finally{thinking=false;}
       }
       hooks.on('chat:send', (text) => hear(text, null));
       hooks.filter('chat:receive', (shown, sender) => {
-        // 発言が画面に出た後で答える
-        if (shown) queueMicrotask(() => hear(shown.text, sender));
+        if (shown) hear(shown.text, sender);
         return shown;
       });
-      function hear(said, sender) {
-        if (!present()) return;
-        const text = addressed(said, crowded())?.trim();
-        if (!text) return;
-        const follow = () => (leader = sender);
-        const playing = currentGame();
-        const calm = playing?.calm?.() ?? true;
-        const trick = readTrick(text);
-        if (trick) {
-          const gesture = EMOTES.includes(trick.id);
-          // ゲーム中は持ち場を離れず、危険のないときのエモートだけに応じる
-          if (playing && !(gesture && calm)) return say(t('aiCompanion.trick.later'));
-          follow();
-          if (tricks.start(trick)) return say(t(`aiCompanion.trick.${gesture ? 'emote' : trick.id}`), 'joy');
+      function hear(said,sender){
+        if(!present())return;
+        const text=addressed(said,crowded())?.trim();
+        if(!text)return;
+        cancelAgent();
+        // Emergency orders must not wait for a language model.
+        const direct=readOrder(text);
+        if(direct==='wait'||direct==='hide'&&currentGame()&&!currentGame()?.calm?.()){
+          if(allowedOrder(direct)){leader=sender;give(direct);}return;
         }
-        const next = readOrder(text, { calm });
-        if (next) {
-          follow();
-          give(next);
-        } else void answer(text);
+        if(talk&&brain.status()==='ready'){
+          queued={text:text.slice(0,500),sender,version:requestVersion};
+          void drainAgent();return;
+        }
+        if(!fallback(text,sender))say(t(brain.status()==='loading'?'aiCompanion.say.loading':'aiCompanion.say.help'));
       }
       const icons = { follow: 'person-walking', wait: 'hand', search: 'magnifying-glass', open: 'door-open', hide: 'eye-slash' };
       context.menu.add('root', () => ({
@@ -318,6 +376,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
           Object.entries(icons)
             .filter(([id]) => currentGame() || id === 'follow' || id === 'wait')
             .map(([id, icon]) => ({ label: t(`aiCompanion.order.${id}`), icon, active: order === id, run: () => {
+              cancelAgent();
               leader = null;
               give(id);
             } }))
@@ -372,6 +431,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
           const { x, z } = body.record.position;
           if (shown && Math.hypot(position.x - x, position.z - z) < 8 && (game?.calm?.() ?? true)) tricks.notice(shown);
         }
+        if(moved)cancelAgent();
         if (moved || (game && tricks.active())) tricks.cancel();
         const world = game?.world() ?? { boxes: () => areas.colliders(), bounds: areas.bounds() };
         const { patch, say: done } = tricks.update(dt, body.record.position, near[0].position, world);

@@ -41,11 +41,11 @@ export function validateToolArgs(schema={},args){
  }
  return result;
 }
-export function executeTool(registry,call,offered){
+export function executeTool(registry,call,offered,context={}){
  if(!call?.tool||!offered.some(tool=>tool.name===call.tool)||!registry.has(call.tool))return null;
  const tool=registry.get(call.tool);
  if(tool.available?.()===false)return null;
  const args=validateToolArgs(tool.args,call.args);
  if(!args)return null;
- return tool.execute(args)??null;
+ return tool.execute(args,context)??null;
 }
