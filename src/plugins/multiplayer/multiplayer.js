@@ -447,7 +447,13 @@ export function createMultiplayer({
       mesh.position.set(p[0], p[1] + 0.72, p[2]);
       mesh.rotation.y = p[3];
       scene.add(mesh);
-      r = { mesh, target: new THREE.Vector3(), yaw: 0, footsteps: {} };
+      r = { mesh, target: new THREE.Vector3(), yaw: 0, footsteps: {}, ready: !avatar.prepare };
+      // 仮の姿も、シェーダーの準備が終わってから表示する
+      const added = r;
+      avatar
+        .prepare?.(mesh)
+        .catch((error) => console.warn('Placeholder preparation failed', error))
+        .finally(() => (added.ready = true));
       remotes.set(id, r);
       setRemoteName(id, relay.nameOf(id));
     }
@@ -657,7 +663,7 @@ export function createMultiplayer({
       const visible = hooks.check('multiplayer:remote-visible', remote);
       if (visible) shown.add(remote.id);
       const r = remotes.get(remote.id);
-      r.mesh.visible = visible && !avatars.refs.has(remote.id);
+      r.mesh.visible = r.ready && visible && !avatars.refs.has(remote.id);
     }
     const updatedMaterials = new Set();
     lod.begin();

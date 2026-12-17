@@ -30,6 +30,9 @@ async function loadVrm(url) {
   return { vrm: userData.vrm, definition: readCustomization(parser) };
 }
 
+// 読み込み・複製・準備を続けて行うと描画が止まるため、間で描画に譲る
+const pause = () => new Promise((resolve) => setTimeout(resolve));
+
 // models: [{ id, url, height }]、prepare(): 材質の変換に渡す { textures, anisotropy }。
 // 読み込んだモデルは保持し、参加者ごとに骨だけを複製する
 export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
@@ -37,6 +40,7 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
 
   async function createTemplate({ url, height = AVATAR_HEIGHT }) {
     const { vrm, definition } = await load(url);
+    await pause();
     VRMUtils.rotateVRM0(vrm);
     const model = vrm.scene;
     const root = new THREE.Group();
@@ -69,6 +73,7 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
         loading.catch(() => templates.delete(id));
       }
       const template = await templates.get(id);
+      await pause();
       const { root, release } = borrowLocalAvatar(template.root, (source, target) => {
         const sources = [];
         const targets = [];
@@ -81,6 +86,7 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
         });
       });
       const customizer = template.definition && createCustomizer(template.definition, root, { shared: true });
+      await pause();
       return {
         root,
         customize: async (value) => customizer?.set(value),
