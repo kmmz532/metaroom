@@ -1289,6 +1289,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const visible = preview ? [...active, preview] : active;
         for (const candidate of rooms.filter(Boolean)) {
           const n = candidate.number;
+          candidate.terminalDisplay?.(difficultyOf(s));
           showRoom(candidate, visible.includes(candidate));
           candidate.rear.frame.visible = n === oldest(s);
           candidate.rear.pivot.rotation.y = THREE.MathUtils.damp(candidate.rear.pivot.rotation.y, travel?.door === candidate.rear && travel.phase !== 'approach' ? Math.PI / 2 : 0, 6, dt);
