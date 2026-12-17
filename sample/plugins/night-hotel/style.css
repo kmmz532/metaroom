@@ -105,3 +105,10 @@
   opacity: 0.45;
   cursor: default;
 }
+
+.night-hotel-terminal { display: grid; gap: 10px; }
+.night-hotel-terminal button { text-align: left; font-variant-numeric: tabular-nums; }
+.night-hotel-terminal button:disabled { opacity: 0.45; }
+.night-hotel-hud[data-low-battery='true'] .night-hotel-meta { color: #e8a46d; }
+.night-hotel-panel { width: min(84vw, 320px); background: linear-gradient(135deg, #251c18d8, #120f0ed0); }
+.night-hotel-panel strong { font-size: 21px; }

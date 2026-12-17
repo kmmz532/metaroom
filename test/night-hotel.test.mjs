@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed } from '../sample/plugins/night-hotel/game.js';
+import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME } from '../sample/plugins/night-hotel/game.js';
 
 function advance(run) {
   const s = run.state;
@@ -55,7 +55,7 @@ test('echo has a second pass and all members must remain safe', () => {
   while (run.state.room < ROOM_COUNT) advance(run);
   run.act('host', 'hide');
   run.act('guest', 'hide');
-  run.tick(run.state.time + 7 + 2.6 + 0.01);
+  run.tick(run.state.time + 7 + PASS_TIME + 0.01);
   assert.equal(run.state.phase, 'rebound');
   run.act('guest', 'unhide');
   run.tick(20);
@@ -153,4 +153,36 @@ test('lobby doorway is open through wall spans', async () => {
   const spans = wallSpans(-4, 4, HOTEL_ENTRANCE.x, DOOR_OPENING.width);
   assert.ok(spans.every(([a, b]) => HOTEL_ENTRANCE.x < a || HOTEL_ENTRANCE.x > b));
   assert.ok(Math.abs(spans[1][0] - spans[0][1] - DOOR_OPENING.width) < 1e-9);
+});
+
+test('threat tests swept positions rather than end-of-pass hiding', () => {
+  const run = createRun(42, 'host');
+  run.join('guest');
+  advance(run); advance(run); advance(run);
+  const s = run.state;
+  const delay = s.time;
+  run.tick(30, { ready: false });
+  assert.equal(s.time, delay);
+  run.tick(delay + 7, { ready: true });
+  assert.equal(s.phase, 'passing');
+  const positions = roomPositions(s.seed);
+  const start = threatPosition(s, positions, PASS_TIME);
+  const end = threatPosition(s, positions, 0);
+  assert.ok(start > end);
+  const passed = start - 0.5;
+  run.tick(PASS_TIME / 2, { exposed: () => false });
+  run.tick(PASS_TIME / 2, { exposed: (state, a, b) => sweptThreatHits(passed, threatPosition(state, positions, a), threatPosition(state, positions, b)) });
+  assert.equal(s.phase, 'safe');
+  assert.equal(sweptThreatHits((start + end) / 2, start, end), true);
+});
+
+test('checkpoint storage persists unlocked locations and seed', async () => {
+  const { saveCheckpoint, loadCheckpoints } = await import('../sample/plugins/night-hotel/save.js');
+  const data = new Map();
+  const storage = { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) };
+  assert.deepEqual(loadCheckpoints(storage), {});
+  assert.equal(saveCheckpoint(storage, 2, 123), false);
+  assert.equal(saveCheckpoint(storage, 11, 123), true);
+  assert.equal(saveCheckpoint(storage, 21, 456), true);
+  assert.deepEqual(loadCheckpoints(storage), { 11: 123, 21: 456 });
 });
