@@ -32,12 +32,15 @@ onmessage = ({ data: { id, messages, structured } }) => {
     try {
       const generate = await loading;
       const [output] = await generate(messages, {
-        max_new_tokens: structured ? 96 : 64,
+        max_new_tokens: structured ? 128 : 64,
+        return_full_text: false,
         do_sample: !structured,
         ...(!structured && { temperature: 0.5, top_k: 50 }),
         repetition_penalty: 1.05
       });
-      text = output.generated_text.at(-1).content;
+      const generated=output?.generated_text;
+      text=typeof generated==='string'?generated:generated?.at(-1)?.content??'';
+      if(typeof text!=='string')text='';
     } catch (error) {
       console.error('AI companion reply failed', error);
     }
