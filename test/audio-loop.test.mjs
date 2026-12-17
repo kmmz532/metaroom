@@ -64,8 +64,9 @@ test('hotel loops follow the threat and fall silent at the end of a run', () => 
   const passing = loopLevels({ phase: 'passing', room: 5, threat });
   assert.equal(passing.ambient, undefined);
   assert.deepEqual(passing.echo, { gain: 0.4, pan: -0.5 });
-  assert.ok(loopLevels({ phase: 'chase', room: 30 }).chase);
-  for (const room of [31, 34]) assert.ok(loopLevels({ phase: 'chase', room })['narrow-passage']);
+  const chase = loopLevels({ phase: 'chase', room: 31 });
+  assert.deepEqual(chase, { 'narrow-passage': { gain: 0.48 }, 'heart-fast': { gain: 0.35 } });
+  for (const room of [30, 31, 32, 33, 34]) assert.deepEqual(loopLevels({ phase: 'chase', room }), chase);
   for (const room of [35, 49]) assert.ok(loopLevels({ phase: 'safe', room, swell: true })['still-corridor']);
   assert.ok(loopLevels({ phase: 'safe', room: 50, swell: true })['last-circuit']);
   for (const phase of ['failed', 'complete']) assert.deepEqual(loopLevels({ phase, room: 5 }), {});
@@ -78,7 +79,7 @@ test('every hotel sound that is played has a recording', () => {
   const played = [...source.matchAll(/(?:playAt|sound\.play)\(([^;]*?)[,)]/g)].flatMap((m) => [...m[1].matchAll(/'([a-z][a-z-]+)'/g)].map((n) => n[1]));
   assert.ok(played.length > 15);
   for (const name of [...played, 'lighter', 'unlock', 'drawer-close', 'shelf-rattle',
-    ...['reception-groove', 'ambient', 'deep', 'chase', 'heart-slow', 'heart-fast', 'rush', 'echo', 'hush'].map((n) => `loop-${n}`),
+    ...['reception-groove', 'ambient', 'deep', 'narrow-passage', 'heart-slow', 'heart-fast', 'rush', 'echo', 'hush'].map((n) => `loop-${n}`),
     ...['creak-1', 'creak-2', 'door', 'knock', 'moan'].map((n) => `distant-${n}`)]) {
     if (/^(desk|[A-Z])$/.test(name)) continue;
     assert.ok(files.has(name), name);
