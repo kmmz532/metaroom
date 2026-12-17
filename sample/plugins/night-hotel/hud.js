@@ -37,9 +37,9 @@ export function createHotelHud(t){
    node.dataset.empty=String(!code);node.dataset.active=String(Boolean(code)&&i===selected);
    node.setAttribute('aria-pressed',String(Boolean(code)&&i===selected));node.disabled=!code||blocked;
   });
-  const keys=[];if(s.key)keys.push(t('hotel.key')+' × 1');
-  if(sideKeyTaken(s,room.number)&&!sideUnlocked(s,room.number))keys.push(t('hotel.sideKey')+' × 1');
-  shared.hidden=!keys.length;setText(shared,keys.length?t('hotel.shared')+' · '+keys.join(' / '):'');
+  const keys=[];if(s.key)keys.push(t('hotel.key'));
+  if(sideKeyTaken(s,room.number)&&!sideUnlocked(s,room.number))keys.push(t('hotel.sideKey'));
+  shared.hidden=!keys.length;setText(shared,keys.join(' / '));
   effect.hidden=glowTime<=0;setText(effect,glowTime>0?t('hotel.glowstick')+' · '+Math.ceil(glowTime)+'s':'');
   party.hidden=s.party.length<=1;setText(party,t('hotel.team')+' '+s.party.length);
  }

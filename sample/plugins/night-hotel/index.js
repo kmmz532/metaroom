@@ -9,6 +9,7 @@ import { resultView, historyView } from './result-view.js';
 import { createHotelHud } from './hud.js';
 import { lighterModel, lockpickModel, disposeItem } from './items.js';
 import { createHotelLights } from './render.js';
+import { updateCutaway } from './cutaway.js';
 import { createHotelAnimation, ease } from './animation.js';
 import { HOTEL_ENTRANCE } from '../../doorway.js';
 import './style.css';
@@ -125,6 +126,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const carryingItem = () => canHoldLight() && lightDraw>0.25 && Boolean(heldCode);
       const beamOn = () => carryingLight() && flashlightOn && lightDraw >= 0.94;
       const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+      const viewHeight=()=>player.avatar.height*(1-.70*player.movement.state.proneBlend)*(1-.36*sittingOnFloor());
+      const orbitHead=new THREE.Vector3();
+      hooks.filter('view:override',(overridden)=>{
+        if(overridden||!inHotel()||player.view.state.mode!==3||player.photo.state.active)return overridden;
+        const height=viewHeight();orbitHead.copy(actor.position);orbitHead.y+=height*.88;
+        player.view.update({head:orbitHead,baseY:actor.position.y,height,clamp:pos=>{pos.y=Math.max(.18,pos.y);}});
+        return true;
+      });
       function fearMotion() {
         if (!inHotel() || reducedMotion.matches) return 0;
         const phase = snapshot?.phase;
@@ -335,6 +344,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         heldLight.hide();
         for (const item of remoteLights.values()) item.hide();
         hotelLights.hide();
+        updateCutaway(rooms,camera.position,actor.position,viewHeight(),false);
         for (const room of rooms.filter(Boolean)) room.group.visible = false;
         animation.fear(false);
         hideMotion = null;
@@ -1053,14 +1063,15 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       });
       hooks.on('player:render', () => {
         if (!inHotel()) return;
-        // Keep orbit cameras on the player's side of the walls. The flashlight is
-        // attached to the actor rather than the orbit camera.
-        if (!player.firstPerson()) {
-          const b = localRoom.bounds;
-          camera.position.x = THREE.MathUtils.clamp(camera.position.x, b.minX + 0.12, b.maxX - 0.12);
-          camera.position.z = THREE.MathUtils.clamp(camera.position.z, b.minZ + 0.12, b.maxZ - 0.12);
-          camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.15, 2.66);
-          camera.lookAt(actor.position.x, actor.position.y + 1.15, actor.position.z);
+        // Only the local third-person camera uses cutaway walls. Geometry and
+        // collision state remain unchanged for movement and network peers.
+        updateCutaway(rooms,camera.position,actor.position,viewHeight(),player.view.state.mode===3);
+        if (player.view.state.mode===2) {
+          const b=localRoom.bounds;
+          camera.position.x=THREE.MathUtils.clamp(camera.position.x,b.minX+.12,b.maxX-.12);
+          camera.position.z=THREE.MathUtils.clamp(camera.position.z,b.minZ+.12,b.maxZ-.12);
+          camera.position.y=THREE.MathUtils.clamp(camera.position.y,.15,2.66);
+          camera.lookAt(actor.position.x,actor.position.y+viewHeight()*.72,actor.position.z);
         }
         if (snapshot?.phase === 'passing' && !reducedMotion.matches) {
           const strength = Math.max(0, 1 - Math.abs(threatPosition(snapshot, positions) - actor.position.z) / 5);

@@ -39,3 +39,5 @@ Wardrobe pressure encourages movement: outside an encounter, occupying a wardrob
 Some loot is hidden inside drawers, independently of key placement. Opening a drawer or chest is synchronized before loot can be collected. Electrical panels in selected rooms restore local lighting after darkness or damage; restoration is synchronized and only available outside an encounter.
 
 Hotel typography is scoped to the HUD and hotel-specific dialog kinds. The small bundled Cinzel Latin WOFF2 subset is used for display numbers and the numbered 3D door plaques; readable Japanese system fallbacks are used for text. No runtime font CDN or core UI font change is required.
+
+Third-person orbit cameras can move outside hotel walls. Obstructing wall sections switch to a low cutaway, doors are visually cleared if needed, and ceilings are hidden when viewed from above. Movement colliders and other clients remain unaffected. First-person and second-person restore full wall visuals. Keys remain shared but are simply labelled as keys in the HUD.

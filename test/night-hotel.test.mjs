@@ -389,3 +389,12 @@ test('wardrobe pressure does not accumulate while an encounter is pending',()=>{
  assert.deepEqual(run.updateClosetPressure(120),[]);
  assert.equal(run.state.party[0][1],closetCode(12,0));
 });
+
+import { occludesSegment } from '../sample/plugins/night-hotel/cutaway.js';
+test('cutaway detects only walls between camera and avatar',()=>{
+ const b={min:{x:-.1,y:0,z:-2},max:{x:.1,y:2.8,z:2}};
+ assert.equal(occludesSegment({x:-3,y:1.8,z:0},{x:1,y:1.1,z:0},b),true);
+ assert.equal(occludesSegment({x:3,y:1.8,z:0},{x:1,y:1.1,z:0},b),false);
+ assert.equal(occludesSegment({x:-3,y:4,z:0},{x:1,y:4,z:0},b),false);
+ assert.equal(occludesSegment({x:-3,y:1.8,z:3},{x:1,y:1.1,z:3},b),false);
+});

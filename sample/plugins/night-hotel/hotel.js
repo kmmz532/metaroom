@@ -165,36 +165,57 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   scene.add(group);
   const bounds = { minX: x - WIDTH / 2, maxX: x + WIDTH / 2, minZ: z - DEPTH / 2, maxZ: z + DEPTH / 2 };
   const colliders = [];
+  const cutaways = [];
+  const CUT_HEIGHT=.28;
+  function cutPart(full,cx,cz,w,d,height=HEIGHT,lowWall=true){
+    const low=lowWall?new THREE.Group():null;
+    if(low){group.add(low);box(low,palette.wood,cx,CUT_HEIGHT/2,cz,w,CUT_HEIGHT,d);box(low,palette.trim,cx,CUT_HEIGHT,cz,w+.035,.035,d+.035);low.visible=false;}
+    const bounds={min:{x:x+cx*plan.mirror-w/2,y:0,z:z+cz-d/2},max:{x:x+cx*plan.mirror+w/2,y:height,z:z+cz+d/2}};
+    cutaways.push({full,low,bounds});
+    return full;
+  }
+  function wallSection(cx,cz,w,d){const full=new THREE.Group();group.add(full);return cutPart(full,cx,cz,w,d);}
+  function cutDoor(door,cx,cz,w,d){const full=new THREE.Group();for(const child of [...door.frame.children])full.add(child);door.frame.add(full);cutPart(full,cx,cz,w,d,2.45,false);}
+  const sideWalls=new Map();
   const closetSlots = slotsFor(plan, DEPTH);
   const reserved = closetSlots.map(closetClearance);
   const solid = (cx, cz, w, d) => ({
     minX: x + cx - w / 2, maxX: x + cx + w / 2, minZ: z + cz - d / 2, maxZ: z + cz + d / 2
   });
   box(group, palette.floor, 0, -0.05, 0, WIDTH, 0.1, DEPTH);
-  box(group, palette.ceiling, 0, HEIGHT + 0.05, 0, WIDTH, 0.1, DEPTH);
+  const roof=new THREE.Group();group.add(roof);
+  box(roof, palette.ceiling, 0, HEIGHT + 0.05, 0, WIDTH, 0.1, DEPTH);
   box(group, palette.carpet, 0, 0.006, 0, 1.85, 0.012, DEPTH - 0.3);
   for (const side of [-1, 1]) {
     const wallX = side * (WIDTH / 2 + 0.06);
-    box(group, wall, wallX, HEIGHT / 2, 0, 0.12, HEIGHT, DEPTH);
-    box(group, palette.wood, wallX - side * 0.08, 0.44, 0, 0.07, 0.88, DEPTH);
-    for (const y of [0.08, 0.92, 2.66]) box(group, palette.trim, wallX - side * 0.14, y, 0, 0.09, 0.10, DEPTH);
+    const sideWall=wallSection(wallX,0,.20,DEPTH);
+    sideWalls.set(side,sideWall);
+    box(sideWall, wall, wallX, HEIGHT / 2, 0, 0.12, HEIGHT, DEPTH);
+    box(sideWall, palette.wood, wallX - side * 0.08, 0.44, 0, 0.07, 0.88, DEPTH);
+    for (const y of [0.08, 0.92, 2.66]) box(sideWall, palette.trim, wallX - side * 0.14, y, 0, 0.09, 0.10, DEPTH);
     for (let i = -3; i <= 3; i++) {
-      box(group, palette.trim, wallX - side * 0.13, 0.46, i, 0.04, 0.72, 0.045);
+      box(sideWall, palette.trim, wallX - side * 0.13, 0.46, i, 0.04, 0.72, 0.045);
     }
     const backZ = side * (DEPTH / 2 + 0.06);
     const sideWidth = (WIDTH - DOOR_OPENING.width) / 2;
     for (const s of [-1, 1]) {
       const cx = s * (DOOR_OPENING.width / 2 + sideWidth / 2);
-      box(group, wall, cx, HEIGHT / 2, backZ, sideWidth, HEIGHT, 0.12);
-      box(group, palette.wood, cx, 0.43, backZ - side * 0.08, sideWidth, 0.86, 0.08);
+      const full=wallSection(cx,backZ,sideWidth,.20);
+      box(full, wall, cx, HEIGHT / 2, backZ, sideWidth, HEIGHT, 0.12);
+      box(full, palette.wood, cx, 0.43, backZ - side * 0.08, sideWidth, 0.86, 0.08);
     }
-    box(group, wall, 0, (HEIGHT + DOOR_OPENING.height) / 2, backZ, DOOR_OPENING.width, HEIGHT - DOOR_OPENING.height, 0.12);
+    const lintel=new THREE.Group();group.add(lintel);
+    box(lintel, wall, 0, (HEIGHT + DOOR_OPENING.height) / 2, backZ, DOOR_OPENING.width, HEIGHT - DOOR_OPENING.height, 0.12);
+    cutPart(lintel,0,backZ,DOOR_OPENING.width,.14,HEIGHT,false);
+    cutaways.at(-1).bounds.min.y=DOOR_OPENING.height;
   }
   // Adjacent rooms share one threshold and the previous room owns the door.
   const rear = createDoor(group, palette, { z: DEPTH / 2 - 0.03, label: number === 1 ? 'EXIT' : doorNumber(number - 1) });
   rear.frame.rotation.y = Math.PI;
   rear.frame.visible = number === 1;
   const door = createDoor(group, palette, { z: -DEPTH / 2 + 0.03, label: doorNumber(number) });
+  cutDoor(door,0,-DEPTH/2+.03,1.48,.24);
+  cutDoor(rear,0,DEPTH/2-.03,1.48,.24);
   const lights = [];
   const moving = [];
   const desks = [];
@@ -205,7 +226,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   const bulbMaterial = palette.glass.clone();
   const fixtures = plan.layout === 'corridor' ? corridorFixtures() : [-2.3, 2.1].map(z => ({ x: 0, z, range: 8, strength: 1 }));
   for (const { x: fx, z: dz, range, strength } of fixtures) {
-    if (plan.layout !== 'corridor') box(group, palette.trim, 0, 2.70, dz, WIDTH, 0.16, 0.20);
+    if (plan.layout !== 'corridor') box(roof, palette.trim, 0, 2.70, dz, WIDTH, 0.16, 0.20);
     const pendant = new THREE.Group();
     pendant.position.set(fx, 2.65, dz);
     group.add(pendant);
@@ -318,17 +339,23 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
       const span = (CORRIDOR.depth - opening) / 2;
       for (const sign of [-1, 1]) {
         const zz = cz + sign * (opening / 2 + span / 2);
-        box(group, wall, wx, HEIGHT / 2, zz, 0.14, HEIGHT, span);
-        box(group, palette.wood, wx - side * 0.08, 0.44, zz, 0.07, 0.88, span);
+        const partition=wallSection(wx,zz,.20,span);
+        box(partition, wall, wx, HEIGHT / 2, zz, 0.14, HEIGHT, span);
+        box(partition, palette.wood, wx - side * 0.08, 0.44, zz, 0.07, 0.88, span);
         colliders.push(solid(wx, zz, 0.14, span));
       }
-      box(group, wall, wx, (HEIGHT + DOOR_OPENING.height) / 2, cz, 0.14, HEIGHT - DOOR_OPENING.height, opening);
+      const lintel=new THREE.Group();group.add(lintel);
+      box(lintel, wall, wx, (HEIGHT + DOOR_OPENING.height) / 2, cz, 0.14, HEIGHT - DOOR_OPENING.height, opening);
+      cutPart(lintel,wx,cz,.14,opening,HEIGHT,false);cutaways.at(-1).bounds.min.y=DOOR_OPENING.height;
       const inner = createDoor(group, palette, { x: wx, z: cz, label: '' });
       inner.frame.rotation.y = side * Math.PI / 2;
+      cutDoor(inner,wx,cz,.24,1.48);
       sideDoors.push({ ...inner, index, side, target: { x: x + wx, z: z + cz }, collider: solid(wx, cz, 0.18, 1.20) });
       if (index < 4) {
         const zz = cz - CORRIDOR.depth / 2;
-        box(group, wall, side * (corridorX + WIDTH / 2) / 2, HEIGHT / 2, zz, WIDTH / 2 - corridorX, HEIGHT, 0.14);
+        const cx=side*(corridorX+WIDTH/2)/2,w=WIDTH/2-corridorX;
+        const full=wallSection(cx,zz,w,.14);
+        box(full, wall, cx, HEIGHT / 2, zz, w, HEIGHT, 0.14);
         colliders.push(solid(side * (corridorX + WIDTH / 2) / 2, zz, WIDTH / 2 - corridorX, 0.14));
       }
       // Vary interior fittings: writing desk, stacked luggage, or bookcase.
@@ -405,9 +432,10 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     moving.push({ node: chandelier, kind: 'lamp', x: 0, z: 0 });
   } else if (plan.layout === 'maze') {
     for (const [cx, cz] of [[-1.25, -1.1], [1.25, -3.5]]) {
-      box(group, wall, cx, HEIGHT / 2, cz, 3.9, HEIGHT, 0.18);
-      box(group, palette.wood, cx, 0.43, cz, 3.9, 0.86, 0.22);
-      box(group, palette.trim, cx, 0.91, cz, 3.94, 0.09, 0.24);
+      const partition=wallSection(cx,cz,3.94,.24);
+      box(partition, wall, cx, HEIGHT / 2, cz, 3.9, HEIGHT, 0.18);
+      box(partition, palette.wood, cx, 0.43, cz, 3.9, 0.86, 0.22);
+      box(partition, palette.trim, cx, 0.91, cz, 3.94, 0.09, 0.24);
       colliders.push(solid(cx, cz, 3.9, 0.24));
     }
   } else if (plan.layout === 'library') {
@@ -498,14 +526,14 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   // Tall rain-streaked window and curtains opposite the furniture.
   const windowZ = 2.4;
   const windowOffset = WIDTH / 2 - 3.2;
-  box(group, palette.trim, 3.10 + windowOffset, 1.72, windowZ, 0.13, 1.62, 1.45);
+  box(sideWalls.get(1), palette.trim, 3.10 + windowOffset, 1.72, windowZ, 0.13, 1.62, 1.45);
   const night = new THREE.MeshStandardMaterial({ color: 0x142b38, emissive: 0x203748, emissiveIntensity: 0.55 });
-  box(group, night, 3.02 + windowOffset, 1.72, windowZ, 0.03, 1.43, 1.27);
-  for (const dz of [-0.46, -0.16, 0.19, 0.49]) box(group, palette.paper, 3.00 + windowOffset, 1.55 + dz * 0.35, windowZ + dz, 0.015, 0.27, 0.012);
-  box(group, palette.trim, 2.97 + windowOffset, 1.72, windowZ, 0.07, 1.5, 0.065);
-  box(group, palette.trim, 2.97 + windowOffset, 1.72, windowZ, 0.07, 0.065, 1.38);
+  box(sideWalls.get(1), night, 3.02 + windowOffset, 1.72, windowZ, 0.03, 1.43, 1.27);
+  for (const dz of [-0.46, -0.16, 0.19, 0.49]) box(sideWalls.get(1), palette.paper, 3.00 + windowOffset, 1.55 + dz * 0.35, windowZ + dz, 0.015, 0.27, 0.012);
+  box(sideWalls.get(1), palette.trim, 2.97 + windowOffset, 1.72, windowZ, 0.07, 1.5, 0.065);
+  box(sideWalls.get(1), palette.trim, 2.97 + windowOffset, 1.72, windowZ, 0.07, 0.065, 1.38);
   for (const side of [-1, 1]) {
-    for (let fold = 0; fold < 4; fold++) box(group, palette.red, 2.90 + windowOffset - (fold % 2) * 0.035, 1.66,
+    for (let fold = 0; fold < 4; fold++) box(sideWalls.get(1), palette.red, 2.90 + windowOffset - (fold % 2) * 0.035, 1.66,
       windowZ + side * (0.59 + fold * 0.10), 0.13, 1.85, 0.115);
   }
   const closets = closetSlots.slice(0, plan.closets).map(([cx, cz, direction], index) => {
@@ -622,7 +650,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   batchRoom(group);
   return {
     number, bulbMaterial, lightLevel: 8,
-    id: roomId(number), group, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, drawers, battery, loot, chest, powerPanel, plan, tableX, bedCollider,
+    id: roomId(number), group, roof, cutaways, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, drawers, battery, loot, chest, powerPanel, plan, tableX, bedCollider,
     spawn: { x, z: z + DEPTH / 2 - 1.2 },
     exit: { x, z: z - DEPTH / 2 + 0.34 },
     entrance: { x, z: z + DEPTH / 2 - 0.34 },
