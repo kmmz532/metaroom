@@ -1527,7 +1527,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             }
           }
         }
-        const bag=syncInventory(s);
+        syncInventory(s);
         if(lightDraw<=0)heldCode=selectedCode;
         const previousDraw = lightDraw;
         const wanted = Boolean(heldCode)&&heldCode===selectedCode&&canHoldLight();
