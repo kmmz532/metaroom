@@ -528,6 +528,14 @@ body:not(.touch-ui) #btn-action-menu {
   min-height: 44px;
   background: var(--panel-bg);
 }
+/* 高さの足りない画面では、上部のバーに重ならないよう横に並べて折り返す */
+@media (max-height: 479px) {
+  .touch-ui #touch-actions {
+    flex-flow: row wrap;
+    justify-content: flex-end;
+    max-width: 180px;
+  }
+}
 #touch-actions button[aria-pressed="true"] {
   background: #2563eb;
 }
@@ -841,6 +849,29 @@ body.photo-mode > *:not(#canvas-container):not(#photo-bar):not(#joystick-base):n
     gap: 6px;
   }
 }
+/* スマホの縦の画面では、1段に収まるよう、アイコンのあるボタンの文字を隠す（読み上げには残す） */
+@media (max-width: 479px) {
+  .app-title,
+  #avatar-name-label {
+    display: none;
+  }
+  .toolbar .btn {
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .toolbar .btn > .icon {
+    font-size: 16px;
+  }
+  .toolbar .btn > .icon + span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 /* タッチ操作では、ボタンのキー表記を隠す */
 @media not ((hover: hover) and (pointer: fine)) {
   .key-hint {
@@ -965,6 +996,20 @@ body.photo-mode > *:not(#canvas-container):not(#photo-bar):not(#joystick-base):n
     top: 85%;
   }
 }
+/* 幅の狭い画面では、スティックを右下のボタン列の上に置き、案内はその上、右のタッチ操作を除いた幅の中央に置く */
+@media (max-width: 479px) {
+  .touch-ui #joystick-base {
+    bottom: max(76px, calc(env(safe-area-inset-bottom) + 58px));
+  }
+  .touch-ui #photo-bar {
+    bottom: max(204px, calc(env(safe-area-inset-bottom) + 186px));
+  }
+  .touch-ui #action-buttons {
+    top: auto;
+    bottom: max(200px, calc(env(safe-area-inset-bottom) + 182px));
+    left: calc(50% - 46px);
+  }
+}
 #action-buttons #btn-sit-sub {
   font-size: 13px;
   opacity: 0.85;
@@ -1059,6 +1104,14 @@ body.photo-mode > *:not(#canvas-container):not(#photo-bar):not(#joystick-base):n
     --radial-size: 380px;
     --radial-center: 120px;
     padding: 16vh 0 0 36vw;
+  }
+}
+/* 高さの足りない画面（スマホの横向きなど）では、全体が収まる大きさで中央に出す */
+@media (max-height: 539px) {
+  #radial-menu {
+    --radial-size: min(300px, 84vw, calc(100dvh - 16px));
+    --radial-center: 92px;
+    padding-top: 0;
   }
 }
 #radial-menu {

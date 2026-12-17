@@ -54,8 +54,8 @@ frame.toolbar.append(document.getElementById('toolbar-items').content.cloneNode(
 frame.addButton({ area: 'toolbarEnd', id: 'btn-settings', icon: 'gear', label: t('sample.menu.settings') });
 frame.addButton({ area: 'toolbarEnd', id: 'btn-help', label: t('sample.bar.help'), onClick: () => frame.toggleHelp() });
 frame.addButton({ area: 'action', id: 'btn-action', className: 'hidden' });
-frame.addButton({ area: 'view', id: 'btn-action-menu', label: `${t('sample.menu.title')} [R]` });
-frame.addButton({ area: 'view', id: 'btn-photo', label: `${t('sample.bar.photo')} [P]` });
+frame.addButton({ area: 'view', id: 'btn-action-menu', label: t('sample.menu.title'), shortcut: 'menu' });
+frame.addButton({ area: 'view', id: 'btn-photo', label: t('sample.bar.photo'), shortcut: 'photo' });
 frame.addButton({ area: 'view', id: 'btn-view' });
 for (const element of document.querySelectorAll('[data-t]')) element.textContent = t(element.dataset.t);
 for (const element of document.querySelectorAll('[data-t-placeholder]'))
