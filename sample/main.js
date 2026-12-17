@@ -15,7 +15,7 @@ import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
 import emoteCustomize, { lang as emoteCustomizeLang } from 'metaroom/plugins/emote-customize';
 import expressionCustomize, { lang as expressionCustomizeLang } from 'metaroom/plugins/expression-customize';
 import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
-import { registerPwa } from 'metaroom/pwa/register.js';
+import { startSamplePwa } from './pwa.js';
 import assets, { shaders } from 'virtual:metaroom-assets';
 import avatars from 'virtual:metaroom-avatars';
 import audio from 'metaroom/plugins/audio';
@@ -62,7 +62,7 @@ for (const element of document.querySelectorAll('[data-t-placeholder]'))
   element.placeholder = t(element.dataset.tPlaceholder);
 
 // ---- 描画 ----
-if (import.meta.env.PROD) registerPwa({ name: 'metaroom-sample' });
+const samplePwa=import.meta.env.PROD?startSamplePwa({onUpdate:()=>showToast(t('sample.update.available'))}):null;
 // 天井からの光は、影を付ける見た目（shaders プラグイン）のときだけ点ける
 const ceilingLight = new THREE.DirectionalLight(0xffffff, 0);
 ceilingLight.userData.shadowIntensity = 1;
@@ -278,6 +278,10 @@ host.menu.add('root', () => [
   }
 ]);
 host.menu.add('tools', () => [
+  { label: t('sample.update.check'), icon: 'arrows-rotate', order: 31, visible: () => Boolean(samplePwa) && host.plugins.get('portal').area()!=='night-hotel', run: async () => {
+    try {const status=await samplePwa.update();if(status==='current')showToast(t('sample.update.current'));}
+    catch {showToast(t('sample.update.error'));}
+  } },
   { label: t('sample.menu.avatar'), icon: 'user-gear', order: 20, dialog: true, run: () => avatarInput.click() },
   {
     label: t('sample.menu.avatarReset'),

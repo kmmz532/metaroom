@@ -21,5 +21,9 @@
   "sample.menu.settings": "設定",
   "sample.keys.interact": "調べる",
   "sample.bar.photo": "写真",
-  "sample.settings.other": "操作"
+  "sample.settings.other": "操作",
+  "sample.update.available": "新版の準備ができた。ロビーのメニューから更新できる。",
+  "sample.update.check": "更新を確認・適用",
+  "sample.update.current": "最新版を使用している。",
+  "sample.update.error": "更新できなかった。通信状態を確認しよう。"
 }
