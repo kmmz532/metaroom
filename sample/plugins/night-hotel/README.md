@@ -6,7 +6,7 @@ An original hotel horror game in the metaroom sample. Enter the HOTEL door in th
 
 Create or join the usual sample multiplayer room first. The host enters the HOTEL door, then guests enter it while the hotel is safe or waiting. Up to four players share a seed, room, opened drawers, key, threat phases and progress. The host validates actions against the current room and peer position, and opens the next doorway for the party. Players move independently through contiguous rooms; the previous four rooms remain accessible. Older rooms are no longer walkable, and lagging players are moved to the oldest active room. Open doors and searched drawers retain their state. Every player must hide during a pass. A failed run can be restarted by any participant; the host leaving ends the run for everyone. Guests can leave independently. The protocol uses the existing multiplayer event relay; disconnected guests return to the sample.
 
-The room geometry and textures are original procedural assets. Sound effects combine local CC0 recordings and procedural PCM and use metaroom's existing audio volume setting. See [CREDITS.md](CREDITS.md). Existing audio footsteps are reused. No external assets are required.
+The room geometry and textures are original procedural assets. Sound effects and music are local CC0 recordings and use metaroom's existing audio volume setting. They are fetched on the first visit. Ambience, heartbeat and the approaching threat are looped; the threat's volume and stereo position follow its distance. See [CREDITS.md](CREDITS.md). Existing audio footsteps are reused. No external assets are required.
 
 Design reference: [DOORS Hotel](https://doorswiki.com/wiki/the-hotel/), [Void](https://doorswiki.com/wiki/void/), [Rush](https://doors.aeywoo.com/index.php/Rush), [Ambush](https://doors.aeywoo.com/index.php/Ambush). The game is an original simplified interpretation, not an exact recreation.
 
@@ -22,7 +22,7 @@ The reception computer in 001 allows the host or solo player to resume from loca
 
 Ballrooms (008, 018, 027) measure 10.4 × 15 metres and feature columns, brass chandeliers and four closets. Closet occupancy is individual and synchronized; avatars remain visible through the actual openings. Lockpicks are shared consumables, while glow sticks provide personal temporary area light. Fear intensity increases across threat phases, with local reduced-motion preferences respected for camera tremor.
 
-Keys can be on desks, shelves or crates as well as in drawers. Corridor layouts (006, 016, 025) contain six unnumbered side rooms; a locked side room has a separate key, or can be picked with a shared lockpick. Side-door state is synchronized and persists while backtracking. Suspended lamps, shelves, drawers and doors react to nearby entities; shelf rattles are generated locally with positional attenuation.
+Keys can be on desks, shelves or crates as well as in drawers. Corridor layouts (006, 016, 025) contain six unnumbered side rooms; a locked side room has a separate key, or can be picked with a shared lockpick. Side-door state is synchronized and persists while backtracking. Suspended lamps, shelves, drawers and doors react to nearby entities; shelf rattles use positional attenuation.
 
 Large desks in ballrooms and guest corridors allow floor-seated or prone hiding. E assists floor-seated entry and exit; seated movement remains available, and the host checks cover by position and body posture. Smaller furniture is solid. Glow sticks are low-intensity local lights. The ballroom chandelier and large desks now tremble, with separate wood-knock audio for desks.
 
@@ -44,7 +44,7 @@ Third-person orbit cameras can move outside hotel walls. Obstructing wall sectio
 
 Hush is a slower, green-eyed entity introduced in the middle floors. Remaining stationary for at least 0.65 seconds or hiding protects players while it passes; the host evaluates movement from player positions. Creature appearance follows the active encounter rather than the room it is rendered in. Third-person cutaways also cover tall shelves, wardrobes, beds and large desks, with extra shoulder samples to preserve visibility.
 
-The hotel now ends at room 050. Rooms 030–034 form a continuous chase with automatic thresholds, alternating fallen furniture and a locally synthesized original music loop. Players must physically reach each exit together before the pursuer catches them. Rooms 035 and 041 are additional checkpoints. Room masks use safe integer arithmetic for all 50 rooms, and old 30-room results remain separately comparable.
+The hotel now ends at room 050. Rooms 030–034 form a continuous chase with automatic thresholds, alternating fallen furniture and a looping CC0 music track. Players must physically reach each exit together before the pursuer catches them. Rooms 035 and 041 are additional checkpoints. Room masks use safe integer arithmetic for all 50 rooms, and old 30-room results remain separately comparable.
 
 The five chase rooms now have distinct furniture layouts, illuminated floor arrows and exit markers. A short, latched introduction briefly holds movement while the original pursuer rises from the floor; its limbs animate during the pursuit. Low barriers can be jumped or bypassed.
 

@@ -4,6 +4,7 @@
 //     effects: { 名前: { url, gain } }（playSfx(名前) で鳴らす）
 //     footsteps: 足音の URL の配列（順に変えながら鳴らす）
 //     volumeKey: 全体の音量を保存する名前（prefs.js）
+//   playLoop(name, { gain, pan, fade }): 繰り返し再生する。戻り値の set({ gain, pan }) で変更し、stop(fade) で止める（fade は秒）
 //   addEffect(name, { url, gain }): 効果音を後から加える（同じ名前があれば何もしない）
 import { loadPref, savePref } from './prefs.js';
 
@@ -19,6 +20,7 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
   const recordings = new Map([...urls].map(([name, url]) => [name, fetchRecording(url)]));
   const gains = new Map(Object.entries(effects).map(([name, e]) => [name, e.gain ?? 1]));
   const buffers = new Map();
+  const loops = new Set();
   const decode = (recording) =>
     recording.then((data) => (data ? context.decodeAudioData(data) : null)).catch(() => null);
   let context = null;
@@ -60,10 +62,69 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
     });
   }
 
+  function playLoop(name, { gain = 1, pan = 0, fade = 0.5 } = {}) {
+    const wanted = { gain, pan };
+    let source = null;
+    let level = null;
+    let panner = null;
+    let loading = false;
+    let stopped = false;
+    const apply = (time) => {
+      if (!source) return;
+      level.gain.setTargetAtTime(wanted.gain * (gains.get(name) ?? 1) * volume, context.currentTime, time);
+      panner?.pan.setTargetAtTime(Math.max(-1, Math.min(1, wanted.pan)), context.currentTime, 0.05);
+    };
+    // 最初の操作の前に呼ばれたときは、操作の後の set で始める
+    const begin = () => {
+      if (loading || stopped || !context || !buffers.has(name)) return;
+      loading = true;
+      void buffers.get(name).then((buffer) => {
+        if (!buffer || stopped) return;
+        source = context.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        level = context.createGain();
+        level.gain.value = 0;
+        source.connect(level);
+        if (context.createStereoPanner) {
+          panner = context.createStereoPanner();
+          level.connect(panner).connect(context.destination);
+        } else level.connect(context.destination);
+        source.start();
+        apply(fade / 3);
+      });
+    };
+    const handle = {
+      set(next) {
+        if (stopped) return;
+        const changed = (next.gain ?? wanted.gain) !== wanted.gain || (next.pan ?? wanted.pan) !== wanted.pan;
+        Object.assign(wanted, next);
+        begin();
+        if (changed) apply(0.12);
+      },
+      refresh: () => apply(0.03),
+      stop(time = 0.3) {
+        if (stopped) return;
+        stopped = true;
+        loops.delete(handle);
+        if (!source) return;
+        level.gain.cancelScheduledValues(context.currentTime);
+        level.gain.setTargetAtTime(0, context.currentTime, Math.max(0.01, time / 4));
+        source.onended = () => (panner ?? level).disconnect();
+        source.stop(context.currentTime + time);
+      }
+    };
+    loops.add(handle);
+    begin();
+    return handle;
+  }
+
   return {
     volume: () => volume,
+    playLoop,
     setVolume(value) {
       volume = value;
+      for (const loop of loops) loop.refresh();
       savePref(volumeKey, value);
     },
     // spatial: 聞く人に対する音量と左右（{ gain, pan }）。離れた場所の音に使用する

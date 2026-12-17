@@ -6,10 +6,27 @@ The following CC0 recordings were adapted in [clubroom-walkthrough](https://gith
 - closet-open: [door metal locker gate grill open — kyles](https://freesound.org/people/kyles/sounds/637481/)
 - closet-close: [Metal Cabinet Closed — vmgraw](https://freesound.org/people/vmgraw/sounds/235615/)
 - switch: [Mouse Click — HunteR4708](https://freesound.org/people/HunteR4708/sounds/256455/)
-- wood-thump: [PotDownSmall — wobesound](https://freesound.org/people/wobesound/sounds/488395/)
 - success: [Short Success Sound Glockenspiel Treasure Video Game — FunWithSound](https://freesound.org/people/FunWithSound/sounds/456965/)
 
-Other effects are original procedural PCM sounds. Existing core footstep assets are unchanged.
+The following CC0 1.0 sounds from OpenGameArt were trimmed, pitched, filtered, layered or made loopable:
+
+- loop-ambient: [Lost in a Bad Place — congusbongus](https://opengameart.org/content/lost-in-a-bad-place-horror-ambience-loop)
+- loop-deep: [4 Atmospheric ghostly loops — qubodup / Independent.nu](https://opengameart.org/content/4-atmospheric-ghostly-loops)
+- loop-chase: [The Hunt — sudocolon](https://opengameart.org/content/the-hunt)
+- loop-heart-slow / loop-heart-fast: [Heartbeat sounds — bart](https://opengameart.org/content/heartbeat-sounds)
+- loop-rush: [Horror scream — vinrax](https://opengameart.org/content/horror-scream1)
+- loop-rush / loop-echo / warning / chaser-rise: [Horror SFX — TinyWorlds](https://opengameart.org/content/horror-sfx)
+- loop-echo / loop-hush / presence / distant-moan: [Ghost / Monster Voice — qubodup](https://opengameart.org/content/ghost-monster-voice-moaning-growling)
+- loop-hush / closet-pressure: [Ghost breath — qubodup](https://opengameart.org/content/ghost-breath)
+- fail: [Jumpscare sound — Orcblood Finegold](https://opengameart.org/content/jumpscare-sound)
+- fail / chaser-rise: [80 CC0 creature SFX #2 — rubberduck](https://opengameart.org/content/80-cc0-creture-sfx-2)
+- drawer-open / drawer-close / lockpick / door-locked / breaker / chest-open / closet-pressure / distant-creak / distant-door: [Various sound effects — laleksic](https://opengameart.org/content/various-sound-effects)
+- unlock / key / pickup / chest-open / shelf-rattle: [Fantasy accessory SFX library — vehicle](https://opengameart.org/content/fantasy-accessory-sfx-library)
+- glow-stick / desk-rattle / shelf-rattle / distant-knock: [100 CC0 metal and wood SFX — rubberduck](https://opengameart.org/content/100-cc0-metal-and-wood-sfx)
+- desk-rattle: [75 CC0 breaking / falling / hit SFX — rubberduck](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)
+- lighter: [Zippo click sound — qubodup](https://opengameart.org/content/zippo-click-sound)
+
+Existing core footstep assets are unchanged.
 
 ## Fonts
 

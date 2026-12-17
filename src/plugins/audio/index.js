@@ -7,6 +7,7 @@
 // 戻り値の API:
 //   playSfx(name, { gain, delay, at, share, spatial }): 効果音を鳴らす。gain は既定の音量に掛ける。at（{ x, y, z }）を渡すと、マルチプレイの参加者にも
 //     その位置の音として鳴らす（share: false で送らない）。spatial（{ gain, pan }）で自分の画面での音量と左右を変える
+//   playLoop(name, { gain, pan, fade }): 繰り返し再生する（自分の画面のみ）。戻り値は { set({ gain, pan }), stop(fade) }
 //   playFootstep(run, side, { gain, pan })・volume()・setVolume(value)
 import { createAudio } from '../../audio.js';
 
@@ -70,7 +71,11 @@ export default function audio({
             }
           ]
         });
-      return { ...base, playSfx };
+      function playLoop(name, options) {
+        prepare(name);
+        return base.playLoop(name, options);
+      }
+      return { ...base, playSfx, playLoop };
     }
   };
 }

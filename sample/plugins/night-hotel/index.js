@@ -86,7 +86,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let rattleClock = 0;
       let lastKey = false;
       let clock = 0;
-      let ambient = 0;
       let networkClock = 0;
       let heartbeat = 0;
       let battery = 100;
@@ -211,13 +210,17 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         context.dialog.openDialog('night-hotel-checkpoints', t('hotel.terminal'), body);
       }
       context.menu.add('tools', () => [{ label: t('hotel.exit'), icon: 'door-open', order: 35, visible: inHotel, run: () => leave() }]);
-      function playAt(name, target, gain = 0.7) {
+      // Volume and stereo position of a point in the hotel; reach is the distance at half volume.
+      function hear(target, reach = 4) {
         const dx = target.x - actor.position.x;
         const dz = target.z - actor.position.z;
         const yaw = player.view.state.yaw;
         const dist = Math.hypot(dx, dz);
         const pan = THREE.MathUtils.clamp((-Math.cos(yaw) * dx + Math.sin(yaw) * dz) / Math.max(1, dist), -0.85, 0.85);
-        sound.play(name, gain, { gain: 1 / (1 + Math.pow(dist / 4, 1.6)), pan });
+        return { gain: 1 / (1 + Math.pow(dist / reach, 1.6)), pan };
+      }
+      function playAt(name, target, gain = 0.7) {
+        sound.play(name, gain, hear(target));
       }
       function walkTo(target, dt, speed = 1.65) {
         const dx = target.x - actor.position.x;
@@ -390,7 +393,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         glowTime = 0;
         glowLight.intensity = 0;
         glowLight.visible = false;
-        sound.chase(false);
+        sound.stop();
         motionSamples.clear();
         hud.hidden = true;
         ui.instruction('');
@@ -460,7 +463,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           lastSideMasks = new Map();
           lastKey = false;
           clock = 0;
-          ambient = 0;
         }
         if (actor.position.z > activeRooms()[0].bounds.maxZ) {
           localRoom = activeRooms()[0];
@@ -492,8 +494,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           lastMasks.set(n, mask);
           if(prior && !fresh && prior.seed===s.seed && prior.attempt===s.attempt){
             if(candidate.chest&&!chestOpen(prior,n)&&chestOpen(s,n))playAt('chest-open',candidate.lootTarget,.72);
-            if(candidate.powerPanel&&roomUnpowered(prior,candidate.plan,n)&&!roomUnpowered(s,candidate.plan,n))playAt('switch',candidate.powerPanel.target,.72);
-            for(const circuit of candidate.circuits)if(!circuitOn(prior,circuit.index)&&circuitOn(s,circuit.index))playAt('switch',circuit.target,.8);
+            if(candidate.powerPanel&&roomUnpowered(prior,candidate.plan,n)&&!roomUnpowered(s,candidate.plan,n))playAt('breaker',candidate.powerPanel.target,.9);
+            for(const circuit of candidate.circuits)if(!circuitOn(prior,circuit.index)&&circuitOn(s,circuit.index))playAt('breaker',circuit.target,1);
           }
           if (candidate.sideDoors.length) {
             const now = sideState(s, n);
@@ -516,16 +518,15 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
         if (lastPhase !== s.phase) {
           lastPhase = s.phase;
-          sound.chase(s.phase==='chase');
           attackClock = 0;
           animation.fear(['waiting', 'warning', 'passing', 'rebound', 'failed','chase-intro','chase'].includes(s.phase), s.phase === 'waiting' ? 0.35 : s.phase === 'rebound' ? 0.65 : s.phase === 'warning' ? 0.8 : 1,s.phase);
           // Checkpoints are saved when physically reached, not when the preceding door opens.
-          if (s.phase === 'chase-intro') sound.play('presence', .85);
+          if (s.phase === 'chase-intro') sound.play('chaser-rise', .85);
           if (s.phase === 'waiting') sound.play('presence', 0.55);
-          if (s.phase === 'warning' || s.phase === 'rebound') sound.play('warning', 0.55);
-          if (s.phase === 'passing') sound.play(frontier.plan.threat, 0.65);
-          if (s.phase === 'failed') sound.play('fail', 0.55);
-          if (s.phase === 'complete') sound.play('win', 0.6);
+          if (s.phase === 'warning') sound.play('warning', 0.6);
+          if (s.phase === 'rebound') sound.play('presence', 0.4);
+          if (s.phase === 'failed') sound.play('fail', 0.8);
+          if (s.phase === 'complete') sound.play('success', 0.6);
           if (s.phase === 'opening') playAt('door-open', frontier.exit, 0.95);
         }
       }
@@ -636,7 +637,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       function wrongDoor(room){
         const decoy=room.decoy;if(!decoy||pending||!inHotel())return;
-        const fail=()=>{decoy.rattle=.55;playAt('door-close',decoy.target,.8);context.showToast(t('hotel.wrongDoor'));};
+        const fail=()=>{decoy.rattle=.55;playAt('door-locked',decoy.target,.9);context.showToast(t('hotel.wrongDoor'));};
         if(!gesture(doorHandleAt(decoy,actor.position),'reach',fail))fail();
       }
       function act(kind, index) {
@@ -656,7 +657,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const lock=useKey||usePick;
         const handle = kind === 'door' || kind === 'pick-lock' ? doorHandleAt(room.door,actor.position,lock) : kind.startsWith('drawer') ? room.drawers[index]?.handle : kind==='chest'?room.chest?.handle: kind==='restore-power'?room.powerPanel?.handle: kind==='circuit'?room.circuits[index]?.handle: ['side-open', 'side-close', 'side-pick'].includes(kind) ? doorHandleAt(sideDoor,actor.position,lock) : null;
         if(pickup&&gesture(pickup,'pickup',sendAct))return;
-        if(handle&&gesture(handle,lock?'unlock':'reach',()=>{if(lock)playAt('switch',targetFor(room,kind,index),.65);sendAct();},useKey?'K':usePick?'P':''))return;
+        if(handle&&gesture(handle,lock?'unlock':'reach',()=>{if(lock)playAt(usePick?'lockpick':'unlock',targetFor(room,kind,index),.9);sendAct();},useKey?'K':usePick?'P':''))return;
         sendAct();
       }
       hooks.on('multiplayer:remotes', (list) => { remotes = list; });
@@ -819,12 +820,12 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             room.batteryTarget, 'take', t('hotel.battery'), () => localPickup(room.battery,()=>{
               collected.add(number);
               battery = Math.min(100, battery + 45);
-              sound.play('switch', 0.55);
+              sound.play('pickup', 0.6);
             }), 1.3));
           if(room.chest&&!chestOpen(s,number))actions.push(action(room.lootTarget,'open',t('hotel.chest'),()=>act('chest'),1.35));
           if (lootAccessible(s,room.plan,number) && (room.plan.lootDrawer<0||canTakeLoot) && ['lockpick','lighter'].includes(room.plan.loot) && !lockpickTaken(s,number) && !(room.plan.loot==='lighter'&&bag.includes('L'))) actions.push(action(room.lootTarget,'take',t('hotel.'+room.plan.loot),()=>bag.length>=INVENTORY_CAPACITY?context.showToast(t('hotel.inventoryFull')):act(room.plan.loot),1.35));
           if (room.plan.loot === 'glowstick' && canTakeLoot) actions.push(action(room.lootTarget, 'take', t('hotel.glowstick'), () => localPickup(room.loot,()=>{
-            glowCollected.add(number); glowTime = Math.min(120, glowTime + 65); sound.play('switch', 0.55);
+            glowCollected.add(number); glowTime = Math.min(120, glowTime + 65); sound.play('glow-stick', 0.7);
           }), 1.35));
           if (number === s.room && s.phase === 'safe' && Boolean(room.plan.keyPlace) && !s.key && lockpickCount(s,self()) > 0) {
             actions.push(action(room.exit, 'pickLock', t('hotel.lockpick'), () => act('pick-lock'), 1.45));
@@ -1020,11 +1021,15 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           ensureRoom(s.room + 3);
         }
         clock += dt;
-        sound.updateChase();
-        ambient -= dt;
-        if (ambient <= 0 && s.phase !== 'failed' && !isChasePhase(s.phase)) { sound.play('ambient', 0.4); ambient = 7; }
         const active = activeRooms();
         const threatZ = s.phase === 'passing' ? threatPosition(s, positions) : null;
+        const threatRoom = threatZ === null ? null : roomAt(threatZ) ?? rooms[s.room - 1];
+        sound.update(dt, { phase: s.phase, room: s.room, hidden: localHidden,
+          threat: threatRoom && { kind: rooms[s.room - 1]?.plan.threat ?? 'rush', ...hear({ x: threatRoom.centre.x, z: threatZ }, 7) } },
+        (name) => {
+          const angle = Math.random() * Math.PI * 2;
+          playAt(name, { x: actor.position.x + Math.sin(angle) * 6, z: actor.position.z + Math.cos(angle) * 6 }, 0.6);
+        });
         rattleClock = Math.max(0, rattleClock - dt);
         let nearestRattle = null;
         const preview = rooms[s.room];
@@ -1132,7 +1137,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const previousDraw = lightDraw;
         const wanted = Boolean(heldCode)&&heldCode===selectedCode&&canHoldLight();
         lightDraw = THREE.MathUtils.clamp(lightDraw + dt * (wanted ? 1.65 : -2), 0, 1);
-        if (wanted && previousDraw < 0.94 && lightDraw >= 0.94 && heldCode!=='P') sound.play('switch', 0.6);
+        if (wanted && previousDraw < 0.94 && lightDraw >= 0.94 && heldCode!=='P') sound.play(heldCode==='L'?'lighter':'switch', 0.6);
         if(heldCode==='L'&&wanted&&lightDraw>=.94){lighterFuel=Math.max(0,lighterFuel-dt*1.25);if(!lighterFuel){selected=-1;selectedCode='';}}
         if(bag.includes('L')&&lighterFuel<=0&&!pending&&!hideMotion&&!terminal(s.phase))act('discard-lighter');
         if (beamOn()) {
