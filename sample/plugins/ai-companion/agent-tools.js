@@ -13,24 +13,32 @@ export function toolPrompt(tools){
    required:Object.entries(args).filter(([,spec])=>!spec.optional&&spec.default===undefined).map(([key])=>key),
    additionalProperties:false}
  }));
- return 'Use at most one tool when the player asks you to perform an action. Answer ordinary conversation naturally in plain text. Do not claim an action has happened before it runs.\nList of tools: '+JSON.stringify(definitions);
+ return 'Use one or up to five tools in a single list, in the order they should be performed. Example: [wander(seconds=10), emote(name=\"wave\"), follow()]. Use multiple tools only when the player requests a sequence. Answer ordinary conversation naturally in plain text. Do not claim an action has happened before it runs.\nList of tools: '+JSON.stringify(definitions);
 }
-// Only a single function with keyword arguments and scalar literal values is
+// Only a bounded list of functions with keyword arguments and scalar literals is
 // accepted. No eval, expressions, nested calls, or arbitrary code execution.
 function parseNative(text){
- const match=/^\s*\[\s*([A-Za-z][A-Za-z0-9_-]*)\s*\(([\s\S]*?)\)\s*\]\s*$/.exec(text);
- if(!match)return null;
- const args=Object.create(null);
- let rest=match[2].trim();
+ if(!text.startsWith('[')||!text.endsWith(']'))return null;
+ let rest=text.slice(1,-1).trim();
+ const steps=[];
  while(rest){
-  const arg=/^([A-Za-z][A-Za-z0-9_]*)\s*=\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|-?\d+)(?:\s*,\s*|\s*$)/.exec(rest);
-  if(!arg||Object.hasOwn(args,arg[1]))return null;
-  let value;
-  try{value=arg[2][0]==="'"?arg[2].slice(1,-1):JSON.parse(arg[2]);}catch{return null;}
-  args[arg[1]]=value;
-  rest=rest.slice(arg[0].length);
+  const match=/^([A-Za-z][A-Za-z0-9_-]*)\s*\(((?:[^()"']|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')*)\)\s*/.exec(rest);
+  if(!match||steps.length>=5)return null;
+  const args=Object.create(null);
+  let input=match[2].trim();
+  while(input){
+   const arg=/^([A-Za-z][A-Za-z0-9_]*)\s*=\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|-?\d+)(?:\s*,\s*|\s*$)/.exec(input);
+   if(!arg||Object.hasOwn(args,arg[1]))return null;
+   try{args[arg[1]]=arg[2][0]==="'"?arg[2].slice(1,-1):JSON.parse(arg[2]);}catch{return null;}
+   input=input.slice(arg[0].length);
+  }
+  steps.push({tool:match[1],args});
+  rest=rest.slice(match[0].length).trim();
+  if(!rest)break;
+  if(!rest.startsWith(','))return null;
+  rest=rest.slice(1).trim();if(!rest)return null;
  }
- return {tool:match[1],args};
+ return steps.length===1?steps[0]:steps.length?{steps}:null;
 }
 export function parseAgentOutput(raw){
  if(typeof raw!=='string'||raw.length>2000)return null;
@@ -54,6 +62,7 @@ export function parseAgentOutput(raw){
   return {reply:text};
  }
  if(!object(value))return null;
+ if(Object.keys(value).length===1&&Array.isArray(value.steps)&&value.steps.length>=1&&value.steps.length<=5&&value.steps.every(s=>object(s)&&typeof s.tool==='string'&&object(s.args??{})&&Object.keys(s).every(k=>k==='tool'||k==='args')))return {steps:value.steps.map(s=>({tool:s.tool,args:s.args??{}}))};
  if(typeof value.tool==='string'&&Object.keys(value).every(k=>k==='tool'||k==='args')&&object(value.args??{}))
   return {tool:value.tool,args:value.args??{}};
  if(typeof value.reply==='string'&&Object.keys(value).length===1&&value.reply.trim())return {reply:value.reply};
