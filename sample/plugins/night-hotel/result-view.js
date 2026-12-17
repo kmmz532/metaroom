@@ -14,6 +14,10 @@ export function resultView(r,rows,t,saved,actions=null){
   const medal=el('i',undefined,'night-hotel-icon '+(failed?'icon-hourglass':'icon-trophy'));medal.setAttribute('aria-hidden','true');
   heading.append(medal,el('span',t(failed?'hotel.result.failed':'hotel.result.clear')));body.append(heading);
   if(failed)body.append(el('p',t('hotel.result.reached')+': '+doorNumber(r.end),'night-hotel-result-reached'));
+  if(failed&&r.failure){
+    const [room,cause]=r.failure;
+    body.append(el('p',t('hotel.result.failureRoom')+': '+doorNumber(room)+' · '+t('hotel.result.cause.'+cause),'night-hotel-result-reached'));
+  }
   const metrics=el('div',undefined,'night-hotel-result-metrics');
   for(const [key,value] of [['time',formatDuration(r.stats[0])],['score',r.score.toLocaleString()]]){
     const cell=el('div');const icon=el('i',undefined,'night-hotel-icon '+(key==='time'?'icon-hourglass':'icon-trophy'));icon.setAttribute('aria-hidden','true');cell.append(icon,el('small',t('hotel.result.'+key)),el('strong',value));metrics.append(cell);

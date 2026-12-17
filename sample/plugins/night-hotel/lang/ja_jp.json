@@ -122,5 +122,11 @@
   "hotel.result.reached": "到達した部屋",
   "hotel.result.retryFrom": "再挑戦：",
   "hotel.result.hostRetry": "再挑戦はホストが選択する。",
-  "hotel.result.lobby": "ロビーに戻る"
+  "hotel.result.lobby": "ロビーに戻る",
+  "hotel.result.failureRoom": "失敗した部屋",
+  "hotel.result.cause.rush": "突進する怪異",
+  "hotel.result.cause.echo": "戻ってくる怪異",
+  "hotel.result.cause.hush": "物音に反応する怪異",
+  "hotel.result.cause.chase": "追跡する怪異",
+  "hotel.result.cause.timeout": "追跡の制限時間超過"
 }

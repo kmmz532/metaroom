@@ -1,4 +1,4 @@
-import { ROOM_COUNT, validStats, CHECKPOINTS } from './game.js';
+import { ROOM_COUNT, validStats, CHECKPOINTS, validFailure, firstRoom } from './game.js';
 const KEY = 'metaroom.night-hotel.results.v1';
 export const HISTORY_LIMIT = 50;
 export const resultOutcome=r=>r.outcome??'complete';
@@ -11,12 +11,12 @@ export function scoreResult(start,stats,end=ROOM_COUNT,outcome='complete') {
 export function validResult(r) {
   return Boolean(r && typeof r.id==='string' && r.id.length>0 && r.id.length<=100 && Number.isSafeInteger(r.date) && r.date>0 && r.date<=8640000000000000 &&
     Number.isInteger(r.seed)&&r.seed>=0&&r.seed<=0xffffffff && [1,...CHECKPOINTS].includes(r.start) && (resultOutcome(r)==='complete'?[30,ROOM_COUNT].includes(r.end??30):resultOutcome(r)==='failed'&&Number.isInteger(r.end)&&r.end>=1&&r.end<=ROOM_COUNT) && r.start<=(r.end??30) && Number.isSafeInteger(r.attempt)&&r.attempt>=0 &&
-    validStats(r.stats)&&r.score===scoreResult(r.start,r.stats,r.end??30,resultOutcome(r)));
+    (r.failure===undefined||resultOutcome(r)==='failed'&&validFailure(r.failure,firstRoom(r.end),r.end))&&validStats(r.stats)&&r.score===scoreResult(r.start,r.stats,r.end??30,resultOutcome(r)));
 }
 export function createResult(s,id,date=Date.now()) {
   if(!['complete','failed'].includes(s.phase)||!validStats(s.stats)) return null;
   const end=s.phase==='complete'?ROOM_COUNT:s.room;
-  const r={id,date,seed:s.seed,start:s.start,end,outcome:s.phase,attempt:s.attempt,stats:[...s.stats],score:scoreResult(s.start,s.stats,end,s.phase)};
+  const r={id,date,seed:s.seed,start:s.start,end,outcome:s.phase,attempt:s.attempt,stats:[...s.stats],...(s.phase==='failed'&&s.failure?{failure:[...s.failure]}:{}),score:scoreResult(s.start,s.stats,end,s.phase)};
   return validResult(r)?r:null;
 }
 export function loadResults(storage) {

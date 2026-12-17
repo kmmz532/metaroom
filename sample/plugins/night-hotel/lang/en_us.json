@@ -122,5 +122,11 @@
   "hotel.result.reached": "Room reached",
   "hotel.result.retryFrom": "Retry from",
   "hotel.result.hostRetry": "The host chooses when to retry.",
-  "hotel.result.lobby": "Return to lobby"
+  "hotel.result.lobby": "Return to lobby",
+  "hotel.result.failureRoom": "Room of failure",
+  "hotel.result.cause.rush": "Rushing presence",
+  "hotel.result.cause.echo": "Returning presence",
+  "hotel.result.cause.hush": "Sound-sensitive presence",
+  "hotel.result.cause.chase": "Pursuer",
+  "hotel.result.cause.timeout": "Chase time limit"
 }

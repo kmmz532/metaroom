@@ -99,6 +99,13 @@ export function createMovement(ctx) {
     return true;
   }
 
+  // Teleports / new attempts must not retain a previous movement pose.
+  function resetPosture() {
+    prone=false;deepCrouch=false;crouching=false;wasCrouchKeyHeld=false;
+    Object.assign(state,{crouchBlend:0,deepCrouchBlend:0,proneBlend:0});
+    Object.assign(jump,{active:false,vy:0,t:0});
+    input.showProne(false);input.showCrouch(false);input.setSprintHeld(false);
+  }
   function leaveProne() {
     prone = false;
     input.showProne(false);
@@ -307,6 +314,7 @@ export function createMovement(ctx) {
     resolveCollisions,
     isProne,
     leaveProne,
+    resetPosture,
     canToggleProne,
     toggleProne,
     toggleDeepCrouch,

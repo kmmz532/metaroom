@@ -638,3 +638,15 @@ test('failed results retain progress, never count the failed room as cleared or 
  assert.equal(resultReady('failed',.8),false);assert.equal(resultReady('failed',1.35),true);assert.equal(resultReady('failed',.45,true),true);
  assert.equal(resultReady('safe',100),false);assert.equal(resultReady('complete',0),true);
 });
+
+test('failure metadata identifies the room of contact independently of frontier and freezes progress',async()=>{
+ const {createResult,validResult}=await import('../sample/plugins/night-hotel/results.js');
+ const run=createRun(42,'host',30);run.tick(3,{chaseReady:true});assert.equal(run.state.phase,'chase');
+ run.tick(.2,{chaseCaught:()=>({room:29})});assert.equal(run.state.phase,'failed');
+ assert.deepEqual(run.state.failure,[29,'chase']);const snap=run.snapshot();assert.ok(validSnapshot(snap));
+ const result=createResult(snap,'caught',1);assert.ok(validResult(result));assert.equal(result.end,30);assert.deepEqual(result.failure,[29,'chase']);
+ run.tick(20);assert.deepEqual(run.snapshot(),snap);assert.equal(run.setBedHidden('host',true),false);
+ assert.equal(validSnapshot({...snap,failure:[51,'chase']}),false);
+ assert.equal(validResult({...result,failure:[29,'unknown']}),false);
+ const timed=createRun(42,'host',30);timed.tick(3,{chaseReady:true});timed.tick(90);assert.deepEqual(timed.state.failure,[30,'timeout']);
+});
