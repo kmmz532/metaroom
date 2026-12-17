@@ -112,7 +112,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let completedResult = null;
       let resultShown = false;
       let resultSaved = false;
-      let lastFrameAt = performance.now();
       let lightDraw = 0;
       let searchClock = 0;
       let searchRoom = '';
@@ -1241,17 +1240,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
 
       // Danger keeps the full frame rate even when the player holds still.
       hooks.filter('render:rate', (rate) => inHotel() && (fearPhase()||snapshot?.phase==='failed'&&!resultReady('failed',attackClock,reducedMotion.matches)) ? Math.max(rate, 60) : rate);
-      hooks.on('player:update', (dt) => {
-        const now=performance.now();
-        const elapsed=Math.max(0,(now-lastFrameAt)/1000);
-        lastFrameAt=now;
+      // Authority and connection timeouts are independent of the rendering loop.
+      hooks.on('simulation:tick', (dt,{elapsed,interrupted}) => {
         networkClock += dt;
-        if (pending) {
-          pending.time -= dt;
-          if (pending.time <= 0) { const next = pending.run; pending = null; next(); }
-        }
         if (run && !authority()) { run = null; requested = false; returnLobby(); }
         if (run && authority()) {
+          if(interrupted)motionSamples.clear();
+          const body=companion?.actor();
+          const simulationRemotes=[...mp.remoteStates(),...(body?[body]:[])];
           let changed = false;
           if(!context.app.modal.isOpen()||mp.isConnected())for(const event of run.updateClosetPressure(dt)){
             if(event.id===self())closetNotice(event.forced);
@@ -1260,7 +1256,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           }
           for (const [id, hidden] of livingMembers(run.state)) {
             if (isClosetHidden(hidden)) continue;
-            const remote = remotes.find((p) => p.id === id);
+            const remote = simulationRemotes.find((p) => p.id === id);
             const local = id === self();
             const at = local ? actor.position : remote?.action?.area === HOTEL_AREA ? remote.position : null;
             const prone = local ? player.movement.state.proneBlend : remote?.prone ?? 0;
@@ -1275,7 +1271,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const frontierRoom = rooms[run.state.room - 1];
           const livingBefore=livingMembers(run.state).length;
           const partyPositions = livingMembers(run.state).map(([id, hidden]) => {
-            const remote = remotes.find((p) => p.id === id);
+            const remote = simulationRemotes.find((p) => p.id === id);
             const local = id === self();
             const at = local ? actor.position : remote?.action?.area === HOTEL_AREA ? remote.position : null;
             let covered = Boolean(hidden);
@@ -1285,7 +1281,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
                 (local ? !hideMotion : remote.action?.hotelHidden === true));
             }
             const previous=motionSamples.get(id);
-            const still=stillness(previous,at,dt);
+            const still=stillness(previous,at,Math.min(dt,1));
             if(at){
               const position={x:at.x,y:at.y,z:at.z};
               motionSamples.set(id,{...position,still,anchor:still>0?previous.anchor??position:position});
@@ -1323,6 +1319,12 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             returnLobby();
             context.showToast(t('hotel.connection'));
           }
+        }
+      });
+      hooks.on('player:update', (dt) => {
+        if (pending) {
+          pending.time -= dt;
+          if (pending.time <= 0) { const next = pending.run; pending = null; next(); }
         }
         gate.pivot.rotation.y = THREE.MathUtils.damp(gate.pivot.rotation.y, travel?.door === gate && travel.phase !== 'approach' ? Math.PI / 2 : 0, 6, dt);
         if (!inHotel()) {
