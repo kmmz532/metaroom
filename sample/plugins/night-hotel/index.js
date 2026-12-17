@@ -110,7 +110,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       function openTerminal() {
         if (!authority() || !run || run.state.room !== 1) return;
-        const saves = loadCheckpoints(window.localStorage);
+        let saves = {};
+        try { saves = loadCheckpoints(window.localStorage); } catch { /* Storage may be disabled. */ }
         const body = document.createElement('div');
         body.className = 'night-hotel-terminal';
         const intro = document.createElement('p');

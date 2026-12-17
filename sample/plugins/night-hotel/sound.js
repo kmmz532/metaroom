@@ -33,12 +33,12 @@ export function createHotelSound(audio) {
       const d = t - start;
       return a + (d < 0 ? 0 : (sine(1400 + i * 120, d) + sine(2273 + i * 90, d) * 0.35) * Math.exp(-15 * d) * 0.22);
     }, 0)),
-    presence: wav(3.4, (t, n, d) => (sine(47, t) * 0.17 + sine(92, t) * 0.08 + n * 0.21) * Math.sin(Math.PI * t / d) * (0.65 + 0.35 * Math.sin(t * 4)),
+    presence: wav(3.4, (t, n, d) => (sine(47, t) * 0.17 + sine(92, t) * 0.08 + n * 0.21) * Math.sin(Math.PI * t / d) * (0.65 + 0.35 * Math.sin(t * 4))),
     warning: wav(2.6, (t, n) => (sine(310, t) * 0.08 + n * 0.35) * (0.5 + 0.5 * sine(7, t)) *
       Math.sin(Math.PI * t / 2.6) + sine(62, t) * 0.22 * Math.exp(-30 * Math.abs(t - 0.16))),
-    rush: wav(2.6, (t, n, d) => (n * 1.4 + sine(39 + 65 * Math.sin(Math.PI * t / d), t) * 0.30 +
+    rush: wav(3.6, (t, n, d) => (n * 1.4 + sine(39 + 65 * Math.sin(Math.PI * t / d), t) * 0.30 +
       sine(73, t) * 0.16) * Math.pow(Math.sin(Math.PI * t / d), 1.6)),
-    echo: wav(2.6, (t, n, d) => (sine(280 + Math.sin(t * 5) * 70, t) * 0.27 +
+    echo: wav(3.6, (t, n, d) => (sine(280 + Math.sin(t * 5) * 70, t) * 0.27 +
       sine(419 + t * 50, t) * 0.16 + n * 0.28) * (0.55 + 0.45 * sine(9, t)) * Math.sin(Math.PI * t / d)),
     ambient: wav(7, (t, n, d) => (sine(54, t) * 0.09 + sine(81.2, t) * 0.045 + n * 0.10 +
       sine(174, t) * 0.025 * (0.5 + 0.5 * sine(0.31, t))) * Math.sin(Math.PI * t / d)),

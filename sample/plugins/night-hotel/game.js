@@ -118,6 +118,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
       const elapsed = Math.min(remaining, state.time);
       if (state.phase === 'passing' && exposed?.(state, state.time, state.time - elapsed)) {
         state.phase = 'failed';
+        state.time = Math.max(0, state.time - elapsed);
         return;
       }
       if (remaining < state.time) {
