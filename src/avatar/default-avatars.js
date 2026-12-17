@@ -11,7 +11,7 @@ import {
   prepareAvatarMeshes
 } from '@metaroom/avatar/avatar-convert.js';
 import { borrowLocalAvatar } from '@metaroom/avatar/avatar-share.js';
-import { annotateSharedVrm } from '@metaroom/avatar/avatar-shared-rig.js';
+import { annotateSharedGaze } from './shared-gaze.js';
 import { createCustomizer, readCustomization } from './avatar-customize.js';
 
 // モデルを、指定した身長に合わせて wrapper に入れる
@@ -74,7 +74,7 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
         const targets = [];
         source.traverse((o) => sources.push(o));
         target.traverse((o) => targets.push(o));
-        annotateSharedVrm(source, target, template);
+        annotateSharedGaze(source, target, template);
         template.parts.forEach((part, index) => {
           const node = targets[sources.indexOf(part.target)];
           if (node) node.userData.sharedPart = index;

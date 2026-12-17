@@ -59,12 +59,12 @@ export class AnxiousEyes {
   look.yaw=THREE.MathUtils.radToDeg(yaw);look.pitch=THREE.MathUtils.radToDeg(pitch);
   return true;
  }
- update(dt,root,humanoid,actor,strength,head=null){
+ update(dt,root,humanoid,actor,strength,head=null,sampleTime=null){
   this.releaseNative();
   if(root!==this.root||humanoid!==this.humanoid){this.restore();this.root=root;this.humanoid=humanoid;this.entries=eyeNodes(root,humanoid).map(bone=>({bone,base:bone.quaternion.clone()}));this.time=0;}
   if(!(strength>0)||!root||!actor||!this.entries.length){this.restore();this.time=0;return;}
   if(!this.active){for(const e of this.entries)e.base.copy(e.bone.quaternion);this.active=true;}
-  this.time+=Math.max(0,Math.min(dt,.1));
+  this.time=Number.isFinite(sampleTime)&&sampleTime>=0?sampleTime:this.time+Math.max(0,Math.min(dt,.1));
   const {yaw,pitch}=anxiousGaze(this.time,strength);
   (head?.isObject3D?head:actor).getWorldQuaternion(this.heading);
   for(const e of this.entries){

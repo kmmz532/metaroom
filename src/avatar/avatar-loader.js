@@ -31,7 +31,8 @@ import {
   pruneMorphTargets,
   readUnityBlendShapeDefaults
 } from '@metaroom/avatar/avatar-mesh.js';
-import { annotateSharedVrm, captureSharedRestPose } from '@metaroom/avatar/avatar-shared-rig.js';
+import { captureSharedRestPose } from '@metaroom/avatar/avatar-shared-rig.js';
+import { annotateSharedGaze } from './shared-gaze.js';
 import { stabilizeVrmSprings } from '@metaroom/avatar/avatar-springs.js';
 import { createOverheadAnchor } from './overhead-anchor.js';
 import {
@@ -764,6 +765,6 @@ export function createAvatarLoader({
     clothVariantIndices: () => clothTargets.map((c) => c.index),
     // マルチプレイで送るアバターの複製に、表示中のアバターの情報を書き込む
     annotateShared: (source, target) =>
-      annotateSharedVrm(source, target, { root: state.root, vrm: state.vrm, rig: state.bones || state.defaultParts })
+      annotateSharedGaze(source, target, { root: state.root, vrm: state.vrm, rig: state.bones || state.defaultParts })
   };
 }
