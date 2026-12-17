@@ -22,12 +22,12 @@ export function freeClosets(s, rooms) {
     .flatMap((room) => room.closets.map((closet) => ({ room, closet })))
     .filter(({ room, closet }) => !taken.has(closetCode(room.number, closet.index)));
 }
-// そのうち、at から歩いて行けるもの
-export function reachableClosets(list, at, world) {
+// そのうち、at から歩いて行けるもの。近い順に enough 件見つけたら、残りは調べない
+export function reachableClosets(list, at, world, enough = list.length) {
   const found = new Set();
   findPath(at, at, { ...world, boxes: world.boxes(), done: (p) => {
     for (const item of list) if (distance(p, item.closet.target) <= REACH) found.add(item);
-    return found.size === list.length;
+    return found.size >= Math.min(enough, list.length);
   } });
   return [...found];
 }
@@ -230,7 +230,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       const free = freeClosets(s, rooms);
       if (!refuge && chooseDelay <= 0) {
         chooseDelay = 0.4;
-        refuge = chooseCloset(s, reachableClosets(free, at, world()), at, player, playerId);
+        refuge = chooseCloset(s, reachableClosets(free, at, world(), 2), at, player, playerId);
       }
       if (!refuge) {
         const way = closetDoor(s, free, at);
