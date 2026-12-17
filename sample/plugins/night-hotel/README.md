@@ -11,3 +11,5 @@ The room geometry and textures are original procedural assets. Sound effects com
 Design reference: [DOORS Hotel](https://doorswiki.com/wiki/the-hotel/), [Void](https://doorswiki.com/wiki/void/), [Rush](https://doors.aeywoo.com/index.php/Rush), [Ambush](https://doors.aeywoo.com/index.php/Ambush). The game is an original simplified interpretation, not an exact recreation.
 
 Drawers can be opened and closed, including in previous accessible rooms. The player's normal first/second/third-person view selection is preserved throughout the hotel.
+
+Static room meshes are merged by material; six pooled lights illuminate nearby rooms and the next room is rendered before its door opens. Collision lists are cached. These are optimizations, not measured frame-time guarantees.

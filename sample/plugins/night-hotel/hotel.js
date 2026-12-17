@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { doorNumber, roomId } from './game.js';
+import { batchRoom } from './render.js';
 
 const WIDTH = 6.4;
 const HEIGHT = 2.8;
@@ -180,15 +181,13 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   }
   const door = createDoor(group, palette, { z: -DEPTH / 2 + 0.03, label: doorNumber(number) });
   const lights = [];
+  const bulbMaterial = palette.glass.clone();
   for (const dz of [-2.3, 2.1]) {
     box(group, palette.trim, 0, 2.70, dz, WIDTH, 0.16, 0.20);
     box(group, palette.gold, 0, 2.46, dz, 0.10, 0.35, 0.10);
     box(group, palette.gold, 0, 2.29, dz, 0.48, 0.08, 0.48);
-    box(group, palette.glass, 0, 2.37, dz, 0.34, 0.20, 0.34);
-    const light = new THREE.PointLight(0xffbd76, 8, 8, 2);
-    light.position.set(0, 2.24, dz);
-    group.add(light);
-    lights.push(light);
+    box(group, bulbMaterial, 0, 2.37, dz, 0.34, 0.20, 0.34);
+    lights.push({ x: 0, y: 2.24, z: dz });
   }
   // A dresser, drawer pulls, a book and a small framed picture.
   const tableX = 2.55;
@@ -332,11 +331,14 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     drawer.target.x = worldX(tableX - 0.9);
     drawer.target.z = z + tableZ + (drawer.index - 1) * 0.36;
   }
+  batchRoom(group);
   return {
+    number, bulbMaterial, lightLevel: 8,
     id: roomId(number), group, bounds, colliders, closetCollider, lights, shutters, creature, key, door, drawers, battery, plan, tableX,
     spawn: { x, z: z + DEPTH / 2 - 1.2 },
     exit: { x, z: z - DEPTH / 2 + 0.34 },
     keyTarget: { x: worldX(tableX - 0.90), z: z + tableZ },
+    batteryTarget: { x: worldX(tableX - 0.90), z: z + tableZ - 0.65 },
     hideTarget: { x: worldX(-1.85), z: z + 0.65 },
     hidePosition: { x: worldX(-2.65), z: z + 0.65 },
     hideYaw: plan.mirror * Math.PI / 2,

@@ -46,22 +46,6 @@ export function createLobby(group, half, ceiling) {
     if (solid) colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, ...(top ? { topY: y + h / 2 } : {}) });
     return mesh;
   }
-  function sign(text, subtitle, x, y, z, w) {
-    const map = canvasTexture((ctx) => {
-      ctx.fillStyle = '#222a27';
-      ctx.fillRect(0, 0, 512, 512);
-      ctx.strokeStyle = '#c6a36a';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(14, 14, 484, 484);
-      ctx.fillStyle = '#f1e3c4';
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 54px Georgia';
-      ctx.fillText(text, 256, 220, 440);
-      ctx.font = '24px sans-serif';
-      ctx.fillText(subtitle, 256, 300, 440);
-    });
-    return box(x, y, z, w, w * 0.46, 0.04, new THREE.MeshBasicMaterial({ map }));
-  }
   box(0, -0.035, 0, half * 2, 0.07, half * 2, material(0xffffff, { map: stone }));
   box(0, ceiling + 0.05, 0, half * 2, 0.10, half * 2, cream);
   for (const s of [-1, 1]) {
@@ -80,7 +64,7 @@ export function createLobby(group, half, ceiling) {
   }
   // Inlaid rug and central chandelier.
   const rug = material(0xffffff, { map: canvasTexture((ctx) => {
-    ctx.fillStyle = '#374d45'; ctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = '#792b36'; ctx.fillRect(0, 0, 512, 512);
     ctx.strokeStyle = '#c6a36a'; ctx.lineWidth = 5;
     for (const margin of [16, 29, 47]) ctx.strokeRect(margin, margin, 512 - margin * 2, 512 - margin * 2);
     for (let n = 0; n < 5; n++) {
@@ -88,7 +72,7 @@ export function createLobby(group, half, ceiling) {
       ctx.beginPath(); ctx.moveTo(256, y - 30); ctx.lineTo(306, y); ctx.lineTo(256, y + 30); ctx.lineTo(206, y); ctx.closePath(); ctx.stroke();
     }
   }) });
-  box(0, 0.012, 0, 2.2, 0.018, 6.6, rug);
+  box(0, 0.012, 0, 2.45, 0.018, 6.8, rug);
   box(0, 2.65, 0, 1.7, 0.08, 1.7, dark);
   box(0, 2.47, 0, 0.06, 0.28, 0.06, bronze);
   for (const x of [-0.53, 0.53]) for (const z of [-0.53, 0.53]) {
@@ -122,11 +106,28 @@ export function createLobby(group, half, ceiling) {
   box(-2.0, 0.20, 1.5, 0.68, 0.40, 0.68, walnut, true, true);
   box(-2.0, 0.44, 1.5, 0.80, 0.08, 0.80, dark);
   box(-2.0, 0.51, 1.5, 0.29, 0.06, 0.22, cream);
-  // Large lobby identity and separate destination labels.
-  sign('METAROOM', 'SOCIAL LOUNGE', 0, 2.08, -3.89, 2.35);
-  sign('GARDEN', 'PORTAL', -2.5, 2.43, -3.88, 1.15);
-  sign('NIGHT HOTEL', 'HORROR  •  1–4 PLAYERS', 2.9, 2.53, -3.88, 1.65);
-  const info = sign('INFORMATION', 'E / INTERACT', -2.98, 1.18, -3.42, 1.08);
+  // Quiet framed landscape, rather than destination billboards.
+  const art = material(0xffffff, { map: canvasTexture((ctx) => {
+    const sky = ctx.createLinearGradient(0, 0, 0, 512);
+    sky.addColorStop(0, '#8b9a98');
+    sky.addColorStop(0.55, '#d8bba1');
+    sky.addColorStop(1, '#4a5c58');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, 512, 512);
+    for (let layer = 0; layer < 3; layer++) {
+      ctx.fillStyle = ['#83918c', '#657970', '#354d47'][layer];
+      ctx.beginPath();
+      ctx.moveTo(0, 512);
+      for (let x = 0; x <= 512; x += 16) ctx.lineTo(x,
+        180 + 65 * layer + 40 * Math.sin(x * 0.012 + layer * 2) + 24 * Math.cos(x * 0.029));
+      ctx.lineTo(512, 512);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }) });
+  box(0, 1.82, -3.89, 2.12, 1.31, 0.08, walnut);
+  box(0, 1.82, -3.83, 1.94, 1.13, 0.035, cream);
+  box(0, 1.82, -3.79, 1.81, 1.00, 0.03, art);
   for (const x of [-1.2, 1.2]) {
     box(x, 1.8, 3.84, 0.22, 0.60, 0.15, bronze);
     box(x, 1.85, 3.75, 0.13, 0.34, 0.16, lamp);
@@ -138,5 +139,5 @@ export function createLobby(group, half, ceiling) {
     box(x, 1.65, 3.76, 0.045, 1.27, 0.04, bronze);
     box(x, 1.65, 3.76, 1.48, 0.045, 0.04, bronze);
   }
-  return { colliders, seats, sign: info };
+  return { colliders, seats };
 }

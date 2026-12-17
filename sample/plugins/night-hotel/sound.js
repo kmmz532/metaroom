@@ -46,10 +46,10 @@ export function createHotelSound(audio) {
   };
   for (const [name, url] of Object.entries(sounds)) audio.addEffect(`night-hotel/${name}`, { url });
   return {
-    play(name, gain = 0.55) {
+    play(name, gain = 0.55, spatial = { gain: 1, pan: 0 }) {
       const recording = name === 'win' ? 'success' : name;
-      audio.playSfx(`night-hotel/${recording}`, { gain, share: false });
-      if (name === 'drawer-close') audio.playSfx('night-hotel/wood-thump', { gain: gain * 0.45, delay: 0.23, share: false });
+      audio.playSfx(`night-hotel/${recording}`, { gain, spatial, share: false });
+      if (name === 'drawer-close') audio.playSfx('night-hotel/wood-thump', { gain: gain * 0.45, delay: 0.23, spatial, share: false });
     },
     dispose: () => Object.values(sounds).forEach((url) => URL.revokeObjectURL(url))
   };

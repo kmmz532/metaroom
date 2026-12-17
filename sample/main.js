@@ -73,7 +73,7 @@ const gardenGroup = new THREE.Group();
 scene.add(roomGroup, gardenGroup);
 const HALF = 4;
 const CEILING = 2.8;
-const { colliders, seats, sign } = createLobby(roomGroup, HALF, CEILING);
+const { colliders, seats } = createLobby(roomGroup, HALF, CEILING);
 
 // ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 10 m × 奥行き 10 m） ----
 const GARDEN = { x: 0, z: -20, half: 5 };
@@ -236,20 +236,6 @@ host.use(shaderStyles());
 hooks.on('lamp:change', (on) =>
   showToast(t('sample.lampChanged', { state: t(on ? 'sample.lampOn' : 'sample.lampOff') }))
 );
-// アプリからも、プラグインと同じ登録先に調べられる物を加えられる
-host.registries.register('interactable', 'sign', {
-  action: () => ({
-    target: new THREE.Vector3(sign.position.x, 0, sign.position.z),
-    reach: 1.4,
-    verb: t('sample.sign.verb'),
-    name: t('sample.sign.name'),
-    run: () => {
-      const text = document.createElement('p');
-      text.textContent = t('sample.sign.body');
-      dialog.openDialog('sign', t('sample.sign.title'), text);
-    }
-  })
-});
 
 // ---- チャット（chat プラグインの画面。送受信はマルチプレイが行う） ----
 host.use(chat({ t, toolbar: document.querySelector('.toolbar') }));
