@@ -44,6 +44,7 @@ import {
   waitForTextures
 } from '@metaroom/avatar/avatar-textures.js';
 import { hideInactiveObjects, readUnityModelSettings } from '@metaroom/avatar/avatar-unity.js';
+import { useFloatJoints } from '@metaroom/avatar/avatar-joints.js';
 import { carriedFrom, carryValue } from '../carry.js';
 import { loadPref, savePref } from '../prefs.js';
 import { createLoadingPanel, createStopwatch, nextFrame } from '../ui/loading-panel.js';
@@ -302,6 +303,7 @@ export function createAvatarLoader({
   // 見えるようにするのは呼び出し側が行う。参加者のアバターにも使う
   async function prepare(root, lap = () => {}) {
     root.visible = false;
+    useFloatJoints(root);
     const known = new Set(renderer.info.programs);
     const temporary = compile();
     try {
