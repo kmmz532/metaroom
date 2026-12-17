@@ -13,6 +13,7 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  touch-action: manipulation;
   font-family: "Inter", "Noto Sans JP", sans-serif;
   line-height: 1.5;
 }
@@ -54,6 +55,16 @@ ul {
   list-style: none;
 }
 
+/* Disable double-tap browser zoom on UI while retaining accessibility pinch zoom. */
+button, [role="button"], input, select, textarea, a {
+  touch-action: manipulation;
+}
+/* iOS Safari zooms focused text fields below 16px. Keep form controls readable. */
+@media (pointer: coarse) {
+  body :is(input:not([type]), input[type="text"], input[type="number"], input[type="url"], input[type="email"], input[type="password"], input[type="search"], input[type="tel"], textarea, select) {
+    font-size: max(16px, 1em) !important;
+  }
+}
 /* ダイアログ内のフォーム部品。クラスを付けず、要素の種類だけで見た目をそろえる */
 dialog :is(input:not([type]), input[type="text"], input[type="number"], input[type="url"], select) {
   box-sizing: border-box;
