@@ -152,3 +152,27 @@ button.night-hotel-slot:disabled {cursor:default;opacity:.5;}
 body.touch-ui .night-hotel-inventory {bottom:max(190px,calc(env(safe-area-inset-bottom) + 180px));}
 body.touch-ui .night-hotel-status {bottom:max(190px,calc(env(safe-area-inset-bottom) + 180px));}
 @media(max-width:650px){body.touch-ui .night-hotel-status {bottom:266px;}}
+
+/* Angular HUD, leaving the central view clear. */
+.night-hotel-panel{left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));transform:none;width:auto;min-width:0;padding:7px 12px;text-align:left;border:1px solid #947c54;border-radius:0;background:#151210c9;box-shadow:none;}
+.night-hotel-panel strong{font:600 17px/1.2 system-ui,sans-serif;letter-spacing:.06em;}
+.night-hotel-objective{top:max(65px,calc(env(safe-area-inset-top) + 54px));left:max(16px,env(safe-area-inset-left));transform:none;text-align:left;width:min(300px,52vw);}
+.night-hotel-status{top:max(16px,env(safe-area-inset-top));bottom:auto;right:max(16px,env(safe-area-inset-right));align-content:start;}
+.night-hotel-status [data-shared],.night-hotel-status [data-effect],.night-hotel-status [data-party]{padding:4px 8px;background:#151210c9;border-left:2px solid #947c54;}
+.night-hotel-status [hidden]{display:none;}
+.night-hotel-controls button{border-radius:0;}
+.night-hotel-inventory{grid-template-columns:repeat(5,64px);gap:3px;}
+.night-hotel-slot{height:75px;min-height:75px;gap:0;border-radius:0;background:#181512d9;border-color:#74644b;padding:4px 2px;}
+.night-hotel-slot img{width:48px;height:43px;object-fit:contain;pointer-events:none;}
+.night-hotel-slot img[hidden]{display:none;}
+.night-hotel-slot>span{font-size:9px;}
+.night-hotel-slot>small{font:10px system-ui,sans-serif;}
+.night-hotel-slot[data-empty='true']{opacity:.6;background:#14121080;}
+.night-hotel-slot[data-active='true']{border-color:#e8d4a4;box-shadow:inset 0 0 0 1px #e8d4a4;}
+.night-hotel-slot:disabled{cursor:default;}
+.night-hotel-slot[data-empty='false']:disabled{opacity:.6;}
+body.top-bar-visible .night-hotel-panel,body.top-bar-visible .night-hotel-status{top:84px;}
+body.top-bar-visible .night-hotel-objective{top:124px;}
+body.touch-ui .night-hotel-panel,body.touch-ui .night-hotel-status{top:max(88px,calc(env(safe-area-inset-top) + 76px));bottom:auto;}
+body.touch-ui .night-hotel-objective{top:max(130px,calc(env(safe-area-inset-top) + 118px));}
+@media(max-width:650px){.night-hotel-inventory{grid-template-columns:repeat(5,48px);}.night-hotel-slot{height:60px;min-height:60px;}.night-hotel-slot img{width:36px;height:32px;}.night-hotel-panel{left:8px;}.night-hotel-status{right:8px;}.night-hotel-objective{left:8px;}}

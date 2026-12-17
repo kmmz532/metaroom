@@ -14,7 +14,10 @@ export const isClosetHidden = (value) => Number.isInteger(value) && value >= 3 &
 export const closetIndex = (value) => (value - 3) % 4;
 export const closetRoom = (value) => Math.floor((value - 3) / 4) + 1;
 const LOOT_BASE = 2 ** ROOM_COUNT;
-export const lockpickCount = (s) => Math.floor(s.l / LOOT_BASE);
+export const INVENTORY_CAPACITY = 5;
+export const inventoryOf = (s,id) => s.party.find(m=>m[0]===id)?.[2] ?? '';
+export const lockpickCount = (s,id) => (id === undefined ? s.party.map(m=>m[2]).join('') : inventoryOf(s,id)).split('P').length-1;
+export const validInventory = value => typeof value === 'string' && /^F[PL]{0,4}$/.test(value) && value.split('L').length<=2;
 export const lockpickTaken = (s, room) => Boolean((s.l % LOOT_BASE) & (1 << (room - 1)));
 export const roomId = (number) => `night-hotel-${number}`;
 export const doorNumber = (number) => String(number).padStart(3, '0');
@@ -47,7 +50,7 @@ export function planRoom(seed, number) {
     tableZ: layout === 'maze' ? 1.8 : Math.floor(rng() * 3) - 1,
     tint: Math.floor(rng() * 3),
     closets: layout === 'ballroom' || layout === 'corridor' ? 4 : number <= 3 || safe ? 1 : threat ? 2 + Math.floor(rng() * 2) : 1 + Math.floor(rng() * 2),
-    loot: number <= 3 ? (number === 2 ? 'glowstick' : null) : rng() < 0.34 ? 'lockpick' : rng() < 0.55 ? 'glowstick' : null
+    loot: number <= 3 ? (number === 2 ? 'glowstick' : null) : rng() < 0.34 ? 'lockpick' : rng() < 0.32 ? 'lighter' : rng() < 0.55 ? 'glowstick' : null
   };
   plan.keyPlace = keyDrawer >= 0 ? ['drawer', 'desk', 'shelf', 'crate'][Math.floor(rng() * 4)] : null;
   plan.surfaceSide = rng() < 0.5 ? -1 : 1;
@@ -79,7 +82,7 @@ export const keyAccessible = (s, plan, room) => Boolean(plan.keyPlace &&
 const isActive = (phase) => !['failed', 'complete', 'opening'].includes(phase);
 
 export function createRun(seed, leader, start = 1, attempt = 0) {
-  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, d: '00'.repeat(ROOM_COUNT), stats: [0,0,0,0,0,1], party: [[leader, false]] };
+  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, d: '00'.repeat(ROOM_COUNT), stats: [0,0,0,0,0,1], party: [[leader, false, 'F']] };
   // Elapsed milliseconds, exit keys, guest keys, encounters survived, lockpicks spent, peak party.
   let elapsedMs = 0;
   function enter(number) {
@@ -93,7 +96,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
   function join(id) {
     if (memberOf(id)) return true;
     if (state.party.length >= MAX_PLAYERS || !['safe', 'waiting'].includes(state.phase)) return false;
-    state.party.push([id, false]);
+    state.party.push([id, false, 'F']);
     state.stats[5] = Math.max(state.stats[5],state.party.length);
     return true;
   }
@@ -138,10 +141,17 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
       else state.history = state.history.slice(0, room - 1) + next + state.history.slice(room);
       return true;
     }
-    if (kind === 'lockpick') {
+    if (kind === 'discard-lighter') {
+      if (!member[2].includes('L')) return false;
+      member[2]=member[2].replace('L','');
+      return true;
+    }
+    if (kind === 'lockpick' || kind === 'lighter') {
       if (!Number.isInteger(room) || room < Math.max(state.start, firstRoom(state.room)) || room > state.room ||
-        planRoom(state.seed, room).loot !== 'lockpick' || lockpickTaken(state, room) || lockpickCount(state) >= 3) return false;
-      state.l += LOOT_BASE + (1 << (room - 1));
+        planRoom(state.seed, room).loot !== kind || lockpickTaken(state, room) || member[2].length >= INVENTORY_CAPACITY ||
+        (kind==='lighter' && member[2].includes('L'))) return false;
+      member[2] += kind==='lockpick'?'P':'L';
+      state.l |= 1 << (room - 1);
       return true;
     }
     if (['side-key', 'side-open', 'side-close', 'side-pick'].includes(kind)) {
@@ -163,8 +173,8 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
           if (mask & bit) return false;
           if (index === plan.sideLocked && !(mask & 128)) {
             if (kind === 'side-pick') {
-              if (lockpickCount(state) < 1) return false;
-              state.l -= LOOT_BASE;
+              if (lockpickCount(state,id) < 1) return false;
+              member[2]=member[2].replace('P','');
               state.stats[4]++;
             } else if (!(mask & 64)) return false;
             mask |= 128;
@@ -177,8 +187,8 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     }
     if (room !== state.room) return false;
     if (kind === 'pick-lock') {
-      if (state.phase !== 'safe' || state.key || !planRoom(state.seed, room).keyPlace || lockpickCount(state) === 0) return false;
-      state.l -= LOOT_BASE;
+      if (state.phase !== 'safe' || state.key || !planRoom(state.seed, room).keyPlace || lockpickCount(state,id) === 0) return false;
+      member[2]=member[2].replace('P','');
       state.stats[4]++;
       state.key = true;
       return true;
@@ -262,11 +272,11 @@ export function validSnapshot(s) {
     [1, 11, 21].includes(s.start) && s.start <= s.room && Number.isSafeInteger(s.attempt) && s.attempt >= 0 &&
     (s.pass === 0 || s.pass === 1) && typeof s.history === 'string' && /^[0-7]*$/.test(s.history) &&
     s.history.length === s.room - 1 && Number.isInteger(s.broken) && s.broken >= 0 && s.broken < (1 << ROOM_COUNT) && Array.isArray(s.party) && s.party.length > 0 && s.party.length <= MAX_PLAYERS &&
-    s.party.every((m) => Array.isArray(m) && m.length === 2 && typeof m[0] === 'string' &&
+    s.party.every((m) => Array.isArray(m) && m.length === 3 && validInventory(m[2]) && typeof m[0] === 'string' &&
       m[0].length > 0 && m[0].length <= 64 && (m[1] === false || m[1] === 2 || (isClosetHidden(m[1]) && closetRoom(m[1]) >= Math.max(s.start, firstRoom(s.room)) && closetRoom(m[1]) <= s.room && closetIndex(m[1]) < planRoom(s.seed, closetRoom(m[1])).closets))) &&
     validStats(s.stats) && s.stats[5] >= s.party.length &&
     typeof s.d === 'string' && /^[0-9a-f]{60}$/.test(s.d) &&
-    Number.isSafeInteger(s.l) && s.l >= 0 && s.l < 4 * LOOT_BASE &&
+    Number.isSafeInteger(s.l) && s.l >= 0 && s.l < LOOT_BASE &&
     new Set(s.party.map(([id]) => id)).size === s.party.length &&
     new Set(s.party.map(([, v]) => v).filter(isClosetHidden)).size === s.party.filter(([, v]) => isClosetHidden(v)).length);
 }

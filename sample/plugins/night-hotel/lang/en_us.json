@@ -91,5 +91,9 @@
   "hotel.result.unsaved": "Could not save in this browser.",
   "hotel.result.history": "Clear history",
   "hotel.result.historyHelp": "Latest 50 clears in this browser. Checkpoint starts are tracked separately.",
-  "hotel.result.empty": "No clears recorded yet."
+  "hotel.result.empty": "No clears recorded yet.",
+  "hotel.lighter": "Lighter",
+  "hotel.inventoryFull": "Inventory is full.",
+  "hotel.emptySlot": "Empty slot",
+  "hotel.shared": "Shared keys"
 }

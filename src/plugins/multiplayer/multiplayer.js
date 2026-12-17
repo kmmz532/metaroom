@@ -491,7 +491,7 @@ export function createMultiplayer({
   function validEvent(m) {
     if (typeof m.name !== 'string' || !/^[\w.:-]{1,64}$/.test(m.name)) return false;
     try {
-      return JSON.stringify(m.data ?? null).length <= (m.name === 'night-hotel:state' ? 640 : 512);
+      return JSON.stringify(m.data ?? null).length <= (m.name === 'night-hotel:state' ? 704 : 512);
     } catch {
       return false;
     }

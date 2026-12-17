@@ -77,7 +77,7 @@ test('party cap, invalid actions, disconnect and snapshot validation', () => {
   assert.equal(run.join('d'), true);
   assert.equal(validSnapshot(run.snapshot()), true);
   assert.equal(validSnapshot({ ...run.snapshot(), room: 100 }), false);
-  assert.ok(JSON.stringify({seq: 1000, s: {...run.snapshot(), party: Array.from({length: 4}, (_, i) => [String(i).repeat(64), false])}}).length <= 640);
+  assert.ok(JSON.stringify({seq: 1000, s: {...run.snapshot(), party: Array.from({length: 4}, (_, i) => [String(i).repeat(64), false, 'FPPPL'])}}).length <= 704);
 });
 
 test('open doors and searched drawers persist across rooms', () => {
@@ -283,7 +283,7 @@ test('run statistics freeze on completion and fit the network envelope', () => {
  const s=run.snapshot();assert.equal(s.phase,'complete');assert.ok(s.stats[1]>0&&s.stats[3]>0);assert.equal(s.stats[5],2);
  run.tick(100);assert.deepEqual(run.snapshot(),s);
  assert.equal(validSnapshot(s),true);
- assert.ok(JSON.stringify({seq:100000,s:{...s,party:Array.from({length:4},(_,i)=>[String(i).repeat(64),false]),stats:[604800000,30,3,30,30,4]}}).length<=640);
+ assert.ok(JSON.stringify({seq:100000,s:{...s,party:Array.from({length:4},(_,i)=>[String(i).repeat(64),false]),stats:[604800000,30,3,30,30,4]}}).length<=704);
 });
 test('results persist and compare only equal start and mode',async()=>{
  const {createResult,storeResult,loadResults,bestResult,formatDuration}=await import('../sample/plugins/night-hotel/results.js');
@@ -293,4 +293,14 @@ test('results persist and compare only equal start and mode',async()=>{
  assert.equal(a.score,3000+750+600+777);
  assert.equal(storeResult(storage,a),true);storeResult(storage,a);storeResult(storage,b);storeResult(storage,c);
  assert.equal(loadResults(storage).length,3);assert.equal(bestResult(loadResults(storage),a).id,'a');assert.equal(formatDuration(123456),'02:03.4');
+});
+
+test('personal inventory stores items in acquisition order with shared keys excluded',()=>{
+ const seed=Array.from({length:1000},(_,i)=>i).find(i=>planRoom(i,11).loot==='lockpick');
+ const run=createRun(seed,'host',11);run.join('guest');
+ assert.equal(run.act('guest','lockpick'),true);
+ assert.equal(run.state.party[0][2],'F');assert.equal(run.state.party[1][2],'FP');
+ assert.equal(run.act('host','lockpick'),false);
+ assert.equal(validSnapshot(run.snapshot()),true);
+ assert.equal(validSnapshot({...run.snapshot(),party:[['host',false,'FPPPPP']]}),false);
 });

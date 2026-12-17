@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export function createFlashlight(scene) {
+export function flashlightModel() {
   const model = new THREE.Group();
   const body = new THREE.MeshStandardMaterial({ color: 0x252a2b, metalness: 0.35, roughness: 0.53 });
   const rim = new THREE.MeshStandardMaterial({ color: 0xa38c68, metalness: 0.8, roughness: 0.32 });
@@ -19,6 +19,11 @@ export function createFlashlight(scene) {
   const button = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.012, 0.035), rim);
   button.position.set(0, 0.038, 0.04);
   model.add(button);
+  return {model,lens};
+}
+
+export function createFlashlight(scene) {
+  const {model,lens}=flashlightModel();
   model.visible = false;
   scene.add(model);
   return {
@@ -33,7 +38,9 @@ export function createFlashlight(scene) {
     dispose() {
       model.removeFromParent();
       model.traverse((node) => node.geometry?.dispose());
-      body.dispose(); rim.dispose(); lens.dispose();
+      const materials=new Set();
+      model.traverse(node=>{if(node.material)materials.add(node.material);});
+      for(const mat of materials)mat.dispose();
     }
   };
 }

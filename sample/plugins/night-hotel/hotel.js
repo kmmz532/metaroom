@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots } from './game.js';
 import { batchRoom } from './render.js';
+import { lockpickModel, lighterModel } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
 import { DOOR_OPENING } from '../../doorway.js';
 
@@ -519,9 +520,9 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   const loot = new THREE.Group();
   loot.position.set(tableX, dy(1.0) + 0.04, tableZ + 0.08);
   if (plan.loot === 'lockpick') {
-    box(loot, palette.gold, 0, 0, 0, 0.025, 0.025, 0.28);
-    box(loot, palette.gold, 0.04, 0, 0.13, 0.10, 0.025, 0.025);
-    box(loot, palette.dark, 0, 0, -0.12, 0.055, 0.04, 0.13);
+    loot.add(lockpickModel());
+  } else if (plan.loot === 'lighter') {
+    const model=lighterModel(); model.rotation.x=Math.PI/2;loot.add(model);
   } else if (plan.loot === 'glowstick') {
     const glow = new THREE.MeshStandardMaterial({ color: 0x81e2aa, emissive: 0x3daa64, emissiveIntensity: 0.5 });
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.23, 12), glow);

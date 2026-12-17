@@ -91,5 +91,9 @@
   "hotel.result.unsaved": "ブラウザへの保存ができなかった。",
   "hotel.result.history": "クリア履歴",
   "hotel.result.historyHelp": "このブラウザの最新50件。中間地点からの記録は別扱い。",
-  "hotel.result.empty": "まだクリア記録はない。"
+  "hotel.result.empty": "まだクリア記録はない。",
+  "hotel.lighter": "ライター",
+  "hotel.inventoryFull": "持ち物がいっぱいだ。",
+  "hotel.emptySlot": "空き枠",
+  "hotel.shared": "共有鍵"
 }
