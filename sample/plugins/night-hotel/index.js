@@ -7,6 +7,7 @@ import { loadCheckpoints, saveCheckpoint } from './save.js';
 import { createResult, loadResults, storeResult } from './results.js';
 import { resultView, historyView } from './result-view.js';
 import { createHotelHud } from './hud.js';
+import { prefetchHotelArt } from './art.js';
 import { lighterModel, lockpickModel, disposeItem } from './items.js';
 import { createHotelLights } from './render.js';
 import { updateCutaway } from './cutaway.js';
@@ -33,6 +34,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const portal = context.plugin('portal');
       const mp = context.plugin('multiplayer');
       const sound = createHotelSound(context.plugin('audio'));
+      prefetchHotelArt();
       const gate = createDoor(roomGroup, createPalette(), { ...entrance, label: 'HOTEL' });
       const actor = player.group;
       const animation = createHotelAnimation(context);

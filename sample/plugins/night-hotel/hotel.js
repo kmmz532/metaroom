@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots } from './game.js';
 import { batchRoom } from './render.js';
+import { artTextures, mountArt } from './art.js';
 import { chaseLayout,chaseLanes } from './chase-layout.js';
 import { lockpickModel, lighterModel } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
@@ -21,6 +22,27 @@ function texture(paint, repeatX = 1, repeatY = 1) {
   return map;
 }
 
+function applyArtTexture(map,url,ink=null){
+ if(typeof Image==='undefined')return;
+ const img=new Image();
+ let disposed=false;map.addEventListener('dispose',()=>{disposed=true;});
+ img.onload=()=>{
+  if(disposed)return;
+  const ctx=map.image.getContext('2d'),w=map.image.width,h=map.image.height;
+  ctx.save();ctx.globalAlpha=1;ctx.drawImage(img,0,0,w,h);
+  if(ink){
+   const data=ctx.getImageData(0,0,w,h);
+   for(let i=0;i<data.data.length;i+=4){
+    const v=data.data[i]/255;
+    for(let c=0;c<3;c++)data.data[i+c]=Math.round(ink[0][c]+(ink[1][c]-ink[0][c])*v);
+    data.data[i+3]=255;
+   }
+   ctx.putImageData(data,0,0);
+  }
+  ctx.restore();map.needsUpdate=true;
+ };
+ img.src=url;
+}
 export function createPalette() {
   const wood = texture((ctx) => {
     ctx.fillStyle = '#493023';
@@ -82,11 +104,16 @@ export function createPalette() {
       ctx.stroke();
     }
   }, 1, 3);
+  applyArtTexture(wood,artTextures.wood);
+  applyArtTexture(floor,artTextures.floor);
+  applyArtTexture(wallpaper,artTextures.wall,[[53,60,49],[78,83,65]]);
+  applyArtTexture(carpet,artTextures.carpet,[[77,32,36],[116,52,48]]);
+  wallpaper.repeat.set(5,2);carpet.repeat.set(1,8);
   const mat = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
   return {
-    wood: mat(0xffffff, { map: wood }),
+    wood: mat(0xd5b39c, { map: wood, roughness: .67 }),
     wall: mat(0xffffff, { map: wallpaper }),
-    floor: mat(0xffffff, { map: floor }),
+    floor: mat(0xd9c7b4, { map: floor, roughness: .72 }),
     carpet: mat(0xffffff, { map: carpet }),
     trim: mat(0x402a20),
     ceiling: mat(0x777064),
@@ -274,8 +301,10 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     for (const side of [-1, 1]) box(drawer, palette.wood, 0.23, 0, side * 0.48, 0.46, 0.16, 0.04);
     return { mesh: drawer, handle, index, target: { x: x + tableX - 0.90, z: z + tableZ } };
   });
-  box(group, palette.red, tableX, dy(1.03), tableZ + 0.34, 0.29, 0.06, 0.39);
-  box(group, palette.paper, tableX, dy(1.03), tableZ + 0.34, 0.27, 0.035, 0.37);
+  const dresserBooks=new THREE.Group();group.add(dresserBooks);
+  box(dresserBooks,palette.red,tableX,dy(1.03),tableZ+.34,.29,.06,.39);
+  box(dresserBooks,palette.paper,tableX,dy(1.03),tableZ+.34,.27,.035,.37);
+  if(plan.layout!=='chase')mountArt(group,'books',{x:tableX,y:dy(1.0),z:tableZ+.36,w:.28,h:.16,d:.35,yaw:Math.PI/2},dresserBooks);
   box(group, palette.gold, WIDTH / 2 - 0.08, 1.77, tableZ, 0.06, 0.72, 0.86);
   box(group, palette.dark, WIDTH / 2 - 0.12, 1.77, tableZ, 0.04, 0.60, 0.73);
   box(group, palette.red, WIDTH / 2 - 0.15, 1.70, tableZ, 0.015, 0.26, 0.38);
@@ -359,7 +388,9 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     box(bedTop, palette.wood, -2.1, 0.69, -2.1, 1.55, 0.14, 2.1);
     box(bedTop, palette.paper, -2.1, 0.85, -2.1, 1.48, 0.18, 1.98);
     box(bedTop, palette.red, -2.1, 0.98, -1.82, 1.49, 0.09, 1.3);
-    box(bedTop, palette.paper, -2.1, 1.01, -2.83, 0.95, 0.12, 0.39);
+    const pillowFallback=new THREE.Group();bedTop.add(pillowFallback);
+    box(pillowFallback,palette.paper,-2.1,1.01,-2.83,.95,.12,.39);
+    mountArt(bedTop,'pillow',{x:-2.1,y:.95,z:-2.83,w:.91,h:.15,d:.40,yaw:Math.PI/2},pillowFallback);
     box(bedTop, palette.trim, -2.1, 0.82, -3.12, 1.60, 1.30, 0.12);
   } else if (plan.layout === 'corridor') {
     // Six real rooms separated from the central passage by partition walls.
@@ -464,9 +495,11 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
         box(group, palette.wood, cx, 0.14, cz, 0.64, 0.28, 0.64);
       }
       for (const cz of [-2.5, 2.8]) {
-        furniture(sx * 4.45, cz, 0.85, 1.7, 0.45, palette.wood);
-        box(group, palette.red, sx * 4.45, 0.50, cz, 0.82, 0.16, 1.65);
-        box(group, palette.trim, sx * 4.84, 0.78, cz, 0.14, 0.65, 1.7);
+        const benchFallback=new THREE.Group();group.add(benchFallback);
+        box(benchFallback,palette.wood,sx*4.45,.225,cz,.85,.45,1.7);
+        box(benchFallback,palette.red,sx*4.45,.50,cz,.82,.16,1.65);
+        colliders.push({...solid(sx*4.45,cz,.85,1.7),topY:.58});
+        mountArt(group,'bench',{x:sx*4.45,y:0,z:cz,w:.85,h:.58,d:1.7,yaw:Math.PI/2},benchFallback);
       }
       for (const cz of [-4, 0, 4]) {
         box(group, palette.gold, sx * 5.10, 1.65, cz, 0.10, 1.32, 1.1);
@@ -506,11 +539,13 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
       for (let shelf = 0; shelf < 4; shelf++) {
         const y = 0.35 + shelf * 0.48;
         box(shelfGroup, palette.wood, 0.32, y - 0.16, 0, 0.40, 0.055, 0.98);
+        const bookFallback=new THREE.Group();shelfGroup.add(bookFallback);
         for (let book = 0; book < 6; book++) {
           const height = 0.22 + ((book + shelf) % 3) * 0.055;
-          box(shelfGroup, [palette.red, palette.paper, palette.dark][(book + shelf) % 3],
+          box(bookFallback, [palette.red, palette.paper, palette.dark][(book + shelf) % 3],
             0.30, y + height / 2 - 0.13, -0.39 + book * 0.15, 0.33, height, 0.11);
         }
+        mountArt(shelfGroup,'books',{x:.3,y:y-.13,z:0,w:.30,h:.30,d:.88,yaw:Math.PI/2},bookFallback);
       }
     }
   } else if (plan.layout === 'storage') {
@@ -522,8 +557,14 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   } else if (plan.layout === 'reception') {
     furniture(-2.08, -2.0, 1.68, 1.0, 1.04);
     box(group, palette.trim, -2.08, 1.06, -2.0, 1.82, 0.09, 1.1);
-    box(group, palette.gold, -1.8, 1.16, -2, 0.19, 0.16, 0.19);
-    box(group, palette.dark, -2.4, 1.16, -2, 0.35, 0.12, 0.27);
+    const lampFallback=new THREE.Group();group.add(lampFallback);
+    box(lampFallback,palette.gold,-1.8,1.16,-2,.19,.16,.19);
+    mountArt(group,'lamp',{x:-1.8,y:1.105,z:-2,w:.24,h:.39,d:.24},lampFallback);
+    if(number!==1){
+      const radioFallback=new THREE.Group();group.add(radioFallback);
+      box(radioFallback,palette.dark,-2.4,1.16,-2,.35,.12,.27);
+      mountArt(group,'radio',{x:-2.4,y:1.105,z:-2,w:.40,h:.24,d:.20},radioFallback);
+    }
     if (number === 1) {
       box(group, palette.dark, -2.15, 1.30, -2.12, 0.25, 0.40, 0.20);
       box(group, palette.dark, -2.15, 1.56, -2.20, 0.64, 0.45, 0.19);
@@ -750,6 +791,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
 export function disposeHotel(groups) {
   const resources = new Set();
   for (const group of groups) {
+    group.userData.hotelDisposed=true;
     group.traverse((node) => {
       if (node.geometry) resources.add(node.geometry);
       for (const material of Array.isArray(node.material) ? node.material : [node.material]) {

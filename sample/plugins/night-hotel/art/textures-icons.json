@@ -1,0 +1,51 @@
+[
+  {
+    "source": "shorepine/kenney",
+    "from": "2d/Retro Textures Fantasy/floor_wood_planks_wide.png",
+    "to": "art/textures/floor_wood_planks_wide.png",
+    "license": "CC0",
+    "sha": "318464907459fc0f94da21c8e3a40d1a1b74f9d1"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "2d/Retro Textures Fantasy/floor_wood_planks.png",
+    "to": "art/textures/floor_wood_planks.png",
+    "license": "CC0",
+    "sha": "206dbed7dfb5aaac9aedec5c96280649169f2f1d"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "2d/Pattern Pack/pattern_23.png",
+    "to": "art/textures/pattern_23.png",
+    "license": "CC0",
+    "sha": "5f247bca4c68f0ab2b75f1fecbe02045d5b97037"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "2d/Pattern Pack/pattern_12.png",
+    "to": "art/textures/pattern_12.png",
+    "license": "CC0",
+    "sha": "f21ebfc809d1dd32371d40281f10eba630bea3e9"
+  },
+  {
+    "source": "game-icons/icons",
+    "from": "delapouite/house-keys.svg",
+    "to": "art/icons/house-keys.svg",
+    "license": "CC-BY-3.0",
+    "sha": "ffaf798cd5f55c58d5909c0f41c7de9a028480d1"
+  },
+  {
+    "source": "game-icons/icons",
+    "from": "delapouite/laurels-trophy.svg",
+    "to": "art/icons/laurels-trophy.svg",
+    "license": "CC-BY-3.0",
+    "sha": "8f06cf34699a9c6fb4e86ab928e0455f11219a35"
+  },
+  {
+    "source": "game-icons/icons",
+    "from": "lorc/hourglass.svg",
+    "to": "art/icons/hourglass.svg",
+    "license": "CC-BY-3.0",
+    "sha": "10204df071d898a8f4255f3db7cbced087aaff61"
+  }
+]

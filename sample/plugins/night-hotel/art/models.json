@@ -1,0 +1,37 @@
+[
+  {
+    "source": "shorepine/kenney",
+    "from": "3d/furniture/books.glb",
+    "to": "art/models/books.glb",
+    "license": "CC0",
+    "sha": "615aaa9632cf1b262c257f2cb7c208a6f199ab84"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "3d/furniture/lampRoundTable.glb",
+    "to": "art/models/lampRoundTable.glb",
+    "license": "CC0",
+    "sha": "53776bc3e72a8bd09d96a227adb959153e00debe"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "3d/furniture/radio.glb",
+    "to": "art/models/radio.glb",
+    "license": "CC0",
+    "sha": "6a810e8a7fcbd0386a46bbf82a05213ff223ff29"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "3d/furniture/pillow.glb",
+    "to": "art/models/pillow.glb",
+    "license": "CC0",
+    "sha": "fdd1e10ba99257f89202549431a7617c848589fe"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "3d/furniture/benchCushionLow.glb",
+    "to": "art/models/benchCushionLow.glb",
+    "license": "CC0",
+    "sha": "36c4d2b75b14ae352562038f9335b21d9fbd2394"
+  }
+]
