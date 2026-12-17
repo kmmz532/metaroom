@@ -1254,6 +1254,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             const path=routeAt(target.layout,z);
             target.creature.position.set((path.x+Math.sin(clock*13)*.12)*target.plan.mirror,1.5+Math.sin(clock*9)*.12,path.z);
             target.creature.rotation.y=(path.yaw+(s.pass?Math.PI:0))*target.plan.mirror;
+            if(!chasing)target.creature.userData.animatePresence(clock,{reduced:reducedMotion.matches,attack:attacked?attackClock/.85:0,returning:Boolean(s.pass)});
             if(chasing){
                const route=chaseVisualRoute(positions[target.number-1],target.number,z);
                target.creature.position.x=route.x*target.plan.mirror;
