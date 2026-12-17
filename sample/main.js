@@ -230,8 +230,6 @@ host.use(
   })
 );
 
-host.use(nightHotel({ roomGroup }));
-
 // ---- ほかのワールドへのポータル（world-link プラグイン） ----
 // サンプルでは同じページへつなぐ。移った先では、庭のこのポータルの前に着く
 const WORLD_GATE = { x: GARDEN.x + 3, z: GARDEN.z - GARDEN.half + 0.5 };
@@ -307,6 +305,7 @@ host.use(
   })
 );
 const mp = host.plugins.get('multiplayer');
+host.use(nightHotel({ roomGroup }));
 const roomDialog = {
   get open() {
     return mp.isPanelOpen();

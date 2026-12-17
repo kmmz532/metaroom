@@ -1,40 +1,136 @@
-export const ROOM_COUNT = 8;
+export const ROOM_COUNT = 12;
+export const MAX_PLAYERS = 4;
 export const roomId = (number) => `night-hotel-${number}`;
-export const needsKey = (number) => number % 2 === 0;
-export const hasThreat = (number) => [3, 6, 8].includes(number);
 export const doorNumber = (number) => String(number).padStart(3, '0');
+export const LAYOUTS = ['reception', 'bedroom', 'library', 'gallery', 'storage'];
 
-export function createRun() {
-  const state = { room: 0, key: false, hidden: false, phase: 'idle', time: 0 };
-  function enter(room) {
-    Object.assign(state, {
-      room,
-      key: false,
-      hidden: false,
-      phase: hasThreat(room) ? 'waiting' : 'safe',
-      time: hasThreat(room) ? 3.5 : 0
-    });
+function random(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function planRoom(seed, number) {
+  const rng = random(seed ^ Math.imul(number, 0x9e3779b9));
+  const layout = number === 1 ? 'reception' : LAYOUTS[1 + Math.floor(rng() * 4)];
+  const keyDrawer = number > 1 && (number === ROOM_COUNT || rng() < 0.58) ? Math.floor(rng() * 3) : -1;
+  const threat = number < 3 ? null : number === ROOM_COUNT ? 'echo' :
+    number === 3 ? 'rush' : rng() < 0.48 ? (rng() < 0.50 ? 'rush' : 'echo') : null;
+  return {
+    layout, keyDrawer, threat,
+    delay: 4 + rng() * 4,
+    dark: number > 3 && rng() < 0.25,
+    mirror: rng() < 0.5 ? -1 : 1,
+    battery: number === 1 || rng() < 0.36,
+    tableZ: Math.floor(rng() * 3) - 1,
+    tint: Math.floor(rng() * 3)
+  };
+}
+
+const isActive = (phase) => !['failed', 'complete', 'opening'].includes(phase);
+
+export function createRun(seed, leader) {
+  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, opened: 0, pass: 0, party: [[leader, false]] };
+  function enter(number) {
+    const plan = planRoom(state.seed, number);
+    Object.assign(state, { room: number, phase: plan.threat ? 'waiting' : 'safe', time: plan.threat ? plan.delay : 0,
+      key: false, opened: 0, pass: 0 });
+    for (const member of state.party) member[1] = false;
   }
-  function tick(dt) {
-    if (!['waiting', 'warning', 'passing'].includes(state.phase)) return;
-    state.time -= Math.max(0, dt);
-    if (state.time > 0) return;
-    if (state.phase === 'waiting') {
-      state.phase = 'warning';
-      state.time = 6;
-    } else if (state.phase === 'warning') {
-      state.phase = 'passing';
-      state.time = 2.5;
-    } else {
-      state.phase = state.hidden ? 'safe' : 'failed';
-      state.time = 0;
-    }
-  }
-  const canAdvance = () => state.phase === 'safe' && !state.hidden && (!needsKey(state.room) || state.key);
-  function finish() {
-    if (state.room !== ROOM_COUNT || !canAdvance()) return false;
-    state.phase = 'complete';
+  enter(1);
+  const memberOf = (id) => state.party.find(([member]) => member === id);
+  function join(id) {
+    if (memberOf(id)) return true;
+    if (state.party.length >= MAX_PLAYERS || !['safe', 'waiting'].includes(state.phase)) return false;
+    state.party.push([id, false]);
     return true;
   }
-  return { state, enter, tick, canAdvance, finish };
+  function remove(id) {
+    state.party = state.party.filter(([member]) => member !== id);
+  }
+  function rename(oldId, newId) {
+    const member = memberOf(oldId);
+    if (member && !memberOf(newId)) member[0] = newId;
+  }
+  const canAdvance = () => state.phase === 'safe' && !state.party.some(([, hidden]) => hidden) &&
+    (planRoom(state.seed, state.room).keyDrawer < 0 || state.key);
+  function act(id, kind, index) {
+    const member = memberOf(id);
+    if (!member || !isActive(state.phase)) return false;
+    if (kind === 'hide') {
+      if (member[1]) return false;
+      member[1] = true;
+      return true;
+    }
+    if (kind === 'unhide') {
+      if (!member[1]) return false;
+      member[1] = false;
+      return true;
+    }
+    if (member[1]) return false;
+    if (kind === 'drawer' && Number.isInteger(index) && index >= 0 && index < 3 && !(state.opened & (1 << index))) {
+      state.opened |= 1 << index;
+      return true;
+    }
+    if (kind === 'key') {
+      const drawer = planRoom(state.seed, state.room).keyDrawer;
+      if (drawer < 0 || state.key || !(state.opened & (1 << drawer))) return false;
+      state.key = true;
+      return true;
+    }
+    if (kind === 'door' && canAdvance()) {
+      state.phase = 'opening';
+      state.time = 0.8;
+      return true;
+    }
+    return false;
+  }
+  function tick(dt) {
+    let remaining = Math.max(0, dt);
+    // Preserve elapsed time across phase boundaries.
+    while (remaining > 0 && ['waiting', 'warning', 'passing', 'rebound', 'opening'].includes(state.phase)) {
+      if (remaining < state.time) {
+        state.time -= remaining;
+        return;
+      }
+      remaining -= state.time;
+      state.time = 0;
+      if (state.phase === 'opening') {
+        if (state.room === ROOM_COUNT) state.phase = 'complete';
+        else enter(state.room + 1);
+      } else if (state.phase === 'waiting' || state.phase === 'rebound') {
+        state.phase = 'warning';
+        state.time = state.pass ? 3.5 : 7;
+      } else if (state.phase === 'warning') {
+        state.phase = 'passing';
+        state.time = 2.6;
+      } else if (state.party.some(([, hidden]) => !hidden)) {
+        state.phase = 'failed';
+      } else if (planRoom(state.seed, state.room).threat === 'echo' && state.pass === 0) {
+        state.pass = 1;
+        state.phase = 'rebound';
+        state.time = 3;
+      } else {
+        state.phase = 'safe';
+      }
+    }
+  }
+  const snapshot = () => ({ ...state, time: Math.round(state.time * 100) / 100, party: state.party.map((m) => [...m]) });
+  return { state, join, remove, rename, act, tick, canAdvance, snapshot };
+}
+
+export function validSnapshot(s) {
+  return Boolean(s && Number.isInteger(s.seed) && s.seed >= 0 && s.seed <= 0xffffffff &&
+    Number.isInteger(s.room) && s.room >= 1 && s.room <= ROOM_COUNT &&
+    ['safe', 'waiting', 'warning', 'passing', 'rebound', 'opening', 'failed', 'complete'].includes(s.phase) &&
+    Number.isFinite(s.time) && s.time >= 0 && s.time <= 10 &&
+    typeof s.key === 'boolean' && Number.isInteger(s.opened) && s.opened >= 0 && s.opened <= 7 &&
+    (s.pass === 0 || s.pass === 1) && Array.isArray(s.party) && s.party.length > 0 && s.party.length <= MAX_PLAYERS &&
+    s.party.every((m) => Array.isArray(m) && m.length === 2 && typeof m[0] === 'string' &&
+      m[0].length > 0 && m[0].length <= 64 && typeof m[1] === 'boolean') &&
+    new Set(s.party.map(([id]) => id)).size === s.party.length);
 }

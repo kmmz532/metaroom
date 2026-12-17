@@ -1,51 +1,75 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, needsKey, ROOM_COUNT } from '../sample/plugins/night-hotel/game.js';
+import { createRun, planRoom, ROOM_COUNT, validSnapshot } from '../sample/plugins/night-hotel/game.js';
 
-test('ordinary doors and key rooms', () => {
-  const run = createRun();
-  run.enter(1);
-  assert.equal(run.canAdvance(), true);
-  run.enter(2);
-  assert.equal(needsKey(2), true);
-  assert.equal(run.canAdvance(), false);
-  run.state.key = true;
-  assert.equal(run.canAdvance(), true);
+function advance(run) {
+  const s = run.state;
+  const drawer = planRoom(s.seed, s.room).keyDrawer;
+  if (drawer >= 0) {
+    assert.equal(run.act('host', 'key'), false);
+    assert.equal(run.act('host', 'drawer', drawer), true);
+    assert.equal(run.act('guest', 'key'), true);
+  }
+  if (s.phase !== 'safe') {
+    run.act('host', 'hide');
+    run.act('guest', 'hide');
+    run.tick(30);
+    assert.equal(s.phase, 'safe');
+    run.act('host', 'unhide');
+    run.act('guest', 'unhide');
+  }
+  assert.equal(run.act('host', 'door'), true);
+  run.tick(0.8);
+}
+
+test('seeded plans are reproducible and contain multiple layouts', () => {
+  const plans = Array.from({ length: ROOM_COUNT }, (_, i) => planRoom(42, i + 1));
+  assert.deepEqual(plans, Array.from({ length: ROOM_COUNT }, (_, i) => planRoom(42, i + 1)));
+  assert.notDeepEqual(plans, Array.from({ length: ROOM_COUNT }, (_, i) => planRoom(43, i + 1)));
+  assert.ok(new Set(plans.map((p) => p.layout)).size >= 3);
 });
 
-test('the presence gives a warning and hiding survives', () => {
-  const run = createRun();
-  run.enter(3);
-  assert.equal(run.canAdvance(), false);
-  run.tick(3.5);
-  assert.equal(run.state.phase, 'warning');
-  run.state.hidden = true;
-  run.tick(6);
-  assert.equal(run.state.phase, 'passing');
-  run.tick(2.5);
-  assert.equal(run.state.phase, 'safe');
-  assert.equal(run.canAdvance(), false);
-  run.state.hidden = false;
-  assert.equal(run.canAdvance(), true);
-});
-
-test('failure, retry and final door', () => {
-  const run = createRun();
-  run.enter(3);
-  run.tick(3.5);
-  run.tick(6);
-  run.tick(2.5);
-  assert.equal(run.state.phase, 'failed');
-  run.enter(1);
-  assert.equal(run.state.phase, 'safe');
-  assert.equal(run.finish(), false);
-  run.enter(ROOM_COUNT);
-  run.state.key = true;
-  run.state.hidden = true;
-  run.tick(3.5);
-  run.tick(6);
-  run.tick(2.5);
-  run.state.hidden = false;
-  assert.equal(run.finish(), true);
+test('party shares keys and completes all rooms including echo', () => {
+  const run = createRun(42, 'host');
+  assert.equal(run.join('guest'), true);
+  for (let i = 1; i <= ROOM_COUNT; i++) advance(run);
   assert.equal(run.state.phase, 'complete');
+  assert.equal(validSnapshot(run.snapshot()), true);
+});
+
+test('one exposed party member loses the round', () => {
+  const run = createRun(42, 'host');
+  run.join('guest');
+  advance(run);
+  advance(run);
+  assert.equal(run.state.room, 3);
+  run.act('host', 'hide');
+  run.tick(30);
+  assert.equal(run.state.phase, 'failed');
+});
+
+test('echo has a second pass and all members must remain safe', () => {
+  const run = createRun(42, 'host');
+  run.join('guest');
+  while (run.state.room < ROOM_COUNT) advance(run);
+  run.act('host', 'hide');
+  run.act('guest', 'hide');
+  run.tick(run.state.time + 7 + 2.6 + 0.01);
+  assert.equal(run.state.phase, 'rebound');
+  run.act('guest', 'unhide');
+  run.tick(20);
+  assert.equal(run.state.phase, 'failed');
+});
+
+test('party cap, invalid actions, disconnect and snapshot validation', () => {
+  const run = createRun(123, 'host');
+  for (const id of ['a', 'b', 'c']) assert.equal(run.join(id), true);
+  assert.equal(run.join('d'), false);
+  assert.equal(run.act('unknown', 'door'), false);
+  assert.equal(run.act('host', 'drawer', 3), false);
+  run.remove('a');
+  assert.equal(run.join('d'), true);
+  assert.equal(validSnapshot(run.snapshot()), true);
+  assert.equal(validSnapshot({ ...run.snapshot(), room: 100 }), false);
+  assert.ok(JSON.stringify({seq: 1000, s: {...run.snapshot(), party: Array.from({length: 4}, (_, i) => [String(i).repeat(64), false])}}).length <= 512);
 });
