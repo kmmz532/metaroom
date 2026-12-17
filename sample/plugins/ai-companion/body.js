@@ -296,7 +296,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     record,
     setAvatar,
     sit,stand,seatStatus,
-    get seat(){return requestedSeat??sitting.state.seat;},
+    get seat(){return requestedSeat??(sitting.state.active?sitting.state.seat:null);},
     get customization(){return ref?.customization??null;},
     update,
     follow,
