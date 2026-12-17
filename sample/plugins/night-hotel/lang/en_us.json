@@ -135,5 +135,8 @@
   "hotel.eliminated": "Eliminated. Spectating survivors.",
   "hotel.revived": "Revived at the checkpoint.",
   "hotel.spectating": "Spectating — revive at the next checkpoint",
-  "hotel.terminal.hostOnly": "Only the host can resume."
+  "hotel.terminal.hostOnly": "Only the host can resume.",
+  "hotel.releaseLever": "Release lever",
+  "hotel.leverLocked": "Operate the release lever.",
+  "hotel.leverObjective": "Find the release lever."
 }
