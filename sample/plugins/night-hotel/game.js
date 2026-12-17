@@ -14,6 +14,7 @@ export const DIFFICULTIES = ['classic','hard'];
 export const difficultyOf = s => s?.difficulty ?? 'classic';
 export const validDifficulty = value => DIFFICULTIES.includes(value);
 export const warningTime = (s) => difficultyOf(s)==='hard' ? (s.pass?2.5:5) : (s.pass?3.5:7);
+export const searchHintDelay = s => difficultyOf(s)==='hard' ? 90 : 60;
 export const MAX_PLAYERS = 4;
 export const BACKTRACK = 4;
 export const PASS_TIME = 3.6;
