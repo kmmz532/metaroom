@@ -91,3 +91,24 @@ test('sample worker rejects a successful HTTP response from the wrong build',asy
  corrupt=false;await install();
  assert.equal(stores.has('metaroom-sample:'+scope+':next'),true);
 });
+
+test('final worker manifest hashes exact written bytes rather than in-memory chunks',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'metaroom-pwa-final-'));
+ try{
+  const publicDir=join(dir,'public'),out=join(dir,'out');
+  mkdirSync(publicDir);mkdirSync(join(out,'assets'),{recursive:true});
+  const worker=join(dir,'worker.js');writeFileSync(worker,'// worker');
+  const plugin=samplePwaWorker(worker,publicDir);
+  let provisional;
+  plugin.generateBundle.call({emitFile:v=>{provisional=v.source;}},{},{'index.html':{type:'asset',source:'<html>'},'assets/app.js':{type:'chunk',code:'app'}});
+  writeFileSync(join(out,'index.html'),'<html>');
+  writeFileSync(join(out,'assets/app.js'),'app\n');
+  writeFileSync(join(out,'sw.js'),provisional);
+  plugin.writeBundle.handler({dir:out});
+  const actual=readFileSync(join(out,'sw.js'),'utf8');
+  const manifest=JSON.parse(actual.match(/^const INTEGRITY = (.+);$/m)[1]);
+  assert.notEqual(provisional,actual);
+  assert.deepEqual(manifest,[['assets/app.js',createHash('sha256').update('app\n').digest('hex')],['index.html',createHash('sha256').update('<html>').digest('hex')]]);
+  assert.ok(!actual.match(/^const PRECACHE = (.+);$/m)[1].includes('sw.js'));
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
