@@ -14,8 +14,9 @@ import { createBrain } from './brain.js';
 import { deleteModel } from './model.js';
 import { addressed, packState, readState, SEND_SECONDS, STALE_SECONDS } from './net.js';
 import { cleanReply, readOrder } from './orders.js';
-import { availableTools, toolPrompt, parseAgentOutput, executeTool } from './agent-tools.js';
+import { availableTools, toolPrompt, parseAgentOutput } from './agent-tools.js';
 import { createTricks, EMOTES, readTrick } from './tricks.js';
+import { createActionPlan } from './action-plan.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 
@@ -66,7 +67,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       let area = null;
       let history = [];
       let requestVersion=0,queued=null,thinking=false;
-      function cancelAgent(){requestVersion++;queued=null;}
+      function cancelAgent(){requestVersion++;queued=null;plan.cancel();}
       let mood;
       let moodTime = 0;
       const models = [...avatars];
@@ -268,6 +269,9 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         say(t(`aiCompanion.order.${next}.reply`));
       }
       // Model tools are registered capabilities with runtime availability.
+      let trickFailed=false;
+      const plan=createActionPlan({registry:actions,onFailure:()=>say(t('aiCompanion.say.cannotAct'))});
+      const waitHandle=(seconds)=>({poll:dt=> (seconds-=dt)<=0?'done':'running'});
       const allowedOrder=id=>present()&&(id==='follow'||id==='wait'||Boolean(currentGame()));
       for(const [id,description] of Object.entries({
         follow:'Follow the person speaking / ついていく',
@@ -277,12 +281,26 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         hide:'Hide from danger in the hotel / 隠れる'
       }))context.register('ai-action',id,{
         description,available:()=>allowedOrder(id),
-        execute:(_args,{sender})=>{leader=sender;give(id);return true;}
+        args:id==='wait'?{seconds:{type:'integer',min:1,max:30,optional:true}}:{},
+        execute:(args,{sender,hasNext})=>{
+          const playing=currentGame(),before=playing?.progress?.(ID);
+          leader=sender;give(id);
+          if(id==='wait')return args.seconds!==undefined||hasNext?waitHandle(args.seconds??3):true;
+          if(id==='follow')return hasNext?{poll:()=>Math.hypot(body.record.position.x-people()[0].position.x,body.record.position.z-people()[0].position.z)<1.85?'done':'running'}:true;
+          return {poll:()=>{
+            const now=playing?.progress?.(ID);
+            if(!now||now.down||now.terminal)return 'failed';
+            if(id==='open')return now.room!==before?.room?'done':order!=='open'&&!now.busy&&now.phase!=='opening'?'failed':'running';
+            if(id==='search')return now.ready&&!now.busy?'done':order!=='search'&&!now.busy?'failed':'running';
+            if(id==='hide')return now.hidden?'done':'running';
+            return 'failed';
+          },cancel:()=>{if(order===id)order='follow';}};
+        }
       });
       function doTrick(trick,sender){
         const playing=currentGame(),gesture=EMOTES.includes(trick.id);
         if(playing&&!(gesture&&playing.calm?.()))return false;
-        tricks.cancel();
+        tricks.cancel();trickFailed=false;
         if(!tricks.start(trick))return false;
         leader=sender;
         say(t(`aiCompanion.trick.${gesture?'emote':trick.id}`),'joy');
@@ -297,13 +315,13 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       }))context.register('ai-action',id,{
         description,available:()=>present()&&!currentGame(),
         args:id==='wander'?{seconds:{type:'integer',min:3,max:30,default:10}}:{count:countArg},
-        execute:(args,{sender})=>doTrick({id,...args},sender)
+        execute:(args,{sender})=>doTrick({id,...args},sender)?{poll:()=>trickFailed?'failed':tricks.busy()?'running':'done',cancel:()=>tricks.cancel()}:false
       });
       context.register('ai-action','emote',{
         description:'Play a gesture / 身振りをする',
         args:{name:{type:'enum',values:EMOTES}},
         available:()=>present()&&(!currentGame()||currentGame()?.calm?.()),
-        execute:({name},{sender})=>doTrick({id:name,count:1},sender)
+        execute:({name},{sender})=>doTrick({id:name,count:1},sender)?{poll:()=>tricks.busy()?'running':'done',cancel:()=>tricks.cancel()}:false
       });
       function fallback(text,sender){
         const playing=currentGame(),calm=playing?.calm?.()??true;
@@ -330,9 +348,8 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
             ],{structured:true});
             if(version!==requestVersion||!present()||!talk||here!==player.areas.currentId()||playing!==currentGame()||sender&&!people().some(p=>p.id===sender))continue;
             const call=parseAgentOutput(raw);
-            if(call?.tool){
-              let accepted=false;
-              try{accepted=executeTool(actions,call,offered,{sender})===true;}catch(error){console.warn('AI companion tool failed',error);}
+            if(call?.tool||call?.steps){
+              const accepted=plan.start(call.steps??[call],offered,{sender,valid:()=>version===requestVersion&&present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!playing||playing.calm?.())&&(!sender||people().some(p=>p.id===sender))});
               if(!accepted)say(t('aiCompanion.say.cannotAct'));
               history.push({role:'user',content:text},{role:'assistant',content:accepted?JSON.stringify(call):JSON.stringify({reply:t('aiCompanion.say.cannotAct')})});
             }else if(call?.reply){
@@ -362,7 +379,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         cancelAgent();
         // Emergency orders must not wait for a language model.
         const direct=readOrder(text);
-        if(direct==='wait'||direct==='hide'&&currentGame()&&!currentGame()?.calm?.()){
+        if((direct==='wait'||direct==='hide')&&currentGame()&&!currentGame()?.calm?.()||direct==='wait'&&/^(止まって|待って|まって|stop|wait)[。！!\s]*$/i.test(text)){
           if(allowedOrder(direct)){leader=sender;give(direct);}return;
         }
         if(talk&&brain.status()==='ready'){
@@ -408,6 +425,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         }
         game = currentGame();
         if (game?.paused()) return;
+        plan.tick(dt);
         const { areas } = player;
         const here = areas.currentId() ?? null;
         const moved = here !== area;
@@ -446,7 +464,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
           intent.action = { ...intent.action, id: emote };
           if (!moodTime) [mood, moodTime] = ['joy', 1];
         }
-        if (done) say(t(`aiCompanion.trick.${done}`), done.endsWith('Blocked') ? 'sad' : 'joy');
+        if(done){trickFailed=done.endsWith('Blocked');say(t(`aiCompanion.trick.${done}`),trickFailed?'sad':'joy');}
         moodTime = Math.max(0, moodTime - dt);
         // 怖がる視線と震え（hotelFear・hotelGaze）も表情に含める
         intent.action = face
