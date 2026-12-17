@@ -67,3 +67,15 @@ export function furnishRoom({plan,width,depth,bend=0,exitX=0,blocked=[],number=0
  }
  return result;
 }
+
+// Coordinates before the room's render mirror is applied. Reserve all
+// numbered door approaches, even false leaves, before placing optional props.
+export function numberedDoorClearances(layout, mirror = layout.renderMirror ?? layout.mirror ?? 1) {
+ const {width,depth,bend,exitX,decoyX,junction}=layout;
+ const clearances=[];
+ if(bend)clearances.push(footprint(width/2-.85,-1.35,1.7,2.0));
+ else clearances.push(footprint(exitX*mirror,-depth/2+.85,1.8,1.7));
+ if(decoyX!==null&&decoyX!==undefined)clearances.push(footprint(decoyX*mirror,-depth/2+1,1.8,2));
+ if(junction)clearances.push(footprint(-width/2+.85,-1.35,1.7,2));
+ return clearances;
+}
