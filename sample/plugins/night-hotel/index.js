@@ -326,8 +326,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
               if (Math.abs(edge - inner) > 0.01) boxes.push({ minX: Math.min(edge, inner), maxX: Math.max(edge, inner), minZ: room.bounds.minZ, maxZ: room.bounds.maxZ });
             }
             if (room.bedCollider) boxes.push(room.bedCollider);
+            if(room.turnCollider&&!doorIsOpen(snapshot,room.number))boxes.push(room.turnCollider);
             for (const side of ['front', 'rear']) {
-              const opening=side==='front'?room.exit.x:room.entrance.x;
+              const opening=side==='front'?room.thresholdExit.x:room.entrance.x;
               boxes.push(threshold(room, [room.bounds.minX, opening-.58], side));
               boxes.push(threshold(room, [opening+.58, room.bounds.maxX], side));
             }
