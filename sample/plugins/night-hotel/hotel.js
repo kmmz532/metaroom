@@ -415,13 +415,14 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   // Recessed electrical panel near the entrance; it does not occupy floor space.
   let powerPanel=null;
   if(plan.powerPanel){
-    const panel=new THREE.Group();panel.position.set(1.22,1.32,DEPTH/2-.16);group.add(panel);
+    const panelX=turn?-.9:1.22;
+    const panel=new THREE.Group();panel.position.set(panelX,1.32,DEPTH/2-.16);group.add(panel);
     box(panel,palette.dark,0,0,0,.37,.46,.12);
     box(panel,palette.trim,0,0,-.075,.32,.4,.035);
     const ledMat=new THREE.MeshStandardMaterial({color:0x8ba58b,emissive:0x436e46,emissiveIntensity:.65});
     const led=box(panel,ledMat,.09,.13,-.10,.045,.045,.018);
     const handle=box(panel,palette.gold,-.055,-.055,-.12,.075,.14,.065);
-    powerPanel={handle,led,ledMat,target:{x:x+1.22*plan.mirror,z:z+DEPTH/2-.85}};
+    powerPanel={handle,led,ledMat,target:{x:x+panelX*plan.mirror,z:z+DEPTH/2-.85}};
   }
   // A dresser, drawer pulls, a book and a small framed picture.
   const tableX = turn?.02:WIDTH / 2 - 0.65;
@@ -754,6 +755,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     obstacles.push(footprint(tableX - 0.55, tableZ, 1.9, 1.4));
     if (bedCollider) obstacles.push(footprint(-2.1, -2.1, 1.55, 2.1));
     for (const desk of desks) obstacles.push(footprint(desk.cx + desk.approachSide * 0.9, desk.cz, 1.4, 1.1));
+    if(turn)obstacles.push(footprint((turnX+WIDTH/2)/2,0,WIDTH/2-turnX,DEPTH));
     const spot = chooseSurface(WIDTH, DEPTH, plan.surfaceSide, obstacles);
     if (!spot) {
       keyHintPlace = 'dresser';

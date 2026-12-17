@@ -86,11 +86,8 @@ export function planRoom(seed, number) {
   // A separate seeded roll preserves the established room and loot layouts.
   if(number===14 || number===24 || (number>14 && number<ROOM_COUNT && !safe && plan.threat==='rush' && random(seed ^ Math.imul(number,0x85ebca6b))()<.22))plan.threat='hush';
   if(isChaseRoom(number))Object.assign(plan,{layout:'chase',threat:null,keyPlace:null,keyDrawer:-1,closets:0,battery:false,loot:null,lootDrawer:-1,chest:false,powerPanel:false,dark:false,tableZ:0});
-  if(TURN_ROOMS.includes(number)){
-    const keyDrawer=plan.keyPlace?(plan.keyDrawer>=0?plan.keyDrawer:0):-1;
-    Object.assign(plan,{layout:'turn',keyDrawer,keyPlace:keyDrawer>=0?'drawer':null,closets:1,tableZ:2.1,powerPanel:false,dark:false});
-    if(plan.lootDrawer===keyDrawer)plan.lootDrawer=-1;
-  }
+  // Geometry variation must not silently remove hiding places, power or key mechanics.
+  if(TURN_ROOMS.includes(number))Object.assign(plan,{layout:'turn',tableZ:2.1});
   if(number===ROOM_COUNT)Object.assign(plan,{layout:'finale',threat:'echo',keyPlace:null,keyDrawer:-1,closets:4,mirror:1,tableZ:0,powerPanel:false,loot:null,lootDrawer:-1,chest:false,dark:false});
   return plan;
 }

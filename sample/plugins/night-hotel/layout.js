@@ -7,6 +7,7 @@ export const overlaps = (a,b,g=0) => a.minX<b.maxX+g && a.maxX>b.minX-g && a.min
 export function closetSlots(plan, depth) {
   return (plan.layout==='corridor' ? [[-6.85,8.25,1],[6.85,8.25,-1],[-6.85,-4.55,1],[6.85,-4.55,-1]]
     : ['ballroom','finale'].includes(plan.layout) ? [[-4.65,6.15,1],[4.65,6.15,-1],[-4.65,-6.15,1],[4.65,-6.15,-1]]
+    : plan.layout==='turn' ? [[-2.65,.65,1],[-2.65,3.45,1],[-2.65,-3.35,1]]
     : plan.layout==='maze' ? [[-2.65,3.7,1],[2.65,3.7,-1],[-2.65,-4.8,1]]
     : [[-2.65,0.65,1],[-2.65,depth/2-0.8,1],[2.65,-depth/2+0.85,-1]]).slice(0,plan.closets);
 }
