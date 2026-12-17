@@ -716,7 +716,9 @@ test('chase catches individual players, revives them at 035 and fails only when 
 
 test('service-room lever replaces key search and synchronizes without expanding the snapshot',()=>{
  for(const difficulty of ['classic','hard']){
-  const run=createRun(42,'host',7,0,difficulty);run.join('guest');
+  const run=createRun(42,'host',1,0,difficulty);run.join('guest');
+  while(run.state.room<7)advance(run);
+  const keysBefore=run.state.stats[1];
   const plan=planRoom(42,7);
   assert.equal(plan.lever,true);assert.equal(plan.keyPlace,null);
   run.tick(40,{exposed:()=>[]});
