@@ -1,4 +1,4 @@
-import { dresserPlacement, furnishRoom, numberedDoorClearances, serviceLeverPlacement } from './layout.js';
+import { dresserPlacement, furnishRoom, numberedDoorClearances, serviceLeverPlacement, guestAccessoryPlacement } from './layout.js';
 import { dresserProps, drawerPose, looseKeyPose, guestKeyPose } from './surface-props.js';
 import { BEND_Z, canonicalPoint, canonicalBounds } from './world-map.js';
 import * as THREE from 'three';
@@ -729,22 +729,27 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
         }
         moving.push({ node: shelf, kind: 'shelf', z: sz, x: sx });
       }
-      // Room-specific possessions, away from the key surface and door.
-      const accessoryZ=cz+1.85,accessoryX=side*4.0;
-      const accessory=(decor >>> (index*4))%3;
-      if(index!==2){
+      // Reserve actual furniture and hiding approaches before placing possessions.
+      const occupied=[...reserved,...colliders.map(b=>({minX:b.minX-x,maxX:b.maxX-x,minZ:b.minZ-z,maxZ:b.maxZ-z}))];
+      const accessory=guestAccessoryPlacement(decor,index,side,cz,occupied);
+      if(accessory){
+        const {x:ax,z:az,w,d,h,type:kind}=accessory;
         const fallback=new THREE.Group();group.add(fallback);
-        if(accessory===0){
-          box(fallback,palette.wood,accessoryX,.23,accessoryZ,.64,.46,.42);
-          box(fallback,palette.gold,accessoryX,.46,accessoryZ,.28,.045,.08);
-          mountArt(group,'crate',{x:accessoryX,y:0,z:accessoryZ,w:.64,h:.49,d:.42,yaw:side*.15},fallback);
+        if(kind==='crate'){
+          box(fallback,palette.wood,ax,.23,az,w,.46,.42);
+          box(fallback,palette.gold,ax,.46,az,.28,.045,.08);
+          mountArt(group,'crate',{x:ax,y:0,z:az,w,h,d:.42,yaw:side*.15},fallback);
         }else{
-          box(fallback,palette.wood,accessoryX,.29,accessoryZ,.64,.58,.55);
-          mountArt(group,'table',{x:accessoryX,y:0,z:accessoryZ,w:.64,h:.58,d:.55},fallback);
-          mountArt(group,accessory===1?'lamp':'plant',{x:accessoryX,y:.58,z:accessoryZ,w:.23,h:.32,d:.23});
+          for(const dx of [-.24,.24])for(const dz of [-.19,.19])box(fallback,palette.wood,ax+dx,.26,az+dz,.075,.52,.075);
+          box(fallback,palette.trim,ax,.55,az,w,.06,d);
+          mountArt(group,'table',{x:ax,y:0,z:az,w,h,d},fallback);
+          mountArt(group,kind,{x:ax+side*.07,y:h,z:az-.06,w:.23,h:.32,d:.23,yaw:side*.2});
         }
-        colliders.push({...solid(accessoryX,accessoryZ,.64,.55),topY:accessory===0?.49:.58});
+        colliders.push({...solid(ax,az,w,d),topY:h});
       }
+      // A small rug identifies the guest room without changing collision geometry.
+      const rug=buildRug(group,{...palette,carpet:index%2?palette.alternateRug:palette.carpet},1.35,1.75,cz+.12);
+      rug.position.x=side*3.18;
       if (index !== 2) colliders.push({...solid(sx, sz, 1.10, 0.80), ...(type === 0 ? {topY: SMALL_DESK_HEIGHT + 0.04} : type === 1 ? {topY: 0.925} : {})});
       const itemY=index===2?LARGE_DESK.clearance+.14:type===0?SMALL_DESK_HEIGHT+.04:type===1?.925:.92;
       const itemX = sx;
