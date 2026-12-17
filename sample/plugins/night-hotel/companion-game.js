@@ -107,9 +107,14 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
 
   // 仲間の動きを1フレーム分決める。auto は、指示がなくても次の部屋への扉を開けるか。
   // 返す値は ai-companion の body.js の intent と say（発言のキー）
-  function update(body, order, dt, { auto = false } = {}) {
+  // people は一緒にいる人 { id, position, yaw }。先頭の人につき、その人が襲われていれば残っている別の人につく
+  function update(body, order, dt, { auto = false, people = [] } = {}) {
     const view = session();
-    const { state: s, rooms, player, playerId } = view;
+    const { state: s, rooms } = view;
+    const living = new Set(livingMembers(s).map(([member]) => member));
+    const friend = people.find((person) => living.has(person.id)) ?? null;
+    const player = friend?.position ?? view.player;
+    const playerId = friend?.id ?? view.playerId;
     const id = body.id;
     const at = body.position;
     const says = [];
@@ -117,7 +122,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     const base = { area, hotelHidden: false, hotelHeld: 'F', hotelLight: true, hotelLightDraw: 1, hotelBeam: false };
     const finish = (intent) => {
       if (gesture && (gesture.until -= dt) <= 0) gesture = null;
-      return { ...intent, order: nextOrder, say: says, action: { ...base, ...(gesture && { id: gesture.id, params: gesture.params }),
+      return { ...intent, ...(friend && { friend }), order: nextOrder, say: says, action: { ...base, ...(gesture && { id: gesture.id, params: gesture.params }),
         ...(gesture?.params.mode === 'unlock' && { hotelHeld: gesture.params.prop, hotelBeam: false }) } };
     };
 

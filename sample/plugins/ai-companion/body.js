@@ -14,6 +14,8 @@ const RUN = 3.9;
 const CROUCH = 2.35;
 const REPLAN_SECONDS = 0.5;
 const STUCK_SECONDS = 4;
+const TELEPORT = 4; // m。これより離れていれば、滑らせずにすぐ移す
+const sameParams = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const turn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
@@ -47,6 +49,8 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   let slot = null; // ついて歩くときの立ち位置 { from: 決めたときのプレイヤーの位置, at }
   let placed = false;
   let visible = false;
+  let actions = 0; // 動作を始めた回数。受け取る側が、同じ動作のやり直しを見分ける
+  let count = 0;
 
   const createController = ({ root, actor, rig, height, humanoid }) =>
     new AvatarController({
@@ -112,13 +116,13 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     placed = true;
   }
 
-  // intent: { visible, place, fixed, goal, reach, accept, run, crouch, rescue, face, turn, lift, action }（companion-game と index.js が作る）
+  // intent: { visible, place, friend: { position, yaw }, fixed, goal, reach, accept, run, crouch, rescue, face, turn, lift, action }（companion-game と index.js が作る）
   // world: { boxes(), bounds }
   function update(dt, intent, world, look) {
     let speed = 0;
-    const friend = player.group.position;
+    const { position: friend, yaw: friendYaw } = intent.friend ?? { position: player.group.position, yaw: player.group.rotation.y };
     const beside = () => {
-      const yaw = player.group.rotation.y;
+      const yaw = friendYaw;
       const spot = freeSpotNear(friend, yaw, { boxes: world.boxes(), bounds: world.bounds });
       place(spot, Math.atan2(friend.x - spot.x, friend.z - spot.z));
     };
@@ -126,10 +130,10 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     record.blocked = false;
     if (visible && (intent.place || !placed)) beside();
     let { goal, reach } = intent;
-    if (goal === friend) {
+    if (goal && goal === friend) {
       // プレイヤーがその場で向きを変えただけでは、立ち位置を変えない
       if (!slot || distance(slot.from, friend) > 0.8) {
-        const at = spotBeside(friend, player.group.rotation.y, position, { boxes: world.boxes() });
+        const at = spotBeside(friend, friendYaw, position, { boxes: world.boxes() });
         slot = { from: { x: friend.x, z: friend.z }, at };
       }
       if (slot.at) {
@@ -192,15 +196,39 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
         }
       }
     }
+    position.y = intent.lift ?? 0;
+    if (intent.turn) record.heading += intent.turn;
+    const near = look && distance(position, friend) < 4 && speed < 0.1 && !intent.fixed;
+    render(dt, speed, intent, near ? look : null);
+  }
+
+  // ほかの参加者の画面で、ホストから届いた位置へ滑らかに動かす。net は readState の値
+  function follow(dt, net, action, shown) {
+    visible = shown;
+    const gap = distance(position, net.position);
+    const blend = !placed || gap > TELEPORT ? 1 : 1 - Math.exp(-12 * dt);
+    const before = { x: position.x, z: position.z };
+    position.lerp(net.position, blend);
+    record.heading += turn(record.heading, net.heading) * blend;
+    const speed = placed && blend < 1 && dt > 0 ? distance(before, position) / dt : 0;
+    placed = true;
+    if (net.count !== count) {
+      count = net.count;
+      record.action = {};
+    }
+    render(dt, speed > 0.15 ? speed : 0, { crouch: net.crouch, action }, null);
+  }
+
+  function render(dt, speed, intent, look) {
     if (speed > 0) gait.advance(dt, speed);
     gait.blend(dt, speed > 0, speed);
     crouch = THREE.MathUtils.damp(crouch, intent.crouch ? 1 : 0, 14, dt);
-    if (record.action.id !== intent.action?.id || record.action.params !== intent.action?.params)
+    if (record.action.id !== intent.action?.id || (record.action.params !== intent.action?.params && !sameParams(record.action.params, intent.action?.params))) {
       record.actionAt = performance.now();
+      actions++;
+    }
     record.action = { blink: true, look: [0, 0], ...intent.action };
 
-    if (intent.turn) record.heading += intent.turn;
-    position.y = intent.lift ?? 0;
     const actor = ref && (ref.actor || ref.root);
     if (!actor) return;
     // カメラが体の中に入るときは描かない
@@ -208,7 +236,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     if (!visible) return;
     actor.position.copy(position);
     actor.rotation.y = record.heading;
-    if (look && ref.rig?.head?.bone && distance(position, friend) < 4 && speed < 0.1 && !intent.fixed) {
+    if (look && ref.rig?.head?.bone) {
       const { yaw, pitch } = headLookToward(ref.rig, actor, look);
       record.action.look = [yaw, pitch];
     }
@@ -225,6 +253,8 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     record,
     setAvatar,
     update,
+    follow,
+    motion: () => ({ crouch: crouch > 0.5 ? 1 : 0, count: actions }),
     isVisible: () => Boolean(ref) && visible,
     overhead(target) {
       if (!ref || !visible) return null;

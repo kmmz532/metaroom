@@ -1,6 +1,6 @@
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from './world-map.js';
 import * as THREE from 'three';
-import { createRun, othersClosetMoves, isEliminated, livingMembers, difficultyOf, searchHintDelay, DIFFICULTIES, doorNumber, planRoom, ROOM_COUNT, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, CHECKPOINTS, isChaseRoom, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS } from './game.js';
+import { createRun, MAX_PLAYERS, othersClosetMoves, isEliminated, livingMembers, difficultyOf, searchHintDelay, DIFFICULTIES, doorNumber, planRoom, ROOM_COUNT, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, CHECKPOINTS, isChaseRoom, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS } from './game.js';
 import { createDoor, createHotelRoom, hotelRoomSteps, createPalette, disposeHotel, doorHandleAt } from './hotel.js';
 import { createHotelSound, ambientAnchor, ambientLight, threatWarningLight, threatWarningSound } from './sound.js';
 import { createFlashlight, createRemoteBeams } from './flashlight.js';
@@ -972,11 +972,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       });
       if (companion) context.register('ai-game', TOPIC, createCompanionGame({
         area: HOTEL_AREA,
-        // Solo play only: other peers cannot see the companion.
-        session: () => inHotel() && authority() && !mp.isConnected() && run ? {
+        // Only the host moves the companion; it sends the body to the other peers.
+        session: () => inHotel() && authority() && run ? {
           state: run.state, rooms: activeRooms(), room: localRoom, player: actor.position, playerBusy: Boolean(travel), playerId: self()
         } : null,
-        paused: () => context.app.modal.isOpen(),
+        paused: () => context.app.modal.isOpen() && !mp.isConnected(),
         join: (id) => { if (!run.join(id)) return false; publish(); return true; },
         leave: (id) => { if (run?.state.party.some(([member]) => member === id)) { run.remove(id); publish(); } },
         act: (id, kind, index, room, mode) => {
@@ -1019,6 +1019,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (typeof id !== 'string' || id.length > 64 || !mp.members().includes(id)) return;
         if (kind === 'join') {
           const remote = simulationPeers().find((p) => p.id === id);
+          // The companion gives its place to a person when the party is full.
+          if (run && companion && run.state.party.length >= MAX_PLAYERS && !run.state.party.some(([member]) => member === id)) run.remove(companion.id);
           if (run && remote && remote.action?.area === 'room' && distance(remote.position, entrance) < 2.3 && run.join(id)) publish();
           else send('notice', { to: id });
         } else if(kind==='sync') {
@@ -1350,7 +1352,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             run.rename('local', self());
             const members = mp.selfId() ? mp.members() : [];
             if (mp.selfId()) for (const [id] of [...run.state.party]) {
-              if (id !== self() && !members.includes(id)) run.remove(id);
+              if (id !== self() && id !== companion?.id && !members.includes(id)) run.remove(id);
             }
             publish();
           }

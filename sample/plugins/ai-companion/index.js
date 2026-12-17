@@ -3,7 +3,7 @@
 //
 // ゲームは登録先 ai-game に次を登録して対応する（night-hotel/companion-game.js が例）
 //   active(): 今そのゲームの中か / paused(): 一時停止中か
-//   update(body, order, dt, { auto }): 仲間の動き（body.js の intent）に { order, say } を加えて返す。auto は指示なしで次の部屋への扉を開けるか
+//   update(body, order, dt, { auto, people }): 仲間の動き（body.js の intent）に { order, say } を加えて返す。auto は指示なしで次の部屋への扉を開けるか
 //   world(): { boxes(), bounds }（避ける箱と歩ける範囲） / leave(id): 参加を取りやめる
 //   calm(): 危険がなく、遠回しな頼み方にも応じてよいか（省略可）
 //   situation(): 会話モデルに渡す状況。[言語ファイルのキー, 値] の配列
@@ -12,6 +12,7 @@ import { loadPref, savePref } from 'metaroom/prefs.js';
 import { createBody } from './body.js';
 import { createBrain } from './brain.js';
 import { deleteModel } from './model.js';
+import { addressed, packState, readState, SEND_SECONDS, STALE_SECONDS } from './net.js';
 import { cleanReply, readOrder } from './orders.js';
 import { createTricks, EMOTES, readTrick } from './tricks.js';
 import en_us from './lang/en_us.json';
@@ -71,12 +72,22 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         }
       });
 
+      // 仲間を動かすのは、1人のときは自分、ルームではホスト。ほかの参加者は、届いた姿（guest）を表示する
+      const leads = () => !mp.isConnected() || mp.isHost();
+      const crowded = () => mp.isConnected() && mp.members().length > 1;
+      const send = (kind, data) => {
+        if (crowded()) hooks.emit('multiplayer:send', `${ID}:${kind}`, data);
+      };
+      const show = (text, shown) => {
+        chat.overlay.show({ name: t('aiCompanion.name'), text, kind: 'chat' });
+        if (shown?.isVisible()) chat.bubbles.show(ID, text, shown.overhead);
+      };
       const say = (text, nextMood) => {
         if (!text || !body) return;
         mood = nextMood;
         moodTime = MOOD_SECONDS;
-        chat.overlay.show({ name: t('aiCompanion.name'), text, kind: 'chat' });
-        if (body.isVisible()) chat.bubbles.show(ID, text, body.overhead);
+        show(text, body);
+        send('say', { text });
       };
 
       // ---- アバター ----
@@ -128,11 +139,8 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       });
 
       // ---- オンとオフ ----
-      function start() {
-        if (body) return;
-        order = 'follow';
-        history = [];
-        body = createBody({
+      const makeBody = () => {
+        const made = createBody({
           id: ID,
           scene: context.scene,
           camera: context.camera,
@@ -140,17 +148,25 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
           renderer: context.renderer,
           models,
           onStep(run, side) {
-            if (!body) return;
-            const d = Math.hypot(body.record.position.x - player.group.position.x, body.record.position.z - player.group.position.z);
+            if (!made.isVisible()) return;
+            const d = Math.hypot(made.record.position.x - player.group.position.x, made.record.position.z - player.group.position.z);
             hooks.emit('multiplayer:footstep', run, side, { gain: 0.6 / (1 + d * d * 0.15), pan: 0 });
           }
         });
+        return made;
+      };
+      function start() {
+        if (body) return;
+        order = 'follow';
+        history = [];
+        body = makeBody();
         chat.bubbles.setName(ID, t('aiCompanion.name'), body.overhead);
         void showAvatar();
         if (talk) brain.start();
       }
       function stop() {
         if (!body) return;
+        if (body.isVisible()) send('state', null);
         game?.leave(ID);
         game = null;
         chat.bubbles.remove(ID);
@@ -224,7 +240,20 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       });
 
       // ---- 指示と会話 ----
-      const alone = () => Boolean(body) && !mp.isConnected();
+      const present = () => Boolean(body) && leads();
+      // ついていく人。null は自分
+      let leader = null;
+      function people() {
+        const here = player.areas.currentId() ?? null;
+        const self = { id: mp.selfId() ?? 'local', position: player.group.position, yaw: player.group.rotation.y, emote: player.emote.id };
+        const others = mp.isConnected()
+          ? mp.remoteStates().filter(({ action }) => (action?.area ?? null) === here)
+            .map(({ id, position, heading, action }) => ({ id, position, yaw: heading, emote: action?.id ?? null }))
+          : [];
+        const list = [self, ...others];
+        const at = list.findIndex(({ id }) => id === leader);
+        return at > 0 ? [list[at], ...list.slice(0, at), ...list.slice(at + 1)] : list;
+      }
       const tricks = createTricks({ durationOf: (id) => player.resolveEmote(id)?.duration ?? 0 });
       function give(next) {
         tricks.cancel();
@@ -248,12 +277,20 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
             ...asked
           ])
         );
-        if (!alone()) return;
+        if (!present()) return;
         if (reply) history.push({ role: 'assistant', content: reply });
         say(reply || t('aiCompanion.say.help'), moodOfReply(reply) ?? moodOfReply(text));
       }
-      hooks.on('chat:send', (text) => {
-        if (!alone() || !text.trim()) return;
+      hooks.on('chat:send', (text) => hear(text, null));
+      hooks.filter('chat:receive', (shown, sender) => {
+        if (shown) hear(shown.text, sender);
+        return shown;
+      });
+      function hear(said, sender) {
+        if (!present()) return;
+        const text = addressed(said, crowded())?.trim();
+        if (!text) return;
+        const follow = () => (leader = sender);
         const playing = currentGame();
         const calm = playing?.calm?.() ?? true;
         const trick = readTrick(text);
@@ -261,33 +298,45 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
           const gesture = EMOTES.includes(trick.id);
           // ゲーム中は持ち場を離れず、危険のないときのエモートだけに応じる
           if (playing && !(gesture && calm)) return say(t('aiCompanion.trick.later'));
+          follow();
           if (tricks.start(trick)) return say(t(`aiCompanion.trick.${gesture ? 'emote' : trick.id}`), 'joy');
         }
         const next = readOrder(text, { calm });
-        if (next) give(next);
-        else void answer(text);
-      });
+        if (next) {
+          follow();
+          give(next);
+        } else void answer(text);
+      }
       const icons = { follow: 'person-walking', wait: 'hand', search: 'magnifying-glass', open: 'door-open', hide: 'eye-slash' };
       context.menu.add('root', () => ({
         label: t('aiCompanion.name'),
         icon: 'robot',
         order: 65,
-        visible: alone,
+        visible: present,
         children: () =>
           Object.entries(icons)
             .filter(([id]) => currentGame() || id === 'follow' || id === 'wait')
-            .map(([id, icon]) => ({ label: t(`aiCompanion.order.${id}`), icon, active: order === id, run: () => give(id) }))
+            .map(([id, icon]) => ({ label: t(`aiCompanion.order.${id}`), icon, active: order === id, run: () => {
+              leader = null;
+              give(id);
+            } }))
       }));
 
       // ---- 毎フレーム ----
-      const visible = () => Boolean(body?.isVisible());
+      const visible = () => Boolean(body?.isVisible() || guest?.body.isVisible());
       hooks.filter('render:rate', (rate) => (visible() ? Math.max(rate, 30) : rate));
-      hooks.on('player:update', (dt) => {
+      hooks.on('player:update', frame);
+      // 画面が裏にある間も、ホストの仲間はほかの参加者と一緒に動き続ける
+      hooks.on('simulation:tick', (dt) => {
+        if (document.hidden && crowded()) frame(Math.min(dt, 0.25));
+      });
+      function frame(dt) {
+        updateGuest(dt);
         if (!body) return;
-        if (!alone()) {
-          if (visible()) {
+        if (!leads()) {
+          if (body.isVisible()) {
             body.hide();
-            showToast(t('aiCompanion.solo'));
+            showToast(t('aiCompanion.guest'));
           }
           game = null;
           return;
@@ -298,30 +347,32 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         const here = areas.currentId() ?? null;
         const moved = here !== area;
         area = here;
+        const near = people();
         let intent;
         if (game) {
-          intent = game.update(body.record, order, dt, { auto });
+          intent = game.update(body.record, order, dt, { auto, people: near });
           order = intent.order;
         } else {
           if (order !== 'wait') order = 'follow';
           if (moved) order = 'follow';
-          const friend = player.group.position;
+          const friend = near[0].position;
           const gap = Math.hypot(friend.x - body.record.position.x, friend.z - body.record.position.z);
           intent = {
             place: moved,
+            friend: near[0],
             ...(order === 'follow' && { goal: friend, reach: 1.6, run: gap > 3.2, rescue: true }),
             face: friend,
             action: { area: here }
           };
         }
-        const emoteId = player.emote.id;
-        if (emoteId !== seenEmote) {
-          seenEmote = emoteId;
-          const near = player.group.position.distanceTo(body.record.position) < 8;
-          if (emoteId && near && (game?.calm?.() ?? true)) tricks.notice(emoteId);
+        for (const { id, position, emote: shown } of near) {
+          if (seenEmotes.get(id) === shown) continue;
+          seenEmotes.set(id, shown);
+          const { x, z } = body.record.position;
+          if (shown && Math.hypot(position.x - x, position.z - z) < 8 && (game?.calm?.() ?? true)) tricks.notice(shown);
         }
         if (moved || (game && tricks.active())) tricks.cancel();
-        const { patch, say: done } = tricks.update(dt, body.record.position, player.group.position);
+        const { patch, say: done } = tricks.update(dt, body.record.position, near[0].position);
         const { emote, ...motion } = patch;
         if (!game) Object.assign(intent, motion);
         if (emote && !intent.action?.id && !intent.action?.hotelHidden) {
@@ -337,16 +388,71 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         const world = game?.world() ?? { boxes: () => areas.colliders(), bounds: areas.bounds() };
         body.update(dt, intent, world, player.avatar.overhead?.(head) ?? head.copy(player.group.position).setY(player.avatar.height));
         for (const key of intent.say ?? []) say(t(`aiCompanion.say.${key}`), moodOf(key));
-      });
-      const head = player.group.position.clone();
-      let seenEmote = null;
+        sendClock += dt;
+        if (sendClock >= SEND_SECONDS) {
+          sendClock %= SEND_SECONDS;
+          // 読み込んだ VRM はほかの参加者が持っていないため、標準のアバターで表示してもらう
+          if (body.isVisible()) send('state', packState(body.record, { avatar: choice === CUSTOM ? '' : choice, ...body.motion() }));
+          else if (sentVisible) send('state', null);
+          sentVisible = body.isVisible();
+        }
+      }
 
-      context.onDispose(stop);
+      // ---- ホストの仲間の表示 ----
+      let guest = null; // { body, net, action, age, avatar }
+      function dropGuest() {
+        if (!guest) return;
+        guest.body.dispose();
+        guest = null;
+        chat.bubbles.remove(ID);
+        if (body) chat.bubbles.setName(ID, t('aiCompanion.name'), body.overhead);
+      }
+      hooks.on('multiplayer:event', (name, data, { id }) => {
+        if (leads() || id !== mp.hostId() || !name.startsWith(`${ID}:`)) return;
+        const kind = name.slice(ID.length + 1);
+        if (kind === 'say') {
+          if (guest && typeof data?.text === 'string') show(cleanReply(data.text, 120), guest.body);
+          return;
+        }
+        if (kind !== 'state') return;
+        const net = readState(data);
+        if (!net) return dropGuest();
+        if (!guest) {
+          guest = { body: makeBody() };
+          chat.bubbles.setName(ID, t('aiCompanion.name'), guest.body.overhead);
+        }
+        Object.assign(guest, { net, age: 0, action: hooks.applyFilters('multiplayer:receive-action', net.action, net.raw, id) });
+        const model = net.avatar === BOX ? null : (avatars.find((a) => a.id === net.avatar) ?? avatars[0])?.id ?? null;
+        if (guest.avatar !== model) {
+          guest.avatar = model;
+          const { body: target } = guest;
+          target.setAvatar(model).catch((error) => {
+            console.error('AI companion avatar failed', error);
+            return target.setAvatar(null);
+          });
+        }
+      });
+      hooks.on('multiplayer:leave', dropGuest);
+      function updateGuest(dt) {
+        if (!guest) return;
+        guest.age += dt;
+        if (leads() || guest.age > STALE_SECONDS) return dropGuest();
+        guest.body.follow(dt, guest.net, guest.action, (guest.net.action.area ?? null) === (player.areas.currentId() ?? null));
+      }
+      const head = player.group.position.clone();
+      const seenEmotes = new Map();
+      let sendClock = 0;
+      let sentVisible = false;
+
+      context.onDispose(() => {
+        dropGuest();
+        stop();
+      });
       if (enabled) start();
       return {
         id: ID,
         // ゲームが、ほかの参加者と同じ形で仲間を扱うための1件。いなければ null
-        actor: () => (visible() && alone() ? body.record : null),
+        actor: () => (present() ? (body.isVisible() ? body.record : null) : guest?.body.isVisible() ? guest.body.record : null),
         isEnabled: () => enabled,
         setEnabled
       };

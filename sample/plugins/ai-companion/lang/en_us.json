@@ -1,9 +1,9 @@
 {
   "aiCompanion.name": "AI",
-  "aiCompanion.solo": "The AI companion is unavailable in multiplayer",
+  "aiCompanion.guest": "In a room, only the host's AI companion takes part",
   "aiCompanion.settings.section": "Experimental features",
   "aiCompanion.settings.enabled": "AI companion",
-  "aiCompanion.settings.enabledNote": "An AI walks through the rooms and the HOTEL with you. Unavailable in multiplayer",
+  "aiCompanion.settings.enabledNote": "An AI walks with you in the rooms and the HOTEL. In a multiplayer room the host's AI takes part; call it, as in 'AI, follow me'",
   "aiCompanion.settings.avatar": "AI avatar",
   "aiCompanion.settings.file": "Use a VRM file as the AI avatar",
   "aiCompanion.settings.choose": "Choose",
