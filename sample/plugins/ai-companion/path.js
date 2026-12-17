@@ -1,40 +1,65 @@
 // 当たり判定の箱（{ minX, maxX, minZ, maxZ }）を避ける経路を、格子の上の A* で求める
 const inside = (p, b, r) => p.x > b.minX - r && p.x < b.maxX + r && p.z > b.minZ - r && p.z < b.maxZ + r;
-export const isFree = (p, boxes, radius) => !boxes.some((b) => inside(p, b, radius));
+export function isFree(p, boxes, radius) {
+  for (let i = 0; i < boxes.length; i++) if (inside(p, boxes[i], radius)) return false;
+  return true;
+}
 
 // 線分が、radius だけ広げた箱のどれにも当たらないか
 export function clearLine(from, to, boxes, radius) {
+  // 線分を囲む範囲に掛からない箱は、調べる前に外す
+  const pad = radius + 1e-6;
+  const minX = Math.min(from.x, to.x) - pad;
+  const maxX = Math.max(from.x, to.x) + pad;
+  const minZ = Math.min(from.z, to.z) - pad;
+  const maxZ = Math.max(from.z, to.z) + pad;
+  const near = boxes.filter((b) => b.minX < maxX && b.maxX > minX && b.minZ < maxZ && b.maxZ > minZ);
+  if (!near.length) return true;
   const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.08));
+  const p = { x: 0, z: 0 };
   for (let i = 1; i <= steps; i++) {
-    const p = { x: from.x + ((to.x - from.x) * i) / steps, z: from.z + ((to.z - from.z) * i) / steps };
-    if (!isFree(p, boxes, radius)) return false;
+    p.x = from.x + ((to.x - from.x) * i) / steps;
+    p.z = from.z + ((to.z - from.z) * i) / steps;
+    if (!isFree(p, near, radius)) return false;
   }
   return true;
 }
 
+// 費用の小さい順に取り出すヒープ
 function createHeap() {
-  const items = [];
-  const swap = (a, b) => ([items[a], items[b]] = [items[b], items[a]]);
+  const costs = [];
+  const values = [];
+  const swap = (a, b) => {
+    const cost = costs[a];
+    const value = values[a];
+    costs[a] = costs[b];
+    values[a] = values[b];
+    costs[b] = cost;
+    values[b] = value;
+  };
   return {
     get size() {
-      return items.length;
+      return costs.length;
     },
     push(cost, value) {
-      items.push({ cost, value });
-      for (let i = items.length - 1; i > 0; ) {
+      costs.push(cost);
+      values.push(value);
+      for (let i = costs.length - 1; i > 0; ) {
         const parent = (i - 1) >> 1;
-        if (items[parent].cost <= items[i].cost) break;
+        if (costs[parent] <= costs[i]) break;
         swap(parent, i);
         i = parent;
       }
     },
     pop() {
-      swap(0, items.length - 1);
-      const { value } = items.pop();
+      swap(0, costs.length - 1);
+      costs.pop();
+      const value = values.pop();
       for (let i = 0; ; ) {
         let next = i;
-        for (const child of [2 * i + 1, 2 * i + 2])
-          if (child < items.length && items[child].cost < items[next].cost) next = child;
+        const left = 2 * i + 1;
+        if (left < costs.length && costs[left] < costs[next]) next = left;
+        if (left + 1 < costs.length && costs[left + 1] < costs[next]) next = left + 1;
         if (next === i) break;
         swap(i, next);
         i = next;
@@ -44,58 +69,85 @@ function createHeap() {
   };
 }
 
-const NEIGHBOURS = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => [x, z])).filter(([x, z]) => x || z);
+// 隣のマスと、そこまでの長さ
+const NEIGHBOURS = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => [x, z, Math.hypot(x, z)])).filter(([x, z]) => x || z);
 
 // done(p) が真になる最も近い位置までの経由点を返す。届かなければ null
 export function findPath(from, goal, { boxes, bounds, done, radius = 0.22, cell = 0.2, limit = 24000 }) {
-  const point = ([x, z]) => ({ x: from.x + x * cell, z: from.z + z * cell });
-  const key = (x, z) => x * 65536 + z;
-  const free = new Map();
+  // 出発点を (0, 0) とする格子。隣を調べても外へ出ないよう、bounds より1マス広く取る
+  const x0 = Math.min(0, Math.floor((bounds.minX - from.x) / cell)) - 1;
+  const z0 = Math.min(0, Math.floor((bounds.minZ - from.z) / cell)) - 1;
+  const x1 = Math.max(0, Math.ceil((bounds.maxX - from.x) / cell)) + 1;
+  const z1 = Math.max(0, Math.ceil((bounds.maxZ - from.z) / cell)) + 1;
+  const width = z1 - z0 + 1;
+  const size = (x1 - x0 + 1) * width;
+  const key = (x, z) => (x - x0) * width + z - z0;
+  const point = (id) => ({ x: from.x + (Math.floor(id / width) + x0) * cell, z: from.z + ((id % width) + z0) * cell });
+  const free = new Uint8Array(size); // 0: 未確認、1: 通れる、2: 通れない
+  const at = { x: 0, z: 0 };
+  // 箱が覆うマスを先に塗り、マスごとに全部の箱を調べずに済ませる
+  for (const b of boxes) {
+    const fromX = Math.max(x0, Math.floor((b.minX - radius - from.x) / cell));
+    const toX = Math.min(x1, Math.ceil((b.maxX + radius - from.x) / cell));
+    const fromZ = Math.max(z0, Math.floor((b.minZ - radius - from.z) / cell));
+    const toZ = Math.min(z1, Math.ceil((b.maxZ + radius - from.z) / cell));
+    for (let x = fromX; x <= toX; x++) {
+      at.x = from.x + x * cell;
+      for (let z = fromZ; z <= toZ; z++) {
+        at.z = from.z + z * cell;
+        if (inside(at, b, radius)) free[key(x, z)] = 2;
+      }
+    }
+  }
+  // 出発点が家具に近すぎるときは、離れるまでの間だけ隙間を狭く見る
+  const near = Math.ceil(0.45 / cell);
+  for (let x = Math.max(x0, -near); x <= Math.min(x1, near); x++)
+    for (let z = Math.max(z0, -near); z <= Math.min(z1, near); z++)
+      if (Math.hypot(x, z) * cell < 0.45)
+        free[key(x, z)] = isFree({ x: from.x + x * cell, z: from.z + z * cell }, boxes, radius * 0.3) ? 0 : 2;
   const passable = (x, z) => {
     const id = key(x, z);
-    if (!free.has(id)) {
-      const p = point([x, z]);
-      // 出発点が家具に近すぎるときは、離れるまでの間だけ隙間を狭く見る
-      const r = Math.hypot(x, z) * cell < 0.45 ? radius * 0.3 : radius;
-      const within = p.x >= bounds.minX && p.x <= bounds.maxX && p.z >= bounds.minZ && p.z <= bounds.maxZ;
-      free.set(id, within && isFree(p, boxes, r));
+    if (!free[id]) {
+      const px = from.x + x * cell;
+      const pz = from.z + z * cell;
+      free[id] = px >= bounds.minX && px <= bounds.maxX && pz >= bounds.minZ && pz <= bounds.maxZ ? 1 : 2;
     }
-    return free.get(id);
+    return free[id] === 1;
   };
-  const heuristic = (p) => Math.hypot(p.x - goal.x, p.z - goal.z);
   const start = key(0, 0);
-  const costs = new Map([[start, 0]]);
-  const parents = new Map();
-  const closed = new Set();
+  const costs = new Float64Array(size); // 0: 未到達（出発点は最初に閉じるため、区別しなくてよい）
+  const parents = new Int32Array(size);
+  const closed = new Uint8Array(size);
+  let visited = 0;
   const open = createHeap();
-  open.push(heuristic(from), [0, 0]);
-  while (open.size && closed.size < limit) {
-    const node = open.pop();
-    const [x, z] = node;
-    const id = key(x, z);
-    if (closed.has(id)) continue;
-    closed.add(id);
-    const p = point(node);
+  open.push(0, start);
+  while (open.size && visited < limit) {
+    const id = open.pop();
+    if (closed[id]) continue;
+    closed[id] = 1;
+    visited++;
+    const p = point(id);
     if (done(p)) {
       const path = [p];
-      for (let at = id; parents.has(at); ) {
-        const parent = parents.get(at);
-        path.unshift(point(parent));
-        at = key(...parent);
+      for (let node = id; node !== start; ) {
+        node = parents[node];
+        path.push(point(node));
       }
-      return smooth(path, boxes, radius);
+      return smooth(path.reverse(), boxes, radius);
     }
-    for (const [dx, dz] of NEIGHBOURS) {
-      const next = [x + dx, z + dz];
-      const nextId = key(...next);
-      if (closed.has(nextId) || !passable(...next)) continue;
+    const x = Math.floor(id / width) + x0;
+    const z = (id % width) + z0;
+    for (const [dx, dz, length] of NEIGHBOURS) {
+      const nextId = key(x + dx, z + dz);
+      if (closed[nextId] || !passable(x + dx, z + dz)) continue;
       // 角を斜めに横切らない
       if (dx && dz && !(passable(x + dx, z) && passable(x, z + dz))) continue;
-      const cost = costs.get(id) + Math.hypot(dx, dz) * cell;
-      if (cost >= (costs.get(nextId) ?? Infinity)) continue;
-      costs.set(nextId, cost);
-      parents.set(nextId, node);
-      open.push(cost + heuristic(point(next)), next);
+      const cost = costs[id] + length * cell;
+      if (costs[nextId] && cost >= costs[nextId]) continue;
+      costs[nextId] = cost;
+      parents[nextId] = id;
+      const toGoal = Math.hypot(from.x + (x + dx) * cell - goal.x, from.z + (z + dz) * cell - goal.z);
+      open.push(cost + toGoal, nextId);
     }
   }
   return null;
