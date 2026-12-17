@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRun, difficultyOf, validSnapshot, warningTime, hasRoomBit, roomPositions} from '../sample/plugins/night-hotel/game.js';
+import {createRun, difficultyOf, validSnapshot, warningTime, searchHintDelay, hasRoomBit, roomPositions} from '../sample/plugins/night-hotel/game.js';
 import {loadCheckpoints, saveCheckpoint} from '../sample/plugins/night-hotel/save.js';
 import {createResult, bestResult} from '../sample/plugins/night-hotel/results.js';
 import {threatWarningLight, threatWarningSound} from '../sample/plugins/night-hotel/sound.js';
@@ -54,4 +54,10 @@ test('warning cues distinguish threats and avoid light modulation with reduced m
  assert.equal(threatWarningLight('hush',0),threatWarningLight('hush',.35));
  assert.notEqual(threatWarningLight('echo',0),threatWarningLight('echo',.35));
  for(const kind of ['rush','echo','hush'])assert.equal(threatWarningLight(kind,0,true),threatWarningLight(kind,.35,true));
+});
+
+test('hard mode delays search assistance without removing it',()=>{
+ assert.equal(searchHintDelay({difficulty:'classic'}),60);
+ assert.equal(searchHintDelay({difficulty:'hard'}),90);
+ assert.equal(searchHintDelay({}),60);
 });
