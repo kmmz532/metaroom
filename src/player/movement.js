@@ -161,7 +161,7 @@ export function createMovement(ctx) {
       if (prone && (ctx.canStandFromProne?.() ?? true)) toggleProne();
       return;
     }
-    if (!canChangePosture() || sitState.active) return;
+    if (!canChangePosture() || sitState.active || hooks.applyFilters('player:low-clearance', false)) return;
     deepCrouch = false;
     input.showCrouch(false);
     jump.active = true;
@@ -182,14 +182,16 @@ export function createMovement(ctx) {
 
     // 腰を下ろす間は元のしゃがみ量を保ち、着座の進み具合でポーズを補間する
     const lowering = sitState.active && sitState.phase !== 'seated' && sitState.phase !== 'rise';
-    crouching = !prone && (crouchHeld || deepCrouch) && canAdjust && (!sitState.active || sitState.phase === 'rise');
+    const lowClearance = hooks.applyFilters('player:low-clearance', false);
+    crouching = !prone && ((crouchHeld || deepCrouch) && canAdjust || lowClearance) && (!sitState.active || sitState.phase === 'rise');
     if (sitState.phase === 'seated' || (prone && state.proneBlend === 1)) {
       if (deepCrouch) input.showCrouch(false);
       deepCrouch = false;
       state.crouchBlend = 0;
       state.deepCrouchBlend = 0;
     } else if (!lowering && !prone) {
-      state.deepCrouchBlend = THREE.MathUtils.damp(state.deepCrouchBlend, deepCrouch && crouching ? 1 : 0, 10, dt);
+      const deepRequested = lowClearance || hooks.applyFilters('player:crouch-depth', deepCrouch);
+      state.deepCrouchBlend = THREE.MathUtils.damp(state.deepCrouchBlend, deepRequested && crouching ? 1 : 0, 10, dt);
       state.crouchBlend = THREE.MathUtils.damp(state.crouchBlend, crouching ? 1 : 0, 12, dt);
     }
     if (crouching || isProne()) input.setSprintHeld(false);

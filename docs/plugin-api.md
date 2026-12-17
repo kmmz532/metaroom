@@ -190,6 +190,8 @@ setup(context) {
 | `chat:receive` | 書き換え | `{ name, text }`。`null` を返すと表示しない |
 | `player:speed` | 書き換え | 通常の移動速度 |
 | `player:crouch-speed` | 書き換え | しゃがみ中の移動速度（深いしゃがみを含む） |
+| `player:low-clearance` | 書き換え | 低い空間内では `true` を返し、起立とジャンプを抑制する |
+| `player:crouch-depth` | 書き換え | しゃがみ操作中に深いしゃがみを要求する（`true`）。操作なしでは自動しゃがみにならない |
 | `player:footstep` | 通知 | `run`・`side`。自分のアバターが足を着いたとき（着地を含む） |
 | `input:move` | 書き換え | `{ forward, right }`。アプリが毎フレーム求める移動の入力。gamepad・vr プラグインがスティックの量を足す |
 | `look:rotate` | 通知 | `{ dx, dy }`（ラジアン）。視点を回す量。正の値で右・下を向く。アプリが受けてカメラを回す |

@@ -12,3 +12,8 @@ export function chaseLanes(obstacle){return obstacle.x===0?[-2.1,2.1]:[-Math.sig
 
 // Short full-width underpasses alternate with the existing dodge lanes.
 export function chaseLowPass(number){return number===31?{z:-.35,clearance:1.15,depth:.38}:number===33?{z:-1.55,clearance:1.15,depth:.38}:null;}
+
+// Touching the front face does not mean the player has entered the barrier.
+export function lowPassOverlap(box,at,radius=.25){
+ return at.x+radius>box.minX+1e-5&&at.x-radius<box.maxX-1e-5&&at.z+radius>box.minZ+1e-5&&at.z-radius<box.maxZ-1e-5;
+}

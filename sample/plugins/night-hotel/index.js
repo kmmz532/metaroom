@@ -13,6 +13,7 @@ import { lighterModel, lockpickModel, keyModel, disposeItem, lockFrame, placeHan
 import { createHotelLights } from './render.js';
 import { updateCutaway } from './cutaway.js';
 import { closetPeekPose } from './closet-view.js';
+import { lowPassOverlap } from './chase-layout.js';
 import { assistProgress, chaseCrouchHint } from './interaction-assist.js';
 import { keyLabel } from '../../../src/input/key-bindings.js';
 import { createHotelAnimation, ease } from './animation.js';
@@ -309,7 +310,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         },
         supports: () => activeRooms().flatMap(room => room.supports),
         colliders: () => {
-          const crouched=player.movement.state.crouchBlend>.75||player.movement.state.proneBlend>.90;
+          const crouched=!player.movement.jump.active&&(player.movement.state.deepCrouchBlend>.75||player.movement.state.proneBlend>.90);
           const key = `${builtSeed}:${snapshot?.start}:${snapshot?.room}:${snapshot?.d}:${localCloset?.index ?? -1}:${localRoom?.number}:${localHidden}:${hideMotion?.kind ?? 0}:${crouched}`;
           if (collisionKey === key) return collisionBoxes;
           const boxes = [];
@@ -840,6 +841,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
 
       hooks.filter('player:speed', speed=>inHotel()&&snapshot?.phase==='chase'?Math.max(3.7,speed):speed);
       hooks.filter('player:crouch-speed', speed=>inHotel()&&snapshot?.phase==='chase'?Math.max(2.35,speed):speed);
+      const lowBarriers=()=>inHotel()?activeRooms().flatMap(r=>r.colliders.filter(c=>c.crouchPass)):[];
+      const underLowBarrier=()=>lowBarriers().some(c=>lowPassOverlap(c,actor.position));
+      hooks.filter('player:low-clearance', required=>required||underLowBarrier());
+      hooks.filter('player:crouch-depth', deep=>deep||lowBarriers().some(c=>lowPassOverlap(c,actor.position,1.35)));
       const frozen = () => Boolean(travel || pending || (inHotel() && (localHidden || hideMotion || (snapshot.phase === 'failed'||snapshot.phase==='chase-intro'&&snapshot.time<2.5))));
       hooks.filter('input:move', (move) => {
         if (frozen()) return { forward: 0, right: 0 };
@@ -871,7 +876,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           right: (-dx * Math.cos(angle) + dz * Math.sin(angle)) * sign / length };
       });
       hooks.guard('player:stand-from-prone', () => !inHotel() || !activeRooms().some((r) =>
-        underBed(r.bedCollider, actor.position, actor.rotation.y, player.avatar.height, 1) || insideDesk(r, actor.position) || r.desks.some(d=>underBed(d.bounds,actor.position,actor.rotation.y,player.avatar.height,1))));
+        underBed(r.bedCollider, actor.position, actor.rotation.y, player.avatar.height, 1) || insideDesk(r, actor.position) || r.desks.some(d=>underBed(d.bounds,actor.position,actor.rotation.y,player.avatar.height,1)) || r.colliders.some(c=>c.crouchPass&&underBed(c,actor.position,actor.rotation.y,player.avatar.height,1))));
       hooks.guard('player:stand', () => !inHotel() || !player.sitState.seat?.floor || !activeRooms().some(r => insideDesk(r, actor.position)));
       context.register('movement', 'hotel-travel', {
         active: () => Boolean(travel),
@@ -1150,7 +1155,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (searchId !== searchRoom) { searchRoom = searchId; searchClock = 0; }
         if (!s.key && room.plan.keyPlace && number === s.room && !context.app.modal.isOpen() && !localHidden && !bedCovered && !['failed','complete','opening'].includes(s.phase)) searchClock += dt;
         let text = t(`hotel.${message}`);
-        const needsCrouch=message==='chaseRun'&&room.lowPass&&actor.position.z>room.centre.z+room.lowPass.z-.5;
+        const needsCrouch=message==='chaseRun'&&room.lowPass&&actor.position.z>room.centre.z+room.lowPass.z-room.lowPass.depth/2-.3;
         touchUi.guide(needsCrouch?'crouch':null);
         if(needsCrouch)text=chaseCrouchHint(t,{touch:document.body.classList.contains('touch-ui'),key:keyLabel(player.bindings.sneak||'KeyC')});
         else if((message==='chaseRun'||message==='next')&&room.decoy)text=t('hotel.chooseDoor',{number:doorNumber(number)});

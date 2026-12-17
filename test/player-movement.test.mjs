@@ -5,7 +5,7 @@ import { createMovement } from '../src/player/movement.js';
 import { createSitState, createSitting } from '../src/player/sitting.js';
 import { createHooks } from '../src/plugins.js';
 
-function setup({ colliders = [], canStandFromProne } = {}) {
+function setup({ colliders = [], canStandFromProne, sneakHeld = () => false, hooks = createHooks() } = {}) {
   const player = new THREE.Group();
   let asked = 0;
   const movement = createMovement({
@@ -22,7 +22,7 @@ function setup({ colliders = [], canStandFromProne } = {}) {
     },
     avatarHeight: () => 1.6,
     view: { firstPerson: () => false, secondPerson: () => false, yaw: () => 0 },
-    input: { sprintHeld: () => false, setSprintHeld() {}, sneakHeld: () => false, showCrouch() {}, showProne() {} },
+    input: { sprintHeld: () => false, setSprintHeld() {}, sneakHeld, showCrouch() {}, showProne() {} },
     sitting: { state: { active: false, phase: 'none' }, standUp() {} },
     canChangePosture: () => true,
     canLieDown: () => true,
@@ -31,7 +31,7 @@ function setup({ colliders = [], canStandFromProne } = {}) {
     playFootstep() {},
     showToast() {},
     t: (key) => key,
-    hooks: createHooks(),
+    hooks,
     controllers: { values: () => [] }
   });
   return { player, movement, asked: () => asked };
@@ -109,4 +109,16 @@ test('腰を下ろす途中で立つと、その高さから立ち上がる', ()
   for (let i = 0; i < 200; i++) sitting.update(0.02, false);
   assert.equal(state.active, false);
   assert.equal(actor.position.y, 0);
+});
+
+test('low clearance retains crouch after key release, blocks jumps, and releases outside',()=>{
+ const hooks=createHooks();let under=false,near=true,pressed=false;
+ hooks.filter('player:low-clearance',v=>v||under);
+ hooks.filter('player:crouch-depth',v=>v||near);
+ const {movement}=setup({hooks,sneakHeld:()=>pressed});
+ movement.updateCrouchJump(1);assert.equal(movement.state.crouchBlend,0);
+ pressed=true;movement.updateCrouchJump(1);assert.ok(movement.state.deepCrouchBlend>.95);
+ under=true;pressed=false;movement.updateCrouchJump(1);assert.ok(movement.state.deepCrouchBlend>.95);
+ movement.startJump();assert.equal(movement.jump.active,false);
+ under=false;near=false;movement.updateCrouchJump(1);assert.ok(movement.state.crouchBlend<.01&&movement.state.deepCrouchBlend<.01);
 });

@@ -3,6 +3,7 @@ import { doorNumber, roomId, sideSlots } from './game.js';
 import { batchRoom } from './render.js';
 import { architecturalBox, buildWall, buildDoorLintel, boundaryWallZ, WALL_THICKNESS, floorSurface, planRugs, buildRug } from './walls.js';
 import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
+import { CLOSET_LOUVERS } from './closet-view.js';
 import { chaseLayout,chaseLanes,chaseLowPass } from './chase-layout.js';
 import { lockpickModel, lighterModel } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
@@ -800,7 +801,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     for (const y of [0.22, 1.34]) box(hinge, palette.trim, 0.095, y, -side * 0.295, 0.025, 0.035, 0.41);
     box(hinge, palette.wood, 0, 2.04, -side * 0.295, 0.10, 0.25, 0.59);
     for (const edge of [0.025, 0.56]) box(hinge, palette.wood, 0, 1.72, -side * edge, 0.10, 0.46, 0.05);
-    for (let i = 0; i < 5; i++) box(hinge, palette.trim, 0.01, 1.55 + i * 0.075, -side * 0.295, 0.10, 0.035, 0.52);
+    for (let i = 0; i < CLOSET_LOUVERS.count; i++) box(hinge, palette.trim, 0.01, CLOSET_LOUVERS.first + i * CLOSET_LOUVERS.step, -side * 0.295, 0.10, CLOSET_LOUVERS.thickness, 0.52);
     const handle = box(hinge, palette.gold, 0.10, 1.04, -side * 0.44, 0.10, 0.10, 0.035);
     hinge.rotation.y = 0;
     hinge.userData.moving = true;

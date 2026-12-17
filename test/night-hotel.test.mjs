@@ -463,7 +463,7 @@ test('legacy 30-room records remain valid but do not compete with 50-room result
  assert.equal(validResult(old),true);assert.equal(current.end,50);assert.equal(bestResult([old,current],old).id,'old');
 });
 
-import {chaseLayout,chaseLanes,chaseLowPass} from '../sample/plugins/night-hotel/chase-layout.js';
+import {chaseLayout,chaseLanes,chaseLowPass,lowPassOverlap} from '../sample/plugins/night-hotel/chase-layout.js';
 test('chase layouts have varied, unobstructed side lanes',()=>{
  const layouts=Array.from({length:5},(_,i)=>chaseLayout(30+i));
  assert.equal(new Set(layouts.map(JSON.stringify)).size,5);
@@ -529,15 +529,20 @@ test('chase low barriers are limited to two rooms, separated from solid obstacle
  for(const n of [31,33]){const b=chaseLowPass(n);for(const o of chaseLayout(n))assert.ok(Math.abs(b.z-o.z)>(b.depth+o.d)/2);}
 });
 
-import {closetPeekPose} from '../sample/plugins/night-hotel/closet-view.js';
+import {closetPeekPose,CLOSET_PEEK,CLOSET_LOUVERS} from '../sample/plugins/night-hotel/closet-view.js';
 test('closet view stays within the cabinet and faces the louvers on both sides',()=>{
  for(const yaw of [-Math.PI/2,Math.PI/2]){
   const closet={position:{x:40,z:-12},yaw};
   for(const heading of [yaw,yaw+2,yaw-2]){
    const p=closetPeekPose(closet,heading,1.2);
-   assert.ok(Math.abs(p.x-40)<=.101&&Math.abs(p.z+12)<=.101);
-   assert.equal(p.y,1.7);assert.equal(p.pitch,.24);
-   assert.ok(p.dx*Math.sin(yaw)+p.dz*Math.cos(yaw)>.7);
+   assert.ok(Math.abs(p.x-40)<=.26&&Math.abs(p.z+12)<=.26);
+   assert.equal(p.y,CLOSET_PEEK.y);assert.equal(p.pitch,CLOSET_PEEK.pitch);
+   const forward=p.dx*Math.sin(yaw)+p.dz*Math.cos(yaw);
+   assert.ok(forward>.9);
+   for(const face of [.41,.51]){
+    const at=p.y+p.dy*(face-CLOSET_PEEK.forward)/forward;
+    for(let i=0;i<CLOSET_LOUVERS.count;i++)assert.ok(Math.abs(at-(CLOSET_LOUVERS.first+i*CLOSET_LOUVERS.step))>CLOSET_LOUVERS.thickness/2);
+   }
   }
  }
 });
@@ -555,4 +560,12 @@ test('chase hint follows assigned key or touch mode',()=>{
  const translate=(id,{key})=>id+':'+key;
  assert.equal(chaseCrouchHint(translate,{touch:false,key:'Ctrl'}),'hotel.chaseCrouchKey:Ctrl');
  assert.equal(chaseCrouchHint(translate,{touch:true,key:'C'}),'hotel.chaseCrouchTouch:C');
+});
+
+test('low barrier auto crouch starts only after entering the collision footprint',()=>{
+ const box={minX:-3,maxX:3,minZ:-.2,maxZ:.2};
+ assert.equal(lowPassOverlap(box,{x:0,z:.45}),false);
+ assert.equal(lowPassOverlap(box,{x:0,z:.44}),true);
+ assert.equal(lowPassOverlap(box,{x:0,z:-.44}),true);
+ assert.equal(lowPassOverlap(box,{x:0,z:-.46}),false);
 });
