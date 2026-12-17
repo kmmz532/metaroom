@@ -1080,6 +1080,13 @@ body.radial-open #top-bar-handle {
     left: calc(50% - 46px);
   }
 }
+/* 幅も高さも小さい横の画面では、案内を右下のボタン列の上に置く */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 720px) {
+  .touch-ui #action-buttons {
+    top: auto;
+    bottom: max(76px, calc(env(safe-area-inset-bottom) + 70px));
+  }
+}
 #action-buttons #btn-sit-sub {
   font-size: 13px;
   opacity: 0.85;
