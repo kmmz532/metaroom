@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { clearLine, findPath, freeSpotNear, isFree } from '../sample/plugins/ai-companion/path.js';
+import { cleanReply, readOrder } from '../sample/plugins/ai-companion/orders.js';
+import en from '../sample/plugins/ai-companion/lang/en_us.json' with { type: 'json' };
+import ja from '../sample/plugins/ai-companion/lang/ja_jp.json' with { type: 'json' };
+
+const bounds = { minX: -5, maxX: 5, minZ: -5, maxZ: 5 };
+test('paths go around obstacles and keep clearance on every segment', () => {
+  const boxes = [{ minX: -0.2, maxX: 0.2, minZ: -5, maxZ: 3 }];
+  const goal = { x: 3, z: -3 };
+  const path = findPath({ x: -3, z: -3 }, goal, { boxes, bounds, done: (p) => Math.hypot(p.x - goal.x, p.z - goal.z) < 0.3 });
+  assert.ok(path.length > 2);
+  for (let i = 1; i < path.length; i++) assert.ok(clearLine(path[i - 1], path[i], boxes, 0.2));
+  assert.ok(path.some((p) => p.z > 3));
+});
+test('an enclosed goal has no path', () => {
+  const boxes = [{ minX: -0.2, maxX: 0.2, minZ: -6, maxZ: 6 }];
+  assert.equal(findPath({ x: -3, z: 0 }, { x: 3, z: 0 }, { boxes, bounds, done: (p) => p.x > 2.8 }), null);
+});
+test('a spot beside the player is free and on the same side of a wall', () => {
+  const boxes = [{ minX: -5, maxX: 5, minZ: -0.6, maxZ: -0.4 }];
+  const spot = freeSpotNear({ x: 0, z: 0 }, 0, { boxes, bounds });
+  assert.ok(isFree(spot, boxes, 0.22) && spot.z > -0.4);
+});
+test('orders are read from chat, and questions are left to conversation', () => {
+  for (const [text, order] of [
+    ['ついてきて', 'follow'], ['こっち来て', 'follow'], ['ちょっと待って！', 'wait'], ['鍵を探して', 'search'],
+    ['隠れて', 'hide'], ['ドア開けて', 'open'], ['follow me', 'follow'], ['please hide', 'hide'], ['open the door', 'open']
+  ]) assert.equal(readOrder(text), order, text);
+  for (const text of ['鍵ってどこにあると思う？', 'こわいね', '隠れなくていいよ', '怪物が来てる', 'where should we hide', 'ありがとう'])
+    assert.equal(readOrder(text), null, text);
+});
+test('replies are limited to two short sentences without markup', () => {
+  assert.equal(cleanReply('<think>考え中</think>うん、行こう。**大丈夫**だよ。三つ目。'), 'うん、行こう。 大丈夫 だよ。');
+  assert.ok(cleanReply('あ'.repeat(500)).length <= 90);
+  assert.equal(cleanReply('<think>途中'), '');
+});
+test('both languages define the same texts', () => {
+  assert.deepEqual(Object.keys(ja), Object.keys(en));
+});

@@ -53,3 +53,10 @@ test('precache revision is deterministic and includes asset names and public con
   assert.notEqual(revision(a),revision(c));
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('opt-in AI files are not precached for everyone',()=>{
+ const plugin=samplePwaWorker('sample/sw.js','sample/public');let result;
+ const item={type:'asset',source:'x'};
+ plugin.generateBundle.call({emitFile:v=>result=v},{},{'index.html':item,'assets/ort-wasm-simd-threaded.asyncify-abc.wasm':item,'assets/brain-worker-abc.js':item});
+ assert.ok(result.source.includes('index.html'));assert.doesNotMatch(result.source,/ort-wasm|brain-worker-/);
+});

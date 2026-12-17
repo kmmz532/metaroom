@@ -10,6 +10,7 @@ import ja_jp from './lang/ja_jp.json';
 import { AVATAR_FILE_ACCEPT } from 'metaroom/avatar/avatar-loader.js';
 import { loadPref, savePref } from 'metaroom/prefs.js';
 import { bindFileDrop, bindFileInputs } from 'metaroom/ui/file-drop.js';
+import aiCompanion, { lang as aiCompanionLang } from './plugins/ai-companion/index.js';
 import avatarCustomize, { lang as avatarCustomizeLang } from 'metaroom/plugins/avatar-customize';
 import chat, { lang as chatLang } from 'metaroom/plugins/chat';
 import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
@@ -44,6 +45,7 @@ const app = createMetaroom({
     avatarCustomizeLang,
     multiplayerLang,
     worldLinkLang,
+    aiCompanionLang,
     hotelLang
   ],
   background: 0x1f2937,
@@ -263,6 +265,8 @@ host.use(
   })
 );
 const mp = host.plugins.get('multiplayer');
+// AIの仲間。設定画面で有効にするまで、姿・メニュー・会話モデルは用意しない
+host.use(aiCompanion({ avatars }));
 host.use(nightHotel({ roomGroup }));
 host.use(surprised({ player: me }));
 const roomDialog = {

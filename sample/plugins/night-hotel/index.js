@@ -23,6 +23,7 @@ import { assistProgress, chaseCrouchHint, clearApproach, resolvedApproach, direc
 import { stopEmote } from '../../../src/avatar/pose.js';
 import { keyLabel } from '../../../src/input/key-bindings.js';
 import { createHotelAnimation, ease } from './animation.js';
+import { createCompanionGame } from './companion-game.js';
 import { cleanReachMotion, UNLOCK_CONTACT, unlockTwist, reachTime } from './interaction-motion.js';
 import { HOTEL_ENTRANCE } from '../../doorway.js';
 import './style.css';
@@ -41,6 +42,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
   return {
     id: TOPIC,
     requires: ['portal', 'audio', 'multiplayer'],
+    optional: ['ai-companion'],
     setup(context) {
       const { scene, player, hooks, t, camera } = context;
       const portal = context.plugin('portal');
@@ -935,7 +937,25 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(handle&&gesture(handle,lock?'unlock':'reach',()=>{if(lock)playAt(usePick?'lockpick':'unlock',targetFor(room,kind,index),.9);sendAct();},useKey?'K':usePick?'P':''))return;
         sendAct();
       }
-      hooks.on('multiplayer:remotes', (list) => { remotes = list; });
+      // The AI companion is a party member whose body is listed like a remote player.
+      const companion = context.plugin('ai-companion', { optional: true });
+      hooks.on('multiplayer:remotes', (list) => {
+        const body = companion?.actor();
+        remotes = body ? [...list, body] : list;
+      });
+      if (companion) context.register('ai-game', TOPIC, createCompanionGame({
+        area: HOTEL_AREA,
+        // Solo play only: other peers cannot see the companion.
+        session: () => inHotel() && authority() && !mp.isConnected() && run ? {
+          state: run.state, rooms: activeRooms(), room: localRoom, player: actor.position, playerBusy: Boolean(travel), playerId: self()
+        } : null,
+        paused: () => context.app.modal.isOpen(),
+        join: (id) => { if (!run.join(id)) return false; publish(); return true; },
+        leave: (id) => { if (run?.state.party.some(([member]) => member === id)) { run.remove(id); publish(); } },
+        act: (id, kind, index, room) => hostAct(id, { kind, index, room, seed: run.state.seed, attempt: run.state.attempt }),
+        boxes: interactionBoxes,
+        reachable: pickupReachable
+      }));
       hooks.on('multiplayer:event', (name, data, { id }) => {
         if (!name.startsWith(`${TOPIC}:`)) return;
         const kind = name.slice(TOPIC.length + 1);
@@ -969,7 +989,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       hooks.on('multiplayer:leave', () => {
         if (localRoom && !authority()) returnLobby();
         // The P2P room was closed. Never keep an orphaned cooperative run.
-        if (run?.state.party.some(([id]) => id !== 'local')) {
+        if (run?.state.party.some(([id]) => id !== 'local' && id !== companion?.id)) {
           run = null;
           requested = false;
           snapshot = null;

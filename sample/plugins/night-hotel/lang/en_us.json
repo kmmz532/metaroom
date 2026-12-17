@@ -138,5 +138,14 @@
   "hotel.terminal.hostOnly": "Only the host can resume.",
   "hotel.releaseLever": "Release lever",
   "hotel.leverLocked": "Operate the release lever.",
-  "hotel.leverObjective": "Find the release lever."
+  "hotel.leverObjective": "Find the release lever.",
+  "hotel.ai.room": "You are in room {number} of {count} in the hotel.",
+  "hotel.ai.safe": "It is safe now.",
+  "hotel.ai.uneasy": "Something seems to be approaching.",
+  "hotel.ai.danger": "A monster is close. It is dangerous.",
+  "hotel.ai.failed": "A monster attacked and the run failed.",
+  "hotel.ai.needsKey": "The next door needs a key, and the key has not been found.",
+  "hotel.ai.hasKey": "The key has been found, so the next door can be opened.",
+  "hotel.ai.dark": "The lights are broken and the room is dark.",
+  "hotel.ai.lever": "The next door stays locked until the lever is pulled."
 }

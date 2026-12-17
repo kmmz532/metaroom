@@ -138,5 +138,14 @@
   "hotel.terminal.hostOnly": "ホストのみ再開できる。",
   "hotel.releaseLever": "解錠レバー",
   "hotel.leverLocked": "解錠レバーを操作しよう。",
-  "hotel.leverObjective": "解錠レバーを探そう。"
+  "hotel.leverObjective": "解錠レバーを探そう。",
+  "hotel.ai.room": "全{count}室のホテルの{number}号室にいる。",
+  "hotel.ai.safe": "今は安全。",
+  "hotel.ai.uneasy": "何かが近づく気配がする。",
+  "hotel.ai.danger": "怪異が近くにいて危険。",
+  "hotel.ai.failed": "怪異に襲われて失敗した。",
+  "hotel.ai.needsKey": "次の扉を開けるには鍵が必要で、鍵はまだ見つかっていない。",
+  "hotel.ai.hasKey": "鍵は見つかっていて、次の扉を開けられる。",
+  "hotel.ai.dark": "部屋の明かりが壊れて暗い。",
+  "hotel.ai.lever": "レバーを動かすまで、次の扉は開かない。"
 }

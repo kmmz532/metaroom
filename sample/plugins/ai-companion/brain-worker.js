@@ -1,0 +1,42 @@
+// 会話モデルを Transformers.js で動かす Worker。モデルはブラウザーが Hugging Face から取得し、Cache API に保存する
+import { pipeline } from '@huggingface/transformers';
+
+const MODEL = 'LiquidAI/LFM2.5-1.2B-JP-202606-ONNX';
+const REVISION = '01b5a0a33d22253d5ee52b367d2375eeb113b7cd';
+
+async function load() {
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) throw new Error('WebGPU adapter is unavailable');
+  // 16ビット浮動小数点に対応しない GPU では、少し大きい q4 を使う
+  const dtype = adapter.features.has('shader-f16') ? 'q4f16' : 'q4';
+  const generate = await pipeline('text-generation', MODEL, { revision: REVISION, device: 'webgpu', dtype });
+  // 実際に生成できることを確かめ、シェーダーの準備も済ませる
+  await generate([{ role: 'user', content: 'こんにちは' }], { max_new_tokens: 1 });
+  return generate;
+}
+const loading = load();
+loading.then(
+  () => postMessage({ type: 'ready' }),
+  (error) => postMessage({ type: 'error', message: String(error?.message || error) })
+);
+
+let queue = Promise.resolve();
+onmessage = ({ data: { id, messages } }) => {
+  queue = queue.then(async () => {
+    let text = '';
+    try {
+      const generate = await loading;
+      const [output] = await generate(messages, {
+        max_new_tokens: 64,
+        do_sample: true,
+        temperature: 0.5,
+        top_k: 50,
+        repetition_penalty: 1.05
+      });
+      text = output.generated_text.at(-1).content;
+    } catch (error) {
+      console.error('AI companion reply failed', error);
+    }
+    postMessage({ type: 'reply', id, text });
+  });
+};
