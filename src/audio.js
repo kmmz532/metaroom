@@ -89,12 +89,13 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
   function play(name, { gain, delay = 0, pan = 0, rate = 1 }) {
     if (!context || volume <= 0) return;
     const when = context.currentTime + delay;
+    const expires = performance.now() + (delay + .25) * 1000;
     const pending=resumePending;
     void buffers.get(name)?.then(async (buffer) => {
       if(!buffer)return;
       if(context.state!=='running'&&pending)await pending;
       // Do not replay a backlog of footsteps after a delayed unlock.
-      if(context.state!=='running'||context.currentTime-when>.25||volume<=0)return;
+      if(context.state!=='running'||performance.now()>expires||volume<=0)return;
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.playbackRate.value = rate;
