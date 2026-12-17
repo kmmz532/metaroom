@@ -46,6 +46,35 @@ export function buildWallShell(parent,palette,wall,{x,z,length,height,y,thicknes
  return core;
 }
 export const WALL_HEIGHT=2.8;
+export const WALL_THICKNESS=.12;
+// Each room owns the half of a shared boundary on its own side. The finished
+// face must face the room, not be buried in the neighboring room's wall core.
+export function boundaryWallZ(depth,side,thickness=WALL_THICKNESS){
+ return side*(depth/2-thickness/2);
+}
+function wallLayer(parent,material,{x,z,axis,thickness},face,along,y,depth,w,h,d,tile=null){
+ const alongZ=axis==='z',normal=face*(thickness/2+depth);
+ return architecturalBox(parent,material,x+(alongZ?normal:along),y,z+(alongZ?along:normal),
+  alongZ?d:w,h,alongZ?w:d,tile);
+}
+// Both full walls and lintels use the same crown profile and face offset.
+function crown(parent,palette,section,faces,service,minY=0){
+ for(const face of faces){
+  const layer=(material,y,depth,h,d)=>{
+   // A rail below the opening top belongs to the casing, not the lintel.
+   if(y-h/2<minY-1e-6)return;
+   wallLayer(parent,material,section,face,0,y,depth,section.length,h,d);
+  };
+  layer(palette.trim,2.735,.05,.13,.08);
+  layer(palette.molding,2.657,.065,.034,.065);
+  if(!service)layer(palette.molding,2.40,.035,.035,.04);
+ }
+}
+export function buildDoorLintel(parent,palette,wall,{x,z,length,openingHeight,thickness=WALL_THICKNESS,axis='x',faces=[1],service=false}){
+ const section={x,z,length,thickness,axis};
+ buildWallShell(parent,palette,wall,{...section,height:WALL_HEIGHT-openingHeight,y:(WALL_HEIGHT+openingHeight)/2,faces});
+ crown(parent,palette,section,faces,service,openingHeight);
+}
 export function panelSpans(length){
  const margin=Math.min(.08,length*.12);
  const available=length-2*margin;
@@ -57,25 +86,20 @@ export function panelSpans(length){
 // Facing describes which side(s) of the structural wall have finish carpentry.
 // Relief stays inside the former trim envelope; collision geometry is untouched.
 export function buildWall(parent,palette,wall,{x,z,length,thickness=.12,axis='x',faces=[1],service=false}){
- const sideAxis=axis==='z';
- const part=(material,along,y,normal,w,h,d,tile=null)=>architecturalBox(parent,material,
-  x+(sideAxis?normal:along),y,z+(sideAxis?along:normal),sideAxis?d:w,h,sideAxis?w:d,tile);
- buildWallShell(parent,palette,wall,{x,z,length,height:WALL_HEIGHT,y:WALL_HEIGHT/2,thickness,axis,faces});
+ const section={x,z,length,thickness,axis};
+ buildWallShell(parent,palette,wall,{...section,height:WALL_HEIGHT,y:WALL_HEIGHT/2,faces});
+ crown(parent,palette,section,faces,service);
  const spans=service?[]:panelSpans(length);
  for(const face of faces){
-  const s=face,edge=thickness/2;
-  const layer=(material,along,y,depth,w,h,d,tile=null)=>part(material,along,y,s*(edge+depth),w,h,d,tile);
+  const layer=(material,along,y,depth,w,h,d,tile=null)=>wallLayer(parent,material,section,face,along,y,depth,w,h,d,tile);
   // Base board, dado backing, chair rail and stepped cornice.
   layer(palette.wood,0,.47,.025,length,.94,.05,[.60,1.25]);
   layer(palette.trim,0,.075,.057,length,.15,.065);
   layer(palette.molding,0,.16,.064,length,.035,.048);
   layer(palette.trim,0,.925,.060,length,.12,.075);
   layer(palette.molding,0,.992,.073,length,.026,.065);
-  layer(palette.trim,0,2.735,.05,length,.13,.08);
-  layer(palette.molding,0,2.657,.065,length,.034,.065);
   if(!service){
-   // Picture rail, raised field panels, and real stiles/rails.
-   layer(palette.molding,0,2.40,.035,length,.035,.04);
+   // Raised field panels and real stiles/rails.
    for(const {centre,width} of spans){
     layer(palette.trim,centre,.52,.05,width,.63,.025);
     layer(palette.wood,centre,.52,.073,width-.10,.53,.035,[.68,.80]);

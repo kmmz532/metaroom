@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {architecturalBox,buildWall,buildWallShell,floorSurface,FLOOR_TILE,WALL_TILE,panelSpans} from '../sample/plugins/night-hotel/walls.js';
+import {architecturalBox,buildWall,buildWallShell,floorSurface,FLOOR_TILE,WALL_TILE,panelSpans,buildDoorLintel,boundaryWallZ,WALL_THICKNESS} from '../sample/plugins/night-hotel/walls.js';
 import {batchRoom} from '../sample/plugins/night-hotel/render.js';
 test('wallpaper UV scale is constant across widths and adjacent wall segments',()=>{
  const parent=new THREE.Group(),material=new THREE.MeshBasicMaterial();
@@ -54,5 +54,36 @@ test('wallpaper covers only specified broad faces, including rotated lintels',()
    const u=Array.from({length:uv.count},(_,i)=>uv.getX(i));
    assert.ok(Math.abs(Math.max(...u)-Math.min(...u)-2/WALL_TILE[0])<1e-5);
   }
+ }
+});
+
+test('adjacent rooms own disjoint wall cores with exposed wallpaper on their own interior',()=>{
+ const wall=new THREE.MeshBasicMaterial(),trim=new THREE.MeshBasicMaterial(),palette={trim};
+ const near=new THREE.Group(),far=new THREE.Group();near.position.z=4;far.position.z=-9.6;
+ // Two rooms of different lengths meeting at world z=0.
+ buildWallShell(near,palette,wall,{x:0,z:boundaryWallZ(8,-1),length:4,height:2.8,y:1.4,thickness:WALL_THICKNESS,faces:[1]});
+ buildWallShell(far,palette,wall,{x:0,z:boundaryWallZ(19.2,1),length:4,height:2.8,y:1.4,thickness:WALL_THICKNESS,faces:[-1]});
+ near.updateMatrixWorld(true);far.updateMatrixWorld(true);
+ const a=new THREE.Box3().setFromObject(near.children[0]),b=new THREE.Box3().setFromObject(far.children[0]);
+ assert.ok(Math.abs(a.min.z-b.max.z)<1e-6);
+ const front=near.children[1].getWorldPosition(new THREE.Vector3()),back=far.children[1].getWorldPosition(new THREE.Vector3());
+ assert.ok(front.z>a.max.z&&back.z<b.min.z);
+});
+test('door lintel has the same wallpaper plane and crown profile as adjoining wall',()=>{
+ const palette=Object.fromEntries(['wood','trim','molding'].map(k=>[k,new THREE.MeshBasicMaterial()]));
+ const wall=new THREE.MeshBasicMaterial();
+ for(const axis of ['x','z'])for(const thickness of [.12,.14]){
+  const side=new THREE.Group(),lintel=new THREE.Group(),faces=[-1,1];
+  const section={x:0,z:0,axis,thickness,faces};
+  buildWall(side,palette,wall,{...section,length:3});
+  buildDoorLintel(lintel,palette,wall,{...section,length:1.48,openingHeight:2.42});
+  const normalAxis=axis==='x'?'z':'x';
+  for(const piece of lintel.children.filter(m=>m.position.y>=2.65)){
+   const match=side.children.find(m=>m.material===piece.material&&Math.abs(m.position.y-piece.position.y)<1e-6&&Math.abs(m.position[normalAxis]-piece.position[normalAxis])<1e-6);
+   assert.ok(match,'crown rail must align at '+piece.position.y);
+  }
+  const a=side.children.filter(m=>m.material===wall).map(m=>m.position[normalAxis]);
+  const b=lintel.children.filter(m=>m.material===wall).map(m=>m.position[normalAxis]);
+  assert.deepEqual(a,b);
  }
 });

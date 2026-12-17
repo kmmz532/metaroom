@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createDoor, orientTextTexture } from '../sample/plugins/night-hotel/hotel.js';
+import { createDoor, orientTextTexture, doorHandleAt } from '../sample/plugins/night-hotel/hotel.js';
 
 test('door text counteracts a mirrored room without changing the hinge', () => {
   const old = globalThis.document;
@@ -45,4 +45,23 @@ test('fitted art keeps the exact collision footprint, top height and shared geom
   let clone;model.traverse(node=>{if(node.isMesh)clone=node;});assert.equal(clone.geometry,geometry);assert.equal(clone.material,bulb);
  }
  assert.equal(mesh.material,material);assert.equal(mesh.position.x,5);
+});
+
+test('both faces of door leaf have matching panels and reachable handles',()=>{
+ const palette=Object.fromEntries(['wood','trim','gold','door','serviceDoor'].map(k=>[k,new THREE.MeshBasicMaterial()]));
+ for(const service of [false,true])for(const mirror of [1,-1]){
+  const parent=new THREE.Group();parent.scale.x=mirror;
+  const door=createDoor(parent,palette,{label:'',service,mirror});
+  assert.equal(door.handles.length,2);assert.equal(door.handle,door.handles[0]);
+  const front=door.pivot.children.filter(n=>n.isMesh&&n.position.z>0);
+  const rear=door.pivot.children.filter(n=>n.isMesh&&n.position.z<0);
+  assert.equal(front.length,rear.length);
+  for(const f of front)assert.ok(rear.some(r=>r.material===f.material&&r.position.x===f.position.x&&r.position.y===f.position.y&&r.position.z===-f.position.z&&JSON.stringify(r.geometry.parameters)===JSON.stringify(f.geometry.parameters)));
+  for(const angle of [0,Math.PI/2]){
+   door.pivot.rotation.y=angle;
+   parent.updateMatrixWorld(true);
+   for(const handle of door.handles)assert.equal(doorHandleAt(door,handle.getWorldPosition(new THREE.Vector3())),handle);
+  }
+  assert.equal(door.pivot.position.x,-.59);
+ }
 });

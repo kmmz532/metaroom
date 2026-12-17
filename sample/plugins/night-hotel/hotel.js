@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots } from './game.js';
 import { batchRoom } from './render.js';
-import { architecturalBox, buildWall, buildWallShell, floorSurface } from './walls.js';
+import { architecturalBox, buildWall, buildDoorLintel, boundaryWallZ, WALL_THICKNESS, floorSurface } from './walls.js';
 import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
 import { chaseLayout,chaseLanes } from './chase-layout.js';
 import { lockpickModel, lighterModel } from './items.js';
@@ -205,27 +205,50 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirro
   const frame = new THREE.Group();
   frame.position.set(x, 0, z);
   parent.add(frame);
+  // Full-depth jamb and matching casings on both sides. The clear opening
+  // and hinge remain unchanged; casing overlaps the wallpaper reveal.
   for (const side of [-1, 1]) {
-    box(frame, palette.trim, side * 0.67, 1.17, 0, 0.17, 2.34, 0.25);
-    box(frame, palette.gold, side * 0.59, 1.15, 0.13, 0.025, 2.28, 0.03);
+    box(frame, palette.trim, side * 0.67, 1.17, 0, 0.17, 2.34, 0.34);
+    for(const face of [-1,1]){
+      box(frame,palette.wood,side*.735,1.20,face*.18,.17,2.40,.04);
+      box(frame,palette.gold,side*.625,1.15,face*.175,.018,2.28,.018);
+    }
   }
-  box(frame, palette.trim, 0, 2.34, 0, 1.48, 0.18, 0.25);
+  box(frame, palette.trim, 0, 2.34, 0, 1.48, 0.18, 0.34);
+  for(const face of [-1,1]){
+    box(frame,palette.wood,0,2.39,face*.18,1.64,.15,.04);
+    box(frame,palette.gold,0,2.455,face*.205,1.64,.018,.018);
+  }
   const pivot = new THREE.Group();
   pivot.position.x = -0.59;
   pivot.userData.moving = true;
   frame.add(pivot);
   box(pivot, (service?palette.serviceDoor:palette.door)??palette.wood, 0.59, 1.13, 0, 1.18, 2.26, 0.12);
-  if(!service)for (const y of [0.52, 1.35, 1.86]) {
-    box(pivot, palette.trim, 0.59, y, 0.075, 0.9, y === 1.35 ? 0.58 : 0.46, 0.035);
-    box(pivot, palette.door??palette.wood, 0.59, y, 0.1, 0.79, y === 1.35 ? 0.47 : 0.35, 0.025);
+  const handles=[];
+  for(const face of [1,-1]){
+    if(!service)for (const y of [0.52, 1.35, 1.86]) {
+      box(pivot, palette.trim, 0.59, y, face*.075, 0.9, y === 1.35 ? 0.58 : 0.46, 0.035);
+      box(pivot, palette.door??palette.wood, 0.59, y, face*.1, 0.79, y === 1.35 ? 0.47 : 0.35, 0.025);
+    }
+    box(pivot, palette.gold, 1.03, 1.05, face*.10, 0.085, 0.23, 0.04);
+    const handle = new THREE.Group();handle.position.set(1.03,1.05,face*.15);pivot.add(handle);
+    const escutcheon=new THREE.Mesh(new THREE.CylinderGeometry(.053,.053,.035,16),palette.gold);escutcheon.rotation.x=Math.PI/2;handle.add(escutcheon);
+    const stem=new THREE.Mesh(new THREE.CylinderGeometry(.027,.027,.095,12),palette.gold);stem.rotation.x=Math.PI/2;stem.position.z=face*.05;handle.add(stem);
+    const lever=new THREE.Mesh(new THREE.CapsuleGeometry(.025,.12,4,12),palette.gold);lever.rotation.z=Math.PI/2;lever.position.set(-.065,0,face*.095);handle.add(lever);
+    if (label) plaque(pivot, label, 0.59, 1.86, face*.13, 0.52, mirror);
+    handles.push(handle);
   }
-  box(pivot, palette.gold, 1.03, 1.05, 0.10, 0.085, 0.23, 0.04);
-  const handle = new THREE.Group();handle.position.set(1.03,1.05,.15);pivot.add(handle);
-  const escutcheon=new THREE.Mesh(new THREE.CylinderGeometry(.053,.053,.035,16),palette.gold);escutcheon.rotation.x=Math.PI/2;handle.add(escutcheon);
-  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.027,.027,.095,12),palette.gold);stem.rotation.x=Math.PI/2;stem.position.z=.05;handle.add(stem);
-  const lever=new THREE.Mesh(new THREE.CapsuleGeometry(.025,.12,4,12),palette.gold);lever.rotation.z=Math.PI/2;lever.position.set(-.065,0,.095);handle.add(lever);
-  if (label) plaque(pivot, label, 0.59, 1.86, 0.13, 0.52, mirror);
-  return { frame, pivot, handle };
+  return { frame, pivot, handle:handles[0], handles };
+}
+
+// Both handles share the moving leaf; use the one facing the actor.
+export function doorHandleAt(door,position){
+ if(!door)return null;
+ const point=new THREE.Vector3();
+ return (door.handles??[door.handle]).filter(Boolean).reduce((best,handle)=>{
+  const distance=handle.getWorldPosition(point).distanceToSquared(position);
+  return !best||distance<best.distance?{handle,distance}:best;
+ },null)?.handle??null;
 }
 
 // A framed frosted-glass lantern: canopy, suspension, cap, panes and posts.
@@ -291,7 +314,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     const sideWall=wallSection(wallX,0,.20,DEPTH);
     sideWalls.set(side,sideWall);
     buildWall(sideWall,palette,wall,{x:wallX,z:0,length:DEPTH,axis:'z',faces:[-side],service:serviceWalls});
-    const backZ = side * (DEPTH / 2 + 0.06);
+    const backZ = boundaryWallZ(DEPTH,side);
     const sideWidth = (WIDTH - DOOR_OPENING.width) / 2;
     for (const s of [-1, 1]) {
       const cx = s * (DOOR_OPENING.width / 2 + sideWidth / 2);
@@ -299,8 +322,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
       buildWall(full,palette,wall,{x:cx,z:backZ,length:sideWidth,faces:[-side],service:serviceWalls});
     }
     const lintel=new THREE.Group();group.add(lintel);
-    buildWallShell(lintel,palette,wall,{x:0,z:backZ,length:DOOR_OPENING.width,height:HEIGHT-DOOR_OPENING.height,y:(HEIGHT+DOOR_OPENING.height)/2,thickness:.12,faces:[-side]});
-    box(lintel,palette.trim,0,2.735,backZ-side*.11,DOOR_OPENING.width,.13,.08);
+    buildDoorLintel(lintel,palette,wall,{x:0,z:backZ,length:DOOR_OPENING.width,openingHeight:DOOR_OPENING.height,thickness:WALL_THICKNESS,faces:[-side],service:serviceWalls});
     cutPart(lintel,0,backZ,DOOR_OPENING.width,.14,HEIGHT,false);
     cutaways.at(-1).bounds.min.y=DOOR_OPENING.height;
   }
@@ -309,8 +331,8 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   rear.frame.rotation.y = Math.PI;
   rear.frame.visible = number === 1;
   const door = createDoor(group, palette, { z: -DEPTH / 2 + 0.03, label: doorNumber(number), mirror: plan.mirror, service: ['storage','chase','finale'].includes(plan.layout) });
-  cutDoor(door,0,-DEPTH/2+.03,1.48,.24);
-  cutDoor(rear,0,DEPTH/2-.03,1.48,.24);
+  cutDoor(door,0,-DEPTH/2+.03,1.64,.42);
+  cutDoor(rear,0,DEPTH/2-.03,1.64,.42);
   const lights = [];
   const moving = [];
   const circuits = [];
@@ -467,11 +489,11 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
         colliders.push(solid(wx, zz, 0.14, span));
       }
       const lintel=new THREE.Group();group.add(lintel);
-      buildWallShell(lintel,palette,wall,{x:wx,z:cz,length:opening,height:HEIGHT-DOOR_OPENING.height,y:(HEIGHT+DOOR_OPENING.height)/2,thickness:.14,axis:'z',faces:[-1,1]});
+      buildDoorLintel(lintel,palette,wall,{x:wx,z:cz,length:opening,openingHeight:DOOR_OPENING.height,thickness:.14,axis:'z',faces:[-1,1]});
       cutPart(lintel,wx,cz,.14,opening,HEIGHT,false);cutaways.at(-1).bounds.min.y=DOOR_OPENING.height;
       const inner = createDoor(group, palette, { x: wx, z: cz, label: '' });
       inner.frame.rotation.y = side * Math.PI / 2;
-      cutDoor(inner,wx,cz,.24,1.48);
+      cutDoor(inner,wx,cz,.42,1.64);
       sideDoors.push({ ...inner, index, side, target: { x: x + wx, z: z + cz }, collider: solid(wx, cz, 0.18, 1.20) });
       if (index < 4) {
         const zz = cz - CORRIDOR.depth / 2;
