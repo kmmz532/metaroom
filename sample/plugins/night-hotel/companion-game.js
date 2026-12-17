@@ -358,6 +358,11 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       return on;
     },
     paused,
+    progress(id){
+      const view=session();if(!view)return null;
+      const s=view.state,room=view.rooms.find(r=>r.number===s.room);
+      return {room:s.room,phase:s.phase,terminal:terminal(s.phase),down:isEliminated(s,id),hidden:Boolean(s.party.find(([member])=>member===id)?.[1]>1),busy:Boolean(doing||gesture),ready:Boolean(room&&(!room.plan.keyPlace||s.key)&&objectiveReady(s)&&finaleReady(s))};
+    },
     calm: () => session()?.state.phase === 'safe',
     update,
     // 画面から消すときに party から外す
