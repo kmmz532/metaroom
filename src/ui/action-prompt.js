@@ -1,5 +1,4 @@
 // 操作の案内。「キーのアイコン・動作・対象」の形でボタンに表示する（スタイルは ui/style.css）
-// icon(): 案内の先頭に置く要素を返す。省略すると右クリックのアイコンを置く
 export function mouseRightIcon(label = '') {
   const icon = document.createElement('span');
   icon.className = 'mouse-right-icon';
@@ -30,12 +29,4 @@ export function renderActionPrompt(element, icon, verb, name = '') {
   element.classList.remove('prompt-enter');
   void element.offsetWidth;
   element.classList.add('prompt-enter');
-}
-
-// 操作（createActions の onChange に渡す値）に合わせて、ボタンの表示と非表示を切り替える関数を返す
-export function createActionPrompt(element, { icon = () => mouseRightIcon() } = {}) {
-  return (action) => {
-    if (action) renderActionPrompt(element, icon(), action.verb, action.name);
-    element.classList.toggle('hidden', !action);
-  };
 }

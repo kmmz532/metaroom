@@ -21,8 +21,7 @@ function setup() {
     areas: { hall: { bounds: { minX: 8, maxX: 12, minZ: -1, maxZ: 1 }, group: hall } },
     currentArea: () => area,
     colliders: [],
-    player: () => new THREE.Group(),
-    wrapAngle: (a) => a
+    player: () => new THREE.Group()
   });
   return { mover, objects, group, home, hall, setArea: (id) => (area = id) };
 }
@@ -63,8 +62,7 @@ test('ホストが確かめた位置は、まだ動かしていない物と重�
     objects: new Map([item('a', 0), item('b', 1)]),
     area: { halfW: 2, halfD: 2 },
     colliders: [],
-    player: () => new THREE.Group(),
-    wrapAngle: (a) => a
+    player: () => new THREE.Group()
   });
   const received = [1, 0, 0, 'home'];
   assert.equal(mover.validate('a', received), false);
@@ -99,7 +97,6 @@ test('1人称で向いていない方の物を持っても、物の向きは変�
     isSeated: () => false,
     ui: { isOpen: () => false },
     showToast() {},
-    wrapAngle: (a) => Math.atan2(Math.sin(a), Math.cos(a)),
     t: (key) => key
   });
   await mover.beginCarry('chair');
@@ -135,7 +132,6 @@ test('canHandle が false の間は、持ち続けるが置けない', async () 
     isSeated: () => false,
     ui: { isOpen: () => false },
     showToast() {},
-    wrapAngle: (a) => Math.atan2(Math.sin(a), Math.cos(a)),
     t: (key) => key
   });
   handle = false;

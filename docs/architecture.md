@@ -131,7 +131,7 @@ const world = {
 
 ## プラグイン
 
-プラグインは `id` と `setup(context)` を持つオブジェクトである。`setup` の中で、context を通して metaroom の機能に処理を登録する。プラグインどうしは直接 import せず、必要なものは context で受け渡す。
+プラグインは `id` と `setup(context)` を持つオブジェクトである。`setup` の中で、context を通して metaroom の機能に処理を登録する。ほかのプラグインの API は `context.plugin(id)` で使用する。必須の場合は `requires`、任意の場合は `optional` に id を書く。ほかのプラグインのモジュールを import してもよい。
 
 ```js
 export default {
@@ -152,7 +152,7 @@ context の主な項目は次のとおり。
 
 | 項目 | 内容 |
 | --- | --- |
-| `on(event, listener)` | `frame`（毎フレーム）、`avatar-change`、`view-change` などの通知を受け取る |
+| `on(event, listener)` | `frame`（毎フレーム）などの通知を受け取る |
 | `scene`・`camera`・`player` | three.js のシーン、カメラ、プレイヤーのオブジェクト |
 | `register('interactable', …)` | 近くで実行できる操作（調べる・座る・持つなど）を登録する |
 | `menu` | アクションメニューに項目を追加する |
@@ -191,7 +191,7 @@ createMetaroom({ container, world, plugins: [objectMove({ objects }), monitor({ 
 | `emote-customize` | エモートの作成とプリセットの登録 |
 | `portal` | エリアの管理と、出入口を通って別のエリアへ移る動き（ドアの開け閉めは利用する側が行う） |
 
-プラグインは metaroom リポジトリの `src/plugins/` に置き、`metaroom/plugins/<名前>` で読み込めるようにする。ほかのプラグインに依存せず単独で使えるものは、利用が増えた時点で別パッケージ（`@metaroom/plugin-<名前>`）に分ける。
+プラグインは metaroom リポジトリの `src/plugins/` に置き、`metaroom/plugins/<名前>` で読み込めるようにする。
 
 冷蔵庫や扇風機など、部室に固有の仕掛けは clubroom-walkthrough 側のプラグインとして残す。
 
@@ -220,12 +220,3 @@ src/plugins/<id>/
 利用する側は、既定の設定を上書きする値を `config/<id>.json` に置く。プラグインに渡す設定は、`config.json` に `config/<id>.json` を重ねたものとする。
 
 言語ファイルは、キーと文字列を対応させた平坦なJSONとする。キーは `<id>.<項目>` の形式にする（例: `chat.send`）。コアの文字列は `metaroom.` で始め、コアの `src/lang/` に置く。表示する言語は `navigator.language` から選択し、該当するファイルがなければ `ja_jp` を使用する。
-
-## 移行の手順
-
-部室がどの段階でも動く状態を保つため、次の順に移す。
-
-1. metaroom・@metaroom/avatar・@metaroom/p2p のリポジトリと、プラグインの登録の仕組みを作る。clubroom-walkthrough に Vite を導入し、`file:` の依存で metaroom を読み込めるようにする。
-2. 部屋や家具に依存しないモジュール（設定の保存・アバターの読み込み・P2P の通信など）を移す。
-3. コアが部屋の形状や仕掛けを直接 import している箇所を、ワールドとプラグインの context 経由に置き換える。
-4. 置き換えが済んだモジュール（プレイヤー・入力・UI・マルチプレイ）と、metaroom プラグインを移す。

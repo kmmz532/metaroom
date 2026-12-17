@@ -19,10 +19,12 @@
 //   canHandle(): 省略可。持ち上げる・置く動作を始められるか（ジャンプ中などで false。持っている物はそのまま持ち続ける）
 //   ui: { isOpen(), open(), close() } ダイアログを開いている間の扱い
 //   syncCarry(id, model, original): 省略可。持ち運び中の見た目を毎フレーム合わせる（回転する羽根など）
-//   showToast(text) / wrapAngle(angle) / t(key)
+//   showToast(text) / t(key)
 //   keyPrefix: 共有状態とロックのキーの接頭辞（既定は object.）
 //   hooks: 省略可。判定のフック object:move（物の id）で、編集と持ち運びを取りやめられる
 import * as THREE from 'three';
+import { isBackdrop } from '../../ui/dialog.js';
+import { wrapAngle } from '../../util.js';
 
 export function createObjectMover({
   objects,
@@ -42,7 +44,6 @@ export function createObjectMover({
   ui,
   syncCarry,
   showToast,
-  wrapAngle,
   t: tr,
   keyPrefix = 'object.',
   hooks
@@ -271,16 +272,10 @@ export function createObjectMover({
       if (finishing) e.preventDefault();
     });
     // ダイアログの外（背景）をクリックしたら閉じる。中で押して外で離したときは閉じない
-    const outside = (e) => {
-      const r = dialog.getBoundingClientRect();
-      return (
-        e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
-      );
-    };
     let pressedOutside = false;
-    dialog.addEventListener('pointerdown', (e) => (pressedOutside = outside(e)));
+    dialog.addEventListener('pointerdown', (e) => (pressedOutside = isBackdrop(dialog, e)));
     dialog.addEventListener('click', (e) => {
-      if (pressedOutside && outside(e) && !finishing) dialog.close();
+      if (pressedOutside && isBackdrop(dialog, e) && !finishing) dialog.close();
       pressedOutside = false;
     });
     button(tr('objectMove.reset'), () => {
@@ -302,7 +297,11 @@ export function createObjectMover({
         }
         finishing = true;
         save.disabled = cancel.disabled = true;
-        if (!apply(id, v) || !(await flush(key))) showToast(tr('objectMove.syncFailed'));
+        const previous = read(id);
+        if (!apply(id, v) || !(await flush(key))) {
+          apply(id, previous);
+          showToast(tr('objectMove.syncFailed'));
+        }
         dialog.close();
       },
       'btn btn-blue'
@@ -319,7 +318,6 @@ export function createObjectMover({
   const CARRY_REACH = 0.95;
   const LIFT_SECONDS = 0.9,
     LOWER_SECONDS = 0.8;
-  const CARRY_LIFT = 0.32;
   let carrying = null;
   let carryPending = false;
   const carriedVisuals = new Map();
@@ -597,7 +595,6 @@ export function createObjectMover({
     edit,
     CARRY_DISTANCE,
     CARRY_REACH,
-    CARRY_LIFT,
     getCarry,
     validateCarry,
     advanceRemoteCarry,

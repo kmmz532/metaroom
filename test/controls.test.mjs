@@ -38,3 +38,11 @@ test('割り当てを入れ替えて保存し、初期値に戻せる', () => {
   controls.resetBindings();
   assert.equal(controls.bindings.menu, 'KeyR');
 });
+
+test('キーを変えても、今は登録されていない操作の割り当てを残す', () => {
+  const { controls, stored } = setup({ vote: 'KeyV' });
+  controls.setBinding('jump', 'KeyJ');
+  assert.deepEqual(stored(), { vote: 'KeyV', jump: 'KeyJ' });
+  controls.resetBindings();
+  assert.deepEqual(stored(), { jump: 'Space' });
+});

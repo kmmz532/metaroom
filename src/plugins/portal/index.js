@@ -20,10 +20,12 @@
 //   player: { group, radius } / view: { firstPerson(), yaw() } 一人称視点では、カメラの向きを保ったまま歩く
 //   posture: 省略可。{ isProne(), isJumping(), isSitting() } 伏せている・跳んでいる・座っている間は使えない
 //   canUse(): 省略可。すべての出入口に共通の条件
-//   advanceGait(dt, speed): 歩く動きを進める / wrapAngle(angle) / speed: 通るときの速さ（既定 1.6 m/s）
+//   advanceGait(dt, speed): 歩く動きを進める / speed: 通るときの速さ（既定 1.6 m/s）
 //   actions: false にすると、操作（interactable）を登録しない
 //
 // フック: 判定 portal:use（出入口の id）、通知 portal:enter（{ id, from, to }）
+import { wrapAngle } from '../../util.js';
+
 const call = (value) => (typeof value === 'function' ? value() : value);
 
 export function createPortals({
@@ -34,7 +36,6 @@ export function createPortals({
   posture = {},
   canUse: canUseAll = () => true,
   advanceGait = () => {},
-  wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a)),
   speed = 1.6,
   hooks
 }) {

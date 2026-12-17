@@ -255,3 +255,26 @@ test('取り消しの処理が失敗しても、残りを取り消す', () => {
   assert.equal(host.registries.of('command').has('run'), false);
   assert.equal(host.plugins.has('a'), false);
 });
+
+test('context.use で登録したプラグインは、親を外すか親の setup が失敗したときに一緒に外す', () => {
+  const host = createPluginHost();
+  const parent = (id, after = () => {}) => ({
+    id,
+    setup(context) {
+      context.use({ id: `${id}-inner`, setup: (inner) => void inner.register('command', `${id}-open`, () => {}) });
+      after();
+    }
+  });
+  host.use(parent('a'));
+  assert.ok(host.plugins.has('a-inner'));
+  host.unload('a');
+  assert.ok(!host.plugins.has('a-inner') && !host.registries.of('command').has('a-open'));
+  assert.throws(() =>
+    host.use(
+      parent('b', () => {
+        throw new Error('setup failed');
+      })
+    )
+  );
+  assert.ok(!host.plugins.has('b-inner') && !host.registries.of('command').has('b-open'));
+});

@@ -10,12 +10,8 @@ export function bindPlayerInput(
   { app, renderer, keyboard, look, view, photo, sitting, movement },
   { touchButtons = {}, viewButton = 'btn-view', photoButton = 'btn-photo' } = {}
 ) {
-  const { t, host, hooks, dialog, controls } = app;
+  const { t, hooks, dialog, controls } = app;
   const { bindings } = controls;
-  function runCommand(id) {
-    const command = host.registries.has('command') ? host.registries.of('command').get(id) : null;
-    (typeof command === 'function' ? command : command?.run)?.();
-  }
 
   // 写真モードのボタン
   if (photoButton) document.getElementById(photoButton)?.addEventListener('click', () => photo.toggle());
@@ -70,7 +66,7 @@ export function bindPlayerInput(
     (e) => {
       if (e.button !== 2 || app.menu.state.open || !isRoomClick(e) || !hooks.check('input:interact-click', e)) return;
       e.preventDefault();
-      runCommand('interact');
+      controls.run('interact');
     },
     true
   );
@@ -87,7 +83,7 @@ export function bindPlayerInput(
   const press = { sit: () => sitting.toggle() };
   for (const [id, elementId] of Object.entries(buttons))
     if (elementId)
-      document.getElementById(elementId)?.addEventListener('click', () => (press[id] ? press[id]() : runCommand(id)));
+      document.getElementById(elementId)?.addEventListener('click', () => (press[id] ? press[id]() : controls.run(id)));
 
   // 今できない操作のボタンを薄く表示する（aria-disabled）。押すと、できない理由を表示する
   const proneButton = document.getElementById('btn-touch-prone');

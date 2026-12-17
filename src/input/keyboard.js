@@ -3,7 +3,7 @@ import { matchesBinding } from './key-bindings.js';
 const ARROW_KEYS = { forward: 'ArrowUp', backward: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
 
 // 押下中のキーと、移動キーの二度押しによる走行を管理する。
-// bindings は createKeyBindings の bindings（操作名 → キーコード）を渡す。
+// bindings は createControls の bindings（操作名 → キーコード）を渡す。
 export function createKeyboardInput({
   bindings,
   target = window,
@@ -64,13 +64,4 @@ export function createKeyboardInput({
       target.removeEventListener('blur', releaseKeys);
     }
   };
-}
-
-// アクション名 → 処理の表を、押されたキーに応じて実行する。
-export function dispatchKeyAction(e, bindings, actions, allow = () => true) {
-  const action = Object.keys(actions).find((name) => matchesBinding(e.code, bindings[name]));
-  if (!action || !allow(action)) return null;
-  e.preventDefault();
-  actions[action]();
-  return action;
 }

@@ -67,3 +67,15 @@ test('同じ対象と文言なら案内を出し直さない', () => {
   actions.update();
   assert.deepEqual(changes, ['on', 'off']);
 });
+
+test('届かない操作は、使えるかを確かめない', () => {
+  const { finder, add } = setup();
+  let checked = 0;
+  const available = () => {
+    checked++;
+    return true;
+  };
+  add('list', { action: () => [act(5, 'far', { available }), act(0.2, 'near', { available })] });
+  assert.equal(finder.find().verb, 'near');
+  assert.equal(checked, 1);
+});

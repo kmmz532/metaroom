@@ -12,7 +12,7 @@
 //   settings: 設定画面に VR の節を加えるか（既定 true。VR に対応していない環境では加えない）/ order: 節の並び順
 import * as THREE from 'three';
 import { createVr, isVrSupported } from '../../xr/vr.js';
-import { runCommand } from '../gamepad/index.js';
+import { runCommand } from '../../input/controls.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 
@@ -55,7 +55,7 @@ export default function vr({
           context.emit('look:rotate', { dx: Math.sign(state.look.x) * snapAngle, dy: 0 });
         snapped = Math.abs(state.look.x) > 0.6;
         for (const [name, id] of Object.entries(bindings)) {
-          if (state.buttons[name] && !previous[name]) runCommand(context, id);
+          if (state.buttons[name] && !previous[name]) runCommand(context.registry('command'), id);
           previous[name] = state.buttons[name];
         }
         const { position, yaw } = follow();

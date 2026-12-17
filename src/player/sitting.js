@@ -111,8 +111,9 @@ export function createSitting({
   function standUp() {
     if (!canStand()) return;
     if (sitState.phase !== 'seated' && sitState.phase !== 'lower') return;
+    // 腰を下ろす途中なら、その高さから立ち上がる
+    sitState.t = sitState.phase === 'lower' ? 1 - sitState.t : 0;
     sitState.phase = 'rise';
-    sitState.t = 0;
   }
   function cancel() {
     sitState.active = false;

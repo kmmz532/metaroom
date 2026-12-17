@@ -17,16 +17,7 @@ const formatJson = (e) => [
 ];
 // アバターの読み込み（metaroom/avatar/avatar-loader.js）が記録する種類の書式
 export const AVATAR_DEBUG_FORMATS = {
-  files: (e) => [
-    `files: ${e.files.length} / images: ${[...new Set(e.images)].join(', ')}`,
-    'mat: ' +
-      Object.entries(e.matFiles)
-        .map(
-          ([k, v]) =>
-            `${k}(${v.tex || '?'},${v.renderMode || '?'}${v.cull != null ? ',cull' + v.cull : ''}${v.cutoff != null ? ',cut' + v.cutoff : ''})`
-        )
-        .join(', ')
-  ],
+  files: (e) => [`files: ${e.files.length} / images: ${[...new Set(e.images)].join(', ')}`],
   material: (e) => [
     `M ${e.mesh} / ${e.material} -> ${e.texture || '-'} [${e.textureSource}] ${e.renderMode}${e.originalTransparent ? ' transparent' : ''}${e.originalMaps.length ? ' maps:' + e.originalMaps.map((m) => m.split('=')[0]).join('+') : ''}`
   ],

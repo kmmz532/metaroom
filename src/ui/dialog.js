@@ -5,6 +5,14 @@
 //   parent: ダイアログを置く要素
 import { createElement as el } from '../util.js';
 
+// ダイアログの外（背景）の上のイベントか
+export function isBackdrop(dialog, e) {
+  const r = dialog.getBoundingClientRect();
+  return (
+    e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+  );
+}
+
 export function createDialog({ t = (key) => key, hooks, parent = document.body } = {}) {
   const dialog = el('dialog', 'game-dialog');
   dialog.setAttribute('aria-labelledby', 'game-dialog-title');
@@ -35,16 +43,10 @@ export function createDialog({ t = (key) => key, hooks, parent = document.body }
   closeButton.addEventListener('click', closeDialog);
   dialog.addEventListener('close', reset);
   // ダイアログの外（背景）をクリックしたら閉じる。中で押して外で離したときは閉じない
-  const outside = (e) => {
-    const r = dialog.getBoundingClientRect();
-    return (
-      e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
-    );
-  };
   let pressedOutside = false;
   let last = null;
   dialog.addEventListener('pointerdown', (e) => {
-    pressedOutside = outside(e);
+    pressedOutside = isBackdrop(dialog, e);
     last = e;
   });
   dialog.addEventListener('pointermove', (e) => {
@@ -53,7 +55,7 @@ export function createDialog({ t = (key) => key, hooks, parent = document.body }
     last = e;
   });
   dialog.addEventListener('click', (e) => {
-    if (pressedOutside && !onDrag && outside(e)) closeDialog();
+    if (pressedOutside && !onDrag && isBackdrop(dialog, e)) closeDialog();
     pressedOutside = false;
   });
   dialog.append(title, content, actions);

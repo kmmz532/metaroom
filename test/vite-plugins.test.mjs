@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { orderPlugins, readPluginInfo } from '../src/vite/plugins.js';
+import { orderPlugins } from '../src/plugin-order.js';
+import { readPluginInfo } from '../src/vite/plugins.js';
 
 test('index.js から id・requires・optional を読む', () => {
   const info = readPluginInfo(`export default function a() {

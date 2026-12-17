@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createKeyboardInput, dispatchKeyAction } from '../src/input/keyboard.js';
+import { createKeyboardInput } from '../src/input/keyboard.js';
 
 function fakeTarget() {
   const handlers = {};
@@ -42,12 +42,4 @@ test('canPress and typing targets are ignored', () => {
   allowed = true;
   target.fire('keydown', { code: 'KeyA', timeStamp: 0, target: { tagName: 'INPUT' } });
   assert.equal(input.keys.KeyA, undefined);
-});
-
-test('dispatchKeyAction runs the bound action', () => {
-  let ran = 0;
-  const e = { code: 'KeyJ', preventDefault() {} };
-  assert.equal(dispatchKeyAction(e, { jump: 'KeyJ' }, { jump: () => ran++ }), 'jump');
-  assert.equal(dispatchKeyAction(e, { jump: 'KeyJ' }, { jump: () => ran++ }, () => false), null);
-  assert.equal(ran, 1);
 });

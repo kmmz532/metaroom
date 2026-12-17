@@ -428,8 +428,11 @@ export function createAvatarExchange({
       }
     }
     if (pool.entries.has(o.hash)) {
-      installAvatar(id, o.hash).catch(() => {
+      installAvatar(id, o.hash).catch((error) => {
+        console.warn('Shared avatar reuse failed', error);
+        if (pending.get(id) !== o.hash) return;
         pending.delete(id);
+        failedAvatars.set(id, o.hash);
       });
       return;
     }

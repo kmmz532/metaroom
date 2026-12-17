@@ -1,11 +1,12 @@
 // 操作（command）とキー割り当て（keybind）をレジストリから集める。
 // keybind の値は { key, label, group? }。同じ ID の command を、そのキーで実行する。
 // command の値は関数か { run }。キー以外（ゲームコントローラー・メニューなど）からも ID で呼ぶ。
-// 割り当ての保存・重複の解消は createKeyBindings と同じ規則で行う
+// 保存した割り当ての重複や使えないキーは、初期キーか空いているキーに置き換える（key-bindings.js の resolveBindings）
 import { bindableKey, KEY_OPTIONS, keyLabel, matchesBinding, resolveBindings } from './key-bindings.js';
 
-export function runCommandIn(registries, id) {
-  const command = registries.of('command').get(id);
+// 操作を ID で実行する。commands は登録先 command（registries.of('command') か context.registry('command')）
+export function runCommand(commands, id) {
+  const command = commands.get(id);
   if (typeof command === 'function') command();
   else command?.run?.();
   return Boolean(command);
@@ -33,7 +34,8 @@ export function createControls({
     Object.assign(bindings, resolved);
   }
   function changed() {
-    saved = { ...bindings };
+    // 今は読み込まれていないプラグインの割り当ても残す
+    saved = { ...saved, ...bindings };
     save(saved);
     onChange(bindings);
   }
@@ -68,6 +70,7 @@ export function createControls({
       return other;
     },
     resetBindings() {
+      saved = {};
       Object.assign(bindings, defaults);
       changed();
     },
@@ -78,14 +81,10 @@ export function createControls({
       );
       if (!id || !allow(id)) return null;
       e.preventDefault?.();
-      runCommandIn(registries, id);
+      runCommand(registries.of('command'), id);
       return id;
     },
-    held: (keys, id) => {
-      const key = bindings[id];
-      return Boolean(keys[key] || keys[`${key}Left`] || keys[`${key}Right`]);
-    },
-    run: (id) => runCommandIn(registries, id),
+    run: (id) => runCommand(registries.of('command'), id),
     bindableKey: (code) => bindableKey(code, options)
   };
 }

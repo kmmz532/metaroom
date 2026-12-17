@@ -15,17 +15,31 @@
 //   reach: 既定の届く距離。関数でもよい（座っている間は短くするなど）
 //   accept(action): 候補にするかを返す（省略可）。座っている間に使えない操作を除くなど
 //   hooks: 省略可。判定のフック action:find が false を返すと操作を選ばない。
-//          書き換えのフック action:select（選んだ操作, 候補の一覧）で、選んだ操作を差し替えられる
+//          書き換えのフック action:select（選んだ操作, 届く操作の一覧）で、選んだ操作を差し替えられる
 export function createActionFinder({ registries, distanceTo, reach = 1, accept = () => true, hooks }) {
   const reachOf = () => (typeof reach === 'function' ? reach() : reach);
-  // 登録された操作を [登録, 操作] の組で返す。使えない操作は除く
+  // 届く操作を [登録, 操作, 距離] の組で返す（stage: first は距離によらない）。
+  // 毎フレーム呼ぶため、使えるかの判定（フックを含む）より先に、距離で絞る
   function candidates() {
     const list = [];
+    const defaultReach = reachOf();
     for (const entry of registries.of('interactable').values()) {
       const result = entry.action?.();
       for (const action of Array.isArray(result) ? result : [result]) {
-        if (!action || action.available?.() === false || !accept(action)) continue;
-        list.push([entry, action]);
+        if (!action) continue;
+        let distance = 0;
+        if (entry.stage !== 'first') {
+          const limit = action.reach ?? defaultReach;
+          distance = distanceTo(action.target);
+          if (entry.stage === 'override') {
+            if (distance > limit) continue;
+          } else {
+            distance -= action.margin ?? 0;
+            if (distance >= limit) continue;
+          }
+        }
+        if (action.available?.() === false || !accept(action)) continue;
+        list.push([entry, action, distance]);
       }
     }
     return list;
@@ -33,25 +47,17 @@ export function createActionFinder({ registries, distanceTo, reach = 1, accept =
   function find() {
     if (hooks && !hooks.check('action:find')) return null;
     const list = candidates();
-    let best = list.find(([entry]) => entry.stage === 'first')?.[1] ?? null;
+    const staged = (stage) => list.find(([entry]) => entry.stage === stage)?.[1];
+    let best = staged('first') ?? staged('override') ?? null;
     if (!best) {
-      let bestDistance = Number.POSITIVE_INFINITY;
-      for (const [entry, action] of list) {
-        if (entry.stage) continue;
-        const distance = distanceTo(action.target) - (action.margin ?? 0);
-        if (distance < (action.reach ?? reachOf()) && distance < bestDistance) {
-          bestDistance = distance;
-          best = action;
-        }
+      let nearest = Number.POSITIVE_INFINITY;
+      for (const [, action, distance] of list) {
+        if (distance < nearest) [best, nearest] = [action, distance];
       }
-      const override = list.find(
-        ([entry, action]) => entry.stage === 'override' && distanceTo(action.target) <= (action.reach ?? reachOf())
-      );
-      if (override) best = override[1];
     }
     return hooks ? hooks.applyFilters('action:select', best, list) : best;
   }
-  return { find, candidates };
+  return { find };
 }
 
 // action() が毎回新しい物を返しても、対象と文言が同じなら同じ操作とみなす
@@ -65,7 +71,6 @@ export function createActions({ canAct = () => true, onChange, ...options }) {
   let current = null;
   return {
     find: finder.find,
-    candidates: finder.candidates,
     get current() {
       return current;
     },

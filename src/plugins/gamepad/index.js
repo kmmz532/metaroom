@@ -11,6 +11,7 @@
 //   order: その節の並び順
 // 文言は metaroom/plugins/gamepad/lang/index.js の lang をアプリが登録する（Node のテストで JSON を読まないよう分けている）
 // 操作の名前は keybind レジストリの label、なければ lang の gamepad.action.<操作> を使う
+import { runCommand } from '../../input/controls.js';
 import { createGamepadInput, DEFAULT_GAMEPAD_BINDINGS, GAMEPAD_BUTTONS } from '../../input/gamepad.js';
 import { loadPref, savePref } from '../../prefs.js';
 const BUTTON_LABELS = {
@@ -40,14 +41,6 @@ export function loadGamepadBindings(defaults, saved = {}) {
   return result;
 }
 
-// command レジストリの操作を ID で実行する
-export const runCommand = (context, id) => {
-  const command = context.registry('command').get(id);
-  if (typeof command === 'function') command();
-  else command?.run?.();
-  return Boolean(command);
-};
-
 export default function gamepad({
   bindings = DEFAULT_GAMEPAD_BINDINGS,
   lookSpeed = 2.6,
@@ -66,7 +59,7 @@ export default function gamepad({
       const modalOpen = () => context.modal?.isOpen() ?? false;
       if (defaults) {
         const defaultsList = {
-          action: () => runCommand(context, 'interact'),
+          action: () => runCommand(context.registry('command'), 'interact'),
           back: () => {
             if (context.dialog?.isDialogOpen()) context.dialog.closeDialog();
             else window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
@@ -82,7 +75,7 @@ export default function gamepad({
       const input = createGamepadInput({
         bindings: loadGamepadBindings(bindings, saved),
         onPress: (id) => {
-          if (allowPress(id)) runCommand(context, id);
+          if (allowPress(id)) runCommand(context.registry('command'), id);
         },
         onConnect: (connected, pad) => {
           context.emit('gamepad:connect', { connected, pad });

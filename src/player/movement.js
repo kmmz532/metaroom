@@ -36,6 +36,7 @@ export function createMovement(ctx) {
   const tmpMove = new THREE.Vector3();
   const proneProbe = new THREE.Vector3();
   const proneCandidate = new THREE.Vector3();
+  const PRONE_PARTS = [-0.49, -0.25, 0, 0.25, 0.49]; // 伏せた体のうち当たりを調べる位置（身長に対する割合）
 
   // 外から読む状態。blend はアバターの姿勢に使う（0〜1）
   const state = { speedLevel: 2, crouchBlend: 0, deepCrouchBlend: 0, proneBlend: 0 };
@@ -60,36 +61,37 @@ export function createMovement(ctx) {
   }
 
   // 範囲の外と、壁・家具にめり込んだ位置を、めり込みの最も浅い方向へ押し戻す
-  function resolveCollisions(pos, footY = 0) {
+  // colliders: 続けて何か所も調べるときに、一度求めた一覧を渡す（省略すると、そのつど求める）
+  function resolveCollisions(pos, footY = 0, colliders = null) {
     const r = radius;
     if (!world.clampToArea(pos, r)) return;
-    for (const c of world.colliders()) {
+    for (const c of colliders ?? world.colliders()) {
       if (c.topY !== undefined && footY >= c.topY - 1e-6) continue;
-      if (pos.x + r > c.minX && pos.x - r < c.maxX && pos.z + r > c.minZ && pos.z - r < c.maxZ) {
-        const pushes = [
-          { depth: pos.x + r - c.minX, axis: 'x', to: c.minX - r },
-          { depth: c.maxX - (pos.x - r), axis: 'x', to: c.maxX + r },
-          { depth: pos.z + r - c.minZ, axis: 'z', to: c.minZ - r },
-          { depth: c.maxZ - (pos.z - r), axis: 'z', to: c.maxZ + r }
-        ];
-        const push = pushes.reduce((a, b) => (b.depth < a.depth ? b : a));
-        pos[push.axis] = push.to;
-      }
+      const left = pos.x + r - c.minX;
+      const right = c.maxX - (pos.x - r);
+      const back = pos.z + r - c.minZ;
+      const front = c.maxZ - (pos.z - r);
+      const depth = Math.min(left, right, back, front);
+      if (depth <= 0) continue;
+      if (depth === left) pos.x = c.minX - r;
+      else if (depth === right) pos.x = c.maxX + r;
+      else if (depth === back) pos.z = c.minZ - r;
+      else pos.z = c.maxZ + r;
     }
   }
 
   const isProne = () => prone || state.proneBlend > 0;
 
   // 腰だけでなく頭と脚の先まで、立位と同じ壁・家具の判定を使う
-  function hasProneSpace(pos, yaw) {
+  function hasProneSpace(pos, yaw, colliders = world.colliders()) {
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
     const height = ctx.avatarHeight();
-    for (const part of [-0.49, -0.25, 0, 0.25, 0.49]) {
+    for (const part of PRONE_PARTS) {
       const x = pos.x + sin * height * part;
       const z = pos.z + cos * height * part;
       proneProbe.set(x, 0, z);
-      resolveCollisions(proneProbe);
+      resolveCollisions(proneProbe, 0, colliders);
       if (Math.abs(proneProbe.x - x) > 1e-6 || Math.abs(proneProbe.z - z) > 1e-6) return false;
     }
     return true;
@@ -149,8 +151,9 @@ export function createMovement(ctx) {
   }
 
   function startJump() {
-    if (isProne() && (ctx.canStandFromProne?.() ?? true)) {
-      if (prone) toggleProne();
+    // 伏せている間（起き上がる途中を含む）は跳ばずに起きる
+    if (isProne()) {
+      if (prone && (ctx.canStandFromProne?.() ?? true)) toggleProne();
       return;
     }
     if (!canChangePosture() || sitState.active) return;
@@ -239,12 +242,14 @@ export function createMovement(ctx) {
     const yaw = player.rotation.y;
     const targetYaw = view.firstPerson() ? view.yaw() : moving ? Math.atan2(tmpMove.x, tmpMove.z) : yaw;
     const nextYaw = yaw + wrapAngle(targetYaw - yaw) * Math.min(1, 8 * dt);
-    const turnYaw = hasProneSpace(pos, nextYaw) ? nextYaw : yaw;
+    if (!moving && nextYaw === yaw) return false;
+    const colliders = world.colliders();
+    const turnYaw = hasProneSpace(pos, nextYaw, colliders) ? nextYaw : yaw;
     player.rotation.y = turnYaw;
     if (!moving) return false;
     const speed = CRAWL_SPEED * Math.min(1, moveLen);
     proneCandidate.copy(pos).addScaledVector(tmpMove, (speed * dt) / moveLen);
-    if (!hasProneSpace(proneCandidate, turnYaw)) return false;
+    if (!hasProneSpace(proneCandidate, turnYaw, colliders)) return false;
     pos.copy(proneCandidate);
     ctx.advanceGait(dt, speed);
     return true;

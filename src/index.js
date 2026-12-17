@@ -27,14 +27,13 @@ export {
 } from './ui/settings.js';
 export {
   bindableKey,
-  createKeyBindings,
   KEY_OPTIONS,
   keyLabel,
   matchesBinding,
   resolveBindings
 } from './input/key-bindings.js';
-export { createKeyboardInput, dispatchKeyAction } from './input/keyboard.js';
-export { createControls, runCommandIn, updateKeyHints } from './input/controls.js';
+export { createKeyboardInput } from './input/keyboard.js';
+export { createControls, runCommand, updateKeyHints } from './input/controls.js';
 export { createJoystick, createPinchZoom } from './input/touch.js';
 export {
   applyDeadzone,
@@ -47,7 +46,7 @@ export { createVr, isVrSupported } from './xr/vr.js';
 export { createRadialMenu, radialPages } from './ui/radial-menu.js';
 export { menuItems, menuRoot, settingSections } from './ui/menu-tree.js';
 export { createActionFinder, createActions } from './interaction/actions.js';
-export { createActionPrompt, keyCapIcon, mouseRightIcon, renderActionPrompt } from './ui/action-prompt.js';
+export { keyCapIcon, mouseRightIcon, renderActionPrompt } from './ui/action-prompt.js';
 export { createObjects, defineRoom } from './world/objects.js';
 export { createAreas } from './world/areas.js';
 export { createShaders } from './shaders.js';

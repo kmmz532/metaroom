@@ -80,7 +80,7 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 | `hooks` | フック（後述） |
 | `on(name, fn)`・`emit(name, ...args)` | `hooks.on`・`hooks.emit` と同じ |
 | `onDispose(fn)` | プラグインを外すときに呼ぶ処理を追加する |
-| `use(plugin, options)` | ほかのプラグインを登録する。metaroom のプラグインに、このプラグインの設定を渡して使うときなどに使用する |
+| `use(plugin, options)` | ほかのプラグインを登録する。metaroom のプラグインに、このプラグインの設定を渡して使うときなどに使用する。登録したプラグインは、このプラグインを外すときに一緒に外す |
 | `menu.add(group, item)` | アクションメニューに項目を追加する。最上位は `root`。項目の `menu` に別のグループ名を指定すると、そのグループの項目を子の階層に並べる。`order`（既定 50）の順に並ぶ。関数を登録すると、開くたびに呼んで項目を得る |
 | `colliders.add(fn)` | 当たり判定を返す関数を追加する |
 | `blockers.add(kind, condition)` | 移動やダイアログを止める条件を追加する |
@@ -184,7 +184,6 @@ setup(context) {
 | `plugin:ready` | 通知 | プラグインの `id` |
 | `plugin:unload` | 通知 | プラグインの `id` |
 | `registry:<type>` | 通知 | `{ action, id, value }` |
-| `avatar:change` | 通知 | アバター |
 | `avatar:custom` | 書き換え | カスタマイズの設定（`null`）と標準アバターの `id`。標準アバターを表示するときに反映する設定を返す |
 | `avatar:customize` | 通知 | 標準アバターの `id` とカスタマイズの設定。設定が変わったとき |
 | `chat:send` | 通知 | 送信する文字列 |
@@ -252,7 +251,7 @@ setup(context) {
 | `action:enabled` | 判定 | なし。`false` を返すと、createPlayer は近くの操作を選ばない |
 | `action:accept` | 書き換え | 候補にするか（`true`）と操作。`false` を返すとその操作を候補から除く |
 | `action:find` | 判定 | なし。`false` を返すと操作を選ばない（出入口を通っている間は portal プラグインが止める） |
-| `action:select` | 書き換え | 選んだ操作と、候補（`[登録, 操作]`）の一覧。`null` を返すと操作を出さない |
+| `action:select` | 書き換え | 選んだ操作と、届く操作（`[登録, 操作, 距離]`）の一覧。`null` を返すと操作を出さない |
 | `dialog:open` | 判定 | ダイアログの種類。`false` を返すと開かない |
 | `dialog:open` | 通知 | ダイアログの種類 |
 | `dialog:close` | 通知 | ダイアログの種類 |
@@ -396,14 +395,11 @@ context.hooks.filter('object:material', (material, { def }) =>
 |---|---|
 | `createMovement(context)` | プレイヤーの移動・姿勢・当たり判定。部屋の範囲や当たり判定、入力は引数で渡す（`src/player/movement.js` の先頭に一覧がある） |
 | `createActions({ registries, distanceTo, reach, accept, hooks, canAct, onChange })` | 登録先 `interactable` から近くの操作を選ぶ。`update()` を毎フレーム呼び、選んだ操作が変わると `onChange` を呼ぶ。`run()` で実行する。`accept(action)` で候補を絞る |
-| `createActionPrompt(element, { icon })` | 操作の案内を「アイコン・動作・対象」の形で表示する関数を返す。`createActions` の `onChange` に渡す。アイコンは `mouseRightIcon()`・`keyCapIcon(key)` |
 | `createDialog({ t, hooks })` | 共通のダイアログ。一度に1つだけ開く |
 | `lang` | コアの言語ファイル（`metaroom.*`）。翻訳の関数に追加して使う |
 | `createRadialMenu({ root, canOpen, onOpen, onClose })` | 円形のアクションメニュー。項目の階層を渡す。9個以上の項目はページに分ける |
-| `createKeyBindings({ defaults, load, save })` | キーの割り当て。重複の解消と入れ替え、初期化を行う |
 | `createToast(element)` | 短いお知らせを一定時間表示する関数を返す |
 | `createKeyboardInput({bindings, canPress, sprintTapActions})` | 押下中のキー、移動キーの二度押しによる走行、修飾キーの左右を扱う |
-| `dispatchKeyAction(e, bindings, actions, allow)` | 押されたキーに割り当てた操作を実行する |
 | `createJoystick(base, knob)` | タッチ用のバーチャルスティック。`vector` に -1〜1 の傾きを保持する |
 | `createPinchZoom(element, onZoom)` | 2本指のピンチで拡大率の変化を通知する |
 | `createSettings({sections, openDialog, onDialogClose, t})` | 左のサイドバーで節を選ぶ設定画面を作る。節は `items`（toggle・range・select・button）か `build(context)` で中身を定義する |

@@ -1,6 +1,8 @@
 // プラグインの登録と、プラグインから metaroom の機能に処理を登録する口（context）
 // DOM や three.js に依存しない部分だけをここに置く。API の一覧は docs/plugin-api.md を参照
 
+import { orderPlugins } from './plugin-order.js';
+
 // 登録した項目の一覧。add は登録を取り消す関数を返す
 export function createRegistry() {
   const items = new Set();
@@ -51,7 +53,7 @@ function createOrderedList() {
 }
 
 // フック。3種類ある
-// - on / emit: 通知。戻り値は使わない（frame・avatar:change など）
+// - on / emit: 通知。戻り値は使わない（frame など）
 // - filter / applyFilters: 値を順に渡して書き換える（移動速度・メニューの項目など）
 // - guard / check: 処理の前に呼び、どれか1つでも false を返せば取りやめる（着席・家具の移動など）
 export function createHooks() {
@@ -85,12 +87,6 @@ export function createHooks() {
     guard: (name, fn, { priority = 0 } = {}) => listOf('guard', name).add(fn, priority),
     check: (name, ...args) => items('guard', name).every(({ fn }) => fn(...args) !== false)
   };
-}
-
-// on / emit だけを持つ通知の仕組み
-export function createEvents() {
-  const { on, emit } = createHooks();
-  return { on, emit };
 }
 
 // 移動・姿勢の変更・ダイアログなどを止める条件。種類ごとに、どれか1つでも真なら止める
@@ -260,7 +256,12 @@ export function createPluginHost(services = {}) {
       },
       onDispose: (fn) => disposers.push(fn),
       // ほかのプラグインを登録する（metaroom のプラグインに、このプラグインの設定を渡して使うときなど）
-      use: (plugin, options) => host.use(plugin, options),
+      // 登録したプラグインは、このプラグインを外すときに一緒に外す
+      use: (plugin, options) => {
+        host.use(plugin, options);
+        disposers.push(() => host.unload(plugin.id));
+        return host;
+      },
       actions: { add: track(host.actions.add) },
       colliders: { add: track(host.colliders.add) },
       blockers: { add: track(host.blockers.add) },
@@ -358,21 +359,5 @@ export function loadPlugins(host, modules, { config = {}, addLang } = {}) {
     return items.map((entry) => entry.plugin.id);
   };
   if (ordered) return useAll(entries);
-  // 依存するプラグイン（requires と、読み込む中にある optional）を先にする
-  const byId = new Map(entries.map((entry) => [entry.plugin.id, entry]));
-  const order = [];
-  const state = new Map();
-  const visit = (id, path = []) => {
-    if (state.get(id) === 'done') return;
-    if (state.get(id) === 'visiting') throw new Error(`プラグインの依存が循環しています: ${[...path, id].join(' → ')}`);
-    const entry = byId.get(id);
-    if (!entry) return;
-    state.set(id, 'visiting');
-    for (const other of [...(entry.plugin.requires ?? []), ...(entry.plugin.optional ?? [])])
-      visit(other, [...path, id]);
-    state.set(id, 'done');
-    order.push(entry);
-  };
-  for (const id of byId.keys()) visit(id);
-  return useAll(order);
+  return useAll(orderPlugins(entries, (entry) => entry.plugin));
 }
