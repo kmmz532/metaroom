@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRun, doorNumber, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes } from './game.js';
+import { createRun, doorNumber, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes } from './game.js';
 import { createDoor, createHotelRoom, createPalette, disposeHotel } from './hotel.js';
 import { createHotelSound } from './sound.js';
 import { createFlashlight } from './flashlight.js';
@@ -850,8 +850,12 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
               covered = Boolean(at && closet && distance(at, closet.position) < 0.42 &&
                 (local ? !hideMotion : remote.action?.hotelHidden === true));
             }
-            const still=stillness(motionSamples.get(id),at,dt);
-            if(at)motionSamples.set(id,{x:at.x,y:at.y,z:at.z,still});else motionSamples.delete(id);
+            const previous=motionSamples.get(id);
+            const still=stillness(previous,at,dt);
+            if(at){
+              const position={x:at.x,y:at.y,z:at.z};
+              motionSamples.set(id,{...position,still,anchor:still>0?previous.anchor??position:position});
+            }else motionSamples.delete(id);
             return { hidden: covered, at, still };
           });
           const ready = Boolean(frontierRoom && partyPositions.some(({ at }) => at && at.z <= frontierRoom.bounds.maxZ - 0.6 && at.z >= frontierRoom.bounds.minZ));

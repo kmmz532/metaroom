@@ -424,3 +424,13 @@ test('cutaway restores the original visibility after returning to first person',
  updateCutaway([room],camera,actor,1.6,false);
  assert.equal(part.full.visible,true);assert.equal(part.low.visible,false);
 });
+
+test('slow continuous movement cannot accumulate stillness at high frame rates',()=>{
+ let previous={x:0,y:0,z:0,still:0,anchor:{x:0,y:0,z:0}};
+ for(let n=1;n<=120;n++){
+   const position={x:n*.003,y:0,z:0};
+   const still=stillness(previous,position,1/120);
+   previous={...position,still,anchor:still>0?previous.anchor:position};
+   assert.ok(still<.65);
+ }
+});

@@ -388,8 +388,10 @@ export const threatDuration = s => planRoom(s.seed,s.room).threat==='hush' ? 5.2
 // Accumulate a short stillness window; a single frame of releasing a key is not enough.
 export function stillness(previous,position,dt){
   if(!position || !previous || !Number.isFinite(dt)||dt<=0||dt>1)return 0;
-  const d=Math.hypot(position.x-previous.x,position.y-previous.y,position.z-previous.z);
-  return d<=.018+.10*dt ? Math.min(2,previous.still+dt) : 0;
+  const anchor=previous.anchor??previous;
+  const step=Math.hypot(position.x-previous.x,position.y-previous.y,position.z-previous.z);
+  const drift=Math.hypot(position.x-anchor.x,position.y-anchor.y,position.z-anchor.z);
+  return step<=.025 && drift<=.055 ? Math.min(2,previous.still+dt) : 0;
 }
 export function threatExposes(kind,member,from,to){
   if(member.hidden||!member.at||!sweptThreatHits(member.at.z,from,to,kind==='hush'?1.7:1.25))return false;
