@@ -20,7 +20,10 @@ export function anxiousGaze(time,strength){
  return {yaw:THREE.MathUtils.lerp(prev.yaw,next.yaw,smooth)*s,pitch:THREE.MathUtils.lerp(prev.pitch,next.pitch,smooth)*s};
 }
 function eyeNodes(root,humanoid){
- if(humanoid)return ['leftEye','rightEye'].map(name=>humanoid.getRawBoneNode?.(name)).filter(n=>n?.parent);
+ if(humanoid){
+  const mapped=['leftEye','rightEye'].map(name=>humanoid.getRawBoneNode?.(name)).filter(n=>n?.parent);
+  if(mapped.length===2)return mapped;
+ }
  const sides={left:[],right:[]},both=[];
  root?.traverse(n=>{
   if(!n.isBone||!n.parent)return;
