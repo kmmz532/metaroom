@@ -614,7 +614,7 @@ export function createMultiplayer({
   }
   document.addEventListener('visibilitychange', onVisibilityChange);
   const TELEPORT_DISTANCE = 4; // m。通信が0.5秒ほど途切れて走った距離より長くする
-  function updateNetwork(dt) {
+  function updateNetwork(dt, {woke=false,interrupted=false}={}) {
     registerSharedStates();
     try {
       sharedLocks.tick();
@@ -623,7 +623,7 @@ export function createMultiplayer({
       console.warn('Shared state update failed', error);
     }
     avatars.update();
-    sendLocalState(dt);
+    sendLocalState(dt,woke||interrupted);
   }
   function updateMultiplayer(dt) {
     if (!independentNetwork) updateNetwork(dt);
@@ -719,20 +719,24 @@ export function createMultiplayer({
       }
     }
   }
-  function sendLocalState(dt) {
+  function sendLocalState(dt, force=false) {
     offerElapsed += dt;
     if (offerElapsed > 5) {
       offerElapsed = 0;
       if (session.selfId) avatars.announce();
     }
     elapsed += dt;
-    if (elapsed < 0.066) return;
+    if (elapsed < 0.066&&!force) return;
     elapsed %= 0.066;
     if (!session.selfId) return;
+    if(force)stateGate.reset();
     const { x, y, z } = playerGroup.position;
     const local = localState();
     const pose = (local.pose ?? []).slice(0, 7).map((v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0));
     while (pose.length < 7) pose.push(0);
+    // The physical avatar stops moving while rendering is suspended. Do not
+    // advertise frozen walking/running blends as ongoing locomotion.
+    if(document.hidden)pose.fill(0,4,7);
     pose.push(Number.isFinite(local.pose?.[7]) ? local.pose[7] % (2 * Math.PI) : 0);
     const action = local.action ?? {};
     const state = {
