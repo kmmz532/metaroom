@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CHASE_GAIT_RATE } from './chase-layout.js';
 
 // Original articulated apparition: tapered limbs, exposed ribs and a fractured mask.
 // Allocate the rig only when needed. Root origin is on the floor.
@@ -47,7 +48,7 @@ export function createChaseCreature(){
  const tails=[];
  for(let i=0;i<5;i++){const n=joint(spine,(i-2)*.10,.48,-.17);taper(n,tendon,.54+i%2*.13,.047,.008);tails.push(n);}
  root.userData.animate=(time,{crouch=0,intro=1}={})=>{
-  const t=time*10,c=Math.max(0,Math.min(1,crouch));
+  const t=time*CHASE_GAIT_RATE,c=Math.max(0,Math.min(1,crouch));
   hips.position.y=(.98+Math.sin(t*2)*.045)*(1-.44*c);body.scale.y=1-.30*c;
   spine.rotation.x=.28+.56*c+(1-intro)*.45;spine.rotation.z=Math.sin(t)*.07;
   head.rotation.x=-.12-.30*c;head.rotation.z=Math.sin(t*.53)*.11;

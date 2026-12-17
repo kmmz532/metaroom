@@ -16,7 +16,7 @@ import { createHotelLights } from './render.js';
 import { optimizeRoom, optimizeSteps, runFor } from './optimize.js';
 import { createDoorCamera, updateCutaway, keepCameraOutsideFurniture } from './cutaway.js';
 import { closetPeekPose, closetCameraMode, outsideClosetCamera } from './closet-view.js';
-import { lowPassOverlap, chaseVisualRoute, chaseIntroProgress } from './chase-layout.js';
+import { lowPassOverlap, chaseVisualRoute, chaseIntroProgress, chaseSource } from './chase-layout.js';
 import { assistProgress, chaseCrouchHint } from './interaction-assist.js';
 import { stopEmote } from '../../../src/avatar/pose.js';
 import { keyLabel } from '../../../src/input/key-bindings.js';
@@ -632,7 +632,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           attackClock = 0;
           animation.fear(['waiting', 'warning', 'passing', 'rebound', 'failed','chase-intro','chase'].includes(s.phase), s.phase === 'waiting' ? 0.35 : s.phase === 'rebound' ? 0.65 : s.phase === 'warning' ? 0.8 : 1,s.phase);
           // Checkpoints are saved when physically reached, not when the preceding door opens.
-          if (s.phase === 'chase-intro') sound.play('chaser-rise', .85);
+          if (s.phase === 'chase-intro') {
+            const source=chaseSource(positions,chaseIntroProgress(positions));
+            if(source)playAt('chaser-rise',source,.85);else sound.play('chaser-rise',.85);
+          }
           if (s.phase === 'waiting') sound.play('presence', 0.55);
           if (s.phase === 'warning') sound.play('warning', 0.6);
           if (s.phase === 'rebound') sound.play('presence', 0.4);
@@ -1171,7 +1174,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const active = activeRooms();
         const threatZ = s.phase === 'passing' ? threatPosition(s, positions) : null;
         const threatRoom = threatZ === null ? null : roomAtProgress(threatZ) ?? rooms[s.room - 1];
-        sound.update(dt, { phase: s.phase, room: s.room, hidden: localHidden,
+        const chaser=s.phase==='chase'?chaseSource(positions,chasePosition(positions,s.time)):null;
+        sound.update(dt, { phase: s.phase, room: s.room, hidden: localHidden,chaseTime:s.time,chaser:chaser?hear(chaser,4):null,
           threat: threatRoom && { kind: rooms[s.room - 1]?.plan.threat ?? 'rush', ...hear(localToWorld(threatRoom.layout,routeAt(threatRoom.layout,threatZ)),7) } },
         (name) => {
           const at=ambientAnchor(active,room);
@@ -1268,7 +1272,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
                target.creature.position.z=route.z;
                target.creature.position.y=intro?-1.9*(1-ease(1-s.time/2.5)):0;
                target.creature.rotation.y=Math.PI-route.yaw*target.plan.mirror;
-               target.creature.userData.animateChase(clock,{crouch:route.crouch,intro:intro?ease(1-s.time/2.5):1});
+               target.creature.userData.animateChase(s.phase==='chase'?s.time:clock,{crouch:route.crouch,intro:intro?ease(1-s.time/2.5):1});
              }
             if (attacked) {
               const approach = 2.7 - 2.4 * ease(attackClock / 0.85);

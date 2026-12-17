@@ -34,3 +34,18 @@ test('chase music remains continuous from room 30 through 34',()=>{
  assert.deepEqual(loopLevels({phase:'chase-intro',room:30}),{'heart-fast':{gain:.6}});
  assert.deepEqual(loopLevels({phase:'failed',room:32}),{});
 });
+
+import {chaseFootfall,chaseSource,chaseVisualRoute} from '../sample/plugins/night-hotel/chase-layout.js';
+import {localToWorld} from '../sample/plugins/night-hotel/world-map.js';
+test('chaser footfalls do not replay missed steps and spatial sound follows the actual turn',()=>{
+ assert.deepEqual(chaseFootfall(null,0),{count:0,side:null});
+ assert.deepEqual(chaseFootfall(0,.32),{count:1,side:1});
+ assert.deepEqual(chaseFootfall(1,.4),{count:1,side:null});
+ assert.deepEqual(chaseFootfall(1,.65),{count:2,side:-1});
+ assert.equal(chaseFootfall(2,10).side,null);
+ assert.equal(chaseFootfall(20,0).side,null);
+ for(let seed=0;seed<20;seed++){
+  const positions=roomPositions(seed),room=positions[31];
+  assert.deepEqual(chaseSource(positions,room.centre),localToWorld(room,chaseVisualRoute(room,32,room.centre)));
+ }
+});

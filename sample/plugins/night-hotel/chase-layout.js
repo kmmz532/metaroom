@@ -1,4 +1,4 @@
-import { routeAt } from './world-map.js';
+import { routeAt, localToWorld } from './world-map.js';
 // Local coordinates. Each barrier leaves a clear route at least 1.6 m wide.
 export const CHASE_LAYOUTS = [
   [{x:-1.78,z:2.1,w:2.55,d:.58,h:1.32},{x:1.78,z:-2.1,w:2.55,d:.58,h:1.32}],
@@ -41,4 +41,16 @@ export function chaseVisualRoute(room,number,worldZ){
 export function chaseIntroProgress(positions){
  const first=positions[29];
  return first.centre+first.depth/2+7;
+}
+
+export const CHASE_GAIT_RATE=10;
+// At most one footfall per newly observed half-cycle; never replay missed steps.
+export function chaseFootfall(previous,time){
+ const count=Math.floor(Math.max(0,time)*CHASE_GAIT_RATE/Math.PI);
+ return {count,side:previous!==null&&count>previous&&count-previous<=3?(count%2===0?-1:1):null};
+}
+export function chaseSource(positions,progress){
+ const index=positions.findIndex(p=>progress>=p.centre-p.depth/2&&progress<=p.centre+p.depth/2);
+ if(index<0)return null;
+ const room=positions[index];return localToWorld(room,chaseVisualRoute(room,index+1,progress));
 }

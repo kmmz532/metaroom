@@ -1,3 +1,4 @@
+import { chaseFootfall } from './chase-layout.js';
 // Hotel sound direction: quiet ambience that comes and goes, occasional noises, the approaching threat, heartbeat and chase music.
 // Recordings are CC0 (see CREDITS.md). Playback and the volume setting belong to the audio plugin.
 import { CHASE_END, CHASE_START, ROOM_COUNT } from './game.js';
@@ -32,6 +33,7 @@ export function createHotelSound(audio, random = Math.random) {
   const loops = new Map();
   let loaded = false;
   let distant = 15;
+  let lastChaseStep=null;
   let swell = 8; // Seconds until the next swell; negative while one is playing.
   const recordings = new Map();
   // Recordings are fetched on the first visit rather than when the sample starts.
@@ -50,6 +52,7 @@ export function createHotelSound(audio, random = Math.random) {
   function stop() {
     for (const loop of loops.values()) loop.stop(0.6);
     loops.clear();
+    lastChaseStep=null;
     distant = 15;
     swell = 8;
   }
@@ -68,6 +71,10 @@ export function createHotelSound(audio, random = Math.random) {
         if (swell < -SWELL_SECONDS) swell = 25 + random() * 25;
       } else swell = Math.max(swell, 12);
       if (situation.room >= CHASE_START - 1 && situation.room <= CHASE_END) prepare('loop-narrow-passage');
+      if(situation.phase==='chase'&&Number.isFinite(situation.chaseTime)){
+        const step=chaseFootfall(lastChaseStep,situation.chaseTime);lastChaseStep=step.count;
+        if(step.side!==null&&situation.chaser){const {gain,pan}=situation.chaser;audio.playFootstep(1,step.side,{gain:gain*.85,pan});}
+      }else lastChaseStep=null;
       const levels = loopLevels({ ...situation, swell: swell < 0 });
       for (const [name, level] of Object.entries(levels)) {
         if (!loops.has(name)) {
