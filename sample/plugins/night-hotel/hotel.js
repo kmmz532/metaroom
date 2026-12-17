@@ -210,14 +210,30 @@ function plaque(parent, text, x, y, z, width = 0.52, mirror = 1) {
   const paint = (ctx) => {
     ctx.fillStyle = '#362820';
     ctx.fillRect(0, 0, 256, 256);
+    // Engraved brass plaque: stepped border, corner rivets and a small wing motif.
     ctx.strokeStyle = '#be9858';
-    ctx.lineWidth = 9;
-    ctx.strokeRect(10, 10, 236, 236);
+    ctx.lineWidth = 5;
+    ctx.strokeRect(8, 12, 240, 232);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(17, 23, 222, 210);
+    ctx.fillStyle='#c4a371';
+    for(const x of [26,230])for(const y of [43,213]){
+      ctx.beginPath();ctx.ellipse(x,y,4,8,0,0,Math.PI*2);ctx.fill();
+    }
+    for(const side of [-1,1]){
+      ctx.save();ctx.translate(128,60);ctx.scale(side,1);
+      for(let i=0;i<3;i++){
+        ctx.beginPath();ctx.moveTo(4,4);ctx.quadraticCurveTo(22,-20+i*7,48-i*9,-17+i*9);
+        ctx.quadraticCurveTo(31,8+i*3,4,4);ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.beginPath();ctx.moveTo(128,41);ctx.lineTo(134,53);ctx.lineTo(128,65);ctx.lineTo(122,53);ctx.closePath();ctx.fill();
     ctx.fillStyle = '#efd5a1';
     ctx.font = '600 64px "Night Hotel Display", Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, 128, 128, 220);
+    ctx.fillText(text, 128, 145, 190);
   };
   const map=orientTextTexture(texture(paint), mirror);
   // Canvas textures are created synchronously, then redrawn once the local font
@@ -652,7 +668,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
       const lintel=new THREE.Group();group.add(lintel);
       buildDoorLintel(lintel,palette,wall,{x:wx,z:cz,length:opening,openingHeight:DOOR_OPENING.height,thickness:.14,axis:'z',faces:[-1,1]});
       cutPart(lintel,wx,cz,.14,opening,HEIGHT,false);cutaways.at(-1).bounds.min.y=DOOR_OPENING.height;
-      const inner = createDoor(group, palette, { x: wx, z: cz, label: '' });
+      const inner = createDoor(group, palette, { x: wx, z: cz, label: String.fromCharCode(65+index) });
       inner.frame.rotation.y = side * Math.PI / 2;
       cutDoor(inner,wx,cz,.42,1.64);
       sideDoors.push({ ...inner, index, side, target: { x: x + wx, z: z + cz }, collider: solid(wx, cz, 0.18, 1.20) });
