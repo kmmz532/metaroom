@@ -47,5 +47,19 @@
     "to": "art/icons/hourglass.svg",
     "license": "CC-BY-3.0",
     "sha": "10204df071d898a8f4255f3db7cbced087aaff61"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "2d/Retro Textures Fantasy/door_wood.png",
+    "to": "art/textures/door_wood.png",
+    "license": "CC0",
+    "sha": "08fd4311866e26fedb74b9bc05859c35410f6256"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "2d/Retro Textures Fantasy/wall_wood_trimsheet.png",
+    "to": "art/textures/wall_wood_trimsheet.png",
+    "license": "CC0",
+    "sha": "781fd276241761cc9fa9fe8ff6bd400c1c52b0cf"
   }
 ]

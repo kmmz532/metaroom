@@ -5,3 +5,5 @@
 - Models are fitted to existing furniture dimensions and recolored to a subdued wood, brass, linen and burgundy palette.
 
 No asset is fetched from a third-party host at runtime.
+
+Tables, cabinets, shelves, ceiling lights and boxes use the same CC0 Furniture Kit. Door and wardrobe panels use Retro Textures Fantasy; service rooms use a distinct planked-door texture. Models reuse immutable source geometry and retain existing interaction footprints. The lamp material is linked to the room's light state.

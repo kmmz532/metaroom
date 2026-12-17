@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots } from './game.js';
 import { batchRoom } from './render.js';
-import { artTextures, mountArt } from './art.js';
+import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
 import { chaseLayout,chaseLanes } from './chase-layout.js';
 import { lockpickModel, lighterModel } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
@@ -29,7 +29,7 @@ function applyArtTexture(map,url,ink=null){
  img.onload=()=>{
   if(disposed)return;
   const ctx=map.image.getContext('2d'),w=map.image.width,h=map.image.height;
-  ctx.save();ctx.globalAlpha=1;ctx.drawImage(img,0,0,w,h);
+  ctx.save();ctx.globalAlpha=1;ctx.imageSmoothingEnabled=false;ctx.drawImage(img,0,0,w,h);
   if(ink){
    const data=ctx.getImageData(0,0,w,h);
    for(let i=0;i<data.data.length;i+=4){
@@ -104,6 +104,10 @@ export function createPalette() {
       ctx.stroke();
     }
   }, 1, 3);
+  const doorMap=texture(ctx=>{ctx.fillStyle='#624736';ctx.fillRect(0,0,256,256);});
+  const serviceMap=texture(ctx=>{ctx.fillStyle='#49372c';ctx.fillRect(0,0,256,256);});
+  applyArtTexture(doorMap,artTextures.door);
+  applyArtTexture(serviceMap,artTextures.serviceDoor);
   applyArtTexture(wood,artTextures.wood);
   applyArtTexture(floor,artTextures.floor);
   applyArtTexture(wallpaper,artTextures.wall,[[53,60,49],[78,83,65]]);
@@ -112,6 +116,8 @@ export function createPalette() {
   const mat = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
   return {
     wood: mat(0xd5b39c, { map: wood, roughness: .67 }),
+    door: mat(0xe6d2b7, {map:doorMap,roughness:.68}),
+    serviceDoor: mat(0xd2c4b4,{map:serviceMap,roughness:.8}),
     wall: mat(0xffffff, { map: wallpaper }),
     floor: mat(0xd9c7b4, { map: floor, roughness: .72 }),
     carpet: mat(0xffffff, { map: carpet }),
@@ -166,7 +172,7 @@ function plaque(parent, text, x, y, z, width = 0.52, mirror = 1) {
 }
 
 // The door faces +Z; its pivot is at the left edge.
-export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirror = 1 } = {}) {
+export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirror = 1, service = false } = {}) {
   const frame = new THREE.Group();
   frame.position.set(x, 0, z);
   parent.add(frame);
@@ -179,13 +185,16 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirro
   pivot.position.x = -0.59;
   pivot.userData.moving = true;
   frame.add(pivot);
-  box(pivot, palette.wood, 0.59, 1.13, 0, 1.18, 2.26, 0.12);
-  for (const y of [0.52, 1.35, 1.86]) {
+  box(pivot, (service?palette.serviceDoor:palette.door)??palette.wood, 0.59, 1.13, 0, 1.18, 2.26, 0.12);
+  if(!service)for (const y of [0.52, 1.35, 1.86]) {
     box(pivot, palette.trim, 0.59, y, 0.075, 0.9, y === 1.35 ? 0.58 : 0.46, 0.035);
-    box(pivot, palette.wood, 0.59, y, 0.1, 0.79, y === 1.35 ? 0.47 : 0.35, 0.025);
+    box(pivot, palette.door??palette.wood, 0.59, y, 0.1, 0.79, y === 1.35 ? 0.47 : 0.35, 0.025);
   }
   box(pivot, palette.gold, 1.03, 1.05, 0.10, 0.085, 0.23, 0.04);
-  const handle = box(pivot, palette.gold, 1.00, 1.05, 0.18, 0.18, 0.055, 0.12);
+  const handle = new THREE.Group();handle.position.set(1.03,1.05,.15);pivot.add(handle);
+  const escutcheon=new THREE.Mesh(new THREE.CylinderGeometry(.053,.053,.035,16),palette.gold);escutcheon.rotation.x=Math.PI/2;handle.add(escutcheon);
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.027,.027,.095,12),palette.gold);stem.rotation.x=Math.PI/2;stem.position.z=.05;handle.add(stem);
+  const lever=new THREE.Mesh(new THREE.CapsuleGeometry(.025,.12,4,12),palette.gold);lever.rotation.z=Math.PI/2;lever.position.set(-.065,0,.095);handle.add(lever);
   if (label) plaque(pivot, label, 0.59, 1.86, 0.13, 0.52, mirror);
   return { frame, pivot, handle };
 }
@@ -248,7 +257,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   const rear = createDoor(group, palette, { z: DEPTH / 2 - 0.03, label: number === 1 ? 'EXIT' : doorNumber(number - 1), mirror: plan.mirror });
   rear.frame.rotation.y = Math.PI;
   rear.frame.visible = number === 1;
-  const door = createDoor(group, palette, { z: -DEPTH / 2 + 0.03, label: doorNumber(number), mirror: plan.mirror });
+  const door = createDoor(group, palette, { z: -DEPTH / 2 + 0.03, label: doorNumber(number), mirror: plan.mirror, service: ['storage','chase','finale'].includes(plan.layout) });
   cutDoor(door,0,-DEPTH/2+.03,1.48,.24);
   cutDoor(rear,0,DEPTH/2-.03,1.48,.24);
   const lights = [];
@@ -266,9 +275,11 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     const pendant = new THREE.Group();
     pendant.position.set(fx, 2.65, dz);
     group.add(pendant);
-    box(pendant, palette.gold, 0, -0.19, 0, 0.08, 0.35, 0.08);
-    box(pendant, palette.gold, 0, -0.36, 0, 0.48, 0.08, 0.48);
-    box(pendant, bulbMaterial, 0, -0.28, 0, 0.34, 0.20, 0.34);
+    const fallback=new THREE.Group();pendant.add(fallback);
+    box(fallback, palette.gold, 0, -0.19, 0, 0.08, 0.35, 0.08);
+    box(fallback, palette.gold, 0, -0.36, 0, 0.48, 0.08, 0.48);
+    box(fallback, bulbMaterial, 0, -0.28, 0, 0.34, 0.20, 0.34);
+    mountArt(pendant,'pendant',{x:0,y:-.40,z:0,w:.45,h:.40,d:.45,materials:{lamp:bulbMaterial}},fallback);
     moving.push({ node: pendant, kind: 'lamp', z: dz, x: fx });
     lights.push({ x: fx, y: 2.24, z: dz, mount: pendant, range, strength });
   }
@@ -427,21 +438,31 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
       if (index === 2) {
         largeDesk(sx, sz, -side);
       } else if (type === 0) {
+        const fallback=new THREE.Group();group.add(fallback);
         for (const dx of [-0.43, 0.43]) for (const dz of [-0.28, 0.28])
-          box(group, palette.wood, sx + dx, SMALL_DESK_HEIGHT / 2, sz + dz, 0.08, SMALL_DESK_HEIGHT, 0.08);
-        box(group, palette.trim, sx, SMALL_DESK_HEIGHT, sz, 1.03, 0.08, 0.76);
+          box(fallback, palette.wood, sx + dx, SMALL_DESK_HEIGHT / 2, sz + dz, 0.08, SMALL_DESK_HEIGHT, 0.08);
+        box(fallback, palette.trim, sx, SMALL_DESK_HEIGHT, sz, 1.03, 0.08, 0.76);
+        mountArt(group,'table',{x:sx,y:0,z:sz,w:1.03,h:SMALL_DESK_HEIGHT+.04,d:.76},fallback);
         box(group, palette.paper, sx, SMALL_DESK_HEIGHT + 0.06, sz + 0.18, 0.30, 0.035, 0.25);
       } else if (type === 1) {
-        box(group, palette.wood, sx, 0.43, sz, 1.04, 0.86, 0.76);
-        box(group, palette.trim, sx, 0.88, sz, 1.10, 0.09, 0.8);
-        for (const dx of [-0.32, 0.32]) box(group, palette.gold, sx + dx, 0.48, sz + 0.39, 0.055, 0.7, 0.03);
+        const fallback=new THREE.Group();group.add(fallback);
+        box(fallback, palette.wood, sx, 0.43, sz, 1.04, 0.86, 0.76);
+        box(fallback, palette.trim, sx, 0.88, sz, 1.10, 0.09, 0.8);
+        for (const dx of [-0.32, 0.32]) box(fallback, palette.gold, sx + dx, 0.48, sz + 0.39, 0.055, 0.7, 0.03);
+        mountArt(group,'cabinet',{x:sx,y:0,z:sz,w:1.10,h:.925,d:.80},fallback);
       } else {
         const shelf = new THREE.Group();
         shelf.position.set(sx, 0, sz); group.add(shelf);
-        box(shelf, palette.wood, 0, 0.9, -0.30, 1.03, 1.8, 0.08);
-        for (const dx of [-0.5, 0.5]) box(shelf, palette.wood, dx, 0.9, 0, 0.08, 1.8, 0.68);
-        for (const y of [0.15, 0.88, 1.77]) box(shelf, palette.trim, 0, y, 0, 1.03, 0.08, 0.68);
-        for (let j = 0; j < 4; j++) box(shelf, [palette.red, palette.paper, palette.dark][j % 3], -0.35 + j * 0.17, 1.10, -0.10, 0.12, 0.35, 0.26);
+        const fallback=new THREE.Group();shelf.add(fallback);
+        box(fallback, palette.wood, 0, 0.9, -0.30, 1.03, 1.8, 0.08);
+        for (const dx of [-0.5, 0.5]) box(fallback, palette.wood, dx, 0.9, 0, 0.08, 1.8, 0.68);
+        for (const y of [0.15, 0.88, 1.77]) box(fallback, palette.trim, 0, y, 0, 1.03, 0.08, 0.68);
+        for (let j = 0; j < 4; j++) box(fallback, [palette.red, palette.paper, palette.dark][j % 3], -0.35 + j * 0.17, 1.10, -0.10, 0.12, 0.35, 0.26);
+        // Keep the known shelf height wherever a key may sit.
+        if(index!==plan.keySide&&index!==plan.sideKeyRoom){
+          mountArt(shelf,'shelf',{x:0,y:0,z:0,w:1.03,h:1.81,d:.68},fallback);
+          mountArt(shelf,'books',{x:0,y:1.81,z:0,w:.55,h:.20,d:.26});
+        }
         moving.push({ node: shelf, kind: 'shelf', z: sz, x: sx });
       }
       if (index !== 2) colliders.push({...solid(sx, sz, 1.10, 0.80), ...(type === 0 ? {topY: SMALL_DESK_HEIGHT + 0.04} : type === 1 ? {topY: 0.925} : {})});
@@ -551,8 +572,12 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   } else if (plan.layout === 'storage') {
     for (let i = 0; i < 3; i++) {
       const dz = -2.9 + i * 0.75;
-      furniture(-2.68, dz, 0.78, 0.66, 0.55 + (i % 2) * 0.4);
-      box(group, palette.trim, -2.68, 0.31, dz, 0.8, 0.055, 0.68);
+      const height=.55+(i%2)*.4;
+      const fallback=new THREE.Group();group.add(fallback);
+      box(fallback,palette.wood,-2.68,height/2,dz,.78,height,.66);
+      box(fallback,palette.trim,-2.68,.31,dz,.8,.055,.68);
+      colliders.push({...solid(-2.68,dz,.78,.66),topY:height});
+      mountArt(group,'crate',{x:-2.68,y:0,z:dz,w:.78,h:height,d:.66,yaw:i*Math.PI/2},fallback);
     }
   } else if (plan.layout === 'reception') {
     furniture(-2.08, -2.0, 1.68, 1.0, 1.04);
@@ -608,15 +633,17 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     const sx = spot.x, sz = spot.z;
     const support = new THREE.Group(); support.position.set(sx, 0, sz); group.add(support);
     const y = plan.keyPlace === 'crate' ? 0.62 : plan.keyPlace === 'shelf' ? 1.16 : SMALL_DESK_HEIGHT;
+    const supportVisual=new THREE.Group();support.add(supportVisual);
     if (plan.keyPlace === 'desk') {
-      for (const dx of [-0.42, 0.42]) for (const dz of [-0.26, 0.26]) box(support, palette.wood, dx, y / 2, dz, 0.08, y, 0.08);
+      for (const dx of [-0.42, 0.42]) for (const dz of [-0.26, 0.26]) box(supportVisual, palette.wood, dx, y / 2, dz, 0.08, y, 0.08);
     } else if (plan.keyPlace === 'shelf') {
       for (const dx of [-0.48, 0.48]) box(support, palette.wood, dx, 0.8, 0, 0.08, 1.6, 0.65);
       box(support, palette.wood, 0, 0.8, -0.29, 1, 1.6, 0.07);
       box(support, palette.trim, 0, 0.45, 0, 1, 0.07, 0.65);
       moving.push({ node: support, kind: 'shelf', z: sz, x: sx });
-    } else box(support, palette.wood, 0, y / 2, 0, 0.94, y, 0.68);
-    box(support, palette.trim, 0, y, 0, 1.03, 0.08, 0.72);
+    } else box(supportVisual, palette.wood, 0, y / 2, 0, 0.94, y, 0.68);
+    box(supportVisual, palette.trim, 0, y, 0, 1.03, 0.08, 0.72);
+    if(plan.keyPlace==='desk'||plan.keyPlace==='crate')mountArt(support,plan.keyPlace==='desk'?'table':'crate',{x:0,y:0,z:0,w:1.03,h:y+.04,d:.72},supportVisual);
     support.add(key); key.position.set(-0.13, y + 0.06, 0.02);
     colliders.push({...solid(sx, sz, 1.03, 0.72), ...(plan.keyPlace !== 'shelf' ? {topY: y + 0.04} : {})});
     surfaceTarget = { x: x + spot.targetX * plan.mirror, z: z + sz };
@@ -654,7 +681,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     box(hinge, palette.wood, 0, 0.78, -side * 0.295, 0.10, 1.48, 0.59);
     // Raised joinery on the solid lower panel, leaving the upper louvers open.
     box(hinge, palette.trim, 0.059, 0.78, -side * 0.295, 0.026, 1.22, 0.43);
-    box(hinge, palette.wood, 0.077, 0.78, -side * 0.295, 0.025, 1.10, 0.34);
+    box(hinge, palette.door??palette.wood, 0.077, 0.78, -side * 0.295, 0.025, 1.10, 0.34);
     for (const y of [0.22, 1.34]) box(hinge, palette.trim, 0.095, y, -side * 0.295, 0.025, 0.035, 0.41);
     box(hinge, palette.wood, 0, 2.04, -side * 0.295, 0.10, 0.25, 0.59);
     for (const edge of [0.025, 0.56]) box(hinge, palette.wood, 0, 1.72, -side * edge, 0.10, 0.46, 0.05);
@@ -793,7 +820,7 @@ export function disposeHotel(groups) {
   for (const group of groups) {
     group.userData.hotelDisposed=true;
     group.traverse((node) => {
-      if (node.geometry) resources.add(node.geometry);
+      if (node.geometry && !isSharedArtGeometry(node.geometry)) resources.add(node.geometry);
       for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
         if (!material) continue;
         resources.add(material);

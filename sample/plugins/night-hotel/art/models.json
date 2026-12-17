@@ -33,5 +33,40 @@
     "to": "art/models/benchCushionLow.glb",
     "license": "CC0",
     "sha": "36c4d2b75b14ae352562038f9335b21d9fbd2394"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "3d/furniture/table.glb",
+    "to": "art/models/table.glb",
+    "license": "CC0",
+    "sha": "8add1baf8a97bd813524a441c947a9e1457f4b13"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "3d/furniture/bookcaseClosed.glb",
+    "to": "art/models/bookcaseClosed.glb",
+    "license": "CC0",
+    "sha": "43197a4cee475ab1af36309fb388402b25b85d84"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "3d/furniture/bookcaseOpen.glb",
+    "to": "art/models/bookcaseOpen.glb",
+    "license": "CC0",
+    "sha": "9a0cce7691e94277f3409719e9e68c910c25aa2c"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "3d/furniture/lampSquareCeiling.glb",
+    "to": "art/models/lampSquareCeiling.glb",
+    "license": "CC0",
+    "sha": "8aaf95cd620ab2b96b326012137af3e8534a2e4d"
+  },
+  {
+    "source": "shorepine/kenney",
+    "from": "3d/furniture/cardboardBoxClosed.glb",
+    "to": "art/models/cardboardBoxClosed.glb",
+    "license": "CC0",
+    "sha": "923e2359c0bc07cf22285f351fc98dce563f66da"
   }
 ]
