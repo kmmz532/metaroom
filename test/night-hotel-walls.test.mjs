@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {architecturalBox,buildWall,buildWallShell,floorSurface,FLOOR_TILE,WALL_TILE,panelSpans,buildDoorLintel,boundaryWallZ,WALL_THICKNESS} from '../sample/plugins/night-hotel/walls.js';
+import {architecturalBox,buildWall,buildWallShell,floorSurface,FLOOR_TILE,WALL_TILE,panelSpans,buildDoorLintel,boundaryWallZ,WALL_THICKNESS,rugDimensions,buildRug,CARPET_TILE} from '../sample/plugins/night-hotel/walls.js';
 import {batchRoom} from '../sample/plugins/night-hotel/render.js';
 test('wallpaper UV scale is constant across widths and adjacent wall segments',()=>{
  const parent=new THREE.Group(),material=new THREE.MeshBasicMaterial();
@@ -85,5 +85,21 @@ test('door lintel has the same wallpaper plane and crown profile as adjoining wa
   const a=side.children.filter(m=>m.material===wall).map(m=>m.position[normalAxis]);
   const b=lintel.children.filter(m=>m.material===wall).map(m=>m.position[normalAxis]);
   assert.deepEqual(a,b);
+ }
+});
+
+test('a single bordered rug uses physical UV density at every room size',()=>{
+ const palette={carpet:new THREE.MeshBasicMaterial(),rugBorder:new THREE.MeshBasicMaterial()};
+ for(const [layout,depth,width,length] of [['bedroom',8,1.85,7.7],['corridor',19.2,3.5,18.8],['ballroom',15,4.1,8.5]]){
+  const dimensions=rugDimensions(layout,depth);
+  assert.ok(Math.abs(dimensions.width-width)<1e-6&&Math.abs(dimensions.depth-length)<1e-6);
+  const parent=new THREE.Group(),rug=buildRug(parent,palette,dimensions.width,dimensions.depth);
+  assert.equal(parent.children.length,1);assert.equal(rug.children.length,5);
+  const {normal,uv}=rug.children[0].geometry.attributes;
+  const u=[],v=[];for(let i=0;i<normal.count;i++)if(normal.getY(i)>.5){u.push(uv.getX(i));v.push(uv.getY(i));}
+  assert.ok(Math.abs(Math.max(...u)-Math.min(...u)-width/CARPET_TILE[0])<1e-5);
+  assert.ok(Math.abs(Math.max(...v)-Math.min(...v)-length/CARPET_TILE[1])<1e-5);
+  rug.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(rug);
+  assert.ok(Math.abs(bounds.max.x-width/2)<1e-6&&Math.abs(bounds.max.z-length/2)<1e-6);
  }
 });

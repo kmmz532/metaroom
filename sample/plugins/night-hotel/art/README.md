@@ -6,7 +6,7 @@
 
 No asset is fetched from a third-party host at runtime.
 
-Tables, cabinets, shelves, ceiling lights and boxes use the same CC0 Furniture Kit. Door and wardrobe panels use Retro Textures Fantasy; service rooms use a distinct planked-door texture. Models reuse immutable source geometry and retain existing interaction footprints. The lamp material is linked to the room's light state.
+Tables, cabinets, shelves and boxes use the same CC0 Furniture Kit. The original ceiling lamp asset is retained in the source archive but no longer loaded; the current lantern is original geometry. Door and wardrobe panels use Retro Textures Fantasy; service rooms use a distinct planked-door texture. Models reuse immutable source geometry and retain existing interaction footprints. The lamp material is linked to the room's light state.
 
 ## Paintings and windows
 

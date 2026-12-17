@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots } from './game.js';
 import { batchRoom } from './render.js';
-import { architecturalBox, buildWall, buildDoorLintel, boundaryWallZ, WALL_THICKNESS, floorSurface } from './walls.js';
+import { architecturalBox, buildWall, buildDoorLintel, boundaryWallZ, WALL_THICKNESS, floorSurface, rugDimensions, buildRug } from './walls.js';
 import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
 import { chaseLayout,chaseLanes } from './chase-layout.js';
 import { lockpickModel, lighterModel } from './items.js';
@@ -20,6 +20,9 @@ function texture(paint, repeatX = 1, repeatY = 1) {
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(repeatX, repeatY);
+  // Modest anisotropic filtering preserves oblique floor/wood detail.
+  // Three.js clamps this request to the device's supported maximum.
+  map.anisotropy = 4;
   return map;
 }
 
@@ -115,7 +118,7 @@ export function createPalette() {
   applyArtTexture(floor,artTextures.wood);
   applyArtTexture(wallpaper,artTextures.wall,[[82,88,73],[107,112,91]]);
   applyArtTexture(carpet,artTextures.carpet,[[77,32,36],[116,52,48]]);
-  wallpaper.repeat.set(1,1);carpet.repeat.set(1,8);
+  wallpaper.repeat.set(1,1);carpet.repeat.set(1,1);
   const mat = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
   return {
     wood: mat(0xd5b39c, { map: wood, roughness: .67 }),
@@ -123,7 +126,8 @@ export function createPalette() {
     serviceDoor: mat(0xd2c4b4,{map:serviceMap,roughness:.8}),
     wall: mat(0xffffff, { map: wallpaper }),
     floor: mat(0xe1d1c0, { map: floor, bumpMap: floor, bumpScale: .012, roughness: .74 }),
-    carpet: mat(0xffffff, { map: carpet }),
+    carpet: mat(0xffffff, { map: carpet, roughness:.95 }),
+    rugBorder: mat(0x7c5834,{roughness:.9}),
     trim: mat(0x402a20),
     molding: mat(0x76563b,{roughness:.62}),
     ceiling: mat(0x777064),
@@ -308,7 +312,8 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   floorSurface(group,palette.floor,WIDTH,DEPTH);
   const roof=new THREE.Group();group.add(roof);
   box(roof, palette.ceiling, 0, HEIGHT + 0.05, 0, WIDTH, 0.1, DEPTH);
-  box(group, palette.carpet, 0, 0.006, 0, 1.85, 0.012, DEPTH - 0.3);
+  const rug=rugDimensions(plan.layout,DEPTH);
+  buildRug(group,palette,rug.width,rug.depth);
   for (const side of [-1, 1]) {
     const wallX = side * (WIDTH / 2 + 0.06);
     const sideWall=wallSection(wallX,0,.20,DEPTH);
@@ -553,7 +558,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   } else if (plan.layout === 'finale') {
     // A spacious service hall: all three controls are on free wall sections,
     // away from the wardrobe alcoves and the central exit route.
-    box(group,palette.carpet,0,.009,0,3.5,.016,DEPTH-.4);
+
     for(const [index,side,cz] of [[0,-1,2.8],[1,1,-2.8],[2,-1,-2.8]]){
       const panel=new THREE.Group();panel.position.set(side*(WIDTH/2-.17),1.22,cz);
       panel.rotation.y=-side*Math.PI/2;group.add(panel);
@@ -576,7 +581,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     }
   } else if (plan.layout === 'ballroom') {
     // A broad ceremonial hall with an open central aisle and side alcoves.
-    box(group, palette.carpet, 0, 0.008, 0, 4.1, 0.014, 8.5);
+
     for (const sx of [-1, 1]) {
       for (const cz of [-4.4, 0, 4.4]) {
         const cx = sx * 3.65;

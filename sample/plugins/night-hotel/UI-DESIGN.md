@@ -24,3 +24,7 @@ References: [Unity: Video Game UI Basics](https://unity.com/blog/video-game-ui-u
 ## Door openings and shared thresholds
 
 Each boundary wall now occupies its own room's half of the shared threshold. Previously neighboring wall cores extended into each other's rooms and covered the interior finish. Lintels share the full wall's crown profile, thickness and UV coordinates on both axes. The door has matching panel relief, casing and handles on both sides; the hand-reaching animation selects the nearer handle. Room transitions and hinge/collision positions are unchanged. Tests cover both room widths, mirrored doors and lintel alignment. Visual checks of room 006, adjacent rooms of unequal width and cutaway views remain necessary.
+
+## Floor coverings and sampling
+
+One rug per layout, with physical repeat (.92m × .72m) and a separate narrow border. The old corridor and ballroom branches added an additional carpet over the default one. Fourfold anisotropy is a modest initial request; actual support and rendering cost vary by device. No new external texture or runtime dependency. See [Three.js Texture](https://threejs.org/docs/pages/Texture.html). Visual quality and frame time must be checked on mobile and desktop.

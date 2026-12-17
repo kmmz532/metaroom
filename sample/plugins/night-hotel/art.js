@@ -20,7 +20,6 @@ const urls={
  table:new URL('./art/models/table.glb',import.meta.url).href,
  cabinet:new URL('./art/models/bookcaseClosed.glb',import.meta.url).href,
  shelf:new URL('./art/models/bookcaseOpen.glb',import.meta.url).href,
- pendant:new URL('./art/models/lampSquareCeiling.glb',import.meta.url).href,
  crate:new URL('./art/models/cardboardBoxClosed.glb',import.meta.url).href,
  plant:new URL('./art/models/pottedPlant.glb',import.meta.url).href
 };

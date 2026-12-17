@@ -20,8 +20,28 @@ export function architecturalBox(parent,material,x,y,z,w,h,d,tile=null){
 // multiple boards; a room's dimensions must never stretch that sheet.
 export const FLOOR_TILE=Object.freeze([.96,.96]);
 export const WALL_TILE=Object.freeze([.36,.36]);
+export const CARPET_TILE=Object.freeze([.92,.72]);
 export function floorSurface(parent,material,width,depth){
  return architecturalBox(parent,material,0,-.05,0,width,.10,depth,FLOOR_TILE);
+}
+
+// A single rug per room, using the same scale at every room length. Its
+// border is actual geometry and is independent of the repeatable centre motif.
+export function rugDimensions(layout,depth){
+ if(layout==='corridor')return {width:3.5,depth:depth-.4};
+ if(layout==='ballroom')return {width:4.1,depth:8.5};
+ return {width:1.85,depth:depth-.3};
+}
+export function buildRug(parent,palette,width,depth){
+ const rug=new THREE.Group();parent.add(rug);
+ architecturalBox(rug,palette.carpet,0,.006,0,width,.012,depth,CARPET_TILE);
+ const edge=.055;
+ const border=(x,z,w,d)=>architecturalBox(rug,palette.rugBorder,x,.012,z,w,.008,d);
+ for(const side of [-1,1]){
+  border(side*(width-edge)/2,0,edge,depth);
+  border(0,side*(depth-edge)/2,width-2*edge,edge);
+ }
+ return rug;
 }
 
 // Wallpaper belongs to the broad, finished faces only. Exposed wall ends,
