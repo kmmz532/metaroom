@@ -112,10 +112,10 @@ export function createRenderQuality(renderer) {
       last = null;
       apply();
     },
-    // 毎フレーム、描画の前に呼ぶ。time は requestAnimationFrame の時刻（ms）
+    // 毎フレーム、描画の前に呼ぶ。time は requestAnimationFrame の時刻（ms）。null を渡すと、その間隔は測らない
     update(time) {
       // VR の間は XR が解像度を決める
-      if (state.quality !== 'auto' || held || renderer.xr.isPresenting) {
+      if (time === null || state.quality !== 'auto' || held || renderer.xr.isPresenting) {
         last = null;
         return;
       }

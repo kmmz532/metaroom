@@ -116,7 +116,7 @@ body.touch-ui.night-hotel-active #joystick-knob{
  width:36px;height:36px;margin:-18px 0 0 -18px;background:#c9ba9d;box-shadow:none;border:1px solid #efe4cc;
 }
 body.touch-ui.night-hotel-active .night-hotel-hud{
- --hud-left:var(--hotel-safe-left);--hud-right:var(--hotel-safe-right);--hud-top:max(10px,env(safe-area-inset-top));
+ --hud-left:var(--hotel-safe-left);--hud-right:var(--hotel-safe-right);--hud-top:max(10px,env(safe-area-inset-top),calc(var(--hotel-bar,0px) + 8px));
  display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:6px;
  box-sizing:border-box;padding:var(--hud-top) var(--hud-right) 0 var(--hud-left);
 }

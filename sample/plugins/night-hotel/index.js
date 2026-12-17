@@ -1,7 +1,7 @@
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal } from './world-map.js';
 import * as THREE from 'three';
 import { createRun, doorNumber, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, CHECKPOINTS, isChaseRoom, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, FINALE_CIRCUITS } from './game.js';
-import { createDoor, createHotelRoom, createPalette, disposeHotel, doorHandleAt } from './hotel.js';
+import { createDoor, createHotelRoom, hotelRoomSteps, createPalette, disposeHotel, doorHandleAt } from './hotel.js';
 import { createHotelSound } from './sound.js';
 import { createFlashlight } from './flashlight.js';
 import { loadCheckpoints, saveCheckpoint } from './save.js';
@@ -12,7 +12,8 @@ import { createHotelTouchUi } from './touch-ui.js';
 import { prefetchHotelArt } from './art.js';
 import { lighterModel, lockpickModel, keyModel, disposeItem, lockFrame, placeHandTool, resetHeldModels } from './items.js';
 import { createHotelLights } from './render.js';
-import { updateCutaway } from './cutaway.js';
+import { optimizeRoom, optimizeSteps, runFor } from './optimize.js';
+import { keepDoorsVisible, updateCutaway } from './cutaway.js';
 import { closetPeekPose } from './closet-view.js';
 import { lowPassOverlap, chaseVisualRoute } from './chase-layout.js';
 import { assistProgress, chaseCrouchHint } from './interaction-assist.js';
@@ -63,7 +64,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let bedAssist = null;
       let deskAssist = null;
       let attackClock = 0;
-      let prefetchClock = 0;
+      let warmClock = 0;
+      let preparing = null;
       let localRoom = null;
       let localHidden = false;
       let localCloset = null;
@@ -73,7 +75,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       glowLight.visible = false;
       scene.add(glowLight);
       let savedView = false;
-      let releaseTopBar = null;
       let collisionKey = '';
       let collisionBoxes = [];
       let areaKey = '';
@@ -158,6 +159,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         player.view.update({head:orbitHead,baseY:actor.position.y,height,clamp:pos=>{pos.y=Math.max(.18,pos.y);}});
         return true;
       });
+      const fearPhase = () => ['warning', 'passing', 'rebound', 'opening', 'chase-intro', 'chase'].includes(snapshot?.phase) || Boolean(travel || hideMotion || pending);
       function fearMotion() {
         if (!inHotel() || reducedMotion.matches) return 0;
         const phase = snapshot?.phase;
@@ -274,8 +276,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       function rebuild(value) {
         if (builtSeed === value && rooms.length) return;
-        disposeHotel(rooms.filter(Boolean).map((room) => room.group));
-        roomPalette = createPalette();
+        cancelRoom();
+        disposeHotel(rooms.filter(Boolean).map((room) => room.group), roomPalette);
+        roomPalette ??= createPalette();
         positions = roomPositions(value);
         rooms = new Array(ROOM_COUNT);
         builtSeed = value;
@@ -285,9 +288,94 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         flashlightOn = false;
         collected.clear();
       }
+      // A changed number of lights recompiles every material, which froze the doorway.
+      // Compile the hotel's variants once while the player is still in the lobby.
+      let warmed = false;
+      let warmMaterials = [];
+      let coldPrograms = [];
+      function warmUp() {
+        roomPalette ??= createPalette();
+        const sample = createHotelRoom(scene, roomPalette, 2, planRoom(1, 2), roomPositions(1)[1]);
+        optimizeRoom(sample);
+        // Loaded models also use double-sided materials, with and without a texture.
+        // Disposing a program's last material deletes the program, so these two are kept.
+        warmMaterials = [roomPalette.wood, roomPalette.trim].map((material) => Object.assign(material.clone(), { side: THREE.DoubleSide }));
+        const swatches = warmMaterials.map((material) => new THREE.Mesh(new THREE.PlaneGeometry(.1, .1), material));
+        sample.group.add(...swatches);
+        sample.group.visible = false;
+        // Models already loaded are mounted in the following microtasks.
+        setTimeout(() => {
+          if (!inHotel() && !context.app.modal.isOpen()) {
+            const shown = [glowLight, flashlight].map((light) => [light, light.visible]);
+            const lobbyFog = scene.fog, lobbyShown = roomGroup.visible;
+            try {
+              sample.group.visible = true;
+              for (const [light] of shown) light.visible = true;
+              // The lobby and its lamps are hidden in the hotel; the light count must match.
+              roomGroup.visible = false;
+              hotelLights.show();
+              scene.fog = fog;
+              // Include the shading style, because shadows are part of the program as well.
+              hooks.applyFilters('render:frame', () => context.renderer.compile(scene, camera), camera)();
+              coldPrograms = [...context.renderer.info.programs];
+            } finally {
+              for (const [light, on] of shown) light.visible = on;
+              hotelLights.hide();
+              scene.fog = lobbyFog;
+              roomGroup.visible = lobbyShown;
+            }
+          }
+          sample.group.remove(...swatches);
+          disposeHotel([sample.group], roomPalette);
+        }, 50);
+      }
+      // Rooms leave the scene graph while hidden; their matrices need no updates.
+      function showRoom(room, on) {
+        room.group.visible = on;
+        if (on && !room.group.parent) scene.add(room.group);
+        else if (!on && room.group.parent) room.group.removeFromParent();
+      }
+      // Prepare the next rooms in slices of a few milliseconds, then release one passed room at a time.
+      function maintainRooms(s) {
+        const first = oldest(s);
+        const last = Math.min(ROOM_COUNT, s.room + 2);
+        for (let n = s.room + 1; n <= last; n++) if (!rooms[n - 1]) {
+          preparing ??= { number: n, steps: prepareRoom(n) };
+          advanceRoom(3);
+          return;
+        }
+        if (localRoom.number < first || travel) return;
+        for (let n = 1; n <= ROOM_COUNT; n++) if ((n < first || n > last + 1) && rooms[n - 1]) {
+          disposeHotel([rooms[n - 1].group], roomPalette);
+          rooms[n - 1] = undefined;
+          return;
+        }
+      }
       function ensureRoom(number) {
-        if (number < 1 || number > ROOM_COUNT) return;
-        rooms[number - 1] ??= createHotelRoom(scene, roomPalette, number, planRoom(builtSeed, number), positions[number - 1]);
+        if (number < 1 || number > ROOM_COUNT || rooms[number - 1]) return;
+        // Needed right now: finish the room being prepared, or build it in one go.
+        if (preparing?.number === number) { advanceRoom(Infinity); return; }
+        rooms[number - 1] = optimizeRoom(createHotelRoom(scene, roomPalette, number, planRoom(builtSeed, number), positions[number - 1]));
+      }
+      function* prepareRoom(number) {
+        const room = yield* hotelRoomSteps(scene, roomPalette, number, planRoom(builtSeed, number), positions[number - 1]);
+        yield* optimizeSteps(room);
+        return room;
+      }
+      function advanceRoom(budget) {
+        const { number, steps } = preparing;
+        runFor(steps, budget, (room) => {
+          preparing = null;
+          rooms[number - 1] = room;
+          showRoom(room, false);
+        });
+      }
+      // Run an abandoned build to its end so that its meshes and materials can be released.
+      function cancelRoom() {
+        if (!preparing) return;
+        const { steps } = preparing;
+        preparing = null;
+        runFor(steps, Infinity, (room) => disposeHotel([room.group], roomPalette));
       }
       // One contiguous walkable area, with logical rooms selected by the actual position.
       // Every threshold owns a solid wall except the door opening.
@@ -338,10 +426,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const roomProgress=at=>{const room=roomAt(at);return room?progressZ(room.layout,at):null;};
       const spawnYaw=room=>Math.PI+(room.layout.quarter??0)*Math.PI/2;
       hooks.filter('area:visible', (visible, id) => visible || (id === HOTEL_AREA && inHotel()));
+      // Phones keep the top bar on screen, so the HUD starts below it.
+      const placeHud = () => hud.style.setProperty('--hotel-bar', `${Math.round(context.frame.topBar.getBoundingClientRect().bottom)}px`);
+      const barSize = new ResizeObserver(placeHud);
+      barSize.observe(context.frame.topBar);
       function beginView() {
         if (savedView) return;
         savedView = true;
-        releaseTopBar = context.frame.suppressTopBar({ allowHover: true });
+        placeHud();
         savedBackground = scene.background;
         savedFog = scene.fog;
         if (player.photo.state.active) player.photo.toggle();
@@ -353,8 +445,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       function restoreView() {
         restorePeekLook();
-        releaseTopBar?.();
-        releaseTopBar = null;
         if (savedView) {
           for (const [lamp, intensity] of hemispheres) lamp.intensity = intensity;
           scene.background = savedBackground;
@@ -373,7 +463,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         for (const item of remoteLights.values()) item.hide();
         hotelLights.hide();
         updateCutaway(rooms,camera.position,actor.position,viewHeight(),false);
-        for (const room of rooms.filter(Boolean)) room.group.visible = false;
+        for (const room of rooms.filter(Boolean)) showRoom(room, false);
         animation.fear(false);
         hideMotion = null;
         pending = null;
@@ -886,6 +976,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       hooks.filter('multiplayer:action', (a) => ({ ...a, hotelHidden: inHotel() && localHidden && !hideMotion, hotelLight: carryingLight(), hotelHeld: pending?.prop||(carryingItem()?heldCode:''), hotelLightDraw: canHoldLight() ? Math.round(lightDraw * 100) / 100 : 0, hotelBeam: beamOn(), hotelFear: fearMotion() }));
       hooks.filter('multiplayer:receive-action', (a, raw) => ({ ...a, hotelHidden: raw.hotelHidden === true, hotelLight: raw.hotelLight === true, hotelHeld: ['F','P','L','K'].includes(raw.hotelHeld)?raw.hotelHeld:'', hotelLightDraw: Number.isFinite(raw.hotelLightDraw) ? THREE.MathUtils.clamp(raw.hotelLightDraw, 0, 1) : Number(raw.hotelLight === true), hotelBeam: raw.hotelBeam === true, hotelFear: Number.isFinite(raw.hotelFear) ? THREE.MathUtils.clamp(raw.hotelFear, 0, 1) : 0 }));
 
+      // Danger keeps the full frame rate even when the player holds still.
+      hooks.filter('render:rate', (rate) => inHotel() && !terminal(snapshot?.phase) && fearPhase() ? Math.max(rate, 60) : rate);
       hooks.on('player:update', (dt) => {
         const now=performance.now();
         const elapsed=Math.max(0,(now-lastFrameAt)/1000);
@@ -969,7 +1061,12 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           }
         }
         gate.pivot.rotation.y = THREE.MathUtils.damp(gate.pivot.rotation.y, travel?.door === gate && travel.phase !== 'approach' ? Math.PI / 2 : 0, 6, dt);
-        if (!inHotel()) return;
+        if (!inHotel()) {
+          // The first use of a program waits for the GPU; spread that over lobby frames too.
+          if (coldPrograms[0]?.isReady()) coldPrograms.shift().getUniforms();
+          if (!warmed && portal.area() === 'room' && !travel && (warmClock += dt) > 1.5) { warmed = true; warmUp(); }
+          return;
+        }
         const s = run && authority() ? run.state : snapshot;
         animation.updateFear(dt);
         if (!localHidden && !hideMotion) localRoom = roomAt(actor.position)??localRoom??rooms[snapshot.room-1];
@@ -1010,18 +1107,13 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         } else if (localHidden && localCloset) {
           actor.position.set(localCloset.position.x, 0, localCloset.position.z);
         }
-        prefetchClock += dt;
-        if (prefetchClock > 0.7 && s.phase !== 'opening') {
-          prefetchClock = 0;
-          ensureRoom(s.room + 2);
-          ensureRoom(s.room + 3);
-        }
+        maintainRooms(s);
         clock += dt;
         const active = activeRooms();
         const threatZ = s.phase === 'passing' ? threatPosition(s, positions) : null;
         const threatRoom = threatZ === null ? null : roomAtProgress(threatZ) ?? rooms[s.room - 1];
         sound.update(dt, { phase: s.phase, room: s.room, hidden: localHidden,
-          threat: threatRoom && { kind: rooms[s.room - 1]?.plan.threat ?? 'rush', ...hear({ x: threatRoom.centre.x, z: threatZ }, 7) } },
+          threat: threatRoom && { kind: rooms[s.room - 1]?.plan.threat ?? 'rush', ...hear(localToWorld(threatRoom.layout, routeAt(threatRoom.layout, threatZ)), 7) } },
         (name) => {
           const angle = Math.random() * Math.PI * 2;
           playAt(name, { x: actor.position.x + Math.sin(angle) * 6, z: actor.position.z + Math.cos(angle) * 6 }, 0.6);
@@ -1032,7 +1124,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const visible = preview ? [...active, preview] : active;
         for (const candidate of rooms.filter(Boolean)) {
           const n = candidate.number;
-          candidate.group.visible = visible.includes(candidate);
+          showRoom(candidate, visible.includes(candidate));
           candidate.rear.frame.visible = n === oldest(s);
           candidate.rear.pivot.rotation.y = THREE.MathUtils.damp(candidate.rear.pivot.rotation.y, travel?.door === candidate.rear && travel.phase !== 'approach' ? Math.PI / 2 : 0, 6, dt);
           if (!candidate.group.visible) continue;
@@ -1192,6 +1284,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         // Only the local third-person camera uses cutaway walls. Geometry and
         // collision state remain unchanged for movement and network peers.
         const peeking=closetViewActive();
+        if(player.view.state.mode===3&&!peeking)keepDoorsVisible(rooms,camera.position,{x:actor.position.x,y:actor.position.y+viewHeight()*.88,z:actor.position.z});
         updateCutaway(rooms,camera.position,actor.position,viewHeight(),player.view.state.mode===3&&!peeking);
         if (player.view.state.mode===2&&!peeking) {
           const b=localRoom.bounds;
@@ -1261,7 +1354,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       context.onDispose(() => {
         returnLobby();
         hud.remove();
+        cancelRoom();
+        barSize.disconnect();
         disposeHotel([gate.frame, ...rooms.filter(Boolean).map((room) => room.group)]);
+        for (const material of [...warmMaterials, ...Object.values(roomPalette ?? {})]) { material.map?.dispose(); material.dispose(); }
         flashlight.removeFromParent();
         flashlight.target.removeFromParent();
         flashlight.dispose();

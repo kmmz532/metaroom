@@ -64,10 +64,13 @@ export function fitArtModel(template,{w,h,d,yaw=0,materials={}}){
 }
 export function mountArt(parent,name,{x,y,z,...fit},fallback){
  const anchor=new THREE.Group();anchor.position.set(x,y,z);parent.add(anchor);
+ if(fallback)fallback.userData.keepSeparate=true;
  load(name).then(template=>{
   for(let node=anchor;node;node=node.parent)if(node.userData.hotelDisposed)return;
   if(!anchor.parent)return;
-  anchor.add(fitArtModel(template,fit));
+  const model=fitArtModel(template,fit);
+  model.traverse(node=>{node.updateMatrix();node.matrixAutoUpdate=false;});
+  anchor.add(model);
   if(fallback)fallback.visible=false;
  }).catch(()=>{});
  return anchor;

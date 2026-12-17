@@ -1,20 +1,28 @@
-// Hotel sound direction: looping beds, the approaching threat, heartbeat and distant noises.
+// Hotel sound direction: quiet ambience that comes and goes, occasional noises, the approaching threat, heartbeat and chase music.
 // Recordings are CC0 (see CREDITS.md). Playback and the volume setting belong to the audio plugin.
+import { CHASE_END, CHASE_START, ROOM_COUNT } from './game.js';
+
 const DISTANT = ['creak-1', 'door', 'creak-2', 'knock', 'moan'];
 const THREATENED = ['waiting', 'warning', 'passing', 'rebound', 'chase-intro', 'chase'];
 
+const bedFor = (room) => room === ROOM_COUNT ? 'last-circuit' : room > CHASE_END ? 'still-corridor' : room > 15 ? 'deep' : 'ambient';
+// Long recordings are decoded only when they are about to be used, to save memory on phones.
+const MUSIC = ['ambient', 'deep', 'chase', 'narrow-passage', 'still-corridor', 'last-circuit'];
+const SWELL_SECONDS = 22;
+
 // Target level of every loop for the current situation. Loops that are not listed fade out.
-export function loopLevels({ phase, room, hidden = false, threat = null }) {
+export function loopLevels({ phase, room, hidden = false, threat = null, swell = false }) {
   if (phase === 'failed' || phase === 'complete') return {};
-  if (phase === 'chase' || phase === 'chase-intro')
-    return phase === 'chase' ? { chase: { gain: 0.75 }, 'heart-fast': { gain: 0.35 } } : { 'heart-fast': { gain: 0.6 } };
+  if (phase === 'chase-intro') return { 'heart-fast': { gain: 0.6 } };
+  if (phase === 'chase') {
+    const music = room > CHASE_START ? 'narrow-passage' : 'chase';
+    return { [music]: { gain: music === 'chase' ? 0.75 : 0.48 }, 'heart-fast': { gain: 0.35 } };
+  }
   const tense = THREATENED.includes(phase);
-  const levels = {
-    ambient: { gain: tense ? 0.2 : 0.5 },
-    // The building itself grows louder on higher floors.
-    deep: { gain: (tense ? 0.5 : 0.12) + 0.3 * Math.min(1, room / 50) }
-  };
-  if (phase === 'waiting') levels['heart-slow'] = { gain: 0.35 };
+  const levels = {};
+  // Ambience drifts in and out instead of playing all the time.
+  if (swell && !tense) levels[bedFor(room)] = { gain: 0.3 };
+  if (phase === 'waiting') levels['heart-slow'] = { gain: 0.3 };
   else if (tense) levels['heart-fast'] = { gain: hidden ? 0.7 : 0.5 };
   if (phase === 'passing' && threat) levels[threat.kind] = { gain: threat.gain, pan: threat.pan };
   return levels;
@@ -23,19 +31,27 @@ export function loopLevels({ phase, room, hidden = false, threat = null }) {
 export function createHotelSound(audio, random = Math.random) {
   const loops = new Map();
   let loaded = false;
-  let distant = 12;
+  let distant = 15;
+  let swell = 8; // Seconds until the next swell; negative while one is playing.
+  const recordings = new Map();
   // Recordings are fetched on the first visit rather than when the sample starts.
   function load() {
     if (loaded) return;
     loaded = true;
-    const recordings = import.meta.glob('./assets/*.mp3', { eager: true, query: '?url', import: 'default' });
-    for (const [path, url] of Object.entries(recordings))
-      audio.addEffect(`night-hotel/${path.split('/').at(-1).replace(/\.mp3$/, '')}`, { url });
+    const files = import.meta.glob('./assets/*.mp3', { eager: true, query: '?url', import: 'default' });
+    for (const [path, url] of Object.entries(files)) recordings.set(path.split('/').at(-1).replace(/\.mp3$/, ''), url);
+    for (const name of recordings.keys()) if (!MUSIC.includes(name.replace(/^loop-/, ''))) prepare(name);
+  }
+  function prepare(name) {
+    if (!recordings.has(name)) return;
+    audio.addEffect(`night-hotel/${name}`, { url: recordings.get(name) });
+    recordings.delete(name);
   }
   function stop() {
     for (const loop of loops.values()) loop.stop(0.6);
     loops.clear();
-    distant = 12;
+    distant = 15;
+    swell = 8;
   }
   return {
     load,
@@ -47,16 +63,27 @@ export function createHotelSound(audio, random = Math.random) {
     // Call every frame inside the hotel. onDistant(name) places an occasional far-off noise.
     update(dt, situation, onDistant) {
       load();
-      const levels = loopLevels(situation);
+      if (situation.phase === 'safe') {
+        swell -= dt;
+        if (swell < -SWELL_SECONDS) swell = 25 + random() * 25;
+      } else swell = Math.max(swell, 12);
+      if (situation.room >= CHASE_START - 1 && situation.room <= CHASE_END) for (const name of ['chase', 'narrow-passage']) prepare(`loop-${name}`);
+      const levels = loopLevels({ ...situation, swell: swell < 0 });
       for (const [name, level] of Object.entries(levels)) {
-        if (!loops.has(name)) loops.set(name, audio.playLoop(`night-hotel/loop-${name}`, { ...level, fade: 0.8 }));
+        if (!loops.has(name)) {
+          prepare(`loop-${name}`);
+          loops.set(name, audio.playLoop(`night-hotel/loop-${name}`, { ...level, fade: name === bedFor(situation.room) ? 5 : 0.8 }));
+        }
         else loops.get(name).set(level);
       }
-      for (const [name, loop] of loops) if (!levels[name]) { loop.stop(name === 'chase' ? 1.5 : 0.9); loops.delete(name); }
+      for (const [name, loop] of loops) if (!levels[name]) {
+        loop.stop(name === 'chase' || name === 'narrow-passage' ? 1.5 : MUSIC.includes(name) ? 5 : 0.9);
+        loops.delete(name);
+      }
       if (situation.phase !== 'safe') return;
       distant -= dt;
       if (distant > 0) return;
-      distant = 14 + random() * 22;
+      distant = 18 + random() * 22;
       // The voice is reserved for rooms after the introduction and the first floor.
       const names = situation.room > 10 ? DISTANT : DISTANT.slice(0, -1);
       onDistant?.(`distant-${names[Math.floor(random() * names.length)]}`);

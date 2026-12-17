@@ -83,7 +83,7 @@ function bakeColor(geometry, { r, g, b }) {
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 }
 
-function mergeScope(scope, referenced) {
+export function mergeScope(scope, referenced) {
   const meshes = [];
   collectScope(scope, referenced, meshes);
   const buckets = new Map();
@@ -101,7 +101,8 @@ function mergeScope(scope, referenced) {
     const baked = canBake(list[0]);
     const geometry = mergeGeometries(
       list.map((mesh) => {
-        const g = mesh.geometry.clone();
+        // clone() は元の形（BoxGeometry など）を作り直してから写すため、BufferGeometry へ直接写す
+        const g = new THREE.BufferGeometry().copy(mesh.geometry);
         g.clearGroups();
         if (baked) bakeColor(g, mesh.material.color);
         return g.applyMatrix4(local.multiplyMatrices(toScope, mesh.matrixWorld));

@@ -42,7 +42,15 @@ export function placeHandTool(model,code,hand,forward,twist=0){
  model.visible=true;
 }
 export function resetHeldModels(...models){for(const model of models)model.visible=false;}
-export function keyModel(){
+// Copies share the merged geometry, as every room holds at least one key.
+const templates=new Map();
+function shared(name,build){
+ if(!templates.has(name))templates.set(name,build());
+ return templates.get(name).clone(true);
+}
+export const keyModel=()=>shared('key',buildKey);
+export const lockpickModel=()=>shared('lockpick',buildLockpick);
+function buildKey(){
  const group=new THREE.Group(),brass=material(0xb69a60,.72,.34),worn=material(0x7d6436,.6,.5);
  // Trefoil bow, turned collars and a notched bit; the tip stays at x=.1175.
  for(const [x,z] of [[-.083,0],[-.053,.024],[-.053,-.024]])part(group,brass,new THREE.TorusGeometry(.021,.0058,10,24),x,0,z,Math.PI/2);
@@ -52,7 +60,7 @@ export function keyModel(){
  part(group,brass,plate([[.080,.004],[.1125,.004],[.1125,.047],[.104,.047],[.104,.033],[.098,.033],[.098,.047],[.088,.047],[.088,.027],[.080,.027]],.009),0,0,0,Math.PI/2);
  return compact(group);
 }
-export function lockpickModel(){
+function buildLockpick(){
  const g=new THREE.Group(),steel=material(0xa6a8a5,.8,.3),handle=material(0x4c3425,.05,.62),brass=material(0xa98c52,.7,.38);
  // Slim hooked pick ending at z=.1365, with a scaled wooden grip and a tension wrench.
  part(g,steel,plate([[-.0055,-.06],[.0055,-.06],[.0038,.104],[.006,.117],[.017,.127],[.015,.1365],[.005,.133],[-.004,.121],[-.0055,.104]],.0055,.001),0,0,0,Math.PI/2);

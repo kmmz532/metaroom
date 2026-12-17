@@ -576,3 +576,18 @@ test('turn rooms reserve the entry and align the lateral corridor with the next 
   for(const n of [12,22,37]){const p=positions[n-1];assert.equal(planRoom(seed,n).layout,'turn');assert.equal(p.entryX,0);assert.equal(p.exitX,p.mirror*1.95);assert.equal(positions[n].entryX,p.exitX);assert.equal(p.decoyX,null);}
  }
 });
+
+test('a closed door pulls the camera in front of it and stays visible',async()=>{
+ const {keepDoorsVisible,updateCutaway}=await import('../sample/plugins/night-hotel/cutaway.js');
+ const door={frame:{visible:true},pivot:{rotation:{y:0}}},full={visible:true};
+ const bounds={min:{x:-.82,y:0,z:1.8},max:{x:.82,y:2.45,z:2.2}};
+ const rooms=[{group:{visible:true},roof:null,cutaways:[{full,low:null,bounds,door}]}];
+ const actor={x:0,y:0,z:0},head={x:0,y:1.4,z:0},camera={x:0,y:1.4,z:3.4};
+ keepDoorsVisible(rooms,camera,head);assert.ok(camera.z<1.8&&camera.z>1.4);
+ updateCutaway(rooms,camera,actor,1.6,true);assert.equal(full.visible,true);
+ // With no room in front of the door the camera stays and the door opens the view.
+ const close={x:0,y:1.4,z:4.6};keepDoorsVisible(rooms,close,{x:0,y:1.4,z:1.4});assert.equal(close.z,4.6);
+ updateCutaway(rooms,close,{x:0,y:0,z:1.4},1.6,true);assert.equal(full.visible,false);
+ door.pivot.rotation.y=Math.PI/2;keepDoorsVisible(rooms,close,{x:0,y:1.4,z:1.4});assert.equal(close.z,4.6);
+ updateCutaway(rooms,close,{x:0,y:0,z:1.4},1.6,true);assert.equal(full.visible,true);
+});

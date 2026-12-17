@@ -29,10 +29,13 @@ export function batchRoom(group) {
   }
 }
 
-export function createHotelLights(scene) {
+// Every fragment evaluates every light. Phones use a smaller pool; the count never changes
+// inside the hotel because a new count recompiles all materials.
+export const lightPoolSize = () => globalThis.matchMedia?.('(hover: hover) and (pointer: fine)').matches === false ? 5 : 11;
+export function createHotelLights(scene, size = lightPoolSize()) {
   const group = new THREE.Group();
   const point = new THREE.Vector3();
-  const lights = Array.from({ length: 11 }, () => {
+  const lights = Array.from({ length: size }, () => {
     const light = new THREE.PointLight(0xffd3a0, 0, 8, 2);
     group.add(light);
     return light;
@@ -57,6 +60,7 @@ export function createHotelLights(scene) {
       }
       while (index < lights.length) lights[index++].intensity = 0;
     },
+    show() { group.visible = true; },
     hide() {
       group.visible = false;
       for (const light of lights) light.intensity = 0;

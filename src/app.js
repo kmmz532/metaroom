@@ -25,6 +25,7 @@ import { lang as coreLang } from './lang/index.js';
 import { createPluginHost } from './plugins.js';
 import { createAssets } from './assets.js';
 import { createShaders } from './shaders.js';
+import { createRenderPacer, RATES } from './render-pacing.js';
 import { createRenderQuality, RENDER_QUALITY_LEVELS } from './render-quality.js';
 import { createDialog } from './ui/dialog.js';
 import { createFrame } from './ui/frame.js';
@@ -224,14 +225,24 @@ export function createMetaroom({
 
   // ---- 毎フレーム ----
   const timer = new Timer();
+  const pacer = createRenderPacer();
+  for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'touchmove', 'resize'])
+    addEventListener(event, () => pacer.touch(performance.now()), { capture: true, passive: true });
   function start(update = () => {}) {
     renderer.setAnimationLoop((time) => {
+      let rate = Infinity;
+      if (!renderer.xr.isPresenting && quality.state.quality !== 'high') {
+        rate = hooks.applyFilters('render:rate', pacer.rate(time, { paused: modal.isOpen() }));
+        if (!pacer.due(time, rate)) return;
+      }
       timer.update(time);
-      quality.update(time);
-      const dt = Math.min(timer.getDelta(), maxDelta);
+      // 間引いている間の間隔は、GPU の負荷の判断に使わない
+      quality.update(rate < RATES.active ? null : time);
+      const dt = Math.min(timer.getDelta(), Math.max(maxDelta, 1.5 / rate));
       // update の戻り値: true は描画済み。{ camera, rendered } は使ったカメラと、描画済みかどうか
       const result = update(dt);
       const view = result?.camera ?? camera;
+      pacer.watch(view.matrixWorld.elements, time);
       const rendered = result === true || result?.rendered === true;
       hooks.emit('frame', dt, view);
       if (!rendered) hooks.applyFilters('render:frame', () => renderer.render(scene, view), view)();

@@ -1,7 +1,6 @@
 import { BEND_Z, canonicalPoint, canonicalBounds } from './world-map.js';
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots } from './game.js';
-import { batchRoom } from './render.js';
 import { architecturalBox, buildWall, buildDoorLintel, boundaryWallZ, WALL_THICKNESS, floorSurface, planRugs, buildRug } from './walls.js';
 import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
 import { CLOSET_LOUVERS } from './closet-view.js';
@@ -157,8 +156,15 @@ export function createPalette() {
   };
 }
 
+// Equal parts share one geometry. Merging copies it, and a disposed one is uploaded again on use.
+const boxes = new Map();
+function boxGeometry(w, h, d) {
+  const key = `${w},${h},${d}`;
+  if (!boxes.has(key)) boxes.set(key, new THREE.BoxGeometry(w, h, d));
+  return boxes.get(key);
+}
 function box(parent, material, x, y, z, w, h, d) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  const mesh = new THREE.Mesh(boxGeometry(w, h, d), material);
   mesh.position.set(x, y, z);
   parent.add(mesh);
   return mesh;
@@ -305,7 +311,12 @@ export function buildPendant(parent,palette,bulb){
  return parent;
 }
 
-export function createHotelRoom(scene, palette, number, plan, layout) {
+export function createHotelRoom(...options) {
+  const steps = hotelRoomSteps(...options);
+  for (;;) { const { done, value } = steps.next(); if (done) return value; }
+}
+// Yields between groups of props so upcoming rooms can be built over several frames.
+export function* hotelRoomSteps(scene, palette, number, plan, layout) {
   const {centre:z,depth:DEPTH,width:WIDTH,entryX=0,exitX=0,decoyX=null,bend=0}=layout;
   if(bend)plan={...plan,mirror:layout.renderMirror};
   const x = 40;
@@ -332,7 +343,10 @@ export function createHotelRoom(scene, palette, number, plan, layout) {
     return full;
   }
   function wallSection(cx,cz,w,d){rugObstacles.push(footprint(cx,cz,w,d));const full=new THREE.Group();group.add(full);full.userData.staticWall=true;return cutPart(full,cx,cz,w,d);}
-  function cutDoor(door,cx,cz,w,d){const full=new THREE.Group();for(const child of [...door.frame.children])full.add(child);door.frame.add(full);cutPart(full,cx,cz,w,d,2.45,false);}
+  function cutDoor(door,cx,cz,w,d){
+    const full=new THREE.Group();for(const child of [...door.frame.children])full.add(child);door.frame.add(full);
+    cutPart(full,cx,cz,w,d,2.45,false);cutaways.at(-1).door={frame:door.frame,pivot:door.pivot};
+  }
   const sideWalls=new Map();
   const closetSlots = slotsFor(plan, DEPTH);
   const reserved = closetSlots.map(closetClearance);
@@ -420,7 +434,9 @@ export function createHotelRoom(scene, palette, number, plan, layout) {
   let surfaceTarget = null;
   const bulbMaterial = palette.glass.clone();
   const fixtures = plan.layout === 'corridor' ? corridorFixtures() : [-2.3, 2.1].map(z => ({ x: 0, z, range: 8, strength: 1 }));
+  yield;
   for (const { x: fx, z: dz, range, strength } of fixtures) {
+    yield;
     if (plan.layout !== 'corridor') box(roof, palette.trim, 0, 2.70, dz, WIDTH, 0.16, 0.20);
     const pendant = new THREE.Group();
     pendant.position.set(fx, 2.65, dz);
@@ -589,6 +605,7 @@ export function createHotelRoom(scene, palette, number, plan, layout) {
     const corridorX = CORRIDOR.halfAisle;
     const opening = DOOR_OPENING.width;
     for (const slot of sideSlots()) {
+      yield;
       const { index, side, z: cz } = slot;
       const wx = side * corridorX;
       const span = (CORRIDOR.depth - opening) / 2;
@@ -831,6 +848,7 @@ export function createHotelRoom(scene, palette, number, plan, layout) {
   box(windowWall,palette.trim,wx,1.72,windowZ,.12,1.72,1.21);
   box(windowWall,new THREE.MeshStandardMaterial({map:windowMap,emissive:0x253849,emissiveIntensity:.22,roughness:.77}),wx-.075,1.72,windowZ,.025,1.60,1.10);
   box(windowWall,palette.wood,wx-.13,.91,windowZ,.29,.09,1.32);
+  yield;
   if(windowKind!==2){
     const rod=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,1.82,12),palette.gold);
     rod.rotation.x=Math.PI/2;rod.position.set(wx-.24,2.62,windowZ);windowWall.add(rod);
@@ -841,6 +859,7 @@ export function createHotelRoom(scene, palette, number, plan, layout) {
   }
   // Small plants sit on furniture, not on the escape route or key surface.
   if(['reception','ballroom'].includes(plan.layout))mountArt(group,'plant',{x:tableX,y:dy(1.0),z:tableZ-.48,w:.20,h:.32,d:.20});
+  yield;
   const closets = closetSlots.slice(0, plan.closets).map(([cx, cz, direction], index) => {
   const closet = new THREE.Group();
   closet.position.set(cx, 0, cz);
@@ -903,6 +922,7 @@ export function createHotelRoom(scene, palette, number, plan, layout) {
     drawers[plan.lootDrawer].mesh.add(loot);
   }else group.add(loot);
   loot.visible = Boolean(plan.loot)&&!plan.chest&&plan.lootDrawer<0;
+  yield;
   const creature = new THREE.Group();
   const shadow = new THREE.MeshBasicMaterial({ color: 0x080609 });
   const eye = new THREE.MeshBasicMaterial({ color: 0xff8862 });
@@ -964,8 +984,6 @@ export function createHotelRoom(scene, palette, number, plan, layout) {
   }
   const rugPalette={...palette,carpet:['bedroom','library'].includes(plan.layout)?palette.alternateRug:palette.carpet};
   if(!turn&&!bend)for(const rug of planRugs(plan.layout,WIDTH,DEPTH,rugObstacles))buildRug(group,rugPalette,rug.width,rug.depth,rug.z);
-  for(const part of cutaways)if(part.full.userData.staticWall)batchRoom(part.full);
-  batchRoom(group);
   const room={
     number, bulbMaterial, lightLevel: 6.8,
     id: roomId(number), group, roof, cutaways, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, decoy, lowPass, drawers, battery, loot, chest, powerPanel, circuits, plan, tableX, bedCollider,
@@ -987,16 +1005,18 @@ export function createHotelRoom(scene, palette, number, plan, layout) {
   return placeRoomGeometry(room,layout);
 }
 
-export function disposeHotel(groups) {
+// Palette materials are shared by every room; pass the palette to keep them.
+export function disposeHotel(groups, palette = null) {
   const resources = new Set();
+  const shared = new Set(Object.values(palette ?? {}));
   for (const group of groups) {
     group.userData.hotelDisposed=true;
     group.traverse((node) => {
       if (node.geometry && !isSharedArtGeometry(node.geometry)) resources.add(node.geometry);
       for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
-        if (!material) continue;
+        if (!material || shared.has(material)) continue;
         resources.add(material);
-        if (material.map) resources.add(material.map);
+        if (material.map && ![...shared].some((m) => m.map === material.map)) resources.add(material.map);
       }
     });
     group.removeFromParent();

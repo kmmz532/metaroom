@@ -56,12 +56,16 @@ test('a loop starts after unlocking, follows level and volume, and stops once', 
 });
 
 test('hotel loops follow the threat and fall silent at the end of a run', () => {
-  const calm = loopLevels({ phase: 'safe', room: 5 });
+  assert.deepEqual(loopLevels({ phase: 'safe', room: 5 }), {});
+  assert.ok(loopLevels({ phase: 'safe', room: 5, swell: true }).ambient);
   const threat = { kind: 'echo', gain: 0.4, pan: -0.5 };
   const passing = loopLevels({ phase: 'passing', room: 5, threat });
-  assert.ok(passing.ambient.gain < calm.ambient.gain);
+  assert.equal(passing.ambient, undefined);
   assert.deepEqual(passing.echo, { gain: 0.4, pan: -0.5 });
-  assert.ok(loopLevels({ phase: 'chase', room: 31 }).chase);
+  assert.ok(loopLevels({ phase: 'chase', room: 30 }).chase);
+  for (const room of [31, 34]) assert.ok(loopLevels({ phase: 'chase', room })['narrow-passage']);
+  for (const room of [35, 49]) assert.ok(loopLevels({ phase: 'safe', room, swell: true })['still-corridor']);
+  assert.ok(loopLevels({ phase: 'safe', room: 50, swell: true })['last-circuit']);
   for (const phase of ['failed', 'complete']) assert.deepEqual(loopLevels({ phase, room: 5 }), {});
 });
 
