@@ -967,6 +967,12 @@ body.radial-open #top-bar-handle {
   font-size: inherit;
   font-weight: 700;
 }
+/* 高さの足りない横画面では、操作ガイドを開いている間、重なるタッチ用のボタンを隠す */
+@media (max-height: 500px) {
+  body:has(#help-card:not(.hidden)) #touch-actions {
+    display: none;
+  }
+}
 #help-card .help-shortcuts + h2 {
   margin-top: 12px;
   padding-top: 10px;
