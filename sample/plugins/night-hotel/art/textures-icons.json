@@ -61,5 +61,33 @@
     "to": "art/textures/wall_wood_trimsheet.png",
     "license": "CC0",
     "sha": "781fd276241761cc9fa9fe8ff6bd400c1c52b0cf"
+  },
+  {
+    "source": "game-icons/icons",
+    "from": "delapouite/jump-across.svg",
+    "to": "art/icons/jump-across.svg",
+    "license": "CC-BY-3.0",
+    "sha": "f284d0f6a4d64213c208127425308dd92562c44d"
+  },
+  {
+    "source": "game-icons/icons",
+    "from": "delapouite/half-body-crawling.svg",
+    "to": "art/icons/half-body-crawling.svg",
+    "license": "CC-BY-3.0",
+    "sha": "5cf7e880241344f4afb55d9e494a6712dba8a611"
+  },
+  {
+    "source": "game-icons/icons",
+    "from": "delapouite/hamburger-menu.svg",
+    "to": "art/icons/hamburger-menu.svg",
+    "license": "CC-BY-3.0",
+    "sha": "3bf62908df296744986f86363f8d62de323dca34"
+  },
+  {
+    "source": "game-icons/icons",
+    "from": "delapouite/body-height.svg",
+    "to": "art/icons/body-height.svg",
+    "license": "CC-BY-3.0",
+    "sha": "cf010186b1a5d7d05ee15ea545ba8bb04ffbfc76"
   }
 ]

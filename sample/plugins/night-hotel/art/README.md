@@ -11,3 +11,5 @@ Tables, cabinets, shelves, ceiling lights and boxes use the same CC0 Furniture K
 ## Paintings and windows
 
 The Metropolitan Museum of Art Open Access (CC0): Vincent van Gogh, *Wheat Field with Cypresses* (1889); Paul Cézanne, *Still Life with Apples and a Pot of Primroses* (ca. 1890); Auguste Renoir, *Still Life with Peaches* (1881). Files obtained via Openhall's documented Met image copies. See interiors.json for original object pages and source blob IDs. The windows and potted plant are Kenney CC0 assets. Curtain meshes are original geometry.
+
+Touch controls use Delapouite's jump-across, half-body-crawling, hamburger-menu and body-height icons (CC BY 3.0, Game-icons.net). Background removed and tinted using CSS masks.

@@ -7,6 +7,7 @@ import { loadCheckpoints, saveCheckpoint } from './save.js';
 import { createResult, loadResults, storeResult } from './results.js';
 import { resultView, historyView } from './result-view.js';
 import { createHotelHud } from './hud.js';
+import { createHotelTouchUi } from './touch-ui.js';
 import { prefetchHotelArt } from './art.js';
 import { lighterModel, lockpickModel, disposeItem } from './items.js';
 import { createHotelLights } from './render.js';
@@ -120,6 +121,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const ui = createHotelHud(t);
       const {hud,title,hint,items,retry,result:resultButton} = ui;
       document.body.append(hud);
+      const touchUi=createHotelTouchUi({hud,app:context.app,hooks,player,t});
       const inHotel = () => localRoom !== null && portal.area() === 'night-hotel';
       const sittingOnFloor = () => player.sitState.seat?.floor ? player.sitState.blend : 0;
       const coveredByFurniture = (r, at, heading, height, prone, seated) => underBed(r.bedCollider, at, heading, height, prone) || r.desks.some(d => underDesk(d.bounds, at, height, seated, prone, heading));
@@ -330,6 +332,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         scene.background = background;
         scene.fog = fog;
         hud.hidden = false;
+        touchUi.enter();
       }
       function restoreView() {
         releaseTopBar?.();
@@ -368,6 +371,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         sound.chase(false);
         motionSamples.clear();
         hud.hidden = true;
+        touchUi.leave();
       }
       function returnLobby() {
         if (localRoom) {
@@ -1077,6 +1081,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const roomLabel = doorNumber(number);
         if (title.textContent !== roomLabel) title.textContent = roomLabel;
         ui.update(s,room,battery,selected,glowTime,self(),lighterFuel,Boolean(localHidden)||terminal(s.phase));
+        touchUi.update(frozen()||terminal(s.phase));
         const message = s.phase === 'failed' ? 'failed' : s.phase === 'complete' ? 'complete' : s.phase==='chase-intro'?'chaseIntro':s.phase==='chase'?'chaseRun':
           s.phase === 'warning' ? 'warning' : s.phase === 'passing' ? 'passing' : s.phase === 'rebound' ? 'rebound' : s.phase === 'waiting' ? 'presence' :
           s.phase === 'opening' ? 'opening' : localHidden || bedCovered ? 'hidden' :

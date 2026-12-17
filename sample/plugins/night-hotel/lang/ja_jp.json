@@ -107,5 +107,9 @@
   "hotel.chaseRun": "走れ！ 障害物を避けて次の扉へ。",
   "hotel.circuit": "回路",
   "hotel.finaleObjective": "3か所の回路を復旧して出口を開けよう。",
-  "hotel.finaleLocked": "まだ復旧していない回路がある。"
+  "hotel.finaleLocked": "まだ復旧していない回路がある。",
+  "hotel.touch.menu": "メニュー",
+  "hotel.touch.prone": "伏せる",
+  "hotel.touch.crouch": "しゃがむ",
+  "hotel.touch.jump": "ジャンプ"
 }

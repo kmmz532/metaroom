@@ -1,0 +1,10 @@
+# Night Hotel UI
+Design references (reviewed December 2026):
+- [Roblox Creator Hub: Position and size UI objects](https://create.roblox.com/docs/ui/position-and-size): preserve two-thumb control zones and adapt custom buttons to the device.
+- [Apple HIG: Game controls](https://developer.apple.com/design/human-interface-guidelines/game-controls): safe areas, comfortable placement and input-appropriate control affordances.
+- [Game Accessibility Guidelines: contrast](https://gameaccessibilityguidelines.com/provide-high-contrast-between-text-ui-and-background/): maintain readable text against changing game scenery.
+- [Xbox Accessibility Guideline 107](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/107/): touch target size, spacing and customizability.
+
+Applied decisions: lower left movement, lower right posture and jump, context action directly above, centered five-slot inventory, top-right menu containing view/photo, 44+ CSS px touch targets and safe-area padding. Landscape uses a different vertical arrangement. Controls reuse registered commands rather than inventing game-specific input logic. Use the brass in-world door plaque as the visual reference for HUD hierarchy, Game-icons.net silhouettes and local 3D item renders. Decoration is retained where it communicates selection, danger or the hotel's identity. Text uses a dark backing for contrast. No global/core UI change.
+
+Verify on actual portrait/landscape devices, with menu/dialog/photo mode, and simultaneous movement plus action. Custom control placement and measured contrast remain follow-up work.

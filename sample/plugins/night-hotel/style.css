@@ -58,7 +58,7 @@
 .night-hotel-history-row>span:last-child {text-align:right;}
 .night-hotel-history-row small {display:block;font-size:.75em;opacity:.75;}
 
-body.touch-ui .night-hotel-inventory{bottom:max(190px,calc(env(safe-area-inset-bottom) + 180px));}
+
 @media(max-width:650px){.night-hotel-hud{--hud-left:8px;--hud-right:8px;}.night-hotel-inventory{--slot:clamp(42px,12vw,52px);gap:3px;}.night-hotel-panel strong{font-size:21px;}.night-hotel-objective p{font-size:11px;}.night-hotel-slot>small,.night-hotel-slot>b{font-size:9px;}}
 
 .night-hotel-hud[data-phase='chase'] .night-hotel-vignette{background:radial-gradient(ellipse at center,transparent 42%,#421d1444 76%,#230807c4);}
@@ -77,3 +77,74 @@ body.touch-ui .night-hotel-inventory{bottom:max(190px,calc(env(safe-area-inset-b
 .night-hotel-result-heading .night-hotel-icon{width:1.8em;height:1.8em;}
 .night-hotel-result-metrics>div{border-radius:0;background:#15131066;}
 .night-hotel-result-metrics .night-hotel-icon{color:#b49a6d;}
+
+/* The room plaque echoes the in-world brass signs; decoration indicates
+   hierarchy rather than applying the same card treatment to every element. */
+.night-hotel-panel{background:#1b1814ed;border:1px solid #9d8055;border-left:3px solid #b89b68;min-width:0;padding:5px 11px;}
+.night-hotel-panel::after{content:'';position:absolute;right:3px;top:3px;width:4px;height:4px;background:#b89b68;transform:rotate(45deg);}
+.night-hotel-objective p{font-size:13px;color:#f0e7d6;display:inline-block;background:#151310d9;padding:4px 7px;text-shadow:none;}
+.night-hotel-slot[data-active='true']{border-color:#d6b67c;box-shadow:none;background:#30281cef;}
+.night-hotel-slot[data-active='true']::before{content:'';position:absolute;top:0;right:0;width:10px;height:10px;border-top:2px solid #e8ca92;border-right:2px solid #e8ca92;}
+.night-hotel-slot[data-empty='true']{background:#171410ad;border-color:#82745a66;}
+.night-hotel-touch{display:none;}
+.night-hotel-icon.icon-menu{mask-image:url('./art/icons/hamburger-menu.svg');}
+.night-hotel-icon.icon-jump{mask-image:url('./art/icons/jump-across.svg');}
+.night-hotel-icon.icon-crawl{mask-image:url('./art/icons/half-body-crawling.svg');}
+.night-hotel-icon.icon-crouch{mask-image:url('./art/icons/body-height.svg');}
+body.touch-ui.night-hotel-active{
+ --hotel-safe-bottom:max(10px,env(safe-area-inset-bottom));
+ --hotel-safe-left:max(12px,env(safe-area-inset-left));
+ --hotel-safe-right:max(12px,env(safe-area-inset-right));
+ --hotel-control-bottom:calc(var(--hotel-safe-bottom) + 62px);
+ --hotel-stick:clamp(84px,25vw,104px);
+}
+body.touch-ui.night-hotel-active #view-bar,
+body.touch-ui.night-hotel-active #touch-actions{display:none;}
+body.touch-ui.night-hotel-active #joystick-base{
+ left:var(--hotel-safe-left);bottom:var(--hotel-control-bottom);width:var(--hotel-stick);height:var(--hotel-stick);
+ background:#211d1766;border:1px solid #c3af8c99;
+}
+body.touch-ui.night-hotel-active #joystick-knob{
+ width:36px;height:36px;margin:-18px 0 0 -18px;background:#c9ba9d;box-shadow:none;border:1px solid #efe4cc;
+}
+body.touch-ui.night-hotel-active .night-hotel-hud{--hud-left:var(--hotel-safe-left);--hud-right:var(--hotel-safe-right);--hud-top:max(10px,env(safe-area-inset-top));}
+body.touch-ui.night-hotel-active .night-hotel-panel strong{font-size:24px;}
+body.touch-ui.night-hotel-active .night-hotel-objective{top:calc(var(--hud-top) + 49px);max-width:calc(100% - var(--hud-left) - var(--hud-right));}
+body.touch-ui.night-hotel-active .night-hotel-objective p{font-size:12px;line-height:1.45;}
+body.touch-ui.night-hotel-active .night-hotel-status{top:calc(var(--hud-top) + 104px);max-width:60vw;}
+body.touch-ui.night-hotel-active .night-hotel-inventory{
+ --slot:clamp(44px,12vw,52px);left:50%;transform:translateX(-50%);bottom:var(--hotel-safe-bottom);gap:4px;
+}
+body.touch-ui.night-hotel-active .night-hotel-slot>b{font-size:11px;}
+body.touch-ui.night-hotel-active .night-hotel-touch{display:block;}
+.night-hotel-touch-menu,.night-hotel-touch-button{
+ color:#f0e6d2;background:#211c17ed;border:1px solid #aa916a;
+ pointer-events:auto;touch-action:manipulation;
+}
+.night-hotel-touch-menu{position:absolute;right:var(--hotel-safe-right);top:var(--hud-top);width:48px;height:48px;border-radius:3px;display:grid;place-items:center;}
+.night-hotel-touch-menu .night-hotel-icon{width:24px;height:24px;}
+.night-hotel-touch-actions{position:absolute;right:var(--hotel-safe-right);bottom:var(--hotel-control-bottom);display:flex;gap:6px;align-items:flex-end;}
+.night-hotel-touch-button{width:52px;height:52px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;line-height:1.1;}
+.night-hotel-touch-button[data-command='jump']{width:60px;height:60px;}
+.night-hotel-touch-button .night-hotel-icon{width:23px;height:23px;}
+.night-hotel-touch-button:disabled{opacity:.45;}
+.night-hotel-touch-button[aria-pressed='true']{background:#574323;border-color:#e3c690;}
+.night-hotel-touch-button:active,.night-hotel-touch-menu:active{background:#6a5030;}
+body.touch-ui.night-hotel-active #action-buttons{top:auto;left:auto;right:var(--hotel-safe-right);bottom:calc(var(--hotel-control-bottom) + 72px);transform:none;align-items:flex-end;max-width:min(52vw,260px);}
+body.touch-ui.night-hotel-active #action-buttons button:not(.hidden){
+ background:#211c17f2;color:#f1e6d0;border:1px solid #b49a6d;border-radius:3px;
+ min-height:48px;padding:8px 12px;font-size:13px;text-shadow:none;white-space:normal;flex-wrap:wrap;justify-content:center;
+}
+body.touch-ui.night-hotel-active #action-buttons :is(.key-cap,.mouse-right-icon){display:none;}
+body.touch-ui.night-hotel-active.radial-open :is(.night-hotel-touch-actions,.night-hotel-inventory,#action-buttons,#joystick-base),
+body.touch-ui.night-hotel-active:has(> dialog[open]) :is(.night-hotel-touch,.night-hotel-inventory,#action-buttons){visibility:hidden;}
+@media(orientation:landscape) and (max-height:500px){
+ body.touch-ui.night-hotel-active{--hotel-control-bottom:var(--hotel-safe-bottom);--hotel-stick:88px;}
+ body.touch-ui.night-hotel-active .night-hotel-inventory{--slot:44px;}
+ body.touch-ui.night-hotel-active .night-hotel-status{top:calc(var(--hud-top) + 55px);}
+ body.touch-ui.night-hotel-active #action-buttons{bottom:calc(var(--hotel-control-bottom) + 70px);}
+}
+@media(orientation:landscape) and (max-width:560px){
+ body.touch-ui.night-hotel-active{--hotel-control-bottom:calc(var(--hotel-safe-bottom) + 56px);}
+}
+@media(prefers-reduced-motion:reduce){.night-hotel-touch-button,.night-hotel-touch-menu{transition:none;}}
