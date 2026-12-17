@@ -28,16 +28,17 @@ function intersects(a,b,pad=0){return a.minX<b.maxX+pad-EPS&&a.maxX>b.minX-pad+E
 // Search the small set of bend combinations. Reject overlaps before any
 // geometry is built. Prefer more bends, then the seed's existing mirror choices.
 export function placeRoomChain(canonical){
- const turns=canonical.filter(p=>p.turn);
+ const turns=canonical.filter(p=>p.turn||p.chaseTurn);
+ const chaseIndex=turns.findIndex(p=>p.chaseTurn);
  const combinations=[[]];
  for(const turn of turns){const prev=combinations.splice(0);for(const a of prev)for(const side of [turn.mirror,-turn.mirror,0])combinations.push([...a,side]);}
- combinations.sort((a,b)=>b.filter(Boolean).length-a.filter(Boolean).length);
+ combinations.sort((a,b)=>Number(Boolean(b[chaseIndex]))-Number(Boolean(a[chaseIndex]))||b.filter(Boolean).length-a.filter(Boolean).length);
  for(const choice of combinations){
   const placed=[];let q=0,turnIndex=0,anchor={x:HOTEL_X,z:4.5},valid=true;
   for(const p of canonical){
-   const bend=p.turn?choice[turnIndex++]:0;
+   const bend=p.turn||p.chaseTurn?choice[turnIndex++]:0;
    const entry=rotate(p.entryX,p.depth/2,q);
-   const room={...p,bend,renderMirror:bend||p.mirror,quarter:q,world:{x:anchor.x-entry.x,z:anchor.z-entry.z}};
+   const room={...p,bend,decoyX:p.chaseTurn&&bend?0:p.decoyX,renderMirror:bend||p.mirror,quarter:q,world:{x:anchor.x-entry.x,z:anchor.z-entry.z}};
    const b=roomBounds(room);
    if(placed.some((r,i)=>intersects(roomBounds(r),b,i===placed.length-1?0:.18))){valid=false;break;}
    placed.push(room);
@@ -49,14 +50,21 @@ export function placeRoomChain(canonical){
 }
 function route(p){
  const a=entryLocal(p),b=exitLocal(p);
+ if(p.chaseTurn&&p.bend)return [a,{x:1.65*p.bend,z:3.25},{x:1.65*p.bend,z:BEND_Z},b];
  return p.bend?[a,{x:a.x,z:BEND_Z},b]:[a,b];
 }
 export function routeAt(p,z){
  const fraction=Math.max(0,Math.min(1,(p.centre+p.depth/2-z)/p.depth));
  if(!p.bend)return {x:p.entryX+(p.exitX-p.entryX)*fraction,z:Math.max(-p.depth/2,Math.min(p.depth/2,z-p.centre)),yaw:Math.PI};
- const points=route(p),a=points[0],b=points[1],c=points[2],first=Math.hypot(b.x-a.x,b.z-a.z),second=Math.hypot(c.x-b.x,c.z-b.z);
- const d=fraction*(first+second);
- return d<=first?{x:a.x,z:a.z-d,yaw:Math.PI}:{x:b.x+(d-first)*p.bend,z:b.z,yaw:p.bend*Math.PI/2};
+ const points=route(p);
+ const lengths=points.slice(1).map((b,i)=>Math.hypot(b.x-points[i].x,b.z-points[i].z));
+ let remaining=fraction*lengths.reduce((a,b)=>a+b,0);
+ for(let i=0;i<lengths.length;i++){
+  const a=points[i],b=points[i+1],length=lengths[i];
+  if(remaining<=length||i===lengths.length-1){const t=Math.min(1,remaining/length);return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,yaw:Math.atan2(b.x-a.x,b.z-a.z)};}
+  remaining-=length;
+ }
+ return {...exitLocal(p),yaw:p.bend*Math.PI/2};
 }
 // Project a world position onto the bent centreline only for bent rooms.
 // Ordinary rooms retain the old longitudinal progress semantics.
@@ -87,4 +95,12 @@ export function perimeter(p,{rearOpen=false,exitOpen=false}={}){
  wall('x',-d,-w,w,exitOpen&&!p.bend?exit.x:null);
  for(const side of [-1,1])wall('z',side*w,-d,d,exitOpen&&p.bend===side?exit.z:null);
  return boxes;
+}
+
+// Reaching a lateral exit must be tested against the actual wall normal,
+// not the original negative-Z threshold.
+export function atExitApproach(room,at){
+ const p=worldToLocal(room,at),exit=exitLocal(room);
+ return room.bend?room.bend*(p.x-exit.x)>=-1.35&&room.bend*(p.x-exit.x)<=.1&&Math.abs(p.z-exit.z)<.72:
+ p.z<=exit.z+1.35&&p.z>=exit.z-.1&&Math.abs(p.x-exit.x)<.85;
 }

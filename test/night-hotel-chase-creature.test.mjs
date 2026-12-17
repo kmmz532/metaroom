@@ -1,6 +1,7 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import * as THREE from 'three';
 import {createChaseCreature} from '../sample/plugins/night-hotel/chase-creature.js';
 import {chaseVisualRoute,chaseLayout,chaseLowPass} from '../sample/plugins/night-hotel/chase-layout.js';
+import {exitLocal,entryLocal,localToWorld,atExitApproach} from '../sample/plugins/night-hotel/world-map.js';
 import {roomPositions} from '../sample/plugins/night-hotel/game.js';
 test('articulated creature lowers its silhouette for an underpass',()=>{
  const creature=createChaseCreature(),bounds=new THREE.Box3();let count=0;creature.traverse(n=>{if(n.isMesh)count++;});
@@ -11,9 +12,18 @@ test('articulated creature lowers its silhouette for an underpass',()=>{
 test('visual path meets shared thresholds and clear lanes',()=>{
  for(let seed=0;seed<10;seed++)for(let n=30;n<=34;n++){
   const p=roomPositions(seed)[n-1];
-  assert.ok(Math.abs(chaseVisualRoute(p,n,p.centre+p.depth/2).x-p.entryX)<1e-7);
-  assert.ok(Math.abs(chaseVisualRoute(p,n,p.centre-p.depth/2).x-p.exitX)<1e-7);
-  for(const o of chaseLayout(n)){const x=chaseVisualRoute(p,n,p.centre+o.z).x;assert.ok(Math.abs(x-o.x*p.mirror)>o.w/2);}
+  for(const [progress,port] of [[p.centre+p.depth/2,entryLocal(p)],[p.centre-p.depth/2,exitLocal(p)]]){
+   const route=chaseVisualRoute(p,n,progress);assert.ok(Math.hypot(route.x-port.x,route.z-port.z)<1e-7);
+  }
+  if(p.bend){
+   const mirror=p.renderMirror;
+   for(let i=0;i<=200;i++){
+    const r=chaseVisualRoute(p,n,p.centre+p.depth/2-i*p.depth/200);
+    for(const o of chaseLayout(n,30,p.bend))assert.ok(Math.abs(r.x-o.x*mirror)>=o.w/2+.25||Math.abs(r.z-o.z)>=o.d/2+.25);
+   }
+   assert.equal(atExitApproach(p,localToWorld(p,{x:0,z:-p.depth/2+.5})),false);
+   assert.equal(atExitApproach(p,localToWorld(p,{x:p.bend*(p.width/2-.5),z:exitLocal(p).z})),true);
+  }else for(const o of chaseLayout(n)){const x=chaseVisualRoute(p,n,p.centre+o.z).x;assert.ok(Math.abs(x-o.x*p.mirror)>o.w/2);}
   const low=chaseLowPass(n);if(low)assert.equal(chaseVisualRoute(p,n,p.centre+low.z).crouch,1);
  }
 });

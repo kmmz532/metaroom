@@ -438,7 +438,7 @@ export function roomPositions(seed) {
     const branch=branchDoors(seed,index+1,plan.layout);
     const turn=plan.layout==='turn';
     const exitX=turn?plan.mirror*1.95:branch.exit;
-    return {centre,depth,width:roomWidth(plan.layout),entryX:0,exitX,decoyX:branch.decoy,mirror:plan.mirror,turn};
+    return {centre,depth,width:roomWidth(plan.layout),entryX:0,exitX,decoyX:branch.decoy,mirror:plan.mirror,turn,chaseTurn:index+1===32};
   }));
 }
 

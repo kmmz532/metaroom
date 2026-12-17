@@ -67,3 +67,15 @@ test('seeded turn rooms vary by run while keeping the first eleven and special r
  }
  assert.ok(variants.size>30);
 });
+
+test('chase turns at room 32 and keeps both possible directions across seeds',()=>{
+ const directions=new Set();
+ for(let seed=0;seed<100;seed++){
+  const rooms=roomPositions(seed),p=rooms[31],next=rooms[32];
+  assert.ok(p.bend);directions.add(p.bend);
+  assert.equal(next.quarter,p.quarter-p.bend);assert.equal(p.decoyX,0);
+  assert.equal(exitLocal(p).x,p.bend*p.width/2);
+  const a=localToWorld(p,exitLocal(p)),b=localToWorld(next,entryLocal(next));assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<1e-6);
+ }
+ assert.equal(directions.size,2);
+});

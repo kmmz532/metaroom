@@ -1,4 +1,4 @@
-import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal } from './world-map.js';
+import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from './world-map.js';
 import * as THREE from 'three';
 import { createRun, doorNumber, planRoom, ROOM_COUNT, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, CHECKPOINTS, isChaseRoom, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, FINALE_CIRCUITS } from './game.js';
 import { createDoor, createHotelRoom, hotelRoomSteps, createPalette, disposeHotel, doorHandleAt } from './hotel.js';
@@ -1092,7 +1092,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if (!context.app.modal.isOpen() || mp.isConnected()) run.tick(dt, {
             ready, elapsed,
             chaseReady: Boolean(frontierRoom&&partyPositions.every(({at})=>entered(at,.45))),
-            chaseExit: Boolean(frontierRoom&&partyPositions.every(({at})=>{if(!at||!contains(frontierRoom.bounds,at))return false;const p=worldToLocal(frontierRoom.layout,at);return p.z<=-frontierRoom.layout.depth/2+1.35&&Math.abs(p.x-frontierRoom.layout.exitX)<.85;})),
+            chaseExit: Boolean(frontierRoom&&partyPositions.every(({at})=>{if(!at||!contains(frontierRoom.bounds,at))return false;return atExitApproach(frontierRoom.layout,at);})),
             chaseCaught: state=>partyPositions.find(({progress})=>progress!==null&&progress>=chasePosition(positions,state.time)-.9),
             exposed: (state, before, after) => {
               const from = threatPosition(state, positions, before);
@@ -1265,6 +1265,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             if(chasing){
                const route=chaseVisualRoute(positions[target.number-1],target.number,z);
                target.creature.position.x=route.x*target.plan.mirror;
+               target.creature.position.z=route.z;
                target.creature.position.y=intro?-1.9*(1-ease(1-s.time/2.5)):0;
                target.creature.rotation.y=Math.PI-route.yaw*target.plan.mirror;
                target.creature.userData.animateChase(clock,{crouch:route.crouch,intro:intro?ease(1-s.time/2.5):1});

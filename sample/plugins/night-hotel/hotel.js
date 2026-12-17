@@ -423,7 +423,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
     // The wrong door is locked and backed by solid wall.
     decoy={...createDoor(group,palette,{x:dx,z:dz,label:doorNumber(number+1),mirror:plan.mirror,service:plan.layout==='chase'}),target:{x:x+decoyX,z:z+dz+.45},label:doorNumber(number+1),rattle:0};
     cutDoor(decoy,dx,dz,1.64,.42);
-    if(plan.layout==='chase'){
+    if(plan.layout==='chase'&&!bend){
       const cue=new THREE.MeshBasicMaterial({color:0xd4b471});
       box(group,cue,localExit,2.54,-DEPTH/2+.24,.54,.07,.035);
     }
@@ -554,7 +554,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
       for(const sx of [-1,1])box(group,palette.gold,sx*1.2,clearance+.08,cz+depth/2+.015,.23,.045,.04);
       colliders.push({...solid(0,cz,WIDTH,depth),crouchPass:true});
     }
-    for(const obstacle of chaseLayout(number)){
+    for(const obstacle of chaseLayout(number,30,bend)){
       const {x:cx,z:cz,w,d,h}=obstacle;
       // The silhouette matches the collision footprint. Low obstacles are
       // overturned cabinets; taller ones are shelves and closed cupboards.
@@ -586,7 +586,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
         mountArt(debris,'books',{x:-w*.18,y:h,z:0,w:.25,h:.09,d:.20,yaw:Math.PI/2},bookFallback);
       }
       // Guidance stays on the open side of the obstacle.
-      for(const lane of chaseLanes(obstacle)){
+      for(const lane of chaseLanes(obstacle,bend)){
         for(const side of [-1,1]){
           const arrow=box(group,guidance,lane+side*.17,.024,cz+.65,.045,.025,.46);
           arrow.rotation.y=side*.65;
@@ -595,8 +595,15 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
       }
     }
     const exitMarker=new THREE.Group();group.add(exitMarker);
-    for(const side of [-1,1])box(exitMarker,guidance,localExit+side*.79,1.45,-DEPTH/2+.18,.065,1.3,.045);
-    box(exitMarker,guidance,localExit,2.44,-DEPTH/2+.18,1.62,.065,.045);
+    exitMarker.position.set(bend?turnX-.15:localExit,0,bend?turnZ:-DEPTH/2+.18);
+    if(bend)exitMarker.rotation.y=-Math.PI/2;
+    for(const side of [-1,1])box(exitMarker,guidance,side*.79,1.45,0,.065,1.3,.045);
+    box(exitMarker,guidance,0,2.44,0,1.62,.065,.045);
+    if(bend){
+      // Directional floor arrow points toward the real side opening.
+      box(group,guidance,2.15,.027,turnZ,.65,.025,.055);
+      for(const side of [-1,1]){const arrow=box(group,guidance,2.52,.027,turnZ+side*.13,.36,.025,.05);arrow.rotation.y=side*.66;}
+    }
   } else if (plan.layout === 'bedroom') {
     bedCollider = { ...solid(-2.1, -2.1, 1.55, 2.1), pronePass: true, topY: 0.94 };
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91]) colliders.push(solid(-2.1 + dx, -2.1 + dz, 0.12, 0.12));

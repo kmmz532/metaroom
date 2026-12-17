@@ -1,3 +1,4 @@
+import { routeAt } from './world-map.js';
 // Local coordinates. Each barrier leaves a clear route at least 1.6 m wide.
 export const CHASE_LAYOUTS = [
   [{x:-1.78,z:2.1,w:2.55,d:.58,h:1.32},{x:1.78,z:-2.1,w:2.55,d:.58,h:1.32}],
@@ -6,9 +7,12 @@ export const CHASE_LAYOUTS = [
   [{x:1.76,z:2.7,w:2.55,d:.7,h:1.42},{x:-1.76,z:-.1,w:2.55,d:.6,h:1.18},{x:0,z:-3.2,w:1.6,d:.4,h:.34}],
   [{x:-1.75,z:2.4,w:2.5,d:.8,h:1.48},{x:1.75,z:-.8,w:2.5,d:.65,h:1.35},{x:0,z:-3.1,w:1.5,d:.42,h:.32}]
 ];
-export function chaseLayout(number,start=30){return CHASE_LAYOUTS[number-start]??[];}
+export function chaseLayout(number,start=30,bend=0){
+ const layout=CHASE_LAYOUTS[number-start]??[];
+ return number===32&&bend?layout.map(o=>o.x===0?o:{...o,x:-Math.abs(o.x)}):layout;
+}
 // The cue is on the open side of the obstacle, or on both sides of a centre barrier.
-export function chaseLanes(obstacle){return obstacle.x===0?[-2.1,2.1]:[-Math.sign(obstacle.x)*1.65];}
+export function chaseLanes(obstacle,bend=0){return obstacle.x===0?(bend?[1.65]:[-2.1,2.1]):[-Math.sign(obstacle.x)*1.65];}
 
 // Short full-width underpasses alternate with the existing dodge lanes.
 export function chaseLowPass(number){return number===31?{z:-.35,clearance:1.15,depth:.38}:number===33?{z:-1.55,clearance:1.15,depth:.38}:null;}
@@ -20,7 +24,8 @@ export function lowPassOverlap(box,at,radius=.25){
 
 // Visual route follows open lanes and real thresholds. Catch timing remains longitudinal.
 export function chaseVisualRoute(room,number,worldZ){
- const z=worldZ-room.centre,mirror=room.mirror??1;
+ if(room.chaseTurn&&room.bend){const at=routeAt(room,worldZ);return {x:at.x,z:at.z,yaw:Math.PI-at.yaw,crouch:0};}
+ const z=worldZ-room.centre,mirror=room.renderMirror??room.mirror??1;
  const points=[{z:room.depth/2,x:room.entryX??0},...chaseLayout(number).flatMap(o=>{
   const x=chaseLanes(o)[0]*mirror,margin=o.d/2+.35;
   return [{z:o.z+margin,x},{z:o.z-margin,x}];
@@ -28,5 +33,5 @@ export function chaseVisualRoute(room,number,worldZ){
  let x=points[0].x,yaw=0;
  for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(z<=a.z&&z>=b.z){const u=(a.z-z)/(a.z-b.z),f=u*u*(3-2*u);x=a.x+(b.x-a.x)*f;yaw=Math.atan2((b.x-a.x)*6*u*(1-u),a.z-b.z);break;}if(z<b.z)x=b.x;}
  const low=chaseLowPass(number),crouch=low?Math.max(0,Math.min(1,1-(Math.abs(z-low.z)-.36)/.9)):0;
- return {x,yaw,crouch};
+ return {x,z:Math.max(-room.depth/2,Math.min(room.depth/2,z)),yaw,crouch};
 }
