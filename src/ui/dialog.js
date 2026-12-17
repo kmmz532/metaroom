@@ -16,7 +16,9 @@ export function isBackdrop(dialog, e) {
 export function createDialog({ t = (key) => key, hooks, parent = document.body } = {}) {
   const dialog = el('dialog', 'game-dialog');
   dialog.setAttribute('aria-labelledby', 'game-dialog-title');
-  const title = el('h2', '', { id: 'game-dialog-title' });
+  // Give the native dialog a non-editable initial focus before showModal().
+  const title = el('h2', '', { id: 'game-dialog-title', tabIndex: -1 });
+  title.setAttribute('autofocus', '');
   const content = el('div', 'game-dialog-content');
   const actions = el('div', 'game-dialog-actions');
   const closeButton = el('button', 'btn', { type: 'button', textContent: t('metaroom.dialog.close') });
