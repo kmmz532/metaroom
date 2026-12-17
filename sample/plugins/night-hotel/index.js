@@ -1021,7 +1021,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const threatZ = s.phase === 'passing' ? threatPosition(s, positions) : null;
         const threatRoom = threatZ === null ? null : roomAtProgress(threatZ) ?? rooms[s.room - 1];
         sound.update(dt, { phase: s.phase, room: s.room, hidden: localHidden,
-          threat: threatRoom && { kind: rooms[s.room - 1]?.plan.threat ?? 'rush', ...hear({ x: threatRoom.centre.x, z: threatZ }, 7) } },
+          threat: threatRoom && { kind: rooms[s.room - 1]?.plan.threat ?? 'rush', ...hear(localToWorld(threatRoom.layout,routeAt(threatRoom.layout,threatZ)),7) } },
         (name) => {
           const angle = Math.random() * Math.PI * 2;
           playAt(name, { x: actor.position.x + Math.sin(angle) * 6, z: actor.position.z + Math.cos(angle) * 6 }, 0.6);

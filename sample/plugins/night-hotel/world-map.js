@@ -51,7 +51,7 @@ function route(p){
 }
 export function routeAt(p,z){
  const fraction=Math.max(0,Math.min(1,(p.centre+p.depth/2-z)/p.depth));
- if(!p.bend)return {x:p.entryX+(p.exitX-p.entryX)*fraction,z:z-p.centre,yaw:Math.PI};
+ if(!p.bend)return {x:p.entryX+(p.exitX-p.entryX)*fraction,z:Math.max(-p.depth/2,Math.min(p.depth/2,z-p.centre)),yaw:Math.PI};
  const points=route(p),a=points[0],b=points[1],c=points[2],first=Math.hypot(b.x-a.x,b.z-a.z),second=Math.hypot(c.x-b.x,c.z-b.z);
  const d=fraction*(first+second);
  return d<=first?{x:a.x,z:a.z-d,yaw:Math.PI}:{x:b.x+(d-first)*p.bend,z:b.z,yaw:p.bend*Math.PI/2};

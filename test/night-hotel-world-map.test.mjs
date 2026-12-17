@@ -21,3 +21,7 @@ test('seeded spatial chains join exactly without intersecting room interiors',()
  }
  assert.ok(min>=1&&bends>=200,'prefer multiple real bends');
 });
+
+test('spatial threat coordinates remain within the selected room at either end of its progress range',()=>{
+ for(const p of roomPositions(42))for(const z of [p.centre-100,p.centre+100])assert.ok(contains(roomBounds(p),localToWorld(p,routeAt(p,z)),1e-6));
+});
