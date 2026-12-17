@@ -624,3 +624,29 @@ test('a closed door pulls the camera in front of it and stays visible',async()=>
  door.pivot.rotation.y=Math.PI/2;keepDoorsVisible(rooms,close,{x:0,y:1.4,z:1.4});assert.equal(close.z,4.6);
  updateCutaway(rooms,close,{x:0,y:0,z:1.4},1.6,true);assert.equal(full.visible,true);
 });
+
+test('failed results retain progress, never count the failed room as cleared or compete with clears',async()=>{
+ const {createResult,validResult,clearedRooms,bestResult,resultOutcome,storeResult,loadResults,resultReady}=await import('../sample/plugins/night-hotel/results.js');
+ const s={phase:'failed',seed:42,start:21,room:23,attempt:1,stats:[12000,2,0,1,0,1]};
+ const failure=createResult(s,'failure',2),clear=createResult({...s,phase:'complete'},'clear',1);
+ assert.equal(validResult(failure),true);assert.equal(resultOutcome(failure),'failed');assert.equal(clearedRooms(failure),2);
+ assert.equal(clearedRooms(createResult({...s,room:21},'first',3)),0);
+ assert.equal(bestResult([failure,clear],failure),null);assert.equal(bestResult([failure,clear],clear).id,'clear');
+ const storage={v:null,getItem(){return this.v},setItem(k,v){this.v=v}};
+ assert.ok(storeResult(storage,failure));assert.ok(storeResult(storage,failure));assert.equal(loadResults(storage).length,1);
+ assert.equal(createResult({...s,phase:'safe'},'active',3),null);
+ assert.equal(resultReady('failed',.8),false);assert.equal(resultReady('failed',1.35),true);assert.equal(resultReady('failed',.45,true),true);
+ assert.equal(resultReady('safe',100),false);assert.equal(resultReady('complete',0),true);
+});
+
+test('failure metadata identifies the room of contact independently of frontier and freezes progress',async()=>{
+ const {createResult,validResult}=await import('../sample/plugins/night-hotel/results.js');
+ const run=createRun(42,'host',30);run.tick(3,{chaseReady:true});assert.equal(run.state.phase,'chase');
+ run.tick(.2,{chaseCaught:()=>({room:29})});assert.equal(run.state.phase,'failed');
+ assert.deepEqual(run.state.failure,[29,'chase']);const snap=run.snapshot();assert.ok(validSnapshot(snap));
+ const result=createResult(snap,'caught',1);assert.ok(validResult(result));assert.equal(result.end,30);assert.deepEqual(result.failure,[29,'chase']);
+ run.tick(20);assert.deepEqual(run.snapshot(),snap);assert.equal(run.setBedHidden('host',true),false);
+ assert.equal(validSnapshot({...snap,failure:[51,'chase']}),false);
+ assert.equal(validResult({...result,failure:[29,'unknown']}),false);
+ const timed=createRun(42,'host',30);timed.tick(3,{chaseReady:true});timed.tick(90);assert.deepEqual(timed.state.failure,[30,'timeout']);
+});

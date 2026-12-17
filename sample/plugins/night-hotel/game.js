@@ -269,7 +269,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
   }
   function setBedHidden(id, hidden) {
     const member = memberOf(id);
-    if (!member || isClosetHidden(member[1]) || member[1] === (hidden ? 2 : false)) return false;
+    if (!isActive(state.phase) || !member || isClosetHidden(member[1]) || member[1] === (hidden ? 2 : false)) return false;
     member[1] = hidden ? 2 : false;
     return true;
   }
@@ -303,6 +303,10 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     }
     return events;
   }
+  function fail(cause,hit){
+    const room=Number.isInteger(hit?.room)&&hit.room>=firstRoom(state.room)&&hit.room<=state.room?hit.room:state.room;
+    state.failure=[room,cause];state.phase='failed';
+  }
   function tick(dt, { ready = true, exposed = null, elapsed = dt, chaseReady = false, chaseExit = false, chaseCaught = null } = {}) {
     if (['complete','failed'].includes(state.phase)) return;
     elapsedMs = Math.min(604800000, elapsedMs + Math.max(0, Number.isFinite(elapsed) ? elapsed : 0)*1000);
@@ -313,7 +317,8 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     }
     if(state.phase==='chase'){
       state.time=Math.min(90,state.time+Math.max(0,dt));
-      if(chaseCaught?.(state)||state.time>=90){state.phase='failed';return;}
+      const hit=chaseCaught?.(state);
+      if(hit||state.time>=90){fail(hit?'chase':'timeout',hit);return;}
       if(chaseExit){
         state.history+=String(state.opened);
         if(state.room===CHASE_END){state.stats[3]++;enter(CHASE_END+1);}
@@ -326,8 +331,9 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     // Preserve elapsed time across phase boundaries.
     while (remaining > 0 && ['waiting', 'warning', 'passing', 'rebound', 'opening'].includes(state.phase)) {
       const elapsed = Math.min(remaining, state.time);
-      if (state.phase === 'passing' && exposed?.(state, state.time, state.time - elapsed)) {
-        state.phase = 'failed';
+      const hit=state.phase==='passing'&&exposed?.(state,state.time,state.time-elapsed);
+      if (hit) {
+        fail(planRoom(state.seed,state.room).threat??'rush',hit);
         state.time = Math.max(0, state.time - elapsed);
         return;
       }
@@ -350,7 +356,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
         state.phase = 'passing';
         state.time = threatDuration(state);
       } else if (!exposed && state.party.some(([, hidden]) => !hidden)) {
-        state.phase = 'failed';
+        fail(planRoom(state.seed,state.room).threat??'rush');
       } else if (planRoom(state.seed, state.room).threat === 'echo' && state.pass === 0) {
         state.pass = 1;
         state.phase = 'rebound';
@@ -364,15 +370,17 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
       }
     }
   }
-  const snapshot = () => ({ ...state, time: Math.round(state.time * 100) / 100, stats: [...state.stats], party: state.party.map((m) => [...m]) });
+  const snapshot = () => ({ ...state, time: Math.round(state.time * 100) / 100, stats: [...state.stats], ...(state.failure?{failure:[...state.failure]}:{}), party: state.party.map((m) => [...m]) });
   return { state, join, remove, rename, act, setBedHidden, updateClosetPressure, tick, canAdvance, snapshot };
 }
 
+export const validFailure=(f,min,max)=>Array.isArray(f)&&f.length===2&&Number.isInteger(f[0])&&f[0]>=min&&f[0]<=max&&['rush','echo','hush','chase','timeout'].includes(f[1]);
 export function validSnapshot(s) {
   return Boolean(s && Number.isInteger(s.seed) && s.seed >= 0 && s.seed <= 0xffffffff &&
     Number.isInteger(s.room) && s.room >= 1 && s.room <= ROOM_COUNT &&
     ['safe', 'waiting', 'warning', 'passing', 'rebound', 'opening', 'failed', 'complete','chase-intro','chase'].includes(s.phase) && (!isChasePhase(s.phase)||isChaseRoom(s.room)) &&
     Number.isFinite(s.time) && s.time >= 0 && s.time <= (isChasePhase(s.phase)||s.phase==='failed'&&isChaseRoom(s.room)?90:13) &&
+    (s.failure===undefined||s.phase==='failed'&&validFailure(s.failure,firstRoom(s.room),s.room)) &&
     (s.backOpen===undefined||typeof s.backOpen==='boolean') && typeof s.key === 'boolean' && (s.keyMethod===undefined||s.keyMethod===null||s.key&&['key','pick'].includes(s.keyMethod)) && Number.isInteger(s.opened) && s.opened >= 0 && s.opened <= 7 &&
     [1,...CHECKPOINTS].includes(s.start) && s.start <= s.room && Number.isSafeInteger(s.attempt) && s.attempt >= 0 &&
     (s.pass === 0 || s.pass === 1) && typeof s.history === 'string' && /^[0-7]*$/.test(s.history) &&

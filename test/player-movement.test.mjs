@@ -122,3 +122,10 @@ test('low clearance retains crouch after key release, blocks jumps, and releases
  movement.startJump();assert.equal(movement.jump.active,false);
  under=false;near=false;movement.updateCrouchJump(1);assert.ok(movement.state.crouchBlend<.01&&movement.state.deepCrouchBlend<.01);
 });
+
+test('teleport reset clears prone, crouch and jump without moving the actor',()=>{
+ const {movement,player}=setup();player.position.set(2,0,3);movement.toggleProne();movement.updateCrouchJump(1);movement.resetPosture();
+ assert.equal(movement.isProne(),false);assert.equal(movement.state.proneBlend,0);
+ movement.toggleDeepCrouch();movement.updateCrouchJump(1);movement.resetPosture();assert.equal(movement.state.deepCrouchBlend,0);
+ movement.startJump();movement.resetPosture();assert.equal(movement.jump.active,false);assert.deepEqual(player.position.toArray(),[2,0,3]);
+});

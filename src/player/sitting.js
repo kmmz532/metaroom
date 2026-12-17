@@ -194,5 +194,6 @@ export function createSitting({
         return false;
     }
   }
-  return { state: sitState, sitDown, sitOnFloor, standUp, toggle, update };
+  function reset(){cancel();Object.assign(sitState,{seat:null,blend:0,t:0});}
+  return { state: sitState, sitDown, sitOnFloor, standUp, toggle, update, reset };
 }

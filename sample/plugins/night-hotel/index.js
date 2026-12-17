@@ -5,7 +5,7 @@ import { createDoor, createHotelRoom, hotelRoomSteps, createPalette, disposeHote
 import { createHotelSound } from './sound.js';
 import { createFlashlight } from './flashlight.js';
 import { loadCheckpoints, saveCheckpoint } from './save.js';
-import { createResult, loadResults, storeResult } from './results.js';
+import { createResult, loadResults, storeResult, resultReady } from './results.js';
 import { resultView, historyView } from './result-view.js';
 import { createHotelHud } from './hud.js';
 import { createHotelTouchUi } from './touch-ui.js';
@@ -17,6 +17,7 @@ import { keepDoorsVisible, updateCutaway } from './cutaway.js';
 import { closetPeekPose, closetCameraMode, outsideClosetCamera } from './closet-view.js';
 import { lowPassOverlap, chaseVisualRoute } from './chase-layout.js';
 import { assistProgress, chaseCrouchHint } from './interaction-assist.js';
+import { stopEmote } from '../../../src/avatar/pose.js';
 import { keyLabel } from '../../../src/input/key-bindings.js';
 import { createHotelAnimation, ease } from './animation.js';
 import { HOTEL_ENTRANCE } from '../../doorway.js';
@@ -177,7 +178,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         try { return loadResults(window.localStorage); } catch { return []; }
       }
       function openResult(result = completedResult, saved = resultSaved) {
-        return Boolean(result && context.dialog.openDialog('night-hotel-result', t('hotel.result.title'), resultView(result, history(), t, saved)));
+        const current=result===completedResult&&inHotel()&&terminal(snapshot?.phase);
+        if(current&&!resultReady(snapshot.phase,attackClock,reducedMotion.matches))return false;
+        const actions=current?{checkpoint:checkpoint(snapshot.room),retry:snapshot.phase==='failed'&&authority()?()=>restart():null,leave:()=>{context.dialog.closeDialog();leave();}}:null;
+        return Boolean(result && context.dialog.openDialog('night-hotel-result', t('hotel.result.title'), resultView(result, history(), t, saved,actions)));
       }
       function openHistory() {
         context.dialog.openDialog('night-hotel-history', t('hotel.result.history'), historyView(history(), t, result => {
@@ -268,11 +272,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       function position(at, yaw = Math.PI) {
         actor.position.set(at.x, 0, at.z);
-        if (player.movement.isProne()) player.movement.leaveProne();
+        player.sitting.reset();player.movement.resetPosture();stopEmote(player.emote);
         actor.rotation.y = yaw;
         player.view.setYaw(yaw);
         player.view.setPitch(0);
-        Object.assign(player.movement.jump, { active: false, vy: 0, t: 0 });
       }
       function rebuild(value) {
         if (builtSeed === value && rooms.length) return;
@@ -447,6 +450,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           scene.fog = savedFog;
           savedView = false;
         }
+        if(context.dialog.isDialogOpen('night-hotel-result'))context.dialog.closeDialog();
         completedResult=null; resultShown=false; resultSaved=false; resultButton.hidden=true;
         flashlight.visible = false;
         flashlightOn = false;
@@ -500,6 +504,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         for (let n = oldest(s); n <= Math.min(ROOM_COUNT, s.room + 1); n++) ensureRoom(n);
         if (fresh) {
           lastAttempt = s.attempt;
+          restorePeekLook();
+          savedMark='';
+          if(context.dialog.isDialogOpen('night-hotel-result'))context.dialog.closeDialog();
           completedResult=null; resultShown=false; resultSaved=false; resultButton.hidden=true;
           motionSamples.clear();
           collected.clear();
@@ -589,11 +596,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
         if (!lastKey && s.key && s.keyMethod!=='pick') playAt('key', frontier.keyTarget, 0.8);
         lastKey = s.key;
-        if (s.phase === 'complete' && !completedResult) {
+        if (terminal(s.phase) && !completedResult) {
           completedResult=createResult(s,crypto.randomUUID?.() ?? String(Date.now())+'-'+seed());
           if(completedResult){
             try {resultSaved=storeResult(window.localStorage,completedResult);} catch {resultSaved=false;}
-            resultButton.hidden=false;
+            resultButton.hidden=!resultReady(s.phase,attackClock,reducedMotion.matches);
           }
         }
         if (lastPhase !== s.phase) {
@@ -605,7 +612,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if (s.phase === 'waiting') sound.play('presence', 0.55);
           if (s.phase === 'warning') sound.play('warning', 0.6);
           if (s.phase === 'rebound') sound.play('presence', 0.4);
-          if (s.phase === 'failed') sound.play('fail', 0.8);
+          if (s.phase === 'failed') {
+            pending=null;travel=null;bedAssist=null;deskAssist=null;hideMotion=null;
+            stopEmote(player.emote);
+            sound.play('fail', 0.8);
+          }
           if (s.phase === 'complete') sound.play('success', 0.6);
           if (s.phase === 'opening') playAt('door-open', frontier.exit, 0.95);
         }
@@ -655,14 +666,15 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         returnLobby();
       }
       function restart() {
-        if (!snapshot || !terminal(snapshot.phase)) return;
+        if (!snapshot || snapshot.phase!=='failed' || !authority() || !resultReady(snapshot.phase,attackClock,reducedMotion.matches)) return;
+        if(context.dialog.isDialogOpen('night-hotel-result'))context.dialog.closeDialog();
         if (authority() && run) {
           const party = run.state.party.map(([id]) => id);
           const current = run.state;
           run = createRun(current.seed, party[0], checkpoint(current.room), current.attempt + 1);
           for (const id of party.slice(1)) run.join(id);
           publish();
-        } else send('retry', { seed: snapshot.seed });
+        }
       }
       function targetFor(room, kind, index) {
         if (kind === 'door') return room.exit;
@@ -685,7 +697,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         context.showToast(t(forced?'hotel.closetEjected':'hotel.closetPressure'));
       }
       function hostAct(id, data) {
-        if (!run || !data || data.kind === 'hide-bed' || data.seed !== run.state.seed || !Number.isInteger(data.room) || data.room < oldest(run.state) || data.room > run.state.room) return;
+        if (!run || !data || data.kind === 'hide-bed' || data.seed !== run.state.seed || data.attempt !== run.state.attempt || !Number.isInteger(data.room) || data.room < oldest(run.state) || data.room > run.state.room) return;
         if (data.kind==='discard-lighter') { if(run.act(id,data.kind))publish();return; }
         if (data.room !== run.state.room && !['reopen', 'hide', 'hide-bed', 'unhide', 'drawer', 'drawer-close', 'lockpick', 'lighter', 'chest', 'restore-power', 'side-key', 'side-open', 'side-close', 'side-pick'].includes(data.kind)) return;
         const room = rooms[data.room - 1];
@@ -725,7 +737,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (!snapshot || !inHotel() || pending || hideMotion) return;
         if (['hide', 'hide-bed'].includes(kind) && (actor.position.y !== 0 || player.sitState.active)) return;
         const room = localRoom;
-        const data = { kind, index, seed: snapshot.seed, room: room.number };
+        const data = { kind, index, seed: snapshot.seed, attempt:snapshot.attempt, room: room.number };
         const sendAct = () => {
           if (authority()) hostAct(self(), data);
           else send('act', data);
@@ -775,8 +787,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         } else if (kind === 'leave' && run) {
           run.remove(id);
           publish();
-        } else if (kind === 'retry' && run && data?.seed === run.state.seed && run.state.party.some(([member]) => member === id)) restart();
-        else if (kind === 'act') hostAct(id, data);
+        } else if (kind === 'act') hostAct(id, data);
       });
       hooks.on('multiplayer:leave', () => {
         if (localRoom && !authority()) returnLobby();
@@ -800,7 +811,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       function toggleLight(){const n=inventoryOf(snapshot??{party:[]},self()).indexOf('F');if(n>=0)selectSlot(n);}
       items.forEach((button,index)=>button.addEventListener('click',()=>selectSlot(index)));
       for(let n=0;n<5;n++){const id='hotelSlot'+(n+1);context.register('command',id,()=>selectSlot(n));context.register('keybind',id,{key:'Digit'+(n+1),label:t('hotel.inventory')+' '+(n+1),group:t('hotel.name')});}
-      retry.addEventListener('click', restart);
+      retry.addEventListener('click', () => { if(openResult())resultShown=true; });
       context.register('command', 'hotelFlashlight', toggleLight);
       context.register('keybind', 'hotelFlashlight', { key: 'KeyF', label: t('hotel.flashlight'), group: t('hotel.name') });
 
@@ -814,7 +825,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const s = snapshot;
           const number = room.number;
           if (pending || hideMotion || travel) return null;
-          if (s.phase === 'failed') return action(actor.position, 'retry', t('hotel.name'), restart);
+          if (s.phase === 'failed') return null;
           const exitDoor = (target, door) => action(target, 'exit', t('hotel.name'), () => {
             if (actor.position.y !== 0 || player.sitState.active || player.movement.isProne()) return;
             const rear = door === room.rear;
@@ -984,7 +995,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       hooks.filter('multiplayer:receive-action', (a, raw) => ({ ...a, hotelHidden: raw.hotelHidden === true, hotelLight: raw.hotelLight === true, hotelHeld: ['F','P','L','K'].includes(raw.hotelHeld)?raw.hotelHeld:'', hotelLightDraw: Number.isFinite(raw.hotelLightDraw) ? THREE.MathUtils.clamp(raw.hotelLightDraw, 0, 1) : Number(raw.hotelLight === true), hotelBeam: raw.hotelBeam === true, hotelFear: Number.isFinite(raw.hotelFear) ? THREE.MathUtils.clamp(raw.hotelFear, 0, 1) : 0 }));
 
       // Danger keeps the full frame rate even when the player holds still.
-      hooks.filter('render:rate', (rate) => inHotel() && !terminal(snapshot?.phase) && fearPhase() ? Math.max(rate, 60) : rate);
+      hooks.filter('render:rate', (rate) => inHotel() && (fearPhase()||snapshot?.phase==='failed'&&!resultReady('failed',attackClock,reducedMotion.matches)) ? Math.max(rate, 60) : rate);
       hooks.on('player:update', (dt) => {
         const now=performance.now();
         const elapsed=Math.max(0,(now-lastFrameAt)/1000);
@@ -1033,7 +1044,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
               const position={x:at.x,y:at.y,z:at.z};
               motionSamples.set(id,{...position,still,anchor:still>0?previous.anchor??position:position});
             }else motionSamples.delete(id);
-            return { hidden: covered, at, still, progress:at?roomProgress(at):null };
+            return { hidden: covered, at, still, room:at?roomAt(at)?.number:null, progress:at?roomProgress(at):null };
           });
           const entered=(at,margin)=>at&&contains(frontierRoom.bounds,at)&&worldToLocal(frontierRoom.layout,at).z<=frontierRoom.layout.depth/2-margin;
           const ready=Boolean(frontierRoom&&partyPositions.some(({at})=>entered(at,.6)));
@@ -1041,11 +1052,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             ready, elapsed,
             chaseReady: Boolean(frontierRoom&&partyPositions.every(({at})=>entered(at,.45))),
             chaseExit: Boolean(frontierRoom&&partyPositions.every(({at})=>{if(!at||!contains(frontierRoom.bounds,at))return false;const p=worldToLocal(frontierRoom.layout,at);return p.z<=-frontierRoom.layout.depth/2+1.35&&Math.abs(p.x-frontierRoom.layout.exitX)<.85;})),
-            chaseCaught: state=>partyPositions.some(({progress})=>progress!==null&&progress>=chasePosition(positions,state.time)-.9),
+            chaseCaught: state=>partyPositions.find(({progress})=>progress!==null&&progress>=chasePosition(positions,state.time)-.9),
             exposed: (state, before, after) => {
               const from = threatPosition(state, positions, before);
               const to = threatPosition(state, positions, after);
-              return partyPositions.some(member=>member.progress!==null&&threatExposes(frontierRoom.plan.threat,{...member,at:{...member.at,z:member.progress}},from,to));
+              return partyPositions.find(member=>member.progress!==null&&threatExposes(frontierRoom.plan.threat,{...member,at:{...member.at,z:member.progress}},from,to));
             }
           });
           if (changed || networkClock >= 0.24 || phase !== run.state.phase || frontier !== run.state.room) {
@@ -1079,7 +1090,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (!localHidden && !hideMotion) localRoom = roomAt(actor.position)??localRoom??rooms[snapshot.room-1];
         const room = localRoom;
         const number = room.number;
-        if (CHECKPOINTS.includes(number) && savedMark !== `${s.seed}:${number}`) {
+        if (!terminal(s.phase)&&CHECKPOINTS.includes(number) && savedMark !== `${s.seed}:${number}`) {
           savedMark = `${s.seed}:${number}`;
           try {
             if (saveCheckpoint(window.localStorage, number, s.seed)) context.showToast(t('hotel.saved'));
@@ -1111,7 +1122,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             hideMotion = null;
             if (!localHidden) localCloset = null;
           }
-        } else if (localHidden && localCloset) {
+        } else if (localHidden && localCloset && !terminal(s.phase)) {
           actor.position.set(localCloset.position.x, 0, localCloset.position.z);
         }
         maintainRooms(s);
@@ -1193,13 +1204,13 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           rattleClock = 0.85;
         }
         hotelLights.update(visible, actor.position);
-        if (s.phase === 'passing' || s.phase === 'failed' || s.phase==='chase' || s.phase==='chase-intro'&&s.time<2.5) {
+        if(s.phase==='failed')attackClock+=dt;
+        if (s.phase === 'passing' || s.phase === 'failed'&&!resultReady(s.phase,attackClock,reducedMotion.matches) || s.phase==='chase' || s.phase==='chase-intro'&&s.time<2.5) {
           const chasing=isChaseRoom(s.room);
           const intro=s.phase==='chase-intro';
           const z = intro?positions[s.room-1].centre+positions[s.room-1].depth/2-1.1:chasing?chasePosition(positions,s.time):threatPosition(s, positions);
-          const attacked = s.phase === 'failed' && !localHidden && !coveredByFurniture(room, actor.position, actor.rotation.y, player.avatar.height, player.movement.state.proneBlend, sittingOnFloor());
-          attackClock += dt;
-          const target = attacked ? room : roomAtProgress(z);
+          const attacked = s.phase === 'failed' && s.failure?.[1]!=='timeout' && (!s.failure||s.failure[0]===room.number) && !localHidden && !coveredByFurniture(room, actor.position, actor.rotation.y, player.avatar.height, player.movement.state.proneBlend, sittingOnFloor());
+          const target = attacked ? room : s.failure?.[1]==='timeout'?null:roomAtProgress(z);
           if (target) {
             target.creature.visible = true;
             const kind=chasing?'chase':rooms[s.room-1]?.plan.threat??'rush';
@@ -1282,9 +1293,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           ['chaseIntro','chaseRun','warning','passing','rebound','presence','failed','hidden','finaleObjective'].includes(message)||
           message==='findKey'&&searchClock>=60;
         ui.instruction(text,urgent,['warning','passing','rebound','failed','chase'].includes(s.phase));
-        retry.hidden = s.phase !== 'failed';
-        resultButton.hidden = !completedResult || s.phase !== 'complete';
-        if(completedResult && s.phase==='complete'&&!resultShown&&!context.app.modal.isOpen()&&!travel) resultShown=openResult();
+        const readyResult=Boolean(completedResult&&resultReady(s.phase,attackClock,reducedMotion.matches));
+        retry.hidden = true;
+        resultButton.hidden = !readyResult;
+        if(readyResult&&!resultShown&&!context.app.modal.isOpen()&&!travel) resultShown=openResult();
       });
       hooks.on('player:render', () => {
         if (!inHotel()) return;
