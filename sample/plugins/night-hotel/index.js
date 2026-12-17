@@ -17,7 +17,7 @@ import { optimizeRoom, optimizeSteps, runFor } from './optimize.js';
 import { createDoorCamera, updateCutaway, keepCameraOutsideFurniture } from './cutaway.js';
 import { closetPeekPose, closetCameraMode, outsideClosetCamera } from './closet-view.js';
 import { lowPassOverlap, chaseVisualRoute, chaseIntroProgress, chaseSource } from './chase-layout.js';
-import { assistProgress, chaseCrouchHint } from './interaction-assist.js';
+import { assistProgress, chaseCrouchHint, clearApproach, resolvedApproach } from './interaction-assist.js';
 import { stopEmote } from '../../../src/avatar/pose.js';
 import { keyLabel } from '../../../src/input/key-bindings.js';
 import { createHotelAnimation, ease } from './animation.js';
@@ -235,6 +235,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       function playAt(name, target, gain = 0.7) {
         sound.play(name, gain, hear(target));
       }
+      const approachClear=(from,to)=>resolvedApproach(from,to,p=>{const probe=new THREE.Vector3(p.x,p.y,p.z);player.movement.resolveCollisions(probe,p.y);p.x=probe.x;p.z=probe.z;});
       function walkTo(target, dt, speed = 1.65) {
         const dx = target.x - actor.position.x;
         const dz = target.z - actor.position.z;
@@ -254,6 +255,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const normal=door.frame.localToWorld(new THREE.Vector3(0,0,1)).sub(centre).normalize();
         const side=Math.sign((actor.position.x-centre.x)*normal.x+(actor.position.z-centre.z)*normal.z)||1;
         const approach={x:centre.x+normal.x*side*.65,z:centre.z+normal.z*side*.65};
+        if(!approachClear(actor.position,approach)){context.showToast(t('hotel.approachBlocked'));return;}
         travel = { kind, door, target, approach, finish, phase: 'approach', time: 0 };
       }
       function updateTravel(dt) {
@@ -261,6 +263,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const current = travel;
         current.time += dt;
         if (current.phase === 'approach') {
+          if(!approachClear(actor.position,current.approach)){
+            travel=null;context.showToast(t('hotel.approachBlocked'));return;
+          }
           if (!walkTo(current.approach, dt)) return;
           current.phase = 'open';
           current.time = 0;
@@ -723,6 +728,15 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         sound.play('closet-pressure', forced ? 0.6 : 0.42);
         context.showToast(t(forced?'hotel.closetEjected':'hotel.closetPressure'));
       }
+      function closetApproachClear(room,closet,at,state,radius=.25){
+        if(!closet||!at)return false;
+        const boxes=[...room.colliders,...room.closets.map(c=>c.collider)];
+        if(room.bedCollider)boxes.push(room.bedCollider);
+        for(const door of room.sideDoors)if(!sideOpen(state,room.number,door.index))boxes.push(door.collider);
+        if(room.turnCollider&&!passageIsOpen(state,room.number))boxes.push(room.turnCollider);
+        boxes.push(...perimeter(room.layout,{rearOpen:room.number>oldest(state)&&passageIsOpen(state,room.number-1),exitOpen:room.number<state.room&&passageIsOpen(state,room.number)}));
+        return clearApproach(at,closet.target,boxes,radius);
+      }
       function hostAct(id, data) {
         if (!run || !data || data.kind === 'hide-bed' || data.seed !== run.state.seed || data.attempt !== run.state.attempt || !Number.isInteger(data.room) || data.room < oldest(run.state) || data.room > run.state.room) return;
         if (data.kind==='discard-lighter') { if(run.act(id,data.kind))publish();return; }
@@ -733,6 +747,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const remote = remotes.find((p) => p.id === id);
         const at = id === self() ? actor.position : remote?.action?.area === HOTEL_AREA ? remote.position : null;
         if (!target || !at || distance(at, target) > (id === self() ? 1.6 : 2.15)) return;
+        if(data.kind==='hide'&&!closetApproachClear(room,room.closets[data.index??0],at,run.state,id===self() ? .25 : .20))return;
         if (data.kind === 'side-close') {
           const door = room.sideDoors[data.index];
           const inThreshold = pos => Math.abs(pos.x - door.target.x) < 0.43 && Math.abs(pos.z - door.target.z) < 0.9;
@@ -764,6 +779,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (!snapshot || !inHotel() || pending || hideMotion) return;
         if (['hide', 'hide-bed'].includes(kind) && (actor.position.y !== 0 || player.sitState.active)) return;
         const room = localRoom;
+        if(kind==='hide'&&!closetApproachClear(room,room.closets[index??0],actor.position,snapshot)){
+          context.showToast(t('hotel.approachBlocked'));return;
+        }
         const data = { kind, index, seed: snapshot.seed, attempt:snapshot.attempt, room: room.number };
         const sendAct = () => {
           if (authority()) hostAct(self(), data);

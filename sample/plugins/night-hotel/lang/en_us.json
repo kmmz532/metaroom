@@ -11,6 +11,7 @@
   "hotel.exit": "Leave hotel",
   "hotel.hide": "Hide",
   "hotel.unhide": "Get out",
+  "hotel.approachBlocked": "Move in front of the door or furniture first.",
   "hotel.closet": "Closet",
   "hotel.take": "Take",
   "hotel.key": "Key",
