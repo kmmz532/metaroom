@@ -1,6 +1,6 @@
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from './world-map.js';
 import * as THREE from 'three';
-import { createRun, isEliminated, livingMembers, difficultyOf, searchHintDelay, DIFFICULTIES, doorNumber, planRoom, ROOM_COUNT, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, CHECKPOINTS, isChaseRoom, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, FINALE_CIRCUITS } from './game.js';
+import { createRun, isEliminated, livingMembers, difficultyOf, searchHintDelay, DIFFICULTIES, doorNumber, planRoom, ROOM_COUNT, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, CHECKPOINTS, isChaseRoom, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS } from './game.js';
 import { createDoor, createHotelRoom, hotelRoomSteps, createPalette, disposeHotel, doorHandleAt } from './hotel.js';
 import { createHotelSound, ambientAnchor, ambientLight, threatWarningLight, threatWarningSound } from './sound.js';
 import { createFlashlight, createRemoteBeams } from './flashlight.js';
@@ -709,7 +709,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             if(!hasRoomBit(prior.broken,n)&&hasRoomBit(s.broken,n)&&distance(actor.position,candidate.centre)<14)playAt('breaker',candidate.centre,.65);
             if(candidate.chest&&!chestOpen(prior,n)&&chestOpen(s,n))playAt('chest-open',candidate.lootTarget,.72);
             if(candidate.powerPanel&&roomUnpowered(prior,candidate.plan,n)&&!roomUnpowered(s,candidate.plan,n))playAt('breaker',candidate.powerPanel.target,.9);
-            for(const circuit of candidate.circuits)if(!circuitOn(prior,circuit.index)&&circuitOn(s,circuit.index))playAt('breaker',circuit.target,1);
+            for(const circuit of candidate.circuits)if(!circuitOn(prior,circuit.index,n)&&circuitOn(s,circuit.index,n))playAt('breaker',circuit.target,1);
           }
           if (candidate.sideDoors.length) {
             const now = sideState(s, n);
@@ -855,7 +855,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const remote = remotes.find((p) => p.id === id);
         const at = id === self() ? actor.position : remote?.action?.area === HOTEL_AREA ? remote.position : null;
         if (!target || !at || distance(at, target) > (id === self() ? 1.6 : 2.15)) return;
-        if(['key','side-key','lockpick','lighter','wrong-door'].includes(data.kind)&&!pickupReachable(room,at,target,run.state))return;
+        if(['key','side-key','lockpick','lighter','wrong-door','circuit'].includes(data.kind)&&!pickupReachable(room,at,target,run.state))return;
         if(data.kind==='hide'&&(!shortApproach(at,target,id===self()? .85 : 1.15)||!closetApproachClear(room,room.closets[data.index??0],at,run.state,id===self() ? .25 : .20)))return;
         if (data.kind === 'side-close') {
           const door = room.sideDoors[data.index];
@@ -1061,8 +1061,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const bag=inventoryOf(s,self());
           const canTakeLoot=lootAccessible(s,room.plan,number)&& (room.plan.loot==='glowstick'? !glowCollected.has(number): !lockpickTaken(s,number)&&bag.length<INVENTORY_CAPACITY&&!(room.plan.loot==='lighter'&&bag.includes('L')));
           if(room.powerPanel && roomUnpowered(s,room.plan,number) && s.phase==='safe')actions.push(action(room.powerPanel.target,'restorePower',t('hotel.powerPanel'),()=>act('restore-power'),1.2));
-          if(number===ROOM_COUNT&&s.phase==='safe')for(const circuit of room.circuits){
-            if(!circuitOn(s,circuit.index))actions.push(action(circuit.target,'restorePower',t('hotel.circuit')+' '+(circuit.index+1),()=>act('circuit',circuit.index),1.35));
+          if(number===s.room&&s.phase==='safe')for(const circuit of room.circuits){
+            if(!circuitOn(s,circuit.index,number))actions.push(action(circuit.target,'restorePower',room.plan.lever?t('hotel.releaseLever'):t('hotel.circuit')+' '+(circuit.index+1),()=>act('circuit',circuit.index),1.35));
           }
           const keyIndex = room.plan.keyDrawer;
           const keyVisible = number === s.room && !s.key && keyAccessible(s, room.plan, number);
@@ -1100,11 +1100,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             actions.push(action(room.exit, 'pickLock', t('hotel.lockpick'), () => act('pick-lock'), 1.45));
             return actions;
           }
-          const ready = s.phase === 'safe' && (!room.plan.keyPlace || s.key) && finaleReady(s) && !livingMembers(s).some(([, hidden]) => hidden);
+          const ready = s.phase === 'safe' && (!room.plan.keyPlace || s.key) && finaleReady(s) && objectiveReady(s,room.plan,number) && !livingMembers(s).some(([, hidden]) => hidden);
           if (number === s.room) actions.push({
             ...action(room.exit, ready ? (room.plan.keyPlace&&s.keyMethod!=='pick'?'unlock':'open') : 'check', doorNumber(s.room), () => {
               if (ready) act('door');
-              else context.showToast(t(s.phase !== 'safe' ? 'hotel.wait' : !finaleReady(s) ? 'hotel.finaleLocked' : Boolean(room.plan.keyPlace) && !s.key ? 'hotel.locked' : 'hotel.teamWait'));
+              else context.showToast(t(s.phase !== 'safe' ? 'hotel.wait' : !finaleReady(s) ? 'hotel.finaleLocked' : !objectiveReady(s,room.plan,number)?'hotel.leverLocked': Boolean(room.plan.keyPlace) && !s.key ? 'hotel.locked' : 'hotel.teamWait'));
             }, 1.45)
           });
           return actions;
@@ -1348,7 +1348,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             candidate.powerPanel.handle.rotation.x=THREE.MathUtils.damp(candidate.powerPanel.handle.rotation.x,dark?-.32:.32,8,dt);
           }
           for(const circuit of candidate.circuits){
-            const on=circuitOn(s,circuit.index);
+            const on=circuitOn(s,circuit.index,n);
             circuit.ledMat.color.setHex(on?0x83be91:0xc05d40);
             circuit.ledMat.emissive.setHex(on?0x427b4d:0x8a2619);
             circuit.exitLed.color.setHex(on?0x83be91:0x8a3021);
@@ -1455,6 +1455,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           s.phase === 'warning' ? 'warning' : s.phase === 'passing' ? 'passing' : s.phase === 'rebound' ? 'rebound' : s.phase === 'waiting' ? 'presence' :
           s.phase === 'opening' ? 'opening' : localHidden || bedCovered ? 'hidden' :
           number===ROOM_COUNT&&s.phase==='safe'&&!finaleReady(s)?'finaleObjective':
+          number===s.room&&!objectiveReady(s,room.plan,number)?'leverObjective':
           CHECKPOINTS.includes(number) && number === s.room ? 'checkpoint' :
           number === s.room && Boolean(room.plan.keyPlace) && !s.key ? 'findKey' : number < s.room ? 'backtrack' : 'next';
         const searchId = `${s.seed}:${s.attempt}:${s.room}`;
@@ -1478,7 +1479,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           } else text = t(`hotel.hint.${room.keyHintPlace || room.plan.keyPlace}`);
         }
         const urgent=needsCrouch||((message==='chaseRun'||message==='next')&&Boolean(room.decoy))||
-          ['chaseIntro','chaseRun','warning','passing','rebound','presence','failed','hidden','finaleObjective'].includes(message)||
+          ['chaseIntro','chaseRun','warning','passing','rebound','presence','failed','hidden','finaleObjective','leverObjective'].includes(message)||
           message==='findKey'&&searchClock>=hintDelay;
         ui.instruction(spectating()?t('hotel.spectating'):failure?'':text,spectating()||urgent&&!failure,['warning','passing','rebound','failed','chase'].includes(s.phase));
         const readyResult=Boolean(completedResult&&resultReady(s.phase,attackClock,reducedMotion.matches));
