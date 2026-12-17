@@ -46,12 +46,13 @@ export function registerPlayerMenu({
       visible: () => availableExpressions().length > 0,
       children: () => {
         const active = getActiveExpression();
-        return availableExpressions().map(({ id, label: name }) => ({
+        return host.hooks.applyFilters('player:expression-items', availableExpressions().map(({ id, label: name }) => ({
+          id,
           label: name,
           icon: EXPRESSION_ICONS[id] ?? 'face-smile',
           active: id === active,
           run: () => setExpression(id) // 同じ表情をもう一度選ぶと元に戻す
-        }));
+        })));
       },
       // プラグインは host.menu.add('expression', ...) で項目を加える
       menu: 'expression'
