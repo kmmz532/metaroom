@@ -16,7 +16,7 @@ globalThis.location = { hash, origin: 'https://b.example', pathname: '/room/', s
 globalThis.history = { state: null, replaceState: (_state, _title, url) => (replaced = url) };
 globalThis.document = {
   referrer: `${SOURCE}/`,
-  querySelector: (selector) => (selector.includes('trusted') ? { getAttribute: () => SOURCE } : null)
+  querySelector: () => null
 };
 // prefs.js が読む ./carry.js を、ページのある状態で読み直させる
 const { registerHooks } = await import('node:module');
@@ -28,20 +28,18 @@ registerHooks?.({
 });
 const { loadPref } = await import('../src/prefs.js');
 
-test('信頼するオリジンか同じオリジンから来たときだけ読む', () => {
-  const read = (referrer, trusted = []) => decodeCarry(hash, { referrer, origin: 'https://b.example', trusted });
-  assert.equal(read(`${SOURCE}/x`), null);
-  assert.equal(read(''), null);
-  assert.equal(read('https://a.example.evil.example/', [SOURCE]), null);
-  assert.deepEqual(read(`${SOURCE}/x`, [SOURCE]).values.name, '架空の名前');
-  assert.equal(read('https://b.example/').from, 'https://b.example');
-  assert.equal(decodeCarry('#metaroom-carry=%', { referrer: SOURCE, trusted: [SOURCE] }), null);
-  assert.equal(decodeCarry('#room=1', { referrer: SOURCE, trusted: [SOURCE] }), null);
+test('どのオリジンからの値も読み、壊れた値と関係のない値は除く', () => {
+  const carried = decodeCarry(hash, `${SOURCE}/x`);
+  assert.equal(carried.values.name, '架空の名前');
+  assert.equal(carried.from, SOURCE);
+  assert.equal(decodeCarry(hash, '').from, null);
+  assert.equal(decodeCarry('#metaroom-carry=%', SOURCE), null);
+  assert.equal(decodeCarry('#room=1', SOURCE), null);
 });
 
 test('長すぎるときは大きい値から除く', () => {
   const short = encodeCarry({ small: 1, large: 'x'.repeat(500), none: undefined }, 100);
-  assert.deepEqual(decodeCarry(short, { referrer: SOURCE, trusted: [SOURCE] }).values, { small: 1 });
+  assert.deepEqual(decodeCarry(short, SOURCE).values, { small: 1 });
 });
 
 test('アプリの保存名で受け取り、検証して保存する', { skip: !registerHooks }, () => {

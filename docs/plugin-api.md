@@ -374,11 +374,7 @@ host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.t
 
 標準アバターは、移る先に同じ `id` のモデルがあればそれを選択する。なければ出発したワールドの VRM を取得するため、そのサーバーが CORS を許可している必要がある。ファイルから読み込んだアバターは引き継がない。
 
-値は URL の `#metaroom-carry=` に付けて渡し、着いた側は読み込み後に URL から削除する。受け取るのは、同じオリジンか、着いた側の HTML で指定したオリジンから移ってきた場合だけとする。
-
-```html
-<meta name="metaroom-trusted-origins" content="https://a.example https://b.example">
-```
+値は URL の `#metaroom-carry=` に付けて渡し、着いた側は読み込み後に URL から削除する。受け取る側の設定は不要とし、どのワールドからの値も受け取る。ただし標準アバターの VRM は、出発したワールドと同じオリジンの URL だけを取得する。
 
 プラグインの設定を引き継ぎの対象にするには、`loadPref(name, fallback, valid, { share: 'id', merge })` を使用する。`merge(今の値, 引き継いだ値)` は省略でき、省略すると引き継いだ値で置き換える。
 

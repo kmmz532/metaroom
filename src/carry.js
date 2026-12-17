@@ -2,9 +2,7 @@
 // localStorage はオリジンごとに分かれるため、URL の # の後ろに値を付けて渡す（# の後ろはサーバーへ送られない）。
 // 引き継ぐのは、両方のワールドが同じ id で登録した値だけとする（共通のプラグインの設定など）。
 //
-// 受け取るのは、同じオリジンと、HTML で指定したオリジンから移ってきたときだけとする（出発したページは document.referrer で確かめる）
-//   <meta name="metaroom-trusted-origins" content="https://a.example https://b.example">
-// 設定はモジュールの読み込み時にも読むため、JS ではなく HTML で指定する
+// どのワールドから移ってきたときも受け取る。値の検証は、それぞれの値を登録した側で行う
 const PREFIX = '#metaroom-carry=';
 export const MAX_CARRY_LENGTH = 64 * 1024;
 
@@ -31,14 +29,14 @@ export function encodeCarry(values, max = MAX_CARRY_LENGTH) {
   return '';
 }
 
-// # の後ろの文字列を読む。信頼しないページから来たときと、壊れているときは null
-export function decodeCarry(hash, { referrer = '', origin = '', trusted = [] } = {}) {
+// # の後ろの文字列を読む。壊れているときは null。from は出発したページのオリジン（分からなければ null）
+export function decodeCarry(hash, referrer = '') {
   if (!hash.startsWith(PREFIX)) return null;
-  const from = originOf(referrer);
-  if (!from || (from !== origin && !trusted.includes(from))) return null;
   try {
     const values = JSON.parse(decodeURIComponent(hash.slice(PREFIX.length)));
-    return values !== null && typeof values === 'object' && !Array.isArray(values) ? { from, values } : null;
+    return values !== null && typeof values === 'object' && !Array.isArray(values) 
+      ? { from: originOf(referrer), values }
+      : null;
   } catch {
     return null;
   }
@@ -47,11 +45,9 @@ export function decodeCarry(hash, { referrer = '', origin = '', trusted = [] } =
 function receive() {
   if (typeof document === 'undefined' || typeof location === 'undefined') return null;
   if (!location.hash?.startsWith(PREFIX)) return null;
-  const { hash, origin, pathname, search } = location;
+  const { hash, pathname, search } = location;
   history.replaceState(history.state, '', pathname + search);
-  const meta = document.querySelector('meta[name="metaroom-trusted-origins"]')?.getAttribute('content') ?? '';
-  const trusted = meta.split(/\s+/).filter(Boolean);
-  return decodeCarry(hash, { referrer: document.referrer, origin, trusted });
+  return decodeCarry(hash, document.referrer);
 }
 
 const incoming = receive();
@@ -66,7 +62,7 @@ export function carryValue(id, read) {
   delete incoming.values[id];
   return value;
 }
-// 出発したページのオリジン（引き継いでいなければ null）
+// 出発したページのオリジン（引き継いでいないときと、分からないときは null）
 export const carriedFrom = () => incoming?.from ?? null;
 // 今の値をまとめて、移る先の URL に付ける文字列にする
 export const carryHash = () => encodeCarry(Object.fromEntries([...readers].map(([id, read]) => [id, read()])));
