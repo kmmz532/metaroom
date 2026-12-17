@@ -54,7 +54,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   let actions = 0; // 動作を始めた回数。受け取る側が、同じ動作のやり直しを見分ける
   let count = 0;
   let fearTime=0,previousFear=0;
-  let requestedSeat=null;
+  let requestedSeat=null,seatBlocked=0;
   const seatActor={position,rotation:{y:0}};
   const sitting=createSitting({
     actor:seatActor,hipY:()=>ref?.controller?.rig?rigHipY(ref.controller.rig,ref.height):.78,
@@ -65,7 +65,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     if(['approach','turn'].includes(sitting.state.phase))sitting.reset();
     else sitting.standUp();
   }
-  function sit(seat){if(sitting.state.active)return false;requestedSeat=seat;return true;}
+  function sit(seat){if(sitting.state.active)return false;requestedSeat=seat;seatBlocked=0;return true;}
   function seatStatus(){return sitting.state.phase==='seated'?'done':requestedSeat||sitting.state.active?'running':'failed';}
 
 
@@ -100,13 +100,13 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     };
   }
   // 読み込めたときだけ差し替える。model が null なら箱型のアバターにする
-  async function setAvatar(model) {
+  async function setAvatar(model,custom=null) {
     const ticket = ++request;
     let next;
     if (model) {
       next = await avatars.acquire(model);
       try {
-        await next.customize(null);
+        await next.customize(custom);
         prepareRemoteAvatar(next, { createController });
       } catch (error) {
         next.release();
@@ -196,6 +196,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
         path = findPath(position, goal, { boxes: world.boxes(), bounds: world.bounds, done });
       }
       record.blocked = !path;
+      if(requestedSeat){seatBlocked=path?0:seatBlocked+dt;if(seatBlocked>2)requestedSeat=null;}
       stuck = path ? 0 : stuck + dt;
       if (stuck > STUCK_SECONDS && intent.rescue) beside();
       let left = dt * (intent.crouch ? CROUCH : intent.run ? RUN : WALK);
@@ -295,6 +296,8 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     record,
     setAvatar,
     sit,stand,seatStatus,
+    get seat(){return requestedSeat??sitting.state.seat;},
+    get customization(){return ref?.customization??null;},
     update,
     follow,
     motion: () => ({ crouch: crouch > 0.5 ? 1 : 0, count: actions, seated:record.seated }),
@@ -308,6 +311,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     },
     hide() {
       visible = false;
+      requestedSeat=null;sitting.reset();record.seated=0;
       placed = false;
       if (ref) (ref.actor || ref.root).visible = false;
     },
