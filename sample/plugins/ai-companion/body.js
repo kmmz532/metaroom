@@ -61,11 +61,11 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     movement:{jumping:()=>false,isProne:()=>false,resolveCollisions(){},advanceGait(){}}
   });
   function stand(){
-    requestedSeat=null;
+    requestedSeat=null;path=null;planAge=Infinity;
     if(['approach','turn'].includes(sitting.state.phase))sitting.reset();
     else sitting.standUp();
   }
-  function sit(seat){if(sitting.state.active)return false;requestedSeat=seat;seatBlocked=0;return true;}
+  function sit(seat){if(sitting.state.active)return false;requestedSeat=seat;seatBlocked=0;path=null;planAge=Infinity;return true;}
   function seatStatus(){return sitting.state.phase==='seated'?'done':requestedSeat||sitting.state.active?'running':'failed';}
 
 
