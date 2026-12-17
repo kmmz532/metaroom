@@ -1,0 +1,21 @@
+{
+  "hotel.name": "ナイトホテル",
+  "hotel.open": "扉を開ける",
+  "hotel.retry": "最初から",
+  "hotel.exit": "ホテルを出る",
+  "hotel.hide": "隠れる",
+  "hotel.unhide": "外に出る",
+  "hotel.closet": "クローゼット",
+  "hotel.take": "拾う",
+  "hotel.key": "鍵",
+  "hotel.check": "調べる",
+  "hotel.wait": "何かが通り過ぎるまで待とう。",
+  "hotel.locked": "鍵が必要だ。",
+  "hotel.failed": "怪異に見つかった。もう一度挑戦しよう。",
+  "hotel.complete": "脱出成功。すべての扉を突破した。",
+  "hotel.warning": "照明が揺れている。クローゼットに隠れろ！",
+  "hotel.passing": "何かが通過している。まだ出るな。",
+  "hotel.hidden": "クローゼットに隠れている。Eで外に出る。",
+  "hotel.findKey": "棚の上の鍵を探そう。",
+  "hotel.next": "番号の付いた扉を開けて先へ進もう。"
+}
