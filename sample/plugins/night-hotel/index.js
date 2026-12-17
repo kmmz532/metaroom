@@ -5,6 +5,7 @@ import { createDoor, createHotelRoom, hotelRoomSteps, createPalette, disposeHote
 import { createHotelSound, ambientAnchor, ambientLight, threatWarningLight, threatWarningSound } from './sound.js';
 import { createFlashlight, createRemoteBeams } from './flashlight.js';
 import { createTerminalView } from './terminal-view.js';
+import { createHostWatch } from './connection-watch.js';
 import { loadCheckpoints, saveCheckpoint } from './save.js';
 import { createResult, loadResults, storeResult, resultReady } from './results.js';
 import { resultView, historyView } from './result-view.js';
@@ -98,7 +99,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let lastKey = false;
       let clock = 0;
       let networkClock = 0;
-      let heartbeat = 0;
+      const hostWatch=createHostWatch();
+      let lastSyncReply=-Infinity;
       let battery = 100;
       let flashlightOn = false;
       let selected = -1;
@@ -616,6 +618,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         touchUi.leave();
       }
       function returnLobby() {
+        hostWatch.reset();
         if (localRoom) {
           sound.play('door-close', 0.55);
           portal.setArea('room');
@@ -792,6 +795,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         networkClock = 0;
       }
       function startSession() {
+        hostWatch.reset();
         if (portal.isUsing() || actor.position.y !== 0 || player.sitState.active || player.movement.isProne()) return;
         requested = true;
         if (authority()) {
@@ -997,11 +1001,13 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if (id !== mp.hostId()) return;
           if (kind === 'state' && Number.isSafeInteger(data?.seq) && data.seq > lastSerial && (data.s === null || validSnapshot(data.s))) {
             lastSerial = data.seq;
-            heartbeat = 0;
+            hostWatch.reset();
             if (data.s === null) { requested = false; snapshot = null; returnLobby(); }
             else if (requested) apply(data.s);
           } else if(kind==='closet-pressure'&&requested&&data?.to===self()&&typeof data.forced==='boolean') {
             closetNotice(data.forced);
+          } else if (kind==='session-ended'&&data?.to===self()) {
+            requested=false;snapshot=null;returnLobby();context.showToast(t('hotel.connection'));
           } else if (kind === 'notice' && data?.to === self()) {
             requested = false;
             travel = null;
@@ -1015,6 +1021,15 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const remote = simulationPeers().find((p) => p.id === id);
           if (run && remote && remote.action?.area === 'room' && distance(remote.position, entrance) < 2.3 && run.join(id)) publish();
           else send('notice', { to: id });
+        } else if(kind==='sync') {
+          if(run?.state.party.some(([member])=>member===id)){
+            const now=performance.now();
+            if(now-lastSyncReply>=500){
+              lastSyncReply=now;
+              // A recovery request needs only the snapshot, not another local apply.
+              send('state',{seq:++serial,s:run.snapshot()});
+            }
+          }else send('session-ended',{to:id});
         } else if (kind === 'leave' && run) {
           run.remove(id);
           publish();
@@ -1340,8 +1355,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             publish();
           }
         } else if (requested && !authority()) {
-          heartbeat += dt;
-          if (heartbeat > 8) {
+          const recovery=hostWatch.tick(elapsed,{connected:mp.isConnected(),established:Boolean(snapshot),woke});
+          if(recovery==='sync')send('sync',{});
+          if (recovery==='leave') {
+            if(mp.isConnected())send('leave',{});
             requested = false;
             lastSerial = -1;
             snapshot = null;
@@ -1577,7 +1594,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const urgent=needsCrouch||((message==='chaseRun'||message==='next')&&Boolean(room.decoy))||
           ['chaseIntro','chaseRun','warning','passing','rebound','presence','failed','hidden','finaleObjective','leverObjective'].includes(message)||
           message==='findKey'&&searchClock>=hintDelay;
-        ui.instruction(spectating()?t('hotel.spectating'):failure?'':text,spectating()||urgent&&!failure,['warning','passing','rebound','failed','chase'].includes(s.phase));
+        const delayed=!authority()&&hostWatch.delayed&&!terminal(s.phase);
+        ui.instruction(delayed?t('hotel.syncWaiting'):spectating()?t('hotel.spectating'):failure?'':text,delayed||spectating()||urgent&&!failure,!delayed&&['warning','passing','rebound','failed','chase'].includes(s.phase));
         const readyResult=Boolean(completedResult&&resultReady(s.phase,attackClock,reducedMotion.matches));
         retry.hidden = !(s.phase==='failed'&&readyResult&&resultShown&&authority()&&!context.app.modal.isOpen());
         resultButton.hidden = !readyResult;

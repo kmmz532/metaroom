@@ -38,6 +38,7 @@
   "hotel.joining": "ホストに参加を要求した。",
   "hotel.joinUnavailable": "ホストがホテルを開始していないか、現在参加できない。",
   "hotel.connection": "ホテルの接続が切れた。",
+  "hotel.syncWaiting": "ホストとの同期を待っている…",
   "hotel.layout.reception": "ラウンジ",
   "hotel.layout.bedroom": "客室",
   "hotel.layout.library": "書庫",
