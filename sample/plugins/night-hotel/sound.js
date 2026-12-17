@@ -111,3 +111,18 @@ export function ambientLight(layout,tint){
  const base=({reception:7.5,ballroom:7.8,library:6.0,storage:5.9,bedroom:6.5,gallery:6.9,turn:6.6,maze:6.3,corridor:7.1,chase:6.8,finale:6.8})[layout]??6.8;
  return base*(1+(tint-1)*.025);
 }
+
+// Distinct readable warning patterns; reduced motion replaces modulation with a steady level.
+export function threatWarningLight(kind, time, reduced=false){
+ if(kind==='hush')return .56;
+ if(reduced)return kind==='echo'?.48:.60;
+ if(kind==='echo'){
+  const phase=((time%2)+2)%2;
+  const pulse=center=>Math.max(0,1-Math.abs(phase-center)/.25);
+  return .82-.55*Math.max(pulse(.35),pulse(.95));
+ }
+ return .58+.30*Math.sin(time*5);
+}
+export function threatWarningSound(kind){
+ return kind==='hush'?'distant-creak-2':kind==='echo'?'distant-knock':'warning';
+}
