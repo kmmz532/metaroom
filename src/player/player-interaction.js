@@ -55,7 +55,7 @@ export function createPlayerInteraction(
     distanceTo,
     update() {
       const action = finder.update();
-      const showStand = sitState.phase === 'seated' && !isBlocked();
+      const showStand = sitState.phase === 'seated' && !isBlocked() && hooks.check('player:stand');
       if (standElement && standElement.classList.contains('hidden') === showStand)
         standElement.classList.toggle('hidden', !showStand);
       return action;

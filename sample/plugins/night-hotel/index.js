@@ -575,8 +575,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       context.register('command', 'hotelFlashlight', toggleLight);
       context.register('keybind', 'hotelFlashlight', { key: 'KeyF', label: t('hotel.flashlight'), group: t('hotel.name') });
 
-      function action(target, verb, name, run, reach = 1.3) {
-        return { target, verb: t(`hotel.${verb}`), name, run, reach };
+      function action(target, verb, name, run, reach = 1.3, seatedOk = false) {
+        return { target, verb: t(`hotel.${verb}`), name, run, reach, seatedOk };
       }
       context.register('interactable', TOPIC, {
         action() {
@@ -607,12 +607,12 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             const covered = underDesk(desk.bounds, actor.position, player.avatar.height, sittingOnFloor(), player.movement.state.proneBlend, actor.rotation.y);
             if (covered && sittingOnFloor() > 0.9) return action(actor.position, 'unhide', t('hotel.desk'), () => {
               deskAssist = { target: desk.target, until: performance.now() + 8500 };
-            });
+            }, 1.0, true);
             if (!deskAssist && player.avatar.height * 0.70 <= desk.bounds.clearance) actions.push(action(desk.target, 'hide', t('hotel.desk'), () => {
               if (player.movement.isProne() || actor.position.y > 0.02 || (player.sitState.active && !player.sitState.seat?.floor)) return;
               if (!player.sitState.active && !player.sitting.sitOnFloor({ back: 0 })) return;
               deskAssist = { target: desk.position, until: performance.now() + 8500 };
-            }, 0.85));
+            }, 0.85, true));
           }
           if (room.bedCollider && underBed(room.bedCollider, actor.position, actor.rotation.y, player.avatar.height, player.movement.state.proneBlend)) {
             return action(actor.position, 'unhide', t('hotel.bed'), () => {
