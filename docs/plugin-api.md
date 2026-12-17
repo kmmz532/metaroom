@@ -262,6 +262,35 @@ setup(context) {
 
 アプリは `vite.config.js` に `metaroomAssets()`（`metaroom/vite/assets.js`）を加え、`import assets from 'virtual:metaroom-assets'` で得た一覧を `createMetaroom({ assets })` に渡す。`app.assets.url(name)` とプラグインの `context.assets.url(name)` で URL を引く。`assets.names(prefix)` は名前の一覧を返す。
 
+## 標準アバター
+
+アプリの `avatars/` に置いた VRM は、Vite のプラグイン `metaroomAvatars({ dir })`（`metaroom/vite/avatars.js`。`dir` の既定は `avatars`）が検出し、仮想モジュール `virtual:metaroom-avatars`（`[{ id, name, height, url }]`）として返す。`createPlayer` の `avatar.defaultModels` に渡すと、アクションメニューの「アバター」で選択できる。
+
+```js
+// vite.config.js
+import { metaroomAvatars } from 'metaroom/vite/avatars.js';
+export default { plugins: [metaroomAvatars()] };
+
+// アプリ
+import avatars from 'virtual:metaroom-avatars';
+createPlayer(app, { avatar: { defaultModels: avatars } });
+```
+
+`id` はファイル名（拡張子を除く）とする。表示名・身長・並び順は `avatars/avatars.json` で指定する。
+
+```json
+{
+  "pixel": { "name": "ピクセル", "height": 1.545 }
+}
+```
+
+| 項目 | 内容 | 省略時 |
+|---|---|---|
+| `name` | 表示名 | ファイル名 |
+| `height` | 身長（m） | metaroom の標準の身長 |
+
+記載した順に並び、先頭が初期のアバターとなる。記載のない VRM は、ファイル名の順で末尾に並ぶ。`avatars.json` がない場合は、すべてをファイル名の順に並べる。VRM がない場合は、箱型のアバターを表示する。
+
 ## シェーダー
 
 シェーダーの GLSL は、プラグインの `assets/` に `.vsh`（または `.vert`）と `.fsh`（または `.frag`）で置く。名前は素材と同じく「プラグインの ID/ファイル名（拡張子を除く）」とし、頂点と断片は同じ名前で対にする。`virtual:metaroom-assets` は中身を名前付きの `shaders` として返すため、`createMetaroom({ assets, shaders })` に渡す。
@@ -315,7 +344,7 @@ host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.t
 |---|---|
 | `zones` | 色を変えられる部分 `{ id, color, label }` の配列。`color` は標準の色（`#rrggbb`） |
 | `masks` | 材質の名前ごとの塗り分け `{ view, zones }`。`view` は PNG 画像の bufferView の番号、`zones` は含まれる部分の `id`。画素の R は部分の番号（1 から。0 は対象外）、G は混ざる部分の番号、B は混ざる割合 |
-| `choices` | 1つを選ぶ項目 `{ id, value, label, options }` の配列。`value` は標準の選択肢、`options` の要素は `{ id, label, nodes, morphs }` とし、選ばれた選択肢の `nodes` だけを表示して `morphs`（名前と重み）を適用する |
+| `choices` | 1つを選ぶ項目 `{ id, value, label, options }` の配列。`value` は標準の選択肢、`options` の要素は `{ id, label, nodes, covers, morphs }` とし、選ばれた選択肢の `nodes` だけを表示して `morphs`（名前と重み）を適用する。`covers` は、`nodes` を表示している間だけ隠すメッシュとする（省略可） |
 | `toggles` | 外せる部位 `{ id, nodes, covers, label }` の配列。`covers` は、着けている間だけ隠すメッシュとする（省略可）。メニューの「パーツ表示」にも表示する |
 
 ## カスタマイズの画面の操作

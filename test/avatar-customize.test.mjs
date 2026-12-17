@@ -20,7 +20,7 @@ const definition = {
       value: 'long',
       options: [
         { id: 'long', nodes: ['Long Part'], morphs: { hem: 0 } },
-        { id: 'short', nodes: ['Short Part'], morphs: { hem: 1 } }
+        { id: 'short', nodes: ['Short Part'], covers: ['Hips'], morphs: { hem: 1 } }
       ]
     }
   ],
@@ -53,7 +53,7 @@ test('定義にない項目・標準と同じ値・不正な値を除く', () =>
 
 test('選択に合わせて、メッシュの表示とモーフを切り替える', () => {
   const root = new THREE.Group();
-  const [long, short, pin, under, body] = ['Long_Part', 'Short_Part', 'Pin', 'Under', 'Body'].map((name) => {
+  const [long, short, pin, under, body, hips] = ['Long_Part', 'Short_Part', 'Pin', 'Under', 'Body', 'Hips'].map((name) => {
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
     mesh.name = name;
     root.add(mesh);
@@ -63,11 +63,13 @@ test('選択に合わせて、メッシュの表示とモーフを切り替え�
   body.morphTargetInfluences = [0];
   const customizer = createCustomizer(definition, root);
   assert.deepEqual([long.visible, short.visible, pin.visible, under.visible], [true, false, true, false]);
+  assert.equal(hips.visible, true);
   customizer.set({ choices: { legs: 'short' }, hidden: ['pin'] });
+  assert.equal(hips.visible, false);
   assert.deepEqual([long.visible, short.visible, pin.visible, under.visible], [false, true, false, true]);
   assert.equal(body.morphTargetInfluences[0], 1);
   customizer.set({ choices: { legs: 'short' }, hidden: ['lower'] });
-  assert.deepEqual([long.visible, short.visible], [false, false]);
+  assert.deepEqual([long.visible, short.visible, hips.visible], [false, false, true]);
 });
 
 test('標準の色では元の画素を保ち、変えた部分だけを陰影を残して塗り直す', () => {

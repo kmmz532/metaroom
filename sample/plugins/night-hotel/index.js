@@ -784,7 +784,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const dx = target.x - actor.position.x;
         const dz = target.z - actor.position.z;
         if (Math.hypot(dx, dz) < 0.15) { bedAssist = null; return move; }
-        const yaw = player.view.state.yaw;
         const sign = player.view.state.mode === 2 ? -1 : 1;
         if (player.firstPerson()) player.view.setYaw(Math.atan2(dx, dz));
         const angle = player.view.state.yaw;

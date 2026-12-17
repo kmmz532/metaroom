@@ -12,6 +12,15 @@ npm run sample        # 開発用のサーバーで開く
 npm run sample:build  # dist-sample/ に書き出す
 ```
 
+標準アバターは `sample/avatars/` に置いている（CC0 1.0）。VRM を追加すると自動で選択肢に加わる。表示名と身長は `avatars.json` で指定する。
+
+| ファイル | 名前 |
+| --- | --- |
+| `pixel.vrm` | ピクセル |
+| `voxel.vrm` | ボクセル |
+| `kernel.vrm` | カーネル |
+| `shell.vrm` | シェル |
+
 ## 開発
 ```sh
 npm install

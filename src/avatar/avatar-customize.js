@@ -3,7 +3,8 @@
 //   zones: [{ id, color, label }]           色を変えられる部分と標準の色
 //   masks: { 材質の名前: { view, zones } }   塗り分けの画像（bufferView の番号）と、そこに含まれる部分。
 //                                           画像の各画素は R: 部分の番号（1 から）、G: 混ざる部分の番号、B: 混ざる割合
-//   choices: [{ id, value, label, options: [{ id, label, nodes, morphs }] }]  どれか1つを選ぶ項目
+//   choices: [{ id, value, label, options: [{ id, label, nodes, covers, morphs }] }]  どれか1つを選ぶ項目。
+//                                           covers は、nodes を表示している間だけ隠すメッシュ（省略可）
 //   toggles: [{ id, nodes, covers, label }]  外せる部位。covers は、着けている間だけ隠すメッシュ（省略可）
 // label は省略でき、省略すると id に応じた文言（metaroom.avatar.customize.*）を表示する。
 //
@@ -158,6 +159,12 @@ export function createCustomizer(definition, root, { shared = false } = {}) {
       const off = hidden.includes(id);
       for (const name of names) need(name, !off);
       for (const name of covers) need(name, off);
+    }
+    for (const choice of definition.choices) {
+      const { nodes: names = [], covers = [] } =
+        choice.options.find((o) => o.id === (choices[choice.id] ?? choice.value)) ?? {};
+      const shownNodes = names.some((name) => visible.get(name));
+      for (const name of covers) need(name, !shownNodes);
     }
     for (const [name, value] of visible) {
       const node = findNode(name);

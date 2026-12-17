@@ -4,8 +4,6 @@ import './style.css';
 import { createPlayer, createMetaroom } from 'metaroom';
 import * as THREE from 'three';
 import { createLobby } from './lobby.js';
-import kernelUrl from './avatars/kernel.vrm?url';
-import shellUrl from './avatars/shell.vrm?url';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 import { AVATAR_FILE_ACCEPT } from 'metaroom/avatar/avatar-loader.js';
@@ -19,6 +17,7 @@ import expressionCustomize, { lang as expressionCustomizeLang } from 'metaroom/p
 import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
 import { registerPwa } from 'metaroom/pwa/register.js';
 import assets, { shaders } from 'virtual:metaroom-assets';
+import avatars from 'virtual:metaroom-avatars';
 import audio from 'metaroom/plugins/audio';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 import portal from 'metaroom/plugins/portal';
@@ -145,10 +144,8 @@ const me = createPlayer(app, {
   prefPrefix: 'sample:',
   blocked: () => menu.state.open || roomDialog.open || chatUi.overlay.isOpen(),
   avatar: {
-    defaultModels: [
-      { id: 'kernel', name: 'Kernel', url: kernelUrl, height: 1.545 },
-      { id: 'shell', name: 'Shell', url: shellUrl, height: 1.545 }
-    ],
+    // sample/avatars/ に置いた VRM（表示名と身長は avatars.json）。動作確認用に、URL に ?noavatar を付けると読み込まない
+    defaultModels: new URLSearchParams(location.search).has('noavatar') ? [] : avatars,
     session: { dbName: 'metaroom-sample', cookieName: 'metaroom_sample_avatar' },
     onChange({ name, isDefault, hasClothVariants }) {
       avatarName.textContent = name;
