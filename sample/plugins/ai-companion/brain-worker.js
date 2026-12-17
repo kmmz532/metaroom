@@ -26,16 +26,15 @@ loading.then(
 );
 
 let queue = Promise.resolve();
-onmessage = ({ data: { id, messages } }) => {
+onmessage = ({ data: { id, messages, structured } }) => {
   queue = queue.then(async () => {
     let text = '';
     try {
       const generate = await loading;
       const [output] = await generate(messages, {
-        max_new_tokens: 64,
-        do_sample: true,
-        temperature: 0.5,
-        top_k: 50,
+        max_new_tokens: structured ? 96 : 64,
+        do_sample: !structured,
+        ...(!structured && { temperature: 0.5, top_k: 50 }),
         repetition_penalty: 1.05
       });
       text = output.generated_text.at(-1).content;
