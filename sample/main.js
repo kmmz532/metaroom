@@ -16,6 +16,7 @@ import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
 import emoteCustomize, { lang as emoteCustomizeLang } from 'metaroom/plugins/emote-customize';
 import expressionCustomize, { lang as expressionCustomizeLang } from 'metaroom/plugins/expression-customize';
 import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
+import surprised from './surprised.js';
 import { startSamplePwa } from './pwa.js';
 import assets, { shaders } from 'virtual:metaroom-assets';
 import avatars from 'virtual:metaroom-avatars';
@@ -254,6 +255,7 @@ host.use(
 );
 const mp = host.plugins.get('multiplayer');
 host.use(nightHotel({ roomGroup }));
+host.use(surprised({ player: me }));
 const roomDialog = {
   get open() {
     return mp.isPanelOpen();
