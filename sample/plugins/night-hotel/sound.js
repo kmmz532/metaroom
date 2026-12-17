@@ -52,6 +52,7 @@ export function createHotelSound(audio) {
       Math.sin(Math.PI * t / 2.6) + sine(62, t) * 0.22 * Math.exp(-30 * Math.abs(t - 0.16))),
     rush: wav(3.6, (t, n, d) => (n * 1.4 + sine(39 + 65 * Math.sin(Math.PI * t / d), t) * 0.30 +
       sine(73, t) * 0.16) * Math.pow(Math.sin(Math.PI * t / d), 1.6)),
+    hush: wav(5.2,(t,n,d)=>(sine(44,t)*.32+sine(151,t)*.07+n*.32)*Math.sin(Math.PI*t/d)*(.4+.6*Math.pow(Math.sin(t*7),2))),
     echo: wav(3.6, (t, n, d) => (sine(280 + Math.sin(t * 5) * 70, t) * 0.27 +
       sine(419 + t * 50, t) * 0.16 + n * 0.28) * (0.55 + 0.45 * sine(9, t)) * Math.sin(Math.PI * t / d)),
     ambient: wav(7, (t, n, d) => (sine(54, t) * 0.09 + sine(81.2, t) * 0.045 + n * 0.10 +

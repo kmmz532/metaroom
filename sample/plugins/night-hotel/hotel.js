@@ -174,7 +174,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     cutaways.push({full,low,bounds});
     return full;
   }
-  function wallSection(cx,cz,w,d){const full=new THREE.Group();group.add(full);return cutPart(full,cx,cz,w,d);}
+  function wallSection(cx,cz,w,d){const full=new THREE.Group();group.add(full);full.userData.staticWall=true;return cutPart(full,cx,cz,w,d);}
   function cutDoor(door,cx,cz,w,d){const full=new THREE.Group();for(const child of [...door.frame.children])full.add(child);door.frame.add(full);cutPart(full,cx,cz,w,d,2.45,false);}
   const sideWalls=new Map();
   const closetSlots = slotsFor(plan, DEPTH);
@@ -314,6 +314,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     box(desk, palette.red, -0.30, clearance + 0.16, 0.1, 0.34, 0.04, 0.47);
     box(desk, palette.paper, 0.45, clearance + 0.15, -0.25, 0.32, 0.025, 0.24);
     const bounds = { ...solid(cx, cz, w, d), seatedPass: true, pronePass: true, clearance, topY: clearance + 0.14 };
+    cutPart(desk,cx,cz,w,d,clearance+.15,false);
     colliders.push(bounds);
     desks.push({ bounds, cx, cz, approachSide });
     moving.push({ node: desk, kind: 'desk', x: cx, z: cz });
@@ -324,11 +325,14 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91]) colliders.push(solid(-2.1 + dx, -2.1 + dz, 0.12, 0.12));
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91])
       box(group, palette.trim, -2.1 + dx, 0.32, -2.1 + dz, 0.12, 0.64, 0.12);
-    box(group, palette.wood, -2.1, 0.69, -2.1, 1.55, 0.14, 2.1);
-    box(group, palette.paper, -2.1, 0.85, -2.1, 1.48, 0.18, 1.98);
-    box(group, palette.red, -2.1, 0.98, -1.82, 1.49, 0.09, 1.3);
-    box(group, palette.paper, -2.1, 1.01, -2.83, 0.95, 0.12, 0.39);
-    box(group, palette.trim, -2.1, 0.82, -3.12, 1.60, 1.30, 0.12);
+    const bedTop=new THREE.Group();group.add(bedTop);
+    cutPart(bedTop,-2.1,-2.1,1.6,2.22,1.48,false);
+    cutaways.at(-1).bounds.min.y=.62;
+    box(bedTop, palette.wood, -2.1, 0.69, -2.1, 1.55, 0.14, 2.1);
+    box(bedTop, palette.paper, -2.1, 0.85, -2.1, 1.48, 0.18, 1.98);
+    box(bedTop, palette.red, -2.1, 0.98, -1.82, 1.49, 0.09, 1.3);
+    box(bedTop, palette.paper, -2.1, 1.01, -2.83, 0.95, 0.12, 0.39);
+    box(bedTop, palette.trim, -2.1, 0.82, -3.12, 1.60, 1.30, 0.12);
   } else if (plan.layout === 'corridor') {
     // Six real rooms separated from the central passage by partition walls.
     const corridorX = CORRIDOR.halfAisle;
@@ -443,6 +447,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
       const shelfGroup = new THREE.Group();
       shelfGroup.position.set(-2.83, 0, dz);
       group.add(shelfGroup);
+      cutPart(shelfGroup,-2.63,dz,.85,1.02,2.35);
       colliders.push(solid(-2.63, dz, 0.85, 1.02));
       box(shelfGroup, palette.trim, 0, 1.17, 0, 0.10, 2.35, 1.02);
       moving.push({ node: shelfGroup, kind: 'shelf', z: dz, x: -2.83 });
@@ -541,6 +546,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   closet.position.set(cx, 0, cz);
   if (direction < 0) closet.rotation.y = Math.PI;
   group.add(closet);
+  cutPart(closet,cx,cz,.96,1.42,2.34);
   box(closet, palette.wood, -0.40, 1.12, 0, 0.10, 2.24, 1.36);
   for (const side of [-1, 1]) box(closet, palette.wood, 0, 1.12, side * 0.65, 0.9, 2.24, 0.10);
   box(closet, palette.trim, 0, 2.26, 0, 0.96, 0.14, 1.42);
@@ -602,7 +608,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   loot.visible = Boolean(plan.loot)&&!plan.chest&&plan.lootDrawer<0;
   const creature = new THREE.Group();
   const shadow = new THREE.MeshBasicMaterial({ color: 0x080609 });
-  const eye = new THREE.MeshBasicMaterial({ color: plan.threat === 'echo' ? 0x9cdbff : 0xff8862 });
+  const eye = new THREE.MeshBasicMaterial({ color: 0xff8862 });
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.48, 20, 16), shadow);
   body.scale.set(1, 1.5, 0.7);
   creature.add(body);
@@ -628,7 +634,15 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   }
   creature.visible = false;
   group.add(creature);
-  if (plan.threat === 'echo') creature.scale.set(0.7, 1.45, 0.8);
+  let creatureKind='';
+  creature.userData.setKind=kind=>{
+    if(creatureKind===kind)return;
+    creatureKind=kind;
+    eye.color.setHex(kind==='echo'?0x9cdbff:kind==='hush'?0xc4ef9b:0xff8862);
+    creature.scale.set(...(kind==='echo'?[.7,1.45,.8]:kind==='hush'?[1.12,.82,1.25]:[1,1,1]));
+    halo.material.color.setHex(kind==='hush'?0x293829:0x271b24);
+  };
+  creature.userData.setKind(plan.threat??'rush');
   if (plan.mirror === -1) group.scale.x = -1;
   const worldX = (localX) => x + localX * plan.mirror;
   if (plan.mirror === -1) for (const c of [...colliders, ...closets.map((c) => c.collider), ...(bedCollider ? [bedCollider] : [])]) {
@@ -647,6 +661,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     drawer.target.x = worldX(tableX - 0.9);
     drawer.target.z = z + tableZ + (drawer.index - 1) * 0.36;
   }
+  for(const part of cutaways)if(part.full.userData.staticWall)batchRoom(part.full);
   batchRoom(group);
   return {
     number, bulbMaterial, lightLevel: 8,

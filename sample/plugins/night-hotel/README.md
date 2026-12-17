@@ -41,3 +41,5 @@ Some loot is hidden inside drawers, independently of key placement. Opening a dr
 Hotel typography is scoped to the HUD and hotel-specific dialog kinds. The small bundled Cinzel Latin WOFF2 subset is used for display numbers and the numbered 3D door plaques; readable Japanese system fallbacks are used for text. No runtime font CDN or core UI font change is required.
 
 Third-person orbit cameras can move outside hotel walls. Obstructing wall sections switch to a low cutaway, doors are visually cleared if needed, and ceilings are hidden when viewed from above. Movement colliders and other clients remain unaffected. First-person and second-person restore full wall visuals. Keys remain shared but are simply labelled as keys in the HUD.
+
+Hush is a slower, green-eyed entity introduced in the middle floors. Remaining stationary for at least 0.65 seconds or hiding protects players while it passes; the host evaluates movement from player positions. Creature appearance follows the active encounter rather than the room it is rendered in. Third-person cutaways also cover tall shelves, wardrobes, beds and large desks, with extra shoulder samples to preserve visibility.

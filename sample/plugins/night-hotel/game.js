@@ -74,6 +74,8 @@ export function planRoom(seed, number) {
   const drawers = [0,1,2].filter(i=>i!==plan.keyDrawer);
   plan.lootDrawer = plan.loot && !plan.chest && number > 3 && rng()<0.42 ? drawers[Math.floor(rng()*drawers.length)] : -1;
   plan.powerPanel = number > 3 && !safe && (number===9 || number===19 || number===28 || rng()<0.30);
+  // A separate seeded roll preserves the established room and loot layouts.
+  if(number===14 || number===24 || (number>14 && number<30 && !safe && plan.threat==='rush' && random(seed ^ Math.imul(number,0x85ebca6b))()<.22))plan.threat='hush';
   return plan;
 }
 
@@ -306,7 +308,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
         state.time = state.pass ? 3.5 : 7;
       } else if (state.phase === 'warning') {
         state.phase = 'passing';
-        state.time = PASS_TIME;
+        state.time = threatDuration(state);
       } else if (!exposed && state.party.some(([, hidden]) => !hidden)) {
         state.phase = 'failed';
       } else if (planRoom(state.seed, state.room).threat === 'echo' && state.pass === 0) {
@@ -382,12 +384,23 @@ export function underBed(bounds, at, yaw, height, prone) {
   return false;
 }
 
+export const threatDuration = s => planRoom(s.seed,s.room).threat==='hush' ? 5.2 : PASS_TIME;
+// Accumulate a short stillness window; a single frame of releasing a key is not enough.
+export function stillness(previous,position,dt){
+  if(!position || !previous || !Number.isFinite(dt)||dt<=0||dt>1)return 0;
+  const d=Math.hypot(position.x-previous.x,position.y-previous.y,position.z-previous.z);
+  return d<=.018+.10*dt ? Math.min(2,previous.still+dt) : 0;
+}
+export function threatExposes(kind,member,from,to){
+  if(member.hidden||!member.at||!sweptThreatHits(member.at.z,from,to,kind==='hush'?1.7:1.25))return false;
+  return kind!=='hush'||member.still<.65;
+}
 export function threatPosition(s, positions, time = s.time) {
   const first = positions[threatStartRoom(s) - 1];
   const last = positions[s.room - 1];
   const from = first.centre + first.depth / 2 - 0.4;
   const to = last.centre - last.depth / 2 + 0.4;
-  const t = Math.max(0, Math.min(1, 1 - time / PASS_TIME));
+  const t = Math.max(0, Math.min(1, 1 - time / threatDuration(s)));
   return s.pass ? to + (from - to) * t : from + (to - from) * t;
 }
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked, underDesk, chestOpen, CLOSET_PRESSURE, lootAccessible, roomUnpowered, powerRestored } from '../sample/plugins/night-hotel/game.js';
+import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked, underDesk, chestOpen, CLOSET_PRESSURE, lootAccessible, roomUnpowered, powerRestored, threatDuration, stillness, threatExposes } from '../sample/plugins/night-hotel/game.js';
 
 function advance(run) {
   const s = run.state;
@@ -397,4 +397,30 @@ test('cutaway detects only walls between camera and avatar',()=>{
  assert.equal(occludesSegment({x:3,y:1.8,z:0},{x:1,y:1.1,z:0},b),false);
  assert.equal(occludesSegment({x:-3,y:4,z:0},{x:1,y:4,z:0},b),false);
  assert.equal(occludesSegment({x:-3,y:1.8,z:3},{x:1,y:1.1,z:3},b),false);
+});
+
+test('hush is a slower encounter where still players can survive without hiding',()=>{
+ const plan=planRoom(42,14);
+ assert.equal(plan.threat,'hush');
+ const s={seed:42,room:14,start:1,pass:0,time:5.2};
+ assert.equal(threatDuration(s),5.2);
+ const positions=roomPositions(42);
+ const from=threatPosition(s,positions,5.2),to=threatPosition(s,positions,0);
+ const at={x:40,y:0,z:(from+to)/2};
+ assert.equal(threatExposes('hush',{at,hidden:false,still:1},from,to),false);
+ assert.equal(threatExposes('hush',{at,hidden:false,still:.2},from,to),true);
+ assert.equal(threatExposes('hush',{at,hidden:true,still:0},from,to),false);
+ assert.equal(threatExposes('rush',{at,hidden:false,still:2},from,to),true);
+ assert.equal(stillness({x:40,y:0,z:0,still:.5},{x:40,y:0,z:0},.2),.7);
+ assert.equal(stillness({x:40,y:0,z:0,still:1},{x:40.5,y:0,z:0},.1),0);
+});
+test('cutaway restores the original visibility after returning to first person',async()=>{
+ const {updateCutaway}=await import('../sample/plugins/night-hotel/cutaway.js');
+ const part={full:{visible:true},low:{visible:false,scale:{y:1}},bounds:{min:{x:-.1,y:0,z:-2},max:{x:.1,y:2.8,z:2}}};
+ const room={group:{visible:true},roof:{visible:true},cutaways:[part]};
+ const camera={x:-3,y:1.8,z:0},actor={x:1,y:0,z:0};
+ updateCutaway([room],camera,actor,1.6,true);
+ assert.equal(part.full.visible,false);assert.equal(part.low.visible,true);
+ updateCutaway([room],camera,actor,1.6,false);
+ assert.equal(part.full.visible,true);assert.equal(part.low.visible,false);
 });
