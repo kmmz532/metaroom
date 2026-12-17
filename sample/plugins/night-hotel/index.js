@@ -14,7 +14,7 @@ import { prefetchHotelArt } from './art.js';
 import { lighterModel, lockpickModel, keyModel, disposeItem, lockFrame, placeHandTool, resetHeldModels } from './items.js';
 import { createHotelLights } from './render.js';
 import { optimizeRoom, optimizeSteps, runFor } from './optimize.js';
-import { keepDoorsVisible, updateCutaway } from './cutaway.js';
+import { createDoorCamera, updateCutaway } from './cutaway.js';
 import { closetPeekPose, closetCameraMode, outsideClosetCamera } from './closet-view.js';
 import { lowPassOverlap, chaseVisualRoute } from './chase-layout.js';
 import { assistProgress, chaseCrouchHint } from './interaction-assist.js';
@@ -545,7 +545,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           portal.setArea(HOTEL_AREA);
           if (travel?.kind === 'join-wait' && room.number===1) {
             position(localToWorld(room.layout,{x:room.layout.entryX,z:room.layout.depth/2-.15}),spawnYaw(room));
-            travel = { kind: 'arrive', door: room.rear, target: room.spawn, finish: () => playAt('door-close', room.entrance, 0.65), phase: 'walk', time: 0 };
+            // Walk clear of the door so the camera has room behind the avatar once it closes.
+            const target = localToWorld(room.layout, { x: room.layout.entryX, z: room.layout.depth / 2 - 2.1 });
+            travel = { kind: 'arrive', door: room.rear, target, finish: () => playAt('door-close', room.entrance, 0.65), phase: 'walk', time: 0 };
             if (room.number === oldest(s)) room.rear.pivot.rotation.y = Math.PI / 2;
           } else {travel=null;position(room.spawn,spawnYaw(room));}
           lastPhase = '';
@@ -1303,8 +1305,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         resultButton.hidden = !readyResult;
         if(readyResult&&!resultShown&&!context.app.modal.isOpen()&&!travel) resultShown=openResult();
       });
+      const doorCamera=createDoorCamera();
+      let cameraDt=0;
+      hooks.on('player:before-update',(dt)=>{cameraDt=dt;});
       hooks.on('player:render', () => {
-        if (!inHotel()) return;
+        if (!inHotel()) { doorCamera.reset(); return; }
         // Only the local third-person camera uses cutaway walls. Geometry and
         // collision state remain unchanged for movement and network peers.
         const peeking=closetCamera()==='peek';
@@ -1312,8 +1317,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const at=outsideClosetCamera(localCloset,camera.position);camera.position.set(at.x,at.y,at.z);
           camera.lookAt(actor.position.x,actor.position.y+viewHeight()*.72,actor.position.z);
         }
-        if(player.view.state.mode===3&&!peeking)keepDoorsVisible(rooms,camera.position,{x:actor.position.x,y:actor.position.y+viewHeight()*.88,z:actor.position.z});
-        updateCutaway(rooms,camera.position,actor.position,viewHeight(),player.view.state.mode===3&&!peeking);
+        const thirdPerson=player.view.state.mode===3&&!peeking;
+        let pulling=false;
+        if(thirdPerson)pulling=doorCamera.update(rooms,camera.position,{x:actor.position.x,y:actor.position.y+viewHeight()*.88,z:actor.position.z},cameraDt,travel?.kind==='arrive'?travel.door:null);
+        else doorCamera.reset();
+        updateCutaway(rooms,camera.position,actor.position,viewHeight(),thirdPerson,pulling);
         if (player.view.state.mode===2&&!peeking) {
           const b=localRoom.bounds;
           camera.position.x=THREE.MathUtils.clamp(camera.position.x,b.minX+.12,b.maxX-.12);

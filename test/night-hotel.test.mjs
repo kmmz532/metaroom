@@ -611,18 +611,28 @@ test('checkpoint rear door can be reopened from either side without repeating pr
 });
 
 test('a closed door pulls the camera in front of it and stays visible',async()=>{
- const {keepDoorsVisible,updateCutaway}=await import('../sample/plugins/night-hotel/cutaway.js');
+ const {createDoorCamera,updateCutaway}=await import('../sample/plugins/night-hotel/cutaway.js');
  const door={frame:{visible:true},pivot:{rotation:{y:0}}},full={visible:true};
  const bounds={min:{x:-.82,y:0,z:1.8},max:{x:.82,y:2.45,z:2.2}};
  const rooms=[{group:{visible:true},roof:null,cutaways:[{full,low:null,bounds,door}]}];
  const actor={x:0,y:0,z:0},head={x:0,y:1.4,z:0},camera={x:0,y:1.4,z:3.4};
- keepDoorsVisible(rooms,camera,head);assert.ok(camera.z<1.8&&camera.z>1.4);
+ const follow=createDoorCamera(),at=(z)=>({x:0,y:1.4,z});
+ // As the door swings shut the camera moves in without a jump and ends in front of it.
+ let last=3.4;door.pivot.rotation.y=Math.PI/2;
+ for(let i=0;i<120;i++){
+  door.pivot.rotation.y*=Math.exp(-6/60);Object.assign(camera,at(3.4));follow.update(rooms,camera,head,1/60);
+  assert.ok(Math.abs(camera.z-last)<.25,`step ${i}: ${last} -> ${camera.z}`);last=camera.z;
+ }
+ assert.ok(camera.z<1.8&&camera.z>1.4);
  updateCutaway(rooms,camera,actor,1.6,true);assert.equal(full.visible,true);
- // With no room in front of the door the camera stays and the door opens the view.
- const close={x:0,y:1.4,z:4.6};keepDoorsVisible(rooms,close,{x:0,y:1.4,z:1.4});assert.equal(close.z,4.6);
- updateCutaway(rooms,close,{x:0,y:0,z:1.4},1.6,true);assert.equal(full.visible,false);
- door.pivot.rotation.y=Math.PI/2;keepDoorsVisible(rooms,close,{x:0,y:1.4,z:1.4});assert.equal(close.z,4.6);
- updateCutaway(rooms,close,{x:0,y:0,z:1.4},1.6,true);assert.equal(full.visible,true);
+ // With no room in front of the door the camera keeps its distance and the door opens the view.
+ const close=at(4.6);for(let i=0;i<120;i++){Object.assign(close,at(4.6));follow.update(rooms,close,at(1.4),1/60);}
+ assert.ok(close.z>2.1);
+ updateCutaway(rooms,close,at(1.4),1.6,true);assert.equal(full.visible,false);
+ // An open door neither pulls the camera nor disappears.
+ door.pivot.rotation.y=Math.PI/2;for(let i=0;i<240;i++){Object.assign(close,at(4.6));follow.update(rooms,close,at(1.4),1/60);}
+ assert.equal(close.z,4.6);
+ updateCutaway(rooms,close,at(1.4),1.6,true);assert.equal(full.visible,true);
 });
 
 test('failed results retain progress, never count the failed room as cleared or compete with clears',async()=>{

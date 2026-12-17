@@ -15,24 +15,44 @@ function segmentEntry(from,to,bounds){
   }
   return hi>=0?lo:null;
 }
-// Doors stay on screen. A closed one that blocks the view pulls the camera to the near
-// side instead; only with no room left in front of it does the cutaway below apply.
-const closedDoor=part=>part.door&&part.door.frame.visible&&Math.abs(part.door.pivot.rotation.y)<.6;
-export function keepDoorsVisible(rooms,camera,head,clearance=.18,nearest=.7){
-  let closest=1;
-  for(const room of rooms)if(room?.group.visible)for(const part of room.cutaways)if(closedDoor(part)){
-    const at=segmentEntry(head,camera,part.bounds);
-    if(at!==null&&at>0)closest=Math.min(closest,at);
-  }
-  if(closest===1)return;
-  const length=Math.hypot(camera.x-head.x,camera.y-head.y,camera.z-head.z);
-  const distance=closest*length-clearance;
-  if(distance<nearest)return;
-  for(const axis of ['x','y','z'])camera[axis]=head[axis]+(camera[axis]-head[axis])*distance/length;
-  // Close behind the avatar, rise to look over the shoulder instead of at its back.
-  camera.y=Math.min(Math.max(camera.y,2.6),camera.y+Math.max(0,1.8-distance)*.42);
+const doorAngle=part=>Math.abs(part.door.pivot.rotation.y);
+const closedDoor=part=>part.door&&part.door.frame.visible&&doorAngle(part)<.6;
+const smooth=(v,from,to)=>{const t=Math.min(1,Math.max(0,(v-from)/(to-from)));return t*t*(3-2*t);};
+// Doors stay on screen. One that blocks the view pulls the camera to the near side instead,
+// gradually as it closes; the camera never jumps. Only when the avatar stands so close that
+// the camera cannot fit in front does the cutaway below apply.
+export function createDoorCamera({clearance=.18,nearest=.75}={}){
+  let pull=1,follow=null;
+  return {
+    // closing: a door about to shut behind the avatar; the camera follows through before it does.
+    // Returns true while the camera is still moving to the near side.
+    update(rooms,camera,head,dt,closing=null){
+      const length=Math.hypot(camera.x-head.x,camera.y-head.y,camera.z-head.z);
+      if(length<1e-6)return false;
+      let target=1;
+      follow=closing?.pivot??follow;
+      for(const room of rooms)if(room?.group.visible)for(const part of room.cutaways)if(part.door?.frame.visible){
+        const following=follow===part.door.pivot;
+        let weight=1-smooth(doorAngle(part),.4,1.5);
+        const at=weight>0||following?segmentEntry(head,camera,part.bounds):null;
+        if(at===null)continue;
+        if(following)weight=Math.max(weight,smooth(at*length,.9,1.8));
+        if(following&&!closing&&doorAngle(part)<.05)follow=null;
+        const near=Math.min(1,Math.max(at*length-clearance,nearest)/length);
+        target=Math.min(target,1-(1-near)*weight);
+      }
+      pull+=(target-pull)*(1-Math.exp(-dt*(target<pull?10:5)));
+      if(Math.abs(target-pull)<.001)pull=target;
+      if(pull===1)return false;
+      for(const axis of ['x','y','z'])camera[axis]=head[axis]+(camera[axis]-head[axis])*pull;
+      // Close behind the avatar, look over the shoulder instead of at its back.
+      camera.y+=Math.max(0,1.8-length*pull)*.35*Math.min(1,(1-pull)*2);
+      return pull-target>.02;
+    },
+    reset(){pull=1;follow=null;}
+  };
 }
-export function updateCutaway(rooms,camera,actor,height,enabled){
+export function updateCutaway(rooms,camera,actor,height,enabled,keepDoors=false){
   const target={x:actor.x,y:actor.y+height*.72,z:actor.z};
   const lower={...target,y:actor.y+height*.32};
   const shoulder=Math.min(.22,height*.16);
@@ -44,7 +64,7 @@ export function updateCutaway(rooms,camera,actor,height,enabled){
     const active=enabled&&room.group.visible;
     if(room.roof)room.roof.visible=!(active&&camera.y>2.70);
     for(const part of room.cutaways){
-      const cut=active&&!(part.door&&!closedDoor(part))&&[target,lower,left,right].some(point=>occludesSegment(camera,point,part.bounds));
+      const cut=active&&!(part.door&&(keepDoors||!closedDoor(part)))&&[target,lower,left,right].some(point=>occludesSegment(camera,point,part.bounds));
       part.full.visible=!cut;
       if(part.low){part.low.visible=cut;if(part.low.scale)part.low.scale.y=height<.65?.24:1;}
     }
