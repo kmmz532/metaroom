@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked } from '../sample/plugins/night-hotel/game.js';
+import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked, underDesk } from '../sample/plugins/night-hotel/game.js';
 
 function advance(run) {
   const s = run.state;
@@ -240,4 +240,15 @@ test('corridor locks, separate keys, and open doors persist', () => {
 test('key locations vary across seeded plans', () => {
   const plans = Array.from({length:100}, (_,i) => planRoom(i, 12));
   assert.ok(['drawer','desk','shelf','crate'].every(place => plans.some(p => p.keyPlace === place)));
+});
+
+test('large desk cover requires enough clearance and a low pose', () => {
+  const b = { minX: -1.06, maxX: 1.06, minZ: -0.74, maxZ: 0.74, clearance: 1.18 };
+  const at = { x: 0, y: -0.5, z: 0 };
+  assert.equal(underDesk(b, at, 1.6, 1), true);
+  assert.equal(underDesk(b, at, 1.6, 0), false);
+  assert.equal(underDesk(b, at, 2.0, 1), false);
+  assert.equal(underDesk(b, { ...at, x: 1.3 }, 1.6, 1), false);
+  assert.equal(underDesk({ ...b, clearance: 0.7 }, at, 1.6, 1), false);
+  assert.equal(underDesk(b, { ...at, y: 0 }, 1.6, 0, 1, 0), true);
 });

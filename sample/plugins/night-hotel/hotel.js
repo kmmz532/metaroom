@@ -183,6 +183,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   const door = createDoor(group, palette, { z: -DEPTH / 2 + 0.03, label: doorNumber(number) });
   const lights = [];
   const moving = [];
+  const desks = [];
   const sideDoors = [];
   let sideKey = null;
   let sideKeyTarget = null;
@@ -249,6 +250,24 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     box(group, material, cx, h / 2, cz, w, h, d);
     colliders.push(solid(cx, cz, w, d));
   }
+  function largeDesk(cx, cz, approachSide = 1) {
+    const w = 2.12, d = 1.48, clearance = 1.18;
+    const desk = new THREE.Group();
+    desk.position.set(cx, 0, cz); group.add(desk);
+    for (const dx of [-0.94, 0.94]) for (const dz of [-0.62, 0.62]) {
+      box(desk, palette.wood, dx, clearance / 2, dz, 0.13, clearance, 0.13);
+      box(desk, palette.gold, dx, 0.07, dz, 0.15, 0.12, 0.15);
+      colliders.push(solid(cx + dx, cz + dz, 0.15, 0.15));
+    }
+    box(desk, palette.wood, 0, clearance + 0.055, 0, w, 0.11, d);
+    box(desk, palette.trim, 0, clearance + 0.12, 0, w + 0.06, 0.035, d + 0.06);
+    box(desk, palette.red, -0.30, clearance + 0.16, 0.1, 0.34, 0.04, 0.47);
+    box(desk, palette.paper, 0.45, clearance + 0.15, -0.25, 0.32, 0.025, 0.24);
+    const bounds = { ...solid(cx, cz, w, d), seatedPass: true, pronePass: true, clearance };
+    colliders.push(bounds);
+    desks.push({ bounds, cx, cz, approachSide });
+    moving.push({ node: desk, kind: 'desk', x: cx, z: cz });
+  }
   let bedCollider = null;
   if (plan.layout === 'bedroom') {
     bedCollider = { ...solid(-2.1, -2.1, 1.55, 2.1), pronePass: true };
@@ -287,7 +306,9 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
       const sx = side * 4.35;
       const sz = cz - 0.95;
       const type = (index + plan.tint) % 3;
-      if (type === 0) {
+      if (index === 2) {
+        largeDesk(side * 3.95, sz, -side);
+      } else if (type === 0) {
         for (const dx of [-0.43, 0.43]) for (const dz of [-0.28, 0.28])
           box(group, palette.wood, sx + dx, 0.43, sz + dz, 0.08, 0.86, 0.08);
         box(group, palette.trim, sx, 0.88, sz, 1.03, 0.10, 0.76);
@@ -305,17 +326,19 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
         for (let j = 0; j < 4; j++) box(shelf, [palette.red, palette.paper, palette.dark][j % 3], -0.35 + j * 0.17, 1.10, -0.10, 0.12, 0.35, 0.26);
         moving.push({ node: shelf, kind: 'shelf', z: sz, x: sx });
       }
-      colliders.push(solid(sx, sz, 1.10, 0.80));
+      if (index !== 2) colliders.push(solid(sx, sz, 1.10, 0.80));
+      const itemY = index === 2 ? 1.38 : 0.96;
+      const itemX = index === 2 ? side * 3.95 : sx;
       if (index === plan.keySide) {
-        key.position.set(sx, 0.96, sz);
-        surfaceTarget = { x: x + sx, z: z + sz + 0.72 };
+        key.position.set(itemX, itemY, sz);
+        surfaceTarget = { x: x + itemX, z: z + sz + (index === 2 ? 1.0 : 0.72) };
       }
       if (index === plan.sideKeyRoom) {
         sideKey = key.clone(true);
-        sideKey.position.set(sx - side * 0.28, 0.96, sz);
+        sideKey.position.set(itemX - side * 0.28, itemY, sz);
         sideKey.visible = true;
         group.add(sideKey);
-        sideKeyTarget = { x: x + sx, z: z + sz + 0.72 };
+        sideKeyTarget = { x: x + itemX, z: z + sz + (index === 2 ? 1.0 : 0.72) };
       }
     }
   } else if (plan.layout === 'ballroom') {
@@ -339,14 +362,18 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
         box(group, palette.red, sx * 5.00, 1.65, cz, 0.02, 0.75, 0.58);
       }
     }
-    // Brass chandelier.
-    box(group, palette.gold, 0, 2.58, 0, 0.10, 0.45, 0.10);
+    largeDesk(-2.1, -2.5, 1);
+    // Suspended chandelier, animated around its actual ceiling mount.
+    const chandelier = new THREE.Group();
+    chandelier.position.set(0, 2.76, 0); group.add(chandelier);
+    box(chandelier, palette.gold, 0, -0.20, 0, 0.10, 0.45, 0.10);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.045, 8, 32), palette.gold);
-    ring.rotation.x = Math.PI / 2; ring.position.y = 2.32; group.add(ring);
+    ring.rotation.x = Math.PI / 2; ring.position.y = -0.44; chandelier.add(ring);
     for (let n = 0; n < 8; n++) {
       const a = n * Math.PI / 4;
-      box(group, bulbMaterial, Math.sin(a) * 0.78, 2.42, Math.cos(a) * 0.78, 0.10, 0.18, 0.10);
+      box(chandelier, bulbMaterial, Math.sin(a) * 0.78, -0.34, Math.cos(a) * 0.78, 0.10, 0.18, 0.10);
     }
+    moving.push({ node: chandelier, kind: 'lamp', x: 0, z: 0 });
   } else if (plan.layout === 'maze') {
     for (const [cx, cz] of [[-1.25, -1.1], [1.25, -3.5]]) {
       box(group, wall, cx, HEIGHT / 2, cz, 3.9, HEIGHT, 0.18);
@@ -523,6 +550,10 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   if (plan.mirror === -1) for (const c of [...colliders, ...closets.map((c) => c.collider), ...(bedCollider ? [bedCollider] : [])]) {
     [c.minX, c.maxX] = [2 * x - c.maxX, 2 * x - c.minX];
   }
+  for (const desk of desks) {
+    desk.position = { x: worldX(desk.cx), z: z + desk.cz };
+    desk.target = { x: worldX(desk.cx + desk.approachSide * 1.32), z: z + desk.cz };
+  }
   for (const c of closets) {
     c.target = { x: worldX(c.cx + c.direction * 0.8), z: z + c.cz };
     c.position = { x: worldX(c.cx), z: z + c.cz };
@@ -535,7 +566,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   batchRoom(group);
   return {
     number, bulbMaterial, lightLevel: 8,
-    id: roomId(number), group, bounds, colliders, closets, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, drawers, battery, loot, plan, tableX, bedCollider,
+    id: roomId(number), group, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, drawers, battery, loot, plan, tableX, bedCollider,
     spawn: { x, z: z + DEPTH / 2 - 1.2 },
     exit: { x, z: z - DEPTH / 2 + 0.34 },
     entrance: { x, z: z + DEPTH / 2 - 0.34 },

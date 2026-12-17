@@ -57,5 +57,6 @@
   "hotel.sideDoor": "Guest room door",
   "hotel.sideKey": "Guest room key",
   "hotel.sideLocked": "A guest room key is required.",
-  "hotel.closeDoor": "Close"
+  "hotel.closeDoor": "Close",
+  "hotel.desk": "Under the large desk"
 }

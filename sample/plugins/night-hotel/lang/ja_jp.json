@@ -57,5 +57,6 @@
   "hotel.sideDoor": "客室の扉",
   "hotel.sideKey": "客室の鍵",
   "hotel.sideLocked": "客室の鍵が必要だ。",
-  "hotel.closeDoor": "閉める"
+  "hotel.closeDoor": "閉める",
+  "hotel.desk": "大きな机の下"
 }

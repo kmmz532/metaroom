@@ -304,3 +304,13 @@ export function threatPosition(s, positions, time = s.time) {
 export function sweptThreatHits(z, before, after, radius = 1.25) {
   return z >= Math.min(before, after) - radius && z <= Math.max(before, after) + radius;
 }
+
+// A floor-seated avatar fits beneath a sufficiently tall, wide desk. The
+// actual seated pose and position, rather than an interaction, determine cover.
+export function underDesk(bounds, at, height, seated, prone = 0, yaw = 0) {
+  if (!bounds || at.y > 0.12 || !Number.isFinite(height) || height <= 0) return false;
+  if (prone >= 0.9) return underBed(bounds, at, yaw, height, prone);
+  if (seated < 0.9 || height * 0.70 > bounds.clearance) return false;
+  return at.x >= bounds.minX + 0.12 && at.x <= bounds.maxX - 0.12 &&
+    at.z >= bounds.minZ + 0.12 && at.z <= bounds.maxZ - 0.12;
+}

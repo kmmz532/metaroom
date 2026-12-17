@@ -62,11 +62,12 @@ export function createMovement(ctx) {
 
   // 範囲の外と、壁・家具にめり込んだ位置を、めり込みの最も浅い方向へ押し戻す
   // colliders: 続けて何か所も調べるときに、一度求めた一覧を渡す（省略すると、そのつど求める）
-  function resolveCollisions(pos, footY = 0, colliders = null, crawling = false) {
+  function resolveCollisions(pos, footY = 0, colliders = null, crawling = false, seated = false) {
     const r = radius;
     if (!world.clampToArea(pos, r)) return;
     for (const c of colliders ?? world.colliders()) {
       if (crawling && c.pronePass) continue;
+      if (seated && c.seatedPass && ctx.avatarHeight() * 0.70 <= c.clearance) continue;
       if (c.topY !== undefined && footY >= c.topY - 1e-6) continue;
       const left = pos.x + r - c.minX;
       const right = c.maxX - (pos.x - r);
@@ -229,7 +230,7 @@ export function createMovement(ctx) {
   function scootOnFloor(dt, moveLen) {
     tmpMove.divideScalar(Math.max(moveLen, 1));
     sitState.seatPos.addScaledVector(tmpMove, SCOOT_SPEED * Math.min(moveLen, 1) * dt);
-    resolveCollisions(sitState.seatPos);
+    resolveCollisions(sitState.seatPos, 0, null, false, true);
     player.position.x = sitState.seatPos.x;
     player.position.z = sitState.seatPos.z;
     // 進む方へ体を向ける（1人称はカメラの向き）。立つときはその場で立ち上がる

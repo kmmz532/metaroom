@@ -29,6 +29,10 @@ export function createHotelSound(audio) {
       sine(155 + t * 80, t) * 0.10 * Math.exp(-3 * t) + sine(82, t) * 0.28 * Math.exp(-60 * Math.abs(t - 0.53))),
     'drawer-close': wav(0.42, (t, n) => n * 0.32 * Math.sin(Math.PI * t / 0.42) +
       (sine(115, t) * 0.46 + n * 0.5) * Math.exp(-55 * Math.abs(t - 0.31))),
+    'desk-rattle': wav(0.68, (t, n) => [0.04, 0.17, 0.31, 0.49].reduce((sum, start) => {
+      const d = t - start;
+      return d < 0 ? sum : sum + (sine(74, d) * 0.5 + n * 0.42) * Math.exp(-30 * d) * 0.52;
+    }, 0)),
     'shelf-rattle': wav(0.8, (t, n) => {
       const knocks = [0.03, 0.13, 0.20, 0.33, 0.47, 0.56, 0.69];
       return knocks.reduce((sum, start, j) => {
