@@ -134,5 +134,6 @@
   "hotel.difficulty.shortHelp": "高難度：警告短縮・誤った扉で照明故障",
   "hotel.eliminated": "脱落した。生存者を観戦する。",
   "hotel.revived": "中間地点で復活した。",
-  "hotel.spectating": "観戦中 — 次の中間地点で復活"
+  "hotel.spectating": "観戦中 — 次の中間地点で復活",
+  "hotel.terminal.hostOnly": "ホストのみ再開できる。"
 }
