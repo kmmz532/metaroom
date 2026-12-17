@@ -185,5 +185,6 @@ dialog input.color-wheel-code {
 /* 「すべて戻す」は、下の「閉じる」と同じ行の左に置く */
 .avatar-customize > .btn {
   justify-self: start;
-  margin-bottom: -54px;
+  align-self: start;
+  margin: 12px 0 -54px;
 }
