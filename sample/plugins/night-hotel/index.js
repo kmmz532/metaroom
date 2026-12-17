@@ -112,6 +112,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const collected = new Set();
       let remotes = [];
       const motionSamples=new Map();
+      // The lobby's ceiling light must not reach the hotel: it would pour in whenever the camera
+      // leaves the room and the roof or a wall is cut away.
+      const ceilingLights = scene.children.filter((node) => node.isDirectionalLight).map((node) => [node, node.userData.shadowIntensity]);
       const hemispheres = scene.children.filter((node) => node.isHemisphereLight).map((node) => [node, node.intensity]);
       const background = new THREE.Color(0x100c0b);
       const fog = new THREE.FogExp2(0x100c0b, 0.065);
@@ -451,6 +454,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         savedFog = scene.fog;
         if (player.photo.state.active) player.photo.toggle();
         for (const [lamp] of hemispheres) lamp.intensity = 0.32;
+        for (const [lamp] of ceilingLights) lamp.userData.shadowIntensity = 0;
         scene.background = background;
         scene.fog = fog;
         hud.hidden = false;
@@ -460,6 +464,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         restorePeekLook();
         if (savedView) {
           for (const [lamp, intensity] of hemispheres) lamp.intensity = intensity;
+          for (const [lamp, intensity] of ceilingLights) lamp.userData.shadowIntensity = intensity;
           scene.background = savedBackground;
           scene.fog = savedFog;
           savedView = false;

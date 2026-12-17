@@ -94,6 +94,8 @@ export function createShadows(context, { ambient: ambientScale, direct: directSc
     direct.intensity = (direct.userData.shadowIntensity ?? direct.intensity) * directScale;
     for (const light of ambient) light.intensity *= ambientScale;
     direct.castShadow = true;
+    // 光が届かない間は、見えない影の画像を描かない
+    shadow.autoUpdate = direct.intensity > 0;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     try {
@@ -113,6 +115,7 @@ export function createShadows(context, { ambient: ambientScale, direct: directSc
     dispose() {
       shadow.dispose();
       shadow.map = null;
+      shadow.autoUpdate = true;
     }
   };
 }
