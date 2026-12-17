@@ -1,5 +1,5 @@
 import { bestResult, formatDuration, resultMode } from './results.js';
-import { doorNumber, ROOM_COUNT } from './game.js';
+import { doorNumber } from './game.js';
 function el(tag,text,className){
   const n=document.createElement(tag);
   if(text!==undefined)n.textContent=text;
