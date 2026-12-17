@@ -41,5 +41,6 @@
   "hotel.closeDrawer": "Close",
   "hotel.bed": "Under the bed",
   "hotel.checkpoint": "Checkpoint reached. You can retry from here.",
-  "hotel.layout.maze": "Maze"
+  "hotel.layout.maze": "Maze",
+  "hotel.presence": "Something is nearby…"
 }

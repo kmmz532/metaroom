@@ -89,6 +89,7 @@ gardenGroup.add(grass);
 host.registries.register('area', 'room', {
   bounds: { minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF },
   group: roomGroup,
+  camera: { bounds: { minX: -HALF, maxX: HALF, minZ: -HALF - 0.65, maxZ: HALF } },
   colliders: () => colliders,
   supports: () => colliders.filter((box) => box.topY !== undefined)
 });

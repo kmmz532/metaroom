@@ -41,5 +41,6 @@
   "hotel.closeDrawer": "閉める",
   "hotel.bed": "ベッドの下",
   "hotel.checkpoint": "中間地点に到達。次に失敗してもここから再挑戦できる。",
-  "hotel.layout.maze": "迷路"
+  "hotel.layout.maze": "迷路",
+  "hotel.presence": "何かの気配がする…"
 }
