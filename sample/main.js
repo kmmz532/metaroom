@@ -3,6 +3,7 @@ import 'metaroom/ui/style.css';
 import './style.css';
 import { createPlayer, createMetaroom } from 'metaroom';
 import * as THREE from 'three';
+import { createLobby } from './lobby.js';
 import kernelUrl from './avatars/kernel.vrm?url';
 import shellUrl from './avatars/shell.vrm?url';
 import en_us from './lang/en_us.json';
@@ -72,49 +73,7 @@ const gardenGroup = new THREE.Group();
 scene.add(roomGroup, gardenGroup);
 const HALF = 4;
 const CEILING = 2.8;
-const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(HALF * 2, HALF * 2),
-  new THREE.MeshStandardMaterial({ color: 0x9ca3af })
-);
-floor.rotation.x = -Math.PI / 2;
-// 壁の箱の底面と同じ高さだとちらつくため、床をわずかに上げる
-floor.position.y = 0.002;
-roomGroup.add(floor);
-const wallMaterial = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, side: THREE.BackSide });
-wallMaterial.userData.castShadow = false;
-const walls = new THREE.Mesh(new THREE.BoxGeometry(HALF * 2, CEILING, HALF * 2), wallMaterial);
-walls.position.y = CEILING / 2;
-roomGroup.add(walls);
-
-// 当たり判定のある箱。topY を持つ箱には乗れる
-const colliders = [];
-function addBox({ x, z, w, d, h, color }) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
-  mesh.position.set(x, h / 2, z);
-  roomGroup.add(mesh);
-  colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, topY: h });
-  return mesh;
-}
-addBox({ x: 1.5, z: -1.5, w: 1.6, d: 0.8, h: 0.72, color: 0x92400e }); // 机
-addBox({ x: -2, z: 1.5, w: 0.6, d: 0.6, h: 0.4, color: 0x2563eb }); // 乗れる箱
-const sign = addBox({ x: -3, z: -3.5, w: 0.8, d: 0.1, h: 1.2, color: 0x065f46 }); // 看板
-// 椅子（X キーで座る）。faceYaw は座ったときに向く方向（机のある -Z 向き）
-const seats = [{ x: 1.5, wz: -0.75, seatY: 0.45, faceYaw: Math.PI }];
-for (const seat of seats) {
-  const chair = new THREE.Group();
-  const material = new THREE.MeshStandardMaterial({ color: 0x374151 });
-  const seatMesh = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.45), material);
-  seatMesh.position.y = seat.seatY - 0.03;
-  const back = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.5, 0.05), material);
-  // 背もたれは、座った人が向く方向（faceYaw）の反対側に置く
-  back.position.set(0, seat.seatY + 0.25, -0.2);
-  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, seat.seatY), material);
-  leg.position.y = seat.seatY / 2;
-  chair.add(seatMesh, back, leg);
-  chair.position.set(seat.x, 0, seat.wz);
-  chair.rotation.y = seat.faceYaw;
-  roomGroup.add(chair);
-}
+const { colliders, seats, sign } = createLobby(roomGroup, HALF, CEILING);
 
 // ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 10 m × 奥行き 10 m） ----
 const GARDEN = { x: 0, z: -20, half: 5 };
@@ -131,7 +90,7 @@ host.registries.register('area', 'room', {
   bounds: { minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF },
   group: roomGroup,
   colliders: () => colliders,
-  supports: () => colliders
+  supports: () => colliders.filter((box) => box.topY !== undefined)
 });
 host.registries.register('area', 'garden', {
   group: gardenGroup,

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { VIEW } from 'metaroom';
-import { createRun, doorNumber, planRoom, roomId, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom } from './game.js';
+import { createRun, doorNumber, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom } from './game.js';
 import { createDoor, createHotelRoom, createPalette, disposeHotel } from './hotel.js';
 import { createHotelSound } from './sound.js';
 import './style.css';
@@ -37,12 +36,11 @@ export default function nightHotel({ roomGroup, entrance = { x: 3, z: -3.86 }, r
       let builtSeed = null;
       let localRoom = null;
       let localHidden = false;
-      let savedView = null;
+      let savedView = false;
       let savedBackground = null;
       let savedFog = null;
       let lastPhase = '';
-      let lastOpened = 0;
-      let lastFrontier = 0;
+      let lastMasks = new Map();
       let lastKey = false;
       let clock = 0;
       let ambient = 0;
@@ -130,12 +128,11 @@ export default function nightHotel({ roomGroup, entrance = { x: 3, z: -3.86 }, r
       }
       hooks.filter('area:visible', (visible, id) => visible || (id === HOTEL_AREA && inHotel()));
       function beginView() {
-        if (savedView !== null) return;
-        savedView = { ...player.view.state };
+        if (savedView) return;
+        savedView = true;
         savedBackground = scene.background;
         savedFog = scene.fog;
         if (player.photo.state.active) player.photo.toggle();
-        player.view.setMode(VIEW.FIRST);
         for (const [lamp] of hemispheres) lamp.intensity = 0.32;
         scene.background = background;
         scene.fog = fog;
@@ -146,9 +143,7 @@ export default function nightHotel({ roomGroup, entrance = { x: 3, z: -3.86 }, r
           for (const [lamp, intensity] of hemispheres) lamp.intensity = intensity;
           scene.background = savedBackground;
           scene.fog = savedFog;
-          player.view.setMode(savedView.mode);
-          player.view.setPitch(savedView.pitch);
-          savedView = null;
+          savedView = false;
         }
         flashlight.visible = false;
         flashlightOn = false;
@@ -182,8 +177,7 @@ export default function nightHotel({ roomGroup, entrance = { x: 3, z: -3.86 }, r
           portal.setArea(HOTEL_AREA);
           position(room.spawn);
           lastPhase = '';
-          lastOpened = 0;
-          lastFrontier = 0;
+          lastMasks = new Map();
           lastKey = false;
           clock = 0;
           ambient = 0;
@@ -195,21 +189,27 @@ export default function nightHotel({ roomGroup, entrance = { x: 3, z: -3.86 }, r
         if (localHidden !== member[1]) {
           localHidden = member[1];
           position(localHidden ? localRoom.hidePosition : localRoom.hideTarget, localRoom.hideYaw);
-          sound.play('door', 0.3);
+          sound.play(localHidden ? 'closet-close' : 'closet-open', 0.65);
         }
-        if (lastFrontier !== s.room && lastFrontier !== 0) sound.play('door', 0.25);
-        lastFrontier = s.room;
-        if (lastOpened !== s.opened) sound.play('drawer', 0.6);
+        // Opening is sounded once at the phase transition, not again on entering the next room.
+        for (const candidate of activeRooms()) {
+          const n = rooms.indexOf(candidate) + 1;
+          const mask = openedDrawers(s, n);
+          const previous = lastMasks.get(n);
+          if (previous !== undefined && previous !== mask && distance(actor.position, candidate.keyTarget) < 13) {
+            sound.play((mask & ~previous) ? 'drawer-open' : 'drawer-close', 0.7);
+          }
+          lastMasks.set(n, mask);
+        }
         if (!lastKey && s.key) sound.play('key', 0.7);
-        lastOpened = s.opened;
         lastKey = s.key;
         if (lastPhase !== s.phase) {
           lastPhase = s.phase;
           if (s.phase === 'warning' || s.phase === 'rebound') sound.play('warning', 0.55);
-          if (s.phase === 'passing') sound.play(room.plan.threat === 'echo' ? 'echo' : 'rush', 0.65);
+          if (s.phase === 'passing') sound.play(frontier.plan.threat === 'echo' ? 'echo' : 'rush', 0.65);
           if (s.phase === 'failed') sound.play('fail', 0.55);
           if (s.phase === 'complete') sound.play('win', 0.6);
-          if (s.phase === 'opening') sound.play('door', 0.75);
+          if (s.phase === 'opening') sound.play('door-open', 0.85);
         }
       }
       function publish() {
@@ -229,7 +229,7 @@ export default function nightHotel({ roomGroup, entrance = { x: 3, z: -3.86 }, r
           if (!run || terminal(run.state.phase)) run = createRun(seed(), self());
           else run.join(self());
           publish();
-          sound.play('door');
+          sound.play('door-open', 0.8);
         } else if (mp.isConnected()) {
           send('join', {});
           context.showToast(t('hotel.joining'));
@@ -260,19 +260,19 @@ export default function nightHotel({ roomGroup, entrance = { x: 3, z: -3.86 }, r
         if (kind === 'door') return room.exit;
         if (kind === 'hide') return room.hideTarget;
         if (kind === 'unhide') return room.hidePosition;
-        if (kind === 'drawer') return room.drawers[index]?.target;
-        if (kind === 'key') return room.keyTarget;
+        if (kind === 'drawer' || kind === 'drawer-close') return room.drawers[index]?.target;
+        if (kind === 'key') return room.drawers[room.plan.keyDrawer]?.target;
         return null;
       }
       function hostAct(id, data) {
         if (!run || !data || data.seed !== run.state.seed || !Number.isInteger(data.room) || data.room < firstRoom(run.state.room) || data.room > run.state.room) return;
-        if (data.room !== run.state.room && !['hide', 'unhide'].includes(data.kind)) return;
+        if (data.room !== run.state.room && !['hide', 'unhide', 'drawer', 'drawer-close'].includes(data.kind)) return;
         const room = rooms[data.room - 1];
         const target = targetFor(room, data.kind, data.index);
         const remote = remotes.find((p) => p.id === id);
         const at = id === self() ? actor.position : remote?.action?.area === HOTEL_AREA ? remote.position : null;
         if (!target || !at || distance(at, target) > (id === self() ? 1.6 : 2.15)) return;
-        if (run.act(id, data.kind, data.index)) publish();
+        if (run.act(id, data.kind, data.index, data.room)) publish();
       }
       function act(kind, index) {
         if (!snapshot || !inHotel()) return;
@@ -323,6 +323,7 @@ export default function nightHotel({ roomGroup, entrance = { x: 3, z: -3.86 }, r
       function toggleLight() {
         if (!inHotel() || localHidden || terminal(snapshot.phase)) return;
         flashlightOn = !flashlightOn && battery > 0;
+        sound.play('switch', 0.6);
       }
       light.addEventListener('click', toggleLight);
       retry.addEventListener('click', restart);
@@ -344,18 +345,21 @@ export default function nightHotel({ roomGroup, entrance = { x: 3, z: -3.86 }, r
           if (s.phase === 'opening') return null;
           if (localHidden) return action(room.hidePosition, 'unhide', t('hotel.closet'), () => act('unhide'));
           const actions = [action(room.hideTarget, 'hide', t('hotel.closet'), () => act('hide'))];
-          const drawer = number === s.room ? room.drawers.find((d) => !(s.opened & (1 << d.index))) : null;
+          const mask = openedDrawers(s, number);
           const keyIndex = room.plan.keyDrawer;
-          if (number === s.room && keyIndex >= 0 && !s.key && (s.opened & (1 << keyIndex))) {
-            actions.push(action(room.keyTarget, 'take', t('hotel.key'), () => act('key')));
-          } else if (drawer) {
-            actions.push(action(drawer.target, 'search', `${t('hotel.drawer')} ${drawer.index + 1}`, () => act('drawer', drawer.index)));
+          const keyVisible = number === s.room && keyIndex >= 0 && !s.key && Boolean(mask & (1 << keyIndex));
+          if (keyVisible) actions.push(action(room.drawers[keyIndex].target, 'take', t('hotel.key'), () => act('key'), 1.25));
+          for (const drawer of room.drawers) {
+            const open = Boolean(mask & (1 << drawer.index));
+            if (keyVisible && drawer.index === keyIndex) continue;
+            actions.push(action(drawer.target, open ? 'closeDrawer' : 'openDrawer',
+              `${t('hotel.drawer')} ${drawer.index + 1}`, () => act(open ? 'drawer-close' : 'drawer', drawer.index), 1.25));
           }
           if (room.plan.battery && !collected.has(number)) actions.push(action(
             { x: room.keyTarget.x, z: room.keyTarget.z + 0.65 }, 'take', t('hotel.battery'), () => {
               collected.add(number);
               battery = Math.min(100, battery + 45);
-              sound.play('key', 0.35);
+              sound.play('switch', 0.55);
             }, 0.8));
           const ready = s.phase === 'safe' && (room.plan.keyDrawer < 0 || s.key) && !s.party.some(([, hidden]) => hidden);
           if (number === s.room) actions.push({
@@ -376,12 +380,11 @@ export default function nightHotel({ roomGroup, entrance = { x: 3, z: -3.86 }, r
       hooks.guard('player:lie-down', () => !inHotel());
       hooks.guard('photo:start', () => !inHotel());
       hooks.guard('view:arms', () => !inHotel() || !localHidden);
+      hooks.guard('view:avatar', () => !inHotel() || !localHidden);
       hooks.filter('multiplayer:action', (a) => ({ ...a, hotelHidden: inHotel() && localHidden }));
       hooks.filter('multiplayer:receive-action', (a, raw) => ({ ...a, hotelHidden: raw.hotelHidden === true }));
       hooks.guard('multiplayer:remote-visible', (remote) => !remote.action?.hotelHidden || !inHotel());
-      hooks.on('player:before-update', () => {
-        if (inHotel() && player.view.state.mode !== VIEW.FIRST) player.view.setMode(VIEW.FIRST);
-      });
+
       hooks.on('player:update', (dt) => {
         networkClock += dt;
         if (run && !authority()) { run = null; requested = false; returnLobby(); }
@@ -406,6 +409,7 @@ export default function nightHotel({ roomGroup, entrance = { x: 3, z: -3.86 }, r
         gate.pivot.rotation.y = THREE.MathUtils.damp(gate.pivot.rotation.y, inHotel() ? Math.PI / 2 : 0, 4, dt);
         if (!inHotel()) return;
         const s = snapshot;
+        if (!localHidden) localRoom = roomAt(actor.position.z);
         const room = localRoom;
         const number = rooms.indexOf(room) + 1;
         if (localHidden) actor.position.set(room.hidePosition.x, 0, room.hidePosition.z);
@@ -468,10 +472,23 @@ export default function nightHotel({ roomGroup, entrance = { x: 3, z: -3.86 }, r
         retry.hidden = s.phase !== 'failed';
       });
       hooks.on('player:render', () => {
+        if (!inHotel()) return;
+        // Keep orbit cameras on the player's side of the walls. The flashlight is
+        // attached to the actor rather than the orbit camera.
+        if (!player.firstPerson()) {
+          const b = localRoom.bounds;
+          camera.position.x = THREE.MathUtils.clamp(camera.position.x, b.minX + 0.12, b.maxX - 0.12);
+          camera.position.z = THREE.MathUtils.clamp(camera.position.z, b.minZ + 0.12, b.maxZ - 0.12);
+          camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.15, 2.66);
+          camera.lookAt(actor.position.x, actor.position.y + 1.15, actor.position.z);
+        }
         if (!flashlight.visible) return;
-        flashlight.position.copy(camera.position);
-        camera.getWorldDirection(direction);
-        flashlight.target.position.copy(camera.position).addScaledVector(direction, 6);
+        flashlight.position.set(actor.position.x, actor.position.y + 1.35, actor.position.z);
+        const yaw = player.view.state.yaw;
+        const pitch = player.view.state.pitch;
+        const sign = player.view.state.mode === 2 ? -1 : 1;
+        direction.set(Math.sin(yaw) * Math.cos(pitch) * sign, -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch) * sign);
+        flashlight.target.position.copy(flashlight.position).addScaledVector(direction, 6);
       });
       context.onDispose(() => {
         returnLobby();

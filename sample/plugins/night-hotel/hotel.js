@@ -328,7 +328,10 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   if (plan.mirror === -1) for (const c of [...colliders, closetCollider]) {
     [c.minX, c.maxX] = [2 * x - c.maxX, 2 * x - c.minX];
   }
-  for (const drawer of drawers) drawer.target.x = worldX(tableX - 0.9);
+  for (const drawer of drawers) {
+    drawer.target.x = worldX(tableX - 0.9);
+    drawer.target.z = z + tableZ + (drawer.index - 1) * 0.36;
+  }
   return {
     id: roomId(number), group, bounds, colliders, closetCollider, lights, shutters, creature, key, door, drawers, battery, plan, tableX,
     spawn: { x, z: z + DEPTH / 2 - 1.2 },

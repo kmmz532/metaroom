@@ -61,7 +61,7 @@ export function createRun(seed, leader) {
   }
   const canAdvance = () => state.phase === 'safe' && !state.party.some(([, hidden]) => hidden) &&
     (planRoom(state.seed, state.room).keyDrawer < 0 || state.key);
-  function act(id, kind, index) {
+  function act(id, kind, index, room = state.room) {
     const member = memberOf(id);
     if (!member || !isActive(state.phase)) return false;
     if (kind === 'hide') {
@@ -75,10 +75,16 @@ export function createRun(seed, leader) {
       return true;
     }
     if (member[1]) return false;
-    if (kind === 'drawer' && Number.isInteger(index) && index >= 0 && index < 3 && !(state.opened & (1 << index))) {
-      state.opened |= 1 << index;
+    if ((kind === 'drawer' || kind === 'drawer-close') && Number.isInteger(index) && index >= 0 && index < 3 &&
+      Number.isInteger(room) && room >= firstRoom(state.room) && room <= state.room) {
+      const mask = openedDrawers(state, room);
+      const next = kind === 'drawer' ? mask | (1 << index) : mask & ~(1 << index);
+      if (mask === next) return false;
+      if (room === state.room) state.opened = next;
+      else state.history = state.history.slice(0, room - 1) + next + state.history.slice(room);
       return true;
     }
+    if (room !== state.room) return false;
     if (kind === 'key') {
       const drawer = planRoom(state.seed, state.room).keyDrawer;
       if (drawer < 0 || state.key || !(state.opened & (1 << drawer))) return false;

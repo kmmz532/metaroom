@@ -36,5 +36,7 @@
   "hotel.layout.library": "書庫",
   "hotel.layout.gallery": "画廊",
   "hotel.layout.storage": "倉庫",
-  "hotel.backtrack": "開いた扉から先の部屋へ進める。"
+  "hotel.backtrack": "開いた扉から先の部屋へ進める。",
+  "hotel.openDrawer": "開ける",
+  "hotel.closeDrawer": "閉める"
 }

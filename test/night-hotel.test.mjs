@@ -95,3 +95,19 @@ test('adjacent thresholds match, with five recent rooms', () => {
   assert.equal(firstRoom(4), 1);
   assert.equal(firstRoom(8), 4);
 });
+
+test('drawers can be closed, reopened and toggled in previous rooms', () => {
+  const run = createRun(42, 'host');
+  assert.equal(run.act('host', 'drawer', 0), true);
+  assert.equal(run.act('host', 'drawer-close', 0), true);
+  assert.equal(run.state.opened, 0);
+  assert.equal(run.act('host', 'drawer', 0), true);
+  assert.equal(run.act('host', 'door'), true);
+  run.tick(0.8);
+  assert.equal(openedDrawers(run.state, 1), 1);
+  assert.equal(run.act('host', 'drawer-close', 0, 1), true);
+  assert.equal(openedDrawers(run.state, 1), 0);
+  assert.equal(run.act('host', 'drawer', 0, 1), true);
+  assert.equal(openedDrawers(run.state, 1), 1);
+  assert.equal(validSnapshot(run.snapshot()), true);
+});

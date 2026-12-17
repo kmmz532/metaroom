@@ -36,5 +36,7 @@
   "hotel.layout.library": "Library",
   "hotel.layout.gallery": "Gallery",
   "hotel.layout.storage": "Storage",
-  "hotel.backtrack": "Walk through the open doors to continue."
+  "hotel.backtrack": "Walk through the open doors to continue.",
+  "hotel.openDrawer": "Open",
+  "hotel.closeDrawer": "Close"
 }

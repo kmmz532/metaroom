@@ -1,5 +1,5 @@
 // Small original PCM sounds. No downloads, remote assets or separate volume controls.
-const RATE = 11025;
+const RATE = 22050;
 function wav(seconds, sample) {
   const count = Math.floor(RATE * seconds);
   const bytes = new Uint8Array(44 + count * 2);
@@ -25,19 +25,32 @@ function wav(seconds, sample) {
 const sine = (hz, t) => Math.sin(2 * Math.PI * hz * t);
 export function createHotelSound(audio) {
   const sounds = {
-    door: wav(1.05, (t, n) => (sine(89 + 12 * Math.sin(t * 6), t) * 0.18 + n * 0.6) * Math.sin(Math.PI * t) + sine(55, t) * 0.45 * Math.exp(-35 * Math.abs(t - 0.88))),
-    drawer: wav(0.45, (t, n) => n * 0.7 * Math.sin(Math.PI * t / 0.45) + sine(80, t) * 0.25 * Math.exp(-18 * t)),
-    key: wav(0.55, (t) => (sine(830, t) + sine(1371, t) * 0.6) * Math.exp(-9 * t) * 0.25),
-    warning: wav(2, (t, n) => (sine(43, t) * 0.35 + sine(58, t) * 0.18 + n * 0.12) * (0.5 + 0.5 * sine(1.4, t))),
-    rush: wav(2.6, (t, n, d) => (n * 0.65 + sine(47, t) * 0.33 + sine(74, t) * 0.15) * Math.sin(Math.PI * t / d)),
-    echo: wav(2.6, (t, n, d) => (n * 0.35 + sine(130 - t * 15, t) * 0.28 + sine(191, t) * 0.15) * Math.sin(Math.PI * t / d)),
-    ambient: wav(7, (t, n, d) => (sine(35, t) * 0.17 + sine(48, t) * 0.07 + n * 0.15) * Math.sin(Math.PI * t / d)),
-    fail: wav(0.95, (t, n) => (n * 0.55 + sine(61, t) * 0.5) * Math.exp(-3 * t)),
-    win: wav(1.3, (t) => (sine(262, t) + sine(330, t) + sine(392, t)) * 0.11 * Math.exp(-2 * t))
+    'drawer-open': wav(0.65, (t, n) => n * 0.6 * Math.sin(Math.PI * t / 0.65) +
+      sine(155 + t * 80, t) * 0.10 * Math.exp(-3 * t) + sine(82, t) * 0.28 * Math.exp(-60 * Math.abs(t - 0.53))),
+    'drawer-close': wav(0.42, (t, n) => n * 0.32 * Math.sin(Math.PI * t / 0.42) +
+      (sine(115, t) * 0.46 + n * 0.5) * Math.exp(-55 * Math.abs(t - 0.31))),
+    key: wav(0.75, (t) => [0.02, 0.14, 0.28].reduce((a, start, i) => {
+      const d = t - start;
+      return a + (d < 0 ? 0 : (sine(1400 + i * 120, d) + sine(2273 + i * 90, d) * 0.35) * Math.exp(-15 * d) * 0.22);
+    }, 0)),
+    warning: wav(2.6, (t, n) => (sine(310, t) * 0.08 + n * 0.35) * (0.5 + 0.5 * sine(7, t)) *
+      Math.sin(Math.PI * t / 2.6) + sine(62, t) * 0.22 * Math.exp(-30 * Math.abs(t - 0.16))),
+    rush: wav(2.6, (t, n, d) => (n * 1.4 + sine(39 + 65 * Math.sin(Math.PI * t / d), t) * 0.30 +
+      sine(73, t) * 0.16) * Math.pow(Math.sin(Math.PI * t / d), 1.6)),
+    echo: wav(2.6, (t, n, d) => (sine(280 + Math.sin(t * 5) * 70, t) * 0.27 +
+      sine(419 + t * 50, t) * 0.16 + n * 0.28) * (0.55 + 0.45 * sine(9, t)) * Math.sin(Math.PI * t / d)),
+    ambient: wav(7, (t, n, d) => (sine(54, t) * 0.09 + sine(81.2, t) * 0.045 + n * 0.10 +
+      sine(174, t) * 0.025 * (0.5 + 0.5 * sine(0.31, t))) * Math.sin(Math.PI * t / d)),
+    fail: wav(1.25, (t, n) => (n * 0.8 + sine(180 - 90 * t, t) * 0.35 +
+      sine(422 - 180 * t, t) * 0.17) * Math.exp(-3.2 * t))
   };
   for (const [name, url] of Object.entries(sounds)) audio.addEffect(`night-hotel/${name}`, { url });
   return {
-    play: (name, gain = 0.55) => audio.playSfx(`night-hotel/${name}`, { gain, share: false }),
+    play(name, gain = 0.55) {
+      const recording = name === 'win' ? 'success' : name;
+      audio.playSfx(`night-hotel/${recording}`, { gain, share: false });
+      if (name === 'drawer-close') audio.playSfx('night-hotel/wood-thump', { gain: gain * 0.45, delay: 0.23, share: false });
+    },
     dispose: () => Object.values(sounds).forEach((url) => URL.revokeObjectURL(url))
   };
 }
