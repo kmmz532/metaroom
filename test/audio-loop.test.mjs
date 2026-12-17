@@ -101,3 +101,39 @@ test('media session configuration is safe on unsupported browsers and can be res
   assert.doesNotThrow(() => configureAudioSession({}));
   assert.doesNotThrow(() => configureAudioSession({ audioSession: Object.freeze({ type: 'auto' }) }));
 });
+
+test('first touch release primes audio and unlocks footsteps without a door action', async () => {
+  const oldFetch=globalThis.fetch,oldWindow=globalThis.window,oldAudio=globalThis.AudioContext,oldStorage=globalThis.localStorage;
+  const listeners={},sources=[],attempts=[];
+  let permitted=false,ctx;
+  globalThis.window={addEventListener:(name,fn)=>{listeners[name]=fn;}};
+  globalThis.localStorage={getItem:()=>null,setItem(){}};
+  globalThis.fetch=async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(1)});
+  const node=extra=>({connect:to=>to,disconnect(){},...extra});
+  globalThis.AudioContext=class{
+    constructor(){ctx=this;}
+    state='suspended';currentTime=0;sampleRate=44100;destination={};
+    resume(){attempts.push(permitted);if(permitted){this.state='running';return Promise.resolve();}return new Promise(()=>{});}
+    createBuffer(){return {silent:true};}
+    decodeAudioData=async()=>({silent:false});
+    createBufferSource(){const n=node({start(){sources.push(n.buffer);}});return n;}
+    createGain(){return node({gain:param()});}
+  };
+  try{
+    const {createAudio}=await import('../src/audio.js');
+    const audio=createAudio({footsteps:['foot.mp3']});
+    listeners.pointerdown({type:'pointerdown',pointerType:'touch',isTrusted:true});
+    assert.equal(ctx.state,'suspended');
+    assert.equal(sources.length,0);
+    permitted=true;
+    listeners.touchend({type:'touchend',isTrusted:true});
+    assert.equal(ctx.state,'running');
+    assert.equal(sources[0].silent,true);
+    audio.playFootstep(0,1);
+    await settle();
+    assert.ok(sources.some(s=>s.silent===false));
+    assert.deepEqual(attempts,[false,true]);
+  }finally{
+    globalThis.fetch=oldFetch;globalThis.window=oldWindow;globalThis.AudioContext=oldAudio;globalThis.localStorage=oldStorage;
+  }
+});
