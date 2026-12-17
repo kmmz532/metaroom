@@ -106,7 +106,13 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const inHotel = () => localRoom !== null && portal.area() === 'night-hotel';
       const oldest = (s) => Math.max(s.start, firstRoom(s.room));
       const carryingLight = () => inHotel() && flashlightOn && !localHidden && !hideMotion && !travel && !player.emote.id && player.movement.state.proneBlend < 0.1 && snapshot?.phase !== 'failed';
-      hooks.filter('player:pose-context', (pose) => ({ ...pose, heldRight: carryingLight() }));
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+      function fearMotion() {
+        if (!inHotel() || reducedMotion.matches) return 0;
+        const phase = snapshot?.phase;
+        return phase === 'waiting' ? 0.25 : phase === 'warning' || phase === 'rebound' ? 0.65 : phase === 'passing' ? 1 : 0;
+      }
+      hooks.filter('player:pose-context', (pose) => ({ ...pose, heldRight: carryingLight(), tremor: fearMotion() }));
       function resumeCheckpoint(room, value) {
         if (!authority() || !run || run.state.room !== 1 || !inHotel()) return;
         const party = run.state.party.map(([id]) => id);
@@ -654,8 +660,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       hooks.guard('player:height', () => !frozen());
       for (const name of ['player:posture', 'player:sit', 'player:lie-down', 'player:stand-from-prone', 'photo:start', 'player:swing']) hooks.guard(name, () => !frozen());
       hooks.filter('player:walking', (walking) => walking || Boolean(hideMotion?.kind === true && hideMotion.t > 0.25 && hideMotion.t < 0.9));
-      hooks.filter('multiplayer:action', (a) => ({ ...a, hotelHidden: inHotel() && localHidden && !hideMotion, hotelLight: carryingLight() }));
-      hooks.filter('multiplayer:receive-action', (a, raw) => ({ ...a, hotelHidden: raw.hotelHidden === true, hotelLight: raw.hotelLight === true }));
+      hooks.filter('multiplayer:action', (a) => ({ ...a, hotelHidden: inHotel() && localHidden && !hideMotion, hotelLight: carryingLight(), hotelFear: fearMotion() }));
+      hooks.filter('multiplayer:receive-action', (a, raw) => ({ ...a, hotelHidden: raw.hotelHidden === true, hotelLight: raw.hotelLight === true, hotelFear: Number.isFinite(raw.hotelFear) ? THREE.MathUtils.clamp(raw.hotelFear, 0, 1) : 0 }));
 
       hooks.on('player:update', (dt) => {
         networkClock += dt;
@@ -682,7 +688,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const partyPositions = run.state.party.map(([id, hidden]) => {
             const remote = remotes.find((p) => p.id === id);
             const local = id === self();
-            return { hidden: local && hideMotion?.entering ? false : hidden, at: local ? actor.position : remote?.action?.area === HOTEL_AREA ? remote.position : null };
+            const at = local ? actor.position : remote?.action?.area === HOTEL_AREA ? remote.position : null;
+            let covered = Boolean(hidden);
+            if (isClosetHidden(hidden)) {
+              const closet = rooms[closetRoom(hidden) - 1]?.closets[closetIndex(hidden)];
+              covered = Boolean(at && closet && distance(at, closet.position) < 0.42 &&
+                (local ? !hideMotion : remote.action?.hotelHidden === true));
+            }
+            return { hidden: covered, at };
           });
           const ready = Boolean(frontierRoom && partyPositions.some(({ at }) => at && at.z <= frontierRoom.bounds.maxZ - 0.6 && at.z >= frontierRoom.bounds.minZ));
           if (!context.app.modal.isOpen() || mp.isConnected()) run.tick(dt, {
@@ -857,7 +870,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.15, 2.66);
           camera.lookAt(actor.position.x, actor.position.y + 1.15, actor.position.z);
         }
-        if (snapshot?.phase === 'passing' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (snapshot?.phase === 'passing' && !reducedMotion.matches) {
           const strength = Math.max(0, 1 - Math.abs(threatPosition(snapshot, positions) - actor.position.z) / 5);
           camera.position.x += Math.sin(clock * 37) * 0.012 * strength;
           camera.position.y += Math.sin(clock * 29) * 0.009 * strength;

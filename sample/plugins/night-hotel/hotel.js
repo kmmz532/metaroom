@@ -363,12 +363,18 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   box(closet, palette.wood, -0.40, 1.12, 0, 0.10, 2.24, 1.36);
   for (const side of [-1, 1]) box(closet, palette.wood, 0, 1.12, side * 0.65, 0.9, 2.24, 0.10);
   box(closet, palette.trim, 0, 2.26, 0, 0.96, 0.14, 1.42);
+  box(closet, palette.wood, 0, 2.16, 0, 0.89, 0.07, 1.27);
+  box(closet, palette.trim, 0, 0.035, 0, 0.89, 0.07, 1.27);
   const shutters = [];
   for (const side of [-1, 1]) {
     const hinge = new THREE.Group();
     hinge.position.set(0.45, 0, side * 0.59);
     closet.add(hinge);
     box(hinge, palette.wood, 0, 0.78, -side * 0.295, 0.10, 1.48, 0.59);
+    // Raised joinery on the solid lower panel, leaving the upper louvers open.
+    box(hinge, palette.trim, 0.059, 0.78, -side * 0.295, 0.026, 1.22, 0.43);
+    box(hinge, palette.wood, 0.077, 0.78, -side * 0.295, 0.025, 1.10, 0.34);
+    for (const y of [0.22, 1.34]) box(hinge, palette.trim, 0.095, y, -side * 0.295, 0.025, 0.035, 0.41);
     box(hinge, palette.wood, 0, 2.04, -side * 0.295, 0.10, 0.25, 0.59);
     for (const edge of [0.025, 0.56]) box(hinge, palette.wood, 0, 1.72, -side * edge, 0.10, 0.46, 0.05);
     for (let i = 0; i < 5; i++) box(hinge, palette.trim, 0.01, 1.55 + i * 0.075, -side * 0.295, 0.10, 0.035, 0.52);

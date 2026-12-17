@@ -53,7 +53,7 @@ export function createHotelAnimation(context) {
       const weights = {};
       if (available.has('eyeWide')) weights.eyeWide = 0.65 + 0.35 * intensity;
       if (available.has('browUp')) weights.browUp = 0.64 + 0.36 * intensity;
-      if (available.has('browSad')) weights.browSad = 0.12 + 0.16 * intensity;
+      if (available.has('browSad')) weights.browSad = 0.10 + 0.13 * intensity;
       if (available.has('mouthO')) weights.mouthO = 0.42 + 0.48 * intensity;
       else if (available.has('mouthOpen')) weights.mouthOpen = 0.45 + 0.5 * intensity;
       const surprised = availableExpressions().some(({ id }) => id === 'surprised');

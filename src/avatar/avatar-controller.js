@@ -75,6 +75,7 @@ export class AvatarController {
       floor: action.floor,
       carry: action.carry,
       heldRight: action.hotelLight === true,
+      tremor: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : action.hotelFear,
       emote: { id: active ? action.id : null, def: active ? def : null, t, blend, params: action.params, prone }
     };
   }

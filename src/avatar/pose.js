@@ -406,6 +406,11 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   const sit = context.floor ? SIT_POSE.floor : SIT_POSE.chair;
   // エモートでしゃがむときは、股関節と膝を曲げて腰を落とす
   const body = emoteBody(emote);
+  // Cosmetic posture only; do not move the collision body or override an interaction.
+  const tremor = emote?.id ? 0 : THREE.MathUtils.clamp(context.tremor || 0, 0, 1) * (1 - prone) * (1 - walkAmt * 0.75);
+  const tremorTime = performance.now() * 0.001;
+  const shiver = Math.sin(tremorTime * 37) * 0.7 + Math.sin(tremorTime * 23) * 0.3;
+  body.lean += (2 + shiver * 1.5) * DEG * tremor;
   if (carryPose) {
     body.crouch = Math.max(body.crouch, carryPose.bend);
     body.lean += carryPose.bend * 32 * DEG;
@@ -438,8 +443,8 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   const arms = {
     leftUpper: mix(armL, sit.upperArm) + jumpArm,
     rightUpper: mix(armR, sit.upperArm) + jumpArm,
-    leftLower: mix(elbow + Math.max(0, armL) * 0.5, sit.lowerArm) + rest,
-    rightLower: mix(elbow + Math.max(0, armR) * 0.5, sit.lowerArm) + rest
+    leftLower: mix(elbow + Math.max(0, armL) * 0.5, sit.lowerArm) + rest + (4 + shiver * 1.2) * DEG * tremor,
+    rightLower: mix(elbow + Math.max(0, armR) * 0.5, sit.lowerArm) + rest + (4 - shiver * 1.2) * DEG * tremor
   };
   setJoint(rig.leftUpperArm, proneMix(-arms.leftUpper, -108 + 15 * crawlSwing));
   setJoint(rig.rightUpperArm, proneMix(-arms.rightUpper, -108 - 15 * crawlSwing));

@@ -53,8 +53,8 @@ test('echo has a second pass and all members must remain safe', () => {
   const run = createRun(42, 'host');
   run.join('guest');
   while (run.state.room < ROOM_COUNT) advance(run);
-  run.act('host', 'hide');
-  run.act('guest', 'hide');
+  assert.equal(run.act('host', 'hide', 0), true);
+  assert.equal(run.act('guest', 'hide', 1), true);
   run.tick(run.state.time + 7 + PASS_TIME + 0.01);
   assert.equal(run.state.phase, 'rebound');
   run.act('guest', 'unhide');
