@@ -54,6 +54,7 @@ export function createTricks({ durationOf, random = Math.random }) {
   }
   return {
     active: () => Boolean(move),
+    busy: () => Boolean(move||emote),
     cancel,
     play,
     start({ id, count=1, seconds=10 }) {
@@ -64,7 +65,7 @@ export function createTricks({ durationOf, random = Math.random }) {
     },
     // プレイヤーがエモートを始めたとき。少し間を置いて返す
     notice(id, random) {
-      const reply = cooldown ? null : answerEmote(id, random);
+      const reply = cooldown || move || emote ? null : answerEmote(id, random);
       if (!reply) return;
       answer = { id: reply, wait: 0.6 };
       cooldown = 4;
