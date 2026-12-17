@@ -6,7 +6,7 @@ import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
 import { CLOSET_LOUVERS } from './closet-view.js';
 import { createChaseCreature } from './chase-creature.js';
 import { chaseLayout,chaseLanes,chaseLowPass } from './chase-layout.js';
-import { lockpickModel, lighterModel } from './items.js';
+import { keyModel, lockpickModel, lighterModel, glowStickModel } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
 import { DOOR_OPENING, wallSpans } from '../../doorway.js';
 
@@ -455,11 +455,8 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   colliders.push({...solid(tableX, tableZ, 1.0, 1.23), topY: dy(1.0)});
   const key = new THREE.Group();
   key.position.set(0.12, -0.015, -0.18);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.026, 8, 20), palette.gold);
-  ring.rotation.x = Math.PI / 2;
-  key.add(ring);
-  box(key, palette.gold, 0.19, 0, 0, 0.25, 0.035, 0.045);
-  box(key, palette.gold, 0.29, 0, 0.055, 0.055, 0.035, 0.13);
+  // The key in the hand, enlarged so it remains easy to find in a dark room.
+  const keyShape = keyModel();keyShape.scale.setScalar(1.7);keyShape.position.x = 0.1;key.add(keyShape);
   key.visible = false;
   if (plan.keyPlace === 'drawer') drawers[plan.keyDrawer].mesh.add(key);
   else group.add(key);
@@ -865,10 +862,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   } else if (plan.loot === 'lighter') {
     const model=lighterModel(); model.rotation.x=Math.PI/2;loot.add(model);
   } else if (plan.loot === 'glowstick') {
-    const glow = new THREE.MeshStandardMaterial({ color: 0x81e2aa, emissive: 0x3daa64, emissiveIntensity: 0.5 });
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.23, 12), glow);
-    tube.rotation.x = Math.PI / 2; loot.add(tube);
-    box(loot, palette.dark, 0, 0, -0.12, 0.055, 0.055, 0.035);
+    loot.add(glowStickModel());
   }
   let chest=null;
   if(plan.chest){
