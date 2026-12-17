@@ -15,7 +15,9 @@ export default function objectMove(options) {
   return {
     id: 'object-move',
     setup(context) {
-      const mover = createObjectMover({ t: context.t, hooks: context.hooks, ...options });
+      // 1人称では、体がカメラの向きに合わせて決まる
+      const facing = () => (context.player?.firstPerson() ? context.player.view.state.yaw : null);
+      const mover = createObjectMover({ t: context.t, hooks: context.hooks, facing, ...options });
       const prefix = options.keyPrefix ?? 'object.';
       for (const id of options.objects.keys())
         context.shared.define(prefix + id, {

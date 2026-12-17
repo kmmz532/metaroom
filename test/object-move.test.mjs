@@ -24,7 +24,7 @@ function setup() {
     player: () => new THREE.Group(),
     wrapAngle: (a) => a
   });
-  return { mover, group, home, hall, setArea: (id) => (area = id) };
+  return { mover, objects, group, home, hall, setArea: (id) => (area = id) };
 }
 
 test('ほかのエリアに置き、元のエリアへ戻す', () => {
@@ -77,4 +77,45 @@ test('元の位置へは、向きの計算の誤差があっても戻せる', ()
   const { mover } = setup();
   assert.equal(mover.validate('box', [0, 0, 2 * Math.PI, 'home']), true);
   assert.equal(mover.validate('box', [1e-9, 0, 1e-9, 'home']), true);
+});
+
+test('1人称で向いていない方の物を持っても、物の向きは変わらない', async () => {
+  const home = new THREE.Group();
+  const group = new THREE.Group();
+  group.position.z = 0.6;
+  group.rotation.y = 0.3;
+  home.add(group);
+  const player = new THREE.Group();
+  const target = { x: 0, z: 0.6, wz: 0.6 };
+  // カメラは物と反対の方を向いている
+  const view = Math.PI;
+  const mover = createObjectMover({
+    objects: new Map([['chair', { id: 'chair', group, target, initial: [0, 0.6, 0.3], radius: 0.3, lift: 0.5 }]]),
+    area: { halfW: 2, halfD: 2 },
+    colliders: [],
+    player: () => player,
+    facing: () => view,
+    locks: () => ({ self: () => null, acquire: async () => true, renew() {}, release() {}, owner: () => null }),
+    isSeated: () => false,
+    ui: { isOpen: () => false },
+    showToast() {},
+    wrapAngle: (a) => Math.atan2(Math.sin(a), Math.cos(a)),
+    t: (key) => key
+  });
+  await mover.beginCarry('chair');
+  for (let i = 0; i < 30; i++) mover.updateCarry([], 0.05);
+  assert.equal(mover.getCarry().phase, 'hold');
+  player.rotation.y = view;
+  const held = mover.sampleCarry(mover.getCarry(), player.position, player.rotation.y);
+  assert.ok(Math.abs(held.yaw - 0.3) < 1e-6);
+});
+
+test('置いた物の当たり判定は size と向きに合い、top があれば乗れる高さを持つ', () => {
+  const { mover, objects } = setup();
+  assert.deepEqual(mover.carriedColliders(), [{ minX: -0.3, maxX: 0.3, minZ: -0.3, maxZ: 0.3 }]);
+  Object.assign(objects.get('box'), { top: 0.3, size: [0.4, 0.6] });
+  mover.apply('box', [1, 0, Math.PI / 2, 'home']);
+  const [box] = mover.carriedColliders();
+  assert.equal(box.topY, 0.3);
+  assert.ok(Math.abs(box.maxX - 1.3) < 1e-9 && Math.abs(box.maxZ - 0.2) < 1e-9);
 });

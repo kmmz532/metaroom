@@ -1,8 +1,9 @@
 // オブジェクトを動かすプラグイン。編集のダイアログでの配置変更と、持ち運び（持つ・回す・置く）を扱う。
 // 部屋の形状やほかの機能は、createObjectMover に渡す options から受け取る。
-//   objects: 動かせる物の Map（id → { id, label, group, target, initial, radius, lift, gripHeight, gripWidth, seat? }）
+//   objects: 動かせる物の Map（id → { id, label, group, target, initial, radius, lift, gripHeight, gripWidth, seat?, top?, size? }）
 //     group は動かす three.js のオブジェクト、target はプレイヤーとの距離を測る位置（x・z・wz）、
-//     initial は初期の [x, z, 向き]、seat はその物に付いた座席（椅子など）
+//     initial は初期の [x, z, 向き]、seat はその物に付いた座席（椅子など）、
+//     top は上に乗れる物の上面の高さ、size は当たり判定の [幅, 奥行き]（省略すると radius の正方形）
 //   area: { halfW, halfD, zOffset, allow?(x, z, radius) } 置ける範囲。zOffset は部屋のローカル座標とワールド座標の Z の差
 //   areas: 省略可。ほかのエリアにも置く場合の { [エリアの ID]: { bounds, group, allow?(x, wz, radius), colliders?() } }。
 //     bounds はワールド座標の範囲 { minX, maxX, minZ, maxZ }、group は置いた物を入れる three.js のグループ
@@ -12,6 +13,7 @@
 //   seats: 座席の一覧（座席に重ねて置けないようにする）
 //   colliders: 壁や固定の家具の当たり判定の配列
 //   player(): プレイヤーの three.js のオブジェクト
+//   facing(): 省略可。体の向きがカメラに合わせて決まる場合（1人称）はその向き、決まらなければ null
 //   locks(): 共有のロック（acquire・release・renew・owner・self）。flush(key): 共有状態の送信を待つ
 //   isSeated(): 座っているか。canCarry(): 持ち運びを続けられるか（伏せている・ドアを使っているなどで false）
 //   ui: { isOpen(), open(), close() } ダイアログを開いている間の扱い
@@ -30,6 +32,7 @@ export function createObjectMover({
   seats = [],
   colliders,
   player,
+  facing = () => null,
   locks: getLocks,
   flush,
   isSeated,
@@ -359,17 +362,34 @@ export function createObjectMover({
     for (const [id, f] of objects) if (f.seat === seat) return isCarried(id);
     return false;
   }
-  // 今いるエリアに置いてある物（持ち運び中の物と座席を除く）の当たり判定
+  // 物の当たり判定の箱。向きに合わせて広げ、top があれば上に乗れる
+  function boxOf(f) {
+    const [w, d] = f.size ?? [f.radius * 2, f.radius * 2];
+    const yaw = f.size ? f.group.rotation.y : 0;
+    const sin = Math.abs(Math.sin(yaw)),
+      cos = Math.abs(Math.cos(yaw));
+    const halfX = (w * cos + d * sin) / 2,
+      halfZ = (w * sin + d * cos) / 2;
+    const box = {
+      minX: f.target.x - halfX,
+      maxX: f.target.x + halfX,
+      minZ: f.target.wz - halfZ,
+      maxZ: f.target.wz + halfZ
+    };
+    if (Number.isFinite(f.top)) box.topY = f.top;
+    return box;
+  }
+  // プレイヤーがその物の上に乗っているか（乗っている物は持てない）
+  function standingOn(f, { x, y, z }) {
+    const b = boxOf(f);
+    return b.topY !== undefined && y >= b.topY - 1e-6 && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
+  }
+  // 今いるエリアに置いてある物（持ち運び中の物と座席を除く）の当たり判定。top のある物は乗れる箱としても使える
   function carriedColliders() {
     const here = Object.hasOwn(areas, currentArea()) ? currentArea() : null;
     return [...objects.values()]
       .filter((f) => !f.seat && !isCarried(f.id) && (f.target.area ?? null) === here)
-      .map((f) => ({
-        minX: f.target.x - f.radius,
-        maxX: f.target.x + f.radius,
-        minZ: f.target.wz - f.radius,
-        maxZ: f.target.wz + f.radius
-      }));
+      .map(boxOf);
   }
   const carryBusy = () => !!carrying && (carrying.phase !== 'hold' || carrying.finishing);
   const smooth = (t) => {
@@ -443,6 +463,7 @@ export function createObjectMover({
       } else {
         c.locks.renew(c.key);
         if (c.phase === 'lift') {
+          c.heading = facing() ?? c.heading;
           c.t = Math.min(1, c.t + dt / LIFT_SECONDS);
           c.player.rotation.y += wrapAngle(c.heading - c.player.rotation.y) * Math.min(1, dt * 12);
           if (c.t === 1) {
@@ -482,14 +503,15 @@ export function createObjectMover({
       const invalid = () => locks.self() !== self || isSeated() || ui.isOpen() || !canCarry();
       const nearby = () =>
         Math.hypot(f.target.x - playerGroup.position.x, f.target.wz - playerGroup.position.z) < CARRY_REACH;
-      if (invalid() || !nearby()) return;
+      if (invalid() || !nearby() || standingOn(f, playerGroup.position)) return;
       locked = await locks.acquire(key);
       if (!locked) {
         showToast(tr('objectMove.busy'));
         return;
       }
       if (invalid() || !nearby() || (self && locks.owner(key) !== self) || carriedVisuals.has(id)) return;
-      const heading = Math.atan2(f.target.x - playerGroup.position.x, f.target.wz - playerGroup.position.z);
+      // 持ち上げた後の体の向き。1人称では物の方ではなくカメラの向きになるため、それを基準に物の向きを記録する
+      const heading = facing() ?? Math.atan2(f.target.x - playerGroup.position.x, f.target.wz - playerGroup.position.z);
       carrying = {
         id,
         key,

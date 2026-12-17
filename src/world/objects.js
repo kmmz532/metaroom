@@ -10,7 +10,7 @@
 //
 // metaroom が用意する性質
 //   seat: 座れる。{ height, face?（座った人が向く方向。物の向きからの差・度）, approach?（近づく方向・度）, ...ほかの項目 }
-//   movable: 持ち運べる・配置を変えられる（object-move プラグインに渡す）。{ radius, gripHeight, gripWidth, lift }
+//   movable: 持ち運べる・配置を変えられる（object-move プラグインに渡す）。{ radius, gripHeight, gripWidth, lift, top?, size? }
 //   collider: 通れない。true で物の大きさの箱を作る。{ top: true } で上に乗れる（机など）
 // 「調べる」「画面を映す」などの性質は、プラグインが object-trait に登録して追加する
 import * as THREE from 'three';
@@ -129,7 +129,14 @@ export function createObjects(host, { parent }) {
       apply({ id, value, object, label }) {
         const seat = placed.get(id).seat ?? null;
         object.getWorldPosition(worldPos);
-        const { radius = 0.34, gripHeight = 0.44, gripWidth = 0.21, lift = 0.32 } = value === true ? {} : value;
+        const {
+          radius = 0.34,
+          gripHeight = 0.44,
+          gripWidth = 0.21,
+          lift = 0.32,
+          top,
+          size
+        } = value === true ? {} : value;
         movable.set(id, {
           id,
           group: object,
@@ -140,6 +147,8 @@ export function createObjects(host, { parent }) {
           gripHeight,
           gripWidth,
           lift,
+          top,
+          size,
           initial: [object.position.x, object.position.z, object.rotation.y]
         });
         return () => movable.delete(id);
