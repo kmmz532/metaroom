@@ -44,12 +44,10 @@ Narrow Passage is an original composition for the rooms 031-034 chase. Its synth
 
 ## Room 001 music
 
-Reception Groove uses CC0 recordings from Freesound, arranged with the original piano melody and chords.
+Reception Groove is an original piece with piano melody and chords, played with these CC0 1.0 recorded libraries:
 
-- [Upright Piano Remeau - A4 by Sadiquecat](https://freesound.org/people/Sadiquecat/sounds/794432/)
-- [Floor Tom by timgosden](https://freesound.org/people/timgosden/sounds/58899/)
-- [Acoustic Snare Rimshot by KEVOY](https://freesound.org/people/KEVOY/sounds/82281/)
-- [Metal pipe strike by Anthousai](https://freesound.org/people/Anthousai/sounds/406555/)
+- [VSCO 2 Community Edition by Versilian Studios](https://github.com/sgossner/VSCO-2-CE): upright piano, contrabass pizzicato and violas
+- [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums): kick, snare, cross-stick, hi-hat and ride
 
 ## Fonts
 
