@@ -819,23 +819,34 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
       mountArt(group,'radio',{x:-2.4,y:1.105,z:-2,w:.40,h:.24,d:.20},radioFallback);
     }
     if (number === 1) {
-      box(group, palette.dark, -2.15, 1.30, -2.12, 0.25, 0.40, 0.20);
-      box(group, palette.dark, -2.15, 1.56, -2.20, 0.64, 0.45, 0.19);
-      const monitor = texture((ctx) => {
-        ctx.fillStyle = '#102421'; ctx.fillRect(0, 0, 256, 256);
-        ctx.fillStyle = '#9acbb0'; ctx.font = 'bold 20px monospace';
-        ctx.fillText('NIGHT HOTEL', 18, 45);
-        ctx.font = '15px monospace';
-        ctx.fillText('CHECKPOINT', 18, 88);
-        ctx.fillText('> 001', 18, 132);
-        ctx.fillText('> 011 / 021', 18, 166);
-        ctx.fillText('> 035 / 041', 18, 200);
-        for (let y = 0; y < 256; y += 4) { ctx.fillStyle = '#00000019'; ctx.fillRect(0, y, 256, 1); }
+      // Reception workstation: separate case, recessed display, keyboard and indicator.
+      const casing=new THREE.MeshStandardMaterial({color:0x908b77,roughness:.78});
+      const bezel=new THREE.MeshStandardMaterial({color:0x343b35,roughness:.72});
+      box(group,casing,-2.15,1.17,-2.19,.53,.10,.34);
+      box(group,casing,-2.15,1.29,-2.20,.20,.18,.19);
+      box(group,casing,-2.15,1.53,-2.24,.69,.49,.33);
+      box(group,bezel,-2.15,1.54,-2.06,.62,.41,.045);
+      const monitor=texture(ctx=>{
+        ctx.fillStyle='#132720';ctx.fillRect(0,0,256,256);
+        ctx.fillStyle='#405b47';ctx.fillRect(12,14,232,34);
+        ctx.fillStyle='#d8e4be';ctx.font='bold 17px monospace';ctx.fillText('NIGHT HOTEL',22,37);
+        ctx.font='13px monospace';ctx.fillText('FRONT DESK / 001',20,71);
+        ctx.strokeStyle='#728b69';ctx.strokeRect(15,84,226,123);
+        ctx.fillStyle='#a6c197';ctx.fillText('01  DIFFICULTY',25,109);
+        ctx.fillText('02  CHECKPOINTS',25,142);
+        ctx.fillText('03  RUN RECORDS',25,175);
+        ctx.fillStyle='#819b7d';ctx.fillText('SYSTEM READY   _',20,235);
+        for(let y=0;y<256;y+=4){ctx.fillStyle='#00000018';ctx.fillRect(0,y,256,1);}
       });
-      box(group, new THREE.MeshBasicMaterial({ map: orientTextTexture(monitor, plan.mirror) }), -2.15, 1.56, -2.095, 0.56, 0.36, 0.01);
-      box(group, palette.dark, -2.15, 1.14, -1.82, 0.54, 0.045, 0.23);
-      for (let row = 0; row < 3; row++) for (let col = 0; col < 10; col++)
-        box(group, palette.paper, -2.38 + col * 0.05, 1.17, -1.89 + row * 0.065, 0.035, 0.013, 0.045);
+      box(group,new THREE.MeshBasicMaterial({map:orientTextTexture(monitor,plan.mirror)}),-2.15,1.54,-2.033,.56,.35,.01);
+      box(group,new THREE.MeshBasicMaterial({color:0x91c476}),-1.86,1.32,-2.057,.025,.018,.015);
+      for(let i=0;i<5;i++)box(group,bezel,-2.15+(i-2)*.047,1.77,-2.23,.018,.006,.13);
+      box(group,casing,-2.15,1.14,-1.80,.60,.045,.25);
+      for(let row=0;row<3;row++)for(let col=0;col<12;col++)
+        box(group,bezel,-2.405+col*.046,1.17,-1.88+row*.048,.037,.014,.036);
+      box(group,bezel,-2.15,1.17,-1.72,.25,.014,.033);
+      box(group,casing,-1.76,1.15,-1.80,.10,.055,.15);
+      box(group,bezel,-1.76,1.18,-1.83,.015,.009,.045);
     }
   } else {
     for (const [index,dz] of [-2.7,-1.4].entries())painting(sideWalls.get(-1),palette,-3.03,1.62,dz,-1,(number+index)%3,.78,plan.mirror);
