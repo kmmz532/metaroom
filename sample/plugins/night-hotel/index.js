@@ -13,6 +13,8 @@ import { lighterModel, lockpickModel, keyModel, disposeItem, lockFrame, placeHan
 import { createHotelLights } from './render.js';
 import { updateCutaway } from './cutaway.js';
 import { closetPeekPose } from './closet-view.js';
+import { assistProgress, chaseCrouchHint } from './interaction-assist.js';
+import { keyLabel } from '../../../src/input/key-bindings.js';
 import { createHotelAnimation, ease } from './animation.js';
 import { HOTEL_ENTRANCE } from '../../doorway.js';
 import './style.css';
@@ -745,8 +747,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           for (const desk of room.desks) {
             const covered = underDesk(desk.bounds, actor.position, player.avatar.height, sittingOnFloor(), player.movement.state.proneBlend, actor.rotation.y);
             if (covered && sittingOnFloor() > 0.9) return action(actor.position, 'unhide', t('hotel.desk'), () => {
-              deskAssist = { target: desk.target, until: performance.now() + 8500 };
+              const side=Math.sign(desk.target.x-desk.position.x)||1;
+              deskAssist = { target: {x:desk.target.x+side*.22,z:desk.target.z}, exit:true, until: performance.now() + 8500 };
             }, 1.0, true);
+            if (covered && player.movement.state.proneBlend>.9) return action(actor.position,'unhide',t('hotel.desk'),()=>{
+              const side=Math.sign(desk.target.x-desk.position.x)||1;
+              const edge=side>0?desk.bounds.maxX:desk.bounds.minX;
+              bedAssist={room,target:{x:edge+side*(player.avatar.height*.5+.32),z:desk.target.z},exit:true,until:performance.now()+8500};
+            },1.1);
             if (!deskAssist && player.avatar.height * 0.70 <= desk.bounds.clearance) actions.push(action(desk.target, 'hide', t('hotel.desk'), () => {
               if (player.movement.isProne() || actor.position.y > 0.02 || (player.sitState.active && !player.sitState.seat?.floor)) return;
               if (!player.sitState.active && !player.sitting.sitOnFloor({ back: 0 })) return;
@@ -757,7 +765,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             return action(actor.position, 'unhide', t('hotel.bed'), () => {
               const side = room.plan.mirror;
               const x = side === 1 ? room.bedCollider.maxX : room.bedCollider.minX;
-              bedAssist = { room, target: { x: x + side * (player.avatar.height * 0.5 + 0.32), z: actor.position.z }, until: performance.now() + 6500 };
+              bedAssist = { room, exit:true, target: { x: x + side * (player.avatar.height * 0.5 + 0.32), z: actor.position.z }, until: performance.now() + 6500 };
             }, 1.1);
           }
           if (room.bedCollider && !bedAssist) {
@@ -841,7 +849,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const dx = deskAssist.target.x - actor.position.x;
           const dz = deskAssist.target.z - actor.position.z;
           const length = Math.hypot(dx, dz);
-          if (length < 0.10) { deskAssist = null; return move; }
+          const result=assistProgress({manual:false,valid:true,expired:false,distance:length,tolerance:.10,exit:deskAssist.exit,clear:hooks.check('player:stand')});
+          if(result!=='move'){deskAssist=null;if(result==='stand')player.sitting.standUp();return move;}
           const yaw = player.view.state.yaw;
           const sign = player.view.state.mode === 2 ? -1 : 1;
           return { forward: (dx * Math.sin(yaw) + dz * Math.cos(yaw)) * sign / length,
@@ -852,7 +861,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const target = bedAssist.target ?? bedAssist.room.bedPosition;
         const dx = target.x - actor.position.x;
         const dz = target.z - actor.position.z;
-        if (Math.hypot(dx, dz) < 0.15) { bedAssist = null; return move; }
+        const result=assistProgress({manual:false,valid:true,expired:false,distance:Math.hypot(dx,dz),tolerance:.15,exit:bedAssist.exit,clear:hooks.check('player:stand-from-prone')});
+        if(result!=='move'){bedAssist=null;if(result==='stand')player.movement.leaveProne();return move;}
         const sign = player.view.state.mode === 2 ? -1 : 1;
         if (player.firstPerson()) player.view.setYaw(Math.atan2(dx, dz));
         const angle = player.view.state.yaw;
@@ -861,7 +871,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           right: (-dx * Math.cos(angle) + dz * Math.sin(angle)) * sign / length };
       });
       hooks.guard('player:stand-from-prone', () => !inHotel() || !activeRooms().some((r) =>
-        underBed(r.bedCollider, actor.position, actor.rotation.y, player.avatar.height, 1) || insideDesk(r, actor.position)));
+        underBed(r.bedCollider, actor.position, actor.rotation.y, player.avatar.height, 1) || insideDesk(r, actor.position) || r.desks.some(d=>underBed(d.bounds,actor.position,actor.rotation.y,player.avatar.height,1))));
       hooks.guard('player:stand', () => !inHotel() || !player.sitState.seat?.floor || !activeRooms().some(r => insideDesk(r, actor.position)));
       context.register('movement', 'hotel-travel', {
         active: () => Boolean(travel),
@@ -1139,7 +1149,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (searchId !== searchRoom) { searchRoom = searchId; searchClock = 0; }
         if (!s.key && room.plan.keyPlace && number === s.room && !context.app.modal.isOpen() && !localHidden && !bedCovered && !['failed','complete','opening'].includes(s.phase)) searchClock += dt;
         let text = t(`hotel.${message}`);
-        if(message==='chaseRun'&&room.lowPass&&actor.position.z>room.centre.z+room.lowPass.z-.5)text=t('hotel.chaseCrouch');
+        const needsCrouch=message==='chaseRun'&&room.lowPass&&actor.position.z>room.centre.z+room.lowPass.z-.5;
+        touchUi.guide(needsCrouch?'crouch':null);
+        if(needsCrouch)text=chaseCrouchHint(t,{touch:document.body.classList.contains('touch-ui'),key:keyLabel(player.bindings.sneak||'KeyC')});
         else if((message==='chaseRun'||message==='next')&&room.decoy)text=t('hotel.chooseDoor',{number:doorNumber(number)});
         if(message==='finaleObjective')text+=' '+finaleCount(s)+' / '+FINALE_CIRCUITS;
         if(rooms[s.room-1]?.plan.threat==='hush'&&['presence','warning','passing'].includes(message))text=t(message==='presence'?'hotel.hushPresence':message==='warning'?'hotel.hushWarning':'hotel.hushPassing');

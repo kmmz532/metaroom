@@ -541,3 +541,18 @@ test('closet view stays within the cabinet and faces the louvers on both sides',
   }
  }
 });
+
+import {assistProgress,chaseCrouchHint} from '../sample/plugins/night-hotel/interaction-assist.js';
+test('only a completed explicit exit with standing clearance restores posture',()=>{
+ const options={manual:false,valid:true,expired:false,distance:.02,tolerance:.1,exit:true,clear:true};
+ assert.equal(assistProgress(options),'stand');
+ for(const patch of [{manual:true},{expired:true},{valid:false}])assert.equal(assistProgress({...options,...patch}),'cancel');
+ assert.equal(assistProgress({...options,exit:false}),'finish');
+ assert.equal(assistProgress({...options,clear:false}),'finish');
+ assert.equal(assistProgress({...options,distance:1}),'move');
+});
+test('chase hint follows assigned key or touch mode',()=>{
+ const translate=(id,{key})=>id+':'+key;
+ assert.equal(chaseCrouchHint(translate,{touch:false,key:'Ctrl'}),'hotel.chaseCrouchKey:Ctrl');
+ assert.equal(chaseCrouchHint(translate,{touch:true,key:'C'}),'hotel.chaseCrouchTouch:C');
+});

@@ -27,5 +27,6 @@ export function createHotelTouchUi({hud,app,hooks,player,t}){
    }
   }
  }
- return {enter(){document.body.classList.add('night-hotel-active');},leave(){document.body.classList.remove('night-hotel-active');},update};
+ function guide(id){for(const [name,button] of buttons){const on=name===id;if(button.hasAttribute('data-guide')!==on)button.toggleAttribute('data-guide',on);}}
+ return {enter(){document.body.classList.add('night-hotel-active');},leave(){guide(null);document.body.classList.remove('night-hotel-active');},update,guide};
 }

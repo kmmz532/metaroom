@@ -222,3 +222,6 @@ body.touch-ui.night-hotel-active #joystick-knob{background:#bfa579;box-shadow:in
  .night-hotel-touch-button[data-command='jump']{grid-area:2/2;}
  body.touch-ui.night-hotel-active #action-buttons{bottom:calc(var(--hotel-control-bottom) + 126px);}
 }
+
+/* A static high-contrast cue, including when reduced motion is enabled. */
+.night-hotel-touch-button[data-guide]{outline:3px solid #f5deb1;outline-offset:3px;box-shadow:0 0 0 5px #241b10;}

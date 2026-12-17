@@ -5,6 +5,8 @@
   "hotel.chooseDoor": "Choose door {number}.",
   "hotel.wrongDoor": "Wrong door. Check the room number.",
   "hotel.chaseCrouch": "Crouch to get under the low barrier!",
+  "hotel.chaseCrouchKey": "Hold {key} while moving to pass under the barrier!",
+  "hotel.chaseCrouchTouch": "Tap Crouch and move under the barrier!",
   "hotel.retry": "Try again",
   "hotel.exit": "Leave hotel",
   "hotel.hide": "Hide",

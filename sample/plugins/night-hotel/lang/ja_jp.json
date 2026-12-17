@@ -5,6 +5,8 @@
   "hotel.chooseDoor": "{number}番の扉を選べ。",
   "hotel.wrongDoor": "違う扉だ。部屋番号を確かめよう。",
   "hotel.chaseCrouch": "しゃがんで、低い障害物をくぐれ！",
+  "hotel.chaseCrouchKey": "{key}キーを押しながら進み、障害物をくぐれ！",
+  "hotel.chaseCrouchTouch": "しゃがむボタンを押して、障害物をくぐれ！",
   "hotel.retry": "再挑戦",
   "hotel.exit": "ホテルを出る",
   "hotel.hide": "隠れる",
