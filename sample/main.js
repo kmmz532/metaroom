@@ -10,6 +10,8 @@ import { loadPref, savePref } from 'metaroom/prefs.js';
 import { bindFileDrop, bindFileInputs } from 'metaroom/ui/file-drop.js';
 import chat, { lang as chatLang } from 'metaroom/plugins/chat';
 import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
+import emoteCustomize, { lang as emoteCustomizeLang } from 'metaroom/plugins/emote-customize';
+import expressionCustomize, { lang as expressionCustomizeLang } from 'metaroom/plugins/expression-customize';
 import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
 import { AvatarController } from 'metaroom/avatar/avatar-controller.js';
 import { registerPwa } from 'metaroom/pwa/register.js';
@@ -25,7 +27,16 @@ const app = createMetaroom({
   title: 'metaroom sample',
   assets,
   shaders,
-  lang: [{ ja_jp, en_us }, lampLang, chatLang, emoteLang, multiplayerLang, worldLinkLang],
+  lang: [
+    { ja_jp, en_us },
+    lampLang,
+    chatLang,
+    emoteLang,
+    emoteCustomizeLang,
+    expressionCustomizeLang,
+    multiplayerLang,
+    worldLinkLang
+  ],
   background: 0x1f2937,
   keys: { load: () => loadPref('sample:keys', {}), save: (value) => savePref('sample:keys', value) }
 });
@@ -178,6 +189,9 @@ const me = createPlayer(app, {
 });
 const { avatar, movement, sitState, gait, emote } = me;
 const player = me.group;
+// エモートと表情のカスタマイズ（メニューの「エモート」「表情」に項目を加える）
+host.use(emoteCustomize({ player: me }));
+host.use(expressionCustomize({ player: me }));
 // ポータルはプレイヤーを動かすため、createPlayer の後で使う
 host.use(
   portal({

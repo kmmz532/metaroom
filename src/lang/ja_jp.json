@@ -156,5 +156,11 @@
   "metaroom.player.touch.prone": "横になる",
   "metaroom.player.touch.rise": "起きる",
   "metaroom.player.viewButton": "視点：{mode}",
-  "metaroom.player.rightClick": "右クリック"
+  "metaroom.player.rightClick": "右クリック",
+  "metaroom.presets.title": "プリセット",
+  "metaroom.presets.new": "新規",
+  "metaroom.presets.name": "名前",
+  "metaroom.presets.save": "登録",
+  "metaroom.presets.saved": "「{name}」を登録しました",
+  "metaroom.presets.remove": "削除"
 }

@@ -37,7 +37,9 @@ export function cleanEmoteParams(p) {
     low: Number.isFinite(p.low) ? clamp(p.low, 0, 1) : undefined,
     target: vector(p.target, 3, 12),
     position: vector(p.position, 3, POSITION_LIMIT),
-    facing: vector(p.facing, 2, Math.PI)
+    facing: vector(p.facing, 2, Math.PI),
+    // 自作のエモートの動き（emote-customize プラグイン）。内容は再生する側が確かめる
+    motion: typeof p.motion === 'string' && /^[\w.-]{1,640}$/.test(p.motion) ? p.motion : undefined
   };
 }
 

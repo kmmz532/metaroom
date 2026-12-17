@@ -186,6 +186,9 @@ createMetaroom({ container, world, plugins: [objectMove({ objects }), monitor({ 
 | `face-tracking` | Webカメラによる顔と手の追跡 |
 | `chat` | チャットと吹き出し |
 | `emotes` | エモート（手を振るなど） |
+| `avatar-customize` | 標準アバターの色・着せ替え・部位の表示の変更 |
+| `expression-customize` | 表情の調節 |
+| `emote-customize` | エモートの作成とプリセットの登録 |
 | `portal` | エリアの管理と、出入口を通って別のエリアへ移る動き（ドアの開け閉めは利用する側が行う） |
 
 プラグインは metaroom リポジトリの `src/plugins/` に置き、`metaroom/plugins/<名前>` で読み込めるようにする。ほかのプラグインに依存せず単独で使えるものは、利用が増えた時点で別パッケージ（`@metaroom/plugin-<名前>`）に分ける。

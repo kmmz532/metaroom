@@ -1,0 +1,128 @@
+/* アバターを見ながら操作する画面（side-dialog.js）。背景を暗くせず、画面の端に置く */
+.game-dialog[data-kind="side-dialog"] {
+  box-sizing: border-box;
+  width: min(330px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  margin: auto 12px auto auto;
+  padding: 14px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.game-dialog[data-kind="side-dialog"]::backdrop {
+  background: none;
+  touch-action: none;
+}
+.game-dialog[data-kind="side-dialog"] h2 {
+  font-size: 16px;
+}
+.game-dialog[data-kind="side-dialog"] .game-dialog-content {
+  margin: 10px 0;
+}
+.side-dialog {
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+}
+.side-dialog button {
+  cursor: pointer;
+}
+.side-dialog-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.side-dialog-tabs button {
+  min-height: 32px;
+  border-radius: 7px;
+  font-weight: 700;
+}
+.side-dialog-tabs button[aria-pressed="true"] {
+  background: #2563eb;
+}
+.side-dialog-panel {
+  display: grid;
+  gap: 12px;
+}
+.side-dialog-panel[hidden] {
+  display: none;
+}
+.side-dialog-row {
+  display: grid;
+  gap: 6px;
+}
+.side-dialog-row > span {
+  color: #94a3b8;
+  font-size: 12px;
+}
+.side-dialog-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.side-dialog-choices button {
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.side-dialog-choices button[aria-pressed="true"] {
+  border-color: #60a5fa;
+  background: rgba(37, 99, 235, 0.5);
+}
+.side-dialog-slider {
+  display: grid;
+  grid-template-columns: 6.5em 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+.side-dialog-slider input {
+  width: 100%;
+  min-width: 0;
+}
+.side-dialog-slider:has(output) {
+  grid-template-columns: 6.5em 1fr 5em;
+}
+.side-dialog-slider output {
+  color: #94a3b8;
+  font-size: 12px;
+  text-align: right;
+}
+.side-dialog-slider[hidden] {
+  display: none;
+}
+.side-dialog button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.side-dialog-presets {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 6px;
+}
+.side-dialog-presets input {
+  min-width: 0;
+}
+.side-dialog-presets .btn {
+  padding: 4px 12px;
+  font-size: 12px;
+}
+/* 縦長の画面では下に置き、上にアバターを表示する */
+@media (max-aspect-ratio: 1 / 1) {
+  .game-dialog[data-kind="side-dialog"] {
+    width: calc(100% - 16px);
+    max-width: none;
+    max-height: 52%;
+    margin: auto 8px 8px;
+  }
+}
+/* 「すべて戻す」は、下の「閉じる」と同じ行の左に置く */
+.side-dialog > .btn {
+  justify-self: start;
+  align-self: start;
+  margin: 12px 0 -54px;
+}

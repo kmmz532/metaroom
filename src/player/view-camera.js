@@ -77,6 +77,27 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
       updateFov();
     }
   }
+  // 2人称で、画面の端を覆う画面（右 right px、下 bottom px）を避けて全身を写す。null で元に戻す
+  let cover = null;
+  function setBodyFrame(next) {
+    cover = next;
+    if (cover) return;
+    camera.clearViewOffset();
+    updateFov();
+  }
+  // 腕を上や横へ伸ばしても収まるよう、身長より広い範囲を写す。壁際でカメラを離せないときは視野角を広げる
+  function fitBody(x, baseY, z, height) {
+    const { right = 0, bottom = 0 } = cover;
+    const { innerWidth: w, innerHeight: h } = window;
+    const centerY = baseY + height * 0.56;
+    const reach = (height * 0.68) / Math.max(0.3, camera.position.distanceTo(tmpFocus.set(x, centerY, z)));
+    const scale = Math.max(h / Math.max(1, h - bottom), h / Math.max(1, w - right));
+    camera.fov = Math.min(110, THREE.MathUtils.radToDeg(2 * Math.atan(reach * scale)));
+    camera.zoom = 1;
+    camera.aspect = w / h;
+    camera.setViewOffset(w, h, right / 2, bottom / 2, w, h);
+    camera.lookAt(x, centerY, z);
+  }
   // 1人称で見ている向き
   const lookDirection = (target) =>
     target.set(
@@ -109,7 +130,8 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
       );
       clamp(tmpCam);
       camera.position.copy(tmpCam);
-      camera.lookAt(head.x, baseY + height * THREE.MathUtils.lerp(0.62, 0.9, near), head.z);
+      if (cover) fitBody(head.x, baseY, head.z, height);
+      else camera.lookAt(head.x, baseY + height * THREE.MathUtils.lerp(0.62, 0.9, near), head.z);
       return;
     }
     // 3人称：背後から追従（全身と部屋が見やすい高さに注視）
@@ -134,6 +156,7 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
     setYaw: (value) => (state.yaw = value),
     zoom,
     updateFov,
+    setBodyFrame,
     firstPersonFov: () => vfov[VIEW.FIRST],
     setFirstPersonFov,
     lookDirection,

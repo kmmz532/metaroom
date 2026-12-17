@@ -95,7 +95,7 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 
 | type | 登録するもの |
 |---|---|
-| `emote` | エモート（`{ label, icon, duration, aim(t), ... }`） |
+| `emote` | エモート（`{ label, icon, duration, aim(t), joints(t), ... }`） |
 | `asset` | 素材の URL。名前は「プラグインの ID/ファイル名」（`audio/click` など）。`assets/` に置いた素材より優先する |
 | `shader` | シェーダーの GLSL（`{ vertex?, fragment? }`）。名前は素材と同じ「プラグインの ID/ファイル名」。`.vsh`・`.fsh` のファイルより優先する |
 | `avatar-action` | エモートの一覧に出さない動作（`(params) => 定義`）。マルチプレイで共有し、相手の画面では登録した関数から定義を求める |
@@ -310,6 +310,21 @@ context.hooks.filter('object:material', (material, { def }) =>
 | `masks` | 材質の名前ごとの塗り分け `{ view, zones }`。`view` は PNG 画像の bufferView の番号、`zones` は含まれる部分の `id`。画素の R は部分の番号（1 から。0 は対象外）、G は混ざる部分の番号、B は混ざる割合 |
 | `choices` | 1つを選ぶ項目 `{ id, value, label, options }` の配列。`value` は標準の選択肢、`options` の要素は `{ id, label, nodes, morphs }` とし、選ばれた選択肢の `nodes` だけを表示して `morphs`（名前と重み）を適用する |
 | `toggles` | 外せる部位 `{ id, nodes, covers, label }` の配列。`covers` は、着けている間だけ隠すメッシュとする（省略可）。メニューの「パーツ表示」にも表示する |
+
+## expression-customize プラグイン
+
+`expression-customize` は、アクションメニューの「表情」に「カスタマイズ」と登録済みのプリセットを加える。「カスタマイズ」では、目・眉・口などの強さをスライダーで調節する画面を開き、調節した表情をプリセットとして登録できる。`player` に `createPlayer` の戻り値を渡す。最後の調節は `storageKey`（既定 `expression-custom`）へ、プリセットは末尾に `-presets` を付けた名前へ20件まで保存する。戻り値の API は `open()` とする。調節できる部分は、アバターが持つ表情（`@metaroom/avatar` の `EXPRESSION_PARTS`）から決まる。参加者の画面に反映するには、`localState` の `action.face` に `getLocalExpressionInput().face` を渡す。
+
+## emote-customize プラグイン
+
+`emote-customize` は、アクションメニューの「エモート」に「カスタマイズ」と登録済みのプリセットを加える。`player` に `createPlayer` の戻り値を渡す。プリセットは `storageKey`（既定 `emote-custom`）へ20件まで保存する。戻り値の API は `open()` とする。
+
+- 画面では、アバターの関節に重ねた点をドラッグするか、関節ごとのスライダーでポーズを作る。背景のドラッグで視点を回せる。
+- ポーズは6コマまで並べられる。1コマの時間と繰り返しの回数から全体の長さが決まり、最長は10秒とする。
+- 歩いている間と座っている間は、脚の動きを反映しない。伏せている間は、全体を反映しない。
+- 再生すると、動きを `params.motion`（文字列）として参加者へ送る。`localState` の `action` に `params` を含め、`isSharedEmote` と `resolveEmote` に `createPlayer` のものを渡す。
+
+エモートの定義に `joints(t)` を持たせると、ほかのプラグインのエモートも関節ごとの回転で指定できる。`{ 関節の名前: THREE.Quaternion }` を返す。関節の名前と回転の軸は `src/avatar/joint-pose.js` に記載する。
 
 ## gamepad・vr プラグイン
 

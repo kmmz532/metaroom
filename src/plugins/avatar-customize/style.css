@@ -1,89 +1,4 @@
-/* アバターのカスタマイズ。アバターが見えるよう、背景を暗くせず画面の端に置く */
-.game-dialog[data-kind="avatar-customize"] {
-  box-sizing: border-box;
-  width: min(330px, calc(100% - 24px));
-  max-height: calc(100% - 24px);
-  margin: auto 12px auto auto;
-  padding: 14px 16px;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.game-dialog[data-kind="avatar-customize"]::backdrop {
-  background: none;
-  touch-action: none;
-}
-.game-dialog[data-kind="avatar-customize"] h2 {
-  font-size: 16px;
-}
-.game-dialog[data-kind="avatar-customize"] .game-dialog-content {
-  margin: 10px 0;
-}
-.avatar-customize {
-  display: grid;
-  gap: 12px;
-  font-size: 13px;
-}
-.avatar-customize button {
-  cursor: pointer;
-}
-.avatar-customize-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08);
-}
-.avatar-customize-tabs button {
-  min-height: 32px;
-  border-radius: 7px;
-  font-weight: 700;
-}
-.avatar-customize-tabs button[aria-pressed="true"] {
-  background: #2563eb;
-}
-.avatar-customize-panel {
-  display: grid;
-  gap: 12px;
-}
-.avatar-customize-panel[hidden] {
-  display: none;
-}
-.avatar-customize-row {
-  display: grid;
-  gap: 6px;
-}
-.avatar-customize-row > span {
-  color: #94a3b8;
-  font-size: 12px;
-}
-.avatar-customize-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.avatar-customize-choices button {
-  min-height: 34px;
-  padding: 4px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
-}
-.avatar-customize-choices button[aria-pressed="true"] {
-  border-color: #60a5fa;
-  background: rgba(37, 99, 235, 0.5);
-}
-.avatar-customize-slider {
-  display: grid;
-  grid-template-columns: 6.5em 1fr;
-  align-items: center;
-  gap: 8px;
-  min-height: 26px;
-}
-.avatar-customize-slider input {
-  width: 100%;
-  min-width: 0;
-}
+/* アバターのカスタマイズ。画面の枠と共通の部品は ui/side-dialog.css */
 .avatar-customize-zones {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -180,22 +95,9 @@ dialog input.color-wheel-code {
   font-size: 12px;
   white-space: nowrap;
 }
-/* 縦長の画面では下に置き、上にアバターを表示する */
 @media (max-aspect-ratio: 1 / 1) {
-  .game-dialog[data-kind="avatar-customize"] {
-    width: calc(100% - 16px);
-    max-width: none;
-    max-height: 52%;
-    margin: auto 8px 8px;
-  }
   .avatar-customize-zones {
     grid-template-columns: repeat(3, 1fr);
     max-height: 102px;
   }
-}
-/* 「すべて戻す」は、下の「閉じる」と同じ行の左に置く */
-.avatar-customize > .btn {
-  justify-self: start;
-  align-self: start;
-  margin: 12px 0 -54px;
 }

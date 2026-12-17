@@ -4,6 +4,7 @@
 // 角度は歩行の関節角度の文献値を目安にしている
 // （股関節: 屈曲約30°・伸展約10°、膝: 遊脚期に最大約60°、腕振り: 約±15°）
 import * as THREE from 'three';
+import { applyHeadPose, applyJointPose, resetHands } from './joint-pose.js';
 
 export const DEG = Math.PI / 180;
 
@@ -121,13 +122,16 @@ export function createEmoteState() {
 export function startEmote(state, id, def, params = null) {
   Object.assign(state, { id, def, params, t: 0, blend: 0 });
 }
+export function stopEmote(state) {
+  Object.assign(state, { id: null, def: null, t: 0, blend: 0, params: null });
+}
 // 時間を進める。始めと終わりは blendTime（既定 0.25秒）かけて通常の動きと混ぜる
 export function advanceEmote(state, dt) {
   if (!state.id) return;
   state.t += dt;
   const { duration, blendTime = 0.25 } = state.def;
   state.blend = Math.min(1, state.t / blendTime, (duration - state.t) / blendTime);
-  if (state.t >= duration) Object.assign(state, { id: null, def: null, blend: 0 });
+  if (state.t >= duration) stopEmote(state);
 }
 // 右手の握り具合（0: 開く 〜 1: 握る）
 export function emoteGrip(emote) {
@@ -375,6 +379,7 @@ function applyTrackedHandPose(rig, dt, proneAmt, context) {
 export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, context) {
   const { root, actor, emote = null, crouch = 0, deep = 0, prone = 0, tuck = 0, rig, carryPose = null } = context;
   if (!rig) return;
+  resetHands(rig);
   const u = (((phase / (Math.PI * 2)) % 1) + 1) % 1;
   const l = legAngles(u, runAmt, sprintAmt);
   const r = legAngles((u + 0.5) % 1, runAmt, sprintAmt);
@@ -456,7 +461,7 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   // 背骨は脚と回転の向きが逆で、正の回転で前へ曲がる
   if (rig.spine) setJoint(rig.spine, lean * spineShare);
   if (rig.chest) setJoint(rig.chest, lean * 0.35);
-  if (rig.torsoPivot) rig.torsoPivot.rotation.x = lean;
+  if (rig.torsoPivot) rig.torsoPivot.rotation.set(lean, 0, 0);
   const standingTilt = rig.spine ? runLean * 0.2 : runLean * 0.8;
   const tilt = proneMix(standingTilt, 88);
   root.rotation.x = tilt;
@@ -465,6 +470,8 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   root.position.y =
     THREE.MathUtils.lerp(hipY * Math.cos(standingTilt) + standingY, proneHipY, proneAmt) - hipY * Math.cos(tilt);
   root.position.z = hipY * (Math.sin(standingTilt) * (1 - proneAmt) - Math.sin(tilt));
+  // 関節ごとの回転で指定したエモート。歩いているときと座っているときは、脚を動かさない
+  if (!proneAmt) root.position.y -= hipY * applyJointPose(rig, root, emote, (1 - walkAmt) * (1 - sitAmt));
   // エモートの腕は、上体の傾きなどを反映したあとの姿勢から向きを合わせる
   if ((!proneAmt || emote?.def?.allowProne) && !context.firstPersonSwing)
     applyEmoteAim(rig, emote, actor, !context.local, context.shownHands);
@@ -549,6 +556,7 @@ export function updateAvatarHeadLook(state, target, dt, context) {
   state.yaw = THREE.MathUtils.damp(state.yaw, target.yaw, 8, dt);
   state.pitch = THREE.MathUtils.damp(state.pitch, target.pitch, 8, dt);
   applyAvatarHeadLook(context.rig, context.actor, context.root, state.yaw, state.pitch, context.prone);
+  if (!context.prone && context.rig) applyHeadPose(context.rig, context.root, context.emote);
 }
 
 // ---- 伏せたときの接地 ----

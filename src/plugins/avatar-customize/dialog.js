@@ -2,7 +2,7 @@
 // 背景のドラッグで視点を回せる。変更はその場で反映・保存する
 import { createColorWheel } from './color-wheel.js';
 import { createElement as el } from '../../util.js';
-import { openBesideAvatar } from './side-dialog.js';
+import { openBesideAvatar } from '../../ui/side-dialog.js';
 
 export function openCustomizeDialog({ dialog, t, avatar, view, rotate }) {
   const customization = avatar.customization;
@@ -10,9 +10,9 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate }) {
   const { definition } = customization;
   const text = (key) => t(`avatarCustomize.${key}`);
   const label = (type, item) => item.label ?? text(`${type}.${item.id}`);
-  const body = el('div', 'avatar-customize');
-  const outfit = el('div', 'avatar-customize-panel');
-  const colors = el('div', 'avatar-customize-panel');
+  const body = el('div', 'side-dialog');
+  const outfit = el('div', 'side-dialog-panel');
+  const colors = el('div', 'side-dialog-panel');
   const refreshers = [];
   const refresh = () => {
     for (const update of refreshers) update();
@@ -35,8 +35,8 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate }) {
     group.append(button);
   }
   function addRow(heading) {
-    const row = el('div', 'avatar-customize-row');
-    const group = el('div', 'avatar-customize-choices');
+    const row = el('div', 'side-dialog-row');
+    const group = el('div', 'side-dialog-choices');
     group.setAttribute('role', 'group');
     group.setAttribute('aria-label', heading);
     row.append(el('span', '', { textContent: heading }), group);
@@ -123,7 +123,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate }) {
   colors.append(zones, wheel.element);
 
   // ---- 「服装」と「色」の切り替え ----
-  const tabs = el('div', 'avatar-customize-tabs');
+  const tabs = el('div', 'side-dialog-tabs');
   let shown = colors;
   for (const [key, panel] of [
     ['tab.colors', colors],

@@ -156,5 +156,11 @@
   "metaroom.player.touch.prone": "Lie down",
   "metaroom.player.touch.rise": "Get up",
   "metaroom.player.viewButton": "View: {mode}",
-  "metaroom.player.rightClick": "Right click"
+  "metaroom.player.rightClick": "Right click",
+  "metaroom.presets.title": "Presets",
+  "metaroom.presets.new": "New",
+  "metaroom.presets.name": "Name",
+  "metaroom.presets.save": "Save",
+  "metaroom.presets.saved": "Saved \"{name}\"",
+  "metaroom.presets.remove": "Delete"
 }

@@ -1,0 +1,45 @@
+/* エモートのカスタマイズ。画面の枠と共通の部品は ui/side-dialog.css */
+.side-dialog-choices.emote-customize-joints {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+.side-dialog-choices.emote-customize-joints button {
+  min-height: 30px;
+  padding: 2px;
+  font-size: 11px;
+}
+/* アバターの関節に重ねる点。位置は handles.js が毎フレーム決める */
+.emote-handles {
+  position: absolute;
+}
+.emote-handles[hidden] {
+  display: none;
+}
+.emote-handles .emote-handle {
+  position: fixed;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: rgba(37, 99, 235, 0.6);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  touch-action: none;
+}
+.emote-handles .emote-handle:active {
+  cursor: grabbing;
+}
+.emote-handles .emote-handle.selected {
+  background: #f59e0b;
+}
+/* 指で押しやすいよう、見た目より広い範囲で受け付ける */
+.emote-handle::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
