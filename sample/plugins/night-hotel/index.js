@@ -851,7 +851,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       function wrongDoor(room,index=0){
         const decoy=(room.decoys??[room.decoy])[index];if(!decoy||pending||!inHotel())return;
-        const fail=()=>{decoy.rattle=.55;playAt('door-locked',decoy.target,.9);const hard=difficultyOf(snapshot)==='hard'&&!isChasePhase(snapshot.phase)&&!hasRoomBit(snapshot.broken,room.number);context.showToast(t(hard?'hotel.wrongDoorHard':'hotel.wrongDoor'));if(hard){
+        const fail=()=>{if(distance(actor.position,decoy.target)>1.45||!pickupReachable(room,actor.position,decoy.target,snapshot))return;decoy.rattle=.55;playAt('door-locked',decoy.target,.9);const hard=difficultyOf(snapshot)==='hard'&&!isChasePhase(snapshot.phase)&&!hasRoomBit(snapshot.broken,room.number);context.showToast(t(hard?'hotel.wrongDoorHard':'hotel.wrongDoor'));if(hard){
           const data={kind:'wrong-door',index,seed:snapshot.seed,attempt:snapshot.attempt,room:room.number};if(authority())hostAct(self(),data);else send('act',data);
         }};
         if(!gesture(doorHandleAt(decoy,actor.position),'reach',fail))fail();
