@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME } from '../sample/plugins/night-hotel/game.js';
+import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth } from '../sample/plugins/night-hotel/game.js';
 
 function advance(run) {
   const s = run.state;
@@ -12,7 +12,7 @@ function advance(run) {
   }
   if (s.phase !== 'safe') {
     run.act('host', 'hide');
-    run.act('guest', 'hide');
+    run.act('guest', 'hide', 1);
     run.tick(30);
     assert.equal(s.phase, 'safe');
     run.act('host', 'unhide');
@@ -72,7 +72,7 @@ test('party cap, invalid actions, disconnect and snapshot validation', () => {
   assert.equal(run.join('d'), true);
   assert.equal(validSnapshot(run.snapshot()), true);
   assert.equal(validSnapshot({ ...run.snapshot(), room: 100 }), false);
-  assert.ok(JSON.stringify({seq: 1000, s: {...run.snapshot(), party: Array.from({length: 4}, (_, i) => [String(i).repeat(64), false])}}).length <= 512);
+  assert.ok(JSON.stringify({seq: 1000, s: {...run.snapshot(), party: Array.from({length: 4}, (_, i) => [String(i).repeat(64), false])}}).length <= 640);
 });
 
 test('open doors and searched drawers persist across rooms', () => {
@@ -185,4 +185,31 @@ test('checkpoint storage persists unlocked locations and seed', async () => {
   assert.equal(saveCheckpoint(storage, 11, 123), true);
   assert.equal(saveCheckpoint(storage, 21, 456), true);
   assert.deepEqual(loadCheckpoints(storage), { 11: 123, 21: 456 });
+});
+
+test('independent closet occupancy and wide rooms', () => {
+  const run = createRun(42, 'host');
+  run.join('guest');
+  assert.equal(run.act('host', 'hide', 0), true);
+  assert.equal(run.act('guest', 'hide', 0), false);
+  assert.equal(run.state.party[0][1], closetCode(1, 0));
+  assert.equal(run.act('host', 'unhide'), true);
+  assert.equal(run.act('guest', 'hide', 0), true);
+  assert.equal(roomWidth(planRoom(42, 8).layout), 10.4);
+  assert.equal(roomPositions(42)[7].width, 10.4);
+  assert.equal(validSnapshot(run.snapshot()), true);
+});
+test('lockpick can be collected only once and spent at a locked door', () => {
+  const seed = Array.from({length:100}, (_,i)=>i).find(s => planRoom(s,11).loot === 'lockpick' && planRoom(s,12).keyDrawer >= 0);
+  const run = createRun(seed, 'host', 11);
+  assert.equal(run.act('host', 'lockpick'), true);
+  assert.equal(run.act('host', 'lockpick'), false);
+  assert.equal(lockpickCount(run.state), 1);
+  assert.equal(lockpickTaken(run.state, 11), true);
+  run.act('host','door'); run.tick(0.8);
+  if(run.state.phase !== 'safe') { run.act('host','hide'); run.tick(30); run.act('host','unhide'); }
+  assert.equal(run.act('host','pick-lock'),true);
+  assert.equal(lockpickCount(run.state),0);
+  assert.equal(run.state.key,true);
+  assert.equal(validSnapshot(run.snapshot()),true);
 });

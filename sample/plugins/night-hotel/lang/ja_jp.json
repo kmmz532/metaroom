@@ -47,5 +47,10 @@
   "hotel.saveHelp": "到達済みの中間地点から探索を再開できる。協力プレイではホストが選択する。",
   "hotel.saveLocked": "未到達",
   "hotel.resume": "ここから再開",
-  "hotel.saved": "中間地点を保存した。"
+  "hotel.saved": "中間地点を保存した。",
+  "hotel.layout.ballroom": "大広間",
+  "hotel.lockpick": "ロックピック",
+  "hotel.glowstick": "ケミカルライト",
+  "hotel.pickLock": "解錠する",
+  "hotel.occupied": "誰かが隠れている。"
 }
