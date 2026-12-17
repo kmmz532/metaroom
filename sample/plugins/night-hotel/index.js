@@ -882,7 +882,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const room = rooms[data.room - 1];
         if (data.kind === 'unhide' && run.state.party.find(([member]) => member === id)?.[1] !== data.index) return;
         const target = targetFor(room, data.kind, data.index);
-        const remote = remotes.find((p) => p.id === id);
+        const remote = simulationPeers().find((p) => p.id === id);
         const at = id === self() ? actor.position : remote?.action?.area === HOTEL_AREA ? remote.position : null;
         if (!target || !at || distance(at, target) > (id === self() ? 1.6 : 2.15)) return;
         if(['key','side-key','lockpick','lighter','wrong-door','circuit'].includes(data.kind)&&!pickupReachable(room,at,target,run.state))return;
@@ -892,7 +892,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           // The transformed collider follows the actual door orientation even
           // after a quarter turn. Eliminated spectators cannot hold doors open.
           const inThreshold = pos => contains(door.collider,pos,.34);
-          if ((!isEliminated(run.state,self())&&inThreshold(actor.position)) || remotes.some(p => p.action?.area === HOTEL_AREA && !isEliminated(run.state,p.id) && inThreshold(p.position))) return;
+          if ((!isEliminated(run.state,self())&&inThreshold(actor.position)) || simulationPeers().some(p => p.action?.area === HOTEL_AREA && !isEliminated(run.state,p.id) && inThreshold(p.position))) return;
         }
         if (!run.act(id, data.kind, data.index, data.room)) return false;
         publish();
@@ -958,6 +958,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       // The AI companion is a party member whose body is listed like a remote player.
       const companion = context.plugin('ai-companion', { optional: true });
+      function simulationPeers(){
+        const body=companion?.actor();
+        return [...mp.remoteStates(),...(body?[body]:[])];
+      }
       hooks.on('multiplayer:remotes', (list) => {
         const body = companion?.actor();
         remotes = body ? [...list, body] : list;
@@ -1008,7 +1012,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
         if (typeof id !== 'string' || id.length > 64 || !mp.members().includes(id)) return;
         if (kind === 'join') {
-          const remote = remotes.find((p) => p.id === id);
+          const remote = simulationPeers().find((p) => p.id === id);
           if (run && remote && remote.action?.area === 'room' && distance(remote.position, entrance) < 2.3 && run.join(id)) publish();
           else send('notice', { to: id });
         } else if (kind === 'leave' && run) {
@@ -1246,8 +1250,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (run && !authority()) { run = null; requested = false; returnLobby(); }
         if (run && authority()) {
           if(interrupted)motionSamples.clear();
-          const body=companion?.actor();
-          const simulationRemotes=[...mp.remoteStates(),...(body?[body]:[])];
+          const simulationRemotes=simulationPeers();
           let changed = false;
           if(!context.app.modal.isOpen()||mp.isConnected())for(const event of run.updateClosetPressure(dt)){
             if(event.id===self())closetNotice(event.forced);

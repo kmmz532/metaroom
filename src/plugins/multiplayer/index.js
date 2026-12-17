@@ -36,7 +36,9 @@ export default function multiplayer(options = {}) {
         independentNetwork: true,
         host: { hooks: context.hooks, shared: context.shared }
       });
-      context.hooks.on('simulation:tick', updateNetwork);
+      context.hooks.on('simulation:tick', dt => {
+        try { updateNetwork(dt); } catch (error) { console.warn('Multiplayer network update failed', error); }
+      });
       context.onDispose(api.dispose);
       connectPlayer(context, player, { update, isSeatOccupied: api.isSeatOccupied });
       return api;
