@@ -508,3 +508,18 @@ test('bundled visual assets have provenance and valid file signatures',async()=>
  const rows=['models','textures-icons','interiors'].flatMap(name=>JSON.parse(readFileSync(root+'art/'+name+'.json','utf8')));
  for(const row of rows){const bytes=readFileSync(root+row.to);assert.match(row.sha,/^[0-9a-f]{40}$/);assert.ok(['CC0','CC-BY-3.0'].includes(row.license));if(row.to.endsWith('.glb'))assert.equal(bytes.toString('ascii',0,4),'glTF');if(row.to.endsWith('.png'))assert.equal(bytes.toString('ascii',1,4),'PNG');if(row.to.endsWith('.svg'))assert.match(bytes.toString(),/<svg/);if(row.to.endsWith('.jpg'))assert.equal(bytes.readUInt16BE(0),0xffd8);}
 });
+
+test('rare branches connect to the adjacent entrance and retain deterministic layout',()=>{
+ let normal=0,total=0;
+ for(let seed=0;seed<100;seed++){
+  const positions=roomPositions(seed);assert.deepEqual(positions,roomPositions(seed));
+  for(let i=0;i<positions.length;i++){
+   const r=positions[i];if(i+1<positions.length)assert.equal(r.exitX,positions[i+1].entryX);
+   assert.ok(Math.abs(r.exitX)+.74<r.width/2);
+   if(r.decoyX!==null){assert.equal(r.decoyX,-r.exitX);assert.ok(Math.abs(r.exitX-r.decoyX)>1.48);}
+   if(i+1<30||i+1>34){total++;if(r.decoyX!==null)normal++;}
+  }
+  assert.notEqual(positions[31].decoyX,null);assert.equal(positions.slice(29,34).filter(r=>r.decoyX!==null).length,1);
+ }
+ assert.ok(normal>0&&normal/total<.08);
+});

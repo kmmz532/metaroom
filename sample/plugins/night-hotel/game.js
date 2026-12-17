@@ -392,15 +392,25 @@ export function walkableRooms(s) {
   return { first: Math.max(s.start, firstRoom(s.room)), last: Math.min(ROOM_COUNT, s.room) };
 }
 
+// Independent seed roll; does not change existing room, loot or threat rolls.
+export function branchDoors(seed,number,layout){
+ if(number!==32&&(number<4||number>=ROOM_COUNT||isChaseRoom(number)||CHECKPOINTS.includes(number)||!['bedroom','gallery','library','maze'].includes(layout)))return {exit:0,decoy:null};
+ const roll=random(seed^Math.imul(number,0x517cc1b7));
+ if(number!==32&&roll()>=.08)return {exit:0,decoy:null};
+ const exit=roll()<.5?-1.55:1.55;
+ return {exit,decoy:-exit};
+}
 // Rooms share a threshold; there is one actual door, on the preceding room.
 export function roomPositions(seed) {
-  let rear = 4.5;
+  let rear = 4.5, entryX=0;
   return Array.from({ length: ROOM_COUNT }, (_, index) => {
     const plan = planRoom(seed, index + 1);
     const depth = roomDepth(plan.layout);
     const centre = rear - depth / 2;
     rear -= depth;
-    return { centre, depth, width: roomWidth(plan.layout) };
+    const branch=branchDoors(seed,index+1,plan.layout);
+    const position={centre,depth,width:roomWidth(plan.layout),entryX,exitX:branch.exit,decoyX:branch.decoy};
+    entryX=branch.exit;return position;
   });
 }
 

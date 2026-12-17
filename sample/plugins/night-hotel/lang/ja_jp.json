@@ -2,6 +2,8 @@
   "hotel.name": "ナイトホテル",
   "hotel.open": "扉を開ける",
   "hotel.unlock": "鍵で開ける",
+  "hotel.chooseDoor": "{number}番の扉を選べ。",
+  "hotel.wrongDoor": "違う扉だ。部屋番号を確かめよう。",
   "hotel.retry": "再挑戦",
   "hotel.exit": "ホテルを出る",
   "hotel.hide": "隠れる",

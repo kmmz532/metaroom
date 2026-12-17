@@ -308,8 +308,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             }
             if (room.bedCollider) boxes.push(room.bedCollider);
             for (const side of ['front', 'rear']) {
-              boxes.push(threshold(room, [room.bounds.minX, 39.42], side));
-              boxes.push(threshold(room, [40.58, room.bounds.maxX], side));
+              const opening=side==='front'?room.exit.x:room.entrance.x;
+              boxes.push(threshold(room, [room.bounds.minX, opening-.58], side));
+              boxes.push(threshold(room, [opening+.58, room.bounds.maxX], side));
             }
           }
           collisionKey = key;
@@ -611,6 +612,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       function localPickup(node,run){
         if(!gesture(node,'pickup',run))run();
       }
+      function wrongDoor(room){
+        const decoy=room.decoy;if(!decoy||pending||!inHotel())return;
+        const fail=()=>{decoy.rattle=.55;playAt('door-close',decoy.target,.8);context.showToast(t('hotel.wrongDoor'));};
+        if(!gesture(doorHandleAt(decoy,actor.position),'reach',fail))fail();
+      }
       function act(kind, index) {
         if (!snapshot || !inHotel() || pending || hideMotion) return;
         if (['hide', 'hide-bed'].includes(kind) && (actor.position.y !== 0 || player.sitState.active)) return;
@@ -711,12 +717,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             });
           }, 1.45);
           if (s.phase === 'complete') return number === ROOM_COUNT ? exitDoor(room.exit, room.door) : null;
+          if(s.phase==='chase')return room.decoy&&number===s.room?action(room.decoy.target,'open',room.decoy.label,()=>wrongDoor(room),1.25):null;
           if (s.phase === 'opening' || isChasePhase(s.phase)) return null;
           if (localHidden && localCloset) return action(localCloset.position, 'unhide', t('hotel.closet'), () => act('unhide', closetCode(room.number, localCloset.index)));
           const actions = room.closets.map(closet => {
             const occupied = s.party.some(([, hidden]) => hidden === closetCode(number, closet.index));
             return action(closet.target, occupied ? 'check' : 'hide', t('hotel.closet'), () => occupied ? context.showToast(t('hotel.occupied')) : act('hide', closet.index));
           });
+          if(room.decoy&&number===s.room)actions.push(action(room.decoy.target,'open',room.decoy.label,()=>wrongDoor(room),1.25));
           for (const desk of room.desks) {
             const covered = underDesk(desk.bounds, actor.position, player.avatar.height, sittingOnFloor(), player.movement.state.proneBlend, actor.rotation.y);
             if (covered && sittingOnFloor() > 0.9) return action(actor.position, 'unhide', t('hotel.desk'), () => {
@@ -1040,6 +1048,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if(candidate.chest)candidate.chest.lid.rotation.x=THREE.MathUtils.damp(candidate.chest.lid.rotation.x,chestOpen(s,n)?-1.8:0,8,dt);
           candidate.loot.visible = lootAccessible(s,candidate.plan,n) && (['lockpick','lighter'].includes(candidate.plan.loot) ? !lockpickTaken(s,n) : !glowCollected.has(n));
           candidate.creature.visible = false;
+          if(candidate.decoy){candidate.decoy.rattle=Math.max(0,candidate.decoy.rattle-dt);candidate.decoy.pivot.rotation.y=Math.sin(candidate.decoy.rattle*42)*candidate.decoy.rattle*.045;}
           candidate.door.pivot.rotation.y = THREE.MathUtils.damp(candidate.door.pivot.rotation.y,
             travel?.door === candidate.door || doorIsOpen(s, n) || (n === s.room && s.phase === 'opening') ? Math.PI / 2 : 0, 8, dt);
         }
@@ -1112,6 +1121,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (searchId !== searchRoom) { searchRoom = searchId; searchClock = 0; }
         if (!s.key && room.plan.keyPlace && number === s.room && !context.app.modal.isOpen() && !localHidden && !bedCovered && !['failed','complete','opening'].includes(s.phase)) searchClock += dt;
         let text = t(`hotel.${message}`);
+        if((message==='chaseRun'||message==='next')&&room.decoy)text=t('hotel.chooseDoor',{number:doorNumber(number)});
         if(message==='finaleObjective')text+=' '+finaleCount(s)+' / '+FINALE_CIRCUITS;
         if(rooms[s.room-1]?.plan.threat==='hush'&&['presence','warning','passing'].includes(message))text=t(message==='presence'?'hotel.hushPresence':message==='warning'?'hotel.hushWarning':'hotel.hushPassing');
         if (message === 'findKey' && searchClock >= 60) {

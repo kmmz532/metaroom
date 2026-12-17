@@ -6,7 +6,7 @@ import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
 import { chaseLayout,chaseLanes } from './chase-layout.js';
 import { lockpickModel, lighterModel } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
-import { DOOR_OPENING } from '../../doorway.js';
+import { DOOR_OPENING, wallSpans } from '../../doorway.js';
 
 const HEIGHT = 2.8;
 const brass = 0xb99350;
@@ -302,8 +302,9 @@ export function buildPendant(parent,palette,bulb){
  return parent;
 }
 
-export function createHotelRoom(scene, palette, number, plan, { centre: z, depth: DEPTH, width: WIDTH }) {
+export function createHotelRoom(scene, palette, number, plan, { centre: z, depth: DEPTH, width: WIDTH, entryX=0, exitX=0, decoyX=null }) {
   const x = 40;
+  const localEntry=entryX*plan.mirror,localExit=exitX*plan.mirror;
   const serviceWalls=['storage','chase','finale'].includes(plan.layout);
   const wall=(serviceWalls?palette.serviceWall:['bedroom','library','reception'].includes(plan.layout)?palette.stripeWall:palette.wall).clone();
   if(!serviceWalls)wall.color.setHex([0xe3d7bf,0xb5c5af,0xd3a7a0][plan.tint]);
@@ -342,24 +343,35 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     sideWalls.set(side,sideWall);
     buildWall(sideWall,palette,wall,{x:wallX,z:0,length:DEPTH,axis:'z',faces:[-side],service:serviceWalls});
     const backZ = boundaryWallZ(DEPTH,side);
-    const sideWidth = (WIDTH - DOOR_OPENING.width) / 2;
-    for (const s of [-1, 1]) {
-      const cx = s * (DOOR_OPENING.width / 2 + sideWidth / 2);
+    const openingX=side===1?localEntry:localExit;
+    for(const [left,right] of wallSpans(-WIDTH/2,WIDTH/2,openingX,DOOR_OPENING.width)){
+      const cx=(left+right)/2,sideWidth=right-left;
       const full=wallSection(cx,backZ,sideWidth,.20);
       buildWall(full,palette,wall,{x:cx,z:backZ,length:sideWidth,faces:[-side],service:serviceWalls});
     }
     const lintel=new THREE.Group();group.add(lintel);
-    buildDoorLintel(lintel,palette,wall,{x:0,z:backZ,length:DOOR_OPENING.width,openingHeight:DOOR_OPENING.height,thickness:WALL_THICKNESS,faces:[-side],service:serviceWalls});
-    cutPart(lintel,0,backZ,DOOR_OPENING.width,.14,HEIGHT,false);
+    buildDoorLintel(lintel,palette,wall,{x:openingX,z:backZ,length:DOOR_OPENING.width,openingHeight:DOOR_OPENING.height,thickness:WALL_THICKNESS,faces:[-side],service:serviceWalls});
+    cutPart(lintel,openingX,backZ,DOOR_OPENING.width,.14,HEIGHT,false);
     cutaways.at(-1).bounds.min.y=DOOR_OPENING.height;
   }
   // Adjacent rooms share one threshold and the previous room owns the door.
-  const rear = createDoor(group, palette, { z: DEPTH / 2 - 0.03, label: number === 1 ? 'EXIT' : doorNumber(number - 1), mirror: plan.mirror });
+  const rear = createDoor(group, palette, { x:localEntry,z: DEPTH / 2 - 0.03, label: number === 1 ? 'EXIT' : doorNumber(number - 1), mirror: plan.mirror });
   rear.frame.rotation.y = Math.PI;
   rear.frame.visible = number === 1;
-  const door = createDoor(group, palette, { z: -DEPTH / 2 + 0.03, label: doorNumber(number), mirror: plan.mirror, service: ['storage','chase','finale'].includes(plan.layout) });
-  cutDoor(door,0,-DEPTH/2+.03,1.64,.42);
-  cutDoor(rear,0,DEPTH/2-.03,1.64,.42);
+  const door = createDoor(group, palette, { x:localExit,z: -DEPTH / 2 + 0.03, label: doorNumber(number), mirror: plan.mirror, service: ['storage','chase','finale'].includes(plan.layout) });
+  cutDoor(door,localExit,-DEPTH/2+.03,1.64,.42);
+  cutDoor(rear,localEntry,DEPTH/2-.03,1.64,.42);
+  let decoy=null;
+  if(decoyX!==null){
+    const dx=decoyX*plan.mirror,dz=-DEPTH/2+.36;
+    // The wrong door is locked and backed by solid wall.
+    decoy={...createDoor(group,palette,{x:dx,z:dz,label:doorNumber(number+1),mirror:plan.mirror,service:plan.layout==='chase'}),target:{x:x+decoyX,z:z+dz+.45},label:doorNumber(number+1),rattle:0};
+    cutDoor(decoy,dx,dz,1.64,.42);
+    if(plan.layout==='chase'){
+      const cue=new THREE.MeshBasicMaterial({color:0xd4b471});
+      box(group,cue,localExit,2.54,-DEPTH/2+.24,.54,.07,.035);
+    }
+  }
   const lights = [];
   const moving = [];
   const circuits = [];
@@ -894,10 +906,10 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   batchRoom(group);
   return {
     number, bulbMaterial, lightLevel: 6.8,
-    id: roomId(number), group, roof, cutaways, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, drawers, battery, loot, chest, powerPanel, circuits, plan, tableX, bedCollider,
-    spawn: { x, z: z + DEPTH / 2 - 1.2 },
-    exit: { x, z: z - DEPTH / 2 + 0.34 },
-    entrance: { x, z: z + DEPTH / 2 - 0.34 },
+    id: roomId(number), group, roof, cutaways, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, decoy, drawers, battery, loot, chest, powerPanel, circuits, plan, tableX, bedCollider,
+    spawn: { x:x+entryX, z: z + DEPTH / 2 - 1.2 },
+    exit: { x:x+exitX, z: z - DEPTH / 2 + 0.34 },
+    entrance: { x:x+entryX, z: z + DEPTH / 2 - 0.34 },
     bedTarget: { x: worldX(-0.95), z: z - 2.1 },
     bedPosition: { x: worldX(-2.1), z: z - 2.1 },
     terminalTarget: { x: worldX(-2.15), z: z - 1.15 },
