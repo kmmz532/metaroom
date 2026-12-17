@@ -210,3 +210,31 @@ body.touch-ui.night-hotel-active #joystick-knob{background:#bfa579;box-shadow:in
 
 /* A static high-contrast cue, including when reduced motion is enabled. */
 .night-hotel-touch-button[data-guide]{outline:3px solid #f5deb1;outline-offset:3px;box-shadow:0 0 0 5px #241b10;}
+
+/* Time-critical guidance belongs to the lower centre of the playfield.
+   Keep the common action prompt and thumb-control regions unobstructed. */
+.night-hotel-guide{
+ position:absolute;left:50%;bottom:max(24%,116px);transform:translateX(-50%);
+ width:max-content;max-width:min(560px,calc(100% - 32px));box-sizing:border-box;
+ text-align:center;pointer-events:none;
+}
+.night-hotel-guide p{
+ margin:0;padding:8px 15px;color:#fff5e3;background:#18130fee;
+ border-top:1px solid #b49a6d;border-bottom:1px solid #b49a6d;
+ font-size:clamp(15px,2.2vw,19px);font-weight:600;line-height:1.45;
+ overflow-wrap:anywhere;text-wrap:balance;
+}
+.night-hotel-guide[data-danger='true'] p{color:#ffe1cc;border-color:#dca07a;}
+body.touch-ui.night-hotel-active .night-hotel-guide{
+ bottom:max(26%,calc(var(--hotel-control-bottom) + 174px));
+ max-width:min(440px,calc(100% - var(--hotel-safe-left) - var(--hotel-safe-right)));
+}
+body.touch-ui.night-hotel-active .night-hotel-guide p{font-size:14px;padding:7px 12px;}
+@media(orientation:landscape) and (max-height:500px){
+ body.touch-ui.night-hotel-active .night-hotel-guide{
+  bottom:max(27%,calc(var(--hotel-safe-bottom) + 56px));
+  max-width:calc(100% - 2 * max(136px,18vw));
+ }
+}
+body.night-hotel-active.radial-open .night-hotel-guide,
+body.night-hotel-active:has(> dialog[open]) .night-hotel-guide{visibility:hidden;}

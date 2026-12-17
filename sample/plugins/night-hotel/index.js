@@ -123,7 +123,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let savedMark = '';
 
       const ui = createHotelHud(t);
-      const {hud,title,hint,items,retry,result:resultButton} = ui;
+      const {hud,title,items,retry,result:resultButton} = ui;
       document.body.append(hud);
       const touchUi=createHotelTouchUi({hud,app:context.app,hooks,player,t});
       const inHotel = () => localRoom !== null && portal.area() === 'night-hotel';
@@ -392,6 +392,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         sound.chase(false);
         motionSamples.clear();
         hud.hidden = true;
+        ui.instruction('');
         touchUi.leave();
       }
       function returnLobby() {
@@ -1169,8 +1170,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             text = searchClock >= 120 ? t(findingSideKey ? 'hotel.hint.sideKeyExact' : 'hotel.hint.sideExact', { side: t(slot % 2 ? 'hotel.hint.left' : 'hotel.hint.right'), row: Math.floor(slot / 2) + 1 }) : t(findingSideKey ? 'hotel.hint.sideKey' : 'hotel.hint.side');
           } else text = t(`hotel.hint.${room.keyHintPlace || room.plan.keyPlace}`);
         }
-        if (hint.textContent !== text) hint.textContent = text;
-        hint.parentElement.dataset.danger=String(['warning','passing','rebound','failed','chase'].includes(s.phase));
+        const urgent=needsCrouch||((message==='chaseRun'||message==='next')&&Boolean(room.decoy))||
+          ['chaseIntro','chaseRun','warning','passing','rebound','presence','failed','hidden','finaleObjective'].includes(message)||
+          message==='findKey'&&searchClock>=60;
+        ui.instruction(text,urgent,['warning','passing','rebound','failed','chase'].includes(s.phase));
         retry.hidden = s.phase !== 'failed';
         resultButton.hidden = !completedResult || s.phase !== 'complete';
         if(completedResult && s.phase==='complete'&&!resultShown&&!context.app.modal.isOpen()&&!travel) resultShown=openResult();

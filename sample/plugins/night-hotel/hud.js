@@ -4,7 +4,7 @@ const labels={F:'flashlight',P:'lockpick',L:'lighter'};
 const setText=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
 export function createHotelHud(t){
  const hud=document.createElement('section');hud.className='night-hotel-hud';hud.hidden=true;
- hud.innerHTML='<div class="night-hotel-vignette"></div><div class="night-hotel-panel"><strong><span data-room></span><small>/ '+doorNumber(ROOM_COUNT)+'</small></strong></div><div class="night-hotel-objective"><p aria-live="polite"></p></div><div class="night-hotel-inventory"></div><div class="night-hotel-status"><div data-shared><i class="night-hotel-icon icon-key" aria-hidden="true"></i><span></span></div><div data-effect><i class="night-hotel-icon icon-hourglass" aria-hidden="true"></i><span></span></div><div data-party></div><div class="night-hotel-controls"><button type="button" data-retry hidden></button><button type="button" data-result hidden></button></div></div>';
+ hud.innerHTML='<div class="night-hotel-vignette"></div><div class="night-hotel-panel"><strong><span data-room></span><small>/ '+doorNumber(ROOM_COUNT)+'</small></strong></div><div class="night-hotel-objective"><p aria-live="polite"></p></div><div class="night-hotel-guide" hidden><p aria-live="polite" aria-atomic="true"></p></div><div class="night-hotel-inventory"></div><div class="night-hotel-status"><div data-shared><i class="night-hotel-icon icon-key" aria-hidden="true"></i><span></span></div><div data-effect><i class="night-hotel-icon icon-hourglass" aria-hidden="true"></i><span></span></div><div data-party></div><div class="night-hotel-controls"><button type="button" data-retry hidden></button><button type="button" data-result hidden></button></div></div>';
  const inventory=hud.querySelector('.night-hotel-inventory');inventory.setAttribute('aria-label',t('hotel.inventory'));
  const images=createItemThumbnails();
  const items=Array.from({length:5},(_,index)=>{
@@ -43,5 +43,11 @@ export function createHotelHud(t){
   effect.hidden=glowTime<=0;setText(effect.querySelector('span'),glowTime>0?t('hotel.glowstick')+' · '+Math.ceil(glowTime)+'s':'');
   party.hidden=s.party.length<=1;setText(party,t('hotel.team')+' '+s.party.length);
  }
- return {hud,title:hud.querySelector('[data-room]'),hint:hud.querySelector('p'),items,retry,result,update};
+ const hint=hud.querySelector('.night-hotel-objective p'),guide=hud.querySelector('.night-hotel-guide');
+ function instruction(text,urgent=false,danger=false){
+  setText(hint,urgent?'':text);setText(guide.querySelector('p'),urgent?text:'');
+  guide.hidden=!urgent||!text;
+  guide.dataset.danger=String(danger);hint.parentElement.dataset.danger=String(danger);
+ }
+ return {hud,title:hud.querySelector('[data-room]'),items,retry,result,update,instruction};
 }

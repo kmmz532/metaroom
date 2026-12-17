@@ -28,3 +28,7 @@ Each boundary wall now occupies its own room's half of the shared threshold. Pre
 ## Floor coverings and sampling
 
 One rug per layout, with physical repeat (.92m × .72m) and a separate narrow border. The old corridor and ballroom branches added an additional carpet over the default one. Fourfold anisotropy is a modest initial request; actual support and rendering cost vary by device. No new external texture or runtime dependency. See [Three.js Texture](https://threejs.org/docs/pages/Texture.html). Visual quality and frame time must be checked on mobile and desktop.
+
+## Time-critical guidance
+
+The upper-left objective remains for routine exploration. Chase instructions, door selection, threat warnings and delayed search hints use a separate lower-centre live region. The message is not duplicated in both regions. Positioning avoids the standard interaction prompt and the touch control cluster, with a short landscape layout. Actual viewport and device checks remain pending.
