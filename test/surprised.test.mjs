@@ -12,7 +12,7 @@ test('surprise prefers usable individual morphs over a nominal preset',()=>{
  assert.equal(surpriseMode(new Set(),false),null);
  assert.equal(surpriseMode(new Set(['browSad']),false),'custom');
  const a=surpriseWeights(parts,0,true),b=surpriseWeights(parts,.13,true);
- assert.equal(a.eyeWide,1);assert.equal(a.browUp,.9);
+ assert.equal(a.eyeWide,1);assert.equal(a.browUp,1);
  assert.ok(a.mouthO>0&&a.mouthO+a.mouthFrown===1);
  assert.notEqual(a.mouthO,b.mouthO);
  assert.ok(surpriseWeights(new Set(['mouthOpen'])).mouthOpen>0);
@@ -29,7 +29,8 @@ test('surprised menu applies facial weights and gentle gaze even with reduced mo
   items[0].run();
   assert.equal(getActiveExpression(),'custom');
   assert.equal(getLocalExpressionInput().face.eyeWide,1);
-  assert.ok(getLocalExpressionInput().face.browSad>getLocalExpressionInput().face.browUp);
+  assert.equal(getLocalExpressionInput().face.browSad,1);
+  assert.equal(getLocalExpressionInput().face.browUp??0,0);
   const mouth=getLocalExpressionInput().face.mouthO;
   host.hooks.emit('player:update',.13);
   assert.notEqual(getLocalExpressionInput().face.mouthO,mouth);
@@ -39,10 +40,9 @@ test('surprised menu applies facial weights and gentle gaze even with reduced mo
  }finally{globalThis.matchMedia=original;collectExpressions(null,null);}
 });
 
-test('worried brows dominate surprise without overdriving the brow morphs',()=>{
+test('worried brows are not mixed with raised brows',()=>{
  const both=surpriseWeights(new Set(['browSad','browUp']));
- assert.ok(both.browSad>both.browUp);
- assert.ok(both.browSad+both.browUp<=1);
- assert.deepEqual(surpriseWeights(new Set(['browSad'])),{browSad:.9});
- assert.deepEqual(surpriseWeights(new Set(['browUp'])),{browUp:.9});
+ assert.deepEqual(both,{browSad:1});
+ assert.deepEqual(surpriseWeights(new Set(['browSad'])),{browSad:1});
+ assert.deepEqual(surpriseWeights(new Set(['browUp'])),{browUp:1});
 });
