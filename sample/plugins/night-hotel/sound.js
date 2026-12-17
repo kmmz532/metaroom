@@ -16,8 +16,7 @@ export function loopLevels({ phase, room, hidden = false, threat = null, swell =
   if (room === 1 && phase === 'safe') return { 'reception-groove': { gain: 0.5 } };
   if (phase === 'chase-intro') return { 'heart-fast': { gain: 0.6 } };
   if (phase === 'chase') {
-    const music = room > CHASE_START ? 'narrow-passage' : 'chase';
-    return { [music]: { gain: music === 'chase' ? 0.75 : 0.48 }, 'heart-fast': { gain: 0.35 } };
+    return { 'narrow-passage': { gain: 0.48 }, 'heart-fast': { gain: 0.35 } };
   }
   const tense = THREATENED.includes(phase);
   const levels = {};
@@ -68,7 +67,7 @@ export function createHotelSound(audio, random = Math.random) {
         swell -= dt;
         if (swell < -SWELL_SECONDS) swell = 25 + random() * 25;
       } else swell = Math.max(swell, 12);
-      if (situation.room >= CHASE_START - 1 && situation.room <= CHASE_END) for (const name of ['chase', 'narrow-passage']) prepare(`loop-${name}`);
+      if (situation.room >= CHASE_START - 1 && situation.room <= CHASE_END) prepare('loop-narrow-passage');
       const levels = loopLevels({ ...situation, swell: swell < 0 });
       for (const [name, level] of Object.entries(levels)) {
         if (!loops.has(name)) {

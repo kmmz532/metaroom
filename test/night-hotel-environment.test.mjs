@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {furnishRoom,footprint,overlaps,closetSlots,closetClearance,dresserPlacement} from '../sample/plugins/night-hotel/layout.js';
 import {planRoom,roomPositions} from '../sample/plugins/night-hotel/game.js';
-import {ambientAnchor,ambientLight} from '../sample/plugins/night-hotel/sound.js';
+import {ambientAnchor,ambientLight,loopLevels} from '../sample/plugins/night-hotel/sound.js';
 test('optional furnishing avoids reserved paths and mandatory furniture',()=>{
  let added=0;
  for(let seed=0;seed<20;seed++)for(const [i,p] of roomPositions(seed).entries()){
@@ -26,4 +26,11 @@ test('ambient anchors are connected ports and lighting remains positive',()=>{
  assert.equal(ambientAnchor([rooms[1]],rooms[1]),rooms[1].entrance);
  assert.ok(ambientLight('reception',1)>ambientLight('library',1));
  for(const layout of ['storage','maze','chase','turn','finale'])assert.ok(ambientLight(layout,0)>5);
+});
+
+test('chase music remains continuous from room 30 through 34',()=>{
+ const expected={'narrow-passage':{gain:.48},'heart-fast':{gain:.35}};
+ for(let room=30;room<=34;room++)assert.deepEqual(loopLevels({phase:'chase',room}),expected);
+ assert.deepEqual(loopLevels({phase:'chase-intro',room:30}),{'heart-fast':{gain:.6}});
+ assert.deepEqual(loopLevels({phase:'failed',room:32}),{});
 });
