@@ -19,9 +19,8 @@ import {
 } from '@metaroom/avatar/avatar-expression-state.js';
 import { createSharedExpressions, createSharedSprings } from '@metaroom/avatar/avatar-vrm-runtime.js';
 import { applyBodyPose, updateAvatarHeadLook, updateRemoteHandTargets } from './pose.js';
-import { AnxiousEyes, anxiousGaze } from './anxious-eyes.js';
+import { AnxiousEyes, gazeAngles, gazeStrength } from './anxious-eyes.js';
 import { createSharedGaze, gazeSampleTime } from './shared-gaze.js';
-import { MathUtils } from 'three';
 
 export class AvatarController {
   constructor({
@@ -46,7 +45,7 @@ export class AvatarController {
     this.eyes = new AnxiousEyes();
     this.look = local ? local.look : { yaw: 0, pitch: 0 };
     this.sharedExpressions = local ? null : createSharedExpressions(root);
-    this.sharedGaze = local ? null : createSharedGaze(root,this.sharedExpressions?.expressionManager);
+    this.sharedGaze = local ? null : createSharedGaze(root,this.sharedExpressions?.expressionManager,humanoid);
     this.gazeTime=0;
     this.springs = local ? null : createSharedSprings(root);
     this.springPosition = null;
@@ -123,18 +122,12 @@ export class AvatarController {
     this.humanoid?.update();
     if(!this.local){
       const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const strength=Math.min(1,Math.max(0,action.hotelGaze??action.hotelFear??0))*(reduced ? .20 : .48);
+      const strength=gazeStrength(action.hotelGaze??action.hotelFear??0,reduced);
       this.gazeTime=strength>0?(gazeSampleTime(action.hotelGazeTime,actionAge)??this.gazeTime+Math.max(0,Math.min(dt,.1))):0;
       if(this.sharedGaze){
-        const {yaw,pitch}=anxiousGaze(this.gazeTime,strength);
-        this.sharedGaze.applyYawPitch(MathUtils.radToDeg(yaw),MathUtils.radToDeg(pitch));
-        // Expression-based eye rigs can reach their extreme at only a few degrees.
-        const manager=this.sharedExpressions?.expressionManager;
-        for(const name of ['lookLeft','lookRight','lookUp','lookDown']){
-          const weight=manager?.getValue(name);
-          if(Number.isFinite(weight)&&weight>.45)manager.setValue(name,.45);
-        }
-      }else this.eyes.update(dt,this.root,this.humanoid,this.actor,strength,this.humanoid?.getRawBoneNode?.('head')??this.rig?.head?.bone,this.gazeTime);
+        const {yaw,pitch}=gazeAngles(this.gazeTime,strength);
+        this.sharedGaze.applyYawPitch(yaw,pitch);
+      }else this.eyes.update(dt,this.root,this.humanoid,this.actor,this.humanoid?0:strength,this.humanoid?.getRawBoneNode?.('head')??this.rig?.head?.bone,this.gazeTime);
     }
     this.sharedExpressions?.expressionManager.update();
     if (this.springs) {
