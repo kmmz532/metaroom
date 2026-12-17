@@ -1,3 +1,4 @@
+import { dresserPlacement } from './layout.js';
 import { BEND_Z, canonicalPoint, canonicalBounds } from './world-map.js';
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots } from './game.js';
@@ -458,8 +459,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
     powerPanel={handle,led,ledMat,target:{x:x+panelX*plan.mirror,z:z+DEPTH/2-.85}};
   }
   // A dresser, drawer pulls, a book and a small framed picture.
-  const tableX = (turn||bend) ? .02 :WIDTH / 2 - 0.65;
-  const tableZ = plan.layout === 'ballroom' ? 1.25 : plan.tableZ;
+  const {x:tableX,z:tableZ}=dresserPlacement(plan,DEPTH,WIDTH,bend);
   const dy = y => y * 0.76;
   let keyHintPlace = plan.keyPlace;
   box(group, palette.wood, tableX, dy(0.48), tableZ, 0.9, dy(0.89), 1.15);

@@ -27,3 +27,10 @@ export function corridorFixtures() {
 export function corridorFurniture(index,side,z) {
   return {x:side*(index===2?4.9:5.45),z:z-1.65};
 }
+
+// Keep dresser fronts accessible. A physical turn room has a side exit at
+// z=-1.35, so the dresser belongs against the rear half of the right wall.
+export function dresserPlacement(plan,depth,width,bend=0){
+ const turn=plan.layout==='turn';
+ return {x:turn&&!bend ? .02 : width/2-.65,z:turn?depth/2-2.1:plan.layout==='ballroom'?1.25:plan.tableZ};
+}
