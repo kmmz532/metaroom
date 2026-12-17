@@ -105,3 +105,31 @@ test('disposing item instances or rooms does not dispose cached key and pick res
  }
  const unique=lighterModel();let disposed=0;unique.children[0].geometry.addEventListener('dispose',()=>disposed++);disposeItem(unique);assert.equal(disposed,1);
 });
+
+test('door slab stays solid after batching, mirroring and disposal of another door',async()=>{
+ const {optimizeRoom}=await import('../sample/plugins/night-hotel/optimize.js');
+ const {disposeHotel}=await import('../sample/plugins/night-hotel/hotel.js');
+ const palette=Object.fromEntries(['wood','trim','gold','door','serviceDoor'].map(k=>[k,new THREE.MeshStandardMaterial()]));
+ for(const service of [false,true])for(const mirror of [-1,1]){
+  const group=new THREE.Group();group.scale.x=mirror;group.rotation.y=Math.PI/2;
+  const door=createDoor(group,palette,{label:'',service});
+  const other=new THREE.Group(),old=createDoor(other,palette,{label:'',service});
+  assert.notEqual(door.leaf.geometry,old.leaf.geometry);
+  let disposed=0;door.leaf.geometry.addEventListener('dispose',()=>disposed++);
+  disposeHotel([other],palette);assert.equal(disposed,0);
+  const creature=new THREE.Group();group.add(creature);
+  optimizeRoom({group,creature,door,sideDoors:[]});
+  assert.equal(door.leaf.parent,door.pivot);
+  assert.equal(door.leaf.material.transparent,false);assert.equal(door.leaf.material.depthWrite,true);
+  for(const angle of [0,.4,Math.PI/2]){
+   door.pivot.rotation.y=angle;group.updateMatrixWorld(true);
+   for(const x of [.1,.59,1.08])for(const y of [.25,.95,1.4,2.1])for(const face of [-1,1]){
+    const origin=door.pivot.localToWorld(new THREE.Vector3(x,y,face*.8));
+    const end=door.pivot.localToWorld(new THREE.Vector3(x,y,-face*.8));
+    const ray=new THREE.Raycaster(origin,end.clone().sub(origin).normalize(),0,origin.distanceTo(end));
+    assert.ok(ray.intersectObject(door.leaf,false).length>0,'solid door must block rays on either face');
+   }
+  }
+  disposeHotel([group],palette);assert.equal(disposed,1);
+ }
+});
