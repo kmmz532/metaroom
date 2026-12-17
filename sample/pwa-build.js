@@ -21,9 +21,12 @@ export function samplePwaWorker(source, publicDir) {
         const content=item?.type==='chunk'?item.code:item?.source??readFileSync(join(publicDir,name));
         return [name,createHash('sha256').update(content).digest('hex')];
       });
+      // Verify the app shell, executable code, styles and small visual assets
+      // against the exact build, not merely successful HTTP status codes.
+      const integrity=entries.filter(([name])=>/\.(?:html|js|css|png|jpg|jpeg|svg|webp)$/i.test(name));
       const worker=readFileSync(source,'utf8');
       const version=createHash('sha256').update(JSON.stringify([entries,createHash('sha256').update(worker).digest('hex')]));
-      this.emitFile({type:'asset',fileName:'sw.js',source:'const BUILD = '+JSON.stringify(version.digest('hex').slice(0,16))+';\nconst PRECACHE = '+JSON.stringify(names)+';\n'+worker});
+      this.emitFile({type:'asset',fileName:'sw.js',source:'const BUILD = '+JSON.stringify(version.digest('hex').slice(0,16))+';\nconst PRECACHE = '+JSON.stringify(names)+';\nconst INTEGRITY = '+JSON.stringify(integrity)+';\n'+worker});
     }
   };
 }
