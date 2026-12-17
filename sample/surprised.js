@@ -9,7 +9,7 @@ import { scaredBrows } from './scared-brows.js';
 export function surpriseWeights(parts, time=0, reduced=false) {
   const weights={};
   if(parts.has('eyeWide'))weights.eyeWide=1;
-  Object.assign(weights,scaredBrows({worry:.78,lift:.9,has:id=>parts.has(id)}));
+  Object.assign(weights,scaredBrows({lift:1,has:id=>parts.has(id)}));
   Object.assign(weights,scaredMouth({open:.72,time,tremble:reduced?.3:1,has:id=>parts.has(id)}));
   return weights;
 }
