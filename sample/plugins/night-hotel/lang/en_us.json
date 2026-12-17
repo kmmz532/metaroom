@@ -38,6 +38,7 @@
   "hotel.joining": "Requesting to join the host.",
   "hotel.joinUnavailable": "The host has not started the hotel, or joining is unavailable.",
   "hotel.connection": "Hotel connection lost.",
+  "hotel.syncWaiting": "Waiting for host synchronization…",
   "hotel.layout.reception": "Lounge",
   "hotel.layout.bedroom": "Bedroom",
   "hotel.layout.library": "Library",
