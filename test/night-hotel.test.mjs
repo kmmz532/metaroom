@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, isEliminated, livingMembers, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked, underDesk, chestOpen, CLOSET_PRESSURE, lootAccessible, roomUnpowered, powerRestored, threatDuration, stillness, threatExposes, circuitOn, finaleCount, finaleReady } from '../sample/plugins/night-hotel/game.js';
+import { createRun, isEliminated, livingMembers, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked, underDesk, chestOpen, CLOSET_PRESSURE, lootAccessible, roomUnpowered, powerRestored, threatDuration, stillness, threatExposes, circuitOn, finaleCount, finaleReady, objectiveReady } from '../sample/plugins/night-hotel/game.js';
 
 function advance(run) {
   const s = run.state;
@@ -25,6 +25,7 @@ function advance(run) {
     run.act('host', 'unhide');
     run.act('guest', 'unhide');
   }
+  if(plan.lever)assert.equal(run.act('host','circuit',0),true);
   if(s.room===ROOM_COUNT)for(let n=0;n<3;n++)assert.equal(run.act('host','circuit',n),true);
   assert.equal(run.act('host', 'door'), true);
   run.tick(0.8);
@@ -68,6 +69,7 @@ test('one exposed party member is eliminated, the survivor can advance, and chec
     }
     if(plan.keyPlace&&!run.state.key)assert.ok(run.act('host','key'));
     run.tick(40,{exposed:()=>[]});
+    if(plan.lever)assert.ok(run.act('host','circuit',0));
     assert.ok(run.act('host','door'));
     run.tick(.8);
     if(run.state.room<11)assert.ok(isEliminated(run.state,'guest'));
@@ -710,4 +712,26 @@ test('chase catches individual players, revives them at 035 and fails only when 
  lost.tick(.2,{chaseCaught:()=>[{id:'host',room:30},{id:'guest',room:30}]});
  assert.equal(lost.state.phase,'failed');
  assert.ok(validSnapshot(lost.snapshot()));
+});
+
+test('service-room lever replaces key search and synchronizes without expanding the snapshot',()=>{
+ for(const difficulty of ['classic','hard']){
+  const run=createRun(42,'host',7,0,difficulty);run.join('guest');
+  const plan=planRoom(42,7);
+  assert.equal(plan.lever,true);assert.equal(plan.keyPlace,null);
+  run.tick(40,{exposed:()=>[]});
+  assert.equal(objectiveReady(run.state),false);
+  assert.equal(run.act('host','door'),false);
+  assert.equal(run.act('guest','circuit',1),false);
+  assert.equal(run.act('guest','circuit',0),true);
+  assert.equal(run.act('host','circuit',0),false);
+  assert.equal(circuitOn(run.state,0,7),true);
+  assert.equal(circuitOn(run.state,0),false);
+  assert.equal(run.state.d.length,ROOM_COUNT*2);
+  assert.equal(run.state.stats[1],0);
+  assert.ok(validSnapshot(run.snapshot()));
+  assert.ok(run.act('host','door'));run.tick(.8);
+  assert.equal(run.state.room,8);
+  assert.ok(circuitOn(run.state,0,7));
+ }
 });
