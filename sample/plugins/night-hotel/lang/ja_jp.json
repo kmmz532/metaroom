@@ -130,5 +130,6 @@
   "hotel.terminal.system": "NIGHT HOTEL / FRONT DESK",
   "hotel.terminal.checkpoints": "中間地点",
   "hotel.wrongDoorHard": "違う扉だ。照明が故障した。",
-  "hotel.checkDoorNumber": "扉の番号を確かめてから進もう。"
+  "hotel.checkDoorNumber": "扉の番号を確かめてから進もう。",
+  "hotel.difficulty.shortHelp": "高難度：警告短縮・誤った扉で照明故障"
 }
