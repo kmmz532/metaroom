@@ -32,3 +32,24 @@ test('worker-only changes and nested public files change the precache version',(
   const a=emit();assert.ok(a.includes('nested/asset.txt'));writeFileSync(worker,'// changed');assert.notEqual(a.match(/BUILD = "[^"]+"/)[0],emit().match(/BUILD = "[^"]+"/)[0]);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('precache revision is deterministic and includes asset names and public content',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'metaroom-pwa-'));
+ try{
+  const publicDir=join(dir,'public');mkdirSync(publicDir);
+  const worker=join(dir,'worker.js');writeFileSync(worker,'// worker');
+  const file=join(publicDir,'asset.txt');writeFileSync(file,'original');
+  const plugin=samplePwaWorker(worker,publicDir);
+  const emit=bundle=>{let result;plugin.generateBundle.call({emitFile:v=>result=v},{},bundle);return result.source;};
+  const html={type:'asset',source:'<html>'},app={type:'chunk',code:'app'};
+  const original=emit({'index.html':html,'assets/app.js':app});
+  assert.equal(original,emit({'assets/app.js':app,'index.html':html}));
+  const revision=source=>source.match(/BUILD = "([^"]+)"/)[1];
+  assert.notEqual(revision(original),revision(emit({'index.html':html,'assets/renamed.js':app})));
+  writeFileSync(file,'changed');
+  assert.notEqual(revision(original),revision(emit({'index.html':html,'assets/app.js':app})));
+  const a=emit({'index.html':html,'assets/abc':{type:'asset',source:'d'}});
+  const c=emit({'index.html':html,'assets/ab':{type:'asset',source:'cd'}});
+  assert.notEqual(revision(a),revision(c));
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});

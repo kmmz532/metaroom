@@ -12,14 +12,15 @@ export function samplePwaWorker(source, publicDir) {
       const walk=(dir,prefix='')=>readdirSync(dir).flatMap(name=>statSync(join(dir,name)).isDirectory()?walk(join(dir,name),prefix+name+'/'):[prefix+name]);
       const publicFiles=walk(publicDir);
       const names=[...new Set([...Object.keys(bundle),...publicFiles])].filter(name=>!name.endsWith('.map')&&name!=='sw.js').sort();
-      const version=createHash('sha256');
-      for(const name of names){
-        version.update(name);
+      // Hash a canonical manifest of individual content hashes. Path/content
+      // boundaries cannot merge, and asset order does not affect the revision.
+      const entries=names.map(name=>{
         const item=bundle[name];
-        version.update(item?.type==='chunk'?item.code:item?.source??readFileSync(join(publicDir,name)));
-      }
+        const content=item?.type==='chunk'?item.code:item?.source??readFileSync(join(publicDir,name));
+        return [name,createHash('sha256').update(content).digest('hex')];
+      });
       const worker=readFileSync(source,'utf8');
-      version.update(worker);
+      const version=createHash('sha256').update(JSON.stringify([entries,createHash('sha256').update(worker).digest('hex')]));
       this.emitFile({type:'asset',fileName:'sw.js',source:'const BUILD = '+JSON.stringify(version.digest('hex').slice(0,16))+';\nconst PRECACHE = '+JSON.stringify(names)+';\n'+worker});
     }
   };
