@@ -1,3 +1,4 @@
+import { placeRoomChain } from './world-map.js';
 import { CORRIDOR } from './layout.js';
 
 export const ROOM_COUNT = 50;
@@ -406,7 +407,7 @@ export function branchDoors(seed,number,layout){
 // Rooms share a threshold; there is one actual door, on the preceding room.
 export function roomPositions(seed) {
   let rear = 4.5, entryX=0;
-  return Array.from({ length: ROOM_COUNT }, (_, index) => {
+  return placeRoomChain(Array.from({ length: ROOM_COUNT }, (_, index) => {
     const plan = planRoom(seed, index + 1);
     const depth = roomDepth(plan.layout);
     const centre = rear - depth / 2;
@@ -416,7 +417,7 @@ export function roomPositions(seed) {
     const exitX=turn?plan.mirror*1.95:branch.exit;
     const position={centre,depth,width:roomWidth(plan.layout),entryX,exitX,decoyX:branch.decoy,mirror:plan.mirror,turn};
     entryX=exitX;return position;
-  });
+  }));
 }
 
 // A lying player may move freely. Cover is based on body overlap with the mattress,
