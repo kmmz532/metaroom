@@ -21,6 +21,7 @@ import { assistProgress, chaseCrouchHint } from './interaction-assist.js';
 import { stopEmote } from '../../../src/avatar/pose.js';
 import { keyLabel } from '../../../src/input/key-bindings.js';
 import { createHotelAnimation, ease } from './animation.js';
+import { cleanReachMotion, UNLOCK_CONTACT, unlockTwist, reachTime } from './interaction-motion.js';
 import { HOTEL_ENTRANCE } from '../../doorway.js';
 import './style.css';
 import './fonts.css';
@@ -740,7 +741,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(!node||player.sitState.active||player.movement.isProne())return false;
         const at=node.getWorldPosition(new THREE.Vector3());
         if(Math.hypot(at.x-actor.position.x,at.z-actor.position.z)>1.7)return false;
-        const delay=mode==='unlock'?.82:mode==='pickup'?.45:.27;
+        const delay=mode==='unlock'?UNLOCK_CONTACT:mode==='pickup'?.45:.27;
         const seed=snapshot.seed,attempt=snapshot.attempt,room=localRoom;
         animation.play(node,mode,prop);
         pending={kind:mode,time:delay,total:delay,prop,target:node,run:()=>{
@@ -1016,6 +1017,16 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       hooks.filter('player:walking', (walking) => walking || Boolean(hideMotion?.kind === true && hideMotion.t > 0.25 && hideMotion.t < 0.9));
       hooks.filter('multiplayer:action', (a) => ({ ...a, hotelHidden: inHotel() && localHidden && !hideMotion, hotelLight: carryingLight(), hotelHeld: pending?.prop||(carryingItem()?heldCode:''), hotelLightDraw: canHoldLight() ? Math.round(lightDraw * 100) / 100 : 0, hotelBeam: beamOn(), hotelFear: fearMotion(), hotelGaze:gazeMotion(),hotelGazeTime:gazeMotion()>0?Math.round(player.controller.eyes.time*1000)/1000:0 }));
       hooks.filter('multiplayer:receive-action', (a, raw) => ({ ...a, hotelHidden: raw.hotelHidden === true, hotelLight: raw.hotelLight === true, hotelHeld: ['F','P','L','K'].includes(raw.hotelHeld)?raw.hotelHeld:'', hotelLightDraw: Number.isFinite(raw.hotelLightDraw) ? THREE.MathUtils.clamp(raw.hotelLightDraw, 0, 1) : Number(raw.hotelLight === true), hotelBeam: raw.hotelBeam === true, hotelFear: Number.isFinite(raw.hotelFear) ? THREE.MathUtils.clamp(raw.hotelFear, 0, 1) : 0, hotelGaze:Number.isFinite(raw.hotelGaze)?THREE.MathUtils.clamp(raw.hotelGaze,0,1):undefined,hotelGazeTime:Number.isFinite(raw.hotelGazeTime)&&raw.hotelGazeTime>=0&&raw.hotelGazeTime<=86400?raw.hotelGazeTime:undefined }));
+
+      hooks.filter('multiplayer:action',a=>{
+        if(a.id!=='hotel-reach')return a;
+        const motion=cleanReachMotion(player.emote.params);
+        return motion?{...a,hotelReach:motion}:a;
+      });
+      hooks.filter('multiplayer:receive-action',(a,raw)=>{
+        const motion=a.id==='hotel-reach'&&cleanReachMotion(raw.hotelReach);
+        return motion&&a.params?.position?{...a,params:{...a.params,...motion}}:a;
+      });
 
       // Danger keeps the full frame rate even when the player holds still.
       hooks.filter('render:rate', (rate) => inHotel() && (fearPhase()||snapshot?.phase==='failed'&&!resultReady('failed',attackClock,reducedMotion.matches)) ? Math.max(rate, 60) : rate);
@@ -1371,7 +1382,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             heldLight.hide();const model=pending.prop==='K'?heldKey:pick;
             // No synthetic hand position for a precision tool. The grip must
             // stay attached to a real hand, with its shaft pointing into the lock.
-            if(hand?.isObject3D){const {normal}=lockFrame(pending.target);placeHandTool(model,pending.prop,handPosition,normal.negate(),Math.PI/2*ease((1-pending.time/pending.total-.48)/.45));}
+            if(hand?.isObject3D){const {normal}=lockFrame(pending.target);placeHandTool(model,pending.prop,handPosition,normal.negate(),unlockTwist(pending.total-pending.time));}
           }else if(heldCode==='F'){
             heldLight.update(handPosition,direction,beamOn());
             flashlight.position.copy(handPosition).addScaledVector(direction,.19);
@@ -1392,13 +1403,21 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             if(code==='F')prop=createFlashlight(scene);
             else{
               const model=code==='L'?lighterModel():code==='K'?keyModel():lockpickModel();scene.add(model);
-              prop={update(position,dir,on){if(code==='K'){placeHandTool(model,code,position,dir);}else{model.visible=true;model.position.copy(position);model.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);}if(code==='L')model.userData.flame.visible=on;},hide(){model.visible=false;},dispose(){disposeItem(model);}};
+              prop={update(position,dir,on,twist=0){if(code==='K'||code==='P'){placeHandTool(model,code,position,dir,twist);}else{model.visible=true;model.position.copy(position);model.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);}if(code==='L')model.userData.flame.visible=on;},hide(){model.visible=false;},dispose(){disposeItem(model);}};
             }
             prop.code=code;remoteLights.set(remote.id,prop);
           }
           remote.rightHand.getWorldPosition(handPosition);
           forward.set(Math.sin(remote.heading),0,Math.cos(remote.heading));
-          prop.update(handPosition,forward,code==='L'?remote.action.hotelLightDraw>=.94:remote.action.hotelBeam);
+          const motion=remote.action.id==='hotel-reach'&&cleanReachMotion(remote.action.params);
+          const age=Math.max(0,(performance.now()-(remote.actionAt??performance.now()))/1000);
+          const time=reachTime(remote.action,age);
+          let twist=0;
+          if(motion?.mode==='unlock'&&motion.prop===code){
+            if(time>=UNLOCK_CONTACT+.08){prop.hide();continue;}
+            forward.fromArray(motion.normal).negate();twist=unlockTwist(time);
+          }
+          prop.update(handPosition,forward,code==='L'?remote.action.hotelLightDraw>=.94:remote.action.hotelBeam,twist);
         }
         for (const [id, prop] of remoteLights) if (!seen.has(id)) {
           if (!remotes.some((remote) => remote.id === id)) { prop.dispose(); remoteLights.delete(id); }
