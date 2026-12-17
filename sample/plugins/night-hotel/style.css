@@ -22,7 +22,7 @@
 .night-hotel-objective{position:absolute;top:calc(var(--hud-top) + 56px);left:var(--hud-left);max-width:min(320px,55vw);}
 .night-hotel-objective p{margin:0;color:#ddd4c4;font-size:12px;line-height:1.55;text-shadow:0 1px 4px #000,0 0 8px #000;}
 .night-hotel-objective[data-danger='true'] p{color:#f1a48e;}
-.night-hotel-inventory{--slot:66px;position:absolute;left:var(--hud-left);bottom:max(76px,calc(env(safe-area-inset-bottom) + 70px));display:grid;grid-template-columns:repeat(5,var(--slot));gap:5px;align-items:center;}
+.night-hotel-inventory{--slot:66px;position:absolute;left:var(--hud-left);bottom:max(16px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,var(--slot));gap:5px;align-items:center;}
 .night-hotel-slot{appearance:none;position:relative;display:block;box-sizing:border-box;width:var(--slot);height:var(--slot);min-width:var(--slot);min-height:var(--slot);max-width:var(--slot);max-height:var(--slot);aspect-ratio:1;padding:0;margin:0;overflow:hidden;border:1px solid #82745a88;border-radius:0;background:#171613e8;color:var(--ink);font:inherit;pointer-events:auto;cursor:pointer;}
 
 .night-hotel-slot[data-empty='true']{background:#11100f85;border-color:#8b7d6444;cursor:default;}
@@ -272,3 +272,6 @@ body:has(.night-hotel-hud[data-ending]:not([hidden])) :is(#joystick-base,#action
  .night-hotel-result-summary strong{font-size:1.8rem;}
  .night-hotel-result-summary{gap:1px;}
 }
+
+/* The centred action prompt moves above the inventory when the window is too narrow for both. */
+@media(max-width:1000px){body.night-hotel-active:not(.touch-ui) #action-buttons{top:auto;bottom:96px;}}
