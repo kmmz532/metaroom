@@ -51,12 +51,12 @@ test('all generated hotel rooms fit the extended multiplayer codec',async()=>{
 
 import {turnRooms,planRoom} from '../sample/plugins/night-hotel/game.js';
 import {dresserPlacement,footprint,overlaps} from '../sample/plugins/night-hotel/layout.js';
-test('seeded turn rooms vary by run while keeping the first eleven and special rooms straight',()=>{
+test('seeded turn rooms vary by run while keeping introductory rooms and special room layouts intact',()=>{
  const variants=new Set();
  for(let seed=0;seed<100;seed++){
-  const turns=turnRooms(seed);variants.add(turns.join(','));assert.equal(turns.length,3);
+  const turns=turnRooms(seed);variants.add(turns.join(','));assert.equal(turns.length,5);
   const rooms=roomPositions(seed);assert.deepEqual(rooms.flatMap((p,i)=>p.turn?[i+1]:[]),turns);
-  assert.ok(rooms.slice(0,11).every(p=>p.quarter===0&&!p.bend));
+  assert.ok(rooms.slice(0,8).every(p=>p.quarter===0&&!p.bend));
   assert.ok(rooms.filter(p=>p.bend).length>=1);
   for(const n of turns){const p=rooms[n-1],plan=planRoom(seed,n);if(!p.bend)continue;
    const dresser=dresserPlacement(plan,p.depth,p.width,p.bend);
@@ -78,4 +78,14 @@ test('chase turns at room 32 and keeps both possible directions across seeds',()
   const a=localToWorld(p,exitLocal(p)),b=localToWorld(next,entryLocal(next));assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<1e-6);
  }
  assert.equal(directions.size,2);
+});
+
+test('rare junctions occur only in real turn rooms and stay uncommon',()=>{
+ let total=0,turns=0,junctions=0;
+ for(let seed=0;seed<100;seed++)for(const p of roomPositions(seed)){
+  total++;if(p.bend)turns++;
+  if(p.junction){junctions++;assert.ok(p.turn&&p.bend);assert.equal(p.decoyX,0);}
+ }
+ assert.ok(turns>300);
+ assert.ok(junctions>0&&junctions/total<.04);
 });
