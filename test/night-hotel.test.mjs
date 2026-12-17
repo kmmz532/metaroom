@@ -529,7 +529,7 @@ test('chase low barriers are limited to two rooms, separated from solid obstacle
  for(const n of [31,33]){const b=chaseLowPass(n);for(const o of chaseLayout(n))assert.ok(Math.abs(b.z-o.z)>(b.depth+o.d)/2);}
 });
 
-import {closetPeekPose,CLOSET_PEEK,CLOSET_LOUVERS} from '../sample/plugins/night-hotel/closet-view.js';
+import {closetPeekPose,CLOSET_PEEK,CLOSET_LOUVERS,closetCameraMode,outsideClosetCamera} from '../sample/plugins/night-hotel/closet-view.js';
 test('closet view stays within the cabinet and faces the louvers on both sides',()=>{
  for(const yaw of [-Math.PI/2,Math.PI/2]){
   const closet={position:{x:40,z:-12},yaw};
@@ -574,5 +574,20 @@ test('turn rooms reserve the entry and align the lateral corridor with the next 
  for(let seed=0;seed<100;seed++){
   const positions=roomPositions(seed);
   for(const n of [12,22,37]){const p=positions[n-1];assert.equal(planRoom(seed,n).layout,'turn');assert.equal(p.entryX,0);assert.equal(p.exitX,p.mirror*1.95);assert.equal(positions[n].entryX,p.exitX);assert.equal(p.decoyX,null);}
+ }
+});
+
+test('closet view follows the selected camera mode even when changed while hidden',()=>{
+ for(const mode of [1,2,3])assert.equal(closetCameraMode(false,mode),null);
+ assert.equal(closetCameraMode(true,3),'orbit');assert.equal(closetCameraMode(true,1),'peek');assert.equal(closetCameraMode(true,2),'orbit');
+});
+test('orbit camera remains outside the opaque cabinet at close zoom',()=>{
+ for(let q=0;q<4;q++){
+  const closet={position:{x:40,z:-12},yaw:q*Math.PI/2};
+  for(const at of [{x:40,y:1.5,z:-12},{x:40.1,y:2.2,z:-12.1},{x:40,y:3,z:-12},{x:42,y:1.6,z:-12}]){
+   const p=outsideClosetCamera(closet,at),dx=p.x-40,dz=p.z+12;
+   assert.ok(p.y>=2.43||Math.abs(dx*Math.sin(closet.yaw)+dz*Math.cos(closet.yaw))>=.64-1e-8||Math.abs(dx*Math.cos(closet.yaw)-dz*Math.sin(closet.yaw))>=.79-1e-8);
+   assert.equal(p.y,at.y);
+  }
  }
 });

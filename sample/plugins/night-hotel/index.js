@@ -13,7 +13,7 @@ import { prefetchHotelArt } from './art.js';
 import { lighterModel, lockpickModel, keyModel, disposeItem, lockFrame, placeHandTool, resetHeldModels } from './items.js';
 import { createHotelLights } from './render.js';
 import { updateCutaway } from './cutaway.js';
-import { closetPeekPose } from './closet-view.js';
+import { closetPeekPose, closetCameraMode, outsideClosetCamera } from './closet-view.js';
 import { lowPassOverlap, chaseVisualRoute } from './chase-layout.js';
 import { assistProgress, chaseCrouchHint } from './interaction-assist.js';
 import { keyLabel } from '../../../src/input/key-bindings.js';
@@ -141,12 +141,12 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let savedPeekLook=null;
       const closetViewActive=()=>Boolean(inHotel()&&localCloset&&(hideMotion?(hideMotion.entering?hideMotion.t>=.95:hideMotion.t<.30):localHidden));
       function restorePeekLook(){if(!savedPeekLook)return;player.view.setYaw(savedPeekLook.yaw);player.view.setPitch(savedPeekLook.pitch);savedPeekLook=null;}
-      hooks.guard('view:avatar',()=>!closetViewActive());
-      hooks.guard('view:arms',()=>!closetViewActive());
+      const closetCamera=()=>closetCameraMode(closetViewActive(),player.view.state.mode);
+      hooks.guard('view:arms',()=>closetCamera()!=='peek');
       hooks.filter('view:override',(overridden)=>{
-        if(!closetViewActive())restorePeekLook();
+        if(closetCamera()!=='peek')restorePeekLook();
         if(overridden||!inHotel()||player.photo.state.active)return overridden;
-        if(closetViewActive()){
+        if(closetCamera()==='peek'){
           if(!savedPeekLook){savedPeekLook={yaw:player.view.state.yaw,pitch:player.view.state.pitch};player.view.setYaw(localCloset.yaw);player.view.setPitch(0);}
           const p=closetPeekPose(localCloset,player.view.state.yaw,player.view.state.pitch);
           player.view.setYaw(p.yaw);player.view.setPitch(p.pitch);
@@ -1191,7 +1191,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (!inHotel()) return;
         // Only the local third-person camera uses cutaway walls. Geometry and
         // collision state remain unchanged for movement and network peers.
-        const peeking=closetViewActive();
+        const peeking=closetCamera()==='peek';
+        if(closetCamera()==='orbit'&&player.view.state.mode===3&&!player.photo.state.active){
+          const at=outsideClosetCamera(localCloset,camera.position);camera.position.set(at.x,at.y,at.z);
+          camera.lookAt(actor.position.x,actor.position.y+viewHeight()*.72,actor.position.z);
+        }
         updateCutaway(rooms,camera.position,actor.position,viewHeight(),player.view.state.mode===3&&!peeking);
         if (player.view.state.mode===2&&!peeking) {
           const b=localRoom.bounds;
