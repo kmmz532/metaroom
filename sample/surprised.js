@@ -1,82 +1,68 @@
-// アクションメニューの「表情」に「驚き」を加える、サンプル用のプラグイン。
-// 目の揺らぎは、ホテル（night-hotel）の怖がる場面と同じ動きを使う。ホテルの値と比べて強い方にするため、night-hotel の後に使う。
-// 付属のアバターは「驚き」の表情を持たないため、目・眉・口を個別に動かして作る（カスタマイズした表情と同じ仕組みで、参加者にも伝わる）
+// The sample's surprised expression can use individual morphs or a native preset.
 import {
-  adjustableExpressions,
-  availableExpressions,
-  CUSTOM_EXPRESSION,
-  getActiveExpression,
-  getCustomExpression,
-  setCustomExpression,
-  setExpression
+  adjustableExpressions, availableExpressions, CUSTOM_EXPRESSION,
+  getActiveExpression, getCustomExpression, setCustomExpression, setExpression
 } from '@metaroom/avatar/avatar-expression-state.js';
 import { scaredMouth } from './scared-mouth.js';
 
-const FACE = { eyeWide: 1, browUp: 0.85 };
-const PARTS = [...Object.keys(FACE), 'mouthO', 'mouthFrown'];
-
-const GAZE = 0.8;
+export function surpriseWeights(parts, time=0, reduced=false) {
+  const weights={};
+  if(parts.has('eyeWide'))weights.eyeWide=1;
+  if(parts.has('browUp'))weights.browUp=.85;
+  Object.assign(weights,scaredMouth({open:.72,time,tremble:reduced?.3:1,has:id=>parts.has(id)}));
+  return weights;
+}
+export function surpriseMode(parts, native) {
+  const eyes=parts.has('eyeWide'), mouth=parts.has('mouthO')||parts.has('mouthOpen');
+  return eyes&&mouth||!native&&(eyes||mouth||parts.has('browUp'))?'custom':native?'native':null;
+}
 
 export default function surprised({ player }) {
   return {
-    id: 'surprised',
+    id:'surprised',
     setup(context) {
-      // 驚く前の調節。驚きをやめたときに戻す
-      let previous = null;
-      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-      const isActive = () =>
-        previous !== null &&
-        getActiveExpression() === CUSTOM_EXPRESSION &&
-        Object.entries(current).every(([id, weight]) => getCustomExpression()[id] === weight);
-      let current = {};
-      let time = 0;
-      function apply() {
-        current = { ...FACE, ...scaredMouth({ open: 0.6, time, tremble: reducedMotion.matches ? 0 : 1 }) };
-        setCustomExpression(current);
-        current = getCustomExpression();
+      const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+      let previous=null,current={},time=0;
+      const parts=()=>new Set(adjustableExpressions().map(({id})=>id));
+      const native=()=>availableExpressions().some(({id})=>id==='surprised');
+      const mode=()=>surpriseMode(parts(),native());
+      const ownsCustom=()=>previous!==null&&Object.entries(current).every(([id,w])=>getCustomExpression()[id]===w);
+      const isActive=()=>getActiveExpression()==='surprised'||getActiveExpression()===CUSTOM_EXPRESSION&&ownsCustom();
+      function apply(){
+        setCustomExpression(surpriseWeights(parts(),time,reducedMotion.matches));
+        current=getCustomExpression();
       }
-      function restore() {
-        setCustomExpression(previous);
-        previous = null;
-      }
-      function toggle() {
-        if (isActive()) {
-          setExpression(CUSTOM_EXPRESSION);
-          restore();
-          return;
+      function toggle(){
+        if(isActive()){
+          const active=getActiveExpression();setExpression(active);
+          if(ownsCustom())setCustomExpression(previous);
+          previous=null;return;
         }
-        previous = getCustomExpression();
-        time = 0;
-        apply();
-        if (getActiveExpression() !== CUSTOM_EXPRESSION) setExpression(CUSTOM_EXPRESSION);
+        if(mode()==='native'){setExpression('surprised');return;}
+        if(mode()!=='custom')return;
+        previous=getCustomExpression();time=0;apply();
+        if(getActiveExpression()!==CUSTOM_EXPRESSION)setExpression(CUSTOM_EXPRESSION);
       }
-      const gaze = () => (!reducedMotion.matches && isActive() ? GAZE : 0);
-      context.hooks.on('player:update', (dt) => {
-        if (!isActive()) return;
-        time += dt;
-        apply();
+      const gaze=()=>isActive()?(reducedMotion.matches?.28:.8):0;
+      context.hooks.on('player:update',dt=>{
+        if(previous!==null&&!isActive()){
+          if(ownsCustom())setCustomExpression(previous);
+          previous=null;
+        }
+        if(getActiveExpression()!==CUSTOM_EXPRESSION||!ownsCustom())return;
+        time+=Math.max(0,Number.isFinite(dt)?dt:0);apply();
       });
-      context.hooks.filter('player:pose-context', (pose) => ({
-        ...pose,
-        anxiousGaze: Math.max(pose.anxiousGaze ?? 0, gaze())
-      }));
-      // 参加者の画面でも、同じ時刻の揺らぎを見せる
-      context.hooks.filter('multiplayer:action', (action) =>
-        gaze() > (action.hotelGaze ?? 0)
-          ? { ...action, hotelGaze: gaze(), hotelGazeTime: Math.round(player.controller.eyes.time * 1000) / 1000 }
-          : action
-      );
-      context.menu.add('expression', () => {
-        // ほかの表情へ切り替えていたら、調節を元に戻しておく
-        if (previous && getActiveExpression() !== CUSTOM_EXPRESSION) restore();
-        const parts = new Set(adjustableExpressions().map(({ id }) => id));
-        // アバターが自分の「驚き」を持つときは、そちらがメニューに出る
-        if (availableExpressions().some(({ id }) => id === 'surprised')) return [];
-        if (!PARTS.every((id) => parts.has(id))) return [];
-        return [
-          { label: context.t('sample.expression.surprised'), icon: 'face-surprise', order: 50, active: isActive(), run: toggle }
-        ];
-      });
+      context.hooks.filter('render:rate',rate=>isActive()?Math.max(rate,30):rate);
+      context.hooks.filter('player:pose-context',pose=>({...pose,anxiousGaze:Math.max(pose.anxiousGaze??0,gaze())}));
+      context.hooks.filter('multiplayer:action',action=>gaze()>(action.hotelGaze??0)
+        ? {...action,hotelGaze:gaze(),hotelGazeTime:Math.round(player.controller.eyes.time*1000)/1000}:action);
+      // Prefer the composed expression if the model has usable individual eye
+      // and mouth morphs, even if it declares a nominal surprised preset.
+      context.hooks.filter('player:expression-items',items=>mode()&&native()
+        ? items.map(item=>item.id==='surprised'?{...item,active:isActive(),run:toggle}:item):items);
+      context.menu.add('expression',()=>!native()&&mode()?[{
+        label:context.t('sample.expression.surprised'),icon:'face-surprise',order:50,active:isActive(),run:toggle
+      }]:[]);
     }
   };
 }
