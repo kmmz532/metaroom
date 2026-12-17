@@ -50,6 +50,8 @@ Night Hotel: 移動時の停止と発熱の対策。部屋の生成を数msず�
 
 視線演出: VRMのネイティブLookAt（bone/expression、角度は度）をVRM更新前に制御し、終了時に自動注視・元の角度を復元。VRM仕様 https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/lookAt.ja.md と three-vrm API https://pixiv.github.io/three-vrm/docs/classes/three-vrm.VRMLookAt.html を参照。MMDの両目制御ボーンと左右交互の注視・短い停留に対応。視線と震えの強さを分離し、待機時も描画頻度を維持。遠隔側は共有済みの眼ボーンに対応するが、expression LookAt専用モデルの共有は未対応。実モデルとCI未確認。
 
+視線改善 CI 50076139371 成功。共有アバターにVRM expression LookAtの4方向モーフ・モデル固有range mapを保存し、標準/持ち込みモデルで同じthree-vrm applierと既存表情マネージャを使用。視線の位相を送信して受信時に補間し、旧データは眼ボーン方式にフォールバック。実モデルでの通信・視覚確認と新CIは未実施。参照: https://pixiv.github.io/three-vrm/docs/classes/three-vrm-core.VRMLookAtExpressionApplier.html
+
 ## 次の検証
 
 - Night Hotel: 320〜430px縦・短い横画面、PC、同時移動と操作、メニュー・写真・リザルト。既存の操作・ゲームルールを維持。

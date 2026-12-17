@@ -37,3 +37,34 @@ test('switching VRM models restores the previous model and MMD combined eye cont
  const q=bone.quaternion.clone();eyes.update(.1,root,null,root,1);assert.ok(bone.quaternion.angleTo(q)>.1);
  eyes.update(.1,root,null,root,0);assert.ok(bone.quaternion.angleTo(q)<1e-7);
 });
+
+import { VRMExpression, VRMExpressionManager, VRMExpressionMorphTargetBind, VRMLookAtExpressionApplier, VRMLookAtRangeMap } from '@pixiv/three-vrm';
+import { annotateSharedGaze, createSharedGaze, gazeSampleTime } from '../src/avatar/shared-gaze.js';
+test('shared expression gaze uses actual VRM applier, model ranges and override rules',()=>{
+ const source=new THREE.Group(),mesh=new THREE.Mesh();
+ mesh.morphTargetInfluences=[0,0];source.add(mesh);
+ const manager=new VRMExpressionManager();
+ for(const [i,name] of ['lookLeft','lookRight'].entries()){
+  const e=new VRMExpression(name);e.addBind(new VRMExpressionMorphTargetBind({primitives:[mesh],index:i,weight:1}));manager.registerExpression(e);
+ }
+ const ranges=Array.from({length:4},()=>new VRMLookAtRangeMap(30,1));
+ const applier=new VRMLookAtExpressionApplier(manager,...ranges);
+ const target=source.clone(true);target.children[0].morphTargetInfluences=[0,0];
+ annotateSharedGaze(source,target,{root:source,vrm:{scene:source,expressionManager:manager,lookAt:{applier}}},(_src,dst)=>{dst.userData.sharedVrmModel=1;});
+ const remoteManager=new VRMExpressionManager(),remote=createSharedGaze(target,remoteManager);
+ assert.ok(remote);
+ for(const yaw of [-20,20,0]){
+  applier.applyYawPitch(yaw,0);manager.update();remote.applyYawPitch(yaw,0);remoteManager.update();
+  assert.deepEqual(target.children[0].morphTargetInfluences,mesh.morphTargetInfluences);
+ }
+ const surprised=new VRMExpression('surprised');surprised.overrideLookAt='block';remoteManager.registerExpression(surprised);remoteManager.setValue('surprised',1);
+ remote.applyYawPitch(20,0);remoteManager.update();assert.deepEqual(target.children[0].morphTargetInfluences,[0,0]);
+ target.userData.sharedGaze.ranges[1]=[0,Infinity];assert.equal(createSharedGaze(target,new VRMExpressionManager()),null);
+});
+test('gaze samples use sender phase and bounded packet age',()=>{
+ assert.equal(gazeSampleTime(.3,.2),.5);assert.equal(gazeSampleTime(.3,100),2.3);
+ assert.equal(gazeSampleTime(-1,0),null);assert.equal(gazeSampleTime(Infinity,0),null);
+ const eyes=new AnxiousEyes(),root=new THREE.Group(),bone=new THREE.Bone();bone.name='両目';root.add(bone);
+ eyes.update(.1,root,null,root,1,null,.18);const q=bone.quaternion.clone();
+ eyes.update(.1,root,null,root,1,null,.18);assert.ok(bone.quaternion.angleTo(q)<1e-7);
+});
