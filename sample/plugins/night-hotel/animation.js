@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { unlockGrip, lockFrame } from './items.js';
 import { unlockInsertion } from './interaction-motion.js';
 import { scaredMouth } from '../../scared-mouth.js';
+import { scaredBrows } from '../../scared-brows.js';
 import { getActiveExpression, setExpression, getCustomExpression, setCustomExpression, adjustableExpressions, availableExpressions, CUSTOM_EXPRESSION } from '@metaroom/avatar/avatar-expression-state.js';
 
 export const ease = (value) => {
@@ -62,12 +63,11 @@ export function createHotelAnimation(context) {
       faceParts=available;
       const weights = {};
       if (available.has('eyeWide')) weights.eyeWide = 0.65 + 0.35 * intensity;
-      if (available.has('browUp')) weights.browUp = 0.64 + 0.36 * intensity;
-      if (available.has('browSad')) weights.browSad = 0.10 + 0.13 * intensity;
+      Object.assign(weights,scaredBrows({worry:.65,lift:.72+.28*intensity,has:id=>available.has(id)}));
       Object.assign(weights, scaredMouth({ open: 0.42 + 0.48 * intensity, tremble: 0, has: (id) => available.has(id) }));
       const surprised = availableExpressions().some(({ id }) => id === 'surprised');
       // Use the whole expression when it is the only way to open the eyes.
-      if (!available.has('eyeWide') && surprised && !available.has('browUp')) activeFear = 'surprised';
+      if (!available.has('eyeWide') && surprised) activeFear = 'surprised';
       else if (Object.keys(weights).length) {
         activeFear = CUSTOM_EXPRESSION;
         setCustomExpression(weights);
@@ -87,8 +87,8 @@ export function createHotelAnimation(context) {
     const tense=.42+.43*strength;
     const weights={};
     const add=(id,value)=>{if(faceParts.has(id))weights[id]=Math.min(1,Math.max(0,value));};
-    add('eyeWide',tense+.20*shock);add('browUp',.44+.24*strength+.23*shock);
-    add('browSad',.17+.24*strength*(1-shock));
+    add('eyeWide',tense+.20*shock);
+    Object.assign(weights,scaredBrows({worry:.82-.30*shock,lift:.65+.25*strength+.10*shock,has:id=>faceParts.has(id)}));
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
     Object.assign(weights,scaredMouth({open:.25+.25*strength+.45*shock,time:fearTime,tremble:still?0:strength,has:id=>faceParts.has(id)}));
     setCustomExpression(weights);

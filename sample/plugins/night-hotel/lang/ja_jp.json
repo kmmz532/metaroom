@@ -135,5 +135,8 @@
   "hotel.eliminated": "脱落した。生存者を観戦する。",
   "hotel.revived": "中間地点で復活した。",
   "hotel.spectating": "観戦中 — 次の中間地点で復活",
-  "hotel.terminal.hostOnly": "ホストのみ再開できる。"
+  "hotel.terminal.hostOnly": "ホストのみ再開できる。",
+  "hotel.releaseLever": "解錠レバー",
+  "hotel.leverLocked": "解錠レバーを操作しよう。",
+  "hotel.leverObjective": "解錠レバーを探そう。"
 }
