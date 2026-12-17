@@ -202,53 +202,71 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const actions=current?{checkpoint:checkpoint(snapshot.room),retry:snapshot.phase==='failed'&&authority()?()=>restart():null,leave:()=>{context.dialog.closeDialog();leave();}}:null;
         return Boolean(result && context.dialog.openDialog('night-hotel-result', t(result.outcome==='failed'?'hotel.result.failed':'hotel.result.clear'), resultView(result, history(), t, saved,actions)));
       }
-      function openHistory() {
-        context.dialog.openDialog('night-hotel-history', t('hotel.result.history'), historyView(history(), t, result => {
-          context.dialog.closeDialog(); openResult(result,true);
-        }));
-      }
       resultButton.addEventListener('click', () => { if(openResult()) resultShown=true; });
       const receptionTerminal=createTerminalView({camera,modal:context.app.modal,hooks,t});
-      function openTerminal(tab='mode') {
-        if (!inHotel() || spectating() || localRoom.number !== 1 || snapshot.room!==1) return;
-        if(tab!=='slots')tab='mode';
-        let saves = {};
-        try { saves = loadCheckpoints(window.localStorage,difficultyOf(snapshot)); } catch { /* Storage may be disabled. */ }
+      function openTerminal(tab='mode',record=null,focus=null) {
+        if (!inHotel() || spectating() || localRoom?.number !== 1 || snapshot.room!==1) return;
+        const tabs=[['mode','hotel.difficulty'],['slots','hotel.terminal.checkpoints'],['history','hotel.result.history']];
+        if(!tabs.some(([key])=>key===tab))tab='mode';
+        const difficulty=difficultyOf(snapshot);
         const body = document.createElement('div');
         body.className = 'night-hotel-terminal';
         const header=document.createElement('header');
         const crest=document.createElement('span');crest.className='hotel-terminal-crest';crest.setAttribute('aria-hidden','true');header.append(crest);body.append(header);
-        const difficulty=difficultyOf(snapshot);
-        const nav=document.createElement('nav');nav.className='hotel-terminal-nav';
-        for(const [key,label] of [['mode','hotel.difficulty'],['slots','hotel.terminal.checkpoints']]){const b=document.createElement('button');b.type='button';b.textContent=t(label);b.setAttribute('aria-pressed',String(tab===key));b.addEventListener('click',()=>openTerminal(key));nav.append(b);}
-        const recordTab=document.createElement('button');recordTab.type='button';recordTab.textContent=t('hotel.result.history');recordTab.addEventListener('click',()=>{receptionTerminal.close();openHistory();});nav.append(recordTab);body.append(nav);
-        const label=document.createElement('h3');label.textContent=t('hotel.difficulty');label.hidden=true;body.append(label);
-        if(tab==='mode'&&authority()&&run?.state.room===1){
-          const modes=document.createElement('div');modes.className='hotel-terminal-modes';body.append(modes);
-          for(const mode of DIFFICULTIES){
-            const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=t('hotel.difficulty.'+mode);button.setAttribute('aria-pressed',String(mode===difficulty));button.disabled=mode===difficulty;
-            button.addEventListener('click',()=>{if(!authority()||!run?.setDifficulty(mode))return;publish();openTerminal('mode');});modes.append(button);
-          }
-          const help=document.createElement('p');help.textContent=t('hotel.difficulty.shortHelp');body.append(help);
-        }
-        if(tab==='mode'&&(!authority()||run?.state.room!==1)){label.hidden=false;label.textContent=t('hotel.difficulty')+': '+t('hotel.difficulty.'+difficulty);}
-        const checkpointLabel=document.createElement('h3');checkpointLabel.textContent=t('hotel.terminal.checkpoints');checkpointLabel.hidden=true;body.append(checkpointLabel);
-        const slots=document.createElement('div');slots.className='hotel-terminal-slots';body.append(slots);
-        if (tab==='slots'&&authority() && run?.state.room === 1) for (const number of CHECKPOINTS) {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.className = 'btn';
-          const code=document.createElement('strong');code.textContent=doorNumber(number);const status=document.createElement('small');status.textContent=t(saves[number] === undefined ? 'hotel.saveLocked' : 'hotel.resume');button.append(code,status);
-          button.disabled = saves[number] === undefined;
-          button.addEventListener('click', () => {
-            receptionTerminal.close();
-            resumeCheckpoint(number, saves[number]);
+        const nav=document.createElement('nav');nav.className='hotel-terminal-nav';nav.setAttribute('role','tablist');nav.setAttribute('aria-label',t('hotel.terminal'));
+        for(const [i,[key,label]] of tabs.entries()){
+          const button=document.createElement('button');button.type='button';button.textContent=t(label);
+          button.id='hotel-terminal-tab-'+key;button.setAttribute('role','tab');button.setAttribute('aria-controls','hotel-terminal-panel');
+          button.setAttribute('aria-selected',String(tab===key));button.tabIndex=tab===key?0:-1;
+          button.addEventListener('click',()=>openTerminal(key,null,'tab'));
+          button.addEventListener('keydown',event=>{
+            const next=event.key==='ArrowRight'?(i+1)%tabs.length:event.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;
+            if(next<0)return;event.preventDefault();openTerminal(tabs[next][0],null,'tab');
           });
-          slots.append(button);
+          nav.append(button);
         }
-        slots.hidden=tab!=='slots';
-        if(tab==='slots'&&!authority()){const p=document.createElement('p');p.textContent=t('hotel.terminal.hostOnly');body.append(p);}
-        receptionTerminal.open(localRoom,body);
+        body.append(nav);
+        const panel=document.createElement('div');panel.className='hotel-terminal-panel';panel.id='hotel-terminal-panel';
+        panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','hotel-terminal-tab-'+tab);panel.tabIndex=0;
+        body.append(panel);
+        if(tab==='mode'){
+          if(authority()&&run?.state.room===1){
+            const modes=document.createElement('div');modes.className='hotel-terminal-modes';panel.append(modes);
+            for(const mode of DIFFICULTIES){
+              const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=t('hotel.difficulty.'+mode);button.setAttribute('aria-pressed',String(mode===difficulty));button.disabled=mode===difficulty;
+              button.addEventListener('click',()=>{if(!authority()||!run?.setDifficulty(mode))return;publish();openTerminal('mode',null,'tab');});modes.append(button);
+            }
+            const help=document.createElement('p');help.textContent=t('hotel.difficulty.shortHelp');panel.append(help);
+          }else{
+            const label=document.createElement('p');label.textContent=t('hotel.difficulty')+': '+t('hotel.difficulty.'+difficulty);panel.append(label);
+          }
+        }else if(tab==='slots'){
+          if(authority()&&run?.state.room===1){
+            let saves={};
+            try{saves=loadCheckpoints(window.localStorage,difficulty);}catch{/* Storage may be disabled. */}
+            const slots=document.createElement('div');slots.className='hotel-terminal-slots';panel.append(slots);
+            for(const number of CHECKPOINTS){
+              const button=document.createElement('button');button.type='button';button.className='btn';
+              const code=document.createElement('strong');code.textContent=doorNumber(number);
+              const status=document.createElement('small');status.textContent=t(saves[number]===undefined?'hotel.saveLocked':'hotel.resume');button.append(code,status);
+              button.disabled=saves[number]===undefined;
+              button.addEventListener('click',()=>{receptionTerminal.close();resumeCheckpoint(number,saves[number]);});slots.append(button);
+            }
+          }else{
+            const p=document.createElement('p');p.textContent=t('hotel.terminal.hostOnly');panel.append(p);
+          }
+        }else{
+          const rows=history();
+          if(record){
+            const back=document.createElement('button');back.type='button';back.className='btn hotel-terminal-back';back.textContent='‹ '+t('hotel.result.history');
+            back.addEventListener('click',()=>openTerminal('history',null,'panel'));panel.append(back);
+            const title=document.createElement('h3');title.textContent=t(record.outcome==='failed'?'hotel.result.failed':'hotel.result.clear');panel.append(title,resultView(record,rows,t,true));
+          }else panel.append(historyView(rows,t,result=>openTerminal('history',result,'panel')));
+        }
+        if(receptionTerminal.open(localRoom,body)){
+          if(focus==='tab')nav.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});
+          else if(focus==='panel')(panel.querySelector('button:not(:disabled)')??panel).focus({preventScroll:true});
+        }
       }
       context.menu.add('tools', () => [{ label: t('hotel.exit'), icon: 'door-open', order: 35, visible: inHotel, run: () => leave() }]);
       // Volume and stereo position of a point in the hotel; reach is the distance at half volume.
