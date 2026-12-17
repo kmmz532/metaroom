@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {anxiousGaze,AnxiousEyes} from '../src/avatar/anxious-eyes.js';
 test('anxious eye motion stays bounded, changes targets, and vanishes at zero intensity',()=>{
  const values=new Set();
- for(let i=0;i<200;i++){const p=anxiousGaze(i*.037,1);assert.ok(Math.abs(p.yaw)<=.19&&Math.abs(p.pitch)<=.085);values.add(p.yaw);}
+ for(let i=0;i<200;i++){const p=anxiousGaze(i*.037,1);assert.ok(Math.abs(p.yaw)<=.36&&Math.abs(p.pitch)<=.105);values.add(p.yaw);}
  assert.ok(values.size>20);assert.ok(Math.abs(anxiousGaze(1,0).yaw)===0);
 });
 test('recognized eye bones return to their original pose after fear',()=>{
@@ -15,4 +15,25 @@ test('recognized eye bones return to their original pose after fear',()=>{
  assert.ok(left.quaternion.angleTo(base)>0);
  eyes.update(.1,root,null,root,0);
  assert.ok(left.quaternion.angleTo(base)<1e-7);
+});
+
+test('fear gaze visits clearly opposite targets with fixation pauses',()=>{
+ assert.ok(anxiousGaze(.18,1).yaw<-.25);assert.ok(anxiousGaze(.45,1).yaw>.3);
+ assert.deepEqual(anxiousGaze(.15,1),anxiousGaze(.22,1));
+});
+test('native VRM gaze uses degrees and restores the original LookAt state',()=>{
+ const lookAt={applier:{},yaw:7,pitch:-2,autoUpdate:true};const eyes=new AnxiousEyes();
+ assert.equal(eyes.updateVrm(.1,{lookAt},1),true);assert.equal(lookAt.autoUpdate,false);
+ assert.ok(lookAt.yaw<-15);assert.ok(Math.abs(lookAt.pitch)<8);
+ for(let i=0;i<4;i++)eyes.updateVrm(.1,{lookAt},1);
+ assert.ok(lookAt.yaw>15);
+ eyes.updateVrm(.1,{lookAt},0);assert.deepEqual(lookAt,{applier:{},yaw:7,pitch:-2,autoUpdate:true});
+ assert.equal(eyes.updateVrm(.1,null,1),false);
+});
+test('switching VRM models restores the previous model and MMD combined eye control is supported',()=>{
+ const eyes=new AnxiousEyes(),lookAt={applier:{},yaw:0,pitch:0,autoUpdate:true};
+ eyes.updateVrm(.1,{lookAt},1);eyes.updateVrm(.1,null,1);assert.equal(lookAt.autoUpdate,true);assert.equal(lookAt.yaw,0);
+ const root=new THREE.Group(),bone=new THREE.Bone();bone.name='両目';root.add(bone);
+ const q=bone.quaternion.clone();eyes.update(.1,root,null,root,1);assert.ok(bone.quaternion.angleTo(q)>.1);
+ eyes.update(.1,root,null,root,0);assert.ok(bone.quaternion.angleTo(q)<1e-7);
 });

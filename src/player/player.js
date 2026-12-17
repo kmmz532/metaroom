@@ -547,8 +547,10 @@ export function createPlayer(
     const { walk, run, sprint, cycle } = gait.state;
     try {
       controller.update(dt, { pose: [sitState.blend, 0, 0, 0, walk, run, sprint, cycle] });
+      const gaze=poseContext().anxiousGaze;
+      const nativeGaze=controller.eyes.updateVrm(dt,avatar.vrm,gaze);
       if (avatar.vrm && !isFirstPersonSwing()) avatar.vrm.update(dt);
-      controller.eyes.update(dt,avatar.root,avatar.vrm?.humanoid,group,poseContext().anxiousGaze,avatar.vrm?.humanoid?.getRawBoneNode?.('head'));
+      if(!nativeGaze)controller.eyes.update(dt,avatar.root,avatar.vrm?.humanoid,group,gaze,avatar.vrm?.humanoid?.getRawBoneNode?.('head')??rig()?.head?.bone);
       floorLift = movement.state.proneBlend && avatar.root ? keepAboveFloor(avatar.root, group) : 0;
       poseError = null;
     } catch (error) {

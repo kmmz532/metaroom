@@ -48,6 +48,8 @@ Night Hotel: 移動時の停止と発熱の対策。部屋の生成を数msず�
 
 失敗リザルトの前に襲撃→暗転→静止→タイトル→リザルトの3.4秒の演出を追加（減少モーション時1.8秒、段階表示のみ）。操作HUDを隠し、再挑戦・退出時は演出状態をクリア。通常の保存成功通知、プレイ形式、スコア式、履歴の説明文を削除。失敗原因と到達地点、時間・スコアを優先し、未使用の統計を非表示。保存失敗だけ通知。CIと実機表示は未確認。
 
+視線演出: VRMのネイティブLookAt（bone/expression、角度は度）をVRM更新前に制御し、終了時に自動注視・元の角度を復元。VRM仕様 https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/lookAt.ja.md と three-vrm API https://pixiv.github.io/three-vrm/docs/classes/three-vrm.VRMLookAt.html を参照。MMDの両目制御ボーンと左右交互の注視・短い停留に対応。視線と震えの強さを分離し、待機時も描画頻度を維持。遠隔側は共有済みの眼ボーンに対応するが、expression LookAt専用モデルの共有は未対応。実モデルとCI未確認。
+
 ## 次の検証
 
 - Night Hotel: 320〜430px縦・短い横画面、PC、同時移動と操作、メニュー・写真・リザルト。既存の操作・ゲームルールを維持。

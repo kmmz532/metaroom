@@ -117,7 +117,7 @@ export class AvatarController {
         };
     this.expression.update(dt, input);
     this.humanoid?.update();
-    if(!this.local){const strength=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches?0:action.hotelFear;this.eyes.update(dt,this.root,this.humanoid,this.actor,strength,this.humanoid?.getRawBoneNode?.('head'));}
+    if(!this.local){const strength=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches?0:(action.hotelGaze??action.hotelFear);this.eyes.update(dt,this.root,this.humanoid,this.actor,strength,this.humanoid?.getRawBoneNode?.('head')??this.rig?.head?.bone);}
     this.sharedExpressions?.expressionManager.update();
     if (this.springs) {
       // 毎フレームの割り当てを避けるため、前回と今回の位置のベクトルを入れ替えて使用する
