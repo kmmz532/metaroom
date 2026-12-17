@@ -61,16 +61,11 @@ export function bindPlayerInput(
   // 2本指のピンチでズームする
   const pinch = createPinchZoom(canvas, (factor) => view.zoom(factor), { onEnd: () => look.cancel() });
   const isRoomClick = (e) => e.target === canvas || document.pointerLockElement === canvas;
-  addEventListener(
-    'pointerdown',
-    (e) => {
-      if (e.button !== 2 || app.menu.state.open || !isRoomClick(e) || !hooks.check('input:interact-click', e)) return;
-      e.preventDefault();
-      controls.run('interact');
-    },
-    true
-  );
-  addEventListener('contextmenu', (e) => isRoomClick(e) && e.preventDefault(), true);
+  bindRoomRightClick(globalThis, {
+    isRoomClick,
+    canInteract: (e) => !app.modal.isOpen() && !app.menu.state.open && hooks.check('input:interact-click', e),
+    interact: () => controls.run('interact')
+  });
   // タッチ用のボタン。押すと同じ名前の操作を実行する
   const buttons = {
     jump: 'btn-touch-jump',
@@ -122,4 +117,22 @@ export function showProneButton(active, t) {
   if (!button) return;
   button.setAttribute('aria-pressed', String(active));
   button.textContent = t(active ? 'metaroom.player.touch.rise' : 'metaroom.player.touch.prone');
+}
+
+// A right press can open a modal and release pointer lock before the browser
+// dispatches contextmenu. Remember the originating gesture, not its new target.
+export function bindRoomRightClick(target, { isRoomClick, canInteract, interact }) {
+  let consumed = false;
+  target.addEventListener('pointerdown', (e) => {
+    consumed = e.button === 2 && isRoomClick(e);
+    if (!consumed) return;
+    e.preventDefault();
+    if (canInteract(e)) interact();
+  }, true);
+  target.addEventListener('contextmenu', (e) => {
+    if (consumed || isRoomClick(e)) e.preventDefault();
+    consumed = false;
+  }, true);
+  target.addEventListener('keydown', () => { consumed = false; }, true);
+  target.addEventListener('pointercancel', () => { consumed = false; }, true);
 }
