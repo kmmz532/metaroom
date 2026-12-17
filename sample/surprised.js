@@ -43,7 +43,7 @@ export default function surprised({ player }) {
         previous=getCustomExpression();time=0;apply();
         if(getActiveExpression()!==CUSTOM_EXPRESSION)setExpression(CUSTOM_EXPRESSION);
       }
-      const gaze=()=>isActive()?(reducedMotion.matches?.28:.8):0;
+      const gaze=()=>isActive()?.8:0;
       context.hooks.on('player:update',dt=>{
         if(previous!==null&&!isActive()){
           if(ownsCustom())setCustomExpression(previous);
@@ -53,7 +53,7 @@ export default function surprised({ player }) {
         time+=Math.max(0,Number.isFinite(dt)?dt:0);apply();
       });
       context.hooks.filter('render:rate',rate=>isActive()?Math.max(rate,30):rate);
-      context.hooks.filter('player:pose-context',pose=>({...pose,anxiousGaze:Math.max(pose.anxiousGaze??0,gaze())}));
+      context.hooks.filter('player:pose-context',pose=>({...pose,anxiousGaze:Math.max(pose.anxiousGaze??0,gaze()*(reducedMotion.matches?.35:1))}));
       context.hooks.filter('multiplayer:action',action=>gaze()>(action.hotelGaze??0)
         ? {...action,hotelGaze:gaze(),hotelGazeTime:Math.round(player.controller.eyes.time*1000)/1000}:action);
       // Prefer the composed expression if the model has usable individual eye
