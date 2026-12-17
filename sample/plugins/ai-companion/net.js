@@ -9,12 +9,15 @@ const POSITION_LIMIT = 2048;
 const EXPRESSIONS = ['joy', 'surprised', 'sad'];
 const round = (key, value) => (typeof value === 'number' ? Math.round(value * 1000) / 1000 : value);
 
-export function packState(record, { avatar, crouch, count }) {
+export function cleanCompanionName(value){return typeof value==='string'?value.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,24):'';}
+export function packState(record, { avatar, crouch, count, seated=0, name }) {
   const { id, params, expression, look, blink, ...rest } = record.action;
   const state = {
     v: avatar,
     p: [record.position.x, record.position.y, record.position.z, record.heading],
     c: crouch,
+    s: seated||undefined,
+    m: cleanCompanionName(name)||undefined,
     n: count,
     e: expression,
     i: id,
@@ -23,6 +26,7 @@ export function packState(record, { avatar, crouch, count }) {
   };
   let packed = JSON.parse(JSON.stringify(state, round));
   if (JSON.stringify(packed).length > LIMIT) packed = { ...packed, i: undefined, r: undefined };
+  if(JSON.stringify(packed).length>LIMIT)delete packed.m;
   return packed;
 }
 
@@ -44,6 +48,8 @@ export function readState(raw) {
     position: { x: raw.p[0], y: raw.p[1], z: raw.p[2] },
     heading: raw.p[3],
     crouch: raw.c === 1 ? 1 : 0,
+    seated: Number.isFinite(raw.s)?Math.max(0,Math.min(1,raw.s)):0,
+    name:cleanCompanionName(raw.m),
     count: Number.isSafeInteger(raw.n) ? raw.n : 0,
     action,
     raw: { ...extra, hotelReach: raw.r }
@@ -52,7 +58,13 @@ export function readState(raw) {
 
 // 呼び掛けを読む。ほかの人がいる部屋では、「AI」と呼ばれた発言だけを仲間への言葉とみなす
 const NAME = /(^|[^A-Za-zＡ-Ｚａ-ｚ])(AI|ＡＩ)(くん|ちゃん|さん)?(?![A-Za-zＡ-Ｚａ-ｚ])/i;
-export function addressed(text, crowded) {
+export function addressed(text, crowded, name='') {
+  const plain=text.trim();
+  const custom=cleanCompanionName(name);
+  if(custom&&plain.toLowerCase().startsWith(custom.toLowerCase())){
+    const rest=plain.slice(custom.length);
+    if(/^(?:くん|ちゃん|さん|[、,，\s:：!！]|$)/.test(rest))return rest.replace(/^(くん|ちゃん|さん)?[、,，\s:：!！]*/,'').trim();
+  }
   if (!crowded) return text;
   return NAME.test(text) ? text.replace(NAME, '$1').replace(/^[、,，\s:：!！]+|[、,，\s]+$/g, '') : null;
 }
