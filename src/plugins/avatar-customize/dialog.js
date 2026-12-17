@@ -146,5 +146,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate }) {
   wheel.set(colorOf(selected));
   refresh();
 
-  return openBesideAvatar({ dialog, t, title: t('avatarCustomize.title', { name: avatar.name }), body, view, rotate });
+  const title=t('avatarCustomize.title', { name: avatar.name });
+  if(!view)return dialog.openDialog('avatar-customize',title,body);
+  return openBesideAvatar({ dialog, t, title, body, view, rotate });
 }
