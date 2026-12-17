@@ -19,6 +19,7 @@ import audio from 'metaroom/plugins/audio';
 import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 import portal from 'metaroom/plugins/portal';
 import portalGate from './plugins/portal-gate/index.js';
+import shaderStyles from './plugins/shaders/index.js';
 import worldLink, { lang as worldLinkLang } from 'metaroom/plugins/world-link';
 
 // ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ・キー操作・設定画面。metaroom の createMetaroom） ----
@@ -56,7 +57,7 @@ for (const element of document.querySelectorAll('[data-t-placeholder]'))
 
 // ---- 描画 ----
 registerPwa({ name: 'metaroom-sample' });
-scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.2));
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.2), new THREE.DirectionalLight(0xffffff, 0));
 
 // ---- 部屋（幅 8 m × 奥行き 8 m、天井 2.8 m） ----
 // 部屋と庭は別のエリア。それぞれのグループに入れ、今いるエリアだけを表示する
@@ -74,6 +75,7 @@ floor.rotation.x = -Math.PI / 2;
 floor.position.y = 0.002;
 roomGroup.add(floor);
 const wallMaterial = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, side: THREE.BackSide });
+wallMaterial.userData.castShadow = false;
 const walls = new THREE.Mesh(new THREE.BoxGeometry(HALF * 2, CEILING, HALF * 2), wallMaterial);
 walls.position.y = CEILING / 2;
 roomGroup.add(walls);
@@ -259,6 +261,7 @@ void avatar.restore();
 
 // ---- プラグイン ----
 host.use(lamp({ scene: roomGroup, position: new THREE.Vector3(2.8, 0, 2.8) }));
+host.use(shaderStyles());
 // プラグインが知らせる出来事は、フックで受け取る
 hooks.on('lamp:change', (on) =>
   showToast(t('sample.lampChanged', { state: t(on ? 'sample.lampOn' : 'sample.lampOff') }))
