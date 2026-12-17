@@ -61,7 +61,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       let auto = loadPref(pref('auto'), false);
       let companionName=cleanCompanionName(loadPref(pref('name'),''));
       const displayName=()=>companionName||t('aiCompanion.name');
-      const customValues=()=>loadPref(pref('customization'),{},v=>v&&typeof v==='object'&&!Array.isArray(v));
+      let customValues=loadPref(pref('customization'),{},v=>v&&typeof v==='object'&&!Array.isArray(v));
       let receivedProfile=null;
       // 一覧にない値（外した標準アバターなど）は、最初のアバターにする
       const choices = { ...Object.fromEntries(avatars.map((a) => [a.id, a.name ?? a.id])), [BOX]: t('aiCompanion.avatar.box') };
@@ -125,7 +125,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             savePref(pref('avatar'), choice);
             model = choice;
           }
-          await target.setAvatar(model === BOX ? null : model,customValues()[choice]??null);
+          await target.setAvatar(model === BOX ? null : model,customValues[choice]??null);
         } catch (error) {
           console.error('AI companion avatar failed', error);
           showToast(t('aiCompanion.avatar.failed'));
@@ -142,7 +142,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         const avatar={name:displayName(),get customization(){return body===target&&choice===id&&target.customization===original?editor:null;}};
         const editor={definition:original.definition,get value(){return original.value;},set(value){
           if(avatar.customization!==editor)return;
-          original.set(value);savePref(pref('customization'),{...customValues(),[id]:original.value});
+          original.set(value);customValues={...customValues,[id]:original.value};savePref(pref('customization'),customValues);
         }};
         context.dialog.closeDialog();
         if(openCustomizeDialog({dialog:context.dialog,t,avatar}))context.dialog.onDialogClose(()=>context.app.settings.open());
@@ -314,7 +314,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           if(id==='follow')return hasNext?{poll:()=>Math.hypot(body.record.position.x-people()[0].position.x,body.record.position.z-people()[0].position.z)<1.85?'done':'running'}:true;
           return {poll:()=>{
             const now=playing?.progress?.(ID);
-            if(!now||now.down||now.terminal)return 'failed';
+            if(!now||now.down)return 'failed';
+            if(now.terminal)return id==='open'&&now.phase==='complete'?'done':'failed';
             if(id==='open')return now.room!==before?.room?'done':order!=='open'&&!now.busy&&now.phase!=='opening'?'failed':'running';
             if(id==='search')return now.ready&&!now.busy?'done':order!=='search'&&!now.busy?'failed':'running';
             if(id==='hide')return now.hidden?'done':'running';
@@ -337,6 +338,14 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         if(body.seat)body.stand();else if(!begin())return false;
         return {poll:()=>{
           if(!started){if(body.seat)return 'running';if(!begin())return 'failed';}
+          return trickFailed?'failed':tricks.busy()?'running':'done';
+        },cancel:()=>tricks.cancel()};
+      }
+      function trickHandle(trick,sender){
+        let started=false;
+        body.stand();
+        return {poll(){
+          if(!started){if(body.seat)return 'running';if(!doTrick(trick,sender))return 'failed';started=true;}
           return trickFailed?'failed':tricks.busy()?'running':'done';
         },cancel:()=>tricks.cancel()};
       }
@@ -376,8 +385,11 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         return {poll:()=>occupied(seat)?'failed':body?.seatStatus()??'failed',cancel:()=>body?.stand()};
       }
       context.register('ai-action','sit',{description:'Find a nearby available chair, walk to it and sit / 近くの空いている椅子に座る',available:()=>present()&&!currentGame()&&chairCandidates().length>0,execute:(_args,{sender})=>startSit(sender)});
-      context.register('ai-action','stand',{description:'Stand up from a chair / 椅子から立つ',available:()=>present()&&!currentGame(),execute:()=>{body.stand();return {poll:()=>body.record.seated<=0.01?'done':'running'};}});
-      hooks.filter('player:seat-occupied',(value,seat)=>value||Boolean((leads()?body:guest?.body)?.isVisible()&&((leads()?body:guest?.body)?.record.seated??0)>.3&&Math.hypot((leads()?body:guest.body).record.position.x-seat.x,(leads()?body:guest.body).record.position.z-seat.wz)<.45));
+      context.register('ai-action','stand',{description:'Stand up from a chair / 椅子から立つ',available:()=>present()&&!currentGame(),execute:()=>{body.stand();return {poll:()=>!body.seat?'done':'running'};}});
+      hooks.filter('player:seat-occupied',(value,seat)=>{
+        const actor=leads()?body:guest?.body;
+        return value||Boolean(actor?.isVisible()&&actor.record.seated>.3&&Math.hypot(actor.record.position.x-seat.x,actor.record.position.z-seat.wz)<.45);
+      });
       function fallback(text,sender){
         const playing=currentGame(),calm=playing?.calm?.()??true;
         if(!playing&&/(椅子|いす|イス|chair|seat).{0,12}(座|すわ|sit)|^(?:座|すわ)って(?:みて)?[。！!]*$|\bsit down\b/i.test(text)&&!/ないで|なくて|don't|do not/i.test(text)){
@@ -417,7 +429,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
               history.push({role:'user',content:text},{role:'assistant',content:accepted?JSON.stringify(call):JSON.stringify({reply:t('aiCompanion.say.cannotAct')})});
             }else if(call?.reply){
               // Keep explicit offline commands working if the model only talks.
-              if(fallback(text,sender))continue;
+              if(!/してから|したら|その後|次に|\bthen\b|\bafter\b/i.test(text)&&fallback(text,sender))continue;
               const reply=cleanReply(call.reply);
               say(reply||t('aiCompanion.say.unclear'),moodOfReply(reply)??moodOfReply(text));
               history.push({role:'user',content:text},{role:'assistant',content:JSON.stringify({reply})});
@@ -575,18 +587,18 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         if (guest.avatar !== model) {
           guest.avatar = model;
           const { body: target } = guest;
-          target.setAvatar(model,receivedProfile?.avatar===model?receivedProfile.value:null).then(()=>{if(guest?.body===target&&guest.avatar===model&&receivedProfile?.avatar===model)target.customization?.set(receivedProfile.value);}).catch((error) => {
+          target.setAvatar(model,receivedProfile&&receivedProfile.avatar===model?receivedProfile.value:null).then(()=>{if(receivedProfile&&guest?.body===target&&guest.avatar===model&&receivedProfile.avatar===model)target.customization?.set(receivedProfile.value);}).catch((error) => {
             console.error('AI companion avatar failed', error);
             return target.setAvatar(null);
           });
         }
       });
       context.shared.define('ai-companion:appearance',{
-        read:()=>leads()?{avatar:choice===CUSTOM||choice===BOX?null:choice,value:choice===CUSTOM?null:readCustomValue(customValues()[choice])}:receivedProfile,
+        read:()=>leads()?{avatar:choice===CUSTOM||choice===BOX?null:choice,value:choice===CUSTOM?null:readCustomValue(customValues[choice])}:receivedProfile,
         validate:()=>false,
         accept:v=>v===null||Boolean(v&&typeof v==='object'&&(v.avatar===null||avatars.some(a=>a.id===v.avatar))&&(v.value===null||readCustomValue(v.value))),
         equal:(a,b)=>JSON.stringify(a)===JSON.stringify(b),
-        apply:v=>{receivedProfile=v;if(guest&&guest.avatar===v?.avatar)guest.body.customization?.set(v.value);}
+        apply:v=>{receivedProfile=v;if(v&&guest&&guest.avatar===v.avatar)guest.body.customization?.set(v.value);}
       });
       hooks.on('multiplayer:leave',()=>{dropGuest();receivedProfile=null;});
       function updateGuest(dt) {
