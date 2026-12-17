@@ -33,15 +33,19 @@ export function placeRoomChain(canonical){
  const combinations=[[]];
  for(const turn of turns){const prev=combinations.splice(0);for(const a of prev)for(const side of [turn.mirror,-turn.mirror,0])combinations.push([...a,side]);}
  combinations.sort((a,b)=>Number(Boolean(b[chaseIndex]))-Number(Boolean(a[chaseIndex]))||b.filter(Boolean).length-a.filter(Boolean).length);
+ // Rooms up to a collision depend only on the choices made so far, so every
+ // later combination sharing that prefix fails the same way.
+ const deadPrefixes=new Set();
  for(const choice of combinations){
-  const placed=[];let q=0,turnIndex=0,anchor={x:HOTEL_X,z:4.5},valid=true;
+  if(deadPrefixes.size&&choice.some((_,i)=>deadPrefixes.has(choice.slice(0,i+1).join())))continue;
+  const placed=[],bounds=[];let q=0,turnIndex=0,anchor={x:HOTEL_X,z:4.5},valid=true;
   for(const p of canonical){
    const bend=p.turn||p.chaseTurn?choice[turnIndex++]:0;
    const entry=rotate(p.entryX,p.depth/2,q);
    const room={...p,bend,decoyX:(p.chaseTurn||p.junction)&&bend?0:p.decoyX, junction:Boolean(p.junction&&bend),renderMirror:bend||p.mirror,quarter:q,world:{x:anchor.x-entry.x,z:anchor.z-entry.z}};
    const b=roomBounds(room);
-   if(placed.some((r,i)=>intersects(roomBounds(r),b,i===placed.length-1?0:.18))){valid=false;break;}
-   placed.push(room);
+   if(bounds.some((other,i)=>intersects(other,b,i===bounds.length-1?0:.18))){deadPrefixes.add(choice.slice(0,turnIndex).join());valid=false;break;}
+   placed.push(room);bounds.push(b);
    anchor=localToWorld(room,exitLocal(room));q-=bend;
   }
   if(valid)return placed;

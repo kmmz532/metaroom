@@ -26,8 +26,9 @@ npm run sample:build  # dist-sample/ に書き出す
 
 ```sh
 npm install
-npm test
-npm run lint
+npm run check       # lint とテストをまとめて実行する（push の前に実行する）
+npm run test:watch  # 変更に関係するテストだけを再実行する
+node --test test/night-hotel.test.mjs  # 1ファイルだけ実行する
 ```
 
 ## 効果音
