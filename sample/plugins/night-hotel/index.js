@@ -9,9 +9,10 @@ import { resultView, historyView } from './result-view.js';
 import { createHotelHud } from './hud.js';
 import { createHotelTouchUi } from './touch-ui.js';
 import { prefetchHotelArt } from './art.js';
-import { lighterModel, lockpickModel, keyModel, disposeItem } from './items.js';
+import { lighterModel, lockpickModel, keyModel, disposeItem, lockFrame, placeHandTool, resetHeldModels } from './items.js';
 import { createHotelLights } from './render.js';
 import { updateCutaway } from './cutaway.js';
+import { closetPeekPose } from './closet-view.js';
 import { createHotelAnimation, ease } from './animation.js';
 import { HOTEL_ENTRANCE } from '../../doorway.js';
 import './style.css';
@@ -134,8 +135,22 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
       const viewHeight=()=>player.avatar.height*(1-.70*player.movement.state.proneBlend)*(1-.36*sittingOnFloor());
       const orbitHead=new THREE.Vector3();
+      let savedPeekLook=null;
+      const closetViewActive=()=>Boolean(inHotel()&&localCloset&&(hideMotion?(hideMotion.entering?hideMotion.t>=.95:hideMotion.t<.30):localHidden));
+      function restorePeekLook(){if(!savedPeekLook)return;player.view.setYaw(savedPeekLook.yaw);player.view.setPitch(savedPeekLook.pitch);savedPeekLook=null;}
+      hooks.guard('view:avatar',()=>!closetViewActive());
+      hooks.guard('view:arms',()=>!closetViewActive());
       hooks.filter('view:override',(overridden)=>{
-        if(overridden||!inHotel()||player.view.state.mode!==3||player.photo.state.active)return overridden;
+        if(!closetViewActive())restorePeekLook();
+        if(overridden||!inHotel()||player.photo.state.active)return overridden;
+        if(closetViewActive()){
+          if(!savedPeekLook){savedPeekLook={yaw:player.view.state.yaw,pitch:player.view.state.pitch};player.view.setYaw(localCloset.yaw);player.view.setPitch(0);}
+          const p=closetPeekPose(localCloset,player.view.state.yaw,player.view.state.pitch);
+          player.view.setYaw(p.yaw);player.view.setPitch(p.pitch);
+          camera.position.set(p.x,p.y,p.z);camera.lookAt(p.x+p.dx,p.y+p.dy,p.z+p.dz);
+          return true;
+        }
+        if(player.view.state.mode!==3)return overridden;
         const height=viewHeight();orbitHead.copy(actor.position);orbitHead.y+=height*.88;
         player.view.update({head:orbitHead,baseY:actor.position.y,height,clamp:pos=>{pos.y=Math.max(.18,pos.y);}});
         return true;
@@ -337,6 +352,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         touchUi.enter();
       }
       function restoreView() {
+        restorePeekLook();
         releaseTopBar?.();
         releaseTopBar = null;
         if (savedView) {
@@ -604,7 +620,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(Math.hypot(at.x-actor.position.x,at.z-actor.position.z)>1.7)return false;
         const delay=mode==='unlock'?.82:mode==='pickup'?.45:.27;
         const seed=snapshot.seed,attempt=snapshot.attempt,room=localRoom;
-        animation.play(node,mode);
+        animation.play(node,mode,prop);
         pending={kind:mode,time:delay,total:delay,prop,target:node,run:()=>{
           if(inHotel()&&snapshot?.seed===seed&&snapshot.attempt===attempt&&localRoom===room&&!terminal(snapshot.phase))run();
         }};
@@ -1145,8 +1161,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (!inHotel()) return;
         // Only the local third-person camera uses cutaway walls. Geometry and
         // collision state remain unchanged for movement and network peers.
-        updateCutaway(rooms,camera.position,actor.position,viewHeight(),player.view.state.mode===3);
-        if (player.view.state.mode===2) {
+        const peeking=closetViewActive();
+        updateCutaway(rooms,camera.position,actor.position,viewHeight(),player.view.state.mode===3&&!peeking);
+        if (player.view.state.mode===2&&!peeking) {
           const b=localRoom.bounds;
           camera.position.x=THREE.MathUtils.clamp(camera.position.x,b.minX+.12,b.maxX-.12);
           camera.position.z=THREE.MathUtils.clamp(camera.position.z,b.minZ+.12,b.maxZ-.12);
@@ -1168,14 +1185,16 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const yaw = player.firstPerson() ? player.view.state.yaw : actor.rotation.y;
         const pitch = player.firstPerson() ? player.view.state.pitch : 0;
         direction.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).normalize();
-        lighter.visible=false;pick.visible=false;lighterLight.intensity=0;
+        resetHeldModels(lighter,pick,heldKey);lighterLight.intensity=0;
         if (pending?.prop || carryingItem()) {
           const hand = player.poseContext().rig?.rightHand;
           if (hand?.isObject3D) hand.getWorldPosition(handPosition);
           else handPosition.set(actor.position.x - Math.cos(yaw) * 0.24 + Math.sin(yaw) * 0.42, actor.position.y + 1.05, actor.position.z + Math.sin(yaw) * 0.24 + Math.cos(yaw) * 0.42);
           if(pending?.prop){
             heldLight.hide();const model=pending.prop==='K'?heldKey:pick;
-            model.visible=true;model.position.copy(handPosition);model.rotation.set(0,yaw,Math.PI/2*THREE.MathUtils.clamp(1-pending.time/pending.total,0,1));
+            // No synthetic hand position for a precision tool. The grip must
+            // stay attached to a real hand, with its shaft pointing into the lock.
+            if(hand?.isObject3D){const {normal}=lockFrame(pending.target);placeHandTool(model,pending.prop,handPosition,normal.negate(),Math.PI/2*ease((1-pending.time/pending.total-.48)/.45));}
           }else if(heldCode==='F'){
             heldLight.update(handPosition,direction,beamOn());
             flashlight.position.copy(handPosition).addScaledVector(direction,.19);
@@ -1196,7 +1215,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             if(code==='F')prop=createFlashlight(scene);
             else{
               const model=code==='L'?lighterModel():code==='K'?keyModel():lockpickModel();scene.add(model);
-              prop={update(position,dir,on){model.visible=true;model.position.copy(position);model.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);if(code==='L')model.userData.flame.visible=on;},hide(){model.visible=false;},dispose(){disposeItem(model);}};
+              prop={update(position,dir,on){if(code==='K'){placeHandTool(model,code,position,dir);}else{model.visible=true;model.position.copy(position);model.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);}if(code==='L')model.userData.flame.visible=on;},hide(){model.visible=false;},dispose(){disposeItem(model);}};
             }
             prop.code=code;remoteLights.set(remote.id,prop);
           }

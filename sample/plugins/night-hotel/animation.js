@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { unlockGrip } from './items.js';
 import { getActiveExpression, setExpression, getCustomExpression, setCustomExpression, adjustableExpressions, availableExpressions, CUSTOM_EXPRESSION } from '@metaroom/avatar/avatar-expression-state.js';
 
 export const ease = (value) => {
@@ -26,7 +27,8 @@ export function createHotelAnimation(context) {
       showHands: true,
       face: { x: point.x, z: point.z },
       aim(time) {
-        if (handle) handle.getWorldPosition(target);
+        if (handle && params.mode==='unlock' && params.prop)target.copy(unlockGrip(handle,params.prop,.018*ease((time-.26)/.36)));
+        else if (handle) handle.getWorldPosition(target);
         else target.copy(point);
         return { rightTarget: target, rightPalm: [0, 0, 1], weight: 1 - ease((time - release) / (1.1-release)) };
       },
@@ -35,9 +37,10 @@ export function createHotelAnimation(context) {
     };
   }
   context.register('avatar-action', 'hotel-reach', (params) => reach(params));
-  function play(handle, mode='reach') {
+  function play(handle, mode='reach', prop='') {
     if (!handle) return;
-    const params = { position: handle.getWorldPosition(new THREE.Vector3()).toArray(), mode };
+    const point=mode==='unlock'&&prop?unlockGrip(handle,prop,.018):handle.getWorldPosition(new THREE.Vector3());
+    const params = { position: point.toArray(), mode, prop };
     player.playEmote('hotel-reach', reach(params, handle), params);
   }
   function fear(on, intensity = 1) {
