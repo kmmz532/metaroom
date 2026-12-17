@@ -1,3 +1,4 @@
+import { BEND_Z, canonicalPoint, canonicalBounds, localToWorld } from './world-map.js';
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots } from './game.js';
 import { batchRoom } from './render.js';
@@ -304,10 +305,12 @@ export function buildPendant(parent,palette,bulb){
  return parent;
 }
 
-export function createHotelRoom(scene, palette, number, plan, { centre: z, depth: DEPTH, width: WIDTH, entryX=0, exitX=0, decoyX=null }) {
+export function createHotelRoom(scene, palette, number, plan, layout) {
+  const {centre:z,depth:DEPTH,width:WIDTH,entryX=0,exitX=0,decoyX=null,bend=0}=layout;
+  if(bend)plan={...plan,mirror:layout.renderMirror};
   const x = 40;
   const localEntry=entryX*plan.mirror,localExit=exitX*plan.mirror;
-  const turn=plan.layout==='turn',turnX=.8,turnZ=-1.35;
+  const turn=plan.layout==='turn'&&!bend,turnX=bend?WIDTH/2-.03:.8,turnZ=BEND_Z;
   const serviceWalls=['storage','chase','finale'].includes(plan.layout);
   const wall=(serviceWalls?palette.serviceWall:['bedroom','library','reception'].includes(plan.layout)?palette.stripeWall:palette.wall).clone();
   if(!serviceWalls)wall.color.setHex([0xe3d7bf,0xb5c5af,0xd3a7a0][plan.tint]);
@@ -341,11 +344,23 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   box(roof, palette.ceiling, 0, HEIGHT + 0.05, 0, WIDTH, 0.1, DEPTH);
 
   for (const side of [-1, 1]) {
-    const wallX = side * (WIDTH / 2 + 0.06);
-    const sideWall=wallSection(wallX,0,.20,DEPTH);
-    sideWalls.set(side,sideWall);
-    buildWall(sideWall,palette,wall,{x:wallX,z:0,length:DEPTH,axis:'z',faces:[-side],service:serviceWalls});
+    const lateral=bend&&side===1;
+    const wallX = side * (WIDTH / 2 + (lateral?-.06:.06));
+    if(lateral){
+      const decoration=new THREE.Group();group.add(decoration);sideWalls.set(side,decoration);
+      for(const [a,b] of wallSpans(-DEPTH/2,DEPTH/2,turnZ,DOOR_OPENING.width)){
+        const mid=(a+b)/2,part=wallSection(wallX,mid,.20,b-a);
+        buildWall(part,palette,wall,{x:wallX,z:mid,length:b-a,axis:'z',faces:[-side],service:serviceWalls});
+      }
+      const lintel=new THREE.Group();group.add(lintel);
+      buildDoorLintel(lintel,palette,wall,{x:wallX,z:turnZ,length:DOOR_OPENING.width,openingHeight:DOOR_OPENING.height,thickness:WALL_THICKNESS,axis:'z',faces:[-side],service:serviceWalls});
+      cutPart(lintel,wallX,turnZ,.14,DOOR_OPENING.width,HEIGHT,false);cutaways.at(-1).bounds.min.y=DOOR_OPENING.height;
+    }else{
+      const sideWall=wallSection(wallX,0,.20,DEPTH);sideWalls.set(side,sideWall);
+      buildWall(sideWall,palette,wall,{x:wallX,z:0,length:DEPTH,axis:'z',faces:[-side],service:serviceWalls});
+    }
     const backZ = boundaryWallZ(DEPTH,side);
+    if(bend&&side===-1){const full=wallSection(0,backZ,WIDTH,.20);buildWall(full,palette,wall,{x:0,z:backZ,length:WIDTH,faces:[1],service:serviceWalls});continue;}
     const openingX=side===1?localEntry:localExit;
     for(const [left,right] of wallSpans(-WIDTH/2,WIDTH/2,openingX,DOOR_OPENING.width)){
       const cx=(left+right)/2,sideWidth=right-left;
@@ -361,7 +376,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   const rear = createDoor(group, palette, { x:localEntry,z: DEPTH / 2 - 0.03, label: number === 1 ? 'EXIT' : doorNumber(number - 1), mirror: plan.mirror });
   rear.frame.rotation.y = Math.PI;
   rear.frame.visible = number === 1;
-  const door = createDoor(group, palette, { x:turn?turnX:localExit,z:turn?turnZ:-DEPTH/2+.03, label: doorNumber(number), mirror: plan.mirror, service: ['storage','chase','finale'].includes(plan.layout) });
+  const door = createDoor(group, palette, { x:turn||bend?turnX:localExit,z:turn||bend?turnZ:-DEPTH/2+.03, label: doorNumber(number), mirror: plan.mirror, service: ['storage','chase','finale'].includes(plan.layout) });
   let turnCollider=null;
   if(turn){
     // The numbered lateral door leads into a return corridor. The forward
@@ -381,7 +396,8 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     const archZ=-DEPTH/2+.045;
     for(const s of [-1,1])box(group,palette.trim,localExit+s*.79,1.21,archZ,.12,2.42,.24);
     box(group,palette.trim,localExit,2.46,archZ,1.7,.12,.24);
-  }else cutDoor(door,localExit,-DEPTH/2+.03,1.64,.42);
+  }else if(bend){door.frame.rotation.y=-Math.PI/2;cutDoor(door,turnX,turnZ,.42,1.64);}
+  else cutDoor(door,localExit,-DEPTH/2+.03,1.64,.42);
   cutDoor(rear,localEntry,DEPTH/2-.03,1.64,.42);
   let decoy=null;
   if(decoyX!==null){
@@ -416,7 +432,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   // Recessed electrical panel near the entrance; it does not occupy floor space.
   let powerPanel=null;
   if(plan.powerPanel){
-    const panelX=turn?-.9:1.22;
+    const panelX=turn||bend?-.9:1.22;
     const panel=new THREE.Group();panel.position.set(panelX,1.32,DEPTH/2-.16);group.add(panel);
     box(panel,palette.dark,0,0,0,.37,.46,.12);
     box(panel,palette.trim,0,0,-.075,.32,.4,.035);
@@ -426,7 +442,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     powerPanel={handle,led,ledMat,target:{x:x+panelX*plan.mirror,z:z+DEPTH/2-.85}};
   }
   // A dresser, drawer pulls, a book and a small framed picture.
-  const tableX = turn?.02:WIDTH / 2 - 0.65;
+  const tableX = (turn||bend) ? .02 :WIDTH / 2 - 0.65;
   const tableZ = plan.layout === 'ballroom' ? 1.25 : plan.tableZ;
   const dy = y => y * 0.76;
   let keyHintPlace = plan.keyPlace;
@@ -780,6 +796,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     if (bedCollider) obstacles.push(footprint(-2.1, -2.1, 1.55, 2.1));
     for (const desk of desks) obstacles.push(footprint(desk.cx + desk.approachSide * 0.9, desk.cz, 1.4, 1.1));
     if(turn)obstacles.push(footprint((turnX+WIDTH/2)/2,0,WIDTH/2-turnX,DEPTH));
+    if(bend)obstacles.push(footprint(WIDTH/2-.6,turnZ,1.6,2.3));
     const spot = chooseSurface(WIDTH, DEPTH, plan.surfaceSide, obstacles);
     if (!spot) {
       keyHintPlace = 'dresser';
@@ -946,14 +963,14 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     drawer.target.z = z + tableZ + (drawer.index - 1) * 0.36;
   }
   const rugPalette={...palette,carpet:['bedroom','library'].includes(plan.layout)?palette.alternateRug:palette.carpet};
-  if(!turn)for(const rug of planRugs(plan.layout,WIDTH,DEPTH,rugObstacles))buildRug(group,rugPalette,rug.width,rug.depth,rug.z);
+  if(!turn&&!bend)for(const rug of planRugs(plan.layout,WIDTH,DEPTH,rugObstacles))buildRug(group,rugPalette,rug.width,rug.depth,rug.z);
   for(const part of cutaways)if(part.full.userData.staticWall)batchRoom(part.full);
   batchRoom(group);
-  return {
+  const room={
     number, bulbMaterial, lightLevel: 6.8,
     id: roomId(number), group, roof, cutaways, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, decoy, lowPass, drawers, battery, loot, chest, powerPanel, circuits, plan, tableX, bedCollider,
     spawn: { x:x+entryX, z: z + DEPTH / 2 - 1.2 },
-    exit: turn?{x:worldX(turnX-.52),z:z+turnZ}:{ x:x+exitX, z: z - DEPTH / 2 + 0.34 },
+    exit: turn||bend?{x:worldX(turnX-.52),z:z+turnZ}:{ x:x+exitX, z: z - DEPTH / 2 + 0.34 },
     thresholdExit:{x:x+exitX,z:z-DEPTH/2+.34},turnCollider,
     entrance: { x:x+entryX, z: z + DEPTH / 2 - 0.34 },
     bedTarget: { x: worldX(-0.95), z: z - 2.1 },
@@ -965,8 +982,9 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     batteryTarget: { x: worldX(tableX - 0.70), z: z + tableZ - 0.27 },
     lootTarget: plan.lootDrawer>=0 ? drawers[plan.lootDrawer].target : { x: worldX(tableX - 0.75), z: z + tableZ + 0.08 },
     supports: [...colliders, ...(bedCollider ? [bedCollider] : [])].filter(c => Number.isFinite(c.topY)),
-    centre: { x, z }
+    centre: { x, z }, layout
   };
+  return placeRoomGeometry(room,layout);
 }
 
 export function disposeHotel(groups) {
@@ -984,4 +1002,28 @@ export function disposeHotel(groups) {
     group.removeFromParent();
   }
   for (const resource of resources) resource.dispose();
+}
+
+// The builder uses its original unfolded coordinates. Convert every world-space
+// point and box once, after mirroring, so geometry, physics and actions agree.
+function placeRoomGeometry(room,p){
+ const seen=new Set();
+ const point=at=>{if(at&&!seen.has(at)){seen.add(at);Object.assign(at,canonicalPoint(p,at));}};
+ const box=b=>{if(b&&!seen.has(b)){seen.add(b);Object.assign(b,canonicalBounds(p,b));}};
+ const yaw=(p.quarter??0)*Math.PI/2;
+ box(room.bounds);box(room.bedCollider);box(room.turnCollider);
+ for(const b of [...room.colliders,...room.supports])box(b);
+ for(const part of room.cutaways){
+  const a=canonicalPoint(p,part.bounds.min),b=canonicalPoint(p,part.bounds.max);
+  Object.assign(part.bounds.min,{x:Math.min(a.x,b.x),z:Math.min(a.z,b.z)});
+  Object.assign(part.bounds.max,{x:Math.max(a.x,b.x),z:Math.max(a.z,b.z)});
+ }
+ for(const item of [...room.closets,...room.desks,...room.sideDoors,...room.drawers,...room.circuits,room.powerPanel,room.decoy].filter(Boolean)){
+  point(item.target);point(item.position);box(item.collider);box(item.bounds);
+  if(Number.isFinite(item.yaw))item.yaw+=yaw;
+ }
+ for(const name of ['spawn','exit','thresholdExit','entrance','bedTarget','bedPosition','terminalTarget','keyTarget','drawerTarget','batteryTarget','lootTarget','sideKeyTarget'])point(room[name]);
+ room.centre=p.world??room.centre;room.group.position.set(room.centre.x,0,room.centre.z);room.group.rotation.y=yaw;
+ room.group.updateMatrixWorld(true);
+ return room;
 }

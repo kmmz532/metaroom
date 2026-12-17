@@ -1,3 +1,4 @@
+import {contains,localToWorld} from './world-map.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -42,15 +43,15 @@ export function createHotelLights(scene) {
     update(rooms, position) {
       group.visible = true;
       // Prioritize the occupied floor, then nearby fixtures. Keep a bounded pool.
-      const local = rooms.find(r => position.z >= r.bounds.minZ && position.z <= r.bounds.maxZ);
+      const local = rooms.find(r=>contains(r.bounds,position));
       const candidates = rooms.flatMap(room => room.lights.map(fixture => ({
-        room, fixture, distance: Math.hypot(room.centre.x + fixture.x * room.plan.mirror - position.x, room.centre.z + fixture.z - position.z)
-      }))).sort((a,b) => Number(b.room === local) - Number(a.room === local) || a.distance-b.distance);
+        room, fixture, at:localToWorld(room.layout,{x:fixture.x*room.plan.mirror,z:fixture.z})
+      }))).map(item=>({...item,distance:Math.hypot(item.at.x-position.x,item.at.z-position.z)})).sort((a,b)=>Number(b.room===local)-Number(a.room===local)||a.distance-b.distance);
       let index = 0;
-      for (const {room, fixture} of candidates.slice(0, lights.length)) {
+      for (const {room, fixture, at} of candidates.slice(0, lights.length)) {
         const light = lights[index++];
         if (fixture.mount) light.position.copy(fixture.mount.localToWorld(point.set(0, -0.48, 0)));
-        else light.position.set(room.centre.x + fixture.x * room.plan.mirror, fixture.y, room.centre.z + fixture.z);
+        else light.position.set(at.x,fixture.y,at.z);
         light.distance = fixture.range ?? 8;
         light.intensity = room.lightLevel * (fixture.strength ?? 1);
       }
