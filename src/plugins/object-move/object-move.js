@@ -166,6 +166,8 @@ export function createObjectMover({
     dialog.setAttribute('aria-label', f.label);
     const title = document.createElement('h3');
     title.textContent = f.label;
+    title.tabIndex = -1;
+    title.setAttribute('autofocus', '');
     dialog.append(title);
     const draft = read(id);
     const inputs = ['X (m)', 'Z (m)', tr('objectMove.rotation')].map((label, i) => {
