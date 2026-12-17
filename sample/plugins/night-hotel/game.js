@@ -10,6 +10,10 @@ export const isChasePhase = phase => phase==='chase-intro'||phase==='chase';
 export const hasRoomBit = (mask,room) => Math.floor(mask/2**(room-1))%2===1;
 export const setRoomBit = (mask,room,on=true) => hasRoomBit(mask,room)===on?mask:mask+(on?1:-1)*2**(room-1);
 export const chasePosition = (positions,elapsed) => positions[CHASE_START-1].centre+positions[CHASE_START-1].depth/2+7-2.25*elapsed;
+export const DIFFICULTIES = ['classic','hard'];
+export const difficultyOf = s => s?.difficulty ?? 'classic';
+export const validDifficulty = value => DIFFICULTIES.includes(value);
+export const warningTime = (s) => difficultyOf(s)==='hard' ? (s.pass?2.5:5) : (s.pass?3.5:7);
 export const MAX_PLAYERS = 4;
 export const BACKTRACK = 4;
 export const PASS_TIME = 3.6;
@@ -112,8 +116,8 @@ export const keyAccessible = (s, plan, room) => Boolean(plan.keyPlace &&
 
 const isActive = (phase) => !['failed', 'complete', 'opening'].includes(phase);
 
-export function createRun(seed, leader, start = 1, attempt = 0) {
-  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, keyMethod: null, backOpen:false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, c: 0, p: 0, d: '00'.repeat(ROOM_COUNT), stats: [0,0,0,0,0,1], party: [[leader, false, 'F']] };
+export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'classic') {
+  const state = { seed: seed >>> 0, difficulty:validDifficulty(difficulty)?difficulty:'classic', room: 1, phase: 'safe', time: 0, key: false, keyMethod: null, backOpen:false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, c: 0, p: 0, d: '00'.repeat(ROOM_COUNT), stats: [0,0,0,0,0,1], party: [[leader, false, 'F']] };
   // Elapsed milliseconds, exit keys, guest keys, encounters survived, lockpicks spent, peak party.
   let elapsedMs = 0;
   const closetPressure = new Map();
@@ -263,6 +267,11 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
       state.stats[1]++;
       return true;
     }
+    if(kind==='wrong-door'&&state.phase==='safe'&&difficultyOf(state)==='hard'){
+      if(hasRoomBit(state.broken,room))return false;
+      state.broken=setRoomBit(state.broken,room);
+      return true;
+    }
     if (kind === 'door' && canAdvance()) {
       state.phase = 'opening';
       state.time = 0.8;
@@ -354,7 +363,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
         }
       } else if (state.phase === 'waiting' || state.phase === 'rebound') {
         state.phase = 'warning';
-        state.time = state.pass ? 3.5 : 7;
+        state.time = warningTime(state);
       } else if (state.phase === 'warning') {
         state.phase = 'passing';
         state.time = threatDuration(state);
@@ -380,7 +389,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
 export const validFailure=(f,min,max)=>Array.isArray(f)&&f.length===2&&Number.isInteger(f[0])&&f[0]>=min&&f[0]<=max&&['rush','echo','hush','chase','timeout'].includes(f[1]);
 export function validSnapshot(s) {
   return Boolean(s && Number.isInteger(s.seed) && s.seed >= 0 && s.seed <= 0xffffffff &&
-    Number.isInteger(s.room) && s.room >= 1 && s.room <= ROOM_COUNT &&
+    (s.difficulty===undefined||validDifficulty(s.difficulty)) && Number.isInteger(s.room) && s.room >= 1 && s.room <= ROOM_COUNT &&
     ['safe', 'waiting', 'warning', 'passing', 'rebound', 'opening', 'failed', 'complete','chase-intro','chase'].includes(s.phase) && (!isChasePhase(s.phase)||isChaseRoom(s.room)) &&
     Number.isFinite(s.time) && s.time >= 0 && s.time <= (isChasePhase(s.phase)||s.phase==='failed'&&isChaseRoom(s.room)?90:13) &&
     (s.failure===undefined||s.phase==='failed'&&validFailure(s.failure,firstRoom(s.room),s.room)) &&
