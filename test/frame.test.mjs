@@ -31,6 +31,13 @@ test('top-bar suppression persists across mouse events until every owner release
     assert.equal(frame.topBar.hidden, false);
     hover();
     assert.equal(body.classList.contains('top-bar-visible'), true);
+    const releaseHover=frame.suppressTopBar({allowHover:true});
+    assert.equal(frame.topBar.hidden,false);
+    assert.equal(frame.topBar.classList.contains('hover-only'),true);
+    hover();assert.equal(body.classList.contains('top-bar-visible'),true);
+    const releaseAll=frame.suppressTopBar();assert.equal(frame.topBar.hidden,true);
+    releaseAll();assert.equal(frame.topBar.hidden,false);assert.equal(frame.topBar.classList.contains('hover-only'),true);
+    releaseHover();assert.equal(frame.topBar.classList.contains('hover-only'),false);
   } finally {
     if (previousDocument === undefined) delete globalThis.document; else globalThis.document = previousDocument;
     if (previousWindow === undefined) delete globalThis.window; else globalThis.window = previousWindow;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRun, doorNumber, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, CHECKPOINTS, isChaseRoom, isChasePhase, chasePosition, hasRoomBit } from './game.js';
+import { createRun, doorNumber, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, CHECKPOINTS, isChaseRoom, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, FINALE_CIRCUITS } from './game.js';
 import { createDoor, createHotelRoom, createPalette, disposeHotel } from './hotel.js';
 import { createHotelSound } from './sound.js';
 import { createFlashlight } from './flashlight.js';
@@ -320,7 +320,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       function beginView() {
         if (savedView) return;
         savedView = true;
-        releaseTopBar = context.frame.suppressTopBar();
+        releaseTopBar = context.frame.suppressTopBar({ allowHover: true });
         savedBackground = scene.background;
         savedFog = scene.fog;
         if (player.photo.state.active) player.photo.toggle();
@@ -464,6 +464,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if(prior && !fresh && prior.seed===s.seed && prior.attempt===s.attempt){
             if(candidate.chest&&!chestOpen(prior,n)&&chestOpen(s,n))playAt('chest-open',candidate.lootTarget,.72);
             if(candidate.powerPanel&&roomUnpowered(prior,candidate.plan,n)&&!roomUnpowered(s,candidate.plan,n))playAt('switch',candidate.powerPanel.target,.72);
+            for(const circuit of candidate.circuits)if(!circuitOn(prior,circuit.index)&&circuitOn(s,circuit.index))playAt('switch',circuit.target,.8);
           }
           if (candidate.sideDoors.length) {
             const now = sideState(s, n);
@@ -556,6 +557,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       function targetFor(room, kind, index) {
         if (kind === 'door') return room.exit;
         if (kind === 'restore-power') return room.powerPanel?.target;
+        if (kind === 'circuit') return room.circuits[index]?.target;
         if (kind === 'hide') return room.closets[index ?? 0]?.target;
         if (kind === 'hide-bed') return room.bedCollider ? room.bedTarget : null;
         if (kind === 'unhide') return index === 2 ? room.bedPosition : isClosetHidden(index) && closetRoom(index) === room.number ? room.closets[closetIndex(index)]?.position : null;
@@ -597,7 +599,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if (authority()) hostAct(self(), data);
           else send('act', data);
         };
-        const handle = kind === 'door' || kind === 'pick-lock' ? room.door.handle : kind.startsWith('drawer') ? room.drawers[index]?.handle : kind==='chest'?room.chest?.handle: kind==='restore-power'?room.powerPanel?.handle: ['side-open', 'side-close', 'side-pick'].includes(kind) ? room.sideDoors[index]?.handle : null;
+        const handle = kind === 'door' || kind === 'pick-lock' ? room.door.handle : kind.startsWith('drawer') ? room.drawers[index]?.handle : kind==='chest'?room.chest?.handle: kind==='restore-power'?room.powerPanel?.handle: kind==='circuit'?room.circuits[index]?.handle: ['side-open', 'side-close', 'side-pick'].includes(kind) ? room.sideDoors[index]?.handle : null;
         if (handle && !player.sitState.active && !player.movement.isProne()) {
           animation.play(handle);
           pending = { kind: 'reach', time: 0.27, run: sendAct };
@@ -727,6 +729,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const bag=inventoryOf(s,self());
           const canTakeLoot=lootAccessible(s,room.plan,number)&& (room.plan.loot==='glowstick'? !glowCollected.has(number): !lockpickTaken(s,number)&&bag.length<INVENTORY_CAPACITY&&!(room.plan.loot==='lighter'&&bag.includes('L')));
           if(room.powerPanel && roomUnpowered(s,room.plan,number) && s.phase==='safe')actions.push(action(room.powerPanel.target,'restorePower',t('hotel.powerPanel'),()=>act('restore-power'),1.2));
+          if(number===ROOM_COUNT&&s.phase==='safe')for(const circuit of room.circuits){
+            if(!circuitOn(s,circuit.index))actions.push(action(circuit.target,'restorePower',t('hotel.circuit')+' '+(circuit.index+1),()=>act('circuit',circuit.index),1.35));
+          }
           const keyIndex = room.plan.keyDrawer;
           const keyVisible = number === s.room && !s.key && keyAccessible(s, room.plan, number);
           if (keyVisible) actions.push(action(room.keyTarget, 'take', t('hotel.key'), () => act('key'), 1.1));
@@ -763,11 +768,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             actions.push(action(room.exit, 'pickLock', t('hotel.lockpick'), () => act('pick-lock'), 1.45));
             return actions;
           }
-          const ready = s.phase === 'safe' && (!room.plan.keyPlace || s.key) && !s.party.some(([, hidden]) => hidden);
+          const ready = s.phase === 'safe' && (!room.plan.keyPlace || s.key) && finaleReady(s) && !s.party.some(([, hidden]) => hidden);
           if (number === s.room) actions.push({
             ...action(room.exit, ready ? 'open' : 'check', doorNumber(s.room), () => {
               if (ready) act('door');
-              else context.showToast(t(s.phase !== 'safe' ? 'hotel.wait' : Boolean(room.plan.keyPlace) && !s.key ? 'hotel.locked' : 'hotel.teamWait'));
+              else context.showToast(t(s.phase !== 'safe' ? 'hotel.wait' : !finaleReady(s) ? 'hotel.finaleLocked' : Boolean(room.plan.keyPlace) && !s.key ? 'hotel.locked' : 'hotel.teamWait'));
             }, 1.45)
           });
           return actions;
@@ -981,6 +986,13 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             candidate.powerPanel.ledMat.emissive.setHex(dark?0x8a2514:0x436e46);
             candidate.powerPanel.handle.rotation.x=THREE.MathUtils.damp(candidate.powerPanel.handle.rotation.x,dark?-.32:.32,8,dt);
           }
+          for(const circuit of candidate.circuits){
+            const on=circuitOn(s,circuit.index);
+            circuit.ledMat.color.setHex(on?0x83be91:0xc05d40);
+            circuit.ledMat.emissive.setHex(on?0x427b4d:0x8a2619);
+            circuit.exitLed.color.setHex(on?0x83be91:0x8a3021);
+            circuit.handle.rotation.x=THREE.MathUtils.damp(circuit.handle.rotation.x,on?.45:-.45,8,dt);
+          }
           candidate.lightLevel = 8 * flicker;
           candidate.bulbMaterial.emissiveIntensity = 0.8 * flicker;
           for (const closet of candidate.closets) {
@@ -1066,12 +1078,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const message = s.phase === 'failed' ? 'failed' : s.phase === 'complete' ? 'complete' : s.phase==='chase-intro'?'chaseIntro':s.phase==='chase'?'chaseRun':
           s.phase === 'warning' ? 'warning' : s.phase === 'passing' ? 'passing' : s.phase === 'rebound' ? 'rebound' : s.phase === 'waiting' ? 'presence' :
           s.phase === 'opening' ? 'opening' : localHidden || bedCovered ? 'hidden' :
+          number===ROOM_COUNT&&s.phase==='safe'&&!finaleReady(s)?'finaleObjective':
           CHECKPOINTS.includes(number) && number === s.room ? 'checkpoint' :
           number === s.room && Boolean(room.plan.keyPlace) && !s.key ? 'findKey' : number < s.room ? 'backtrack' : 'next';
         const searchId = `${s.seed}:${s.attempt}:${s.room}`;
         if (searchId !== searchRoom) { searchRoom = searchId; searchClock = 0; }
         if (!s.key && room.plan.keyPlace && number === s.room && !context.app.modal.isOpen() && !localHidden && !bedCovered && !['failed','complete','opening'].includes(s.phase)) searchClock += dt;
         let text = t(`hotel.${message}`);
+        if(message==='finaleObjective')text+=' '+finaleCount(s)+' / '+FINALE_CIRCUITS;
         if(rooms[s.room-1]?.plan.threat==='hush'&&['presence','warning','passing'].includes(message))text=t(message==='presence'?'hotel.hushPresence':message==='warning'?'hotel.hushWarning':'hotel.hushPassing');
         if (message === 'findKey' && searchClock >= 60) {
           if (room.plan.layout === 'corridor') {

@@ -104,5 +104,8 @@
   "hotel.hushWarning": "動くと気付かれる。隠れるか、じっとしていよう。",
   "hotel.hushPassing": "足音が通り過ぎるまで、動かないように。",
   "hotel.chaseIntro": "背後に何かいる……走る準備をしろ。",
-  "hotel.chaseRun": "走れ！ 障害物を避けて次の扉へ。"
+  "hotel.chaseRun": "走れ！ 障害物を避けて次の扉へ。",
+  "hotel.circuit": "回路",
+  "hotel.finaleObjective": "3か所の回路を復旧して出口を開けよう。",
+  "hotel.finaleLocked": "まだ復旧していない回路がある。"
 }

@@ -226,6 +226,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   cutDoor(rear,0,DEPTH/2-.03,1.48,.24);
   const lights = [];
   const moving = [];
+  const circuits = [];
   const desks = [];
   const sideDoors = [];
   let sideKey = null;
@@ -426,6 +427,30 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
         group.add(sideKey);
         sideKeyTarget = { x: x + itemX, z: z + sz + (index === 2 ? 1.0 : 0.72) };
       }
+    }
+  } else if (plan.layout === 'finale') {
+    // A spacious service hall: all three controls are on free wall sections,
+    // away from the wardrobe alcoves and the central exit route.
+    box(group,palette.carpet,0,.009,0,3.5,.016,DEPTH-.4);
+    for(const [index,side,cz] of [[0,-1,2.8],[1,1,-2.8],[2,-1,-2.8]]){
+      const panel=new THREE.Group();panel.position.set(side*(WIDTH/2-.17),1.22,cz);
+      panel.rotation.y=-side*Math.PI/2;group.add(panel);
+      box(panel,palette.dark,0,0,0,.58,.65,.18);
+      box(panel,palette.trim,0,0,.11,.5,.56,.055);
+      const ledMat=new THREE.MeshStandardMaterial({color:0xc05d40,emissive:0x8a2619,emissiveIntensity:.7});
+      box(panel,ledMat,.13,.17,.15,.09,.09,.04);
+      const handle=box(panel,palette.gold,-.08,-.04,.19,.1,.22,.10);
+      plaque(panel,String(index+1),0,.41,.12,.30);
+      circuits.push({index,handle,ledMat,target:{x:x+side*(WIDTH/2-.95),z:z+cz}});
+    }
+    const exitLights=new THREE.Group();group.add(exitLights);
+    for(let index=0;index<3;index++){
+      const material=new THREE.MeshBasicMaterial({color:0x8a3021});
+      box(exitLights,material,(index-1)*.42,2.53,-DEPTH/2+.18,.26,.10,.04);
+      circuits[index].exitLed=material;
+    }
+    for(const side of [-1,1])for(const cz of [-4.5,4.5]){
+      box(group,palette.gold,side*4.7,2.35,cz,.24,.12,.24);
     }
   } else if (plan.layout === 'ballroom') {
     // A broad ceremonial hall with an open central aisle and side alcoves.
@@ -705,7 +730,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   batchRoom(group);
   return {
     number, bulbMaterial, lightLevel: 8,
-    id: roomId(number), group, roof, cutaways, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, drawers, battery, loot, chest, powerPanel, plan, tableX, bedCollider,
+    id: roomId(number), group, roof, cutaways, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, drawers, battery, loot, chest, powerPanel, circuits, plan, tableX, bedCollider,
     spawn: { x, z: z + DEPTH / 2 - 1.2 },
     exit: { x, z: z - DEPTH / 2 + 0.34 },
     entrance: { x, z: z + DEPTH / 2 - 0.34 },

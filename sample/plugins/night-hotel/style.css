@@ -63,3 +63,7 @@ body.touch-ui .night-hotel-inventory{bottom:max(190px,calc(env(safe-area-inset-b
 
 .night-hotel-hud[data-phase='chase'] .night-hotel-vignette{background:radial-gradient(ellipse at center,transparent 42%,#421d1444 76%,#230807c4);}
 .night-hotel-hud[data-phase='chase'] .night-hotel-objective p{font-size:14px;font-weight:600;color:#f6c8a8;}
+
+@media (hover: hover) and (pointer: fine) {
+  body.top-bar-visible .night-hotel-hud { --hud-top: max(84px, calc(env(safe-area-inset-top) + 72px)); }
+}

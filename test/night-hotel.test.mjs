@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked, underDesk, chestOpen, CLOSET_PRESSURE, lootAccessible, roomUnpowered, powerRestored, threatDuration, stillness, threatExposes } from '../sample/plugins/night-hotel/game.js';
+import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked, underDesk, chestOpen, CLOSET_PRESSURE, lootAccessible, roomUnpowered, powerRestored, threatDuration, stillness, threatExposes, circuitOn, finaleCount, finaleReady } from '../sample/plugins/night-hotel/game.js';
 
 function advance(run) {
   const s = run.state;
@@ -25,6 +25,7 @@ function advance(run) {
     run.act('host', 'unhide');
     run.act('guest', 'unhide');
   }
+  if(s.room===ROOM_COUNT)for(let n=0;n<3;n++)assert.equal(run.act('host','circuit',n),true);
   assert.equal(run.act('host', 'door'), true);
   run.tick(0.8);
 }
@@ -129,7 +130,7 @@ test('checkpoints, simple opening rooms, maze and bed hiding', () => {
   assert.equal(planRoom(42, 5).layout, 'maze');
   assert.equal(checkpoint(10), 1);
   assert.equal(checkpoint(11), 11);
-  assert.equal(checkpoint(30), 21);
+  assert.equal(checkpoint(30), 30);
   const run = createRun(42, 'host', 21, 1);
   assert.equal(run.state.phase, 'safe');
   assert.equal(run.state.history.length, 20);
@@ -478,4 +479,26 @@ test('chase intro stays armed once all players arrive',()=>{
  const run=createRun(42,'host',21);run.join('guest');while(run.state.room<30)advance(run);
  run.tick(1,{chaseReady:true});assert.equal(run.state.phase,'chase-intro');
  run.tick(2,{chaseReady:false});assert.equal(run.state.phase,'chase');
+});
+
+test('final exit requires three distinct shared circuits after echo',()=>{
+ const run=createRun(42,'host',41);run.join('guest');
+ while(run.state.room<ROOM_COUNT)advance(run);
+ assert.equal(run.act('host','circuit',0),false);
+ run.act('host','hide',0);run.act('guest','hide',1);run.tick(40);
+ run.act('host','unhide');run.act('guest','unhide');
+ assert.equal(run.state.phase,'safe');assert.equal(finaleReady(run.state),false);
+ assert.equal(run.act('host','door'),false);assert.equal(run.act('host','pick-lock'),false);
+ assert.equal(run.act('host','circuit',3),false);
+ assert.equal(run.act('guest','circuit',0),true);
+ assert.equal(circuitOn(run.snapshot(),0),true);assert.equal(run.act('host','circuit',0),false);
+ assert.equal(run.act('host','circuit',1),true);assert.equal(finaleCount(run.state),2);
+ assert.equal(run.act('host','door'),false);assert.equal(run.act('guest','circuit',2),true);
+ assert.equal(finaleReady(run.state),true);assert.equal(validSnapshot(run.snapshot()),true);
+ assert.equal(run.act('host','door'),true);run.tick(.8);assert.equal(run.state.phase,'complete');
+});
+test('chase checkpoint allows the whole party to restart before the intro',()=>{
+ const run=createRun(42,'host',checkpoint(33),1);assert.equal(run.state.room,30);assert.equal(run.join('guest'),true);
+ run.tick(.5,{chaseReady:true});assert.equal(run.join('late'),false);
+ assert.equal(validSnapshot(run.snapshot()),true);
 });

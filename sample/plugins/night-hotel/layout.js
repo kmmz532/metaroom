@@ -6,7 +6,7 @@ export const footprint = (x,z,w,d) => ({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+
 export const overlaps = (a,b,g=0) => a.minX<b.maxX+g && a.maxX>b.minX-g && a.minZ<b.maxZ+g && a.maxZ>b.minZ-g;
 export function closetSlots(plan, depth) {
   return (plan.layout==='corridor' ? [[-6.85,8.25,1],[6.85,8.25,-1],[-6.85,-4.55,1],[6.85,-4.55,-1]]
-    : plan.layout==='ballroom' ? [[-4.65,6.15,1],[4.65,6.15,-1],[-4.65,-6.15,1],[4.65,-6.15,-1]]
+    : ['ballroom','finale'].includes(plan.layout) ? [[-4.65,6.15,1],[4.65,6.15,-1],[-4.65,-6.15,1],[4.65,-6.15,-1]]
     : plan.layout==='maze' ? [[-2.65,3.7,1],[2.65,3.7,-1],[-2.65,-4.8,1]]
     : [[-2.65,0.65,1],[-2.65,depth/2-0.8,1],[2.65,-depth/2+0.85,-1]]).slice(0,plan.closets);
 }

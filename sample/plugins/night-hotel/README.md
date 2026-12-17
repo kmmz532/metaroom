@@ -47,3 +47,5 @@ Hush is a slower, green-eyed entity introduced in the middle floors. Remaining s
 The hotel now ends at room 050. Rooms 030–034 form a continuous chase with automatic thresholds, alternating fallen furniture and a locally synthesized original music loop. Players must physically reach each exit together before the pursuer catches them. Rooms 035 and 041 are additional checkpoints. Room masks use safe integer arithmetic for all 50 rooms, and old 30-room results remain separately comparable.
 
 The five chase rooms now have distinct furniture layouts, illuminated floor arrows and exit markers. A short, latched introduction briefly holds movement while the original pursuer rises from the floor; its limbs animate during the pursuit. Low barriers can be jumped or bypassed.
+
+Room 030 is now a checkpoint, including co-op retry before the chase introduction. Room 050 is a dedicated service hall: survive Echo, then restore three independent shared circuits to unlock the final exit. During hotel play the top bar is suppressed on touch devices only, while desktop hover continues to work.
