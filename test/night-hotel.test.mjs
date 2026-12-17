@@ -635,7 +635,7 @@ test('failed results retain progress, never count the failed room as cleared or 
  const storage={v:null,getItem(){return this.v},setItem(k,v){this.v=v}};
  assert.ok(storeResult(storage,failure));assert.ok(storeResult(storage,failure));assert.equal(loadResults(storage).length,1);
  assert.equal(createResult({...s,phase:'safe'},'active',3),null);
- assert.equal(resultReady('failed',.8),false);assert.equal(resultReady('failed',1.35),true);assert.equal(resultReady('failed',.45,true),true);
+ assert.equal(resultReady('failed',.8),false);assert.equal(resultReady('failed',3.39),false);assert.equal(resultReady('failed',3.4),true);assert.equal(resultReady('failed',1.8,true),true);
  assert.equal(resultReady('safe',100),false);assert.equal(resultReady('complete',0),true);
 });
 
@@ -649,4 +649,14 @@ test('failure metadata identifies the room of contact independently of frontier 
  assert.equal(validSnapshot({...snap,failure:[51,'chase']}),false);
  assert.equal(validResult({...result,failure:[29,'unknown']}),false);
  const timed=createRun(42,'host',30);timed.tick(3,{chaseReady:true});timed.tick(90);assert.deepEqual(timed.state.failure,[30,'timeout']);
+});
+
+test('failure transition separates attack, blackout, pause, title and result',async()=>{
+ const {failureFrame}=await import('../sample/plugins/night-hotel/failure-sequence.js');
+ assert.equal(failureFrame(.5).stage,'attack');assert.equal(failureFrame(.5).darkness,0);
+ assert.equal(failureFrame(1.2).stage,'fade');assert.ok(failureFrame(1.2).darkness>0&&failureFrame(1.2).darkness<1);
+ assert.equal(failureFrame(1.8).stage,'hold');assert.equal(failureFrame(1.8).darkness,1);assert.equal(failureFrame(1.8).attack,false);
+ assert.equal(failureFrame(2.6).title,1);assert.equal(failureFrame(3.39).ready,false);
+ assert.equal(failureFrame(3.4).ready,true);assert.equal(failureFrame(3.4).title,0);
+ assert.equal(failureFrame(.4,true).darkness,1);assert.equal(failureFrame(.4,true).attack,false);assert.equal(failureFrame(1.8,true).ready,true);
 });

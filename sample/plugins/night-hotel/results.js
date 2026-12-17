@@ -1,3 +1,4 @@
+import { failureFrame } from './failure-sequence.js';
 import { ROOM_COUNT, validStats, CHECKPOINTS, validFailure, firstRoom } from './game.js';
 const KEY = 'metaroom.night-hotel.results.v1';
 export const HISTORY_LIMIT = 50;
@@ -48,5 +49,5 @@ export function formatDuration(ms){
 
 // A result may be dismissed and reopened, but never starts another attempt.
 export function resultReady(phase,attackTime,reducedMotion=false){
- return phase==='complete'||phase==='failed'&&attackTime>=(reducedMotion?.45:1.35);
+ return phase==='complete'||phase==='failed'&&failureFrame(attackTime,reducedMotion).ready;
 }

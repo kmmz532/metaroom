@@ -7,6 +7,7 @@ import { createFlashlight } from './flashlight.js';
 import { loadCheckpoints, saveCheckpoint } from './save.js';
 import { createResult, loadResults, storeResult, resultReady } from './results.js';
 import { resultView, historyView } from './result-view.js';
+import { failureFrame } from './failure-sequence.js';
 import { createHotelHud } from './hud.js';
 import { createHotelTouchUi } from './touch-ui.js';
 import { prefetchHotelArt } from './art.js';
@@ -181,7 +182,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const current=result===completedResult&&inHotel()&&terminal(snapshot?.phase);
         if(current&&!resultReady(snapshot.phase,attackClock,reducedMotion.matches))return false;
         const actions=current?{checkpoint:checkpoint(snapshot.room),retry:snapshot.phase==='failed'&&authority()?()=>restart():null,leave:()=>{context.dialog.closeDialog();leave();}}:null;
-        return Boolean(result && context.dialog.openDialog('night-hotel-result', t('hotel.result.title'), resultView(result, history(), t, saved,actions)));
+        return Boolean(result && context.dialog.openDialog('night-hotel-result', t(result.outcome==='failed'?'hotel.result.failed':'hotel.result.clear'), resultView(result, history(), t, saved,actions)));
       }
       function openHistory() {
         context.dialog.openDialog('night-hotel-history', t('hotel.result.history'), historyView(history(), t, result => {
@@ -480,6 +481,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         motionSamples.clear();
         hud.hidden = true;
         ui.instruction('');
+        ui.failure(null);
         touchUi.leave();
       }
       function returnLobby() {
@@ -508,6 +510,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           savedMark='';
           if(context.dialog.isDialogOpen('night-hotel-result'))context.dialog.closeDialog();
           completedResult=null; resultShown=false; resultSaved=false; resultButton.hidden=true;
+          ui.failure(null);
           motionSamples.clear();
           collected.clear();
           glowCollected.clear();
@@ -1205,7 +1208,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
         hotelLights.update(visible, actor.position);
         if(s.phase==='failed')attackClock+=dt;
-        if (s.phase === 'passing' || s.phase === 'failed'&&!resultReady(s.phase,attackClock,reducedMotion.matches) || s.phase==='chase' || s.phase==='chase-intro'&&s.time<2.5) {
+        const failure=s.phase==='failed'?failureFrame(attackClock,reducedMotion.matches):null;
+        ui.failure(failure);
+        if (s.phase === 'passing' || failure?.attack || s.phase==='chase' || s.phase==='chase-intro'&&s.time<2.5) {
           const chasing=isChaseRoom(s.room);
           const intro=s.phase==='chase-intro';
           const z = intro?positions[s.room-1].centre+positions[s.room-1].depth/2-1.1:chasing?chasePosition(positions,s.time):threatPosition(s, positions);
@@ -1292,7 +1297,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const urgent=needsCrouch||((message==='chaseRun'||message==='next')&&Boolean(room.decoy))||
           ['chaseIntro','chaseRun','warning','passing','rebound','presence','failed','hidden','finaleObjective'].includes(message)||
           message==='findKey'&&searchClock>=60;
-        ui.instruction(text,urgent,['warning','passing','rebound','failed','chase'].includes(s.phase));
+        ui.instruction(failure?'':text,urgent&&!failure,['warning','passing','rebound','failed','chase'].includes(s.phase));
         const readyResult=Boolean(completedResult&&resultReady(s.phase,attackClock,reducedMotion.matches));
         retry.hidden = true;
         resultButton.hidden = !readyResult;
