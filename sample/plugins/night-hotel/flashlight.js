@@ -22,20 +22,24 @@ export function flashlightModel() {
   return {model,lens};
 }
 
-export function createFlashlight(scene) {
+export function createFlashlight(scene, { illuminate = false } = {}) {
   const {model,lens}=flashlightModel();
   model.visible = false;
   scene.add(model);
+  const beam = illuminate ? new THREE.SpotLight(0xfff0cd, 0, 12, .38, .7, 1.7) : null;
+  if(beam) scene.add(beam, beam.target);
   return {
     model,
-    update(position, direction, on) {
+    update(position, direction, on, _twist=0, strength=1) {
       model.position.copy(position);
       model.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), direction);
       lens.emissiveIntensity = on ? 2 : 0;
       model.visible = true;
+      if(beam){beam.position.copy(position).addScaledVector(direction,.19);beam.target.position.copy(beam.position).addScaledVector(direction,6);beam.intensity=on?24*Math.min(1,Math.max(0,strength)):0;}
     },
-    hide() { model.visible = false; },
+    hide() { model.visible = false; if(beam)beam.intensity=0; },
     dispose() {
+      if(beam){beam.removeFromParent();beam.target.removeFromParent();beam.dispose();}
       model.removeFromParent();
       model.traverse((node) => node.geometry?.dispose());
       const materials=new Set();
