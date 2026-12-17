@@ -1,7 +1,6 @@
-// Fear favors raised inner brows (worried) rather than a uniformly raised brow.
-export function scaredBrows({worry=.75, lift=.9, has=()=>true}={}){
- const clamp=n=>Math.max(0,Math.min(1,Number.isFinite(n)?n:0));
- const w=clamp(worry),l=clamp(lift);
- if(has('browSad'))return has('browUp')?{browSad:l*w,browUp:l*(1-w)}:{browSad:l};
+// Prefer the worried morph alone; a raised brow can cancel its shape.
+export function scaredBrows({lift=1,has=()=>true}={}){
+ const l=Math.max(0,Math.min(1,Number.isFinite(lift)?lift:0));
+ if(has('browSad'))return {browSad:l};
  return has('browUp')?{browUp:l}:{};
 }
