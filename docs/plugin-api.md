@@ -181,6 +181,7 @@ setup(context) {
 | 名前 | 種類 | 引数 |
 |---|---|---|
 | `frame` | 通知 | `dt`・`camera` |
+| `simulation:tick` | 通知 | `dt`（秒）と `{ elapsed, interrupted }`。描画とは独立したタイマー。表示中約30 Hz、非表示時約10 Hzを目安とする。ブラウザの制限で遅延することがあり、2秒を超える中断は追いつき処理をせず `dt=0` とする |
 | `plugin:ready` | 通知 | プラグインの `id` |
 | `plugin:unload` | 通知 | プラグインの `id` |
 | `registry:<type>` | 通知 | `{ action, id, value }` |
@@ -443,7 +444,7 @@ room.add(glass);
 
 ## createMetaroom
 
-アプリの土台をまとめて作る。言語、プラグインのホスト、描画（`scene`・`camera`・`renderer`）、画面の枠、通知、ダイアログ、キー操作（`createControls`）、設定画面、アクションメニューを返す。`start(update)` で描画ループを始め、毎フレーム `update(dt)` の後に `frame` フックを呼んで描画する。`update` が自分で描画した場合は `true` を返す。既定と別のカメラを使う場合は `{ camera, rendered }` を返す。`frame` フックと描画にはそのカメラを使用し、`rendered` が `true` であれば描画を省略する。部屋・物・プラグインはアプリが登録する。
+アプリの土台をまとめて作る。言語、プラグインのホスト、描画（`scene`・`camera`・`renderer`）、画面の枠、通知、ダイアログ、キー操作（`createControls`）、設定画面、アクションメニューを返す。`start(update)` で描画ループを始め、毎フレーム `update(dt)` の後に `frame` フックを呼んで描画する。`update` が自分で描画した場合は `true` を返す。既定と別のカメラを使う場合は `{ camera, rendered }` を返す。`frame` フックと描画にはそのカメラを使用し、`rendered` が `true` であれば描画を省略する。部屋・物・プラグインはアプリが登録する。`start` は `simulation:tick` の時計も開始する。`stop()` は描画と時計を停止する。描画・姿勢の補間・物理は `player:update` に残し、ネットワーク送信やゲームの進行には `simulation:tick` を使う。マルチプレイの `remoteStates()` は補間前の最新受信位置・姿勢を返す。ブラウザやOSがページを完全に停止した場合の動作は保証しない。
 
 `modal` は画面（モニター・選択画面・パネルなど）を開いている間を表す。`open(id)`・`close(id)` で開閉し、`isOpen(id)` で確かめる。`id` を省略した `isOpen()` は、どれか1つでも開いているか、ダイアログを開いているときに `true` を返す。開閉はフック `modal:change` で知らせる。アクションメニューと createPlayer の部屋の操作は、開いている間は止まる。
 
