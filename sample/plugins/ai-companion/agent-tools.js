@@ -47,13 +47,13 @@ export function parseAgentOutput(raw){
  const tagged=/<\|tool_call_start\|>([\s\S]*?)<\|tool_call_end\|>/.exec(text);
  if(tagged){
   if(text.match(/<\|tool_call_start\|>/g).length!==1)return null;
-  return parseNative(tagged[1]);
+  return parseNative(tagged[1].trim());
  }
  if(text.includes('<|tool_call_'))return null;
  const native=parseNative(text);
  if(native)return native;
  // Some tokenizers remove the tool markers but leave the call and narration.
- const leading=/^\s*(\[\s*[A-Za-z][A-Za-z0-9_-]*\s*\([^\n]*?\)\s*\])(?:\s+|(?=[^\x00-\x7f]))/.exec(text);
+ const leading=/^\s*(\[\s*[A-Za-z][A-Za-z0-9_-]*\s*\([^\n]*\)\s*\])(?:\s+|(?=[^\x00-\x7f]))/.exec(text);
  if(leading)return parseNative(leading[1]);
  let value;
  try{value=JSON.parse(text);}catch{
