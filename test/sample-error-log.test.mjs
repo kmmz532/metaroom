@@ -9,7 +9,7 @@ test('sample captures console errors, runtime errors and rejected promises witho
  const make=()=>({hidden:false,value:'',textContent:'',events:new Map(),setAttribute(){},addEventListener(name,cb){this.events.set(name,cb);},focus(){},select(){}});
  for(const key of ['#toggle','section','textarea','p','#close','#clear','#copy'])nodes.set(key,make());
  const root=make();root.attachShadow=()=>({querySelector:key=>nodes.get(key)});
- const sandbox={console:{error(...args){logged.push(args);}},window:{addEventListener(name,cb){events.set(name,cb);}},document:{body:{append(){}},createElement:()=>root},location:{origin:'https://example.test',pathname:'/metaroom/'},navigator:{userAgent:'test',clipboard:{async writeText(value){copied.push(value);}}}};
+ const sandbox={console:{error(...args){logged.push(args);}},window:{addEventListener(name,cb){events.set(name,cb);}},document:{body:{append(){}},createElement:()=>root,querySelector:()=>({getAttribute:()=> './assets/index-test1234.js'})},location:{origin:'https://example.test',pathname:'/metaroom/'},navigator:{userAgent:'test',clipboard:{async writeText(value){copied.push(value);}}}};
  runInNewContext(source,sandbox);
  assert.equal(root.hidden,true);
  const circular={a:1};circular.self=circular;
@@ -20,6 +20,8 @@ test('sample captures console errors, runtime errors and rejected promises witho
  assert.equal(logged.length,2);assert.equal(root.hidden,false);
  nodes.get('#toggle').events.get('click')();
  await nodes.get('#copy').events.get('click')();
+ assert.match(copied[0],/Application: .*index-test1234\.js/);
+ assert.match(copied[0],/PWA build: not controlled/);
  assert.match(copied[0],/console.error \(×2\)/);
  assert.match(copied[0],/Circular/);assert.match(copied[0],/main.js:3:7/);assert.match(copied[0],/rejected/);
  nodes.get('#clear').events.get('click')();assert.equal(root.hidden,true);
