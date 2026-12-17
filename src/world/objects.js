@@ -45,6 +45,20 @@ export function createObjects(host, { parent }) {
     return traits;
   }
 
+  // フック object:material（書き換え）で、置く物の素材を変える。1つの物の中で共有している素材は、変えた後も共有する
+  function filterMaterials(id, def, object) {
+    const changed = new Map();
+    object.traverse((mesh) => {
+      if (!mesh.material) return;
+      const change = (material) => {
+        if (!changed.has(material))
+          changed.set(material, host.hooks.applyFilters('object:material', material, { id, def, mesh, object }));
+        return changed.get(material);
+      };
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(change) : change(mesh.material);
+    });
+  }
+
   function place(id, def) {
     if (placed.has(id)) throw new Error(`物 ${id} はすでに置かれています`);
     const type = registries.of('object-type').get(def.type);
@@ -55,6 +69,7 @@ export function createObjects(host, { parent }) {
     else object.position.set(x, a, b);
     object.rotation.y = (def.rotation ?? 0) * DEG;
     object.name ||= id;
+    filterMaterials(id, def, object);
     (parents.get(id) ?? parent).add(object);
     object.updateMatrixWorld(true);
     const record = { def, object, disposers: [] };

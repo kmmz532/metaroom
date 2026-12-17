@@ -634,7 +634,11 @@ export function createPlayer(
   }
 
   // 1人称で腕を表示するときは、腕だけを重ねて描画する（view.showArms() が false の間は重ねない）
+  // フック render:frame（書き換え）で、腕も含めた描画をする関数を包める（画面全体の効果など）
   function render(renderCamera = camera) {
+    return hooks.applyFilters('render:frame', () => drawScene(renderCamera), renderCamera)();
+  }
+  function drawScene(renderCamera) {
     const draw = () => renderer.render(scene, renderCamera);
     const arms =
       firstPerson() &&

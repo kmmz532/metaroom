@@ -113,3 +113,17 @@ test('性質を付けられなかった物と、その部屋の登録を残さ�
   assert.equal(host.registries.of('object').has('bad'), false);
   assert.equal(host.registries.of('room').has('broken'), false);
 });
+
+test('フック object:material で、置く物の素材を変えられる', () => {
+  const host = createPluginHost();
+  const objects = createObjects(host, { parent: new THREE.Group() });
+  const shared = new THREE.MeshBasicMaterial();
+  host.registries.register('object-type', 'pair', {
+    create: () => new THREE.Group().add(new THREE.Mesh(undefined, shared), new THREE.Mesh(undefined, shared))
+  });
+  host.hooks.filter('object:material', (material, { id }) => (id === 'a' ? material.clone() : material));
+  const [one, two] = objects.place('a', { type: 'pair' }).children;
+  assert.notEqual(one.material, shared);
+  assert.equal(one.material, two.material);
+  assert.equal(objects.place('b', { type: 'pair' }).children[0].material, shared);
+});

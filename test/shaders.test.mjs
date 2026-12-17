@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
 import { createPluginHost } from '../src/plugins.js';
 import { createShaders } from '../src/shaders.js';
 
@@ -18,4 +19,32 @@ test('フック shader:source で書き換えられる', () => {
   const shaders = createShaders({ registries: host.registries, hooks: host.hooks });
   host.hooks.filter('shader:source', (src, name) => ({ ...src, fragment: `${name}!` }));
   assert.equal(shaders.source('x', { fragment: 'a' }).fragment, 'x!');
+});
+
+test('標準の素材に GLSL を重ねて加え、元の素材は変えない', () => {
+  const shaders = createShaders();
+  const base = new THREE.MeshLambertMaterial({ color: 0xff0000 });
+  const time = { value: 1 };
+  const one = shaders.extend(base, 'a', {
+    vertex: 'void extendVertex(inout vec3 position) {}',
+    fragment: 'void extendFragment(inout vec4 color) { color.r = 0.0; }',
+    uniforms: { time }
+  });
+  const two = shaders.extend(one, 'b', { fragment: 'void extendFragment(inout vec4 color) { color.g = 0.0; }' });
+  const { vertexShader, fragmentShader } = THREE.ShaderLib.lambert;
+  const shader = { vertexShader, fragmentShader, uniforms: {} };
+  two.onBeforeCompile(shader, null);
+  assert.equal(shader.uniforms.time, time);
+  assert.match(shader.vertexShader, /extendVertex1\(transformed\);/);
+  assert.match(
+    shader.fragmentShader,
+    /#include <opaque_fragment>\s+extendFragment1\(gl_FragColor\);\s+extendFragment2\(gl_FragColor\);/
+  );
+  assert.notEqual(one.customProgramCacheKey(), two.customProgramCacheKey());
+  assert.ok(two.color.equals(base.color));
+  assert.throws(() =>
+    shaders
+      .extend(new THREE.ShaderMaterial(), 'a', { fragment: 'x' })
+      .onBeforeCompile({ fragmentShader: '', uniforms: {} }, null)
+  );
 });

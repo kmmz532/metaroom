@@ -226,9 +226,11 @@ setup(context) {
 | `player:height` | 判定 | なし。`false` を返す間は、しゃがみ・ジャンプで高さを変えない（ドアをくぐる間など） |
 | `camera:update` | 判定 | なし。`false` を返す間は、createPlayer がカメラを置かない（VR など） |
 | `render:camera` | 書き換え | 描画に使うカメラ。作業台を映すときなどに差し替える |
+| `render:frame` | 書き換え | 1フレームを描画する関数と、描画に使うカメラ。包んだ関数を返す（画面全体の効果など）。撮影の描画にも適用する |
 | `player:render` | 通知 | 描画に使うカメラ。描画の直前に呼ぶ |
 | `photo:render` | 書き換え | 撮影の描画をする関数。包んだ関数を返す（画面のテクスチャを差し替えてから描画するなど） |
 | `photo:change` | 通知 | 写真モードの状態 `{ active, movesAvatar, ... }`。開始・終了と、移動の対象を切り替えたとき |
+| `object:material` | 書き換え | 置く物の素材と `{ id, def, mesh, object }`。物を置くときに素材ごとに呼ぶ。置いた後に登録しても、置いてある物には適用しない |
 | `object:move` | 判定 | 動かす物の `id` |
 | `portal:use` | 判定 | 出入口の `id` |
 | `screen:url` | 通知 | `{ id, url }`。ほかの参加者が画面に URL を映したとき。映すのをやめたときは `url` が null |
@@ -273,6 +275,20 @@ setup(context) {
 4. `material`・`source` に渡した既定
 
 最後にフック `shader:source`（書き換え）で、`{ vertex, fragment }` と名前を受け取って手を加えられる。
+
+### 物のシェーダー
+
+`context.shaders.extend(素材, 名前, { uniforms })` は、three.js の標準の素材（`MeshLambertMaterial` など）を複製し、GLSL を加えて返す。照明やテクスチャはそのまま機能する。頂点には `void extendVertex(inout vec3 position)`、断片には `void extendFragment(inout vec4 color)` を定義する。片方のみでもよい。`createObjects` で置く物には、フック `object:material` で適用する。
+
+```js
+context.hooks.filter('object:material', (material, { def }) =>
+  def.type === 'crystal' ? context.shaders.extend(material, 'crystal/glow', { uniforms }) : material
+);
+```
+
+### 画面全体のシェーダー
+
+フック `render:frame` で描画の関数を包み、レンダーターゲットに描画した画像を、シェーダーを通して画面に描画する。
 
 ## audio プラグイン
 

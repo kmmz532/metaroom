@@ -234,7 +234,7 @@ export function createMetaroom({
       const view = result?.camera ?? camera;
       const rendered = result === true || result?.rendered === true;
       hooks.emit('frame', dt, view);
-      if (!rendered) renderer.render(scene, view);
+      if (!rendered) hooks.applyFilters('render:frame', () => renderer.render(scene, view), view)();
     });
   }
 
