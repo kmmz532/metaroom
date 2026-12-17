@@ -29,6 +29,6 @@ test('worker-only changes and nested public files change the precache version',(
   const worker=join(dir,'worker.js');writeFileSync(worker,'// original');
   const plugin=samplePwaWorker(worker,join(dir,'public'));
   const emit=()=>{let result;plugin.generateBundle.call({emitFile:v=>result=v},{},{'index.html':{type:'asset',source:'hello'}});return result.source;};
-  const a=emit();assert.match(a,/nested\\/asset.txt/);writeFileSync(worker,'// changed');assert.notEqual(a.match(/BUILD = "[^"]+"/)[0],emit().match(/BUILD = "[^"]+"/)[0]);
+  const a=emit();assert.ok(a.includes('nested/asset.txt'));writeFileSync(worker,'// changed');assert.notEqual(a.match(/BUILD = "[^"]+"/)[0],emit().match(/BUILD = "[^"]+"/)[0]);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });

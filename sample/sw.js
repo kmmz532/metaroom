@@ -40,7 +40,7 @@ async function read(request){
 self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);
  if(request.method!=='GET'||request.headers.has('range'))return;
- const navigation=request.mode==='navigate'&&(url.pathname===new URL(SCOPE).pathname||url.pathname===new URL(SHELL).pathname);
+ const navigation=url.origin===new URL(SCOPE).origin&&request.mode==='navigate'&&(url.pathname===new URL(SCOPE).pathname||url.pathname===new URL(SHELL).pathname);
  if(navigation||CORE.has(url.href)||(url.href.startsWith(SCOPE)&&OLD_ASSET.test(url.pathname))||(url.protocol==='https:'&&CDN.has(url.hostname)))event.respondWith(read(request));
 });
 self.addEventListener('message',event=>{
