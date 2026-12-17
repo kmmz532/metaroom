@@ -999,8 +999,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             circuit.exitLed.color.setHex(on?0x83be91:0x8a3021);
             circuit.handle.rotation.x=THREE.MathUtils.damp(circuit.handle.rotation.x,on?.45:-.45,8,dt);
           }
-          candidate.lightLevel = 8 * flicker;
-          candidate.bulbMaterial.emissiveIntensity = 0.8 * flicker;
+          candidate.lightLevel = 6.8 * flicker;
+          candidate.bulbMaterial.emissiveIntensity = 0.35 * flicker;
           for (const closet of candidate.closets) {
             const movingHere = hideMotion?.room === candidate && hideMotion.closet === closet;
             const remoteNear = remotes.some((remote) => remote.action?.area === HOTEL_AREA && remote.action?.id === 'hotel-reach' && distance(remote.position, closet.target) < 1.2);

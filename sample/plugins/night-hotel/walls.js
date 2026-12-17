@@ -16,6 +16,35 @@ export function architecturalBox(parent,material,x,y,z,w,h,d,tile=null){
  }
  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);parent.add(mesh);return mesh;
 }
+// Physical size of one texture tile. The narrow CC0 plank sheet contains
+// multiple boards; a room's dimensions must never stretch that sheet.
+export const FLOOR_TILE=Object.freeze([.96,.96]);
+export const WALL_TILE=Object.freeze([.36,.36]);
+export function floorSurface(parent,material,width,depth){
+ return architecturalBox(parent,material,0,-.05,0,width,.10,depth,FLOOR_TILE);
+}
+
+// Wallpaper belongs to the broad, finished faces only. Exposed wall ends,
+// door reveals and tops are solid timber rather than a thin wallpaper slice.
+export function buildWallShell(parent,palette,wall,{x,z,length,height,y,thickness,axis='x',faces=[1]}){
+ const alongZ=axis==='z';
+ const core=architecturalBox(parent,palette.trim,x,y,z,alongZ?thickness:length,height,alongZ?length:thickness);
+ for(const face of faces){
+  const geometry=new THREE.PlaneGeometry(length,height);
+  const rotation=alongZ?face*Math.PI/2:face===1?0:Math.PI;
+  geometry.rotateY(rotation);
+  const dx=alongZ?face*(thickness/2+.001):0;
+  const dz=alongZ?0:face*(thickness/2+.001);
+  const positions=geometry.attributes.position,uv=geometry.attributes.uv;
+  for(let i=0;i<positions.count;i++){
+   const u=alongZ?positions.getZ(i)+z+dz:positions.getX(i)+x+dx;
+   uv.setXY(i,u/WALL_TILE[0],(positions.getY(i)+y)/WALL_TILE[1]);
+  }
+  const mesh=new THREE.Mesh(geometry,wall);
+  mesh.position.set(x+dx,y,z+dz);parent.add(mesh);
+ }
+ return core;
+}
 export const WALL_HEIGHT=2.8;
 export function panelSpans(length){
  const margin=Math.min(.08,length*.12);
@@ -31,7 +60,7 @@ export function buildWall(parent,palette,wall,{x,z,length,thickness=.12,axis='x'
  const sideAxis=axis==='z';
  const part=(material,along,y,normal,w,h,d,tile=null)=>architecturalBox(parent,material,
   x+(sideAxis?normal:along),y,z+(sideAxis?along:normal),sideAxis?d:w,h,sideAxis?w:d,tile);
- part(wall,0,WALL_HEIGHT/2,0,length,WALL_HEIGHT,thickness,[.48,.48]);
+ buildWallShell(parent,palette,wall,{x,z,length,height:WALL_HEIGHT,y:WALL_HEIGHT/2,thickness,axis,faces});
  const spans=service?[]:panelSpans(length);
  for(const face of faces){
   const s=face,edge=thickness/2;

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {architecturalBox,buildWall,panelSpans} from '../sample/plugins/night-hotel/walls.js';
+import {architecturalBox,buildWall,buildWallShell,floorSurface,FLOOR_TILE,WALL_TILE,panelSpans} from '../sample/plugins/night-hotel/walls.js';
 import {batchRoom} from '../sample/plugins/night-hotel/render.js';
 test('wallpaper UV scale is constant across widths and adjacent wall segments',()=>{
  const parent=new THREE.Group(),material=new THREE.MeshBasicMaterial();
@@ -30,4 +30,29 @@ test('panels fit their segment and wall detailing can be batched',()=>{
  batchRoom(group);assert.equal(group.children.length,4);
  const service=new THREE.Group();buildWall(service,palette,wall,{x:0,z:0,length:9,service:true});
  assert.ok(service.children.length<before);
+});
+
+test('floor keeps physical tile density in both standard and corridor rooms',()=>{
+ const parent=new THREE.Group(),material=new THREE.MeshBasicMaterial();
+ for(const [w,d] of [[6.4,8],[15.2,19.2]]){
+  const mesh=floorSurface(parent,material,w,d),{normal,uv}=mesh.geometry.attributes;
+  const u=[],v=[];for(let i=0;i<normal.count;i++)if(normal.getY(i)>.5){u.push(uv.getX(i));v.push(uv.getY(i));}
+  assert.ok(Math.abs(Math.max(...u)-Math.min(...u)-w/FLOOR_TILE[0])<1e-5);
+  assert.ok(Math.abs(Math.max(...v)-Math.min(...v)-d/FLOOR_TILE[1])<1e-5);
+ }
+});
+test('wallpaper covers only specified broad faces, including rotated lintels',()=>{
+ const wall=new THREE.MeshBasicMaterial(),trim=new THREE.MeshBasicMaterial();
+ for(const axis of ['x','z']){
+  const parent=new THREE.Group();
+  buildWallShell(parent,{trim},wall,{x:1,z:3,length:2,height:.6,y:2.5,thickness:.14,axis,faces:[-1,1]});
+  assert.equal(parent.children.length,3);assert.equal(parent.children[0].material,trim);
+  for(const face of parent.children.slice(1)){
+   assert.equal(face.material,wall);
+   const {normal,uv}=face.geometry.attributes;
+   for(let i=0;i<normal.count;i++)assert.ok(Math.abs(axis==='x'?normal.getZ(i):normal.getX(i))>.999);
+   const u=Array.from({length:uv.count},(_,i)=>uv.getX(i));
+   assert.ok(Math.abs(Math.max(...u)-Math.min(...u)-2/WALL_TILE[0])<1e-5);
+  }
+ }
 });

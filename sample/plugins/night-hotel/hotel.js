@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots } from './game.js';
 import { batchRoom } from './render.js';
-import { architecturalBox, buildWall } from './walls.js';
+import { architecturalBox, buildWall, buildWallShell, floorSurface } from './walls.js';
 import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
 import { chaseLayout,chaseLanes } from './chase-layout.js';
 import { lockpickModel, lighterModel } from './items.js';
@@ -85,7 +85,7 @@ export function createPalette() {
       ctx.lineTo(i * 32 + 32, (i * 83) % 256);
       ctx.stroke();
     }
-  }, 3, 3);
+  });
   const carpet = texture((ctx) => {
     ctx.fillStyle = '#702b30';
     ctx.fillRect(0, 0, 256, 256);
@@ -112,7 +112,7 @@ export function createPalette() {
   applyArtTexture(doorMap,artTextures.door);
   applyArtTexture(serviceMap,artTextures.serviceDoor);
   applyArtTexture(wood,artTextures.wood);
-  applyArtTexture(floor,artTextures.floor);
+  applyArtTexture(floor,artTextures.wood);
   applyArtTexture(wallpaper,artTextures.wall,[[82,88,73],[107,112,91]]);
   applyArtTexture(carpet,artTextures.carpet,[[77,32,36],[116,52,48]]);
   wallpaper.repeat.set(1,1);carpet.repeat.set(1,8);
@@ -122,14 +122,14 @@ export function createPalette() {
     door: mat(0xe6d2b7, {map:doorMap,roughness:.68}),
     serviceDoor: mat(0xd2c4b4,{map:serviceMap,roughness:.8}),
     wall: mat(0xffffff, { map: wallpaper }),
-    floor: mat(0xd9c7b4, { map: floor, roughness: .72 }),
+    floor: mat(0xe1d1c0, { map: floor, bumpMap: floor, bumpScale: .012, roughness: .74 }),
     carpet: mat(0xffffff, { map: carpet }),
     trim: mat(0x402a20),
     molding: mat(0x76563b,{roughness:.62}),
     ceiling: mat(0x777064),
     gold: mat(brass, { metalness: 0.65, roughness: 0.35 }),
     dark: mat(0x100e0d),
-    glass: mat(0xdcb67a, { emissive: 0xe39b45, emissiveIntensity: 0.8 }),
+    glass: mat(0xe1cda4, { emissive: 0xffd7a1, emissiveIntensity: 0.35, roughness:.55 }),
     red: mat(0x63272d),
     paper: mat(0xcab78e)
   };
@@ -228,6 +228,32 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirro
   return { frame, pivot, handle };
 }
 
+// A framed frosted-glass lantern: canopy, suspension, cap, panes and posts.
+// Keep the existing animated mount and its light; no collision changes.
+export function buildPendant(parent,palette,bulb){
+ const brass=palette.gold, dark=palette.trim;
+ const cylinder=(material,r1,r2,h,y)=>{
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,12),material);
+  mesh.position.y=y;parent.add(mesh);
+ };
+ cylinder(brass,.13,.17,.035,.12);
+ cylinder(brass,.025,.025,.16,.025);
+ cylinder(dark,.09,.17,.08,-.095);
+ cylinder(brass,.18,.22,.035,-.155);
+ for(const sign of [-1,1]){
+  box(parent,bulb,sign*.176,-.27,0,.016,.205,.34);
+  box(parent,bulb,0,-.27,sign*.176,.34,.205,.016);
+  for(const other of [-1,1])box(parent,brass,sign*.182,-.27,other*.182,.025,.24,.025);
+  for(const y of [-.16,-.39]){
+   box(parent,brass,sign*.182,y,0,.025,.032,.39);
+   box(parent,brass,0,y,sign*.182,.39,.032,.025);
+  }
+ }
+ box(parent,bulb,0,-.383,0,.34,.015,.34);
+ cylinder(brass,.07,.025,.045,-.42);
+ return parent;
+}
+
 export function createHotelRoom(scene, palette, number, plan, { centre: z, depth: DEPTH, width: WIDTH }) {
   const x = 40;
   const wall = palette.wall.clone();
@@ -243,7 +269,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   const CUT_HEIGHT=.28;
   function cutPart(full,cx,cz,w,d,height=HEIGHT,lowWall=true){
     const low=lowWall?new THREE.Group():null;
-    if(low){group.add(low);box(low,palette.wood,cx,CUT_HEIGHT/2,cz,w,CUT_HEIGHT,d);box(low,palette.trim,cx,CUT_HEIGHT,cz,w+.035,.035,d+.035);low.visible=false;}
+    if(low){group.add(low);architecturalBox(low,palette.wood,cx,CUT_HEIGHT/2,cz,w,CUT_HEIGHT,d,[.60,1.25]);box(low,palette.trim,cx,CUT_HEIGHT,cz,w+.035,.035,d+.035);low.visible=false;}
     const bounds={min:{x:x+cx*plan.mirror-w/2,y:0,z:z+cz-d/2},max:{x:x+cx*plan.mirror+w/2,y:height,z:z+cz+d/2}};
     cutaways.push({full,low,bounds});
     return full;
@@ -256,7 +282,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   const solid = (cx, cz, w, d) => ({
     minX: x + cx - w / 2, maxX: x + cx + w / 2, minZ: z + cz - d / 2, maxZ: z + cz + d / 2
   });
-  box(group, palette.floor, 0, -0.05, 0, WIDTH, 0.1, DEPTH);
+  floorSurface(group,palette.floor,WIDTH,DEPTH);
   const roof=new THREE.Group();group.add(roof);
   box(roof, palette.ceiling, 0, HEIGHT + 0.05, 0, WIDTH, 0.1, DEPTH);
   box(group, palette.carpet, 0, 0.006, 0, 1.85, 0.012, DEPTH - 0.3);
@@ -273,7 +299,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
       buildWall(full,palette,wall,{x:cx,z:backZ,length:sideWidth,faces:[-side],service:serviceWalls});
     }
     const lintel=new THREE.Group();group.add(lintel);
-    architecturalBox(lintel,wall,0,(HEIGHT+DOOR_OPENING.height)/2,backZ,DOOR_OPENING.width,HEIGHT-DOOR_OPENING.height,.12,[.48,.48]);
+    buildWallShell(lintel,palette,wall,{x:0,z:backZ,length:DOOR_OPENING.width,height:HEIGHT-DOOR_OPENING.height,y:(HEIGHT+DOOR_OPENING.height)/2,thickness:.12,faces:[-side]});
     box(lintel,palette.trim,0,2.735,backZ-side*.11,DOOR_OPENING.width,.13,.08);
     cutPart(lintel,0,backZ,DOOR_OPENING.width,.14,HEIGHT,false);
     cutaways.at(-1).bounds.min.y=DOOR_OPENING.height;
@@ -300,11 +326,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     const pendant = new THREE.Group();
     pendant.position.set(fx, 2.65, dz);
     group.add(pendant);
-    const fallback=new THREE.Group();pendant.add(fallback);
-    box(fallback, palette.gold, 0, -0.19, 0, 0.08, 0.35, 0.08);
-    box(fallback, palette.gold, 0, -0.36, 0, 0.48, 0.08, 0.48);
-    box(fallback, bulbMaterial, 0, -0.28, 0, 0.34, 0.20, 0.34);
-    mountArt(pendant,'pendant',{x:0,y:-.40,z:0,w:.45,h:.40,d:.45,materials:{lamp:bulbMaterial}},fallback);
+    buildPendant(pendant,palette,bulbMaterial);
     moving.push({ node: pendant, kind: 'lamp', z: dz, x: fx });
     lights.push({ x: fx, y: 2.24, z: dz, mount: pendant, range, strength });
   }
@@ -332,7 +354,11 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     drawer.scale.y = 0.76;
     group.add(drawer);
     box(drawer, palette.trim, 0, 0, 0, 0.045, 0.22, 1.04);
-    const handle = box(drawer, palette.gold, -0.06, 0, 0, 0.08, 0.04, 0.22);
+    // Raised drawer field, brass rosettes and a rounded pull move with the drawer.
+    box(drawer,palette.wood,-.027,0,0,.018,.155,.90);
+    for(const dz of [-.10,.10])box(drawer,palette.gold,-.05,0,dz,.035,.065,.065);
+    const handle=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.18,4,8),palette.gold);
+    handle.rotation.x=Math.PI/2;handle.position.x=-.085;drawer.add(handle);
     box(drawer, palette.wood, 0.23, -0.085, 0, 0.46, 0.04, 1);
     for (const side of [-1, 1]) box(drawer, palette.wood, 0.23, 0, side * 0.48, 0.46, 0.16, 0.04);
     return { mesh: drawer, handle, index, target: { x: x + tableX - 0.90, z: z + tableZ } };
@@ -441,7 +467,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
         colliders.push(solid(wx, zz, 0.14, span));
       }
       const lintel=new THREE.Group();group.add(lintel);
-      architecturalBox(lintel,wall,wx,(HEIGHT+DOOR_OPENING.height)/2,cz,.14,HEIGHT-DOOR_OPENING.height,opening,[.48,.48]);
+      buildWallShell(lintel,palette,wall,{x:wx,z:cz,length:opening,height:HEIGHT-DOOR_OPENING.height,y:(HEIGHT+DOOR_OPENING.height)/2,thickness:.14,axis:'z',faces:[-1,1]});
       cutPart(lintel,wx,cz,.14,opening,HEIGHT,false);cutaways.at(-1).bounds.min.y=DOOR_OPENING.height;
       const inner = createDoor(group, palette, { x: wx, z: cz, label: '' });
       inner.frame.rotation.y = side * Math.PI / 2;
@@ -816,7 +842,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   for(const part of cutaways)if(part.full.userData.staticWall)batchRoom(part.full);
   batchRoom(group);
   return {
-    number, bulbMaterial, lightLevel: 8,
+    number, bulbMaterial, lightLevel: 6.8,
     id: roomId(number), group, roof, cutaways, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, drawers, battery, loot, chest, powerPanel, circuits, plan, tableX, bedCollider,
     spawn: { x, z: z + DEPTH / 2 - 1.2 },
     exit: { x, z: z - DEPTH / 2 + 0.34 },
