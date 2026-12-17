@@ -1,4 +1,5 @@
 // 設定画面の「表示」と「アバター」の節
+import { TOP_BAR_MODES } from '../ui/frame.js';
 import { getAutoBlinkEnabled, toggleAutoBlink } from '@metaroom/avatar/avatar-expression-state.js';
 
 export function registerPlayerSettings({
@@ -8,6 +9,7 @@ export function registerPlayerSettings({
   view,
   look,
   touchUi,
+  frame,
   display,
   setArms,
   toggleHeadLook,
@@ -55,6 +57,15 @@ export function registerPlayerSettings({
         ),
         value: () => touchUi.state.mode,
         set: (mode) => touchUi.setMode(mode)
+      },
+      {
+        type: 'select',
+        label: t('metaroom.player.settings.topBar'),
+        options: Object.fromEntries(
+          TOP_BAR_MODES.map((mode) => [mode, t(`metaroom.player.settings.topBar.${mode}`)])
+        ),
+        value: () => frame.topBarMode(),
+        set: (mode) => frame.setTopBarMode(mode)
       }
     ]
   });

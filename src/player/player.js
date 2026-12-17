@@ -505,6 +505,7 @@ export function createPlayer(
       view,
       look,
       touchUi,
+      frame: app.frame,
       display,
       setArms,
       toggleHeadLook,

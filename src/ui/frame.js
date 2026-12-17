@@ -1,6 +1,7 @@
 // 画面の枠。上部のバー（タイトル・ツールバー）、通知と操作ガイド、操作ボタン、右下のボタン列を作る。
 // 見た目は style.css（#top-bar・#toast-box・#help-card・#action-buttons・#view-bar）に合わせる。
-// 上部のバーは、マウスを画面の上端へ寄せたときだけ出す（タッチ操作では常に出す）
+// 上部のバーは、マウスを画面の上端へ寄せたときだけ出す。タッチ操作では、しばらく触れないと隠れ、上端のつまみで出す。
+// これを自動（auto）とし、設定（top-bar）で常に表示（always）・非表示（hidden）にもできる。常に表示するときは、バーの下端の位置を CSS 変数 --top-bar-inset に入れる
 //
 //   const frame = createFrame({ title, help, parent, autoHide })
 //     title: アプリ名 / help: 操作ガイドの中身（Node・HTML の文字列・関数 (card) => void）
@@ -9,13 +10,18 @@
 //   frame.addButton({ area, id, label, icon, className, shortcut, shortcutLabel, onClick })
 //     area: 'toolbar'（上部の左）・'toolbarEnd'（上部の右）・'view'（右下）
 //     shortcut: keybind の ID。押すキーを表記に添え、updateKeyHints で今の割り当てに合わせる
+import { loadPref, savePref } from '../prefs.js';
+
+export const TOP_BAR_MODES = ['auto', 'always', 'hidden'];
+const TOUCH_HIDE_DELAY = 4000;
+
 const el = (tag, props = {}, children = []) => {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children);
   return node;
 };
 
-export function createFrame({ title = '', help = null, parent = document.body, autoHide = () => true } = {}) {
+export function createFrame({ title = '', help = null, barLabel = '', parent = document.body, autoHide = () => true } = {}) {
   const toolbar = el(
     'div',
     { className: 'toolbar' },
@@ -29,7 +35,11 @@ export function createFrame({ title = '', help = null, parent = document.body, a
   if (typeof help === 'function') help(helpCard);
   else if (typeof help === 'string') helpCard.innerHTML = help;
   else if (help) helpCard.append(help);
-  const topArea = el('div', { id: 'top-area' }, [topBar, el('div', { id: 'top-messages' }, [toast, helpCard])]);
+  const handle = el('button', { type: 'button', id: 'top-bar-handle' }, [
+    el('i', { className: 'icon fa-solid fa-chevron-down', ariaHidden: 'true' })
+  ]);
+  handle.setAttribute('aria-label', barLabel);
+  const topArea = el('div', { id: 'top-area' }, [handle, topBar, el('div', { id: 'top-messages' }, [toast, helpCard])]);
   const actionButtons = el('div', { id: 'action-buttons' });
   const viewBar = el('div', { id: 'view-bar', className: 'glass-panel' });
   parent.prepend(topArea, actionButtons, viewBar);
@@ -55,11 +65,31 @@ export function createFrame({ title = '', help = null, parent = document.body, a
 
   const suppressions = new Map();
   const fullySuppressed = () => [...suppressions.values()].some(allowHover => !allowHover);
-  const setTopBar = (visible) => document.body.classList.toggle('top-bar-visible', visible && !fullySuppressed());
+  let mode = loadPref('top-bar', 'auto', (v) => TOP_BAR_MODES.includes(v));
+  const setTopBar = (visible) => document.body.classList.toggle('top-bar-visible', visible && mode !== 'hidden' && !fullySuppressed());
+  let hideTimer;
+  function showForTouch() {
+    clearTimeout(hideTimer);
+    setTopBar(true);
+    hideTimer = setTimeout(() => setTopBar(false), TOUCH_HIDE_DELAY);
+    hideTimer.unref?.();
+  }
+  const updateInset = () =>
+    document.body.style.setProperty(
+      '--top-bar-inset',
+      `${mode === 'always' ? Math.round(topBar.getBoundingClientRect().bottom) : 0}px`
+    );
+  function updateMode() {
+    if (mode === 'hidden') setTopBar(false);
+    document.body.classList.toggle('top-bar-off', mode === 'hidden');
+    document.body.classList.toggle('top-bar-pinned', mode === 'always' && !fullySuppressed());
+    updateInset();
+  }
   function updateSuppression() {
     topBar.hidden = fullySuppressed();
     topBar.classList.toggle('hover-only', suppressions.size > 0 && !topBar.hidden);
     if (topBar.hidden) setTopBar(false);
+    updateMode();
   }
   function suppressTopBar({ allowHover = false } = {}) {
     const token = Symbol('top-bar');
@@ -78,6 +108,15 @@ export function createFrame({ title = '', help = null, parent = document.body, a
     if (e.pointerType === 'mouse' && !e.relatedTarget) setTopBar(false);
   });
   window.addEventListener('blur', () => setTopBar(false));
+  handle.addEventListener('click', showForTouch);
+  // バーを操作している間は隠さない
+  topBar.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse') showForTouch();
+  });
+  new ResizeObserver(updateInset).observe(topBar);
+  updateMode();
+  // タッチ端末では、バーがあることが分かるよう、開いた直後だけ出す
+  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) showForTouch();
 
   return {
     topArea,
@@ -91,6 +130,12 @@ export function createFrame({ title = '', help = null, parent = document.body, a
     addButton,
     toggleHelp: (force) => helpCard.classList.toggle('hidden', force === undefined ? undefined : !force),
     hideTopBar: () => setTopBar(false),
-    suppressTopBar
+    suppressTopBar,
+    topBarMode: () => mode,
+    setTopBarMode(value) {
+      mode = value;
+      savePref('top-bar', value);
+      updateMode();
+    }
   };
 }

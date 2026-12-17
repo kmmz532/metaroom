@@ -32,9 +32,7 @@ export function createShadows(context, { ambient: ambientScale, direct: directSc
   shadow.normalBias = texel * 4;
   Object.assign(shadow.camera, { left: -RANGE, right: RANGE, top: RANGE, bottom: -RANGE, near: 0.5, far: 14 });
   shadow.camera.updateProjectionMatrix();
-  // 影の画像は 2 フレームに 1 回だけ描き直す（物の数だけ描画が増えるため）
-  shadow.autoUpdate = false;
-  let frame = 0;
+  // 影の画像は毎フレーム描き直す。間引くと、歩くアバターに前のフレームの影が落ち、体がぶれて見える
 
   // 影の設定を付ける。後から入るアバターなどにも付くよう、一定の時間ごとに、新しい物と素材の変わった物を調べる
   let scannedAt = -Infinity;
@@ -96,7 +94,6 @@ export function createShadows(context, { ambient: ambientScale, direct: directSc
     direct.intensity = (direct.userData.shadowIntensity ?? direct.intensity) * directScale;
     for (const light of ambient) light.intensity *= ambientScale;
     direct.castShadow = true;
-    if (frame++ % 2 === 0) shadow.needsUpdate = true;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     try {
@@ -116,7 +113,6 @@ export function createShadows(context, { ambient: ambientScale, direct: directSc
     dispose() {
       shadow.dispose();
       shadow.map = null;
-      shadow.autoUpdate = true;
     }
   };
 }

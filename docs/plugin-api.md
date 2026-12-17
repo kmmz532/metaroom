@@ -514,6 +514,10 @@ host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.t
 | `equal(a, b)` | 値が変わったかの比較（省略可。既定は `Object.is`）。配列などを値で比べる場合に指定する |
 | `lock` | `true` にすると、ロックを持っている参加者だけが書き換えられる（省略可） |
 
+### 上部ツールバーの表示方法
+
+設定「上部のバー」の既定値は「自動」である。マウス操作では画面の上端へ移動したときに、タッチ操作では起動直後と上端のつまみを押したときに表示し、タッチ操作では4秒間触れないと非表示にする。「常に表示」では固定表示とし、バーの下端の位置をCSS変数 `--top-bar-inset` に設定する（それ以外では `0px`）。「非表示」では上端のつまみも含めて表示せず、アクションメニューの「設定」から変更する。プログラムからは `context.frame.topBarMode()` と `context.frame.setTopBarMode('auto' | 'always' | 'hidden')` を使用する。
+
 ### 上部ツールバーの一時非表示
 
 `context.frame.suppressTopBar()` は端末やポインターの種類によらず上部バーを非表示にし、解除関数を返す。複数のプラグインが抑止している場合はすべてが解除されるまで非表示を維持する。退出時や `context.onDispose` で解除する。通知・下部の操作ボタンは対象外。`suppressTopBar({ allowHover: true })` ならマウスで上端に移動したときの表示は維持し、タッチ端末では非表示にする。従来の `hideTopBar()` はマウスによる一時表示を閉じるだけで、継続的な抑止は行わない。

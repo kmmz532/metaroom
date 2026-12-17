@@ -470,6 +470,35 @@ dialog input[type="number"]::-webkit-outer-spin-button {
   }
 }
 
+/* 高さの低い横の画面では、余白を詰め、一覧と項目を別々にスクロールさせて「閉じる」を常に見せる */
+@media (orientation: landscape) and (max-height: 500px) {
+  .game-dialog[data-kind="settings"] {
+    max-height: calc(100% - 16px);
+    padding: 10px 16px;
+  }
+  .game-dialog[data-kind="settings"] > #game-dialog-title {
+    margin: 0;
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .game-dialog[data-kind="settings"] .game-dialog-content {
+    margin: 8px 0;
+  }
+  .game-dialog[data-kind="settings"] .game-dialog-actions {
+    margin-top: 0;
+  }
+  .settings {
+    grid-template-rows: minmax(0, 1fr);
+    height: calc(100dvh - 130px);
+  }
+  .settings > nav {
+    overflow-y: auto;
+  }
+  .settings > nav button {
+    flex: none;
+  }
+}
+
 .glass-panel {
   background: rgba(18, 22, 30, 0.78);
   backdrop-filter: blur(12px);
@@ -754,9 +783,9 @@ body.photo-mode > *:not(#canvas-container):not(#photo-bar):not(#joystick-base):n
 /* 上部 */
 #top-area {
   position: fixed;
-  top: 12px;
-  right: 12px;
-  left: 12px;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  left: max(12px, env(safe-area-inset-left));
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -782,27 +811,53 @@ body.photo-mode > *:not(#canvas-container):not(#photo-bar):not(#joystick-base):n
   border-radius: 16px;
   color: #fff;
 }
-@media (hover: hover) and (pointer: fine) {
-  #top-bar {
-    visibility: hidden;
-    opacity: 0;
-    transform: translateY(calc(-100% - 12px));
-    pointer-events: none;
-    transition:
-      opacity 0.18s ease,
-      transform 0.18s ease,
-      visibility 0s linear 0.18s;
-  }
-  body.top-bar-visible #top-bar {
-    visibility: visible;
-    opacity: 1;
-    transform: translateY(0);
-    pointer-events: auto;
-    transition:
-      opacity 0.18s ease,
-      transform 0.18s ease,
-      visibility 0s;
-  }
+/* 隠れている間は場所を取らず、通知を上端に詰める */
+body:not(.top-bar-visible, .top-bar-pinned) #top-bar {
+  position: absolute;
+  inset: 0 0 auto;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(calc(-100% - 12px));
+  pointer-events: none;
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease,
+    visibility 0s linear 0.18s;
+}
+:is(body.top-bar-visible, body.top-bar-pinned) #top-bar {
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+/* タッチ操作で、隠れたバーを出すつまみ。見た目は小さく、触れる範囲は広くとる */
+#top-bar-handle {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  display: grid;
+  place-items: start center;
+  width: 72px;
+  height: 44px;
+  padding: 0;
+  color: #e2e8f0;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+#top-bar-handle .icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 20px;
+  border-radius: 0 0 10px 10px;
+  background: rgba(15, 23, 42, 0.6);
+  font-size: 11px;
+}
+body:not(.touch-ui) #top-bar-handle,
+body.top-bar-off #top-bar-handle,
+:is(body.top-bar-visible, body.top-bar-pinned) #top-bar-handle,
+#top-area:has(> #top-bar[hidden], > #top-bar.hover-only) #top-bar-handle,
+body.radial-open #top-bar-handle {
+  display: none;
 }
 .toolbar {
   display: flex;
@@ -849,8 +904,8 @@ body.photo-mode > *:not(#canvas-container):not(#photo-bar):not(#joystick-base):n
     gap: 6px;
   }
 }
-/* スマホの縦の画面では、1段に収まるよう、アイコンのあるボタンの文字を隠す（読み上げには残す） */
-@media (max-width: 479px) {
+/* スマホの画面では、縦でも横でも1段に収まるよう、アイコンのあるボタンの文字を隠す（読み上げには残す） */
+@media (max-width: 479px), (orientation: landscape) and (max-height: 500px) {
   .app-title,
   #avatar-name-label {
     display: none;
@@ -870,6 +925,21 @@ body.photo-mode > *:not(#canvas-container):not(#photo-bar):not(#joystick-base):n
     height: 1px;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+/* 高さの低い横の画面では、中央の小さな帯にして、左右の角を空ける */
+@media (orientation: landscape) and (max-height: 500px) {
+  #top-bar {
+    flex-wrap: nowrap;
+    gap: 4px;
+    width: max-content;
+    max-width: 100%;
+    margin-inline: auto;
+    padding: 3px 6px;
+  }
+  .toolbar {
+    flex-wrap: nowrap;
+    gap: 4px;
   }
 }
 /* タッチ操作では、ボタンのキー表記を隠す */

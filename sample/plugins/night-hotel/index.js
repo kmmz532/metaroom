@@ -426,14 +426,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const roomProgress=at=>{const room=roomAt(at);return room?progressZ(room.layout,at):null;};
       const spawnYaw=room=>Math.PI+(room.layout.quarter??0)*Math.PI/2;
       hooks.filter('area:visible', (visible, id) => visible || (id === HOTEL_AREA && inHotel()));
-      // Phones keep the top bar on screen, so the HUD starts below it.
-      const placeHud = () => hud.style.setProperty('--hotel-bar', `${Math.round(context.frame.topBar.getBoundingClientRect().bottom)}px`);
-      const barSize = new ResizeObserver(placeHud);
-      barSize.observe(context.frame.topBar);
       function beginView() {
         if (savedView) return;
         savedView = true;
-        placeHud();
+        context.frame.hideTopBar();
         savedBackground = scene.background;
         savedFog = scene.fog;
         if (player.photo.state.active) player.photo.toggle();
@@ -1370,7 +1366,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         returnLobby();
         hud.remove();
         cancelRoom();
-        barSize.disconnect();
         disposeHotel([gate.frame, ...rooms.filter(Boolean).map((room) => room.group)]);
         for (const material of [...warmMaterials, ...Object.values(roomPalette ?? {})]) { material.map?.dispose(); material.dispose(); }
         flashlight.removeFromParent();
