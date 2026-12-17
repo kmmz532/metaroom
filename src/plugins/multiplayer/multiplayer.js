@@ -116,7 +116,7 @@ export function createMultiplayer({
     broadcast,
     sendHost: (m) => broadcast(m),
     isHost: () => session.isHost,
-    self: () => (session.peer?.open ? session.peer.id : null)
+    self: () => session.selfId
   });
   const stateSync = new StateSync({
     broadcast,
@@ -127,7 +127,7 @@ export function createMultiplayer({
       shared.get(key)?.lock
         ? sharedLocks.owner(key) === sender
         : !sharedLocks.owner(key) || sharedLocks.owner(key) === sender,
-    isConnected: () => !!session.peer?.open && session.anyOpen()
+    isConnected: () => !!session.selfId && session.anyOpen()
   });
   // 共有状態は、持ち主のプラグインが context.shared.define で定義する。
   // 後から定義されたものの登録と、取り消されたものの除去を、毎フレーム行う
@@ -183,14 +183,14 @@ export function createMultiplayer({
     onStream: (stream, id) => hooks.emit('multiplayer:screen', { stream, id })
   });
   function updateMembers(ids) {
-    members.update(ids, session.peer?.id);
+    members.update(ids, session.selfId);
   }
   function shareScreen(stream) {
     screens.share(stream, [...members]);
   }
   // 部屋に入っていて、ほかの参加者とつながっているか
   function isConnected() {
-    return !!session.peer?.open && session.anyOpen();
+    return !!session.selfId && session.anyOpen();
   }
   const panel = createPanel(t);
   document.body.append(panel);
@@ -252,7 +252,7 @@ export function createMultiplayer({
   // 表示名とチャットの中継は chat プラグインの createChatRelay が扱う
   const relay = createChatRelay({
     room: {
-      selfId: () => (session.peer?.open ? session.peer.id : null),
+      selfId: () => session.selfId,
       isHost: () => session.isHost,
       connected: () => links.size > 0,
       isMember: (id) => members.has(id),
@@ -317,7 +317,7 @@ export function createMultiplayer({
     const active = session.isActive;
     for (const key of ['host', 'join']) panel.querySelector('[data-' + key + ']').disabled = active;
     panel.querySelector('[data-leave]').disabled = !active;
-    const canInvite = session.isHost && session.peer?.open;
+    const canInvite = session.isHost && session.selfId;
     panel.querySelector('[data-copy]').disabled = panel.querySelector('[data-qr]').disabled = !canInvite;
     if (!canInvite) showQr(false);
     input.readOnly = active;
@@ -431,7 +431,7 @@ export function createMultiplayer({
   const positionLimit=Math.max(bounds.x,bounds.z,Math.abs(bounds.yMin),Math.abs(bounds.yMax));
   const valid = (p) => isValidPosition(p, bounds);
   function receive(id, p, pose, action) {
-    if (!valid(p) || id === session.peer?.id) return;
+    if (!valid(p) || id === session.selfId) return;
     let r = remotes.get(id);
     if (!r) {
       if (remotes.size >= maxRemotes) return;
@@ -489,7 +489,7 @@ export function createMultiplayer({
     if (!isConnected() || typeof name !== 'string') return;
     const msg = { type: 'event', name, data };
     if (!validEvent(msg)) return;
-    broadcast(session.isHost ? { ...msg, id: session.peer?.id } : msg);
+    broadcast(session.isHost ? { ...msg, id: session.selfId } : msg);
   });
   function validEvent(m) {
     if (typeof m.name !== 'string' || !/^[\w.:-]{1,64}$/.test(m.name)) return false;
@@ -698,12 +698,12 @@ export function createMultiplayer({
     offerElapsed += dt;
     if (offerElapsed > 5) {
       offerElapsed = 0;
-      if (session.peer?.open) avatars.announce();
+      if (session.selfId) avatars.announce();
     }
     elapsed += dt;
     if (elapsed < 0.066) return;
     elapsed = 0;
-    if (!session.peer?.open) return;
+    if (!session.selfId) return;
     const { x, y, z } = playerGroup.position;
     const local = localState();
     const pose = (local.pose ?? []).slice(0, 7).map((v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0));
@@ -713,7 +713,7 @@ export function createMultiplayer({
     const state = {
       type: 'state',
       seq: (stateSequence = (stateSequence + 1) >>> 0),
-      id: session.peer.id,
+      id: session.selfId,
       p: [x, y, z, playerGroup.rotation.y],
       pose,
       action: hooks.applyFilters('multiplayer:action', {

@@ -272,28 +272,40 @@ export function createAvatarLoader({
       (value) => value?.isTexture && value.image
     );
 
-  // シェーダーのコンパイルとテクスチャ転送を先に済ませ、表示した瞬間の引っかかりを防ぐ
+  // 隠れたタブでは描画のフレームが来ないため、一定の時間でも先へ進む
+  const nextStep = () => Promise.race([nextFrame(), new Promise((resolve) => setTimeout(resolve, 250))]);
+
+  // シーンに入れた root を見えない状態にし、シェーダーのコンパイルとテクスチャ転送を済ませて、表示した瞬間の引っかかりを防ぐ。
+  // 見えるようにするのは呼び出し側が行う。参加者のアバターにも使う
+  async function prepare(root, lap = () => {}) {
+    root.visible = false;
+    const known = new Set(renderer.info.programs);
+    const temporary = compile();
+    try {
+      await settlePrograms(renderer, renderer.info.programs.filter((program) => !known.has(program)), nextStep);
+      lap('シェーダーのコンパイル');
+      // まとめて送ると描画が止まるため、1枚ずつフレームを空けて送る
+      const uploads = new Set();
+      root.traverse((obj) => {
+        for (const m of materialsOf(obj)) for (const v of texturesOf(m)) uploads.add(v);
+      });
+      for (const texture of uploads) {
+        renderer.initTexture(texture);
+        await nextStep();
+      }
+      lap('テクスチャの GPU 転送');
+    } finally {
+      // 表示した後に影を描くまで、影のシェーダーを残す
+      if (temporary?.dispose) setTimeout(() => temporary.dispose(), 5000);
+    }
+  }
+
   async function preupload(wrapper, sw) {
     try {
       await waitForTextures(wrapper);
       sw.lap('テクスチャのデコード待ち');
       parent.add(wrapper);
-      wrapper.visible = false;
-      const known = new Set(renderer.info.programs);
-      const temporary = compile();
-      if (temporary?.dispose) setTimeout(() => temporary.dispose(), 5000);
-      await settlePrograms(renderer, renderer.info.programs.filter((program) => !known.has(program)), nextFrame);
-      sw.lap('シェーダーのコンパイル');
-      // まとめて送ると描画が止まるため、1枚ずつフレームを空けて送る
-      const uploads = new Set();
-      wrapper.traverse((obj) => {
-        for (const m of materialsOf(obj)) for (const v of texturesOf(m)) uploads.add(v);
-      });
-      for (const texture of uploads) {
-        renderer.initTexture(texture);
-        await nextFrame();
-      }
-      sw.lap('テクスチャの GPU 転送');
+      await prepare(wrapper, (name) => sw.lap(name));
     } catch (e) {
       console.warn(e);
     }
@@ -782,6 +794,7 @@ export function createAvatarLoader({
       clothTargets.map((c) => ({ mat: c.mat, variants: c.variants.map((v) => v.dataUrl), index: c.index })),
     clothVariantIndices: () => clothTargets.map((c) => c.index),
     // マルチプレイで送るアバターの複製に、表示中のアバターの情報を書き込む
+    prepare,
     annotateShared: (source, target) =>
       annotateSharedGaze(source, target, { root: state.root, vrm: state.vrm, rig: state.bones || state.defaultParts })
   };

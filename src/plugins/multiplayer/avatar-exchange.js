@@ -104,7 +104,7 @@ export function createAvatarExchange({
       if (members.has(id) && localAvatar?.hash === hash)
         startUpload(id, hash, compact).catch((error) => {
           avatarProgress(t('multiplayer.send.failed', { error: String(error?.message || error) }));
-          if (session.peer?.open) routeAvatar({ type: 'avatar-failed', id: session.peer.id, to: id, hash });
+          if (session.selfId) routeAvatar({ type: 'avatar-failed', id: session.selfId, to: id, hash });
         });
     }
   }
@@ -121,7 +121,7 @@ export function createAvatarExchange({
       ) {
         const root = approvedRoot;
         if (!root || root !== avatar.root) throw Error(t('multiplayer.avatar.changed'));
-        routeAvatar({ type: 'avatar-wait', id: session.peer.id, to: id, hash });
+        routeAvatar({ type: 'avatar-wait', id: session.selfId, to: id, hash });
         if (!a.compactPromise)
           a.compactPromise = encodeAvatar(
             root,
@@ -160,7 +160,7 @@ export function createAvatarExchange({
       connection: c,
       send,
       prefix: 'avatar',
-      base: { id: session.peer.id, to, hash: a.hash },
+      base: { id: session.selfId, to, hash: a.hash },
       begin: { payloadHash: payload.hash, iv: payload.iv, key: payload.key },
       bytes,
       job,
@@ -174,8 +174,8 @@ export function createAvatarExchange({
   }
   // 相手から受け取るアバターを片付ける（相手が共有をやめた・変えたとき）。自分が相手へ送っている分は続ける
   function releaseIncomingAvatar(id) {
-    if (pending.has(id) && session.peer?.open)
-      routeAvatar({ type: 'avatar-cancel', id: session.peer.id, to: id, hash: pending.get(id) });
+    if (pending.has(id) && session.selfId)
+      routeAvatar({ type: 'avatar-cancel', id: session.selfId, to: id, hash: pending.get(id) });
     clearTransfers(id);
     refs.get(id)?.release();
     refs.delete(id);
@@ -194,7 +194,7 @@ export function createAvatarExchange({
   function announceAvatar() {
     broadcast({
       type: 'avatar-offer',
-      id: session.peer?.id,
+      id: session.selfId,
       hash: localAvatar?.hash || null,
       mode: localAvatar?.mode || 'local',
       source: localAvatar?.source || null,
@@ -209,7 +209,7 @@ export function createAvatarExchange({
     if (customTimer) return;
     customTimer = setTimeout(() => {
       customTimer = 0;
-      if (session.peer?.open) announceAvatar();
+      if (session.selfId) announceAvatar();
     }, 500);
   }
   function getStoredSharingChoice() {
@@ -265,7 +265,7 @@ export function createAvatarExchange({
       localAvatar ||
       encodingAvatar ||
       encodingAttempt === avatarGeneration ||
-      !session.peer?.open ||
+      !session.selfId ||
       ![...session.links.values()].some((c) => c.open)
     )
       return;
@@ -371,9 +371,9 @@ export function createAvatarExchange({
       try {
         const { custom } = o;
         if (custom) await ref.customize(custom);
-        attachAvatarRef(id, o.hash, ref);
+        await attachAvatarRef(id, o.hash, ref);
         // 塗り直している間に届いた設定
-        if (o.custom !== custom) ref.customize(o.custom);
+        if (o.custom !== custom && refs.get(id) === ref) ref.customize(o.custom);
       } catch (error) {
         ref.release();
         throw error;
@@ -404,7 +404,7 @@ export function createAvatarExchange({
     setTimeout(() => {
       if (pending.get(id) === o.hash && !refs.has(id) && !receiver.has(id + ':' + o.hash) && !decodingAvatars.has(id)) {
         pending.delete(id);
-        if (session.peer?.open) routeAvatar({ type: 'avatar-cancel', id: session.peer.id, to: id, hash: o.hash });
+        if (session.selfId) routeAvatar({ type: 'avatar-cancel', id: session.selfId, to: id, hash: o.hash });
       }
     }, 180000);
     const root = avatar.root;
@@ -421,7 +421,7 @@ export function createAvatarExchange({
       ((o.source && source === o.source) || (localAvatar && localAvatar.hash === o.hash))
     ) {
       try {
-        attachAvatarRef(id, o.hash, borrowLocalAvatar(root));
+        await attachAvatarRef(id, o.hash, borrowLocalAvatar(root));
         avatarProgress(t('multiplayer.share.reused'));
         return;
       } catch (error) {
@@ -439,7 +439,7 @@ export function createAvatarExchange({
     }
     routeAvatar({
       type: 'avatar-request',
-      id: session.peer.id,
+      id: session.selfId,
       to: id,
       hash: o.hash,
       compact: LOW_MEMORY_AVATAR_DEVICE
@@ -448,32 +448,50 @@ export function createAvatarExchange({
   async function installAvatar(id, hash, bytes, poolHash = hash) {
     const ref = await pool.acquire(poolHash, bytes);
     try {
-      attachAvatarRef(id, hash, ref);
+      await attachAvatarRef(id, hash, ref);
     } catch (error) {
       ref.release();
       throw error;
     }
   }
   // 受け取ったアバターを整えて、参加者の表示に使う（整える処理は @metaroom/avatar の prepareRemoteAvatar）
-  function attachAvatarRef(id, hash, ref) {
-    const r = remotes.get(id);
-    if (!r || offers.get(id)?.hash !== hash || pending.get(id) !== hash) {
+  async function attachAvatarRef(id, hash, ref) {
+    const offer = offers.get(id);
+    // 準備を待つ間に、相手が退出したり別のアバターに変えたりすることがある
+    const wanted = () =>
+      remotes.has(id) && offer?.hash === hash && offers.get(id) === offer && pending.get(id) === hash;
+    if (!wanted()) {
       ref.release();
       return;
     }
     prepareRemoteAvatar(ref, { createController });
     ref.overhead = createOverheadAnchor(ref.root, ref.rig, ref.height);
     setAvatarBounds(ref);
+    const actor = ref.actor || ref.root;
+    scene.add(actor);
+    // 準備が終わるまでは、仮の姿のまま表示する。自分と同じアバターは、すでに描画しているため準備しない
+    if (!ref.localSource && avatar.prepare) {
+      try {
+        await avatar.prepare(actor);
+      } catch (error) {
+        console.warn('Remote avatar preparation failed', error);
+      }
+      if (!wanted()) {
+        ref.release();
+        actor.removeFromParent();
+        return;
+      }
+      actor.visible = true;
+    }
     refs.get(id)?.release();
     refs.set(id, ref);
-    r.mesh.visible = false;
-    scene.add(ref.actor || ref.root);
+    remotes.get(id).mesh.visible = false;
     pending.delete(id);
   }
 
   async function handleAvatar(c, m) {
     if (session.isHost) m = { ...m, id: c.peer };
-    if (typeof m.id !== 'string' || m.id.length > 80 || m.id === session.peer?.id) return;
+    if (typeof m.id !== 'string' || m.id.length > 80 || m.id === session.selfId) return;
     if (m.type === 'avatar-offer') {
       if (!members.has(m.id)) return;
       if (m.hash !== null && (!/^[a-f0-9]{64}$/.test(m.hash) || !['public', 'private'].includes(m.mode))) return;
@@ -508,7 +526,7 @@ export function createAvatarExchange({
       return;
     }
     if (typeof m.to !== 'string' || !members.has(m.id)) return;
-    if (m.to !== session.peer?.id) {
+    if (m.to !== session.selfId) {
       if (session.isHost && session.links.has(m.to)) send(session.links.get(m.to), m);
       return;
     }
@@ -525,14 +543,14 @@ export function createAvatarExchange({
       if (avatarUploads.has(m.id) || uploadQueue.some((j) => j.id === m.id)) return;
       if (avatarUploads.size >= MAX_UPLOADS) {
         uploadQueue.push({ id: m.id, hash: m.hash, compact: m.compact === true });
-        routeAvatar({ type: 'avatar-wait', id: session.peer.id, to: m.id, hash: m.hash });
+        routeAvatar({ type: 'avatar-wait', id: session.selfId, to: m.id, hash: m.hash });
         return;
       }
       try {
         await startUpload(m.id, m.hash, m.compact === true);
       } catch (error) {
         avatarProgress(t('multiplayer.send.failed', { error: String(error?.message || error) }));
-        routeAvatar({ type: 'avatar-failed', id: session.peer.id, to: m.id, hash: m.hash });
+        routeAvatar({ type: 'avatar-failed', id: session.selfId, to: m.id, hash: m.hash });
       }
       return;
     }
@@ -564,7 +582,7 @@ export function createAvatarExchange({
         return;
       if (!/^[a-f0-9]{64}$/.test(m.payloadHash || '') || m.size > MAX_RECEIVING_BYTES) {
         pending.delete(m.id);
-        routeAvatar({ type: 'avatar-cancel', id: session.peer.id, to: m.id, hash: m.hash });
+        routeAvatar({ type: 'avatar-cancel', id: session.selfId, to: m.id, hash: m.hash });
         avatarProgress(t('multiplayer.receive.tooLarge'));
         return;
       }
@@ -572,7 +590,7 @@ export function createAvatarExchange({
       if (receiver.begin(k, m.size, meta) === 'full') {
         pending.delete(m.id);
         failedAvatars.set(m.id, m.hash);
-        routeAvatar({ type: 'avatar-cancel', id: session.peer.id, to: m.id, hash: m.hash });
+        routeAvatar({ type: 'avatar-cancel', id: session.selfId, to: m.id, hash: m.hash });
         avatarProgress(t('multiplayer.receive.full'));
       }
       return;
@@ -582,7 +600,7 @@ export function createAvatarExchange({
       if (!received) return;
       const transfer = received.transfer;
       if (received.ack)
-        routeAvatar({ type: 'avatar-chunk-ack', id: session.peer.id, to: m.id, hash: m.hash, offset: transfer.offset });
+        routeAvatar({ type: 'avatar-chunk-ack', id: session.selfId, to: m.id, hash: m.hash, offset: transfer.offset });
       const now = performance.now();
       if (now - transfer.lastProgress > 250 || transfer.offset === transfer.bytes.length) {
         transfer.lastProgress = now;
@@ -611,9 +629,9 @@ export function createAvatarExchange({
             budget: Math.round(AVATAR_MEMORY_BUDGET / 1048576)
           })
         );
-        routeAvatar({ type: 'avatar-ack', id: session.peer.id, to: m.id, hash: m.hash, ok: refs.has(m.id) });
+        routeAvatar({ type: 'avatar-ack', id: session.selfId, to: m.id, hash: m.hash, ok: refs.has(m.id) });
       } catch (error) {
-        routeAvatar({ type: 'avatar-ack', id: session.peer.id, to: m.id, hash: m.hash, ok: false });
+        routeAvatar({ type: 'avatar-ack', id: session.selfId, to: m.id, hash: m.hash, ok: false });
         if (offers.get(m.id) === o) {
           pending.delete(m.id);
           failedAvatars.set(m.id, m.hash);
@@ -648,7 +666,7 @@ export function createAvatarExchange({
       approvedRoot = null;
       panel.querySelector('[data-avatar]').value = 'local';
       announceAvatar();
-      if (session.peer?.open && !modelId) avatarProgress(t('multiplayer.share.recheck'));
+      if (session.selfId && !modelId) avatarProgress(t('multiplayer.share.recheck'));
     } else if (observedModel !== modelId) {
       // 標準アバターかどうかは、表示した少し後に決まる
       observedModel = modelId;
