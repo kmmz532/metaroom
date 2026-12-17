@@ -62,7 +62,7 @@ for (const element of document.querySelectorAll('[data-t-placeholder]'))
   element.placeholder = t(element.dataset.tPlaceholder);
 
 // ---- 描画 ----
-registerPwa({ name: 'metaroom-sample' });
+if (import.meta.env.PROD) registerPwa({ name: 'metaroom-sample' });
 scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.2), new THREE.DirectionalLight(0xffffff, 0));
 
 // ---- 部屋（幅 8 m × 奥行き 8 m、天井 2.8 m） ----

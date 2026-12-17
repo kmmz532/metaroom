@@ -5,6 +5,7 @@
 //   const frame = createFrame({ title, help, parent, autoHide })
 //     title: アプリ名 / help: 操作ガイドの中身（Node・HTML の文字列・関数 (card) => void）
 //     autoHide(): 省略可。false を返す間は上部のバーを出さない（ポインターロック中など）
+//   frame.suppressTopBar(): 上部バーの表示を抑止し、解除関数を返す。複数の抑止を独立して管理する。
 //   frame.addButton({ area, id, label, icon, className, shortcut, shortcutLabel, onClick })
 //     area: 'toolbar'（上部の左）・'toolbarEnd'（上部の右）・'view'（右下）
 //     shortcut: keybind の ID。押すキーを表記に添え、updateKeyHints で今の割り当てに合わせる
@@ -52,7 +53,18 @@ export function createFrame({ title = '', help = null, parent = document.body, a
     return button;
   }
 
-  const setTopBar = (visible) => document.body.classList.toggle('top-bar-visible', visible);
+  const suppressions = new Set();
+  const setTopBar = (visible) => document.body.classList.toggle('top-bar-visible', visible && suppressions.size === 0);
+  function suppressTopBar() {
+    const token = Symbol('top-bar');
+    suppressions.add(token);
+    topBar.hidden = true;
+    setTopBar(false);
+    return () => {
+      if (!suppressions.delete(token)) return;
+      topBar.hidden = suppressions.size > 0;
+    };
+  }
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
     setTopBar(autoHide() !== false && (e.clientY <= 56 || topBar.matches(':hover')));
@@ -73,6 +85,7 @@ export function createFrame({ title = '', help = null, parent = document.body, a
     viewBar,
     addButton,
     toggleHelp: (force) => helpCard.classList.toggle('hidden', force === undefined ? undefined : !force),
-    hideTopBar: () => setTopBar(false)
+    hideTopBar: () => setTopBar(false),
+    suppressTopBar
   };
 }

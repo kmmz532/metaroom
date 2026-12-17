@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
-import { servePwaWorker } from '../src/pwa/vite-plugin.js';
+import { samplePwaWorker } from './pwa-build.js';
 import { metaroomAssets } from '../src/vite/assets.js';
 import { metaroomAvatars } from '../src/vite/avatars.js';
 
@@ -28,7 +28,7 @@ export default defineConfig({
   // オフラインでも開けるよう、metaroom の Service Worker を sw.js として置く
   // 素材（metaroom の assets/ と sample/assets/）を virtual:metaroom-assets として、
   // sample/avatars/ の VRM を virtual:metaroom-avatars として読み込めるようにする
-  plugins: [servePwaWorker(src + 'pwa/sw.js'), metaroomAssets(), metaroomAvatars()],
+  plugins: [samplePwaWorker(fileURLToPath(new URL('./sw.js', import.meta.url)), fileURLToPath(new URL('./public/', import.meta.url))), metaroomAssets(), metaroomAvatars()],
   server: { fs: { allow: ['..', '../../metaroom-p2p', '../../metaroom-avatar'] } },
   build: { outDir: '../dist-sample', emptyOutDir: true, target: 'es2022' }
 });

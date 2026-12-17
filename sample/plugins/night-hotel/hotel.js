@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots, CHASE_START } from './game.js';
 import { batchRoom } from './render.js';
+import { chaseLayout,chaseLanes } from './chase-layout.js';
 import { lockpickModel, lighterModel } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
 import { DOOR_OPENING } from '../../doorway.js';
@@ -104,7 +105,14 @@ function box(parent, material, x, y, z, w, h, d) {
   return mesh;
 }
 
-function plaque(parent, text, x, y, z, width = 0.52) {
+// The room may be mirrored geometrically, but text must remain readable.
+export function orientTextTexture(map, mirror = 1) {
+  map.repeat.x = mirror === -1 ? -1 : 1;
+  map.offset.x = mirror === -1 ? 1 : 0;
+  return map;
+}
+
+function plaque(parent, text, x, y, z, width = 0.52, mirror = 1) {
   const paint = (ctx) => {
     ctx.fillStyle = '#362820';
     ctx.fillRect(0, 0, 256, 256);
@@ -117,7 +125,7 @@ function plaque(parent, text, x, y, z, width = 0.52) {
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 128, 128, 220);
   };
-  const map=texture(paint);
+  const map=orientTextTexture(texture(paint), mirror);
   // Canvas textures are created synchronously, then redrawn once the local font
   // is available. Do not update a texture already disposed by a room reset.
   let disposed=false;
@@ -131,7 +139,7 @@ function plaque(parent, text, x, y, z, width = 0.52) {
 }
 
 // The door faces +Z; its pivot is at the left edge.
-export function createDoor(parent, palette, { x = 0, z = 0, label = '001' } = {}) {
+export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirror = 1 } = {}) {
   const frame = new THREE.Group();
   frame.position.set(x, 0, z);
   parent.add(frame);
@@ -151,7 +159,7 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001' } = {}
   }
   box(pivot, palette.gold, 1.03, 1.05, 0.10, 0.085, 0.23, 0.04);
   const handle = box(pivot, palette.gold, 1.00, 1.05, 0.18, 0.18, 0.055, 0.12);
-  if (label) plaque(pivot, label, 0.59, 1.86, 0.13);
+  if (label) plaque(pivot, label, 0.59, 1.86, 0.13, 0.52, mirror);
   return { frame, pivot, handle };
 }
 
@@ -210,10 +218,10 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     cutaways.at(-1).bounds.min.y=DOOR_OPENING.height;
   }
   // Adjacent rooms share one threshold and the previous room owns the door.
-  const rear = createDoor(group, palette, { z: DEPTH / 2 - 0.03, label: number === 1 ? 'EXIT' : doorNumber(number - 1) });
+  const rear = createDoor(group, palette, { z: DEPTH / 2 - 0.03, label: number === 1 ? 'EXIT' : doorNumber(number - 1), mirror: plan.mirror });
   rear.frame.rotation.y = Math.PI;
   rear.frame.visible = number === 1;
-  const door = createDoor(group, palette, { z: -DEPTH / 2 + 0.03, label: doorNumber(number) });
+  const door = createDoor(group, palette, { z: -DEPTH / 2 + 0.03, label: doorNumber(number), mirror: plan.mirror });
   cutDoor(door,0,-DEPTH/2+.03,1.48,.24);
   cutDoor(rear,0,DEPTH/2-.03,1.48,.24);
   const lights = [];
@@ -321,19 +329,24 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   }
   let bedCollider = null;
   if(plan.layout==='chase'){
-    // Wide, alternating openings with optional low jump shortcuts. No mandatory
-    // crawling, so both keyboard and touch players can complete the route.
-    const lane=(number-CHASE_START)%2?1:-1;
-    for(const [cz,side] of [[2.0,lane],[-2.0,-lane]]){
-      const cx=side*1.72;
-      furniture(cx,cz,2.85,.55,1.36,palette.wood);
-      box(group,palette.trim,cx,1.39,cz,2.92,.10,.62);
-      for(let j=0;j<3;j++)box(group,palette.paper,cx-.85+j*.78,1.47,cz,.32,.08,.36);
-      // A low obstacle leaves an equally viable wide walking route.
-      furniture(-side*1.88,cz-.9,.68,.40,.30,palette.trim);
-      box(group,palette.glass,-side*1.38,.035,cz,.12,.055,1.1);
+    const guidance=new THREE.MeshBasicMaterial({color:0xe2bc78});
+    for(const obstacle of chaseLayout(number)){
+      const {x:cx,z:cz,w,d,h}=obstacle;
+      furniture(cx,cz,w,d,h,palette.wood);
+      box(group,palette.trim,cx,h+.025,cz,w+.03,.05,d+.02);
+      for(let j=0;j<3;j++)box(group,palette.paper,cx+(j-1)*w*.24,h+.065,cz,.24,.06,.24);
+      // Broken timber and an arrow on the open side; no collision on debris.
+      for(const lane of chaseLanes(obstacle)){
+        for(const side of [-1,1]){
+          const arrow=box(group,guidance,lane+side*.17,.024,cz+.65,.045,.025,.46);
+          arrow.rotation.y=side*.65;
+        }
+        box(group,guidance,lane,.024,cz+1.0,.055,.026,.56);
+      }
     }
-    for(const dz of [-4.8,0,4.8])box(group,palette.glass,0,.022,dz,.12,.035,.68);
+    const exitMarker=new THREE.Group();group.add(exitMarker);
+    for(const side of [-1,1])box(exitMarker,guidance,side*.79,1.45,-DEPTH/2+.18,.065,1.3,.045);
+    box(exitMarker,guidance,0,2.44,-DEPTH/2+.18,1.62,.065,.045);
   } else if (plan.layout === 'bedroom') {
     bedCollider = { ...solid(-2.1, -2.1, 1.55, 2.1), pronePass: true, topY: 0.94 };
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91]) colliders.push(solid(-2.1 + dx, -2.1 + dz, 0.12, 0.12));
@@ -497,9 +510,10 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
         ctx.fillText('CHECKPOINT', 18, 88);
         ctx.fillText('> 001', 18, 132);
         ctx.fillText('> 011 / 021', 18, 166);
+        ctx.fillText('> 035 / 041', 18, 200);
         for (let y = 0; y < 256; y += 4) { ctx.fillStyle = '#00000019'; ctx.fillRect(0, y, 256, 1); }
       });
-      box(group, new THREE.MeshBasicMaterial({ map: monitor }), -2.15, 1.56, -2.095, 0.56, 0.36, 0.01);
+      box(group, new THREE.MeshBasicMaterial({ map: orientTextTexture(monitor, plan.mirror) }), -2.15, 1.56, -2.095, 0.56, 0.36, 0.01);
       box(group, palette.dark, -2.15, 1.14, -1.82, 0.54, 0.045, 0.23);
       for (let row = 0; row < 3; row++) for (let col = 0; col < 10; col++)
         box(group, palette.paper, -2.38 + col * 0.05, 1.17, -1.89 + row * 0.065, 0.035, 0.013, 0.045);
@@ -646,14 +660,26 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     tail.rotation.z = side * 0.3;
     creature.add(tail);
   }
+  const runner=new THREE.Group();
+  const torso=box(runner,shadow,0,.15,0,.46,.75,.32);torso.rotation.x=.16;
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.23,12,10),shadow);head.scale.set(.9,1.2,.86);head.position.y=.72;runner.add(head);
+  const runnerEye=new THREE.Mesh(new THREE.SphereGeometry(.082,12,8),new THREE.MeshBasicMaterial({color:0xffdfaa}));runnerEye.scale.set(1.35,.7,.65);runnerEye.position.set(0,.75,.195);runner.add(runnerEye);
+  const limbs=[];
+  for(const side of [-1,1])for(const arm of [true,false]){
+    const joint=new THREE.Group();joint.position.set(side*(arm?.33:.14),arm?.42:-.2,0);runner.add(joint);
+    box(joint,shadow,0,arm?-.30:-.39,0,arm?.14:.19,arm?.70:.86,arm?.15:.21);limbs.push({joint,side,arm});
+  }
+  runner.visible=false;creature.add(runner);
+  creature.userData.animateChase=(time)=>{for(const {joint,side,arm} of limbs)joint.rotation.x=Math.sin(time*12)*side*(arm?-.95:1.15);};
   creature.visible = false;
   group.add(creature);
   let creatureKind='';
   creature.userData.setKind=kind=>{
     if(creatureKind===kind)return;
     creatureKind=kind;
+    for(const child of creature.children)child.visible=kind==='chase'?child===runner:child!==runner;
     eye.color.setHex(kind==='echo'?0x9cdbff:kind==='hush'?0xc4ef9b:kind==='chase'?0xffdfaa:0xff8862);
-    creature.scale.set(...(kind==='echo'?[.7,1.45,.8]:kind==='hush'?[1.12,.82,1.25]:kind==='chase'?[1.15,1.75,1.12]:[1,1,1]));
+    creature.scale.set(...(kind==='echo'?[.7,1.45,.8]:kind==='hush'?[1.12,.82,1.25]:kind==='chase'?[1.15,1.05,1.12]:[1,1,1]));
     halo.material.color.setHex(kind==='hush'?0x293829:0x271b24);
   };
   creature.userData.setKind(plan.threat??'rush');

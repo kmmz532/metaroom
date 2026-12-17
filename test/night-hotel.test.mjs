@@ -461,3 +461,21 @@ test('legacy 30-room records remain valid but do not compete with 50-room result
  const current=createResult({phase:'complete',seed:42,start:1,attempt:0,stats},'new',2);
  assert.equal(validResult(old),true);assert.equal(current.end,50);assert.equal(bestResult([old,current],old).id,'old');
 });
+
+import {chaseLayout,chaseLanes} from '../sample/plugins/night-hotel/chase-layout.js';
+test('chase layouts have varied, unobstructed side lanes',()=>{
+ const layouts=Array.from({length:5},(_,i)=>chaseLayout(30+i));
+ assert.equal(new Set(layouts.map(JSON.stringify)).size,5);
+ for(const layout of layouts)for(const o of layout){
+  assert.ok(o.z-o.d/2>-5&&o.z+o.d/2<5);
+  for(const lane of chaseLanes(o)){
+   assert.ok(Math.abs(lane)+.35<3.2);
+   assert.ok(Math.abs(lane-o.x)>o.w/2+.35);
+  }
+ }
+});
+test('chase intro stays armed once all players arrive',()=>{
+ const run=createRun(42,'host',21);run.join('guest');while(run.state.room<30)advance(run);
+ run.tick(1,{chaseReady:true});assert.equal(run.state.phase,'chase-intro');
+ run.tick(2,{chaseReady:false});assert.equal(run.state.phase,'chase');
+});
