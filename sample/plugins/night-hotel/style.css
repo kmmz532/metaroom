@@ -79,3 +79,29 @@
     font-size: 18px;
   }
 }
+
+.night-hotel-meta {
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+  color: #d5b578;
+  margin: 4px 0;
+}
+.night-hotel-progress {
+  height: 3px;
+  background: #4d3828;
+  margin: 6px 12px;
+}
+.night-hotel-progress i {
+  display: block;
+  background: #d8bb7d;
+  height: 100%;
+  transition: width 0.4s;
+}
+.night-hotel-hud[data-phase='passing'] .night-hotel-vignette,
+.night-hotel-hud[data-phase='rebound'] .night-hotel-vignette {
+  background: radial-gradient(ellipse at center, #08050418 15%, #080504d9 76%, #080504f5);
+}
+.night-hotel-controls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

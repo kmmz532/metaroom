@@ -1,8 +1,7 @@
 import * as THREE from 'three';
-import { doorNumber, hasThreat, needsKey, roomId } from './game.js';
+import { doorNumber, roomId } from './game.js';
 
 const WIDTH = 6.4;
-const DEPTH = 8;
 const HEIGHT = 2.8;
 const brass = 0xb99350;
 
@@ -143,9 +142,10 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001' } = {}
   return { frame, pivot };
 }
 
-export function createHotelRoom(scene, palette, number) {
+export function createHotelRoom(scene, palette, number, plan, { centre: z, depth: DEPTH }) {
   const x = 40;
-  const z = -(number - 1) * (DEPTH + 0.2);
+  const wall = palette.wall.clone();
+  wall.color.setHex([0xe3d7bf, 0xb5c5af, 0xd3a7a0][plan.tint]);
   const group = new THREE.Group();
   group.position.set(x, 0, z);
   group.visible = false;
@@ -160,7 +160,7 @@ export function createHotelRoom(scene, palette, number) {
   box(group, palette.carpet, 0, 0.006, 0, 1.85, 0.012, DEPTH - 0.3);
   for (const side of [-1, 1]) {
     const wallX = side * (WIDTH / 2 + 0.06);
-    box(group, palette.wall, wallX, HEIGHT / 2, 0, 0.12, HEIGHT, DEPTH);
+    box(group, wall, wallX, HEIGHT / 2, 0, 0.12, HEIGHT, DEPTH);
     box(group, palette.wood, wallX - side * 0.08, 0.44, 0, 0.07, 0.88, DEPTH);
     for (const y of [0.08, 0.92, 2.66]) box(group, palette.trim, wallX - side * 0.14, y, 0, 0.09, 0.10, DEPTH);
     for (let i = -3; i <= 3; i++) {
@@ -168,14 +168,16 @@ export function createHotelRoom(scene, palette, number) {
     }
     const backZ = side * (DEPTH / 2 + 0.06);
     for (const s of [-1, 1]) {
-      box(group, palette.wall, s * 1.99, HEIGHT / 2, backZ, 2.42, HEIGHT, 0.12);
+      box(group, wall, s * 1.99, HEIGHT / 2, backZ, 2.42, HEIGHT, 0.12);
       box(group, palette.wood, s * 1.99, 0.43, backZ - side * 0.08, 2.42, 0.86, 0.08);
     }
-    box(group, palette.wall, 0, 2.64, backZ, 1.56, 0.32, 0.12);
+    box(group, wall, 0, 2.64, backZ, 1.56, 0.32, 0.12);
   }
-  // A closed rear door and a hinged numbered exit.
-  const rear = createDoor(group, palette, { z: DEPTH / 2 - 0.03, label: doorNumber(number - 1) });
-  rear.frame.rotation.y = Math.PI;
+  // Adjacent rooms share one threshold and the previous room owns the door.
+  if (number === 1) {
+    const rear = createDoor(group, palette, { z: DEPTH / 2 - 0.03, label: '000' });
+    rear.frame.rotation.y = Math.PI;
+  }
   const door = createDoor(group, palette, { z: -DEPTH / 2 + 0.03, label: doorNumber(number) });
   const lights = [];
   for (const dz of [-2.3, 2.1]) {
@@ -190,13 +192,19 @@ export function createHotelRoom(scene, palette, number) {
   }
   // A dresser, drawer pulls, a book and a small framed picture.
   const tableX = 2.55;
-  const tableZ = number % 3 - 1;
+  const tableZ = plan.tableZ;
   box(group, palette.wood, tableX, 0.48, tableZ, 0.9, 0.89, 1.15);
   box(group, palette.trim, tableX, 0.95, tableZ, 1.0, 0.10, 1.23);
-  for (const y of [0.27, 0.53, 0.78]) {
-    box(group, palette.trim, tableX - 0.47, y, tableZ, 0.035, 0.2, 1.04);
-    box(group, palette.gold, tableX - 0.51, y, tableZ, 0.08, 0.04, 0.22);
-  }
+  const drawers = [0.27, 0.53, 0.78].map((y, index) => {
+    const drawer = new THREE.Group();
+    drawer.position.set(tableX - 0.46, y, tableZ);
+    group.add(drawer);
+    box(drawer, palette.trim, 0, 0, 0, 0.045, 0.22, 1.04);
+    box(drawer, palette.gold, -0.06, 0, 0, 0.08, 0.04, 0.22);
+    box(drawer, palette.wood, 0.23, -0.085, 0, 0.46, 0.04, 1);
+    for (const side of [-1, 1]) box(drawer, palette.wood, 0.23, 0, side * 0.48, 0.46, 0.16, 0.04);
+    return { mesh: drawer, index, target: { x: x + tableX - 0.90, z: z + tableZ } };
+  });
   box(group, palette.red, tableX, 1.03, tableZ + 0.34, 0.29, 0.06, 0.39);
   box(group, palette.paper, tableX, 1.03, tableZ + 0.34, 0.27, 0.035, 0.37);
   box(group, palette.gold, 3.12, 1.77, tableZ, 0.06, 0.72, 0.86);
@@ -204,14 +212,78 @@ export function createHotelRoom(scene, palette, number) {
   box(group, palette.red, 3.05, 1.70, tableZ, 0.015, 0.26, 0.38);
   colliders.push(solid(tableX, tableZ, 1.0, 1.23));
   const key = new THREE.Group();
-  key.position.set(tableX, 1.09, tableZ - 0.25);
+  key.position.set(-0.12, 0.02, 0.12);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.026, 8, 20), palette.gold);
   ring.rotation.x = Math.PI / 2;
   key.add(ring);
   box(key, palette.gold, 0.19, 0, 0, 0.25, 0.035, 0.045);
   box(key, palette.gold, 0.29, 0, 0.055, 0.055, 0.035, 0.13);
-  key.visible = needsKey(number);
-  group.add(key);
+  key.visible = false;
+  if (plan.keyDrawer >= 0) drawers[plan.keyDrawer].mesh.add(key);
+  else group.add(key);
+  const battery = new THREE.Group();
+  battery.position.set(tableX, 1.08, tableZ - 0.27);
+  box(battery, palette.gold, 0, 0, 0, 0.10, 0.16, 0.10);
+  box(battery, palette.dark, 0, -0.04, 0, 0.105, 0.075, 0.105);
+  box(battery, palette.paper, 0, 0.09, 0, 0.045, 0.025, 0.045);
+  battery.visible = plan.battery;
+  group.add(battery);
+
+  // Distinct furniture silhouettes in each layout; keep the centre route and closet clear.
+  function furniture(cx, cz, w, d, h, material = palette.wood) {
+    box(group, material, cx, h / 2, cz, w, h, d);
+    colliders.push(solid(cx, cz, w, d));
+  }
+  if (plan.layout === 'bedroom') {
+    furniture(-2.1, -2.1, 1.55, 2.1, 0.40);
+    box(group, palette.paper, -2.1, 0.48, -2.1, 1.48, 0.18, 1.98);
+    box(group, palette.red, -2.1, 0.61, -1.82, 1.49, 0.09, 1.3);
+    box(group, palette.paper, -2.1, 0.64, -2.83, 0.95, 0.12, 0.39);
+    box(group, palette.trim, -2.1, 0.82, -3.12, 1.60, 0.72, 0.12);
+  } else if (plan.layout === 'library') {
+    for (const dz of [-2.8, -1.7]) {
+      furniture(-2.83, dz, 0.52, 1.02, 2.35, palette.trim);
+      for (let shelf = 0; shelf < 4; shelf++) {
+        const y = 0.35 + shelf * 0.48;
+        box(group, palette.wood, -2.51, y - 0.16, dz, 0.40, 0.055, 0.98);
+        for (let book = 0; book < 6; book++) {
+          const height = 0.22 + ((book + shelf) % 3) * 0.055;
+          box(group, [palette.red, palette.paper, palette.dark][(book + shelf) % 3],
+            -2.53, y + height / 2 - 0.13, dz - 0.39 + book * 0.15, 0.33, height, 0.11);
+        }
+      }
+    }
+  } else if (plan.layout === 'storage') {
+    for (let i = 0; i < 3; i++) {
+      const dz = -2.9 + i * 0.75;
+      furniture(-2.68, dz, 0.78, 0.66, 0.55 + (i % 2) * 0.4);
+      box(group, palette.trim, -2.68, 0.31, dz, 0.8, 0.055, 0.68);
+    }
+  } else if (plan.layout === 'reception') {
+    furniture(-2.08, -2.0, 1.68, 1.0, 1.04);
+    box(group, palette.trim, -2.08, 1.06, -2.0, 1.82, 0.09, 1.1);
+    box(group, palette.gold, -1.8, 1.16, -2, 0.19, 0.16, 0.19);
+    box(group, palette.dark, -2.4, 1.16, -2, 0.35, 0.12, 0.27);
+  } else {
+    for (const dz of [-2.7, -1.4]) {
+      box(group, palette.gold, -3.12, 1.62, dz, 0.09, 1.1, 0.94);
+      box(group, palette.dark, -3.06, 1.62, dz, 0.04, 0.94, 0.78);
+      box(group, palette.red, -3.03, 1.52, dz, 0.02, 0.35, 0.5);
+      box(group, palette.paper, -3.02, 1.82, dz, 0.02, 0.2, 0.25);
+    }
+  }
+  // Tall rain-streaked window and curtains opposite the furniture.
+  const windowZ = 2.4;
+  box(group, palette.trim, 3.10, 1.72, windowZ, 0.13, 1.62, 1.45);
+  const night = new THREE.MeshStandardMaterial({ color: 0x142b38, emissive: 0x203748, emissiveIntensity: 0.55 });
+  box(group, night, 3.02, 1.72, windowZ, 0.03, 1.43, 1.27);
+  for (const dz of [-0.46, -0.16, 0.19, 0.49]) box(group, palette.paper, 3.00, 1.55 + dz * 0.35, windowZ + dz, 0.015, 0.27, 0.012);
+  box(group, palette.trim, 2.97, 1.72, windowZ, 0.07, 1.5, 0.065);
+  box(group, palette.trim, 2.97, 1.72, windowZ, 0.07, 0.065, 1.38);
+  for (const side of [-1, 1]) {
+    for (let fold = 0; fold < 4; fold++) box(group, palette.red, 2.90 - (fold % 2) * 0.035, 1.66,
+      windowZ + side * (0.59 + fold * 0.10), 0.13, 1.85, 0.115);
+  }
   // Closet opens towards the centre aisle (+X).
   const closet = new THREE.Group();
   closet.position.set(-2.65, 0, 0.65);
@@ -224,8 +296,10 @@ export function createHotelRoom(scene, palette, number) {
     const hinge = new THREE.Group();
     hinge.position.set(0.45, 0, side * 0.59);
     closet.add(hinge);
-    box(hinge, palette.wood, 0, 1.12, -side * 0.26, 0.10, 2.15, 0.53);
-    for (let i = 0; i < 5; i++) box(hinge, palette.trim, 0.065, 1.55 + i * 0.085, -side * 0.26, 0.04, 0.035, 0.39);
+    box(hinge, palette.wood, 0, 0.78, -side * 0.295, 0.10, 1.48, 0.59);
+    box(hinge, palette.wood, 0, 2.04, -side * 0.295, 0.10, 0.25, 0.59);
+    for (const edge of [0.025, 0.56]) box(hinge, palette.wood, 0, 1.72, -side * edge, 0.10, 0.46, 0.05);
+    for (let i = 0; i < 5; i++) box(hinge, palette.trim, 0.01, 1.55 + i * 0.075, -side * 0.295, 0.10, 0.035, 0.52);
     box(hinge, palette.gold, 0.10, 1.04, -side * 0.44, 0.10, 0.10, 0.035);
     hinge.rotation.y = -side * Math.PI / 2;
     shutters.push({ hinge, side });
@@ -233,7 +307,7 @@ export function createHotelRoom(scene, palette, number) {
   const closetCollider = solid(-2.65, 0.65, 0.9, 1.36);
   const creature = new THREE.Group();
   const shadow = new THREE.MeshBasicMaterial({ color: 0x080609 });
-  const eye = new THREE.MeshBasicMaterial({ color: 0xff8862 });
+  const eye = new THREE.MeshBasicMaterial({ color: plan.threat === 'echo' ? 0x9cdbff : 0xff8862 });
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.48, 12, 10), shadow);
   body.scale.set(1, 1.5, 0.7);
   creature.add(body);
@@ -247,14 +321,22 @@ export function createHotelRoom(scene, palette, number) {
     creature.add(tail);
   }
   creature.visible = false;
-  if (hasThreat(number)) group.add(creature);
+  group.add(creature);
+  if (plan.threat === 'echo') creature.scale.set(0.7, 1.45, 0.8);
+  if (plan.mirror === -1) group.scale.x = -1;
+  const worldX = (localX) => x + localX * plan.mirror;
+  if (plan.mirror === -1) for (const c of [...colliders, closetCollider]) {
+    [c.minX, c.maxX] = [2 * x - c.maxX, 2 * x - c.minX];
+  }
+  for (const drawer of drawers) drawer.target.x = worldX(tableX - 0.9);
   return {
-    id: roomId(number), group, bounds, colliders, closetCollider, lights, shutters, creature, key, door,
-    spawn: { x, z: z + 2.8 },
-    exit: { x, z: z - 3.8 },
-    keyTarget: { x: x + tableX - 0.57, z: z + tableZ },
-    hideTarget: { x: x - 1.85, z: z + 0.65 },
-    hidePosition: { x: x - 2.65, z: z + 0.65 },
+    id: roomId(number), group, bounds, colliders, closetCollider, lights, shutters, creature, key, door, drawers, battery, plan, tableX,
+    spawn: { x, z: z + DEPTH / 2 - 1.2 },
+    exit: { x, z: z - DEPTH / 2 + 0.34 },
+    keyTarget: { x: worldX(tableX - 0.90), z: z + tableZ },
+    hideTarget: { x: worldX(-1.85), z: z + 0.65 },
+    hidePosition: { x: worldX(-2.65), z: z + 0.65 },
+    hideYaw: plan.mirror * Math.PI / 2,
     centre: { x, z }
   };
 }

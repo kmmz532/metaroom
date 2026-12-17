@@ -1,240 +1,486 @@
 import * as THREE from 'three';
 import { VIEW } from 'metaroom';
-import { createRun, doorNumber, needsKey, ROOM_COUNT } from './game.js';
+import { createRun, doorNumber, planRoom, roomId, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom } from './game.js';
 import { createDoor, createHotelRoom, createPalette, disposeHotel } from './hotel.js';
+import { createHotelSound } from './sound.js';
 import './style.css';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 
 export const lang = { ja_jp, en_us };
 
+const TOPIC = 'night-hotel';
+const terminal = (phase) => phase === 'failed' || phase === 'complete';
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+
 export default function nightHotel({ roomGroup, entrance = { x: 3, z: -3.86 }, returnPosition = { x: 3, z: -2.5 } }) {
   return {
-    id: 'night-hotel',
-    requires: ['portal'],
+    id: TOPIC,
+    requires: ['portal', 'audio', 'multiplayer'],
     setup(context) {
-      const { scene, player, hooks, t } = context;
+      const { scene, player, hooks, t, camera } = context;
       const portal = context.plugin('portal');
-      const audio = context.plugin('audio');
-      const run = createRun();
-      const { state } = run;
-      const palette = createPalette();
-      const gate = createDoor(roomGroup, palette, { ...entrance, label: 'HOTEL' });
-      const rooms = Array.from({ length: ROOM_COUNT }, (_, i) => createHotelRoom(scene, palette, i + 1));
-      const currentRoom = () => rooms.find((room) => room.id === portal.area());
-      const inHotel = () => Boolean(currentRoom());
+      const mp = context.plugin('multiplayer');
+      const sound = createHotelSound(context.plugin('audio'));
+      const gate = createDoor(roomGroup, createPalette(), { ...entrance, label: 'HOTEL' });
       const actor = player.group;
-      const hemispheres = scene.children.filter((node) => node.isHemisphereLight).map((node) => [node, node.intensity]);
+      const self = () => mp.selfId() ?? 'local';
+      const authority = () => !mp.selfId() || mp.isHost();
+      const send = (kind, data) => hooks.emit('multiplayer:send', `${TOPIC}:${kind}`, data);
+      let run = null;
+      let snapshot = null;
+      let requested = false;
+      let serial = 0;
+      let lastSerial = -1;
+      let rooms = [];
+      let builtSeed = null;
+      let localRoom = null;
+      let localHidden = false;
       let savedView = null;
       let savedBackground = null;
       let savedFog = null;
       let lastPhase = '';
-      let hiddenRoom = null;
+      let lastOpened = 0;
+      let lastFrontier = 0;
+      let lastKey = false;
       let clock = 0;
+      let ambient = 0;
+      let networkClock = 0;
+      let heartbeat = 0;
+      let battery = 100;
+      let flashlightOn = false;
+      const collected = new Set();
+      let remotes = [];
+      const hemispheres = scene.children.filter((node) => node.isHemisphereLight).map((node) => [node, node.intensity]);
       const background = new THREE.Color(0x100c0b);
-      const fog = new THREE.FogExp2(0x100c0b, 0.075);
-      const sound = (gain = 0.5) => audio?.playSfx('audio/click', { gain, share: false });
+      const fog = new THREE.FogExp2(0x100c0b, 0.065);
+      const flashlight = new THREE.SpotLight(0xfff0cd, 22, 12, 0.38, 0.7, 1.7);
+      flashlight.visible = false;
+      scene.add(flashlight, flashlight.target);
+      const direction = new THREE.Vector3();
 
       const hud = document.createElement('section');
       hud.className = 'night-hotel-hud';
       hud.hidden = true;
-      hud.innerHTML = '<div class="night-hotel-vignette"></div><div class="night-hotel-panel"><small>NIGHT HOTEL</small><strong></strong><p aria-live="polite"></p><div class="night-hotel-controls"><button type="button" data-retry></button><button type="button" data-exit></button></div></div>';
+      hud.innerHTML = '<div class="night-hotel-vignette"></div><div class="night-hotel-panel"><small>NIGHT HOTEL</small><strong></strong><div class="night-hotel-meta"></div><div class="night-hotel-progress"><i></i></div><p aria-live="polite"></p><div class="night-hotel-controls"><button type="button" data-light></button><button type="button" data-retry></button><button type="button" data-exit></button></div></div>';
       const title = hud.querySelector('strong');
+      const meta = hud.querySelector('.night-hotel-meta');
+      const progress = hud.querySelector('.night-hotel-progress i');
       const hint = hud.querySelector('p');
+      const light = hud.querySelector('[data-light]');
       const retry = hud.querySelector('[data-retry]');
       const exit = hud.querySelector('[data-exit]');
       retry.textContent = t('hotel.retry');
       exit.textContent = t('hotel.exit');
       document.body.append(hud);
-      for (const button of [retry, exit]) {
-        button.addEventListener('pointerdown', (event) => event.stopPropagation());
-      }
+      for (const button of [light, retry, exit]) button.addEventListener('pointerdown', (e) => e.stopPropagation());
 
+      const inHotel = () => localRoom !== null && portal.area() === 'night-hotel';
       function position(at, yaw = Math.PI) {
         actor.position.set(at.x, 0, at.z);
         actor.rotation.y = yaw;
         player.view.setYaw(yaw);
         player.view.setPitch(0);
+        Object.assign(player.movement.jump, { active: false, vy: 0, t: 0 });
       }
-      function setHidden(value) {
-        const room = currentRoom();
-        if (!room) return;
-        state.hidden = value;
-        hiddenRoom = value ? room : null;
-        position(value ? room.hidePosition : room.hideTarget, Math.PI / 2);
-        sound();
+      function rebuild(value) {
+        if (builtSeed === value && rooms.length) return;
+        disposeHotel(rooms.map((room) => room.group));
+        const palette = createPalette();
+        const positions = roomPositions(value);
+        rooms = Array.from({ length: ROOM_COUNT }, (_, i) => createHotelRoom(scene, palette, i + 1, planRoom(value, i + 1), positions[i]));
+        builtSeed = value;
+        battery = 100;
+        flashlightOn = false;
+        collected.clear();
       }
-      function resetRoom(room, number) {
-        run.enter(number);
-        hiddenRoom = null;
-        room.key.visible = needsKey(number);
-        room.door.pivot.rotation.y = 0;
-        room.creature.visible = false;
-        lastPhase = '';
-        clock = 0;
+      // One contiguous walkable area, with logical rooms selected by the actual position.
+      // Every threshold owns a solid wall except the door opening.
+      const HOTEL_AREA = 'night-hotel';
+      function activeRooms() {
+        return snapshot ? rooms.slice(firstRoom(snapshot.room) - 1, snapshot.room) : [];
       }
-      function start() {
-        if (savedView === null) {
-          savedView = { ...player.view.state };
-          savedBackground = scene.background;
-          savedFog = scene.fog;
-          for (const [light] of hemispheres) light.intensity = 0.30;
-          scene.background = background;
-          scene.fog = fog;
+      const threshold = (room, at, side) => {
+        const z = side === 'front' ? room.bounds.minZ : room.bounds.maxZ;
+        return { minX: at[0], maxX: at[1], minZ: z - 0.10, maxZ: z + 0.10 };
+      };
+      context.register('area', HOTEL_AREA, {
+        get bounds() {
+          const active = activeRooms();
+          if (!active.length) return undefined;
+          return { minX: active[0].bounds.minX, maxX: active[0].bounds.maxX,
+            minZ: active.at(-1).bounds.minZ, maxZ: active[0].bounds.maxZ };
+        },
+        colliders: () => {
+          const boxes = [];
+          for (const room of activeRooms()) {
+            boxes.push(...room.colliders);
+            if (!(localHidden && room === localRoom)) boxes.push(room.closetCollider);
+            for (const side of ['front', 'rear']) {
+              boxes.push(threshold(room, [room.bounds.minX, 39.42], side));
+              boxes.push(threshold(room, [40.58, room.bounds.maxX], side));
+            }
+          }
+          return boxes;
         }
+      });
+      function roomAt(z) {
+        return activeRooms().find((room) => z >= room.bounds.minZ && z <= room.bounds.maxZ) ?? activeRooms().at(-1);
+      }
+      hooks.filter('area:visible', (visible, id) => visible || (id === HOTEL_AREA && inHotel()));
+      function beginView() {
+        if (savedView !== null) return;
+        savedView = { ...player.view.state };
+        savedBackground = scene.background;
+        savedFog = scene.fog;
         if (player.photo.state.active) player.photo.toggle();
         player.view.setMode(VIEW.FIRST);
-        resetRoom(rooms[0], 1);
-        position(rooms[0].spawn);
+        for (const [lamp] of hemispheres) lamp.intensity = 0.32;
+        scene.background = background;
+        scene.fog = fog;
         hud.hidden = false;
       }
-      function restore() {
-        if (savedView === null) return;
-        for (const [light, intensity] of hemispheres) light.intensity = intensity;
-        scene.background = savedBackground;
-        scene.fog = savedFog;
-        player.view.setMode(savedView.mode);
-        player.view.setPitch(savedView.pitch);
-        savedView = null;
-        hiddenRoom = null;
-        state.hidden = false;
-        state.phase = 'idle';
+      function restoreView() {
+        if (savedView !== null) {
+          for (const [lamp, intensity] of hemispheres) lamp.intensity = intensity;
+          scene.background = savedBackground;
+          scene.fog = savedFog;
+          player.view.setMode(savedView.mode);
+          player.view.setPitch(savedView.pitch);
+          savedView = null;
+        }
+        flashlight.visible = false;
+        flashlightOn = false;
+        for (const room of rooms) room.group.visible = false;
+        localRoom = null;
+        localHidden = false;
         hud.hidden = true;
       }
+      function returnLobby() {
+        if (localRoom) {
+          portal.setArea('room');
+          position(returnPosition, 0);
+        }
+        restoreView();
+      }
+      function apply(s) {
+        snapshot = s;
+        const member = s?.party.find(([id]) => id === self());
+        if (!requested || !member) {
+          returnLobby();
+          return;
+        }
+        const fresh = builtSeed !== s.seed;
+        rebuild(s.seed);
+        beginView();
+        const frontier = rooms[s.room - 1];
+        const room = !localRoom || fresh ? frontier : roomAt(actor.position.z);
+        if (!localRoom || fresh || portal.area() !== HOTEL_AREA) {
+          localRoom = room;
+          localHidden = false;
+          portal.setArea(HOTEL_AREA);
+          position(room.spawn);
+          lastPhase = '';
+          lastOpened = 0;
+          lastFrontier = 0;
+          lastKey = false;
+          clock = 0;
+          ambient = 0;
+        }
+        if (actor.position.z > activeRooms()[0].bounds.maxZ) {
+          localRoom = activeRooms()[0];
+          position(localRoom.spawn);
+        } else if (!localHidden) localRoom = roomAt(actor.position.z);
+        if (localHidden !== member[1]) {
+          localHidden = member[1];
+          position(localHidden ? localRoom.hidePosition : localRoom.hideTarget, localRoom.hideYaw);
+          sound.play('door', 0.3);
+        }
+        if (lastFrontier !== s.room && lastFrontier !== 0) sound.play('door', 0.25);
+        lastFrontier = s.room;
+        if (lastOpened !== s.opened) sound.play('drawer', 0.6);
+        if (!lastKey && s.key) sound.play('key', 0.7);
+        lastOpened = s.opened;
+        lastKey = s.key;
+        if (lastPhase !== s.phase) {
+          lastPhase = s.phase;
+          if (s.phase === 'warning' || s.phase === 'rebound') sound.play('warning', 0.55);
+          if (s.phase === 'passing') sound.play(room.plan.threat === 'echo' ? 'echo' : 'rush', 0.65);
+          if (s.phase === 'failed') sound.play('fail', 0.55);
+          if (s.phase === 'complete') sound.play('win', 0.6);
+          if (s.phase === 'opening') sound.play('door', 0.75);
+        }
+      }
+      function publish() {
+        if (!run) {
+          send('state', { seq: ++serial, s: null });
+          return;
+        }
+        const s = run.snapshot();
+        apply(s);
+        send('state', { seq: ++serial, s });
+        networkClock = 0;
+      }
+      function begin() {
+        if (portal.isUsing() || actor.position.y !== 0 || player.sitState.active || player.movement.isProne()) return;
+        requested = true;
+        if (authority()) {
+          if (!run || terminal(run.state.phase)) run = createRun(seed(), self());
+          else run.join(self());
+          publish();
+          sound.play('door');
+        } else if (mp.isConnected()) {
+          send('join', {});
+          context.showToast(t('hotel.joining'));
+        } else {
+          requested = false;
+          context.showToast(t('hotel.connection'));
+        }
+      }
       function leave() {
-        if (!inHotel() || portal.isUsing()) return;
-        portal.setArea('room');
-        restore();
-        position(returnPosition, 0);
+        requested = false;
+        if (authority()) {
+          run = null;
+          publish();
+        } else send('leave', {});
+        snapshot = null;
+        returnLobby();
       }
       function restart() {
-        if (!inHotel() || portal.isUsing()) return;
-        portal.setArea(rooms[0].id);
-        start();
+        if (!snapshot || !terminal(snapshot.phase)) return;
+        if (authority() && run) {
+          const party = run.state.party.map(([id]) => id);
+          run = createRun(seed(), party[0]);
+          for (const id of party.slice(1)) run.join(id);
+          publish();
+        } else send('retry', { seed: snapshot.seed });
       }
-      exit.addEventListener('click', leave);
-      retry.addEventListener('click', restart);
-
-      for (const room of rooms) {
-        context.register('area', room.id, {
-          group: room.group,
-          bounds: room.bounds,
-          colliders: () => hiddenRoom === room ? room.colliders : [...room.colliders, room.closetCollider]
-        });
+      function targetFor(room, kind, index) {
+        if (kind === 'door') return room.exit;
+        if (kind === 'hide') return room.hideTarget;
+        if (kind === 'unhide') return room.hidePosition;
+        if (kind === 'drawer') return room.drawers[index]?.target;
+        if (kind === 'key') return room.keyTarget;
+        return null;
       }
-      function passage({ id, from, to, anchor, destination, canUse, label }) {
-        context.onDispose(portal.add({
-          id,
-          areas: [from, to],
-          anchor,
-          reach: 1.4,
-          name: label,
-          verb: () => t('hotel.open'),
-          canUse: () => portal.area() === from && canUse(),
-          teleport: true,
-          destination: () => destination,
-          facing: () => Math.PI
-        }));
+      function hostAct(id, data) {
+        if (!run || !data || data.seed !== run.state.seed || !Number.isInteger(data.room) || data.room < firstRoom(run.state.room) || data.room > run.state.room) return;
+        if (data.room !== run.state.room && !['hide', 'unhide'].includes(data.kind)) return;
+        const room = rooms[data.room - 1];
+        const target = targetFor(room, data.kind, data.index);
+        const remote = remotes.find((p) => p.id === id);
+        const at = id === self() ? actor.position : remote?.action?.area === HOTEL_AREA ? remote.position : null;
+        if (!target || !at || distance(at, target) > (id === self() ? 1.6 : 2.15)) return;
+        if (run.act(id, data.kind, data.index)) publish();
       }
-      passage({
-        id: 'hotel-entry', from: 'room', to: rooms[0].id, anchor: entrance,
-        destination: rooms[0].spawn, canUse: () => true, label: () => t('hotel.name')
-      });
-      rooms.forEach((room, i) => {
-        if (i === rooms.length - 1) return;
-        passage({
-          id: `hotel-door-${i + 1}`, from: room.id, to: rooms[i + 1].id, anchor: room.exit,
-          destination: rooms[i + 1].spawn, canUse: run.canAdvance,
-          label: () => doorNumber(i + 1)
-        });
-      });
-      hooks.on('portal:enter', ({ id, to }) => {
-        if (id === 'hotel-entry') {
-          sound();
-          start();
-        } else if (id.startsWith('hotel-door-')) {
-          sound();
-          const number = rooms.findIndex((room) => room.id === to) + 1;
-          resetRoom(rooms[number - 1], number);
-          position(rooms[number - 1].spawn);
-        }
-      });
-
-      context.register('interactable', 'night-hotel', {
-        action() {
-          const room = currentRoom();
-          if (!room) return null;
-          if (state.phase === 'failed' || state.phase === 'complete') {
-            return { target: actor.position, reach: 1, verb: t(state.phase === 'failed' ? 'hotel.retry' : 'hotel.exit'),
-              name: t('hotel.name'), run: state.phase === 'failed' ? restart : leave };
+      function act(kind, index) {
+        if (!snapshot || !inHotel()) return;
+        const data = { kind, index, seed: snapshot.seed, room: rooms.indexOf(localRoom) + 1 };
+        if (authority()) hostAct(self(), data);
+        else send('act', data);
+      }
+      hooks.on('multiplayer:remotes', (list) => { remotes = list; });
+      hooks.on('multiplayer:event', (name, data, { id }) => {
+        if (!name.startsWith(`${TOPIC}:`)) return;
+        const kind = name.slice(TOPIC.length + 1);
+        if (!authority()) {
+          if (id !== mp.hostId()) return;
+          if (kind === 'state' && Number.isSafeInteger(data?.seq) && data.seq > lastSerial && (data.s === null || validSnapshot(data.s))) {
+            lastSerial = data.seq;
+            heartbeat = 0;
+            if (data.s === null) { requested = false; snapshot = null; returnLobby(); }
+            else if (requested) apply(data.s);
+          } else if (kind === 'notice' && data?.to === self()) {
+            requested = false;
+            context.showToast(t('hotel.joinUnavailable'));
           }
-          if (state.hidden) return { target: room.hidePosition, reach: 1.5, verb: t('hotel.unhide'), name: t('hotel.closet'), run: () => setHidden(false) };
-          const actions = [{
-            target: room.hideTarget, reach: 1.1, verb: t('hotel.hide'), name: t('hotel.closet'), run: () => setHidden(true)
-          }];
-          if (needsKey(state.room) && !state.key) actions.push({
-            target: room.keyTarget, reach: 1.2, verb: t('hotel.take'), name: t('hotel.key'),
-            run: () => { state.key = true; room.key.visible = false; sound(); }
-          });
-          if (!run.canAdvance()) actions.push({
-            target: room.exit, reach: 1.5, verb: t('hotel.check'), name: doorNumber(state.room),
-            run: () => context.showToast(t(state.phase !== 'safe' ? 'hotel.wait' : 'hotel.locked'))
-          });
-          else if (state.room === ROOM_COUNT) actions.push({
-            target: room.exit, reach: 1.5, verb: t('hotel.open'), name: doorNumber(state.room),
-            run: () => { if (run.finish()) sound(0.8); }
+          return;
+        }
+        if (typeof id !== 'string' || id.length > 64 || !mp.members().includes(id)) return;
+        if (kind === 'join') {
+          const remote = remotes.find((p) => p.id === id);
+          if (run && remote && remote.action?.area === 'room' && distance(remote.position, entrance) < 2.3 && run.join(id)) publish();
+          else send('notice', { to: id });
+        } else if (kind === 'leave' && run) {
+          run.remove(id);
+          publish();
+        } else if (kind === 'retry' && run && data?.seed === run.state.seed && run.state.party.some(([member]) => member === id)) restart();
+        else if (kind === 'act') hostAct(id, data);
+      });
+      hooks.on('multiplayer:leave', () => {
+        if (localRoom && !authority()) returnLobby();
+        // The P2P room was closed. Never keep an orphaned cooperative run.
+        if (run?.state.party.some(([id]) => id !== 'local')) {
+          run = null;
+          requested = false;
+          snapshot = null;
+          returnLobby();
+        }
+        if (!run) { requested = false; snapshot = null; returnLobby(); }
+        lastSerial = -1;
+      });
+      function toggleLight() {
+        if (!inHotel() || localHidden || terminal(snapshot.phase)) return;
+        flashlightOn = !flashlightOn && battery > 0;
+      }
+      light.addEventListener('click', toggleLight);
+      retry.addEventListener('click', restart);
+      exit.addEventListener('click', leave);
+      context.register('command', 'hotelFlashlight', toggleLight);
+      context.register('keybind', 'hotelFlashlight', { key: 'KeyF', label: t('hotel.flashlight'), group: t('hotel.name') });
+
+      function action(target, verb, name, run, reach = 1.3) {
+        return { target, verb: t(`hotel.${verb}`), name, run, reach };
+      }
+      context.register('interactable', TOPIC, {
+        action() {
+          if (!inHotel()) return portal.area() === 'room' ? action(entrance, 'open', t('hotel.name'), begin, 1.4) : null;
+          const room = localRoom;
+          const s = snapshot;
+          const number = rooms.indexOf(room) + 1;
+          if (terminal(s.phase)) return action(actor.position, s.phase === 'failed' ? 'retry' : 'exit', t('hotel.name'),
+            s.phase === 'failed' ? restart : leave);
+          if (s.phase === 'opening') return null;
+          if (localHidden) return action(room.hidePosition, 'unhide', t('hotel.closet'), () => act('unhide'));
+          const actions = [action(room.hideTarget, 'hide', t('hotel.closet'), () => act('hide'))];
+          const drawer = number === s.room ? room.drawers.find((d) => !(s.opened & (1 << d.index))) : null;
+          const keyIndex = room.plan.keyDrawer;
+          if (number === s.room && keyIndex >= 0 && !s.key && (s.opened & (1 << keyIndex))) {
+            actions.push(action(room.keyTarget, 'take', t('hotel.key'), () => act('key')));
+          } else if (drawer) {
+            actions.push(action(drawer.target, 'search', `${t('hotel.drawer')} ${drawer.index + 1}`, () => act('drawer', drawer.index)));
+          }
+          if (room.plan.battery && !collected.has(number)) actions.push(action(
+            { x: room.keyTarget.x, z: room.keyTarget.z + 0.65 }, 'take', t('hotel.battery'), () => {
+              collected.add(number);
+              battery = Math.min(100, battery + 45);
+              sound.play('key', 0.35);
+            }, 0.8));
+          const ready = s.phase === 'safe' && (room.plan.keyDrawer < 0 || s.key) && !s.party.some(([, hidden]) => hidden);
+          if (number === s.room) actions.push({
+            ...action(room.exit, ready ? 'open' : 'check', doorNumber(s.room), () => {
+              if (ready) act('door');
+              else context.showToast(t(s.phase !== 'safe' ? 'hotel.wait' : room.plan.keyDrawer >= 0 && !s.key ? 'hotel.locked' : 'hotel.teamWait'));
+            }, 1.45)
           });
           return actions;
         }
       });
-      const frozen = () => inHotel() && (state.hidden || ['failed', 'complete'].includes(state.phase));
+
+      const frozen = () => inHotel() && (localHidden || snapshot.phase === 'opening' || terminal(snapshot.phase));
       hooks.filter('input:move', (move) => frozen() ? { forward: 0, right: 0 } : move);
       hooks.guard('player:height', () => !frozen());
-      hooks.guard('menu:open', () => !portal.isUsing() || !inHotel());
+      hooks.guard('player:posture', () => !inHotel());
+      hooks.guard('player:sit', () => !inHotel());
+      hooks.guard('player:lie-down', () => !inHotel());
+      hooks.guard('photo:start', () => !inHotel());
+      hooks.guard('view:arms', () => !inHotel() || !localHidden);
+      hooks.filter('multiplayer:action', (a) => ({ ...a, hotelHidden: inHotel() && localHidden }));
+      hooks.filter('multiplayer:receive-action', (a, raw) => ({ ...a, hotelHidden: raw.hotelHidden === true }));
+      hooks.guard('multiplayer:remote-visible', (remote) => !remote.action?.hotelHidden || !inHotel());
+      hooks.on('player:before-update', () => {
+        if (inHotel() && player.view.state.mode !== VIEW.FIRST) player.view.setMode(VIEW.FIRST);
+      });
       hooks.on('player:update', (dt) => {
-        const room = currentRoom();
-        if (!room) {
-          restore();
-          return;
+        networkClock += dt;
+        if (run && !authority()) { run = null; requested = false; returnLobby(); }
+        if (run && authority()) {
+          run.rename('local', self());
+          if (mp.selfId()) for (const [id] of [...run.state.party]) {
+            if (id !== self() && !mp.members().includes(id)) run.remove(id);
+          }
+          if (!context.app.modal.isOpen() || mp.isConnected()) run.tick(dt);
+          apply(run.snapshot());
+          if (networkClock >= 0.24) publish();
+        } else if (requested && !authority()) {
+          heartbeat += dt;
+          if (heartbeat > 8) {
+            requested = false;
+            lastSerial = -1;
+            snapshot = null;
+            returnLobby();
+            context.showToast(t('hotel.connection'));
+          }
         }
-        if (state.hidden) actor.position.set(room.hidePosition.x, 0, room.hidePosition.z);
-        if (!portal.isUsing() && !context.app.modal.isOpen()) run.tick(dt);
+        gate.pivot.rotation.y = THREE.MathUtils.damp(gate.pivot.rotation.y, inHotel() ? Math.PI / 2 : 0, 4, dt);
+        if (!inHotel()) return;
+        const s = snapshot;
+        const room = localRoom;
+        const number = rooms.indexOf(room) + 1;
+        if (localHidden) actor.position.set(room.hidePosition.x, 0, room.hidePosition.z);
         clock += dt;
-        if (state.phase !== lastPhase) {
-          lastPhase = state.phase;
-          if (['warning', 'passing', 'failed'].includes(state.phase)) sound(0.85);
+        ambient -= dt;
+        if (ambient <= 0 && !terminal(s.phase)) { sound.play('ambient', 0.4); ambient = 7; }
+        const active = activeRooms();
+        for (const candidate of rooms) {
+          const n = rooms.indexOf(candidate) + 1;
+          candidate.group.visible = active.includes(candidate);
+          if (!candidate.group.visible) continue;
+          const threatened = n >= s.room - 2 && n <= s.room;
+          const broken = Boolean(s.broken & (1 << (n - 1)));
+          const flicker = broken ? 0 : threatened && s.phase === 'warning' ? 0.58 + 0.30 * Math.sin(clock * 5) :
+            threatened && s.phase === 'passing' ? 0.07 : threatened && s.phase === 'rebound' ? 0.25 : candidate.plan.dark ? 0.16 : 1;
+          for (const lamp of candidate.lights) lamp.intensity = 8 * flicker;
+          for (const { hinge, side } of candidate.shutters) {
+            hinge.rotation.y = THREE.MathUtils.damp(hinge.rotation.y, localHidden && candidate === room ? 0 : -side * Math.PI / 2, 9, dt);
+          }
+          const mask = openedDrawers(s, n);
+          for (const drawer of candidate.drawers) drawer.mesh.position.x = THREE.MathUtils.damp(
+            drawer.mesh.position.x, candidate.tableX - 0.46 - ((mask & (1 << drawer.index)) ? 0.46 : 0), 10, dt);
+          candidate.key.visible = n === s.room && candidate.plan.keyDrawer >= 0 && !s.key && Boolean(mask & (1 << candidate.plan.keyDrawer));
+          candidate.key.rotation.y += dt * 0.9;
+          candidate.battery.visible = candidate.plan.battery && !collected.has(n);
+          candidate.creature.visible = false;
+          candidate.door.pivot.rotation.y = THREE.MathUtils.damp(candidate.door.pivot.rotation.y,
+            doorIsOpen(s, n) || (n === s.room && s.phase === 'opening') ? Math.PI / 2 : 0, 8, dt);
         }
-        const flicker = state.phase === 'warning' ? 0.55 + 0.35 * Math.sin(clock * 6) : state.phase === 'passing' ? 0.12 : 1;
-        for (const light of room.lights) light.intensity = 8 * flicker;
-        for (const { hinge, side } of room.shutters) {
-          const goal = state.hidden ? 0 : -side * Math.PI / 2;
-          hinge.rotation.y = THREE.MathUtils.damp(hinge.rotation.y, goal, 9, dt);
+        if (s.phase === 'passing' || s.phase === 'failed') {
+          const start = rooms[Math.max(firstRoom(s.room), s.room - 2) - 1].bounds.maxZ - 0.4;
+          const end = rooms[s.room - 1].bounds.minZ + 0.4;
+          const amount = s.phase === 'failed' ? 0.8 : 1 - s.time / 2.6;
+          const z = THREE.MathUtils.lerp(s.pass ? end : start, s.pass ? start : end, amount);
+          const target = roomAt(z);
+          if (target) {
+            target.creature.visible = true;
+            target.creature.position.set(Math.sin(clock * 13) * 0.12, 1.5 + Math.sin(clock * 9) * 0.12, z - target.centre.z);
+            target.creature.rotation.y = s.pass ? 0 : Math.PI;
+          }
         }
-        room.key.rotation.y += dt * 0.9;
-        room.creature.visible = state.phase === 'passing' || state.phase === 'failed';
-        if (room.creature.visible) {
-          const progress = state.phase === 'failed' ? 0.8 : 1 - state.time / 2.5;
-          room.creature.position.set(0, 1.5, 3.6 - progress * 7.2);
+        if (flashlightOn && !localHidden && !terminal(s.phase)) {
+          battery = Math.max(0, battery - dt * 1.05);
+          if (!battery) flashlightOn = false;
         }
-        if (state.phase === 'complete') room.door.pivot.rotation.y = Math.min(Math.PI / 2, room.door.pivot.rotation.y + dt * 3);
-        hud.dataset.phase = state.phase;
-        hud.dataset.hidden = String(state.hidden);
-        title.textContent = `${doorNumber(state.room)} / ${doorNumber(ROOM_COUNT)}`;
-        const message = state.phase === 'failed' ? 'failed' : state.phase === 'complete' ? 'complete' :
-          state.phase === 'warning' ? 'warning' : state.phase === 'passing' ? 'passing' :
-          state.hidden ? 'hidden' : needsKey(state.room) && !state.key ? 'findKey' : 'next';
+        flashlight.visible = flashlightOn && !localHidden && !terminal(s.phase);
+        hud.dataset.phase = s.phase;
+        hud.dataset.hidden = String(localHidden);
+        title.textContent = `${doorNumber(number)} / ${doorNumber(ROOM_COUNT)}`;
+        meta.textContent = `${t(`hotel.layout.${room.plan.layout}`)} · ${t('hotel.team')} ${s.party.length} · ${t('hotel.battery')} ${Math.ceil(battery)}%`;
+        progress.style.width = `${((s.room - 1 + Number(s.phase === 'complete')) / ROOM_COUNT) * 100}%`;
+        light.textContent = t(flashlightOn ? 'hotel.lightOff' : 'hotel.lightOn');
+        light.disabled = battery <= 0 || localHidden || terminal(s.phase);
+        const message = s.phase === 'failed' ? 'failed' : s.phase === 'complete' ? 'complete' :
+          s.phase === 'warning' ? 'warning' : s.phase === 'passing' ? 'passing' : s.phase === 'rebound' ? 'rebound' :
+          s.phase === 'opening' ? 'opening' : localHidden ? 'hidden' :
+          number === s.room && room.plan.keyDrawer >= 0 && !s.key ? 'findKey' : number < s.room ? 'backtrack' : 'next';
         const text = t(`hotel.${message}`);
         if (hint.textContent !== text) hint.textContent = text;
-        retry.hidden = state.phase !== 'failed';
+        retry.hidden = s.phase !== 'failed';
+      });
+      hooks.on('player:render', () => {
+        if (!flashlight.visible) return;
+        flashlight.position.copy(camera.position);
+        camera.getWorldDirection(direction);
+        flashlight.target.position.copy(camera.position).addScaledVector(direction, 6);
       });
       context.onDispose(() => {
-        if (inHotel()) {
-          portal.setArea('room');
-          position(returnPosition, 0);
-        }
-        restore();
+        returnLobby();
         hud.remove();
         disposeHotel([gate.frame, ...rooms.map((room) => room.group)]);
+        flashlight.removeFromParent();
+        flashlight.target.removeFromParent();
+        flashlight.dispose();
+        sound.dispose();
       });
       return { leave, restart };
     }
