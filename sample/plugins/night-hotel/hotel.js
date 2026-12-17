@@ -149,7 +149,7 @@ export function orientTextTexture(map, mirror = 1) {
 
 function painting(parent,palette,x,y,z,side,index,width=.86,mirror=1){
  const map=texture(ctx=>{ctx.fillStyle='#30291f';ctx.fillRect(0,0,256,256);});
- applyArtTexture(map,artTextures.paintings[index%artTextures.paintings.length],null,mirror*side);
+ applyArtTexture(map,artTextures.paintings[index%artTextures.paintings.length],null,mirror);
  const frame=new THREE.Group();parent.add(frame);frame.position.set(x,y,z);frame.rotation.y=-side*Math.PI/2;
  const height=width/[1.28,1.27,1.22][index%3];
  box(frame,palette.wood,0,0,0,width+.10,height+.10,.065);
