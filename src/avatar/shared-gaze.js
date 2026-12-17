@@ -1,10 +1,11 @@
-import { VRMExpression, VRMExpressionMorphTargetBind, VRMLookAtExpressionApplier, VRMLookAtRangeMap } from '@pixiv/three-vrm';
+import { VRMLookAtBoneApplier, VRMExpression, VRMExpressionMorphTargetBind, VRMLookAtExpressionApplier, VRMLookAtRangeMap } from '@pixiv/three-vrm';
 import { annotateSharedVrm } from '@metaroom/avatar/avatar-shared-rig.js';
 
 const DIRECTIONS=['lookLeft','lookRight','lookUp','lookDown'];
 const RANGES=['rangeMapHorizontalInner','rangeMapHorizontalOuter','rangeMapVerticalDown','rangeMapVerticalUp'];
 const finite=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
-const validRange=r=>Array.isArray(r)&&r.length===2&&finite(r[0],.001,180)&&finite(r[1],0,1);
+const validRange=(r,max=1)=>Array.isArray(r)&&r.length===2&&finite(r[0],.001,180)&&finite(r[1],0,max);
+const validFront=v=>Array.isArray(v)&&v.length===3&&v.every(n=>finite(n,-1,1))&&Math.hypot(...v)>.99&&Math.hypot(...v)<1.01;
 const override=x=>['none','block','blend'].includes(x)?x:'none';
 
 // Capture node correspondence before the existing exporter removes normalized helpers.
@@ -15,11 +16,17 @@ export function annotateSharedGaze(source,target,avatar,annotate=annotateSharedV
  annotate(source,target,avatar);
  if(source!==avatar.root)return;
  const vrm=avatar.vrm,applier=vrm?.lookAt?.applier;
- if(!(applier instanceof VRMLookAtExpressionApplier))return;
+ const bone=applier instanceof VRMLookAtBoneApplier;
+ if(!bone&&!(applier instanceof VRMLookAtExpressionApplier))return;
  const model=map.get(vrm.scene);
  if(!model)return;
  const ranges=RANGES.map(k=>[applier[k]?.inputMaxValue,applier[k]?.outputScale]);
- if(!ranges.every(validRange))return;
+ if(!ranges.every(r=>validRange(r,bone?180:1)))return;
+ if(bone){
+  const front=applier.faceFront.toArray();
+  if(validFront(front))model.userData.sharedGaze={version:1,type:'bone',ranges,front};
+  return;
+ }
  const definitions=[];
  for(const name of DIRECTIONS){
   const expression=vrm.expressionManager?.getExpression(name);
@@ -41,11 +48,28 @@ export function annotateSharedGaze(source,target,avatar,annotate=annotateSharedV
 
 // Reuse the same VRM expression manager as the rest of the face so overrideLookAt
 // rules and binary expressions are honored. Untrusted shared metadata is bounded.
-export function createSharedGaze(root,manager){
- if(!manager)return null;
- let data=null;
- root.traverse(n=>{if(n.userData.sharedVrmModel===1&&n.userData.sharedGaze?.version===1)data=n.userData.sharedGaze;});
- if(!data||!Array.isArray(data.ranges)||data.ranges.length!==4||!data.ranges.every(validRange)||!Array.isArray(data.definitions))return null;
+export function createSharedGaze(root,manager,humanoid=null){
+ let data=null,model=null;
+ root.traverse(n=>{if(n.userData.sharedVrmModel===1&&n.userData.sharedGaze?.version===1){model=n;data=n.userData.sharedGaze;}});
+ if(!data||!Array.isArray(data.ranges)||data.ranges.length!==4)return null;
+ if(data.type==='bone'){
+  if(!humanoid||!validFront(data.front)||!data.ranges.every(r=>validRange(r,180)))return null;
+  if(!['leftEye','rightEye'].every(name=>humanoid.getRawBoneNode(name)?.parent&&humanoid.getNormalizedBoneNode(name)))return null;
+  // Construct in the original model space, before VRM0 orientation, sizing
+  // and actor yaw. Raw rest transforms are model metadata, not live gaze.
+  const parent=model.parent,position=model.position.clone(),rotation=model.quaternion.clone(),scale=model.scale.clone();
+  const saved=Object.values(humanoid.humanBones).map(({node})=>({node,position:node.position.clone(),quaternion:node.quaternion.clone(),scale:node.scale.clone()}));
+  try{
+   model.removeFromParent();model.position.set(0,0,0);model.quaternion.identity();model.scale.setScalar(1);
+   humanoid.resetRawPose();model.updateMatrixWorld(true);
+   const applier=new VRMLookAtBoneApplier(humanoid,...data.ranges.map(r=>new VRMLookAtRangeMap(...r)));
+   applier.faceFront.fromArray(data.front);return applier;
+  }finally{
+   for(const v of saved){v.node.position.copy(v.position);v.node.quaternion.copy(v.quaternion);v.node.scale.copy(v.scale);}
+   model.position.copy(position);model.quaternion.copy(rotation);model.scale.copy(scale);parent?.add(model);root.updateMatrixWorld(true);
+  }
+ }
+ if(!manager||!data.ranges.every(r=>validRange(r))||!Array.isArray(data.definitions))return null;
  const expressions=new Map();
  for(const def of data.definitions.slice(0,4)){
   if(!def||!DIRECTIONS.includes(def.name)||expressions.has(def.name)||manager.getExpression(def.name))continue;
