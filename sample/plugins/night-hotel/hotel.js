@@ -728,7 +728,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
         moving.push({ node: shelf, kind: 'shelf', z: sz, x: sx });
       }
       // Room-specific possessions, away from the key surface and door.
-      const accessoryZ=cz+1.85,accessoryX=side*(WIDTH/2-1.05);
+      const accessoryZ=cz+1.85,accessoryX=side*4.0;
       const accessory=(decor >>> (index*4))%3;
       if(index!==2){
         const fallback=new THREE.Group();group.add(fallback);
