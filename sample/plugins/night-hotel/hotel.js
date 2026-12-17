@@ -828,22 +828,34 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
       box(group,casing,-2.15,1.53,-2.24,.69,.49,.33);
       box(group,bezel,-2.15,1.54,-2.06,.62,.41,.045);
       const paintTerminal=(ctx,mode)=>{
-        ctx.fillStyle='#132720';ctx.fillRect(0,0,256,256);
-        ctx.fillStyle='#405b47';ctx.fillRect(12,14,232,34);
-        ctx.fillStyle='#d8e4be';ctx.font='bold 17px monospace';ctx.fillText('NIGHT HOTEL',22,37);
-        ctx.font='13px monospace';ctx.fillText('FRONT DESK / 001',20,71);
-        ctx.strokeStyle='#728b69';ctx.strokeRect(15,84,226,123);
-        ctx.fillStyle='#a6c197';ctx.fillText('01  DIFFICULTY',25,109);
-        ctx.fillText('02  CHECKPOINTS',25,142);
-        ctx.fillText('03  RUN RECORDS',25,175);
-        ctx.fillStyle='#819b7d';ctx.fillText(mode==='hard'?'HARD MODE / READY':'CLASSIC / READY',20,235);
-        for(let y=0;y<256;y+=4){ctx.fillStyle='#00000018';ctx.fillRect(0,y,256,1);}
+        ctx.fillStyle='#211d19';ctx.fillRect(0,0,256,256);
+        ctx.strokeStyle='#8e7450';ctx.lineWidth=2;ctx.strokeRect(12,16,232,224);
+        // The feathered crest echoes the brass signs and the terminal dialog.
+        ctx.fillStyle='#b79a69';
+        for(const side of [-1,1]){
+          ctx.save();ctx.translate(128,85);ctx.scale(side,1);
+          for(let feather=0;feather<5;feather++){
+            const length=86-feather*11,y=-32+feather*10;
+            ctx.beginPath();ctx.moveTo(5,21);
+            ctx.quadraticCurveTo(31,y-8,length,y);
+            ctx.quadraticCurveTo(length-14,y+19,5,21);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+        ctx.fillStyle='#30271e';ctx.strokeStyle='#c4a371';
+        ctx.beginPath();ctx.moveTo(128,57);ctx.lineTo(143,66);ctx.lineTo(143,94);ctx.lineTo(128,108);ctx.lineTo(113,94);ctx.lineTo(113,66);ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.fillStyle='#e3cba0';ctx.textAlign='center';ctx.font='bold 21px Georgia,serif';ctx.fillText('H',128,88);
+        ctx.font='bold 21px Georgia,serif';ctx.fillText('NIGHT HOTEL',128,143);
+        ctx.strokeStyle='#8e7450';ctx.beginPath();ctx.moveTo(40,159);ctx.lineTo(216,159);ctx.stroke();
+        ctx.font='18px Georgia,serif';ctx.fillText(mode==='hard'?'HARD':'CLASSIC',128,190);
+        ctx.font='12px monospace';ctx.fillText('001',128,219);
       };
       const monitor=texture(ctx=>paintTerminal(ctx,'classic'));
       let displayed='classic';
       terminalDisplay=mode=>{if(mode===displayed)return;displayed=mode;paintTerminal(monitor.image.getContext('2d'),mode);monitor.needsUpdate=true;};
       box(group,new THREE.MeshBasicMaterial({map:orientTextTexture(monitor,plan.mirror)}),-2.15,1.54,-2.033,.56,.35,.01);
-      box(group,new THREE.MeshBasicMaterial({color:0x91c476}),-1.86,1.32,-2.057,.025,.018,.015);
+      box(group,new THREE.MeshBasicMaterial({color:0xc4a371}),-1.86,1.32,-2.057,.025,.018,.015);
       for(let i=0;i<5;i++)box(group,bezel,-2.15+(i-2)*.047,1.77,-2.23,.018,.006,.13);
       box(group,casing,-2.15,1.14,-1.80,.60,.045,.25);
       for(let row=0;row<3;row++)for(let col=0;col<12;col++)
