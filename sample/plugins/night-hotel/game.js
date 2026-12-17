@@ -1,5 +1,8 @@
 export const ROOM_COUNT = 12;
 export const MAX_PLAYERS = 4;
+export const BACKTRACK = 4;
+export const firstRoom = (frontier) => Math.max(1, frontier - BACKTRACK);
+export const roomDepth = (layout) => ({ reception: 9, bedroom: 8, library: 10, gallery: 9, storage: 7.6 })[layout];
 export const roomId = (number) => `night-hotel-${number}`;
 export const doorNumber = (number) => String(number).padStart(3, '0');
 export const LAYOUTS = ['reception', 'bedroom', 'library', 'gallery', 'storage'];
@@ -34,7 +37,7 @@ export function planRoom(seed, number) {
 const isActive = (phase) => !['failed', 'complete', 'opening'].includes(phase);
 
 export function createRun(seed, leader) {
-  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, opened: 0, pass: 0, party: [[leader, false]] };
+  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, opened: 0, pass: 0, history: '', broken: 0, party: [[leader, false]] };
   function enter(number) {
     const plan = planRoom(state.seed, number);
     Object.assign(state, { room: number, phase: plan.threat ? 'waiting' : 'safe', time: plan.threat ? plan.delay : 0,
@@ -101,7 +104,10 @@ export function createRun(seed, leader) {
       state.time = 0;
       if (state.phase === 'opening') {
         if (state.room === ROOM_COUNT) state.phase = 'complete';
-        else enter(state.room + 1);
+        else {
+          state.history += String(state.opened);
+          enter(state.room + 1);
+        }
       } else if (state.phase === 'waiting' || state.phase === 'rebound') {
         state.phase = 'warning';
         state.time = state.pass ? 3.5 : 7;
@@ -115,6 +121,9 @@ export function createRun(seed, leader) {
         state.phase = 'rebound';
         state.time = 3;
       } else {
+        if (planRoom(state.seed, state.room).threat === 'rush') {
+          for (let n = Math.max(firstRoom(state.room), state.room - 2); n <= state.room; n++) state.broken |= 1 << (n - 1);
+        }
         state.phase = 'safe';
       }
     }
@@ -129,8 +138,33 @@ export function validSnapshot(s) {
     ['safe', 'waiting', 'warning', 'passing', 'rebound', 'opening', 'failed', 'complete'].includes(s.phase) &&
     Number.isFinite(s.time) && s.time >= 0 && s.time <= 10 &&
     typeof s.key === 'boolean' && Number.isInteger(s.opened) && s.opened >= 0 && s.opened <= 7 &&
-    (s.pass === 0 || s.pass === 1) && Array.isArray(s.party) && s.party.length > 0 && s.party.length <= MAX_PLAYERS &&
+    (s.pass === 0 || s.pass === 1) && typeof s.history === 'string' && /^[0-7]*$/.test(s.history) &&
+    s.history.length === s.room - 1 && Number.isInteger(s.broken) && s.broken >= 0 && s.broken < (1 << ROOM_COUNT) && Array.isArray(s.party) && s.party.length > 0 && s.party.length <= MAX_PLAYERS &&
     s.party.every((m) => Array.isArray(m) && m.length === 2 && typeof m[0] === 'string' &&
       m[0].length > 0 && m[0].length <= 64 && typeof m[1] === 'boolean') &&
     new Set(s.party.map(([id]) => id)).size === s.party.length);
+}
+
+export function doorIsOpen(s, number) {
+  return number < s.room || (number === s.room && s.phase === 'complete');
+}
+
+export function openedDrawers(s, number) {
+  return number < s.room ? Number(s.history[number - 1] ?? 0) : number === s.room ? s.opened : 0;
+}
+
+export function walkableRooms(s) {
+  return { first: firstRoom(s.room), last: Math.min(ROOM_COUNT, s.room) };
+}
+
+// Rooms share a threshold; there is one actual door, on the preceding room.
+export function roomPositions(seed) {
+  let rear = 4.5;
+  return Array.from({ length: ROOM_COUNT }, (_, index) => {
+    const plan = planRoom(seed, index + 1);
+    const depth = roomDepth(plan.layout);
+    const centre = rear - depth / 2;
+    rear -= depth;
+    return { centre, depth };
+  });
 }

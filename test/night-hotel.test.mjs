@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, planRoom, ROOM_COUNT, validSnapshot } from '../sample/plugins/night-hotel/game.js';
+import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom } from '../sample/plugins/night-hotel/game.js';
 
 function advance(run) {
   const s = run.state;
@@ -72,4 +72,26 @@ test('party cap, invalid actions, disconnect and snapshot validation', () => {
   assert.equal(validSnapshot(run.snapshot()), true);
   assert.equal(validSnapshot({ ...run.snapshot(), room: 100 }), false);
   assert.ok(JSON.stringify({seq: 1000, s: {...run.snapshot(), party: Array.from({length: 4}, (_, i) => [String(i).repeat(64), false])}}).length <= 512);
+});
+
+test('open doors and searched drawers persist across rooms', () => {
+  const run = createRun(42, 'host');
+  run.join('guest');
+  run.act('host', 'drawer', 0);
+  advance(run);
+  assert.equal(doorIsOpen(run.state, 1), true);
+  assert.equal(doorIsOpen(run.state, 2), false);
+  assert.equal(openedDrawers(run.state, 1), 1);
+  assert.equal(validSnapshot(run.snapshot()), true);
+});
+
+test('adjacent thresholds match, with five recent rooms', () => {
+  const positions = roomPositions(42);
+  for (let i = 1; i < positions.length; i++) {
+    const prev = positions[i - 1];
+    const next = positions[i];
+    assert.ok(Math.abs(prev.centre - prev.depth / 2 - (next.centre + next.depth / 2)) < 1e-9);
+  }
+  assert.equal(firstRoom(4), 1);
+  assert.equal(firstRoom(8), 4);
 });

@@ -142,10 +142,8 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001' } = {}
   return { frame, pivot };
 }
 
-export function createHotelRoom(scene, palette, number, plan) {
-  const DEPTH = { reception: 9, bedroom: 8, library: 10, gallery: 9, storage: 7.6 }[plan.layout];
+export function createHotelRoom(scene, palette, number, plan, { centre: z, depth: DEPTH }) {
   const x = 40;
-  const z = -(number - 1) * 11;
   const wall = palette.wall.clone();
   wall.color.setHex([0xe3d7bf, 0xb5c5af, 0xd3a7a0][plan.tint]);
   const group = new THREE.Group();
@@ -175,9 +173,11 @@ export function createHotelRoom(scene, palette, number, plan) {
     }
     box(group, wall, 0, 2.64, backZ, 1.56, 0.32, 0.12);
   }
-  // A closed rear door and a hinged numbered exit.
-  const rear = createDoor(group, palette, { z: DEPTH / 2 - 0.03, label: doorNumber(number - 1) });
-  rear.frame.rotation.y = Math.PI;
+  // Adjacent rooms share one threshold and the previous room owns the door.
+  if (number === 1) {
+    const rear = createDoor(group, palette, { z: DEPTH / 2 - 0.03, label: '000' });
+    rear.frame.rotation.y = Math.PI;
+  }
   const door = createDoor(group, palette, { z: -DEPTH / 2 + 0.03, label: doorNumber(number) });
   const lights = [];
   for (const dz of [-2.3, 2.1]) {
@@ -331,8 +331,8 @@ export function createHotelRoom(scene, palette, number, plan) {
   for (const drawer of drawers) drawer.target.x = worldX(tableX - 0.9);
   return {
     id: roomId(number), group, bounds, colliders, closetCollider, lights, shutters, creature, key, door, drawers, battery, plan, tableX,
-    spawn: { x, z: z + 2.8 },
-    exit: { x, z: z - 3.8 },
+    spawn: { x, z: z + DEPTH / 2 - 1.2 },
+    exit: { x, z: z - DEPTH / 2 + 0.34 },
     keyTarget: { x: worldX(tableX - 0.90), z: z + tableZ },
     hideTarget: { x: worldX(-1.85), z: z + 0.65 },
     hidePosition: { x: worldX(-2.65), z: z + 0.65 },
