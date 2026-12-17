@@ -17,6 +17,8 @@ export function configureAudioSession(navigatorObject = globalThis.navigator, ty
 }
 
 export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume', audioSessionType = 'playback' } = {}) {
+  // Declare playback before the first gesture can construct the audio context.
+  configureAudioSession(globalThis.navigator, audioSessionType);
   const urls = new Map([
     ...Object.entries(effects).map(([name, e]) => [name, e.url]),
     ...footsteps.map((url, i) => [`footstep-${i}`, url])
@@ -34,6 +36,8 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
   let context = null;
   let volume = loadPref(volumeKey, 1, (v) => v >= 0 && v <= 1);
   let lastFootstep = -1;
+  let primed = false;
+  let resumePending = null;
 
   function getContext() {
     if (!context) {
@@ -44,13 +48,34 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
     return context;
   }
   // タッチでは指を離すまで再生が許可されない。着信などで止まった後も戻せるよう、操作のたびに確かめる
-  const unlock = () => {
+  const unlock = (event) => {
+    if(event?.isTrusted===false)return;
     configureAudioSession(globalThis.navigator, audioSessionType);
     const ctx = getContext();
-    if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+    // Touch presses can start walking before Safari grants activation on release.
+    // Start a silent sample synchronously in the first eligible gesture, not
+    // in a fetch/decode callback (which no longer has user activation).
+    const eligible = event && !(event.type==='touchstart'||event.type==='pointerdown'&&event.pointerType==='touch');
+    if(eligible && !primed && ctx.createBuffer){
+      try {
+        const source=ctx.createBufferSource();
+        source.buffer=ctx.createBuffer(1,1,ctx.sampleRate||44100);
+        source.connect(ctx.destination);
+        source.onended=()=>source.disconnect();
+        source.start();
+        primed=true;
+      } catch { /* Retry at the next activation. */ }
+    }
+    if(ctx.state!=='running'){
+      // A resume requested on touch-down may remain pending until touch-up.
+      // Always retry inside a real activation instead of sharing that promise.
+      const pending=ctx.resume().catch(()=>{});
+      resumePending=pending;
+      void pending.then(()=>{if(resumePending===pending)resumePending=null;});
+    }
     for (const loop of loops) loop.begin();
   };
-  for (const event of ['pointerdown', 'pointerup', 'touchend', 'keydown'])
+  for (const event of ['touchstart','pointerdown','pointerup','touchend','click','keydown'])
     window.addEventListener(event, unlock, { capture: true, passive: true });
 
   // An interruption may end without another tap. Do not create a new context on return.
@@ -64,8 +89,12 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
   function play(name, { gain, delay = 0, pan = 0, rate = 1 }) {
     if (!context || volume <= 0) return;
     const when = context.currentTime + delay;
-    void buffers.get(name)?.then((buffer) => {
-      if (!buffer || context.state !== 'running') return;
+    const pending=resumePending;
+    void buffers.get(name)?.then(async (buffer) => {
+      if(!buffer)return;
+      if(context.state!=='running'&&pending)await pending;
+      // Do not replay a backlog of footsteps after a delayed unlock.
+      if(context.state!=='running'||context.currentTime-when>.25||volume<=0)return;
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.playbackRate.value = rate;
