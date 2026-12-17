@@ -211,7 +211,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const modes=document.createElement('div');modes.className='hotel-terminal-modes';body.append(modes);
           for(const mode of DIFFICULTIES){
             const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=t('hotel.difficulty.'+mode);button.setAttribute('aria-pressed',String(mode===difficulty));button.disabled=mode===difficulty;
-            button.addEventListener('click',()=>{context.dialog.closeDialog();resumeCheckpoint(1,run.state.seed,mode);openTerminal();});modes.append(button);
+            button.addEventListener('click',()=>{if(!authority()||!run?.setDifficulty(mode))return;context.dialog.closeDialog();publish();openTerminal();});modes.append(button);
           }
           const help=document.createElement('p');help.textContent=t('hotel.difficulty.help');body.append(help);
         }
@@ -850,7 +850,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       function wrongDoor(room,index=0){
         const decoy=(room.decoys??[room.decoy])[index];if(!decoy||pending||!inHotel())return;
-        const fail=()=>{decoy.rattle=.55;playAt('door-locked',decoy.target,.9);const hard=difficultyOf(snapshot)==='hard'&&snapshot.phase==='safe'&&!hasRoomBit(snapshot.broken,room.number);context.showToast(t(hard?'hotel.wrongDoorHard':'hotel.wrongDoor'));if(hard){
+        const fail=()=>{decoy.rattle=.55;playAt('door-locked',decoy.target,.9);const hard=difficultyOf(snapshot)==='hard'&&!isChasePhase(snapshot.phase)&&!hasRoomBit(snapshot.broken,room.number);context.showToast(t(hard?'hotel.wrongDoorHard':'hotel.wrongDoor'));if(hard){
           const data={kind:'wrong-door',index,seed:snapshot.seed,attempt:snapshot.attempt,room:room.number};if(authority())hostAct(self(),data);else send('act',data);
         }};
         if(!gesture(doorHandleAt(decoy,actor.position),'reach',fail))fail();
