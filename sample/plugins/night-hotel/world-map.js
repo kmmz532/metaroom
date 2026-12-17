@@ -38,7 +38,7 @@ export function placeRoomChain(canonical){
   for(const p of canonical){
    const bend=p.turn||p.chaseTurn?choice[turnIndex++]:0;
    const entry=rotate(p.entryX,p.depth/2,q);
-   const room={...p,bend,decoyX:p.chaseTurn&&bend?0:p.decoyX,renderMirror:bend||p.mirror,quarter:q,world:{x:anchor.x-entry.x,z:anchor.z-entry.z}};
+   const room={...p,bend,decoyX:(p.chaseTurn||p.junction)&&bend?0:p.decoyX, junction:Boolean(p.junction&&bend),renderMirror:bend||p.mirror,quarter:q,world:{x:anchor.x-entry.x,z:anchor.z-entry.z}};
    const b=roomBounds(room);
    if(placed.some((r,i)=>intersects(roomBounds(r),b,i===placed.length-1?0:.18))){valid=false;break;}
    placed.push(room);
