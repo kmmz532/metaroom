@@ -55,11 +55,11 @@ export function createTerminalView({camera,modal,hooks,t}){
  hooks.on('player:render',()=>{if(active()){cameraPose();project();}});
  frame.addEventListener('keydown',e=>{
   if(e.key!=='Tab')return;
-  const buttons=[...frame.querySelectorAll('button:not(:disabled)'),closeButton];
+  const buttons=[...frame.querySelectorAll('button:not(:disabled):not([tabindex="-1"]),[role="tabpanel"][tabindex="0"]'),closeButton];
   if(!buttons.length)return;
   const i=buttons.indexOf(document.activeElement);
   if(i<0||(!e.shiftKey&&i===buttons.length-1)||(e.shiftKey&&i===0)){e.preventDefault();buttons[e.shiftKey?buttons.length-1:0].focus();}
  });
- closeButton.addEventListener('keydown',e=>{if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();frame.querySelector('button:not(:disabled)')?.focus();}});
+ closeButton.addEventListener('keydown',e=>{if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();frame.querySelector('button:not(:disabled):not([tabindex="-1"])')?.focus();}});
  return {active,open,close,dispose(){close();frame.remove();bar.remove();}};
 }
