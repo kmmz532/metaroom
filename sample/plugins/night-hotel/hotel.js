@@ -1,4 +1,4 @@
-import { dresserPlacement } from './layout.js';
+import { dresserPlacement, furnishRoom } from './layout.js';
 import { BEND_Z, canonicalPoint, canonicalBounds } from './world-map.js';
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots } from './game.js';
@@ -838,6 +838,29 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
     support.add(key); key.position.set(-0.13, y + 0.06, 0.02);
     colliders.push({...solid(sx, sz, 1.03, 0.72), ...(plan.keyPlace !== 'shelf' ? {topY: y + 0.04} : {})});
     surfaceTarget = { x: x + spot.targetX * plan.mirror, z: z + sz };
+    }
+  }
+  // Optional furniture is fitted after the mandatory key and hiding geometry.
+  const occupied=[...reserved,...colliders.map(b=>({minX:b.minX-x,maxX:b.maxX-x,minZ:b.minZ-z,maxZ:b.maxZ-z})),footprint(tableX-.70,tableZ,2.0,1.60)];
+  if(bedCollider)occupied.push(footprint(-2.1,-2.1,2.55,2.6));
+  for(const desk of desks)occupied.push(footprint(desk.cx+desk.approachSide*.9,desk.cz,1.4,1.1));
+  if(surfaceTarget)occupied.push(footprint((surfaceTarget.x-x)*plan.mirror,surfaceTarget.z-z,1.0,1.0));
+  if(turn)occupied.push(footprint((turnX+WIDTH/2)/2,0,WIDTH/2-turnX,DEPTH));
+  for(const prop of furnishRoom({plan,width:WIDTH,depth:DEPTH,bend,exitX:localExit,blocked:occupied,number})){
+    const {type,x:cx,z:cz,w,d,h}=prop;
+    const fallback=new THREE.Group();group.add(fallback);
+    if(type==='crate'){
+      box(fallback,palette.wood,cx,h/2,cz,w,h,d);
+      box(fallback,palette.trim,cx,h-.04,cz,w+.015,.075,d+.015);
+    }else{
+      for(const sx of [-1,1])for(const sz of [-1,1])box(fallback,palette.wood,cx+sx*(w/2-.08),h*.4,cz+sz*(d/2-.08),.08,h*.8,.08);
+      box(fallback,type==='bench'?palette.red:palette.trim,cx,h-.06,cz,w,.12,d);
+    }
+    mountArt(group,type,{x:cx,y:0,z:cz,w,h,d,yaw:type==='bench'?Math.PI/2:0},fallback);
+    colliders.push({...solid(cx,cz,w,d),topY:h});
+    if(type==='table'){
+      const accessory=plan.layout==='library'?'books':plan.layout==='bedroom'?'lamp':'plant';
+      mountArt(group,accessory,{x:cx,y:h,z:cz,w:.25,h:accessory==='books'?.14:.33,d:.25});
     }
   }
   // Real window artwork, selected by room style. No extra colliders.

@@ -2,7 +2,7 @@ import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, en
 import * as THREE from 'three';
 import { createRun, doorNumber, planRoom, ROOM_COUNT, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, CHECKPOINTS, isChaseRoom, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, FINALE_CIRCUITS } from './game.js';
 import { createDoor, createHotelRoom, hotelRoomSteps, createPalette, disposeHotel, doorHandleAt } from './hotel.js';
-import { createHotelSound } from './sound.js';
+import { createHotelSound, ambientAnchor, ambientLight } from './sound.js';
 import { createFlashlight } from './flashlight.js';
 import { loadCheckpoints, saveCheckpoint } from './save.js';
 import { createResult, loadResults, storeResult, resultReady } from './results.js';
@@ -1167,8 +1167,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         sound.update(dt, { phase: s.phase, room: s.room, hidden: localHidden,
           threat: threatRoom && { kind: rooms[s.room - 1]?.plan.threat ?? 'rush', ...hear(localToWorld(threatRoom.layout,routeAt(threatRoom.layout,threatZ)),7) } },
         (name) => {
-          const angle = Math.random() * Math.PI * 2;
-          playAt(name, { x: actor.position.x + Math.sin(angle) * 6, z: actor.position.z + Math.cos(angle) * 6 }, 0.6);
+          const at=ambientAnchor(active,room);
+          if(at)playAt(name,at,.6);
         });
         rattleClock = Math.max(0, rattleClock - dt);
         let nearestRattle = null;
@@ -1208,7 +1208,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             circuit.exitLed.color.setHex(on?0x83be91:0x8a3021);
             circuit.handle.rotation.x=THREE.MathUtils.damp(circuit.handle.rotation.x,on?.45:-.45,8,dt);
           }
-          candidate.lightLevel = 6.8 * flicker;
+          candidate.lightLevel = ambientLight(candidate.plan.layout,candidate.plan.tint) * flicker;
           candidate.bulbMaterial.emissiveIntensity = 0.35 * flicker;
           for (const closet of candidate.closets) {
             const movingHere = hideMotion?.room === candidate && hideMotion.closet === closet;

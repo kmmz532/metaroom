@@ -92,3 +92,16 @@ export function createHotelSound(audio, random = Math.random) {
     dispose: stop
   };
 }
+
+// Local room ambience is not a warning. Choose from physical sound anchors
+// on the connected chain; distant noises never imply an unconnected door.
+export function ambientAnchor(rooms,current,random=Math.random){
+ const adjacent=rooms.filter(r=>Math.abs(r.number-current.number)===1);
+ const choices=adjacent.length?adjacent:[current];
+ const room=choices[Math.min(choices.length-1,Math.max(0,Math.floor(random()*choices.length)))];
+ return room.number<current.number?room.exit:room.entrance;
+}
+export function ambientLight(layout,tint){
+ const base=({reception:7.5,ballroom:7.8,library:6.0,storage:5.9,bedroom:6.5,gallery:6.9,turn:6.6,maze:6.3,corridor:7.1,chase:6.8,finale:6.8})[layout]??6.8;
+ return base*(1+(tint-1)*.025);
+}
