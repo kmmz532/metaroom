@@ -44,3 +44,27 @@ export function createFlashlight(scene) {
     }
   };
 }
+
+// Stable light count: equipping, stowing and reconnecting must not recompile
+// every hotel material. At most MAX_PLAYERS - 1 remote beams are needed.
+export function createRemoteBeams(scene,count=3){
+ const lights=Array.from({length:count},()=>{
+  const light=new THREE.SpotLight(0xfff0cd,0,12,.38,.7,1.7);
+  light.visible=false;scene.add(light,light.target);return light;
+ });
+ let used=0;
+ return {
+  lights,
+  begin(){used=0;for(const light of lights)light.intensity=0;},
+  show(){for(const light of lights)light.visible=true;},
+  hide(){for(const light of lights){light.visible=false;light.intensity=0;}},
+  illuminate(position,direction,power=1){
+   const light=lights[used++];
+   if(!light)return;
+   light.position.copy(position).addScaledVector(direction,.19);
+   light.target.position.copy(light.position).addScaledVector(direction,6);
+   light.intensity=24*THREE.MathUtils.clamp(Number.isFinite(power)?power:0,0,1);
+  },
+  dispose(){for(const light of lights){light.removeFromParent();light.target.removeFromParent();light.dispose();}}
+ };
+}

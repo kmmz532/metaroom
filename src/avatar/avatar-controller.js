@@ -123,11 +123,17 @@ export class AvatarController {
     this.humanoid?.update();
     if(!this.local){
       const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const strength=(action.hotelGaze??action.hotelFear??0)*(reduced?.35:1);
+      const strength=Math.min(1,Math.max(0,action.hotelGaze??action.hotelFear??0))*(reduced ? .20 : .48);
       this.gazeTime=strength>0?(gazeSampleTime(action.hotelGazeTime,actionAge)??this.gazeTime+Math.max(0,Math.min(dt,.1))):0;
       if(this.sharedGaze){
         const {yaw,pitch}=anxiousGaze(this.gazeTime,strength);
         this.sharedGaze.applyYawPitch(MathUtils.radToDeg(yaw),MathUtils.radToDeg(pitch));
+        // Expression-based eye rigs can reach their extreme at only a few degrees.
+        const manager=this.sharedExpressions?.expressionManager;
+        for(const name of ['lookLeft','lookRight','lookUp','lookDown']){
+          const weight=manager?.getValue(name);
+          if(Number.isFinite(weight)&&weight>.45)manager.setValue(name,.45);
+        }
       }else this.eyes.update(dt,this.root,this.humanoid,this.actor,strength,this.humanoid?.getRawBoneNode?.('head')??this.rig?.head?.bone,this.gazeTime);
     }
     this.sharedExpressions?.expressionManager.update();
