@@ -626,6 +626,7 @@ export function createMultiplayer({
         id,
         position: { x: r.mesh.position.x, y: r.mesh.position.y - 0.72, z: r.mesh.position.z },
         heading: r.mesh.rotation.y,
+        prone: r.renderPose?.[3] ?? 0,
         action: r.action,
         actionAt: r.actionAt,
         overrides: r.overrides

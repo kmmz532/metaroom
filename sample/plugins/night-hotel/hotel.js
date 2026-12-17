@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { doorNumber, roomId } from './game.js';
 import { batchRoom } from './render.js';
+import { DOOR_OPENING } from '../../doorway.js';
 
 const WIDTH = 6.4;
 const HEIGHT = 2.8;
@@ -168,11 +169,13 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
       box(group, palette.trim, wallX - side * 0.13, 0.46, i, 0.04, 0.72, 0.045);
     }
     const backZ = side * (DEPTH / 2 + 0.06);
+    const sideWidth = (WIDTH - DOOR_OPENING.width) / 2;
     for (const s of [-1, 1]) {
-      box(group, wall, s * 1.97, HEIGHT / 2, backZ, 2.46, HEIGHT, 0.12);
-      box(group, palette.wood, s * 1.97, 0.43, backZ - side * 0.08, 2.46, 0.86, 0.08);
+      const cx = s * (DOOR_OPENING.width / 2 + sideWidth / 2);
+      box(group, wall, cx, HEIGHT / 2, backZ, sideWidth, HEIGHT, 0.12);
+      box(group, palette.wood, cx, 0.43, backZ - side * 0.08, sideWidth, 0.86, 0.08);
     }
-    box(group, wall, 0, 2.615, backZ, 1.56, 0.37, 0.12);
+    box(group, wall, 0, (HEIGHT + DOOR_OPENING.height) / 2, backZ, DOOR_OPENING.width, HEIGHT - DOOR_OPENING.height, 0.12);
   }
   // Adjacent rooms share one threshold and the previous room owns the door.
   const rear = createDoor(group, palette, { z: DEPTH / 2 - 0.03, label: number === 1 ? 'EXIT' : doorNumber(number - 1) });
@@ -234,7 +237,8 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   }
   let bedCollider = null;
   if (plan.layout === 'bedroom') {
-    bedCollider = solid(-2.1, -2.1, 1.55, 2.1);
+    bedCollider = { ...solid(-2.1, -2.1, 1.55, 2.1), pronePass: true };
+    for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91]) colliders.push(solid(-2.1 + dx, -2.1 + dz, 0.12, 0.12));
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91])
       box(group, palette.trim, -2.1 + dx, 0.32, -2.1 + dz, 0.12, 0.64, 0.12);
     box(group, palette.wood, -2.1, 0.69, -2.1, 1.55, 0.14, 2.1);
@@ -349,7 +353,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     spawn: { x, z: z + DEPTH / 2 - 1.2 },
     exit: { x, z: z - DEPTH / 2 + 0.34 },
     entrance: { x, z: z + DEPTH / 2 - 0.34 },
-    bedTarget: { x: worldX(-1.0), z: z - 2.1 },
+    bedTarget: { x: worldX(-0.95), z: z - 2.1 },
     bedPosition: { x: worldX(-2.1), z: z - 2.1 },
     keyTarget: { x: worldX(tableX - 0.90), z: z + tableZ },
     batteryTarget: { x: worldX(tableX - 0.90), z: z + tableZ - 0.65 },

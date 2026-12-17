@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getActiveExpression, setExpression } from '@metaroom/avatar/avatar-expression-state.js';
+import { getActiveExpression, setExpression, getCustomExpression, setCustomExpression, adjustableExpressions, availableExpressions, CUSTOM_EXPRESSION } from '@metaroom/avatar/avatar-expression-state.js';
 
 export const ease = (value) => {
   const t = Math.max(0, Math.min(1, value));
@@ -9,6 +9,8 @@ export const ease = (value) => {
 export function createHotelAnimation(context) {
   const { player } = context;
   let previous = null;
+  let previousWeights = null;
+  let activeFear = null;
   let scared = false;
   const validPosition = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
   function reach(params = {}, handle = null) {
@@ -41,9 +43,25 @@ export function createHotelAnimation(context) {
     scared = on;
     if (on) {
       previous = getActiveExpression();
-      if (previous !== 'surprised') setExpression('surprised');
-    } else if (getActiveExpression() === 'surprised' && previous !== 'surprised') {
-      setExpression(previous);
+      previousWeights = getCustomExpression();
+      const available = new Set(adjustableExpressions().map(({ id }) => id));
+      const weights = {};
+      if (available.has('eyeWide')) weights.eyeWide = 1;
+      if (available.has('browUp')) weights.browUp = 0.85;
+      if (available.has('mouthO')) weights.mouthO = 0.7;
+      else if (available.has('mouthOpen')) weights.mouthOpen = 0.75;
+      const surprised = availableExpressions().some(({ id }) => id === 'surprised');
+      // Use the whole expression when it is the only way to open the eyes.
+      if (!available.has('eyeWide') && surprised) activeFear = 'surprised';
+      else if (Object.keys(weights).length) {
+        activeFear = CUSTOM_EXPRESSION;
+        setCustomExpression(weights);
+      } else activeFear = surprised ? 'surprised' : null;
+      if (activeFear && getActiveExpression() !== activeFear) setExpression(activeFear);
+    } else {
+      if (activeFear === CUSTOM_EXPRESSION && previousWeights) setCustomExpression(previousWeights);
+      if (activeFear && getActiveExpression() === activeFear && previous !== activeFear) setExpression(previous);
+      activeFear = null;
     }
   }
   return { play, fear };

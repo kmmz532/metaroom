@@ -62,10 +62,11 @@ export function createMovement(ctx) {
 
   // 範囲の外と、壁・家具にめり込んだ位置を、めり込みの最も浅い方向へ押し戻す
   // colliders: 続けて何か所も調べるときに、一度求めた一覧を渡す（省略すると、そのつど求める）
-  function resolveCollisions(pos, footY = 0, colliders = null) {
+  function resolveCollisions(pos, footY = 0, colliders = null, crawling = false) {
     const r = radius;
     if (!world.clampToArea(pos, r)) return;
     for (const c of colliders ?? world.colliders()) {
+      if (crawling && c.pronePass) continue;
       if (c.topY !== undefined && footY >= c.topY - 1e-6) continue;
       const left = pos.x + r - c.minX;
       const right = c.maxX - (pos.x - r);
@@ -91,7 +92,7 @@ export function createMovement(ctx) {
       const x = pos.x + sin * height * part;
       const z = pos.z + cos * height * part;
       proneProbe.set(x, 0, z);
-      resolveCollisions(proneProbe, 0, colliders);
+      resolveCollisions(proneProbe, 0, colliders, true);
       if (Math.abs(proneProbe.x - x) > 1e-6 || Math.abs(proneProbe.z - z) > 1e-6) return false;
     }
     return true;
@@ -104,8 +105,8 @@ export function createMovement(ctx) {
 
   // 横になる・起きる操作が、今できるか
   const canToggleProne = () =>
-    prone ||
-    (ctx.canLieDown() &&
+    (prone && (ctx.canStandFromProne?.() ?? true)) ||
+    (!prone && ctx.canLieDown() &&
       !sitState.active &&
       !jump.active &&
       player.position.y === 0 &&
@@ -113,7 +114,7 @@ export function createMovement(ctx) {
 
   function toggleProne() {
     if (prone) {
-      leaveProne();
+      if (ctx.canStandFromProne?.() ?? true) leaveProne();
       return;
     }
     if (!ctx.canLieDown() || sitState.active || jump.active) return;
@@ -137,7 +138,10 @@ export function createMovement(ctx) {
     } else if (sitState.active && sitState.phase !== 'rise') {
       return;
     }
-    if (prone) toggleProne();
+    if (prone) {
+      if (!(ctx.canStandFromProne?.() ?? true)) return;
+      toggleProne();
+    }
     deepCrouch = !deepCrouch;
     input.showCrouch(deepCrouch);
   }

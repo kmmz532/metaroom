@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint } from '../sample/plugins/night-hotel/game.js';
+import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed } from '../sample/plugins/night-hotel/game.js';
 
 function advance(run) {
   const s = run.state;
@@ -134,4 +134,23 @@ test('checkpoints, simple opening rooms, maze and bed hiding', () => {
   assert.equal(early.act('host', 'hide-bed'), true);
   assert.equal(early.state.party[0][1], 2);
   assert.equal(early.act('host', 'unhide'), true);
+});
+
+test('bed cover follows crawling position, not an interaction latch', () => {
+  const bounds = { minX: -1, maxX: 1, minZ: -1.1, maxZ: 1.1 };
+  assert.equal(underBed(bounds, {x: 0, y: 0, z: 0}, 0, 1.6, 1), true);
+  assert.equal(underBed(bounds, {x: 0, y: 0, z: 0}, 0, 1.6, 0), false);
+  assert.equal(underBed(bounds, {x: 0, y: 0, z: 1.6}, 0, 1.6, 1), true);
+  assert.equal(underBed(bounds, {x: 0, y: 0, z: 2}, 0, 1.6, 1), false);
+  const run = createRun(42, 'host');
+  assert.equal(run.setBedHidden('host', true), true);
+  assert.equal(run.setBedHidden('host', false), true);
+  assert.equal(run.state.party[0][1], false);
+});
+
+test('lobby doorway is open through wall spans', async () => {
+  const { wallSpans, HOTEL_ENTRANCE, DOOR_OPENING } = await import('../sample/doorway.js');
+  const spans = wallSpans(-4, 4, HOTEL_ENTRANCE.x, DOOR_OPENING.width);
+  assert.ok(spans.every(([a, b]) => HOTEL_ENTRANCE.x < a || HOTEL_ENTRANCE.x > b));
+  assert.ok(Math.abs(spans[1][0] - spans[0][1] - DOOR_OPENING.width) < 1e-9);
 });

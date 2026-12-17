@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HOTEL_ENTRANCE, DOOR_OPENING, wallSpans } from './doorway.js';
 
 function canvasTexture(paint, repeat = 1) {
   const canvas = document.createElement('canvas');
@@ -50,14 +51,37 @@ export function createLobby(group, half, ceiling) {
   box(0, ceiling + 0.05, 0, half * 2, 0.10, half * 2, cream);
   for (const s of [-1, 1]) {
     box(s * (half + 0.04), ceiling / 2, 0, 0.08, ceiling, half * 2, cream);
-    box(0, ceiling / 2, s * (half + 0.04), half * 2, ceiling, 0.08, cream);
+    if (s === 1) box(0, ceiling / 2, s * (half + 0.04), half * 2, ceiling, 0.08, cream);
     for (const y of [0.09, 0.92, 2.65]) {
       box(s * (half - 0.045), y, 0, 0.09, 0.10, half * 2, dark);
-      box(0, y, s * (half - 0.045), half * 2, 0.10, 0.09, dark);
+      if (s === 1) box(0, y, s * (half - 0.045), half * 2, 0.10, 0.09, dark);
     }
     box(s * (half - 0.045), 0.48, 0, 0.075, 0.82, half * 2, walnut);
-    box(0, 0.48, s * (half - 0.045), half * 2, 0.82, 0.075, walnut);
+    if (s === 1) box(0, 0.48, s * (half - 0.045), half * 2, 0.82, 0.075, walnut);
   }
+  // A real opening through every wall layer, including the wainscot and trims.
+  const { x: entryX } = HOTEL_ENTRANCE;
+  const { width, height } = DOOR_OPENING;
+  for (const [left, right] of wallSpans(-half, half, entryX, width)) {
+    const x = (left + right) / 2;
+    const w = right - left;
+    box(x, ceiling / 2, -half - 0.04, w, ceiling, 0.08, cream);
+    box(x, 0.48, -half + 0.045, w, 0.82, 0.075, walnut);
+    for (const y of [0.09, 0.92, 2.65]) box(x, y, -half + 0.045, w, 0.10, 0.09, dark);
+  }
+  box(entryX, (height + ceiling) / 2, -half - 0.04, width, ceiling - height, 0.08, cream);
+  box(entryX, 2.65, -half + 0.045, width, 0.10, 0.09, dark);
+  // A short, dark vestibule makes the entrance look like a real passage.
+  const corridorDepth = 1.8;
+  const corridorZ = -half - corridorDepth / 2;
+  box(entryX, -0.035, corridorZ, width, 0.07, corridorDepth, dark);
+  box(entryX, ceiling + 0.05, corridorZ, width, 0.10, corridorDepth, dark);
+  for (const side of [-1, 1]) {
+    const x = entryX + side * (width / 2 + 0.05);
+    box(x, ceiling / 2, corridorZ, 0.10, ceiling, corridorDepth, cream);
+    box(x - side * 0.07, 0.44, corridorZ, 0.06, 0.88, corridorDepth, walnut);
+  }
+  box(entryX, ceiling / 2, -half - corridorDepth, width + 0.2, ceiling, 0.10, material(0x100c0b));
   for (const x of [-3.65, -1.25, 1.25, 3.65]) {
     box(x, 1.4, 3.90, 0.12, 2.78, 0.18, dark);
     box(x, 2.58, 3.76, 0.22, 0.12, 0.24, bronze);

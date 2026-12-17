@@ -102,6 +102,12 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     }
     return false;
   }
+  function setBedHidden(id, hidden) {
+    const member = memberOf(id);
+    if (!member || member[1] === true || member[1] === (hidden ? 2 : false)) return false;
+    member[1] = hidden ? 2 : false;
+    return true;
+  }
   function tick(dt) {
     let remaining = Math.max(0, dt);
     // Preserve elapsed time across phase boundaries.
@@ -139,7 +145,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     }
   }
   const snapshot = () => ({ ...state, time: Math.round(state.time * 100) / 100, party: state.party.map((m) => [...m]) });
-  return { state, join, remove, rename, act, tick, canAdvance, snapshot };
+  return { state, join, remove, rename, act, setBedHidden, tick, canAdvance, snapshot };
 }
 
 export function validSnapshot(s) {
@@ -178,4 +184,16 @@ export function roomPositions(seed) {
     rear -= depth;
     return { centre, depth };
   });
+}
+
+// A lying player may move freely. Cover is based on body overlap with the mattress,
+// not on a latched interaction. A player fully outside the bed is exposed.
+export function underBed(bounds, at, yaw, height, prone) {
+  if (!bounds || prone < 0.9 || at.y > 0.12) return false;
+  for (const part of [-0.49, -0.25, 0, 0.25, 0.49]) {
+    const x = at.x + Math.sin(yaw) * height * part;
+    const z = at.z + Math.cos(yaw) * height * part;
+    if (x >= bounds.minX && x <= bounds.maxX && z >= bounds.minZ && z <= bounds.maxZ) return true;
+  }
+  return false;
 }
