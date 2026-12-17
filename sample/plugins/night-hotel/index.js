@@ -1244,9 +1244,36 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
 
       // Danger keeps the full frame rate even when the player holds still.
       hooks.filter('render:rate', (rate) => inHotel() && (fearPhase()||snapshot?.phase==='failed'&&!resultReady('failed',attackClock,reducedMotion.matches)) ? Math.max(rate, 60) : rate);
+      function syncInventory(s){
+        const bag=inventoryOf(s,self());
+        if(bag!==lastBag){
+          if(selectedCode){const next=bag.indexOf(selectedCode);if(next<0){selected=-1;selectedCode='';flashlightOn=false;}else if(bag[selected]!==selectedCode)selected=next;}
+          if(!lastBag.includes('L')&&bag.includes('L'))lighterFuel=100;
+          lastBag=bag;
+        }
+        return bag;
+      }
+      function updateSupplies(dt){
+        if(!inHotel()||!snapshot||terminal(snapshot.phase)||spectating())return;
+        const bag=syncInventory(snapshot);
+        if(!context.app.modal.isOpen()||mp.isConnected()){
+          if(heldCode==='L'&&selectedCode==='L'&&canHoldLight()&&lightDraw>=.94){
+            lighterFuel=Math.max(0,lighterFuel-dt*1.25);
+            if(!lighterFuel){selected=-1;selectedCode='';}
+          }
+          if(beamOn()){
+            battery=Math.max(0,battery-dt*.52);
+            if(!battery)flashlightOn=false;
+          }
+          glowTime=Math.max(0,glowTime-dt);
+        }
+        if(bag.includes('L')&&lighterFuel<=0&&!pending&&!hideMotion)act('discard-lighter');
+      }
       // Authority and connection timeouts are independent of the rendering loop.
-      hooks.on('simulation:tick', (dt,{elapsed,interrupted}) => {
+      hooks.on('simulation:tick', (dt,{elapsed,interrupted,woke}) => {
         networkClock += dt;
+        if(interrupted||woke)networkClock=Math.max(networkClock,.24);
+        updateSupplies(dt);
         if (run && !authority()) { run = null; requested = false; returnLobby(); }
         if (run && authority()) {
           if(interrupted)motionSamples.clear();
@@ -1500,24 +1527,13 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             }
           }
         }
-        const bag=inventoryOf(s,self());
-        if(bag!==lastBag){
-          if(selectedCode){const next=bag.indexOf(selectedCode);if(next<0){selected=-1;selectedCode='';flashlightOn=false;}else if(bag[selected]!==selectedCode)selected=next;}
-          if(!lastBag.includes('L')&&bag.includes('L'))lighterFuel=100;
-          lastBag=bag;
-        }
+        const bag=syncInventory(s);
         if(lightDraw<=0)heldCode=selectedCode;
         const previousDraw = lightDraw;
         const wanted = Boolean(heldCode)&&heldCode===selectedCode&&canHoldLight();
         lightDraw = THREE.MathUtils.clamp(lightDraw + dt * (wanted ? 1.65 : -2), 0, 1);
         if (wanted && previousDraw < 0.94 && lightDraw >= 0.94 && heldCode!=='P') sound.play(heldCode==='L'?'lighter':'switch', 0.6);
-        if(heldCode==='L'&&wanted&&lightDraw>=.94){lighterFuel=Math.max(0,lighterFuel-dt*1.25);if(!lighterFuel){selected=-1;selectedCode='';}}
-        if(bag.includes('L')&&lighterFuel<=0&&!pending&&!hideMotion&&!terminal(s.phase))act('discard-lighter');
-        if (beamOn()) {
-          battery = Math.max(0, battery - dt * 0.52);
-          if (!battery) flashlightOn = false;
-        }
-        glowTime = Math.max(0, glowTime - dt);
+
         glowLight.visible = true;
         glowLight.position.set(actor.position.x, actor.position.y + 0.8, actor.position.z);
         glowLight.intensity = glowTime > 0 && !localHidden && s.phase !== 'failed' ? 0.65 * Math.min(1, glowTime / 8) : 0;
