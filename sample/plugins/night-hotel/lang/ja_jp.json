@@ -99,5 +99,8 @@
   "hotel.closetPressure": "クローゼットの中に何かいる……。",
   "hotel.closetEjected": "何かに追い出された。少しの間、入り直せない。",
   "hotel.powerPanel": "配電盤",
-  "hotel.restorePower": "照明を復旧する"
+  "hotel.restorePower": "照明を復旧する",
+  "hotel.hushPresence": "微かな足音が近づいてくる……。",
+  "hotel.hushWarning": "動くと気付かれる。隠れるか、じっとしていよう。",
+  "hotel.hushPassing": "足音が通り過ぎるまで、動かないように。"
 }

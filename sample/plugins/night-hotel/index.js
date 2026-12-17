@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRun, doorNumber, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible } from './game.js';
+import { createRun, doorNumber, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes } from './game.js';
 import { createDoor, createHotelRoom, createPalette, disposeHotel } from './hotel.js';
 import { createHotelSound } from './sound.js';
 import { createFlashlight } from './flashlight.js';
@@ -100,6 +100,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let searchRoom = '';
       const collected = new Set();
       let remotes = [];
+      const motionSamples=new Map();
       const hemispheres = scene.children.filter((node) => node.isHemisphereLight).map((node) => [node, node.intensity]);
       const background = new THREE.Color(0x100c0b);
       const fog = new THREE.FogExp2(0x100c0b, 0.065);
@@ -358,6 +359,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         glowTime = 0;
         glowLight.intensity = 0;
         glowLight.visible = false;
+        motionSamples.clear();
         hud.hidden = true;
       }
       function returnLobby() {
@@ -383,6 +385,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (fresh) {
           lastAttempt = s.attempt;
           completedResult=null; resultShown=false; resultSaved=false; resultButton.hidden=true;
+          motionSamples.clear();
           collected.clear();
           glowCollected.clear();
           glowTime = 0;
@@ -482,7 +485,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           // Checkpoints are saved when physically reached, not when the preceding door opens.
           if (s.phase === 'waiting') sound.play('presence', 0.55);
           if (s.phase === 'warning' || s.phase === 'rebound') sound.play('warning', 0.55);
-          if (s.phase === 'passing') sound.play(frontier.plan.threat === 'echo' ? 'echo' : 'rush', 0.65);
+          if (s.phase === 'passing') sound.play(frontier.plan.threat, 0.65);
           if (s.phase === 'failed') sound.play('fail', 0.55);
           if (s.phase === 'complete') sound.play('win', 0.6);
           if (s.phase === 'opening') playAt('door-open', frontier.exit, 0.95);
@@ -846,7 +849,13 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
               covered = Boolean(at && closet && distance(at, closet.position) < 0.42 &&
                 (local ? !hideMotion : remote.action?.hotelHidden === true));
             }
-            return { hidden: covered, at };
+            const previous=motionSamples.get(id);
+            const still=stillness(previous,at,dt);
+            if(at){
+              const position={x:at.x,y:at.y,z:at.z};
+              motionSamples.set(id,{...position,still,anchor:still>0?previous.anchor??position:position});
+            }else motionSamples.delete(id);
+            return { hidden: covered, at, still };
           });
           const ready = Boolean(frontierRoom && partyPositions.some(({ at }) => at && at.z <= frontierRoom.bounds.maxZ - 0.6 && at.z >= frontierRoom.bounds.minZ));
           if (!context.app.modal.isOpen() || mp.isConnected()) run.tick(dt, {
@@ -854,7 +863,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             exposed: (state, before, after) => {
               const from = threatPosition(state, positions, before);
               const to = threatPosition(state, positions, after);
-              return partyPositions.some(({ hidden, at }) => !hidden && at && sweptThreatHits(at.z, from, to));
+              return partyPositions.some(member=>threatExposes(frontierRoom.plan.threat,member,from,to));
             }
           });
           if (changed || networkClock >= 0.24 || phase !== run.state.phase || frontier !== run.state.room) {
@@ -939,7 +948,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           candidate.rear.pivot.rotation.y = THREE.MathUtils.damp(candidate.rear.pivot.rotation.y, travel?.door === candidate.rear && travel.phase !== 'approach' ? Math.PI / 2 : 0, 6, dt);
           if (!candidate.group.visible) continue;
           const threatened = n >= s.room - 2 && n <= s.room;
-          const broken = Boolean(s.broken & (1 << (n - 1)));
           const vibration = threatZ === null ? (threatened && s.phase === 'warning' ? 0.13 : 0) : Math.max(0, 1 - Math.abs(threatZ - candidate.centre.z) / 8);
           for (const fixture of candidate.moving) {
             const magnitude = fixture.kind === 'lamp' ? 0.095 : 0.008;
@@ -952,7 +960,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
               if (d < 12 && (!nearestRattle || d < nearestRattle.distance)) nearestRattle = { at, distance: d, vibration, kind: fixture.kind };
             }
           }
-          const flicker = broken ? 0 : threatened && s.phase === 'warning' ? 0.58 + 0.30 * Math.sin(clock * 5) :
+          const flicker = (s.broken & (1 << (n - 1))) ? 0 : threatened && s.phase === 'warning' ? 0.58 + 0.30 * Math.sin(clock * 5) :
             threatened && s.phase === 'passing' ? 0.07 : threatened && s.phase === 'rebound' ? 0.25 : roomUnpowered(s,candidate.plan,n) ? 0.16 : 1;
           if(candidate.powerPanel){
             const dark=roomUnpowered(s,candidate.plan,n);
@@ -996,6 +1004,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const target = attacked ? room : roomAt(z);
           if (target) {
             target.creature.visible = true;
+            const kind=rooms[s.room-1]?.plan.threat??'rush';
+            target.creature.userData.setKind(kind);
             target.creature.position.set(Math.sin(clock * 13) * 0.12, 1.5 + Math.sin(clock * 9) * 0.12, z - target.centre.z);
             target.creature.rotation.y = s.pass ? 0 : Math.PI;
             if (attacked) {
@@ -1046,6 +1056,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (searchId !== searchRoom) { searchRoom = searchId; searchClock = 0; }
         if (!s.key && room.plan.keyPlace && number === s.room && !context.app.modal.isOpen() && !localHidden && !bedCovered && !['failed','complete','opening'].includes(s.phase)) searchClock += dt;
         let text = t(`hotel.${message}`);
+        if(rooms[s.room-1]?.plan.threat==='hush'&&['presence','warning','passing'].includes(message))text=t(message==='presence'?'hotel.hushPresence':message==='warning'?'hotel.hushWarning':'hotel.hushPassing');
         if (message === 'findKey' && searchClock >= 60) {
           if (room.plan.layout === 'corridor') {
             const locked = room.plan.keySide === room.plan.sideLocked && !sideUnlocked(s, number);
