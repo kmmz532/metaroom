@@ -1,10 +1,10 @@
 // 参加者から届いた状態（位置・姿勢・動作）の検証。想定外の値は既定値に置き換えるか、範囲に収める。
 // DOM と three.js に依存しない
 import { validateBlinkClock } from '@metaroom/avatar/avatar-expression.js';
-import { POSITION_LIMIT } from './state-codec.js';
+import { POSITION_LIMIT, COMPACT_POSITION_LIMIT } from './state-codec.js';
 
 // 受け付ける位置の範囲の既定。通信形式で送れる範囲と同じにする
-export const DEFAULT_BOUNDS = { x: POSITION_LIMIT, yMin: -POSITION_LIMIT, yMax: POSITION_LIMIT, z: POSITION_LIMIT };
+export const DEFAULT_BOUNDS = { x: COMPACT_POSITION_LIMIT, yMin: -COMPACT_POSITION_LIMIT, yMax: COMPACT_POSITION_LIMIT, z: COMPACT_POSITION_LIMIT };
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const numberIn = (value, min, max) => (Number.isFinite(value) ? clamp(value, min, max) : 0);
@@ -29,14 +29,14 @@ export function cleanPose(pose) {
 }
 
 // 動作に渡す値（送るときと受け取るときの両方で使う）
-export function cleanEmoteParams(p) {
+export function cleanEmoteParams(p,positionLimit=COMPACT_POSITION_LIMIT) {
   if (!p || typeof p !== 'object') return null;
   const vector = (v, length, max) =>
     isVector(v, length) ? v.map((x) => Math.round(clamp(x, -max, max) * 1000) / 1000) : undefined;
   return {
     low: Number.isFinite(p.low) ? clamp(p.low, 0, 1) : undefined,
     target: vector(p.target, 3, 12),
-    position: vector(p.position, 3, POSITION_LIMIT),
+    position: vector(p.position, 3, Math.min(POSITION_LIMIT,positionLimit)),
     facing: vector(p.facing, 2, Math.PI),
     // 自作のエモートの動き（emote-customize プラグイン）。内容は再生する側が確かめる
     motion: typeof p.motion === 'string' && /^[\w.-]{1,1200}$/.test(p.motion) ? p.motion : undefined
@@ -53,7 +53,7 @@ function cleanHands(hands) {
 }
 
 // 届いた動作。動作がなければ null。isSharedEmote(id) は共有してよい動作か
-export function cleanAction(action, { isSharedEmote = () => false } = {}) {
+export function cleanAction(action, { isSharedEmote = () => false,positionLimit=COMPACT_POSITION_LIMIT } = {}) {
   if (!action || typeof action !== 'object') return null;
   const face = action.face && typeof action.face === 'object' ? action.face : {};
   return {
@@ -78,7 +78,7 @@ export function cleanAction(action, { isSharedEmote = () => false } = {}) {
         .filter(([k, v]) => k.length <= 32 && Number.isFinite(v))
         .map(([k, v]) => [k, clamp(v, 0, 1)])
     ),
-    params: cleanEmoteParams(action.params),
+    params: cleanEmoteParams(action.params,positionLimit),
     hands: cleanHands(action.hands)
   };
 }

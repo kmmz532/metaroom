@@ -1,10 +1,11 @@
 const encoder = new TextEncoder(),
   decoder = new TextDecoder('utf-8', { fatal: true });
 const MAGIC = 0x4357;
-export const PROTOCOL_VERSION = 11;
-// 送れる位置の範囲（原点からの距離。m）。1 mm 単位の int16 で送るため
-export const POSITION_LIMIT = 32;
-const HEADER = 39,
+export const PROTOCOL_VERSION = 12;
+export const COMPACT_POSITION_LIMIT = 32;
+export const POSITION_LIMIT = 2048;
+// Both formats preserve millimetre precision. Flag 2 selects int32 coordinates.
+const HEADER = 39, WIDE_HEADER = 45,
   MAX_ACTION = 2048;
 export function encodeState(m) {
   if (
@@ -28,17 +29,18 @@ export function encodeState(m) {
   const id = encoder.encode(m.id || ''),
     action = encoder.encode(JSON.stringify(m.action ?? null));
   if (id.length > 255 || action.length > MAX_ACTION) return null;
-  const b = new ArrayBuffer(HEADER + id.length + action.length),
+  const wide=m.p.slice(0,3).some(v=>Math.abs(v)>COMPACT_POSITION_LIMIT);
+  const b = new ArrayBuffer((wide?WIDE_HEADER:HEADER) + id.length + action.length),
     d = new DataView(b),
     u = new Uint8Array(b);
   d.setUint16(0, MAGIC, true);
   d.setUint8(2, PROTOCOL_VERSION);
-  d.setUint8(3, m.pose ? 1 : 0);
+  d.setUint8(3, (m.pose ? 1 : 0)|(wide?2:0));
   d.setUint8(4, id.length);
   d.setUint16(5, action.length, true);
   d.setUint32(7, m.seq, true);
   let o = 11;
-  for (let i = 0; i < 3; i++, o += 2) d.setInt16(o, Math.round(m.p[i] * 1000), true);
+  for(let i=0;i<3;i++){const mm=Math.round(m.p[i]*1000);if(wide){d.setInt32(o,mm,true);o+=4;}else{d.setInt16(o,mm,true);o+=2;}}
   d.setFloat32(o, m.p[3], true);
   o += 4;
   for (let i = 0; i < 7; i++, o += 2) d.setUint16(o, Math.round((m.pose?.[i] || 0) * 10000), true);
@@ -58,10 +60,12 @@ export function decodeState(b) {
       il = d.getUint8(4),
       al = d.getUint16(5, true),
       seq = d.getUint32(7, true);
-    if (flags > 1 || al > MAX_ACTION || b.byteLength !== HEADER + il + al) return null;
+    const wide=Boolean(flags&2);
+    if (flags > 3 || al > MAX_ACTION || b.byteLength !== (wide?WIDE_HEADER:HEADER) + il + al) return null;
     let o = 11;
     const p = [];
-    for (let i = 0; i < 3; i++, o += 2) p.push(d.getInt16(o, true) / 1000);
+    for(let i=0;i<3;i++){p.push((wide?d.getInt32(o,true):d.getInt16(o,true))/1000);o+=wide?4:2;}
+    if(p.some(v=>Math.abs(v)>(wide?POSITION_LIMIT:COMPACT_POSITION_LIMIT)))return null;
     p.push(d.getFloat32(o, true));
     o += 4;
     const pose = [];
@@ -72,7 +76,7 @@ export function decodeState(b) {
     const id = decoder.decode(u.subarray(o, o + il)),
       action = JSON.parse(decoder.decode(u.subarray(o + il)));
     if (action !== null && (typeof action !== 'object' || Array.isArray(action))) return null;
-    return { type: 'state', seq, id, p, pose: flags ? pose : null, action };
+    return { type: 'state', seq, id, p, pose: flags&1 ? pose : null, action };
   } catch {
     return null;
   }

@@ -8,3 +8,12 @@ test('semantic round trip',()=>assert.deepEqual(decodeState(encodeState(frame)),
 test('minimal frame',()=>{const b=encodeState({seq:0,p:[0,0,0,0]});assert.equal(b.byteLength,43);assert.equal(decodeState(b).pose,null);});
 test('truncated and wrong version',()=>{const b=encodeState(frame);assert.equal(decodeState(b.slice(0,-1)),null);new Uint8Array(b)[2]=PROTOCOL_VERSION+1;assert.equal(decodeState(b),null);});
 test('invalid input',()=>{assert.equal(encodeState({...frame,p:[NaN,0,0,0]}),null);assert.equal(encodeState({...frame,pose:[2,0,0,0,0,0,0,0]}),null);assert.equal(encodeState({...frame,action:{id:'x'.repeat(2049)}}),null);});
+
+test('large worlds retain millimetre precision without inflating small packets',()=>{
+ const p=[140.123,1.234,-612.345,1.25],wide=encodeState({...frame,p}),small=encodeState(frame);
+ assert.equal(wide.byteLength,small.byteLength+6);assert.deepEqual(decodeState(wide).p,p);
+ assert.equal(decodeState(encodeState({seq:0,p:[2048,0,-2048,0]})).pose,null);
+ assert.equal(encodeState({...frame,p:[2048.001,0,0,0]}),null);
+ assert.equal(decodeState(wide.slice(0,-1)),null);
+ new DataView(wide).setInt32(11,2048001,true);assert.equal(decodeState(wide),null);
+});

@@ -17,7 +17,7 @@
 //   ui: { isOpen(), open(), close() } パネルを開いている間の扱い / toolbar: パネルを開くボタンを置く要素
 //   idPrefix: PeerJS の ID の接頭辞 / protocol: 通信形式の版（既定は state-codec の PROTOCOL_VERSION）
 //   nameStorageKey・sharePreferenceKey: 表示名・アバターの共有設定の保存先
-//   maxRemotes: 表示する参加者の上限 / bounds: 受け付ける位置の範囲 { x, yMin, yMax, z }（既定は通信形式の上限の ±32 m）
+//   maxRemotes: 表示する参加者の上限 / bounds: 受け付ける位置の範囲 { x, yMin, yMax, z }（既定 ±32 m、通信形式の上限 ±2048 m）
 //
 // フック
 //   multiplayer:action（書き換え）: 送る自分の動作。プラグインが項目を足す（持ち運んでいる物など）
@@ -428,6 +428,7 @@ export function createMultiplayer({
   function broadcast(msg, except) {
     session.broadcast(msg, except);
   }
+  const positionLimit=Math.max(bounds.x,bounds.z,Math.abs(bounds.yMin),Math.abs(bounds.yMax));
   const valid = (p) => isValidPosition(p, bounds);
   function receive(id, p, pose, action) {
     if (!valid(p) || id === session.peer?.id) return;
@@ -445,7 +446,7 @@ export function createMultiplayer({
       setRemoteName(id, relay.nameOf(id));
     }
     r.target.set(p[0], p[1] + 0.72, p[2]);
-    r.action = cleanAction(action, { isSharedEmote });
+    r.action = cleanAction(action, { isSharedEmote,positionLimit });
     if (r.action) r.action = hooks.applyFilters('multiplayer:receive-action', r.action, action, id);
     r.actionAt = performance.now();
     if (r.action && Number.isInteger(action.steps) && action.steps >= 0 && action.steps <= 0xffffffff) {
@@ -715,7 +716,7 @@ export function createMultiplayer({
       pose,
       action: hooks.applyFilters('multiplayer:action', {
         ...action,
-        params: cleanEmoteParams(action.params),
+        params: cleanEmoteParams(action.params,positionLimit),
         blinkClock: action.blinkClock ?? getLocalBlinkClock(),
         hidden: avatar.hiddenParts().slice(0, 64),
         cloth: avatar.clothVariantIndices().slice(0, 32),

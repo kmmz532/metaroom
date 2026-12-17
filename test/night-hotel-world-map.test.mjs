@@ -38,3 +38,13 @@ test('corridor entrances do not coincide with the side-room partitions after ben
   }
  }
 });
+
+test('all generated hotel rooms fit the extended multiplayer codec',async()=>{
+ const {encodeState,decodeState}=await import('../src/multiplayer/state-codec.js');
+ for(let seed=0;seed<100;seed++)for(const p of roomPositions(seed)){
+  for(const at of [p.world,localToWorld(p,entryLocal(p)),localToWorld(p,exitLocal(p))]){
+   const frame=encodeState({seq:0,p:[at.x,0,at.z,0]});assert.ok(frame);const [x,,z]=decodeState(frame).p;
+   assert.ok(Math.abs(x-at.x)<=.00051&&Math.abs(z-at.z)<=.00051);
+  }
+ }
+});

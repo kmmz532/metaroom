@@ -51,3 +51,10 @@ test('動作に渡す値は、桁を丸めて範囲に収める', () => {
   assert.equal(params.target, undefined);
   assert.deepEqual(params.facing, [3.142, 0]);
 });
+
+test('large-world bounds and emote targets are opt-in',()=>{
+ const p=[140.123,0,-612.345,0],bounds={x:2048,yMin:-32,yMax:32,z:2048};
+ assert.equal(isValidPosition(p),false);assert.equal(isValidPosition(p,bounds),true);
+ assert.deepEqual(cleanAction({params:{position:p.slice(0,3)}},{positionLimit:2048}).params.position,p.slice(0,3));
+ assert.deepEqual(cleanEmoteParams({position:p.slice(0,3)}).position,[32,0,-32]);
+});

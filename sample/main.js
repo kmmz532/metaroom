@@ -245,6 +245,7 @@ const chatUi = host.plugins.get('chat');
 host.use(
   multiplayer({
     idPrefix: 'metaroom-sample-',
+    bounds:{x:2048,yMin:-32,yMax:32,z:2048},
     nameStorageKey: 'metaroom-sample:player-name',
     sharePreferenceKey: 'metaroom-sample:avatar-sharing:v1',
     toolbar: document.querySelector('.toolbar')
