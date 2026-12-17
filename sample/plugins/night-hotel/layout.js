@@ -34,3 +34,36 @@ export function dresserPlacement(plan,depth,width,bend=0){
  const turn=plan.layout==='turn';
  return {x:turn&&!bend ? .02 : width/2-.65,z:turn?depth/2-2.1:plan.layout==='ballroom'?1.25:plan.tableZ};
 }
+
+// Optional furnishing never replaces mandatory key furniture or cover.
+// Reserve the central route, the real ports, and every interaction approach.
+const FURNISHINGS={
+ reception:[['bench',.77,1.4,.58],['table',.77,.77,.69]],
+ bedroom:[['table',.64,.64,.62]],
+ gallery:[['bench',.77,1.45,.58],['table',.72,.72,.73]],
+ library:[['table',.72,.78,.67]],
+ storage:[['crate',.65,.70,.54]],
+ turn:[['table',.72,.72,.73],['bench',.77,1.4,.58]]
+};
+export function furnishRoom({plan,width,depth,bend=0,exitX=0,blocked=[],number=0}){
+ const options=FURNISHINGS[plan.layout];
+ if(!options)return [];
+ const used=[...blocked,footprint(0,0,1.6,depth),footprint(exitX,-depth/2+1.0,2.0,2.0)];
+ if(bend)used.push(footprint(width/4,-1.35,width/2,2.05));
+ const result=[];
+ for(const [type,w,d,h] of options){
+  const preferred=(number+plan.tint+result.length)%2?1:-1;
+  const rows=[0,1.2,-1.2,depth/2-1.65,-depth/2+1.65];
+  let spot=null;
+  for(const side of [preferred,-preferred]){
+   for(const z of rows){
+    const x=side*(width/2-w/2-.21),bounds=footprint(x,z,w,d);
+    if(bounds.minZ<-depth/2+.40||bounds.maxZ>depth/2-.40||used.some(b=>overlaps(b,bounds,.20)))continue;
+    spot={type,x,z,w,d,h,bounds,side};break;
+   }
+   if(spot)break;
+  }
+  if(spot){result.push(spot);used.push(spot.bounds);}
+ }
+ return result;
+}

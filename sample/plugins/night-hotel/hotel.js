@@ -1,4 +1,4 @@
-import { dresserPlacement } from './layout.js';
+import { dresserPlacement, furnishRoom } from './layout.js';
 import { BEND_Z, canonicalPoint, canonicalBounds } from './world-map.js';
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots } from './game.js';
@@ -6,6 +6,7 @@ import { architecturalBox, buildWall, buildDoorLintel, boundaryWallZ, WALL_THICK
 import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
 import { CLOSET_LOUVERS } from './closet-view.js';
 import { createChaseCreature } from './chase-creature.js';
+import { createPresence } from './presence.js';
 import { chaseLayout,chaseLanes,chaseLowPass } from './chase-layout.js';
 import { keyModel, lockpickModel, lighterModel, glowStickModel, isSharedItemResource } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
@@ -839,6 +840,29 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
     surfaceTarget = { x: x + spot.targetX * plan.mirror, z: z + sz };
     }
   }
+  // Optional furniture is fitted after the mandatory key and hiding geometry.
+  const occupied=[...reserved,...colliders.map(b=>({minX:b.minX-x,maxX:b.maxX-x,minZ:b.minZ-z,maxZ:b.maxZ-z})),footprint(tableX-.70,tableZ,2.0,1.60)];
+  if(bedCollider)occupied.push(footprint(-2.1,-2.1,2.55,2.6));
+  for(const desk of desks)occupied.push(footprint(desk.cx+desk.approachSide*.9,desk.cz,1.4,1.1));
+  if(surfaceTarget)occupied.push(footprint((surfaceTarget.x-x)*plan.mirror,surfaceTarget.z-z,1.0,1.0));
+  if(turn)occupied.push(footprint((turnX+WIDTH/2)/2,0,WIDTH/2-turnX,DEPTH));
+  for(const prop of furnishRoom({plan,width:WIDTH,depth:DEPTH,bend,exitX:localExit,blocked:occupied,number})){
+    const {type,x:cx,z:cz,w,d,h}=prop;
+    const fallback=new THREE.Group();group.add(fallback);
+    if(type==='crate'){
+      box(fallback,palette.wood,cx,h/2,cz,w,h,d);
+      box(fallback,palette.trim,cx,h-.04,cz,w+.015,.075,d+.015);
+    }else{
+      for(const sx of [-1,1])for(const sz of [-1,1])box(fallback,palette.wood,cx+sx*(w/2-.08),h*.4,cz+sz*(d/2-.08),.08,h*.8,.08);
+      box(fallback,type==='bench'?palette.red:palette.trim,cx,h-.06,cz,w,.12,d);
+    }
+    mountArt(group,type,{x:cx,y:0,z:cz,w,h,d,yaw:type==='bench'?Math.PI/2:0},fallback);
+    colliders.push({...solid(cx,cz,w,d),topY:h});
+    if(type==='table'){
+      const accessory=plan.layout==='library'?'books':plan.layout==='bedroom'?'lamp':'plant';
+      mountArt(group,accessory,{x:cx,y:h,z:cz,w:.25,h:accessory==='books'?.14:.33,d:.25});
+    }
+  }
   // Real window artwork, selected by room style. No extra colliders.
   const windowZ=2.4,wx=WIDTH/2-.18;
   const windowWall=sideWalls.get(1);
@@ -923,47 +947,21 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
   }else group.add(loot);
   loot.visible = Boolean(plan.loot)&&!plan.chest&&plan.lootDrawer<0;
   yield;
-  const creature = new THREE.Group();
-  const shadow = new THREE.MeshBasicMaterial({ color: 0x080609 });
-  const eye = new THREE.MeshBasicMaterial({ color: 0xff8862 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.48, 20, 16), shadow);
-  body.scale.set(1, 1.5, 0.7);
-  creature.add(body);
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 12), new THREE.MeshBasicMaterial({ color: 0x271b24, transparent: true, opacity: 0.22, depthWrite: false }));
-  halo.scale.set(1.1, 1.55, 0.85);
-  creature.add(halo);
-  for (let n = 0; n < 6; n++) {
-    const shard = new THREE.Mesh(new THREE.ConeGeometry(0.07 + n * 0.009, 0.6 + n * 0.08, 5), shadow);
-    const angle = n * Math.PI / 3;
-    shard.position.set(Math.sin(angle) * 0.4, -0.35, Math.cos(angle) * 0.35);
-    shard.rotation.z = Math.sin(angle) * 0.5;
-    creature.add(shard);
-  }
-  for (const side of [-1, 1]) {
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), eye);
-    orb.position.set(side * 0.18, 0.13, 0.36);
-    orb.scale.set(1.35, 0.6, 1);
-    creature.add(orb);
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.85, 8), shadow);
-    tail.position.set(side * 0.31, -0.42, 0);
-    tail.rotation.z = side * 0.3;
-    creature.add(tail);
-  }
-  let runner=null;
-  creature.userData.animateChase=(time,options)=>runner?.userData.animate(time,options);
-  creature.visible = false;
-  group.add(creature);
+  // Build encounter rigs only when visible; their resources belong to this room.
+  const creature=new THREE.Group(),rigs=new Map();
   let creatureKind='';
+  creature.visible=false;group.add(creature);
   creature.userData.setKind=kind=>{
     if(creatureKind===kind)return;
     creatureKind=kind;
-    if(kind==='chase'&&!runner){runner=createChaseCreature();creature.add(runner);}
-    for(const child of creature.children)child.visible=kind==='chase'?child===runner:child!==runner;
-    eye.color.setHex(kind==='echo'?0x9cdbff:kind==='hush'?0xc4ef9b:kind==='chase'?0xffdfaa:0xff8862);
-    creature.scale.set(...(kind==='echo'?[.7,1.45,.8]:kind==='hush'?[1.12,.82,1.25]:kind==='chase'?[1,1,1]:[1,1,1]));
-    halo.material.color.setHex(kind==='hush'?0x293829:0x271b24);
+    if(!rigs.has(kind)){
+      const rig=kind==='chase'?createChaseCreature():createPresence(kind);
+      rigs.set(kind,rig);creature.add(rig);
+    }
+    for(const [name,rig] of rigs)rig.visible=name===kind;
   };
-  creature.userData.setKind(plan.threat??'rush');
+  creature.userData.animateChase=(time,options)=>rigs.get('chase')?.userData.animate(time,options);
+  creature.userData.animatePresence=(time,options)=>rigs.get(creatureKind)?.userData.animate(time,options);
   if (plan.mirror === -1) group.scale.x = -1;
   const worldX = (localX) => x + localX * plan.mirror;
   if (plan.mirror === -1) for (const c of [...colliders, ...closets.map((c) => c.collider), ...(bedCollider ? [bedCollider] : []), ...(turnCollider?[turnCollider]:[])]) {
