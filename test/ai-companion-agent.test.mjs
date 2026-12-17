@@ -27,3 +27,14 @@ test('AI fear uses the same worried brows and trembling mouth as the player',()=
  assert.deepEqual(companionFearFace(new Set(['surprised']),1,0),{expression:'surprised',face:{}});
  assert.deepEqual(companionFearFace(parts,0,0),{});
 });
+
+test('native LFM calls and ordinary conversation do not require custom JSON',()=>{
+ const raw='<|tool_call_start|>[wander(seconds=10)]<|tool_call_end|>少し歩いてくるね。';
+ const call=parseAgentOutput(raw);
+ assert.equal(call.tool,'wander');assert.equal(call.args.seconds,10);
+ assert.equal(parseAgentOutput('[emote(name="wave")]').args.name,'wave');
+ assert.equal(parseAgentOutput('[follow()]').tool,'follow');
+ assert.equal(parseAgentOutput('[wander(seconds=10)] 少し歩くね').tool,'wander');
+ assert.deepEqual(parseAgentOutput('こんにちは、今日は何して遊ぶ？'),{reply:'こんにちは、今日は何して遊ぶ？'});
+ for(const raw of ['[wander(seconds=eval("1"))]','[wander(seconds=10),follow()]','[wander(seconds=10,seconds=20)]','<|tool_call_start|>[wander()]'])assert.equal(parseAgentOutput(raw),null);
+});
