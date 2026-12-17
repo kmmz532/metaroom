@@ -59,7 +59,14 @@ export function bindPlayerInput(
   // 部屋の上で右クリックすると、操作 interact を実行する。フック input:interact-click（判定）で止められる
   const canvas = renderer.domElement;
   // 2本指のピンチでズームする
-  const pinch = createPinchZoom(canvas, (factor) => view.zoom(factor), { onEnd: () => look.cancel() });
+  const pinch = createPinchZoom(canvas, (factor) => view.zoom(factor), {
+    onEnd: () => look.cancel(),
+    blocked: () => app.modal.isOpen() || app.menu.state.open
+  });
+  addEventListener('blur', pinch.reset);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pinch.reset();
+  });
   const isRoomClick = (e) => e.target === canvas || document.pointerLockElement === canvas;
   bindRoomRightClick(globalThis, {
     isRoomClick,
