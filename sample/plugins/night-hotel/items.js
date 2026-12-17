@@ -41,6 +41,14 @@ export function placeHandTool(model,code,hand,forward,twist=0){
  model.position.copy(hand).sub(grip.applyQuaternion(model.quaternion));
  model.visible=true;
 }
+// Place a detached visual on a horizontal support, centred on its footprint.
+// Keep this independent of the held-tool coordinate system.
+export function restModel(model){
+ model.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(model);
+ if(!bounds.isEmpty())model.position.add(new THREE.Vector3(-(bounds.min.x+bounds.max.x)/2,-bounds.min.y+.002,-(bounds.min.z+bounds.max.z)/2));
+ return model;
+}
 export function resetHeldModels(...models){for(const model of models)model.visible=false;}
 // Copies share the merged geometry, as every room holds at least one key.
 const templates=new Map(),templateResources=new WeakSet();

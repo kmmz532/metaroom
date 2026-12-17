@@ -70,3 +70,20 @@ export function updateCutaway(rooms,camera,actor,height,enabled,keepDoors=false)
     }
   }
 }
+
+// Furniture is never cut away. If the orbit camera itself enters a solid
+// surface, move only the camera to the nearest free face of that surface.
+export function keepCameraOutsideFurniture(rooms,camera,clearance=.08){
+ let moved=false;
+ for(const room of rooms){
+  if(!room?.group.visible)continue;
+  for(const b of room.cameraObstacles??[]){
+   const min={x:b.minX-clearance,y:b.minY-clearance,z:b.minZ-clearance},max={x:b.maxX+clearance,y:b.maxY+clearance,z:b.maxZ+clearance};
+   if(['x','y','z'].some(a=>camera[a]<=min[a]||camera[a]>=max[a]))continue;
+   let axis='y',value=max.y,dist=max.y-camera.y;
+   for(const a of ['x','y','z'])for(const v of [min[a],max[a]])if(Math.abs(camera[a]-v)<dist){axis=a;value=v;dist=Math.abs(camera[a]-v);}
+   camera[axis]=value;moved=true;
+  }
+ }
+ return moved;
+}
