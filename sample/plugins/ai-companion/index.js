@@ -336,10 +336,15 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
               if(!accepted)say(t('aiCompanion.say.cannotAct'));
               history.push({role:'user',content:text},{role:'assistant',content:accepted?JSON.stringify(call):JSON.stringify({reply:t('aiCompanion.say.cannotAct')})});
             }else if(call?.reply){
+              // Keep explicit offline commands working if the model only talks.
+              if(fallback(text,sender))continue;
               const reply=cleanReply(call.reply);
               say(reply||t('aiCompanion.say.unclear'),moodOfReply(reply)??moodOfReply(text));
               history.push({role:'user',content:text},{role:'assistant',content:JSON.stringify({reply})});
-            }else if(!fallback(text,sender))say(t('aiCompanion.say.unclear'));
+            }else if(!fallback(text,sender)){
+              console.warn('AI companion: unrecognized model output',raw);
+              say(t('aiCompanion.say.unclear'));
+            }
             history=history.slice(-HISTORY);
           }
         }catch(error){console.warn('AI companion inference failed',error);}
