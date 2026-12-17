@@ -21,3 +21,20 @@ test('seeded spatial chains join exactly without intersecting room interiors',()
  }
  assert.ok(min>=1&&bends>=200,'prefer multiple real bends');
 });
+
+test('spatial threat coordinates remain within the selected room at either end of its progress range',()=>{
+ for(const p of roomPositions(42))for(const z of [p.centre-100,p.centre+100])assert.ok(contains(roomBounds(p),localToWorld(p,routeAt(p,z)),1e-6));
+});
+
+test('corridor entrances do not coincide with the side-room partitions after bends',()=>{
+ for(let seed=0;seed<100;seed++){
+  const positions=roomPositions(seed);
+  for(const n of [6,16,25,38,46]){
+   const r=positions[n-1],prev=positions[n-2];
+   assert.equal(r.entryX,0);
+   assert.ok(Math.abs(r.entryX)+.74<1.9-.07);
+   const a=localToWorld(prev,exitLocal(prev)),b=localToWorld(r,entryLocal(r));
+   assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<1e-6);
+  }
+ }
+});

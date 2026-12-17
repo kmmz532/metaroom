@@ -10,3 +10,20 @@ export function closetPeekPose(closet,yaw,pitch){
  const z=closet.position.z+Math.cos(closet.yaw)*CLOSET_PEEK.forward-Math.sin(closet.yaw)*CLOSET_PEEK.lateral;
  return {x,y:CLOSET_PEEK.y,z,yaw:heading,pitch:angle,dx:Math.sin(heading)*Math.cos(angle),dy:-Math.sin(angle),dz:Math.cos(heading)*Math.cos(angle)};
 }
+
+// Preserve the selected view. Only first person peers through the slats.
+export function closetCameraMode(hidden,mode){
+ return !hidden?null:mode===1?'peek':'orbit';
+}
+// At close zoom, keep an orbit camera outside the opaque wardrobe.
+export function outsideClosetCamera(closet,at){
+ const dx=at.x-closet.position.x,dz=at.z-closet.position.z;
+ const sin=Math.sin(closet.yaw),cos=Math.cos(closet.yaw);
+ const forward=dx*sin+dz*cos,lateral=dx*cos-dz*sin;
+ const halfForward=.64,halfLateral=.79;
+ if(at.y>=2.43||Math.abs(forward)>=halfForward||Math.abs(lateral)>=halfLateral)return {x:at.x,y:at.y,z:at.z};
+ const scale=1/Math.max(Math.abs(forward)/halfForward,Math.abs(lateral)/halfLateral,1e-8);
+ const centered=Math.abs(forward)+Math.abs(lateral)<1e-6;
+ const f=centered?halfForward:forward*scale,l=centered?0:lateral*scale;
+ return {x:closet.position.x+f*sin+l*cos,y:at.y,z:closet.position.z+f*cos-l*sin};
+}
