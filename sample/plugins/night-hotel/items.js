@@ -6,6 +6,30 @@ function box(group,mat,x,y,z,w,h,d){
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
  mesh.position.set(x,y,z);group.add(mesh);return mesh;
 }
+// Local tool axes and grip points match the actual geometry below.
+function toolGeometry(code){
+ return code==='K'?{axis:new THREE.Vector3(1,0,0),grip:new THREE.Vector3(-.062,0,0),length:.1795}:
+ {axis:new THREE.Vector3(0,0,1),grip:new THREE.Vector3(0,0,-.105),length:.2415};
+}
+export function lockFrame(lock){
+ const face=lock.userData.lockFace??1;
+ const mouth=lock.localToWorld(new THREE.Vector3(0,0,face*.017));
+ const normal=lock.localToWorld(new THREE.Vector3(0,0,face*.117)).sub(mouth).normalize();
+ return {mouth,normal};
+}
+export function unlockGrip(lock,code,insert=0){
+ const {mouth,normal}=lockFrame(lock);
+ return mouth.addScaledVector(normal,toolGeometry(code).length-insert);
+}
+export function placeHandTool(model,code,hand,forward,twist=0){
+ const {axis,grip}=toolGeometry(code);
+ const direction=forward.clone().normalize();
+ model.quaternion.setFromUnitVectors(axis,direction);
+ if(twist)model.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(direction,twist));
+ model.position.copy(hand).sub(grip.applyQuaternion(model.quaternion));
+ model.visible=true;
+}
+export function resetHeldModels(...models){for(const model of models)model.visible=false;}
 export function keyModel(){
  const group=new THREE.Group(),brass=material(0xb69a60,.65,.36);
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.045,.009,8,20),brass);

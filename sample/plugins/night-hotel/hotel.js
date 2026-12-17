@@ -255,7 +255,7 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirro
     const stem=new THREE.Mesh(new THREE.CylinderGeometry(.027,.027,.095,12),palette.gold);stem.rotation.x=Math.PI/2;stem.position.z=face*.05;handle.add(stem);
     const lever=new THREE.Mesh(new THREE.CapsuleGeometry(.025,.12,4,12),palette.gold);lever.rotation.z=Math.PI/2;lever.position.set(-.065,0,face*.095);handle.add(lever);
     if (label) plaque(pivot, label, 0.59, 1.86, face*.13, 0.52, mirror);
-    const lock=new THREE.Group();lock.position.set(1.03,.91,face*.125);pivot.add(lock);
+    const lock=new THREE.Group();lock.position.set(1.03,.91,face*.125);lock.userData.lockFace=face;pivot.add(lock);
     box(lock,palette.gold,0,0,0,.065,.085,.022);
     const hole=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.006,12),palette.dark??palette.trim);
     hole.rotation.x=Math.PI/2;hole.position.z=face*.014;lock.add(hole);
@@ -782,7 +782,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   closet.position.set(cx, 0, cz);
   if (direction < 0) closet.rotation.y = Math.PI;
   group.add(closet);
-  cutPart(closet,cx,cz,.96,1.42,2.34);
+  // A hiding place is a physical occluder, not a cutaway furnishing.
   box(closet, palette.wood, -0.40, 1.12, 0, 0.10, 2.24, 1.36);
   for (const side of [-1, 1]) box(closet, palette.wood, 0, 1.12, side * 0.65, 0.9, 2.24, 0.10);
   box(closet, palette.trim, 0, 2.26, 0, 0.96, 0.14, 1.42);

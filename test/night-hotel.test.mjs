@@ -528,3 +528,16 @@ test('chase low barriers are limited to two rooms, separated from solid obstacle
  assert.deepEqual([30,31,32,33,34].filter(n=>chaseLowPass(n)),[31,33]);
  for(const n of [31,33]){const b=chaseLowPass(n);for(const o of chaseLayout(n))assert.ok(Math.abs(b.z-o.z)>(b.depth+o.d)/2);}
 });
+
+import {closetPeekPose} from '../sample/plugins/night-hotel/closet-view.js';
+test('closet view stays within the cabinet and faces the louvers on both sides',()=>{
+ for(const yaw of [-Math.PI/2,Math.PI/2]){
+  const closet={position:{x:40,z:-12},yaw};
+  for(const heading of [yaw,yaw+2,yaw-2]){
+   const p=closetPeekPose(closet,heading,1.2);
+   assert.ok(Math.abs(p.x-40)<=.101&&Math.abs(p.z+12)<=.101);
+   assert.equal(p.y,1.7);assert.equal(p.pitch,.24);
+   assert.ok(p.dx*Math.sin(yaw)+p.dz*Math.cos(yaw)>.7);
+  }
+ }
+});

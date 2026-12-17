@@ -72,3 +72,20 @@ test('keyholes are present on both faces and nearest lock follows the leaf',()=>
  assert.equal(door.locks.length,2);
  for(const angle of [0,Math.PI/2]){door.pivot.rotation.y=angle;parent.updateMatrixWorld(true);for(const lock of door.locks)assert.equal(doorHandleAt(door,lock.getWorldPosition(new THREE.Vector3()),true),lock);}
 });
+
+import {keyModel,lockpickModel,lockFrame,unlockGrip,placeHandTool,resetHeldModels} from '../sample/plugins/night-hotel/items.js';
+test('unlock tools align their tip with both lock faces, even on mirrored doors',()=>{
+ const mat=new THREE.MeshBasicMaterial(),palette={wood:mat,trim:mat,gold:mat,dark:mat};
+ for(const mirror of [-1,1]){
+  const room=new THREE.Group();room.scale.x=mirror;room.rotation.y=.7;
+  const door=createDoor(room,palette,{label:''});door.pivot.rotation.y=.5;
+  for(const lock of door.locks)for(const code of ['K','P']){
+   const model=code==='K'?keyModel():lockpickModel(),{mouth,normal}=lockFrame(lock);
+   const grip=unlockGrip(lock,code,.018);
+   placeHandTool(model,code,grip,normal.clone().negate(),Math.PI/2);
+   const tip=code==='K'?new THREE.Vector3(.1175,0,0):new THREE.Vector3(0,0,.1365);
+   assert.ok(model.localToWorld(tip).distanceTo(mouth.clone().addScaledVector(normal,-.018))<1e-6);
+   assert.equal(model.visible,true);resetHeldModels(model);assert.equal(model.visible,false);
+  }
+ }
+});
