@@ -516,7 +516,10 @@ test('rare branches connect to the adjacent entrance and retain deterministic la
   for(let i=0;i<positions.length;i++){
    const r=positions[i];assert.equal(r.entryX,0);
    assert.ok(Math.abs(r.exitX)+.74<r.width/2);
-   if(r.decoyX!==null){assert.equal(r.decoyX,-r.exitX);assert.ok(Math.abs(r.exitX-r.decoyX)>1.48);}
+   if(r.decoyX!==null){
+    if(r.chaseTurn&&r.bend){assert.equal(r.decoyX,0);assert.equal(i+1,32);}
+    else {assert.equal(r.decoyX,-r.exitX);assert.ok(Math.abs(r.exitX-r.decoyX)>1.48);}
+   }
    if(i+1<30||i+1>34){total++;if(r.decoyX!==null)normal++;}
   }
   assert.notEqual(positions[31].decoyX,null);assert.equal(positions.slice(29,34).filter(r=>r.decoyX!==null).length,1);

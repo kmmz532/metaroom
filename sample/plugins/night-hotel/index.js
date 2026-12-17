@@ -16,7 +16,7 @@ import { createHotelLights } from './render.js';
 import { optimizeRoom, optimizeSteps, runFor } from './optimize.js';
 import { createDoorCamera, updateCutaway, keepCameraOutsideFurniture } from './cutaway.js';
 import { closetPeekPose, closetCameraMode, outsideClosetCamera } from './closet-view.js';
-import { lowPassOverlap, chaseVisualRoute } from './chase-layout.js';
+import { lowPassOverlap, chaseVisualRoute, chaseIntroProgress } from './chase-layout.js';
 import { assistProgress, chaseCrouchHint } from './interaction-assist.js';
 import { stopEmote } from '../../../src/avatar/pose.js';
 import { keyLabel } from '../../../src/input/key-bindings.js';
@@ -1251,7 +1251,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (s.phase === 'passing' || failure?.attack || s.phase==='chase' || s.phase==='chase-intro'&&s.time<2.5) {
           const chasing=isChaseRoom(s.room);
           const intro=s.phase==='chase-intro';
-          const z = intro?positions[s.room-1].centre+positions[s.room-1].depth/2-1.1:chasing?chasePosition(positions,s.time):threatPosition(s, positions);
+          const z = intro?chaseIntroProgress(positions):chasing?chasePosition(positions,s.time):threatPosition(s, positions);
           const attacked = s.phase === 'failed' && s.failure?.[1]!=='timeout' && (!s.failure||s.failure[0]===room.number) && !localHidden && !coveredByFurniture(room, actor.position, actor.rotation.y, player.avatar.height, player.movement.state.proneBlend, sittingOnFloor());
           const target = attacked ? room : s.failure?.[1]==='timeout'?null:roomAtProgress(z);
           if (target) {

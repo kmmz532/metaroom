@@ -1,8 +1,8 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import * as THREE from 'three';
 import {createChaseCreature} from '../sample/plugins/night-hotel/chase-creature.js';
-import {chaseVisualRoute,chaseLayout,chaseLowPass} from '../sample/plugins/night-hotel/chase-layout.js';
+import {chaseVisualRoute,chaseLayout,chaseLowPass,chaseIntroProgress} from '../sample/plugins/night-hotel/chase-layout.js';
 import {exitLocal,entryLocal,localToWorld,atExitApproach} from '../sample/plugins/night-hotel/world-map.js';
-import {roomPositions} from '../sample/plugins/night-hotel/game.js';
+import {roomPositions,chasePosition} from '../sample/plugins/night-hotel/game.js';
 test('articulated creature lowers its silhouette for an underpass',()=>{
  const creature=createChaseCreature(),bounds=new THREE.Box3();let count=0;creature.traverse(n=>{if(n.isMesh)count++;});
  assert.ok(count>30);creature.userData.animate(.2);const tall=bounds.setFromObject(creature).max.y;
@@ -25,5 +25,19 @@ test('visual path meets shared thresholds and clear lanes',()=>{
    assert.equal(atExitApproach(p,localToWorld(p,{x:p.bend*(p.width/2-.5),z:exitLocal(p).z})),true);
   }else for(const o of chaseLayout(n)){const x=chaseVisualRoute(p,n,p.centre+o.z).x;assert.ok(Math.abs(x-o.x*p.mirror)>o.w/2);}
   const low=chaseLowPass(n);if(low)assert.equal(chaseVisualRoute(p,n,p.centre+low.z).crouch,1);
+ }
+});
+
+test('chase intro and running phase share a starting coordinate, including a rotated approach room',()=>{
+ for(let seed=0;seed<100;seed++){
+  const rooms=roomPositions(seed),z=chaseIntroProgress(rooms);
+  assert.equal(z,chasePosition(rooms,0));
+  const index=rooms.findIndex(p=>z>=p.centre-p.depth/2&&z<=p.centre+p.depth/2);
+  assert.ok(index>=0&&index<29);
+  const room=rooms[index];
+  const a=chaseVisualRoute(room,index+1,z),b=chaseVisualRoute(room,index+1,chasePosition(rooms,0));
+  assert.deepEqual(a,b);
+  const exit=exitLocal(room),end=chaseVisualRoute(room,index+1,room.centre-room.depth/2);
+  assert.ok(Math.hypot(end.x-exit.x,end.z-exit.z)<1e-6);
  }
 });

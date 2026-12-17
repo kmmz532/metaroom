@@ -24,7 +24,7 @@ export function lowPassOverlap(box,at,radius=.25){
 
 // Visual route follows open lanes and real thresholds. Catch timing remains longitudinal.
 export function chaseVisualRoute(room,number,worldZ){
- if(room.chaseTurn&&room.bend){const at=routeAt(room,worldZ);return {x:at.x,z:at.z,yaw:Math.PI-at.yaw,crouch:0};}
+ if(room.bend||number<30||number>34){const at=routeAt(room,worldZ);return {x:at.x,z:at.z,yaw:Math.PI-at.yaw,crouch:0};}
  const z=worldZ-room.centre,mirror=room.renderMirror??room.mirror??1;
  const points=[{z:room.depth/2,x:room.entryX??0},...chaseLayout(number).flatMap(o=>{
   const x=chaseLanes(o)[0]*mirror,margin=o.d/2+.35;
@@ -34,4 +34,11 @@ export function chaseVisualRoute(room,number,worldZ){
  for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(z<=a.z&&z>=b.z){const u=(a.z-z)/(a.z-b.z),f=u*u*(3-2*u);x=a.x+(b.x-a.x)*f;yaw=Math.atan2((b.x-a.x)*6*u*(1-u),a.z-b.z);break;}if(z<b.z)x=b.x;}
  const low=chaseLowPass(number),crouch=low?Math.max(0,Math.min(1,1-(Math.abs(z-low.z)-.36)/.9)):0;
  return {x,z:Math.max(-room.depth/2,Math.min(room.depth/2,z)),yaw,crouch};
+}
+
+// The entity rises at its real starting position. Starting the running phase
+// must not teleport it back by the length of the player's initial head start.
+export function chaseIntroProgress(positions){
+ const first=positions[29];
+ return first.centre+first.depth/2+7;
 }
