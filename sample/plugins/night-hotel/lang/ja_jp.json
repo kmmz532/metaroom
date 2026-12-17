@@ -95,5 +95,6 @@
   "hotel.lighter": "ライター",
   "hotel.inventoryFull": "持ち物がいっぱいだ。",
   "hotel.emptySlot": "空き枠",
-  "hotel.shared": "共有鍵"
+  "hotel.shared": "共有鍵",
+  "hotel.chest": "宝箱"
 }

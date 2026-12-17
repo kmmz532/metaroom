@@ -529,8 +529,25 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     tube.rotation.x = Math.PI / 2; loot.add(tube);
     box(loot, palette.dark, 0, 0, -0.12, 0.055, 0.055, 0.035);
   }
-  loot.visible = Boolean(plan.loot);
-  group.add(loot);
+  let chest=null;
+  if(plan.chest){
+    const body=new THREE.Group();
+    body.position.set(tableX,dy(1.0)+.025,tableZ+.08);
+    group.add(body);
+    for(const side of [-1,1]){
+      box(body,palette.wood,side*.22,.09,0,.045,.18,.34);
+      box(body,palette.wood,0,.09,side*.16,.44,.18,.045);
+      box(body,palette.gold,side*.18,.10,.184,.04,.17,.016);
+    }
+    box(body,palette.dark,0,.015,0,.46,.03,.35);
+    const lid=new THREE.Group();lid.position.set(0,.18,-.17);body.add(lid);
+    box(lid,palette.wood,0,.025,.17,.49,.05,.37);
+    for(const side of [-1,1])box(lid,palette.gold,side*.18,.06,.17,.042,.022,.37);
+    const handle=box(lid,palette.gold,0,-.01,.365,.08,.08,.028);
+    loot.position.set(0,.063,0);body.add(loot);
+    chest={lid,handle};
+  }else group.add(loot);
+  loot.visible = Boolean(plan.loot)&&!plan.chest;
   const creature = new THREE.Group();
   const shadow = new THREE.MeshBasicMaterial({ color: 0x080609 });
   const eye = new THREE.MeshBasicMaterial({ color: plan.threat === 'echo' ? 0x9cdbff : 0xff8862 });
@@ -581,7 +598,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   batchRoom(group);
   return {
     number, bulbMaterial, lightLevel: 8,
-    id: roomId(number), group, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, drawers, battery, loot, plan, tableX, bedCollider,
+    id: roomId(number), group, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, drawers, battery, loot, chest, plan, tableX, bedCollider,
     spawn: { x, z: z + DEPTH / 2 - 1.2 },
     exit: { x, z: z - DEPTH / 2 + 0.34 },
     entrance: { x, z: z + DEPTH / 2 - 0.34 },

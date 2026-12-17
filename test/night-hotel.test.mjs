@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked, underDesk } from '../sample/plugins/night-hotel/game.js';
+import { createRun, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked, underDesk, chestOpen } from '../sample/plugins/night-hotel/game.js';
 
 function advance(run) {
   const s = run.state;
@@ -207,6 +207,7 @@ test('independent closet occupancy and wide rooms', () => {
 test('lockpick can be collected only once and spent at a locked door', () => {
   const seed = Array.from({length:100}, (_,i)=>i).find(s => planRoom(s,11).loot === 'lockpick' && planRoom(s,12).keyPlace);
   const run = createRun(seed, 'host', 11);
+  if(planRoom(seed,11).chest)assert.equal(run.act('host','chest'),true);
   assert.equal(run.act('host', 'lockpick'), true);
   assert.equal(run.act('host', 'lockpick'), false);
   assert.equal(lockpickCount(run.state), 1);
@@ -298,9 +299,23 @@ test('results persist and compare only equal start and mode',async()=>{
 test('personal inventory stores items in acquisition order with shared keys excluded',()=>{
  const seed=Array.from({length:1000},(_,i)=>i).find(i=>planRoom(i,11).loot==='lockpick');
  const run=createRun(seed,'host',11);run.join('guest');
+ if(planRoom(seed,11).chest)assert.equal(run.act('guest','chest'),true);
  assert.equal(run.act('guest','lockpick'),true);
  assert.equal(run.state.party[0][2],'F');assert.equal(run.state.party[1][2],'FP');
  assert.equal(run.act('host','lockpick'),false);
  assert.equal(validSnapshot(run.snapshot()),true);
  assert.equal(validSnapshot({...run.snapshot(),party:[['host',false,'FPPPPP']]}),false);
+});
+
+test('chests must be opened before taking their contents and persist',()=>{
+ const seed=Array.from({length:1000},(_,i)=>i).find(i=>planRoom(i,11).chest);
+ const run=createRun(seed,'host',11);run.join('guest');
+ const kind=planRoom(seed,11).loot;
+ assert.equal(run.act('host',kind),false);
+ assert.equal(run.act('guest','chest'),true);
+ assert.equal(chestOpen(run.snapshot(),11),true);
+ assert.equal(run.act('host','chest'),false);
+ assert.equal(run.act('host',kind),true);
+ assert.equal(run.act('guest',kind),false);
+ assert.equal(validSnapshot(run.snapshot()),true);
 });

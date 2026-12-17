@@ -4,7 +4,7 @@ const labels={F:'flashlight',P:'lockpick',L:'lighter'};
 const setText=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
 export function createHotelHud(t){
  const hud=document.createElement('section');hud.className='night-hotel-hud';hud.hidden=true;
- hud.innerHTML='<div class="night-hotel-vignette"></div><div class="night-hotel-panel"><strong></strong></div><div class="night-hotel-objective"><p aria-live="polite"></p></div><div class="night-hotel-inventory"></div><div class="night-hotel-status"><div data-shared></div><div data-effect></div><div data-party></div><div class="night-hotel-controls"><button type="button" data-retry hidden></button><button type="button" data-result hidden></button></div></div>';
+ hud.innerHTML='<div class="night-hotel-vignette"></div><div class="night-hotel-panel"><strong><span data-room></span><small>/ 030</small></strong></div><div class="night-hotel-objective"><p aria-live="polite"></p></div><div class="night-hotel-inventory"></div><div class="night-hotel-status"><div data-shared></div><div data-effect></div><div data-party></div><div class="night-hotel-controls"><button type="button" data-retry hidden></button><button type="button" data-result hidden></button></div></div>';
  const inventory=hud.querySelector('.night-hotel-inventory');inventory.setAttribute('aria-label',t('hotel.inventory'));
  const images=createItemThumbnails();
  const items=Array.from({length:5},(_,index)=>{
@@ -28,7 +28,12 @@ export function createHotelHud(t){
     setText(node.querySelector('span'),name);node.title=name;
     node.setAttribute('aria-label',name||t('hotel.emptySlot'));
    }
-   setText(node.querySelector('b'),code==='F'?Math.ceil(battery)+'%':code==='L'?Math.ceil(fuel)+'%':'');
+   const charge=code==='F'?battery:code==='L'?fuel:null;
+   setText(node.querySelector('b'),charge===null?'':Math.ceil(charge)+'%');
+   node.dataset.meter=String(charge!==null);node.dataset.low=String(charge!==null&&charge<20);
+   if(charge!==null)node.style.setProperty('--charge',Math.max(0,Math.min(100,charge))+'%');
+   // Fall back to the item label if WebGL thumbnails could not be generated.
+   if(charge!==null&&!images[code])node.dataset.meter='false';
    node.dataset.empty=String(!code);node.dataset.active=String(Boolean(code)&&i===selected);
    node.setAttribute('aria-pressed',String(Boolean(code)&&i===selected));node.disabled=!code||blocked;
   });
@@ -38,5 +43,5 @@ export function createHotelHud(t){
   effect.hidden=glowTime<=0;setText(effect,glowTime>0?t('hotel.glowstick')+' · '+Math.ceil(glowTime)+'s':'');
   party.hidden=s.party.length<=1;setText(party,t('hotel.team')+' '+s.party.length);
  }
- return {hud,title:hud.querySelector('strong'),hint:hud.querySelector('p'),items,retry,result,update};
+ return {hud,title:hud.querySelector('[data-room]'),hint:hud.querySelector('p'),items,retry,result,update};
 }
