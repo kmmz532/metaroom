@@ -5,7 +5,7 @@ import { createDoor, createHotelRoom, hotelRoomSteps, createPalette, disposeHote
 import { createHotelSound } from './sound.js';
 import { createFlashlight } from './flashlight.js';
 import { loadCheckpoints, saveCheckpoint } from './save.js';
-import { createResult, loadResults, storeResult } from './results.js';
+import { createResult, loadResults, storeResult, resultReady } from './results.js';
 import { resultView, historyView } from './result-view.js';
 import { createHotelHud } from './hud.js';
 import { createHotelTouchUi } from './touch-ui.js';
@@ -177,7 +177,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         try { return loadResults(window.localStorage); } catch { return []; }
       }
       function openResult(result = completedResult, saved = resultSaved) {
-        return Boolean(result && context.dialog.openDialog('night-hotel-result', t('hotel.result.title'), resultView(result, history(), t, saved)));
+        const current=result===completedResult&&inHotel()&&terminal(snapshot?.phase);
+        if(current&&!resultReady(snapshot.phase,attackClock,reducedMotion.matches))return false;
+        const actions=current?{checkpoint:checkpoint(snapshot.room),retry:snapshot.phase==='failed'&&authority()?()=>restart():null,leave:()=>{context.dialog.closeDialog();leave();}}:null;
+        return Boolean(result && context.dialog.openDialog('night-hotel-result', t('hotel.result.title'), resultView(result, history(), t, saved,actions)));
       }
       function openHistory() {
         context.dialog.openDialog('night-hotel-history', t('hotel.result.history'), historyView(history(), t, result => {
@@ -451,6 +454,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           scene.fog = savedFog;
           savedView = false;
         }
+        if(context.dialog.isDialogOpen('night-hotel-result'))context.dialog.closeDialog();
         completedResult=null; resultShown=false; resultSaved=false; resultButton.hidden=true;
         flashlight.visible = false;
         flashlightOn = false;
@@ -504,6 +508,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         for (let n = oldest(s); n <= Math.min(ROOM_COUNT, s.room + 1); n++) ensureRoom(n);
         if (fresh) {
           lastAttempt = s.attempt;
+          if(context.dialog.isDialogOpen('night-hotel-result'))context.dialog.closeDialog();
           completedResult=null; resultShown=false; resultSaved=false; resultButton.hidden=true;
           motionSamples.clear();
           collected.clear();
@@ -593,11 +598,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
         if (!lastKey && s.key && s.keyMethod!=='pick') playAt('key', frontier.keyTarget, 0.8);
         lastKey = s.key;
-        if (s.phase === 'complete' && !completedResult) {
+        if (terminal(s.phase) && !completedResult) {
           completedResult=createResult(s,crypto.randomUUID?.() ?? String(Date.now())+'-'+seed());
           if(completedResult){
             try {resultSaved=storeResult(window.localStorage,completedResult);} catch {resultSaved=false;}
-            resultButton.hidden=false;
+            resultButton.hidden=!resultReady(s.phase,attackClock,reducedMotion.matches);
           }
         }
         if (lastPhase !== s.phase) {
@@ -609,7 +614,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if (s.phase === 'waiting') sound.play('presence', 0.55);
           if (s.phase === 'warning') sound.play('warning', 0.6);
           if (s.phase === 'rebound') sound.play('presence', 0.4);
-          if (s.phase === 'failed') sound.play('fail', 0.8);
+          if (s.phase === 'failed') {
+            pending=null;travel=null;bedAssist=null;deskAssist=null;
+            sound.play('fail', 0.8);
+          }
           if (s.phase === 'complete') sound.play('success', 0.6);
           if (s.phase === 'opening') playAt('door-open', frontier.exit, 0.95);
         }
@@ -659,14 +667,15 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         returnLobby();
       }
       function restart() {
-        if (!snapshot || !terminal(snapshot.phase)) return;
+        if (!snapshot || snapshot.phase!=='failed' || !authority() || !resultReady(snapshot.phase,attackClock,reducedMotion.matches)) return;
+        if(context.dialog.isDialogOpen('night-hotel-result'))context.dialog.closeDialog();
         if (authority() && run) {
           const party = run.state.party.map(([id]) => id);
           const current = run.state;
           run = createRun(current.seed, party[0], checkpoint(current.room), current.attempt + 1);
           for (const id of party.slice(1)) run.join(id);
           publish();
-        } else send('retry', { seed: snapshot.seed });
+        }
       }
       function targetFor(room, kind, index) {
         if (kind === 'door') return room.exit;
@@ -779,8 +788,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         } else if (kind === 'leave' && run) {
           run.remove(id);
           publish();
-        } else if (kind === 'retry' && run && data?.seed === run.state.seed && run.state.party.some(([member]) => member === id)) restart();
-        else if (kind === 'act') hostAct(id, data);
+        } else if (kind === 'act') hostAct(id, data);
       });
       hooks.on('multiplayer:leave', () => {
         if (localRoom && !authority()) returnLobby();
@@ -804,7 +812,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       function toggleLight(){const n=inventoryOf(snapshot??{party:[]},self()).indexOf('F');if(n>=0)selectSlot(n);}
       items.forEach((button,index)=>button.addEventListener('click',()=>selectSlot(index)));
       for(let n=0;n<5;n++){const id='hotelSlot'+(n+1);context.register('command',id,()=>selectSlot(n));context.register('keybind',id,{key:'Digit'+(n+1),label:t('hotel.inventory')+' '+(n+1),group:t('hotel.name')});}
-      retry.addEventListener('click', restart);
+      retry.addEventListener('click', () => { if(openResult())resultShown=true; });
       context.register('command', 'hotelFlashlight', toggleLight);
       context.register('keybind', 'hotelFlashlight', { key: 'KeyF', label: t('hotel.flashlight'), group: t('hotel.name') });
 
@@ -818,7 +826,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const s = snapshot;
           const number = room.number;
           if (pending || hideMotion || travel) return null;
-          if (s.phase === 'failed') return action(actor.position, 'retry', t('hotel.name'), restart);
+          if (s.phase === 'failed') return null;
           const exitDoor = (target, door) => action(target, 'exit', t('hotel.name'), () => {
             if (actor.position.y !== 0 || player.sitState.active || player.movement.isProne()) return;
             const rear = door === room.rear;
@@ -988,7 +996,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       hooks.filter('multiplayer:receive-action', (a, raw) => ({ ...a, hotelHidden: raw.hotelHidden === true, hotelLight: raw.hotelLight === true, hotelHeld: ['F','P','L','K'].includes(raw.hotelHeld)?raw.hotelHeld:'', hotelLightDraw: Number.isFinite(raw.hotelLightDraw) ? THREE.MathUtils.clamp(raw.hotelLightDraw, 0, 1) : Number(raw.hotelLight === true), hotelBeam: raw.hotelBeam === true, hotelFear: Number.isFinite(raw.hotelFear) ? THREE.MathUtils.clamp(raw.hotelFear, 0, 1) : 0 }));
 
       // Danger keeps the full frame rate even when the player holds still.
-      hooks.filter('render:rate', (rate) => inHotel() && !terminal(snapshot?.phase) && fearPhase() ? Math.max(rate, 60) : rate);
+      hooks.filter('render:rate', (rate) => inHotel() && (fearPhase()||snapshot?.phase==='failed'&&!resultReady('failed',attackClock,reducedMotion.matches)) ? Math.max(rate, 60) : rate);
       hooks.on('player:update', (dt) => {
         const now=performance.now();
         const elapsed=Math.max(0,(now-lastFrameAt)/1000);
@@ -1286,9 +1294,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           ['chaseIntro','chaseRun','warning','passing','rebound','presence','failed','hidden','finaleObjective'].includes(message)||
           message==='findKey'&&searchClock>=60;
         ui.instruction(text,urgent,['warning','passing','rebound','failed','chase'].includes(s.phase));
-        retry.hidden = s.phase !== 'failed';
-        resultButton.hidden = !completedResult || s.phase !== 'complete';
-        if(completedResult && s.phase==='complete'&&!resultShown&&!context.app.modal.isOpen()&&!travel) resultShown=openResult();
+        const readyResult=Boolean(completedResult&&resultReady(s.phase,attackClock,reducedMotion.matches));
+        retry.hidden = true;
+        resultButton.hidden = !readyResult;
+        if(readyResult&&!resultShown&&!context.app.modal.isOpen()&&!travel) resultShown=openResult();
       });
       hooks.on('player:render', () => {
         if (!inHotel()) return;

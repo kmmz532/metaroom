@@ -238,3 +238,8 @@ body.touch-ui.night-hotel-active .night-hotel-guide p{font-size:14px;padding:7px
 }
 body.night-hotel-active.radial-open .night-hotel-guide,
 body.night-hotel-active:has(> dialog[open]) .night-hotel-guide{visibility:hidden;}
+
+.night-hotel-result-heading[data-outcome='failed']{color:#e2a194;}
+.night-hotel-result-reached{margin:0;text-align:center;color:#e8d8c5;}
+.night-hotel-result-actions{display:grid;gap:8px;margin-top:4px;}
+.night-hotel-result-actions .btn{min-height:44px;white-space:normal;}
