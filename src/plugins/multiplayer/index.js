@@ -1,36 +1,37 @@
-// マルチプレイのプラグイン。options は createMultiplayer と同じ（multiplayer.js の先頭に一覧がある）。
-// scene・camera・player を省略すると、context の scene・camera と、context.player の group を使う。
-// 戻り値の API: update(dt)（毎フレーム呼ぶ）・locks（共有のロック）・flush(key)・isConnected()・
-// isSeatOccupied(seat)・memberLabel(id)・members()・shareScreen(stream)・openPanel()・isPanelOpen()・leave()
+// マルチプレイのプラグイン。createPlayer の後に登録する。
+// アバター・送る姿勢・参加者の動かし方・座席・エリア・毎フレームの更新は createPlayer の戻り値（context.player）と、
+// チャットの表示は chat プラグイン（あれば）とつなぐ。
+// options は createMultiplayer と同じ（multiplayer.js の先頭に一覧がある）。指定した項目は既定のものを置き換える。
+// 戻り値の API: locks（共有のロック）・flush(key)・isConnected()・isSeatOccupied(seat)・memberLabel(id)・members()・
+// shareScreen(stream)・openPanel()・isPanelOpen()・leave()
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
+import { connectPlayer, playerOptions } from './local-player.js';
 import { createMultiplayer } from './multiplayer.js';
 
 export const lang = { ja_jp, en_us };
 export { createMultiplayer };
 
-export default function multiplayer(options) {
+export default function multiplayer(options = {}) {
   return {
     id: 'multiplayer',
+    optional: ['chat'],
     setup(context) {
-      // プレイヤーは後から作られることがあるため、使うときに context.player から引く
-      const player = {
-        get position() {
-          return context.player.group.position;
-        },
-        get rotation() {
-          return context.player.group.rotation;
-        }
-      };
-      const api = createMultiplayer({
+      const { player } = context;
+      if (!player) throw new Error('multiplayer プラグインは createPlayer の後に登録してください');
+      const chat = context.plugin('chat', { optional: true });
+      const { update, ...api } = createMultiplayer({
         t: context.t,
         scene: context.scene,
         camera: context.camera,
-        player,
+        player: player.group,
+        ...playerOptions(player),
+        chat: chat && { show: chat.overlay.show, bubble: chat.bubbles.show, removeBubble: chat.bubbles.remove },
         ...options,
         host: { hooks: context.hooks, shared: context.shared }
       });
       context.onDispose(api.dispose);
+      connectPlayer(context, player, { update, isSeatOccupied: api.isSeatOccupied });
       return api;
     }
   };

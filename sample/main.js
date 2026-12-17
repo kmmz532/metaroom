@@ -13,7 +13,6 @@ import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
 import emoteCustomize, { lang as emoteCustomizeLang } from 'metaroom/plugins/emote-customize';
 import expressionCustomize, { lang as expressionCustomizeLang } from 'metaroom/plugins/expression-customize';
 import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
-import { AvatarController } from 'metaroom/avatar/avatar-controller.js';
 import { registerPwa } from 'metaroom/pwa/register.js';
 import assets, { shaders } from 'virtual:metaroom-assets';
 import audio from 'metaroom/plugins/audio';
@@ -40,7 +39,7 @@ const app = createMetaroom({
   background: 0x1f2937,
   keys: { load: () => loadPref('sample:keys', {}), save: (value) => savePref('sample:keys', value) }
 });
-const { t, frame, scene, camera, host, hooks, dialog, showToast } = app;
+const { t, frame, scene, host, hooks, dialog, showToast } = app;
 const settings = app.settings;
 const menu = app.menu;
 frame.helpCard.append(Object.assign(document.createElement('p'), { textContent: t('sample.help') }));
@@ -187,7 +186,7 @@ const me = createPlayer(app, {
   },
   photo: { filePrefix: 'metaroom-sample' }
 });
-const { avatar, movement, sitState, gait, emote } = me;
+const { avatar, movement, sitState } = me;
 const player = me.group;
 // エモートと表情のカスタマイズ（メニューの「エモート」「表情」に項目を加える）
 host.use(emoteCustomize({ player: me }));
@@ -282,52 +281,13 @@ host.registries.register('interactable', 'sign', {
 // ---- チャット（chat プラグインの画面。送受信はマルチプレイが行う） ----
 host.use(chat({ t, toolbar: document.querySelector('.toolbar') }));
 const chatUi = host.plugins.get('chat');
-// ---- マルチプレイ（multiplayer プラグイン。パネルとボタンはプラグインが作る） ----
+// ---- マルチプレイ（multiplayer プラグイン。パネルとボタンはプラグインが作り、プレイヤーとチャットにもつなぐ） ----
 host.use(
   multiplayer({
-    scene,
-    camera,
-    player,
-    avatar,
     idPrefix: 'metaroom-sample-',
     nameStorageKey: 'metaroom-sample:player-name',
     sharePreferenceKey: 'metaroom-sample:avatar-sharing:v1',
-    toolbar: document.querySelector('.toolbar'),
-    isSharedEmote: me.isSharedEmote,
-    createController: (ref) =>
-      new AvatarController({
-        root: ref.root,
-        actor: ref.actor || ref.root,
-        rig: ref.rig,
-        height: ref.height,
-        humanoid: ref.humanoid,
-        resolveEmote: me.resolveEmote,
-        applyPose: me.applyPose
-      }),
-    chat: { show: chatUi.overlay.show, bubble: chatUi.bubbles.show, removeBubble: chatUi.bubbles.remove },
-    // 自分の姿勢（[sit, crouch, deep, prone, walk, run, sprint, phase]）と動作
-    localState: () => ({
-      pose: [
-        sitState.blend,
-        movement.state.crouchBlend,
-        movement.state.deepCrouchBlend,
-        movement.state.proneBlend,
-        gait.state.walk,
-        gait.state.run,
-        gait.state.sprint,
-        gait.state.cycle
-      ],
-      action: {
-        steps: Math.floor((gait.state.cycle || 0) / Math.PI) >>> 0,
-        id: emote.id,
-        t: emote.id ? emote.t : 0,
-        blend: emote.id ? 1 : 0,
-        params: emote.params,
-        look: Object.values(me.sharedLook()),
-        floor: !!sitState.seat?.floor,
-        tuck: movement.jumpTuck()
-      }
-    })
+    toolbar: document.querySelector('.toolbar')
   })
 );
 const mp = host.plugins.get('multiplayer');
@@ -381,8 +341,5 @@ hooks.guard('input:keydown', (e) => {
 // 近くの操作は、登録先 interactable から createPlayer が選び、案内のボタン（btn-action）に出す
 
 // ---- 毎フレーム ----
-// 移動・ポーズ・カメラ・描画は createPlayer の update が行う（描画するため true を返す）
-app.start((dt) => {
-  mp.update(dt);
-  return me.update(dt);
-});
+// 移動・ポーズ・カメラ・描画は createPlayer の update が行う
+app.start((dt) => me.update(dt));

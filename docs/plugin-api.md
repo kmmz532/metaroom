@@ -293,6 +293,14 @@ context.hooks.filter('object:material', (material, { def }) =>
 
 `audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。効果音の名前は素材の名前とし、音声の素材は最初にまとめて読み込む。`effects`（`{ 名前: { gain, url } }`）で既定の音量や、素材にない音の URL を指定できる。`footsteps` を省略すると素材 `audio/footstep-*` を使用する。戻り値の API は `playSfx(name, { gain, delay, at, share, spatial })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`settings: false` を指定しない限り、設定画面に「サウンド」（音量）を加える。音量を変えたときは `testSound`（既定 `audio/click`）を鳴らす。`playSfx` に `at`（`{ x, y, z }`）を渡すと、マルチプレイの参加者の画面でもその位置の音として鳴らす。`share: false` を指定すると送らない。`spatial`（`{ gain, pan }`）は自分の画面で鳴らす音量と左右とする。
 
+## multiplayer プラグイン
+
+`multiplayer` は、ルームの作成と参加、参加者の表示、アバターの共有、共有状態とロックを扱う。`createPlayer` の後に登録する。アバター・送信する姿勢と動作・座席・エリア・毎フレームの更新は `context.player` と、チャットの表示は `chat` プラグイン（登録済みの場合）と接続する。表示していないエリアにいる参加者は隠す。オプションは `createMultiplayer`（`src/plugins/multiplayer/multiplayer.js` の先頭に一覧がある）と同じとし、指定した項目は既定の動作を置き換える。
+
+```js
+host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.toolbar') }));
+```
+
 ## world-link プラグイン
 
 `world-link` は、ほかのサーバー（別の URL の metaroom）へ移る出入口を扱う。`links` の各要素は `{ id, url, spawn, area, anchor, reach, name, verb, auto, confirm }` とする。出入口に近づいて操作するか、`auto: true` なら入っただけで移る。移る前に確認のダイアログを出す（`confirm: false` で出さない）。移る先の URL には、着く場所 `metaroom-spawn` と出発したページ `metaroom-from` を追加する。着いた側では `arrive({ spawn, from })` を最初の更新の前に呼び、URL からこれらの値を削除する。`area` を指定した出入口は、そのエリアにいる間だけ使用できる（今いるエリアは `currentArea()`、省略時は portal プラグインのエリア）。戻り値の API は `add(link)`（取り消す関数を返す）・`list()`・`use(id)`・`arrival()` とする。
@@ -312,7 +320,7 @@ context.hooks.filter('object:material', (material, { def }) =>
 
 ## expression-customize プラグイン
 
-`expression-customize` は、アクションメニューの「表情」に「カスタマイズ」と登録済みのプリセットを加える。「カスタマイズ」では、目・眉・口などの強さをスライダーで調節する画面を開き、調節した表情をプリセットとして登録できる。`player` に `createPlayer` の戻り値を渡す。最後の調節は `storageKey`（既定 `expression-custom`）へ、プリセットは末尾に `-presets` を付けた名前へ20件まで保存する。戻り値の API は `open()` とする。調節できる部分は、アバターが持つ表情（`@metaroom/avatar` の `EXPRESSION_PARTS`）から決まる。参加者の画面に反映するには、`localState` の `action.face` に `getLocalExpressionInput().face` を渡す。
+`expression-customize` は、アクションメニューの「表情」に「カスタマイズ」と登録済みのプリセットを加える。「カスタマイズ」では、目・眉・口などの強さをスライダーで調節する画面を開き、調節した表情をプリセットとして登録できる。`player` に `createPlayer` の戻り値を渡す。最後の調節は `storageKey`（既定 `expression-custom`）へ、プリセットは末尾に `-presets` を付けた名前へ20件まで保存する。戻り値の API は `open()` とする。調節できる部分は、アバターが持つ表情（`@metaroom/avatar` の `EXPRESSION_PARTS`）から決まる。調節した表情は `multiplayer` プラグインが参加者へ送る。
 
 ## emote-customize プラグイン
 
@@ -321,7 +329,7 @@ context.hooks.filter('object:material', (material, { def }) =>
 - 画面では、アバターの関節に重ねた点をドラッグするか、関節ごとのスライダーでポーズを作る。背景のドラッグで視点を回せる。
 - ポーズは6コマまで並べられる。1コマの時間と繰り返しの回数から全体の長さが決まり、最長は10秒とする。
 - 歩いている間と座っている間は、脚の動きを反映しない。伏せている間は、全体を反映しない。
-- 再生すると、動きを `params.motion`（文字列）として参加者へ送る。`localState` の `action` に `params` を含め、`isSharedEmote` と `resolveEmote` に `createPlayer` のものを渡す。
+- 再生すると、動きを `params.motion`（文字列）として参加者へ送る。
 
 エモートの定義に `joints(t)` を持たせると、ほかのプラグインのエモートも関節ごとの回転で指定できる。`{ 関節の名前: THREE.Quaternion }` を返す。関節の名前と回転の軸は `src/avatar/joint-pose.js` に記載する。
 

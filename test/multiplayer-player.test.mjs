@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { cleanAction } from '../src/multiplayer/remote-action.js';
+import { connectPlayer, playerOptions } from '../src/plugins/multiplayer/local-player.js';
+import { createHooks } from '../src/plugins.js';
+
+function fakePlayer() {
+  const areas = { room: { group: { visible: true } }, hall: { group: { visible: false } } };
+  return {
+    avatar: {},
+    sitState: { blend: 1, seat: { floor: true } },
+    movement: {
+      state: { crouchBlend: 0.1, deepCrouchBlend: 0.2, proneBlend: 0.3 },
+      jumpTuck: () => 0.4
+    },
+    gait: { state: { walk: 0.5, run: 0.6, sprint: 0.7, cycle: 7 } },
+    emote: { id: 'wave', params: null, t: 0.5, blend: 1 },
+    trackedHands: { left: { targetWeight: 0 }, right: { targetWeight: 0 } },
+    sharedLook: () => ({ yaw: 0.1, pitch: 0.2 }),
+    isSharedEmote: (id) => id === 'wave',
+    resolveEmote: () => null,
+    applyPose() {},
+    areas: { currentId: () => 'room', get: (id) => areas[id] ?? null }
+  };
+}
+
+test('createPlayer の状態から、送る姿勢と動作を作る', () => {
+  const options = playerOptions(fakePlayer());
+  const { pose, action } = options.localState();
+  assert.deepEqual(pose, [1, 0.1, 0.2, 0.3, 0.5, 0.6, 0.7, 7]);
+  assert.equal(action.steps, 2);
+  assert.equal(action.floor, true);
+  assert.deepEqual(action.look, [0.1, 0.2]);
+  // 受け取る側の検証を通り、同じエモートになる
+  assert.equal(cleanAction(action, options).id, 'wave');
+});
+
+test('いるエリアを送り、表示していないエリアの参加者を隠し、座っている椅子を知らせる', () => {
+  const hooks = createHooks();
+  let updated = 0;
+  connectPlayer({ hooks }, fakePlayer(), { update: (dt) => (updated += dt), isSeatOccupied: (seat) => seat === 'taken' });
+  hooks.emit('player:update', 0.5);
+  assert.equal(updated, 0.5);
+  assert.deepEqual(hooks.applyFilters('multiplayer:action', { id: null }), { id: null, area: 'room' });
+  const receive = (area) => hooks.applyFilters('multiplayer:receive-action', {}, { area }).area;
+  assert.equal(receive('hall'), 'hall');
+  assert.equal(receive('unknown'), null);
+  const visible = (area) => hooks.check('multiplayer:remote-visible', { action: { area } });
+  assert.deepEqual([visible('room'), visible('hall'), visible(null)], [true, false, true]);
+  assert.equal(hooks.applyFilters('player:seat-occupied', false, 'taken'), true);
+  assert.equal(hooks.applyFilters('player:seat-occupied', false, 'free'), false);
+});

@@ -11,7 +11,7 @@
 //           clothVariantTargets・clothVariantIndices・hiddenParts）
 //   localState(): 自分の { pose, action }。pose は [着席, しゃがみ, 深いしゃがみ, 伏せ, 歩行, 走行, 全力, 歩行の位相]、
 //                 action は { steps, id, params, t, blend, floor, tuck, blink, blinkClock, expression, look, hands, face }
-//   isSharedEmote(id): 共有してよいエモートか / createController(ref): 参加者のアバターの AvatarController を作る（省略可）
+//   isSharedEmote(id): 共有してよいエモートか / createController(ref): 参加者のアバターの AvatarController を作る
 //   playFootstep(run, side, spatial): 参加者の足音を鳴らす（省略可。フック multiplayer:footstep でも知らせる）
 //   chat: { show({ name, text, kind }), bubble(id, text, head), removeBubble(id) } チャットの表示
 //   ui: { isOpen(), open(), close() } パネルを開いている間の扱い / toolbar: パネルを開くボタンを置く要素
@@ -45,7 +45,6 @@ import { createStarSession, peerJsTransport } from '@metaroom/p2p/session.js';
 import { SharedLocks } from '@metaroom/p2p/shared-locks.js';
 import { StateSync } from '@metaroom/p2p/state-sync.js';
 import * as THREE from 'three';
-import { AvatarController } from '../../avatar/avatar-controller.js';
 import { createAvatarLod } from '../../avatar/avatar-lod.js';
 import {
   cleanAction,
@@ -57,6 +56,7 @@ import {
 import { nextRemoteFootstep, spatialFootstep } from '../../multiplayer/remote-footsteps.js';
 import { decodeState, encodeState, PROTOCOL_VERSION } from '../../multiplayer/state-codec.js';
 import { compactAction, createStateGate } from '../../multiplayer/state-gate.js';
+import { wrapAngle } from '../../util.js';
 import { createChatRelay } from '../chat/chat-relay.js';
 import { cleanText, loadName, MAX_NAME_LENGTH, saveName } from '../chat/chat-text.js';
 import { createAvatarExchange } from './avatar-exchange.js';
@@ -71,14 +71,7 @@ export function createMultiplayer({
   avatar,
   localState,
   isSharedEmote = () => false,
-  createController = (ref) =>
-    new AvatarController({
-      root: ref.root,
-      actor: ref.actor || ref.root,
-      rig: ref.rig,
-      height: ref.height,
-      humanoid: ref.humanoid
-    }),
+  createController,
   playFootstep = () => {},
   chat = {},
   ui = { isOpen: () => false, open() {}, close() {} },
@@ -506,7 +499,6 @@ export function createMultiplayer({
       return;
     }
     if (relay.receive(c, m)) return;
-    if (m.type === 'display') return;
     if (m.type === 'event') {
       receiveEvent(c, m);
       return;
@@ -595,14 +587,11 @@ export function createMultiplayer({
     avatars.update();
     for (const r of remotes.values()) {
       r.mesh.position.lerp(r.target, 1 - Math.exp(-12 * dt));
-      r.mesh.rotation.y +=
-        Math.atan2(Math.sin(r.yaw - r.mesh.rotation.y), Math.cos(r.yaw - r.mesh.rotation.y)) * (1 - Math.exp(-12 * dt));
+      r.mesh.rotation.y += wrapAngle(r.yaw - r.mesh.rotation.y) * (1 - Math.exp(-12 * dt));
       if (r.pose) {
         if (!r.renderPose) r.renderPose = r.pose.slice();
         for (let i = 0; i < 7; i++) r.renderPose[i] = THREE.MathUtils.damp(r.renderPose[i], r.pose[i], 15, dt);
-        const phase = r.pose[7],
-          delta = Math.atan2(Math.sin(phase - r.renderPose[7]), Math.cos(phase - r.renderPose[7]));
-        r.renderPose[7] += delta * (1 - Math.exp(-20 * dt));
+        r.renderPose[7] += wrapAngle(r.pose[7] - r.renderPose[7]) * (1 - Math.exp(-20 * dt));
         const [sit, crouch, deep, prone] = r.renderPose;
         r.mesh.scale.y = 1 - Math.max(sit * 0.45, crouch * 0.25, deep * 0.5, prone * 0.75);
         r.mesh.rotation.x = (prone * Math.PI) / 2;
