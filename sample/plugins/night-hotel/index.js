@@ -2,7 +2,7 @@ import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, en
 import * as THREE from 'three';
 import { createRun, difficultyOf, DIFFICULTIES, doorNumber, planRoom, ROOM_COUNT, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, CHECKPOINTS, isChaseRoom, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, FINALE_CIRCUITS } from './game.js';
 import { createDoor, createHotelRoom, hotelRoomSteps, createPalette, disposeHotel, doorHandleAt } from './hotel.js';
-import { createHotelSound, ambientAnchor, ambientLight } from './sound.js';
+import { createHotelSound, ambientAnchor, ambientLight, threatWarningLight, threatWarningSound } from './sound.js';
 import { createFlashlight } from './flashlight.js';
 import { loadCheckpoints, saveCheckpoint } from './save.js';
 import { createResult, loadResults, storeResult, resultReady } from './results.js';
@@ -709,7 +709,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             if(source)playAt('chaser-rise',source,.85);else sound.play('chaser-rise',.85);
           }
           if (s.phase === 'waiting') sound.play('presence', 0.55);
-          if (s.phase === 'warning') sound.play('warning', 0.6);
+          if (s.phase === 'warning') playAt(threatWarningSound(frontier.plan.threat),frontier.entrance,.72);
           if (s.phase === 'rebound') sound.play('presence', 0.4);
           if (s.phase === 'failed') {
             pending=null;travel=null;bedAssist=null;deskAssist=null;hideMotion=null;
@@ -1305,7 +1305,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
               if (d < 12 && (!nearestRattle || d < nearestRattle.distance)) nearestRattle = { at, distance: d, vibration, kind: fixture.kind };
             }
           }
-          const flicker = hasRoomBit(s.broken,n) ? 0 : isChasePhase(s.phase)&&isChaseRoom(n)? .72+.20*Math.sin(clock*6+n): threatened && s.phase === 'warning' ? 0.58 + 0.30 * Math.sin(clock * 5) :
+          const flicker = hasRoomBit(s.broken,n) ? 0 : isChasePhase(s.phase)&&isChaseRoom(n)? .72+.20*Math.sin(clock*6+n): threatened && s.phase === 'warning' ? threatWarningLight(rooms[s.room-1]?.plan.threat,clock,reducedMotion.matches) :
             threatened && s.phase === 'passing' ? 0.07 : threatened && s.phase === 'rebound' ? 0.25 : roomUnpowered(s,candidate.plan,n) ? 0.16 : 1;
           if(candidate.powerPanel){
             const dark=roomUnpowered(s,candidate.plan,n);
