@@ -89,6 +89,8 @@
   "hotel.result.encounters": "Encounters survived",
   "hotel.result.picks": "Lockpicks used",
   "hotel.result.party": "Peak players",
+  "hotel.result.ai": "AI companion",
+  "hotel.result.aiJoined": "Joined",
   "hotel.result.best": "Best score",
   "hotel.result.unsaved": "Could not save the result.",
   "hotel.result.history": "Run history",

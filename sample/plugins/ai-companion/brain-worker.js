@@ -1,8 +1,6 @@
 // 会話モデルを Transformers.js で動かす Worker。モデルはブラウザーが Hugging Face から取得し、Cache API に保存する
 import { pipeline } from '@huggingface/transformers';
-
-const MODEL = 'LiquidAI/LFM2.5-1.2B-JP-202606-ONNX';
-const REVISION = '01b5a0a33d22253d5ee52b367d2375eeb113b7cd';
+import { MODEL, REVISION } from './model.js';
 
 async function load() {
   const adapter = await navigator.gpu.requestAdapter();

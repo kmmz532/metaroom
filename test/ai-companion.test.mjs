@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearLine, findPath, freeSpotNear, isFree } from '../sample/plugins/ai-companion/path.js';
+import { deleteModel, MODEL } from '../sample/plugins/ai-companion/model.js';
 import { cleanReply, readOrder } from '../sample/plugins/ai-companion/orders.js';
 import en from '../sample/plugins/ai-companion/lang/en_us.json' with { type: 'json' };
 import ja from '../sample/plugins/ai-companion/lang/ja_jp.json' with { type: 'json' };
@@ -36,6 +37,15 @@ test('replies are limited to two short sentences without markup', () => {
   assert.ok(cleanReply('あ'.repeat(500)).length <= 90);
   assert.equal(cleanReply('<think>途中'), '');
 });
+test('deleting the model removes only its own files from the shared cache', async () => {
+  const files = [`https://huggingface.co/${MODEL}/resolve/x/onnx/model.onnx`, 'https://huggingface.co/other/model/config.json'].map((url) => ({ url }));
+  const cache = { keys: async () => [...files], delete: async (file) => files.splice(files.indexOf(file), 1).length > 0 };
+  const storage = { has: async () => true, open: async () => cache };
+  assert.equal(await deleteModel(storage), 1);
+  assert.deepEqual(files.map(({ url }) => url), ['https://huggingface.co/other/model/config.json']);
+  assert.equal(await deleteModel({ has: async () => false }), 0);
+});
+
 test('both languages define the same texts', () => {
   assert.deepEqual(Object.keys(ja), Object.keys(en));
 });

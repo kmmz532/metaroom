@@ -66,6 +66,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let positions = [];
       let lastAttempt = -1;
       let hideMotion = null;
+      let aidedRun = ''; // the attempt the AI companion took part in
       const othersClosets = new Map(); // closet -> seconds until its doors close behind another member
       let pending = null;
       let travel = null;
@@ -751,8 +752,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
         if (!lastKey && s.key && s.keyMethod!=='pick') playAt('key', frontier.keyTarget, 0.8);
         lastKey = s.key;
+        const attemptKey = `${s.seed}:${s.attempt}`;
+        if (companion && s.party.some(([id]) => id === companion.id)) aidedRun = attemptKey;
         if (terminal(s.phase) && !completedResult) {
-          completedResult=createResult(s,crypto.randomUUID?.() ?? String(Date.now())+'-'+seed());
+          completedResult=createResult(s,crypto.randomUUID?.() ?? String(Date.now())+'-'+seed(),Date.now(),{ai:aidedRun===attemptKey});
           if(completedResult){
             try {resultSaved=storeResult(window.localStorage,completedResult);} catch {resultSaved=false;}
             resultButton.hidden=!resultReady(s.phase,attackClock,reducedMotion.matches);

@@ -322,6 +322,12 @@ test('results persist and compare only equal start and mode',async()=>{
  assert.equal(a.score,5000+750+600+1377);
  assert.equal(storeResult(storage,a),true);storeResult(storage,a);storeResult(storage,b);storeResult(storage,c);
  assert.equal(loadResults(storage).length,3);assert.equal(bestResult(loadResults(storage),a).id,'a');assert.equal(formatDuration(123456),'02:03.4');
+ const coop={...s,stats:[...s.stats.slice(0,5),2]};
+ const ai=createResult(coop,'d',4,{ai:true});
+ assert.equal(storeResult(storage,ai),true);
+ assert.equal(bestResult([c],ai),null);
+ assert.equal(bestResult([ai],c),null);
+ assert.equal(bestResult(loadResults(storage),ai).id,'d');
 });
 
 test('personal inventory stores items in acquisition order with shared keys excluded',()=>{

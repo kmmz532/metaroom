@@ -1,0 +1,13 @@
+// 会話に使うモデル
+export const MODEL = 'LiquidAI/LFM2.5-1.2B-JP-202606-ONNX';
+export const REVISION = '01b5a0a33d22253d5ee52b367d2375eeb113b7cd';
+const CACHE = 'transformers-cache'; // Transformers.js が使う既定の保存先
+
+// ブラウザーに保存したモデルを消す。消したファイルの数を返す
+export async function deleteModel(storage = globalThis.caches) {
+  if (!(await storage?.has(CACHE))) return 0;
+  const cache = await storage.open(CACHE);
+  const files = (await cache.keys()).filter(({ url }) => url.includes(`/${MODEL}/`));
+  await Promise.all(files.map((file) => cache.delete(file)));
+  return files.length;
+}

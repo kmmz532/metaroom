@@ -10,6 +10,7 @@ import { createAvatarSession } from 'metaroom/avatar/avatar-session.js';
 import { loadPref, savePref } from 'metaroom/prefs.js';
 import { createBody } from './body.js';
 import { createBrain } from './brain.js';
+import { deleteModel } from './model.js';
 import { cleanReply, readOrder } from './orders.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
@@ -169,6 +170,17 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         } else if (body) brain.start();
       }
 
+      async function removeModel() {
+        setTalk(false);
+        try {
+          const count = await deleteModel();
+          showToast(t(count ? 'aiCompanion.model.deleted' : 'aiCompanion.model.none'));
+        } catch (error) {
+          console.error('AI companion model could not be deleted', error);
+          showToast(t('aiCompanion.model.deleteFailed'));
+        }
+      }
+
       context.settings.addSection({
         id: 'experimental',
         order: 90,
@@ -198,7 +210,14 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
             value: () => face,
             set: (value) => savePref(pref('face'), (face = value))
           },
-          { type: 'toggle', label: t('aiCompanion.settings.talk'), note: t('aiCompanion.settings.talkNote'), value: () => talk, set: setTalk }
+          { type: 'toggle', label: t('aiCompanion.settings.talk'), note: t('aiCompanion.settings.talkNote'), value: () => talk, set: setTalk },
+          {
+            type: 'button',
+            label: t('aiCompanion.settings.delete'),
+            note: t('aiCompanion.settings.deleteNote'),
+            button: t('aiCompanion.settings.deleteButton'),
+            run: removeModel
+          }
         ]
       });
 

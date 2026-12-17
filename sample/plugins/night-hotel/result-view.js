@@ -27,7 +27,8 @@ export function resultView(r,rows,t,saved,actions=null){
   list.append(el('dt',t('hotel.difficulty')),el('dd',t('hotel.difficulty.'+difficultyOf(r))));
   if(r.start!==1)details.unshift(['start',doorNumber(r.start)]);
   for(const [key,value] of [['keys',r.stats[1]],['sideKeys',r.stats[2]],['encounters',r.stats[3]],['picks',r.stats[4]]])if(value>0)details.push([key,value]);
-  if(r.stats[5]>1)details.push(['party',r.stats[5]]);
+  if(r.ai)details.push(['ai',t('hotel.result.aiJoined')]);
+  else if(r.stats[5]>1)details.push(['party',r.stats[5]]);
   const best=bestResult(rows,r);
   if(best)details.push(['best',best.score.toLocaleString()]);
   for(const [key,value] of details)list.append(el('dt',t('hotel.result.'+key)),el('dd',String(value)));
