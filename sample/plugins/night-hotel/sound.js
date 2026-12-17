@@ -13,7 +13,7 @@ const SWELL_SECONDS = 22;
 // Target level of every loop for the current situation. Loops that are not listed fade out.
 export function loopLevels({ phase, room, hidden = false, threat = null, swell = false }) {
   if (phase === 'failed' || phase === 'complete') return {};
-  if (room === 1 && phase === 'safe') return { 'reception-groove': { gain: 0.34 } };
+  if (room === 1 && phase === 'safe') return { 'reception-groove': { gain: 0.5 } };
   if (phase === 'chase-intro') return { 'heart-fast': { gain: 0.6 } };
   if (phase === 'chase') {
     const music = room > CHASE_START ? 'narrow-passage' : 'chase';
