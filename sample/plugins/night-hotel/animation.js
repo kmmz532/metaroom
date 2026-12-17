@@ -63,7 +63,7 @@ export function createHotelAnimation(context) {
       faceParts=available;
       const weights = {};
       if (available.has('eyeWide')) weights.eyeWide = 0.65 + 0.35 * intensity;
-      Object.assign(weights,scaredBrows({worry:.65,lift:.72+.28*intensity,has:id=>available.has(id)}));
+      Object.assign(weights,scaredBrows({lift:.85+.15*intensity,has:id=>available.has(id)}));
       Object.assign(weights, scaredMouth({ open: 0.42 + 0.48 * intensity, tremble: 0, has: (id) => available.has(id) }));
       const surprised = availableExpressions().some(({ id }) => id === 'surprised');
       // Use the whole expression when it is the only way to open the eyes.
@@ -88,7 +88,7 @@ export function createHotelAnimation(context) {
     const weights={};
     const add=(id,value)=>{if(faceParts.has(id))weights[id]=Math.min(1,Math.max(0,value));};
     add('eyeWide',tense+.20*shock);
-    Object.assign(weights,scaredBrows({worry:.82-.30*shock,lift:.65+.25*strength+.10*shock,has:id=>faceParts.has(id)}));
+    Object.assign(weights,scaredBrows({lift:.8+.2*strength,has:id=>faceParts.has(id)}));
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
     Object.assign(weights,scaredMouth({open:.25+.25*strength+.45*shock,time:fearTime,tremble:still?0:strength,has:id=>faceParts.has(id)}));
     setCustomExpression(weights);
