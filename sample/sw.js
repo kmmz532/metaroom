@@ -9,6 +9,15 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  try{
   await cache.addAll([...CORE].map(url=>new Request(url,{cache:'reload'})));
+  // A CDN may serve an older HTML file or an error page with status 200.
+  // Reject a mixed generation before it replaces the last working worker.
+  for(const [path,expected] of INTEGRITY){
+   const response=await cache.match(new URL(path,SCOPE).href);
+   if(!response)throw Error('Missing sample asset: '+path);
+   const hash=await crypto.subtle.digest('SHA-256',await response.arrayBuffer());
+   const actual=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+   if(actual!==expected)throw Error('Sample asset integrity mismatch: '+path);
+  }
  }catch(error){await caches.delete(CACHE);throw error;}
  // Optional core UI font assets; game assets are bundled.
  await Promise.allSettled(['css/all.min.css','webfonts/fa-solid-900.woff2','webfonts/fa-regular-400.woff2','webfonts/fa-brands-400.woff2'].map(path=>
