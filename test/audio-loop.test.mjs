@@ -32,7 +32,9 @@ test('a loop starts after unlocking, follows level and volume, and stops once', 
     await settle();
     assert.equal(sources.length, 0);
     listeners.pointerdown();
-    loop.set({ gain: 0.5 });
+    // Unlock starts queued loops even before the caller updates them.
+    await settle();
+    assert.equal(sources.length, 1);
     loop.set({ gain: 0.5 });
     await settle();
     assert.equal(sources.length, 1);
@@ -84,4 +86,18 @@ test('every hotel sound that is played has a recording', () => {
     if (/^(desk|[A-Z])$/.test(name)) continue;
     assert.ok(files.has(name), name);
   }
+});
+
+test('media session configuration is safe on unsupported browsers and can be restored', async () => {
+  const { configureAudioSession } = await import('../src/audio.js');
+  const nav = { audioSession: { type: 'auto' } };
+  configureAudioSession(nav);
+  assert.equal(nav.audioSession.type, 'playback');
+  nav.audioSession.type = 'ambient';
+  configureAudioSession(nav);
+  assert.equal(nav.audioSession.type, 'playback');
+  configureAudioSession(nav, 'ambient');
+  assert.equal(nav.audioSession.type, 'ambient');
+  assert.doesNotThrow(() => configureAudioSession({}));
+  assert.doesNotThrow(() => configureAudioSession({ audioSession: Object.freeze({ type: 'auto' }) }));
 });

@@ -34,3 +34,28 @@ export function resolvedApproach(from,to,resolve){
  }
  return true;
 }
+
+// Keep automatic alignment on its initial line; never steer around a collider.
+export function directAssist(assist, at, target, now) {
+  if (!assist.line) {
+    assist.line = { x: at.x, z: at.z, best: 0, advanced: now };
+  }
+  const line = assist.line;
+  const dx = target.x - line.x, dz = target.z - line.z;
+  const length = Math.hypot(dx, dz);
+  if (length < 1e-6) return true;
+  const x = at.x - line.x, z = at.z - line.z;
+  const along = (x * dx + z * dz) / length;
+  const sideways = Math.abs(x * dz - z * dx) / length;
+  if (sideways > 0.08 || along < -0.08 || along > length + 0.08) return false;
+  if (along >= line.best + 0.025) {
+    line.best = along;
+    line.advanced = now;
+  }
+  return now - line.advanced <= 500;
+}
+
+// Only align actors already close to the interaction point.
+export function shortApproach(from, to, maxDistance = 0.85) {
+  return Math.hypot(to.x - from.x, to.z - from.z) <= maxDistance;
+}

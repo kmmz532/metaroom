@@ -8,7 +8,15 @@
 //   addEffect(name, { url, gain }): 効果音を後から加える（同じ名前があれば何もしない）
 import { loadPref, savePref } from './prefs.js';
 
-export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume' } = {}) {
+// Safari treats Web Audio as ambient unless the page declares media playback.
+export function configureAudioSession(navigatorObject = globalThis.navigator, type = 'playback') {
+  try {
+    const session = navigatorObject?.audioSession;
+    if (session && session.type !== type) session.type = type;
+  } catch { /* Unsupported or restricted browser: retain normal Web Audio. */ }
+}
+
+export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume', audioSessionType = 'playback' } = {}) {
   const urls = new Map([
     ...Object.entries(effects).map(([name, e]) => [name, e.url]),
     ...footsteps.map((url, i) => [`footstep-${i}`, url])
@@ -29,6 +37,7 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
 
   function getContext() {
     if (!context) {
+      configureAudioSession(globalThis.navigator, audioSessionType);
       context = new AudioContext();
       for (const [name, recording] of recordings) buffers.set(name, decode(recording));
     }
@@ -36,11 +45,21 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
   }
   // タッチでは指を離すまで再生が許可されない。着信などで止まった後も戻せるよう、操作のたびに確かめる
   const unlock = () => {
+    configureAudioSession(globalThis.navigator, audioSessionType);
     const ctx = getContext();
     if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+    for (const loop of loops) loop.begin();
   };
   for (const event of ['pointerdown', 'pointerup', 'touchend', 'keydown'])
     window.addEventListener(event, unlock, { capture: true, passive: true });
+
+  // An interruption may end without another tap. Do not create a new context on return.
+  const recover = () => {
+    if (!context || globalThis.document?.visibilityState === 'hidden') return;
+    unlock();
+  };
+  globalThis.document?.addEventListener('visibilitychange', recover);
+  window.addEventListener('pageshow', recover);
 
   function play(name, { gain, delay = 0, pan = 0, rate = 1 }) {
     if (!context || volume <= 0) return;
@@ -102,6 +121,7 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
         begin();
         if (changed) apply(0.12);
       },
+      begin,
       refresh: () => apply(0.03),
       stop(time = 0.3) {
         if (stopped) return;

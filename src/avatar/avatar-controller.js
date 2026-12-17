@@ -122,7 +122,8 @@ export class AvatarController {
     this.expression.update(dt, input);
     this.humanoid?.update();
     if(!this.local){
-      const strength=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches?0:(action.hotelGaze??action.hotelFear??0);
+      const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const strength=(action.hotelGaze??action.hotelFear??0)*(reduced?.35:1);
       this.gazeTime=strength>0?(gazeSampleTime(action.hotelGazeTime,actionAge)??this.gazeTime+Math.max(0,Math.min(dt,.1))):0;
       if(this.sharedGaze){
         const {yaw,pitch}=anxiousGaze(this.gazeTime,strength);
