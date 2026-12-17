@@ -54,4 +54,5 @@ self.addEventListener('fetch',event=>{
 });
 self.addEventListener('message',event=>{
  if(event.data?.type==='activate-update')event.waitUntil(self.skipWaiting());
+ if(event.data?.type==='get-build')event.ports?.[0]?.postMessage({build:BUILD});
 });

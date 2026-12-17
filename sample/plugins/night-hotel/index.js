@@ -50,7 +50,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const mp = context.plugin('multiplayer');
       const sound = createHotelSound(context.plugin('audio'));
       prefetchHotelArt();
-      const gate = createDoor(roomGroup, createPalette(), { ...entrance, label: 'HOTEL' });
+      const roomPalette = createPalette();
+      const gate = createDoor(roomGroup, roomPalette, { ...entrance, label: 'HOTEL' });
       const actor = player.group;
       const animation = createHotelAnimation(context);
       const self = () => mp.selfId() ?? 'local';
@@ -63,7 +64,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let lastSerial = -1;
       let rooms = [];
       let builtSeed = null;
-      let roomPalette = null;
       let positions = [];
       let lastAttempt = -1;
       let hideMotion = null;
@@ -343,7 +343,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (builtSeed === value && rooms.length) return;
         cancelRoom();
         disposeHotel(rooms.filter(Boolean).map((room) => room.group), roomPalette);
-        roomPalette ??= createPalette();
         positions = roomPositions(value);
         rooms = new Array(ROOM_COUNT);
         builtSeed = value;
@@ -383,7 +382,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
       }
       function warmUp() {
-        roomPalette ??= createPalette();
         const sample = createHotelRoom(scene, roomPalette, 2, planRoom(1, 2), roomPositions(1)[1]);
         optimizeRoom(sample);
         // Loaded models also use double-sided materials, with and without a texture.
@@ -1705,9 +1703,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         receptionTerminal.dispose();
         hud.remove();
         cancelRoom();
-        disposeHotel([gate.frame, ...rooms.filter(Boolean).map((room) => room.group)]);
+        disposeHotel([gate.frame, ...rooms.filter(Boolean).map((room) => room.group)],roomPalette);
         endWarmUp();
-        for (const material of [...warmMaterials, ...Object.values(roomPalette ?? {})]) { material.map?.dispose(); material.dispose(); }
+        const resources=new Set([...warmMaterials,...Object.values(roomPalette)]);
+        for(const material of [...resources])if(material.map)resources.add(material.map);
+        for(const resource of resources)resource.dispose();
         flashlight.removeFromParent();
         flashlight.target.removeFromParent();
         flashlight.dispose();

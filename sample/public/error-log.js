@@ -3,7 +3,22 @@
   'use strict';
   const LIMIT = 50, MAX_TEXT = 12000;
   const entries = [];
-  let count = 0, dropped = 0, ui = null;
+  let count = 0, dropped = 0, ui = null, workerBuild = 'unknown';
+  function requestBuild(){
+    const controller=navigator.serviceWorker?.controller;
+    workerBuild=controller?'unknown':'not controlled';
+    if(!controller||typeof MessageChannel==='undefined')return;
+    const channel=new MessageChannel();
+    const timer=setTimeout(()=>channel.port1.close(),1500);
+    channel.port1.onmessage=event=>{
+      clearTimeout(timer);channel.port1.close();
+      if(navigator.serviceWorker.controller===controller&&typeof event.data?.build==='string')workerBuild=event.data.build.slice(0,64);
+      if(ui&&!ui.panel.hidden)ui.log.value=reportText();
+    };
+    try{controller.postMessage({type:'get-build'},[channel.port2]);}catch{clearTimeout(timer);channel.port1.close();}
+  }
+  navigator.serviceWorker?.addEventListener('controllerchange',requestBuild);
+  requestBuild();
   const original = console.error;
   function describe(value) {
     try {
@@ -41,6 +56,8 @@
       'metaroom sample error log',
       'URL: ' + page,
       'Browser: ' + navigator.userAgent,
+      'Application: ' + (document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? 'unknown'),
+      'PWA build: ' + workerBuild,
       'Errors: ' + count + (dropped ? ' (older entries omitted: ' + dropped + ')' : ''),
       ...entries.map(e => '[' + e.time + '] ' + e.kind + (e.repeat > 1 ? ' (×' + e.repeat + ')' : '') + '\n' + e.message)
     ].join('\n\n');
