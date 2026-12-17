@@ -1042,7 +1042,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             const open = sideOpen(s, number, door.index);
             const locked = door.index === room.plan.sideLocked && !sideUnlocked(s, number) && !sideKeyTaken(s, number);
             actions.push(action(door.target, open ? 'closeDoor' : locked && lockpickCount(s,self()) ? 'pickLock' : locked ? 'check' : door.index===room.plan.sideLocked&&!sideUnlocked(s,number)?'unlock':'open',
-              t('hotel.sideDoor'), () => {
+              `${t('hotel.sideDoor')} ${String.fromCharCode(65+door.index)}`, () => {
                 if (open) act('side-close', door.index);
                 else if (locked && lockpickCount(s,self())) act('side-pick', door.index);
                 else if (locked) context.showToast(t('hotel.sideLocked'));
@@ -1442,7 +1442,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             const locked = room.plan.keySide === room.plan.sideLocked && !sideUnlocked(s, number);
             const findingSideKey = locked && !sideKeyTaken(s, number);
             const slot = findingSideKey ? room.plan.sideKeyRoom : room.plan.keySide;
-            text = searchClock >= hintDelay*2 ? t(findingSideKey ? 'hotel.hint.sideKeyExact' : 'hotel.hint.sideExact', { side: t(slot % 2 ? 'hotel.hint.left' : 'hotel.hint.right'), row: Math.floor(slot / 2) + 1 }) : t(findingSideKey ? 'hotel.hint.sideKey' : 'hotel.hint.side');
+            text = searchClock >= hintDelay*2 ? t(findingSideKey ? 'hotel.hint.sideKeyExact' : 'hotel.hint.sideExact', { side: t(slot % 2 ? 'hotel.hint.left' : 'hotel.hint.right'), row: Math.floor(slot / 2) + 1, letter:String.fromCharCode(65+slot) }) : t(findingSideKey ? 'hotel.hint.sideKey' : 'hotel.hint.side');
           } else text = t(`hotel.hint.${room.keyHintPlace || room.plan.keyPlace}`);
         }
         const urgent=needsCrouch||((message==='chaseRun'||message==='next')&&Boolean(room.decoy))||
