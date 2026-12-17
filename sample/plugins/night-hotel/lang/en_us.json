@@ -134,5 +134,6 @@
   "hotel.difficulty.shortHelp": "Hard: shorter warnings; wrong doors damage lights.",
   "hotel.eliminated": "Eliminated. Spectating survivors.",
   "hotel.revived": "Revived at the checkpoint.",
-  "hotel.spectating": "Spectating — revive at the next checkpoint"
+  "hotel.spectating": "Spectating — revive at the next checkpoint",
+  "hotel.terminal.hostOnly": "Only the host can resume."
 }
