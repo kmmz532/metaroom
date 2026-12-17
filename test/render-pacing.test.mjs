@@ -12,6 +12,7 @@ const count = (hz, rate) => {
 test('frame skipping keeps a steady cadence on common displays', () => {
   assert.equal(count(60, 60), 60);
   assert.equal(count(90, 60), 90);
+  assert.equal(count(100, 60), 100);
   assert.equal(count(120, 60), 60);
   assert.equal(count(60, 30), 30);
   assert.equal(count(120, 30), 40);

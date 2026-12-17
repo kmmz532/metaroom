@@ -31,9 +31,9 @@ export function createRenderPacer() {
       if (still > REST_AFTER) return RATES.resting;
       return paused || still > IDLE_AFTER ? RATES.idle : RATES.active;
     },
-    // このフレームを処理するか。画面の更新の間隔と割り切れなくても、極端に遅くならないよう早めに通す
+    // このフレームを処理するか。100 Hz の画面で 50 fps に落ちるなど、割り切れない画面で遅くならないよう早めに通す
     due(time, rate) {
-      if (time - lastRun < (1000 / rate) * 0.65) return false;
+      if (time - lastRun < (1000 / rate) * 0.55) return false;
       lastRun = time;
       return true;
     }
