@@ -132,6 +132,10 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
   }
   enter(start);
   const memberOf = (id) => state.party.find(([member]) => member === id);
+  function setDifficulty(value) {
+    if(state.room!==1||state.phase!=='safe'||!validDifficulty(value)||difficultyOf(state)===value)return false;
+    state.difficulty=value;return true;
+  }
   function join(id) {
     if (memberOf(id)) return true;
     if (state.party.length >= MAX_PLAYERS || !(['safe','waiting'].includes(state.phase) || state.phase==='chase-intro' && state.time===2.5)) return false;
@@ -267,8 +271,11 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
       state.stats[1]++;
       return true;
     }
-    if(kind==='wrong-door'&&state.phase==='safe'&&difficultyOf(state)==='hard'){
+    if(kind==='wrong-door'&&difficultyOf(state)==='hard'){
       if(hasRoomBit(state.broken,room))return false;
+      const layout=roomPositions(state.seed)[room-1];
+      const count=layout.junction?2:layout.decoyX!==null?1:0;
+      if(!Number.isInteger(index)||index<0||index>=count)return false;
       state.broken=setRoomBit(state.broken,room);
       return true;
     }
@@ -383,7 +390,7 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
     }
   }
   const snapshot = () => ({ ...state, time: Math.round(state.time * 100) / 100, stats: [...state.stats], ...(state.failure?{failure:[...state.failure]}:{}), party: state.party.map((m) => [...m]) });
-  return { state, join, remove, rename, act, setBedHidden, updateClosetPressure, tick, canAdvance, snapshot };
+  return { state, setDifficulty, join, remove, rename, act, setBedHidden, updateClosetPressure, tick, canAdvance, snapshot };
 }
 
 export const validFailure=(f,min,max)=>Array.isArray(f)&&f.length===2&&Number.isInteger(f[0])&&f[0]>=min&&f[0]<=max&&['rush','echo','hush','chase','timeout'].includes(f[1]);
