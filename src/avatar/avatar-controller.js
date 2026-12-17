@@ -59,12 +59,8 @@ export class AvatarController {
     this.floorLift = 0;
     this.springs = local ? null : createSharedSprings(root);
     this.springPosition = null;
-    this.expression = local
-      ? null
-      : createExpressionController(
-          this.sharedExpressions?.targets || collectMorphTargets(root),
-          this.sharedExpressions
-        );
+    this.expressionTargets = local ? null : this.sharedExpressions?.targets || collectMorphTargets(root);
+    this.expression = local ? null : createExpressionController(this.expressionTargets, this.sharedExpressions);
   }
 
   getPoseContext(action, pose, actionAge) {
