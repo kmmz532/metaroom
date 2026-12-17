@@ -24,6 +24,7 @@ test('input or camera motion restores the full rate', () => {
   pacer.watch(matrix, 0);
   assert.equal(pacer.rate(1000), RATES.active);
   assert.equal(pacer.rate(1000, { paused: true }), RATES.idle);
+  assert.equal(pacer.rate(100, { paused: true }), RATES.active);
   assert.equal(pacer.rate(5000), RATES.idle);
   assert.equal(pacer.rate(70000), RATES.resting);
   matrix[12] = 0.5;

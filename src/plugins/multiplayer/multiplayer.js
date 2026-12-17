@@ -483,6 +483,8 @@ export function createMultiplayer({
   // 出来事（効果音など）。ホストは送り主を付けてほかの参加者に中継する。1つの接続から送れるのは1秒に30件まで
   const EVENT_LIMIT = 30;
   const eventCounts = new WeakMap();
+  // ほかの参加者の動きが飛び飛びに見えない頻度で描画する
+  hooks.filter('render:rate', (rate) => (remotes.size ? Math.max(rate, 30) : rate));
   hooks.on('multiplayer:send', (name, data = null) => {
     if (!isConnected() || typeof name !== 'string') return;
     const msg = { type: 'event', name, data };

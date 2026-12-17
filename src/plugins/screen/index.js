@@ -95,6 +95,12 @@ export function safeUrl(value) {
 export function createScreens({ camera, container = document.body, hooks }) {
   const screens = new Map(); // 物の id → { id, mesh, size, original, video, element, url }
 
+  // 映像が流れている間は、操作がなくても滑らかに見える頻度で描画する
+  hooks?.filter('render:rate', (rate) => {
+    for (const { video } of screens.values()) if (video && !video.element.paused) return Math.max(rate, 30);
+    return rate;
+  });
+
   function add(id, { mesh, size }) {
     const screen = { id, mesh, size, original: mesh.material, video: null, element: null, url: null };
     screens.set(id, screen);
