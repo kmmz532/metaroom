@@ -5,7 +5,7 @@ import { createDoor, orientTextTexture, doorHandleAt } from '../sample/plugins/n
 
 test('door text counteracts a mirrored room without changing the hinge', () => {
   const old = globalThis.document;
-  globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {}, strokeRect() {}, fillText() {} }) }) };
+  globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {}, strokeRect() {}, fillText() {}, beginPath() {}, ellipse() {}, fill() {}, save() {}, restore() {}, translate() {}, scale() {}, moveTo() {}, quadraticCurveTo() {}, lineTo() {}, closePath() {} }) }) };
   const material = new THREE.MeshBasicMaterial();
   const palette = { trim: material, gold: material, wood: material };
   try {
