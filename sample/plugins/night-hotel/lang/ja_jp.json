@@ -50,7 +50,7 @@
   "hotel.checkpoint": "中間地点に到達。次に失敗してもここから再挑戦できる。",
   "hotel.layout.maze": "迷路",
   "hotel.presence": "何かの気配がする…",
-  "hotel.terminal": "セーブ端末",
+  "hotel.terminal": "受付管理端末",
   "hotel.saveHelp": "到達済みの中間地点から探索を再開できる。協力プレイではホストが選択する。",
   "hotel.saveLocked": "未到達",
   "hotel.resume": "ここから再開",
@@ -122,5 +122,12 @@
   "hotel.result.cause.echo": "戻ってくる怪異",
   "hotel.result.cause.hush": "物音に反応する怪異",
   "hotel.result.cause.chase": "追跡する怪異",
-  "hotel.result.cause.timeout": "追跡の制限時間超過"
+  "hotel.result.cause.timeout": "追跡の制限時間超過",
+  "hotel.difficulty": "探索モード",
+  "hotel.difficulty.classic": "通常",
+  "hotel.difficulty.hard": "高難度",
+  "hotel.difficulty.help": "001号室でのみ変更可能。高難度では警告時間が短く、誤った扉で照明が故障する。",
+  "hotel.terminal.system": "NIGHT HOTEL / FRONT DESK",
+  "hotel.terminal.checkpoints": "中間地点",
+  "hotel.wrongDoorHard": "違う扉だ。照明が故障した。"
 }
