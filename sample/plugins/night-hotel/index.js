@@ -13,7 +13,7 @@ import { lighterModel, lockpickModel, keyModel, disposeItem, lockFrame, placeHan
 import { createHotelLights } from './render.js';
 import { updateCutaway } from './cutaway.js';
 import { closetPeekPose } from './closet-view.js';
-import { lowPassOverlap } from './chase-layout.js';
+import { lowPassOverlap, chaseVisualRoute } from './chase-layout.js';
 import { assistProgress, chaseCrouchHint } from './interaction-assist.js';
 import { keyLabel } from '../../../src/input/key-bindings.js';
 import { createHotelAnimation, ease } from './animation.js';
@@ -1106,13 +1106,19 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             target.creature.userData.setKind(kind);
             target.creature.position.set(Math.sin(clock * 13) * 0.12, 1.5 + Math.sin(clock * 9) * 0.12, z - target.centre.z);
             target.creature.rotation.y = s.pass ? 0 : Math.PI;
-            if(chasing){target.creature.userData.animateChase(clock);if(intro){target.creature.position.y=-.65+2.15*ease(1-s.time/2.5);}}
+            if(chasing){
+               const route=chaseVisualRoute(positions[target.number-1],target.number,z);
+               target.creature.position.x=route.x*target.plan.mirror;
+               target.creature.position.y=intro?-1.9*(1-ease(1-s.time/2.5)):0;
+               target.creature.rotation.y=Math.PI-route.yaw*target.plan.mirror;
+               target.creature.userData.animateChase(clock,{crouch:route.crouch,intro:intro?ease(1-s.time/2.5):1});
+             }
             if (attacked) {
               const approach = 2.7 - 2.4 * ease(attackClock / 0.85);
               const yaw = actor.rotation.y;
               target.creature.position.set((actor.position.x - target.centre.x + Math.sin(yaw) * approach) * target.plan.mirror,
-                Math.max(0.55, (player.avatar.height || 1.6) * 0.85), actor.position.z - target.centre.z + Math.cos(yaw) * approach);
-              target.creature.rotation.y = yaw + Math.PI;
+                chasing?0:Math.max(0.55, (player.avatar.height || 1.6) * 0.85), actor.position.z - target.centre.z + Math.cos(yaw) * approach);
+              target.creature.rotation.y = (yaw + Math.PI)*target.plan.mirror;
             }
           }
         }

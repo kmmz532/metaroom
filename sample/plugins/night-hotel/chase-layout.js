@@ -17,3 +17,16 @@ export function chaseLowPass(number){return number===31?{z:-.35,clearance:1.15,d
 export function lowPassOverlap(box,at,radius=.25){
  return at.x+radius>box.minX+1e-5&&at.x-radius<box.maxX-1e-5&&at.z+radius>box.minZ+1e-5&&at.z-radius<box.maxZ-1e-5;
 }
+
+// Visual route follows open lanes and real thresholds. Catch timing remains longitudinal.
+export function chaseVisualRoute(room,number,worldZ){
+ const z=worldZ-room.centre,mirror=room.mirror??1;
+ const points=[{z:room.depth/2,x:room.entryX??0},...chaseLayout(number).flatMap(o=>{
+  const x=chaseLanes(o)[0]*mirror,margin=o.d/2+.35;
+  return [{z:o.z+margin,x},{z:o.z-margin,x}];
+ }),{z:-room.depth/2,x:room.exitX??0}].sort((a,b)=>b.z-a.z);
+ let x=points[0].x,yaw=0;
+ for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(z<=a.z&&z>=b.z){const u=(a.z-z)/(a.z-b.z),f=u*u*(3-2*u);x=a.x+(b.x-a.x)*f;yaw=Math.atan2((b.x-a.x)*6*u*(1-u),a.z-b.z);break;}if(z<b.z)x=b.x;}
+ const low=chaseLowPass(number),crouch=low?Math.max(0,Math.min(1,1-(Math.abs(z-low.z)-.36)/.9)):0;
+ return {x,yaw,crouch};
+}

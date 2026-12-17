@@ -4,6 +4,7 @@ import { batchRoom } from './render.js';
 import { architecturalBox, buildWall, buildDoorLintel, boundaryWallZ, WALL_THICKNESS, floorSurface, planRugs, buildRug } from './walls.js';
 import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
 import { CLOSET_LOUVERS } from './closet-view.js';
+import { createChaseCreature } from './chase-creature.js';
 import { chaseLayout,chaseLanes,chaseLowPass } from './chase-layout.js';
 import { lockpickModel, lighterModel } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
@@ -527,8 +528,8 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
       }
     }
     const exitMarker=new THREE.Group();group.add(exitMarker);
-    for(const side of [-1,1])box(exitMarker,guidance,side*.79,1.45,-DEPTH/2+.18,.065,1.3,.045);
-    box(exitMarker,guidance,0,2.44,-DEPTH/2+.18,1.62,.065,.045);
+    for(const side of [-1,1])box(exitMarker,guidance,localExit+side*.79,1.45,-DEPTH/2+.18,.065,1.3,.045);
+    box(exitMarker,guidance,localExit,2.44,-DEPTH/2+.18,1.62,.065,.045);
   } else if (plan.layout === 'bedroom') {
     bedCollider = { ...solid(-2.1, -2.1, 1.55, 2.1), pronePass: true, topY: 0.94 };
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91]) colliders.push(solid(-2.1 + dx, -2.1 + dz, 0.12, 0.12));
@@ -891,26 +892,18 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     tail.rotation.z = side * 0.3;
     creature.add(tail);
   }
-  const runner=new THREE.Group();
-  const torso=box(runner,shadow,0,.15,0,.46,.75,.32);torso.rotation.x=.16;
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.23,12,10),shadow);head.scale.set(.9,1.2,.86);head.position.y=.72;runner.add(head);
-  const runnerEye=new THREE.Mesh(new THREE.SphereGeometry(.082,12,8),new THREE.MeshBasicMaterial({color:0xffdfaa}));runnerEye.scale.set(1.35,.7,.65);runnerEye.position.set(0,.75,.195);runner.add(runnerEye);
-  const limbs=[];
-  for(const side of [-1,1])for(const arm of [true,false]){
-    const joint=new THREE.Group();joint.position.set(side*(arm?.33:.14),arm?.42:-.2,0);runner.add(joint);
-    box(joint,shadow,0,arm?-.30:-.39,0,arm?.14:.19,arm?.70:.86,arm?.15:.21);limbs.push({joint,side,arm});
-  }
-  runner.visible=false;creature.add(runner);
-  creature.userData.animateChase=(time)=>{for(const {joint,side,arm} of limbs)joint.rotation.x=Math.sin(time*12)*side*(arm?-.95:1.15);};
+  let runner=null;
+  creature.userData.animateChase=(time,options)=>runner?.userData.animate(time,options);
   creature.visible = false;
   group.add(creature);
   let creatureKind='';
   creature.userData.setKind=kind=>{
     if(creatureKind===kind)return;
     creatureKind=kind;
+    if(kind==='chase'&&!runner){runner=createChaseCreature();creature.add(runner);}
     for(const child of creature.children)child.visible=kind==='chase'?child===runner:child!==runner;
     eye.color.setHex(kind==='echo'?0x9cdbff:kind==='hush'?0xc4ef9b:kind==='chase'?0xffdfaa:0xff8862);
-    creature.scale.set(...(kind==='echo'?[.7,1.45,.8]:kind==='hush'?[1.12,.82,1.25]:kind==='chase'?[1.15,1.05,1.12]:[1,1,1]));
+    creature.scale.set(...(kind==='echo'?[.7,1.45,.8]:kind==='hush'?[1.12,.82,1.25]:kind==='chase'?[1,1,1]:[1,1,1]));
     halo.material.color.setHex(kind==='hush'?0x293829:0x271b24);
   };
   creature.userData.setKind(plan.threat??'rush');
