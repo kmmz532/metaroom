@@ -1,4 +1,4 @@
-import { dresserPlacement, furnishRoom } from './layout.js';
+import { dresserPlacement, furnishRoom, numberedDoorClearances } from './layout.js';
 import { dresserProps, drawerPose, looseKeyPose, guestKeyPose } from './surface-props.js';
 import { BEND_Z, canonicalPoint, canonicalBounds } from './world-map.js';
 import * as THREE from 'three';
@@ -355,7 +355,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
   const sideWalls=new Map();
   const closetSlots = slotsFor(plan, DEPTH);
   const reserved = closetSlots.map(closetClearance);
-  if(layout.junction)reserved.push(footprint(0,-DEPTH/2+.8,2,1.8),footprint(-WIDTH/2+.8,-1.35,1.6,1.6));
+  reserved.push(...numberedDoorClearances(layout,plan.mirror));
   const solid = (cx, cz, w, d) => ({
     minX: x + cx - w / 2, maxX: x + cx + w / 2, minZ: z + cz - d / 2, maxZ: z + cz + d / 2
   });
@@ -849,7 +849,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
       box(group,bezel,-1.76,1.18,-1.83,.015,.009,.045);
     }
   } else {
-    for (const [index,dz] of [-2.7,-1.4].entries())painting(sideWalls.get(-1),palette,-3.03,1.62,dz,-1,(number+index)%3,.78,plan.mirror);
+    for (const [index,dz] of (layout.junction?[]:[-2.7,-1.4]).entries())painting(sideWalls.get(-1),palette,-3.03,1.62,dz,-1,(number+index)%3,.78,plan.mirror);
   }
   if (['desk', 'shelf', 'crate'].includes(plan.keyPlace)) {
     const obstacles = [...reserved, ...colliders.map(b => ({
