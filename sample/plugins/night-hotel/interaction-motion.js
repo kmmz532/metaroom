@@ -1,5 +1,7 @@
 // Hotel-specific animation parameters travel through the existing plugin hooks.
 export const UNLOCK_CONTACT=.82;
+// Seconds from the start of the gesture to the moment the action takes effect.
+export const motionDelay=mode=>mode==='unlock'?UNLOCK_CONTACT:mode==='pickup'?.45:.27;
 export function cleanReachMotion(params){
  if(!params||!['reach','pickup','unlock'].includes(params.mode))return null;
  if(params.mode!=='unlock')return {mode:params.mode,prop:''};

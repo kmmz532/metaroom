@@ -10,6 +10,12 @@ export const ease = (value) => {
   return t * t * (3 - 2 * t);
 };
 
+// Parameters that aim a hand at a handle, a pickup or a keyhole.
+export function reachParams(handle, mode='reach', prop='') {
+  const point=mode==='unlock'&&prop?unlockGrip(handle,prop,.018):handle.getWorldPosition(new THREE.Vector3());
+  return { position: point.toArray(), mode, prop, ...(mode==='unlock'&&prop?{normal:lockFrame(handle).normal.toArray()}: {}) };
+}
+
 export function createHotelAnimation(context) {
   const { player } = context;
   let previous = null;
@@ -44,8 +50,7 @@ export function createHotelAnimation(context) {
   context.register('avatar-action', 'hotel-reach', (params) => reach(params));
   function play(handle, mode='reach', prop='') {
     if (!handle) return;
-    const point=mode==='unlock'&&prop?unlockGrip(handle,prop,.018):handle.getWorldPosition(new THREE.Vector3());
-    const params = { position: point.toArray(), mode, prop, ...(mode==='unlock'&&prop?{normal:lockFrame(handle).normal.toArray()}: {}) };
+    const params = reachParams(handle, mode, prop);
     player.playEmote('hotel-reach', reach(params, handle), params);
   }
   function fear(on, intensity = 1, phase='') {

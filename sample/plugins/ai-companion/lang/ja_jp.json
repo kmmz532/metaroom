@@ -50,6 +50,8 @@
   "aiCompanion.prompt.exampleReply": "じゃあ、少し休もうか。",
   "aiCompanion.say.circuit": "レバーを動かしたよ",
   "aiCompanion.say.down": "ごめん、やられた…次の中間地点で合流するね",
+  "aiCompanion.settings.auto": "AIが自分から先へ進める",
+  "aiCompanion.settings.autoNote": "指示がなくても、鍵を探して次の部屋の扉を開けます。オフのときは指示された場合だけ行います",
   "aiCompanion.settings.face": "AIの表情",
   "aiCompanion.settings.faceNote": "場面や会話に合わせて表情と視線を変えます"
 }

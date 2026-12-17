@@ -532,3 +532,14 @@ export function underDesk(bounds, at, height, seated, prone = 0, yaw = 0) {
 export function validStats(s) {
   return Array.isArray(s) && s.length===6 && s.every(Number.isSafeInteger) && s.every((n,i)=>n>=(i===5?1:0)&&n<=[604800000,ROOM_COUNT,5,ROOM_COUNT,ROOM_COUNT,4][i]);
 }
+
+// Closets that members other than self just entered or left, as closet codes.
+export function othersClosetMoves(before, after, self) {
+  return after.flatMap(([id, now]) => {
+    const was = before.find(([member]) => member === id)?.[1];
+    if (id === self || was === undefined || was === now) return [];
+    // Being caught inside a closet is not a move through its doors.
+    if (isClosetHidden(now)) return [now];
+    return isClosetHidden(was) && now === 0 ? [was] : [];
+  });
+}

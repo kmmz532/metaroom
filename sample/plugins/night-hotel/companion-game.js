@@ -2,13 +2,15 @@
 // 仲間は party の1人として扱い、鍵を取る・隠れるなどは、参加者と同じ検査（hostAct）を通す。
 // 部屋の配置は知っていても、鍵は引き出しや部屋を順に開けて見つかったものだけを取る
 import { CHASE_START, circuitOn, closetCode, closetIndex, closetRoom, FINALE_CIRCUITS, finaleReady, firstRoom, hasRoomBit, isChasePhase, isClosetHidden, isEliminated, keyAccessible, livingMembers, objectiveReady, openedDrawers, ROOM_COUNT, roomUnpowered, sideKeyTaken, sideOpen, sideUnlocked } from './game.js';
+import { motionDelay } from './interaction-motion.js';
 import { findPath } from '../ai-companion/path.js';
 import { atExitApproach, contains } from './world-map.js';
 
 const FOLLOW = 1.7;
 const REACH = 0.45;
-const HELP_DELAY = 10; // 指示がないとき、プレイヤーが自分で探せるよう手伝い始めるまで待つ秒数
+const HELP_DELAY = 10; // 自分から進める設定のとき、プレイヤーが自分で探せるよう動き始めるまで待つ秒数
 const ACT_PAUSE = 1.2;
+const SHUTTER_SECONDS = 0.3; // クローゼットの扉が開くのを待ってから出入りする
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const terminal = (phase) => phase === 'failed' || phase === 'complete';
 const inDanger = (phase) => ['warning', 'passing', 'rebound'].includes(phase);
@@ -67,7 +69,7 @@ export function searchTask(s, room, checked = new Set()) {
   return plan.keyPlace === 'drawer' ? null : { kind: 'key', target: room.keyTarget };
 }
 
-export function createCompanionGame({ area, session, paused, join, leave, act, boxes, reachable }) {
+export function createCompanionGame({ area, session, paused, join, leave, act, motion, boxes, reachable }) {
   let runKey = '';
   let roomNumber = 0;
   let roomTime = 0;
@@ -82,22 +84,30 @@ export function createCompanionGame({ area, session, paused, join, leave, act, b
   let exitWait = 0;
   let blocked = 0;
   let gesture = null;
+  let doing = null; // 手を伸ばしている途中の操作。手が届いた時点で実行する
   let placing = true;
   const checked = new Set();
 
   function reset() {
     joined = down = false;
-    closet = refuge = gesture = null;
+    closet = refuge = gesture = doing = null;
     roomNumber = 0;
     placing = true;
     joinDelay = 0;
   }
-  const reach = (target, y = 1) => {
-    gesture = { id: 'hotel-reach', params: { position: [target.x, y, target.z], mode: 'reach', prop: '' }, until: 1.1 };
+  const reach = (target, kind, index, room, at) => {
+    const params = motion?.(kind, index, room, at) ?? { position: [target.x, 1, target.z], mode: 'reach', prop: '' };
+    gesture = { id: 'hotel-reach', params, until: 1.1 };
+  };
+  const shuttersOpening = () => gesture && gesture.until > 1.1 - SHUTTER_SECONDS;
+  const begin = (task, room, at) => {
+    reach(task.target, task.kind, task.index, room, at);
+    doing = { ...task, room, time: motionDelay(gesture.params.mode) };
   };
 
-  // 仲間の動きを1フレーム分決める。返す値は ai-companion の body.js の intent と say（発言のキー）
-  function update(body, order, dt) {
+  // 仲間の動きを1フレーム分決める。auto は、指示がなくても鍵を探して次の扉を開けるか。
+  // 返す値は ai-companion の body.js の intent と say（発言のキー）
+  function update(body, order, dt, { auto = false } = {}) {
     const view = session();
     const { state: s, rooms, player, playerId } = view;
     const id = body.id;
@@ -107,7 +117,8 @@ export function createCompanionGame({ area, session, paused, join, leave, act, b
     const base = { area, hotelHidden: false, hotelHeld: 'F', hotelLight: true, hotelLightDraw: 1, hotelBeam: false };
     const finish = (intent) => {
       if (gesture && (gesture.until -= dt) <= 0) gesture = null;
-      return { ...intent, order: nextOrder, say: says, action: { ...base, ...(gesture && { id: gesture.id, params: gesture.params }) } };
+      return { ...intent, order: nextOrder, say: says, action: { ...base, ...(gesture && { id: gesture.id, params: gesture.params }),
+        ...(gesture?.params.mode === 'unlock' && { hotelHeld: gesture.params.prop, hotelBeam: false }) } };
     };
 
     if (runKey !== `${s.seed}:${s.attempt}`) {
@@ -119,7 +130,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, b
       roomTime = 0;
       blocked = 0;
       checked.clear();
-      refuge = null;
+      refuge = doing = null;
     }
     const entering = phase !== s.phase;
     const previousPhase = phase;
@@ -184,10 +195,12 @@ export function createCompanionGame({ area, session, paused, join, leave, act, b
       base.hotelHeld = '';
       base.hotelLightDraw = 0;
       const stay = order === 'hide' || danger || s.phase === 'waiting';
-      if (inside && !stay && act(id, 'unhide', hidden, closetRoom(hidden))) reach(closet.target);
+      if (inside && !stay && act(id, 'unhide', hidden, closetRoom(hidden))) reach(closet.target, 'hide', closet.index, closetRoom(hidden), at);
+      if (!inside && shuttersOpening()) return finish({ face: closet.position });
       return finish({ fixed: { ...closet.position, yaw: closet.yaw } });
     }
     if (closet) {
+      if (shuttersOpening()) return finish({ fixed: { ...closet.position, yaw: closet.yaw } });
       if (distance(at, closet.target) > 0.06) return finish({ fixed: { ...closet.target, yaw: closet.yaw } });
       closet = null;
       if (order === 'hide' && !danger) nextOrder = 'follow';
@@ -209,6 +222,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, b
     }
 
     if (danger || order === 'hide') {
+      doing = null;
       if (danger && kind === 'hush' && order !== 'hide') return finish({});
       const occupied = refuge && s.party.some(([, code]) => code === closetCode(refuge.room.number, refuge.closet.index));
       if (occupied || body.blocked) refuge = null;
@@ -222,7 +236,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, b
         const way = closetDoor(s, free, at);
         if (way) {
           if (distance(at, way.door.target) <= 0.9 && act(id, 'side-open', way.door.index, way.room.number)) {
-            reach(way.door.target);
+            reach(way.door.target, 'side-open', way.door.index, way.room.number, at);
             chooseDelay = 0;
           }
           return finish({ goal: way.door.target, reach: 0.85, run: danger });
@@ -231,46 +245,59 @@ export function createCompanionGame({ area, session, paused, join, leave, act, b
         return finish({ face: player });
       }
       const { target, index } = refuge.closet;
-      if (distance(at, target) <= REACH && act(id, 'hide', index, refuge.room.number)) reach(target);
+      if (distance(at, target) <= REACH && act(id, 'hide', index, refuge.room.number)) reach(target, 'hide', index, refuge.room.number, at);
       return finish({ goal: target, reach: REACH, run: danger });
     }
     refuge = null;
 
+    if (doing) {
+      doing.time -= dt;
+      if (doing.time <= 0) {
+        const { kind: done, index, room } = doing;
+        doing = null;
+        if (!act(id, done, index, room, gesture?.params.mode)) checked.add(`${done}:${index}`);
+        else if (done === 'key') {
+          says.push('found');
+          if (order === 'search') nextOrder = 'follow';
+        } else if (done === 'side-key') says.push('sideKey');
+        else if (done === 'restore-power') says.push('power');
+        else if (done === 'circuit') says.push('circuit');
+      }
+      return finish({ face: gesture ? { x: gesture.params.position[0], z: gesture.params.position[2] } : null });
+    }
     pause = Math.max(0, pause - dt);
     if (pause) return finish({ face: gesture ? { x: gesture.params.position[0], z: gesture.params.position[2] } : player });
     const ready = s.phase === 'safe' && (!frontier.plan.keyPlace || s.key) && finaleReady(s) && objectiveReady(s) && !livingMembers(s).some(([, code]) => code);
-    if (order === 'open' && !lead || lead && ready) {
+    const playerRoom = rooms.find((room) => contains(room.bounds, player));
+    if (playerRoom === frontier && s.phase !== 'opening') roomTime += dt;
+    const helping = auto && order === 'follow' && roomTime > HELP_DELAY && playerRoom === frontier;
+    const opening = helping && ready && !checked.has('door:undefined');
+    if (order === 'open' && !lead || (lead || opening) && ready) {
+      if (opening && body.blocked) {
+        checked.add('door:undefined');
+        return finish({ face: player });
+      }
       if (!ready || (body.blocked && !lead)) {
         nextOrder = 'follow';
         says.push(s.phase !== 'safe' ? 'notYet' : frontier.plan.keyPlace && !s.key ? 'noKey' : 'notYet');
         return finish({ face: player });
       }
       if (distance(at, frontier.exit) <= 0.7) {
-        if (act(id, 'door', undefined, s.room)) reach(frontier.exit);
+        begin({ kind: 'door', target: frontier.exit }, s.room, at);
         nextOrder = 'follow';
         return finish({});
       }
       return finish({ goal: frontier.exit, reach: 0.6, rescue: !lead });
     }
 
-    // 手伝い。プレイヤーが最前の部屋にいるときだけ行う
-    const playerRoom = rooms.find((room) => contains(room.bounds, player));
-    if (playerRoom === frontier && s.phase !== 'opening') roomTime += dt;
-    const helping = lead || order === 'search' || (order === 'follow' && roomTime > HELP_DELAY);
-    const task = helping && (lead || playerRoom === frontier) && ['safe', 'waiting'].includes(s.phase) ? nextTask(s, frontier) : null;
+    // 探索。プレイヤーが最前の部屋にいるときだけ行う
+    const searching = lead || playerRoom === frontier && (helping || order === 'search');
+    const task = searching && ['safe', 'waiting'].includes(s.phase) ? nextTask(s, frontier) : null;
     if (task) {
       const ok = (p) => task.kind !== 'key' && task.kind !== 'side-key' || reachable(frontier, p, task.target, s);
       if (distance(at, task.target) <= 0.9 && ok(at)) {
-        reach(task.target, task.kind === 'drawer' ? 0.7 : 1);
+        begin(task, s.room, at);
         pause = ACT_PAUSE;
-        if (act(id, task.kind, task.index, s.room)) {
-          if (task.kind === 'key') {
-            says.push('found');
-            if (order === 'search') nextOrder = 'follow';
-          } else if (task.kind === 'side-key') says.push('sideKey');
-          else if (task.kind === 'restore-power') says.push('power');
-          else if (task.kind === 'circuit') says.push('circuit');
-        } else checked.add(`${task.kind}:${task.index}`);
         return finish({ face: task.target });
       }
       // 行けない場所は飛ばす

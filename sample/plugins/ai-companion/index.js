@@ -3,7 +3,7 @@
 //
 // ゲームは登録先 ai-game に次を登録して対応する（night-hotel/companion-game.js が例）
 //   active(): 今そのゲームの中か / paused(): 一時停止中か
-//   update(body, order, dt): 仲間の動き（body.js の intent）に { order, say } を加えて返す
+//   update(body, order, dt, { auto }): 仲間の動き（body.js の intent）に { order, say } を加えて返す。auto は指示なしで先へ進めるか
 //   world(): { boxes(), bounds }（避ける箱と歩ける範囲） / leave(id): 参加を取りやめる
 //   situation(): 会話モデルに渡す状況。[言語ファイルのキー, 値] の配列
 import { createAvatarSession } from 'metaroom/avatar/avatar-session.js';
@@ -47,6 +47,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
       let enabled = loadPref(pref('enabled'), false);
       let talk = loadPref(pref('talk'), false);
       let face = loadPref(pref('face'), true);
+      let auto = loadPref(pref('auto'), false);
       // 一覧にない値（外した標準アバターなど）は、最初のアバターにする
       const choices = { ...Object.fromEntries(avatars.map((a) => [a.id, a.name ?? a.id])), [BOX]: t('aiCompanion.avatar.box') };
       let choice = loadPref(pref('avatar'), avatars[0]?.id ?? BOX, (id) => id === CUSTOM || id in choices);
@@ -185,6 +186,13 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
           { type: 'button', label: t('aiCompanion.settings.file'), button: t('aiCompanion.settings.choose'), run: () => picker.click() },
           {
             type: 'toggle',
+            label: t('aiCompanion.settings.auto'),
+            note: t('aiCompanion.settings.autoNote'),
+            value: () => auto,
+            set: (value) => savePref(pref('auto'), (auto = value))
+          },
+          {
+            type: 'toggle',
             label: t('aiCompanion.settings.face'),
             note: t('aiCompanion.settings.faceNote'),
             value: () => face,
@@ -219,7 +227,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         );
         if (!alone()) return;
         if (reply) history.push({ role: 'assistant', content: reply });
-        say(reply || t('aiCompanion.say.help'), moodOfReply(reply));
+        say(reply || t('aiCompanion.say.help'), moodOfReply(reply) ?? moodOfReply(text));
       }
       hooks.on('chat:send', (text) => {
         if (!alone() || !text.trim()) return;
@@ -260,7 +268,7 @@ export default function aiCompanion({ avatars = [], prefPrefix = 'sample:ai-comp
         area = here;
         let intent;
         if (game) {
-          intent = game.update(body.record, order, dt);
+          intent = game.update(body.record, order, dt, { auto });
           order = intent.order;
         } else {
           if (order !== 'wait') order = 'follow';

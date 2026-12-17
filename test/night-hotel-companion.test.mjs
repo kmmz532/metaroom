@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createBody } from '../sample/plugins/ai-companion/body.js';
 import { chooseCloset, closetDoor, createCompanionGame, freeClosets, reachableClosets, searchTask } from '../sample/plugins/night-hotel/companion-game.js';
-import { chasePosition, closetCode, closetIndex, closetRoom, createRun, firstRoom, isClosetHidden, isEliminated, livingMembers, passageIsOpen, planRoom, ROOM_COUNT, roomPositions, sideOpen, stillness, threatExposes, threatPosition } from '../sample/plugins/night-hotel/game.js';
+import { chasePosition, closetCode, closetIndex, closetRoom, createRun, firstRoom, isClosetHidden, isEliminated, livingMembers, othersClosetMoves, passageIsOpen, planRoom, ROOM_COUNT, roomPositions, sideOpen, stillness, threatExposes, threatPosition } from '../sample/plugins/night-hotel/game.js';
 import { createHotelRoom, createPalette, disposeHotel } from '../sample/plugins/night-hotel/hotel.js';
 import { clearApproach } from '../sample/plugins/night-hotel/interaction-assist.js';
 import { atExitApproach, contains, perimeter, progressZ, worldToLocal } from '../sample/plugins/night-hotel/world-map.js';
@@ -27,7 +27,7 @@ const boxesOf = (room, s) => [
 ];
 const reachable = (room, at, target, s) => clearApproach(at, target, boxesOf(room, s), 0);
 
-function simulate(seed, start, end, { maxSeconds = 1500, loseAt = null } = {}) {
+function simulate(seed, start, end, { maxSeconds = 1500, loseAt = null, auto = true, orders = {} } = {}) {
   const scene = new THREE.Scene();
   const palette = createPalette();
   const positions = roomPositions(seed);
@@ -121,8 +121,8 @@ function simulate(seed, start, end, { maxSeconds = 1500, loseAt = null } = {}) {
     ghost.update(dt, intent, world);
     player.copy(ghost.record.position);
 
-    if (s.phase === 'safe' && run.canAdvance() && order === 'follow' && contains(frontier.bounds, player)) order = 'open';
-    const next = game.update(companion.record, order, dt);
+    for (const [at, value] of Object.entries(orders)) if (Math.abs(time - at) < dt / 2) order = value;
+    const next = game.update(companion.record, order, dt, { auto });
     order = next.order;
     for (const key of next.say) log.said.set(key, (log.said.get(key) ?? 0) + 1);
     companion.update(dt, next, world);
@@ -165,11 +165,29 @@ test('the companion joins, finds keys, hides, runs and opens doors from room 1 t
   }
 });
 
+test('the companion looks for keys and opens doors only on request unless told to move ahead', () => {
+  const still = simulate(42, 2, 2, { auto: false, maxSeconds: 60 });
+  assert.equal(still.s.room, 2);
+  assert.equal(still.log.keys, 0);
+  const asked = simulate(42, 2, 2, { auto: false, maxSeconds: 120, orders: { 2: 'search', 60: 'open' } });
+  assert.ok(asked.s.room > 2, `room ${asked.s.room}, keys ${asked.log.keys}, said ${[...asked.log.said.keys()]}`);
+});
+
 test('the companion carries on alone until the eliminated player revives at a checkpoint', () => {
   for (const [seed, loseAt, revived] of [[7, 5, 11], [42, 31, 35]]) {
     const { s, log } = simulate(seed, 1, revived, { loseAt, maxSeconds: 2500 });
     assert.equal(log.revived, revived, `seed ${seed}: room ${s.room}, ${s.phase}, ${JSON.stringify(s.failure)}, caught ${log.caught}`);
   }
+});
+
+test('closet doors move for other members entering and leaving, but not for the local player or a capture', () => {
+  const code = closetCode(4, 1);
+  const moves = (was, now, id = ID) => othersClosetMoves([['local', 0], [id, was]], [['local', 0], [id, now]], 'local');
+  assert.deepEqual(moves(0, code), [code]);
+  assert.deepEqual(moves(code, 0), [code]);
+  assert.deepEqual(moves(code, code), []);
+  assert.deepEqual(moves(code, 1), []);
+  assert.deepEqual(othersClosetMoves([['local', 0]], [['local', code]], 'local'), []);
 });
 
 test('the closet nearest to the player is left free', () => {

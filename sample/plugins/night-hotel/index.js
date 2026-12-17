@@ -1,6 +1,6 @@
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from './world-map.js';
 import * as THREE from 'three';
-import { createRun, isEliminated, livingMembers, difficultyOf, searchHintDelay, DIFFICULTIES, doorNumber, planRoom, ROOM_COUNT, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, CHECKPOINTS, isChaseRoom, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS } from './game.js';
+import { createRun, othersClosetMoves, isEliminated, livingMembers, difficultyOf, searchHintDelay, DIFFICULTIES, doorNumber, planRoom, ROOM_COUNT, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, CHECKPOINTS, isChaseRoom, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS } from './game.js';
 import { createDoor, createHotelRoom, hotelRoomSteps, createPalette, disposeHotel, doorHandleAt } from './hotel.js';
 import { createHotelSound, ambientAnchor, ambientLight, threatWarningLight, threatWarningSound } from './sound.js';
 import { createFlashlight, createRemoteBeams } from './flashlight.js';
@@ -22,9 +22,9 @@ import { lowPassOverlap, chaseVisualRoute, chaseIntroProgress, chaseSource } fro
 import { assistProgress, chaseCrouchHint, clearApproach, resolvedApproach, directAssist, shortApproach } from './interaction-assist.js';
 import { stopEmote } from '../../../src/avatar/pose.js';
 import { keyLabel } from '../../../src/input/key-bindings.js';
-import { createHotelAnimation, ease } from './animation.js';
+import { createHotelAnimation, ease, reachParams } from './animation.js';
 import { createCompanionGame } from './companion-game.js';
-import { cleanReachMotion, UNLOCK_CONTACT, unlockTwist, reachTime } from './interaction-motion.js';
+import { cleanReachMotion, motionDelay, UNLOCK_CONTACT, unlockTwist, reachTime } from './interaction-motion.js';
 import { HOTEL_ENTRANCE } from '../../doorway.js';
 import './style.css';
 import './fonts.css';
@@ -66,6 +66,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let positions = [];
       let lastAttempt = -1;
       let hideMotion = null;
+      const othersClosets = new Map(); // closet -> seconds until its doors close behind another member
       let pending = null;
       let travel = null;
       let bedAssist = null;
@@ -701,6 +702,13 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(wasDown&&!down){
           travel=pending=hideMotion=null;localHidden=false;localCloset=null;localRoom=frontier;position(startSpot(frontier),spawnYaw(frontier));battery=Math.max(battery,40);context.showToast(t('hotel.revived'));
         }
+        if (fresh) othersClosets.clear();
+        else if (prior) for (const code of othersClosetMoves(prior.party, s.party, self())) {
+          const closet = rooms[closetRoom(code) - 1]?.closets[closetIndex(code)];
+          if (!closet) continue;
+          othersClosets.set(closet, 0.95);
+          playAt('closet-open', closet.target, 0.75);
+        }
         const closetHidden = isClosetHidden(member[1]);
         if (localHidden !== closetHidden) {
           const kind = true;
@@ -884,13 +892,15 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const inThreshold = pos => contains(door.collider,pos,.34);
           if ((!isEliminated(run.state,self())&&inThreshold(actor.position)) || remotes.some(p => p.action?.area === HOTEL_AREA && !isEliminated(run.state,p.id) && inThreshold(p.position))) return;
         }
-        if (run.act(id, data.kind, data.index, data.room)) publish();
+        if (!run.act(id, data.kind, data.index, data.room)) return false;
+        publish();
+        return true;
       }
       function gesture(node,mode,run,prop=''){
         if(!node||player.sitState.active||player.movement.isProne())return false;
         const at=node.getWorldPosition(new THREE.Vector3());
         if(Math.hypot(at.x-actor.position.x,at.z-actor.position.z)>1.7)return false;
-        const delay=mode==='unlock'?UNLOCK_CONTACT:mode==='pickup'?.45:.27;
+        const delay=motionDelay(mode);
         const seed=snapshot.seed,attempt=snapshot.attempt,room=localRoom;
         animation.play(node,mode,prop);
         pending={kind:mode,time:delay,total:delay,prop,target:node,run:()=>{
@@ -907,6 +917,17 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const data={kind:'wrong-door',index,seed:snapshot.seed,attempt:snapshot.attempt,room:room.number};if(authority())hostAct(self(),data);else send('act',data);
         }};
         if(!gesture(doorHandleAt(decoy,actor.position),'reach',fail))fail();
+      }
+      // What a hand reaches for when performing an action, and the tool it holds.
+      function motionFor(room,kind,index,at,state){
+        const pickup={key:room.key,'side-key':room.sideKey,lockpick:room.loot,lighter:room.loot}[kind];
+        const sideDoor=room.sideDoors[index];
+        const useKey=kind==='door'&&Boolean(room.plan.keyPlace)&&state.key&&state.keyMethod!=='pick'||
+          kind==='side-open'&&index===room.plan.sideLocked&&sideKeyTaken(state,room.number)&&!sideUnlocked(state,room.number);
+        const usePick=kind==='pick-lock'||kind==='side-pick';
+        const lock=useKey||usePick;
+        const handle = kind === 'door' || kind === 'pick-lock' ? doorHandleAt(room.door,at,lock) : kind.startsWith('drawer') ? room.drawers[index]?.handle : kind==='chest'?room.chest?.handle: kind==='restore-power'?room.powerPanel?.handle: kind==='circuit'?room.circuits[index]?.handle: ['side-open', 'side-close', 'side-pick'].includes(kind) ? doorHandleAt(sideDoor,at,lock) : null;
+        return {pickup,handle,lock,tool:useKey?'K':usePick?'P':''};
       }
       function act(kind, index) {
         if (!snapshot || !inHotel() || spectating() || pending || hideMotion) return;
@@ -928,15 +949,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if(door&&gesture(doorHandleAt(door,actor.position),'reach',sendAct))return;
           sendAct();return;
         }
-        const pickup={key:room.key,'side-key':room.sideKey,lockpick:room.loot,lighter:room.loot}[kind];
-        const sideDoor=room.sideDoors[index];
-        const useKey=kind==='door'&&Boolean(room.plan.keyPlace)&&snapshot.key&&snapshot.keyMethod!=='pick'||
-          kind==='side-open'&&index===room.plan.sideLocked&&sideKeyTaken(snapshot,room.number)&&!sideUnlocked(snapshot,room.number);
-        const usePick=kind==='pick-lock'||kind==='side-pick';
-        const lock=useKey||usePick;
-        const handle = kind === 'door' || kind === 'pick-lock' ? doorHandleAt(room.door,actor.position,lock) : kind.startsWith('drawer') ? room.drawers[index]?.handle : kind==='chest'?room.chest?.handle: kind==='restore-power'?room.powerPanel?.handle: kind==='circuit'?room.circuits[index]?.handle: ['side-open', 'side-close', 'side-pick'].includes(kind) ? doorHandleAt(sideDoor,actor.position,lock) : null;
+        const {pickup,handle,lock,tool}=motionFor(room,kind,index,actor.position,snapshot);
         if(pickup&&gesture(pickup,'pickup',sendAct))return;
-        if(handle&&gesture(handle,lock?'unlock':'reach',()=>{if(lock)playAt(usePick?'lockpick':'unlock',targetFor(room,kind,index),.9);sendAct();},useKey?'K':usePick?'P':''))return;
+        if(handle&&gesture(handle,lock?'unlock':'reach',()=>{if(lock)playAt(tool==='P'?'lockpick':'unlock',targetFor(room,kind,index),.9);sendAct();},tool))return;
         sendAct();
       }
       // The AI companion is a party member whose body is listed like a remote player.
@@ -954,7 +969,18 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         paused: () => context.app.modal.isOpen(),
         join: (id) => { if (!run.join(id)) return false; publish(); return true; },
         leave: (id) => { if (run?.state.party.some(([member]) => member === id)) { run.remove(id); publish(); } },
-        act: (id, kind, index, room) => hostAct(id, { kind, index, room, seed: run.state.seed, attempt: run.state.attempt }),
+        act: (id, kind, index, room, mode) => {
+          const done = hostAct(id, { kind, index, room, seed: run.state.seed, attempt: run.state.attempt }) === true;
+          if (done && mode === 'unlock') playAt('unlock', targetFor(rooms[room - 1], kind, index), 0.9);
+          return done;
+        },
+        motion: (kind, index, number, at) => {
+          const room = rooms[number - 1];
+          if (kind === 'hide') return reachParams(room.closets[index].shutters[0].handle);
+          const { pickup, handle, lock, tool } = motionFor(room, kind, index, at, run.state);
+          if (pickup) return reachParams(pickup, 'pickup');
+          return handle ? reachParams(handle, lock ? 'unlock' : 'reach', tool) : null;
+        },
         boxes: interactionBoxes,
         reachable: pickupReachable
       }));
@@ -1398,8 +1424,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           candidate.bulbMaterial.emissiveIntensity = 0.35 * flicker;
           for (const closet of candidate.closets) {
             const movingHere = hideMotion?.room === candidate && hideMotion.closet === closet;
-            const remoteNear = remotes.some((remote) => remote.action?.area === HOTEL_AREA && remote.action?.id === 'hotel-reach' && distance(remote.position, closet.target) < 1.2);
-            const opening = (movingHere && hideMotion.t < 0.95) || remoteNear;
+            const opening = (movingHere && hideMotion.t < 0.95) || othersClosets.has(closet);
             const shake = s.phase === 'passing' && threatened ? Math.max(0, 1 - Math.abs(threatPosition(s, positions) - progressZ(candidate.layout,closet.position)) / 5) : 0;
             for (const { hinge, side } of closet.shutters) {
               hinge.rotation.y = THREE.MathUtils.damp(hinge.rotation.y, opening ? -side * Math.PI / 2 : Math.sin(clock * 49 + side) * 0.022 * shake, 12, dt);
@@ -1418,6 +1443,13 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           for(const decoy of candidate.decoys??[candidate.decoy].filter(Boolean)){decoy.rattle=Math.max(0,decoy.rattle-dt);decoy.pivot.rotation.y=Math.sin(decoy.rattle*42)*decoy.rattle*.045;}
           candidate.door.pivot.rotation.y = THREE.MathUtils.damp(candidate.door.pivot.rotation.y,
             travel?.door === candidate.door || passageIsOpen(s, n) || (n === s.room && s.phase === 'opening') ? Math.PI / 2 : 0, 8, dt);
+        }
+        for (const [closet, left] of othersClosets) {
+          if (left > dt) othersClosets.set(closet, left - dt);
+          else {
+            othersClosets.delete(closet);
+            playAt('closet-close', closet.target, 0.65);
+          }
         }
         if (nearestRattle && rattleClock <= 0) {
           playAt(nearestRattle.kind === 'desk' ? 'desk-rattle' : 'shelf-rattle', nearestRattle.at, 0.45 + nearestRattle.vibration * 0.3);
