@@ -45,6 +45,11 @@ export function createHotelSound(audio) {
       sine(422 - 180 * t, t) * 0.17) * Math.exp(-3.2 * t))
   };
   for (const [name, url] of Object.entries(sounds)) audio.addEffect(`night-hotel/${name}`, { url });
+  const recordings = import.meta.glob('./assets/*.mp3', { eager: true, query: '?url', import: 'default' });
+  for (const [path, url] of Object.entries(recordings)) {
+    const name = path.split('/').at(-1).replace(/\.mp3$/, '');
+    audio.addEffect(`night-hotel/${name}`, { url });
+  }
   return {
     play(name, gain = 0.55, spatial = { gain: 1, pan: 0 }) {
       const recording = name === 'win' ? 'success' : name;

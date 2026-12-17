@@ -1,6 +1,6 @@
 # Night Hotel
 
-An original hotel horror game in the metaroom sample. Enter the HOTEL door in the sample room. Twelve doors lead through a seeded, procedurally arranged hotel with five room styles, randomized drawer keys, dark rooms, and two presences. Rush passes once; Echo returns for a second pass. Hide in a closet until the danger is gone. Interact with E (or the normal interaction button). F or the HUD button toggles your flashlight; batteries can be collected individually.
+An original hotel horror game in the metaroom sample. Enter the HOTEL door in the sample room. Thirty doors lead through a seeded, procedurally arranged hotel with six room styles, randomized drawer keys, dark rooms, and two presences. Rush passes once; Echo returns for a second pass. Hide in a closet until the danger is gone. Interact with E (or the normal interaction button). F or the HUD button toggles your flashlight; batteries can be collected individually.
 
 ## Cooperative play
 
@@ -13,3 +13,5 @@ Design reference: [DOORS Hotel](https://doorswiki.com/wiki/the-hotel/), [Void](h
 Drawers can be opened and closed, including in previous accessible rooms. The player's normal first/second/third-person view selection is preserved throughout the hotel.
 
 Static room meshes are merged by material; six pooled lights illuminate nearby rooms and the next room is rendered before its door opens. Collision lists are cached. These are optimizations, not measured frame-time guarantees.
+
+Rooms 001–003 introduce navigation without threats. Rooms 011 and 021 are safe checkpoints; retries keep the seed and restart at the latest checkpoint. Maze rooms have alternating partitions. Enter/leave at the lobby and exit through the 030 door after clearing; the tools menu contains a leave action only inside the hotel. Bedroom beds are hiding spots. The local hiding sequence animates opening, walking/crawling inside, closing, and getting out. VRM surprised expressions and registered hand-reaching avatar actions are used when supported. The hotel uses lazy room construction and prefetches upcoming rooms. Ordinary jumping, sneaking and sitting are available outside special movement sequences.

@@ -198,10 +198,10 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     drawer.position.set(tableX - 0.46, y, tableZ);
     group.add(drawer);
     box(drawer, palette.trim, 0, 0, 0, 0.045, 0.22, 1.04);
-    box(drawer, palette.gold, -0.06, 0, 0, 0.08, 0.04, 0.22);
+    const handle = box(drawer, palette.gold, -0.06, 0, 0, 0.08, 0.04, 0.22);
     box(drawer, palette.wood, 0.23, -0.085, 0, 0.46, 0.04, 1);
     for (const side of [-1, 1]) box(drawer, palette.wood, 0.23, 0, side * 0.48, 0.46, 0.16, 0.04);
-    return { mesh: drawer, index, target: { x: x + tableX - 0.90, z: z + tableZ } };
+    return { mesh: drawer, handle, index, target: { x: x + tableX - 0.90, z: z + tableZ } };
   });
   box(group, palette.red, tableX, 1.03, tableZ + 0.34, 0.29, 0.06, 0.39);
   box(group, palette.paper, tableX, 1.03, tableZ + 0.34, 0.27, 0.035, 0.37);
@@ -309,10 +309,10 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     box(hinge, palette.wood, 0, 2.04, -side * 0.295, 0.10, 0.25, 0.59);
     for (const edge of [0.025, 0.56]) box(hinge, palette.wood, 0, 1.72, -side * edge, 0.10, 0.46, 0.05);
     for (let i = 0; i < 5; i++) box(hinge, palette.trim, 0.01, 1.55 + i * 0.075, -side * 0.295, 0.10, 0.035, 0.52);
-    box(hinge, palette.gold, 0.10, 1.04, -side * 0.44, 0.10, 0.10, 0.035);
+    const handle = box(hinge, palette.gold, 0.10, 1.04, -side * 0.44, 0.10, 0.10, 0.035);
     hinge.rotation.y = 0;
     hinge.userData.moving = true;
-    shutters.push({ hinge, side });
+    shutters.push({ hinge, side, handle });
   }
   const closetCollider = solid(-2.65, 0.65, 0.9, 1.36);
   const creature = new THREE.Group();
