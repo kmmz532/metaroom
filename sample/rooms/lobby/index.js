@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
-import { HOTEL_ENTRANCE, DOOR_OPENING, wallSpans } from './doorway.js';
+import { HOTEL_ENTRANCE } from './doorway.js';
+import { DOOR_OPENING, wallSpans } from '../doorway.js';
 
 function canvasTexture(paint, repeat = 1) {
   const canvas = document.createElement('canvas');

@@ -71,9 +71,9 @@
 }
 
 .night-hotel-icon{display:inline-block;width:1.25em;height:1.25em;background:currentColor;mask-repeat:no-repeat;mask-position:center;mask-size:contain;flex:none;}
-.night-hotel-icon.icon-key{mask-image:url('./art/icons/house-keys.svg');}
-.night-hotel-icon.icon-hourglass{mask-image:url('./art/icons/hourglass.svg');}
-.night-hotel-icon.icon-trophy{mask-image:url('./art/icons/laurels-trophy.svg');}
+.night-hotel-icon.icon-key{mask-image:url('../../rooms/night-hotel/art/icons/house-keys.svg');}
+.night-hotel-icon.icon-hourglass{mask-image:url('../../rooms/night-hotel/art/icons/hourglass.svg');}
+.night-hotel-icon.icon-trophy{mask-image:url('../../rooms/night-hotel/art/icons/laurels-trophy.svg');}
 .night-hotel-status [data-shared],.night-hotel-status [data-effect]{display:flex;align-items:center;gap:7px;}
 .night-hotel-result-metrics>div{border-radius:0;background:#15131066;}
 
@@ -91,10 +91,10 @@
 .night-hotel-slot[data-empty='false']{border-bottom-width:2px;}
 .night-hotel-slot[data-item]:not([data-item='']) img[hidden]~span{top:50%;bottom:auto;transform:translateY(-50%);white-space:normal;overflow-wrap:anywhere;font-size:11px;line-height:1.2;}
 .night-hotel-touch{display:none;}
-.night-hotel-icon.icon-menu{mask-image:url('./art/icons/hamburger-menu.svg');}
-.night-hotel-icon.icon-jump{mask-image:url('./art/icons/jump-across.svg');}
-.night-hotel-icon.icon-crawl{mask-image:url('./art/icons/half-body-crawling.svg');}
-.night-hotel-icon.icon-crouch{mask-image:url('./art/icons/body-height.svg');}
+.night-hotel-icon.icon-menu{mask-image:url('../../rooms/night-hotel/art/icons/hamburger-menu.svg');}
+.night-hotel-icon.icon-jump{mask-image:url('../../rooms/night-hotel/art/icons/jump-across.svg');}
+.night-hotel-icon.icon-crawl{mask-image:url('../../rooms/night-hotel/art/icons/half-body-crawling.svg');}
+.night-hotel-icon.icon-crouch{mask-image:url('../../rooms/night-hotel/art/icons/body-height.svg');}
 body.touch-ui.night-hotel-active{
  --hotel-safe-bottom:max(10px,env(safe-area-inset-bottom));
  --hotel-safe-left:max(12px,env(safe-area-inset-left));
@@ -287,7 +287,7 @@ body:has(.night-hotel-hud[data-ending]:not([hidden])) :is(#joystick-base,#action
 .night-hotel-terminal header::before,.night-hotel-terminal header::after {
   content:"";height:1px;flex:1;background:currentColor;opacity:.6;
 }
-.hotel-terminal-crest {width:124px;height:47px;background:url('./art/hotel-crest.svg') center/contain no-repeat;flex:none;}
+.hotel-terminal-crest {width:124px;height:47px;background:url('../../rooms/night-hotel/art/hotel-crest.svg') center/contain no-repeat;flex:none;}
 .night-hotel-terminal p {font-size:12px;line-height:1.5;margin:0;color:#c8b99f;}
 .night-hotel-terminal h3 {font:500 14px/1.4 Georgia,serif;margin:0;color:#dec8a6;}
 .hotel-terminal-modes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}

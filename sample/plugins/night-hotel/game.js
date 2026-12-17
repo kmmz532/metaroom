@@ -1,11 +1,6 @@
-import { placeRoomChain } from './world-map.js';
-import { CORRIDOR } from './layout.js';
+import { ROOM_COUNT, CHASE_START, CHASE_END, CHECKPOINTS, isChaseRoom, planRoom, roomPositions } from '../../rooms/night-hotel/room-plan.js';
 
-export const ROOM_COUNT = 50;
-export const CHASE_START = 30, CHASE_END = 34;
-export const CHECKPOINTS = [11,21,30,35,41];
 export const FINALE_CIRCUITS = 3;
-export const isChaseRoom = n => n>=CHASE_START&&n<=CHASE_END;
 export const isChasePhase = phase => phase==='chase-intro'||phase==='chase';
 export const hasRoomBit = (mask,room) => Math.floor(mask/2**(room-1))%2===1;
 export const setRoomBit = (mask,room,on=true) => hasRoomBit(mask,room)===on?mask:mask+(on?1:-1)*2**(room-1);
@@ -26,11 +21,6 @@ export const CLOSET_PRESSURE = Object.freeze({ warning: 32, eject: 42, cooldown:
 export const threatStartRoom = (s) => Math.max(s.start, firstRoom(s.room), s.room - 2);
 export const checkpoint = room => [1,...CHECKPOINTS].filter(n=>n<=room).at(-1)??1;
 export const firstRoom = (frontier) => Math.max(1, frontier - BACKTRACK);
-const TURN_WINDOWS=Object.freeze([[9,10],[12,13,15,17,19,20],[22,23,26,28,29],[36,37,39],[42,43,44,45,47,49]]);
-// Independent roll: changing the topology must not change the loot RNG stream.
-export function turnRooms(seed){return TURN_WINDOWS.map((rooms,i)=>rooms[Math.floor(random(seed^Math.imul(i+1,0x23a3b195))()*rooms.length)]);}
-export const roomDepth = (layout) => ({ turn:9, finale: 15, chase: 12, reception: 9, bedroom: 8, library: 10, gallery: 9, storage: 7.6, maze: 12, ballroom: 15, corridor: CORRIDOR.depth * 3 })[layout];
-export const roomWidth = (layout) => layout === 'corridor' ? CORRIDOR.width : ['ballroom','finale'].includes(layout) ? 10.4 : 6.4;
 export const closetCode = (room, index) => 3 + (room - 1) * 4 + index;
 export const isClosetHidden = (value) => Number.isInteger(value) && value >= 3 && value <= closetCode(ROOM_COUNT, 3);
 export const closetIndex = (value) => (value - 3) % 4;
@@ -45,71 +35,6 @@ export const inventoryOf = (s,id) => s.party.find(m=>m[0]===id)?.[2] ?? '';
 export const lockpickCount = (s,id) => (id === undefined ? s.party.map(m=>m[2]).join('') : inventoryOf(s,id)).split('P').length-1;
 export const validInventory = value => typeof value === 'string' && /^F[PL]{0,4}$/.test(value) && value.split('L').length<=2;
 export const lockpickTaken = (s, room) => hasRoomBit(s.l,room);
-export const roomId = (number) => `night-hotel-${number}`;
-export const doorNumber = (number) => String(number).padStart(3, '0');
-export const LAYOUTS = ['reception', 'bedroom', 'library', 'gallery', 'storage'];
-
-function random(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), a | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-export function planRoom(seed, number) {
-  const rng = random(seed ^ Math.imul(number, 0x9e3779b9));
-  const safe = CHECKPOINTS.includes(number);
-  const layout = number === 1 || safe ? 'reception' : number === 2 ? 'bedroom' : number === 3 ? 'gallery' :
-    [6, 16, 25, 38, 46].includes(number) ? 'corridor' : [8, 18, 27, 40, 48].includes(number) ? 'ballroom' : number === 5 || rng() < 0.24 ? 'maze' : LAYOUTS[1 + Math.floor(rng() * 4)];
-  const keyDrawer = number > 3 && !safe && (number === ROOM_COUNT || layout === 'ballroom' || rng() < 0.58) ? Math.floor(rng() * 3) : -1;
-  const threat = number <= 3 || safe ? null : number === ROOM_COUNT ? 'echo' :
-    number === 4 ? 'rush' : rng() < 0.48 ? (rng() < 0.50 ? 'rush' : 'echo') : null;
-  const plan = {
-    decorSeed:(seed^Math.imul(number,0x27d4eb2d))>>>0,
-    layout, keyDrawer, threat,
-    delay: 5 + rng() * 5,
-    dark: number > 3 && !safe && rng() < (number > 20 ? 0.45 : 0.28),
-    mirror: rng() < 0.5 ? -1 : 1,
-    battery: number === 1 || safe || rng() < 0.36,
-    tableZ: layout === 'maze' ? 1.8 : Math.floor(rng() * 3) - 1,
-    tint: Math.floor(rng() * 3),
-    closets: layout === 'ballroom' || layout === 'corridor' ? 4 : number <= 3 || safe ? 1 : threat ? 2 + Math.floor(rng() * 2) : 1 + Math.floor(rng() * 2),
-    loot: number <= 3 ? (number === 2 ? 'glowstick' : null) : rng() < 0.34 ? 'lockpick' : rng() < 0.32 ? 'lighter' : rng() < 0.55 ? 'glowstick' : null
-  };
-  plan.keyPlace = keyDrawer >= 0 ? ['drawer', 'desk', 'shelf', 'crate'][Math.floor(rng() * 4)] : null;
-  plan.surfaceSide = rng() < 0.5 ? -1 : 1;
-  if (layout === 'corridor') {
-    plan.mirror = 1;
-    plan.tableZ = 1.65;
-    plan.dark = false;
-    plan.sideLocked = Math.floor(rng() * 6);
-    plan.sideKeyRoom = (plan.sideLocked + 1 + Math.floor(rng() * 5)) % 6;
-    plan.keyPlace = 'side';
-    plan.keySide = rng() < 0.72 ? plan.sideLocked : Math.floor(rng() * 6);
-    plan.delay += 3;
-  }
-  plan.chest = Boolean(['lockpick','lighter'].includes(plan.loot) && number > 3 && rng() < 0.42);
-  if (plan.keyPlace !== 'drawer') plan.keyDrawer = -1;
-  const drawers = [0,1,2].filter(i=>i!==plan.keyDrawer);
-  plan.lootDrawer = plan.loot && !plan.chest && number > 3 && rng()<0.42 ? drawers[Math.floor(rng()*drawers.length)] : -1;
-  plan.powerPanel = number > 3 && !safe && (number===9 || number===19 || number===28 || rng()<0.30);
-  // A separate seeded roll preserves the established room and loot layouts.
-  if(number===14 || number===24 || (number>14 && number<ROOM_COUNT && !safe && plan.threat==='rush' && random(seed ^ Math.imul(number,0x85ebca6b))()<.22))plan.threat='hush';
-  if(isChaseRoom(number))Object.assign(plan,{layout:'chase',threat:null,keyPlace:null,keyDrawer:-1,closets:0,battery:false,loot:null,lootDrawer:-1,chest:false,powerPanel:false,dark:false,tableZ:0});
-  // Geometry variation must not silently remove hiding places, power or key mechanics.
-  if(turnRooms(seed).includes(number))Object.assign(plan,{layout:'turn',tableZ:2.1});
-  // A small service-room objective, independent of difficulty. No new state field.
-  if(number===7 || number===45&&plan.layout!=='turn')Object.assign(plan,{layout:'storage',lever:true,keyPlace:null,keyDrawer:-1,tableZ:0,powerPanel:false});
-  if(number===ROOM_COUNT)Object.assign(plan,{layout:'finale',threat:'echo',keyPlace:null,keyDrawer:-1,closets:4,mirror:1,tableZ:0,powerPanel:false,loot:null,lootDrawer:-1,chest:false,dark:false});
-  return plan;
-}
-
-export const sideSlots = () => Array.from({ length: 6 }, (_, index) => ({
-  index, side: index % 2 ? -1 : 1, z: CORRIDOR.depth * (1 - Math.floor(index / 2))
-}));
 export const sideState = (s, room) => parseInt(s.d.slice((room - 1) * 2, room * 2), 16) || 0;
 export const circuitOn = (s,index,room=ROOM_COUNT) => Boolean(sideState(s,room)&(1<<index));
 export const objectiveReady = (s,plan=planRoom(s.seed,s.room),room=s.room) => !plan.lever||circuitOn(s,0,room);
@@ -455,30 +380,6 @@ export function openedDrawers(s, number) {
 
 export function walkableRooms(s) {
   return { first: firstRoom(s.room), last: Math.min(ROOM_COUNT, s.room) };
-}
-
-// Independent seed roll; does not change existing room, loot or threat rolls.
-export function branchDoors(seed,number,layout){
- if(number!==32&&(number<4||number>=ROOM_COUNT||isChaseRoom(number)||CHECKPOINTS.includes(number)||!['bedroom','gallery','library','maze'].includes(layout)))return {exit:0,decoy:null};
- const roll=random(seed^Math.imul(number,0x517cc1b7));
- if(number!==32&&roll()>=.08)return {exit:0,decoy:null};
- const exit=roll()<.5?-1.55:1.55;
- return {exit,decoy:-exit};
-}
-// Rooms share a threshold; there is one actual door, on the preceding room.
-export function roomPositions(seed) {
-  let rear = 4.5;
-  return placeRoomChain(Array.from({ length: ROOM_COUNT }, (_, index) => {
-    const plan = planRoom(seed, index + 1);
-    const depth = roomDepth(plan.layout);
-    const centre = rear - depth / 2;
-    rear -= depth;
-    const branch=branchDoors(seed,index+1,plan.layout);
-    const turn=plan.layout==='turn';
-    const exitX=turn?plan.mirror*1.95:branch.exit;
-    const junction=turn&&random(seed^Math.imul(index+1,0x6ac690c5))()<.18;
-    return {centre,depth,width:roomWidth(plan.layout),entryX:0,exitX,decoyX:branch.decoy,mirror:plan.mirror,turn,junction,chaseTurn:index+1===32};
-  }));
 }
 
 // A lying player may move freely. Cover is based on body overlap with the mattress,

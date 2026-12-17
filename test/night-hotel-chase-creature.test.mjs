@@ -1,8 +1,9 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import * as THREE from 'three';
-import {createChaseCreature} from '../sample/plugins/night-hotel/chase-creature.js';
-import {chaseVisualRoute,chaseLayout,chaseLowPass,chaseIntroProgress} from '../sample/plugins/night-hotel/chase-layout.js';
-import {exitLocal,entryLocal,localToWorld,atExitApproach} from '../sample/plugins/night-hotel/world-map.js';
-import {roomPositions,chasePosition} from '../sample/plugins/night-hotel/game.js';
+import {createChaseCreature} from '../sample/rooms/night-hotel/chase-creature.js';
+import {chaseVisualRoute,chaseLayout,chaseLowPass,chaseIntroProgress} from '../sample/rooms/night-hotel/chase-layout.js';
+import {exitLocal,entryLocal,localToWorld,atExitApproach} from '../sample/rooms/night-hotel/world-map.js';
+import { chasePosition } from '../sample/plugins/night-hotel/game.js';
+import { roomPositions } from '../sample/rooms/night-hotel/room-plan.js';
 test('articulated creature lowers its silhouette for an underpass',()=>{
  const creature=createChaseCreature(),bounds=new THREE.Box3();let count=0;creature.traverse(n=>{if(n.isMesh)count++;});
  assert.ok(count>30);creature.userData.animate(.2);const tall=bounds.setFromObject(creature).max.y;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { unlockGrip, lockFrame } from './items.js';
+import { unlockGrip, lockFrame } from '../../rooms/night-hotel/items.js';
 import { unlockInsertion } from './interaction-motion.js';
 import { fearWeights } from '../surprised/scared-face.js';
 import { getActiveExpression, setExpression, getCustomExpression, setCustomExpression, adjustableExpressions, availableExpressions, CUSTOM_EXPRESSION } from '@metaroom/avatar/avatar-expression-state.js';

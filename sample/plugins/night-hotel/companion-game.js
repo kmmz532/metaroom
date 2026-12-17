@@ -1,10 +1,11 @@
 // AIの仲間（ai-companion プラグイン）が、ホテルでどう動くかを決める。
 // 仲間は party の1人として扱い、鍵を取る・隠れるなどは、参加者と同じ検査（hostAct）を通す。
 // 部屋の配置は知っていても、鍵は引き出しや部屋を順に開けて見つかったものだけを取る
-import { CHASE_START, circuitOn, closetCode, closetIndex, closetRoom, FINALE_CIRCUITS, finaleReady, firstRoom, hasRoomBit, isChasePhase, isClosetHidden, isEliminated, keyAccessible, livingMembers, objectiveReady, openedDrawers, ROOM_COUNT, roomUnpowered, sideKeyTaken, sideOpen, sideUnlocked } from './game.js';
+import { circuitOn, closetCode, closetIndex, closetRoom, FINALE_CIRCUITS, finaleReady, firstRoom, hasRoomBit, isChasePhase, isClosetHidden, isEliminated, keyAccessible, livingMembers, objectiveReady, openedDrawers, roomUnpowered, sideKeyTaken, sideOpen, sideUnlocked } from './game.js';
+import { CHASE_START, ROOM_COUNT } from '../../rooms/night-hotel/room-plan.js';
 import { motionDelay } from './interaction-motion.js';
 import { findPath } from '../ai-companion/path.js';
-import { atExitApproach, contains } from './world-map.js';
+import { atExitApproach, contains } from '../../rooms/night-hotel/world-map.js';
 
 const FOLLOW = 1.7;
 const REACH = 0.45;

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createRemoteBeams} from '../sample/plugins/night-hotel/flashlight.js';
+import {createRemoteBeams} from '../sample/rooms/night-hotel/flashlight.js';
 
 test('remote flashlight pool illuminates the scene without changing the shader light count',()=>{
  const scene=new THREE.Scene(),pool=createRemoteBeams(scene);

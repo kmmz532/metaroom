@@ -1,4 +1,5 @@
-import { CHECKPOINTS, validDifficulty } from './game.js';
+import { validDifficulty } from './game.js';
+import { CHECKPOINTS } from '../../rooms/night-hotel/room-plan.js';
 const KEY = 'metaroom.night-hotel.checkpoints.v1';
 const keyFor = difficulty => difficulty==='hard' ? KEY+'.hard' : KEY;
 export function loadCheckpoints(storage, difficulty = 'classic') {

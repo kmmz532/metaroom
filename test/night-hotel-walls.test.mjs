@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {architecturalBox,buildWall,buildWallShell,floorSurface,FLOOR_TILE,WALL_TILE,panelSpans,buildDoorLintel,boundaryWallZ,WALL_THICKNESS,rugDimensions,buildRug,CARPET_TILE,planRugs} from '../sample/plugins/night-hotel/walls.js';
-import {batchRoom} from '../sample/plugins/night-hotel/render.js';
+import {architecturalBox,buildWall,buildWallShell,floorSurface,FLOOR_TILE,WALL_TILE,panelSpans,buildDoorLintel,boundaryWallZ,WALL_THICKNESS,rugDimensions,buildRug,CARPET_TILE,planRugs} from '../sample/rooms/night-hotel/walls.js';
+import {batchRoom} from '../sample/rooms/night-hotel/render.js';
 test('wallpaper UV scale is constant across widths and adjacent wall segments',()=>{
  const parent=new THREE.Group(),material=new THREE.MeshBasicMaterial();
  const a=architecturalBox(parent,material,0,1.4,0,2,2.8,.12,[.5,.5]);

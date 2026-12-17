@@ -2,7 +2,7 @@ import { dresserPlacement, furnishRoom, numberedDoorClearances, serviceLeverPlac
 import { dresserProps, drawerPose, looseKeyPose, guestKeyPose } from './surface-props.js';
 import { BEND_Z, canonicalPoint, canonicalBounds } from './world-map.js';
 import * as THREE from 'three';
-import { doorNumber, roomId, sideSlots } from './game.js';
+import { doorNumber, roomId, sideSlots } from './room-plan.js';
 import { architecturalBox, buildWall, buildDoorLintel, boundaryWallZ, WALL_THICKNESS, floorSurface, planRugs, buildRug } from './walls.js';
 import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
 import { CLOSET_LOUVERS } from './closet-view.js';
@@ -11,7 +11,7 @@ import { createPresence } from './presence.js';
 import { chaseLayout,chaseLanes,chaseLowPass } from './chase-layout.js';
 import { keyModel, lockpickModel, lighterModel, glowStickModel, isSharedItemResource, restModel } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
-import { DOOR_OPENING, wallSpans } from '../../rooms/lobby/doorway.js';
+import { DOOR_OPENING, wallSpans } from '../doorway.js';
 
 const HEIGHT = 2.8;
 const brass = 0xb99350;

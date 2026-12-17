@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRun, difficultyOf, validSnapshot, warningTime, searchHintDelay, hasRoomBit, roomPositions} from '../sample/plugins/night-hotel/game.js';
+import { createRun, difficultyOf, validSnapshot, warningTime, searchHintDelay, hasRoomBit } from '../sample/plugins/night-hotel/game.js';
+import { roomPositions } from '../sample/rooms/night-hotel/room-plan.js';
 import {loadCheckpoints, saveCheckpoint} from '../sample/plugins/night-hotel/save.js';
 import {createResult, bestResult} from '../sample/plugins/night-hotel/results.js';
 import {threatWarningLight, threatWarningSound} from '../sample/plugins/night-hotel/sound.js';

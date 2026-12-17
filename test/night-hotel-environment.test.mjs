@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {furnishRoom,footprint,overlaps,closetSlots,closetClearance,dresserPlacement} from '../sample/plugins/night-hotel/layout.js';
-import {planRoom,roomPositions} from '../sample/plugins/night-hotel/game.js';
+import {furnishRoom,footprint,overlaps,closetSlots,closetClearance,dresserPlacement} from '../sample/rooms/night-hotel/layout.js';
+import { planRoom, roomPositions } from '../sample/rooms/night-hotel/room-plan.js';
 import {ambientAnchor,ambientLight,loopLevels} from '../sample/plugins/night-hotel/sound.js';
 test('optional furnishing avoids reserved paths and mandatory furniture',()=>{
  let added=0;
@@ -35,8 +35,8 @@ test('chase music remains continuous from room 30 through 34',()=>{
  assert.deepEqual(loopLevels({phase:'failed',room:32}),{});
 });
 
-import {chaseFootfall,chaseSource,chaseVisualRoute} from '../sample/plugins/night-hotel/chase-layout.js';
-import {localToWorld} from '../sample/plugins/night-hotel/world-map.js';
+import {chaseFootfall,chaseSource,chaseVisualRoute} from '../sample/rooms/night-hotel/chase-layout.js';
+import {localToWorld} from '../sample/rooms/night-hotel/world-map.js';
 test('chaser footfalls do not replay missed steps and spatial sound follows the actual turn',()=>{
  assert.deepEqual(chaseFootfall(null,0),{count:0,side:null});
  assert.deepEqual(chaseFootfall(0,.32),{count:1,side:1});

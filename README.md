@@ -12,6 +12,8 @@ npm run sample        # 開発用のサーバーで開く
 npm run sample:build  # dist-sample/ に書き出す
 ```
 
+サンプル内の探索ホラーゲーム [Night Hotel](sample/rooms/night-hotel/README.md) はロビーの HOTEL 扉から遊べる。
+
 標準アバターは `sample/avatars/` に置いている（CC0 1.0）。VRM を追加すると自動で選択肢に加わる。表示名と身長は `avatars.json` で指定する。
 
 | ファイル | 名前 |

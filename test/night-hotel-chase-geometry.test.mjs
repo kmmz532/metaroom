@@ -1,10 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createHotelRoom,createPalette,disposeHotel} from '../sample/plugins/night-hotel/hotel.js';
-import {roomPositions,planRoom} from '../sample/plugins/night-hotel/game.js';
-import {localToWorld,entryLocal,exitLocal,perimeter} from '../sample/plugins/night-hotel/world-map.js';
-import {chaseVisualRoute} from '../sample/plugins/night-hotel/chase-layout.js';
+import {createHotelRoom,createPalette,disposeHotel} from '../sample/rooms/night-hotel/index.js';
+import { roomPositions, planRoom } from '../sample/rooms/night-hotel/room-plan.js';
+import {localToWorld,entryLocal,exitLocal,perimeter} from '../sample/rooms/night-hotel/world-map.js';
+import {chaseVisualRoute} from '../sample/rooms/night-hotel/chase-layout.js';
 
 const ctx=new Proxy({}, {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>{o[k]=v;return true;}});
 const near=(b,p,r=.25)=>p.x+r>b.minX&&p.x-r<b.maxX&&p.z+r>b.minZ&&p.z-r<b.maxZ;

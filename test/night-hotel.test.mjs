@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, isEliminated, livingMembers, planRoom, ROOM_COUNT, validSnapshot, doorIsOpen, openedDrawers, roomPositions, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, roomWidth, sideOpen, sideKeyTaken, sideUnlocked, underDesk, chestOpen, CLOSET_PRESSURE, lootAccessible, roomUnpowered, powerRestored, threatDuration, stillness, threatExposes, circuitOn, finaleCount, finaleReady, objectiveReady } from '../sample/plugins/night-hotel/game.js';
+import { createRun, isEliminated, livingMembers, validSnapshot, doorIsOpen, openedDrawers, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, sideOpen, sideKeyTaken, sideUnlocked, underDesk, chestOpen, CLOSET_PRESSURE, lootAccessible, roomUnpowered, powerRestored, threatDuration, stillness, threatExposes, circuitOn, finaleCount, finaleReady, objectiveReady } from '../sample/plugins/night-hotel/game.js';
+import { planRoom, ROOM_COUNT, roomPositions, roomWidth } from '../sample/rooms/night-hotel/room-plan.js';
 
 function advance(run) {
   const s = run.state;
@@ -181,7 +182,8 @@ test('bed cover follows crawling position, not an interaction latch', () => {
 });
 
 test('lobby doorway is open through wall spans', async () => {
-  const { wallSpans, HOTEL_ENTRANCE, DOOR_OPENING } = await import('../sample/rooms/lobby/doorway.js');
+  const { HOTEL_ENTRANCE } = await import('../sample/rooms/lobby/doorway.js');
+  const { wallSpans, DOOR_OPENING } = await import('../sample/rooms/doorway.js');
   const spans = wallSpans(-4, 4, HOTEL_ENTRANCE.x, DOOR_OPENING.width);
   assert.ok(spans.every(([a, b]) => HOTEL_ENTRANCE.x < a || HOTEL_ENTRANCE.x > b));
   assert.ok(Math.abs(spans[1][0] - spans[0][1] - DOOR_OPENING.width) < 1e-9);
@@ -282,7 +284,7 @@ test('large desk cover requires enough clearance and a low pose', () => {
   assert.equal(underDesk(b, { ...at, y: 0 }, 1.6, 0, 1, 0), true);
 });
 
-import { CORRIDOR, corridorFixtures, corridorFurniture, closetSlots, closetClearance, footprint, overlaps } from '../sample/plugins/night-hotel/layout.js';
+import { CORRIDOR, corridorFixtures, corridorFurniture, closetSlots, closetClearance, footprint, overlaps } from '../sample/rooms/night-hotel/layout.js';
 test('expanded guest corridors have lights in every chamber and a clear aisle', () => {
   assert.equal(CORRIDOR.halfAisle*2, 3.8);
   const lights = corridorFixtures();
@@ -423,7 +425,7 @@ test('wardrobe pressure does not accumulate while an encounter is pending',()=>{
  assert.equal(run.state.party[0][1],closetCode(12,0));
 });
 
-import { occludesSegment } from '../sample/plugins/night-hotel/cutaway.js';
+import { occludesSegment } from '../sample/rooms/night-hotel/cutaway.js';
 test('cutaway detects only walls between camera and avatar',()=>{
  const b={min:{x:-.1,y:0,z:-2},max:{x:.1,y:2.8,z:2}};
  assert.equal(occludesSegment({x:-3,y:1.8,z:0},{x:1,y:1.1,z:0},b),true);
@@ -448,7 +450,7 @@ test('hush is a slower encounter where still players can survive without hiding'
  assert.equal(stillness({x:40,y:0,z:0,still:1},{x:40.5,y:0,z:0},.1),0);
 });
 test('cutaway restores the original visibility after returning to first person',async()=>{
- const {updateCutaway}=await import('../sample/plugins/night-hotel/cutaway.js');
+ const {updateCutaway}=await import('../sample/rooms/night-hotel/cutaway.js');
  const part={full:{visible:true},low:{visible:false,scale:{y:1}},bounds:{min:{x:-.1,y:0,z:-2},max:{x:.1,y:2.8,z:2}}};
  const room={group:{visible:true},roof:{visible:true},cutaways:[part]};
  const camera={x:-3,y:1.8,z:0},actor={x:1,y:0,z:0};
@@ -493,7 +495,7 @@ test('legacy 30-room records remain valid but do not compete with 50-room result
  assert.equal(validResult(old),true);assert.equal(current.end,50);assert.equal(bestResult([old,current],old).id,'old');
 });
 
-import {chaseLayout,chaseLanes,chaseLowPass,lowPassOverlap} from '../sample/plugins/night-hotel/chase-layout.js';
+import {chaseLayout,chaseLanes,chaseLowPass,lowPassOverlap} from '../sample/rooms/night-hotel/chase-layout.js';
 test('chase layouts have varied, unobstructed side lanes',()=>{
  const layouts=Array.from({length:5},(_,i)=>chaseLayout(30+i));
  assert.equal(new Set(layouts.map(JSON.stringify)).size,5);
@@ -534,7 +536,7 @@ test('chase checkpoint allows the whole party to restart before the intro',()=>{
 });
 
 test('bundled visual assets have provenance and valid file signatures',async()=>{
- const {readFileSync}=await import('node:fs');const root='sample/plugins/night-hotel/';
+ const {readFileSync}=await import('node:fs');const root='sample/rooms/night-hotel/';
  const rows=['models','textures-icons','interiors'].flatMap(name=>JSON.parse(readFileSync(root+'art/'+name+'.json','utf8')));
  for(const row of rows){const bytes=readFileSync(root+row.to);assert.match(row.sha,/^[0-9a-f]{40}$/);assert.ok(['CC0','CC-BY-3.0'].includes(row.license));if(row.to.endsWith('.glb'))assert.equal(bytes.toString('ascii',0,4),'glTF');if(row.to.endsWith('.png'))assert.equal(bytes.toString('ascii',1,4),'PNG');if(row.to.endsWith('.svg'))assert.match(bytes.toString(),/<svg/);if(row.to.endsWith('.jpg'))assert.equal(bytes.readUInt16BE(0),0xffd8);}
 });
@@ -563,7 +565,7 @@ test('chase low barriers are limited to two rooms, separated from solid obstacle
  for(const n of [31,33]){const b=chaseLowPass(n);for(const o of chaseLayout(n))assert.ok(Math.abs(b.z-o.z)>(b.depth+o.d)/2);}
 });
 
-import {closetPeekPose,CLOSET_PEEK,CLOSET_LOUVERS,closetCameraMode,outsideClosetCamera} from '../sample/plugins/night-hotel/closet-view.js';
+import {closetPeekPose,CLOSET_PEEK,CLOSET_LOUVERS,closetCameraMode,outsideClosetCamera} from '../sample/rooms/night-hotel/closet-view.js';
 test('closet view stays within the cabinet and faces the louvers on both sides',()=>{
  for(const yaw of [-Math.PI/2,Math.PI/2]){
   const closet={position:{x:40,z:-12},yaw};
@@ -645,7 +647,7 @@ test('checkpoint rear door can be reopened from either side without repeating pr
 });
 
 test('a closed door pulls the camera in front of it and stays visible',async()=>{
- const {createDoorCamera,updateCutaway}=await import('../sample/plugins/night-hotel/cutaway.js');
+ const {createDoorCamera,updateCutaway}=await import('../sample/rooms/night-hotel/cutaway.js');
  const door={frame:{visible:true},pivot:{rotation:{y:0}}},full={visible:true};
  const bounds={min:{x:-.82,y:0,z:1.8},max:{x:.82,y:2.45,z:2.2}};
  const rooms=[{group:{visible:true},roof:null,cutaways:[{full,low:null,bounds,door}]}];

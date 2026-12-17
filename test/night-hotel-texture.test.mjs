@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createDoor, orientTextTexture, doorHandleAt } from '../sample/plugins/night-hotel/hotel.js';
+import { createDoor, orientTextTexture, doorHandleAt } from '../sample/rooms/night-hotel/index.js';
 
 test('door text counteracts a mirrored room without changing the hinge', () => {
   const old = globalThis.document;
@@ -32,7 +32,7 @@ test('door text counteracts a mirrored room without changing the hinge', () => {
   }
 });
 
-import { fitArtModel } from '../sample/plugins/night-hotel/art.js';
+import { fitArtModel } from '../sample/rooms/night-hotel/art.js';
 test('fitted art keeps the exact collision footprint, top height and shared geometry',()=>{
  const template=new THREE.Group();
  const material=new THREE.MeshStandardMaterial({name:'lamp'});
@@ -75,7 +75,7 @@ test('keyholes are present on both faces and nearest lock follows the leaf',()=>
  for(const angle of [0,Math.PI/2]){door.pivot.rotation.y=angle;parent.updateMatrixWorld(true);for(const lock of door.locks)assert.equal(doorHandleAt(door,lock.getWorldPosition(new THREE.Vector3()),true),lock);}
 });
 
-import {keyModel,lockpickModel,lockFrame,unlockGrip,placeHandTool,resetHeldModels} from '../sample/plugins/night-hotel/items.js';
+import {keyModel,lockpickModel,lockFrame,unlockGrip,placeHandTool,resetHeldModels} from '../sample/rooms/night-hotel/items.js';
 test('unlock tools align their tip with both lock faces, even on mirrored doors',()=>{
  const mat=new THREE.MeshBasicMaterial(),palette={wood:mat,trim:mat,gold:mat,dark:mat};
  for(const mirror of [-1,1]){
@@ -93,8 +93,8 @@ test('unlock tools align their tip with both lock faces, even on mirrored doors'
 });
 
 test('disposing item instances or rooms does not dispose cached key and pick resources',async()=>{
- const {keyModel,lockpickModel,lighterModel,disposeItem}=await import('../sample/plugins/night-hotel/items.js');
- const {disposeHotel}=await import('../sample/plugins/night-hotel/hotel.js');
+ const {keyModel,lockpickModel,lighterModel,disposeItem}=await import('../sample/rooms/night-hotel/items.js');
+ const {disposeHotel}=await import('../sample/rooms/night-hotel/index.js');
  for(const make of [keyModel,lockpickModel]){
   const a=make(),b=make();const geo=b.children[0].geometry,mat=b.children[0].material;let disposed=0;
   const onDispose=()=>disposed++;geo.addEventListener('dispose',onDispose);mat.addEventListener('dispose',onDispose);
@@ -107,8 +107,8 @@ test('disposing item instances or rooms does not dispose cached key and pick res
 });
 
 test('door slab stays solid after batching, mirroring and disposal of another door',async()=>{
- const {optimizeRoom}=await import('../sample/plugins/night-hotel/optimize.js');
- const {disposeHotel}=await import('../sample/plugins/night-hotel/hotel.js');
+ const {optimizeRoom}=await import('../sample/rooms/night-hotel/optimize.js');
+ const {disposeHotel}=await import('../sample/rooms/night-hotel/index.js');
  const palette=Object.fromEntries(['wood','trim','gold','door','serviceDoor'].map(k=>[k,new THREE.MeshStandardMaterial()]));
  for(const service of [false,true])for(const mirror of [-1,1]){
   const group=new THREE.Group();group.scale.x=mirror;group.rotation.y=Math.PI/2;
@@ -135,8 +135,8 @@ test('door slab stays solid after batching, mirroring and disposal of another do
 });
 
 test('door trim geometry is shared locally but not disposed by another room',async()=>{
- const {disposeHotel}=await import('../sample/plugins/night-hotel/hotel.js');
- const {optimizeRoom}=await import('../sample/plugins/night-hotel/optimize.js');
+ const {disposeHotel}=await import('../sample/rooms/night-hotel/index.js');
+ const {optimizeRoom}=await import('../sample/rooms/night-hotel/optimize.js');
  const material=new THREE.MeshStandardMaterial();
  const palette={wood:material,trim:material,gold:material};
  const group=new THREE.Group(),other=new THREE.Group();

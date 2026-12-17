@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createPresence} from '../sample/plugins/night-hotel/presence.js';
+import {createPresence} from '../sample/rooms/night-hotel/presence.js';
 test('presence silhouettes and animations stay distinct and bounded',()=>{
  const profiles={};
  for(const kind of ['rush','echo','hush']){

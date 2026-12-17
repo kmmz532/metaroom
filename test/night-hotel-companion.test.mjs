@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createBody } from '../sample/plugins/ai-companion/body.js';
 import { chooseCloset, closetDoor, createCompanionGame, freeClosets, reachableClosets, searchTask } from '../sample/plugins/night-hotel/companion-game.js';
-import { chasePosition, closetCode, closetIndex, closetRoom, createRun, firstRoom, isClosetHidden, isEliminated, livingMembers, othersClosetMoves, passageIsOpen, planRoom, ROOM_COUNT, roomPositions, sideOpen, stillness, threatExposes, threatPosition } from '../sample/plugins/night-hotel/game.js';
-import { createHotelRoom, createPalette, disposeHotel } from '../sample/plugins/night-hotel/hotel.js';
+import { chasePosition, closetCode, closetIndex, closetRoom, createRun, firstRoom, isClosetHidden, isEliminated, livingMembers, othersClosetMoves, passageIsOpen, sideOpen, stillness, threatExposes, threatPosition } from '../sample/plugins/night-hotel/game.js';
+import { planRoom, ROOM_COUNT, roomPositions } from '../sample/rooms/night-hotel/room-plan.js';
+import { createHotelRoom, createPalette, disposeHotel } from '../sample/rooms/night-hotel/index.js';
 import { clearApproach } from '../sample/plugins/night-hotel/interaction-assist.js';
-import { atExitApproach, contains, perimeter, progressZ, worldToLocal } from '../sample/plugins/night-hotel/world-map.js';
+import { atExitApproach, contains, perimeter, progressZ, worldToLocal } from '../sample/rooms/night-hotel/world-map.js';
 
 // 質感の画像は描かない
 const brush = new Proxy({}, { get: (_, name) => (name === 'createImageData' || name === 'getImageData'

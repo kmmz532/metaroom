@@ -1,5 +1,6 @@
 import { failureFrame } from './failure-sequence.js';
-import { ROOM_COUNT, validStats, CHECKPOINTS, validFailure, firstRoom, difficultyOf, validDifficulty } from './game.js';
+import { validStats, validFailure, firstRoom, difficultyOf, validDifficulty } from './game.js';
+import { ROOM_COUNT, CHECKPOINTS } from '../../rooms/night-hotel/room-plan.js';
 const KEY = 'metaroom.night-hotel.results.v1';
 export const HISTORY_LIMIT = 50;
 export const resultOutcome=r=>r.outcome??'complete';

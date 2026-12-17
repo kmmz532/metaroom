@@ -28,7 +28,7 @@ The following CC0 1.0 sounds from OpenGameArt were trimmed, pitched, filtered, l
 
 Existing core footstep assets are unchanged.
 
-## Rooms 031-050 music
+## Rooms 030-050 music
 
 Still Corridor and Last Circuit were arranged from these Freesound recordings, each published under CC0 1.0. The tracks use the recordings with edits to timing, pitch, EQ and level.
 
@@ -37,7 +37,7 @@ Still Corridor and Last Circuit were arranged from these Freesound recordings, e
 - [Floor Tom by timgosden](https://freesound.org/people/timgosden/sounds/58899/) and [Metal pipe strike by Anthousai](https://freesound.org/people/Anthousai/sounds/406555/) appear in Last Circuit.
 - [Creaky Metal Door and Spooky Wind by Breviceps](https://freesound.org/people/Breviceps/sounds/683012/) appears in Still Corridor.
 
-Narrow Passage is an original composition for the rooms 031-034 chase. Its synth bass, synth lead, riser and sub layers are synthesized, and the instruments come from these CC0 1.0 recorded libraries:
+Narrow Passage is an original composition for the rooms 030-034 chase. Its synth bass, synth lead, riser and sub layers are synthesized, and the instruments come from these CC0 1.0 recorded libraries:
 
 - [VSCO 2 Community Edition by Versilian Studios](https://github.com/sgossner/VSCO-2-CE): string sections, contrabass, horn, trombone and bass drum
 - [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums): kick, snare, toms, hi-hat and crash
@@ -51,7 +51,7 @@ Reception Groove is an original piece with piano melody and chords, played with 
 
 ## Fonts
 
-- Cinzel Latin 600 (The Cinzel Project Authors), via [Fontsource](https://github.com/fontsource/font-files/tree/main/fonts/google/cinzel). SIL Open Font License 1.1; see `fonts/OFL-Cinzel.txt`. Used for hotel display numerals and door plaques. Japanese text uses local system font fallbacks.
+- Cinzel Latin 600 (The Cinzel Project Authors), via [Fontsource](https://github.com/fontsource/font-files/tree/main/fonts/google/cinzel). SIL Open Font License 1.1; see [`OFL-Cinzel.txt`](../../plugins/night-hotel/fonts/OFL-Cinzel.txt). Used for hotel display numerals and door plaques. Japanese text uses local system font fallbacks.
 
 ## Visual assets
 

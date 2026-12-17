@@ -1,7 +1,7 @@
-import { chaseFootfall } from './chase-layout.js';
+import { chaseFootfall } from '../../rooms/night-hotel/chase-layout.js';
 // Hotel sound direction: quiet ambience that comes and goes, occasional noises, the approaching threat, heartbeat and chase music.
-// Recordings are CC0 (see CREDITS.md). Playback and the volume setting belong to the audio plugin.
-import { CHASE_END, CHASE_START, ROOM_COUNT } from './game.js';
+// Recordings are CC0 (see rooms/night-hotel/CREDITS.md). Playback and the volume setting belong to the audio plugin.
+import { CHASE_END, CHASE_START, ROOM_COUNT } from '../../rooms/night-hotel/room-plan.js';
 
 const DISTANT = ['creak-1', 'door', 'creak-2', 'knock', 'moan'];
 const THREATENED = ['waiting', 'warning', 'passing', 'rebound', 'chase-intro', 'chase'];

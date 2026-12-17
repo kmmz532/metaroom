@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {dresserProps,drawerPose,looseKeyPose,guestKeyPose} from '../sample/plugins/night-hotel/surface-props.js';
-import {keyModel,lockpickModel,restModel} from '../sample/plugins/night-hotel/items.js';
-import {keepCameraOutsideFurniture,updateCutaway} from '../sample/plugins/night-hotel/cutaway.js';
+import {dresserProps,drawerPose,looseKeyPose,guestKeyPose} from '../sample/rooms/night-hotel/surface-props.js';
+import {keyModel,lockpickModel,restModel} from '../sample/rooms/night-hotel/items.js';
+import {keepCameraOutsideFurniture,updateCutaway} from '../sample/rooms/night-hotel/cutaway.js';
 test('seeded surface props vary while remaining on their support and separated',()=>{
  const seen=new Set();
  for(let seed=0;seed<500;seed++){

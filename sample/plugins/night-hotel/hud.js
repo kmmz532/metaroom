@@ -1,5 +1,6 @@
-import { inventoryOf, sideKeyTaken, sideUnlocked, ROOM_COUNT, doorNumber } from './game.js';
-import { createItemThumbnails } from './items.js';
+import { inventoryOf, sideKeyTaken, sideUnlocked } from './game.js';
+import { ROOM_COUNT, doorNumber } from '../../rooms/night-hotel/room-plan.js';
+import { createItemThumbnails } from '../../rooms/night-hotel/items.js';
 const labels={F:'flashlight',P:'lockpick',L:'lighter'};
 const setText=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
 export function createHotelHud(t){

@@ -1,5 +1,6 @@
 import { bestResult, formatDuration, resultOutcome, clearedRooms } from './results.js';
-import { doorNumber, difficultyOf } from './game.js';
+import { difficultyOf } from './game.js';
+import { doorNumber } from '../../rooms/night-hotel/room-plan.js';
 function el(tag,text,className){
   const n=document.createElement(tag);
   if(text!==undefined)n.textContent=text;

@@ -1,6 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {roomPositions} from '../sample/plugins/night-hotel/game.js';
-import {localToWorld,worldToLocal,entryLocal,exitLocal,roomBounds,routeAt,progressZ,perimeter,contains} from '../sample/plugins/night-hotel/world-map.js';
+import { roomPositions } from '../sample/rooms/night-hotel/room-plan.js';
+import {localToWorld,worldToLocal,entryLocal,exitLocal,roomBounds,routeAt,progressZ,perimeter,contains} from '../sample/rooms/night-hotel/world-map.js';
 test('seeded spatial chains join exactly without intersecting room interiors',()=>{
  let bends=0,min=3;
  for(let seed=0;seed<100;seed++){
@@ -49,8 +49,8 @@ test('all generated hotel rooms fit the extended multiplayer codec',async()=>{
  }
 });
 
-import {turnRooms,planRoom} from '../sample/plugins/night-hotel/game.js';
-import {dresserPlacement,footprint,overlaps,numberedDoorClearances,furnishRoom,serviceLeverPlacement,closetSlots,closetClearance,guestAccessoryPlacement,corridorFurniture,CORRIDOR} from '../sample/plugins/night-hotel/layout.js';
+import { turnRooms, planRoom } from '../sample/rooms/night-hotel/room-plan.js';
+import {dresserPlacement,footprint,overlaps,numberedDoorClearances,furnishRoom,serviceLeverPlacement,closetSlots,closetClearance,guestAccessoryPlacement,corridorFurniture,CORRIDOR} from '../sample/rooms/night-hotel/layout.js';
 test('seeded turn rooms vary by run while keeping introductory rooms and special room layouts intact',()=>{
  const variants=new Set();
  for(let seed=0;seed<100;seed++){
