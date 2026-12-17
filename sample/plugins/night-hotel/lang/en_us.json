@@ -1,0 +1,21 @@
+{
+  "hotel.name": "Night Hotel",
+  "hotel.open": "Open door",
+  "hotel.retry": "Try again",
+  "hotel.exit": "Leave hotel",
+  "hotel.hide": "Hide",
+  "hotel.unhide": "Get out",
+  "hotel.closet": "Closet",
+  "hotel.take": "Take",
+  "hotel.key": "Key",
+  "hotel.check": "Check",
+  "hotel.wait": "Wait until the presence has passed.",
+  "hotel.locked": "The door needs a key.",
+  "hotel.failed": "The presence found you. Try again.",
+  "hotel.complete": "Escaped. All doors cleared.",
+  "hotel.warning": "The lights are flickering. Hide in a closet!",
+  "hotel.passing": "Something is passing. Stay hidden.",
+  "hotel.hidden": "Hidden in the closet. Interact to get out.",
+  "hotel.findKey": "Find the key on the dresser.",
+  "hotel.next": "Open the numbered door and continue."
+}

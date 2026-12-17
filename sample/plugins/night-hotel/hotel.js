@@ -1,0 +1,276 @@
+import * as THREE from 'three';
+import { doorNumber, hasThreat, needsKey, roomId } from './game.js';
+
+const WIDTH = 6.4;
+const DEPTH = 8;
+const HEIGHT = 2.8;
+const brass = 0xb99350;
+
+function texture(paint, repeatX = 1, repeatY = 1) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  paint(ctx);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(repeatX, repeatY);
+  return map;
+}
+
+export function createPalette() {
+  const wood = texture((ctx) => {
+    ctx.fillStyle = '#493023';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 180; i++) {
+      const x = (i * 73) % 256;
+      ctx.strokeStyle = i % 2 ? '#684734' : '#342218';
+      ctx.globalAlpha = 0.22;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.bezierCurveTo(x + 9, 80, x - 8, 180, x, 256);
+      ctx.stroke();
+    }
+  });
+  const wallpaper = texture((ctx) => {
+    ctx.fillStyle = '#53614d';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 32) {
+      ctx.fillStyle = '#465641';
+      ctx.fillRect(x, 0, 13, 256);
+      ctx.strokeStyle = '#778064';
+      ctx.strokeRect(x + 2, 0, 9, 256);
+      for (let y = 16; y < 256; y += 32) {
+        ctx.beginPath();
+        ctx.ellipse(x + 16, y, 4, 8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }, 2, 1);
+  const floor = texture((ctx) => {
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = ['#61432d', '#705039', '#533c2e'][i % 3];
+      ctx.fillRect(i * 32, 0, 31, 256);
+      ctx.strokeStyle = '#36271e';
+      ctx.beginPath();
+      ctx.moveTo(i * 32, (i * 83) % 256);
+      ctx.lineTo(i * 32 + 32, (i * 83) % 256);
+      ctx.stroke();
+    }
+  }, 3, 3);
+  const carpet = texture((ctx) => {
+    ctx.fillStyle = '#702b30';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = '#c49a62';
+    ctx.lineWidth = 3;
+    for (const x of [12, 21, 235, 244]) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 256);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= 256; y += 64) {
+      ctx.beginPath();
+      ctx.moveTo(128, y - 25);
+      ctx.lineTo(183, y);
+      ctx.lineTo(128, y + 25);
+      ctx.lineTo(73, y);
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }, 1, 3);
+  const mat = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
+  return {
+    wood: mat(0xffffff, { map: wood }),
+    wall: mat(0xffffff, { map: wallpaper }),
+    floor: mat(0xffffff, { map: floor }),
+    carpet: mat(0xffffff, { map: carpet }),
+    trim: mat(0x402a20),
+    ceiling: mat(0x777064),
+    gold: mat(brass, { metalness: 0.65, roughness: 0.35 }),
+    dark: mat(0x100e0d),
+    glass: mat(0xdcb67a, { emissive: 0xe39b45, emissiveIntensity: 0.8 }),
+    red: mat(0x63272d),
+    paper: mat(0xcab78e)
+  };
+}
+
+function box(parent, material, x, y, z, w, h, d) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+
+function plaque(parent, text, x, y, z, width = 0.52) {
+  const map = texture((ctx) => {
+    ctx.fillStyle = '#362820';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = '#be9858';
+    ctx.lineWidth = 9;
+    ctx.strokeRect(10, 10, 236, 236);
+    ctx.fillStyle = '#efd5a1';
+    ctx.font = 'bold 48px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 128, 128, 220);
+  });
+  return box(parent, new THREE.MeshBasicMaterial({ map }), x, y, z, width, width * 0.48, 0.025);
+}
+
+// The door faces +Z; its pivot is at the left edge.
+export function createDoor(parent, palette, { x = 0, z = 0, label = '001' } = {}) {
+  const frame = new THREE.Group();
+  frame.position.set(x, 0, z);
+  parent.add(frame);
+  for (const side of [-1, 1]) {
+    box(frame, palette.trim, side * 0.67, 1.17, 0, 0.15, 2.34, 0.25);
+    box(frame, palette.gold, side * 0.59, 1.15, 0.13, 0.025, 2.28, 0.03);
+  }
+  box(frame, palette.trim, 0, 2.34, 0, 1.48, 0.18, 0.25);
+  const pivot = new THREE.Group();
+  pivot.position.x = -0.59;
+  pivot.userData.moving = true;
+  frame.add(pivot);
+  box(pivot, palette.wood, 0.59, 1.13, 0, 1.18, 2.26, 0.12);
+  for (const y of [0.52, 1.35, 1.86]) {
+    box(pivot, palette.trim, 0.59, y, 0.075, 0.9, y === 1.35 ? 0.58 : 0.46, 0.035);
+    box(pivot, palette.wood, 0.59, y, 0.1, 0.79, y === 1.35 ? 0.47 : 0.35, 0.025);
+  }
+  box(pivot, palette.gold, 1.03, 1.05, 0.10, 0.085, 0.23, 0.04);
+  box(pivot, palette.gold, 1.00, 1.05, 0.18, 0.18, 0.055, 0.12);
+  plaque(pivot, label, 0.59, 1.86, 0.13);
+  return { frame, pivot };
+}
+
+export function createHotelRoom(scene, palette, number) {
+  const x = 40;
+  const z = -(number - 1) * (DEPTH + 0.2);
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.visible = false;
+  scene.add(group);
+  const bounds = { minX: x - WIDTH / 2, maxX: x + WIDTH / 2, minZ: z - DEPTH / 2, maxZ: z + DEPTH / 2 };
+  const colliders = [];
+  const solid = (cx, cz, w, d) => ({
+    minX: x + cx - w / 2, maxX: x + cx + w / 2, minZ: z + cz - d / 2, maxZ: z + cz + d / 2
+  });
+  box(group, palette.floor, 0, -0.05, 0, WIDTH, 0.1, DEPTH);
+  box(group, palette.ceiling, 0, HEIGHT + 0.05, 0, WIDTH, 0.1, DEPTH);
+  box(group, palette.carpet, 0, 0.006, 0, 1.85, 0.012, DEPTH - 0.3);
+  for (const side of [-1, 1]) {
+    const wallX = side * (WIDTH / 2 + 0.06);
+    box(group, palette.wall, wallX, HEIGHT / 2, 0, 0.12, HEIGHT, DEPTH);
+    box(group, palette.wood, wallX - side * 0.08, 0.44, 0, 0.07, 0.88, DEPTH);
+    for (const y of [0.08, 0.92, 2.66]) box(group, palette.trim, wallX - side * 0.14, y, 0, 0.09, 0.10, DEPTH);
+    for (let i = -3; i <= 3; i++) {
+      box(group, palette.trim, wallX - side * 0.13, 0.46, i, 0.04, 0.72, 0.045);
+    }
+    const backZ = side * (DEPTH / 2 + 0.06);
+    for (const s of [-1, 1]) {
+      box(group, palette.wall, s * 1.99, HEIGHT / 2, backZ, 2.42, HEIGHT, 0.12);
+      box(group, palette.wood, s * 1.99, 0.43, backZ - side * 0.08, 2.42, 0.86, 0.08);
+    }
+    box(group, palette.wall, 0, 2.64, backZ, 1.56, 0.32, 0.12);
+  }
+  // A closed rear door and a hinged numbered exit.
+  const rear = createDoor(group, palette, { z: DEPTH / 2 - 0.03, label: doorNumber(number - 1) });
+  rear.frame.rotation.y = Math.PI;
+  const door = createDoor(group, palette, { z: -DEPTH / 2 + 0.03, label: doorNumber(number) });
+  const lights = [];
+  for (const dz of [-2.3, 2.1]) {
+    box(group, palette.trim, 0, 2.70, dz, WIDTH, 0.16, 0.20);
+    box(group, palette.gold, 0, 2.46, dz, 0.10, 0.35, 0.10);
+    box(group, palette.gold, 0, 2.29, dz, 0.48, 0.08, 0.48);
+    box(group, palette.glass, 0, 2.37, dz, 0.34, 0.20, 0.34);
+    const light = new THREE.PointLight(0xffbd76, 8, 8, 2);
+    light.position.set(0, 2.24, dz);
+    group.add(light);
+    lights.push(light);
+  }
+  // A dresser, drawer pulls, a book and a small framed picture.
+  const tableX = 2.55;
+  const tableZ = number % 3 - 1;
+  box(group, palette.wood, tableX, 0.48, tableZ, 0.9, 0.89, 1.15);
+  box(group, palette.trim, tableX, 0.95, tableZ, 1.0, 0.10, 1.23);
+  for (const y of [0.27, 0.53, 0.78]) {
+    box(group, palette.trim, tableX - 0.47, y, tableZ, 0.035, 0.2, 1.04);
+    box(group, palette.gold, tableX - 0.51, y, tableZ, 0.08, 0.04, 0.22);
+  }
+  box(group, palette.red, tableX, 1.03, tableZ + 0.34, 0.29, 0.06, 0.39);
+  box(group, palette.paper, tableX, 1.03, tableZ + 0.34, 0.27, 0.035, 0.37);
+  box(group, palette.gold, 3.12, 1.77, tableZ, 0.06, 0.72, 0.86);
+  box(group, palette.dark, 3.08, 1.77, tableZ, 0.04, 0.60, 0.73);
+  box(group, palette.red, 3.05, 1.70, tableZ, 0.015, 0.26, 0.38);
+  colliders.push(solid(tableX, tableZ, 1.0, 1.23));
+  const key = new THREE.Group();
+  key.position.set(tableX, 1.09, tableZ - 0.25);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.026, 8, 20), palette.gold);
+  ring.rotation.x = Math.PI / 2;
+  key.add(ring);
+  box(key, palette.gold, 0.19, 0, 0, 0.25, 0.035, 0.045);
+  box(key, palette.gold, 0.29, 0, 0.055, 0.055, 0.035, 0.13);
+  key.visible = needsKey(number);
+  group.add(key);
+  // Closet opens towards the centre aisle (+X).
+  const closet = new THREE.Group();
+  closet.position.set(-2.65, 0, 0.65);
+  group.add(closet);
+  box(closet, palette.wood, -0.40, 1.12, 0, 0.10, 2.24, 1.36);
+  for (const side of [-1, 1]) box(closet, palette.wood, 0, 1.12, side * 0.65, 0.9, 2.24, 0.10);
+  box(closet, palette.trim, 0, 2.26, 0, 0.96, 0.14, 1.42);
+  const shutters = [];
+  for (const side of [-1, 1]) {
+    const hinge = new THREE.Group();
+    hinge.position.set(0.45, 0, side * 0.59);
+    closet.add(hinge);
+    box(hinge, palette.wood, 0, 1.12, -side * 0.26, 0.10, 2.15, 0.53);
+    for (let i = 0; i < 5; i++) box(hinge, palette.trim, 0.065, 1.55 + i * 0.085, -side * 0.26, 0.04, 0.035, 0.39);
+    box(hinge, palette.gold, 0.10, 1.04, -side * 0.44, 0.10, 0.10, 0.035);
+    hinge.rotation.y = -side * Math.PI / 2;
+    shutters.push({ hinge, side });
+  }
+  const closetCollider = solid(-2.65, 0.65, 0.9, 1.36);
+  const creature = new THREE.Group();
+  const shadow = new THREE.MeshBasicMaterial({ color: 0x080609 });
+  const eye = new THREE.MeshBasicMaterial({ color: 0xff8862 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.48, 12, 10), shadow);
+  body.scale.set(1, 1.5, 0.7);
+  creature.add(body);
+  for (const side of [-1, 1]) {
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), eye);
+    orb.position.set(side * 0.18, 0.13, 0.36);
+    creature.add(orb);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.85, 8), shadow);
+    tail.position.set(side * 0.31, -0.42, 0);
+    tail.rotation.z = side * 0.3;
+    creature.add(tail);
+  }
+  creature.visible = false;
+  if (hasThreat(number)) group.add(creature);
+  return {
+    id: roomId(number), group, bounds, colliders, closetCollider, lights, shutters, creature, key, door,
+    spawn: { x, z: z + 2.8 },
+    exit: { x, z: z - 3.8 },
+    keyTarget: { x: x + tableX - 0.57, z: z + tableZ },
+    hideTarget: { x: x - 1.85, z: z + 0.65 },
+    hidePosition: { x: x - 2.65, z: z + 0.65 },
+    centre: { x, z }
+  };
+}
+
+export function disposeHotel(groups) {
+  const resources = new Set();
+  for (const group of groups) {
+    group.traverse((node) => {
+      if (node.geometry) resources.add(node.geometry);
+      for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+        if (!material) continue;
+        resources.add(material);
+        if (material.map) resources.add(material.map);
+      }
+    });
+    group.removeFromParent();
+  }
+  for (const resource of resources) resource.dispose();
+}

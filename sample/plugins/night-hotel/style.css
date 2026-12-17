@@ -1,0 +1,81 @@
+.night-hotel-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  pointer-events: none;
+  color: #f3e5cb;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.night-hotel-hud[hidden],
+.night-hotel-hud button[hidden] {
+  display: none;
+}
+.night-hotel-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 35%, #100a0880 78%, #080504cc);
+}
+.night-hotel-hud[data-phase='warning'] .night-hotel-vignette {
+  background: radial-gradient(ellipse at center, transparent 35%, #58312388 80%, #26090be0);
+}
+.night-hotel-hud[data-phase='failed'] .night-hotel-vignette {
+  background: radial-gradient(ellipse at center, #22050766, #160406ed);
+}
+.night-hotel-panel {
+  position: absolute;
+  top: max(64px, calc(env(safe-area-inset-top) + 52px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(88vw, 380px);
+  padding: 10px 14px;
+  text-align: center;
+  background: linear-gradient(135deg, #251c18ed, #120f0eea);
+  border: 1px solid #ac8756;
+  box-shadow: 0 4px 20px #0009;
+  border-radius: 3px;
+}
+.night-hotel-panel small {
+  display: block;
+  letter-spacing: 0.28em;
+  font-size: 10px;
+  color: #d5b578;
+}
+.night-hotel-panel strong {
+  display: block;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+}
+.night-hotel-panel p {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+.night-hotel-controls {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.night-hotel-controls button {
+  pointer-events: auto;
+  background: #382923;
+  border: 1px solid #84643f;
+  color: #f3e5cb;
+  padding: 4px 12px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.night-hotel-controls button:hover {
+  background: #674c36;
+}
+.night-hotel-hud[data-hidden='true'] .night-hotel-vignette {
+  background: radial-gradient(ellipse at center, transparent 12%, #080504c9 58%, #050302f5);
+}
+@media (max-width: 600px) {
+  .night-hotel-panel {
+    top: max(58px, calc(env(safe-area-inset-top) + 45px));
+    padding: 6px 10px;
+  }
+  .night-hotel-panel strong {
+    font-size: 18px;
+  }
+}

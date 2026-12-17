@@ -21,6 +21,7 @@ import portal from 'metaroom/plugins/portal';
 import portalGate from './plugins/portal-gate/index.js';
 import shaderStyles from './plugins/shaders/index.js';
 import worldLink, { lang as worldLinkLang } from 'metaroom/plugins/world-link';
+import nightHotel, { lang as hotelLang } from './plugins/night-hotel/index.js';
 
 // ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ・キー操作・設定画面。metaroom の createMetaroom） ----
 const app = createMetaroom({
@@ -35,7 +36,8 @@ const app = createMetaroom({
     emoteCustomizeLang,
     expressionCustomizeLang,
     multiplayerLang,
-    worldLinkLang
+    worldLinkLang,
+    hotelLang
   ],
   background: 0x1f2937,
   keys: { load: () => loadPref('sample:keys', {}), save: (value) => savePref('sample:keys', value) }
@@ -219,6 +221,8 @@ host.use(
   })
 );
 
+host.use(nightHotel({ roomGroup }));
+
 // ---- ほかのワールドへのポータル（world-link プラグイン） ----
 // サンプルでは同じページへつなぐ。移った先では、庭のこのポータルの前に着く
 const WORLD_GATE = { x: GARDEN.x + 3, z: GARDEN.z - GARDEN.half + 0.5 };
@@ -328,7 +332,13 @@ host.menu.add('tools', () => [
     visible: () => avatar.hasSource(avatar.root),
     run: () => avatar.reset()
   },
-  { label: t('sample.menu.respawn'), icon: 'house', order: 30, run: () => player.position.copy(SPAWN) }
+  { label: t('sample.menu.respawn'), icon: 'house', order: 30, run: () => {
+    const portalApi = host.plugins.get('portal');
+    if (portalApi.isUsing()) return;
+    host.plugins.get('night-hotel').leave();
+    portalApi.setArea('room');
+    player.position.copy(SPAWN);
+  } }
 ]);
 // 右下のバーのメニューのボタンは createMetaroom、視点と写真のボタンは createPlayer が扱う
 // キー操作は createPlayer が行う。部屋のパネルやチャットを開いている間は渡さず、Enter でチャットを開く
