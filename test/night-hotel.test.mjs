@@ -514,7 +514,7 @@ test('rare branches connect to the adjacent entrance and retain deterministic la
  for(let seed=0;seed<100;seed++){
   const positions=roomPositions(seed);assert.deepEqual(positions,roomPositions(seed));
   for(let i=0;i<positions.length;i++){
-   const r=positions[i];if(i+1<positions.length)assert.equal(r.exitX,positions[i+1].entryX);
+   const r=positions[i];assert.equal(r.entryX,0);
    assert.ok(Math.abs(r.exitX)+.74<r.width/2);
    if(r.decoyX!==null){assert.equal(r.decoyX,-r.exitX);assert.ok(Math.abs(r.exitX-r.decoyX)>1.48);}
    if(i+1<30||i+1>34){total++;if(r.decoyX!==null)normal++;}
@@ -573,7 +573,7 @@ test('low barrier auto crouch starts only after entering the collision footprint
 test('turn rooms reserve the entry and align the lateral corridor with the next entrance',()=>{
  for(let seed=0;seed<100;seed++){
   const positions=roomPositions(seed);
-  for(const n of [12,22,37]){const p=positions[n-1];assert.equal(planRoom(seed,n).layout,'turn');assert.equal(p.entryX,0);assert.equal(p.exitX,p.mirror*1.95);assert.equal(positions[n].entryX,p.exitX);assert.equal(p.decoyX,null);}
+  for(const n of [12,22,37]){const p=positions[n-1];assert.equal(planRoom(seed,n).layout,'turn');assert.equal(p.entryX,0);assert.equal(p.exitX,p.mirror*1.95);assert.equal(positions[n].entryX,0);assert.equal(p.decoyX,null);}
  }
 });
 

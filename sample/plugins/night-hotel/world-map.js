@@ -23,6 +23,8 @@ export const contains=(b,at,pad=0)=>Boolean(at&&at.x>=b.minX-pad&&at.x<=b.maxX+p
 export const entryLocal=p=>({x:p.entryX,z:p.depth/2});
 export const exitLocal=p=>p.bend?{x:p.bend*p.width/2,z:BEND_Z}:{x:p.exitX,z:-p.depth/2};
 function intersects(a,b,pad=0){return a.minX<b.maxX+pad-EPS&&a.maxX>b.minX-pad+EPS&&a.minZ<b.maxZ+pad-EPS&&a.maxZ>b.minZ-pad+EPS;}
+// Incoming doors stay centered in their own room; the world origin absorbs
+// the preceding room's lateral offset. This avoids corridor partition walls.
 // Search the small set of bend combinations. Reject overlaps before any
 // geometry is built. Prefer more bends, then the seed's existing mirror choices.
 export function placeRoomChain(canonical){

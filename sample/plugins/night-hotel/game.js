@@ -406,7 +406,7 @@ export function branchDoors(seed,number,layout){
 }
 // Rooms share a threshold; there is one actual door, on the preceding room.
 export function roomPositions(seed) {
-  let rear = 4.5, entryX=0;
+  let rear = 4.5;
   return placeRoomChain(Array.from({ length: ROOM_COUNT }, (_, index) => {
     const plan = planRoom(seed, index + 1);
     const depth = roomDepth(plan.layout);
@@ -415,8 +415,7 @@ export function roomPositions(seed) {
     const branch=branchDoors(seed,index+1,plan.layout);
     const turn=plan.layout==='turn';
     const exitX=turn?plan.mirror*1.95:branch.exit;
-    const position={centre,depth,width:roomWidth(plan.layout),entryX,exitX,decoyX:branch.decoy,mirror:plan.mirror,turn};
-    entryX=exitX;return position;
+    return {centre,depth,width:roomWidth(plan.layout),entryX:0,exitX,decoyX:branch.decoy,mirror:plan.mirror,turn};
   }));
 }
 
