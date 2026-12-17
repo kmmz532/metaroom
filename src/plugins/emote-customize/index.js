@@ -37,7 +37,7 @@ export default function emoteCustomize({ player, storageKey = 'emote-custom' }) 
       context.register('avatar-action', ACTION_ID, ({ motion }) => (motion ? definitionOf(motion) : null));
       const play = (motion) => player.playEmote(ACTION_ID, definitionOf(motion), { motion });
 
-      const draft = { motion: emptyMotion(), frame: 0, joint: 'rightUpperArm', id: null, name: '' };
+      const draft = { motion: emptyMotion(), frame: 0, joint: 'rightUpperArm', free: false, id: null, name: '' };
       const rotate = (dx, dy) => hooks.emit('look:rotate', { dx, dy });
       const open = () =>
         openEmoteDialog({

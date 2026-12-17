@@ -9,6 +9,24 @@
   padding: 2px;
   font-size: 11px;
 }
+.side-dialog button[hidden] {
+  display: none;
+}
+.emote-customize-lock {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  min-height: 30px;
+  padding: 2px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.emote-customize-lock[aria-pressed="false"] {
+  border-color: #f59e0b;
+  color: #fbbf24;
+}
 /* アバターの関節に重ねる点。位置は handles.js が毎フレーム決める */
 .emote-handles {
   position: absolute;
@@ -30,6 +48,14 @@
   cursor: grab;
   touch-action: none;
 }
+.emote-handles .emote-handle.finger {
+  width: 14px;
+  height: 14px;
+}
+.emote-handles .emote-handle.hips {
+  width: 24px;
+  height: 24px;
+}
 .emote-handles .emote-handle:active {
   cursor: grabbing;
 }
@@ -42,4 +68,7 @@
   position: absolute;
   inset: -8px;
   border-radius: 50%;
+}
+.emote-handle.finger::before {
+  inset: -2px;
 }

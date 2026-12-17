@@ -18,10 +18,20 @@ const MIN_HFOV = 60; // 縦長画面でも水平視野角がこの値を下回�
 const PORTRAIT_MIN_DISTANCE = 1.35;
 const FIRST_PERSON_PITCH_MIN = -1.15;
 const FIRST_PERSON_PITCH_MAX = 1.25;
-const THIRD_PERSON_PITCH_LIMIT = Math.PI / 2 - 0.02;
+const ORBIT_PITCH_LIMIT = Math.PI / 2 - 0.02;
 // ズーム: 顔に近づきすぎる手前でカメラを止め、それ以降は投影を拡大する
 const DISTANCE_MIN = 0.35;
 const DISTANCE_MAX = 4.2;
+
+// 体を見ながら操作する画面で見る部分。y は中心の高さ、span は写す範囲（どちらも身長に対する割合）
+export const BODY_PARTS = {
+  full: { y: 0.56, span: 1.36 },
+  upper: { y: 0.76, span: 0.75 },
+  face: { y: 0.85, span: 0.34 },
+  feet: { y: 0.2, span: 0.6 },
+  leftHand: { y: 0.45, span: 0.25 },
+  rightHand: { y: 0.45, span: 0.25 }
+};
 
 export function createViewCamera({ camera, actor, ceiling = Infinity, firstPersonFovKey = 'first-person-fov' }) {
   const vfov = { [VIEW.FIRST]: 60, [VIEW.SECOND]: 35, [VIEW.THIRD]: 45 };
@@ -32,8 +42,8 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
 
   const requestedDistance = () => (state.mode === VIEW.SECOND ? Math.min(state.distance, 1.8) : state.distance);
   // 視野角を狭めた分、同じ大きさに写るようカメラを離す倍率
-  const fovDistanceScale = () =>
-    Math.tan(THREE.MathUtils.degToRad(REFERENCE_VFOV / 2)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const fovDistanceScale = (fov = camera.fov) =>
+    Math.tan(THREE.MathUtils.degToRad(REFERENCE_VFOV / 2)) / Math.tan(THREE.MathUtils.degToRad(fov / 2));
   const orbitDistance = () => Math.max(requestedDistance(), PORTRAIT_MIN_DISTANCE / fovDistanceScale());
   // カメラがどれだけ寄っているか（距離 1.2 m 以上で 0、0.35 m で 1）。寄るほど注視点を顔へ近づける
   const closeUp = () => THREE.MathUtils.clamp((1.2 - state.distance) / 0.85, 0, 1);
@@ -47,11 +57,11 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
     camera.updateProjectionMatrix();
   }
   function setPitch(value) {
-    const third = state.mode === VIEW.THIRD;
+    const orbit = state.mode !== VIEW.FIRST;
     state.pitch = THREE.MathUtils.clamp(
       value,
-      third ? -THIRD_PERSON_PITCH_LIMIT : FIRST_PERSON_PITCH_MIN,
-      third ? THIRD_PERSON_PITCH_LIMIT : FIRST_PERSON_PITCH_MAX
+      orbit ? -ORBIT_PITCH_LIMIT : FIRST_PERSON_PITCH_MIN,
+      orbit ? ORBIT_PITCH_LIMIT : FIRST_PERSON_PITCH_MAX
     );
     return state.pitch;
   }
@@ -77,26 +87,82 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
       updateFov();
     }
   }
-  // 2人称で、画面の端を覆う画面（右 right px、下 bottom px）を避けて全身を写す。null で元に戻す
-  let cover = null;
-  function setBodyFrame(next) {
-    cover = next;
-    if (cover) return;
+  // ---- 体を見ながら操作する画面（ui/side-dialog.js）の間の写し方 ----
+  // 2人称で、画面の端を覆う画面（右 right px、下 bottom px）を避けて写す。null で元に戻す
+  let frame = null; // { right, bottom, y, span, offset, part }
+  let savedPitch = 0;
+  let pixel = 0; // 1 px が表す長さ（身長に対する割合）
+  function setBodyFrame(cover) {
+    if (cover) {
+      if (!frame) {
+        savedPitch = state.pitch;
+        setPitch(0.05);
+        frame = { ...BODY_PARTS.full, offset: new THREE.Vector3() };
+      }
+      Object.assign(frame, { right: 0, bottom: 0 }, cover);
+      return;
+    }
+    if (!frame) return;
+    frame = null;
     camera.clearViewOffset();
     updateFov();
+    setPitch(savedPitch);
   }
-  // 腕を上や横へ伸ばしても収まるよう、身長より広い範囲を写す。壁際でカメラを離せないときは視野角を広げる
-  function fitBody(x, baseY, z, height) {
-    const { right = 0, bottom = 0 } = cover;
+  // 見る部分（BODY_PARTS の名前）
+  function focusBody(part) {
+    if (!frame) return;
+    Object.assign(frame, { part, ...BODY_PARTS[part] });
+    frame.offset.set(0, 0, 0);
+  }
+  // 見る位置を、画面の上でのドラッグと同じ向きに動かす（px）
+  function panBody(dx, dy) {
+    if (!frame) return;
+    const x = THREE.MathUtils.clamp(dx * pixel, -1, 1);
+    frame.offset.x -= Math.cos(state.yaw) * x;
+    frame.offset.z += Math.sin(state.yaw) * x;
+    frame.offset.clampLength(0, 2);
+    frame.y = THREE.MathUtils.clamp(frame.y + dy * pixel, -0.5, 2);
+  }
+  // 画面の位置 (x, y) に見えているものを動かさずに、写す範囲を変える
+  function zoomBody(factor, x, y) {
+    if (!frame) return;
+    const span = THREE.MathUtils.clamp(frame.span * factor, 0.04, 4);
+    const ratio = span / frame.span - 1;
+    frame.span = span;
+    panBody((x - (window.innerWidth - frame.right) / 2) * ratio, (y - (window.innerHeight - frame.bottom) / 2) * ratio);
+    pixel *= ratio + 1;
+  }
+  // カメラを見る位置の周りに置き、写す範囲は視野角で決める（壁際でカメラを離せないときも、同じ範囲が写る）
+  function placeBodyCamera({ head, baseY, height, partPosition, clamp }) {
     const { innerWidth: w, innerHeight: h } = window;
-    const centerY = baseY + height * 0.56;
-    const reach = (height * 0.68) / Math.max(0.3, camera.position.distanceTo(tmpFocus.set(x, centerY, z)));
-    const scale = Math.max(h / Math.max(1, h - bottom), h / Math.max(1, w - right));
-    camera.fov = Math.min(110, THREE.MathUtils.radToDeg(2 * Math.atan(reach * scale)));
+    // 顔と手の位置はモデルと姿勢によって異なるため、ボーンの位置から求める
+    const at = frame.part && partPosition(frame.part);
+    if (at) {
+      frame.y = (at.y - baseY) / height;
+      frame.offset.set(at.x - head.x, 0, at.z - head.z).divideScalar(height);
+    }
+    frame.part = null;
+    const center = tmpFocus.copy(frame.offset).multiplyScalar(height);
+    center.x += head.x;
+    center.z += head.z;
+    center.y = baseY + frame.y * height;
+    const distance = orbitDistance() * fovDistanceScale(vfov[VIEW.SECOND]);
+    const horizontal = distance * Math.cos(state.pitch);
+    tmpCam.set(
+      center.x + Math.sin(state.yaw) * horizontal,
+      center.y + Math.sin(state.pitch) * distance,
+      center.z + Math.cos(state.yaw) * horizontal
+    );
+    clamp(tmpCam);
+    camera.position.copy(tmpCam);
+    const visible = frame.span * Math.max(h / Math.max(1, h - frame.bottom), h / Math.max(1, w - frame.right));
+    pixel = visible / h;
+    const reach = (visible * height) / 2 / Math.max(0.3, tmpCam.distanceTo(center));
+    camera.fov = Math.min(110, THREE.MathUtils.radToDeg(2 * Math.atan(reach)));
     camera.zoom = 1;
     camera.aspect = w / h;
-    camera.setViewOffset(w, h, right / 2, bottom / 2, w, h);
-    camera.lookAt(x, centerY, z);
+    camera.setViewOffset(w, h, frame.right / 2, frame.bottom / 2, w, h);
+    camera.lookAt(center);
   }
   // 1人称で見ている向き
   const lookDirection = (target) =>
@@ -111,7 +177,12 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
   const tmpFocus = new THREE.Vector3();
   // head: 目の位置。baseY: 注視点の高さの基準（足元）。height: 身長。
   // focus: 1人称で視線を寄せる先（{ target, weight }）。clamp(position): カメラの位置を範囲に収める
-  function update({ head, baseY, height, focus = null, clamp = () => {} }) {
+  // partPosition(part): 体の部分（face・leftHand・rightHand）の位置（世界座標）。なければ null
+  function update({ head, baseY, height, partPosition = () => null, focus = null, clamp = () => {} }) {
+    if (frame && state.mode === VIEW.SECOND) {
+      placeBodyCamera({ head, baseY, height, partPosition, clamp });
+      return;
+    }
     if (state.mode === VIEW.FIRST) {
       camera.position.copy(head);
       lookDirection(tmpDir);
@@ -123,15 +194,15 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
     const distance = orbitDistance() * fovDistanceScale();
     if (state.mode === VIEW.SECOND) {
       // カメラ位置はアバターの向きではなく視点操作（yaw）で決める（歩くたびにカメラが回り込まないように）
+      const horizontal = distance * Math.cos(state.pitch);
       tmpCam.set(
-        head.x + Math.sin(state.yaw) * distance,
-        THREE.MathUtils.clamp(head.y + 0.12, 0.35, ceiling - 0.2),
-        head.z + Math.cos(state.yaw) * distance
+        head.x + Math.sin(state.yaw) * horizontal,
+        THREE.MathUtils.clamp(head.y + distance * Math.sin(state.pitch), 0.1, ceiling - 0.2),
+        head.z + Math.cos(state.yaw) * horizontal
       );
       clamp(tmpCam);
       camera.position.copy(tmpCam);
-      if (cover) fitBody(head.x, baseY, head.z, height);
-      else camera.lookAt(head.x, baseY + height * THREE.MathUtils.lerp(0.62, 0.9, near), head.z);
+      camera.lookAt(head.x, baseY + height * THREE.MathUtils.lerp(0.62, 0.9, near), head.z);
       return;
     }
     // 3人称：背後から追従（全身と部屋が見やすい高さに注視）
@@ -157,6 +228,9 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
     zoom,
     updateFov,
     setBodyFrame,
+    focusBody,
+    panBody,
+    zoomBody,
     firstPersonFov: () => vfov[VIEW.FIRST],
     setFirstPersonFov,
     lookDirection,

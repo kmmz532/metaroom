@@ -4,7 +4,7 @@
 // 角度は歩行の関節角度の文献値を目安にしている
 // （股関節: 屈曲約30°・伸展約10°、膝: 遊脚期に最大約60°、腕振り: 約±15°）
 import * as THREE from 'three';
-import { applyHeadPose, applyJointPose, resetHands } from './joint-pose.js';
+import { applyHeadPose, applyJointPose, resetExtremities } from './joint-pose.js';
 
 export const DEG = Math.PI / 180;
 
@@ -367,6 +367,15 @@ function applyTrackedHandPose(rig, dt, proneAmt, context) {
   }
 }
 
+// 指の骨を曲げる。value は [付け根の曲げ, 先の曲げ, 開き]（度）、closed は value がないときの曲げ（度）
+function setFinger(entry, closed, value, weight) {
+  const bend = value ? THREE.MathUtils.lerp(closed, value[entry.segment === 0 ? 0 : 1], weight) : closed;
+  setJoint(entry, bend * DEG);
+  if (!value || entry.segment !== 0) return;
+  tmpSwingQuat.setFromAxisAngle(entry.spread, value[2] * DEG * weight);
+  entry.bone.quaternion.premultiply(tmpSwingQuat);
+}
+
 // ---- 体全体の姿勢 ----
 // phase: 歩行の位相（ラジアン）。walkAmt・runAmt・sprintAmt・sitAmt: 各姿勢の混ぜ具合（0〜1）。
 // context は次の値を持つ。
@@ -379,7 +388,7 @@ function applyTrackedHandPose(rig, dt, proneAmt, context) {
 export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, context) {
   const { root, actor, emote = null, crouch = 0, deep = 0, prone = 0, tuck = 0, rig, carryPose = null } = context;
   if (!rig) return;
-  resetHands(rig);
+  resetExtremities(rig);
   const u = (((phase / (Math.PI * 2)) % 1) + 1) % 1;
   const l = legAngles(u, runAmt, sprintAmt);
   const r = legAngles((u + 0.5) % 1, runAmt, sprintAmt);
@@ -439,9 +448,13 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   // 指を曲げて握る（親指は浅く曲げる）。指さしでは人差し指だけ伸ばす
   const grip = Math.max(emoteGrip(emote), carryPose?.weight || 0, context.debugGrip ? 1 : 0);
   const pointing = emote?.def?.hand === 'point';
-  if (rig.rightFingers) {
-    for (const f of rig.rightFingers) setJoint(f, (pointing && f.index ? 0 : grip) * (f.thumb ? 35 : 75) * DEG);
-  }
+  const fingers = emote?.def?.fingers?.(emote.t);
+  for (const side of HAND_SIDES)
+    for (const f of rig[`${side}Fingers`] ?? []) {
+      const closed =
+        side === 'left' || (pointing && f.finger === 'index') ? 0 : grip * (f.finger === 'thumb' ? 35 : 75);
+      setFinger(f, closed, fingers?.[`${side}${f.finger[0].toUpperCase()}${f.finger.slice(1)}`], emote?.blend ?? 0);
+    }
 
   if (!root) return;
   // 上下動: 歩行は両脚支持期（u=0, 0.5）で低く、走行は立脚期の中ごろ（u≈0.17）で低く、両足が浮く間に高い
@@ -469,9 +482,10 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   const proneHipY = 0.18 - actor.position.y;
   root.position.y =
     THREE.MathUtils.lerp(hipY * Math.cos(standingTilt) + standingY, proneHipY, proneAmt) - hipY * Math.cos(tilt);
+  root.position.x = 0;
   root.position.z = hipY * (Math.sin(standingTilt) * (1 - proneAmt) - Math.sin(tilt));
   // 関節ごとの回転で指定したエモート。歩いているときと座っているときは、脚を動かさない
-  if (!proneAmt) root.position.y -= hipY * applyJointPose(rig, root, emote, (1 - walkAmt) * (1 - sitAmt));
+  if (!proneAmt) applyJointPose(rig, root, emote, hipY, (1 - walkAmt) * (1 - sitAmt));
   // エモートの腕は、上体の傾きなどを反映したあとの姿勢から向きを合わせる
   if ((!proneAmt || emote?.def?.allowProne) && !context.firstPersonSwing)
     applyEmoteAim(rig, emote, actor, !context.local, context.shownHands);

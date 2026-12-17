@@ -583,6 +583,15 @@ export function createPlayer(
     pos.y = THREE.MathUtils.clamp(pos.y, 0.1, ceiling - 0.1);
   };
   const eye = new THREE.Vector3();
+  // 体の部分の位置。顔（目の高さ）は、頭のボーン（首の付け根の近く）より少し上とする
+  const partPosition = (part) => {
+    const bones = rig();
+    const bone = part === 'face' ? bones?.head?.bone : bones?.[part];
+    if (!bone?.isObject3D) return null;
+    const position = bone.getWorldPosition(new THREE.Vector3());
+    if (part === 'face') position.y += avatar.height * 0.05;
+    return position;
+  };
   // 目の高さ（しゃがむ・伏せると下がる）から、視点ごとにカメラを置く。
   // 写真モードでは、ジャンプ・スニークのキーでカメラを上下に動かす（床から天井の手前まで）。
   // view.hideAvatar() が true の間はアバターを隠し、view.override(dt) が true を返せばカメラを置かない
@@ -620,6 +629,7 @@ export function createPlayer(
       head: eye,
       baseY: group.position.y + photo.state.lift,
       height: avatar.height,
+      partPosition,
       focus: target ? { target, weight: emote.blend * (emote.def.viewWeight?.(emote.t) ?? 1) } : null,
       clamp: clampCamera ?? defaultClamp
     });

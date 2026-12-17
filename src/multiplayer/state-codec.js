@@ -1,11 +1,11 @@
 const encoder = new TextEncoder(),
   decoder = new TextDecoder('utf-8', { fatal: true });
 const MAGIC = 0x4357;
-export const PROTOCOL_VERSION = 10;
+export const PROTOCOL_VERSION = 11;
 // 送れる位置の範囲（原点からの距離。m）。1 mm 単位の int16 で送るため
 export const POSITION_LIMIT = 32;
 const HEADER = 39,
-  MAX_ACTION = 1024;
+  MAX_ACTION = 2048;
 export function encodeState(m) {
   if (
     !Array.isArray(m.p) ||

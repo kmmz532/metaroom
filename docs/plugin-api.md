@@ -318,6 +318,16 @@ host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.t
 | `choices` | 1つを選ぶ項目 `{ id, value, label, options }` の配列。`value` は標準の選択肢、`options` の要素は `{ id, label, nodes, morphs }` とし、選ばれた選択肢の `nodes` だけを表示して `morphs`（名前と重み）を適用する |
 | `toggles` | 外せる部位 `{ id, nodes, covers, label }` の配列。`covers` は、着けている間だけ隠すメッシュとする（省略可）。メニューの「パーツ表示」にも表示する |
 
+## カスタマイズの画面の操作
+
+`avatar-customize`・`expression-customize`・`emote-customize` の画面では、見る部分（全身・上半身・顔・足元・左手・右手）をボタンで選べる。背景では次の操作ができる。
+
+| 操作 | 内容 |
+|---|---|
+| ドラッグ | 視点を回す |
+| Altを押しながらのドラッグ、右ボタンのドラッグ、2本指のドラッグ、WASD | 見る位置を動かす |
+| ホイール、ピンチ | 拡大・縮小する |
+
 ## expression-customize プラグイン
 
 `expression-customize` は、アクションメニューの「表情」に「カスタマイズ」と登録済みのプリセットを加える。「カスタマイズ」では、目・眉・口などの強さをスライダーで調節する画面を開き、調節した表情をプリセットとして登録できる。`player` に `createPlayer` の戻り値を渡す。最後の調節は `storageKey`（既定 `expression-custom`）へ、プリセットは末尾に `-presets` を付けた名前へ20件まで保存する。戻り値の API は `open()` とする。調節できる部分は、アバターが持つ表情（`@metaroom/avatar` の `EXPRESSION_PARTS`）から決まる。調節した表情は `multiplayer` プラグインが参加者へ送る。
@@ -326,12 +336,15 @@ host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.t
 
 `emote-customize` は、アクションメニューの「エモート」に「カスタマイズ」と登録済みのプリセットを加える。`player` に `createPlayer` の戻り値を渡す。プリセットは `storageKey`（既定 `emote-custom`）へ20件まで保存する。戻り値の API は `open()` とする。
 
-- 画面では、アバターの関節に重ねた点をドラッグするか、関節ごとのスライダーでポーズを作る。背景のドラッグで視点を回せる。
+- 画面では、アバターの関節に重ねた点をドラッグするか、関節と両手の指ごとのスライダーでポーズを作る。指の点は、手を拡大すると表示する。
+- 腰の点を動かすと、足を床に着けたまま脚を曲げる。「しゃがむ」「座り込む」のボタンもある。
+- 関節は可動域の中だけで動かし、体は床に埋めない。鍵のボタンで両方の制限を外せる。
+
 - ポーズは6コマまで並べられる。1コマの時間と繰り返しの回数から全体の長さが決まり、最長は10秒とする。
 - 歩いている間と座っている間は、脚の動きを反映しない。伏せている間は、全体を反映しない。
 - 再生すると、動きを `params.motion`（文字列）として参加者へ送る。
 
-エモートの定義に `joints(t)` を持たせると、ほかのプラグインのエモートも関節ごとの回転で指定できる。`{ 関節の名前: THREE.Quaternion }` を返す。関節の名前と回転の軸は `src/avatar/joint-pose.js` に記載する。
+エモートの定義に `joints(t)` を持たせると、ほかのプラグインのエモートも関節ごとの回転で指定できる。`{ 関節の名前: THREE.Quaternion }` を返す。`fingers(t)` では指の曲げ方を `{ leftIndex: [付け根の曲げ, 先の曲げ, 開き] }`（度）の形で指定できる。`offset(t)` では体のずれを `[左, 上, 前]`（股関節の高さに対する割合）で指定できる。関節の名前と回転の軸は `src/avatar/joint-pose.js` に記載する。
 
 ## gamepad・vr プラグイン
 

@@ -162,5 +162,13 @@
   "metaroom.presets.name": "名前",
   "metaroom.presets.save": "登録",
   "metaroom.presets.saved": "「{name}」を登録しました",
-  "metaroom.presets.remove": "削除"
+  "metaroom.presets.remove": "削除",
+  "metaroom.bodyView.title": "見る部分",
+  "metaroom.bodyView.full": "全身",
+  "metaroom.bodyView.upper": "上半身",
+  "metaroom.bodyView.face": "顔",
+  "metaroom.bodyView.feet": "足元",
+  "metaroom.bodyView.leftHand": "左手",
+  "metaroom.bodyView.rightHand": "右手",
+  "metaroom.bodyView.help": "ドラッグ: 回転 / Alt+ドラッグ・WASD・2本指: 移動 / ホイール・ピンチ: 拡大"
 }

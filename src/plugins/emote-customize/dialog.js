@@ -7,25 +7,49 @@ import { createSlider, openBesideAvatar } from '../../ui/side-dialog.js';
 import { createElement as el } from '../../util.js';
 import { createHandles } from './handles.js';
 import {
-  anglesOf,
+  anglesFromValue,
+  FINGER_NAMES,
+  FINGERS,
+  FULL_RANGE,
+  isFinger,
+  isTrunk,
+  isWithinLimits,
+  limitFrame,
+  limitsOf,
+  mirrorFrame,
+  sideOf,
+  toQuaternion,
+  valueFromAngles
+} from './joints.js';
+import {
   decodeMotion,
   emptyMotion,
   encodeMotion,
-  fromQuaternion,
-  isTrunk,
   MAX_FRAMES,
   MAX_REPEAT,
-  mirrorFrame,
   motionDefinition,
   motionDuration,
-  rotationOf,
-  STEP_RANGE,
-  toQuaternion
+  STEP_RANGE
 } from './motion.js';
+
+// 腰のスライダーの範囲 [左右, 高さ, 前後]（%）
+const HIPS_RANGE = [
+  [-100, 100],
+  [-90, 60],
+  [-100, 100]
+];
+const HIPS_FREE_RANGE = [
+  [-150, 150],
+  [-150, 100],
+  [-150, 150]
+];
+// 簡単に作れる姿勢の、腰の位置。立つ姿勢は脚も基準に戻す
+const STANCES = { stand: null, crouch: [0, -50, -25], sit: [0, -90, 0] };
+const LEG_NAMES = JOINT_NAMES.filter((name) => /(Leg|Foot)$/.test(name));
 
 const PREVIEW_ID = 'emote-customize:preview';
 
-// draft: 編集中の内容 { motion, frame, joint, id, name }（閉じても残す）
+// draft: 編集中の内容 { motion, frame, joint, free, id, name }。free: 可動域で制限しない（閉じても残す）
 // store: プリセットの保存先（ui/presets.js の createPresetStore。値は encodeMotion の文字列）
 export function openEmoteDialog({ dialog, t, hooks, canvas, player, rotate, draft, store, showToast }) {
   const text = (key, params) => t(`emoteCustomize.${key}`, params);
@@ -33,22 +57,21 @@ export function openEmoteDialog({ dialog, t, hooks, canvas, player, rotate, draf
   const refreshers = [];
   let playing = null; // 再生中の動きの定義
   let playStart = 0;
-  let angles = null; // スライダーで決めた値。回転からは一意に戻せないため、ほかの変更があるまで保つ
+  let angles = null; // スライダーで決めた値。丸めの誤差で動かないよう、ほかの変更があるまで保つ
   const refresh = () => {
     for (const update of refreshers) update();
   };
-  const frame = () => draft.motion.frames[draft.frame];
-  const rotation = (name) => toQuaternion(frame()[name] ?? [0, 0, 0]);
-  const currentAngles = () => angles ?? anglesOf(draft.joint, rotation(draft.joint));
+  const frames = () => draft.motion.frames;
+  const frame = () => frames()[draft.frame];
+  // 腰は、脚の曲げ方で高さが変わるため、表示中のアバターから読み取る
+  const currentAngles = () =>
+    angles ?? ((draft.joint === 'hips' && handles.readHips()) || anglesFromValue(draft.joint, frame()[draft.joint]));
 
   function edit(change) {
     playing = null;
     angles = null;
     change();
     refresh();
-  }
-  function setRotations(rotations) {
-    for (const [name, value] of Object.entries(rotations)) frame()[name] = fromQuaternion(value);
   }
   function select(joint) {
     draft.joint = joint;
@@ -62,9 +85,27 @@ export function openEmoteDialog({ dialog, t, hooks, canvas, player, rotate, draf
     joints: (time) =>
       playing
         ? playing.joints((time - playStart) % playing.duration)
-        : Object.fromEntries(JOINT_NAMES.filter((name) => frame()[name]).map((name) => [name, rotation(name)])),
-    grip: (time) => (playing ? playing.grip((time - playStart) % playing.duration) : (frame().grip ?? 0))
+        : Object.fromEntries(
+            JOINT_NAMES.filter((name) => frame()[name]).map((name) => [name, toQuaternion(frame()[name])])
+          ),
+    fingers: (time) => (playing ? playing.fingers((time - playStart) % playing.duration) : frame()),
+    offset: (time) =>
+      playing ? playing.offset((time - playStart) % playing.duration) : frame().hips?.map((v) => v / 100)
   };
+
+  const handles = createHandles({
+    getContext: () => player.poseContext(),
+    canvas,
+    panel: dialog.element,
+    getValue: (name) => frame()[name] ?? [0, 0, 0],
+    onSelect: select,
+    // ドラッグ中の腰の位置は、次の描画で読み取る
+    onChange: (values) =>
+      edit(() => {
+        // 指の値は、ここで可動域に収める
+        Object.assign(frame(), draft.free ? values : limitFrame(values));
+      })
+  });
 
   // ---- 部品 ----
   function button(group, label, run, { pressed, disabled, className = '' } = {}) {
@@ -98,53 +139,94 @@ export function openEmoteDialog({ dialog, t, hooks, canvas, player, rotate, draf
     draft,
     value: () => encodeMotion(draft.motion),
     onLoad: (value) =>
-      edit(() => Object.assign(draft, { motion: value ? decodeMotion(value) : emptyMotion(), frame: 0 })),
+      edit(() => {
+        const motion = value ? decodeMotion(value) : emptyMotion();
+        // 可動域を超えて作ったプリセットは、制限を外して開く
+        Object.assign(draft, { motion, frame: 0, free: !motion.frames.every(isWithinLimits) });
+      }),
     defaultName: (number) => text('defaultName', { number }),
     showToast
   });
   refreshers.push(presetEditor.refresh);
   body.append(presetEditor.element);
 
+  // ---- 姿勢 ----
+  const stances = row('stance');
+  for (const [name, position] of Object.entries(STANCES))
+    button(stances, text(`stance.${name}`), () =>
+      edit(() => {
+        for (const joint of ['hips', ...LEG_NAMES]) delete frame()[joint];
+        if (position) Object.assign(frame(), handles.moveHips(position, draft.free, true));
+        draft.joint = 'hips';
+      })
+    );
+
   // ---- 関節 ----
   const joints = row('joints', 'emote-customize-joints');
+  button(joints, text('joint.hips'), () => select('hips'), { pressed: () => draft.joint === 'hips' });
   for (const joint of JOINT_NAMES)
     button(joints, text(`joint.${joint}`), () => select(joint), { pressed: () => draft.joint === joint });
+  for (const side of ['left', 'right']) {
+    const group = row(`fingers.${side}`, 'emote-customize-joints');
+    for (const finger of FINGERS)
+      button(group, text(`finger.${finger}`), () => select(side + finger), {
+        pressed: () => draft.joint === side + finger
+      });
+  }
   const bends = el('div', 'side-dialog-row');
-  for (const [i, key] of ['bend', 'side', 'twist'].entries()) {
-    const item = slider(bends, {
-      label: text(key),
-      min: -180,
-      max: 180,
-      value: () => currentAngles()[i],
-      format: (value) => `${value}°`,
+  const lock = button(bends, '', () =>
+    edit(() => {
+      draft.free = !draft.free;
+      if (!draft.free) draft.motion.frames = frames().map(limitFrame);
+    })
+  );
+  lock.className = 'emote-customize-lock';
+  refreshers.push(() => {
+    lock.replaceChildren(dialog.dialogIcon(draft.free ? 'lock-open' : 'lock'), text(draft.free ? 'free' : 'limited'));
+    lock.setAttribute('aria-pressed', String(!draft.free));
+  });
+  const labels = () => {
+    if (draft.joint === 'hips') return ['hipsSide', 'hipsHeight', 'hipsForward'];
+    if (isFinger(draft.joint)) return ['fingerRoot', 'fingerTip', 'spread'];
+    return [/Lower(Arm|Leg)$/.test(draft.joint) ? 'fold' : 'bend', 'side', 'twist'];
+  };
+  for (const i of [0, 1, 2]) {
+    const item = createSlider({
+      label: '',
+      min: FULL_RANGE[0],
+      max: FULL_RANGE[1],
+      value: () => Math.round(currentAngles()[i]),
+      format: (value) => `${value}${draft.joint === 'hips' ? '%' : '°'}`,
       onInput: (value) => {
         const next = currentAngles().map((v, k) => (k === i ? value : v));
         edit(() => {
-          setRotations({ [draft.joint]: rotationOf(draft.joint, next) });
+          if (draft.joint === 'hips') Object.assign(frame(), handles.moveHips(next, draft.free));
+          else frame()[draft.joint] = valueFromAngles(draft.joint, next);
           angles = next;
         });
       }
     });
-    if (key === 'bend')
-      refreshers.push(() => item.setLabel(text(/Lower(Arm|Leg)$/.test(draft.joint) ? 'fold' : 'bend')));
+    refreshers.push(() => {
+      item.setLabel(text(labels()[i]));
+      if (draft.joint === 'hips') item.setRange(...(draft.free ? HIPS_FREE_RANGE : HIPS_RANGE)[i]);
+      else item.setRange(...(draft.free ? FULL_RANGE : limitsOf(draft.joint)[i]));
+      item.refresh();
+    });
+    bends.append(item.element);
   }
-  const grip = slider(bends, {
-    label: text('grip'),
-    min: 0,
-    max: 100,
-    value: () => Math.round((frame().grip ?? 0) * 100),
-    format: (value) => `${value}%`,
-    onInput: (value) =>
-      edit(() => {
-        frame().grip = value / 100;
-      })
-  });
-  refreshers.push(() => {
-    grip.element.hidden = draft.joint !== 'rightHand';
-  });
   const tools = el('div', 'side-dialog-choices');
   const copySide = () => Object.assign(frame(), mirrorFrame({ [draft.joint]: frame()[draft.joint] ?? [0, 0, 0] }));
+  // 選んでいる指と同じ曲げ方を、同じ手のほかの指にも設定する
+  const copyFingers = () => {
+    const value = frame()[draft.joint] ?? [0, 0, 0];
+    for (const name of FINGER_NAMES) if (sideOf(name) === sideOf(draft.joint)) frame()[name] = [...value];
+    if (!draft.free) draft.motion.frames[draft.frame] = limitFrame(frame());
+  };
   button(tools, text('copySide'), () => edit(copySide), { disabled: () => isTrunk(draft.joint) });
+  const allFingers = button(tools, text('copyFingers'), () => edit(copyFingers));
+  refreshers.push(() => {
+    allFingers.hidden = !isFinger(draft.joint);
+  });
   button(tools, text('resetJoint'), () => edit(() => delete frame()[draft.joint]), {
     disabled: () => !frame()[draft.joint]
   });
@@ -152,7 +234,6 @@ export function openEmoteDialog({ dialog, t, hooks, canvas, player, rotate, draf
   body.append(bends);
 
   // ---- コマ ----
-  const frames = () => draft.motion.frames;
   refreshers.push(
     bindChoices(row('frames'), () =>
       frames().map((_, i) => ({
@@ -221,35 +302,27 @@ export function openEmoteDialog({ dialog, t, hooks, canvas, player, rotate, draf
     disabled: () => frames().length === 1 && Object.keys(frame()).length === 0
   });
 
-  const handles = createHandles({
-    getContext: () => player.poseContext(),
-    canvas,
-    panel: dialog.element,
-    getRotation: rotation,
-    onSelect: select,
-    onChange: (rotations) => edit(() => setRotations(rotations))
-  });
   body.prepend(handles.element);
   refresh();
 
-  if (!openBesideAvatar({ dialog, title: text('title'), body, view: player.view, rotate })) return false;
-  // 全身が、この画面に隠れない範囲に収まるように写す
-  const frameBody = () => {
-    const r = dialog.element.getBoundingClientRect();
-    const below = r.width > window.innerWidth * 0.7;
-    player.view.setBodyFrame(below ? { bottom: window.innerHeight - r.top } : { right: window.innerWidth - r.left });
-  };
-  frameBody();
-  window.addEventListener('resize', frameBody);
+  if (!openBesideAvatar({ dialog, t, title: text('title'), body, view: player.view, rotate })) return false;
   player.playEmote(PREVIEW_ID, preview);
+  let shownHips = '';
   const off = hooks.on('player:render', (camera) => {
     const { def, blend } = player.emote;
-    handles.update(camera, { selected: draft.joint, editable: !playing && def === preview && blend >= 1 });
+    handles.update(camera, {
+      selected: draft.joint,
+      editable: !playing && def === preview && blend >= 1,
+      free: draft.free
+    });
+    if (draft.joint === 'hips' && !angles && !playing) {
+      const shown = String(handles.readHips()?.map(Math.round));
+      if (shown !== shownHips) refresh();
+      shownHips = shown;
+    }
   });
   dialog.onDialogClose(() => {
     off();
-    window.removeEventListener('resize', frameBody);
-    player.view.setBodyFrame(null);
     if (player.emote.def === preview) stopEmote(player.emote);
   });
   return true;

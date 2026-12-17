@@ -39,7 +39,7 @@ export function cleanEmoteParams(p) {
     position: vector(p.position, 3, POSITION_LIMIT),
     facing: vector(p.facing, 2, Math.PI),
     // 自作のエモートの動き（emote-customize プラグイン）。内容は再生する側が確かめる
-    motion: typeof p.motion === 'string' && /^[\w.-]{1,640}$/.test(p.motion) ? p.motion : undefined
+    motion: typeof p.motion === 'string' && /^[\w.-]{1,1200}$/.test(p.motion) ? p.motion : undefined
   };
 }
 

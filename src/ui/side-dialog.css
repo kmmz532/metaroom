@@ -99,6 +99,24 @@
   opacity: 0.4;
   cursor: default;
 }
+.side-dialog-parts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.side-dialog-parts button {
+  min-height: 30px;
+  padding: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 12px;
+}
+.side-dialog-row > small {
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.5;
+}
 .side-dialog-presets {
   display: grid;
   grid-template-columns: 1fr auto auto;

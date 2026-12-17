@@ -7,4 +7,4 @@ const frame={seq:42,id:'peer',p:[-1.234,2.345,3.456,1.25],pose:[0,1,.5,0,1,0,0,1
 test('semantic round trip',()=>assert.deepEqual(decodeState(encodeState(frame)),{type:'state',...frame}));
 test('minimal frame',()=>{const b=encodeState({seq:0,p:[0,0,0,0]});assert.equal(b.byteLength,43);assert.equal(decodeState(b).pose,null);});
 test('truncated and wrong version',()=>{const b=encodeState(frame);assert.equal(decodeState(b.slice(0,-1)),null);new Uint8Array(b)[2]=PROTOCOL_VERSION+1;assert.equal(decodeState(b),null);});
-test('invalid input',()=>{assert.equal(encodeState({...frame,p:[NaN,0,0,0]}),null);assert.equal(encodeState({...frame,pose:[2,0,0,0,0,0,0,0]}),null);assert.equal(encodeState({...frame,action:{id:'x'.repeat(1025)}}),null);});
+test('invalid input',()=>{assert.equal(encodeState({...frame,p:[NaN,0,0,0]}),null);assert.equal(encodeState({...frame,pose:[2,0,0,0,0,0,0,0]}),null);assert.equal(encodeState({...frame,action:{id:'x'.repeat(2049)}}),null);});

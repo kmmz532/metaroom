@@ -64,7 +64,7 @@ export function openExpressionDialog({ dialog, t, view, rotate, save, store, dra
   });
   body.append(reset);
   refresh();
-  if (!openBesideAvatar({ dialog, title: text('title'), body, view, rotate })) return false;
+  if (!openBesideAvatar({ dialog, t, title: text('title'), body, view, rotate, part: 'face' })) return false;
   if (getActiveExpression() !== CUSTOM_EXPRESSION) setExpression(CUSTOM_EXPRESSION);
   return true;
 }
