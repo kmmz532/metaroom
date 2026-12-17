@@ -3,11 +3,14 @@ import 'metaroom/ui/style.css';
 import './style.css';
 import { createPlayer, createMetaroom } from 'metaroom';
 import * as THREE from 'three';
+import kernelUrl from './avatars/kernel.vrm?url';
+import shellUrl from './avatars/shell.vrm?url';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 import { AVATAR_FILE_ACCEPT } from 'metaroom/avatar/avatar-loader.js';
 import { loadPref, savePref } from 'metaroom/prefs.js';
 import { bindFileDrop, bindFileInputs } from 'metaroom/ui/file-drop.js';
+import avatarCustomize, { lang as avatarCustomizeLang } from 'metaroom/plugins/avatar-customize';
 import chat, { lang as chatLang } from 'metaroom/plugins/chat';
 import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
 import emoteCustomize, { lang as emoteCustomizeLang } from 'metaroom/plugins/emote-customize';
@@ -35,6 +38,7 @@ const app = createMetaroom({
     emoteLang,
     emoteCustomizeLang,
     expressionCustomizeLang,
+    avatarCustomizeLang,
     multiplayerLang,
     worldLinkLang,
     hotelLang
@@ -181,6 +185,10 @@ const me = createPlayer(app, {
   prefPrefix: 'sample:',
   blocked: () => menu.state.open || roomDialog.open || chatUi.overlay.isOpen(),
   avatar: {
+    defaultModels: [
+      { id: 'kernel', name: 'Kernel', url: kernelUrl, height: 1.545 },
+      { id: 'shell', name: 'Shell', url: shellUrl, height: 1.545 }
+    ],
     session: { dbName: 'metaroom-sample', cookieName: 'metaroom_sample_avatar' },
     onChange({ name, isDefault, hasClothVariants }) {
       avatarName.textContent = name;
@@ -192,6 +200,7 @@ const me = createPlayer(app, {
 });
 const { avatar, movement, sitState } = me;
 const player = me.group;
+host.use(avatarCustomize({ player: me, storageKey: 'sample:avatar-custom' }));
 // エモートと表情のカスタマイズ（メニューの「エモート」「表情」に項目を加える）
 host.use(emoteCustomize({ player: me }));
 host.use(expressionCustomize({ player: me }));
