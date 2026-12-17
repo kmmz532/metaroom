@@ -181,7 +181,7 @@ test('bed cover follows crawling position, not an interaction latch', () => {
 });
 
 test('lobby doorway is open through wall spans', async () => {
-  const { wallSpans, HOTEL_ENTRANCE, DOOR_OPENING } = await import('../sample/doorway.js');
+  const { wallSpans, HOTEL_ENTRANCE, DOOR_OPENING } = await import('../sample/rooms/lobby/doorway.js');
   const spans = wallSpans(-4, 4, HOTEL_ENTRANCE.x, DOOR_OPENING.width);
   assert.ok(spans.every(([a, b]) => HOTEL_ENTRANCE.x < a || HOTEL_ENTRANCE.x > b));
   assert.ok(Math.abs(spans[1][0] - spans[0][1] - DOOR_OPENING.width) < 1e-9);

@@ -11,7 +11,7 @@ import { createPresence } from './presence.js';
 import { chaseLayout,chaseLanes,chaseLowPass } from './chase-layout.js';
 import { keyModel, lockpickModel, lighterModel, glowStickModel, isSharedItemResource, restModel } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
-import { DOOR_OPENING, wallSpans } from '../../doorway.js';
+import { DOOR_OPENING, wallSpans } from '../../rooms/lobby/doorway.js';
 
 const HEIGHT = 2.8;
 const brass = 0xb99350;

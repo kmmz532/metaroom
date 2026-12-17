@@ -26,7 +26,7 @@ import { keyLabel } from '../../../src/input/key-bindings.js';
 import { createHotelAnimation, ease, reachParams } from './animation.js';
 import { createCompanionGame } from './companion-game.js';
 import { cleanReachMotion, motionDelay, UNLOCK_CONTACT, unlockTwist, reachTime } from './interaction-motion.js';
-import { HOTEL_ENTRANCE } from '../../doorway.js';
+import { HOTEL_ENTRANCE } from '../../rooms/lobby/doorway.js';
 import './style.css';
 import './fonts.css';
 import en_us from './lang/en_us.json';

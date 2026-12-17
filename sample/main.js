@@ -4,7 +4,8 @@ import './style.css';
 import { createPlayer, createMetaroom } from 'metaroom';
 import * as THREE from 'three';
 import { createHelp } from './help.js';
-import { createLobby } from './lobby.js';
+import { createLobby } from './rooms/lobby/index.js';
+import { GARDEN, createGarden } from './rooms/garden/index.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 import { AVATAR_FILE_ACCEPT } from 'metaroom/avatar/avatar-loader.js';
@@ -84,14 +85,7 @@ const CEILING = 2.8;
 const { colliders, seats } = createLobby(roomGroup, HALF, CEILING);
 
 // ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 10 m × 奥行き 10 m） ----
-const GARDEN = { x: 0, z: -20, half: 5 };
-const grass = new THREE.Mesh(
-  new THREE.PlaneGeometry(GARDEN.half * 2, GARDEN.half * 2),
-  new THREE.MeshStandardMaterial({ color: 0x4d7c0f })
-);
-grass.rotation.x = -Math.PI / 2;
-grass.position.set(GARDEN.x, 0.002, GARDEN.z);
-gardenGroup.add(grass);
+createGarden(gardenGroup);
 
 // ---- エリア（歩ける空間。createPlayer が今いるエリアの範囲にプレイヤーとカメラを収める） ----
 host.registries.register('area', 'room', {
