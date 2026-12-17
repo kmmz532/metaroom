@@ -1,4 +1,4 @@
-import { dresserPlacement, furnishRoom, numberedDoorClearances } from './layout.js';
+import { dresserPlacement, furnishRoom, numberedDoorClearances, serviceLeverPlacement } from './layout.js';
 import { dresserProps, drawerPose, looseKeyPose, guestKeyPose } from './surface-props.js';
 import { BEND_Z, canonicalPoint, canonicalBounds } from './world-map.js';
 import * as THREE from 'three';
@@ -371,7 +371,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
   const sideWalls=new Map();
   const closetSlots = slotsFor(plan, DEPTH);
   const reserved = closetSlots.map(closetClearance);
-  if(plan.lever)reserved.push(footprint(1.35,DEPTH/2-.85,1.2,1.25));
+  if(plan.lever)reserved.push(serviceLeverPlacement(DEPTH).clearance);
   reserved.push(...numberedDoorClearances(layout,plan.mirror));
   const solid = (cx, cz, w, d) => ({
     minX: x + cx - w / 2, maxX: x + cx + w / 2, minZ: z + cz - d / 2, maxZ: z + cz + d / 2
@@ -493,8 +493,8 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
     powerPanel={handle,led,ledMat,target:{x:x+panelX*plan.mirror,z:z+DEPTH/2-.85}};
   }
   if(plan.lever){
-    const px=1.35,pz=DEPTH/2-.17;
-    const panel=new THREE.Group();panel.position.set(px,1.28,pz);panel.rotation.y=Math.PI;group.add(panel);
+    const {x:px,z:pz,targetZ,yaw}=serviceLeverPlacement(DEPTH);
+    const panel=new THREE.Group();panel.position.set(px,1.28,pz);panel.rotation.y=yaw;group.add(panel);
     box(panel,palette.dark,0,0,0,.48,.62,.16);
     box(panel,palette.trim,0,0,.09,.41,.55,.035);
     for(const sx of [-1,1])for(const sy of [-1,1])box(panel,palette.gold,sx*.165,sy*.23,.115,.025,.025,.015);
@@ -502,9 +502,11 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
     box(panel,ledMat,0,.19,.12,.075,.055,.025);
     const handle=box(panel,palette.gold,0,-.035,.18,.10,.24,.095);
     plaque(panel,'RELEASE',0,.42,.13,.44,plan.mirror);
+    for(const side of [-1,1])box(panel,palette.trim,side*.14,-.13,.12,.038,.24,.035);
+    box(panel,palette.wood,0,-.35,.09,.39,.055,.075);
     const exitLed=new THREE.MeshBasicMaterial({color:0x8a3021});
     box(group,exitLed,localExit,2.53,-DEPTH/2+.16,.18,.08,.035);
-    circuits.push({index:0,handle,ledMat,exitLed,target:{x:x+px*plan.mirror,z:z+DEPTH/2-.85}});
+    circuits.push({index:0,handle,ledMat,exitLed,target:{x:x+px*plan.mirror,z:z+targetZ}});
   }
   // A dresser, drawer pulls, a book and a small framed picture.
   const {x:tableX,z:tableZ}=dresserPlacement(plan,DEPTH,WIDTH,bend);
