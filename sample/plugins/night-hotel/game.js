@@ -21,7 +21,7 @@ export const CLOSET_PRESSURE = Object.freeze({ warning: 32, eject: 42, cooldown:
 export const threatStartRoom = (s) => Math.max(s.start, firstRoom(s.room), s.room - 2);
 export const checkpoint = room => [1,...CHECKPOINTS].filter(n=>n<=room).at(-1)??1;
 export const firstRoom = (frontier) => Math.max(1, frontier - BACKTRACK);
-const TURN_WINDOWS=Object.freeze([[12,13,15,17,19,20],[22,23,26,28,29],[36,37,39,42,43,44,45,47,49]]);
+const TURN_WINDOWS=Object.freeze([[9,10],[12,13,15,17,19,20],[22,23,26,28,29],[36,37,39],[42,43,44,45,47,49]]);
 // Independent roll: changing the topology must not change the loot RNG stream.
 export function turnRooms(seed){return TURN_WINDOWS.map((rooms,i)=>rooms[Math.floor(random(seed^Math.imul(i+1,0x23a3b195))()*rooms.length)]);}
 export const roomDepth = (layout) => ({ turn:9, finale: 15, chase: 12, reception: 9, bedroom: 8, library: 10, gallery: 9, storage: 7.6, maze: 12, ballroom: 15, corridor: CORRIDOR.depth * 3 })[layout];
@@ -447,7 +447,8 @@ export function roomPositions(seed) {
     const branch=branchDoors(seed,index+1,plan.layout);
     const turn=plan.layout==='turn';
     const exitX=turn?plan.mirror*1.95:branch.exit;
-    return {centre,depth,width:roomWidth(plan.layout),entryX:0,exitX,decoyX:branch.decoy,mirror:plan.mirror,turn,chaseTurn:index+1===32};
+    const junction=turn&&random(seed^Math.imul(index+1,0x6ac690c5))()<.18;
+    return {centre,depth,width:roomWidth(plan.layout),entryX:0,exitX,decoyX:branch.decoy,mirror:plan.mirror,turn,junction,chaseTurn:index+1===32};
   }));
 }
 
