@@ -392,8 +392,8 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
       } else if (state.phase === 'warning') {
         state.phase = 'passing';
         state.time = threatDuration(state);
-      } else if (!exposed && state.party.some(([, hidden]) => !hidden)) {
-        fail(planRoom(state.seed,state.room).threat??'rush');
+      } else if (!exposed && casualties(planRoom(state.seed,state.room).threat??'rush',livingMembers(state).filter(([,hidden])=>!hidden).map(([id])=>({id})))) {
+        return;
       } else if (planRoom(state.seed, state.room).threat === 'echo' && state.pass === 0) {
         state.pass = 1;
         state.phase = 'rebound';
