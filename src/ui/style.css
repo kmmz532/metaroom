@@ -904,8 +904,8 @@ body.radial-open #top-bar-handle {
     gap: 6px;
   }
 }
-/* スマホの画面では、縦でも横でも1段に収まるよう、アイコンのあるボタンの文字を隠す（読み上げには残す） */
-@media (max-width: 479px), (orientation: landscape) and (max-height: 500px) {
+/* スマホの縦の画面では、1段に収まるよう、アイコンのあるボタンの文字を隠す（読み上げには残す） */
+@media (max-width: 479px) {
   .app-title,
   #avatar-name-label {
     display: none;
@@ -925,21 +925,6 @@ body.radial-open #top-bar-handle {
     height: 1px;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-}
-/* 高さの低い横の画面では、中央の小さな帯にして、左右の角を空ける */
-@media (orientation: landscape) and (max-height: 500px) {
-  #top-bar {
-    flex-wrap: nowrap;
-    gap: 4px;
-    width: max-content;
-    max-width: 100%;
-    margin-inline: auto;
-    padding: 3px 6px;
-  }
-  .toolbar {
-    flex-wrap: nowrap;
-    gap: 4px;
   }
 }
 /* タッチ操作では、ボタンのキー表記を隠す */

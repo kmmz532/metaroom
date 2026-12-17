@@ -146,10 +146,9 @@ body.touch-ui.night-hotel-active #action-buttons{top:auto;left:auto;right:var(--
 body.touch-ui.night-hotel-active.radial-open :is(.night-hotel-touch-actions,.night-hotel-inventory,#action-buttons,#joystick-base),
 body.touch-ui.night-hotel-active:has(> dialog[open]) :is(.night-hotel-touch,.night-hotel-inventory,#action-buttons){visibility:hidden;}
 @media(orientation:landscape) and (max-height:500px){
- /* The shared bar is a narrow centred strip here, so the top corners stay available to the HUD. */
  body.touch-ui.night-hotel-active{--hotel-safe-bottom:max(14px,env(safe-area-inset-bottom));--hotel-safe-left:max(16px,env(safe-area-inset-left));--hotel-safe-right:max(16px,env(safe-area-inset-right));--hotel-control-bottom:var(--hotel-safe-bottom);--hotel-stick:104px;}
  body.touch-ui.night-hotel-active .night-hotel-inventory{--slot:44px;}
- body.touch-ui.night-hotel-active .night-hotel-hud{--hud-top:max(10px,env(safe-area-inset-top));grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+ body.touch-ui.night-hotel-active .night-hotel-hud{--hud-top:max(10px,env(safe-area-inset-top),calc(var(--top-bar-inset,0px) + 8px));grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
  body.touch-ui.night-hotel-active .night-hotel-panel{grid-area:1/1;min-height:44px;display:flex;align-items:center;box-sizing:border-box;}
  body.touch-ui.night-hotel-active .night-hotel-objective{grid-area:2/1;}
  body.touch-ui.night-hotel-active .night-hotel-status{grid-area:2/2;}
