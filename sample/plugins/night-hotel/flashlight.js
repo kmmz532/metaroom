@@ -22,24 +22,20 @@ export function flashlightModel() {
   return {model,lens};
 }
 
-export function createFlashlight(scene, { illuminate = false } = {}) {
+export function createFlashlight(scene) {
   const {model,lens}=flashlightModel();
   model.visible = false;
   scene.add(model);
-  const beam = illuminate ? new THREE.SpotLight(0xfff0cd, 0, 12, .38, .7, 1.7) : null;
-  if(beam) scene.add(beam, beam.target);
   return {
     model,
-    update(position, direction, on, _twist=0, strength=1) {
+    update(position, direction, on) {
       model.position.copy(position);
       model.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), direction);
       lens.emissiveIntensity = on ? 2 : 0;
       model.visible = true;
-      if(beam){beam.position.copy(position).addScaledVector(direction,.19);beam.target.position.copy(beam.position).addScaledVector(direction,6);beam.intensity=on?24*Math.min(1,Math.max(0,strength)):0;}
     },
-    hide() { model.visible = false; if(beam)beam.intensity=0; },
+    hide() { model.visible = false; },
     dispose() {
-      if(beam){beam.removeFromParent();beam.target.removeFromParent();beam.dispose();}
       model.removeFromParent();
       model.traverse((node) => node.geometry?.dispose());
       const materials=new Set();
@@ -47,4 +43,28 @@ export function createFlashlight(scene, { illuminate = false } = {}) {
       for(const mat of materials)mat.dispose();
     }
   };
+}
+
+// Stable light count: equipping, stowing and reconnecting must not recompile
+// every hotel material. At most MAX_PLAYERS - 1 remote beams are needed.
+export function createRemoteBeams(scene,count=3){
+ const lights=Array.from({length:count},()=>{
+  const light=new THREE.SpotLight(0xfff0cd,0,12,.38,.7,1.7);
+  light.visible=false;scene.add(light,light.target);return light;
+ });
+ let used=0;
+ return {
+  lights,
+  begin(){used=0;for(const light of lights)light.intensity=0;},
+  show(){for(const light of lights)light.visible=true;},
+  hide(){for(const light of lights){light.visible=false;light.intensity=0;}},
+  illuminate(position,direction,power=1){
+   const light=lights[used++];
+   if(!light)return;
+   light.position.copy(position).addScaledVector(direction,.19);
+   light.target.position.copy(light.position).addScaledVector(direction,6);
+   light.intensity=24*THREE.MathUtils.clamp(Number.isFinite(power)?power:0,0,1);
+  },
+  dispose(){for(const light of lights){light.removeFromParent();light.target.removeFromParent();light.dispose();}}
+ };
 }
