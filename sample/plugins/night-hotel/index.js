@@ -845,7 +845,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(!slot||!inHotel()||e.repeat||e.ctrlKey||e.altKey||e.metaKey||context.app.modal.isOpen()||context.app.menu.state.open||context.app.dialog.isDialogOpen()||e.target.closest?.('input, textarea'))return true;
         e.preventDefault();selectSlot(Number(slot[1])-1);return false;
       });
-      retry.addEventListener('click', () => { if(openResult())resultShown=true; });
+      retry.addEventListener('click', () => restart());
       context.register('command', 'hotelFlashlight', toggleLight);
       context.register('keybind', 'hotelFlashlight', { key: 'KeyF', label: t('hotel.flashlight'), group: t('hotel.name') });
 
@@ -1251,6 +1251,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         hotelLights.update(visible, actor.position);
         if(s.phase==='failed')attackClock+=dt;
         const failure=s.phase==='failed'?failureFrame(attackClock,reducedMotion.matches):null;
+        // 結果を閉じた後は、幕を薄くして部屋を見せる（真っ暗なまま残さない）
+        if(failure?.ready&&resultShown&&!context.app.modal.isOpen())failure.darkness=.2;
         ui.failure(failure);
         if (s.phase === 'passing' || failure?.attack || s.phase==='chase' || s.phase==='chase-intro'&&s.time<2.5) {
           const chasing=isChaseRoom(s.room);
@@ -1343,7 +1345,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           message==='findKey'&&searchClock>=60;
         ui.instruction(failure?'':text,urgent&&!failure,['warning','passing','rebound','failed','chase'].includes(s.phase));
         const readyResult=Boolean(completedResult&&resultReady(s.phase,attackClock,reducedMotion.matches));
-        retry.hidden = true;
+        retry.hidden = !(s.phase==='failed'&&readyResult&&resultShown&&authority()&&!context.app.modal.isOpen());
         resultButton.hidden = !readyResult;
         if(readyResult&&!resultShown&&!context.app.modal.isOpen()&&!travel) resultShown=openResult();
       });

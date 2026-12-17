@@ -10,8 +10,10 @@ import {
   setCustomExpression,
   setExpression
 } from '@metaroom/avatar/avatar-expression-state.js';
+import { scaredMouth } from './scared-mouth.js';
 
-const WEIGHTS = { eyeWide: 1, browUp: 0.85, mouthO: 0.65 };
+const FACE = { eyeWide: 1, browUp: 0.85 };
+const PARTS = [...Object.keys(FACE), 'mouthO', 'mouthFrown'];
 
 const GAZE = 0.8;
 
@@ -21,10 +23,18 @@ export default function surprised({ player }) {
     setup(context) {
       // 驚く前の調節。驚きをやめたときに戻す
       let previous = null;
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
       const isActive = () =>
         previous !== null &&
         getActiveExpression() === CUSTOM_EXPRESSION &&
-        Object.entries(WEIGHTS).every(([id, weight]) => getCustomExpression()[id] === weight);
+        Object.entries(current).every(([id, weight]) => getCustomExpression()[id] === weight);
+      let current = {};
+      let time = 0;
+      function apply() {
+        current = { ...FACE, ...scaredMouth({ open: 0.6, time, tremble: reducedMotion.matches ? 0 : 1 }) };
+        setCustomExpression(current);
+        current = getCustomExpression();
+      }
       function restore() {
         setCustomExpression(previous);
         previous = null;
@@ -36,11 +46,16 @@ export default function surprised({ player }) {
           return;
         }
         previous = getCustomExpression();
-        setCustomExpression(WEIGHTS);
+        time = 0;
+        apply();
         if (getActiveExpression() !== CUSTOM_EXPRESSION) setExpression(CUSTOM_EXPRESSION);
       }
-      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
       const gaze = () => (!reducedMotion.matches && isActive() ? GAZE : 0);
+      context.hooks.on('player:update', (dt) => {
+        if (!isActive()) return;
+        time += dt;
+        apply();
+      });
       context.hooks.filter('player:pose-context', (pose) => ({
         ...pose,
         anxiousGaze: Math.max(pose.anxiousGaze ?? 0, gaze())
@@ -57,7 +72,7 @@ export default function surprised({ player }) {
         const parts = new Set(adjustableExpressions().map(({ id }) => id));
         // アバターが自分の「驚き」を持つときは、そちらがメニューに出る
         if (availableExpressions().some(({ id }) => id === 'surprised')) return [];
-        if (!Object.keys(WEIGHTS).every((id) => parts.has(id))) return [];
+        if (!PARTS.every((id) => parts.has(id))) return [];
         return [
           { label: context.t('sample.expression.surprised'), icon: 'face-surprise', order: 50, active: isActive(), run: toggle }
         ];

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { unlockGrip, lockFrame } from './items.js';
 import { unlockInsertion } from './interaction-motion.js';
+import { scaredMouth } from '../../scared-mouth.js';
 import { getActiveExpression, setExpression, getCustomExpression, setCustomExpression, adjustableExpressions, availableExpressions, CUSTOM_EXPRESSION } from '@metaroom/avatar/avatar-expression-state.js';
 
 export const ease = (value) => {
@@ -63,8 +64,7 @@ export function createHotelAnimation(context) {
       if (available.has('eyeWide')) weights.eyeWide = 0.65 + 0.35 * intensity;
       if (available.has('browUp')) weights.browUp = 0.64 + 0.36 * intensity;
       if (available.has('browSad')) weights.browSad = 0.10 + 0.13 * intensity;
-      if (available.has('mouthO')) weights.mouthO = 0.42 + 0.48 * intensity;
-      else if (available.has('mouthOpen')) weights.mouthOpen = 0.45 + 0.5 * intensity;
+      Object.assign(weights, scaredMouth({ open: 0.42 + 0.48 * intensity, tremble: 0, has: (id) => available.has(id) }));
       const surprised = availableExpressions().some(({ id }) => id === 'surprised');
       // Use the whole expression when it is the only way to open the eyes.
       if (!available.has('eyeWide') && surprised && !available.has('browUp')) activeFear = 'surprised';
@@ -81,7 +81,7 @@ export function createHotelAnimation(context) {
   }
   function updateFear(dt){
     if(!scared||activeFear!==CUSTOM_EXPRESSION||getActiveExpression()!==CUSTOM_EXPRESSION||!faceParts)return;
-    fearTime+=dt;faceClock+=dt;if(faceClock<.12)return;faceClock=0;
+    fearTime+=dt;faceClock+=dt;if(faceClock<.04)return;faceClock=0;
     // Brief startle, then sustained fear rather than an unchanging open mouth.
     const shock=Math.exp(-fearTime*2.5)*(fearPhase==='waiting'?.45:1);
     const tense=.42+.43*strength;
@@ -89,9 +89,8 @@ export function createHotelAnimation(context) {
     const add=(id,value)=>{if(faceParts.has(id))weights[id]=Math.min(1,Math.max(0,value));};
     add('eyeWide',tense+.20*shock);add('browUp',.44+.24*strength+.23*shock);
     add('browSad',.17+.24*strength*(1-shock));
-    if(faceParts.has('mouthO'))add('mouthO',.13+.20*strength+.53*shock);
-    else add('mouthOpen',.12+.24*strength+.52*shock);
-    add('mouthFrown',.15*strength*(1-shock));
+    const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    Object.assign(weights,scaredMouth({open:.25+.25*strength+.45*shock,time:fearTime,tremble:still?0:strength,has:id=>faceParts.has(id)}));
     setCustomExpression(weights);
   }
   return { play, fear, updateFear };
