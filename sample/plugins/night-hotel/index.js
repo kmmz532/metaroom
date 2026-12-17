@@ -204,30 +204,33 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         body.className = 'night-hotel-terminal';
         const intro = document.createElement('p');
         intro.textContent = t('hotel.saveHelp');
-        body.append(intro);
+        const header=document.createElement('header');header.textContent=t('hotel.terminal.system');body.append(header,intro);
         const difficulty=difficultyOf(snapshot);
-        const label=document.createElement('p');label.textContent=t('hotel.difficulty')+': '+t('hotel.difficulty.'+difficulty);body.append(label);
+        const label=document.createElement('h3');label.textContent=t('hotel.difficulty')+': '+t('hotel.difficulty.'+difficulty);body.append(label);
         if(authority()&&run?.state.room===1){
+          const modes=document.createElement('div');modes.className='hotel-terminal-modes';body.append(modes);
           for(const mode of DIFFICULTIES){
-            const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=t('hotel.difficulty.'+mode);button.disabled=mode===difficulty;
-            button.addEventListener('click',()=>{context.dialog.closeDialog();resumeCheckpoint(1,run.state.seed,mode);openTerminal();});body.append(button);
+            const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=t('hotel.difficulty.'+mode);button.setAttribute('aria-pressed',String(mode===difficulty));button.disabled=mode===difficulty;
+            button.addEventListener('click',()=>{context.dialog.closeDialog();resumeCheckpoint(1,run.state.seed,mode);openTerminal();});modes.append(button);
           }
           const help=document.createElement('p');help.textContent=t('hotel.difficulty.help');body.append(help);
         }
+        const checkpointLabel=document.createElement('h3');checkpointLabel.textContent=t('hotel.terminal.checkpoints');body.append(checkpointLabel);
+        const slots=document.createElement('div');slots.className='hotel-terminal-slots';body.append(slots);
         if (authority() && run?.state.room === 1) for (const number of CHECKPOINTS) {
           const button = document.createElement('button');
           button.type = 'button';
           button.className = 'btn';
-          button.textContent = doorNumber(number) + ' — ' + t(saves[number] === undefined ? 'hotel.saveLocked' : 'hotel.resume');
+          const code=document.createElement('strong');code.textContent=doorNumber(number);const status=document.createElement('small');status.textContent=t(saves[number] === undefined ? 'hotel.saveLocked' : 'hotel.resume');button.append(code,status);
           button.disabled = saves[number] === undefined;
           button.addEventListener('click', () => {
             context.dialog.closeDialog();
             resumeCheckpoint(number, saves[number]);
           });
-          body.append(button);
+          slots.append(button);
         }
         const records=document.createElement('button');
-        records.type='button'; records.className='btn'; records.textContent=t('hotel.result.history');
+        records.type='button'; records.className='btn hotel-terminal-history'; records.textContent=t('hotel.result.history');
         records.addEventListener('click',()=>{ context.dialog.closeDialog(); openHistory(); });
         body.append(records);
         context.dialog.openDialog('night-hotel-checkpoints', t('hotel.terminal'), body);
@@ -847,7 +850,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       function wrongDoor(room,index=0){
         const decoy=(room.decoys??[room.decoy])[index];if(!decoy||pending||!inHotel())return;
-        const fail=()=>{decoy.rattle=.55;playAt('door-locked',decoy.target,.9);context.showToast(t('hotel.wrongDoor'));if(difficultyOf(snapshot)==='hard'&&snapshot.phase==='safe'){
+        const fail=()=>{decoy.rattle=.55;playAt('door-locked',decoy.target,.9);const hard=difficultyOf(snapshot)==='hard'&&snapshot.phase==='safe'&&!hasRoomBit(snapshot.broken,room.number);context.showToast(t(hard?'hotel.wrongDoorHard':'hotel.wrongDoor'));if(hard){
           const data={kind:'wrong-door',index,seed:snapshot.seed,attempt:snapshot.attempt,room:room.number};if(authority())hostAct(self(),data);else send('act',data);
         }};
         if(!gesture(doorHandleAt(decoy,actor.position),'reach',fail))fail();
