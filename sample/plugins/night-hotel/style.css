@@ -276,18 +276,30 @@ body:has(.night-hotel-hud[data-ending]:not([hidden])) :is(#joystick-base,#action
 /* The centred action prompt moves above the inventory when the window is too narrow for both. */
 @media(max-width:1000px){body.night-hotel-active:not(.touch-ui) #action-buttons{top:auto;bottom:96px;}}
 
-/* Reception management terminal: compact utilitarian UI, not another HUD card. */
+/* The reception terminal shares the hotel's walnut and aged brass palette. */
 .game-dialog[data-kind="night-hotel-checkpoints"] .night-hotel-terminal {
-  background:#14221e;color:#d0e0c4;border:1px solid #647a66;padding:14px;gap:12px;
-  min-width:min(300px,70vw);
+  color:#eee1cb;gap:12px;min-width:min(300px,70vw);
 }
-.night-hotel-terminal header {font:600 13px/1.5 ui-monospace,monospace;letter-spacing:.07em;border-bottom:1px solid #506452;padding-bottom:8px;}
-.night-hotel-terminal p {font-size:13px;line-height:1.6;color:#b6c6b3;}
-.night-hotel-terminal h3 {font-size:14px;margin:0;font-weight:600;}
-.hotel-terminal-modes,.hotel-terminal-slots {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
-.game-dialog[data-kind="night-hotel-checkpoints"] .night-hotel-terminal .btn {background:#23382d;border:1px solid #637a66;color:#e1e8d4;border-radius:2px;min-height:44px;padding:8px 10px;}
-.game-dialog[data-kind="night-hotel-checkpoints"] .night-hotel-terminal .btn[aria-pressed="true"] {background:#b8cfad;color:#172b21;opacity:1;}
-.game-dialog[data-kind="night-hotel-checkpoints"] .night-hotel-terminal .btn:not(:disabled):hover {background:#3a5140;}
+.night-hotel-terminal header {
+  display:flex;justify-content:center;align-items:center;gap:12px;
+  margin:0 0 4px;color:#c3a272;
+}
+.night-hotel-terminal header::before,.night-hotel-terminal header::after {
+  content:"";height:1px;flex:1;background:currentColor;opacity:.6;
+}
+.hotel-terminal-crest {width:124px;height:47px;background:url('./art/hotel-crest.svg') center/contain no-repeat;flex:none;}
+.night-hotel-terminal p {font-size:12px;line-height:1.5;margin:0;color:#c8b99f;}
+.night-hotel-terminal h3 {font:500 14px/1.4 Georgia,serif;margin:0;color:#dec8a6;}
+.hotel-terminal-modes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.hotel-terminal-slots {display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:7px;}
+.game-dialog[data-kind="night-hotel-checkpoints"] .night-hotel-terminal .btn {
+  background:#302820;border:1px solid #796348;color:#eee1cb;border-radius:2px;min-height:44px;padding:8px;text-align:center;
+}
+.game-dialog[data-kind="night-hotel-checkpoints"] .night-hotel-terminal .btn[aria-pressed="true"] {
+  background:#bfa477;color:#221b14;opacity:1;border-color:#dec89f;
+}
+.game-dialog[data-kind="night-hotel-checkpoints"] .night-hotel-terminal .btn:not(:disabled):hover {background:#453626;}
 .hotel-terminal-slots strong,.hotel-terminal-slots small {display:block;}
-.hotel-terminal-slots strong {font:600 18px ui-monospace,monospace;}
-.hotel-terminal-slots small {font-size:12px;}
+.hotel-terminal-slots strong {font:500 19px Georgia,serif;font-variant-numeric:tabular-nums;}
+.hotel-terminal-slots small {font-size:11px;}
+.hotel-terminal-history {margin-top:4px;}
