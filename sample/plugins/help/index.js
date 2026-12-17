@@ -78,3 +78,11 @@ export function createHelp(t) {
   );
   return help;
 }
+
+export default function help({frame}) {
+ return {id:'sample-help',setup({t,onDispose}){
+  const fragment=createHelp(t),nodes=[...fragment.childNodes];
+  frame.helpCard.append(fragment);
+  onDispose(()=>nodes.forEach(node=>node.remove()));
+ }};
+}

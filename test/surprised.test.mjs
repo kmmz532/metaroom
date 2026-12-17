@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import surprised,{surpriseMode,surpriseWeights} from '../sample/surprised.js';
+import surprised,{surpriseMode,surpriseWeights} from '../sample/plugins/surprised/index.js';
 import {collectExpressions,getActiveExpression,getLocalExpressionInput,setCustomExpression} from '@metaroom/avatar/avatar-expression-state.js';
 import {createPluginHost} from '../src/plugins.js';
 

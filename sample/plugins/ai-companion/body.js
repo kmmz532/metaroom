@@ -8,7 +8,7 @@ import { createDefaultAvatars } from 'metaroom/avatar/default-avatars.js';
 import { createOverheadAnchor } from 'metaroom/avatar/overhead-anchor.js';
 import { createGait, headLookToward } from 'metaroom/avatar/pose.js';
 import { findPath, freeSpotNear, spotBeside } from './path.js';
-import { companionFearFace } from '../../scared-face.js';
+import { companionFearFace } from '../surprised/scared-face.js';
 
 const WALK = 1.9;
 const RUN = 3.9;
