@@ -83,6 +83,7 @@ export function createMultiplayer({
   nameStorageKey = 'metaroom:player-name',
   sharePreferenceKey = 'metaroom:avatar-sharing:v1',
   maxRemotes = 7,
+  independentNetwork = false,
   bounds = DEFAULT_BOUNDS
 }) {
   const { hooks, shared } = host;
@@ -598,7 +599,7 @@ export function createMultiplayer({
   function onVisibilityChange() {
     clearInterval(backgroundTimer);
     backgroundTimer = null;
-    if (!document.hidden) return;
+    if (independentNetwork || !document.hidden) return;
     backgroundTick = performance.now();
     backgroundTimer = setInterval(() => {
       const now = performance.now();
@@ -613,7 +614,7 @@ export function createMultiplayer({
   }
   document.addEventListener('visibilitychange', onVisibilityChange);
   const TELEPORT_DISTANCE = 4; // m。通信が0.5秒ほど途切れて走った距離より長くする
-  function updateMultiplayer(dt) {
+  function updateNetwork(dt) {
     registerSharedStates();
     try {
       sharedLocks.tick();
@@ -622,6 +623,10 @@ export function createMultiplayer({
       console.warn('Shared state update failed', error);
     }
     avatars.update();
+    sendLocalState(dt);
+  }
+  function updateMultiplayer(dt) {
+    if (!independentNetwork) updateNetwork(dt);
     for (const r of remotes.values()) {
       // 部屋の移動などで離れた場所へ移ったときは、壁を抜けて滑らないようすぐに移す
       if (r.mesh.position.distanceToSquared(r.target) > TELEPORT_DISTANCE ** 2) {
@@ -713,6 +718,8 @@ export function createMultiplayer({
         avatars.reject(id);
       }
     }
+  }
+  function sendLocalState(dt) {
     offerElapsed += dt;
     if (offerElapsed > 5) {
       offerElapsed = 0;
@@ -720,7 +727,7 @@ export function createMultiplayer({
     }
     elapsed += dt;
     if (elapsed < 0.066) return;
-    elapsed = 0;
+    elapsed %= 0.066;
     if (!session.selfId) return;
     const { x, y, z } = playerGroup.position;
     const local = localState();
@@ -771,8 +778,14 @@ export function createMultiplayer({
     button.remove();
   }
 
+  // Gameplay uses received positions, not camera-dependent interpolation.
+  function remoteStates(){
+    return Array.from(remotes,([id,r])=>({id,position:{x:r.target.x,y:r.target.y-.72,z:r.target.z},heading:r.yaw,prone:r.pose?.[3]??0,seated:r.action?.floor?r.pose?.[0]??0:0,avatarHeight:avatars.refs.get(id)?.height??1.6,action:r.action,actionAt:r.actionAt}));
+  }
   return {
     update: updateMultiplayer,
+    updateNetwork,
+    remoteStates,
     locks: sharedLocks,
     flush: flushSharedState,
     isConnected,
