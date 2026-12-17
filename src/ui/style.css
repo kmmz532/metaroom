@@ -949,7 +949,7 @@ body.radial-open #top-bar-handle {
 }
 #help-card {
   width: min(340px, calc(100vw - 24px));
-  max-height: min(70vh, 560px);
+  max-height: min(76vh, 600px);
   margin-left: auto;
   padding: 14px;
   border-radius: 16px;
@@ -958,12 +958,24 @@ body.radial-open #top-bar-handle {
   line-height: 1.625;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
 #help-card h2 {
   margin-bottom: 6px;
   color: #fff;
   font-size: inherit;
   font-weight: 700;
+}
+#help-card .help-shortcuts + h2 {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+/* キーボードとマウスの説明（help-pc）と、タッチの説明（help-touch）は、使っている方だけを表示する */
+.touch-ui #help-card .help-pc,
+body:not(.touch-ui) #help-card .help-touch {
+  display: none;
 }
 #help-card .help-shortcuts {
   display: grid;

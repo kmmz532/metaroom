@@ -834,7 +834,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       function toggleLight(){const n=inventoryOf(snapshot??{party:[]},self()).indexOf('F');if(n>=0)selectSlot(n);}
       items.forEach((button,index)=>button.addEventListener('click',()=>selectSlot(index)));
-      for(let n=0;n<5;n++){const id='hotelSlot'+(n+1);context.register('command',id,()=>selectSlot(n));context.register('keybind',id,{key:'Digit'+(n+1),label:t('hotel.inventory')+' '+(n+1),group:t('hotel.name')});}
+      // 1〜5は、ホテルの中だけ持ち物の選択に使う（外では視点の切り替えなど、部屋のキーのまま）。
+      // キー割り当てに登録すると、重なったほかの操作のキーが別のキーへ移ってしまう
+      for(let n=0;n<5;n++)context.register('command','hotelSlot'+(n+1),()=>selectSlot(n));
+      hooks.guard('input:keydown',(e)=>{
+        const slot=/^Digit([1-5])$/.exec(e.code);
+        if(!slot||!inHotel()||e.repeat||e.ctrlKey||e.altKey||e.metaKey||context.app.modal.isOpen()||context.app.menu.state.open||context.app.dialog.isDialogOpen()||e.target.closest?.('input, textarea'))return true;
+        e.preventDefault();selectSlot(Number(slot[1])-1);return false;
+      });
       retry.addEventListener('click', () => { if(openResult())resultShown=true; });
       context.register('command', 'hotelFlashlight', toggleLight);
       context.register('keybind', 'hotelFlashlight', { key: 'KeyF', label: t('hotel.flashlight'), group: t('hotel.name') });

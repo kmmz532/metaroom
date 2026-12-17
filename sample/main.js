@@ -3,6 +3,7 @@ import 'metaroom/ui/style.css';
 import './style.css';
 import { createPlayer, createMetaroom } from 'metaroom';
 import * as THREE from 'three';
+import { createHelp } from './help.js';
 import { createLobby } from './lobby.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
@@ -49,7 +50,7 @@ const app = createMetaroom({
 const { t, frame, scene, host, hooks, dialog, showToast } = app;
 const settings = app.settings;
 const menu = app.menu;
-frame.helpCard.append(Object.assign(document.createElement('p'), { textContent: t('sample.help') }));
+frame.helpCard.append(createHelp(t));
 frame.toolbar.append(document.getElementById('toolbar-items').content.cloneNode(true));
 frame.addButton({ area: 'toolbarEnd', id: 'btn-settings', icon: 'gear', label: t('sample.menu.settings') });
 frame.addButton({ area: 'toolbarEnd', id: 'btn-help', label: t('sample.bar.help'), onClick: () => frame.toggleHelp() });
