@@ -1,5 +1,5 @@
 import { dresserPlacement, furnishRoom } from './layout.js';
-import { dresserProps, drawerPose, looseKeyPose } from './surface-props.js';
+import { dresserProps, drawerPose, looseKeyPose, guestKeyPose } from './surface-props.js';
 import { BEND_Z, canonicalPoint, canonicalBounds } from './world-map.js';
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots } from './game.js';
@@ -676,17 +676,17 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
         moving.push({ node: shelf, kind: 'shelf', z: sz, x: sx });
       }
       if (index !== 2) colliders.push({...solid(sx, sz, 1.10, 0.80), ...(type === 0 ? {topY: SMALL_DESK_HEIGHT + 0.04} : type === 1 ? {topY: 0.925} : {})});
-      const itemY=index===2?LARGE_DESK.clearance+.14:type===0?SMALL_DESK_HEIGHT+.04:type===1?.925:1.81;
+      const itemY=index===2?LARGE_DESK.clearance+.14:type===0?SMALL_DESK_HEIGHT+.04:type===1?.925:.92;
       const itemX = sx;
       if (index === plan.keySide) {
-        const pose=looseKeyPose(decor,index,index===2?1.8:.90,index===2?.7:.64);
-        setProp(key,pose,itemX,itemY,sz-.06);
+        const pose=guestKeyPose(decor,index,type);
+        setProp(key,pose,itemX,itemY,sz);
         surfaceTarget = { x: x + itemX, z: z + sz + (index === 2 ? 1.0 : 0.72) };
       }
       if (index === plan.sideKeyRoom) {
         sideKey = key.clone(true);
-        const pose=looseKeyPose(decor,index+6,index===2?1.8:.90,index===2?.7:.64);
-        setProp(sideKey,pose,itemX,itemY,sz-.06);
+        const pose=guestKeyPose(decor,index,type,true);
+        setProp(sideKey,pose,itemX,itemY,sz);
         sideKey.visible = true;
         group.add(sideKey);
         sideKeyTarget = { x: x + itemX, z: z + sz + (index === 2 ? 1.0 : 0.72) };

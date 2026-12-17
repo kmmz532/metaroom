@@ -31,3 +31,11 @@ export function drawerPose(seed,index,kind){
 export function looseKeyPose(seed,salt,w=1.03,d=.72){
  return surfacePose(seed,20+salt,{x:0,z:0,w:w-.12,d:d-.12},{w:.40,d:.15},Math.PI/2,.65);
 }
+
+// Guest rooms may hold both keys. Give each its own half of a clear strip,
+// away from books on the shelf, loose papers and desk accessories.
+export function guestKeyPose(seed,index,type,sideKey=false){
+ const x=(sideKey?1:-1)*(index===2?.40:.25);
+ const z=index===2?.43:type===0?-.18:type===2?.18:0;
+ return surfacePose(seed,40+index*2+Number(sideKey),{x,z,w:index===2?.65:.45,d:type===2&&index!==2?.22:.25},{w:.40,d:.15},0,.12);
+}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {dresserProps,drawerPose,looseKeyPose} from '../sample/plugins/night-hotel/surface-props.js';
+import {dresserProps,drawerPose,looseKeyPose,guestKeyPose} from '../sample/plugins/night-hotel/surface-props.js';
 import {keyModel,lockpickModel,restModel} from '../sample/plugins/night-hotel/items.js';
 import {keepCameraOutsideFurniture,updateCutaway} from '../sample/plugins/night-hotel/cutaway.js';
 test('seeded surface props vary while remaining on their support and separated',()=>{
@@ -38,4 +38,16 @@ test('furniture stays opaque and camera moves only when inside the solid top',()
  assert.ok(inside.y<=.62+1e-8||inside.y>=.98-1e-8);
  updateCutaway([room],{x:0,y:2,z:0},{x:0,y:0,z:0},.5,true);
  assert.equal(furniture.visible,true);
+});
+
+test('two guest-room keys remain separate and accessible on shelf or desk',()=>{
+ for(let seed=0;seed<100;seed++)for(let index=0;index<6;index++)for(let type=0;type<3;type++){
+  const a=guestKeyPose(seed,index,type),b=guestKeyPose(seed,index,type,true);
+  assert.ok(a.x+a.w/2<b.x-b.w/2);
+  for(const p of [a,b]){
+   assert.ok(Math.abs(p.x)+p.w/2<(index===2?1.06:.515));
+   assert.ok(Math.abs(p.z)+p.d/2<(index===2?.74:.34));
+   if(index!==2&&type===2)assert.ok(p.z-p.d/2>.03);
+  }
+ }
 });
