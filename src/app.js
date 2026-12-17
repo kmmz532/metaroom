@@ -229,6 +229,8 @@ export function createMetaroom({
   const timer = new Timer();
   const pacer = createRenderPacer();
   const simulation = createSimulationClock((dt, info) => hooks.emit('simulation:tick', dt, info));
+  document.addEventListener('visibilitychange', () => simulation.wake());
+  addEventListener('pageshow', event => { if(event.persisted)simulation.wake(); });
   for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'touchmove', 'resize'])
     addEventListener(event, () => pacer.touch(performance.now()), { capture: true, passive: true });
   function start(update = () => {}) {
