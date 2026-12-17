@@ -144,7 +144,7 @@ body.touch-ui.night-hotel-active:has(> dialog[open]) :is(.night-hotel-touch,.nig
  body.touch-ui.night-hotel-active .night-hotel-status{top:calc(var(--hud-top) + 55px);}
  body.touch-ui.night-hotel-active #action-buttons{bottom:calc(var(--hotel-control-bottom) + 70px);}
 }
-@media(orientation:landscape) and (max-width:560px){
+@media(orientation:landscape) and (max-width:720px){
  body.touch-ui.night-hotel-active{--hotel-control-bottom:calc(var(--hotel-safe-bottom) + 56px);}
 }
 @media(prefers-reduced-motion:reduce){.night-hotel-touch-button,.night-hotel-touch-menu{transition:none;}}

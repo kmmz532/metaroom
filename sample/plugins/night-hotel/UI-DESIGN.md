@@ -8,3 +8,7 @@ Design references (reviewed December 2026):
 Applied decisions: lower left movement, lower right posture and jump, context action directly above, centered five-slot inventory, top-right menu containing view/photo, 44+ CSS px touch targets and safe-area padding. Landscape uses a different vertical arrangement. Controls reuse registered commands rather than inventing game-specific input logic. Use the brass in-world door plaque as the visual reference for HUD hierarchy, Game-icons.net silhouettes and local 3D item renders. Decoration is retained where it communicates selection, danger or the hotel's identity. Text uses a dark backing for contrast. No global/core UI change.
 
 Verify on actual portrait/landscape devices, with menu/dialog/photo mode, and simultaneous movement plus action. Custom control placement and measured contrast remain follow-up work.
+
+## Architectural finish
+
+References: [CRAFTVALUE: Joinery](https://craftvalue.org/craftsmen/joinery/), [The Textbook of Architecture: Victorian finishes](https://textbookofarchitecture.com/rule/victorian-finishes), [Three.js texture mapping](https://threejs.org/manual/pages/textures.html). Use consistent skirting, dado rails, framed raised panels and cornices on all furnished walls, including both sides of interior partitions. Service areas use simpler trim. Texture coordinates are defined in metres, independent of segment dimensions. Meshes are batched within the existing cutaway group; collisions are unchanged. Visual validation on real devices is still required.

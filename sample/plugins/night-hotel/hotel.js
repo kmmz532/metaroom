@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { doorNumber, roomId, sideSlots } from './game.js';
 import { batchRoom } from './render.js';
+import { architecturalBox, buildWall } from './walls.js';
 import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
 import { chaseLayout,chaseLanes } from './chase-layout.js';
 import { lockpickModel, lighterModel } from './items.js';
@@ -112,9 +113,9 @@ export function createPalette() {
   applyArtTexture(serviceMap,artTextures.serviceDoor);
   applyArtTexture(wood,artTextures.wood);
   applyArtTexture(floor,artTextures.floor);
-  applyArtTexture(wallpaper,artTextures.wall,[[53,60,49],[78,83,65]]);
+  applyArtTexture(wallpaper,artTextures.wall,[[82,88,73],[107,112,91]]);
   applyArtTexture(carpet,artTextures.carpet,[[77,32,36],[116,52,48]]);
-  wallpaper.repeat.set(5,2);carpet.repeat.set(1,8);
+  wallpaper.repeat.set(1,1);carpet.repeat.set(1,8);
   const mat = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
   return {
     wood: mat(0xd5b39c, { map: wood, roughness: .67 }),
@@ -124,6 +125,7 @@ export function createPalette() {
     floor: mat(0xd9c7b4, { map: floor, roughness: .72 }),
     carpet: mat(0xffffff, { map: carpet }),
     trim: mat(0x402a20),
+    molding: mat(0x76563b,{roughness:.62}),
     ceiling: mat(0x777064),
     gold: mat(brass, { metalness: 0.65, roughness: 0.35 }),
     dark: mat(0x100e0d),
@@ -230,6 +232,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   const x = 40;
   const wall = palette.wall.clone();
   wall.color.setHex([0xe3d7bf, 0xb5c5af, 0xd3a7a0][plan.tint]);
+  const serviceWalls=['storage','chase','finale'].includes(plan.layout);
   const group = new THREE.Group();
   group.position.set(x, 0, z);
   group.visible = false;
@@ -261,22 +264,17 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
     const wallX = side * (WIDTH / 2 + 0.06);
     const sideWall=wallSection(wallX,0,.20,DEPTH);
     sideWalls.set(side,sideWall);
-    box(sideWall, wall, wallX, HEIGHT / 2, 0, 0.12, HEIGHT, DEPTH);
-    box(sideWall, palette.wood, wallX - side * 0.08, 0.44, 0, 0.07, 0.88, DEPTH);
-    for (const y of [0.08, 0.92, 2.66]) box(sideWall, palette.trim, wallX - side * 0.14, y, 0, 0.09, 0.10, DEPTH);
-    for (let i = -3; i <= 3; i++) {
-      box(sideWall, palette.trim, wallX - side * 0.13, 0.46, i, 0.04, 0.72, 0.045);
-    }
+    buildWall(sideWall,palette,wall,{x:wallX,z:0,length:DEPTH,axis:'z',faces:[-side],service:serviceWalls});
     const backZ = side * (DEPTH / 2 + 0.06);
     const sideWidth = (WIDTH - DOOR_OPENING.width) / 2;
     for (const s of [-1, 1]) {
       const cx = s * (DOOR_OPENING.width / 2 + sideWidth / 2);
       const full=wallSection(cx,backZ,sideWidth,.20);
-      box(full, wall, cx, HEIGHT / 2, backZ, sideWidth, HEIGHT, 0.12);
-      box(full, palette.wood, cx, 0.43, backZ - side * 0.08, sideWidth, 0.86, 0.08);
+      buildWall(full,palette,wall,{x:cx,z:backZ,length:sideWidth,faces:[-side],service:serviceWalls});
     }
     const lintel=new THREE.Group();group.add(lintel);
-    box(lintel, wall, 0, (HEIGHT + DOOR_OPENING.height) / 2, backZ, DOOR_OPENING.width, HEIGHT - DOOR_OPENING.height, 0.12);
+    architecturalBox(lintel,wall,0,(HEIGHT+DOOR_OPENING.height)/2,backZ,DOOR_OPENING.width,HEIGHT-DOOR_OPENING.height,.12,[.48,.48]);
+    box(lintel,palette.trim,0,2.735,backZ-side*.11,DOOR_OPENING.width,.13,.08);
     cutPart(lintel,0,backZ,DOOR_OPENING.width,.14,HEIGHT,false);
     cutaways.at(-1).bounds.min.y=DOOR_OPENING.height;
   }
@@ -439,12 +437,11 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
       for (const sign of [-1, 1]) {
         const zz = cz + sign * (opening / 2 + span / 2);
         const partition=wallSection(wx,zz,.20,span);
-        box(partition, wall, wx, HEIGHT / 2, zz, 0.14, HEIGHT, span);
-        box(partition, palette.wood, wx - side * 0.08, 0.44, zz, 0.07, 0.88, span);
+        buildWall(partition,palette,wall,{x:wx,z:zz,length:span,thickness:.14,axis:'z',faces:[-1,1]});
         colliders.push(solid(wx, zz, 0.14, span));
       }
       const lintel=new THREE.Group();group.add(lintel);
-      box(lintel, wall, wx, (HEIGHT + DOOR_OPENING.height) / 2, cz, 0.14, HEIGHT - DOOR_OPENING.height, opening);
+      architecturalBox(lintel,wall,wx,(HEIGHT+DOOR_OPENING.height)/2,cz,.14,HEIGHT-DOOR_OPENING.height,opening,[.48,.48]);
       cutPart(lintel,wx,cz,.14,opening,HEIGHT,false);cutaways.at(-1).bounds.min.y=DOOR_OPENING.height;
       const inner = createDoor(group, palette, { x: wx, z: cz, label: '' });
       inner.frame.rotation.y = side * Math.PI / 2;
@@ -454,7 +451,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
         const zz = cz - CORRIDOR.depth / 2;
         const cx=side*(corridorX+WIDTH/2)/2,w=WIDTH/2-corridorX;
         const full=wallSection(cx,zz,w,.14);
-        box(full, wall, cx, HEIGHT / 2, zz, w, HEIGHT, 0.14);
+        buildWall(full,palette,wall,{x:cx,z:zz,length:w,thickness:.14,faces:[-1,1]});
         colliders.push(solid(side * (corridorX + WIDTH / 2) / 2, zz, WIDTH / 2 - corridorX, 0.14));
       }
       // Vary interior fittings: writing desk, stacked luggage, or bookcase.
@@ -566,9 +563,7 @@ export function createHotelRoom(scene, palette, number, plan, { centre: z, depth
   } else if (plan.layout === 'maze') {
     for (const [cx, cz] of [[-1.25, -1.1], [1.25, -3.5]]) {
       const partition=wallSection(cx,cz,3.94,.24);
-      box(partition, wall, cx, HEIGHT / 2, cz, 3.9, HEIGHT, 0.18);
-      box(partition, palette.wood, cx, 0.43, cz, 3.9, 0.86, 0.22);
-      box(partition, palette.trim, cx, 0.91, cz, 3.94, 0.09, 0.24);
+      buildWall(partition,palette,wall,{x:cx,z:cz,length:3.9,thickness:.18,faces:[-1,1]});
       colliders.push(solid(cx, cz, 3.9, 0.24));
     }
   } else if (plan.layout === 'library') {
