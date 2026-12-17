@@ -331,6 +331,15 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         say(t(`aiCompanion.trick.${gesture?'emote':trick.id}`),'joy');
         return true;
       }
+      function startTrick(trick,sender){
+        let started=false;
+        const begin=()=>{started=doTrick(trick,sender);return started;};
+        if(body.seat)body.stand();else if(!begin())return false;
+        return {poll:()=>{
+          if(!started){if(body.seat)return 'running';if(!begin())return 'failed';}
+          return trickFailed?'failed':tricks.busy()?'running':'done';
+        },cancel:()=>tricks.cancel()};
+      }
       const countArg={type:'integer',min:1,max:5,default:1};
       for(const [id,description] of Object.entries({
         circle:'Walk around the speaker in a circle / 周りを一周する',
@@ -340,13 +349,13 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       }))context.register('ai-action',id,{
         description,available:()=>present()&&!currentGame(),
         args:id==='wander'?{seconds:{type:'integer',min:3,max:30,default:10}}:{count:countArg},
-        execute:(args,{sender})=>doTrick({id,...args},sender)?{poll:()=>trickFailed?'failed':tricks.busy()?'running':'done',cancel:()=>tricks.cancel()}:false
+        execute:(args,{sender})=>startTrick({id,...args},sender)
       });
       context.register('ai-action','emote',{
         description:'Play a gesture / 身振りをする',
         args:{name:{type:'enum',values:EMOTES}},
         available:()=>present()&&(!currentGame()||currentGame()?.calm?.()),
-        execute:({name},{sender})=>doTrick({id:name,count:1},sender)?{poll:()=>tricks.busy()?'running':'done',cancel:()=>tricks.cancel()}:false
+        execute:({name},{sender})=>startTrick({id:name,count:1},sender)
       });
       function occupied(seat){
         const close=p=>Math.hypot(p.x-seat.x,p.z-seat.wz)<.45;
@@ -355,6 +364,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       const chairCandidates=()=>seats().filter(s=>!occupied(s));
       function startSit(sender){
         if(currentGame()||!body?.isVisible())return false;
+        if(body.seatStatus()==='done'&&!occupied(body.seat))return true;
         const at=body.record.position,world={boxes:player.areas.colliders(),bounds:player.areas.bounds()};
         const candidates=chairCandidates().sort((a,b)=>Math.hypot(a.x-at.x,a.wz-at.z)-Math.hypot(b.x-at.x,b.wz-at.z));
         const seat=candidates.find(s=>{
@@ -370,12 +380,16 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       hooks.filter('player:seat-occupied',(value,seat)=>value||Boolean((leads()?body:guest?.body)?.isVisible()&&((leads()?body:guest?.body)?.record.seated??0)>.3&&Math.hypot((leads()?body:guest.body).record.position.x-seat.x,(leads()?body:guest.body).record.position.z-seat.wz)<.45));
       function fallback(text,sender){
         const playing=currentGame(),calm=playing?.calm?.()??true;
-        if(!playing&&/(椅子|いす|イス|chair|seat).{0,12}(座|すわ|sit)|\bsit down\b/i.test(text)&&!/ないで|なくて|don't|do not/i.test(text)){
+        if(!playing&&/(椅子|いす|イス|chair|seat).{0,12}(座|すわ|sit)|^(?:座|すわ)って(?:みて)?[。！!]*$|\bsit down\b/i.test(text)&&!/ないで|なくて|don't|do not/i.test(text)){
           const offered=availableTools(actions);if(!plan.start([{tool:'sit',args:{}}],offered,{sender,valid:()=>present()&&!currentGame()}))say(t('aiCompanion.say.cannotAct'));return true;
         }
         if(!playing&&/立って|立ち上がって|\bstand up\b/i.test(text)&&!/ないで|なくて|don't|do not/i.test(text)){body.stand();return true;}
         const trick=readTrick(text);
-        if(trick){if(!doTrick(trick,sender))say(t('aiCompanion.trick.later'));return true;}
+        if(trick){
+          const call=EMOTES.includes(trick.id)?{tool:'emote',args:{name:trick.id}}:{tool:trick.id,args:trick.id==='wander'?{}:{count:trick.count}};
+          if(!plan.start([call],availableTools(actions),{sender,valid:()=>present()&&currentGame()===playing&&(!playing||playing.calm?.())}))say(t('aiCompanion.trick.later'));
+          return true;
+        }
         const next=readOrder(text,{calm});
         if(next&&allowedOrder(next)){leader=sender;give(next);return true;}
         return false;
