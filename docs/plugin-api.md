@@ -262,6 +262,10 @@ setup(context) {
 
 アプリは `vite.config.js` に `metaroomAssets()`（`metaroom/vite/assets.js`）を加え、`import assets from 'virtual:metaroom-assets'` で得た一覧を `createMetaroom({ assets })` に渡す。`app.assets.url(name)` とプラグインの `context.assets.url(name)` で URL を引く。`assets.names(prefix)` は名前の一覧を返す。
 
+## ビルドの分割
+
+`metaroom/vite/chunks.js` の `libraryChunks` を `vite.config.js` の `build.rollupOptions.output.manualChunks` に指定すると、three.jsとthree-vrmを別のファイルに分割する。アプリの更新時に、閲覧者が再取得する量が減る。
+
 ## 標準アバター
 
 アプリの `avatars/` に置いた VRM は、Vite のプラグイン `metaroomAvatars({ dir })`（`metaroom/vite/avatars.js`。`dir` の既定は `avatars`）が検出し、仮想モジュール `virtual:metaroom-avatars`（`[{ id, name, height, url }]`）として返す。`createPlayer` の `avatar.defaultModels` に渡すと、アクションメニューの「アバター」で選択できる。

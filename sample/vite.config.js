@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 import { samplePwaWorker } from './pwa-build.js';
 import { metaroomAssets } from '../src/vite/assets.js';
 import { metaroomAvatars } from '../src/vite/avatars.js';
+import { libraryChunks } from '../src/vite/chunks.js';
 
 // サンプルは、このリポジトリの src/ を metaroom として直接読み込む
 const src = fileURLToPath(new URL('../src/', import.meta.url));
@@ -30,5 +31,12 @@ export default defineConfig({
   // sample/avatars/ の VRM を virtual:metaroom-avatars として読み込めるようにする
   plugins: [samplePwaWorker(fileURLToPath(new URL('./sw.js', import.meta.url)), fileURLToPath(new URL('./public/', import.meta.url))), metaroomAssets(), metaroomAvatars()],
   server: { fs: { allow: ['..', '../../metaroom-p2p', '../../metaroom-avatar'] } },
-  build: { outDir: '../dist-sample', emptyOutDir: true, target: 'es2022' }
+  build: {
+    outDir: '../dist-sample',
+    emptyOutDir: true,
+    target: 'es2022',
+    // three.js だけで 500 kB を超える
+    chunkSizeWarningLimit: 900,
+    rollupOptions: { output: { manualChunks: libraryChunks } }
+  }
 });

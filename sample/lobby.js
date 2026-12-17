@@ -38,8 +38,20 @@ export function createLobby(group, half, ceiling) {
   }, 8);
   const colliders = [];
   const seats = [];
+  // 影の光源は天井より上にあるため、頭より高い物（天井・壁・照明）が影を作ると、部屋全体が陰になる。
+  // 影を作らない素材（shaders プラグインが userData.castShadow を見る）に替える
+  const OVERHEAD = 2.2;
+  const shadowless = new Map();
+  function overhead(mat) {
+    if (!shadowless.has(mat)) {
+      const copy = mat.clone();
+      copy.userData.castShadow = false;
+      shadowless.set(mat, copy);
+    }
+    return shadowless.get(mat);
+  }
   function box(x, y, z, w, h, d, mat, solid = false, top = false) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), y + h / 2 > OVERHEAD ? overhead(mat) : mat);
     mesh.position.set(x, y, z);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
