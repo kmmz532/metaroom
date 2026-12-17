@@ -44,7 +44,8 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
   // 視野角を狭めた分、同じ大きさに写るようカメラを離す倍率
   const fovDistanceScale = (fov = camera.fov) =>
     Math.tan(THREE.MathUtils.degToRad(REFERENCE_VFOV / 2)) / Math.tan(THREE.MathUtils.degToRad(fov / 2));
-  const orbitDistance = () => Math.max(requestedDistance(), PORTRAIT_MIN_DISTANCE / fovDistanceScale());
+  const orbitDistance = (fov = camera.fov) =>
+    Math.max(requestedDistance(), PORTRAIT_MIN_DISTANCE / fovDistanceScale(fov));
   // カメラがどれだけ寄っているか（距離 1.2 m 以上で 0、0.35 m で 1）。寄るほど注視点を顔へ近づける
   const closeUp = () => THREE.MathUtils.clamp((1.2 - state.distance) / 0.85, 0, 1);
 
@@ -146,7 +147,9 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
     center.x += head.x;
     center.z += head.z;
     center.y = baseY + frame.y * height;
-    const distance = orbitDistance() * fovDistanceScale(vfov[VIEW.SECOND]);
+    // 編集中の FOV は投影だけに使う。前フレームの FOV で距離を変えると、広角でカメラ位置が振動する。
+    const portraitFov = vfov[VIEW.SECOND];
+    const distance = orbitDistance(portraitFov) * fovDistanceScale(portraitFov);
     const horizontal = distance * Math.cos(state.pitch);
     tmpCam.set(
       center.x + Math.sin(state.yaw) * horizontal,

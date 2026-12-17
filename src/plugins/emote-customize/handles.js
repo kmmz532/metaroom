@@ -340,9 +340,11 @@ export function createHandles({ getContext, canvas, panel, getValue, onSelect, o
         const covered = x > cover.left && x < cover.right && y > cover.top && y < cover.bottom;
         const crowded =
           finger && drag?.handle.joint !== joint && shown.some((p) => Math.hypot(p[0] - x, p[1] - y) < FINGER_GAP);
-        const hidden = point.z > 1 || covered || crowded;
+        const inView = Math.abs(point.x) <= 1 && Math.abs(point.y) <= 1 && Math.abs(point.z) <= 1;
+        const hidden = !inView || covered || crowded;
         if (!hidden) shown.push([x, y]);
         dot.style.visibility = hidden ? 'hidden' : '';
+        if (hidden) continue;
         dot.style.left = `${x}px`;
         dot.style.top = `${y}px`;
         dot.classList.toggle('selected', joint === selected);
