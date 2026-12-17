@@ -39,7 +39,7 @@
   "aiCompanion.order.open.reply": "OK, opening it",
   "aiCompanion.order.hide": "Hide",
   "aiCompanion.order.hide.reply": "I'll hide",
-  "aiCompanion.say.help": "I understand \"follow\", \"wait\", \"search\", \"open\" and \"hide\"",
+  "aiCompanion.say.help": "I understand basic movement and hotel commands. Turn on conversation in settings for more flexible requests.",
   "aiCompanion.say.loading": "Give me a moment, I'm still getting ready to talk",
   "aiCompanion.say.warning": "Something's coming! Hide!",
   "aiCompanion.say.hush": "Don't move. Stay still",
@@ -66,5 +66,10 @@
   "aiCompanion.settings.auto": "Let the AI open the next door on its own",
   "aiCompanion.settings.autoNote": "When off, it opens the next door only on request. It always helps to find keys and open guest rooms",
   "aiCompanion.settings.face": "AI expressions",
-  "aiCompanion.settings.faceNote": "Changes its expression and gaze to match the scene and conversation"
+  "aiCompanion.settings.faceNote": "Changes its expression and gaze to match the scene and conversation",
+  "aiCompanion.trick.wander": "Sure, I'll wander around a bit",
+  "aiCompanion.trick.wanderDone": "I'm back from my walk",
+  "aiCompanion.trick.wanderBlocked": "There isn't enough room to wander",
+  "aiCompanion.say.cannotAct": "I can't do that right now",
+  "aiCompanion.say.unclear": "Sorry, I didn't quite understand"
 }
