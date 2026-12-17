@@ -275,3 +275,22 @@ test('expanded guest corridors have lights in every chamber and a clear aisle', 
 test('ballrooms always require a key', () => {
   for(let seed=0;seed<100;seed++) for(const n of [8,18,27]) assert.ok(planRoom(seed,n).keyPlace);
 });
+
+test('run statistics freeze on completion and fit the network envelope', () => {
+ const run=createRun(42,'host');run.join('guest');run.tick(.25,{elapsed:2.5});
+ assert.equal(run.snapshot().stats[0],2500);
+ for(let n=1;n<=ROOM_COUNT;n++)advance(run);
+ const s=run.snapshot();assert.equal(s.phase,'complete');assert.ok(s.stats[1]>0&&s.stats[3]>0);assert.equal(s.stats[5],2);
+ run.tick(100);assert.deepEqual(run.snapshot(),s);
+ assert.equal(validSnapshot(s),true);
+ assert.ok(JSON.stringify({seq:100000,s:{...s,party:Array.from({length:4},(_,i)=>[String(i).repeat(64),false]),stats:[604800000,30,3,30,30,4]}}).length<=640);
+});
+test('results persist and compare only equal start and mode',async()=>{
+ const {createResult,storeResult,loadResults,bestResult,formatDuration}=await import('../sample/plugins/night-hotel/results.js');
+ const storage={v:null,getItem(){return this.v},setItem(k,v){this.v=v}};
+ const s={phase:'complete',seed:42,start:1,attempt:0,stats:[123456,10,2,5,1,1]};
+ const a=createResult(s,'a',1),b=createResult({...s,start:11},'b',2),c=createResult({...s,stats:[1000,10,2,5,1,2]},'c',3);
+ assert.equal(a.score,3000+750+600+777);
+ assert.equal(storeResult(storage,a),true);storeResult(storage,a);storeResult(storage,b);storeResult(storage,c);
+ assert.equal(loadResults(storage).length,3);assert.equal(bestResult(loadResults(storage),a).id,'a');assert.equal(formatDuration(123456),'02:03.4');
+});

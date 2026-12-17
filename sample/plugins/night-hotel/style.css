@@ -112,3 +112,43 @@
 .night-hotel-hud[data-low-battery='true'] .night-hotel-meta { color: #e8a46d; }
 .night-hotel-panel { width: min(84vw, 320px); background: linear-gradient(135deg, #251c18d8, #120f0ed0); }
 .night-hotel-panel strong { font-size: 21px; }
+
+/* Keep progress, objective, carried items and run state separate. */
+.night-hotel-panel { width: min(230px,46vw); padding: 6px 12px; }
+.night-hotel-objective { position:absolute; top: max(145px,calc(env(safe-area-inset-top) + 133px)); left:50%; transform:translateX(-50%); width:min(420px,82vw); text-align:center; }
+.night-hotel-objective p { margin:0; font: 13px/1.45 system-ui,sans-serif; color:#f3e5cb; text-shadow:0 1px 4px #000,0 1px 8px #000; }
+.night-hotel-inventory { position:absolute; left:max(16px,env(safe-area-inset-left)); bottom:max(76px,calc(env(safe-area-inset-bottom) + 70px)); display:grid; grid-template-columns:repeat(5,minmax(0,64px)); gap:5px; font-family:system-ui,sans-serif; }
+.night-hotel-slot { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; box-sizing:border-box; min-height:74px; min-width:0; padding:9px 3px 5px; background:#1c1513e8; border:1px solid #92764b; border-radius:5px; color:#f3e5cb; font:inherit; }
+.night-hotel-slot > i {font-size:20px;}
+.night-hotel-slot > small {position:absolute; top:3px; left:5px; font-size:9px; color:#d5b578;}
+.night-hotel-slot > span {font-size:9px; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis;}
+.night-hotel-slot > b {font-size:11px; font-variant-numeric:tabular-nums;}
+.night-hotel-slot[data-empty='true'] {opacity:.48;}
+.night-hotel-slot[data-active='true'] {border-color:#efcf92; box-shadow:inset 0 0 0 1px #efcf92;}
+button.night-hotel-slot {pointer-events:auto;cursor:pointer;}
+button.night-hotel-slot:disabled {cursor:default;opacity:.5;}
+.night-hotel-status {position:absolute; right:max(16px,env(safe-area-inset-right)); bottom:max(76px,calc(env(safe-area-inset-bottom) + 70px)); display:grid; gap:4px; text-align:right; font:12px/1.4 system-ui,sans-serif; text-shadow:0 1px 4px #000;}
+.night-hotel-status [data-time] {font-size:18px;font-variant-numeric:tabular-nums;}
+.night-hotel-result {display:grid;gap:12px;min-width:min(300px,70vw);}
+.night-hotel-result-heading {text-align:center;color:#c39e63;font-size:1.25rem;}
+.night-hotel-result-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.night-hotel-result-metrics>div {border:1px solid #806645;border-radius:4px;padding:12px 8px;text-align:center;}
+.night-hotel-result-metrics small,.night-hotel-result-metrics strong {display:block;}
+.night-hotel-result-metrics strong {font-size:1.55rem;font-variant-numeric:tabular-nums;}
+.night-hotel-result-details {display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:0;}
+.night-hotel-result-details dd {text-align:right;margin:0;}
+.night-hotel-result-note {font-size:.8rem;opacity:.8;margin:0;}
+.night-hotel-history {display:grid;gap:8px;max-height:58vh;overflow:auto;}
+.night-hotel-history-row {display:flex;justify-content:space-between;text-align:left;gap:16px;}
+.night-hotel-history-row>span:last-child {text-align:right;}
+.night-hotel-history-row small {display:block;font-size:.75em;opacity:.75;}
+@media(max-width:650px){
+ .night-hotel-inventory {grid-template-columns:repeat(5,minmax(0,49px));gap:3px;left:8px;bottom:78px;}
+ .night-hotel-slot {min-height:60px;padding:8px 2px 3px;}
+ .night-hotel-slot>i {font-size:16px;}
+ .night-hotel-slot>span {font-size:8px;}
+ .night-hotel-status {right:8px;bottom:152px;}
+}
+body.touch-ui .night-hotel-inventory {bottom:max(190px,calc(env(safe-area-inset-bottom) + 180px));}
+body.touch-ui .night-hotel-status {bottom:max(190px,calc(env(safe-area-inset-bottom) + 180px));}
+@media(max-width:650px){body.touch-ui .night-hotel-status {bottom:266px;}}

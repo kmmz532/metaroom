@@ -79,7 +79,9 @@ export const keyAccessible = (s, plan, room) => Boolean(plan.keyPlace &&
 const isActive = (phase) => !['failed', 'complete', 'opening'].includes(phase);
 
 export function createRun(seed, leader, start = 1, attempt = 0) {
-  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, d: '00'.repeat(ROOM_COUNT), party: [[leader, false]] };
+  const state = { seed: seed >>> 0, room: 1, phase: 'safe', time: 0, key: false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, d: '00'.repeat(ROOM_COUNT), stats: [0,0,0,0,0,1], party: [[leader, false]] };
+  // Elapsed milliseconds, exit keys, guest keys, encounters survived, lockpicks spent, peak party.
+  let elapsedMs = 0;
   function enter(number) {
     const plan = planRoom(state.seed, number);
     Object.assign(state, { room: number, phase: plan.threat ? 'waiting' : 'safe', time: plan.threat ? plan.delay : 0,
@@ -92,6 +94,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     if (memberOf(id)) return true;
     if (state.party.length >= MAX_PLAYERS || !['safe', 'waiting'].includes(state.phase)) return false;
     state.party.push([id, false]);
+    state.stats[5] = Math.max(state.stats[5],state.party.length);
     return true;
   }
   function remove(id) {
@@ -149,6 +152,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
       if (kind === 'side-key') {
         if (mask & 64 || mask & 128) return false;
         mask |= 64;
+        state.stats[2]++;
       } else {
         if (!Number.isInteger(index) || index < 0 || index >= 6) return false;
         const bit = 1 << index;
@@ -161,6 +165,7 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
             if (kind === 'side-pick') {
               if (lockpickCount(state) < 1) return false;
               state.l -= LOOT_BASE;
+              state.stats[4]++;
             } else if (!(mask & 64)) return false;
             mask |= 128;
           } else if (kind === 'side-pick') return false;
@@ -174,12 +179,14 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     if (kind === 'pick-lock') {
       if (state.phase !== 'safe' || state.key || !planRoom(state.seed, room).keyPlace || lockpickCount(state) === 0) return false;
       state.l -= LOOT_BASE;
+      state.stats[4]++;
       state.key = true;
       return true;
     }
     if (kind === 'key') {
       if (state.key || !keyAccessible(state, planRoom(state.seed, state.room), room)) return false;
       state.key = true;
+      state.stats[1]++;
       return true;
     }
     if (kind === 'door' && canAdvance()) {
@@ -195,7 +202,10 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
     member[1] = hidden ? 2 : false;
     return true;
   }
-  function tick(dt, { ready = true, exposed = null } = {}) {
+  function tick(dt, { ready = true, exposed = null, elapsed = dt } = {}) {
+    if (['complete','failed'].includes(state.phase)) return;
+    elapsedMs = Math.min(604800000, elapsedMs + Math.max(0, Number.isFinite(elapsed) ? elapsed : 0)*1000);
+    state.stats[0] = Math.round(elapsedMs);
     if (state.phase === 'waiting' && !ready) return;
     let remaining = Math.max(0, dt);
     // Preserve elapsed time across phase boundaries.
@@ -234,11 +244,12 @@ export function createRun(seed, leader, start = 1, attempt = 0) {
         if (planRoom(state.seed, state.room).threat === 'rush') {
           for (let n = Math.max(firstRoom(state.room), state.room - 2); n <= state.room; n++) state.broken |= 1 << (n - 1);
         }
+        state.stats[3]++;
         state.phase = 'safe';
       }
     }
   }
-  const snapshot = () => ({ ...state, time: Math.round(state.time * 100) / 100, party: state.party.map((m) => [...m]) });
+  const snapshot = () => ({ ...state, time: Math.round(state.time * 100) / 100, stats: [...state.stats], party: state.party.map((m) => [...m]) });
   return { state, join, remove, rename, act, setBedHidden, tick, canAdvance, snapshot };
 }
 
@@ -253,6 +264,7 @@ export function validSnapshot(s) {
     s.history.length === s.room - 1 && Number.isInteger(s.broken) && s.broken >= 0 && s.broken < (1 << ROOM_COUNT) && Array.isArray(s.party) && s.party.length > 0 && s.party.length <= MAX_PLAYERS &&
     s.party.every((m) => Array.isArray(m) && m.length === 2 && typeof m[0] === 'string' &&
       m[0].length > 0 && m[0].length <= 64 && (m[1] === false || m[1] === 2 || (isClosetHidden(m[1]) && closetRoom(m[1]) >= Math.max(s.start, firstRoom(s.room)) && closetRoom(m[1]) <= s.room && closetIndex(m[1]) < planRoom(s.seed, closetRoom(m[1])).closets))) &&
+    validStats(s.stats) && s.stats[5] >= s.party.length &&
     typeof s.d === 'string' && /^[0-9a-f]{60}$/.test(s.d) &&
     Number.isSafeInteger(s.l) && s.l >= 0 && s.l < 4 * LOOT_BASE &&
     new Set(s.party.map(([id]) => id)).size === s.party.length &&
@@ -316,4 +328,8 @@ export function underDesk(bounds, at, height, seated, prone = 0, yaw = 0) {
   if (seated < 0.9 || height * 0.70 > bounds.clearance) return false;
   return at.x >= bounds.minX + 0.12 && at.x <= bounds.maxX - 0.12 &&
     at.z >= bounds.minZ + 0.12 && at.z <= bounds.maxZ - 0.12;
+}
+
+export function validStats(s) {
+  return Array.isArray(s) && s.length===6 && s.every(Number.isSafeInteger) && s.every((n,i)=>n>=(i===5?1:0)&&n<=[604800000,30,3,30,30,4][i]);
 }
