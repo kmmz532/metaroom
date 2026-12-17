@@ -29,3 +29,7 @@ Night Hotelそのものの論文・実験結果ではなく、関連分野から
 - 隠れる場所の実在性を維持するためクローゼットをカットアウェイ対象から除外し、内部からの視点へ切り替える。開錠時は手と鍵の握り位置、鍵穴の法線を揃える。没入感とアバターごとの接触精度は未評価。
 
 - 驚きから警戒への表情変化と、対応眼ボーンの間欠的な視線移動を追加。角度・時間は演出上の暫定値であり、心理学研究から導いた測定値ではない。減少モーション設定と元の表情の復元を考慮。
+
+## Spatial room chain
+
+DOORS community documentation describes L/T/cross rooms, variable chase exit directions and repeatable seeds ([Hotel](https://wikiwiki.jp/doors_jp/The%20Hotel), [Grand Hallway](https://doors-game.fandom.com/wiki/The_Grand_Hallway), [Seeds](https://doors.aeywoo.com/index.php/Seeds)). These describe observable behavior, not the original internal generator. Night Hotel retains a numbered chain and separates unfolded progress from X/Z placement. Candidate quarter-turn layouts are rejected if room footprints overlap. World transforms and perimeter collision must be integrated together; this is an implementation design, not evidence of improved playability.

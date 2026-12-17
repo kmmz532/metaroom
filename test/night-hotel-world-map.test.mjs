@@ -1,0 +1,23 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {roomPositions} from '../sample/plugins/night-hotel/game.js';
+import {localToWorld,worldToLocal,entryLocal,exitLocal,roomBounds,routeAt,progressZ,perimeter,contains} from '../sample/plugins/night-hotel/world-map.js';
+test('seeded spatial chains join exactly without intersecting room interiors',()=>{
+ let bends=0,min=3;
+ for(let seed=0;seed<100;seed++){
+  const p=roomPositions(seed);assert.deepEqual(p,roomPositions(seed));
+  const n=p.filter(r=>r.bend).length;min=Math.min(min,n);bends+=n;
+  for(let i=0;i<p.length;i++){
+   const a=p[i],b=roomBounds(a);
+   if(i){const prev=p[i-1],exit=localToWorld(prev,exitLocal(prev)),entry=localToWorld(a,entryLocal(a));assert.ok(Math.hypot(exit.x-entry.x,exit.z-entry.z)<1e-6);}
+   for(const prev of p.slice(0,i)){const c=roomBounds(prev);assert.ok(b.maxX<=c.minX+1e-6||b.minX>=c.maxX-1e-6||b.maxZ<=c.minZ+1e-6||b.minZ>=c.maxZ-1e-6);}
+   const local={x:.7,z:-.5},round=worldToLocal(a,localToWorld(a,local));assert.ok(Math.hypot(round.x-local.x,round.z-local.z)<1e-6);
+   for(const f of [0,.25,.5,.75,1]){const z=a.centre+a.depth/2-f*a.depth;assert.ok(Math.abs(progressZ(a,localToWorld(a,routeAt(a,z)))-z)<1e-6);}
+   for(const open of [false,true]){
+    const boxes=perimeter(a,{rearOpen:open,exitOpen:open});
+    assert.equal(boxes.some(b=>contains(b,localToWorld(a,exitLocal(a)))),!open);
+    assert.equal(boxes.some(b=>contains(b,localToWorld(a,entryLocal(a)))),!open);
+   }
+  }
+ }
+ assert.ok(min>=1&&bends>=200,'prefer multiple real bends');
+});
