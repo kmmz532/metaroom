@@ -303,3 +303,5 @@ body:has(.night-hotel-hud[data-ending]:not([hidden])) :is(#joystick-base,#action
 .hotel-terminal-slots strong {font:500 19px Georgia,serif;font-variant-numeric:tabular-nums;}
 .hotel-terminal-slots small {font-size:11px;}
 .hotel-terminal-history {margin-top:4px;}
+
+body.night-hotel-spectating :is(#joystick-base,#action-buttons,.night-hotel-inventory,.night-hotel-touch,.night-hotel-touch-actions){visibility:hidden;}
