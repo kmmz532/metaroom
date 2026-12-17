@@ -89,6 +89,7 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
       await pause();
       return {
         root,
+        customization: customizer ? {definition:template.definition,get value(){return customizer.value;},set:value=>customizer.set(value)} : null,
         customize: async (value) => customizer?.set(value),
         release() {
           customizer?.dispose();
