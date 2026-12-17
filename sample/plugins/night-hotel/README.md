@@ -37,3 +37,5 @@ The compact HUD uses square item slots at all screen sizes and a minimal corner 
 Wardrobe pressure encourages movement: outside an encounter, occupying a wardrobe for 32 seconds triggers a warning and after 42 seconds forces the player to exit, with a 3-second re-entry cooldown. Pressure only accumulates during the safe phase. The host controls this mechanic. It resets during dangerous passes and is disabled in introductory and checkpoint rooms; crawling under furniture is unaffected.
 
 Some loot is hidden inside drawers, independently of key placement. Opening a drawer or chest is synchronized before loot can be collected. Electrical panels in selected rooms restore local lighting after darkness or damage; restoration is synchronized and only available outside an encounter.
+
+Hotel typography is scoped to the HUD and hotel-specific dialog kinds. The small bundled Cinzel Latin WOFF2 subset is used for display numbers and the numbered 3D door plaques; readable Japanese system fallbacks are used for text. No runtime font CDN or core UI font change is required.

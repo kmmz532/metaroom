@@ -105,18 +105,28 @@ function box(parent, material, x, y, z, w, h, d) {
 }
 
 function plaque(parent, text, x, y, z, width = 0.52) {
-  const map = texture((ctx) => {
+  const paint = (ctx) => {
     ctx.fillStyle = '#362820';
     ctx.fillRect(0, 0, 256, 256);
     ctx.strokeStyle = '#be9858';
     ctx.lineWidth = 9;
     ctx.strokeRect(10, 10, 236, 236);
     ctx.fillStyle = '#efd5a1';
-    ctx.font = 'bold 48px Georgia, serif';
+    ctx.font = '600 64px "Night Hotel Display", Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 128, 128, 220);
-  });
+  };
+  const map=texture(paint);
+  // Canvas textures are created synchronously, then redrawn once the local font
+  // is available. Do not update a texture already disposed by a room reset.
+  let disposed=false;
+  map.addEventListener('dispose',()=>{disposed=true;});
+  document.fonts?.load('600 64px "Night Hotel Display"',text).then(()=>{
+    if(disposed)return;
+    paint(map.image.getContext('2d'));
+    map.needsUpdate=true;
+  }).catch(()=>{});
   return box(parent, new THREE.MeshBasicMaterial({ map }), x, y, z, width, width * 0.48, 0.025);
 }
 

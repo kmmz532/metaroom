@@ -10,3 +10,7 @@ The following CC0 recordings were adapted in [clubroom-walkthrough](https://gith
 - success: [Short Success Sound Glockenspiel Treasure Video Game — FunWithSound](https://freesound.org/people/FunWithSound/sounds/456965/)
 
 Other effects are original procedural PCM sounds. Existing core footstep assets are unchanged.
+
+## Fonts
+
+- Cinzel Latin 600 (The Cinzel Project Authors), via [Fontsource](https://github.com/fontsource/font-files/tree/main/fonts/google/cinzel). SIL Open Font License 1.1; see `fonts/OFL-Cinzel.txt`. Used for hotel display numerals and door plaques. Japanese text uses local system font fallbacks.

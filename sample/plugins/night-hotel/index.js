@@ -12,6 +12,7 @@ import { createHotelLights } from './render.js';
 import { createHotelAnimation, ease } from './animation.js';
 import { HOTEL_ENTRANCE } from '../../doorway.js';
 import './style.css';
+import './fonts.css';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 
