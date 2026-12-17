@@ -540,6 +540,6 @@ export function othersClosetMoves(before, after, self) {
     if (id === self || was === undefined || was === now) return [];
     // Being caught inside a closet is not a move through its doors.
     if (isClosetHidden(now)) return [now];
-    return isClosetHidden(was) && now === 0 ? [was] : [];
+    return isClosetHidden(was) && !now ? [was] : [];
   });
 }

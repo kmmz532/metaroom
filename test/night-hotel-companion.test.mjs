@@ -182,12 +182,12 @@ test('the companion carries on alone until the eliminated player revives at a ch
 
 test('closet doors move for other members entering and leaving, but not for the local player or a capture', () => {
   const code = closetCode(4, 1);
-  const moves = (was, now, id = ID) => othersClosetMoves([['local', 0], [id, was]], [['local', 0], [id, now]], 'local');
-  assert.deepEqual(moves(0, code), [code]);
-  assert.deepEqual(moves(code, 0), [code]);
+  const moves = (was, now, id = ID) => othersClosetMoves([['local', false], [id, was]], [['local', false], [id, now]], 'local');
+  assert.deepEqual(moves(false, code), [code]);
+  assert.deepEqual(moves(code, false), [code]);
   assert.deepEqual(moves(code, code), []);
   assert.deepEqual(moves(code, 1), []);
-  assert.deepEqual(othersClosetMoves([['local', 0]], [['local', code]], 'local'), []);
+  assert.deepEqual(othersClosetMoves([['local', false]], [['local', code]], 'local'), []);
 });
 
 test('the closet nearest to the player is left free', () => {
