@@ -35,3 +35,23 @@ test('simulation clock recovers after a callback throws, and starts cleanly afte
  now=66;callback();clock.stop();now=60_000;clock.start();now+=33;callback();
  assert.equal(calls,3);assert.equal(errors,1);clock.stop();
 });
+
+test('visibility wake replaces a throttled timer and never counts an interval twice',()=>{
+ let now=0,hidden=true,next=null,delay=0;
+ const samples=[];
+ const clock=createSimulationClock((dt,info)=>samples.push({dt,...info}),{
+  now:()=>now,hidden:()=>hidden,
+  schedule:(fn,ms)=>{assert.equal(next,null);next=fn;delay=ms;return fn;},
+  cancel:()=>{next=null;}
+ });
+ clock.start();assert.equal(delay,100);
+ const stale=next;now=1000;hidden=false;clock.wake();
+ assert.equal(delay,33);assert.equal(samples.length,1);
+ assert.equal(samples[0].dt,1);assert.equal(samples[0].woke,true);
+ stale();assert.equal(samples.length,1);
+ now=1033;const fresh=next;next=null;fresh();
+ assert.equal(samples[1].dt,.033);assert.equal(samples[1].woke,false);
+ now=30_000;clock.wake();
+ assert.equal(samples[2].interrupted,true);assert.equal(samples[2].dt,0);
+ clock.stop();clock.wake();assert.equal(next,null);assert.equal(samples.length,3);
+});
