@@ -59,6 +59,7 @@ export function planRoom(seed, number) {
   const threat = number <= 3 || safe ? null : number === ROOM_COUNT ? 'echo' :
     number === 4 ? 'rush' : rng() < 0.48 ? (rng() < 0.50 ? 'rush' : 'echo') : null;
   const plan = {
+    decorSeed:(seed^Math.imul(number,0x27d4eb2d))>>>0,
     layout, keyDrawer, threat,
     delay: 5 + rng() * 5,
     dark: number > 3 && !safe && rng() < (number > 20 ? 0.45 : 0.28),

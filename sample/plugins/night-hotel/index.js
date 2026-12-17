@@ -14,7 +14,7 @@ import { prefetchHotelArt } from './art.js';
 import { lighterModel, lockpickModel, keyModel, disposeItem, lockFrame, placeHandTool, resetHeldModels } from './items.js';
 import { createHotelLights } from './render.js';
 import { optimizeRoom, optimizeSteps, runFor } from './optimize.js';
-import { createDoorCamera, updateCutaway } from './cutaway.js';
+import { createDoorCamera, updateCutaway, keepCameraOutsideFurniture } from './cutaway.js';
 import { closetPeekPose, closetCameraMode, outsideClosetCamera } from './closet-view.js';
 import { lowPassOverlap, chaseVisualRoute } from './chase-layout.js';
 import { assistProgress, chaseCrouchHint } from './interaction-assist.js';
@@ -1351,6 +1351,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         let pulling=false;
         if(thirdPerson)pulling=doorCamera.update(rooms,camera.position,{x:actor.position.x,y:actor.position.y+viewHeight()*.88,z:actor.position.z},cameraDt,travel?.kind==='arrive'?travel.door:null);
         else doorCamera.reset();
+        if(thirdPerson&&!player.photo.state.active&&keepCameraOutsideFurniture(rooms,camera.position))camera.lookAt(actor.position.x,actor.position.y+viewHeight()*.72,actor.position.z);
         updateCutaway(rooms,camera.position,actor.position,viewHeight(),thirdPerson,pulling);
         if (player.view.state.mode===2&&!peeking) {
           const b=localRoom.bounds;
