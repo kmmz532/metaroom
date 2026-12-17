@@ -167,12 +167,12 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       });
       const fearPhase = () => ['waiting', 'warning', 'passing', 'rebound', 'opening', 'chase-intro', 'chase'].includes(snapshot?.phase) || Boolean(travel || hideMotion || pending);
       function fearMotion() {
-        if (!inHotel() || reducedMotion.matches) return 0;
+        if (!inHotel()) return 0;
         const phase = snapshot?.phase;
         return phase === 'waiting' ? 0.35 : phase === 'warning' || phase === 'rebound' ? 0.75 : ['passing','chase-intro','chase','failed'].includes(phase) ? 1 : 0;
       }
       const gazeMotion=()=>{const fear=fearMotion();return fear>0?Math.min(1,.45+fear*.75):0;};
-      hooks.filter('player:pose-context', (pose) => ({ ...pose, heldRight: canHoldLight() ? lightDraw : 0, tremor: fearMotion(), anxiousGaze: gazeMotion() }));
+      hooks.filter('player:pose-context', (pose) => ({ ...pose, heldRight: canHoldLight() ? lightDraw : 0, tremor: reducedMotion.matches ? 0 : fearMotion(), anxiousGaze: reducedMotion.matches ? gazeMotion() * .35 : gazeMotion() }));
       function resumeCheckpoint(room, value) {
         if (!authority() || !run || run.state.room !== 1 || !inHotel()) return;
         const party = run.state.party.map(([id]) => id);
