@@ -122,8 +122,7 @@ export default function nightHotel({ roomGroup, entrance = { x: 3, z: -3.86 }, r
           colliders: () => hiddenRoom === room ? room.colliders : [...room.colliders, room.closetCollider]
         });
       }
-      function passage({ id, from, to, anchor, pivot, destination, canUse, label, reverse = false }) {
-        let started = false;
+      function passage({ id, from, to, anchor, destination, canUse, label }) {
         context.onDispose(portal.add({
           id,
           areas: [from, to],
@@ -134,38 +133,27 @@ export default function nightHotel({ roomGroup, entrance = { x: 3, z: -3.86 }, r
           canUse: () => portal.area() === from && canUse(),
           teleport: true,
           destination: () => destination,
-          facing: () => reverse ? 0 : Math.PI,
-          prepare(dt) {
-            if (!started) {
-              started = true;
-              sound();
-            }
-            pivot.rotation.y = Math.min(Math.PI / 2, pivot.rotation.y + dt * 3.6);
-            return pivot.rotation.y >= Math.PI / 2;
-          },
-          finish(dt) {
-            pivot.rotation.y = Math.max(0, pivot.rotation.y - dt * 5);
-            if (pivot.rotation.y > 0) return false;
-            started = false;
-            return true;
-          }
+          facing: () => Math.PI
         }));
       }
       passage({
-        id: 'hotel-entry', from: 'room', to: rooms[0].id, anchor: entrance, pivot: gate.pivot,
+        id: 'hotel-entry', from: 'room', to: rooms[0].id, anchor: entrance,
         destination: rooms[0].spawn, canUse: () => true, label: () => t('hotel.name')
       });
       rooms.forEach((room, i) => {
         if (i === rooms.length - 1) return;
         passage({
           id: `hotel-door-${i + 1}`, from: room.id, to: rooms[i + 1].id, anchor: room.exit,
-          pivot: room.door.pivot, destination: rooms[i + 1].spawn, canUse: run.canAdvance,
+          destination: rooms[i + 1].spawn, canUse: run.canAdvance,
           label: () => doorNumber(i + 1)
         });
       });
       hooks.on('portal:enter', ({ id, to }) => {
-        if (id === 'hotel-entry') start();
-        else if (id.startsWith('hotel-door-')) {
+        if (id === 'hotel-entry') {
+          sound();
+          start();
+        } else if (id.startsWith('hotel-door-')) {
+          sound();
           const number = rooms.findIndex((room) => room.id === to) + 1;
           resetRoom(rooms[number - 1], number);
           position(rooms[number - 1].spawn);

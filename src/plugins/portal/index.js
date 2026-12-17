@@ -124,12 +124,14 @@ export function createPortals({
           const facing = current.portal.facing?.(current.from);
           if (facing !== undefined) player.rotation.y = facing;
         }
-        const target = current.portal.waypoint?.(current.from, player.position, destination) ?? destination;
-        const walking = walkToward(dt, target);
+        const walking = current.portal.teleport
+          ? false
+          : walkToward(dt, current.portal.waypoint?.(current.from, player.position, destination) ?? destination);
         if (Math.hypot(player.position.x - destination.x, player.position.z - destination.z) < 0.001) {
           area = current.to;
           current.phase = 'finish';
           hooks?.emit('portal:enter', { id: current.portal.id, from: current.from, to: current.to });
+          if (current.portal.teleport && !current.portal.finish && active === current) active = null;
         }
         return walking;
       }
