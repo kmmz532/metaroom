@@ -16,6 +16,7 @@
 //   facing(): 省略可。体の向きがカメラに合わせて決まる場合（1人称）はその向き、決まらなければ null
 //   locks(): 共有のロック（acquire・release・renew・owner・self）。flush(key): 共有状態の送信を待つ
 //   isSeated(): 座っているか。canCarry(): 持ち運びを続けられるか（伏せている・ドアを使っているなどで false）
+//   canHandle(): 省略可。持ち上げる・置く動作を始められるか（ジャンプ中などで false。持っている物はそのまま持ち続ける）
 //   ui: { isOpen(), open(), close() } ダイアログを開いている間の扱い
 //   syncCarry(id, model, original): 省略可。持ち運び中の見た目を毎フレーム合わせる（回転する羽根など）
 //   showToast(text) / wrapAngle(angle) / t(key)
@@ -37,6 +38,7 @@ export function createObjectMover({
   flush,
   isSeated,
   canCarry = () => true,
+  canHandle = () => true,
   ui,
   syncCarry,
   showToast,
@@ -503,7 +505,7 @@ export function createObjectMover({
       const invalid = () => locks.self() !== self || isSeated() || ui.isOpen() || !canCarry();
       const nearby = () =>
         Math.hypot(f.target.x - playerGroup.position.x, f.target.wz - playerGroup.position.z) < CARRY_REACH;
-      if (invalid() || !nearby() || standingOn(f, playerGroup.position)) return;
+      if (invalid() || !canHandle() || !nearby() || standingOn(f, playerGroup.position)) return;
       locked = await locks.acquire(key);
       if (!locked) {
         showToast(tr('objectMove.busy'));
@@ -539,7 +541,7 @@ export function createObjectMover({
   }
   function canPlaceCarry() {
     const c = carrying;
-    if (!c || c.finishing || c.phase !== 'hold' || c.invalid()) return false;
+    if (!c || c.finishing || c.phase !== 'hold' || c.invalid() || !canHandle()) return false;
     return validate(c.id, carryPlacement(c.player.position, c.player.rotation.y, c.yaw));
   }
   async function placeCarry() {
@@ -550,7 +552,7 @@ export function createObjectMover({
       return;
     }
     const v = carryPlacement(c.player.position, c.player.rotation.y, c.yaw);
-    if (!validate(c.id, v)) {
+    if (!canHandle() || !validate(c.id, v)) {
       showToast(tr('objectMove.cannotPlace'));
       return;
     }

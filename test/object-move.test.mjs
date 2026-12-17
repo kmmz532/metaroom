@@ -119,3 +119,36 @@ test('置いた物の当たり判定は size と向きに合い、top があれ�
   assert.equal(box.topY, 0.3);
   assert.ok(Math.abs(box.maxX - 1.3) < 1e-9 && Math.abs(box.maxZ - 0.2) < 1e-9);
 });
+
+test('canHandle が false の間は、持ち続けるが置けない', async () => {
+  const { objects } = setup();
+  let handle = true;
+  const player = new THREE.Group();
+  player.position.z = -0.6;
+  const mover = createObjectMover({
+    objects,
+    area: { halfW: 3, halfD: 3 },
+    colliders: [],
+    player: () => player,
+    canHandle: () => handle,
+    locks: () => ({ self: () => null, acquire: async () => true, renew() {}, release() {}, owner: () => null }),
+    isSeated: () => false,
+    ui: { isOpen: () => false },
+    showToast() {},
+    wrapAngle: (a) => Math.atan2(Math.sin(a), Math.cos(a)),
+    t: (key) => key
+  });
+  handle = false;
+  await mover.beginCarry('box');
+  assert.equal(mover.getCarry(), null);
+  handle = true;
+  await mover.beginCarry('box');
+  for (let i = 0; i < 30; i++) mover.updateCarry([], 0.05);
+  handle = false;
+  mover.updateCarry([], 0.05);
+  await mover.placeCarry();
+  assert.equal(mover.getCarry().phase, 'hold');
+  assert.equal(mover.canPlaceCarry(), false);
+  handle = true;
+  assert.equal(mover.canPlaceCarry(), true);
+});
