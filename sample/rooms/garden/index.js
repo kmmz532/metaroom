@@ -3,6 +3,49 @@ import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 
 export const GARDEN = { x: 0, z: -40, half: 24 };
 
+function surfaceTexture(kind, repeat) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  let seed = 1947;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  ctx.fillStyle = '#dedede';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 9000; i++) {
+    const x = random() * 256;
+    const y = random() * 256;
+    const shade = Math.floor(155 + random() * 100);
+    ctx.fillStyle = 'rgb(' + shade + ',' + shade + ',' + shade + ')';
+    if (kind === 'grass') ctx.fillRect(x, y, 1 + random() * 2, 2 + random() * 5);
+    else if (kind === 'wood') ctx.fillRect(x, y, 8 + random() * 48, 0.5 + random() * 1.5);
+    else ctx.fillRect(x, y, 1 + random() * 3, 1 + random() * 3);
+  }
+  if (kind === 'wood') {
+    for (let i = 0; i < 35; i++) {
+      const y = random() * 256;
+      ctx.strokeStyle = '#55555525';
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(85, y - 6, 170, y + 6, 256, y);
+      ctx.stroke();
+    }
+  }
+  if (kind === 'stone') {
+    ctx.strokeStyle = '#77777735';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(0, 0, 256, 256);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeat, repeat);
+  texture.anisotropy = 4;
+  return texture;
+}
+
 export function createGarden(gardenGroup) {
   const group = new THREE.Group();
   gardenGroup.add(group);
@@ -10,12 +53,13 @@ export function createGarden(gardenGroup) {
   const colliders = [];
   const seats = [];
   const material = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
-  const grass = material(0x64864a);
+  const grass = material(0x64864a, { map: surfaceTexture('grass', 1) });
   const water = material(0x5599ad, { roughness: 0.24, metalness: 0.15 });
   const basin = material(0xa9aaa1);
-  const stone = material(0xbcb5a5);
+  const stoneMap = surfaceTexture('stone', 1);
+  const stone = material(0xbcb5a5, { map: stoneMap });
   const edge = material(0x8d8a7e);
-  const wood = material(0x79563b);
+  const wood = material(0x79563b, { map: surfaceTexture('wood', 1) });
   const metal = material(0x39423e);
   const soil = material(0x514333);
   const leaves = [0x426b38, 0x557c40, 0x73934d].map((color) => material(color));
@@ -34,7 +78,13 @@ export function createGarden(gardenGroup) {
   }
 
   function ground(x, z, w, d, mat, y) {
-    const plane = mesh(new THREE.PlaneGeometry(w, d), mat, x, y, z);
+    const geometry = new THREE.PlaneGeometry(w, d);
+    if (mat === grass || mat === stone || mat === wood) {
+      const uv = geometry.attributes.uv;
+      const scale = mat === grass ? 0.8 : mat === stone ? 1 : 0.5;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w * scale, uv.getY(i) * d * scale);
+    }
+    const plane = mesh(geometry, mat, x, y, z);
     plane.rotation.x = -Math.PI / 2;
   }
 
@@ -67,7 +117,7 @@ export function createGarden(gardenGroup) {
   }
   // Paving tiles are merged into static batches below.
   ground(0, 0, 12.2, 10.2, edge, 0.011);
-  const tiles = [0xc9c2b4, 0xd4cdbf, 0xbdb7aa, 0xc5bfb2].map((color) => material(color));
+  const tiles = [0xc9c2b4, 0xd4cdbf, 0xbdb7aa, 0xc5bfb2].map((color) => material(color, { map: stoneMap }));
   for (let x = 0; x < 12; x++) {
     for (let z = 0; z < 10; z++) {
       ground(x - 5.5, z - 4.5, 0.975, 0.975, tiles[(x * 7 + z * 3 + x * z) % tiles.length], 0.014);
@@ -231,5 +281,47 @@ export function createGarden(gardenGroup) {
 
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
-  return { colliders, seats };
+  // One instanced draw call for the fountain droplets.
+  const count = 96;
+  const droplets = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.035, 5, 4),
+    new THREE.MeshBasicMaterial({ color: 0xb9e4f2 }),
+    count
+  );
+  droplets.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  droplets.frustumCulled = false;
+  group.add(droplets);
+  const transform = new THREE.Object3D();
+  const ripples = [];
+  for (let i = 0; i < 3; i++) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.94, 1, 32),
+      new THREE.MeshBasicMaterial({ color: 0xc5e9f4, transparent: true, opacity: 0.3, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(fountainX, 0.38 + i * 0.001, fountainZ);
+    group.add(ring);
+    ripples.push(ring);
+  }
+  let elapsed = 0;
+  function update(dt) {
+    if (!gardenGroup.visible) return;
+    elapsed += Math.min(dt, 0.1);
+    for (let i = 0; i < count; i++) {
+      const angle = (i % 8) * Math.PI / 4;
+      const phase = (elapsed * 0.9 + Math.floor(i / 8) / 12) % 1;
+      const radius = 0.12 + phase * 1.18;
+      transform.position.set(fountainX + Math.cos(angle) * radius, 1.32 + 2.6 * phase * (1 - phase) - 0.96 * phase, fountainZ + Math.sin(angle) * radius);
+      transform.updateMatrix();
+      droplets.setMatrixAt(i, transform.matrix);
+    }
+    droplets.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < ripples.length; i++) {
+      const phase = (elapsed * 0.8 + i / ripples.length) % 1;
+      ripples[i].scale.setScalar(0.55 + phase * 0.85);
+      ripples[i].material.opacity = (1 - phase) * 0.3;
+    }
+  }
+  update(0);
+  return { colliders, seats, update };
 }
