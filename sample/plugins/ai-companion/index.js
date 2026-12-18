@@ -383,17 +383,30 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             return {profile,status,button};
           });
           let checking=false,lastCheck=0;
+          const knownSizes=new Map();
           async function refreshCache(){
             if(checking)return;
             checking=true;
             try{
               const storage=globalThis.caches;
               if(!storage)throw Error('Cache API unavailable');
-              const files=await storage.has('transformers-cache')?(await (await storage.open('transformers-cache')).keys()):[];
+              const cache=await storage.has('transformers-cache')?await storage.open('transformers-cache'):null;
+              const files=cache?await cache.keys():[];
+              for(const url of knownSizes.keys())if(!files.some(file=>file.url===url))knownSizes.delete(url);
               for(const {profile,status,button} of rows){
                 const matches=files.filter(file=>file.url.includes('/'+profile.id+'/'));
                 const weights=matches.filter(file=>/\\.onnx(?:_data(?:_\\d+)?)?(?:\\?|$)/.test(file.url));
+                let bytes=0,unknown=0;
+                for(const file of matches){
+                  if(!knownSizes.has(file.url)){
+                    const response=await cache.match(file);
+                    const length=response?.headers.get('content-length');
+                    knownSizes.set(file.url,length!==null&&length!==undefined&&Number.isFinite(Number(length))?Number(length):null);
+                  }
+                  const size=knownSizes.get(file.url);if(size===null)unknown++;else bytes+=size;
+                }
                 status.textContent=t(weights.length?'aiCompanion.model.cached':matches.length?'aiCompanion.model.partial':'aiCompanion.model.notCached')+' · '+Object.entries(profile.sizes).map(([dtype,size])=>dtype+': '+size+' MB').join(' / ');
+                if(matches.length)status.textContent+=` · ${unknown?'≥ ':''}${(bytes/1048576).toFixed(1)} MiB (${matches.length} files)`;
                 button.disabled=!matches.length;
               }
             }catch(error){for(const {status,button} of rows){status.textContent=t('aiCompanion.model.cacheUnknown');button.disabled=true;}console.error(error);}
