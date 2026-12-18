@@ -195,9 +195,9 @@ host.use(
 
 // ---- 庭の鏡（mirror プラグイン） ----
 host.use(mirror({ prefPrefix: 'sample:' }));
-const gardenMirror = host.plugins.get('mirror').create({ width: 2.4, height: 2.1 });
-gardenMirror.position.set(GARDEN.x - GARDEN.half + 0.05, 0, GARDEN.z);
-gardenMirror.rotation.y = Math.PI / 2;
+const gardenMirror = host.plugins.get('mirror').create({ width: 8, height: 2.8, frame: 0x505b61 });
+gardenMirror.position.set(GARDEN.x + 19.65, 0.1, GARDEN.z);
+gardenMirror.rotation.y = -Math.PI / 2;
 gardenGroup.add(gardenMirror);
 
 // ---- ほかのワールドへのポータル（world-link プラグイン） ----
