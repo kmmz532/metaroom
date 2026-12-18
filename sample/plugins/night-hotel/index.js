@@ -1205,15 +1205,15 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if (room.plan.loot === 'glowstick' && canTakeLoot) actions.push(action(room.lootTarget, 'take', t('hotel.glowstick'), () => {if(!pickupReachable(room,actor.position,room.lootTarget,s)){context.showToast(t('hotel.approachBlocked'));return;}localPickup(room.loot,()=>{
             glowCollected.add(number); glowTime = Math.min(120, glowTime + 65); sound.play('glow-stick', 0.7);
           });}, 1.35));
-          if (number === s.room && s.phase === 'safe' && Boolean(room.plan.keyPlace) && !s.key && lockpickCount(s,self()) > 0) {
+          if (number === s.room && (s.phase === 'safe' || difficultyOf(s) === 'hard' && s.phase === 'rebound') && Boolean(room.plan.keyPlace) && !s.key && lockpickCount(s,self()) > 0) {
             actions.push(action(room.exit, 'pickLock', t('hotel.lockpick'), () => act('pick-lock'), 1.45));
             return actions;
           }
-          const ready = s.phase === 'safe' && (!room.plan.keyPlace || s.key) && finaleReady(s) && objectiveReady(s,room.plan,number) && !livingMembers(s).some(([, hidden]) => hidden);
+          const ready = (s.phase === 'safe' || difficultyOf(s) === 'hard' && s.phase === 'rebound') && (!room.plan.keyPlace || s.key) && finaleReady(s) && objectiveReady(s,room.plan,number) && !livingMembers(s).some(([, hidden]) => hidden);
           if (number === s.room) actions.push({
             ...action(room.exit, ready ? (room.plan.keyPlace&&s.keyMethod!=='pick'?'unlock':'open') : 'check', doorNumber(s.room), () => {
               if (ready) act('door');
-              else context.showToast(t(s.phase !== 'safe' ? 'hotel.wait' : !finaleReady(s) ? 'hotel.finaleLocked' : !objectiveReady(s,room.plan,number)?'hotel.leverLocked': Boolean(room.plan.keyPlace) && !s.key ? 'hotel.locked' : 'hotel.teamWait'));
+              else context.showToast(t((s.phase !== 'safe' && !(difficultyOf(s) === 'hard' && s.phase === 'rebound')) ? 'hotel.wait' : !finaleReady(s) ? 'hotel.finaleLocked' : !objectiveReady(s,room.plan,number)?'hotel.leverLocked': Boolean(room.plan.keyPlace) && !s.key ? 'hotel.locked' : 'hotel.teamWait'));
             }, 1.45)
           });
           return actions;
