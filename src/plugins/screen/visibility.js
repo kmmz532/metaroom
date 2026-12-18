@@ -19,6 +19,8 @@ export function createVisibilityCapture(renderer, width = 160, height = 90) {
   scene.add(new THREE.Mesh(geometry, material));
   const size = new THREE.Vector2();
   const origin = new THREE.Vector2();
+  const viewport = new THREE.Vector4();
+  const scissor = new THREE.Vector4();
   let texture;
   let pending = false;
   let disposed = false;
@@ -62,12 +64,18 @@ export function createVisibilityCapture(renderer, width = 160, height = 90) {
       target.viewport.set(0, 0, rw, rh);
       const region = pixels.subarray(0, rw * rh * 4);
       let read;
+      renderer.getViewport(viewport);
+      renderer.getScissor(scissor);
+      const scissorTest = renderer.getScissorTest();
       try {
         renderer.setRenderTarget(target);
         renderer.render(scene, camera);
         read = renderer.readRenderTargetPixelsAsync(target, 0, 0, rw, rh, region);
       } finally {
         renderer.setRenderTarget(null);
+        renderer.setViewport(viewport);
+        renderer.setScissor(scissor);
+        renderer.setScissorTest(scissorTest);
       }
       await read;
       return disposed || renderer.getContext().isContextLost() ? null : { pixels: region, width: rw, height: rh, left: bounds ? x / width * viewportWidth : 0, top: bounds ? top / height * viewportHeight : 0, viewportWidth: bounds ? rw / width * viewportWidth : undefined, viewportHeight: bounds ? rh / height * viewportHeight : undefined };
