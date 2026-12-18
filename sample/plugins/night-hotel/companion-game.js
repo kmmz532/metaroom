@@ -305,12 +305,23 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       const free = freeClosets(s, rooms).filter(({room, closet}) => !hard || knownClosets.has(closetCode(room.number, closet.index)));
       if (!refuge && chooseDelay <= 0) {
         chooseDelay = 0.4;
-        const candidates = reachableClosets(free, at, world(), hard ? free.length : 2);
+        const candidates = hard ? free : reachableClosets(free, at, world(), 2);
         if (hard) {
           // Estimate travel time from known refuges; do not use the encounter countdown.
           const speed = stamina.spent ? 2.15 : stamina.value > 50 ? 4.2 : 3;
-          const cost = item => distance(at, item.closet.target) / speed + (distance(player, item.closet.target) < 1.5 ? 1.5 : 0);
-          refuge = candidates.sort((a,b) => cost(a)-cost(b))[0] ?? null;
+          const map = world();
+          const geometry = { ...map, boxes: map.boxes() };
+          // Bound the number of A* searches per decision; try nearby known refuges first.
+          const ranked = [...candidates].sort((a,b) => distance(at,a.closet.target)-distance(at,b.closet.target)).slice(0, 4);
+          let best = Infinity;
+          for (const item of ranked) {
+            const target = item.closet.target;
+            const path = findPath(at, target, { ...geometry, done: p => distance(p,target) <= REACH });
+            if (!path) continue;
+            const length = path.reduce((sum,p,i) => sum + (i ? distance(path[i-1],p) : 0), 0);
+            const cost = length / speed + (distance(player,target) < 1.5 ? 1.5 : 0);
+            if (cost < best) { best = cost; refuge = item; }
+          }
         } else refuge = chooseCloset(s, candidates, at, player, playerId);
       }
       if (!refuge) {
