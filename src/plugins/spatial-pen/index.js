@@ -214,22 +214,68 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         strokes = [...strokes.filter(s => s.id !== next.id), next].sort((a,b) => a.id-b.id).slice(-32);
         rebuild();
       });
-      context.register('interactable', key + '.controls', { action: () => [
-        { label: drawing ? '描画終了' : '描画開始', visible: () => active() && equipped, run: async () => {
-          if (drawing) await finish();
-          else if (await acquire()) { drawing = true; erasing = false; current = null; }
-        }},
-        { label: erasing ? '消去終了' : '消しゴム', visible: () => active() && equipped, run: async () => {
-          if (erasing) await finish();
-          else if (await acquire()) { drawing = true; erasing = true; current = null; }
-        }},
-        { label: '色変更', visible: () => active() && equipped, run: () => { color = (color + 1) % colors.length; current = null; }},
-        { label: '太さ変更', visible: () => active() && equipped, run: () => { width = (width + 1) % widths.length; current = null; }},
-        { label: '元に戻す', visible: () => active() && equipped, run: async () => { if (await acquire()) { strokes = strokes.slice(0, -1); rebuild(); await finish(); } }},
-        { label: '全消去', visible: () => active() && equipped, run: async () => { if (await acquire()) { strokes = []; rebuild(); await finish(); } }}
-      ].filter(item => item.visible()).map(item => ({
-        target: pen.position, reach: 1.8, name: 'お絵かきペン', verb: item.label, run: item.run
-      })) });
+      const toolbar = document.createElement('div');
+      toolbar.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:100;display:none;gap:6px;flex-wrap:wrap;justify-content:center;max-width:90vw;pointer-events:auto';
+      document.body.append(toolbar);
+      let pressed = false;
+      let eraseMode = false;
+      let pressGeneration = 0;
+      async function beginDraw() {
+        if (!equipped || !active() || pressed) return;
+        pressed = true;
+        const generation = ++pressGeneration;
+        if (await acquire()) {
+          if (!pressed || generation !== pressGeneration || !equipped || !active()) { await finish(); return; }
+          drawing = true;
+          erasing = eraseMode;
+          current = null;
+        }
+      }
+      function endDraw() {
+        if (!pressed) return;
+        pressed = false;
+        ++pressGeneration;
+        if (drawing) void finish();
+      }
+      function button(label, run) {
+        const b = document.createElement('button');
+        b.textContent = label;
+        b.style.cssText = 'padding:10px 14px;border:1px solid #ffffff55;border-radius:8px;background:#202938;color:white;touch-action:none';
+        b.addEventListener('click', e => { e.stopPropagation(); run?.(); });
+        toolbar.append(b);
+        return b;
+      }
+      const drawButton = button('長押しで描画');
+      drawButton.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); drawButton.setPointerCapture(e.pointerId); void beginDraw(); });
+      for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) drawButton.addEventListener(event, endDraw);
+      const colorButton = button('色', () => { color = (color + 1) % colors.length; current = null; refreshToolbar(); });
+      const widthButton = button('太さ', () => { width = (width + 1) % widths.length; current = null; refreshToolbar(); });
+      const eraseButton = button('消しゴム', () => { if (pressed) return; eraseMode = !eraseMode; refreshToolbar(); });
+      function refreshToolbar() {
+        colorButton.style.borderColor = '#' + colors[color].toString(16).padStart(6, '0');
+        colorButton.textContent = '色：' + ['赤', '水色', '黄', '白'][color];
+        widthButton.textContent = '太さ：' + ['細', '中', '太'][width];
+        eraseButton.setAttribute('aria-pressed', String(eraseMode));
+        eraseButton.style.background = eraseMode ? '#465a78' : '#202938';
+        drawButton.textContent = eraseMode ? '長押しで消去' : '長押しで描画';
+      }
+      refreshToolbar();
+      button('元に戻す', async () => { if (!pressed && await acquire()) { strokes = strokes.slice(0, -1); rebuild(); await finish(); } });
+      const mouseDown = e => {
+        if (e.pointerType === 'mouse' && e.button === 0 && e.target instanceof HTMLCanvasElement && equipped && active()) void beginDraw();
+      };
+      const mouseUp = e => { if (e.button === 0) endDraw(); };
+      window.addEventListener('pointerdown', mouseDown);
+      window.addEventListener('pointerup', mouseUp);
+      window.addEventListener('pointercancel', endDraw);
+      window.addEventListener('blur', endDraw);
+      context.onDispose(() => {
+        toolbar.remove();
+        window.removeEventListener('pointerdown', mouseDown);
+        window.removeEventListener('pointerup', mouseUp);
+        window.removeEventListener('pointercancel', endDraw);
+        window.removeEventListener('blur', endDraw);
+      });
       const tip = new THREE.Vector3();
       function eraseNear() {
         const next = [];
@@ -249,6 +295,8 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         if (changed) { strokes = next.slice(-32); rebuild(); }
       }
       context.hooks.on('frame', (dt, camera) => {
+        toolbar.style.display = active() && equipped ? 'flex' : 'none';
+        if ((!active() || !equipped) && pressed) endDraw();
         holdBlend = THREE.MathUtils.lerp(holdBlend, active() && equipped ? 1 : 0, 1 - Math.exp(-12 * dt));
         if (!active()) {
           if (drawing) void finish();
@@ -287,7 +335,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         }
         pen.position.copy(tip);
         tip.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(pen.quaternion), 0.12);
-        pen.material.color.setHex(erasing ? 0xaaaaaa : colors[color]);
+        pen.material.color.setHex(eraseMode ? 0xaaaaaa : colors[color]);
         pen.visible = true;
         sendClock += dt;
         if (sendClock >= 0.1) { sendClock = 0; sendAppend(); }
