@@ -52,9 +52,10 @@ const createMaterial = (code) =>
 // 小さい画像に描いてコンパイルする。エラーの文章を返し、なければ null を返す
 function compile(renderer, screen, material) {
   const output = renderer.getRenderTarget();
-  const { onShaderError } = renderer.debug;
+  const { onShaderError, checkShaderErrors } = renderer.debug;
   const target = createTarget();
   let error = null;
+  renderer.debug.checkShaderErrors = true;
   renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
     const log = gl.getShaderInfoLog(fragment) || gl.getProgramInfoLog(program) || 'Shader error';
     error = log.replaceAll('\0', '').trim();
@@ -65,7 +66,7 @@ function compile(renderer, screen, material) {
     // #include の名前の誤りなどは、three.js が例外にする
     error = e.message;
   } finally {
-    renderer.debug.onShaderError = onShaderError;
+    Object.assign(renderer.debug, { onShaderError, checkShaderErrors });
     renderer.setRenderTarget(output);
     target.dispose();
   }

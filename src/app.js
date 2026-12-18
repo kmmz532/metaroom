@@ -117,6 +117,8 @@ export function createMetaroom({
   });
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // シェーダーのエラーの確認は、初めて使うたびに GPU の返事を待って描画が止まるため、開発中だけ行う
+  renderer.debug.checkShaderErrors = Boolean(import.meta.env?.DEV);
   const quality = createRenderQuality(renderer);
   // 描画距離（カメラから何 m 先まで描くか）。設定は render-distance に保存する
   const RENDER_DISTANCES = { near: 15, standard: 30, far: 60, max: 120 };
