@@ -39,7 +39,7 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
   }
   function navigate(entry, value, record = true) {
     const url = normalize(value.trim());
-    if (!url) return;
+    if (!url) return false;
     if (record && entry.history[entry.index] !== url) {
       entry.history.splice(entry.index + 1);
       entry.history.push(url);
@@ -64,6 +64,7 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
     entry.icon.removeAttribute('src');
     address.value = url;
     refreshBrowser();
+    return true;
   }
   function add(url) {
     const frame = document.createElement('iframe');
@@ -117,13 +118,17 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
     homeGo.type = 'submit';
     homeGo.textContent = t('video-player.navigate');
     homeForm.append(homeAddress, homeGo);
-    homeForm.onsubmit = event => { event.preventDefault(); navigate(entry, homeAddress.value); };
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.className = 'screen-browser-home-status';
+    const report = ok => { status.textContent = ok ? '' : t('video-player.failed'); };
+    homeForm.onsubmit = event => { event.preventDefault(); report(navigate(entry, homeAddress.value)); };
     entry.home.append(homeForm);
     const actions = document.createElement('div');
     actions.className = 'screen-browser-home-actions';
-    if (onPlay) actions.append(button(t('video-player.play'), () => onPlay(homeAddress.value || address.value)));
-    if (onCapture) actions.append(button(t('video-player.captureSource'), onCapture));
-    entry.home.append(actions);
+    if (onPlay) actions.append(button(t('video-player.play'), () => report(onPlay(homeAddress.value || address.value))));
+    if (onCapture) actions.append(button(t('video-player.captureSource'), async () => report(await onCapture())));
+    entry.home.append(actions, status);
     entries.push(entry);
     tabs.insertBefore(entry.tab, plus);
     views.append(frame, entry.home);
