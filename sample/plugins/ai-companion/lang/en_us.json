@@ -5,7 +5,7 @@
   "aiCompanion.settings.enabled": "AI companion",
   "aiCompanion.settings.enabledNote": "An AI walks with you in the rooms and the HOTEL. In a multiplayer room the host's AI takes part; call it, as in 'AI, follow me'",
   "aiCompanion.settings.avatar": "AI avatar",
-  "aiCompanion.settings.file": "Use a VRM file as the AI avatar",
+  "aiCompanion.settings.file": "Use a avatar file as the AI avatar",
   "aiCompanion.settings.choose": "Choose",
   "aiCompanion.settings.talk": "Talk with the AI",
   "aiCompanion.settings.talkNote": "Downloads a model of about 750–850 MB the first time and uses a lot of GPU and memory. Conversations stay on this device. Requires a browser with WebGPU",
