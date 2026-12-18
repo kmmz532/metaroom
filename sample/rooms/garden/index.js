@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { addFountainWater } from './water.js';
 import { createFountainJets } from './fountain.js';
+import { WALKWAYS, walkwayConflicts } from './layout.js';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 
 import { createHotelExterior, HOTEL_SITE } from './hotel.js';
@@ -384,6 +385,9 @@ export function createGarden(gardenGroup) {
       );
       if (overlaps) console.warn('Garden: collider overlaps a path', collider);
     }
+  }
+  if (import.meta.env.DEV) {
+    for (const conflict of walkwayConflicts(colliders, GARDEN)) console.warn('Garden walkway obstruction', conflict);
   }
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
