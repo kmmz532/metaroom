@@ -27,6 +27,26 @@ export default function videoPlayer() {
       const playing = new Set();
       const sources = new Map();
       const sessions = new Map();
+      const sharedVideos = new Map();
+      const sharedOff = new Map();
+      function enableSharedVideo(id) {
+        if (sharedOff.has(id)) return;
+        sharedOff.set(id, context.shared.define('video-player.' + id + '.source', {
+          read: () => sharedVideos.get(id) ?? null,
+          validate: value => value === null || (typeof value === 'string' && value.length <= 2048 && safeSource(value) === value),
+          apply: value => {
+            sharedVideos.set(id, value);
+            if (value === null) { stop(id, false); sources.delete(id); }
+            else if (isShown(screens.get(id)?.mesh)) play(id, value, false);
+          }
+        }));
+      }
+      function safeSource(value) {
+        const source = mediaSource(value);
+        if (!source) return null;
+        const url = new URL(source.url);
+        return source.kind !== 'video' || (!url.search && !url.hash) ? source.url : null;
+      }
       let operating = null;
       function exitOperation() {
         if (!operating) return;
@@ -41,7 +61,8 @@ export default function videoPlayer() {
         window.focus();
       }
 
-      function stop(id) {
+      function stop(id, publish = true) {
+        if (publish && sharedOff.has(id)) sharedVideos.set(id, null);
         if (operating?.id === id) exitOperation();
         sessions.delete(id);
         const video = videos.get(id);
@@ -53,11 +74,12 @@ export default function videoPlayer() {
         if (playing.delete(id)) screens.clear(id);
       }
 
-      function play(id, text) {
+      function play(id, text, publish = true) {
         const source = mediaSource(text);
         if (!source || !screens.get(id)) return false;
         context.plugin('monitor')?.close(id);
-        stop(id);
+        stop(id, false);
+        if (publish && sharedOff.has(id)) sharedVideos.set(id, safeSource(text));
         playing.add(id);
         const session = Symbol(id);
         sessions.set(id, session);
@@ -84,7 +106,7 @@ export default function videoPlayer() {
         screens.showVideo(id, video);
         video.play().catch(() => {
           if (sessions.get(id) !== session) return;
-          stop(id);
+          stop(id, false);
           showToast?.(t('video-player.failed'));
         });
         return true;
@@ -348,10 +370,13 @@ export default function videoPlayer() {
 
       context.on('frame', () => {
         if (operating && (!operating.wrapper.isConnected || !isShown(screens.get(operating.id)?.mesh))) exitOperation();
-        for (const id of playing) if (!isShown(screens.get(id)?.mesh)) stop(id);
+        for (const id of playing) if (!isShown(screens.get(id)?.mesh)) { stop(id, false); sources.delete(id); }
+        for (const [id, value] of sharedVideos) {
+          if (value && !playing.has(id) && isShown(screens.get(id)?.mesh) && sources.get(id) !== value) play(id, value, false);
+        }
       });
       context.onDispose(() => { exitOperation(); window.removeEventListener('keydown', escapeOperation); document.removeEventListener('fullscreenchange', fullscreenChanged); for (const id of [...playing]) stop(id); videos.clear(); sources.clear(); });
-      return { open, play, stop, browse };
+      return { open, play, stop, browse, enableSharedVideo };
     }
   };
 }
