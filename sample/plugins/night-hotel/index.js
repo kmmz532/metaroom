@@ -1,4 +1,4 @@
-import { perceivedPhase } from './game.js';
+import { perceivedPhase, junctionBacktrack } from './game.js';
 import { createStamina } from './stamina.js';
 import { advanceEquipment, ITEM_VISIBLE_DRAW, ITEM_READY_DRAW } from './item-draw.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
@@ -1568,6 +1568,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           candidate.terminalDisplay?.(difficultyOf(s));
           showRoom(candidate, visible.includes(candidate));
           candidate.rear.frame.visible = n === oldest(s);
+          const conceal = junctionBacktrack(s) && (n === s.room-1 || n === s.room-2);
+          for (const plaque of candidate.door.plaques ?? []) plaque.visible = !conceal;
+          for (const plaque of candidate.rear.plaques ?? []) plaque.visible = !(junctionBacktrack(s) && (n === s.room || n === s.room-1));
           candidate.rear.pivot.rotation.y = THREE.MathUtils.damp(candidate.rear.pivot.rotation.y, travel?.door === candidate.rear && travel.phase !== 'approach' ? Math.PI / 2 : 0, 6, dt);
           if (!candidate.group.visible) continue;
           const threatened = n >= s.room - 2 && n <= s.room;
