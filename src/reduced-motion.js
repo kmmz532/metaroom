@@ -6,6 +6,12 @@ export const MOTION_MODES = ['auto', 'reduce', 'full'];
 const media = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 let mode = loadPref('reduced-motion', 'auto', (v) => MOTION_MODES.includes(v), { share: 'reduced-motion' });
 
+// CSS は html[data-motion="reduce"] で動きを止める
+const reflect = () => {
+  if (typeof document !== 'undefined') document.documentElement.dataset.motion = reducedMotion.matches ? 'reduce' : 'full';
+};
+media?.addEventListener?.('change', () => reflect());
+
 export const reducedMotion = {
   get matches() {
     return mode === 'reduce' || (mode === 'auto' && Boolean(media?.matches));
@@ -17,5 +23,7 @@ export const reducedMotion = {
     if (!MOTION_MODES.includes(next)) return;
     mode = next;
     savePref('reduced-motion', next);
+    reflect();
   }
 };
+reflect();

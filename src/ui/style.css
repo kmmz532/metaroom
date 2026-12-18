@@ -182,12 +182,11 @@ dialog {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
-@media (prefers-reduced-motion: reduce) {
-  dialog input[type="checkbox"],
-  dialog input[type="checkbox"]::before {
+html[data-motion="reduce"] dialog input[type="checkbox"],
+html[data-motion="reduce"] dialog input[type="checkbox"]::before {
     transition: none;
   }
-}
+
 svg {
   display: block;
 }
@@ -315,16 +314,14 @@ dialog input[type="number"]::-webkit-outer-spin-button {
   width: 50%;
   background: currentColor;
 }
-@media (prefers-reduced-motion: reduce) {
-  .game-dialog[open] {
-    animation: none;
-  }
-  #radial-menu {
-    transition: none;
-  }
-  #top-bar {
-    transition: none;
-  }
+html[data-motion="reduce"] .game-dialog[open] {
+  animation: none;
+}
+html[data-motion="reduce"] #radial-menu {
+  transition: none;
+}
+html[data-motion="reduce"] #top-bar {
+  transition: none;
 }
 
 /* 設定画面：左にサイドバー（nav）、右に内容（section）。
@@ -1505,12 +1502,11 @@ body:not(.touch-ui) #help-card .help-touch {
     transform: translate(-50%, -8px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .achievement,
-  .achievement.is-leaving {
+html[data-motion="reduce"] .achievement,
+html[data-motion="reduce"] .achievement.is-leaving {
     animation: none;
   }
-}
+
 
 .game-dialog[data-kind="multiplayer"],
 .game-dialog[data-kind="object-move"] {

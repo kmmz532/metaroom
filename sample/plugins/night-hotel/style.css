@@ -153,7 +153,9 @@ body.touch-ui.night-hotel-active:has(> dialog[open]) :is(.night-hotel-touch,.nig
  body.touch-ui.night-hotel-active .night-hotel-objective{grid-area:2/1;}
  body.touch-ui.night-hotel-active .night-hotel-status{grid-area:2/2;}
 }
-@media(prefers-reduced-motion:reduce){.night-hotel-touch-button,.night-hotel-touch-menu{transition:none;}}
+html[data-motion="reduce"] .night-hotel-touch-button,
+html[data-motion="reduce"] .night-hotel-touch-menu {transition:none;}
+
 
 /* Core interaction prompts retain their original presentation. */
 .night-hotel-touch-menu:focus-visible,.night-hotel-touch-button:focus-visible,

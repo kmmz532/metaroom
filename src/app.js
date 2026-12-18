@@ -28,6 +28,7 @@ import { createShaders } from './shaders.js';
 import { createRenderPacer, RATES } from './render-pacing.js';
 import { createSimulationClock } from './simulation-clock.js';
 import { loadPref, savePref } from './prefs.js';
+import './reduced-motion.js';
 import { createRenderQuality, RENDER_QUALITY_LEVELS } from './render-quality.js';
 import { createDialog } from './ui/dialog.js';
 import { createFrame } from './ui/frame.js';
