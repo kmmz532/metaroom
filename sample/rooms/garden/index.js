@@ -122,13 +122,15 @@ export function createGarden(gardenGroup) {
   const createHotelAnimation = createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow, flowers, group,
     addSeat: (x, z, seatY, faceYaw) => seats.push({ x: GARDEN.x + x, wz: GARDEN.z + z, seatY, faceYaw }) });
   ground(0, 0, 4, 48, stone, 0.004);
-  ground(0, 0, 48, 3, stone, 0.005);
+  ground(-11, 0, 26, 3, stone, 0.005);
+  ground(7, 0, 10, 3, stone, 0.005);
   ground(3, -19, 2, 10, stone, 0.005);
   for (const side of [-1, 1]) {
     ground(side * 20, 0, 2.4, 37.6, stone, 0.006);
     ground(0, side * 20, 42, 2.4, stone, 0.006);
     ground(side * 15, side * 11, 12, 2, stone, 0.010);
-    ground(side * 10, side * 15, 2, 12, stone, 0.012);
+    if (side < 0) ground(-10, 15, 2, 12, stone, 0.012);
+    ground(side * 10, -15, 2, 12, stone, 0.012);
   }
   // Continuous paths connect both portals, the mirror and the central plaza.
   ground(3, -10, 2, 8, stone, 0.007);
@@ -264,22 +266,22 @@ export function createGarden(gardenGroup) {
   const stage = material(0x505b61);
   const cushion = material(0x537c79);
   const accent = material(0xe4c68a);
-  ground(0, 8, 12, 5, stage, 0.018);
-  ground(0, 8, 11.6, 4.6, wood, 0.032);
-  box(0, 1.65, 10.5, 11, 3.3, 0.2, stage);
-  solid(0, 10.5, 11, 0.2);
-  box(0, 1.9, 10.37, 7.4, 2.5, 0.06, metal);
-  for (const x of [-5.2, 5.2]) {
-    box(x, 1.8, 10.2, 0.24, 3.6, 0.24, metal);
-    box(x, 3.5, 9.95, 0.38, 0.24, 0.45, glow);
-    solid(x, 10.2, 0.3, 0.3);
+  ground(8.5, 15, 12, 5, stage, 0.018);
+  ground(8.5, 15, 11.6, 4.6, wood, 0.032);
+  box(8.5, 1.65, 17.5, 11, 3.3, 0.2, stage);
+  solid(8.5, 17.5, 11, 0.2);
+  box(8.5, 1.9, 17.37, 7.4, 2.5, 0.06, metal);
+  for (const x of [3.3, 13.7]) {
+    box(x, 1.8, 17.2, 0.24, 3.6, 0.24, metal);
+    box(x, 3.5, 16.95, 0.38, 0.24, 0.45, glow);
+    solid(x, 17.2, 0.3, 0.3);
   }
-  box(0, 3.5, 10.2, 10.6, 0.16, 0.24, metal);
+  box(8.5, 3.5, 17.2, 10.6, 0.16, 0.24, metal);
 
   // Mirror lounge on the east lawn. The reflector itself is created in main.js.
-  ground(16, 0, 8, 10, stone, 0.013);
-  box(19.8, 1.55, 0, 0.22, 3.1, 8.4, stage);
-  solid(19.8, 0, 0.22, 8.4);
+  ground(15, 0, 7, 10, stone, 0.013);
+  box(18.2, 1.55, 0, 0.22, 3.1, 8.4, stage);
+  solid(18.2, 0, 0.22, 8.4);
   for (const z of [-3.8, 3.8]) {
     box(15.5, 0.26, z, 3.2, 0.52, 0.8, wood);
     box(15.5, 0.54, z, 3.1, 0.12, 0.76, cushion);
@@ -314,7 +316,7 @@ export function createGarden(gardenGroup) {
   board.name = 'garden-whiteboard';
   for (const x of [-17.8, -14.2]) box(x, 0.55, 5, 0.15, 1.1, 0.3, metal);
   solid(-16, 5, 4.2, 0.3);
-  const screen = mesh(new THREE.PlaneGeometry(7.2, 2.4), new THREE.MeshBasicMaterial({ color: 0x101820 }), 0, 1.9, 10.32);
+  const screen = mesh(new THREE.PlaneGeometry(7.2, 2.4), new THREE.MeshBasicMaterial({ color: 0x101820 }), 8.5, 1.9, 17.32);
   screen.rotation.y = Math.PI;
   screen.name = 'garden-stage-screen';
 
@@ -356,14 +358,14 @@ export function createGarden(gardenGroup) {
     solid(x, z, 3.2, 0.3);
     return draw;
   }
-  sign(-5, 19, '公園案内', [
+  sign(-5, 17, '公園案内', [
     '北：ホテル・部室',
     '南：ロビー',
     '東：鏡・休憩所',
     '西：お絵かき・ボール・撮影',
     '中央：広場・ステージ'
   ]);
-  const updateMembers = sign(5, 19, '参加者一覧', ['オフライン']);
+  const updateMembers = sign(5, 22, '参加者一覧', ['オフライン']);
 
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
