@@ -684,7 +684,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           intent = game.update(body.record, order, dt, { auto, people: near });
           order = intent.order;
           if(talk && brain.status()==='ready' && !thinking && !queued){
-            const request=game.takeDecisionRequest?.();
+            const playing=game;
+            const request=playing.takeDecisionRequest?.();
             if(request){
               const version=requestVersion;
               thinking=true;
@@ -692,9 +693,9 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
                 try {
                   const raw=await brain.reply([{role:'system',content:request.facts.danger?'You heard danger. Choose a known shelter from the list. Reply exactly hide-ID using its numeric id. Prefer a nearby shelter.': 'You are a hotel exploration companion. Choose your next action using only the observations. Reply with exactly one action: search, follow, rest, or inspect-A through inspect-F for an observed door. Search for missing keys, follow your friend when separated, rest when tired. Prefer unexplored doors; never assume where the key is.'},{role:'user',content:JSON.stringify(request.facts)}],{temperature:.3,maxNewTokens:12});
                   const action=String(raw).trim().toLowerCase().match(/^(search|follow|rest|inspect-[a-f]|hide-\d+)[.!]?$/)?.[1];
-                  if(action && version===requestVersion && currentGame()===game && present())game.applyDecision?.(request,action);
+                  if(action && version===requestVersion && currentGame()===playing && present())playing.applyDecision?.(request,action);
                 }catch(error){console.error('Companion decision failed',error);}
-                finally{game.finishDecision?.(request);thinking=false;if(queued)void drainAgent();}
+                finally{playing.finishDecision?.(request);thinking=false;if(queued)void drainAgent();}
               })();
             }
           }
