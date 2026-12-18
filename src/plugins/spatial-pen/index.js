@@ -187,7 +187,10 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         pen.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), tip);
         tip.multiplyScalar(0.8).add(actor.position);
         tip.y += 1.35;
+        const hand = context.player.poseContext()?.rig?.rightHand;
+        if (hand?.isObject3D) hand.getWorldPosition(tip);
         pen.position.copy(tip);
+        tip.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(pen.quaternion), 0.12);
         pen.material.color.setHex(erasing ? 0xaaaaaa : colors[color]);
         pen.visible = true;
         if (!drawing) return;
