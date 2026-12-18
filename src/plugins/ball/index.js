@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+const worlds = new WeakMap();
+
 export default function ball({ group, area, spawn, bounds, colliders = () => [], radius = 0.23, id = 'ball', label = 'Ball', bounceSound = 'audio/ball-bounce', storage = spawn, restitution = 0.65, friction = 2, color = '#f5b65d' }) {
   return {
     id,
@@ -43,6 +45,30 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       let held = false;
       let stored = true;
       const active = () => portal.area() === area;
+      const peers = worlds.get(group) ?? new Set();
+      worlds.set(group, peers);
+      const body = { mesh, radius, velocity, movable: () => allowed() && !held && !stored && !busy };
+      peers.add(body);
+      function collide() {
+        if (stored || held) return;
+        for (const other of peers) {
+          if (other === body) continue;
+          const normal = mesh.position.clone().sub(other.mesh.position);
+          const distance = normal.length();
+          const minimum = radius + other.radius;
+          if (distance >= minimum || distance < 0.00001) continue;
+          normal.divideScalar(distance);
+          const movable = other.movable();
+          const penetration = minimum - distance;
+          mesh.position.addScaledVector(normal, penetration * (movable ? 0.5 : 1));
+          if (movable) other.mesh.position.addScaledVector(normal, -penetration * 0.5);
+          const speed = velocity.clone().sub(other.velocity).dot(normal);
+          if (speed >= 0) continue;
+          const impulse = -(1 + restitution) * speed / (movable ? 2 : 1);
+          velocity.addScaledVector(normal, impulse);
+          if (movable) other.velocity.addScaledVector(normal, -impulse);
+        }
+      }
       const forward = () => new THREE.Vector3(Math.sin(actor.rotation.y), 0, Math.cos(actor.rotation.y));
       const online = () => mp?.isConnected() === true;
       const allowed = () => !online() || owns;
@@ -167,6 +193,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
             velocity.x *= Math.exp(-friction * h);
             velocity.z *= Math.exp(-friction * h);
           }
+          collide();
           mesh.rotation.x += velocity.z * h / radius;
           mesh.rotation.z -= velocity.x * h / radius;
         }
@@ -178,6 +205,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       });
       context.onDispose(() => {
         if (owns) mp.locks.release(key);
+        peers.delete(body);
         mesh.removeFromParent();
         mesh.geometry.dispose();
         mesh.material.dispose();
