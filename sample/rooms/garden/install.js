@@ -42,6 +42,7 @@ export function installGarden(app, group) {
   if (!host.plugins.has('monitor')) host.use(monitor());
   host.plugins.get('monitor').enableSharedUrl('garden-stage');
   host.use(videoPlayer());
+  host.plugins.get('video-player').enableSharedVideo('garden-stage');
   host.use(paint({
     id: 'garden-paint',
     texture: garden.boardTexture,
