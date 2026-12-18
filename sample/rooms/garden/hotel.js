@@ -34,11 +34,37 @@ function masonryTexture(kind) {
 
 export const HOTEL_SITE = { x: -8, z: -30 };
 
-export function createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow }) {
+export function createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow, flowers }) {
   const { x, z } = HOTEL_SITE;
-  const brick = material(0x96634f, { map: masonryTexture('brick') });
-  const trim = material(0xd5c3a6, { map: masonryTexture('stone') });
-  const roof = material(0x39474e, { map: masonryTexture('roof') });
+  function pbr(kind, color) {
+    const map = masonryTexture(kind);
+    const source = map.image;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = source.width;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(source, 0, 0);
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const pixels = new Uint8ClampedArray(image.data);
+    const w = canvas.width, h = canvas.height;
+    const sample = (x,y) => pixels[(((y+h)%h)*w+(x+w)%w)*4]/255;
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+      const dx=(sample(x-1,y)-sample(x+1,y))*2;
+      const dy=(sample(x,y+1)-sample(x,y-1))*2;
+      const length=Math.hypot(dx,dy,1), i=(y*w+x)*4;
+      image.data[i]=128+127*dx/length;
+      image.data[i+1]=128+127*dy/length;
+      image.data[i+2]=128+127/length;
+    }
+    ctx.putImageData(image,0,0);
+    const normalMap=new THREE.CanvasTexture(canvas);
+    normalMap.wrapS=normalMap.wrapT=THREE.RepeatWrapping;
+    const roughnessMap=map.clone();
+    roughnessMap.colorSpace=THREE.NoColorSpace;
+    return material(color,{map,normalMap,roughnessMap,roughness:1});
+  }
+  const brick = pbr('brick',0x96634f);
+  const trim = pbr('stone',0xd5c3a6);
+  const roof = pbr('roof',0x39474e);
   const glass = material(0x263a43, { roughness: 0.25 });
   const lit = material(0xc3a16c, { emissive: 0x8b5c2d, emissiveIntensity: 0.35 });
   const dark = material(0x453b34);
@@ -134,6 +160,20 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
   mesh(new THREE.PlaneGeometry(4.6,.86),new THREE.MeshBasicMaterial({map}),x,3.9,z+1.51);
   ground(x,z+5,19,8,stone,.015);
+  for(const side of [-1,1]){
+    b(side*5.4,.17,3.5,3.4,.34,1.25,trim);
+    b(side*5.4,.35,3.5,3.15,.05,1.05,dark);
+    solid(x+side*5.4,z+3.5,3.4,1.25);
+    for(let i=0;i<7;i++){
+      mesh(new THREE.IcosahedronGeometry(.19,1),leaves[i%3],x+side*5.4-1.3+i*.43,.48,z+3.5);
+      if(flowers) mesh(new THREE.IcosahedronGeometry(.10,1),flowers[i%3],x+side*5.4-1.3+i*.43,.67,z+3.5);
+    }
+    b(side*6.5,.48,7.5,2,.12,.65,dark);
+    b(side*6.5,.83,7.78,2,.48,.09,dark);
+    for(const offset of [-.75,.75]) b(side*6.5+offset,.23,7.5,.1,.46,.55,trim);
+    solid(x+side*6.5,z+7.5,2,.65);
+  }
+  ground(x,z+1.9,1.6,1.2,stone,.021);
   // Two curved approaches leave the entrance axis open around the fountain.
   const water=material(0x649eae,{roughness:.22,metalness:.15});
   mesh(new THREE.CylinderGeometry(1.5,1.65,.36,32),trim,x,.18,z+6.5);
