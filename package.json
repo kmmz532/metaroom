@@ -19,7 +19,9 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "sample": "vite --config sample/vite.config.js",
-    "sample:build": "vite build --config sample/vite.config.js"
+    "sample:build": "vite build --config sample/vite.config.js",
+    "sample:assets": "node sample/fetch-garden-assets.mjs",
+    "presample:build": "npm run sample:assets"
   },
   "peerDependencies": {
     "@metaroom/avatar": "*",
