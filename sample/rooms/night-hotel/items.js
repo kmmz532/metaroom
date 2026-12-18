@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { renderToCanvas } from 'metaroom/offscreen-image.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { flashlightModel } from './flashlight.js';
 import { batchRoom } from './render.js';
@@ -120,27 +121,22 @@ export function disposeItem(model){
  for(const resource of resources)resource.dispose();
  model.removeFromParent();
 }
-export function createItemThumbnails(){
+export async function createItemThumbnails(renderer){
  const urls={};
- let renderer;
- try{
-  renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
-  renderer.setSize(112,112,false);renderer.setClearColor(0,0);
-  const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(32,1,.01,20);
-  scene.add(new THREE.HemisphereLight(0xfff0d4,0x66574a,2.4));
-  const key=new THREE.DirectionalLight(0xffe6c7,3);key.position.set(3,5,4);scene.add(key);
-  const fill=new THREE.DirectionalLight(0xb6d4ff,1.3);fill.position.set(-4,2,-3);scene.add(fill);
-  for(const [id,make] of [['F',()=>flashlightModel().model],['P',lockpickModel],['L',lighterModel]]){
-   const model=make();model.visible=true;
-   const box=new THREE.Box3().setFromObject(model), center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
-   const pivot=new THREE.Group();model.position.sub(center);pivot.add(model);
-   pivot.rotation.set(-.20,-.60,-.27);scene.add(pivot);
-   const radius=Math.max(size.x,size.y,size.z)*.5;
-   camera.position.set(1,.85,1.2).normalize().multiplyScalar(radius/Math.tan(Math.PI*32/360)*1.24);camera.lookAt(0,0,0);
-   renderer.render(scene,camera);urls[id]=renderer.domElement.toDataURL('image/png');
-   disposeItem(model);pivot.removeFromParent();
-  }
- }catch{/* A device unable to allocate an extra WebGL context keeps readable item names. */}
- finally{renderer?.dispose();renderer?.forceContextLoss();}
+ const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(32,1,.01,20);
+ scene.add(new THREE.HemisphereLight(0xfff0d4,0x66574a,2.4));
+ const key=new THREE.DirectionalLight(0xffe6c7,3);key.position.set(3,5,4);scene.add(key);
+ const fill=new THREE.DirectionalLight(0xb6d4ff,1.3);fill.position.set(-4,2,-3);scene.add(fill);
+ for(const [id,make] of [['F',()=>flashlightModel().model],['P',lockpickModel],['L',lighterModel]]){
+  const model=make();model.visible=true;
+  const box=new THREE.Box3().setFromObject(model), center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
+  const pivot=new THREE.Group();model.position.sub(center);pivot.add(model);
+  pivot.rotation.set(-.20,-.60,-.27);scene.add(pivot);
+  const radius=Math.max(size.x,size.y,size.z)*.5;
+  camera.position.set(1,.85,1.2).normalize().multiplyScalar(radius/Math.tan(Math.PI*32/360)*1.24);camera.lookAt(0,0,0);
+  try{urls[id]=(await renderToCanvas(renderer,scene,camera,{width:112})).toDataURL('image/png');}
+  catch(error){console.warn('Item thumbnail failed',id,error);/* The item name stays readable. */}
+  disposeItem(model);pivot.removeFromParent();
+ }
  return urls;
 }

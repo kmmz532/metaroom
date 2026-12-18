@@ -145,7 +145,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const forward = new THREE.Vector3();
       let savedMark = '';
 
-      const ui = createHotelHud(t);
+      const ui = createHotelHud(t, context.renderer);
       const {hud,title,items,retry,result:resultButton} = ui;
       document.body.append(hud);
       const staminaMeter = document.createElement('progress');
@@ -430,6 +430,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         scene.add(sample.group);
         // Models already loaded are mounted in the following microtasks.
         await new Promise((resolve) => setTimeout(resolve, 50));
+        await ui.drawItems();
         return {
           group: sample.group,
           // Run draw with the hotel's lights and fog, then restore the current area.
