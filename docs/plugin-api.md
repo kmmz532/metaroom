@@ -222,9 +222,9 @@ setup(context) {
 | `player:posture` | 判定 | なし。`false` を返すと、しゃがむ・ジャンプなど姿勢を変えない |
 | `player:lie-down` | 判定 | なし。`false` を返すとうつ伏せにならない |
 | `player:stand-from-prone` | 判定 | なし。`false` を返すと、ジャンプのキーでうつ伏せから起きない |
-| `player:colliders` | 書き換え | 当たり判定の箱の配列 `{ minX, maxX, minZ, maxZ, topY? }` |
+| `player:colliders` | 書き換え | 当たり判定の配列 `{ minX, maxX, minZ, maxZ, topY?, round?, height?, minY? }`。`round: true` は範囲に内接する円柱、`topY` は乗れる高さ、`height` と `minY` は投げた物に対する上端と下端とする（`height` を省略すると `topY`、それもなければ上に限りがない壁） |
 | `player:supports` | 書き換え | 乗れる箱（`topY` を持つもの）の配列 |
-| `player:pose-context` | 書き換え | 自分のアバターの姿勢に渡す状態（`heldRight`・`tremor` など） |
+| `player:pose-context` | 書き換え | 自分のアバターの姿勢に渡す状態（`heldRight`・`penGrip`・`tremor` など） |
 | `player:remote-pose-context` | 書き換え | 参加者のアバターの姿勢に渡す状態と、受け取った動作 `action`。`player:pose-context` で加えた項目は、ここでも `action` から加える |
 | `look:enabled` | 判定 | なし。`false` を返すと、マウスやタッチで視点を回さない |
 | `view:avatar` | 判定 | なし。`false` を返すと自分のアバターを隠す |

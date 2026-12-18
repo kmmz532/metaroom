@@ -241,7 +241,7 @@ export function stage(kit, m) {
   kit.box(19.4, 0.03, z, 2.8, 0.06, 10.6, m.stage);
   kit.ground(19.4, z, 2.6, 10.4, m.wood, 0.066);
   kit.box(x + 0.14, 3.05, z, 0.2, 6.1, 10.6, m.stage);
-  kit.solid(x + 0.14, z, 0.2, 10.6, { height: 6.1 });
+  kit.solid(x + 0.14, z, 0.2, 10.4, { height: 6.1 });
   kit.box(x + 0.02, y, z, 0.06, height + 0.25, width + 0.25, m.metal);
   // The posts clasp the ends of the wall.
   for (const dz of [-5.32, 5.32]) {

@@ -173,11 +173,11 @@ export function bench(kit, m, x, z, { length = 1.8, faceYaw = 0, seats = 2, spac
   if (back) for (let i = 0; i < 3; i++) place(0, 0.27 + i * 0.026, 0.63 + i * 0.16, length, 0.145, 0.035, m.wood, tilt);
   for (const side of [-1, 1]) {
     const t = side * (length / 2 - 0.18);
-    place(t, 0.02, 0.475, 0.06, 0.05, 0.58, m.metal);
-    place(t, -0.23, 0.235, 0.06, 0.47, 0.06, m.metal);
-    place(t, 0.23, 0.235, 0.06, 0.47, 0.06, m.metal);
-    place(t, 0, 0.14, 0.04, 0.04, 0.42, m.metal);
-    if (back) place(t, 0.325, 0.75, 0.06, 0.6, 0.045, m.metal, tilt);
+    place(t, 0.02, 0.477, 0.06, 0.05, 0.58, m.metal);
+    place(t, -0.23, 0.24, 0.06, 0.48, 0.06, m.metal);
+    place(t, 0.23, 0.24, 0.06, 0.48, 0.06, m.metal);
+    place(t, 0, 0.14, 0.04, 0.04, 0.44, m.metal);
+    if (back) place(t, 0.318, 0.74, 0.06, 0.62, 0.045, m.metal, tilt);
     for (const across of [-0.23, 0.23]) shape(kit.detail, t, across, 0.06, 0.06, { height: 0.5 });
   }
   shape(kit.solid, 0, 0, length, 0.57, { minY: 0.45, topY: 0.54 });

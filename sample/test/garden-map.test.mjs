@@ -38,11 +38,17 @@ test('Garden map has reachable main facilities', () => {
         minZ: box.minZ - GARDEN.z, maxZ: box.maxZ - GARDEN.z
       }));
     }
-    // Furniture must not stand inside other furniture.
+    // Furniture must not stand inside other furniture. One prop may use several shapes, so
+    // close shapes that share a centre line count as its own parts.
+    const centre = b => [(b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2];
+    const samePart = (a, b) => {
+      const [ax, az] = centre(a), [bx, bz] = centre(b);
+      return Math.min(Math.abs(ax - bx), Math.abs(az - bz)) < 1e-6 && Math.hypot(ax - bx, az - bz) < 0.4;
+    };
     for (let i = 0; i < colliders.length; i++) {
       for (let j = i + 1; j < colliders.length; j++) {
         const a = colliders[i], b = colliders[j];
-        if (Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) > 0.02 && Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ) > 0.02) {
+        if (Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) > 0.02 && Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ) > 0.02 && !samePart(a, b)) {
           issues.push('Overlapping colliders: ' + JSON.stringify([a, b]));
         }
       }
