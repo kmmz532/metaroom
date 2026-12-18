@@ -153,7 +153,7 @@ export default function videoPlayer() {
           const sameOrigin = new URL(destination).origin === location.origin;
           entry.frame.setAttribute('sandbox', sameOrigin
             ? 'allow-scripts allow-forms allow-popups'
-            : 'allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-downloads');
+            : 'allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-downloads allow-modals allow-presentation allow-popups-to-escape-sandbox');
           entry.frame.src = destination;
           entry.tab.textContent = new URL(url).hostname;
           address.value = url;
@@ -163,8 +163,9 @@ export default function videoPlayer() {
           frame.title = t('video-player.browser');
           // Match Clubroom for external sites, but never combine scripts and
           // same-origin privileges for pages served by the host application.
-          frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-downloads');
-          frame.allow = 'autoplay; encrypted-media; fullscreen';
+          frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-downloads allow-modals allow-presentation allow-popups-to-escape-sandbox');
+          frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-read; clipboard-write';
+          frame.allowFullscreen = true;
           frame.referrerPolicy = 'strict-origin-when-cross-origin';
           const entry = { frame, url, tab: button('', () => activate(entry)) };
           entries.push(entry);
@@ -182,7 +183,10 @@ export default function videoPlayer() {
           activate(entries[Math.max(0, index - 1)]);
         });
         const reload = button('↻', () => { active.frame.src = active.frame.src; });
-        form.append(reload, address, close);
+        const external = button('↗', () => window.open(active.url, '_blank', 'noopener,noreferrer'));
+        external.title = t('video-player.external');
+        reload.title = t('video-player.reload');
+        form.append(reload, address, external, close);
         form.onsubmit = event => { event.preventDefault(); navigate(active, address.value); };
         root.append(tabs, form, views);
         add(initial);
