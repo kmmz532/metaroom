@@ -1555,3 +1555,20 @@ body > :not(#canvas-container):not(canvas):not(.chat-bubble-layer) {
   font-size: 14px;
   line-height: 1.4;
 }
+
+.multiplayer-members li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.multiplayer-members li > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.multiplayer-members .btn[aria-pressed="true"] {
+  background: #b45309;
+}

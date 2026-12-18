@@ -163,6 +163,35 @@ export function createMultiplayer({
     }
     return false;
   }
+  // 自分の画面だけで隠す参加者（アバター・名前・吹き出し・足音）と、音とチャットを止める参加者。部屋にいる間だけ保つ
+  const hiddenMembers = new Set();
+  const mutedMembers = new Set();
+  function renderMembers() {
+    const list = panel.querySelector('[data-members]');
+    list.replaceChildren(
+      ...[...members].map((id) => {
+        const item = document.createElement('li');
+        const name = Object.assign(document.createElement('span'), { textContent: memberLabel(id) });
+        const toggle = (set, on, off) => {
+          const button = Object.assign(document.createElement('button'), { type: 'button', className: 'btn' });
+          button.textContent = t(set.has(id) ? off : on);
+          button.setAttribute('aria-pressed', String(set.has(id)));
+          button.addEventListener('click', () => {
+            if (set.has(id)) set.delete(id);
+            else set.add(id);
+            renderMembers();
+          });
+          return button;
+        };
+        item.append(
+          name,
+          toggle(hiddenMembers, 'multiplayer.member.hide', 'multiplayer.member.show'),
+          toggle(mutedMembers, 'multiplayer.member.mute', 'multiplayer.member.unmute')
+        );
+        return item;
+      })
+    );
+  }
   // 参加者の一覧（自分を除く）は @metaroom/p2p の createMemberList が扱う
   const members = createMemberList({
     onLeave: (id) => {
@@ -177,6 +206,8 @@ export function createMultiplayer({
       }, 1500),
     onChange: () => {
       panel.querySelector('[data-count]').textContent = t('multiplayer.count', { count: members.size + 1 });
+      for (const set of [hiddenMembers, mutedMembers]) for (const id of set) if (!members.has(id)) set.delete(id);
+      renderMembers();
       for (const id of members) screens.call(id);
     }
   });
@@ -271,8 +302,10 @@ export function createMultiplayer({
       name: (id, name) => {
         if (remotes.has(id)) setRemoteName(id, name);
         hooks.emit('multiplayer:names');
+        renderMembers();
       },
       chat: (sender, chat) => {
+        if (mutedMembers.has(sender)) return;
         // プラグインはフック chat:receive で発言を書き換えられる。null を返すと表示しない
         const shown = hooks.applyFilters('chat:receive', { name: memberLabel(sender), text: chat.text }, sender);
         if (!shown) return;
@@ -406,6 +439,9 @@ export function createMultiplayer({
     avatars.reset();
     screens.closeAll();
     members.reset();
+    hiddenMembers.clear();
+    mutedMembers.clear();
+    renderMembers();
     for (const id of remotes.keys()) remove(id);
     panel.querySelector('[data-count]').textContent = t('multiplayer.count', { count: 0 });
   }
@@ -467,7 +503,7 @@ export function createMultiplayer({
       r.action.steps = action.steps;
       const side = nextRemoteFootstep(r.footsteps, action.steps, r.actionAt);
       // 表示していないエリアにいる参加者の足音は鳴らさない
-      if (side !== null && r.shown !== false) {
+      if (side !== null && r.shown !== false && !mutedMembers.has(id)) {
         const spatial = spatialFor({ x: p[0], y: p[1], z: p[2] });
         const run = Number.isFinite(pose?.[5]) ? Math.max(0, Math.min(1, pose[5])) : 0;
         playFootstep(run, side, spatial);
@@ -533,7 +569,10 @@ export function createMultiplayer({
     const sender = session.isHost ? c.peer : m.id;
     if (typeof sender !== 'string' || !members.has(sender)) return;
     if (session.isHost) broadcast({ type: 'event', name: m.name, data: m.data, id: sender }, c.peer);
-    hooks.emit('multiplayer:event', m.name, m.data, { id: sender, spatial: spatialFor });
+    hooks.emit('multiplayer:event', m.name, m.data, {
+      id: sender,
+      spatial: mutedMembers.has(sender) ? () => ({ gain: 0, pan: 0 }) : spatialFor
+    });
   }
   function spatialFor(position) {
     if (!position || ![position.x, position.y, position.z].every(Number.isFinite)) return { gain: 1, pan: 0 };
@@ -679,6 +718,7 @@ export function createMultiplayer({
     for (const remote of listed) {
       const r0 = remotes.get(remote.id);
       const visible =
+        !hiddenMembers.has(remote.id) &&
         (!distanceSetting.get() || r0.mesh.position.distanceToSquared(playerGroup.position) <= distanceSetting.get() ** 2) &&
         hooks.check('multiplayer:remote-visible', remote);
       if (visible) shown.add(remote.id);

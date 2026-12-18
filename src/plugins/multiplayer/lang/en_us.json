@@ -74,5 +74,10 @@
   "multiplayer.panel.close": "Close",
   "multiplayer.settings.distance": "Participant display distance",
   "multiplayer.settings.distance.all": "Unlimited",
-  "multiplayer.settings.distance.meters": "{meters} m"
+  "multiplayer.settings.distance.meters": "{meters} m",
+  "multiplayer.panel.members": "Participants",
+  "multiplayer.member.hide": "Hide",
+  "multiplayer.member.show": "Show",
+  "multiplayer.member.mute": "Mute",
+  "multiplayer.member.unmute": "Unmute"
 }
