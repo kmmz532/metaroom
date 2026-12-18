@@ -1,3 +1,4 @@
+import { advanceItemDraw, ITEM_VISIBLE_DRAW, ITEM_READY_DRAW } from '../night-hotel/item-draw.js';
 // 仲間の体。アバターの表示・歩行・障害物を避けた移動を扱う。行き先は呼び出し側が決める
 import * as THREE from 'three';
 import { motionBlend, dampHeading, wrapAngle, dampSpeed } from 'metaroom/util.js';
@@ -299,13 +300,13 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     if (intent.action?.area === 'night-hotel') {
       const action = { ...intent.action };
       const wantsLight = action.hotelHeld === 'F' && !action.hotelHidden && visible;
-      flashlightDraw = THREE.MathUtils.clamp(flashlightDraw + dt * (wantsLight ? 1.65 : -2), 0, 1);
+      flashlightDraw = advanceItemDraw(flashlightDraw, wantsLight, dt);
       if (!visible || action.hotelHidden) flashlightDraw = 0;
       if (!action.hotelHeld || action.hotelHeld === 'F') {
         action.hotelLightDraw = flashlightDraw;
-        action.hotelLight = flashlightDraw > .25;
+        action.hotelLight = flashlightDraw > ITEM_VISIBLE_DRAW;
         action.hotelHeld = action.hotelLight ? 'F' : '';
-        action.hotelBeam = wantsLight && flashlightDraw >= .94;
+        action.hotelBeam = wantsLight && flashlightDraw >= ITEM_READY_DRAW;
       }
       intent = { ...intent, action };
     } else flashlightDraw = 0;
