@@ -338,7 +338,9 @@ export default function screen(options = {}) {
           lastCapture = -Infinity;
           if (screen) api.setOperationClip(screen.id, 'inset(100%)');
         }
-        if (!screen || !context.renderer) {
+        if (!screen || !context.renderer || context.renderer.getContext().isContextLost()) {
+          if (screen) api.setOperationClip(screen.id, 'inset(100%)');
+          generation++;
           capture?.dispose();
           capture = undefined;
           captureSize = '';
@@ -389,6 +391,7 @@ export default function screen(options = {}) {
             reading = capture.capture(a, width, height);
           }
           void reading.then(mask => {
+            if (!mask && version === generation && api.operatingScreen() === screen) api.setOperationClip(screen.id, 'inset(100%)');
             if (!mask || version !== generation || api.operatingScreen() !== screen || screen.element !== element ||
                 element.wrapper.style.transform !== transform || width !== window.innerWidth || height !== window.innerHeight) return;
             api.setOperationClip(screen.id, maskClipPath(mask.pixels, mask.width, mask.height, mask.viewportWidth, mask.viewportHeight, undefined, mask.left, mask.top).clipPath);
