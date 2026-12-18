@@ -194,7 +194,7 @@ export function stage(kit, m) {
   ctx.fillText('近づいて「動画再生」を選ぶと YouTube・MP4 を流せます', 512, 250, 960);
   const idle = new THREE.CanvasTexture(canvas);
   idle.colorSpace = THREE.SRGBColorSpace;
-  const screen = kit.mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: idle }), x, y, z);
+  const screen = kit.mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: idle }), x - 0.04, y, z);
   screen.rotation.y = -Math.PI / 2;
   screen.name = 'garden-stage-screen';
   return screen;
