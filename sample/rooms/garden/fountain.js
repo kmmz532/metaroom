@@ -7,9 +7,19 @@ export function createFountainJets(group, { x, z, count = 96, size = .035, color
   group.add(drops);
   const transform = new THREE.Object3D();
   let elapsed = 0;
+  const center = new THREE.Vector3(x, 0, z);
+  const world = new THREE.Vector3();
+  const eye = new THREE.Vector3();
+  let activeCount = count;
+  drops.onBeforeRender = (_renderer, _scene, camera) => {
+    world.copy(center); group.localToWorld(world); camera.getWorldPosition(eye);
+    const distance = world.distanceTo(eye);
+    activeCount = distance > 40 ? 8 : distance > 22 ? Math.ceil(count / 4) : distance > 12 ? Math.ceil(count / 2) : count;
+  };
   return function update(dt) {
     elapsed += Math.min(dt, .1);
-    for (let i = 0; i < count; i++) {
+    drops.count = Math.max(1, activeCount);
+    for (let i = 0; i < drops.count; i++) {
       const angle = (i % 8) * Math.PI / 4;
       const phase = (elapsed * speed + Math.floor(i / 8) / Math.ceil(count / 8)) % 1;
       const r = radius + phase * spread;
