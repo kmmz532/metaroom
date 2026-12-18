@@ -4,6 +4,7 @@ import { createFountainEffects } from './fountain-effects.js';
 import { createHotelExterior } from './hotel.js';
 import { GARDEN } from './layout.js';
 import { createGardenMaterials } from './materials.js';
+import { createLawnDetail } from './lawn.js';
 import { createKit } from './kit.js';
 import { FOUNTAIN, LAMPS, entrance, flowerGarden, fountain, mirrorLounge, park, paving, plaza, scatterTrees, stage, stageScreen, westCourts, whiteboard } from './features.js';
 import { createLayoutOverlay, reportLayoutIssues } from './diagnostics.js';
@@ -25,7 +26,8 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
   const screen = stageScreen(kit);
   const boardTexture = whiteboard(kit);
   const supports = [];
-  const surfaces = [m.grass, m.stone, m.wood].map(mat => ({ mat, base: mat.color.clone() }));
+  const surfaces = [m.grass, m.stone, m.wood, m.tuft];
+  for (const mat of surfaces) mat.userData.dayColor = mat.color.clone();
   const nightTint = new THREE.Color(0x657da6);
   let lampLights = [];
   let hotelLights = null, updateFountain = null, drawMembers = null;
@@ -51,6 +53,7 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
     mergeStaticMeshes([group], new Set());
     yield;
     // Dynamic objects are added after static batching.
+    createLawnDetail(group, kit.colliders, m);
     if (import.meta.env?.DEV && new URLSearchParams(location.search).get('garden-layout') === '1') group.add(createLayoutOverlay(kit.colliders));
     hotelLights = hotel();
     // Local light pools avoid adding a shadow-casting light for every lamp.
@@ -70,12 +73,15 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
     m.glow.emissiveIntensity = 0.08 + night * 0.92;
     for (const light of lampLights) light.intensity = night * 10;
     const tint = new THREE.Color(0xffffff).lerp(nightTint, night * 0.65);
-    for (const { mat, base } of surfaces) mat.color.copy(base).multiply(tint);
+    for (const mat of surfaces) mat.color.copy(mat.userData.dayColor).multiply(tint);
   }
+  // The downloaded grass is darker than the painted one, so its tint is replaced along with it.
+  let detail = null;
+  const prepare = () => (detail ??= m.loadDetail().then(() => applyDaylight({ night })));
   function update(dt) {
     if (!gardenGroup.visible) return;
-    m.loadDetail();
+    prepare();
     updateFountain?.(dt);
   }
-  return { group, build, prepare: () => m.loadDetail(), colliders: kit.colliders, supports, seats: kit.seats, update, applyDaylight, boardTexture, screen, updateMembers: rows => drawMembers?.(rows) };
+  return { group, build, prepare, mapBoard: () => group.getObjectByName('garden-map'), colliders: kit.colliders, supports, seats: kit.seats, update, applyDaylight, boardTexture, screen, updateMembers: rows => drawMembers?.(rows) };
 }

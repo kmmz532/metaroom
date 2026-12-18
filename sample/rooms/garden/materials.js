@@ -81,8 +81,9 @@ function loadPbr(name, targets) {
       texture.anisotropy = 4;
     }
     color.colorSpace = THREE.SRGBColorSpace;
-    for (const { mat, normalScale, useRoughness = true } of targets) {
+    for (const { mat, normalScale, useRoughness = true, dayColor } of targets) {
       mat.map = color;
+      if (dayColor) mat.userData.dayColor = dayColor;
       mat.normalMap = normal;
       if (useRoughness) mat.roughnessMap = roughness;
       mat.normalScale.set(normalScale, normalScale);
@@ -98,6 +99,8 @@ export function createGardenMaterials({ loadTextures = true } = {}) {
   basinMap.repeat.set(2, 2);
   const m = {
     grass: material(0x64864a, { map: surfaceTexture('grass') }),
+    tuft: material(0x8fb35c),
+    hedge: material(0x6f9a58),
     stone: material(0xbcb5a5, { map: stoneMap }),
     wood: material(0x79563b, { map: surfaceTexture('wood') }),
     water: material(0x5599ad, { roughness: 0.24, metalness: 0.15 }),
@@ -121,7 +124,7 @@ export function createGardenMaterials({ loadTextures = true } = {}) {
   let loaded = loadTextures ? null : Promise.resolve();
   m.loadDetail = () => {
     loaded ??= Promise.all([
-      loadPbr('grass', [{ mat: m.grass, normalScale: 0.65 }]),
+      loadPbr('grass', [{ mat: m.grass, normalScale: 0.65, dayColor: new THREE.Color(0x64864a).multiplyScalar(4) }]),
       loadPbr('stone', [
         { mat: m.stone, normalScale: 0.65 },
         { mat: m.basin, normalScale: 0.45 },

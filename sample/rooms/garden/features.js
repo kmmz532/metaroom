@@ -152,6 +152,9 @@ export function park(kit, m) {
       kit.solid(x, z, 0.6, 0.6);
     }
   }
+  // A clipped hedge just outside the walkable bounds hides where the lawn ends.
+  kit.box(0, 0.65, 24.35, 49.2, 1.3, 0.6, m.hedge);
+  for (const side of [-1, 1]) kit.box(side * 24.35, 0.65, -9, 0.6, 1.3, 66, m.hedge);
   for (let i = 0; i < 36; i++) {
     kit.mesh(kit.ico(0.13, 0), m.flowers[i % 3], -18 + (i % 9) * 0.65, 0.18, 15 + Math.floor(i / 9) * 0.65);
   }

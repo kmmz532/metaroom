@@ -7,6 +7,7 @@ import paint from 'metaroom/plugins/paint';
 import screen from 'metaroom/plugins/screen';
 import spatialPen from 'metaroom/plugins/spatial-pen';
 import videoPlayer from 'metaroom/plugins/video-player';
+import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import monitor from 'metaroom/plugins/monitor';
 import water from 'metaroom/plugins/water';
 import memberBoard from '../../plugins/member-board/index.js';
@@ -56,33 +57,28 @@ export function installGarden(app, group) {
   const boardTarget = at(PLAY.board.x + 0.6, PLAY.board.z);
   const screenTarget = at(STAGE.x, STAGE.z);
   const mapTarget = at(-4.4, 16.5);
+  const mapView = createSurfaceView({
+    camera: app.camera, modal: app.modal, hooks, id: 'garden-map',
+    label: '庭園マップ', closeLabel: app.t('metaroom.dialog.close')
+  });
+  // The map is used on the notice board itself: the canvas and buttons cover its face exactly.
   function openMap() {
-    const panel = document.createElement('div');
-    panel.className = 'garden-map-panel';
-    const canvas = document.createElement('canvas');
-    canvas.width = 624;
-    canvas.height = 768;
-    const targets = drawGardenMap(canvas.getContext('2d'), canvas.width, canvas.height, { x: -4.4, z: 16.5 }, { labels: false });
-    const hint = document.createElement('p');
-    hint.textContent = '地図上の施設名を押して移動';
+    const board = garden.mapBoard();
+    if (!board) return;
+    const { width, height } = board.geometry.parameters;
     const map = document.createElement('div');
-    Object.assign(map.style, { position: 'relative', width: '100%' });
-    Object.assign(canvas.style, { display: 'block', width: '100%', height: 'auto' });
+    map.className = 'garden-map';
+    const canvas = document.createElement('canvas');
+    canvas.width = width * 240;
+    canvas.height = height * 240;
+    const targets = drawGardenMap(canvas.getContext('2d'), canvas.width, canvas.height, { x: -4.4, z: 16.5 }, { labels: false, note: '行き先を選ぶと移動' });
     map.append(canvas);
-    for (const target of targets) {
-      const { id } = target;
+    for (const { id, x, y, width: w, height: h } of targets) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = PLACES[id].label;
-      button.title = PLACES[id].label;
-      Object.assign(button.style, {
-        position: 'absolute', left: (target.x + target.width / 2) / canvas.width * 100 + '%',
-        top: (target.y + target.height / 2) / canvas.height * 100 + '%',
-        transform: 'translate(-50%, -50%)', minHeight: '24px', padding: '2px 5px',
-        border: '1px solid #b9cbb0', borderRadius: '3px', background: '#203c36',
-        color: '#fff6df', fontSize: 'clamp(10px, 2.5vw, 14px)', fontWeight: 'bold',
-        whiteSpace: 'nowrap', cursor: 'pointer', touchAction: 'manipulation'
-      });
+      button.style.left = `${((x + w / 2) / canvas.width) * 100}%`;
+      button.style.top = `${((y + h / 2) / canvas.height) * 100}%`;
       button.onclick = () => {
         const portal = host.plugins.get('portal');
         const portalId = 'garden-map:' + id;
@@ -93,15 +89,14 @@ export function installGarden(app, group) {
           anchor: mapTarget, reach: 3, teleport: true,
           destination: () => point, facing: () => point.yaw
         });
-        dialog.closeDialog();
+        mapView.close({ instant: true });
         try {
           if (!portal.use(portalId)) showToast?.('移動できません。掲示板の近くで立って操作してください。');
         } finally { remove(); }
       };
       map.append(button);
     }
-    panel.append(hint, map);
-    dialog.openDialog('garden-map', '庭園マップ', panel);
+    mapView.open({ object: board, center: [0, 0, 0], size: [width, height] }, map);
   }
   host.registries.register('interactable', 'garden-equipment', {
     action: () => inGarden() && host.plugins.get('portal')?.area() === GARDEN_AREA ? [

@@ -44,9 +44,6 @@
 .night-hotel-controls{display:flex;gap:6px;}
 .night-hotel-controls button{pointer-events:auto;background:#211b15e8;border:1px solid #a88b5d;color:var(--ink);padding:5px 12px;border-radius:0;cursor:pointer;}
 .night-hotel-controls button:hover{background:#493827;}
-.night-hotel-terminal{display:grid;gap:10px;}
-.night-hotel-terminal button{text-align:left;font-variant-numeric:tabular-nums;}
-.night-hotel-terminal button:disabled{opacity:.45;}
 .night-hotel-result {display:grid;gap:12px;min-width:min(300px,calc(70vw / var(--ui-scale, 1)));}
 .night-hotel-result-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
 .night-hotel-result-metrics>div {border:1px solid #806645;border-radius:4px;padding:12px 8px;text-align:center;}
@@ -278,86 +275,51 @@ body:has(.night-hotel-hud[data-ending]:not([hidden])) :is(#joystick-base,#action
 /* The centred action prompt moves above the inventory when the window is too narrow for both. */
 @media(max-width:1000px){body.night-hotel-active:not(.touch-ui) #action-buttons{top:auto;bottom:96px;}}
 
-/* The reception terminal shares the hotel's walnut and aged brass palette. */
-.game-dialog[data-kind="night-hotel-checkpoints"] .night-hotel-terminal {
-  color:#eee1cb;gap:12px;min-width:min(300px,calc(70vw / var(--ui-scale, 1)));
-}
-.night-hotel-terminal header {
-  display:flex;justify-content:center;align-items:center;gap:12px;
-  margin:0 0 4px;color:#c3a272;
-}
-.night-hotel-terminal header::before,.night-hotel-terminal header::after {
-  content:"";height:1px;flex:1;background:currentColor;opacity:.6;
-}
-.hotel-terminal-crest {width:124px;height:47px;background:url('../../rooms/night-hotel/art/hotel-crest.svg') center/contain no-repeat;flex:none;}
-.night-hotel-terminal p {font-size:12px;line-height:1.5;margin:0;color:#c8b99f;}
-.night-hotel-terminal h3 {font:500 14px/1.4 Georgia,serif;margin:0;color:#dec8a6;}
-.hotel-terminal-modes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
-.hotel-terminal-slots {display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:7px;}
-.game-dialog[data-kind="night-hotel-checkpoints"] .night-hotel-terminal .btn {
-  background:#302820;border:1px solid #796348;color:#eee1cb;border-radius:2px;min-height:44px;padding:8px;text-align:center;
-}
-.game-dialog[data-kind="night-hotel-checkpoints"] .night-hotel-terminal .btn[aria-pressed="true"] {
-  background:#bfa477;color:#221b14;opacity:1;border-color:#dec89f;
-}
-.game-dialog[data-kind="night-hotel-checkpoints"] .night-hotel-terminal .btn:not(:disabled):hover {background:#453626;}
-.hotel-terminal-slots strong,.hotel-terminal-slots small {display:block;}
-.hotel-terminal-slots strong {font:500 19px Georgia,serif;font-variant-numeric:tabular-nums;}
-.hotel-terminal-slots small {font-size:11px;}
-.hotel-terminal-history {margin-top:4px;}
-
 body.night-hotel-spectating :is(#joystick-base,#action-buttons,.night-hotel-inventory,.night-hotel-touch-actions){visibility:hidden;}
 
-/* HTML is confined to the projected glass of the reception's real monitor. */
-.hotel-monitor-frame {
- position:fixed;z-index:35;overflow:hidden;background:#211d19;color:#eee1cb;
- border:0;outline:none;box-sizing:border-box;touch-action:pan-y;
-}
-.hotel-monitor-frame[hidden],.hotel-monitor-bar[hidden],.hotel-monitor-frame [hidden]{display:none!important;}
-.hotel-monitor-frame .night-hotel-terminal{
- height:100%;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;
- gap:7px;padding:9px 11px;font-size:12px;line-height:1.3;
- background:radial-gradient(ellipse at 50% 0%,#32291e,#1b1815 85%);
-}
-.hotel-monitor-frame header{margin:0;gap:8px;flex:none;}
-.hotel-monitor-frame .hotel-terminal-crest{height:30px;width:86px;}
-.hotel-monitor-frame .hotel-terminal-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;border-bottom:1px solid #a88b5d;gap:4px;}
-.hotel-monitor-frame .hotel-terminal-nav button{min-width:0;min-height:38px;padding:5px 3px;cursor:pointer;background:#3d3327;border:1px solid #94764c;border-bottom:0;border-radius:3px 3px 0 0;color:#eadbc3;font:inherit;font-weight:600;}
-.hotel-monitor-frame .hotel-terminal-nav button[aria-selected="true"]{background:#c7ac7c;color:#241c13;border-color:#dec89f;box-shadow:inset 0 -3px 0 #80613b;}
-@media(hover:hover){.hotel-monitor-frame .hotel-terminal-nav button:not([aria-selected="true"]):hover{background:#5a4732;border-color:#d1b17d;}}
-.hotel-monitor-frame .hotel-terminal-panel{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:7px;padding:2px 2px 4px;scrollbar-width:thin;scrollbar-color:#94764c #211d19;}
-.hotel-monitor-frame .hotel-terminal-panel:focus-visible{outline:1px solid #dec89f;outline-offset:-1px;}
-.hotel-monitor-frame .btn{
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
- background:#302820;border:1px solid #796348;border-radius:2px;color:#eee1cb;
- min-width:0;min-height:40px;padding:4px;white-space:nowrap;font:inherit;text-align:center;
-}
-.hotel-monitor-frame .btn[aria-pressed="true"]{background:#bfa477;color:#211910;opacity:1;}
-.hotel-monitor-frame .btn:disabled:not([aria-pressed="true"]){opacity:.45;}
-.hotel-monitor-frame .btn:focus-visible,.hotel-monitor-frame nav button:focus-visible{outline:2px solid #dec89f;outline-offset:-2px;}
-.hotel-monitor-frame .hotel-terminal-slots{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;}
-.hotel-monitor-frame .hotel-terminal-slots strong{font-size:clamp(14px,calc(3.8vw / var(--ui-scale, 1)),22px);}
-.hotel-monitor-frame .hotel-terminal-slots small{font-size:10px;white-space:nowrap;}
-.hotel-monitor-frame p{margin:0;font-size:11px;line-height:1.35;}
-.hotel-monitor-bar{position:fixed;z-index:36;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);}
-.hotel-monitor-bar .btn{min-height:44px;background:#302820;border:1px solid #a88b5d;color:#eee1cb;}
-body.hotel-monitor-open :is(.night-hotel-hud,#joystick-base,#action-buttons,#touch-actions,#view-bar){visibility:hidden;}
+/* HTML on the glass of the reception's real monitor. Sizes follow the glass (cqh), with a readable floor. */
+.surface-view-frame.hotel-monitor{background:#211d19;color:#eee1cb;}
+.hotel-monitor .night-hotel-terminal{height:100%;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:.55em;padding:.6em .75em;font-size:max(11px,3.5cqh);line-height:1.35;background:radial-gradient(ellipse at 50% 0%,#32291e,#1b1815 85%);}
+.hotel-monitor header{display:flex;align-items:stretch;gap:.75em;flex:none;border-bottom:1px solid #a88b5d;}
+.hotel-terminal-crest{width:5.4em;background:url('../../rooms/night-hotel/art/hotel-crest.svg') center/contain no-repeat;flex:none;}
+.hotel-terminal-nav{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25em;}
+.hotel-terminal-nav button{min-width:0;min-height:max(34px,2.3em);padding:.2em;cursor:pointer;text-align:center;background:#3d3327;border:1px solid #94764c;border-bottom:0;border-radius:3px 3px 0 0;color:#eadbc3;font:inherit;font-weight:600;}
+.hotel-terminal-nav button[aria-selected="true"]{background:#c7ac7c;color:#241c13;border-color:#dec89f;}
+.hotel-terminal-panel{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:.5em;scrollbar-width:thin;scrollbar-color:#94764c #211d19;animation:hotel-panel-in .18s ease-out;}
+@keyframes hotel-panel-in{from{opacity:0;transform:translateY(.4em);}}
+html[data-motion="reduce"] .hotel-terminal-panel{animation:none;}
+.hotel-terminal-panel:focus-visible{outline:1px solid #dec89f;outline-offset:-1px;}
+.hotel-monitor p{margin:0;font-size:1em;line-height:1.4;color:#d8c8ad;}
+.hotel-monitor h3{font:500 1.2em/1.3 Georgia,serif;margin:0;color:#dec8a6;}
+.surface-view-frame.hotel-monitor .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1em;background:#302820;border:1px solid #796348;border-radius:2px;color:#eee1cb;min-width:0;min-height:max(34px,2.4em);padding:.25em .5em;white-space:nowrap;font:inherit;font-weight:600;text-align:center;cursor:pointer;}
+.surface-view-frame.hotel-monitor .btn:not(:disabled):hover,.hotel-terminal-nav button:not([aria-selected="true"]):hover{background:#5a4732;border-color:#d1b17d;}
+.surface-view-frame.hotel-monitor .btn[aria-pressed="true"]{background:#c7ac7c;color:#211910;border-color:#dec89f;opacity:1;cursor:default;}
+.surface-view-frame.hotel-monitor .btn:disabled:not([aria-pressed="true"]){opacity:.5;cursor:default;}
+.hotel-monitor button:focus-visible{outline:2px solid #dec89f;outline-offset:-2px;}
+.hotel-monitor small{font-size:.8em;font-weight:400;}
+/* Mode comparison: fills the remaining glass, one rule per row. */
+.hotel-terminal-modes{flex:1;width:100%;border-collapse:separate;border-spacing:.35em 0;table-layout:fixed;}
+.hotel-terminal-modes :is(th,td){padding:.18em .4em;text-align:center;border-bottom:1px solid #4a3d2d;}
+.hotel-terminal-modes th{width:27%;text-align:left;font-weight:400;color:#c8b48f;}
+.hotel-terminal-modes thead :is(th,td){padding:0 0 .25em;border:0;}
+.surface-view-frame.hotel-monitor .hotel-terminal-modes thead .btn{width:100%;flex-direction:row;gap:.6em;}
+.hotel-terminal-modes tbody td[data-current="true"]{background:#c7ac7c24;color:#fff1d6;}
+.hotel-terminal-slots{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(4.6em,1fr));grid-auto-rows:minmax(44px,1fr);gap:.4em;}
+.hotel-terminal-slots strong{font:500 2.1em/1.2 Georgia,serif;font-variant-numeric:tabular-nums;}
+.hotel-monitor .hotel-terminal-empty{margin:auto;max-width:24em;text-align:center;}
+.hotel-monitor .night-hotel-history{max-height:none;overflow:visible;gap:.35em;}
+.surface-view-frame.hotel-monitor .night-hotel-history-row{flex-direction:row;justify-content:space-between;text-align:left;white-space:normal;gap:.6em;}
+.surface-view-frame.hotel-monitor .hotel-terminal-back{align-self:flex-start;}
+.hotel-monitor .night-hotel-result{grid-template-columns:minmax(0,1fr);gap:.5em;min-width:0;}
+.hotel-monitor .night-hotel-result>*{grid-column:1;grid-row:auto;}
+.hotel-monitor .night-hotel-result-summary strong{font-size:1.7em;}
+.hotel-monitor .night-hotel-result-metrics strong{font-size:1.25em;}
+.hotel-monitor .night-hotel-result-metrics>div{padding:.3em;}
+.hotel-monitor .night-hotel-result-details{gap:.2em .6em;padding:0;}
+.surface-view-bar.hotel-monitor .btn{background:#302820;border:1px solid #a88b5d;color:#eee1cb;}
+body.surface-view-open .night-hotel-hud{visibility:hidden;}
 /* Static modal headings receive focus to avoid the iOS keyboard, not as an input control. */
 .game-dialog[data-kind^="night-hotel-"] #game-dialog-title:focus{outline:none;}
-
-.hotel-monitor-frame .night-hotel-history{max-height:none;overflow:visible;gap:5px;}
-.hotel-monitor-frame .night-hotel-history-row{flex-direction:row;justify-content:space-between;align-items:center;text-align:left;white-space:normal;gap:8px;cursor:pointer;}
-.hotel-monitor-frame .night-hotel-history-row>span:first-child{text-align:left;}
-.hotel-monitor-frame .night-hotel-history-row small{font-size:10px;}
-.hotel-monitor-frame .hotel-terminal-back{align-self:flex-start;min-height:32px;cursor:pointer;}
-.hotel-monitor-frame .night-hotel-result{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0;}
-.hotel-monitor-frame .night-hotel-result>*{grid-column:1;grid-row:auto;}
-.hotel-monitor-frame .night-hotel-result-summary strong{font-size:1.6rem;}
-.hotel-monitor-frame .night-hotel-result-metrics strong{font-size:1.15rem;}
-.hotel-monitor-frame .night-hotel-result-metrics>div{padding:4px;}
-.hotel-monitor-frame .night-hotel-result-details{gap:3px 8px;padding:0;}
-.hotel-monitor-frame .hotel-terminal-slots{grid-template-columns:repeat(auto-fit,minmax(64px,1fr));}
-@media(max-width:600px){.hotel-monitor-frame .night-hotel-terminal{padding:5px;gap:4px;}.hotel-monitor-frame .hotel-terminal-crest{height:21px;width:62px;}.hotel-monitor-frame .hotel-terminal-nav button{min-height:34px;font-size:11px;}}
 
 .night-hotel-stamina-track{position:absolute;left:0;right:0;bottom:calc(100% + 6px);height:7px;border:1px solid #82745a;box-sizing:border-box;background:#302820;pointer-events:none;}
 .night-hotel-stamina-track::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:#171512;}

@@ -10,3 +10,42 @@ body.photo-mode #action-buttons {
   display: inline-block;
   min-height: 44px;
 }
+/* 看板・端末の正面に寄っている間は、使わない操作を隠す */
+body.surface-view-open :is(#joystick-base, #action-buttons, #touch-actions, #view-bar) {
+  visibility: hidden;
+}
+.surface-view-bar .btn {
+  padding: 8px 20px;
+  border: 1px solid #b9cbb0;
+  border-radius: 8px;
+  background: #203c36;
+  color: #fff6df;
+}
+/* 庭園の地図。看板の面と同じ縦横比で、文字は看板の大きさに合わせる */
+.garden-map {
+  position: relative;
+  height: 100%;
+}
+.garden-map canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.garden-map button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0.12em 0.4em;
+  border: 1px solid #b9cbb0;
+  border-radius: 4px;
+  background: #203c36;
+  color: #fff6df;
+  font: bold max(10px, 3.5cqw) sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.garden-map button:hover,
+.garden-map button:focus-visible {
+  background: #f3e8ce;
+  color: #203c36;
+}

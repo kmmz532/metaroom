@@ -4,12 +4,13 @@ import { beamAim, createEquipment } from './item-draw.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from '../../rooms/night-hotel/world-map.js';
 import * as THREE from 'three';
-import { createRun, MAX_PLAYERS, othersClosetMoves, isEliminated, livingMembers, difficultyOf, searchHintDelay, DIFFICULTIES, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, firstRoom, checkpoint, checkpointsFor, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS, CHASE_MIN_SPEED, CHASE_CROUCH_SPEED } from './game.js';
+import { createRun, MAX_PLAYERS, othersClosetMoves, isEliminated, livingMembers, difficultyOf, searchHintDelay, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, firstRoom, checkpoint, checkpointsFor, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS, CHASE_MIN_SPEED, CHASE_CROUCH_SPEED } from './game.js';
 import { doorNumber, planRoom, ROOM_COUNT, roomPositions, isChaseRoom } from '../../rooms/night-hotel/room-plan.js';
 import { createDoor, createPalette, disposeHotel, doorHandleAt } from '../../rooms/night-hotel/index.js';
 import { createHotelSound, ambientAnchor, ambientLight, threatWarningLight, threatWarningSound } from './sound.js';
 import { createFlashlight, createRemoteBeams } from '../../rooms/night-hotel/flashlight.js';
-import { createTerminalView } from './terminal-view.js';
+import { createSurfaceView } from 'metaroom/ui/surface-view.js';
+import { difficultyTable } from './terminal-content.js';
 import { createHostWatch } from './connection-watch.js';
 import { loadCheckpoints, saveCheckpoint } from './save.js';
 import { createResult, loadResults, storeResult, resultReady } from './results.js';
@@ -257,7 +258,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         return Boolean(result && context.dialog.openDialog('night-hotel-result', t(result.outcome==='failed'?'hotel.result.failed':'hotel.result.clear'), resultView(result, history(), t, saved,actions)));
       }
       resultButton.addEventListener('click', () => { if(openResult()) resultShown=true; });
-      const receptionTerminal=createTerminalView({camera,modal:context.app.modal,hooks,t});
+      const receptionTerminal=createSurfaceView({camera,modal:context.app.modal,hooks,id:'hotel-monitor',label:t('hotel.terminal'),closeLabel:t('metaroom.dialog.close'),className:'hotel-monitor'});
       function openTerminal(tab='mode',record=null,focus=null) {
         if (!inHotel() || spectating() || localRoom?.number !== 1 || snapshot.room!==1) return;
         const tabs=[['mode','hotel.difficulty'],['slots','hotel.terminal.checkpoints'],['history','hotel.result.history']];
@@ -267,6 +268,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         body.className = 'night-hotel-terminal';
         const header=document.createElement('header');
         const crest=document.createElement('span');crest.className='hotel-terminal-crest';crest.setAttribute('aria-hidden','true');header.append(crest);body.append(header);
+        const note=key=>{const p=document.createElement('p');p.textContent=t(key);return p;};
         const nav=document.createElement('nav');nav.className='hotel-terminal-nav';nav.setAttribute('role','tablist');nav.setAttribute('aria-label',t('hotel.terminal'));
         for(const [i,[key,label]] of tabs.entries()){
           const button=document.createElement('button');button.type='button';button.textContent=t(label);
@@ -279,35 +281,28 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           });
           nav.append(button);
         }
-        body.append(nav);
+        header.append(nav);
         const panel=document.createElement('div');panel.className='hotel-terminal-panel';panel.id='hotel-terminal-panel';
         panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','hotel-terminal-tab-'+tab);panel.tabIndex=0;
         body.append(panel);
         if(tab==='mode'){
-          if(authority()&&run?.state.room===1){
-            const modes=document.createElement('div');modes.className='hotel-terminal-modes';panel.append(modes);
-            for(const mode of DIFFICULTIES){
-              const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=t('hotel.difficulty.'+mode);button.setAttribute('aria-pressed',String(mode===difficulty));button.disabled=mode===difficulty;
-              button.addEventListener('click',()=>{if(!authority()||!run?.setDifficulty(mode))return;publish();openTerminal('mode',null,'tab');});modes.append(button);
-            }
-            const help=document.createElement('p');help.textContent=t('hotel.difficulty.shortHelp');panel.append(help);
-          }else{
-            const label=document.createElement('p');label.textContent=t('hotel.difficulty')+': '+t('hotel.difficulty.'+difficulty);panel.append(label);
-          }
+          const host=authority()&&run?.state.room===1;
+          panel.append(note(host?'hotel.difficulty.lead':'hotel.difficulty.guest'),difficultyTable(difficulty,t,host?mode=>{if(!authority()||!run?.setDifficulty(mode))return;publish();openTerminal('mode',null,'panel');}:null));
         }else if(tab==='slots'){
           if(authority()&&run?.state.room===1){
             let saves={};
             try{saves=loadCheckpoints(window.localStorage,difficulty);}catch{/* Storage may be disabled. */}
+            panel.append(note('hotel.terminal.slotsLead'));
             const slots=document.createElement('div');slots.className='hotel-terminal-slots';panel.append(slots);
             for(const number of checkpointsFor(difficulty)){
               const button=document.createElement('button');button.type='button';button.className='btn';
               const code=document.createElement('strong');code.textContent=doorNumber(number);
               const status=document.createElement('small');status.textContent=t(saves[number]===undefined?'hotel.saveLocked':'hotel.resume');button.append(code,status);
               button.disabled=saves[number]===undefined;
-              button.addEventListener('click',()=>{receptionTerminal.close();resumeCheckpoint(number,saves[number]);});slots.append(button);
+              button.addEventListener('click',()=>{receptionTerminal.close({instant:true});resumeCheckpoint(number,saves[number]);});slots.append(button);
             }
           }else{
-            const p=document.createElement('p');p.textContent=t('hotel.terminal.hostOnly');panel.append(p);
+            panel.append(note('hotel.terminal.hostOnly'));
           }
         }else{
           const rows=history();
@@ -315,9 +310,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             const back=document.createElement('button');back.type='button';back.className='btn hotel-terminal-back';back.textContent='‹ '+t('hotel.result.history');
             back.addEventListener('click',()=>openTerminal('history',null,'panel'));panel.append(back);
             const title=document.createElement('h3');title.textContent=t(record.outcome==='failed'?'hotel.result.failed':'hotel.result.clear');panel.append(title,resultView(record,rows,t,true));
-          }else panel.append(historyView(rows,t,result=>openTerminal('history',result,'panel')));
+          }else if(!rows.length){
+            const empty=note('hotel.terminal.historyEmpty');empty.className='hotel-terminal-empty';panel.append(empty);
+          }else panel.append(note('hotel.terminal.historyLead'),historyView(rows,t,result=>openTerminal('history',result,'panel')));
         }
-        if(receptionTerminal.open(localRoom,body)){
+        if(receptionTerminal.open({object:localRoom.group,center:[-2.15,1.54,-2.027],size:[.56,.35]},body)){
           if(focus==='tab')nav.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});
           else if(focus==='panel')(panel.querySelector('button:not(:disabled)')??panel).focus({preventScroll:true});
         }
@@ -582,7 +579,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         touchUi.enter();
       }
       function restoreView() {
-        receptionTerminal.close();
+        receptionTerminal.close({instant:true});
         restorePeekLook();
         if (savedView) {
           for (const [lamp, intensity] of hemispheres) lamp.intensity = intensity;
@@ -704,7 +701,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           localRoom = activeRooms()[0];
           position(localRoom.spawn,spawnYaw(localRoom));
         } else if (!localHidden && !hideMotion) localRoom = roomAt(actor.position)??localRoom??rooms[snapshot.room-1];
-        if(s.room!==1||fresh||terminal(s.phase))receptionTerminal.close();
+        if(s.room!==1||fresh||terminal(s.phase))receptionTerminal.close({instant:true});
         const wasDown=!fresh&&isEliminated(prior,self()),down=isEliminated(s,self());
         document.body.classList.toggle('night-hotel-spectating',down&&!terminal(s.phase));
         if(down&&!wasDown&&!terminal(s.phase)){

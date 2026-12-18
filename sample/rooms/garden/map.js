@@ -3,7 +3,7 @@ import { HOTEL_SITE } from './hotel-site.js';
 
 // Draws the garden map from the layout data, north up, with a "you are here" marker.
 // ctx: a 2D canvas context of width × height pixels; here: garden-local { x, z }.
-export function drawGardenMap(ctx, width, height, here, { labels = true } = {}) {
+export function drawGardenMap(ctx, width, height, here, { labels = true, note = '↑ 北' } = {}) {
   const minX = -GARDEN.half, maxX = GARDEN.half, minZ = -GARDEN.north, maxZ = GARDEN.half;
   const top = 78, margin = 22;
   const targets = [];
@@ -20,7 +20,7 @@ export function drawGardenMap(ctx, width, height, here, { labels = true } = {}) 
   ctx.fillText('庭園マップ', margin, 58);
   ctx.font = '24px sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('↑ 北', width - margin, 58);
+  ctx.fillText(note, width - margin, 58);
 
   ctx.fillStyle = '#7fa66a';
   ctx.fillRect(px(minX), py(minZ), s * (maxX - minX), s * (maxZ - minZ));
@@ -59,12 +59,16 @@ export function drawGardenMap(ctx, width, height, here, { labels = true } = {}) 
     const x = px(place.x), y = py(place.z);
     const w = ctx.measureText(place.label).width + 14;
     const lx = Math.min(width - margin - w / 2, Math.max(margin + w / 2, x));
-    targets.push({ id, x: lx - w / 2, y: y - 15, width: w, height: 30 });
+    // Move a label down until it clears the ones already placed.
+    const box = { id, x: lx - w / 2, y: y - 15, width: w, height: 30 };
+    const touches = b => b.x < box.x + w + 6 && box.x < b.x + b.width + 6 && Math.abs(b.y - box.y) < 40;
+    for (let hit = targets.find(touches); hit; hit = targets.find(touches)) box.y = hit.y + 40;
+    targets.push(box);
     if (!labels) continue;
     ctx.fillStyle = '#203c36e0';
-    ctx.fillRect(lx - w / 2, y - 15, w, 30);
+    ctx.fillRect(box.x, box.y, w, 30);
     ctx.fillStyle = '#fff6df';
-    ctx.fillText(place.label, lx, y);
+    ctx.fillText(place.label, lx, box.y + 15);
   }
   if (here) {
     const x = px(here.x), y = py(here.z);
