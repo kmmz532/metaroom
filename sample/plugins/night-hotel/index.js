@@ -40,7 +40,7 @@ const terminal = (phase) => phase === 'failed' || phase === 'complete';
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
-export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, returnPosition = { x: HOTEL_ENTRANCE.x, z: -2.5 } }) {
+export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, returnPosition = { x: HOTEL_ENTRANCE.x, z: -2.5 }, extraEntrances = [] }) {
   return {
     id: TOPIC,
     requires: ['portal', 'audio', 'multiplayer'],
@@ -52,7 +52,13 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const sound = createHotelSound(context.plugin('audio'));
       prefetchHotelArt();
       const roomPalette = createPalette();
-      const gate = createDoor(roomGroup, roomPalette, { ...entrance, label: 'HOTEL' });
+      const entrances = [{ area: 'room', group: roomGroup, entrance, returnPosition }, ...extraEntrances].map((entry) => ({
+        ...entry,
+        gate: createDoor(entry.group, roomPalette, { ...entry.entrance, label: 'HOTEL' })
+      }));
+      let origin = entrances[0];
+      let gate = origin.gate;
+      const selectOrigin = (entry) => { origin = entry; gate = entry.gate; };
       const actor = player.group;
       const animation = createHotelAnimation(context);
       const self = () => mp.selfId() ?? 'local';
@@ -629,8 +635,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         hostWatch.reset();
         if (localRoom) {
           sound.play('door-close', 0.55);
-          portal.setArea('room');
-          position(returnPosition, 0);
+          portal.setArea(origin.area);
+          position(origin.returnPosition, 0);
         }
         restoreView();
         releaseRooms();
@@ -819,13 +825,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         } else {
           requested = false;
           travel = null;
-          position(returnPosition, 0);
+          position(origin.returnPosition, 0);
           context.showToast(t('hotel.connection'));
         }
       }
-      function begin() {
+      function begin(entry = entrances[0]) {
         if (travel || pending || portal.isUsing() || actor.position.y !== 0 || player.sitState.active || player.movement.isProne()) return;
-        beginTravel('entry', gate, { x: entrance.x, z: entrance.z - 0.45 }, () => {
+        selectOrigin(entry);
+        beginTravel('entry', gate, { x: origin.entrance.x, z: origin.entrance.z - 0.45 }, () => {
           travel = { kind: 'join-wait', door: gate, phase: 'wait', time: 0 };
           startSession();
         });
@@ -1022,7 +1029,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           } else if (kind === 'notice' && data?.to === self()) {
             requested = false;
             travel = null;
-            position(returnPosition, 0);
+            position(origin.returnPosition, 0);
             context.showToast(t('hotel.joinUnavailable'));
           }
           return;
@@ -1032,7 +1039,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const remote = simulationPeers().find((p) => p.id === id);
           // The companion gives its place to a person when the party is full.
           if (run && companion && run.state.party.length >= MAX_PLAYERS && !run.state.party.some(([member]) => member === id)) run.remove(companion.id);
-          if (run && remote && remote.action?.area === 'room' && distance(remote.position, entrance) < 2.3 && run.join(id)) publish();
+          if (run && remote && entrances.some(e => remote.action?.area === e.area && distance(remote.position, e.entrance) < 2.3) && run.join(id)) publish();
           else send('notice', { to: id });
         } else if(kind==='sync') {
           if(run?.state.party.some(([member])=>member===id)){
@@ -1086,7 +1093,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       context.register('interactable', TOPIC, {
         action() {
-          if (!inHotel()) return !travel && portal.area() === 'room' ? action(entrance, 'open', t('hotel.name'), begin, 1.4) : null;
+          if (!inHotel()) {
+            const entry = entrances.find(e => e.area === portal.area());
+            return !travel && entry ? action(entry.entrance, 'open', t('hotel.name'), () => begin(entry), 1.4) : null;
+          }
           const room = localRoom;
           const s = snapshot;
           const number = room.number;
@@ -1099,9 +1109,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             const end=localToWorld(room.layout,{x:edge.x,z:edge.z+(rear?-.03:.03)});
             beginTravel('exit', door, end, () => {
               leave();
-              position({ x: entrance.x, z: entrance.z - 0.25 }, 0);
+              position({ x: origin.entrance.x, z: origin.entrance.z - 0.25 }, 0);
               gate.pivot.rotation.y = Math.PI / 2;
-              travel = { kind: 'return', door: gate, target: returnPosition, finish: () => playAt('door-close', entrance, 0.65), phase: 'walk', time: 0 };
+              travel = { kind: 'return', door: gate, target: origin.returnPosition, finish: () => playAt('door-close', origin.entrance, 0.65), phase: 'walk', time: 0 };
             });
           }, 1.45);
           if (s.phase === 'complete') return number === ROOM_COUNT ? exitDoor(room.exit, room.door) : null;
@@ -1375,7 +1385,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             requested = false;
             lastSerial = -1;
             snapshot = null;
-            if (!localRoom) position(returnPosition, 0);
+            if (!localRoom) position(origin.returnPosition, 0);
             returnLobby();
             context.showToast(t('hotel.connection'));
           }
@@ -1715,7 +1725,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         returnLobby();
         receptionTerminal.dispose();
         hud.remove();
-        disposeHotel([gate.frame],roomPalette);
+        disposeHotel(entrances.map(e => e.gate.frame),roomPalette);
         endWarmUp();
         const resources=new Set([...warmMaterials,...Object.values(roomPalette)]);
         for(const material of [...resources])if(material.map)resources.add(material.map);
