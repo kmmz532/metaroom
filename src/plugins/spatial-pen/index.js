@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { encodePoints, decodePoints } from './codec.js';
 
 export default function spatialPen({ group, area, bounds, spawn = { x: bounds.minX + 2, z: bounds.minZ + 2 }, key = 'spatial-pen', initialColor = 0 }) {
   return {
@@ -106,12 +107,11 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         if (!mp?.isConnected() || owns) return true;
         busy = true;
         try {
-          for (const chunkKey of chunkKeys) {
-            if (!(await mp.locks.acquire(chunkKey))) {
-              for (const acquired of lockedChunks.splice(0)) mp.locks.release(acquired);
-              return false;
-            }
-            lockedChunks.push(chunkKey);
+          const results = await Promise.allSettled(chunkKeys.map(chunkKey => mp.locks.acquire(chunkKey)));
+          for (const [i, result] of results.entries()) if (result.status === 'fulfilled' && result.value) lockedChunks.push(chunkKeys[i]);
+          if (lockedChunks.length !== chunkKeys.length) {
+            for (const acquired of lockedChunks.splice(0)) mp.locks.release(acquired);
+            return false;
           }
           owns = true;
           return true;
@@ -143,12 +143,18 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       for (const [index, chunkKey] of chunkKeys.entries()) {
         context.shared.define(chunkKey, {
           lock: true,
-          read: () => strokes.slice(index * chunkSize, (index + 1) * chunkSize),
-          validate: v => Array.isArray(v) && v.length <= chunkSize && v.every(validStroke),
+          read: () => strokes.slice(index * chunkSize, (index + 1) * chunkSize).map(s => ({ color: s.color, width: s.width ?? 0, data: encodePoints(s.points) })),
+          validate: v => {
+            try { return Array.isArray(v) && v.length <= chunkSize && v.every(s => validStroke({ ...s, points: decodePoints(s.data) })); }
+            catch { return false; }
+          },
           apply: v => {
             if (owns) return;
             stop();
-            receivedChunks[index] = v.map((s, i) => JSON.stringify(s) === JSON.stringify(receivedChunks[index][i]) ? receivedChunks[index][i] : structuredClone(s));
+            receivedChunks[index] = v.map((s, i) => {
+              const decoded = { color: s.color, width: s.width, points: decodePoints(s.data) };
+              return JSON.stringify(decoded) === JSON.stringify(receivedChunks[index][i]) ? receivedChunks[index][i] : decoded;
+            });
             strokes = receivedChunks.flat();
             rebuild();
           },
