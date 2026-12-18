@@ -23,7 +23,7 @@
   "hotel.warning": "The lights are flickering. Find a hiding place!",
   "hotel.passing": "Something is passing…",
   "hotel.hidden": "Holding your breath…",
-  "hotel.findKey": "Explore the room and look for the door key.",
+  "hotel.findKey": "The door is locked. Look for the key on furniture and in drawers.",
   "hotel.next": "Open the numbered door and continue.",
   "hotel.search": "Search",
   "hotel.drawer": "Drawer",
@@ -183,5 +183,13 @@
   "hotel.difficulty.sprint.hard": "Uses stamina",
   "hotel.terminal.slotsLead": "Resume from a checkpoint you have reached. Progress is saved automatically.",
   "hotel.terminal.historyLead": "Select a run for details.",
-  "hotel.terminal.historyEmpty": "No runs recorded yet. Your result appears here after you escape or are caught."
+  "hotel.terminal.historyEmpty": "No runs recorded yet. Your result appears here after you escape or are caught.",
+  "hotel.guide.goal": "Escape through room 050. Open the numbered door to move on.",
+  "hotel.guide.learnHiding": "Something appears from the next room on. Try the closet here first.",
+  "hotel.guide.firstPresence": "Something is coming. Hide in a closet while you can.",
+  "hotel.guide.firstWarning": "It is here! Hide in a closet!",
+  "hotel.guide.stayHidden": "Stay hidden until it passes.",
+  "hotel.guide.leaveHiding": "It is safe now. Come out and move on.",
+  "hotel.guide.findKeySide": "The door is locked. Search the guest rooms along the corridor for the key.",
+  "hotel.guide.useKey": "You have the key. Open the numbered door."
 }

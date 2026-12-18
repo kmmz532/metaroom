@@ -27,6 +27,7 @@ function random(seed) {
   };
 }
 
+export const FIRST_THREAT_ROOM = 4; // 怪異が初めて現れる部屋
 export function planRoom(seed, number) {
   const rng = random(seed ^ Math.imul(number, 0x9e3779b9));
   const safe = CHECKPOINTS.includes(number);
@@ -34,7 +35,7 @@ export function planRoom(seed, number) {
     [6, 16, 25, 38, 46].includes(number) ? 'corridor' : [8, 18, 27, 40, 48].includes(number) ? 'ballroom' : number === 5 || rng() < 0.24 ? 'maze' : LAYOUTS[1 + Math.floor(rng() * 4)];
   const keyDrawer = number > 3 && !safe && (number === ROOM_COUNT || layout === 'ballroom' || rng() < 0.58) ? Math.floor(rng() * 3) : -1;
   const threat = number <= 3 || safe ? null : number === ROOM_COUNT ? 'echo' :
-    number === 4 ? 'rush' : rng() < 0.48 ? (rng() < 0.50 ? 'rush' : 'echo') : null;
+    number === FIRST_THREAT_ROOM ? 'rush' : rng() < 0.48 ? (rng() < 0.50 ? 'rush' : 'echo') : null;
   const plan = {
     decorSeed:(seed^Math.imul(number,0x27d4eb2d))>>>0,
     layout, keyDrawer, threat,

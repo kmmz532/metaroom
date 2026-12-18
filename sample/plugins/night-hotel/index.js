@@ -28,6 +28,7 @@ import { closetPeekPose, closetCameraMode, outsideClosetCamera } from '../../roo
 import { lowPassOverlap, chaseVisualRoute, chaseIntroProgress, chaseSource } from '../../rooms/night-hotel/chase-layout.js';
 import { assistProgress, chaseCrouchHint, clearApproach, resolvedApproach, directAssist, shortApproach } from './interaction-assist.js';
 import { stopEmote } from '../../../src/avatar/pose.js';
+import { guidanceFor, isProminent } from './guidance.js';
 import { keyLabel } from '../../../src/input/key-bindings.js';
 import { createHotelAnimation, ease, reachParams } from './animation.js';
 import { createCompanionGame } from './companion-game.js';
@@ -1751,7 +1752,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const searchId = `${s.seed}:${s.attempt}:${s.room}`;
         if (searchId !== searchRoom) { searchRoom = searchId; searchClock = 0; }
         if (!s.key && room.plan.keyPlace && number === s.room && !context.app.modal.isOpen() && !localHidden && !bedCovered && s.phase==='safe') searchClock += dt;
-        let text = t(`hotel.${message}`);
+        const guidance = guidanceFor(message, { number, front: s.room, hidden: localHidden || bedCovered, keyPlace: room.plan.keyPlace, hasKey: Boolean(s.key), hard: difficultyOf(s) === 'hard' });
+        let text = t(`hotel.${guidance ?? message}`);
         const chaseLocal=message==='chaseRun'&&room.lowPass?worldToLocal(room.layout,actor.position):null;
         const needsCrouch=Boolean(chaseLocal&&chaseLocal.z<=room.lowPass.z+room.lowPass.depth/2+3.5&&chaseLocal.z>room.lowPass.z-room.lowPass.depth/2-.3);
         const hard = difficultyOf(s) === 'hard';
@@ -1759,7 +1761,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(needsCrouch)text=chaseCrouchHint(t,{touch:document.body.classList.contains('touch-ui'),key:keyLabel(player.bindings.sneak||'KeyC')});
         else if((message==='chaseRun'||message==='next')&&room.decoy)text=t(message==='next'&&(junctionBacktrack(s)||difficultyOf(s)==='hard')?'hotel.checkDoorNumber':'hotel.chooseDoor',{number:doorNumber(number)});
         if(message==='finaleObjective')text+=' '+finaleCount(s)+' / '+FINALE_CIRCUITS;
-        if(rooms[s.room-1]?.plan.threat==='hush'&&['presence','warning','passing'].includes(message))text=t(message==='presence'?'hotel.hushPresence':message==='warning'?'hotel.hushWarning':'hotel.hushPassing');
+        if(rooms[s.room-1]?.plan.threat==='hush'&&!guidance&&['presence','warning','passing'].includes(message))text=t(message==='presence'?'hotel.hushPresence':message==='warning'?'hotel.hushWarning':'hotel.hushPassing');
         const hintDelay=searchHintDelay(s);
         if (!hard && message === 'findKey' && searchClock >= hintDelay) {
           if (room.plan.layout === 'corridor') {
@@ -1769,7 +1771,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             text = searchClock >= hintDelay*2 ? t(findingSideKey ? 'hotel.hint.sideKeyExact' : 'hotel.hint.sideExact', { side: t(slot % 2 ? 'hotel.hint.left' : 'hotel.hint.right'), row: Math.floor(slot / 2) + 1, letter:String.fromCharCode(65+slot) }) : t(findingSideKey ? 'hotel.hint.sideKey' : 'hotel.hint.side');
           } else text = t(`hotel.hint.${room.keyHintPlace || room.plan.keyPlace}`);
         }
-        const urgent=needsCrouch||((message==='chaseRun'||message==='next')&&Boolean(room.decoy))||
+        const urgent=needsCrouch||isProminent(guidance)||((message==='chaseRun'||message==='next')&&Boolean(room.decoy))||
           ['chaseIntro','chaseRun','warning','passing','rebound','presence','failed','hidden','finaleObjective','leverObjective'].includes(message)||
           message==='findKey'&&searchClock>=hintDelay;
         if (hard && ['presence','warning','passing','rebound','chaseIntro','chaseRun','findKey','next','backtrack','opening'].includes(message)) text = '';

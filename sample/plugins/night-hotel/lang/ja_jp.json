@@ -23,7 +23,7 @@
   "hotel.warning": "照明が揺れている。隠れ場所を探せ！",
   "hotel.passing": "何かが通過している…",
   "hotel.hidden": "息を潜めている…",
-  "hotel.findKey": "部屋を探索して、扉の鍵を探そう。",
+  "hotel.findKey": "扉は施錠されている。家具の上や引き出しから鍵を探そう。",
   "hotel.next": "番号の付いた扉を開けて先へ進もう。",
   "hotel.search": "探る",
   "hotel.drawer": "引き出し",
@@ -183,5 +183,13 @@
   "hotel.difficulty.sprint.hard": "スタミナを消費",
   "hotel.terminal.slotsLead": "到達した中間地点から再開できる。到達すると自動で保存される。",
   "hotel.terminal.historyLead": "記録を選ぶと詳細を表示する。",
-  "hotel.terminal.historyEmpty": "まだプレイ記録はない。脱出するか捕まると、結果がここに残る。"
+  "hotel.terminal.historyEmpty": "まだプレイ記録はない。脱出するか捕まると、結果がここに残る。",
+  "hotel.guide.goal": "目的は050号室からの脱出。番号の付いた扉を開けて進もう。",
+  "hotel.guide.learnHiding": "次の部屋から怪異が現れる。クローゼットの入り方を確かめておこう。",
+  "hotel.guide.firstPresence": "何かが近づいている。今のうちにクローゼットに隠れよう。",
+  "hotel.guide.firstWarning": "怪異が来る！ クローゼットに隠れろ！",
+  "hotel.guide.stayHidden": "通り過ぎるまで、このまま隠れていよう。",
+  "hotel.guide.leaveHiding": "今は安全だ。外に出て先へ進もう。",
+  "hotel.guide.findKeySide": "扉は施錠されている。廊下に並ぶ客室で鍵を探そう。",
+  "hotel.guide.useKey": "鍵が見つかった。番号の付いた扉を開けよう。"
 }
