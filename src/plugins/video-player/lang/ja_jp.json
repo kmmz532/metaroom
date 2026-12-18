@@ -9,5 +9,6 @@
   "video-player.idle": "停止中",
   "video-player.reload": "再読み込み",
   "video-player.controls": "プレーヤーを操作",
-  "video-player.browser": "ブラウザで開く"
+  "video-player.browser": "ブラウザで開く",
+  "video-player.external": "別タブで開く"
 }
