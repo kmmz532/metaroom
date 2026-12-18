@@ -16,6 +16,18 @@ export function reachParams(handle, mode='reach', prop='') {
   return { position: point.toArray(), mode, prop, ...(mode==='unlock'&&prop?{normal:lockFrame(handle).normal.toArray()}: {}) };
 }
 
+export const EXHAUSTION_ACTION = 'hotel-exhaustion';
+export function exhaustionAction() {
+  return {
+    duration: 3, blendTime: .22,
+    body(time) {
+      const weight = ease(time/.25)*(1-ease((time-2.55)/.45));
+      const breath = reducedMotion.matches ? 0 : Math.sin(time*Math.PI*3.4);
+      return { lean: weight*(24+3*breath), crouch: weight*(.14+.025*breath) };
+    }
+  };
+}
+
 export function createHotelAnimation(context) {
   const { player } = context;
   let previous = null;
@@ -89,24 +101,8 @@ export function createHotelAnimation(context) {
     setCustomExpression(weights);
   }
   function exhaustion() {
-    const action = {
-      duration: 3,
-      blendTime: .22,
-      body(time) {
-        const weight = ease(time/.25)*(1-ease((time-2.55)/.45));
-        const breath = Math.sin(time*Math.PI*3.4);
-        return { lean: weight*(24+3*breath), crouch: weight*(.14+.025*breath) };
-      }
-    };
-    player.playEmote('hotel-exhaustion', action, {});
+    player.playEmote(EXHAUSTION_ACTION, exhaustionAction(), {});
   }
-  context.register('avatar-action', 'hotel-exhaustion', () => ({
-    duration: 3, blendTime: .22,
-    body(time) {
-      const weight = ease(time/.25)*(1-ease((time-2.55)/.45));
-      const breath = Math.sin(time*Math.PI*3.4);
-      return { lean: weight*(24+3*breath), crouch: weight*(.14+.025*breath) };
-    }
-  }));
+  context.register('avatar-action', EXHAUSTION_ACTION, exhaustionAction);
   return { play, fear, updateFear, exhaustion };
 }
