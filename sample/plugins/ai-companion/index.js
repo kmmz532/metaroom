@@ -389,6 +389,11 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         }
         if((freeClock-=dt)>0||!tricks.roaming())return;
         freeClock=8+Math.random()*7;
+        // 会話モデルがあれば、話すか何をするかをモデル自身に決めさせる
+        if(talk&&brain.status()==='ready'&&!thinking&&!queued){
+          queued={text:t('aiCompanion.prompt.free'),sender:null,version:requestVersion,self:true};
+          void drainAgent();return;
+        }
         const roll=Math.random();
         if(roll<.3){
           const at=body.record.position,chair=chairCandidates().find(s=>Math.hypot(s.x-at.x,s.wz-at.z)<ROAM_RADIUS);
@@ -436,10 +441,10 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         thinking=true;
         try{
           while(queued){
-            const {text,sender,version}=queued;queued=null;
+            const {text,sender,version,self}=queued;queued=null;
             if(!present()||!talk||brain.status()!=='ready')continue;
             const playing=currentGame(),here=player.areas.currentId();
-            const facts=(playing?.situation()??[['aiCompanion.prompt.lobby']]).map(([key,values])=>t(key,values));
+            const facts=(playing?.situation()??[['aiCompanion.prompt.lobby'],['aiCompanion.prompt.area',{area:here??'-'}]]).map(([key,values])=>t(key,values));
             const offered=availableTools(actions);
             const raw=await brain.reply([
               {role:'system',content:`${t('aiCompanion.prompt.system')}\nYour name: ${JSON.stringify(displayName())}\n${t('aiCompanion.prompt.now')}${facts.join('')}\n${toolPrompt(offered)}`},
@@ -450,15 +455,16 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             const call=parseAgentOutput(raw);
             if(call?.tool||call?.steps){
               const accepted=plan.start(call.steps??[call],offered,{sender,valid:()=>version===requestVersion&&present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!playing||!playing.progress?.(ID)?.danger)&&(!sender||people().some(p=>p.id===sender))});
-              if(!accepted)say(t('aiCompanion.say.cannotAct'));
-              history.push({role:'user',content:text},{role:'assistant',content:accepted?JSON.stringify(call):JSON.stringify({reply:t('aiCompanion.say.cannotAct')})});
+              if(!accepted&&!self)say(t('aiCompanion.say.cannotAct'));
+              if(!self)history.push({role:'user',content:text},{role:'assistant',content:accepted?JSON.stringify(call):JSON.stringify({reply:t('aiCompanion.say.cannotAct')})});
             }else if(call?.reply){
               // Keep explicit offline commands working if the model only talks.
-              if(!/してから|したら|その後|次に|\bthen\b|\bafter\b/i.test(text)&&fallback(text,sender))continue;
+              if(!self&&!/してから|したら|その後|次に|\bthen\b|\bafter\b/i.test(text)&&fallback(text,sender))continue;
               const reply=cleanReply(call.reply);
+              if(self){if(reply){say(reply,moodOfReply(reply));history.push({role:'assistant',content:JSON.stringify({reply})});}continue;}
               say(reply||t('aiCompanion.say.unclear'),moodOfReply(reply)??moodOfReply(text));
               history.push({role:'user',content:text},{role:'assistant',content:JSON.stringify({reply})});
-            }else if(!fallback(text,sender)){
+            }else if(!self&&!fallback(text,sender)){
               console.warn('AI companion: unrecognized model output',raw);
               say(t('aiCompanion.say.unclear'));
             }
