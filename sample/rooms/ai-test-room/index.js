@@ -154,7 +154,13 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
       target: { x: x + waveX, z: z + 4.6 }, reach: 1.2,
       name: 'Standing wave (harmonic ' + harmonic + ')', verb: 'Change harmonic',
-      run: () => { harmonic = harmonic % 3 + 1; waveTime = 0; updateWave(); }
+      run: () => {
+        harmonic = harmonic % 3 + 1;
+        mode = harmonic - 1;
+        waveTime = 0;
+        updateWave();
+        applyResonance();
+      }
     } : null
   });
   hooks.on('frame', dt => {
@@ -174,18 +180,29 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   }
   const modes = [0x75d9e8, 0xf5bd68, 0xc4a5ff];
   let mode = 0;
+  // The sculpture and standing wave share a resonance setting: the harmonic
+  // determines the orbit speed and the sculpture's colour identifies the mode.
+  const applyResonance = () => {
+    const color = modes[mode];
+    ringMaterial.color.setHex(color);
+    display.color.setHex(color);
+    sculpture.material.color.setHex(color);
+    wave.material.color.setHex(color);
+  };
   const target = { x, z: z + 1.15 };
   host.registries.register('interactable', 'ai-test-resonance', {
     action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
       target, reach: 1.5, name: 'Resonance sculpture', verb: 'Tune resonance',
       run: () => {
         mode = (mode + 1) % modes.length;
-        ringMaterial.color.setHex(modes[mode]);
-        display.color.setHex(modes[mode]);
-        sculpture.material.color.setHex(modes[mode]);
+        harmonic = mode + 1;
+        waveTime = 0;
+        updateWave();
+        applyResonance();
       }
     } : null
   });
+  applyResonance();
   hooks.on('frame', dt => {
     if (!group.visible) return;
     orbit.rotation.y += dt * (0.25 + mode * 0.35);
