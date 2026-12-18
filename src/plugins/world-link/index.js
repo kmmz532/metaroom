@@ -120,14 +120,14 @@ export default function worldLink({
       // auto の出入口は、届く距離に入ったら使う（出るまで同じ出入口は使わない）
       let inside = new Set();
       hooks.on('player:before-update', () => {
-        const now = new Set(links.filter((link) => link.auto && inReach(link)).map((link) => link.id));
+        const now = new Set(links.filter((link) => call(link.auto) && inReach(link)).map((link) => link.id));
         for (const id of now) if (!inside.has(id)) use(id);
         inside = now;
       });
       context.register('interactable', 'world-link', {
         stage: 'first',
         action: () => {
-          const near = links.find((link) => !link.auto && inReach(link));
+          const near = links.find((link) => !call(link.auto) && inReach(link));
           if (!near) return null;
           return {
             target: near.anchor,
