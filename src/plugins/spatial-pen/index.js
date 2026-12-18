@@ -66,6 +66,10 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 8), new THREE.MeshBasicMaterial({ color: colors[color] }));
       group.add(pen);
       let equipped = false;
+      let holdBlend = 0;
+      context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend) }));
+      context.hooks.filter('multiplayer:action', action => ({ ...action, penHold: Math.max(action.penHold ?? 0, holdBlend) }));
+      context.hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, THREE.MathUtils.clamp(Number(action.penHold) || 0, 0, 1)) }));
       let possessionClock = 0;
       const remotePosition = new THREE.Vector3();
       const remoteRotation = new THREE.Quaternion();
@@ -245,6 +249,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         if (changed) { strokes = next.slice(-32); rebuild(); }
       }
       context.hooks.on('frame', (dt, camera) => {
+        holdBlend = THREE.MathUtils.lerp(holdBlend, active() && equipped ? 1 : 0, 1 - Math.exp(-12 * dt));
         if (!active()) {
           if (drawing) void finish();
           if (equipped) {
@@ -275,7 +280,11 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         tip.multiplyScalar(0.8).add(actor.position);
         tip.y += 1.35;
         const hand = context.player.poseContext()?.rig?.rightHand;
-        if (hand?.isObject3D) hand.getWorldPosition(tip);
+        if (hand?.isObject3D) {
+          hand.getWorldPosition(tip);
+          group.worldToLocal(tip);
+          tip.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(pen.quaternion), .055);
+        }
         pen.position.copy(tip);
         tip.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(pen.quaternion), 0.12);
         pen.material.color.setHex(erasing ? 0xaaaaaa : colors[color]);
