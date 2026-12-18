@@ -82,7 +82,7 @@ const HALF = 4;
 const CEILING = 2.8;
 const { colliders, seats } = createLobby(roomGroup, HALF, CEILING);
 
-// ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 28 m × 奥行き 28 m） ----
+// ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 48 m × 奥行き 48 m） ----
 const garden = createGarden(gardenGroup);
 
 // ---- エリア（歩ける空間。createPlayer が今いるエリアの範囲にプレイヤーとカメラを収める） ----
