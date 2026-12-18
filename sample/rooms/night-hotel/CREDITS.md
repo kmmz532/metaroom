@@ -8,6 +8,10 @@ The following CC0 recordings were adapted in [clubroom-walkthrough](https://gith
 - switch: [Mouse Click — HunteR4708](https://freesound.org/people/HunteR4708/sounds/256455/)
 - success: [Short Success Sound Glockenspiel Treasure Video Game — FunWithSound](https://freesound.org/people/FunWithSound/sounds/456965/)
 
+This Freesound recording, published under CC0 1.0, was trimmed to three seconds and leveled:
+
+- exhausted-breath: [Female Breathing Heavily (2) — OwlStorm](https://freesound.org/people/OwlStorm/sounds/151215/)
+
 The following CC0 1.0 sounds from OpenGameArt were trimmed, pitched, filtered, layered or made loopable:
 
 - loop-ambient: [Lost in a Bad Place — congusbongus](https://opengameart.org/content/lost-in-a-bad-place-horror-ambience-loop)
@@ -24,7 +28,6 @@ The following CC0 1.0 sounds from OpenGameArt were trimmed, pitched, filtered, l
 - unlock / key / pickup / chest-open / shelf-rattle: [Fantasy accessory SFX library — vehicle](https://opengameart.org/content/fantasy-accessory-sfx-library)
 - glow-stick / desk-rattle / shelf-rattle / distant-knock: [100 CC0 metal and wood SFX — rubberduck](https://opengameart.org/content/100-cc0-metal-and-wood-sfx)
 - desk-rattle: [75 CC0 breaking / falling / hit SFX — rubberduck](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)
-- exhausted-breath: [Breathing Tired — mikeask](https://opengameart.org/content/breathing-tired)
 - lighter: [Zippo click sound — qubodup](https://opengameart.org/content/zippo-click-sound)
 
 Existing core footstep assets are unchanged.
