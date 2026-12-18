@@ -115,3 +115,16 @@ test('a requested jump uses the same jump as the player and lands once per count
   assert.equal(hops, 2);
   assert.equal(body.record.position.y, 0);
 });
+
+test('a companion standing against a corner follows its path around it', () => {
+  const box = { minX: 0, maxX: 3, minZ: -0.1, maxZ: 0.1 };
+  const world = { boxes: () => [box], bounds: { minX: -5, maxX: 5, minZ: -5, maxZ: 5 } };
+  for (const x of [-0.15, -0.08, 0, 0.05]) for (const gap of [0.08, 0.15, 0.2]) {
+    const body = createBody({ id: 'ai', scene: new THREE.Scene(), player: { group: new THREE.Group() }, renderer: null, models: [], onStep() {} });
+    body.update(0, { place: true }, world);
+    body.record.position.set(x, 0, box.minZ - gap);
+    const goal = { x: 0.4, z: 2 };
+    for (let i = 0; i < 200; i++) body.update(1 / 20, { goal, reach: 0.3 }, world);
+    assert.ok(Math.hypot(body.record.position.x - goal.x, body.record.position.z - goal.z) <= 0.31, `${x}, ${gap}: ${body.record.position.toArray()}`);
+  }
+});

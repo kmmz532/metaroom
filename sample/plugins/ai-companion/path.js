@@ -1,5 +1,8 @@
 // 当たり判定の箱（{ minX, maxX, minZ, maxZ }）を避ける経路を、格子の上の A* で求める
 import { overlapsBoxXZ as inside, withinBoundsXZ } from 'metaroom/player/collision.js';
+const CLEARANCE = 0.22; // 箱から離れる距離（m）
+const START_SHARE = 0.3; // 出発点の近くで、離れる距離を狭める割合
+export const START_CLEARANCE = CLEARANCE * START_SHARE;
 export function isFree(p, boxes, radius) {
   for (let i = 0; i < boxes.length; i++) if (inside(p, boxes[i], radius)) return false;
   return true;
@@ -73,7 +76,7 @@ function createHeap() {
 const NEIGHBOURS = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => [x, z, Math.hypot(x, z)])).filter(([x, z]) => x || z);
 
 // done(p) が真になる最も近い位置までの経由点を返す。届かなければ null
-export function findPath(from, goal, { boxes, bounds, done, radius = 0.22, cell = 0.2, limit = 24000 }) {
+export function findPath(from, goal, { boxes, bounds, done, radius = CLEARANCE, cell = 0.2, limit = 24000 }) {
   // 出発点を (0, 0) とする格子。隣を調べても外へ出ないよう、bounds より1マス広く取る
   const x0 = Math.min(0, Math.floor((bounds.minX - from.x) / cell)) - 1;
   const z0 = Math.min(0, Math.floor((bounds.minZ - from.z) / cell)) - 1;
@@ -104,7 +107,7 @@ export function findPath(from, goal, { boxes, bounds, done, radius = 0.22, cell 
   for (let x = Math.max(x0, -near); x <= Math.min(x1, near); x++)
     for (let z = Math.max(z0, -near); z <= Math.min(z1, near); z++)
       if (Math.hypot(x, z) * cell < 0.45)
-        free[key(x, z)] = isFree({ x: from.x + x * cell, z: from.z + z * cell }, boxes, radius * 0.3) ? 0 : 2;
+        free[key(x, z)] = isFree({ x: from.x + x * cell, z: from.z + z * cell }, boxes, radius * START_SHARE) ? 0 : 2;
   const passable = (x, z) => {
     const id = key(x, z);
     if (!free[id]) {
@@ -166,7 +169,7 @@ function smooth(path, boxes, radius) {
 }
 
 // center の近くで、center からまっすぐ歩いて行ける空いた位置を返す。yaw の左右から探す
-export function freeSpotNear(center, yaw, { boxes, bounds, radius = 0.22 }) {
+export function freeSpotNear(center, yaw, { boxes, bounds, radius = CLEARANCE }) {
   for (const distance of [1.1, 0.8, 1.5, 0.5]) {
     for (const turn of [1.9, -1.9, 1.3, -1.3, 0.7, -0.7, 0, 2.5, -2.5, Math.PI]) {
       const p = { x: center.x + Math.sin(yaw + turn) * distance, z: center.z + Math.cos(yaw + turn) * distance };
@@ -178,7 +181,7 @@ export function freeSpotNear(center, yaw, { boxes, bounds, radius = 0.22 }) {
 }
 
 // プレイヤーの左右どちらかの空いた位置。真後ろは3人称のカメラの前をふさぐため選ばない。なければ null
-export function spotBeside(center, yaw, from, { boxes, bounds, preferredSide, radius = 0.22 }) {
+export function spotBeside(center, yaw, from, { boxes, bounds, preferredSide, radius = CLEARANCE }) {
   return (
     [1.9, -1.9]
       .map((turn) => ({ x: center.x + Math.sin(yaw + turn) * 1.2, z: center.z + Math.cos(yaw + turn) * 1.2, side: Math.sign(turn) }))

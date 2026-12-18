@@ -11,7 +11,7 @@ import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createDefaultAvatars } from 'metaroom/avatar/default-avatars.js';
 import { createOverheadAnchor } from 'metaroom/avatar/overhead-anchor.js';
 import { headLookToward, rigHipY } from 'metaroom/avatar/pose.js';
-import { clearLine, findPath, freeSpotNear, isFree, spotBeside } from './path.js';
+import { clearLine, findPath, freeSpotNear, isFree, spotBeside, START_CLEARANCE } from './path.js';
 import { avatarPartPosition } from 'metaroom/player/view-camera.js';
 import { withinBoundsXZ } from 'metaroom/player/collision.js';
 import { seatFront } from 'metaroom/player/sitting.js';
@@ -25,7 +25,8 @@ const RUN = SPEEDS[4];
 const REPLAN_SECONDS = 0.5;
 const STUCK_SECONDS = 4;
 const GLIDE = 1.6; // 決められた位置（隠れる場所など）へ移る速さ（m/s）
-const RADIUS = 0.2; // 経路を探すときの余裕（0.22 m）より小さくし、経路の上では押し戻されないようにする
+// 経路が箱から離れる最小の距離（出発点の近く）より小さくする。大きいと、経路の通る角で押し戻され続けて動けなくなる
+const RADIUS = START_CLEARANCE * 0.9;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const turn = (from, to) => wrapAngle(to - from);
 
