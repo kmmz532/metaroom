@@ -23,7 +23,8 @@ test('Garden map has reachable main facilities', () => {
   try {
     const group = new THREE.Group();
     const { colliders } = createGarden(group, { loadTextures: false });
-    assert.ok(colliders.length > 30);
+    const issues = [];
+    if (colliders.length <= 30) issues.push('Too few colliders: ' + colliders.length);
     const bounds = { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.north, maxZ: GARDEN.z + GARDEN.half };
     const destinations = [
       { id: 'plaza', x: 0, z: 0 },
@@ -32,9 +33,16 @@ test('Garden map has reachable main facilities', () => {
       { id: 'stage', x: 8.5, z: 16 },
       { id: 'mirror', x: 16, z: 0 }
     ].map(p => ({ ...p, x: p.x + GARDEN.x, z: p.z + GARDEN.z }));
-    assert.deepEqual(unreachableDestinations(colliders, bounds, { x: GARDEN.x, z: GARDEN.z + GARDEN.half - 1 }, destinations), []);
-    const conflicts = walkwayConflicts(colliders, GARDEN);
-    assert.deepEqual(conflicts.filter(hit => hit.path === 'central'), []);
+    for (const id of unreachableDestinations(colliders, bounds, { x: GARDEN.x, z: GARDEN.z + GARDEN.half - 1 }, destinations)) {
+      issues.push('Unreachable destination: ' + id);
+    }
+    for (const { path, box } of walkwayConflicts(colliders, GARDEN)) {
+      issues.push('Blocked walkway: ' + path + ' local bounds ' + JSON.stringify({
+        minX: box.minX - GARDEN.x, maxX: box.maxX - GARDEN.x,
+        minZ: box.minZ - GARDEN.z, maxZ: box.maxZ - GARDEN.z
+      }));
+    }
+    assert.equal(issues.length, 0, issues.join('\n'));
   } finally {
     if (previous === undefined) delete globalThis.document;
     else globalThis.document = previous;
