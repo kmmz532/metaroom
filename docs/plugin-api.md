@@ -351,11 +351,13 @@ context.hooks.filter('object:material', (material, { def }) =>
 
 ## audio プラグイン
 
-`audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。効果音の名前は素材の名前とし、音声の素材は最初にまとめて読み込む。`effects`（`{ 名前: { gain, url } }`）で既定の音量や、素材にない音の URL を指定できる。`footsteps` を省略すると素材 `audio/footstep-*` を使用する。戻り値の API は `playSfx(name, { gain, delay, at, share, spatial })`・`playLoop(name, { gain, pan, fade })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`playLoop` は環境音や音楽を繰り返し再生し、`{ set({ gain, pan }), stop(fade) }` を返す（`fade` は秒。参加者には送らない）。`settings: false` を指定しない限り、設定画面に「サウンド」（音量）を加える。音量を変えたときは `testSound`（既定 `audio/click`）を鳴らす。`playSfx` に `at`（`{ x, y, z }`）を渡すと、マルチプレイの参加者の画面でもその位置の音として鳴らす。`share: false` を指定すると送らない。`spatial`（`{ gain, pan }`）は自分の画面で鳴らす音量と左右とする。
+`audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。効果音の名前は素材の名前とし、音声の素材は最初にまとめて読み込む。`effects`（`{ 名前: { gain, url } }`）で既定の音量や、素材にない音の URL を指定できる。`footsteps` を省略すると素材 `audio/footstep-*` を使用する。戻り値の API は `playSfx(name, { gain, delay, at, share, spatial })`・`caption(name, { gain, pan })`・`playLoop(name, { gain, pan, fade })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`playLoop` は環境音や音楽を繰り返し再生し、`{ set({ gain, pan }), stop(fade) }` を返す（`fade` は秒。参加者には送らない）。`settings: false` を指定しない限り、設定画面に「サウンド」（音量）を加える。音量を変えたときは `testSound`（既定 `audio/click`）を鳴らす。`playSfx` に `at`（`{ x, y, z }`）を渡すと、マルチプレイの参加者の画面でもその位置の音として鳴らす。`share: false` を指定すると送らない。`spatial`（`{ gain, pan }`）は自分の画面で鳴らす音量と左右とする。
+
+字幕は設定画面の「サウンド」で表示する（既定はオフ）。`playSfx`・`playLoop`・参加者の効果音と足音で、言語ファイルに `subtitle.<音の名前>` の文がある音だけを表示する。足音は `subtitle.footstep` とする。`playFootstep` など、`playSfx` を通さずに鳴らす音には `caption(name, { gain, pan })` を呼ぶ。
 
 ## multiplayer プラグイン
 
-`multiplayer` は、ルームの作成と参加、参加者の表示、アバターの共有、共有状態とロックを扱う。`createPlayer` の後に登録する。アバター・送信する姿勢と動作・座席・エリア・毎フレームの更新は `context.player` と、チャットの表示は `chat` プラグイン（登録済みの場合）と接続する。表示していないエリアにいる参加者は隠す。オプションは `createMultiplayer`（`src/plugins/multiplayer/multiplayer.js` の先頭に一覧がある）と同じとし、指定した項目は既定の動作を置き換える。
+`multiplayer` は、ルームの作成と参加、参加者の表示、アバターの共有、共有状態とロックを扱う。`createPlayer` の後に登録する。アバター・送信する姿勢と動作・座席・エリア・毎フレームの更新は `context.player` と、チャットの表示は `chat` プラグイン（登録済みの場合）と接続する。表示していないエリアにいる参加者は隠す。パネルの参加者の一覧では、参加者ごとに非表示（アバター・名前・吹き出し・足音）とミュート（チャット・効果音・足音）を切り替えられる。部屋にいる間だけ保持する。参加者に近づくと、登録先 `interactable` の操作でパネルのその参加者の行を開く。オプションは `createMultiplayer`（`src/plugins/multiplayer/multiplayer.js` の先頭に一覧がある）と同じとし、指定した項目は既定の動作を置き換える。
 
 ```js
 host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.toolbar') }));
@@ -394,8 +396,6 @@ room.add(glass);
 ```
 
 画質は `off`・`low`・`standard`・`high` とし、設定画面の「画質」で変更する。既定はタッチ端末では `low`、ほかは `standard` とする。設定画面の「画質」には、フック `settings:quality`（書き換え、項目の配列）で項目を追加できる。
-
-描画距離は `near`（15 m）・`standard`（30 m）・`far`（60 m）・`max`（120 m）とし、設定画面の「画質」で変更する。既定は `standard` とする。
 
 ## daylight プラグイン
 
@@ -459,6 +459,29 @@ room.add(glass);
 - `vr` の間は、フック `camera:update` でカメラの制御を止める。描画ループは `renderer.setAnimationLoop` で回す（createMetaroom の `start` が行う）。
 - `vr` は、VR に対応した環境でだけ、設定画面に VR を開始・終了する節を加える。`settings: false` で加えない。
 - `input:sprint`（書き換え）: 走るキーのほかに走るか。既定は `false`
+
+## 設定画面
+
+設定画面は次の節で構成する。プラグインは同じ並び順（`order`）の考え方で節を追加する。
+
+| 節 | `order` | 主な項目 |
+| --- | --- | --- |
+| 映像 | 10 | 画質・描画距離・最大フレームレート・明るさ（フック `settings:quality` で追加） |
+| シェーダー | 15 | 表示方式 |
+| 表示 | 20 | 視野角・腕・タッチ操作・上部バー・UIの大きさ・動きを減らす・設定を初期値に戻す |
+| アバター | 21 | まばたき・顔の向き連動・眉・カメラでの表情追跡 |
+| チャット | 25 | 表示名・吹き出し |
+| サウンド | 30 | 音量・字幕 |
+| 操作 | 35 | 感度・上下反転・しゃがみと走りのキー（押している間・押すたびに切り替え） |
+| キー設定 | 40 | キーの割り当て |
+
+描画距離は `near`（15 m）・`standard`（30 m）・`far`（60 m）・`max`（120 m）とし、既定は `standard` とする。最大フレームレートは `auto`（従来の間引き）・`30`・`60`・`unlimited` とする。UIの大きさは CSS の `zoom` で、`#canvas-container` と吹き出しを除く `body` の子要素に掛ける。拡大する要素の中で画面の大きさを基準にする長さ（`vw`・`vh`・`dvh`）は `var(--ui-scale)` で割る。
+
+動きを減らす設定は `metaroom/reduced-motion.js` の `reducedMotion.matches` で読む。`auto` は OS の設定に従う。CSS では `html[data-motion="reduce"]` を使用し、`@media (prefers-reduced-motion)` は使用しない。
+
+「設定を初期値に戻す」は、`loadPref` で読み込んだ設定を消してページを読み込み直す（`resetPrefs(keep)`）。アバター・表示名・キーの割り当てなど、名前に `avatar`・`name`・`bindings` などを含む設定は残す。
+
+近くの操作が複数あるときは、距離に加えてカメラの向きを考慮し、真後ろの操作は 1.5 m 遠いものとして比べる（`createActionFinder` の `facing`）。
 
 ## createMetaroom
 
