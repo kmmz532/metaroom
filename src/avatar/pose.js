@@ -85,6 +85,33 @@ export function legAngles(u, runAmt, sprintAmt) {
   );
   return { hip: hip * DEG, knee: knee * DEG };
 }
+// 右脚でボールを蹴る動き（phase は0〜1）。脚を後ろへ引き、KICK_CONTACT で足がボールに当たり、前へ振り抜いて戻す
+export const KICK_CONTACT = 0.42;
+const KICK_KEYS = {
+  hip: [
+    [0, 0],
+    [0.28, -28],
+    [KICK_CONTACT, 24],
+    [0.6, 62],
+    [1, 0]
+  ],
+  knee: [
+    [0, 0],
+    [0.28, 75],
+    [KICK_CONTACT, 18],
+    [0.6, 8],
+    [1, 0]
+  ]
+};
+// weight は、歩行などの姿勢からこの動きへ置き換える割合
+export function kickPose(phase) {
+  const p = THREE.MathUtils.clamp(Number(phase) || 0, 0, 1);
+  return {
+    hip: sampleGait(KICK_KEYS.hip, p, 0) * DEG,
+    knee: sampleGait(KICK_KEYS.knee, p, 0) * DEG,
+    weight: THREE.MathUtils.smoothstep(p, 0, 0.15) * (1 - THREE.MathUtils.smoothstep(p, 0.75, 1))
+  };
+}
 // 座った姿勢。椅子は太ももを水平にし、床はお尻を着けて脚を前へ伸ばし、膝を軽く立てる
 export const SIT_POSE = {
   chair: { hip: 88 * DEG, knee: 90 * DEG, upperArm: 22 * DEG, lowerArm: 45 * DEG },
@@ -440,6 +467,10 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   body.crouch *= 1 - sitAmt;
   body.crouch = Math.max(body.crouch, Math.max(0.45 * crouch, 0.9 * deep) * (1 - sitAmt));
   body.lean += (18 + 12 * deep) * DEG * crouch * (1 - sitAmt);
+  // 蹴るときは上体を少し後ろへ反らす
+  const kick = kickPose(context.ballKick);
+  const kickAmt = emote?.id ? 0 : kick.weight * (1 - sitAmt) * (1 - THREE.MathUtils.smoothstep(prone, 0, 1));
+  body.lean -= 8 * DEG * kickAmt;
   const crouchHip = 70 * DEG * body.crouch;
   const crouchKnee = 120 * DEG * body.crouch;
   // ジャンプ中は膝を胸へ引き寄せる（腰は下げない）
@@ -449,19 +480,20 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   const crawlSwing = Math.sin(phase) * walkAmt;
   const proneMix = (normal, degrees) => THREE.MathUtils.lerp(normal, degrees * DEG, proneAmt);
   setJoint(rig.leftUpperLeg, proneMix(-(mix(l.hip, sit.hip) + crouchHip + tuckHip), 4 * crawlSwing));
-  setJoint(rig.rightUpperLeg, proneMix(-(mix(r.hip, sit.hip) + crouchHip + tuckHip * 0.8), -4 * crawlSwing));
+  setJoint(rig.rightUpperLeg, proneMix(-THREE.MathUtils.lerp(mix(r.hip, sit.hip) + crouchHip + tuckHip * 0.8, crouchHip + kick.hip, kickAmt), -4 * crawlSwing));
   setJoint(
     rig.leftLowerLeg,
     proneMix(mix(l.knee, sit.knee) + crouchKnee + tuckKnee, 12 + 13 * Math.max(0, crawlSwing))
   );
   setJoint(
     rig.rightLowerLeg,
-    proneMix(mix(r.knee, sit.knee) + crouchKnee + tuckKnee, 12 + 13 * Math.max(0, -crawlSwing))
+    proneMix(THREE.MathUtils.lerp(mix(r.knee, sit.knee) + crouchKnee + tuckKnee, crouchKnee + kick.knee, kickAmt), 12 + 13 * Math.max(0, -crawlSwing))
   );
   // 肘は歩行中も軽く曲げ、座ると手を膝に置く程度に曲げる
   const arms = {
-    leftUpper: mix(armL, sit.upperArm) + jumpArm,
-    rightUpper: mix(armR, sit.upperArm) + jumpArm,
+    // 蹴る脚と反対側の腕を前へ出して釣り合いを取る
+    leftUpper: mix(armL, sit.upperArm) + jumpArm + kick.hip * 0.6 * kickAmt,
+    rightUpper: mix(armR, sit.upperArm) + jumpArm - kick.hip * 0.4 * kickAmt,
     leftLower: mix(elbow + Math.max(0, armL) * 0.5, sit.lowerArm) + rest + (4 + shiver * 1.2) * DEG * tremor,
     rightLower: mix(elbow + Math.max(0, armR) * 0.5, sit.lowerArm) + rest + (4 - shiver * 1.2) * DEG * tremor
   };

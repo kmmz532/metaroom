@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clampHeldAim, heldDirection } from '../../avatar/held.js';
+import { KICK_CONTACT } from '../../avatar/pose.js';
 import { resolveSphere } from '../../player/collision.js';
 
 const worlds = new WeakMap();
@@ -54,19 +55,23 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
       let throwPhase = 0;
       const throwDuration = .62;
       const releasePhase = .56;
+      let kickTime = 0;
+      let kickPhase = 0;
+      const kickDuration = .6;
       let throwSpeed = 0;
       let throwLift = 0;
       const handWorld = new THREE.Vector3();
       const localHand = new THREE.Vector3();
       const aimDirection = new THREE.Vector3();
       const turned = new THREE.Euler(0, 0, 0, 'YXZ');
-      context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend), ballThrow: Math.max(pose.ballThrow ?? 0, throwPhase) }));
-      context.hooks.filter('multiplayer:action', action => ({ ...action, ballHold: Math.max(action.ballHold ?? 0, holdBlend), ballThrow: Math.max(action.ballThrow ?? 0, throwPhase) }));
-      context.hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, THREE.MathUtils.clamp(Number(action.ballHold) || 0, 0, 1)), ballThrow: THREE.MathUtils.clamp(Number(action.ballThrow) || 0, 0, 1) }));
+      context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend), ballThrow: Math.max(pose.ballThrow ?? 0, throwPhase), ballKick: Math.max(pose.ballKick ?? 0, kickPhase) }));
+      context.hooks.filter('multiplayer:action', action => ({ ...action, ballHold: Math.max(action.ballHold ?? 0, holdBlend), ballThrow: Math.max(action.ballThrow ?? 0, throwPhase), ballKick: Math.max(action.ballKick ?? 0, kickPhase) }));
+      context.hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, THREE.MathUtils.clamp(Number(action.ballHold) || 0, 0, 1)), ballThrow: THREE.MathUtils.clamp(Number(action.ballThrow) || 0, 0, 1), ballKick: THREE.MathUtils.clamp(Number(action.ballKick) || 0, 0, 1) }));
       context.hooks.filter('multiplayer:receive-action', (action, raw) => ({
         ...action,
         ballHold: Number.isFinite(raw.ballHold) ? THREE.MathUtils.clamp(raw.ballHold, 0, 1) : 0,
-        ballThrow: Number.isFinite(raw.ballThrow) ? THREE.MathUtils.clamp(raw.ballThrow, 0, 1) : 0
+        ballThrow: Number.isFinite(raw.ballThrow) ? THREE.MathUtils.clamp(raw.ballThrow, 0, 1) : 0,
+        ballKick: Number.isFinite(raw.ballKick) ? THREE.MathUtils.clamp(raw.ballKick, 0, 1) : 0
       }));
       let stored = true;
       const active = () => portal.area() === area;
@@ -127,6 +132,8 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
         hands.release(id);
         throwTime = 0;
         throwPhase = 0;
+        kickTime = 0;
+        kickPhase = 0;
         stored = true;
         velocity.set(0, 0, 0);
         toStorage();
@@ -161,6 +168,8 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
               } else {
                 stored = false;
                 held = true;
+                kickTime = 0;
+                kickPhase = 0;
                 velocity.set(0, 0, 0);
               }
             }
@@ -169,11 +178,11 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
       });
       context.register('interactable', id + '.controls', { action: () => [
         { label: '蹴る：' + label, visible: () => active() && !held && actor.position.distanceTo(mesh.position) < 1.8, run: async () => {
-          if (!(await acquire())) return;
+          if (kickPhase || !(await acquire()) || kickPhase || held) return;
           if (!active() || actor.position.distanceTo(mesh.position) >= 1.8) { await release(); return; }
-          stored = false;
-          velocity.copy(forward().multiplyScalar(8));
-          velocity.y = 1.8;
+          // The ball leaves when the foot reaches it.
+          kickPhase = .001;
+          kickTime = kickDuration * KICK_CONTACT;
         }},
         { label: 'パス：' + label, visible: () => active() && held, run: () => {
           startThrow(4, 1.5);
@@ -219,14 +228,17 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
       }
       context.hooks.on('frame', dt => {
         if (throwPhase) { throwPhase += dt / throwDuration; if (throwPhase >= 1) throwPhase = 0; }
+        if (kickPhase) { kickPhase += dt / kickDuration; if (kickPhase >= 1) kickPhase = 0; }
         soundClock = Math.max(0, soundClock - dt);
         const targetBlend = active() && held ? (throwTime > 0 ? .55 : 1) : 0;
         holdBlend = THREE.MathUtils.lerp(holdBlend, targetBlend, 1 - Math.exp(-12 * dt));
         if (!active()) {
+          kickTime = 0;
           if (held || owns) { reset(); if (!busy) { busy = true; void release().finally(() => { busy = false; }); } }
           return;
         }
         if (!allowed()) {
+          kickTime = 0;
           if (received) {
             const dx = remoteTarget.x - mesh.position.x;
             const dz = remoteTarget.z - mesh.position.z;
@@ -240,6 +252,14 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
         if (owns) {
           renewTime += dt;
           if (renewTime >= 0.8) { renewTime = 0; mp.locks.renew(key); }
+        }
+        if (kickTime > 0) {
+          kickTime = Math.max(0, kickTime - dt);
+          if (kickTime === 0) {
+            stored = false;
+            velocity.copy(forward().multiplyScalar(8));
+            velocity.y = 1.8;
+          }
         }
         if (stored) return;
         if (held) {
@@ -280,7 +300,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
           mesh.rotation.x += velocity.z * h / radius;
           mesh.rotation.z -= velocity.x * h / radius;
         }
-        if (owns && !busy && landed && velocity.length() < 0.05) {
+        if (owns && !busy && !kickTime && landed && velocity.length() < 0.05) {
           velocity.set(0,0,0);
           busy = true;
           void release().finally(() => { busy = false; });

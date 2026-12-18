@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import ball from '../src/plugins/ball/index.js';
+import { KICK_CONTACT, kickPose } from '../src/avatar/pose.js';
 import { overlapsBoxXZ, resolveBoxXZ, resolveSphere } from '../src/player/collision.js';
 
 const post = { minX: -0.2, maxX: 0.2, minZ: -0.2, maxZ: 0.2, round: true, height: 1 };
@@ -84,4 +85,26 @@ test('a thrown ball bounces off a wall, stays in bounds and comes to rest on the
     if (Math.abs(b.mesh.position.x) < 1) assert.ok(b.mesh.position.z < 2 - 0.23 + 1e-6);
   }
   assert.ok(Math.abs(b.mesh.position.y - 0.23) < 1e-6);
+});
+
+test('a kick swings the leg and the ball leaves when the foot reaches it', async t => {
+  const b = setup(t);
+  const phase = () => b.filters['player:pose-context']({}).ballKick;
+  await b.controls().find(item => item.verb.startsWith('蹴る')).run();
+  b.run(0.2);
+  assert.ok(phase() > 0 && phase() < KICK_CONTACT);
+  assert.deepEqual(b.mesh.position.toArray(), [0, 0.83, 1]);
+  b.run(0.1);
+  assert.ok(phase() > KICK_CONTACT);
+  assert.ok(b.mesh.position.z > 1);
+  b.run(0.5);
+  assert.equal(phase(), 0);
+});
+
+test('the kicking leg draws back, swings through and returns', () => {
+  assert.ok(kickPose(0.28).hip < 0 && kickPose(0.28).knee > 1);
+  assert.ok(kickPose(0.6).hip > 1);
+  assert.equal(kickPose(0).weight, 0);
+  assert.equal(kickPose(1).weight, 0);
+  assert.equal(kickPose(undefined).weight, 0);
 });
