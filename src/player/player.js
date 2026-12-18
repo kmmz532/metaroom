@@ -599,7 +599,7 @@ export function createPlayer(
     try {
       const bones = rig();
       if (bones) applyEmoteAim(bones, emote, group, false, shownHands);
-      avatar.vrm?.update(dt);
+      controller.updateNativeVrm(dt, group, avatar.vrm);
     } catch (error) {
       console.error('First person avatar update failed', error);
     }
