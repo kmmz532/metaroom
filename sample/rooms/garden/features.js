@@ -177,7 +177,24 @@ export function stage(kit, m) {
     for (const bz of [10.6, 15.4]) bench(kit, m, bx, bz, { length: 2.4, faceYaw: Math.PI / 2, seats: 3, spacing: 0.8 });
   }
   // Interactive surfaces stay out of static batches (they are named).
-  const screen = kit.mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ color: 0x101820 }), x, y, z);
+  // The idle face tells visitors what the screen is for; the screen plugin restores it after playback.
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 384;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#101820';
+  ctx.fillRect(0, 0, 1024, 384);
+  ctx.fillStyle = '#e8eef5';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 72px sans-serif';
+  ctx.fillText('動画スクリーン', 512, 150);
+  ctx.fillStyle = '#9fb3c8';
+  ctx.font = '40px sans-serif';
+  ctx.fillText('近づいて「動画再生」を選ぶと YouTube・MP4 を流せます', 512, 250, 960);
+  const idle = new THREE.CanvasTexture(canvas);
+  idle.colorSpace = THREE.SRGBColorSpace;
+  const screen = kit.mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: idle }), x, y, z);
   screen.rotation.y = -Math.PI / 2;
   screen.name = 'garden-stage-screen';
   return screen;

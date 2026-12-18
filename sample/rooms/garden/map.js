@@ -73,8 +73,9 @@ export function drawGardenMap(ctx, width, height, here) {
     ctx.lineWidth = 3;
     ctx.stroke();
     ctx.fillStyle = '#e0453a';
-    ctx.fillRect(x - 46, y - 46, 92, 28);
+    // The label sits left of the marker, away from the place labels on the paths.
+    ctx.fillRect(x - 112, y - 14, 92, 28);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('現在地', x, y - 32);
+    ctx.fillText('現在地', x - 66, y);
   }
 }
