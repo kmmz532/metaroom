@@ -382,7 +382,7 @@ export function validSnapshot(s) {
     s.history.length === s.room - 1 && Number.isInteger(s.broken) && s.broken >= 0 && s.broken < LOOT_BASE && Array.isArray(s.party) && s.party.length > 0 && s.party.length <= MAX_PLAYERS &&
     s.party.every((m) => Array.isArray(m) && m.length === 3 && validInventory(m[2]) && typeof m[0] === 'string' &&
       m[0].length > 0 && m[0].length <= 64 && (m[1] === false || m[1] === ELIMINATED || m[1] === 2 || (isClosetHidden(m[1]) && closetRoom(m[1]) >= firstRoom(s.room) && closetRoom(m[1]) <= s.room && closetIndex(m[1]) < planRoom(s.seed, closetRoom(m[1]), difficultyOf(s)).closets))) &&
-    validStats(s.stats) && s.stats[5] >= s.party.length &&
+    validStats(s.stats) && s.stats[5] >= s.party.length && s.stats[5] <= MAX_PLAYERS &&
     typeof s.d === 'string' && s.d.length===ROOM_COUNT*2 && /^[0-9a-f]+$/.test(s.d) &&
     Number.isSafeInteger(s.c)&&s.c>=0&&s.c<LOOT_BASE &&
     Number.isSafeInteger(s.p)&&s.p>=0&&s.p<LOOT_BASE &&
@@ -463,7 +463,9 @@ export function underDesk(bounds, at, height, seated, prone = 0, yaw = 0) {
 }
 
 export function validStats(s) {
-  return Array.isArray(s) && s.length===6 && s.every(Number.isSafeInteger) && s.every((n,i)=>n>=(i===5?1:0)&&n<=[604800000,ROOM_COUNT,5,ROOM_COUNT,ROOM_COUNT,4][i]);
+  // Statistics are counters, not room indices. Do not reject runs when the
+  // number of keys, encounters or available rooms changes.
+  return Array.isArray(s) && s.length===6 && s.every(Number.isSafeInteger) && s.every((n,i)=>n>=(i===5?1:0));
 }
 
 // Closets that members other than self just entered or left, as closet codes.

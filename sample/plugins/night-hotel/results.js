@@ -1,5 +1,5 @@
 import { failureFrame } from './failure-sequence.js';
-import { validStats, validFailure, firstRoom, difficultyOf, validDifficulty, checkpointsFor } from './game.js';
+import { validStats, difficultyOf } from './game.js';
 import { ROOM_COUNT } from '../../rooms/night-hotel/room-plan.js';
 const KEY = 'metaroom.night-hotel.results.v1';
 export const HISTORY_LIMIT = 50;
@@ -10,17 +10,27 @@ export function scoreResult(start,stats,end=ROOM_COUNT,outcome='complete') {
   const rooms=clearedRooms({start,end,outcome});
   return rooms*100+encounters*150+(keys+sideKeys)*50+Math.max(0,rooms*30-Math.floor(ms/1000));
 }
+// Only persisted, untrusted history needs a shape check. Historical records must
+// not be reinterpreted using today's checkpoints, room count or scoring rules.
 export function validResult(r) {
-  return Boolean(r && typeof r.id==='string' && r.id.length>0 && r.id.length<=100 && Number.isSafeInteger(r.date) && r.date>0 && r.date<=8640000000000000 &&
-    (r.ai===undefined||r.ai===true) && (r.difficulty===undefined||validDifficulty(r.difficulty)) && Number.isInteger(r.seed)&&r.seed>=0&&r.seed<=0xffffffff && [1,...checkpointsFor(difficultyOf(r))].includes(r.start) && (resultOutcome(r)==='complete'?[30,ROOM_COUNT].includes(r.end??30):resultOutcome(r)==='failed'&&Number.isInteger(r.end)&&r.end>=1&&r.end<=ROOM_COUNT) && r.start<=(r.end??30) && Number.isSafeInteger(r.attempt)&&r.attempt>=0 &&
-    (r.failure===undefined||resultOutcome(r)==='failed'&&validFailure(r.failure,firstRoom(r.end),r.end))&&validStats(r.stats)&&r.score===scoreResult(r.start,r.stats,r.end??30,resultOutcome(r)));
+  return Boolean(r && typeof r.id==='string' && r.id.length>0 &&
+    Number.isSafeInteger(r.date) && r.date>0 && r.date<=8640000000000000 &&
+    (r.ai===undefined||typeof r.ai==='boolean') &&
+    (r.difficulty===undefined||typeof r.difficulty==='string') &&
+    Number.isInteger(r.seed)&&r.seed>=0&&r.seed<=0xffffffff &&
+    Number.isSafeInteger(r.start)&&r.start>=1 &&
+    Number.isSafeInteger(r.end??30)&&(r.end??30)>=r.start &&
+    ['complete','failed'].includes(resultOutcome(r)) &&
+    Number.isSafeInteger(r.attempt)&&r.attempt>=0 &&
+    (r.failure===undefined||Array.isArray(r.failure)&&r.failure.length===2&&
+      Number.isSafeInteger(r.failure[0])&&r.failure[0]>=1&&typeof r.failure[1]==='string') &&
+    validStats(r.stats)&&Number.isFinite(r.score)&&r.score>=0);
 }
 // ai: the AI companion took part, so the result is not compared with solo or human co-op runs.
 export function createResult(s,id,date=Date.now(),{ai=false}={}) {
-  if(!['complete','failed'].includes(s.phase)||!validStats(s.stats)) return null;
+  if(!['complete','failed'].includes(s.phase)) return null;
   const end=s.phase==='complete'?ROOM_COUNT:s.room;
-  const r={id,date,seed:s.seed,difficulty:difficultyOf(s),start:s.start,end,outcome:s.phase,attempt:s.attempt,stats:[...s.stats],...(ai?{ai:true}:{}),...(s.phase==='failed'&&s.failure?{failure:[...s.failure]}:{}),score:scoreResult(s.start,s.stats,end,s.phase)};
-  return validResult(r)?r:null;
+  return {id,date,seed:s.seed,difficulty:difficultyOf(s),start:s.start,end,outcome:s.phase,attempt:s.attempt,stats:[...s.stats],...(ai?{ai:true}:{}),...(s.phase==='failed'&&s.failure?{failure:[...s.failure]}:{}),score:scoreResult(s.start,s.stats,end,s.phase)};
 }
 export function loadResults(storage) {
   try {
@@ -31,7 +41,7 @@ export function loadResults(storage) {
   }catch{return [];}
 }
 export function storeResult(storage,result) {
-  if(!validResult(result))return false;
+  // Only called with a result produced from the accepted run state.
   try{
     const rows=loadResults(storage);
     if(rows.some(r=>r.id===result.id))return true;

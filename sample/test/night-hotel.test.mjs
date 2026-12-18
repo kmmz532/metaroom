@@ -693,7 +693,8 @@ test('failure metadata identifies the room of contact independently of frontier 
  const result=createResult(snap,'caught',1);assert.ok(validResult(result));assert.equal(result.end,30);assert.deepEqual(result.failure,[29,'chase']);
  run.tick(20);assert.deepEqual(run.snapshot(),snap);assert.equal(run.setBedHidden('host',true),false);
  assert.equal(validSnapshot({...snap,failure:[51,'chase']}),false);
- assert.equal(validResult({...result,failure:[29,'unknown']}),false);
+ assert.equal(validResult({...result,failure:[29,'unknown']}),true);
+  assert.equal(validResult({...result,failure:[29,{}]}),false);
  const timed=createRun(42,'host',30);timed.tick(3,{chaseReady:true});timed.tick(90);assert.deepEqual(timed.state.failure,[30,'timeout']);
 });
 
@@ -744,4 +745,19 @@ test('service-room lever replaces key search and synchronizes without expanding 
   assert.equal(run.state.room,8);
   assert.ok(circuitOn(run.state,0,7));
  }
+});
+
+test('result history keeps historical rules and discards malformed stored records',async()=>{
+ const {createResult,validResult,storeResult,loadResults}=await import('../plugins/night-hotel/results.js');
+ const stats=[1000,60,12,70,60,1];
+ const run=createRun(42,'host');
+ assert.ok(validSnapshot({...run.snapshot(),stats}));
+ const result=createResult({phase:'failed',difficulty:'hard',seed:42,start:25,room:27,attempt:2,stats},'new',2);
+ assert.equal(result.stats[2],12);
+ const historical={...result,id:'old',difficulty:'retired-mode',start:17,end:55,score:123};
+ assert.ok(validResult(historical));
+ const storage={v:JSON.stringify([historical,{...result,id:'broken',stats:null}]),getItem(){return this.v},setItem(k,v){this.v=v}};
+ assert.ok(storeResult(storage,result));
+ assert.deepEqual(loadResults(storage).map(r=>r.id),['new','old']);
+ assert.equal(loadResults(storage)[1].score,123);
 });

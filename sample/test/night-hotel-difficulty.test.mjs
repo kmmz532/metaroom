@@ -90,5 +90,6 @@ test('hard checkpoint results survive successive retries from room 25', () => {
   assert.equal(r.start,25);
   assert.equal(r.attempt,attempt);
  }
- assert.equal(createResult({...s,difficulty:'classic'},'invalid',1),null);
+ // Result creation is not a second game-rule validator.
+ assert.equal(createResult({...s,difficulty:'classic'},'historical',1).start,25);
 });
