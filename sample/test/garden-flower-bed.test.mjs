@@ -132,3 +132,43 @@ test('garden planters block walking, allow jumping onto the soil, and preserve w
   assert.ok(player.position.z > bed.maxZ + 0.25);
   assert.equal(player.position.y, 0);
 });
+
+test('visitors climb the fountain step, hop over its rim, wade to the baluster and leave again', t => {
+  canvasStub(t);
+  const garden = createGarden(new THREE.Group(), { loadTextures: false });
+  for (const _ of garden.build()) { /* run the staged build */ }
+  const near = garden.colliders.filter(box => Math.abs((box.minX + box.maxX) / 2 - GARDEN.x) < 1e-6 && Math.abs((box.minZ + box.maxZ) / 2 - GARDEN.z) < 1e-6);
+  const player = new THREE.Group();
+  const movement = createMovement({
+    player, radius: 0.25,
+    world: { ceiling: 20, clampToArea: () => true, colliders: () => near, supports: () => near.filter(box => box.topY !== undefined) },
+    avatarHeight: () => 1.6,
+    view: { firstPerson: () => false, secondPerson: () => false, yaw: () => 0 },
+    input: { sprintHeld: () => false, setSprintHeld() {}, sneakHeld: () => false, showCrouch() {}, showProne() {} },
+    sitting: { state: { active: false, phase: 'none' }, standUp() {} },
+    canChangePosture: () => true, canLieDown: () => true, advanceGait() {}, playFootstep() {}, showToast() {}, t: key => key,
+    hooks: { applyFilters: (_key, value) => value }, controllers: { values: () => [] }
+  });
+  const walk = (frames, forward) => {
+    for (let i = 0; i < frames; i++) {
+      movement.updateCrouchJump(1 / 120);
+      movement.updatePlayerMovement(1 / 120, { forward, right: 0 });
+    }
+  };
+  const distance = () => GARDEN.z - player.position.z;
+  player.position.set(GARDEN.x, 0, GARDEN.z - 3);
+  walk(240, 1);
+  assert.ok(Math.abs(distance() - 1.99) < 1e-3, 'stops at the rim');
+  assert.equal(player.position.y, 0.09);
+  movement.startJump();
+  walk(60, 1);
+  walk(120, 0);
+  assert.ok(distance() < 1.23);
+  assert.equal(player.position.y, 0.3);
+  walk(120, -1);
+  assert.ok(Math.abs(distance() - 1.23) < 1e-3, 'the rim holds visitors in');
+  movement.startJump();
+  walk(240, -1);
+  assert.ok(distance() > 2.2);
+  assert.equal(player.position.y, 0);
+});
