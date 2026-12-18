@@ -140,8 +140,7 @@ export function createLobby(room, half, ceiling) {
   box(-3.68, 0.88, 0.80, 0.18, 0.70, 2.65, fabric);
   for (const z of [-0.47, 2.07]) box(-3.22, 0.76, z, 0.95, 0.36, 0.13, walnut);
   for (const z of [0.18, 1.36]) {
-    box(-3.22, 0.65, z, 0.36, 0.18, 0.38, cream);
-    seats.push({ x: -3.17, wz: z, seatY: 0.61, faceYaw: Math.PI / 2 });
+    seats.push({ x: -3.17, wz: z, seatY: 0.625, faceYaw: Math.PI / 2, frontEdgeDistance: 0.41 });
   }
   box(-2.0, 0.20, 1.5, 0.68, 0.40, 0.68, walnut, true, true);
   box(-2.0, 0.44, 1.5, 0.80, 0.08, 0.80, dark);
