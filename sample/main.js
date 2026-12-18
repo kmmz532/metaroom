@@ -185,6 +185,7 @@ host.use(
   portal({
     area: 'room',
     player: { group: player },
+    view: { setYaw: (yaw) => me.view.setYaw(yaw) },
     posture: {
       isSitting: () => sitState.active,
       isJumping: () => movement.jump.active,
