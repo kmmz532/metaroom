@@ -23,6 +23,8 @@ import { startSamplePwa } from './pwa.js';
 import assets, { shaders } from 'virtual:metaroom-assets';
 import avatars from 'virtual:metaroom-avatars';
 import audio from 'metaroom/plugins/audio';
+import screen from 'metaroom/plugins/screen';
+import paint, { lang as paintLang } from 'metaroom/plugins/paint';
 import mirror from 'metaroom/plugins/mirror';
 import portal from 'metaroom/plugins/portal';
 import portalGate from './plugins/portal-gate/index.js';
@@ -45,7 +47,8 @@ const app = createMetaroom({
     multiplayerLang,
     worldLinkLang,
     aiCompanionLang,
-    hotelLang
+    hotelLang,
+    paintLang
   ],
   background: 0x1f2937,
   keys: { load: () => loadPref('sample:keys', {}), save: (value) => savePref('sample:keys', value) }
@@ -85,6 +88,66 @@ const { colliders, seats } = createLobby(roomGroup, HALF, CEILING);
 // ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 48 m × 奥行き 48 m） ----
 const garden = createGarden(gardenGroup);
 hooks.on('frame', garden.update);
+host.use(screen());
+const gardenScreens = host.plugins.get('screen');
+gardenScreens.add('garden-stage', { mesh: garden.screen, size: [7.2, 2.4] });
+host.use(paint({
+  id: 'garden-paint',
+  texture: garden.boardTexture,
+  storageKey: 'sample:garden-board',
+  sharedKey: 'garden.board',
+  openDialog: (...args) => dialog.openDialog(...args),
+  onDialogClose: (fn) => dialog.onDialogClose(fn),
+  showToast
+}));
+const gardenVideo = document.createElement('video');
+gardenVideo.playsInline = true;
+gardenVideo.crossOrigin = 'anonymous';
+host.menu.add('tools', () => [
+  {
+    label: 'Garden: Whiteboard',
+    visible: () => host.plugins.get('portal')?.area() === 'garden',
+    dialog: true,
+    run: () => host.plugins.get('garden-paint').open()
+  },
+  {
+    label: 'Garden: Video',
+    visible: () => host.plugins.get('portal')?.area() === 'garden',
+    dialog: true,
+    run: () => {
+      const panel = document.createElement('div');
+      const url = document.createElement('input');
+      url.type = 'url';
+      url.placeholder = 'https://example.org/video.mp4';
+      const play = document.createElement('button');
+      play.textContent = 'Play';
+      play.onclick = async () => {
+        try {
+          const source = new URL(url.value);
+          if (source.protocol !== 'https:' || source.username || source.password) throw new Error('HTTPS URL required');
+          gardenVideo.src = source.href;
+          gardenScreens.showVideo('garden-stage', gardenVideo);
+          await gardenVideo.play();
+        } catch {
+          showToast('Unable to play video');
+        }
+      };
+      const stop = document.createElement('button');
+      stop.textContent = 'Stop';
+      stop.onclick = () => {
+        gardenVideo.pause();
+        gardenVideo.removeAttribute('src');
+        gardenVideo.load();
+        gardenScreens.clear('garden-stage');
+      };
+      panel.append(url, play, stop);
+      dialog.openDialog('garden-video', 'Garden video', panel);
+    }
+  }
+]);
+hooks.on('frame', () => {
+  if (!gardenGroup.visible && !gardenVideo.paused) gardenVideo.pause();
+});
 
 // ---- エリア（歩ける空間。createPlayer が今いるエリアの範囲にプレイヤーとカメラを収める） ----
 host.registries.register('area', 'room', {
