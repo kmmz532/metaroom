@@ -79,3 +79,35 @@ export function unreachableDestinations(colliders, bounds, start, destinations, 
   const { visited, cell } = reachabilityGrid(colliders, bounds, start, clearance);
   return destinations.filter(p => !visited[cell(p)]).map(p => p.id);
 }
+
+ // Measure the widest contiguous free cross-section at every obstacle boundary.
+export function narrowWalkways(colliders, origin, minimum = 1.2) {
+  return WALKWAYS.flatMap(path => {
+    const vertical = path.depth >= path.width;
+    const cross = vertical ? 'X' : 'Z';
+    const along = vertical ? 'Z' : 'X';
+    const center = vertical ? origin.x + path.x : origin.z + path.z;
+    const axis = vertical ? origin.z + path.z : origin.x + path.x;
+    const half = (vertical ? path.width : path.depth) / 2;
+    const length = (vertical ? path.depth : path.width) / 2;
+    const lo = center - half, hi = center + half;
+    const start = axis - length, end = axis + length;
+    const boxes = colliders.filter(b => b['max' + cross] > lo && b['min' + cross] < hi && b['max' + along] > start && b['min' + along] < end);
+    const cuts = [...new Set([start, end, ...boxes.flatMap(b => [Math.max(start, b['min' + along]), Math.min(end, b['max' + along])])])].sort((a, b) => a - b);
+    let worst = hi - lo;
+    let location = start;
+    for (let i = 1; i < cuts.length; i++) {
+      const at = (cuts[i - 1] + cuts[i]) / 2;
+      const intervals = boxes.filter(b => b['min' + along] < at && b['max' + along] > at)
+        .map(b => [Math.max(lo, b['min' + cross]), Math.min(hi, b['max' + cross])]).sort((a, b) => a[0] - b[0]);
+      let cursor = lo, free = 0;
+      for (const [left, right] of intervals) {
+        free = Math.max(free, left - cursor);
+        cursor = Math.max(cursor, right);
+      }
+      free = Math.max(free, hi - cursor);
+      if (free < worst) { worst = free; location = at; }
+    }
+    return worst + 1e-6 < minimum ? [{ path: path.id, width: worst, axis: along, location }] : [];
+  });
+}
