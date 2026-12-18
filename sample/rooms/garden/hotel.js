@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addFountainWater } from './water.js';
+import { createFountainJets } from './fountain.js';
 
 function masonryTexture(kind) {
   const canvas = document.createElement('canvas');
@@ -232,13 +233,8 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
   }
   // Dynamic elements are installed after static batching by the caller.
   return function createAnimation() {
-    const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(.028,5,4),
-      new THREE.MeshBasicMaterial({color:0xbce5ef}), 80);
-    drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    drops.frustumCulled = false;
-    group.add(drops);
+    const updateJets = createFountainJets(group, { x, z: z + 6.5, count: 80, size: .028, color: 0xbce5ef, height: 1.2, spread: 1.23, radius: .08, arc: 2.5, fall: .8, speed: .85 });
     addFountainWater(group, x, 0.4, z + 6.5, 1.33);
-    const transform = new THREE.Object3D();
     const lights = [];
     for (const side of [-1,1]) {
       const light = new THREE.PointLight(0xffc98b,0,9,2);
@@ -246,18 +242,8 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
       group.add(light);
       lights.push(light);
     }
-    let elapsed=0;
     return (dt, night) => {
-      elapsed += Math.min(dt,.1);
-      for(let i=0;i<80;i++){
-        const phase=(elapsed*.85+Math.floor(i/8)/10)%1;
-        const angle=(i%8)*Math.PI/4;
-        const radius=.08+phase*1.23;
-        transform.position.set(x+Math.cos(angle)*radius,1.2+2.5*phase*(1-phase)-.8*phase,z+6.5+Math.sin(angle)*radius);
-        transform.updateMatrix();
-        drops.setMatrixAt(i,transform.matrix);
-      }
-      drops.instanceMatrix.needsUpdate=true;
+      updateJets(dt);
       lit.emissiveIntensity=.05+night*.95;
       for(const light of lights) light.intensity=night*12;
     };
