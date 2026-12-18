@@ -174,43 +174,16 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
     solid(x+side*4.5,z+7.5,2,.65);
     for(const offset of [-.48,.48]) addSeat?.(x+side*4.5+offset,z+7.38,.54,Math.PI);
   }
-  // Flush entrance landing: decorative low steps flank a level accessible route.
-  ground(x,z+1.9,2.1,1.2,stone,.021);
-  for(const side of [-1,1]){
-    for(let step=0;step<3;step++){
-      b(side*1.65,.025*(3-step),2.55+step*.22,.95,.05*(3-step),.24,trim);
-    }
-  }
+  // The portal and forecourt are level; no isolated decorative stairs.
   // Connect the forecourt to the north garden promenade without crossing
   // the fountain basin or the clubroom portal approach.
   ground(x+5.5,z+11,2.5,7,stone,.017);
   ground(x+2.75,z+14.5,8,2.5,stone,.018);
   ground(x-8,z+10,2.4,7,stone,.017);
   ground(x-8,z+13.5,7,2.4,stone,.018);
-  // Open forecourt without a second fountain.
-  ground(x,z+6.5,3.3,3.3,stone,.018);
-  for(const side of [-1,1]) {
-    const curve=new THREE.CatmullRomCurve3([
-      new THREE.Vector3(x, .019,z+15),
-      new THREE.Vector3(x+side*3.1,.019,z+10),
-      new THREE.Vector3(x+side*3.2,.019,z+6.5),
-      new THREE.Vector3(x+side*1.8,.019,z+3)
-    ]);
-    const positions=[],uvs=[],indices=[];
-    for(let i=0;i<=32;i++){
-      const p=curve.getPointAt(i/32),t=curve.getTangentAt(i/32);
-      for(const edge of [-1,1]){
-        positions.push(p.x+edge*t.z*1.15,p.y,p.z-edge*t.x*1.15);
-        uvs.push((edge+1)/2,i/4);
-      }
-      if(i<32){const k=i*2;indices.push(k,k+2,k+1,k+1,k+2,k+3);}
-    }
-    const geometry=new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
-    geometry.setIndex(indices);geometry.computeVertexNormals();
-    mesh(geometry,stone,0,0,0);
-  }
+  // The existing forecourt already covers the former fountain footprint.
+  // Continue the entrance axis beyond the forecourt without overlapping paths.
+  ground(x,z+12,2.5,6,stone,.019);
   for(const side of [-1,1]) {
     for(let i=0;i<5;i++){
       const px=x+side*(5+i*1.3),pz=z+6.3+Math.sin(i*.7)*1.5;
@@ -235,7 +208,7 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
       group.add(light);
       lights.push(light);
     }
-    return (dt, night) => {
+    return (_dt, night) => {
       lit.emissiveIntensity=.05+night*.95;
       for(const light of lights) light.intensity=night*12;
     };
