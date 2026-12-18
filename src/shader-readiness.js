@@ -5,6 +5,18 @@ import * as THREE from 'three';
 import { compileShadows, resetLights } from './shader-warmup.js';
 
 const WAIT_SECONDS = 6; // 待つ時間の上限。過ぎたら、揃っていなくても描く
+const STEP_MS = 12; // 1フレームで続けてシェーダーを作り始める時間の目安
+
+// 画面に出さない描画（シェーダーの準備など）を行う。この間は待たせない
+let background = 0;
+export function drawInBackground(draw) {
+  background++;
+  try {
+    return draw();
+  } finally {
+    background--;
+  }
+}
 
 // 描く物を、シェーダーが変わりうる組み合わせごとに1つずつ選ぶ。skip(object) が true の物は、子も含めて除く
 export function shaderSamples(root, skip = (object) => !object.visible) {
@@ -46,33 +58,57 @@ export function compileSample(renderer, scene, camera, object, { toTexture = fal
 // 鏡や水面のように、描く直前に場面をもう一度テクスチャへ描く物
 const rendersScene = (object) => object.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender;
 
+// 作るシェーダーの一覧 [{ object, toTexture }]
+export function shaderJobs(samples) {
+  const passes = samples.some(rendersScene) ? [false, true] : [false];
+  return passes.flatMap((toTexture) => samples.map((object) => ({ object, toTexture })));
+}
+
 // key(): 表示している内容の印。変わったら調べ直す
 export function createShaderReadiness({ renderer, scene, key = () => '', now = () => performance.now() }) {
   let checked = null;
+  let known = new Set();
+  let jobs = [];
   let pending = [];
+  let shadows = null;
   let deadline = 0;
   let armed = false;
 
   function begin(camera) {
-    const known = new Set(renderer.info.programs);
-    const samples = shaderSamples(scene);
-    const passes = samples.some(rendersScene) ? [false, true] : [false];
-    for (const toTexture of passes) for (const object of samples) compileSample(renderer, scene, camera, object, { toTexture });
-    if (renderer.shadowMap.enabled) compileShadows(renderer, scene, camera);
-    resetLights(renderer, scene, camera);
-    pending = renderer.info.programs.filter((program) => !known.has(program));
+    known = new Set(renderer.info.programs);
+    jobs = shaderJobs(shaderSamples(scene));
+    shadows?.dispose();
+    shadows = renderer.shadowMap.enabled ? compileShadows(renderer, scene, camera) : null;
     deadline = now() + WAIT_SECONDS * 1000;
+  }
+  // 揃ったら true。作り始める処理も長いため、フレームに分ける
+  function ready(camera) {
+    if (jobs.length) {
+      const start = now();
+      do {
+        const { object, toTexture } = jobs.shift();
+        compileSample(renderer, scene, camera, object, { toTexture });
+      } while (jobs.length && now() - start < STEP_MS);
+      resetLights(renderer, scene, camera);
+      if (!jobs.length) pending = renderer.info.programs.filter((program) => !known.has(program));
+    }
+    pending = pending.filter((program) => !program.isReady());
+    if (now() >= deadline) {
+      jobs = [];
+      pending = [];
+    }
+    return !jobs.length && !pending.length;
   }
   return {
     // 次の1回の描画を、画面への描画として扱う。描画の直前に呼ぶ
-    // （写真や、シェーダーの準備のための描画は待たせない）
+    // （写真などの描画は待たせない）
     arm() {
       armed = true;
     },
-    waiting: () => pending.length > 0,
+    waiting: () => jobs.length > 0 || pending.length > 0,
     // フック render:frame に渡す。描く関数を包む
     wrap(draw, camera) {
-      if (!armed) return draw;
+      if (!armed || background) return draw;
       armed = false;
       return () => {
         // テクスチャを経由する効果と VR は、1フレームでも抜けると乱れるため待たせない
@@ -82,12 +118,12 @@ export function createShaderReadiness({ renderer, scene, key = () => '', now = (
           checked = current;
           begin(camera);
         }
-        if (pending.length) {
-          if (now() < deadline) pending = pending.filter((program) => !program.isReady());
-          else pending = [];
-          if (pending.length) return undefined;
-        }
-        return draw();
+        if (!ready(camera)) return undefined;
+        const result = draw();
+        // 影を1度描けば、影の素材の見本は要らない
+        shadows?.dispose();
+        shadows = null;
+        return result;
       };
     }
   };

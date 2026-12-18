@@ -14,7 +14,6 @@ import { loadCheckpoints, saveCheckpoint } from './save.js';
 import { createResult, loadResults, storeResult, resultReady } from './results.js';
 import { resultView, historyView } from './result-view.js';
 import { failureFrame } from './failure-sequence.js';
-import { resetLights } from 'metaroom/shader-warmup.js';
 import { createHotelHud } from './hud.js';
 import { createHotelTouchUi } from './touch-ui.js';
 import { prefetchHotelArt } from '../../rooms/night-hotel/art.js';
@@ -84,7 +83,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let bedAssist = null;
       let deskAssist = null;
       let attackClock = 0;
-      let warmClock = 0;
       let preparing = null;
       let localRoom = null;
       let localHidden = false;
@@ -414,99 +412,46 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         flashlightOn = false;
         collected.clear();
       }
-      // A changed number of lights recompiles every material, which froze the doorway.
-      // Compile the hotel's variants once while the player is still in the lobby.
-      let warmed = false;
+      // The hotel is built on entry, so the core gets a sample room to prepare shaders with
+      // while the player is still elsewhere (area.preview, see world/area-warmup.js).
       let warmMaterials = [];
-      let coldPrograms = [];
-      let warmSample = null;
-      let warmSteps = [];
-      // Run draw with the hotel's lights, fog and visibility, then restore the lobby.
-      function asHotel(draw) {
-        const shown = [glowLight, flashlight,...remoteBeams.lights].map((light) => [light, light.visible]);
-        const lobbyFog = scene.fog, lobbyShown = roomGroup.visible;
-        try {
-          warmSample.group.visible = true;
-          for (const [light] of shown) light.visible = true;
-          // The lobby and its lamps are hidden in the hotel; the light count must match.
-          roomGroup.visible = false;
-          hotelLights.show();
-          scene.fog = fog;
-          // Include the shading style, because shadows are part of the program as well.
-          hooks.applyFilters('render:frame', draw, camera)();
-        } finally {
-          for (const [light, on] of shown) light.visible = on;
-          hotelLights.hide();
-          warmSample.group.visible = false;
-          scene.fog = lobbyFog;
-          roomGroup.visible = lobbyShown;
-          hooks.applyFilters('render:frame', () => resetLights(context.renderer, scene, camera), camera)();
-        }
-      }
-      function warmUp() {
+      async function previewRoom() {
         const sample = createHotelRoom(scene, roomPalette, 2, planRoom(1, 2), roomPositions(1)[1]);
         optimizeRoom(sample);
         // Loaded models also use double-sided materials, with and without a texture.
         // Disposing a program's last material deletes the program, so these two are kept.
-        warmMaterials = [roomPalette.wood, roomPalette.trim].map((material) => Object.assign(material.clone(), { side: THREE.DoubleSide }));
+        if (!warmMaterials.length) warmMaterials = [roomPalette.wood, roomPalette.trim].map((material) => Object.assign(material.clone(), { side: THREE.DoubleSide }));
         sample.group.add(...warmMaterials.map((material) => new THREE.Mesh(new THREE.PlaneGeometry(.1, .1), material)));
         sample.group.visible = false;
-        warmSample = sample;
         // Models already loaded are mounted in the following microtasks.
-        setTimeout(() => {
-          if (!warmSample) return;
-          if (inHotel() || context.app.modal.isOpen()) { endWarmUp(); return; }
-          asHotel(() => context.renderer.compile(scene, camera));
-          coldPrograms = [...context.renderer.info.programs];
-          const meshes = new Map();
-          sample.group.traverse((mesh) => {
-            if (!mesh.isMesh) return;
-            for (const material of [].concat(mesh.material)) if (!meshes.has(material)) meshes.set(material, mesh);
-          });
-          warmSteps = [...new Set(meshes.values())];
-        }, 50);
-      }
-      // The driver finishes a program on its first draw. Draw one material per frame;
-      // the regular frame that follows in the same task covers the result.
-      function stepWarmUp() {
-        if (!warmSample) return;
-        if (inHotel() || travel) { endWarmUp(); return; }
-        if (coldPrograms.length) {
-          if (coldPrograms[0].isReady()) {
-            const program = coldPrograms.shift();
-            if (context.renderer.info.programs.includes(program)) { program.getUniforms(); program.getAttributes(); }
-            if (!coldPrograms.length && !warmSteps.length) endWarmUp();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return {
+          group: sample.group,
+          // Run draw with the hotel's lights and fog, then restore the current area.
+          show(draw) {
+            const shown = [glowLight, flashlight, ...remoteBeams.lights].map((light) => [light, light.visible]);
+            const { fog: currentFog } = scene;
+            try {
+              sample.group.visible = true;
+              for (const [light] of shown) light.visible = true;
+              hotelLights.show();
+              scene.fog = fog;
+              draw();
+            } finally {
+              for (const [light, on] of shown) light.visible = on;
+              hotelLights.hide();
+              sample.group.visible = false;
+              scene.fog = currentFog;
+            }
+          },
+          dispose() {
+            for (const mesh of sample.group.children.filter((child) => warmMaterials.includes(child.material))) {
+              mesh.removeFromParent();
+              mesh.geometry.dispose();
+            }
+            disposeHotel([sample.group], roomPalette);
           }
-          return;
-        }
-        const mesh = warmSteps.shift();
-        if (!mesh) return;
-        const hidden = [];
-        warmSample.group.traverse((other) => {
-          if (!other.isMesh || other === mesh) return;
-          hidden.push([other, other.layers.mask]);
-          other.layers.mask = 0;
-        });
-        const culled = mesh.frustumCulled;
-        mesh.frustumCulled = false;
-        try { asHotel(() => context.renderer.render(scene, camera)); }
-        finally {
-          mesh.frustumCulled = culled;
-          for (const [other, mask] of hidden) other.layers.mask = mask;
-        }
-        if (!warmSteps.length) endWarmUp();
-      }
-      function endWarmUp() {
-        if (!warmSample) return;
-        const sample = warmSample;
-        warmSample = null;
-        warmSteps = [];
-        coldPrograms = [];
-        for (const mesh of sample.group.children.filter((child) => warmMaterials.includes(child.material))) {
-          mesh.removeFromParent();
-          mesh.geometry.dispose();
-        }
-        disposeHotel([sample.group], roomPalette);
+        };
       }
       // Rooms leave the scene graph while hidden; their matrices need no updates.
       function showRoom(room, on) {
@@ -567,6 +512,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         return areaRooms;
       }
       context.register('area', HOTEL_AREA, {
+        preview: previewRoom,
         get bounds() {
           const active = activeRooms();
           if (!active.length) return undefined;
@@ -1472,12 +1418,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if (pending.time <= 0) { const next = pending.run; pending = null; next(); }
         }
         gate.pivot.rotation.y = THREE.MathUtils.damp(gate.pivot.rotation.y, travel?.door === gate && travel.phase !== 'approach' ? Math.PI / 2 : 0, 6, dt);
-        if (!inHotel()) {
-          // The first use of a program waits for the GPU; spread that over lobby frames too.
-          stepWarmUp();
-          if (!warmed && portal.area() === 'room' && !travel && (warmClock += dt) > 1.5) { warmed = true; warmUp(); }
-          return;
-        }
+        if (!inHotel()) return;
         const s = run && authority() ? run.state : snapshot;
         animation.updateFear(dt);
         if(spectating()){localRoom=rooms[s.room-1];if(!contains(localRoom.bounds,actor.position))position(startSpot(localRoom),spawnYaw(localRoom));}
@@ -1808,7 +1749,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         receptionTerminal.dispose();
         hud.remove();
         disposeHotel(entrances.map(e => e.gate.frame),roomPalette);
-        endWarmUp();
         const resources=new Set([...warmMaterials,...Object.values(roomPalette)]);
         for(const material of [...resources])if(material.map)resources.add(material.map);
         for(const resource of resources)resource.dispose();

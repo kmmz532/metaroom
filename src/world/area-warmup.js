@@ -2,7 +2,11 @@
 // テクスチャの GPU 転送を、今いるエリアにいる間に1フレームずつ済ませる。
 // 対象は、登録先 area の値に group を持つエリア。area.prepare()（省略可。Promise を返せる）は最初に呼び、完了を待つ
 // （素材を後から差し替えるとシェーダーを作り直すため、差し替える素材の読み込みに使う）
-import { compileSample, shaderSamples } from '../shader-readiness.js';
+// 入るまで中身を作らないエリアは、group の代わりに area.preview() で見本を返す（Promise でもよい）。
+//   { group, show(draw), dispose() }
+//     group: 見本のグループ（シーンに入れておく） / show(draw): エリアにいるときのライトや霧にして draw を呼び、元に戻す
+//     dispose(): 準備が終わったとき、または先にそのエリアへ入ったときに呼ぶ
+import { compileSample, drawInBackground, shaderJobs, shaderSamples } from '../shader-readiness.js';
 import { compileShadows, resetLights } from '../shader-warmup.js';
 
 const START_SECONDS = 3; // 起動の処理と重ならないよう、始めるまでに空ける時間
@@ -19,17 +23,20 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
   let running = null;
 
   // エリアだけを表示した状態で draw を呼ぶ（ライトの数もシェーダーの一部のため）
-  function showing(id, draw) {
+  function showing(id, preview, draw) {
     const groups = areas.entries().filter(([, area]) => area.group);
     const visible = groups.map(([, area]) => area.group.visible);
-    const restore = () => groups.forEach(([, area], i) => (area.group.visible = visible[i]));
-    try {
-      for (const [other, area] of groups) area.group.visible = other === id;
-      wrap(draw)();
-    } finally {
-      restore();
-    }
-    wrap(() => resetLights(renderer, scene, camera))();
+    drawInBackground(() => {
+      try {
+        for (const [other, area] of groups) area.group.visible = other === id;
+        const run = () => wrap(draw)();
+        if (preview?.show) preview.show(run);
+        else run();
+      } finally {
+        groups.forEach(([, area], i) => (area.group.visible = visible[i]));
+      }
+      wrap(() => resetLights(renderer, scene, camera))();
+    });
   }
 
   // エリアを表示している間に描く物
@@ -38,32 +45,54 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
     return shaderSamples(scene, (object) => others.has(object));
   }
 
-  function* warm(id, area) {
-    let ready = !area.prepare;
-    if (area.prepare) {
-      Promise.resolve()
-        .then(() => area.prepare())
-        .catch((error) => console.warn('Area preparation failed', id, error))
-        .then(() => (ready = true));
-    }
+  // Promise の完了を、フレームごとに確かめながら待つ
+  function* settled(id, load) {
+    let result;
+    let ready = false;
+    Promise.resolve()
+      .then(load)
+      .then((value) => (result = value))
+      .catch((error) => console.warn('Area preparation failed', id, error))
+      .then(() => (ready = true));
     while (!ready) yield;
+    return result;
+  }
 
+  function* warm(id, area) {
+    if (area.prepare) yield* settled(id, () => area.prepare());
+    if (area.group) return yield* warmGroup(id, area.group);
+    // 見本を作っている間に打ち切られても片付ける
+    let stopped = false;
+    let preview = null;
+    try {
+      yield* settled(id, async () => {
+        const made = await area.preview();
+        if (stopped) made?.dispose?.();
+        else preview = made;
+      });
+      if (preview) yield* warmGroup(id, preview.group, preview);
+    } finally {
+      stopped = true;
+      preview?.dispose?.();
+    }
+  }
+
+  function* warmGroup(id, group, preview = null) {
     const known = new Set(renderer.info.programs);
-    showing(id, () => {
+    showing(id, preview, () => {
       if (renderer.shadowMap.enabled) compileShadows(renderer, scene, camera);
     });
     yield;
-    const meshes = samples(id);
-    for (const toTexture of [false, true]) {
-      for (let i = 0; i < meshes.length; ) {
-        showing(id, () => {
-          const count = renderer.info.programs.length;
-          while (i < meshes.length && renderer.info.programs.length < count + COMPILE_PROGRAMS) {
-            compileSample(renderer, scene, camera, meshes[i++], { toTexture });
-          }
-        });
-        yield;
-      }
+    const jobs = shaderJobs(samples(id));
+    while (jobs.length) {
+      showing(id, preview, () => {
+        const count = renderer.info.programs.length;
+        while (jobs.length && renderer.info.programs.length < count + COMPILE_PROGRAMS) {
+          const { object, toTexture } = jobs.shift();
+          compileSample(renderer, scene, camera, object, { toTexture });
+        }
+      });
+      yield;
     }
 
     const programs = renderer.info.programs.filter((program) => !known.has(program));
@@ -80,7 +109,7 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
     }
 
     const textures = new Set();
-    area.group.traverse((object) => {
+    group.traverse((object) => {
       for (const material of [].concat(object.material ?? [])) {
         for (const value of Object.values(material)) {
           if (value?.isTexture && value.image && !value.isRenderTargetTexture && !value.isVideoTexture) textures.add(value);
@@ -95,10 +124,13 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
 
   // 毎フレーム、描画の直前に呼ぶ（フックで画面に描かれた物を、続く描画で上書きするため）
   function update(dt) {
-    done.add(currentId());
+    const current = currentId();
+    done.add(current);
     if (running) {
       try {
-        if (running.next().done) running = null;
+        // 先に入ったエリアの準備は要らない
+        if (running.id === current) running.steps.return();
+        if (running.steps.next().done) running = null;
       } catch (error) {
         running = null;
         console.warn('Area warm-up failed', error);
@@ -107,10 +139,10 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
     }
     clock += dt;
     if (clock < START_SECONDS || busy()) return;
-    const next = areas.entries().find(([id, area]) => area.group && !done.has(id));
+    const next = areas.entries().find(([id, area]) => (area.group || area.preview) && !done.has(id));
     if (!next) return;
     done.add(next[0]);
-    running = warm(...next);
+    running = { id: next[0], steps: warm(...next) };
   }
   return { update };
 }
