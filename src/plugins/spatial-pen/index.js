@@ -325,10 +325,17 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         }
         if (changed) { strokes = next.slice(-32); rebuild(); }
       }
-      context.hooks.on('frame', (dt, camera) => {
+      // Update the grip before solving the arm and attach the pen before rendering.
+      // The generic frame hook runs after player.update has already rendered.
+      let frameDt = 0;
+      context.hooks.on('player:before-update', (dt) => {
+        frameDt = dt;
+        holdBlend = THREE.MathUtils.lerp(holdBlend, active() && equipped ? 1 : 0, 1 - Math.exp(-12 * dt));
+      });
+      context.hooks.on('player:render', (camera) => {
+        const dt = frameDt;
         cursor.visible = false;
         if ((!active() || !equipped) && pressed) endDraw();
-        holdBlend = THREE.MathUtils.lerp(holdBlend, active() && equipped ? 1 : 0, 1 - Math.exp(-12 * dt));
         if (!active()) {
           if (drawing) void finish();
           if (equipped) {
