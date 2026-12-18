@@ -65,6 +65,7 @@ import { choicePref } from '../../prefs.js';
 import { cleanText, loadName, MAX_NAME_LENGTH, saveName } from '../chat/chat-text.js';
 import { createAvatarExchange } from './avatar-exchange.js';
 import { createPanel } from './panel.js';
+import { createBusyTrack, painted } from '../../ui/loading-panel.js';
 
 const PLACEHOLDER_HEIGHT = 0.72; // 仮の姿（カプセル）の中心の高さ（m）
 
@@ -102,7 +103,8 @@ export function createMultiplayer({
   // 接続の開始・切断・再接続とホストの中継は @metaroom/p2p の createStarSession が扱う。
   // 位置などの状態は混雑した接続へは送らない
   const session = createStarSession({
-    transport: peerJsTransport({ load: () => import('peerjs') }),
+    // 通信機能の初回の起動は、1秒以上画面を止めることがある。接続中の表示を出してから始める
+    transport: peerJsTransport({ load: () => painted().then(() => import('peerjs')) }),
     protocol,
     idPrefix,
     decode: decodeState,
@@ -452,7 +454,13 @@ export function createMultiplayer({
     protocol: () => t('multiplayer.status.protocol'),
     idle: () => t('multiplayer.status.idle')
   };
+  // 接続の結果を待っている間は、動く帯を出す
+  const BUSY_STATUS = new Set(['preparing', 'joining', 'reconnecting']);
+  const busyTrack = createBusyTrack();
+  busyTrack.hidden = true;
+  status.after(busyTrack);
   function showSessionStatus(kind, detail = {}) {
+    busyTrack.hidden = !BUSY_STATUS.has(kind);
     say(SESSION_STATUS[kind]?.(detail) ?? kind);
   }
   const leave = () => session.leave();

@@ -2,6 +2,25 @@
 // 見た目は利用する側の CSS の .loading-* で定義する
 export const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
+// 直前に変えた表示が、実際に画面へ出るまで待つ。画面を止める処理を始める前に使う。
+// 隠れたタブでは描画のフレームが来ないため、一定の時間で先へ進む
+export const painted = () =>
+  Promise.race([nextFrame().then(nextFrame), new Promise((resolve) => setTimeout(resolve, 300))]);
+
+// 終わりの時期が分からない処理の帯。transform のアニメーションのため、処理が止まっている間も動き続ける
+export function createBusyTrack() {
+  const track = document.createElement('div');
+  track.className = 'loading-track';
+  const shimmer = document.createElement('div');
+  shimmer.className = 'loading-shimmer';
+  shimmer.animate?.([{ transform: 'translateX(-100%)' }, { transform: 'translateX(250%)' }], {
+    duration: 1100,
+    iterations: Infinity
+  });
+  track.append(shimmer);
+  return track;
+}
+
 // 区間ごとの経過時間を記録するストップウォッチ。end() でまとめて log に渡す
 export function createStopwatch(label, log = () => {}) {
   const start = performance.now();

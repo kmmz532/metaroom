@@ -1,5 +1,7 @@
 // 画面の準備を待っている間の「読み込み中」の表示。前の画面のまま止まって見えるため、待っていることを知らせる。
 // すぐ終わる待ちではちらつかせない。帯の動きは transform のアニメーションのため、処理が止まっている間も続く
+import { createBusyTrack } from './loading-panel.js';
+
 const DELAY_MS = 250; // これより長く待つときだけ出す
 const MIN_MS = 400; // 出したら、短くてもこの間は出しておく
 
@@ -13,16 +15,7 @@ export function createWaitingNotice({ label, parent = document.body, now = () =>
     node.className = 'loading-panel waiting-notice center-x';
     node.setAttribute('role', 'status');
     const text = document.createElement('div');
-    const track = document.createElement('div');
-    track.className = 'loading-track';
-    const shimmer = document.createElement('div');
-    shimmer.className = 'loading-shimmer';
-    shimmer.animate?.([{ transform: 'translateX(-100%)' }, { transform: 'translateX(250%)' }], {
-      duration: 1100,
-      iterations: Infinity
-    });
-    track.append(shimmer);
-    node.append(text, track);
+    node.append(text, createBusyTrack());
     parent.append(node);
     // role="status" は、文字が後から入ったときに読み上げられる
     text.textContent = label;
