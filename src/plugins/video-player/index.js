@@ -211,7 +211,7 @@ export default function videoPlayer() {
         label.textContent = t('video-player.url');
         const url = document.createElement('input');
         url.type = 'url';
-        url.required = true;
+        url.required = false;
         url.placeholder = t('video-player.placeholder');
         url.value = sources.get(id) ?? '';
         url.autocomplete = 'off';
@@ -225,7 +225,7 @@ export default function videoPlayer() {
         const status = document.createElement('p');
         status.setAttribute('role', 'status');
         const buttons = document.createElement('div');
-        buttons.className = 'video-player-buttons';
+        buttons.className = 'video-player-buttons display-current-actions';
         const start = document.createElement('button');
         start.type = 'submit';
         start.className = 'btn';
@@ -241,6 +241,8 @@ export default function videoPlayer() {
           reload.disabled = !playing.has(id);
           controls.disabled = !screen?.element && !playing.has(id);
           status.textContent = t(active ? 'video-player.active' : 'video-player.idle');
+          status.dataset.active = String(active);
+          buttons.hidden = !active;
         }
         panel.onsubmit = event => {
           event.preventDefault();
@@ -263,7 +265,7 @@ export default function videoPlayer() {
         browser.type = 'button';
         browser.className = 'btn';
         browser.textContent = t('video-player.browser');
-        browser.onclick = () => { if (browse(id, url.value || 'https://example.com')) dialog.closeDialog(); };
+        browser.onclick = () => { if (browse(id, url.value || 'https://example.com')) dialog.closeDialog(); else status.textContent = t('video-player.failed'); };
         const share = document.createElement('button');
         share.type = 'button';
         share.className = 'btn';
@@ -309,10 +311,31 @@ export default function videoPlayer() {
           return row;
         }
         buttons.append(controls, reload, end);
+        const launcher = document.createElement('div');
+        launcher.className = 'display-launcher';
+        function tile(button, icon, description) {
+          const title = button.textContent;
+          const symbol = document.createElement('i');
+          symbol.className = 'fa-solid ' + icon;
+          symbol.setAttribute('aria-hidden', 'true');
+          const name = document.createElement('strong');
+          name.textContent = title;
+          const detail = document.createElement('small');
+          detail.textContent = t(description);
+          button.classList.add('display-tile');
+          button.replaceChildren(symbol, name, detail);
+          return button;
+        }
+        launcher.append(
+          tile(browser, 'fa-globe', 'video-player.browserDescription'),
+          tile(start, 'fa-circle-play', 'video-player.videoDescription'),
+          tile(share, 'fa-desktop', 'video-player.shareDescription')
+        );
+        status.className = 'display-status';
         panel.append(
-          section('video-player.displayStatus', status, buttons),
-          section('video-player.webSource', label, preview, actions(browser, start)),
-          section('video-player.captureSource', actions(share), remote)
+          status, buttons,
+          section('video-player.webSource', label, preview, launcher),
+          section('video-player.captureSource', remote)
         );
         refresh();
         if (dialog.openDialog(`video-player:${id}`, title ?? t('video-player.displayTitle'), panel)) {
