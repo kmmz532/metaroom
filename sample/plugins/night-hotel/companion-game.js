@@ -1,3 +1,4 @@
+import { perceivedPhase } from './game.js';
 import { createStamina } from './stamina.js';
 // AIの仲間（ai-companion プラグイン）が、ホテルでどう動くかを決める。
 // 仲間は party の1人として扱い、鍵を取る・隠れるなどは、参加者と同じ検査（hostAct）を通す。
@@ -9,6 +10,14 @@ import { findPath } from '../ai-companion/path.js';
 import { atExitApproach, contains } from '../../rooms/night-hotel/world-map.js';
 import { chooseHotelFriend } from './companion-target.js';
 
+export function keyVisible(at, heading, target, { dark = false, beam = false } = {}) {
+  const dx = target.x-at.x, dz = target.z-at.z;
+  const d = Math.hypot(dx,dz);
+  if (d < .25) return true;
+  const facing = (dx*Math.sin(heading || 0)+dz*Math.cos(heading || 0))/d;
+  return (d <= (dark ? 1.1 : 4) && facing >= Math.cos(Math.PI/3)) ||
+    (beam && d <= 6 && facing >= Math.cos(Math.PI/7));
+}
 const FOLLOW = 1.7;
 const REACH = 0.45;
 const HELP_DELAY = 10; // 指示がないとき、プレイヤーが自分で探せるよう手伝い始めるまで待つ秒数
@@ -92,6 +101,9 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
   let doing = null; // 手を伸ばしている途中の操作。手が届いた時点で実行する
   let placing = true;
   const checked = new Set();
+  const discovered = new Set();
+  let survey = 0;
+  let surveyWait = 0;
 
   function reset() {
     stamina.reset();
@@ -157,6 +169,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       roomTime = 0;
       blocked = 0;
       checked.clear();
+      discovered.clear(); survey = 0; surveyWait = 0;
       refuge = doing = null;
     }
     const entering = phase !== s.phase;
@@ -195,7 +208,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     const frontier = rooms.find((room) => room.number === s.room);
     const kind = frontier.plan.threat;
     const danger = inDanger(s.phase);
-    base.hotelFear = s.phase === 'waiting' ? 0.35 : s.phase === 'warning' || s.phase === 'rebound' ? 0.75 : s.phase === 'passing' || isChasePhase(s.phase) ? 1 : 0;
+    base.hotelFear = perceivedPhase(s) === 'waiting' ? 0.35 : s.phase === 'warning' || s.phase === 'rebound' ? 0.75 : s.phase === 'passing' || isChasePhase(s.phase) ? 1 : 0;
     base.hotelGaze = base.hotelFear ? Math.min(1, 0.45 + base.hotelFear * 0.75) : 0;
     const here = rooms.find(room => contains(room.bounds, at)) ?? frontier;
     const needsLight = roomUnpowered(s, here.plan, here.number) && !terminal(s.phase);
@@ -320,7 +333,15 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
 
     // 探索。プレイヤーが最前の部屋にいるときだけ行う
     const searching = lead || playerRoom === frontier && (helping || order === 'search');
-    const task = searching && ['safe', 'waiting'].includes(s.phase) ? nextTask(s, frontier) : null;
+    const task = searching && ['safe', 'waiting'].includes(s.phase) ? nextTask(s, frontier, body, base.hotelBeam) : null;
+    if (task?.kind === 'survey') {
+      if (distance(at, task.target) < .6 || body.blocked) {
+        surveyWait += dt;
+        if (surveyWait >= 1.2) { survey++; surveyWait = 0; }
+        return finish({ face: { x: at.x + Math.sin(surveyWait * 5), z: at.z + Math.cos(surveyWait * 5) } });
+      }
+      return finish({ goal: task.target, reach: .5 });
+    }
     if (task) {
       const ok = (p) => task.kind !== 'key' && task.kind !== 'side-key' || reachable(frontier, p, task.target, s);
       if (distance(at, task.target) <= 0.9 && ok(at)) {
@@ -361,7 +382,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     };
   }
 
-  function nextTask(s, room) {
+  function nextTask(s, room, body, beam) {
     const skip = (task) => !task || checked.has(`${task.kind}:${task.index}`);
     if (s.phase === 'safe') {
       const count = s.room === ROOM_COUNT ? FINALE_CIRCUITS : Number(Boolean(room.plan.lever));
@@ -369,6 +390,22 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       if (circuit) return { kind: 'circuit', index: circuit.index, target: circuit.target };
       const power = room.powerPanel && roomUnpowered(s, room.plan, room.number) && { kind: 'restore-power', target: room.powerPanel.target };
       if (power && !skip(power)) return power;
+    }
+    if (difficultyOf(s) === 'hard' && !s.key && room.plan.keyPlace) {
+      const dark = roomUnpowered(s, room.plan, room.number);
+      const visible = target => target && keyVisible(body.position, body.heading, target, { dark, beam }) && reachable(room, body.position, target, s);
+      const plan = room.plan;
+      if (keyAccessible(s, plan, room.number) && visible(room.keyTarget)) discovered.add('key');
+      if (plan.keyPlace === 'side' && sideOpen(s, room.number, plan.sideKeyRoom) && visible(room.sideKeyTarget)) discovered.add('side-key');
+      if (discovered.has('key') && keyAccessible(s, plan, room.number) && !checked.has('key:undefined')) return { kind: 'key', target: room.keyTarget };
+      if (discovered.has('side-key') && !sideKeyTaken(s, room.number) && !sideUnlocked(s, room.number) && !checked.has('side-key:undefined')) return { kind: 'side-key', target: room.sideKeyTarget };
+      const drawer = room.drawers.find(({index}) => !(openedDrawers(s, room.number) & (1 << index)) && !checked.has(`drawer:${index}`));
+      if (drawer) return { kind: 'drawer', index: drawer.index, target: drawer.target };
+      const door = room.sideDoors.find(({index}) => !sideOpen(s, room.number, index) && !checked.has(`side-open:${index}`) && (index !== plan.sideLocked || sideUnlocked(s, room.number) || sideKeyTaken(s, room.number)));
+      if (door) return { kind: 'side-open', index: door.index, target: door.target };
+      const b = room.bounds;
+      const points = [...room.sideDoors.map(d=>d.target), room.spawn, ...[.2,.5,.8].flatMap(x=>[.2,.5,.8].map(z=>({x:b.minX+(b.maxX-b.minX)*x,z:b.minZ+(b.maxZ-b.minZ)*z})))];
+      return { kind: 'survey', target: points[survey % points.length] };
     }
     const task = searchTask(s, room, checked);
     return skip(task) ? null : task;
@@ -398,7 +435,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     situation() {
       const { state: s, rooms } = session();
       const room = rooms.find(({ number }) => number === s.room);
-      const keys = [inDanger(s.phase) || isChasePhase(s.phase) ? 'hotel.ai.danger' : s.phase === 'waiting' ? 'hotel.ai.uneasy' : s.phase === 'failed' ? 'hotel.ai.failed' : 'hotel.ai.safe'];
+      const keys = [inDanger(s.phase) || isChasePhase(s.phase) ? 'hotel.ai.danger' : perceivedPhase(s) === 'waiting' ? 'hotel.ai.uneasy' : s.phase === 'failed' ? 'hotel.ai.failed' : 'hotel.ai.safe'];
       if (room.plan.keyPlace) keys.push(s.key ? 'hotel.ai.hasKey' : 'hotel.ai.needsKey');
       if (!objectiveReady(s)) keys.push('hotel.ai.lever');
       if (hasRoomBit(s.broken, s.room)) keys.push('hotel.ai.dark');
