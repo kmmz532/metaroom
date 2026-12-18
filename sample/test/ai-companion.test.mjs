@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearLine, findPath, freeSpotNear, isFree } from '../plugins/ai-companion/path.js';
 import { createBrain } from '../plugins/ai-companion/brain.js';
-import { deleteModel, MODEL } from '../plugins/ai-companion/model.js';
+import { deleteModel, MODEL, MODEL_PROFILES } from '../plugins/ai-companion/model.js';
 import { cleanReply, readOrder } from '../plugins/ai-companion/orders.js';
 import en from '../plugins/ai-companion/lang/en_us.json' with { type: 'json' };
 import ja from '../plugins/ai-companion/lang/ja_jp.json' with { type: 'json' };
@@ -87,4 +87,26 @@ test('a stalled model load is retried once and then reported as failed', async (
 
 test('both languages define the same texts', () => {
   assert.deepEqual(Object.keys(ja), Object.keys(en));
+});
+
+ test('switching models terminates the old worker and initializes the selected model', async () => {
+  const workers=[];
+  const brain=createBrain({gpu:()=>({}),spawn:()=>{const w={sent:[],postMessage(value){this.sent.push(value);},terminate(){this.ended=true;}};workers.push(w);return w;}});
+  const other=Object.keys(MODEL_PROFILES).find(id=>id!==MODEL);
+  try {
+    brain.start();
+    assert.deepEqual(workers[0].sent[0],{type:'initialize',modelId:MODEL});
+    workers[0].onmessage({data:{type:'ready'}});
+    const pending=brain.reply([]);
+    assert.equal(brain.selectModel(other),true);
+    assert.equal(await pending,'');
+    assert.ok(workers[0].ended);
+    assert.deepEqual(workers[1].sent[0],{type:'initialize',modelId:other});
+    workers[0].onmessage({data:{type:'ready'}});
+    assert.equal(brain.status(),'loading');
+    workers[1].onmessage({data:{type:'ready'}});
+    assert.equal(brain.status(),'ready');
+    assert.equal(brain.selectModel('toString'),false);
+    assert.equal(brain.selectModel(other),false);
+  } finally {brain.stop();}
 });
