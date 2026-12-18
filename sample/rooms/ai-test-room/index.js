@@ -42,6 +42,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   const portal = host.plugins.get('portal');
   const entrance = gateApi.create({ color: 0x22d3ee });
   entrance.position.set(AI_TEST_GATE.x, 0, AI_TEST_GATE.z);
+  entrance.rotation.y = Math.PI;
   gardenGroup.add(entrance);
   const exit = gateApi.create({ color: 0x22d3ee });
   exit.position.set(x, 0, z + 5);
