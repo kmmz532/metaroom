@@ -275,10 +275,10 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         } else if (body) brain.start();
       }
 
-      async function removeModel() {
-        setTalk(false);
+      async function removeModel(id = selectedModel) {
+        if (id === selectedModel) setTalk(false);
         try {
-          const count = await deleteModel(globalThis.caches,selectedModel);
+          const count = await deleteModel(globalThis.caches,id);
           showToast(t(count ? 'aiCompanion.model.deleted' : 'aiCompanion.model.none'));
         } catch (error) {
           console.error('AI companion model could not be deleted', error);
@@ -351,16 +351,26 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             set: (value) => savePref(pref('face'), (face = value))
           },
           { type: 'toggle', label: t('aiCompanion.settings.talk'), note: t('aiCompanion.settings.talkNote'), value: () => talk, set: setTalk },
-          {type:'select',label:t('aiCompanion.settings.model'),options:Object.fromEntries(Object.values(MODEL_PROFILES).map(profile=>[profile.id,`${profile.label??profile.id} (${profile.sizes.q4f16} / ${profile.sizes.q4} MB)`])),value:()=>selectedModel,set:id=>{if(!Object.hasOwn(MODEL_PROFILES,id)||id===selectedModel)return;cancelAgent();history=[];selectedModel=id;savePref(pref('model'),id);brain.selectModel(id);}},
+          {type:'button',label:t('aiCompanion.model.manage'),button:t('aiCompanion.model.manage'),run:()=>context.app.settings.show('ai-models')},
           { type: 'toggle', label: t('aiCompanion.settings.reasoning'), value: () => useReasoning, set: value => savePref(pref('useReasoning'), (useReasoning = value)), disabled: () => !brain.model().thinkingTemplate },
           { type: 'toggle', label: t('aiCompanion.settings.thoughts'), note: t('aiCompanion.settings.thoughtsNote'), value: () => showThoughts, set: value => savePref(pref('showThoughts'), (showThoughts = value)), disabled: () => leads() && !brain.model().thinkingTemplate },
-          {
-            type: 'button',
-            label: t('aiCompanion.settings.delete'),
-            note: t('aiCompanion.settings.deleteNote'),
-            button: t('aiCompanion.settings.deleteButton'),
-            run: removeModel
-          }
+        ]
+      });
+
+      context.settings.addSection({
+        id: 'ai-models',
+        order: 91,
+        icon: 'robot',
+        label: t('aiCompanion.model.manage'),
+        items: () => [
+          {type:'select',label:t('aiCompanion.settings.model'),options:Object.fromEntries(Object.values(MODEL_PROFILES).map(profile=>[profile.id,`${profile.label??profile.id} (${Object.entries(profile.sizes).map(([dtype,size])=>`${dtype}: ${size} MB`).join(' / ')})`])),value:()=>selectedModel,set:id=>{if(!Object.hasOwn(MODEL_PROFILES,id)||id===selectedModel)return;cancelAgent();history=[];selectedModel=id;savePref(pref('model'),id);brain.selectModel(id);}},
+          ...Object.values(MODEL_PROFILES).map(profile=>({
+            type:'button',
+            label:profile.label,
+            note:Object.entries(profile.sizes).map(([dtype,size])=>`${dtype}: ${size} MB`).join(' / '),
+            button:t('aiCompanion.settings.deleteButton'),
+            run:()=>removeModel(profile.id)
+          }))
         ]
       });
 
