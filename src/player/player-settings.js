@@ -2,6 +2,7 @@
 import { TOP_BAR_MODES } from '../ui/frame.js';
 import { MOTION_MODES, reducedMotion } from '../reduced-motion.js';
 import { INPUT_MODES } from './input-modes.js';
+import { UI_SCALES, uiScale } from '../ui/ui-scale.js';
 import { getAutoBlinkEnabled, toggleAutoBlink } from '@metaroom/avatar/avatar-expression-state.js';
 
 export function registerPlayerSettings({
@@ -19,6 +20,7 @@ export function registerPlayerSettings({
   faceTracking,
   inputModes
 }) {
+  uiScale.apply();
   host.settings.add({
     id: 'view',
     order,
@@ -76,6 +78,13 @@ export function registerPlayerSettings({
         ),
         value: () => frame.topBarMode(),
         set: (mode) => frame.setTopBarMode(mode)
+      },
+      {
+        type: 'select',
+        label: t('metaroom.player.settings.uiScale'),
+        options: Object.fromEntries(UI_SCALES.map((v) => [v, `${Math.round(v * 100)}%`])),
+        value: () => String(uiScale.value),
+        set: (v) => uiScale.set(v)
       },
       {
         type: 'select',

@@ -4,7 +4,7 @@
   left: 16px;
   bottom: 24px;
   z-index: 35;
-  width: min(460px, calc(100vw - 32px));
+  width: min(460px, calc(calc(100vw / var(--ui-scale, 1)) - 32px));
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -21,7 +21,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  max-height: 40vh;
+  max-height: calc(40vh / var(--ui-scale, 1));
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -108,7 +108,7 @@
   left: 0;
   top: 0;
   width: max-content;
-  max-width: min(220px, 55vw);
+  max-width: min(220px, calc(55vw / var(--ui-scale, 1)));
   transform-origin: 50% 100%;
   text-align: center;
 }

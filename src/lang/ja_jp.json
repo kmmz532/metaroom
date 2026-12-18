@@ -153,6 +153,7 @@
   "metaroom.player.settings.inputMode.sprint": "走りのキー",
   "metaroom.player.settings.inputMode.hold": "押している間",
   "metaroom.player.settings.inputMode.toggle": "押すたびに切り替え",
+  "metaroom.player.settings.uiScale": "UIの大きさ",
   "metaroom.settings.keys": "キー設定",
   "metaroom.player.menu.expression": "表情",
   "metaroom.player.menu.emotes": "エモート",

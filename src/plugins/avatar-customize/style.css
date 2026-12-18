@@ -3,7 +3,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 2px 6px;
-  max-height: max(140px, calc(100dvh - 450px));
+  max-height: max(140px, calc(calc(100dvh / var(--ui-scale, 1)) - 450px));
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
