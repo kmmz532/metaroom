@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { AvatarController } from '../src/avatar/avatar-controller.js';
-import { createTrackedHands, followBlend } from '../src/avatar/pose.js';
+import { createTrackedHands, followBlend, createGait } from '../src/avatar/pose.js';
 
 // 棒と箱だけの人形。同じものを自分用と相手用に作り、同じ入力で同じ姿勢になるかを確かめる
 function figure() {
@@ -140,4 +140,32 @@ test('native VRM update limits long frame steps and resets only on discontinuity
   controller.updateNativeVrm(1 / 60, f.actor, vrm);
   assert.equal(resets, 1);
   assert.deepEqual(steps, [0.05, 1 / 60]);
+});
+
+test('native and reconstructed spring runtimes use identical frame steps and resets', () => {
+  const a = figure(), b = figure();
+  const native = new AvatarController(a), shared = new AvatarController(b);
+  const logA = [], logB = [];
+  const vrm = { springBoneManager: { reset: () => logA.push('reset') }, update: dt => logA.push(dt) };
+  const manager = { reset: () => logB.push('reset'), update: dt => logB.push(dt) };
+  for (const [x, yaw, dt] of [[0, 0, 0.016], [0.02, 0.1, 0.016], [0.04, 0.2, 0.016], [2, 0.2, 0.2], [2, 3, 0.016]]) {
+    for (const f of [a, b]) { f.actor.position.x = x; f.actor.rotation.y = yaw; }
+    native.updateNativeVrm(dt, a.actor, vrm);
+    shared.updateSpringRuntime(dt, b.actor, manager, step => manager.update(step));
+  }
+  assert.deepEqual(logA, logB);
+  assert.equal(logA.filter(x => x === 'reset').length, 3);
+});
+
+test('measured gait accelerates smoothly and resets on relocation', () => {
+  const gait = createGait();
+  gait.updateMeasured(1 / 60, 1.4);
+  assert.ok(gait.state.speed > 0 && gait.state.speed < 1.4);
+  for (let i = 0; i < 120; i++) gait.updateMeasured(1 / 60, 1.4);
+  assert.ok(Math.abs(gait.state.speed - 1.4) < 0.001);
+  const phase = gait.state.cycle;
+  gait.updateMeasured(1 / 60, 0);
+  assert.equal(gait.state.cycle, phase);
+  gait.reset();
+  assert.deepEqual(gait.state, { cycle: 0, walk: 0, run: 0, sprint: 0, speed: 0 });
 });
