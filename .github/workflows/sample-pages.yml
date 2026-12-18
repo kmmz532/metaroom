@@ -3,6 +3,10 @@ name: Deploy sample to GitHub Pages
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - README.md
+      - AGENTS.md
   workflow_dispatch:
 permissions:
   actions: read
@@ -24,6 +28,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - name: Test Pages recovery policy
+        run: python3 -m unittest discover -s .github/actions/resilient-pages -p 'test_*.py'
       - name: Compute test fingerprints
         id: test-keys
         run: node scripts/test-affected.mjs keys
@@ -105,5 +111,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: ./.github/actions/resilient-pages
