@@ -106,6 +106,7 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
         b(dx+offset,y,dz-d/2-.06,1.2,1.65,.18,trim);
         b(dx+offset,y,dz-d/2-.17,.92,1.38,.08,glass);
         for (const side of [-1,1]) {
+          if (central || Math.sign(dx) !== side) continue;
           b(dx+side*(w/2+.06),y,dz+offset,.18,1.65,1.2,trim);
           b(dx+side*(w/2+.17),y,dz+offset,.08,1.38,.92,(floor+offset)%3===0?lit:glass);
         }
@@ -119,6 +120,10 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
       b(dx,3.3,front+.65,4.3,.2,1.25,trim);
       b(dx,4.15,front+1.22,4.3,.08,.08,dark);
       for(let i=0;i<15;i++) b(dx-2.05+i*.29,3.76,front+1.22,.045,.78,.045,dark);
+      for (const side of [-1,1]) {
+        b(dx+side*2.1,4.15,front+.65,.08,.08,1.15,dark);
+        for (let i=0;i<4;i++) b(dx+side*2.1,3.76,front+.15+i*.32,.045,.78,.045,dark);
+      }
     } else {
       b(dx,4.35,front+.32,2.1,2,.65,trim);
       b(dx,4.35,front+.69,1.7,1.65,.08,glass);
