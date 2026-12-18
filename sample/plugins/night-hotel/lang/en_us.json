@@ -127,7 +127,7 @@
   "hotel.result.cause.chase": "Pursuer",
   "hotel.result.cause.timeout": "Chase time limit",
   "hotel.difficulty": "Difficulty",
-  "hotel.difficulty.classic": "Classic",
+  "hotel.difficulty.classic": "Normal",
   "hotel.difficulty.hard": "Hard",
   "hotel.difficulty.help": "Change only in room 001. Hard mode shortens warnings and wrong doors can disable the lights.",
   "hotel.terminal.system": "NIGHT HOTEL / FRONT DESK",
