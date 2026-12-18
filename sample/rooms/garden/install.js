@@ -94,7 +94,7 @@ export function installGarden(app, group) {
     }));
   }
   // Arrival points by place name (PLACES), facing north unless the place sets yaw.
-  const SPAWN_YAW = { stage: -Math.PI / 2, whiteboard: Math.PI / 2 };
+  const SPAWN_YAW = { stage: Math.PI / 2, whiteboard: -Math.PI / 2 };
   function spawnPoint(name) {
     const place = PLACES[name];
     return place ? { ...at(place.x, place.z), yaw: SPAWN_YAW[name] ?? 0 } : null;
