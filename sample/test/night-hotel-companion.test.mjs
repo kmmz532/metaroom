@@ -20,8 +20,12 @@ describe('whole runs', { concurrency: true }, () => {
 
   test('the companion carries on alone until the eliminated player revives at a checkpoint', async () => {
     await Promise.all([[7, 5, 11], [42, 31, 35]].map(async ([seed, loseAt, revived]) => {
-      const { s, log } = await simulateInWorker(seed, 1, revived, { loseAt, maxSeconds: 2500 });
+      const { s, log } = await simulateInWorker(seed, 1, revived, { loseAt, maxSeconds: 2500, probeSoloDecisions: seed === 7 });
       assert.equal(log.revived, revived, `seed ${seed}: room ${s.room}, ${s.phase}, ${JSON.stringify(s.failure)}, caught ${log.caught}`);
+      if (seed === 7) {
+        assert.ok(log.soloDecisions?.some(decision => decision.accepted), 'solo gameplay should accept a model decision');
+        assert.ok(log.soloDecisions.every(decision => !decision.actions.includes('follow')), 'no spectator-follow choice');
+      }
     }));
   });
 });

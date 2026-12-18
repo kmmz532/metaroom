@@ -11,6 +11,7 @@ function observationSummary(messages) {
     return [
       p.room != null && 'room ' + p.room,
       p.danger && 'danger',
+      p.solo && 'solo',
       p.stamina != null && 'stamina ' + p.stamina,
       p.keyFound != null && (p.keyFound ? 'key found' : 'key missing'),
       p.distanceToFriend != null && 'friend ' + p.distanceToFriend + 'm',
@@ -28,14 +29,15 @@ export function summarizeDecisionHistory(history) {
     const status = String(entry.status ?? 'pending').replace(/^(invalid \([^)]+\)):[\s\S]*$/, '$1');
     const time = Number.isFinite(entry.durationMs) ? ' · ' + (entry.durationMs / 1000).toFixed(1) + 's' : '';
     const model = entry.model?.split('/').at(-1);
-    const header = '#' + entry.id + ' · ' + status + time + (model ? ' · ' + model : '') + (entry.mode ? ' · ' + entry.mode : '');
+    const header = '#' + entry.id + ' · ' + status + time + (model ? ' · ' + model : '') + (entry.mode ? ' · ' + entry.mode : '') + (entry.policy ? ' · ' + (entry.budget?.reasoning ? entry.policy : 'direct') : '');
     const observation = observationSummary(entry.messages);
     const attempts = (entry.attempts ?? []).map(attempt => {
       const parsed = attempt.interpretation;
       const selection = attempt.parsed ?? parsed?.action ?? parsed?.candidate ?? parsed?.candidates?.join(' / ') ?? '—';
       const reason = attempt.reason ?? attempt.error ?? parsed?.rejection;
+      const attemptTime = Number.isFinite(attempt.durationMs) ? ' (' + (attempt.durationMs / 1000).toFixed(1) + 's)' : '';
       const distance = Number.isFinite(parsed?.shelterDistance) ? ' (' + parsed.shelterDistance + 'm / nearest ' + parsed.nearestShelterDistance + 'm)' : '';
-      return '  ' + (attempt.retry ? 'retry' : 'raw') + ': ' + (preview(attempt.raw) || '(empty)') + '\n  → ' + selection + (parsed?.format ? ' [' + parsed.format + ']' : '') + (reason ? ' [' + preview(reason, 80) + ']' : '') + distance;
+      return '  ' + (attempt.retry ? 'retry' : 'raw') + attemptTime + ': ' + (preview(attempt.raw) || '(empty)') + '\n  → ' + selection + (parsed?.format ? ' [' + parsed.format + ']' : '') + (reason ? ' [' + preview(reason, 80) + ']' : '') + distance;
     });
     const events = (entry.executionEvents ?? []).map(event => event.status + (event.target != null ? ' (' + event.target + ')' : ''));
     return [header, observation && '  in: ' + observation, ...attempts, events.length && '  exec: ' + events.join(' → ')].filter(Boolean).join('\n');

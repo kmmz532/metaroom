@@ -22,6 +22,7 @@ import { createTricks, EMOTES, readTrick } from './tricks.js';
 import { createActionPlan } from './action-plan.js';
 import { decisionMessages, interpretDecision } from './decision.js';
 import { summarizeDecisionHistory } from './decision-trace.js';
+import { DECISION_POLICIES, decisionBudget } from './decision-policy.js';
 import { buildMessages, examples, TOOL_SPECS } from './tool-specs.js';
 import { createStyle, DEFAULT_STYLE, ROAM_RADIUS, STYLES } from './style.js';
 import { openCustomizeDialog } from 'metaroom/plugins/avatar-customize/dialog.js';
@@ -68,6 +69,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       let enabled = loadPref(pref('enabled'), false);
       let talk = loadPref(pref('talk'), false);
       let decisionMode = loadPref(pref('decisionMode'), 'free');
+      let decisionPolicy = loadPref(pref('decisionPolicy'), 'fast', value => DECISION_POLICIES.includes(value));
       let useReasoning = loadPref(pref('useReasoning'), false);
       let showThoughts = loadPref(pref('showThoughts'), false);
       let face = loadPref(pref('face'), true);
@@ -90,6 +92,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       let area = null;
       let history = [];
       let requestVersion=0,queued=null,thinking=false;
+      let activeDecision = null;
       let lastUserAt=-Infinity,lastFreeReplyAt=-Infinity;
       function cancelAgent(cancelPlan=true){requestVersion++;queued=null;brain.cancel();if(cancelPlan)plan.cancel();}
       function rememberTurn(text,reply){
@@ -385,6 +388,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           { type: 'toggle', label: t('aiCompanion.settings.talk'), note: t('aiCompanion.settings.talkNote'), value: () => talk, set: setTalk },
           {type:'button',label:t('aiCompanion.model.manage'),button:t('aiCompanion.model.manage'),run:()=>context.app.settings.show('ai-models')},
           { type: 'select', label: 'LLM decision format (experimental)', options: { free: 'Free text', choice: 'Numbered choice', json: 'JSON' }, value: () => decisionMode, set: value => savePref(pref('decisionMode'), (decisionMode = value)) },
+          { type: 'select', label: t('aiCompanion.settings.decisionPolicy'), options: { fast: t('aiCompanion.settings.decisionFast'), bounded: t('aiCompanion.settings.decisionBounded'), deep: t('aiCompanion.settings.decisionDeep') }, value: () => decisionPolicy, set: value => savePref(pref('decisionPolicy'), (decisionPolicy = value)), disabled: () => !brain.model().thinkingTemplate },
           { type: 'toggle', label: t('aiCompanion.settings.reasoning'), value: () => useReasoning, set: value => savePref(pref('useReasoning'), (useReasoning = value)), disabled: () => !brain.model().thinkingTemplate },
           { type: 'toggle', label: t('aiCompanion.settings.thoughts'), note: t('aiCompanion.settings.thoughtsNote'), value: () => showThoughts, set: value => savePref(pref('showThoughts'), (showThoughts = value)), disabled: () => leads() && !brain.model().thinkingTemplate },
         ]
@@ -763,6 +767,83 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       hooks.on('simulation:tick', (dt) => {
         if (document.hidden && crowded()) frame(Math.min(dt, 0.25));
       });
+      function cancellationReason(job) {
+        if (job.cancelReason) return job.cancelReason;
+        if (job.version !== requestVersion) return 'request-replaced';
+        if (!present() || !talk || currentGame() !== job.playing) return 'game-ended';
+        if (job.playing.paused?.()) return 'game-paused';
+        if (performance.now() - job.started >= job.budget.timeoutMs) return 'decision-deadline';
+        return job.playing.decisionInvalidReason?.(job.request) ?? null;
+      }
+      function cancelActiveDecision(job, reason) {
+        if (activeDecision !== job || job.cancelReason) return;
+        job.cancelReason = reason;
+        brain.cancel();
+      }
+      function cancelObsoleteDecision() {
+        if (!activeDecision) return;
+        const reason = cancellationReason(activeDecision);
+        if (reason) cancelActiveDecision(activeDecision, reason);
+      }
+      function startGameDecision(playing, request) {
+        decisionCount++;lastDecision='pending';
+        const mode = decisionMode;
+        const budget = decisionBudget(decisionPolicy, mode, brain.model().thinkingTemplate, request.facts.danger);
+        const messages = decisionMessages(request.facts, mode);
+        const started = performance.now();
+        const trace = { id: request.id, model: brain.model().id, mode, policy: decisionPolicy, budget, messages, attempts: [], status: 'pending' };
+        decisionHistory.unshift(trace);
+        if (decisionHistory.length > 8) decisionHistory.pop();
+        traceDecision(trace);
+        const job = activeDecision = { playing, request, budget, started, version: requestVersion, cancelReason: null };
+        const deadline = setTimeout(() => cancelActiveDecision(job, 'decision-deadline'), budget.timeoutMs);
+        thinking=true;
+        async function attempt(reasoning, maxNewTokens, retry = false) {
+          const attemptStarted = performance.now();
+          const raw = await brain.reply(messages, {
+            temperature: reasoning ? .6 : retry ? .2 : .3, maxNewTokens, reasoning,
+            onThought: text => { if (showThoughts && !cancellationReason(job)) chat.overlay.show({ name: `${displayName()} (Thinking · Action)`, text: text.length > 240 ? `${text.slice(0,240)}…` : text, kind: 'chat' }); }
+          });
+          const cancelled = cancellationReason(job);
+          const interpretation = interpretDecision(raw,request.facts,mode);
+          trace.attempts.push({ raw, parsed: interpretation.action, interpretation, reasoning, maxNewTokens, durationMs: Math.round(performance.now()-attemptStarted), reason: cancelled ?? brain.lastReplyReason(), error: cancelled ? null : brain.lastError(), ...(retry && {retry:true}) });
+          return {raw, interpretation};
+        }
+        void (async()=>{
+          try {
+            let {raw,interpretation} = await attempt(budget.reasoning,budget.maxNewTokens);
+            if (!interpretation.action && budget.retry && !cancellationReason(job) && !queued && performance.now()-started < budget.timeoutMs-2000) {
+              lastDecision=`${brain.lastReplyReason() ?? 'invalid-action'}; retrying without reasoning`;
+              traceDecision(trace);
+              ({raw,interpretation} = await attempt(false,24,true));
+            }
+            const cancelled = cancellationReason(job);
+            const action=interpretation.action;
+            const reportOutcome = event => {
+              (trace.executionEvents ??= []).push({ elapsedMs: Math.round(performance.now()-started), ...event });
+              traceDecision(trace);
+            };
+            if (cancelled) {
+              trace.cancelReason=cancelled;
+              lastDecision=`cancelled (${cancelled})`;
+            } else if (action && playing.applyDecision?.(request,action,reportOutcome)) {
+              acceptedCount++;trace.accepted=true;lastDecision=`LLM: ${action}`;
+            } else {
+              lastDecision=action?`rejected (${playing.decisionInvalidReason?.(request) ?? 'not-applicable'})`:`invalid (${brain.lastReplyReason() ?? brain.lastError() ?? interpretation.rejection}): ${String(raw).slice(0,60)||'(empty)'}`;
+            }
+          } catch(error) {
+            lastDecision='error';console.error('Companion decision failed',error);
+          } finally {
+            clearTimeout(deadline);
+            trace.status=lastDecision;trace.durationMs=Math.round(performance.now()-started);traceDecision(trace);
+            playing.finishDecision?.(request);
+            if (activeDecision===job) activeDecision=null;
+            thinking=false;
+            if (queued) void drainAgent();
+          }
+        })();
+      }
+
       function frame(dt) {
         if(editingAvatar&&!editingAvatar())context.dialog.closeDialog();
         updateGuest(dt);
@@ -776,6 +857,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           return;
         }
         game = currentGame();
+        if (!game || game.paused()) cancelObsoleteDecision();
         if (game?.paused()) return;
         const { areas } = player;
         const here = areas.currentId() ?? null;
@@ -790,41 +872,10 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         if (game) {
           intent = game.update(body.record, order, dt, { auto, people: near });
           order = intent.order;
-          if(talk && brain.status()==='ready' && !thinking && !queued){
-            const playing=game;
-            const request=playing.takeDecisionRequest?.();
-            if(request){
-              decisionCount++;lastDecision='pending';
-              const mode = decisionMode;
-              const messages = decisionMessages(request.facts, mode);
-              const started = performance.now();
-              const trace = { id: request.id, model: brain.model().id, mode, messages, attempts: [], status: 'pending' };
-              decisionHistory.unshift(trace);
-              if (decisionHistory.length > 8) decisionHistory.pop();
-              traceDecision(trace);
-              const version=requestVersion;
-              thinking=true;
-              void (async()=>{
-                try {
-                  let raw=await brain.reply(messages,{temperature:useReasoning&&!request.facts.danger&&brain.model().thinkingTemplate ? .6 : .3,maxNewTokens:useReasoning&&!request.facts.danger&&brain.model().thinkingTemplate?384:12,reasoning:useReasoning&&!request.facts.danger,onThought:text=>{if(showThoughts&&version===requestVersion&&currentGame()===playing&&present())chat.overlay.show({name:`${displayName()} (Thinking · Action)`,text:text.length>240?`${text.slice(0,240)}…`:text,kind:'chat'});}});
-                  let interpretation = interpretDecision(raw,request.facts,mode);
-                  trace.attempts.push({ raw, parsed: interpretation.action, interpretation, reason: brain.lastReplyReason(), error: brain.lastError() });
-                  if (!interpretation.action && useReasoning && !request.facts.danger && brain.model().thinkingTemplate && version===requestVersion && currentGame()===playing && present() && !queued) {
-                    lastDecision=`${brain.lastReplyReason() ?? 'invalid-action'}; retrying without reasoning`;
-                    raw=await brain.reply(messages,{temperature:.2,maxNewTokens:24,reasoning:false});
-                    interpretation = interpretDecision(raw,request.facts,mode);
-                    trace.attempts.push({ raw, parsed: interpretation.action, interpretation, reason: brain.lastReplyReason(), error: brain.lastError(), retry: true });
-                  }
-                  const action=interpretation.action;
-                  const reportOutcome = event => {
-                    (trace.executionEvents ??= []).push({ elapsedMs: Math.round(performance.now() - started), ...event });
-                    traceDecision(trace);
-                  };
-                  if(action && version===requestVersion && currentGame()===playing && present() && playing.applyDecision?.(request,action,reportOutcome)){acceptedCount++;trace.accepted=true;lastDecision=`LLM: ${action}`;}else lastDecision=action?'rejected / stale':`invalid (${brain.lastReplyReason() ?? brain.lastError() ?? interpretation.rejection}): ${String(raw).slice(0,60)||'(empty)'}`;
-                }catch(error){lastDecision='error';console.error('Companion decision failed',error);}
-                finally{trace.status=lastDecision;trace.durationMs=Math.round(performance.now()-started);traceDecision(trace);playing.finishDecision?.(request);thinking=false;if(queued)void drainAgent();}
-              })();
-            }
+          cancelObsoleteDecision();
+          if (talk && brain.status()==='ready' && !thinking && !queued) {
+            const request=game.takeDecisionRequest?.();
+            if (request) startGameDecision(game,request);
           }
         } else {
           const friend = near[0].position;

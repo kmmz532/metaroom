@@ -2,6 +2,7 @@
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import * as THREE from 'three';
 import { createBody } from '../plugins/ai-companion/body.js';
+import { allowedActions } from '../plugins/ai-companion/decision.js';
 import { closetDoor, createCompanionGame, freeClosets, reachableClosets } from '../plugins/night-hotel/companion-game.js';
 import { chasePosition, closetIndex, closetRoom, createRun, firstRoom, isClosetHidden, isEliminated, livingMembers, passageIsOpen, sideOpen, stillness, threatExposes, threatPosition } from '../plugins/night-hotel/game.js';
 import { planRoom, roomPositions } from '../rooms/night-hotel/room-plan.js';
@@ -27,7 +28,7 @@ const boxesOf = (room, s) => [
 ];
 const reachable = (room, at, target, s) => clearApproach(at, target, boxesOf(room, s), 0);
 
-export function simulate(seed, start, end, { maxSeconds = 1500, loseAt = null, auto = true, orders = {}, playerStarts = true } = {}) {
+export function simulate(seed, start, end, { maxSeconds = 1500, loseAt = null, auto = true, orders = {}, playerStarts = true, probeSoloDecisions = false } = {}) {
   const scene = new THREE.Scene();
   const palette = createPalette();
   const positions = roomPositions(seed);
@@ -127,6 +128,16 @@ export function simulate(seed, start, end, { maxSeconds = 1500, loseAt = null, a
 
     for (const [at, value] of Object.entries(orders)) if (Math.abs(time - at) < dt / 2) order = value;
     const next = game.update(companion.record, order, dt, { auto });
+    if (probeSoloDecisions) {
+      const request = game.takeDecisionRequest();
+      if (request) {
+        if (request.facts.solo && !request.facts.danger) {
+          const actions = allowedActions(request.facts);
+          (log.soloDecisions ??= []).push({ room: request.room, actions, accepted: game.applyDecision(request, 'search') });
+        }
+        game.finishDecision(request);
+      }
+    }
     order = next.order;
     for (const key of next.say) log.said.set(key, (log.said.get(key) ?? 0) + 1);
     companion.update(dt, next, world);

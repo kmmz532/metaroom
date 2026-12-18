@@ -2,15 +2,15 @@
 export function allowedActions(facts) {
   return facts.danger
     ? (facts.shelters ?? []).map(d => 'hide-' + d.id)
-    : ['search', 'follow', 'rest', ...(facts.doors ?? []).map(d => 'inspect-' + d.id.toLowerCase())];
+    : ['search', ...(!facts.solo ? ['follow'] : []), 'rest', ...(facts.doors ?? []).map(d => 'inspect-' + d.id.toLowerCase())];
 }
 
 export function decisionMessages(facts, mode = 'free') {
   const actions = allowedActions(facts);
-  const identity = 'I am MetAI, a character inside the hotel. This is my own decision, not a player request. I act as a hotel companion, not an assistant answering a question. The next message is my observation snapshot. My previous selection is an intention, not proof of execution. Only recorded outcomes establish what happened. Do not restate the snapshot. ';
+  const identity = 'I am MetAI inside the hotel, choosing my own next action, not answering a player. The next message is my observation. Selections are intentions; only recorded outcomes establish what happened. Do not restate the observation. ';
   const system = identity + (facts.danger
     ? 'Choose the known shelter with the smallest distance in meters. Smaller distance means closer. Select one allowed action.'
-    : 'You are a hotel companion. Advance safely together. Continue useful work and avoid repeating failed actions. Stamina ranges from 0 (exhausted) to 100 (full). Distances are meters. Explored points count visited locations, not score. Empty doors means none observed. Follow when separated, rest when tired, search for missing keys. Never invent observations. Choose immediately from allowedActions.');
+    : 'Advance safely. Continue useful work; avoid repeating failures. Stamina: 0 exhausted, 100 full. Distances are meters. Explored points are visited locations. Empty doors means none observed. Search for missing keys; rest when tired. Follow a living companion when separated, if offered. Only use observed facts. Choose immediately from allowedActions.');
   const { goal, previousDecision, recentResults, previousRoomResults, unreachablePoints, ...perception } = facts;
   const actionMeanings = Object.fromEntries(actions.map(action => {
     if (action === 'search') return [action, 'Explore reachable locations for the key or objective'];

@@ -8,6 +8,8 @@ import { difficultyOf, circuitOn, closetCode, closetIndex, closetRoom, FINALE_CI
 import { CHASE_START, ROOM_COUNT } from '../../rooms/night-hotel/room-plan.js';
 import { motionDelay } from './interaction-motion.js';
 import { createMemory } from '../ai-companion/memory.js';
+import { allowedActions } from '../ai-companion/decision.js';
+import { decisionContextRejection } from '../ai-companion/decision-policy.js';
 import { findPath } from '../ai-companion/path.js';
 import { atExitApproach, contains } from '../../rooms/night-hotel/world-map.js';
 import { chooseHotelFriend } from './companion-target.js';
@@ -133,6 +135,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
   let decisionCooldown = 0;
   let dangerObserved = false;
   let decisionPending = false;
+  let decisionControl = null;
   let decisionEvent = true;
   const actionMemory = createMemory();
   function rememberAction(action,result){actionMemory.remember(roomNumber,action,result);}
@@ -190,6 +193,8 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     const player = friend?.position ?? view.player;
     const playerId = friend?.id ?? view.playerId;
     const id = body.id;
+    const lead = isEliminated(s, playerId) || ![...living].some(member => member !== id);
+    decisionControl = { id, auto, order, solo: lead };
     const at = body.position;
     const says = [];
     let nextOrder = order;
@@ -270,7 +275,6 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       return finish({ place: true });
     }
     // プレイヤーが襲われて観戦している間は、復活できる中間地点まで1人で進む
-    const lead = isEliminated(s, playerId);
     const frontier = rooms.find((room) => room.number === s.room);
     const kind = frontier.plan.threat;
     const hard = difficultyOf(s) === 'hard';
@@ -290,7 +294,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       decisionRequest=null;decisionPending=false;decisionSerial++;decisionCooldown=0;
       if(danger && auto && s.room>1){
         const shelters=freeClosets(s,rooms).filter(({room,closet})=>knownClosets.has(closetCode(room.number,closet.index))).map(({room,closet})=>({id:closetCode(room.number,closet.index),distance:Math.round(distance(at,closet.target)*10)/10}));
-        if (shelters.length) decisionRequest={id:++decisionSerial,room:s.room,run:runKey,createdAt:performance.now(),facts:{danger:true,stamina:Math.round(stamina.value),shelters}};
+        if (shelters.length) decisionRequest={id:++decisionSerial,room:s.room,run:runKey,createdAt:performance.now(),facts:{danger:true,room:s.room,solo:lead,stamina:Math.round(stamina.value),shelters}};
       }
     }
     base.hotelFear = perceivedPhase(s) === 'waiting' ? 0.35 : s.phase === 'warning' || perceivedPhase(s) === 'rebound' ? 0.75 : s.phase === 'passing' || isChasePhase(s.phase) ? 1 : 0;
@@ -447,7 +451,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     if (pause) return finish({ face: gesture ? { x: gesture.params.position[0], z: gesture.params.position[2] } : player });
     const ready = (s.phase === 'safe' || difficultyOf(s) === 'hard' && s.phase === 'rebound') && (!frontier.plan.keyPlace || s.key) && finaleReady(s) && objectiveReady(s) && !livingMembers(s).some(([, code]) => code);
     const playerRoom = rooms.find((room) => contains(room.bounds, player));
-    if (playerRoom === frontier && s.phase !== 'opening') roomTime += dt;
+    if ((lead ? here === frontier : playerRoom === frontier) && s.phase !== 'opening') roomTime += dt;
     if(s.room===1){
       if(order==='open'||order==='search')nextOrder='follow';
       if(order==='wait')return finish({face:player});
@@ -478,10 +482,16 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       for(const door of frontier.sideDoors) if(keyVisible(at,body.heading,door.target,{dark,beam:base.hotelBeam}) && reachable(frontier,at,door.target,s)) {if(!observedDoors.has(door.index))decisionEvent=true;observedDoors.add(door.index);}
     }
     decisionCooldown = Math.max(0, decisionCooldown - dt);
-    if (auto && helping && order === 'follow' && !decisionPending && !decisionRequest && (!decisionCooldown || decisionEvent && decisionCooldown<=9)) {
-      decisionRequest = { id: ++decisionSerial, room: s.room, run: runKey, createdAt:performance.now(), facts: { goal: 'advance safely with companion', previousDecision:decision?.action??null, recentResults:actionMemory.recall(roomNumber).current,previousRoomResults:actionMemory.recall(roomNumber).previous, unreachablePoints:unreachablePoints.size, room: junctionBacktrack(s) ? null : s.room, keyFound: s.key, stamina: Math.round(stamina.value), distanceToFriend: Math.round(distance(at,player)), doors: frontier.sideDoors.filter(d=>observedDoors.has(d.index)).map(d=>({id:String.fromCharCode(65+d.index),open:sideOpen(s,s.room,d.index),distance:Math.round(distance(at,d.target)*10)/10,visited:[...visitedPoints].some(p=>p.startsWith(`door:${d.index}:`))})), exploredPoints: visitedPoints.size, visibleKey: discovered.has('key') } };
+    // Let inference start while rule-based following is still running. A lone AI has no follow target.
+    const canDecide = auto && order === 'follow' && !ready && ['safe', 'waiting', ...(hard ? ['rebound'] : [])].includes(s.phase) && here === frontier && (lead || playerRoom === frontier && roomTime >= 2);
+    if (canDecide && !decisionPending && !decisionRequest && (!decisionCooldown || decisionEvent && decisionCooldown<=9)) {
+      decisionRequest = { id: ++decisionSerial, room: s.room, run: runKey, createdAt:performance.now(), facts: { goal: lead ? 'advance safely alone' : 'advance safely with companion', solo: lead, previousDecision:decision?.action??null, recentResults:actionMemory.recall(roomNumber).current,previousRoomResults:actionMemory.recall(roomNumber).previous, unreachablePoints:unreachablePoints.size, room: junctionBacktrack(s) ? null : s.room, keyFound: s.key, stamina: Math.round(stamina.value), distanceToFriend: lead ? null : Math.round(distance(at,player)), doors: frontier.sideDoors.filter(d=>observedDoors.has(d.index)).map(d=>({id:String.fromCharCode(65+d.index),open:sideOpen(s,s.room,d.index),distance:Math.round(distance(at,d.target)*10)/10,visited:[...visitedPoints].some(p=>p.startsWith(`door:${d.index}:`))})), exploredPoints: visitedPoints.size, visibleKey: discovered.has('key') } };
       decisionCooldown = 12;
       decisionEvent=false;
+    }
+    if (decision && !decision.facts.danger && Boolean(decision.facts.solo) !== lead) {
+      decision.reportOutcome?.({status:'companion-changed',action:decision.action});
+      decision=null;decisionEvent=true;decisionCooldown=0;
     }
     let chosen = decision?.room === s.room && decision.run === runKey ? decision.action : null;
     // Finish transient intentions instead of following or resting indefinitely.
@@ -489,8 +499,9 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       rememberAction(chosen,'completed');
       decision=null;chosen=null;decisionEvent=true;decisionCooldown=0;
     }
-    const searching = order === 'search' || (lead || playerRoom === frontier && helping) && chosen !== 'follow' && !(chosen === 'rest' && stamina.value < 80);
-    if (chosen === 'rest' && stamina.value < 80 && distance(at,player)<4 && order==='follow') return finish({face:player});
+    const modelHelping = canDecide && (chosen === 'search' || chosen?.startsWith('inspect-'));
+    const searching = order === 'search' || (lead || playerRoom === frontier && (helping || modelHelping)) && chosen !== 'follow' && !(chosen === 'rest' && stamina.value < 80);
+    if (chosen === 'rest' && stamina.value < 80 && (lead || distance(at,player)<4) && order==='follow') return finish(lead ? {} : {face:player});
     const task = searching && ['safe', 'waiting', ...(hard ? ['rebound'] : [])].includes(s.phase) ? nextTask(s, frontier, body, base.hotelBeam) : null;
     if (task?.kind === 'survey') {
       if(surveyTarget!==task.pointId){surveyTarget=task.pointId;surveyWait=0;}
@@ -588,6 +599,22 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     return skip(task) ? null : task;
   }
 
+  function decisionInvalidReason(request, queued = false) {
+    const s = session()?.state;
+    if (!s || !decisionControl) return 'game-ended';
+    const member = s.party.find(([id]) => id === decisionControl.id);
+    return decisionContextRejection(request, {
+      ...decisionControl,
+      run: runKey, room: s.room, revision: decisionSerial,
+      terminal: terminal(s.phase), down: !member || isEliminated(s, decisionControl.id),
+      hidden: isClosetHidden(member?.[1]),
+      chase: isChasePhase(s.phase),
+      danger: difficultyOf(s) === 'hard' ? dangerObserved : inDanger(s.phase),
+      opening: s.phase === 'opening' || doing?.kind === 'door',
+      keyFound: s.key
+    }, performance.now(), queued);
+  }
+
   return {
     active: () => {
       const on = Boolean(session());
@@ -595,9 +622,21 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       return on;
     },
     paused,
-    takeDecisionRequest(){const request=decisionRequest;decisionRequest=null;if(request)decisionPending=true;return request;},
+    takeDecisionRequest(){
+      const request=decisionRequest;
+      decisionRequest=null;
+      if (!request) return null;
+      if (decisionInvalidReason(request, true)) { decisionCooldown=0; decisionEvent=true; return null; }
+      decisionPending=true;
+      return request;
+    },
+    decisionInvalidReason,
     finishDecision(request){if(request?.id===decisionSerial)decisionPending=false;},
-    applyDecision(request,action,reportOutcome){if(typeof action==='string' && request?.run===runKey && performance.now()-request.createdAt<(request.facts.danger?15000:90000) && request.room===session()?.state.room && request.id===decisionSerial && (!action.startsWith('inspect-')||request.facts.doors?.some(d=>`inspect-${d.id.toLowerCase()}`===action)) && (request.facts.danger ? request.facts.shelters.some(d=>`hide-${d.id}`===action) : /^(search|follow|rest|inspect-[a-f])$/.test(action))){decision={...request,action,reportOutcome};return true;}return false;},
+    applyDecision(request,action,reportOutcome){
+      if (decisionInvalidReason(request) || !allowedActions(request.facts).includes(action)) return false;
+      decision={...request,action,reportOutcome};
+      return true;
+    },
     progress(id){
       const view=session();if(!view)return null;
       const s=view.state,room=view.rooms.find(r=>r.number===s.room);
