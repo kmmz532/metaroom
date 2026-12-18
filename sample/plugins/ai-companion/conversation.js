@@ -9,7 +9,7 @@ export function wantsAction(text, calm = true) {
     sequenceRequest.test(text) || /(?:座(?:ろう|らない)|すわ(?:ろう|らない)|休(?:もう|まない)|歩(?:こう|かない)|散歩し(?:よう|ない)|行こう|行かない|手伝って|お願い|頼む)[。！!？?]*$|(?:して|やって|動いて|行って|来て|見て|やろう|しよう)(?:みて|ほしい|くれる|くれない|ください|ね)?[。！!？?]*$|\b(?:please|could you|can you|let's)\b/i.test(text));
 }
 export function worldQuestion(text) {
-  return /ベンチ|椅子|いす|イス|座席|ソファ|噴水|庭|ここ|どこ|近く|場所|部屋|席|\b(?:bench|chair|seat|garden|fountain|room|where|nearby|here)\b/i.test(text);
+  return /鍵|カギ|かぎ|何をする|なにをする|何する|なにする|次は|見つけ|探し|危険|怪物|ベンチ|椅子|いす|イス|座席|ソファ|噴水|庭|ここ|どこ|近く|場所|部屋|席|\b(?:bench|chair|seat|garden|fountain|room|where|nearby|here|key|danger|what next)\b/i.test(text);
 }
 export function buildConversationMessages({ system, name, facts = [], history = [], text }) {
   return [
