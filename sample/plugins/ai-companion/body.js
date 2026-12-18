@@ -102,6 +102,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   let request = 0;
   let path = null;
   let planAge = Infinity;
+  let failedGoal = null; // 経路が見つからなかった行き先
   let stuck = 0;
   let slot = null; // ついて歩くときの立ち位置 { from: 決めたときのプレイヤーの位置, at }
   let pace = 0; // 歩く速さ。急に歩き出したり止まったりしないよう、目標の速さへ少しずつ近づける
@@ -258,9 +259,12 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       planAge = Infinity;
     } else if (visible && goal && !done(position) && !(slot && walking && distance(position, goal) < 0.65 && Math.hypot(friendVelocity.x, friendVelocity.z) > 0.3)) {
       planAge += dt;
-      if (planAge >= REPLAN_SECONDS || !path?.length) {
+      // 行けない場所は全域を調べることになるため、行き先が変わらない間は毎フレーム調べ直さない
+      const unreachable = !path && failedGoal && distance(failedGoal, goal) < 0.5;
+      if (planAge >= REPLAN_SECONDS || (!path?.length && !unreachable)) {
         planAge = 0;
         path = findPath(position, goal, { boxes: steering.boxes(), bounds: world.bounds, done });
+        failedGoal = path ? null : { x: goal.x, z: goal.z };
       }
       record.blocked = !path;
       if(requestedSeat){seatBlocked=path?0:seatBlocked+dt;if(seatBlocked>2)requestedSeat=null;}

@@ -80,7 +80,8 @@ function simulate(seed, start, end, { maxSeconds = 1500, loseAt = null, auto = t
   const still = new Map();
   let time = 0;
   const dt = 1 / 20;
-  for (; time < maxSeconds && s.phase !== 'failed' && s.phase !== 'complete' && s.room <= end; time += dt) {
+  // 復活を確かめる場合は、復活した時点で終える
+  for (; time < maxSeconds && !log.revived && s.phase !== 'failed' && s.phase !== 'complete' && s.room <= end; time += dt) {
     const list = active();
     const frontier = list.at(-1);
     // プレイヤー役: 最前の部屋に立ち、危険なら近いクローゼットに隠れ、追跡では出口へ走る。鍵と扉は仲間に任せる
