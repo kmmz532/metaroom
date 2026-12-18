@@ -231,8 +231,13 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   host.registries.register('interactable', 'ai-test-harmonograph', {
     action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
       target: { x: x - 4.65, z: z + drawingZ }, reach: 1.1,
-      name: 'Harmonograph (' + ratios[drawingMode].join(':') + ')', verb: 'Change frequency ratio',
+      name: 'Harmonograph (' + ratios[drawingMode].join(':') + ')', verb: drawingHeld ? 'Advance phase' : 'Change frequency ratio',
       run: () => {
+        if (drawingHeld) {
+          drawingPhase = (drawingPhase + Math.PI / 8) % (Math.PI * 2);
+          updateDrawing();
+          return;
+        }
         drawingMode = (drawingMode + 1) % ratios.length;
         drawingPhase = 0;
         updateDrawing();
@@ -240,7 +245,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     } : null
   });
   hooks.on('frame', dt => {
-    if (!group.visible) return;
+    if (!group.visible || drawingHeld) return;
     drawingPhase = (drawingPhase + dt * 0.35) % (Math.PI * 2);
     updateDrawing();
   });
@@ -353,6 +358,24 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       run: () => {
         reliefMode = (reliefMode + 1) % reliefAngles.length;
         relief.rotation.y = reliefAngles[reliefMode] * Math.PI / 180;
+      }
+    } : null
+  });
+  // A phase portrait turns the existing harmonograph into a visitor-controlled
+  // drawing: freeze the motion and advance its phase in deliberate steps.
+  let drawingHeld = false;
+  const phaseControlZ = drawingZ + 1.45;
+  const phaseLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
+  box(-5.84, 1.25, phaseControlZ, 0.12, 0.38, 0.48, frame);
+  box(-5.75, 1.25, phaseControlZ, 0.06, 0.22, 0.32, phaseLamp);
+  host.registries.register('interactable', 'ai-test-drawing-hold', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target: { x: x - 4.65, z: z + phaseControlZ }, reach: 0.65,
+      name: 'Drawing phase (' + (drawingHeld ? 'Held' : 'Moving') + ')',
+      verb: drawingHeld ? 'Resume drawing' : 'Hold drawing',
+      run: () => {
+        drawingHeld = !drawingHeld;
+        phaseLamp.color.setHex(drawingHeld ? 0xf5bd68 : 0x75d9e8);
       }
     } : null
   });
