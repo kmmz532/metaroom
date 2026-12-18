@@ -10,7 +10,7 @@ export const AI_TEST_BOUNDS = {
 };
 
 export function installAiTestRoom(app, gardenGroup, auto = true) {
-  const { host, scene } = app;
+  const { host, scene, hooks } = app;
   const group = new THREE.Group();
   group.visible = false;
   scene.add(group);
@@ -54,6 +54,35 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       minZ: z - 4, maxZ: z - 1.6, topY: 0.88
     });
   }
+  // A visitor can tune the sculpture's orbit without a score or a goal.
+  const orbit = new THREE.Group();
+  orbit.position.copy(sculpture.position);
+  group.add(orbit);
+  const ringMaterial = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
+  for (let i = 0; i < 3; i++) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9 + i * 0.14, 0.018, 8, 48), ringMaterial);
+    ring.rotation.set(i * Math.PI / 3, i * Math.PI / 4, 0);
+    orbit.add(ring);
+  }
+  const modes = [0x75d9e8, 0xf5bd68, 0xc4a5ff];
+  let mode = 0;
+  const target = { x, z: z + 1.15 };
+  host.registries.register('interactable', 'ai-test-resonance', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target, reach: 1.5, name: 'Resonance sculpture', verb: 'Tune resonance',
+      run: () => {
+        mode = (mode + 1) % modes.length;
+        ringMaterial.color.setHex(modes[mode]);
+        display.color.setHex(modes[mode]);
+        sculpture.material.color.setHex(modes[mode]);
+      }
+    } : null
+  });
+  hooks.on('frame', dt => {
+    if (!group.visible) return;
+    orbit.rotation.y += dt * (0.25 + mode * 0.35);
+    orbit.rotation.x += dt * 0.12;
+  });
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
   const portal = host.plugins.get('portal');
