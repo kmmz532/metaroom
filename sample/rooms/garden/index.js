@@ -285,6 +285,18 @@ export function createGarden(gardenGroup) {
   }
   box(8.5, 3.5, 17.2, 10.6, 0.16, 0.24, metal);
 
+  // Audience benches face the screen (+Z), leaving the central stage approach open.
+  for (const x of [5.2, 12.8]) {
+    const z = 13.3;
+    box(x, 0.45, z, 2.4, 0.12, 0.65, wood);
+    box(x, 0.78, z - 0.28, 2.4, 0.48, 0.1, wood);
+    for (const dx of [-0.9, 0.9]) box(x + dx, 0.2, z, 0.12, 0.4, 0.5, metal);
+    solid(x, z, 2.4, 0.65);
+    for (const dx of [-0.8, 0, 0.8]) {
+      seats.push({ x: GARDEN.x + x + dx, wz: GARDEN.z + z, seatY: 0.51, faceYaw: 0, approachYaw: 0 });
+    }
+  }
+
   // Mirror lounge on the east lawn. The reflector itself is created in main.js.
   ground(15, 0, 7, 10, stone, 0.013);
   box(18.2, 1.55, 0, 0.22, 3.1, 8.4, stage);
