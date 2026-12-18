@@ -199,6 +199,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       const gazeMotion=()=>{const fear=fearMotion();return fear>0?Math.min(1,.45+fear*.75):0;};
       hooks.filter('player:pose-context', (pose) => ({ ...pose, heldRight: canHoldLight() ? lightDraw : 0, tremor: reducedMotion.matches ? 0 : fearMotion(), anxiousGaze: reducedMotion.matches ? gazeMotion() * .35 : gazeMotion() }));
+      // 参加者のアバターにも、自分と同じ明かりを持つ手と震えを付ける
+      hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldRight: action.hotelLightDraw ?? Number(action.hotelLight === true), tremor: reducedMotion.matches ? 0 : action.hotelFear || 0 }));
       function resumeCheckpoint(room, value, difficulty = difficultyOf(run?.state)) {
         if (!authority() || !run || run.state.room !== 1 || !inHotel()) return;
         const party = run.state.party.map(([id]) => id);

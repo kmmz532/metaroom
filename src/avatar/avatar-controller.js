@@ -40,7 +40,8 @@ export class AvatarController {
     humanoid = null,
     resolveEmote = () => null,
     local = null,
-    applyPose = applyBodyPose
+    applyPose = applyBodyPose,
+    remoteContext = (context) => context
   } = {}) {
     this.root = root;
     this.actor = actor;
@@ -50,6 +51,7 @@ export class AvatarController {
     this.humanoid = humanoid;
     this.resolveEmote = resolveEmote;
     this.applyPose = applyPose;
+    this.remoteContext = remoteContext;
     this.hands = {};
     this.eyes = new AnxiousEyes();
     this.look = local ? local.look : { yaw: 0, pitch: 0 };
@@ -71,7 +73,7 @@ export class AvatarController {
     const t = (action.t || 0) + Math.max(0, actionAge);
     const active = def && t < def.duration;
     const blend = active ? emoteBlend(def, t) : 0;
-    return {
+    return this.remoteContext({
       root: this.root,
       actor: this.actor,
       rig: this.rig,
@@ -84,10 +86,8 @@ export class AvatarController {
       tuck: action.tuck || 0,
       floor: action.floor,
       carry: action.carry,
-      heldRight: action.hotelLightDraw ?? Number(action.hotelLight === true),
-      tremor: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : action.hotelFear,
       emote: { id: active ? action.id : null, def: active ? def : null, t, blend, params: action.params, prone }
-    };
+    }, action);
   }
 
   update(dt, { pose, action = {}, actionAge = 0 } = {}) {

@@ -85,3 +85,32 @@ test('a received posture settles exactly, so lying down ends for others too', ()
   for (let i = 0; i < 60; i++) prone = followBlend(prone, 0, 1 / 60);
   assert.equal(prone, 0);
 });
+
+test('plugin pose fields reach others through the remote pose context', () => {
+  const mine = figure();
+  const theirs = figure();
+  const local = new AvatarController({
+    local: {
+      look: { yaw: 0, pitch: 0 },
+      lookTarget: () => ({ yaw: 0, pitch: 0 }),
+      context: () => ({ ...mine, hipY: mine.height * 0.5, local: true, hands: createTrackedHands(), heldRight: 1, emote: { id: null } })
+    }
+  });
+  const remote = new AvatarController({
+    ...theirs,
+    remoteContext: (context, action) => ({ ...context, heldRight: action.held })
+  });
+  const pose = [0, 0, 0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < 30; i++) {
+    local.update(1 / 60, { pose });
+    remote.update(1 / 60, { pose, action: { held: 1 } });
+  }
+  for (const f of [mine, theirs]) f.actor.updateMatrixWorld(true);
+  const a = mine.rig.rightUpperArm.bone.matrixWorld.elements;
+  theirs.rig.rightUpperArm.bone.matrixWorld.elements.forEach((v, i) => assert.ok(Math.abs(v - a[i]) < 1e-6));
+  const idle = figure();
+  const plain = new AvatarController(idle);
+  for (let i = 0; i < 30; i++) plain.update(1 / 60, { pose, action: { held: 1 } });
+  idle.actor.updateMatrixWorld(true);
+  assert.notDeepEqual(idle.rig.rightUpperArm.bone.matrixWorld.elements, a);
+});

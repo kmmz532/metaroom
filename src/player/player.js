@@ -306,6 +306,8 @@ export function createPlayer(
       ...poseOptions.context?.()
     });
   }
+  // 参加者のアバターの姿勢に渡す状態。player:remote-pose-context で、受け取った動作（action）から項目を加える
+  const remotePoseContext = (context, action) => hooks.applyFilters('player:remote-pose-context', context, action);
   // 姿勢を当てる。pose.apply で置き換えられる（相手のアバターにも使う）
   function applyPose(phase, walk, run, sprint, sit, dt, context = poseContext()) {
     if (context.local) shownHands.length = 0;
@@ -725,6 +727,7 @@ export function createPlayer(
     hipY,
     floorLift: () => floorLift,
     poseContext,
+    remotePoseContext,
     applyPose,
     resolveEmote,
     isSharedEmote,

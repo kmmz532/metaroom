@@ -219,6 +219,8 @@ setup(context) {
 | `player:stand-from-prone` | 判定 | なし。`false` を返すと、ジャンプのキーでうつ伏せから起きない |
 | `player:colliders` | 書き換え | 当たり判定の箱の配列 `{ minX, maxX, minZ, maxZ, topY? }` |
 | `player:supports` | 書き換え | 乗れる箱（`topY` を持つもの）の配列 |
+| `player:pose-context` | 書き換え | 自分のアバターの姿勢に渡す状態（`heldRight`・`tremor` など） |
+| `player:remote-pose-context` | 書き換え | 参加者のアバターの姿勢に渡す状態と、受け取った動作 `action`。`player:pose-context` で加えた項目は、ここでも `action` から加える |
 | `look:enabled` | 判定 | なし。`false` を返すと、マウスやタッチで視点を回さない |
 | `view:avatar` | 判定 | なし。`false` を返すと自分のアバターを隠す |
 | `view:arms` | 判定 | なし。`false` を返すと1人称の腕を重ねない |

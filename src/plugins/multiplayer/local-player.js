@@ -22,7 +22,8 @@ export function playerOptions(player) {
         height,
         humanoid,
         resolveEmote: player.resolveEmote,
-        applyPose: player.applyPose
+        applyPose: player.applyPose,
+        remoteContext: player.remotePoseContext
       }),
     localState: () => ({
       pose: [
