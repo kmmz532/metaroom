@@ -170,11 +170,11 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
       mesh(new THREE.IcosahedronGeometry(.19,1),leaves[i%3],x+side*5.4-1.3+i*.43,.48,z+3.5);
       if(flowers) mesh(new THREE.IcosahedronGeometry(.10,1),flowers[i%3],x+side*5.4-1.3+i*.43,.67,z+3.5);
     }
-    b(side*6.5,.48,7.5,2,.12,.65,dark);
-    b(side*6.5,.83,7.78,2,.48,.09,dark);
-    for(const offset of [-.75,.75]) b(side*6.5+offset,.23,7.5,.1,.46,.55,trim);
-    solid(x+side*6.5,z+7.5,2,.65);
-    for(const offset of [-.48,.48]) addSeat?.(x+side*6.5+offset,z+7.38,.54,Math.PI);
+    b(side*5.2,.48,7.5,2,.12,.65,dark);
+    b(side*5.2,.83,7.78,2,.48,.09,dark);
+    for(const offset of [-.75,.75]) b(side*5.2+offset,.23,7.5,.1,.46,.55,trim);
+    solid(x+side*5.2,z+7.5,2,.65);
+    for(const offset of [-.48,.48]) addSeat?.(x+side*5.2+offset,z+7.38,.54,Math.PI);
   }
   // Flush entrance landing: decorative low steps flank a level accessible route.
   ground(x,z+1.9,2.1,1.2,stone,.021);
@@ -222,7 +222,7 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
     for(let i=0;i<5;i++){
       const px=x+side*(5+i*1.3),pz=z+7+Math.sin(i*.7)*1.5;
       // Keep the clubroom gate and its approach free of landscaping.
-      if (px > 1 && pz > -26 && pz < -19) continue;
+      if (px > -2.825 && pz > -26 && pz < -19) continue;
       ground(px,pz,1.15,1.15,grass,.018);
       mesh(new THREE.IcosahedronGeometry(.55,1),leaves[i%3],px,.48,pz);
       solid(px,pz,1.05,1.05);
