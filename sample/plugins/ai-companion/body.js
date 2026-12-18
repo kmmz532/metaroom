@@ -180,8 +180,8 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     if (goal && goal === friend) {
       // 止まっている間は、プレイヤーが少し動いただけでは立ち位置を変えない。
       // 歩いている間は立ち位置を先へ動かし続け、着くたびに止まらないようにする
-      if (!slot || distance(slot.from, friend) > (walking ? 0.3 : 1.4)) {
-        const at = spotBeside(friend, friendYaw, position, { boxes: world.boxes() });
+      if (!slot || distance(slot.from, friend) > (walking ? 0.65 : 1.4)) {
+        const at = spotBeside(friend, friendYaw, position, { boxes: world.boxes(), bounds: world.bounds, preferredSide: slot?.at?.side });
         slot = { from: { x: friend.x, z: friend.z }, at };
       }
       if (slot.at) {
