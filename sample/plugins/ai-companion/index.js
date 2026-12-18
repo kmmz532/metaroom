@@ -307,10 +307,26 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       });
       let inferenceDisplay = loadPref(pref('inferenceDisplay'), false);
       const inferenceBadge = document.createElement('div');
-      inferenceBadge.style.cssText = 'position:fixed;right:12px;top:70px;z-index:30;padding:8px 12px;background:rgba(20,20,20,.85);color:white;border-radius:6px;pointer-events:none;font-size:12px';
+      inferenceBadge.style.cssText = 'position:fixed;right:12px;top:70px;z-index:30;padding:8px 12px;background:rgba(20,20,20,.85);color:white;border-radius:6px;pointer-events:auto;font-size:12px;max-width:min(460px,85vw)';
       inferenceBadge.hidden = true;
       document.body.append(inferenceBadge);
       context.onDispose(() => inferenceBadge.remove());
+      const inferenceSummary = document.createElement('div');
+      const inferenceDetails = document.createElement('details');
+      const inferenceLabel = document.createElement('summary');
+      inferenceLabel.textContent = 'LLM decision trace';
+      const inferenceTrace = document.createElement('pre');
+      inferenceTrace.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;margin:6px 0';
+      const copyTrace = document.createElement('button');
+      copyTrace.textContent = 'Copy JSON';
+      copyTrace.addEventListener('click', () => navigator.clipboard.writeText(inferenceTrace.textContent).catch(console.error));
+      inferenceDetails.append(inferenceLabel, copyTrace, inferenceTrace);
+      inferenceBadge.append(inferenceSummary, inferenceDetails);
+      const decisionHistory = [];
+      function traceDecision(entry) {
+        inferenceTrace.textContent = JSON.stringify(decisionHistory, null, 2);
+        return entry;
+      }
       let inferenceStart = null;
       let decisionCount=0, acceptedCount=0, lastDecision='—';
       context.on('frame', () => {
@@ -318,7 +334,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         if (active && inferenceStart === null) inferenceStart = performance.now();
         if (!active) inferenceStart = null;
         inferenceBadge.hidden = !inferenceDisplay;
-        if (!inferenceBadge.hidden) inferenceBadge.textContent = `${displayName()} · ${brain.model().label} · ${active ? `${t('aiCompanion.debug.inferring')} ${((performance.now()-inferenceStart)/1000).toFixed(1)} s` : brain.status()} · LLM ${acceptedCount}/${decisionCount} · ${lastDecision}`;
+        if (!inferenceBadge.hidden) inferenceSummary.textContent = `${displayName()} · ${brain.model().label} · ${active ? `${t('aiCompanion.debug.inferring')} ${((performance.now()-inferenceStart)/1000).toFixed(1)} s` : brain.status()} · LLM ${acceptedCount}/${decisionCount} · ${lastDecision}`;
       });
       hooks.filter('settings:debug', items => [...items, {type:'toggle',label:t('aiCompanion.debug.inferenceDisplay'),value:()=>inferenceDisplay,set:value=>savePref(pref('inferenceDisplay'),(inferenceDisplay=value))}]);
       context.settings.addSection({
@@ -764,19 +780,27 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             const request=playing.takeDecisionRequest?.();
             if(request){
               decisionCount++;lastDecision='pending';
+              const messages = decisionMessages(request.facts);
+              const started = performance.now();
+              const trace = { id: request.id, model: brain.model().id, messages, attempts: [], status: 'pending' };
+              decisionHistory.unshift(trace);
+              if (decisionHistory.length > 8) decisionHistory.pop();
+              traceDecision(trace);
               const version=requestVersion;
               thinking=true;
               void (async()=>{
                 try {
-                  let raw=await brain.reply(decisionMessages(request.facts),{temperature:useReasoning&&!request.facts.danger&&brain.model().thinkingTemplate ? .6 : .3,maxNewTokens:useReasoning&&!request.facts.danger&&brain.model().thinkingTemplate?384:12,reasoning:useReasoning&&!request.facts.danger,onThought:text=>{if(showThoughts&&version===requestVersion&&currentGame()===playing&&present())chat.overlay.show({name:`${displayName()} (Thinking · Action)`,text:text.length>240?`${text.slice(0,240)}…`:text,kind:'chat'});}});
+                  let raw=await brain.reply(messages,{temperature:useReasoning&&!request.facts.danger&&brain.model().thinkingTemplate ? .6 : .3,maxNewTokens:useReasoning&&!request.facts.danger&&brain.model().thinkingTemplate?384:12,reasoning:useReasoning&&!request.facts.danger,onThought:text=>{if(showThoughts&&version===requestVersion&&currentGame()===playing&&present())chat.overlay.show({name:`${displayName()} (Thinking · Action)`,text:text.length>240?`${text.slice(0,240)}…`:text,kind:'chat'});}});
+                  trace.attempts.push({ raw, parsed: parseDecision(raw,request.facts), reason: brain.lastReplyReason(), error: brain.lastError() });
                   if (!parseDecision(raw,request.facts) && useReasoning && !request.facts.danger && brain.model().thinkingTemplate && version===requestVersion && currentGame()===playing && present() && !queued) {
                     lastDecision=`${brain.lastReplyReason() ?? 'invalid-action'}; retrying without reasoning`;
-                    raw=await brain.reply(decisionMessages(request.facts),{temperature:.2,maxNewTokens:24,reasoning:false});
+                    raw=await brain.reply(messages,{temperature:.2,maxNewTokens:24,reasoning:false});
+                    trace.attempts.push({ raw, parsed: parseDecision(raw,request.facts), reason: brain.lastReplyReason(), error: brain.lastError(), retry: true });
                   }
                   const action=parseDecision(raw,request.facts);
-                  if(action && version===requestVersion && currentGame()===playing && present() && playing.applyDecision?.(request,action)){acceptedCount++;lastDecision=`LLM: ${action}`;}else lastDecision=action?'rejected / stale':`invalid (${brain.lastReplyReason() ?? brain.lastError() ?? 'action-format'}): ${String(raw).slice(0,60)||'(empty)'}`;
+                  if(action && version===requestVersion && currentGame()===playing && present() && playing.applyDecision?.(request,action)){acceptedCount++;trace.accepted=true;lastDecision=`LLM: ${action}`;}else lastDecision=action?'rejected / stale':`invalid (${brain.lastReplyReason() ?? brain.lastError() ?? 'action-format'}): ${String(raw).slice(0,60)||'(empty)'}`;
                 }catch(error){lastDecision='error';console.error('Companion decision failed',error);}
-                finally{playing.finishDecision?.(request);thinking=false;if(queued)void drainAgent();}
+                finally{trace.status=lastDecision;trace.durationMs=Math.round(performance.now()-started);traceDecision(trace);playing.finishDecision?.(request);thinking=false;if(queued)void drainAgent();}
               })();
             }
           }
