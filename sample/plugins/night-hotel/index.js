@@ -1,4 +1,4 @@
-import { advanceItemDraw, ITEM_VISIBLE_DRAW, ITEM_READY_DRAW } from './item-draw.js';
+import { advanceEquipment, ITEM_VISIBLE_DRAW, ITEM_READY_DRAW } from './item-draw.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from '../../rooms/night-hotel/world-map.js';
 import * as THREE from 'three';
@@ -1614,11 +1614,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           }
         }
         syncInventory(s);
-        if(lightDraw<=0)heldCode=selectedCode;
-        const previousDraw = lightDraw;
-        const wanted = Boolean(heldCode)&&heldCode===selectedCode&&canHoldLight();
-        lightDraw = advanceItemDraw(lightDraw, wanted, dt);
-        if (wanted && previousDraw < ITEM_READY_DRAW && lightDraw >= ITEM_READY_DRAW && heldCode!=='P') sound.play(heldCode==='L'?'lighter':'switch', 0.6);
+        const equipment = advanceEquipment(heldCode, lightDraw, selectedCode, canHoldLight(), dt);
+        heldCode = equipment.held;
+        lightDraw = equipment.draw;
+        if (equipment.becameReady && heldCode!=='P') sound.play(heldCode==='L'?'lighter':'switch', 0.6);
 
         glowLight.visible = true;
         glowLight.position.set(actor.position.x, actor.position.y + 0.8, actor.position.z);
