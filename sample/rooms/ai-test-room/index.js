@@ -37,6 +37,23 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   sculpture.position.set(x, 1.5, z);
   group.add(sculpture);
   const colliders = [{ minX: x - 0.7, maxX: x + 0.7, minZ: z - 0.7, maxZ: z + 0.7, topY: 0.7 }];
+  // Two wall-side workstations leave the central sculpture and portal aisle free.
+  const worktop = material(0x708b9b);
+  const frame = material(0x182b38);
+  const display = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
+  for (const dx of [-4.6, 4.6]) {
+    box(dx, 0.82, -2.8, 1.4, 0.12, 2.4, worktop);
+    for (const dz of [-3.8, -1.8]) {
+      box(dx, 0.38, dz, 1.2, 0.76, 0.12, frame);
+    }
+    const side = Math.sign(dx);
+    box(dx + side * 0.38, 1.19, -2.8, 0.12, 0.62, 1.1, frame);
+    box(dx + side * 0.31, 1.19, -2.8, 0.025, 0.49, 0.95, display);
+    colliders.push({
+      minX: x + dx - 0.7, maxX: x + dx + 0.7,
+      minZ: z - 4, maxZ: z - 1.6, topY: 0.88
+    });
+  }
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
   const portal = host.plugins.get('portal');
