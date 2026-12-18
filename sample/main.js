@@ -108,8 +108,8 @@ gardenVideo.crossOrigin = 'anonymous';
 host.registries.register('interactable', 'garden-equipment', { action: () => [
   {
     target: { x: GARDEN.x - 16, z: GARDEN.z + 5.5 },
-    name: 'Whiteboard',
-    verb: 'Draw',
+    name: 'ホワイトボード',
+    verb: '描く',
     reach: 2,
     label: 'Garden: Whiteboard',
     visible: () => host.plugins.get('portal')?.area() === 'garden',
@@ -118,8 +118,8 @@ host.registries.register('interactable', 'garden-equipment', { action: () => [
   },
   {
     target: { x: GARDEN.x, z: GARDEN.z + 9.5 },
-    name: 'Stage screen',
-    verb: 'Play video',
+    name: 'ステージスクリーン',
+    verb: '動画再生',
     reach: 2.5,
     label: 'Garden: Video',
     visible: () => host.plugins.get('portal')?.area() === 'garden',
@@ -130,7 +130,7 @@ host.registries.register('interactable', 'garden-equipment', { action: () => [
       url.type = 'url';
       url.placeholder = 'https://example.org/video.mp4';
       const play = document.createElement('button');
-      play.textContent = 'Play';
+      play.textContent = '再生';
       play.onclick = async () => {
         try {
           const source = new URL(url.value);
@@ -139,11 +139,11 @@ host.registries.register('interactable', 'garden-equipment', { action: () => [
           gardenScreens.showVideo('garden-stage', gardenVideo);
           await gardenVideo.play();
         } catch {
-          showToast('Unable to play video');
+          showToast('動画を再生できない');
         }
       };
       const stop = document.createElement('button');
-      stop.textContent = 'Stop';
+      stop.textContent = '停止';
       stop.onclick = () => {
         gardenVideo.pause();
         gardenVideo.removeAttribute('src');
@@ -151,7 +151,7 @@ host.registries.register('interactable', 'garden-equipment', { action: () => [
         gardenScreens.clear('garden-stage');
       };
       panel.append(url, play, stop);
-      dialog.openDialog('garden-video', 'Garden video', panel);
+      dialog.openDialog('garden-video', '動画プレーヤー', panel);
     }
   }
 ].filter(item => item.visible()) });
@@ -339,7 +339,7 @@ hooks.on('frame', () => {
   const mp = host.plugins.get('multiplayer');
   const rows = mp.isConnected()
     ? ['Online: ' + (mp.members().length + 1), 'You', ...mp.members().map(id => mp.memberLabel(id))]
-    : ['Offline', 'You'];
+    : ['オフライン', 'You'];
   const key = JSON.stringify(rows);
   if (key !== memberBoardKey) {
     memberBoardKey = key;
@@ -378,7 +378,7 @@ host.use(ball({
 }));
 host.use(ball({
   id: 'garden-ball-2',
-  label: 'Small ball',
+  label: '小さいボール',
   group: gardenGroup,
   area: 'garden',
   spawn: { x: GARDEN.x - 12, z: GARDEN.z + 12 },
