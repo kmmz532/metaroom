@@ -17,7 +17,7 @@ import { cleanReply, readOrder } from './orders.js';
 import { availableTools, toolPrompt, parseAgentOutput } from './agent-tools.js';
 import { createTricks, EMOTES, readTrick } from './tricks.js';
 import { createActionPlan } from './action-plan.js';
-import { createStyle, DEFAULT_STYLE, STYLES } from './style.js';
+import { createStyle, DEFAULT_STYLE, ROAM_RADIUS, STYLES } from './style.js';
 import { openCustomizeDialog } from 'metaroom/plugins/avatar-customize/dialog.js';
 import { readCustomValue } from 'metaroom/avatar/avatar-customize.js';
 import { findPath } from './path.js';
@@ -73,7 +73,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       let game = null;
       let order = 'follow';
       // ゲームの外での動き方（style.js）
-      let lobby = DEFAULT_STYLE, roamWait = 0;
+      let lobby = DEFAULT_STYLE, roamWait = 0, freeClock = 10, restClock = 0;
       const style = createStyle();
       let area = null;
       let history = [];
@@ -381,6 +381,21 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         return Boolean(player.sitState.active&&close(player.group.position)||mp.isSeatOccupied(seat));
       }
       const chairCandidates=()=>seats().filter(s=>!occupied(s));
+      // おまかせで歩き回る間に、ときどき自分から何かをする
+      function freeAction(dt){
+        if(restClock){
+          if((restClock-=dt)<=0){restClock=0;body.stand();}
+          return;
+        }
+        if((freeClock-=dt)>0||!tricks.roaming())return;
+        freeClock=8+Math.random()*7;
+        const roll=Math.random();
+        if(roll<.3){
+          const at=body.record.position,chair=chairCandidates().find(s=>Math.hypot(s.x-at.x,s.wz-at.z)<ROAM_RADIUS);
+          if(chair&&body.sit(chair)){tricks.cancel();restClock=12+Math.random()*14;}
+        }else if(roll<.55)tricks.play(['wave','cheer','clap'][Math.floor(Math.random()*3)]);
+        else if(roll<.75){tricks.cancel();tricks.start({id:Math.random()<.5?'jump':'spin'});}
+      }
       function startSit(sender){
         if(currentGame()||!body?.isVisible())return false;
         if(body.seatStatus()==='done'&&!occupied(body.seat))return true;
@@ -530,8 +545,14 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           order = want === 'stay' ? 'wait' : 'follow';
           roamWait = Math.max(0, roamWait - dt);
           if (want !== 'roam' && tricks.roaming()) tricks.cancel();
-          else if (want === 'roam' && !tricks.active() && !roamWait) {
-            tricks.start({ id: 'wander', seconds: 30, quiet: true, origin: style.anchor });
+          if (lobby === 'auto' && want === 'follow' && restClock) {
+            restClock = 0;
+            body.stand();
+          }
+          if (want === 'roam' && lobby === 'auto') freeAction(dt);
+          if (want === 'roam' && !tricks.active() && !roamWait && !body.seat) {
+            const free = lobby === 'auto';
+            tricks.start({ id: 'wander', seconds: 30, quiet: true, origin: style.anchor, radius: free ? ROAM_RADIUS : 2.8 });
             roamWait = 2;
           }
           const gap = Math.hypot(friend.x - body.record.position.x, friend.z - body.record.position.z);

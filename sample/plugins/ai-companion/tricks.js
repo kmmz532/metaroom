@@ -59,10 +59,10 @@ export function createTricks({ durationOf, random = Math.random }) {
     cancel,
     play,
     // quiet は自分から歩き回るとき。終わっても発言しない。origin は歩き回る中心
-    start({ id, count=1, seconds=10, quiet=false, origin=null }) {
+    start({ id, count=1, seconds=10, quiet=false, origin=null, radius=2.8 }) {
       if (EMOTES.includes(id)) return play(id);
       if(!['circle','spin','jump','wander'].includes(id))return false;
-      move = { id, count, seconds:Math.max(3,Math.min(30,seconds)), time: 0, turned: 0, stalled: 0, quiet, origin: origin && { x: origin.x, z: origin.z } };
+      move = { id, count, seconds:Math.max(3,Math.min(30,seconds)), time: 0, turned: 0, stalled: 0, quiet, radius, origin: origin && { x: origin.x, z: origin.z } };
       return true;
     },
     // プレイヤーがエモートを始めたとき。少し間を置いて返す
@@ -97,10 +97,10 @@ export function createTricks({ durationOf, random = Math.random }) {
           const boxes=world.boxes(),bounds=world.bounds;
           move.goal=null;move.chosen=move.time;
           for(let i=0;i<16;i++){
-            const angle=random()*Math.PI*2,r=1+random()*1.8;
+            const angle=random()*Math.PI*2,r=1+random()*(move.radius-1);
             const goal={x:move.origin.x+Math.sin(angle)*r,z:move.origin.z+Math.cos(angle)*r};
             if(dist(at,goal)<.7||goal.x<bounds.minX+.25||goal.x>bounds.maxX-.25||goal.z<bounds.minZ+.25||goal.z>bounds.maxZ-.25||dist(goal,friend)<.65)continue;
-            if(isFree(goal,boxes,.25)&&clearLine(at,goal,boxes,.22)){move.goal=goal;break;}
+            if(isFree(goal,boxes,.25)&&(move.radius>3||clearLine(at,goal,boxes,.22))){move.goal=goal;break;}
           }
           if(!move.goal)return end('wanderBlocked');
         }
