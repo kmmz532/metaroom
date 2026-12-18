@@ -353,6 +353,21 @@ export function createGarden(gardenGroup) {
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
   const updateHotel = createHotelAnimation();
+  // Local light pools avoid adding a shadow-casting light for every lamp.
+  const lampLights = [];
+  for (const x of [-8.5, 8.5]) {
+    for (const z of [-9.5, 9.5]) {
+      const light = new THREE.PointLight(0xffd6a0, 0, 8, 2);
+      light.position.set(x, 2.65, z);
+      group.add(light);
+      lampLights.push(light);
+    }
+  }
+  const dayTint = new THREE.Color(0xffffff);
+  const nightTint = new THREE.Color(0x657da6);
+  const surfaceColors = [grass, stone, wood].map(mat => ({ mat, base: mat.color.clone() }));
+  const tint = new THREE.Color();
+  let lastNight = -1;
   // One instanced draw call for the fountain droplets.
   const count = 96;
   const droplets = new THREE.InstancedMesh(
@@ -383,7 +398,13 @@ export function createGarden(gardenGroup) {
     const hour = now.getHours() + now.getMinutes() / 60;
     const night = Math.max(1 - THREE.MathUtils.smoothstep(hour, 5, 7), THREE.MathUtils.smoothstep(hour, 17, 19));
     updateHotel(dt, night);
-    glow.emissiveIntensity = 0.08 + night * 0.92;
+    if (Math.abs(night - lastNight) > 0.001) {
+      lastNight = night;
+      glow.emissiveIntensity = 0.08 + night * 0.92;
+      for (const light of lampLights) light.intensity = night * 10;
+      tint.copy(dayTint).lerp(nightTint, night * 0.65);
+      for (const { mat, base } of surfaceColors) mat.color.copy(base).multiply(tint);
+    }
     for (let i = 0; i < count; i++) {
       const angle = (i % 8) * Math.PI / 4;
       const phase = (elapsed * 0.9 + Math.floor(i / 8) / 12) % 1;
