@@ -22,7 +22,7 @@ import { wrapAngle, dampHeading } from '../util.js';
 
 // 移動速度（m/s）。メニューの「速度」で選ぶ
 export const SPEEDS = [1.0, 1.6, 2.15, 3.0, 4.2];
-const CROUCH_SPEED = 0.8;
+export const CROUCH_SPEED = 0.8;
 const DEEP_CROUCH_SPEED = 0.6;
 const CRAWL_SPEED = 0.62;
 const SCOOT_SPEED = 0.45; // 床に座ったまま移動する速さ（m/s）
