@@ -341,6 +341,7 @@ hooks.on('frame', () => {
 host.use(spatialPen({
   group: gardenGroup,
   area: 'garden',
+  spawn: { x: GARDEN.x - 16, z: GARDEN.z + 6.5 },
   bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half }
 }));
 host.use(ball({
