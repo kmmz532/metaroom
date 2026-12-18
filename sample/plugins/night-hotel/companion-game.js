@@ -132,8 +132,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
         if (stamina.exhausted > 0) {
           intent = { face: intent.face, visible: intent.visible };
           base.hotelExhausted = true;
-          base.id = 'hotel-exhaustion';
-          base.params = {};
+          Object.assign(base, stamina.action);
           gesture = null;
           doing = null;
         }
