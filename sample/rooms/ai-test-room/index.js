@@ -204,6 +204,45 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     waveTime = (waveTime + dt) % Math.PI;
     updateWave();
   });
+  // A mechanical drawing exhibit traces two perpendicular oscillations.
+  // Mounted on the west wall, it does not occupy the walking surface.
+  const drawingZ = 0;
+  box(-5.84, 1.65, drawingZ, 0.12, 1.8, 2.1, frame);
+  const drawingPoints = new Float32Array(257 * 3);
+  const drawingGeometry = new THREE.BufferGeometry();
+  drawingGeometry.setAttribute('position', new THREE.BufferAttribute(drawingPoints, 3));
+  const drawing = new THREE.Line(drawingGeometry, new THREE.LineBasicMaterial({ color: 0xf5dc75 }));
+  drawing.position.set(x - 5.75, 1.65, z + drawingZ);
+  drawing.frustumCulled = false;
+  group.add(drawing);
+  const ratios = [[1, 1], [2, 3], [3, 4], [5, 4]];
+  let drawingMode = 0, drawingPhase = 0;
+  const updateDrawing = () => {
+    const [a, b] = ratios[drawingMode];
+    for (let i = 0; i <= 256; i++) {
+      const angle = i / 256 * Math.PI * 2;
+      drawingPoints[i * 3 + 1] = 0.72 * Math.sin(a * angle + drawingPhase);
+      drawingPoints[i * 3 + 2] = 0.9 * Math.sin(b * angle);
+    }
+    drawingGeometry.attributes.position.needsUpdate = true;
+  };
+  updateDrawing();
+  host.registries.register('interactable', 'ai-test-harmonograph', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target: { x: x - 4.65, z: z + drawingZ }, reach: 1.1,
+      name: 'Harmonograph (' + ratios[drawingMode].join(':') + ')', verb: 'Change frequency ratio',
+      run: () => {
+        drawingMode = (drawingMode + 1) % ratios.length;
+        drawingPhase = 0;
+        updateDrawing();
+      }
+    } : null
+  });
+  hooks.on('frame', dt => {
+    if (!group.visible) return;
+    drawingPhase = (drawingPhase + dt * 0.35) % (Math.PI * 2);
+    updateDrawing();
+  });
   // A visitor can tune the sculpture's orbit without a score or a goal.
   const orbit = new THREE.Group();
   orbit.position.copy(sculpture.position);
