@@ -1628,3 +1628,31 @@ body > :not(#canvas-container):not(canvas):not(.chat-bubble-layer) {
 .screen-browser output { min-width: 56px; text-align: center; }
 .screen-browser form { flex-wrap: wrap; }
 .screen-browser form input { min-width: 180px; }
+
+.display-panel .display-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid #64748b66;
+  border-radius: 10px;
+}
+.display-panel .display-section legend {
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.display-panel .display-section p {
+  margin: 0;
+}
+.display-panel .display-section select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  font: inherit;
+}
+.display-panel .video-player-buttons {
+  margin: 0;
+}
