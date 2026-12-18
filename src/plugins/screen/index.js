@@ -92,12 +92,17 @@ export function safeUrl(value) {
   }
 }
 
+function isVisible(mesh) {
+  for (let node = mesh; node; node = node.parent) if (!node.visible) return false;
+  return true;
+}
+
 export function createScreens({ camera, container = document.body, hooks }) {
   const screens = new Map(); // 物の id → { id, mesh, size, original, video, element, url }
 
   // 映像が流れている間は、操作がなくても滑らかに見える頻度で描画する
   hooks?.filter('render:rate', (rate) => {
-    for (const { video } of screens.values()) if (video && !video.element.paused) return Math.max(rate, 30);
+    for (const { video, element } of screens.values()) if (element || (video && !video.element.paused)) return Math.max(rate, 30);
     return rate;
   });
 
@@ -202,7 +207,7 @@ export function createScreens({ camera, container = document.body, hooks }) {
   function project(screen) {
     const { element } = screen;
     if (!element) return;
-    const quad = projectQuad(screen.mesh, screen.size, camera);
+    const quad = screen.mesh.visible && screen.mesh.parent && isVisible(screen.mesh) ? projectQuad(screen.mesh, screen.size, camera) : null;
     element.wrapper.style.visibility = quad ? 'visible' : 'hidden';
     if (quad) element.wrapper.style.transform = quadTransform(element.pixels[0], element.pixels[1], quad);
   }
