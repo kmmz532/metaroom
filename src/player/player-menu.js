@@ -76,6 +76,7 @@ export function registerPlayerMenu({
       label: label('speed'),
       icon: 'person-running',
       order: 30,
+      disabled: !host.hooks.applyFilters('player:speed-selection-enabled', true),
       children: () =>
         movement.SPEED_LEVELS.map((level, i) => ({
           label: level.label,
