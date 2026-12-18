@@ -16,7 +16,7 @@ export function surpriseWeights(parts, time=0, reduced=false) {
 }
 export function surpriseMode(parts, native) {
   const eyes=parts.has('eyeWide'), mouth=parts.has('mouthO')||parts.has('mouthOpen');
-  return eyes&&mouth||!native&&(eyes||mouth||parts.has('browUp')||parts.has('browSad'))?'custom':native?'native':null;
+  return native?'native':eyes||mouth||parts.has('browUp')||parts.has('browSad')?'custom':null;
 }
 
 export default function surprised({ player }) {
@@ -58,8 +58,7 @@ export default function surprised({ player }) {
       context.hooks.filter('player:pose-context',pose=>({...pose,anxiousGaze:Math.max(pose.anxiousGaze??0,gaze()*(reducedMotion.matches?.35:1))}));
       context.hooks.filter('multiplayer:action',action=>gaze()>(action.hotelGaze??0)
         ? {...action,hotelGaze:gaze(),hotelGazeTime:Math.round(player.controller.eyes.time*1000)/1000}:action);
-      // Prefer the composed expression if the model has usable individual eye
-      // and mouth morphs, even if it declares a nominal surprised preset.
+      // Keep the native expression when the model provides one.
       context.hooks.filter('player:expression-items',items=>mode()&&native()
         ? items.map(item=>item.id==='surprised'?{...item,active:isActive(),run:toggle}:item):items);
       context.menu.add('expression',()=>!native()&&mode()?[{
