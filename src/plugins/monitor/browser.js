@@ -1,4 +1,4 @@
-export function createScreenBrowser(initialUrl, { t, mediaSource, onShare }) {
+export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUnshare }) {
   function normalize(value) {
     try {
       const url = new URL(value.includes('://') ? value : 'https://' + value);
@@ -143,6 +143,7 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare }) {
     const share = button(t('video-player.shareUrl'), () => onShare(active.url));
     form.append(share);
   }
+  if (onUnshare) form.append(button(t('video-player.unshareUrl'), onUnshare));
   form.onsubmit = event => { event.preventDefault(); navigate(active, address.value); };
   root.append(tabs, form, views);
   add(initial);
