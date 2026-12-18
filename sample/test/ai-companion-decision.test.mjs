@@ -1,0 +1,28 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { allowedActions, decisionMessages, parseDecision } from '../plugins/ai-companion/decision.js';
+
+test('only observed doors are valid decisions', () => {
+  const facts = { doors: [{ id: 'C' }] };
+  assert.deepEqual(allowedActions(facts), ['search', 'follow', 'rest', 'inspect-c']);
+  assert.equal(parseDecision('**inspect-C** Because it is unexplored.', facts), 'inspect-c');
+  assert.equal(parseDecision('inspect-F', facts), null);
+  assert.equal(parseDecision('I might search', facts), null);
+  assert.equal(parseDecision('searching', facts), null);
+});
+
+test('danger decisions only accept known shelters', () => {
+  const facts = { danger: true, shelters: [{ id: 12 }] };
+  assert.equal(parseDecision('hide-12', facts), 'hide-12');
+  assert.equal(parseDecision('hide-13', facts), null);
+  assert.equal(parseDecision('search', facts), null);
+});
+
+test('decision prompt separates memory and observations', () => {
+  const facts = { goal: 'advance', stamina: 100, previousDecision: 'search', recentResults: [{ action: 'search', result: 'failed' }], doors: [] };
+  const input = JSON.parse(decisionMessages(facts)[1].content);
+  assert.equal(input.goal, 'advance');
+  assert.equal(input.perception.stamina, 100);
+  assert.equal(input.memory.previousDecision, 'search');
+  assert.deepEqual(input.allowedActions, ['search', 'follow', 'rest']);
+});
