@@ -148,14 +148,19 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
       }
       // Where to stand so that the right foot meets the ball.
       const footSide = 0.07;
+      // Both actions target the ball: picked up when close, kicked (walking up to it) from farther away.
+      const pickReach = 0.9;
+      const kickRange = 3;
+      const ballDistance = () => Math.hypot(mesh.position.x - actor.position.x, mesh.position.z - actor.position.z);
       const standDistance = () => kickReach(context.player.hipY?.(), context.player.avatar?.height) + radius * 0.85;
       const footCanReach = () => Math.abs(mesh.position.y - radius - actor.position.y) < 0.3;
       const canKick = () => active() && !held && !kick && footCanReach() && !context.player.sitState?.active &&
-        !context.player.movement?.isProne() && !context.player.movement?.jump.active && actor.position.distanceTo(mesh.position) < 1.8;
+        !context.player.movement?.isProne() && !context.player.movement?.jump.active && ballDistance() < kickRange;
       function startKick() {
         const toBall = Math.atan2(mesh.position.x - actor.position.x, mesh.position.z - actor.position.z);
         // Keep the player's aim when the ball is roughly ahead; otherwise turn to the ball.
-        const ahead = Math.abs(wrapAngle(toBall - actor.rotation.y)) < 0.6;
+        const angle = Math.abs(wrapAngle(toBall - actor.rotation.y));
+        const ahead = angle < 0.6 && ballDistance() * Math.sin(angle) < 0.6;
         kick = { yaw: ahead ? actor.rotation.y : toBall, time: 0, hit: false };
       }
       function cancelKick() {
@@ -192,7 +197,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
             kickPhase = .001;
             return false;
           }
-          if (kick.time > 1.2) { cancelKick(); return false; }
+          if (kick.time > 2) { cancelKick(); return false; }
           if (distance <= 0.05) return false;
           context.player.gait?.advance(dt, step / dt);
           return true;
@@ -214,12 +219,12 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
       });
       context.register('interactable', id, {
         action() {
-          if (!active() || !hands.available(id)) return null;
+          if (!active() || kick || !hands.available(id)) return null;
           return {
             target: mesh.position,
             name: label,
             verb: held ? '投げる' : '拾う',
-            reach: 1.6,
+            reach: canKick() ? pickReach : 1.6,
             async run() {
               if (!hands.claim(id)) return;
               if (!(await acquire())) { hands.release(id); return; }
@@ -238,7 +243,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
         }
       });
       context.register('interactable', id + '.controls', { action: () => [
-        { label: '蹴る：' + label, visible: canKick, run: async () => {
+        { label: '蹴る：' + label, reach: kickRange, visible: canKick, run: async () => {
           if (!canKick() || !(await acquire())) return;
           if (!canKick()) { if (!kick && !held) await release(); return; }
           startKick();
@@ -248,7 +253,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
         }},
         { label: '返す：' + label, visible: active, run: async () => { if (await acquire()) { reset(); await release(); } } }
       ].filter(item => item.visible()).map(item => ({
-        target: mesh.position, reach: 1.8, name: label, verb: item.label, run: item.run
+        target: mesh.position, reach: item.reach ?? 1.8, name: label, verb: item.label, run: item.run
       })) });
       let landed = false;
       // Reflect the velocity off a surface. Gentle landings settle instead of bouncing on.

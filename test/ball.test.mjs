@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import ball from '../src/plugins/ball/index.js';
+import { createActionFinder } from '../src/interaction/actions.js';
 import { KICK_CONTACT, kickPose, kickReach } from '../src/avatar/pose.js';
 import { overlapsBoxXZ, resolveBoxXZ, resolveSphere } from '../src/player/collision.js';
 
@@ -87,7 +88,7 @@ test('a thrown ball bounces off a wall, stays in bounds and comes to rest on the
   assert.ok(Math.abs(b.mesh.position.y - 0.23) < 1e-6);
 });
 
-for (const [name, x, z, yaw] of [['ahead', 0, 1.4, 0], ['behind', 0, -1.4, 0], ['beside', 1.2, 0, 0], ['too close', 0, 0.2, 0]])
+for (const [name, x, z, yaw] of [['ahead', 0, 1.4, 0], ['far away', 0.5, 2.8, 0], ['behind', 0, -1.4, 0], ['beside', 1.2, 0, 0], ['too close', 0, 0.2, 0]])
   test(`a kick steps up to a ball ${name} and the foot meets it`, async t => {
     const b = setup(t, [], { x, z });
     b.actor.rotation.y = yaw;
@@ -113,6 +114,20 @@ for (const [name, x, z, yaw] of [['ahead', 0, 1.4, 0], ['behind', 0, -1.4, 0], [
     assert.equal(phase(), 0);
     assert.equal(b.items['ball.kick'].active(), false);
   });
+
+test('the prompt offers the kick from 0.9 m to 3 m and the pick-up closer in', t => {
+  const b = setup(t, [], { x: 0, z: 0 });
+  const entries = [b.items.ball, b.items['ball.controls']];
+  const finder = createActionFinder({
+    registries: { of: () => new Map(entries.entries()) },
+    distanceTo: p => Math.hypot(p.x - b.actor.position.x, p.z - b.actor.position.z),
+    reach: 1.5
+  });
+  const verbAt = z => { b.actor.position.z = -z; return finder.find()?.verb ?? null; };
+  assert.equal(verbAt(0.6), '拾う');
+  for (const z of [1, 1.5, 2, 2.9]) assert.match(verbAt(z), /^蹴る/);
+  assert.equal(verbAt(3.1), null);
+});
 
 test('a ball on a rack cannot be kicked, and an unreachable one stays put', async t => {
   assert.equal(setup(t).controls().some(item => item.verb.startsWith('蹴る')), false);
