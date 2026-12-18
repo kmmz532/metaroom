@@ -69,9 +69,7 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
     root.add(model);
     const overlays = prepareAvatarMeshes(model, {
       imageEntries: [],
-      texturePool: [],
       clothTargets: [],
-      unityMatTexGuidMap: new Map(),
       ...options,
       ...common,
       unityMatTexGuidMap: common.unityMaterials ?? new Map(),
@@ -93,6 +91,25 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
     async acquire(id) {
       const model = models.find((m) => m.id === id);
       if (!model) throw new Error(`標準アバターがありません: ${id}`);
+      if (model.entries) {
+        // Uploaded models are not permanent shared templates.
+        const template = await createTemplate(model);
+        const customizer = template.definition && createCustomizer(template.definition, template.root);
+        annotateSharedGaze(template.root, template.root, template);
+        let released = false;
+        return {
+          root: template.root,
+          customization: customizer ? { definition: template.definition, get value() { return customizer.value; }, set: value => customizer.set(value) } : null,
+          customize: async value => customizer?.set(value),
+          release() {
+            if (released) return;
+            released = true;
+            customizer?.dispose();
+            template.root.removeFromParent();
+            VRMUtils.deepDispose(template.root);
+          }
+        };
+      }
       if (!templates.has(id)) {
         const loading = createTemplate(model);
         templates.set(id, loading);
