@@ -1,5 +1,7 @@
 // マルチプレイで、ホストの仲間の姿と動きをほかの参加者へ送る形式。
 // 出来事（multiplayer:send）は JSON で512文字までのため、数値を丸め、入りきらなければ手の動きを省く
+import { cleanPose } from 'metaroom/multiplayer/remote-action.js';
+import { compactAction } from 'metaroom/multiplayer/state-gate.js';
 import { EMOTES } from './tricks.js';
 
 export const SEND_SECONDS = 0.1;
@@ -10,15 +12,16 @@ const EXPRESSIONS = ['joy', 'surprised', 'sad'];
 const round = (key, value) => (typeof value === 'number' ? Math.round(value * 1000) / 1000 : value);
 
 export function cleanCompanionName(value){return typeof value==='string'?value.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,24):'';}
-export function packState(record, { avatar, crouch, count, seated=0, name }) {
-  const { id, params, expression, look, blink, ...rest } = record.action;
+// pose・歩数・動作の時刻は、ほかの参加者の状態（multiplayer の state）と同じ意味
+export function packState(record, { avatar, pose, name }) {
+  const { id, params, expression, look, blink, steps, t, blend, ...rest } = compactAction(record.action);
   const state = {
     v: avatar,
     p: [record.position.x, record.position.y, record.position.z, record.heading],
-    c: crouch,
-    s: seated||undefined,
+    q: pose.map((v,i)=>Math.round((i===7?v%(2*Math.PI):v)*100)/100),
+    k: steps,
     m: cleanCompanionName(name)||undefined,
-    n: count,
+    t: id ? t : undefined,
     e: expression,
     l: Array.isArray(look) && look.some(Boolean) ? look : undefined,
     i: id,
@@ -26,7 +29,7 @@ export function packState(record, { avatar, crouch, count, seated=0, name }) {
     a: rest
   };
   let packed = JSON.parse(JSON.stringify(state, round));
-  if (JSON.stringify(packed).length > LIMIT) packed = { ...packed, i: undefined, r: undefined };
+  if (JSON.stringify(packed).length > LIMIT) packed = { ...packed, i: undefined, r: undefined, t: undefined };
   if(JSON.stringify(packed).length>LIMIT)delete packed.m;
   if (JSON.stringify(packed).length > LIMIT) delete packed.l;
   return packed;
@@ -40,6 +43,10 @@ export function readState(raw) {
   if (typeof extra.area === 'string' && extra.area.length <= 64) action.area = extra.area;
   if (EXPRESSIONS.includes(raw.e)) action.expression = raw.e;
   if (EMOTES.includes(raw.i) || raw.i === 'hotel-exhaustion') action.id = raw.i;
+  if (Number.isSafeInteger(raw.k) && raw.k >= 0 && raw.k <= 0xffffffff) action.steps = raw.k;
+  if (Number.isFinite(raw.t)) action.t = Math.max(0, Math.min(10, raw.t));
+  if (Number.isFinite(extra.tuck)) action.tuck = Math.max(0, Math.min(1, extra.tuck));
+  if (extra.floor === true) action.floor = true;
   const at = raw.r?.position;
   if (raw.i === 'hotel-reach' && Array.isArray(at) && at.length === 3 && at.every((n) => Number.isFinite(n) && Math.abs(n) <= POSITION_LIMIT)) {
     action.id = raw.i;
@@ -47,12 +54,9 @@ export function readState(raw) {
   }
   return {
     avatar: typeof raw.v === 'string' && raw.v.length <= 64 ? raw.v : '',
-    position: { x: raw.p[0], y: raw.p[1], z: raw.p[2] },
-    heading: raw.p[3],
-    crouch: raw.c === 1 ? 1 : 0,
-    seated: Number.isFinite(raw.s)?Math.max(0,Math.min(1,raw.s)):0,
+    p: [...raw.p],
+    pose: cleanPose(raw.q),
     name:cleanCompanionName(raw.m),
-    count: Number.isSafeInteger(raw.n) ? raw.n : 0,
     action,
     raw: { ...extra, hotelReach: raw.r }
   };

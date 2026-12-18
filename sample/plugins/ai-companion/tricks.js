@@ -1,5 +1,6 @@
 // 頼まれた動き（一周する、回る、跳ねる、エモート）と、プレイヤーのエモートへの返事。
 // 動きは intent（body.js）に重ねる値として返す
+import { JUMP_SECONDS } from 'metaroom/player/movement.js';
 import { clearLine, isFree } from './path.js';
 const TRICKS = [
   ['wander', /うろうろ|ウロウロ|ぶらぶら|ブラブラ|(適当|てきとう|テキトー|テキトウ|自由|好き)に.{0,6}(歩|ある|動|うご)|\b(wander|roam)\b/i],
@@ -34,8 +35,7 @@ const RADIUS = 1.3;
 const AHEAD = 1; // 円の少し先を目標にし、歩きながら曲がる
 const STALLED = 2;
 const SPIN_SECONDS = 0.9;
-const JUMP_SECONDS = 0.55;
-const JUMP_HEIGHT = 0.42;
+const HOP_SECONDS = JUMP_SECONDS + 0.15; // 着地してから次に跳ぶまで少し空ける
 const turn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export function createTricks({ durationOf, random = Math.random }) {
@@ -114,10 +114,12 @@ export function createTricks({ durationOf, random = Math.random }) {
         return { patch: { ...patch, goal: null, face: null, turn: (Math.PI * 2 * Math.min(dt, dt + left)) / SPIN_SECONDS } };
       }
       if (move.id === 'jump') {
-        const done = move.time >= JUMP_SECONDS * move.count;
-        const t = (move.time % JUMP_SECONDS) / JUMP_SECONDS;
-        if (done) move = null;
-        return { patch: { ...patch, goal: null, lift: done ? 0 : 4 * JUMP_HEIGHT * t * (1 - t) } };
+        // 跳ぶ動きそのものは、プレイヤーと同じ createMovement が行う
+        const hops = Math.floor(move.time / HOP_SECONDS);
+        const jump = hops < move.count && hops !== move.hops;
+        move.hops = hops;
+        if (hops >= move.count) move = null;
+        return { patch: { ...patch, goal: null, jump } };
       }
       const angle = Math.atan2(at.x - friend.x, at.z - friend.z);
       const step = move.angle === undefined ? 0 : turn(move.angle, angle);

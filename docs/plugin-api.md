@@ -523,7 +523,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 
 登録する操作は `forward`・`backward`・`left`・`right`・`sprint`・`sneak`・`jump`・`sit`・`prone`・`cycleView`・`firstView`・`secondView`・`thirdView`・`photo`・`photoAvatar`・`brow`・`crouch`・`fullscreen` である。右クリックでは操作 `interact` を実行するため、アプリが登録する。同じ ID がすでに登録されていれば、そちらを優先する。
 
-戻り値は各部品（`group`・`avatar`・`movement`・`sitting`・`sitState`・`view`・`look`・`touchUi`・`keyboard`・`joystick`・`photo`・`faceTracking`・`emote`・`gait`）と、次の関数を持つ。
+戻り値は各部品（`group`・`character`・`avatar`・`movement`・`sitting`・`sitState`・`view`・`look`・`touchUi`・`keyboard`・`joystick`・`photo`・`faceTracking`・`emote`・`gait`）と、次の関数を持つ。
 
 | 関数 | 内容 |
 |---|---|
@@ -545,6 +545,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 
 | 名前 | 内容 |
 |---|---|
+| `createCharacter({ actor, hipY, resolveEmote, onStep, movement, sitting })` | 1人分の移動・姿勢・着席・歩行・エモート（`metaroom/player/character.js`）。自分のプレイヤー・ほかの参加者・AIに共通とする。入力は `step(dt, move)`・`act(id, params)`、または受信した状態を渡す `receive(state)` と `follow(dt)`、出力は `pose()`・`action()`・`render(ref, dt, action)` とする。視点を持たない人物の移動は `worldMove(dx, dz, { speed, turnRate })` で作る |
 | `createMovement(context)` | プレイヤーの移動・姿勢・当たり判定。部屋の範囲や当たり判定、入力は引数で渡す（`src/player/movement.js` の先頭に一覧がある） |
 | `createActions({ registries, distanceTo, reach, accept, hooks, canAct, onChange })` | 登録先 `interactable` から近くの操作を選ぶ。`update()` を毎フレーム呼び、選んだ操作が変わると `onChange` を呼ぶ。`run()` で実行する。`accept(action)` で候補を絞る |
 | `createDialog({ t, hooks })` | 共通のダイアログ。一度に1つだけ開く |

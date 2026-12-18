@@ -3,18 +3,18 @@ import test from 'node:test';
 import { cleanAction } from '../src/multiplayer/remote-action.js';
 import { connectPlayer, playerOptions } from '../src/plugins/multiplayer/local-player.js';
 import { createHooks } from '../src/plugins.js';
+import { createCharacter } from '../src/player/character.js';
 
 function fakePlayer() {
   const areas = { room: { group: { visible: true } }, hall: { group: { visible: false } } };
+  const character = createCharacter();
+  Object.assign(character.sitState, { blend: 1, seat: { floor: true } });
+  Object.assign(character.movement.state, { crouchBlend: 0.1, deepCrouchBlend: 0.2, proneBlend: 0.3 });
+  Object.assign(character.gait.state, { walk: 0.5, run: 0.6, sprint: 0.7, cycle: 7 });
+  Object.assign(character.emote, { id: 'wave', t: 0.5, blend: 1 });
   return {
     avatar: {},
-    sitState: { blend: 1, seat: { floor: true } },
-    movement: {
-      state: { crouchBlend: 0.1, deepCrouchBlend: 0.2, proneBlend: 0.3 },
-      jumpTuck: () => 0.4
-    },
-    gait: { state: { walk: 0.5, run: 0.6, sprint: 0.7, cycle: 7 } },
-    emote: { id: 'wave', params: null, t: 0.5, blend: 1 },
+    character,
     trackedHands: { left: { targetWeight: 0 }, right: { targetWeight: 0 } },
     sharedLook: () => ({ yaw: 0.1, pitch: 0.2 }),
     isSharedEmote: (id) => id === 'wave',

@@ -1,19 +1,21 @@
 import { advanceEquipment, ITEM_VISIBLE_DRAW, ITEM_READY_DRAW } from '../night-hotel/item-draw.js';
-// 仲間の体。アバターの表示・歩行・障害物を避けた移動を扱う。行き先は呼び出し側が決める
+// 仲間の体。移動・着席・姿勢・動作は、プレイヤーと共通の createCharacter が行う。
+// ここでは、行き先までの経路を移動の入力に変えることと、アバターの表示を扱う。行き先は呼び出し側が決める
 import * as THREE from 'three';
-import { motionBlend, dampHeading, wrapAngle, dampSpeed } from 'metaroom/util.js';
+import { dampHeading, wrapAngle, dampSpeed } from 'metaroom/util.js';
 import { createDefaultAvatar } from '@metaroom/avatar/avatar-convert.js';
 import { prepareRemoteAvatar } from '@metaroom/avatar/avatar-remote.js';
 import { createAvatarTextures } from '@metaroom/avatar/avatar-textures.js';
-import { AvatarController } from 'metaroom/avatar/avatar-controller.js';
+import { createControllerFactory } from 'metaroom/avatar/avatar-controller.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createDefaultAvatars } from 'metaroom/avatar/default-avatars.js';
 import { createOverheadAnchor } from 'metaroom/avatar/overhead-anchor.js';
-import { createGait, headLookToward, rigHipY } from 'metaroom/avatar/pose.js';
+import { headLookToward, rigHipY } from 'metaroom/avatar/pose.js';
 import { clearLine, findPath, freeSpotNear, isFree, spotBeside } from './path.js';
 import { avatarPartPosition } from 'metaroom/player/view-camera.js';
 import { withinBoundsXZ } from 'metaroom/player/collision.js';
-import { createSitting, seatFront } from 'metaroom/player/sitting.js';
+import { seatFront } from 'metaroom/player/sitting.js';
+import { createCharacter, worldMove } from 'metaroom/player/character.js';
 import { companionFearFace } from '../surprised/scared-face.js';
 
 import { SPEEDS, CROUCH_SPEED } from 'metaroom/player/movement.js';
@@ -22,26 +24,73 @@ const WALK = SPEEDS[2];
 const RUN = SPEEDS[4];
 const REPLAN_SECONDS = 0.5;
 const STUCK_SECONDS = 4;
-const TELEPORT = 4; // m。これより離れていれば、滑らせずにすぐ移す
-const sameParams = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const GLIDE = 1.6; // 決められた位置（隠れる場所など）へ移る速さ（m/s）
+const RADIUS = 0.2; // 経路を探すときの余裕（0.22 m）より小さくし、経路の上では押し戻されないようにする
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const turn = (from, to) => wrapAngle(to - from);
 
-export function createBody({ id, scene, camera, player, renderer, models, onStep, remoteContext }) {
-  const position = new THREE.Vector3();
+export function createBody({ id, scene, camera, player, renderer, models, onStep }) {
   const textures = createAvatarTextures({ anisotropy: () => renderer.capabilities.getMaxAnisotropy() });
   const avatars = createDefaultAvatars({
     models,
     prepare: () => ({ textures, anisotropy: renderer.capabilities.getMaxAnisotropy() })
   });
-  const gait = createGait({ onStep });
+  let steering = null; // 今のフレームの { intent, boxes, bounds }
+  // 隠れる場所などの決められた位置へは、当たり判定によらず移す（プレイヤーがドアをくぐる間と同じ movement の登録）
+  const glide = {
+    active: () => Boolean(steering?.intent.fixed),
+    update(dt) {
+      const { fixed } = steering.intent;
+      const d = distance(position, fixed);
+      const step = d > 1e-3 ? Math.min(1, (dt * GLIDE) / d) : 0;
+      position.x += (fixed.x - position.x) * step;
+      position.z += (fixed.z - position.z) * step;
+      actor.rotation.y = dampHeading(actor.rotation.y, fixed.yaw, dt, 8);
+      if (d <= 0.05) return false;
+      character.gait.advance(dt, GLIDE);
+      return true;
+    }
+  };
+  const character = createCharacter({
+    hipY: () => (ref?.controller?.rig ? rigHipY(ref.controller.rig, ref.height) : 0.78),
+    resolveEmote: (emote, params) => player.resolveEmote?.(emote, params),
+    onStep,
+    movement: {
+      radius: RADIUS,
+      avatarHeight: () => ref?.height ?? 1.56,
+      world: {
+        ceiling: Infinity,
+        clampToArea(at) {
+          const { bounds } = steering;
+          at.x = THREE.MathUtils.clamp(at.x, bounds.minX, bounds.maxX);
+          at.z = THREE.MathUtils.clamp(at.z, bounds.minZ, bounds.maxZ);
+          return true;
+        },
+        colliders: () => steering.boxes(),
+        supports: () => []
+      },
+      input: {
+        sprintHeld: () => false,
+        setSprintHeld() {},
+        sneakHeld: () => Boolean(steering?.intent.crouch),
+        showCrouch() {},
+        showProne() {}
+      },
+      // 低い場所を通れるよう、いつも深くしゃがむ
+      hooks: { applyFilters: (name, value) => name === 'player:crouch-depth' || value },
+      controllers: { values: () => [glide] }
+    }
+  });
+  const { actor, sitting } = character;
+  const { position } = actor;
   // 参加者の一覧（multiplayer:remotes）の1件と同じ形
   const record = {
     id,
     position,
-    heading: 0,
-    prone: 0,
-    seated: 0,
+    get heading() { return actor.rotation.y; },
+    set heading(yaw) { actor.rotation.y = yaw; },
+    get prone() { return character.pose()?.[3] ?? 0; },
+    get seated() { return character.pose()?.[0] ?? 0; },
     avatarHeight: 1.56,
     rightHand: null,
     action: {},
@@ -50,7 +99,6 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   };
   let ref = null;
   let request = 0;
-  let crouch = 0;
   let path = null;
   let planAge = Infinity;
   let stuck = 0;
@@ -61,15 +109,8 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   const friendVelocity = { x: 0, z: 0 };
   let placed = false;
   let visible = false;
-  let actions = 0; // 動作を始めた回数。受け取る側が、同じ動作のやり直しを見分ける
-  let count = 0;
   let fearTime=0,previousFear=0;
   let requestedSeat=null,seatBlocked=0;
-  const seatActor={position,rotation:{y:0}};
-  const sitting=createSitting({
-    actor:seatActor,hipY:()=>ref?.controller?.rig?rigHipY(ref.controller.rig,ref.height):.78,
-    movement:{jumping:()=>false,isProne:()=>false,resolveCollisions(){},advanceGait(){}}
-  });
   function stand(){
     requestedSeat=null;path=null;planAge=Infinity;
     if(['approach','turn'].includes(sitting.state.phase))sitting.reset();
@@ -79,17 +120,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   function seatStatus(){return sitting.state.phase==='seated'?'done':requestedSeat||sitting.state.active?'running':'failed';}
 
 
-  const createController = ({ root, actor, rig, height, humanoid }) =>
-    new AvatarController({
-      root,
-      actor: actor || root,
-      rig,
-      height,
-      humanoid,
-      resolveEmote: player.resolveEmote,
-      applyPose: player.applyPose,
-      remoteContext
-    });
+  const createController = createControllerFactory(player);
 
   function createBox() {
     const { root, parts } = createDefaultAvatar();
@@ -140,14 +171,15 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   }
 
   function place(at, yaw) {
+    character.reset();
+    requestedSeat = null;
     position.set(at.x, 0, at.z);
     record.heading = yaw;
     path = null;
     planAge = Infinity;
     stuck = 0;
     pace = 0;
-    gait.reset();
-    lastRenderHeading = null;
+    lastHeading = null;
     slot = null;
     walking = false;
     lastFriend = null;
@@ -155,37 +187,40 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     placed = true;
   }
 
-  // intent: { visible, place, friend: { position, yaw }, fixed, goal, reach, accept, run, crouch, rescue, face, turn, lift, action }（companion-game と index.js が作る）
+  // intent: { visible, place, friend: { position, yaw }, fixed, goal, reach, accept, run, crouch, rescue, face, turn, jump, action }（companion-game と index.js が作る）
   // world: { boxes(), bounds }
   function update(dt, intent, world, look) {
-    let speed = 0;
+    // 当たり判定の一覧は、1フレームに1回だけ求める
+    let boxes = null;
+    steering = { intent, boxes: () => (boxes ??= world.boxes()), bounds: world.bounds };
     const { position: friend, yaw: friendYaw } = intent.friend ?? { position: player.group.position, yaw: player.group.rotation.y };
     const beside = () => {
       const yaw = friendYaw;
-      const spot = freeSpotNear(friend, yaw, { boxes: world.boxes(), bounds: world.bounds });
+      const spot = freeSpotNear(friend, yaw, { boxes: steering.boxes(), bounds: world.bounds });
       place(spot, Math.atan2(friend.x - spot.x, friend.z - spot.z));
     };
     visible = intent.visible !== false;
     record.blocked = false;
-    if (visible && (intent.place || !placed)) {sitting.reset();requestedSeat=null;beside();}
-    if(sitting.state.active){
-      seatActor.rotation.y=record.heading;
-      const walking=sitting.update(dt,!requestedSeat);
-      record.heading=seatActor.rotation.y;
-      record.seated=sitting.state.blend;
-      render(dt,walking?1.6:0,{...intent,crouch:false},null);
-      return;
-    }
-    record.seated=0;
+    if (visible && (intent.place || !placed)) beside();
+    // 座っている間は移動しない。立つのは stand() だけが決める
+    const stay=()=>{
+      steering.intent={...intent,crouch:false,fixed:null};
+      const walking=character.step(dt,null);
+      character.act(intent.action?.id,intent.action?.params);
+      character.animate(dt,walking);
+      show(dt,0,steering.intent,null);
+    };
+    if(sitting.state.active)return stay();
     if(requestedSeat){
       const seat=requestedSeat,front=seatFront(seat);
-      const approachClear=p=>clearLine(p,front,world.boxes(),.22);
+      const approachClear=p=>clearLine(p,front,steering.boxes(),.22);
       if(distance(position,front)<=.16&&approachClear(position)){
-        seatActor.rotation.y=record.heading;sitting.sitDown(seat);
+        sitting.sitDown(seat);
         if(!sitting.state.active)requestedSeat=null;
-        render(dt,0,{...intent,crouch:false},null);return;
+        return stay();
       }
       intent={...intent,goal:front,reach:.16,accept:approachClear,rescue:false,run:false,crouch:false,face:null};
+      steering.intent=intent;
     }
     if (lastFriend && lastFriend.id !== intent.friend?.id) {
       lastFriend = null;
@@ -205,7 +240,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       // 止まっている間は、プレイヤーが少し動いただけでは立ち位置を変えない。
       // 歩いている間は立ち位置を先へ動かし続け、着くたびに止まらないようにする
       if (!slot || distance(slot.from, friend) > (walking ? 0.65 : 1.4)) {
-        const at = spotBeside(friend, friendYaw, position, { boxes: world.boxes(), bounds: world.bounds, preferredSide: slot?.at?.side });
+        const at = spotBeside(friend, friendYaw, position, { boxes: steering.boxes(), bounds: world.bounds, preferredSide: slot?.at?.side });
         slot = { from: { x: friend.x, z: friend.z }, at };
       }
       if (slot.at) {
@@ -214,23 +249,17 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
         reach = 0.35;
       }
     } else slot = null;
+    const legs = []; // このフレームの移動。経由点ごとに分ける
     const done = (p) => distance(p, goal) <= reach && (intent.accept?.(p) ?? true);
     if (visible && intent.fixed) {
-      const d = distance(position, intent.fixed);
-      const step = Math.min(d, dt * 1.6);
-      if (d > 1e-3) {
-        position.x += ((intent.fixed.x - position.x) * step) / d;
-        position.z += ((intent.fixed.z - position.z) * step) / d;
-      }
-      speed = d > 0.05 ? 1.6 : 0;
-      record.heading = dampHeading(record.heading, intent.fixed.yaw, dt, 8);
+      legs.push({}); // glide が引き受ける
       path = null;
       planAge = Infinity;
     } else if (visible && goal && !done(position) && !(slot && walking && distance(position, goal) < 0.65 && Math.hypot(friendVelocity.x, friendVelocity.z) > 0.3)) {
       planAge += dt;
       if (planAge >= REPLAN_SECONDS || !path?.length) {
         planAge = 0;
-        path = findPath(position, goal, { boxes: world.boxes(), bounds: world.bounds, done });
+        path = findPath(position, goal, { boxes: steering.boxes(), bounds: world.bounds, done });
       }
       record.blocked = !path;
       if(requestedSeat){seatBlocked=path?0:seatBlocked+dt;if(seatBlocked>2)requestedSeat=null;}
@@ -240,39 +269,28 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       const stoppingDistance = Math.max(0, distance(position, goal) - reach);
       const approachRate = slot ? rate : Math.min(rate, Math.sqrt(2 * 5 * stoppingDistance) + .15);
       pace = path ? dampSpeed(pace, approachRate, dt, 5, 8) : 0;
-      const left = dt * pace;
-      const from = { x: position.x, z: position.z };
-      // Navigation follows the collision-free path; visual heading is independent.
-      let remaining = left;
-      while (path?.length && remaining > 0) {
-        const target = path[0];
-        const d = distance(position, target);
+      let at = position;
+      let left = dt;
+      while (path?.length && left > 1e-9 && pace > 1e-3) {
+        const [target] = path;
+        const d = distance(at, target);
         if (d < 1e-4) { path.shift(); continue; }
-        const step = Math.min(remaining, d);
-        position.x += (target.x - position.x) * step / d;
-        position.z += (target.z - position.z) * step / d;
-        remaining -= step;
-        if (step >= d) path.shift();
+        const time = Math.min(left, d / pace);
+        legs.push(worldMove(target.x - at.x, target.z - at.z, { speed: pace, dt: time, turnRate: intent.run ? 8 : 6 }));
+        left -= time;
+        if (time * pace < d - 1e-9) break;
+        at = target;
+        path.shift();
       }
-      const moved = distance(from, position);
-      if (moved > 1e-4 && dt > 0) {
-        speed = moved / dt;
-        const yaw = Math.atan2(position.x - from.x, position.z - from.z);
-        record.heading = dampHeading(record.heading, yaw, dt, intent.run ? 8 : 6);
-      }
-      walking = moved > 1e-4;
+      walking = legs.length > 0;
     } else if (visible && slot && goal && Math.hypot(friendVelocity.x, friendVelocity.z) > 0.3) {
       // 立ち位置に追いついた後も、歩き続けるプレイヤーと同じ速さで並んで歩く
       const next = { x: position.x + friendVelocity.x * dt, z: position.z + friendVelocity.z * dt };
-      const boxes = world.boxes();
-      if (withinBoundsXZ(next, world.bounds) && isFree(next, boxes, 0.22) && clearLine(position, next, boxes, 0.22)) {
-        position.x = next.x;
-        position.z = next.z;
-        speed = Math.hypot(friendVelocity.x, friendVelocity.z);
-        pace = speed;
+      if (withinBoundsXZ(next, world.bounds) && isFree(next, steering.boxes(), 0.22) && clearLine(position, next, steering.boxes(), 0.22)) {
+        pace = Math.hypot(friendVelocity.x, friendVelocity.z);
+        legs.push(worldMove(friendVelocity.x, friendVelocity.z, { speed: pace, turnRate: 6 }));
         walking = true;
         planAge = Infinity;
-        record.heading = dampHeading(record.heading, Math.atan2(friendVelocity.x, friendVelocity.z), dt, 6);
       } else {
         walking = false;
         path = null;
@@ -294,8 +312,18 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
         }
       }
     }
-    position.y = intent.lift ?? 0;
     if (intent.turn) record.heading += intent.turn;
+    if (intent.jump) character.movement.startJump();
+    const before = { x: position.x, z: position.z };
+    const moving = character.step(dt, legs);
+    const speed = dt > 0 ? distance(before, position) / dt : 0;
+    // その場で向きを変える間も足を踏みかえる
+    const spin = lastHeading === null || dt <= 0 ? 0 : Math.abs(turn(lastHeading, record.heading)) / dt;
+    lastHeading = record.heading;
+    const shuffling = !moving && visible && !character.movement.jump.active && !intent.fixed && !intent.action?.hotelHidden && spin > .25;
+    if (shuffling) character.gait.advance(dt, Math.min(.65, spin * .24));
+    character.act(intent.action?.id, intent.action?.params);
+    character.animate(dt, moving || shuffling);
     const near = look && distance(position, look) < 4 && speed < WALK * .65 && !intent.fixed;
     const focus = intent.lookTarget;
     if (intent.action?.area === 'night-hotel') {
@@ -311,55 +339,43 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       action.hotelBeam = action.hotelLight && equipment.wanted && equipmentDraw >= ITEM_READY_DRAW;
       intent = { ...intent, action };
     } else { equipmentDraw = 0; equipmentHeld = ''; }
-    render(dt, speed, intent, focus && Number.isFinite(focus.y) ? new THREE.Vector3(focus.x, focus.y, focus.z) : near ? look : null);
+    show(dt, speed, intent, focus && Number.isFinite(focus.y) ? new THREE.Vector3(focus.x, focus.y, focus.z) : near ? look : null);
   }
 
-  // ほかの参加者の画面で、ホストから届いた位置へ滑らかに動かす。net は readState の値
+  // ほかの参加者の画面で、ホストから届いた状態を追う。net は readState の値、action はフックで検査した net.action
+  let lastNet = null;
   function follow(dt, net, action, shown) {
     visible = shown;
-    const gap = distance(position, net.position);
-    const blend = !placed || gap > TELEPORT ? 1 : motionBlend(dt, 12);
-    const before = { x: position.x, z: position.z };
-    position.lerp(net.position, blend);
-    record.heading += turn(record.heading, net.heading) * blend;
-    const speed = placed && blend < 1 && dt > 0 ? distance(before, position) / dt : 0;
-    placed = true;
-    if (net.count !== count) {
-      count = net.count;
-      record.action = {};
+    if (net !== lastNet) {
+      lastNet = net;
+      character.receive({ p: net.p, pose: net.pose, action });
     }
-    record.seated=net.seated??0;
-    render(dt, record.seated>.1?0:speed > 0.15 ? speed : 0, { crouch: net.crouch, action }, null);
+    character.follow(dt);
+    placed = true;
+    show(dt, 0, { action: character.action() }, null);
   }
 
   let scanRemaining = 0;
   let scanYaw = 0, scanPitch = 0;
   let gazeYaw = 0, gazePitch = 0;
-  let lastRenderHeading = null;
+  let lastHeading = null;
   let equipmentDraw = 0;
   let equipmentHeld = '';
-  function render(dt, speed, intent, look) {
+  // アバターの表示。視線と表情を決め、姿勢は character が付ける
+  function show(dt, speed, intent, look) {
     scanRemaining -= dt;
-    const angularSpeed = lastRenderHeading === null || dt <= 0 ? 0 : Math.abs(turn(lastRenderHeading, record.heading)) / dt;
-    lastRenderHeading = record.heading;
-    const turningSpeed = !intent.fixed && !intent.action?.hotelHidden && record.seated < .1 && speed < .1 && angularSpeed > .25 ? Math.min(.65, angularSpeed * .24) : 0;
-    gait.updateMeasured(dt, Math.max(speed, turningSpeed));
-    crouch = THREE.MathUtils.damp(crouch, intent.crouch ? 1 : 0, 14, dt);
-    if (record.action.id !== intent.action?.id || (record.action.params !== intent.action?.params && !sameParams(record.action.params, intent.action?.params))) {
-      record.actionAt = performance.now();
-      actions++;
-    }
-    record.action = { blink: true, look: [0, 0], ...intent.action };
+    record.actionAt = character.received()?.at ?? performance.now();
+    // 動作の ID・時刻と体の状態は character のものを使う（終わった動作は送らない）
+    record.action = { blink: true, look: [0, 0], ...intent.action, ...character.action() };
 
-    const actor = ref && (ref.actor || ref.root);
-    if (!actor) return;
+    const shown = ref && (ref.actor || ref.root);
+    if (!shown) return;
     // カメラが体の中に入るときは描かない
-    actor.visible = visible && !(camera && distance(camera.position, position) < 0.45);
+    shown.visible = visible && !(camera && distance(camera.position, position) < 0.45);
     if (!visible) return;
-    actor.position.copy(position);
-    actor.rotation.y = record.heading;
+    character.place(ref);
     if (look && ref.rig?.head?.bone) {
-      const { yaw, pitch } = headLookToward(ref.rig, actor, look);
+      const { yaw, pitch } = headLookToward(ref.rig, shown, look);
       record.action.look = [yaw, pitch];
     } else if (intent.action?.area === 'night-hotel' && !intent.action.hotelHidden && !intent.action.id && !intent.action.look) {
       if (scanRemaining <= 0) {
@@ -381,11 +397,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     else fearTime+=dt;
     previousFear=fear;
     const expression=fear>0?companionFearFace(ref.controller.expressionTargets??new Map(),fear,fearTime,{waiting:fear<.5,reduced:reducedMotion.matches}):{};
-    ref.controller.update(dt, {
-      pose: gait.pose(record.seated, crouch, crouch),
-      action: { ...record.action, ...expression },
-      actionAge: (performance.now() - record.actionAt) / 1000
-    });
+    character.render(ref, dt, { ...record.action, ...expression });
     for (const material of ref.animatedMaterials ?? []) material.update(dt);
   }
 
@@ -397,7 +409,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     get customization(){return ref?.customization??null;},
     update,
     follow,
-    motion: () => ({ crouch: crouch > 0.5 ? 1 : 0, count: actions, seated:record.seated }),
+    pose: character.pose,
     isVisible: () => Boolean(ref) && visible,
     viewTarget() {
       if (!ref || !visible) return null;
@@ -417,7 +429,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     },
     hide() {
       visible = false;
-      requestedSeat=null;sitting.reset();record.seated=0;
+      requestedSeat=null;character.reset();
       placed = false;
       if (ref) (ref.actor || ref.root).visible = false;
     },

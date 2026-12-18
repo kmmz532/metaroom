@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createCharacter, worldMove } from '../src/player/character.js';
+
+const bow = { duration: 1 };
+const state = ({ actor, pose, action }) => ({ p: [...actor.position.toArray(), actor.rotation.y], pose: pose(), action: action() });
+
+test('操作する人とAIは、同じ入力で同じ動きになる', () => {
+  const player = createCharacter({ movement: { view: { firstPerson: () => false, secondPerson: () => false, yaw: () => Math.PI / 2 } } });
+  const ai = createCharacter();
+  for (let i = 0; i < 60; i++) {
+    player.animate(1 / 60, player.step(1 / 60, { forward: 1, right: 0 }));
+    ai.animate(1 / 60, ai.step(1 / 60, worldMove(1, 0)));
+  }
+  assert.ok(player.actor.position.x > 1);
+  assert.ok(player.actor.position.distanceTo(ai.actor.position) < 1e-9);
+  player.pose().forEach((v, i) => assert.ok(Math.abs(v - ai.pose()[i]) < 1e-9));
+});
+
+test('速さを渡した移動も、プレイヤーと同じ当たり判定で止まる', () => {
+  const box = { minX: 1, maxX: 2, minZ: -1, maxZ: 1 };
+  const ai = createCharacter({
+    movement: { world: { ceiling: 3, clampToArea: () => true, colliders: () => [box], supports: () => [] } }
+  });
+  for (let i = 0; i < 120; i++) ai.step(1 / 60, worldMove(1, 0, { speed: 2 }));
+  assert.ok(Math.abs(ai.actor.position.x - 0.75) < 1e-9);
+});
+
+test('送った状態を受け取ると、同じ位置・姿勢・動作になる', () => {
+  const steps = [];
+  const sender = createCharacter({ resolveEmote: (id) => (id === 'bow' ? bow : null) });
+  const remote = createCharacter({ onStep: (run, side) => steps.push(side) });
+  let at = 0;
+  for (let i = 0; i < 120; i++) {
+    sender.animate(1 / 60, sender.step(1 / 60, i < 90 ? worldMove(0, 1) : null));
+    if (i % 4 === 0) remote.receive(state(sender), (at += 1000 / 15));
+    remote.follow(1 / 60);
+  }
+  for (let i = 0; i < 60; i++) remote.follow(1 / 60);
+  assert.ok(remote.actor.position.distanceTo(sender.actor.position) < 1e-3);
+  assert.ok(steps.length >= 2);
+  sender.act('bow');
+  sender.animate(0.2, false);
+  remote.receive(state(sender));
+  assert.deepEqual([remote.action().id, remote.action().t], ['bow', 0.2]);
+  sender.reset();
+  sender.actor.position.x = 30;
+  remote.receive(state(sender));
+  remote.follow(1 / 60);
+  assert.equal(remote.actor.position.x, 30);
+});
+
+test('続けて頼まれた動作は一度だけ行い、頼み直すとまた始める', () => {
+  const ai = createCharacter({ resolveEmote: () => bow });
+  for (let i = 0; i < 15; i++) {
+    ai.act('bow');
+    ai.animate(0.1, false);
+  }
+  assert.equal(ai.action().id, null);
+  ai.act(null);
+  ai.act('bow');
+  assert.equal(ai.action().id, 'bow');
+});
+
+test('AIも、プレイヤーと同じジャンプをする', () => {
+  const ai = createCharacter();
+  ai.movement.startJump();
+  let top = 0;
+  for (let i = 0; i < 120; i++) {
+    ai.step(1 / 60, null);
+    top = Math.max(top, ai.actor.position.y);
+  }
+  assert.ok(top > 0.5);
+  assert.equal(ai.actor.position.y, 0);
+});

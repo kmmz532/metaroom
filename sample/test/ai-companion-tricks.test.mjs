@@ -98,3 +98,20 @@ test('every trick has its reply in the language files', () => {
   for (const key of ['circle', 'spin', 'jump', 'wander', 'emote', 'later', 'circled', 'circleBlocked', 'wanderDone', 'wanderBlocked'])
     assert.ok(ja[`aiCompanion.trick.${key}`], key);
 });
+
+test('a requested jump uses the same jump as the player and lands once per count', () => {
+  const body = createBody({ id: 'ai', scene: new THREE.Scene(), player: { group: new THREE.Group() }, renderer: null, models: [], onStep() {} });
+  const world = { boxes: () => [], bounds: { minX: -5, maxX: 5, minZ: -5, maxZ: 5 } };
+  body.update(0, { place: true }, world);
+  const tricks = createTricks({ durationOf });
+  tricks.start({ id: 'jump', count: 2 });
+  let hops = 0, airborne = false;
+  for (let time = 0; time < 4; time += 1 / 30) {
+    body.update(1 / 30, tricks.update(1 / 30, body.record.position, { x: 0, z: 0 }).patch, world);
+    const up = body.record.position.y > 0;
+    if (up && !airborne) hops++;
+    airborne = up;
+  }
+  assert.equal(hops, 2);
+  assert.equal(body.record.position.y, 0);
+});

@@ -32,6 +32,20 @@ import {
 import { AnxiousEyes, gazeAngles, gazeStrength } from './anxious-eyes.js';
 import { createSharedGaze, gazeSampleTime } from './shared-gaze.js';
 
+// ほかの参加者・AIのアバターの AvatarController を作る関数を返す。エモートの定義と姿勢の付け方は、自分のもの（createPlayer の戻り値）を使う
+export const createControllerFactory = ({ resolveEmote, applyPose, remotePoseContext }) =>
+  ({ root, actor, rig, height, humanoid }) =>
+    new AvatarController({
+      root,
+      actor: actor || root,
+      rig,
+      height,
+      humanoid,
+      resolveEmote,
+      applyPose,
+      remoteContext: remotePoseContext
+    });
+
 export class AvatarController {
   constructor({
     root,

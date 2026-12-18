@@ -5,45 +5,18 @@ import {
   getAutoBlinkEnabled,
   getLocalExpressionInput
 } from '@metaroom/avatar/avatar-expression-state.js';
-import { AvatarController } from '../../avatar/avatar-controller.js';
+import { createControllerFactory } from '../../avatar/avatar-controller.js';
 import { trackedHandsMessage } from '../../avatar/pose.js';
 
 export function playerOptions(player) {
-  const { movement, sitState, gait, emote } = player;
   return {
     avatar: player.avatar,
     isSharedEmote: player.isSharedEmote,
-    // 参加者のアバターにも、自分と同じエモートの定義と姿勢の付け方（createPlayer の pose.apply）を使う
-    createController: ({ root, actor, rig, height, humanoid }) =>
-      new AvatarController({
-        root,
-        actor: actor || root,
-        rig,
-        height,
-        humanoid,
-        resolveEmote: player.resolveEmote,
-        applyPose: player.applyPose,
-        remoteContext: player.remotePoseContext
-      }),
+    createController: createControllerFactory(player),
     localState: () => ({
-      pose: [
-        sitState.blend,
-        movement.state.crouchBlend,
-        movement.state.deepCrouchBlend,
-        movement.state.proneBlend,
-        gait.state.walk,
-        gait.state.run,
-        gait.state.sprint,
-        gait.state.cycle
-      ],
+      pose: player.character.pose(),
       action: {
-        steps: Math.floor(gait.state.cycle / Math.PI) >>> 0,
-        id: emote.id,
-        params: emote.params,
-        t: emote.t,
-        blend: emote.blend,
-        floor: Boolean(sitState.seat?.floor),
-        tuck: movement.jumpTuck(),
+        ...player.character.action(),
         blink: getAutoBlinkEnabled(),
         blinkClock: getLocalBlinkClock(),
         expression: getActiveExpression(),

@@ -28,6 +28,7 @@ const CRAWL_SPEED = 0.62;
 const SCOOT_SPEED = 0.45; // 床に座ったまま移動する速さ（m/s）
 const JUMP_SPEED = 4.4;
 const GRAVITY = 9.8;
+export const JUMP_SECONDS = (2 * JUMP_SPEED) / GRAVITY; // 平らな床で跳んでから着くまで
 
 export function createMovement(ctx) {
   const { player, radius, world, view, input, sitting, hooks, controllers, t } = ctx;
@@ -224,8 +225,7 @@ export function createMovement(ctx) {
   // ジャンプ中の脚の曲げ（0〜1）。踏み切り直後は伸ばし、頂点付近で膝を引き寄せ、着地に向けて伸ばす
   function jumpTuck() {
     if (!jump.active) return 0;
-    const air = (2 * JUMP_SPEED) / GRAVITY;
-    const u = THREE.MathUtils.clamp(jump.t / air, 0, 1);
+    const u = THREE.MathUtils.clamp(jump.t / JUMP_SECONDS, 0, 1);
     return Math.sin(Math.PI * u) ** 2;
   }
 
@@ -262,7 +262,8 @@ export function createMovement(ctx) {
     return true;
   }
 
-  // プレイヤーを移動・回転させる。input は画面基準の { forward, right }。移動したかどうかを返す
+  // プレイヤーを移動・回転させる。move は画面基準の { forward, right }。移動したかどうかを返す。
+  // speed（m/s）と turnRate（向きを変える速さ）は、AIのように速さを自分で決める入力だけが渡す
   function updatePlayerMovement(dt, move) {
     // ドアをくぐる間など、登録された動き（movement の登録先）が移動を引き受ける
     const controller = controllers.values().find((c) => c.active());
@@ -288,12 +289,12 @@ export function createMovement(ctx) {
       return false;
     }
     tmpMove.divideScalar(Math.max(moveLen, 1));
-    const speed = currentMoveSpeed(dt) * Math.min(moveLen, 1);
+    const speed = (move.speed ?? currentMoveSpeed(dt)) * Math.min(moveLen, 1);
     player.position.addScaledVector(tmpMove, speed * dt);
     resolveCollisions(player.position, player.position.y);
     // 向きを移動方向へ滑らかに回す（1人称はカメラの向きに合わせる）
     const targetRot = view.firstPerson() ? yaw : Math.atan2(tmpMove.x, tmpMove.z);
-    player.rotation.y = dampHeading(player.rotation.y, targetRot, dt, 12);
+    player.rotation.y = dampHeading(player.rotation.y, targetRot, dt, move.turnRate ?? 12);
     if (!jump.active) ctx.advanceGait(dt, speed);
     return true;
   }

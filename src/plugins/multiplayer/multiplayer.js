@@ -46,7 +46,6 @@ import { SharedLocks } from '@metaroom/p2p/shared-locks.js';
 import { StateSync } from '@metaroom/p2p/state-sync.js';
 import * as THREE from 'three';
 import { createAvatarLod } from '../../avatar/avatar-lod.js';
-import { followBlend } from '../../avatar/pose.js';
 import {
   cleanAction,
   cleanEmoteParams,
@@ -54,16 +53,18 @@ import {
   DEFAULT_BOUNDS,
   isValidPosition
 } from '../../multiplayer/remote-action.js';
-import { nextRemoteFootstep, spatialFootstep } from '../../multiplayer/remote-footsteps.js';
+import { spatialFootstep } from '../../multiplayer/remote-footsteps.js';
 import { decodeState, encodeState, PROTOCOL_VERSION } from '../../multiplayer/state-codec.js';
 import { compactAction, createStateGate } from '../../multiplayer/state-gate.js';
-import { wrapAngle, motionBlend, dampHeading } from '../../util.js';
+import { createCharacter } from '../../player/character.js';
 import { createChatRelay } from '../chat/chat-relay.js';
 import { carryValue } from '../../carry.js';
 import { choicePref } from '../../prefs.js';
 import { cleanText, loadName, MAX_NAME_LENGTH, saveName } from '../chat/chat-text.js';
 import { createAvatarExchange } from './avatar-exchange.js';
 import { createPanel } from './panel.js';
+
+const PLACEHOLDER_HEIGHT = 0.72; // 仮の姿（カプセル）の中心の高さ（m）
 
 export function createMultiplayer({
   host,
@@ -156,9 +157,10 @@ export function createMultiplayer({
   }
   // ほかの参加者が座っている椅子か（腰を下ろした参加者が、座面の近くにいるか）
   function isSeatOccupied(seat) {
-    for (const r of remotes.values()) {
-      const sit = r.renderPose?.[0] ?? r.pose?.[0] ?? 0;
-      if (sit > 0.3 && Math.hypot(r.mesh.position.x - seat.x, r.mesh.position.z - (seat.wz ?? seat.z)) < 0.45)
+    for (const { character } of remotes.values()) {
+      const sit = (character.pose() ?? character.received().pose)?.[0] ?? 0;
+      const { x, z } = character.actor.position;
+      if (sit > 0.3 && Math.hypot(x - seat.x, z - (seat.wz ?? seat.z)) < 0.45)
         return true;
     }
     return false;
@@ -503,10 +505,19 @@ export function createMultiplayer({
         new THREE.CapsuleGeometry(0.23, 0.95, 4, 8),
         new THREE.MeshLambertMaterial({ color: 0x60a5fa })
       );
-      mesh.position.set(p[0], p[1] + 0.72, p[2]);
+      mesh.position.set(p[0], p[1] + PLACEHOLDER_HEIGHT, p[2]);
       mesh.rotation.y = p[3];
       scene.add(mesh);
-      r = { mesh, target: new THREE.Vector3(), yaw: 0, footsteps: {}, ready: !avatar.prepare };
+      const character = createCharacter({
+        onStep(run, side) {
+          // 表示していないエリアにいる参加者の足音は鳴らさない
+          if (added.shown === false || mutedMembers.has(id)) return;
+          const spatial = spatialFor(character.received().position);
+          playFootstep(run, side, spatial);
+          hooks.emit('multiplayer:footstep', run, side, spatial);
+        }
+      });
+      r = { mesh, character, ready: !avatar.prepare };
       // 仮の姿も、シェーダーの準備が終わってから表示する
       const added = r;
       avatar
@@ -516,24 +527,13 @@ export function createMultiplayer({
       remotes.set(id, r);
       setRemoteName(id, relay.nameOf(id));
     }
-    r.target.set(p[0], p[1] + 0.72, p[2]);
-    r.action = cleanAction(action, { isSharedEmote,positionLimit });
-    if (r.action) r.action = hooks.applyFilters('multiplayer:receive-action', r.action, action, id);
-    r.actionAt = performance.now();
-    if (r.action && Number.isInteger(action.steps) && action.steps >= 0 && action.steps <= 0xffffffff) {
-      r.action.steps = action.steps;
-      const side = nextRemoteFootstep(r.footsteps, action.steps, r.actionAt);
-      // 表示していないエリアにいる参加者の足音は鳴らさない
-      if (side !== null && r.shown !== false && !mutedMembers.has(id)) {
-        const spatial = spatialFor({ x: p[0], y: p[1], z: p[2] });
-        const run = Number.isFinite(pose?.[5]) ? Math.max(0, Math.min(1, pose[5])) : 0;
-        playFootstep(run, side, spatial);
-        hooks.emit('multiplayer:footstep', run, side, spatial);
-      }
+    let clean = cleanAction(action, { isSharedEmote,positionLimit });
+    if (clean) {
+      clean = hooks.applyFilters('multiplayer:receive-action', clean, action, id);
+      if (Number.isInteger(action.steps) && action.steps >= 0 && action.steps <= 0xffffffff) clean.steps = action.steps;
     }
+    r.character.receive({ p, pose: cleanPose(pose), action: clean });
     avatars.requestMissing(id);
-    r.yaw = p[3];
-    r.pose = cleanPose(pose) ?? r.pose;
   }
   let stateSequence = 0;
   // 接続ごとの受信の状態（状態の通し番号と、ホストが受け付けた時刻）
@@ -636,8 +636,8 @@ export function createMultiplayer({
             seq: m.seq,
             id: c.peer,
             p: m.p,
-            pose: remotes.get(c.peer)?.pose,
-            action: remotes.get(c.peer)?.action
+            pose: remotes.get(c.peer)?.character.received().pose,
+            action: remotes.get(c.peer)?.character.received().action
           },
           c.peer
         );
@@ -687,7 +687,6 @@ export function createMultiplayer({
     }, 250);
   }
   document.addEventListener('visibilitychange', onVisibilityChange);
-  const TELEPORT_DISTANCE = 4; // m。通信が0.5秒ほど途切れて走った距離より長くする
   function updateNetwork(dt, {woke=false,interrupted=false}={}) {
     registerSharedStates();
     try {
@@ -702,36 +701,25 @@ export function createMultiplayer({
   function updateMultiplayer(dt) {
     if (!independentNetwork) updateNetwork(dt);
     for (const r of remotes.values()) {
-      // 部屋の移動などで離れた場所へ移ったときは、壁を抜けて滑らないようすぐに移す
-      if (r.mesh.position.distanceToSquared(r.target) > TELEPORT_DISTANCE ** 2) {
-        r.mesh.position.copy(r.target);
-        r.mesh.rotation.y = r.yaw;
-      }
-      r.mesh.position.lerp(r.target, motionBlend(dt, 12));
-      r.mesh.rotation.y = dampHeading(r.mesh.rotation.y, r.yaw, dt, 12);
-      if (r.pose) {
-        if (!r.renderPose) r.renderPose = r.pose.slice();
-        for (let i = 0; i < 7; i++) r.renderPose[i] = followBlend(r.renderPose[i], r.pose[i], dt);
-        r.renderPose[7] += wrapAngle(r.pose[7] - r.renderPose[7]) * (1 - Math.exp(-20 * dt));
-        const [sit, crouch, deep, prone] = r.renderPose;
-        r.mesh.scale.y = 1 - Math.max(sit * 0.45, crouch * 0.25, deep * 0.5, prone * 0.75);
-        r.mesh.rotation.x = (prone * Math.PI) / 2;
-      }
+      const { actor } = r.character;
+      r.character.follow(dt);
+      r.mesh.position.copy(actor.position);
+      r.mesh.position.y += PLACEHOLDER_HEIGHT;
+      r.mesh.rotation.y = actor.rotation.y;
+      const pose = r.character.pose();
+      if (!pose) continue;
+      const [sit, crouch, deep, prone] = pose;
+      r.mesh.scale.y = 1 - Math.max(sit * 0.45, crouch * 0.25, deep * 0.5, prone * 0.75);
+      r.mesh.rotation.x = (prone * Math.PI) / 2;
     }
     // プラグインは参加者の一覧を見て、アバターの姿勢に重ねる項目（overrides）を決める（持ち運んでいる物など）
     const listed = [];
     for (const [id, r] of remotes) {
       r.overrides = {};
+      const { actor } = r.character;
       listed.push({
-        id,
-        position: { x: r.mesh.position.x, y: r.mesh.position.y - 0.72, z: r.mesh.position.z },
-        heading: r.mesh.rotation.y,
-        prone: r.renderPose?.[3] ?? 0,
-        seated: r.action?.floor ? r.renderPose?.[0] ?? 0 : 0,
-        avatarHeight: avatars.refs.get(id)?.height ?? 1.6,
+        ...describeRemote(id, r, { position: actor.position, heading: actor.rotation.y, pose: r.character.pose() }),
         rightHand: avatars.refs.get(id)?.controller?.rig?.rightHand ?? null,
-        action: r.action,
-        actionAt: r.actionAt,
         overrides: r.overrides
       });
     }
@@ -754,7 +742,7 @@ export function createMultiplayer({
     for (const [id, ref] of avatars.refs) {
       const r = remotes.get(id);
       if (!r) continue;
-      const a = { ...r.action, ...r.overrides },
+      const a = { ...r.character.action(), ...r.overrides },
         actor = ref.actor || ref.root;
       actor.visible = shown.has(id);
       const clothKey = (a.cloth || []).join(',');
@@ -768,9 +756,7 @@ export function createMultiplayer({
         const hidden = new Set(a.hidden);
         for (const [index, node] of ref.partNodes) node.visible = !hidden.has(index);
       }
-      actor.position.copy(r.mesh.position);
-      actor.position.y -= 0.72;
-      actor.rotation.y = r.mesh.rotation.y;
+      r.character.place(ref);
       try {
         // 遠くにいる・画面の外にいる参加者は、姿勢の更新を間引く
         const step = lod.due(ref, dt, {
@@ -779,11 +765,7 @@ export function createMultiplayer({
           visible: actor.visible
         });
         if (step > 0)
-          ref.controller.update(step, {
-            pose: r.renderPose,
-            action: a,
-            actionAge: Math.max(0, (performance.now() - (r.actionAt || performance.now())) / 1000)
-          });
+          r.character.render(ref, step, a);
         if (!ref.localSource)
           for (const material of ref.animatedMaterials || []) {
             if (!updatedMaterials.has(material)) {
@@ -865,7 +847,21 @@ export function createMultiplayer({
 
   // Gameplay uses received positions, not camera-dependent interpolation.
   function remoteStates(){
-    return Array.from(remotes,([id,r])=>({id,position:{x:r.target.x,y:r.target.y-.72,z:r.target.z},heading:r.yaw,prone:r.pose?.[3]??0,seated:r.action?.floor?r.pose?.[0]??0:0,avatarHeight:avatars.refs.get(id)?.height??1.6,action:r.action,actionAt:r.actionAt}));
+    return Array.from(remotes,([id,r])=>describeRemote(id,r,r.character.received()));
+  }
+  // 参加者の一覧の1件。action と actionAt は届いた値、位置と姿勢は渡した値を使う
+  function describeRemote(id, { character }, { position: { x, y, z }, heading, pose }) {
+    const { action, at } = character.received();
+    return {
+      id,
+      position: { x, y, z },
+      heading,
+      prone: pose?.[3] ?? 0,
+      seated: action?.floor ? pose?.[0] ?? 0 : 0,
+      avatarHeight: avatars.refs.get(id)?.height ?? 1.6,
+      action,
+      actionAt: at
+    };
   }
   return {
     update: updateMultiplayer,

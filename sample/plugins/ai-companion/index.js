@@ -221,7 +221,6 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           camera: context.camera,
           player,
           renderer: context.renderer,
-          remoteContext: (pose, action) => hooks.applyFilters('player:remote-pose-context', pose, action),
           models,
           onStep(run, side) {
             if (!made.isVisible()) return;
@@ -744,7 +743,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         if (sendClock >= SEND_SECONDS) {
           sendClock %= SEND_SECONDS;
           // 読み込んだアバターはほかの参加者が持っていないため、標準のアバターで表示してもらう
-          if (body.isVisible()) send('state', packState(body.record, { avatar: choice === CUSTOM ? '' : choice, name:companionName, ...body.motion() }));
+          if (body.isVisible()) send('state', packState(body.record, { avatar: choice === CUSTOM ? '' : choice, name:companionName, pose:body.pose() }));
           else if (sentVisible) send('state', null);
           sentVisible = body.isVisible();
         }

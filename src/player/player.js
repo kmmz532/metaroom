@@ -18,24 +18,20 @@ import { createFirstPersonArms } from '../avatar/first-person.js';
 import { AVATAR_ACTION_IDS, createAvatarActions } from '../avatar/actions.js';
 import { AvatarController } from '../avatar/avatar-controller.js';
 import {
-  advanceEmote,
   applyBodyPose,
   applyEmoteAim,
   clampHeadLook,
-  createEmoteState,
-  createGait,
   createTrackedHands,
   headLookToward,
   rigHipY,
-  setTrackedHands,
-  startEmote
+  setTrackedHands
 } from '../avatar/pose.js';
 import { createKeyboardInput } from '../input/keyboard.js';
 import { matchesBinding } from '../input/key-bindings.js';
 import { createKeyboardLock, createLookInput, createTouchUi } from '../input/look.js';
 import { createJoystick } from '../input/touch.js';
 import { loadPref, savePref } from '../prefs.js';
-import { createMovement } from './movement.js';
+import { createCharacter } from './character.js';
 import { createPhotoMode } from './photo.js';
 import { bindPlayerInput, showCrouchButton, showProneButton } from './player-input.js';
 import { createPlayerInteraction } from './player-interaction.js';
@@ -44,7 +40,6 @@ import { registerPlayerSettings } from './player-settings.js';
 import { createInputModes } from './input-modes.js';
 import { createAreaWarmup } from '../world/area-warmup.js';
 import { createAreas } from '../world/areas.js';
-import { createSitState, createSitting } from './sitting.js';
 import { avatarPartPosition, VIEW, createViewCamera } from './view-camera.js';
 
 // 既定のキー割り当て。[キー, 言語のキー, グループ]
@@ -267,14 +262,6 @@ export function createPlayer(
   const renderArms = createFirstPersonArms(avatar);
 
   // ---- アバターの動き（歩行・エモート・動作・首の向き・手の追跡） ----
-  // 片足が着くたびに pose.footstep(run, side) を呼び、フック player:footstep で知らせる（足音）
-  const gait = createGait({
-    onStep(run, side) {
-      poseOptions.footstep?.(run, side);
-      hooks.emit('player:footstep', run, side);
-    }
-  });
-  const emote = createEmoteState();
   const headLook = { yaw: 0, pitch: 0 };
   const trackedHands = createTrackedHands();
   const tracked = { head: null };
@@ -299,7 +286,7 @@ export function createPlayer(
   const isSharedEmote = (id) =>
     AVATAR_ACTION_IDS.includes(id) || Boolean(avatarActions()?.has(id)) || Boolean(emotes()?.has(id));
   function playEmote(id, def = resolveEmote(id), params = null) {
-    startEmote(emote, id, def, params);
+    character.playEmote(id, def, params);
   }
   // 腕を振る。2人称・3人称では顔の向いている方へ振る
   function startSwing() {
@@ -375,11 +362,10 @@ export function createPlayer(
   let floorLift = 0;
 
   // ---- 移動・座る ----
-  const sitState = createSitState();
+  // 移動・姿勢・着席・歩行・エモートは、ほかの参加者やAIと共通の createCharacter が扱い、ここでは入力と条件を渡す
   const { input: movementInput = {}, ...movementRest } = movementOptions;
   // 当たり判定と乗れる箱は、フック player:colliders・player:supports（書き換え）で加えられる
-  const movement = createMovement({
-    player: group,
+  const characterMovement = {
     radius,
     world: {
       ceiling,
@@ -404,8 +390,6 @@ export function createPlayer(
       showProne: (active) => showProneButton(active, t),
       ...movementInput
     },
-    sitting: { state: sitState, standUp: () => sitting.standUp() },
-    advanceGait: (dt, speed) => gait.advance(dt, speed),
     playFootstep: (run, side) => hooks.emit('player:footstep', run, side),
     showToast,
     t,
@@ -417,20 +401,10 @@ export function createPlayer(
       !isBlocked() && (movementRest.canChangePosture?.() ?? true) && hooks.check('player:posture'),
     canLieDown: () => (movementRest.canLieDown?.() ?? true) && hooks.check('player:lie-down'),
     canStandFromProne: () => (movementRest.canStandFromProne?.() ?? true) && hooks.check('player:stand-from-prone')
-  });
+  };
   const hipY = () => rigHipY(avatar.bones || avatar.defaultParts, avatar.height);
-  const sitting = createSitting({
-    state: sitState,
-    actor: group,
+  const characterSitting = {
     seats,
-    hipY,
-    movement: {
-      jumping: () => movement.jump.active,
-      isProne: () => movement.isProne(),
-      leaveProne: () => movement.leaveProne(),
-      resolveCollisions: (pos) => movement.resolveCollisions(pos),
-      advanceGait: (dt, speed) => gait.advance(dt, speed)
-    },
     showToast,
     t,
     ...sittingOptions,
@@ -440,7 +414,20 @@ export function createPlayer(
     canStand: () => (sittingOptions.canStand?.() ?? true) && hooks.check('player:stand'),
     isSeatOccupied: (seat) =>
       hooks.applyFilters('player:seat-occupied', sittingOptions.isSeatOccupied?.(seat) ?? false, seat)
+  };
+  const character = createCharacter({
+    actor: group,
+    hipY,
+    resolveEmote,
+    // 片足が着くたびに pose.footstep(run, side) を呼び、フック player:footstep で知らせる（足音）
+    onStep(run, side) {
+      poseOptions.footstep?.(run, side);
+      hooks.emit('player:footstep', run, side);
+    },
+    movement: characterMovement,
+    sitting: characterSitting
   });
+  const { movement, sitting, sitState, gait, emote } = character;
 
   // ---- 写真モード ----
   const photo = createPhotoMode({
@@ -581,19 +568,9 @@ export function createPlayer(
   let poseError = null;
   function updatePose(dt, moving) {
     interaction?.update();
-    gait.blend(dt, moving, moving ? gait.state.speed : 0);
-    if (emote.id) {
-      // face を持つ動作は、その位置の方へ体を向ける（座っているとき・伏せているとき・歩いているときは向かない）
-      const face = emote.def.face;
-      if (face && !sitState.active && movement.state.proneBlend === 0 && gait.state.walk < 0.1) {
-        const yaw = Math.atan2(face.x - group.position.x, face.z - group.position.z);
-        const diff = THREE.MathUtils.euclideanModulo(yaw - group.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
-        group.rotation.y += diff * Math.min(1, dt * 10);
-      }
-      advanceEmote(emote, dt);
-    }
+    character.animate(dt, moving);
     try {
-      controller.update(dt, { pose: gait.pose(sitState.blend) });
+      character.render({ controller }, dt);
       floorLift = controller.floorLift;
       poseError = null;
     } catch (error) {
@@ -703,12 +680,10 @@ export function createPlayer(
   // 1フレーム分を進める。戻り値は歩いているかどうか（歩行のポーズに使う）
   function step(dt, move = readMove()) {
     // フック player:height（判定）が false の間は、しゃがみ・ジャンプで高さを変えない（ドアをくぐる間など）
-    movement.updateCrouchJump(dt, !hooks.check('player:height'));
-    let moving = false;
-    if (movesCamera()) photo.move(move.forward, move.right, dt);
-    else moving = movement.updatePlayerMovement(dt, move);
-    const walkingToSeat = sitting.update(dt, moving);
-    return sitState.active ? walkingToSeat : moving && !movement.jump.active;
+    const busy = !hooks.check('player:height');
+    const aside = movesCamera();
+    if (aside) photo.move(move.forward, move.right, dt);
+    return character.step(dt, aside ? null : move, busy);
   }
 
   // 移動・ポーズ・カメラ・描画をまとめて行う。app.start((dt) => player.update(dt)) で使う
@@ -733,6 +708,7 @@ export function createPlayer(
 
   const api = {
     group,
+    character,
     areas,
     avatar,
     keyboard,
