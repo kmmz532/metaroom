@@ -304,12 +304,6 @@ export default function videoPlayer() {
           field.append(legend, ...children);
           return field;
         }
-        function actions(...children) {
-          const row = document.createElement('div');
-          row.className = 'video-player-buttons';
-          row.append(...children);
-          return row;
-        }
         buttons.append(controls, reload, end);
         const launcher = document.createElement('div');
         launcher.className = 'display-launcher';
