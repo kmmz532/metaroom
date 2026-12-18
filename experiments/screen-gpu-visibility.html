@@ -17,8 +17,11 @@ iframe { width: 100%; height: 100%; border: 0; }
 <label>Angle <input id="angle" type="range" min="-65" max="65" value="0"></label>
 <div id="stage"><div id="screen"><div id="projected"><iframe title="Test page" src="https://example.com/"></iframe></div></div></div>
 <pre id="status"></pre>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js"}}</script>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js';
+import * as THREE from 'three';
+import { createVisibilityCapture } from '../src/plugins/screen/visibility.js';
+import { maskClipPath } from '../src/plugins/screen/clip-path.js';
 const stage = document.querySelector('#stage');
 const screen = document.querySelector('#screen');
 const status = document.querySelector('#status');
@@ -39,19 +42,7 @@ obstacle.position.z = 1;
 scene.add(obstacle);
 const width = 160;
 const height = 90;
-const target = new THREE.WebGLRenderTarget(width, height, { depthBuffer: false });
-const pixels = new Uint8Array(width * height * 4);
-const copyScene = new THREE.Scene();
-const copyCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
-copyCamera.position.z = 1;
-const material = new THREE.ShaderMaterial({
-  uniforms: { source: { value: null } },
-  vertexShader: 'varying vec2 uv0; void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader: 'uniform sampler2D source; varying vec2 uv0; void main(){float a=texture2D(source,uv0).a;gl_FragColor=vec4(vec3(step(a,0.01)),1.);}',
-  depthTest: false, depthWrite: false
-});
-copyScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
-let texture;
+const visibility = createVisibilityCapture(renderer, width, height);
 let pending = false;
 let dirty = true;
 let resizePending = true;
@@ -59,38 +50,12 @@ function resize() {
   renderer.setSize(stage.clientWidth, stage.clientHeight, false);
   camera.aspect = stage.clientWidth / stage.clientHeight;
   camera.updateProjectionMatrix();
-  texture?.dispose();
-  texture = new THREE.FramebufferTexture(stage.clientWidth, stage.clientHeight);
-  material.uniforms.source.value = texture;
   dirty = true;
 }
-function clip() {
-  const w = stage.clientWidth / width;
-  const h = stage.clientHeight / height;
-  const paths = [];
-  let active = new Map();
-  for (let y = 0; y < height; y++) {
-    const next = new Map();
-    let start = -1;
-    for (let x = 0; x <= width; x++) {
-      const visible = x < width && pixels[((height - 1 - y) * width + x) * 4] > 127;
-      if (visible && start < 0) start = x;
-      if (!visible && start >= 0) {
-        const key = start + ':' + x;
-        const rect = active.get(key) || { x: start, end: x, top: y, bottom: y };
-        rect.bottom = y + 1;
-        next.set(key, rect);
-        active.delete(key);
-        start = -1;
-      }
-    }
-    paths.push(...active.values());
-    active = next;
-  }
-  paths.push(...active.values());
-  const commands = paths.map(r => `M${r.x*w} ${r.top*h}H${r.end*w}V${r.bottom*h}H${r.x*w}Z`);
-  screen.style.clipPath = paths.length ? `path("${commands.join(' ')}")` : 'inset(100%)';
-  status.textContent = 'Mask: ' + width + ' × ' + height + '; rectangles: ' + paths.length;
+function clip(pixels) {
+  const result = maskClipPath(pixels, width, height, stage.clientWidth, stage.clientHeight);
+  screen.style.clipPath = result.clipPath;
+  status.textContent = 'Mask: ' + width + ' × ' + height + '; rectangles: ' + result.rectangles;
 }
 async function update() {
   if (!dirty || pending) return;
@@ -110,12 +75,9 @@ async function update() {
     projected.style.transform = 'matrix3d(' + m.elements.join(',') + ')';
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
-    renderer.copyFramebufferToTexture(texture);
-    renderer.setRenderTarget(target);
-    renderer.render(copyScene, copyCamera);
-    await renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height, pixels);
-    if (dirty) return;
-    clip();
+    const result = await visibility.capture();
+    if (dirty || !result) return;
+    clip(result.pixels);
     status.textContent += '; elapsed: ' + (performance.now() - start).toFixed(1) + ' ms';
   } catch (error) {
     screen.style.clipPath = 'inset(100%)';
