@@ -20,6 +20,8 @@ export default function monitor(options = {}) {
     setup(context) {
       const screens = context.plugin('screen');
       const owned = new Map();
+      const sharedUrls = new Map();
+      const sharedOff = new Map();
       const captures = new Map();
       const remoteStreams = new Map();
       const remoteDisplays = new Map();
@@ -44,6 +46,7 @@ export default function monitor(options = {}) {
         if (!screens.get(id)) return false;
         const browser = createScreenBrowser(url, {
           t: options.t ?? context.t,
+          onShare: sharedOff.has(id) ? (url) => { if (validSharedUrl(url)) sharedUrls.set(id, url); } : null,
           mediaSource: options.mediaSource ?? ((value) => {
             const embed = youtubeEmbedUrl(value);
             return embed ? { kind: 'youtube', url: embed } : null;
@@ -54,6 +57,26 @@ export default function monitor(options = {}) {
         if (!screens.showElement(id, browser.root, { interactive: true })) return false;
         owned.set(id, browser.root);
         return true;
+      }
+      function validSharedUrl(value) {
+        if (typeof value !== 'string' || value.length > 2048) return false;
+        try {
+          const url = new URL(value);
+          return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash;
+        } catch { return false; }
+      }
+      function enableSharedUrl(id) {
+        if (sharedOff.has(id)) return;
+        sharedOff.set(id, context.shared.define('monitor.' + id + '.url', {
+          read: () => sharedUrls.get(id) ?? null,
+          validate: value => value === null || validSharedUrl(value),
+          apply: value => {
+            if ((sharedUrls.get(id) ?? null) === value) return;
+            sharedUrls.set(id, value);
+            if (value) open(id, value);
+            else close(id);
+          }
+        }));
       }
       async function shareScreen(id) {
         if (!screens.get(id) || !navigator.mediaDevices?.getDisplayMedia) return false;
@@ -94,8 +117,10 @@ export default function monitor(options = {}) {
       context.onDispose(() => {
         for (const id of new Set([...owned.keys(), ...captures.keys(), ...remoteDisplays.keys()])) close(id);
         remoteStreams.clear();
+        for (const off of sharedOff.values()) off();
+        sharedOff.clear();
       });
-      return { open, close, shareScreen, showRemote, remoteScreens: () => [...remoteStreams.keys()] };
+      return { open, close, enableSharedUrl, shareScreen, showRemote, remoteScreens: () => [...remoteStreams.keys()] };
     }
   };
 }
