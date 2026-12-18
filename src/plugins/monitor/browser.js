@@ -53,7 +53,11 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare }) {
       ? 'allow-scripts allow-forms allow-popups'
       : 'allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-downloads allow-modals allow-presentation allow-popups-to-escape-sandbox');
     entry.frame.src = destination;
-    entry.tab.textContent = new URL(url).hostname;
+    entry.label.textContent = new URL(url).hostname;
+    entry.tab.title = url;
+    entry.icon.hidden = true;
+    entry.fallback.hidden = false;
+    entry.icon.removeAttribute('src');
     address.value = url;
     refreshBrowser();
   }
@@ -67,6 +71,34 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare }) {
     frame.allowFullscreen = true;
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
     const entry = { frame, url, history: [], index: -1, zoom: 100, tab: button('', () => activate(entry)) };
+    entry.label = document.createElement('span');
+    entry.icon = document.createElement('img');
+    entry.icon.alt = '';
+    entry.icon.width = 16;
+    entry.icon.height = 16;
+    entry.icon.hidden = true;
+    entry.fallback = document.createElement('span');
+    entry.fallback.textContent = '◎';
+    entry.fallback.setAttribute('aria-hidden', 'true');
+    entry.icon.onerror = () => { entry.icon.hidden = true; entry.fallback.hidden = false; };
+    entry.tab.append(entry.fallback, entry.icon, entry.label);
+    frame.addEventListener('load', () => {
+      try {
+        const doc = frame.contentDocument;
+        if (!doc) return;
+        const title = doc.title.trim();
+        if (title) {
+          entry.label.textContent = title;
+          entry.tab.title = title;
+        }
+        const href = doc.querySelector('link[rel~="icon"]')?.href;
+        if (href && new URL(href).protocol === 'https:') {
+          entry.icon.src = href;
+          entry.icon.hidden = false;
+          entry.fallback.hidden = true;
+        }
+      } catch { /* Cross-origin pages retain their hostname fallback. */ }
+    });
     entries.push(entry);
     tabs.insertBefore(entry.tab, plus);
     views.append(frame);
