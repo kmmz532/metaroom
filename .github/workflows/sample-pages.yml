@@ -17,12 +17,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm test
+      - name: Test affected modules
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = workflow_dispatch ]; then
+            npm test
+          else
+            BASE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/sample-pages.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty') || BASE=""
+            node scripts/test-affected.mjs "$BASE"
+          fi
       - run: npm run sample:build
       - name: Verify emitted sample integrity manifest
         run: |
