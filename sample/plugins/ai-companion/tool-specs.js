@@ -1,0 +1,28 @@
+// 会話モデルに見せる行動ツールの説明と引数。本番（index.js）と評価（eval/）で同じものを使う
+import { EMOTES } from './tricks.js';
+import { toolPrompt } from './agent-tools.js';
+
+const count = { type: 'integer', min: 1, max: 5, default: 1 };
+export const TOOL_SPECS = {
+  follow: { description: 'Follow the person speaking / ついていく', args: {} },
+  wait: { description: 'Stop and wait here / 待つ', args: { seconds: { type: 'integer', min: 1, max: 30, optional: true } } },
+  search: { description: 'Search for hotel keys and objectives / 鍵や仕掛けを探す', args: {} },
+  open: { description: 'Open the next hotel door / 次の扉を開ける', args: {} },
+  hide: { description: 'Hide from danger in the hotel / 隠れる', args: {} },
+  circle: { description: 'Walk around the speaker in a circle / 周りを一周する', args: { count } },
+  spin: { description: 'Spin in place / その場で回る', args: { count } },
+  jump: { description: 'Jump / ジャンプする', args: { count } },
+  wander: { description: 'Walk around nearby at random / うろうろする、散歩する', args: { seconds: { type: 'integer', min: 3, max: 30, default: 10 } } },
+  emote: { description: 'Play a gesture / 身振りをする', args: { name: { type: 'enum', values: EMOTES } } },
+  sit: { description: 'Find a nearby available chair, walk to it and sit / 近くの空いている椅子に座る', args: {} },
+  stand: { description: 'Stand up from a chair / 椅子から立つ', args: {} }
+};
+
+// 会話モデルへ渡すメッセージ。facts は今の状況の文、history は直近のやり取り
+export function buildMessages({ system, now, name, facts, tools, history = [], text }) {
+  return [
+    { role: 'system', content: `${system}\nYour name: ${JSON.stringify(name)}\n${now}${facts.join('')}\n${toolPrompt(tools)}` },
+    ...history,
+    { role: 'user', content: text }
+  ];
+}

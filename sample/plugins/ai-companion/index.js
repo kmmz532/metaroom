@@ -14,9 +14,10 @@ import { createBrain } from './brain.js';
 import { deleteModel } from './model.js';
 import { addressed, cleanCompanionName, packState, readState, SEND_SECONDS, STALE_SECONDS } from './net.js';
 import { cleanReply, readOrder } from './orders.js';
-import { availableTools, toolPrompt, parseAgentOutput } from './agent-tools.js';
+import { availableTools, parseAgentOutput } from './agent-tools.js';
 import { createTricks, EMOTES, readTrick } from './tricks.js';
 import { createActionPlan } from './action-plan.js';
+import { buildMessages, TOOL_SPECS } from './tool-specs.js';
 import { createStyle, DEFAULT_STYLE, ROAM_RADIUS, STYLES } from './style.js';
 import { openCustomizeDialog } from 'metaroom/plugins/avatar-customize/dialog.js';
 import { readCustomValue } from 'metaroom/avatar/avatar-customize.js';
@@ -316,15 +317,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       const plan=createActionPlan({registry:actions,onFailure:()=>say(t('aiCompanion.say.cannotAct'))});
       const waitHandle=(seconds)=>({poll:dt=> (seconds-=dt)<=0?'done':'running'});
       const allowedOrder=id=>present()&&(id==='follow'||id==='wait'||(STYLES.includes(id)?!currentGame():Boolean(currentGame())));
-      for(const [id,description] of Object.entries({
-        follow:'Follow the person speaking / ついていく',
-        wait:'Stop and wait here / 待つ',
-        search:'Search for hotel keys and objectives / 鍵や仕掛けを探す',
-        open:'Open the next hotel door / 次の扉を開ける',
-        hide:'Hide from danger in the hotel / 隠れる'
-      }))context.register('ai-action',id,{
-        description,available:()=>allowedOrder(id),
-        args:id==='wait'?{seconds:{type:'integer',min:1,max:30,optional:true}}:{},
+      for(const id of ['follow','wait','search','open','hide'])context.register('ai-action',id,{
+        ...TOOL_SPECS[id],available:()=>allowedOrder(id),
         execute:(args,{sender,hasNext})=>{
           const playing=currentGame(),before=playing?.progress?.(ID);
           leader=sender;give(id);
@@ -359,20 +353,12 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           return trickFailed?'failed':tricks.busy()?'running':'done';
         },cancel:()=>tricks.cancel()};
       }
-      const countArg={type:'integer',min:1,max:5,default:1};
-      for(const [id,description] of Object.entries({
-        circle:'Walk around the speaker in a circle / 周りを一周する',
-        spin:'Spin in place / その場で回る',
-        jump:'Jump / ジャンプする',
-        wander:'Walk around nearby at random / うろうろする、散歩する'
-      }))context.register('ai-action',id,{
-        description,available:()=>present()&&!currentGame(),
-        args:id==='wander'?{seconds:{type:'integer',min:3,max:30,default:10}}:{count:countArg},
+      for(const id of ['circle','spin','jump','wander'])context.register('ai-action',id,{
+        ...TOOL_SPECS[id],available:()=>present()&&!currentGame(),
         execute:(args,{sender})=>startTrick({id,...args},sender)
       });
       context.register('ai-action','emote',{
-        description:'Play a gesture / 身振りをする',
-        args:{name:{type:'enum',values:EMOTES}},
+        ...TOOL_SPECS.emote,
         available:()=>present()&&(!currentGame()||currentGame()?.calm?.()),
         execute:({name},{sender})=>startTrick({id:name,count:1},sender)
       });
@@ -414,8 +400,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         tricks.cancel();leader=sender;order='wait';say(t('aiCompanion.trick.sit'));
         return {poll:()=>occupied(seat)?'failed':body?.seatStatus()??'failed',cancel:()=>body?.stand()};
       }
-      context.register('ai-action','sit',{description:'Find a nearby available chair, walk to it and sit / 近くの空いている椅子に座る',available:()=>present()&&!currentGame()&&chairCandidates().length>0,execute:(_args,{sender})=>startSit(sender)});
-      context.register('ai-action','stand',{description:'Stand up from a chair / 椅子から立つ',available:()=>present()&&!currentGame(),execute:()=>{body.stand();return {poll:()=>!body.seat?'done':'running'};}});
+      context.register('ai-action','sit',{...TOOL_SPECS.sit,available:()=>present()&&!currentGame()&&chairCandidates().length>0,execute:(_args,{sender})=>startSit(sender)});
+      context.register('ai-action','stand',{...TOOL_SPECS.stand,available:()=>present()&&!currentGame(),execute:()=>{body.stand();return {poll:()=>!body.seat?'done':'running'};}});
       hooks.filter('player:seat-occupied',(value,seat)=>{
         const actor=leads()?body:guest?.body;
         return value||Boolean(actor?.isVisible()&&actor.record.seated>.3&&Math.hypot(actor.record.position.x-seat.x,actor.record.position.z-seat.wz)<.45);
@@ -446,11 +432,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             const playing=currentGame(),here=player.areas.currentId();
             const facts=(playing?.situation()??[['aiCompanion.prompt.lobby'],['aiCompanion.prompt.area',{area:here??'-'}]]).map(([key,values])=>t(key,values));
             const offered=availableTools(actions);
-            const raw=await brain.reply([
-              {role:'system',content:`${t('aiCompanion.prompt.system')}\nYour name: ${JSON.stringify(displayName())}\n${t('aiCompanion.prompt.now')}${facts.join('')}\n${toolPrompt(offered)}`},
-              ...history.slice(-HISTORY),
-              {role:'user',content:text}
-            ],{structured:true});
+            const raw=await brain.reply(buildMessages({system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts,tools:offered,history:history.slice(-HISTORY),text}),{structured:true});
             if(version!==requestVersion||!present()||!talk||here!==player.areas.currentId()||playing!==currentGame()||sender&&!people().some(p=>p.id===sender))continue;
             const call=parseAgentOutput(raw);
             if(call?.tool||call?.steps){
