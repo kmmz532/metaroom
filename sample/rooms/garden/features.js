@@ -184,11 +184,14 @@ export function stage(kit, m) {
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#101010';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#b0b0b0';
-  ctx.font = '32px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('入力信号なし', canvas.width / 2, canvas.height / 2);
+  ctx.fillStyle = '#eeeeee';
+  ctx.font = '48px sans-serif';
+  ctx.fillText('Garden Display', canvas.width / 2, canvas.height / 2 - 30);
+  ctx.fillStyle = '#b0b0b0';
+  ctx.font = '26px sans-serif';
+  ctx.fillText('近づいて「ディスプレイを開く」を選択', canvas.width / 2, canvas.height / 2 + 30);
   const idle = new THREE.CanvasTexture(canvas);
   idle.colorSpace = THREE.SRGBColorSpace;
   const screen = kit.mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: idle }), x - 0.04, y, z);
