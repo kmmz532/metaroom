@@ -1,3 +1,4 @@
+import { perceivedPhase } from './game.js';
 import { createStamina } from './stamina.js';
 // AIの仲間（ai-companion プラグイン）が、ホテルでどう動くかを決める。
 // 仲間は party の1人として扱い、鍵を取る・隠れるなどは、参加者と同じ検査（hostAct）を通す。
@@ -207,7 +208,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     const frontier = rooms.find((room) => room.number === s.room);
     const kind = frontier.plan.threat;
     const danger = inDanger(s.phase);
-    base.hotelFear = s.phase === 'waiting' ? 0.35 : s.phase === 'warning' || s.phase === 'rebound' ? 0.75 : s.phase === 'passing' || isChasePhase(s.phase) ? 1 : 0;
+    base.hotelFear = perceivedPhase(s) === 'waiting' ? 0.35 : s.phase === 'warning' || s.phase === 'rebound' ? 0.75 : s.phase === 'passing' || isChasePhase(s.phase) ? 1 : 0;
     base.hotelGaze = base.hotelFear ? Math.min(1, 0.45 + base.hotelFear * 0.75) : 0;
     const here = rooms.find(room => contains(room.bounds, at)) ?? frontier;
     const needsLight = roomUnpowered(s, here.plan, here.number) && !terminal(s.phase);
@@ -434,7 +435,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     situation() {
       const { state: s, rooms } = session();
       const room = rooms.find(({ number }) => number === s.room);
-      const keys = [inDanger(s.phase) || isChasePhase(s.phase) ? 'hotel.ai.danger' : s.phase === 'waiting' ? 'hotel.ai.uneasy' : s.phase === 'failed' ? 'hotel.ai.failed' : 'hotel.ai.safe'];
+      const keys = [inDanger(s.phase) || isChasePhase(s.phase) ? 'hotel.ai.danger' : perceivedPhase(s) === 'waiting' ? 'hotel.ai.uneasy' : s.phase === 'failed' ? 'hotel.ai.failed' : 'hotel.ai.safe'];
       if (room.plan.keyPlace) keys.push(s.key ? 'hotel.ai.hasKey' : 'hotel.ai.needsKey');
       if (!objectiveReady(s)) keys.push('hotel.ai.lever');
       if (hasRoomBit(s.broken, s.room)) keys.push('hotel.ai.dark');
