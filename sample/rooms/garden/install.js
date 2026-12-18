@@ -7,6 +7,7 @@ import paint from 'metaroom/plugins/paint';
 import screen from 'metaroom/plugins/screen';
 import spatialPen from 'metaroom/plugins/spatial-pen';
 import videoPlayer from 'metaroom/plugins/video-player';
+import monitor from 'metaroom/plugins/monitor';
 import water from 'metaroom/plugins/water';
 import memberBoard from '../../plugins/member-board/index.js';
 import { createGarden } from './index.js';
@@ -37,6 +38,7 @@ export function installGarden(app, group) {
 
   if (!host.plugins.has('screen')) host.use(screen());
   host.plugins.get('screen').add('garden-stage', { mesh: garden.screen, size: [STAGE.width, STAGE.height] });
+  if (!host.plugins.has('monitor')) host.use(monitor());
   host.use(videoPlayer());
   host.use(paint({
     id: 'garden-paint',
