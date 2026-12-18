@@ -37,6 +37,8 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       group.add(mesh);
       mesh.position.set(spawn.x, radius, spawn.z);
       const velocity = new THREE.Vector3();
+      const remoteTarget = mesh.position.clone();
+      let received = false;
       let held = false;
       const active = () => portal.area() === area;
       const forward = () => new THREE.Vector3(Math.sin(actor.rotation.y), 0, Math.cos(actor.rotation.y));
@@ -46,7 +48,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         if (busy) return false;
         if (allowed()) return true;
         busy = true;
-        try { owns = await mp.locks.acquire(key); return owns; }
+        try { owns = await mp.locks.acquire(key); if (owns && received) mesh.position.copy(remoteTarget); return owns; }
         finally { busy = false; }
       }
       async function release() {
@@ -60,7 +62,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         validate: v => Array.isArray(v) && v.length === 6 && v.every(Number.isFinite) &&
           v[0] >= bounds.minX && v[0] <= bounds.maxX && v[2] >= bounds.minZ && v[2] <= bounds.maxZ &&
           v[1] >= 0 && v[1] <= 20 && v.slice(3).every(n => Math.abs(n) <= 30),
-        apply: v => { mesh.position.fromArray(v); velocity.fromArray(v, 3); },
+        apply: v => { remoteTarget.fromArray(v); received = true; if (!owns) velocity.fromArray(v, 3); },
         equal: (a,b) => a?.length === b?.length && a.every((n,i) => Math.abs(n-b[i]) < 0.005)
       });
       function reset() {
@@ -91,7 +93,20 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           };
         }
       });
-      context.menu.add('tools', () => [{ label: 'Reset ball', visible: active, run: async () => { if (await acquire()) { reset(); await release(); } } }]);
+      context.menu.add('tools', () => [
+        { label: 'Kick ball', visible: () => active() && !held && actor.position.distanceTo(mesh.position) < 1.8, run: async () => {
+          if (!(await acquire())) return;
+          if (!active() || actor.position.distanceTo(mesh.position) >= 1.8) { await release(); return; }
+          velocity.copy(forward().multiplyScalar(8));
+          velocity.y = 1.8;
+        }},
+        { label: 'Pass ball', visible: () => active() && held, run: () => {
+          held = false;
+          velocity.copy(forward().multiplyScalar(4));
+          velocity.y = 1.5;
+        }},
+        { label: 'Reset ball', visible: active, run: async () => { if (await acquire()) { reset(); await release(); } } }
+      ]);
       function blocked(x, z) {
         return x < bounds.minX + radius || x > bounds.maxX - radius ||
           z < bounds.minZ + radius || z > bounds.maxZ - radius ||
@@ -102,7 +117,17 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           if (held || owns) { reset(); if (!busy) { busy = true; void release().finally(() => { busy = false; }); } }
           return;
         }
-        if (!allowed()) return;
+        if (!allowed()) {
+          if (received) {
+            const dx = remoteTarget.x - mesh.position.x;
+            const dz = remoteTarget.z - mesh.position.z;
+            if (mesh.position.distanceTo(remoteTarget) > 4) mesh.position.copy(remoteTarget);
+            else mesh.position.lerp(remoteTarget, 1 - Math.exp(-18 * dt));
+            mesh.rotation.x += dz * Math.min(1, dt * 18) / radius;
+            mesh.rotation.z -= dx * Math.min(1, dt * 18) / radius;
+          }
+          return;
+        }
         if (owns) {
           renewTime += dt;
           if (renewTime >= 0.8) { renewTime = 0; mp.locks.renew(key); }
