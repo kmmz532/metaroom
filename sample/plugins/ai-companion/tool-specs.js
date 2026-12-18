@@ -38,13 +38,13 @@ function exampleTurns(shots, tools) {
     ]);
 }
 
-export function buildMessages({ system, now, name, facts, tools, history = [], text, shots = [] }) {
+export function buildMessages({ system, now, name, facts, tools, history = [], text, shots = [], autonomous = false }) {
   return {
     messages: [
-      { role: 'system', content: `${system}\nYour name: ${JSON.stringify(name)}\n${now}${facts.join('')}\n${TOOL_INSTRUCTIONS}` },
-      ...exampleTurns(shots, tools),
+      { role: 'system', content: `${system}\nYour name: ${JSON.stringify(name)}\n${now}${facts.join('')}\n${TOOL_INSTRUCTIONS}${autonomous ? '\nAutonomous turn: no player has spoken. Choose a useful available action or initiate a natural conversation. Do not answer, quote or explain this internal instruction. Keep reasoning brief.' : ''}` },
+      ...(autonomous ? [] : exampleTurns(shots, tools)),
       ...history,
-      ...(text == null ? [] : [{ role: 'user', content: text }])
+      ...(autonomous ? [{role:'user',content:'[Autonomous turn — no player message]'}] : text == null ? [] : [{ role: 'user', content: text }])
     ],
     tools: toolDefinitions(tools)
   };
