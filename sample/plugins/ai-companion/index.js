@@ -311,12 +311,13 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       document.body.append(inferenceBadge);
       context.onDispose(() => inferenceBadge.remove());
       let inferenceStart = null;
+      let decisionCount=0, acceptedCount=0, lastDecision='—';
       context.on('frame', () => {
         const active = brain.inferring();
         if (active && inferenceStart === null) inferenceStart = performance.now();
         if (!active) inferenceStart = null;
-        inferenceBadge.hidden = !inferenceDisplay || !active;
-        if (!inferenceBadge.hidden) inferenceBadge.textContent = `${displayName()} · ${t('aiCompanion.debug.inferring')} · ${((performance.now()-inferenceStart)/1000).toFixed(1)} s`;
+        inferenceBadge.hidden = !inferenceDisplay;
+        if (!inferenceBadge.hidden) inferenceBadge.textContent = `${displayName()} · ${brain.model().label} · ${active ? `${t('aiCompanion.debug.inferring')} ${((performance.now()-inferenceStart)/1000).toFixed(1)} s` : brain.status()} · LLM ${acceptedCount}/${decisionCount} · ${lastDecision}`;
       });
       hooks.filter('settings:debug', items => [...items, {type:'toggle',label:t('aiCompanion.debug.inferenceDisplay'),value:()=>inferenceDisplay,set:value=>savePref(pref('inferenceDisplay'),(inferenceDisplay=value))}]);
       context.settings.addSection({
@@ -718,14 +719,15 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             const playing=game;
             const request=playing.takeDecisionRequest?.();
             if(request){
+              decisionCount++;lastDecision='pending';
               const version=requestVersion;
               thinking=true;
               void (async()=>{
                 try {
                   const raw=await brain.reply([{role:'system',content:request.facts.danger?'You heard danger. Choose a known shelter from the list. Reply exactly hide-ID using its numeric id. Prefer a nearby shelter.': 'Choose one immediate hotel exploration action. stamina: 0 exhausted, 100 full. distanceToFriend is in meters; exploredPoints counts visited locations, not score. keyFound means the key was acquired; visibleKey means you can see it. Empty doors means no observed door, not no exits. If separated, follow; if tired, rest; if missing key, search; otherwise inspect an observed unexplored door or follow. Never invent observations. Think briefly (at most two short sentences), then output exactly search, follow, rest, or inspect-A through inspect-F for an observed door.'},{role:'user',content:JSON.stringify(request.facts)}],{temperature:useReasoning&&!request.facts.danger&&brain.model().thinkingTemplate ? .6 : .3,maxNewTokens:useReasoning&&!request.facts.danger&&brain.model().thinkingTemplate?384:12,reasoning:useReasoning&&!request.facts.danger,onThought:text=>{if(showThoughts&&version===requestVersion&&currentGame()===playing&&present())chat.overlay.show({name:`${displayName()} (Thinking · Action)`,text:text.length>240?`${text.slice(0,240)}…`:text,kind:'chat'});}});
                   const action=String(raw).trim().toLowerCase().match(/^(search|follow|rest|inspect-[a-f]|hide-\d+)[.!]?$/)?.[1];
-                  if(action && version===requestVersion && currentGame()===playing && present())playing.applyDecision?.(request,action);
-                }catch(error){console.error('Companion decision failed',error);}
+                  if(action && version===requestVersion && currentGame()===playing && present() && playing.applyDecision?.(request,action)){acceptedCount++;lastDecision=`LLM: ${action}`;}else lastDecision=action?'rejected / stale':`invalid: ${String(raw).slice(0,60)||'(empty)'}`;
+                }catch(error){lastDecision='error';console.error('Companion decision failed',error);}
                 finally{playing.finishDecision?.(request);thinking=false;if(queued)void drainAgent();}
               })();
             }
