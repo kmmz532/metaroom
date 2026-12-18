@@ -34,7 +34,7 @@ function masonryTexture(kind) {
 
 export const HOTEL_SITE = { x: -8, z: -30 };
 
-export function createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow, flowers, group }) {
+export function createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow, flowers, group, addSeat }) {
   const { x, z } = HOTEL_SITE;
   function pbr(kind, color) {
     const map = masonryTexture(kind);
@@ -172,6 +172,7 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
     b(side*6.5,.83,7.78,2,.48,.09,dark);
     for(const offset of [-.75,.75]) b(side*6.5+offset,.23,7.5,.1,.46,.55,trim);
     solid(x+side*6.5,z+7.5,2,.65);
+    for(const offset of [-.48,.48]) addSeat?.(x+side*6.5+offset,z+7.38,.54,Math.PI);
   }
   // Flush entrance landing: decorative low steps flank a level accessible route.
   ground(x,z+1.9,2.1,1.2,stone,.021);
