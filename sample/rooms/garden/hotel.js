@@ -173,7 +173,19 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
     for(const offset of [-.75,.75]) b(side*6.5+offset,.23,7.5,.1,.46,.55,trim);
     solid(x+side*6.5,z+7.5,2,.65);
   }
-  ground(x,z+1.9,1.6,1.2,stone,.021);
+  // Flush entrance landing: decorative low steps flank a level accessible route.
+  ground(x,z+1.9,2.1,1.2,stone,.021);
+  for(const side of [-1,1]){
+    for(let step=0;step<3;step++){
+      b(side*1.65,.025*(3-step),2.55+step*.22,.95,.05*(3-step),.24,trim);
+    }
+  }
+  // Connect the forecourt to the north garden promenade without crossing
+  // the fountain basin or the clubroom portal approach.
+  ground(x+5.5,z+11,2.5,7,stone,.017);
+  ground(x+2.75,z+14.5,8,2.5,stone,.018);
+  ground(x-8,z+10,2.4,7,stone,.017);
+  ground(x-8,z+13.5,7,2.4,stone,.018);
   // Two curved approaches leave the entrance axis open around the fountain.
   const water=material(0x649eae,{roughness:.22,metalness:.15});
   mesh(new THREE.CylinderGeometry(1.5,1.65,.36,32),trim,x,.18,z+6.5);
