@@ -51,3 +51,11 @@ test('accept formatting variation but reject ambiguous labeled decisions', () =>
   assert.equal(parseDecision('Do not search', facts), null);
   assert.equal(parseDecision('Action: inspect-f', facts), null);
 });
+
+test('numbered decision maps only to offered choices', () => {
+  const facts = { doors: [{ id: 'C' }] };
+  assert.equal(parseDecision('4', facts, 'choice'), 'inspect-c');
+  assert.equal(parseDecision('5', facts, 'choice'), null);
+  assert.equal(parseDecision('4', facts), null);
+  assert.equal(JSON.parse(decisionMessages(facts, 'choice')[1].content).choices[3].action, 'inspect-c');
+});

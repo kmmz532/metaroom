@@ -66,6 +66,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       const pref = (name) => prefPrefix + name;
       let enabled = loadPref(pref('enabled'), false);
       let talk = loadPref(pref('talk'), false);
+      let decisionMode = loadPref(pref('decisionMode'), 'free');
       let useReasoning = loadPref(pref('useReasoning'), false);
       let showThoughts = loadPref(pref('showThoughts'), false);
       let face = loadPref(pref('face'), true);
@@ -370,6 +371,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           },
           { type: 'toggle', label: t('aiCompanion.settings.talk'), note: t('aiCompanion.settings.talkNote'), value: () => talk, set: setTalk },
           {type:'button',label:t('aiCompanion.model.manage'),button:t('aiCompanion.model.manage'),run:()=>context.app.settings.show('ai-models')},
+          { type: 'select', label: 'LLM decision format (experimental)', options: { free: 'Free text', choice: 'Numbered choice', json: 'JSON' }, value: () => decisionMode, set: value => savePref(pref('decisionMode'), (decisionMode = value)) },
           { type: 'toggle', label: t('aiCompanion.settings.reasoning'), value: () => useReasoning, set: value => savePref(pref('useReasoning'), (useReasoning = value)), disabled: () => !brain.model().thinkingTemplate },
           { type: 'toggle', label: t('aiCompanion.settings.thoughts'), note: t('aiCompanion.settings.thoughtsNote'), value: () => showThoughts, set: value => savePref(pref('showThoughts'), (showThoughts = value)), disabled: () => leads() && !brain.model().thinkingTemplate },
         ]
@@ -780,9 +782,10 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             const request=playing.takeDecisionRequest?.();
             if(request){
               decisionCount++;lastDecision='pending';
-              const messages = decisionMessages(request.facts);
+              const mode = decisionMode;
+              const messages = decisionMessages(request.facts, mode);
               const started = performance.now();
-              const trace = { id: request.id, model: brain.model().id, messages, attempts: [], status: 'pending' };
+              const trace = { id: request.id, model: brain.model().id, mode, messages, attempts: [], status: 'pending' };
               decisionHistory.unshift(trace);
               if (decisionHistory.length > 8) decisionHistory.pop();
               traceDecision(trace);
@@ -791,13 +794,13 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
               void (async()=>{
                 try {
                   let raw=await brain.reply(messages,{temperature:useReasoning&&!request.facts.danger&&brain.model().thinkingTemplate ? .6 : .3,maxNewTokens:useReasoning&&!request.facts.danger&&brain.model().thinkingTemplate?384:12,reasoning:useReasoning&&!request.facts.danger,onThought:text=>{if(showThoughts&&version===requestVersion&&currentGame()===playing&&present())chat.overlay.show({name:`${displayName()} (Thinking · Action)`,text:text.length>240?`${text.slice(0,240)}…`:text,kind:'chat'});}});
-                  trace.attempts.push({ raw, parsed: parseDecision(raw,request.facts), reason: brain.lastReplyReason(), error: brain.lastError() });
-                  if (!parseDecision(raw,request.facts) && useReasoning && !request.facts.danger && brain.model().thinkingTemplate && version===requestVersion && currentGame()===playing && present() && !queued) {
+                  trace.attempts.push({ raw, parsed: parseDecision(raw,request.facts,mode), reason: brain.lastReplyReason(), error: brain.lastError() });
+                  if (!parseDecision(raw,request.facts,mode) && useReasoning && !request.facts.danger && brain.model().thinkingTemplate && version===requestVersion && currentGame()===playing && present() && !queued) {
                     lastDecision=`${brain.lastReplyReason() ?? 'invalid-action'}; retrying without reasoning`;
                     raw=await brain.reply(messages,{temperature:.2,maxNewTokens:24,reasoning:false});
-                    trace.attempts.push({ raw, parsed: parseDecision(raw,request.facts), reason: brain.lastReplyReason(), error: brain.lastError(), retry: true });
+                    trace.attempts.push({ raw, parsed: parseDecision(raw,request.facts,mode), reason: brain.lastReplyReason(), error: brain.lastError(), retry: true });
                   }
-                  const action=parseDecision(raw,request.facts);
+                  const action=parseDecision(raw,request.facts,mode);
                   if(action && version===requestVersion && currentGame()===playing && present() && playing.applyDecision?.(request,action)){acceptedCount++;trace.accepted=true;lastDecision=`LLM: ${action}`;}else lastDecision=action?'rejected / stale':`invalid (${brain.lastReplyReason() ?? brain.lastError() ?? 'action-format'}): ${String(raw).slice(0,60)||'(empty)'}`;
                 }catch(error){lastDecision='error';console.error('Companion decision failed',error);}
                 finally{trace.status=lastDecision;trace.durationMs=Math.round(performance.now()-started);traceDecision(trace);playing.finishDecision?.(request);thinking=false;if(queued)void drainAgent();}
