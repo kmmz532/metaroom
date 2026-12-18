@@ -179,6 +179,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         }
       }
       function setAvatar(id) {
+        ++fileRequest;
         choice = id;
         savePref(pref('avatar'), id);
         void showAvatar();
@@ -193,9 +194,29 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           const entries = await extractAvatarFiles(files, { fflate });
           if (!entries.some(entry => /\.(vrm|glb|gltf|fbx|pmx|pmd)$/i.test(entry.name))) throw new Error('No supported avatar model');
           if (ticket !== fileRequest) return;
-          await session.save(entries, []);
-          if (ticket === fileRequest) setAvatar(CUSTOM);
+          const target = body;
+          if (!target) {
+            // No active companion: defer model validation until it is enabled.
+            await session.save(entries, []);
+            if (ticket === fileRequest) setAvatar(CUSTOM);
+            return;
+          }
+          const selection = ++avatarRequest;
+          const current = () => ticket === fileRequest && selection === avatarRequest && body === target;
+          const model = addFile(entries);
+          const committed = await target.setAvatar(model, null, async () => {
+            if (!current()) return false;
+            await session.save(entries, []);
+            return current();
+          });
+          if (committed && current()) {
+            choice = CUSTOM;
+            customValues = { ...customValues, [CUSTOM]: null };
+            savePref(pref('customization'), customValues);
+            savePref(pref('avatar'), choice);
+          }
         } catch (error) {
+          if (ticket !== fileRequest) return;
           console.error('AI companion avatar could not be stored', error);
           showToast(t('aiCompanion.avatar.failed'));
         }
