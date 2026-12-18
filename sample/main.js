@@ -5,7 +5,7 @@ import { createPlayer, createMetaroom } from 'metaroom';
 import * as THREE from 'three';
 import help from './plugins/help/index.js';
 import { createLobby } from './rooms/lobby/index.js';
-import { GARDEN, createGarden } from './rooms/garden/index.js';
+import { GARDEN, HOTEL_SITE, createGarden } from './rooms/garden/index.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 import { AVATAR_FILE_ACCEPT } from 'metaroom/avatar/avatar-loader.js';
@@ -164,7 +164,7 @@ host.registries.register('area', 'garden', {
   bounds: {
     minX: GARDEN.x - GARDEN.half,
     maxX: GARDEN.x + GARDEN.half,
-    minZ: GARDEN.z - GARDEN.half,
+    minZ: GARDEN.z - GARDEN.north,
     maxZ: GARDEN.z + GARDEN.half
   },
   colliders: () => garden.colliders
@@ -342,14 +342,14 @@ host.use(spatialPen({
   group: gardenGroup,
   area: 'garden',
   spawn: { x: GARDEN.x - 16, y: 0.87, z: GARDEN.z + 6.5 },
-  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half }
+  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.north, maxZ: GARDEN.z + GARDEN.half }
 }));
 host.use(spatialPen({
   key: 'garden-pen-2',
   group: gardenGroup,
   area: 'garden',
   spawn: { x: GARDEN.x - 15.65, y: 0.87, z: GARDEN.z + 6.5 },
-  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half },
+  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.north, maxZ: GARDEN.z + GARDEN.half },
   initialColor: 1
 }));
 host.use(spatialPen({
@@ -357,7 +357,7 @@ host.use(spatialPen({
   group: gardenGroup,
   area: 'garden',
   spawn: { x: GARDEN.x - 16.35, y: 0.87, z: GARDEN.z + 6.5 },
-  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half },
+  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.north, maxZ: GARDEN.z + GARDEN.half },
   initialColor: 2
 }));
 host.use(ball({
@@ -365,7 +365,7 @@ host.use(ball({
   area: 'garden',
   spawn: { x: GARDEN.x - 16, z: GARDEN.z + 12 },
   storage: { x: GARDEN.x - 14.55, y: 0.22, z: GARDEN.z + 10 },
-  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half },
+  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.north, maxZ: GARDEN.z + GARDEN.half },
   colliders: () => garden.colliders
 }));
 host.use(ball({
@@ -378,7 +378,7 @@ host.use(ball({
   restitution: 0.8,
   friction: 1.4,
   color: '#72a9df',
-  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half },
+  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.north, maxZ: GARDEN.z + GARDEN.half },
   colliders: () => garden.colliders,
   radius: 0.16
 }));
@@ -387,8 +387,8 @@ host.use(nightHotel({
   extraEntrances: [{
     area: 'garden',
     group: gardenGroup,
-    entrance: { x: GARDEN.x - 3, z: GARDEN.z - GARDEN.half + 0.5 },
-    returnPosition: { x: GARDEN.x - 3, z: GARDEN.z - GARDEN.half + 2 }
+    entrance: { x: GARDEN.x + HOTEL_SITE.x, z: GARDEN.z + HOTEL_SITE.z + 1.35 },
+    returnPosition: { x: GARDEN.x + HOTEL_SITE.x, z: GARDEN.z + HOTEL_SITE.z + 3.5 }
   }]
 }));
 host.use(surprised({ player: me }));
