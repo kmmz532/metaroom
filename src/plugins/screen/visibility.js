@@ -18,6 +18,7 @@ export function createVisibilityCapture(renderer, width = 160, height = 90) {
   });
   scene.add(new THREE.Mesh(geometry, material));
   const size = new THREE.Vector2();
+  const origin = new THREE.Vector2();
   let texture;
   let pending = false;
   let disposed = false;
@@ -33,24 +34,29 @@ export function createVisibilityCapture(renderer, width = 160, height = 90) {
     try {
       renderer.getDrawingBufferSize(size);
       if (!size.x || !size.y) return null;
-      if (!texture || texture.image.width !== size.x || texture.image.height !== size.y) {
-        texture?.dispose();
-        texture = new THREE.FramebufferTexture(size.x, size.y);
-        material.uniforms.source.value = texture;
-      }
-      renderer.copyFramebufferToTexture(texture);
       const x = bounds ? Math.max(0, Math.min(width, Math.floor(bounds.left * width / viewportWidth))) : 0;
       const right = bounds ? Math.max(x, Math.min(width, Math.ceil(bounds.right * width / viewportWidth))) : width;
       const top = bounds ? Math.max(0, Math.min(height, Math.floor(bounds.top * height / viewportHeight))) : 0;
       const bottom = bounds ? Math.max(top, Math.min(height, Math.ceil(bounds.bottom * height / viewportHeight))) : height;
       const rw = right - x, rh = bottom - top;
       if (!rw || !rh) return null;
+      const sx = Math.floor(x * size.x / width);
+      const sy = Math.floor((height - bottom) * size.y / height);
+      const sw = Math.ceil(right * size.x / width) - sx;
+      const sh = Math.ceil((height - top) * size.y / height) - sy;
+      if (!texture || texture.image.width !== sw || texture.image.height !== sh) {
+        texture?.dispose();
+        texture = new THREE.FramebufferTexture(sw, sh);
+        material.uniforms.source.value = texture;
+      }
+      renderer.copyFramebufferToTexture(texture, origin.set(sx, sy));
+      target.setSize(rw, rh);
       const region = pixels.subarray(0, rw * rh * 4);
       let read;
       try {
         renderer.setRenderTarget(target);
         renderer.render(scene, camera);
-        read = renderer.readRenderTargetPixelsAsync(target, x, height - bottom, rw, rh, region);
+        read = renderer.readRenderTargetPixelsAsync(target, 0, 0, rw, rh, region);
       } finally {
         renderer.setRenderTarget(null);
       }
