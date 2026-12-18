@@ -150,5 +150,21 @@
   "hotel.ai.needsKey": "The next door needs a key, and the key has not been found.",
   "hotel.ai.hasKey": "The key has been found, so the next door can be opened.",
   "hotel.ai.dark": "The lights are broken and the room is dark.",
-  "hotel.ai.lever": "The next door stays locked until the lever is pulled."
+  "hotel.ai.lever": "The next door stays locked until the lever is pulled.",
+  "subtitle.night-hotel/chaser-step": "Something running",
+  "subtitle.night-hotel/chaser-rise": "Something rises",
+  "subtitle.night-hotel/closet-pressure": "Door strains",
+  "subtitle.night-hotel/door-close": "Door closes",
+  "subtitle.night-hotel/door": "Distant door",
+  "subtitle.night-hotel/fail": "Failure",
+  "subtitle.night-hotel/success": "Success",
+  "subtitle.night-hotel/glow-stick": "Glow stick snaps",
+  "subtitle.night-hotel/pickup": "Item picked up",
+  "subtitle.night-hotel/presence": "Something is near",
+  "subtitle.night-hotel/switch": "Switch clicks",
+  "subtitle.night-hotel/lighter": "Lighter flicks",
+  "subtitle.night-hotel/creak-1": "Floor creaks",
+  "subtitle.night-hotel/creak-2": "Floor creaks",
+  "subtitle.night-hotel/knock": "Knocking",
+  "subtitle.night-hotel/moan": "Moaning"
 }

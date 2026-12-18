@@ -150,5 +150,21 @@
   "hotel.ai.needsKey": "次の扉を開けるには鍵が必要で、鍵はまだ見つかっていない。",
   "hotel.ai.hasKey": "鍵は見つかっていて、次の扉を開けられる。",
   "hotel.ai.dark": "部屋の明かりが壊れて暗い。",
-  "hotel.ai.lever": "レバーを動かすまで、次の扉は開かない。"
+  "hotel.ai.lever": "レバーを動かすまで、次の扉は開かない。",
+  "subtitle.night-hotel/chaser-step": "何かが走ってくる",
+  "subtitle.night-hotel/chaser-rise": "何かが起き上がる",
+  "subtitle.night-hotel/closet-pressure": "扉がきしむ",
+  "subtitle.night-hotel/door-close": "ドアが閉まる",
+  "subtitle.night-hotel/door": "遠くでドアの音",
+  "subtitle.night-hotel/fail": "失敗",
+  "subtitle.night-hotel/success": "成功",
+  "subtitle.night-hotel/glow-stick": "ライトを折る",
+  "subtitle.night-hotel/pickup": "拾う",
+  "subtitle.night-hotel/presence": "何かの気配",
+  "subtitle.night-hotel/switch": "スイッチの音",
+  "subtitle.night-hotel/lighter": "ライターの音",
+  "subtitle.night-hotel/creak-1": "床がきしむ",
+  "subtitle.night-hotel/creak-2": "床がきしむ",
+  "subtitle.night-hotel/knock": "ノックの音",
+  "subtitle.night-hotel/moan": "うめき声"
 }

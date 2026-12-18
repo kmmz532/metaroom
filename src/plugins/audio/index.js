@@ -9,7 +9,10 @@
 //     その位置の音として鳴らす（share: false で送らない）。spatial（{ gain, pan }）で自分の画面での音量と左右を変える
 //   playLoop(name, { gain, pan, fade }): 繰り返し再生する（自分の画面のみ）。戻り値は { set({ gain, pan }), stop(fade) }
 //   playFootstep(run, side, { gain, pan })・volume()・setVolume(value)
+//   caption(name, { gain, pan }): 字幕に音の説明（言語ファイルの subtitle.<name>）を出す。直接鳴らした音に使う
 import { createAudio } from '../../audio.js';
+import { loadPref, savePref } from '../../prefs.js';
+import { createSubtitles } from './subtitles.js';
 
 export default function audio({
   effects = {},
@@ -31,8 +34,23 @@ export default function audio({
         base.addEffect(name, { url: effects[name]?.url ?? assets?.url?.(name), gain: effects[name]?.gain ?? 1 });
       for (const name of Object.keys(effects)) prepare(name);
       for (const name of assets?.names?.() ?? []) if (isSound(assets.url(name))) prepare(name);
+      // 字幕。言語ファイルに subtitle.<音の名前> がある音だけを表示する
+      let showSubtitles = loadPref('subtitles', false, undefined, { share: 'subtitles' });
+      let subtitles = null;
+      function caption(name, spatial) {
+        if (!showSubtitles || (spatial && spatial.gain <= 0)) return;
+        const key = `subtitle.${name}`;
+        const text = context.t(key);
+        if (!text || text === key) return;
+        subtitles ??= createSubtitles();
+        subtitles.show(text, spatial?.pan ?? 0);
+      }
+      context.onDispose?.(() => subtitles?.dispose());
       hooks.on('player:footstep', (run, side) => base.playFootstep(run, side));
-      hooks.on('multiplayer:footstep', (run, side, spatial) => base.playFootstep(run, side, spatial));
+      hooks.on('multiplayer:footstep', (run, side, spatial) => {
+        base.playFootstep(run, side, spatial);
+        caption('footstep', spatial);
+      });
       // 参加者が鳴らした効果音を、その位置の音として鳴らす
       hooks.on('multiplayer:event', (name, data, { spatial }) => {
         if (name !== 'audio:sfx' || typeof data?.name !== 'string') return;
@@ -41,10 +59,13 @@ export default function audio({
         const heard = spatial(at);
         const gain = Number.isFinite(data.gain) ? Math.max(0, Math.min(2, data.gain)) : 1;
         base.playSfx(data.name, 0, { ...heard, gain: heard.gain * gain });
+        caption(data.name, heard);
       });
       function playSfx(name, { gain = 1, delay = 0, at = null, share = true, spatial = { gain: 1, pan: 0 } } = {}) {
         prepare(name);
         base.playSfx(name, delay, { ...spatial, gain: spatial.gain * gain });
+        if (delay > 0) setTimeout(() => caption(name, spatial), delay * 1000);
+        else caption(name, spatial);
         if (!share || !at) return;
         const send = () => hooks.emit('multiplayer:send', 'audio:sfx', { name, gain, at: [at.x, at.y, at.z] });
         if (delay > 0) setTimeout(send, delay * 1000);
@@ -68,14 +89,24 @@ export default function audio({
               set: (v) => base.setVolume(Number(v)),
               // 動かし終えたときに、変更後の音量で鳴らして確かめられるようにする
               commit: () => testSound && playSfx(testSound, { share: false })
+            },
+            {
+              type: 'toggle',
+              label: context.t('metaroom.audio.subtitles'),
+              value: () => showSubtitles,
+              set(value) {
+                showSubtitles = value;
+                savePref('subtitles', value);
+              }
             }
           ]
         });
       function playLoop(name, options) {
         prepare(name);
+        caption(name, options);
         return base.playLoop(name, options);
       }
-      return { ...base, playSfx, playLoop };
+      return { ...base, playSfx, playLoop, caption };
     }
   };
 }

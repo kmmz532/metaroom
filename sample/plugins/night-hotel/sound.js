@@ -73,7 +73,7 @@ export function createHotelSound(audio, random = Math.random) {
       if (situation.room >= CHASE_START - 1 && situation.room <= CHASE_END) prepare('loop-narrow-passage');
       if(situation.phase==='chase'&&Number.isFinite(situation.chaseTime)){
         const step=chaseFootfall(lastChaseStep,situation.chaseTime);lastChaseStep=step.count;
-        if(step.side!==null&&situation.chaser){const {gain,pan}=situation.chaser;audio.playFootstep(1,step.side,{gain:gain*.85,pan});}
+        if(step.side!==null&&situation.chaser){const {gain,pan}=situation.chaser;audio.playFootstep(1,step.side,{gain:gain*.85,pan});audio.caption?.('night-hotel/chaser-step',{gain,pan});}
       }else lastChaseStep=null;
       const levels = loopLevels({ ...situation, swell: swell < 0 });
       for (const [name, level] of Object.entries(levels)) {

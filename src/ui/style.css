@@ -1534,3 +1534,24 @@ body > :not(#canvas-container):not(canvas):not(.chat-bubble-layer) {
 .chat-bubble-layer {
   --ui-scale: 1;
 }
+
+/* 字幕（設定画面の「サウンド」で表示する） */
+.subtitles {
+  position: fixed;
+  right: 12px;
+  bottom: 96px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+}
+.subtitles li {
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.4;
+}
