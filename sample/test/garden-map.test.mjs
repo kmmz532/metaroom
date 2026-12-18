@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { flushProceduralTextures } from '../../src/procedural-texture.js';
+import { createGarden } from '../rooms/garden/index.js';
+import { GARDEN, GARDEN_BOUNDS, GARDEN_ENTRY, DESTINATIONS, unreachableDestinations, walkwayConflicts, narrowWalkways } from '../rooms/garden/layout.js';
+
+test('Garden map has reachable main facilities', () => {
+  const previous = globalThis.document;
+  globalThis.document = {
+    createElement() {
+      const canvas = { width: 0, height: 0 };
+      const context = new Proxy({}, {
+        get(target, key) {
+          if (key === 'getImageData' || key === 'createImageData') return () => ({ data: new Uint8ClampedArray(canvas.width * canvas.height * 4) });
+          if (key === 'measureText') return text => ({ width: text.length * 10 });
+          if (key === 'createRadialGradient' || key === 'createLinearGradient') return () => ({ addColorStop() {} });
+          return target[key] ?? (() => {});
+        }
+      });
+      canvas.getContext = () => context;
+      return canvas;
+    }
+  };
+  try {
+    const group = new THREE.Group();
+    const { colliders } = createGarden(group, { loadTextures: false });
+    flushProceduralTextures();
+    const issues = [];
+    if (colliders.length <= 30) issues.push('Too few colliders: ' + colliders.length);
+    for (const id of unreachableDestinations(colliders, GARDEN_BOUNDS, GARDEN_ENTRY, DESTINATIONS)) {
+      issues.push('Unreachable destination: ' + id);
+    }
+    for (const { path, box } of walkwayConflicts(colliders, GARDEN)) {
+      console.warn('Walkway clearance warning: ' + path + ' local bounds ' + JSON.stringify({
+        minX: box.minX - GARDEN.x, maxX: box.maxX - GARDEN.x,
+        minZ: box.minZ - GARDEN.z, maxZ: box.maxZ - GARDEN.z
+      }));
+    }
+    // Furniture must not stand inside other furniture.
+    for (let i = 0; i < colliders.length; i++) {
+      for (let j = i + 1; j < colliders.length; j++) {
+        const a = colliders[i], b = colliders[j];
+        if (Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) > 0.02 && Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ) > 0.02) {
+          issues.push('Overlapping colliders: ' + JSON.stringify([a, b]));
+        }
+      }
+    }
+    for (const hit of narrowWalkways(colliders, GARDEN)) {
+      issues.push('Insufficient walkway width: ' + JSON.stringify(hit));
+    }
+    assert.equal(issues.length, 0, issues.join('\n'));
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});

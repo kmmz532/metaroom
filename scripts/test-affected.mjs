@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, appendFileSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 
-const tests = readdirSync('test').filter(name => name.endsWith('.test.mjs')).sort().map(name => 'test/' + name);
+const tests = ['test', 'sample/test'].flatMap(dir => readdirSync(dir).filter(name => name.endsWith('.test.mjs')).sort().map(name => dir + '/' + name));
 const groups = {
   garden: tests.filter(p => /garden/i.test(p)),
   hotel: tests.filter(p => /night.hotel|nighthotel/i.test(p)),

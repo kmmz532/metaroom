@@ -13,8 +13,8 @@
     "src"
   ],
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "test:watch": "node --test --watch test/*.test.mjs",
+    "test": "node --test test/*.test.mjs sample/test/*.test.mjs",
+    "test:watch": "node --test --watch test/*.test.mjs sample/test/*.test.mjs",
     "check": "npm run lint && npm test",
     "lint": "biome lint .",
     "format": "biome format --write .",
