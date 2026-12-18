@@ -13,6 +13,7 @@ import memberBoard from '../../plugins/member-board/index.js';
 import { createGarden } from './index.js';
 import { GARDEN, GARDEN_BOUNDS, PLACES } from './layout.js';
 import { PLAY, STAGE } from './features.js';
+import { drawGardenMap } from './map.js';
 
 export const GARDEN_AREA = 'garden';
 const at = (x, z, y) => (y === undefined ? { x: GARDEN.x + x, z: GARDEN.z + z } : { x: GARDEN.x + x, y, z: GARDEN.z + z });
@@ -53,8 +54,46 @@ export function installGarden(app, group) {
   // Fixed targets: the action prompt treats an unchanged target as the same action.
   const boardTarget = at(PLAY.board.x + 0.6, PLAY.board.z);
   const screenTarget = at(STAGE.x, STAGE.z);
+  const mapTarget = at(-4.4, 16.5);
+  function openMap() {
+    const panel = document.createElement('div');
+    panel.className = 'garden-map-panel';
+    const canvas = document.createElement('canvas');
+    canvas.width = 624;
+    canvas.height = 768;
+    drawGardenMap(canvas.getContext('2d'), canvas.width, canvas.height, { x: -4.4, z: 16.5 });
+    const destinations = document.createElement('div');
+    destinations.className = 'garden-map-destinations';
+    for (const [id, place] of Object.entries(PLACES)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn';
+      button.textContent = place.label;
+      button.onclick = () => {
+        const portal = host.plugins.get('portal');
+        const portalId = 'garden-map:' + id;
+        if (!portal || portal.area() !== GARDEN_AREA) return;
+        const point = spawnPoint(id);
+        const remove = portal.add({
+          id: portalId, areas: [GARDEN_AREA, GARDEN_AREA],
+          anchor: mapTarget, reach: 3, teleport: true,
+          destination: () => point, facing: () => point.yaw
+        });
+        dialog.closeDialog();
+        try { portal.use(portalId); } finally { remove(); }
+      };
+      destinations.append(button);
+    }
+    panel.append(canvas, destinations);
+    dialog.openDialog('garden-map', '庭園マップ', panel);
+  }
   host.registries.register('interactable', 'garden-equipment', {
     action: () => inGarden() && host.plugins.get('portal')?.area() === GARDEN_AREA ? [
+      {
+        target: mapTarget,
+        name: '庭園マップ', verb: 'マップを開く', reach: 2.4,
+        label: 'Garden: Map', dialog: true, run: openMap
+      },
       {
         target: boardTarget,
         name: 'ホワイトボード',
