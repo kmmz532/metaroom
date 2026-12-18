@@ -1,0 +1,34 @@
+# MetAI cognitive architecture
+
+Status: proposed incremental migration; not a description of completed features.
+
+## Principles
+- ReAct: alternate decisions, validated execution and observations, not continuous verbose reasoning.
+- Generative Agents: retrieve relevant experiences and maintain intentions across interruptions.
+- Reflexion: retain verified outcomes and avoid repeated failures. Do not treat generated reasoning as observed fact.
+- Small local models (270M–1.2B): bounded context, one decision per inference, no mandatory extra reflection call. Preserve optional thinking.
+- Reuse existing navigation, action-plan, body, game adapter and brain worker. No duplicate movement engine.
+
+## Contract
+Game adapters expose perceived facts, available actions, current goal and execution outcomes. Never expose hidden key locations or correct unobserved doors. Player statements are attributed claims, not verified facts.
+A decision request carries event, goal, state, perception, recent outcomes, allowed actions and a revision. The model selects one allowed action; the executor validates against current state. Distinguish selected, accepted, started, completed, failed, interrupted and stale. A rejected action must not be counted as successful. Rule-based fallback is explicitly identified.
+
+## Memory and intentions
+Working memory: current goal, current action, recent outcomes. Episodic memory: bounded session-local records with area/run scope, observed facts, action and outcome. Keep relevant records across rooms; invalidate room-specific coordinates on transition. Do not persist player conversations by default. Retrieve by scope, relevance and recency without requiring embeddings. Goals survive ordinary chat interruptions but are invalidated by explicit orders, danger or run reset as appropriate.
+
+## Scheduling
+Emergency reflexes never wait for inference. Explicit player messages preempt autonomous planning. Replan on action completion, failure, meaningful new observations or goal invalidation; use a bounded idle interval for spontaneous interaction. Coalesce duplicate events, reject stale results, avoid starving exploration. Separate autonomous instructions from actual player messages. Keep natural conversation and action execution available together.
+
+## Migration
+1. Extract pure decision prompt and parser; test allowed choices and malformed output.
+2. Introduce scoped memory and outcome tracking; integrate Night Hotel first.
+3. Centralize inference scheduling and cancellation; retain goal across conversation.
+4. Integrate Garden with the same contracts and social context.
+5. Compare models using fixed scenarios: valid action rate, executed/completed rate, repeated failure rate, task completion, response latency and tokens/s. Include rule-only baseline and thinking on/off. Report actual device and quantization. No claims of improvement without measurements.
+
+## References
+- Yao et al., ReAct (ICLR 2023): https://arxiv.org/abs/2210.03629
+- Park et al., Generative Agents (UIST 2023): https://arxiv.org/abs/2304.03442
+- Shinn et al., Reflexion (NeurIPS 2023): https://arxiv.org/abs/2303.11366
+
+These studies motivate the design; their results do not establish performance on MetAI's small browser models.
