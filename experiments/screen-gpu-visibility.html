@@ -9,11 +9,13 @@ body { font: 16px system-ui; margin: 16px; }
 #screen, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 canvas { pointer-events: none; }
 iframe { width: 100%; height: 100%; border: 0; }
-#screen { z-index: 1; }
+#screen { z-index: 1; clip-path: inset(100%); }
+#projected { position: absolute; width: 100%; height: 100%; transform-origin: 0 0; }
 </style>
 <h1>GPU visibility experiment</h1>
 <label>Obstacle <input id="position" type="range" min="-100" max="100" value="0"></label>
-<div id="stage"><div id="screen"><iframe title="Test page" src="https://example.com/"></iframe></div></div>
+<label>Angle <input id="angle" type="range" min="-65" max="65" value="0"></label>
+<div id="stage"><div id="screen"><div id="projected"><iframe title="Test page" src="https://example.com/"></iframe></div></div></div>
 <pre id="status"></pre>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js';
@@ -21,13 +23,15 @@ const stage = document.querySelector('#stage');
 const screen = document.querySelector('#screen');
 const status = document.querySelector('#status');
 const position = document.querySelector('#position');
+const angle = document.querySelector('#angle');
+const projected = document.querySelector('#projected');
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false });
 renderer.setClearColor(0x333333, 1);
 stage.append(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-camera.position.z = 5;
-const hole = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ opacity: 0, blending: THREE.NoBlending }));
+const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 10);
+camera.position.z = 3;
+const hole = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.35), new THREE.MeshBasicMaterial({ opacity: 0, blending: THREE.NoBlending }));
 hole.renderOrder = 10000;
 scene.add(hole);
 const obstacle = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.3, 0.3), new THREE.MeshBasicMaterial({ color: 0xaa4444 }));
@@ -53,6 +57,8 @@ let dirty = true;
 let resizePending = true;
 function resize() {
   renderer.setSize(stage.clientWidth, stage.clientHeight, false);
+  camera.aspect = stage.clientWidth / stage.clientHeight;
+  camera.updateProjectionMatrix();
   texture?.dispose();
   texture = new THREE.FramebufferTexture(stage.clientWidth, stage.clientHeight);
   material.uniforms.source.value = texture;
@@ -94,6 +100,14 @@ async function update() {
   const start = performance.now();
   try {
     obstacle.position.x = Number(position.value) / 100;
+    hole.rotation.y = Number(angle.value) * Math.PI / 180;
+    hole.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true);
+    const w = stage.clientWidth, h = stage.clientHeight;
+    const m = new THREE.Matrix4().makeTranslation(-1.2, 0.675, 0).scale(new THREE.Vector3(2.4 / w, -1.35 / h, 1));
+    m.premultiply(hole.matrixWorld).premultiply(camera.matrixWorldInverse).premultiply(camera.projectionMatrix);
+    m.premultiply(new THREE.Matrix4().set(w/2,0,0,w/2, 0,-h/2,0,h/2, 0,0,1,0, 0,0,0,1));
+    projected.style.transform = 'matrix3d(' + m.elements.join(',') + ')';
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
     renderer.copyFramebufferToTexture(texture);
@@ -112,7 +126,7 @@ async function update() {
     if (dirty) void update();
   }
 }
-position.addEventListener('input', () => { dirty = true; void update(); });
+for (const control of [position, angle]) control.addEventListener('input', () => { dirty = true; void update(); });
 new ResizeObserver(() => { resizePending = true; dirty = true; void update(); }).observe(stage);
 void update();
 </script>
