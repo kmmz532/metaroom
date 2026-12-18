@@ -452,6 +452,17 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         if(next&&allowedOrder(next)){leader=sender;give(next);return true;}
         return false;
       }
+      // 直近に話した文。同じことを繰り返さないために使う
+      const spoken=[];
+      const plainText=text=>text.replace(/[\s、。！？!?…〜ー,.]/g,'');
+      function repeats(text){
+        const plain=plainText(text);
+        return Boolean(plain)&&spoken.some(line=>line===plain||line.startsWith(plain.slice(0,8))&&plain.length>=8);
+      }
+      function remember(text){
+        spoken.push(plainText(text));
+        if(spoken.length>8)spoken.shift();
+      }
       async function drainAgent(){
         if(thinking)return;
         thinking=true;
@@ -464,10 +475,13 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             // 自分から動くときは、今の歩き回りや追従と重なるツールを見せない
             const offered=availableTools(actions).filter(tool=>!(self||after)||!['wander','follow','wait','stand'].includes(tool.name));
             const prompt=buildMessages({shots:examples(t),system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts,tools:after?[]:offered,history:after?[...history.slice(-HISTORY),{role:'tool',content:JSON.stringify({tool:after.call.tool??after.call.steps?.map(s=>s.tool),result:after.result})}]:history.slice(-HISTORY),text:after?null:text});
-            const raw=await brain.reply(prompt.messages,{structured:true,tools:prompt.tools});
+            let raw=await brain.reply(prompt.messages,{structured:true,tools:prompt.tools});
+            // 直近と同じ返事なら、揺らぎを大きくして1回だけ作り直す
+            const first=parseAgentOutput(raw);
+            if(first?.reply&&repeats(cleanReply(first.reply)))raw=await brain.reply(prompt.messages,{structured:true,tools:prompt.tools,temperature:.9});
             if(version!==requestVersion||!present()||!talk||here!==player.areas.currentId()||playing!==currentGame()||sender&&!people().some(p=>p.id===sender))continue;
             const call=parseAgentOutput(raw);
-            if(after){if(call?.reply){const reply=cleanReply(call.reply);if(reply){say(reply,moodOfReply(reply));history.push({role:'assistant',content:JSON.stringify({reply})});}}continue;}
+            if(after){if(call?.reply){const reply=cleanReply(call.reply);if(reply&&!repeats(reply)){say(reply,moodOfReply(reply));remember(reply);history.push({role:'assistant',content:JSON.stringify({reply})});}}continue;}
             if(call?.tool||call?.steps){
               const accepted=plan.start(call.steps??[call],offered,{sender,self,quiet:true,call,version,valid:()=>version===requestVersion&&present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!playing||!playing.progress?.(ID)?.danger)&&(!sender||people().some(p=>p.id===sender))});
               if(!accepted&&!self)say(t('aiCompanion.say.cannotAct'));
@@ -477,8 +491,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
               // Keep explicit offline commands working if the model only talks.
               if(!self&&!/してから|したら|その後|次に|\bthen\b|\bafter\b/i.test(text)&&fallback(text,sender))continue;
               const reply=cleanReply(call.reply);
-              if(self){if(reply){say(reply,moodOfReply(reply));history.push({role:'assistant',content:JSON.stringify({reply})});}continue;}
-              say(reply||t('aiCompanion.say.unclear'),moodOfReply(reply)??moodOfReply(text));
+              if(self){if(reply&&!repeats(reply)){say(reply,moodOfReply(reply));remember(reply);history.push({role:'assistant',content:JSON.stringify({reply})});}continue;}
+              say(reply||t('aiCompanion.say.unclear'),moodOfReply(reply)??moodOfReply(text));if(reply)remember(reply);
               history.push({role:'user',content:text},{role:'assistant',content:JSON.stringify({reply})});
             }else if(!self&&!fallback(text,sender)){
               console.warn('AI companion: unrecognized model output',raw);

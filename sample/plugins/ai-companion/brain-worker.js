@@ -26,7 +26,7 @@ loading.then(
 );
 
 let queue = Promise.resolve();
-onmessage = ({ data: { id, messages, structured, tools } }) => {
+onmessage = ({ data: { id, messages, structured, tools, temperature } }) => {
   queue = queue.then(async () => {
     let text = '';
     try {
@@ -34,8 +34,10 @@ onmessage = ({ data: { id, messages, structured, tools } }) => {
       const [output] = await generate(messages, {
         max_new_tokens: structured ? 192 : 64,
         return_full_text: false,
-        do_sample: !structured,
-        ...(!structured && { temperature: 0.5, top_k: 50 }),
+        // ツールを選ぶ回も少しだけ揺らし、同じ入力に毎回同じ返事をしないようにする
+        do_sample: true,
+        temperature: temperature ?? (structured ? 0.3 : 0.5),
+        top_k: 50,
         repetition_penalty: 1.05,
         ...(tools?.length && { tokenizer_encode_kwargs: { tools } })
       });

@@ -63,12 +63,12 @@ export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = (
     },
     stop,
     // 返事を作れなければ空文字列を返す
-    reply(messages,{structured=false,tools=null}={}) {
+    reply(messages,{structured=false,tools=null,temperature}={}) {
       if (status !== 'ready') return Promise.resolve('');
       return new Promise((resolve) => {
         const id = ++serial;
         waiting.set(id, resolve);
-        worker.postMessage({ id, messages, structured, tools });
+        worker.postMessage({ id, messages, structured, tools, temperature });
       });
     }
   };
