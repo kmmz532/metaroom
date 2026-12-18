@@ -42,6 +42,7 @@ import { createPlayerInteraction } from './player-interaction.js';
 import { registerPlayerMenu } from './player-menu.js';
 import { registerPlayerSettings } from './player-settings.js';
 import { createInputModes } from './input-modes.js';
+import { createAreaWarmup } from '../world/area-warmup.js';
 import { createAreas } from '../world/areas.js';
 import { createSitState, createSitting } from './sitting.js';
 import { avatarPartPosition, VIEW, createViewCamera } from './view-camera.js';
@@ -130,6 +131,15 @@ export function createPlayer(
   const areas = createAreas(host, {
     current: () => portal()?.area(),
     next: () => portal()?.current()?.to ?? portal()?.area()
+  });
+  const areaWarmup = createAreaWarmup({
+    renderer,
+    scene,
+    camera,
+    areas: host.registries.of('area'),
+    currentId: areas.currentId,
+    busy: () => Boolean(portal()?.current()),
+    wrap: (draw) => hooks.applyFilters('render:frame', draw, camera)
   });
   const bounds = boundsOption ?? (() => areas.bounds());
 
@@ -716,6 +726,7 @@ export function createPlayer(
     areas.updateVisibility();
     hooks.emit('player:render', renderCamera);
     updateBrows();
+    areaWarmup.update(dt);
     render(renderCamera);
     return { camera: renderCamera, rendered: true };
   }

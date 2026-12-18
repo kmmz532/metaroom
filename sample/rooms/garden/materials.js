@@ -73,7 +73,7 @@ export function masonryMaterial(kind, color) {
 // Replace the procedural maps with Poly Haven PBR sets when they are available.
 function loadPbr(name, targets) {
   const loader = new THREE.TextureLoader();
-  Promise.all(['color', 'normal', 'roughness'].map(kind =>
+  return Promise.all(['color', 'normal', 'roughness'].map(kind =>
     loader.loadAsync(import.meta.env.BASE_URL + 'garden-materials/' + name + '-' + kind + '.jpg')
   )).then(([color, normal, roughness]) => {
     for (const texture of [color, normal, roughness]) {
@@ -117,17 +117,18 @@ export function createGardenMaterials({ loadTextures = true } = {}) {
     flowers: [0xd8b75e, 0xd18d9d, 0xe5dfcc].map(color => material(color)),
     tiles: [0xc9c2b4, 0xd4cdbf, 0xbdb7aa, 0xc5bfb2].map(color => material(color, { map: stoneMap }))
   };
-  // Downloaded on the first visit, so the lobby never waits for garden textures.
-  let loaded = !loadTextures;
+  // Downloaded once the lobby is running (area prepare) or on the first visit.
+  let loaded = loadTextures ? null : Promise.resolve();
   m.loadDetail = () => {
-    if (loaded) return;
-    loaded = true;
-    loadPbr('grass', [{ mat: m.grass, normalScale: 0.65 }]);
-    loadPbr('stone', [
-      { mat: m.stone, normalScale: 0.65 },
-      { mat: m.basin, normalScale: 0.45 },
-      { mat: m.wetBasin, normalScale: 0.45, useRoughness: false }
+    loaded ??= Promise.all([
+      loadPbr('grass', [{ mat: m.grass, normalScale: 0.65 }]),
+      loadPbr('stone', [
+        { mat: m.stone, normalScale: 0.65 },
+        { mat: m.basin, normalScale: 0.45 },
+        { mat: m.wetBasin, normalScale: 0.45, useRoughness: false }
+      ])
     ]);
+    return loaded;
   };
   return m;
 }
