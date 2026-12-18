@@ -117,27 +117,32 @@ export function createGarden(gardenGroup) {
   }
 
   ground(0, -9, 48, 66, grass, 0.002);
-  ground(0, -29, 4, 18, stone, 0.004);
-  ground(-4, -22, 8, 3, stone, 0.008);
-  const createHotelAnimation = createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow, flowers, group,
-    addSeat: (x, z, seatY, faceYaw) => seats.push({ x: GARDEN.x + x, wz: GARDEN.z + z, seatY, faceYaw }) });
-  ground(0, 0, 4, 48, stone, 0.004);
-  ground(-11, 0, 26, 3, stone, 0.005);
-  ground(7, 0, 10, 3, stone, 0.005);
-  ground(3, -19, 2, 10, stone, 0.005);
+  const paths = [];
+  function path(x, z, w, d, y) {
+    paths.push({ x, z, w, d });
+    ground(x, z, w, d, stone, y);
+  }
+  path(0, -29, 4, 18, 0.004);
+  path(-4, -22, 8, 3, 0.008);
+  path(0, 0, 4, 48, 0.004);
+  path(-11, 0, 26, 3, 0.005);
+  path(7, 0, 10, 3, 0.005);
+  path(3, -19, 2, 10, 0.005);
   for (const side of [-1, 1]) {
-    ground(side * 20, 0, 2.4, 37.6, stone, 0.006);
-    ground(0, side * 20, 42, 2.4, stone, 0.006);
-    ground(side * 15, -11, 12, 2, stone, 0.010);
-    if (side < 0) ground(-10, 15, 2, 12, stone, 0.012);
-    ground(side * 10, -15, 2, 12, stone, 0.012);
+    path(side * 20, 0, 2.4, 37.6, 0.006);
+    path(0, side * 20, 42, 2.4, 0.006);
+    path(side * 15, -11, 12, 2, 0.010);
+    if (side < 0) path(-10, 15, 2, 12, 0.012);
+    path(side * 10, -15, 2, 12, 0.012);
   }
   // Continuous paths connect both portals, the mirror and the central plaza.
-  ground(3, -10, 2, 8, stone, 0.007);
+  path(3, -10, 2, 8, 0.007);
   for (const side of [-1, 1]) {
-    ground(side * 10, 0, 2, 20, stone, 0.008);
-    ground(0, side * 11, 22, 2, stone, 0.009);
+    path(side * 10, 0, 2, 20, 0.008);
+    path(0, side * 11, 22, 2, 0.009);
   }
+  const createHotelAnimation = createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow, flowers, group,
+    addSeat: (x, z, seatY, faceYaw) => seats.push({ x: GARDEN.x + x, wz: GARDEN.z + z, seatY, faceYaw }) });
   // Paving tiles are merged into static batches below.
   ground(0, 0, 12.2, 10.2, edge, 0.011);
   const tiles = [0xc9c2b4, 0xd4cdbf, 0xbdb7aa, 0xc5bfb2].map((color) => material(color, { map: stoneMap }));
@@ -368,6 +373,18 @@ export function createGarden(gardenGroup) {
   ]);
   const updateMembers = sign(5, 22, '参加者一覧', ['オフライン']);
 
+  // Report layout regressions without changing collision or rendering behavior.
+  if (import.meta.env.DEV) {
+    for (const collider of colliders) {
+      const overlaps = paths.some(({ x, z, w, d }) =>
+        collider.minX < GARDEN.x + x + w / 2 &&
+        collider.maxX > GARDEN.x + x - w / 2 &&
+        collider.minZ < GARDEN.z + z + d / 2 &&
+        collider.maxZ > GARDEN.z + z - d / 2
+      );
+      if (overlaps) console.warn('Garden: collider overlaps a path', collider);
+    }
+  }
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
   const updateHotel = createHotelAnimation();
