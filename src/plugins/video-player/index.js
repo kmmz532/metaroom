@@ -147,14 +147,23 @@ export default function videoPlayer() {
           if (!url) return;
           entry.url = url;
           const media = mediaSource(url);
-          entry.frame.src = media && media.kind !== 'video' ? media.url : url;
+          const destination = media && media.kind !== 'video' ? media.url : url;
+          // Same-origin pages could remove their own sandbox. External pages
+          // retain the normal origin privileges needed for storage and login.
+          const sameOrigin = new URL(destination).origin === location.origin;
+          entry.frame.setAttribute('sandbox', sameOrigin
+            ? 'allow-scripts allow-forms allow-popups'
+            : 'allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-downloads');
+          entry.frame.src = destination;
           entry.tab.textContent = new URL(url).hostname;
           address.value = url;
         }
         function add(url) {
           const frame = document.createElement('iframe');
           frame.title = t('video-player.browser');
-          frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups');
+          // Match Clubroom for external sites, but never combine scripts and
+          // same-origin privileges for pages served by the host application.
+          frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-downloads');
           frame.allow = 'autoplay; encrypted-media; fullscreen';
           frame.referrerPolicy = 'strict-origin-when-cross-origin';
           const entry = { frame, url, tab: button('', () => activate(entry)) };
