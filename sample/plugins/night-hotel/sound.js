@@ -29,6 +29,31 @@ export function loopLevels({ phase, room, hidden = false, threat = null, swell =
   return levels;
 }
 
+// Short, dry wooden impact: low panel resonance plus a brief contact transient.
+export function doorImpactUrl() {
+  const rate = 24000, length = Math.round(rate * .24);
+  const bytes = new Uint8Array(44 + length * 2);
+  const view = new DataView(bytes.buffer);
+  const tag = (offset, value) => { for (let i = 0; i < value.length; i++) bytes[offset + i] = value.charCodeAt(i); };
+  tag(0, 'RIFF'); view.setUint32(4, bytes.length - 8, true);
+  tag(8, 'WAVE'); tag(12, 'fmt '); view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  tag(36, 'data'); view.setUint32(40, length * 2, true);
+  let noise = 0, seed = 137;
+  for (let i = 0; i < length; i++) {
+    const t = i / rate;
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const white = seed / 2147483648 - 1;
+    noise += .24 * (white - noise);
+    const mode = (hz, decay) => Math.sin(2 * Math.PI * hz * t) * Math.exp(-t / decay);
+    const sample = Math.min(1, t / .001) * (.48 * mode(105, .038) + .23 * mode(187, .029) + .13 * mode(345, .018) + .08 * mode(620, .011) + .5 * noise * Math.exp(-t / .009));
+    view.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, sample)) * 32767), true);
+  }
+  return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...bytes));
+}
+
 export function createHotelSound(audio, random = Math.random) {
   const loops = new Map();
   let loaded = false;
@@ -40,6 +65,7 @@ export function createHotelSound(audio, random = Math.random) {
   function load() {
     if (loaded) return;
     loaded = true;
+    audio.addEffect('night-hotel/door-impact', { url: doorImpactUrl() });
     const files = import.meta.glob('./assets/*.mp3', { eager: true, query: '?url', import: 'default' });
     for (const [path, url] of Object.entries(files)) recordings.set(path.split('/').at(-1).replace(/\.mp3$/, ''), url);
     for (const name of recordings.keys()) if (!MUSIC.includes(name.replace(/^loop-/, ''))) prepare(name);
