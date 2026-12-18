@@ -39,6 +39,7 @@ export function installGarden(app, group) {
   if (!host.plugins.has('screen')) host.use(screen());
   host.plugins.get('screen').add('garden-stage', { mesh: garden.screen, size: [STAGE.width, STAGE.height] });
   if (!host.plugins.has('monitor')) host.use(monitor());
+  host.plugins.get('monitor').enableSharedUrl('garden-stage');
   host.use(videoPlayer());
   host.use(paint({
     id: 'garden-paint',
