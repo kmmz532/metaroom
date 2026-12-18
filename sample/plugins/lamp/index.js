@@ -17,17 +17,29 @@ export default function lamp({ scene, position, sharedKey = 'lamp' }) {
       let on = true;
       const group = new THREE.Group();
       group.position.copy(position);
-      const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.03, 0.03, 1.4),
-        new THREE.MeshStandardMaterial({ color: 0x374151 })
-      );
-      pole.position.y = 0.7;
-      const shadeMaterial = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfbbf24 });
-      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.3, 24, 1, true), shadeMaterial);
+      const metal = new THREE.MeshStandardMaterial({ color: 0x6f5a3a, metalness: 0.6, roughness: 0.4 });
+      const part = (geometry, y) => {
+        const mesh = new THREE.Mesh(geometry, metal);
+        mesh.position.y = y;
+        group.add(mesh);
+      };
+      part(new THREE.CylinderGeometry(0.15, 0.17, 0.03, 32), 0.015);
+      part(new THREE.CylinderGeometry(0.03, 0.06, 0.05, 20), 0.055);
+      part(new THREE.CylinderGeometry(0.014, 0.014, 1.5, 12), 0.8);
+      part(new THREE.SphereGeometry(0.02, 12, 8), 1.66);
+      // 笠を支える3本の腕
+      for (let i = 0; i < 3; i++) {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 6), metal);
+        arm.position.set(Math.cos((i * Math.PI * 2) / 3) * 0.07, 1.63, Math.sin((i * Math.PI * 2) / 3) * 0.07);
+        arm.rotation.set(0, (-i * Math.PI * 2) / 3, Math.PI / 2);
+        group.add(arm);
+      }
+      const shadeMaterial = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfbbf24, side: THREE.DoubleSide });
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.23, 0.28, 32, 1, true), shadeMaterial);
       shade.position.y = 1.5;
       const light = new THREE.PointLight(0xffd27a, 6, 6);
       light.position.y = 1.4;
-      group.add(pole, shade, light);
+      group.add(shade, light);
       scene.add(group);
 
       function setOn(next) {
