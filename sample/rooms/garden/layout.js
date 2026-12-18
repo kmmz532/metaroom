@@ -18,7 +18,7 @@ export const PLACES = {
   mirror: { x: 15.4, z: 0, label: '鏡' },
   whiteboard: { x: -17.4, z: 8.5, label: 'ホワイトボード' },
   'play-lawn': { x: -13.5, z: 9.5, label: 'ボール遊び' },
-  pavilion: { x: 13, z: -15, label: '休憩所（東屋）' },
+  pavilion: { x: 13, z: -15, label: 'あずまや' },
   photo: { x: -14.5, z: -7, label: '撮影スポット' },
   'flower-garden': { x: -15, z: -14.1, label: '花壇' },
   lobby: { x: 0, z: 18.5, label: 'ロビーへ' }
