@@ -47,7 +47,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       const active = () => portal.area() === area;
       const peers = worlds.get(group) ?? new Set();
       worlds.set(group, peers);
-      const body = { mesh, radius, velocity, movable: () => allowed() && !held && !stored && !busy };
+      const body = { mesh, radius, velocity, movable: () => allowed() && !held && !stored && !busy, claim: () => !held && !stored && !busy && !allowed() ? acquire() : Promise.resolve(false) };
       peers.add(body);
       function collide() {
         if (stored || held) return;
@@ -67,6 +67,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           if (movable) other.mesh.position.addScaledVector(normal, -penetration * 0.5);
           const speed = velocity.clone().sub(other.velocity).dot(normal);
           if (speed >= 0) continue;
+          if (!movable && online()) void other.claim().catch(() => {});
           const impulse = -(1 + restitution) * speed / (movable ? 2 : 1);
           velocity.addScaledVector(normal, impulse);
           if (movable) other.velocity.addScaledVector(normal, -impulse);
