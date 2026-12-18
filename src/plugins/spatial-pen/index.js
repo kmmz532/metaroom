@@ -54,12 +54,23 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       group.add(pen);
       let equipped = false;
       let possessionClock = 0;
+      const remotePosition = new THREE.Vector3();
+      const remoteRotation = new THREE.Quaternion();
+      let remotePose = false;
       const self = () => mp?.selfId() || 'local';
       context.shared.define(possessionKey, {
         lock: true,
-        read: () => equippedOwner,
-        validate: v => v === null || (typeof v === 'string' && v.length <= 128),
-        apply: v => { equippedOwner = v; if (v !== self()) { equipped = false; stop(); } }
+        read: () => equippedOwner ? { owner: equippedOwner, pose: [...pen.position.toArray(), ...pen.quaternion.toArray()], color } : null,
+        validate: v => v === null || (typeof v?.owner === 'string' && v.owner.length <= 128 && Array.isArray(v.pose) && v.pose.length === 7 && v.pose.every(Number.isFinite) && validPoint(v.pose.slice(0, 3)) && Number.isInteger(v.color) && v.color >= 0 && v.color < colors.length),
+        apply: v => {
+          equippedOwner = v?.owner ?? null;
+          if (equippedOwner !== self()) {
+            equipped = false;
+            stop();
+            remotePose = !!v;
+            if (v) { remotePosition.fromArray(v.pose); remoteRotation.fromArray(v.pose, 3).normalize(); pen.material.color.setHex(colors[v.color]); }
+          }
+        }
       });
       const rest = new THREE.Vector3(spawn.x, spawn.y ?? 0.95, spawn.z);
       const restRotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
@@ -111,7 +122,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         lock: true,
         read: () => strokes,
         validate: v => Array.isArray(v) && v.length <= 32 && v.every(s => s && Number.isInteger(s.color) && s.color >= 0 && s.color < colors.length && (s.width === undefined || (Number.isInteger(s.width) && s.width >= 0 && s.width < widths.length)) && Array.isArray(s.points) && s.points.length <= 256 && s.points.every(validPoint)),
-        apply: v => { stop(); strokes = structuredClone(v); rebuild(); },
+        apply: v => { if (owns) return; stop(); strokes = v.map((s, i) => JSON.stringify(s) === JSON.stringify(strokes[i]) ? strokes[i] : structuredClone(s)); rebuild(); },
         equal: (a, b) => JSON.stringify(a) === JSON.stringify(b)
       });
       context.menu.add('tools', () => [
@@ -160,8 +171,11 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         }
         if (!equipped || !camera) {
           if (equippedOwner && mp?.isConnected() && !mp.members().includes(equippedOwner) && equippedOwner !== self()) equippedOwner = null;
-          pen.visible = !equippedOwner;
-          if (pen.visible) { pen.position.copy(rest); pen.quaternion.copy(restRotation); }
+          pen.visible = true;
+          if (equippedOwner && remotePose) {
+            pen.position.lerp(remotePosition, 1 - Math.exp(-18 * dt));
+            pen.quaternion.slerp(remoteRotation, 1 - Math.exp(-18 * dt));
+          } else { pen.position.copy(rest); pen.quaternion.copy(restRotation); }
           return;
         }
         if (mp?.isConnected()) {
