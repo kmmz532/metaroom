@@ -129,14 +129,14 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       if (difficultyOf(s) === 'hard') {
         const moving = intent.goal && distance(at, intent.goal) > (intent.reach ?? .45);
         if (moving && !intent.crouch && !stamina.exhausted) intent = { ...intent, moveSpeed: stamina.speed(dt, intent.run), rescue: false };
-        if (stamina.exhausted > 0) {
-          intent = { face: intent.face, visible: intent.visible };
+        if (stamina.exhausted > 0 && !intent.fixed && !base.hotelHidden && intent.visible !== false) {
+          intent = { ...intent, goal: null, run: false, rescue: false, moveSpeed: 0 };
           base.hotelExhausted = true;
           Object.assign(base, stamina.action);
           gesture = null;
           doing = null;
         }
-        stamina.tick(dt);
+        stamina.tick(dt, (body.seated ?? 0) >= .95);
       }
       if (gesture && (gesture.until -= dt) <= 0) gesture = null;
       const point = gesture?.params?.position;
