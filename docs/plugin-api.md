@@ -460,6 +460,23 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 
 エモートの定義に `joints(t)` を持たせると、ほかのプラグインのエモートも関節ごとの回転で指定できる。`{ 関節の名前: THREE.Quaternion }` を返す。`fingers(t)` では指の曲げ方を `{ leftIndex: [付け根の曲げ, 先の曲げ, 開き] }`（度）の形で指定できる。`offset(t)` では体のずれを `[左, 上, 前]`（股関節の高さに対する割合）で指定できる。関節の名前と回転の軸は `src/avatar/joint-pose.js` に記載する。
 
+## debug プラグイン
+
+`debug` は、URL に `?debug=1`（または `#debug`）を付けたときに、重さの数値と記録のパネルを表示する。付けないときは計測も表示も行わない。`?debug=0` は無効とする。`debug({ log })` の `log` を省略すると、記録先を新たに作成する。
+
+| 表示 | 内容 |
+|---|---|
+| 上部の行 | 直近1秒のfps（描画を間引いている間は `idle`）、最長のフレーム間隔、CPU・描画・GPUの時間、描画呼び出し、三角形、JavaScriptのメモリー |
+| `[perf]` | エリアごとの平均・95パーセンタイル・最大。`interval` は間引いていないフレームの間隔、`cpu` は1フレームの処理全体、`render` はそのうちの描画の命令、`gpu` はGPUの処理時間、`calls`・`ktris` は鏡・水面・影を含む1フレームの合計 |
+| `[plugins]` | プラグインごとの1フレームあたりの処理時間と最大。ほかのプラグインを呼び出した分は除く |
+| `[hitches]` | 停止したフレームの記録（`frame:hitch` と同じ） |
+| `[seconds]` | 1秒ごとの値（CSV） |
+| `[scene]` | 見えている物の数と、三角形の多い順の内訳。コピー・保存のときだけ調べる |
+
+「コピー」は貼り付け用の文、「詳細」はJSON、「保存」はJSONファイルを出力する。「計測をやり直す」は、起動時の値を除いて計測する場合に使用する。コンソールからは `metaroomDebug.report()`・`metaroomDebug.data()`・`metaroomDebug.reset()` を使用できる。GPUの時間は、`EXT_disjoint_timer_query_webgl2` に対応しない端末では表示しない。
+
+パネルの行は登録先 `debug-bar`（`(log) => 要素の配列`）、Altキーを押しながらのクリックで材質を調べる物は `debug-pick`（`() => three.js のオブジェクト`）に登録する。
+
 ## gamepad・vr プラグイン
 
 `gamepad` はゲームコントローラー、`vr` は WebXR の VR に対応する。どちらもボタンを押すと、`command` レジストリに登録した同じ名前の操作を呼ぶ（`jump`・`menu`・`crouch` などは createMetaroom と createPlayer が登録する）。

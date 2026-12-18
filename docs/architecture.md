@@ -37,6 +37,7 @@ npm のスコープ（`@metaroom`）は、公開の前に取得する。取得�
 | `ui/waiting-notice.js` | 描画の準備を待つ間の「読み込み中」の表示 |
 | `world/area-build.js` | エリアの中身の分割した組み立て |
 | `world/area-warmup.js` | 未表示のエリアのシェーダーとテクスチャの先行準備 |
+| `performance-monitor.js` | エリア・プラグインごとの処理時間と描画量の計測（`?debug=1` のときだけ） |
 | `hitch-log.js` | 描画が停止したフレームの記録 |
 | `offscreen-image.js` | 場面を画面外で描いて画像にする処理 |
 | `player/player-input.js` | キー・右クリック・ピンチ・画面のボタンと操作の接続 |
