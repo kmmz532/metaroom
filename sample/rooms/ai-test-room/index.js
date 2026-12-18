@@ -54,6 +54,24 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       minZ: z - 4, maxZ: z - 1.6, topY: 0.88
     });
   }
+  // A passive diffraction wall: overlapping coloured shadows suggest an optical bench.
+  // All pieces are fixed against the north wall, outside the circulation area.
+  const spectrum = [0x627cff, 0x60caff, 0x6de4b2, 0xf5dc75, 0xf49b69, 0xe47ab8];
+  box(0, 1.65, -5.86, 5.2, 2.1, 0.12, frame);
+  const diffraction = new THREE.Group();
+  diffraction.position.set(x, 1.65, z - 5.77);
+  group.add(diffraction);
+  const paneGeometry = new THREE.PlaneGeometry(0.72, 1.65);
+  for (let i = 0; i < spectrum.length; i++) {
+    const pane = new THREE.Mesh(paneGeometry, new THREE.MeshBasicMaterial({
+      color: spectrum[i], transparent: true, opacity: 0.65,
+      depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+    }));
+    pane.position.set((i - 2.5) * 0.68, 0, i * 0.008);
+    pane.rotation.z = (i - 2.5) * 0.13;
+    diffraction.add(pane);
+  }
+  colliders.push({ minX: x - 2.6, maxX: x + 2.6, minZ: z - 6, maxZ: z - 5.7, topY: 2.7 });
   // A visitor can tune the sculpture's orbit without a score or a goal.
   const orbit = new THREE.Group();
   orbit.position.copy(sculpture.position);
