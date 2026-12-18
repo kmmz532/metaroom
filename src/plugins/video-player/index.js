@@ -151,7 +151,7 @@ export default function videoPlayer() {
         end.className = 'btn';
         end.textContent = t('video-player.stop');
         function refresh() {
-          end.disabled = !playing.has(id);
+          end.disabled = !playing.has(id) && !screens.get(id)?.video;
           reload.disabled = !playing.has(id);
           controls.disabled = !playing.has(id);
           status.textContent = t(playing.has(id) ? 'video-player.active' : 'video-player.idle');
@@ -162,7 +162,7 @@ export default function videoPlayer() {
           refresh();
           dialog.closeDialog();
         };
-        end.onclick = () => { stop(id); refresh(); };
+        end.onclick = () => { context.plugin('monitor')?.close(id); stop(id); refresh(); };
         const reload = document.createElement('button');
         reload.type = 'button';
         reload.className = 'btn';
@@ -178,7 +178,19 @@ export default function videoPlayer() {
         browser.className = 'btn';
         browser.textContent = t('video-player.browser');
         browser.onclick = () => { if (browse(id, url.value || 'https://example.com')) dialog.closeDialog(); };
-        buttons.append(browser, controls, reload, end, start);
+        const share = document.createElement('button');
+        share.type = 'button';
+        share.className = 'btn';
+        share.textContent = t('video-player.share');
+        share.disabled = !navigator.mediaDevices?.getDisplayMedia || !context.plugin('monitor')?.shareScreen;
+        share.onclick = async () => {
+          const monitor = context.plugin('monitor');
+          if (!monitor) return;
+          stop(id);
+          dialog.closeDialog();
+          await monitor.shareScreen(id);
+        };
+        buttons.append(browser, share, controls, reload, end, start);
         panel.append(label, preview, status, buttons);
         refresh();
         dialog.openDialog(`video-player:${id}`, title ?? t('video-player.title'), panel);
