@@ -324,16 +324,33 @@ export default function screen(options = {}) {
       let active;
       let generation = 0;
       context.hooks.filter('render:frame', (draw) => () => {
-        const result = draw();
         const screen = api.operatingScreen();
+        const result = draw();
         if (active !== screen) {
           if (active) api.setOperationClip(active.id, null);
           active = screen;
           generation++;
           if (screen) api.setOperationClip(screen.id, 'inset(100%)');
         }
-        // Alpha alone cannot distinguish overlapping screen holes.
-        if (!screen || !context.renderer || api.ids().some(id => id !== screen.id && api.get(id)?.element)) return result;
+        if (!screen || !context.renderer) {
+          capture?.dispose();
+          capture = undefined;
+          return result;
+        }
+        // Other holes are safe only when their projected bounds do not overlap.
+        const bounds = (entry) => entry.element.wrapper.getBoundingClientRect();
+        const a = bounds(screen);
+        const overlap = api.ids().some(id => {
+          const other = api.get(id);
+          if (other === screen || !other?.element || other.element.wrapper.style.visibility === 'hidden') return false;
+          const b = bounds(other);
+          return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        });
+        if (overlap) {
+          generation++;
+          api.setOperationClip(screen.id, 'inset(100%)');
+          return result;
+        }
         capture ??= createVisibilityCapture(context.renderer);
         if (!capture.pending) {
           const version = generation;
