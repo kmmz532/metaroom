@@ -13,5 +13,9 @@
   "video-player.external": "別タブで開く",
   "video-player.share": "画面共有",
   "video-player.remote": "参加者の共有画面",
-  "video-player.shareUrl": "URL共有"
+  "video-player.shareUrl": "URL共有",
+  "video-player.displayTitle": "ディスプレイ",
+  "video-player.displayStatus": "表示状態",
+  "video-player.webSource": "Web・動画",
+  "video-player.captureSource": "画面共有"
 }
