@@ -340,14 +340,14 @@ export function createGarden(gardenGroup) {
     solid(x, z, 3.2, 0.3);
     return draw;
   }
-  sign(-5, 19, 'GARDEN GUIDE', [
-    'North: Night Hotel / Clubroom',
-    'South: Lobby',
-    'East: Mirror lounge / Pavilion',
-    'West: Drawing / Ball play / Photo spot',
-    'Center: Plaza / Stage'
+  sign(-5, 19, '公園案内', [
+    '北：ホテル・部室',
+    '南：ロビー',
+    '東：鏡・休憩所',
+    '西：お絵かき・ボール・撮影',
+    '中央：広場・ステージ'
   ]);
-  const updateMembers = sign(5, 19, 'ROOM MEMBERS', ['Offline']);
+  const updateMembers = sign(5, 19, '参加者一覧', ['オフライン']);
 
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
