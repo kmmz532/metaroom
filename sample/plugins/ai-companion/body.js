@@ -313,7 +313,9 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     render(dt, record.seated>.1?0:speed > 0.15 ? speed : 0, { crouch: net.crouch, action }, null);
   }
 
+  let scanTime = 0;
   function render(dt, speed, intent, look) {
+    scanTime += dt;
     gait.updateMeasured(dt, speed);
     crouch = THREE.MathUtils.damp(crouch, intent.crouch ? 1 : 0, 14, dt);
     if (record.action.id !== intent.action?.id || (record.action.params !== intent.action?.params && !sameParams(record.action.params, intent.action?.params))) {
@@ -332,6 +334,12 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     if (look && ref.rig?.head?.bone) {
       const { yaw, pitch } = headLookToward(ref.rig, actor, look);
       record.action.look = [yaw, pitch];
+    } else if (intent.action?.area === 'night-hotel' && !intent.action.hotelHidden && !intent.action.id && !intent.action.look) {
+      record.action.look = [Math.sin(scanTime * .8) * .22, Math.sin(scanTime * .63) * .20];
+    }
+    if (record.action.hotelBeam && record.action.hotelHeld === 'F') {
+      record.action.hotelBeamYaw = Math.atan2(Math.sin(record.heading + record.action.look[0]), Math.cos(record.heading + record.action.look[0]));
+      record.action.hotelBeamPitch = record.action.look[1];
     }
     const fear=record.action.hotelFear??0;
     if(fear!==previousFear)fearTime=0;
