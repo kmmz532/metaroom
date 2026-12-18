@@ -582,9 +582,8 @@ export function createPlayer(
       }
       advanceEmote(emote, dt);
     }
-    const { walk, run, sprint, cycle } = gait.state;
     try {
-      controller.update(dt, { pose: [sitState.blend, 0, 0, 0, walk, run, sprint, cycle] });
+      controller.update(dt, { pose: gait.pose(sitState.blend) });
       floorLift = controller.floorLift;
       poseError = null;
     } catch (error) {
