@@ -177,7 +177,7 @@ host.registries.register('interactable', 'garden-equipment', { action: () => [
       dialog.openDialog('garden-video', '動画プレーヤー', panel);
     }
   }
-].filter(item => item.visible()) });
+].filter(item => gardenGroup.visible && (item.visible?.() ?? true)) });
 hooks.on('frame', () => {
   if (!gardenGroup.visible) {
     if (!gardenVideo.paused) gardenVideo.pause();
