@@ -304,6 +304,21 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
               }
             : null
       });
+      let inferenceDisplay = loadPref(pref('inferenceDisplay'), false);
+      const inferenceBadge = document.createElement('div');
+      inferenceBadge.style.cssText = 'position:fixed;right:12px;top:70px;z-index:30;padding:8px 12px;background:rgba(20,20,20,.85);color:white;border-radius:6px;pointer-events:none;font-size:12px';
+      inferenceBadge.hidden = true;
+      document.body.append(inferenceBadge);
+      context.onDispose(() => inferenceBadge.remove());
+      let inferenceStart = null;
+      context.on('frame', () => {
+        const active = brain.inferring();
+        if (active && inferenceStart === null) inferenceStart = performance.now();
+        if (!active) inferenceStart = null;
+        inferenceBadge.hidden = !inferenceDisplay || !active;
+        if (!inferenceBadge.hidden) inferenceBadge.textContent = `${displayName()} · ${t('aiCompanion.debug.inferring')} · ${((performance.now()-inferenceStart)/1000).toFixed(1)} s`;
+      });
+      hooks.filter('settings:debug', items => [...items, {type:'toggle',label:t('aiCompanion.debug.inferenceDisplay'),value:()=>inferenceDisplay,set:value=>savePref(pref('inferenceDisplay'),(inferenceDisplay=value))}]);
       context.settings.addSection({
         id: 'ai-companion',
         order: 90,
