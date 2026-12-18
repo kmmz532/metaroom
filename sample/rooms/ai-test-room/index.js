@@ -320,6 +320,42 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       run: () => { fieldReversed = !fieldReversed; updateField(); }
     } : null
   });
+  // A perspective relief demonstrates how a projection changes with viewing angle.
+  // The shallow north-west panel leaves the floor and workstations unchanged.
+  const reliefX = -4.15;
+  box(reliefX, 1.75, -5.86, 2.3, 1.5, 0.12, frame);
+  const relief = new THREE.Group();
+  relief.position.set(x + reliefX, 1.75, z - 5.30);
+  group.add(relief);
+  const reliefGeometry = new THREE.BufferGeometry();
+  const reliefPoints = [];
+  for (let i = 0; i < 3; i++) {
+    const r = 0.22 + i * 0.19;
+    const depth = (i - 1) * 0.16;
+    for (let j = 0; j < 6; j++) {
+      const a = j * Math.PI / 3, b = (j + 1) * Math.PI / 3;
+      reliefPoints.push(r * Math.cos(a), r * Math.sin(a), depth,
+        r * Math.cos(b), r * Math.sin(b), depth);
+      if (i < 2) {
+        reliefPoints.push(r * Math.cos(a), r * Math.sin(a), depth,
+          (r + 0.19) * Math.cos(a), (r + 0.19) * Math.sin(a), depth + 0.16);
+      }
+    }
+  }
+  reliefGeometry.setAttribute('position', new THREE.Float32BufferAttribute(reliefPoints, 3));
+  relief.add(new THREE.LineSegments(reliefGeometry, new THREE.LineBasicMaterial({ color: 0xf5dc75 })));
+  const reliefAngles = [0, 25, -25];
+  let reliefMode = 0;
+  host.registries.register('interactable', 'ai-test-perspective-relief', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target: { x: x + reliefX, z: z - 4.65 }, reach: 1.1,
+      name: 'Perspective relief (' + reliefAngles[reliefMode] + ' degrees)', verb: 'Turn relief',
+      run: () => {
+        reliefMode = (reliefMode + 1) % reliefAngles.length;
+        relief.rotation.y = reliefAngles[reliefMode] * Math.PI / 180;
+      }
+    } : null
+  });
   // A visitor can tune the sculpture's orbit without a score or a goal.
   const orbit = new THREE.Group();
   orbit.position.copy(sculpture.position);
