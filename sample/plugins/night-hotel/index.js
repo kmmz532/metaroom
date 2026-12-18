@@ -1678,7 +1678,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         hud.dataset.lowBattery = String(battery < 20);
         const bedCovered = coveredByFurniture(room, actor.position, actor.rotation.y, player.avatar.height, player.movement.state.proneBlend, sittingOnFloor());
         hud.dataset.hidden = String(localHidden || bedCovered);
-        const roomLabel = doorNumber(number);
+        const roomLabel = junctionBacktrack(s) ? '---' : doorNumber(number);
         if (title.textContent !== roomLabel) title.textContent = roomLabel;
         ui.update(s,room,battery,selected,glowTime,self(),lighterFuel,Boolean(localHidden)||terminal(s.phase));
         staminaTrack.hidden = difficultyOf(s) !== 'hard' || spectating() || terminal(s.phase);
@@ -1701,7 +1701,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const hard = difficultyOf(s) === 'hard';
         touchUi.guide(!hard&&needsCrouch?'crouch':null);
         if(needsCrouch)text=chaseCrouchHint(t,{touch:document.body.classList.contains('touch-ui'),key:keyLabel(player.bindings.sneak||'KeyC')});
-        else if((message==='chaseRun'||message==='next')&&room.decoy)text=t(message==='next'&&difficultyOf(s)==='hard'?'hotel.checkDoorNumber':'hotel.chooseDoor',{number:doorNumber(number)});
+        else if((message==='chaseRun'||message==='next')&&room.decoy)text=t(message==='next'&&(junctionBacktrack(s)||difficultyOf(s)==='hard')?'hotel.checkDoorNumber':'hotel.chooseDoor',{number:doorNumber(number)});
         if(message==='finaleObjective')text+=' '+finaleCount(s)+' / '+FINALE_CIRCUITS;
         if(rooms[s.room-1]?.plan.threat==='hush'&&['presence','warning','passing'].includes(message))text=t(message==='presence'?'hotel.hushPresence':message==='warning'?'hotel.hushWarning':'hotel.hushPassing');
         const hintDelay=searchHintDelay(s);
