@@ -145,6 +145,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     stuck = 0;
     pace = 0;
     gait.reset();
+    lastRenderHeading = null;
     slot = null;
     walking = false;
     lastFriend = null;
@@ -319,9 +320,13 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   let scanRemaining = 0;
   let scanYaw = 0, scanPitch = 0;
   let gazeYaw = 0, gazePitch = 0;
+  let lastRenderHeading = null;
   function render(dt, speed, intent, look) {
     scanRemaining -= dt;
-    gait.updateMeasured(dt, speed);
+    const angularSpeed = lastRenderHeading === null || dt <= 0 ? 0 : Math.abs(turn(lastRenderHeading, record.heading)) / dt;
+    lastRenderHeading = record.heading;
+    const turningSpeed = !intent.fixed && !intent.action?.hotelHidden && record.seated < .1 && speed < .1 && angularSpeed > .25 ? Math.min(.65, angularSpeed * .24) : 0;
+    gait.updateMeasured(dt, Math.max(speed, turningSpeed));
     crouch = THREE.MathUtils.damp(crouch, intent.crouch ? 1 : 0, 14, dt);
     if (record.action.id !== intent.action?.id || (record.action.params !== intent.action?.params && !sameParams(record.action.params, intent.action?.params))) {
       record.actionAt = performance.now();
