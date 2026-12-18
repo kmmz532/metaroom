@@ -62,3 +62,28 @@ test('keys turn the held item within its range, and another item starts straight
 test('broken aims from others are ignored', () => {
   for (const value of [undefined, null, 'x', [1, 2], [NaN, 0, 0], [0, '1', 0]]) assert.deepEqual(clampHeldAim(value), [0, 0, 0]);
 });
+
+test('manual arm uses the same keys without an item and gives way to an item', () => {
+  let item = null;
+  const held = new Set(['heldUp']);
+  const aim = createHeldAim({ current: () => item, pressed: (id) => held.has(id) });
+  aim.update(0.2);
+  assert.deepEqual(aim.value(), [0, 0, 0]);
+  assert.equal(aim.setManual(true), true);
+  aim.update(0.2);
+  assert.ok(aim.value()[1] > 0);
+  assert.equal(aim.manualActive(), true);
+  held.clear();
+  item = 'pen';
+  aim.update(0.2);
+  assert.equal(aim.manualActive(), false);
+  assert.equal(aim.setManual(true), false);
+  assert.deepEqual(aim.value(), [0, 0, 0]);
+  item = null;
+  aim.update(0.2);
+  assert.equal(aim.manualActive(), false);
+  assert.equal(aim.setManual(true), true);
+  aim.setManual(false);
+  aim.update(0.2);
+  assert.deepEqual(aim.value(), [0, 0, 0]);
+});
