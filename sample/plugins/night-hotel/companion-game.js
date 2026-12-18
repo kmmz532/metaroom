@@ -199,6 +199,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       blocked = 0;
       checked.clear();
       discovered.clear(); survey = 0; surveyWait = 0;
+      decision=null;decisionRequest=null;decisionCooldown=0;decisionSerial++;
       refuge = doing = null;
     }
     const entering = phase !== s.phase;
@@ -393,11 +394,11 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     // 探索。プレイヤーが最前の部屋にいるときだけ行う
     decisionCooldown = Math.max(0, decisionCooldown - dt);
     if (hard && auto && helping && !lead && order === 'follow' && !decisionCooldown && !decisionRequest) {
-      decisionRequest = { id: ++decisionSerial, room: s.room, run: runKey, facts: { room: s.room, keyFound: s.key, stamina: Math.round(stamina.value), distanceToFriend: Math.round(distance(at,player)), openDoors: frontier.sideDoors.filter(d=>sideOpen(s,s.room,d.index)).length, exploredPoints: survey, visibleKey: discovered.has('key') } };
+      decisionRequest = { id: ++decisionSerial, room: s.room, run: runKey, facts: { room: s.room, keyFound: s.key, stamina: Math.round(stamina.value), distanceToFriend: Math.round(distance(at,player)), doors: frontier.sideDoors.map(d=>({id:String.fromCharCode(65+d.index),open:sideOpen(s,s.room,d.index),distance:Math.round(distance(at,d.target)*10)/10})), exploredPoints: survey, visibleKey: discovered.has('key') } };
       decisionCooldown = 12;
     }
     const chosen = decision?.room === s.room && decision.run === runKey ? decision.action : null;
-    const searching = lead || playerRoom === frontier && (helping && chosen !== 'follow' && chosen !== 'rest' || order === 'search');
+    const searching = lead || playerRoom === frontier && (helping && chosen !== 'follow' && !(chosen === 'rest' && stamina.value < 80) || order === 'search');
     if (hard && chosen === 'rest' && stamina.value < 80 && distance(at,player)<4 && order==='follow') return finish({face:player});
     const task = searching && ['safe', 'waiting', ...(hard ? ['rebound'] : [])].includes(s.phase) ? nextTask(s, frontier, body, base.hotelBeam) : null;
     if (task?.kind === 'survey') {
@@ -469,10 +470,12 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       if (discovered.has('side-key') && !sideKeyTaken(s, room.number) && !sideUnlocked(s, room.number) && !checked.has('side-key:undefined')) return { kind: 'side-key', target: room.sideKeyTarget };
       const drawer = room.drawers.find(({index}) => !(openedDrawers(s, room.number) & (1 << index)) && !checked.has(`drawer:${index}`));
       if (drawer) return { kind: 'drawer', index: drawer.index, target: drawer.target };
-      const door = room.sideDoors.find(({index}) => !sideOpen(s, room.number, index) && !checked.has(`side-open:${index}`) && (index !== plan.sideLocked || sideUnlocked(s, room.number) || sideKeyTaken(s, room.number)));
+      const preferred = decision?.room===room.number && /^inspect-[a-f]$/.test(decision.action) ? decision.action.charCodeAt(8)-97 : -1;
+      const orderedDoors = [...room.sideDoors].sort((a,b)=>Number(b.index===preferred)-Number(a.index===preferred));
+      const door = orderedDoors.find(({index}) => !sideOpen(s, room.number, index) && !checked.has(`side-open:${index}`) && (index !== plan.sideLocked || sideUnlocked(s, room.number) || sideKeyTaken(s, room.number)));
       if (door) return { kind: 'side-open', index: door.index, target: door.target };
       const b = room.bounds;
-      const points = [...room.sideDoors.filter(d=>sideOpen(s,room.number,d.index)).flatMap(d=>{
+      const points = [...orderedDoors.filter(d=>sideOpen(s,room.number,d.index)).flatMap(d=>{
         const at=d.target;
         const sign=Math.sign(at.x-room.spawn.x)||d.side;
         return [1.05,1.85].flatMap(depth=>[0,-.55,.55].map(offset=>({x:at.x+sign*depth,z:at.z+offset})));
@@ -491,7 +494,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     },
     paused,
     takeDecisionRequest(){const request=decisionRequest;decisionRequest=null;return request;},
-    applyDecision(request,action){if(request?.run===runKey && request.id===decisionSerial && ['search','follow','rest'].includes(action))decision={...request,action};},
+    applyDecision(request,action){if(request?.run===runKey && request.id===decisionSerial && (/^(search|follow|rest|inspect-[a-f])$/.test(action)))decision={...request,action};},
     progress(id){
       const view=session();if(!view)return null;
       const s=view.state,room=view.rooms.find(r=>r.number===s.room);
