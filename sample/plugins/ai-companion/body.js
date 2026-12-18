@@ -10,6 +10,7 @@ import { createOverheadAnchor } from 'metaroom/avatar/overhead-anchor.js';
 import { createGait, headLookToward, rigHipY } from 'metaroom/avatar/pose.js';
 import { clearLine, findPath, freeSpotNear, isFree, spotBeside } from './path.js';
 import { avatarPartPosition } from 'metaroom/player/view-camera.js';
+import { withinBoundsXZ } from 'metaroom/player/collision.js';
 import { createSitting } from 'metaroom/player/sitting.js';
 import { companionFearFace } from '../surprised/scared-face.js';
 
@@ -225,13 +226,22 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       const from = { x: position.x, z: position.z };
       // Navigation follows the collision-free path; visual heading is independent.
       let remaining = left;
+      const obstacles = world.boxes();
       while (path?.length && remaining > 0) {
         const target = path[0];
         const d = distance(position, target);
         if (d < 1e-4) { path.shift(); continue; }
         const step = Math.min(remaining, d);
-        position.x += (target.x - position.x) * step / d;
-        position.z += (target.z - position.z) * step / d;
+        const next = { x: position.x + (target.x - position.x) * step / d, z: position.z + (target.z - position.z) * step / d };
+        // Allow escape from an already overlapping starting position, as A* does.
+        const radius = isFree(position, obstacles, 0.22) ? 0.22 : 0.22 * 0.3;
+        if (!withinBoundsXZ(next, world.bounds) || !clearLine(position, next, obstacles, radius)) {
+          path = null;
+          planAge = Infinity;
+          break;
+        }
+        position.x = next.x;
+        position.z = next.z;
         remaining -= step;
         if (step >= d) path.shift();
       }
@@ -246,7 +256,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       // 立ち位置に追いついた後も、歩き続けるプレイヤーと同じ速さで並んで歩く
       const next = { x: position.x + friendVelocity.x * dt, z: position.z + friendVelocity.z * dt };
       const boxes = world.boxes();
-      if (isFree(next, boxes, 0.22) && clearLine(position, next, boxes, 0.22)) {
+      if (withinBoundsXZ(next, world.bounds) && isFree(next, boxes, 0.22) && clearLine(position, next, boxes, 0.22)) {
         position.x = next.x;
         position.z = next.z;
         speed = Math.hypot(friendVelocity.x, friendVelocity.z);
@@ -254,7 +264,11 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
         walking = true;
         planAge = Infinity;
         record.heading = dampHeading(record.heading, Math.atan2(friendVelocity.x, friendVelocity.z), dt, 6);
-      } else walking = false;
+      } else {
+        walking = false;
+        path = null;
+        planAge = Infinity;
+      }
     } else {
       walking = false;
       pace = 0;
