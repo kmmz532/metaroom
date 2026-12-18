@@ -56,6 +56,7 @@ test('replies are limited to two short sentences without markup', () => {
   assert.equal(cleanReply('<think>考え中</think>うん、行こう。**大丈夫**だよ。三つ目。'), 'うん、行こう。 大丈夫 だよ。');
   assert.ok(cleanReply('あ'.repeat(500)).length <= 90);
   assert.equal(cleanReply('<think>途中'), '');
+  assert.equal(cleanReply('いい感じですね！（笑顔）'), 'いい感じですね！');
 });
 test('deleting the model removes only its own files from the shared cache', async () => {
   const files = [`https://huggingface.co/${MODEL}/resolve/x/onnx/model.onnx`, 'https://huggingface.co/other/model/config.json'].map((url) => ({ url }));
