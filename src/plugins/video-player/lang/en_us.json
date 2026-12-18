@@ -22,5 +22,12 @@
   "video-player.unshareUrl": "Stop sharing URL",
   "video-player.browserDescription": "Browse websites",
   "video-player.videoDescription": "YouTube and video files",
-  "video-player.shareDescription": "Show your screen"
+  "video-player.shareDescription": "Show your screen",
+  "video-player.back": "Back",
+  "video-player.forward": "Forward",
+  "video-player.closeTab": "Close tab",
+  "video-player.newTab": "New tab",
+  "video-player.zoomOut": "Zoom out",
+  "video-player.zoomIn": "Zoom in",
+  "video-player.navigate": "Go"
 }
