@@ -209,6 +209,7 @@ body.touch-ui.night-hotel-active #joystick-knob{background:#bfa579;box-shadow:in
  text-align:center;pointer-events:none;
 }
 .night-hotel-guide p{
+ word-break:auto-phrase;
  margin:0;padding:8px 15px;color:#fff5e3;background:#18130fee;
  border-top:1px solid #b49a6d;border-bottom:1px solid #b49a6d;
  font-size:clamp(15px,calc(2.2vw / var(--ui-scale, 1)),19px);font-weight:600;line-height:1.45;
