@@ -27,7 +27,7 @@ let loading;
 let profile=DEFAULT_MODEL;
 function initialize(modelId) {
   if(loading)return;
-  profile=MODEL_PROFILES[modelId]??DEFAULT_MODEL;
+  profile=Object.hasOwn(MODEL_PROFILES,modelId)?MODEL_PROFILES[modelId]:DEFAULT_MODEL;
   loading=load(profile);
   loading.then(
   (generate) => postMessage({ type: generate ? 'ready' : 'unsupported' }),
