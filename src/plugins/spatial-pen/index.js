@@ -155,7 +155,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
           equal: (a, b) => JSON.stringify(a) === JSON.stringify(b)
         });
       }
-      context.menu.add('tools', () => [
+      context.register('interactable', key + '.controls', { action: () => [
         { label: drawing ? 'Stop drawing' : 'Start drawing', visible: () => active() && equipped, run: async () => {
           if (drawing) await finish();
           else if (await acquire()) { drawing = true; erasing = false; current = null; }
@@ -168,7 +168,9 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         { label: 'Pen thickness', visible: () => active() && equipped, run: () => { width = (width + 1) % widths.length; current = null; }},
         { label: 'Undo drawing', visible: () => active() && equipped, run: async () => { if (await acquire()) { strokes = strokes.slice(0, -1); rebuild(); await finish(); } }},
         { label: 'Clear drawing', visible: () => active() && equipped, run: async () => { if (await acquire()) { strokes = []; rebuild(); await finish(); } }}
-      ]);
+      ].filter(item => item.visible()).map(item => ({
+        target: pen.position, reach: 1.8, name: 'Drawing pen', verb: item.label, run: item.run
+      })) });
       const tip = new THREE.Vector3();
       function eraseNear() {
         const next = [];
