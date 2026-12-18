@@ -189,6 +189,46 @@ export function createGarden(gardenGroup) {
     mesh(new THREE.IcosahedronGeometry(0.13, 0), flowers[i % 3], x, 0.18, z);
   }
 
+  // Social plaza: a walk-on stage, audience seating and a mirror lounge.
+  const stage = material(0x505b61);
+  const cushion = material(0x537c79);
+  const accent = material(0xe4c68a);
+  ground(0, 8, 12, 5, stage, 0.018);
+  ground(0, 8, 11.6, 4.6, wood, 0.019);
+  box(0, 1.65, 10.5, 11, 3.3, 0.2, stage);
+  solid(0, 10.5, 11, 0.2);
+  box(0, 1.9, 10.37, 7.4, 2.5, 0.06, metal);
+  for (const x of [-5.2, 5.2]) {
+    box(x, 1.8, 10.2, 0.24, 3.6, 0.24, metal);
+    box(x, 3.5, 9.95, 0.38, 0.24, 0.45, glow);
+    solid(x, 10.2, 0.3, 0.3);
+  }
+  box(0, 3.5, 10.2, 10.6, 0.16, 0.24, metal);
+
+  // Mirror lounge on the east lawn. The reflector itself is created in main.js.
+  ground(16, 0, 8, 10, stone, 0.013);
+  box(19.8, 1.55, 0, 0.22, 3.1, 8.4, stage);
+  solid(19.8, 0, 0.22, 8.4);
+  for (const z of [-3.8, 3.8]) {
+    box(15.5, 0.26, z, 3.2, 0.52, 0.8, wood);
+    box(15.5, 0.54, z, 3.1, 0.12, 0.76, cushion);
+    box(15.5, 0.82, z + Math.sign(z) * 0.34, 3.2, 0.48, 0.14, cushion);
+    solid(15.5, z, 3.2, 0.8);
+    for (const dx of [-1, 0, 1]) {
+      seats.push({ x: GARDEN.x + 15.5 + dx, wz: GARDEN.z + z - Math.sign(z) * 0.12, seatY: 0.6, faceYaw: z < 0 ? 0 : Math.PI });
+    }
+  }
+
+  // Photo arch on the west lawn, with room for a group in front.
+  ground(-16, -8, 7, 6, gravel, 0.013);
+  for (const x of [-18.5, -13.5]) {
+    box(x, 1.65, -10, 0.4, 3.3, 0.4, accent);
+    solid(x, -10, 0.4, 0.4);
+  }
+  box(-16, 3.25, -10, 5.4, 0.4, 0.4, accent);
+  const emblem = mesh(new THREE.TorusGeometry(0.65, 0.12, 8, 24), glow, -16, 3.25, -9.72);
+  emblem.rotation.z = Math.PI / 4;
+
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
   return { colliders, seats };
