@@ -2,8 +2,8 @@
 export const MODEL = 'LiquidAI/LFM2.5-1.2B-JP-202606-ONNX';
 export const REVISION = '01b5a0a33d22253d5ee52b367d2375eeb113b7cd';
 export const MODEL_PROFILES = Object.freeze({
-  [MODEL]: Object.freeze({ id: MODEL, label: 'LFM2.5 1.2B JP', revision: REVISION, reasoning: false }),
-  'onnx-community/Qwen3-0.6B-ONNX': Object.freeze({id:'onnx-community/Qwen3-0.6B-ONNX',label:'Qwen3 0.6B',revision:'a7b503b1c3f7e98e8f80b6d565f47807a5007d9c',reasoning:false,thinkingTemplate:true})
+  [MODEL]: Object.freeze({ id: MODEL, label: 'LFM2.5 1.2B JP', revision: REVISION, reasoning: false, sizes: Object.freeze({ q4f16: 744, q4: 834 }) }),
+  'onnx-community/Qwen3-0.6B-ONNX': Object.freeze({id:'onnx-community/Qwen3-0.6B-ONNX',label:'Qwen3 0.6B',revision:'a7b503b1c3f7e98e8f80b6d565f47807a5007d9c',reasoning:false,thinkingTemplate:true,sizes:Object.freeze({q4f16:570,q4:919})})
 });
 export const DEFAULT_MODEL = MODEL_PROFILES[MODEL];
 const CACHE = 'transformers-cache'; // Transformers.js が使う既定の保存先
