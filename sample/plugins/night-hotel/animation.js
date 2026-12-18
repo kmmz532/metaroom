@@ -16,10 +16,10 @@ export function reachParams(handle, mode='reach', prop='') {
   return { position: point.toArray(), mode, prop, ...(mode==='unlock'&&prop?{normal:lockFrame(handle).normal.toArray()}: {}) };
 }
 
-export const EXHAUSTION_ACTION = 'hotel-exhaustion';
+import { EXHAUSTION_ACTION, EXHAUSTION_SECONDS } from './stamina.js';
 export function exhaustionAction() {
   return {
-    duration: 3, blendTime: .22,
+    duration: EXHAUSTION_SECONDS, blendTime: .22,
     body(time) {
       const weight = ease(time/.25)*(1-ease((time-2.55)/.45));
       const breath = reducedMotion.matches ? 0 : Math.sin(time*Math.PI*3.4);
