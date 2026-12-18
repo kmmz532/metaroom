@@ -568,6 +568,12 @@ export function createMultiplayer({
     label: () => t('multiplayer.settings.distance'),
     optionLabel: (d) => (d ? t('multiplayer.settings.distance.meters', { meters: d }) : t('multiplayer.settings.distance.all'))
   });
+  hooks.on('multiplayer:send-to', (id, name, data = null) => {
+    if (!isConnected() || !session.isHost || typeof id !== 'string' || !members.has(id)) return;
+    const msg = { type: 'event', name, data, id: session.selfId };
+    const link = links.get(id);
+    if (link && validEvent(msg)) send(link, msg);
+  });
   hooks.on('multiplayer:send', (name, data = null) => {
     if (!isConnected() || typeof name !== 'string') return;
     const msg = { type: 'event', name, data };
