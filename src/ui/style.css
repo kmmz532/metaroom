@@ -1656,3 +1656,7 @@ body > :not(#canvas-container):not(canvas):not(.chat-bubble-layer) {
 .display-panel .video-player-buttons {
   margin: 0;
 }
+
+.metaroom-screen.display-operating { z-index: 1 !important; pointer-events: auto !important; }
+.metaroom-screen.display-operating iframe { pointer-events: auto; }
+.display-operation-exit { position: fixed; top: 16px; right: 16px; z-index: 10000; }
