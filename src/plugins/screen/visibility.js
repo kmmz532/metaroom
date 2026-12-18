@@ -29,7 +29,7 @@ export function createVisibilityCapture(renderer, width = 160, height = 90) {
     material.dispose();
   }
   async function capture(bounds, viewportWidth, viewportHeight) {
-    if (pending || disposed || renderer.getRenderTarget() !== null) return null;
+    if (pending || disposed || renderer.getContext().isContextLost() || renderer.getRenderTarget() !== null) return null;
     pending = true;
     try {
       renderer.getDrawingBufferSize(size);
@@ -61,7 +61,7 @@ export function createVisibilityCapture(renderer, width = 160, height = 90) {
         renderer.setRenderTarget(null);
       }
       await read;
-      return disposed ? null : { pixels: region, width: rw, height: rh, left: bounds ? x / width * viewportWidth : 0, top: bounds ? top / height * viewportHeight : 0, viewportWidth: bounds ? rw / width * viewportWidth : undefined, viewportHeight: bounds ? rh / height * viewportHeight : undefined };
+      return disposed || renderer.getContext().isContextLost() ? null : { pixels: region, width: rw, height: rh, left: bounds ? x / width * viewportWidth : 0, top: bounds ? top / height * viewportHeight : 0, viewportWidth: bounds ? rw / width * viewportWidth : undefined, viewportHeight: bounds ? rh / height * viewportHeight : undefined };
     } finally {
       pending = false;
       if (disposed) release();
