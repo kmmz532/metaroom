@@ -1612,3 +1612,13 @@ body > :not(#canvas-container):not(canvas):not(.chat-bubble-layer) {
 
 .metaroom-screen.screen-interactive { z-index: 1 !important; pointer-events: auto !important; }
 .metaroom-screen.screen-interactive iframe { pointer-events: auto; }
+
+.screen-browser { display: flex; flex-direction: column; width: 100%; height: 100%; background: #e2e8f0; color: #1e293b; font: 20px/1.4 sans-serif; }
+.screen-browser-tabs, .screen-browser form { display: flex; gap: 8px; padding: 8px; align-items: center; }
+.screen-browser-tabs { overflow-x: auto; background: #cbd5e1; }
+.screen-browser button { padding: 8px 16px; border-radius: 8px; background: #f8fafc; white-space: nowrap; }
+.screen-browser button[aria-pressed="true"] { background: #fff; font-weight: 700; }
+.screen-browser input { flex: 1; min-width: 0; padding: 8px 14px; border: 1px solid #94a3b8; border-radius: 20px; user-select: text; }
+.screen-browser-views { flex: 1; min-height: 0; background: #fff; }
+.screen-browser-views iframe { width: 100%; height: 100%; border: 0; display: block; }
+.screen-browser-views iframe[hidden] { display: none; }
