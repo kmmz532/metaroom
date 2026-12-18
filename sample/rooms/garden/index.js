@@ -322,7 +322,7 @@ export function createGarden(gardenGroup, { loadTextures = true } = {}) {
 
   // Photo arch on the west lawn, with room for a group in front.
   ground(-16, -8, 7, 6, gravel, 0.013);
-  for (const x of [-18.5, -13.5]) {
+  for (const x of [-18.2, -13.8]) {
     box(x, 1.65, -8, 0.4, 3.3, 0.4, accent);
     solid(x, -8, 0.4, 0.4);
   }
