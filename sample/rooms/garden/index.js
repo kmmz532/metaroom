@@ -370,7 +370,14 @@ export function createGarden(gardenGroup) {
     '南：ロビー',
     '東：鏡・休憩所',
     '西：お絵かき・ボール・撮影',
-    '中央：広場・ステージ'
+    '中央：広場',
+    '南東：ステージ・動画再生'
+  ]);
+  // Face the stage approach, outside the main north-south walkway.
+  sign(5, 8.8, '動画スクリーン', [
+    'ステージ正面へ進む',
+    '動画再生を選択',
+    'YouTube / MP4'
   ]);
   const updateMembers = sign(5, 22, '参加者一覧', ['オフライン']);
 
