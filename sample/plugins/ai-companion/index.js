@@ -308,7 +308,25 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       const present = () => Boolean(body) && leads();
       // ついていく人。null は自分
       let leader = null;
-      function people() {
+      let automaticLeader = null;
+      const activity = new Map();
+      let activityClock = 0;
+      function chooseLeader(list, dt) {
+        activityClock += dt;
+        for (const { id, position } of list) {
+          const old = activity.get(id);
+          if (!old || Math.hypot(position.x - old.x, position.z - old.z) > 0.35) {
+            activity.set(id, { x: position.x, z: position.z, time: activityClock });
+          }
+        }
+        for (const id of activity.keys()) if (!list.some(p => p.id === id)) activity.delete(id);
+        const current = list.find(p => p.id === automaticLeader);
+        if (current && activityClock - activity.get(current.id).time < 5) return;
+        const active = list.filter(p => activityClock - activity.get(p.id).time < 3);
+        active.sort((a, b) => Math.hypot(a.position.x - body.record.position.x, a.position.z - body.record.position.z) - Math.hypot(b.position.x - body.record.position.x, b.position.z - body.record.position.z));
+        automaticLeader = active[0]?.id ?? current?.id ?? list[0]?.id;
+      }
+      function people(dt = 0) {
         const here = player.areas.currentId() ?? null;
         const self = { id: mp.selfId() ?? 'local', position: player.group.position, yaw: player.group.rotation.y, emote: player.emote.id };
         const others = mp.isConnected()
@@ -316,7 +334,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             .map(({ id, position, heading, action }) => ({ id, position, yaw: heading, emote: action?.id ?? null }))
           : [];
         const list = [self, ...others];
-        const at = list.findIndex(({ id }) => id === leader);
+        if (dt > 0) chooseLeader(list, dt);
+        const at = list.findIndex(({ id }) => id === (leader ?? automaticLeader));
         return at > 0 ? [list[at], ...list.slice(0, at), ...list.slice(at + 1)] : list;
       }
       const tricks = createTricks({ durationOf: (id) => player.resolveEmote(id)?.duration ?? 0 });
@@ -569,7 +588,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         if(moved){cancelAgent();body.stand();}
         else plan.tick(dt);
         if(body.seat&&occupied(body.seat))body.stand();
-        const near = people();
+        if (moved) { activity.clear(); automaticLeader = null; }
+        const near = people(dt);
         let intent;
         if (game) {
           intent = game.update(body.record, order, dt, { auto, people: near });
