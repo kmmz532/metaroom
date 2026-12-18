@@ -60,7 +60,7 @@ import { compactAction, createStateGate } from '../../multiplayer/state-gate.js'
 import { wrapAngle } from '../../util.js';
 import { createChatRelay } from '../chat/chat-relay.js';
 import { carryValue } from '../../carry.js';
-import { loadPref, savePref } from '../../prefs.js';
+import { choicePref } from '../../prefs.js';
 import { cleanText, loadName, MAX_NAME_LENGTH, saveName } from '../chat/chat-text.js';
 import { createAvatarExchange } from './avatar-exchange.js';
 import { createPanel } from './panel.js';
@@ -502,23 +502,14 @@ export function createMultiplayer({
   hooks.filter('render:rate', (rate) => (remotes.size ? Math.max(rate, 30) : rate));
   // 参加者を表示する距離（m）。0 は制限しない
   const REMOTE_DISTANCES = [0, 10, 20, 40];
-  let remoteDistance = loadPref('remote-distance', 0, (v) => REMOTE_DISTANCES.includes(v), { share: 'remote-distance' });
-  hooks.filter('settings:quality', (items) => [
-    ...items,
-    {
-      type: 'select',
-      label: t('multiplayer.settings.distance'),
-      options: Object.fromEntries(
-        REMOTE_DISTANCES.map((d) => [d, d ? t('multiplayer.settings.distance.meters', { meters: d }) : t('multiplayer.settings.distance.all')])
-      ),
-      value: () => String(remoteDistance),
-      set: (v) => {
-        if (!REMOTE_DISTANCES.includes(Number(v))) return;
-        remoteDistance = Number(v);
-        savePref('remote-distance', remoteDistance);
-      }
-    }
-  ]);
+  const distanceSetting = choicePref({
+    hooks,
+    name: 'remote-distance',
+    choices: REMOTE_DISTANCES,
+    share: 'remote-distance',
+    label: () => t('multiplayer.settings.distance'),
+    optionLabel: (d) => (d ? t('multiplayer.settings.distance.meters', { meters: d }) : t('multiplayer.settings.distance.all'))
+  });
   hooks.on('multiplayer:send', (name, data = null) => {
     if (!isConnected() || typeof name !== 'string') return;
     const msg = { type: 'event', name, data };
@@ -688,7 +679,7 @@ export function createMultiplayer({
     for (const remote of listed) {
       const r0 = remotes.get(remote.id);
       const visible =
-        (!remoteDistance || r0.mesh.position.distanceToSquared(playerGroup.position) <= remoteDistance ** 2) &&
+        (!distanceSetting.get() || r0.mesh.position.distanceToSquared(playerGroup.position) <= distanceSetting.get() ** 2) &&
         hooks.check('multiplayer:remote-visible', remote);
       if (visible) shown.add(remote.id);
       const r = remotes.get(remote.id);
