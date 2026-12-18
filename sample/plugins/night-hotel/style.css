@@ -358,3 +358,11 @@ body.hotel-monitor-open :is(.night-hotel-hud,#joystick-base,#action-buttons,#tou
 .hotel-monitor-frame .night-hotel-result-details{gap:3px 8px;padding:0;}
 .hotel-monitor-frame .hotel-terminal-slots{grid-template-columns:repeat(auto-fit,minmax(64px,1fr));}
 @media(max-width:600px){.hotel-monitor-frame .night-hotel-terminal{padding:5px;gap:4px;}.hotel-monitor-frame .hotel-terminal-crest{height:21px;width:62px;}.hotel-monitor-frame .hotel-terminal-nav button{min-height:34px;font-size:11px;}}
+
+.night-hotel-stamina{display:block;width:114px;height:8px;margin:4px 0 0;appearance:none;border:0;background:#302820;accent-color:#d8b477;}
+.night-hotel-stamina::-webkit-progress-bar{background:#302820;}
+.night-hotel-stamina::-webkit-progress-value{background:#d8b477;}
+.night-hotel-stamina::-moz-progress-bar{background:#d8b477;}
+.night-hotel-stamina[data-spent='true']{accent-color:#b9664d;}
+.night-hotel-stamina[data-spent='true']::-webkit-progress-value{background:#b9664d;}
+.night-hotel-stamina[data-spent='true']::-moz-progress-bar{background:#b9664d;}
