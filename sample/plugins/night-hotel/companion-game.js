@@ -124,7 +124,6 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
   let placing = true;
   const checked = new Set();
   const discovered = new Set();
-  let survey = 0;
   let surveyWait = 0;
   let decision = null;
   let decisionRequest = null;
@@ -214,7 +213,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       roomTime = 0;
       blocked = 0;
       checked.clear();
-      discovered.clear(); survey = 0; surveyWait = 0;
+      discovered.clear(); surveyWait = 0;
       decision=null;decisionRequest=null;decisionPending=false;decisionEvent=true;decisionCooldown=0;decisionSerial++;
       surveyedPoints.clear();visitedPoints.clear();unreachablePoints.clear();observedDoors.clear();surveyTarget=null;
       refuge = doing = null;
@@ -449,7 +448,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       }
       if (distance(at, task.target) < .6) {
         surveyWait += dt;
-        if (surveyWait >= 1.2) { surveyedPoints.add(task.pointId); visitedPoints.add(task.pointId); decisionEvent=true; survey++; surveyWait = 0; }
+        if (surveyWait >= 1.2) { surveyedPoints.add(task.pointId); visitedPoints.add(task.pointId); decisionEvent=true; surveyWait = 0; }
         const heading=body.heading||0;
         const offset=.65*Math.sin(Math.PI*(Math.min(surveyWait,1.2)/1.2*2-1));
         return finish({lookTarget:{x:at.x+Math.sin(heading+offset)*3,y:(at.y??0)+1.4,z:at.z+Math.cos(heading+offset)*3}});
