@@ -138,16 +138,18 @@ export class AvatarController {
     const vrm = this.local.vrm?.() ?? null;
     const nativeGaze = this.eyes.updateVrm(dt, vrm, gaze);
     // 1人称で腕を振るときは、カメラを置いて腕の向きを決めた後に player.js が更新する
-    if (!firstPersonSwing && vrm) {
-      const reset = this.prepareSpringFrame(actor, vrm);
-      if (reset) vrm.springBoneManager?.reset();
-      vrm.update(Math.min(Math.max(dt, 0), 0.05));
-    }
+    if (!firstPersonSwing) this.updateNativeVrm(dt, actor, vrm);
     if (!nativeGaze)
       this.eyes.update(dt, root, vrm?.humanoid, actor, gaze, vrm?.humanoid?.getRawBoneNode?.('head') ?? rig?.head?.bone);
   }
 
   // 共通の揺れもの更新前処理。移動・旋回・モデル交換による不連続を検出する。
+  updateNativeVrm(dt, actor, vrm) {
+    if (!vrm) return;
+    if (this.prepareSpringFrame(actor, vrm)) vrm.springBoneManager?.reset?.();
+    vrm.update(Math.min(Math.max(dt, 0), 0.05));
+  }
+
   prepareSpringFrame(actor, model) {
     actor.updateWorldMatrix(true, true);
     const position = actor.getWorldPosition(this.springProbe || actor.position.clone());
