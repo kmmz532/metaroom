@@ -17,7 +17,7 @@
 //   advanceGait(dt, speed) / playFootstep(volume, side) / showToast(text) / t(key, values)
 //   hooks: フック（player:speed） / controllers: movement の登録先（移動を引き受ける動き）
 import * as THREE from 'three';
-import { wrapAngle } from '../util.js';
+import { wrapAngle , dampHeading } from '../util.js';
 
 // 移動速度（m/s）。メニューの「速度」で選ぶ
 export const SPEEDS = [1.0, 1.6, 2.15, 3.0, 4.2];
@@ -244,7 +244,7 @@ export function createMovement(ctx) {
     player.position.z = sitState.seatPos.z;
     // 進む方へ体を向ける（1人称はカメラの向き）。立つときはその場で立ち上がる
     const yaw = view.firstPerson() ? view.yaw() : Math.atan2(tmpMove.x, tmpMove.z);
-    player.rotation.y += wrapAngle(yaw - player.rotation.y) * Math.min(1, dt * 6);
+    player.rotation.y = dampHeading(player.rotation.y, yaw, dt, 6);
     sitState.seat.faceYaw = player.rotation.y;
     sitState.front.set(sitState.seatPos.x, 0, sitState.seatPos.z);
   }
@@ -300,7 +300,7 @@ export function createMovement(ctx) {
     resolveCollisions(player.position, player.position.y);
     // 向きを移動方向へ滑らかに回す（1人称はカメラの向きに合わせる）
     const targetRot = view.firstPerson() ? yaw : Math.atan2(tmpMove.x, tmpMove.z);
-    player.rotation.y += wrapAngle(targetRot - player.rotation.y) * Math.min(1, dt * 12);
+    player.rotation.y = dampHeading(player.rotation.y, targetRot, dt, 12);
     if (!jump.active) ctx.advanceGait(dt, speed);
     return true;
   }
