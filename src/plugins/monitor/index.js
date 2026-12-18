@@ -20,7 +20,14 @@ export default function monitor(options = {}) {
     setup(context) {
       const screens = context.plugin('screen');
       const owned = new Map();
+      const captures = new Map();
       function close(id) {
+        const stream = captures.get(id);
+        if (stream) {
+          captures.delete(id);
+          if (screens.get(id)?.video?.element?.srcObject === stream) screens.clear(id);
+          for (const track of stream.getTracks()) track.stop();
+        }
         if (screens.get(id)?.element?.wrapper?.contains(owned.get(id))) screens.clear(id);
         owned.delete(id);
       }
@@ -39,8 +46,25 @@ export default function monitor(options = {}) {
         owned.set(id, browser.root);
         return true;
       }
-      context.onDispose(() => { for (const id of owned.keys()) close(id); });
-      return { open, close };
+      async function shareScreen(id) {
+        if (!screens.get(id) || !navigator.mediaDevices?.getDisplayMedia) return false;
+        let stream;
+        try { stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }); }
+        catch { return false; }
+        if (!screens.get(id)) {
+          for (const track of stream.getTracks()) track.stop();
+          return false;
+        }
+        close(id);
+        captures.set(id, stream);
+        screens.showVideo(id, stream);
+        for (const track of stream.getVideoTracks()) track.addEventListener('ended', () => {
+          if (captures.get(id) === stream) close(id);
+        }, { once: true });
+        return true;
+      }
+      context.onDispose(() => { for (const id of new Set([...owned.keys(), ...captures.keys()])) close(id); });
+      return { open, close, shareScreen };
     }
   };
 }
