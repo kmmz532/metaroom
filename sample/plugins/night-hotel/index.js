@@ -174,7 +174,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       hooks.filter('view:override',(overridden)=>{
         if(player.view.isBodyFraming())return overridden;
         if(closetCamera()!=='peek')restorePeekLook();
-        if(overridden||!inHotel()||player.photo.state.active)return overridden;
+        if(overridden||!inHotel()||player.photo.state.active&&!spectating())return overridden;
         if(spectating()){
           const target=spectatorTarget();
           if(target){
@@ -182,10 +182,12 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             const height=target.avatarHeight*(1-.72*(target.prone??0));
             orbitHead.copy(at);orbitHead.y+=Math.max(.35,height*.88);
             const {yaw,pitch}=view.state;
+            const photo=player.photo.state;
+            if(photo.active){orbitHead.add(photo.shift);orbitHead.y+=photo.lift;}
             const bounds=roomAt(at)?.bounds;
-            view.setYaw(target.heading);view.setPitch(view.state.mode===1?0:.08);
+            if(!photo.active){view.setYaw(target.heading);view.setPitch(view.state.mode===1?0:.08);}
             try {
-              view.update({head:orbitHead,baseY:at.y,height,clamp:pos=>{
+              view.update({head:orbitHead,baseY:at.y+(photo.active?photo.lift:0),height,clamp:pos=>{
                 if(bounds&&view.state.mode===2){
                   pos.x=THREE.MathUtils.clamp(pos.x,bounds.minX+.12,bounds.maxX-.12);
                   pos.z=THREE.MathUtils.clamp(pos.z,bounds.minZ+.12,bounds.maxZ-.12);
@@ -1249,6 +1251,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       hooks.filter('player:crouch-depth', deep=>deep||lowBarriers().some(c=>lowPassOverlap(c,actor.position,1.35)));
       const frozen = () => Boolean(spectating() || travel || pending || (inHotel() && (localHidden || hideMotion || (snapshot.phase === 'failed'||snapshot.phase==='chase-intro'&&snapshot.time<2.5))));
       hooks.filter('input:move', (move) => {
+        if (spectating()&&player.photo.state.active&&!player.photo.state.movesAvatar) return move;
         if (frozen()) return { forward: 0, right: 0 };
         if (deskAssist) {
           if (Math.abs(move.forward) + Math.abs(move.right) > 0.01 || !player.sitState.seat?.floor || performance.now() > deskAssist.until) { deskAssist = null; return move; }
@@ -1285,7 +1288,21 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         update(dt) { const walking = travel?.phase === 'walk' || travel?.phase === 'approach'; updateTravel(dt); return walking; }
       });
       hooks.guard('player:height', () => !frozen());
-      for (const name of ['player:posture', 'player:sit', 'player:lie-down', 'player:stand-from-prone', 'photo:start', 'player:swing']) hooks.guard(name, () => !frozen());
+      for (const name of ['player:posture', 'player:sit', 'player:lie-down', 'player:stand-from-prone', 'player:swing']) hooks.guard(name, () => !frozen());
+      hooks.guard('photo:start',()=>spectating()?Boolean(spectatorTarget()):!frozen());
+      let spectatorPhotoView=null;
+      hooks.on('photo:change',state=>{
+        if(state.active&&spectating()&&!spectatorPhotoView){
+          spectatorPhotoView={...player.view.state};
+          player.view.setYaw(spectatorTarget()?.heading??player.view.state.yaw);
+          player.view.setPitch(0);
+        }else if(!state.active&&spectatorPhotoView){
+          player.view.setMode(spectatorPhotoView.mode);
+          player.view.setYaw(spectatorPhotoView.yaw);
+          player.view.setPitch(spectatorPhotoView.pitch);
+          spectatorPhotoView=null;
+        }
+      });
       hooks.filter('player:walking', (walking) => walking || Boolean(hideMotion?.kind === true && hideMotion.t > 0.25 && hideMotion.t < 0.9));
       hooks.filter('multiplayer:action', (a) => ({ ...a, hotelHidden: inHotel() && localHidden && !hideMotion, hotelLight: carryingLight(), hotelHeld: pending?.prop||(carryingItem()?heldCode:''), hotelLightDraw: canHoldLight() ? Math.round(lightDraw * 100) / 100 : 0, hotelBeam: beamOn(), hotelBeamYaw: beamOn()?Math.atan2(Math.sin(player.firstPerson()?player.view.state.yaw:actor.rotation.y),Math.cos(player.firstPerson()?player.view.state.yaw:actor.rotation.y)):0, hotelBeamPitch: player.firstPerson()?player.view.state.pitch:0, hotelBeamPower: beamOn()?Math.min(1,battery/12):0, hotelFear: fearMotion(), hotelGaze:gazeMotion(),hotelGazeTime:gazeMotion()>0?Math.round(player.controller.eyes.time*1000)/1000:0 }));
       hooks.filter('multiplayer:receive-action', (a, raw) => ({ ...a, hotelHidden: raw.hotelHidden === true, hotelLight: raw.hotelLight === true, hotelHeld: ['F','P','L','K'].includes(raw.hotelHeld)?raw.hotelHeld:'', hotelLightDraw: Number.isFinite(raw.hotelLightDraw) ? THREE.MathUtils.clamp(raw.hotelLightDraw, 0, 1) : Number(raw.hotelLight === true), hotelBeam: raw.hotelBeam === true, hotelBeamYaw:Number.isFinite(raw.hotelBeamYaw)&&Math.abs(raw.hotelBeamYaw)<=Math.PI?raw.hotelBeamYaw:undefined, hotelBeamPitch: Number.isFinite(raw.hotelBeamPitch)?THREE.MathUtils.clamp(raw.hotelBeamPitch,-1.4,1.4):0, hotelBeamPower: Number.isFinite(raw.hotelBeamPower)?THREE.MathUtils.clamp(raw.hotelBeamPower,0,1):1, hotelFear: Number.isFinite(raw.hotelFear) ? THREE.MathUtils.clamp(raw.hotelFear, 0, 1) : 0, hotelGaze:Number.isFinite(raw.hotelGaze)?THREE.MathUtils.clamp(raw.hotelGaze,0,1):undefined,hotelGazeTime:Number.isFinite(raw.hotelGazeTime)&&raw.hotelGazeTime>=0&&raw.hotelGazeTime<=86400?raw.hotelGazeTime:undefined }));
@@ -1659,7 +1676,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const watched=spectating()?spectatorTarget():null;
         const cameraActor=watched?.position??actor.position;
         const cameraHeight=watched?watched.avatarHeight*(1-.72*(watched.prone??0)):viewHeight();
-        const thirdPerson=!receptionTerminal.active()&&(!spectating()||watched)&&player.view.state.mode===3&&!peeking;
+        const thirdPerson=!receptionTerminal.active()&&(!spectating()||watched)&&player.view.state.mode===3&&!peeking&&!(watched&&player.photo.state.active);
         let pulling=false;
         if(thirdPerson)pulling=doorCamera.update(rooms,camera.position,{x:cameraActor.x,y:cameraActor.y+cameraHeight*.88,z:cameraActor.z},cameraDt,travel?.kind==='arrive'?travel.door:null);
         else doorCamera.reset();
