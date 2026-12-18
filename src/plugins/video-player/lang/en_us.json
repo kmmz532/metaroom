@@ -12,5 +12,6 @@
   "video-player.browser": "Open browser",
   "video-player.external": "Open in external tab",
   "video-player.share": "Share screen",
-  "video-player.remote": "Participant screens"
+  "video-player.remote": "Participant screens",
+  "video-player.shareUrl": "Share URL"
 }
