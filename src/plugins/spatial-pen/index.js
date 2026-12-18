@@ -68,7 +68,12 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       group.add(pen);
       let equipped = false;
       let holdBlend = 0;
-      context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend) }));
+      const aim = new THREE.Vector3();
+      const grip = new THREE.Vector3();
+      const axis = new THREE.Vector3(0, 1, 0);
+      const localAim = new THREE.Vector3();
+      let aimReady = false;
+      context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend), ...(equipped && aimReady ? { penTarget: grip.toArray() } : {}) }));
       context.hooks.filter('multiplayer:action', action => ({ ...action, penHold: Math.max(action.penHold ?? 0, holdBlend) }));
       context.hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, THREE.MathUtils.clamp(Number(action.penHold) || 0, 0, 1)) }));
       context.hooks.filter('multiplayer:receive-action', (action, raw) => ({ ...action, penHold: Number.isFinite(raw.penHold) ? THREE.MathUtils.clamp(raw.penHold, 0, 1) : 0 }));
@@ -316,18 +321,22 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
           if (possessionClock >= 0.8) { possessionClock = 0; mp.locks.renew(possessionKey); }
         }
         if (owns) { clock += dt; if (clock >= 0.8) { clock = 0; for (const chunkKey of lockedChunks) mp.locks.renew(chunkKey); } }
-        camera.getWorldDirection(tip);
-        pen.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), tip);
-        tip.multiplyScalar(0.8).add(actor.position);
-        tip.y += 1.35;
-        const hand = context.player.poseContext()?.rig?.rightHand;
-        if (hand?.isObject3D) {
-          hand.getWorldPosition(tip);
-          group.worldToLocal(tip);
-          tip.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(pen.quaternion), .055);
-        }
-        pen.position.copy(tip);
-        tip.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(pen.quaternion), 0.12);
+        camera.getWorldDirection(aim);
+        const height = context.player.poseContext()?.height ?? 1.6;
+        actor.getWorldPosition(grip);
+        grip.y += height * .78;
+        grip.addScaledVector(aim, height * .32);
+        grip.x -= Math.cos(actor.rotation.y) * height * .13;
+        grip.z += Math.sin(actor.rotation.y) * height * .13;
+        aimReady = true;
+        group.updateWorldMatrix(true, false);
+        localAim.copy(grip).add(aim);
+        group.worldToLocal(localAim);
+        group.worldToLocal(tip.copy(grip));
+        localAim.sub(tip).normalize();
+        pen.quaternion.setFromUnitVectors(axis, localAim);
+        pen.position.copy(tip).addScaledVector(localAim, .055);
+        tip.copy(pen.position).addScaledVector(localAim, .12);
         pen.material.color.setHex(eraseMode ? 0xaaaaaa : colors[color]);
         pen.visible = true;
         sendClock += dt;
