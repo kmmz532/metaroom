@@ -27,6 +27,7 @@ import { createAssets } from './assets.js';
 import { createShaders } from './shaders.js';
 import { createRenderPacer, RATES } from './render-pacing.js';
 import { createSimulationClock } from './simulation-clock.js';
+import { loadPref, savePref } from './prefs.js';
 import { createRenderQuality, RENDER_QUALITY_LEVELS } from './render-quality.js';
 import { createDialog } from './ui/dialog.js';
 import { createFrame } from './ui/frame.js';
@@ -107,6 +108,20 @@ export function createMetaroom({
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const quality = createRenderQuality(renderer);
+  // 描画距離（カメラから何 m 先まで描くか）。設定は render-distance に保存する
+  const RENDER_DISTANCES = { near: 15, standard: 30, far: 60, max: 120 };
+  const renderDistance = {
+    value: loadPref('render-distance', 'standard', (v) => Object.hasOwn(RENDER_DISTANCES, v), { share: 'render-distance' }),
+    set(v) {
+      if (!Object.hasOwn(RENDER_DISTANCES, v)) return;
+      this.value = v;
+      savePref('render-distance', v);
+      camera.far = RENDER_DISTANCES[v];
+      camera.updateProjectionMatrix();
+    }
+  };
+  camera.far = RENDER_DISTANCES[renderDistance.value];
+  camera.updateProjectionMatrix();
   container.append(renderer.domElement);
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
@@ -213,6 +228,13 @@ export function createMetaroom({
           options: Object.fromEntries(RENDER_QUALITY_LEVELS.map((q) => [q, t(`metaroom.settings.quality.${q}`)])),
           value: () => quality.state.quality,
           set: (v) => quality.set(v)
+        },
+        {
+          type: 'select',
+          label: t('metaroom.settings.distance'),
+          options: Object.fromEntries(Object.keys(RENDER_DISTANCES).map((d) => [d, t(`metaroom.settings.distance.${d}`)])),
+          value: () => renderDistance.value,
+          set: (v) => renderDistance.set(v)
         }
       ])
     });
@@ -280,6 +302,7 @@ export function createMetaroom({
     camera,
     renderer,
     quality,
+    renderDistance,
     assets,
     shaders,
     controls,
