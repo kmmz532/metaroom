@@ -545,7 +545,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     paused,
     takeDecisionRequest(){const request=decisionRequest;decisionRequest=null;if(request)decisionPending=true;return request;},
     finishDecision(request){if(request?.id===decisionSerial)decisionPending=false;},
-    applyDecision(request,action){if(typeof action==='string' && request?.run===runKey && performance.now()-request.createdAt<15000 && request.room===session()?.state.room && request.id===decisionSerial && (!action.startsWith('inspect-')||request.facts.doors?.some(d=>`inspect-${d.id.toLowerCase()}`===action)) && (request.facts.danger ? request.facts.shelters.some(d=>`hide-${d.id}`===action) : /^(search|follow|rest|inspect-[a-f])$/.test(action)))decision={...request,action};},
+    applyDecision(request,action){if(typeof action==='string' && request?.run===runKey && performance.now()-request.createdAt<(request.facts.danger?15000:90000) && request.room===session()?.state.room && request.id===decisionSerial && (!action.startsWith('inspect-')||request.facts.doors?.some(d=>`inspect-${d.id.toLowerCase()}`===action)) && (request.facts.danger ? request.facts.shelters.some(d=>`hide-${d.id}`===action) : /^(search|follow|rest|inspect-[a-f])$/.test(action)))decision={...request,action};},
     progress(id){
       const view=session();if(!view)return null;
       const s=view.state,room=view.rooms.find(r=>r.number===s.room);
