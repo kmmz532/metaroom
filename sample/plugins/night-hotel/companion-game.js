@@ -18,6 +18,26 @@ export function keyVisible(at, heading, target, { dark = false, beam = false } =
   return (d <= (dark ? 1.1 : 4) && facing >= Math.cos(Math.PI/3)) ||
     (beam && d <= 6 && facing >= Math.cos(Math.PI/7));
 }
+// Approximate sound transmission through horizontal collision geometry.
+export function audibleThreat(at, source, obstacles, range) {
+  const dx = source.x - at.x, dz = source.z - at.z;
+  const length = Math.hypot(dx, dz);
+  if (length > range) return false;
+  let attenuation = 1;
+  for (const b of obstacles) {
+    let lo = .05, hi = .95;
+    for (const [origin, delta, min, max] of [[at.x, dx, b.minX, b.maxX], [at.z, dz, b.minZ, b.maxZ]]) {
+      if (Math.abs(delta) < 1e-6) {
+        if (origin < min || origin > max) { lo = 1; hi = 0; }
+      } else {
+        const a = (min-origin)/delta, z = (max-origin)/delta;
+        lo = Math.max(lo, Math.min(a,z)); hi = Math.min(hi, Math.max(a,z));
+      }
+    }
+    if (lo < hi) attenuation *= .78;
+  }
+  return length <= range * attenuation;
+}
 const FOLLOW = 1.7;
 const REACH = 0.45;
 const HELP_DELAY = 10; // 指示がないとき、プレイヤーが自分で探せるよう手伝い始めるまで待つ秒数
@@ -219,7 +239,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
         if (keyVisible(at, body.heading, item.target, { dark, beam: dark }) && reachable(room, at, item.target, s)) knownClosets.add(closetCode(room.number, item.index));
       }
       if (!['warning','passing'].includes(s.phase)) heardThreat = false;
-      else if (distance(at, frontier.entrance) <= (s.phase === 'passing' ? 14 : 8)) heardThreat = true;
+      else if (audibleThreat(at, frontier.entrance, world().boxes(), s.phase === 'passing' ? 14 : 8)) heardThreat = true;
     }
     const danger = hard ? heardThreat : inDanger(s.phase);
     base.hotelFear = perceivedPhase(s) === 'waiting' ? 0.35 : s.phase === 'warning' || perceivedPhase(s) === 'rebound' ? 0.75 : s.phase === 'passing' || isChasePhase(s.phase) ? 1 : 0;
@@ -285,7 +305,13 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       const free = freeClosets(s, rooms).filter(({room, closet}) => !hard || knownClosets.has(closetCode(room.number, closet.index)));
       if (!refuge && chooseDelay <= 0) {
         chooseDelay = 0.4;
-        refuge = chooseCloset(s, reachableClosets(free, at, world(), 2), at, player, playerId);
+        const candidates = reachableClosets(free, at, world(), hard ? free.length : 2);
+        if (hard) {
+          // Estimate travel time from known refuges; do not use the encounter countdown.
+          const speed = stamina.spent ? 2.15 : stamina.value > 50 ? 4.2 : 3;
+          const cost = item => distance(at, item.closet.target) / speed + (distance(player, item.closet.target) < 1.5 ? 1.5 : 0);
+          refuge = candidates.sort((a,b) => cost(a)-cost(b))[0] ?? null;
+        } else refuge = chooseCloset(s, candidates, at, player, playerId);
       }
       if (!refuge) {
         const way = closetDoor(s, free, at);
