@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Screen clipping experiment</title>
+<style>
+body { font: 16px system-ui; margin: 16px; }
+#stage { position: relative; width: min(90vw,640px); height: 360px; background: #333; overflow: hidden; }
+#screen { position: absolute; inset: 20px; transform: perspective(900px) rotateY(-12deg); }
+iframe { width: 100%; height: 100%; border: 0; background: white; }
+#obstacle { position: absolute; width: 100px; height: 100%; background: #a44; pointer-events: none; }
+</style>
+<h1>iframe clipping experiment</h1>
+<p>Move the slider and test clicks, scrolling and dragging on both sides of the obstacle.</p>
+<label>Obstacle <input id="position" type="range" min="0" max="100" value="45"></label>
+<label><input id="clip" type="checkbox" checked> Enable clipping</label>
+<label>URL <input id="url" type="url" value="https://example.com/"></label>
+<button id="load">Load</button>
+<div id="stage"><div id="screen"><iframe id="frame" title="Test page" src="https://example.com/"></iframe></div><div id="obstacle"></div></div>
+<p id="status"></p>
+<script type="module">
+const stage = document.querySelector('#stage');
+const screen = document.querySelector('#screen');
+const obstacle = document.querySelector('#obstacle');
+const position = document.querySelector('#position');
+const clip = document.querySelector('#clip');
+const frame = document.querySelector('#frame');
+const status = document.querySelector('#status');
+let loads = 0;
+frame.addEventListener('load', () => { loads++; update(); });
+function update() {
+  const left = Number(position.value) / 100 * (stage.clientWidth - 100);
+  obstacle.style.left = left + 'px';
+  // The stage-space clip is applied to the parent of the transformed iframe.
+  const a = Math.max(0, left - 20);
+  const b = Math.min(stage.clientWidth - 40, left + 80);
+  // For this initial experiment use an untransformed wrapper to isolate hit testing.
+  screen.style.transform = 'none';
+  const w = screen.clientWidth;
+  const h = screen.clientHeight;
+  const x = Math.min(w, a);
+  const y = Math.max(x, Math.min(w, b));
+  screen.style.clipPath = clip.checked ? `path(evenodd, "M0 0 H${w} V${h} H0 Z M${x} 0 H${y} V${h} H${x} Z")` : 'none';
+  status.textContent = 'iframe load events: ' + loads + '; clip: ' + screen.style.clipPath;
+}
+position.addEventListener('input', update);
+clip.addEventListener('change', update);
+document.querySelector('#load').addEventListener('click', () => {
+  const url = new URL(document.querySelector('#url').value);
+  if (url.protocol === 'https:') frame.src = url.href;
+});
+new ResizeObserver(update).observe(stage);
+update();
+</script>
+</html>
