@@ -4,7 +4,7 @@
 // - 送信した文字列は onSend に渡す。送受信そのものはこの画面の外で行う
 import { createElement as el } from '../../util.js';
 
-export function createChatOverlay({ config, t, onSend, parent = document.body, toolbar }) {
+export function createChatOverlay({ config, t, onSend, suggestions = () => [], parent = document.body, toolbar }) {
   const root = el('div', 'chat-overlay');
   root.setAttribute('aria-label', t('chat.label'));
   const log = el('ol', 'chat-overlay-log');
@@ -18,7 +18,15 @@ export function createChatOverlay({ config, t, onSend, parent = document.body, t
   });
   input.setAttribute('aria-label', t('chat.input'));
   input.setAttribute('enterkeyhint', 'send');
-  form.append(input);
+  const hint = el('div', 'chat-command-hint', { hidden: true });
+  let matches = [];
+  const updateHint = () => {
+    matches = suggestions(input.value);
+    hint.hidden = !matches.length;
+    hint.textContent = matches.map(cmd => '/'+cmd.id+' — '+cmd.description).join('\n');
+  };
+  form.append(hint, input);
+  input.addEventListener('input', updateHint);
   root.append(log, form);
   parent.append(root);
 
@@ -29,6 +37,7 @@ export function createChatOverlay({ config, t, onSend, parent = document.body, t
     document.exitPointerLock?.();
     root.classList.add('is-open');
     input.value = '';
+    updateHint();
     // 開くキーの文字が入力欄に入らないよう、次のフレームで移る
     if (immediate) input.focus({ preventScroll: true });
     else requestAnimationFrame(() => { if (isOpen) input.focus({ preventScroll: true }); });
@@ -58,13 +67,19 @@ export function createChatOverlay({ config, t, onSend, parent = document.body, t
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = input.value.trim();
-    if (text) onSend?.(text);
     close();
+    if (text) onSend?.(text);
   });
   input.addEventListener('keydown', (e) => {
     // 部屋の操作キーやメニューの Esc として扱わない
     e.stopPropagation();
     if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Tab' && matches.length) {
+      e.preventDefault();
+      input.value = '/'+matches[0].id+' ';
+      updateHint();
+      return;
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
       close();

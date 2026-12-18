@@ -7,6 +7,8 @@ import { mergeConfig } from '../../config.js';
 import { loadPref, savePref } from '../../prefs.js';
 import { createChatBubbles } from './chat-bubbles.js';
 import { createChatOverlay } from './chat-overlay.js';
+import { parseChatInput, matchingChatCommands } from './chat-commands.js';
+import { runCommand } from '../../input/controls.js';
 import './chat-bubbles.css';
 
 export const lang = { ja_jp, en_us };
@@ -20,11 +22,31 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
     setup(context = {}) {
       const translate = t || context.t || ((key) => key);
       // 送信はフック chat:send でも受け取れる。onSend を渡せばそちらも呼ぶ
+      context.defineRegistry?.('chat-command');
+      const commands = context.registry?.('chat-command') ?? new Map();
+      const add = (id, value) => context.register && context.registry ? context.register('chat-command', id, value) : commands.set(id, value);
+      const list = () => Array.from(commands.entries()).map(([id, command]) => ({ id, ...command })).sort((a,b) => a.id.localeCompare(b.id));
+      const system = text => overlay.show({ text, kind: 'system' });
+      add('help', { description: translate('chat.command.help'), run: () => list().forEach(cmd => system('/'+cmd.id+' — '+cmd.description)) });
+      for (const [id, action] of [['view','cycleView'],['photo','photo']]) {
+        add(id, { description: translate('chat.command.'+id), run: () => {
+          const controls = context.registry?.('command');
+          if (!controls || context.hooks?.applyFilters('input:command', true, action) === false || !runCommand(controls, action)) system(translate('chat.command.unavailable'));
+        }});
+      }
       const send = (text) => {
-        context.emit?.('chat:send', text);
-        onSend?.(text);
+        const parsed = parseChatInput(text);
+        if (parsed.kind === 'command') {
+          const command = commands.get(parsed.name);
+          if (!command) system(translate('chat.command.unknown', { name: parsed.name }));
+          else if (parsed.args && !command.acceptsArgs) system('/'+parsed.name+' — '+command.description);
+          else command.run(parsed.args, { reply: system });
+          return;
+        }
+        context.emit?.('chat:send', parsed.text);
+        onSend?.(parsed.text);
       };
-      const overlay = createChatOverlay({ config: merged.overlay, t: translate, onSend: send, parent, toolbar });
+      const overlay = createChatOverlay({ config: merged.overlay, t: translate, onSend: send, suggestions: text => matchingChatCommands(text, list()), parent, toolbar });
       const bubbles = createChatBubbles({ config: merged.bubble, parent });
       const namePreference = 'chat-show-names';
       let showNames = loadPref(namePreference, true, undefined, { share: namePreference });

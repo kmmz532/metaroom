@@ -581,7 +581,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | `createSurfaceCamera({ camera, hooks, barHeight, onSettle, onClosed })` | `createSurfaceView` のカメラの部分（`metaroom/ui/surface-camera.js`）。面に重ねる要素を自前で用意する場合に使用する（clubroomのモニターなど）。`rect()` は面が画面に占める長方形（px）を返す |
 | `createDialog({ t, hooks })` | 共通のダイアログ。一度に1つだけ開く |
 | `lang` | コアの言語ファイル（`metaroom.*`）。翻訳の関数に追加して使う |
-| `createRadialMenu({ root, canOpen, onOpen, onClose })` | 円形のアクションメニュー。項目の階層を渡す。9個以上の項目はページに分ける |
+| `createRadialMenu({ root, canOpen, onOpen, onClose })` | 円形のアクションメニュー。項目の `hold()` で長押し時の別アクションを登録できる（短押しは `run()`）。項目の階層を渡す。9個以上の項目はページに分ける |
 | `createToast(element)` | 短いお知らせを一定時間表示する関数を返す |
 | `createKeyboardInput({bindings, canPress, sprintTapActions})` | 押下中のキー、移動キーの二度押しによる走行、修飾キーの左右を扱う |
 | `createJoystick(base, knob)` | タッチ用のバーチャルスティック。`vector` に -1〜1 の傾きを保持する。外周まで倒すと `sprint` が true になり、少し中央に戻すと解除する |
@@ -635,3 +635,5 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 const release = context.frame.suppressTopBar();
 context.onDispose(release);
 ```
+
+チャットのスラッシュコマンドは `context.register('chat-command', 'name', { description, run(args, { reply }), acceptsArgs: true })` で登録する（chat プラグインが必要）。`acceptsArgs` は省略時 false。`reply(text)` はローカルのシステムメッセージを表示する。`/help` で一覧、`//` で通常のスラッシュ付き発言を送れる。未知のコマンドは送信しない。
