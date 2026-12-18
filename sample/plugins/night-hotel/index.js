@@ -2,8 +2,8 @@ import { advanceEquipment, ITEM_VISIBLE_DRAW, ITEM_READY_DRAW } from './item-dra
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from '../../rooms/night-hotel/world-map.js';
 import * as THREE from 'three';
-import { createRun, MAX_PLAYERS, othersClosetMoves, isEliminated, livingMembers, difficultyOf, searchHintDelay, DIFFICULTIES, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS, CHASE_MIN_SPEED, CHASE_CROUCH_SPEED } from './game.js';
-import { doorNumber, planRoom, ROOM_COUNT, roomPositions, CHECKPOINTS, isChaseRoom } from '../../rooms/night-hotel/room-plan.js';
+import { createRun, MAX_PLAYERS, othersClosetMoves, isEliminated, livingMembers, difficultyOf, searchHintDelay, DIFFICULTIES, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, firstRoom, checkpoint, checkpointsFor, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS, CHASE_MIN_SPEED, CHASE_CROUCH_SPEED } from './game.js';
+import { doorNumber, planRoom, ROOM_COUNT, roomPositions, isChaseRoom } from '../../rooms/night-hotel/room-plan.js';
 import { createDoor, createHotelRoom, createPalette, disposeHotel, doorHandleAt } from '../../rooms/night-hotel/index.js';
 import { createHotelSound, ambientAnchor, ambientLight, threatWarningLight, threatWarningSound } from './sound.js';
 import { createFlashlight, createRemoteBeams } from '../../rooms/night-hotel/flashlight.js';
@@ -242,7 +242,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       function openResult(result = completedResult, saved = resultSaved) {
         const current=result===completedResult&&inHotel()&&terminal(snapshot?.phase);
         if(current&&!resultReady(snapshot.phase,attackClock,reducedMotion.matches))return false;
-        const actions=current?{checkpoint:checkpoint(snapshot.room),retry:snapshot.phase==='failed'&&authority()?()=>restart():null,leave:()=>{context.dialog.closeDialog();leave();}}:null;
+        const actions=current?{checkpoint:checkpoint(snapshot.room,difficultyOf(snapshot)),retry:snapshot.phase==='failed'&&authority()?()=>restart():null,leave:()=>{context.dialog.closeDialog();leave();}}:null;
         return Boolean(result && context.dialog.openDialog('night-hotel-result', t(result.outcome==='failed'?'hotel.result.failed':'hotel.result.clear'), resultView(result, history(), t, saved,actions)));
       }
       resultButton.addEventListener('click', () => { if(openResult()) resultShown=true; });
@@ -288,7 +288,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             let saves={};
             try{saves=loadCheckpoints(window.localStorage,difficulty);}catch{/* Storage may be disabled. */}
             const slots=document.createElement('div');slots.className='hotel-terminal-slots';panel.append(slots);
-            for(const number of CHECKPOINTS){
+            for(const number of checkpointsFor(difficulty)){
               const button=document.createElement('button');button.type='button';button.className='btn';
               const code=document.createElement('strong');code.textContent=doorNumber(number);
               const status=document.createElement('small');status.textContent=t(saves[number]===undefined?'hotel.saveLocked':'hotel.resume');button.append(code,status);
@@ -884,7 +884,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (authority() && run) {
           const party = run.state.party.map(([id]) => id);
           const current = run.state;
-          run = createRun(current.seed, party[0], checkpoint(current.room), current.attempt + 1,difficultyOf(current));
+          run = createRun(current.seed, party[0], checkpoint(current.room,difficultyOf(current)), current.attempt + 1,difficultyOf(current));
           for (const id of party.slice(1)) run.join(id);
           publish();
         }
@@ -1455,7 +1455,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         else if (!localHidden && !hideMotion) localRoom = roomAt(actor.position)??localRoom??rooms[snapshot.room-1];
         const room = localRoom;
         const number = room.number;
-        if (!spectating()&&!terminal(s.phase)&&CHECKPOINTS.includes(number) && savedMark !== `${s.seed}:${number}:${difficultyOf(s)}`) {
+        if (!spectating()&&!terminal(s.phase)&&checkpointsFor(difficultyOf(s)).includes(number) && savedMark !== `${s.seed}:${number}:${difficultyOf(s)}`) {
           savedMark = `${s.seed}:${number}:${difficultyOf(s)}`;
           try {
             if (saveCheckpoint(window.localStorage, number, s.seed,difficultyOf(s))) context.showToast(t('hotel.saved'));
@@ -1637,7 +1637,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           s.phase === 'opening' ? 'opening' : localHidden || bedCovered ? 'hidden' :
           number===ROOM_COUNT&&s.phase==='safe'&&!finaleReady(s)?'finaleObjective':
           number===s.room&&!objectiveReady(s,room.plan,number)?'leverObjective':
-          CHECKPOINTS.includes(number) && number === s.room ? 'checkpoint' :
+          checkpointsFor(difficultyOf(s)).includes(number) && number === s.room ? 'checkpoint' :
           number === s.room && Boolean(room.plan.keyPlace) && !s.key ? 'findKey' : number < s.room ? 'backtrack' : 'next';
         const searchId = `${s.seed}:${s.attempt}:${s.room}`;
         if (searchId !== searchRoom) { searchRoom = searchId; searchClock = 0; }
