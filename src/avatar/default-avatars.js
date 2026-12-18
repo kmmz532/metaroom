@@ -7,6 +7,7 @@ import { setupNaturalPoseAndBones } from '@metaroom/avatar/avatar-bones.js';
 import {
   AVATAR_HEIGHT,
   collectAvatarParts,
+  buildTexturePool,
   normalizeAvatarSize,
   prepareAvatarMeshes
 } from '@metaroom/avatar/avatar-convert.js';
@@ -14,6 +15,10 @@ import { stabilizeVrmSprings } from '@metaroom/avatar/avatar-springs.js';
 import { borrowLocalAvatar } from '@metaroom/avatar/avatar-share.js';
 import { annotateSharedGaze } from './shared-gaze.js';
 import { createCustomizer, readCustomization } from './avatar-customize.js';
+import { prepareAvatarFiles } from './avatar-file-preparation.js';
+import { parseAvatarModel } from './avatar-model-parser.js';
+import { applyBlendShapeDefaults, pruneMorphTargets } from '@metaroom/avatar/avatar-mesh.js';
+import { waitForTextures } from '@metaroom/avatar/avatar-textures.js';
 
 // モデルを、指定した身長に合わせて wrapper に入れる
 export function fitAvatar(wrapper, model, height) {
@@ -39,11 +44,27 @@ const pause = () => new Promise((resolve) => setTimeout(resolve));
 export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
   const templates = new Map();
 
-  async function createTemplate({ url, height = AVATAR_HEIGHT }) {
-    const { vrm, definition } = await load(url);
+  async function createTemplate({ url, entries, height = AVATAR_HEIGHT }) {
+    const options = prepare();
+    let model, vrm, definition, common = {};
+    if (entries) {
+      const prepared = await prepareAvatarFiles(entries, options);
+      if (!prepared) throw new Error('No supported avatar model');
+      ({ model, vrm, definition } = await parseAvatarModel({
+        ...prepared, textures: options.textures, loadingUI: { set() {} }, nextFrame: pause
+      }));
+      common = prepared.common;
+      await Promise.race([common.texturesSettled ? common.texturesSettled() : waitForTextures(model), new Promise(resolve => setTimeout(resolve, 1500))]);
+      if (!vrm) {
+        if (prepared.blendShapeDefaults) applyBlendShapeDefaults(model, prepared.blendShapeDefaults);
+        pruneMorphTargets(model);
+      }
+    } else {
+      ({ vrm, definition } = await load(url));
+      VRMUtils.rotateVRM0(vrm);
+      model = vrm.scene;
+    }
     await pause();
-    VRMUtils.rotateVRM0(vrm);
-    const model = vrm.scene;
     const root = new THREE.Group();
     root.add(model);
     const overlays = prepareAvatarMeshes(model, {
@@ -51,14 +72,17 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
       texturePool: [],
       clothTargets: [],
       unityMatTexGuidMap: new Map(),
-      ...prepare(),
+      ...options,
+      ...common,
+      unityMatTexGuidMap: common.unityMaterials ?? new Map(),
+      texturePool: buildTexturePool(common.imageEntries ?? []),
       vrmInstance: vrm
     });
     for (const { source, overlay } of overlays) source.parent.add(overlay);
     if (definition) createCustomizer(definition, model); // 標準の見た目にする
     const rig = setupNaturalPoseAndBones(model, vrm);
     fitAvatar(root, model, height);
-    stabilizeVrmSprings(vrm);
+    if (vrm) stabilizeVrmSprings(vrm);
     return { root, vrm, rig, definition, parts: definition ? [] : collectAvatarParts(model) };
   }
 
