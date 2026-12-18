@@ -6,8 +6,8 @@
 //   { group, show(draw), dispose() }
 //     group: 見本のグループ（シーンに入れておく） / show(draw): エリアにいるときのライトや霧にして draw を呼び、元に戻す
 //     dispose(): 準備が終わったとき、または先にそのエリアへ入ったときに呼ぶ
-import { compileSample, drawInBackground, shaderJobs, shaderSamples } from '../shader-readiness.js';
-import { buildArea } from './area-build.js';
+import { compileSample, drawInBackground, settleSteps, shaderJobs, shaderSamples } from '../shader-readiness.js';
+import { buildArea, loadArea } from './area-build.js';
 import { compileShadows, resetLights } from '../shader-warmup.js';
 
 const START_SECONDS = 3; // 起動の処理と重ならないよう、始めるまでに空ける時間
@@ -16,7 +16,7 @@ const COMPILE_PROGRAMS = 2; // 1フレームで作り始めるシェーダーの
 const STEP_MS = 4; // 1フレームで続けて処理する時間の目安
 
 // options
-//   areas: 登録先 area / currentId(): 今いるエリア / busy(): エリアを移る途中か
+//   areas: 登録先 area / currentId(): 今いるエリア / busy(): エリアを移る途中など、準備を休むときか
 //   wrap(draw): 実際の描画と同じフックで包んだ関数を返す（影などのライトの設定もシェーダーの一部のため）
 export function createAreaWarmup({ renderer, scene, camera, areas, currentId, busy = () => false, wrap = (draw) => draw }) {
   const done = new Set();
@@ -61,7 +61,7 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
 
   function* warm(id, area) {
     while (!buildArea(area, STEP_MS)) yield;
-    if (area.prepare) yield* settled(id, () => area.prepare());
+    while (!loadArea(area)) yield;
     if (area.group) return yield* warmGroup(id, area.group);
     // 見本を作っている間に打ち切られても片付ける
     let stopped = false;
@@ -102,27 +102,14 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
     }
 
     const programs = renderer.info.programs.filter((program) => !known.has(program));
+    const objects = [];
+    group.traverse((object) => objects.push(object));
     let started = performance.now();
-    for (const program of programs) {
-      if (!renderer.info.programs.includes(program)) continue;
-      program.getUniforms();
-      program.getAttributes();
-      if (performance.now() - started < STEP_MS) continue;
+    for (const step of settleSteps(renderer, programs, objects)) {
+      if (step === 'wait' && performance.now() > until) return;
+      if (step !== 'wait' && performance.now() - started < STEP_MS) continue;
       yield;
       started = performance.now();
-    }
-
-    const textures = new Set();
-    group.traverse((object) => {
-      for (const material of [].concat(object.material ?? [])) {
-        for (const value of Object.values(material)) {
-          if (value?.isTexture && value.image && !value.isRenderTargetTexture && !value.isVideoTexture) textures.add(value);
-        }
-      }
-    });
-    for (const texture of textures) {
-      renderer.initTexture(texture);
-      yield;
     }
   }
 
@@ -130,6 +117,8 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
   function update(dt) {
     const current = currentId();
     done.add(current);
+    // 画面に出す物の準備と重ねない
+    if (busy()) return;
     if (running) {
       try {
         // 先に入ったエリアの準備は要らない
@@ -142,7 +131,7 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
       return;
     }
     clock += dt;
-    if (clock < START_SECONDS || busy()) return;
+    if (clock < START_SECONDS) return;
     const next = areas.entries().find(([id, area]) => (area.group || area.preview) && !done.has(id));
     if (!next) return;
     done.add(next[0]);

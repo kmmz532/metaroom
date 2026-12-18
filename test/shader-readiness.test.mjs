@@ -19,10 +19,10 @@ function setup() {
     compile(object) {
       if (!object.material) return;
       state.compiled++;
-      this.info.programs.push({ isReady: () => state.ready });
+      this.info.programs.push({ isReady: () => state.ready, getUniforms() {}, getAttributes() {} });
     }
   };
-  const readiness = createShaderReadiness({ renderer, scene, key: () => state.area, now: () => state.time });
+  const readiness = createShaderReadiness({ renderer, scene, key: () => state.area, loading: () => state.loading, now: () => state.time });
   let drawn = 0;
   const frame = ({ arm = true } = {}) => {
     const before = drawn;
@@ -62,6 +62,27 @@ test('draws anyway after the time limit', () => {
   const { state, frame } = setup();
   assert.equal(frame(), false);
   state.time = 60000;
+  assert.equal(frame(), true);
+});
+
+test('waits for materials to load before choosing shaders, up to a limit', () => {
+  const { state, frame } = setup();
+  state.loading = true;
+  state.ready = true;
+  assert.equal(frame(), false);
+  assert.equal(state.compiled, 0);
+  state.time = 2500;
+  assert.equal(frame(), true);
+  assert.equal(state.compiled, 1);
+});
+
+test('waits for shaders that something else started', () => {
+  const { renderer, state, frame } = setup();
+  let other = false;
+  renderer.info.programs.push({ isReady: () => other, getUniforms() {}, getAttributes() {} });
+  state.ready = true;
+  assert.equal(frame(), false);
+  other = true;
   assert.equal(frame(), true);
 });
 

@@ -133,7 +133,7 @@ export function createPlayer(
     camera,
     areas: host.registries.of('area'),
     currentId: areas.currentId,
-    busy: () => Boolean(portal()?.current()),
+    busy: () => Boolean(portal()?.current()) || app.isPreparing(),
     wrap: (draw) => hooks.applyFilters('render:frame', draw, camera)
   });
   const bounds = boundsOption ?? (() => areas.bounds());

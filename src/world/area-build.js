@@ -25,3 +25,20 @@ export function buildArea(area, budget = Infinity, now = () => performance.now()
   } while (now() < end);
   return false;
 }
+
+// エリアの素材の読み込み（area.prepare()）を1度だけ始める。終わっていれば true
+const loads = new WeakMap();
+export function loadArea(area) {
+  if (!area?.prepare) return true;
+  if (!loads.has(area)) {
+    const load = { done: false };
+    loads.set(area, load);
+    Promise.resolve()
+      .then(() => area.prepare())
+      .catch((error) => console.warn('Area preparation failed', error))
+      .then(() => {
+        load.done = true;
+      });
+  }
+  return loads.get(area).done;
+}

@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { compileShadows, resetLights } from './shader-warmup.js';
 
 const WAIT_SECONDS = 6; // 待つ時間の上限。過ぎたら、揃っていなくても描く
-const STEP_MS = 12; // 1フレームで続けてシェーダーを作り始める時間の目安
+const LOAD_SECONDS = 2; // 素材の読み込みを待つ時間の上限。過ぎたら先に描き、届いてから調べ直す
+const STEP_MS = 12; // 待つ間、1フレームで続けて準備する時間の目安
 
 // 画面に出さない描画（シェーダーの準備など）を行う。この間は待たせない
 let background = 0;
@@ -64,40 +65,66 @@ export function shaderJobs(samples) {
   return passes.flatMap((toTexture) => samples.map((object) => ({ object, toTexture })));
 }
 
-// key(): 表示している内容の印。変わったら調べ直す
-export function createShaderReadiness({ renderer, scene, key = () => '', now = () => performance.now() }) {
+const texturesOf = (objects) => {
+  const textures = new Set();
+  for (const { material } of objects) {
+    for (const value of [].concat(material ?? []).flatMap((item) => Object.values(item))) {
+      if (value?.isTexture && value.image && !value.isRenderTargetTexture && !value.isVideoTexture) textures.add(value);
+    }
+  }
+  return textures;
+};
+
+// 作り始めたシェーダーの完成を待ち、描く前の仕上げとテクスチャの GPU 転送を少しずつ進める。
+// 次のフレームまで待つ必要があるときだけ 'wait' を yield する
+export function* settleSteps(renderer, programs, objects) {
+  while (programs.some((program) => !program.isReady())) yield 'wait';
+  for (const program of programs) {
+    if (!renderer.info.programs.includes(program)) continue;
+    program.getUniforms();
+    program.getAttributes();
+    yield;
+  }
+  for (const texture of texturesOf(objects)) {
+    renderer.initTexture(texture);
+    yield;
+  }
+}
+
+// key(): 表示している内容の印。変わったら調べ直す / loading(): 表示している物の素材を読み込んでいる途中か
+export function createShaderReadiness({ renderer, scene, key = () => '', loading = () => false, now = () => performance.now() }) {
   let checked = null;
-  let known = new Set();
-  let jobs = [];
-  let pending = [];
+  let steps = null;
   let shadows = null;
+  let changedAt = 0;
   let deadline = 0;
   let armed = false;
 
-  function begin(camera) {
-    known = new Set(renderer.info.programs);
-    jobs = shaderJobs(shaderSamples(scene));
+  function* prepare() {
+    while (loading() && now() - changedAt < LOAD_SECONDS * 1000) yield 'wait';
+    deadline = now() + WAIT_SECONDS * 1000;
+    const samples = shaderSamples(scene);
+    // カメラはフレームごとに受け取る
+    let camera = yield;
     shadows?.dispose();
     shadows = renderer.shadowMap.enabled ? compileShadows(renderer, scene, camera) : null;
-    deadline = now() + WAIT_SECONDS * 1000;
+    for (const { object, toTexture } of shaderJobs(samples)) {
+      compileSample(renderer, scene, camera, object, { toTexture });
+      camera = yield;
+    }
+    // 先行準備やアバターの読み込みが作りかけた物も、描くときに使うことがあるため待つ
+    yield* settleSteps(renderer, [...renderer.info.programs], samples);
   }
-  // 揃ったら true。作り始める処理も長いため、フレームに分ける
+  // 揃ったら true。長い処理のため、フレームに分ける
   function ready(camera) {
-    if (jobs.length) {
-      const start = now();
-      do {
-        const { object, toTexture } = jobs.shift();
-        compileSample(renderer, scene, camera, object, { toTexture });
-      } while (jobs.length && now() - start < STEP_MS);
-      resetLights(renderer, scene, camera);
-      if (!jobs.length) pending = renderer.info.programs.filter((program) => !known.has(program));
-    }
-    pending = pending.filter((program) => !program.isReady());
-    if (now() >= deadline) {
-      jobs = [];
-      pending = [];
-    }
-    return !jobs.length && !pending.length;
+    if (!steps) return true;
+    const start = now();
+    let step;
+    do step = steps.next(camera);
+    while (!step.done && step.value !== 'wait' && now() - start < STEP_MS);
+    resetLights(renderer, scene, camera);
+    if (step.done || now() >= deadline) steps = null;
+    return !steps;
   }
   return {
     // 次の1回の描画を、画面への描画として扱う。描画の直前に呼ぶ
@@ -105,7 +132,7 @@ export function createShaderReadiness({ renderer, scene, key = () => '', now = (
     arm() {
       armed = true;
     },
-    waiting: () => jobs.length > 0 || pending.length > 0,
+    waiting: () => steps !== null,
     // フック render:frame に渡す。描く関数を包む
     wrap(draw, camera) {
       if (!armed || background) return draw;
@@ -116,7 +143,9 @@ export function createShaderReadiness({ renderer, scene, key = () => '', now = (
         const current = key();
         if (current !== checked) {
           checked = current;
-          begin(camera);
+          changedAt = now();
+          deadline = Number.POSITIVE_INFINITY;
+          steps = prepare();
         }
         if (!ready(camera)) return undefined;
         const result = draw();

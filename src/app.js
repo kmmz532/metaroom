@@ -34,6 +34,7 @@ import './reduced-motion.js';
 import { createHitchLog } from './hitch-log.js';
 import { createShaderReadiness } from './shader-readiness.js';
 import { DEBUG_ENABLED } from './debug.js';
+import { loadArea } from './world/area-build.js';
 import { createRenderQuality, RENDER_QUALITY_LEVELS } from './render-quality.js';
 import { createDialog } from './ui/dialog.js';
 import { createFrame } from './ui/frame.js';
@@ -292,19 +293,22 @@ export function createMetaroom({
     });
 
   // ---- 引っかかりの防止と記録 ----
+  const shownAreas = () =>
+    host.registries.has('area')
+      ? host.registries
+          .of('area')
+          .entries()
+          .filter(([, area]) => area.group?.visible)
+      : [];
   const readiness = createShaderReadiness({
     renderer,
     scene,
-    // 表示しているエリアの組み合わせ
+    // 表示しているエリアの組み合わせと、その素材が届いたか
     key: () =>
-      host.registries.has('area')
-        ? host.registries
-            .of('area')
-            .entries()
-            .filter(([, area]) => area.group?.visible)
-            .map(([id]) => id)
-            .join()
-        : ''
+      shownAreas()
+        .map(([id, area]) => id + Number(loadArea(area)))
+        .join(),
+    loading: () => shownAreas().some(([, area]) => !loadArea(area))
   });
   // 影などの効果の内側、鏡の描画の外側で待つ
   hooks.filter('render:frame', readiness.wrap, { priority: -50 });
@@ -396,6 +400,8 @@ export function createMetaroom({
     menu,
     timer,
     hitches: hitchLog.entries,
+    // シェーダーなどが揃うのを待って、前の画面のままにしているか
+    isPreparing: readiness.waiting,
     start,
     stop(){simulation.stop();renderer.setAnimationLoop(null);},
     // プラグインの context に機能を追加する（createPlayer が player を渡すなど）。この後に使うプラグインから見える
