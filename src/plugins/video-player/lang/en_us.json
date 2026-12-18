@@ -29,5 +29,7 @@
   "video-player.newTab": "New tab",
   "video-player.zoomOut": "Zoom out",
   "video-player.zoomIn": "Zoom in",
-  "video-player.navigate": "Go"
+  "video-player.navigate": "Go",
+  "video-player.collapseChrome": "Collapse toolbar",
+  "video-player.expandChrome": "Show toolbar"
 }
