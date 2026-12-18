@@ -10,8 +10,8 @@ function progress_callback() {
   postMessage({ type: 'progress' });
 }
 async function load() {
-  const adapter = await navigator.gpu.requestAdapter();
-  if (!adapter) throw new Error('WebGPU adapter is unavailable');
+  const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+  if (!adapter) return null;
   // 16ビット浮動小数点に対応しない GPU では、少し大きい q4 を使う
   const dtype = adapter.features.has('shader-f16') ? 'q4f16' : 'q4';
   const generate = await pipeline('text-generation', MODEL, { revision: REVISION, device: 'webgpu', dtype, progress_callback });
@@ -21,7 +21,7 @@ async function load() {
 }
 const loading = load();
 loading.then(
-  () => postMessage({ type: 'ready' }),
+  (generate) => postMessage({ type: generate ? 'ready' : 'unsupported' }),
   (error) => postMessage({ type: 'error', message: String(error?.message || error) })
 );
 
