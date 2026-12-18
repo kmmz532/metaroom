@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 
 const element = () => ({
-  style: {}, children: [], listeners: {},
+  style: {}, children: [], listeners: {}, offsetHeight: 44,
   setAttribute() {}, focus() {}, remove() {},
   append(...items) { this.children.push(...items); },
   replaceChildren(...items) { this.children = items; },

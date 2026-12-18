@@ -74,7 +74,7 @@ test('a stalled model load is retried once and then reported as failed', async (
   const { error } = console;
   console.error = () => {};
   brain.start();
-  await new Promise((resolve) => setTimeout(resolve, 120));
+  for (let i = 0; i < 250 && !states.includes('failed'); i++) await new Promise((resolve) => setTimeout(resolve, 20));
   console.error = error;
   assert.equal(workers.length, 2);
   assert.ok(workers.every(({ ended }) => ended));
