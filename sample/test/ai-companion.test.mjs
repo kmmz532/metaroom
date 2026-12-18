@@ -69,7 +69,7 @@ test('deleting the model removes only its own files from the shared cache', asyn
 test('a stalled model load is retried once and then reported as failed', async () => {
   const workers = [];
   const states = [];
-  const spawn = () => workers[workers.push({ terminate() { this.ended = true; } }) - 1];
+  const spawn = () => workers[workers.push({ terminate() { this.ended = true; }, postMessage() {} }) - 1];
   const brain = createBrain({ spawn, gpu: () => ({}), stalledMs: 20, onStatus: (state) => states.push(state) });
   const { error } = console;
   console.error = () => {};
