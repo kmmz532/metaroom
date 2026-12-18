@@ -1,4 +1,5 @@
 // The sample's surprised expression can use individual morphs or a native preset.
+import { reducedMotion } from 'metaroom/reduced-motion.js';
 import {
   adjustableExpressions, availableExpressions, CUSTOM_EXPRESSION,
   getActiveExpression, getCustomExpression, setCustomExpression, setExpression
@@ -22,7 +23,7 @@ export default function surprised({ player }) {
   return {
     id:'surprised',
     setup(context) {
-      const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+      
       let previous=null,current={},time=0;
       const parts=()=>new Set(adjustableExpressions().map(({id})=>id));
       const native=()=>availableExpressions().some(({id})=>id==='surprised');

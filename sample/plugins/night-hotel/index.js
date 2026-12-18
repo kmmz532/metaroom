@@ -1,3 +1,4 @@
+import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from '../../rooms/night-hotel/world-map.js';
 import * as THREE from 'three';
 import { createRun, MAX_PLAYERS, othersClosetMoves, isEliminated, livingMembers, difficultyOf, searchHintDelay, DIFFICULTIES, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS } from './game.js';
@@ -162,7 +163,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const carryingLight = () => canHoldLight() && lightDraw > 0.25 && heldCode==='F';
       const carryingItem = () => canHoldLight() && lightDraw>0.25 && Boolean(heldCode);
       const beamOn = () => carryingLight() && flashlightOn && lightDraw >= 0.94;
-      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+      
       const viewHeight=()=>player.avatar.height*(1-.70*player.movement.state.proneBlend)*(1-.36*sittingOnFloor());
       const orbitHead=new THREE.Vector3();
       let savedPeekLook=null;

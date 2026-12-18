@@ -9,6 +9,7 @@
 //   [sit, crouch, deep, prone, walk, run, sprint, phase]（相手は受け取った値、自分は crouch などを context から読む）
 // 自分と相手で違うのは入力（context・表情・視線の値）とモデルの更新方法だけとし、手順は update にまとめる。
 // floorLift は、伏せた体が床に沈まないよう持ち上げた量（m）
+import { reducedMotion } from '../reduced-motion.js';
 import {
   createExpressionController,
   extrapolateBlinkClock,
@@ -143,7 +144,7 @@ export class AvatarController {
   // 相手のアバター。共有用のモデルから作り直した視線・表情・揺れものを更新する
   updateSharedModel(dt, action, actionAge) {
     this.humanoid?.update();
-    const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced=reducedMotion.matches;
     const strength=gazeStrength(action.hotelGaze??action.hotelFear??0,reduced);
     this.gazeTime=strength>0?(gazeSampleTime(action.hotelGazeTime,actionAge)??this.gazeTime+Math.max(0,Math.min(dt,.1))):0;
     if(this.sharedGaze){

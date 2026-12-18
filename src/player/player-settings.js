@@ -1,5 +1,6 @@
 // 設定画面の「表示」と「アバター」の節
 import { TOP_BAR_MODES } from '../ui/frame.js';
+import { MOTION_MODES, reducedMotion } from '../reduced-motion.js';
 import { getAutoBlinkEnabled, toggleAutoBlink } from '@metaroom/avatar/avatar-expression-state.js';
 
 export function registerPlayerSettings({
@@ -66,6 +67,14 @@ export function registerPlayerSettings({
         ),
         value: () => frame.topBarMode(),
         set: (mode) => frame.setTopBarMode(mode)
+      },
+      {
+        type: 'select',
+        label: t('metaroom.player.settings.motion'),
+        note: t('metaroom.player.settings.motionNote'),
+        options: Object.fromEntries(MOTION_MODES.map((mode) => [mode, t(`metaroom.player.settings.motion.${mode}`)])),
+        value: () => reducedMotion.mode,
+        set: (mode) => reducedMotion.setMode(mode)
       }
     ]
   });

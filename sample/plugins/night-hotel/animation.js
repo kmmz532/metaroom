@@ -1,3 +1,4 @@
+import { reducedMotion } from 'metaroom/reduced-motion.js';
 import * as THREE from 'three';
 import { unlockGrip, lockFrame } from '../../rooms/night-hotel/items.js';
 import { unlockInsertion } from './interaction-motion.js';
@@ -84,7 +85,7 @@ export function createHotelAnimation(context) {
     if(!scared||activeFear!==CUSTOM_EXPRESSION||getActiveExpression()!==CUSTOM_EXPRESSION||!faceParts)return;
     fearTime+=dt;faceClock+=dt;if(faceClock<.04)return;faceClock=0;
     // Brief startle, then sustained fear rather than an unchanging open mouth.
-    const weights=fearWeights(faceParts,strength,fearTime,{waiting:fearPhase==='waiting',reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
+    const weights=fearWeights(faceParts,strength,fearTime,{waiting:fearPhase==='waiting',reduced:reducedMotion.matches});
     setCustomExpression(weights);
   }
   return { play, fear, updateFear };
