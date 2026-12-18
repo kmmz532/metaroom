@@ -256,7 +256,7 @@ function plaque(parent, text, x, y, z, width = 0.52, mirror = 1) {
 }
 
 // The door faces +Z; its pivot is at the left edge.
-export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirror = 1, service = false } = {}) {
+export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirror = 1, service = false, locked = true } = {}) {
   const frame = new THREE.Group();
   frame.userData.hotelGeometryScope=true;
   frame.position.set(x, 0, z);
@@ -292,18 +292,20 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirro
       box(pivot, palette.trim, 0.59, y, face*.075, 0.9, y === 1.35 ? 0.58 : 0.46, 0.035);
       box(pivot, palette.wood, 0.59, y, face*.1, 0.79, y === 1.35 ? 0.47 : 0.35, 0.025);
     }
-    box(pivot, palette.gold, 1.03, 1.05, face*.10, 0.085, 0.23, 0.04);
+    box(pivot, palette.gold, 1.03, 1.05, face*.10, 0.085, locked ? 0.23 : 0.10, 0.04);
     const handle = new THREE.Group();handle.position.set(1.03,1.05,face*.15);pivot.add(handle);
     const escutcheon=new THREE.Mesh(new THREE.CylinderGeometry(.053,.053,.035,16),palette.gold);escutcheon.rotation.x=Math.PI/2;handle.add(escutcheon);
     const stem=new THREE.Mesh(new THREE.CylinderGeometry(.027,.027,.095,12),palette.gold);stem.rotation.x=Math.PI/2;stem.position.z=face*.05;handle.add(stem);
     const lever=new THREE.Mesh(new THREE.CapsuleGeometry(.025,.12,4,12),palette.gold);lever.rotation.z=Math.PI/2;lever.position.set(-.065,0,face*.095);handle.add(lever);
     if (label) plaque(pivot, label, 0.59, 1.86, face*.13, 0.52, mirror);
+    if (locked) {
     const lock=new THREE.Group();lock.position.set(1.03,.91,face*.125);lock.userData.lockFace=face;pivot.add(lock);
     box(lock,palette.gold,0,0,0,.065,.085,.022);
     const hole=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.006,12),palette.dark??palette.trim);
     hole.rotation.x=Math.PI/2;hole.position.z=face*.014;lock.add(hole);
     box(lock,palette.dark??palette.trim,0,-.016,face*.014,.014,.025,.007);
     locks.push(lock);
+    }
     handles.push(handle);
   }
   return { frame, pivot, leaf, handle:handles[0], handles, locks };
@@ -438,10 +440,10 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
     cutaways.at(-1).bounds.min.y=DOOR_OPENING.height;
   }
   // Adjacent rooms share one threshold and the previous room owns the door.
-  const rear = createDoor(group, palette, { x:localEntry,z: DEPTH / 2 - 0.03, label: number === 1 ? 'EXIT' : doorNumber(number - 1), mirror: plan.mirror });
+  const rear = createDoor(group, palette, { x:localEntry,z: DEPTH / 2 - 0.03, label: number === 1 ? 'EXIT' : doorNumber(number - 1), mirror: plan.mirror, locked: false });
   rear.frame.rotation.y = Math.PI;
   rear.frame.visible = number === 1;
-  const door = createDoor(group, palette, { x:turn||bend?turnX:localExit,z:turn||bend?turnZ:-DEPTH/2+.03, label: doorNumber(number), mirror: plan.mirror, service: ['storage','chase','finale'].includes(plan.layout) });
+  const door = createDoor(group, palette, { x:turn||bend?turnX:localExit,z:turn||bend?turnZ:-DEPTH/2+.03, label: doorNumber(number), mirror: plan.mirror, service: ['storage','chase','finale'].includes(plan.layout), locked: Boolean(plan.keyPlace) });
   let turnCollider=null;
   if(turn){
     // The numbered lateral door leads into a return corridor. The forward
@@ -720,7 +722,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
       const lintel=new THREE.Group();group.add(lintel);
       buildDoorLintel(lintel,palette,wall,{x:wx,z:cz,length:opening,openingHeight:DOOR_OPENING.height,thickness:.14,axis:'z',faces:[-1,1]});
       cutPart(lintel,wx,cz,.14,opening,HEIGHT,false);cutaways.at(-1).bounds.min.y=DOOR_OPENING.height;
-      const inner = createDoor(group, palette, { x: wx, z: cz, label: String.fromCharCode(65+index) });
+      const inner = createDoor(group, palette, { x: wx, z: cz, label: String.fromCharCode(65+index), locked: index === plan.sideLocked });
       inner.frame.rotation.y = side * Math.PI / 2;
       cutDoor(inner,wx,cz,.42,1.64);
       sideDoors.push({ ...inner, index, side, target: { x: x + wx, z: z + cz }, collider: solid(wx, cz, 0.18, 1.20) });
