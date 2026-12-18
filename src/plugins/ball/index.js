@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 const worlds = new WeakMap();
 
-export default function ball({ group, area, spawn, bounds, colliders = () => [], radius = 0.23, id = 'ball', label = 'Ball', bounceSound = 'audio/ball-bounce', storage = spawn, restitution = 0.65, friction = 2, color = '#f5b65d' }) {
+export default function ball({ group, area, spawn, bounds, colliders = () => [], radius = 0.23, id = 'ball', label = 'ボール', bounceSound = 'audio/ball-bounce', storage = spawn, restitution = 0.65, friction = 2, color = '#f5b65d' }) {
   return {
     id,
     requires: ['portal'],
@@ -109,7 +109,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           return {
             target: mesh.position,
             name: label,
-            verb: held ? 'Throw' : 'Pick up',
+            verb: held ? '投げる' : '拾う',
             reach: 1.6,
             async run() {
               if (!(await acquire())) return;
@@ -128,19 +128,19 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         }
       });
       context.register('interactable', id + '.controls', { action: () => [
-        { label: 'Kick ' + label, visible: () => active() && !held && actor.position.distanceTo(mesh.position) < 1.8, run: async () => {
+        { label: '蹴る：' + label, visible: () => active() && !held && actor.position.distanceTo(mesh.position) < 1.8, run: async () => {
           if (!(await acquire())) return;
           if (!active() || actor.position.distanceTo(mesh.position) >= 1.8) { await release(); return; }
           stored = false;
           velocity.copy(forward().multiplyScalar(8));
           velocity.y = 1.8;
         }},
-        { label: 'Pass ' + label, visible: () => active() && held, run: () => {
+        { label: 'パス：' + label, visible: () => active() && held, run: () => {
           held = false;
           velocity.copy(forward().multiplyScalar(4));
           velocity.y = 1.5;
         }},
-        { label: 'Return ' + label, visible: active, run: async () => { if (await acquire()) { reset(); await release(); } } }
+        { label: '返す：' + label, visible: active, run: async () => { if (await acquire()) { reset(); await release(); } } }
       ].filter(item => item.visible()).map(item => ({
         target: mesh.position, reach: 1.8, name: label, verb: item.label, run: item.run
       })) });
