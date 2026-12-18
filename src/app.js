@@ -333,7 +333,12 @@ export function createMetaroom({
         hitches: hitchLog.entries
       });
   if (monitor) {
-    services.measure = (name, run) => debugActive ? monitor.measure(name, run) : run();
+    services.measure = (name, run) => {
+      const measured = monitor.measure(name, run);
+      return function (...args) {
+        return (debugActive ? measured : run).apply(this, args);
+      };
+    };
     hooks.filter('render:frame', (draw) => () => debugActive ? monitor.render(draw) : draw(), { priority: 1000 });
   }
 
