@@ -141,6 +141,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   wave.frustumCulled = false;
   group.add(wave);
   let harmonic = 1, waveTime = 0;
+  let wavePaused = false;
   // Fixed nodes remain visible even when the entire string crosses equilibrium.
   const nodeGeometry = new THREE.SphereGeometry(0.035, 12, 8);
   const nodeMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -180,8 +181,16 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       }
     } : null
   });
+  // A separate observation control preserves harmonic selection and freezes the current phase.
+  host.registries.register('interactable', 'ai-test-wave-observation', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target: { x: x + waveX - 1.1, z: z + 3.35 }, reach: 0.65,
+      name: 'Wave observation', verb: wavePaused ? 'Resume wave' : 'Freeze wave',
+      run: () => { wavePaused = !wavePaused; }
+    } : null
+  });
   hooks.on('frame', dt => {
-    if (!group.visible) return;
+    if (!group.visible || wavePaused) return;
     waveTime = (waveTime + dt) % Math.PI;
     updateWave();
   });
