@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, difficultyOf, validSnapshot, warningTime, searchHintDelay, hasRoomBit } from '../sample/plugins/night-hotel/game.js';
+import { createRun, difficultyOf, validSnapshot, warningTime, searchHintDelay, hasRoomBit, checkpoint, checkpointsFor } from '../sample/plugins/night-hotel/game.js';
 import { roomPositions } from '../sample/rooms/night-hotel/room-plan.js';
 import {loadCheckpoints, saveCheckpoint} from '../sample/plugins/night-hotel/save.js';
 import {createResult, bestResult} from '../sample/plugins/night-hotel/results.js';
@@ -46,9 +46,11 @@ test('wrong doors have difficulty-specific consequences only at real decoy slots
 test('checkpoints and best records are separated by difficulty',()=>{
  const data=new Map(),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
  assert.ok(saveCheckpoint(storage,11,123));
- assert.ok(saveCheckpoint(storage,11,456,'hard'));
+ assert.equal(saveCheckpoint(storage,11,456,'hard'),false);
+ assert.ok(saveCheckpoint(storage,25,456,'hard'));
+ assert.equal(saveCheckpoint(storage,25,789),false);
  assert.deepEqual(loadCheckpoints(storage),{11:123});
- assert.deepEqual(loadCheckpoints(storage,'hard'),{11:456});
+ assert.deepEqual(loadCheckpoints(storage,'hard'),{25:456});
  const s={phase:'complete',seed:42,start:1,attempt:0,stats:[1000,0,0,0,0,1]};
  const classic=createResult(s,'classic',1),hard=createResult({...s,difficulty:'hard'},'hard',2);
  assert.equal(bestResult([classic],hard),null);
@@ -66,4 +68,12 @@ test('hard mode delays search assistance without removing it',()=>{
  assert.equal(searchHintDelay({difficulty:'classic'}),60);
  assert.equal(searchHintDelay({difficulty:'hard'}),90);
  assert.equal(searchHintDelay({}),60);
+});
+
+test('hard mode resumes only at room 001 or 025',()=>{
+ assert.deepEqual(checkpointsFor('hard'),[25]);
+ for(let room=1;room<=50;room++)assert.equal(checkpoint(room,'hard'),room<25?1:25);
+ assert.equal(checkpoint(34),30);
+ assert.ok(validSnapshot(createRun(42,'host',25,1,'hard').snapshot()));
+ assert.equal(validSnapshot(createRun(42,'host',11,1,'hard').snapshot()),false);
 });
