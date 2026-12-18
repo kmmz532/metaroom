@@ -79,5 +79,6 @@
   "multiplayer.member.hide": "非表示",
   "multiplayer.member.show": "表示",
   "multiplayer.member.mute": "ミュート",
-  "multiplayer.member.unmute": "ミュート解除"
+  "multiplayer.member.unmute": "ミュート解除",
+  "multiplayer.member.settings": "設定"
 }

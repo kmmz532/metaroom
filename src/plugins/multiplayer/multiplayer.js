@@ -171,6 +171,7 @@ export function createMultiplayer({
     list.replaceChildren(
       ...[...members].map((id) => {
         const item = document.createElement('li');
+        item.dataset.member = id;
         const name = Object.assign(document.createElement('span'), { textContent: memberLabel(id) });
         const toggle = (set, on, off) => {
           const button = Object.assign(document.createElement('button'), { type: 'button', className: 'btn' });
@@ -351,6 +352,26 @@ export function createMultiplayer({
     return true;
   }
   button.onclick = openPanel;
+  // 近くの参加者の設定（非表示・ミュート）を開く。パネルを開き、その参加者の行へ移る
+  function openMember(id) {
+    if (!openPanel()) return;
+    const row = [...panel.querySelectorAll('[data-member]')].find((item) => item.dataset.member === id);
+    row?.scrollIntoView({ block: 'center' });
+    row?.querySelector('button')?.focus();
+  }
+  host.registries.register('interactable', 'multiplayer-member', {
+    action: () =>
+      [...remotes]
+        .filter(([id, r]) => members.has(id) && (r.shown !== false || hiddenMembers.has(id)))
+        .map(([id, r]) => ({
+          target: r.mesh.position,
+          reach: 1.2,
+          verb: t('multiplayer.member.settings'),
+          name: memberLabel(id),
+          opensUi: true,
+          run: () => openMember(id)
+        }))
+  });
   panel.addEventListener('close', () => ui.close());
   panel.querySelector('[data-close]').onclick = () => panel.close();
   function refreshConnectionUi() {

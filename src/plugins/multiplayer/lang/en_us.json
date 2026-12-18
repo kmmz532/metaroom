@@ -79,5 +79,6 @@
   "multiplayer.member.hide": "Hide",
   "multiplayer.member.show": "Show",
   "multiplayer.member.mute": "Mute",
-  "multiplayer.member.unmute": "Unmute"
+  "multiplayer.member.unmute": "Unmute",
+  "multiplayer.member.settings": "Settings"
 }
