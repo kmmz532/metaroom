@@ -35,7 +35,7 @@ export function createDebugLog({ enabled = DEBUG_ENABLED, renderer = null, forma
   let queued = false;
   const environment = () => `three r${THREE.REVISION} / ${innerWidth}x${innerHeight}@${devicePixelRatio}`;
   function log(kind, data) {
-    if (!enabled) return;
+    if (!log.enabled) return;
     entries.push({ kind, ...data });
     console.log('[debug]', kind, data);
     // 大量に記録しても、まとめて1回だけ書き換える
