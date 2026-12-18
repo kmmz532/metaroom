@@ -27,7 +27,7 @@ export default function monitor(options = {}) {
       let disposed = false;
       const remoteStreams = new Map();
       const remoteDisplays = new Map();
-      const multiplayer = () => context.plugin('multiplayer');
+      const multiplayer = () => context.plugin('multiplayer', { optional: true });
       function close(id) {
         pendingCaptures.delete(id);
         const peerId = remoteDisplays.get(id);
@@ -47,16 +47,19 @@ export default function monitor(options = {}) {
       }
       function open(id, url, overrides = {}) {
         if (!screens.get(id)) return false;
+        const player = context.plugin('video-player', { optional: true });
         const browser = createScreenBrowser(url, {
           t: overrides.t ?? options.t ?? context.t,
-          onShare: sharedOff.has(id) ? (url) => {
+          onShare: sharedOff.has(id) ? async (url) => {
+            const source = mediaSource(url);
+            if (source && source.kind !== 'video' && player) return player.requestPlay(id, url);
             const safe = sharedUrl(url);
             if (safe) sharedUrls.set(id, safe);
             return !!safe;
           } : null,
           onUnshare: sharedOff.has(id) ? () => sharedUrls.set(id, null) : null,
           onCapture: navigator.mediaDevices?.getDisplayMedia ? () => shareScreen(id) : null,
-          onPlay: overrides.onPlay,
+          onPlay: overrides.onPlay ?? (player ? url => player.requestPlay(id, url) : undefined),
           mediaSource: overrides.mediaSource ?? options.mediaSource ?? mediaSource
         });
         if (!browser) return false;
@@ -113,7 +116,7 @@ export default function monitor(options = {}) {
         for (const track of stream.getVideoTracks()) track.addEventListener('ended', () => {
           if (captures.get(id) === stream) {
             close(id);
-            if (!disposed && screens.get(id)) open(id, '', { onPlay: url => context.plugin('video-player')?.play(id, url) ?? false });
+            if (!disposed && screens.get(id)) open(id, '', { onPlay: url => context.plugin('video-player', { optional: true })?.requestPlay(id, url) ?? false });
           }
         }, { once: true });
         return true;
@@ -133,7 +136,7 @@ export default function monitor(options = {}) {
           if (stream) screens.showVideo(screenId, stream);
           else {
             close(screenId);
-            if (!disposed && screens.get(screenId)) open(screenId, '', { onPlay: url => context.plugin('video-player')?.play(screenId, url) ?? false });
+            if (!disposed && screens.get(screenId)) open(screenId, '', { onPlay: url => context.plugin('video-player', { optional: true })?.requestPlay(screenId, url) ?? false });
           }
         }
         if (!stream) remoteStreams.delete(id);
@@ -146,7 +149,7 @@ export default function monitor(options = {}) {
         for (const off of sharedOff.values()) off();
         sharedOff.clear();
       });
-      return { open, close, enableSharedUrl, shareScreen, showRemote, remoteScreens: () => [...remoteStreams.keys()] };
+      return { open, close, enableSharedUrl, unshareUrl: id => { if (sharedOff.has(id)) sharedUrls.set(id, null); }, shareScreen, showRemote, remoteScreens: () => [...remoteStreams.keys()] };
     }
   };
 }

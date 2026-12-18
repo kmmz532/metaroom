@@ -407,7 +407,11 @@ room.add(glass);
 
 ## video-player プラグイン
 
-`video-player` は、`screen` プラグインの画面に YouTube の動画か HTTPS の動画ファイルを映す。`open(screenId, { title })` は URL を入力するダイアログを開き、`play(screenId, url)` は再生し（使用できない URL なら `false`）、`stop(screenId)` は停止する。画面が非表示になると再生を停止する。URL の判定は `metaroom/plugins/video-player/media-source.js` の `mediaSource(url)` で行う。
+`video-player` は `screen` の画面に YouTube・ニコニコ動画・HTTPS 動画ファイルを映す。`open(screenId, { title, settings })` は操作または表示設定を開く。`play(screenId, url)` は再生要求を開始し、使用できない URL なら `false` を返す。`stop(screenId)` は停止要求を開始する。操作結果（他の参加者との競合を含む）を待つには `await requestPlay(screenId, url)` / `await requestStop(screenId)` を使う。URL 判定は `mediaSource(url)` で行う。
+
+`enableSharedVideo(screenId)` で動画を共有する。URL・基準再生位置（秒）・一時停止・基準時刻（ミリ秒）を単一の共有状態としてホストから配信し、後から参加した端末やエリアへ戻った端末も現在位置へ追従する。共有操作（再生開始・停止・一時停止・シーク）は既存の共有ロックを取得し、ホストの確定を待って解放する。共有先への URL に認証情報・動画ファイルのクエリ/フラグメントは許可しない。非表示時はローカルのプレーヤーだけ破棄する。自動再生の失敗やローカルプレーヤー操作は共有状態を書き換えない。
+
+Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して移動した場合も共有動画の再生要求へ統合する。YouTube は公式 IFrame Player API、ニコニコは非公式の埋め込み postMessage プロトコルを使用する。ブラウザーの自動再生制限・埋め込み禁止・広告・バッファリング・端末時計の差によって再生位置や開始時刻がずれる場合がある。自動再生が拒否されたYouTube・直接動画はミュートでの再生を試みる。「この端末で再生を再試行」またはローカルプレーヤー操作で復帰できる場合がある。ニコニコの仕様変更により制御できなくなる可能性がある。共有操作は上記の専用ダイアログが対象であり、プレーヤー固有の音量・コメント・画質などは端末ごとの設定である。
 
 ## avatar-customize プラグイン
 

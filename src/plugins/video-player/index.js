@@ -8,6 +8,8 @@
 import * as THREE from 'three';
 import { createScreenBrowser } from '../monitor/browser.js';
 import { mediaSource } from './media-source.js';
+import { createSharedVideo, playbackState, positionAt, sharedSource } from './shared-video.js';
+import { createFollower, nativeControls, niconicoControls, youtubeControls } from './media-controls.js';
 import { isShown } from '../../util.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
@@ -26,58 +28,34 @@ export default function videoPlayer() {
       const videos = new Map();
       const playing = new Set();
       const sources = new Map();
-      const sessions = new Map();
       const sharedVideos = new Map();
-      const sharedOff = new Map();
-      const playback = new Map();
-      const applying = new Set();
-      const authorities = new Set();
-      function publishPlayback(id, video) {
-        const url = sharedVideos.get(id);
-        if (!url || !playing.has(id) || applying.has(id) || video.readyState < 1) return;
-        authorities.add(id);
-        playback.set(id, { url, position: video.currentTime, paused: video.paused, at: Date.now() });
-      }
-      function applyPlayback(id) {
-        const state = playback.get(id), video = videos.get(id);
-        if (!state || state.url !== sharedVideos.get(id) || !playing.has(id) || !video || video.readyState < 1 || mediaSource(state.url)?.kind !== 'video') return;
-        const target = Math.min(Number.isFinite(video.duration) ? video.duration : Infinity,
-          state.position + (state.paused ? 0 : Math.max(0, Math.min(86400, (Date.now() - state.at) / 1000))));
-        applying.add(id);
-        if (Math.abs(video.currentTime - target) > 0.75) video.currentTime = target;
-        if (state.paused) video.pause();
-        else if (video.paused) video.play().catch(() => {});
-        setTimeout(() => applying.delete(id), 500);
-      }
+      const followers = new Map();
+      const multiplayer = () => context.plugin('multiplayer', { optional: true });
+      const monitor = () => context.plugin('monitor', { optional: true });
+      const sharedState = id => sharedVideos.get(id)?.read() ?? null;
       function enableSharedVideo(id) {
-        if (sharedOff.has(id)) return;
-        const offPlayback = context.shared.define('video-player.' + id + '.playback', {
-          read: () => playback.get(id) ?? null,
-          validate: value => value === null || (typeof value?.url === 'string' && value.url.length <= 2048 &&
-            safeSource(value.url) === value.url && Number.isFinite(value.position) && value.position >= 0 &&
-            value.position <= 864000 && typeof value.paused === 'boolean' && Number.isFinite(value.at)),
-          apply: value => {
-            authorities.delete(id);
-            playback.set(id, value);
-            applyPlayback(id);
-          }
-        });
-        context.onDispose(offPlayback);
-        sharedOff.set(id, context.shared.define('video-player.' + id + '.source', {
-          read: () => sharedVideos.get(id) ?? null,
-          validate: value => value === null || (typeof value === 'string' && value.length <= 2048 && safeSource(value) === value),
-          apply: value => {
-            sharedVideos.set(id, value);
-            if (value === null) { stop(id, false); sources.delete(id); }
-            else if (isShown(screens.get(id)?.mesh)) play(id, value, false);
+        if (sharedVideos.has(id)) return;
+        sharedVideos.set(id, createSharedVideo({
+          key: 'video-player.' + id + '.state',
+          define: context.shared.define,
+          multiplayer,
+          changed: value => {
+            if (!value) {
+              stopLocal(id);
+              sources.delete(id);
+            } else if (isShown(screens.get(id)?.mesh)) {
+              if (!playing.has(id) || sources.get(id) !== value.url || !followers.has(id)) mount(id, value.url, true);
+              else followers.get(id)?.sync();
+            }
           }
         }));
       }
-      function safeSource(value) {
-        const source = mediaSource(value);
-        if (!source) return null;
-        const url = new URL(source.url);
-        return source.kind !== 'video' || (!url.search && !url.hash) ? source.url : null;
+      async function edit(id, update) {
+        const shared = sharedVideos.get(id);
+        if (!shared) return false;
+        const ok = await shared.edit(update);
+        if (!ok) showToast?.(t('video-player.busy'));
+        return ok;
       }
       let operating = null;
       function exitOperation() {
@@ -89,72 +67,191 @@ export default function videoPlayer() {
           context.camera.position.copy(operating.position);
           context.camera.quaternion.copy(operating.rotation);
         }
+        const id = operating.id;
         operating = null;
+        followers.get(id)?.sync(true);
         window.focus();
       }
 
-      function stop(id, publish = true) {
-        if (publish && sharedOff.has(id)) { sharedVideos.set(id, null); playback.delete(id); authorities.delete(id); }
+      function stopLocal(id) {
+        followers.get(id)?.dispose();
+        followers.delete(id);
         if (operating?.id === id) exitOperation();
-        sessions.delete(id);
         const video = videos.get(id);
         if (video) {
+          videos.delete(id);
           video.pause();
           video.removeAttribute('src');
           video.load();
+          video.remove();
         }
         if (playing.delete(id)) screens.clear(id);
       }
 
-      function play(id, text, publish = true) {
+      async function requestStop(id) {
+        if (sharedVideos.has(id)) {
+          if (!(await edit(id, () => null))) return false;
+        }
+        stopLocal(id);
+        sources.delete(id);
+        return true;
+      }
+
+      function stop(id) { void requestStop(id); }
+
+      async function requestPlay(id, text) {
         const source = mediaSource(text);
         if (!source || !screens.get(id)) return false;
-        context.plugin('monitor')?.close(id);
-        stop(id, false);
-        if (publish && sharedOff.has(id)) { sharedVideos.set(id, safeSource(text)); playback.delete(id); authorities.add(id); }
+        if (!sharedVideos.has(id)) return mount(id, text, false);
+        const url = sharedSource(text);
+        if (!url) return false;
+        const ok = await edit(id, () => playbackState(url));
+        if (ok) monitor()?.unshareUrl?.(id);
+        return ok;
+      }
+
+      // Keep the synchronous compatibility entry point; UI code awaits requestPlay.
+      function play(id, text) {
+        if (!mediaSource(text) || !screens.get(id)) return false;
+        if (!sharedVideos.has(id)) return mount(id, text, false);
+        if (!sharedSource(text)) return false;
+        void requestPlay(id, text);
+        return true;
+      }
+
+      let playerSerial = 0;
+      function mount(id, text, shared) {
+        const source = mediaSource(text);
+        if (!source || !screens.get(id)) return false;
+        stopLocal(id);
+        monitor()?.close(id);
         playing.add(id);
-        const session = Symbol(id);
-        sessions.set(id, session);
         sources.set(id, text.trim());
+        let follower;
+        const ready = () => follower?.sync(true);
+        const failed = () => showToast?.(t('video-player.failed'));
+        const blocked = () => showToast?.(t('video-player.autoplayBlocked'));
         if (source.kind !== 'video') {
           const frame = document.createElement('iframe');
-          frame.src = source.url;
+          const url = new URL(source.url);
+          const playerId = 'metaroom-' + (++playerSerial);
+          if (shared) {
+            url.searchParams.delete('autoplay');
+            if (source.kind === 'youtube') {
+              url.searchParams.set('enablejsapi', '1');
+              url.searchParams.set('origin', location.origin);
+              url.searchParams.set('autoplay', '0');
+            } else {
+              url.searchParams.set('jsapi', '1');
+              url.searchParams.set('playerId', playerId);
+            }
+          }
           frame.title = source.kind === 'youtube' ? 'YouTube' : 'Niconico';
           frame.setAttribute('allowfullscreen', '');
           frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
           frame.referrerPolicy = 'strict-origin-when-cross-origin';
           Object.assign(frame.style, { display: 'block', width: '100%', height: '100%', border: '0', background: '#000' });
-          if (!screens.showElement(id, frame, { interactive: true })) { stop(id); return false; }
-          return true;
-        }
-        let video = videos.get(id);
-        if (!video) {
-          video = document.createElement('video');
+          if (shared && source.kind === 'niconico') {
+            follower = createFollower(niconicoControls(frame, playerId, ready, failed), () => sharedState(id));
+          }
+          frame.src = url.href;
+          if (!screens.showElement(id, frame, { interactive: true })) { follower?.dispose(); stopLocal(id); return false; }
+          if (shared && source.kind === 'youtube') {
+            follower = createFollower(youtubeControls(frame, ready, failed, window, document, blocked), () => sharedState(id));
+          }
+        } else {
+          const video = document.createElement('video');
           video.playsInline = true;
           video.crossOrigin = 'anonymous';
           videos.set(id, video);
-          video.addEventListener('loadedmetadata', () => {
-            if (authorities.has(id)) publishPlayback(id, video);
-            else applyPlayback(id);
-          });
-          for (const event of ['play', 'pause', 'seeked', 'ended']) {
-            video.addEventListener(event, () => {
-              if (authorities.has(id) || video.controls) publishPlayback(id, video);
-            });
-          }
+          if (shared) follower = createFollower(nativeControls(video, ready, blocked), () => sharedState(id));
+          video.src = source.url;
+          screens.showVideo(id, video);
+          if (!shared) video.play().catch(failed);
         }
-        video.src = source.url;
-        screens.showVideo(id, video);
-        if (publish || !playback.get(id)?.paused) video.play().catch(() => {
-          if (sessions.get(id) !== session) return;
-          showToast?.(t('video-player.failed'));
-        });
+        if (follower) followers.set(id, follower);
         return true;
       }
 
+      function sharedControls(id) {
+        const initial = sharedState(id);
+        if (!initial) return;
+        const panel = document.createElement('div');
+        panel.className = 'video-player-form display-panel';
+        const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        const position = document.createElement('input');
+        position.type = 'number';
+        position.min = '0';
+        position.step = '0.1';
+        position.setAttribute('aria-label', t('video-player.position'));
+        const buttons = document.createElement('div');
+        buttons.className = 'video-player-buttons display-current-actions';
+        function button(key, run) {
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'btn';
+          el.textContent = t(key);
+          el.onclick = run;
+          buttons.append(el);
+          return el;
+        }
+        let busy = false;
+        let positionEdited = false;
+        position.addEventListener('input', () => { positionEdited = true; });
+        const command = async update => {
+          if (busy) return;
+          busy = true;
+          refresh();
+          try { await edit(id, state => state?.url === initial.url ? update(state) : undefined); }
+          finally { busy = false; refresh(); }
+        };
+        const toggle = button('video-player.pause', () => command(state => {
+          const duration = followers.get(id)?.duration();
+          const at = positionAt(state, Date.now(), Number.isFinite(duration) && duration > 0 ? duration : Infinity);
+          const ended = Number.isFinite(duration) && duration > 0 && at >= duration;
+          return playbackState(state.url, ended ? 0 : at, ended ? false : !state.paused);
+        }));
+        const seek = button('video-player.seek', () => {
+          const target = position.valueAsNumber;
+          if (Number.isFinite(target) && target >= 0) {
+            positionEdited = false;
+            void command(state => playbackState(state.url, target, state.paused));
+          }
+        });
+        const retry = button('video-player.retryLocal', () => followers.get(id)?.retry());
+        button('video-player.localControls', () => { dialog.closeDialog(); void operate(id, { localOnly: true }); });
+        button('video-player.settings', () => { dialog.closeDialog(); open(id, { settings: true }); });
+        const row = document.createElement('label');
+        row.textContent = t('video-player.position');
+        row.append(position);
+        panel.append(status, row, buttons);
+        function refresh() {
+          const state = sharedState(id);
+          const active = state?.url === initial.url;
+          const duration = followers.get(id)?.duration();
+          const at = active ? positionAt(state, Date.now(), Number.isFinite(duration) && duration > 0 ? duration : Infinity) : 0;
+          const ended = Number.isFinite(duration) && duration > 0 && at >= duration;
+          toggle.textContent = t(state?.paused || ended ? 'video-player.resume' : 'video-player.pause');
+          const mp = multiplayer();
+          const owner = mp?.locks.owner('video-player.' + id + '.state');
+          const locked = !!owner && owner !== mp.selfId();
+          toggle.disabled = seek.disabled = !active || busy || locked;
+          retry.disabled = !active;
+          status.textContent = !active ? t('video-player.idle') : locked ? t('video-player.busy') : t('video-player.active');
+          if (!positionEdited && document.activeElement !== position) position.value = at.toFixed(1);
+          if (Number.isFinite(duration) && duration > 0) position.max = String(duration);
+        }
+        refresh();
+        if (dialog.openDialog('video-shared:' + id, t('video-player.title'), panel)) {
+          const timer = setInterval(refresh, 500);
+          dialog.onDialogClose(() => clearInterval(timer));
+        }
+      }
       // Keep the iframe in its original DOM position: moving it reloads playback.
       // Fullscreen promotes the existing wrapper to the browser top layer.
-      async function operate(id, { direct = false } = {}) {
+      async function operate(id, { direct = false, localOnly = false } = {}) {
+        if (sharedState(id) && !localOnly) { sharedControls(id); return; }
         const screen = screens.get(id);
         const wrapper = screen?.element?.wrapper;
         if (wrapper) {
@@ -183,14 +280,13 @@ export default function videoPlayer() {
         const video = videos.get(id);
         if (video && playing.has(id)) {
           video.controls = true;
-          if (video.paused && playback.get(id)?.paused === false) video.play().catch(() => {});
           try {
             // A detached video cannot enter fullscreen; keep the texture source intact.
             const panel = document.createElement('div');
             panel.className = 'video-native-controls';
             panel.append(video);
             if (dialog.openDialog(`video-controls:${id}`, t('video-player.title'), panel)) {
-              dialog.onDialogClose(() => { video.controls = false; video.remove(); });
+              dialog.onDialogClose(() => { video.controls = false; video.remove(); followers.get(id)?.sync(true); });
             } else { video.controls = false; video.remove(); }
           } catch { video.controls = false; }
         }
@@ -251,29 +347,35 @@ export default function videoPlayer() {
         return true;
       });
 
-      function browse(id, initialUrl) {
+      async function requestBrowse(id, initialUrl) {
         if (!screens.get(id)) return false;
-        const monitor = context.plugin('monitor');
-        if (monitor) {
-          stop(id);
-          return monitor.open(id, initialUrl, { t, mediaSource, onPlay: url => play(id, url) });
-        }
-        const browser = createScreenBrowser(initialUrl, { t, mediaSource, onPlay: url => play(id, url) });
-        if (!browser) return false;
-        stop(id);
-        if (!screens.showElement(id, browser.root, { interactive: true })) return false;
+        const media = mediaSource(initialUrl);
+        if (media && media.kind !== 'video') return requestPlay(id, initialUrl);
+        if (!(await requestStop(id))) return false;
+        return mountBrowser(id, initialUrl);
+      }
+      function mountBrowser(id, initialUrl) {
+        const m = monitor();
+        if (m) return m.open(id, initialUrl, { t, mediaSource, onPlay: url => requestPlay(id, url) });
+        const browser = createScreenBrowser(initialUrl, { t, mediaSource, onPlay: url => requestPlay(id, url) });
+        if (!browser || !screens.showElement(id, browser.root, { interactive: true })) return false;
         playing.add(id);
         sources.set(id, browser.initial);
+        return true;
+      }
+      function browse(id, initialUrl) {
+        if (!screens.get(id)) return false;
+        if (!sharedVideos.has(id)) { stopLocal(id); return mountBrowser(id, initialUrl); }
+        void requestBrowse(id, initialUrl);
         return true;
       }
 
       function open(id, { title, settings = false } = {}) {
         const screen = screens.get(id);
-        if (!settings && screen && !screen.video) {
-          if (screen.element || browse(id, '')) {
-            void operate(id);
-            return;
-          }
+        if (!settings && screen && (sharedState(id) || !screen.video)) {
+          if (sharedState(id) || screen.element) void operate(id);
+          else void requestBrowse(id, '').then(ok => { if (ok) void operate(id); });
+          return;
         }
         const panel = document.createElement('form');
         panel.className = 'video-player-form display-panel';
@@ -316,18 +418,18 @@ export default function videoPlayer() {
           status.dataset.active = String(active);
           buttons.hidden = !active;
         }
-        panel.onsubmit = event => {
+        panel.onsubmit = async event => {
           event.preventDefault();
-          if (!play(id, url.value)) { status.textContent = t('video-player.failed'); return; }
+          if (!(await requestPlay(id, url.value))) { status.textContent = t('video-player.failed'); return; }
           refresh();
           dialog.closeDialog();
         };
-        end.onclick = () => { context.plugin('monitor')?.close(id); stop(id); browse(id, ''); refresh(); };
+        end.onclick = async () => { if (await requestBrowse(id, '')) refresh(); };
         const reload = document.createElement('button');
         reload.type = 'button';
         reload.className = 'btn';
         reload.textContent = t('video-player.reload');
-        reload.onclick = () => { if (sources.has(id)) { play(id, sources.get(id)); refresh(); } };
+        reload.onclick = () => { const state = sharedState(id); if (state) mount(id, state.url, true); else if (sources.has(id)) mount(id, sources.get(id), false); refresh(); };
         const controls = document.createElement('button');
         controls.type = 'button';
         controls.className = 'btn';
@@ -337,34 +439,33 @@ export default function videoPlayer() {
         browser.type = 'button';
         browser.className = 'btn';
         browser.textContent = t('video-player.browser');
-        browser.onclick = () => { if (browse(id, url.value)) dialog.closeDialog(); else status.textContent = t('video-player.failed'); };
+        browser.onclick = async () => { if (await requestBrowse(id, url.value)) dialog.closeDialog(); else status.textContent = t('video-player.failed'); };
         const share = document.createElement('button');
         share.type = 'button';
         share.className = 'btn';
         share.textContent = t('video-player.share');
-        share.disabled = !navigator.mediaDevices?.getDisplayMedia || !context.plugin('monitor')?.shareScreen;
+        share.disabled = !navigator.mediaDevices?.getDisplayMedia || !monitor()?.shareScreen;
         share.onclick = async () => {
-          const monitor = context.plugin('monitor');
-          if (!monitor) return;
-          stop(id);
+          const m = monitor();
+          if (!m || !(await requestStop(id))) return;
           dialog.closeDialog();
-          await monitor.shareScreen(id);
+          await m.shareScreen(id);
         };
         const remote = document.createElement('select');
         remote.setAttribute('aria-label', t('video-player.remote'));
         function refreshRemote() {
           const selected = remote.value;
-          const ids = context.plugin('monitor')?.remoteScreens() ?? [];
+          const ids = monitor()?.remoteScreens() ?? [];
           remote.replaceChildren(new Option(t('video-player.remote'), ''));
           for (const id of ids) remote.add(new Option(id, id));
           if (ids.includes(selected)) remote.value = selected;
           remote.disabled = !ids.length;
         }
-        remote.onchange = () => {
+        remote.onchange = async () => {
           if (!remote.value) return;
           const peerId = remote.value;
-          stop(id);
-          if (context.plugin('monitor')?.showRemote(id, peerId)) dialog.closeDialog();
+          if (!(await requestStop(id))) return;
+          if (monitor()?.showRemote(id, peerId)) dialog.closeDialog();
         };
         refreshRemote();
         const timer = setInterval(refreshRemote, 1000);
@@ -411,21 +512,28 @@ export default function videoPlayer() {
 
       let lastSync = 0;
       context.on('frame', () => {
-        if (Date.now() - lastSync >= 5000) {
-          lastSync = Date.now();
-          for (const id of authorities) {
-            const video = videos.get(id);
-            if (video && !video.paused) publishPlayback(id, video);
-          }
-        }
+        const now = Date.now();
         if (operating && (!operating.wrapper.isConnected || !isShown(screens.get(operating.id)?.mesh))) exitOperation();
-        for (const id of playing) if (!isShown(screens.get(id)?.mesh)) { stop(id, false); sources.delete(id); }
-        for (const [id, value] of sharedVideos) {
-          if (value && !playing.has(id) && isShown(screens.get(id)?.mesh) && sources.get(id) !== value) play(id, value, false);
+        for (const id of playing) if (!isShown(screens.get(id)?.mesh)) { stopLocal(id); sources.delete(id); }
+        for (const [id, shared] of sharedVideos) {
+          const state = shared.read();
+          if (state && !playing.has(id) && isShown(screens.get(id)?.mesh)) mount(id, state.url, true);
+        }
+        if (now - lastSync >= 3000) {
+          lastSync = now;
+          for (const [id, follower] of followers) if (operating?.id !== id && !videos.get(id)?.controls) follower.sync();
         }
       });
-      context.onDispose(() => { exitOperation(); window.removeEventListener('keydown', escapeOperation); document.removeEventListener('fullscreenchange', fullscreenChanged); for (const id of [...playing]) stop(id); videos.clear(); sources.clear(); for (const off of sharedOff.values()) off(); sharedOff.clear(); playback.clear(); authorities.clear(); });
-      return { open, play, stop, browse, enableSharedVideo };
+      context.onDispose(() => {
+        exitOperation();
+        window.removeEventListener('keydown', escapeOperation);
+        document.removeEventListener('fullscreenchange', fullscreenChanged);
+        for (const id of [...playing]) stopLocal(id);
+        for (const shared of sharedVideos.values()) shared.dispose();
+        sharedVideos.clear();
+        sources.clear();
+      });
+      return { open, play, stop, browse, requestPlay, requestStop, enableSharedVideo };
     }
   };
 }

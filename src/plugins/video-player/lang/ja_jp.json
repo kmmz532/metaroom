@@ -21,7 +21,7 @@
   "video-player.exitOperation": "操作を終了",
   "video-player.unshareUrl": "URL共有を解除",
   "video-player.browserDescription": "Webサイトを閲覧",
-  "video-player.videoDescription": "YouTube・動画ファイル",
+  "video-player.videoDescription": "YouTube・ニコニコ動画・動画ファイル",
   "video-player.shareDescription": "自分の画面を映す",
   "video-player.back": "戻る",
   "video-player.forward": "進む",
@@ -31,5 +31,14 @@
   "video-player.zoomIn": "拡大",
   "video-player.navigate": "移動",
   "video-player.collapseChrome": "ツールバーを折り畳む",
-  "video-player.expandChrome": "ツールバーを表示"
+  "video-player.expandChrome": "ツールバーを表示",
+  "video-player.busy": "他の参加者が操作中、または同期できませんでした",
+  "video-player.pause": "一時停止",
+  "video-player.resume": "再生",
+  "video-player.position": "再生位置（秒）",
+  "video-player.seek": "移動",
+  "video-player.retryLocal": "この端末で再生を再試行",
+  "video-player.settings": "表示設定",
+  "video-player.localControls": "この端末のプレーヤーを操作",
+  "video-player.autoplayBlocked": "自動再生が制限されたため、ミュートで再生を試みます。必要に応じてこの端末で再生を再試行してください。"
 }

@@ -539,6 +539,7 @@ export function createMultiplayer({
   // 接続ごとの受信の状態（状態の通し番号と、ホストが受け付けた時刻）
   const linkState = new WeakMap();
   function onLinkOpen(c) {
+    registerSharedStates();
     stateGate.reset();
     linkState.set(c, { last: 0, sequences: createSequenceFilter() });
     if (session.isHost) {
@@ -602,6 +603,7 @@ export function createMultiplayer({
     return spatialFootstep(position, playerGroup.position, right);
   }
   function onLinkMessage(c, m) {
+    if (m.type?.startsWith?.('sync-')) registerSharedStates();
     if (sharedLocks.receive(c, m) || stateSync.receive(m, c.peer, c)) return;
     if (m.type?.startsWith?.('avatar-')) {
       avatars.receive(c, m).catch((error) => console.warn('Avatar transfer failed', error));
@@ -841,6 +843,8 @@ export function createMultiplayer({
 
   // 共有状態を今すぐ送り、key の変更がホストに受け付けられるまで待つ
   async function flushSharedState(key) {
+    registerSharedStates();
+    if (isConnected() && !session.isHost && !stateSync.revisions.has(key)) return false;
     stateSync.tick();
     return stateSync.settled(key);
   }

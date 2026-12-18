@@ -1,10 +1,19 @@
+function normalize(value) {
+  try {
+    const url = new URL(value.includes('://') ? value : 'https://' + value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch { return null; }
+}
+
+export async function navigateScreenUrl(value, mediaSource, onPlay, navigate) {
+  const url = normalize(value.trim());
+  if (!url) return false;
+  const media = mediaSource(url);
+  if (onPlay && media && media.kind !== 'video') return !!(await onPlay(url));
+  return navigate(url);
+}
+
 export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUnshare, onCapture, onPlay }) {
-  function normalize(value) {
-    try {
-      const url = new URL(value.includes('://') ? value : 'https://' + value);
-      return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
-    } catch { return null; }
-  }
   const input = initialUrl.trim();
   const initial = input ? normalize(input) : '';
   if (initial === null) return false;
@@ -36,6 +45,9 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
     }
     address.value = entry.url;
     refreshBrowser();
+  }
+  async function navigateUser(entry, value) {
+    return navigateScreenUrl(value, mediaSource, onPlay, url => navigate(entry, url));
   }
   function navigate(entry, value, record = true) {
     const url = normalize(value.trim());
@@ -122,11 +134,11 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
     status.setAttribute('role', 'status');
     status.className = 'screen-browser-home-status';
     const report = ok => { status.textContent = ok ? '' : t('video-player.failed'); };
-    homeForm.onsubmit = event => { event.preventDefault(); report(navigate(entry, homeAddress.value)); };
+    homeForm.onsubmit = async event => { event.preventDefault(); report(await navigateUser(entry, homeAddress.value)); };
     entry.home.append(homeForm);
     const actions = document.createElement('div');
     actions.className = 'screen-browser-home-actions';
-    if (onPlay) actions.append(button(t('video-player.play'), () => report(onPlay(homeAddress.value || address.value))));
+    if (onPlay) actions.append(button(t('video-player.play'), async () => report(await onPlay(homeAddress.value || address.value))));
     if (onCapture) actions.append(button(t('video-player.captureSource'), async () => report(await onCapture())));
     entry.home.append(actions, status);
     entries.push(entry);
@@ -218,7 +230,7 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
     tools.append(share);
   }
   if (onUnshare) tools.append(button(t('video-player.unshareUrl'), onUnshare));
-  form.onsubmit = event => { event.preventDefault(); navigate(active, address.value); };
+  form.onsubmit = async event => { event.preventDefault(); await navigateUser(active, address.value); };
   const collapse = button('', () => setCollapsed(true));
   iconButton(collapse, 'fa-chevron-up', t('video-player.collapseChrome'));
   const expand = button('', () => setCollapsed(false));

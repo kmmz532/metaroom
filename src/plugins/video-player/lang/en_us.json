@@ -21,7 +21,7 @@
   "video-player.exitOperation": "Exit display",
   "video-player.unshareUrl": "Stop sharing URL",
   "video-player.browserDescription": "Browse websites",
-  "video-player.videoDescription": "YouTube and video files",
+  "video-player.videoDescription": "YouTube, Niconico and video files",
   "video-player.shareDescription": "Show your screen",
   "video-player.back": "Back",
   "video-player.forward": "Forward",
@@ -31,5 +31,14 @@
   "video-player.zoomIn": "Zoom in",
   "video-player.navigate": "Go",
   "video-player.collapseChrome": "Collapse toolbar",
-  "video-player.expandChrome": "Show toolbar"
+  "video-player.expandChrome": "Show toolbar",
+  "video-player.busy": "Another participant is operating the display, or synchronization failed",
+  "video-player.pause": "Pause",
+  "video-player.resume": "Play",
+  "video-player.position": "Position (seconds)",
+  "video-player.seek": "Seek",
+  "video-player.retryLocal": "Retry playback on this device",
+  "video-player.settings": "Display settings",
+  "video-player.localControls": "Local player controls",
+  "video-player.autoplayBlocked": "Autoplay is restricted. Trying muted playback; retry on this device to enable audio."
 }
