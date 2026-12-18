@@ -1,11 +1,29 @@
 import { keyLabel } from '../input/key-bindings.js';
 import { createElement as el } from '../util.js';
 
-// 項目の見出しと補足
+// 項目の見出しと補足。補足は見出しの横のアイコンのツールチップに出し、タップすると見出しの下に開閉する
 export function settingText(item) {
   const text = el('span');
-  text.append(el('strong', '', { textContent: item.label }));
-  if (item.note) text.append(el('small', '', { textContent: item.note }));
+  const title = el('strong', '', { textContent: item.label });
+  text.append(title);
+  if (item.note) {
+    const note = el('small', 'setting-note', { textContent: item.note, hidden: true });
+    const info = el('span', 'setting-info', { title: item.note, tabIndex: 0, role: 'button' });
+    info.setAttribute('aria-label', item.note);
+    info.setAttribute('aria-expanded', 'false');
+    info.innerHTML = '<i class="fa-solid fa-circle-info" aria-hidden="true"></i>';
+    const toggle = (event) => {
+      // 行は label のため、アイコンを押しても入力欄を切り替えない
+      event.preventDefault();
+      event.stopPropagation();
+      note.hidden = !note.hidden;
+      info.setAttribute('aria-expanded', String(!note.hidden));
+    };
+    info.addEventListener('click', toggle);
+    info.addEventListener('keydown', (event) => (event.key === 'Enter' || event.key === ' ') && toggle(event));
+    title.append(info);
+    text.append(note);
+  }
   return text;
 }
 
