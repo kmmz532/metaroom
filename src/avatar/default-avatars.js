@@ -13,6 +13,7 @@ import {
 } from '@metaroom/avatar/avatar-convert.js';
 import { stabilizeVrmSprings } from '@metaroom/avatar/avatar-springs.js';
 import { borrowLocalAvatar } from '@metaroom/avatar/avatar-share.js';
+import { collectMorphTargets } from '@metaroom/avatar/avatar-expression-state.js';
 import { annotateSharedGaze } from './shared-gaze.js';
 import { createCustomizer, readCustomization } from './avatar-customize.js';
 import { prepareAvatarFiles } from './avatar-file-preparation.js';
@@ -83,6 +84,29 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
     return { root, vrm, rig, definition, parts: definition ? [] : collectAvatarParts(model) };
   }
 
+  function annotateTemplate(source, target, template) {
+    const sources = [], targets = [];
+    source.traverse(node => sources.push(node));
+    target.traverse(node => targets.push(node));
+    annotateSharedGaze(source, target, template);
+    if (!template.vrm) {
+      // Do not inherit the local player's module-level expression bindings.
+      target.traverse(node => { delete node.userData.sharedExpressionSchema; delete node.userData.sharedExpressions; });
+      for (const [id, bindings] of collectMorphTargets(source)) {
+        for (const binding of bindings) {
+          const node = targets[sources.indexOf(binding.mesh)];
+          if (!node?.morphTargetInfluences) continue;
+          (node.userData.sharedExpressions ??= []).push({ id, index: binding.index, base: binding.base, weight: binding.weight ?? 1 });
+        }
+      }
+      target.userData.sharedExpressionSchema = 1;
+    }
+    template.parts.forEach((part, index) => {
+      const node = targets[sources.indexOf(part.target)];
+      if (node) node.userData.sharedPart = index;
+    });
+  }
+
   return {
     has: (id) => models.some((m) => m.id === id),
     // 表示に使うアバターの参照（AvatarPool.acquire と同じ形式）を返す。
@@ -97,7 +121,7 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
         try {
           template = await createTemplate(model, { ...options, textures });
           const { root, release } = borrowLocalAvatar(template.root, (source, target) => {
-            annotateSharedGaze(source, target, template);
+            annotateTemplate(source, target, template);
           });
           const customizer = template.definition && createCustomizer(template.definition, root, { shared: true });
           let released = false;
@@ -130,15 +154,7 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
       const template = await templates.get(id);
       await pause();
       const { root, release } = borrowLocalAvatar(template.root, (source, target) => {
-        const sources = [];
-        const targets = [];
-        source.traverse((o) => sources.push(o));
-        target.traverse((o) => targets.push(o));
-        annotateSharedGaze(source, target, template);
-        template.parts.forEach((part, index) => {
-          const node = targets[sources.indexOf(part.target)];
-          if (node) node.userData.sharedPart = index;
-        });
+        annotateTemplate(source, target, template);
       });
       const customizer = template.definition && createCustomizer(template.definition, root, { shared: true });
       await pause();
