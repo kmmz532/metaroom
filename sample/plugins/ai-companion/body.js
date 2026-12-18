@@ -1,5 +1,6 @@
 // 仲間の体。アバターの表示・歩行・障害物を避けた移動を扱う。行き先は呼び出し側が決める
 import * as THREE from 'three';
+import { motionBlend, dampHeading, wrapAngle } from 'metaroom/util.js';
 import { createDefaultAvatar } from '@metaroom/avatar/avatar-convert.js';
 import { prepareRemoteAvatar } from '@metaroom/avatar/avatar-remote.js';
 import { createAvatarTextures } from '@metaroom/avatar/avatar-textures.js';
@@ -20,7 +21,7 @@ const STUCK_SECONDS = 4;
 const TELEPORT = 4; // m。これより離れていれば、滑らせずにすぐ移す
 const sameParams = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const turn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+const turn = (from, to) => wrapAngle(to - from);
 
 export function createBody({ id, scene, camera, player, renderer, models, onStep }) {
   const position = new THREE.Vector3();
@@ -205,7 +206,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
         position.z += ((intent.fixed.z - position.z) * step) / d;
       }
       speed = d > 0.05 ? 1.6 : 0;
-      record.heading += turn(record.heading, intent.fixed.yaw) * Math.min(1, dt * 8);
+      record.heading = dampHeading(record.heading, intent.fixed.yaw, dt, 8);
       path = null;
       planAge = Infinity;
     } else if (visible && goal && !done(position)) {
@@ -244,7 +245,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
         const ahead = path?.[1] && distance(position, path[0]) < 0.3 ? path[1] : path?.[0] ?? position;
         const dx = ahead.x - position.x, dz = ahead.z - position.z;
         const yaw = dx * dx + dz * dz > 1e-6 ? Math.atan2(dx, dz) : Math.atan2(position.x - from.x, position.z - from.z);
-        record.heading += turn(record.heading, yaw) * Math.min(1, dt * 6);
+        record.heading = dampHeading(record.heading, yaw, dt, 6);
       }
       walking = moved > 1e-4;
     } else if (visible && slot && goal && walking && Math.hypot(friendVelocity.x, friendVelocity.z) > 0.3) {
@@ -256,7 +257,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
         position.z = next.z;
         speed = Math.hypot(friendVelocity.x, friendVelocity.z);
         pace = speed;
-        record.heading += turn(record.heading, Math.atan2(friendVelocity.x, friendVelocity.z)) * Math.min(1, dt * 6);
+        record.heading = dampHeading(record.heading, Math.atan2(friendVelocity.x, friendVelocity.z), dt, 6);
       } else walking = false;
     } else {
       walking = false;
@@ -269,7 +270,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
         if (Math.abs(turn(record.heading, yaw)) > 0.5) record.turning = true;
         if (record.turning) {
           const rest = turn(record.heading, yaw);
-          record.heading += rest * Math.min(1, dt * 5);
+          record.heading = dampHeading(record.heading, yaw, dt, 5);
           if (Math.abs(rest) < 0.06) record.turning = false;
         }
       }
@@ -284,7 +285,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   function follow(dt, net, action, shown) {
     visible = shown;
     const gap = distance(position, net.position);
-    const blend = !placed || gap > TELEPORT ? 1 : 1 - Math.exp(-12 * dt);
+    const blend = !placed || gap > TELEPORT ? 1 : motionBlend(dt, 12);
     const before = { x: position.x, z: position.z };
     position.lerp(net.position, blend);
     record.heading += turn(record.heading, net.heading) * blend;
