@@ -118,9 +118,30 @@ export function createGarden(gardenGroup, { loadTextures = true } = {}) {
   }
 
   ground(0, -9, 48, 66, grass, 0.002);
-  for (const { x, z, width, depth, y } of GARDEN_PATHS) {
-    ground(x, z, width, depth, stone, y);
+  // Partition the union of paved rectangles into non-overlapping tiles.
+  // Shared world-space UVs keep the stone pattern continuous at junctions.
+  const xs = [...new Set(GARDEN_PATHS.flatMap(p => [p.x - p.width / 2, p.x + p.width / 2]))].sort((a, b) => a - b);
+  const zs = [...new Set(GARDEN_PATHS.flatMap(p => [p.z - p.depth / 2, p.z + p.depth / 2]))].sort((a, b) => a - b);
+  const positions = [], uvs = [], indices = [];
+  for (let j = 0; j < zs.length - 1; j++) {
+    for (let i = 0; i < xs.length - 1; i++) {
+      const x0 = xs[i], x1 = xs[i + 1], z0 = zs[j], z1 = zs[j + 1];
+      const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+      if (!GARDEN_PATHS.some(p => Math.abs(x - p.x) < p.width / 2 && Math.abs(z - p.z) < p.depth / 2)) continue;
+      const base = positions.length / 3;
+      for (const [px, pz] of [[x0, z0], [x0, z1], [x1, z1], [x1, z0]]) {
+        positions.push(px, 0.006, pz);
+        uvs.push(px, -pz);
+      }
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
   }
+  const paving = new THREE.BufferGeometry();
+  paving.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  paving.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  paving.setIndex(indices);
+  paving.computeVertexNormals();
+  mesh(paving, stone, 0, 0, 0);
   const createHotelAnimation = createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow, flowers, group,
     addSeat: (x, z, seatY, faceYaw) => seats.push({ x: GARDEN.x + x, wz: GARDEN.z + z, seatY, faceYaw }) });
   // Paving tiles are merged into static batches below.
