@@ -25,7 +25,7 @@ test('a surface view eases to the surface, shows its content there, and returns 
   let time = 0;
   const view = createSurfaceView({ camera, modal, hooks, id: 'sign', label: '', closeLabel: '', now: () => time });
   const [frame] = body.children;
-  const frameAt = (t) => { time = t; const held = filters['view:override'](false); filters['player:render'](); return held; };
+  const frameAt = (t, other = false) => { time = t; const held = filters['view:override'](other); filters['player:render'](); return held; };
 
   assert.equal(frameAt(0), false);
   assert.equal(view.open({ object: new THREE.Object3D(), center: [0, 1.5, 0], size: [1, 0.6] }, element()), true);
@@ -34,7 +34,7 @@ test('a surface view eases to the surface, shows its content there, and returns 
   frameAt(0.3);
   assert.equal(frame.style.opacity, '0');
   assert.ok(camera.position.x > 0 && camera.position.x < 2);
-  frameAt(1);
+  frameAt(1, true); // another plugin has already placed the camera
   assert.equal(frame.style.opacity, '1');
   assert.ok(Math.abs(camera.position.x) < 1e-9 && Math.abs(camera.position.y - 1.5) < 1e-9);
   const width = Number.parseFloat(frame.style.width);

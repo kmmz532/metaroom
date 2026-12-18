@@ -108,7 +108,8 @@ export function createSurfaceCamera({ camera, hooks, barHeight = () => 0, onSett
 
   // 寄っている間と戻る途中は、アバターと腕を隠し、視点と近くの物を操作しない
   hooks.filter('view:override', (done) => {
-    if (done || !active()) return done;
+    // ほかのプラグインが先にカメラを置いていても、面へ寄る方を優先する
+    if (!active()) return done;
     placeCamera();
     return true;
   });
