@@ -26,7 +26,8 @@ test('surprised menu applies facial weights and gentle gaze even with reduced mo
   setCustomExpression({});
   const host=createPluginHost();
   surprised({player:{controller:{eyes:{time:0}}}}).setup({hooks:host.hooks,menu:host.menu,t:x=>x});
-  const items=host.hooks.applyFilters('player:expression-items',[{id:'surprised'}]);
+  const items=host.menu.list('expression').flatMap(factory=>factory());
+  assert.equal(items.length,1);
   items[0].run();
   assert.equal(getActiveExpression(),'custom');
   assert.equal(getLocalExpressionInput().face.eyeWide,1);
