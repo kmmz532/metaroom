@@ -10,11 +10,10 @@ export function fearWeights(parts,strength,time=0,{reduced=false,waiting=false,i
  return weights;
 }
 
-// A native surprised preset is only needed when individual eye controls
-// are unavailable. A companion uses its OWN model's targets, not the player's.
+// Prefer the model-authored expression. Fall back to individual morphs.
 export function companionFearFace(parts,strength,time,options={}){
  if(!(strength>0))return {};
  const face=fearWeights(parts,Math.min(1,strength),time,options);
- if(!parts.has('eyeWide')&&parts.has('surprised'))return {expression:'surprised',face:{}};
+ if(parts.has('surprised'))return {expression:'surprised',face:{}};
  return Object.keys(face).length?{expression:undefined,face}:parts.has('surprised')?{expression:'surprised',face:{}}:{};
 }
