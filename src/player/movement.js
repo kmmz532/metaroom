@@ -17,7 +17,7 @@
 //   advanceGait(dt, speed) / playFootstep(volume, side) / showToast(text) / t(key, values)
 //   hooks: フック（player:speed） / controllers: movement の登録先（移動を引き受ける動き）
 import * as THREE from 'three';
-import { resolveBoxXZ } from './collision.js';
+import { coversXZ, resolveBoxXZ } from './collision.js';
 import { wrapAngle, dampHeading } from '../util.js';
 
 // 移動速度（m/s）。メニューの「速度」で選ぶ
@@ -28,6 +28,9 @@ const CRAWL_SPEED = 0.62;
 const SCOOT_SPEED = 0.45; // 床に座ったまま移動する速さ（m/s）
 const JUMP_SPEED = 4.4;
 const GRAVITY = 9.8;
+const STEP_HEIGHT = 0.12; // 歩いたまま上り下りできる段の高さ（m）
+const STEP_REACH = 0.12; // 低い段に足が掛かる、体の中心からの距離（m）
+const STEP_SPEED = 0.8; // 段で体を上げ下げする速さ（m/s）
 export const JUMP_SECONDS = (2 * JUMP_SPEED) / GRAVITY; // 平らな床で跳んでから着くまで
 
 export function createMovement(ctx) {
@@ -64,14 +67,15 @@ export function createMovement(ctx) {
   }
 
   // 範囲の外と、壁・家具にめり込んだ位置を、めり込みの最も浅い方向へ押し戻す
+  // step: 上れる段の高さ
   // colliders: 続けて何か所も調べるときに、一度求めた一覧を渡す（省略すると、そのつど求める）
-  function resolveCollisions(pos, footY = 0, colliders = null, crawling = false, seated = false) {
+  function resolveCollisions(pos, footY = 0, colliders = null, crawling = false, seated = false, step = 0) {
     const r = radius;
     if (!world.clampToArea(pos, r)) return;
     for (const c of colliders ?? world.colliders()) {
       if (crawling && c.pronePass) continue;
       if (seated && c.seatedPass && ctx.avatarHeight() * 0.70 <= c.clearance) continue;
-      if (c.topY !== undefined && footY >= c.topY - 1e-6) continue;
+      if (footY + (c.topY === undefined ? 0 : step) >= (c.topY ?? c.height ?? Infinity) - 1e-6) continue;
       resolveBoxXZ(pos, c, r);
     }
   }
@@ -148,10 +152,10 @@ export function createMovement(ctx) {
     input.showCrouch(deepCrouch);
   }
 
-  function supportHeight({ x, y, z }) {
+  function supportHeight(pos, step = 0) {
     let top = 0;
     for (const c of world.supports()) {
-      if (c.topY <= y + 1e-6 && x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ) top = Math.max(top, c.topY);
+      if (c.topY <= pos.y + step + 1e-6 && coversXZ(pos, c, c.topY <= STEP_HEIGHT ? STEP_REACH : 0)) top = Math.max(top, c.topY);
     }
     return top;
   }
@@ -198,9 +202,12 @@ export function createMovement(ctx) {
     if (crouching || isProne()) input.setSprintHeld(false);
     if (sitState.active || busy) return;
     const pos = player.position;
-    const floorY = supportHeight(pos);
+    const floorY = supportHeight(pos, jump.active ? 0 : STEP_HEIGHT);
     if (!jump.active) {
-      if (pos.y <= floorY + 1e-6) return;
+      if (Math.abs(pos.y - floorY) <= STEP_HEIGHT + 1e-6) {
+        pos.y += THREE.MathUtils.clamp(floorY - pos.y, -STEP_SPEED * dt, STEP_SPEED * dt);
+        return;
+      }
       jump.active = true;
       jump.vy = 0;
       jump.t = 0;
@@ -291,7 +298,7 @@ export function createMovement(ctx) {
     tmpMove.divideScalar(Math.max(moveLen, 1));
     const speed = (move.speed ?? currentMoveSpeed(dt)) * Math.min(moveLen, 1);
     player.position.addScaledVector(tmpMove, speed * dt);
-    resolveCollisions(player.position, player.position.y);
+    resolveCollisions(player.position, player.position.y, null, false, false, jump.active ? 0 : STEP_HEIGHT);
     // 向きを移動方向へ滑らかに回す（1人称はカメラの向きに合わせる）
     const targetRot = view.firstPerson() ? yaw : Math.atan2(tmpMove.x, tmpMove.z);
     player.rotation.y = dampHeading(player.rotation.y, targetRot, dt, move.turnRate ?? 12);

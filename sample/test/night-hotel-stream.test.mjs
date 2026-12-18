@@ -8,7 +8,8 @@ import { mazePartitions } from '../rooms/night-hotel/layout.js';
 import { perimeter } from '../rooms/night-hotel/world-map.js';
 import { findPath, clearLine } from '../plugins/ai-companion/path.js';
 
-const ctx = new Proxy({}, { get: (o,k) => o[k] ?? (() => {}), set: (o,k,v) => {o[k]=v;return true;} });
+const gradient = () => ({ addColorStop() {} });
+const ctx = new Proxy({ createRadialGradient: gradient }, { get: (o,k) => o[k] ?? (() => {}), set: (o,k,v) => {o[k]=v;return true;} });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
 const releasePalette=palette=>{for(const mat of Object.values(palette)){mat.map?.dispose();mat.dispose();}};
 

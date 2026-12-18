@@ -25,6 +25,7 @@
 import * as THREE from 'three';
 import { isBackdrop } from '../../ui/dialog.js';
 import { wrapAngle } from '../../util.js';
+import { coversXZ, overlapsBoxXZ } from '../../player/collision.js';
 
 export function createObjectMover({
   objects,
@@ -93,7 +94,7 @@ export function createObjectMover({
     if (p.area == null) {
       const { x, z } = p;
       if (Math.abs(x) + r > halfW || Math.abs(z) + r > halfD || !allow(x, z, r)) return false;
-      if (colliders.some((c) => x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ)) return false;
+      if (colliders.some((c) => overlapsBoxXZ({ x, z }, c, r))) return false;
       if (overlap && seats.some((seat) => seat !== f.seat && Math.hypot(x - seat.x, z - seat.z) < r + 0.28))
         return false;
     } else {
@@ -102,7 +103,7 @@ export function createObjectMover({
         { x, wz } = p;
       if (x - r < b.minX || x + r > b.maxX || wz - r < b.minZ || wz + r > b.maxZ || !(a.allow?.(x, wz, r) ?? true))
         return false;
-      if ((a.colliders?.() ?? []).some((c) => x + r > c.minX && x - r < c.maxX && wz + r > c.minZ && wz - r < c.maxZ))
+      if ((a.colliders?.() ?? []).some((c) => overlapsBoxXZ({ x, z: wz }, c, r)))
         return false;
     }
     if (!overlap) return true;
@@ -382,9 +383,9 @@ export function createObjectMover({
     return box;
   }
   // プレイヤーがその物の上に乗っているか（乗っている物は持てない）
-  function standingOn(f, { x, y, z }) {
+  function standingOn(f, pos) {
     const b = boxOf(f);
-    return b.topY !== undefined && y >= b.topY - 1e-6 && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
+    return b.topY !== undefined && pos.y >= b.topY - 1e-6 && coversXZ(pos, b);
   }
   // 今いるエリアに置いてある物（持ち運び中の物と座席を除く）の当たり判定。top のある物は乗れる箱としても使える
   function carriedColliders() {

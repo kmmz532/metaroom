@@ -6,7 +6,7 @@ import { roomPositions, planRoom } from '../rooms/night-hotel/room-plan.js';
 import {localToWorld,entryLocal,exitLocal,perimeter} from '../rooms/night-hotel/world-map.js';
 import {chaseVisualRoute} from '../rooms/night-hotel/chase-layout.js';
 
-const ctx=new Proxy({}, {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>{o[k]=v;return true;}});
+const ctx=new Proxy({createRadialGradient:()=>({addColorStop(){}})}, {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>{o[k]=v;return true;}});
 const near=(b,p,r=.25)=>p.x+r>b.minX&&p.x-r<b.maxX&&p.z+r>b.minZ&&p.z-r<b.maxZ;
 test('actual chase room meshes and colliders leave a clear lateral connection in both directions',()=>{
  const old=globalThis.document;

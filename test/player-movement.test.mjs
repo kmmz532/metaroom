@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { overlapsBoxXZ, resolveBoxXZ, withinBoundsXZ } from '../src/player/collision.js';
+import { coversXZ, overlapsBoxXZ, resolveBoxXZ, resolveSphere, withinBoundsXZ } from '../src/player/collision.js';
 import { createMovement } from '../src/player/movement.js';
 import { createSitState, createSitting } from '../src/player/sitting.js';
 import { createHooks } from '../src/plugins.js';
 
-function setup({ colliders = [], canStandFromProne, sneakHeld = () => false, hooks = createHooks() } = {}) {
+function setup({ colliders = [], supports = [], canStandFromProne, sneakHeld = () => false, hooks = createHooks() } = {}) {
   const player = new THREE.Group();
   let asked = 0;
   const movement = createMovement({
@@ -19,7 +19,7 @@ function setup({ colliders = [], canStandFromProne, sneakHeld = () => false, hoo
         asked++;
         return colliders;
       },
-      supports: () => []
+      supports: () => supports
     },
     avatarHeight: () => 1.6,
     view: { firstPerson: () => false, secondPerson: () => false, yaw: () => 0 },
@@ -144,4 +144,39 @@ test('shared collision predicates agree with movement resolution at box edges', 
   }
   assert.equal(withinBoundsXZ({ x: 0, z: 2 }, box), true);
   assert.equal(withinBoundsXZ({ x: -0.01, z: 2 }, box), false);
+});
+
+test('低い段は歩いたまま上り下りし、高い段には上らない', () => {
+  const low = { minX: -5, maxX: 5, minZ: 1, maxZ: 3, topY: 0.09 };
+  const high = { minX: -5, maxX: 5, minZ: 6, maxZ: 7, topY: 0.3 };
+  const { player, movement } = setup({ colliders: [low, high], supports: [low, high] });
+  const walk = (until) => {
+    for (let i = 0; i < 600 && player.position.z < until; i++) {
+      movement.updatePlayerMovement(1 / 60, { forward: 1, right: 0 });
+      movement.updateCrouchJump(1 / 60);
+      assert.equal(movement.jump.active, false);
+    }
+  };
+  walk(2);
+  assert.equal(player.position.y, 0.09);
+  walk(5);
+  assert.equal(player.position.y, 0);
+  walk(8);
+  assert.ok(Math.abs(player.position.z - 5.75) < 1e-6);
+});
+
+test('縁だけの円は、内側と外側のどちらからも縁で止まる', () => {
+  const rim = { minX: -1.75, maxX: 1.75, minZ: -1.75, maxZ: 1.75, round: true, inner: 1.5 };
+  const pushed = (x) => {
+    const pos = { x, z: 0 };
+    return resolveBoxXZ(pos, rim, 0.25) && pos.x;
+  };
+  assert.equal(pushed(0), false);
+  assert.ok(Math.abs(pushed(1.4) - 1.25) < 1e-6);
+  assert.ok(Math.abs(pushed(1.8) - 2) < 1e-6);
+  assert.equal(coversXZ({ x: 0, z: 0 }, rim), false);
+  assert.equal(coversXZ({ x: 1.6, z: 0 }, rim), true);
+  const inside = { x: 1.45, y: 0.3, z: 0 };
+  assert.ok(resolveSphere(inside, 0.11, { ...rim, height: 0.46 }).x < 0);
+  assert.ok(Math.abs(inside.x - 1.39) < 1e-6);
 });

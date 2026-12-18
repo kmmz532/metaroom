@@ -134,11 +134,16 @@ export function fountain(kit, m) {
   turned([[0.46, 0.33], [0.46, 0.43], [0.4, 0.46], [0.3, 0.5], [0.21, 0.58], [0.19, 0.66], [0.24, 0.8], [0.27, 0.88], [0.22, 0.98], [0.15, 1.04], [0.19, 1.07], [0.19, 1.1]], m.basin, 32);
   turned([[0.16, 1.08], [0.3, 1.1], [0.48, 1.14], [0.6, 1.2], [0.655, 1.255], [0.65, 1.285], [0.61, 1.295], [0.56, 1.28], [0.54, 1.22]], m.wetBasin, 48);
   kit.mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.025, 48), m.water, x, 1.235, z);
-  // Balls float on the basin; the pedestal and bowl stand in its centre.
-  kit.round(x, z, 1.95, { height: 0.09 });
-  kit.round(x, z, 1.75, { height: 0.46 });
-  kit.round(x, z, 0.4, { height: 1.1 });
-  kit.round(x, z, 0.65, { minY: 1.12, height: 1.28 });
+  // The shapes follow the profiles above: a step, the open rim, and the baluster and bowl as stacked discs.
+  // Visitors wade on the basin floor, and balls float a little below the surface.
+  kit.round(x, z, 1.95, { topY: 0.09 });
+  kit.round(x, z, 1.74, { inner: 1.48, topY: 0.465 });
+  kit.round(x, z, 1.48, { topY: 0.3, height: 0.33 });
+  for (const [radius, minY, height] of [[0.46, 0.3, 0.45], [0.3, 0.45, 0.52], [0.21, 0.52, 0.72], [0.26, 0.72, 0.96], [0.19, 0.96, 1.08], [0.32, 1.08, 1.12], [0.5, 1.12, 1.17]]) {
+    kit.round(x, z, radius, { minY, height });
+  }
+  kit.round(x, z, 0.62, { minY: 1.17, topY: 1.2 });
+  kit.round(x, z, 0.655, { inner: 0.55, minY: 1.2, topY: 1.29 });
 }
 
 // Flower garden on the north-west lawn, reached by the flower walk.

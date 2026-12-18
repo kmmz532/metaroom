@@ -6,6 +6,7 @@ import { plaza, flowerGarden } from '../rooms/garden/features.js';
 import { createGardenMaterials } from '../rooms/garden/materials.js';
 import { createHotelExterior } from '../rooms/garden/hotel.js';
 import { HOTEL_SITE } from '../rooms/garden/hotel-site.js';
+import { surface } from '../rooms/surfaces.js';
 import { createGarden } from '../rooms/garden/index.js';
 import { GARDEN, GARDEN_BOUNDS, GARDEN_ENTRY, DESTINATIONS, unreachableDestinations } from '../rooms/garden/layout.js';
 import { createMovement } from '../../src/player/movement.js';
@@ -61,7 +62,9 @@ test('hotel and garden use the same planter and flowers, with local palettes and
       Math.abs(obj.position.x - x) < 1e-7 && Math.abs(obj.position.z - z) < 1e-7 &&
       Math.abs(obj.position.y - 0.35) < 1e-7);
     assert.ok(soil);
-    assert.equal(soil.material.color.getHex(), hotel ? 0x453b34 : 0x514333);
+    const expected = surface(new THREE.MeshStandardMaterial({ color: hotel ? 0x453b34 : 0x514333 }), 'soil');
+    assert.equal(soil.material.color.getHex(), expected.color.getHex());
+    assert.equal(soil.material.map, expected.map);
     assert.ok(Math.abs(new THREE.Box3().setFromObject(soil).max.y - box.topY) < 1e-6);
     const flowers = group.children.filter(obj => obj.geometry.name === 'garden-flower-clump' &&
       obj.position.y > box.topY + 0.3 && obj.position.y < box.topY + 0.4 &&

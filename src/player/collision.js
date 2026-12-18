@@ -2,31 +2,50 @@
 //
 // A collider is { minX, maxX, minZ, maxZ } in world space, plus optionally:
 //   round: the footprint is the circle inscribed in the (square) box, not the box itself
+//   inner: with round, the radius of an open middle, as in the rim of a basin
 //   topY: the height an actor can stand on
 //   height: the physical top, for objects that can fly over (defaults to topY; omitted means endless)
 //   minY: the physical bottom, for objects that can pass below (defaults to endless)
 const circleOf = (box) => ({
   x: (box.minX + box.maxX) / 2,
   z: (box.minZ + box.maxZ) / 2,
-  r: (box.maxX - box.minX) / 2
+  r: (box.maxX - box.minX) / 2,
+  inner: box.inner ?? 0
 });
+// Distance from the centre, and whether the open middle is the nearer way out of the rim.
+function rimSide(pos, c) {
+  const distance = Math.hypot(pos.x - c.x, pos.z - c.z);
+  return { distance, inward: c.inner > 0 && distance < (c.inner + c.r) / 2 };
+}
+
+// Is the point over the footprint, grown by `grow`?
+export function coversXZ(pos, box, grow = 0) {
+  if (pos.x < box.minX - grow || pos.x > box.maxX + grow || pos.z < box.minZ - grow || pos.z > box.maxZ + grow) return false;
+  if (!box.round) return true;
+  const c = circleOf(box), { distance } = rimSide(pos, c);
+  return distance <= c.r + grow && distance >= c.inner - grow;
+}
 
 export function overlapsBoxXZ(pos, box, radius) {
   const inside = pos.x > box.minX - radius && pos.x < box.maxX + radius &&
     pos.z > box.minZ - radius && pos.z < box.maxZ + radius;
   if (!inside || !box.round) return inside;
   const c = circleOf(box);
-  return Math.hypot(pos.x - c.x, pos.z - c.z) < c.r + radius;
+  const { distance } = rimSide(pos, c);
+  return distance < c.r + radius && distance > c.inner - radius;
 }
 
 export function resolveBoxXZ(pos, box, radius) {
   if (box.round) {
     const c = circleOf(box);
     const dx = pos.x - c.x, dz = pos.z - c.z;
-    const distance = Math.hypot(dx, dz), reach = c.r + radius;
-    if (distance >= reach) return false;
+    const { distance, inward } = rimSide(pos, c);
+    if (distance >= c.r + radius || distance <= c.inner - radius) return false;
+    // An actor wider than the open middle can only leave outwards.
+    const within = inward && c.inner > radius;
+    const reach = within ? c.inner - radius : c.r + radius;
     // A hair beyond the surface, so rounding never leaves the actor inside.
-    const scale = distance > 1e-9 ? (reach + 1e-9) / distance : 0;
+    const scale = distance > 1e-9 ? (reach + (within ? -1e-9 : 1e-9)) / distance : 0;
     pos.x = scale ? c.x + dx * scale : c.x + reach + 1e-9;
     pos.z = scale ? c.z + dz * scale : c.z;
     return true;
@@ -55,13 +74,14 @@ export function resolveSphere(pos, radius, box) {
   if (box.round) {
     const c = circleOf(box);
     const dx = pos.x - c.x, dz = pos.z - c.z;
-    const distance = Math.hypot(dx, dz);
-    sideX = distance > 1e-9 ? dx / distance : 1;
-    sideZ = distance > 1e-9 ? dz / distance : 0;
-    sideDepth = c.r - distance;
-    const reach = Math.min(distance, c.r);
-    x = c.x + sideX * reach;
-    z = c.z + sideZ * reach;
+    const { distance, inward } = rimSide(pos, c);
+    const outX = distance > 1e-9 ? dx / distance : 1, outZ = distance > 1e-9 ? dz / distance : 0;
+    const reach = Math.max(c.inner, Math.min(distance, c.r));
+    x = c.x + outX * reach;
+    z = c.z + outZ * reach;
+    sideX = inward ? -outX : outX;
+    sideZ = inward ? -outZ : outZ;
+    sideDepth = inward ? distance - c.inner : c.r - distance;
   } else {
     x = Math.min(box.maxX, Math.max(box.minX, pos.x));
     z = Math.min(box.maxZ, Math.max(box.minZ, pos.z));

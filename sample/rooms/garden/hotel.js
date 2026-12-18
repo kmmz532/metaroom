@@ -147,7 +147,7 @@ export function createHotelExterior(kit, m) {
   mesh(new THREE.PlaneGeometry(4.6,.86),new THREE.MeshBasicMaterial({map}),x,3.9,z+1.51);
   // The forecourt is paved with the paths (layout.js).
   for(const side of [-1,1]){
-    flowerBed(kit, { ...m, planterEdge: trim, soil: dark }, x + side * 5.4, z + 3.5, {
+    flowerBed(kit, { ...m, planterEdge: trim, soil: surface(material(0x453b34), 'soil') }, x + side * 5.4, z + 3.5, {
       width: 3.4, depth: 1.25, columns: 7, rows: 1
     });
     bench(kit, { wood: dark, metal: trim }, x + side * 4.5, z + 7.5, { length: 2, faceYaw: Math.PI, spacing: 0.96 });
