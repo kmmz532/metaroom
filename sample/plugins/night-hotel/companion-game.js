@@ -408,7 +408,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     }
     const helping = auto && order === 'follow' && roomTime > HELP_DELAY && playerRoom === frontier;
     const opening = auto && helping && ready && !checked.has('door:undefined');
-    if (!junctionBacktrack(s) && (order === 'open' && !lead || (lead || opening) && ready)) {
+    if (order === 'open' && !lead || (lead || opening) && ready) {
       if (opening && body.blocked) {
         checked.add('door:undefined');
         return finish({ face: player });
