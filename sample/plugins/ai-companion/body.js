@@ -314,9 +314,11 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     render(dt, record.seated>.1?0:speed > 0.15 ? speed : 0, { crouch: net.crouch, action }, null);
   }
 
-  let scanTime = 0;
+  let scanRemaining = 0;
+  let scanYaw = 0, scanPitch = 0;
+  let gazeYaw = 0, gazePitch = 0;
   function render(dt, speed, intent, look) {
-    scanTime += dt;
+    scanRemaining -= dt;
     gait.updateMeasured(dt, speed);
     crouch = THREE.MathUtils.damp(crouch, intent.crouch ? 1 : 0, 14, dt);
     if (record.action.id !== intent.action?.id || (record.action.params !== intent.action?.params && !sameParams(record.action.params, intent.action?.params))) {
@@ -336,8 +338,16 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       const { yaw, pitch } = headLookToward(ref.rig, actor, look);
       record.action.look = [yaw, pitch];
     } else if (intent.action?.area === 'night-hotel' && !intent.action.hotelHidden && !intent.action.id && !intent.action.look) {
-      record.action.look = [Math.sin(scanTime * .8) * .22, Math.sin(scanTime * .63) * .20];
+      if (scanRemaining <= 0) {
+        scanRemaining = 1.2 + Math.random() * 2.4;
+        scanYaw = (Math.random() - .5) * (speed > .1 ? .35 : .65);
+        scanPitch = (Math.random() - .5) * .48;
+      }
+      record.action.look = [scanYaw, scanPitch];
     }
+    gazeYaw = THREE.MathUtils.damp(gazeYaw, record.action.look[0], 5, dt);
+    gazePitch = THREE.MathUtils.damp(gazePitch, record.action.look[1], 5, dt);
+    record.action.look = [gazeYaw, gazePitch];
     if (record.action.hotelBeam && record.action.hotelHeld === 'F') {
       record.action.hotelBeamYaw = Math.atan2(Math.sin(record.heading + record.action.look[0]), Math.cos(record.heading + record.action.look[0]));
       record.action.hotelBeamPitch = record.action.look[1];
