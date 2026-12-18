@@ -297,6 +297,41 @@ export function createGarden(gardenGroup) {
   screen.rotation.y = Math.PI;
   screen.name = 'garden-stage-screen';
 
+  function sign(x, z, title, lines) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 768;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const draw = (rows) => {
+      ctx.fillStyle = '#203c36';
+      ctx.fillRect(0, 0, 768, 512);
+      ctx.fillStyle = '#f3e8ce';
+      ctx.font = 'bold 42px sans-serif';
+      ctx.fillText(title, 36, 65, 696);
+      ctx.fillRect(36, 88, 696, 2);
+      ctx.font = '30px sans-serif';
+      rows.slice(0, 9).forEach((line, i) => ctx.fillText(line, 36, 135 + i * 40, 696));
+      texture.needsUpdate = true;
+    };
+    draw(lines);
+    box(x, 1.65, z, 3.2, 2.2, 0.15, wood);
+    const face = mesh(new THREE.PlaneGeometry(3, 2), new THREE.MeshBasicMaterial({ map: texture }), x, 1.65, z + 0.09);
+    face.name = title;
+    for (const dx of [-1.25, 1.25]) box(x + dx, 0.5, z, 0.15, 1, 0.2, metal);
+    solid(x, z, 3.2, 0.3);
+    return draw;
+  }
+  sign(-5, 19, 'GARDEN GUIDE', [
+    'North: Night Hotel / Clubroom',
+    'South: Lobby',
+    'East: Mirror lounge / Pavilion',
+    'West: Whiteboard / Photo spot',
+    'Center: Plaza / Stage'
+  ]);
+  const updateMembers = sign(5, 19, 'ROOM MEMBERS', ['Offline']);
+
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
   // One instanced draw call for the fountain droplets.
@@ -341,5 +376,5 @@ export function createGarden(gardenGroup) {
     }
   }
   update(0);
-  return { colliders, seats, update, boardTexture, screen };
+  return { colliders, seats, update, boardTexture, screen, updateMembers };
 }
