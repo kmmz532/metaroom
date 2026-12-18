@@ -17,3 +17,8 @@ export function resolveBoxXZ(pos, box, radius) {
   else pos.z = box.maxZ + radius;
   return true;
 }
+
+// Inclusive bounds for an actor center; callers choose any required inset.
+export function withinBoundsXZ(pos, bounds) {
+  return pos.x >= bounds.minX && pos.x <= bounds.maxX && pos.z >= bounds.minZ && pos.z <= bounds.maxZ;
+}
