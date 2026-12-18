@@ -19,6 +19,8 @@ export function createLookInput({
   isPinching = () => false,
   onClick = () => {},
   onAltClick = null,
+  onPrimaryStart = () => false,
+  onPrimaryEnd = () => {},
   onLockChange = () => {}
 }) {
   const state = {
@@ -28,6 +30,12 @@ export function createLookInput({
   // iPad などはポインターロックが使いにくいため、ドラッグで動かす
   const prefersDrag = navigator.maxTouchPoints > 1 && /iPad|Mac/i.test(navigator.platform);
   let pointer = null;
+  let primary = false;
+  function endPrimary() {
+    if (!primary) return;
+    primary = false;
+    onPrimaryEnd();
+  }
   let last = { x: 0, y: 0 };
   let down = { x: 0, y: 0 };
   let cursorHidden = false;
@@ -54,11 +62,13 @@ export function createLookInput({
     pointer = e.pointerId;
     last = { x: e.clientX, y: e.clientY };
     down = { ...last };
+    primary = !e.altKey && onPrimaryStart(e) === true;
     if (!locked()) canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointerup', (e) => {
     if (e.pointerId !== pointer) return;
     pointer = null;
+    if (primary) { endPrimary(); return; }
     if (blocked()) return;
     // onAltClick が false を返したときは、ふつうのクリックとして扱う
     if (onAltClick && e.altKey && onAltClick(e) !== false) return;
@@ -69,12 +79,14 @@ export function createLookInput({
   });
   document.addEventListener('pointerlockchange', () => {
     if (locked() && blocked()) document.exitPointerLock();
+    endPrimary();
     pointer = null;
     hideCursor(false);
     onLockChange(locked() && !blocked());
   });
   addEventListener('pointermove', (e) => {
     if (blocked()) {
+      endPrimary();
       pointer = null;
       if (cursorHidden) hideCursor(false);
       return;
@@ -87,9 +99,10 @@ export function createLookInput({
   });
   for (const type of ['pointercancel', 'lostpointercapture'])
     canvas.addEventListener(type, (e) => {
-      if (e.pointerId === pointer) pointer = null;
+      if (e.pointerId === pointer) { endPrimary(); pointer = null; }
     });
   addEventListener('blur', () => {
+    endPrimary();
     pointer = null;
     hideCursor(false);
   });
@@ -100,7 +113,7 @@ export function createLookInput({
     requestLock,
     hideCursor,
     // ピンチの終わりなど、ドラッグをやめさせるとき
-    cancel: () => (pointer = null),
+    cancel: () => { endPrimary(); pointer = null; },
     setSensitivity(value) {
       state.sensitivity = value;
       savePref('look-sensitivity', value);
