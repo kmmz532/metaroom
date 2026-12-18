@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCharacter, worldMove } from '../src/player/character.js';
+import { wrapAngle } from '../src/util.js';
 
 const bow = { duration: 1 };
 const state = ({ actor, pose, action }) => ({ p: [...actor.position.toArray(), actor.rotation.y], pose: pose(), action: action() });
@@ -33,7 +34,7 @@ test('送った状態を受け取ると、同じ位置・姿勢・動作にな�
   let at = 0;
   for (let i = 0; i < 120; i++) {
     sender.animate(1 / 60, sender.step(1 / 60, i < 90 ? worldMove(0, 1) : null));
-    if (i % 4 === 0) remote.receive(state(sender), (at += 1000 / 15));
+    if (i % 4 === 0) remote.receive({ ...state(sender), time: (at = (i * 1000) / 60) });
     remote.follow(1 / 60);
   }
   for (let i = 0; i < 60; i++) remote.follow(1 / 60);
@@ -41,12 +42,13 @@ test('送った状態を受け取ると、同じ位置・姿勢・動作にな�
   assert.ok(steps.length >= 2);
   sender.act('bow');
   sender.animate(0.2, false);
-  remote.receive(state(sender));
+  remote.receive({ ...state(sender), time: at + 1000 });
+  for (let i = 0; i < 20; i++) remote.follow(1 / 60);
   assert.deepEqual([remote.action().id, remote.action().t], ['bow', 0.2]);
   sender.reset();
   sender.actor.position.x = 30;
-  remote.receive(state(sender));
-  remote.follow(1 / 60);
+  remote.receive({ ...state(sender), time: at + 1100 });
+  for (let i = 0; i < 20; i++) remote.follow(1 / 60);
   assert.equal(remote.actor.position.x, 30);
 });
 
@@ -87,10 +89,10 @@ test('状態が毎秒10回しか届かなくても、足の運びは一定の速
     actual = pose[7] - before;
     before = pose[7];
     pose[7] %= 2 * Math.PI;
-    if (i % 6 === 0) remote.receive({ p: [...sender.actor.position.toArray(), 0], pose, action: sender.action() }, (i * 1000) / 60);
+    if (i % 6 === 0) remote.receive({ p: [...sender.actor.position.toArray(), 0], pose, action: sender.action(), time: (i * 1000) / 60 });
     remote.follow(1 / 60);
     const shown = remote.pose()[7];
-    const moved = shown - last;
+    const moved = wrapAngle(shown - last);
     last = shown;
     return moved;
   };
@@ -104,7 +106,7 @@ test('状態が毎秒10回しか届かなくても、足の運びは一定の速
   assert.ok(Math.abs(moved) < 1e-3);
 });
 
-test('届く間隔が揺れて一部が欠けても、歩いている足は逆に回らない', () => {
+test('届く間隔が揺れて一部が欠けても、歩いている人は一定の速さで進み、足は逆に回らない', () => {
   let seed = 5;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const sender = createCharacter();
@@ -113,6 +115,8 @@ test('届く間隔が揺れて一部が欠けても、歩いている足は逆�
   let due = 0;
   let last = null;
   let slowest = Infinity;
+  let lastZ = 0;
+  const speeds = [];
   for (let i = 0; i < 1800; i++) {
     const now = (i * 1000) / 60;
     sender.animate(1 / 60, sender.step(1 / 60, worldMove(0, 1, { speed: 2.15 })));
@@ -120,13 +124,19 @@ test('届く間隔が揺れて一部が欠けても、歩いている足は逆�
       const pose = sender.pose();
       pose[7] %= 2 * Math.PI;
       due = Math.max(due, now + 80 + random() * 60);
-      queue.push({ due, state: { p: [...sender.actor.position.toArray(), 0], pose, action: sender.action() } });
+      queue.push({ due, state: { p: [...sender.actor.position.toArray(), 0], pose, action: sender.action(), time: now } });
     }
-    while (queue[0]?.due <= now) remote.receive(queue.shift().state, now);
+    while (queue[0]?.due <= now) remote.receive(queue.shift().state);
     remote.follow(1 / 60);
     const phase = remote.pose()?.[7];
-    if (last !== null && i > 120) slowest = Math.min(slowest, phase - last);
+    if (last !== null && i > 120) slowest = Math.min(slowest, wrapAngle(phase - last));
     last = phase ?? null;
+    if (i > 180) speeds.push((remote.actor.position.z - lastZ) * 60);
+    lastZ = remote.actor.position.z;
   }
   assert.ok(slowest >= 0, String(slowest));
+  speeds.sort((a, b) => a - b);
+  // 欠落が続いたときは一瞬待つため、両端の 3% を除いて比べる
+  const at = (share) => speeds[Math.floor(speeds.length * share)];
+  assert.ok(at(0.03) > 2 && at(0.97) < 2.7, `${at(0.03)}〜${at(0.97)}`);
 });

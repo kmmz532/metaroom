@@ -1,11 +1,11 @@
 const encoder = new TextEncoder(),
   decoder = new TextDecoder('utf-8', { fatal: true });
 const MAGIC = 0x4357;
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 export const COMPACT_POSITION_LIMIT = 32;
 export const POSITION_LIMIT = 2048;
 // Both formats preserve millimetre precision. Flag 2 selects int32 coordinates.
-const HEADER = 39, WIDE_HEADER = 45,
+const HEADER = 43, WIDE_HEADER = 49,
   MAX_ACTION = 2048;
 export function encodeState(m) {
   if (
@@ -39,7 +39,9 @@ export function encodeState(m) {
   d.setUint8(4, id.length);
   d.setUint16(5, action.length, true);
   d.setUint32(7, m.seq, true);
-  let o = 11;
+  // 送り手の時計（ミリ秒）。受け取る側が、送られた間隔どおりに再生するために使う
+  d.setUint32(11, Math.round(m.time || 0) >>> 0, true);
+  let o = 15;
   for(let i=0;i<3;i++){const mm=Math.round(m.p[i]*1000);if(wide){d.setInt32(o,mm,true);o+=4;}else{d.setInt16(o,mm,true);o+=2;}}
   d.setFloat32(o, m.p[3], true);
   o += 4;
@@ -59,10 +61,11 @@ export function decodeState(b) {
     const flags = d.getUint8(3),
       il = d.getUint8(4),
       al = d.getUint16(5, true),
-      seq = d.getUint32(7, true);
+      seq = d.getUint32(7, true),
+      time = d.getUint32(11, true);
     const wide=Boolean(flags&2);
     if (flags > 3 || al > MAX_ACTION || b.byteLength !== (wide?WIDE_HEADER:HEADER) + il + al) return null;
-    let o = 11;
+    let o = 15;
     const p = [];
     for(let i=0;i<3;i++){p.push((wide?d.getInt32(o,true):d.getInt16(o,true))/1000);o+=wide?4:2;}
     if(p.some(v=>Math.abs(v)>(wide?POSITION_LIMIT:COMPACT_POSITION_LIMIT)))return null;
@@ -76,7 +79,7 @@ export function decodeState(b) {
     const id = decoder.decode(u.subarray(o, o + il)),
       action = JSON.parse(decoder.decode(u.subarray(o + il)));
     if (action !== null && (typeof action !== 'object' || Array.isArray(action))) return null;
-    return { type: 'state', seq, id, p, pose: flags&1 ? pose : null, action };
+    return { type: 'state', seq, time, id, p, pose: flags&1 ? pose : null, action };
   } catch {
     return null;
   }

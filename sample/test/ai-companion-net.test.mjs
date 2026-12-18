@@ -35,7 +35,7 @@ test('a guest shows the companion where the host moved it', async () => {
   let net;
   for (let i = 0; i < 240; i++) {
     host.update(1 / 60, { friend, goal: friend.position, reach: 1.6, action: { area: 'room' } }, world);
-    if (i % 6 === 0) net = readState(packState(host.record, { avatar: '', pose: host.pose() }));
+    if (i % 6 === 0) net = readState(packState(host.record, { avatar: '', pose: host.pose(), time: (i * 1000) / 60 }));
     guest.follow(1 / 60, net, net.action, true);
   }
   assert.ok(host.record.position.distanceTo(friend.position) < 1.8);

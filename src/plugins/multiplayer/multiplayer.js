@@ -158,7 +158,7 @@ export function createMultiplayer({
   // ほかの参加者が座っている椅子か（腰を下ろした参加者が、座面の近くにいるか）
   function isSeatOccupied(seat) {
     for (const { character } of remotes.values()) {
-      const sit = (character.pose() ?? character.received().pose)?.[0] ?? 0;
+      const sit = character.pose()?.[0] ?? 0;
       const { x, z } = character.actor.position;
       if (sit > 0.3 && Math.hypot(x - seat.x, z - (seat.wz ?? seat.z)) < 0.45)
         return true;
@@ -496,7 +496,7 @@ export function createMultiplayer({
   }
   const positionLimit=Math.max(bounds.x,bounds.z,Math.abs(bounds.yMin),Math.abs(bounds.yMax));
   const valid = (p) => isValidPosition(p, bounds);
-  function receive(id, p, pose, action) {
+  function receive(id, { p, pose, action, time }) {
     if (!valid(p) || id === session.selfId) return;
     let r = remotes.get(id);
     if (!r) {
@@ -512,7 +512,7 @@ export function createMultiplayer({
         onStep(run, side) {
           // 表示していないエリアにいる参加者の足音は鳴らさない
           if (added.shown === false || mutedMembers.has(id)) return;
-          const spatial = spatialFor(character.received().position);
+          const spatial = spatialFor(character.actor.position);
           playFootstep(run, side, spatial);
           hooks.emit('multiplayer:footstep', run, side, spatial);
         }
@@ -532,7 +532,7 @@ export function createMultiplayer({
       clean = hooks.applyFilters('multiplayer:receive-action', clean, action, id);
       if (Number.isInteger(action.steps) && action.steps >= 0 && action.steps <= 0xffffffff) clean.steps = action.steps;
     }
-    r.character.receive({ p, pose: cleanPose(pose), action: clean });
+    r.character.receive({ p, pose: cleanPose(pose), action: clean, time });
     avatars.requestMissing(id);
   }
   let stateSequence = 0;
@@ -629,11 +629,12 @@ export function createMultiplayer({
       link.last = now;
       if (session.isHost) {
         if (!valid(m.p) || !members.has(c.peer)) return;
-        receive(c.peer, m.p, m.pose, m.action);
+        receive(c.peer, m);
         broadcast(
           {
             type: 'state',
             seq: m.seq,
+            time: m.time,
             id: c.peer,
             p: m.p,
             pose: remotes.get(c.peer)?.character.received().pose,
@@ -641,7 +642,7 @@ export function createMultiplayer({
           },
           c.peer
         );
-      } else if (typeof m.id === 'string' && members.has(m.id)) receive(m.id, m.p, m.pose, m.action);
+      } else if (typeof m.id === 'string' && members.has(m.id)) receive(m.id, m);
     } else if (!session.isHost && m.type === 'leave' && typeof m.id === 'string') {
       link.sequences.forget(m.id);
       remove(m.id);
@@ -718,7 +719,13 @@ export function createMultiplayer({
       r.overrides = {};
       const { actor } = r.character;
       listed.push({
-        ...describeRemote(id, r, { position: actor.position, heading: actor.rotation.y, pose: r.character.pose() }),
+        ...describeRemote(id, {
+          position: actor.position,
+          heading: actor.rotation.y,
+          pose: r.character.pose(),
+          action: r.character.action(),
+          at: performance.now() - r.character.actionAge() * 1000
+        }),
         rightHand: avatars.refs.get(id)?.controller?.rig?.rightHand ?? null,
         overrides: r.overrides
       });
@@ -803,6 +810,7 @@ export function createMultiplayer({
     const state = {
       type: 'state',
       seq: (stateSequence = (stateSequence + 1) >>> 0),
+      time: performance.now(),
       id: session.selfId,
       p: [x, y, z, playerGroup.rotation.y],
       pose,
@@ -847,11 +855,10 @@ export function createMultiplayer({
 
   // Gameplay uses received positions, not camera-dependent interpolation.
   function remoteStates(){
-    return Array.from(remotes,([id,r])=>describeRemote(id,r,r.character.received()));
+    return Array.from(remotes,([id,r])=>describeRemote(id,r.character.received()));
   }
-  // 参加者の一覧の1件。action と actionAt は届いた値、位置と姿勢は渡した値を使う
-  function describeRemote(id, { character }, { position: { x, y, z }, heading, pose }) {
-    const { action, at } = character.received();
+  // 参加者の一覧の1件。state は、表示している状態か、最後に届いた状態
+  function describeRemote(id, { position: { x, y, z }, heading, pose, action, at }) {
     return {
       id,
       position: { x, y, z },

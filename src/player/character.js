@@ -3,22 +3,22 @@
 //
 //   入力  step(dt, move, busy)    操作やAIが決めた移動 { forward, right, speed?, turnRate?, dt? }（配列なら順に進める）
 //         act(id, params)         続けたい動作。前と同じ間は始め直さない / playEmote(id, def, params): 必ず始める
-//         receive(state, at)      通信で届いた { p: [x, y, z, 向き], pose, action }。以後は follow(dt) で追う
+//         receive(state, at)      通信で届いた { p: [x, y, z, 向き], pose, action, time }。以後は follow(dt) で追う。
+//                                 time は送り手の時計（ミリ秒）
 //   出力  pose()・action()        アバターの姿勢と、ほかの参加者へ送る動作（どの入力でも同じ形）
 //         place(ref)・render(ref, dt, action)   アバター（{ actor, controller }）の位置と、姿勢・表情の更新
 //
 // 毎フレームの順は step（または follow）→ animate → render とする。follow の後の animate は不要。
 import * as THREE from 'three';
-import { advanceEmote, createEmoteState, createGait, followBlend, startEmote, stopEmote } from '../avatar/pose.js';
+import { advanceEmote, createEmoteState, createGait, startEmote, stopEmote } from '../avatar/pose.js';
+import { createPlayback } from '../multiplayer/playback.js';
 import { nextRemoteFootstep } from '../multiplayer/remote-footsteps.js';
-import { dampHeading, motionBlend, wrapAngle } from '../util.js';
+import { wrapAngle } from '../util.js';
 import { createMovement } from './movement.js';
 import { createSitState, createSitting } from './sitting.js';
 
-const TELEPORT_DISTANCE = 4; // m。通信が0.5秒ほど途切れて走った距離より長くする
+const TELEPORT_DISTANCE = 4; // m。届いた状態の間がこれより離れていれば、途中を滑らせない
 const FACE_RATE = 10;
-const PHASE_AHEAD = 0.3; // 秒。次の状態が届くまで、歩行の位相を先へ進める時間の上限
-const PHASE_WINDOW = 0.5; // 秒。足の運びの速さを求める期間。届く間隔のばらつきをならす
 const noop = () => {};
 
 // 部屋の座標での向き（dx, dz）を、視点を持たない人物の移動の入力にする
@@ -116,71 +116,50 @@ export function createCharacter({
   }
 
   // ---- 入力: 通信 ----
-  let received = null; // 最後に届いた状態 { position, heading, pose, action, at }
-  let shownPose = null; // 届いた姿勢へ滑らかに近づけている値
-  let phaseRate = 0; // 届いた歩行の位相から求めた、足の運びの速さ（rad/s）
-  let phases = []; // 最近届いた歩行の位相 [{ at, cycle }]。cycle は一周しても 0 に戻さない値
-  let sinceReceive = 0;
+  let received = null; // 最後に届いた状態 { position, heading, pose, action, at, time }
+  let shown = null; // 表示している状態 { pose, action, age }。届いたものより少し遅れる
+  const playback = createPlayback();
   const footsteps = {};
-  function receive({ p, pose, action }, at = performance.now()) {
+  function receive({ p, pose, action, time = performance.now() }, at = performance.now()) {
     const first = !received;
-    if (pose) trackPhase(pose[7], at);
-    sinceReceive = 0;
-    received = { position: { x: p[0], y: p[1], z: p[2] }, heading: p[3], pose: pose ?? received?.pose ?? null, action, at };
-    if (first) snap();
-    const side = nextRemoteFootstep(footsteps, action?.steps, at);
-    if (side !== null) onStep(received.pose?.[5] ?? 0, side);
+    received = { position: { x: p[0], y: p[1], z: p[2] }, heading: p[3], pose: pose ?? received?.pose ?? null, action, at, time };
+    playback.push(received);
+    if (first) show(received, received, 0, 0);
   }
-  function trackPhase(phase, at) {
-    const last = phases.at(-1);
-    const elapsed = last ? (at - last.at) / 1000 : 0;
-    const moved = last ? wrapAngle(phase - last.cycle - phaseRate * elapsed) + phaseRate * elapsed : 0;
-    // 歩き始め・停止・長い途切れでは、前の速さを引き継がない
-    if (!last || elapsed > PHASE_WINDOW || Math.abs(wrapAngle(phase - last.cycle)) < 1e-6) {
-      phases = [{ at, cycle: phase }];
-      phaseRate = 0;
-      return;
-    }
-    phases.push({ at, cycle: last.cycle + moved });
-    while (phases.length > 2 && at - phases[0].at > PHASE_WINDOW * 1000) phases.shift();
-    const seconds = (at - phases[0].at) / 1000;
-    // まとめて届いた直後は期間が短すぎるため、速さを変えない
-    if (seconds > 0.04) phaseRate = Math.max(0, (phases.at(-1).cycle - phases[0].cycle) / seconds);
+  function show(from, to, mix, age) {
+    const { x, y, z } = to.position;
+    // 部屋の移動などで離れた場所へ移ったときは、壁を抜けて滑らないよう、着いた時刻にすぐ移す
+    const jump = Math.hypot(x - from.position.x, y - from.position.y, z - from.position.z) > TELEPORT_DISTANCE;
+    const k = jump ? 0 : mix;
+    actor.position.copy(from.position).lerp(to.position, k);
+    actor.rotation.y = from.heading + wrapAngle(to.heading - from.heading) * k;
+    const pose = from.pose && to.pose ? from.pose.map((v, i) => (i === 7 ? v + phaseStep(v, to.pose[7]) * k : v + (to.pose[i] - v) * k)) : from.pose;
+    shown = { pose, action: from.action, age };
   }
-  function snap() {
-    actor.position.copy(received.position);
-    actor.rotation.y = received.heading;
+  // 歩行の位相は進む方へ変える。半周を超えて進んだ分を、逆向きの動きにしない
+  function phaseStep(from, to) {
+    const step = wrapAngle(to - from);
+    return step < -0.1 ? step + Math.PI * 2 : step;
   }
   function follow(dt) {
-    if (!received) return;
-    const { position, heading, pose } = received;
-    // 部屋の移動などで離れた場所へ移ったときは、壁を抜けて滑らないようすぐに移す
-    if (actor.position.distanceToSquared(position) > TELEPORT_DISTANCE ** 2) snap();
-    actor.position.lerp(position, motionBlend(dt, 12));
-    actor.rotation.y = dampHeading(actor.rotation.y, heading, dt, 12);
-    if (!pose) return;
-    shownPose ??= pose.slice();
-    for (let i = 0; i < 7; i++) shownPose[i] = followBlend(shownPose[i], pose[i], dt);
-    // 歩行の位相は、届いた値へ追い付くだけでは足が速くなったり遅くなったりするため、次が届くまで同じ速さで進める
-    sinceReceive += dt;
-    const ahead = phaseRate * Math.min(sinceReceive, PHASE_AHEAD);
-    const step = sinceReceive < PHASE_AHEAD ? phaseRate * dt : 0;
-    const error = wrapAngle(pose[7] + ahead - shownPose[7] - step);
-    // 歩いている間は、ずれを少しずつ直す（足が逆に回ったり、急に速くなったりしないようにする）
-    // 次の状態がしばらく届かない間は、その場で待つ
-    const correction = phaseRate ? THREE.MathUtils.clamp(error * motionBlend(dt, 5), -step / 2, step / 2) : error * motionBlend(dt, 12);
-    shownPose[7] += step + correction;
+    const now = playback.advance(dt);
+    if (!now) return;
+    show(now.from, now.to, now.mix, now.age);
+    for (const { action, pose, time } of now.advanced) {
+      const side = nextRemoteFootstep(footsteps, action?.steps, time);
+      if (side !== null) onStep(pose?.[5] ?? 0, side);
+    }
   }
 
   // ---- 出力 ----
   // [着席, しゃがみ, 深いしゃがみ, 伏せ, 歩行, 走行, 全力, 歩行の位相]。姿勢がまだ届いていなければ null
   function pose() {
-    if (received) return shownPose;
+    if (shown) return shown.pose;
     const { crouchBlend, deepCrouchBlend, proneBlend } = movement.state;
     return gait.pose(sitState.blend, crouchBlend, deepCrouchBlend, proneBlend);
   }
   function action() {
-    if (received) return received.action;
+    if (shown) return shown.action;
     return {
       steps: Math.floor(gait.state.cycle / Math.PI) >>> 0,
       id: emote.id,
@@ -192,7 +171,7 @@ export function createCharacter({
     };
   }
   // action() の時刻からの経過（秒）。届いた動作は、次に届くまで時間だけを進める
-  const actionAge = () => (received ? Math.max(0, (performance.now() - received.at) / 1000) : 0);
+  const actionAge = () => shown?.age ?? 0;
   function place(ref) {
     const target = ref.actor || ref.root;
     target.position.copy(actor.position);
@@ -219,6 +198,7 @@ export function createCharacter({
     received: () => received,
     pose,
     action,
+    actionAge,
     place,
     render
   };

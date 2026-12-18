@@ -52,6 +52,7 @@ npm のスコープ（`@metaroom`）は、公開の前に取得する。取得�
 | `avatar/first-person.js` | 一人称視点で自分の腕を表示する処理 |
 | `avatar/face-tracking.js` | Webカメラによる表情・頭・手の追跡 |
 | `avatar/avatar-lod.js` | ほかの参加者のアバターの更新間隔と、画面外の描画の省略 |
+| `multiplayer/playback.js` | 受信した状態を送信時刻の間隔どおりに少し遅らせて再生する処理 |
 | `multiplayer/` | 状態の通信形式と送信の判定、ほかの参加者の足音、アバター共有の設定 |
 | `render-quality.js` | 描画の解像度（画質）と、負荷に応じた自動調整 |
 | `audio.js` | 効果音と足音 |

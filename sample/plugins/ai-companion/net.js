@@ -13,10 +13,11 @@ const round = (key, value) => (typeof value === 'number' ? Math.round(value * 10
 
 export function cleanCompanionName(value){return typeof value==='string'?value.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,24):'';}
 // pose・歩数・動作の時刻は、ほかの参加者の状態（multiplayer の state）と同じ意味
-export function packState(record, { avatar, pose, name }) {
+export function packState(record, { avatar, pose, name, time = performance.now() }) {
   const { id, params, expression, look, blink, steps, t, blend, ...rest } = compactAction(record.action);
   const state = {
     v: avatar,
+    w: Math.round(time),
     p: [record.position.x, record.position.y, record.position.z, record.heading],
     q: pose.map((v,i)=>Math.round((i===7?v%(2*Math.PI):v)*100)/100),
     k: steps,
@@ -56,6 +57,7 @@ export function readState(raw) {
     avatar: typeof raw.v === 'string' && raw.v.length <= 64 ? raw.v : '',
     p: [...raw.p],
     pose: cleanPose(raw.q),
+    time: Number.isFinite(raw.w) ? raw.w : undefined,
     name:cleanCompanionName(raw.m),
     action,
     raw: { ...extra, hotelReach: raw.r }

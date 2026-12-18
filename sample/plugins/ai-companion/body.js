@@ -349,7 +349,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     visible = shown;
     if (net !== lastNet) {
       lastNet = net;
-      character.receive({ p: net.p, pose: net.pose, action });
+      character.receive({ p: net.p, pose: net.pose, action, time: net.time });
     }
     character.follow(dt);
     placed = true;
@@ -365,7 +365,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   // アバターの表示。視線と表情を決め、姿勢は character が付ける
   function show(dt, speed, intent, look) {
     scanRemaining -= dt;
-    record.actionAt = character.received()?.at ?? performance.now();
+    record.actionAt = performance.now() - character.actionAge() * 1000;
     // 動作の ID・時刻と体の状態は character のものを使う（終わった動作は送らない）
     record.action = { blink: true, look: [0, 0], ...intent.action, ...character.action() };
 
