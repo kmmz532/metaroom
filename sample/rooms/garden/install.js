@@ -93,11 +93,11 @@ export function installGarden(app, group) {
       restitution: 0.8, friction: 1.4, color: '#72a9df', radius: 0.16
     }));
   }
-  // Arrival points by place name (PLACES). Yaw 0 faces south (+Z); places face north unless set.
-  const SPAWN_YAW = { stage: Math.PI / 2, whiteboard: -Math.PI / 2 };
+  // Arrival points by place name (PLACES). Yaw 0 faces north (-Z), -PI/2 faces east.
+  const SPAWN_YAW = { stage: -Math.PI / 2, whiteboard: Math.PI / 2 };
   function spawnPoint(name) {
     const place = PLACES[name];
-    return place ? { ...at(place.x, place.z), yaw: SPAWN_YAW[name] ?? Math.PI } : null;
+    return place ? { ...at(place.x, place.z), yaw: SPAWN_YAW[name] ?? 0 } : null;
   }
   return { ...garden, installPlay, spawnPoint };
 }
