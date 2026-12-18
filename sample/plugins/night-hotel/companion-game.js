@@ -208,7 +208,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     const frontier = rooms.find((room) => room.number === s.room);
     const kind = frontier.plan.threat;
     const danger = inDanger(s.phase);
-    base.hotelFear = perceivedPhase(s) === 'waiting' ? 0.35 : s.phase === 'warning' || s.phase === 'rebound' ? 0.75 : s.phase === 'passing' || isChasePhase(s.phase) ? 1 : 0;
+    base.hotelFear = perceivedPhase(s) === 'waiting' ? 0.35 : s.phase === 'warning' || perceivedPhase(s) === 'rebound' ? 0.75 : s.phase === 'passing' || isChasePhase(s.phase) ? 1 : 0;
     base.hotelGaze = base.hotelFear ? Math.min(1, 0.45 + base.hotelFear * 0.75) : 0;
     const here = rooms.find(room => contains(room.bounds, at)) ?? frontier;
     const needsLight = roomUnpowered(s, here.plan, here.number) && !terminal(s.phase);
