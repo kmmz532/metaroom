@@ -75,6 +75,23 @@ export function contourClipPath(pixels, width, height, viewportWidth, viewportHe
       const a = loop[(i+loop.length-1)%loop.length], c = loop[(i+1)%loop.length];
       return (b[0]-a[0])*(c[1]-b[1]) !== (b[1]-a[1])*(c[0]-b[0]);
     });
+    // Remove only shallow deviations, keeping small contours intact.
+    // Half-grid units: 0.5 corresponds to a quarter of a mask cell.
+    if (reduced.length > 8) {
+      for (let i = reduced.length - 1; i >= 0 && reduced.length > 8; i--) {
+        const a = reduced[(i + reduced.length - 1) % reduced.length];
+        const b = reduced[i];
+        const c = reduced[(i + 1) % reduced.length];
+        const dx = c[0] - a[0], dy = c[1] - a[1];
+        const length = Math.hypot(dx, dy);
+        const projection = (b[0] - a[0]) * dx + (b[1] - a[1]) * dy;
+        if (length && projection > 0 && projection < length * length &&
+            Math.abs(dx * (b[1] - a[1]) - dy * (b[0] - a[0])) / length <= 0.5) {
+          reduced.splice(i, 1);
+          i--;
+        }
+      }
+    }
     commands.push(reduced.map(([x,y],i) => (i?'L':'M')+(offsetX+x*viewportWidth/(2*width))+' '+(offsetY+y*viewportHeight/(2*height))).join(' ')+'Z');
   }
   return { clipPath: commands.length ? `path(evenodd, "${commands.join(' ')}")` : 'inset(100%)', rectangles: 0, contours: commands.length };
