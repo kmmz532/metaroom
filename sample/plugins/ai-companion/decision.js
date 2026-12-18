@@ -21,8 +21,9 @@ export function decisionMessages(facts) {
 
 export function parseDecision(raw, facts) {
   const action = String(raw ?? '').trim().toLowerCase().match(/^(?:\*\*|`)?(search|follow|rest|inspect-[a-f]|hide-\d+)(?:\*\*|`)?(?=$|[\s.!:])/)?.[1];
-  const source = String(raw ?? '').trim();
-  const labeled = source.match(/^(?:selectedAction|action)\s*:\s*["'`]?([a-z]+(?:-[a-z0-9]+)?)["'`]?\s*\.?$/i)?.[1]?.toLowerCase();
+  const source = String(raw ?? '').trim().replace(/^\x60{3}(?:json|text)?[ \t]*\r?\n([\s\S]*?)\r?\n\x60{3}$/i, '$1').trim();
+  const labeled = source.match(/^(?:\*\*)?(?:selected[\s_-]*action|final[\s_-]*action|action|decision)(?:\*\*)?\s*:\s*(?:\*\*)?["'\x60]?([a-z]+(?:-[a-z0-9]+)?)["'\x60]?(?:\*\*)?\s*\.?$/i)?.[1]?.toLowerCase();
+  const standalone = source.match(/^(?:\*\*)?["'\x60]?([a-z]+(?:-[a-z0-9]+)?)["'\x60]?(?:\*\*)?\s*\.?$/i)?.[1]?.toLowerCase();
   let jsonAction;
   try {
     const value = JSON.parse(source);
@@ -31,6 +32,6 @@ export function parseDecision(raw, facts) {
       if (keys.length === 1 && ['selectedAction', 'action'].includes(keys[0]) && typeof value[keys[0]] === 'string') jsonAction = value[keys[0]].toLowerCase();
     }
   } catch { /* Not a JSON action. */ }
-  const selected = action ?? labeled ?? jsonAction;
+  const selected = standalone ?? labeled ?? jsonAction ?? action;
   return allowedActions(facts).includes(selected) ? selected : null;
 }

@@ -41,3 +41,13 @@ test('accept explicit labeled and JSON decisions without guessing from reasoning
   assert.equal(parseDecision('selectedAction: "search" or follow', facts), null);
   assert.equal(parseDecision('{"action":"search","selectedAction":"follow"}', facts), null);
 });
+
+test('accept formatting variation but reject ambiguous labeled decisions', () => {
+  const facts = { doors: [{ id: 'C' }] };
+  assert.equal(parseDecision('Selected Action: **INSPECT-C**', facts), 'inspect-c');
+  assert.equal(parseDecision('Final action: `search`', facts), 'search');
+  assert.equal(parseDecision('"follow"', facts), 'follow');
+  assert.equal(parseDecision('Decision: search or follow', facts), null);
+  assert.equal(parseDecision('Do not search', facts), null);
+  assert.equal(parseDecision('Action: inspect-f', facts), null);
+});
