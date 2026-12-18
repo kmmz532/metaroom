@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HOTEL_SITE } from './hotel-site.js';
 
 function masonryTexture(kind) {
   const canvas = document.createElement('canvas');
@@ -32,7 +33,6 @@ function masonryTexture(kind) {
   return map;
 }
 
-export const HOTEL_SITE = { x: -8, z: -30 };
 
 export function createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow, flowers, group, addSeat }) {
   const { x, z } = HOTEL_SITE;
@@ -205,6 +205,7 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
     }
   }
   // Dynamic elements are installed after static batching by the caller.
+  // The returned function adds the porch lights and returns their night update.
   return function createAnimation() {
     const lights = [];
     for (const side of [-1,1]) {
@@ -213,7 +214,7 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
       group.add(light);
       lights.push(light);
     }
-    return (_dt, night) => {
+    return (night) => {
       lit.emissiveIntensity=.05+night*.95;
       for(const light of lights) light.intensity=night*12;
     };

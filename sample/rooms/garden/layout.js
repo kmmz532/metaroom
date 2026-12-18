@@ -1,3 +1,25 @@
+import { HOTEL_SITE } from './hotel-site.js';
+
+// Garden origin in world space; layout coordinates below are local to it.
+export const GARDEN = { x: 0, z: -40, half: 24, north: 42 };
+export const GARDEN_BOUNDS = {
+  minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half,
+  minZ: GARDEN.z - GARDEN.north, maxZ: GARDEN.z + GARDEN.half
+};
+// The return portal; every facility must be reachable on foot from here.
+export const GARDEN_ENTRY = { x: GARDEN.x, z: GARDEN.z + GARDEN.half - 1 };
+export const DESTINATIONS = [
+  { id: 'plaza', x: 0, z: 0 },
+  { id: 'hotel', x: HOTEL_SITE.x, z: HOTEL_SITE.z + 3.5 },
+  { id: 'clubroom', x: 3, z: -22 },
+  { id: 'stage', x: 8.5, z: 16 },
+  { id: 'mirror', x: 16, z: 0 },
+  { id: 'whiteboard', x: -16, z: 5.8 },
+  { id: 'play-lawn', x: -16, z: 12 },
+  { id: 'pavilion', x: 15, z: -12 },
+  { id: 'photo', x: -16, z: -6 }
+].map(p => ({ ...p, x: p.x + GARDEN.x, z: p.z + GARDEN.z }));
+
 export const WALKWAYS = [
   { id: 'central', x: 0, z: 0, width: 4, depth: 48 },
   { id: 'west-ring', x: -20, z: 0, width: 2.4, depth: 37.6 },

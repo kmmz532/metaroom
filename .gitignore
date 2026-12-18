@@ -1,2 +1,5 @@
 node_modules/
 dist-sample/
+
+# Poly Haven textures downloaded at build time (npm run sample:assets)
+sample/public/garden-materials/

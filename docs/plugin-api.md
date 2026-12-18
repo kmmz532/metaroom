@@ -393,6 +393,14 @@ room.add(glass);
 
 画質は `off`・`low`・`standard`・`high` とし、設定画面の「画質」で変更する。既定はタッチ端末では `low`、ほかは `standard` とする。設定画面の「画質」には、フック `settings:quality`（書き換え、項目の配列）で項目を追加できる。
 
+## daylight プラグイン
+
+`daylight` は、端末の時刻から夜の度合い `night`（0 は昼、1 は夜）と夕焼けの度合い `dusk` を求める。値が変わると、フック `daylight:change`（`{ night, dusk, hour }`）で通知する。`state()` は今の値を返す。`createSky({ radius, stars })` は空と星の `THREE.Group` を返し、昼夜に合わせて色を変える。`now` で時刻の取得方法を、`dawn`・`dusk`（`[開始, 終了]` の時）で明暗が切り替わる時間帯を変更できる。
+
+## video-player プラグイン
+
+`video-player` は、`screen` プラグインの画面に YouTube の動画か HTTPS の動画ファイルを映す。`open(screenId, { title })` は URL を入力するダイアログを開き、`play(screenId, url)` は再生し（使用できない URL なら `false`）、`stop(screenId)` は停止する。画面が非表示になると再生を停止する。URL の判定は `metaroom/plugins/video-player/media-source.js` の `mediaSource(url)` で行う。
+
 ## avatar-customize プラグイン
 
 `avatar-customize` は、アクションメニューの「アバター」に「カスタマイズ」を加え、標準アバターの色・着せ替え・部位の表示を変更する画面を開く。`player` に `createPlayer` の戻り値を渡す。設定は標準アバターの `id` ごとに `storageKey`（既定 `avatar-custom`）へ保存し、マルチプレイの参加者の画面にも反映する。戻り値の API は `open()` とする。

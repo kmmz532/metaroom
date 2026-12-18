@@ -5,7 +5,8 @@ import { createPlayer, createMetaroom } from 'metaroom';
 import * as THREE from 'three';
 import help from './plugins/help/index.js';
 import { createLobby } from './rooms/lobby/index.js';
-import { GARDEN, HOTEL_SITE, createGarden } from './rooms/garden/index.js';
+import { GARDEN, HOTEL_SITE } from './rooms/garden/index.js';
+import { installGarden } from './rooms/garden/install.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 import { AVATAR_FILE_ACCEPT } from 'metaroom/avatar/avatar-loader.js';
@@ -23,11 +24,7 @@ import { startSamplePwa } from './pwa.js';
 import assets, { shaders } from 'virtual:metaroom-assets';
 import avatars from 'virtual:metaroom-avatars';
 import audio from 'metaroom/plugins/audio';
-import screen from 'metaroom/plugins/screen';
-import paint, { lang as paintLang } from 'metaroom/plugins/paint';
-import spatialPen from 'metaroom/plugins/spatial-pen';
-import ball from 'metaroom/plugins/ball';
-import mirror from 'metaroom/plugins/mirror';
+import { lang as paintLang } from 'metaroom/plugins/paint';
 import portal from 'metaroom/plugins/portal';
 import portalGate from './plugins/portal-gate/index.js';
 import shaderStyles from 'metaroom/plugins/shaders';
@@ -94,96 +91,7 @@ const CEILING = 2.8;
 const { colliders, seats } = createLobby(roomGroup, HALF, CEILING);
 
 // ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 48 m × 奥行き 48 m） ----
-const garden = createGarden(gardenGroup);
-hooks.on('frame', garden.update);
-host.use(screen());
-const gardenScreens = host.plugins.get('screen');
-gardenScreens.add('garden-stage', { mesh: garden.screen, size: [7.2, 2.4] });
-host.use(paint({
-  id: 'garden-paint',
-  texture: garden.boardTexture,
-  storageKey: 'sample:garden-board',
-  sharedKey: 'garden.board',
-  openDialog: (...args) => dialog.openDialog(...args),
-  onDialogClose: (fn) => dialog.onDialogClose(fn),
-  showToast
-}));
-const gardenVideo = document.createElement('video');
-gardenVideo.playsInline = true;
-gardenVideo.crossOrigin = 'anonymous';
-host.registries.register('interactable', 'garden-equipment', { action: () => [
-  {
-    target: { x: GARDEN.x - 16, z: GARDEN.z + 5.5 },
-    name: 'ホワイトボード',
-    verb: '描く',
-    reach: 2,
-    label: 'Garden: Whiteboard',
-    visible: () => host.plugins.get('portal')?.area() === 'garden',
-    dialog: true,
-    run: () => host.plugins.get('garden-paint').open()
-  },
-  {
-    target: { x: GARDEN.x + 8.5, z: GARDEN.z + 16.5 },
-    name: 'ステージスクリーン',
-    verb: '動画再生',
-    reach: 2.5,
-    label: 'Garden: Video',
-    visible: () => host.plugins.get('portal')?.area() === 'garden',
-    dialog: true,
-    run: () => {
-      const panel = document.createElement('div');
-      const url = document.createElement('input');
-      url.type = 'url';
-      url.placeholder = 'YouTube URL / https://example.org/video.mp4';
-      const play = document.createElement('button');
-      play.textContent = '再生';
-      play.onclick = async () => {
-        try {
-          const source = new URL(url.value);
-          if (source.protocol !== 'https:' || source.username || source.password) throw new Error('HTTPS URL required');
-          const hostname = source.hostname.toLowerCase();
-          const youtube = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'www.youtube-nocookie.com'].includes(hostname);
-          if (youtube) {
-            const id = hostname === 'youtu.be' ? source.pathname.split('/')[1] : source.pathname === '/watch' ? source.searchParams.get('v') : /^\/(embed|shorts|live)\//.test(source.pathname) ? source.pathname.split('/')[2] : null;
-            if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) throw new Error('Invalid YouTube video ID');
-            gardenVideo.pause();
-            gardenVideo.removeAttribute('src');
-            gardenVideo.load();
-            const frame = document.createElement('iframe');
-            frame.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1';
-            frame.title = 'YouTube';
-            frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
-            frame.referrerPolicy = 'strict-origin-when-cross-origin';
-            Object.assign(frame.style, { width: '100%', height: '100%', border: '0' });
-            gardenScreens.showElement('garden-stage', frame);
-            return;
-          }
-          gardenVideo.src = source.href;
-          gardenScreens.showVideo('garden-stage', gardenVideo);
-          await gardenVideo.play();
-        } catch {
-          showToast('動画を再生できない');
-        }
-      };
-      const stop = document.createElement('button');
-      stop.textContent = '停止';
-      stop.onclick = () => {
-        gardenVideo.pause();
-        gardenVideo.removeAttribute('src');
-        gardenVideo.load();
-        gardenScreens.clear('garden-stage');
-      };
-      panel.append(url, play, stop);
-      dialog.openDialog('garden-video', '動画プレーヤー', panel);
-    }
-  }
-].filter(item => gardenGroup.visible && (item.visible?.() ?? true)) });
-hooks.on('frame', () => {
-  if (!gardenGroup.visible) {
-    if (!gardenVideo.paused) gardenVideo.pause();
-    if (gardenScreens.get('garden-stage')?.element) gardenScreens.clear('garden-stage');
-  }
-});
+const garden = installGarden(app, gardenGroup);
 
 // ---- エリア（歩ける空間。createPlayer が今いるエリアの範囲にプレイヤーとカメラを収める） ----
 host.registries.register('area', 'room', {
@@ -192,16 +100,6 @@ host.registries.register('area', 'room', {
   camera: { bounds: { minX: -HALF, maxX: HALF, minZ: -HALF - 0.65, maxZ: HALF } },
   colliders: () => colliders,
   supports: () => colliders.filter((box) => box.topY !== undefined)
-});
-host.registries.register('area', 'garden', {
-  group: gardenGroup,
-  bounds: {
-    minX: GARDEN.x - GARDEN.half,
-    maxX: GARDEN.x + GARDEN.half,
-    minZ: GARDEN.z - GARDEN.north,
-    maxZ: GARDEN.z + GARDEN.half
-  },
-  colliders: () => garden.colliders
 });
 
 // ---- ポータル（portal プラグイン。入ると、もう一方のエリアのポータルの前へ移る） ----
@@ -293,13 +191,6 @@ host.use(
   })
 );
 
-// ---- 庭の鏡（mirror プラグイン） ----
-host.use(mirror({ prefPrefix: 'sample:' }));
-const gardenMirror = host.plugins.get('mirror').create({ width: 8, height: 2.8, frame: 0x505b61 });
-gardenMirror.position.set(GARDEN.x + 18.05, 0.1, GARDEN.z);
-gardenMirror.rotation.y = -Math.PI / 2;
-gardenGroup.add(gardenMirror);
-
 // ---- ほかのワールドへのポータル（world-link プラグイン） ----
 // 部室のワールドへつなぐ。spawn に world-gate を付けて開かれたときは、庭のこのポータルの前に着く
 const WORLD_GATE = { x: GARDEN.x + 3, z: GARDEN.z - GARDEN.half + 0.5 };
@@ -359,64 +250,7 @@ host.use(
 const mp = host.plugins.get('multiplayer');
 // AIの仲間。設定画面で有効にするまで、姿・メニュー・会話モデルは用意しない
 host.use(aiCompanion({ avatars, seats: areaSeats }));
-let memberBoardKey = '';
-hooks.on('frame', () => {
-  if (!gardenGroup.visible) return;
-  const mp = host.plugins.get('multiplayer');
-  const ai = host.plugins.get('ai-companion')?.participant();
-  const members = mp.isConnected() ? mp.members().map(id => mp.memberLabel(id)) : [];
-  const rows = ['参加者: ' + (1 + members.length + Number(Boolean(ai))), 'You', ...members];
-  if (ai) rows.push(ai.name + ' (AI)');
-  const key = JSON.stringify(rows);
-  if (key !== memberBoardKey) {
-    memberBoardKey = key;
-    garden.updateMembers(rows);
-  }
-});
-host.use(spatialPen({
-  group: gardenGroup,
-  area: 'garden',
-  spawn: { x: GARDEN.x - 16, y: 0.87, z: GARDEN.z + 6.5 },
-  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.north, maxZ: GARDEN.z + GARDEN.half }
-}));
-host.use(spatialPen({
-  key: 'garden-pen-2',
-  group: gardenGroup,
-  area: 'garden',
-  spawn: { x: GARDEN.x - 15.65, y: 0.87, z: GARDEN.z + 6.5 },
-  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.north, maxZ: GARDEN.z + GARDEN.half },
-  initialColor: 1
-}));
-host.use(spatialPen({
-  key: 'garden-pen-3',
-  group: gardenGroup,
-  area: 'garden',
-  spawn: { x: GARDEN.x - 16.35, y: 0.87, z: GARDEN.z + 6.5 },
-  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.north, maxZ: GARDEN.z + GARDEN.half },
-  initialColor: 2
-}));
-host.use(ball({
-  group: gardenGroup,
-  area: 'garden',
-  spawn: { x: GARDEN.x - 16, z: GARDEN.z + 12 },
-  storage: { x: GARDEN.x - 14.55, y: 0.22, z: GARDEN.z + 10 },
-  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.north, maxZ: GARDEN.z + GARDEN.half },
-  colliders: () => garden.colliders
-}));
-host.use(ball({
-  id: 'garden-ball-2',
-  label: '小さいボール',
-  group: gardenGroup,
-  area: 'garden',
-  spawn: { x: GARDEN.x - 12, z: GARDEN.z + 12 },
-  storage: { x: GARDEN.x - 13.45, y: 0.22, z: GARDEN.z + 10 },
-  restitution: 0.8,
-  friction: 1.4,
-  color: '#72a9df',
-  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.north, maxZ: GARDEN.z + GARDEN.half },
-  colliders: () => garden.colliders,
-  radius: 0.16
-}));
+garden.installPlay();
 host.use(nightHotel({
   roomGroup,
   extraEntrances: [{

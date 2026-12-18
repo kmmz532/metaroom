@@ -1,0 +1,7 @@
+{
+  "video-player.title": "動画プレーヤー",
+  "video-player.placeholder": "YouTube の URL / https://example.org/video.mp4",
+  "video-player.play": "再生",
+  "video-player.stop": "停止",
+  "video-player.failed": "動画を再生できません"
+}

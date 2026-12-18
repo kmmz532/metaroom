@@ -1,0 +1,7 @@
+{
+  "video-player.title": "Video player",
+  "video-player.placeholder": "YouTube URL / https://example.org/video.mp4",
+  "video-player.play": "Play",
+  "video-player.stop": "Stop",
+  "video-player.failed": "Could not play the video"
+}
