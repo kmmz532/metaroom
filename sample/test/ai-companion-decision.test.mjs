@@ -26,3 +26,8 @@ test('decision prompt separates memory and observations', () => {
   assert.equal(input.memory.previousDecision, 'search');
   assert.deepEqual(input.allowedActions, ['search', 'follow', 'rest']);
 });
+
+test('decision prompt requests a direct action rather than an explanation', () => {
+  const [system] = decisionMessages({ doors: [] });
+  assert.match(system.content, /Return only the selected action/);
+});
