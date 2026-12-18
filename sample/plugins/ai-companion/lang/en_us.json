@@ -102,5 +102,7 @@
   "aiCompanion.say.choice": "I would pick {choice}.",
   "aiCompanion.say.modelError": "The conversation model failed to respond. Try talking to me again in a moment.",
   "aiCompanion.model.recovering": "The conversation model stopped responding. Reinitializing WebGPU.",
-  "aiCompanion.model.replyFailed": "Conversation inference failed. Check the console for details."
+  "aiCompanion.model.replyFailed": "Conversation inference failed. Check the console for details.",
+  "aiCompanion.debug.inferenceDisplay": "Show MetAI inference status",
+  "aiCompanion.debug.inferring": "Inferring"
 }
