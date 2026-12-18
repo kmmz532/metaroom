@@ -1,4 +1,5 @@
 import { perceivedPhase } from './game.js';
+import { beamAim, createEquipment } from './item-draw.js';
 import { createStamina } from './stamina.js';
 // AIの仲間（ai-companion プラグイン）が、ホテルでどう動くかを決める。
 // 仲間は party の1人として扱い、鍵を取る・隠れるなどは、参加者と同じ検査（hostAct）を通す。
@@ -104,6 +105,7 @@ export function searchTask(s, room, checked = new Set()) {
 
 export function createCompanionGame({ area, session, paused, join, leave, act, motion, exhausted, boxes, reachable }) {
   const stamina = createStamina();
+  const equipment = createEquipment();
   let runKey = '';
   let roomNumber = 0;
   let roomTime = 0;
@@ -129,6 +131,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
 
   function reset() {
     stamina.reset();
+    equipment.reset();
     knownClosets.clear();
     heardThreat = false;
     joined = down = false;
@@ -161,7 +164,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     const at = body.position;
     const says = [];
     let nextOrder = order;
-    const base = { area, hotelHidden: false, hotelHeld: '', hotelLight: false, hotelLightDraw: 0, hotelBeam: false };
+    const base = { area, hotelHidden: false, hotelHeld: '', hotelBeam: false }; // hotelHeld は持ちたい物、hotelBeam は点けたいか
     const finish = (intent) => {
       if (difficultyOf(s) === 'hard') {
         const moving = intent.goal && distance(at, intent.goal) > (intent.reach ?? .45);
@@ -177,11 +180,16 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
         stamina.tick(dt, (body.seated ?? 0) >= .95);
       }
       if (gesture && (gesture.until -= dt) <= 0) gesture = null;
+      const action = { ...base, ...(gesture && { id: gesture.id, params: gesture.params }) };
+      // プレイヤーと同じく、隠れている間と動作の間は道具をしまう
+      const away = base.hotelHidden || intent.visible === false;
+      equipment.update(base.hotelHeld, !away && !action.id, dt);
       const point = gesture?.params?.position;
       const lookTarget = Array.isArray(point) && point.length === 3 ? { x: point[0], y: point[1], z: point[2] } : null;
-      return { ...intent, ...(lookTarget && { lookTarget }), ...(friend && { friend }), order: nextOrder, say: difficultyOf(s) === 'hard' ? says.filter(key => !HARD_SILENT_CUES.has(key)) : says, action: { ...base, ...(gesture && { id: gesture.id, params: gesture.params }),
-        ...(gesture?.params.mode === 'unlock' && { hotelHeld: gesture.params.prop, hotelBeam: false }),
-        ...((base.hotelHidden || intent.visible === false) && { hotelHeld: '', hotelLight: false, hotelLightDraw: 0, hotelBeam: false }) } };
+      return { ...intent, ...(lookTarget && { lookTarget }), ...(friend && { friend }), order: nextOrder, say: difficultyOf(s) === 'hard' ? says.filter(key => !HARD_SILENT_CUES.has(key)) : says,
+        glance: !base.hotelHidden && !action.id,
+        present: (shown, { heading }) => shown.hotelBeam && Object.assign(shown, beamAim(heading + shown.look[0], shown.look[1])),
+        action: { ...action, ...equipment.action(base.hotelBeam, !away && gesture?.params.mode === 'unlock' ? gesture.params.prop : '') } };
     };
 
     if (runKey !== `${s.seed}:${s.attempt}:${difficultyOf(s)}`) {
@@ -246,7 +254,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     if (hard && !danger && !isChasePhase(s.phase)) base.hotelFear = 0;
     base.hotelGaze = base.hotelFear ? Math.min(1, 0.45 + base.hotelFear * 0.75) : 0;
     const needsLight = roomUnpowered(s, here.plan, here.number) && !terminal(s.phase);
-    if (needsLight) Object.assign(base, { hotelHeld: 'F', hotelLight: true, hotelLightDraw: 1, hotelBeam: true });
+    if (needsLight) Object.assign(base, { hotelHeld: 'F', hotelBeam: true });
     if (entering) {
       if (s.phase === 'warning') says.push(kind === 'hush' ? 'hush' : 'warning');
       if (s.phase === 'rebound') says.push('rebound');
@@ -266,9 +274,8 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       if (!closet) return finish({});
       const inside = distance(at, closet.position) < 0.1;
       base.hotelHidden = inside;
-      base.hotelLight = false;
       base.hotelHeld = '';
-      base.hotelLightDraw = 0;
+      base.hotelBeam = false;
       const stay = order === 'hide' || danger || (!hard && s.phase === 'waiting');
       if (inside && !stay && act(id, 'unhide', hidden, closetRoom(hidden))) reach(closet.target, 'hide', closet.index, closetRoom(hidden), at);
       if (!inside && shuttersOpening()) return finish({ face: closet.position });

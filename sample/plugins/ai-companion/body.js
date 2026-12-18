@@ -1,4 +1,3 @@
-import { advanceEquipment, ITEM_VISIBLE_DRAW, ITEM_READY_DRAW } from '../night-hotel/item-draw.js';
 // 仲間の体。移動・着席・姿勢・動作は、プレイヤーと共通の createCharacter が行う。
 // ここでは、行き先までの経路を移動の入力に変えることと、アバターの表示を扱う。行き先は呼び出し側が決める
 import * as THREE from 'three';
@@ -189,7 +188,8 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     placed = true;
   }
 
-  // intent: { visible, place, friend: { position, yaw }, fixed, goal, reach, accept, run, crouch, rescue, face, turn, jump, action }（companion-game と index.js が作る）
+  // intent: { visible, place, friend: { position, yaw }, fixed, goal, reach, accept, run, crouch, rescue, face, turn, jump, glance, present, action }（companion-game と index.js が作る）
+  // glance は、見る相手がいないときに辺りを見回すか。present(action, record) は、視線を決めた後に送る動作を仕上げる
   // world: { boxes(), bounds }
   function update(dt, intent, world, look) {
     // 当たり判定の一覧は、1フレームに1回だけ求める
@@ -325,25 +325,12 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     // その場で向きを変える間も足を踏みかえる
     const spin = lastHeading === null || dt <= 0 ? 0 : Math.abs(turn(lastHeading, record.heading)) / dt;
     lastHeading = record.heading;
-    const shuffling = !moving && visible && !character.movement.jump.active && !intent.fixed && !intent.action?.hotelHidden && spin > .25;
+    const shuffling = !moving && visible && !character.movement.jump.active && !intent.fixed && spin > .25;
     if (shuffling) character.gait.advance(dt, Math.min(.65, spin * .24));
     character.act(intent.action?.id, intent.action?.params);
     character.animate(dt, moving || shuffling);
     const near = look && distance(position, look) < 4 && speed < WALK * .65 && !intent.fixed;
     const focus = intent.lookTarget;
-    if (intent.action?.area === 'night-hotel') {
-      const action = { ...intent.action };
-      const allowed = !action.hotelHidden && visible;
-      const selected = action.hotelHeld || '';
-      const equipment = advanceEquipment(equipmentHeld, equipmentDraw, selected, allowed, dt);
-      equipmentHeld = allowed ? equipment.held : '';
-      equipmentDraw = allowed ? equipment.draw : 0;
-      action.hotelLightDraw = equipmentDraw;
-      action.hotelHeld = equipmentDraw > ITEM_VISIBLE_DRAW ? equipmentHeld : '';
-      action.hotelLight = action.hotelHeld === 'F';
-      action.hotelBeam = action.hotelLight && equipment.wanted && equipmentDraw >= ITEM_READY_DRAW;
-      intent = { ...intent, action };
-    } else { equipmentDraw = 0; equipmentHeld = ''; }
     show(dt, speed, intent, focus && Number.isFinite(focus.y) ? new THREE.Vector3(focus.x, focus.y, focus.z) : near ? look : null);
   }
 
@@ -364,8 +351,6 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   let scanYaw = 0, scanPitch = 0;
   let gazeYaw = 0, gazePitch = 0;
   let lastHeading = null;
-  let equipmentDraw = 0;
-  let equipmentHeld = '';
   // アバターの表示。視線と表情を決め、姿勢は character が付ける
   function show(dt, speed, intent, look) {
     scanRemaining -= dt;
@@ -382,7 +367,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     if (look && ref.rig?.head?.bone) {
       const { yaw, pitch } = headLookToward(ref.rig, shown, look);
       record.action.look = [yaw, pitch];
-    } else if (intent.action?.area === 'night-hotel' && !intent.action.hotelHidden && !intent.action.id && !intent.action.look) {
+    } else if (intent.glance && !intent.action?.look) {
       if (scanRemaining <= 0) {
         scanRemaining = 1.2 + Math.random() * 2.4;
         scanYaw = (Math.random() - .5) * (speed > .1 ? .35 : .65);
@@ -393,10 +378,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     gazeYaw = THREE.MathUtils.damp(gazeYaw, record.action.look[0], 5, dt);
     gazePitch = THREE.MathUtils.damp(gazePitch, record.action.look[1], 5, dt);
     record.action.look = [gazeYaw, gazePitch];
-    if (record.action.hotelBeam && record.action.hotelHeld === 'F') {
-      record.action.hotelBeamYaw = Math.atan2(Math.sin(record.heading + record.action.look[0]), Math.cos(record.heading + record.action.look[0]));
-      record.action.hotelBeamPitch = record.action.look[1];
-    }
+    intent.present?.(record.action, record);
     const fear=record.action.hotelFear??0;
     if(fear!==previousFear)fearTime=0;
     else fearTime+=dt;

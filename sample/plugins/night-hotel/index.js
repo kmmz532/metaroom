@@ -1,6 +1,6 @@
 import { perceivedPhase, junctionBacktrack } from './game.js';
 import { createStamina } from './stamina.js';
-import { advanceEquipment, ITEM_VISIBLE_DRAW, ITEM_READY_DRAW } from './item-draw.js';
+import { beamAim, createEquipment } from './item-draw.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from '../../rooms/night-hotel/world-map.js';
 import * as THREE from 'three';
@@ -114,7 +114,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let flashlightOn = false;
       let selected = -1;
       let selectedCode = '';
-      let heldCode = '';
+      const equipment = createEquipment();
       let lighterFuel = 100;
       let lastBag = '';
       const lighter = lighterModel(), pick = lockpickModel(), heldKey=keyModel();
@@ -123,7 +123,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let completedResult = null;
       let resultShown = false;
       let resultSaved = false;
-      let lightDraw = 0;
       let searchClock = 0;
       let searchRoom = '';
       const collected = new Set();
@@ -179,9 +178,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const insideDesk = (r, at) => r.desks.some(({ bounds: b }) => at.x >= b.minX - 0.20 && at.x <= b.maxX + 0.20 && at.z >= b.minZ - 0.20 && at.z <= b.maxZ + 0.20);
       const oldest = (s) => firstRoom(s.room);
       const canHoldLight = () => inHotel() && !spectating() && !localHidden && !hideMotion && !travel && !player.emote.id && player.movement.state.proneBlend < 0.1 && snapshot?.phase !== 'failed';
-      const carryingLight = () => canHoldLight() && lightDraw > ITEM_VISIBLE_DRAW && heldCode==='F';
-      const carryingItem = () => canHoldLight() && lightDraw>ITEM_VISIBLE_DRAW && Boolean(heldCode);
-      const beamOn = () => carryingLight() && flashlightOn && lightDraw >= ITEM_READY_DRAW;
+      const carryingItem = () => canHoldLight() && Boolean(equipment.shown());
+      const beamOn = () => canHoldLight() && equipment.beam(flashlightOn);
       
       const viewHeight=()=>player.avatar.height*(1-.70*player.movement.state.proneBlend)*(1-.36*sittingOnFloor());
       const orbitHead=new THREE.Vector3();
@@ -239,7 +237,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         return phase === 'waiting' ? 0.35 : phase === 'warning' || phase === 'rebound' ? 0.75 : ['passing','chase-intro','chase','failed'].includes(phase) ? 1 : 0;
       }
       const gazeMotion=()=>{const fear=fearMotion();return fear>0?Math.min(1,.45+fear*.75):0;};
-      hooks.filter('player:pose-context', (pose) => ({ ...pose, heldRight: canHoldLight() ? lightDraw : 0, tremor: reducedMotion.matches ? 0 : fearMotion(), anxiousGaze: reducedMotion.matches ? gazeMotion() * .35 : gazeMotion() }));
+      hooks.filter('player:pose-context', (pose) => ({ ...pose, heldRight: canHoldLight() ? equipment.draw : 0, tremor: reducedMotion.matches ? 0 : fearMotion(), anxiousGaze: reducedMotion.matches ? gazeMotion() * .35 : gazeMotion() }));
       // 参加者のアバターにも、自分と同じ明かりを持つ手と震えを付ける
       hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldRight: action.hotelLightDraw ?? Number(action.hotelLight === true), tremor: reducedMotion.matches ? 0 : action.hotelFear || 0 }));
       function resumeCheckpoint(room, value, difficulty = difficultyOf(run?.state)) {
@@ -597,9 +595,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         completedResult=null; resultShown=false; resultSaved=false; resultButton.hidden=true;
         flashlight.visible = false;
         flashlightOn = false;
-        selected=-1;selectedCode='';heldCode='';lastBag='';lighterFuel=100;
+        selected=-1;selectedCode='';equipment.reset();lastBag='';lighterFuel=100;
         lighter.visible=pick.visible=heldKey.visible=false;lighterLight.intensity=0;
-        lightDraw = 0;
         searchClock = 0;
         searchRoom = '';
         heldLight.hide();
@@ -666,8 +663,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           localCloset = null;
           battery = 100;
           flashlightOn = false;
-          selected=-1;selectedCode='';heldCode='';lastBag='';lighterFuel=100;
-          lightDraw = 0;
+          selected=-1;selectedCode='';equipment.reset();lastBag='';lighterFuel=100;
           searchClock = 0;
           searchRoom = '';
           hideMotion = null;
@@ -714,7 +710,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(down&&!wasDown&&!terminal(s.phase)){
           player.view.setMode(1);
           travel=pending=hideMotion=bedAssist=deskAssist=null;localHidden=false;localCloset=null;restorePeekLook();
-          flashlightOn=false;selected=-1;selectedCode='';heldCode='';lightDraw=0;glowTime=0;stopEmote(player.emote);
+          flashlightOn=false;selected=-1;selectedCode='';equipment.reset();glowTime=0;stopEmote(player.emote);
           context.showToast(t('hotel.eliminated'));
         }
         if(wasDown&&!down){
@@ -1151,7 +1147,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const code=inventoryOf(snapshot,self())[index];if(!code)return;
         if(selected===index){selected=-1;selectedCode='';}else{selected=index;selectedCode=code;}
         flashlightOn=selectedCode==='F'&&battery>0;
-        if(heldCode==='F'&&selectedCode!=='F')sound.play('switch',.35);
+        if(equipment.held==='F'&&selectedCode!=='F')sound.play('switch',.35);
       }
       function toggleLight(){const n=inventoryOf(snapshot??{party:[]},self()).indexOf('F');if(n>=0)selectSlot(n);}
       items.forEach((button,index)=>button.addEventListener('click',()=>selectSlot(index)));
@@ -1366,7 +1362,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
       });
       hooks.filter('player:walking', (walking) => walking || Boolean(hideMotion?.kind === true && hideMotion.t > 0.25 && hideMotion.t < 0.9));
-      hooks.filter('multiplayer:action', (a) => ({ ...a, hotelHidden: inHotel() && localHidden && !hideMotion, hotelLight: carryingLight(), hotelHeld: pending?.prop||(carryingItem()?heldCode:''), hotelLightDraw: canHoldLight() ? Math.round(lightDraw * 100) / 100 : 0, hotelBeam: beamOn(), hotelBeamYaw: beamOn()?Math.atan2(Math.sin(player.firstPerson()?player.view.state.yaw:actor.rotation.y),Math.cos(player.firstPerson()?player.view.state.yaw:actor.rotation.y)):0, hotelBeamPitch: player.firstPerson()?player.view.state.pitch:0, hotelBeamPower: beamOn()?Math.min(1,battery/12):0, hotelFear: fearMotion(), hotelGaze:gazeMotion(),hotelGazeTime:gazeMotion()>0?Math.round(player.controller.eyes.time*1000)/1000:0 }));
+      hooks.filter('multiplayer:action', (a) => ({ ...a, hotelHidden: inHotel() && localHidden && !hideMotion, ...equipment.action(flashlightOn && canHoldLight(), pending?.prop), ...(beamOn() ? beamAim(player.firstPerson() ? player.view.state.yaw : actor.rotation.y, player.firstPerson() ? player.view.state.pitch : 0) : { hotelBeamYaw: 0, hotelBeamPitch: 0 }), hotelBeamPower: beamOn()?Math.min(1,battery/12):0, hotelFear: fearMotion(), hotelGaze:gazeMotion(),hotelGazeTime:gazeMotion()>0?Math.round(player.controller.eyes.time*1000)/1000:0 }));
       hooks.filter('multiplayer:receive-action', (a, raw) => ({ ...a, hotelHidden: raw.hotelHidden === true, hotelLight: raw.hotelLight === true, hotelHeld: ['F','P','L','K'].includes(raw.hotelHeld)?raw.hotelHeld:'', hotelLightDraw: Number.isFinite(raw.hotelLightDraw) ? THREE.MathUtils.clamp(raw.hotelLightDraw, 0, 1) : Number(raw.hotelLight === true), hotelBeam: raw.hotelBeam === true, hotelBeamYaw:Number.isFinite(raw.hotelBeamYaw)&&Math.abs(raw.hotelBeamYaw)<=Math.PI?raw.hotelBeamYaw:undefined, hotelBeamPitch: Number.isFinite(raw.hotelBeamPitch)?THREE.MathUtils.clamp(raw.hotelBeamPitch,-1.4,1.4):0, hotelBeamPower: Number.isFinite(raw.hotelBeamPower)?THREE.MathUtils.clamp(raw.hotelBeamPower,0,1):1, hotelFear: Number.isFinite(raw.hotelFear) ? THREE.MathUtils.clamp(raw.hotelFear, 0, 1) : 0, hotelGaze:Number.isFinite(raw.hotelGaze)?THREE.MathUtils.clamp(raw.hotelGaze,0,1):undefined,hotelGazeTime:Number.isFinite(raw.hotelGazeTime)&&raw.hotelGazeTime>=0&&raw.hotelGazeTime<=86400?raw.hotelGazeTime:undefined }));
 
       hooks.filter('multiplayer:action',a=>{
@@ -1403,7 +1399,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(!inHotel()||!snapshot||terminal(snapshot.phase)||spectating())return;
         const bag=syncInventory(snapshot);
         if(!context.app.modal.isOpen()||mp.isConnected()){
-          if(heldCode==='L'&&selectedCode==='L'&&canHoldLight()&&lightDraw>=ITEM_READY_DRAW){
+          if(equipment.held==='L'&&selectedCode==='L'&&canHoldLight()&&equipment.ready()){
             lighterFuel=Math.max(0,lighterFuel-dt*1.25);
             if(!lighterFuel){selected=-1;selectedCode='';}
           }
@@ -1674,10 +1670,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           }
         }
         syncInventory(s);
-        const equipment = advanceEquipment(heldCode, lightDraw, selectedCode, canHoldLight(), dt);
-        heldCode = equipment.held;
-        lightDraw = equipment.draw;
-        if (equipment.becameReady && heldCode!=='P') sound.play(heldCode==='L'?'lighter':'switch', 0.6);
+        if (equipment.update(selectedCode, canHoldLight(), dt) && equipment.held!=='P') sound.play(equipment.held==='L'?'lighter':'switch', 0.6);
 
         glowLight.visible = true;
         glowLight.position.set(actor.position.x, actor.position.y + 0.8, actor.position.z);
@@ -1787,13 +1780,13 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             // No synthetic hand position for a precision tool. The grip must
             // stay attached to a real hand, with its shaft pointing into the lock.
             if(hand?.isObject3D){const {normal}=lockFrame(pending.target);placeHandTool(model,pending.prop,handPosition,normal.negate(),unlockTwist(pending.total-pending.time));}
-          }else if(heldCode==='F'){
+          }else if(equipment.held==='F'){
             heldLight.update(handPosition,direction,beamOn());
             flashlight.position.copy(handPosition).addScaledVector(direction,.19);
             flashlight.target.position.copy(flashlight.position).addScaledVector(direction,6);
           }else{
-            heldLight.hide();const model=heldCode==='L'?lighter:pick;model.visible=true;model.position.copy(handPosition);model.rotation.set(0,yaw,0);
-            if(heldCode==='L'){const lit=lightDraw>=ITEM_READY_DRAW&&lighterFuel>0&&selectedCode==='L';lighter.userData.flame.visible=lit;lighterLight.position.copy(handPosition);lighterLight.position.y+=.1;lighterLight.intensity=lit?1.1*(.92+.08*Math.sin(clock*22)):0;}
+            heldLight.hide();const model=equipment.held==='L'?lighter:pick;model.visible=true;model.position.copy(handPosition);model.rotation.set(0,yaw,0);
+            if(equipment.held==='L'){const lit=equipment.ready()&&lighterFuel>0&&selectedCode==='L';lighter.userData.flame.visible=lit;lighterLight.position.copy(handPosition);lighterLight.position.y+=.1;lighterLight.intensity=lit?1.1*(.92+.08*Math.sin(clock*22)):0;}
           }
         } else heldLight.hide();
         const seen = new Set();
