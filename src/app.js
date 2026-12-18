@@ -122,6 +122,27 @@ export function createMetaroom({
   };
   camera.far = RENDER_DISTANCES[renderDistance.value];
   camera.updateProjectionMatrix();
+  // 最大フレームレート。auto は画面の動きに合わせて間引き、unlimited は間引かない
+  const FRAME_RATES = ['auto', '30', '60', 'unlimited'];
+  const frameRate = {
+    value: loadPref('frame-rate', 'auto', (v) => FRAME_RATES.includes(v), { share: 'frame-rate' }),
+    set(v) {
+      if (!FRAME_RATES.includes(v)) return;
+      this.value = v;
+      savePref('frame-rate', v);
+    }
+  };
+  // 画面の明るさ。描画した画像に CSS のフィルターを掛ける
+  const brightness = {
+    value: loadPref('brightness', 1, (v) => Number.isFinite(v) && v >= 0.5 && v <= 1.8, { share: 'brightness' }),
+    set(v) {
+      v = Math.round(Math.max(0.5, Math.min(1.8, Number(v) || 1)) * 100) / 100;
+      this.value = v;
+      savePref('brightness', v);
+      renderer.domElement.style.filter = v === 1 ? '' : `brightness(${v})`;
+    }
+  };
+  brightness.set(brightness.value);
   container.append(renderer.domElement);
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
@@ -235,6 +256,23 @@ export function createMetaroom({
           options: Object.fromEntries(Object.keys(RENDER_DISTANCES).map((d) => [d, t(`metaroom.settings.distance.${d}`)])),
           value: () => renderDistance.value,
           set: (v) => renderDistance.set(v)
+        },
+        {
+          type: 'select',
+          label: t('metaroom.settings.frameRate'),
+          options: Object.fromEntries(FRAME_RATES.map((r) => [r, t(`metaroom.settings.frameRate.${r}`)])),
+          value: () => frameRate.value,
+          set: (v) => frameRate.set(v)
+        },
+        {
+          type: 'range',
+          label: t('metaroom.settings.brightness'),
+          min: 0.5,
+          max: 1.8,
+          step: 0.05,
+          value: () => brightness.value,
+          set: (v) => brightness.set(v),
+          format: (v) => `${Math.round(v * 100)}%`
         }
       ])
     });
@@ -259,9 +297,14 @@ export function createMetaroom({
     simulation.start();
     renderer.setAnimationLoop((time) => {
       let rate = Infinity;
-      if (!renderer.xr.isPresenting && quality.state.quality !== 'high') {
-        rate = hooks.applyFilters('render:rate', pacer.rate(time, { paused: modal.isOpen() }));
-        if (!pacer.due(time, rate)) return;
+      if (!renderer.xr.isPresenting) {
+        if (frameRate.value === 'auto' && quality.state.quality !== 'high')
+          rate = hooks.applyFilters('render:rate', pacer.rate(time, { paused: modal.isOpen() }));
+        else if (frameRate.value !== 'unlimited' && frameRate.value !== 'auto') {
+          const cap = Number(frameRate.value);
+          rate = Math.min(cap, hooks.applyFilters('render:rate', pacer.rate(time, { paused: modal.isOpen() })));
+        }
+        if (rate < Infinity && !pacer.due(time, rate)) return;
       }
       timer.update(time);
       // 間引いている間の間隔は、GPU の負荷の判断に使わない
@@ -303,6 +346,8 @@ export function createMetaroom({
     renderer,
     quality,
     renderDistance,
+    frameRate,
+    brightness,
     assets,
     shaders,
     controls,

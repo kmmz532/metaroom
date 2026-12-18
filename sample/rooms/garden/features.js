@@ -66,6 +66,15 @@ export function fountain(kit, m) {
   kit.mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.025, 48), m.water, x, 1.235, z);
   kit.mesh(new THREE.TorusGeometry(0.6, 0.045, 10, 48), m.wetBasin, x, 1.25, z).rotation.x = -Math.PI / 2;
   kit.solid(x, z, 3.5, 3.5);
+  // Benches on the court face the basin from north and south.
+  bench(kit, m, x, z - 3, { faceYaw: 0 });
+  bench(kit, m, x, z + 3, { faceYaw: Math.PI });
+}
+
+// Flower garden in the north-west lawn, balancing the pavilion opposite.
+export function flowerGarden(kit, m) {
+  for (const x of [-17, -13]) flowerBed(kit, m, x, -15.8, { width: 3.2, columns: 5, offset: x });
+  bench(kit, m, -15, -13, { faceYaw: Math.PI, back: false });
 }
 
 // Outer park: a shaded pavilion, a woodland edge and a low meadow.

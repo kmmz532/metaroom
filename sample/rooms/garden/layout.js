@@ -17,7 +17,9 @@ export const DESTINATIONS = [
   { id: 'whiteboard', x: -16, z: 5.8 },
   { id: 'play-lawn', x: -16, z: 12 },
   { id: 'pavilion', x: 15, z: -12 },
-  { id: 'photo', x: -16, z: -6 }
+  { id: 'photo', x: -16, z: -6 },
+  { id: 'fountain', x: -8.4, z: -15 },
+  { id: 'flower-garden', x: -15, z: -14.1 }
 ].map(p => ({ ...p, x: p.x + GARDEN.x, z: p.z + GARDEN.z }));
 
 export const WALKWAYS = [
@@ -31,7 +33,8 @@ export const WALKWAYS = [
 // All paved routes share the same geometry for rendering and diagnostics.
 export const GARDEN_PATHS = [
   ...WALKWAYS.map(p => ({ ...p, y: p.id === 'central' ? 0.004 : 0.006 })),
-  { id: 'north-extension', x: 0, z: -31, width: 4, depth: 14, y: 0.004 },
+  // A paved court around the fountain, joined to the north ring.
+  { id: 'fountain-court', x: -5.5, z: -15, width: 7, depth: 8, y: 0.007 },
   { id: 'hotel-approach', x: -4, z: -22, width: 8, depth: 3, y: 0.008 },
   { id: 'west-cross', x: -11, z: 0, width: 26, depth: 3, y: 0.005 },
   { id: 'east-cross', x: 7, z: 0, width: 10, depth: 3, y: 0.005 },
