@@ -124,6 +124,8 @@ export default function videoPlayer() {
         const form = document.createElement('form');
         const address = document.createElement('input');
         address.type = 'text';
+        address.addEventListener('keydown', event => { if (event.key !== 'Escape') event.stopPropagation(); });
+        address.addEventListener('keyup', event => event.stopPropagation());
         address.setAttribute('aria-label', t('video-player.url'));
         const views = document.createElement('div');
         views.className = 'screen-browser-views';
@@ -141,10 +143,16 @@ export default function videoPlayer() {
             item.tab.setAttribute('aria-pressed', String(item === entry));
           }
           address.value = entry.url;
+          refreshBrowser();
         }
-        function navigate(entry, value) {
+        function navigate(entry, value, record = true) {
           const url = normalize(value.trim());
           if (!url) return;
+          if (record && entry.history[entry.index] !== url) {
+            entry.history.splice(entry.index + 1);
+            entry.history.push(url);
+            entry.index = entry.history.length - 1;
+          }
           entry.url = url;
           const media = mediaSource(url);
           const destination = media && media.kind !== 'video' ? media.url : url;
@@ -157,6 +165,7 @@ export default function videoPlayer() {
           entry.frame.src = destination;
           entry.tab.textContent = new URL(url).hostname;
           address.value = url;
+          refreshBrowser();
         }
         function add(url) {
           const frame = document.createElement('iframe');
@@ -167,7 +176,7 @@ export default function videoPlayer() {
           frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-read; clipboard-write';
           frame.allowFullscreen = true;
           frame.referrerPolicy = 'strict-origin-when-cross-origin';
-          const entry = { frame, url, tab: button('', () => activate(entry)) };
+          const entry = { frame, url, history: [], index: -1, zoom: 100, tab: button('', () => activate(entry)) };
           entries.push(entry);
           tabs.insertBefore(entry.tab, plus);
           views.append(frame);
@@ -186,7 +195,28 @@ export default function videoPlayer() {
         const external = button('↗', () => window.open(active.url, '_blank', 'noopener,noreferrer'));
         external.title = t('video-player.external');
         reload.title = t('video-player.reload');
-        form.append(reload, address, external, close);
+        const back = button('←', () => { if (active.index > 0) navigate(active, active.history[--active.index], false); });
+        const forward = button('→', () => { if (active.index + 1 < active.history.length) navigate(active, active.history[++active.index], false); });
+        const zoomLabel = document.createElement('output');
+        function zoom(delta) {
+          active.zoom = Math.max(50, Math.min(200, active.zoom + delta));
+          refreshBrowser();
+        }
+        const minus = button('−', () => zoom(-10));
+        const larger = button('+', () => zoom(10));
+        function refreshBrowser() {
+          if (!active) return;
+          back.disabled = active.index <= 0;
+          forward.disabled = active.index >= active.history.length - 1;
+          zoomLabel.value = active.zoom + '%';
+          active.frame.style.width = 10000 / active.zoom + '%';
+          active.frame.style.height = 10000 / active.zoom + '%';
+          active.frame.style.transform = 'scale(' + active.zoom / 100 + ')';
+          active.frame.style.transformOrigin = 'top left';
+          close.disabled = entries.length <= 1;
+          plus.disabled = entries.length >= 8;
+        }
+        form.append(back, forward, reload, address, minus, zoomLabel, larger, external, close);
         form.onsubmit = event => { event.preventDefault(); navigate(active, address.value); };
         root.append(tabs, form, views);
         add(initial);
