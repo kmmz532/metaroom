@@ -1,10 +1,11 @@
 {
   "video-player.title": "Video player",
-  "video-player.placeholder": "YouTube URL / https://example.org/video.mp4",
+  "video-player.placeholder": "YouTube / ニコニコ動画 / HTTPS URL",
   "video-player.play": "Play",
   "video-player.stop": "Stop",
   "video-player.failed": "Could not play the video",
   "video-player.url": "Video URL",
   "video-player.active": "Playing on screen",
-  "video-player.idle": "Stopped"
+  "video-player.idle": "Stopped",
+  "video-player.reload": "Reload"
 }
