@@ -17,6 +17,7 @@ export default function spatialPen({ group, area, bounds, key = 'spatial-pen' })
       group.add(root);
       let strokes = [];
       let drawing = false;
+      let erasing = false;
       let color = 0;
       let width = 0;
       const widths = [0.012, 0.025, 0.045];
@@ -66,6 +67,7 @@ export default function spatialPen({ group, area, bounds, key = 'spatial-pen' })
       }
       function stop() {
         drawing = false;
+        erasing = false;
         current = null;
         pen.visible = false;
       }
@@ -81,12 +83,31 @@ export default function spatialPen({ group, area, bounds, key = 'spatial-pen' })
           if (drawing) await finish();
           else if (await acquire()) { drawing = true; current = null; }
         }},
+        { label: erasing ? 'Stop erasing' : 'Eraser', visible: active, run: async () => {
+          if (erasing) await finish();
+          else if (await acquire()) { drawing = true; erasing = true; current = null; }
+        }},
         { label: 'Pen color', visible: active, run: () => { color = (color + 1) % colors.length; current = null; }},
         { label: 'Pen thickness', visible: active, run: () => { width = (width + 1) % widths.length; current = null; }},
         { label: 'Undo drawing', visible: active, run: async () => { if (await acquire()) { strokes = strokes.slice(0, -1); rebuild(); await finish(); } }},
         { label: 'Clear drawing', visible: active, run: async () => { if (await acquire()) { strokes = []; rebuild(); await finish(); } }}
       ]);
       const tip = new THREE.Vector3();
+      function eraseNear() {
+        const next = [];
+        for (const stroke of strokes) {
+          let points = [];
+          for (const p of stroke.points) {
+            if (Math.hypot(p[0]-tip.x, p[1]-tip.y, p[2]-tip.z) < 0.35) {
+              if (points.length > 1) next.push({ ...stroke, points });
+              points = [];
+            } else points.push(p);
+          }
+          if (points.length > 1) next.push({ ...stroke, points });
+        }
+        strokes = next.slice(-32);
+        rebuild();
+      }
       context.hooks.on('frame', (dt, camera) => {
         if (!active()) { if (drawing) void finish(); return; }
         if (!drawing || !camera) return;
@@ -96,10 +117,11 @@ export default function spatialPen({ group, area, bounds, key = 'spatial-pen' })
         tip.multiplyScalar(0.8).add(actor.position);
         tip.y += 1.35;
         pen.position.copy(tip);
-        pen.material.color.setHex(colors[color]);
+        pen.material.color.setHex(erasing ? 0xaaaaaa : colors[color]);
         pen.visible = true;
         const p = tip.toArray().map(n => Math.round(n * 100) / 100);
         if (!validPoint(p)) return;
+        if (erasing) { eraseNear(); return; }
         const last = current?.points.at(-1);
         if (last && Math.hypot(p[0]-last[0], p[1]-last[1], p[2]-last[2]) < 0.08) return;
         if (!current || current.points.length >= 256) {
