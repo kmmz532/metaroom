@@ -895,6 +895,37 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const boxes=interactionBoxes(room,state);
         return clearApproach(at,target,boxes,0);
       }
+      const sprungDrawers = new Set();
+      function spiderTrap(data) {
+        const room = rooms[data.room - 1], target = room?.drawers[data.index]?.target;
+        if (!target) return;
+        const spider = new THREE.Group();
+        const material = new THREE.MeshStandardMaterial({color:0x211a17});
+        const geometry = new THREE.SphereGeometry(1, 8, 6);
+        const part = (x,y,z,sx,sy,sz) => {
+          const mesh = new THREE.Mesh(geometry,material);
+          mesh.position.set(x,y,z); mesh.scale.set(sx,sy,sz); spider.add(mesh); return mesh;
+        };
+        part(0,0,0,.10,.07,.13); part(0,0,.12,.065,.05,.07);
+        for (const side of [-1,1]) for(let i=0;i<4;i++){
+          const leg=part(side*.13,-.015,(i-1.5)*.07,.12,.014,.014);
+          leg.rotation.y=side*(i-1.5)*.32;
+        }
+        spider.position.set(target.x,.85,target.z);
+        scene.add(spider);
+        const start=performance.now();
+        const animate=()=> {
+          const t=(performance.now()-start)/1000;
+          if(t>=.85){scene.remove(spider);geometry.dispose();material.dispose();return;}
+          spider.position.y=.85+Math.sin(Math.PI*Math.min(1,t/.85))*.65;
+          spider.position.x=target.x+Math.sin(t*8)*.22;
+          spider.rotation.y=t*8;
+          requestAnimationFrame(animate);
+        };
+        requestAnimationFrame(animate);
+        playAt('distant-creak-2',target,.85);
+        if(data.to===self()) stamina.fright();
+      }
       function hostAct(id, data) {
         if (!run || isEliminated(run.state,id) || !data || data.kind === 'hide-bed' || data.seed !== run.state.seed || data.attempt !== run.state.attempt || !Number.isInteger(data.room) || data.room < oldest(run.state) || data.room > run.state.room) return;
         if (data.kind==='discard-lighter') { if(run.act(id,data.kind))publish();return; }
@@ -916,6 +947,17 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
         if (!run.act(id, data.kind, data.index, data.room)) return false;
         publish();
+        if (data.kind === 'drawer' && difficultyOf(run.state) === 'hard') {
+          const key = [run.state.seed,run.state.attempt,data.room,data.index].join(':');
+          if (!sprungDrawers.has(key)) {
+            sprungDrawers.add(key);
+            if (Math.random() < .07) {
+              const event = {to:id,room:data.room,index:data.index,seed:run.state.seed,attempt:run.state.attempt};
+              spiderTrap(event); send('spider-trap',event);
+              if (id === companion?.id) return 'fright';
+            }
+          }
+        }
         return true;
       }
       function gesture(node,mode,run,prop=''){
@@ -996,7 +1038,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         join: (id) => { if (!run.join(id)) return false; publish(); return true; },
         leave: (id) => { if (run?.state.party.some(([member]) => member === id)) { run.remove(id); publish(); } },
         act: (id, kind, index, room, mode) => {
-          const done = hostAct(id, { kind, index, room, seed: run.state.seed, attempt: run.state.attempt }) === true;
+          const result = hostAct(id, { kind, index, room, seed: run.state.seed, attempt: run.state.attempt });
+          if (result === 'fright') return result;
+          const done = result === true;
           if (done && mode === 'unlock') playAt('unlock', targetFor(rooms[room - 1], kind, index), 0.9);
           return done;
         },
@@ -1021,6 +1065,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             hostWatch.reset();
             if (data.s === null) { requested = false; snapshot = null; returnLobby(); }
             else if (requested) apply(data.s);
+          } else if(kind==='spider-trap'&&requested&&data?.seed===snapshot?.seed&&data?.attempt===snapshot?.attempt&&Number.isInteger(data.room)&&Number.isInteger(data.index)) {
+            spiderTrap(data);
           } else if(kind==='closet-pressure'&&requested&&data?.to===self()&&typeof data.forced==='boolean') {
             closetNotice(data.forced);
           } else if (kind==='session-ended'&&data?.to===self()) {

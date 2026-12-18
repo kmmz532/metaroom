@@ -4,6 +4,7 @@ export function createStamina() {
   let value = 100, spent = false, exhausted = 0, running = false, pending = false;
   return {
     reset() { value = 100; spent = false; exhausted = 0; running = false; pending = false; },
+    fright() { value = 0; spent = true; exhausted = EXHAUSTION_SECONDS; pending = true; running = false; },
     get value() { return value; },
     get spent() { return spent; },
     get exhausted() { return exhausted; },
