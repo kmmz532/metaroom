@@ -276,6 +276,50 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       }
     } : null
   });
+  // A magnetic field atlas visualizes the direction of a pair of ideal dipoles.
+  // The panel occupies the north-east wall segment beside the spectrum wall.
+  const fieldX = 4.15, fieldZ = -5.78;
+  box(fieldX, 1.75, fieldZ, 2.3, 1.5, 0.12, frame);
+  const fieldPositions = new Float32Array(15 * 9 * 6);
+  const fieldGeometry = new THREE.BufferGeometry();
+  fieldGeometry.setAttribute('position', new THREE.BufferAttribute(fieldPositions, 3));
+  const fieldLines = new THREE.LineSegments(fieldGeometry,
+    new THREE.LineBasicMaterial({ color: 0x9edce8 }));
+  fieldLines.position.set(x + fieldX, 1.75, z + fieldZ + 0.08);
+  fieldLines.frustumCulled = false;
+  group.add(fieldLines);
+  let fieldReversed = false;
+  const updateField = () => {
+    let offset = 0;
+    for (let row = -4; row <= 4; row++) {
+      for (let col = -7; col <= 7; col++) {
+        const u = col * 0.14, v = row * 0.14;
+        let bx = 0, by = 0;
+        for (const side of [-1, 1]) {
+          const dx = u - side * 0.42;
+          const r2 = dx * dx + v * v + 0.025;
+          const strength = side === 1 && fieldReversed ? -1 : 1;
+          const scale = strength / Math.pow(r2, 2.5);
+          bx += scale * (3 * dx * dx - r2);
+          by += scale * 3 * dx * v;
+        }
+        const length = Math.hypot(bx, by) || 1;
+        const du = 0.052 * bx / length, dv = 0.052 * by / length;
+        fieldPositions.set([u - du, v - dv, 0, u + du, v + dv, 0], offset);
+        offset += 6;
+      }
+    }
+    fieldGeometry.attributes.position.needsUpdate = true;
+  };
+  updateField();
+  host.registries.register('interactable', 'ai-test-field-atlas', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target: { x: x + fieldX, z: z - 4.65 }, reach: 1.1,
+      name: 'Dipole field (' + (fieldReversed ? 'Opposed' : 'Aligned') + ')',
+      verb: 'Reverse dipole',
+      run: () => { fieldReversed = !fieldReversed; updateField(); }
+    } : null
+  });
   // A visitor can tune the sculpture's orbit without a score or a goal.
   const orbit = new THREE.Group();
   orbit.position.copy(sculpture.position);
