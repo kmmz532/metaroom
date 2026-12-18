@@ -900,29 +900,63 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const room = rooms[data.room - 1], target = room?.drawers[data.index]?.target;
         if (!target) return;
         const spider = new THREE.Group();
-        const material = new THREE.MeshStandardMaterial({color:0x211a17});
-        const geometry = new THREE.SphereGeometry(1, 8, 6);
-        const part = (x,y,z,sx,sy,sz) => {
-          const mesh = new THREE.Mesh(geometry,material);
-          mesh.position.set(x,y,z); mesh.scale.set(sx,sy,sz); spider.add(mesh); return mesh;
+        const shell = new THREE.MeshStandardMaterial({color:0x30221c,roughness:.86});
+        const joints = new THREE.MeshStandardMaterial({color:0x181412,roughness:.95});
+        const eyes = new THREE.MeshStandardMaterial({color:0x080808,roughness:.18});
+        const geometry = new THREE.SphereGeometry(1, 12, 8);
+        const segment = new THREE.CylinderGeometry(.65,1,1,7);
+        const part = (parent,mat,x,y,z,sx,sy,sz) => {
+          const mesh = new THREE.Mesh(geometry,mat);
+          mesh.position.set(x,y,z); mesh.scale.set(sx,sy,sz); parent.add(mesh); return mesh;
         };
-        part(0,0,0,.10,.07,.13); part(0,0,.12,.065,.05,.07);
-        for (const side of [-1,1]) for(let i=0;i<4;i++){
-          const leg=part(side*.13,-.015,(i-1.5)*.07,.12,.014,.014);
-          leg.rotation.y=side*(i-1.5)*.32;
+        part(spider,shell,0,.07,-.075,.105,.085,.135);
+        part(spider,joints,0,.055,.075,.075,.055,.085);
+        for(const side of [-1,1]) for(let i=0;i<4;i++)
+          part(spider,eyes,side*(.016+i*.012),.09-i*.004,.145-i*.009,.009,.009,.009);
+        const legs=[];
+        const link=(parent,radius)=>{
+          const mesh=new THREE.Mesh(segment,joints);parent.add(mesh);mesh.userData.radius=radius;return mesh;
+        };
+        const poseLink=(mesh,a,b)=>{
+          const delta=new THREE.Vector3().subVectors(b,a);
+          mesh.position.copy(a).addScaledVector(delta,.5);
+          mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.clone().normalize());
+          mesh.scale.set(mesh.userData.radius,delta.length(),mesh.userData.radius);
+        };
+        for(const side of [-1,1]) for(let i=0;i<4;i++){
+          legs.push({side,i,upper:link(spider,.015),lower:link(spider,.011)});
         }
-        spider.position.set(target.x,.85,target.z);
+        const drawer = room.drawers[data.index];
+        const origin = drawer.mesh.getWorldPosition(new THREE.Vector3());
+        const direction = new THREE.Vector3(target.x-origin.x,0,target.z-origin.z);
+        if(direction.lengthSq()<.001)direction.set(1,0,0);
+        direction.normalize();
+        spider.rotation.y=Math.atan2(direction.x,direction.z);
         scene.add(spider);
         const start=performance.now();
-        const animate=()=> {
+        const animate=()=>{
           const t=(performance.now()-start)/1000;
-          if(t>=.85){scene.remove(spider);geometry.dispose();material.dispose();return;}
-          spider.position.y=.85+Math.sin(Math.PI*Math.min(1,t/.85))*.65;
-          spider.position.x=target.x+Math.sin(t*8)*.22;
-          spider.rotation.y=t*8;
+          if(t>=1.65){scene.remove(spider);geometry.dispose();segment.dispose();shell.dispose();joints.dispose();eyes.dispose();return;}
+          const leap=Math.min(1,Math.max(0,(t-.12)/.42));
+          const scurry=Math.max(0,t-.54);
+          const travel=.72*leap+scurry*1.8;
+          spider.position.copy(origin).addScaledVector(direction,travel);
+          spider.position.y=origin.y*(1-leap)+.045*leap+Math.sin(Math.PI*leap)*.55;
+          spider.position.x+=Math.cos(spider.rotation.y)*Math.sin(scurry*11)*.13;
+          spider.position.z-=Math.sin(spider.rotation.y)*Math.sin(scurry*11)*.13;
+          spider.rotation.x=Math.sin(Math.PI*leap)*-.35;
+          for(const {side,i,upper,lower} of legs){
+            const z=.105-i*.065;
+            const gait=Math.sin(t*38+(i%2)*Math.PI+(side===1?Math.PI:0));
+            const lift=Math.max(0,gait)*.055;
+            const a=new THREE.Vector3(side*.055,.065,z);
+            const b=new THREE.Vector3(side*(.17+.035*leap),.14+lift,z+(1.5-i)*.045);
+            const foot=new THREE.Vector3(side*(.26+.035*leap),lift,z+(1.5-i)*.09+gait*.045);
+            poseLink(upper,a,b);poseLink(lower,b,foot);
+          }
           requestAnimationFrame(animate);
         };
-        requestAnimationFrame(animate);
+        animate();
         playAt('distant-creak-2',target,.85);
         if(data.to===self()) stamina.fright();
       }
