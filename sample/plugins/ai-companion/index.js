@@ -689,7 +689,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
                   const action=String(raw).trim().toLowerCase().match(/^(search|follow|rest|inspect-[a-f]|hide-\d+)[.!]?$/)?.[1];
                   if(action && version===requestVersion && currentGame()===game && present())game.applyDecision?.(request,action);
                 }catch(error){console.error('Companion decision failed',error);}
-                finally{thinking=false;if(queued)void drainAgent();}
+                finally{game.finishDecision?.(request);thinking=false;if(queued)void drainAgent();}
               })();
             }
           }

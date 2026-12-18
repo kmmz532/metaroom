@@ -131,6 +131,8 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
   let decisionSerial = 0;
   let decisionCooldown = 0;
   let dangerObserved = false;
+  let decisionPending = false;
+  let decisionEvent = true;
   let idleLook = 0;
   const surveyedPoints = new Set();
   const unreachablePoints = new Set();
@@ -144,6 +146,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     equipment.reset();
     knownClosets.clear();
     heardThreat = false;
+    dangerObserved = false;
     joined = down = false;
     closet = refuge = gesture = doing = null;
     roomNumber = 0;
@@ -212,7 +215,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       blocked = 0;
       checked.clear();
       discovered.clear(); survey = 0; surveyWait = 0;
-      decision=null;decisionRequest=null;decisionCooldown=0;decisionSerial++;
+      decision=null;decisionRequest=null;decisionPending=false;decisionEvent=true;decisionCooldown=0;decisionSerial++;
       surveyedPoints.clear();unreachablePoints.clear();observedDoors.clear();surveyTarget=null;
       refuge = doing = null;
     }
@@ -382,6 +385,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
         const { kind: done, index, room } = doing;
         doing = null;
         const result = act(id, done, index, room, gesture?.params.mode);
+        decisionEvent=true;
         if (result === 'fright') stamina.fright();
         if (!result) checked.add(`${done}:${index}`);
         else if (done === 'key') {
@@ -428,9 +432,10 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       for(const door of frontier.sideDoors) if(keyVisible(at,body.heading,door.target,{dark,beam:base.hotelBeam}) && reachable(frontier,at,door.target,s)) observedDoors.add(door.index);
     }
     decisionCooldown = Math.max(0, decisionCooldown - dt);
-    if (hard && auto && helping && !lead && order === 'follow' && !decisionCooldown && !decisionRequest) {
+    if (hard && auto && helping && !lead && order === 'follow' && !decisionPending && !decisionRequest && (!decisionCooldown || decisionEvent && decisionCooldown<=9)) {
       decisionRequest = { id: ++decisionSerial, room: s.room, run: runKey, facts: { room: s.room, keyFound: s.key, stamina: Math.round(stamina.value), distanceToFriend: Math.round(distance(at,player)), doors: frontier.sideDoors.filter(d=>observedDoors.has(d.index)).map(d=>({id:String.fromCharCode(65+d.index),open:sideOpen(s,s.room,d.index),distance:Math.round(distance(at,d.target)*10)/10,visited:[...surveyedPoints].some(p=>p.startsWith(`door:${d.index}:`))})), exploredPoints: survey, visibleKey: discovered.has('key') } };
       decisionCooldown = 12;
+      decisionEvent=false;
     }
     const chosen = decision?.room === s.room && decision.run === runKey ? decision.action : null;
     const searching = lead || playerRoom === frontier && (helping && chosen !== 'follow' && !(chosen === 'rest' && stamina.value < 80) || order === 'search');
@@ -444,7 +449,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       }
       if (distance(at, task.target) < .6) {
         surveyWait += dt;
-        if (surveyWait >= 1.2) { surveyedPoints.add(task.pointId); survey++; surveyWait = 0; }
+        if (surveyWait >= 1.2) { surveyedPoints.add(task.pointId); decisionEvent=true; survey++; surveyWait = 0; }
         return finish({ face: { x: at.x + Math.sin(surveyWait * 5), z: at.z + Math.cos(surveyWait * 5) } });
       }
       return finish({ goal: task.target, reach: .5 });
@@ -538,7 +543,8 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       return on;
     },
     paused,
-    takeDecisionRequest(){const request=decisionRequest;decisionRequest=null;return request;},
+    takeDecisionRequest(){const request=decisionRequest;decisionRequest=null;if(request)decisionPending=true;return request;},
+    finishDecision(request){if(request?.id===decisionSerial)decisionPending=false;},
     applyDecision(request,action){if(request?.run===runKey && request.room===session()?.state.room && request.id===decisionSerial && (!action.startsWith('inspect-')||request.facts.doors?.some(d=>`inspect-${d.id.toLowerCase()}`===action)) && (request.facts.danger ? request.facts.shelters.some(d=>`hide-${d.id}`===action) : /^(search|follow|rest|inspect-[a-f])$/.test(action)))decision={...request,action};},
     progress(id){
       const view=session();if(!view)return null;
