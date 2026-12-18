@@ -48,6 +48,9 @@ async function read(request){
 }
 self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);
+ if(request.mode==='navigate'&&url.href.startsWith(SCOPE)&&url.searchParams.has('pwa-recovery')){
+  event.respondWith(fetch(request,{cache:'reload'}));return;
+ }
  if(request.method!=='GET'||request.headers.has('range'))return;
  const navigation=url.origin===new URL(SCOPE).origin&&request.mode==='navigate'&&(url.pathname===new URL(SCOPE).pathname||url.pathname===new URL(SHELL).pathname);
  if(navigation||CORE.has(url.href)||(url.href.startsWith(SCOPE)&&OLD_ASSET.test(url.pathname))||(url.protocol==='https:'&&CDN.has(url.hostname)))event.respondWith(read(request));
