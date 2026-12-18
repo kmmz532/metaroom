@@ -105,5 +105,10 @@
   "aiCompanion.model.replyFailed": "会話モデルの推論でエラーが発生しました。コンソールを確認してください。",
   "aiCompanion.debug.inferenceDisplay": "MetAI推論状態の表示",
   "aiCompanion.debug.inferring": "推論中",
-  "aiCompanion.model.manage": "AIモデル管理"
+  "aiCompanion.model.manage": "AIモデル管理",
+  "aiCompanion.model.checking": "確認中",
+  "aiCompanion.model.cached": "モデルキャッシュあり",
+  "aiCompanion.model.partial": "一部ファイル保存済み",
+  "aiCompanion.model.notCached": "未保存",
+  "aiCompanion.model.cacheUnknown": "確認できない"
 }
