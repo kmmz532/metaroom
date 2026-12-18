@@ -162,7 +162,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       staminaTrack.append(staminaMeter);
       hud.querySelector('.night-hotel-inventory').append(staminaTrack);
       const stamina = createStamina();
-      let staminaRun = '', exhaustionPending = false;
+      let staminaRun = '';
       const touchUi=createHotelTouchUi({hud,app:context.app,hooks,player,t});
       const inHotel = () => localRoom !== null && portal.area() === 'night-hotel';
       const spectating=()=>inHotel()&&!terminal(snapshot?.phase)&&isEliminated(snapshot,self());
@@ -1270,10 +1270,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       hooks.filter('player:speed', (speed, input) => {
         if (!inHotel()) return speed;
         if (difficultyOf(snapshot) !== 'hard') return snapshot?.phase === 'chase' ? Math.max(CHASE_MIN_SPEED, speed) : speed;
-        const before = stamina.exhausted;
-        const result = stamina.speed(input?.dt, input?.sprint);
-        if (!before && stamina.exhausted) exhaustionPending = true;
-        return result;
+        return stamina.speed(input?.dt, input?.sprint);
       });
       hooks.filter('player:crouch-speed', speed=>inHotel()&&snapshot?.phase==='chase'?Math.max(CHASE_CROUCH_SPEED,speed):speed);
       const lowBarriers=()=>inHotel()?activeRooms().flatMap(r=>r.colliders.filter(c=>c.crouchPass)):[];
@@ -1363,9 +1360,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const hard = inHotel() && Boolean(snapshot) && difficultyOf(snapshot) === 'hard';
         staminaTrack.hidden = !hard;
         const key = hard ? `${snapshot.seed}:${snapshot.attempt}` : '';
-        if (key !== staminaRun) { staminaRun = key; stamina.reset(); exhaustionPending = false; }
+        if (key !== staminaRun) { staminaRun = key; stamina.reset(); }
         if (hard) {
-          if (exhaustionPending) { exhaustionPending = false; animation.exhaustion(); }
+          if (stamina.takeExhaustion()) animation.exhaustion();
           stamina.tick(dt, player.sitState.active && player.sitState.phase === 'seated');
           staminaMeter.value = stamina.value;
         }
