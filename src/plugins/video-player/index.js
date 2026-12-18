@@ -145,7 +145,7 @@ export default function videoPlayer() {
       window.addEventListener('keydown', escapeOperation);
       const ray = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
-      context.addFilter('input:primary-start', (handled, event) => {
+      context.hooks.filter('input:primary-start', (handled, event) => {
         if (handled || dialog.isOpen?.() || !context.camera) return handled;
         if (document.pointerLockElement) pointer.set(0, 0);
         else {
