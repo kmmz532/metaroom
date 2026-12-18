@@ -128,7 +128,7 @@ export function createGarden(gardenGroup) {
   for (const side of [-1, 1]) {
     ground(side * 20, 0, 2.4, 37.6, stone, 0.006);
     ground(0, side * 20, 42, 2.4, stone, 0.006);
-    ground(side * 15, side * 11, 12, 2, stone, 0.010);
+    ground(side * 15, -11, 12, 2, stone, 0.010);
     if (side < 0) ground(-10, 15, 2, 12, stone, 0.012);
     ground(side * 10, -15, 2, 12, stone, 0.012);
   }
@@ -149,7 +149,7 @@ export function createGarden(gardenGroup) {
 
   for (const side of [-1, 1]) {
     for (const z of [-7.5, 7.5]) {
-      const x = side * 6;
+      const x = side * 7;
       box(x, 0.14, z, 4.4, 0.28, 1.7, edge);
       box(x, 0.29, z, 4.15, 0.05, 1.45, soil);
       solid(x, z, 4.4, 1.7);
@@ -192,7 +192,7 @@ export function createGarden(gardenGroup) {
   }
 
   // A fountain beside the northern path, leaving both portal approaches open.
-  const fountainX = -4.5;
+  const fountainX = -5.5;
   const fountainZ = -15;
   mesh(new THREE.CylinderGeometry(1.65, 1.75, 0.35, 32), basin, fountainX, 0.175, fountainZ);
   mesh(new THREE.CylinderGeometry(1.47, 1.47, 0.025, 32), water, fountainX, 0.36, fountainZ);
@@ -205,7 +205,7 @@ export function createGarden(gardenGroup) {
 
   // Low shrubs frame the outer lawn without obstructing the mirror or gates.
   for (const side of [-1, 1]) {
-    for (const z of [-12.5, -10.8, -7.2, -3.8, 3.8, 7.2, 10.8, 12.5]) {
+    for (const z of [-7.2, -3.8, 3.8, 7.2, 12.5]) {
       const x = side * 13.1;
       if (Math.abs(z - side * 11) < 2) continue;
       const shrub = mesh(new THREE.IcosahedronGeometry(0.55, 1), leaves[(Math.round(Math.abs(z) * 10)) % 3], x, 0.42, z);
@@ -296,11 +296,11 @@ export function createGarden(gardenGroup) {
   // Photo arch on the west lawn, with room for a group in front.
   ground(-16, -8, 7, 6, gravel, 0.013);
   for (const x of [-18.5, -13.5]) {
-    box(x, 1.65, -10, 0.4, 3.3, 0.4, accent);
-    solid(x, -10, 0.4, 0.4);
+    box(x, 1.65, -8, 0.4, 3.3, 0.4, accent);
+    solid(x, -8, 0.4, 0.4);
   }
-  box(-16, 3.25, -10, 5.4, 0.4, 0.4, accent);
-  const emblem = mesh(new THREE.TorusGeometry(0.65, 0.12, 8, 24), glow, -16, 3.25, -9.72);
+  box(-16, 3.25, -8, 5.4, 0.4, 0.4, accent);
+  const emblem = mesh(new THREE.TorusGeometry(0.65, 0.12, 8, 24), glow, -16, 3.25, -7.72);
   emblem.rotation.z = Math.PI / 4;
 
   // Interactive surfaces are owned by their respective plugins, not static batches.
