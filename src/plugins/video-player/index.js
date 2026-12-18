@@ -126,7 +126,7 @@ export default function videoPlayer() {
 
       function open(id, { title } = {}) {
         const panel = document.createElement('form');
-        panel.className = 'video-player-form';
+        panel.className = 'video-player-form display-panel';
         const preview = document.createElement('p');
         preview.setAttribute('aria-live', 'polite');
         const label = document.createElement('label');
@@ -157,10 +157,12 @@ export default function videoPlayer() {
         end.className = 'btn';
         end.textContent = t('video-player.stop');
         function refresh() {
-          end.disabled = !playing.has(id) && !screens.get(id)?.video;
+          const screen = screens.get(id);
+          const active = playing.has(id) || !!screen?.video || !!screen?.element;
+          end.disabled = !active;
           reload.disabled = !playing.has(id);
-          controls.disabled = !playing.has(id);
-          status.textContent = t(playing.has(id) ? 'video-player.active' : 'video-player.idle');
+          controls.disabled = !screen?.element && !playing.has(id);
+          status.textContent = t(active ? 'video-player.active' : 'video-player.idle');
         }
         panel.onsubmit = event => {
           event.preventDefault();
@@ -214,11 +216,28 @@ export default function videoPlayer() {
         };
         refreshRemote();
         const timer = setInterval(refreshRemote, 1000);
-        buttons.append(browser, share, controls, reload, end, start);
-        panel.append(remote);
-        panel.append(label, preview, status, buttons);
+        function section(key, ...children) {
+          const field = document.createElement('fieldset');
+          field.className = 'display-section';
+          const legend = document.createElement('legend');
+          legend.textContent = t(key);
+          field.append(legend, ...children);
+          return field;
+        }
+        function actions(...children) {
+          const row = document.createElement('div');
+          row.className = 'video-player-buttons';
+          row.append(...children);
+          return row;
+        }
+        buttons.append(controls, reload, end);
+        panel.append(
+          section('video-player.displayStatus', status, buttons),
+          section('video-player.webSource', label, preview, actions(browser, start)),
+          section('video-player.captureSource', actions(share), remote)
+        );
         refresh();
-        if (dialog.openDialog(`video-player:${id}`, title ?? t('video-player.title'), panel)) {
+        if (dialog.openDialog(`video-player:${id}`, title ?? t('video-player.displayTitle'), panel)) {
           dialog.onDialogClose(() => clearInterval(timer));
         } else clearInterval(timer);
       }
