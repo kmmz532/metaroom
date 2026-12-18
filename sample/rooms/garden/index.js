@@ -123,16 +123,16 @@ export function createGarden(gardenGroup, { loadTextures = true } = {}) {
     paths.push({ x, z, w, d });
     ground(x, z, w, d, stone, y);
   }
-  path(0, -29, 4, 18, 0.004);
+  path(0, -31, 4, 14, 0.004);
   path(-4, -22, 8, 3, 0.008);
-  path(0, 0, 4, 48, 0.004);
+  for (const walkway of WALKWAYS) {
+    path(walkway.x, walkway.z, walkway.width, walkway.depth, walkway.id === 'central' ? 0.004 : 0.006);
+  }
   path(-11, 0, 26, 3, 0.005);
   path(7, 0, 10, 3, 0.005);
   path(3, -19, 2, 10, 0.005);
   for (const side of [-1, 1]) {
-    path(side * 20, 0, 2.4, 37.6, 0.006);
-    path(0, side * 20, 42, 2.4, 0.006);
-    path(side * 15, -11, 12, 2, 0.010);
+    path(side * 15, -11, 12, 2, 0.010 + (side > 0 ? 0.001 : 0));
     if (side < 0) path(-10, 15, 2, 12, 0.012);
     path(side * 10, -15, 2, 12, 0.012);
   }
