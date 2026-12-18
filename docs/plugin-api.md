@@ -253,7 +253,7 @@ setup(context) {
 | `portal:enter` | 通知 | `{ id, from, to }`。出入口を通り、エリアが変わったとき |
 | `world-link:leave` | 判定 | 出入口。`false` を返すとほかのサーバーへ移らない |
 | `world-link:url` | 書き換え | 移る先の `URL` オブジェクトと出入口。送る値をクエリに追加できる |
-| `world-link:leave` | 通知 | `{ link, url }`。ほかのサーバーへ移る直前 |
+| `world-link:leave` | 通知 | `{ link, url, newTab }`。ほかのサーバーへ移る直前 |
 | `world-link:arrive` | 通知 | `{ spawn, from }`。ほかのサーバーから着いたとき |
 | `action:enabled` | 判定 | なし。`false` を返すと、createPlayer は近くの操作を選ばない |
 | `action:accept` | 書き換え | 候補にするか（`true`）と操作。`false` を返すとその操作を候補から除く |
@@ -365,7 +365,7 @@ host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.t
 
 ## world-link プラグイン
 
-`world-link` は、ほかのサーバー（別の URL の metaroom）へ移る出入口を扱う。`links` の各要素は `{ id, url, spawn, area, anchor, reach, name, verb, auto, confirm, carry }` とする。出入口に近づいて操作するか、`auto: true` なら入っただけで移る。移る前に確認のダイアログを出す（`confirm: false` で出さない）。移る先の URL には、着く場所 `metaroom-spawn` と出発したページ `metaroom-from` を追加する。着いた側では `arrive({ spawn, from })` を最初の更新の前に呼び、URL からこれらの値を削除する。`area` を指定した出入口は、そのエリアにいる間だけ使用できる（今いるエリアは `currentArea()`、省略時は portal プラグインのエリア）。戻り値の API は `add(link)`（取り消す関数を返す）・`list()`・`use(id)`・`arrival()` とする。
+`world-link` は、ほかのサーバー（別の URL の metaroom）へ移る出入口を扱う。`links` の各要素は `{ id, url, spawn, area, anchor, reach, name, verb, auto, confirm, carry, newTab }` とする。出入口に近づいて操作するか、`auto: true` なら入っただけで移る。移る前に確認のダイアログを出し、このタブで移るか新しいタブで開くかを利用者が選択する（`confirm: false` で出さない。その場合は `newTab: true` で新しいタブを開く）。移る先の URL には、着く場所 `metaroom-spawn` と出発したページ `metaroom-from` を追加する。着いた側では `arrive({ spawn, from })` を最初の更新の前に呼び、URL からこれらの値を削除する。`area` を指定した出入口は、そのエリアにいる間だけ使用できる（今いるエリアは `currentArea()`、省略時は portal プラグインのエリア）。戻り値の API は `add(link)`（取り消す関数を返す）・`list()`・`use(id)`・`arrival()` とする。
 
 ### 設定とアバターの引き継ぎ
 
@@ -375,9 +375,11 @@ host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.t
 - 見た目の選択（入力した GLSL は除く）、鏡の画質、表示名
 - 標準アバターの選択とカスタマイズ、表情とエモートのプリセット
 
-標準アバターは、移る先に同じ `id` のモデルがあればそれを選択する。なければ出発したワールドの VRM を取得するため、そのサーバーが CORS を許可している必要がある。ファイルから読み込んだアバターは引き継がない。
+標準アバターは、移る先に同じ `id` のモデルがあればそれを選択する。なければ出発したワールドの VRM を取得するため、そのサーバーが CORS を許可している必要がある。ファイルから読み込んだアバターとパーツの表示設定は、新しいタブで開いた場合のみ引き継ぐ。
 
 値は URL の `#metaroom-carry=` に付けて渡し、着いた側は読み込み後に URL から削除する。受け取る側の設定は不要とし、どのワールドからの値も受け取る。ただし標準アバターの VRM は、出発したワールドと同じオリジンの URL だけを取得する。
+
+新しいタブで開いた場合は、元のタブが残るため、URL に入らない値を `postMessage` で渡す。開かれた側は、`opener` と出発したページのオリジンが一致する値だけを受け取り、受信後に `opener` を外す。10秒以内に届かなければ受け取らずに起動する。値は `carryLater(id, read)` で登録する（`src/carry.js`）。`read()` は Promise を返してもよく、`carryLater` は受け取った値を解決する Promise を返す。
 
 プラグインの設定を引き継ぎの対象にするには、`loadPref(name, fallback, valid, { share: 'id', merge })` を使用する。`merge(今の値, 引き継いだ値)` は省略でき、省略すると引き継いだ値で置き換える。
 
