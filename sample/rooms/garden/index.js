@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { addFountainWater } from './water.js';
 import { createFountainJets } from './fountain.js';
-import { WALKWAYS, walkwayConflicts } from './layout.js';
+import { WALKWAYS, walkwayConflicts, unreachableDestinations } from './layout.js';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 
 import { createHotelExterior, HOTEL_SITE } from './hotel.js';
@@ -388,6 +388,22 @@ export function createGarden(gardenGroup) {
   }
   if (import.meta.env.DEV) {
     for (const conflict of walkwayConflicts(colliders, GARDEN)) console.warn('Garden walkway obstruction', conflict);
+    const destinations = [
+      { id: 'plaza', x: 0, z: 0 },
+      { id: 'hotel', x: HOTEL_SITE.x, z: HOTEL_SITE.z + 3.5 },
+      { id: 'clubroom', x: 3, z: -22 },
+      { id: 'stage', x: 8.5, z: 16 },
+      { id: 'mirror', x: 16, z: 0 },
+      { id: 'whiteboard', x: -16, z: 5.8 },
+      { id: 'play-lawn', x: -16, z: 12 },
+      { id: 'pavilion', x: 15, z: -12 },
+      { id: 'photo', x: -16, z: -6 }
+    ].map(p => ({ ...p, x: p.x + GARDEN.x, z: p.z + GARDEN.z }));
+    const unreachable = unreachableDestinations(colliders, {
+      minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half,
+      minZ: GARDEN.z - GARDEN.north, maxZ: GARDEN.z + GARDEN.half
+    }, { x: GARDEN.x, z: GARDEN.z + GARDEN.half - 1 }, destinations);
+    if (unreachable.length) console.warn('Garden unreachable destinations', unreachable);
   }
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
