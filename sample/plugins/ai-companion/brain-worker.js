@@ -31,7 +31,7 @@ loading.then(
 
 let queue = Promise.resolve();
 const pending = new Map();
-onmessage = ({ data: { type, id, messages, structured, tools, temperature } }) => {
+onmessage = ({ data: { type, id, messages, structured, tools, temperature, maxNewTokens } }) => {
   if (type === 'cancel') { pending.get(id)?.interrupt(); return; }
   const stopping = new InterruptableStoppingCriteria();
   pending.set(id, stopping);
@@ -41,7 +41,7 @@ onmessage = ({ data: { type, id, messages, structured, tools, temperature } }) =
       const generate = await loading;
       if (stopping.interrupted) return;
       const [output] = await generate(messages, {
-        max_new_tokens: structured ? 192 : 64,
+        max_new_tokens: Number.isInteger(maxNewTokens) ? Math.max(1,Math.min(192,maxNewTokens)) : structured ? 192 : 64,
         stopping_criteria: stopping,
         return_full_text: false,
         // ツールを選ぶ回も少しだけ揺らし、同じ入力に毎回同じ返事をしないようにする
