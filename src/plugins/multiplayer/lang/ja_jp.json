@@ -73,6 +73,6 @@
   "multiplayer.panel.avatarStop": "共有・受信を停止",
   "multiplayer.panel.close": "閉じる",
   "multiplayer.settings.distance": "参加者の表示距離",
-  "multiplayer.settings.distance.all": "制限なし",
+  "multiplayer.settings.distance.all": "無制限",
   "multiplayer.settings.distance.meters": "{meters} m"
 }
