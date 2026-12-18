@@ -26,15 +26,23 @@ describe('whole runs', { concurrency: true }, () => {
   });
 });
 
-test('the companion helps to find the key but opens the next door only on request unless allowed', () => {
+test('follow mode searches and opens doors only on request', () => {
   for (const [seed, room] of [[42, 2], [42, 6]]) {
-    const alone = simulate(seed, room, room, { auto: false, maxSeconds: 150 });
+    const following = simulate(seed, room, room, { auto: false, maxSeconds: 20 });
+    assert.equal(following.log.keys, 0);
+    const alone = simulate(seed, room, room, { auto: false, maxSeconds: 150, orders: { 2: 'search' } });
     assert.equal(alone.s.room, room);
     assert.equal(alone.s.phase, 'safe');
     assert.ok(alone.s.key || !planRoom(seed, room).keyPlace, `room ${room}: the key was not found`);
   }
   const asked = simulate(42, 2, 2, { auto: false, maxSeconds: 150, orders: { 100: 'open' } });
   assert.ok(asked.s.room > 2, `room ${asked.s.room}, said ${[...asked.log.said.keys()]}`);
+});
+
+test('the companion never opens reception even when asked', () => {
+  const result=simulate(42,1,1,{playerStarts:false,auto:true,maxSeconds:30,orders:{5:'open'}});
+  assert.equal(result.s.room,1);
+  assert.equal(result.s.phase,'safe');
 });
 
 test('closet doors move for other members entering and leaving, but not for the local player or a capture', () => {
