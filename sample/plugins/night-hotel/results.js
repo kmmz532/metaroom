@@ -1,6 +1,6 @@
 import { failureFrame } from './failure-sequence.js';
-import { validStats, validFailure, firstRoom, difficultyOf, validDifficulty } from './game.js';
-import { ROOM_COUNT, CHECKPOINTS } from '../../rooms/night-hotel/room-plan.js';
+import { validStats, validFailure, firstRoom, difficultyOf, validDifficulty, checkpointsFor } from './game.js';
+import { ROOM_COUNT } from '../../rooms/night-hotel/room-plan.js';
 const KEY = 'metaroom.night-hotel.results.v1';
 export const HISTORY_LIMIT = 50;
 export const resultOutcome=r=>r.outcome??'complete';
@@ -12,7 +12,7 @@ export function scoreResult(start,stats,end=ROOM_COUNT,outcome='complete') {
 }
 export function validResult(r) {
   return Boolean(r && typeof r.id==='string' && r.id.length>0 && r.id.length<=100 && Number.isSafeInteger(r.date) && r.date>0 && r.date<=8640000000000000 &&
-    (r.ai===undefined||r.ai===true) && (r.difficulty===undefined||validDifficulty(r.difficulty)) && Number.isInteger(r.seed)&&r.seed>=0&&r.seed<=0xffffffff && [1,...CHECKPOINTS].includes(r.start) && (resultOutcome(r)==='complete'?[30,ROOM_COUNT].includes(r.end??30):resultOutcome(r)==='failed'&&Number.isInteger(r.end)&&r.end>=1&&r.end<=ROOM_COUNT) && r.start<=(r.end??30) && Number.isSafeInteger(r.attempt)&&r.attempt>=0 &&
+    (r.ai===undefined||r.ai===true) && (r.difficulty===undefined||validDifficulty(r.difficulty)) && Number.isInteger(r.seed)&&r.seed>=0&&r.seed<=0xffffffff && [1,...checkpointsFor(difficultyOf(r))].includes(r.start) && (resultOutcome(r)==='complete'?[30,ROOM_COUNT].includes(r.end??30):resultOutcome(r)==='failed'&&Number.isInteger(r.end)&&r.end>=1&&r.end<=ROOM_COUNT) && r.start<=(r.end??30) && Number.isSafeInteger(r.attempt)&&r.attempt>=0 &&
     (r.failure===undefined||resultOutcome(r)==='failed'&&validFailure(r.failure,firstRoom(r.end),r.end))&&validStats(r.stats)&&r.score===scoreResult(r.start,r.stats,r.end??30,resultOutcome(r)));
 }
 // ai: the AI companion took part, so the result is not compared with solo or human co-op runs.

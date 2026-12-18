@@ -125,11 +125,12 @@ body.touch-ui.night-hotel-active .night-hotel-inventory{
 }
 body.touch-ui.night-hotel-active .night-hotel-slot>b{font-size:11px;}
 body.touch-ui.night-hotel-active .night-hotel-touch{display:contents;}
-.night-hotel-touch-menu,.night-hotel-touch-button{
+.night-hotel-touch-menu,.night-hotel-touch-view,.night-hotel-touch-button{
  color:#f0e6d2;background:#211c17ed;border:1px solid #aa916a;
  pointer-events:auto;touch-action:manipulation;
 }
 .night-hotel-touch-menu{position:absolute;right:var(--hotel-safe-right);top:var(--hud-top);width:48px;height:48px;border-radius:3px;display:grid;place-items:center;}
+.night-hotel-touch-view{position:absolute;right:calc(var(--hotel-safe-right) + 54px);top:var(--hud-top);height:48px;padding:0 10px;border-radius:3px;font-size:12px;}
 .night-hotel-touch-menu .night-hotel-icon{width:24px;height:24px;}
 .night-hotel-touch-actions{position:absolute;right:var(--hotel-safe-right);bottom:var(--hotel-control-bottom);display:flex;gap:6px;align-items:flex-end;}
 .night-hotel-touch-button{width:52px;height:52px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;line-height:1.1;}
@@ -137,10 +138,10 @@ body.touch-ui.night-hotel-active .night-hotel-touch{display:contents;}
 .night-hotel-touch-button .night-hotel-icon{width:23px;height:23px;}
 .night-hotel-touch-button:disabled{opacity:.45;}
 .night-hotel-touch-button[aria-pressed='true']{background:#574323;border-color:#e3c690;}
-.night-hotel-touch-button:active,.night-hotel-touch-menu:active{background:#6a5030;}
+.night-hotel-touch-button:active,.night-hotel-touch-menu:active,.night-hotel-touch-view:active{background:#6a5030;}
 body.touch-ui.night-hotel-active #action-buttons{top:auto;left:auto;right:var(--hotel-safe-right);bottom:calc(var(--hotel-control-bottom) + 72px);transform:none;align-items:flex-end;max-width:min(calc(52vw / var(--ui-scale, 1)),260px);}
 
-body.touch-ui.night-hotel-active.radial-open :is(.night-hotel-touch-actions,.night-hotel-inventory,#action-buttons,#joystick-base),
+body.touch-ui.night-hotel-active.radial-open :is(.night-hotel-touch-actions,.night-hotel-touch-view,.night-hotel-inventory,#action-buttons,#joystick-base),
 body.touch-ui.night-hotel-active:has(> dialog[open]) :is(.night-hotel-touch,.night-hotel-inventory,#action-buttons){visibility:hidden;}
 @media(orientation:landscape) and (max-height:500px){
  body.touch-ui.night-hotel-active{--hotel-safe-bottom:max(14px,env(safe-area-inset-bottom));--hotel-safe-left:max(16px,env(safe-area-inset-left));--hotel-safe-right:max(16px,env(safe-area-inset-right));--hotel-control-bottom:var(--hotel-safe-bottom);--hotel-stick:104px;}

@@ -2,6 +2,7 @@
 export function createHotelTouchUi({hud,app,hooks,player,t}){
  const panel=document.createElement('div');panel.className='night-hotel-touch';
  const menu=document.createElement('button');menu.type='button';menu.className='night-hotel-touch-menu';menu.setAttribute('aria-label',t('hotel.touch.menu'));menu.innerHTML='<i class="night-hotel-icon icon-menu" aria-hidden="true"></i>';
+ const view=document.createElement('button');view.type='button';view.className='night-hotel-touch-view';
  const actions=document.createElement('div');actions.className='night-hotel-touch-actions';
  const buttons=new Map();
  function run(id){
@@ -16,9 +17,13 @@ export function createHotelTouchUi({hud,app,hooks,player,t}){
   button.setAttribute('aria-label',label.textContent);button.addEventListener('click',()=>run(id));actions.append(button);buttons.set(id,button);
  }
  menu.addEventListener('click',()=>run('menu'));
- panel.append(menu,actions);hud.append(panel);
+ view.addEventListener('click',()=>run('cycleView'));
+ panel.append(menu,view,actions);hud.append(panel);
  for(const name of ['pointerdown','pointerup','pointercancel','contextmenu'])panel.addEventListener(name,e=>e.stopPropagation());
- function update(blocked=false){
+ let mode=null;
+ function update(blocked=false,ended=false){
+  view.disabled=ended;
+  if(mode!==player.view.state.mode){mode=player.view.state.mode;view.textContent=t('metaroom.player.viewButton',{mode:t('metaroom.player.view.'+mode)});}
   for(const [id,button] of buttons){
    button.disabled=blocked;
    if(id!=='jump'){

@@ -81,3 +81,14 @@ test('hard mode resumes only at room 001 or 025',()=>{
  assert.ok(validSnapshot(createRun(42,'host',25,1,'hard').snapshot()));
  assert.equal(validSnapshot(createRun(42,'host',11,1,'hard').snapshot()),false);
 });
+
+test('hard checkpoint results survive successive retries from room 25', () => {
+ const s={phase:'failed',seed:42,difficulty:'hard',start:25,room:27,attempt:1,stats:[1000,0,0,0,0,1],failure:[27,'rush']};
+ for(let attempt=1;attempt<=3;attempt++){
+  const r=createResult({...s,attempt},'retry-'+attempt,attempt);
+  assert.ok(r);
+  assert.equal(r.start,25);
+  assert.equal(r.attempt,attempt);
+ }
+ assert.equal(createResult({...s,difficulty:'classic'},'invalid',1),null);
+});

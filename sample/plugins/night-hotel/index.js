@@ -15,7 +15,7 @@ import { difficultyTable } from './terminal-content.js';
 import { createHostWatch } from './connection-watch.js';
 import { loadCheckpoints, saveCheckpoint } from './save.js';
 import { createResult, loadResults, storeResult, resultReady } from './results.js';
-import { resultView, historyView } from './result-view.js';
+import { resultView, historyView, unavailableResultView } from './result-view.js';
 import { failureFrame } from './failure-sequence.js';
 import { createHotelHud } from './hud.js';
 import { createHotelTouchUi } from './touch-ui.js';
@@ -261,7 +261,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const current=result===completedResult&&inHotel()&&terminal(snapshot?.phase);
         if(current&&!resultReady(snapshot.phase,attackClock,reducedMotion.matches))return false;
         const actions=current?{checkpoint:checkpoint(snapshot.room,difficultyOf(snapshot)),retry:snapshot.phase==='failed'&&authority()?()=>restart():null,leave:()=>{context.dialog.closeDialog();leave();}}:null;
-        return Boolean(result && context.dialog.openDialog('night-hotel-result', t(result.outcome==='failed'?'hotel.result.failed':'hotel.result.clear'), resultView(result, history(), t, saved,actions)));
+        if(!result&&!current)return false;
+        const failed=result?result.outcome==='failed':snapshot.phase==='failed';
+        const content=result?resultView(result,history(),t,saved,actions):unavailableResultView(t,failed,actions);
+        return Boolean(context.dialog.openDialog('night-hotel-result',t(failed?'hotel.result.failed':'hotel.result.clear'),content));
       }
       resultButton.addEventListener('click', () => { if(openResult()) resultShown=true; });
       const receptionTerminal=createSurfaceView({camera,modal:context.app.modal,hooks,id:'hotel-monitor',label:t('hotel.terminal'),closeLabel:t('metaroom.dialog.close'),className:'hotel-monitor'});
@@ -659,7 +662,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           savedView = false;
         }
         if(context.dialog.isDialogOpen('night-hotel-result'))context.dialog.closeDialog();
-        completedResult=null; resultShown=false; resultSaved=false; resultButton.hidden=true;
+        completedResult=null; resultShown=false; resultSaved=false; resultButton.hidden=true; retry.hidden=true; attackClock=0;
         flashlight.visible = false;
         flashlightOn = false;
         selected=-1;selectedCode='';equipment.reset();lastBag='';lighterFuel=100;
@@ -723,7 +726,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           restorePeekLook();
           savedMark='';
           if(context.dialog.isDialogOpen('night-hotel-result'))context.dialog.closeDialog();
-          completedResult=null; resultShown=false; resultSaved=false; resultButton.hidden=true;
+          completedResult=null; resultShown=false; resultSaved=false; resultButton.hidden=true; retry.hidden=true; attackClock=0;
           ui.failure(null);
           motionSamples.clear();
           collected.clear();
@@ -1716,7 +1719,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(s.phase==='failed')attackClock+=dt;
         const failure=s.phase==='failed'?failureFrame(attackClock,reducedMotion.matches):null;
         // 結果を閉じた後は、幕を薄くして部屋を見せる（真っ暗なまま残さない）
-        if(failure?.ready&&resultShown&&!context.app.modal.isOpen())failure.darkness=.2;
+        if(failure?.ready&&!context.app.modal.isOpen())failure.darkness=.2;
         ui.failure(failure);
         if (s.phase === 'passing' || failure?.attack || s.phase==='chase' || s.phase==='chase-intro'&&s.time<2.5) {
           const chasing=isChaseRoom(s.room);
@@ -1767,7 +1770,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         staminaTrack.hidden = difficultyOf(s) !== 'hard' || spectating() || terminal(s.phase);
         staminaMeter.value = stamina.value;
         staminaMeter.dataset.spent = String(stamina.spent);
-        touchUi.update(frozen()||terminal(s.phase));
+        touchUi.update(frozen()||terminal(s.phase),terminal(s.phase));
         const message = s.phase === 'failed' ? 'failed' : s.phase === 'complete' ? 'complete' : s.phase==='chase-intro'?'chaseIntro':s.phase==='chase'?'chaseRun':
           s.phase === 'warning' ? 'warning' : s.phase === 'passing' ? 'passing' : s.phase === 'rebound' ? 'rebound' : s.phase === 'waiting' ? 'presence' :
           s.phase === 'opening' ? 'opening' : localHidden || bedCovered ? 'hidden' :
@@ -1803,8 +1806,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (hard && ['presence','warning','passing','rebound','chaseIntro','chaseRun','findKey','next','backtrack','opening'].includes(message)) text = '';
         const delayed=!authority()&&hostWatch.delayed&&!terminal(s.phase);
         ui.instruction(delayed?t('hotel.syncWaiting'):spectating()?t('hotel.spectating'):failure?'':text,delayed||spectating()||urgent&&!failure&&Boolean(text),!delayed&&['warning','passing','rebound','failed','chase'].includes(s.phase));
-        const readyResult=Boolean(completedResult&&resultReady(s.phase,attackClock,reducedMotion.matches));
-        retry.hidden = !(s.phase==='failed'&&readyResult&&resultShown&&authority()&&!context.app.modal.isOpen());
+        const readyResult=resultReady(s.phase,attackClock,reducedMotion.matches);
+        retry.hidden = !(s.phase==='failed'&&readyResult&&authority()&&!context.app.modal.isOpen());
         resultButton.hidden = !readyResult;
         if(readyResult&&!resultShown&&!context.app.modal.isOpen()&&!travel) resultShown=openResult();
       });

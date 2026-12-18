@@ -36,6 +36,16 @@ export function resultView(r,rows,t,saved,actions=null){
   body.append(list);
   // Saving is silent on success. Only an actionable exception is shown.
   if(!saved)body.append(el('p',t('hotel.result.unsaved'),'night-hotel-result-note'));
+  appendResultActions(body,t,failed,actions);
+  return body;
+}
+export function unavailableResultView(t,failed,actions){
+  const body=el('div',undefined,'night-hotel-result');
+  body.append(el('p',t('hotel.result.unsaved'),'night-hotel-result-note'));
+  appendResultActions(body,t,failed,actions);
+  return body;
+}
+function appendResultActions(body,t,failed,actions){
   if(actions){
     const controls=el('div',undefined,'night-hotel-result-actions');
     if(actions.retry){const b=el('button',t('hotel.result.retryFrom')+' '+doorNumber(actions.checkpoint),'btn night-hotel-result-primary');b.type='button';b.addEventListener('click',actions.retry);controls.append(b);}
@@ -43,7 +53,6 @@ export function resultView(r,rows,t,saved,actions=null){
     const leave=el('button',t('hotel.result.lobby'),'btn');leave.type='button';leave.addEventListener('click',actions.leave);controls.append(leave);
     body.append(controls);
   }
-  return body;
 }
 export function historyView(rows,t,onSelect){
   const body=el('div',undefined,'night-hotel-history');
