@@ -7,5 +7,6 @@
   "video-player.url": "動画URL",
   "video-player.active": "スクリーンで再生中",
   "video-player.idle": "停止中",
-  "video-player.reload": "再読み込み"
+  "video-player.reload": "再読み込み",
+  "video-player.controls": "プレーヤーを操作"
 }
