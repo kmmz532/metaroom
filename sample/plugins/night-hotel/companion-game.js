@@ -133,7 +133,6 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
   let dangerObserved = false;
   let decisionPending = false;
   let decisionEvent = true;
-  let idleLook = 0;
   const surveyedPoints = new Set();
   const unreachablePoints = new Set();
   let surveyTarget = null;
@@ -450,7 +449,9 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       if (distance(at, task.target) < .6) {
         surveyWait += dt;
         if (surveyWait >= 1.2) { surveyedPoints.add(task.pointId); decisionEvent=true; survey++; surveyWait = 0; }
-        return finish({ face: { x: at.x + Math.sin(surveyWait * 5), z: at.z + Math.cos(surveyWait * 5) } });
+        const heading=body.heading||0;
+        const offset=surveyWait<.4?-.65:surveyWait<.8?0:.65;
+        return finish({lookTarget:{x:at.x+Math.sin(heading+offset)*3,y:(at.y??0)+1.4,z:at.z+Math.cos(heading+offset)*3}});
       }
       return finish({ goal: task.target, reach: .5 });
     }
@@ -479,8 +480,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     }
     if (order === 'wait') return finish({ face: player });
     const gap = distance(at, player);
-    idleLook += dt;
-    if (gap < FOLLOW && hard) return finish({face:{x:at.x+Math.sin(idleLook*.65),z:at.z+Math.cos(idleLook*.65)}});
+    if (gap < FOLLOW && hard) return finish({lookTarget:{x:player.x,y:(player.y??0)+1.4,z:player.z}});
     return finish({ goal: player, reach: FOLLOW, run: gap > 3.2, face: player, rescue: !danger && !hard });
   }
 
