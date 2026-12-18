@@ -15,6 +15,11 @@ class RecoveryTests(unittest.TestCase):
                 run(4, B), run(5, C), run(6, C)]
         self.assertEqual([r["id"] for r in candidate_runs(runs, 9, "d" * 40)], [5])
 
+    def test_verified_publish_boundary(self):
+        older = dict(run(1, A), updated_at="2026-01-01T00:00:00Z")
+        newer = dict(run(2, B), updated_at="2026-01-03T00:00:00Z")
+        self.assertEqual(list(candidate_runs([older, newer], 9, C, "2026-01-02T00:00:00Z")), [newer])
+
     def test_docs_only_and_renames(self):
         self.assertTrue(docs_only([{"filename": "docs/README.md"}]))
         self.assertFalse(docs_only([{"filename": "docs/a", "previous_filename": "src/a"}]))
