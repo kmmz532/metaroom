@@ -332,6 +332,8 @@ export default function screen(options = {}) {
       let captureLatency = 0;
       let maskLimit = 320;
       let lastResolutionChange = -Infinity;
+      let lastMaskStats = null;
+      api.visibilityStats = () => lastMaskStats ? { ...lastMaskStats, pending: capture?.pending ?? false } : null;
       context.hooks.filter('render:frame', (draw) => () => {
         const screen = api.operatingScreen();
         if (active !== screen) {
@@ -341,6 +343,7 @@ export default function screen(options = {}) {
           generation++;
           lastCapture = -Infinity;
           captureLatency = 0;
+          lastMaskStats = null;
           maskLimit = 320;
           lastResolutionChange = -Infinity;
           if (screen) api.setOperationClip(screen.id, 'inset(100%)');
@@ -430,7 +433,9 @@ export default function screen(options = {}) {
               lastCapture = -Infinity;
               return;
             }
-            api.setOperationClip(screen.id, maskClipPath(mask.pixels, mask.width, mask.height, mask.viewportWidth, mask.viewportHeight, undefined, mask.left, mask.top).clipPath);
+            const clip = maskClipPath(mask.pixels, mask.width, mask.height, mask.viewportWidth, mask.viewportHeight, undefined, mask.left, mask.top);
+            lastMaskStats = { width: mask.width, height: mask.height, bytes: mask.pixels.byteLength, latencyMs: captureLatency, intervalMs: interval, rectangles: clip.rectangles, overlap };
+            api.setOperationClip(screen.id, clip.clipPath);
           }).catch(() => {
             if (version === generation && api.operatingScreen() === screen) api.setOperationClip(screen.id, 'inset(100%)');
           });
