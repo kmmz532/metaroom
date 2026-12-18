@@ -1,3 +1,4 @@
+import { perceivedPhase } from './game.js';
 import { createStamina } from './stamina.js';
 import { advanceEquipment, ITEM_VISIBLE_DRAW, ITEM_READY_DRAW } from './item-draw.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
@@ -231,10 +232,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         player.view.update({head:orbitHead,baseY:actor.position.y,height,clamp:pos=>{pos.y=Math.max(.18,pos.y);}});
         return true;
       });
-      const fearPhase = () => ['waiting', 'warning', 'passing', 'rebound', 'opening', 'chase-intro', 'chase'].includes(snapshot?.phase) || Boolean(travel || hideMotion || pending);
+      const fearPhase = () => ['waiting', 'warning', 'passing', 'rebound', 'opening', 'chase-intro', 'chase'].includes(perceivedPhase(snapshot)) || Boolean(travel || hideMotion || pending);
       function fearMotion() {
         if (!inHotel()||spectating()) return 0;
-        const phase = snapshot?.phase;
+        const phase = perceivedPhase(snapshot);
         return phase === 'waiting' ? 0.35 : phase === 'warning' || phase === 'rebound' ? 0.75 : ['passing','chase-intro','chase','failed'].includes(phase) ? 1 : 0;
       }
       const gazeMotion=()=>{const fear=fearMotion();return fear>0?Math.min(1,.45+fear*.75):0;};
@@ -780,13 +781,13 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (lastPhase !== s.phase) {
           lastPhase = s.phase;
           attackClock = 0;
-          animation.fear(['waiting', 'warning', 'passing', 'rebound', 'failed','chase-intro','chase'].includes(s.phase), s.phase === 'waiting' ? 0.35 : s.phase === 'rebound' ? 0.65 : s.phase === 'warning' ? 0.8 : 1,s.phase);
+          animation.fear(['waiting', 'warning', 'passing', 'rebound', 'failed','chase-intro','chase'].includes(perceivedPhase(s)), s.phase === 'waiting' ? 0.35 : s.phase === 'rebound' ? 0.65 : s.phase === 'warning' ? 0.8 : 1,s.phase);
           // Checkpoints are saved when physically reached, not when the preceding door opens.
           if (s.phase === 'chase-intro') {
             const source=chaseSource(positions,chaseIntroProgress(positions));
             if(source)playAt('chaser-rise',source,.85);else sound.play('chaser-rise',.85);
           }
-          if (s.phase === 'waiting') sound.play('presence', 0.55);
+          if (perceivedPhase(s) === 'waiting') sound.play('presence', 0.55);
           if (s.phase === 'warning') playAt(threatWarningSound(frontier.plan.threat),frontier.entrance,.72);
           if (s.phase === 'rebound') sound.play('presence', 0.4);
           if (s.phase === 'failed') {
@@ -1472,7 +1473,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const threatZ = s.phase === 'passing' ? threatPosition(s, positions) : null;
         const threatRoom = threatZ === null ? null : roomAtProgress(threatZ) ?? rooms[s.room - 1];
         const chaser=s.phase==='chase'?chaseSource(positions,chasePosition(positions,s.time)):null;
-        sound.update(dt, { phase: s.phase, room: s.room, hidden: localHidden,chaseTime:s.time,chaser:chaser?hear(chaser,4):null,
+        sound.update(dt, { phase: perceivedPhase(s), room: s.room, hidden: localHidden,chaseTime:s.time,chaser:chaser?hear(chaser,4):null,
           threat: threatRoom && { kind: rooms[s.room - 1]?.plan.threat ?? 'rush', ...hear(localToWorld(threatRoom.layout,routeAt(threatRoom.layout,threatZ)),7) } },
         (name) => {
           const at=ambientAnchor(active,room);
