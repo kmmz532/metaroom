@@ -45,6 +45,7 @@ export default function surprised({ player }) {
         previous=getCustomExpression();time=0;apply();
         if(getActiveExpression()!==CUSTOM_EXPRESSION)setExpression(CUSTOM_EXPRESSION);
       }
+      const breath = () => context.app.controls.run('surpriseBreath');
       const gaze=()=>isActive()?.8:0;
       context.hooks.on('player:update',dt=>{
         if(previous!==null&&!isActive()){
@@ -60,9 +61,9 @@ export default function surprised({ player }) {
         ? {...action,hotelGaze:gaze(),hotelGazeTime:Math.round(player.controller.eyes.time*1000)/1000}:action);
       // Keep the native expression when the model provides one.
       context.hooks.filter('player:expression-items',items=>mode()&&native()
-        ? items.map(item=>item.id==='surprised'?{...item,active:isActive(),run:toggle}:item):items);
+        ? items.map(item=>item.id==='surprised'?{...item,active:isActive(),run:toggle,hold:breath}:item):items);
       context.menu.add('expression',()=>!native()&&mode()?[{
-        label:context.t('sample.expression.surprised'),icon:'face-surprise',order:50,active:isActive(),run:toggle
+        label:context.t('sample.expression.surprised'),icon:'face-surprise',order:50,active:isActive(),run:toggle,hold:breath
       }]:[]);
     }
   };

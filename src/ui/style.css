@@ -1375,6 +1375,13 @@ body:not(.touch-ui) #help-card .help-touch {
 .radial-item.is-active {
   color: #93c5fd;
 }
+.radial-item.has-hold { touch-action: none; -webkit-touch-callout: none; user-select: none; }
+.radial-item.is-charging { color: #ffce83; }
+.radial-item.is-charging .radial-icon { color: #ffb968; }
+.radial-hold-meter { position: absolute; left: 15%; right: 15%; bottom: -7px; height: 4px; border-radius: 4px; background: #513b35; overflow: hidden; pointer-events: none; }
+.radial-hold-meter[hidden] { display: none; }
+.radial-hold-meter::after { content: ''; display: block; height: 100%; width: calc(var(--hold-progress, 0) * 100%); background: linear-gradient(90deg, #dc875c, #ffe2a0); }
+.radial-item.is-charged { color: #fff0c0; }
 .radial-item.is-disabled {
   opacity: 0.5;
 }

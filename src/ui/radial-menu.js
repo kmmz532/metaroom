@@ -1,7 +1,7 @@
 // 円形のアクションメニュー。マウスを動かした方向の項目が選ばれ、クリックで決定する。数字キーでも選べる。
 // 中央（または右クリック・Backspace）で1つ前の階層へ戻り、最上位では閉じる。
 //
-// 項目は { label, icon?, active?, disabled?, children?() | run(), dialog? }。
+// 項目は { label, icon?, active?, disabled?, children?() | run(), hold?(), dialog? }。
 // children は開くたびに呼ぶ（状態で中身が変わるため）。dialog が真の項目は、閉じた後にポインターロックへ戻さない
 //
 //   root: 最上位の階層 { label, children() }
@@ -14,6 +14,7 @@ const RADIUS = 150;
 const PAGE_SIZE = 8; // 1ページに置ける項目の数（ページ送りの項目を含む）。数字キー1〜8で選べる
 
 import { createElement as el } from '../util.js';
+import { bindRadialHold } from './radial-hold.js';
 
 // 項目が多い階層は、ページ送りの項目を含めて1ページ8個までに分ける。
 // 最初のページは「次のページ」、最後のページは「前のページ」、途中のページは両方を置く
@@ -74,7 +75,9 @@ export function createRadialMenu({
     highlight.style.setProperty('--span', `${span}deg`);
   }
 
+  let cancelHold = () => {};
   function render() {
+    cancelHold();
     const level = currentLevel();
     radial.cursor = { x: 0, y: 0 };
     cursor.style.transform = 'translate(-50%, -50%)';
@@ -95,9 +98,13 @@ export function createRadialMenu({
         button.style.left = `${50 + 34 * Math.sin(rad)}%`;
         button.style.top = `${50 - 34 * Math.cos(rad)}%`;
         button.addEventListener('pointerenter', () => setHover(i));
+        const hold = !item.disabled && typeof item.hold === 'function' ? bindRadialHold(button, {
+          onStart(cancel) { cancelHold(); cancelHold = cancel; },
+          onComplete() { close(!item.dialog); item.hold(); }
+        }) : null;
         button.addEventListener('click', (e) => {
           e.stopPropagation();
-          choose(i);
+          if (!hold?.consumeClick(e)) choose(i);
         });
         return button;
       })
@@ -119,6 +126,7 @@ export function createRadialMenu({
     document.body.classList.add('radial-open');
   }
   function close(relock = true) {
+    cancelHold();
     radial.open = false;
     menu.inert = true;
     menu.classList.remove('is-open');

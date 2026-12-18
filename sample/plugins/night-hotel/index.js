@@ -67,6 +67,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const selectOrigin = (entry) => { origin = entry; gate = entry.gate; };
       const actor = player.group;
       const animation = createHotelAnimation(context);
+       function playBreath() {
+         animation.exhaustion();
+         sound.play('exhausted-breath', 0.45, undefined, actor.position);
+       }
+       context.register('command','surpriseBreath',()=>{
+         if (context.app.modal.isOpen() || !hooks.check('player:posture') || player.sitState.active || player.movement.isProne() || player.emote.id) return;
+         playBreath();
+       });
       const self = () => mp.selfId() ?? 'local';
       const authority = () => !mp.selfId() || mp.isHost();
       const send = (kind, data) => hooks.emit('multiplayer:send', `${TOPIC}:${kind}`, data);
@@ -1475,7 +1483,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const key = hard ? `${snapshot.seed}:${snapshot.attempt}` : '';
         if (key !== staminaRun) { staminaRun = key; stamina.reset(); }
         if (hard) {
-          if (stamina.takeExhaustion()) { animation.exhaustion(); sound.play('exhausted-breath', 0.45, undefined, actor.position); }
+          if (stamina.takeExhaustion()) playBreath();
           stamina.tick(dt, player.sitState.active && player.sitState.phase === 'seated');
           staminaMeter.value = stamina.value;
         }
