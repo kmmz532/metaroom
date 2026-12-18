@@ -105,18 +105,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # Temporary recovery for the deployment whose creation returned HTTP 502.
-      - name: Clear stale Pages deployment
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          endpoint="repos/$GITHUB_REPOSITORY/pages/deployments/9e2a08d23a11199bf39b6a9fdf2fbd3256331e39"
-          if status=$(gh api "$endpoint" --jq .status); then
-            echo "Previous Pages deployment status: $status"
-            case "$status" in
-              succeed|success|cancelled|canceled|deployment_cancelled) exit 0 ;;
-            esac
-          fi
-          gh api --method POST "$endpoint/cancel" || echo "::warning::Could not cancel stale deployment; trying normal deployment."
       - id: deployment
         uses: actions/deploy-pages@v4
