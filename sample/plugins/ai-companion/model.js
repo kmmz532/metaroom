@@ -1,6 +1,10 @@
 // 会話に使うモデル
 export const MODEL = 'LiquidAI/LFM2.5-1.2B-JP-202606-ONNX';
 export const REVISION = '01b5a0a33d22253d5ee52b367d2375eeb113b7cd';
+export const MODEL_PROFILES = Object.freeze({
+  [MODEL]: Object.freeze({ id: MODEL, revision: REVISION, reasoning: false })
+});
+export const DEFAULT_MODEL = MODEL_PROFILES[MODEL];
 const CACHE = 'transformers-cache'; // Transformers.js が使う既定の保存先
 
 // ブラウザーに保存したモデルを消す。消したファイルの数を返す
