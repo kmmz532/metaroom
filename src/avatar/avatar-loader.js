@@ -258,10 +258,16 @@ export function createAvatarLoader({
   async function prepare(root, lap = () => {}) {
     root.visible = false;
     useFloatJoints(root);
-    const known = new Set(renderer.info.programs);
-    const temporary = compile();
+    const temporaries = [];
     try {
-      await settlePrograms(renderer, renderer.info.programs.filter((program) => !known.has(program)), nextStep);
+      // 待つ間にエリアを移るとライトの数が変わり、別のシェーダーが要る。増えなくなるまで繰り返す
+      for (let i = 0; i < 3; i++) {
+        const known = new Set(renderer.info.programs);
+        temporaries.push(compile());
+        const added = renderer.info.programs.filter((program) => !known.has(program));
+        if (!added.length) break;
+        await settlePrograms(renderer, added, nextStep);
+      }
       lap('シェーダーのコンパイル');
       // まとめて送ると描画が止まるため、1枚ずつフレームを空けて送る
       const uploads = new Set();
@@ -275,7 +281,9 @@ export function createAvatarLoader({
       lap('テクスチャの GPU 転送');
     } finally {
       // 表示した後に影を描くまで、影のシェーダーを残す
-      if (temporary?.dispose) setTimeout(() => temporary.dispose(), 5000);
+      setTimeout(() => {
+        for (const temporary of temporaries) temporary?.dispose?.();
+      }, 5000);
     }
   }
 

@@ -9,7 +9,7 @@
 // 操作は command・keybind のレジストリに登録する（commands: false で登録しない）。
 // 設定画面には「表示」「アバター」の項目を加える（settings: false で加えない）。
 import * as THREE from 'three';
-import { compileShadows } from '../shader-warmup.js';
+import { compileShadows, resetLights } from '../shader-warmup.js';
 import { setFaceTrackingWeights } from '@metaroom/avatar/avatar-expression-state.js';
 import { createAvatarLoader } from '../avatar/avatar-loader.js';
 import { updateBrowOverlays } from '../avatar/brow-overlay.js';
@@ -161,7 +161,8 @@ export function createPlayer(
         () => {
           renderer.compile(scene, camera);
           if (renderer.shadowMap.enabled) shadows = compileShadows(renderer, scene, camera);
-          renderer.render(scene, camera);
+          // ここで描くと、作り始めたシェーダーの完成を待って画面が止まる
+          resetLights(renderer, scene, camera);
         },
         camera
       )();
