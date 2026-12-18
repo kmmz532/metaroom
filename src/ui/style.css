@@ -1585,10 +1585,10 @@ body > :not(#canvas-container):not(canvas):not(.chat-bubble-layer) {
 }
 
 /* Video screen controls use the standard dialog theme. */
-.video-player-form { display: grid; gap: 14px; width: min(420px, 75vw); }
-.video-player-form label { display: grid; gap: 6px; font-size: 13px; }
-.video-player-form input { width: 100%; min-width: 0; min-height: 40px; user-select: text; }
-.video-player-form p { font-size: 12px; opacity: .8; }
+.video-player-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; width: 100%; min-width: 0; }
+.video-player-form label { display: grid; gap: 8px; font-size: 15px; min-width: 0; }
+.video-player-form input { width: 100%; min-width: 0; min-height: 48px; font-size: 16px; user-select: text; }
+.video-player-form p { font-size: 14px; opacity: .8; }
 .video-player-buttons { display: flex; justify-content: flex-end; gap: 8px; }
 .video-player-buttons .btn { min-height: 40px; padding: 8px 18px; }
 .video-player-buttons .btn[type="submit"] { background: #2563eb; color: white; }
@@ -1597,6 +1597,15 @@ body > :not(#canvas-container):not(canvas):not(.chat-bubble-layer) {
 .metaroom-screen.video-operating:fullscreen { transform: none !important; visibility: visible !important; pointer-events: auto !important; background: #000; width: 100% !important; height: 100% !important; }
 .metaroom-screen.video-operating:fullscreen iframe { pointer-events: auto; }
 .video-native-controls video { display: block; width: 100%; max-height: 65vh; }
-.game-dialog[data-kind^="video-player:"] { width: min(520px, calc(100% - 32px)); }
-.video-player-form { width: 100%; }
-.video-player-buttons { flex-wrap: wrap; }
+.game-dialog:is([data-kind^="video-player:"], [data-kind^="video-controls:"]) {
+  width: min(640px, calc(100vw / var(--ui-scale, 1) - 32px));
+  max-width: calc(100vw / var(--ui-scale, 1) - 32px);
+  padding: clamp(16px, 3vw, 28px);
+  overflow-x: hidden;
+}
+.video-player-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.video-player-buttons .btn { min-width: 0; min-height: 48px; padding: 10px; font-size: 15px; white-space: normal; justify-content: center; }
+.metaroom-screen { zoom: 1 !important; }
+@media (max-width: 360px) {
+  .video-player-buttons { grid-template-columns: minmax(0, 1fr); }
+}
