@@ -52,7 +52,7 @@ import { VRMUtils } from '@pixiv/three-vrm';
 
 // 選べるファイルの種類（input の accept に使う）
 export const AVATAR_FILE_ACCEPT =
-  '.vrm,.glb,.gltf,.fbx,.pmx,.pmd,.zip,.unitypackage,.png,.jpg,.jpeg,.tga,.bmp,.webp,.mat,.meta,.prefab,.anim';
+  '.vrm,.glb,.gltf,.fbx,.pmx,.pmd,.zip,.unitypackage,.png,.jpg,.jpeg,.tga,.bmp,.webp,.mat,.meta,.prefab,.anim,.bin,.sph,.spa';
 
 const hex = (buffer) => Array.from(new Uint8Array(buffer), (v) => v.toString(16).padStart(2, '0')).join('');
 
