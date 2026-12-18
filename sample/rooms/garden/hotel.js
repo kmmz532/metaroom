@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-import { addFountainWater } from './water.js';
-import { createFountainJets } from './fountain.js';
 
 function masonryTexture(kind) {
   const canvas = document.createElement('canvas');
@@ -189,13 +187,8 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
   ground(x+2.75,z+14.5,8,2.5,stone,.018);
   ground(x-8,z+10,2.4,7,stone,.017);
   ground(x-8,z+13.5,7,2.4,stone,.018);
-  // Two curved approaches leave the entrance axis open around the fountain.
-  const water=material(0x649eae,{roughness:.22,metalness:.15});
-  mesh(new THREE.CylinderGeometry(1.5,1.65,.36,32),trim,x,.18,z+6.5);
-  mesh(new THREE.CylinderGeometry(1.35,1.35,.04,32),water,x,.37,z+6.5);
-  mesh(new THREE.CylinderGeometry(.19,.42,.85,16),trim,x,.72,z+6.5);
-  mesh(new THREE.CylinderGeometry(.65,.4,.13,24),trim,x,1.12,z+6.5);
-  solid(x,z+6.5,3.3,3.3);
+  // Open forecourt without a second fountain.
+  ground(x,z+6.5,3.3,3.3,stone,.018);
   for(const side of [-1,1]) {
     const curve=new THREE.CatmullRomCurve3([
       new THREE.Vector3(x, .019,z+15),
@@ -235,8 +228,6 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
   }
   // Dynamic elements are installed after static batching by the caller.
   return function createAnimation() {
-    const updateJets = createFountainJets(group, { x, z: z + 6.5, count: 80, size: .028, color: 0xbce5ef, height: 1.2, spread: 1.23, radius: .08, arc: 2.5, fall: .8, speed: .85 });
-    addFountainWater(group, x, 0.4, z + 6.5, 1.33);
     const lights = [];
     for (const side of [-1,1]) {
       const light = new THREE.PointLight(0xffc98b,0,9,2);
@@ -245,7 +236,6 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
       lights.push(light);
     }
     return (dt, night) => {
-      updateJets(dt);
       lit.emissiveIntensity=.05+night*.95;
       for(const light of lights) light.intensity=night*12;
     };
