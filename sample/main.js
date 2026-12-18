@@ -341,13 +341,14 @@ hooks.on('frame', () => {
 host.use(spatialPen({
   group: gardenGroup,
   area: 'garden',
-  spawn: { x: GARDEN.x - 16, z: GARDEN.z + 6.5 },
+  spawn: { x: GARDEN.x - 16, y: 0.87, z: GARDEN.z + 6.5 },
   bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half }
 }));
 host.use(ball({
   group: gardenGroup,
   area: 'garden',
   spawn: { x: GARDEN.x - 16, z: GARDEN.z + 12 },
+  storage: { x: GARDEN.x - 14.55, y: 0.22, z: GARDEN.z + 10 },
   bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half },
   colliders: () => garden.colliders
 }));
@@ -357,6 +358,10 @@ host.use(ball({
   group: gardenGroup,
   area: 'garden',
   spawn: { x: GARDEN.x - 12, z: GARDEN.z + 12 },
+  storage: { x: GARDEN.x - 13.45, y: 0.22, z: GARDEN.z + 10 },
+  restitution: 0.8,
+  friction: 1.4,
+  color: '#72a9df',
   bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half },
   colliders: () => garden.colliders,
   radius: 0.16
