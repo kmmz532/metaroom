@@ -406,8 +406,12 @@ export default function screen(options = {}) {
           }
           void reading.then(mask => {
             if (!mask && version === generation && api.operatingScreen() === screen) api.setOperationClip(screen.id, 'inset(100%)');
-            if (!mask || version !== generation || api.operatingScreen() !== screen || screen.element !== element ||
-                element.wrapper.style.transform !== transform || width !== window.innerWidth || height !== window.innerHeight) return;
+            if (!mask || version !== generation || api.operatingScreen() !== screen || screen.element !== element) return;
+            if (element.wrapper.style.transform !== transform || width !== window.innerWidth || height !== window.innerHeight) {
+              api.setOperationClip(screen.id, 'inset(100%)');
+              lastCapture = -Infinity;
+              return;
+            }
             api.setOperationClip(screen.id, maskClipPath(mask.pixels, mask.width, mask.height, mask.viewportWidth, mask.viewportHeight, undefined, mask.left, mask.top).clipPath);
           }).catch(() => {
             if (version === generation && api.operatingScreen() === screen) api.setOperationClip(screen.id, 'inset(100%)');
