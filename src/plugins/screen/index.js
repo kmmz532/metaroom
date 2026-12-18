@@ -218,7 +218,7 @@ export function createScreens({ camera, container = document.body, hooks }) {
       const hit = gaze.intersectObject(screen.mesh, false)[0];
       focused = !!hit && hit.distance < 12;
     }
-    element.wrapper.classList.toggle('screen-interactive', focused);
+    if (element.interactive) element.wrapper.classList.toggle('screen-interactive', focused);
   }
 
   // PNG の保存などで WebGL だけを描くときは、ページを映した画面に元の見た目を描く
