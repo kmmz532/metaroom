@@ -35,7 +35,8 @@ export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = (
     worker = spawn();
     watchLoading();
     worker.onmessage = ({ data }) => {
-      if (data.type === 'progress') watchLoading();
+      if (data.type === 'unsupported') stop('unsupported');
+      else if (data.type === 'progress') watchLoading();
       else if (data.type === 'ready') {
         clearTimeout(watch);
         setStatus('ready');
