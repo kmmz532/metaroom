@@ -111,7 +111,10 @@ export default function monitor(options = {}) {
         captures.set(id, stream);
         multiplayer()?.shareScreen?.(stream);
         for (const track of stream.getVideoTracks()) track.addEventListener('ended', () => {
-          if (captures.get(id) === stream) close(id);
+          if (captures.get(id) === stream) {
+            close(id);
+            if (!disposed && screens.get(id)) open(id, '', { onPlay: url => context.plugin('video-player')?.play(id, url) ?? false });
+          }
         }, { once: true });
         return true;
       }
