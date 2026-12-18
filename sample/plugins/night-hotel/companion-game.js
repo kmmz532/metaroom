@@ -431,7 +431,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       for(const door of frontier.sideDoors) if(keyVisible(at,body.heading,door.target,{dark,beam:base.hotelBeam}) && reachable(frontier,at,door.target,s)) observedDoors.add(door.index);
     }
     decisionCooldown = Math.max(0, decisionCooldown - dt);
-    if (hard && auto && helping && !lead && order === 'follow' && !decisionPending && !decisionRequest && (!decisionCooldown || decisionEvent && decisionCooldown<=9)) {
+    if (auto && helping && order === 'follow' && !decisionPending && !decisionRequest && (!decisionCooldown || decisionEvent && decisionCooldown<=9)) {
       decisionRequest = { id: ++decisionSerial, room: s.room, run: runKey, createdAt:performance.now(), facts: { room: junctionBacktrack(s) ? null : s.room, keyFound: s.key, stamina: Math.round(stamina.value), distanceToFriend: Math.round(distance(at,player)), doors: frontier.sideDoors.filter(d=>observedDoors.has(d.index)).map(d=>({id:String.fromCharCode(65+d.index),open:sideOpen(s,s.room,d.index),distance:Math.round(distance(at,d.target)*10)/10,visited:[...visitedPoints].some(p=>p.startsWith(`door:${d.index}:`))})), exploredPoints: visitedPoints.size, visibleKey: discovered.has('key') } };
       decisionCooldown = 12;
       decisionEvent=false;
@@ -545,7 +545,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     paused,
     takeDecisionRequest(){const request=decisionRequest;decisionRequest=null;if(request)decisionPending=true;return request;},
     finishDecision(request){if(request?.id===decisionSerial)decisionPending=false;},
-    applyDecision(request,action){if(typeof action==='string' && request?.run===runKey && performance.now()-request.createdAt<(request.facts.danger?15000:90000) && request.room===session()?.state.room && request.id===decisionSerial && (!action.startsWith('inspect-')||request.facts.doors?.some(d=>`inspect-${d.id.toLowerCase()}`===action)) && (request.facts.danger ? request.facts.shelters.some(d=>`hide-${d.id}`===action) : /^(search|follow|rest|inspect-[a-f])$/.test(action)))decision={...request,action};},
+    applyDecision(request,action){if(typeof action==='string' && request?.run===runKey && performance.now()-request.createdAt<(request.facts.danger?15000:90000) && request.room===session()?.state.room && request.id===decisionSerial && (!action.startsWith('inspect-')||request.facts.doors?.some(d=>`inspect-${d.id.toLowerCase()}`===action)) && (request.facts.danger ? request.facts.shelters.some(d=>`hide-${d.id}`===action) : /^(search|follow|rest|inspect-[a-f])$/.test(action))){decision={...request,action};return true;}return false;},
     progress(id){
       const view=session();if(!view)return null;
       const s=view.state,room=view.rooms.find(r=>r.number===s.room);
