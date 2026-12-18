@@ -141,6 +141,21 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   wave.frustumCulled = false;
   group.add(wave);
   let harmonic = 1, waveTime = 0;
+  // Fixed nodes remain visible even when the entire string crosses equilibrium.
+  const nodeGeometry = new THREE.SphereGeometry(0.035, 12, 8);
+  const nodeMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const waveNodes = Array.from({ length: 4 }, () => {
+    const marker = new THREE.Mesh(nodeGeometry, nodeMaterial);
+    marker.position.z = 0;
+    wave.add(marker);
+    return marker;
+  });
+  const updateWaveNodes = () => {
+    waveNodes.forEach((marker, i) => {
+      marker.visible = i <= harmonic;
+      if (marker.visible) marker.position.x = (i / harmonic - 0.5) * 2.2;
+    });
+  };
   const updateWave = () => {
     for (let i = 0; i <= 64; i++) {
       const u = i / 64;
@@ -150,6 +165,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     waveGeometry.attributes.position.needsUpdate = true;
   };
   updateWave();
+  updateWaveNodes();
   host.registries.register('interactable', 'ai-test-standing-wave', {
     action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
       target: { x: x + waveX, z: z + 4.6 }, reach: 1.2,
@@ -159,6 +175,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
         mode = harmonic - 1;
         waveTime = 0;
         updateWave();
+        updateWaveNodes();
         applyResonance();
       }
     } : null
@@ -198,6 +215,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
         harmonic = mode + 1;
         waveTime = 0;
         updateWave();
+        updateWaveNodes();
         applyResonance();
       }
     } : null
