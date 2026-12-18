@@ -199,7 +199,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       const point = gesture?.params?.position;
       const lookTarget = Array.isArray(point) && point.length === 3 ? { x: point[0], y: point[1], z: point[2] } : null;
       return { ...intent, ...(lookTarget && { lookTarget }), ...(friend && { friend }), order: nextOrder, say: difficultyOf(s) === 'hard' ? says.filter(key => !HARD_SILENT_CUES.has(key)) : says,
-        glance: !base.hotelHidden && !action.id,
+        glance: !base.hotelHidden && !action.id && !intent.lookTarget,
         present: (shown, { heading }) => shown.hotelBeam && Object.assign(shown, beamAim(heading + shown.look[0], shown.look[1])),
         action: { ...action, ...equipment.action(base.hotelBeam, !away && gesture?.params.mode === 'unlock' ? gesture.params.prop : '') } };
     };
@@ -450,7 +450,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
         surveyWait += dt;
         if (surveyWait >= 1.2) { surveyedPoints.add(task.pointId); decisionEvent=true; survey++; surveyWait = 0; }
         const heading=body.heading||0;
-        const offset=surveyWait<.4?-.65:surveyWait<.8?0:.65;
+        const offset=.65*Math.sin(Math.PI*(Math.min(surveyWait,1.2)/1.2*2-1));
         return finish({lookTarget:{x:at.x+Math.sin(heading+offset)*3,y:(at.y??0)+1.4,z:at.z+Math.cos(heading+offset)*3}});
       }
       return finish({ goal: task.target, reach: .5 });
