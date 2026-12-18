@@ -26,7 +26,10 @@ export function renderActionPrompt(element, icon, verb, name = '') {
   };
   element.replaceChildren(icon, span('action-verb', verb), ...(name ? [span('action-target', name)] : []));
   // 表示し直すたびに出現のアニメーションをやり直す
-  element.classList.remove('prompt-enter');
-  void element.offsetWidth;
+  // （初めて表示するときはやり直す物がなく、起動時に全体のレイアウトを計算させないため読み出さない）
+  if (element.classList.contains('prompt-enter')) {
+    element.classList.remove('prompt-enter');
+    void element.offsetWidth;
+  }
   element.classList.add('prompt-enter');
 }

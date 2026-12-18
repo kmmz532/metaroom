@@ -88,6 +88,7 @@ test('a one-flower bed stays centered and negative offsets still select the pale
 test('garden planters block walking, allow jumping onto the soil, and preserve walking routes', t => {
   canvasStub(t);
   const garden = createGarden(new THREE.Group(), { loadTextures: false });
+  for (const _ of garden.build());
   assert.equal(garden.supports.length, 8);
   assert.ok(garden.supports.every(box => garden.colliders.includes(box)));
   assert.deepEqual(unreachableDestinations(garden.colliders, GARDEN_BOUNDS, GARDEN_ENTRY, DESTINATIONS), []);

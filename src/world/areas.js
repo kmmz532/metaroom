@@ -9,12 +9,14 @@
 //   supports(): 省略可。このエリアにいる間の乗れる箱の配列
 //   group: 省略可。このエリアの three.js のグループ。今いるエリアと移る先のエリアだけを表示する
 //          （ほかのエリアも見せる場合は、フック area:visible（書き換え）で true を返す）
+//   build(): 省略可。中身を分けて組み立てるジェネレーターを返す。起動後に少しずつ進め、先に入ったときは残りを一度に済ませる（world/area-build.js）
 //   prepare(): 省略可。表示する前に読み込む素材があれば、読み込んで Promise を返す（world/area-warmup.js が呼ぶ）
 //   preview(): 省略可。入るまで中身を作らないエリアで、先にシェーダーを作るための見本を返す（world/area-warmup.js）
 //
 // 今いるエリアは current() で決める（portal プラグインがあれば、そのエリア）。
 // 移る途中のエリアは next() で決める（カメラの範囲を先に移すため。既定は current と同じ）
 import * as THREE from 'three';
+import { buildArea } from './area-build.js';
 
 const EVERYWHERE = { minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity };
 
@@ -25,7 +27,12 @@ export function createAreas(host, { current, next = current } = {}) {
   // current を省略すると、最初に登録したエリアにいるものとする
   const currentId = () => current?.() ?? areas.entries()[0]?.[0];
   const get = (id) => (id == null ? null : (areas.get(id) ?? null));
-  const here = () => get(currentId());
+  // 今いるエリアは、組み立てが途中でも、ここで終わらせてから使う
+  const here = () => {
+    const area = get(currentId());
+    buildArea(area);
+    return area;
+  };
 
   // 位置を今いるエリアの範囲に収める（r はプレイヤーの半径）
   function clamp(pos, r = 0) {
@@ -60,8 +67,10 @@ export function createAreas(host, { current, next = current } = {}) {
     const shown = new Set([currentId(), next?.()]);
     for (const [id, area] of areas.entries()) {
       if (!area.group) continue;
-      const visible = shown.has(id);
-      area.group.visible = hooks ? hooks.applyFilters('area:visible', visible, id) : visible;
+      const shows = shown.has(id);
+      const visible = hooks ? hooks.applyFilters('area:visible', shows, id) : shows;
+      if (visible) buildArea(area);
+      area.group.visible = visible;
     }
   }
 

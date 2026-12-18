@@ -24,7 +24,8 @@ test('Garden map has reachable main facilities', () => {
   };
   try {
     const group = new THREE.Group();
-    const { colliders } = createGarden(group, { loadTextures: false });
+    const { colliders, build } = createGarden(group, { loadTextures: false });
+    for (const _ of build());
     flushProceduralTextures();
     const issues = [];
     if (colliders.length <= 30) issues.push('Too few colliders: ' + colliders.length);

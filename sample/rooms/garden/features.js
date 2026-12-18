@@ -157,24 +157,9 @@ export function park(kit, m) {
   }
 }
 
-// Stage court on the east lawn: a large video wall facing the avenue, with audience benches.
-export function stage(kit, m) {
+// The surfaces that plugins attach to exist from the start; the rest of the garden is built later.
+export function stageScreen(kit) {
   const { x, y, z, width, height } = STAGE;
-  kit.ground(19.4, z, 2.8, 10.6, m.stage, 0.03);
-  kit.ground(19.4, z, 2.5, 10.3, m.wood, 0.036);
-  kit.box(x + 0.14, 3.05, z, 0.2, 6.1, 10.6, m.stage);
-  kit.solid(x + 0.14, z, 0.2, 10.6);
-  kit.box(x + 0.02, y, z, 0.06, height + 0.25, width + 0.25, m.metal);
-  for (const dz of [-5.4, 5.4]) {
-    kit.box(x - 0.2, 3, z + dz, 0.24, 6, 0.24, m.metal);
-    kit.box(x - 0.35, 5.9, z + dz, 0.45, 0.24, 0.38, m.glow);
-    kit.solid(x - 0.2, z + dz, 0.3, 0.3);
-  }
-  kit.box(x - 0.2, 6.15, z, 0.24, 0.16, 11.2, m.metal);
-  // Two rows face the screen (+X) on either side of the central aisle.
-  for (const bx of [14, 16.4]) {
-    for (const bz of [10.6, 15.4]) bench(kit, m, bx, bz, { length: 2.4, faceYaw: Math.PI / 2, seats: 3, spacing: 0.8 });
-  }
   // Interactive surfaces stay out of static batches (they are named).
   // The idle face tells visitors what the screen is for; the screen plugin restores it after playback.
   const canvas = document.createElement('canvas');
@@ -197,6 +182,43 @@ export function stage(kit, m) {
   screen.rotation.y = -Math.PI / 2;
   screen.name = 'garden-stage-screen';
   return screen;
+}
+
+export function whiteboard(kit) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 768;
+  canvas.height = 384;
+  // The paint plugin reads the pixels back; keep them on the CPU side.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 768, 384);
+  const boardTexture = new THREE.CanvasTexture(canvas);
+  boardTexture.colorSpace = THREE.SRGBColorSpace;
+  const { board: wb } = PLAY;
+  const face = kit.mesh(new THREE.PlaneGeometry(4, 2), new THREE.MeshBasicMaterial({ map: boardTexture }), wb.x + 0.09, 1.6, wb.z);
+  face.rotation.y = Math.PI / 2;
+  face.name = 'garden-whiteboard';
+  return boardTexture;
+}
+
+// Stage court on the east lawn: a large video wall facing the avenue, with audience benches.
+export function stage(kit, m) {
+  const { x, y, z, width, height } = STAGE;
+  kit.ground(19.4, z, 2.8, 10.6, m.stage, 0.03);
+  kit.ground(19.4, z, 2.5, 10.3, m.wood, 0.036);
+  kit.box(x + 0.14, 3.05, z, 0.2, 6.1, 10.6, m.stage);
+  kit.solid(x + 0.14, z, 0.2, 10.6);
+  kit.box(x + 0.02, y, z, 0.06, height + 0.25, width + 0.25, m.metal);
+  for (const dz of [-5.4, 5.4]) {
+    kit.box(x - 0.2, 3, z + dz, 0.24, 6, 0.24, m.metal);
+    kit.box(x - 0.35, 5.9, z + dz, 0.45, 0.24, 0.38, m.glow);
+    kit.solid(x - 0.2, z + dz, 0.3, 0.3);
+  }
+  kit.box(x - 0.2, 6.15, z, 0.24, 0.16, 11.2, m.metal);
+  // Two rows face the screen (+X) on either side of the central aisle.
+  for (const bx of [14, 16.4]) {
+    for (const bz of [10.6, 15.4]) bench(kit, m, bx, bz, { length: 2.4, faceYaw: Math.PI / 2, seats: 3, spacing: 0.8 });
+  }
 }
 
 // Mirror lounge on the east lawn. The reflector itself is created by the mirror plugin.
@@ -222,21 +244,9 @@ export function westCourts(kit, m) {
   kit.box(-14.5, 3.25, -8.5, 4.8, 0.4, 0.4, m.accent);
   kit.mesh(new THREE.TorusGeometry(0.65, 0.12, 8, 24), m.glow, -14.5, 3.25, -8.22).rotation.z = Math.PI / 4;
 
-  const canvas = document.createElement('canvas');
-  canvas.width = 768;
-  canvas.height = 384;
-  // The paint plugin reads the pixels back; keep them on the CPU side.
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  ctx.fillStyle = '#f8fafc';
-  ctx.fillRect(0, 0, 768, 384);
-  const boardTexture = new THREE.CanvasTexture(canvas);
-  boardTexture.colorSpace = THREE.SRGBColorSpace;
   // The whiteboard stands on the court's west edge, facing east.
   const { board: wb, penTable, rack } = PLAY;
   kit.box(wb.x, 1.6, wb.z, 0.15, 2.2, 4.2, m.metal);
-  const face = kit.mesh(new THREE.PlaneGeometry(4, 2), new THREE.MeshBasicMaterial({ map: boardTexture }), wb.x + 0.09, 1.6, wb.z);
-  face.rotation.y = Math.PI / 2;
-  face.name = 'garden-whiteboard';
   for (const dz of [-1.8, 1.8]) kit.box(wb.x, 0.55, wb.z + dz, 0.3, 1.1, 0.15, m.metal);
   kit.solid(wb.x, wb.z, 0.3, 4.2);
 
@@ -248,7 +258,6 @@ export function westCourts(kit, m) {
   kit.box(rack.x, 0.55, rack.z + 0.35, 2.2, 0.65, 0.1, m.metal);
   for (const dx of [-1.05, 1.05]) kit.box(rack.x + dx, 0.43, rack.z, 0.1, 0.7, 0.8, m.metal);
   kit.solid(rack.x, rack.z, 2.2, 0.8);
-  return boardTexture;
 }
 
 // Entrance court: the garden map facing arrivals, a stage pointer and the member board.

@@ -7,6 +7,7 @@
 //     group: 見本のグループ（シーンに入れておく） / show(draw): エリアにいるときのライトや霧にして draw を呼び、元に戻す
 //     dispose(): 準備が終わったとき、または先にそのエリアへ入ったときに呼ぶ
 import { compileSample, drawInBackground, shaderJobs, shaderSamples } from '../shader-readiness.js';
+import { buildArea } from './area-build.js';
 import { compileShadows, resetLights } from '../shader-warmup.js';
 
 const START_SECONDS = 3; // 起動の処理と重ならないよう、始めるまでに空ける時間
@@ -59,6 +60,7 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
   }
 
   function* warm(id, area) {
+    while (!buildArea(area, STEP_MS)) yield;
     if (area.prepare) yield* settled(id, () => area.prepare());
     if (area.group) return yield* warmGroup(id, area.group);
     // 見本を作っている間に打ち切られても片付ける
