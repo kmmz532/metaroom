@@ -37,6 +37,15 @@ test('Garden map has reachable main facilities', () => {
         minZ: box.minZ - GARDEN.z, maxZ: box.maxZ - GARDEN.z
       }));
     }
+    // Furniture must not stand inside other furniture.
+    for (let i = 0; i < colliders.length; i++) {
+      for (let j = i + 1; j < colliders.length; j++) {
+        const a = colliders[i], b = colliders[j];
+        if (Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) > 0.02 && Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ) > 0.02) {
+          issues.push('Overlapping colliders: ' + JSON.stringify([a, b]));
+        }
+      }
+    }
     for (const hit of narrowWalkways(colliders, GARDEN)) {
       issues.push('Insufficient walkway width: ' + JSON.stringify(hit));
     }

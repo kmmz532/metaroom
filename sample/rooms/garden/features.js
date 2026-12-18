@@ -144,7 +144,8 @@ export function park(kit, m) {
   for (const side of [-1, 1]) {
     for (let i = 0; i < 9; i++) {
       const z = -19 + i * 4.75;
-      if (Math.abs(z) < 2) continue;
+      // Crowns would pierce the stage wall on the east side.
+      if (Math.abs(z) < 2 || (side > 0 && z > 6 && z < 20)) continue;
       const x = side * (22 + (i % 2) * 0.5);
       const h = 2.6 + (i % 3) * 0.4;
       kit.mesh(kit.cylinder(0.16, 0.27, h, 8), m.wood, x, h / 2, z);
