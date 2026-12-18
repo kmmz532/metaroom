@@ -73,7 +73,7 @@ export function createPortals({
     let best = null;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const portal of portals) {
-      if (portal.auto || !canUse(portal.id)) continue;
+      if (call(portal.auto) || !canUse(portal.id)) continue;
       const distance = distanceTo(portal);
       if (distance < bestDistance) {
         bestDistance = distance;
@@ -183,7 +183,7 @@ export default function portal({ actions = true, ...options }) {
       context.hooks.on('player:before-update', () => {
         const now = new Set();
         for (const portal of api.list()) {
-          if (!portal.auto || api.distanceTo(portal.id) > (portal.reach ?? 0.62)) continue;
+          if (!call(portal.auto) || api.distanceTo(portal.id) > (portal.reach ?? 0.62)) continue;
           now.add(portal.id);
           if (!inside.has(portal.id) && api.canUse(portal.id)) api.use(portal.id);
         }
@@ -198,8 +198,8 @@ export default function portal({ actions = true, ...options }) {
             if (!near) return null;
             return {
               target: near.anchor,
-              verb: call(near.verb),
-              name: call(near.name),
+              verb: call(near.verb) ?? context.t('worldLink.verb'),
+              name: call(near.name) ?? near.id,
               run: () => api.use(near.id)
             };
           }
