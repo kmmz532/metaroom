@@ -47,10 +47,13 @@ export function installGarden(app, group) {
     onDialogClose: (fn) => dialog.onDialogClose(fn),
     showToast
   }));
+  // Fixed targets: the action prompt treats an unchanged target as the same action.
+  const boardTarget = at(PLAY.board.x + 0.6, PLAY.board.z);
+  const screenTarget = at(STAGE.x, STAGE.z);
   host.registries.register('interactable', 'garden-equipment', {
     action: () => inGarden() && host.plugins.get('portal')?.area() === GARDEN_AREA ? [
       {
-        target: at(PLAY.board.x + 0.6, PLAY.board.z),
+        target: boardTarget,
         name: 'ホワイトボード',
         verb: '描く',
         reach: 2.4,
@@ -60,7 +63,7 @@ export function installGarden(app, group) {
       },
       {
         // Anywhere on the stage court in front of the screen.
-        target: at(STAGE.x, STAGE.z),
+        target: screenTarget,
         name: 'ステージスクリーン',
         verb: '動画再生',
         reach: 7,

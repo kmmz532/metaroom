@@ -68,6 +68,18 @@ test('同じ対象と文言なら案内を出し直さない', () => {
   assert.deepEqual(changes, ['on', 'off']);
 });
 
+test('対象の位置を毎回作り直しても、同じ位置なら案内を出し直さない', () => {
+  const hooks = createHooks();
+  const registries = createRegistries(hooks);
+  registries.register('interactable', 'screen', { action: () => ({ target: { x: 1, z: 2 }, verb: 'play', run() {} }) });
+  const changes = [];
+  const actions = createActions({ registries, distanceTo: () => 0, onChange: (a) => changes.push(a?.verb) });
+  actions.update();
+  actions.update();
+  actions.update();
+  assert.deepEqual(changes, ['play']);
+});
+
 test('届かない操作は、使えるかを確かめない', () => {
   const { finder, add } = setup();
   let checked = 0;

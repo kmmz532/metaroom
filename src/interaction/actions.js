@@ -65,9 +65,12 @@ export function createActionFinder({ registries, distanceTo, reach = 1, accept =
   return { find };
 }
 
-// action() が毎回新しい物を返しても、対象と文言が同じなら同じ操作とみなす
+// action() が毎回新しい物を返しても、対象の位置と文言が同じなら同じ操作とみなす
+// （位置を毎回作り直す登録でも、案内を毎フレーム描き直さないため）
+const samePlace = (a, b) =>
+  a === b || Boolean(a && b && a.x === b.x && (a.wz ?? a.z) === (b.wz ?? b.z));
 const sameAction = (a, b) =>
-  a === b || Boolean(a && b && a.target === b.target && a.verb === b.verb && a.name === b.name);
+  a === b || Boolean(a && b && samePlace(a.target, b.target) && a.verb === b.verb && a.name === b.name);
 
 // 操作の選択と実行をまとめる。update() を毎フレーム呼び、変わったときに onChange(操作または null) を呼ぶ。
 // canAct() が false の間は操作を選ばない（ダイアログを開いている間など）
