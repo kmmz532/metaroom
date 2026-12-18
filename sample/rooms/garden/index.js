@@ -60,7 +60,8 @@ export function createGarden(gardenGroup, { loadTextures = true } = {}) {
   const material = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
   const grass = material(0x64864a, { map: surfaceTexture('grass', 1) });
   const water = material(0x5599ad, { roughness: 0.24, metalness: 0.15 });
-  const basin = material(0xa9aaa1);
+  const basin = material(0xa9aaa1, { map: surfaceTexture('stone', 2), roughness: .82 });
+  const wetBasin = material(0x858a80, { map: basin.map, roughness: .38 });
   const stoneMap = surfaceTexture('stone', 1);
   const stone = material(0xbcb5a5, { map: stoneMap });
   const edge = material(0x8d8a7e);
@@ -77,6 +78,15 @@ export function createGarden(gardenGroup, { loadTextures = true } = {}) {
       mat.roughnessMap = roughness;
       mat.normalScale.set(.65, .65);
       mat.needsUpdate = true;
+      if (name === 'stone') {
+        for (const target of [basin, wetBasin]) {
+          target.map = color;
+          target.normalMap = normal;
+          target.normalScale.set(.45, .45);
+          if (target === basin) target.roughnessMap = roughness;
+          target.needsUpdate = true;
+        }
+      }
     }).catch(() => { /* retain procedural offline fallback */ });
   }
   const wood = material(0x79563b, { map: surfaceTexture('wood', 1) });
@@ -200,12 +210,12 @@ export function createGarden(gardenGroup, { loadTextures = true } = {}) {
   // A fountain beside the northern path, leaving both portal approaches open.
   const fountainX = -5.5;
   const fountainZ = -15;
-  mesh(new THREE.CylinderGeometry(1.65, 1.75, 0.35, 32), basin, fountainX, 0.175, fountainZ);
+  mesh(new THREE.CylinderGeometry(1.65, 1.75, 0.35, 64), basin, fountainX, 0.175, fountainZ);
   mesh(new THREE.CylinderGeometry(1.47, 1.47, 0.025, 32), water, fountainX, 0.36, fountainZ);
-  const rim = mesh(new THREE.TorusGeometry(1.56, 0.09, 8, 32), basin, fountainX, 0.39, fountainZ);
+  const rim = mesh(new THREE.TorusGeometry(1.56, 0.09, 12, 64), wetBasin, fountainX, 0.39, fountainZ);
   rim.rotation.x = -Math.PI / 2;
-  mesh(new THREE.CylinderGeometry(0.22, 0.45, 0.85, 16), basin, fountainX, 0.75, fountainZ);
-  mesh(new THREE.CylinderGeometry(0.65, 0.32, 0.18, 24), basin, fountainX, 1.2, fountainZ);
+  mesh(new THREE.CylinderGeometry(0.22, 0.45, 0.85, 32), basin, fountainX, 0.75, fountainZ);
+  mesh(new THREE.CylinderGeometry(0.65, 0.32, 0.18, 48), wetBasin, fountainX, 1.2, fountainZ);
   mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.025, 24), water, fountainX, 1.3, fountainZ);
   solid(fountainX, fountainZ, 3.5, 3.5);
 
