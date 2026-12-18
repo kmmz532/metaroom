@@ -154,8 +154,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       staminaMeter.value = 100;
       staminaMeter.hidden = true;
       staminaMeter.setAttribute('aria-label', 'Stamina');
-      staminaMeter.style.cssText = 'width:120px;height:8px;accent-color:#d8b477';
-      hud.append(staminaMeter);
+      staminaMeter.className = 'night-hotel-stamina';
+      hud.querySelector('.night-hotel-panel').append(staminaMeter);
       let stamina = 100, staminaSpent = false, staminaRun = '';
       const touchUi=createHotelTouchUi({hud,app:context.app,hooks,player,t});
       const inHotel = () => localRoom !== null && portal.area() === 'night-hotel';
@@ -1354,7 +1354,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         return bag;
       }
       function updateSupplies(dt){
-        const hard = inHotel() && difficultyOf(snapshot) === 'hard';
+        const hard = inHotel() && Boolean(snapshot) && difficultyOf(snapshot) === 'hard';
         staminaMeter.hidden = !hard;
         const key = hard ? `${snapshot.seed}:${snapshot.attempt}` : '';
         if (key !== staminaRun) { staminaRun = key; stamina = 100; staminaSpent = false; }
@@ -1658,6 +1658,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const roomLabel = doorNumber(number);
         if (title.textContent !== roomLabel) title.textContent = roomLabel;
         ui.update(s,room,battery,selected,glowTime,self(),lighterFuel,Boolean(localHidden)||terminal(s.phase));
+        staminaMeter.hidden = difficultyOf(s) !== 'hard' || spectating() || terminal(s.phase);
+        staminaMeter.value = stamina;
+        staminaMeter.dataset.spent = String(staminaSpent);
         touchUi.update(frozen()||terminal(s.phase));
         const message = s.phase === 'failed' ? 'failed' : s.phase === 'complete' ? 'complete' : s.phase==='chase-intro'?'chaseIntro':s.phase==='chase'?'chaseRun':
           s.phase === 'warning' ? 'warning' : s.phase === 'passing' ? 'passing' : s.phase === 'rebound' ? 'rebound' : s.phase === 'waiting' ? 'presence' :
