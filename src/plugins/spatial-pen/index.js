@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export default function spatialPen({ group, area, bounds, spawn = { x: bounds.minX + 2, z: bounds.minZ + 2 }, key = 'spatial-pen' }) {
+export default function spatialPen({ group, area, bounds, spawn = { x: bounds.minX + 2, z: bounds.minZ + 2 }, key = 'spatial-pen', initialColor = 0 }) {
   return {
     id: key,
     requires: ['portal'],
@@ -20,7 +20,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       let strokes = [];
       let drawing = false;
       let erasing = false;
-      let color = 0;
+      let color = initialColor;
       let width = 0;
       const widths = [0.012, 0.025, 0.045];
       const rendered = new Map();
@@ -50,9 +50,10 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
           rendered.set(index, { stroke, mesh });
         }
       }
-      const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 8), new THREE.MeshBasicMaterial({ color: colors[0] }));
+      const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 8), new THREE.MeshBasicMaterial({ color: colors[color] }));
       group.add(pen);
       let equipped = false;
+      let possessionClock = 0;
       const self = () => mp?.selfId() || 'local';
       context.shared.define(possessionKey, {
         lock: true,
@@ -157,8 +158,16 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
           pen.quaternion.copy(restRotation);
           return;
         }
-        if (!equipped || !camera) { pen.visible = !equippedOwner; return; }
-        if (mp?.isConnected()) mp.locks.renew(possessionKey);
+        if (!equipped || !camera) {
+          if (equippedOwner && mp?.isConnected() && !mp.members().includes(equippedOwner) && equippedOwner !== self()) equippedOwner = null;
+          pen.visible = !equippedOwner;
+          if (pen.visible) { pen.position.copy(rest); pen.quaternion.copy(restRotation); }
+          return;
+        }
+        if (mp?.isConnected()) {
+          possessionClock += dt;
+          if (possessionClock >= 0.8) { possessionClock = 0; mp.locks.renew(possessionKey); }
+        }
         if (owns) { clock += dt; if (clock >= 0.8) { clock = 0; mp.locks.renew(key); } }
         camera.getWorldDirection(tip);
         pen.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), tip);
