@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 
-export const GARDEN = { x: 0, z: -40, half: 24 };
+import { createHotelExterior, HOTEL_SITE } from './hotel.js';
+export { HOTEL_SITE };
+export const GARDEN = { x: 0, z: -40, half: 24, north: 42 };
 
 function surfaceTexture(kind, repeat) {
   const canvas = document.createElement('canvas');
@@ -97,7 +99,10 @@ export function createGarden(gardenGroup) {
     });
   }
 
-  ground(0, 0, 48, 48, grass, 0.002);
+  ground(0, -9, 48, 66, grass, 0.002);
+  ground(0, -29, 4, 18, stone, 0.004);
+  ground(-4, -22, 8, 3, stone, 0.008);
+  createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow });
   ground(0, 0, 4, 48, stone, 0.004);
   ground(0, 0, 48, 3, stone, 0.005);
   ground(3, -19, 2, 10, stone, 0.005);
