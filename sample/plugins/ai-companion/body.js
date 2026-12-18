@@ -7,7 +7,7 @@ import { AvatarController } from 'metaroom/avatar/avatar-controller.js';
 import { createDefaultAvatars } from 'metaroom/avatar/default-avatars.js';
 import { createOverheadAnchor } from 'metaroom/avatar/overhead-anchor.js';
 import { createGait, headLookToward, rigHipY } from 'metaroom/avatar/pose.js';
-import { findPath, freeSpotNear, spotBeside } from './path.js';
+import { clearLine, findPath, freeSpotNear, isFree, spotBeside } from './path.js';
 import { avatarPartPosition } from 'metaroom/player/view-camera.js';
 import { createSitting } from 'metaroom/player/sitting.js';
 import { companionFearFace } from '../surprised/scared-face.js';
@@ -50,6 +50,10 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   let planAge = Infinity;
   let stuck = 0;
   let slot = null; // ついて歩くときの立ち位置 { from: 決めたときのプレイヤーの位置, at }
+  let pace = 0; // 歩く速さ。急に歩き出したり止まったりしないよう、目標の速さへ少しずつ近づける
+  let walking = false;
+  let lastFriend = null;
+  const friendVelocity = { x: 0, z: 0 };
   let placed = false;
   let visible = false;
   let actions = 0; // 動作を始めた回数。受け取る側が、同じ動作のやり直しを見分ける
@@ -166,10 +170,17 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       }
       intent={...intent,goal:front,reach:.16,rescue:false,run:false,crouch:false,face:null};
     }
+    if (lastFriend && dt > 0) {
+      const k = Math.min(1, dt * 8);
+      friendVelocity.x += ((friend.x - lastFriend.x) / dt - friendVelocity.x) * k;
+      friendVelocity.z += ((friend.z - lastFriend.z) / dt - friendVelocity.z) * k;
+    }
+    lastFriend = { x: friend.x, z: friend.z };
     let { goal, reach } = intent;
     if (goal && goal === friend) {
-      // プレイヤーがその場で向きを変えただけでは、立ち位置を変えない
-      if (!slot || distance(slot.from, friend) > 0.8) {
+      // 止まっている間は、プレイヤーが少し動いただけでは立ち位置を変えない。
+      // 歩いている間は立ち位置を先へ動かし続け、着くたびに止まらないようにする
+      if (!slot || distance(slot.from, friend) > (walking ? 0.3 : 1.4)) {
         const at = spotBeside(friend, friendYaw, position, { boxes: world.boxes() });
         slot = { from: { x: friend.x, z: friend.z }, at };
       }
@@ -200,7 +211,9 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       if(requestedSeat){seatBlocked=path?0:seatBlocked+dt;if(seatBlocked>2)requestedSeat=null;}
       stuck = path ? 0 : stuck + dt;
       if (stuck > STUCK_SECONDS && intent.rescue) beside();
-      let left = dt * (intent.crouch ? CROUCH : intent.run ? RUN : WALK);
+      const rate = intent.crouch ? CROUCH : intent.run ? RUN : WALK;
+      pace = path ? THREE.MathUtils.damp(pace, rate, pace < rate ? 5 : 8, dt) : 0;
+      let left = dt * Math.max(pace, 0.35);
       const from = { x: position.x, z: position.z };
       while (path?.length && left > 0) {
         const d = distance(position, path[0]);
@@ -218,9 +231,27 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       const moved = distance(from, position);
       if (moved > 1e-4) {
         speed = moved / dt;
-        record.heading += turn(record.heading, Math.atan2(position.x - from.x, position.z - from.z)) * Math.min(1, dt * 10);
+        // 経路の角で急に向きを変えると、髪などの揺れものが大きく振られる
+        const ahead = path?.[1] && distance(position, path[0]) < 0.3 ? path[1] : path?.[0] ?? position;
+        const dx = ahead.x - position.x, dz = ahead.z - position.z;
+        const yaw = dx * dx + dz * dz > 1e-6 ? Math.atan2(dx, dz) : Math.atan2(position.x - from.x, position.z - from.z);
+        record.heading += turn(record.heading, yaw) * Math.min(1, dt * 6);
       }
+      walking = moved > 1e-4;
+    } else if (visible && slot && goal && walking && Math.hypot(friendVelocity.x, friendVelocity.z) > 0.3) {
+      // 立ち位置に追いついた後も、歩き続けるプレイヤーと同じ速さで並んで歩く
+      const next = { x: position.x + friendVelocity.x * dt, z: position.z + friendVelocity.z * dt };
+      const boxes = world.boxes();
+      if (isFree(next, boxes, 0.22) && clearLine(position, next, boxes, 0.22)) {
+        position.x = next.x;
+        position.z = next.z;
+        speed = Math.hypot(friendVelocity.x, friendVelocity.z);
+        pace = speed;
+        record.heading += turn(record.heading, Math.atan2(friendVelocity.x, friendVelocity.z)) * Math.min(1, dt * 6);
+      } else walking = false;
     } else {
+      walking = false;
+      pace = 0;
       path = null;
       planAge = Infinity;
       stuck = 0;

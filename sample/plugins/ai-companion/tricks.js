@@ -54,13 +54,15 @@ export function createTricks({ durationOf, random = Math.random }) {
   }
   return {
     active: () => Boolean(move),
+    roaming: () => Boolean(move?.quiet),
     busy: () => Boolean(move||emote),
     cancel,
     play,
-    start({ id, count=1, seconds=10 }) {
+    // quiet は自分から歩き回るとき。終わっても発言しない。origin は歩き回る中心
+    start({ id, count=1, seconds=10, quiet=false, origin=null }) {
       if (EMOTES.includes(id)) return play(id);
       if(!['circle','spin','jump','wander'].includes(id))return false;
-      move = { id, count, seconds:Math.max(3,Math.min(30,seconds)), time: 0, turned: 0, stalled: 0 };
+      move = { id, count, seconds:Math.max(3,Math.min(30,seconds)), time: 0, turned: 0, stalled: 0, quiet, origin: origin && { x: origin.x, z: origin.z } };
       return true;
     },
     // プレイヤーがエモートを始めたとき。少し間を置いて返す
@@ -82,11 +84,16 @@ export function createTricks({ durationOf, random = Math.random }) {
       if (!move) return { patch };
       move.time += dt;
       if(move.id==='wander'){
-        if(move.time>=move.seconds){move=null;return {patch:{...patch,goal:null},say:'wanderDone'};}
-        if(!world){move=null;return {patch,say:'wanderBlocked'};}
+        const end=say=>{const quiet=move.quiet;move=null;return {patch:{...patch,goal:null},say:quiet?null:say};};
+        if(move.time>=move.seconds)return end('wanderDone');
+        if(!world)return end('wanderBlocked');
         move.origin??={x:at.x,z:at.z};
         const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-        if(!move.goal||dist(at,move.goal)<.3||move.time-move.chosen>3.5){
+        // 着いたら少し立ち止まってから次へ向かう
+        if(move.goal&&dist(at,move.goal)<.3&&move.rest===undefined)move.rest=.6+random()*1.6;
+        if(move.rest!==undefined&&(move.rest-=dt)>0)return {patch:{...patch,goal:null,face:null}};
+        if(!move.goal||move.rest!==undefined||move.time-move.chosen>3.5){
+          move.rest=undefined;
           const boxes=world.boxes(),bounds=world.bounds;
           move.goal=null;move.chosen=move.time;
           for(let i=0;i<16;i++){
@@ -95,7 +102,7 @@ export function createTricks({ durationOf, random = Math.random }) {
             if(dist(at,goal)<.7||goal.x<bounds.minX+.25||goal.x>bounds.maxX-.25||goal.z<bounds.minZ+.25||goal.z>bounds.maxZ-.25||dist(goal,friend)<.65)continue;
             if(isFree(goal,boxes,.25)&&clearLine(at,goal,boxes,.22)){move.goal=goal;break;}
           }
-          if(!move.goal){move=null;return {patch:{...patch,goal:null},say:'wanderBlocked'};}
+          if(!move.goal)return end('wanderBlocked');
         }
         return {patch:{...patch,goal:move.goal,reach:.22,run:false,rescue:false,face:null}};
       }

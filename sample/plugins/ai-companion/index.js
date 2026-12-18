@@ -17,6 +17,7 @@ import { cleanReply, readOrder } from './orders.js';
 import { availableTools, toolPrompt, parseAgentOutput } from './agent-tools.js';
 import { createTricks, EMOTES, readTrick } from './tricks.js';
 import { createActionPlan } from './action-plan.js';
+import { createStyle, DEFAULT_STYLE, STYLES } from './style.js';
 import { openCustomizeDialog } from 'metaroom/plugins/avatar-customize/dialog.js';
 import { readCustomValue } from 'metaroom/avatar/avatar-customize.js';
 import { findPath } from './path.js';
@@ -71,6 +72,9 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       let body = null;
       let game = null;
       let order = 'follow';
+      // ゲームの外での動き方（style.js）
+      let lobby = DEFAULT_STYLE, roamWait = 0;
+      const style = createStyle();
       let area = null;
       let history = [];
       let requestVersion=0,queued=null,thinking=false;
@@ -193,6 +197,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       function start() {
         if (body) return;
         order = 'follow';
+        lobby = DEFAULT_STYLE;
+        style.reset();
         history = [];
         body = makeBody();
         chat.bubbles.setName(ID, displayName(), body.overhead);
@@ -297,14 +303,19 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       function give(next) {
         tricks.cancel();
         if(next!=='wait')body?.stand();
-        order = next;
+        if (STYLES.includes(next)) {
+          lobby = next;
+          style.reset();
+          roamWait = 0;
+        }
+        order = next === 'wait' ? 'wait' : STYLES.includes(next) ? 'follow' : next;
         say(t(`aiCompanion.order.${next}.reply`));
       }
       // Model tools are registered capabilities with runtime availability.
       let trickFailed=false;
       const plan=createActionPlan({registry:actions,onFailure:()=>say(t('aiCompanion.say.cannotAct'))});
       const waitHandle=(seconds)=>({poll:dt=> (seconds-=dt)<=0?'done':'running'});
-      const allowedOrder=id=>present()&&(id==='follow'||id==='wait'||Boolean(currentGame()));
+      const allowedOrder=id=>present()&&(id==='follow'||id==='wait'||(STYLES.includes(id)?!currentGame():Boolean(currentGame())));
       for(const [id,description] of Object.entries({
         follow:'Follow the person speaking / ついていく',
         wait:'Stop and wait here / 待つ',
@@ -462,7 +473,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         }
         if(!fallback(text,sender))say(t(brain.status()==='loading'?'aiCompanion.say.loading':'aiCompanion.say.help'));
       }
-      const icons = { follow: 'person-walking', wait: 'hand', search: 'magnifying-glass', open: 'door-open', hide: 'eye-slash' };
+      const icons = { follow: 'person-walking', wait: 'hand', wander: 'shoe-prints', auto: 'wand-magic-sparkles', search: 'magnifying-glass', open: 'door-open', hide: 'eye-slash' };
       context.menu.add('root', () => ({
         label: displayName(),
         icon: 'robot',
@@ -470,8 +481,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         visible: present,
         children: () =>
           Object.entries(icons)
-            .filter(([id]) => currentGame() || id === 'follow' || id === 'wait')
-            .map(([id, icon]) => ({ label: t(`aiCompanion.order.${id}`), icon, active: order === id, run: () => {
+            .filter(([id]) => (currentGame() ? !['wander', 'auto'].includes(id) : STYLES.includes(id)))
+            .map(([id, icon]) => ({ label: t(`aiCompanion.order.${id}`), icon, active: currentGame() ? order === id : lobby === id, run: () => {
               cancelAgent();
               leader = null;
               give(id);
@@ -513,14 +524,21 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           intent = game.update(body.record, order, dt, { auto, people: near });
           order = intent.order;
         } else {
-          if (order !== 'wait') order = 'follow';
-          if (moved) order = 'follow';
           const friend = near[0].position;
+          if (moved) style.reset();
+          const want = style.decide(lobby, dt, friend, body.record.position);
+          order = want === 'stay' ? 'wait' : 'follow';
+          roamWait = Math.max(0, roamWait - dt);
+          if (want !== 'roam' && tricks.roaming()) tricks.cancel();
+          else if (want === 'roam' && !tricks.active() && !roamWait) {
+            tricks.start({ id: 'wander', seconds: 30, quiet: true, origin: style.anchor });
+            roamWait = 2;
+          }
           const gap = Math.hypot(friend.x - body.record.position.x, friend.z - body.record.position.z);
           intent = {
             place: moved,
             friend: near[0],
-            ...(order === 'follow' && { goal: friend, reach: 1.6, run: gap > 3.2, rescue: true }),
+            ...(want === 'follow' && { goal: friend, reach: 1.6, run: gap > 3.2, rescue: true }),
             face: friend,
             action: { area: here }
           };

@@ -4,6 +4,8 @@ const ORDERS = [
   ['wait', /待って|まって|待機|止まって|動かないで|\b(wait|stay|stop)\b/i],
   ['search', /(探|さが)(して|そう)|\b(search|look for|find)\b/i],
   ['open', /(開|あ)けて|進もう|先に進んで|\bopen\b/i],
+  ['wander', /歩き(回|まわ)って|散歩してて|\b(walk|wander) around\b/i],
+  ['auto', /おまかせ|お任せ|好きにして|自由にして|\b(do your (own )?thing|up to you)\b/i],
   ['follow', /(来|き)て(?!る|た|い)|ついてこい|おいで|\b(follow|come)\b/i]
 ];
 const NOT_AN_ORDER = /[?？]|(待|隠れ|かくれ|探さ|開け|来|こ)なくて|\b(don't|do not|where|what|who|why|how)\b/i;
