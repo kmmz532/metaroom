@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 
-export const GARDEN = { x: 0, z: -30, half: 14 };
+export const GARDEN = { x: 0, z: -40, half: 24 };
 
 export function createGarden(gardenGroup) {
   const group = new THREE.Group();
@@ -47,7 +47,16 @@ export function createGarden(gardenGroup) {
     });
   }
 
-  ground(0, 0, 28, 28, grass, 0.002);
+  ground(0, 0, 48, 48, grass, 0.002);
+  ground(0, 0, 4, 48, stone, 0.004);
+  ground(0, 0, 48, 3, stone, 0.005);
+  ground(3, -19, 2, 10, stone, 0.005);
+  for (const side of [-1, 1]) {
+    ground(side * 20, 0, 2.4, 42, stone, 0.006);
+    ground(0, side * 20, 42, 2.4, stone, 0.006);
+    ground(side * 15, side * 11, 12, 2, stone, 0.007);
+    ground(side * 10, side * 15, 2, 12, stone, 0.007);
+  }
   // Continuous paths connect both portals, the mirror and the central plaza.
   ground(0, 0, 4, 28, stone, 0.006);
   ground(3, -10, 2, 8, stone, 0.007);
@@ -136,6 +145,48 @@ export function createGarden(gardenGroup) {
       const crown = mesh(new THREE.IcosahedronGeometry(0.85, 1), leaves[2], side * 12.3 + side * 0.35, 3.35, z - 0.65);
       crown.scale.set(1.15, 0.85, 1);
     }
+  }
+
+  // Outer park: open lawns, a shaded pavilion and a woodland edge.
+  const roof = material(0x52665e);
+  const gravel = material(0xc9bd9e);
+  ground(15, -15, 7, 6, gravel, 0.012);
+  for (const dx of [-2.7, 2.7]) {
+    for (const dz of [-2.1, 2.1]) {
+      box(15 + dx, 1.5, -15 + dz, 0.22, 3, 0.22, wood);
+      solid(15 + dx, -15 + dz, 0.24, 0.24);
+    }
+  }
+  const canopy = mesh(new THREE.CylinderGeometry(0.15, 4.1, 1.25, 4), roof, 15, 3.6, -15);
+  canopy.rotation.y = Math.PI / 4;
+  box(15, 0.75, -15, 1.6, 0.12, 0.8, wood);
+  box(15, 0.35, -15, 0.16, 0.7, 0.16, metal);
+  solid(15, -15, 1.6, 0.8);
+  for (const z of [-16.2, -13.8]) {
+    box(15, 0.45, z, 1.8, 0.12, 0.55, wood);
+    for (const dx of [-0.65, 0.65]) box(15 + dx, 0.2, z, 0.1, 0.4, 0.4, metal);
+    solid(15, z, 1.8, 0.55);
+    for (const dx of [-0.45, 0.45]) {
+      seats.push({ x: GARDEN.x + 15 + dx, wz: GARDEN.z + z, seatY: 0.51, faceYaw: z < -15 ? 0 : Math.PI, approachYaw: z < -15 ? Math.PI : 0 });
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 9; i++) {
+      const z = -19 + i * 4.75;
+      if (Math.abs(z) < 2) continue;
+      const x = side * (22 + (i % 2) * 0.5);
+      const h = 2.6 + (i % 3) * 0.4;
+      mesh(new THREE.CylinderGeometry(0.16, 0.27, h, 8), wood, x, h / 2, z);
+      const crown = mesh(new THREE.IcosahedronGeometry(1.5, 1), leaves[i % 3], x, h + 0.5, z);
+      crown.scale.set(0.9, 1.2, 1);
+      solid(x, z, 0.6, 0.6);
+    }
+  }
+  // A low meadow on the opposite side keeps room for gatherings.
+  for (let i = 0; i < 36; i++) {
+    const x = -18 + (i % 9) * 0.65;
+    const z = 15 + Math.floor(i / 9) * 0.65;
+    mesh(new THREE.IcosahedronGeometry(0.13, 0), flowers[i % 3], x, 0.18, z);
   }
 
   freezeStatic([group]);
