@@ -5,17 +5,26 @@ export function createFountainJets(group, { x, z, count = 96, size = .035, color
     color, roughness: .12, metalness: .05, clearcoat: 1, clearcoatRoughness: .08,
     transparent: true, opacity: .68, depthWrite: false
   });
+  let elapsed = 0;
+  const jetMeshes = [];
   const jets = new THREE.Group();
   group.add(jets);
   const position = (angle, phase, target) => {
     const r = radius + phase * spread;
-    return target.set(x + Math.cos(angle) * r, height + arc * phase * (1 - phase) - fall * phase, z + Math.sin(angle) * r);
+    const sway = Math.sin(elapsed * 5 - phase * 9 + angle * 2) * .025 * Math.sin(Math.PI * phase);
+    return target.set(x + Math.cos(angle) * r - Math.sin(angle) * sway,
+      height + arc * phase * (1 - phase) - fall * phase,
+      z + Math.sin(angle) * r + Math.cos(angle) * sway);
   };
   for (let i = 0; i < 8; i++) {
     const angle = i * Math.PI / 4;
     const points = Array.from({ length: 9 }, (_, j) => position(angle, j / 8 * .58, new THREE.Vector3()));
     const curve = new THREE.CatmullRomCurve3(points);
-    jets.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, size * .46, 6, false), material));
+    const jet = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, size * .46, 6, false), material);
+    jets.add(jet);
+    const attribute = jet.geometry.attributes.position;
+    attribute.setUsage(THREE.DynamicDrawUsage);
+    jetMeshes.push({ jet, angle, original: attribute.array.slice() });
   }
   const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(size, 6, 5), material, count);
   drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -30,7 +39,6 @@ export function createFountainJets(group, { x, z, count = 96, size = .035, color
     angle: (i % 8) * Math.PI / 4 + (random() - .5) * .065,
     offset: random(), rate: .85 + random() * .3, scale: .35 + random() * .65
   }));
-  let elapsed = 0;
   const center = new THREE.Vector3(x, 0, z);
   const world = new THREE.Vector3();
   const eye = new THREE.Vector3();
@@ -42,6 +50,19 @@ export function createFountainJets(group, { x, z, count = 96, size = .035, color
   };
   return function update(dt) {
     elapsed += Math.min(dt, .1);
+    if (activeCount > 8) {
+      for (const { jet, angle, original } of jetMeshes) {
+        const attribute = jet.geometry.attributes.position;
+        for (let i = 0; i < attribute.count; i++) {
+          const phase = Math.floor(i / 7) / 12 * .58;
+          const sway = Math.sin(elapsed * 5 - phase * 9 + angle * 2) * .025 * Math.sin(Math.PI * phase);
+          const initial = Math.sin(-phase * 9 + angle * 2) * .025 * Math.sin(Math.PI * phase);
+          attribute.setXYZ(i, original[i * 3] - Math.sin(angle) * (sway - initial),
+            original[i * 3 + 1], original[i * 3 + 2] + Math.cos(angle) * (sway - initial));
+        }
+        attribute.needsUpdate = true;
+      }
+    }
     drops.count = Math.max(1, activeCount);
     for (let i = 0; i < drops.count; i++) {
       const p = particles[i];
