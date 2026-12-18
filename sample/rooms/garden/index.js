@@ -511,13 +511,14 @@ export function createGarden(gardenGroup, { loadTextures = true } = {}) {
   splashes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   splashes.frustumCulled = false;
   group.add(splashes);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 8; i++) {
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.94, 1, 32),
       new THREE.MeshBasicMaterial({ color: 0xc5e9f4, transparent: true, opacity: 0.3, depthWrite: false })
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(fountainX, 0.38 + i * 0.001, fountainZ);
+    const angle = i * Math.PI / 4;
+    ring.position.set(fountainX + Math.cos(angle) * 1.3, 0.394 + i * 0.0002, fountainZ + Math.sin(angle) * 1.3);
     group.add(ring);
     ripples.push(ring);
   }
@@ -544,9 +545,14 @@ export function createGarden(gardenGroup, { loadTextures = true } = {}) {
     updateJets(dt);
     for (let i = 0; i < splashCount; i++) {
       const phase = (elapsed * 2.1 + i / splashCount) % 1;
+      const jetAngle = (i % 8) * Math.PI / 4;
       const angle = i * 2.399963;
-      const radius = 1.12 + phase * 0.25;
-      transform.position.set(fountainX + Math.cos(angle) * radius, 0.39 + 0.65 * phase * (1 - phase), fountainZ + Math.sin(angle) * radius);
+      const distance = phase * (0.045 + (i % 5) * 0.018);
+      transform.position.set(
+        fountainX + Math.cos(jetAngle) * 1.3 + Math.cos(angle) * distance,
+        0.394 + (0.32 + (i % 7) * 0.07) * phase * (1 - phase),
+        fountainZ + Math.sin(jetAngle) * 1.3 + Math.sin(angle) * distance
+      );
       transform.scale.setScalar(1 - phase * 0.8);
       transform.updateMatrix();
       splashes.setMatrixAt(i, transform.matrix);
@@ -555,8 +561,8 @@ export function createGarden(gardenGroup, { loadTextures = true } = {}) {
     splashes.instanceMatrix.needsUpdate = true;
     for (let i = 0; i < ripples.length; i++) {
       const phase = (elapsed * 0.8 + i / ripples.length) % 1;
-      ripples[i].scale.setScalar(0.55 + phase * 0.85);
-      ripples[i].material.opacity = (1 - phase) * 0.3;
+      ripples[i].scale.setScalar(0.025 + phase * 0.11);
+      ripples[i].material.opacity = (1 - phase) * 0.22;
     }
   }
   update(0);
