@@ -7,9 +7,10 @@
 //   createDebugPanel({ log, t, bars }): 画面右下のパネル。bars は追加する行（要素の配列）
 //   pickObject({ root, camera, event, log, showToast, t }): クリックした位置に描かれている材質を記録する
 import * as THREE from 'three';
+import { loadPref } from './prefs.js';
 
 export const DEBUG_ENABLED =
-  typeof location !== 'undefined' && (!['0', null].includes(new URLSearchParams(location.search).get('debug')) || location.hash === '#debug');
+  loadPref('debug-panel', false) || (typeof location !== 'undefined' && (!['0', null].includes(new URLSearchParams(location.search).get('debug')) || location.hash === '#debug'));
 
 const NL = '\n';
 const formatError = (e) => [`ERROR ${e.message || ''} ${e.at || e.url || ''}`];
