@@ -1,12 +1,16 @@
 // Convert a bottom-up RGBA visibility mask to a viewport-space CSS clip.
-export function maskClipPath(pixels, width, height, viewportWidth, viewportHeight) {
+export function maskClipPath(pixels, width, height, viewportWidth, viewportHeight, bounds) {
+  const x0 = bounds ? Math.max(0, Math.min(width, Math.floor(bounds.left * width / viewportWidth))) : 0;
+  const x1 = bounds ? Math.max(x0, Math.min(width, Math.ceil(bounds.right * width / viewportWidth))) : width;
+  const y0 = bounds ? Math.max(0, Math.min(height, Math.floor(bounds.top * height / viewportHeight))) : 0;
+  const y1 = bounds ? Math.max(y0, Math.min(height, Math.ceil(bounds.bottom * height / viewportHeight))) : height;
   const rectangles = [];
   let active = new Map();
-  for (let y = 0; y < height; y++) {
+  for (let y = y0; y < y1; y++) {
     const next = new Map();
     let start = -1;
-    for (let x = 0; x <= width; x++) {
-      const visible = x < width && pixels[((height - 1 - y) * width + x) * 4] > 127;
+    for (let x = x0; x <= x1; x++) {
+      const visible = x < x1 && pixels[((height - 1 - y) * width + x) * 4] > 127;
       if (visible && start < 0) start = x;
       if (!visible && start >= 0) {
         const key = start + ':' + x;
