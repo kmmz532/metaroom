@@ -11,7 +11,6 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       const actor = context.player.group;
       const mp = context.plugin('multiplayer', { optional: true });
       let owns = false;
-      const chunkSize = 4;
       const chunkKeys = Array.from({ length: 8 }, (_, i) => key + '.chunk.' + i);
       const lockedChunks = [];
       let busy = false;
@@ -22,6 +21,10 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       const root = new THREE.Group();
       group.add(root);
       let strokes = [];
+      let sequence = 0;
+      const chunkOf = s => s.id % chunkKeys.length;
+      const chunk = index => strokes.filter(s => chunkOf(s) === index);
+      function newStrokeId() { return ++sequence; }
       let drawing = false;
       let erasing = false;
       let color = initialColor;
@@ -123,7 +126,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         if (!owns) return;
         busy = true;
         try {
-          for (let i = 0; i < chunkKeys.length; i++) receivedChunks[i] = strokes.slice(i * chunkSize, (i + 1) * chunkSize);
+          for (let i = 0; i < chunkKeys.length; i++) receivedChunks[i] = chunk(i);
           await Promise.all(lockedChunks.map(chunkKey => mp.flush(chunkKey)));
         }
         finally { for (const chunkKey of lockedChunks.splice(0)) mp.locks.release(chunkKey); owns = false; busy = false; }
@@ -137,25 +140,26 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       // Each chunk is a complete independently synchronized snapshot. Late
       // joiners receive all chunks; ordinary drawing changes only one chunk.
       const receivedChunks = Array.from({ length: 8 }, () => []);
-      const validStroke = s => s && Number.isInteger(s.color) && s.color >= 0 && s.color < colors.length &&
+      const validStroke = s => s && Number.isSafeInteger(s.id) && s.id > 0 && Number.isInteger(s.color) && s.color >= 0 && s.color < colors.length &&
         (s.width === undefined || (Number.isInteger(s.width) && s.width >= 0 && s.width < widths.length)) &&
         Array.isArray(s.points) && s.points.length <= 256 && s.points.every(validPoint);
       for (const [index, chunkKey] of chunkKeys.entries()) {
         context.shared.define(chunkKey, {
           lock: true,
-          read: () => strokes.slice(index * chunkSize, (index + 1) * chunkSize).map(s => ({ color: s.color, width: s.width ?? 0, data: encodePoints(s.points) })),
+          read: () => chunk(index).map(s => ({ id: s.id, color: s.color, width: s.width ?? 0, data: encodePoints(s.points) })),
           validate: v => {
-            try { return Array.isArray(v) && v.length <= chunkSize && v.every(s => validStroke({ ...s, points: decodePoints(s.data) })); }
+            try { return Array.isArray(v) && v.length <= 32 && v.every(s => chunkOf(s) === index && validStroke({ ...s, points: decodePoints(s.data) })); }
             catch { return false; }
           },
           apply: v => {
             if (owns) return;
             stop();
             receivedChunks[index] = v.map((s, i) => {
-              const decoded = { color: s.color, width: s.width, points: decodePoints(s.data) };
+              const decoded = { id: s.id, color: s.color, width: s.width, points: decodePoints(s.data) };
+              sequence = Math.max(sequence, decoded.id);
               return JSON.stringify(decoded) === JSON.stringify(receivedChunks[index][i]) ? receivedChunks[index][i] : decoded;
             });
-            strokes = receivedChunks.flat();
+            strokes = receivedChunks.flat().sort((a, b) => a.id - b.id);
             rebuild();
           },
           equal: (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -187,11 +191,11 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
           let points = [];
           for (const p of stroke.points) {
             if (Math.hypot(p[0]-tip.x, p[1]-tip.y, p[2]-tip.z) < 0.35) {
-              if (points.length > 1) next.push({ ...stroke, points });
+              if (points.length > 1) next.push({ ...stroke, id: newStrokeId(), points });
               points = [];
             } else points.push(p);
           }
-          if (points.length > 1) next.push({ ...stroke, points });
+          if (points.length > 1) next.push({ ...stroke, id: newStrokeId(), points });
         }
         if (changed) { strokes = next.slice(-32); rebuild(); }
       }
@@ -238,10 +242,10 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         const last = current?.points.at(-1);
         if (last && Math.hypot(p[0]-last[0], p[1]-last[1], p[2]-last[2]) < 0.08) return;
         if (!current || current.points.length >= 256) {
-          current = { color, width, points: [] };
+          current = { id: newStrokeId(), color, width, points: [] };
           strokes = [...strokes.slice(-31), current];
         }
-        const next = { color: current.color, width: current.width, points: [...current.points, p] };
+        const next = { ...current, points: [...current.points, p] };
         strokes = [...strokes.slice(0, -1), next];
         current = next;
         rebuild();
