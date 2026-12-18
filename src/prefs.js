@@ -11,7 +11,11 @@ const PREFIX =
 // share を付けると、ほかのワールドへ移るとき（world-link の carry）に、その id で値を引き継ぐ。
 // 保存する名前がアプリごとに違っても、同じ id なら同じ設定として扱う。
 // merge(今の値, 引き継いだ値): 省略可。保存する値を決める（既定は引き継いだ値）
+// 読み込んだ設定の名前（resetPrefs で初期値に戻す）
+const loadedNames = new Set();
+
 export function loadPref(name, fallback, valid = () => true, { share, merge = (_, carried) => carried } = {}) {
+  loadedNames.add(name);
   const current = readPref(name, fallback, valid);
   if (!share) return current;
   const carried = carryValue(share, () => storedPref(name));
@@ -75,4 +79,14 @@ export function choicePref({ hooks, filter = 'settings:quality', name, choices, 
     }
   ]);
   return { get: () => value, set };
+}
+
+// 読み込んだ設定を消して初期値に戻す。keep(name) が true の設定は残す。反映にはページの読み込み直しが必要
+export function resetPrefs(keep = () => false) {
+  for (const name of loadedNames) {
+    if (keep(name)) continue;
+    try {
+      localStorage.removeItem(PREFIX + name);
+    } catch {}
+  }
 }

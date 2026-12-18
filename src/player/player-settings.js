@@ -3,6 +3,7 @@ import { TOP_BAR_MODES } from '../ui/frame.js';
 import { MOTION_MODES, reducedMotion } from '../reduced-motion.js';
 import { INPUT_MODES } from './input-modes.js';
 import { UI_SCALES, uiScale } from '../ui/ui-scale.js';
+import { resetPrefs } from '../prefs.js';
 import { getAutoBlinkEnabled, toggleAutoBlink } from '@metaroom/avatar/avatar-expression-state.js';
 
 export function registerPlayerSettings({
@@ -70,6 +71,18 @@ export function registerPlayerSettings({
         options: Object.fromEntries(MOTION_MODES.map((mode) => [mode, t(`metaroom.player.settings.motion.${mode}`)])),
         value: () => reducedMotion.mode,
         set: (mode) => reducedMotion.setMode(mode)
+      },
+      {
+        type: 'button',
+        label: t('metaroom.player.settings.reset'),
+        note: t('metaroom.player.settings.resetNote'),
+        button: t('metaroom.player.settings.resetButton'),
+        run() {
+          if (!confirm(t('metaroom.player.settings.resetConfirm'))) return;
+          // アバター・表示名・キーの割り当てなど、自分で作ったものは残す
+          resetPrefs((name) => /avatar|name|bindings|model|custom|companion|expression|emote/.test(name));
+          location.reload();
+        }
       }
     ]
   });
