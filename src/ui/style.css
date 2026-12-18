@@ -288,6 +288,39 @@ body.monitor-open > .face-tracking-panel {
   touch-action: none;
   cursor: crosshair;
 }
+/* 高さの低い横画面では、道具をキャンバスの横に置く */
+@media (max-height: 520px) and (min-width: 560px) {
+  .game-dialog:has(.paint-panel) {
+    padding: 8px 12px;
+  }
+  .game-dialog:has(.paint-panel) > #game-dialog-title {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .game-dialog:has(.paint-panel) > .game-dialog-content {
+    margin: 0;
+  }
+  .game-dialog:has(.paint-panel) > .game-dialog-actions {
+    margin-top: 6px;
+  }
+  .paint-panel {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: min(calc(100vw - 48px), calc((100dvh - 90px) * var(--paint-ratio, 2) + 192px));
+  }
+  .paint-toolbar {
+    flex: 0 0 180px;
+    margin: 0;
+  }
+  .paint-toolbar > button {
+    padding-inline: 10px;
+  }
+  .paint-canvas {
+    flex: 1;
+    min-width: 0;
+  }
+}
 .game-dialog-actions {
   display: flex;
   justify-content: flex-end;
