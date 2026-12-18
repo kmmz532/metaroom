@@ -151,7 +151,12 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const touchUi=createHotelTouchUi({hud,app:context.app,hooks,player,t});
       const inHotel = () => localRoom !== null && portal.area() === 'night-hotel';
       const spectating=()=>inHotel()&&!terminal(snapshot?.phase)&&isEliminated(snapshot,self());
-      const spectatorTarget=()=>remotes.find(r=>r.action?.area===HOTEL_AREA&&!isEliminated(snapshot,r.id)&&snapshot?.party.some(m=>m[0]===r.id));
+      const eligibleSpectatorTarget=r=>r&&r.action?.area===HOTEL_AREA&&!isEliminated(snapshot,r.id)&&snapshot?.party.some(m=>m[0]===r.id);
+      const spectatorTarget=()=>{
+        const body=companion?.actor();
+        // Local AI-only runs need not receive multiplayer remote updates.
+        return remotes.find(r=>r.id!==body?.id&&eligibleSpectatorTarget(r))??(eligibleSpectatorTarget(body)?body:null);
+      };
       hooks.guard('view:avatar',()=>!spectating());
       hooks.guard('view:arms',()=>!spectating());
       hooks.guard('multiplayer:remote-visible',r=>r.action?.area!==HOTEL_AREA||!isEliminated(snapshot,r.id)||terminal(snapshot?.phase));
@@ -1103,7 +1108,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       for(let n=0;n<5;n++)context.register('command','hotelSlot'+(n+1),()=>selectSlot(n));
       hooks.guard('input:keydown',(e)=>{
         const slot=/^Digit([1-5])$/.exec(e.code);
-        if(!slot||!inHotel()||e.repeat||e.ctrlKey||e.altKey||e.metaKey||context.app.modal.isOpen()||context.app.menu.state.open||context.app.dialog.isDialogOpen()||e.target.closest?.('input, textarea'))return true;
+        if(!slot||!inHotel()||spectating()||e.repeat||e.ctrlKey||e.altKey||e.metaKey||context.app.modal.isOpen()||context.app.menu.state.open||context.app.dialog.isDialogOpen()||e.target.closest?.('input, textarea'))return true;
         e.preventDefault();selectSlot(Number(slot[1])-1);return false;
       });
       retry.addEventListener('click', () => restart());
