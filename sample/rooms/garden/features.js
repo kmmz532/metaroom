@@ -165,7 +165,7 @@ export function park(kit, m) {
   // Ring beams and a boarded ceiling close the roof from below.
   for (const dz of [-2.1, 2.1]) kit.box(15, 2.9, -15 + dz, 5.7, 0.2, 0.16, m.wood);
   for (const dx of [-2.7, 2.7]) kit.box(15 + dx, 2.9, -15, 0.16, 0.2, 4.4, m.wood);
-  kit.box(15, 3, -15, 5.7, 0.06, 5.7, m.wood);
+  for (let i = 0; i < 15; i++) kit.box(15, 3, -15 - 2.66 + i * 0.38, 5.7, 0.06, 0.375, m.accent);
   for (const dx of [-2.7, 2.7]) {
     for (const dz of [-2.1, 2.1]) {
       // Moulded post caps and knee braces under the beams.

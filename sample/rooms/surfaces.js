@@ -234,6 +234,8 @@ export function surfaceUV(geometry, material) {
     for (let i = 0; i < uv.count; i++) {
       if (grain) uv.setXY(i, (uv.getY(i) * size.y) / tile[0], uv.getX(i) * turns);
       else uv.setXY(i, uv.getX(i) * turns, (uv.getY(i) * size.y) / tile[1]);
+      // The flat ends of a cylinder are cut from the sheet.
+      if (geometry.type === 'CylinderGeometry' && Math.abs(geometry.attributes.normal.getY(i)) === 1) uv.setXY(i, position.getX(i) / tile[0], position.getZ(i) / tile[1]);
     }
   }
   return geometry;

@@ -58,19 +58,6 @@ function applyArtTexture(map,url,ink=null,mirror=1){
  img.src=url;img.decode().then(draw,()=>{});
 }
 export function createPalette() {
-  const wood = texture((ctx) => {
-    ctx.fillStyle = '#493023';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 180; i++) {
-      const x = (i * 73) % 256;
-      ctx.strokeStyle = i % 2 ? '#684734' : '#342218';
-      ctx.globalAlpha = 0.22;
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.bezierCurveTo(x + 9, 80, x - 8, 180, x, 256);
-      ctx.stroke();
-    }
-  });
   const wallpaper = texture((ctx) => {
     ctx.fillStyle = '#53614d';
     ctx.fillRect(0, 0, 256, 256);
@@ -138,7 +125,7 @@ export function createPalette() {
   wallpaper.repeat.set(1,1);carpet.repeat.set(1,1);
   const mat = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
   return {
-    wood: mat(0xd5b39c, { map: wood, roughness: .67 }),
+    wood: surface(mat(0x4d2c1e,{roughness:.67}),'wood'),
     door: mat(0xe6d2b7, {map:doorMap,roughness:.68,transparent:false,opacity:1,alphaTest:0,depthTest:true,depthWrite:true}),
     serviceDoor: mat(0xd2c4b4,{map:serviceMap,roughness:.8,transparent:false,opacity:1,alphaTest:0,depthTest:true,depthWrite:true}),
     wall: mat(0xffffff, { map: wallpaper }),
@@ -495,7 +482,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
   const CUT_HEIGHT=.28;
   function cutPart(full,cx,cz,w,d,height=HEIGHT,lowWall=true){
     const low=lowWall?new THREE.Group():null;
-    if(low){group.add(low);architecturalBox(low,palette.wood,cx,CUT_HEIGHT/2,cz,w,CUT_HEIGHT,d,[.60,1.25]);box(low,palette.trim,cx,CUT_HEIGHT,cz,w+.035,.035,d+.035);low.visible=false;}
+    if(low){group.add(low);architecturalBox(low,palette.wood,cx,CUT_HEIGHT/2,cz,w,CUT_HEIGHT,d);box(low,palette.trim,cx,CUT_HEIGHT,cz,w+.035,.035,d+.035);low.visible=false;}
     const bounds={min:{x:x+cx*plan.mirror-w/2,y:0,z:z+cz-d/2},max:{x:x+cx*plan.mirror+w/2,y:height,z:z+cz+d/2}};
     cutaways.push({full,low,bounds});
     return full;

@@ -130,7 +130,7 @@ export function buildWall(parent,palette,wall,{x,z,length,thickness=.12,axis='x'
  for(const face of faces){
   const layer=(material,along,y,depth,w,h,d,tile=null)=>wallLayer(parent,material,section,face,along,y,depth,w,h,d,tile);
   // Base board, dado backing, chair rail and stepped cornice.
-  layer(palette.wood,0,.47,.025,length,.94,.05,[.60,1.25]);
+  layer(palette.wood,0,.47,.025,length,.94,.05);
   layer(palette.trim,0,.075,.057,length,.15,.065);
   layer(palette.molding,0,.16,.064,length,.035,.048);
   layer(palette.trim,0,.925,.060,length,.12,.075);
@@ -139,7 +139,7 @@ export function buildWall(parent,palette,wall,{x,z,length,thickness=.12,axis='x'
    // Raised field panels and real stiles/rails.
    for(const {centre,width} of spans){
     layer(palette.trim,centre,.52,.05,width,.63,.025);
-    layer(palette.wood,centre,.52,.073,width-.10,.53,.035,[.68,.80]);
+    layer(palette.wood,centre,.52,.073,width-.10,.53,.035);
     layer(palette.molding,centre,.80,.086,width-.04,.028,.034);
     layer(palette.molding,centre,.24,.086,width-.04,.028,.034);
     for(const side of [-1,1])layer(palette.molding,centre+side*(width/2-.018),.52,.086,.032,.54,.034);

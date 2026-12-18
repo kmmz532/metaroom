@@ -139,9 +139,6 @@ function loadPbr(name, targets) {
 
 export function createGardenMaterials({ loadTextures = true } = {}) {
   const stoneMap = surfaceTexture('stone');
-  // Same pixels as the paving, repeated twice as often on the round basin.
-  const basinMap = stoneMap.clone();
-  basinMap.repeat.set(2, 2);
   const foliage = { map: leafTexture(), alphaTest: 0.5, side: THREE.DoubleSide, onBeforeCompile: litFromCrown };
   const m = {
     grass: material(0x64864a, { map: surfaceTexture('grass') }),
@@ -151,8 +148,8 @@ export function createGardenMaterials({ loadTextures = true } = {}) {
     wood: surface(material(0x79563b), 'wood', { gain: 1.2 }),
     bark: material(0x7d644c, { map: barkTexture(), roughness: 1 }),
     water: surface(material(0x5599ad, { roughness: 0.24, metalness: 0.15 }), 'water'),
-    basin: material(0xc9c8bd, { map: basinMap, roughness: 0.82 }),
-    wetBasin: material(0xa4a8a0, { map: basinMap, roughness: 0.38 }),
+    basin: surface(material(0xc9c8bd, { roughness: 0.82 }), 'concrete', { gain: 1.2 }),
+    wetBasin: surface(material(0xa4a8a0, { roughness: 0.38 }), 'concrete', { gain: 1.2 }),
     edge: surface(material(0x8d8a7e), 'concrete'),
     planterEdge: masonryMaterial('stone', 0x8d8a7e),
     metal: surface(material(0x39423e), 'steel'),
