@@ -6,6 +6,8 @@ import { compileShadows, resetLights } from './shader-warmup.js';
 
 const WAIT_SECONDS = 6; // 待つ時間の上限。過ぎたら、揃っていなくても描く
 const LOAD_SECONDS = 2; // 素材の読み込みを待つ時間の上限。過ぎたら先に描き、届いてから調べ直す
+const PASSES = 3; // 調べ直す回数の上限
+const BATCH = 8; // まとめて作り始める物の数
 const STEP_MS = 12; // 待つ間、1フレームで続けて準備する時間の目安
 
 // 画面に出さない描画（シェーダーの準備など）を行う。この間は待たせない
@@ -91,6 +93,19 @@ export function* settleSteps(renderer, programs, objects) {
   }
 }
 
+// シーン全体のシェーダーを作り始める。映り込みを描く物が見えていれば、その分も作る
+export function compileScene(renderer, scene, camera) {
+  renderer.compile(scene, camera);
+  if (shaderSamples(scene).some(rendersScene)) compileSample(renderer, scene, camera, scene, { toTexture: true });
+}
+
+// まとめて作り始めるための、物の並びを1つの物に見せる入れ物。
+// renderer.compile は呼ぶたびにシーン全体のライトを調べるため、1つずつ渡すと遅い
+const bundle = (objects) => ({
+  traverse: (visit) => objects.forEach(visit),
+  traverseVisible: (visit) => objects.forEach(visit)
+});
+
 // key(): 表示している内容の印。変わったら調べ直す / loading(): 表示している物の素材を読み込んでいる途中か
 export function createShaderReadiness({ renderer, scene, key = () => '', loading = () => false, now = () => performance.now() }) {
   let checked = null;
@@ -103,17 +118,26 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
   function* prepare() {
     while (loading() && now() - changedAt < LOAD_SECONDS * 1000) yield 'wait';
     deadline = now() + WAIT_SECONDS * 1000;
-    const samples = shaderSamples(scene);
     // カメラはフレームごとに受け取る
     let camera = yield;
     shadows?.dispose();
     shadows = renderer.shadowMap.enabled ? compileShadows(renderer, scene, camera) : null;
-    for (const { object, toTexture } of shaderJobs(samples)) {
-      compileSample(renderer, scene, camera, object, { toTexture });
-      camera = yield;
+    // 待つ間に現れた物（読み込みを終えたアバターなど）があるため、増えなくなるまで調べ直す
+    for (let i = 0; i < PASSES; i++) {
+      const known = new Set(renderer.info.programs);
+      const samples = shaderSamples(scene);
+      const jobs = shaderJobs(samples);
+      while (jobs.length) {
+        const { toTexture } = jobs[0];
+        const end = jobs.findIndex((job, index) => index === BATCH || job.toTexture !== toTexture);
+        const objects = jobs.splice(0, end < 0 ? jobs.length : end).map((job) => job.object);
+        compileSample(renderer, scene, camera, bundle(objects), { toTexture });
+        camera = yield;
+      }
+      if (i > 0 && renderer.info.programs.every((program) => known.has(program))) return;
+      // 先行準備やアバターの読み込みが作りかけた物も、描くときに使うことがあるため待つ
+      yield* settleSteps(renderer, [...renderer.info.programs], samples);
     }
-    // 先行準備やアバターの読み込みが作りかけた物も、描くときに使うことがあるため待つ
-    yield* settleSteps(renderer, [...renderer.info.programs], samples);
   }
   // 揃ったら true。長い処理のため、フレームに分ける
   function ready(camera) {

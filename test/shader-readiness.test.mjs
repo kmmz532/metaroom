@@ -9,17 +9,22 @@ const mesh = (material) => new THREE.Mesh(new THREE.BoxGeometry(), material);
 function setup() {
   const scene = new THREE.Scene();
   scene.add(mesh(new THREE.MeshBasicMaterial()));
-  const state = { ready: false, area: 'a', time: 0, target: null, compiled: 0 };
+  const state = { ready: false, area: 'a', time: 0, target: null, compiled: 0, made: new Set() };
   const renderer = {
     info: { programs: [] },
     shadowMap: { enabled: false },
     xr: { isPresenting: false },
     getRenderTarget: () => state.target,
     setRenderTarget: (target) => (state.target = target),
+    // three.js と同じく、素材と描く先の組ごとに1度だけ作る
     compile(object) {
-      if (!object.material) return;
-      state.compiled++;
-      this.info.programs.push({ isReady: () => state.ready, getUniforms() {}, getAttributes() {} });
+      object.traverse(({ material }) => {
+        const id = material && material.uuid + Boolean(state.target);
+        if (!material || state.made.has(id)) return;
+        state.made.add(id);
+        state.compiled++;
+        this.info.programs.push({ isReady: () => state.ready, getUniforms() {}, getAttributes() {} });
+      });
     }
   };
   const readiness = createShaderReadiness({ renderer, scene, key: () => state.area, loading: () => state.loading, now: () => state.time });
@@ -45,7 +50,7 @@ test('samples one object per material and skips hidden subtrees', () => {
 });
 
 test('holds the picture until shaders are ready, then again only when the area changes', () => {
-  const { state, frame } = setup();
+  const { scene, state, frame } = setup();
   assert.equal(frame(), false);
   assert.equal(frame(), false);
   state.ready = true;
@@ -54,6 +59,7 @@ test('holds the picture until shaders are ready, then again only when the area c
   assert.equal(state.compiled, 1);
   state.ready = false;
   state.area = 'b';
+  scene.add(mesh(new THREE.MeshBasicMaterial()));
   assert.equal(frame(), false);
   assert.equal(state.compiled, 2);
 });
@@ -74,6 +80,15 @@ test('waits for materials to load before choosing shaders, up to a limit', () =>
   state.time = 2500;
   assert.equal(frame(), true);
   assert.equal(state.compiled, 1);
+});
+
+test('includes objects that appear while waiting', () => {
+  const { scene, state, frame } = setup();
+  assert.equal(frame(), false);
+  scene.add(mesh(new THREE.MeshBasicMaterial()));
+  state.ready = true;
+  assert.equal(frame(), true);
+  assert.equal(state.compiled, 2);
 });
 
 test('waits for shaders that something else started', () => {
