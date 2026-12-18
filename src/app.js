@@ -18,6 +18,7 @@
 //     update は描画済みなら true、別のカメラを使うなら { camera, rendered } を返す
 //     update が描画を自分で行う場合は true を返す
 //     起動時と、表示するエリアが変わったときは、シェーダーが揃うまで前の画面のまま待つ（shader-readiness.js）
+//   app.performance: 重さの計測（?debug のときだけ。performance-monitor.js）
 //   app.hitches(): 画面が引っかかったフレームの記録（hitch-log.js）
 import * as THREE from 'three';
 import { Timer } from 'three/addons/misc/Timer.js';
@@ -34,6 +35,7 @@ import './reduced-motion.js';
 import { createHitchLog } from './hitch-log.js';
 import { createShaderReadiness } from './shader-readiness.js';
 import { DEBUG_ENABLED } from './debug.js';
+import { createPerformanceMonitor } from './performance-monitor.js';
 import { loadArea } from './world/area-build.js';
 import { createRenderQuality, RENDER_QUALITY_LEVELS } from './render-quality.js';
 import { createWaitingNotice } from './ui/waiting-notice.js';
@@ -323,6 +325,19 @@ export function createMetaroom({
     }
   });
 
+  // 重さの計測（?debug のときだけ）。debug プラグインが表示する
+  const monitor = DEBUG_ENABLED
+    ? createPerformanceMonitor({
+        renderer,
+        place: () => host.plugins.get('portal')?.area?.() ?? shownAreas()[0]?.[0] ?? '',
+        hitches: hitchLog.entries
+      })
+    : null;
+  if (monitor) {
+    services.measure = monitor.measure;
+    hooks.filter('render:frame', (draw) => () => monitor.render(draw), { priority: 1000 });
+  }
+
   // ---- 毎フレーム ----
   const timer = new Timer();
   const pacer = createRenderPacer();
@@ -330,6 +345,7 @@ export function createMetaroom({
   document.addEventListener('visibilitychange', () => {
     simulation.wake();
     hitchLog.skip();
+    monitor?.skip();
   });
   addEventListener('pageshow', event => { if(event.persisted)simulation.wake(); });
   for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'touchmove', 'resize'])
@@ -347,7 +363,9 @@ export function createMetaroom({
         }
         if (rate < Infinity && !pacer.due(time, rate)) return;
       }
-      hitchLog.measure(() => step(time, rate), { paced: rate < RATES.active });
+      const paced = rate < RATES.active;
+      const run = () => step(time, rate);
+      hitchLog.measure(monitor ? () => monitor.frame(run, { paced }) : run, { paced });
     });
     function step(time, rate) {
       timer.update(time);
@@ -403,6 +421,7 @@ export function createMetaroom({
     menu,
     timer,
     hitches: hitchLog.entries,
+    performance: monitor,
     // シェーダーなどが揃うのを待って、前の画面のままにしているか
     isPreparing: readiness.waiting,
     start,

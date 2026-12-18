@@ -660,6 +660,9 @@ body.photo-mode > *:not(#canvas-container):not(#photo-bar):not(#joystick-base):n
 .debug-panel-bar + .debug-panel-bar > span {
   flex-basis: 100%;
 }
+.debug-live {
+  font-variant-numeric: tabular-nums;
+}
 .debug-panel button {
   white-space: nowrap;
 }

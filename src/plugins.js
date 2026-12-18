@@ -229,18 +229,21 @@ export function createPluginHost(services = {}) {
         if (typeof off === 'function') disposers.push(off);
         return off;
       };
+    // 計測するとき（?debug）は、フックの処理をプラグインごとに測る。render:frame は描く関数を包むだけのため除く
+    const timed = (add) => (name, fn, options) =>
+      add(name, services.measure && name !== 'render:frame' ? services.measure(id, fn) : fn, options);
     // services は後から追加されることがある（createPlayer の player など）ため、コピーせずに参照する
     return Object.assign(Object.create(services), {
       id,
       hooks: {
-        on: track(hooks.on),
+        on: track(timed(hooks.on)),
         emit: hooks.emit,
-        filter: track(hooks.filter),
+        filter: track(timed(hooks.filter)),
         applyFilters: hooks.applyFilters,
-        guard: track(hooks.guard),
+        guard: track(timed(hooks.guard)),
         check: hooks.check
       },
-      on: track(hooks.on),
+      on: track(timed(hooks.on)),
       emit: hooks.emit,
       register: track(registries.register),
       registry: (type) => {

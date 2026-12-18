@@ -1,0 +1,246 @@
+// 重さの計測。?debug のときだけ createMetaroom が作り、debug プラグインが表示する。
+// フレームごとの時間を集め、今いるエリアごとにまとめる。1秒ごとの値も残す
+//   frame(run, { paced }): 1フレームの処理を包む。paced は描画を意図して間引いているか（間隔を統計に入れない）
+//   measure(id, fn): プラグインの処理を包み、かかった時間を id ごとに足す（中で呼んだほかのプラグインの分は除く）
+//   render(draw): 描画の処理を包む / report(): 貼り付けやすい表 / data(): 保存用の値 / reset()
+const FRAMES = 6000; // エリアごとに残すフレーム数
+const SECONDS = 1800; // 1秒ごとの値を残す数
+
+const round = (value, digits = 1) => (value === null || value === undefined ? null : Number(value.toFixed(digits)));
+export function statistics(values) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const at = (ratio) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * ratio))];
+  return { avg: round(values.reduce((a, b) => a + b, 0) / values.length, 2), p50: round(at(0.5), 2), p95: round(at(0.95), 2), max: round(sorted.at(-1), 1) };
+}
+
+// GPU の処理時間。対応しない端末では null のまま
+function createGpuTimer(gl, onTime) {
+  const ext = gl?.getExtension?.('EXT_disjoint_timer_query_webgl2');
+  if (!ext) return { supported: false, begin() {}, end() {} };
+  const waiting = [];
+  let active = null;
+  return {
+    supported: true,
+    begin(target) {
+      while (waiting.length) {
+        const { query, target: owner } = waiting[0];
+        if (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) break;
+        if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) onTime(gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6, owner);
+        gl.deleteQuery(query);
+        waiting.shift();
+      }
+      // 結果が溜まっている間は測らない
+      if (waiting.length > 8) return;
+      active = { query: gl.createQuery(), target };
+      gl.beginQuery(ext.TIME_ELAPSED_EXT, active.query);
+    },
+    end() {
+      if (!active) return;
+      gl.endQuery(ext.TIME_ELAPSED_EXT);
+      waiting.push(active);
+      active = null;
+    }
+  };
+}
+
+// 見えている物の内訳。描画呼び出しと三角形の多い順に並べる
+export function sceneStatistics(scene, limit = 12) {
+  const groups = new Map();
+  const total = { meshes: 0, triangles: 0, lights: 0, shadowLights: 0, shadowCasters: 0, transparent: 0 };
+  const materials = new Set();
+  const visit = (object, owner) => {
+    if (!object.visible) return;
+    const name = object.name || owner;
+    if (object.isLight) {
+      total.lights++;
+      if (object.castShadow) total.shadowLights++;
+    }
+    if (object.geometry && object.material) {
+      const { index, attributes } = object.geometry;
+      const triangles = Math.floor(((index ?? attributes.position)?.count ?? 0) / 3) * (object.isInstancedMesh ? object.count : 1);
+      const list = [].concat(object.material);
+      for (const material of list) materials.add(material);
+      total.meshes += list.length;
+      total.triangles += triangles;
+      if (object.castShadow) total.shadowCasters++;
+      if (list.some((material) => material.transparent)) total.transparent++;
+      const key = name || object.geometry.type;
+      const entry = groups.get(key) ?? { name: key, meshes: 0, triangles: 0 };
+      entry.meshes += list.length;
+      entry.triangles += triangles;
+      groups.set(key, entry);
+    }
+    for (const child of object.children) visit(child, name);
+  };
+  visit(scene, '');
+  const top = [...groups.values()].sort((a, b) => b.triangles - a.triangles || b.meshes - a.meshes).slice(0, limit);
+  return { ...total, materials: materials.size, top };
+}
+
+export function createPerformanceMonitor({ renderer, place = () => '', hitches = () => [], now = () => performance.now() }) {
+  const { info } = renderer;
+  // 鏡・水面・影を含めた1フレームの合計を数えるため、描くたびに0へ戻さない
+  info.autoReset = false;
+  let places = new Map();
+  let plugins = new Map();
+  let seconds = [];
+  let stack = []; // 計測中の処理。中で呼んだ分の時間を引く
+  let frames = 0;
+  let last = null;
+  let renderMs = 0;
+  let second = null;
+
+  const push = (list, value) => {
+    list.push(value);
+    if (list.length > FRAMES) list.shift();
+  };
+  const here = (name) => {
+    if (!places.has(name)) places.set(name, { frames: 0, paced: 0, interval: [], cpu: [], render: [], gpu: [], calls: [], triangles: [] });
+    return places.get(name);
+  };
+  const gpu = createGpuTimer(renderer.getContext?.(), (ms, target) => {
+    push(target.gpu, ms);
+    second?.gpu.push(ms);
+  });
+
+  function closeSecond(time, name) {
+    if (second && time - second.start < 1000) return;
+    if (second?.cpu.length) {
+      const span = (time - second.start) / 1000;
+      seconds.push({
+        at: Math.round(second.start / 1000),
+        place: second.name,
+        fps: Math.round(second.cpu.length / span),
+        paced: second.paced,
+        frameMax: round(Math.max(0, ...second.interval)),
+        cpu: round(statistics(second.cpu).avg),
+        cpuMax: round(Math.max(...second.cpu)),
+        render: round(statistics(second.render).avg),
+        gpu: round(statistics(second.gpu)?.avg),
+        calls: second.calls,
+        triangles: second.triangles,
+        programs: info.programs?.length ?? 0,
+        textures: info.memory.textures,
+        geometries: info.memory.geometries,
+        heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null,
+        pixelRatio: round(renderer.getPixelRatio(), 2)
+      });
+      if (seconds.length > SECONDS) seconds.shift();
+    }
+    second = { start: time, name, paced: 0, interval: [], cpu: [], render: [], gpu: [], calls: 0, triangles: 0 };
+  }
+
+  const monitor = {
+    frame(run, { paced = false } = {}) {
+      const start = now();
+      const name = place();
+      const target = here(name);
+      closeSecond(start, name);
+      info.reset();
+      renderMs = 0;
+      stack = [];
+      gpu.begin(target);
+      try {
+        run();
+      } finally {
+        gpu.end();
+        const cpu = now() - start;
+        frames++;
+        target.frames++;
+        if (paced) {
+          target.paced++;
+          second.paced++;
+        } else if (last !== null) {
+          push(target.interval, start - last);
+          second.interval.push(start - last);
+        }
+        last = start;
+        push(target.cpu, cpu);
+        push(target.render, renderMs);
+        push(target.calls, info.render.calls);
+        push(target.triangles, info.render.triangles);
+        second.cpu.push(cpu);
+        second.render.push(renderMs);
+        second.calls = Math.max(second.calls, info.render.calls);
+        second.triangles = Math.max(second.triangles, info.render.triangles);
+      }
+    },
+    skip() {
+      last = null;
+      second = null;
+    },
+    render(draw) {
+      const start = now();
+      try {
+        return draw();
+      } finally {
+        renderMs += now() - start;
+      }
+    },
+    measure: (id, fn) =>
+      function measured(...args) {
+        const item = { child: 0 };
+        stack.push(item);
+        const start = now();
+        try {
+          return fn.apply(this, args);
+        } finally {
+          const spent = now() - start;
+          stack.pop();
+          const outer = stack.at(-1);
+          if (outer) outer.child += spent;
+          const own = spent - item.child;
+          const entry = plugins.get(id) ?? { total: 0, max: 0 };
+          entry.total += own;
+          entry.max = Math.max(entry.max, own);
+          plugins.set(id, entry);
+        }
+      },
+    latest: () => seconds.at(-1) ?? null,
+    data: () => ({
+      gpuTimer: gpu.supported,
+      places: Object.fromEntries(
+        [...places].map(([name, p]) => [
+          name || '-',
+          {
+            frames: p.frames,
+            paced: p.paced,
+            ...Object.fromEntries(['interval', 'cpu', 'render', 'gpu', 'calls', 'triangles'].map((key) => [key, statistics(p[key])]))
+          }
+        ])
+      ),
+      plugins: [...plugins]
+        .map(([id, { total, max }]) => ({ id, perFrame: round(total / Math.max(1, frames), 3), max: round(max) }))
+        .sort((a, b) => b.perFrame - a.perFrame),
+      hitches: hitches(),
+      seconds: [...seconds]
+    }),
+    // recent: 1秒ごとの値を、新しい方から何行入れるか
+    report({ recent = 20 } = {}) {
+      const data = monitor.data();
+      const cell = (s) => (s ? `${s.avg}/${s.p95}/${s.max}` : '-');
+      const lines = ['[perf] avg/p95/max  ms', 'place | frames(paced) | interval | cpu | render | gpu | calls | ktris'];
+      for (const [name, p] of Object.entries(data.places)) {
+        const tris = p.triangles && `${Math.round(p.triangles.avg / 1000)}/${Math.round(p.triangles.max / 1000)}`;
+        lines.push([name, `${p.frames}(${p.paced})`, cell(p.interval), cell(p.cpu), cell(p.render), cell(p.gpu), p.calls ? `${Math.round(p.calls.avg)}/${p.calls.max}` : '-', tris || '-'].join(' | '));
+      }
+      lines.push('[plugins] ms/frame (max)', data.plugins.slice(0, 15).map((p) => `${p.id} ${p.perFrame} (${p.max})`).join(', ') || '-');
+      lines.push(`[hitches] ${data.hitches.length}: at gap work +programs +textures`);
+      for (const h of data.hitches.slice(-20)) lines.push([h.at, h.gap, h.work, h.programs, h.textures].join(' '));
+      if (recent && data.seconds.length) {
+        const keys = Object.keys(data.seconds[0]);
+        lines.push('[seconds]', keys.join(','), ...data.seconds.slice(-recent).map((row) => keys.map((key) => row[key] ?? '').join(',')));
+      }
+      return lines.join('\n');
+    },
+    reset() {
+      places = new Map();
+      plugins = new Map();
+      seconds = [];
+      frames = 0;
+      monitor.skip();
+    }
+  };
+  return monitor;
+}

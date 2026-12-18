@@ -2,13 +2,14 @@
 //
 //   const log = createDebugLog({ enabled, renderer, formats })（renderer は、あとで決まる場合は関数で渡せる）
 //     log(kind, data): 記録する（無効のときは何もしない）
-//     log.summary(): 貼り付けやすい要約 / log.full(): 環境と記録の JSON
+//     log.summary(): 貼り付けやすい要約 / log.full(): 環境と記録の JSON / log.data(): その元の値
+//     log.sections: 要約に加える文を返す関数（({ live }) => 文。live は画面に出し続ける文か）/ log.details: JSON に加える値を返す関数
 //   createDebugPanel({ log, t, bars }): 画面右下のパネル。bars は追加する行（要素の配列）
 //   pickObject({ root, camera, event, log, showToast, t }): クリックした位置に描かれている材質を記録する
 import * as THREE from 'three';
 
 export const DEBUG_ENABLED =
-  typeof location !== 'undefined' && (new URLSearchParams(location.search).has('debug') || location.hash === '#debug');
+  typeof location !== 'undefined' && (!['0', null].includes(new URLSearchParams(location.search).get('debug')) || location.hash === '#debug');
 
 const NL = '\n';
 const formatError = (e) => [`ERROR ${e.message || ''} ${e.at || e.url || ''}`];
@@ -41,30 +42,41 @@ export function createDebugLog({ enabled = DEBUG_ENABLED, renderer = null, forma
       queued = true;
       requestAnimationFrame(() => {
         queued = false;
-        area.value = log.summary();
+        log.refresh();
       });
     }
   }
   log.enabled = enabled;
   log.entries = entries;
+  log.sections = [];
+  log.details = [];
+  // 表示を新しくする。隠れている間と、文を選んでいる間は書き換えない
+  log.refresh = () => {
+    if (!area || area.style.display === 'none' || document.activeElement === area) return;
+    const { scrollTop } = area;
+    area.value = log.summary({ live: true });
+    area.scrollTop = scrollTop;
+  };
   log.attach = (textarea) => {
     area = textarea;
-    area.value = log.summary();
+    log.refresh();
   };
-  log.summary = () => {
+  log.summary = ({ live = false } = {}) => {
     const lines = [`env: ${environment()}`];
+    for (const section of log.sections) lines.push(section({ live }));
     for (const e of entries) lines.push(...(formats[e.kind] || formatJson)(e));
     return ['```', ...lines, '```'].join(NL);
   };
-  log.full = () => {
+  log.data = () => {
     const env = {
       userAgent: navigator.userAgent,
       viewport: `${innerWidth}x${innerHeight} @${devicePixelRatio}`,
       three: THREE.REVISION,
       maxAnisotropy: (typeof renderer === 'function' ? renderer() : renderer)?.capabilities.getMaxAnisotropy()
     };
-    return ['```json', JSON.stringify({ env, entries }, null, 2), '```'].join(NL);
+    return { env, ...Object.assign({}, ...log.details.map((detail) => detail())), entries };
   };
+  log.full = () => ['```json', JSON.stringify(log.data(), null, 2), '```'].join(NL);
   return log;
 }
 

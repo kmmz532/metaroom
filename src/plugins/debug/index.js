@@ -1,0 +1,104 @@
+// デバッグ用のパネル（URL に ?debug=1 または #debug を付けると有効）。重さの数値と記録を表示し、コピー・保存する。
+//
+// options
+//   log: 記録先（debug.js の createDebugLog。省略すると作る）
+// 登録先
+//   debug-bar: パネルに加える行。値は bar(log)（要素の配列を返す）
+//   debug-pick: Alt を押しながらクリックしたとき、描かれている材質を調べる物。値は root()（three.js のオブジェクト）
+// パネルは最初のフレームで作る（ほかの機能が登録し終えてから）
+// API: { log, enabled, report() }。コンソールからは metaroomDebug で使う
+import { createDebugLog, createDebugPanel, DEBUG_ENABLED, debugButton, pickObject } from '../../debug.js';
+import { sceneStatistics } from '../../performance-monitor.js';
+import en_us from './lang/en_us.json';
+import ja_jp from './lang/ja_jp.json';
+
+export const lang = { ja_jp, en_us };
+
+const REFRESH_SECONDS = 1;
+
+function gpuName(renderer) {
+  const gl = renderer.getContext();
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+}
+
+function download(name, text) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+export default function debug({ log: sharedLog = null } = {}) {
+  return {
+    id: 'debug',
+    lang,
+    setup(context) {
+      context.defineRegistry('debug-bar');
+      context.defineRegistry('debug-pick');
+      const { t, showToast, renderer, scene } = context;
+      const log = sharedLog ?? createDebugLog({ renderer });
+      const { performance: monitor } = context.app;
+      const enabled = DEBUG_ENABLED && Boolean(monitor);
+      if (!enabled) return { log, enabled, report: () => '' };
+
+      const sceneLines = () => {
+        const { top, ...total } = sceneStatistics(scene);
+        return [
+          '[scene] ' + Object.entries(total).map(([key, value]) => `${key} ${value}`).join(', '),
+          ...top.map((entry) => `${entry.name}: ${entry.meshes} meshes, ${entry.triangles} tris`)
+        ].join('\n');
+      };
+      const gpu = `gpu: ${gpuName(renderer)}`;
+      const report = () => [gpu, monitor.report({ recent: 120 }), sceneLines()].join('\n');
+      // 表示中の文は毎秒作り直すため、シーンの内訳はコピーと保存のときだけ調べる
+      log.sections.push(({ live }) => (live ? [gpu, monitor.report()].join('\n') : report()));
+      log.details.push(() => ({ gpu, performance: monitor.data(), scene: sceneStatistics(scene, 50) }));
+      const api = { log, enabled, report, data: () => log.data(), reset: monitor.reset };
+      globalThis.metaroomDebug = api;
+
+      context.hooks.filter('input:alt-click', (done, event) => {
+        if (done) return done;
+        for (const [, root] of context.registry('debug-pick').entries()) {
+          const object = root();
+          if (object) pickObject({ root: object, camera: context.camera, event, log, showToast, t });
+        }
+        return true;
+      });
+
+      const live = document.createElement('span');
+      live.className = 'debug-live';
+      const perfBar = [
+        live,
+        debugButton(t('metaroom.debug.reset'), () => {
+          monitor.reset();
+          log.refresh();
+        }),
+        debugButton(t('metaroom.debug.save'), () =>
+          download(`metaroom-debug-${new Date().toISOString().replace(/[:.]/g, '-')}.json`, JSON.stringify(log.data(), null, 2))
+        )
+      ];
+      let panel = null;
+      let clock = 0;
+      context.on('frame', (dt) => {
+        if (!panel) {
+          const bars = context
+            .registry('debug-bar')
+            .entries()
+            .map(([, bar]) => bar(log));
+          panel = createDebugPanel({ log, t, bars: [perfBar, ...bars] });
+          context.onDispose(() => panel?.remove());
+        }
+        clock += dt;
+        if (clock < REFRESH_SECONDS) return;
+        clock = 0;
+        const s = monitor.latest();
+        if (!s) return;
+        live.textContent = `${s.fps} fps${s.paced ? ' (idle)' : ''} / max ${s.frameMax} ms / cpu ${s.cpu} ms / render ${s.render} ms / gpu ${s.gpu ?? '-'} ms / ${s.calls} calls / ${Math.round(s.triangles / 1000)}k tris / ${s.heapMB ?? '-'} MB`;
+        log.refresh();
+      });
+      return api;
+    }
+  };
+}

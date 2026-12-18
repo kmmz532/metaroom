@@ -25,6 +25,7 @@ import assets, { shaders } from 'virtual:metaroom-assets';
 import avatars from 'virtual:metaroom-avatars';
 import audio from 'metaroom/plugins/audio';
 import { lang as paintLang } from 'metaroom/plugins/paint';
+import debug from 'metaroom/plugins/debug';
 import portal from 'metaroom/plugins/portal';
 import portalGate from './plugins/portal-gate/index.js';
 import shaderStyles from 'metaroom/plugins/shaders';
@@ -58,6 +59,9 @@ if (new URLSearchParams(location.search).has('debug')) globalThis.metaroomSample
 const { t, frame, scene, host, hooks, dialog, showToast } = app;
 const settings = app.settings;
 const menu = app.menu;
+// デバッグ（URL に ?debug=1 を付けると、重さの数値と記録のパネルを表示する）
+host.use(debug());
+const { log: debugLog, enabled: debugging } = host.plugins.get('debug');
 host.use(help({frame}));
 frame.toolbar.append(document.getElementById('toolbar-items').content.cloneNode(true));
 frame.addButton({ area: 'toolbarEnd', id: 'btn-settings', icon: 'gear', label: t('sample.menu.settings') });
@@ -147,6 +151,8 @@ const me = createPlayer(app, {
   avatar: {
     // sample/avatars/ に置いた VRM（表示名と身長は avatars.json）。動作確認用に、URL に ?noavatar を付けると読み込まない
     defaultModels: new URLSearchParams(location.search).has('noavatar') ? [] : avatars,
+    debug: debugging,
+    debugLog,
     session: { dbName: 'metaroom-sample', cookieName: 'metaroom_sample_avatar' },
     onChange({ name, isDefault, hasClothVariants }) {
       avatarName.textContent = name;
@@ -158,6 +164,7 @@ const me = createPlayer(app, {
 });
 const { avatar, movement, sitState } = me;
 const player = me.group;
+host.registries.register('debug-pick', 'avatar', () => avatar.root);
 if (globalThis.metaroomSample) globalThis.metaroomSample.player = me;
 host.use(avatarCustomize({ player: me, storageKey: 'sample:avatar-custom' }));
 // エモートと表情のカスタマイズ（メニューの「エモート」「表情」に項目を加える）
