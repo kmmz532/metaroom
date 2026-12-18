@@ -127,7 +127,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           };
         }
       });
-      context.menu.add('tools', () => [
+      context.register('interactable', id + '.controls', { action: () => [
         { label: 'Kick ' + label, visible: () => active() && !held && actor.position.distanceTo(mesh.position) < 1.8, run: async () => {
           if (!(await acquire())) return;
           if (!active() || actor.position.distanceTo(mesh.position) >= 1.8) { await release(); return; }
@@ -141,7 +141,9 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           velocity.y = 1.5;
         }},
         { label: 'Return ' + label, visible: active, run: async () => { if (await acquire()) { reset(); await release(); } } }
-      ]);
+      ].filter(item => item.visible()).map(item => ({
+        target: mesh.position, reach: 1.8, name: label, verb: item.label, run: item.run
+      })) });
       function blocked(x, z) {
         return x < bounds.minX + radius || x > bounds.maxX - radius ||
           z < bounds.minZ + radius || z > bounds.maxZ - radius ||
