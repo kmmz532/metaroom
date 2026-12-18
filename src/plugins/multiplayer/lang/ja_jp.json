@@ -71,5 +71,8 @@
   "multiplayer.panel.quality.medium": "中",
   "multiplayer.panel.quality.low": "低",
   "multiplayer.panel.avatarStop": "共有・受信を停止",
-  "multiplayer.panel.close": "閉じる"
+  "multiplayer.panel.close": "閉じる",
+  "multiplayer.settings.distance": "参加者の表示距離",
+  "multiplayer.settings.distance.all": "制限なし",
+  "multiplayer.settings.distance.meters": "{meters} m"
 }

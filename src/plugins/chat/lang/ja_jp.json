@@ -3,5 +3,6 @@
   "chat.input": "チャットのメッセージ",
   "chat.placeholder": "メッセージを入力して Enter（Esc で閉じる）",
   "chat.button": "チャット",
-  "chat.showNames": "アバターの表示名を出す"
+  "chat.showNames": "アバターの表示名を出す",
+  "chat.showBubbles": "アバターの上に吹き出しを出す"
 }

@@ -71,5 +71,8 @@
   "multiplayer.panel.quality.medium": "Medium",
   "multiplayer.panel.quality.low": "Low",
   "multiplayer.panel.avatarStop": "Stop sharing and receiving",
-  "multiplayer.panel.close": "Close"
+  "multiplayer.panel.close": "Close",
+  "multiplayer.settings.distance": "Participant display distance",
+  "multiplayer.settings.distance.all": "Unlimited",
+  "multiplayer.settings.distance.meters": "{meters} m"
 }

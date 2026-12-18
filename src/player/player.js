@@ -41,6 +41,7 @@ import { bindPlayerInput, showCrouchButton, showProneButton } from './player-inp
 import { createPlayerInteraction } from './player-interaction.js';
 import { registerPlayerMenu } from './player-menu.js';
 import { registerPlayerSettings } from './player-settings.js';
+import { createInputModes } from './input-modes.js';
 import { createAreas } from '../world/areas.js';
 import { createSitState, createSitting } from './sitting.js';
 import { avatarPartPosition, VIEW, createViewCamera } from './view-camera.js';
@@ -339,6 +340,8 @@ export function createPlayer(
     const pitch = tracked.head ? tracked.head.pitch : display.headLook ? view.state.pitch : 0;
     return clampHeadLook(yaw, pitch);
   }
+  // しゃがみ・走りのキーを、押している間だけ有効にするか（hold）、押すたびに切り替えるか（toggle）
+  const inputModes = createInputModes();
   // 自分のアバターの毎フレームの更新（姿勢・首の向き・表情）は AvatarController が行う
   const controller = new AvatarController({
     resolveEmote,
@@ -367,9 +370,13 @@ export function createPlayer(
     input: {
       // フック input:sprint（書き換え）で、ゲームコントローラーなどからも走れる
       sprintHeld: () =>
-        keyboard.state.sprintHeld || keyboard.bindingHeld('sprint') || hooks.applyFilters('input:sprint', false),
+        keyboard.state.sprintHeld ||
+        inputModes.read('sprint', keyboard.bindingHeld('sprint')) ||
+        hooks.applyFilters('input:sprint', false),
       setSprintHeld: (on) => (keyboard.state.sprintHeld = on),
-      sneakHeld: () => !movesCamera() && keyboard.bindingHeld('sneak'),
+      // 座っている間は、キーで立ち上がるだけにし、しゃがみの切り替えを残さない
+      sneakHeld: () =>
+        !movesCamera() && (sitState.active ? inputModes.reset('sneak', keyboard.bindingHeld('sneak')) : inputModes.read('sneak', keyboard.bindingHeld('sneak'))),
       showCrouch: showCrouchButton,
       showProne: (active) => showProneButton(active, t),
       ...movementInput
@@ -527,7 +534,8 @@ export function createPlayer(
       setArms,
       toggleHeadLook,
       toggleBrowOverlay,
-      faceTracking
+      faceTracking,
+      inputModes
     });
 
   // ---- 毎フレーム ----
@@ -734,6 +742,7 @@ export function createPlayer(
     playEmote,
     startSwing,
     isFirstPersonSwing,
+    inputModes,
     lookTarget,
     sharedLook,
     trackedHead: () => tracked.head,

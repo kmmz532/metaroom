@@ -3,5 +3,6 @@
   "chat.input": "Chat message",
   "chat.placeholder": "Type a message and press Enter (Esc to close)",
   "chat.button": "Chat",
-  "chat.showNames": "Show avatar display names"
+  "chat.showNames": "Show avatar display names",
+  "chat.showBubbles": "Show chat bubbles above avatars"
 }

@@ -29,6 +29,9 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
       const namePreference = 'chat-show-names';
       let showNames = loadPref(namePreference, true, undefined, { share: namePreference });
       bubbles.showNames(showNames);
+      const bubblePreference = 'chat-show-bubbles';
+      let showBubbles = loadPref(bubblePreference, true, undefined, { share: bubblePreference });
+      bubbles.showBubbles(showBubbles);
       context.settings?.addSection({
         id: 'chat',
         order: 16,
@@ -43,6 +46,16 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
               showNames = value;
               savePref(namePreference, value);
               bubbles.showNames(value);
+            }
+          },
+          {
+            type: 'toggle',
+            label: translate('chat.showBubbles'),
+            value: () => showBubbles,
+            set(value) {
+              showBubbles = value;
+              savePref(bubblePreference, value);
+              bubbles.showBubbles(value);
             }
           }
         ]

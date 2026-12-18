@@ -1,6 +1,7 @@
 // 設定画面の「表示」と「アバター」の節
 import { TOP_BAR_MODES } from '../ui/frame.js';
 import { MOTION_MODES, reducedMotion } from '../reduced-motion.js';
+import { INPUT_MODES } from './input-modes.js';
 import { getAutoBlinkEnabled, toggleAutoBlink } from '@metaroom/avatar/avatar-expression-state.js';
 
 export function registerPlayerSettings({
@@ -15,7 +16,8 @@ export function registerPlayerSettings({
   setArms,
   toggleHeadLook,
   toggleBrowOverlay,
-  faceTracking
+  faceTracking,
+  inputModes
 }) {
   host.settings.add({
     id: 'view',
@@ -50,6 +52,13 @@ export function registerPlayerSettings({
         value: () => look.state.invertY,
         set: () => look.toggleInvertY()
       },
+      ...['sneak', 'sprint'].map((name) => ({
+        type: 'select',
+        label: t(`metaroom.player.settings.inputMode.${name}`),
+        options: Object.fromEntries(INPUT_MODES.map((mode) => [mode, t(`metaroom.player.settings.inputMode.${mode}`)])),
+        value: () => inputModes.mode(name),
+        set: (mode) => inputModes.setMode(name, mode)
+      })),
       {
         type: 'select',
         label: t('metaroom.player.settings.touchUi'),

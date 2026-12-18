@@ -9,6 +9,7 @@ export function createChatBubbles({ config, parent = document.body }) {
   const tmp = new THREE.Vector3();
   const eye = new THREE.Vector3();
   let showNames = true;
+  let showBubbles = true;
 
   function entryFor(key, getPosition) {
     let entry = entries.get(key);
@@ -56,7 +57,8 @@ export function createChatBubbles({ config, parent = document.body }) {
         remove(key);
         continue;
       }
-      if (!active && !showNames) {
+      const shown = active && showBubbles;
+      if (!shown && !showNames) {
         entry.el.hidden = true;
         continue;
       }
@@ -73,14 +75,16 @@ export function createChatBubbles({ config, parent = document.body }) {
       }
       entry.el.hidden = false;
       entry.name.hidden = !showNames || !named;
-      entry.bubble.hidden = !active;
+      entry.bubble.hidden = !shown;
       const x = ((position.x + 1) / 2) * window.innerWidth;
       const y = ((1 - position.y) / 2) * window.innerHeight;
       const scale = THREE.MathUtils.clamp(2.5 / distance, 0.75, 1);
       entry.el.style.transform = `translate(${x}px, ${y - 8}px) translate(-50%, -100%) scale(${scale})`;
-      entry.bubble.classList.toggle('is-fading', active && entry.until - now < config.fadeMs);
+      entry.bubble.classList.toggle('is-fading', shown && entry.until - now < config.fadeMs);
     }
   };
 
-  return { show, setName, showNames: (value) => (showNames = value), remove, update, dispose: () => layer.remove() };
+  return { show, setName, showNames: (value) => (showNames = value),
+    showBubbles: (value) => (showBubbles = value),
+    remove, update, dispose: () => layer.remove() };
 }
