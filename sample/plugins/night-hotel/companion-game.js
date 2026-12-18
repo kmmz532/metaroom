@@ -132,6 +132,8 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
   let decisionCooldown = 0;
   let idleLook = 0;
   const surveyedPoints = new Set();
+  const unreachablePoints = new Set();
+  let surveyTarget = null;
   const observedDoors = new Set();
   const knownClosets = new Set();
   let heardThreat = false;
@@ -210,7 +212,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       checked.clear();
       discovered.clear(); survey = 0; surveyWait = 0;
       decision=null;decisionRequest=null;decisionCooldown=0;decisionSerial++;
-      surveyedPoints.clear();observedDoors.clear();
+      surveyedPoints.clear();unreachablePoints.clear();observedDoors.clear();surveyTarget=null;
       refuge = doing = null;
     }
     const entering = phase !== s.phase;
@@ -408,7 +410,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
 
     // 探索。プレイヤーが最前の部屋にいるときだけ行う
     if(hard && here===frontier){
-      for(const door of frontier.sideDoors) if(keyVisible(at,body.heading,door.target,{dark,beam:base.hotelBeam})) observedDoors.add(door.index);
+      for(const door of frontier.sideDoors) if(keyVisible(at,body.heading,door.target,{dark,beam:base.hotelBeam}) && reachable(frontier,at,door.target,s)) observedDoors.add(door.index);
     }
     decisionCooldown = Math.max(0, decisionCooldown - dt);
     if (hard && auto && helping && !lead && order === 'follow' && !decisionCooldown && !decisionRequest) {
@@ -420,7 +422,12 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     if (hard && chosen === 'rest' && stamina.value < 80 && distance(at,player)<4 && order==='follow') return finish({face:player});
     const task = searching && ['safe', 'waiting', ...(hard ? ['rebound'] : [])].includes(s.phase) ? nextTask(s, frontier, body, base.hotelBeam) : null;
     if (task?.kind === 'survey') {
-      if (distance(at, task.target) < .6 || body.blocked) {
+      if(surveyTarget!==task.pointId){surveyTarget=task.pointId;surveyWait=0;}
+      if(body.blocked && distance(at,task.target)>=.6){
+        unreachablePoints.add(task.pointId);surveyWait=0;
+        return finish({face:task.target});
+      }
+      if (distance(at, task.target) < .6) {
         surveyWait += dt;
         if (surveyWait >= 1.2) { surveyedPoints.add(task.pointId); survey++; surveyWait = 0; }
         return finish({ face: { x: at.x + Math.sin(surveyWait * 5), z: at.z + Math.cos(surveyWait * 5) } });
@@ -499,8 +506,10 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
         return [1.05,1.85].flatMap(depth=>[0,-.55,.55].map(offset=>({x:at.x+sign*depth,z:at.z+offset,id:`door:${d.index}:${depth}:${offset}`})));
       }), room.spawn, ...[.2,.5,.8].flatMap(x=>[.2,.5,.8].map(z=>({x:b.minX+(b.maxX-b.minX)*x,z:b.minZ+(b.maxZ-b.minZ)*z})))];
       const candidates=points.map(p=>({...p,id:p.id??`floor:${p.x}:${p.z}`}));
-      if(candidates.every(p=>surveyedPoints.has(p.id))) surveyedPoints.clear();
-      const target=candidates.find(p=>!surveyedPoints.has(p.id));
+      const available=candidates.filter(p=>!unreachablePoints.has(p.id));
+      if(!available.length){unreachablePoints.clear();return null;}
+      if(available.every(p=>surveyedPoints.has(p.id))) {surveyedPoints.clear();unreachablePoints.clear();}
+      const target=available.find(p=>!surveyedPoints.has(p.id));
       return { kind: 'survey', target, pointId:target.id };
     }
     const task = searchTask(s, room, checked);
