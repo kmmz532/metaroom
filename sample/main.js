@@ -117,10 +117,11 @@ for (const def of gates) {
   def.gate.rotation.y = def.rotation;
   (def.areas[0] === 'room' ? roomGroup : gardenGroup).add(def.gate);
 }
-// 移った先は、向こうのポータルの 1.2 m 手前で、ポータルに背を向ける
+// 移った先は、向こうのポータルの手前で、ポータルに背を向ける（3人称のカメラがポータルの渦に入らない距離）
+const EXIT_DISTANCE = 3.2;
 const exitOf = (id) => {
   const { at, rotation } = gates.find((g) => g.id === id);
-  return { x: at[0] + Math.sin(rotation) * 1.2, z: at[1] + Math.cos(rotation) * 1.2, facing: rotation };
+  return { x: at[0] + Math.sin(rotation) * EXIT_DISTANCE, z: at[1] + Math.cos(rotation) * EXIT_DISTANCE, facing: rotation };
 };
 // ---- エモート（emotes プラグイン。メニューから選ぶ） ----
 host.use(emotes());
