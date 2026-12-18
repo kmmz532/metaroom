@@ -17,5 +17,6 @@
   "video-player.displayTitle": "Display",
   "video-player.displayStatus": "Display status",
   "video-player.webSource": "Web and video",
-  "video-player.captureSource": "Screen sharing"
+  "video-player.captureSource": "Screen sharing",
+  "video-player.exitOperation": "Exit display"
 }
