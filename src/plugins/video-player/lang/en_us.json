@@ -10,5 +10,6 @@
   "video-player.reload": "Reload",
   "video-player.controls": "Player controls",
   "video-player.browser": "Open browser",
-  "video-player.external": "Open in external tab"
+  "video-player.external": "Open in external tab",
+  "video-player.share": "Share screen"
 }
