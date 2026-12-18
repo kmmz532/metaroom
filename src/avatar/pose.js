@@ -96,6 +96,17 @@ export function createGait({ onStep = () => {} } = {}) {
   const state = { cycle: 0, walk: 0, run: 0, sprint: 0, speed: 0 };
   return {
     state,
+    reset() {
+      Object.assign(state, { cycle: 0, walk: 0, run: 0, sprint: 0, speed: 0 });
+    },
+    // Smooth measured movement for autonomous actors and other sampled inputs.
+    updateMeasured(dt, speed) {
+      const target = Number.isFinite(speed) ? Math.max(0, speed) : 0;
+      const measured = THREE.MathUtils.damp(state.speed, target, target > state.speed ? 10 : 14, dt);
+      state.speed = measured;
+      if (target > 0.025 && measured > 0.025) this.advance(dt, measured);
+      this.blend(dt, target > 0.025, measured);
+    },
     // 1周期（2歩）で進む距離は速いほど長くなる
     advance(dt, speed) {
       state.speed = speed;
