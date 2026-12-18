@@ -21,5 +21,16 @@ export function decisionMessages(facts) {
 
 export function parseDecision(raw, facts) {
   const action = String(raw ?? '').trim().toLowerCase().match(/^(?:\*\*|`)?(search|follow|rest|inspect-[a-f]|hide-\d+)(?:\*\*|`)?(?=$|[\s.!:])/)?.[1];
-  return allowedActions(facts).includes(action) ? action : null;
+  const source = String(raw ?? '').trim();
+  const labeled = source.match(/^(?:selectedAction|action)\s*:\s*["'`]?([a-z]+(?:-[a-z0-9]+)?)["'`]?\s*\.?$/i)?.[1]?.toLowerCase();
+  let jsonAction;
+  try {
+    const value = JSON.parse(source);
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const keys = Object.keys(value);
+      if (keys.length === 1 && ['selectedAction', 'action'].includes(keys[0]) && typeof value[keys[0]] === 'string') jsonAction = value[keys[0]].toLowerCase();
+    }
+  } catch { /* Not a JSON action. */ }
+  const selected = action ?? labeled ?? jsonAction;
+  return allowedActions(facts).includes(selected) ? selected : null;
 }

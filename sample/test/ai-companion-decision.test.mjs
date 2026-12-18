@@ -31,3 +31,13 @@ test('decision prompt requests a direct action rather than an explanation', () =
   const [system] = decisionMessages({ doors: [] });
   assert.match(system.content, /Return only the selected action/);
 });
+
+test('accept explicit labeled and JSON decisions without guessing from reasoning', () => {
+  const facts = { doors: [{ id: 'C' }] };
+  assert.equal(parseDecision('selectedAction: "search"', facts), 'search');
+  assert.equal(parseDecision('{"action":"inspect-c"}', facts), 'inspect-c');
+  assert.equal(parseDecision('selectedAction: "inspect-f"', facts), null);
+  assert.equal(parseDecision('I might search', facts), null);
+  assert.equal(parseDecision('selectedAction: "search" or follow', facts), null);
+  assert.equal(parseDecision('{"action":"search","selectedAction":"follow"}', facts), null);
+});
