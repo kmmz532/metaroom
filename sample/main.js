@@ -123,7 +123,7 @@ host.registries.register('interactable', 'garden-equipment', { action: () => [
     run: () => host.plugins.get('garden-paint').open()
   },
   {
-    target: { x: GARDEN.x, z: GARDEN.z + 9.5 },
+    target: { x: GARDEN.x + 8.5, z: GARDEN.z + 16.5 },
     name: 'ステージスクリーン',
     verb: '動画再生',
     reach: 2.5,
@@ -296,7 +296,7 @@ host.use(
 // ---- 庭の鏡（mirror プラグイン） ----
 host.use(mirror({ prefPrefix: 'sample:' }));
 const gardenMirror = host.plugins.get('mirror').create({ width: 8, height: 2.8, frame: 0x505b61 });
-gardenMirror.position.set(GARDEN.x + 19.65, 0.1, GARDEN.z);
+gardenMirror.position.set(GARDEN.x + 18.05, 0.1, GARDEN.z);
 gardenMirror.rotation.y = -Math.PI / 2;
 gardenGroup.add(gardenMirror);
 
