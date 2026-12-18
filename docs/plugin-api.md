@@ -248,6 +248,7 @@ setup(context) {
 | `portal:use` | 判定 | 出入口の `id` |
 | `screen:url` | 通知 | `{ id, url }`。ほかの参加者が画面に URL を映したとき。映すのをやめたときは `url` が null |
 | `multiplayer:action` | 書き換え | 送る自分の動作。プラグインが項目を足す |
+| `multiplayer:send-action` | 書き換え | 自分とホストが動かす人物の、送る直前の動作・元の値・人物の ID。検証で落ちる値を項目として加える |
 | `multiplayer:receive-action` | 書き換え | 届いた動作の検証済みの値・届いた値・送り主の ID |
 | `multiplayer:remotes` | 通知 | 参加者の一覧（`{ id, position, heading, action, actionAt, overrides }`）と `dt` |
 | `multiplayer:remote-visible` | 判定 | 参加者（`multiplayer:remotes` の一覧の 1 件）を表示するか。`false` で隠す |
@@ -364,7 +365,7 @@ context.hooks.filter('object:material', (material, { def }) =>
 
 ## multiplayer プラグイン
 
-`multiplayer` は、ルームの作成と参加、参加者の表示、アバターの共有、共有状態とロックを扱う。`createPlayer` の後に登録する。アバター・送信する姿勢と動作・座席・エリア・毎フレームの更新は `context.player` と、チャットの表示は `chat` プラグイン（登録済みの場合）と接続する。表示していないエリアにいる参加者は隠す。パネルの参加者の一覧では、参加者ごとに非表示（アバター・名前・吹き出し・足音）とミュート（チャット・効果音・足音）を切り替えられる。部屋にいる間だけ保持する。参加者に近づくと、登録先 `interactable` の操作でパネルのその参加者の行を開く。オプションは `createMultiplayer`（`src/plugins/multiplayer/multiplayer.js` の先頭に一覧がある）と同じとし、指定した項目は既定の動作を置き換える。
+`multiplayer` は、ルームの作成と参加、参加者の表示、アバターの共有、共有状態とロックを扱う。`createPlayer` の後に登録する。アバター・送信する姿勢と動作・座席・エリア・毎フレームの更新は `context.player` と、チャットの表示は `chat` プラグイン（登録済みの場合）と接続する。表示していないエリアにいる参加者は隠す。パネルの参加者の一覧では、参加者ごとに非表示（アバター・名前・吹き出し・足音）とミュート（チャット・効果音・足音）を切り替えられる。部屋にいる間だけ保持する。参加者に近づくと、登録先 `interactable` の操作でパネルのその参加者の行を開く。`hostCharacter(id, read)` は、ホストが動かす、参加者ではない人物（AIの仲間など）を登録する。`read()` はホストで今の `{ position, heading, pose, action }` を返し、いない間は `null` を返す。状態は参加者と同じ形式と検査で送り、ほかの参加者は戻り値の `received()` で最後に届いた状態を得る。人数・一覧・アバターの共有には含めない。全員が同じ `id` で登録する。オプションは `createMultiplayer`（`src/plugins/multiplayer/multiplayer.js` の先頭に一覧がある）と同じとし、指定した項目は既定の動作を置き換える。
 
 ```js
 host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.toolbar') }));

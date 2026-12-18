@@ -974,10 +974,11 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       const sharedAvatar = () => (choice === CUSTOM ? avatars[0]?.id ?? BOX : choice);
       context.shared.define('ai-companion:appearance',{
         read:()=>leads()?{name:companionName,avatar:sharedAvatar(),value:choice===CUSTOM?null:readCustomValue(customValues[choice])}:receivedProfile,
-        validate:()=>false,
+        // 書き換えるのはホストだけとし、ほかの参加者からの変更は apply で捨てる
+        validate:()=>true,
         accept:v=>v===null||Boolean(v&&typeof v==='object'&&typeof v.name==='string'&&cleanCompanionName(v.name)===v.name&&(v.avatar===BOX||avatars.some(a=>a.id===v.avatar))&&(v.value===null||readCustomValue(v.value))),
         equal:(a,b)=>JSON.stringify(a)===JSON.stringify(b),
-        apply:v=>{receivedProfile=v;dressGuest();}
+        apply:v=>{if(leads())return;receivedProfile=v;dressGuest();}
       });
       hooks.on('multiplayer:leave',()=>{dropGuest();receivedProfile=null;});
       function updateGuest(dt) {

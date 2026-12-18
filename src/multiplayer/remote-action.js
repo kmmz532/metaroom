@@ -82,3 +82,36 @@ export function cleanAction(action, { isSharedEmote = () => false,positionLimit=
     hands: cleanHands(action.hands)
   };
 }
+
+// 送る姿勢の8つの値。足りない値は0とし、歩行の位相は1周の範囲に収める
+export function packPose(source) {
+  const pose = Array.from({ length: 7 }, (_, i) => numberIn(source?.[i], 0, 1));
+  pose.push(Number.isFinite(source?.[7]) ? source[7] % (2 * Math.PI) : 0);
+  return pose;
+}
+
+// 送る動作。桁数を抑え、受け取る側の検証（cleanAction）を通る形にする
+export function packAction(action, { positionLimit = COMPACT_POSITION_LIMIT } = {}) {
+  return {
+    ...action,
+    params: cleanEmoteParams(action.params, positionLimit),
+    look: (action.look ?? []).map((v) => Math.round(v * 1000) / 1000),
+    face: Object.fromEntries(
+      Object.entries(action.face ?? {})
+        .slice(0, 32)
+        .map(([k, v]) => [k, Math.round(v * 100) / 100])
+    )
+  };
+}
+
+// 届いた状態 { p, pose, action, time }。位置を受け付けられなければ null。
+// extend(action, raw) は、プラグインが足した項目を検証して加える
+export function cleanState({ p, pose, action: raw, time }, { bounds = DEFAULT_BOUNDS, isSharedEmote, positionLimit, extend = (action) => action } = {}) {
+  if (!isValidPosition(p, bounds)) return null;
+  let action = cleanAction(raw, { isSharedEmote, positionLimit });
+  if (action) {
+    action = extend(action, raw);
+    if (Number.isInteger(raw.steps) && raw.steps >= 0 && raw.steps <= 0xffffffff) action.steps = raw.steps;
+  }
+  return { p, pose: cleanPose(pose), action, time };
+}

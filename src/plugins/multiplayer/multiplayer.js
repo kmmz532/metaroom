@@ -48,11 +48,11 @@ import { StateSync } from '@metaroom/p2p/state-sync.js';
 import * as THREE from 'three';
 import { createAvatarLod } from '../../avatar/avatar-lod.js';
 import {
-  cleanAction,
-  cleanEmoteParams,
-  cleanPose,
+  cleanState,
   DEFAULT_BOUNDS,
-  isValidPosition
+  isValidPosition,
+  packAction,
+  packPose
 } from '../../multiplayer/remote-action.js';
 import { createHostedCharacters } from '../../multiplayer/hosted-characters.js';
 import { spatialFootstep } from '../../multiplayer/remote-footsteps.js';
@@ -501,18 +501,16 @@ export function createMultiplayer({
   const positionLimit=Math.max(bounds.x,bounds.z,Math.abs(bounds.yMin),Math.abs(bounds.yMax));
   const valid = (p) => isValidPosition(p, bounds);
   // 届いた状態を検査する。参加者と、ホストが動かす人物に共通。受け付けられなければ null
-  function cleanState(id, { p, pose, action, time }) {
-    if (!valid(p)) return null;
-    let clean = cleanAction(action, { isSharedEmote,positionLimit });
-    if (clean) {
-      clean = hooks.applyFilters('multiplayer:receive-action', clean, action, id);
-      if (Number.isInteger(action.steps) && action.steps >= 0 && action.steps <= 0xffffffff) clean.steps = action.steps;
-    }
-    return { p, pose: cleanPose(pose), action: clean, time };
-  }
+  const cleanFrom = (id, message) =>
+    cleanState(message, {
+      bounds,
+      isSharedEmote,
+      positionLimit,
+      extend: (action, raw) => hooks.applyFilters('multiplayer:receive-action', action, raw, id)
+    });
   function receive(id, message) {
     if (id === session.selfId) return;
-    const state = cleanState(id, message);
+    const state = cleanFrom(id, message);
     if (!state) return;
     const { p } = state;
     let r = remotes.get(id);
@@ -663,7 +661,7 @@ export function createMultiplayer({
           c.peer
         );
       } else if (characters.has(sender)) {
-        const state = cleanState(sender, m);
+        const state = cleanFrom(sender, m);
         if (state) characters.receive(sender, state);
       } else receive(sender, m);
     } else if (!session.isHost && m.type === 'leave' && typeof m.id === 'string') {
@@ -827,7 +825,7 @@ export function createMultiplayer({
       characters.send({
         prepare: (id, { position, heading, pose, action }) => ({
           p: [position.x, position.y, position.z, heading],
-          pose: sentPose(pose),
+          pose: packPose(pose),
           action: sentAction(id, action)
         }),
         state: (id, state) => broadcastState(id, state),
@@ -835,7 +833,7 @@ export function createMultiplayer({
       });
     const { x, y, z } = playerGroup.position;
     const local = localState();
-    const pose = sentPose(local.pose);
+    const pose = packPose(local.pose);
     // The physical avatar stops moving while rendering is suspended. Do not
     // advertise frozen walking/running blends as ongoing locomotion.
     if(document.hidden)pose.fill(0,4,7);
@@ -855,29 +853,8 @@ export function createMultiplayer({
     };
     if (stateGate.shouldSend(state, performance.now() / 1000)) broadcastState(session.selfId, state);
   }
-  // 送る状態の形。自分と、ホストが動かす人物に共通
-  function sentPose(source) {
-    const pose = Array.from({ length: 7 }, (_, i) => (Number.isFinite(source?.[i]) ? Math.max(0, Math.min(1, source[i])) : 0));
-    pose.push(Number.isFinite(source?.[7]) ? source[7] % (2 * Math.PI) : 0);
-    return pose;
-  }
-  function sentAction(id, action) {
-    return hooks.applyFilters(
-      'multiplayer:send-action',
-      {
-        ...action,
-        params: cleanEmoteParams(action.params, positionLimit),
-        look: (action.look ?? []).map((v) => Math.round(v * 1000) / 1000),
-        face: Object.fromEntries(
-          Object.entries(action.face ?? {})
-            .slice(0, 32)
-            .map(([k, v]) => [k, Math.round(v * 100) / 100])
-        )
-      },
-      action,
-      id
-    );
-  }
+  const sentAction = (id, action) =>
+    hooks.applyFilters('multiplayer:send-action', packAction(action, { positionLimit }), action, id);
   function broadcastState(id, state) {
     broadcast({ type: 'state', seq: (stateSequence = (stateSequence + 1) >>> 0), time: performance.now(), id, ...state });
   }

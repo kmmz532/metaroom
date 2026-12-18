@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCompanionGame } from '../plugins/night-hotel/companion-game.js';
 import { createRun } from '../plugins/night-hotel/game.js';
-import { readState } from '../plugins/ai-companion/net.js';
+import { transmit } from './hosted-state.mjs';
 
 test('息切れの動作は、ほかの参加者の画面のAI仲間にも届く', () => {
-  const net = readState({ v: '', p: [0, 0, 0, 0], c: 0, n: 1, i: 'hotel-exhaustion', a: { area: 'night-hotel' } });
+  const net = transmit({ position: { x: 0, y: 0, z: 0 }, heading: 0, action: { id: 'hotel-exhaustion', area: 'night-hotel' } }, { pose: [] });
   assert.equal(net.action.id, 'hotel-exhaustion');
 });
 

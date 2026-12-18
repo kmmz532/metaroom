@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseHotelFriend } from '../plugins/night-hotel/companion-target.js';
-import { packState, readState } from '../plugins/ai-companion/net.js';
+import { receiveState, transmit } from './hosted-state.mjs';
 
 const host = { id: 'host', position: { x: 0, z: 0 } };
 const guest = { id: 'guest', position: { x: -20, z: 5 } };
@@ -21,8 +21,8 @@ test('same-room ordering is stable and positions outside active rooms are ignore
 
 test('companion gaze is synchronized and invalid network angles are bounded', () => {
   const record = { position: { x: 0, y: 0, z: 0 }, heading: 0, action: { look: [0.4, -0.2], area: 'garden' } };
-  const raw = packState(record, { avatar: '', pose: [0, 0, 0, 0, 0, 0, 0, 0] });
-  assert.deepEqual(readState(raw).action.look, [0.4, -0.2]);
-  assert.deepEqual(readState({ ...raw, l: [100, 'bad'] }).action.look, [1.3, 0]);
-  assert.deepEqual(readState({ ...raw, l: undefined }).action.look, [0, 0]);
+  assert.deepEqual(transmit(record, { pose: [] }).action.look, [0.4, -0.2]);
+  const look = (value) => receiveState({ p: [0, 0, 0, 0], action: { look: value } }).action.look;
+  assert.deepEqual(look([100, 'bad']), [1.3, 0]);
+  assert.deepEqual(look(undefined), [0, 0]);
 });
