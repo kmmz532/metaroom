@@ -1,0 +1,83 @@
+name: Resilient GitHub Pages deployment
+description: Deploy with bounded retries and recovery of abandoned Pages deployments
+inputs:
+  branch:
+    description: Branch permitted for production deployments
+    default: main
+  deployment-job:
+    description: Name of the serialized deployment job in workflow history
+    default: deploy
+  token:
+    description: Token with Pages write, Actions read and Contents read
+    default: ${{ github.token }}
+outputs:
+  page_url:
+    description: URL returned by the successful official deploy action
+    value: ${{ steps.first.outputs.page_url || steps.second.outputs.page_url || steps.third.outputs.page_url }}
+runs:
+  using: composite
+  steps:
+    - name: Check latest revision and residual deployments
+      id: check
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PAGES_BRANCH: ${{ inputs.branch }}
+        PAGES_JOB: ${{ inputs.deployment-job }}
+      run: python3 "$GITHUB_ACTION_PATH/recover.py" preflight
+    - name: Deploy Pages
+      id: first
+      if: steps.check.outputs.proceed == 'true'
+      continue-on-error: true
+      uses: actions/deploy-pages@v4
+      with:
+        token: ${{ inputs.token }}
+    - name: Inspect first failed deployment
+      id: recovery1
+      if: steps.first.outcome == 'failure'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        sleep 15
+        python3 "$GITHUB_ACTION_PATH/recover.py" recover
+    - name: Retry Pages deployment
+      id: second
+      if: steps.recovery1.outputs.retry == 'true'
+      continue-on-error: true
+      uses: actions/deploy-pages@v4
+      with:
+        token: ${{ inputs.token }}
+    - name: Inspect second failed deployment
+      id: recovery2
+      if: steps.second.outcome == 'failure'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        sleep 30
+        python3 "$GITHUB_ACTION_PATH/recover.py" recover
+    - name: Final Pages deployment attempt
+      id: third
+      if: steps.recovery2.outputs.retry == 'true'
+      continue-on-error: true
+      uses: actions/deploy-pages@v4
+      with:
+        token: ${{ inputs.token }}
+    - name: Clean up final failed deployment
+      id: recovery3
+      if: steps.third.outcome == 'failure'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+      run: python3 "$GITHUB_ACTION_PATH/recover.py" recover
+    - name: Verify deployment result
+      if: always() && steps.check.outputs.proceed == 'true'
+      shell: bash
+      env:
+        DEPLOYED: ${{ steps.first.outcome == 'success' || steps.second.outcome == 'success' || steps.third.outcome == 'success' || steps.recovery1.outputs.published == 'true' || steps.recovery2.outputs.published == 'true' || steps.recovery3.outputs.published == 'true' }}
+      run: |
+        if [ "$DEPLOYED" != "true" ]; then
+          echo "::error::Pages deployment did not succeed after recovery attempts"
+          exit 1
+        fi
