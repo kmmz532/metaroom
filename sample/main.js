@@ -134,13 +134,30 @@ host.registries.register('interactable', 'garden-equipment', { action: () => [
       const panel = document.createElement('div');
       const url = document.createElement('input');
       url.type = 'url';
-      url.placeholder = 'https://example.org/video.mp4';
+      url.placeholder = 'YouTube URL / https://example.org/video.mp4';
       const play = document.createElement('button');
       play.textContent = '再生';
       play.onclick = async () => {
         try {
           const source = new URL(url.value);
           if (source.protocol !== 'https:' || source.username || source.password) throw new Error('HTTPS URL required');
+          const hostname = source.hostname.toLowerCase();
+          const youtube = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'www.youtube-nocookie.com'].includes(hostname);
+          if (youtube) {
+            const id = hostname === 'youtu.be' ? source.pathname.split('/')[1] : source.pathname === '/watch' ? source.searchParams.get('v') : /^\/(embed|shorts|live)\//.test(source.pathname) ? source.pathname.split('/')[2] : null;
+            if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) throw new Error('Invalid YouTube video ID');
+            gardenVideo.pause();
+            gardenVideo.removeAttribute('src');
+            gardenVideo.load();
+            const frame = document.createElement('iframe');
+            frame.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1';
+            frame.title = 'YouTube';
+            frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+            frame.referrerPolicy = 'strict-origin-when-cross-origin';
+            Object.assign(frame.style, { width: '100%', height: '100%', border: '0' });
+            gardenScreens.showElement('garden-stage', frame);
+            return;
+          }
           gardenVideo.src = source.href;
           gardenScreens.showVideo('garden-stage', gardenVideo);
           await gardenVideo.play();
@@ -162,7 +179,10 @@ host.registries.register('interactable', 'garden-equipment', { action: () => [
   }
 ].filter(item => item.visible()) });
 hooks.on('frame', () => {
-  if (!gardenGroup.visible && !gardenVideo.paused) gardenVideo.pause();
+  if (!gardenGroup.visible) {
+    if (!gardenVideo.paused) gardenVideo.pause();
+    if (gardenScreens.get('garden-stage')?.element) gardenScreens.clear('garden-stage');
+  }
 });
 
 // ---- エリア（歩ける空間。createPlayer が今いるエリアの範囲にプレイヤーとカメラを収める） ----
@@ -343,9 +363,10 @@ let memberBoardKey = '';
 hooks.on('frame', () => {
   if (!gardenGroup.visible) return;
   const mp = host.plugins.get('multiplayer');
-  const rows = mp.isConnected()
-    ? ['Online: ' + (mp.members().length + 1), 'You', ...mp.members().map(id => mp.memberLabel(id))]
-    : ['オフライン', 'You'];
+  const ai = host.plugins.get('ai-companion')?.participant();
+  const members = mp.isConnected() ? mp.members().map(id => mp.memberLabel(id)) : [];
+  const rows = ['参加者: ' + (1 + members.length + Number(Boolean(ai))), 'You', ...members];
+  if (ai) rows.push(ai.name + ' (AI)');
   const key = JSON.stringify(rows);
   if (key !== memberBoardKey) {
     memberBoardKey = key;
