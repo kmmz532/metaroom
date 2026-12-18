@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { allowedActions, decisionMessages, parseDecision } from '../plugins/ai-companion/decision.js';
+import { allowedActions, decisionMessages, interpretDecision, parseDecision } from '../plugins/ai-companion/decision.js';
 
 test('only observed doors are valid decisions', () => {
   const facts = { doors: [{ id: 'C' }] };
@@ -58,4 +58,39 @@ test('numbered decision maps only to offered choices', () => {
   assert.equal(parseDecision('5', facts, 'choice'), null);
   assert.equal(parseDecision('4', facts), null);
   assert.equal(JSON.parse(decisionMessages(facts, 'choice')[1].content).choices[3].action, 'inspect-c');
+});
+
+test('direct shelter commitments preserve the model selection even if farther away', () => {
+  const facts = { danger: true, stamina: 98, shelters: [{ id: 3, distance: 20.5 }, { id: 7, distance: 12.1 }, { id: 11, distance: 3.9 }] };
+  assert.deepEqual(interpretDecision('I will move to shelter 3.', facts), {
+    action: 'hide-3', candidate: 'hide-3', format: 'intent', rejection: null,
+    shelterDistance: 20.5, nearestShelterDistance: 3.9
+  });
+  assert.equal(parseDecision('I will hide in shelter 11.', facts), 'hide-11');
+  assert.equal(interpretDecision('I will move to shelter 4.', facts).rejection, 'not-allowed');
+  for (const raw of ['I might move to shelter 3.', 'I will not move to shelter 3.', 'I will move to shelter 3 or 11.', 'Shelter 3 is far away.', 'I will move to shelter 3. Actually, shelter 11.']) {
+    assert.equal(parseDecision(raw, facts), null, raw);
+  }
+  assert.match(decisionMessages(facts)[0].content, /smallest distance/);
+  assert.equal(JSON.parse(decisionMessages(facts)[1].content).actionMeanings['hide-11'], 'Move to known shelter 11 (3.9 m)');
+});
+
+test('unambiguous intent grammar does not accept alternatives or incidental mentions', () => {
+  const facts = { doors: [{ id: 'C' }] };
+  assert.equal(parseDecision('I will search for the key.', facts), 'search');
+  assert.equal(parseDecision('I will follow my companion.', facts), 'follow');
+  assert.equal(parseDecision('I will rest.', facts), 'rest');
+  for (const raw of ['search or follow', 'rest, or search', 'I will search and follow', 'I will not rest', 'I might search', 'search because I would rather rest', 'search because I should follow']) {
+    assert.equal(parseDecision(raw, facts), null, raw);
+  }
+});
+
+test('experimental modes request one output format, without conflicting instructions', () => {
+  const facts = { danger: true, shelters: [{ id: 11, distance: 3.9 }] };
+  assert.match(decisionMessages(facts, 'choice')[0].content, /Return only the number/);
+  assert.match(decisionMessages(facts, 'json')[0].content, /Return only a JSON object/);
+  for (const mode of ['choice', 'json']) assert.doesNotMatch(decisionMessages(facts, mode)[0].content, /Return only the selected action/);
+  assert.equal(interpretDecision('1', facts, 'choice').format, 'number');
+  assert.equal(interpretDecision('2', facts, 'choice').rejection, 'not-allowed');
+  assert.equal(interpretDecision('{"action":"hide-11"}', facts, 'json').format, 'json');
 });

@@ -20,7 +20,7 @@ import { cleanReply, readOrder } from './orders.js';
 import { availableTools, parseAgentOutput } from './agent-tools.js';
 import { createTricks, EMOTES, readTrick } from './tricks.js';
 import { createActionPlan } from './action-plan.js';
-import { decisionMessages, parseDecision } from './decision.js';
+import { decisionMessages, interpretDecision } from './decision.js';
 import { buildMessages, examples, TOOL_SPECS } from './tool-specs.js';
 import { createStyle, DEFAULT_STYLE, ROAM_RADIUS, STYLES } from './style.js';
 import { openCustomizeDialog } from 'metaroom/plugins/avatar-customize/dialog.js';
@@ -794,14 +794,20 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
               void (async()=>{
                 try {
                   let raw=await brain.reply(messages,{temperature:useReasoning&&!request.facts.danger&&brain.model().thinkingTemplate ? .6 : .3,maxNewTokens:useReasoning&&!request.facts.danger&&brain.model().thinkingTemplate?384:12,reasoning:useReasoning&&!request.facts.danger,onThought:text=>{if(showThoughts&&version===requestVersion&&currentGame()===playing&&present())chat.overlay.show({name:`${displayName()} (Thinking · Action)`,text:text.length>240?`${text.slice(0,240)}…`:text,kind:'chat'});}});
-                  trace.attempts.push({ raw, parsed: parseDecision(raw,request.facts,mode), reason: brain.lastReplyReason(), error: brain.lastError() });
-                  if (!parseDecision(raw,request.facts,mode) && useReasoning && !request.facts.danger && brain.model().thinkingTemplate && version===requestVersion && currentGame()===playing && present() && !queued) {
+                  let interpretation = interpretDecision(raw,request.facts,mode);
+                  trace.attempts.push({ raw, parsed: interpretation.action, interpretation, reason: brain.lastReplyReason(), error: brain.lastError() });
+                  if (!interpretation.action && useReasoning && !request.facts.danger && brain.model().thinkingTemplate && version===requestVersion && currentGame()===playing && present() && !queued) {
                     lastDecision=`${brain.lastReplyReason() ?? 'invalid-action'}; retrying without reasoning`;
                     raw=await brain.reply(messages,{temperature:.2,maxNewTokens:24,reasoning:false});
-                    trace.attempts.push({ raw, parsed: parseDecision(raw,request.facts,mode), reason: brain.lastReplyReason(), error: brain.lastError(), retry: true });
+                    interpretation = interpretDecision(raw,request.facts,mode);
+                    trace.attempts.push({ raw, parsed: interpretation.action, interpretation, reason: brain.lastReplyReason(), error: brain.lastError(), retry: true });
                   }
-                  const action=parseDecision(raw,request.facts,mode);
-                  if(action && version===requestVersion && currentGame()===playing && present() && playing.applyDecision?.(request,action)){acceptedCount++;trace.accepted=true;lastDecision=`LLM: ${action}`;}else lastDecision=action?'rejected / stale':`invalid (${brain.lastReplyReason() ?? brain.lastError() ?? 'action-format'}): ${String(raw).slice(0,60)||'(empty)'}`;
+                  const action=interpretation.action;
+                  const reportOutcome = event => {
+                    (trace.executionEvents ??= []).push({ elapsedMs: Math.round(performance.now() - started), ...event });
+                    traceDecision(trace);
+                  };
+                  if(action && version===requestVersion && currentGame()===playing && present() && playing.applyDecision?.(request,action,reportOutcome)){acceptedCount++;trace.accepted=true;lastDecision=`LLM: ${action}`;}else lastDecision=action?'rejected / stale':`invalid (${brain.lastReplyReason() ?? brain.lastError() ?? interpretation.rejection}): ${String(raw).slice(0,60)||'(empty)'}`;
                 }catch(error){lastDecision='error';console.error('Companion decision failed',error);}
                 finally{trace.status=lastDecision;trace.durationMs=Math.round(performance.now()-started);traceDecision(trace);playing.finishDecision?.(request);thinking=false;if(queued)void drainAgent();}
               })();

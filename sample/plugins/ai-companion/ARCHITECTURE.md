@@ -13,6 +13,12 @@ Status: proposed incremental migration; not a description of completed features.
 Game adapters expose perceived facts, available actions, current goal and execution outcomes. Never expose hidden key locations or correct unobserved doors. Player statements are attributed claims, not verified facts.
 A decision request carries event, goal, state, perception, recent outcomes, allowed actions and a revision. The model selects one allowed action; the executor validates against current state. Distinguish selected, accepted, started, completed, failed, interrupted and stale. A rejected action must not be counted as successful. Rule-based fallback is explicitly identified.
 
+## Decision output experiments
+
+The experimental format setting selects free token, numbered choice or JSON prompting. These are prompt variants, not constrained decoding. The interpreter also accepts a bounded grammar of explicit first-person commitments (for example, `I will move to shelter 3.`); it never chooses a target based only on incidental mentions. All parsed candidates must belong to the offered set. Record the actual returned format and any rejection separately from the requested mode.
+
+For danger decisions, record the selected shelter distance and shortest observed distance, without rewriting the model's choice or claiming that Euclidean distance proves reachability. Emergency movement remains rule-driven while inference runs. Night Hotel traces whether a shelter choice changes the target, matches the rule target, retains the rule target instead, becomes unavailable, or reaches an accepted hide interaction. An accepted hide interaction is not proof of survival. Normal exploration execution tracking remains a separate migration step.
+
 ## Memory and intentions
 Working memory: current goal, current action, recent outcomes. Episodic memory: bounded session-local records with area/run scope, observed facts, action and outcome. Keep relevant records across rooms; invalidate room-specific coordinates on transition. Do not persist player conversations by default. Retrieve by scope, relevance and recency without requiring embeddings. Goals survive ordinary chat interruptions but are invalidated by explicit orders, danger or run reset as appropriate.
 
