@@ -1,4 +1,4 @@
-# AI Companion
+# MetAI（ミーティ）
 
 AIの仲間と部屋を歩き、Night Hotelを一緒に進めるサンプル用プラグイン。
 
