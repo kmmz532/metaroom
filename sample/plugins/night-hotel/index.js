@@ -1260,6 +1260,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
       });
 
+      hooks.filter('player:speed-selection-enabled', enabled => enabled && !(inHotel() && difficultyOf(snapshot) === 'hard'));
       hooks.filter('player:speed', (speed, input) => {
         if (!inHotel()) return speed;
         if (difficultyOf(snapshot) !== 'hard') return snapshot?.phase === 'chase' ? Math.max(CHASE_MIN_SPEED, speed) : speed;
