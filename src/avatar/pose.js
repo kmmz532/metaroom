@@ -4,6 +4,7 @@
 // 角度は歩行の関節角度の文献値を目安にしている
 // （股関節: 屈曲約30°・伸展約10°、膝: 遊脚期に最大約60°、腕振り: 約±15°）
 import * as THREE from 'three';
+import { dampSpeed } from '../util.js';
 import { applyHeadPose, applyJointPose, resetExtremities } from './joint-pose.js';
 
 export const DEG = Math.PI / 180;
@@ -105,7 +106,7 @@ export function createGait({ onStep = () => {} } = {}) {
     // Smooth measured movement for autonomous actors and other sampled inputs.
     updateMeasured(dt, speed) {
       const target = Number.isFinite(speed) ? Math.max(0, speed) : 0;
-      const measured = THREE.MathUtils.damp(state.speed, target, target > state.speed ? 10 : 14, dt);
+      const measured = dampSpeed(state.speed, target, dt, 10, 14);
       state.speed = measured;
       if (target > 0.025 && measured > 0.025) this.advance(dt, measured);
       this.blend(dt, target > 0.025, measured);
