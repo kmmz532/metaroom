@@ -5,7 +5,8 @@ import { HOTEL_SITE } from './hotel-site.js';
 // ctx: a 2D canvas context of width × height pixels; here: garden-local { x, z }.
 export function drawGardenMap(ctx, width, height, here) {
   const minX = -GARDEN.half, maxX = GARDEN.half, minZ = -GARDEN.north, maxZ = GARDEN.half;
-  const top = 92, margin = 22;
+  const top = 78, margin = 22;
+  const targets = [];
   const s = Math.min((width - 2 * margin) / (maxX - minX), (height - top - margin) / (maxZ - minZ));
   const ox = (width - s * (maxX - minX)) / 2, oy = top;
   const px = x => ox + (x - minX) * s, py = z => oy + (z - minZ) * s;
@@ -54,10 +55,11 @@ export function drawGardenMap(ctx, width, height, here) {
   ctx.font = 'bold 22px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const place of Object.values(PLACES)) {
+  for (const [id, place] of Object.entries(PLACES)) {
     const x = px(place.x), y = py(place.z);
     const w = ctx.measureText(place.label).width + 14;
     const lx = Math.min(width - margin - w / 2, Math.max(margin + w / 2, x));
+    targets.push({ id, x: lx - w / 2, y: y - 15, width: w, height: 30 });
     ctx.fillStyle = '#203c36e0';
     ctx.fillRect(lx - w / 2, y - 15, w, 30);
     ctx.fillStyle = '#fff6df';
@@ -74,8 +76,10 @@ export function drawGardenMap(ctx, width, height, here) {
     ctx.stroke();
     ctx.fillStyle = '#e0453a';
     // The label sits left of the marker, away from the place labels on the paths.
-    ctx.fillRect(x - 112, y - 14, 92, 28);
+    const labelX = Math.max(margin, x - 112);
+    ctx.fillRect(labelX, y - 14, 92, 28);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('現在地', x - 66, y);
+    ctx.fillText('現在地', labelX + 46, y);
   }
+  return targets;
 }
