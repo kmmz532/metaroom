@@ -39,7 +39,7 @@ export function readState(raw) {
   const action = { blink: true, look: [0, 1].map(i => Number.isFinite(raw.l?.[i]) ? Math.max(-1.3, Math.min(1.3, raw.l[i])) : 0) };
   if (typeof extra.area === 'string' && extra.area.length <= 64) action.area = extra.area;
   if (EXPRESSIONS.includes(raw.e)) action.expression = raw.e;
-  if (EMOTES.includes(raw.i)) action.id = raw.i;
+  if (EMOTES.includes(raw.i) || raw.i === 'hotel-exhaustion') action.id = raw.i;
   const at = raw.r?.position;
   if (raw.i === 'hotel-reach' && Array.isArray(at) && at.length === 3 && at.every((n) => Number.isFinite(n) && Math.abs(n) <= POSITION_LIMIT)) {
     action.id = raw.i;

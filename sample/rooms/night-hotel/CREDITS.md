@@ -24,6 +24,7 @@ The following CC0 1.0 sounds from OpenGameArt were trimmed, pitched, filtered, l
 - unlock / key / pickup / chest-open / shelf-rattle: [Fantasy accessory SFX library — vehicle](https://opengameart.org/content/fantasy-accessory-sfx-library)
 - glow-stick / desk-rattle / shelf-rattle / distant-knock: [100 CC0 metal and wood SFX — rubberduck](https://opengameart.org/content/100-cc0-metal-and-wood-sfx)
 - desk-rattle: [75 CC0 breaking / falling / hit SFX — rubberduck](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx)
+- exhausted-breath: [Breathing Tired — mikeask](https://opengameart.org/content/breathing-tired)
 - lighter: [Zippo click sound — qubodup](https://opengameart.org/content/zippo-click-sound)
 
 Existing core footstep assets are unchanged.

@@ -59,9 +59,10 @@ export function createHotelSound(audio, random = Math.random) {
   return {
     load,
     stop,
-    play(name, gain = 0.55, spatial = { gain: 1, pan: 0 }) {
+    // With at, the other members also hear the recording from that position.
+    play(name, gain = 0.55, spatial = { gain: 1, pan: 0 }, at = null) {
       load();
-      audio.playSfx(`night-hotel/${name}`, { gain, spatial, share: false });
+      audio.playSfx(`night-hotel/${name}`, { gain, spatial, at, share: Boolean(at) });
     },
     // Call every frame inside the hotel. onDistant(name) places an occasional far-off noise.
     update(dt, situation, onDistant) {

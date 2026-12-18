@@ -72,7 +72,7 @@ export function searchTask(s, room, checked = new Set()) {
   return plan.keyPlace === 'drawer' ? null : { kind: 'key', target: room.keyTarget };
 }
 
-export function createCompanionGame({ area, session, paused, join, leave, act, motion, boxes, reachable }) {
+export function createCompanionGame({ area, session, paused, join, leave, act, motion, exhausted, boxes, reachable }) {
   const stamina = createStamina();
   let runKey = '';
   let roomNumber = 0;
@@ -129,6 +129,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       if (difficultyOf(s) === 'hard') {
         const moving = intent.goal && distance(at, intent.goal) > (intent.reach ?? .45);
         if (moving && !intent.crouch && !stamina.exhausted) intent = { ...intent, moveSpeed: stamina.speed(dt, intent.run), rescue: false };
+        if (stamina.takeExhaustion()) exhausted?.(at);
         if (stamina.exhausted > 0 && !intent.fixed && !base.hotelHidden && intent.visible !== false) {
           intent = { ...intent, goal: null, run: false, rescue: false, moveSpeed: 0 };
           base.hotelExhausted = true;

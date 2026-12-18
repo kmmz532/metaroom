@@ -1054,6 +1054,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if (pickup) return reachParams(pickup, 'pickup');
           return handle ? reachParams(handle, lock ? 'unlock' : 'reach', tool) : null;
         },
+        exhausted: (at) => sound.play('exhausted-breath', 0.7, hear(at), at),
         boxes: interactionBoxes,
         reachable: pickupReachable
       }));
@@ -1362,7 +1363,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const key = hard ? `${snapshot.seed}:${snapshot.attempt}` : '';
         if (key !== staminaRun) { staminaRun = key; stamina.reset(); }
         if (hard) {
-          if (stamina.takeExhaustion()) animation.exhaustion();
+          if (stamina.takeExhaustion()) { animation.exhaustion(); sound.play('exhausted-breath', 0.7, undefined, actor.position); }
           stamina.tick(dt, player.sitState.active && player.sitState.phase === 'seated');
           staminaMeter.value = stamina.value;
         }

@@ -22,7 +22,8 @@ export function exhaustionAction() {
     duration: EXHAUSTION_SECONDS, blendTime: .22,
     body(time) {
       const weight = ease(time/.25)*(1-ease((time-2.55)/.45));
-      const breath = reducedMotion.matches ? 0 : Math.sin(time*Math.PI*3.4);
+      // Deepest lean on each exhale of exhausted-breath.mp3 (0.15, 0.95, 1.8 and 2.55 s).
+      const breath = reducedMotion.matches ? 0 : Math.cos((time-.15)*Math.PI*2/.81);
       return { lean: weight*(24+3*breath), crouch: weight*(.14+.025*breath) };
     }
   };
