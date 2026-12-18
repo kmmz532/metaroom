@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addFountainWater } from './water.js';
 
 function masonryTexture(kind) {
   const canvas = document.createElement('canvas');
@@ -236,6 +237,7 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
     drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     drops.frustumCulled = false;
     group.add(drops);
+    addFountainWater(group, x, 0.4, z + 6.5, 1.33);
     const transform = new THREE.Object3D();
     const lights = [];
     for (const side of [-1,1]) {
