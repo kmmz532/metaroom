@@ -154,6 +154,8 @@
   "metaroom.player.settings.inputMode.hold": "押している間",
   "metaroom.player.settings.inputMode.toggle": "押すたびに切り替え",
   "metaroom.player.settings.uiScale": "UIの大きさ",
+  "metaroom.settings.graphics": "映像",
+  "metaroom.player.settings.controls": "操作",
   "metaroom.settings.keys": "キー設定",
   "metaroom.player.menu.expression": "表情",
   "metaroom.player.menu.emotes": "エモート",

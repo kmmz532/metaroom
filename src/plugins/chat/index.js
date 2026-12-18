@@ -34,7 +34,7 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
       bubbles.showBubbles(showBubbles);
       context.settings?.addSection({
         id: 'chat',
-        order: 16,
+        order: 25,
         icon: 'comment',
         label: translate('chat.label'),
         items: [

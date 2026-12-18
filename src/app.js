@@ -239,7 +239,7 @@ export function createMetaroom({
     host.settings.add({
       id: 'quality',
       order: 10,
-      label: t('metaroom.settings.quality'),
+      label: t('metaroom.settings.graphics'),
       icon: 'display',
       // プラグインはフック settings:quality で項目を加えられる
       items: () => hooks.applyFilters('settings:quality', [

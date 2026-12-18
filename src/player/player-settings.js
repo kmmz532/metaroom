@@ -1,4 +1,4 @@
-// 設定画面の「表示」と「アバター」の節
+// 設定画面の「表示」「アバター」「操作」の節
 import { TOP_BAR_MODES } from '../ui/frame.js';
 import { MOTION_MODES, reducedMotion } from '../reduced-motion.js';
 import { INPUT_MODES } from './input-modes.js';
@@ -38,29 +38,6 @@ export function registerPlayerSettings({
         format: (v) => `${v}°`
       },
       { type: 'toggle', label: t('metaroom.player.settings.hands'), value: () => display.arms, set: setArms },
-      {
-        type: 'range',
-        label: t('metaroom.player.settings.sensitivity'),
-        min: 0.2,
-        max: 3,
-        step: 0.1,
-        value: () => look.state.sensitivity,
-        set: (v) => look.setSensitivity(v),
-        format: (v) => `×${v.toFixed(1)}`
-      },
-      {
-        type: 'toggle',
-        label: t('metaroom.player.settings.invertY'),
-        value: () => look.state.invertY,
-        set: () => look.toggleInvertY()
-      },
-      ...['sneak', 'sprint'].map((name) => ({
-        type: 'select',
-        label: t(`metaroom.player.settings.inputMode.${name}`),
-        options: Object.fromEntries(INPUT_MODES.map((mode) => [mode, t(`metaroom.player.settings.inputMode.${mode}`)])),
-        value: () => inputModes.mode(name),
-        set: (mode) => inputModes.setMode(name, mode)
-      })),
       {
         type: 'select',
         label: t('metaroom.player.settings.touchUi'),
@@ -127,6 +104,37 @@ export function registerPlayerSettings({
         value: faceTracking.enabled,
         set: () => faceTracking.toggle()
       }
+    ]
+  });
+  host.settings.add({
+    id: 'controls',
+    order: 35,
+    label: t('metaroom.player.settings.controls'),
+    icon: 'computer-mouse',
+    items: () => [
+      {
+        type: 'range',
+        label: t('metaroom.player.settings.sensitivity'),
+        min: 0.2,
+        max: 3,
+        step: 0.1,
+        value: () => look.state.sensitivity,
+        set: (v) => look.setSensitivity(v),
+        format: (v) => `×${v.toFixed(1)}`
+      },
+      {
+        type: 'toggle',
+        label: t('metaroom.player.settings.invertY'),
+        value: () => look.state.invertY,
+        set: () => look.toggleInvertY()
+      },
+      ...['sneak', 'sprint'].map((name) => ({
+        type: 'select',
+        label: t(`metaroom.player.settings.inputMode.${name}`),
+        options: Object.fromEntries(INPUT_MODES.map((mode) => [mode, t(`metaroom.player.settings.inputMode.${mode}`)])),
+        value: () => inputModes.mode(name),
+        set: (mode) => inputModes.setMode(name, mode)
+      }))
     ]
   });
 }

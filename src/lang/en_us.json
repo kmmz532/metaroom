@@ -154,6 +154,8 @@
   "metaroom.player.settings.inputMode.hold": "Hold",
   "metaroom.player.settings.inputMode.toggle": "Toggle",
   "metaroom.player.settings.uiScale": "UI size",
+  "metaroom.settings.graphics": "Graphics",
+  "metaroom.player.settings.controls": "Controls",
   "metaroom.settings.keys": "Keys",
   "metaroom.player.menu.expression": "Expression",
   "metaroom.player.menu.emotes": "Emotes",
