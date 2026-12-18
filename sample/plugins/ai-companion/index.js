@@ -101,6 +101,10 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         modelId:selectedModel,
         onStatus(status) {
           if (status !== 'off') showToast(t(`aiCompanion.model.${status}`));
+          if (status === 'ready') {
+            const config = brain.configuration();
+            if (config) showToast(`${brain.model().label}: ${config.dtype} · ${brain.model().sizes[config.dtype]} MB · FP16 ${config.fp16 ? '✓' : '×'}`);
+          }
           if (status === 'unsupported' || status === 'failed') setTalk(false);
         }
       });
@@ -332,7 +336,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             set: (value) => savePref(pref('face'), (face = value))
           },
           { type: 'toggle', label: t('aiCompanion.settings.talk'), note: t('aiCompanion.settings.talkNote'), value: () => talk, set: setTalk },
-          {type:'select',label:t('aiCompanion.settings.model'),options:Object.fromEntries(Object.values(MODEL_PROFILES).map(profile=>[profile.id,profile.label??profile.id])),value:()=>selectedModel,set:id=>{if(!Object.hasOwn(MODEL_PROFILES,id)||id===selectedModel)return;cancelAgent();history=[];selectedModel=id;savePref(pref('model'),id);brain.selectModel(id);}},
+          {type:'select',label:t('aiCompanion.settings.model'),options:Object.fromEntries(Object.values(MODEL_PROFILES).map(profile=>[profile.id,`${profile.label??profile.id} (${profile.sizes.q4f16} / ${profile.sizes.q4} MB)`])),value:()=>selectedModel,set:id=>{if(!Object.hasOwn(MODEL_PROFILES,id)||id===selectedModel)return;cancelAgent();history=[];selectedModel=id;savePref(pref('model'),id);brain.selectModel(id);}},
           { type: 'toggle', label: t('aiCompanion.settings.reasoning'), value: () => useReasoning, set: value => savePref(pref('useReasoning'), (useReasoning = value)), disabled: () => !brain.model().thinkingTemplate },
           { type: 'toggle', label: t('aiCompanion.settings.thoughts'), note: t('aiCompanion.settings.thoughtsNote'), value: () => showThoughts, set: value => savePref(pref('showThoughts'), (showThoughts = value)), disabled: () => !brain.model().reasoning },
           {
