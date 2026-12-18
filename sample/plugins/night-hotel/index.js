@@ -345,7 +345,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const now = performance.now();
         if (now-(remoteKnocks.get(id)??-Infinity)<200) return;
         remoteKnocks.set(id,now);
-        if (portal.area()===data.area) playAt('door-impact',target,.85);
+        if (portal.area()===data.area) playAt('distant-knock',target,.85);
         if (relay) send('knock-sound',{...data,from:id});
       }
       hooks.on('player:swing-click', event => {
@@ -370,7 +370,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         while (node && !frames.has(node)) node = node.parent;
         if (!node) return;
         lastKnock = now;
-        playAt('door-impact', hit.point, .85);
+        playAt('distant-knock', hit.point, .85);
         const data = {area:portal.area(),x:hit.point.x,z:hit.point.z};
         if (mp.selfId()) send(authority()?'knock-sound':'knock-request',authority()?{...data,from:self()}:data);
       });
