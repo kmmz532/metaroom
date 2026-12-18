@@ -35,6 +35,26 @@ function surfaceTexture(kind) {
   } });
 }
 
+// Plain weave for upholstery. Cushion UVs are in metres.
+const weaveTexture = () => {
+  const map = proceduralTexture({ key: 'garden:weave', size: 128, fill: '#c8c8c8', paint(ctx) {
+    const random = seededRandom(12);
+    const step = 8;
+    for (let y = 0; y < 128; y += step) for (let x = 0; x < 128; x += step) {
+      const over = (x + y) / step % 2 === 0;
+      const shade = (over ? 205 : 165) + random() * 35;
+      ctx.fillStyle = `rgb(${[shade, shade, shade].map(Math.floor)})`;
+      ctx.fillRect(x, y, step, step);
+      ctx.fillStyle = '#00000026';
+      if (over) ctx.fillRect(x, y + step - 2, step, 2);
+      else ctx.fillRect(x + step - 2, y, 2, step);
+    }
+  } }).clone();
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(10, 10);
+  return map;
+};
+
 const leafShape = (ctx, x, y, length, angle) => {
   ctx.save();
   ctx.translate(x, y);
@@ -153,6 +173,7 @@ export function createGardenMaterials({ loadTextures = true } = {}) {
   const basinMap = stoneMap.clone();
   basinMap.repeat.set(2, 2);
   const foliage = { map: leafTexture(), alphaTest: 0.5, side: THREE.DoubleSide, onBeforeCompile: litFromCrown };
+  const weave = weaveTexture();
   const m = {
     grass: material(0x64864a, { map: surfaceTexture('grass') }),
     tuft: material(0x8fb35c),
@@ -170,7 +191,12 @@ export function createGardenMaterials({ loadTextures = true } = {}) {
     gravel: material(0xc9bd9e),
     roof: material(0x52665e),
     stage: material(0x505b61),
-    cushion: material(0x537c79),
+    trimLight: material(0x8d979b, { roughness: 0.45, metalness: 0.35 }),
+    speaker: material(0x22272a, { roughness: 0.7 }),
+    cushion: material(0x6a9a95, { map: weave, roughness: 0.95 }),
+    piping: material(0xd9d2bf, { roughness: 0.9 }),
+    accentCushion: material(0xd99a5b, { map: weave, roughness: 0.95 }),
+    paleCushion: material(0xe9e0cc, { map: weave, roughness: 0.95 }),
     accent: material(0xe4c68a),
     glow: material(0xffe5b1, { emissive: 0xffcf85, emissiveIntensity: 0.6 }),
     leaves: [0x5d9149, 0x74a153, 0x8fae5c].map(color => material(color, foliage)),

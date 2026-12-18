@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { seededRandom } from 'metaroom/procedural-texture.js';
+import { bevelledBox } from 'metaroom/shapes.js';
 import { clumpCentres, flowerClump, foliageGeometry } from './plants.js';
 
 // Placement helpers in garden-local coordinates. Colliders and seats are
@@ -24,7 +25,7 @@ export function createKit(group, origin, materials) {
     group.add(object);
     return object;
   }
-  const box = (x, y, z, w, h, d, mat) => mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+  const box = (x, y, z, w, h, d, mat) => mesh(bevelledBox(w, h, d), mat, x, y, z);
   const uvScale = new Map([[materials.grass, 0.8], [materials.stone, 1], [materials.wood, 0.5]]);
   function ground(x, z, w, d, mat, y) {
     const plane = new THREE.PlaneGeometry(w, d);
@@ -48,8 +49,8 @@ export function createKit(group, origin, materials) {
   const round = (x, z, radius, extent) => colliders.push({ ...footprint(x, z, radius * 2, radius * 2, extent), round: true });
   // Parts that only thrown objects can hit: overhead beams, and legs below a larger solid.
   const detail = (x, z, w, d, extent) => details.push(footprint(x, z, w, d, extent));
-  function seat(x, z, seatY, faceYaw, approachYaw, kind) {
-    seats.push({ x: origin.x + x, wz: origin.z + z, seatY, faceYaw, ...(approachYaw === undefined ? {} : { approachYaw }), ...(kind ? { kind } : {}) });
+  function seat(x, z, seatY, faceYaw, approachYaw, kind, extra) {
+    seats.push({ x: origin.x + x, wz: origin.z + z, seatY, faceYaw, ...(approachYaw === undefined ? {} : { approachYaw }), ...(kind ? { kind } : {}), ...extra });
   }
   return { group, colliders, details, seats, mesh, box, ground, solid, round, detail, seat, geometry, ico, cylinder };
 }
@@ -140,6 +141,13 @@ export function flowerBed(kit, m, x, z, { width = 4.4, depth = 1.7, columns = 6,
   const topY = soilY + soilHeight / 2;
   tileBoxUV(kit.box(x, baseHeight / 2, z, width, baseHeight, depth, m.planterEdge));
   kit.box(x, soilY, z, width - 0.25, soilHeight, depth - 0.2, m.soil);
+  // Coping stones cap the masonry; a plinth course carries it.
+  for (const side of [-1, 1]) {
+    tileBoxUV(kit.box(x, baseHeight, z + side * (depth / 2 - 0.06), width + 0.05, 0.07, 0.17, m.planterEdge));
+    tileBoxUV(kit.box(x + side * (width / 2 - 0.06), baseHeight, z, 0.17, 0.07, depth - 0.29, m.planterEdge));
+    tileBoxUV(kit.box(x, 0.04, z + side * (depth / 2 + 0.005), width + 0.06, 0.08, 0.05, m.planterEdge));
+    tileBoxUV(kit.box(x + side * (width / 2 + 0.005), 0.04, z, 0.05, 0.08, depth - 0.04, m.planterEdge));
+  }
   // Leaves and flowers yield to walkers; the masonry/soil is the physical obstacle.
   kit.solid(x, z, width, depth, { topY });
   const spanX = columns > 1 ? width - 0.8 : 0;
@@ -184,7 +192,7 @@ export function bench(kit, m, x, z, { length = 1.8, faceYaw = 0, seats = 2, spac
   if (back) shape(kit.solid, 0, 0.32, length, 0.13, { minY: 0.45, height: 1.04 });
   for (let i = 0; i < seats; i++) {
     const [sx, sz] = at((i - (seats - 1) / 2) * spacing, back ? -0.05 : 0);
-    kit.seat(sx, sz, 0.54, faceYaw, approachYaw, 'bench');
+    kit.seat(sx, sz, 0.54, faceYaw, approachYaw, 'bench', { surface: 'wood', frontEdgeDistance: back ? 0.235 : 0.285 });
   }
 }
 
