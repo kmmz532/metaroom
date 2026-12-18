@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { addFountainWater } from './water.js';
 import { createFountainJets } from './fountain.js';
-import { GARDEN_PATHS, walkwayConflicts, unreachableDestinations, reachabilityGrid } from './layout.js';
+import { GARDEN_PATHS, walkwayConflicts, unreachableDestinations, reachabilityGrid, WALKWAYS } from './layout.js';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 
 import { createHotelExterior, HOTEL_SITE } from './hotel.js';
