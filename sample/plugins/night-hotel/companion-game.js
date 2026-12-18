@@ -132,6 +132,8 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
   let dangerObserved = false;
   let decisionPending = false;
   let decisionEvent = true;
+  const actionMemory = [];
+  function rememberAction(action,result){actionMemory.push({action,result});if(actionMemory.length>6)actionMemory.shift();}
   const surveyedPoints = new Set();
   const visitedPoints = new Set();
   const unreachablePoints = new Set();
@@ -214,7 +216,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       blocked = 0;
       checked.clear();
       discovered.clear(); surveyWait = 0;
-      decision=null;decisionRequest=null;decisionPending=false;decisionEvent=true;decisionCooldown=0;decisionSerial++;
+      actionMemory.length=0;decision=null;decisionRequest=null;decisionPending=false;decisionEvent=true;decisionCooldown=0;decisionSerial++;
       surveyedPoints.clear();visitedPoints.clear();unreachablePoints.clear();observedDoors.clear();surveyTarget=null;
       refuge = doing = null;
     }
@@ -385,6 +387,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
         doing = null;
         const result = act(id, done, index, room, gesture?.params.mode);
         decisionEvent=true;
+        rememberAction(done,result==='fright'?'fright':result?'success':'failed');
         if (result === 'fright') stamina.fright();
         if (!result) checked.add(`${done}:${index}`);
         else if (done === 'key') {
@@ -432,23 +435,23 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     }
     decisionCooldown = Math.max(0, decisionCooldown - dt);
     if (auto && helping && order === 'follow' && !decisionPending && !decisionRequest && (!decisionCooldown || decisionEvent && decisionCooldown<=9)) {
-      decisionRequest = { id: ++decisionSerial, room: s.room, run: runKey, createdAt:performance.now(), facts: { room: junctionBacktrack(s) ? null : s.room, keyFound: s.key, stamina: Math.round(stamina.value), distanceToFriend: Math.round(distance(at,player)), doors: frontier.sideDoors.filter(d=>observedDoors.has(d.index)).map(d=>({id:String.fromCharCode(65+d.index),open:sideOpen(s,s.room,d.index),distance:Math.round(distance(at,d.target)*10)/10,visited:[...visitedPoints].some(p=>p.startsWith(`door:${d.index}:`))})), exploredPoints: visitedPoints.size, visibleKey: discovered.has('key') } };
+      decisionRequest = { id: ++decisionSerial, room: s.room, run: runKey, createdAt:performance.now(), facts: { goal: 'advance safely with companion', previousDecision:decision?.action??null, recentResults:actionMemory.slice(), unreachablePoints:unreachablePoints.size, room: junctionBacktrack(s) ? null : s.room, keyFound: s.key, stamina: Math.round(stamina.value), distanceToFriend: Math.round(distance(at,player)), doors: frontier.sideDoors.filter(d=>observedDoors.has(d.index)).map(d=>({id:String.fromCharCode(65+d.index),open:sideOpen(s,s.room,d.index),distance:Math.round(distance(at,d.target)*10)/10,visited:[...visitedPoints].some(p=>p.startsWith(`door:${d.index}:`))})), exploredPoints: visitedPoints.size, visibleKey: discovered.has('key') } };
       decisionCooldown = 12;
       decisionEvent=false;
     }
     const chosen = decision?.room === s.room && decision.run === runKey ? decision.action : null;
-    const searching = lead || playerRoom === frontier && (helping && chosen !== 'follow' && !(chosen === 'rest' && stamina.value < 80) || order === 'search');
-    if (hard && chosen === 'rest' && stamina.value < 80 && distance(at,player)<4 && order==='follow') return finish({face:player});
+    const searching = order === 'search' || (lead || playerRoom === frontier && helping) && chosen !== 'follow' && !(chosen === 'rest' && stamina.value < 80);
+    if (chosen === 'rest' && stamina.value < 80 && distance(at,player)<4 && order==='follow') return finish({face:player});
     const task = searching && ['safe', 'waiting', ...(hard ? ['rebound'] : [])].includes(s.phase) ? nextTask(s, frontier, body, base.hotelBeam) : null;
     if (task?.kind === 'survey') {
       if(surveyTarget!==task.pointId){surveyTarget=task.pointId;surveyWait=0;}
       if(body.blocked && distance(at,task.target)>=.6){
-        unreachablePoints.add(task.pointId);surveyWait=0;
+        unreachablePoints.add(task.pointId);rememberAction('survey','blocked');decisionEvent=true;surveyWait=0;
         return finish({face:task.target});
       }
       if (distance(at, task.target) < .6) {
         surveyWait += dt;
-        if (surveyWait >= 1.2) { surveyedPoints.add(task.pointId); visitedPoints.add(task.pointId); decisionEvent=true; surveyWait = 0; }
+        if (surveyWait >= 1.2) { surveyedPoints.add(task.pointId); visitedPoints.add(task.pointId); rememberAction('survey','success'); decisionEvent=true; surveyWait = 0; }
         const heading=body.heading||0;
         const offset=.65*Math.sin(Math.PI*(Math.min(surveyWait,1.2)/1.2*2-1));
         return finish({lookTarget:{x:at.x+Math.sin(heading+offset)*3,y:(at.y??0)+1.4,z:at.z+Math.cos(heading+offset)*3}});
