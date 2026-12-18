@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import { createHitchLog } from '../src/hitch-log.js';
+import { createShaderReadiness, shaderSamples } from '../src/shader-readiness.js';
+
+const mesh = (material) => new THREE.Mesh(new THREE.BoxGeometry(), material);
+
+function setup() {
+  const scene = new THREE.Scene();
+  scene.add(mesh(new THREE.MeshBasicMaterial()));
+  const state = { ready: false, area: 'a', time: 0, target: null, compiled: 0 };
+  const renderer = {
+    info: { programs: [] },
+    shadowMap: { enabled: false },
+    xr: { isPresenting: false },
+    getRenderTarget: () => state.target,
+    setRenderTarget: (target) => (state.target = target),
+    compile(object) {
+      if (!object.material) return;
+      state.compiled++;
+      this.info.programs.push({ isReady: () => state.ready });
+    }
+  };
+  const readiness = createShaderReadiness({ renderer, scene, key: () => state.area, now: () => state.time });
+  let drawn = 0;
+  const frame = ({ arm = true } = {}) => {
+    const before = drawn;
+    if (arm) readiness.arm();
+    readiness.wrap(() => drawn++, null)();
+    return drawn > before;
+  };
+  return { scene, renderer, state, frame };
+}
+
+test('samples one object per material and skips hidden subtrees', () => {
+  const scene = new THREE.Scene();
+  const shared = new THREE.MeshBasicMaterial();
+  const hidden = new THREE.Group();
+  hidden.visible = false;
+  hidden.add(mesh(new THREE.MeshBasicMaterial()));
+  scene.add(mesh(shared), mesh(shared), hidden);
+  assert.equal(shaderSamples(scene).length, 1);
+  assert.equal(shaderSamples(scene, () => false).length, 2);
+});
+
+test('holds the picture until shaders are ready, then again only when the area changes', () => {
+  const { state, frame } = setup();
+  assert.equal(frame(), false);
+  assert.equal(frame(), false);
+  state.ready = true;
+  assert.equal(frame(), true);
+  assert.equal(frame(), true);
+  assert.equal(state.compiled, 1);
+  state.ready = false;
+  state.area = 'b';
+  assert.equal(frame(), false);
+  assert.equal(state.compiled, 2);
+});
+
+test('draws anyway after the time limit', () => {
+  const { state, frame } = setup();
+  assert.equal(frame(), false);
+  state.time = 60000;
+  assert.equal(frame(), true);
+});
+
+test('never holds photos, draws to a texture or VR', () => {
+  const { renderer, state, frame } = setup();
+  assert.equal(frame({ arm: false }), true);
+  state.target = {};
+  assert.equal(frame(), true);
+  state.target = null;
+  renderer.xr.isPresenting = true;
+  assert.equal(frame(), true);
+});
+
+test('compiles the texture variant when an object redraws the scene', () => {
+  const { scene, state, frame } = setup();
+  scene.children[0].onBeforeRender = () => {};
+  frame();
+  assert.equal(state.compiled, 2);
+  assert.equal(state.target, null);
+});
+
+test('records heavy frames with what was created in them', () => {
+  let time = 0;
+  const info = { programs: [], memory: { textures: 0 } };
+  const seen = [];
+  const log = createHitchLog({ info, now: () => time, onHitch: (entry) => seen.push(entry) });
+  const run = (start, work, options, body = () => {}) => {
+    time = start;
+    log.measure(() => {
+      body();
+      time += work;
+    }, options);
+  };
+  run(0, 5);
+  run(16, 200, {}, () => info.programs.push({}, {}));
+  assert.deepEqual(seen, [{ at: 16, gap: 16, work: 200, programs: 2, textures: 0 }]);
+  run(220, 5, { paced: true });
+  run(1000, 5, { paced: true });
+  assert.equal(log.entries().length, 1);
+  log.skip();
+  run(9000, 5);
+  assert.equal(log.entries().length, 1);
+  run(9500, 5);
+  assert.equal(log.entries().length, 2);
+});

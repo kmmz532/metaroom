@@ -2,7 +2,7 @@
 // テクスチャの GPU 転送を、今いるエリアにいる間に1フレームずつ済ませる。
 // 対象は、登録先 area の値に group を持つエリア。area.prepare()（省略可。Promise を返せる）は最初に呼び、完了を待つ
 // （素材を後から差し替えるとシェーダーを作り直すため、差し替える素材の読み込みに使う）
-import * as THREE from 'three';
+import { compileSample, shaderSamples } from '../shader-readiness.js';
 import { compileShadows, resetLights } from '../shader-warmup.js';
 
 const START_SECONDS = 3; // 起動の処理と重ならないよう、始めるまでに空ける時間
@@ -17,7 +17,6 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
   const done = new Set();
   let clock = 0;
   let running = null;
-  let offscreen = null;
 
   // エリアだけを表示した状態で draw を呼ぶ（ライトの数もシェーダーの一部のため）
   function showing(id, draw) {
@@ -33,22 +32,10 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
     wrap(() => resetLights(renderer, scene, camera))();
   }
 
-  // エリアを表示している間に描く物を、素材と形の組み合わせごとに1つずつ選ぶ
+  // エリアを表示している間に描く物
   function samples(id) {
     const others = new Set(areas.entries().filter(([other, area]) => area.group && other !== id).map(([, area]) => area.group));
-    const found = new Map();
-    const visit = (object) => {
-      if (others.has(object)) return;
-      if (object.material) {
-        const { isSkinnedMesh, isInstancedMesh, receiveShadow, geometry, material } = object;
-        const shape = [isSkinnedMesh, isInstancedMesh, receiveShadow, Boolean(geometry?.attributes.color), Boolean(geometry?.attributes.tangent)];
-        const key = [...[].concat(material).map((m) => m.uuid), ...shape].join();
-        if (!found.has(key)) found.set(key, object);
-      }
-      for (const child of object.children) visit(child);
-    };
-    visit(scene);
-    return [...found.values()];
+    return shaderSamples(scene, (object) => others.has(object));
   }
 
   function* warm(id, area) {
@@ -66,21 +53,13 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
       if (renderer.shadowMap.enabled) compileShadows(renderer, scene, camera);
     });
     yield;
-    // 鏡・水面・写真はテクスチャへ描き、画面とは色の出力が違うため、別のシェーダーになる
-    offscreen ??= new THREE.WebGLRenderTarget(1, 1);
     const meshes = samples(id);
-    for (const target of [null, offscreen]) {
+    for (const toTexture of [false, true]) {
       for (let i = 0; i < meshes.length; ) {
         showing(id, () => {
-          const before = renderer.getRenderTarget();
-          if (target) renderer.setRenderTarget(target);
-          try {
-            const count = renderer.info.programs.length;
-            while (i < meshes.length && renderer.info.programs.length < count + COMPILE_PROGRAMS) {
-              renderer.compile(meshes[i++], camera, scene);
-            }
-          } finally {
-            renderer.setRenderTarget(before);
+          const count = renderer.info.programs.length;
+          while (i < meshes.length && renderer.info.programs.length < count + COMPILE_PROGRAMS) {
+            compileSample(renderer, scene, camera, meshes[i++], { toTexture });
           }
         });
         yield;

@@ -22,8 +22,9 @@ export function createPaint({
   const boardCtx = board.getContext('2d');
   const initial = boardCtx.getImageData(0, 0, board.width, board.height);
   let revision = 0;
-  let snapshot = board.toDataURL('image/png');
-  const read = () => snapshot;
+  // 書き出しは時間がかかるため、必要になるまで行わない
+  let snapshot = null;
+  const read = () => (snapshot ??= board.toDataURL('image/png'));
   function apply(value) {
     snapshot = value;
     const current = ++revision;

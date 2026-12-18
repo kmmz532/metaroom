@@ -17,6 +17,8 @@
 //   app.start(update): 描画ループを始める。毎フレーム update(dt) の後に emit('frame', dt, camera) を呼び、描画する。
 //     update は描画済みなら true、別のカメラを使うなら { camera, rendered } を返す
 //     update が描画を自分で行う場合は true を返す
+//     起動時と、表示するエリアが変わったときは、シェーダーが揃うまで前の画面のまま待つ（shader-readiness.js）
+//   app.hitches(): 画面が引っかかったフレームの記録（hitch-log.js）
 import * as THREE from 'three';
 import { Timer } from 'three/addons/misc/Timer.js';
 import { createTranslator, localeFromLanguage } from './i18n.js';
@@ -29,6 +31,9 @@ import { createRenderPacer, RATES } from './render-pacing.js';
 import { createSimulationClock } from './simulation-clock.js';
 import { loadPref, savePref } from './prefs.js';
 import './reduced-motion.js';
+import { createHitchLog } from './hitch-log.js';
+import { createShaderReadiness } from './shader-readiness.js';
+import { DEBUG_ENABLED } from './debug.js';
 import { createRenderQuality, RENDER_QUALITY_LEVELS } from './render-quality.js';
 import { createDialog } from './ui/dialog.js';
 import { createFrame } from './ui/frame.js';
@@ -286,11 +291,40 @@ export function createMetaroom({
       build: ({ onDialogClose }) => buildControlsEditor(controls, { onDialogClose, showToast, t })
     });
 
+  // ---- 引っかかりの防止と記録 ----
+  const readiness = createShaderReadiness({
+    renderer,
+    scene,
+    // 表示しているエリアの組み合わせ
+    key: () =>
+      host.registries.has('area')
+        ? host.registries
+            .of('area')
+            .entries()
+            .filter(([, area]) => area.group?.visible)
+            .map(([id]) => id)
+            .join()
+        : ''
+  });
+  // 影などの効果の内側、鏡の描画の外側で待つ
+  hooks.filter('render:frame', readiness.wrap, { priority: -50 });
+  hooks.on('player:render', readiness.arm, { priority: 100 });
+  const hitchLog = createHitchLog({
+    info: renderer.info,
+    onHitch: (entry) => {
+      hooks.emit('frame:hitch', entry);
+      if (DEBUG_ENABLED) console.warn('[hitch]', entry);
+    }
+  });
+
   // ---- 毎フレーム ----
   const timer = new Timer();
   const pacer = createRenderPacer();
   const simulation = createSimulationClock((dt, info) => hooks.emit('simulation:tick', dt, info));
-  document.addEventListener('visibilitychange', () => simulation.wake());
+  document.addEventListener('visibilitychange', () => {
+    simulation.wake();
+    hitchLog.skip();
+  });
   addEventListener('pageshow', event => { if(event.persisted)simulation.wake(); });
   for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'touchmove', 'resize'])
     addEventListener(event, () => pacer.touch(performance.now()), { capture: true, passive: true });
@@ -307,6 +341,9 @@ export function createMetaroom({
         }
         if (rate < Infinity && !pacer.due(time, rate)) return;
       }
+      hitchLog.measure(() => step(time, rate), { paced: rate < RATES.active });
+    });
+    function step(time, rate) {
       timer.update(time);
       // 間引いている間の間隔は、GPU の負荷の判断に使わない
       quality.update(rate < RATES.active ? null : time);
@@ -317,8 +354,11 @@ export function createMetaroom({
       pacer.watch(view.matrixWorld.elements, time);
       const rendered = result === true || result?.rendered === true;
       hooks.emit('frame', dt, view);
-      if (!rendered) hooks.applyFilters('render:frame', () => renderer.render(scene, view), view)();
-    });
+      if (!rendered) {
+        readiness.arm();
+        hooks.applyFilters('render:frame', () => renderer.render(scene, view), view)();
+      }
+    }
   }
 
   Object.assign(services, {
@@ -355,6 +395,7 @@ export function createMetaroom({
     settings,
     menu,
     timer,
+    hitches: hitchLog.entries,
     start,
     stop(){simulation.stop();renderer.setAnimationLoop(null);},
     // プラグインの context に機能を追加する（createPlayer が player を渡すなど）。この後に使うプラグインから見える

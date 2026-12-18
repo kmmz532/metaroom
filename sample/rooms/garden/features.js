@@ -225,7 +225,8 @@ export function westCourts(kit, m) {
   const canvas = document.createElement('canvas');
   canvas.width = 768;
   canvas.height = 384;
-  const ctx = canvas.getContext('2d');
+  // The paint plugin reads the pixels back; keep them on the CPU side.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.fillStyle = '#f8fafc';
   ctx.fillRect(0, 0, 768, 384);
   const boardTexture = new THREE.CanvasTexture(canvas);
