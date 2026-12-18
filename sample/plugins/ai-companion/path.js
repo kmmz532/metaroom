@@ -178,11 +178,12 @@ export function freeSpotNear(center, yaw, { boxes, bounds, radius = 0.22 }) {
 }
 
 // プレイヤーの左右どちらかの空いた位置。真後ろは3人称のカメラの前をふさぐため選ばない。なければ null
-export function spotBeside(center, yaw, from, { boxes, radius = 0.22 }) {
+export function spotBeside(center, yaw, from, { boxes, bounds, preferredSide, radius = 0.22 }) {
   return (
     [1.9, -1.9]
-      .map((turn) => ({ x: center.x + Math.sin(yaw + turn) * 1.2, z: center.z + Math.cos(yaw + turn) * 1.2 }))
+      .map((turn) => ({ x: center.x + Math.sin(yaw + turn) * 1.2, z: center.z + Math.cos(yaw + turn) * 1.2, side: Math.sign(turn) }))
+      .filter(p => !bounds || (p.x >= bounds.minX && p.x <= bounds.maxX && p.z >= bounds.minZ && p.z <= bounds.maxZ))
       .filter((p) => isFree(p, boxes, radius) && clearLine(center, p, boxes, radius * 0.5))
-      .sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0] ?? null
+      .sort((a, b) => (Number(b.side === preferredSide) - Number(a.side === preferredSide)) || Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0] ?? null
   );
 }
