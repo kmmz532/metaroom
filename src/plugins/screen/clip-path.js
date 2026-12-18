@@ -1,5 +1,5 @@
 // Convert a bottom-up RGBA visibility mask to a viewport-space CSS clip.
-export function maskClipPath(pixels, width, height, viewportWidth, viewportHeight, bounds) {
+export function maskClipPath(pixels, width, height, viewportWidth, viewportHeight, bounds, offsetX = 0, offsetY = 0) {
   const x0 = bounds ? Math.max(0, Math.min(width, Math.floor(bounds.left * width / viewportWidth))) : 0;
   const x1 = bounds ? Math.max(x0, Math.min(width, Math.ceil(bounds.right * width / viewportWidth))) : width;
   const y0 = bounds ? Math.max(0, Math.min(height, Math.floor(bounds.top * height / viewportHeight))) : 0;
@@ -27,6 +27,6 @@ export function maskClipPath(pixels, width, height, viewportWidth, viewportHeigh
   rectangles.push(...active.values());
   const w = viewportWidth / width;
   const h = viewportHeight / height;
-  const commands = rectangles.map(r => `M${r.x * w} ${r.top * h}H${r.end * w}V${r.bottom * h}H${r.x * w}Z`);
+  const commands = rectangles.map(r => `M${offsetX + r.x * w} ${offsetY + r.top * h}H${offsetX + r.end * w}V${offsetY + r.bottom * h}H${r.x * w}Z`);
   return { clipPath: commands.length ? `path("${commands.join(' ')}")` : 'inset(100%)', rectangles: rectangles.length };
 }
