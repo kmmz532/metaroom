@@ -149,6 +149,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const ui = createHotelHud(t);
       const {hud,title,items,retry,result:resultButton} = ui;
       document.body.append(hud);
+      const staminaMeter = document.createElement('progress');
+      staminaMeter.max = 100;
+      staminaMeter.value = 100;
+      staminaMeter.hidden = true;
+      staminaMeter.setAttribute('aria-label', 'Stamina');
+      staminaMeter.style.cssText = 'width:120px;height:8px;accent-color:#d8b477';
+      hud.append(staminaMeter);
+      let stamina = 100, staminaSpent = false, staminaRun = '';
       const touchUi=createHotelTouchUi({hud,app:context.app,hooks,player,t});
       const inHotel = () => localRoom !== null && portal.area() === 'night-hotel';
       const spectating=()=>inHotel()&&!terminal(snapshot?.phase)&&isEliminated(snapshot,self());
@@ -1252,7 +1260,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
       });
 
-      hooks.filter('player:speed', speed=>inHotel()&&snapshot?.phase==='chase'?Math.max(CHASE_MIN_SPEED,speed):speed);
+      hooks.filter('player:speed', (speed, input) => {
+        if (!inHotel()) return speed;
+        if (difficultyOf(snapshot) !== 'hard') return snapshot?.phase === 'chase' ? Math.max(CHASE_MIN_SPEED, speed) : speed;
+        if (!input?.sprint || staminaSpent) return 2.15;
+        stamina = Math.max(0, stamina - input.dt * 10);
+        if (stamina === 0) staminaSpent = true;
+        return staminaSpent ? 2.15 : stamina > 50 ? 4.2 : 3;
+      });
       hooks.filter('player:crouch-speed', speed=>inHotel()&&snapshot?.phase==='chase'?Math.max(CHASE_CROUCH_SPEED,speed):speed);
       const lowBarriers=()=>inHotel()?activeRooms().flatMap(r=>r.colliders.filter(c=>c.crouchPass)):[];
       const underLowBarrier=()=>lowBarriers().some(c=>lowPassOverlap(c,actor.position));
@@ -1338,6 +1353,17 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         return bag;
       }
       function updateSupplies(dt){
+        const hard = inHotel() && difficultyOf(snapshot) === 'hard';
+        staminaMeter.hidden = !hard;
+        const key = hard ? `${snapshot.seed}:${snapshot.attempt}` : '';
+        if (key !== staminaRun) { staminaRun = key; stamina = 100; staminaSpent = false; }
+        if (hard) {
+          if (!player.input?.sprintHeld?.()) {
+            stamina = Math.min(100, stamina + dt * 8);
+            if (stamina >= 50) staminaSpent = false;
+          }
+          staminaMeter.value = stamina;
+        }
         if(!inHotel()||!snapshot||terminal(snapshot.phase)||spectating())return;
         const bag=syncInventory(snapshot);
         if(!context.app.modal.isOpen()||mp.isConnected()){
