@@ -51,6 +51,7 @@ export function createMovement(ctx) {
   const WALK_SPEED = SPEEDS[2];
 
   function setSpeedLevel(i) {
+    if (!hooks.applyFilters('player:speed-selection-enabled', true)) return;
     state.speedLevel = i;
     ctx.showToast(t('metaroom.speed.changed', { label: SPEED_LEVELS[i].label }));
   }
