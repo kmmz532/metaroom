@@ -1,4 +1,4 @@
-export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUnshare }) {
+export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUnshare, onCapture, onPlay }) {
   function normalize(value) {
     try {
       const url = new URL(value.includes('://') ? value : 'https://' + value);
@@ -107,7 +107,8 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
     entry.home.className = 'screen-browser-home';
     const homeForm = document.createElement('form');
     const homeAddress = document.createElement('input');
-    homeAddress.type = 'url';
+    homeAddress.type = 'text';
+    homeAddress.inputMode = 'url';
     homeAddress.placeholder = 'https://';
     homeAddress.setAttribute('aria-label', t('video-player.url'));
     homeAddress.addEventListener('keydown', event => { if (event.key !== 'Escape') event.stopPropagation(); });
@@ -118,6 +119,11 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
     homeForm.append(homeAddress, homeGo);
     homeForm.onsubmit = event => { event.preventDefault(); navigate(entry, homeAddress.value); };
     entry.home.append(homeForm);
+    const actions = document.createElement('div');
+    actions.className = 'screen-browser-home-actions';
+    if (onPlay) actions.append(button(t('video-player.play'), () => onPlay(homeAddress.value || address.value)));
+    if (onCapture) actions.append(button(t('video-player.captureSource'), onCapture));
+    entry.home.append(actions);
     entries.push(entry);
     tabs.insertBefore(entry.tab, plus);
     views.append(frame, entry.home);
