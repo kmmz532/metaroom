@@ -31,6 +31,7 @@ export function registerPlayerMenu({
   emote,
   emotes,
   playEmote,
+  armControl,
   sitState,
   sitting,
   keyboardLock,
@@ -61,14 +62,22 @@ export function registerPlayerMenu({
       label: label('emotes'),
       icon: 'hand',
       order: 20,
-      visible: () => (emotes()?.entries().length ?? 0) > 0 || host.menu.list('emotes').length > 0,
-      children: () =>
-        (emotes()?.entries() ?? []).map(([id, def]) => ({
+      visible: () => Boolean(armControl) || (emotes()?.entries().length ?? 0) > 0 || host.menu.list('emotes').length > 0,
+      children: () => [
+        ...(armControl ? [{
+          label: label('armControl'),
+          icon: 'hand',
+          active: armControl.active(),
+          disabled: !armControl.available(),
+          run: armControl.toggle
+        }] : []),
+        ...(emotes()?.entries() ?? []).map(([id, def]) => ({
           label: def.label,
           icon: def.icon,
           active: emote.id === id,
           run: () => playEmote(id, def)
-        })),
+        }))
+      ],
       // プラグインは host.menu.add('emotes', ...) で項目を加える
       menu: 'emotes'
     },
