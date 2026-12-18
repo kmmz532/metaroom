@@ -41,3 +41,6 @@ export function createEquipment() {
 }
 
 export const beamAim = (yaw, pitch) => ({ hotelBeamYaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)), hotelBeamPitch: pitch });
+
+// Equipment contributes to the shared arm pose without overriding another plugin's grip.
+export const mergeEquipmentPose = (pose, draw) => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, draw) });
