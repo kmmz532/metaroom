@@ -21,7 +21,8 @@ export const BACKTRACK = 4;
 export const PASS_TIME = 3.6;
 export const CLOSET_PRESSURE = Object.freeze({ warning: 32, eject: 42, cooldown: 3 });
 export const threatStartRoom = (s) => Math.max(s.start, firstRoom(s.room), s.room - 2);
-export const checkpoint = room => [1,...CHECKPOINTS].filter(n=>n<=room).at(-1)??1;
+export const checkpointsFor = (difficulty = 'classic') => difficulty === 'hard' ? [25] : CHECKPOINTS;
+export const checkpoint = (room, difficulty = 'classic') => [1,...checkpointsFor(difficulty)].filter(n=>n<=room).at(-1)??1;
 export const firstRoom = (frontier) => Math.max(1, frontier - BACKTRACK);
 export const closetCode = (room, index) => 3 + (room - 1) * 4 + index;
 export const isClosetHidden = (value) => Number.isInteger(value) && value >= 3 && value <= closetCode(ROOM_COUNT, 3);
@@ -63,7 +64,7 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
     const plan = planRoom(state.seed, number);
     Object.assign(state, { room: number, phase: isChaseRoom(number)?'chase-intro':plan.threat ? 'waiting' : 'safe', time: isChaseRoom(number)?2.5:plan.threat ? plan.delay : 0,
       key: false, keyMethod:null, opened: 0, pass: 0 });
-    for (const member of state.party) if(member[1]!==ELIMINATED||CHECKPOINTS.includes(number)) member[1] = false;
+    for (const member of state.party) if(member[1]!==ELIMINATED||checkpointsFor(difficultyOf(state)).includes(number)) member[1] = false;
   }
   enter(start);
   const memberOf = (id) => state.party.find(([member]) => member === id);
@@ -350,7 +351,7 @@ export function validSnapshot(s) {
     Number.isFinite(s.time) && s.time >= 0 && s.time <= (isChasePhase(s.phase)||s.phase==='failed'&&isChaseRoom(s.room)?90:13) &&
     (s.failure===undefined||s.phase==='failed'&&validFailure(s.failure,firstRoom(s.room),s.room)) &&
     (s.backOpen===undefined||typeof s.backOpen==='boolean') && typeof s.key === 'boolean' && (s.keyMethod===undefined||s.keyMethod===null||s.key&&['key','pick'].includes(s.keyMethod)) && Number.isInteger(s.opened) && s.opened >= 0 && s.opened <= 7 &&
-    [1,...CHECKPOINTS].includes(s.start) && s.start <= s.room && Number.isSafeInteger(s.attempt) && s.attempt >= 0 &&
+    [1,...checkpointsFor(difficultyOf(s))].includes(s.start) && s.start <= s.room && Number.isSafeInteger(s.attempt) && s.attempt >= 0 &&
     (s.pass === 0 || s.pass === 1) && typeof s.history === 'string' && /^[0-7]*$/.test(s.history) &&
     s.history.length === s.room - 1 && Number.isInteger(s.broken) && s.broken >= 0 && s.broken < LOOT_BASE && Array.isArray(s.party) && s.party.length > 0 && s.party.length <= MAX_PLAYERS &&
     s.party.every((m) => Array.isArray(m) && m.length === 3 && validInventory(m[2]) && typeof m[0] === 'string' &&
