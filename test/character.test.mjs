@@ -103,3 +103,30 @@ test('状態が毎秒10回しか届かなくても、足の運びは一定の速
   for (let i = 300; i < 420; i++) moved = frame(i, null);
   assert.ok(Math.abs(moved) < 1e-3);
 });
+
+test('届く間隔が揺れて一部が欠けても、歩いている足は逆に回らない', () => {
+  let seed = 5;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const sender = createCharacter();
+  const remote = createCharacter();
+  const queue = [];
+  let due = 0;
+  let last = null;
+  let slowest = Infinity;
+  for (let i = 0; i < 1800; i++) {
+    const now = (i * 1000) / 60;
+    sender.animate(1 / 60, sender.step(1 / 60, worldMove(0, 1, { speed: 2.15 })));
+    if (i % 4 === 0 && random() > 0.1) {
+      const pose = sender.pose();
+      pose[7] %= 2 * Math.PI;
+      due = Math.max(due, now + 80 + random() * 60);
+      queue.push({ due, state: { p: [...sender.actor.position.toArray(), 0], pose, action: sender.action() } });
+    }
+    while (queue[0]?.due <= now) remote.receive(queue.shift().state, now);
+    remote.follow(1 / 60);
+    const phase = remote.pose()?.[7];
+    if (last !== null && i > 120) slowest = Math.min(slowest, phase - last);
+    last = phase ?? null;
+  }
+  assert.ok(slowest >= 0, String(slowest));
+});
