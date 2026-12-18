@@ -37,7 +37,7 @@ test('wrong doors have difficulty-specific consequences only at real decoy slots
  assert.equal(hard.act('host','wrong-door',0),true);
  assert.equal(hasRoomBit(hard.state.broken,index+1),true);
  assert.equal(hard.act('host','wrong-door',0),true);
- const waiting=createRun(seed,'host',1,0,'hard');
+ const waiting=createRun(seed,'host',1,0,'hard',()=>.9);
  Object.assign(waiting.state,{room:index+1,phase:'waiting',time:8,history:'0'.repeat(index)});
  assert.equal(waiting.act('host','wrong-door',0),true);
  assert.equal(waiting.state.time,1.5);
