@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { renderToCanvas } from 'metaroom/offscreen-image.js';
+import { renderToImageUrl } from 'metaroom/offscreen-image.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { flashlightModel } from './flashlight.js';
 import { batchRoom } from './render.js';
@@ -134,7 +134,7 @@ export async function createItemThumbnails(renderer){
   pivot.rotation.set(-.20,-.60,-.27);scene.add(pivot);
   const radius=Math.max(size.x,size.y,size.z)*.5;
   camera.position.set(1,.85,1.2).normalize().multiplyScalar(radius/Math.tan(Math.PI*32/360)*1.24);camera.lookAt(0,0,0);
-  try{urls[id]=(await renderToCanvas(renderer,scene,camera,{width:112})).toDataURL('image/png');}
+  try{urls[id]=await renderToImageUrl(renderer,scene,camera,{width:112});}
   catch(error){console.warn('Item thumbnail failed',id,error);/* The item name stays readable. */}
   disposeItem(model);pivot.removeFromParent();
  }

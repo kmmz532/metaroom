@@ -572,7 +572,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 |---|---|
 | `createCharacter({ actor, hipY, resolveEmote, onStep, movement, sitting })` | 1人分の移動・姿勢・着席・歩行・エモート（`metaroom/player/character.js`）。自分のプレイヤー・ほかの参加者・AIに共通とする。入力は `step(dt, move)`・`act(id, params)`、または受信した状態を渡す `receive(state)` と `follow(dt)`、出力は `pose()`・`action()`・`render(ref, dt, action)` とする。視点を持たない人物の移動は `worldMove(dx, dz, { speed, turnRate })` で作る |
 | `createMovement(context)` | プレイヤーの移動・姿勢・当たり判定。部屋の範囲や当たり判定、入力は引数で渡す（`src/player/movement.js` の先頭に一覧がある） |
-| `renderToCanvas(renderer, scene, camera, { width, height })` | 場面を画面外で描き、背景が透明な canvas を Promise で返す（`metaroom/offscreen-image.js`）。持ち物の画像などに使用する。レンダラーを追加で作成せず、シェーダーの完成を待つ間も画面の描画を止めない |
+| `renderToCanvas(renderer, scene, camera, { width, height })` | 場面を画面外で描き、背景が透明な canvas を Promise で返す（`metaroom/offscreen-image.js`）。持ち物の画像などに使用する。レンダラーを追加で作成せず、シェーダーの完成を待つ間も画面の描画を止めない。`renderToImageUrl` は同じ引数で、PNG画像のURLを返す |
 | `createRedrawBudget({ share, longest })` | 映り込みなど、1フレームの中で場面を再度描く処理の頻度を調整する（`metaroom/redraw-budget.js`）。`run(draw, minimum)` は、描画にかかった時間（CPU）の割合が `share`（既定0.12）に収まるよう間隔を空けて `draw` を呼び、呼んだ場合に `true` を返す。間隔の上限は `longest`（既定 250 ms） |
 | `createActions({ registries, distanceTo, reach, accept, hooks, canAct, onChange })` | 登録先 `interactable` から近くの操作を選ぶ。`update()` を毎フレーム呼び、選んだ操作が変わると `onChange` を呼ぶ。`run()` で実行する。`accept(action)` で候補を絞る |
 | `createSurfaceView({ camera, modal, hooks, id, label, closeLabel, className })` | 3Dの面（モニター・看板など）の正面へカメラを寄せ、面に重ねたHTMLを操作する画面（`metaroom/ui/surface-view.js`）。`open({ object, center, size }, element)` で開く。面は `object` のローカル座標で+Zを向くものとする。`close({ instant })` で元の視点へ戻る。動きを減らす設定では移動を省く。開いている間は `body` に `surface-view-open` を付ける |

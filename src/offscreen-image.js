@@ -61,9 +61,18 @@ export async function renderToCanvas(renderer, scene, camera, { width = 128, hei
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    canvas.getContext('2d').putImageData(new ImageData(toImagePixels(data, width, height), width, height), 0, 0);
+    // 読み出す前提の canvas とし、GPU からの読み戻しで描画が止まらないようにする
+    canvas.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(toImagePixels(data, width, height), width, height), 0, 0);
     return canvas;
   } finally {
     target.dispose();
   }
+}
+
+// renderToCanvas の結果を、画像の URL にする。PNG への変換は画面の描画と並行して進む。不要になったら URL.revokeObjectURL で解放する
+export async function renderToImageUrl(...args) {
+  const canvas = await renderToCanvas(...args);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('Image could not be encoded');
+  return URL.createObjectURL(blob);
 }
