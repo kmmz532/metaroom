@@ -1,10 +1,11 @@
 // 水面。池や噴水の水面を作る。画質が「高」なら周りを映して揺らぎ（three.js の Water2）、
 // 「低」なら法線マップを流すだけの軽い面にする。設定画面の画質から選び、すぐに反映する。
-// 映す水面は、distance（既定 18 m）より離れると12フレームに1回だけ映し直す。
+// 映す水面は、近くでは interval フレーム（既定2）に1回、distance（既定 18 m）より離れると12フレームに1回だけ映し直す。
+// 映り込みと屈折はそれぞれ場面をもう一度描くため、毎フレーム映すと描画呼び出しが約3倍になる。
 //
 // options
 //   quality: 選んでいないときの画質（auto・low・high。既定 auto は、マウスの端末では high、ほかは low）
-//   distance: 毎フレーム映す距離（m）/ prefPrefix: 設定を保存する名前の先頭に付ける文字列
+//   distance: 近くとみなす距離（m）/ interval: 近くで映し直す間隔（フレーム）/ prefPrefix: 設定を保存する名前の先頭に付ける文字列
 // 戻り値の API
 //   create({ radius, color }): 中心が原点で上（+Y）を向いた円い水面の Group を返す
 //   quality(): 今の画質 / setQuality(画質)
@@ -45,7 +46,7 @@ function rippleNormals(phase) {
   return texture;
 }
 
-export default function water({ quality: initial = 'auto', distance = 18, prefPrefix = '' } = {}) {
+export default function water({ quality: initial = 'auto', distance = 18, interval = 2, prefPrefix = '' } = {}) {
   return {
     id: 'water',
     lang,
@@ -91,12 +92,15 @@ export default function water({ quality: initial = 'auto', distance = 18, prefPr
         const render = mesh.onBeforeRender;
         const self = new THREE.Vector3();
         const eye = new THREE.Vector3();
+        // renderer.info.render.frame は映り込みの描画でも進むため、この水面を描いた回数で数える
+        let frame = 0;
         let last;
         mesh.onBeforeRender = function (renderer, scene, camera, ...args) {
+          frame++;
           this.getWorldPosition(self);
           camera.getWorldPosition(eye);
-          const frame = renderer.info.render.frame;
-          if (self.distanceToSquared(eye) > distance * distance && last !== undefined && frame - last < 12) return;
+          const every = self.distanceToSquared(eye) > distance * distance ? 12 : interval;
+          if (last !== undefined && frame - last < every) return;
           last = frame;
           render.call(this, renderer, scene, camera, ...args);
         };
