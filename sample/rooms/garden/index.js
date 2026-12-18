@@ -297,6 +297,18 @@ export function createGarden(gardenGroup) {
   screen.rotation.y = Math.PI;
   screen.name = 'garden-stage-screen';
 
+  // Equipment station beside the whiteboard and open play lawn.
+  ground(-16, 7.2, 5.5, 3.4, gravel, 0.014);
+  box(-16, 0.78, 6.5, 1.4, 0.12, 0.65, wood);
+  for (const dx of [-0.55, 0.55]) box(-16 + dx, 0.36, 6.5, 0.12, 0.72, 0.5, metal);
+  solid(-16, 6.5, 1.4, 0.65);
+  // Open-front ball rack, with a low shelf and side rails.
+  box(-14, 0.13, 10, 2.2, 0.18, 0.8, wood);
+  box(-14, 0.55, 9.65, 2.2, 0.65, 0.1, metal);
+  for (const dx of [-1.05, 1.05]) box(-14 + dx, 0.43, 10, 0.1, 0.7, 0.8, metal);
+  solid(-14, 10, 2.2, 0.8);
+  ground(-16, 12, 8, 4, gravel, 0.011);
+
   function sign(x, z, title, lines) {
     const canvas = document.createElement('canvas');
     canvas.width = 768;
@@ -327,7 +339,7 @@ export function createGarden(gardenGroup) {
     'North: Night Hotel / Clubroom',
     'South: Lobby',
     'East: Mirror lounge / Pavilion',
-    'West: Whiteboard / Photo spot',
+    'West: Drawing / Ball play / Photo spot',
     'Center: Plaza / Stage'
   ]);
   const updateMembers = sign(5, 19, 'ROOM MEMBERS', ['Offline']);
