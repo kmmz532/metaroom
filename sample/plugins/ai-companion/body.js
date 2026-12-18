@@ -135,12 +135,12 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       }
     };
   }
-  // 読み込めたときだけ差し替える。model が null なら箱型のアバターにする
   function discard(avatar) {
     (avatar.actor || avatar.root).removeFromParent();
     avatar.release();
   }
 
+  // 読み込めたときだけ差し替える。model が null なら箱型のアバターにする
   async function setAvatar(model,custom=null, beforeCommit = null) {
     const ticket = ++request;
     let next;
@@ -154,7 +154,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
         const actor = next.actor || next.root;
         actor.visible = false;
         scene.add(actor);
-        await player.avatar.prepare?.(actor);
+        await player.avatar?.prepare?.(actor);
       } catch (error) {
         discard(next);
         throw error;
