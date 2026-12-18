@@ -76,6 +76,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
       }));
       let stored = true;
       const active = () => portal.area() === area;
+      const loose = () => active() && !stored && !held && !kick;
       const peers = worlds.get(group) ?? new Set();
       worlds.set(group, peers);
       const body = { mesh, radius, velocity, movable: () => allowed() && !held && !stored && !busy, claim: () => !held && !stored && !busy && !allowed() ? acquire() : Promise.resolve(false) };
@@ -148,7 +149,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
       }
       // Where to stand so that the right foot meets the ball.
       const footSide = 0.07;
-      // Both actions target the ball: picked up when close, kicked (walking up to it) from farther away.
+      // Picked up when close, kicked (walking up to it) from farther away.
       const pickReach = 0.9;
       const kickRange = 3;
       const ballDistance = () => Math.hypot(mesh.position.x - actor.position.x, mesh.position.z - actor.position.z);
@@ -204,7 +205,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
         }
       });
       // The ball leaves only if the foot really reaches it; a ball that rolled away is missed.
-      function strike() {
+      function hitBall() {
         kick.hit = true;
         const left = standOffset();
         if (!footCanReach() || Math.hypot(left.x, left.z) > 0.25) return;
@@ -217,44 +218,40 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
         startThrow();
         return true;
       });
+      async function pickUp() {
+        if (!hands.claim(id)) return;
+        if (!(await acquire())) { hands.release(id); return; }
+        if (!active()) { hands.release(id); await release(); return; }
+        stored = false;
+        held = true;
+        kick = null;
+        kickPhase = 0;
+        velocity.set(0, 0, 0);
+      }
+      async function kickBall() {
+        if (!canKick() || !(await acquire())) return;
+        if (!canKick()) { if (!kick && !held) await release(); return; }
+        startKick();
+      }
+      async function putBack() {
+        if (await acquire()) { reset(); await release(); }
+      }
+      const atStorage = () => Math.hypot(storage.x - actor.position.x, storage.z - actor.position.z) < 1.3;
+      // One action at a time, chosen by the situation.
+      function currentAction() {
+        if (held) return atStorage() ? ['返す', putBack] : ['投げる', () => startThrow()];
+        const free = hands.available(id);
+        if (canKick() && (!free || ballDistance() >= pickReach)) return ['蹴る', kickBall, kickRange];
+        return free ? ['拾う', pickUp] : null;
+      }
       context.register('interactable', id, {
         action() {
-          if (!active() || kick || !hands.available(id)) return null;
-          return {
-            target: mesh.position,
-            name: label,
-            verb: held ? '投げる' : '拾う',
-            reach: canKick() ? pickReach : 1.6,
-            async run() {
-              if (!hands.claim(id)) return;
-              if (!(await acquire())) { hands.release(id); return; }
-              if (!active()) { hands.release(id); await release(); return; }
-              if (held) {
-                startThrow();
-              } else {
-                stored = false;
-                held = true;
-                kick = null;
-                kickPhase = 0;
-                velocity.set(0, 0, 0);
-              }
-            }
-          };
+          const current = active() && !kick ? currentAction() : null;
+          if (!current) return null;
+          const [verb, run, reach = 1.6] = current;
+          return { target: mesh.position, name: label, verb, reach, run };
         }
       });
-      context.register('interactable', id + '.controls', { action: () => [
-        { label: '蹴る：' + label, reach: kickRange, visible: canKick, run: async () => {
-          if (!canKick() || !(await acquire())) return;
-          if (!canKick()) { if (!kick && !held) await release(); return; }
-          startKick();
-        }},
-        { label: 'パス：' + label, visible: () => active() && held, run: () => {
-          startThrow(4, 1.5);
-        }},
-        { label: '返す：' + label, visible: active, run: async () => { if (await acquire()) { reset(); await release(); } } }
-      ].filter(item => item.visible()).map(item => ({
-        target: mesh.position, reach: item.reach ?? 1.8, name: label, verb: item.label, run: item.run
-      })) });
       let landed = false;
       // Reflect the velocity off a surface. Gentle landings settle instead of bouncing on.
       function hit(nx, ny, nz, h) {
@@ -318,7 +315,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
           renewTime += dt;
           if (renewTime >= 0.8) { renewTime = 0; mp.locks.renew(key); }
         }
-        if (kick && !kick.hit && kickPhase >= KICK_CONTACT) strike();
+        if (kick && !kick.hit && kickPhase >= KICK_CONTACT) hitBall();
         if (stored) return;
         if (held) {
           mesh.position.copy(actor.position).addScaledVector(forward(), 0.65);
@@ -373,7 +370,13 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
         mesh.material.dispose();
         texture.dispose();
       });
-      return { reset };
+      // For characters other than the player (the AI companion): is the ball free, and send it off toward yaw.
+      async function strike(yaw, speed, lift = 1.2) {
+        if (!loose() || !(await acquire()) || !loose()) return false;
+        velocity.set(Math.sin(yaw) * speed, lift, Math.cos(yaw) * speed);
+        return true;
+      }
+      return { reset, radius, position: mesh.position, velocity, loose, strike };
     }
   };
 }

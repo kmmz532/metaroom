@@ -24,6 +24,7 @@ import { decisionMessages, interpretDecision } from './decision.js';
 import { summarizeDecisionHistory } from './decision-trace.js';
 import { DECISION_POLICIES, decisionBudget } from './decision-policy.js';
 import { buildMessages, examples, TOOL_SPECS } from './tool-specs.js';
+import { createBallPlay } from './ball-play.js';
 import { createStyle, DEFAULT_STYLE, ROAM_RADIUS, STYLES } from './style.js';
 import { openCustomizeDialog } from 'metaroom/plugins/avatar-customize/dialog.js';
 import { readCustomValue } from 'metaroom/avatar/avatar-customize.js';
@@ -51,7 +52,7 @@ const moodOfReply = (text) =>
 const BOX = 'legacy';
 const CUSTOM = 'custom';
 
-export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = 'sample:ai-companion:' } = {}) {
+export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], prefPrefix = 'sample:ai-companion:' } = {}) {
   return {
     id: ID,
     requires: ['chat', 'multiplayer'],
@@ -89,6 +90,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       // ゲームの外での動き方（style.js）
       let lobby = DEFAULT_STYLE, roamWait = 0, freeClock = 10, restClock = 0;
       const style = createStyle();
+      const ballPlay = createBallPlay();
       let area = null;
       let history = [];
       let requestVersion=0,queued=null,thinking=false;
@@ -590,6 +592,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           queued={text:t('aiCompanion.prompt.free'),sender:null,version:requestVersion,self:true};
           void drainAgent();return;
         }
+        if(Math.random()<.5&&ballPlay.invite(balls(),body.record.position,people()[0].position)){tricks.cancel();return;}
         const roll=Math.random();
         if(roll<.3){
           const at=body.record.position,chair=chooseSeat(chairCandidates(),at,at,seatWorld());
@@ -886,8 +889,18 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             restClock = 0;
             body.stand();
           }
-          if (want === 'roam' && lobby === 'auto') freeAction(dt);
-          if (want === 'roam' && !tricks.active() && !roamWait && !body.seat) {
+          // おまかせの間は、プレイヤーが蹴るか投げたボールを追って蹴り返す
+          const pass = ballPlay.update(dt, {
+            balls: balls(), friend,
+            self: { position: body.record.position, heading: body.record.heading, height: body.record.avatarHeight },
+            enabled: lobby === 'auto' && !moved && !plan.active() && (!body.seat || restClock > 0) && (!tricks.active() || tricks.roaming())
+          });
+          if (pass) {
+            if (tricks.roaming()) tricks.cancel();
+            if (body.seat) { restClock = 0; body.stand(); }
+          }
+          if (want === 'roam' && lobby === 'auto' && !pass) freeAction(dt);
+          if (want === 'roam' && !pass && !tricks.active() && !roamWait && !body.seat) {
             const free = lobby === 'auto';
             tricks.start({ id: 'wander', seconds: 30, quiet: true, origin: style.anchor, radius: free ? ROAM_RADIUS : 2.8 });
             roamWait = 2;
@@ -900,6 +913,11 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             face: friend,
             action: { area: here }
           };
+          if (pass) {
+            const { ballKick, ...motion } = pass;
+            Object.assign(intent, motion);
+            if (ballKick) intent.action = { ...intent.action, ballKick };
+          }
         }
         attentionTime = Math.max(0, attentionTime - dt);
         if (moved || (game && (tricks.active() || !(game.calm?.() ?? true)))) tricks.cancel();

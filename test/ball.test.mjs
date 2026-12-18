@@ -48,8 +48,8 @@ function setup(t, colliders = [], storage = { x: 0, y: 0.6, z: 1 }, resolveColli
     register: (_kind, id, item) => { items[id] = item; },
     onDispose() {}
   };
-  ball({ group, area: 'yard', storage, bounds: { minX: -5, maxX: 5, minZ: -5, maxZ: 5 }, colliders: () => colliders }).setup(context);
-  return { mesh: group.children[0], actor, items, filters, act: () => items.ball.action(), controls: () => items['ball.controls'].action(), run: seconds => { for (let i = 0; i < seconds * 60; i++) { if (items['ball.kick'].active()) items['ball.kick'].update(1 / 60); for (const fn of frames) fn(1 / 60); } } };
+  const api = ball({ group, area: 'yard', storage, bounds: { minX: -5, maxX: 5, minZ: -5, maxZ: 5 }, colliders: () => colliders }).setup(context);
+  return { mesh: group.children[0], actor, items, filters, api, kick: () => { const item = items.ball.action(); assert.equal(item.verb, '蹴る'); return item.run(); }, act: () => items.ball.action(), run: seconds => { for (let i = 0; i < seconds * 60; i++) { if (items['ball.kick'].active()) items['ball.kick'].update(1 / 60); for (const fn of frames) fn(1 / 60); } } };
 }
 
 test('a ball waits in its storage place and goes back there', async t => {
@@ -59,8 +59,8 @@ test('a ball waits in its storage place and goes back there', async t => {
   await b.act().run();
   b.run(0.5);
   assert.notEqual(b.mesh.position.y, 0.83);
-  b.actor.position.copy(b.mesh.position).setY(0);
-  await b.controls().find(item => item.verb.startsWith('返す')).run();
+  assert.equal(b.act().verb, '返す');
+  await b.act().run();
   assert.deepEqual(b.mesh.position.toArray(), [0, 0.83, 1]);
 });
 
@@ -88,12 +88,12 @@ test('a thrown ball bounces off a wall, stays in bounds and comes to rest on the
   assert.ok(Math.abs(b.mesh.position.y - 0.23) < 1e-6);
 });
 
-for (const [name, x, z, yaw] of [['ahead', 0, 1.4, 0], ['far away', 0.5, 2.8, 0], ['behind', 0, -1.4, 0], ['beside', 1.2, 0, 0], ['too close', 0, 0.2, 0]])
+for (const [name, x, z, yaw] of [['ahead', 0, 1.4, 0], ['far away', 0.5, 2.8, 0], ['behind', 0, -1.4, 0], ['beside', 1.2, 0, 0], ['near', 0, 0.95, 0]])
   test(`a kick steps up to a ball ${name} and the foot meets it`, async t => {
     const b = setup(t, [], { x, z });
     b.actor.rotation.y = yaw;
     const phase = () => b.filters['player:pose-context']({}).ballKick;
-    await b.controls().find(item => item.verb.startsWith('蹴る')).run();
+    await b.kick();
     const start = b.mesh.position.clone();
     let contact = null;
     for (let i = 0; i < 120 && !contact; i++) {
@@ -117,7 +117,7 @@ for (const [name, x, z, yaw] of [['ahead', 0, 1.4, 0], ['far away', 0.5, 2.8, 0]
 
 test('the prompt offers the kick from 0.9 m to 3 m and the pick-up closer in', t => {
   const b = setup(t, [], { x: 0, z: 0 });
-  const entries = [b.items.ball, b.items['ball.controls']];
+  const entries = [b.items.ball];
   const finder = createActionFinder({
     registries: { of: () => new Map(entries.entries()) },
     distanceTo: p => Math.hypot(p.x - b.actor.position.x, p.z - b.actor.position.z),
@@ -125,14 +125,14 @@ test('the prompt offers the kick from 0.9 m to 3 m and the pick-up closer in', t
   });
   const verbAt = z => { b.actor.position.z = -z; return finder.find()?.verb ?? null; };
   assert.equal(verbAt(0.6), '拾う');
-  for (const z of [1, 1.5, 2, 2.9]) assert.match(verbAt(z), /^蹴る/);
+  for (const z of [1, 1.5, 2, 2.9]) assert.match(verbAt(z), /^蹴る$/);
   assert.equal(verbAt(3.1), null);
 });
 
 test('a ball on a rack cannot be kicked, and an unreachable one stays put', async t => {
-  assert.equal(setup(t).controls().some(item => item.verb.startsWith('蹴る')), false);
+  assert.equal(setup(t).act().verb, '拾う');
   const b = setup(t, [], { x: 0, z: 1.5 }, () => b.actor.position.set(0, 0, 0));
-  await b.controls().find(item => item.verb.startsWith('蹴る')).run();
+  await b.kick();
   b.run(2.5);
   assert.deepEqual(b.mesh.position.toArray(), [0, 0.23, 1.5]);
   assert.equal(b.items['ball.kick'].active(), false);
@@ -144,4 +144,19 @@ test('the kicking leg draws back, swings through and returns', () => {
   assert.equal(kickPose(0).weight, 0);
   assert.equal(kickPose(1).weight, 0);
   assert.equal(kickPose(undefined).weight, 0);
+});
+
+test('another character can send a loose ball off, but not a stored or held one', async t => {
+  const b = setup(t, [], { x: 0, z: 2 });
+  assert.equal(await b.api.strike(0, 4), false);
+  b.actor.position.z = 1.5;
+  await b.act().run();
+  assert.equal(await b.api.strike(0, 4), false);
+  b.actor.position.z = 0;
+  b.run(0.5);
+  await b.act().run();
+  b.run(1);
+  assert.equal(b.api.loose(), true);
+  assert.equal(await b.api.strike(Math.PI / 2, 4), true);
+  assert.ok(Math.abs(b.api.velocity.x - 4) < 1e-9);
 });

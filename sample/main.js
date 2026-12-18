@@ -273,7 +273,8 @@ host.use(
 );
 const mp = host.plugins.get('multiplayer');
 // AIの仲間。設定画面で有効にするまで、姿・メニュー・会話モデルは用意しない
-host.use(aiCompanion({ avatars, seats: areaSeats }));
+const balls = () => ['ball', 'garden-ball-2'].map((id) => host.plugins.get(id)).filter(Boolean);
+host.use(aiCompanion({ avatars, seats: areaSeats, balls }));
 garden.installPlay();
 host.use(nightHotel({
   roomGroup,
