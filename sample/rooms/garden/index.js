@@ -414,6 +414,22 @@ export function createGarden(gardenGroup) {
   }
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
+  // Development-only map overlay; enable with ?garden-layout=1.
+  if (import.meta.env.DEV && new URLSearchParams(location.search).get('garden-layout') === '1') {
+    const debug = new THREE.Group();
+    debug.name = 'garden-layout-debug';
+    group.add(debug);
+    const outline = (x, z, w, d, color) => {
+      const points = [
+        [-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]
+      ].map(([dx, dz]) => new THREE.Vector3(x + dx, 0.09, z + dz));
+      debug.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color, depthTest: false })));
+    };
+    for (const path of WALKWAYS) outline(path.x, path.z, path.width + 0.6, path.depth + 0.6, 0x22dd88);
+    const conflicts = new Set(walkwayConflicts(colliders, GARDEN).map(hit => hit.box));
+    for (const box of colliders) outline((box.minX + box.maxX) / 2 - GARDEN.x, (box.minZ + box.maxZ) / 2 - GARDEN.z,
+      box.maxX - box.minX, box.maxZ - box.minZ, conflicts.has(box) ? 0xff3333 : 0xffcc55);
+  }
   const updateHotel = createHotelAnimation();
   // Local light pools avoid adding a shadow-casting light for every lamp.
   const lampLights = [];
