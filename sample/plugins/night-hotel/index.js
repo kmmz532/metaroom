@@ -890,7 +890,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       const sprungDrawers = new Set();
       function spiderTrap(data) {
-        const room = rooms[data.room - 1], target = room?.drawers[data.index]?.target;
+        const room = rooms[data.room - 1];
+        const source = data.door ? (room?.decoys ?? [room?.decoy])[data.index] : room?.drawers[data.index];
+        const target = source?.target;
         if (!target) return;
         const spider = new THREE.Group();
         const shell = new THREE.MeshStandardMaterial({color:0x30221c,roughness:.86});
@@ -919,8 +921,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         for(const side of [-1,1]) for(let i=0;i<4;i++){
           legs.push({side,i,upper:link(spider,.015),lower:link(spider,.011)});
         }
-        const drawer = room.drawers[data.index];
-        const origin = drawer.mesh.getWorldPosition(new THREE.Vector3());
+        const origin = data.door ? new THREE.Vector3(target.x, .85, target.z) : source.mesh.getWorldPosition(new THREE.Vector3());
         const direction = new THREE.Vector3(target.x-origin.x,0,target.z-origin.z);
         if(direction.lengthSq()<.001)direction.set(1,0,0);
         direction.normalize();
@@ -972,8 +973,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const inThreshold = pos => contains(door.collider,pos,.34);
           if ((!isEliminated(run.state,self())&&inThreshold(actor.position)) || simulationPeers().some(p => p.action?.area === HOTEL_AREA && !isEliminated(run.state,p.id) && inThreshold(p.position))) return;
         }
-        if (!run.act(id, data.kind, data.index, data.room)) return false;
+        const outcome = run.act(id, data.kind, data.index, data.room);
+        if (!outcome) return false;
         publish();
+        if (data.kind === 'wrong-door' && outcome === 'fright') {
+          const event = {to:id,room:data.room,index:data.index,seed:run.state.seed,attempt:run.state.attempt,door:true};
+          spiderTrap(event); send('spider-trap',event);
+          return 'fright';
+        }
         if (data.kind === 'drawer' && difficultyOf(run.state) === 'hard') {
           const key = [run.state.seed,run.state.attempt,data.room,data.index].join(':');
           if (!sprungDrawers.has(key)) {
@@ -1004,7 +1011,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       function wrongDoor(room,index=0){
         const decoy=(room.decoys??[room.decoy])[index];if(!decoy||pending||!inHotel())return;
-        const fail=()=>{if(distance(actor.position,decoy.target)>1.45||!pickupReachable(room,actor.position,decoy.target,snapshot))return;decoy.rattle=.55;playAt('door-locked',decoy.target,.9);const hard=difficultyOf(snapshot)==='hard'&&!isChasePhase(snapshot.phase)&&!hasRoomBit(snapshot.broken,room.number);context.showToast(t(hard?'hotel.wrongDoorHard':'hotel.wrongDoor'));if(hard){
+        const fail=()=>{if(distance(actor.position,decoy.target)>1.45||!pickupReachable(room,actor.position,decoy.target,snapshot))return;decoy.rattle=.55;playAt('door-locked',decoy.target,.9);const hard=difficultyOf(snapshot)==='hard'&&!isChasePhase(snapshot.phase);context.showToast(t(hard?'hotel.wrongDoorHard':'hotel.wrongDoor'));if(hard){
           const data={kind:'wrong-door',index,seed:snapshot.seed,attempt:snapshot.attempt,room:room.number};if(authority())hostAct(self(),data);else send('act',data);
         }};
         if(!gesture(doorHandleAt(decoy,actor.position),'reach',fail))fail();
