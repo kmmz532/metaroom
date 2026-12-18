@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { beamAim, createEquipment } from '../plugins/night-hotel/item-draw.js';
+import { beamAim, createEquipment, mergeEquipmentPose } from '../plugins/night-hotel/item-draw.js';
 
 const run = (item, selected, allowed, seconds) => {
   let ready = 0;
@@ -30,4 +30,12 @@ test('a busy hand shows only the tool in use', () => {
 
 test('the beam direction stays within one turn', () => {
   assert.ok(Math.abs(beamAim(Math.PI * 3, 0.2).hotelBeamYaw) <= Math.PI);
+});
+
+test('hotel equipment preserves other held items for local and remote poses', () => {
+  const penPose = { heldRight: 0.8, penGrip: 0.8, heldAim: [0.3, -0.2, 0.1] };
+  assert.deepEqual(mergeEquipmentPose(penPose, 0), penPose);
+  assert.deepEqual(mergeEquipmentPose(penPose, 0.4), penPose);
+  assert.equal(mergeEquipmentPose(penPose, 1).heldRight, 1);
+  assert.equal(mergeEquipmentPose({}, 0.6).heldRight, 0.6);
 });
