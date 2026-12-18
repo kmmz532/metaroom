@@ -106,6 +106,7 @@ export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = (
   }
   return {
     status: () => status,
+    inferring: () => waiting.size > 0,
     model: () => selected,
     configuration: () => configuration,
     selectModel(id) {
