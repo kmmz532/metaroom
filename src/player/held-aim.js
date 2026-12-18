@@ -9,13 +9,24 @@ const KEYS = [
 ];
 
 export function createHeldAim({ current, pressed, onPick = () => {} }) {
+  const manualSource = Symbol('manual-arm');
+  let manual = false;
   let item = null;
   let aim = clampHeldAim();
   return {
     value: () => aim,
+    manualAvailable: () => current() === null,
+    manualActive: () => manual && current() === null,
+    setManual(enabled) {
+      manual = Boolean(enabled) && current() === null;
+      return manual;
+    },
     update(dt) {
-      if (current() !== item) {
-        item = current();
+      const held = current();
+      if (held !== null) manual = false;
+      const source = held ?? (manual ? manualSource : null);
+      if (source !== item) {
+        item = source;
         aim = clampHeldAim();
         if (item !== null) onPick();
       }
