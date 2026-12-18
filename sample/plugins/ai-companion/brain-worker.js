@@ -14,6 +14,7 @@ async function load(profile) {
   if (!adapter) return null;
   // 16ビット浮動小数点に対応しない GPU では、少し大きい q4 を使う
   const dtype = adapter.features.has('shader-f16') ? 'q4f16' : 'q4';
+  postMessage({ type: 'configuration', dtype, fp16: dtype === 'q4f16' });
   const generate = await pipeline('text-generation', profile.id, { revision: profile.revision, device: 'webgpu', dtype, progress_callback });
   // 実際に生成できることを確かめ、シェーダーの準備も済ませる
   await generate([{ role: 'user', content: 'こんにちは' }], { max_new_tokens: 1, ...(profile.thinkingTemplate && {tokenizer_encode_kwargs:{enable_thinking:false}}) });
