@@ -35,6 +35,7 @@ export function cleanReply(text, max = 90) {
   const plain = String(text)
     .replace(/<think>[\s\S]*?(<\/think>|$)/g, '')
     .replace(/[\u0000-\u001f\u007f*#`]+/g, ' ')
+    .replace(/[（(](?:笑顔|微笑|笑い|笑う|うなずく|頷く|困り顔|驚き)[）)]/g, '')
     .trim();
   const sentences = plain.match(/[^。！？!?.]+[。！？!?.]*/g) ?? [];
   let result = '';
