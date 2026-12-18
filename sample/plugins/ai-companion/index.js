@@ -338,7 +338,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           { type: 'toggle', label: t('aiCompanion.settings.talk'), note: t('aiCompanion.settings.talkNote'), value: () => talk, set: setTalk },
           {type:'select',label:t('aiCompanion.settings.model'),options:Object.fromEntries(Object.values(MODEL_PROFILES).map(profile=>[profile.id,`${profile.label??profile.id} (${profile.sizes.q4f16} / ${profile.sizes.q4} MB)`])),value:()=>selectedModel,set:id=>{if(!Object.hasOwn(MODEL_PROFILES,id)||id===selectedModel)return;cancelAgent();history=[];selectedModel=id;savePref(pref('model'),id);brain.selectModel(id);}},
           { type: 'toggle', label: t('aiCompanion.settings.reasoning'), value: () => useReasoning, set: value => savePref(pref('useReasoning'), (useReasoning = value)), disabled: () => !brain.model().thinkingTemplate },
-          { type: 'toggle', label: t('aiCompanion.settings.thoughts'), note: t('aiCompanion.settings.thoughtsNote'), value: () => showThoughts, set: value => savePref(pref('showThoughts'), (showThoughts = value)), disabled: () => !brain.model().reasoning },
+          { type: 'toggle', label: t('aiCompanion.settings.thoughts'), note: t('aiCompanion.settings.thoughtsNote'), value: () => showThoughts, set: value => savePref(pref('showThoughts'), (showThoughts = value)), disabled: () => leads() && !brain.model().thinkingTemplate },
           {
             type: 'button',
             label: t('aiCompanion.settings.delete'),
@@ -577,7 +577,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
               ?buildMessages({shots:examples(t),system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts:situation,tools:offered,history:self?[]:history.slice(-4),text:userText})
               :{messages:buildConversationMessages({system:t('aiCompanion.prompt.conversation'),name:displayName(),facts:worldQuestion(userText)||after?situation:[],history:after?[]:history,text:userText}),tools:[]};
             const valid=()=>version===requestVersion&&present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!sender||people().some(p=>p.id===sender));
-            let raw=await brain.reply(prompt.messages,{structured:actionRequest,tools:prompt.tools,reasoning:useReasoning&&!actionRequest&&!self&&!after});
+            let raw=await brain.reply(prompt.messages,{structured:actionRequest,tools:prompt.tools,reasoning:useReasoning&&!actionRequest&&!self&&!after,onThought: text => { if (valid() && showThoughts) chat.overlay.show({ name: `${displayName()} (Thinking)`, text, kind: 'chat' }); }});
             if(!valid())continue;
             let call=parseAgentOutput(raw);
             const choices=!actionRequest&&!after?choiceOptions(text):null;
