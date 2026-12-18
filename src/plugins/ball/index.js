@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 
-export default function ball({ group, area, spawn, bounds, colliders = () => [], radius = 0.23 }) {
+export default function ball({ group, area, spawn, bounds, colliders = () => [], radius = 0.23, id = 'ball' }) {
   return {
-    id: 'ball',
+    id,
     requires: ['portal'],
     optional: ['multiplayer'],
     setup(context) {
       const portal = context.plugin('portal');
       const actor = context.player.group;
       const mp = context.plugin('multiplayer', { optional: true });
-      const key = 'ball.' + area;
+      const key = id + '.' + area;
       let owns = false;
       let busy = false;
       let renewTime = 0;
@@ -38,6 +38,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       mesh.position.set(spawn.x, radius, spawn.z);
       const velocity = new THREE.Vector3();
       const remoteTarget = mesh.position.clone();
+      let soundClock = 0;
       let received = false;
       let held = false;
       const active = () => portal.area() === area;
@@ -70,7 +71,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         velocity.set(0, 0, 0);
         mesh.position.set(spawn.x, radius, spawn.z);
       }
-      context.register('interactable', 'ball', {
+      context.register('interactable', id, {
         action() {
           if (!active()) return null;
           return {
@@ -113,6 +114,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           colliders().some(c => x + radius > c.minX && x - radius < c.maxX && z + radius > c.minZ && z - radius < c.maxZ);
       }
       context.hooks.on('frame', dt => {
+        soundClock = Math.max(0, soundClock - dt);
         if (!active()) {
           if (held || owns) { reset(); if (!busy) { busy = true; void release().finally(() => { busy = false; }); } }
           return;
@@ -150,6 +152,10 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           else p.z += velocity.z * h;
           p.y += velocity.y * h;
           if (p.y <= radius) {
+            if (velocity.y < -1.2 && soundClock === 0) {
+              context.hooks.emit('ball:bounce', { id, position: p.clone(), speed: -velocity.y });
+              soundClock = 0.12;
+            }
             p.y = radius;
             velocity.y = Math.abs(velocity.y) > 0.6 ? -velocity.y * 0.65 : 0;
             velocity.x *= Math.exp(-2 * h);
