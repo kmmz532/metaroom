@@ -458,7 +458,11 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       const door = room.sideDoors.find(({index}) => !sideOpen(s, room.number, index) && !checked.has(`side-open:${index}`) && (index !== plan.sideLocked || sideUnlocked(s, room.number) || sideKeyTaken(s, room.number)));
       if (door) return { kind: 'side-open', index: door.index, target: door.target };
       const b = room.bounds;
-      const points = [...room.sideDoors.map(d=>d.target), room.spawn, ...[.2,.5,.8].flatMap(x=>[.2,.5,.8].map(z=>({x:b.minX+(b.maxX-b.minX)*x,z:b.minZ+(b.maxZ-b.minZ)*z})))];
+      const points = [...room.sideDoors.filter(d=>sideOpen(s,room.number,d.index)).flatMap(d=>{
+        const at=d.target;
+        const sign=Math.sign(at.x-room.spawn.x)||d.side;
+        return [1.05,1.85].flatMap(depth=>[0,-.55,.55].map(offset=>({x:at.x+sign*depth,z:at.z+offset})));
+      }), room.spawn, ...[.2,.5,.8].flatMap(x=>[.2,.5,.8].map(z=>({x:b.minX+(b.maxX-b.minX)*x,z:b.minZ+(b.maxZ-b.minZ)*z})))];
       return { kind: 'survey', target: points[survey % points.length] };
     }
     const task = searchTask(s, room, checked);
