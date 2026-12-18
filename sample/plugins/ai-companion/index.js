@@ -622,6 +622,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         id: ID,
         // ゲームが、ほかの参加者と同じ形で仲間を扱うための1件。いなければ null
         actor: () => (present() ? (body.isVisible() ? body.record : null) : guest?.body.isVisible() ? guest.body.record : null),
+        participant: () => present() && body?.isVisible() ? { id: ID, name: displayName() } : guest?.body.isVisible() ? { id: ID, name: guest.name || t('aiCompanion.name') } : null,
         isEnabled: () => enabled,
         setEnabled
       };
