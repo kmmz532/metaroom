@@ -213,11 +213,11 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   const portal = host.plugins.get('portal');
   const { t } = app;
   const note = t('sample.portal.to');
-  const entrance = gateApi.create({ color: 0x22d3ee, view: 'ai-test-room/portal-view', sign: { name: t('sample.portal.aiTest'), note, icon: 'lab' } });
+  const entrance = gateApi.create({ color: 0x22d3ee, view: 'ai-test-room/portal-view', sign: { name: t('sample.portal.aiTest'), note } });
   entrance.position.set(AI_TEST_GATE.x, 0, AI_TEST_GATE.z);
   entrance.rotation.y = Math.PI;
   gardenGroup.add(entrance);
-  const exit = gateApi.create({ color: 0x38bdf8, view: 'garden/portal-view', sign: { name: t('sample.portal.garden'), note, icon: 'garden' } });
+  const exit = gateApi.create({ color: 0x38bdf8, view: 'garden/portal-view', sign: { name: t('sample.portal.garden'), note } });
   exit.position.set(x, 0, z + 5);
   exit.rotation.y = Math.PI;
   group.add(exit);

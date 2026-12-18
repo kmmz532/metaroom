@@ -119,7 +119,7 @@ host.registries.register('area', 'room', {
 // ---- ポータル（portal プラグイン。入ると、もう一方のエリアのポータルの前へ移る） ----
 const gates = [
   { id: 'to-garden', areas: ['room', 'garden'], at: [-2.5, -HALF + 0.3], rotation: 0, color: 0x38bdf8,
-    name: t('sample.portal.garden'), icon: 'garden', view: 'garden/portal-view' },
+    name: t('sample.portal.garden'), view: 'garden/portal-view' },
   {
     id: 'to-room',
     areas: ['garden', 'room'],
@@ -127,14 +127,13 @@ const gates = [
     rotation: Math.PI,
     color: 0xf472b6,
     name: t('sample.portal.room'),
-    icon: 'room',
     view: 'lobby/portal-view'
   }
 ];
 host.use(portalGate({ showView: loadPref('sample:portal-view', true, (value) => typeof value === 'boolean') }));
 for (const def of gates) {
   def.gate = host.plugins.get('portal-gate').create({
-    color: def.color, view: def.view, sign: { name: def.name, note: t('sample.portal.to'), icon: def.icon }
+    color: def.color, view: def.view, sign: { name: def.name, note: t('sample.portal.to') }
   });
   def.gate.position.set(def.at[0], 0, def.at[1]);
   def.gate.rotation.y = def.rotation;
@@ -226,7 +225,7 @@ installAiTestRoom(app, gardenGroup, () => autoPortal);
 // 部室のワールドへつなぐ。spawn に world-gate を付けて開かれたときは、庭のこのポータルの前に着く
 const WORLD_GATE = { x: GARDEN.x + 3, z: GARDEN.z - GARDEN.half + 0.5 };
 const worldGate = host.plugins.get('portal-gate').create({
-  color: 0xa78bfa, external: true, sign: { name: t('sample.world.clubroom'), note: t('sample.portal.toWorld'), icon: 'world' }
+  color: 0xa78bfa, external: true, sign: { name: t('sample.world.clubroom'), note: t('sample.portal.toWorld') }
 });
 worldGate.position.set(WORLD_GATE.x, 0, WORLD_GATE.z);
 gardenGroup.add(worldGate);

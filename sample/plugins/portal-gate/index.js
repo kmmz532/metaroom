@@ -5,7 +5,7 @@
 // options
 //   showView: 行き先の景色を映すか（既定 true。setShowView で切り替える）。映さない間は渦だけを表示し、画像を読み込まない
 // create({ color, width, height, sign, view, external })
-//   width・height: 楕円の幅と高さ（m）/ sign: 省略可。看板の { name, note, icon }（icon は sign.js の ICONS）
+//   width・height: 楕円の幅と高さ（m）/ sign: 省略可。看板の { name, note }（行き先の名前と、その上の小さな文字）
 //   view: 省略可。行き先の景色の素材の名前 / external: 別のワールドへ移るポータル。輪を二重にして区別する
 import * as THREE from 'three';
 import { createSign } from './sign.js';
