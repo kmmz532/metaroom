@@ -378,7 +378,12 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     const ready = (s.phase === 'safe' || difficultyOf(s) === 'hard' && s.phase === 'rebound') && (!frontier.plan.keyPlace || s.key) && finaleReady(s) && objectiveReady(s) && !livingMembers(s).some(([, code]) => code);
     const playerRoom = rooms.find((room) => contains(room.bounds, player));
     if (playerRoom === frontier && s.phase !== 'opening') roomTime += dt;
-    const helping = order === 'follow' && roomTime > HELP_DELAY && playerRoom === frontier;
+    if(s.room===1){
+      if(order==='open'||order==='search')nextOrder='follow';
+      if(order==='wait')return finish({face:player});
+      return finish({goal:player,reach:FOLLOW,run:distance(at,player)>3.2,face:player});
+    }
+    const helping = auto && order === 'follow' && roomTime > HELP_DELAY && playerRoom === frontier;
     const opening = auto && helping && ready && !checked.has('door:undefined');
     if (order === 'open' && !lead || (lead || opening) && ready) {
       if (opening && body.blocked) {
