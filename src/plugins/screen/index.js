@@ -330,6 +330,8 @@ export default function screen(options = {}) {
       let captureSize = '';
       let projectionKey;
       let captureLatency = 0;
+      let maskLimit = 320;
+      let lastResolutionChange = -Infinity;
       context.hooks.filter('render:frame', (draw) => () => {
         const screen = api.operatingScreen();
         if (active !== screen) {
@@ -339,6 +341,8 @@ export default function screen(options = {}) {
           generation++;
           lastCapture = -Infinity;
           captureLatency = 0;
+          maskLimit = 320;
+          lastResolutionChange = -Infinity;
           if (screen) api.setOperationClip(screen.id, 'inset(100%)');
         }
         if (!screen || !context.renderer || context.renderer.getContext().isContextLost()) {
@@ -368,7 +372,7 @@ export default function screen(options = {}) {
         });
         const viewportWidth = Math.max(1, window.innerWidth);
         const viewportHeight = Math.max(1, window.innerHeight);
-        const scale = Math.min(0.5, 320 / Math.max(viewportWidth, viewportHeight));
+        const scale = Math.min(0.5, maskLimit / Math.max(viewportWidth, viewportHeight));
         const maskWidth = Math.max(1, Math.round(viewportWidth * scale));
         const maskHeight = Math.max(1, Math.round(viewportHeight * scale));
         const sizeKey = maskWidth + ':' + maskHeight;
@@ -411,6 +415,13 @@ export default function screen(options = {}) {
             if (version === generation && api.operatingScreen() === screen && mask) {
               const elapsed = performance.now() - now;
               captureLatency = captureLatency ? captureLatency * 0.8 + elapsed * 0.2 : elapsed;
+              if (now - lastResolutionChange >= 2000) {
+                const nextLimit = captureLatency > 80 ? Math.max(160, maskLimit - 80) : captureLatency < 25 ? Math.min(320, maskLimit + 80) : maskLimit;
+                if (nextLimit !== maskLimit) {
+                  maskLimit = nextLimit;
+                  lastResolutionChange = now;
+                }
+              }
             }
             if (!mask && version === generation && api.operatingScreen() === screen) api.setOperationClip(screen.id, 'inset(100%)');
             if (!mask || version !== generation || api.operatingScreen() !== screen || screen.element !== element) return;
