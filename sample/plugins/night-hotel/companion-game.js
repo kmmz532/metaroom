@@ -178,7 +178,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     base.hotelFear = s.phase === 'waiting' ? 0.35 : s.phase === 'warning' || s.phase === 'rebound' ? 0.75 : s.phase === 'passing' || isChasePhase(s.phase) ? 1 : 0;
     base.hotelGaze = base.hotelFear ? Math.min(1, 0.45 + base.hotelFear * 0.75) : 0;
     const here = rooms.find((room) => contains(room.bounds, at)) ?? frontier;
-    base.hotelBeam = roomUnpowered(s, here.plan, here.number);
+    base.hotelBeam = true; // Keep the flashlight on while exploring, even in powered rooms.
     if (entering) {
       if (s.phase === 'warning') says.push(kind === 'hush' ? 'hush' : 'warning');
       if (s.phase === 'rebound') says.push('rebound');
