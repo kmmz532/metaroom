@@ -31,6 +31,7 @@ export default function videoPlayer() {
       function exitOperation() {
         if (!operating) return;
         operating.wrapper.classList.remove('display-operating');
+        screens.setOperationClip(operating.id, null);
         operating.exit.remove();
         if (operating.position) {
           context.camera.position.copy(operating.position);
@@ -113,6 +114,7 @@ export default function videoPlayer() {
             camera.updateMatrixWorld();
           }
           screens.update();
+          screens.setOperationClip(id, 'inset(100%)');
           wrapper.classList.add('display-operating');
           return;
         }
