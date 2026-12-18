@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { clampHeldAim, heldDirection } from '../../avatar/held.js';
-import { KICK_CONTACT } from '../../avatar/pose.js';
+import { KICK_CONTACT, kickReach } from '../../avatar/pose.js';
 import { resolveSphere } from '../../player/collision.js';
+import { dampHeading, wrapAngle } from '../../util.js';
 
 const worlds = new WeakMap();
 
@@ -55,7 +56,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
       let throwPhase = 0;
       const throwDuration = .62;
       const releasePhase = .56;
-      let kickTime = 0;
+      let kick = null; // { yaw, time, hit } from the approach until the leg is back
       let kickPhase = 0;
       const kickDuration = .6;
       let throwSpeed = 0;
@@ -132,7 +133,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
         hands.release(id);
         throwTime = 0;
         throwPhase = 0;
-        kickTime = 0;
+        kick = null;
         kickPhase = 0;
         stored = true;
         velocity.set(0, 0, 0);
@@ -144,6 +145,66 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
         throwTime = throwDuration * releasePhase;
         throwSpeed = speed;
         throwLift = lift;
+      }
+      // Where to stand so that the right foot meets the ball.
+      const footSide = 0.07;
+      const standDistance = () => kickReach(context.player.hipY?.(), context.player.avatar?.height) + radius * 0.85;
+      const footCanReach = () => Math.abs(mesh.position.y - radius - actor.position.y) < 0.3;
+      const canKick = () => active() && !held && !kick && footCanReach() && !context.player.sitState?.active &&
+        !context.player.movement?.isProne() && !context.player.movement?.jump.active && actor.position.distanceTo(mesh.position) < 1.8;
+      function startKick() {
+        const toBall = Math.atan2(mesh.position.x - actor.position.x, mesh.position.z - actor.position.z);
+        // Keep the player's aim when the ball is roughly ahead; otherwise turn to the ball.
+        const ahead = Math.abs(wrapAngle(toBall - actor.rotation.y)) < 0.6;
+        kick = { yaw: ahead ? actor.rotation.y : toBall, time: 0, hit: false };
+      }
+      function cancelKick() {
+        kick = null;
+        kickPhase = 0;
+        if (stored && !busy) { busy = true; void release().finally(() => { busy = false; }); }
+      }
+      const standOffset = () => {
+        const sin = Math.sin(kick.yaw);
+        const cos = Math.cos(kick.yaw);
+        const distance = standDistance();
+        return {
+          x: mesh.position.x - sin * distance + cos * footSide - actor.position.x,
+          z: mesh.position.z - cos * distance - sin * footSide - actor.position.z
+        };
+      };
+      // Walk up to the ball, then stand still while the leg swings.
+      context.register('movement', id + '.kick', {
+        active: () => kick !== null,
+        update(dt) {
+          actor.rotation.y = dampHeading(actor.rotation.y, kick.yaw, dt, 14);
+          if (kickPhase) return false;
+          kick.time += dt;
+          const offset = standOffset();
+          const distance = Math.hypot(offset.x, offset.z);
+          const step = Math.min(distance, 2.6 * dt);
+          if (distance > 0.001) {
+            actor.position.x += offset.x / distance * step;
+            actor.position.z += offset.z / distance * step;
+            context.player.movement?.resolveCollisions(actor.position, actor.position.y);
+          }
+          const left = standOffset();
+          if (Math.hypot(left.x, left.z) < 0.05 && Math.abs(wrapAngle(kick.yaw - actor.rotation.y)) < 0.15) {
+            kickPhase = .001;
+            return false;
+          }
+          if (kick.time > 1.2) { cancelKick(); return false; }
+          if (distance <= 0.05) return false;
+          context.player.gait?.advance(dt, step / dt);
+          return true;
+        }
+      });
+      // The ball leaves only if the foot really reaches it; a ball that rolled away is missed.
+      function strike() {
+        kick.hit = true;
+        const left = standOffset();
+        if (!footCanReach() || Math.hypot(left.x, left.z) > 0.25) return;
+        stored = false;
+        velocity.set(Math.sin(kick.yaw) * 8, 1.8, Math.cos(kick.yaw) * 8);
       }
       context.hooks.filter('input:primary-start', (handled, event) => {
         // A touch on the room turns the view; touch players throw with the action button.
@@ -168,7 +229,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
               } else {
                 stored = false;
                 held = true;
-                kickTime = 0;
+                kick = null;
                 kickPhase = 0;
                 velocity.set(0, 0, 0);
               }
@@ -177,12 +238,10 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
         }
       });
       context.register('interactable', id + '.controls', { action: () => [
-        { label: '蹴る：' + label, visible: () => active() && !held && actor.position.distanceTo(mesh.position) < 1.8, run: async () => {
-          if (kickPhase || !(await acquire()) || kickPhase || held) return;
-          if (!active() || actor.position.distanceTo(mesh.position) >= 1.8) { await release(); return; }
-          // The ball leaves when the foot reaches it.
-          kickPhase = .001;
-          kickTime = kickDuration * KICK_CONTACT;
+        { label: '蹴る：' + label, visible: canKick, run: async () => {
+          if (!canKick() || !(await acquire())) return;
+          if (!canKick()) { if (!kick && !held) await release(); return; }
+          startKick();
         }},
         { label: 'パス：' + label, visible: () => active() && held, run: () => {
           startThrow(4, 1.5);
@@ -228,17 +287,18 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
       }
       context.hooks.on('frame', dt => {
         if (throwPhase) { throwPhase += dt / throwDuration; if (throwPhase >= 1) throwPhase = 0; }
-        if (kickPhase) { kickPhase += dt / kickDuration; if (kickPhase >= 1) kickPhase = 0; }
+        if (kickPhase) { kickPhase += dt / kickDuration; if (kickPhase >= 1) { kickPhase = 0; kick = null; } }
         soundClock = Math.max(0, soundClock - dt);
         const targetBlend = active() && held ? (throwTime > 0 ? .55 : 1) : 0;
         holdBlend = THREE.MathUtils.lerp(holdBlend, targetBlend, 1 - Math.exp(-12 * dt));
         if (!active()) {
-          kickTime = 0;
+          kick = null;
+          kickPhase = 0;
           if (held || owns) { reset(); if (!busy) { busy = true; void release().finally(() => { busy = false; }); } }
           return;
         }
         if (!allowed()) {
-          kickTime = 0;
+          if (kick && !kick.hit) { kick = null; kickPhase = 0; }
           if (received) {
             const dx = remoteTarget.x - mesh.position.x;
             const dz = remoteTarget.z - mesh.position.z;
@@ -253,14 +313,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
           renewTime += dt;
           if (renewTime >= 0.8) { renewTime = 0; mp.locks.renew(key); }
         }
-        if (kickTime > 0) {
-          kickTime = Math.max(0, kickTime - dt);
-          if (kickTime === 0) {
-            stored = false;
-            velocity.copy(forward().multiplyScalar(8));
-            velocity.y = 1.8;
-          }
-        }
+        if (kick && !kick.hit && kickPhase >= KICK_CONTACT) strike();
         if (stored) return;
         if (held) {
           mesh.position.copy(actor.position).addScaledVector(forward(), 0.65);
@@ -300,7 +353,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
           mesh.rotation.x += velocity.z * h / radius;
           mesh.rotation.z -= velocity.x * h / radius;
         }
-        if (owns && !busy && !kickTime && landed && velocity.length() < 0.05) {
+        if (owns && !busy && !kick && landed && velocity.length() < 0.05) {
           velocity.set(0,0,0);
           busy = true;
           void release().finally(() => { busy = false; });

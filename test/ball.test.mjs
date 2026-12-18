@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import ball from '../src/plugins/ball/index.js';
-import { KICK_CONTACT, kickPose } from '../src/avatar/pose.js';
+import { KICK_CONTACT, kickPose, kickReach } from '../src/avatar/pose.js';
 import { overlapsBoxXZ, resolveBoxXZ, resolveSphere } from '../src/player/collision.js';
 
 const post = { minX: -0.2, maxX: 0.2, minZ: -0.2, maxZ: 0.2, round: true, height: 1 };
@@ -29,7 +29,7 @@ test('spheres pass over and under shapes and land on their tops', () => {
   assert.ok(Math.abs(deep.x - 0.3) < 1e-9);
 });
 
-function setup(t, colliders = []) {
+function setup(t, colliders = [], storage = { x: 0, y: 0.6, z: 1 }, resolveCollisions = () => {}) {
   const previous = globalThis.document;
   const context2d = new Proxy({}, { get: () => () => {}, set: () => true });
   globalThis.document = { createElement: () => ({ getContext: () => context2d }) };
@@ -39,7 +39,7 @@ function setup(t, colliders = []) {
   const context = {
     plugin: name => (name === 'portal' ? { area: () => 'yard' } : null),
     player: {
-      group: actor, poseContext: () => null,
+      group: actor, poseContext: () => null, movement: { isProne: () => false, jump: { active: false }, resolveCollisions },
       handItems: { available: id => !holder || holder === id, claim: id => ((holder ??= id) === id), release: id => { if (holder === id) holder = null; } }
     },
     hooks: { filter: (name, fn) => { filters[name] = fn; }, on: (_name, fn) => frames.push(fn), emit() {} },
@@ -47,8 +47,8 @@ function setup(t, colliders = []) {
     register: (_kind, id, item) => { items[id] = item; },
     onDispose() {}
   };
-  ball({ group, area: 'yard', storage: { x: 0, y: 0.6, z: 1 }, bounds: { minX: -5, maxX: 5, minZ: -5, maxZ: 5 }, colliders: () => colliders }).setup(context);
-  return { mesh: group.children[0], actor, filters, act: () => items.ball.action(), controls: () => items['ball.controls'].action(), run: seconds => { for (let i = 0; i < seconds * 60; i++) for (const fn of frames) fn(1 / 60); } };
+  ball({ group, area: 'yard', storage, bounds: { minX: -5, maxX: 5, minZ: -5, maxZ: 5 }, colliders: () => colliders }).setup(context);
+  return { mesh: group.children[0], actor, items, filters, act: () => items.ball.action(), controls: () => items['ball.controls'].action(), run: seconds => { for (let i = 0; i < seconds * 60; i++) { if (items['ball.kick'].active()) items['ball.kick'].update(1 / 60); for (const fn of frames) fn(1 / 60); } } };
 }
 
 test('a ball waits in its storage place and goes back there', async t => {
@@ -87,18 +87,40 @@ test('a thrown ball bounces off a wall, stays in bounds and comes to rest on the
   assert.ok(Math.abs(b.mesh.position.y - 0.23) < 1e-6);
 });
 
-test('a kick swings the leg and the ball leaves when the foot reaches it', async t => {
-  const b = setup(t);
-  const phase = () => b.filters['player:pose-context']({}).ballKick;
+for (const [name, x, z, yaw] of [['ahead', 0, 1.4, 0], ['behind', 0, -1.4, 0], ['beside', 1.2, 0, 0], ['too close', 0, 0.2, 0]])
+  test(`a kick steps up to a ball ${name} and the foot meets it`, async t => {
+    const b = setup(t, [], { x, z });
+    b.actor.rotation.y = yaw;
+    const phase = () => b.filters['player:pose-context']({}).ballKick;
+    await b.controls().find(item => item.verb.startsWith('蹴る')).run();
+    const start = b.mesh.position.clone();
+    let contact = null;
+    for (let i = 0; i < 120 && !contact; i++) {
+      b.run(1 / 60);
+      if (b.mesh.position.distanceTo(start) > 0.01) contact = phase();
+    }
+    assert.ok(contact >= KICK_CONTACT && contact < KICK_CONTACT + 0.06);
+    // Foot position at contact: straight ahead of the hip, on the right side.
+    const heading = b.actor.rotation.y, reach = kickReach();
+    const foot = new THREE.Vector3(
+      b.actor.position.x + Math.sin(heading) * reach - Math.cos(heading) * 0.07, start.y,
+      b.actor.position.z + Math.cos(heading) * reach + Math.sin(heading) * 0.07);
+    const gap = foot.distanceTo(start) - 0.23;
+    assert.ok(Math.abs(gap) < 0.1, `gap ${gap}`);
+    const away = b.mesh.position.clone().sub(start).setY(0).normalize();
+    assert.ok(away.dot(new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading))) > 0.97);
+    b.run(0.6);
+    assert.equal(phase(), 0);
+    assert.equal(b.items['ball.kick'].active(), false);
+  });
+
+test('a ball on a rack cannot be kicked, and an unreachable one stays put', async t => {
+  assert.equal(setup(t).controls().some(item => item.verb.startsWith('蹴る')), false);
+  const b = setup(t, [], { x: 0, z: 1.5 }, () => b.actor.position.set(0, 0, 0));
   await b.controls().find(item => item.verb.startsWith('蹴る')).run();
-  b.run(0.2);
-  assert.ok(phase() > 0 && phase() < KICK_CONTACT);
-  assert.deepEqual(b.mesh.position.toArray(), [0, 0.83, 1]);
-  b.run(0.1);
-  assert.ok(phase() > KICK_CONTACT);
-  assert.ok(b.mesh.position.z > 1);
-  b.run(0.5);
-  assert.equal(phase(), 0);
+  b.run(2);
+  assert.deepEqual(b.mesh.position.toArray(), [0, 0.23, 1.5]);
+  assert.equal(b.items['ball.kick'].active(), false);
 });
 
 test('the kicking leg draws back, swings through and returns', () => {

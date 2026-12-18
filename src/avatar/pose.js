@@ -112,6 +112,11 @@ export function kickPose(phase) {
     weight: THREE.MathUtils.smoothstep(p, 0, 0.15) * (1 - THREE.MathUtils.smoothstep(p, 0.75, 1))
   };
 }
+// 足がボールに当たるときの、腰からつま先までの前後の距離（m）。太もも・すねは脚の長さの半分ずつとみなす
+export function kickReach(hipY = 0.8, height = 1.6) {
+  const { hip, knee } = kickPose(KICK_CONTACT);
+  return (hipY / 2) * (Math.sin(hip) + Math.sin(hip - knee)) + height * 0.09;
+}
 // 座った姿勢。椅子は太ももを水平にし、床はお尻を着けて脚を前へ伸ばし、膝を軽く立てる
 export const SIT_POSE = {
   chair: { hip: 88 * DEG, knee: 90 * DEG, upperArm: 22 * DEG, lowerArm: 45 * DEG },
