@@ -138,12 +138,39 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
     close.disabled = entries.length <= 1;
     plus.disabled = entries.length >= 8;
   }
-  form.append(back, forward, reload, address, minus, zoomLabel, larger, external, close);
+  function iconButton(button, icon, label) {
+    const symbol = document.createElement('i');
+    symbol.className = 'fa-solid ' + icon;
+    symbol.setAttribute('aria-hidden', 'true');
+    button.replaceChildren(symbol);
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.classList.add('browser-icon-button');
+  }
+  iconButton(back, 'fa-arrow-left', t('video-player.back'));
+  iconButton(forward, 'fa-arrow-right', t('video-player.forward'));
+  iconButton(reload, 'fa-rotate-right', t('video-player.reload'));
+  iconButton(external, 'fa-arrow-up-right-from-square', t('video-player.external'));
+  iconButton(close, 'fa-xmark', t('video-player.closeTab'));
+  iconButton(plus, 'fa-plus', t('video-player.newTab'));
+  iconButton(minus, 'fa-minus', t('video-player.zoomOut'));
+  iconButton(larger, 'fa-plus', t('video-player.zoomIn'));
+  address.placeholder = 'https://';
+  address.autocomplete = 'off';
+  address.spellcheck = false;
+  address.inputMode = 'url';
+  const go = document.createElement('button');
+  go.type = 'submit';
+  iconButton(go, 'fa-arrow-right-to-bracket', t('video-player.navigate'));
+  const tools = document.createElement('div');
+  tools.className = 'screen-browser-tools';
+  tools.append(minus, zoomLabel, larger, external, close);
+  form.append(back, forward, reload, address, go, tools);
   if (onShare) {
     const share = button(t('video-player.shareUrl'), () => onShare(active.url));
-    form.append(share);
+    tools.append(share);
   }
-  if (onUnshare) form.append(button(t('video-player.unshareUrl'), onUnshare));
+  if (onUnshare) tools.append(button(t('video-player.unshareUrl'), onUnshare));
   form.onsubmit = event => { event.preventDefault(); navigate(active, address.value); };
   root.append(tabs, form, views);
   add(initial);
