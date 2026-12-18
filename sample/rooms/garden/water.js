@@ -4,7 +4,8 @@ import { Water } from 'three/addons/objects/Water2.js';
 export function addFountainWater(group, x, y, z, radius) {
   let quality = 'auto';
   try { quality = localStorage.getItem('sample:water-quality') ?? 'auto'; } catch { /* storage unavailable */ }
-  if (quality !== 'high' && !(quality === 'auto' && typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches)) return null;
+  const finePointer = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
+  const reflective = quality === 'high' || (quality === 'auto' && finePointer);
   const size = quality === 'high' ? 512 : 256;
   // Tileable normal maps keep the water independent of network assets.
   const normalMap = (phase) => {
@@ -29,6 +30,22 @@ export function addFountainWater(group, x, y, z, radius) {
     texture.needsUpdate = true;
     return texture;
   };
+  if (!reflective) {
+    const normal = normalMap(0);
+    normal.repeat.set(3, 3);
+    const surface = new THREE.Mesh(new THREE.CircleGeometry(radius, 48), new THREE.MeshPhysicalMaterial({
+      color: 0x79a8b0, roughness: .22, metalness: 0, clearcoat: .8,
+      normalMap: normal, normalScale: new THREE.Vector2(.65, .65)
+    }));
+    surface.rotation.x = -Math.PI / 2;
+    surface.position.set(x, y, z);
+    surface.onBeforeRender = () => {
+      const time = performance.now() * .000035;
+      normal.offset.set(time % 1, (time * .4) % 1);
+    };
+    group.add(surface);
+    return surface;
+  }
   const surface = new Water(new THREE.CircleGeometry(radius, 48), {
     color: 0xb5d1d2, scale: 0.8, flowSpeed: 0.035, reflectivity: 0.025,
     flowDirection: new THREE.Vector2(1, 0.4),
@@ -43,7 +60,8 @@ export function addFountainWater(group, x, y, z, radius) {
   surface.onBeforeRender = function(renderer, scene, camera, ...args) {
     this.getWorldPosition(worldPosition);
     camera.getWorldPosition(cameraPosition);
-    if (worldPosition.distanceToSquared(cameraPosition) > 18 * 18) return;
+    if (worldPosition.distanceToSquared(cameraPosition) > 18 * 18 && this.userData.lastWaterFrame !== undefined && renderer.info.render.frame - this.userData.lastWaterFrame < 12) return;
+    this.userData.lastWaterFrame = renderer.info.render.frame;
     renderWater.call(this, renderer, scene, camera, ...args);
   };
   group.add(surface);
