@@ -5,7 +5,7 @@ const GPU_ERROR = /device.{0,12}lost|gpu.{0,24}(?:lost|crash|error|memory)|GPUDe
 const createWorker = () => new Worker(new URL('./brain-worker.js', import.meta.url), { type: 'module' });
 
 export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = () => navigator.gpu, stalledMs = STALLED_MS, replyMs = STALLED_MS, modelId = DEFAULT_MODEL.id } = {}) {
-  let selected = MODEL_PROFILES[modelId]??DEFAULT_MODEL;
+  let selected = Object.hasOwn(MODEL_PROFILES,modelId)?MODEL_PROFILES[modelId]:DEFAULT_MODEL;
   let worker = null;
   let watch = 0;
   let retries = 0;
@@ -103,7 +103,7 @@ export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = (
     status: () => status,
     model: () => selected,
     selectModel(id) {
-      const next=MODEL_PROFILES[id];
+      const next=Object.hasOwn(MODEL_PROFILES,id)?MODEL_PROFILES[id]:null;
       if(!next||next===selected)return false;
       const running=Boolean(worker);
       shutdown();selected=next;
