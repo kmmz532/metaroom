@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { normalMapFrom, proceduralTexture, seededRandom } from 'metaroom/procedural-texture.js';
+import { surface } from '../surfaces.js';
 
 // Procedural greyscale detail, tinted by the material colour. Painted when the
 // browser is idle and replaced by the downloaded PBR maps when they arrive.
@@ -14,18 +15,7 @@ function surfaceTexture(kind) {
       const shade = Math.floor(155 + random() * 100);
       ctx.fillStyle = 'rgb(' + shade + ',' + shade + ',' + shade + ')';
       if (kind === 'grass') ctx.fillRect(x, y, 1 + random() * 2, 2 + random() * 5);
-      else if (kind === 'wood') ctx.fillRect(x, y, 8 + random() * 48, 0.5 + random() * 1.5);
       else ctx.fillRect(x, y, 1 + random() * 3, 1 + random() * 3);
-    }
-    if (kind === 'wood') {
-      ctx.strokeStyle = '#55555525';
-      for (let i = 0; i < 35; i++) {
-        const y = random() * 256;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.bezierCurveTo(85, y - 6, 170, y + 6, 256, y);
-        ctx.stroke();
-      }
     }
     if (kind === 'stone') {
       ctx.strokeStyle = '#77777735';
@@ -34,26 +24,6 @@ function surfaceTexture(kind) {
     }
   } });
 }
-
-// Plain weave for upholstery. Cushion UVs are in metres.
-const weaveTexture = () => {
-  const map = proceduralTexture({ key: 'garden:weave', size: 128, fill: '#c8c8c8', paint(ctx) {
-    const random = seededRandom(12);
-    const step = 8;
-    for (let y = 0; y < 128; y += step) for (let x = 0; x < 128; x += step) {
-      const over = (x + y) / step % 2 === 0;
-      const shade = (over ? 205 : 165) + random() * 35;
-      ctx.fillStyle = `rgb(${[shade, shade, shade].map(Math.floor)})`;
-      ctx.fillRect(x, y, step, step);
-      ctx.fillStyle = '#00000026';
-      if (over) ctx.fillRect(x, y + step - 2, step, 2);
-      else ctx.fillRect(x + step - 2, y, 2, step);
-    }
-  } }).clone();
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(10, 10);
-  return map;
-};
 
 const leafShape = (ctx, x, y, length, angle) => {
   ctx.save();
@@ -173,34 +143,33 @@ export function createGardenMaterials({ loadTextures = true } = {}) {
   const basinMap = stoneMap.clone();
   basinMap.repeat.set(2, 2);
   const foliage = { map: leafTexture(), alphaTest: 0.5, side: THREE.DoubleSide, onBeforeCompile: litFromCrown };
-  const weave = weaveTexture();
   const m = {
     grass: material(0x64864a, { map: surfaceTexture('grass') }),
     tuft: material(0x8fb35c),
     hedge: material(0x5f8a4c, { map: hedgeTexture() }),
     stone: material(0xbcb5a5, { map: stoneMap }),
-    wood: material(0x79563b, { map: surfaceTexture('wood') }),
+    wood: surface(material(0x79563b), 'wood', { gain: 1.2 }),
     bark: material(0x7d644c, { map: barkTexture(), roughness: 1 }),
-    water: material(0x5599ad, { roughness: 0.24, metalness: 0.15 }),
+    water: surface(material(0x5599ad, { roughness: 0.24, metalness: 0.15 }), 'water'),
     basin: material(0xc9c8bd, { map: basinMap, roughness: 0.82 }),
     wetBasin: material(0xa4a8a0, { map: basinMap, roughness: 0.38 }),
-    edge: material(0x8d8a7e),
+    edge: surface(material(0x8d8a7e), 'concrete'),
     planterEdge: masonryMaterial('stone', 0x8d8a7e),
-    metal: material(0x39423e),
-    soil: material(0x514333),
+    metal: surface(material(0x39423e), 'steel'),
+    soil: surface(material(0x514333), 'soil'),
     gravel: material(0xc9bd9e),
-    roof: material(0x52665e),
-    stage: material(0x505b61),
-    trimLight: material(0x8d979b, { roughness: 0.45, metalness: 0.35 }),
-    speaker: material(0x22272a, { roughness: 0.7 }),
-    cushion: material(0x6a9a95, { map: weave, roughness: 0.95 }),
-    piping: material(0xd9d2bf, { roughness: 0.9 }),
-    accentCushion: material(0xd99a5b, { map: weave, roughness: 0.95 }),
-    paleCushion: material(0xe9e0cc, { map: weave, roughness: 0.95 }),
-    accent: material(0xe4c68a),
+    roof: masonryMaterial('roof', 0x6b857b),
+    stage: surface(material(0x505b61), 'panel'),
+    trimLight: surface(material(0x8d979b, { roughness: 0.45, metalness: 0.35 }), 'steel'),
+    speaker: surface(material(0x22272a, { roughness: 0.7 }), 'steel'),
+    cushion: surface(material(0x6a9a95, { roughness: 0.95 }), 'cloth', { gain: 1.1 }),
+    piping: surface(material(0xd9d2bf, { roughness: 0.9 }), 'cloth', { gain: 1.2 }),
+    accentCushion: surface(material(0xd99a5b, { roughness: 0.95 }), 'cloth', { gain: 1.1 }),
+    paleCushion: surface(material(0xe9e0cc, { roughness: 0.95 }), 'cloth', { gain: 1.1 }),
+    accent: surface(material(0xe4c68a), 'wood', { gain: 1.3 }),
     glow: material(0xffe5b1, { emissive: 0xffcf85, emissiveIntensity: 0.6 }),
     leaves: [0x5d9149, 0x74a153, 0x8fae5c].map(color => material(color, foliage)),
-    leafCores: [0x2c4a26, 0x365429, 0x44602e].map(color => material(color)),
+    leafCores: [0x2c4a26, 0x365429, 0x44602e].map(color => material(color, { map: hedgeTexture() })),
     flowers: [0xe8bd4a, 0xe08aa2, 0xf3eedf].map(color => material(color, { side: THREE.DoubleSide })),
     pollen: material(0xb9822c),
     tiles: [0xc9c2b4, 0xd4cdbf, 0xbdb7aa, 0xc5bfb2].map(color => material(color, { map: stoneMap }))

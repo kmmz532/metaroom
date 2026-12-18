@@ -13,6 +13,7 @@ import { chaseLayout,chaseLanes,chaseLowPass } from './chase-layout.js';
 import { keyModel, lockpickModel, lighterModel, glowStickModel, isSharedItemResource, restModel } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
 import { DOOR_OPENING, wallSpans } from '../doorway.js';
+import { surface, surfaceUV } from '../surfaces.js';
 
 const HEIGHT = 2.8;
 const brass = 0xb99350;
@@ -142,41 +143,47 @@ export function createPalette() {
     serviceDoor: mat(0xd2c4b4,{map:serviceMap,roughness:.8,transparent:false,opacity:1,alphaTest:0,depthTest:true,depthWrite:true}),
     wall: mat(0xffffff, { map: wallpaper }),
     stripeWall: mat(0xffffff,{map:stripe}),
-    serviceWall: mat(0x656258,{roughness:.96}),
+    serviceWall: surface(mat(0x656258,{roughness:.96}),'concrete'),
     floor: mat(0xe1d1c0, { map: floor, roughness: .74 }),
     wideFloor: mat(0xd6c1a7,{map:wideFloor,roughness:.68}),
     wornFloor: mat(0xc7b6a5,{map:wornFloor,roughness:.88}),
     stoneFloor: mat(0xbcb8ad,{map:stoneFloor,roughness:.93}),
     carpet: mat(0xffffff, { map: carpet, roughness:.95 }),
     alternateRug: mat(0xffffff,{map:alternateRug,roughness:.96}),
-    rugBorder: mat(0x7c5834,{roughness:.9}),
-    trim: mat(0x402a20),
-    molding: mat(0x76563b,{roughness:.62}),
-    ceiling: mat(0x777064),
-    gold: mat(brass, { metalness: 0.65, roughness: 0.35 }),
-    dark: mat(0x100e0d),
+    rugBorder: surface(mat(0x7c5834,{roughness:.9}),'braid'),
+    trim: surface(mat(0x402a20),'wood'),
+    molding: surface(mat(0x76563b,{roughness:.62}),'wood'),
+    ceiling: surface(mat(0x777064),'ceiling'),
+    serviceCeiling: surface(mat(0x777064,{roughness:.96}),'plaster'),
+    gold: surface(mat(brass, { metalness: 0.65, roughness: 0.35 }),'brass'),
+    dark: surface(mat(0x100e0d),'steel'),
     glass: mat(0xe1cda4, { emissive: 0xffd7a1, emissiveIntensity: 0.35, roughness:.55 }),
-    red: mat(0x63272d),
-    paper: mat(0xcab78e),
-    bookGreen: mat(0x2f4a3a),
-    bookBlue: mat(0x2d3d55),
-    bookTan: mat(0x86623c)
+    red: surface(mat(0x63272d),'velvet'),
+    paper: surface(mat(0xcab78e),'paper'),
+    bookGreen: surface(mat(0x2f4a3a),'cloth'),
+    bookBlue: surface(mat(0x2d3d55),'cloth'),
+    bookTan: surface(mat(0x86623c),'cloth')
   };
 }
 
 // Equal parts share geometry only within the same room (or standalone door).
 // A room owns its cache, including source meshes removed by static batching.
 const boxCaches = new WeakMap();
-function boxGeometry(parent,w,h,d) {
+// Parts with a surface (../surfaces.js) have UVs for it, so those share only with parts of the same kind.
+function boxGeometry(parent,w,h,d,material) {
   let owner=parent;
   for(let node=parent;node;node=node.parent){
     if(node.userData.hotelGeometryScope){owner=node;break;}
   }
   let cache=boxCaches.get(owner);
   if(!cache){cache=new Map();boxCaches.set(owner,cache);}
-  const key=`${w},${h},${d}`;
+  const kind=material?.userData.surface?.kind;
+  const key=`${w},${h},${d},${kind}`;
   // Wide slabs (floors, ceilings, beams) stay plain; furniture and joinery get bevelled edges.
-  if(!cache.has(key))cache.set(key,Math.max(w,h,d)>3||Math.min(w,h,d)<.02?new THREE.BoxGeometry(w,h,d):bevelledBox(w,h,d,.010));
+  if(!cache.has(key)){
+    const geometry=Math.max(w,h,d)>3||Math.min(w,h,d)<.02?new THREE.BoxGeometry(w,h,d):bevelledBox(w,h,d,.010);
+    cache.set(key,kind?surfaceUV(geometry,material):geometry);
+  }
   return cache.get(key);
 }
 // Cushions and turned parts share geometry with the same cache as boxes.
@@ -185,7 +192,9 @@ function shape(parent,material,key,make,x,y,z){
   let owner=parent;
   for(let node=parent;node;node=node.parent)if(node.userData.hotelGeometryScope){owner=node;break;}
   const cache=boxCaches.get(owner);
-  if(!cache.has(key))cache.set(key,make());
+  const kind=material.userData.surface?.kind;
+  key+=':'+kind;
+  if(!cache.has(key))cache.set(key,kind?surfaceUV(make(),material):make());
   const mesh=new THREE.Mesh(cache.get(key),material);
   mesh.position.set(x,y,z);parent.add(mesh);
   return mesh;
@@ -272,7 +281,7 @@ function column(parent,palette,cx,cz,size,height){
   },cx,.33+(height-.66)/2,cz);
 }
 function box(parent, material, x, y, z, w, h, d) {
-  const mesh = new THREE.Mesh(boxGeometry(parent,w,h,d), material);
+  const mesh = new THREE.Mesh(boxGeometry(parent,w,h,d,material), material);
   mesh.position.set(x, y, z);
   parent.add(mesh);
   return mesh;
@@ -303,10 +312,11 @@ function curtain(parent,material,x,y,z,side){
   const u=i/columns,v=j/rows;
   const width=.40+.09*v;
   vertices.push(-.045*Math.cos(u*Math.PI*6)*(.7+.3*v),-1.78*v,side*(u-.5)*width);
-  uv.push(u,v);
+  uv.push(u*.8,v*1.78); // metres of cloth, pleats included
  }
  for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){const a=j*(columns+1)+i;indices.push(a,a+1,a+columns+1,a+1,a+columns+2,a+columns+1);}
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(indices);geometry.computeVertexNormals();
+ geometry.userData.metricUV=true;surfaceUV(geometry,material);
  const fabric=material.clone();fabric.side=THREE.DoubleSide;group.add(new THREE.Mesh(geometry,fabric));
  return group;
 }
@@ -505,7 +515,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
   });
   floorSurface(group,floorMaterial,WIDTH,DEPTH);
   const roof=new THREE.Group();group.add(roof);
-  box(roof, palette.ceiling, 0, HEIGHT + 0.05, 0, WIDTH, 0.1, DEPTH);
+  box(roof, serviceWalls ? palette.serviceCeiling : palette.ceiling, 0, HEIGHT + 0.05, 0, WIDTH, 0.1, DEPTH);
 
   for (const side of [-1, 1]) {
     const lateral=bend&&side===1;

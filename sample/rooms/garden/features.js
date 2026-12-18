@@ -6,6 +6,7 @@ import { bench, board, flowerBed, lamp, panelPosts, shrub, signboard, tileBoxUV,
 import { turnedGeometry } from 'metaroom/shapes.js';
 import { sofa } from './furniture.js';
 import { flowerClump, foliageGeometry, hedgeLeaves } from './plants.js';
+import { slopeUV } from '../surfaces.js';
 
 // Lamp posts on the plaza rim behind the benches; the garden adds a light pool at each one.
 export const LAMPS = [-1, 1].flatMap(sx => [-1, 1].map(sz => ({ x: sx * 4.95, z: sz * 4.95 })));
@@ -37,6 +38,7 @@ function flatGeometry(shapes) {
     for (const i of triangles) indices.push(base + i);
   }
   const geometry = new THREE.BufferGeometry();
+  geometry.userData.metricUV = true;
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
@@ -190,7 +192,7 @@ export function park(kit, m) {
       ridge.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
     }
   }
-  kit.mesh(new THREE.CylinderGeometry(0.15, 4.1, 1.25, 4), m.roof, 15, 3.65, -15).rotation.y = Math.PI / 4;
+  kit.mesh(slopeUV(new THREE.CylinderGeometry(0.15, 4.1, 1.25, 4), 2), m.roof, 15, 3.65, -15).rotation.y = Math.PI / 4;
   kit.mesh(kit.ico(0.16, 1), m.metal, 15, 4.36, -15);
   kit.detail(15, -15, 5.8, 5.8, { minY: 2.97, height: 3.3 });
   for (const dz of [-0.27, 0, 0.27]) kit.box(15, 0.76, -15 + dz, 1.6, 0.05, 0.25, m.wood);

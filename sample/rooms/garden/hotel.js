@@ -3,6 +3,52 @@ import { HOTEL_SITE } from './hotel-site.js';
 
 import { bench, flowerBed, lamp, shrub, tileBoxUV } from './kit.js';
 import { masonryMaterial, material } from './materials.js';
+import { proceduralTexture, seededRandom } from 'metaroom/procedural-texture.js';
+import { slopeUV, surface } from '../surfaces.js';
+
+// What shows through a window: curtains drawn to the sides, and either a lamp or the reflected sky.
+function paneMaterial(light) {
+  const map = proceduralTexture({ key: 'hotel:pane:' + light, size: 256, fill: light ? '#c3a16c' : '#263a43', paint(ctx) {
+    const random = seededRandom(light ? 61 : 29);
+    const back = ctx.createLinearGradient(0, 0, light ? 0 : 120, 256);
+    for (const [at, color] of light ? [[0, '#e9c583'], [0.45, '#d3a45f'], [1, '#7d5530']] : [[0, '#7795a3'], [0.35, '#3f5a66'], [0.6, '#22343d'], [1, '#141f26']]) back.addColorStop(at, color);
+    ctx.fillStyle = back;
+    ctx.fillRect(0, 0, 256, 256);
+    if (light) {
+      const lamp = ctx.createRadialGradient(140, 108, 4, 140, 108, 90);
+      lamp.addColorStop(0, '#fff3cf');
+      lamp.addColorStop(1, '#fff3cf00');
+      ctx.fillStyle = lamp;
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = '#5b3c22';
+      ctx.fillRect(112, 186, 60, 70);
+      ctx.fillRect(138, 130, 5, 60);
+    }
+    // Pleated curtains and a pelmet.
+    for (const side of [0, 1]) for (let i = 0; i < 9; i++) {
+      const shade = (i % 2 ? 0.75 : 1) * (0.9 + random() * 0.1);
+      const tone = light ? [176, 108, 62] : [74, 70, 68];
+      ctx.fillStyle = 'rgb(' + tone.map(v => Math.round(v * shade)) + ')';
+      const x = i * 8;
+      ctx.fillRect(side ? 248 - x : x, 0, 8, 256);
+    }
+    ctx.fillStyle = light ? '#8a5432' : '#34302f';
+    ctx.fillRect(0, 0, 256, 22);
+    if (!light) {
+      ctx.fillStyle = '#d7ecf51f';
+      for (const [x, w] of [[60, 34], [112, 12]]) {
+        ctx.beginPath();
+        ctx.moveTo(x + 70, 0); ctx.lineTo(x + 70 + w, 0); ctx.lineTo(x + w, 256); ctx.lineTo(x, 256);
+        ctx.fill();
+      }
+    }
+  } });
+  const pane = light
+    ? material(0xffffff, { map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.35 })
+    : material(0xffffff, { map, roughness: 0.25 });
+  pane.userData.pane = true;
+  return pane;
+}
 
 export function createHotelExterior(kit, m) {
   const { box, mesh, solid, group } = kit;
@@ -11,9 +57,9 @@ export function createHotelExterior(kit, m) {
   const brick = masonryMaterial('brick',0x96634f);
   const trim = masonryMaterial('stone',0xd5c3a6);
   const roof = masonryMaterial('roof',0x39474e);
-  const glass = material(0x263a43, { roughness: 0.25 });
-  const lit = material(0xc3a16c, { emissive: 0x8b5c2d, emissiveIntensity: 0.35 });
-  const dark = material(0x453b34);
+  const glass = paneMaterial(false);
+  const lit = paneMaterial(true);
+  const dark = surface(material(0x453b34), 'steel');
   const b = (dx,y,dz,w,h,d,m) => tileBoxUV(box(x+dx,y,z+dz,w,h,d,m));
   const window = (dx,y,dz,light) => {
     b(dx,y,dz,1.2,1.65,.16,trim);
@@ -65,15 +111,14 @@ export function createHotelExterior(kit, m) {
       b(dx,4.35,front+.69,1.7,1.65,.08,glass);
       b(dx,5.42,front+.32,2.3,.16,.8,roof);
     }
-    const cap=mesh(new THREE.CylinderGeometry(w*.29,w*.72,1.7,4),roof,x+dx,h+.85,z+dz);
+    const cap=mesh(slopeUV(new THREE.CylinderGeometry(w*.29,w*.72,1.7,4),2,[1,1,d/w]),roof,x+dx,h+.85,z+dz);
     cap.rotation.y=Math.PI/4;
-    cap.scale.z=d/w;
     b(dx,h+1.75,dz,w*.42,.12,d*.42,roof);
     for(const side of [-1,1]) {
       b(dx+side*w*.25,h+1.6,dz-.5,.55,1.6,.55,brick);
       b(dx+side*1.4,h+.75,front-.45,1.15,1.25,.8,trim);
       b(dx+side*1.4,h+.75,front,.8,.9,.1,glass);
-      const dormer=mesh(new THREE.ConeGeometry(.86,.65,4),roof,x+dx+side*1.4,h+1.65,z+front-.45);
+      const dormer=mesh(slopeUV(new THREE.ConeGeometry(.86,.65,4),2),roof,x+dx+side*1.4,h+1.65,z+front-.45);
       dormer.rotation.y=Math.PI/4;
     }
   }

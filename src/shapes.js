@@ -52,6 +52,7 @@ export function cushionGeometry(width, height, depth, { radius = 0.04, crown = 0
   const across = [0, 1, 2].filter((axis) => axis !== thin);
   const count = size.map((_, axis) => (axis === thin ? 4 : segments));
   const geometry = new THREE.BoxGeometry(2, 2, 2, ...count);
+  geometry.userData.metricUV = true;
   const { position, normal, uv } = geometry.attributes;
   const r = Math.min(radius, size[thin] / 2);
   const p = [0, 0, 0], n = [0, 0, 0];

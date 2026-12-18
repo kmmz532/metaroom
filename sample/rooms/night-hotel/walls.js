@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surfaceUV } from '../surfaces.js';
 
 // Geometry coordinates, not a per-mesh texture repeat: equal physical lengths
 // always receive equal UV spans, including the narrow pieces around doors.
@@ -13,7 +14,7 @@ export function architecturalBox(parent,material,x,y,z,w,h,d,tile=null){
    const v=Math.abs(ny)>.5?pz:py;
    uv.setXY(i,u/tile[0],v/tile[1]);
   }
- }
+ }else if(material.userData.surface)surfaceUV(geometry,material);
  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);parent.add(mesh);return mesh;
 }
 // Physical size of one texture tile. The narrow CC0 plank sheet contains
@@ -71,9 +72,10 @@ export function buildWallShell(parent,palette,wall,{x,z,length,height,y,thicknes
   const dx=alongZ?face*(thickness/2+.001):0;
   const dz=alongZ?0:face*(thickness/2+.001);
   const positions=geometry.attributes.position,uv=geometry.attributes.uv;
+  const tile=wall.userData.surface?.tile??WALL_TILE;
   for(let i=0;i<positions.count;i++){
    const u=alongZ?positions.getZ(i)+z+dz:positions.getX(i)+x+dx;
-   uv.setXY(i,u/WALL_TILE[0],(positions.getY(i)+y)/WALL_TILE[1]);
+   uv.setXY(i,u/tile[0],(positions.getY(i)+y)/tile[1]);
   }
   const mesh=new THREE.Mesh(geometry,wall);
   mesh.position.set(x+dx,y,z+dz);parent.add(mesh);

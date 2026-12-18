@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { seededRandom } from 'metaroom/procedural-texture.js';
 import { bevelledBox } from 'metaroom/shapes.js';
+import { surfaceUV } from '../surfaces.js';
 import { clumpCentres, flowerClump, foliageGeometry } from './plants.js';
 
 // Placement helpers in garden-local coordinates. Colliders and seats are
@@ -19,14 +20,25 @@ export function createKit(group, origin, materials) {
   const cylinder = (top, bottom, height, segments) =>
     geometry('cyl:' + [top, bottom, height, segments], () => new THREE.CylinderGeometry(top, bottom, height, segments));
 
+  // UVs depend on the surface (../surfaces.js), so each kind has its own copy of a shared geometry.
+  const fitted = new WeakMap();
+  function fit(geo, mat) {
+    const kind = mat.userData.surface?.kind;
+    if (!kind) return geo;
+    if (!fitted.has(geo)) fitted.set(geo, new Map());
+    const copies = fitted.get(geo);
+    if (!copies.has(kind)) copies.set(kind, surfaceUV(geo.clone(), mat));
+    return copies.get(kind);
+  }
+
   function mesh(geo, mat, x, y, z) {
-    const object = new THREE.Mesh(geo, mat);
+    const object = new THREE.Mesh(fit(geo, mat), mat);
     object.position.set(x, y, z);
     group.add(object);
     return object;
   }
   const box = (x, y, z, w, h, d, mat) => mesh(bevelledBox(w, h, d), mat, x, y, z);
-  const uvScale = new Map([[materials.grass, 0.8], [materials.stone, 1], [materials.wood, 0.5]]);
+  const uvScale = new Map([[materials.grass, 0.8], [materials.stone, 1]]);
   function ground(x, z, w, d, mat, y) {
     const plane = new THREE.PlaneGeometry(w, d);
     const scale = uvScale.get(mat);
@@ -56,8 +68,9 @@ export function createKit(group, origin, materials) {
 }
 
 // Tile textured masonry boxes in proportion to their face dimensions.
+// Surfaces are fitted by the kit, and a pane shows its whole picture.
 export function tileBoxUV(object) {
-  if (!object.material.map) return object;
+  if (!object.material.map || object.material.userData.surface || object.material.userData.pane) return object;
   const { width: w, height: h, depth: d } = object.geometry.parameters;
   const uv = object.geometry.attributes.uv;
   for (let i = 0; i < uv.count; i++) {
