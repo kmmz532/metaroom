@@ -16,3 +16,8 @@ export const isShown = (object) => {
   for (let o = object; o; o = o.parent) if (!o.visible) return false;
   return Boolean(object);
 };
+
+// Exponential speed response with independent acceleration and deceleration rates.
+export function dampSpeed(current, target, dt, acceleration, deceleration = acceleration) {
+  return current + (target - current) * motionBlend(dt, target > current ? acceleration : deceleration);
+}
