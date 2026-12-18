@@ -206,6 +206,8 @@ export function createPlayer(
     },
     // Alt を押しながらのクリックは、フック input:alt-click（書き換え）で扱う。扱ったプラグインは true を返す
     onAltClick: (e) => hooks.applyFilters('input:alt-click', false, e),
+    onPrimaryStart: (e) => hooks.applyFilters('input:primary-start', false, e),
+    onPrimaryEnd: () => hooks.emit('input:primary-end'),
     ...lookOptions,
     // フック look:enabled（判定）で、視点を回さない間を決められる（モニターや選択画面を開いている間など）
     blocked: () => isBlocked() || app.menu.state.open || lookOptions.blocked?.() || !hooks.check('look:enabled'),
