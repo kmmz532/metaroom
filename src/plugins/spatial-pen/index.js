@@ -22,6 +22,12 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       group.add(root);
       let strokes = [];
       let sequence = 0;
+      let snapshotClock = 0;
+      let published = Array.from({ length: 8 }, () => []);
+      function checkpoint() {
+        published = chunkKeys.map((_, index) => chunk(index));
+        snapshotClock = 0;
+      }
       const chunkOf = s => s.id % chunkKeys.length;
       const chunk = index => strokes.filter(s => chunkOf(s) === index);
       function newStrokeId() { return ++sequence; }
@@ -116,6 +122,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
             for (const acquired of lockedChunks.splice(0)) mp.locks.release(acquired);
             return false;
           }
+          checkpoint();
           owns = true;
           return true;
         }
@@ -127,7 +134,8 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         if (!owns) return;
         busy = true;
         try {
-          for (let i = 0; i < chunkKeys.length; i++) receivedChunks[i] = chunk(i);
+          checkpoint();
+          for (let i = 0; i < chunkKeys.length; i++) receivedChunks[i] = published[i];
           await Promise.all(lockedChunks.map(chunkKey => mp.flush(chunkKey)));
         }
         finally { for (const chunkKey of lockedChunks.splice(0)) mp.locks.release(chunkKey); owns = false; busy = false; }
@@ -147,7 +155,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       for (const [index, chunkKey] of chunkKeys.entries()) {
         context.shared.define(chunkKey, {
           lock: true,
-          read: () => chunk(index).map(s => ({ id: s.id, color: s.color, width: s.width ?? 0, data: encodePoints(s.points) })),
+          read: () => (owns ? published[index] : receivedChunks[index]).map(s => ({ id: s.id, color: s.color, width: s.width ?? 0, data: encodePoints(s.points) })),
           validate: v => {
             try { return Array.isArray(v) && v.length <= 32 && v.every(s => chunkOf(s) === index && validStroke({ ...s, points: decodePoints(s.data) })); }
             catch { return false; }
@@ -155,7 +163,11 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
           apply: v => {
             if (owns) return;
             stop();
-            for (const id of previews.keys()) if (id % chunkKeys.length === index) previews.delete(id);
+            const incoming = new Map(v.map(s => [s.id, decodePoints(s.data).length]));
+            for (const [id, preview] of previews) {
+              if (id % chunkKeys.length !== index) continue;
+              if (!incoming.has(id) || incoming.get(id) >= preview.points.length) previews.delete(id);
+            }
             receivedChunks[index] = v.map((s, i) => {
               const decoded = { id: s.id, color: s.color, width: s.width, points: decodePoints(s.data) };
               sequence = Math.max(sequence, decoded.id);
@@ -270,6 +282,10 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         pen.visible = true;
         sendClock += dt;
         if (sendClock >= 0.1) { sendClock = 0; sendAppend(); }
+        if (owns && drawing) {
+          snapshotClock += dt;
+          if (snapshotClock >= 2) checkpoint();
+        }
         if (!drawing) return;
         const p = tip.toArray().map(n => Math.round(n * 100) / 100);
         if (!validPoint(p)) return;
