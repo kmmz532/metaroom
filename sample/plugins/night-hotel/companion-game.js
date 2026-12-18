@@ -1,7 +1,7 @@
 // AIの仲間（ai-companion プラグイン）が、ホテルでどう動くかを決める。
 // 仲間は party の1人として扱い、鍵を取る・隠れるなどは、参加者と同じ検査（hostAct）を通す。
 // 部屋の配置は知っていても、鍵は引き出しや部屋を順に開けて見つかったものだけを取る
-import { circuitOn, closetCode, closetIndex, closetRoom, FINALE_CIRCUITS, finaleReady, firstRoom, hasRoomBit, isChasePhase, isClosetHidden, isEliminated, keyAccessible, livingMembers, objectiveReady, openedDrawers, roomUnpowered, sideKeyTaken, sideOpen, sideUnlocked } from './game.js';
+import { circuitOn, closetCode, closetIndex, closetRoom, FINALE_CIRCUITS, finaleReady, firstRoom, hasRoomBit, isChasePhase, isClosetHidden, isEliminated, keyAccessible, livingMembers, objectiveReady, openedDrawers, roomUnpowered, sideKeyTaken, sideOpen, sideUnlocked, CHASE_CROUCH_SPEED } from './game.js';
 import { CHASE_START, ROOM_COUNT } from '../../rooms/night-hotel/room-plan.js';
 import { motionDelay } from './interaction-motion.js';
 import { findPath } from '../ai-companion/path.js';
@@ -229,7 +229,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
         return finish({ place: true });
       }
       const crouch = rooms.some((room) => room.colliders.some((c) => c.crouchPass && contains(c, at, 0.8)));
-      return finish({ goal, reach: 0.45, run: true, crouch, ...(crouch && s.phase === 'chase' && { moveSpeed: 2.35 }), rescue: !lead });
+      return finish({ goal, reach: 0.45, run: true, crouch, ...(crouch && s.phase === 'chase' && { moveSpeed: CHASE_CROUCH_SPEED }), rescue: !lead });
     }
 
     if (danger || order === 'hide') {
