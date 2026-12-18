@@ -29,8 +29,40 @@ export default function videoPlayer() {
       const sessions = new Map();
       const sharedVideos = new Map();
       const sharedOff = new Map();
+      const playback = new Map();
+      const applying = new Set();
+      const authorities = new Set();
+      function publishPlayback(id, video) {
+        const url = sharedVideos.get(id);
+        if (!url || !playing.has(id) || applying.has(id) || video.readyState < 1) return;
+        authorities.add(id);
+        playback.set(id, { url, position: video.currentTime, paused: video.paused, at: Date.now() });
+      }
+      function applyPlayback(id) {
+        const state = playback.get(id), video = videos.get(id);
+        if (!state || state.url !== sharedVideos.get(id) || !playing.has(id) || !video || video.readyState < 1 || mediaSource(state.url)?.kind !== 'video') return;
+        const target = Math.min(Number.isFinite(video.duration) ? video.duration : Infinity,
+          state.position + (state.paused ? 0 : Math.max(0, Math.min(86400, (Date.now() - state.at) / 1000))));
+        applying.add(id);
+        if (Math.abs(video.currentTime - target) > 0.75) video.currentTime = target;
+        if (state.paused) video.pause();
+        else if (video.paused) video.play().catch(() => {});
+        setTimeout(() => applying.delete(id), 500);
+      }
       function enableSharedVideo(id) {
         if (sharedOff.has(id)) return;
+        const offPlayback = context.shared.define('video-player.' + id + '.playback', {
+          read: () => playback.get(id) ?? null,
+          validate: value => value === null || (typeof value?.url === 'string' && value.url.length <= 2048 &&
+            safeSource(value.url) === value.url && Number.isFinite(value.position) && value.position >= 0 &&
+            value.position <= 864000 && typeof value.paused === 'boolean' && Number.isFinite(value.at)),
+          apply: value => {
+            authorities.delete(id);
+            playback.set(id, value);
+            applyPlayback(id);
+          }
+        });
+        context.onDispose(offPlayback);
         sharedOff.set(id, context.shared.define('video-player.' + id + '.source', {
           read: () => sharedVideos.get(id) ?? null,
           validate: value => value === null || (typeof value === 'string' && value.length <= 2048 && safeSource(value) === value),
@@ -62,7 +94,7 @@ export default function videoPlayer() {
       }
 
       function stop(id, publish = true) {
-        if (publish && sharedOff.has(id)) sharedVideos.set(id, null);
+        if (publish && sharedOff.has(id)) { sharedVideos.set(id, null); playback.delete(id); authorities.delete(id); }
         if (operating?.id === id) exitOperation();
         sessions.delete(id);
         const video = videos.get(id);
@@ -79,7 +111,7 @@ export default function videoPlayer() {
         if (!source || !screens.get(id)) return false;
         context.plugin('monitor')?.close(id);
         stop(id, false);
-        if (publish && sharedOff.has(id)) sharedVideos.set(id, safeSource(text));
+        if (publish && sharedOff.has(id)) { sharedVideos.set(id, safeSource(text)); playback.delete(id); authorities.add(id); }
         playing.add(id);
         const session = Symbol(id);
         sessions.set(id, session);
@@ -101,12 +133,20 @@ export default function videoPlayer() {
           video.playsInline = true;
           video.crossOrigin = 'anonymous';
           videos.set(id, video);
+          video.addEventListener('loadedmetadata', () => {
+            if (authorities.has(id)) publishPlayback(id, video);
+            else applyPlayback(id);
+          });
+          for (const event of ['play', 'pause', 'seeked', 'ended']) {
+            video.addEventListener(event, () => {
+              if (authorities.has(id) || video.controls) publishPlayback(id, video);
+            });
+          }
         }
         video.src = source.url;
         screens.showVideo(id, video);
-        video.play().catch(() => {
+        if (publish || !playback.get(id)?.paused) video.play().catch(() => {
           if (sessions.get(id) !== session) return;
-          stop(id, false);
           showToast?.(t('video-player.failed'));
         });
         return true;
@@ -143,6 +183,7 @@ export default function videoPlayer() {
         const video = videos.get(id);
         if (video && playing.has(id)) {
           video.controls = true;
+          if (video.paused && playback.get(id)?.paused === false) video.play().catch(() => {});
           try {
             // A detached video cannot enter fullscreen; keep the texture source intact.
             const panel = document.createElement('div');
@@ -368,14 +409,22 @@ export default function videoPlayer() {
         } else clearInterval(timer);
       }
 
+      let lastSync = 0;
       context.on('frame', () => {
+        if (Date.now() - lastSync >= 5000) {
+          lastSync = Date.now();
+          for (const id of authorities) {
+            const video = videos.get(id);
+            if (video && !video.paused) publishPlayback(id, video);
+          }
+        }
         if (operating && (!operating.wrapper.isConnected || !isShown(screens.get(operating.id)?.mesh))) exitOperation();
         for (const id of playing) if (!isShown(screens.get(id)?.mesh)) { stop(id, false); sources.delete(id); }
         for (const [id, value] of sharedVideos) {
           if (value && !playing.has(id) && isShown(screens.get(id)?.mesh) && sources.get(id) !== value) play(id, value, false);
         }
       });
-      context.onDispose(() => { exitOperation(); window.removeEventListener('keydown', escapeOperation); document.removeEventListener('fullscreenchange', fullscreenChanged); for (const id of [...playing]) stop(id); videos.clear(); sources.clear(); });
+      context.onDispose(() => { exitOperation(); window.removeEventListener('keydown', escapeOperation); document.removeEventListener('fullscreenchange', fullscreenChanged); for (const id of [...playing]) stop(id); videos.clear(); sources.clear(); for (const off of sharedOff.values()) off(); sharedOff.clear(); playback.clear(); authorities.clear(); });
       return { open, play, stop, browse, enableSharedVideo };
     }
   };
