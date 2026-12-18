@@ -124,8 +124,11 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     const base = { area, hotelHidden: false, hotelHeld: 'F', hotelLight: true, hotelLightDraw: 1, hotelBeam: false };
     const finish = (intent) => {
       if (gesture && (gesture.until -= dt) <= 0) gesture = null;
-      return { ...intent, ...(friend && { friend }), order: nextOrder, say: says, action: { ...base, ...(gesture && { id: gesture.id, params: gesture.params }),
-        ...(gesture?.params.mode === 'unlock' && { hotelHeld: gesture.params.prop, hotelBeam: false }) } };
+      const point = gesture?.params?.position;
+      const lookTarget = Array.isArray(point) && point.length === 3 ? { x: point[0], y: point[1], z: point[2] } : null;
+      return { ...intent, ...(lookTarget && { lookTarget }), ...(friend && { friend }), order: nextOrder, say: says, action: { ...base, ...(gesture && { id: gesture.id, params: gesture.params }),
+        ...(gesture?.params.mode === 'unlock' && { hotelHeld: gesture.params.prop, hotelBeam: false }),
+        ...((base.hotelHidden || intent.visible === false) && { hotelBeam: false }) } };
     };
 
     if (runKey !== `${s.seed}:${s.attempt}`) {
@@ -177,7 +180,6 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     const danger = inDanger(s.phase);
     base.hotelFear = s.phase === 'waiting' ? 0.35 : s.phase === 'warning' || s.phase === 'rebound' ? 0.75 : s.phase === 'passing' || isChasePhase(s.phase) ? 1 : 0;
     base.hotelGaze = base.hotelFear ? Math.min(1, 0.45 + base.hotelFear * 0.75) : 0;
-    const here = rooms.find((room) => contains(room.bounds, at)) ?? frontier;
     base.hotelBeam = true; // Keep the flashlight on while exploring, even in powered rooms.
     if (entering) {
       if (s.phase === 'warning') says.push(kind === 'hush' ? 'hush' : 'warning');
