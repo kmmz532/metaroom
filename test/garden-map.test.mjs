@@ -13,6 +13,7 @@ test('Garden map has reachable main facilities', () => {
       const context = new Proxy({}, {
         get(target, key) {
           if (key === 'getImageData' || key === 'createImageData') return () => ({ data: new Uint8ClampedArray(canvas.width * canvas.height * 4) });
+          if (key === 'measureText') return text => ({ width: text.length * 10 });
           if (key === 'createRadialGradient' || key === 'createLinearGradient') return () => ({ addColorStop() {} });
           return target[key] ?? (() => {});
         }

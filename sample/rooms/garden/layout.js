@@ -11,7 +11,7 @@ export const GARDEN_ENTRY = { x: GARDEN.x, z: GARDEN.z + GARDEN.half - 1 };
 
 // Facility anchors in garden-local coordinates. The map board labels them.
 export const PLACES = {
-  plaza: { x: 0, z: 0, label: '噴水広場' },
+  plaza: { x: 0, z: 3.2, label: '噴水広場' },
   hotel: { x: HOTEL_SITE.x, z: HOTEL_SITE.z + 3.5, label: 'ホテル' },
   clubroom: { x: 3, z: -22, label: '部室へ' },
   stage: { x: 15.5, z: 13, label: 'ステージ・動画' },
@@ -42,9 +42,9 @@ export const GARDEN_PATHS = [
   { id: 'gate-walk', kind: 'curve', width: 2.6, points: [[0, -13.4], [0.8, -17.5], [2.8, -21.8]] },
   { id: 'hotel-walk', kind: 'curve', width: 2.6, points: [[-6.2, -11], [-8.4, -15.5], [-8, -21.5]] },
   { id: 'flower-walk', kind: 'curve', width: 2, points: [[-8.4, -15], [-10.4, -13.4], [-12.4, -13.2]] },
-  { id: 'pavilion-walk', kind: 'curve', width: 2.2, points: [[8.84, -8.84], [10.2, -12.3], [12.4, -15]] },
-  { id: 'stage-walk', kind: 'curve', width: 2.6, points: [[3.2, 19], [8, 17.2], [11.8, 14.3]] },
-  { id: 'stage-link', kind: 'curve', width: 2.4, points: [[8.84, 8.84], [11, 10.4], [12.6, 11.8]] },
+  { id: 'pavilion-walk', kind: 'curve', width: 2.2, points: [[8.84, -8.84], [10, -13.2], [12.2, -15.2]] },
+  { id: 'stage-walk', kind: 'curve', width: 2.6, points: [[3.2, 19], [8, 17.2], [11.4, 14.5]] },
+  { id: 'stage-link', kind: 'curve', width: 2.4, points: [[8.84, 8.84], [10.6, 10.2], [12, 11.3]] },
   { id: 'stage-court', kind: 'disc', x: 15.5, z: 13, radius: 4.6 },
   { id: 'mirror-lounge', kind: 'rect', x: 16, z: 0, width: 5, depth: 10 },
   { id: 'play-court', kind: 'disc', x: -14.5, z: 8.5, radius: 4 },
