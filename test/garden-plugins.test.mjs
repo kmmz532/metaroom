@@ -21,3 +21,22 @@ test('daylight is day at noon, night at midnight and dusky at sunset', () => {
   assert.equal(daylightAt(18).dusk, 1);
   assert.equal(daylightAt(12).dusk, 0);
 });
+
+test('choicePref stores a choice, matches select strings and lists one settings item', async () => {
+  const { choicePref } = await import('../src/prefs.js');
+  const store = new Map();
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  let filter;
+  const changes = [];
+  const pref = choicePref({ hooks: { filter: (_name, fn) => { filter = fn; } }, name: 'test-distance', choices: [0, 10, 20], label: 'Distance', onChange: (v) => changes.push(v) });
+  assert.equal(pref.get(), 0);
+  pref.set('20');
+  assert.equal(pref.get(), 20);
+  pref.set('99');
+  assert.deepEqual(changes, [20]);
+  const [item] = filter([]);
+  assert.equal(item.value(), '20');
+  assert.deepEqual(Object.keys(item.options), ['0', '10', '20']);
+  assert.equal(JSON.parse([...store.values()][0]), 20);
+  delete globalThis.localStorage;
+});

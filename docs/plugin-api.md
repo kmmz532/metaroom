@@ -399,6 +399,10 @@ room.add(glass);
 
 `daylight` は、端末の時刻から夜の度合い `night`（0 は昼、1 は夜）と夕焼けの度合い `dusk` を求める。値が変わると、フック `daylight:change`（`{ night, dusk, hour }`）で通知する。`state()` は今の値を返す。`createSky({ radius, stars })` は空と星の `THREE.Group` を返し、昼夜に合わせて色を変える。`now` で時刻の取得方法を、`dawn`・`dusk`（`[開始, 終了]` の時）で明暗が切り替わる時間帯を変更できる。
 
+## water プラグイン
+
+`water` は池や噴水の水面を作る。`create({ radius, color })` は、中心を原点として上を向いた円い水面の `THREE.Group` を返す。画質（`auto`・`low`・`high`）は設定画面で選び、すぐに反映する。`high`（`auto` ではマウスの端末）は周りを映して揺らぎ、`low` は法線マップを流すだけの軽い面にする。`distance`（既定 18 m）より離れた水面は12フレームに1回だけ映し直す。
+
 ## video-player プラグイン
 
 `video-player` は、`screen` プラグインの画面に YouTube の動画か HTTPS の動画ファイルを映す。`open(screenId, { title })` は URL を入力するダイアログを開き、`play(screenId, url)` は再生し（使用できない URL なら `false`）、`stop(screenId)` は停止する。画面が非表示になると再生を停止する。URL の判定は `metaroom/plugins/video-player/media-source.js` の `mediaSource(url)` で行う。
@@ -525,6 +529,8 @@ room.add(glass);
 | `buildKeyBindingEditor({keyBindings, defaults, groups, labels, …})` | キー設定の編集画面を作る |
 | `createElement(tag, className, props)` | DOM 要素を作り、クラスとプロパティをまとめて設定する |
 | `wrapAngle(angle)` | 角度を -π〜π に収める |
+| `isShown(object)` | 物と、その親がすべて表示されているか（`metaroom/util.js`） |
+| `choicePref({ hooks, filter, name, choices, fallback, label, optionLabel, share, onChange })` | 選択肢から選ぶ設定（`metaroom/prefs.js`）。保存・読み込みと、設定画面の項目（既定はフック `settings:quality`）をまとめて行い、`{ get, set }` を返す |
 | `VIEW` | 視点モードの値（`FIRST`・`SECOND`・`THIRD`） |
 | `proceduralTexture({ key, size, fill, paint, color, deferred })` | キャンバスに描くテクスチャ（`metaroom/procedural-texture.js`）。描画はアイドル時間に1枚ずつ行い、それまでは `fill` の単色を表示する。同じ `key` のテクスチャは共有する。`normalMapFrom(texture, { key, strength })` は明るさを高さとみなした法線マップを作る。`flushProceduralTextures()` は待っている描画をすぐ行う |
 

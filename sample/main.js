@@ -54,12 +54,6 @@ const app = createMetaroom({
 });
 const { t, frame, scene, host, hooks, dialog, showToast } = app;
 const settings = app.settings;
-app.hooks.filter('settings:quality', items => [...items, {
-  type: 'select', label: '水面の描画品質（再読み込み後に反映）',
-  options: { auto: '自動', low: '低', high: '高' },
-  value: () => localStorage.getItem('sample:water-quality') ?? 'auto',
-  set: value => { if (['auto', 'low', 'high'].includes(value)) localStorage.setItem('sample:water-quality', value); }
-}]);
 const menu = app.menu;
 host.use(help({frame}));
 frame.toolbar.append(document.getElementById('toolbar-items').content.cloneNode(true));

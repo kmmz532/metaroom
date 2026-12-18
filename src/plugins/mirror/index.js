@@ -11,7 +11,8 @@
 //   quality(): 今の画質 / setQuality(画質)
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { loadPref, savePref } from '../../prefs.js';
+import { choicePref } from '../../prefs.js';
+import { isShown } from '../../util.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 
@@ -24,13 +25,8 @@ export const MIRROR_QUALITY = {
   standard: { size: 1024, samples: 4 },
   high: { size: 2048, samples: 4 }
 };
-const isQuality = (value) => Object.hasOwn(MIRROR_QUALITY, value);
 const FRAME = 0.05; // 枠の幅（m）
 
-const isShown = (object) => {
-  for (let o = object; o; o = o.parent) if (!o.visible) return false;
-  return true;
-};
 const isTouch = () => globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
 
 export default function mirror({ quality: initial, distance = 12, prefPrefix = '' } = {}) {
@@ -40,7 +36,19 @@ export default function mirror({ quality: initial, distance = 12, prefPrefix = '
     setup(context) {
       const { renderer, scene, hooks, t } = context;
       const key = `${prefPrefix}mirror-quality`;
-      let quality = loadPref(key, initial ?? (isTouch() ? 'low' : 'standard'), isQuality, { share: 'mirror-quality' });
+      const setting = choicePref({
+        hooks,
+        name: key,
+        choices: Object.keys(MIRROR_QUALITY),
+        fallback: initial ?? (isTouch() ? 'low' : 'standard'),
+        share: 'mirror-quality',
+        label: () => t('mirror.quality'),
+        optionLabel: (id) => t(`mirror.quality.${id}`),
+        onChange: () => {
+          for (const entry of mirrors) applyQuality(entry);
+        }
+      });
+      const quality = () => setting.get();
       const mirrors = new Set();
       const blank = new THREE.MeshStandardMaterial({ color: 0x9aa5ad, roughness: 0.4, metalness: 0.1 });
       const frustum = new THREE.Frustum();
@@ -49,7 +57,7 @@ export default function mirror({ quality: initial, distance = 12, prefPrefix = '
       const at = new THREE.Vector3();
 
       function applyQuality({ surface, reflection, width, height }) {
-        const level = MIRROR_QUALITY[quality];
+        const level = MIRROR_QUALITY[quality()];
         surface.material = level ? reflection : blank;
         const target = surface.getRenderTarget();
         if (!level) {
@@ -70,7 +78,7 @@ export default function mirror({ quality: initial, distance = 12, prefPrefix = '
         const entry = { group, surface, width, height, reflection: surface.material, reflect: surface.onBeforeRender };
         // VR では目ごとにカメラが変わるため、Reflector の通常の手順（本体の描画の途中）で描く
         surface.onBeforeRender = (...args) => {
-          if (renderer.xr.isPresenting && MIRROR_QUALITY[quality]) entry.reflect(...args);
+          if (renderer.xr.isPresenting && MIRROR_QUALITY[quality()]) entry.reflect(...args);
         };
         group.add(surface);
         if (frame !== null) {
@@ -98,7 +106,7 @@ export default function mirror({ quality: initial, distance = 12, prefPrefix = '
         });
       }
       function reflectAll(camera) {
-        if (!MIRROR_QUALITY[quality] || renderer.xr.isPresenting || mirrors.size === 0) return;
+        if (!MIRROR_QUALITY[quality()] || renderer.xr.isPresenting || mirrors.size === 0) return;
         const visible = visibleMirrors(camera);
         if (visible.length === 0) return;
         const { player } = context;
@@ -121,22 +129,6 @@ export default function mirror({ quality: initial, distance = 12, prefPrefix = '
         { priority: -100 }
       );
 
-      function setQuality(value) {
-        if (!isQuality(value)) return;
-        quality = value;
-        savePref(key, value);
-        for (const entry of mirrors) applyQuality(entry);
-      }
-      hooks.filter('settings:quality', (items) => [
-        ...items,
-        {
-          type: 'select',
-          label: t('mirror.quality'),
-          options: Object.fromEntries(Object.keys(MIRROR_QUALITY).map((id) => [id, t(`mirror.quality.${id}`)])),
-          value: () => quality,
-          set: setQuality
-        }
-      ]);
       context.onDispose(() => {
         for (const { group, surface, reflection } of mirrors) {
           group.removeFromParent();
@@ -150,7 +142,7 @@ export default function mirror({ quality: initial, distance = 12, prefPrefix = '
         mirrors.clear();
         blank.dispose();
       });
-      return { create, quality: () => quality, setQuality };
+      return { create, quality, setQuality: setting.set };
     }
   };
 }

@@ -7,6 +7,7 @@ import paint from 'metaroom/plugins/paint';
 import screen from 'metaroom/plugins/screen';
 import spatialPen from 'metaroom/plugins/spatial-pen';
 import videoPlayer from 'metaroom/plugins/video-player';
+import water from 'metaroom/plugins/water';
 import memberBoard from '../../plugins/member-board/index.js';
 import { createGarden } from './index.js';
 import { GARDEN, GARDEN_BOUNDS } from './layout.js';
@@ -17,7 +18,8 @@ const at = (x, z, y) => (y === undefined ? { x: GARDEN.x + x, z: GARDEN.z + z } 
 
 export function installGarden(app, group) {
   const { host, hooks, dialog, showToast } = app;
-  const garden = createGarden(group);
+  if (!host.plugins.has('water')) host.use(water({ prefPrefix: 'sample:' }));
+  const garden = createGarden(group, { createWater: host.plugins.get('water').create });
   // Hidden until the area system shows it, so lobby frames skip garden work.
   group.visible = false;
   const inGarden = () => group.visible;

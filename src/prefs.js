@@ -49,3 +49,30 @@ export function savePref(name, value) {
     localStorage.setItem(PREFIX + name, JSON.stringify(value));
   } catch {}
 }
+
+// 選択肢から選ぶ設定。保存・読み込みと、設定画面の項目（フック filter に select を追加）をまとめて行う。
+//   name: 保存する名前 / choices: 選択肢（文字列か数値）/ fallback: 既定（省略時は先頭）
+//   label・optionLabel(choice): 表示名（設定画面を開くたびに呼ぶため、言語の切り替えに追従する）
+//   share: ほかのワールドへ引き継ぐ id（loadPref と同じ）/ onChange(value): 変わったとき
+// 戻り値: { get(), set(value) }
+export function choicePref({ hooks, filter = 'settings:quality', name, choices, fallback = choices[0], label, optionLabel = String, share, onChange }) {
+  let value = loadPref(name, fallback, (v) => choices.includes(v), share ? { share } : {});
+  const set = (next) => {
+    const choice = choices.find((c) => String(c) === String(next));
+    if (choice === undefined || choice === value) return;
+    value = choice;
+    savePref(name, choice);
+    onChange?.(choice);
+  };
+  hooks?.filter(filter, (items) => [
+    ...items,
+    {
+      type: 'select',
+      label: typeof label === 'function' ? label() : label,
+      options: Object.fromEntries(choices.map((c) => [c, optionLabel(c)])),
+      value: () => String(value),
+      set
+    }
+  ]);
+  return { get: () => value, set };
+}

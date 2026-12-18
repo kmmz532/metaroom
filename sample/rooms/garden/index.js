@@ -13,7 +13,7 @@ export { HOTEL_SITE } from './hotel-site.js';
 
 // Builds the garden's meshes, colliders and seats under gardenGroup.
 // Lighting follows applyDaylight({ night }) from the daylight plugin.
-export function createGarden(gardenGroup, { loadTextures = true } = {}) {
+export function createGarden(gardenGroup, { loadTextures = true, createWater } = {}) {
   const group = new THREE.Group();
   group.position.set(GARDEN.x, 0, GARDEN.z);
   gardenGroup.add(group);
@@ -44,7 +44,7 @@ export function createGarden(gardenGroup, { loadTextures = true } = {}) {
     group.add(light);
     return light;
   });
-  const updateFountain = createFountainEffects(group, FOUNTAIN.x, FOUNTAIN.z);
+  const updateFountain = createFountainEffects(group, FOUNTAIN.x, FOUNTAIN.z, createWater);
   const nightTint = new THREE.Color(0x657da6);
   const surfaces = [m.grass, m.stone, m.wood].map(mat => ({ mat, base: mat.color.clone() }));
 

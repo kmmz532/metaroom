@@ -1,12 +1,16 @@
 import * as THREE from 'three';
-import { addFountainWater } from './water.js';
 import { createFountainJets } from './fountain.js';
 
-export function createFountainEffects(group, fountainX, fountainZ) {
+// createWater({ radius }) supplies the basin surface (the water plugin); omitted in tests.
+export function createFountainEffects(group, fountainX, fountainZ, createWater) {
   const updateJets = createFountainJets(group, { x: fountainX, z: fountainZ });
   const transform = new THREE.Object3D();
   const ripples = [];
-  addFountainWater(group, fountainX, 0.39, fountainZ, 1.45);
+  const surface = createWater?.({ radius: 1.45 });
+  if (surface) {
+    surface.position.set(fountainX, 0.39, fountainZ);
+    group.add(surface);
+  }
   const splashCount = 48;
   let activeSplashes = splashCount;
   const splashes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.018, 5, 4), new THREE.MeshPhysicalMaterial({ color: 0xd9f3ff, roughness: .15, clearcoat: 1, transparent: true, opacity: 0.65, depthWrite: false }), splashCount);

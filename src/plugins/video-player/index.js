@@ -6,16 +6,12 @@
 //   play(screenId, url): 再生する。URL が使えなければ false を返す
 //   stop(screenId): 止めて画面を戻す
 import { mediaSource } from './media-source.js';
+import { isShown } from '../../util.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 
 export const lang = { ja_jp, en_us };
 export { mediaSource };
-
-const isShown = (object) => {
-  for (let o = object; o; o = o.parent) if (!o.visible) return false;
-  return true;
-};
 
 export default function videoPlayer() {
   return {
