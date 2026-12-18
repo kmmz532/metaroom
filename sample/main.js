@@ -59,6 +59,15 @@ if (new URLSearchParams(location.search).has('debug')) globalThis.metaroomSample
 
 const { t, frame, scene, host, hooks, dialog, showToast } = app;
 const settings = app.settings;
+let autoPortal = loadPref('sample:auto-portal', true, (value) => typeof value === 'boolean');
+host.settings.add({
+  id: 'portal',
+  label: t('sample.portal.settings'),
+  items: [{ type: 'toggle', label: t('sample.portal.auto'), value: () => autoPortal, set: (value) => {
+    autoPortal = Boolean(value);
+    savePref('sample:auto-portal', autoPortal);
+  } }]
+});
 const menu = app.menu;
 // デバッグ（URL に ?debug=1 を付けると、重さの数値と記録のパネルを表示する）
 host.use(debug());
@@ -187,8 +196,9 @@ host.use(
         id,
         areas,
         anchor: gate,
+        name: () => t(id === 'to-garden' ? 'sample.portal.garden' : 'sample.portal.room'),
         reach: 0.5,
-        auto: true,
+        auto: () => autoPortal,
         teleport: true,
         destination: () => exitOf(other),
         facing: () => exitOf(other).facing
@@ -197,7 +207,7 @@ host.use(
   })
 );
 
-installAiTestRoom(app, gardenGroup);
+installAiTestRoom(app, gardenGroup, () => autoPortal);
 
 // ---- ほかのワールドへのポータル（world-link プラグイン） ----
 // 部室のワールドへつなぐ。spawn に world-gate を付けて開かれたときは、庭のこのポータルの前に着く
@@ -216,7 +226,7 @@ host.use(
         area: 'garden',
         anchor: worldGate,
         reach: 0.5,
-        auto: true,
+        auto: () => autoPortal,
         name: () => t('sample.world.clubroom')
       }
     ],
