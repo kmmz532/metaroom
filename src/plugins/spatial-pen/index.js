@@ -230,6 +230,56 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       ].filter(item => item.visible()).map(item => ({
         target: pen.position, reach: 1.8, name: 'お絵かきペン', verb: item.label, run: item.run
       })) });
+      const toolbar = document.createElement('div');
+      toolbar.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:100;display:none;gap:6px;flex-wrap:wrap;justify-content:center;max-width:90vw;pointer-events:auto';
+      document.body.append(toolbar);
+      let pressed = false;
+      let pressGeneration = 0;
+      async function beginDraw() {
+        if (!equipped || !active() || pressed) return;
+        pressed = true;
+        const generation = ++pressGeneration;
+        if (await acquire()) {
+          if (!pressed || generation !== pressGeneration || !equipped || !active()) { await finish(); return; }
+          drawing = true;
+          current = null;
+        }
+      }
+      function endDraw() {
+        if (!pressed) return;
+        pressed = false;
+        ++pressGeneration;
+        if (drawing) void finish();
+      }
+      function button(label, run) {
+        const b = document.createElement('button');
+        b.textContent = label;
+        b.style.cssText = 'padding:10px 14px;border:1px solid #ffffff55;border-radius:8px;background:#202938;color:white;touch-action:none';
+        b.addEventListener('click', e => { e.stopPropagation(); run?.(); });
+        toolbar.append(b);
+        return b;
+      }
+      const drawButton = button('長押しで描画');
+      drawButton.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); drawButton.setPointerCapture(e.pointerId); void beginDraw(); });
+      for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) drawButton.addEventListener(event, endDraw);
+      button('色', () => { color = (color + 1) % colors.length; current = null; });
+      button('太さ', () => { width = (width + 1) % widths.length; current = null; });
+      button('元に戻す', async () => { if (!pressed && await acquire()) { strokes = strokes.slice(0, -1); rebuild(); await finish(); } });
+      const mouseDown = e => {
+        if (e.button === 0 && e.target instanceof HTMLCanvasElement && equipped && active()) void beginDraw();
+      };
+      const mouseUp = e => { if (e.button === 0) endDraw(); };
+      window.addEventListener('pointerdown', mouseDown);
+      window.addEventListener('pointerup', mouseUp);
+      window.addEventListener('pointercancel', endDraw);
+      window.addEventListener('blur', endDraw);
+      context.onDispose(() => {
+        toolbar.remove();
+        window.removeEventListener('pointerdown', mouseDown);
+        window.removeEventListener('pointerup', mouseUp);
+        window.removeEventListener('pointercancel', endDraw);
+        window.removeEventListener('blur', endDraw);
+      });
       const tip = new THREE.Vector3();
       function eraseNear() {
         const next = [];
@@ -249,6 +299,8 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         if (changed) { strokes = next.slice(-32); rebuild(); }
       }
       context.hooks.on('frame', (dt, camera) => {
+        toolbar.style.display = active() && equipped ? 'flex' : 'none';
+        if ((!active() || !equipped) && pressed) endDraw();
         holdBlend = THREE.MathUtils.lerp(holdBlend, active() && equipped ? 1 : 0, 1 - Math.exp(-12 * dt));
         if (!active()) {
           if (drawing) void finish();
