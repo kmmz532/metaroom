@@ -16,7 +16,7 @@ async function load(profile) {
   const dtype = adapter.features.has('shader-f16') ? 'q4f16' : 'q4';
   const generate = await pipeline('text-generation', profile.id, { revision: profile.revision, device: 'webgpu', dtype, progress_callback });
   // 実際に生成できることを確かめ、シェーダーの準備も済ませる
-  await generate([{ role: 'user', content: 'こんにちは' }], { max_new_tokens: 1 });
+  await generate([{ role: 'user', content: 'こんにちは' }], { max_new_tokens: 1, ...(profile.thinkingTemplate && {tokenizer_encode_kwargs:{enable_thinking:false}}) });
   // Observe the device actually used by ONNX Runtime, when exposed by its backend.
   const device = env.backends.onnx.webgpu?.device;
   device?.lost?.then(info => postMessage({ type: 'device-lost', message: 'WebGPU device lost: ' + info.reason + ' ' + info.message }));
@@ -24,9 +24,11 @@ async function load(profile) {
   return generate;
 }
 let loading;
+let profile=DEFAULT_MODEL;
 function initialize(modelId) {
   if(loading)return;
-  loading=load(MODEL_PROFILES[modelId]??DEFAULT_MODEL);
+  profile=MODEL_PROFILES[modelId]??DEFAULT_MODEL;
+  loading=load(profile);
   loading.then(
   (generate) => postMessage({ type: generate ? 'ready' : 'unsupported' }),
   (error) => postMessage({ type: 'error', message: String(error?.message || error) })
@@ -55,11 +57,12 @@ onmessage = ({ data: { type, id, messages, structured, tools, temperature, maxNe
         temperature: temperature ?? (structured ? 0.3 : 0.5),
         top_k: 50,
         repetition_penalty: structured ? 1.05 : 1.12,
-        ...(tools?.length && { tokenizer_encode_kwargs: { tools } })
+        ...((tools?.length || profile.thinkingTemplate) && { tokenizer_encode_kwargs: { ...(tools?.length && {tools}), ...(profile.thinkingTemplate && {enable_thinking:false}) } })
       });
       const generated=output?.generated_text;
       text=typeof generated==='string'?generated:generated?.at(-1)?.content??'';
       if(typeof text!=='string')text='';
+      if(profile.thinkingTemplate)text=text.replace(/<think>[\s\S]*?<\/think>/g,'').replace(/<think>[\s\S]*$/,'').replace(/^\s*<\/think>/,'').trim();
     } catch (error) {
       if (stopping.interrupted) return;
       console.error('AI companion reply failed', error);
