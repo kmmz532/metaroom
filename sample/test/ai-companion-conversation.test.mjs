@@ -93,13 +93,14 @@ test('a new user turn cancels stale generation without restarting the model', as
   brain.start();
   worker.onmessage({ data: { type: 'ready' } });
   const idle = brain.reply([{ role:'user', content:'idle' }]);
-  const first = sent[0].id;
+  assert.deepEqual(sent[0], { type: 'initialize', modelId: brain.model().id });
+  const first = sent[1].id;
   brain.cancel();
   assert.equal(await idle, '');
-  assert.deepEqual(sent[1], { type: 'cancel', id: first });
+  assert.deepEqual(sent[2], { type: 'cancel', id: first });
   const user = brain.reply([{ role:'user', content:'ラーメンとうどんどっちがいい？' }]);
   worker.onmessage({ data: { type: 'reply', id: first, text:'噴水に行こう' } });
-  worker.onmessage({ data: { type: 'reply', id: sent[2].id, text:'うどんかな' } });
+  worker.onmessage({ data: { type: 'reply', id: sent[3].id, text:'うどんかな' } });
   assert.equal(await user, 'うどんかな');
   assert.equal(brain.status(), 'ready');
   brain.stop();
