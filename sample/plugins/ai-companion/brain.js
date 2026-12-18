@@ -13,6 +13,7 @@ export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = (
   let status = 'off';
   let serial = 0;
   let lastError = null;
+  let lastReplyReason = null;
   let configuration = null;
   const waiting = new Map();
   function setStatus(next, detail) {
@@ -89,6 +90,7 @@ export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = (
       } else if (data.type === 'reply') {
         if (!waiting.has(data.id)) return;
         lastError = null;
+        lastReplyReason = data.reason ?? null;
         recoveries = 0;
         finish(data.id, data.text);
       }
@@ -118,6 +120,7 @@ export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = (
       return true;
     },
     lastError: () => lastError,
+    lastReplyReason: () => lastReplyReason,
     start() {
       if (worker) return;
       if (!gpu()) return setStatus('unsupported');
@@ -134,6 +137,7 @@ export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = (
       }
     },
     reply(messages, { structured = false, tools = null, temperature, maxNewTokens, reasoning = false, onThought } = {}) {
+      lastReplyReason = null;
       if (status !== 'ready') return Promise.resolve('');
       return new Promise((resolve) => {
         const id = ++serial;

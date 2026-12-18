@@ -45,6 +45,7 @@ onmessage = ({ data: { type, id, messages, structured, tools, temperature, maxNe
   pending.set(id, stopping);
   queue = queue.then(async () => {
     let text = '';
+    let reason = null;
     try {
       if(!loading)initialize(DEFAULT_MODEL.id);
       const generate = await loading;
@@ -69,6 +70,7 @@ onmessage = ({ data: { type, id, messages, structured, tools, temperature, maxNe
         const end = text.indexOf('</think>');
         const thought = (end < 0 ? text : text.slice(0, end)).replace(/^\s*<think>\s*/, '').trim();
         if (thought && !stopping.interrupted) postMessage({ type: 'thought', id, text: thought });
+        if (end < 0) reason = 'reasoning-incomplete';
         text = end < 0 ? '' : text.slice(end + 8);
       }
       if(profile.thinkingTemplate)text=text.replace(/<think>[\s\S]*?<\/think>/g,'').replace(/<think>[\s\S]*$/,'').replace(/^\s*<\/think>/,'').trim();
@@ -78,6 +80,6 @@ onmessage = ({ data: { type, id, messages, structured, tools, temperature, maxNe
       postMessage({ type: 'reply-error', id, message: String(error?.message || error) });
       return;
     } finally { pending.delete(id); }
-    if (!stopping.interrupted) postMessage({ type: 'reply', id, text });
+    if (!stopping.interrupted) postMessage({ type: 'reply', id, text, reason: reason ?? (text.trim() ? null : 'empty-output') });
   });
 };

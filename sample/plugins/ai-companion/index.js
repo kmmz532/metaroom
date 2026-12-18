@@ -770,11 +770,11 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
                 try {
                   let raw=await brain.reply(decisionMessages(request.facts),{temperature:useReasoning&&!request.facts.danger&&brain.model().thinkingTemplate ? .6 : .3,maxNewTokens:useReasoning&&!request.facts.danger&&brain.model().thinkingTemplate?384:12,reasoning:useReasoning&&!request.facts.danger,onThought:text=>{if(showThoughts&&version===requestVersion&&currentGame()===playing&&present())chat.overlay.show({name:`${displayName()} (Thinking · Action)`,text:text.length>240?`${text.slice(0,240)}…`:text,kind:'chat'});}});
                   if (!parseDecision(raw,request.facts) && useReasoning && !request.facts.danger && brain.model().thinkingTemplate && version===requestVersion && currentGame()===playing && present() && !queued) {
-                    lastDecision='reasoning output invalid; retrying without reasoning';
+                    lastDecision=`${brain.lastReplyReason() ?? 'invalid-action'}; retrying without reasoning`;
                     raw=await brain.reply(decisionMessages(request.facts),{temperature:.2,maxNewTokens:24,reasoning:false});
                   }
                   const action=parseDecision(raw,request.facts);
-                  if(action && version===requestVersion && currentGame()===playing && present() && playing.applyDecision?.(request,action)){acceptedCount++;lastDecision=`LLM: ${action}`;}else lastDecision=action?'rejected / stale':`invalid: ${String(raw).slice(0,60)||'(empty)'}`;
+                  if(action && version===requestVersion && currentGame()===playing && present() && playing.applyDecision?.(request,action)){acceptedCount++;lastDecision=`LLM: ${action}`;}else lastDecision=action?'rejected / stale':`invalid (${brain.lastReplyReason() ?? brain.lastError() ?? 'action-format'}): ${String(raw).slice(0,60)||'(empty)'}`;
                 }catch(error){lastDecision='error';console.error('Companion decision failed',error);}
                 finally{playing.finishDecision?.(request);thinking=false;if(queued)void drainAgent();}
               })();
