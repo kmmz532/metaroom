@@ -360,7 +360,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     }
     pause = Math.max(0, pause - dt);
     if (pause) return finish({ face: gesture ? { x: gesture.params.position[0], z: gesture.params.position[2] } : player });
-    const ready = s.phase === 'safe' && (!frontier.plan.keyPlace || s.key) && finaleReady(s) && objectiveReady(s) && !livingMembers(s).some(([, code]) => code);
+    const ready = (s.phase === 'safe' || difficultyOf(s) === 'hard' && s.phase === 'rebound') && (!frontier.plan.keyPlace || s.key) && finaleReady(s) && objectiveReady(s) && !livingMembers(s).some(([, code]) => code);
     const playerRoom = rooms.find((room) => contains(room.bounds, player));
     if (playerRoom === frontier && s.phase !== 'opening') roomTime += dt;
     const helping = order === 'follow' && roomTime > HELP_DELAY && playerRoom === frontier;
@@ -372,7 +372,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       }
       if (!ready || (body.blocked && !lead)) {
         nextOrder = 'follow';
-        says.push(s.phase !== 'safe' ? 'notYet' : frontier.plan.keyPlace && !s.key ? 'noKey' : 'notYet');
+        says.push((s.phase !== 'safe' && !(difficultyOf(s) === 'hard' && s.phase === 'rebound')) ? 'notYet' : frontier.plan.keyPlace && !s.key ? 'noKey' : 'notYet');
         return finish({ face: player });
       }
       if (distance(at, frontier.exit) <= 0.7) {
