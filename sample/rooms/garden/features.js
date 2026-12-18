@@ -259,7 +259,7 @@ export function entrance(kit, m) {
     width: 2.6, height: 3.2, pixels: 240, name: 'garden-map',
     paint: (ctx, w, h) => drawGardenMap(ctx, w, h, here)
   });
-  signboard(kit, m, 5.6, 20.9, 'ステージ・動画 →', ['スクリーンの前で', '「動画再生」を選択'], { width: 2.2, height: 1.1 });
+  // signboard(kit, m, 5.6, 20.9, 'ステージ・動画 →', ['スクリーンの前で', '「動画再生」を選択'], { width: 2.2, height: 1.1 });
   return signboard(kit, m, 4.4, 15.2, '参加者一覧', ['オフライン'], { yaw: -Math.PI / 2 });
 }
 
