@@ -7,6 +7,9 @@
 //   world(): { boxes(), bounds }（避ける箱と歩ける範囲） / leave(id): 参加を取りやめる
 //   calm(): 危険がなく、遠回しな頼み方にも応じてよいか（省略可）
 //   situation(): 会話モデルに渡す状況。[言語ファイルのキー, 値] の配列
+import { extractAvatarFiles } from '@metaroom/avatar/avatar-files.js';
+import { AVATAR_FILE_ACCEPT } from 'metaroom/avatar/avatar-loader.js';
+import * as fflate from 'fflate';
 import { createAvatarSession } from 'metaroom/avatar/avatar-session.js';
 import { loadPref, savePref } from 'metaroom/prefs.js';
 import { createBody } from './body.js';
@@ -118,15 +121,14 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
 
       // ---- アバター ----
       let files = 0;
-      const addFile = (blob) => {
+      const addFile = (entries) => {
         const id = `file-${++files}`;
-        models.push({ id, url: URL.createObjectURL(blob) });
+        models.push({ id, entries });
         return id;
       };
       async function customModel() {
         const saved = await session.load();
-        const entry = saved?.entries[0];
-        return entry ? addFile(entry.blob) : null;
+        return saved?.entries.length ? addFile(saved.entries) : null;
       }
       async function showAvatar() {
         if (!body) return;
@@ -172,13 +174,15 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         savePref(pref('avatar'), id);
         void showAvatar();
       }
-      const picker = Object.assign(document.createElement('input'), { type: 'file', accept: '.vrm' });
+      const picker = Object.assign(document.createElement('input'), { type: 'file', accept: AVATAR_FILE_ACCEPT, multiple: true });
       picker.addEventListener('change', async () => {
-        const file = picker.files[0];
+        const files = Array.from(picker.files);
         picker.value = '';
-        if (!file) return;
+        if (!files.length) return;
         try {
-          await session.save([{ path: file.name, name: file.name, guid: '', blob: file }], []);
+          const entries = await extractAvatarFiles(files, { fflate });
+          if (!entries.some(entry => /\.(vrm|glb|gltf|fbx|pmx|pmd)$/i.test(entry.name))) throw new Error('No supported avatar model');
+          await session.save(entries, []);
           setAvatar(CUSTOM);
         } catch (error) {
           console.error('AI companion avatar could not be stored', error);
@@ -715,7 +719,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         sendClock += dt;
         if (sendClock >= SEND_SECONDS) {
           sendClock %= SEND_SECONDS;
-          // 読み込んだ VRM はほかの参加者が持っていないため、標準のアバターで表示してもらう
+          // 読み込んだアバターはほかの参加者が持っていないため、標準のアバターで表示してもらう
           if (body.isVisible()) send('state', packState(body.record, { avatar: choice === CUSTOM ? '' : choice, name:companionName, ...body.motion() }));
           else if (sentVisible) send('state', null);
           sentVisible = body.isVisible();
