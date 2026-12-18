@@ -7,15 +7,22 @@ test('hotel touch controls reuse guarded commands and restore lobby class',()=>{
  globalThis.document={createElement:node,body:{classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)}}};
  try{
   let blocked=false,modal=false,prone=false;
-  const hud=node(),player={movement:{isProne:()=>prone,state:{deepCrouchBlend:0}}};
-  const ui=createHotelTouchUi({hud,player,t:k=>k,app:{modal:{isOpen:()=>modal},controls:{run:id=>calls.push(id)}},hooks:{applyFilters:()=>!blocked}});
+  const hud=node(),player={view:{state:{mode:'firstPerson'}},movement:{isProne:()=>prone,state:{deepCrouchBlend:0}}};
+  const ui=createHotelTouchUi({hud,player,t:(k,params)=>params?.mode??k,app:{modal:{isOpen:()=>modal},controls:{run:id=>calls.push(id)}},hooks:{applyFilters:()=>!blocked}});
   ui.enter();assert.ok(classes.has('night-hotel-active'));
-  const [menu,actions]=hud.children[0].children;
+  const controls=hud.children[0].children;
+  const menu=controls.find(n=>n.className==='night-hotel-touch-menu'),view=controls.find(n=>n.className==='night-hotel-touch-view'),actions=controls.find(n=>n.className==='night-hotel-touch-actions');
+  assert.ok(menu&&view&&actions);
   const [crawl,crouch,jump]=actions.children;
-  jump.listeners.click();menu.listeners.click();assert.deepEqual(calls,['jump','menu']);
-  blocked=true;crouch.listeners.click();assert.equal(calls.length,2);
-  blocked=false;modal=true;jump.listeners.click();assert.equal(calls.length,2);
+  jump.listeners.click();menu.listeners.click();view.listeners.click();assert.deepEqual(calls,['jump','menu','cycleView']);
+  blocked=true;crouch.listeners.click();view.listeners.click();assert.equal(calls.length,3);
+  blocked=false;modal=true;jump.listeners.click();view.listeners.click();assert.equal(calls.length,3);
+  modal=false;
   prone=true;ui.update(true);assert.equal(crawl.getAttribute('aria-pressed'),'true');assert.equal(jump.disabled,true);
+  assert.equal(view.disabled,false);assert.equal(view.textContent,'metaroom.player.view.firstPerson');
+  player.view.state.mode='thirdPerson';ui.update(false,true);
+  assert.equal(view.textContent,'metaroom.player.view.thirdPerson');assert.equal(view.disabled,true);
+  ui.update(false,false);assert.equal(view.disabled,false);assert.equal(jump.disabled,false);
   ui.guide('crouch');assert.ok(crouch.hasAttribute('data-guide'));assert.ok(!crawl.hasAttribute('data-guide'));
   ui.guide('jump');assert.ok(!crouch.hasAttribute('data-guide'));assert.ok(jump.hasAttribute('data-guide'));
   ui.leave();assert.equal(classes.size,0);assert.ok(!jump.hasAttribute('data-guide'));
