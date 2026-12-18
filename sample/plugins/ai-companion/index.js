@@ -643,10 +643,10 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             const offered=actionRequest?availableTools(actions).filter(tool=>!self||!['wander','follow','wait','stand'].includes(tool.name)):[];
             const userText=after?t('aiCompanion.prompt.actionResult',{request:after.text??'',tool:after.call.tool??after.call.steps?.map(s=>s.tool).join(', '),result:after.result}):text;
             const prompt=actionRequest
-              ?buildMessages({shots:examples(t),system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts:situation,tools:offered,history:self?[]:history.slice(-4),text:userText})
+              ?buildMessages({shots:examples(t),system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts:situation,tools:offered,history:self?[]:history.slice(-4),text:userText,autonomous:self})
               :{messages:buildConversationMessages({system:t('aiCompanion.prompt.conversation'),name:displayName(),facts:worldQuestion(userText)||after?situation:[],history:after?[]:history,text:userText}),tools:[]};
             const valid=()=>version===requestVersion&&present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!sender||people().some(p=>p.id===sender));
-            let raw=await brain.reply(prompt.messages,{structured:actionRequest,tools:prompt.tools,reasoning:useReasoning&&!after,onThought: text => { if (valid() && showThoughts) chat.overlay.show({ name: `${displayName()} (Thinking)`, text, kind: 'chat' }); }});
+            let raw=await brain.reply(prompt.messages,{structured:actionRequest,tools:prompt.tools,reasoning:useReasoning&&!after,maxNewTokens:self&&useReasoning&&brain.model().thinkingTemplate?384:undefined,onThought: text => { if (valid() && showThoughts) chat.overlay.show({ name: `${displayName()} (${self?'Thinking · Autonomous':actionRequest?'Thinking · Tool':'Thinking'})`, text:actionRequest&&text.length>240?`${text.slice(0,240)}…`:text, kind: 'chat' }); }});
             if(!valid())continue;
             let call=parseAgentOutput(raw);
             const choices=!actionRequest&&!after?choiceOptions(text):null;
@@ -673,7 +673,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             let reply=call?.reply?cleanReply(call.reply):'';
             if(choices&&!answersChoice(reply,choices))reply=t('aiCompanion.say.choice',{choice:choices[Math.floor(Math.random()*choices.length)]});
             if(!reply){if(!self)say(t('aiCompanion.say.unclear'));continue;}
-            if(self){if(!repeats(reply)){say(reply,moodOfReply(reply));remember(reply);}continue;}
+            if(self){if(reply.includes(t('aiCompanion.prompt.free'))||/\[Autonomous turn|誰も話しかけていない|no player has spoken/i.test(reply))continue;if(!repeats(reply)){say(reply,moodOfReply(reply));remember(reply);}continue;}
             say(reply,moodOfReply(reply)??moodOfReply(text??''));remember(reply);
             rememberTurn(after?.text??text??'',reply);
           }
