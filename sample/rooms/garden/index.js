@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { addFountainWater } from './water.js';
 import { createFountainJets } from './fountain.js';
-import { GARDEN_PATHS, walkwayConflicts, unreachableDestinations, reachabilityGrid, WALKWAYS } from './layout.js';
+import { GARDEN_PATHS, walkwayConflicts, unreachableDestinations, reachabilityGrid } from './layout.js';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 
 import { createHotelExterior, HOTEL_SITE } from './hotel.js';
@@ -453,7 +453,7 @@ export function createGarden(gardenGroup, { loadTextures = true } = {}) {
       ].map(([dx, dz]) => new THREE.Vector3(x + dx, 0.09, z + dz));
       debug.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color, depthTest: false })));
     };
-    for (const path of WALKWAYS) outline(path.x, path.z, path.width + 0.6, path.depth + 0.6, 0x22dd88);
+    for (const path of GARDEN_PATHS) outline(path.x, path.z, path.width + 0.6, path.depth + 0.6, 0x22dd88);
     const conflicts = new Set(walkwayConflicts(colliders, GARDEN).map(hit => hit.box));
     for (const box of colliders) outline((box.minX + box.maxX) / 2 - GARDEN.x, (box.minZ + box.maxZ) / 2 - GARDEN.z,
       box.maxX - box.minX, box.maxZ - box.minZ, conflicts.has(box) ? 0xff3333 : 0xffcc55);
