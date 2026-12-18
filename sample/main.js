@@ -82,8 +82,8 @@ const HALF = 4;
 const CEILING = 2.8;
 const { colliders, seats } = createLobby(roomGroup, HALF, CEILING);
 
-// ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 10 m × 奥行き 10 m） ----
-createGarden(gardenGroup);
+// ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 28 m × 奥行き 28 m） ----
+const garden = createGarden(gardenGroup);
 
 // ---- エリア（歩ける空間。createPlayer が今いるエリアの範囲にプレイヤーとカメラを収める） ----
 host.registries.register('area', 'room', {
@@ -100,7 +100,8 @@ host.registries.register('area', 'garden', {
     maxX: GARDEN.x + GARDEN.half,
     minZ: GARDEN.z - GARDEN.half,
     maxZ: GARDEN.z + GARDEN.half
-  }
+  },
+  colliders: () => garden.colliders
 });
 
 // ---- ポータル（portal プラグイン。入ると、もう一方のエリアのポータルの前へ移る） ----
