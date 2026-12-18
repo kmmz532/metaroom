@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { env, pipeline } from '@huggingface/transformers';
 import { parseAgentOutput, validateToolArgs } from '../agent-tools.js';
 import { MODEL, REVISION } from '../model.js';
-import { buildMessages, TOOL_SPECS } from '../tool-specs.js';
+import { buildMessages, examples, TOOL_SPECS } from '../tool-specs.js';
 
 const option = (name, fallback) => {
   const at = process.argv.indexOf(name);
@@ -27,7 +27,7 @@ for (const item of cases) {
   const scene = scenes[item.scene];
   const tools = scene.tools.map((name) => ({ name, ...TOOL_SPECS[name] }));
   const text = item.free ? lang['aiCompanion.prompt.free'] : item.text;
-  const { messages, tools: definitions } = buildMessages({ system: lang['aiCompanion.prompt.system'], now: lang['aiCompanion.prompt.now'], name: 'AI', facts: scene.facts, tools, text });
+  const { messages, tools: definitions } = buildMessages({ shots: examples((key) => lang[key]), system: lang['aiCompanion.prompt.system'], now: lang['aiCompanion.prompt.now'], name: 'AI', facts: scene.facts, tools, text });
   const started = performance.now();
   const output = await generate(messages, { max_new_tokens: 192, do_sample: false, repetition_penalty: 1.05, tokenizer_encode_kwargs: { tools: definitions } });
   ms += performance.now() - started;

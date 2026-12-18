@@ -17,7 +17,7 @@ import { cleanReply, readOrder } from './orders.js';
 import { availableTools, parseAgentOutput } from './agent-tools.js';
 import { createTricks, EMOTES, readTrick } from './tricks.js';
 import { createActionPlan } from './action-plan.js';
-import { buildMessages, TOOL_SPECS } from './tool-specs.js';
+import { buildMessages, examples, TOOL_SPECS } from './tool-specs.js';
 import { createStyle, DEFAULT_STYLE, ROAM_RADIUS, STYLES } from './style.js';
 import { openCustomizeDialog } from 'metaroom/plugins/avatar-customize/dialog.js';
 import { readCustomValue } from 'metaroom/avatar/avatar-customize.js';
@@ -463,7 +463,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             const facts=(playing?.situation()??[PLACES[here]?[PLACES[here]]:['aiCompanion.prompt.area',{area:here??'-'}]]).map(([key,values])=>t(key,values));
             // 自分から動くときは、今の歩き回りや追従と重なるツールを見せない
             const offered=availableTools(actions).filter(tool=>!(self||after)||!['wander','follow','wait','stand'].includes(tool.name));
-            const prompt=buildMessages({system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts,tools:after?[]:offered,history:after?[...history.slice(-HISTORY),{role:'tool',content:JSON.stringify({tool:after.call.tool??after.call.steps?.map(s=>s.tool),result:after.result})}]:history.slice(-HISTORY),text:after?null:text});
+            const prompt=buildMessages({shots:examples(t),system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts,tools:after?[]:offered,history:after?[...history.slice(-HISTORY),{role:'tool',content:JSON.stringify({tool:after.call.tool??after.call.steps?.map(s=>s.tool),result:after.result})}]:history.slice(-HISTORY),text:after?null:text});
             const raw=await brain.reply(prompt.messages,{structured:true,tools:prompt.tools});
             if(version!==requestVersion||!present()||!talk||here!==player.areas.currentId()||playing!==currentGame()||sender&&!people().some(p=>p.id===sender))continue;
             const call=parseAgentOutput(raw);

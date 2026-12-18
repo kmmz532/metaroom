@@ -19,10 +19,29 @@ export const TOOL_SPECS = {
 };
 
 // 会話モデルへ渡すメッセージと、チャットのテンプレートへ渡すツールの定義。facts は今の状況の文、history は直近のやり取り
-export function buildMessages({ system, now, name, facts, tools, history = [], text }) {
+// 雑談には言葉で、頼みごとにはツールで答える例。例のツールが今使えるときだけ入れる
+export function examples(say) {
+  return [
+    { user: say('aiCompanion.example.chat'), reply: say('aiCompanion.example.chatReply') },
+    { user: say('aiCompanion.example.act'), call: '[emote(name="wave")]', tool: 'emote' },
+    { user: say('aiCompanion.example.praise'), reply: say('aiCompanion.example.praiseReply') }
+  ];
+}
+function exampleTurns(shots, tools) {
+  const names = new Set(tools.map((tool) => tool.name));
+  return shots
+    .filter((shot) => !shot.tool || names.has(shot.tool))
+    .flatMap((shot) => [
+      { role: 'user', content: shot.user },
+      { role: 'assistant', content: shot.call ? `<|tool_call_start|>${shot.call}<|tool_call_end|>` : shot.reply }
+    ]);
+}
+
+export function buildMessages({ system, now, name, facts, tools, history = [], text, shots = [] }) {
   return {
     messages: [
       { role: 'system', content: `${system}\nYour name: ${JSON.stringify(name)}\n${now}${facts.join('')}\n${TOOL_INSTRUCTIONS}` },
+      ...exampleTurns(shots, tools),
       ...history,
       ...(text == null ? [] : [{ role: 'user', content: text }])
     ],
