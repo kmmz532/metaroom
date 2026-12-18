@@ -10,6 +10,7 @@ import {
   normalizeAvatarSize,
   prepareAvatarMeshes
 } from '@metaroom/avatar/avatar-convert.js';
+import { stabilizeVrmSprings } from '@metaroom/avatar/avatar-springs.js';
 import { borrowLocalAvatar } from '@metaroom/avatar/avatar-share.js';
 import { annotateSharedGaze } from './shared-gaze.js';
 import { createCustomizer, readCustomization } from './avatar-customize.js';
@@ -57,6 +58,7 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
     if (definition) createCustomizer(definition, model); // 標準の見た目にする
     const rig = setupNaturalPoseAndBones(model, vrm);
     fitAvatar(root, model, height);
+    stabilizeVrmSprings(vrm);
     return { root, vrm, rig, definition, parts: definition ? [] : collectAvatarParts(model) };
   }
 
