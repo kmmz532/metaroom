@@ -259,7 +259,7 @@ export default function videoPlayer() {
           refresh();
           dialog.closeDialog();
         };
-        end.onclick = () => { context.plugin('monitor')?.close(id); stop(id); refresh(); };
+        end.onclick = () => { context.plugin('monitor')?.close(id); stop(id); browse(id, ''); refresh(); };
         const reload = document.createElement('button');
         reload.type = 'button';
         reload.className = 'btn';
