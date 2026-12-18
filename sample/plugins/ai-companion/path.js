@@ -1,5 +1,5 @@
 // 当たり判定の箱（{ minX, maxX, minZ, maxZ }）を避ける経路を、格子の上の A* で求める
-const inside = (p, b, r) => p.x > b.minX - r && p.x < b.maxX + r && p.z > b.minZ - r && p.z < b.maxZ + r;
+import { overlapsBoxXZ as inside } from 'metaroom/player/collision.js';
 export function isFree(p, boxes, radius) {
   for (let i = 0; i < boxes.length; i++) if (inside(p, boxes[i], radius)) return false;
   return true;
