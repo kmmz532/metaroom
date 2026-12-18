@@ -48,9 +48,9 @@ export function installAiTestRoom(app, gardenGroup) {
   exit.rotation.y = Math.PI;
   group.add(exit);
   portal.add({ id: 'to-ai-test-room', areas: ['garden', AI_TEST_AREA], anchor: entrance,
-    reach: 0.9, teleport: true, name: 'AI Test Room', verb: 'Enter',
+    reach: 0.5, auto: true, teleport: true, name: 'AI Test Room', verb: 'Enter',
     destination: () => ({ x, z: z + 3.8 }), facing: () => Math.PI });
   portal.add({ id: 'ai-test-room-to-garden', areas: [AI_TEST_AREA, 'garden'], anchor: exit,
-    reach: 0.9, teleport: true, name: 'Garden', verb: 'Return',
+    reach: 0.5, auto: true, teleport: true, name: 'Garden', verb: 'Return',
     destination: () => ({ x: AI_TEST_GATE.x, z: AI_TEST_GATE.z - 1.2 }), facing: () => Math.PI });
 }
