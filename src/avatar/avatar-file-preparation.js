@@ -95,7 +95,7 @@ export async function prepareAvatarFiles(fileEntries, { textures, loadingUI = {s
     const unityMaterials = await readUnityMaterials(fileEntries);
     sw.lap('.mat の読み取り');
 
-    // 画像の変換と登録。同じ名前・同じサイズの画像（Unity 側と配布フォルダの重複など）は1回だけ変換する
+    // 画像の変換と登録。同一 Blob の画像は1回だけ変換する
     const imageFiles = fileEntries.filter((item) => /\.(png|jpg|jpeg|bmp|webp|tga|sph|spa)$/i.test(item.name));
     const urlCache = new Map();
     const pooledKeys = new Set();
@@ -127,6 +127,14 @@ export async function prepareAvatarFiles(fileEntries, { textures, loadingUI = {s
         }
       })
     );
+    // glTF の外部バッファは画像変換せず、そのまま登録する。
+    for (const item of fileEntries.filter(item => /\.bin$/i.test(item.name))) {
+      const url = textures.track(item.blob);
+      urlByPath.set(normalizePath(item.path), url);
+      const name = item.name.toLowerCase();
+      if (!urlByName.has(name)) urlByName.set(name, url);
+      else if (urlByName.get(name) !== url) urlByName.set(name, null);
+    }
     sw.lap('画像の準備');
     // .mat に割り当てられた画像は表示に使うため、モデルの解析と並行して縮小を始めておく
     const matGuids = new Set([...unityMaterials.values()].map((v) => v.guid));
@@ -157,7 +165,7 @@ export async function prepareAvatarFiles(fileEntries, { textures, loadingUI = {s
     const manager = new THREE.LoadingManager();
     const texturesSettled = trackPendingLoads(manager);
     manager.setURLModifier((url) => {
-      if (url.startsWith('data:')) return url;
+      if (/^(data:|blob:|https?:)/i.test(url)) return url;
       let decoded = url;
       try { decoded = decodeURIComponent(url); } catch {}
       const clean = normalizePath(decoded);
