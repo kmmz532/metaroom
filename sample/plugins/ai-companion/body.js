@@ -10,9 +10,8 @@ import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createDefaultAvatars } from 'metaroom/avatar/default-avatars.js';
 import { createOverheadAnchor } from 'metaroom/avatar/overhead-anchor.js';
 import { headLookToward, rigHipY } from 'metaroom/avatar/pose.js';
-import { clearLine, findPath, freeSpotNear, isFree, spotBeside, START_CLEARANCE } from './path.js';
+import { clearLine, findPath, freeSpotNear, spotBeside, START_CLEARANCE } from './path.js';
 import { avatarPartPosition } from 'metaroom/player/view-camera.js';
-import { withinBoundsXZ } from 'metaroom/player/collision.js';
 import { seatFront } from 'metaroom/player/sitting.js';
 import { createCharacter, worldMove } from 'metaroom/player/character.js';
 import { companionFearFace } from '../surprised/scared-face.js';
@@ -103,11 +102,8 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   let planAge = Infinity;
   let failedGoal = null; // 経路が見つからなかった行き先
   let stuck = 0;
-  let slot = null; // ついて歩くときの立ち位置 { from: 決めたときのプレイヤーの位置, at }
   let pace = 0; // 歩く速さ。急に歩き出したり止まったりしないよう、目標の速さへ少しずつ近づける
-  let walking = false;
   let lastFriend = null;
-  const friendVelocity = { x: 0, z: 0 };
   let placed = false;
   let visible = false;
   let fearTime=0,previousFear=0;
@@ -181,10 +177,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     stuck = 0;
     pace = 0;
     lastHeading = null;
-    slot = null;
-    walking = false;
     lastFriend = null;
-    friendVelocity.x = friendVelocity.z = 0;
     placed = true;
   }
 
@@ -226,20 +219,13 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     }
     if (lastFriend && lastFriend.id !== intent.friend?.id) {
       lastFriend = null;
-      friendVelocity.x = friendVelocity.z = 0;
-      slot = path = null;
+      path = null;
       planAge = Infinity;
       stuck = 0;
     }
-    if (lastFriend && dt > 0) {
-      const k = Math.min(1, dt * 8);
-      friendVelocity.x += ((friend.x - lastFriend.x) / dt - friendVelocity.x) * k;
-      friendVelocity.z += ((friend.z - lastFriend.z) / dt - friendVelocity.z) * k;
-    }
     lastFriend = { id: intent.friend?.id, x: friend.x, z: friend.z };
-    let { goal, reach } = intent;
+    const { goal, reach } = intent;
     // Follow a destination, not the friend's instantaneous movement.
-    slot = null;
     const legs = []; // このフレームの移動。経由点ごとに分ける
     const done = (p) => distance(p, goal) <= reach && (intent.accept?.(p) ?? true);
     if (visible && intent.fixed) {
@@ -276,9 +262,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
         at = target;
         path.shift();
       }
-      walking = legs.length > 0;
     } else {
-      walking = false;
       pace = 0;
       path = null;
       planAge = Infinity;
