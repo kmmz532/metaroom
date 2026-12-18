@@ -88,5 +88,25 @@ export function createHotelAnimation(context) {
     const weights=fearWeights(faceParts,strength,fearTime,{waiting:fearPhase==='waiting',reduced:reducedMotion.matches});
     setCustomExpression(weights);
   }
-  return { play, fear, updateFear };
+  function exhaustion() {
+    const action = {
+      duration: 3,
+      blendTime: .22,
+      body(time) {
+        const weight = ease(time/.25)*(1-ease((time-2.55)/.45));
+        const breath = Math.sin(time*Math.PI*3.4);
+        return { lean: weight*(24+3*breath), crouch: weight*(.14+.025*breath) };
+      }
+    };
+    player.playEmote('hotel-exhaustion', action, {});
+  }
+  context.register('avatar-action', 'hotel-exhaustion', () => ({
+    duration: 3, blendTime: .22,
+    body(time) {
+      const weight = ease(time/.25)*(1-ease((time-2.55)/.45));
+      const breath = Math.sin(time*Math.PI*3.4);
+      return { lean: weight*(24+3*breath), crouch: weight*(.14+.025*breath) };
+    }
+  }));
+  return { play, fear, updateFear, exhaustion };
 }
