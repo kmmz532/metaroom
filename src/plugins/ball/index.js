@@ -45,13 +45,16 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       let held = false;
       let holdBlend = 0;
       let throwTime = 0;
+      let throwPhase = 0;
+      const throwDuration = .62;
+      const releasePhase = .56;
       let throwSpeed = 0;
       let throwLift = 0;
       const handWorld = new THREE.Vector3();
       const localHand = new THREE.Vector3();
-      context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend) }));
-      context.hooks.filter('multiplayer:action', action => ({ ...action, ballHold: Math.max(action.ballHold ?? 0, holdBlend) }));
-      context.hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, THREE.MathUtils.clamp(Number(action.ballHold) || 0, 0, 1)) }));
+      context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend), ballThrow: Math.max(pose.ballThrow ?? 0, throwPhase) }));
+      context.hooks.filter('multiplayer:action', action => ({ ...action, ballHold: Math.max(action.ballHold ?? 0, holdBlend), ballThrow: Math.max(action.ballThrow ?? 0, throwPhase) }));
+      context.hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, THREE.MathUtils.clamp(Number(action.ballHold) || 0, 0, 1)), ballThrow: THREE.MathUtils.clamp(Number(action.ballThrow) || 0, 0, 1) }));
       let stored = true;
       const active = () => portal.area() === area;
       const peers = worlds.get(group) ?? new Set();
@@ -109,10 +112,24 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       function reset() {
         held = false;
         throwTime = 0;
+        throwPhase = 0;
         stored = true;
         velocity.set(0, 0, 0);
         mesh.position.set(spawn.x, radius, spawn.z);
       }
+      function startThrow(speed = 6, lift = 3.8) {
+        if (!active() || !held || throwPhase || !allowed()) return;
+        throwPhase = .001;
+        throwTime = throwDuration * releasePhase;
+        throwSpeed = speed;
+        throwLift = lift;
+      }
+      const clickThrow = event => {
+        if (event.button !== 0 || !active() || !held) return;
+        if (!(event.target instanceof HTMLCanvasElement) && !document.pointerLockElement) return;
+        startThrow();
+      };
+      window.addEventListener('mousedown', clickThrow);
       context.register('interactable', id, {
         action() {
           if (!active()) return null;
@@ -125,10 +142,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
               if (!(await acquire())) return;
               if (!active()) { await release(); return; }
               if (held) {
-                if (throwTime > 0) return;
-                throwTime = .24;
-                throwSpeed = 6;
-                throwLift = 3.8;
+                startThrow();
               } else {
                 stored = false;
                 held = true;
@@ -147,10 +161,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           velocity.y = 1.8;
         }},
         { label: 'パス：' + label, visible: () => active() && held, run: () => {
-          if (throwTime > 0) return;
-          throwTime = .24;
-          throwSpeed = 4;
-          throwLift = 1.5;
+          startThrow(4, 1.5);
         }},
         { label: '返す：' + label, visible: active, run: async () => { if (await acquire()) { reset(); await release(); } } }
       ].filter(item => item.visible()).map(item => ({
@@ -162,6 +173,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           colliders().some(c => x + radius > c.minX && x - radius < c.maxX && z + radius > c.minZ && z - radius < c.maxZ);
       }
       context.hooks.on('frame', dt => {
+        if (throwPhase) { throwPhase += dt / throwDuration; if (throwPhase >= 1) throwPhase = 0; }
         soundClock = Math.max(0, soundClock - dt);
         const targetBlend = active() && held ? (throwTime > 0 ? .55 : 1) : 0;
         holdBlend = THREE.MathUtils.lerp(holdBlend, targetBlend, 1 - Math.exp(-12 * dt));
@@ -198,7 +210,6 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           mesh.position.y += radius * .65;
           if (throwTime > 0) {
             throwTime = Math.max(0, throwTime - dt);
-            mesh.position.addScaledVector(forward(), (.24 - throwTime) * .65);
             if (throwTime === 0) {
               held = false;
               velocity.copy(forward().multiplyScalar(throwSpeed));
@@ -241,6 +252,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         }
       });
       context.onDispose(() => {
+        window.removeEventListener('mousedown', clickThrow);
         if (owns) mp.locks.release(key);
         peers.delete(body);
         mesh.removeFromParent();
