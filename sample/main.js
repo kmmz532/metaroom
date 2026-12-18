@@ -323,6 +323,19 @@ host.use(
 const mp = host.plugins.get('multiplayer');
 // AIの仲間。設定画面で有効にするまで、姿・メニュー・会話モデルは用意しない
 host.use(aiCompanion({ avatars, seats: areaSeats }));
+let memberBoardKey = '';
+hooks.on('frame', () => {
+  if (!gardenGroup.visible) return;
+  const mp = host.plugins.get('multiplayer');
+  const rows = mp.isConnected()
+    ? ['Online: ' + (mp.members().length + 1), 'You', ...mp.members().map(id => mp.memberLabel(id))]
+    : ['Offline', 'You'];
+  const key = JSON.stringify(rows);
+  if (key !== memberBoardKey) {
+    memberBoardKey = key;
+    garden.updateMembers(rows);
+  }
+});
 host.use(nightHotel({
   roomGroup,
   extraEntrances: [{
