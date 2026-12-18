@@ -51,7 +51,9 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 8), new THREE.MeshBasicMaterial({ color: colors[0] }));
       group.add(pen);
       let equipped = false;
-      const rest = new THREE.Vector3(spawn.x, 0.95, spawn.z);
+      const rest = new THREE.Vector3(spawn.x, spawn.y ?? 0.95, spawn.z);
+      const restRotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+      pen.quaternion.copy(restRotation);
       pen.position.copy(rest);
       pen.visible = true;
       context.register('interactable', key, {
@@ -59,7 +61,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
           if (!active()) return null;
           return { target: pen.position, name: 'Drawing pen', verb: equipped ? 'Return' : 'Pick up', reach: 1.6,
             run: async () => {
-              if (equipped) { await finish(); equipped = false; pen.position.copy(rest); }
+              if (equipped) { await finish(); equipped = false; pen.position.copy(rest); pen.quaternion.copy(restRotation); }
               else equipped = true;
             }
           };
@@ -125,7 +127,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         if (changed) { strokes = next.slice(-32); rebuild(); }
       }
       context.hooks.on('frame', (dt, camera) => {
-        if (!active()) { if (drawing) void finish(); equipped = false; pen.position.copy(rest); return; }
+        if (!active()) { if (drawing) void finish(); equipped = false; pen.position.copy(rest); pen.quaternion.copy(restRotation); return; }
         if (!equipped || !camera) return;
         if (owns) { clock += dt; if (clock >= 0.8) { clock = 0; mp.locks.renew(key); } }
         camera.getWorldDirection(tip);
