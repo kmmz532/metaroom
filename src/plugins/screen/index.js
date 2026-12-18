@@ -17,6 +17,7 @@ import { createVisibilityCapture } from './visibility.js';
 import { maskClipPath } from './clip-path.js';
 
 const DEG = Math.PI / 180;
+const OCCLUDER = new THREE.MeshBasicMaterial({ color: 0x000000 });
 const HOLE = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending });
 
 // 要素の4隅（左上・右上・右下・左下）を画面上の4点へ写す射影変換を、CSS の matrix3d で表す
@@ -346,11 +347,6 @@ export default function screen(options = {}) {
           const b = bounds(other);
           return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
         });
-        if (overlap) {
-          generation++;
-          api.setOperationClip(screen.id, 'inset(100%)');
-          return result;
-        }
         capture ??= createVisibilityCapture(context.renderer);
         if (!capture.pending) {
           const version = generation;
@@ -358,7 +354,22 @@ export default function screen(options = {}) {
           const transform = element.wrapper.style.transform;
           const width = window.innerWidth;
           const height = window.innerHeight;
-          void capture.capture().then(mask => {
+          let reading;
+          if (overlap) {
+            const others = api.ids().map(id => api.get(id)).filter(other => other !== screen && other.element);
+            const materials = others.map(other => other.mesh.material);
+            try {
+              for (const other of others) other.mesh.material = OCCLUDER;
+              draw();
+              reading = capture.capture();
+            } finally {
+              others.forEach((other, i) => { other.mesh.material = materials[i]; });
+              draw();
+            }
+          } else {
+            reading = capture.capture();
+          }
+          void reading.then(mask => {
             if (!mask || version !== generation || api.operatingScreen() !== screen || screen.element !== element ||
                 element.wrapper.style.transform !== transform || width !== window.innerWidth || height !== window.innerHeight) return;
             api.setOperationClip(screen.id, maskClipPath(mask.pixels, mask.width, mask.height, width, height).clipPath);
