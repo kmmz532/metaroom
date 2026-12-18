@@ -120,20 +120,11 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       };
 
       // ---- アバター ----
-      let files = 0;
       let avatarRequest = 0;
       let fileRequest = 0;
-      const addFile = (entries) => {
-        const id = `file-${++files}`;
-        for (let i = models.length - 1; i >= 0; i--) {
-          if (models[i].entries) models.splice(i, 1);
-        }
-        models.push({ id, entries });
-        return id;
-      };
       async function customModel() {
         const saved = await session.load();
-        return saved?.entries.length ? addFile(saved.entries) : null;
+        return saved?.entries.length ? { entries: saved.entries } : null;
       }
       async function showAvatar() {
         if (!body) return;
@@ -203,7 +194,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           }
           const selection = ++avatarRequest;
           const current = () => ticket === fileRequest && selection === avatarRequest && body === target;
-          const model = addFile(entries);
+          const model = { entries };
           const committed = await target.setAvatar(model, null, async () => {
             if (!current()) return false;
             await session.save(entries, []);
