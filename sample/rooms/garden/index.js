@@ -410,9 +410,11 @@ export function createGarden(gardenGroup) {
   const transform = new THREE.Object3D();
   const ripples = [];
   // Water2 is optional at runtime; the original basin surface stays as fallback.
-  const useWater = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
+  let waterQuality = 'auto';
+  try { waterQuality = localStorage.getItem('sample:water-quality') ?? 'auto'; } catch { /* storage unavailable */ }
+  const useWater = waterQuality === 'high' || (waterQuality === 'auto' && typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches);
   if (useWater) {
-    const surface = new Water(new THREE.CircleGeometry(1.45, 48), { color: 0x649eae, scale: 2, flowDirection: new THREE.Vector2(1, 0.4), textureWidth: 256, textureHeight: 256 });
+    const surface = new Water(new THREE.CircleGeometry(1.45, 48), { color: 0x649eae, scale: 2, flowDirection: new THREE.Vector2(1, 0.4), textureWidth: waterQuality === 'high' ? 512 : 256, textureHeight: waterQuality === 'high' ? 512 : 256 });
     surface.rotation.x = -Math.PI / 2;
     surface.position.set(fountainX, 0.39, fountainZ);
     group.add(surface);
