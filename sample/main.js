@@ -140,7 +140,7 @@ const me = createPlayer(app, {
   // 歩ける範囲と当たり判定は、上で登録したエリアから決まる
   seats: areaSeats,
   prefPrefix: 'sample:',
-  blocked: () => menu.state.open || roomDialog.open || chatUi.overlay.isOpen(),
+  blocked: () => menu.state.open || Boolean(host.plugins.get('multiplayer')?.isPanelOpen?.()) || Boolean(host.plugins.get('chat')?.overlay?.isOpen?.()),
   avatar: {
     // sample/avatars/ に置いた VRM（表示名と身長は avatars.json）。動作確認用に、URL に ?noavatar を付けると読み込まない
     defaultModels: new URLSearchParams(location.search).has('noavatar') ? [] : avatars,
