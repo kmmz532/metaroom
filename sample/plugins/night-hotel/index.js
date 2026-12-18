@@ -177,7 +177,23 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(overridden||!inHotel()||player.photo.state.active)return overridden;
         if(spectating()){
           const target=spectatorTarget();
-          if(target){const at=target.position,yaw=target.heading;camera.position.set(at.x,at.y+Math.max(.35,target.avatarHeight*.88*(1-.72*target.prone)),at.z);camera.lookAt(camera.position.x+Math.sin(yaw),camera.position.y,camera.position.z+Math.cos(yaw));}
+          if(target){
+            const at=target.position,view=player.view;
+            const height=target.avatarHeight*(1-.72*(target.prone??0));
+            orbitHead.copy(at);orbitHead.y+=Math.max(.35,height*.88);
+            const {yaw,pitch}=view.state;
+            const bounds=roomAt(at)?.bounds;
+            view.setYaw(target.heading);view.setPitch(view.state.mode===1?0:.08);
+            try {
+              view.update({head:orbitHead,baseY:at.y,height,clamp:pos=>{
+                if(bounds&&view.state.mode===2){
+                  pos.x=THREE.MathUtils.clamp(pos.x,bounds.minX+.12,bounds.maxX-.12);
+                  pos.z=THREE.MathUtils.clamp(pos.z,bounds.minZ+.12,bounds.maxZ-.12);
+                }
+                pos.y=THREE.MathUtils.clamp(pos.y,.15,2.66);
+              }});
+            } finally {view.setYaw(yaw);view.setPitch(pitch);}
+          }
           return true;
         }
         if(closetCamera()==='peek'){
@@ -718,6 +734,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const wasDown=!fresh&&isEliminated(prior,self()),down=isEliminated(s,self());
         document.body.classList.toggle('night-hotel-spectating',down&&!terminal(s.phase));
         if(down&&!wasDown&&!terminal(s.phase)){
+          player.view.setMode(1);
           travel=pending=hideMotion=bedAssist=deskAssist=null;localHidden=false;localCloset=null;restorePeekLook();
           flashlightOn=false;selected=-1;selectedCode='';heldCode='';lightDraw=0;glowTime=0;stopEmote(player.emote);
           context.showToast(t('hotel.eliminated'));
@@ -1639,12 +1656,15 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const at=outsideClosetCamera(localCloset,camera.position);camera.position.set(at.x,at.y,at.z);
           camera.lookAt(actor.position.x,actor.position.y+viewHeight()*.72,actor.position.z);
         }
-        const thirdPerson=!receptionTerminal.active()&&!spectating()&&player.view.state.mode===3&&!peeking;
+        const watched=spectating()?spectatorTarget():null;
+        const cameraActor=watched?.position??actor.position;
+        const cameraHeight=watched?watched.avatarHeight*(1-.72*(watched.prone??0)):viewHeight();
+        const thirdPerson=!receptionTerminal.active()&&(!spectating()||watched)&&player.view.state.mode===3&&!peeking;
         let pulling=false;
-        if(thirdPerson)pulling=doorCamera.update(rooms,camera.position,{x:actor.position.x,y:actor.position.y+viewHeight()*.88,z:actor.position.z},cameraDt,travel?.kind==='arrive'?travel.door:null);
+        if(thirdPerson)pulling=doorCamera.update(rooms,camera.position,{x:cameraActor.x,y:cameraActor.y+cameraHeight*.88,z:cameraActor.z},cameraDt,travel?.kind==='arrive'?travel.door:null);
         else doorCamera.reset();
-        if(thirdPerson&&!player.photo.state.active&&keepCameraOutsideFurniture(rooms,camera.position))camera.lookAt(actor.position.x,actor.position.y+viewHeight()*.72,actor.position.z);
-        updateCutaway(rooms,camera.position,actor.position,viewHeight(),thirdPerson,pulling);
+        if(thirdPerson&&!player.photo.state.active&&keepCameraOutsideFurniture(rooms,camera.position))camera.lookAt(cameraActor.x,cameraActor.y+cameraHeight*.72,cameraActor.z);
+        updateCutaway(rooms,camera.position,cameraActor,cameraHeight,thirdPerson,pulling);
         if (!receptionTerminal.active()&&!spectating()&&player.view.state.mode===2&&!peeking&&!player.view.isBodyFraming()) {
           const b=localRoom.bounds;
           camera.position.x=THREE.MathUtils.clamp(camera.position.x,b.minX+.12,b.maxX-.12);
