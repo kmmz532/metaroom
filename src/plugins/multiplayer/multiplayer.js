@@ -465,7 +465,8 @@ export function createMultiplayer({
     if (r.action && Number.isInteger(action.steps) && action.steps >= 0 && action.steps <= 0xffffffff) {
       r.action.steps = action.steps;
       const side = nextRemoteFootstep(r.footsteps, action.steps, r.actionAt);
-      if (side !== null) {
+      // 表示していないエリアにいる参加者の足音は鳴らさない
+      if (side !== null && r.shown !== false) {
         const spatial = spatialFor({ x: p[0], y: p[1], z: p[2] });
         const run = Number.isFinite(pose?.[5]) ? Math.max(0, Math.min(1, pose[5])) : 0;
         playFootstep(run, side, spatial);
@@ -668,6 +669,7 @@ export function createMultiplayer({
       const visible = hooks.check('multiplayer:remote-visible', remote);
       if (visible) shown.add(remote.id);
       const r = remotes.get(remote.id);
+      r.shown = visible;
       r.mesh.visible = r.ready && visible && !avatars.refs.has(remote.id);
     }
     const updatedMaterials = new Set();
