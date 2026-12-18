@@ -7,8 +7,6 @@ import { mergeConfig } from '../../config.js';
 import { loadPref, savePref } from '../../prefs.js';
 import { createChatBubbles } from './chat-bubbles.js';
 import { createChatOverlay } from './chat-overlay.js';
-import { parseChatInput, matchingChatCommands } from './chat-commands.js';
-import { runCommand } from '../../input/controls.js';
 import './chat-bubbles.css';
 
 export const lang = { ja_jp, en_us };
@@ -22,31 +20,20 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
     setup(context = {}) {
       const translate = t || context.t || ((key) => key);
       // 送信はフック chat:send でも受け取れる。onSend を渡せばそちらも呼ぶ
-      context.defineRegistry?.('chat-command');
-      const commands = context.registry?.('chat-command') ?? new Map();
-      const add = (id, value) => context.register && context.registry ? context.register('chat-command', id, value) : commands.set(id, value);
-      const list = () => Array.from(commands.entries()).map(([id, command]) => ({ id, ...command })).sort((a,b) => a.id.localeCompare(b.id));
-      const system = text => overlay.show({ text, kind: 'system' });
-      add('help', { description: translate('chat.command.help'), run: () => list().forEach(cmd => system('/'+cmd.id+' — '+cmd.description)) });
-      for (const [id, action] of [['view','cycleView'],['photo','photo']]) {
-        add(id, { description: translate('chat.command.'+id), run: () => {
-          const controls = context.registry?.('command');
-          if (!controls || context.hooks?.applyFilters('input:command', true, action) === false || !runCommand(controls, action)) system(translate('chat.command.unavailable'));
-        }});
-      }
-      const send = (text) => {
-        const parsed = parseChatInput(text);
-        if (parsed.kind === 'command') {
-          const command = commands.get(parsed.name);
-          if (!command) system(translate('chat.command.unknown', { name: parsed.name }));
-          else if (parsed.args && !command.acceptsArgs) system('/'+parsed.name+' — '+command.description);
-          else command.run(parsed.args, { reply: system });
-          return;
-        }
-        context.emit?.('chat:send', parsed.text);
-        onSend?.(parsed.text);
+      const reply = (text, { open = false } = {}) => {
+        if (open) overlay.open({ immediate: true });
+        overlay.show({ text, kind: 'system' });
       };
-      const overlay = createChatOverlay({ config: merged.overlay, t: translate, onSend: send, suggestions: text => matchingChatCommands(text, list()), parent, toolbar });
+      const send = (text) => {
+        const message = context.hooks ? context.hooks.applyFilters('chat:input', text, reply) : text;
+        if (typeof message !== 'string' || !message) return;
+        context.emit?.('chat:send', message);
+        onSend?.(message);
+      };
+      const overlay = createChatOverlay({
+        config: merged.overlay, t: translate, onSend: send, parent, toolbar,
+        suggestions: (text) => context.hooks?.applyFilters('chat:suggestions', [], text) ?? []
+      });
       const bubbles = createChatBubbles({ config: merged.bubble, parent });
       const namePreference = 'chat-show-names';
       let showNames = loadPref(namePreference, true, undefined, { share: namePreference });
@@ -54,6 +41,20 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
       const bubblePreference = 'chat-show-bubbles';
       let showBubbles = loadPref(bubblePreference, true, undefined, { share: bubblePreference });
       bubbles.showBubbles(showBubbles);
+      const display = {
+        get: (id) => id === 'names' ? showNames : showBubbles,
+        set(id, value) {
+          if (id === 'names') {
+            showNames = Boolean(value);
+            savePref(namePreference, showNames);
+            bubbles.showNames(showNames);
+          } else if (id === 'bubbles') {
+            showBubbles = Boolean(value);
+            savePref(bubblePreference, showBubbles);
+            bubbles.showBubbles(showBubbles);
+          }
+        }
+      };
       context.settings?.addSection({
         id: 'chat',
         order: 25,
@@ -64,21 +65,13 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
             type: 'toggle',
             label: translate('chat.showNames'),
             value: () => showNames,
-            set(value) {
-              showNames = value;
-              savePref(namePreference, value);
-              bubbles.showNames(value);
-            }
+            set: (value) => display.set('names', value)
           },
           {
             type: 'toggle',
             label: translate('chat.showBubbles'),
             value: () => showBubbles,
-            set(value) {
-              showBubbles = value;
-              savePref(bubblePreference, value);
-              bubbles.showBubbles(value);
-            }
+            set: (value) => display.set('bubbles', value)
           }
         ]
       });
@@ -98,7 +91,7 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
       context.on?.('frame', (_dt, camera) => {
         if (camera && !document.body.classList.contains('photo-mode')) bubbles.update(camera);
       });
-      return { overlay, bubbles };
+      return { overlay, bubbles, display };
     }
   };
 }

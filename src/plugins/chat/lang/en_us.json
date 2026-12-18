@@ -4,10 +4,5 @@
   "chat.placeholder": "Type a message and press Enter (Esc to close)",
   "chat.button": "Chat",
   "chat.showNames": "Show avatar display names",
-  "chat.showBubbles": "Show chat bubbles above avatars",
-  "chat.command.help": "List commands",
-  "chat.command.view": "Cycle camera view",
-  "chat.command.photo": "Toggle photo mode",
-  "chat.command.unknown": "Unknown command: /{name} (see /help)",
-  "chat.command.unavailable": "This action is unavailable right now"
+  "chat.showBubbles": "Show chat bubbles above avatars"
 }

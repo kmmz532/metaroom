@@ -636,4 +636,12 @@ const release = context.frame.suppressTopBar();
 context.onDispose(release);
 ```
 
-チャットのスラッシュコマンドは `context.register('chat-command', 'name', { description, run(args, { reply }), acceptsArgs: true })` で登録する（chat プラグインが必要）。`acceptsArgs` は省略時 false。`reply(text)` はローカルのシステムメッセージを表示する。`/help` で一覧、`//` で通常のスラッシュ付き発言を送れる。未知のコマンドは送信しない。
+## command プラグイン
+
+`host.use(command())` で独立したスラッシュコマンド機能を有効にする。chat がなくても `context.plugin('command').execute('/view first', { reply })` から実行できる。戻り値は通常の発言（文字列）か、コマンドを処理済みの場合は `null`。reply の既定はトースト通知。
+
+拡張は `context.register('slash-command', 'name', { description, run(args, { reply }), acceptsArgs: true, suggest: () => [{ id, description }] })` で登録する（command プラグインを先に読み込む）。旧 `chat-command` レジストリも互換のため受け付ける。両方に同じIDがあれば slash-command を優先する。引数を取る場合は acceptsArgs を true にする。suggest は省略可。未知・失敗したコマンドは発言として送信しない。非同期 run の失敗もローカル通知する。
+
+chat 自身は `chat:input` フィルター（文字列を変換し、null で送信を抑止。第2引数 reply）と `chat:suggestions` フィルター（候補配列、第2引数は入力文字列）だけを提供する。command を導入すると `/help` で一覧、`//` でスラッシュ付き発言のエスケープ、候補のタップまたは Tab で補完。chat 単体では通常の発言として扱う。
+
+標準コマンド: `/help [名前]`、`/view [first|second|third]`、`/photo`、`/jump`、`/sit`、`/crouch`、`/prone`、`/fullscreen`、`/menu`、`/controls`、`/interact`、`/emote [ID]`、`/wave`、`/cheer`、`/clap`、`/point`、`/speed [1–5]`、`/topbar [auto|always|hidden]`、`/where`、`/portal [ID]`、`/players`、`/volume [0–100]`、`/clear`、`/names [on|off|toggle]`、`/bubbles [on|off|toggle]`。既存の操作・ポータル制限を再利用する。対象プラグインや操作がなければ実行不能を通知する。Night Hotel は追加の `/flashlight` と `/slot 1–5` を登録する。

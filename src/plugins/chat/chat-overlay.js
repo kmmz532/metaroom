@@ -18,12 +18,24 @@ export function createChatOverlay({ config, t, onSend, suggestions = () => [], p
   });
   input.setAttribute('aria-label', t('chat.input'));
   input.setAttribute('enterkeyhint', 'send');
-  const hint = el('div', 'chat-command-hint', { hidden: true });
+  const hint = el('div', 'chat-input-suggestions', { hidden: true });
   let matches = [];
   const updateHint = () => {
     matches = suggestions(input.value);
     hint.hidden = !matches.length;
-    hint.textContent = matches.map(cmd => '/'+cmd.id+' — '+cmd.description).join('\n');
+    hint.replaceChildren();
+    for (const item of matches) {
+      const option = el('button', 'chat-input-suggestion', { type: 'button' });
+      option.textContent = item.completion + (item.description ? ' — ' + item.description : '');
+      option.addEventListener('pointerdown', (e) => e.preventDefault());
+      option.addEventListener('click', () => complete(item));
+      hint.append(option);
+    }
+  };
+  const complete = (item) => {
+    input.value = item.completion;
+    input.focus({ preventScroll: true });
+    updateHint();
   };
   form.append(hint, input);
   input.addEventListener('input', updateHint);
@@ -76,8 +88,7 @@ export function createChatOverlay({ config, t, onSend, suggestions = () => [], p
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Tab' && matches.length) {
       e.preventDefault();
-      input.value = '/'+matches[0].id+' ';
-      updateHint();
+      complete(matches[0]);
       return;
     }
     if (e.key === 'Escape') {
@@ -106,5 +117,5 @@ export function createChatOverlay({ config, t, onSend, suggestions = () => [], p
     button?.remove();
   };
 
-  return { open, close, show, isOpen: () => isOpen, dispose };
+  return { open, close, show, clear: () => log.replaceChildren(), isOpen: () => isOpen, dispose };
 }

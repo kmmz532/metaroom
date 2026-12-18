@@ -50,7 +50,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
   return {
     id: TOPIC,
     requires: ['portal', 'audio', 'multiplayer'],
-    optional: ['ai-companion'],
+    optional: ['ai-companion', 'command'],
     setup(context) {
       const { scene, player, hooks, t, camera } = context;
       const portal = context.plugin('portal');
@@ -1252,6 +1252,28 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       });
       retry.addEventListener('click', () => restart());
       context.register('command', 'hotelFlashlight', toggleLight);
+      if (context.plugin('command', { optional: true })) {
+        const runHotelCommand = (id, reply) => {
+          if (!inHotel() || spectating() || localHidden || hideMotion || travel ||
+              context.app.modal.isOpen() || terminal(snapshot.phase) ||
+              !hooks.applyFilters('input:command', true, id) || !context.controls.run(id)) {
+            reply(t('command.unavailable'));
+          }
+        };
+        context.register('slash-command', 'flashlight', {
+          description: t('hotel.flashlight'),
+          run: (_args, { reply }) => runHotelCommand('hotelFlashlight', reply)
+        });
+        context.register('slash-command', 'slot', {
+          description: t('hotel.inventory') + ' (1–5)',
+          acceptsArgs: true,
+          suggest: () => Array.from({ length: 5 }, (_, i) => ({ id: String(i + 1), description: '' })),
+          run: (args, { reply }) => {
+            if (!/^[1-5]$/.test(args)) return reply('/slot 1–5');
+            runHotelCommand('hotelSlot' + args, reply);
+          }
+        });
+      }
       context.register('keybind', 'hotelFlashlight', { key: 'KeyF', label: t('hotel.flashlight'), group: t('hotel.name') });
 
       function action(target, verb, name, run, reach = 1.3, seatedOk = false) {
