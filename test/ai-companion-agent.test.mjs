@@ -20,11 +20,12 @@ test('tool calls are validated again at execution',()=>{
  assert.equal(parseAgentOutput('{"tool":"wander","reply":"done"}'),null);
 });
 test('AI fear uses the same worried brows and trembling mouth as the player',()=>{
- const parts=new Set(['eyeWide','browSad','browUp','mouthO','mouthFrown','surprised']);
+ const parts=new Set(['eyeWide','browSad','browUp','mouthO','mouthFrown']);
  const weights=fearWeights(parts,1,.4);
  assert.equal(weights.browSad,1);assert.equal(weights.browUp,undefined);
  assert.equal(weights.mouthO+weights.mouthFrown,1);
  assert.deepEqual(companionFearFace(parts,1,.4),{expression:undefined,face:weights});
+ assert.deepEqual(companionFearFace(new Set([...parts,'surprised']),1,0),{expression:'surprised',face:{}});
  assert.deepEqual(companionFearFace(new Set(['surprised']),1,0),{expression:'surprised',face:{}});
  assert.deepEqual(companionFearFace(parts,0,0),{});
 });
