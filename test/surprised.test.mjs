@@ -4,9 +4,10 @@ import surprised,{surpriseMode,surpriseWeights} from '../sample/plugins/surprise
 import {collectExpressions,getActiveExpression,getLocalExpressionInput,setCustomExpression} from '@metaroom/avatar/avatar-expression-state.js';
 import {createPluginHost} from '../src/plugins.js';
 
-test('surprise prefers usable individual morphs over a nominal preset',()=>{
+test('surprise prefers native preset and falls back to individual morphs',()=>{
  const parts=new Set(['eyeWide','browUp','mouthO','mouthFrown']);
- assert.equal(surpriseMode(parts,true),'custom');
+ assert.equal(surpriseMode(parts,true),'native');
+ assert.equal(surpriseMode(parts,false),'custom');
  assert.equal(surpriseMode(new Set(['mouthOpen']),true),'native');
  assert.equal(surpriseMode(new Set(['mouthOpen']),false),'custom');
  assert.equal(surpriseMode(new Set(),false),null);
@@ -21,7 +22,7 @@ test('surprised menu applies facial weights and gentle gaze even with reduced mo
  const original=globalThis.matchMedia;
  globalThis.matchMedia=()=>({matches:true});
  try{
-  collectExpressions({}, {expressionManager:{getExpression:name=>['surprised','eyeWide','browUp','browSad','oh','mouthFrown'].includes(name)?{}:null}});
+  collectExpressions({}, {expressionManager:{getExpression:name=>['eyeWide','browUp','browSad','oh','mouthFrown'].includes(name)?{}:null}});
   setCustomExpression({});
   const host=createPluginHost();
   surprised({player:{controller:{eyes:{time:0}}}}).setup({hooks:host.hooks,menu:host.menu,t:x=>x});
