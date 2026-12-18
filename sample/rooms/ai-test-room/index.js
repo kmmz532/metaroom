@@ -1,0 +1,56 @@
+import * as THREE from 'three';
+import { GARDEN } from '../garden/layout.js';
+
+export const AI_TEST_AREA = 'ai-test-room';
+export const AI_TEST_ORIGIN = { x: 80, z: -40 };
+export const AI_TEST_GATE = { x: GARDEN.x + 2.4, z: GARDEN.z + 21 };
+export const AI_TEST_BOUNDS = {
+  minX: AI_TEST_ORIGIN.x - 6, maxX: AI_TEST_ORIGIN.x + 6,
+  minZ: AI_TEST_ORIGIN.z - 6, maxZ: AI_TEST_ORIGIN.z + 6
+};
+
+export function installAiTestRoom(app, gardenGroup) {
+  const { host, scene } = app;
+  const group = new THREE.Group();
+  group.visible = false;
+  scene.add(group);
+  const { x, z } = AI_TEST_ORIGIN;
+  const material = color => new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
+  const floor = material(0x435363), wall = material(0x263746), trim = material(0x8ab8c1);
+  const box = (dx, y, dz, w, h, d, mat) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(x + dx, y, z + dz);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  };
+  box(0, -0.1, 0, 12, 0.2, 12, floor);
+  for (const side of [-1, 1]) {
+    box(side * 6.05, 1.5, 0, 0.1, 3, 12, wall);
+    box(0, 1.5, side * 6.05, 12, 3, 0.1, wall);
+    box(side * 5.96, 0.12, 0, 0.08, 0.24, 12, trim);
+  }
+  // A central sculpture leaves the entrance and circulation routes clear.
+  box(0, 0.35, 0, 1.4, 0.7, 1.4, wall);
+  const sculpture = new THREE.Mesh(new THREE.IcosahedronGeometry(0.65, 0),
+    new THREE.MeshStandardMaterial({ color: 0x7dd3fc, metalness: 0.5, roughness: 0.25, emissive: 0x164e63 }));
+  sculpture.position.set(x, 1.5, z);
+  group.add(sculpture);
+  const colliders = [{ minX: x - 0.7, maxX: x + 0.7, minZ: z - 0.7, maxZ: z + 0.7, topY: 0.7 }];
+  host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
+  const gateApi = host.plugins.get('portal-gate');
+  const portal = host.plugins.get('portal');
+  const entrance = gateApi.create({ color: 0x22d3ee });
+  entrance.position.set(AI_TEST_GATE.x, 0, AI_TEST_GATE.z);
+  gardenGroup.add(entrance);
+  const exit = gateApi.create({ color: 0x22d3ee });
+  exit.position.set(x, 0, z + 5);
+  exit.rotation.y = Math.PI;
+  group.add(exit);
+  portal.add({ id: 'to-ai-test-room', areas: ['garden', AI_TEST_AREA], anchor: entrance,
+    reach: 0.9, teleport: true, name: 'AI Test Room', verb: 'Enter',
+    destination: () => ({ x, z: z + 3.8 }), facing: () => Math.PI });
+  portal.add({ id: 'ai-test-room-to-garden', areas: [AI_TEST_AREA, 'garden'], anchor: exit,
+    reach: 0.9, teleport: true, name: 'Garden', verb: 'Return',
+    destination: () => ({ x: AI_TEST_GATE.x, z: AI_TEST_GATE.z - 1.2 }), facing: () => Math.PI });
+}

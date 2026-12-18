@@ -7,6 +7,7 @@ import help from './plugins/help/index.js';
 import { createLobby } from './rooms/lobby/index.js';
 import { GARDEN, HOTEL_SITE } from './rooms/garden/index.js';
 import { installGarden } from './rooms/garden/install.js';
+import { installAiTestRoom } from './rooms/ai-test-room/index.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 import { AVATAR_FILE_ACCEPT } from 'metaroom/avatar/avatar-loader.js';
@@ -195,6 +196,8 @@ host.use(
     })
   })
 );
+
+installAiTestRoom(app, gardenGroup);
 
 // ---- ほかのワールドへのポータル（world-link プラグイン） ----
 // 部室のワールドへつなぐ。spawn に world-gate を付けて開かれたときは、庭のこのポータルの前に着く
