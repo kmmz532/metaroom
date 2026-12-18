@@ -1,6 +1,6 @@
 // 会話モデルを Transformers.js で動かす Worker。モデルはブラウザーが Hugging Face から取得し、Cache API に保存する
 import { env, InterruptableStoppingCriteria, pipeline } from '@huggingface/transformers';
-import { MODEL, REVISION } from './model.js';
+import { DEFAULT_MODEL, MODEL_PROFILES } from './model.js';
 
 let reported = 0;
 function progress_callback() {
@@ -9,12 +9,12 @@ function progress_callback() {
   reported = now;
   postMessage({ type: 'progress' });
 }
-async function load() {
+async function load(profile) {
   const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
   if (!adapter) return null;
   // 16ビット浮動小数点に対応しない GPU では、少し大きい q4 を使う
   const dtype = adapter.features.has('shader-f16') ? 'q4f16' : 'q4';
-  const generate = await pipeline('text-generation', MODEL, { revision: REVISION, device: 'webgpu', dtype, progress_callback });
+  const generate = await pipeline('text-generation', profile.id, { revision: profile.revision, device: 'webgpu', dtype, progress_callback });
   // 実際に生成できることを確かめ、シェーダーの準備も済ませる
   await generate([{ role: 'user', content: 'こんにちは' }], { max_new_tokens: 1 });
   // Observe the device actually used by ONNX Runtime, when exposed by its backend.
@@ -23,21 +23,27 @@ async function load() {
   device?.addEventListener?.('uncapturederror', event => console.error('AI companion WebGPU:', event.error.message));
   return generate;
 }
-const loading = load();
-loading.then(
+let loading;
+function initialize(modelId) {
+  if(loading)return;
+  loading=load(MODEL_PROFILES[modelId]??DEFAULT_MODEL);
+  loading.then(
   (generate) => postMessage({ type: generate ? 'ready' : 'unsupported' }),
   (error) => postMessage({ type: 'error', message: String(error?.message || error) })
 );
+}
 
 let queue = Promise.resolve();
 const pending = new Map();
-onmessage = ({ data: { type, id, messages, structured, tools, temperature, maxNewTokens } }) => {
+onmessage = ({ data: { type, id, messages, structured, tools, temperature, maxNewTokens, modelId } }) => {
+  if(type==='initialize'){initialize(modelId);return;}
   if (type === 'cancel') { pending.get(id)?.interrupt(); return; }
   const stopping = new InterruptableStoppingCriteria();
   pending.set(id, stopping);
   queue = queue.then(async () => {
     let text = '';
     try {
+      if(!loading)initialize(DEFAULT_MODEL.id);
       const generate = await loading;
       if (stopping.interrupted) return;
       const [output] = await generate(messages, {

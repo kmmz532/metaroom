@@ -14,7 +14,7 @@ import { createAvatarSession } from 'metaroom/avatar/avatar-session.js';
 import { loadPref, savePref } from 'metaroom/prefs.js';
 import { createBody } from './body.js';
 import { createBrain } from './brain.js';
-import { deleteModel } from './model.js';
+import { deleteModel, DEFAULT_MODEL } from './model.js';
 import { addressed, cleanCompanionName, packState, readState, SEND_SECONDS, STALE_SECONDS } from './net.js';
 import { cleanReply, readOrder } from './orders.js';
 import { availableTools, parseAgentOutput } from './agent-tools.js';
@@ -65,6 +65,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       const pref = (name) => prefPrefix + name;
       let enabled = loadPref(pref('enabled'), false);
       let talk = loadPref(pref('talk'), false);
+      let showThoughts = loadPref(pref('showThoughts'), false);
       let face = loadPref(pref('face'), true);
       let auto = loadPref(pref('auto'), true);
       let companionName=cleanCompanionName(loadPref(pref('name'),''));
@@ -328,6 +329,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             set: (value) => savePref(pref('face'), (face = value))
           },
           { type: 'toggle', label: t('aiCompanion.settings.talk'), note: t('aiCompanion.settings.talkNote'), value: () => talk, set: setTalk },
+          { type: 'toggle', label: t('aiCompanion.settings.thoughts'), note: t('aiCompanion.settings.thoughtsNote'), value: () => showThoughts, set: value => savePref(pref('showThoughts'), (showThoughts = value)), disabled: () => !DEFAULT_MODEL.reasoning },
           {
             type: 'button',
             label: t('aiCompanion.settings.delete'),
