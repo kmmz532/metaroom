@@ -27,7 +27,13 @@ export function encounterPasses(s, threat) {
   if (s.room < 35) return 2;
   return 3;
 }
-export const perceivedPhase = s => difficultyOf(s) === 'hard' && s?.phase === 'waiting' ? 'safe' : s?.phase;
+export function hardRepeatDelay(seed, room, attempt, pass) {
+  let h = Math.imul(seed ^ Math.imul(room, 0x9e3779b9) ^ Math.imul(attempt, 0x85ebca6b) ^ Math.imul(pass, 0x27d4eb2d), 0x45d9f3b);
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+  const r = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  return r < .15 ? 3 + r / .15 * 5 : r < .65 ? 8 + (r - .15) / .5 * 12 : 20 + (r - .65) / .35 * 20;
+}
+export const perceivedPhase = s => difficultyOf(s) === 'hard' && ['waiting','rebound'].includes(s?.phase) ? 'safe' : s?.phase;
 export const warningTime = s => { const rules = rulesFor(difficultyOf(s)); return s.pass ? rules.repeatWarning : rules.warning; };
 export const searchHintDelay = s => rulesFor(difficultyOf(s)).hintDelay;
 export const MAX_PLAYERS = 4;
@@ -347,7 +353,7 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
       } else if (state.pass + 1 < encounterPasses(state, planRoom(state.seed, state.room, difficultyOf(state)).threat)) {
         state.pass++;
         state.phase = 'rebound';
-        state.time = difficultyOf(state) === 'hard' ? 2 + hardEncounterDelay(state.seed ^ state.pass, state.room, state.attempt) / 5 : 3;
+        state.time = difficultyOf(state) === 'hard' ? hardRepeatDelay(state.seed, state.room, state.attempt, state.pass) : 3;
       } else {
         if (planRoom(state.seed, state.room, difficultyOf(state)).threat === 'rush') {
           for (let n = Math.max(firstRoom(state.room), state.room - 2); n <= state.room; n++) state.broken=setRoomBit(state.broken,n);
@@ -366,7 +372,7 @@ export function validSnapshot(s) {
   return Boolean(s && Number.isInteger(s.seed) && s.seed >= 0 && s.seed <= 0xffffffff &&
     (s.difficulty===undefined||validDifficulty(s.difficulty)) && Number.isInteger(s.room) && s.room >= 1 && s.room <= ROOM_COUNT &&
     ['safe', 'waiting', 'warning', 'passing', 'rebound', 'opening', 'failed', 'complete','chase-intro','chase'].includes(s.phase) && (!isChasePhase(s.phase)||isChaseRoom(s.room)) &&
-    Number.isFinite(s.time) && s.time >= 0 && s.time <= (isChasePhase(s.phase)||s.phase==='failed'&&isChaseRoom(s.room)?90:difficultyOf(s)==='hard'?30:13) &&
+    Number.isFinite(s.time) && s.time >= 0 && s.time <= (isChasePhase(s.phase)||s.phase==='failed'&&isChaseRoom(s.room)?90:difficultyOf(s)==='hard'?40:13) &&
     (s.failure===undefined||s.phase==='failed'&&validFailure(s.failure,firstRoom(s.room),s.room)) &&
     (s.backOpen===undefined||typeof s.backOpen==='boolean') && typeof s.key === 'boolean' && (s.keyMethod===undefined||s.keyMethod===null||s.key&&['key','pick'].includes(s.keyMethod)) && Number.isInteger(s.opened) && s.opened >= 0 && s.opened <= 7 &&
     [1,...checkpointsFor(difficultyOf(s))].includes(s.start) && s.start <= s.room && Number.isSafeInteger(s.attempt) && s.attempt >= 0 &&
