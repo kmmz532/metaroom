@@ -526,15 +526,17 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
       if (carryPose.weight > 0) context.shownHands?.push(side);
     }
   } else applyTrackedHandPose(rig, dt, proneAmt, context);
-  if (hold && rig.rightUpperArm && rig.rightLowerArm && rig.rightHand) {
+  const throwPhase = THREE.MathUtils.clamp(Number(context.ballThrow) || 0, 0, 1);
+  if ((hold || throwPhase) && rig.rightUpperArm && rig.rightLowerArm && rig.rightHand) {
     const yaw = actor.rotation.y;
     const height = context.height ?? 1.6;
     const lateral = height * THREE.MathUtils.lerp(0.22, 0.15, draw);
-    const forward = height * THREE.MathUtils.lerp(-0.04, 0.28, draw);
+    const swing = throwPhase ? (throwPhase < .4 ? -Math.sin(throwPhase / .4 * Math.PI / 2) * .24 : THREE.MathUtils.lerp(-.24, .44, Math.min(1, (throwPhase - .4) / .25)) * (1 - Math.max(0, (throwPhase - .65) / .35))) : 0;
+    const forward = height * (THREE.MathUtils.lerp(-0.04, 0.28, draw) + swing);
     const target = new THREE.Vector3(actor.position.x - Math.cos(yaw) * lateral + Math.sin(yaw) * forward,
-      actor.position.y + height * (THREE.MathUtils.lerp(0.48, 0.65, draw) - 0.16 * crouch - 0.12 * deep - 0.19 * sitAmt),
+      actor.position.y + height * (THREE.MathUtils.lerp(0.48, 0.65, draw) + (throwPhase ? .23 * Math.sin(Math.PI * throwPhase) : 0) - 0.16 * crouch - 0.12 * deep - 0.19 * sitAmt),
       actor.position.z + Math.sin(yaw) * lateral + Math.cos(yaw) * forward);
-    reachHand(rig.rightUpperArm.bone, rig.rightLowerArm.bone, rig.rightHand, target, Math.min(0.95, hold * 3), new THREE.Vector3(0, -1, 0));
+    reachHand(rig.rightUpperArm.bone, rig.rightLowerArm.bone, rig.rightHand, target, Math.min(0.95, Math.max(hold * 3, throwPhase ? Math.min(1, (1 - throwPhase) * 8) : 0)), new THREE.Vector3(0, -1, 0));
     context.shownHands?.push('right');
   }
 }
