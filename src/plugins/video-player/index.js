@@ -45,10 +45,11 @@ export default function videoPlayer() {
         const session = Symbol(id);
         sessions.set(id, session);
         sources.set(id, text.trim());
-        if (source.kind === 'youtube') {
+        if (source.kind !== 'video') {
           const frame = document.createElement('iframe');
           frame.src = source.url;
-          frame.title = 'YouTube';
+          frame.title = source.kind === 'youtube' ? 'YouTube' : 'Niconico';
+          frame.setAttribute('allowfullscreen', '');
           frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
           frame.referrerPolicy = 'strict-origin-when-cross-origin';
           Object.assign(frame.style, { display: 'block', width: '100%', height: '100%', border: '0', background: '#000' });
@@ -88,7 +89,7 @@ export default function videoPlayer() {
         label.append(url);
         function updateSource() {
           const source = mediaSource(url.value);
-          preview.textContent = source ? (source.kind === 'youtube' ? 'YouTube' : 'HTTPS Video') : '';
+          preview.textContent = source ? (source.kind === 'youtube' ? 'YouTube' : source.kind === 'niconico' ? 'Niconico' : 'HTTPS Video') : '';
         }
         url.addEventListener('input', updateSource);
         updateSource();
@@ -106,6 +107,7 @@ export default function videoPlayer() {
         end.textContent = t('video-player.stop');
         function refresh() {
           end.disabled = !playing.has(id);
+          reload.disabled = !playing.has(id);
           status.textContent = t(playing.has(id) ? 'video-player.active' : 'video-player.idle');
         }
         panel.onsubmit = event => {
@@ -115,7 +117,12 @@ export default function videoPlayer() {
           dialog.closeDialog();
         };
         end.onclick = () => { stop(id); refresh(); };
-        buttons.append(end, start);
+        const reload = document.createElement('button');
+        reload.type = 'button';
+        reload.className = 'btn';
+        reload.textContent = t('video-player.reload');
+        reload.onclick = () => { if (sources.has(id)) { play(id, sources.get(id)); refresh(); } };
+        buttons.append(reload, end, start);
         panel.append(label, preview, status, buttons);
         refresh();
         dialog.openDialog(`video-player:${id}`, title ?? t('video-player.title'), panel);
