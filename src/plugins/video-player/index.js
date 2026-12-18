@@ -32,8 +32,10 @@ export default function videoPlayer() {
         if (!operating) return;
         operating.wrapper.classList.remove('display-operating');
         operating.exit.remove();
-        context.camera.position.copy(operating.position);
-        context.camera.quaternion.copy(operating.rotation);
+        if (operating.position) {
+          context.camera.position.copy(operating.position);
+          context.camera.quaternion.copy(operating.rotation);
+        }
         operating = null;
         window.focus();
       }
@@ -89,7 +91,7 @@ export default function videoPlayer() {
 
       // Keep the iframe in its original DOM position: moving it reloads playback.
       // Fullscreen promotes the existing wrapper to the browser top layer.
-      async function operate(id) {
+      async function operate(id, { direct = false } = {}) {
         const screen = screens.get(id);
         const wrapper = screen?.element?.wrapper;
         if (wrapper) {
@@ -104,10 +106,12 @@ export default function videoPlayer() {
           exit.textContent = t('video-player.exitOperation');
           exit.onclick = exitOperation;
           document.body.append(exit);
-          operating = { id, wrapper, exit, position: camera.position.clone(), rotation: camera.quaternion.clone() };
-          camera.position.copy(target).addScaledVector(normal, distance);
-          camera.lookAt(target);
-          camera.updateMatrixWorld();
+          operating = { id, wrapper, exit, position: direct ? null : camera.position.clone(), rotation: direct ? null : camera.quaternion.clone() };
+          if (!direct) {
+            camera.position.copy(target).addScaledVector(normal, distance);
+            camera.lookAt(target);
+            camera.updateMatrixWorld();
+          }
           screens.update();
           wrapper.classList.add('display-operating');
           return;
@@ -158,7 +162,7 @@ export default function videoPlayer() {
         const screen = candidates.find(item => item.mesh === hit.object);
         if (!screen) return handled;
         if (document.pointerLockElement) document.exitPointerLock();
-        void operate(screen.id);
+        void operate(screen.id, { direct: true });
         return true;
       });
 
