@@ -27,7 +27,7 @@ const boxesOf = (room, s) => [
 ];
 const reachable = (room, at, target, s) => clearApproach(at, target, boxesOf(room, s), 0);
 
-export function simulate(seed, start, end, { maxSeconds = 1500, loseAt = null, auto = true, orders = {} } = {}) {
+export function simulate(seed, start, end, { maxSeconds = 1500, loseAt = null, auto = true, orders = {}, playerStarts = true } = {}) {
   const scene = new THREE.Scene();
   const palette = createPalette();
   const positions = roomPositions(seed);
@@ -114,7 +114,10 @@ export function simulate(seed, start, end, { maxSeconds = 1500, loseAt = null, a
       intent = choice ? { goal: choice.closet.target, reach: 0.45, run: true } : way ? { goal: way.door.target, reach: 0.85, run: true } : {};
     } else {
       closet = choice = null;
-      intent = { goal: frontier.spawn, reach: 0.4 };
+      if(s.room===1 && playerStarts && time>3){
+        if(distance(player,frontier.exit)<.7)act('local','door',undefined,1);
+        intent={goal:frontier.exit,reach:.5};
+      }else intent = { goal: frontier.spawn, reach: 0.4 };
     }
     const world = game.world();
     ghost.record.position.copy(player);
