@@ -397,8 +397,11 @@ export function doorIsOpen(s, number) {
 export function checkpointDoorClosed(s){
  return s.start>1&&s.start-1>=firstRoom(s.room)&&s.backOpen!==true;
 }
+export function junctionBacktrack(s) {
+  return s.room > 2 && Boolean(roomPositions(s.seed)[s.room-1]?.junction);
+}
 export function passageIsOpen(s,number){
- return doorIsOpen(s,number)&&!(number===s.start-1&&checkpointDoorClosed(s));
+ return doorIsOpen(s,number)&&!(number===s.start-1&&checkpointDoorClosed(s))&&!(number===s.room-2&&junctionBacktrack(s));
 }
 
 export function openedDrawers(s, number) {

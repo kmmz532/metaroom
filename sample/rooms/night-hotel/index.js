@@ -286,7 +286,7 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirro
   leaf.position.set(.59,1.13,0);
   leaf.userData.keepSeparate=true;
   pivot.add(leaf);
-  const handles=[],locks=[];
+  const handles=[],locks=[],plaques=[];
   for(const face of [1,-1]){
     if(!service)for (const y of [0.52, 1.35, 1.86]) {
       box(pivot, palette.trim, 0.59, y, face*.075, 0.9, y === 1.35 ? 0.58 : 0.46, 0.035);
@@ -297,7 +297,7 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirro
     const escutcheon=new THREE.Mesh(new THREE.CylinderGeometry(.053,.053,.035,16),palette.gold);escutcheon.rotation.x=Math.PI/2;handle.add(escutcheon);
     const stem=new THREE.Mesh(new THREE.CylinderGeometry(.027,.027,.095,12),palette.gold);stem.rotation.x=Math.PI/2;stem.position.z=face*.05;handle.add(stem);
     const lever=new THREE.Mesh(new THREE.CapsuleGeometry(.025,.12,4,12),palette.gold);lever.rotation.z=Math.PI/2;lever.position.set(-.065,0,face*.095);handle.add(lever);
-    if (label) plaque(pivot, label, 0.59, 1.86, face*.13, 0.52, mirror);
+    if (label) { const sign = plaque(pivot, label, 0.59, 1.86, face*.13, 0.52, mirror); sign.userData.keepSeparate=true; plaques.push(sign); }
     if (locked) {
     const lock=new THREE.Group();lock.position.set(1.03,.91,face*.125);lock.userData.lockFace=face;pivot.add(lock);
     box(lock,palette.gold,0,0,0,.065,.085,.022);
@@ -308,7 +308,7 @@ export function createDoor(parent, palette, { x = 0, z = 0, label = '001', mirro
     }
     handles.push(handle);
   }
-  return { frame, pivot, leaf, handle:handles[0], handles, locks };
+  return { frame, pivot, leaf, handle:handles[0], handles, locks, plaques };
 }
 
 // Both handles share the moving leaf; use the one facing the actor.
