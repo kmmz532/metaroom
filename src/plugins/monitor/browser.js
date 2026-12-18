@@ -186,7 +186,22 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
   }
   if (onUnshare) tools.append(button(t('video-player.unshareUrl'), onUnshare));
   form.onsubmit = event => { event.preventDefault(); navigate(active, address.value); };
-  root.append(tabs, form, views);
+  const collapse = button('', () => setCollapsed(true));
+  iconButton(collapse, 'fa-chevron-up', t('video-player.collapseChrome'));
+  const expand = button('', () => setCollapsed(false));
+  iconButton(expand, 'fa-chevron-down', t('video-player.expandChrome'));
+  expand.classList.add('screen-browser-expand');
+  expand.hidden = true;
+  function setCollapsed(value) {
+    menu.open = false;
+    root.classList.toggle('chrome-collapsed', value);
+    tabs.hidden = value;
+    form.hidden = value;
+    expand.hidden = !value;
+    (value ? expand : collapse).focus();
+  }
+  form.append(collapse);
+  root.append(tabs, form, views, expand);
   add(initial);
   return { root, initial };
 }
