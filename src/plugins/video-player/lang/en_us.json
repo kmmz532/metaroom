@@ -8,5 +8,6 @@
   "video-player.active": "Playing on screen",
   "video-player.idle": "Stopped",
   "video-player.reload": "Reload",
-  "video-player.controls": "Player controls"
+  "video-player.controls": "Player controls",
+  "video-player.browser": "Open browser"
 }
