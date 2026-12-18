@@ -146,7 +146,7 @@
   "metaroom.settings.brightness": "明るさ",
   "metaroom.player.settings.motion": "動きを減らす",
   "metaroom.player.settings.motionNote": "震え・視線の揺れ・ちらつきを抑える",
-  "metaroom.player.settings.motion.auto": "端末の設定に従う",
+  "metaroom.player.settings.motion.auto": "端末に従う",
   "metaroom.player.settings.motion.reduce": "減らす",
   "metaroom.player.settings.motion.full": "減らさない",
   "metaroom.player.settings.inputMode.sneak": "しゃがみのキー",
