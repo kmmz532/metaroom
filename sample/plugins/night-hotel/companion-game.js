@@ -229,7 +229,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
         return finish({ place: true });
       }
       const crouch = rooms.some((room) => room.colliders.some((c) => c.crouchPass && contains(c, at, 0.8)));
-      return finish({ goal, reach: 0.45, run: true, crouch, rescue: !lead });
+      return finish({ goal, reach: 0.45, run: true, crouch, ...(crouch && s.phase === 'chase' && { moveSpeed: 2.35 }), rescue: !lead });
     }
 
     if (danger || order === 'hide') {
