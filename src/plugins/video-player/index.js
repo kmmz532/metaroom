@@ -5,6 +5,7 @@
 //   open(screenId, { title? }): URL を入力するダイアログを開く
 //   play(screenId, url): 再生する。URL が使えなければ false を返す
 //   stop(screenId): 止めて画面を戻す
+import * as THREE from 'three';
 import { createScreenBrowser } from '../monitor/browser.js';
 import { mediaSource } from './media-source.js';
 import { isShown } from '../../util.js';
@@ -101,12 +102,34 @@ export default function videoPlayer() {
         }
       }
       function fullscreenChanged() {
-        for (const id of playing) {
+        for (const id of screens.ids()) {
           const wrapper = screens.get(id)?.element?.wrapper;
           if (wrapper && document.fullscreenElement !== wrapper && !wrapper.contains(document.fullscreenElement)) wrapper.classList.remove('video-operating');
         }
       }
       document.addEventListener('fullscreenchange', fullscreenChanged);
+      const ray = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      context.addFilter('input:primary-start', (handled, event) => {
+        if (handled || dialog.isOpen?.() || !context.camera) return handled;
+        if (document.pointerLockElement) pointer.set(0, 0);
+        else {
+          const rect = event.target?.getBoundingClientRect?.();
+          if (!rect?.width || !rect?.height) return handled;
+          pointer.set((event.clientX - rect.left) / rect.width * 2 - 1,
+            1 - (event.clientY - rect.top) / rect.height * 2);
+        }
+        ray.setFromCamera(pointer, context.camera);
+        const candidates = screens.ids().map(id => screens.get(id))
+          .filter(screen => screen?.element?.interactive && isShown(screen.mesh));
+        const hit = ray.intersectObjects(candidates.map(screen => screen.mesh), false)[0];
+        if (!hit || hit.distance > 12) return handled;
+        const screen = candidates.find(item => item.mesh === hit.object);
+        if (!screen) return handled;
+        if (document.pointerLockElement) document.exitPointerLock();
+        void operate(screen.id);
+        return true;
+      });
 
       function browse(id, initialUrl) {
         if (!screens.get(id)) return false;
