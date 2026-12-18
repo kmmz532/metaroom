@@ -407,6 +407,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (!travel) return;
         const current = travel;
         current.time += dt;
+        if (current.kind === 'entry') buildEntrance();
         if (current.phase === 'approach') {
           if(!approachClear(actor.position,current.approach)){
             travel=null;context.showToast(t('hotel.approachBlocked'));return;
@@ -425,6 +426,21 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           travel = null;
           current.finish();
         }
+      }
+      // 入口のドアへ歩く間に、最初の部屋を少しずつ作っておく。入った瞬間に作ると描画が止まる。
+      // 種を決めるのは進行役だけのため、ほかの参加者は入ってから作る
+      let nextSeed = null;
+      function planSession() {
+        if (!authority() || (run && !terminal(run.state.phase))) return;
+        nextSeed ??= seed();
+        rebuild(nextSeed);
+      }
+      function buildEntrance() {
+        if (snapshot || nextSeed === null || builtSeed !== nextSeed) return;
+        const number = [1, 2].find((n) => !rooms[n - 1]);
+        if (!number) return;
+        preparing ??= { number, steps: prepareRoom(number) };
+        advanceRoom(4);
       }
       function position(at, yaw = Math.PI) {
         actor.position.set(at.x, 0, at.z);
@@ -691,8 +707,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           return;
         }
         const fresh = builtSeed !== s.seed || lastAttempt !== s.attempt;
+        // 入る前に作り始めた部屋は、続きから仕上げる
+        const started = builtSeed === s.seed && !prior;
         rebuild(s.seed);
-        if(fresh)cancelRoom();
+        if(fresh&&!started)cancelRoom();
         for (let n = oldest(s); n <= Math.min(ROOM_COUNT, s.room + 1); n++) ensureRoom(n);
         if (fresh) {
           lastAttempt = s.attempt;
@@ -855,7 +873,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (portal.isUsing() || actor.position.y !== 0 || player.sitState.active || player.movement.isProne()) return;
         requested = true;
         if (authority()) {
-          if (!run || terminal(run.state.phase)) run = createRun(seed(), self());
+          if (!run || terminal(run.state.phase)) { run = createRun(nextSeed ?? seed(), self()); nextSeed = null; }
           else run.join(self());
           publish();
         } else if (mp.isConnected()) {
@@ -875,6 +893,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           travel = { kind: 'join-wait', door: gate, phase: 'wait', time: 0 };
           startSession();
         });
+        if (travel) planSession();
       }
       function leave() {
         if (!requested && !localRoom) return;
