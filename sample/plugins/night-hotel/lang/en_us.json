@@ -134,7 +134,7 @@
   "hotel.terminal.checkpoints": "Checkpoints",
   "hotel.wrongDoorHard": "Wrong door. The lights have failed.",
   "hotel.checkDoorNumber": "Check the door numbers before proceeding.",
-  "hotel.difficulty.shortHelp": "Hard: shorter warnings; wrong doors damage lights.",
+  "hotel.difficulty.shortHelp": "Hard: shorter warnings; wrong doors damage lights; checkpoint at 025 only.",
   "hotel.eliminated": "Eliminated. Spectating survivors.",
   "hotel.revived": "Revived at the checkpoint.",
   "hotel.spectating": "Spectating — revive at the next checkpoint",
