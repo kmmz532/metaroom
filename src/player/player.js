@@ -219,8 +219,11 @@ export function createPlayer(
     rotate: rotateView,
     isPinching: () => playerInput?.isPinching() ?? false,
     // クリックすると腕を振る。フック player:swing（判定）で止められる
-    onClick: () => {
-      if (!isBlocked() && !movement.isProne() && hooks.check('player:swing')) startSwing();
+    onClick: (event) => {
+      if (!isBlocked() && !movement.isProne() && hooks.check('player:swing')) {
+        startSwing();
+        hooks.emit('player:swing-click', event);
+      }
     },
     // Alt を押しながらのクリックは、フック input:alt-click（書き換え）で扱う。扱ったプラグインは true を返す
     onAltClick: (e) => hooks.applyFilters('input:alt-click', false, e),
