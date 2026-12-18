@@ -117,12 +117,13 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
       if (model.entries) {
         const options = prepare();
         const textures = createAvatarTextures({ anisotropy: () => options.anisotropy ?? 1 });
-        let template;
+        let template, borrowed;
         try {
           template = await createTemplate(model, { ...options, textures });
-          const { root, release } = borrowLocalAvatar(template.root, (source, target) => {
+          borrowed = borrowLocalAvatar(template.root, (source, target) => {
             annotateTemplate(source, target, template);
           });
+          const { root, release } = borrowed;
           const customizer = template.definition && createCustomizer(template.definition, root, { shared: true });
           let released = false;
           return {
@@ -140,6 +141,7 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
             }
           };
         } catch (error) {
+          borrowed?.release();
           if (template) VRMUtils.deepDispose(template.root);
           textures.retire();
           textures.release();
