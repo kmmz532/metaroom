@@ -51,7 +51,7 @@ function surfaceTexture(kind, repeat) {
   return texture;
 }
 
-export function createGarden(gardenGroup) {
+export function createGarden(gardenGroup, { loadTextures = true } = {}) {
   const group = new THREE.Group();
   gardenGroup.add(group);
   group.position.set(GARDEN.x, 0, GARDEN.z);
@@ -65,7 +65,7 @@ export function createGarden(gardenGroup) {
   const stone = material(0xbcb5a5, { map: stoneMap });
   const edge = material(0x8d8a7e);
   const loader = new THREE.TextureLoader();
-  for (const [name, mat] of [['grass', grass], ['stone', stone]]) {
+  for (const [name, mat] of loadTextures ? [['grass', grass], ['stone', stone]] : []) {
     Promise.all(['color', 'normal', 'roughness'].map(kind => loader.loadAsync(import.meta.env.BASE_URL + 'garden-materials/' + name + '-' + kind + '.jpg'))).then(([color, normal, roughness]) => {
       for (const texture of [color, normal, roughness]) {
         texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -394,7 +394,7 @@ export function createGarden(gardenGroup) {
   const updateMembers = sign(5, 22, '参加者一覧', ['オフライン']);
 
   // Report layout regressions without changing collision or rendering behavior.
-  if (import.meta.env.DEV) {
+  if (import.meta.env?.DEV) {
     for (const collider of colliders) {
       const overlaps = paths.some(({ x, z, w, d }) =>
         collider.minX < GARDEN.x + x + w / 2 &&
@@ -405,7 +405,7 @@ export function createGarden(gardenGroup) {
       if (overlaps) console.warn('Garden: collider overlaps a path', collider);
     }
   }
-  if (import.meta.env.DEV) {
+  if (import.meta.env?.DEV) {
     for (const conflict of walkwayConflicts(colliders, GARDEN)) console.warn('Garden walkway obstruction', conflict);
     const destinations = [
       { id: 'plaza', x: 0, z: 0 },
@@ -427,7 +427,7 @@ export function createGarden(gardenGroup) {
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
   // Development-only map overlay; enable with ?garden-layout=1.
-  if (import.meta.env.DEV && new URLSearchParams(location.search).get('garden-layout') === '1') {
+  if (import.meta.env?.DEV && new URLSearchParams(location.search).get('garden-layout') === '1') {
     const debug = new THREE.Group();
     debug.name = 'garden-layout-debug';
     const grid = reachabilityGrid(colliders, {
