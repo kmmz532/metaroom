@@ -333,7 +333,15 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       }
       // Model tools are registered capabilities with runtime availability.
       let trickFailed=false;
-      const plan=createActionPlan({registry:actions,onFailure:()=>say(t('aiCompanion.say.cannotAct'))});
+      // 会話モデルが選んだ行動は、結果をモデルに返し、モデル自身の言葉で話させる
+      const plan=createActionPlan({registry:actions,
+        onFailure:ended=>{if(ended?.call)followUp(ended,'failed');else say(t('aiCompanion.say.cannotAct'));},
+        onComplete:ended=>{if(ended?.call)followUp(ended,'done');}});
+      function followUp({call,version},result){
+        if(!talk||brain.status()!=='ready'||version!==requestVersion||queued)return;
+        queued={followUp:{call,result},sender:null,version};
+        void drainAgent();
+      }
       const waitHandle=(seconds)=>({poll:dt=> (seconds-=dt)<=0?'done':'running'});
       const allowedOrder=id=>present()&&(id==='follow'||id==='wait'||(STYLES.includes(id)?!currentGame():Boolean(currentGame())));
       for(const id of ['follow','wait','search','open','hide'])context.register('ai-action',id,{
@@ -377,12 +385,12 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       }
       for(const id of ['circle','spin','jump','wander'])context.register('ai-action',id,{
         ...TOOL_SPECS[id],available:()=>present()&&!currentGame(),
-        execute:(args,{sender,self})=>startTrick({id,...args},sender,self)
+        execute:(args,{sender,quiet})=>startTrick({id,...args},sender,quiet)
       });
       context.register('ai-action','emote',{
         ...TOOL_SPECS.emote,
         available:()=>present()&&(!currentGame()||currentGame()?.calm?.()),
-        execute:({name},{sender,self})=>startTrick({id:name,count:1},sender,self)
+        execute:({name},{sender,quiet})=>startTrick({id:name,count:1},sender,quiet)
       });
       function occupied(seat){
         const close=p=>Math.hypot(p.x-seat.x,p.z-seat.wz)<.45;
@@ -422,7 +430,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         tricks.cancel();leader=sender;order='wait';if(!self)say(t('aiCompanion.trick.sit'));
         return {poll:()=>occupied(seat)?'failed':body?.seatStatus()??'failed',cancel:()=>body?.stand()};
       }
-      context.register('ai-action','sit',{...TOOL_SPECS.sit,available:()=>present()&&!currentGame()&&chairCandidates().length>0,execute:(_args,{sender,self})=>startSit(sender,self)});
+      context.register('ai-action','sit',{...TOOL_SPECS.sit,available:()=>present()&&!currentGame()&&chairCandidates().length>0,execute:(_args,{sender,quiet})=>startSit(sender,quiet)});
       context.register('ai-action','stand',{...TOOL_SPECS.stand,available:()=>present()&&!currentGame(),execute:()=>{body.stand();return {poll:()=>!body.seat?'done':'running'};}});
       hooks.filter('player:seat-occupied',(value,seat)=>{
         const actor=leads()?body:guest?.body;
@@ -449,18 +457,19 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         thinking=true;
         try{
           while(queued){
-            const {text,sender,version,self}=queued;queued=null;
+            const {text,sender,version,self,followUp:after}=queued;queued=null;
             if(!present()||!talk||brain.status()!=='ready')continue;
             const playing=currentGame(),here=player.areas.currentId();
             const facts=(playing?.situation()??[PLACES[here]?[PLACES[here]]:['aiCompanion.prompt.area',{area:here??'-'}]]).map(([key,values])=>t(key,values));
             // 自分から動くときは、今の歩き回りや追従と重なるツールを見せない
-            const offered=availableTools(actions).filter(tool=>!self||!['wander','follow','wait','stand'].includes(tool.name));
-            const prompt=buildMessages({system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts,tools:offered,history:history.slice(-HISTORY),text});
+            const offered=availableTools(actions).filter(tool=>!(self||after)||!['wander','follow','wait','stand'].includes(tool.name));
+            const prompt=buildMessages({system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts,tools:after?[]:offered,history:after?[...history.slice(-HISTORY),{role:'tool',content:JSON.stringify({tool:after.call.tool??after.call.steps?.map(s=>s.tool),result:after.result})}]:history.slice(-HISTORY),text:after?null:text});
             const raw=await brain.reply(prompt.messages,{structured:true,tools:prompt.tools});
             if(version!==requestVersion||!present()||!talk||here!==player.areas.currentId()||playing!==currentGame()||sender&&!people().some(p=>p.id===sender))continue;
             const call=parseAgentOutput(raw);
+            if(after){if(call?.reply){const reply=cleanReply(call.reply);if(reply){say(reply,moodOfReply(reply));history.push({role:'assistant',content:JSON.stringify({reply})});}}continue;}
             if(call?.tool||call?.steps){
-              const accepted=plan.start(call.steps??[call],offered,{sender,self,valid:()=>version===requestVersion&&present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!playing||!playing.progress?.(ID)?.danger)&&(!sender||people().some(p=>p.id===sender))});
+              const accepted=plan.start(call.steps??[call],offered,{sender,self,quiet:true,call,version,valid:()=>version===requestVersion&&present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!playing||!playing.progress?.(ID)?.danger)&&(!sender||people().some(p=>p.id===sender))});
               if(!accepted&&!self)say(t('aiCompanion.say.cannotAct'));
               if(self){if(accepted)history.push({role:'assistant',content:JSON.stringify(call)});}
               else history.push({role:'user',content:text},{role:'assistant',content:accepted?JSON.stringify(call):JSON.stringify({reply:t('aiCompanion.say.cannotAct')})});

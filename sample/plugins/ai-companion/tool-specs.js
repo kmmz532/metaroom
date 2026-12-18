@@ -24,7 +24,7 @@ export function buildMessages({ system, now, name, facts, tools, history = [], t
     messages: [
       { role: 'system', content: `${system}\nYour name: ${JSON.stringify(name)}\n${now}${facts.join('')}\n${TOOL_INSTRUCTIONS}` },
       ...history,
-      { role: 'user', content: text }
+      ...(text == null ? [] : [{ role: 'user', content: text }])
     ],
     tools: toolDefinitions(tools)
   };

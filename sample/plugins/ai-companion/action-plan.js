@@ -8,7 +8,7 @@ export function createActionPlan({registry,onFailure=()=>{},onComplete=()=>{}}){
  function cancel(){
   current?.cancel?.();current=null;steps=[];context=null;elapsed=0;
  }
- function fail(){cancel();onFailure();}
+ function fail(){const ended=context;cancel();onFailure(ended);}
  function start(calls,available,ctx){
   if(!Array.isArray(calls)||!calls.length||calls.length>5)return false;
   for(const call of calls){
@@ -28,7 +28,7 @@ export function createActionPlan({registry,onFailure=()=>{},onComplete=()=>{}}){
     if(result!=='done'){fail();return;}
     current=null;
    }
-   if(!steps.length){cancel();onComplete();return;}
+   if(!steps.length){const ended=context;cancel();onComplete(ended);return;}
    const call=steps.shift();
    const handle=executeTool(registry,call,offered,{...context,hasNext:steps.length>0});
    if(handle===true)return;
