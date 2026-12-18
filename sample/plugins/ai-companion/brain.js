@@ -114,13 +114,13 @@ export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = (
         finish(id, '');
       }
     },
-    reply(messages, { structured = false, tools = null, temperature } = {}) {
+    reply(messages, { structured = false, tools = null, temperature, maxNewTokens } = {}) {
       if (status !== 'ready') return Promise.resolve('');
       return new Promise((resolve) => {
         const id = ++serial;
         const timer = setTimeout(() => recover('Inference timed out'), replyMs);
         waiting.set(id, { resolve, timer });
-        try { worker.postMessage({ id, messages, structured, tools, temperature }); }
+        try { worker.postMessage({ id, messages, structured, tools, temperature, maxNewTokens }); }
         catch (error) { lastError = String(error?.message ?? error); finish(id, ''); onStatus('replyFailed', lastError); }
       });
     }
