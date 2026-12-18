@@ -536,6 +536,10 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
     const target = new THREE.Vector3(actor.position.x - Math.cos(yaw) * lateral + Math.sin(yaw) * forward,
       actor.position.y + height * (THREE.MathUtils.lerp(0.48, 0.65, draw) + (throwPhase ? .23 * Math.sin(Math.PI * throwPhase) : 0) - 0.16 * crouch - 0.12 * deep - 0.19 * sitAmt),
       actor.position.z + Math.sin(yaw) * lateral + Math.cos(yaw) * forward);
+    if (Array.isArray(context.penTarget) && context.penTarget.length === 3 && context.penTarget.every(Number.isFinite)) {
+      const penTarget = new THREE.Vector3().fromArray(context.penTarget);
+      target.lerp(penTarget, draw);
+    }
     reachHand(rig.rightUpperArm.bone, rig.rightLowerArm.bone, rig.rightHand, target, Math.min(0.95, Math.max(hold * 3, throwPhase ? Math.min(1, (1 - throwPhase) * 8) : 0)), new THREE.Vector3(0, -1, 0));
     context.shownHands?.push('right');
   }
