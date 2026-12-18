@@ -363,16 +363,46 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         order: 91,
         icon: 'robot',
         label: t('aiCompanion.model.manage'),
-        items: () => [
-          {type:'select',label:t('aiCompanion.settings.model'),options:Object.fromEntries(Object.values(MODEL_PROFILES).map(profile=>[profile.id,`${profile.label??profile.id} (${Object.entries(profile.sizes).map(([dtype,size])=>`${dtype}: ${size} MB`).join(' / ')})`])),value:()=>selectedModel,set:id=>{if(!Object.hasOwn(MODEL_PROFILES,id)||id===selectedModel)return;cancelAgent();history=[];selectedModel=id;savePref(pref('model'),id);brain.selectModel(id);}},
-          ...Object.values(MODEL_PROFILES).map(profile=>({
-            type:'button',
-            label:profile.label,
-            note:Object.entries(profile.sizes).map(([dtype,size])=>`${dtype}: ${size} MB`).join(' / '),
-            button:t('aiCompanion.settings.deleteButton'),
-            run:()=>removeModel(profile.id)
-          }))
-        ]
+        build: ({refreshers}) => {
+          const root=document.createDocumentFragment();
+          const selectItem={type:'select',label:t('aiCompanion.settings.model'),options:Object.fromEntries(Object.values(MODEL_PROFILES).map(profile=>[profile.id,`${profile.label??profile.id} (${Object.entries(profile.sizes).map(([dtype,size])=>`${dtype}: ${size} MB`).join(' / ')})`])),value:()=>selectedModel,set:id=>{if(!Object.hasOwn(MODEL_PROFILES,id)||id===selectedModel)return;cancelAgent();history=[];selectedModel=id;savePref(pref('model'),id);brain.selectModel(id);}};
+          const row=document.createElement('label');
+          const title=document.createElement('strong');
+          title.textContent=selectItem.label;
+          const select=document.createElement('select');
+          for(const [id,label] of Object.entries(selectItem.options))select.add(new Option(label,id));
+          select.addEventListener('change',()=>selectItem.set(select.value));
+          row.append(title,select);root.append(row);
+          const rows=Object.values(MODEL_PROFILES).map(profile=>{
+            const row=document.createElement('label'), info=document.createElement('span'), name=document.createElement('strong'), status=document.createElement('small'), button=document.createElement('button');
+            name.textContent=profile.label;status.style.display='block';
+            status.textContent=t('aiCompanion.model.checking');
+            button.className='btn';button.type='button';button.textContent=t('aiCompanion.settings.deleteButton');button.disabled=true;
+            button.addEventListener('click',async()=>{button.disabled=true;await removeModel(profile.id);await refreshCache();});
+            info.append(name,status);row.append(info,button);root.append(row);
+            return {profile,status,button};
+          });
+          let checking=false,lastCheck=0;
+          async function refreshCache(){
+            if(checking)return;
+            checking=true;
+            try{
+              const storage=globalThis.caches;
+              if(!storage)throw Error('Cache API unavailable');
+              const files=await storage.has('transformers-cache')?(await (await storage.open('transformers-cache')).keys()):[];
+              for(const {profile,status,button} of rows){
+                const matches=files.filter(file=>file.url.includes('/'+profile.id+'/'));
+                const weights=matches.filter(file=>/\\.onnx(?:_data(?:_\\d+)?)?(?:\\?|$)/.test(file.url));
+                status.textContent=t(weights.length?'aiCompanion.model.cached':matches.length?'aiCompanion.model.partial':'aiCompanion.model.notCached')+' · '+Object.entries(profile.sizes).map(([dtype,size])=>dtype+': '+size+' MB').join(' / ');
+                button.disabled=!matches.length;
+              }
+            }catch(error){for(const {status,button} of rows){status.textContent=t('aiCompanion.model.cacheUnknown');button.disabled=true;}console.error(error);}
+            finally{checking=false;lastCheck=performance.now();}
+          }
+          refreshers.push(()=>{select.value=selectedModel;if(performance.now()-lastCheck>2000)void refreshCache();});
+          void refreshCache();
+          return root;
+        }
       });
 
       // ---- 指示と会話 ----
