@@ -136,6 +136,11 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     };
   }
   // 読み込めたときだけ差し替える。model が null なら箱型のアバターにする
+  function discard(avatar) {
+    (avatar.actor || avatar.root).removeFromParent();
+    avatar.release();
+  }
+
   async function setAvatar(model,custom=null, beforeCommit = null) {
     const ticket = ++request;
     let next;
@@ -145,15 +150,19 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
         await next.customize(custom);
         prepareRemoteAvatar(next, { createController });
         next.overhead = createOverheadAnchor(next.root, next.rig, next.height);
+        // 表示した瞬間に描画が止まらないよう、参加者のアバターと同じ準備を済ませる。終わるまでは前の姿のまま表示する
+        const actor = next.actor || next.root;
+        actor.visible = false;
+        scene.add(actor);
+        await player.avatar.prepare?.(actor);
       } catch (error) {
-        next.release();
+        discard(next);
         throw error;
       }
     } else next = createBox();
     try {
-      if (ticket !== request || (beforeCommit && !(await beforeCommit()))) { next.release(); return false; }
-      if (ticket !== request) { next.release(); return false; }
-    } catch (error) { next.release(); throw error; }
+      if (ticket !== request || (beforeCommit && !(await beforeCommit())) || ticket !== request) { discard(next); return false; }
+    } catch (error) { discard(next); throw error; }
     ref?.release();
     ref = next;
     const actor = ref.actor || ref.root;
