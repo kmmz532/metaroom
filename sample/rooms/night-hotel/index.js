@@ -684,8 +684,8 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
   } else if (plan.layout === 'bedroom') {
     const ports = [...numberedDoorClearances(layout,plan.mirror), footprint(localEntry,DEPTH/2-1,1.8,2)];
     const positions = [-2.1,2.1].flatMap(cx=>[-2.1,-1.5,-.9,-.3,.3,.9,1.5,2.1].map(cz=>({cx,cz})));
-    const spot = positions.find(({cx,cz})=>!ports.some(p=>overlaps(footprint(cx,cz,1.6,2.22),p,.20))&&!reserved.some(p=>overlaps(footprint(cx,cz,1.6,2.22),p,.08)))
-      ?? positions.find(({cx,cz})=>!ports.some(p=>overlaps(footprint(cx,cz,1.6,2.22),p,.20)));
+    const clearPorts = ({cx,cz})=>!ports.some(p=>overlaps(footprint(cx,cz,1.6,2.22),p,.20));
+    const spot = positions.find(p=>p.cx===-2.1&&clearPorts(p)) ?? positions.find(clearPorts);
     if(spot){bedX=spot.cx;bedZ=spot.cz;}
     bedCollider = { ...solid(bedX, bedZ, 1.55, 2.1), pronePass: true, topY: 0.94 };
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91]) colliders.push(solid(bedX + dx, bedZ + dz, 0.12, 0.12));
