@@ -73,6 +73,39 @@ export default function videoPlayer() {
         return true;
       }
 
+      // Keep the iframe in its original DOM position: moving it reloads playback.
+      // Fullscreen promotes the existing wrapper to the browser top layer.
+      async function operate(id) {
+        const screen = screens.get(id);
+        const wrapper = screen?.element?.wrapper;
+        if (wrapper) {
+          wrapper.classList.add('video-operating');
+          try { await wrapper.requestFullscreen(); }
+          catch { wrapper.classList.remove('video-operating'); showToast?.(t('video-player.failed')); }
+          return;
+        }
+        const video = videos.get(id);
+        if (video && playing.has(id)) {
+          video.controls = true;
+          try {
+            // A detached video cannot enter fullscreen; keep the texture source intact.
+            const panel = document.createElement('div');
+            panel.className = 'video-native-controls';
+            panel.append(video);
+            if (dialog.openDialog(`video-controls:${id}`, t('video-player.title'), panel)) {
+              dialog.onDialogClose(() => { video.controls = false; video.remove(); });
+            } else { video.controls = false; video.remove(); }
+          } catch { video.controls = false; }
+        }
+      }
+      function fullscreenChanged() {
+        for (const id of playing) {
+          const wrapper = screens.get(id)?.element?.wrapper;
+          if (wrapper && document.fullscreenElement !== wrapper && !wrapper.contains(document.fullscreenElement)) wrapper.classList.remove('video-operating');
+        }
+      }
+      document.addEventListener('fullscreenchange', fullscreenChanged);
+
       function open(id, { title } = {}) {
         const panel = document.createElement('form');
         panel.className = 'video-player-form';
@@ -108,6 +141,7 @@ export default function videoPlayer() {
         function refresh() {
           end.disabled = !playing.has(id);
           reload.disabled = !playing.has(id);
+          controls.disabled = !playing.has(id);
           status.textContent = t(playing.has(id) ? 'video-player.active' : 'video-player.idle');
         }
         panel.onsubmit = event => {
@@ -122,7 +156,12 @@ export default function videoPlayer() {
         reload.className = 'btn';
         reload.textContent = t('video-player.reload');
         reload.onclick = () => { if (sources.has(id)) { play(id, sources.get(id)); refresh(); } };
-        buttons.append(reload, end, start);
+        const controls = document.createElement('button');
+        controls.type = 'button';
+        controls.className = 'btn';
+        controls.textContent = t('video-player.controls');
+        controls.onclick = () => { dialog.closeDialog(); void operate(id); };
+        buttons.append(controls, reload, end, start);
         panel.append(label, preview, status, buttons);
         refresh();
         dialog.openDialog(`video-player:${id}`, title ?? t('video-player.title'), panel);
@@ -131,7 +170,7 @@ export default function videoPlayer() {
       context.on('frame', () => {
         for (const id of playing) if (!isShown(screens.get(id)?.mesh)) stop(id);
       });
-      context.onDispose(() => { for (const id of [...playing]) stop(id); videos.clear(); sources.clear(); });
+      context.onDispose(() => { document.removeEventListener('fullscreenchange', fullscreenChanged); for (const id of [...playing]) stop(id); videos.clear(); sources.clear(); });
       return { open, play, stop };
     }
   };
