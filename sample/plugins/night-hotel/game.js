@@ -15,6 +15,12 @@ export const DIFFICULTY_RULES = Object.freeze({
   hard: Object.freeze({ warning: 5, repeatWarning: 2.5, hintDelay: 90, checkpoints: Object.freeze([25]), wrongDoorDamage: true })
 });
 export const rulesFor = difficulty => DIFFICULTY_RULES[difficulty] ?? DIFFICULTY_RULES.classic;
+export function hardEncounterDelay(seed, room, attempt = 0) {
+  let hash = Math.imul(seed ^ Math.imul(room, 0x9e3779b9) ^ Math.imul(attempt, 0x85ebca6b), 0x45d9f3b);
+  hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b);
+  const roll = ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
+  return roll < .25 ? roll * 8 : roll < .75 ? 3 + (roll - .25) * 20 : 14 + (roll - .75) * 64;
+}
 export const perceivedPhase = s => difficultyOf(s) === 'hard' && s?.phase === 'waiting' ? 'safe' : s?.phase;
 export const warningTime = s => { const rules = rulesFor(difficultyOf(s)); return s.pass ? rules.repeatWarning : rules.warning; };
 export const searchHintDelay = s => rulesFor(difficultyOf(s)).hintDelay;
@@ -68,7 +74,7 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
     closetPressure.clear();
     closetCooldown.clear();
     const plan = planRoom(state.seed, number, difficultyOf(state));
-    Object.assign(state, { room: number, phase: isChaseRoom(number)?'chase-intro':plan.threat ? 'waiting' : 'safe', time: isChaseRoom(number)?2.5:plan.threat ? plan.delay + (difficultyOf(state) === 'hard' ? 3 + ((Math.imul(state.seed ^ number, 0x9e3779b9) >>> 0) % 12) : 0) : 0,
+    Object.assign(state, { room: number, phase: isChaseRoom(number)?'chase-intro':plan.threat ? 'waiting' : 'safe', time: isChaseRoom(number)?2.5:plan.threat ? (difficultyOf(state) === 'hard' ? hardEncounterDelay(state.seed, number, state.attempt) : plan.delay) : 0,
       key: false, keyMethod:null, opened: 0, pass: 0 });
     for (const member of state.party) if(member[1]!==ELIMINATED||checkpointsFor(difficultyOf(state)).includes(number)) member[1] = false;
   }
