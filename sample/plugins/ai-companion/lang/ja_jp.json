@@ -102,5 +102,7 @@
   "aiCompanion.say.choice": "私は{choice}かな。",
   "aiCompanion.say.modelError": "会話モデルの推論に失敗したみたい。少し待ってから話しかけてね。",
   "aiCompanion.model.recovering": "会話モデルの応答が停止したため、WebGPUを再初期化しています。",
-  "aiCompanion.model.replyFailed": "会話モデルの推論でエラーが発生しました。コンソールを確認してください。"
+  "aiCompanion.model.replyFailed": "会話モデルの推論でエラーが発生しました。コンソールを確認してください。",
+  "aiCompanion.debug.inferenceDisplay": "MetAI推論状態の表示",
+  "aiCompanion.debug.inferring": "推論中"
 }
