@@ -27,6 +27,6 @@ export function maskClipPath(pixels, width, height, viewportWidth, viewportHeigh
   rectangles.push(...active.values());
   const w = viewportWidth / width;
   const h = viewportHeight / height;
-  const commands = rectangles.map(r => `M${offsetX + r.x * w} ${offsetY + r.top * h}H${offsetX + r.end * w}V${offsetY + r.bottom * h}H${r.x * w}Z`);
+  const commands = rectangles.map(r => `M${offsetX + r.x * w} ${offsetY + r.top * h}H${offsetX + r.end * w}V${offsetY + r.bottom * h}H${offsetX + r.x * w}Z`);
   return { clipPath: commands.length ? `path("${commands.join(' ')}")` : 'inset(100%)', rectangles: rectangles.length };
 }
