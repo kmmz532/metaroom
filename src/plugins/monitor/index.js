@@ -55,6 +55,8 @@ export default function monitor(options = {}) {
             return !!safe;
           } : null,
           onUnshare: sharedOff.has(id) ? () => sharedUrls.set(id, null) : null,
+          onCapture: navigator.mediaDevices?.getDisplayMedia ? () => shareScreen(id) : null,
+          onPlay: overrides.onPlay,
           mediaSource: overrides.mediaSource ?? options.mediaSource ?? mediaSource
         });
         if (!browser) return false;
