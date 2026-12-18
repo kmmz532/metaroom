@@ -221,32 +221,41 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       if (stuck > STUCK_SECONDS && intent.rescue) beside();
       const rate = intent.crouch ? CROUCH : intent.run ? RUN : WALK;
       pace = path ? THREE.MathUtils.damp(pace, rate, pace < rate ? 5 : 8, dt) : 0;
-      let left = dt * pace;
+      const left = dt * pace;
       const from = { x: position.x, z: position.z };
-      while (path?.length && left > 0) {
-        const d = distance(position, path[0]);
-        const heading = Math.atan2(path[0].x - position.x, path[0].z - position.z);
-        const angle = Math.abs(turn(record.heading, heading));
-        const step = Math.min(left * Math.max(0.15, Math.cos(angle * 0.5)), d);
-        if (d > 1e-4) {
-          position.x += ((path[0].x - position.x) * step) / d;
-          position.z += ((path[0].z - position.z) * step) / d;
+      // Consume reached waypoints before steering; keep the actual movement
+      // direction continuous instead of snapping to each new path segment.
+      while (path?.length && distance(position, path[0]) < 0.025) path.shift();
+      if (path?.length && left > 0) {
+        const target = path[0];
+        const d = distance(position, target);
+        const yaw = Math.atan2(target.x - position.x, target.z - position.z);
+        record.heading = dampHeading(record.heading, yaw, dt, 9);
+        const angle = Math.abs(turn(record.heading, yaw));
+        const step = Math.min(left * Math.max(0, Math.cos(angle)), d);
+        const next = {
+          x: position.x + Math.sin(record.heading) * step,
+          z: position.z + Math.cos(record.heading) * step
+        };
+        const boxes = world.boxes();
+        const bounds = world.bounds;
+        if (next.x >= bounds.minX && next.x <= bounds.maxX &&
+            next.z >= bounds.minZ && next.z <= bounds.maxZ &&
+            clearLine(position, next, boxes, 0.22)) {
+          position.x = next.x;
+          position.z = next.z;
+        } else {
+          // Tight corners: stop and turn toward the collision-free segment.
+          const direct = { x: position.x + (target.x - position.x) * step / d,
+            z: position.z + (target.z - position.z) * step / d };
+          if (angle < 0.15 && clearLine(position, direct, boxes, 0.22)) {
+            position.x = direct.x;
+            position.z = direct.z;
+          } else planAge = REPLAN_SECONDS;
         }
-        left -= step;
-        if (step < d || d === 0) {
-          if (d === 0) path.shift();
-          else break;
-        } else path.shift();
       }
       const moved = distance(from, position);
-      if (moved > 1e-4) {
-        speed = moved / dt;
-        // 経路の角で急に向きを変えると、髪などの揺れものが大きく振られる
-        const ahead = path?.[1] && distance(position, path[0]) < 0.3 ? path[1] : path?.[0] ?? position;
-        const dx = ahead.x - position.x, dz = ahead.z - position.z;
-        const yaw = dx * dx + dz * dz > 1e-6 ? Math.atan2(dx, dz) : Math.atan2(position.x - from.x, position.z - from.z);
-        record.heading = dampHeading(record.heading, yaw, dt, 6);
-      }
+      if (moved > 1e-4 && dt > 0) speed = moved / dt;
       walking = moved > 1e-4;
     } else if (visible && slot && goal && walking && Math.hypot(friendVelocity.x, friendVelocity.z) > 0.3) {
       // 立ち位置に追いついた後も、歩き続けるプレイヤーと同じ速さで並んで歩く
