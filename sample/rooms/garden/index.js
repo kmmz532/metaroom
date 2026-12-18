@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { addFountainWater } from './water.js';
 import { createFountainJets } from './fountain.js';
-import { WALKWAYS, walkwayConflicts, unreachableDestinations } from './layout.js';
+import { WALKWAYS, walkwayConflicts, unreachableDestinations, reachabilityGrid } from './layout.js';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 
 import { createHotelExterior, HOTEL_SITE } from './hotel.js';
@@ -430,6 +430,22 @@ export function createGarden(gardenGroup) {
   if (import.meta.env.DEV && new URLSearchParams(location.search).get('garden-layout') === '1') {
     const debug = new THREE.Group();
     debug.name = 'garden-layout-debug';
+    const grid = reachabilityGrid(colliders, {
+      minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half,
+      minZ: GARDEN.z - GARDEN.north, maxZ: GARDEN.z + GARDEN.half
+    }, { x: GARDEN.x, z: GARDEN.z + GARDEN.half - 1 });
+    const cells = new THREE.InstancedMesh(new THREE.PlaneGeometry(grid.step * 0.9, grid.step * 0.9),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }), grid.visited.length);
+    const marker = new THREE.Object3D();
+    marker.rotation.x = -Math.PI / 2;
+    const colors = [new THREE.Color(0xff4444), new THREE.Color(0x22cc88), new THREE.Color(0x888888)];
+    for (let i = 0; i < grid.visited.length; i++) {
+      marker.position.set(grid.x0 + (i % grid.width) * grid.step - GARDEN.x, 0.065, grid.z0 + Math.floor(i / grid.width) * grid.step - GARDEN.z);
+      marker.updateMatrix();
+      cells.setMatrixAt(i, marker.matrix);
+      cells.setColorAt(i, colors[grid.blocked[i] ? 2 : grid.visited[i] ? 1 : 0]);
+    }
+    debug.add(cells);
     group.add(debug);
     const outline = (x, z, w, d, color) => {
       const points = [
