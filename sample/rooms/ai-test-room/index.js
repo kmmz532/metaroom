@@ -211,18 +211,20 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
   const portal = host.plugins.get('portal');
-  const entrance = gateApi.create({ color: 0x22d3ee });
+  const { t } = app;
+  const note = t('sample.portal.to');
+  const entrance = gateApi.create({ color: 0x22d3ee, view: 'ai-test-room/portal-view', sign: { name: t('sample.portal.aiTest'), note, icon: 'lab' } });
   entrance.position.set(AI_TEST_GATE.x, 0, AI_TEST_GATE.z);
   entrance.rotation.y = Math.PI;
   gardenGroup.add(entrance);
-  const exit = gateApi.create({ color: 0x22d3ee });
+  const exit = gateApi.create({ color: 0x38bdf8, view: 'garden/portal-view', sign: { name: t('sample.portal.garden'), note, icon: 'garden' } });
   exit.position.set(x, 0, z + 5);
   exit.rotation.y = Math.PI;
   group.add(exit);
   portal.add({ id: 'to-ai-test-room', areas: ['garden', AI_TEST_AREA], anchor: entrance,
-    reach: 0.5, auto, teleport: true, name: 'AI Test Room', verb: 'Enter',
+    reach: 0.5, auto, teleport: true, name: t('sample.portal.aiTest'),
     destination: () => ({ x, z: z + 3.8 }), facing: () => Math.PI });
   portal.add({ id: 'ai-test-room-to-garden', areas: [AI_TEST_AREA, 'garden'], anchor: exit,
-    reach: 0.5, auto, teleport: true, name: 'Garden', verb: 'Return',
+    reach: 0.5, auto, teleport: true, name: t('sample.portal.garden'),
     destination: () => ({ x: AI_TEST_GATE.x, z: AI_TEST_GATE.z - 1.2 }), facing: () => Math.PI });
 }

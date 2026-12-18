@@ -56,6 +56,10 @@
   "sample.touch.jump": "Jump",
   "sample.portal.settings": "Portals",
   "sample.portal.auto": "Enter portals automatically",
+  "sample.portal.view": "Show the destination in portals",
+  "sample.portal.to": "To",
+  "sample.portal.toWorld": "To another world",
+  "sample.portal.aiTest": "AI Test Room",
   "sample.portal.garden": "Garden",
   "sample.portal.room": "Room"
 }

@@ -66,6 +66,9 @@ host.settings.add({
   items: [{ type: 'toggle', label: t('sample.portal.auto'), value: () => autoPortal, set: (value) => {
     autoPortal = Boolean(value);
     savePref('sample:auto-portal', autoPortal);
+  } }, { type: 'toggle', label: t('sample.portal.view'), value: () => host.plugins.get('portal-gate').showsView(), set: (value) => {
+    host.plugins.get('portal-gate').setShowView(value);
+    savePref('sample:portal-view', Boolean(value));
   } }]
 });
 const menu = app.menu;
@@ -115,18 +118,24 @@ host.registries.register('area', 'room', {
 
 // ---- ポータル（portal プラグイン。入ると、もう一方のエリアのポータルの前へ移る） ----
 const gates = [
-  { id: 'to-garden', areas: ['room', 'garden'], at: [-2.5, -HALF + 0.3], rotation: 0, color: 0x38bdf8 },
+  { id: 'to-garden', areas: ['room', 'garden'], at: [-2.5, -HALF + 0.3], rotation: 0, color: 0x38bdf8,
+    name: t('sample.portal.garden'), icon: 'garden', view: 'garden/portal-view' },
   {
     id: 'to-room',
     areas: ['garden', 'room'],
     at: [GARDEN.x, GARDEN.z + GARDEN.half - 0.5],
     rotation: Math.PI,
-    color: 0xf472b6
+    color: 0xf472b6,
+    name: t('sample.portal.room'),
+    icon: 'room',
+    view: 'lobby/portal-view'
   }
 ];
-host.use(portalGate());
+host.use(portalGate({ showView: loadPref('sample:portal-view', true, (value) => typeof value === 'boolean') }));
 for (const def of gates) {
-  def.gate = host.plugins.get('portal-gate').create({ color: def.color });
+  def.gate = host.plugins.get('portal-gate').create({
+    color: def.color, view: def.view, sign: { name: def.name, note: t('sample.portal.to'), icon: def.icon }
+  });
   def.gate.position.set(def.at[0], 0, def.at[1]);
   def.gate.rotation.y = def.rotation;
   (def.areas[0] === 'room' ? roomGroup : gardenGroup).add(def.gate);
@@ -194,13 +203,13 @@ host.use(
       isJumping: () => movement.jump.active,
       isProne: () => movement.isProne()
     },
-    portals: gates.map(({ id, areas, gate }) => {
+    portals: gates.map(({ id, areas, gate, name }) => {
       const other = id === 'to-garden' ? 'to-room' : 'to-garden';
       return {
         id,
         areas,
         anchor: gate,
-        name: () => t(id === 'to-garden' ? 'sample.portal.garden' : 'sample.portal.room'),
+        name,
         reach: 0.5,
         auto: () => autoPortal,
         teleport: true,
@@ -216,7 +225,9 @@ installAiTestRoom(app, gardenGroup, () => autoPortal);
 // ---- ほかのワールドへのポータル（world-link プラグイン） ----
 // 部室のワールドへつなぐ。spawn に world-gate を付けて開かれたときは、庭のこのポータルの前に着く
 const WORLD_GATE = { x: GARDEN.x + 3, z: GARDEN.z - GARDEN.half + 0.5 };
-const worldGate = host.plugins.get('portal-gate').create({ color: 0xa78bfa });
+const worldGate = host.plugins.get('portal-gate').create({
+  color: 0xa78bfa, external: true, sign: { name: t('sample.world.clubroom'), note: t('sample.portal.toWorld'), icon: 'world' }
+});
 worldGate.position.set(WORLD_GATE.x, 0, WORLD_GATE.z);
 gardenGroup.add(worldGate);
 host.use(

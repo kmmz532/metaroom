@@ -56,6 +56,10 @@
   "sample.touch.jump": "ジャンプ",
   "sample.portal.settings": "ポータル",
   "sample.portal.auto": "触れると自動で移動",
+  "sample.portal.view": "行き先の景色を映す",
+  "sample.portal.to": "行き先",
+  "sample.portal.toWorld": "別のワールドへ移動",
+  "sample.portal.aiTest": "AIテストルーム",
   "sample.portal.garden": "庭園",
   "sample.portal.room": "部屋"
 }
