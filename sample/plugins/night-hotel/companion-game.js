@@ -348,7 +348,9 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       if (doing.time <= 0) {
         const { kind: done, index, room } = doing;
         doing = null;
-        if (!act(id, done, index, room, gesture?.params.mode)) checked.add(`${done}:${index}`);
+        const result = act(id, done, index, room, gesture?.params.mode);
+        if (result === 'fright') stamina.fright();
+        if (!result) checked.add(`${done}:${index}`);
         else if (done === 'key') {
           says.push('found');
           if (order === 'search') nextOrder = 'follow';
