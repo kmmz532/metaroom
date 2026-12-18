@@ -50,6 +50,7 @@ copyScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
 let texture;
 let pending = false;
 let dirty = true;
+let resizePending = true;
 function resize() {
   renderer.setSize(stage.clientWidth, stage.clientHeight, false);
   texture?.dispose();
@@ -61,24 +62,35 @@ function clip() {
   const w = stage.clientWidth / width;
   const h = stage.clientHeight / height;
   const paths = [];
+  let active = new Map();
   for (let y = 0; y < height; y++) {
+    const next = new Map();
     let start = -1;
     for (let x = 0; x <= width; x++) {
       const visible = x < width && pixels[((height - 1 - y) * width + x) * 4] > 127;
       if (visible && start < 0) start = x;
       if (!visible && start >= 0) {
-        paths.push(`M${start*w} ${y*h}H${x*w}V${(y+1)*h}H${start*w}Z`);
+        const key = start + ':' + x;
+        const rect = active.get(key) || { x: start, end: x, top: y, bottom: y };
+        rect.bottom = y + 1;
+        next.set(key, rect);
+        active.delete(key);
         start = -1;
       }
     }
+    paths.push(...active.values());
+    active = next;
   }
-  screen.style.clipPath = paths.length ? `path("${paths.join(' ')}")` : 'inset(100%)';
-  status.textContent = 'Mask: ' + width + ' × ' + height + '; runs: ' + paths.length;
+  paths.push(...active.values());
+  const commands = paths.map(r => `M${r.x*w} ${r.top*h}H${r.end*w}V${r.bottom*h}H${r.x*w}Z`);
+  screen.style.clipPath = paths.length ? `path("${commands.join(' ')}")` : 'inset(100%)';
+  status.textContent = 'Mask: ' + width + ' × ' + height + '; rectangles: ' + paths.length;
 }
 async function update() {
   if (!dirty || pending) return;
   dirty = false;
   pending = true;
+  if (resizePending) { resizePending = false; resize(); dirty = false; }
   const start = performance.now();
   try {
     obstacle.position.x = Number(position.value) / 100;
@@ -88,6 +100,7 @@ async function update() {
     renderer.setRenderTarget(target);
     renderer.render(copyScene, copyCamera);
     await renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height, pixels);
+    if (dirty) return;
     clip();
     status.textContent += '; elapsed: ' + (performance.now() - start).toFixed(1) + ' ms';
   } catch (error) {
@@ -100,8 +113,7 @@ async function update() {
   }
 }
 position.addEventListener('input', () => { dirty = true; void update(); });
-new ResizeObserver(() => { if (pending) { dirty = true; return; } resize(); void update(); }).observe(stage);
-resize();
+new ResizeObserver(() => { resizePending = true; dirty = true; void update(); }).observe(stage);
 void update();
 </script>
 </html>
