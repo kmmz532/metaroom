@@ -68,8 +68,8 @@ export function createHotelAnimation(context) {
       faceParts=available;
       const weights = fearWeights(available,intensity,0,{initial:true});
       const surprised = availableExpressions().some(({ id }) => id === 'surprised');
-      // Use the whole expression when it is the only way to open the eyes.
-      if (!available.has('eyeWide') && surprised) activeFear = 'surprised';
+      // Prefer the model-authored expression over individual morphs.
+      if (surprised) activeFear = 'surprised';
       else if (Object.keys(weights).length) {
         activeFear = CUSTOM_EXPRESSION;
         setCustomExpression(weights);
