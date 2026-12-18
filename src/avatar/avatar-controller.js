@@ -62,6 +62,8 @@ export class AvatarController {
     this.floorLift = 0;
     this.springs = local ? null : createSharedSprings(root);
     this.springPosition = null;
+    this.springRotation = null;
+    this.springModel = null;
     this.expressionTargets = local ? null : this.sharedExpressions?.targets || collectMorphTargets(root);
     this.expression = local ? null : createExpressionController(this.expressionTargets, this.sharedExpressions);
   }
@@ -136,9 +138,29 @@ export class AvatarController {
     const vrm = this.local.vrm?.() ?? null;
     const nativeGaze = this.eyes.updateVrm(dt, vrm, gaze);
     // 1人称で腕を振るときは、カメラを置いて腕の向きを決めた後に player.js が更新する
-    if (!firstPersonSwing) vrm?.update(dt);
+    if (!firstPersonSwing && vrm) {
+      const reset = this.prepareSpringFrame(actor, vrm);
+      if (reset) vrm.springBoneManager?.reset();
+      vrm.update(Math.min(Math.max(dt, 0), 0.05));
+    }
     if (!nativeGaze)
       this.eyes.update(dt, root, vrm?.humanoid, actor, gaze, vrm?.humanoid?.getRawBoneNode?.('head') ?? rig?.head?.bone);
+  }
+
+  // 共通の揺れもの更新前処理。移動・旋回・モデル交換による不連続を検出する。
+  prepareSpringFrame(actor, model) {
+    actor.updateWorldMatrix(true, true);
+    const position = actor.getWorldPosition(this.springProbe || actor.position.clone());
+    const rotation = actor.getWorldQuaternion(this.rotationProbe || actor.quaternion.clone());
+    const reset = this.springModel !== model || !this.springPosition ||
+      this.springPosition.distanceToSquared(position) > 0.25 ||
+      !this.springRotation || this.springRotation.angleTo(rotation) > Math.PI / 3;
+    this.springProbe = this.springPosition;
+    this.rotationProbe = this.springRotation;
+    this.springPosition = position;
+    this.springRotation = rotation;
+    this.springModel = model;
+    return reset;
   }
 
   // 相手のアバター。共有用のモデルから作り直した視線・表情・揺れものを更新する
@@ -153,15 +175,8 @@ export class AvatarController {
     }else this.eyes.update(dt,this.root,this.humanoid,this.actor,this.humanoid?0:strength,this.humanoid?.getRawBoneNode?.('head')??this.rig?.head?.bone,this.gazeTime);
     this.sharedExpressions?.expressionManager.update();
     if (this.springs) {
-      // 毎フレームの割り当てを避けるため、前回と今回の位置のベクトルを入れ替えて使用する
-      const position = this.actor.getWorldPosition(this.springProbe || this.actor.position.clone());
-      const reset = !this.springPosition || this.springPosition.distanceToSquared(position) > 0.5 * 0.5;
-      this.springProbe = this.springPosition;
-      this.springPosition = position;
-      if (reset) {
-        this.actor.updateMatrixWorld(true);
-        this.springs.reset();
-      } else this.springs.update(dt);
+      if (this.prepareSpringFrame(this.actor, this.springs)) this.springs.reset();
+      else this.springs.update(Math.min(Math.max(dt, 0), 0.05));
     }
   }
 }
