@@ -122,7 +122,10 @@ export function createPortals({
           player.position.x = destination.x;
           player.position.z = destination.z;
           const facing = current.portal.facing?.(current.from);
-          if (facing !== undefined) player.rotation.y = facing;
+          if (facing !== undefined) {
+            player.rotation.y = facing;
+            view.setYaw?.(facing);
+          }
         }
         const walking = current.portal.teleport
           ? false
