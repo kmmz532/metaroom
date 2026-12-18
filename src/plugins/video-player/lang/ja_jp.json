@@ -29,5 +29,7 @@
   "video-player.newTab": "新しいタブ",
   "video-player.zoomOut": "縮小",
   "video-player.zoomIn": "拡大",
-  "video-player.navigate": "移動"
+  "video-player.navigate": "移動",
+  "video-player.collapseChrome": "ツールバーを折り畳む",
+  "video-player.expandChrome": "ツールバーを表示"
 }
