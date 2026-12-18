@@ -110,17 +110,15 @@ export function createGarden(gardenGroup) {
   ground(0, 0, 48, 3, stone, 0.005);
   ground(3, -19, 2, 10, stone, 0.005);
   for (const side of [-1, 1]) {
-    ground(side * 20, 0, 2.4, 42, stone, 0.006);
+    ground(side * 20, 0, 2.4, 37.6, stone, 0.006);
     ground(0, side * 20, 42, 2.4, stone, 0.006);
-    ground(side * 15, side * 11, 12, 2, stone, 0.007);
-    ground(side * 10, side * 15, 2, 12, stone, 0.007);
+    ground(side * 15, side * 11, 12, 2, stone, 0.010);
+    ground(side * 10, side * 15, 2, 12, stone, 0.012);
   }
   // Continuous paths connect both portals, the mirror and the central plaza.
-  ground(0, 0, 4, 28, stone, 0.006);
   ground(3, -10, 2, 8, stone, 0.007);
-  ground(0, 0, 28, 3, stone, 0.007);
   for (const side of [-1, 1]) {
-    ground(side * 10, 0, 2, 24, stone, 0.008);
+    ground(side * 10, 0, 2, 20, stone, 0.008);
     ground(0, side * 11, 22, 2, stone, 0.009);
   }
   // Paving tiles are merged into static batches below.
@@ -252,7 +250,7 @@ export function createGarden(gardenGroup) {
   const cushion = material(0x537c79);
   const accent = material(0xe4c68a);
   ground(0, 8, 12, 5, stage, 0.018);
-  ground(0, 8, 11.6, 4.6, wood, 0.019);
+  ground(0, 8, 11.6, 4.6, wood, 0.032);
   box(0, 1.65, 10.5, 11, 3.3, 0.2, stage);
   solid(0, 10.5, 11, 0.2);
   box(0, 1.9, 10.37, 7.4, 2.5, 0.06, metal);
