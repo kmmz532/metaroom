@@ -102,7 +102,7 @@ export function createScreens({ camera, container = document.body, hooks }) {
   });
 
   function add(id, { mesh, size }) {
-    const screen = { id, mesh, size, original: mesh.material, video: null, element: null, url: null };
+    const screen = { id, mesh, size, original: mesh.material, originalOrder: mesh.renderOrder, video: null, element: null, url: null };
     screens.set(id, screen);
     return () => {
       clear(id);
@@ -130,6 +130,7 @@ export function createScreens({ camera, container = document.body, hooks }) {
     }
     screen.url = null;
     screen.mesh.material = screen.original;
+    screen.mesh.renderOrder = screen.originalOrder;
   }
 
   // 映像を画面に貼る。video は video 要素か MediaStream
@@ -177,6 +178,8 @@ export function createScreens({ camera, container = document.body, hooks }) {
     container.append(wrapper);
     screen.element = { wrapper, pixels };
     screen.mesh.material = HOLE;
+    // Clear the visible screen pixels after opaque scenery, retaining depth occlusion.
+    screen.mesh.renderOrder = 10000;
     project(screen);
     return wrapper;
   }
