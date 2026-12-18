@@ -328,11 +328,13 @@ export default function screen(options = {}) {
       let generation = 0;
       let lastCapture = -Infinity;
       let captureSize = '';
+      let projectionKey;
       context.hooks.filter('render:frame', (draw) => () => {
         const screen = api.operatingScreen();
         if (active !== screen) {
           if (active) api.setOperationClip(active.id, null);
           active = screen;
+          projectionKey = undefined;
           generation++;
           lastCapture = -Infinity;
           if (screen) api.setOperationClip(screen.id, 'inset(100%)');
@@ -348,6 +350,14 @@ export default function screen(options = {}) {
         // Other holes are safe only when their projected bounds do not overlap.
         const bounds = (entry) => entry.element.wrapper.getBoundingClientRect();
         const a = bounds(screen);
+        const key = [screen.element.wrapper.style.transform, window.innerWidth, window.innerHeight, screen.element.wrapper.style.visibility].join('|');
+        if (projectionKey !== key) {
+          projectionKey = key;
+          generation++;
+          lastCapture = -Infinity;
+          api.setOperationClip(screen.id, 'inset(100%)');
+        }
+        if (screen.element.wrapper.style.visibility === 'hidden') return draw();
         const overlap = api.ids().some(id => {
           const other = api.get(id);
           if (other === screen || !other?.element || other.element.wrapper.style.visibility === 'hidden') return false;
