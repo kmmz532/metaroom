@@ -18,27 +18,41 @@ export default function spatialPen({ group, area, bounds, key = 'spatial-pen' })
       let strokes = [];
       let drawing = false;
       let color = 0;
+      let width = 0;
+      const widths = [0.012, 0.025, 0.045];
+      const rendered = new Map();
       let current = null;
       const active = () => portal.area() === area;
       const validPoint = p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) &&
         p[0] >= bounds.minX && p[0] <= bounds.maxX && p[2] >= bounds.minZ && p[2] <= bounds.maxZ && p[1] >= 0 && p[1] <= 5;
       function rebuild() {
-        for (const line of [...root.children]) {
-          root.remove(line);
-          line.geometry.dispose();
-          line.material.dispose();
+        for (const [index, entry] of rendered) {
+          if (strokes[index] === entry.stroke) continue;
+          entry.mesh.removeFromParent();
+          entry.mesh.geometry.dispose();
+          entry.mesh.material.dispose();
+          rendered.delete(index);
         }
-        for (const stroke of strokes) {
-          const geometry = new THREE.BufferGeometry().setFromPoints(stroke.points.map(p => new THREE.Vector3(...p)));
-          root.add(new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: colors[stroke.color] })));
+        for (const [index, stroke] of strokes.entries()) {
+          if (rendered.has(index) || stroke.points.length < 2) continue;
+          const points = stroke.points.map(p => new THREE.Vector3(...p));
+          const curve = new THREE.CurvePath();
+          for (let i = 1; i < points.length; i++) {
+            if (points[i].distanceToSquared(points[i - 1]) > 0.000001) curve.add(new THREE.LineCurve3(points[i - 1], points[i]));
+          }
+          if (!curve.curves.length) continue;
+          const geometry = new THREE.TubeGeometry(curve, Math.min(512, points.length * 2), widths[stroke.width ?? 0], 5, false);
+          const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: colors[stroke.color] }));
+          root.add(mesh);
+          rendered.set(index, { stroke, mesh });
         }
       }
       const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 8), new THREE.MeshBasicMaterial({ color: colors[0] }));
       group.add(pen);
       pen.visible = false;
       async function acquire() {
-        if (!mp?.isConnected() || owns) return true;
         if (busy) return false;
+        if (!mp?.isConnected() || owns) return true;
         busy = true;
         try { owns = await mp.locks.acquire(key); return owns; }
         finally { busy = false; }
@@ -58,7 +72,7 @@ export default function spatialPen({ group, area, bounds, key = 'spatial-pen' })
       context.shared.define(key, {
         lock: true,
         read: () => strokes,
-        validate: v => Array.isArray(v) && v.length <= 32 && v.every(s => s && Number.isInteger(s.color) && s.color >= 0 && s.color < colors.length && Array.isArray(s.points) && s.points.length <= 256 && s.points.every(validPoint)),
+        validate: v => Array.isArray(v) && v.length <= 32 && v.every(s => s && Number.isInteger(s.color) && s.color >= 0 && s.color < colors.length && (s.width === undefined || (Number.isInteger(s.width) && s.width >= 0 && s.width < widths.length)) && Array.isArray(s.points) && s.points.length <= 256 && s.points.every(validPoint)),
         apply: v => { stop(); strokes = structuredClone(v); rebuild(); },
         equal: (a, b) => JSON.stringify(a) === JSON.stringify(b)
       });
@@ -68,6 +82,7 @@ export default function spatialPen({ group, area, bounds, key = 'spatial-pen' })
           else if (await acquire()) { drawing = true; current = null; }
         }},
         { label: 'Pen color', visible: active, run: () => { color = (color + 1) % colors.length; current = null; }},
+        { label: 'Pen thickness', visible: active, run: () => { width = (width + 1) % widths.length; current = null; }},
         { label: 'Undo drawing', visible: active, run: async () => { if (await acquire()) { strokes = strokes.slice(0, -1); rebuild(); await finish(); } }},
         { label: 'Clear drawing', visible: active, run: async () => { if (await acquire()) { strokes = []; rebuild(); await finish(); } }}
       ]);
@@ -88,10 +103,10 @@ export default function spatialPen({ group, area, bounds, key = 'spatial-pen' })
         const last = current?.points.at(-1);
         if (last && Math.hypot(p[0]-last[0], p[1]-last[1], p[2]-last[2]) < 0.08) return;
         if (!current || current.points.length >= 256) {
-          current = { color, points: [] };
+          current = { color, width, points: [] };
           strokes = [...strokes.slice(-31), current];
         }
-        const next = { color: current.color, points: [...current.points, p] };
+        const next = { color: current.color, width: current.width, points: [...current.points, p] };
         strokes = [...strokes.slice(0, -1), next];
         current = next;
         rebuild();
