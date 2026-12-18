@@ -1,4 +1,4 @@
-import { advanceItemDraw, ITEM_VISIBLE_DRAW, ITEM_READY_DRAW } from '../night-hotel/item-draw.js';
+import { advanceEquipment, ITEM_VISIBLE_DRAW, ITEM_READY_DRAW } from '../night-hotel/item-draw.js';
 // 仲間の体。アバターの表示・歩行・障害物を避けた移動を扱う。行き先は呼び出し側が決める
 import * as THREE from 'three';
 import { motionBlend, dampHeading, wrapAngle, dampSpeed } from 'metaroom/util.js';
@@ -299,17 +299,17 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     const focus = intent.lookTarget;
     if (intent.action?.area === 'night-hotel') {
       const action = { ...intent.action };
-      const wantsLight = action.hotelHeld === 'F' && !action.hotelHidden && visible;
-      flashlightDraw = advanceItemDraw(flashlightDraw, wantsLight, dt);
-      if (!visible || action.hotelHidden) flashlightDraw = 0;
-      if (!action.hotelHeld || action.hotelHeld === 'F') {
-        action.hotelLightDraw = flashlightDraw;
-        action.hotelLight = flashlightDraw > ITEM_VISIBLE_DRAW;
-        action.hotelHeld = action.hotelLight ? 'F' : '';
-        action.hotelBeam = wantsLight && flashlightDraw >= ITEM_READY_DRAW;
-      }
+      const allowed = !action.hotelHidden && visible;
+      const selected = action.hotelHeld || '';
+      const equipment = advanceEquipment(equipmentHeld, equipmentDraw, selected, allowed, dt);
+      equipmentHeld = allowed ? equipment.held : '';
+      equipmentDraw = allowed ? equipment.draw : 0;
+      action.hotelLightDraw = equipmentDraw;
+      action.hotelHeld = equipmentDraw > ITEM_VISIBLE_DRAW ? equipmentHeld : '';
+      action.hotelLight = action.hotelHeld === 'F';
+      action.hotelBeam = action.hotelLight && equipment.wanted && equipmentDraw >= ITEM_READY_DRAW;
       intent = { ...intent, action };
-    } else flashlightDraw = 0;
+    } else { equipmentDraw = 0; equipmentHeld = ''; }
     render(dt, speed, intent, focus && Number.isFinite(focus.y) ? new THREE.Vector3(focus.x, focus.y, focus.z) : near ? look : null);
   }
 
@@ -335,7 +335,8 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   let scanYaw = 0, scanPitch = 0;
   let gazeYaw = 0, gazePitch = 0;
   let lastRenderHeading = null;
-  let flashlightDraw = 0;
+  let equipmentDraw = 0;
+  let equipmentHeld = '';
   function render(dt, speed, intent, look) {
     scanRemaining -= dt;
     const angularSpeed = lastRenderHeading === null || dt <= 0 ? 0 : Math.abs(turn(lastRenderHeading, record.heading)) / dt;
