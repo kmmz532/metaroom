@@ -12,7 +12,7 @@ test('the four lobby styles are read from chat and auto is the default', () => {
     assert.equal(readOrder(text), id, text);
 });
 
-test('auto follows a moving player and roams near one who stands still', () => {
+test('auto follows a moving player, roams freely while they rest and returns when they leave', () => {
   const style = createStyle({ idleSeconds: 2 });
   const self = { x: 0, z: 1 };
   const player = { x: 0, z: 0 };
@@ -24,7 +24,9 @@ test('auto follows a moving player and roams near one who stands still', () => {
   for (let i = 0; i < 90; i++) want = style.decide('auto', 1 / 30, player, self);
   assert.equal(want, 'roam');
   assert.deepEqual(style.anchor, { x: player.x, z: player.z });
-  assert.equal(style.decide('auto', 1 / 30, player, { x: 0, z: 6 }), 'follow');
+  assert.equal(style.decide('auto', 1 / 30, player, { x: 0, z: 30 }), 'roam');
+  player.z -= 5;
+  assert.equal(style.decide('auto', 1 / 30, player, self), 'follow');
   assert.equal(style.decide('wait', 1 / 30, player, self), 'stay');
   assert.equal(style.decide('follow', 1 / 30, player, self), 'follow');
 });
