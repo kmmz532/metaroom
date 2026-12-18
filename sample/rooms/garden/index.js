@@ -193,7 +193,7 @@ export function createGarden(gardenGroup) {
 
   // A fountain beside the northern path, leaving both portal approaches open.
   const fountainX = -4.5;
-  const fountainZ = -10;
+  const fountainZ = -15;
   mesh(new THREE.CylinderGeometry(1.65, 1.75, 0.35, 32), basin, fountainX, 0.175, fountainZ);
   mesh(new THREE.CylinderGeometry(1.47, 1.47, 0.025, 32), water, fountainX, 0.36, fountainZ);
   const rim = mesh(new THREE.TorusGeometry(1.56, 0.09, 8, 32), basin, fountainX, 0.39, fountainZ);
@@ -207,6 +207,7 @@ export function createGarden(gardenGroup) {
   for (const side of [-1, 1]) {
     for (const z of [-12.5, -10.8, -7.2, -3.8, 3.8, 7.2, 10.8, 12.5]) {
       const x = side * 13.1;
+      if (Math.abs(z - side * 11) < 2) continue;
       const shrub = mesh(new THREE.IcosahedronGeometry(0.55, 1), leaves[(Math.round(Math.abs(z) * 10)) % 3], x, 0.42, z);
       shrub.scale.set(1, 0.85, 1.35);
       solid(x, z, 1.1, 1.4);
@@ -326,10 +327,10 @@ export function createGarden(gardenGroup) {
   for (const dx of [-0.55, 0.55]) box(-16 + dx, 0.36, 6.5, 0.12, 0.72, 0.5, metal);
   solid(-16, 6.5, 1.4, 0.65);
   // Open-front ball rack, with a low shelf and side rails.
-  box(-14, 0.13, 10, 2.2, 0.18, 0.8, wood);
-  box(-14, 0.55, 9.65, 2.2, 0.65, 0.1, metal);
-  for (const dx of [-1.05, 1.05]) box(-14 + dx, 0.43, 10, 0.1, 0.7, 0.8, metal);
-  solid(-14, 10, 2.2, 0.8);
+  box(-14, 0.13, 8.8, 2.2, 0.18, 0.8, wood);
+  box(-14, 0.55, 8.45, 2.2, 0.65, 0.1, metal);
+  for (const dx of [-1.05, 1.05]) box(-14 + dx, 0.43, 8.8, 0.1, 0.7, 0.8, metal);
+  solid(-14, 8.8, 2.2, 0.8);
   ground(-16, 12, 8, 4, gravel, 0.011);
 
   function sign(x, z, title, lines) {
