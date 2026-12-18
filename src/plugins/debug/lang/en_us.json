@@ -1,4 +1,8 @@
 {
   "metaroom.debug.reset": "Reset",
-  "metaroom.debug.save": "Save"
+  "metaroom.debug.save": "Save",
+  "metaroom.debug.settings": "Debug",
+  "metaroom.debug.panel": "Debug display",
+  "metaroom.debug.reload": "Changes take effect after reloading the page.",
+  "metaroom.debug.apply": "Reload to apply"
 }
