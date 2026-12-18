@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { encodePoints, decodePoints } from './codec.js';
+import { clampHeldAim, heldDirection, heldTarget, lookHeldAim } from '../../avatar/held.js';
 import { createPenModel, PEN_RADIUS, PEN_TIP } from './model.js';
 
 export { PEN_RADIUS };
@@ -76,7 +77,8 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       const grip = new THREE.Vector3();
       const axis = new THREE.Vector3(0, 1, 0);
       const localAim = new THREE.Vector3();
-      let aimReady = false;
+      const tilt = new THREE.Quaternion();
+      let look = [0, 0];
       const handPosition = new THREE.Vector3();
       const fingerPosition = new THREE.Vector3();
       // The pen is pinched where the thumb meets the index finger. Avatars without finger bones hold it at the hand.
@@ -84,7 +86,8 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         let count = 0;
         out.set(0, 0, 0);
         for (const finger of ['thumb', 'index']) {
-          const last = (rig.rightFingers ?? []).filter(f => f.finger === finger).sort((a, b) => b.segment - a.segment)[0];
+          let last = null;
+          for (const f of rig.rightFingers ?? []) if (f.finger === finger && !(last?.segment > f.segment)) last = f;
           if (!last) continue;
           out.add(last.bone.getWorldPosition(fingerPosition));
           count++;
@@ -92,10 +95,15 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         if (count) return out.divideScalar(count);
         return rig.rightHand.getWorldPosition(out).addScaledVector(aim, height * .045);
       }
+      // The arm follows the view; the held-item keys turn it further.
+      const writingAim = (offset) => {
+        const [yaw, pitch, roll] = clampHeldAim(offset);
+        return clampHeldAim([yaw + look[0], pitch + look[1], roll]);
+      };
       const cursor = new THREE.Mesh(new THREE.SphereGeometry(.012, 12, 8), new THREE.MeshBasicMaterial({ color: colors[color], transparent: true, opacity: .8, depthWrite: false }));
       cursor.visible = false;
       group.add(cursor);
-      context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend), penGrip: Math.max(pose.penGrip ?? 0, holdBlend), ...(equipped && aimReady ? { penTarget: grip.toArray() } : {}) }));
+      context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend), penGrip: Math.max(pose.penGrip ?? 0, holdBlend), ...(equipped ? { heldAim: writingAim(pose.heldAim) } : {}) }));
       context.hooks.filter('multiplayer:action', action => ({ ...action, penHold: Math.max(action.penHold ?? 0, holdBlend) }));
       context.hooks.filter('player:remote-pose-context', (pose, action) => {
         const hold = THREE.MathUtils.clamp(Number(action.penHold) || 0, 0, 1);
@@ -348,13 +356,12 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         }
         if (owns) { clock += dt; if (clock >= 0.8) { clock = 0; for (const chunkKey of lockedChunks) mp.locks.renew(chunkKey); } }
         camera.getWorldDirection(aim);
-        const height = context.player.poseContext()?.height ?? 1.6;
-        actor.getWorldPosition(grip);
-        grip.y += height * .78;
-        grip.addScaledVector(aim, height * .32);
-        grip.x -= Math.cos(actor.rotation.y) * height * .13;
-        grip.z += Math.sin(actor.rotation.y) * height * .13;
-        aimReady = true;
+        look = lookHeldAim(actor.rotation.y, aim);
+        const pose = context.player.poseContext();
+        const height = pose?.height ?? 1.6;
+        const heldAim = clampHeldAim(pose?.heldAim);
+        heldDirection(actor.rotation.y, heldAim, aim);
+        heldTarget(actor, height, heldAim, 1, grip);
         group.updateWorldMatrix(true, false);
         localAim.copy(grip).add(aim);
         group.worldToLocal(localAim);
@@ -366,8 +373,8 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         localAim.y -= .5;
         localAim.x += Math.cos(yaw) * .22;
         localAim.z -= Math.sin(yaw) * .22;
-        localAim.normalize();
-        const rig = context.player.poseContext()?.rig;
+        localAim.normalize().applyQuaternion(tilt.setFromAxisAngle(aim, heldAim[2]));
+        const rig = pose?.rig;
         if (rig?.rightHand?.isObject3D) group.worldToLocal(tip.copy(pinchPoint(rig, height, handPosition)));
         pen.quaternion.setFromUnitVectors(axis, localAim);
         pen.position.copy(tip);

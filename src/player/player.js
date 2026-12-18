@@ -41,6 +41,7 @@ import { registerPlayerSettings } from './player-settings.js';
 import { createInputModes } from './input-modes.js';
 import { createAreaWarmup } from '../world/area-warmup.js';
 import { createAreas } from '../world/areas.js';
+import { createHeldAim } from './held-aim.js';
 import { avatarPartPosition, VIEW, createViewCamera } from './view-camera.js';
 
 // 既定のキー割り当て。[キー, 言語のキー, グループ]
@@ -60,7 +61,13 @@ const KEYBINDS = {
   thirdView: ['Digit3', 'thirdView', 'view'],
   photo: ['KeyP', 'photo', 'view'],
   photoAvatar: ['Alt', 'photoAvatar', 'view'],
-  brow: ['KeyB', 'brow', 'view']
+  brow: ['KeyB', 'brow', 'view'],
+  heldUp: ['KeyI', 'heldUp', 'held'],
+  heldDown: ['KeyK', 'heldDown', 'held'],
+  heldLeft: ['KeyJ', 'heldLeft', 'held'],
+  heldRight: ['KeyL', 'heldRight', 'held'],
+  heldTiltLeft: ['KeyU', 'heldTiltLeft', 'held'],
+  heldTiltRight: ['KeyO', 'heldTiltRight', 'held']
 };
 
 export function createPlayer(
@@ -203,6 +210,18 @@ export function createPlayer(
   });
   // ダイアログを開くと keyup が届かず、押したままの扱いになるため、すべて離した扱いにする
   hooks.on('dialog:open', () => keyboard.releaseKeys());
+  let heldHintShown = false;
+  const heldAim = createHeldAim({
+    current: handItems.current,
+    pressed: keyboard.bindingHeld,
+    // 初めて物を持ったときに、向きを変えるキーを知らせる
+    onPick() {
+      if (heldHintShown || !commands || document.body.classList.contains('touch-ui')) return;
+      heldHintShown = true;
+      const keyOf = (...ids) => ids.map(controls.keyLabel).join('/');
+      showToast(t('metaroom.player.heldHint', { turn: keyOf('heldUp', 'heldLeft', 'heldDown', 'heldRight'), tilt: keyOf('heldTiltLeft', 'heldTiltRight') }));
+    }
+  });
   const joystick = joystickElements.base ? createJoystick(joystickElements.base, joystickElements.knob) : null;
 
   // ---- 視点 ----
@@ -319,6 +338,7 @@ export function createPlayer(
       hands: trackedHands,
       local: true,
       firstPersonSwing: isFirstPersonSwing(),
+      heldAim: heldAim.value(),
       ...poseOptions.context?.()
     });
   }
@@ -698,6 +718,7 @@ export function createPlayer(
   // render:camera（書き換え）で描画に使うカメラを変え、player:render（通知）は描画の直前に呼ぶ
   function update(dt) {
     hooks.emit('player:before-update', dt);
+    heldAim.update(dt);
     const moving = hooks.applyFilters('player:walking', step(dt), dt);
     hooks.emit('player:update', dt, moving);
     updatePose(dt, moving);

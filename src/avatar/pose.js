@@ -4,6 +4,7 @@
 // 角度は歩行の関節角度の文献値を目安にしている
 // （股関節: 屈曲約30°・伸展約10°、膝: 遊脚期に最大約60°、腕振り: 約±15°）
 import * as THREE from 'three';
+import { clampHeldAim, heldDirection, heldTarget } from './held.js';
 import { applyHeadPose, applyJointPose, resetExtremities } from './joint-pose.js';
 
 export const DEG = Math.PI / 180;
@@ -538,19 +539,22 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   } else applyTrackedHandPose(rig, dt, proneAmt, context);
   const throwPhase = THREE.MathUtils.clamp(Number(context.ballThrow) || 0, 0, 1);
   if ((hold || throwPhase) && rig.rightUpperArm && rig.rightLowerArm && rig.rightHand) {
-    const yaw = actor.rotation.y;
     const height = context.height ?? 1.6;
-    const lateral = height * THREE.MathUtils.lerp(0.22, 0.15, draw);
+    const aim = clampHeldAim(context.heldAim);
+    // 参加者の向きは間隔を空けて届くため、滑らかに近づける
+    if (!context.local && rig.heldAim)
+      for (let i = 0; i < 3; i++) aim[i] = THREE.MathUtils.damp(rig.heldAim[i], aim[i], 14, dt);
+    rig.heldAim = aim;
     const swing = throwPhase ? (throwPhase < .4 ? -Math.sin(throwPhase / .4 * Math.PI / 2) * .24 : THREE.MathUtils.lerp(-.24, .44, Math.min(1, (throwPhase - .4) / .25)) * (1 - Math.max(0, (throwPhase - .65) / .35))) : 0;
-    const forward = height * (THREE.MathUtils.lerp(-0.04, 0.28, draw) + swing);
-    const target = new THREE.Vector3(actor.position.x - Math.cos(yaw) * lateral + Math.sin(yaw) * forward,
-      actor.position.y + height * (THREE.MathUtils.lerp(0.48, 0.65, draw) + (throwPhase ? .23 * Math.sin(Math.PI * throwPhase) : 0) - 0.16 * crouch - 0.12 * deep - 0.19 * sitAmt),
-      actor.position.z + Math.sin(yaw) * lateral + Math.cos(yaw) * forward);
-    if (Array.isArray(context.penTarget) && context.penTarget.length === 3 && context.penTarget.every(Number.isFinite)) {
-      const penTarget = new THREE.Vector3().fromArray(context.penTarget);
-      target.lerp(penTarget, draw);
-    }
+    const raise = throwPhase ? .23 * Math.sin(Math.PI * throwPhase) : 0;
+    const target = heldTarget(actor, height, aim, pinch, new THREE.Vector3(), {
+      draw,
+      push: swing,
+      lower: height * (0.16 * crouch + 0.12 * deep + 0.19 * sitAmt - raise)
+    });
     reachHand(rig.rightUpperArm.bone, rig.rightLowerArm.bone, rig.rightHand, target, Math.min(0.95, Math.max(hold * 3, throwPhase ? Math.min(1, (1 - throwPhase) * 8) : 0)), new THREE.Vector3(0, -1, 0));
+    // 物の傾きに合わせて前腕をねじる
+    if (aim[2]) rotateBoneWorld(rig.rightLowerArm.bone, new THREE.Quaternion().setFromAxisAngle(heldDirection(actor.rotation.y, aim, new THREE.Vector3()), aim[2] * draw));
     context.shownHands?.push('right');
   }
 }

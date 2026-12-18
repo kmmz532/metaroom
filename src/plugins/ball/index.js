@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clampHeldAim, heldDirection } from '../../avatar/held.js';
 import { resolveSphere } from '../../player/collision.js';
 
 const worlds = new WeakMap();
@@ -57,6 +58,8 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
       let throwLift = 0;
       const handWorld = new THREE.Vector3();
       const localHand = new THREE.Vector3();
+      const aimDirection = new THREE.Vector3();
+      const turned = new THREE.Euler(0, 0, 0, 'YXZ');
       context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend), ballThrow: Math.max(pose.ballThrow ?? 0, throwPhase) }));
       context.hooks.filter('multiplayer:action', action => ({ ...action, ballHold: Math.max(action.ballHold ?? 0, holdBlend), ballThrow: Math.max(action.ballThrow ?? 0, throwPhase) }));
       context.hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, THREE.MathUtils.clamp(Number(action.ballHold) || 0, 0, 1)), ballThrow: THREE.MathUtils.clamp(Number(action.ballThrow) || 0, 0, 1) }));
@@ -242,13 +245,16 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
         if (held) {
           mesh.position.copy(actor.position).addScaledVector(forward(), 0.65);
           mesh.position.y += 1;
-          const hand = context.player.poseContext()?.rig?.rightHand;
+          const pose = context.player.poseContext();
+          const heldAim = clampHeldAim(pose?.heldAim);
+          const hand = pose?.rig?.rightHand;
           if (hand?.isObject3D) {
             hand.getWorldPosition(handWorld);
             group.worldToLocal(localHand.copy(handWorld));
             mesh.position.copy(localHand);
           }
-          mesh.position.addScaledVector(forward(), radius * .75);
+          mesh.position.addScaledVector(heldDirection(actor.rotation.y, heldAim, aimDirection), radius * .75);
+          mesh.quaternion.setFromEuler(turned.set(-heldAim[1], actor.rotation.y + heldAim[0], heldAim[2]));
           mesh.position.y += radius * .65;
           if (throwTime > 0) {
             throwTime = Math.max(0, throwTime - dt);

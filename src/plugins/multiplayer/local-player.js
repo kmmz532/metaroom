@@ -6,6 +6,7 @@ import {
   getLocalExpressionInput
 } from '@metaroom/avatar/avatar-expression-state.js';
 import { createControllerFactory } from '../../avatar/avatar-controller.js';
+import { clampHeldAim } from '../../avatar/held.js';
 import { trackedHandsMessage } from '../../avatar/pose.js';
 
 export function playerOptions(player) {
@@ -41,6 +42,15 @@ export function connectPlayer({ hooks }, player, multiplayer) {
     ...action,
     area: typeof raw.area === 'string' && areas.get(raw.area) ? raw.area : null
   }));
+  // 物を持つ腕の向きを送り、参加者のアバターに当てる
+  hooks.filter('multiplayer:action', (action) => {
+    const { heldRight, heldAim } = player.poseContext();
+    return heldRight > 0 ? { ...action, heldAim: clampHeldAim(heldAim).map((v) => Math.round(v * 100) / 100) } : action;
+  });
+  hooks.filter('multiplayer:receive-action', (action, raw) =>
+    raw.heldAim === undefined ? action : { ...action, heldAim: clampHeldAim(raw.heldAim) }
+  );
+  hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldAim: action?.heldAim }));
   hooks.guard(
     'multiplayer:remote-visible',
     (remote) => !remote.action?.area || (areas.get(remote.action.area)?.group?.visible ?? true)
