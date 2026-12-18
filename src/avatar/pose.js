@@ -4,7 +4,7 @@
 // 角度は歩行の関節角度の文献値を目安にしている
 // （股関節: 屈曲約30°・伸展約10°、膝: 遊脚期に最大約60°、腕振り: 約±15°）
 import * as THREE from 'three';
-import { clampHeldAim, heldDirection, heldTarget } from './held.js';
+import { clampHeldAim, heldTarget } from './held.js';
 import { applyHeadPose, applyJointPose, resetExtremities } from './joint-pose.js';
 
 export const DEG = Math.PI / 180;
@@ -509,7 +509,7 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   // 指を曲げて握る（親指は浅く曲げる）。指さしでは人差し指だけ伸ばす
   const hold = !emote?.id && prone < 0.1 ? THREE.MathUtils.clamp(Number(context.heldRight) || 0, 0, 1) : 0;
   const draw = hold * hold * (3 - 2 * hold);
-  const grip = Math.max(emoteGrip(emote), carryPose?.weight || 0, 0.85 * draw, context.debugGrip ? 1 : 0);
+  const grip = Math.max(emoteGrip(emote), carryPose?.weight || 0, (context.manualArm ? 0 : 0.85 * draw), context.debugGrip ? 1 : 0);
   const pointing = emote?.def?.hand === 'point';
   const fingers = emote?.def?.fingers?.(emote.t);
   // ペンは、親指・人差し指・中指でつまみ、残りの指を軽く握る
@@ -584,14 +584,17 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
     rig.heldAim = aim;
     const swing = throwPhase ? (throwPhase < .4 ? -Math.sin(throwPhase / .4 * Math.PI / 2) * .24 : THREE.MathUtils.lerp(-.24, .44, Math.min(1, (throwPhase - .4) / .25)) * (1 - Math.max(0, (throwPhase - .65) / .35))) : 0;
     const raise = throwPhase ? .23 * Math.sin(Math.PI * throwPhase) : 0;
-    const target = heldTarget(actor, height, aim, pinch, new THREE.Vector3(), {
+    const target = heldTarget(actor, height, aim, context.manualArm ? 1 : pinch, new THREE.Vector3(), {
       draw,
       push: swing,
       lower: height * (0.16 * crouch + 0.12 * deep + 0.19 * sitAmt - raise)
     });
-    reachHand(rig.rightUpperArm.bone, rig.rightLowerArm.bone, rig.rightHand, target, Math.min(0.95, Math.max(hold * 3, throwPhase ? Math.min(1, (1 - throwPhase) * 8) : 0)), new THREE.Vector3(0, -1, 0));
+    reachHand(rig.rightUpperArm.bone, rig.rightLowerArm.bone, rig.rightHand, target, Math.min(pinch > 0 || context.manualArm ? 1 : 0.95, Math.max(hold * 3, throwPhase ? Math.min(1, (1 - throwPhase) * 8) : 0)), new THREE.Vector3(0, -1, 0));
     // 物の傾きに合わせて前腕をねじる
-    if (aim[2]) rotateBoneWorld(rig.rightLowerArm.bone, new THREE.Quaternion().setFromAxisAngle(heldDirection(actor.rotation.y, aim, new THREE.Vector3()), aim[2] * draw));
+    if (aim[2]) {
+      const axis = rig.rightHand.getWorldPosition(new THREE.Vector3()).sub(rig.rightLowerArm.bone.getWorldPosition(new THREE.Vector3()));
+      if (axis.lengthSq() > 1e-10) rotateBoneWorld(rig.rightLowerArm.bone, new THREE.Quaternion().setFromAxisAngle(axis.normalize(), aim[2] * draw));
+    }
     context.shownHands?.push('right');
   }
 }
