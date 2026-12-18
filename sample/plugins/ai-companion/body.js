@@ -10,7 +10,7 @@ import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createDefaultAvatars } from 'metaroom/avatar/default-avatars.js';
 import { createOverheadAnchor } from 'metaroom/avatar/overhead-anchor.js';
 import { headLookToward, rigHipY } from 'metaroom/avatar/pose.js';
-import { clearLine, findPath, freeSpotNear, spotBeside, START_CLEARANCE } from './path.js';
+import { clearLine, findPath, freeSpotNear, START_CLEARANCE } from './path.js';
 import { avatarPartPosition } from 'metaroom/player/view-camera.js';
 import { seatFront } from 'metaroom/player/sitting.js';
 import { createCharacter, worldMove } from 'metaroom/player/character.js';
