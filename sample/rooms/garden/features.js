@@ -237,7 +237,7 @@ export function westCourts(kit, m) {
 
 // Entrance court: the garden map facing arrivals, a stage pointer and the member board.
 export function entrance(kit, m) {
-  const here = { x: -4.4, z: 20.4 };
+  const here = { x: -4.4, z: 16.5 };
   board(kit, m, here.x, here.z - 1, {
     width: 2.6, height: 3.2, pixels: 240, name: 'garden-map',
     paint: (ctx, w, h) => drawGardenMap(ctx, w, h, here)
