@@ -14,7 +14,7 @@ import { createAvatarSession } from 'metaroom/avatar/avatar-session.js';
 import { loadPref, savePref } from 'metaroom/prefs.js';
 import { createBody } from './body.js';
 import { createBrain } from './brain.js';
-import { deleteModel, DEFAULT_MODEL } from './model.js';
+import { deleteModel, DEFAULT_MODEL, MODEL_PROFILES } from './model.js';
 import { addressed, cleanCompanionName, packState, readState, SEND_SECONDS, STALE_SECONDS } from './net.js';
 import { cleanReply, readOrder } from './orders.js';
 import { availableTools, parseAgentOutput } from './agent-tools.js';
@@ -95,7 +95,9 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       let mood;
       let moodTime = 0;
       const models = [...avatars];
+      let selectedModel=loadPref(pref('model'),DEFAULT_MODEL.id,id=>Object.hasOwn(MODEL_PROFILES,id));
       const brain = createBrain({
+        modelId:selectedModel,
         onStatus(status) {
           if (status !== 'off') showToast(t(`aiCompanion.model.${status}`));
           if (status === 'unsupported' || status === 'failed') setTalk(false);
@@ -271,7 +273,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       async function removeModel() {
         setTalk(false);
         try {
-          const count = await deleteModel();
+          const count = await deleteModel(globalThis.caches,selectedModel);
           showToast(t(count ? 'aiCompanion.model.deleted' : 'aiCompanion.model.none'));
         } catch (error) {
           console.error('AI companion model could not be deleted', error);
@@ -329,7 +331,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             set: (value) => savePref(pref('face'), (face = value))
           },
           { type: 'toggle', label: t('aiCompanion.settings.talk'), note: t('aiCompanion.settings.talkNote'), value: () => talk, set: setTalk },
-          { type: 'toggle', label: t('aiCompanion.settings.thoughts'), note: t('aiCompanion.settings.thoughtsNote'), value: () => showThoughts, set: value => savePref(pref('showThoughts'), (showThoughts = value)), disabled: () => !DEFAULT_MODEL.reasoning },
+          {type:'select',label:t('aiCompanion.settings.model'),options:Object.fromEntries(Object.values(MODEL_PROFILES).map(profile=>[profile.id,profile.label??profile.id])),value:()=>selectedModel,set:id=>{if(!Object.hasOwn(MODEL_PROFILES,id)||id===selectedModel)return;cancelAgent();history=[];selectedModel=id;savePref(pref('model'),id);brain.selectModel(id);}},
+          { type: 'toggle', label: t('aiCompanion.settings.thoughts'), note: t('aiCompanion.settings.thoughtsNote'), value: () => showThoughts, set: value => savePref(pref('showThoughts'), (showThoughts = value)), disabled: () => !brain.model().reasoning },
           {
             type: 'button',
             label: t('aiCompanion.settings.delete'),
