@@ -121,8 +121,13 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
 
       // ---- アバター ----
       let files = 0;
+      let avatarRequest = 0;
+      let fileRequest = 0;
       const addFile = (entries) => {
         const id = `file-${++files}`;
+        for (let i = models.length - 1; i >= 0; i--) {
+          if (models[i].entries) models.splice(i, 1);
+        }
         models.push({ id, entries });
         return id;
       };
@@ -133,8 +138,11 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       async function showAvatar() {
         if (!body) return;
         const target = body;
+        const ticket = ++avatarRequest;
+        const selected = choice;
         try {
-          let model = choice === CUSTOM ? await customModel() : choice;
+          let model = selected === CUSTOM ? await customModel() : selected;
+          if (ticket !== avatarRequest || body !== target || choice !== selected) return;
           if (choice === CUSTOM && !model) {
             choice = avatars[0]?.id ?? BOX;
             savePref(pref('avatar'), choice);
@@ -142,6 +150,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           }
           await target.setAvatar(model === BOX ? null : model,customValues[choice]??null);
         } catch (error) {
+          if (ticket !== avatarRequest || body !== target) return;
           console.error('AI companion avatar failed', error);
           showToast(t('aiCompanion.avatar.failed'));
           if (body === target && !target.isVisible()) await target.setAvatar(null);
@@ -179,11 +188,13 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         const files = Array.from(picker.files);
         picker.value = '';
         if (!files.length) return;
+        const ticket = ++fileRequest;
         try {
           const entries = await extractAvatarFiles(files, { fflate });
           if (!entries.some(entry => /\.(vrm|glb|gltf|fbx|pmx|pmd)$/i.test(entry.name))) throw new Error('No supported avatar model');
+          if (ticket !== fileRequest) return;
           await session.save(entries, []);
-          setAvatar(CUSTOM);
+          if (ticket === fileRequest) setAvatar(CUSTOM);
         } catch (error) {
           console.error('AI companion avatar could not be stored', error);
           showToast(t('aiCompanion.avatar.failed'));
