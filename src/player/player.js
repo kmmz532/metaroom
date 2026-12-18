@@ -9,7 +9,7 @@
 // 操作は command・keybind のレジストリに登録する（commands: false で登録しない）。
 // 設定画面には「表示」「アバター」の項目を加える（settings: false で加えない）。
 import * as THREE from 'three';
-import { compileScene } from '../shader-readiness.js';
+import { compileObjects } from '../shader-readiness.js';
 import { compileShadows, resetLights } from '../shader-warmup.js';
 import { setFaceTrackingWeights } from '@metaroom/avatar/avatar-expression-state.js';
 import { createAvatarLoader } from '../avatar/avatar-loader.js';
@@ -162,13 +162,13 @@ export function createPlayer(
     customValue: (id) => hooks.applyFilters('avatar:custom', null, id),
     onCustomize: (id, value) => hooks.emit('avatar:customize', id, value),
     // 影や画面全体の効果が変えるライトの設定もシェーダーの一部のため、実際の描画と同じフックを通して準備する
-    compile: () => {
+    compile: (objects, root) => {
       let shadows = null;
       hooks.applyFilters(
         'render:frame',
         () => {
-          compileScene(renderer, scene, camera);
-          if (renderer.shadowMap.enabled) shadows = compileShadows(renderer, scene, camera);
+          compileObjects(renderer, scene, camera, objects);
+          if (root && renderer.shadowMap.enabled) shadows = compileShadows(renderer, scene, camera, root);
           // ここで描くと、作り始めたシェーダーの完成を待って画面が止まる
           resetLights(renderer, scene, camera);
         },

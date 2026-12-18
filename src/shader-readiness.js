@@ -94,10 +94,10 @@ export function* settleSteps(renderer, programs, objects) {
   }
 }
 
-// シーン全体のシェーダーを作り始める。映り込みを描く物が見えていれば、その分も作る
-export function compileScene(renderer, scene, camera) {
-  renderer.compile(scene, camera);
-  if (shaderSamples(scene).some(rendersScene)) compileSample(renderer, scene, camera, scene, { toTexture: true });
+// 物の一覧のシェーダーを作り始める。映り込みを描く物がシーンに見えていれば、その分も作る
+export function compileObjects(renderer, scene, camera, objects) {
+  compileSample(renderer, scene, camera, bundle(objects));
+  if (shaderSamples(scene).some(rendersScene)) compileSample(renderer, scene, camera, bundle(objects), { toTexture: true });
 }
 
 // まとめて作り始めるための、物の並びを1つの物に見せる入れ物。

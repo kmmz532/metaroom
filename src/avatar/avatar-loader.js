@@ -11,6 +11,7 @@
 //
 // 戻り値の root・vrm・bones などは、表示中のアバターの状態を返すゲッター
 import * as THREE from 'three';
+import { compileSample, shaderSamples } from '../shader-readiness.js';
 import { settlePrograms } from '../shader-warmup.js';
 import { avatarContext } from '@metaroom/avatar/avatar-context.js';
 import { setupNaturalPoseAndBones } from '@metaroom/avatar/avatar-bones.js';
@@ -49,6 +50,8 @@ import { createDefaultAvatars, fitAvatar } from './default-avatars.js';
 import { parseAvatarModel } from './avatar-model-parser.js';
 import { prepareAvatarFiles } from './avatar-file-preparation.js';
 import { VRMUtils } from '@pixiv/three-vrm';
+
+const COMPILE_OBJECTS = 2; // 1フレームでシェーダーを作り始める物の数
 
 // 選べるファイルの種類（input の accept に使う）
 export const AVATAR_FILE_ACCEPT =
@@ -96,8 +99,10 @@ export function createAvatarLoader({
   customValue = () => null,
   onCustomize = () => {},
   onChange = () => {},
-  // 読み込んだモデルのシェーダーを、表示する前に作り始める。{ dispose } を返すと、表示の少し後に呼ぶ
-  compile = () => renderer.compile(scene, camera)
+  // 読み込んだモデルのシェーダーを、表示する前に作り始める。objects は今回の対象、root は最初の回だけ渡すモデルの全体。{ dispose } を返すと、表示の少し後に呼ぶ
+  compile = (objects) => {
+    for (const object of objects) compileSample(renderer, scene, camera, object);
+  }
 }) {
   avatarContext.debugLog = debugLog;
   avatarContext.showToast = showToast;
@@ -263,7 +268,12 @@ export function createAvatarLoader({
       // 待つ間にエリアを移るとライトの数が変わり、別のシェーダーが要る。増えなくなるまで繰り返す
       for (let i = 0; i < 3; i++) {
         const known = new Set(renderer.info.programs);
-        temporaries.push(compile());
+        // まとめて作り始めると描画が止まるため、少しずつフレームを空けて頼む
+        const samples = shaderSamples(root, () => false);
+        for (let at = 0; at < samples.length; at += COMPILE_OBJECTS) {
+          temporaries.push(compile(samples.slice(at, at + COMPILE_OBJECTS), at === 0 ? root : null));
+          await nextStep();
+        }
         const added = renderer.info.programs.filter((program) => !known.has(program));
         if (!added.length) break;
         await settlePrograms(renderer, added, nextStep);
