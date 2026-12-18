@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import { roomPositions, chaseTurnRoom } from '../rooms/night-hotel/room-plan.js';
+import { isJunctionRoom, roomPositions, chaseTurnRoom } from '../rooms/night-hotel/room-plan.js';
 import {localToWorld,worldToLocal,entryLocal,exitLocal,roomBounds,routeAt,progressZ,perimeter,contains} from '../rooms/night-hotel/world-map.js';
 test('seeded spatial chains join exactly without intersecting room interiors',()=>{
  let bends=0,min=3;
@@ -141,4 +141,8 @@ test('guest accessories vary deterministically without obstructing access',()=>{
  assert.equal(types.size,3);
  assert.ok(locations.size>=4);
  assert.equal(guestAccessoryPlacement(42,0,1,0,[footprint(4,1.8,4,3)]),null);
+});
+
+test('the per-frame junction lookup agrees with the placed chain, also after the seed changes', () => {
+  for (const seed of [1, 42, 1]) roomPositions(seed).forEach((p, i) => assert.equal(isJunctionRoom(seed, i + 1), Boolean(p.junction), `${seed}/${i + 1}`));
 });

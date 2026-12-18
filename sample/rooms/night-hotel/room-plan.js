@@ -93,6 +93,13 @@ export function chaseTurnRoom(seed) {
   const rooms = [30, 32, 34];
   return rooms[Math.floor(random(seed ^ 0x3b7386a5)() * rooms.length)];
 }
+// Asked every frame, while placing the whole chain takes milliseconds: keep the last seed's answer.
+let junctions = { seed: null, rooms: new Set() };
+export function isJunctionRoom(seed, number) {
+  if (junctions.seed !== seed)
+    junctions = { seed, rooms: new Set(roomPositions(seed).flatMap((p, i) => (p.junction ? [i + 1] : []))) };
+  return junctions.rooms.has(number);
+}
 // Rooms share a threshold; there is one actual door, on the preceding room.
 export function roomPositions(seed) {
   let rear = 4.5;

@@ -1,4 +1,4 @@
-import { ROOM_COUNT, CHASE_START, CHASE_END, CHECKPOINTS, isChaseRoom, planRoom, roomPositions } from '../../rooms/night-hotel/room-plan.js';
+import { ROOM_COUNT, CHASE_START, CHASE_END, CHECKPOINTS, isChaseRoom, isJunctionRoom, planRoom, roomPositions } from '../../rooms/night-hotel/room-plan.js';
 
 export const FINALE_CIRCUITS = 3;
 export const isChasePhase = phase => phase==='chase-intro'||phase==='chase';
@@ -398,7 +398,7 @@ export function checkpointDoorClosed(s){
  return s.start>1&&s.start-1>=firstRoom(s.room)&&s.backOpen!==true;
 }
 export function junctionBacktrack(s) {
-  return s.room > 2 && Boolean(roomPositions(s.seed)[s.room-1]?.junction);
+  return s.room > 2 && isJunctionRoom(s.seed, s.room);
 }
 export function passageIsOpen(s,number){
  return doorIsOpen(s,number)&&!(number===s.start-1&&checkpointDoorClosed(s))&&!(number===s.room-2&&junctionBacktrack(s));
