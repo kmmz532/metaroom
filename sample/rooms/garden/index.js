@@ -214,8 +214,10 @@ export function createGarden(gardenGroup, { loadTextures = true } = {}) {
   const rim = mesh(new THREE.TorusGeometry(1.56, 0.09, 12, 64), wetBasin, fountainX, 0.39, fountainZ);
   rim.rotation.x = -Math.PI / 2;
   mesh(new THREE.CylinderGeometry(0.22, 0.45, 0.85, 32), basin, fountainX, 0.75, fountainZ);
-  mesh(new THREE.CylinderGeometry(0.65, 0.32, 0.18, 48), wetBasin, fountainX, 1.2, fountainZ);
-  mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.025, 24), water, fountainX, 1.3, fountainZ);
+  mesh(new THREE.CylinderGeometry(0.65, 0.32, 0.10, 48), wetBasin, fountainX, 1.17, fountainZ);
+  mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.025, 48), water, fountainX, 1.235, fountainZ);
+  const upperRim = mesh(new THREE.TorusGeometry(.60, .045, 10, 48), wetBasin, fountainX, 1.25, fountainZ);
+  upperRim.rotation.x = -Math.PI / 2;
   solid(fountainX, fountainZ, 3.5, 3.5);
 
   // Low shrubs frame the outer lawn without obstructing the mirror or gates.
