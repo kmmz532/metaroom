@@ -781,7 +781,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (lastPhase !== s.phase) {
           lastPhase = s.phase;
           attackClock = 0;
-          animation.fear(['waiting', 'warning', 'passing', 'rebound', 'failed','chase-intro','chase'].includes(perceivedPhase(s)), s.phase === 'waiting' ? 0.35 : s.phase === 'rebound' ? 0.65 : s.phase === 'warning' ? 0.8 : 1,s.phase);
+          animation.fear(['waiting', 'warning', 'passing', 'rebound', 'failed','chase-intro','chase'].includes(perceivedPhase(s)), s.phase === 'waiting' ? 0.35 : perceivedPhase(s) === 'rebound' ? 0.65 : s.phase === 'warning' ? 0.8 : 1,s.phase);
           // Checkpoints are saved when physically reached, not when the preceding door opens.
           if (s.phase === 'chase-intro') {
             const source=chaseSource(positions,chaseIntroProgress(positions));
@@ -789,7 +789,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           }
           if (perceivedPhase(s) === 'waiting') sound.play('presence', 0.55);
           if (s.phase === 'warning') playAt(threatWarningSound(frontier.plan.threat),frontier.entrance,.72);
-          if (s.phase === 'rebound') sound.play('presence', 0.4);
+          if (perceivedPhase(s) === 'rebound') sound.play('presence', 0.4);
           if (s.phase === 'failed') {
             pending=null;travel=null;bedAssist=null;deskAssist=null;hideMotion=null;
             stopEmote(player.emote);
@@ -1504,7 +1504,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             }
           }
           const flicker = hasRoomBit(s.broken,n) ? 0 : isChasePhase(s.phase)&&isChaseRoom(n)? .72+.20*Math.sin(clock*6+n): threatened && s.phase === 'warning' ? threatWarningLight(rooms[s.room-1]?.plan.threat,clock,reducedMotion.matches) :
-            threatened && s.phase === 'passing' ? 0.07 : threatened && s.phase === 'rebound' ? 0.25 : roomUnpowered(s,candidate.plan,n) ? 0.16 : 1;
+            threatened && s.phase === 'passing' ? 0.07 : threatened && perceivedPhase(s) === 'rebound' ? 0.25 : roomUnpowered(s,candidate.plan,n) ? 0.16 : 1;
           if(candidate.powerPanel){
             const dark=roomUnpowered(s,candidate.plan,n);
             candidate.powerPanel.ledMat.color.setHex(dark?0xbf573d:0x8ba58b);
