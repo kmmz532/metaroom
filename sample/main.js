@@ -344,6 +344,22 @@ host.use(spatialPen({
   spawn: { x: GARDEN.x - 16, y: 0.87, z: GARDEN.z + 6.5 },
   bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half }
 }));
+host.use(spatialPen({
+  key: 'garden-pen-2',
+  group: gardenGroup,
+  area: 'garden',
+  spawn: { x: GARDEN.x - 15.65, y: 0.87, z: GARDEN.z + 6.5 },
+  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half },
+  initialColor: 1
+}));
+host.use(spatialPen({
+  key: 'garden-pen-3',
+  group: gardenGroup,
+  area: 'garden',
+  spawn: { x: GARDEN.x - 16.35, y: 0.87, z: GARDEN.z + 6.5 },
+  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half },
+  initialColor: 2
+}));
 host.use(ball({
   group: gardenGroup,
   area: 'garden',
