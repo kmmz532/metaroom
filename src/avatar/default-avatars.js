@@ -18,7 +18,7 @@ import { createCustomizer, readCustomization } from './avatar-customize.js';
 import { prepareAvatarFiles } from './avatar-file-preparation.js';
 import { parseAvatarModel } from './avatar-model-parser.js';
 import { applyBlendShapeDefaults, pruneMorphTargets } from '@metaroom/avatar/avatar-mesh.js';
-import { waitForTextures } from '@metaroom/avatar/avatar-textures.js';
+import { createAvatarTextures, waitForTextures } from '@metaroom/avatar/avatar-textures.js';
 
 // モデルを、指定した身長に合わせて wrapper に入れる
 export function fitAvatar(wrapper, model, height) {
@@ -44,8 +44,7 @@ const pause = () => new Promise((resolve) => setTimeout(resolve));
 export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
   const templates = new Map();
 
-  async function createTemplate({ url, entries, height = AVATAR_HEIGHT }) {
-    const options = prepare();
+  async function createTemplate({ url, entries, height = AVATAR_HEIGHT }, options = prepare()) {
     let model, vrm, definition, common = {};
     if (entries) {
       const prepared = await prepareAvatarFiles(entries, options);
@@ -77,7 +76,7 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
       vrmInstance: vrm
     });
     for (const { source, overlay } of overlays) source.parent.add(overlay);
-    if (definition) createCustomizer(definition, model); // 標準の見た目にする
+    if (definition && !entries) createCustomizer(definition, model); // 標準の見た目にする
     const rig = setupNaturalPoseAndBones(model, vrm);
     fitAvatar(root, model, height);
     if (vrm) stabilizeVrmSprings(vrm);
@@ -92,23 +91,36 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
       const model = models.find((m) => m.id === id);
       if (!model) throw new Error(`標準アバターがありません: ${id}`);
       if (model.entries) {
-        // Uploaded models are not permanent shared templates.
-        const template = await createTemplate(model);
-        const customizer = template.definition && createCustomizer(template.definition, template.root);
-        annotateSharedGaze(template.root, template.root, template);
-        let released = false;
-        return {
-          root: template.root,
-          customization: customizer ? { definition: template.definition, get value() { return customizer.value; }, set: value => customizer.set(value) } : null,
-          customize: async value => customizer?.set(value),
-          release() {
-            if (released) return;
-            released = true;
-            customizer?.dispose();
-            template.root.removeFromParent();
-            VRMUtils.deepDispose(template.root);
-          }
-        };
+        const options = prepare();
+        const textures = createAvatarTextures({ anisotropy: () => options.anisotropy ?? 1 });
+        let template;
+        try {
+          template = await createTemplate(model, { ...options, textures });
+          const { root, release } = borrowLocalAvatar(template.root, (source, target) => {
+            annotateSharedGaze(source, target, template);
+          });
+          const customizer = template.definition && createCustomizer(template.definition, root, { shared: true });
+          let released = false;
+          return {
+            root,
+            customization: customizer ? { definition: template.definition, get value() { return customizer.value; }, set: value => customizer.set(value) } : null,
+            customize: async value => customizer?.set(value),
+            release() {
+              if (released) return;
+              released = true;
+              customizer?.dispose();
+              release();
+              VRMUtils.deepDispose(template.root);
+              textures.retire();
+              textures.release();
+            }
+          };
+        } catch (error) {
+          if (template) VRMUtils.deepDispose(template.root);
+          textures.retire();
+          textures.release();
+          throw error;
+        }
       }
       if (!templates.has(id)) {
         const loading = createTemplate(model);
