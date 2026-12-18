@@ -88,6 +88,48 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       }
     } : null
   });
+  // A kinetic pendulum exhibit uses a small-angle model, not a physics engine.
+  // Its wall-side footprint leaves the central aisle and exit clear.
+  const pendulumX = -4.4, pendulumZ = 2.4;
+  box(pendulumX, 0.08, pendulumZ, 2.2, 0.16, 0.85, frame);
+  box(pendulumX - 0.98, 1.35, pendulumZ, 0.12, 2.5, 0.12, trim);
+  box(pendulumX + 0.98, 1.35, pendulumZ, 0.12, 2.5, 0.12, trim);
+  box(pendulumX, 2.6, pendulumZ, 2.1, 0.12, 0.12, trim);
+  const pendulums = [0.8, 1.2, 1.6].map((length, i) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(x + pendulumX + (i - 1) * 0.62, 2.54, z + pendulumZ);
+    group.add(pivot);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, length, 8), trim);
+    rod.position.y = -length / 2;
+    pivot.add(rod);
+    const bob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), material(spectrum[i * 2]));
+    bob.position.y = -length;
+    pivot.add(bob);
+    return { pivot, length };
+  });
+  colliders.push({ minX: x + pendulumX - 1.1, maxX: x + pendulumX + 1.1,
+    minZ: z + pendulumZ - 0.65, maxZ: z + pendulumZ + 0.65, topY: 0.16 });
+  let pendulumTime = 0;
+  let pendulumRunning = false;
+  host.registries.register('interactable', 'ai-test-pendulums', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target: { x: x + pendulumX + 1.35, z: z + pendulumZ },
+      reach: 1.2, name: 'Pendulum exhibit', verb: 'Release pendulums',
+      run: () => { pendulumTime = 0; pendulumRunning = true; }
+    } : null
+  });
+  hooks.on('frame', dt => {
+    if (!group.visible || !pendulumRunning) return;
+    pendulumTime += dt;
+    const amplitude = 0.28 * Math.exp(-pendulumTime / 18);
+    for (const { pivot, length } of pendulums) {
+      pivot.rotation.x = amplitude * Math.cos(Math.sqrt(9.81 / length) * pendulumTime);
+    }
+    if (amplitude < 0.005) {
+      pendulumRunning = false;
+      for (const { pivot } of pendulums) pivot.rotation.x = 0;
+    }
+  });
   // A visitor can tune the sculpture's orbit without a score or a goal.
   const orbit = new THREE.Group();
   orbit.position.copy(sculpture.position);
