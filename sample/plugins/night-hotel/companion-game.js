@@ -130,6 +130,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
   let decisionRequest = null;
   let decisionSerial = 0;
   let decisionCooldown = 0;
+  let dangerObserved = false;
   let idleLook = 0;
   const surveyedPoints = new Set();
   const unreachablePoints = new Set();
@@ -261,6 +262,14 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       else if (audibleThreat(at, frontier.entrance, world().boxes(), s.phase === 'passing' ? 14 : 8)) heardThreat = true;
     }
     const danger = hard ? heardThreat : inDanger(s.phase);
+    if(hard && danger!==dangerObserved){
+      dangerObserved=danger;
+      decision=null;decisionRequest=null;decisionSerial++;decisionCooldown=0;
+      if(danger && auto && s.room>1){
+        const shelters=freeClosets(s,rooms).filter(({room,closet})=>knownClosets.has(closetCode(room.number,closet.index))).map(({room,closet})=>({id:closetCode(room.number,closet.index),distance:Math.round(distance(at,closet.target)*10)/10}));
+        decisionRequest={id:++decisionSerial,room:s.room,run:runKey,facts:{danger:true,stamina:Math.round(stamina.value),shelters}};
+      }
+    }
     base.hotelFear = perceivedPhase(s) === 'waiting' ? 0.35 : s.phase === 'warning' || perceivedPhase(s) === 'rebound' ? 0.75 : s.phase === 'passing' || isChasePhase(s.phase) ? 1 : 0;
     if (hard && !danger && !isChasePhase(s.phase)) base.hotelFear = 0;
     base.hotelGaze = base.hotelFear ? Math.min(1, 0.45 + base.hotelFear * 0.75) : 0;
@@ -319,6 +328,12 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       if (danger && kind === 'hush' && order !== 'hide') return finish({});
       const occupied = refuge && s.party.some(([, code]) => code === closetCode(refuge.room.number, refuge.closet.index));
       if (occupied || body.blocked) refuge = null;
+      if(hard && danger && decision?.room===s.room && /^hide-\d+$/.test(decision.action)){
+        const code=Number(decision.action.slice(5));
+        const preferred=freeClosets(s,rooms).find(({room,closet})=>closetCode(room.number,closet.index)===code && knownClosets.has(code));
+        if(preferred && !body.blocked && distance(at,preferred.closet.target)<(refuge?distance(at,refuge.closet.target)+.5:Infinity)) refuge=preferred;
+        decision=null;
+      }
       chooseDelay -= dt;
       const free = freeClosets(s, rooms).filter(({room, closet}) => !hard || knownClosets.has(closetCode(room.number, closet.index)));
       if (!refuge && chooseDelay <= 0) {
@@ -524,7 +539,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     },
     paused,
     takeDecisionRequest(){const request=decisionRequest;decisionRequest=null;return request;},
-    applyDecision(request,action){if(request?.run===runKey && request.room===session()?.state.room && request.id===decisionSerial && (!action.startsWith('inspect-')||request.facts.doors.some(d=>`inspect-${d.id.toLowerCase()}`===action)) && (/^(search|follow|rest|inspect-[a-f])$/.test(action)))decision={...request,action};},
+    applyDecision(request,action){if(request?.run===runKey && request.room===session()?.state.room && request.id===decisionSerial && (!action.startsWith('inspect-')||request.facts.doors?.some(d=>`inspect-${d.id.toLowerCase()}`===action)) && (request.facts.danger ? request.facts.shelters.some(d=>`hide-${d.id}`===action) : /^(search|follow|rest|inspect-[a-f])$/.test(action)))decision={...request,action};},
     progress(id){
       const view=session();if(!view)return null;
       const s=view.state,room=view.rooms.find(r=>r.number===s.room);
