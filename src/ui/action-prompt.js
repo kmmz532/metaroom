@@ -26,8 +26,8 @@ export function renderActionPrompt(element, icon, verb, name = '') {
   };
   element.replaceChildren(icon, span('action-verb', verb), ...(name ? [span('action-target', name)] : []));
   // 表示し直すたびに出現のアニメーションをやり直す
-  // （初めて表示するときはやり直す物がなく、起動時に全体のレイアウトを計算させないため読み出さない）
-  if (element.classList.contains('prompt-enter')) {
+  // （隠れているボタンは、表示したときに始まる。起動時に全体のレイアウトを計算させないため、読み出さない）
+  if (element.classList.contains('prompt-enter') && !element.classList.contains('hidden')) {
     element.classList.remove('prompt-enter');
     void element.offsetWidth;
   }
