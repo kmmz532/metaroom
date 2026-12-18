@@ -133,7 +133,7 @@ test('a ball on a rack cannot be kicked, and an unreachable one stays put', asyn
   assert.equal(setup(t).controls().some(item => item.verb.startsWith('蹴る')), false);
   const b = setup(t, [], { x: 0, z: 1.5 }, () => b.actor.position.set(0, 0, 0));
   await b.controls().find(item => item.verb.startsWith('蹴る')).run();
-  b.run(2);
+  b.run(2.5);
   assert.deepEqual(b.mesh.position.toArray(), [0, 0.23, 1.5]);
   assert.equal(b.items['ball.kick'].active(), false);
 });
