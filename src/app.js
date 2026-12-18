@@ -326,16 +326,15 @@ export function createMetaroom({
   });
 
   // 重さの計測（?debug のときだけ）。debug プラグインが表示する
-  const monitor = DEBUG_ENABLED
-    ? createPerformanceMonitor({
+  let debugActive = DEBUG_ENABLED;
+  const monitor = createPerformanceMonitor({
         renderer,
         place: () => host.plugins.get('portal')?.area?.() ?? shownAreas()[0]?.[0] ?? '',
         hitches: hitchLog.entries
-      })
-    : null;
+      });
   if (monitor) {
-    services.measure = monitor.measure;
-    hooks.filter('render:frame', (draw) => () => monitor.render(draw), { priority: 1000 });
+    services.measure = (name, run) => debugActive ? monitor.measure(name, run) : run();
+    hooks.filter('render:frame', (draw) => () => debugActive ? monitor.render(draw) : draw(), { priority: 1000 });
   }
 
   // ---- 毎フレーム ----
@@ -365,7 +364,7 @@ export function createMetaroom({
       }
       const paced = rate < RATES.active;
       const run = () => step(time, rate);
-      hitchLog.measure(monitor ? () => monitor.frame(run, { paced }) : run, { paced });
+      hitchLog.measure(debugActive && monitor ? () => monitor.frame(run, { paced }) : run, { paced });
     });
     function step(time, rate) {
       timer.update(time);
@@ -422,6 +421,7 @@ export function createMetaroom({
     timer,
     hitches: hitchLog.entries,
     performance: monitor,
+    setDebugActive(value) { debugActive = Boolean(value); monitor.skip(); },
     // シェーダーなどが揃うのを待って、前の画面のままにしているか
     isPreparing: readiness.waiting,
     start,
