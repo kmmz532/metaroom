@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export default function spatialPen({ group, area, bounds, key = 'spatial-pen' }) {
+export default function spatialPen({ group, area, bounds, spawn = { x: bounds.minX + 2, z: bounds.minZ + 2 }, key = 'spatial-pen' }) {
   return {
     id: key,
     requires: ['portal'],
@@ -50,7 +50,21 @@ export default function spatialPen({ group, area, bounds, key = 'spatial-pen' })
       }
       const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 8), new THREE.MeshBasicMaterial({ color: colors[0] }));
       group.add(pen);
-      pen.visible = false;
+      let equipped = false;
+      const rest = new THREE.Vector3(spawn.x, 0.95, spawn.z);
+      pen.position.copy(rest);
+      pen.visible = true;
+      context.register('interactable', key, {
+        action() {
+          if (!active()) return null;
+          return { target: pen.position, name: 'Drawing pen', verb: equipped ? 'Return' : 'Pick up', reach: 1.6,
+            run: async () => {
+              if (equipped) { await finish(); equipped = false; pen.position.copy(rest); }
+              else equipped = true;
+            }
+          };
+        }
+      });
       async function acquire() {
         if (busy) return false;
         if (!mp?.isConnected() || owns) return true;
@@ -69,7 +83,7 @@ export default function spatialPen({ group, area, bounds, key = 'spatial-pen' })
         drawing = false;
         erasing = false;
         current = null;
-        pen.visible = false;
+        pen.visible = true;
       }
       context.shared.define(key, {
         lock: true,
@@ -79,23 +93,26 @@ export default function spatialPen({ group, area, bounds, key = 'spatial-pen' })
         equal: (a, b) => JSON.stringify(a) === JSON.stringify(b)
       });
       context.menu.add('tools', () => [
-        { label: drawing ? 'Stop drawing' : 'Start drawing', visible: active, run: async () => {
+        { label: drawing ? 'Stop drawing' : 'Start drawing', visible: () => active() && equipped, run: async () => {
           if (drawing) await finish();
-          else if (await acquire()) { drawing = true; current = null; }
+          else if (await acquire()) { drawing = true; erasing = false; current = null; }
         }},
-        { label: erasing ? 'Stop erasing' : 'Eraser', visible: active, run: async () => {
+        { label: erasing ? 'Stop erasing' : 'Eraser', visible: () => active() && equipped, run: async () => {
           if (erasing) await finish();
           else if (await acquire()) { drawing = true; erasing = true; current = null; }
         }},
-        { label: 'Pen color', visible: active, run: () => { color = (color + 1) % colors.length; current = null; }},
-        { label: 'Pen thickness', visible: active, run: () => { width = (width + 1) % widths.length; current = null; }},
-        { label: 'Undo drawing', visible: active, run: async () => { if (await acquire()) { strokes = strokes.slice(0, -1); rebuild(); await finish(); } }},
-        { label: 'Clear drawing', visible: active, run: async () => { if (await acquire()) { strokes = []; rebuild(); await finish(); } }}
+        { label: 'Pen color', visible: () => active() && equipped, run: () => { color = (color + 1) % colors.length; current = null; }},
+        { label: 'Pen thickness', visible: () => active() && equipped, run: () => { width = (width + 1) % widths.length; current = null; }},
+        { label: 'Undo drawing', visible: () => active() && equipped, run: async () => { if (await acquire()) { strokes = strokes.slice(0, -1); rebuild(); await finish(); } }},
+        { label: 'Clear drawing', visible: () => active() && equipped, run: async () => { if (await acquire()) { strokes = []; rebuild(); await finish(); } }}
       ]);
       const tip = new THREE.Vector3();
       function eraseNear() {
         const next = [];
+        let changed = false;
         for (const stroke of strokes) {
+          if (!stroke.points.some(p => Math.hypot(p[0]-tip.x, p[1]-tip.y, p[2]-tip.z) < 0.35)) { next.push(stroke); continue; }
+          changed = true;
           let points = [];
           for (const p of stroke.points) {
             if (Math.hypot(p[0]-tip.x, p[1]-tip.y, p[2]-tip.z) < 0.35) {
@@ -105,12 +122,11 @@ export default function spatialPen({ group, area, bounds, key = 'spatial-pen' })
           }
           if (points.length > 1) next.push({ ...stroke, points });
         }
-        strokes = next.slice(-32);
-        rebuild();
+        if (changed) { strokes = next.slice(-32); rebuild(); }
       }
       context.hooks.on('frame', (dt, camera) => {
-        if (!active()) { if (drawing) void finish(); return; }
-        if (!drawing || !camera) return;
+        if (!active()) { if (drawing) void finish(); equipped = false; pen.position.copy(rest); return; }
+        if (!equipped || !camera) return;
         if (owns) { clock += dt; if (clock >= 0.8) { clock = 0; mp.locks.renew(key); } }
         camera.getWorldDirection(tip);
         pen.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), tip);
@@ -119,6 +135,7 @@ export default function spatialPen({ group, area, bounds, key = 'spatial-pen' })
         pen.position.copy(tip);
         pen.material.color.setHex(erasing ? 0xaaaaaa : colors[color]);
         pen.visible = true;
+        if (!drawing) return;
         const p = tip.toArray().map(n => Math.round(n * 100) / 100);
         if (!validPoint(p)) return;
         if (erasing) { eraseNear(); return; }
