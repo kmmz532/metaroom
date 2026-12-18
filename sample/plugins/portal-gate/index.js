@@ -19,7 +19,8 @@ export default function portalGate() {
         const material = context.shaders.material('portal-gate/gate', {
           uniforms: { time: { value: 0 }, color: { value: tint } },
           transparent: true,
-          side: THREE.DoubleSide,
+          // 裏からは見せない。着いた直後はカメラがポータルの後ろにあり、画面全体が渦の色になるため
+          side: THREE.FrontSide,
           depthWrite: false
         });
         const surface = new THREE.Mesh(new THREE.CircleGeometry(0.5, 64), material);
