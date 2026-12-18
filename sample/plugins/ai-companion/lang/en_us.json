@@ -105,5 +105,10 @@
   "aiCompanion.model.replyFailed": "Conversation inference failed. Check the console for details.",
   "aiCompanion.debug.inferenceDisplay": "Show MetAI inference status",
   "aiCompanion.debug.inferring": "Inferring",
-  "aiCompanion.model.manage": "AI model management"
+  "aiCompanion.model.manage": "AI model management",
+  "aiCompanion.model.checking": "Checking",
+  "aiCompanion.model.cached": "Model cache present",
+  "aiCompanion.model.partial": "Partial cache",
+  "aiCompanion.model.notCached": "Not cached",
+  "aiCompanion.model.cacheUnknown": "Cache unavailable"
 }
