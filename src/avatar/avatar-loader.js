@@ -12,8 +12,6 @@
 // 戻り値の root・vrm・bones などは、表示中のアバターの状態を返すゲッター
 import * as THREE from 'three';
 import { settlePrograms } from '../shader-warmup.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { avatarContext } from '@metaroom/avatar/avatar-context.js';
 import { setupNaturalPoseAndBones } from '@metaroom/avatar/avatar-bones.js';
 import {
@@ -25,7 +23,7 @@ import {
   prepareAvatarMeshes,
   recordHipHeight
 } from '@metaroom/avatar/avatar-convert.js';
-import { collectExpressions, isExpressionMorph } from '@metaroom/avatar/avatar-expression-state.js';
+import { collectExpressions } from '@metaroom/avatar/avatar-expression-state.js';
 import { extractAvatarFiles } from '@metaroom/avatar/avatar-files.js';
 import {
   applyBlendShapeDefaults,
@@ -43,15 +41,16 @@ import {
   trackPendingLoads,
   waitForTextures
 } from '@metaroom/avatar/avatar-textures.js';
-import { hideInactiveObjects, readUnityModelSettings } from '@metaroom/avatar/avatar-unity.js';
+import { readUnityModelSettings } from '@metaroom/avatar/avatar-unity.js';
 import { useFloatJoints } from '@metaroom/avatar/avatar-joints.js';
 import { carriedFrom, carryLater, carryValue } from '../carry.js';
 import { loadPref, savePref } from '../prefs.js';
 import { createLoadingPanel, createStopwatch, nextFrame } from '../ui/loading-panel.js';
 import { bindFileInputs } from '../ui/file-drop.js';
-import { createCustomizer, readCustomization } from './avatar-customize.js';
+import { createCustomizer } from './avatar-customize.js';
 import { createAvatarSession } from './avatar-session.js';
 import { createDefaultAvatars, fitAvatar } from './default-avatars.js';
+import { parseAvatarModel } from './avatar-model-parser.js';
 
 // 選べるファイルの種類（input の accept に使う）
 export const AVATAR_FILE_ACCEPT =
@@ -517,7 +516,6 @@ export function createAvatarLoader({
       (a, b) => modelPriority(b.name) - modelPriority(a.name) || !!b.guid - !!a.guid || b.blob.size - a.blob.size
     );
     const target = candidates[0];
-    const ext = target.name.split('.').pop().toLowerCase();
     // モデルの .meta に材質の割り当てがあれば、名前の照合より優先する
     const unityModel = await readUnityModelSettings(fileEntries, target);
     for (const [name, matGuid] of unityModel.materials) {
@@ -545,62 +543,8 @@ export function createAvatarLoader({
     const common = { imageEntries, unityMaterials, meshMaterials: unityModel.meshMaterials, texturesSettled };
 
     try {
-      if (ext === 'vrm' || ext === 'glb' || ext === 'gltf') {
-        const loader = new GLTFLoader(manager);
-        if (ext === 'vrm') loader.register((parser) => new VRMLoaderPlugin(parser));
-        const buf = await target.blob.arrayBuffer();
-        loadingUI.set('parse', 0.1, target.name);
-        await nextFrame();
-        let gltf;
-        try {
-          gltf = await loader.parseAsync(buf, '');
-        } catch (err) {
-          console.error(err);
-          showToast(t('metaroom.avatar.parseFailed', { format: 'GLTF/VRM' }));
-          return;
-        }
-        const vrm = gltf.userData.vrm || null;
-        if (vrm) VRMUtils.rotateVRM0(vrm);
-        await mount(vrm ? vrm.scene : gltf.scene, target.name, {
-          ...common,
-          vrm,
-          definition: readCustomization(gltf.parser)
-        });
-      } else if (ext === 'fbx') {
-        // FBX と MMD の読み込み処理は大きいため、使うときだけ取得する。FBXLoader はシェイプキーの生成を省ける改変版
-        const { FBXLoader } = await import('@metaroom/avatar/vendor/FBXLoader.js');
-        const loader = new FBXLoader(manager);
-        // 使わないシェイプキーは表示後に削除するため、最初から生成しない（数百個あると解析時間の大半を占める）。
-        // 生成するのは、表情に使うものと、Unity 側で重みが名前で設定されたものだけ。番号で設定されている場合は全部生成する
-        const defaults = pendingBlendShapeDefaults;
-        if (!defaults) loader.morphTargetFilter = isExpressionMorph;
-        else if (defaults.byIndex.size === 0) {
-          const named = new Set([...defaults.byName.values()].flatMap((m) => [...m.keys()]));
-          loader.morphTargetFilter = (name) => isExpressionMorph(name) || named.has(name);
-        }
-        const buf = await target.blob.arrayBuffer();
-        // FBX の解析は分割できないため、直前に進捗表示を描画しておく
-        loadingUI.set('parse', 0.1, `${target.name}（${(buf.byteLength / 1048576).toFixed(1)} MB）`);
-        await nextFrame();
-        const model = loader.parse(buf, '');
-        hideInactiveObjects(model, unityModel.inactive);
-        await mount(model, target.name, common);
-      } else {
-        urlByName.set(target.name.toLowerCase(), textures.track(target.blob));
-        const { MMDLoader } = await import('./mmd-loader.js');
-        const loader = new MMDLoader(manager);
-        loadingUI.set('parse', 0.1, target.name);
-        await nextFrame();
-        let mesh;
-        try {
-          mesh = await loader.loadAsync(target.name);
-        } catch (err) {
-          console.error(err);
-          showToast(t('metaroom.avatar.parseFailed', { format: 'MMD' }));
-          return;
-        }
-        await mount(mesh, target.name, common);
-      }
+      const { model, ...metadata } = await parseAvatarModel({target, manager, urlByName, textures, unityModel, blendShapeDefaults: pendingBlendShapeDefaults, loadingUI, nextFrame});
+      await mount(model, target.name, { ...common, ...metadata });
     } catch (err) {
       console.error(err);
       showToast(t('metaroom.avatar.error'));
