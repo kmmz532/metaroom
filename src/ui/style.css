@@ -1609,3 +1609,6 @@ body > :not(#canvas-container):not(canvas):not(.chat-bubble-layer) {
 @media (max-width: 360px) {
   .video-player-buttons { grid-template-columns: minmax(0, 1fr); }
 }
+
+.metaroom-screen.screen-interactive { z-index: 1 !important; pointer-events: auto !important; }
+.metaroom-screen.screen-interactive iframe { pointer-events: auto; }
