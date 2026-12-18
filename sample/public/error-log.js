@@ -74,7 +74,7 @@
     root.id = 'sample-error-log'; root.hidden = true;
     root.setAttribute('aria-label','Sample diagnostics');
     const shadow = root.attachShadow({mode:'open'});
-    shadow.innerHTML = '<style>:host{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:2147483647;color:#f4e8e6;font:13px system-ui,sans-serif}:host([hidden]),[hidden]{display:none!important}button{font:inherit;color:inherit;background:#382321;border:1px solid #b56b60;padding:7px 10px;cursor:pointer;border-radius:5px}button:focus-visible{outline:2px solid white}section{box-sizing:border-box;margin-top:6px;width:min(620px,calc(100vw - 20px));padding:12px;background:#211b1b;border:1px solid #a95d52;border-radius:6px;box-shadow:0 6px 20px #0008}header{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}strong{margin-right:auto}textarea{box-sizing:border-box;display:block;width:100%;height:min(52vh,420px);resize:vertical;background:#100f0f;color:#eee;border:1px solid #6e5551;padding:8px;font:12px ui-monospace,monospace;white-space:pre;user-select:text;-webkit-user-select:text}p{margin:8px 0 0;font-size:11px;color:#c9b7b3}@media(any-pointer:coarse){textarea{font-size:16px}button{touch-action:manipulation}}</style><button type="button" id="toggle" aria-expanded="false">Errors</button><section hidden><header><strong>Console errors</strong><button type="button" id="copy">Copy / コピー</button><button type="button" id="clear">Clear</button><button type="button" id="close">Close</button></header><textarea readonly aria-label="Error log" spellcheck="false"></textarea><p role="status">共有前にログに個人情報が含まれていないか確認してください。</p></section>';
+    shadow.innerHTML = '<style>:host{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:2147483647;color:#f4e8e6;font:13px system-ui,sans-serif}:host([hidden]),[hidden]{display:none!important}button{font:inherit;color:inherit;background:#382321;border:1px solid #b56b60;padding:7px 10px;cursor:pointer;border-radius:5px}button:focus-visible{outline:2px solid white}section{box-sizing:border-box;margin-top:6px;width:min(620px,calc(100vw - 20px));padding:12px;background:#211b1b;border:1px solid #a95d52;border-radius:6px;box-shadow:0 6px 20px #0008}header{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}strong{margin-right:auto}textarea{box-sizing:border-box;display:block;width:100%;height:min(52vh,420px);resize:vertical;background:#100f0f;color:#eee;border:1px solid #6e5551;padding:8px;font:12px ui-monospace,monospace;white-space:pre;user-select:text;-webkit-user-select:text}p{margin:8px 0 0;font-size:11px;color:#c9b7b3}@media(any-pointer:coarse){textarea{font-size:16px}button{touch-action:manipulation}}</style><button type="button" id="toggle" aria-expanded="false">Errors</button><section hidden><header><strong>Console errors</strong><button type="button" id="copy">Copy / コピー</button><button type="button" id="clear">Clear</button><button type="button" id="recover">PWA復旧 / Reset</button><button type="button" id="close">Close</button></header><textarea readonly aria-label="Error log" spellcheck="false"></textarea><p role="status">共有前にログに個人情報が含まれていないか確認してください。</p></section>';
     const toggle = shadow.querySelector('#toggle'), panel = shadow.querySelector('section'), log = shadow.querySelector('textarea'), status = shadow.querySelector('p');
     const open = value => {
       panel.hidden = !value; toggle.setAttribute('aria-expanded', String(value));
@@ -93,6 +93,35 @@
         let copied = false;
         try { copied = document.execCommand('copy'); } catch {}
         status.textContent = copied ? 'Copied / コピーした' : '選択したログを手動でコピーしてください。';
+      }
+    });
+    const recover = shadow.querySelector('#recover');
+    recover.hidden = !navigator.serviceWorker;
+    recover.addEventListener('click', async () => {
+      if (!confirm('MetaroomのService Workerとアプリキャッシュを削除して再取得します。オンライン接続が必要です。設定や保存データは残ります。続行しますか？')) return;
+      recover.disabled = true;
+      status.textContent = '接続を確認中…';
+      try {
+        const scope = new URL('./', location.href).href;
+        const probe = new URL('sw.js', scope);
+        probe.searchParams.set('recovery', String(Date.now()));
+        const response = await fetch(probe, {cache:'no-store'});
+        if (!response.ok || !/javascript|ecmascript/i.test(response.headers.get('content-type') || '')) throw Error('Service Workerを取得できません');
+        status.textContent = 'PWAキャッシュを削除中…';
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        for (const reg of registrations) {
+          if (reg.scope === scope) await reg.unregister();
+        }
+        const prefix = 'metaroom-sample:' + scope + ':';
+        for (const key of await caches.keys()) {
+          if (key.startsWith(prefix)) await caches.delete(key);
+        }
+        const next = new URL(location.href);
+        next.searchParams.set('pwa-recovery', String(Date.now()));
+        location.replace(next.href);
+      } catch (error) {
+        status.textContent = '復旧に失敗: ' + (error.message || error);
+        recover.disabled = false;
       }
     });
     // Prevent gameplay input from consuming selection/copy gestures.
