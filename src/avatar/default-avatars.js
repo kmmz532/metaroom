@@ -46,42 +46,47 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
   const templates = new Map();
 
   async function createTemplate({ url, entries, height = AVATAR_HEIGHT }, options = prepare()) {
-    let model, vrm, definition, common = {};
-    if (entries) {
-      const prepared = await prepareAvatarFiles(entries, options);
-      if (!prepared) throw new Error('No supported avatar model');
-      ({ model, vrm, definition } = await parseAvatarModel({
-        ...prepared, textures: options.textures, loadingUI: { set() {} }, nextFrame: pause
-      }));
-      common = prepared.common;
-      await Promise.race([common.texturesSettled ? common.texturesSettled() : waitForTextures(model), new Promise(resolve => setTimeout(resolve, 1500))]);
-      if (!vrm) {
-        if (prepared.blendShapeDefaults) applyBlendShapeDefaults(model, prepared.blendShapeDefaults);
-        pruneMorphTargets(model);
+    let model, vrm, definition, root, common = {};
+    try {
+      if (entries) {
+        const prepared = await prepareAvatarFiles(entries, options);
+        if (!prepared) throw new Error('No supported avatar model');
+        ({ model, vrm, definition } = await parseAvatarModel({
+          ...prepared, textures: options.textures, loadingUI: { set() {} }, nextFrame: pause
+        }));
+        common = prepared.common;
+        await Promise.race([common.texturesSettled ? common.texturesSettled() : waitForTextures(model), new Promise(resolve => setTimeout(resolve, 1500))]);
+        if (!vrm) {
+          if (prepared.blendShapeDefaults) applyBlendShapeDefaults(model, prepared.blendShapeDefaults);
+          pruneMorphTargets(model);
+        }
+      } else {
+        ({ vrm, definition } = await load(url));
+        VRMUtils.rotateVRM0(vrm);
+        model = vrm.scene;
       }
-    } else {
-      ({ vrm, definition } = await load(url));
-      VRMUtils.rotateVRM0(vrm);
-      model = vrm.scene;
+      await pause();
+      root = new THREE.Group();
+      root.add(model);
+      const overlays = prepareAvatarMeshes(model, {
+        imageEntries: [],
+        clothTargets: [],
+        ...options,
+        ...common,
+        unityMatTexGuidMap: common.unityMaterials ?? new Map(),
+        texturePool: buildTexturePool(common.imageEntries ?? []),
+        vrmInstance: vrm
+      });
+      for (const { source, overlay } of overlays) source.parent.add(overlay);
+      if (definition && !entries) createCustomizer(definition, model); // 標準の見た目にする
+      const rig = setupNaturalPoseAndBones(model, vrm);
+      fitAvatar(root, model, height);
+      if (vrm) stabilizeVrmSprings(vrm);
+      return { root, vrm, rig, definition, parts: definition ? [] : collectAvatarParts(model) };
+    } catch (error) {
+      if (root || model) VRMUtils.deepDispose(root ?? model);
+      throw error;
     }
-    await pause();
-    const root = new THREE.Group();
-    root.add(model);
-    const overlays = prepareAvatarMeshes(model, {
-      imageEntries: [],
-      clothTargets: [],
-      ...options,
-      ...common,
-      unityMatTexGuidMap: common.unityMaterials ?? new Map(),
-      texturePool: buildTexturePool(common.imageEntries ?? []),
-      vrmInstance: vrm
-    });
-    for (const { source, overlay } of overlays) source.parent.add(overlay);
-    if (definition && !entries) createCustomizer(definition, model); // 標準の見た目にする
-    const rig = setupNaturalPoseAndBones(model, vrm);
-    fitAvatar(root, model, height);
-    if (vrm) stabilizeVrmSprings(vrm);
-    return { root, vrm, rig, definition, parts: definition ? [] : collectAvatarParts(model) };
   }
 
   function annotateTemplate(source, target, template) {
