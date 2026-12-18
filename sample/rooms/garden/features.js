@@ -1,61 +1,112 @@
 import * as THREE from 'three';
-import { GARDEN_PATHS } from './layout.js';
-import { bench, flowerBed, lamp, shrub, signboard, tree } from './kit.js';
+import { seededRandom } from 'metaroom/procedural-texture.js';
+import { GARDEN, GARDEN_PATHS, PLACES, centerline, pathContains } from './layout.js';
+import { drawGardenMap } from './map.js';
+import { bench, board, flowerBed, lamp, shrub, signboard, tree } from './kit.js';
 
-// Lamp posts beside the plaza; the garden adds a light pool at each one.
-export const LAMPS = [-8.5, 8.5].flatMap(x => [-9.5, 9.5].map(z => ({ x, z })));
-export const PEN_TABLE_Z = 7.6;
-export const FOUNTAIN = { x: -5.5, z: -15 };
+// Lamp posts on the plaza rim behind the benches; the garden adds a light pool at each one.
+export const LAMPS = [-1, 1].flatMap(sx => [-1, 1].map(sz => ({ x: sx * 4.95, z: sz * 4.95 })));
+export const FOUNTAIN = { x: 0, z: 0 };
+// Play equipment on the west court, placed by install.js.
+export const PLAY = {
+  board: { x: -18.9, z: 8.5 },
+  penTable: { x: -17.2, z: 5.4 },
+  rack: { x: -13.2, z: 12.2 }
+};
+// The stage screen faces west (-X), toward the avenue and the stage court.
+export const STAGE = { x: 20.76, y: 2.15, z: 13, width: 8.8, height: 3.3 };
 
-// The union of paved rectangles, partitioned into non-overlapping tiles.
-// Shared world-space UVs keep the stone pattern continuous at junctions.
-export function paving(kit, m) {
-  kit.ground(0, -9, 48, 66, m.grass, 0.002);
-  const xs = [...new Set(GARDEN_PATHS.flatMap(p => [p.x - p.width / 2, p.x + p.width / 2]))].sort((a, b) => a - b);
-  const zs = [...new Set(GARDEN_PATHS.flatMap(p => [p.z - p.depth / 2, p.z + p.depth / 2]))].sort((a, b) => a - b);
+// Flat triangles in the XZ plane with garden-local UVs, so overlapping paved
+// shapes continue the same stone pattern.
+function flatGeometry(shapes) {
   const positions = [], uvs = [], indices = [];
-  for (let j = 0; j < zs.length - 1; j++) {
-    for (let i = 0; i < xs.length - 1; i++) {
-      const x0 = xs[i], x1 = xs[i + 1], z0 = zs[j], z1 = zs[j + 1];
-      const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
-      if (!GARDEN_PATHS.some(p => Math.abs(x - p.x) < p.width / 2 && Math.abs(z - p.z) < p.depth / 2)) continue;
-      const base = positions.length / 3;
-      for (const [px, pz] of [[x0, z0], [x0, z1], [x1, z1], [x1, z0]]) {
-        positions.push(px, 0.006, pz);
-        uvs.push(px, -pz);
-      }
-      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  for (const { points, triangles, y } of shapes) {
+    const base = positions.length / 3;
+    for (const [x, z] of points) {
+      positions.push(x, y, z);
+      uvs.push(x, -z);
     }
+    for (const i of triangles) indices.push(base + i);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  kit.mesh(geometry, m.stone, 0, 0, 0);
+  return geometry;
+}
+const circleSegments = radius => Math.max(24, Math.ceil(2 * Math.PI * radius / 0.35));
+function discShape(x, z, radius, y) {
+  const n = circleSegments(radius);
+  const points = [[x, z]];
+  const triangles = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 2 * Math.PI;
+    points.push([x + Math.cos(a) * radius, z + Math.sin(a) * radius]);
+    triangles.push(0, 1 + ((i + 1) % n), 1 + i);
+  }
+  return { points, triangles, y };
+}
+function ringShape(x, z, inner, outer, y) {
+  const n = circleSegments(outer);
+  const points = [];
+  const triangles = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 2 * Math.PI;
+    points.push([x + Math.cos(a) * inner, z + Math.sin(a) * inner], [x + Math.cos(a) * outer, z + Math.sin(a) * outer]);
+    const j = (i + 1) % n;
+    triangles.push(2 * i, 2 * j, 2 * i + 1, 2 * i + 1, 2 * j, 2 * j + 1);
+  }
+  return { points, triangles, y };
+}
+function stripShape(line, width, y) {
+  const points = [];
+  const triangles = [];
+  line.forEach(([x, z], i) => {
+    const [ax, az] = line[Math.max(0, i - 1)], [bx, bz] = line[Math.min(line.length - 1, i + 1)];
+    const length = Math.hypot(bx - ax, bz - az) || 1;
+    const nx = -(bz - az) / length * width / 2, nz = (bx - ax) / length * width / 2;
+    points.push([x + nx, z + nz], [x - nx, z - nz]);
+    if (i) triangles.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
+  });
+  return { points, triangles, y };
+}
+function rectShape(x, z, width, depth, y) {
+  const w = width / 2, d = depth / 2;
+  return { points: [[x - w, z - d], [x - w, z + d], [x + w, z + d], [x + w, z - d]], triangles: [0, 1, 2, 0, 2, 3], y };
 }
 
-// Central plaza: chequered tiles, flower beds, benches, lamps and an avenue of trees.
+// Grass, then every paved path in one stone mesh: courts, the promenade ring
+// and smoothed walks with rounded ends.
+export function paving(kit, m) {
+  kit.ground(0, -9, 48, 66, m.grass, 0.002);
+  const shapes = GARDEN_PATHS.flatMap((path, i) => {
+    const y = 0.005 + i * 0.0012;
+    if (path.kind === 'disc') return [discShape(path.x, path.z, path.radius, y)];
+    if (path.kind === 'ring') return [ringShape(path.x, path.z, path.radius - path.width / 2, path.radius + path.width / 2, y)];
+    if (path.kind === 'rect') return [rectShape(path.x, path.z, path.width, path.depth, y)];
+    const line = centerline(path);
+    return [stripShape(line, path.width, y), discShape(...line[0], path.width / 2, y), discShape(...line.at(-1), path.width / 2, y)];
+  });
+  kit.mesh(flatGeometry(shapes), m.stone, 0, 0, 0);
+}
+
+// Round fountain plaza: concentric tiled bands, benches facing the basin and rim lamps.
 export function plaza(kit, m) {
-  kit.ground(0, 0, 12.2, 10.2, m.edge, 0.011);
-  for (let x = 0; x < 12; x++) {
-    for (let z = 0; z < 10; z++) {
-      kit.ground(x - 5.5, z - 4.5, 0.975, 0.975, m.tiles[(x * 7 + z * 3 + x * z) % m.tiles.length], 0.014);
-    }
+  kit.mesh(flatGeometry([ringShape(0, 0, 7.05, 7.5, 0.03)]), m.edge, 0, 0, 0);
+  for (let r = 2.1, k = 0; r < 7.05; r += 0.7, k++) {
+    kit.mesh(flatGeometry([ringShape(0, 0, r, Math.min(7.05, r + 0.7), 0.028)]), m.tiles[k % m.tiles.length], 0, 0, 0);
   }
-  for (const side of [-1, 1]) {
-    for (const z of [-7.5, 7.5]) flowerBed(kit, m, side * 7, z, { offset: side + 3 });
-    for (const z of [-9, -5, 5, 9]) tree(kit, m, side * 12.3, z, { lean: side });
-    for (const z of [-3.5, 3.5]) bench(kit, m, side * 7.1, z, { faceYaw: -side * Math.PI / 2 });
-    // Low shrubs frame the outer lawn without obstructing the mirror or gates.
-    for (const z of [-7.2, -3.8, 3.8, 7.2, 12.5]) {
-      if (Math.abs(z - side * 11) >= 2) shrub(kit, m, side * 13.1, z, Math.round(Math.abs(z) * 10));
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      bench(kit, m, sx * 4.2, sz * 4.2, { faceYaw: sz > 0 ? Math.PI : 0 });
+      flowerBed(kit, m, sx * 6.5, sz * 6.5, { width: 2.4, depth: 1.3, columns: 4, offset: sx + sz + 3 });
     }
   }
   for (const { x, z } of LAMPS) lamp(kit, m, x, z);
 }
 
-// Two-tier basin beside the northern path; the animated water is added later.
+// Two-tier basin at the plaza centre; the animated water is added later.
 export function fountain(kit, m) {
   const { x, z } = FOUNTAIN;
   kit.mesh(new THREE.CylinderGeometry(1.65, 1.75, 0.35, 64), m.basin, x, 0.175, z);
@@ -66,12 +117,9 @@ export function fountain(kit, m) {
   kit.mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.025, 48), m.water, x, 1.235, z);
   kit.mesh(new THREE.TorusGeometry(0.6, 0.045, 10, 48), m.wetBasin, x, 1.25, z).rotation.x = -Math.PI / 2;
   kit.solid(x, z, 3.5, 3.5);
-  // Benches on the court face the basin from north and south.
-  bench(kit, m, x, z - 3, { faceYaw: 0 });
-  bench(kit, m, x, z + 3, { faceYaw: Math.PI });
 }
 
-// Flower garden in the north-west lawn, balancing the pavilion opposite.
+// Flower garden on the north-west lawn, reached by the flower walk.
 export function flowerGarden(kit, m) {
   for (const x of [-17, -13]) flowerBed(kit, m, x, -15.8, { width: 3.2, columns: 5, offset: x });
   bench(kit, m, -15, -13, { faceYaw: Math.PI, back: false });
@@ -109,31 +157,33 @@ export function park(kit, m) {
   }
 }
 
-// Social plaza: a walk-on stage with a video screen and audience benches.
+// Stage court on the east lawn: a large video wall facing the avenue, with audience benches.
 export function stage(kit, m) {
-  kit.ground(8.5, 15, 12, 5, m.stage, 0.018);
-  kit.ground(8.5, 15, 11.6, 4.6, m.wood, 0.032);
-  kit.box(8.5, 1.65, 17.5, 11, 3.3, 0.2, m.stage);
-  kit.solid(8.5, 17.5, 11, 0.2);
-  kit.box(8.5, 1.9, 17.37, 7.4, 2.5, 0.06, m.metal);
-  for (const x of [3.3, 13.7]) {
-    kit.box(x, 1.8, 17.2, 0.24, 3.6, 0.24, m.metal);
-    kit.box(x, 3.5, 16.95, 0.38, 0.24, 0.45, m.glow);
-    kit.solid(x, 17.2, 0.3, 0.3);
+  const { x, y, z, width, height } = STAGE;
+  kit.ground(19.4, z, 2.8, 10.6, m.stage, 0.03);
+  kit.ground(19.4, z, 2.5, 10.3, m.wood, 0.036);
+  kit.box(x + 0.14, 2.15, z, 0.2, 4.3, 10.6, m.stage);
+  kit.solid(x + 0.14, z, 0.2, 10.6);
+  kit.box(x + 0.02, y, z, 0.06, height + 0.25, width + 0.25, m.metal);
+  for (const dz of [-5.4, 5.4]) {
+    kit.box(x - 0.2, 2, z + dz, 0.24, 4, 0.24, m.metal);
+    kit.box(x - 0.35, 3.9, z + dz, 0.45, 0.24, 0.38, m.glow);
+    kit.solid(x - 0.2, z + dz, 0.3, 0.3);
   }
-  kit.box(8.5, 3.5, 17.2, 10.6, 0.16, 0.24, m.metal);
-  // Benches face the screen (+Z), leaving the central stage approach open.
-  for (const x of [5.2, 12.8]) bench(kit, m, x, 13.3, { length: 2.4, faceYaw: 0, seats: 3, spacing: 0.8, approachYaw: 0 });
+  kit.box(x - 0.2, 4.35, z, 0.24, 0.16, 11.2, m.metal);
+  // Two rows face the screen (+X) on either side of the central aisle.
+  for (const bx of [14, 16.4]) {
+    for (const bz of [10.6, 15.4]) bench(kit, m, bx, bz, { length: 2.4, faceYaw: Math.PI / 2, seats: 3, spacing: 0.8 });
+  }
   // Interactive surfaces stay out of static batches (they are named).
-  const screen = kit.mesh(new THREE.PlaneGeometry(7.2, 2.4), new THREE.MeshBasicMaterial({ color: 0x101820 }), 8.5, 1.9, 17.32);
-  screen.rotation.y = Math.PI;
+  const screen = kit.mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ color: 0x101820 }), x, y, z);
+  screen.rotation.y = -Math.PI / 2;
   screen.name = 'garden-stage-screen';
   return screen;
 }
 
 // Mirror lounge on the east lawn. The reflector itself is created by the mirror plugin.
 export function mirrorLounge(kit, m) {
-  kit.ground(15, 0, 7, 10, m.stone, 0.013);
   kit.box(18.2, 1.55, 0, 0.22, 3.1, 8.4, m.stage);
   kit.solid(18.2, 0, 0.22, 8.4);
   for (const z of [-3.8, 3.8]) {
@@ -146,15 +196,15 @@ export function mirrorLounge(kit, m) {
   }
 }
 
-// West lawn: photo arch, whiteboard, equipment table, ball rack and play lawn.
-export function westLawn(kit, m) {
-  kit.ground(-16, -8, 7, 6, m.gravel, 0.013);
-  for (const x of [-18.2, -13.8]) {
-    kit.box(x, 1.65, -8, 0.4, 3.3, 0.4, m.accent);
-    kit.solid(x, -8, 0.4, 0.4);
+// West courts: a play court with the whiteboard, pen table and ball rack, and a photo arch.
+export function westCourts(kit, m) {
+  kit.ground(-14.5, -8.5, 6, 3.2, m.gravel, 0.02);
+  for (const x of [-16.7, -12.3]) {
+    kit.box(x, 1.65, -8.5, 0.4, 3.3, 0.4, m.accent);
+    kit.solid(x, -8.5, 0.4, 0.4);
   }
-  kit.box(-16, 3.25, -8, 5.4, 0.4, 0.4, m.accent);
-  kit.mesh(new THREE.TorusGeometry(0.65, 0.12, 8, 24), m.glow, -16, 3.25, -7.72).rotation.z = Math.PI / 4;
+  kit.box(-14.5, 3.25, -8.5, 4.8, 0.4, 0.4, m.accent);
+  kit.mesh(new THREE.TorusGeometry(0.65, 0.12, 8, 24), m.glow, -14.5, 3.25, -8.22).rotation.z = Math.PI / 4;
 
   const canvas = document.createElement('canvas');
   canvas.width = 768;
@@ -164,35 +214,53 @@ export function westLawn(kit, m) {
   ctx.fillRect(0, 0, 768, 384);
   const boardTexture = new THREE.CanvasTexture(canvas);
   boardTexture.colorSpace = THREE.SRGBColorSpace;
-  kit.box(-16, 1.6, 5, 4.2, 2.2, 0.15, m.metal);
-  kit.mesh(new THREE.PlaneGeometry(4, 2), new THREE.MeshBasicMaterial({ map: boardTexture }), -16, 1.6, 5.09).name = 'garden-whiteboard';
-  for (const x of [-17.8, -14.2]) kit.box(x, 0.55, 5, 0.15, 1.1, 0.3, m.metal);
-  kit.solid(-16, 5, 4.2, 0.3);
+  // The whiteboard stands on the court's west edge, facing east.
+  const { board: wb, penTable, rack } = PLAY;
+  kit.box(wb.x, 1.6, wb.z, 0.15, 2.2, 4.2, m.metal);
+  const face = kit.mesh(new THREE.PlaneGeometry(4, 2), new THREE.MeshBasicMaterial({ map: boardTexture }), wb.x + 0.09, 1.6, wb.z);
+  face.rotation.y = Math.PI / 2;
+  face.name = 'garden-whiteboard';
+  for (const dz of [-1.8, 1.8]) kit.box(wb.x, 0.55, wb.z + dz, 0.3, 1.1, 0.15, m.metal);
+  kit.solid(wb.x, wb.z, 0.3, 4.2);
 
-  kit.ground(-16, 7.2, 5.5, 3.4, m.gravel, 0.014);
-  // The pen table stands back from the board so visitors can reach both.
-  kit.box(-16, 0.78, PEN_TABLE_Z, 1.4, 0.12, 0.65, m.wood);
-  for (const dx of [-0.55, 0.55]) kit.box(-16 + dx, 0.36, PEN_TABLE_Z, 0.12, 0.72, 0.5, m.metal);
-  kit.solid(-16, PEN_TABLE_Z, 1.4, 0.65);
-  // Open-front ball rack, with a low shelf and side rails.
-  kit.box(-14, 0.13, 8.8, 2.2, 0.18, 0.8, m.wood);
-  kit.box(-14, 0.55, 8.45, 2.2, 0.65, 0.1, m.metal);
-  for (const dx of [-1.05, 1.05]) kit.box(-14 + dx, 0.43, 8.8, 0.1, 0.7, 0.8, m.metal);
-  kit.solid(-14, 8.8, 2.2, 0.8);
-  kit.ground(-16, 12, 8, 4, m.gravel, 0.011);
+  kit.box(penTable.x, 0.78, penTable.z, 1.4, 0.12, 0.65, m.wood);
+  for (const dx of [-0.55, 0.55]) kit.box(penTable.x + dx, 0.36, penTable.z, 0.12, 0.72, 0.5, m.metal);
+  kit.solid(penTable.x, penTable.z, 1.4, 0.65);
+  // Open-front ball rack facing the court centre (-Z), with a low shelf and side rails.
+  kit.box(rack.x, 0.13, rack.z, 2.2, 0.18, 0.8, m.wood);
+  kit.box(rack.x, 0.55, rack.z + 0.35, 2.2, 0.65, 0.1, m.metal);
+  for (const dx of [-1.05, 1.05]) kit.box(rack.x + dx, 0.43, rack.z, 0.1, 0.7, 0.8, m.metal);
+  kit.solid(rack.x, rack.z, 2.2, 0.8);
   return boardTexture;
 }
 
-export function signs(kit, m) {
-  signboard(kit, m, -5, 17, '公園案内', [
-    '北：ホテル・部室',
-    '南：ロビー',
-    '東：鏡・休憩所',
-    '西：お絵かき・ボール・撮影',
-    '中央：広場',
-    '南東：ステージ・動画再生'
-  ]);
-  // Faces the stage approach, outside the main north-south walkway.
-  signboard(kit, m, 5, 8.8, '動画スクリーン', ['ステージ正面へ進む', '動画再生を選択', 'YouTube / MP4']);
-  return signboard(kit, m, 5, 22, '参加者一覧', ['オフライン']);
+// Entrance court: the garden map facing arrivals, a stage pointer and the member board.
+export function entrance(kit, m) {
+  const here = { x: -4.4, z: 20.4 };
+  board(kit, m, here.x, here.z - 1, {
+    width: 2.6, height: 3.2, pixels: 240, name: 'garden-map',
+    paint: (ctx, w, h) => drawGardenMap(ctx, w, h, here)
+  });
+  signboard(kit, m, 5.6, 20.9, 'ステージ・動画 →', ['スクリーンの前で', '「動画再生」を選択'], { width: 2.2, height: 1.1 });
+  return signboard(kit, m, 4.4, 15.2, '参加者一覧', ['オフライン'], { yaw: -Math.PI / 2 });
+}
+
+// Trees on open lawn: a jittered grid that keeps clear of paths, places and furniture.
+export function scatterTrees(kit, m) {
+  const random = seededRandom(4127);
+  const local = kit.colliders.map(b => ({ minX: b.minX - GARDEN.x, maxX: b.maxX - GARDEN.x, minZ: b.minZ - GARDEN.z, maxZ: b.maxZ - GARDEN.z }));
+  const near = (x, z, pad) => local.some(b => x > b.minX - pad && x < b.maxX + pad && z > b.minZ - pad && z < b.maxZ + pad);
+  const zones = [[10, 7, 22, 19.5], [12.5, -5.5, 19, 5.5], [-20, 3.5, -9, 13.5]];
+  let k = 0;
+  for (let gz = -19; gz <= 21; gz += 4.4) {
+    for (let gx = -20; gx <= 20; gx += 4.4) {
+      const x = gx + (random() - 0.5) * 2.4, z = gz + (random() - 0.5) * 2.4;
+      if (Math.abs(x) > 20.5 || GARDEN_PATHS.some(p => pathContains(p, x, z, 1.8))) continue;
+      if (Object.values(PLACES).some(p => Math.hypot(p.x - x, p.z - z) < 3.2)) continue;
+      if (zones.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1) || near(x, z, 1.6)) continue;
+      if (k % 3 === 2) shrub(kit, m, x, z, k);
+      else tree(kit, m, x, z, { height: 2.2 + random() * 0.9, crown: 1.1 + random() * 0.4, leaves: k, lean: random() - 0.5 });
+      k++;
+    }
+  }
 }

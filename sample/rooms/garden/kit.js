@@ -100,29 +100,51 @@ export function shrub(kit, m, x, z, variant = 0) {
   kit.solid(x, z, 1.1, 1.4);
 }
 
-// A wooden notice board with a redrawable canvas face.
-export function signboard(kit, m, x, z, title, lines) {
+// A wooden notice board facing yaw (0 faces +Z) with a redrawable canvas face.
+// paint(ctx, width, height) draws the face; the returned redraw(paint?) repaints it.
+export function board(kit, m, x, z, { yaw = 0, width = 3, height = 2, pixels = 256, name = 'board', paint }) {
   const canvas = document.createElement('canvas');
-  canvas.width = 768;
-  canvas.height = 512;
+  canvas.width = Math.round(width * pixels);
+  canvas.height = Math.round(height * pixels);
   const ctx = canvas.getContext('2d');
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const draw = (rows) => {
-    ctx.fillStyle = '#203c36';
-    ctx.fillRect(0, 0, 768, 512);
-    ctx.fillStyle = '#f3e8ce';
-    ctx.font = 'bold 42px sans-serif';
-    ctx.fillText(title, 36, 65, 696);
-    ctx.fillRect(36, 88, 696, 2);
-    ctx.font = '30px sans-serif';
-    rows.slice(0, 9).forEach((line, i) => ctx.fillText(line, 36, 135 + i * 40, 696));
+  texture.anisotropy = 4;
+  const redraw = (next = paint) => {
+    paint = next;
+    paint(ctx, canvas.width, canvas.height);
     texture.needsUpdate = true;
   };
-  draw(lines);
-  kit.box(x, 1.65, z, 3.2, 2.2, 0.15, m.wood);
-  kit.mesh(new THREE.PlaneGeometry(3, 2), new THREE.MeshBasicMaterial({ map: texture }), x, 1.65, z + 0.09).name = title;
-  for (const dx of [-1.25, 1.25]) kit.box(x + dx, 0.5, z, 0.15, 1, 0.2, m.metal);
-  kit.solid(x, z, 3.2, 0.3);
-  return draw;
+  redraw();
+  const y = 0.55 + height / 2;
+  const sin = Math.sin(yaw), cos = Math.cos(yaw);
+  kit.box(x, y, z, width + 0.2, height + 0.2, 0.15, m.wood).rotation.y = yaw;
+  const face = kit.mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture }), x + sin * 0.09, y, z + cos * 0.09);
+  face.rotation.y = yaw;
+  face.name = name;
+  for (const t of [-1, 1]) {
+    const dx = cos * t * (width / 2 - 0.25), dz = -sin * t * (width / 2 - 0.25);
+    kit.box(x + dx, 0.5, z + dz, 0.15, 1, 0.2, m.metal).rotation.y = yaw;
+  }
+  const across = Math.abs(sin) > 0.5;
+  kit.solid(x, z, across ? 0.3 : width + 0.2, across ? width + 0.2 : 0.3);
+  return redraw;
+}
+
+// A text notice: a title and up to nine lines; returns draw(lines).
+export function signboard(kit, m, x, z, title, lines, options = {}) {
+  const paintRows = rows => (ctx, w, h) => {
+    ctx.fillStyle = '#203c36';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#f3e8ce';
+    ctx.font = 'bold 42px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(title, 36, 65, w - 72);
+    ctx.fillRect(36, 88, w - 72, 2);
+    ctx.font = '30px sans-serif';
+    rows.slice(0, 9).forEach((line, i) => ctx.fillText(line, 36, 135 + i * 40, w - 72));
+  };
+  const redraw = board(kit, m, x, z, { name: title, ...options, paint: paintRows(lines) });
+  return rows => redraw(paintRows(rows));
 }

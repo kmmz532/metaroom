@@ -153,16 +153,7 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
     solid(x+side*4.5,z+7.5,2,.65);
     for(const offset of [-.48,.48]) addSeat?.(x+side*4.5+offset,z+7.38,.54,Math.PI);
   }
-  // The portal and forecourt are level; no isolated decorative stairs.
-  // Connect the forecourt to the north garden promenade without crossing
-  // the fountain basin or the clubroom portal approach.
-  ground(x+5.5,z+11,2.5,7,stone,.017);
-  ground(x+2.75,z+14.5,8,2.5,stone,.018);
-  ground(x-8,z+10,2.4,7,stone,.017);
-  ground(x-8,z+13.5,7,2.4,stone,.018);
-  // The existing forecourt already covers the former fountain footprint.
-  // Continue the entrance axis beyond the forecourt without overlapping paths.
-  ground(x,z+12,2.5,6,stone,.019);
+  // The garden layout connects the forecourt to the promenade.
   for(const side of [-1,1]) {
     for(let i=0;i<5;i++){
       const px=x+side*(5+i*1.3),pz=z+6.3+Math.sin(i*.7)*1.5;

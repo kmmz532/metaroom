@@ -1,15 +1,10 @@
 import * as THREE from 'three';
-import { GARDEN, GARDEN_BOUNDS, GARDEN_ENTRY, GARDEN_PATHS, DESTINATIONS, walkwayConflicts, unreachableDestinations, reachabilityGrid } from './layout.js';
+import { GARDEN, GARDEN_BOUNDS, GARDEN_ENTRY, GARDEN_PATHS, DESTINATIONS, centerline, walkwayConflicts, narrowWalkways, unreachableDestinations, reachabilityGrid } from './layout.js';
 
 // Development-only layout checks; they never change collision or rendering.
 export function reportLayoutIssues(colliders) {
-  for (const collider of colliders) {
-    const overlaps = GARDEN_PATHS.some(({ x, z, width: w, depth: d }) =>
-      collider.minX < GARDEN.x + x + w / 2 && collider.maxX > GARDEN.x + x - w / 2 &&
-      collider.minZ < GARDEN.z + z + d / 2 && collider.maxZ > GARDEN.z + z - d / 2);
-    if (overlaps) console.warn('Garden: collider overlaps a path', collider);
-  }
-  for (const conflict of walkwayConflicts(colliders, GARDEN)) console.warn('Garden walkway obstruction', conflict);
+  for (const conflict of walkwayConflicts(colliders, GARDEN, 0)) console.warn('Garden: collider on a walk', conflict);
+  for (const hit of narrowWalkways(colliders, GARDEN)) console.warn('Garden: narrow walk', hit);
   const unreachable = unreachableDestinations(colliders, GARDEN_BOUNDS, GARDEN_ENTRY, DESTINATIONS);
   if (unreachable.length) console.warn('Garden unreachable destinations', unreachable);
 }
@@ -38,7 +33,14 @@ export function createLayoutOverlay(colliders) {
     const points = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([dx, dz]) => new THREE.Vector3(x + dx, 0.09, z + dz));
     debug.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color, depthTest: false })));
   };
-  for (const path of GARDEN_PATHS) outline(path.x, path.z, path.width + 0.6, path.depth + 0.6, 0x22dd88);
+  const line = (points, color) => debug.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(points.map(([x, z]) => new THREE.Vector3(x, 0.09, z))),
+    new THREE.LineBasicMaterial({ color, depthTest: false })));
+  for (const path of GARDEN_PATHS) {
+    if (path.kind === 'rect') outline(path.x, path.z, path.width, path.depth, 0x22dd88);
+    else if (path.kind === 'disc') line(centerline({ ...path, kind: 'ring' }), 0x22dd88);
+    else line(centerline(path), 0x22dd88);
+  }
   const conflicts = new Set(walkwayConflicts(colliders, GARDEN).map(hit => hit.box));
   for (const box of colliders) {
     outline((box.minX + box.maxX) / 2 - GARDEN.x, (box.minZ + box.maxZ) / 2 - GARDEN.z, box.maxX - box.minX, box.maxZ - box.minZ, conflicts.has(box) ? 0xff3333 : 0xffcc55);

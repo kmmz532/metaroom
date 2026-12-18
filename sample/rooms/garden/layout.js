@@ -8,57 +8,136 @@ export const GARDEN_BOUNDS = {
 };
 // The return portal; every facility must be reachable on foot from here.
 export const GARDEN_ENTRY = { x: GARDEN.x, z: GARDEN.z + GARDEN.half - 1 };
-export const DESTINATIONS = [
-  { id: 'plaza', x: 0, z: 0 },
-  { id: 'hotel', x: HOTEL_SITE.x, z: HOTEL_SITE.z + 3.5 },
-  { id: 'clubroom', x: 3, z: -22 },
-  { id: 'stage', x: 8.5, z: 16 },
-  { id: 'mirror', x: 16, z: 0 },
-  { id: 'whiteboard', x: -16, z: 5.8 },
-  { id: 'play-lawn', x: -16, z: 12 },
-  { id: 'pavilion', x: 15, z: -12 },
-  { id: 'photo', x: -16, z: -6 },
-  { id: 'fountain', x: -8.4, z: -15 },
-  { id: 'flower-garden', x: -15, z: -14.1 }
-].map(p => ({ ...p, x: p.x + GARDEN.x, z: p.z + GARDEN.z }));
 
-export const WALKWAYS = [
-  { id: 'central', x: 0, z: 0, width: 4, depth: 48 },
-  { id: 'west-ring', x: -20, z: 0, width: 2.4, depth: 37.6 },
-  { id: 'east-ring', x: 20, z: 0, width: 2.4, depth: 37.6 },
-  { id: 'north-ring', x: 0, z: -20, width: 42, depth: 2.4 },
-  { id: 'south-ring', x: 0, z: 20, width: 42, depth: 2.4 }
-];
+// Facility anchors in garden-local coordinates. The map board labels them.
+export const PLACES = {
+  plaza: { x: 0, z: 0, label: '噴水広場' },
+  hotel: { x: HOTEL_SITE.x, z: HOTEL_SITE.z + 3.5, label: 'ホテル' },
+  clubroom: { x: 3, z: -22, label: '部室へ' },
+  stage: { x: 15.5, z: 13, label: 'ステージ・動画' },
+  mirror: { x: 15.4, z: 0, label: '鏡' },
+  whiteboard: { x: -17.4, z: 8.5, label: 'ホワイトボード' },
+  'play-lawn': { x: -13.5, z: 9.5, label: 'ボール遊び' },
+  pavilion: { x: 13, z: -15, label: 'あずまや' },
+  photo: { x: -14.5, z: -7, label: '撮影スポット' },
+  'flower-garden': { x: -15, z: -14.1, label: '花壇' },
+  lobby: { x: 0, z: 22.5, label: 'ロビーへ' }
+};
+export const DESTINATIONS = Object.entries(PLACES)
+  .map(([id, p]) => ({ id, x: p.x + GARDEN.x, z: p.z + GARDEN.z }));
 
-// All paved routes share the same geometry for rendering and diagnostics.
+// Paved routes in garden-local coordinates.
+//   disc { x, z, radius }: a round court; furniture may stand on it
+//   ring { x, z, radius, width }: a circular promenade kept clear
+//   curve { points, width }: a smoothed walk through the points, kept clear
+//   rect { x, z, width, depth }: a rectangular floor; furniture may stand on it
 export const GARDEN_PATHS = [
-  ...WALKWAYS.map(p => ({ ...p, y: p.id === 'central' ? 0.004 : 0.006 })),
-  // A paved court around the fountain, joined to the north ring.
-  { id: 'fountain-court', x: -5.5, z: -15, width: 7, depth: 8, y: 0.007 },
-  { id: 'hotel-approach', x: -4, z: -22, width: 8, depth: 3, y: 0.008 },
-  { id: 'west-cross', x: -11, z: 0, width: 26, depth: 3, y: 0.005 },
-  { id: 'east-cross', x: 7, z: 0, width: 10, depth: 3, y: 0.005 },
-  { id: 'clubroom-approach', x: 3, z: -19, width: 2, depth: 10, y: 0.005 },
-  { id: 'clubroom-link', x: 3, z: -10, width: 2, depth: 8, y: 0.007 },
-  { id: 'west-south-link', x: -10, z: 15, width: 2, depth: 12, y: 0.012 },
-  ...[-1, 1].flatMap(side => [
-    { id: 'outer-link-' + side, x: side * 15, z: -11, width: 12, depth: 2, y: side > 0 ? 0.011 : 0.010 },
-    { id: 'north-link-' + side, x: side * 10, z: -15, width: 2, depth: 12, y: 0.012 },
-    { id: 'inner-link-' + side, x: side * 10, z: 0, width: 2, depth: 20, y: 0.008 },
-    { id: 'plaza-link-' + side, x: 0, z: side * 11, width: 22, depth: 2, y: 0.009 }
-  ])
+  { id: 'entry-court', kind: 'disc', x: 0, z: 19.5, radius: 3.6 },
+  { id: 'plaza', kind: 'disc', x: 0, z: 0, radius: 7.5 },
+  { id: 'promenade', kind: 'ring', x: 0, z: 0, radius: 12.5, width: 2.6 },
+  { id: 'avenue', kind: 'curve', width: 3.2, points: [[0, 23.6], [0.9, 16], [-0.4, 10.5], [0, 6.8]] },
+  { id: 'east-spoke', kind: 'curve', width: 2.4, points: [[7, 0], [9.5, 0.5], [11.6, 0]] },
+  { id: 'west-spoke', kind: 'curve', width: 2.4, points: [[-7, 0], [-9.5, -0.5], [-11.6, 0]] },
+  { id: 'north-spoke', kind: 'curve', width: 2.6, points: [[0, -7], [0.3, -9.5], [0, -11.6]] },
+  { id: 'gate-walk', kind: 'curve', width: 2.6, points: [[0, -13.4], [0.8, -17.5], [2.8, -21.8]] },
+  { id: 'hotel-walk', kind: 'curve', width: 2.6, points: [[-6.2, -11], [-8.4, -15.5], [-8, -21.5]] },
+  { id: 'flower-walk', kind: 'curve', width: 2, points: [[-8.4, -15], [-10.4, -13.4], [-12.4, -13.2]] },
+  { id: 'pavilion-walk', kind: 'curve', width: 2.2, points: [[8.84, -8.84], [10.2, -12.3], [12.4, -15]] },
+  { id: 'stage-walk', kind: 'curve', width: 2.6, points: [[3.2, 19], [8, 17.2], [11.8, 14.3]] },
+  { id: 'stage-link', kind: 'curve', width: 2.4, points: [[8.84, 8.84], [11, 10.4], [12.6, 11.8]] },
+  { id: 'stage-court', kind: 'disc', x: 15.5, z: 13, radius: 4.6 },
+  { id: 'mirror-lounge', kind: 'rect', x: 16, z: 0, width: 5, depth: 10 },
+  { id: 'play-court', kind: 'disc', x: -14.5, z: 8.5, radius: 4 },
+  { id: 'photo-court', kind: 'disc', x: -14.5, z: -8.5, radius: 3.4 }
 ];
+// Walks are routes that furniture must keep clear of.
+export const WALKWAYS = GARDEN_PATHS.filter(p => p.kind === 'curve' || p.kind === 'ring');
 
-export function walkwayConflicts(colliders, origin, clearance = 0.3) {
-  return WALKWAYS.flatMap(path => {
-    const x = origin.x + path.x;
-    const z = origin.z + path.z;
-    return colliders.filter(box =>
-      box.minX < x + path.width / 2 + clearance &&
-      box.maxX > x - path.width / 2 - clearance &&
-      box.minZ < z + path.depth / 2 + clearance &&
-      box.maxZ > z - path.depth / 2 - clearance
-    ).map(box => ({ path: path.id, box }));
+// Uniform Catmull-Rom through the points, sampled about every `step` metres.
+export function curvePoints(points, step = 0.25) {
+  const out = [];
+  const at = i => points[Math.max(0, Math.min(points.length - 1, i))];
+  for (let i = 0; i < points.length - 1; i++) {
+    const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    const n = Math.max(2, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / step));
+    for (let k = 0; k < n; k++) {
+      const t = k / n, t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3);
+      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  out.push(points.at(-1));
+  return out;
+}
+
+const centerlines = new WeakMap();
+// The centre line of a walk as [x, z] samples; a ring is closed (first sample repeated).
+export function centerline(path, step = 0.25) {
+  if (!centerlines.has(path)) {
+    let line;
+    if (path.kind === 'ring') {
+      const n = Math.ceil(2 * Math.PI * path.radius / step);
+      line = Array.from({ length: n + 1 }, (_, i) => {
+        const a = (i / n) * 2 * Math.PI;
+        return [path.x + Math.cos(a) * path.radius, path.z + Math.sin(a) * path.radius];
+      });
+    } else line = curvePoints(path.points, step);
+    centerlines.set(path, line);
+  }
+  return centerlines.get(path);
+}
+
+const segmentDistance = (x, z, [ax, az], [bx, bz]) => {
+  const dx = bx - ax, dz = bz - az;
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(x - ax - t * dx, z - az - t * dz);
+};
+
+// Whether a garden-local point lies on the path, widened by pad.
+export function pathContains(path, x, z, pad = 0) {
+  if (path.kind === 'disc') return Math.hypot(x - path.x, z - path.z) <= path.radius + pad;
+  if (path.kind === 'ring') return Math.abs(Math.hypot(x - path.x, z - path.z) - path.radius) <= path.width / 2 + pad;
+  if (path.kind === 'rect') return Math.abs(x - path.x) <= path.width / 2 + pad && Math.abs(z - path.z) <= path.depth / 2 + pad;
+  const line = centerline(path);
+  for (let i = 1; i < line.length; i++) if (segmentDistance(x, z, line[i - 1], line[i]) <= path.width / 2 + pad) return true;
+  return false;
+}
+
+const boxDistance = (x, z, b) => Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ));
+
+// Colliders (world space) that stand on or within `clearance` of a walk.
+export function walkwayConflicts(colliders, origin, clearance = 0.3, paths = WALKWAYS) {
+  return paths.flatMap(path => {
+    const line = centerline(path).map(([x, z]) => [origin.x + x, origin.z + z]);
+    return colliders.filter(box => line.some(([x, z]) => boxDistance(x, z, box) < path.width / 2 + clearance))
+      .map(box => ({ path: path.id, box }));
+  });
+}
+
+// The narrowest free cross-section of each walk, measured across its centre line.
+export function narrowWalkways(colliders, origin, minimum = 1.2, paths = WALKWAYS) {
+  const step = 0.1;
+  return paths.flatMap(path => {
+    const line = centerline(path).map(([x, z]) => [origin.x + x, origin.z + z]);
+    const half = path.width / 2;
+    const near = colliders.filter(box => line.some(([x, z]) => boxDistance(x, z, box) < half));
+    if (!near.length) return [];
+    let worst = path.width, location = null;
+    for (let i = 0; i < line.length; i++) {
+      const [ax, az] = line[Math.max(0, i - 1)], [bx, bz] = line[Math.min(line.length - 1, i + 1)];
+      const length = Math.hypot(bx - ax, bz - az) || 1;
+      const nx = -(bz - az) / length, nz = (bx - ax) / length;
+      const [x, z] = line[i];
+      let run = 0, best = 0;
+      for (let s = -half; s <= half + 1e-9; s += step) {
+        const px = x + nx * s, pz = z + nz * s;
+        const blocked = near.some(b => px >= b.minX && px <= b.maxX && pz >= b.minZ && pz <= b.maxZ);
+        run = blocked ? 0 : run + step;
+        best = Math.max(best, run);
+      }
+      if (best < worst) { worst = best; location = [x, z]; }
+    }
+    return worst + 1e-6 < minimum ? [{ path: path.id, width: worst, location }] : [];
   });
 }
 
@@ -103,36 +182,4 @@ export function reachabilityGrid(colliders, bounds, start, clearance = 0.35) {
 export function unreachableDestinations(colliders, bounds, start, destinations, clearance = 0.35) {
   const { visited, cell } = reachabilityGrid(colliders, bounds, start, clearance);
   return destinations.filter(p => !visited[cell(p)]).map(p => p.id);
-}
-
- // Measure the widest contiguous free cross-section at every obstacle boundary.
-export function narrowWalkways(colliders, origin, minimum = 1.2) {
-  return WALKWAYS.flatMap(path => {
-    const vertical = path.depth >= path.width;
-    const cross = vertical ? 'X' : 'Z';
-    const along = vertical ? 'Z' : 'X';
-    const center = vertical ? origin.x + path.x : origin.z + path.z;
-    const axis = vertical ? origin.z + path.z : origin.x + path.x;
-    const half = (vertical ? path.width : path.depth) / 2;
-    const length = (vertical ? path.depth : path.width) / 2;
-    const lo = center - half, hi = center + half;
-    const start = axis - length, end = axis + length;
-    const boxes = colliders.filter(b => b['max' + cross] > lo && b['min' + cross] < hi && b['max' + along] > start && b['min' + along] < end);
-    const cuts = [...new Set([start, end, ...boxes.flatMap(b => [Math.max(start, b['min' + along]), Math.min(end, b['max' + along])])])].sort((a, b) => a - b);
-    let worst = hi - lo;
-    let location = start;
-    for (let i = 1; i < cuts.length; i++) {
-      const at = (cuts[i - 1] + cuts[i]) / 2;
-      const intervals = boxes.filter(b => b['min' + along] < at && b['max' + along] > at)
-        .map(b => [Math.max(lo, b['min' + cross]), Math.min(hi, b['max' + cross])]).sort((a, b) => a[0] - b[0]);
-      let cursor = lo, free = 0;
-      for (const [left, right] of intervals) {
-        free = Math.max(free, left - cursor);
-        cursor = Math.max(cursor, right);
-      }
-      free = Math.max(free, hi - cursor);
-      if (free < worst) { worst = free; location = at; }
-    }
-    return worst + 1e-6 < minimum ? [{ path: path.id, width: worst, axis: along, location }] : [];
-  });
 }

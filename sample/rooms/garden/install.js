@@ -10,8 +10,8 @@ import videoPlayer from 'metaroom/plugins/video-player';
 import water from 'metaroom/plugins/water';
 import memberBoard from '../../plugins/member-board/index.js';
 import { createGarden } from './index.js';
-import { GARDEN, GARDEN_BOUNDS } from './layout.js';
-import { PEN_TABLE_Z } from './features.js';
+import { GARDEN, GARDEN_BOUNDS, PLACES } from './layout.js';
+import { PLAY, STAGE } from './features.js';
 
 export const GARDEN_AREA = 'garden';
 const at = (x, z, y) => (y === undefined ? { x: GARDEN.x + x, z: GARDEN.z + z } : { x: GARDEN.x + x, y, z: GARDEN.z + z });
@@ -36,7 +36,7 @@ export function installGarden(app, group) {
   hooks.on('daylight:change', garden.applyDaylight);
 
   if (!host.plugins.has('screen')) host.use(screen());
-  host.plugins.get('screen').add('garden-stage', { mesh: garden.screen, size: [7.2, 2.4] });
+  host.plugins.get('screen').add('garden-stage', { mesh: garden.screen, size: [STAGE.width, STAGE.height] });
   host.use(videoPlayer());
   host.use(paint({
     id: 'garden-paint',
@@ -50,19 +50,20 @@ export function installGarden(app, group) {
   host.registries.register('interactable', 'garden-equipment', {
     action: () => inGarden() && host.plugins.get('portal')?.area() === GARDEN_AREA ? [
       {
-        target: at(-16, 5.5),
+        target: at(PLAY.board.x + 0.6, PLAY.board.z),
         name: 'ホワイトボード',
         verb: '描く',
-        reach: 2,
+        reach: 2.4,
         label: 'Garden: Whiteboard',
         dialog: true,
         run: () => host.plugins.get('garden-paint').open()
       },
       {
-        target: at(8.5, 16.5),
+        // Anywhere on the stage court in front of the screen.
+        target: at(STAGE.x, STAGE.z),
         name: 'ステージスクリーン',
         verb: '動画再生',
-        reach: 2.5,
+        reach: 7,
         label: 'Garden: Video',
         dialog: true,
         run: () => host.plugins.get('video-player').open('garden-stage')
@@ -79,16 +80,24 @@ export function installGarden(app, group) {
     reflector.rotation.y = -Math.PI / 2;
     group.add(reflector);
     const placed = { group, area: GARDEN_AREA, bounds: GARDEN_BOUNDS };
-    host.use(spatialPen({ ...placed, spawn: at(-16, PEN_TABLE_Z, 0.87) }));
-    host.use(spatialPen({ ...placed, key: 'garden-pen-2', spawn: at(-15.65, PEN_TABLE_Z, 0.87), initialColor: 1 }));
-    host.use(spatialPen({ ...placed, key: 'garden-pen-3', spawn: at(-16.35, PEN_TABLE_Z, 0.87), initialColor: 2 }));
+    const { penTable: pen, rack } = PLAY;
+    host.use(spatialPen({ ...placed, spawn: at(pen.x, pen.z, 0.87) }));
+    host.use(spatialPen({ ...placed, key: 'garden-pen-2', spawn: at(pen.x + 0.35, pen.z, 0.87), initialColor: 1 }));
+    host.use(spatialPen({ ...placed, key: 'garden-pen-3', spawn: at(pen.x - 0.35, pen.z, 0.87), initialColor: 2 }));
     const colliders = () => garden.colliders;
-    host.use(ball({ ...placed, colliders, spawn: at(-16, 12), storage: at(-14.55, 10, 0.22) }));
+    // Balls rest on the ground in front of the open rack.
+    host.use(ball({ ...placed, colliders, spawn: at(-14.5, 8.5), storage: at(rack.x - 0.55, rack.z - 1.2, 0.22) }));
     host.use(ball({
       ...placed, colliders, id: 'garden-ball-2', label: '小さいボール',
-      spawn: at(-12, 12), storage: at(-13.45, 10, 0.22),
+      spawn: at(-12.8, 9.6), storage: at(rack.x + 0.55, rack.z - 1.2, 0.22),
       restitution: 0.8, friction: 1.4, color: '#72a9df', radius: 0.16
     }));
   }
-  return { ...garden, installPlay };
+  // Arrival points by place name (PLACES), facing north unless the place sets yaw.
+  const SPAWN_YAW = { stage: -Math.PI / 2, whiteboard: Math.PI / 2 };
+  function spawnPoint(name) {
+    const place = PLACES[name];
+    return place ? { ...at(place.x, place.z), yaw: SPAWN_YAW[name] ?? 0 } : null;
+  }
+  return { ...garden, installPlay, spawnPoint };
 }

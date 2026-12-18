@@ -5,7 +5,7 @@ import { createHotelExterior } from './hotel.js';
 import { GARDEN } from './layout.js';
 import { createGardenMaterials, material } from './materials.js';
 import { createKit } from './kit.js';
-import { FOUNTAIN, LAMPS, flowerGarden, fountain, mirrorLounge, park, paving, plaza, signs, stage, westLawn } from './features.js';
+import { FOUNTAIN, LAMPS, entrance, flowerGarden, fountain, mirrorLounge, park, paving, plaza, scatterTrees, stage, westCourts } from './features.js';
 import { createLayoutOverlay, reportLayoutIssues } from './diagnostics.js';
 
 export { GARDEN, GARDEN_BOUNDS } from './layout.js';
@@ -28,8 +28,9 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
   park(kit, m);
   const screen = stage(kit, m);
   mirrorLounge(kit, m);
-  const boardTexture = westLawn(kit, m);
-  const updateMembers = signs(kit, m);
+  const boardTexture = westCourts(kit, m);
+  const updateMembers = entrance(kit, m);
+  scatterTrees(kit, m);
 
   if (import.meta.env?.DEV) reportLayoutIssues(kit.colliders);
   freezeStatic([group]);

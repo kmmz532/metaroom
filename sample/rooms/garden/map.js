@@ -1,0 +1,80 @@
+import { GARDEN, GARDEN_PATHS, PLACES, centerline } from './layout.js';
+import { HOTEL_SITE } from './hotel-site.js';
+
+// Draws the garden map from the layout data, north up, with a "you are here" marker.
+// ctx: a 2D canvas context of width × height pixels; here: garden-local { x, z }.
+export function drawGardenMap(ctx, width, height, here) {
+  const minX = -GARDEN.half, maxX = GARDEN.half, minZ = -GARDEN.north, maxZ = GARDEN.half;
+  const top = 92, margin = 22;
+  const s = Math.min((width - 2 * margin) / (maxX - minX), (height - top - margin) / (maxZ - minZ));
+  const ox = (width - s * (maxX - minX)) / 2, oy = top;
+  const px = x => ox + (x - minX) * s, py = z => oy + (z - minZ) * s;
+
+  ctx.fillStyle = '#203c36';
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = '#f3e8ce';
+  ctx.font = 'bold 44px sans-serif';
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  ctx.fillText('庭園マップ', margin, 58);
+  ctx.font = '24px sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('↑ 北', width - margin, 58);
+
+  ctx.fillStyle = '#7fa66a';
+  ctx.fillRect(px(minX), py(minZ), s * (maxX - minX), s * (maxZ - minZ));
+  ctx.fillStyle = '#5d7f50';
+  ctx.fillRect(px(HOTEL_SITE.x - 9.5), py(HOTEL_SITE.z - 8), s * 19, s * 7.5);
+
+  ctx.fillStyle = ctx.strokeStyle = '#e4d8bf';
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const path of GARDEN_PATHS) {
+    ctx.beginPath();
+    if (path.kind === 'disc') {
+      ctx.arc(px(path.x), py(path.z), path.radius * s, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (path.kind === 'rect') {
+      ctx.fillRect(px(path.x - path.width / 2), py(path.z - path.depth / 2), path.width * s, path.depth * s);
+    } else {
+      ctx.lineWidth = path.width * s;
+      centerline(path, 0.5).forEach(([x, z], i) => (i ? ctx.lineTo(px(x), py(z)) : ctx.moveTo(px(x), py(z))));
+      ctx.stroke();
+    }
+  }
+  // Landmarks: the hotel, the fountain and the stage screen.
+  ctx.fillStyle = '#8a5a48';
+  ctx.fillRect(px(HOTEL_SITE.x - 7), py(HOTEL_SITE.z - 6), s * 14, s * 6.5);
+  ctx.fillStyle = '#6fb6d6';
+  ctx.beginPath();
+  ctx.arc(px(0), py(0), 1.8 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#26323a';
+  ctx.fillRect(px(20.6), py(8), s * 0.6, s * 10);
+
+  ctx.font = 'bold 22px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const place of Object.values(PLACES)) {
+    const x = px(place.x), y = py(place.z);
+    const w = ctx.measureText(place.label).width + 14;
+    const lx = Math.min(width - margin - w / 2, Math.max(margin + w / 2, x));
+    ctx.fillStyle = '#203c36e0';
+    ctx.fillRect(lx - w / 2, y - 15, w, 30);
+    ctx.fillStyle = '#fff6df';
+    ctx.fillText(place.label, lx, y);
+  }
+  if (here) {
+    const x = px(here.x), y = py(here.z);
+    ctx.fillStyle = '#e0453a';
+    ctx.beginPath();
+    ctx.arc(x, y, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#e0453a';
+    ctx.fillRect(x - 46, y - 46, 92, 28);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('現在地', x, y - 32);
+  }
+}

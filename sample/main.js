@@ -206,12 +206,14 @@ host.use(
         name: () => t('sample.world.clubroom')
       }
     ],
+    // world-gate はこのポータルの前、それ以外は庭の場所の名前（stage など）に着く
     arrive: ({ spawn }) => {
-      if (spawn !== 'world-gate') return;
+      const point = spawn === 'world-gate' ? { x: WORLD_GATE.x, z: WORLD_GATE.z + 1.2, yaw: 0 } : garden.spawnPoint(spawn);
+      if (!point) return;
       host.plugins.get('portal').setArea('garden');
-      player.position.set(WORLD_GATE.x, 0, WORLD_GATE.z + 1.2);
-      player.rotation.y = 0;
-      me.view.setYaw(0);
+      player.position.set(point.x, 0, point.z);
+      player.rotation.y = point.yaw;
+      me.view.setYaw(point.yaw);
     }
   })
 );
