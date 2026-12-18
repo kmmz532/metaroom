@@ -9,5 +9,6 @@
   "video-player.idle": "Stopped",
   "video-player.reload": "Reload",
   "video-player.controls": "Player controls",
-  "video-player.browser": "Open browser"
+  "video-player.browser": "Open browser",
+  "video-player.external": "Open in external tab"
 }
