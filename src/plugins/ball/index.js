@@ -1,8 +1,11 @@
 import * as THREE from 'three';
+import { resolveSphere } from '../../player/collision.js';
 
 const worlds = new WeakMap();
 
-export default function ball({ group, area, spawn, bounds, colliders = () => [], radius = 0.23, id = 'ball', label = 'ボール', bounceSound = 'audio/ball-bounce', storage = spawn, restitution = 0.65, friction = 2, color = '#f5b65d' }) {
+// storage: where the ball is kept, { x, y?, z } (y is the height of its underside). It returns there when put back.
+// colliders(): shapes the ball bounces off (player/collision.js); ones without a height are endless walls.
+export default function ball({ group, area, storage, bounds, colliders = () => [], radius = 0.23, id = 'ball', label = 'ボール', bounceSound = 'audio/ball-bounce', restitution = 0.65, friction = 2, color = '#f5b65d' }) {
   return {
     id,
     requires: ['portal'],
@@ -38,7 +41,8 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       texture.colorSpace = THREE.SRGBColorSpace;
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 12), new THREE.MeshStandardMaterial({ map: texture, roughness: 0.65 }));
       group.add(mesh);
-      mesh.position.set(storage.x, radius + (storage.y ?? 0), storage.z);
+      const toStorage = () => mesh.position.set(storage.x, radius + (storage.y ?? 0), storage.z);
+      toStorage();
       const velocity = new THREE.Vector3();
       const remoteTarget = mesh.position.clone();
       let soundClock = 0;
@@ -122,7 +126,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         throwPhase = 0;
         stored = true;
         velocity.set(0, 0, 0);
-        mesh.position.set(spawn.x, radius, spawn.z);
+        toStorage();
       }
       function startThrow(speed = 6, lift = 3.8) {
         if (!active() || !held || throwPhase || !allowed()) return;
@@ -131,8 +135,9 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         throwSpeed = speed;
         throwLift = lift;
       }
-      context.hooks.filter('input:primary-start', (handled) => {
-        if (handled || !active() || !held) return handled;
+      context.hooks.filter('input:primary-start', (handled, event) => {
+        // A touch on the room turns the view; touch players throw with the action button.
+        if (handled || event?.pointerType === 'touch' || !active() || !held) return handled;
         startThrow();
         return true;
       });
@@ -174,10 +179,40 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       ].filter(item => item.visible()).map(item => ({
         target: mesh.position, reach: 1.8, name: label, verb: item.label, run: item.run
       })) });
-      function blocked(x, z) {
-        return x < bounds.minX + radius || x > bounds.maxX - radius ||
-          z < bounds.minZ + radius || z > bounds.maxZ - radius ||
-          colliders().some(c => x + radius > c.minX && x - radius < c.maxX && z + radius > c.minZ && z - radius < c.maxZ);
+      let landed = false;
+      // Reflect the velocity off a surface. Gentle landings settle instead of bouncing on.
+      function hit(nx, ny, nz, h) {
+        const into = velocity.x * nx + velocity.y * ny + velocity.z * nz;
+        if (into < 0) {
+          const settles = ny > 0.7 && into > -0.6;
+          const impulse = -(settles ? 1 : 1 + restitution) * into;
+          velocity.x += nx * impulse;
+          velocity.y += ny * impulse;
+          velocity.z += nz * impulse;
+          if (into < -1.2 && soundClock === 0) {
+            const at = mesh.position.clone();
+            context.hooks.emit('ball:bounce', { id, position: at, speed: -into });
+            context.plugin('audio', { optional: true })?.playSfx(bounceSound, { at, gain: Math.min(1, -into / 6) });
+            soundClock = 0.12;
+          }
+        }
+        if (ny > 0.7) {
+          landed = true;
+          velocity.x *= Math.exp(-friction * h);
+          velocity.z *= Math.exp(-friction * h);
+        }
+      }
+      function touchWorld(h) {
+        const p = mesh.position;
+        for (const box of colliders()) {
+          const normal = resolveSphere(p, radius, box);
+          if (normal) hit(normal.x, normal.y, normal.z, h);
+        }
+        if (p.x < bounds.minX + radius) { p.x = bounds.minX + radius; hit(1, 0, 0, h); }
+        if (p.x > bounds.maxX - radius) { p.x = bounds.maxX - radius; hit(-1, 0, 0, h); }
+        if (p.z < bounds.minZ + radius) { p.z = bounds.minZ + radius; hit(0, 0, 1, h); }
+        if (p.z > bounds.maxZ - radius) { p.z = bounds.maxZ - radius; hit(0, 0, -1, h); }
+        if (p.y <= radius) { p.y = radius; hit(0, 1, 0, h); }
       }
       context.hooks.on('frame', dt => {
         if (throwPhase) { throwPhase += dt / throwDuration; if (throwPhase >= 1) throwPhase = 0; }
@@ -232,28 +267,14 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         const h = Math.min(dt, 0.1) / steps;
         for (let i = 0; i < steps; i++) {
           velocity.y -= 9.81 * h;
-          const p = mesh.position;
-          if (blocked(p.x + velocity.x * h, p.z)) velocity.x *= -restitution;
-          else p.x += velocity.x * h;
-          if (blocked(p.x, p.z + velocity.z * h)) velocity.z *= -restitution;
-          else p.z += velocity.z * h;
-          p.y += velocity.y * h;
-          if (p.y <= radius) {
-            if (velocity.y < -1.2 && soundClock === 0) {
-              context.hooks.emit('ball:bounce', { id, position: p.clone(), speed: -velocity.y });
-              context.plugin('audio', { optional: true })?.playSfx(bounceSound, { at: p, gain: Math.min(1, -velocity.y / 6) });
-              soundClock = 0.12;
-            }
-            p.y = radius;
-            velocity.y = Math.abs(velocity.y) > 0.6 ? -velocity.y * restitution : 0;
-            velocity.x *= Math.exp(-friction * h);
-            velocity.z *= Math.exp(-friction * h);
-          }
+          mesh.position.addScaledVector(velocity, h);
+          landed = false;
+          touchWorld(h);
           collide();
           mesh.rotation.x += velocity.z * h / radius;
           mesh.rotation.z -= velocity.x * h / radius;
         }
-        if (owns && !busy && mesh.position.y <= radius && velocity.length() < 0.05) {
+        if (owns && !busy && landed && velocity.length() < 0.05) {
           velocity.set(0,0,0);
           busy = true;
           void release().finally(() => { busy = false; });

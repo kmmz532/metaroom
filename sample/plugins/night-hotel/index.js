@@ -1418,9 +1418,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       hooks.filter('multiplayer:action', (a) => ({ ...a, hotelHidden: inHotel() && localHidden && !hideMotion, ...equipment.action(flashlightOn && canHoldLight(), pending?.prop), ...(beamOn() ? beamAim(player.firstPerson() ? player.view.state.yaw : actor.rotation.y, player.firstPerson() ? player.view.state.pitch : 0) : { hotelBeamYaw: 0, hotelBeamPitch: 0 }), hotelBeamPower: beamOn()?Math.min(1,battery/12):0, hotelFear: fearMotion(), hotelGaze:gazeMotion(),hotelGazeTime:gazeMotion()>0?Math.round(player.controller.eyes.time*1000)/1000:0 }));
       hooks.filter('multiplayer:receive-action', (a, raw) => ({ ...a, hotelHidden: raw.hotelHidden === true, hotelLight: raw.hotelLight === true, hotelHeld: ['F','P','L','K'].includes(raw.hotelHeld)?raw.hotelHeld:'', hotelLightDraw: Number.isFinite(raw.hotelLightDraw) ? THREE.MathUtils.clamp(raw.hotelLightDraw, 0, 1) : Number(raw.hotelLight === true), hotelBeam: raw.hotelBeam === true, hotelBeamYaw:Number.isFinite(raw.hotelBeamYaw)&&Math.abs(raw.hotelBeamYaw)<=Math.PI?raw.hotelBeamYaw:undefined, hotelBeamPitch: Number.isFinite(raw.hotelBeamPitch)?THREE.MathUtils.clamp(raw.hotelBeamPitch,-1.4,1.4):0, hotelBeamPower: Number.isFinite(raw.hotelBeamPower)?THREE.MathUtils.clamp(raw.hotelBeamPower,0,1):1, hotelFear: Number.isFinite(raw.hotelFear) ? THREE.MathUtils.clamp(raw.hotelFear, 0, 1) : 0, hotelGaze:Number.isFinite(raw.hotelGaze)?THREE.MathUtils.clamp(raw.hotelGaze,0,1):undefined,hotelGazeTime:Number.isFinite(raw.hotelGazeTime)&&raw.hotelGazeTime>=0&&raw.hotelGazeTime<=86400?raw.hotelGazeTime:undefined }));
 
-      hooks.filter('multiplayer:action',a=>{
+      hooks.filter('multiplayer:send-action',(a,raw)=>{
         if(a.id!=='hotel-reach')return a;
-        const motion=cleanReachMotion(player.emote.params);
+        const motion=cleanReachMotion(raw.params);
         return motion?{...a,hotelReach:motion}:a;
       });
       hooks.filter('multiplayer:receive-action',(a,raw)=>{

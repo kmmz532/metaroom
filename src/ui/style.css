@@ -250,6 +250,44 @@ body.monitor-open > .face-tracking-panel {
   width: min(640px, calc(100% - 32px));
   box-sizing: border-box;
 }
+/* お絵描き: 画面に収まる範囲で、キャンバスをできるだけ大きく表示する */
+.game-dialog:has(.paint-panel) {
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  box-sizing: border-box;
+}
+.paint-panel {
+  width: min(1200px, calc(100vw - 60px), calc((100dvh - 240px) * var(--paint-ratio, 2)));
+  min-width: min(300px, calc(100vw - 60px));
+}
+.paint-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.paint-toolbar > :is(button, select, input) {
+  min-height: 44px;
+  font-size: 16px;
+}
+.paint-toolbar > button {
+  padding-inline: 16px;
+}
+.paint-toolbar > input[type="color"] {
+  width: 64px;
+  height: 44px;
+}
+.paint-canvas {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  border: 1px solid #94a3b8;
+  touch-action: none;
+  cursor: crosshair;
+}
 .game-dialog-actions {
   display: flex;
   justify-content: flex-end;

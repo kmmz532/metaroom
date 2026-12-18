@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { encodePoints, decodePoints } from './codec.js';
+import { createPenModel, PEN_RADIUS, PEN_TIP } from './model.js';
+
+export { PEN_RADIUS };
 
 export default function spatialPen({ group, area, bounds, spawn = { x: bounds.minX + 2, z: bounds.minZ + 2 }, key = 'spatial-pen', initialColor = 0 }) {
   return {
@@ -64,7 +67,8 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
           rendered.set(index, { stroke, mesh });
         }
       }
-      const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 8), new THREE.MeshBasicMaterial({ color: colors[color] }));
+      const model = createPenModel(colors[color]);
+      const pen = model.group;
       group.add(pen);
       let equipped = false;
       let holdBlend = 0;
@@ -74,12 +78,29 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       const localAim = new THREE.Vector3();
       let aimReady = false;
       const handPosition = new THREE.Vector3();
-      const cursor = new THREE.Mesh(new THREE.SphereGeometry(.035, 12, 8), new THREE.MeshBasicMaterial({ color: colors[color], transparent: true, opacity: .8, depthWrite: false }));
+      const fingerPosition = new THREE.Vector3();
+      // The pen is pinched where the thumb meets the index finger. Avatars without finger bones hold it at the hand.
+      function pinchPoint(rig, height, out) {
+        let count = 0;
+        out.set(0, 0, 0);
+        for (const finger of ['thumb', 'index']) {
+          const last = (rig.rightFingers ?? []).filter(f => f.finger === finger).sort((a, b) => b.segment - a.segment)[0];
+          if (!last) continue;
+          out.add(last.bone.getWorldPosition(fingerPosition));
+          count++;
+        }
+        if (count) return out.divideScalar(count);
+        return rig.rightHand.getWorldPosition(out).addScaledVector(aim, height * .045);
+      }
+      const cursor = new THREE.Mesh(new THREE.SphereGeometry(.012, 12, 8), new THREE.MeshBasicMaterial({ color: colors[color], transparent: true, opacity: .8, depthWrite: false }));
       cursor.visible = false;
       group.add(cursor);
-      context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend), ...(equipped && aimReady ? { penTarget: grip.toArray() } : {}) }));
+      context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend), penGrip: Math.max(pose.penGrip ?? 0, holdBlend), ...(equipped && aimReady ? { penTarget: grip.toArray() } : {}) }));
       context.hooks.filter('multiplayer:action', action => ({ ...action, penHold: Math.max(action.penHold ?? 0, holdBlend) }));
-      context.hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, THREE.MathUtils.clamp(Number(action.penHold) || 0, 0, 1)) }));
+      context.hooks.filter('player:remote-pose-context', (pose, action) => {
+        const hold = THREE.MathUtils.clamp(Number(action.penHold) || 0, 0, 1);
+        return { ...pose, heldRight: Math.max(pose.heldRight ?? 0, hold), penGrip: Math.max(pose.penGrip ?? 0, hold) };
+      });
       context.hooks.filter('multiplayer:receive-action', (action, raw) => ({ ...action, penHold: Number.isFinite(raw.penHold) ? THREE.MathUtils.clamp(raw.penHold, 0, 1) : 0 }));
       let possessionClock = 0;
       const remotePosition = new THREE.Vector3();
@@ -97,7 +118,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
             hands.release(key);
             stop();
             remotePose = !!v;
-            if (v) { remotePosition.fromArray(v.pose); remoteRotation.fromArray(v.pose, 3).normalize(); pen.material.color.setHex(colors[v.color]); }
+            if (v) { remotePosition.fromArray(v.pose); remoteRotation.fromArray(v.pose, 3).normalize(); model.setColor(colors[v.color]); }
           }
         }
       });
@@ -339,15 +360,23 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         group.worldToLocal(localAim);
         group.worldToLocal(tip.copy(grip));
         localAim.sub(tip).normalize();
-        const hand = context.player.poseContext()?.rig?.rightHand;
-        if (hand?.isObject3D) { hand.getWorldPosition(handPosition); group.worldToLocal(tip.copy(handPosition)); }
+        // Writing grip: the tip points ahead and down, and the pen leans back over the hand towards the shoulder.
+        const yaw = actor.rotation.y;
+        localAim.multiplyScalar(.8);
+        localAim.y -= .5;
+        localAim.x += Math.cos(yaw) * .22;
+        localAim.z -= Math.sin(yaw) * .22;
+        localAim.normalize();
+        const rig = context.player.poseContext()?.rig;
+        if (rig?.rightHand?.isObject3D) group.worldToLocal(tip.copy(pinchPoint(rig, height, handPosition)));
         pen.quaternion.setFromUnitVectors(axis, localAim);
-        pen.position.copy(tip).addScaledVector(localAim, .055);
-        tip.copy(pen.position).addScaledVector(localAim, .12);
-        pen.material.color.setHex(eraseMode ? 0xaaaaaa : colors[color]);
+        pen.position.copy(tip);
+        tip.addScaledVector(localAim, PEN_TIP);
+        const ink = eraseMode ? 0xaaaaaa : colors[color];
+        model.setColor(ink);
         cursor.position.copy(tip);
-        cursor.material.color.copy(pen.material.color);
-        cursor.scale.setScalar(eraseMode ? 3 : 1);
+        cursor.material.color.setHex(ink);
+        cursor.scale.setScalar(eraseMode ? 8 : 1);
         cursor.visible = validPoint(tip.toArray());
         pen.visible = true;
         sendClock += dt;
@@ -374,7 +403,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         current = next;
         rebuild();
       });
-      context.onDispose(() => { hands.release(key); cursor.removeFromParent(); cursor.geometry.dispose(); cursor.material.dispose(); strokes = []; rebuild(); root.removeFromParent(); pen.removeFromParent(); pen.geometry.dispose(); pen.material.dispose(); if (owns) for (const chunkKey of lockedChunks.splice(0)) mp.locks.release(chunkKey); if (equipped && mp?.isConnected()) mp.locks.release(possessionKey); });
+      context.onDispose(() => { hands.release(key); cursor.removeFromParent(); cursor.geometry.dispose(); cursor.material.dispose(); strokes = []; rebuild(); root.removeFromParent(); model.dispose(); if (owns) for (const chunkKey of lockedChunks.splice(0)) mp.locks.release(chunkKey); if (equipped && mp?.isConnected()) mp.locks.release(possessionKey); });
       return { stop };
     }
   };

@@ -10,6 +10,8 @@ import { createGarden } from '../rooms/garden/index.js';
 import { GARDEN, GARDEN_BOUNDS, GARDEN_ENTRY, DESTINATIONS, unreachableDestinations } from '../rooms/garden/layout.js';
 import { createMovement } from '../../src/player/movement.js';
 
+const isPlanter = box => Math.abs(box.topY - 0.375) < 1e-9;
+
 function canvasStub(t) {
   const document = globalThis.document;
   const idle = globalThis.requestIdleCallback;
@@ -37,7 +39,7 @@ test('hotel and garden use the same planter and flowers, with local palettes and
   plaza(kit, materials);
   flowerGarden(kit, materials);
   group.updateMatrixWorld(true);
-  const planters = kit.colliders.filter(box => box.topY !== undefined);
+  const planters = kit.colliders.filter(isPlanter);
   assert.equal(planters.length, 8);
 
   for (const box of planters) {
@@ -61,14 +63,12 @@ test('hotel and garden use the same planter and flowers, with local palettes and
     assert.ok(soil);
     assert.equal(soil.material.color.getHex(), hotel ? 0x453b34 : 0x514333);
     assert.ok(Math.abs(new THREE.Box3().setFromObject(soil).max.y - box.topY) < 1e-6);
-    const flowers = group.children.filter(obj => obj.geometry.type === 'IcosahedronGeometry' &&
+    const flowers = group.children.filter(obj => obj.geometry.name === 'garden-flower-clump' &&
       obj.position.y > box.topY + 0.3 && obj.position.y < box.topY + 0.4 &&
       Math.abs(obj.position.x - x) < (box.maxX - box.minX) / 2 &&
       Math.abs(obj.position.z - z) < (box.maxZ - box.minZ) / 2);
     assert.equal(flowers.length, hotel ? 7 : Math.abs(z + 15.8) < 1e-7 ? 10 : 8);
     for (const flower of flowers) {
-      assert.equal(flower.geometry.parameters.radius, 0.11);
-      assert.equal(flower.geometry.parameters.detail, 0);
       assert.ok(materials.flowers.includes(flower.material));
     }
   }
@@ -89,10 +89,10 @@ test('garden planters block walking, allow jumping onto the soil, and preserve w
   canvasStub(t);
   const garden = createGarden(new THREE.Group(), { loadTextures: false });
   for (const _ of garden.build());
-  assert.equal(garden.supports.length, 8);
+  assert.equal(garden.supports.filter(isPlanter).length, 8);
   assert.ok(garden.supports.every(box => garden.colliders.includes(box)));
   assert.deepEqual(unreachableDestinations(garden.colliders, GARDEN_BOUNDS, GARDEN_ENTRY, DESTINATIONS), []);
-  const bed = garden.supports.find(b => Math.abs((b.minX + b.maxX) / 2 - 6.5) < 1e-7);
+  const bed = garden.supports.filter(isPlanter).find(b => Math.abs((b.minX + b.maxX) / 2 - 6.5) < 1e-7);
   const player = new THREE.Group();
   const movement = createMovement({
     player, radius: 0.25,

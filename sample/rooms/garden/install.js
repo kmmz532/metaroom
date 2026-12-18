@@ -5,7 +5,7 @@ import daylight from 'metaroom/plugins/daylight';
 import mirror from 'metaroom/plugins/mirror';
 import paint from 'metaroom/plugins/paint';
 import screen from 'metaroom/plugins/screen';
-import spatialPen from 'metaroom/plugins/spatial-pen';
+import spatialPen, { PEN_RADIUS } from 'metaroom/plugins/spatial-pen';
 import videoPlayer from 'metaroom/plugins/video-player';
 import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import monitor from 'metaroom/plugins/monitor';
@@ -13,7 +13,8 @@ import water from 'metaroom/plugins/water';
 import memberBoard from '../../plugins/member-board/index.js';
 import { createGarden } from './index.js';
 import { GARDEN, GARDEN_BOUNDS, PLACES } from './layout.js';
-import { PLAY, STAGE } from './features.js';
+import { FOUNTAIN, PEN_TRAY_Y, PLAY, STAGE, rackHeight } from './features.js';
+import { createFountainSound } from './fountain-sound.js';
 import { drawGardenMap } from './map.js';
 
 export const GARDEN_AREA = 'garden';
@@ -27,6 +28,13 @@ export function installGarden(app, group) {
   group.visible = false;
   const inGarden = () => group.visible;
   hooks.on('frame', garden.update);
+  hooks.on('frame', createFountainSound({
+    source: at(FOUNTAIN.x, FOUNTAIN.z),
+    url: new URL('./assets/fountain.mp3', import.meta.url).href,
+    audio: () => host.plugins.get('audio'),
+    camera: app.camera,
+    active: inGarden
+  }));
 
   host.registries.register('area', GARDEN_AREA, { group, build: garden.build, prepare: garden.prepare, bounds: GARDEN_BOUNDS, colliders: () => garden.colliders, supports: () => garden.supports });
 
@@ -137,15 +145,19 @@ export function installGarden(app, group) {
     group.add(reflector);
     const placed = { group, area: GARDEN_AREA, bounds: GARDEN_BOUNDS };
     const { penTable: pen, rack } = PLAY;
-    host.use(spatialPen({ ...placed, spawn: at(pen.x, pen.z, 0.87) }));
-    host.use(spatialPen({ ...placed, key: 'garden-pen-2', spawn: at(pen.x + 0.35, pen.z, 0.87), initialColor: 1 }));
-    host.use(spatialPen({ ...placed, key: 'garden-pen-3', spawn: at(pen.x - 0.35, pen.z, 0.87), initialColor: 2 }));
-    const colliders = () => garden.colliders;
-    // Balls rest on the ground in front of the open rack.
-    host.use(ball({ ...placed, colliders, spawn: at(-14.5, 8.5), storage: at(rack.x - 0.55, rack.z - 1.2, 0.22) }));
+    host.use(spatialPen({ ...placed, spawn: at(pen.x, pen.z, PEN_TRAY_Y + PEN_RADIUS) }));
+    host.use(spatialPen({ ...placed, key: 'garden-pen-2', spawn: at(pen.x + 0.35, pen.z, PEN_TRAY_Y + PEN_RADIUS), initialColor: 1 }));
+    host.use(spatialPen({ ...placed, key: 'garden-pen-3', spawn: at(pen.x - 0.35, pen.z, PEN_TRAY_Y + PEN_RADIUS), initialColor: 2 }));
+    const solids = [...garden.colliders];
+    const colliders = () => {
+      // The garden is built in steps, so its lists may still be growing.
+      if (solids.length !== garden.colliders.length + garden.details.length) solids.splice(0, Infinity, ...garden.colliders, ...garden.details);
+      return solids;
+    };
+    host.use(ball({ ...placed, colliders, storage: at(rack.x - 0.4, rack.z, rackHeight(0.23)) }));
     host.use(ball({
       ...placed, colliders, id: 'garden-ball-2', label: '小さいボール',
-      spawn: at(-12.8, 9.6), storage: at(rack.x + 0.55, rack.z - 1.2, 0.22),
+      storage: at(rack.x + 0.4, rack.z, rackHeight(0.16)),
       restitution: 0.8, friction: 1.4, color: '#72a9df', radius: 0.16
     }));
   }

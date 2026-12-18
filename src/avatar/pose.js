@@ -384,6 +384,8 @@ function applyTrackedHandPose(rig, dt, proneAmt, context) {
 }
 
 // 指の骨を曲げる。value は [付け根の曲げ, 先の曲げ, 開き]（度）、closed は value がないときの曲げ（度）
+// ペンを持つときの、関節ごとの指の曲げ（度）
+const PEN_FINGERS = { thumb: 28, index: 38, middle: 48 };
 function setFinger(entry, closed, value, weight) {
   const bend = value ? THREE.MathUtils.lerp(closed, value[entry.segment === 0 ? 0 : 1], weight) : closed;
   setJoint(entry, bend * DEG);
@@ -472,10 +474,12 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   const grip = Math.max(emoteGrip(emote), carryPose?.weight || 0, 0.85 * draw, context.debugGrip ? 1 : 0);
   const pointing = emote?.def?.hand === 'point';
   const fingers = emote?.def?.fingers?.(emote.t);
+  // ペンは、親指・人差し指・中指でつまみ、残りの指を軽く握る
+  const pinch = hold * THREE.MathUtils.clamp(Number(context.penGrip) || 0, 0, 1);
   for (const side of HAND_SIDES)
     for (const f of rig[`${side}Fingers`] ?? []) {
-      const closed =
-        side === 'left' || (pointing && f.finger === 'index') ? 0 : grip * (f.finger === 'thumb' ? 35 : 75);
+      const fist = side === 'left' || (pointing && f.finger === 'index') ? 0 : grip * (f.finger === 'thumb' ? 35 : 75);
+      const closed = side === 'left' ? fist : THREE.MathUtils.lerp(fist, PEN_FINGERS[f.finger] ?? 60, pinch);
       setFinger(f, closed, fingers?.[`${side}${f.finger[0].toUpperCase()}${f.finger.slice(1)}`], emote?.blend ?? 0);
     }
 

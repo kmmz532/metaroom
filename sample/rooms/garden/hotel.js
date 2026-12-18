@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { HOTEL_SITE } from './hotel-site.js';
 
-import { flowerBed, tileBoxUV } from './kit.js';
+import { bench, flowerBed, lamp, shrub, tileBoxUV } from './kit.js';
 import { masonryMaterial, material } from './materials.js';
 
 export function createHotelExterior(kit, m) {
-  const { box, mesh, ground, solid, group, seat: addSeat } = kit;
-  const { stone, grass, leaves, glow, flowers } = m;
+  const { box, mesh, solid, group } = kit;
+  const { glow } = m;
   const { x, z } = HOTEL_SITE;
   const brick = masonryMaterial('brick',0x96634f);
   const trim = masonryMaterial('stone',0xd5c3a6);
@@ -100,16 +100,12 @@ export function createHotelExterior(kit, m) {
   ctx.fillText('NIGHT HOTEL',512,98);
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
   mesh(new THREE.PlaneGeometry(4.6,.86),new THREE.MeshBasicMaterial({map}),x,3.9,z+1.51);
-  ground(x,z+5,19,8,stone,.015);
+  // The forecourt is paved with the paths (layout.js).
   for(const side of [-1,1]){
-    flowerBed(kit, { planterEdge: trim, soil: dark, leaves, flowers }, x + side * 5.4, z + 3.5, {
+    flowerBed(kit, { ...m, planterEdge: trim, soil: dark }, x + side * 5.4, z + 3.5, {
       width: 3.4, depth: 1.25, columns: 7, rows: 1
     });
-    b(side*4.5,.48,7.5,2,.12,.65,dark);
-    b(side*4.5,.83,7.78,2,.48,.09,dark);
-    for(const offset of [-.75,.75]) b(side*4.5+offset,.23,7.5,.1,.46,.55,trim);
-    solid(x+side*4.5,z+7.5,2,.65);
-    for(const offset of [-.48,.48]) addSeat?.(x+side*4.5+offset,z+7.38,.54,Math.PI);
+    bench(kit, { wood: dark, metal: trim }, x + side * 4.5, z + 7.5, { length: 2, faceYaw: Math.PI, spacing: 0.96 });
   }
   // The garden layout connects the forecourt to the promenade.
   for(const side of [-1,1]) {
@@ -117,15 +113,12 @@ export function createHotelExterior(kit, m) {
       const px=x+side*(5+i*1.3),pz=z+6.3+Math.sin(i*.7)*1.5;
       // Keep the clubroom gate and its approach free of landscaping.
       if (px > -2.825 && pz > -26 && pz < -19) continue;
-      ground(px,pz,1.15,1.15,grass,.018);
-      mesh(new THREE.IcosahedronGeometry(.55,1),leaves[i%3],px,.48,pz);
-      solid(px,pz,1.05,1.05);
+      // Shrubs on the paving grow out of a round bed.
+      mesh(kit.cylinder(0.62, 0.66, 0.1, 24), m.edge, px, 0.05, pz);
+      mesh(kit.cylinder(0.56, 0.56, 0.02, 24), m.soil, px, 0.1, pz);
+      shrub(kit, m, px, pz, i);
     }
-    for(const dz of [4,8]){
-      b(side*3.3,1.2,dz,.13,2.4,.13,dark);
-      b(side*3.3,2.5,dz,.32,.38,.32,glow);
-      solid(x+side*3.3,z+dz,.25,.25);
-    }
+    for (const dz of [4, 8]) lamp(kit, { metal: dark, glow }, x + side * 3.3, z + dz);
   }
   // Dynamic elements are installed after static batching by the caller.
   // The returned function adds the porch lights and returns their night update.

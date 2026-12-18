@@ -300,13 +300,13 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     show(dt, speed, intent, focus && Number.isFinite(focus.y) ? new THREE.Vector3(focus.x, focus.y, focus.z) : near ? look : null);
   }
 
-  // ほかの参加者の画面で、ホストから届いた状態を追う。net は readState の値、action はフックで検査した net.action
-  let lastNet = null;
-  function follow(dt, net, action, shown) {
+  // ほかの参加者の画面で、ホストから届いた状態を追う。state は multiplayer の hostCharacter の received() の値
+  let lastState = null;
+  function follow(dt, state, shown) {
     visible = shown;
-    if (net !== lastNet) {
-      lastNet = net;
-      character.receive({ p: net.p, pose: net.pose, action, time: net.time });
+    if (state !== lastState) {
+      lastState = state;
+      character.receive(state);
     }
     character.follow(dt);
     placed = true;

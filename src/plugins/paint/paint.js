@@ -63,30 +63,14 @@ export function createPaint({
     }
   }
   function open() {
-    const panel = createElement('div', '');
-    const toolbar = createElement('div', '');
-    Object.assign(toolbar.style, {
-      display: 'flex',
-      flexWrap: 'wrap',
-      gap: '8px',
-      alignItems: 'center',
-      marginBottom: '8px'
-    });
+    const panel = createElement('div', 'paint-panel');
+    const toolbar = createElement('div', 'paint-toolbar');
     const canvas = document.createElement('canvas');
     canvas.width = board.width;
     canvas.height = board.height;
-    Object.assign(canvas.style, {
-      display: 'block',
-      width: 'auto',
-      height: 'auto',
-      maxWidth: '100%',
-      maxHeight: '48dvh',
-      margin: 'auto',
-      background,
-      touchAction: 'none',
-      cursor: 'crosshair',
-      border: '1px solid #94a3b8'
-    });
+    canvas.className = 'paint-canvas';
+    canvas.style.background = background;
+    panel.style.setProperty('--paint-ratio', String(board.width / board.height));
     canvas.setAttribute('aria-label', tr('paint.canvas'));
     const ctx = canvas.getContext('2d');
     ctx.drawImage(board, 0, 0);

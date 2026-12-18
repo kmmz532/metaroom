@@ -83,5 +83,5 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
     prepare();
     updateFountain?.(dt);
   }
-  return { group, build, prepare, mapBoard: () => group.getObjectByName('garden-map'), colliders: kit.colliders, supports, seats: kit.seats, update, applyDaylight, boardTexture, screen, updateMembers: rows => drawMembers?.(rows) };
+  return { group, build, prepare, mapBoard: () => group.getObjectByName('garden-map'), colliders: kit.colliders, details: kit.details, supports, seats: kit.seats, update, applyDaylight, boardTexture, screen, updateMembers: rows => drawMembers?.(rows) };
 }

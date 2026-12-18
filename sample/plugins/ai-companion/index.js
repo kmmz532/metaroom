@@ -15,7 +15,7 @@ import { loadPref, savePref } from 'metaroom/prefs.js';
 import { createBody } from './body.js';
 import { createBrain } from './brain.js';
 import { deleteModel, DEFAULT_MODEL, MODEL_PROFILES } from './model.js';
-import { addressed, cleanCompanionName, packState, readState, SEND_SECONDS, STALE_SECONDS } from './net.js';
+import { addressed, cleanCompanionName } from './net.js';
 import { cleanReply, readOrder } from './orders.js';
 import { availableTools, parseAgentOutput } from './agent-tools.js';
 import { createTricks, EMOTES, readTrick } from './tricks.js';
@@ -118,9 +118,6 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       // 仲間を動かすのは、1人のときは自分、ルームではホスト。ほかの参加者は、届いた姿（guest）を表示する
       const leads = () => !mp.isConnected() || mp.isHost();
       const crowded = () => mp.isConnected() && mp.members().some((id) => id !== mp.selfId());
-      const send = (kind, data) => {
-        if (crowded()) hooks.emit('multiplayer:send', `${ID}:${kind}`, data);
-      };
       const show = (text, shown) => {
         chat.overlay.show({ name: shown===guest?.body?(guest.name||t('aiCompanion.name')):displayName(), text, kind: 'chat' });
         if (shown?.isVisible()) chat.bubbles.show(ID, text, shown.overhead);
@@ -130,7 +127,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         mood = nextMood;
         moodTime = MOOD_SECONDS;
         show(text, body);
-        send('say', { text });
+        if (crowded()) hooks.emit('multiplayer:send', `${ID}:say`, { text });
       };
 
       // ---- アバター ----
@@ -260,7 +257,6 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       function stop() {
         cancelAgent();
         if (!body) return;
-        if (body.isVisible()) send('state', null);
         game?.leave(ID);
         game = null;
         chat.bubbles.remove(ID);
@@ -939,18 +935,12 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           : head.set(watched.position.x, (watched.position.y ?? 0) + (watched.height ?? 1.6) * 0.9, watched.position.z);
         body.update(dt, intent, world, look);
         for (const key of intent.say ?? []) say(t(`aiCompanion.say.${key}`), moodOf(key));
-        sendClock += dt;
-        if (sendClock >= SEND_SECONDS) {
-          sendClock %= SEND_SECONDS;
-          // 読み込んだアバターはほかの参加者が持っていないため、標準のアバターで表示してもらう
-          if (body.isVisible()) send('state', packState(body.record, { avatar: choice === CUSTOM ? '' : choice, name:companionName, pose:body.pose() }));
-          else if (sentVisible) send('state', null);
-          sentVisible = body.isVisible();
-        }
       }
 
       // ---- ホストの仲間の表示 ----
-      let guest = null; // { body, net, action, age, avatar }
+      // 位置・姿勢・動作は参加者と同じ経路で届く。名前とアバターは共有状態で届く
+      const character = mp.hostCharacter(ID, () => (body?.isVisible() ? { position: body.record.position, heading: body.record.heading, pose: body.pose(), action: body.record.action } : null));
+      let guest = null; // { body, name, avatar }
       function dropGuest() {
         if (!guest) return;
         guest.body.dispose();
@@ -959,53 +949,54 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         if (body) chat.bubbles.setName(ID, displayName(), body.overhead);
       }
       hooks.on('multiplayer:event', (name, data, { id }) => {
-        if (leads() || id !== mp.hostId() || !name.startsWith(`${ID}:`)) return;
-        const kind = name.slice(ID.length + 1);
-        if (kind === 'say') {
-          if (guest && typeof data?.text === 'string') show(cleanReply(data.text, 120), guest.body);
-          return;
-        }
-        if (kind !== 'state') return;
-        const net = readState(data);
-        if (!net) return dropGuest();
-        if (!guest) {
-          guest = { body: makeBody() };
-          chat.bubbles.setName(ID, net.name||t('aiCompanion.name'), guest.body.overhead);
-        }
-        if(guest.name!==net.name){guest.name=net.name;chat.bubbles.setName(ID,net.name||t('aiCompanion.name'),guest.body.overhead);}
-        Object.assign(guest, { net, age: 0, action: hooks.applyFilters('multiplayer:receive-action', net.action, net.raw, id) });
-        const model = net.avatar === BOX ? null : (avatars.find((a) => a.id === net.avatar) ?? avatars[0])?.id ?? null;
-        if (guest.avatar !== model) {
-          guest.avatar = model;
-          const { body: target } = guest;
-          target.setAvatar(model,receivedProfile&&receivedProfile.avatar===model?receivedProfile.value:null).then(()=>{if(receivedProfile&&guest?.body===target&&guest.avatar===model&&receivedProfile.avatar===model)target.customization?.set(receivedProfile.value);}).catch((error) => {
-            console.error('AI companion avatar failed', error);
-            return target.setAvatar(null);
-          });
-        }
+        if (leads() || id !== mp.hostId() || name !== `${ID}:say`) return;
+        if (guest && typeof data?.text === 'string') show(cleanReply(data.text, 120), guest.body);
       });
+      function dressGuest() {
+        if (!guest || !receivedProfile) return;
+        const { body: target } = guest;
+        const { avatar, value, name } = receivedProfile;
+        if (guest.name !== name) {
+          guest.name = name;
+          chat.bubbles.setName(ID, name || t('aiCompanion.name'), target.overhead);
+        }
+        if (guest.avatar === avatar) return void target.customization?.set(value);
+        guest.avatar = avatar;
+        target.setAvatar(avatar === BOX ? null : avatar, value).then(() => {
+          // 読み込んでいる間に届いた調整を反映する
+          if (guest?.body === target && guest.avatar === avatar && receivedProfile?.avatar === avatar) target.customization?.set(receivedProfile.value);
+        }).catch((error) => {
+          console.error('AI companion avatar failed', error);
+          return target.setAvatar(null);
+        });
+      }
+      // 読み込んだアバターはほかの参加者が持っていないため、標準のアバターで表示してもらう
+      const sharedAvatar = () => (choice === CUSTOM ? avatars[0]?.id ?? BOX : choice);
       context.shared.define('ai-companion:appearance',{
-        read:()=>leads()?{avatar:choice===CUSTOM||choice===BOX?null:choice,value:choice===CUSTOM?null:readCustomValue(customValues[choice])}:receivedProfile,
+        read:()=>leads()?{name:companionName,avatar:sharedAvatar(),value:choice===CUSTOM?null:readCustomValue(customValues[choice])}:receivedProfile,
         validate:()=>false,
-        accept:v=>v===null||Boolean(v&&typeof v==='object'&&(v.avatar===null||avatars.some(a=>a.id===v.avatar))&&(v.value===null||readCustomValue(v.value))),
+        accept:v=>v===null||Boolean(v&&typeof v==='object'&&typeof v.name==='string'&&cleanCompanionName(v.name)===v.name&&(v.avatar===BOX||avatars.some(a=>a.id===v.avatar))&&(v.value===null||readCustomValue(v.value))),
         equal:(a,b)=>JSON.stringify(a)===JSON.stringify(b),
-        apply:v=>{receivedProfile=v;if(v&&guest&&guest.avatar===v.avatar)guest.body.customization?.set(v.value);}
+        apply:v=>{receivedProfile=v;dressGuest();}
       });
       hooks.on('multiplayer:leave',()=>{dropGuest();receivedProfile=null;});
       function updateGuest(dt) {
-        if (!guest) return;
-        guest.age += dt;
-        if (leads() || guest.age > STALE_SECONDS) return dropGuest();
-        guest.body.follow(dt, guest.net, guest.action, (guest.net.action.area ?? null) === (player.areas.currentId() ?? null));
+        const state = leads() ? null : character.received();
+        if (!state) return dropGuest();
+        if (!guest) {
+          guest = { body: makeBody() };
+          chat.bubbles.setName(ID, t('aiCompanion.name'), guest.body.overhead);
+          dressGuest();
+        }
+        guest.body.follow(dt, state, (state.action?.area ?? null) === (player.areas.currentId() ?? null));
       }
       const head = player.group.position.clone();
       const seenEmotes = new Map();
-      let sendClock = 0;
-      let sentVisible = false;
 
       context.onDispose(() => {
         if(editingAvatar)context.dialog.closeDialog();
         dropGuest();
+        character.dispose();
         stop();
       });
       if (enabled) start();

@@ -21,6 +21,7 @@
 //
 // フック
 //   multiplayer:action（書き換え）: 送る自分の動作。プラグインが項目を足す（持ち運んでいる物など）
+//   multiplayer:send-action（書き換え）: 自分と、ホストが動かす人物の、送る直前の動作（clean, raw, id）。検証で落ちる値を項目として足す
 //   multiplayer:receive-action（書き換え）: 届いた動作の検証済みの値（clean, raw, id）。足した項目を検証して加える
 //   multiplayer:remotes（通知）: 毎フレーム、参加者の一覧（[{ id, position, heading, action, actionAt, overrides }]）と dt。
 //                              overrides に入れた項目は、アバターの姿勢を付けるときの動作に重ねる
@@ -53,6 +54,7 @@ import {
   DEFAULT_BOUNDS,
   isValidPosition
 } from '../../multiplayer/remote-action.js';
+import { createHostedCharacters } from '../../multiplayer/hosted-characters.js';
 import { spatialFootstep } from '../../multiplayer/remote-footsteps.js';
 import { decodeState, encodeState, PROTOCOL_VERSION } from '../../multiplayer/state-codec.js';
 import { compactAction, createStateGate } from '../../multiplayer/state-gate.js';
@@ -95,6 +97,7 @@ export function createMultiplayer({
   let elapsed = 0,
     offerElapsed = 0;
   const stateGate = createStateGate();
+  const characters = createHostedCharacters();
   const lod = createAvatarLod(camera);
   // 接続の開始・切断・再接続とホストの中継は @metaroom/p2p の createStarSession が扱う。
   // 位置などの状態は混雑した接続へは送らない
@@ -466,6 +469,7 @@ export function createMultiplayer({
     mutedMembers.clear();
     renderMembers();
     for (const id of remotes.keys()) remove(id);
+    characters.drop();
     panel.querySelector('[data-count]').textContent = t('multiplayer.count', { count: 0 });
   }
   function send(c, msg) {
@@ -496,8 +500,21 @@ export function createMultiplayer({
   }
   const positionLimit=Math.max(bounds.x,bounds.z,Math.abs(bounds.yMin),Math.abs(bounds.yMax));
   const valid = (p) => isValidPosition(p, bounds);
-  function receive(id, { p, pose, action, time }) {
-    if (!valid(p) || id === session.selfId) return;
+  // 届いた状態を検査する。参加者と、ホストが動かす人物に共通。受け付けられなければ null
+  function cleanState(id, { p, pose, action, time }) {
+    if (!valid(p)) return null;
+    let clean = cleanAction(action, { isSharedEmote,positionLimit });
+    if (clean) {
+      clean = hooks.applyFilters('multiplayer:receive-action', clean, action, id);
+      if (Number.isInteger(action.steps) && action.steps >= 0 && action.steps <= 0xffffffff) clean.steps = action.steps;
+    }
+    return { p, pose: cleanPose(pose), action: clean, time };
+  }
+  function receive(id, message) {
+    if (id === session.selfId) return;
+    const state = cleanState(id, message);
+    if (!state) return;
+    const { p } = state;
     let r = remotes.get(id);
     if (!r) {
       if (remotes.size >= maxRemotes) return;
@@ -527,12 +544,7 @@ export function createMultiplayer({
       remotes.set(id, r);
       setRemoteName(id, relay.nameOf(id));
     }
-    let clean = cleanAction(action, { isSharedEmote,positionLimit });
-    if (clean) {
-      clean = hooks.applyFilters('multiplayer:receive-action', clean, action, id);
-      if (Number.isInteger(action.steps) && action.steps >= 0 && action.steps <= 0xffffffff) clean.steps = action.steps;
-    }
-    r.character.receive({ p, pose: cleanPose(pose), action: clean, time });
+    r.character.receive(state);
     avatars.requestMissing(id);
   }
   let stateSequence = 0;
@@ -541,6 +553,7 @@ export function createMultiplayer({
   function onLinkOpen(c) {
     registerSharedStates();
     stateGate.reset();
+    characters.resend();
     linkState.set(c, { last: 0, sequences: createSequenceFilter() });
     if (session.isHost) {
       avatars.introduce(c);
@@ -626,7 +639,8 @@ export function createMultiplayer({
       const sender = session.isHost ? c.peer : m.id;
       if (
         typeof sender !== 'string' ||
-        (!session.isHost && !members.has(sender)) ||
+        // ホストが動かす人物の状態は、ホストからだけ受け付ける
+        (session.isHost ? characters.has(sender) : !members.has(sender) && !characters.has(sender)) ||
         !link.sequences.accept(sender, m.seq)
       )
         return;
@@ -648,8 +662,13 @@ export function createMultiplayer({
           },
           c.peer
         );
-      } else if (typeof m.id === 'string' && members.has(m.id)) receive(m.id, m);
+      } else if (characters.has(sender)) {
+        const state = cleanState(sender, m);
+        if (state) characters.receive(sender, state);
+      } else receive(sender, m);
     } else if (!session.isHost && m.type === 'leave' && typeof m.id === 'string') {
+      // 通し番号は残し、遅れて届いた前の状態で再び現れないようにする
+      if (characters.has(m.id)) return characters.drop(m.id);
       link.sequences.forget(m.id);
       remove(m.id);
     }
@@ -803,38 +822,64 @@ export function createMultiplayer({
     if (elapsed < 0.066&&!force) return;
     elapsed %= 0.066;
     if (!session.selfId) return;
-    if(force)stateGate.reset();
+    if(force){stateGate.reset();characters.resend();}
+    if (session.isHost)
+      characters.send({
+        prepare: (id, { position, heading, pose, action }) => ({
+          p: [position.x, position.y, position.z, heading],
+          pose: sentPose(pose),
+          action: sentAction(id, action)
+        }),
+        state: (id, state) => broadcastState(id, state),
+        leave: (id) => broadcast({ type: 'leave', id })
+      });
     const { x, y, z } = playerGroup.position;
     const local = localState();
-    const pose = (local.pose ?? []).slice(0, 7).map((v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0));
-    while (pose.length < 7) pose.push(0);
+    const pose = sentPose(local.pose);
     // The physical avatar stops moving while rendering is suspended. Do not
     // advertise frozen walking/running blends as ongoing locomotion.
     if(document.hidden)pose.fill(0,4,7);
-    pose.push(Number.isFinite(local.pose?.[7]) ? local.pose[7] % (2 * Math.PI) : 0);
     const action = local.action ?? {};
     const state = {
-      type: 'state',
-      seq: (stateSequence = (stateSequence + 1) >>> 0),
-      time: performance.now(),
-      id: session.selfId,
       p: [x, y, z, playerGroup.rotation.y],
       pose,
-      action: hooks.applyFilters('multiplayer:action', {
+      action: sentAction(
+        session.selfId,
+        hooks.applyFilters('multiplayer:action', {
+          ...action,
+          blinkClock: action.blinkClock ?? getLocalBlinkClock(),
+          hidden: avatar.hiddenParts().slice(0, 64),
+          cloth: avatar.clothVariantIndices().slice(0, 32)
+        })
+      )
+    };
+    if (stateGate.shouldSend(state, performance.now() / 1000)) broadcastState(session.selfId, state);
+  }
+  // 送る状態の形。自分と、ホストが動かす人物に共通
+  function sentPose(source) {
+    const pose = Array.from({ length: 7 }, (_, i) => (Number.isFinite(source?.[i]) ? Math.max(0, Math.min(1, source[i])) : 0));
+    pose.push(Number.isFinite(source?.[7]) ? source[7] % (2 * Math.PI) : 0);
+    return pose;
+  }
+  function sentAction(id, action) {
+    return hooks.applyFilters(
+      'multiplayer:send-action',
+      {
         ...action,
-        params: cleanEmoteParams(action.params,positionLimit),
-        blinkClock: action.blinkClock ?? getLocalBlinkClock(),
-        hidden: avatar.hiddenParts().slice(0, 64),
-        cloth: avatar.clothVariantIndices().slice(0, 32),
+        params: cleanEmoteParams(action.params, positionLimit),
         look: (action.look ?? []).map((v) => Math.round(v * 1000) / 1000),
         face: Object.fromEntries(
           Object.entries(action.face ?? {})
             .slice(0, 32)
             .map(([k, v]) => [k, Math.round(v * 100) / 100])
         )
-      })
-    };
-    if (stateGate.shouldSend(state, performance.now() / 1000)) broadcast(state);
+      },
+      action,
+      id
+    );
+  }
+  function broadcastState(id, state) {
+    broadcast({ type: 'state', seq: (stateSequence = (stateSequence + 1) >>> 0), time: performance.now(), id, ...state });
   }
 
   // 共有状態を今すぐ送り、key の変更がホストに受け付けられるまで待つ
@@ -887,6 +932,8 @@ export function createMultiplayer({
     selfId: () => session.selfId,
     hostId: () => session.isHost ? session.selfId : session.openIds()[0] ?? null,
     isSeatOccupied,
+    // ホストが動かす、参加者ではない人物を登録する（src/multiplayer/hosted-characters.js）
+    hostCharacter: characters.register,
     memberLabel,
     members: () => [...members],
     shareScreen,

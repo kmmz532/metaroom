@@ -48,6 +48,7 @@ export const GARDEN_PATHS = [
   { id: 'pavilion-court', kind: 'disc', x: 15, z: -15, radius: 4 },
   { id: 'stage-court', kind: 'disc', x: 15.5, z: 13, radius: 4.6 },
   { id: 'mirror-lounge', kind: 'rect', x: 16, z: 0, width: 5, depth: 10 },
+  { id: 'hotel-forecourt', kind: 'rect', x: HOTEL_SITE.x, z: HOTEL_SITE.z + 5, width: 19, depth: 8 },
   { id: 'play-court', kind: 'disc', x: -14.5, z: 8.5, radius: 4 },
   { id: 'photo-court', kind: 'disc', x: -14.5, z: -8.5, radius: 3.4 }
 ];
