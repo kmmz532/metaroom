@@ -204,7 +204,14 @@ export default function videoPlayer() {
         return true;
       }
 
-      function open(id, { title } = {}) {
+      function open(id, { title, settings = false } = {}) {
+        const screen = screens.get(id);
+        if (!settings && screen && !screen.video) {
+          if (screen.element || browse(id, '')) {
+            void operate(id);
+            return;
+          }
+        }
         const panel = document.createElement('form');
         panel.className = 'video-player-form display-panel';
         const preview = document.createElement('p');
@@ -267,7 +274,7 @@ export default function videoPlayer() {
         browser.type = 'button';
         browser.className = 'btn';
         browser.textContent = t('video-player.browser');
-        browser.onclick = () => { if (browse(id, url.value || 'https://example.com')) dialog.closeDialog(); else status.textContent = t('video-player.failed'); };
+        browser.onclick = () => { if (browse(id, url.value)) dialog.closeDialog(); else status.textContent = t('video-player.failed'); };
         const share = document.createElement('button');
         share.type = 'button';
         share.className = 'btn';
