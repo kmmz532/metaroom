@@ -109,7 +109,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     };
   }
   // 読み込めたときだけ差し替える。model が null なら箱型のアバターにする
-  async function setAvatar(model,custom=null) {
+  async function setAvatar(model,custom=null, beforeCommit = null) {
     const ticket = ++request;
     let next;
     if (model) {
@@ -117,13 +117,16 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       try {
         await next.customize(custom);
         prepareRemoteAvatar(next, { createController });
+        next.overhead = createOverheadAnchor(next.root, next.rig, next.height);
       } catch (error) {
         next.release();
         throw error;
       }
-      next.overhead = createOverheadAnchor(next.root, next.rig, next.height);
     } else next = createBox();
-    if (ticket !== request) return next.release();
+    try {
+      if (ticket !== request || (beforeCommit && !(await beforeCommit()))) { next.release(); return false; }
+      if (ticket !== request) { next.release(); return false; }
+    } catch (error) { next.release(); throw error; }
     ref?.release();
     ref = next;
     const actor = ref.actor || ref.root;
@@ -131,6 +134,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     scene.add(actor);
     record.avatarHeight = ref.height;
     record.rightHand = ref.controller?.rig?.rightHand ?? null;
+    return true;
   }
 
   function place(at, yaw) {
