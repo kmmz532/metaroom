@@ -1,9 +1,11 @@
 // The model lives in a Worker so that inference cannot block rendering.
+import { DEFAULT_MODEL, MODEL_PROFILES } from './model.js';
 const STALLED_MS = 90000;
 const GPU_ERROR = /device.{0,12}lost|gpu.{0,24}(?:lost|crash|error|memory)|GPUDevice|GPUBuffer|GPUQueue|out of memory|DXGI_ERROR/i;
 const createWorker = () => new Worker(new URL('./brain-worker.js', import.meta.url), { type: 'module' });
 
-export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = () => navigator.gpu, stalledMs = STALLED_MS, replyMs = STALLED_MS } = {}) {
+export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = () => navigator.gpu, stalledMs = STALLED_MS, replyMs = STALLED_MS, modelId = DEFAULT_MODEL.id } = {}) {
+  let selected = MODEL_PROFILES[modelId]??DEFAULT_MODEL;
   let worker = null;
   let watch = 0;
   let retries = 0;
@@ -86,6 +88,7 @@ export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = (
         finish(data.id, data.text);
       }
     };
+    current.postMessage({type:'initialize',modelId:selected.id});
     current.onerror = (event) => {
       if (worker !== current) return;
       if (status === 'ready') recover(event.message || 'Inference worker failed');
@@ -98,6 +101,15 @@ export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = (
   }
   return {
     status: () => status,
+    model: () => selected,
+    selectModel(id) {
+      const next=MODEL_PROFILES[id];
+      if(!next||next===selected)return false;
+      const running=Boolean(worker);
+      shutdown();selected=next;
+      if(running){retries=recoveries=0;lastError=null;setStatus('loading');launch();}
+      return true;
+    },
     lastError: () => lastError,
     start() {
       if (worker) return;
