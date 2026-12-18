@@ -114,3 +114,30 @@ test('plugin pose fields reach others through the remote pose context', () => {
   idle.actor.updateMatrixWorld(true);
   assert.notDeepEqual(idle.rig.rightUpperArm.bone.matrixWorld.elements, a);
 });
+
+test('spring synchronization detects translation, rotation and model changes', () => {
+  const f = figure();
+  const controller = new AvatarController(f);
+  const model = {};
+  assert.equal(controller.prepareSpringFrame(f.actor, model), true);
+  f.actor.position.x = 0.02;
+  f.actor.rotation.y = 0.1;
+  assert.equal(controller.prepareSpringFrame(f.actor, model), false);
+  f.actor.rotation.y += Math.PI;
+  assert.equal(controller.prepareSpringFrame(f.actor, model), true);
+  f.actor.position.x += 2;
+  assert.equal(controller.prepareSpringFrame(f.actor, model), true);
+  assert.equal(controller.prepareSpringFrame(f.actor, {}), true);
+});
+
+test('native VRM update limits long frame steps and resets only on discontinuity', () => {
+  const f = figure();
+  const controller = new AvatarController(f);
+  let resets = 0;
+  const steps = [];
+  const vrm = { springBoneManager: { reset: () => resets++ }, update: dt => steps.push(dt) };
+  controller.updateNativeVrm(1, f.actor, vrm);
+  controller.updateNativeVrm(1 / 60, f.actor, vrm);
+  assert.equal(resets, 1);
+  assert.deepEqual(steps, [0.05, 1 / 60]);
+});
