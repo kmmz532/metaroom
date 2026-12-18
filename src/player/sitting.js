@@ -107,10 +107,10 @@ export function createSitting({
     // 机の下に入り込まないよう、振り向く位置は当たり判定の外に置く
     movement.resolveCollisions(sitState.front);
     // 股関節を座面中心より少し背もたれ寄りに置き、太ももの厚み分だけ浮かせる
-    const back = 0.05;
+    const back = seat.frontEdgeDistance === undefined ? 0.05 : -Math.max(0, seat.frontEdgeDistance - Math.max(0.04, hipY() * 0.28));
     sitState.seatPos.set(
       seat.x - Math.sin(seat.faceYaw) * back,
-      seat.seatY + 0.07 - hipY(),
+      seat.seatY + Math.max(0.035, hipY() * 0.09) - hipY(),
       seat.wz - Math.cos(seat.faceYaw) * back
     );
   }
