@@ -25,6 +25,7 @@ import avatars from 'virtual:metaroom-avatars';
 import audio from 'metaroom/plugins/audio';
 import screen from 'metaroom/plugins/screen';
 import paint, { lang as paintLang } from 'metaroom/plugins/paint';
+import ball from 'metaroom/plugins/ball';
 import mirror from 'metaroom/plugins/mirror';
 import portal from 'metaroom/plugins/portal';
 import portalGate from './plugins/portal-gate/index.js';
@@ -336,6 +337,13 @@ hooks.on('frame', () => {
     garden.updateMembers(rows);
   }
 });
+host.use(ball({
+  group: gardenGroup,
+  area: 'garden',
+  spawn: { x: GARDEN.x - 16, z: GARDEN.z + 12 },
+  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half },
+  colliders: () => garden.colliders
+}));
 host.use(nightHotel({
   roomGroup,
   extraEntrances: [{
