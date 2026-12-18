@@ -68,9 +68,9 @@ export function installGarden(app, group) {
         // Anywhere on the stage court in front of the screen.
         target: screenTarget,
         name: 'ステージスクリーン',
-        verb: '動画再生',
+        verb: 'ディスプレイを開く',
         reach: 7,
-        label: 'Garden: Video',
+        label: 'Garden: Display',
         dialog: true,
         run: () => host.plugins.get('video-player').open('garden-stage')
       }
