@@ -67,6 +67,7 @@ test('a ball waits in its storage place and goes back there', async t => {
 test('touching the room looks around with the ball in hand; a mouse press or the action throws it', async t => {
   const b = setup(t);
   await b.act().run();
+  b.actor.position.z = -1;
   const press = b.filters['input:primary-start'];
   assert.equal(press(false, { pointerType: 'touch' }), false);
   b.run(1);
@@ -79,6 +80,7 @@ test('touching the room looks around with the ball in hand; a mouse press or the
 test('a thrown ball bounces off a wall, stays in bounds and comes to rest on the ground', async t => {
   const b = setup(t, [{ minX: -1, maxX: 1, minZ: 2, maxZ: 2.2 }]);
   await b.act().run();
+  b.actor.position.z = -1;
   await b.act().run();
   for (let i = 0; i < 600; i++) {
     b.run(1 / 60);

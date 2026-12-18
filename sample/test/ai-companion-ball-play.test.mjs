@@ -18,6 +18,7 @@ function setup() {
   body.update(0, { place: true }, world);
   const play = createBallPlay();
   const kicks = [];
+  let nearest = Infinity;
   const run = (seconds, enabled = true) => {
     for (let i = 0; i < seconds * 60; i++) {
       const dt = 1 / 60;
@@ -25,19 +26,20 @@ function setup() {
       const { ballKick = 0, ...motion } = patch ?? {};
       if (ballKick) kicks.push(ballKick);
       body.update(dt, { goal: null, ...motion, action: { ballKick } }, world);
+      nearest = Math.min(nearest, Math.hypot(ball.position.x - body.record.position.x, ball.position.z - body.record.position.z));
       ball.position.addScaledVector(ball.velocity, dt);
       ball.velocity.multiplyScalar(Math.exp(-2 * dt));
     }
   };
-  return { ball, play, body, friend, strikes, kicks, run };
+  return { ball, play, body, friend, strikes, kicks, run, nearest: () => nearest };
 }
 
 test('a ball the player kicks is chased and kicked back toward them, again and again', () => {
   const s = setup();
   s.run(1);
   assert.equal(s.play.active(), false);
-  for (let round = 1; round <= 2; round++) {
-    s.ball.velocity.set(4, 0, 2);
+  for (let round = 1; round <= 4; round++) {
+    s.ball.velocity.set(...[[4, 0, 2], [-5, 0, 1], [1, 0, -6], [-3, 0, 5]][round - 1]);
     for (let i = 0; i < 120 && s.strikes.length < round; i++) s.run(0.1);
     assert.equal(s.strikes.length, round);
     const { yaw } = s.strikes.at(-1);
@@ -48,6 +50,7 @@ test('a ball the player kicks is chased and kicked back toward them, again and a
     assert.equal(s.strikes.length, round);
     assert.ok(s.play.active());
   }
+  assert.ok(s.nearest() > 0.3, `walked over the ball: ${s.nearest()}`);
   assert.ok(s.kicks.length > 40 && Math.max(...s.kicks) < 1);
   s.run(15);
   assert.equal(s.play.active(), false);
