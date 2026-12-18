@@ -73,3 +73,33 @@ test('AIも、プレイヤーと同じジャンプをする', () => {
   assert.ok(top > 0.5);
   assert.equal(ai.actor.position.y, 0);
 });
+
+test('状態が毎秒10回しか届かなくても、足の運びは一定の速さに見え、止まれば止まる', () => {
+  const sender = createCharacter();
+  const remote = createCharacter();
+  const rates = [];
+  let last = 0;
+  let before = 0;
+  let actual = 0;
+  const frame = (i, move) => {
+    sender.animate(1 / 60, sender.step(1 / 60, move));
+    const pose = sender.pose();
+    actual = pose[7] - before;
+    before = pose[7];
+    pose[7] %= 2 * Math.PI;
+    if (i % 6 === 0) remote.receive({ p: [...sender.actor.position.toArray(), 0], pose, action: sender.action() }, (i * 1000) / 60);
+    remote.follow(1 / 60);
+    const shown = remote.pose()[7];
+    const moved = shown - last;
+    last = shown;
+    return moved;
+  };
+  for (let i = 0; i < 300; i++) {
+    const moved = frame(i, worldMove(0, 1, { speed: 4.2 }));
+    if (i > 120) rates.push(moved / actual);
+  }
+  assert.ok(Math.min(...rates) > 0.9 && Math.max(...rates) < 1.1, `${Math.min(...rates)}〜${Math.max(...rates)}`);
+  let moved;
+  for (let i = 300; i < 420; i++) moved = frame(i, null);
+  assert.ok(Math.abs(moved) < 1e-3);
+});

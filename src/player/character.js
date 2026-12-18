@@ -17,6 +17,7 @@ import { createSitState, createSitting } from './sitting.js';
 
 const TELEPORT_DISTANCE = 4; // m。通信が0.5秒ほど途切れて走った距離より長くする
 const FACE_RATE = 10;
+const PHASE_AHEAD = 0.2; // 秒。次の状態が届くまで、歩行の位相を先へ進める時間の上限
 const noop = () => {};
 
 // 部屋の座標での向き（dx, dz）を、視点を持たない人物の移動の入力にする
@@ -116,9 +117,19 @@ export function createCharacter({
   // ---- 入力: 通信 ----
   let received = null; // 最後に届いた状態 { position, heading, pose, action, at }
   let shownPose = null; // 届いた姿勢へ滑らかに近づけている値
+  let phaseRate = 0; // 届いた歩行の位相から求めた、足の運びの速さ（rad/s）
+  let sinceReceive = 0;
   const footsteps = {};
   function receive({ p, pose, action }, at = performance.now()) {
     const first = !received;
+    const elapsed = received ? (at - received.at) / 1000 : 0;
+    if (elapsed > 0.5 || !pose || !received?.pose) phaseRate = 0;
+    else if (elapsed > 0) {
+      const rate = wrapAngle(pose[7] - received.pose[7]) / elapsed;
+      // 止まったときはすぐ止め、歩いている間は届く間隔のばらつきをならす
+      phaseRate = rate && phaseRate ? (phaseRate + rate) / 2 : rate;
+    }
+    sinceReceive = 0;
     received = { position: { x: p[0], y: p[1], z: p[2] }, heading: p[3], pose: pose ?? received?.pose ?? null, action, at };
     if (first) snap();
     const side = nextRemoteFootstep(footsteps, action?.steps, at);
@@ -138,7 +149,11 @@ export function createCharacter({
     if (!pose) return;
     shownPose ??= pose.slice();
     for (let i = 0; i < 7; i++) shownPose[i] = followBlend(shownPose[i], pose[i], dt);
-    shownPose[7] += wrapAngle(pose[7] - shownPose[7]) * motionBlend(dt, 20);
+    // 歩行の位相は、届いた値へ追い付くだけでは足が速くなったり遅くなったりするため、次が届くまで同じ速さで進める
+    sinceReceive += dt;
+    const ahead = phaseRate * Math.min(sinceReceive, PHASE_AHEAD);
+    shownPose[7] += sinceReceive < PHASE_AHEAD ? phaseRate * dt : 0;
+    shownPose[7] += wrapAngle(pose[7] + ahead - shownPose[7]) * motionBlend(dt, 12);
   }
 
   // ---- 出力 ----
