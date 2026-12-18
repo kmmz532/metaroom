@@ -225,8 +225,8 @@ body.monitor-open > .face-tracking-panel {
 }
 
 .game-dialog {
-  width: min(380px, calc((100% - 32px) / var(--ui-scale, 1)));
-  max-height: calc((100% - 32px) / var(--ui-scale, 1));
+  width: min(380px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
   padding: 20px;
   color: var(--panel-text);
   background: var(--panel-bg);
@@ -245,10 +245,10 @@ body.monitor-open > .face-tracking-panel {
   animation: panel-in 0.18s ease-out both;
 }
 .game-dialog[data-kind="inventory"] {
-  width: min(520px, calc((100% - 32px) / var(--ui-scale, 1)));
+  width: min(520px, calc(100% - 32px));
 }
 .game-dialog[data-kind="settings"] {
-  width: min(640px, calc((100% - 32px) / var(--ui-scale, 1)));
+  width: min(640px, calc(100% - 32px));
   box-sizing: border-box;
 }
 .game-dialog-actions {
@@ -488,7 +488,7 @@ dialog input[type="number"]::-webkit-outer-spin-button {
 /* 高さの低い横の画面では、余白を詰め、一覧と項目を別々にスクロールさせて「閉じる」を常に見せる */
 @media (orientation: landscape) and (max-height: 500px) {
   .game-dialog[data-kind="settings"] {
-    max-height: calc((100% - 16px) / var(--ui-scale, 1));
+    max-height: calc(100% - 16px);
     padding: 10px 16px;
   }
   .game-dialog[data-kind="settings"] > #game-dialog-title {
@@ -1514,7 +1514,7 @@ body:not(.touch-ui) #help-card .help-touch {
 
 .game-dialog[data-kind="multiplayer"],
 .game-dialog[data-kind="object-move"] {
-  width: min(460px, calc((100% - 32px) / var(--ui-scale, 1)));
+  width: min(460px, calc(100% - 32px));
   box-sizing: border-box;
   overflow: auto;
 }
