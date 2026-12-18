@@ -351,6 +351,15 @@ host.use(ball({
   bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half },
   colliders: () => garden.colliders
 }));
+host.use(ball({
+  id: 'garden-ball-2',
+  group: gardenGroup,
+  area: 'garden',
+  spawn: { x: GARDEN.x - 12, z: GARDEN.z + 12 },
+  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half },
+  colliders: () => garden.colliders,
+  radius: 0.16
+}));
 host.use(nightHotel({
   roomGroup,
   extraEntrances: [{
