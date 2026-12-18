@@ -104,9 +104,13 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
   const discovered = new Set();
   let survey = 0;
   let surveyWait = 0;
+  const knownClosets = new Set();
+  let heardThreat = false;
 
   function reset() {
     stamina.reset();
+    knownClosets.clear();
+    heardThreat = false;
     joined = down = false;
     closet = refuge = gesture = doing = null;
     roomNumber = 0;
@@ -207,10 +211,20 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     const lead = isEliminated(s, playerId);
     const frontier = rooms.find((room) => room.number === s.room);
     const kind = frontier.plan.threat;
-    const danger = inDanger(s.phase);
-    base.hotelFear = perceivedPhase(s) === 'waiting' ? 0.35 : s.phase === 'warning' || perceivedPhase(s) === 'rebound' ? 0.75 : s.phase === 'passing' || isChasePhase(s.phase) ? 1 : 0;
-    base.hotelGaze = base.hotelFear ? Math.min(1, 0.45 + base.hotelFear * 0.75) : 0;
+    const hard = difficultyOf(s) === 'hard';
     const here = rooms.find(room => contains(room.bounds, at)) ?? frontier;
+    const dark = roomUnpowered(s, here.plan, here.number);
+    if (hard) {
+      for (const room of rooms) for (const item of room.closets) {
+        if (keyVisible(at, body.heading, item.target, { dark, beam: dark }) && reachable(room, at, item.target, s)) knownClosets.add(closetCode(room.number, item.index));
+      }
+      if (!['warning','passing'].includes(s.phase)) heardThreat = false;
+      else if (distance(at, frontier.entrance) <= (s.phase === 'passing' ? 14 : 8)) heardThreat = true;
+    }
+    const danger = hard ? heardThreat : inDanger(s.phase);
+    base.hotelFear = perceivedPhase(s) === 'waiting' ? 0.35 : s.phase === 'warning' || perceivedPhase(s) === 'rebound' ? 0.75 : s.phase === 'passing' || isChasePhase(s.phase) ? 1 : 0;
+    if (hard && !danger && !isChasePhase(s.phase)) base.hotelFear = 0;
+    base.hotelGaze = base.hotelFear ? Math.min(1, 0.45 + base.hotelFear * 0.75) : 0;
     const needsLight = roomUnpowered(s, here.plan, here.number) && !terminal(s.phase);
     if (needsLight) Object.assign(base, { hotelHeld: 'F', hotelLight: true, hotelLightDraw: 1, hotelBeam: true });
     if (entering) {
@@ -235,7 +249,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       base.hotelLight = false;
       base.hotelHeld = '';
       base.hotelLightDraw = 0;
-      const stay = order === 'hide' || danger || s.phase === 'waiting';
+      const stay = order === 'hide' || danger || (!hard && s.phase === 'waiting');
       if (inside && !stay && act(id, 'unhide', hidden, closetRoom(hidden))) reach(closet.target, 'hide', closet.index, closetRoom(hidden), at);
       if (!inside && shuttersOpening()) return finish({ face: closet.position });
       return finish({ fixed: { ...closet.position, yaw: closet.yaw } });
@@ -268,7 +282,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       const occupied = refuge && s.party.some(([, code]) => code === closetCode(refuge.room.number, refuge.closet.index));
       if (occupied || body.blocked) refuge = null;
       chooseDelay -= dt;
-      const free = freeClosets(s, rooms);
+      const free = freeClosets(s, rooms).filter(({room, closet}) => !hard || knownClosets.has(closetCode(room.number, closet.index)));
       if (!refuge && chooseDelay <= 0) {
         chooseDelay = 0.4;
         refuge = chooseCloset(s, reachableClosets(free, at, world(), 2), at, player, playerId);
@@ -283,6 +297,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
           return finish({ goal: way.door.target, reach: 0.85, run: danger });
         }
         if (!danger) nextOrder = 'follow';
+        if (hard && danger) return finish({ goal: player, reach: FOLLOW, run: true, face: player });
         return finish({ face: player });
       }
       const { target, index } = refuge.closet;
@@ -333,7 +348,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
 
     // 探索。プレイヤーが最前の部屋にいるときだけ行う
     const searching = lead || playerRoom === frontier && (helping || order === 'search');
-    const task = searching && ['safe', 'waiting'].includes(s.phase) ? nextTask(s, frontier, body, base.hotelBeam) : null;
+    const task = searching && ['safe', 'waiting', ...(hard ? ['rebound'] : [])].includes(s.phase) ? nextTask(s, frontier, body, base.hotelBeam) : null;
     if (task?.kind === 'survey') {
       if (distance(at, task.target) < .6 || body.blocked) {
         surveyWait += dt;
