@@ -2,6 +2,11 @@
 export function createJoystick(base, knob, { reach = 0.36, target = window } = {}) {
   const vector = { x: 0, y: 0 };
   let pointer = null;
+  let sprint = false;
+  function setSprint(active) {
+    sprint = active;
+    base.classList?.toggle('joystick-sprinting', active);
+  }
   function update(clientX, clientY) {
     const rect = base.getBoundingClientRect();
     const maxR = rect.width * reach;
@@ -9,6 +14,8 @@ export function createJoystick(base, knob, { reach = 0.36, target = window } = {
     let dx = clientX - (rect.left + rect.width / 2);
     let dy = clientY - (rect.top + rect.height / 2);
     const dist = Math.hypot(dx, dy);
+    // 歩行の最大入力より外側で走る。境界付近の指の揺れで切り替わらないようにする。
+    setSprint(dist >= rect.width * (sprint ? 0.40 : 0.48));
     if (dist > maxR) {
       dx = (dx / dist) * maxR;
       dy = (dy / dist) * maxR;
@@ -19,6 +26,7 @@ export function createJoystick(base, knob, { reach = 0.36, target = window } = {
   }
   function reset() {
     pointer = null;
+    setSprint(false);
     vector.x = 0;
     vector.y = 0;
     knob.style.transform = 'translate(0px, 0px)';
@@ -38,7 +46,7 @@ export function createJoystick(base, knob, { reach = 0.36, target = window } = {
     });
   }
   target.addEventListener('blur', reset);
-  return { vector, reset };
+  return { vector, reset, get sprint() { return sprint; } };
 }
 
 // 2本指のピンチ。onZoom には前回からの距離の比（開始距離 / 現在距離）を渡す。

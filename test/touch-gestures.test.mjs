@@ -54,3 +54,29 @@ test('hidden joystick does not produce NaN movement', () => {
   el.emit('pointerdown', { pointerId: 1, button: 0, clientX: 0, clientY: 0 });
   assert.deepEqual(joystick.vector, { x: 0, y: 0 });
 });
+
+test('joystick sprints beyond full walking input and releases with hysteresis', () => {
+  const el = surface(), target = surface(), knob = { style: {} };
+  el.getBoundingClientRect = () => ({ width: 100, height: 100, left: 0, top: 0 });
+  const joystick = createJoystick(el, knob, { target });
+  const move = (x, pointerId = 1) => el.emit('pointermove', { pointerId, clientX: x, clientY: 50 });
+  el.emit('pointerdown', { pointerId: 1, button: 0, clientX: 86, clientY: 50 });
+  assert.equal(joystick.vector.x, 1);
+  assert.equal(joystick.sprint, false);
+  move(99, 2);
+  assert.equal(joystick.sprint, false);
+  move(99);
+  assert.equal(joystick.sprint, true);
+  move(94);
+  assert.equal(joystick.sprint, true);
+  move(89);
+  assert.equal(joystick.sprint, false);
+  move(99);
+  el.emit('pointercancel', { pointerId: 1 });
+  assert.equal(joystick.sprint, false);
+  assert.deepEqual(joystick.vector, { x: 0, y: 0 });
+  el.emit('pointerdown', { pointerId: 2, button: 0, clientX: 99, clientY: 50 });
+  assert.equal(joystick.sprint, true);
+  target.emit('blur');
+  assert.equal(joystick.sprint, false);
+});

@@ -414,6 +414,7 @@ export function createPlayer(
       sprintHeld: () =>
         keyboard.state.sprintHeld ||
         inputModes.read('sprint', keyboard.bindingHeld('sprint')) ||
+        (!isBlocked() && !app.isPreparing() && Boolean(joystick?.sprint)) ||
         hooks.applyFilters('input:sprint', false),
       setSprintHeld: (on) => (keyboard.state.sprintHeld = on),
       // 座っている間は、キーで立ち上がるだけにし、しゃがみの切り替えを残さない

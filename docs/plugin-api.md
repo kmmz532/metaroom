@@ -584,7 +584,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | `createRadialMenu({ root, canOpen, onOpen, onClose })` | 円形のアクションメニュー。項目の階層を渡す。9個以上の項目はページに分ける |
 | `createToast(element)` | 短いお知らせを一定時間表示する関数を返す |
 | `createKeyboardInput({bindings, canPress, sprintTapActions})` | 押下中のキー、移動キーの二度押しによる走行、修飾キーの左右を扱う |
-| `createJoystick(base, knob)` | タッチ用のバーチャルスティック。`vector` に -1〜1 の傾きを保持する |
+| `createJoystick(base, knob)` | タッチ用のバーチャルスティック。`vector` に -1〜1 の傾きを保持する。外周まで倒すと `sprint` が true になり、少し中央に戻すと解除する |
 | `createPinchZoom(element, onZoom)` | 2本指のピンチで拡大率の変化を通知する |
 | `createSettings({sections, openDialog, onDialogClose, t})` | 左のサイドバーで節を選ぶ設定画面を作る。節は `items`（toggle・range・select・button）か `build(context)` で中身を定義する |
 | `buildKeyBindingEditor({keyBindings, defaults, groups, labels, …})` | キー設定の編集画面を作る |
