@@ -139,6 +139,11 @@ export default function videoPlayer() {
       document.addEventListener('fullscreenchange', fullscreenChanged);
       context.hooks.filter('camera:update', ok => ok && !operating);
       context.hooks.filter('input:command', ok => ok && !operating);
+      context.hooks.filter('look:enabled', ok => ok && !operating);
+      context.hooks.filter('input:move', move => operating ? { ...move, forward: 0, right: 0 } : move);
+      context.hooks.filter('player:posture', ok => ok && !operating);
+      context.hooks.filter('player:swing', ok => ok && !operating);
+      context.hooks.filter('action:enabled', ok => ok && !operating);
       function escapeOperation(event) {
         if (operating && event.key === 'Escape') { event.preventDefault(); exitOperation(); }
       }
@@ -146,6 +151,7 @@ export default function videoPlayer() {
       const ray = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
       context.hooks.filter('input:primary-start', (handled, event) => {
+        if (operating) return true;
         if (handled || dialog.isOpen?.() || !context.camera) return handled;
         if (document.pointerLockElement) pointer.set(0, 0);
         else {
