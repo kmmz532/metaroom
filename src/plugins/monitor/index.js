@@ -42,12 +42,12 @@ export default function monitor(options = {}) {
         if (screens.get(id)?.element?.wrapper?.contains(owned.get(id))) screens.clear(id);
         owned.delete(id);
       }
-      function open(id, url) {
+      function open(id, url, overrides = {}) {
         if (!screens.get(id)) return false;
         const browser = createScreenBrowser(url, {
-          t: options.t ?? context.t,
+          t: overrides.t ?? options.t ?? context.t,
           onShare: sharedOff.has(id) ? (url) => { if (validSharedUrl(url)) sharedUrls.set(id, url); } : null,
-          mediaSource: options.mediaSource ?? ((value) => {
+          mediaSource: overrides.mediaSource ?? options.mediaSource ?? ((value) => {
             const embed = youtubeEmbedUrl(value);
             return embed ? { kind: 'youtube', url: embed } : null;
           })
