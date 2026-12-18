@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { walkwayConflicts } from '../sample/rooms/garden/layout.js';
+
+const origin = { x: 0, z: -40 };
+test('detects an obstacle on the central walkway', () => {
+  const box = { minX: -1, maxX: 1, minZ: -41, maxZ: -39 };
+  assert.deepEqual(walkwayConflicts([box], origin).map(hit => hit.path), ['central']);
+});
+test('allows an obstacle outside reserved corridors', () => {
+  assert.deepEqual(walkwayConflicts([{ minX: 5, maxX: 6, minZ: -41, maxZ: -39 }], origin), []);
+});
+test('detects insufficient clearance beside a walkway', () => {
+  assert.equal(walkwayConflicts([{ minX: 2.1, maxX: 3, minZ: -41, maxZ: -39 }], origin).length, 1);
+});
