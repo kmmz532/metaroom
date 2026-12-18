@@ -17,6 +17,7 @@
 //   advanceGait(dt, speed) / playFootstep(volume, side) / showToast(text) / t(key, values)
 //   hooks: フック（player:speed） / controllers: movement の登録先（移動を引き受ける動き）
 import * as THREE from 'three';
+import { resolveBoxXZ } from './collision.js';
 import { wrapAngle, dampHeading } from '../util.js';
 
 // 移動速度（m/s）。メニューの「速度」で選ぶ
@@ -69,16 +70,7 @@ export function createMovement(ctx) {
       if (crawling && c.pronePass) continue;
       if (seated && c.seatedPass && ctx.avatarHeight() * 0.70 <= c.clearance) continue;
       if (c.topY !== undefined && footY >= c.topY - 1e-6) continue;
-      const left = pos.x + r - c.minX;
-      const right = c.maxX - (pos.x - r);
-      const back = pos.z + r - c.minZ;
-      const front = c.maxZ - (pos.z - r);
-      const depth = Math.min(left, right, back, front);
-      if (depth <= 0) continue;
-      if (depth === left) pos.x = c.minX - r;
-      else if (depth === right) pos.x = c.maxX + r;
-      else if (depth === back) pos.z = c.minZ - r;
-      else pos.z = c.maxZ + r;
+      resolveBoxXZ(pos, c, r);
     }
   }
 
