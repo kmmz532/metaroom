@@ -28,7 +28,7 @@ test('wrong doors have difficulty-specific consequences only at real decoy slots
   if(index>=0)break;
  }
  assert.ok(index>=0);
- const classic=createRun(seed,'host'),hard=createRun(seed,'host',1,0,'hard');
+ const classic=createRun(seed,'host'),hard=createRun(seed,'host',1,0,'hard',()=>.9);
  assert.equal(hard.act('host','wrong-door',0),false);
  for(const run of [classic,hard])Object.assign(run.state,{room:index+1,phase:'safe',history:'0'.repeat(index)});
  assert.equal(classic.act('host','wrong-door',0),false);
@@ -36,12 +36,16 @@ test('wrong doors have difficulty-specific consequences only at real decoy slots
  assert.equal(hard.act('host','wrong-door',99),false);
  assert.equal(hard.act('host','wrong-door',0),true);
  assert.equal(hasRoomBit(hard.state.broken,index+1),true);
- assert.equal(hard.act('host','wrong-door',0),false);
+ assert.equal(hard.act('host','wrong-door',0),true);
  const waiting=createRun(seed,'host',1,0,'hard');
  Object.assign(waiting.state,{room:index+1,phase:'waiting',time:8,history:'0'.repeat(index)});
  assert.equal(waiting.act('host','wrong-door',0),true);
  assert.equal(waiting.state.time,1.5);
- assert.equal(waiting.act('host','wrong-door',0),false);
+ assert.equal(waiting.act('host','wrong-door',0),true);
+ const frightened=createRun(seed,'host',1,0,'hard',()=>.4);
+ Object.assign(frightened.state,{room:index+1,phase:'safe',history:'0'.repeat(index)});
+ assert.equal(frightened.act('host','wrong-door',0),'fright');
+ assert.equal(hasRoomBit(frightened.state.broken,index+1),false);
 });
 test('checkpoints and best records are separated by difficulty',()=>{
  const data=new Map(),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
