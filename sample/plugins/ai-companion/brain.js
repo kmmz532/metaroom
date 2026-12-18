@@ -13,6 +13,7 @@ export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = (
   let status = 'off';
   let serial = 0;
   let lastError = null;
+  let configuration = null;
   const waiting = new Map();
   function setStatus(next, detail) {
     status = next;
@@ -29,6 +30,7 @@ export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = (
     clearTimeout(watch);
     worker?.terminate();
     worker = null;
+    configuration = null;
     for (const id of waiting.keys()) finish(id, '');
   }
   function stop(next = 'off') {
@@ -62,6 +64,7 @@ export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = (
     current.onmessage = ({ data }) => {
       if (worker !== current) return;
       if (data.type === 'unsupported') stop('unsupported');
+      else if (data.type === 'configuration') configuration = { dtype: data.dtype, fp16: data.fp16 };
       else if (data.type === 'progress') watchLoading();
       else if (data.type === 'ready') {
         clearTimeout(watch);
@@ -102,6 +105,7 @@ export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = (
   return {
     status: () => status,
     model: () => selected,
+    configuration: () => configuration,
     selectModel(id) {
       const next=Object.hasOwn(MODEL_PROFILES,id)?MODEL_PROFILES[id]:null;
       if(!next||next===selected)return false;
