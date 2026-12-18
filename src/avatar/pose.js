@@ -96,6 +96,9 @@ export function createGait({ onStep = () => {} } = {}) {
   const state = { cycle: 0, walk: 0, run: 0, sprint: 0, speed: 0 };
   return {
     state,
+    pose(sit = 0, crouch = 0, deep = 0, prone = 0) {
+      return [sit, crouch, deep, prone, state.walk, state.run, state.sprint, state.cycle];
+    },
     reset() {
       Object.assign(state, { cycle: 0, walk: 0, run: 0, sprint: 0, speed: 0 });
     },
