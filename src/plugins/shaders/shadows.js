@@ -9,6 +9,7 @@ const DISTANCE = 7.7; // 範囲の中心から光源までの距離（m）
 const RANGE = 6; // 影を付ける範囲（中心からの距離。m）
 const SCAN_SECONDS = 1;
 const MIN_RADIUS = 0.06; // これより小さい部品は影を作らない（PC パーツの細かい部品など。影がほぼ見えず、描画の回数だけが増えるため）
+const FLAT_HEIGHT = 0.02; // 高さがこれより小さい水平な面（床・地面・敷物）は影を作らない（m）
 
 // options
 //   ambient・direct: 全体を照らす光と、天井からの光に掛ける値。差を付けるほど影がはっきりする
@@ -42,6 +43,14 @@ export function createShadows(context, { ambient: ambientScale, direct: directSc
     if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
     return mesh.geometry.boundingSphere.radius * mesh.matrixWorld.getMaxScaleOnAxis() >= MIN_RADIUS;
   };
+  // 床や地面のような水平で平らな面は、影を受けるだけにする（作る影は自分の下に隠れて見えない）
+  const flatBox = new THREE.Box3();
+  const isFlatFloor = (mesh) => {
+    if (mesh.isSkinnedMesh || mesh.isInstancedMesh) return false;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    flatBox.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
+    return flatBox.max.y - flatBox.min.y < FLAT_HEIGHT;
+  };
   // 画面などの光る面、半透明の面、アバターの輪郭線、userData.castShadow が false の素材（天井や壁）は影を作らない
   // 独自のシェーダーも、形を変えることがあるため除く（VRM の素材 MToon は ShaderMaterial だが、影を作る）
   const casts = (m) =>
@@ -55,7 +64,7 @@ export function createShadows(context, { ambient: ambientScale, direct: directSc
     scanned.set(mesh, mesh.material);
     const materials = [].concat(mesh.material);
     mesh.receiveShadow = true;
-    mesh.castShadow = materials.some(casts) && isLarge(mesh);
+    mesh.castShadow = materials.some(casts) && isLarge(mesh) && !isFlatFloor(mesh);
     // 光の側を向いた面だけで影を作り、内側を向いた天井や壁の面が部屋全体を陰にしないようにする
     for (const m of materials) if (m.isMeshLambertMaterial) m.shadowSide = THREE.FrontSide;
   }
