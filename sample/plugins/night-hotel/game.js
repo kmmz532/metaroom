@@ -10,8 +10,13 @@ export const CHASE_CROUCH_SPEED = 2.35;
 export const DIFFICULTIES = ['classic','hard'];
 export const difficultyOf = s => s?.difficulty ?? 'classic';
 export const validDifficulty = value => DIFFICULTIES.includes(value);
-export const warningTime = (s) => difficultyOf(s)==='hard' ? (s.pass?2.5:5) : (s.pass?3.5:7);
-export const searchHintDelay = s => difficultyOf(s)==='hard' ? 90 : 60;
+export const DIFFICULTY_RULES = Object.freeze({
+  classic: Object.freeze({ warning: 7, repeatWarning: 3.5, hintDelay: 60, checkpoints: Object.freeze([...CHECKPOINTS]), wrongDoorDamage: false }),
+  hard: Object.freeze({ warning: 5, repeatWarning: 2.5, hintDelay: 90, checkpoints: Object.freeze([25]), wrongDoorDamage: true })
+});
+export const rulesFor = difficulty => DIFFICULTY_RULES[difficulty] ?? DIFFICULTY_RULES.classic;
+export const warningTime = s => { const rules = rulesFor(difficultyOf(s)); return s.pass ? rules.repeatWarning : rules.warning; };
+export const searchHintDelay = s => rulesFor(difficultyOf(s)).hintDelay;
 export const MAX_PLAYERS = 4;
 // Party slot 1: false = active, 1 = eliminated, 2 = under furniture, 3+ = wardrobe.
 export const ELIMINATED = 1;
@@ -21,7 +26,7 @@ export const BACKTRACK = 4;
 export const PASS_TIME = 3.6;
 export const CLOSET_PRESSURE = Object.freeze({ warning: 32, eject: 42, cooldown: 3 });
 export const threatStartRoom = (s) => Math.max(s.start, firstRoom(s.room), s.room - 2);
-export const checkpointsFor = (difficulty = 'classic') => difficulty === 'hard' ? [25] : CHECKPOINTS;
+export const checkpointsFor = (difficulty = 'classic') => rulesFor(difficulty).checkpoints;
 export const checkpoint = (room, difficulty = 'classic') => [1,...checkpointsFor(difficulty)].filter(n=>n<=room).at(-1)??1;
 export const firstRoom = (frontier) => Math.max(1, frontier - BACKTRACK);
 export const closetCode = (room, index) => 3 + (room - 1) * 4 + index;
@@ -208,7 +213,7 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
       state.stats[1]++;
       return true;
     }
-    if(kind==='wrong-door'&&difficultyOf(state)==='hard'){
+    if(kind==='wrong-door'&&rulesFor(difficultyOf(state)).wrongDoorDamage){
       if(hasRoomBit(state.broken,room))return false;
       const layout=roomPositions(state.seed)[room-1];
       const count=layout.junction?2:layout.decoyX!==null?1:0;
