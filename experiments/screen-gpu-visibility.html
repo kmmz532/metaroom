@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GPU screen visibility experiment</title>
+<style>
+body { font: 16px system-ui; margin: 16px; }
+#stage { position: relative; width: min(90vw,640px); aspect-ratio: 16/9; background: #ddd; }
+#screen, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+canvas { pointer-events: none; }
+iframe { width: 100%; height: 100%; border: 0; }
+#screen { z-index: 1; }
+</style>
+<h1>GPU visibility experiment</h1>
+<label>Obstacle <input id="position" type="range" min="-100" max="100" value="0"></label>
+<div id="stage"><div id="screen"><iframe title="Test page" src="https://example.com/"></iframe></div></div>
+<pre id="status"></pre>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js';
+const stage = document.querySelector('#stage');
+const screen = document.querySelector('#screen');
+const status = document.querySelector('#status');
+const position = document.querySelector('#position');
+const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false });
+renderer.setClearColor(0x333333, 1);
+stage.append(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+camera.position.z = 5;
+const hole = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ opacity: 0, blending: THREE.NoBlending }));
+hole.renderOrder = 10000;
+scene.add(hole);
+const obstacle = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.3, 0.3), new THREE.MeshBasicMaterial({ color: 0xaa4444 }));
+obstacle.position.z = 1;
+scene.add(obstacle);
+const width = 160;
+const height = 90;
+const target = new THREE.WebGLRenderTarget(width, height, { depthBuffer: false });
+const pixels = new Uint8Array(width * height * 4);
+const copyScene = new THREE.Scene();
+const copyCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
+copyCamera.position.z = 1;
+const material = new THREE.ShaderMaterial({
+  uniforms: { source: { value: null } },
+  vertexShader: 'varying vec2 uv0; void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader: 'uniform sampler2D source; varying vec2 uv0; void main(){float a=texture2D(source,uv0).a;gl_FragColor=vec4(vec3(step(a,0.01)),1.);}',
+  depthTest: false, depthWrite: false
+});
+copyScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
+let texture;
+let pending = false;
+let dirty = true;
+function resize() {
+  renderer.setSize(stage.clientWidth, stage.clientHeight, false);
+  texture?.dispose();
+  texture = new THREE.FramebufferTexture(stage.clientWidth, stage.clientHeight);
+  material.uniforms.source.value = texture;
+  dirty = true;
+}
+function clip() {
+  const w = stage.clientWidth / width;
+  const h = stage.clientHeight / height;
+  const paths = [];
+  for (let y = 0; y < height; y++) {
+    let start = -1;
+    for (let x = 0; x <= width; x++) {
+      const visible = x < width && pixels[((height - 1 - y) * width + x) * 4] > 127;
+      if (visible && start < 0) start = x;
+      if (!visible && start >= 0) {
+        paths.push(`M${start*w} ${y*h}H${x*w}V${(y+1)*h}H${start*w}Z`);
+        start = -1;
+      }
+    }
+  }
+  screen.style.clipPath = paths.length ? `path("${paths.join(' ')}")` : 'inset(100%)';
+  status.textContent = 'Mask: ' + width + ' × ' + height + '; runs: ' + paths.length;
+}
+async function update() {
+  if (!dirty || pending) return;
+  dirty = false;
+  pending = true;
+  const start = performance.now();
+  try {
+    obstacle.position.x = Number(position.value) / 100;
+    renderer.setRenderTarget(null);
+    renderer.render(scene, camera);
+    renderer.copyFramebufferToTexture(texture);
+    renderer.setRenderTarget(target);
+    renderer.render(copyScene, copyCamera);
+    await renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height, pixels);
+    clip();
+    status.textContent += '; elapsed: ' + (performance.now() - start).toFixed(1) + ' ms';
+  } catch (error) {
+    screen.style.clipPath = 'inset(100%)';
+    status.textContent = String(error);
+  } finally {
+    renderer.setRenderTarget(null);
+    pending = false;
+    if (dirty) void update();
+  }
+}
+position.addEventListener('input', () => { dirty = true; void update(); });
+new ResizeObserver(() => { if (pending) { dirty = true; return; } resize(); void update(); }).observe(stage);
+resize();
+void update();
+</script>
+</html>
