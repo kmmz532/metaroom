@@ -10,6 +10,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
     setup(context) {
       const portal = context.plugin('portal');
       const actor = context.player.group;
+      const hands = context.player.handItems;
       const mp = context.plugin('multiplayer', { optional: true });
       const key = id + '.' + area;
       let owns = false;
@@ -116,6 +117,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       });
       function reset() {
         held = false;
+        hands.release(id);
         throwTime = 0;
         throwPhase = 0;
         stored = true;
@@ -136,15 +138,16 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       });
       context.register('interactable', id, {
         action() {
-          if (!active()) return null;
+          if (!active() || !hands.available(id)) return null;
           return {
             target: mesh.position,
             name: label,
             verb: held ? '投げる' : '拾う',
             reach: 1.6,
             async run() {
-              if (!(await acquire())) return;
-              if (!active()) { await release(); return; }
+              if (!hands.claim(id)) return;
+              if (!(await acquire())) { hands.release(id); return; }
+              if (!active()) { hands.release(id); await release(); return; }
               if (held) {
                 startThrow();
               } else {
@@ -216,6 +219,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
             throwTime = Math.max(0, throwTime - dt);
             if (throwTime === 0) {
               held = false;
+              hands.release(id);
               velocity.copy(forward().multiplyScalar(throwSpeed));
               velocity.y = throwLift;
             }
@@ -256,6 +260,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         }
       });
       context.onDispose(() => {
+        hands.release(id);
         if (owns) mp.locks.release(key);
         peers.delete(body);
         mesh.removeFromParent();
