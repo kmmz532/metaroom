@@ -101,8 +101,9 @@ export function createCustomStyle({ renderer }, code, base) {
     uniforms.time.value = (performance.now() - startedAt) / 1000;
     try {
       renderer.setRenderTarget(image);
-      base.render(draw);
+      if (base.render(draw) === false) return false;
       screen.run(material, output);
+      return true;
     } finally {
       renderer.setRenderTarget(output);
     }

@@ -1,6 +1,7 @@
 // 見えている物のシェーダーが揃うまで描画を待ち、揃ってから描く。
 // 描いた瞬間に作ると、1つずつ完成を待つため画面が固まる。先にまとめて作り始めると GPU が並列に進め、その間も操作を受け付ける。
-// 待つ間は前の画面が残る。createMetaroom が組み込み、起動時と、表示するエリア（登録先 area の group）が変わったときに働く。
+// 待つ間は前の画面が残る。包んだ関数は、描かなかったときに false を返す（レンダーターゲットに描いて画面へ写す効果は、false なら写さない）。
+// createMetaroom が組み込み、起動時と、表示するエリア（登録先 area の group）が変わったときに働く。
 import * as THREE from 'three';
 import { compileShadows, resetLights } from './shader-warmup.js';
 
@@ -162,8 +163,8 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
       if (!armed || background) return draw;
       armed = false;
       return () => {
-        // テクスチャを経由する効果と VR は、1フレームでも抜けると乱れるため待たせない
-        if (renderer.getRenderTarget() || renderer.xr.isPresenting) {
+        // VR は、1フレームでも抜けると乱れるため待たせない
+        if (renderer.xr.isPresenting) {
           steps = null;
           return draw();
         }
@@ -174,7 +175,7 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
           deadline = Number.POSITIVE_INFINITY;
           steps = prepare();
         }
-        if (!ready(camera)) return undefined;
+        if (!ready(camera)) return false;
         const result = draw();
         // 影を1度描けば、影の素材の見本は要らない
         shadows?.dispose();

@@ -108,7 +108,7 @@ export function createShadows(context, { ambient: ambientScale, direct: directSc
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     try {
-      draw();
+      return draw();
     } finally {
       direct.castShadow = false;
       renderer.shadowMap.enabled = enabled;

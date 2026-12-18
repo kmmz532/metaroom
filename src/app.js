@@ -306,11 +306,14 @@ export function createMetaroom({
   const readiness = createShaderReadiness({
     renderer,
     scene,
-    // 表示しているエリアの組み合わせと、その素材が届いたか
+    // 表示しているエリアの組み合わせと、その素材が届いたか。シェーダーが変わる設定（見た目など）は、フック render:key（書き換え）で加える
     key: () =>
-      shownAreas()
-        .map(([id, area]) => id + Number(loadArea(area)))
-        .join(),
+      hooks.applyFilters(
+        'render:key',
+        shownAreas()
+          .map(([id, area]) => id + Number(loadArea(area)))
+          .join()
+      ),
     loading: () => shownAreas().some(([, area]) => !loadArea(area))
   });
   // 影などの効果の内側、鏡の描画の外側で待つ

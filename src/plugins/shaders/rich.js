@@ -36,6 +36,16 @@ export function createRichStyle(context) {
 
   const screen = createScreen(renderer);
   const { run } = screen;
+  let started = false;
+  // 場面のシェーダーの完成を待つ間に、画面全体の効果の分も作り始める
+  function startPasses(output) {
+    if (started) return;
+    started = true;
+    screen.compile(ao, shade);
+    screen.compile(bright, bloom[0]);
+    screen.compile(blur, bloom[1]);
+    screen.compile(composite, output);
+  }
 
   const size = new THREE.Vector2();
   function resize(output) {
@@ -54,7 +64,11 @@ export function createRichStyle(context) {
     resize(output);
     try {
       renderer.setRenderTarget(image);
-      shadows.render(draw);
+      // 描かずに待つ間は、画面に前の絵を残す
+      if (shadows.render(draw) === false) {
+        startPasses(output);
+        return false;
+      }
       ao.uniforms.projection.value.copy(camera.projectionMatrix);
       run(ao, shade);
       run(bright, bloom[0]);
@@ -68,6 +82,7 @@ export function createRichStyle(context) {
         run(blur, bloom[0]);
       }
       run(composite, output);
+      return true;
     } finally {
       renderer.setRenderTarget(output);
     }

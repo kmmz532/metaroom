@@ -101,13 +101,20 @@ test('waits for shaders that something else started', () => {
   assert.equal(frame(), true);
 });
 
-test('never holds photos, draws to a texture or VR', () => {
-  const { renderer, state, frame } = setup();
+test('never holds photos or VR', () => {
+  const { renderer, frame } = setup();
   assert.equal(frame({ arm: false }), true);
-  state.target = {};
-  assert.equal(frame(), true);
-  state.target = null;
   renderer.xr.isPresenting = true;
+  assert.equal(frame(), true);
+});
+
+test('holds draws to a texture and reports that nothing was drawn', () => {
+  const { state, frame, readiness } = setup();
+  state.target = {};
+  assert.equal(frame(), false);
+  readiness.arm();
+  assert.equal(readiness.wrap(() => true, null)(), false);
+  state.ready = true;
   assert.equal(frame(), true);
 });
 

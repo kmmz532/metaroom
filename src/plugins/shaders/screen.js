@@ -33,6 +33,12 @@ export function createScreen(renderer) {
       renderer.setRenderTarget(output);
       renderer.render(scene, camera);
     },
+    // run に使うシェーダーを、描かずに作り始める
+    compile(material, output) {
+      quad.material = material;
+      renderer.setRenderTarget(output);
+      renderer.compile(scene, camera);
+    },
     dispose: () => quad.geometry.dispose()
   };
 }

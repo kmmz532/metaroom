@@ -85,6 +85,8 @@ export default function shaders({ style: initial = 'simple', prefPrefix = '' } =
         return extended.get(material);
       });
 
+      // 見た目が変わるとシェーダーも変わるため、揃うまで前の画面を保つ（app.js の shader-readiness）
+      context.hooks.filter('render:key', (key) => `${key}/${renderer.xr.isPresenting ? '' : current()}`);
       context.hooks.filter('render:frame', (draw, camera) => () => {
         strength.value = styles.get(current()).objects ?? 0;
         // VR では左右の目の描画先を three.js が管理するため、画面全体の効果を通さない
