@@ -432,8 +432,8 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     }
 
     // 探索。プレイヤーが最前の部屋にいるときだけ行う
-    if(hard && here===frontier){
-      for(const door of frontier.sideDoors) if(keyVisible(at,body.heading,door.target,{dark,beam:base.hotelBeam}) && reachable(frontier,at,door.target,s)) observedDoors.add(door.index);
+    if(here===frontier){
+      for(const door of frontier.sideDoors) if(keyVisible(at,body.heading,door.target,{dark,beam:base.hotelBeam}) && reachable(frontier,at,door.target,s)) {if(!observedDoors.has(door.index))decisionEvent=true;observedDoors.add(door.index);}
     }
     decisionCooldown = Math.max(0, decisionCooldown - dt);
     if (auto && helping && order === 'follow' && !decisionPending && !decisionRequest && (!decisionCooldown || decisionEvent && decisionCooldown<=9)) {
@@ -441,7 +441,12 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       decisionCooldown = 12;
       decisionEvent=false;
     }
-    const chosen = decision?.room === s.room && decision.run === runKey ? decision.action : null;
+    let chosen = decision?.room === s.room && decision.run === runKey ? decision.action : null;
+    // Finish transient intentions instead of following or resting indefinitely.
+    if ((chosen === 'rest' && stamina.value >= 80) || (chosen === 'follow' && distance(at,player) <= 2)) {
+      rememberAction(chosen,'completed');
+      decision=null;chosen=null;decisionEvent=true;decisionCooldown=0;
+    }
     const searching = order === 'search' || (lead || playerRoom === frontier && helping) && chosen !== 'follow' && !(chosen === 'rest' && stamina.value < 80);
     if (chosen === 'rest' && stamina.value < 80 && distance(at,player)<4 && order==='follow') return finish({face:player});
     const task = searching && ['safe', 'waiting', ...(hard ? ['rebound'] : [])].includes(s.phase) ? nextTask(s, frontier, body, base.hotelBeam) : null;
