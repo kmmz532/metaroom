@@ -495,7 +495,7 @@ export function createPlayer(
     interactionOptions === false
       ? null
       : createPlayerInteraction(
-          { host, hooks, t, bindings, group, sitState, sitting, seats, isBlocked },
+          { host, hooks, t, bindings, group, sitState, sitting, seats, isBlocked, camera },
           interactionOptions
         );
 

@@ -1,11 +1,12 @@
 // 近くの操作（調べる・座るなど）。登録先 interactable から近くの操作を選び、案内のボタンに出す。
 // 操作 interact（右クリック・キー）で実行する。座っている間は、座ったまま使える操作（seatedOk）だけを、短い届く距離で選ぶ
+import * as THREE from 'three';
 import { keyLabel } from '../input/key-bindings.js';
 import { createActions } from '../interaction/actions.js';
 import { keyCapIcon, mouseRightIcon, renderActionPrompt } from '../ui/action-prompt.js';
 
 export function createPlayerInteraction(
-  { host, hooks, t, bindings, group, sitState, sitting, seats, isBlocked },
+  { host, hooks, t, bindings, group, sitState, sitting, seats, isBlocked, camera },
   { button = 'btn-action', standButton = 'btn-sit-sub', reach = 1.5, seatedReach = 0.9, seats: seatActions = true } = {}
 ) {
   const buttonElement = document.getElementById(button);
@@ -13,7 +14,19 @@ export function createPlayerInteraction(
   const distanceTo = (target) => Math.hypot(target.x - group.position.x, (target.wz ?? target.z) - group.position.z);
   const icon = () =>
     bindings.interact ? keyCapIcon(keyLabel(bindings.interact)) : mouseRightIcon(t('metaroom.player.rightClick'));
+  // カメラの向き（水平）と、プレイヤーから target への向きがなす角の余弦
+  const look = new THREE.Vector3();
+  const facing = (target) => {
+    if (!camera) return 1;
+    camera.getWorldDirection(look);
+    const dx = target.x - group.position.x,
+      dz = (target.wz ?? target.z) - group.position.z;
+    const a = Math.hypot(look.x, look.z),
+      b = Math.hypot(dx, dz);
+    return a < 1e-6 || b < 1e-6 ? 1 : (look.x * dx + look.z * dz) / (a * b);
+  };
   const finder = createActions({
+    facing,
     registries: host.registries,
     hooks,
     distanceTo,

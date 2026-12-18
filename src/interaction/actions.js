@@ -14,9 +14,12 @@
 //   distanceTo(target): プレイヤーから target までの距離
 //   reach: 既定の届く距離。関数でもよい（座っている間は短くするなど）
 //   accept(action): 候補にするかを返す（省略可）。座っている間に使えない操作を除くなど
+//   facing(target): 省略可。向いている方向と target の方向がなす角の余弦（-1〜1）。距離が同じくらいなら、向いている方の操作を選ぶ
 //   hooks: 省略可。判定のフック action:find が false を返すと操作を選ばない。
 //          書き換えのフック action:select（選んだ操作, 届く操作の一覧）で、選んだ操作を差し替えられる
-export function createActionFinder({ registries, distanceTo, reach = 1, accept = () => true, hooks }) {
+const FACING_PENALTY = 1.5;
+
+export function createActionFinder({ registries, distanceTo, reach = 1, accept = () => true, facing, hooks }) {
   const reachOf = () => (typeof reach === 'function' ? reach() : reach);
   // 届く操作を [登録, 操作, 距離] の組で返す（stage: first は距離によらない）。
   // 毎フレーム呼ぶため、使えるかの判定（フックを含む）より先に、距離で絞る
@@ -51,8 +54,10 @@ export function createActionFinder({ registries, distanceTo, reach = 1, accept =
     let best = staged('first') ?? staged('override') ?? null;
     if (!best) {
       let nearest = Number.POSITIVE_INFINITY;
+      // 真後ろの物は、FACING_PENALTY（m）だけ遠くにあるものとして比べる
       for (const [, action, distance] of list) {
-        if (distance < nearest) [best, nearest] = [action, distance];
+        const score = facing ? distance + ((1 - facing(action.target)) / 2) * FACING_PENALTY : distance;
+        if (score < nearest) [best, nearest] = [action, score];
       }
     }
     return hooks ? hooks.applyFilters('action:select', best, list) : best;
