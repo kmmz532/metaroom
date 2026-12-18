@@ -14,7 +14,7 @@ export const PLAY = {
   rack: { x: -13.2, z: 12.2 }
 };
 // The stage screen faces west (-X), toward the avenue and the stage court.
-export const STAGE = { x: 20.76, y: 2.15, z: 13, width: 8.8, height: 3.3 };
+export const STAGE = { x: 20.76, y: 3.25, z: 13, width: 8.8, height: 4.95 };
 
 // Flat triangles in the XZ plane with garden-local UVs, so overlapping paved
 // shapes continue the same stone pattern.
@@ -163,15 +163,15 @@ export function stage(kit, m) {
   const { x, y, z, width, height } = STAGE;
   kit.ground(19.4, z, 2.8, 10.6, m.stage, 0.03);
   kit.ground(19.4, z, 2.5, 10.3, m.wood, 0.036);
-  kit.box(x + 0.14, 2.15, z, 0.2, 4.3, 10.6, m.stage);
+  kit.box(x + 0.14, 3.05, z, 0.2, 6.1, 10.6, m.stage);
   kit.solid(x + 0.14, z, 0.2, 10.6);
   kit.box(x + 0.02, y, z, 0.06, height + 0.25, width + 0.25, m.metal);
   for (const dz of [-5.4, 5.4]) {
-    kit.box(x - 0.2, 2, z + dz, 0.24, 4, 0.24, m.metal);
-    kit.box(x - 0.35, 3.9, z + dz, 0.45, 0.24, 0.38, m.glow);
+    kit.box(x - 0.2, 3, z + dz, 0.24, 6, 0.24, m.metal);
+    kit.box(x - 0.35, 5.9, z + dz, 0.45, 0.24, 0.38, m.glow);
     kit.solid(x - 0.2, z + dz, 0.3, 0.3);
   }
-  kit.box(x - 0.2, 4.35, z, 0.24, 0.16, 11.2, m.metal);
+  kit.box(x - 0.2, 6.15, z, 0.24, 0.16, 11.2, m.metal);
   // Two rows face the screen (+X) on either side of the central aisle.
   for (const bx of [14, 16.4]) {
     for (const bz of [10.6, 15.4]) bench(kit, m, bx, bz, { length: 2.4, faceYaw: Math.PI / 2, seats: 3, spacing: 0.8 });
@@ -180,18 +180,35 @@ export function stage(kit, m) {
   // The idle face tells visitors what the screen is for; the screen plugin restores it after playback.
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
-  canvas.height = 384;
+  canvas.height = 576;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#101820';
-  ctx.fillRect(0, 0, 1024, 384);
-  ctx.fillStyle = '#e8eef5';
-  ctx.textAlign = 'center';
+  ctx.fillStyle = '#14232b';
+  ctx.fillRect(0, 0, 1024, 576);
+  ctx.fillStyle = '#203640';
+  ctx.fillRect(0, 0, 1024, 72);
   ctx.textBaseline = 'middle';
-  ctx.font = 'bold 72px sans-serif';
-  ctx.fillText('動画スクリーン', 512, 150);
-  ctx.fillStyle = '#9fb3c8';
-  ctx.font = '40px sans-serif';
-  ctx.fillText('近づいて「動画再生」を選ぶと YouTube・MP4 を流せます', 512, 250, 960);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#dce8e9';
+  ctx.font = '500 24px sans-serif';
+  ctx.fillText('GARDEN  /  DISPLAY', 42, 36);
+  ctx.fillStyle = '#83c7ae';
+  ctx.beginPath();
+  ctx.arc(965, 36, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f0f5f4';
+  ctx.font = '500 64px sans-serif';
+  ctx.fillText('Garden Display', 512, 236);
+  ctx.fillStyle = '#a8c0c4';
+  ctx.font = '30px sans-serif';
+  ctx.fillText('Webブラウザ・動画・画面共有', 512, 315);
+  ctx.strokeStyle = '#49646b';
+  ctx.beginPath();
+  ctx.moveTo(352, 389);
+  ctx.lineTo(672, 389);
+  ctx.stroke();
+  ctx.font = '24px sans-serif';
+  ctx.fillText('近づいて「ディスプレイを開く」を選択', 512, 450);
   const idle = new THREE.CanvasTexture(canvas);
   idle.colorSpace = THREE.SRGBColorSpace;
   const screen = kit.mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: idle }), x - 0.04, y, z);
