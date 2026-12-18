@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
-export function createFountainJets(group, { x, z, count = 96, size = .035, color = 0xb9e4f2, height = 1.32, spread = 1.18, radius = .12, arc = 2.6, fall = .96, speed = .9 }) {
+export function createFountainJets(group, { x, z, count = 96, size = .035, color = 0xb9e4f2, height = 1.32, spread = 1.18, radius = .12, arc = 2.6, fall = height - .39, speed = .9 }) {
   const material = new THREE.MeshPhysicalMaterial({
-    color, roughness: .12, metalness: .05, clearcoat: 1, clearcoatRoughness: .08,
-    transparent: true, opacity: .68, depthWrite: false
+    color, roughness: .24, metalness: 0, clearcoat: .25, clearcoatRoughness: .18,
+    transparent: true, opacity: .48, depthWrite: false
   });
   let elapsed = 0;
   const jetMeshes = [];
@@ -18,9 +18,9 @@ export function createFountainJets(group, { x, z, count = 96, size = .035, color
   };
   for (let i = 0; i < 8; i++) {
     const angle = i * Math.PI / 4;
-    const points = Array.from({ length: 9 }, (_, j) => position(angle, j / 8 * .58, new THREE.Vector3()));
+    const points = Array.from({ length: 9 }, (_, j) => position(angle, j / 8 * .38, new THREE.Vector3()));
     const curve = new THREE.CatmullRomCurve3(points);
-    const jet = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, size * .46, 6, false), material);
+    const jet = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, size * .29, 6, false), material);
     jets.add(jet);
     const attribute = jet.geometry.attributes.position;
     attribute.setUsage(THREE.DynamicDrawUsage);
@@ -54,7 +54,7 @@ export function createFountainJets(group, { x, z, count = 96, size = .035, color
       for (const { jet, angle, original } of jetMeshes) {
         const attribute = jet.geometry.attributes.position;
         for (let i = 0; i < attribute.count; i++) {
-          const phase = Math.floor(i / 7) / 12 * .58;
+          const phase = Math.floor(i / 7) / 12 * .38;
           const sway = Math.sin(elapsed * 5 - phase * 9 + angle * 2) * .025 * Math.sin(Math.PI * phase);
           const initial = Math.sin(-phase * 9 + angle * 2) * .025 * Math.sin(Math.PI * phase);
           attribute.setXYZ(i, original[i * 3] - Math.sin(angle) * (sway - initial),
@@ -66,11 +66,11 @@ export function createFountainJets(group, { x, z, count = 96, size = .035, color
     drops.count = Math.max(1, activeCount);
     for (let i = 0; i < drops.count; i++) {
       const p = particles[i];
-      const phase = .48 + .52 * ((elapsed * speed * p.rate + p.offset) % 1);
+      const phase = .30 + .70 * ((elapsed * speed * p.rate + p.offset) % 1);
       position(p.angle, phase, transform.position);
       tangent.set(Math.cos(p.angle) * spread, arc * (1 - 2 * phase) - fall, Math.sin(p.angle) * spread).normalize();
       transform.quaternion.setFromUnitVectors(up, tangent);
-      transform.scale.set(p.scale * .65, p.scale * 1.8, p.scale * .65);
+      transform.scale.set(p.scale * .45, p.scale * 1.15, p.scale * .45);
       transform.updateMatrix();
       drops.setMatrixAt(i, transform.matrix);
     }
