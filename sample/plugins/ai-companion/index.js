@@ -354,18 +354,21 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           },cancel:()=>{if(order===id)order='follow';}};
         }
       });
-      function doTrick(trick,sender){
+      // self は AI が自分から始めた行動。頼まれたときの返事と終わりの発言を出さない
+      let selfTrick=false;
+      function doTrick(trick,sender,self=false){
         const playing=currentGame(),gesture=EMOTES.includes(trick.id);
         if(playing&&!(gesture&&playing.calm?.()))return false;
         tricks.cancel();trickFailed=false;body?.stand();
         if(!tricks.start(trick))return false;
         leader=sender;
-        say(t(`aiCompanion.trick.${gesture?'emote':trick.id}`),'joy');
+        selfTrick=self;
+        if(!self)say(t(`aiCompanion.trick.${gesture?'emote':trick.id}`),'joy');
         return true;
       }
-      function startTrick(trick,sender){
+      function startTrick(trick,sender,self=false){
         let started=false;
-        const begin=()=>{started=doTrick(trick,sender);return started;};
+        const begin=()=>{started=doTrick(trick,sender,self);return started;};
         if(body.seat)body.stand();else if(!begin())return false;
         return {poll:()=>{
           if(!started){if(body.seat)return 'running';if(!begin())return 'failed';}
@@ -374,12 +377,12 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       }
       for(const id of ['circle','spin','jump','wander'])context.register('ai-action',id,{
         ...TOOL_SPECS[id],available:()=>present()&&!currentGame(),
-        execute:(args,{sender})=>startTrick({id,...args},sender)
+        execute:(args,{sender,self})=>startTrick({id,...args},sender,self)
       });
       context.register('ai-action','emote',{
         ...TOOL_SPECS.emote,
         available:()=>present()&&(!currentGame()||currentGame()?.calm?.()),
-        execute:({name},{sender})=>startTrick({id:name,count:1},sender)
+        execute:({name},{sender,self})=>startTrick({id:name,count:1},sender,self)
       });
       function occupied(seat){
         const close=p=>Math.hypot(p.x-seat.x,p.z-seat.wz)<.45;
@@ -406,7 +409,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         }else if(roll<.55)tricks.play(['wave','cheer','clap'][Math.floor(Math.random()*3)]);
         else if(roll<.75){tricks.cancel();tricks.start({id:Math.random()<.5?'jump':'spin'});}
       }
-      function startSit(sender){
+      function startSit(sender,self=false){
         if(currentGame()||!body?.isVisible())return false;
         if(body.seatStatus()==='done'&&!occupied(body.seat))return true;
         const at=body.record.position,world={boxes:player.areas.colliders(),bounds:player.areas.bounds()};
@@ -416,10 +419,10 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           return findPath(at,front,{...world,done:p=>Math.hypot(p.x-front.x,p.z-front.z)<.18})!==null;
         });
         if(!seat||!body.sit(seat))return false;
-        tricks.cancel();leader=sender;order='wait';say(t('aiCompanion.trick.sit'));
+        tricks.cancel();leader=sender;order='wait';if(!self)say(t('aiCompanion.trick.sit'));
         return {poll:()=>occupied(seat)?'failed':body?.seatStatus()??'failed',cancel:()=>body?.stand()};
       }
-      context.register('ai-action','sit',{...TOOL_SPECS.sit,available:()=>present()&&!currentGame()&&chairCandidates().length>0,execute:(_args,{sender})=>startSit(sender)});
+      context.register('ai-action','sit',{...TOOL_SPECS.sit,available:()=>present()&&!currentGame()&&chairCandidates().length>0,execute:(_args,{sender,self})=>startSit(sender,self)});
       context.register('ai-action','stand',{...TOOL_SPECS.stand,available:()=>present()&&!currentGame(),execute:()=>{body.stand();return {poll:()=>!body.seat?'done':'running'};}});
       hooks.filter('player:seat-occupied',(value,seat)=>{
         const actor=leads()?body:guest?.body;
@@ -450,15 +453,17 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             if(!present()||!talk||brain.status()!=='ready')continue;
             const playing=currentGame(),here=player.areas.currentId();
             const facts=(playing?.situation()??[PLACES[here]?[PLACES[here]]:['aiCompanion.prompt.area',{area:here??'-'}]]).map(([key,values])=>t(key,values));
-            const offered=availableTools(actions);
+            // 自分から動くときは、今の歩き回りや追従と重なるツールを見せない
+            const offered=availableTools(actions).filter(tool=>!self||!['wander','follow','wait','stand'].includes(tool.name));
             const prompt=buildMessages({system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts,tools:offered,history:history.slice(-HISTORY),text});
             const raw=await brain.reply(prompt.messages,{structured:true,tools:prompt.tools});
             if(version!==requestVersion||!present()||!talk||here!==player.areas.currentId()||playing!==currentGame()||sender&&!people().some(p=>p.id===sender))continue;
             const call=parseAgentOutput(raw);
             if(call?.tool||call?.steps){
-              const accepted=plan.start(call.steps??[call],offered,{sender,valid:()=>version===requestVersion&&present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!playing||!playing.progress?.(ID)?.danger)&&(!sender||people().some(p=>p.id===sender))});
+              const accepted=plan.start(call.steps??[call],offered,{sender,self,valid:()=>version===requestVersion&&present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!playing||!playing.progress?.(ID)?.danger)&&(!sender||people().some(p=>p.id===sender))});
               if(!accepted&&!self)say(t('aiCompanion.say.cannotAct'));
-              if(!self)history.push({role:'user',content:text},{role:'assistant',content:accepted?JSON.stringify(call):JSON.stringify({reply:t('aiCompanion.say.cannotAct')})});
+              if(self){if(accepted)history.push({role:'assistant',content:JSON.stringify(call)});}
+              else history.push({role:'user',content:text},{role:'assistant',content:accepted?JSON.stringify(call):JSON.stringify({reply:t('aiCompanion.say.cannotAct')})});
             }else if(call?.reply){
               // Keep explicit offline commands working if the model only talks.
               if(!self&&!/してから|したら|その後|次に|\bthen\b|\bafter\b/i.test(text)&&fallback(text,sender))continue;
@@ -587,7 +592,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           intent.action = { ...intent.action, id: emote };
           if (!moodTime) [mood, moodTime] = ['joy', 1];
         }
-        if(done){trickFailed=done.endsWith('Blocked');say(t(`aiCompanion.trick.${done}`),trickFailed?'sad':'joy');}
+        if(done){trickFailed=done.endsWith('Blocked');if(selfTrick)selfTrick=false;else say(t(`aiCompanion.trick.${done}`),trickFailed?'sad':'joy');}
         moodTime = Math.max(0, moodTime - dt);
         // 怖がる視線と震え（hotelFear・hotelGaze）も表情に含める
         intent.action = face
