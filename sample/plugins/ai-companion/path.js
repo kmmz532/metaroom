@@ -1,5 +1,5 @@
 // 当たり判定の箱（{ minX, maxX, minZ, maxZ }）を避ける経路を、格子の上の A* で求める
-import { overlapsBoxXZ as inside } from 'metaroom/player/collision.js';
+import { overlapsBoxXZ as inside, withinBoundsXZ } from 'metaroom/player/collision.js';
 export function isFree(p, boxes, radius) {
   for (let i = 0; i < boxes.length; i++) if (inside(p, boxes[i], radius)) return false;
   return true;
@@ -110,7 +110,7 @@ export function findPath(from, goal, { boxes, bounds, done, radius = 0.22, cell 
     if (!free[id]) {
       const px = from.x + x * cell;
       const pz = from.z + z * cell;
-      free[id] = px >= bounds.minX && px <= bounds.maxX && pz >= bounds.minZ && pz <= bounds.maxZ ? 1 : 2;
+      free[id] = withinBoundsXZ({ x: px, z: pz }, bounds) ? 1 : 2;
     }
     return free[id] === 1;
   };
@@ -170,7 +170,7 @@ export function freeSpotNear(center, yaw, { boxes, bounds, radius = 0.22 }) {
   for (const distance of [1.1, 0.8, 1.5, 0.5]) {
     for (const turn of [1.9, -1.9, 1.3, -1.3, 0.7, -0.7, 0, 2.5, -2.5, Math.PI]) {
       const p = { x: center.x + Math.sin(yaw + turn) * distance, z: center.z + Math.cos(yaw + turn) * distance };
-      const within = p.x >= bounds.minX && p.x <= bounds.maxX && p.z >= bounds.minZ && p.z <= bounds.maxZ;
+      const within = withinBoundsXZ(p, bounds);
       if (within && isFree(p, boxes, radius) && clearLine(center, p, boxes, radius * 0.5)) return p;
     }
   }
@@ -182,7 +182,7 @@ export function spotBeside(center, yaw, from, { boxes, bounds, preferredSide, ra
   return (
     [1.9, -1.9]
       .map((turn) => ({ x: center.x + Math.sin(yaw + turn) * 1.2, z: center.z + Math.cos(yaw + turn) * 1.2, side: Math.sign(turn) }))
-      .filter(p => !bounds || (p.x >= bounds.minX && p.x <= bounds.maxX && p.z >= bounds.minZ && p.z <= bounds.maxZ))
+      .filter(p => !bounds || (withinBoundsXZ(p, bounds)))
       .filter((p) => isFree(p, boxes, radius) && clearLine(center, p, boxes, radius * 0.5))
       .sort((a, b) => (Number(b.side === preferredSide) - Number(a.side === preferredSide)) || Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0] ?? null
   );
