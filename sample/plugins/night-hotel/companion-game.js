@@ -1,7 +1,7 @@
 // AIの仲間（ai-companion プラグイン）が、ホテルでどう動くかを決める。
 // 仲間は party の1人として扱い、鍵を取る・隠れるなどは、参加者と同じ検査（hostAct）を通す。
 // 部屋の配置は知っていても、鍵は引き出しや部屋を順に開けて見つかったものだけを取る
-import { circuitOn, closetCode, closetIndex, closetRoom, FINALE_CIRCUITS, finaleReady, firstRoom, hasRoomBit, isChasePhase, isClosetHidden, isEliminated, keyAccessible, livingMembers, objectiveReady, openedDrawers, roomUnpowered, sideKeyTaken, sideOpen, sideUnlocked, CHASE_CROUCH_SPEED } from './game.js';
+import { difficultyOf, circuitOn, closetCode, closetIndex, closetRoom, FINALE_CIRCUITS, finaleReady, firstRoom, hasRoomBit, isChasePhase, isClosetHidden, isEliminated, keyAccessible, livingMembers, objectiveReady, openedDrawers, roomUnpowered, sideKeyTaken, sideOpen, sideUnlocked, CHASE_CROUCH_SPEED } from './game.js';
 import { CHASE_START, ROOM_COUNT } from '../../rooms/night-hotel/room-plan.js';
 import { motionDelay } from './interaction-motion.js';
 import { findPath } from '../ai-companion/path.js';
@@ -131,8 +131,8 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
         ...((base.hotelHidden || intent.visible === false) && { hotelHeld: '', hotelLight: false, hotelLightDraw: 0, hotelBeam: false }) } };
     };
 
-    if (runKey !== `${s.seed}:${s.attempt}`) {
-      runKey = `${s.seed}:${s.attempt}`;
+    if (runKey !== `${s.seed}:${s.attempt}:${difficultyOf(s)}`) {
+      runKey = `${s.seed}:${s.attempt}:${difficultyOf(s)}`;
       reset();
     }
     if (roomNumber !== s.room) {
@@ -221,10 +221,10 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     if (isChasePhase(s.phase)) {
       if (s.phase === 'chase-intro' && s.time < 2.5) return finish({ face: player });
       const goal = s.phase === 'chase' ? frontier.exit : frontier.spawn;
-      // プレイヤーが出口で待っているのに着けないときは、足止めしないよう隣へ移る
+      // Normal permits a catch-up assist; Hard requires reaching the exit on foot.
       const late = !lead && s.phase === 'chase' && atExitApproach(frontier.layout, player) && !atExitApproach(frontier.layout, at);
       exitWait = late ? exitWait + dt : 0;
-      if (exitWait > 1.2) {
+      if (exitWait > 1.2 && difficultyOf(s) !== 'hard') {
         exitWait = 0;
         return finish({ place: true });
       }
