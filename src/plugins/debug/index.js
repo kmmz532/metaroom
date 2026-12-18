@@ -8,6 +8,7 @@
 // パネルは最初のフレームで作る（ほかの機能が登録し終えてから）
 // API: { log, enabled, report() }。コンソールからは metaroomDebug で使う
 import { createDebugLog, createDebugPanel, DEBUG_ENABLED, debugButton, pickObject } from '../../debug.js';
+import { loadPref, savePref } from '../../prefs.js';
 import { sceneStatistics } from '../../performance-monitor.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
@@ -41,6 +42,12 @@ export default function debug({ log: sharedLog = null } = {}) {
       const log = sharedLog ?? createDebugLog({ renderer });
       const { performance: monitor } = context.app;
       const enabled = DEBUG_ENABLED && Boolean(monitor);
+      let panelPreference = loadPref('debug-panel', false);
+      context.settings.addSection({ id: 'debug', order: 999, label: t('metaroom.debug.settings'), items: () => [
+        { type: 'toggle', label: t('metaroom.debug.panel'), note: t('metaroom.debug.reload'), value: () => panelPreference, set: value => { panelPreference = value; savePref('debug-panel', value); } },
+        { type: 'button', label: t('metaroom.debug.apply'), button: t('metaroom.debug.apply'), run: () => location.reload() },
+        ...context.hooks.applyFilters('settings:debug', [])
+      ] });
       if (!enabled) return { log, enabled, report: () => '' };
 
       const sceneLines = () => {
