@@ -53,5 +53,9 @@
   "sample.update.error": "Could not update. Check your connection.",
   "sample.touch.sit": "Sit / stand",
   "sample.touch.crouch": "Crouch",
-  "sample.touch.jump": "Jump"
+  "sample.touch.jump": "Jump",
+  "sample.portal.settings": "Portals",
+  "sample.portal.auto": "Enter portals automatically",
+  "sample.portal.garden": "Garden",
+  "sample.portal.room": "Room"
 }
