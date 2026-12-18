@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { addFountainWater } from './water.js';
 import { createFountainJets } from './fountain.js';
-import { WALKWAYS, walkwayConflicts, unreachableDestinations, reachabilityGrid } from './layout.js';
+import { GARDEN_PATHS, walkwayConflicts, unreachableDestinations, reachabilityGrid } from './layout.js';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 
 import { createHotelExterior, HOTEL_SITE } from './hotel.js';
@@ -118,29 +118,8 @@ export function createGarden(gardenGroup, { loadTextures = true } = {}) {
   }
 
   ground(0, -9, 48, 66, grass, 0.002);
-  const paths = [];
-  function path(x, z, w, d, y) {
-    paths.push({ x, z, w, d });
-    ground(x, z, w, d, stone, y);
-  }
-  path(0, -31, 4, 14, 0.004);
-  path(-4, -22, 8, 3, 0.008);
-  for (const walkway of WALKWAYS) {
-    path(walkway.x, walkway.z, walkway.width, walkway.depth, walkway.id === 'central' ? 0.004 : 0.006);
-  }
-  path(-11, 0, 26, 3, 0.005);
-  path(7, 0, 10, 3, 0.005);
-  path(3, -19, 2, 10, 0.005);
-  for (const side of [-1, 1]) {
-    path(side * 15, -11, 12, 2, 0.010 + (side > 0 ? 0.001 : 0));
-    if (side < 0) path(-10, 15, 2, 12, 0.012);
-    path(side * 10, -15, 2, 12, 0.012);
-  }
-  // Continuous paths connect both portals, the mirror and the central plaza.
-  path(3, -10, 2, 8, 0.007);
-  for (const side of [-1, 1]) {
-    path(side * 10, 0, 2, 20, 0.008);
-    path(0, side * 11, 22, 2, 0.009);
+  for (const { x, z, width, depth, y } of GARDEN_PATHS) {
+    ground(x, z, width, depth, stone, y);
   }
   const createHotelAnimation = createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow, flowers, group,
     addSeat: (x, z, seatY, faceYaw) => seats.push({ x: GARDEN.x + x, wz: GARDEN.z + z, seatY, faceYaw }) });
@@ -396,7 +375,7 @@ export function createGarden(gardenGroup, { loadTextures = true } = {}) {
   // Report layout regressions without changing collision or rendering behavior.
   if (import.meta.env?.DEV) {
     for (const collider of colliders) {
-      const overlaps = paths.some(({ x, z, w, d }) =>
+      const overlaps = GARDEN_PATHS.some(({ x, z, width: w, depth: d }) =>
         collider.minX < GARDEN.x + x + w / 2 &&
         collider.maxX > GARDEN.x + x - w / 2 &&
         collider.minZ < GARDEN.z + z + d / 2 &&
