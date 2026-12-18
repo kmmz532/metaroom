@@ -57,7 +57,9 @@ export function createVisibilityCapture(renderer, width = 160, height = 90) {
       material.uniforms.uvOffset.value.set((x * size.x / width - copyX) / sw, ((height - bottom) * size.y / height - copyY) / sh);
       material.uniforms.uvScale.value.set(rw * size.x / width / sw, rh * size.y / height / sh);
       renderer.copyFramebufferToTexture(texture, origin.set(copyX, copyY));
-      target.setSize(rw, rh);
+      // Keep the mask target allocated at its maximum size. Render only
+      // the requested rectangle using a target-local viewport.
+      target.viewport.set(0, 0, rw, rh);
       const region = pixels.subarray(0, rw * rh * 4);
       let read;
       try {
