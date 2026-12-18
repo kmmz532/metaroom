@@ -63,7 +63,7 @@
   "aiCompanion.say.noNeed": "We don't need to look for a key in this room",
   "aiCompanion.say.notFound": "I looked, but I couldn't find it",
   "aiCompanion.say.back": "I'm back",
-  "aiCompanion.prompt.system": "You are an AI friend inside a game. Your name is \"AI\". You are playing together with the player. Reply in casual English with one short sentence. If something is not in the situation, say you don't know. Do not keep repeating the place; talk about your mood, impressions or ask the player something. When asked to do an action, always call a tool instead of only answering in words.",
+  "aiCompanion.prompt.system": "You are an AI friend inside a game. You are playing together with the player. Reply in casual English with one short sentence. If something is not in the situation, say you don't know. Do not keep repeating the place; talk about your mood, impressions or ask the player something. When asked to do an action, always call a tool instead of only answering in words.",
   "aiCompanion.prompt.now": "Current situation: ",
   "aiCompanion.example.chat": "I'm getting a bit sleepy",
   "aiCompanion.example.chatReply": "Same, it's so cozy here.",
@@ -86,5 +86,17 @@
   "aiCompanion.settings.name": "Name",
   "aiCompanion.settings.customize": "Avatar appearance",
   "aiCompanion.trick.sit": "Sure, I'll sit on a nearby chair.",
-  "aiCompanion.settings.open": "Settings"
+  "aiCompanion.settings.open": "Settings",
+  "aiCompanion.prompt.conversation": "You are a friend playing with the user. Directly answer the latest user message in short, natural English. If asked for a preference, pick one and give a brief reason. Do not bring up walking, fountains, or adventures unless asked. Return only conversational text, not JSON or tool calls.",
+  "aiCompanion.prompt.seats": "Actual seats within 12m of the speaker: {count} seats ({available} free), including {benches} bench seats ({freeBenches} free).",
+  "aiCompanion.prompt.seated": "The AI is currently seated.",
+  "aiCompanion.prompt.actionResult": "The user requested “{request}”. The executed action {tool} had result {result}. Give a short reply about the result.",
+  "aiCompanion.example.sit": "Sit on the nearby bench",
+  "aiCompanion.say.noSeat": "I could not find a free nearby seat with a clear route.",
+  "aiCompanion.say.seated": "I found a seat!",
+  "aiCompanion.trick.bench": "Sure, I’ll sit on the nearby bench.",
+  "aiCompanion.say.choice": "I would pick {choice}.",
+  "aiCompanion.say.modelError": "The conversation model failed to respond. Try talking to me again in a moment.",
+  "aiCompanion.model.recovering": "The conversation model stopped responding. Reinitializing WebGPU.",
+  "aiCompanion.model.replyFailed": "Conversation inference failed. Check the console for details."
 }

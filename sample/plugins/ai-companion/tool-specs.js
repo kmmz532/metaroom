@@ -14,7 +14,7 @@ export const TOOL_SPECS = {
   jump: { description: 'Jump / ジャンプする', args: { count } },
   wander: { description: 'Walk around nearby at random / うろうろする、散歩する', args: { seconds: { type: 'integer', min: 3, max: 30, default: 10 } } },
   emote: { description: 'Play a gesture / 身振りをする', args: { name: { type: 'enum', values: EMOTES } } },
-  sit: { description: 'Find a nearby available chair, walk to it and sit / 近くの空いている椅子に座る', args: {} },
+  sit: { description: 'Walk to an available seat near the speaker and sit; use target=bench for a bench / 近くの空席・ベンチに座る', args: { target: { type: 'enum', values: ['any', 'bench'], default: 'any' } } },
   stand: { description: 'Stand up from a chair / 椅子から立つ', args: {} }
 };
 
@@ -24,7 +24,8 @@ export function examples(say) {
   return [
     { user: say('aiCompanion.example.chat'), reply: say('aiCompanion.example.chatReply') },
     { user: say('aiCompanion.example.act'), call: '[emote(name="wave")]', tool: 'emote' },
-    { user: say('aiCompanion.example.stay'), call: '[wait()]', tool: 'wait' }
+    { user: say('aiCompanion.example.stay'), call: '[wait()]', tool: 'wait' },
+    { user: say('aiCompanion.example.sit'), call: '[sit(target="bench")]', tool: 'sit' }
   ];
 }
 function exampleTurns(shots, tools) {

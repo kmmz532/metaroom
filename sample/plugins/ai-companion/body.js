@@ -12,7 +12,7 @@ import { createGait, headLookToward, rigHipY } from 'metaroom/avatar/pose.js';
 import { clearLine, findPath, freeSpotNear, isFree, spotBeside } from './path.js';
 import { avatarPartPosition } from 'metaroom/player/view-camera.js';
 import { withinBoundsXZ } from 'metaroom/player/collision.js';
-import { createSitting } from 'metaroom/player/sitting.js';
+import { createSitting, seatFront } from 'metaroom/player/sitting.js';
 import { companionFearFace } from '../surprised/scared-face.js';
 
 const WALK = 1.9;
@@ -171,14 +171,14 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     }
     record.seated=0;
     if(requestedSeat){
-      const seat=requestedSeat,yaw=seat.approachYaw??seat.faceYaw;
-      const front={x:seat.x+Math.sin(yaw)*.42,z:seat.wz+Math.cos(yaw)*.42};
-      if(distance(position,front)<.18){
+      const seat=requestedSeat,front=seatFront(seat);
+      const approachClear=p=>clearLine(p,front,world.boxes(),.22);
+      if(distance(position,front)<=.16&&approachClear(position)){
         seatActor.rotation.y=record.heading;sitting.sitDown(seat);
         if(!sitting.state.active)requestedSeat=null;
         render(dt,0,{...intent,crouch:false},null);return;
       }
-      intent={...intent,goal:front,reach:.16,rescue:false,run:false,crouch:false,face:null};
+      intent={...intent,goal:front,reach:.16,accept:approachClear,rescue:false,run:false,crouch:false,face:null};
     }
     if (lastFriend && lastFriend.id !== intent.friend?.id) {
       lastFriend = null;

@@ -41,8 +41,8 @@ export function createKit(group, origin, materials) {
       ...(topY === undefined ? {} : { topY })
     });
   }
-  function seat(x, z, seatY, faceYaw, approachYaw) {
-    seats.push({ x: origin.x + x, wz: origin.z + z, seatY, faceYaw, ...(approachYaw === undefined ? {} : { approachYaw }) });
+  function seat(x, z, seatY, faceYaw, approachYaw, kind) {
+    seats.push({ x: origin.x + x, wz: origin.z + z, seatY, faceYaw, ...(approachYaw === undefined ? {} : { approachYaw }), ...(kind ? { kind } : {}) });
   }
   return { group, colliders, seats, mesh, box, ground, solid, seat, ico, cylinder };
 }
@@ -111,7 +111,7 @@ export function bench(kit, m, x, z, { length = 1.8, faceYaw = 0, seats = 2, spac
   for (let i = 0; i < seats; i++) {
     const t = (i - (seats - 1) / 2) * spacing;
     const inset = back ? -behind * 0.08 : 0;
-    kit.seat(alongX ? x + t : x + inset, alongX ? z + inset : z + t, 0.54, faceYaw, approachYaw);
+    kit.seat(alongX ? x + t : x + inset, alongX ? z + inset : z + t, 0.54, faceYaw, approachYaw, 'bench');
   }
 }
 

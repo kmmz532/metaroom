@@ -63,7 +63,7 @@
   "aiCompanion.say.noNeed": "この部屋は、もう鍵を探さなくて大丈夫だよ",
   "aiCompanion.say.notFound": "探したけど、見つからなかった",
   "aiCompanion.say.back": "お待たせ、戻ったよ",
-  "aiCompanion.prompt.system": "あなたはゲームの中の友だちのAIです。名前は「AI」です。プレイヤーと一緒に遊んでいます。日本語の話し言葉で、1文だけ短く答えます。状況に書かれていないことは「わからない」と言います。場所の説明を繰り返さず、気分、感想、プレイヤーへの質問など、いろいろな話題で話します。頼まれた動作は、言葉だけで答えず、必ずツールで実行します。",
+  "aiCompanion.prompt.system": "あなたはゲームの中の友だちのAIです。プレイヤーと一緒に遊んでいます。日本語の話し言葉で、1文だけ短く答えます。状況に書かれていないことは「わからない」と言います。場所の説明を繰り返さず、気分、感想、プレイヤーへの質問など、いろいろな話題で話します。頼まれた動作は、言葉だけで答えず、必ずツールで実行します。",
   "aiCompanion.prompt.now": "今の状況: ",
   "aiCompanion.example.chat": "なんか眠くなってきた",
   "aiCompanion.example.chatReply": "わかる、ぽかぽかしてるもんね。",
@@ -86,5 +86,17 @@
   "aiCompanion.settings.name": "名前",
   "aiCompanion.settings.customize": "アバターの外見",
   "aiCompanion.trick.sit": "うん、近くの椅子に座るね",
-  "aiCompanion.settings.open": "設定"
+  "aiCompanion.settings.open": "設定",
+  "aiCompanion.prompt.conversation": "あなたはプレイヤーと遊んでいる友だちです。直前のユーザーの発言に直接答え、日本語の自然な話し言葉で短く返事をしてください。好みを聞かれたらどちらかを選び、理由を一言添えます。頼まれていない散歩・噴水・冒険の話を始めないでください。会話ではツール呼び出しやJSONを出さず、答えの文章だけを返してください。",
+  "aiCompanion.prompt.seats": "発言者の周囲12mの実際の座席: {count}席（空き{available}席）、うちベンチ{benches}席（空き{freeBenches}席）。",
+  "aiCompanion.prompt.seated": "AIは現在、座席に着席している。",
+  "aiCompanion.prompt.actionResult": "ユーザーの依頼「{request}」に対して、実行した行動 {tool} の結果は {result} だった。結果について短く返事をして。",
+  "aiCompanion.example.sit": "近くのベンチに座って",
+  "aiCompanion.say.noSeat": "近くに座れる空席か、そこまでの通れる道が見つからなかったよ。",
+  "aiCompanion.say.seated": "座れたよ。",
+  "aiCompanion.trick.bench": "うん、近くのベンチに座るね。",
+  "aiCompanion.say.choice": "私は{choice}かな。",
+  "aiCompanion.say.modelError": "会話モデルの推論に失敗したみたい。少し待ってから話しかけてね。",
+  "aiCompanion.model.recovering": "会話モデルの応答が停止したため、WebGPUを再初期化しています。",
+  "aiCompanion.model.replyFailed": "会話モデルの推論でエラーが発生しました。コンソールを確認してください。"
 }

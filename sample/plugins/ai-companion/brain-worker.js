@@ -1,5 +1,5 @@
 // 会話モデルを Transformers.js で動かす Worker。モデルはブラウザーが Hugging Face から取得し、Cache API に保存する
-import { pipeline } from '@huggingface/transformers';
+import { env, InterruptableStoppingCriteria, pipeline } from '@huggingface/transformers';
 import { MODEL, REVISION } from './model.js';
 
 let reported = 0;
@@ -17,6 +17,10 @@ async function load() {
   const generate = await pipeline('text-generation', MODEL, { revision: REVISION, device: 'webgpu', dtype, progress_callback });
   // 実際に生成できることを確かめ、シェーダーの準備も済ませる
   await generate([{ role: 'user', content: 'こんにちは' }], { max_new_tokens: 1 });
+  // Observe the device actually used by ONNX Runtime, when exposed by its backend.
+  const device = env.backends.onnx.webgpu?.device;
+  device?.lost?.then(info => postMessage({ type: 'device-lost', message: 'WebGPU device lost: ' + info.reason + ' ' + info.message }));
+  device?.addEventListener?.('uncapturederror', event => console.error('AI companion WebGPU:', event.error.message));
   return generate;
 }
 const loading = load();
@@ -26,27 +30,36 @@ loading.then(
 );
 
 let queue = Promise.resolve();
-onmessage = ({ data: { id, messages, structured, tools, temperature } }) => {
+const pending = new Map();
+onmessage = ({ data: { type, id, messages, structured, tools, temperature } }) => {
+  if (type === 'cancel') { pending.get(id)?.interrupt(); return; }
+  const stopping = new InterruptableStoppingCriteria();
+  pending.set(id, stopping);
   queue = queue.then(async () => {
     let text = '';
     try {
       const generate = await loading;
+      if (stopping.interrupted) return;
       const [output] = await generate(messages, {
         max_new_tokens: structured ? 192 : 64,
+        stopping_criteria: stopping,
         return_full_text: false,
         // ツールを選ぶ回も少しだけ揺らし、同じ入力に毎回同じ返事をしないようにする
         do_sample: true,
         temperature: temperature ?? (structured ? 0.3 : 0.5),
         top_k: 50,
-        repetition_penalty: 1.05,
+        repetition_penalty: structured ? 1.05 : 1.12,
         ...(tools?.length && { tokenizer_encode_kwargs: { tools } })
       });
       const generated=output?.generated_text;
       text=typeof generated==='string'?generated:generated?.at(-1)?.content??'';
       if(typeof text!=='string')text='';
     } catch (error) {
+      if (stopping.interrupted) return;
       console.error('AI companion reply failed', error);
-    }
-    postMessage({ type: 'reply', id, text });
+      postMessage({ type: 'reply-error', id, message: String(error?.message || error) });
+      return;
+    } finally { pending.delete(id); }
+    if (!stopping.interrupted) postMessage({ type: 'reply', id, text });
   });
 };

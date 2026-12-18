@@ -17,6 +17,12 @@ const SIT_FRONT = 0.42; // 椅子の前で振り向く位置（座面中心か�
 const SIT_DURATION = 0.9;
 const RISE_DURATION = 0.75;
 
+export function seatFront(seat) {
+  const yaw = seat.approachYaw ?? seat.faceYaw;
+  const distance = seat.approachDistance ?? SIT_FRONT;
+  return { x: seat.x + Math.sin(yaw) * distance, z: seat.wz + Math.cos(yaw) * distance };
+}
+
 export function createSitState() {
   return {
     active: false,
@@ -96,8 +102,8 @@ export function createSitting({
       return;
     }
     Object.assign(sitState, { active: true, phase: 'approach', seat });
-    const approachYaw = seat.approachYaw ?? seat.faceYaw;
-    sitState.front.set(seat.x + Math.sin(approachYaw) * SIT_FRONT, 0, seat.wz + Math.cos(approachYaw) * SIT_FRONT);
+    const front = seatFront(seat);
+    sitState.front.set(front.x, 0, front.z);
     // 机の下に入り込まないよう、振り向く位置は当たり判定の外に置く
     movement.resolveCollisions(sitState.front);
     // 股関節を座面中心より少し背もたれ寄りに置き、太ももの厚み分だけ浮かせる

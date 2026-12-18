@@ -44,12 +44,13 @@ export function createChatOverlay({ config, t, onSend, parent = document.body, t
 
   // kind: chat（発言）/ self（自分の発言）/ system（参加・退出などのお知らせ）
   const show = ({ name = '', text, kind = 'chat' }) => {
+    const atBottom = !isOpen || log.scrollHeight - log.scrollTop - log.clientHeight <= 24;
     const line = el('li', `chat-overlay-line is-${kind}`);
     if (name) line.append(el('span', 'chat-overlay-name', { textContent: name }));
     line.append(document.createTextNode(text));
     log.append(line);
     while (log.children.length > config.maxLines) log.firstElementChild.remove();
-    log.scrollTop = log.scrollHeight;
+    if (atBottom) log.scrollTop = log.scrollHeight;
     setTimeout(() => line.classList.add('is-fading'), config.visibleMs);
     setTimeout(() => line.classList.add('is-old'), config.visibleMs + config.fadeMs);
   };

@@ -1,75 +1,127 @@
-// 会話モデルの窓口。モデルの読み込みと文の生成は、描画を止めないよう Worker で行う
+// The model lives in a Worker so that inference cannot block rendering.
 const STALLED_MS = 90000;
+const GPU_ERROR = /device.{0,12}lost|gpu.{0,24}(?:lost|crash|error|memory)|GPUDevice|GPUBuffer|GPUQueue|out of memory|DXGI_ERROR/i;
 const createWorker = () => new Worker(new URL('./brain-worker.js', import.meta.url), { type: 'module' });
 
-export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = () => navigator.gpu, stalledMs = STALLED_MS } = {}) {
+export function createBrain({ onStatus = () => {}, spawn = createWorker, gpu = () => navigator.gpu, stalledMs = STALLED_MS, replyMs = STALLED_MS } = {}) {
   let worker = null;
   let watch = 0;
   let retries = 0;
+  let recoveries = 0;
   let status = 'off';
   let serial = 0;
+  let lastError = null;
   const waiting = new Map();
   function setStatus(next, detail) {
     status = next;
     onStatus(next, detail);
   }
-  // GPU の準備が、エラーを出さずに止まることがある。進まなければ1度だけやり直す
+  function finish(id, text) {
+    const request = waiting.get(id);
+    if (!request) return;
+    clearTimeout(request.timer);
+    waiting.delete(id);
+    request.resolve(text);
+  }
+  function shutdown() {
+    clearTimeout(watch);
+    worker?.terminate();
+    worker = null;
+    for (const id of waiting.keys()) finish(id, '');
+  }
+  function stop(next = 'off') {
+    shutdown();
+    setStatus(next);
+  }
+  function recover(detail) {
+    lastError = detail;
+    console.error('AI companion inference recovery:', detail);
+    shutdown();
+    if (recoveries++ < 1) {
+      retries = 0;
+      setStatus('recovering', detail);
+      launch();
+    } else stop('failed');
+  }
+  // A silent GPU/worker hang must not leave the user waiting forever.
   function watchLoading() {
     clearTimeout(watch);
     watch = setTimeout(() => {
+      lastError = 'Model loading timed out';
       console.error('AI companion model loading stalled');
-      worker.terminate();
+      shutdown();
       if (retries++ < 1) launch();
       else stop('failed');
     }, stalledMs);
   }
-  function stop(next = 'off') {
-    clearTimeout(watch);
-    worker?.terminate();
-    worker = null;
-    for (const resolve of waiting.values()) resolve('');
-    waiting.clear();
-    setStatus(next);
-  }
   function launch() {
-    worker = spawn();
+    const current = worker = spawn();
     watchLoading();
-    worker.onmessage = ({ data }) => {
+    current.onmessage = ({ data }) => {
+      if (worker !== current) return;
       if (data.type === 'unsupported') stop('unsupported');
       else if (data.type === 'progress') watchLoading();
       else if (data.type === 'ready') {
         clearTimeout(watch);
         setStatus('ready');
-      } else if (data.type === 'error') {
+      } else if (data.type === 'device-lost') recover(data.message || 'WebGPU device lost');
+      else if (data.type === 'error') {
+        lastError = data.message;
         console.error('AI companion model failed', data.message);
-        stop('failed');
+        if (GPU_ERROR.test(lastError)) recover(lastError);
+        else stop('failed');
+      } else if (data.type === 'reply-error') {
+        if (!waiting.has(data.id)) return;
+        lastError = data.message || 'Inference failed';
+        if (GPU_ERROR.test(lastError)) recover(lastError);
+        else {
+          console.error('AI companion reply failed', lastError);
+          finish(data.id, '');
+          onStatus('replyFailed', lastError);
+        }
       } else if (data.type === 'reply') {
-        waiting.get(data.id)?.(data.text);
-        waiting.delete(data.id);
+        if (!waiting.has(data.id)) return;
+        lastError = null;
+        recoveries = 0;
+        finish(data.id, data.text);
       }
     };
-    worker.onerror = (event) => {
-      console.error('AI companion worker failed', event.message);
-      stop('failed');
+    current.onerror = (event) => {
+      if (worker !== current) return;
+      if (status === 'ready') recover(event.message || 'Inference worker failed');
+      else {
+        lastError = event.message;
+        console.error('AI companion worker failed', lastError);
+        stop('failed');
+      }
     };
   }
   return {
     status: () => status,
+    lastError: () => lastError,
     start() {
       if (worker) return;
       if (!gpu()) return setStatus('unsupported');
-      retries = 0;
+      retries = recoveries = 0;
+      lastError = null;
       setStatus('loading');
       launch();
     },
     stop,
-    // 返事を作れなければ空文字列を返す
-    reply(messages,{structured=false,tools=null,temperature}={}) {
+    cancel() {
+      for (const id of waiting.keys()) {
+        try { worker?.postMessage({ type: 'cancel', id }); } catch {}
+        finish(id, '');
+      }
+    },
+    reply(messages, { structured = false, tools = null, temperature } = {}) {
       if (status !== 'ready') return Promise.resolve('');
       return new Promise((resolve) => {
         const id = ++serial;
-        waiting.set(id, resolve);
-        worker.postMessage({ id, messages, structured, tools, temperature });
+        const timer = setTimeout(() => recover('Inference timed out'), replyMs);
+        waiting.set(id, { resolve, timer });
+        try { worker.postMessage({ id, messages, structured, tools, temperature }); }
+        catch (error) { lastError = String(error?.message ?? error); finish(id, ''); onStatus('replyFailed', lastError); }
       });
     }
   };

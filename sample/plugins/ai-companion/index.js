@@ -21,7 +21,8 @@ import { buildMessages, examples, TOOL_SPECS } from './tool-specs.js';
 import { createStyle, DEFAULT_STYLE, ROAM_RADIUS, STYLES } from './style.js';
 import { openCustomizeDialog } from 'metaroom/plugins/avatar-customize/dialog.js';
 import { readCustomValue } from 'metaroom/avatar/avatar-customize.js';
-import { findPath } from './path.js';
+import { chooseSeat, nearbySeats, readSeatOrder, sequenceRequest } from './seating.js';
+import { answersChoice, buildConversationMessages, choiceOptions, wantsAction, worldQuestion } from './conversation.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 
@@ -81,7 +82,12 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       let area = null;
       let history = [];
       let requestVersion=0,queued=null,thinking=false;
-      function cancelAgent(){requestVersion++;queued=null;plan.cancel();}
+      let lastUserAt=-Infinity,lastFreeReplyAt=-Infinity;
+      function cancelAgent(cancelPlan=true){requestVersion++;queued=null;brain.cancel();if(cancelPlan)plan.cancel();}
+      function rememberTurn(text,reply){
+        history.push({role:'user',content:text},{role:'assistant',content:reply});
+        history=history.slice(-HISTORY);
+      }
       let mood;
       let moodTime = 0;
       const models = [...avatars];
@@ -365,11 +371,11 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       let trickFailed=false;
       // 会話モデルが選んだ行動は、結果をモデルに返し、モデル自身の言葉で話させる
       const plan=createActionPlan({registry:actions,
-        onFailure:ended=>{if(ended?.call)followUp(ended,'failed');else say(t('aiCompanion.say.cannotAct'));},
-        onComplete:ended=>{if(ended?.call)followUp(ended,'done');}});
-      function followUp({call,version},result){
+        onFailure:ended=>{if(!ended?.self)say(t(ended?.seatRequest?'aiCompanion.say.noSeat':'aiCompanion.say.cannotAct'));},
+        onComplete:ended=>{if(ended?.call&&!ended.self)followUp(ended,'done');else if(ended?.seatRequest)say(t('aiCompanion.say.seated'));}});
+      function followUp({call,version,text},result){
         if(!talk||brain.status()!=='ready'||version!==requestVersion||queued)return;
-        queued={followUp:{call,result},sender:null,version};
+        queued={followUp:{call,result,text},sender:null,version};
         void drainAgent();
       }
       const waitHandle=(seconds)=>({poll:dt=> (seconds-=dt)<=0?'done':'running'});
@@ -427,51 +433,69 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         return Boolean(player.sitState.active&&close(player.group.position)||mp.isSeatOccupied(seat));
       }
       const chairCandidates=()=>seats().filter(s=>!occupied(s));
-      // おまかせで歩き回る間に、ときどき自分から何かをする
+      const seatWorld=()=>({boxes:player.areas.colliders(),bounds:player.areas.bounds()});
+      // Autonomy stays independent of dialogue. Never interrupt an explicit plan,
+      // and do not fill the chat with idle narration while a person is speaking.
       function freeAction(dt){
         if(restClock){
           if((restClock-=dt)<=0){restClock=0;body.stand();}
           return;
         }
-        if((freeClock-=dt)>0||!tricks.roaming())return;
+        if(plan.active()||body.seat||(freeClock-=dt)>0||!tricks.roaming())return;
         freeClock=8+Math.random()*7;
-        // 会話モデルがあれば、話すか何をするかをモデル自身に決めさせる
-        if(talk&&brain.status()==='ready'&&!thinking&&!queued){
+        if(talk&&brain.status()==='ready'&&!thinking&&!queued&&performance.now()-lastUserAt>45000&&performance.now()-lastFreeReplyAt>60000){
+          lastFreeReplyAt=performance.now();
           queued={text:t('aiCompanion.prompt.free'),sender:null,version:requestVersion,self:true};
           void drainAgent();return;
         }
         const roll=Math.random();
         if(roll<.3){
-          const at=body.record.position,chair=chairCandidates().find(s=>Math.hypot(s.x-at.x,s.wz-at.z)<ROAM_RADIUS);
+          const at=body.record.position,chair=chooseSeat(chairCandidates(),at,at,seatWorld());
           if(chair&&body.sit(chair)){tricks.cancel();restClock=12+Math.random()*14;}
         }else if(roll<.55)tricks.play(['wave','cheer','clap'][Math.floor(Math.random()*3)]);
         else if(roll<.75){tricks.cancel();tricks.start({id:Math.random()<.5?'jump':'spin'});}
       }
-      function startSit(sender,self=false){
+      function startSit(sender,quiet=false,target='any'){
         if(currentGame()||!body?.isVisible())return false;
-        if(body.seatStatus()==='done'&&!occupied(body.seat))return true;
-        const at=body.record.position,world={boxes:player.areas.colliders(),bounds:player.areas.bounds()};
-        const candidates=chairCandidates().sort((a,b)=>Math.hypot(a.x-at.x,a.wz-at.z)-Math.hypot(b.x-at.x,b.wz-at.z));
-        const seat=candidates.find(s=>{
-          const yaw=s.approachYaw??s.faceYaw,front={x:s.x+Math.sin(yaw)*.42,z:s.wz+Math.cos(yaw)*.42};
-          return findPath(at,front,{...world,done:p=>Math.hypot(p.x-front.x,p.z-front.z)<.18})!==null;
-        });
-        if(!seat||!body.sit(seat))return false;
-        tricks.cancel();setLeader(sender);order='wait';if(!self)say(t('aiCompanion.trick.sit'));
-        return {poll:()=>occupied(seat)?'failed':body?.seatStatus()??'failed',cancel:()=>body?.stand()};
+        const at=body.record.position,speaker=people().find(p=>p.id===sender)?.position;
+        if(body.seatStatus()==='done'&&!occupied(body.seat)&& (target!=='bench'||body.seat.kind==='bench') &&
+          (!speaker||Math.hypot(body.seat.x-speaker.x,body.seat.wz-speaker.z)<2)){
+          if(sender){restClock=0;lobby='wait';style.reset();}
+          return true;
+        }
+        const seat=chooseSeat(chairCandidates(),at,speaker,seatWorld(),{target});
+        if(!seat)return false;
+        let started=false;
+        const begin=()=>{started=body.sit(seat);return started;};
+        if(body.seat)body.stand();else if(!begin())return false;
+        tricks.cancel();setLeader(sender);order='wait';restClock=0;
+        if(sender){lobby='wait';style.reset();}
+        else restClock=30+Math.random()*10;
+        if(!quiet)say(t(seat.kind==='bench'?'aiCompanion.trick.bench':'aiCompanion.trick.sit'));
+        return {poll:()=>{
+          if(occupied(seat))return 'failed';
+          if(!started){if(body?.seat)return 'running';if(!body||!begin())return 'failed';}
+          return body?.seatStatus()??'failed';
+        },cancel:()=>body?.stand()};
       }
-      context.register('ai-action','sit',{...TOOL_SPECS.sit,available:()=>present()&&!currentGame()&&chairCandidates().length>0,execute:(_args,{sender,quiet})=>startSit(sender,quiet)});
-      context.register('ai-action','stand',{...TOOL_SPECS.stand,available:()=>present()&&!currentGame(),execute:()=>{body.stand();return {poll:()=>!body.seat?'done':'running'};}});
+      context.register('ai-action','sit',{...TOOL_SPECS.sit,available:()=>present()&&!currentGame()&&chairCandidates().length>0,execute:({target},{sender,quiet})=>startSit(sender,quiet,target)});
+      context.register('ai-action','stand',{...TOOL_SPECS.stand,available:()=>present()&&!currentGame(),execute:()=>{restClock=0;body.stand();return {poll:()=>!body.seat?'done':'running'};}});
       hooks.filter('player:seat-occupied',(value,seat)=>{
         const actor=leads()?body:guest?.body;
         return value||Boolean(actor?.isVisible()&&actor.record.seated>.3&&Math.hypot(actor.record.position.x-seat.x,actor.record.position.z-seat.wz)<.45);
       });
+      function seatCommand(text,sender){
+        if(currentGame())return false;
+        const call=readSeatOrder(text);
+        if(!call)return false;
+        const offered=availableTools(actions);
+        if(!plan.start([call],offered,{sender,seatRequest:call.tool==='sit',valid:()=>present()&&!currentGame()&&people().some(p=>p.id===sender)}))
+          say(t(call.tool==='sit'?'aiCompanion.say.noSeat':'aiCompanion.say.cannotAct'));
+        return true;
+      }
       function fallback(text,sender){
         const playing=currentGame(),calm=playing?.calm?.()??true;
-        if(!playing&&/(椅子|いす|イス|chair|seat).{0,12}(座|すわ|sit)|^(?:座|すわ)って(?:みて)?[。！!]*$|\bsit down\b/i.test(text)&&!/ないで|なくて|don't|do not/i.test(text)){
-          const offered=availableTools(actions);if(!plan.start([{tool:'sit',args:{}}],offered,{sender,valid:()=>present()&&!currentGame()}))say(t('aiCompanion.say.cannotAct'));return true;
-        }
-        if(!playing&&/立って|立ち上がって|\bstand up\b/i.test(text)&&!/ないで|なくて|don't|do not/i.test(text)){body.stand();return true;}
+        if(seatCommand(text,sender))return true;
         const trick=readTrick(text);
         if(trick){
           const call=EMOTES.includes(trick.id)?{tool:'emote',args:{name:trick.id}}:{tool:trick.id,args:trick.id==='wander'?{}:{count:trick.count}};
@@ -501,36 +525,51 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             const {text,sender,version,self,followUp:after}=queued;queued=null;
             if(!present()||!talk||brain.status()!=='ready')continue;
             const playing=currentGame(),here=player.areas.currentId();
-            const facts=(playing?.situation()??[PLACES[here]?[PLACES[here]]:['aiCompanion.prompt.area',{area:here??'-'}]]).map(([key,values])=>t(key,values));
-            // 自分から動くときは、今の歩き回りや追従と重なるツールを見せない
-            const offered=availableTools(actions).filter(tool=>!(self||after)||!['wander','follow','wait','stand'].includes(tool.name));
-            const prompt=buildMessages({shots:examples(t),system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts,tools:after?[]:offered,history:after?[...history.slice(-HISTORY),{role:'tool',content:JSON.stringify({tool:after.call.tool??after.call.steps?.map(s=>s.tool),result:after.result})}]:history.slice(-HISTORY),text:after?null:text});
-            let raw=await brain.reply(prompt.messages,{structured:true,tools:prompt.tools});
-            // 直近と同じ返事なら、揺らぎを大きくして1回だけ作り直す
-            const first=parseAgentOutput(raw);
-            if(first?.reply&&repeats(cleanReply(first.reply)))raw=await brain.reply(prompt.messages,{structured:true,tools:prompt.tools,temperature:.9});
-            if(version!==requestVersion||!present()||!talk||here!==player.areas.currentId()||playing!==currentGame()||sender&&!people().some(p=>p.id===sender))continue;
-            const call=parseAgentOutput(raw);
-            if(after){if(call?.reply){const reply=cleanReply(call.reply);if(reply&&!repeats(reply)){say(reply,moodOfReply(reply));remember(reply);history.push({role:'assistant',content:JSON.stringify({reply})});}}continue;}
-            if(call?.tool||call?.steps){
-              const accepted=plan.start(call.steps??[call],offered,{sender,self,quiet:true,call,version,valid:()=>version===requestVersion&&present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!playing||!playing.progress?.(ID)?.danger)&&(!sender||people().some(p=>p.id===sender))});
-              if(!accepted&&!self)say(t('aiCompanion.say.cannotAct'));
-              if(self){if(accepted)history.push({role:'assistant',content:JSON.stringify(call)});}
-              else history.push({role:'user',content:text},{role:'assistant',content:accepted?JSON.stringify(call):JSON.stringify({reply:t('aiCompanion.say.cannotAct')})});
-            }else if(call?.reply){
-              // Keep explicit offline commands working if the model only talks.
-              if(!self&&!/してから|したら|その後|次に|\bthen\b|\bafter\b/i.test(text)&&fallback(text,sender))continue;
-              const reply=cleanReply(call.reply);
-              if(self){if(reply&&!repeats(reply)){say(reply,moodOfReply(reply));remember(reply);history.push({role:'assistant',content:JSON.stringify({reply})});}continue;}
-              say(reply||t('aiCompanion.say.unclear'),moodOfReply(reply)??moodOfReply(text));if(reply)remember(reply);
-              history.push({role:'user',content:text},{role:'assistant',content:JSON.stringify({reply})});
-            }else if(!self&&!fallback(text,sender)){
-              console.warn('AI companion: unrecognized model output',raw);
-              say(t('aiCompanion.say.unclear'));
+            const situation=(playing?.situation()??[PLACES[here]?[PLACES[here]]:['aiCompanion.prompt.area',{area:here??'-'}]]).map(([key,values])=>t(key,values));
+            if(!playing){
+              const center=people().find(p=>p.id===sender)?.position??body.record.position;
+              situation.push(t('aiCompanion.prompt.seats',nearbySeats(seats(),center,occupied)));
+              if(body.seatStatus()==='done')situation.push(t('aiCompanion.prompt.seated'));
             }
-            history=history.slice(-HISTORY);
+            const actionRequest=!after&&(self||wantsAction(text,playing?.calm?.()??true));
+            const offered=actionRequest?availableTools(actions).filter(tool=>!self||!['wander','follow','wait','stand'].includes(tool.name)):[];
+            const userText=after?t('aiCompanion.prompt.actionResult',{request:after.text??'',tool:after.call.tool??after.call.steps?.map(s=>s.tool).join(', '),result:after.result}):text;
+            const prompt=actionRequest
+              ?buildMessages({shots:examples(t),system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts:situation,tools:offered,history:self?[]:history.slice(-4),text:userText})
+              :{messages:buildConversationMessages({system:t('aiCompanion.prompt.conversation'),name:displayName(),facts:worldQuestion(userText)||after?situation:[],history:after?[]:history,text:userText}),tools:[]};
+            const valid=()=>version===requestVersion&&present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!sender||people().some(p=>p.id===sender));
+            let raw=await brain.reply(prompt.messages,{structured:actionRequest,tools:prompt.tools});
+            if(!valid())continue;
+            let call=parseAgentOutput(raw);
+            const choices=!actionRequest&&!after?choiceOptions(text):null;
+            if(!actionRequest&&!after&&call?.reply&&(!answersChoice(call.reply,choices)||repeats(cleanReply(call.reply)))){
+              // Retry with only the current question, not the scene or older turns.
+              raw=await brain.reply(buildConversationMessages({system:t('aiCompanion.prompt.conversation'),name:displayName(),text}),{temperature:.65});
+              if(!valid())continue;
+              call=parseAgentOutput(raw);
+            }
+            if(actionRequest&&(call?.tool||call?.steps)){
+              const accepted=plan.start(call.steps??[call],offered,{sender,self,quiet:true,call,version,text,
+                valid:()=>present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!playing||!playing.progress?.(ID)?.danger)&&(!sender||people().some(p=>p.id===sender))});
+              if(!accepted&&!self){
+                // A malformed/unavailable tool must not eat an explicit command.
+                if(sequenceRequest.test(text)||!fallback(text,sender))say(t('aiCompanion.say.cannotAct'));
+              }
+              continue;
+            }
+            if(!self&&!after&&actionRequest&&!sequenceRequest.test(text)&&fallback(text,sender))continue;
+            if(!call?.reply&&brain.lastError()){
+              if(!self)say(t('aiCompanion.say.modelError'));
+              continue;
+            }
+            let reply=call?.reply?cleanReply(call.reply):'';
+            if(choices&&!answersChoice(reply,choices))reply=t('aiCompanion.say.choice',{choice:choices[Math.floor(Math.random()*choices.length)]});
+            if(!reply){if(!self)say(t('aiCompanion.say.unclear'));continue;}
+            if(self){if(!repeats(reply)){say(reply,moodOfReply(reply));remember(reply);}continue;}
+            say(reply,moodOfReply(reply)??moodOfReply(text??''));remember(reply);
+            rememberTurn(after?.text??text??'',reply);
           }
-        }catch(error){console.warn('AI companion inference failed',error);}
+        }catch(error){console.error('AI companion inference failed',error);if(present())say(t('aiCompanion.say.modelError'));}
         finally{thinking=false;}
       }
       hooks.on('chat:send', (text) => hear(text, mp.selfId() ?? 'local'));
@@ -544,7 +583,11 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         if(!text||!people().some(p=>p.id===sender))return;
         attention = sender;
         attentionTime = 4;
-        cancelAgent();
+        lastUserAt=performance.now();
+        const actionRequest=wantsAction(text,currentGame()?.calm?.()??true);
+        cancelAgent(actionRequest);
+        // Deterministic movement for clear seating requests, even when the model is busy.
+        if(seatCommand(text,sender))return;
         // Emergency orders must not wait for a language model.
         const direct=readOrder(text);
         if((direct==='wait'||direct==='hide')&&currentGame()&&!currentGame()?.calm?.()||direct==='wait'&&/^(止まって|待って|まって|stop|wait)[。！!\s]*$/i.test(text)){
@@ -554,7 +597,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           queued={text:text.slice(0,500),sender,version:requestVersion};
           void drainAgent();return;
         }
-        if(!fallback(text,sender))say(t(brain.status()==='loading'?'aiCompanion.say.loading':'aiCompanion.say.help'));
+        if(!fallback(text,sender))say(t(['loading','recovering'].includes(brain.status())?'aiCompanion.say.loading':brain.lastError()?'aiCompanion.say.modelError':'aiCompanion.say.help'));
       }
       const icons = { follow: 'person-walking', wait: 'hand', wander: 'shoe-prints', auto: 'wand-magic-sparkles', search: 'magnifying-glass', open: 'door-open', hide: 'eye-slash' };
       context.menu.add('root', () => ({
