@@ -6,6 +6,24 @@ export const WALKWAYS = [
   { id: 'south-ring', x: 0, z: 20, width: 42, depth: 2.4 }
 ];
 
+// All paved routes share the same geometry for rendering and diagnostics.
+export const GARDEN_PATHS = [
+  ...WALKWAYS.map(p => ({ ...p, y: p.id === 'central' ? 0.004 : 0.006 })),
+  { id: 'north-extension', x: 0, z: -31, width: 4, depth: 14, y: 0.004 },
+  { id: 'hotel-approach', x: -4, z: -22, width: 8, depth: 3, y: 0.008 },
+  { id: 'west-cross', x: -11, z: 0, width: 26, depth: 3, y: 0.005 },
+  { id: 'east-cross', x: 7, z: 0, width: 10, depth: 3, y: 0.005 },
+  { id: 'clubroom-approach', x: 3, z: -19, width: 2, depth: 10, y: 0.005 },
+  { id: 'clubroom-link', x: 3, z: -10, width: 2, depth: 8, y: 0.007 },
+  { id: 'west-south-link', x: -10, z: 15, width: 2, depth: 12, y: 0.012 },
+  ...[-1, 1].flatMap(side => [
+    { id: 'outer-link-' + side, x: side * 15, z: -11, width: 12, depth: 2, y: side > 0 ? 0.011 : 0.010 },
+    { id: 'north-link-' + side, x: side * 10, z: -15, width: 2, depth: 12, y: 0.012 },
+    { id: 'inner-link-' + side, x: side * 10, z: 0, width: 2, depth: 20, y: 0.008 },
+    { id: 'plaza-link-' + side, x: 0, z: side * 11, width: 22, depth: 2, y: 0.009 }
+  ])
+];
+
 export function walkwayConflicts(colliders, origin, clearance = 0.3) {
   return WALKWAYS.flatMap(path => {
     const x = origin.x + path.x;
