@@ -292,7 +292,8 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     position.y = intent.lift ?? 0;
     if (intent.turn) record.heading += intent.turn;
     const near = look && distance(position, look) < 4 && speed < 0.1 && !intent.fixed;
-    render(dt, speed, intent, near ? look : null);
+    const focus = intent.lookTarget;
+    render(dt, speed, intent, focus && Number.isFinite(focus.y) ? new THREE.Vector3(focus.x, focus.y, focus.z) : near ? look : null);
   }
 
   // ほかの参加者の画面で、ホストから届いた位置へ滑らかに動かす。net は readState の値
