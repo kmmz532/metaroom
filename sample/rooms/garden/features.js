@@ -325,7 +325,7 @@ export function stage(kit, m) {
 export function mirrorLounge(kit, m) {
   kit.box(18.2, 1.55, 0, 0.22, 3.1, 8.4, m.stage);
   kit.box(18.2, 3.13, 0, 0.3, 0.08, 8.5, m.metal);
-  kit.solid(18.2, 0, 0.22, 8.4, { height: 3.17 });
+  kit.solid(18.2, 0, 0.22, 8.14, { height: 3.17 });
   // Plinth, cornice, end pilasters and a panelled back.
   for (const side of [-1, 1]) {
     kit.box(18.2 + side * 0.13, 0.1, 0, 0.05, 0.2, 8.46, m.metal);

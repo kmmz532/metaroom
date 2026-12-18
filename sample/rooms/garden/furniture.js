@@ -71,6 +71,7 @@ export function sofa(kit, m, x, z, { faceYaw = 0 } = {}) {
     const pillow = kit.mesh(scatter, side < 0 ? m.accentCushion : m.paleCushion, x + side * 1.47, 0.62, at(0.06));
     pillow.rotation.set(behind * 0.24, -behind * side * 0.5, side * 0.06, 'YXZ');
   }
-  kit.solid(x, z, length, depth, { topY: SEAT_Y });
-  kit.solid(x, at(0.34), length, 0.13, { height: 0.87 });
+  // The seat and the back fill the space between the arms.
+  kit.solid(x, at(-0.06), length - 0.21, 0.68, { topY: SEAT_Y });
+  kit.solid(x, at(0.34), length - 0.21, 0.12, { height: 0.87 });
 }
