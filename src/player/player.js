@@ -25,7 +25,8 @@ import {
   createTrackedHands,
   headLookToward,
   rigHipY,
-  setTrackedHands
+  setTrackedHands,
+  stopEmote
 } from '../avatar/pose.js';
 import { createKeyboardInput } from '../input/keyboard.js';
 import { matchesBinding } from '../input/key-bindings.js';
@@ -216,7 +217,7 @@ export function createPlayer(
     pressed: keyboard.bindingHeld,
     // 初めて物を持ったときに、向きを変えるキーを知らせる
     onPick() {
-      if (heldHintShown || !commands || document.body.classList.contains('touch-ui')) return;
+      if ((heldHintShown && !heldAim.manualActive()) || !commands || document.body.classList.contains('touch-ui')) return;
       heldHintShown = true;
       const keyOf = (...ids) => ids.map(controls.keyLabel).join('/');
       showToast(t('metaroom.player.heldHint', { turn: keyOf('heldUp', 'heldLeft', 'heldDown', 'heldRight'), tilt: keyOf('heldTiltLeft', 'heldTiltRight') }));
@@ -310,6 +311,7 @@ export function createPlayer(
   const isSharedEmote = (id) =>
     AVATAR_ACTION_IDS.includes(id) || Boolean(avatarActions()?.has(id)) || Boolean(emotes()?.has(id));
   function playEmote(id, def = resolveEmote(id), params = null) {
+    if (id) heldAim.setManual(false);
     character.playEmote(id, def, params);
   }
   // 腕を振る。2人称・3人称では顔の向いている方へ振る
@@ -323,7 +325,7 @@ export function createPlayer(
   const isFirstPersonSwing = () => firstPerson() && emote.id === 'swing';
   // 姿勢の計算に渡す状態。pose.context() の値を加える（家具を持つ姿勢など）
   function poseContext() {
-    return hooks.applyFilters('player:pose-context', {
+    const context = hooks.applyFilters('player:pose-context', {
       root: avatar.root,
       actor: group,
       rig: rig(),
@@ -341,6 +343,9 @@ export function createPlayer(
       heldAim: heldAim.value(),
       ...poseOptions.context?.()
     });
+    return heldAim.manualActive() && !emote.id && !(context.heldRight > 0) && !context.carryPose
+      ? { ...context, heldRight: 1, manualArm: true }
+      : context;
   }
   // 参加者のアバターの姿勢に渡す状態。player:remote-pose-context で、受け取った動作（action）から項目を加える
   const remotePoseContext = (context, action) => hooks.applyFilters('player:remote-pose-context', context, action);
@@ -553,6 +558,14 @@ export function createPlayer(
       emote,
       emotes,
       playEmote,
+      armControl: {
+        active: heldAim.manualActive,
+        available: heldAim.manualAvailable,
+        toggle() {
+          if (heldAim.manualActive()) heldAim.setManual(false);
+          else if (heldAim.setManual(true)) stopEmote(emote);
+        }
+      },
       sitState,
       sitting,
       keyboardLock,
