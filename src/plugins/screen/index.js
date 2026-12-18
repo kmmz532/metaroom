@@ -330,7 +330,6 @@ export default function screen(options = {}) {
       let captureSize = '';
       context.hooks.filter('render:frame', (draw) => () => {
         const screen = api.operatingScreen();
-        const result = draw();
         if (active !== screen) {
           if (active) api.setOperationClip(active.id, null);
           active = screen;
@@ -344,7 +343,7 @@ export default function screen(options = {}) {
           capture?.dispose();
           capture = undefined;
           captureSize = '';
-          return result;
+          return draw();
         }
         // Other holes are safe only when their projected bounds do not overlap.
         const bounds = (entry) => entry.element.wrapper.getBoundingClientRect();
@@ -366,7 +365,9 @@ export default function screen(options = {}) {
           capture = createVisibilityCapture(context.renderer, maskWidth, maskHeight);
           captureSize = sizeKey;
         }
-        if (!capture) return result;
+        if (!capture) return draw();
+        let result;
+        let drawn = false;
         const now = performance.now();
         if (!capture.pending && now - lastCapture >= (overlap ? 100 : 50)) {
           lastCapture = now;
@@ -385,9 +386,12 @@ export default function screen(options = {}) {
               reading = capture.capture(a, width, height);
             } finally {
               others.forEach((other, i) => { other.mesh.material = materials[i]; });
-              draw();
+              result = draw();
+              drawn = true;
             }
           } else {
+            result = draw();
+            drawn = true;
             reading = capture.capture(a, width, height);
           }
           void reading.then(mask => {
@@ -399,7 +403,7 @@ export default function screen(options = {}) {
             if (version === generation && api.operatingScreen() === screen) api.setOperationClip(screen.id, 'inset(100%)');
           });
         }
-        return result;
+        return drawn ? result : draw();
       });
       context.on('frame', api.update);
       return api;
