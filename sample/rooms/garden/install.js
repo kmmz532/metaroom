@@ -27,7 +27,7 @@ export function installGarden(app, group) {
   const inGarden = () => group.visible;
   hooks.on('frame', garden.update);
 
-  host.registries.register('area', GARDEN_AREA, { group, bounds: GARDEN_BOUNDS, colliders: () => garden.colliders, supports: () => garden.supports });
+  host.registries.register('area', GARDEN_AREA, { group, prepare: garden.prepare, bounds: GARDEN_BOUNDS, colliders: () => garden.colliders, supports: () => garden.supports });
 
   if (!host.plugins.has('daylight')) host.use(daylight());
   const sun = host.plugins.get('daylight');

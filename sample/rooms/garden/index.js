@@ -62,5 +62,5 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
     m.loadDetail();
     updateFountain(dt);
   }
-  return { group, colliders: kit.colliders, supports: kit.colliders.filter(box => box.topY !== undefined), seats: kit.seats, update, applyDaylight, boardTexture, screen, updateMembers };
+  return { group, prepare: () => m.loadDetail(), colliders: kit.colliders, supports: kit.colliders.filter(box => box.topY !== undefined), seats: kit.seats, update, applyDaylight, boardTexture, screen, updateMembers };
 }
