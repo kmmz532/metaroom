@@ -323,7 +323,15 @@ host.use(
 const mp = host.plugins.get('multiplayer');
 // AIの仲間。設定画面で有効にするまで、姿・メニュー・会話モデルは用意しない
 host.use(aiCompanion({ avatars, seats: areaSeats }));
-host.use(nightHotel({ roomGroup }));
+host.use(nightHotel({
+  roomGroup,
+  extraEntrances: [{
+    area: 'garden',
+    group: gardenGroup,
+    entrance: { x: GARDEN.x - 3, z: GARDEN.z - GARDEN.half + 0.5 },
+    returnPosition: { x: GARDEN.x - 3, z: GARDEN.z - GARDEN.half + 2 }
+  }]
+}));
 host.use(surprised({ player: me }));
 const roomDialog = {
   get open() {
