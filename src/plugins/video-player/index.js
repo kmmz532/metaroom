@@ -164,20 +164,6 @@ export default function videoPlayer() {
         return ray.intersectObject(root, true).some(hit =>
           hit.distance < distance - 0.015 && opaqueHit(hit, screen));
       }
-      const samplePoint = new THREE.Vector3();
-      function screenObstructed(screen) {
-        const [w, h] = screen.size;
-        for (const x of [-0.45, 0, 0.45]) for (const y of [-0.45, 0, 0.45]) {
-          samplePoint.set(x * w, y * h, 0);
-          screen.mesh.localToWorld(samplePoint);
-          samplePoint.project(context.camera);
-          pointer.set(samplePoint.x, samplePoint.y);
-          ray.setFromCamera(pointer, context.camera);
-          const hit = ray.intersectObject(screen.mesh, false)[0];
-          if (hit && blockedRay(screen, hit.distance)) return true;
-        }
-        return false;
-      }
       context.hooks.filter('input:primary-start', (handled, event) => {
         if (operating) return true;
         if (handled || dialog.isOpen?.() || !context.camera) return handled;
@@ -194,7 +180,7 @@ export default function videoPlayer() {
         const hit = ray.intersectObjects(candidates.map(screen => screen.mesh), false)[0];
         if (!hit || hit.distance > 12) return handled;
         const screen = candidates.find(item => item.mesh === hit.object);
-        if (!screen || blockedRay(screen, hit.distance) || screenObstructed(screen)) return handled;
+        if (!screen || blockedRay(screen, hit.distance)) return handled;
         if (document.pointerLockElement) document.exitPointerLock();
         void operate(screen.id, { direct: true });
         return true;
@@ -334,13 +320,7 @@ export default function videoPlayer() {
         } else clearInterval(timer);
       }
 
-      let nextOcclusionCheck = 0;
       context.on('frame', () => {
-        if (operating && performance.now() >= nextOcclusionCheck) {
-          nextOcclusionCheck = performance.now() + 250;
-          const screen = screens.get(operating.id);
-          if (screen && screenObstructed(screen)) exitOperation();
-        }
         if (operating && (!operating.wrapper.isConnected || !isShown(screens.get(operating.id)?.mesh))) exitOperation();
         for (const id of playing) if (!isShown(screens.get(id)?.mesh)) stop(id);
       });
