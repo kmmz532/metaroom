@@ -23,6 +23,7 @@ export default function videoPlayer() {
       const screens = context.plugin('screen');
       const videos = new Map();
       const playing = new Set();
+      const sources = new Map();
 
       function stop(id) {
         const video = videos.get(id);
@@ -39,13 +40,14 @@ export default function videoPlayer() {
         if (!source || !screens.get(id)) return false;
         stop(id);
         playing.add(id);
+        sources.set(id, text.trim());
         if (source.kind === 'youtube') {
           const frame = document.createElement('iframe');
           frame.src = source.url;
           frame.title = 'YouTube';
           frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
           frame.referrerPolicy = 'strict-origin-when-cross-origin';
-          Object.assign(frame.style, { width: '100%', height: '100%', border: '0' });
+          Object.assign(frame.style, { display: 'block', width: '100%', height: '100%', border: '0', background: '#000' });
           screens.showElement(id, frame);
           return true;
         }
@@ -66,19 +68,43 @@ export default function videoPlayer() {
       }
 
       function open(id, { title } = {}) {
-        const panel = document.createElement('div');
+        const panel = document.createElement('form');
+        panel.className = 'video-player-form';
+        const label = document.createElement('label');
+        label.textContent = t('video-player.url');
         const url = document.createElement('input');
         url.type = 'url';
+        url.required = true;
         url.placeholder = t('video-player.placeholder');
+        url.value = sources.get(id) ?? '';
+        url.autocomplete = 'off';
+        label.append(url);
+        const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        const buttons = document.createElement('div');
+        buttons.className = 'video-player-buttons';
         const start = document.createElement('button');
+        start.type = 'submit';
+        start.className = 'btn';
         start.textContent = t('video-player.play');
-        start.onclick = () => {
-          if (!play(id, url.value)) showToast?.(t('video-player.failed'));
-        };
         const end = document.createElement('button');
+        end.type = 'button';
+        end.className = 'btn';
         end.textContent = t('video-player.stop');
-        end.onclick = () => stop(id);
-        panel.append(url, start, end);
+        function refresh() {
+          end.disabled = !playing.has(id);
+          status.textContent = t(playing.has(id) ? 'video-player.active' : 'video-player.idle');
+        }
+        panel.onsubmit = event => {
+          event.preventDefault();
+          if (!play(id, url.value)) { status.textContent = t('video-player.failed'); return; }
+          refresh();
+          dialog.closeDialog();
+        };
+        end.onclick = () => { stop(id); refresh(); };
+        buttons.append(end, start);
+        panel.append(label, status, buttons);
+        refresh();
         dialog.openDialog(`video-player:${id}`, title ?? t('video-player.title'), panel);
       }
 
