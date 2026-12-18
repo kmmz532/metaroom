@@ -27,8 +27,19 @@ export default function videoPlayer() {
       const playing = new Set();
       const sources = new Map();
       const sessions = new Map();
+      let operating = null;
+      function exitOperation() {
+        if (!operating) return;
+        operating.wrapper.classList.remove('display-operating');
+        operating.exit.remove();
+        context.camera.position.copy(operating.position);
+        context.camera.quaternion.copy(operating.rotation);
+        operating = null;
+        window.focus();
+      }
 
       function stop(id) {
+        if (operating?.id === id) exitOperation();
         sessions.delete(id);
         const video = videos.get(id);
         if (video) {
@@ -82,9 +93,23 @@ export default function videoPlayer() {
         const screen = screens.get(id);
         const wrapper = screen?.element?.wrapper;
         if (wrapper) {
-          wrapper.classList.add('video-operating');
-          try { await wrapper.requestFullscreen(); }
-          catch { wrapper.classList.remove('video-operating'); showToast?.(t('video-player.failed')); }
+          exitOperation();
+          const camera = context.camera;
+          const target = screen.mesh.getWorldPosition(new THREE.Vector3());
+          const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(screen.mesh.getWorldQuaternion(new THREE.Quaternion()));
+          const tan = Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV() / 2));
+          const distance = Math.max(screen.size[1] / (2 * tan), screen.size[0] / (2 * tan * camera.aspect)) / 0.82;
+          const exit = document.createElement('button');
+          exit.className = 'btn display-operation-exit';
+          exit.textContent = t('video-player.exitOperation');
+          exit.onclick = exitOperation;
+          document.body.append(exit);
+          operating = { id, wrapper, exit, position: camera.position.clone(), rotation: camera.quaternion.clone() };
+          camera.position.copy(target).addScaledVector(normal, distance);
+          camera.lookAt(target);
+          camera.updateMatrixWorld();
+          screens.update();
+          wrapper.classList.add('display-operating');
           return;
         }
         const video = videos.get(id);
@@ -108,6 +133,12 @@ export default function videoPlayer() {
         }
       }
       document.addEventListener('fullscreenchange', fullscreenChanged);
+      context.hooks.filter('camera:update', ok => ok && !operating);
+      context.hooks.filter('input:command', ok => ok && !operating);
+      function escapeOperation(event) {
+        if (operating && event.key === 'Escape') { event.preventDefault(); exitOperation(); }
+      }
+      window.addEventListener('keydown', escapeOperation);
       const ray = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
       context.addFilter('input:primary-start', (handled, event) => {
@@ -266,9 +297,10 @@ export default function videoPlayer() {
       }
 
       context.on('frame', () => {
+        if (operating && (!operating.wrapper.isConnected || !isShown(screens.get(operating.id)?.mesh))) exitOperation();
         for (const id of playing) if (!isShown(screens.get(id)?.mesh)) stop(id);
       });
-      context.onDispose(() => { document.removeEventListener('fullscreenchange', fullscreenChanged); for (const id of [...playing]) stop(id); videos.clear(); sources.clear(); });
+      context.onDispose(() => { exitOperation(); window.removeEventListener('keydown', escapeOperation); document.removeEventListener('fullscreenchange', fullscreenChanged); for (const id of [...playing]) stop(id); videos.clear(); sources.clear(); });
       return { open, play, stop, browse };
     }
   };
