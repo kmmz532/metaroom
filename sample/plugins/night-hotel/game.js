@@ -76,7 +76,7 @@ export const keyAccessible = (s, plan, room) => Boolean(plan.keyPlace &&
 
 const isActive = (phase) => !['failed', 'complete', 'opening'].includes(phase);
 
-export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'classic') {
+export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'classic', random = Math.random) {
   const state = { seed: seed >>> 0, difficulty:validDifficulty(difficulty)?difficulty:'classic', room: 1, phase: 'safe', time: 0, key: false, keyMethod: null, backOpen:false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, c: 0, p: 0, d: '00'.repeat(ROOM_COUNT), stats: [0,0,0,0,0,1], party: [[leader, false, 'F']] };
   // Elapsed milliseconds, exit keys, guest keys, encounters survived, lockpicks spent, peak party.
   let elapsedMs = 0;
@@ -233,10 +233,12 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
       return true;
     }
     if(kind==='wrong-door'&&rulesFor(difficultyOf(state)).wrongDoorDamage){
-      if(hasRoomBit(state.broken,room))return false;
       const layout=roomPositions(state.seed)[room-1];
       const count=layout.junction?2:layout.decoyX!==null?1:0;
       if(!Number.isInteger(index)||index<0||index>=count)return false;
+      const roll = random();
+      if (roll < .1) { casualties('timeout', { id, room }); return 'eliminated'; }
+      if (roll < .7) return 'fright';
       state.broken=setRoomBit(state.broken,room);
       // A mistake can draw an already approaching presence closer. Do not
       // spawn an unplanned threat in a room without suitable hiding places.
