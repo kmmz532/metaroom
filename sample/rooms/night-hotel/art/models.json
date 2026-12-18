@@ -29,13 +29,6 @@
   },
   {
     "source": "shorepine/kenney",
-    "from": "3d/furniture/benchCushionLow.glb",
-    "to": "art/models/benchCushionLow.glb",
-    "license": "CC0",
-    "sha": "36c4d2b75b14ae352562038f9335b21d9fbd2394"
-  },
-  {
-    "source": "shorepine/kenney",
     "from": "3d/furniture/table.glb",
     "to": "art/models/table.glb",
     "license": "CC0",
