@@ -16,9 +16,10 @@ import { withinBoundsXZ } from 'metaroom/player/collision.js';
 import { createSitting, seatFront } from 'metaroom/player/sitting.js';
 import { companionFearFace } from '../surprised/scared-face.js';
 
-const WALK = 1.9;
-const RUN = 3.9;
-const CROUCH = 2.35;
+import { SPEEDS, CROUCH_SPEED } from 'metaroom/player/movement.js';
+
+const WALK = SPEEDS[2];
+const RUN = SPEEDS[4];
 const REPLAN_SECONDS = 0.5;
 const STUCK_SECONDS = 4;
 const TELEPORT = 4; // m。これより離れていれば、滑らせずにすぐ移す
@@ -235,7 +236,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       if(requestedSeat){seatBlocked=path?0:seatBlocked+dt;if(seatBlocked>2)requestedSeat=null;}
       stuck = path ? 0 : stuck + dt;
       if (stuck > STUCK_SECONDS && intent.rescue) beside();
-      const rate = intent.crouch ? CROUCH : intent.run ? RUN : WALK;
+      const rate = intent.moveSpeed ?? (intent.crouch ? CROUCH_SPEED : intent.run ? RUN : WALK);
       const stoppingDistance = Math.max(0, distance(position, goal) - reach);
       const approachRate = slot ? rate : Math.min(rate, Math.sqrt(2 * 5 * stoppingDistance) + .15);
       pace = path ? dampSpeed(pace, approachRate, dt, 5, 8) : 0;
