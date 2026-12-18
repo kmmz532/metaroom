@@ -5,7 +5,7 @@ Webブラウザで動く3Dの部屋を作るためのライブラリ。
 部屋の形状は「ワールド」、部屋の中の仕掛け（オブジェクト移動、ブラウザを表示するオブジェクト、チャット、エモートなど）は「プラグイン」として、利用する側が渡す。構成は [docs/architecture.md](docs/architecture.md) を参照。
 
 ## サンプル
-`sample/` に、metaroom の部品だけで作ったサンプルの部屋を置いている。歩行、アバターの読み込み（VRM・PMX・FBX・GLB・ZIP・unitypackage）、エモート、着席、視点の切り替え、写真モード、Webカメラによる表情の追跡、マルチプレイとチャット、設定画面、AIの仲間（[`sample/plugins/ai-companion`](sample/plugins/ai-companion/README.md)、既定はオフ）を含む。GitHub Pages で配信している（https://kmmz.jp/metaroom/）。
+`sample/` に、metaroom の部品だけで作ったサンプルの部屋を置いている。歩行、アバターの読み込み（VRM・PMX・FBX・GLB・ZIP・unitypackage）、エモート、着席、視点の切り替え、写真モード、Webカメラによる表情の追跡、マルチプレイとチャット、設定画面、AIの仲間 MetAI（ミーティ、[`sample/plugins/ai-companion`](sample/plugins/ai-companion/README.md)、既定はオフ）を含む。GitHub Pages で配信している（https://kmmz.jp/metaroom/）。
 
 ```sh
 npm run sample        # 開発用のサーバーで開く
