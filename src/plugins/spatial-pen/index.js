@@ -10,6 +10,9 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       const actor = context.player.group;
       const mp = context.plugin('multiplayer', { optional: true });
       let owns = false;
+      const chunkSize = 4;
+      const chunkKeys = Array.from({ length: 8 }, (_, i) => key + '.chunk.' + i);
+      const lockedChunks = [];
       let busy = false;
       let clock = 0;
       let equippedOwner = null;
@@ -102,15 +105,28 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         if (busy) return false;
         if (!mp?.isConnected() || owns) return true;
         busy = true;
-        try { owns = await mp.locks.acquire(key); return owns; }
+        try {
+          for (const chunkKey of chunkKeys) {
+            if (!(await mp.locks.acquire(chunkKey))) {
+              for (const acquired of lockedChunks.splice(0)) mp.locks.release(acquired);
+              return false;
+            }
+            lockedChunks.push(chunkKey);
+          }
+          owns = true;
+          return true;
+        }
         finally { busy = false; }
       }
       async function finish() {
         stop();
         if (!owns) return;
         busy = true;
-        try { await mp.flush(key); }
-        finally { mp.locks.release(key); owns = false; busy = false; }
+        try {
+          for (let i = 0; i < chunkKeys.length; i++) receivedChunks[i] = strokes.slice(i * chunkSize, (i + 1) * chunkSize);
+          await Promise.all(lockedChunks.map(chunkKey => mp.flush(chunkKey)));
+        }
+        finally { for (const chunkKey of lockedChunks.splice(0)) mp.locks.release(chunkKey); owns = false; busy = false; }
       }
       function stop() {
         drawing = false;
@@ -118,13 +134,27 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         current = null;
         pen.visible = true;
       }
-      context.shared.define(key, {
-        lock: true,
-        read: () => strokes,
-        validate: v => Array.isArray(v) && v.length <= 32 && v.every(s => s && Number.isInteger(s.color) && s.color >= 0 && s.color < colors.length && (s.width === undefined || (Number.isInteger(s.width) && s.width >= 0 && s.width < widths.length)) && Array.isArray(s.points) && s.points.length <= 256 && s.points.every(validPoint)),
-        apply: v => { if (owns) return; stop(); strokes = v.map((s, i) => JSON.stringify(s) === JSON.stringify(strokes[i]) ? strokes[i] : structuredClone(s)); rebuild(); },
-        equal: (a, b) => JSON.stringify(a) === JSON.stringify(b)
-      });
+      // Each chunk is a complete independently synchronized snapshot. Late
+      // joiners receive all chunks; ordinary drawing changes only one chunk.
+      const receivedChunks = Array.from({ length: 8 }, () => []);
+      const validStroke = s => s && Number.isInteger(s.color) && s.color >= 0 && s.color < colors.length &&
+        (s.width === undefined || (Number.isInteger(s.width) && s.width >= 0 && s.width < widths.length)) &&
+        Array.isArray(s.points) && s.points.length <= 256 && s.points.every(validPoint);
+      for (const [index, chunkKey] of chunkKeys.entries()) {
+        context.shared.define(chunkKey, {
+          lock: true,
+          read: () => strokes.slice(index * chunkSize, (index + 1) * chunkSize),
+          validate: v => Array.isArray(v) && v.length <= chunkSize && v.every(validStroke),
+          apply: v => {
+            if (owns) return;
+            stop();
+            receivedChunks[index] = v.map((s, i) => JSON.stringify(s) === JSON.stringify(receivedChunks[index][i]) ? receivedChunks[index][i] : structuredClone(s));
+            strokes = receivedChunks.flat();
+            rebuild();
+          },
+          equal: (a, b) => JSON.stringify(a) === JSON.stringify(b)
+        });
+      }
       context.menu.add('tools', () => [
         { label: drawing ? 'Stop drawing' : 'Start drawing', visible: () => active() && equipped, run: async () => {
           if (drawing) await finish();
@@ -182,7 +212,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
           possessionClock += dt;
           if (possessionClock >= 0.8) { possessionClock = 0; mp.locks.renew(possessionKey); }
         }
-        if (owns) { clock += dt; if (clock >= 0.8) { clock = 0; mp.locks.renew(key); } }
+        if (owns) { clock += dt; if (clock >= 0.8) { clock = 0; for (const chunkKey of lockedChunks) mp.locks.renew(chunkKey); } }
         camera.getWorldDirection(tip);
         pen.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), tip);
         tip.multiplyScalar(0.8).add(actor.position);
@@ -208,7 +238,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         current = next;
         rebuild();
       });
-      context.onDispose(() => { strokes = []; rebuild(); root.removeFromParent(); pen.removeFromParent(); pen.geometry.dispose(); pen.material.dispose(); if (owns) mp.locks.release(key); if (equipped && mp?.isConnected()) mp.locks.release(possessionKey); });
+      context.onDispose(() => { strokes = []; rebuild(); root.removeFromParent(); pen.removeFromParent(); pen.geometry.dispose(); pen.material.dispose(); if (owns) for (const chunkKey of lockedChunks.splice(0)) mp.locks.release(chunkKey); if (equipped && mp?.isConnected()) mp.locks.release(possessionKey); });
       return { stop };
     }
   };
