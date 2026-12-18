@@ -17,5 +17,6 @@
   "video-player.displayTitle": "ディスプレイ",
   "video-player.displayStatus": "表示状態",
   "video-player.webSource": "Web・動画",
-  "video-player.captureSource": "画面共有"
+  "video-player.captureSource": "画面共有",
+  "video-player.exitOperation": "操作を終了"
 }
