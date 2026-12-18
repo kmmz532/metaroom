@@ -244,6 +244,38 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     drawingPhase = (drawingPhase + dt * 0.35) % (Math.PI * 2);
     updateDrawing();
   });
+  // A moire artwork lets visitors rotate one grating against another.
+  // Both layers are mounted on the east wall, clear of the workstations.
+  box(5.84, 1.65, 1.2, 0.12, 1.8, 2.1, frame);
+  const gratingPoints = [];
+  const radius = 0.78;
+  for (let i = -19; i <= 19; i++) {
+    const u = i * 0.04;
+    const v = Math.sqrt(radius * radius - u * u);
+    gratingPoints.push(0, -v, u, 0, v, u);
+  }
+  const gratingGeometry = new THREE.BufferGeometry();
+  gratingGeometry.setAttribute('position', new THREE.Float32BufferAttribute(gratingPoints, 3));
+  const gratingMaterial = new THREE.LineBasicMaterial({ color: 0x9edce8 });
+  const fixedGrating = new THREE.LineSegments(gratingGeometry, gratingMaterial);
+  fixedGrating.position.set(x + 5.75, 1.65, z + 1.2);
+  group.add(fixedGrating);
+  const rotatingGrating = new THREE.LineSegments(gratingGeometry, gratingMaterial);
+  rotatingGrating.position.copy(fixedGrating.position);
+  rotatingGrating.position.x -= 0.012;
+  group.add(rotatingGrating);
+  const gratingAngles = [0, 3, 6, 12, 24];
+  let gratingMode = 0;
+  host.registries.register('interactable', 'ai-test-moire', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target: { x: x + 4.65, z: z + 1.2 }, reach: 1.1,
+      name: 'Moire gratings (' + gratingAngles[gratingMode] + ' degrees)', verb: 'Rotate grating',
+      run: () => {
+        gratingMode = (gratingMode + 1) % gratingAngles.length;
+        rotatingGrating.rotation.x = gratingAngles[gratingMode] * Math.PI / 180;
+      }
+    } : null
+  });
   // A visitor can tune the sculpture's orbit without a score or a goal.
   const orbit = new THREE.Group();
   orbit.position.copy(sculpture.position);
