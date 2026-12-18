@@ -161,7 +161,7 @@ export function createScreens({ camera, container = document.body, hooks }) {
   }
 
   // ページの要素を画面の位置へ重ねる。pixelWidth は要素の横の解像度（縦は画面の縦横比から決める）
-  function showElement(id, element, { pixelWidth = 1280 } = {}) {
+  function showElement(id, element, { pixelWidth = 1280, interactive = false } = {}) {
     const screen = screens.get(id);
     if (!screen) return null;
     clear(id);
@@ -181,7 +181,7 @@ export function createScreens({ camera, container = document.body, hooks }) {
     });
     wrapper.append(element);
     container.append(wrapper);
-    screen.element = { wrapper, pixels };
+    screen.element = { wrapper, pixels, interactive };
     screen.mesh.material = HOLE;
     // Clear the visible screen pixels after opaque scenery, retaining depth occlusion.
     screen.mesh.renderOrder = 10000;
@@ -204,12 +204,21 @@ export function createScreens({ camera, container = document.body, hooks }) {
     return wrapper;
   }
 
+  const gaze = new THREE.Raycaster();
+  const center = new THREE.Vector2(0, 0);
   function project(screen) {
     const { element } = screen;
     if (!element) return;
     const quad = screen.mesh.visible && screen.mesh.parent && isVisible(screen.mesh) ? projectQuad(screen.mesh, screen.size, camera) : null;
     element.wrapper.style.visibility = quad ? 'visible' : 'hidden';
     if (quad) element.wrapper.style.transform = quadTransform(element.pixels[0], element.pixels[1], quad);
+    let focused = false;
+    if (quad && element.interactive && !document.pointerLockElement && !document.querySelector('dialog[open]')) {
+      gaze.setFromCamera(center, camera);
+      const hit = gaze.intersectObject(screen.mesh, false)[0];
+      focused = !!hit && hit.distance < 12;
+    }
+    element.wrapper.classList.toggle('screen-interactive', focused);
   }
 
   // PNG の保存などで WebGL だけを描くときは、ページを映した画面に元の見た目を描く
