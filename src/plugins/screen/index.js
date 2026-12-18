@@ -216,6 +216,8 @@ export function createScreens({ camera, container = document.body, hooks }) {
   function setOperationClip(id, clipPath) {
     const element = screens.get(id)?.element;
     if (!element) return;
+    if (element.operationClip === clipPath) return;
+    element.operationClip = clipPath;
     element.clipWrapper.style.display = clipPath == null ? 'contents' : 'block';
     element.clipWrapper.style.clipPath = clipPath ?? 'none';
     element.clipWrapper.style.zIndex = clipPath == null ? 'auto' : '1';
@@ -325,6 +327,7 @@ export default function screen(options = {}) {
       let active;
       let generation = 0;
       let lastCapture = -Infinity;
+      let captureSize = '';
       context.hooks.filter('render:frame', (draw) => () => {
         const screen = api.operatingScreen();
         const result = draw();
@@ -338,6 +341,7 @@ export default function screen(options = {}) {
         if (!screen || !context.renderer) {
           capture?.dispose();
           capture = undefined;
+          captureSize = '';
           return result;
         }
         // Other holes are safe only when their projected bounds do not overlap.
@@ -349,7 +353,18 @@ export default function screen(options = {}) {
           const b = bounds(other);
           return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
         });
-        capture ??= createVisibilityCapture(context.renderer);
+        const viewportWidth = Math.max(1, window.innerWidth);
+        const viewportHeight = Math.max(1, window.innerHeight);
+        const scale = Math.min(0.5, 320 / Math.max(viewportWidth, viewportHeight));
+        const maskWidth = Math.max(1, Math.round(viewportWidth * scale));
+        const maskHeight = Math.max(1, Math.round(viewportHeight * scale));
+        const sizeKey = maskWidth + ':' + maskHeight;
+        if (captureSize !== sizeKey && !capture?.pending) {
+          capture?.dispose();
+          capture = createVisibilityCapture(context.renderer, maskWidth, maskHeight);
+          captureSize = sizeKey;
+        }
+        if (!capture) return result;
         const now = performance.now();
         if (!capture.pending && now - lastCapture >= (overlap ? 100 : 50)) {
           lastCapture = now;
