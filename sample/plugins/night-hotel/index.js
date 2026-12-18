@@ -334,8 +334,22 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       const knockRay = new THREE.Raycaster();
       let lastKnock = -Infinity;
+      const remoteKnocks = new Map();
+      function receiveKnock(data, id, relay = false) {
+        if (!data || typeof data.area !== 'string' || !Number.isFinite(data.x) || !Number.isFinite(data.z)) return;
+        const remote = simulationPeers().find(p => p.id === id);
+        if (relay && (!remote || remote.action?.area !== data.area || distance(remote.position,data)>2.2)) return;
+        const candidates = data.area === HOTEL_AREA ? rooms.flatMap(room => [room.door,room.rear,...(room.decoys ?? [room.decoy]),...room.sideDoors]) : entrances.filter(entry=>entry.area===data.area).map(entry=>entry.gate);
+        const target = candidates.filter(Boolean).map(door=>door.frame.getWorldPosition(new THREE.Vector3())).find(at=>distance(at,data)<1.1);
+        if (!target) return;
+        const now = performance.now();
+        if (now-(remoteKnocks.get(id)??-Infinity)<200) return;
+        remoteKnocks.set(id,now);
+        if (portal.area()===data.area) playAt('distant-knock',target,.85);
+        if (relay) send('knock-sound',{...data,from:id});
+      }
       context.renderer.domElement.addEventListener('pointerdown', event => {
-        if (event.button !== 0 || event.pointerType === 'touch' || player.photo.state.active || travel || pending || (inHotel() && spectating())) return;
+        if (event.button !== 0 || event.pointerType === 'touch' || context.app.modal.isOpen() || context.app.menu.state.open || player.photo.state.active || travel || pending || (inHotel() && spectating())) return;
         const now = performance.now();
         if (now - lastKnock < 250) return;
         const canvas = context.renderer.domElement;
@@ -351,6 +365,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (!node) return;
         lastKnock = now;
         playAt('distant-knock', hit.point, .85);
+        const data = {area:portal.area(),x:hit.point.x,z:hit.point.z};
+        if (mp.selfId()) send(authority()?'knock-sound':'knock-request',authority()?{...data,from:self()}:data);
       });
       const approachClear=(from,to)=>resolvedApproach(from,to,p=>{const probe=new THREE.Vector3(p.x,p.y,p.z);player.movement.resolveCollisions(probe,p.y);p.x=probe.x;p.z=probe.z;});
       function walkTo(target, dt, speed = 1.65) {
@@ -1114,6 +1130,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const kind = name.slice(TOPIC.length + 1);
         if (!authority()) {
           if (id !== mp.hostId()) return;
+          if (kind === 'knock-sound') { if (typeof data?.from === 'string' && data.from !== self()) receiveKnock(data,data.from); return; }
           if (kind === 'state' && Number.isSafeInteger(data?.seq) && data.seq > lastSerial && (data.s === null || validSnapshot(data.s))) {
             lastSerial = data.seq;
             hostWatch.reset();
@@ -1134,6 +1151,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           return;
         }
         if (typeof id !== 'string' || id.length > 64 || !mp.members().includes(id)) return;
+        if (kind === 'knock-request') { receiveKnock(data,id,true); return; }
         if (kind === 'join') {
           const remote = simulationPeers().find((p) => p.id === id);
           // The companion gives its place to a person when the party is full.
@@ -1155,6 +1173,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         } else if (kind === 'act') hostAct(id, data);
       });
       hooks.on('multiplayer:leave', () => {
+        remoteKnocks.clear();
         if (localRoom && !authority()) returnLobby();
         // The P2P room was closed. Never keep an orphaned cooperative run.
         if (run?.state.party.some(([id]) => id !== 'local' && id !== companion?.id)) {
