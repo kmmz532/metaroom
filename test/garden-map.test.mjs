@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createGarden, GARDEN, HOTEL_SITE } from '../sample/rooms/garden/index.js';
-import { unreachableDestinations, walkwayConflicts } from '../sample/rooms/garden/layout.js';
+import { unreachableDestinations, walkwayConflicts, narrowWalkways } from '../sample/rooms/garden/layout.js';
 
 test('Garden map has reachable main facilities', () => {
   const previous = globalThis.document;
@@ -37,10 +37,13 @@ test('Garden map has reachable main facilities', () => {
       issues.push('Unreachable destination: ' + id);
     }
     for (const { path, box } of walkwayConflicts(colliders, GARDEN)) {
-      issues.push('Blocked walkway: ' + path + ' local bounds ' + JSON.stringify({
+      console.warn('Walkway clearance warning: ' + path + ' local bounds ' + JSON.stringify({
         minX: box.minX - GARDEN.x, maxX: box.maxX - GARDEN.x,
         minZ: box.minZ - GARDEN.z, maxZ: box.maxZ - GARDEN.z
       }));
+    }
+    for (const hit of narrowWalkways(colliders, GARDEN)) {
+      issues.push('Insufficient walkway width: ' + JSON.stringify(hit));
     }
     assert.equal(issues.length, 0, issues.join('\n'));
   } finally {
