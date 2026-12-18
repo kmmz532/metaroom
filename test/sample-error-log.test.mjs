@@ -7,11 +7,12 @@ test('sample captures console errors, runtime errors and rejected promises witho
  assert.ok(html.indexOf('error-log.js')<html.indexOf('main.js"></script>'));
  const events=new Map(),nodes=new Map(),logged=[],copied=[];
  const make=()=>({hidden:false,value:'',textContent:'',events:new Map(),setAttribute(){},addEventListener(name,cb){this.events.set(name,cb);},focus(){},select(){}});
- for(const key of ['#toggle','section','textarea','p','#close','#clear','#copy'])nodes.set(key,make());
+ for(const key of ['#toggle','section','textarea','p','#close','#clear','#copy','#recover'])nodes.set(key,make());
  const root=make();root.attachShadow=()=>({querySelector:key=>nodes.get(key)});
  const sandbox={console:{error(...args){logged.push(args);}},window:{addEventListener(name,cb){events.set(name,cb);}},document:{body:{append(){}},createElement:()=>root,querySelector:()=>({getAttribute:()=> './assets/index-test1234.js'})},location:{origin:'https://example.test',pathname:'/metaroom/'},navigator:{userAgent:'test',clipboard:{async writeText(value){copied.push(value);}}}};
  runInNewContext(source,sandbox);
  assert.equal(root.hidden,true);
+ assert.equal(nodes.get('#recover').hidden,true);
  const circular={a:1};circular.self=circular;
  sandbox.console.error('broken',circular);
  sandbox.console.error('broken',circular);
