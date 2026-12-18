@@ -66,7 +66,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       let enabled = loadPref(pref('enabled'), false);
       let talk = loadPref(pref('talk'), false);
       let face = loadPref(pref('face'), true);
-      let auto = loadPref(pref('auto'), false);
+      let auto = loadPref(pref('auto'), true);
       let companionName=cleanCompanionName(loadPref(pref('name'),''));
       const displayName=()=>companionName||t('aiCompanion.name');
       let customValues=loadPref(pref('customization'),{},v=>v&&typeof v==='object'&&!Array.isArray(v));
@@ -386,7 +386,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       function give(next) {
         tricks.cancel();
         if(next!=='wait')body?.stand();
-        if (STYLES.includes(next)) {
+        if(currentGame() && (next==='auto'||next==='follow')) savePref(pref('auto'), (auto=next==='auto'));
+        if (STYLES.includes(next) && !currentGame()) {
           lobby = next;
           style.reset();
           roamWait = 0;
@@ -626,7 +627,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         }
         if(!fallback(text,sender))say(t(['loading','recovering'].includes(brain.status())?'aiCompanion.say.loading':brain.lastError()?'aiCompanion.say.modelError':'aiCompanion.say.help'));
       }
-      const icons = { follow: 'person-walking', wait: 'hand', wander: 'shoe-prints', auto: 'wand-magic-sparkles', search: 'magnifying-glass', open: 'door-open', hide: 'eye-slash' };
+      const icons = { auto: 'wand-magic-sparkles', follow: 'person-walking', wait: 'hand', wander: 'shoe-prints', search: 'magnifying-glass', open: 'door-open', hide: 'eye-slash' };
       context.menu.add('root', () => ({
         label: displayName(),
         icon: 'robot',
@@ -634,8 +635,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         visible: present,
         children: () =>
           Object.entries(icons)
-            .filter(([id]) => (currentGame() ? !['wander', 'auto'].includes(id) : STYLES.includes(id)))
-            .map(([id, icon]) => ({ label: t(`aiCompanion.order.${id}`), icon, active: currentGame() ? order === id : lobby === id, run: () => {
+            .filter(([id]) => (currentGame() ? id !== 'wander' : STYLES.includes(id)))
+            .map(([id, icon]) => ({ label: t(`aiCompanion.order.${id}`), icon, active: currentGame() ? (order==='follow' ? id===(auto?'auto':'follow') : order===id) : lobby === id, run: () => {
               cancelAgent();
               leader = null;
               give(id);
