@@ -169,3 +169,9 @@ test('measured gait accelerates smoothly and resets on relocation', () => {
   gait.reset();
   assert.deepEqual(gait.state, { cycle: 0, walk: 0, run: 0, sprint: 0, speed: 0 });
 });
+
+test('gait pose snapshot preserves the multiplayer pose layout', () => {
+  const gait = createGait();
+  Object.assign(gait.state, { walk: 0.5, run: 0.2, sprint: 0.1, cycle: 2 });
+  assert.deepEqual(gait.pose(1, 0.3, 0.2, 0), [1, 0.3, 0.2, 0, 0.5, 0.2, 0.1, 2]);
+});
