@@ -111,6 +111,17 @@ export function createPlayer(
 ) {
   const { t, scene, camera, renderer, host, hooks, showToast, controls } = app;
   const pref = (key) => prefPrefix + key;
+  let heldItem = null;
+  const handItems = {
+    available: id => heldItem === null || heldItem === id,
+    claim(id) {
+      if (!this.available(id)) return false;
+      heldItem = id;
+      return true;
+    },
+    release(id) { if (heldItem === id) heldItem = null; },
+    current: () => heldItem
+  };
   const isBlocked = () => app.modal.isOpen() || blocked();
 
   // ---- エリア ----
@@ -736,6 +747,7 @@ export function createPlayer(
     firstPerson,
     hipY,
     floorLift: () => floorLift,
+    handItems,
     poseContext,
     remotePoseContext,
     applyPose,
