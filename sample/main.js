@@ -51,7 +51,9 @@ const app = createMetaroom({
   ],
   background: 0x1f2937,
   keys: { load: () => loadPref('sample:keys', {}), save: (value) => savePref('sample:keys', value) }
-});
+});// 自動計測用。URL に ?debug を付けたときだけ、アプリをページから触れるようにする
+if (new URLSearchParams(location.search).has('debug')) globalThis.metaroomSample = app;
+
 const { t, frame, scene, host, hooks, dialog, showToast } = app;
 const settings = app.settings;
 const menu = app.menu;
