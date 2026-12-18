@@ -33,13 +33,15 @@ export function createAvatarSession({ dbName, cookieName, maxAgeMs = 24 * 60 * 6
   return {
     // ファイル一覧（{ path, name, guid, blob }）とパーツの表示設定を保存する
     async save(fileEntries, parts) {
-      // 同じ名前・サイズ・GUID のファイルは1つにまとめる
-      const seen = new Set();
+      // 同じ Blob と同じパスの重複登録だけを除く
+      const seen = new Map();
       const entries = fileEntries
         .filter((f) => {
-          const id = `${f.name}:${f.blob.size}:${f.guid}`;
-          if (seen.has(id)) return false;
-          seen.add(id);
+          const id = JSON.stringify([f.path, f.name, f.guid]);
+          let blobs = seen.get(id);
+          if (!blobs) seen.set(id, (blobs = new Set()));
+          if (blobs.has(f.blob)) return false;
+          blobs.add(f.blob);
           return true;
         })
         .map((f) => ({ path: f.path, name: f.name, guid: f.guid, blob: f.blob }));
