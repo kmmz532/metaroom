@@ -131,7 +131,10 @@ export default function monitor(options = {}) {
         for (const [screenId, peerId] of remoteDisplays) {
           if (peerId !== id) continue;
           if (stream) screens.showVideo(screenId, stream);
-          else close(screenId);
+          else {
+            close(screenId);
+            if (!disposed && screens.get(screenId)) open(screenId, '', { onPlay: url => context.plugin('video-player')?.play(screenId, url) ?? false });
+          }
         }
         if (!stream) remoteStreams.delete(id);
       });
