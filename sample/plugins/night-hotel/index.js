@@ -2,7 +2,7 @@ import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, en
 import * as THREE from 'three';
 import { createRun, MAX_PLAYERS, othersClosetMoves, isEliminated, livingMembers, difficultyOf, searchHintDelay, DIFFICULTIES, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, firstRoom, checkpoint, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS } from './game.js';
 import { doorNumber, planRoom, ROOM_COUNT, roomPositions, CHECKPOINTS, isChaseRoom } from '../../rooms/night-hotel/room-plan.js';
-import { createDoor, createHotelRoom, hotelRoomSteps, createPalette, disposeHotel, doorHandleAt } from '../../rooms/night-hotel/index.js';
+import { createDoor, createHotelRoom, createPalette, disposeHotel, doorHandleAt } from '../../rooms/night-hotel/index.js';
 import { createHotelSound, ambientAnchor, ambientLight, threatWarningLight, threatWarningSound } from './sound.js';
 import { createFlashlight, createRemoteBeams } from '../../rooms/night-hotel/flashlight.js';
 import { createTerminalView } from './terminal-view.js';
@@ -17,7 +17,7 @@ import { createHotelTouchUi } from './touch-ui.js';
 import { prefetchHotelArt } from '../../rooms/night-hotel/art.js';
 import { lighterModel, lockpickModel, keyModel, disposeItem, lockFrame, placeHandTool, resetHeldModels } from '../../rooms/night-hotel/items.js';
 import { createHotelLights } from '../../rooms/night-hotel/render.js';
-import { optimizeRoom, optimizeSteps, runFor } from '../../rooms/night-hotel/optimize.js';
+import { optimizeRoom, prepareHotelRoom, runFor } from '../../rooms/night-hotel/optimize.js';
 import { createDoorCamera, updateCutaway, keepCameraOutsideFurniture } from '../../rooms/night-hotel/cutaway.js';
 import { closetPeekPose, closetCameraMode, outsideClosetCamera } from '../../rooms/night-hotel/closet-view.js';
 import { lowPassOverlap, chaseVisualRoute, chaseIntroProgress, chaseSource } from '../../rooms/night-hotel/chase-layout.js';
@@ -165,6 +165,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const closetCamera=()=>closetCameraMode(closetViewActive(),player.view.state.mode);
       hooks.guard('view:arms',()=>closetCamera()!=='peek');
       hooks.filter('view:override',(overridden)=>{
+        if(player.view.isBodyFraming())return overridden;
         if(closetCamera()!=='peek')restorePeekLook();
         if(overridden||!inHotel()||player.photo.state.active)return overridden;
         if(spectating()){
@@ -340,10 +341,20 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         player.view.setYaw(yaw);
         player.view.setPitch(0);
       }
+      function releaseRooms() {
+        cancelRoom();
+        disposeHotel(rooms.filter(Boolean).map((room) => room.group),roomPalette);
+        rooms=[];
+        positions=[];
+        builtSeed=null;
+        collisionKey=areaKey='';
+        collisionBoxes=[];
+        areaRooms=[];
+        othersClosets.clear();
+      }
       function rebuild(value) {
         if (builtSeed === value && rooms.length) return;
-        cancelRoom();
-        disposeHotel(rooms.filter(Boolean).map((room) => room.group), roomPalette);
+        releaseRooms();
         positions = roomPositions(value);
         rooms = new Array(ROOM_COUNT);
         builtSeed = value;
@@ -457,49 +468,47 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       function maintainRooms(s) {
         const first = oldest(s);
         const last = Math.min(ROOM_COUNT, s.room + 2);
+        if(preparing&&(preparing.number<=s.room||preparing.number>last))cancelRoom();
+        if(localRoom.number>=first&&!travel)for (let n = 1; n <= ROOM_COUNT; n++) {
+          if ((n < first || n > last) && rooms[n - 1]) {
+            disposeHotel([rooms[n - 1].group], roomPalette);
+            rooms[n - 1] = undefined;
+            return;
+          }
+        }
         for (let n = s.room + 1; n <= last; n++) if (!rooms[n - 1]) {
           preparing ??= { number: n, steps: prepareRoom(n) };
           advanceRoom(3);
           return;
         }
-        if (localRoom.number < first || travel) return;
-        for (let n = 1; n <= ROOM_COUNT; n++) if ((n < first || n > last + 1) && rooms[n - 1]) {
-          disposeHotel([rooms[n - 1].group], roomPalette);
-          rooms[n - 1] = undefined;
-          return;
-        }
       }
       function ensureRoom(number) {
         if (number < 1 || number > ROOM_COUNT || rooms[number - 1]) return;
-        // Needed right now: finish the room being prepared, or build it in one go.
+        // Required now: finish that build, or construct it detached in one go.
         if (preparing?.number === number) { advanceRoom(Infinity); return; }
-        rooms[number - 1] = optimizeRoom(createHotelRoom(scene, roomPalette, number, planRoom(builtSeed, number), positions[number - 1]));
+        runFor(prepareRoom(number),Infinity,room=>{rooms[number-1]=room;});
       }
-      function* prepareRoom(number) {
-        const room = yield* hotelRoomSteps(scene, roomPalette, number, planRoom(builtSeed, number), positions[number - 1]);
-        yield* optimizeSteps(room);
-        return room;
+      function prepareRoom(number) {
+        return prepareHotelRoom(roomPalette,number,planRoom(builtSeed,number),positions[number-1]);
       }
       function advanceRoom(budget) {
         const { number, steps } = preparing;
         runFor(steps, budget, (room) => {
           preparing = null;
           rooms[number - 1] = room;
-          showRoom(room, false);
         });
       }
-      // Run an abandoned build to its end so that its meshes and materials can be released.
       function cancelRoom() {
         if (!preparing) return;
         const { steps } = preparing;
         preparing = null;
-        runFor(steps, Infinity, (room) => disposeHotel([room.group], roomPalette));
+        steps.return();
       }
       // One contiguous walkable area, with logical rooms selected by the actual position.
       // Every threshold owns a solid wall except the door opening.
       const HOTEL_AREA = 'night-hotel';
       function activeRooms() {
-        if (!snapshot) return [];
+        if (!snapshot||builtSeed!==snapshot.seed) return [];
         const key = `${builtSeed}:${snapshot.start}:${snapshot.room}`;
         if (key !== areaKey) {
           areaKey = key;
@@ -624,6 +633,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           position(returnPosition, 0);
         }
         restoreView();
+        releaseRooms();
+        lastAttempt=-1;
       }
       function apply(s) {
         const prior = snapshot;
@@ -636,6 +647,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
         const fresh = builtSeed !== s.seed || lastAttempt !== s.attempt;
         rebuild(s.seed);
+        if(fresh)cancelRoom();
         for (let n = oldest(s); n <= Math.min(ROOM_COUNT, s.room + 1); n++) ensureRoom(n);
         if (fresh) {
           lastAttempt = s.attempt;
@@ -1620,7 +1632,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         else doorCamera.reset();
         if(thirdPerson&&!player.photo.state.active&&keepCameraOutsideFurniture(rooms,camera.position))camera.lookAt(actor.position.x,actor.position.y+viewHeight()*.72,actor.position.z);
         updateCutaway(rooms,camera.position,actor.position,viewHeight(),thirdPerson,pulling);
-        if (!receptionTerminal.active()&&!spectating()&&player.view.state.mode===2&&!peeking) {
+        if (!receptionTerminal.active()&&!spectating()&&player.view.state.mode===2&&!peeking&&!player.view.isBodyFraming()) {
           const b=localRoom.bounds;
           camera.position.x=THREE.MathUtils.clamp(camera.position.x,b.minX+.12,b.maxX-.12);
           camera.position.z=THREE.MathUtils.clamp(camera.position.z,b.minZ+.12,b.maxZ-.12);
@@ -1703,8 +1715,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         returnLobby();
         receptionTerminal.dispose();
         hud.remove();
-        cancelRoom();
-        disposeHotel([gate.frame, ...rooms.filter(Boolean).map((room) => room.group)],roomPalette);
+        disposeHotel([gate.frame],roomPalette);
         endWarmUp();
         const resources=new Set([...warmMaterials,...Object.values(roomPalette)]);
         for(const material of [...resources])if(material.map)resources.add(material.map);

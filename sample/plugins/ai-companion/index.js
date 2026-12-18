@@ -136,16 +136,23 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         companionName=cleanCompanionName(value);savePref(pref('name'),companionName);
         if(body&&leads())chat.bubbles.setName(ID,displayName(),body.overhead);
       }
+      let editingAvatar=null;
       function customizeAvatar(){
         const target=body,original=target?.customization,id=choice;
-        if(!original||!leads())return;
+        if(!original||!leads()||!target.isVisible())return;
         const avatar={name:displayName(),get customization(){return body===target&&choice===id&&target.customization===original?editor:null;}};
         const editor={definition:original.definition,get value(){return original.value;},set(value){
           if(avatar.customization!==editor)return;
           original.set(value);customValues={...customValues,[id]:original.value};savePref(pref('customization'),customValues);
         }};
         context.dialog.closeDialog();
-        if(openCustomizeDialog({dialog:context.dialog,t,avatar}))context.dialog.onDialogClose(()=>context.app.settings.open());
+        const valid=()=>avatar.customization===editor&&leads()&&target.isVisible();
+        const focus=()=>valid()?target.viewTarget():null;
+        const rotate=(dx,dy)=>hooks.emit('look:rotate',{dx,dy});
+        if(openCustomizeDialog({dialog:context.dialog,t,avatar,view:player.view,rotate,target:focus})){
+          editingAvatar=valid;
+          context.dialog.onDialogClose(()=>{editingAvatar=null;context.app.settings.open();});
+        }
       }
       function setAvatar(id) {
         choice = id;
@@ -245,7 +252,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             set: setAvatar
           },
           { type: 'button', label: t('aiCompanion.settings.file'), button: t('aiCompanion.settings.choose'), run: () => picker.click() },
-          {type:'button',label:t('aiCompanion.settings.customize'),button:t('avatarCustomize.menu'),disabled:()=>!body?.customization||!leads(),run:customizeAvatar},
+          {type:'button',label:t('aiCompanion.settings.customize'),button:t('avatarCustomize.menu'),disabled:()=>!body?.customization||!body.isVisible()||!leads(),run:customizeAvatar},
           {
             type: 'toggle',
             label: t('aiCompanion.settings.auto'),
@@ -480,6 +487,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         if (document.hidden && crowded()) frame(Math.min(dt, 0.25));
       });
       function frame(dt) {
+        if(editingAvatar&&!editingAvatar())context.dialog.closeDialog();
         updateGuest(dt);
         if (!body) return;
         if (!leads()) {
@@ -605,6 +613,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       let sentVisible = false;
 
       context.onDispose(() => {
+        if(editingAvatar)context.dialog.closeDialog();
         dropGuest();
         stop();
       });

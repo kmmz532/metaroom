@@ -43,7 +43,7 @@ import { registerPlayerMenu } from './player-menu.js';
 import { registerPlayerSettings } from './player-settings.js';
 import { createAreas } from '../world/areas.js';
 import { createSitState, createSitting } from './sitting.js';
-import { VIEW, createViewCamera } from './view-camera.js';
+import { avatarPartPosition, VIEW, createViewCamera } from './view-camera.js';
 
 // 既定のキー割り当て。[キー, 言語のキー, グループ]
 const KEYBINDS = {
@@ -599,14 +599,7 @@ export function createPlayer(
   };
   const eye = new THREE.Vector3();
   // 体の部分の位置。顔（目の高さ）は、頭のボーン（首の付け根の近く）より少し上とする
-  const partPosition = (part) => {
-    const bones = rig();
-    const bone = part === 'face' ? bones?.head?.bone : bones?.[part];
-    if (!bone?.isObject3D) return null;
-    const position = bone.getWorldPosition(new THREE.Vector3());
-    if (part === 'face') position.y += avatar.height * 0.05;
-    return position;
-  };
+  const partPosition = (part) => avatarPartPosition(rig(), avatar.height, part);
   // 目の高さ（しゃがむ・伏せると下がる）から、視点ごとにカメラを置く。
   // 写真モードでは、ジャンプ・スニークのキーでカメラを上下に動かす（床から天井の手前まで）。
   // view.hideAvatar() が true の間はアバターを隠し、view.override(dt) が true を返せばカメラを置かない

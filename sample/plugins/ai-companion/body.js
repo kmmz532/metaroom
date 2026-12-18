@@ -8,6 +8,7 @@ import { createDefaultAvatars } from 'metaroom/avatar/default-avatars.js';
 import { createOverheadAnchor } from 'metaroom/avatar/overhead-anchor.js';
 import { createGait, headLookToward, rigHipY } from 'metaroom/avatar/pose.js';
 import { findPath, freeSpotNear, spotBeside } from './path.js';
+import { avatarPartPosition } from 'metaroom/player/view-camera.js';
 import { createSitting } from 'metaroom/player/sitting.js';
 import { companionFearFace } from '../surprised/scared-face.js';
 
@@ -302,6 +303,15 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     follow,
     motion: () => ({ crouch: crouch > 0.5 ? 1 : 0, count: actions, seated:record.seated }),
     isVisible: () => Boolean(ref) && visible,
+    viewTarget() {
+      if (!ref || !visible) return null;
+      const { rig, height } = ref;
+      const actor = ref.actor || ref.root;
+      const head = actor.getWorldPosition(new THREE.Vector3());
+      const baseY = head.y;
+      head.y += height * .9;
+      return { head, baseY, height, heading: actor.rotation.y, partPosition: part => avatarPartPosition(rig, height, part) };
+    },
     overhead(target) {
       if (!ref || !visible) return null;
       if (ref.overhead) return ref.overhead(target);

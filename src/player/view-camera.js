@@ -33,6 +33,15 @@ export const BODY_PARTS = {
   rightHand: { y: 0.45, span: 0.25 }
 };
 
+// Shared by local and companion avatars; use the rig's actual world coordinates.
+export function avatarPartPosition(rig, height, part) {
+  const bone = part === 'face' ? rig?.head?.bone : rig?.[part];
+  if (!bone?.isObject3D) return null;
+  const position = bone.getWorldPosition(new THREE.Vector3());
+  if (part === 'face') position.y += height * 0.05;
+  return position;
+}
+
 export function createViewCamera({ camera, actor, ceiling = Infinity, firstPersonFovKey = 'first-person-fov' }) {
   const vfov = { [VIEW.FIRST]: 60, [VIEW.SECOND]: 35, [VIEW.THIRD]: 45 };
   vfov[VIEW.FIRST] = loadPref(firstPersonFovKey, 60, (v) => v >= 50 && v <= 90, { share: 'first-person-fov' });
@@ -91,6 +100,7 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
   // ---- 体を見ながら操作する画面（ui/side-dialog.js）の間の写し方 ----
   // 2人称で、画面の端を覆う画面（右 right px、下 bottom px）を避けて写す。null で元に戻す
   let frame = null; // { right, bottom, y, span, offset, part }
+  let bodyTarget = null; // optional live provider for an avatar other than the local player
   let savedPitch = 0;
   let pixel = 0; // 1 px が表す長さ（身長に対する割合）
   function setBodyFrame(cover) {
@@ -183,7 +193,9 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
   // partPosition(part): 体の部分（face・leftHand・rightHand）の位置（世界座標）。なければ null
   function update({ head, baseY, height, partPosition = () => null, focus = null, clamp = () => {} }) {
     if (frame && state.mode === VIEW.SECOND) {
-      placeBodyCamera({ head, baseY, height, partPosition, clamp });
+      const target = bodyTarget?.();
+      if (bodyTarget && !target) return; // do not jump to the player if the target disappears
+      placeBodyCamera(target ? { ...target, clamp: target.clamp ?? clamp } : { head, baseY, height, partPosition, clamp });
       return;
     }
     if (state.mode === VIEW.FIRST) {
@@ -231,6 +243,12 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
     zoom,
     updateFov,
     setBodyFrame,
+    setBodyTarget: (provider) => {
+      bodyTarget = provider;
+      const target = provider?.();
+      if (target) state.yaw = target.heading;
+    },
+    isBodyFraming: () => frame !== null && state.mode === VIEW.SECOND,
     focusBody,
     panBody,
     zoomBody,

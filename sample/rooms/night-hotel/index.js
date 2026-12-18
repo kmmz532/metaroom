@@ -1,4 +1,4 @@
-import { dresserPlacement, furnishRoom, numberedDoorClearances, serviceLeverPlacement, guestAccessoryPlacement } from './layout.js';
+import { dresserPlacement, furnishRoom, mazePartitions, numberedDoorClearances, serviceLeverPlacement, guestAccessoryPlacement } from './layout.js';
 import { dresserProps, drawerPose, looseKeyPose, guestKeyPose } from './surface-props.js';
 import { BEND_Z, canonicalPoint, canonicalBounds } from './world-map.js';
 import * as THREE from 'three';
@@ -351,6 +351,22 @@ export function createHotelRoom(...options) {
 }
 // Yields between groups of props so upcoming rooms can be built over several frames.
 export function* hotelRoomSteps(scene, palette, number, plan, layout) {
+  const group = new THREE.Group();
+  group.userData.hotelGeometryScope=true;
+  group.userData.hotelOwnedResources=[];
+  group.visible = false;
+  let complete=false;
+  try {
+    const room=yield* buildHotelRoomSteps(group,palette,number,plan,layout);
+    scene?.add(group);
+    complete=true;
+    return room;
+  } finally {
+    if(!complete)disposeHotel([group],palette);
+  }
+}
+
+function* buildHotelRoomSteps(group, palette, number, plan, layout) {
   const {centre:z,depth:DEPTH,width:WIDTH,entryX=0,exitX=0,decoyX=null,bend=0}=layout;
   if(bend)plan={...plan,mirror:layout.renderMirror};
   const x = 40;
@@ -360,11 +376,8 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
   const wall=(serviceWalls?palette.serviceWall:['bedroom','library','reception'].includes(plan.layout)?palette.stripeWall:palette.wall).clone();
   if(!serviceWalls)wall.color.setHex([0xe3d7bf,0xb5c5af,0xd3a7a0][plan.tint]);
   const floorMaterial=serviceWalls?palette.stoneFloor:plan.layout==='ballroom'?palette.wideFloor:plan.layout==='maze'?palette.wornFloor:palette.floor;
-  const group = new THREE.Group();
-  group.userData.hotelGeometryScope=true;
+  group.userData.hotelOwnedResources.push(wall);
   group.position.set(x, 0, z);
-  group.visible = false;
-  scene.add(group);
   const bounds = { minX: x - WIDTH / 2, maxX: x + WIDTH / 2, minZ: z - DEPTH / 2, maxZ: z + DEPTH / 2 };
   const colliders = [];
   const cutaways = [], cameraObstacles=[];
@@ -483,6 +496,7 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
   let surfaceTarget = null;
   let terminalDisplay = null;
   const bulbMaterial = palette.glass.clone();
+  group.userData.hotelOwnedResources.push(bulbMaterial);
   const fixtures = plan.layout === 'corridor' ? corridorFixtures() : [-2.3, 2.1].map(z => ({ x: 0, z, range: 8, strength: 1 }));
   yield;
   for (const { x: fx, z: dz, range, strength } of fixtures) {
@@ -841,10 +855,10 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
     }
     moving.push({ node: chandelier, kind: 'lamp', x: 0, z: 0 });
   } else if (plan.layout === 'maze') {
-    for (const [cx, cz] of [[-1.25, -1.1], [1.25, -3.5]]) {
-      const partition=wallSection(cx,cz,3.94,.24);
-      buildWall(partition,palette,wall,{x:cx,z:cz,length:3.9,thickness:.18,faces:[-1,1]});
-      colliders.push(solid(cx, cz, 3.9, 0.24));
+    for (const {x:cx,z:cz,length} of mazePartitions(plan.decorSeed,WIDTH)) {
+      const partition=wallSection(cx,cz,length+.04,.24);
+      buildWall(partition,palette,wall,{x:cx,z:cz,length,thickness:.18,faces:[-1,1]});
+      colliders.push(solid(cx, cz, length, 0.24));
     }
   } else if (plan.layout === 'library') {
     for (const dz of [-2.8, -1.7]) {
@@ -1140,9 +1154,11 @@ export function* hotelRoomSteps(scene, palette, number, plan, layout) {
 export function disposeHotel(groups, palette = null) {
   const resources = new Set();
   const shared = new Set(Object.values(palette ?? {}));
+  const sharedMaps = new Set([...shared].map(material=>material.map).filter(Boolean));
   for (const group of groups) {
     if(group.userData.hotelDisposed)continue;
     group.userData.hotelDisposed=true;
+    for(const resource of group.userData.hotelOwnedResources??[])resources.add(resource);
     group.traverse((node) => {
       const cache=boxCaches.get(node);
       if(cache){for(const geometry of cache.values())resources.add(geometry);boxCaches.delete(node);}
@@ -1150,7 +1166,7 @@ export function disposeHotel(groups, palette = null) {
       for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
         if (!material || shared.has(material) || isSharedItemResource(material)) continue;
         resources.add(material);
-        if (material.map && ![...shared].some((m) => m.map === material.map)) resources.add(material.map);
+        if (material.map && !sharedMaps.has(material.map)) resources.add(material.map);
       }
     });
     group.removeFromParent();

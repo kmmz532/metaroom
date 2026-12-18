@@ -35,6 +35,16 @@ export function dresserPlacement(plan,depth,width,bend=0){
  return {x:turn&&!bend ? .02 : width/2-.65,z:turn?depth/2-2.1:plan.layout==='ballroom'?1.25:plan.tableZ};
 }
 
+// Alternate walls without closing the zigzag route or its end clearances.
+export function mazePartitions(seed,width=6.4){
+ const roll=Math.imul(seed>>>0,0x9e3779b1)>>>0;
+ return [-1,1].map((side,i)=>{
+  const length=[3.45,3.7,3.9][(roll>>>(i*8))%3];
+  const z=(i?[-3.2,-3.5,-3.7]:[-.9,-1.1,-1.3])[(roll>>>(i*8+4))%3];
+  return {x:side*(width-length)/2,z,length};
+ });
+}
+
 // Optional furnishing never replaces mandatory key furniture or cover.
 // Reserve the central route, the real ports, and every interaction approach.
 const FURNISHINGS={
@@ -52,8 +62,11 @@ export function furnishRoom({plan,width,depth,bend=0,exitX=0,blocked=[],number=0
  if(bend)used.push(footprint(width/4,-1.35,width/2,2.05));
  const result=[];
  for(const [type,w,d,h] of options){
-  const preferred=(number+plan.tint+result.length)%2?1:-1;
-  const rows=[0,1.2,-1.2,depth/2-1.65,-depth/2+1.65];
+  const roll=Math.imul((plan.decorSeed??number)^Math.imul(result.length+1,0x85ebca6b),0x9e3779b1)>>>0;
+  const preferred=roll&1?1:-1;
+  const candidates=[0,1.2,-1.2,depth/2-1.65,-depth/2+1.65];
+  const start=(roll>>>8)%candidates.length;
+  const rows=candidates.map((_,i)=>candidates[(start+i)%candidates.length]);
   let spot=null;
   for(const side of [preferred,-preferred]){
    for(const z of rows){

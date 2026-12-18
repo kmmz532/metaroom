@@ -1,4 +1,5 @@
 import { collectReferencedObjects, mergeScope } from '../../../src/static-batch.js';
+import { hotelRoomSteps, disposeHotel } from './index.js';
 
 // Merge the fixed parts of a finished room per material and stop recomputing their matrices.
 // Everything reachable from the room object may move or be hidden, so it stays separate.
@@ -36,4 +37,18 @@ export function runFor(steps, budget, onDone) {
     if (done) { onDone?.(value); return true; }
   } while (performance.now() < end);
   return false;
+}
+
+// The room stays detached throughout construction and batching. Closing the
+// generator frees the partial build without running any remaining work.
+export function* prepareHotelRoom(palette,number,plan,layout) {
+  let room=null,complete=false;
+  try {
+    room=yield* hotelRoomSteps(null,palette,number,plan,layout);
+    yield* optimizeSteps(room);
+    complete=true;
+    return room;
+  } finally {
+    if(room&&!complete)disposeHotel([room.group],palette);
+  }
 }

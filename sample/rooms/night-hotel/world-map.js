@@ -30,14 +30,25 @@ function intersects(a,b,pad=0){return a.minX<b.maxX+pad-EPS&&a.maxX>b.minX-pad+E
 export function placeRoomChain(canonical){
  const turns=canonical.filter(p=>p.turn||p.chaseTurn);
  const chaseIndex=turns.findIndex(p=>p.chaseTurn);
- const combinations=[[]];
- for(const turn of turns){const prev=combinations.splice(0);for(const a of prev)for(const side of [turn.mirror,-turn.mirror,0])combinations.push([...a,side]);}
- combinations.sort((a,b)=>Number(Boolean(b[chaseIndex]))-Number(Boolean(a[chaseIndex]))||b.filter(Boolean).length-a.filter(Boolean).length);
- // Rooms up to a collision depend only on the choices made so far, so every
- // later combination sharing that prefix fails the same way.
+ // Visit only the ranked combinations that are still possible. This keeps
+ // the previous chase-first, most-bends-first and seed-mirror tie order.
  const deadPrefixes=new Set();
- for(const choice of combinations){
-  if(deadPrefixes.size&&choice.some((_,i)=>deadPrefixes.has(choice.slice(0,i+1).join())))continue;
+ function* choices(prefix,remaining,chaseRequired){
+  const i=prefix.length;
+  if(remaining<0||remaining>turns.length-i||deadPrefixes.has(prefix.join()))return;
+  if(i===turns.length){yield prefix;return;}
+  const turn=turns[i];
+  for(const side of [turn.mirror,-turn.mirror,0]){
+   if(i===chaseIndex&&Boolean(side)!==chaseRequired)continue;
+   yield* choices([...prefix,side],remaining-Number(Boolean(side)),chaseRequired);
+  }
+ }
+ function* ranked(){
+  for(const chaseRequired of chaseIndex<0?[false]:[true,false]){
+   for(let count=turns.length;count>=0;count--)yield* choices([],count,chaseRequired);
+  }
+ }
+ for(const choice of ranked()){
   const placed=[],bounds=[];let q=0,turnIndex=0,anchor={x:HOTEL_X,z:4.5},valid=true;
   for(const p of canonical){
    const bend=p.turn||p.chaseTurn?choice[turnIndex++]:0;

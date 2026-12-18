@@ -86,8 +86,8 @@ function bindViewControls(element, { view, rotate }) {
 }
 
 // part: 最初に見る部分（view-camera.js の BODY_PARTS）
-export function openBesideAvatar({ dialog, t, title, body, view, rotate, part = 'full' }) {
-  const { mode } = view.state;
+export function openBesideAvatar({ dialog, t, title, body, view, rotate, part = 'full', target = null }) {
+  const { mode, yaw, pitch } = view.state;
   const text = (key) => t(`metaroom.bodyView.${key}`);
   const parts = el('div', 'side-dialog-parts');
   parts.setAttribute('role', 'group');
@@ -103,6 +103,7 @@ export function openBesideAvatar({ dialog, t, title, body, view, rotate, part = 
   // onDrag を渡し、背景を押しても閉じないようにする。操作は bindViewControls が扱う
   if (!dialog.openDialog('side-dialog', title, body, null, { onDrag() {} })) return false;
   if (mode !== VIEW.SECOND) view.setMode(VIEW.SECOND);
+  if (target) view.setBodyTarget(target);
   // この画面に隠れない範囲に写す
   const fit = () => {
     const r = dialog.element.getBoundingClientRect();
@@ -117,7 +118,12 @@ export function openBesideAvatar({ dialog, t, title, body, view, rotate, part = 
     unbind();
     window.removeEventListener('resize', fit);
     view.setBodyFrame(null);
+    if (target) view.setBodyTarget(null);
     if (mode !== VIEW.SECOND && view.state.mode === VIEW.SECOND) view.setMode(mode);
+    if (target) {
+      view.setYaw(yaw);
+      view.setPitch(pitch);
+    }
   });
   return true;
 }

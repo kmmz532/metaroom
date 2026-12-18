@@ -4,7 +4,7 @@ import { createColorWheel } from './color-wheel.js';
 import { createElement as el } from '../../util.js';
 import { openBesideAvatar } from '../../ui/side-dialog.js';
 
-export function openCustomizeDialog({ dialog, t, avatar, view, rotate }) {
+export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target }) {
   const customization = avatar.customization;
   if (!customization) return false;
   const { definition } = customization;
@@ -148,5 +148,5 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate }) {
 
   const title=t('avatarCustomize.title', { name: avatar.name });
   if(!view)return dialog.openDialog('avatar-customize',title,body);
-  return openBesideAvatar({ dialog, t, title, body, view, rotate });
+  return openBesideAvatar({ dialog, t, title, body, view, rotate, target });
 }
