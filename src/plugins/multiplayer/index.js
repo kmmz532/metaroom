@@ -34,7 +34,7 @@ export default function multiplayer(options = {}) {
         },
         ...options,
         independentNetwork: true,
-        host: { hooks: context.hooks, shared: context.shared }
+        host: { hooks: context.hooks, shared: context.shared, registries: { register: context.register } }
       });
       context.hooks.on('simulation:tick', (dt,info) => {
         try { updateNetwork(dt,info); } catch (error) { console.warn('Multiplayer network update failed', error); }
