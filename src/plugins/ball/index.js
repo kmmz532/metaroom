@@ -55,6 +55,11 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend), ballThrow: Math.max(pose.ballThrow ?? 0, throwPhase) }));
       context.hooks.filter('multiplayer:action', action => ({ ...action, ballHold: Math.max(action.ballHold ?? 0, holdBlend), ballThrow: Math.max(action.ballThrow ?? 0, throwPhase) }));
       context.hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, THREE.MathUtils.clamp(Number(action.ballHold) || 0, 0, 1)), ballThrow: THREE.MathUtils.clamp(Number(action.ballThrow) || 0, 0, 1) }));
+      context.hooks.filter('multiplayer:receive-action', (action, raw) => ({
+        ...action,
+        ballHold: Number.isFinite(raw.ballHold) ? THREE.MathUtils.clamp(raw.ballHold, 0, 1) : 0,
+        ballThrow: Number.isFinite(raw.ballThrow) ? THREE.MathUtils.clamp(raw.ballThrow, 0, 1) : 0
+      }));
       let stored = true;
       const active = () => portal.area() === area;
       const peers = worlds.get(group) ?? new Set();
@@ -124,12 +129,11 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         throwSpeed = speed;
         throwLift = lift;
       }
-      const clickThrow = event => {
-        if (event.button !== 0 || !active() || !held) return;
-        if (!(event.target instanceof HTMLCanvasElement) && !document.pointerLockElement) return;
+      context.hooks.filter('input:primary-start', (handled) => {
+        if (handled || !active() || !held) return handled;
         startThrow();
-      };
-      window.addEventListener('mousedown', clickThrow);
+        return true;
+      });
       context.register('interactable', id, {
         action() {
           if (!active()) return null;
@@ -252,7 +256,6 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         }
       });
       context.onDispose(() => {
-        window.removeEventListener('mousedown', clickThrow);
         if (owns) mp.locks.release(key);
         peers.delete(body);
         mesh.removeFromParent();
