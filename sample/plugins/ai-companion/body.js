@@ -315,14 +315,13 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       const { yaw, pitch } = headLookToward(ref.rig, actor, look);
       record.action.look = [yaw, pitch];
     }
-    const { walk, run, sprint, cycle } = gait.state;
     const fear=record.action.hotelFear??0;
     if(fear!==previousFear)fearTime=0;
     else fearTime+=dt;
     previousFear=fear;
     const expression=fear>0?companionFearFace(ref.controller.expressionTargets??new Map(),fear,fearTime,{waiting:fear<.5,reduced:typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches}):{};
     ref.controller.update(dt, {
-      pose: [record.seated, crouch, crouch, 0, walk, run, sprint, cycle],
+      pose: gait.pose(record.seated, crouch, crouch),
       action: { ...record.action, ...expression },
       actionAge: (performance.now() - record.actionAt) / 1000
     });
