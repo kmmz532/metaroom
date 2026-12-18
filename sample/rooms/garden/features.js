@@ -164,8 +164,8 @@ export function park(kit, m) {
       // Moulded post caps and knee braces under the beams.
       kit.box(15 + dx, 2.72, -15 + dz, 0.28, 0.06, 0.28, m.wood);
       kit.box(15 + dx, 0.23, -15 + dz, 0.27, 0.06, 0.27, m.wood);
-      kit.box(15 + dx * 0.89, 2.5, -15 + dz, 0.09, 0.78, 0.09, m.wood).rotation.z = -Math.sign(dx) * Math.PI / 4;
-      kit.box(15 + dx, 2.5, -15 + dz * 0.86, 0.09, 0.78, 0.09, m.wood).rotation.x = Math.sign(dz) * Math.PI / 4;
+      kit.box(15 + dx * 0.89, 2.5, -15 + dz, 0.09, 0.78, 0.09, m.wood).rotation.z = Math.sign(dx) * Math.PI / 4;
+      kit.box(15 + dx, 2.5, -15 + dz * 0.86, 0.09, 0.78, 0.09, m.wood).rotation.x = -Math.sign(dz) * Math.PI / 4;
     }
   }
   // Rafter tails and a fascia finish the eaves.

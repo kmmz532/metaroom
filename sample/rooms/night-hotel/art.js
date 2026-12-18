@@ -20,7 +20,6 @@ const urls={
  lamp:new URL('./art/models/lampRoundTable.glb',import.meta.url).href,
  radio:new URL('./art/models/radio.glb',import.meta.url).href,
  pillow:new URL('./art/models/pillow.glb',import.meta.url).href,
- bench:new URL('./art/models/benchCushionLow.glb',import.meta.url).href,
  table:new URL('./art/models/table.glb',import.meta.url).href,
  cabinet:new URL('./art/models/bookcaseClosed.glb',import.meta.url).href,
  shelf:new URL('./art/models/bookcaseOpen.glb',import.meta.url).href,

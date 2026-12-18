@@ -2,6 +2,7 @@ import { dresserPlacement, furnishRoom, mazePartitions, numberedDoorClearances, 
 import { dresserProps, drawerPose, looseKeyPose, guestKeyPose } from './surface-props.js';
 import { BEND_Z, canonicalPoint, canonicalBounds } from './world-map.js';
 import * as THREE from 'three';
+import { bevelledBox, cushionGeometry, turnedGeometry } from 'metaroom/shapes.js';
 import { doorNumber, roomId, sideSlots } from './room-plan.js';
 import { architecturalBox, buildWall, buildDoorLintel, boundaryWallZ, WALL_THICKNESS, floorSurface, planRugs, buildRug } from './walls.js';
 import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
@@ -171,8 +172,67 @@ function boxGeometry(parent,w,h,d) {
   let cache=boxCaches.get(owner);
   if(!cache){cache=new Map();boxCaches.set(owner,cache);}
   const key=`${w},${h},${d}`;
-  if(!cache.has(key))cache.set(key,new THREE.BoxGeometry(w,h,d));
+  // Wide slabs (floors, ceilings, beams) stay plain; furniture and joinery get bevelled edges.
+  if(!cache.has(key))cache.set(key,Math.max(w,h,d)>3||Math.min(w,h,d)<.02?new THREE.BoxGeometry(w,h,d):bevelledBox(w,h,d,.010));
   return cache.get(key);
+}
+// Cushions and turned parts share geometry with the same cache as boxes.
+function shape(parent,material,key,make,x,y,z){
+  boxGeometry(parent,1,1,1);
+  let owner=parent;
+  for(let node=parent;node;node=node.parent)if(node.userData.hotelGeometryScope){owner=node;break;}
+  const cache=boxCaches.get(owner);
+  if(!cache.has(key))cache.set(key,make());
+  const mesh=new THREE.Mesh(cache.get(key),material);
+  mesh.position.set(x,y,z);parent.add(mesh);
+  return mesh;
+}
+const cushion=(parent,material,x,y,z,w,h,d,options)=>
+  shape(parent,material,`cushion:${w},${h},${d},${JSON.stringify(options)}`,()=>cushionGeometry(w,h,d,options),x,y,z);
+const turned=(parent,material,x,y,z,key,profile,segments=16)=>
+  shape(parent,material,'turned:'+key,()=>turnedGeometry(profile,segments),x,y,z);
+// A turned furniture leg: brass shoe, taper, rings and a square-looking block at the top.
+function turnedLeg(parent,palette,x,z,height,radius){
+  const r=radius;
+  turned(parent,palette.gold,x,0,z,`shoe:${r}`,[[0,0],[r*.62,0],[r*.70,.02],[r*.66,.085],[0,.085]]);
+  turned(parent,palette.wood,x,0,z,`leg:${height},${r}`,[[r*.56,.08],[r*.62,height*.18],[r*.95,height*.62],[r*.70,height*.68],[r*1.05,height*.71],[r*1.05,height*.745],[r*.72,height*.77],[r*1.08,height*.83],[r*1.08,height]]);
+}
+// An upholstered bench: turned legs, a moulded rail with brass studs and a buttoned cushion.
+function upholsteredBench(parent,palette,cx,cz,w,d,h){
+  const bench=new THREE.Group();bench.position.set(cx,0,cz);parent.add(bench);
+  const pad=Math.min(.15,h*.3),rail=h-pad;
+  for(const sx of [-1,1])for(const sz of [-1,1])turnedLeg(bench,palette,sx*(w/2-.075),sz*(d/2-.075),rail-.06,.05);
+  box(bench,palette.wood,0,rail-.05,0,w-.04,.10,d-.04);
+  box(bench,palette.trim,0,rail-.095,0,w-.015,.022,d-.015);
+  const long=d>w,length=long?d:w,count=Math.max(1,Math.round(length/.6)),step=(length-.03)/count;
+  for(let i=0;i<count;i++){
+    const t=-length/2+.015+step*(i+.5);
+    cushion(bench,palette.red,long?0:t,rail+pad/2-.01,long?t:0,long?w-.03:step-.006,pad-.02,long?step-.006:d-.03,{radius:.045,crown:.016,segments:8});
+    turned(bench,palette.gold,long?0:t,rail+pad-.008,long?t:0,'button',[[0,.012],[.012,.009],[.018,0],[0,0]],10);
+  }
+  const studs=Math.round(length/.11);
+  for(let i=0;i<studs;i++)for(const side of [-1,1]){
+    const t=-length/2+.05+i*(length-.10)/(studs-1);
+    box(bench,palette.gold,long?side*(w/2-.018):t,rail-.02,long?t:side*(d/2-.018),.02,.02,.02);
+  }
+  return bench;
+}
+// A fluted column on a square plinth with a moulded base and capital.
+function column(parent,palette,cx,cz,size,height){
+  const half=size/2;
+  box(parent,palette.wood,cx,.10,cz,size,.20,size);
+  box(parent,palette.wood,cx,height-.07,cz,size,.14,size);
+  turned(parent,palette.gold,cx,.20,cz,'column-base',[[half*.98,0],[half,.03],[half*.94,.06],[half*.82,.07],[half*.88,.10],[half*.80,.13]],32);
+  turned(parent,palette.gold,cx,height-.34,cz,'column-capital',[[half*.74,0],[half*.80,.02],[half*.74,.04],[half*.76,.09],[half*.92,.16],[half*.98,.20]],32);
+  shape(parent,palette.trim,`column:${size},${height}`,()=>{
+    // Twenty flutes are cut into a slightly tapering shaft.
+    const geometry=new THREE.CylinderGeometry(half*.74,half*.80,height-.66,120,1,true),p=geometry.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const angle=Math.atan2(p.getZ(i),p.getX(i)),cut=1-.055*Math.abs(Math.sin(angle*10));
+      p.setX(i,p.getX(i)*cut);p.setZ(i,p.getZ(i)*cut);
+    }
+    geometry.computeVertexNormals();return geometry;
+  },cx,.33+(height-.66)/2,cz);
 }
 function box(parent, material, x, y, z, w, h, d) {
   const mesh = new THREE.Mesh(boxGeometry(parent,w,h,d), material);
@@ -547,6 +607,15 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
   let keyHintPlace = plan.keyPlace;
   box(group, palette.wood, tableX, dy(0.48), tableZ, 0.9, dy(0.89), 1.15);
   box(group, palette.trim, tableX, dy(0.95), tableZ, 1.0, dy(0.10), 1.23);
+  // Bracket feet, a plinth, corner pilasters and framed ends finish the carcass.
+  box(group,palette.trim,tableX,.055,tableZ,.94,.075,1.19);
+  box(group,palette.gold,tableX,dy(.885),tableZ,.93,.014,1.18);
+  for(const sz of [-1,1]){
+    box(group,palette.trim,tableX-.455,dy(.49),tableZ+sz*.55,.035,dy(.78),.055);
+    for(const sx of [-1,1])box(group,palette.trim,tableX+sx*.41,.03,tableZ+sz*.535,.12,.06,.12);
+    for(const sx of [-.36,.36])box(group,palette.trim,tableX+sx,dy(.49),tableZ+sz*.578,.07,dy(.74),.018);
+    for(const y of [.17,.81])box(group,palette.trim,tableX,dy(y),tableZ+sz*.578,.68,.055,.018);
+  }
   const drawers = [0.27, 0.53, 0.78].map((y, index) => {
     const drawer = new THREE.Group();
     drawer.position.set(tableX - 0.46, dy(y), tableZ);
@@ -606,14 +675,29 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
     const desk = new THREE.Group();
     desk.position.set(cx, 0, cz); group.add(desk);
     for (const dx of [-0.94, 0.94]) for (const dz of [-0.62, 0.62]) {
-      box(desk, palette.wood, dx, clearance / 2, dz, 0.13, clearance, 0.13);
-      box(desk, palette.gold, dx, 0.07, dz, 0.15, 0.12, 0.15);
+      turnedLeg(desk, palette, dx, dz, clearance, .075);
+      box(desk, palette.wood, dx, clearance - .075, dz, .15, .15, .15);
       colliders.push(solid(cx + dx, cz + dz, 0.15, 0.15));
     }
     box(desk, palette.wood, 0, clearance + 0.055, 0, w, 0.11, d);
     box(desk, palette.trim, 0, clearance + 0.12, 0, w + 0.06, 0.035, d + 0.06);
-    box(desk, palette.red, -0.30, clearance + 0.16, 0.1, 0.34, 0.04, 0.47);
-    box(desk, palette.paper, 0.45, clearance + 0.15, -0.25, 0.32, 0.025, 0.24);
+    // Drawer fronts with brass knobs along both long sides, above the clear space.
+    for (const side of [-1, 1]) for (const dx of [-.62, 0, .62]) {
+      box(desk, palette.trim, dx, clearance + .055, side * (d / 2 + .004), .56, .078, .018);
+      turned(desk, palette.gold, dx, clearance + .055, side * (d / 2 + .012), 'knob', [[0, .022], [.013, .018], [.016, .009], [.007, 0], [0, 0]], 12).rotation.x = side * Math.PI / 2;
+    }
+    const top = clearance + .1375;
+    // Leather inlay with a brass fillet, a ledger, papers, an inkwell and a pen.
+    box(desk, palette.gold, 0, top + .0005, 0, w - .22, .004, d - .22);
+    box(desk, palette.red, 0, top + .002, 0, w - .25, .004, d - .25);
+    const ledger = new THREE.Group(); ledger.position.set(-.30, top + .004, .1); ledger.rotation.y = .12; desk.add(ledger);
+    box(ledger, palette.dark, 0, .004, 0, .34, .008, .47);
+    box(ledger, palette.paper, .004, .022, 0, .32, .028, .45);
+    box(ledger, palette.dark, 0, .040, 0, .34, .008, .47);
+    box(ledger, palette.gold, -.02, .045, 0, .16, .003, .09);
+    for (const [turn, lift] of [[0, 0], [.18, .004], [-.1, .008]]) box(desk, palette.paper, .45, top + .006 + lift, -.25, .30, .003, .22).rotation.y = turn;
+    turned(desk, palette.dark, .12, top + .004, -.34, 'inkwell', [[0, 0], [.04, 0], [.042, .03], [.022, .042], [.022, .052], [.027, .055], [0, .055]], 14);
+    box(desk, palette.gold, .28, top + .010, -.36, .16, .009, .009).rotation.y = .5;
     const bounds = { ...solid(cx, cz, w, d), seatedPass: true, pronePass: true, clearance, topY: clearance + 0.14 };
     cameraSolid(cx,cz,w+.06,d+.06,clearance,clearance+.15);
     colliders.push(bounds);
@@ -697,18 +781,34 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
     bedCollider = { ...solid(bedX, bedZ, 1.55, 2.1), pronePass: true, topY: 0.94 };
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91]) colliders.push(solid(bedX + dx, bedZ + dz, 0.12, 0.12));
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91])
-      box(group, palette.trim, bedX + dx, 0.32, bedZ + dz, 0.12, 0.64, 0.12);
+      turnedLeg(group, palette, bedX + dx, bedZ + dz, 0.64, .062);
     const bedTop=new THREE.Group();group.add(bedTop);
     cameraSolid(bedX,bedZ,1.6,2.22,.62,1.05);
     cameraSolid(bedX,bedZ-1.02,1.60,.12,.17,1.47);
     box(bedTop, palette.wood, bedX, 0.69, bedZ, 1.55, 0.14, 2.1);
-    box(bedTop, palette.paper, bedX, 0.85, bedZ, 1.48, 0.18, 1.98);
-    box(bedTop, palette.red, bedX, 0.98, bedZ+.28, 1.49, 0.09, 1.3);
+    for (const side of [-1, 1]) box(bedTop, palette.trim, bedX + side * .765, .69, bedZ, .03, .075, 1.9);
+    cushion(bedTop, palette.paper, bedX, 0.85, bedZ + .01, 1.46, 0.18, 1.96, { radius: .06, crown: .008, segments: 10 });
+    // The quilt drapes over the sides; its turned-down edge shows the lining.
+    cushion(bedTop, palette.red, bedX, .895, bedZ + .30, 1.53, .15, 1.36, { radius: .055, crown: .022, segments: 12 });
+    cushion(bedTop, palette.paper, bedX, .965, bedZ - .37, 1.50, .035, .20, { radius: .016, crown: .012, segments: 8 });
     const pillowFallback=new THREE.Group();bedTop.add(pillowFallback);
-    box(pillowFallback,palette.paper,bedX,1.01,bedZ-.73,.95,.12,.39);
-    const pillow=mountArt(bedTop,'pillow',{x:bedX,y:.95,z:bedZ-.73,w:.91,h:.15,d:.40,yaw:Math.PI/2},pillowFallback);
-    pillow.rotation.y=(decor%9-4)*.035;
-    box(bedTop, palette.trim, bedX, 0.82, bedZ-1.02, 1.60, 1.30, 0.12);
+    for(const side of [-1,1]){
+      const pillow=cushion(pillowFallback,palette.paper,bedX+side*.36,1.0,bedZ-.72,.62,.085,.38,{radius:.04,crown:.045,segments:10});
+      pillow.rotation.set(-.10,(decor%9-4)*.02+side*.05,0);
+    }
+    // Headboard: framed panels between posts with finials, under a moulded rail.
+    box(bedTop, palette.trim, bedX, 0.82, bedZ-1.02, 1.50, 1.18, 0.07);
+    for(const side of [-1,1]){
+      box(bedTop,palette.wood,bedX+side*.75,.80,bedZ-1.02,.10,1.26,.12);
+      turned(bedTop,palette.gold,bedX+side*.75,1.43,bedZ-1.02,'finial',[[0,.115],[.018,.108],[.038,.08],[.036,.058],[.018,.04],[.03,.026],[.045,.012],[.045,0],[0,0]],16);
+      box(bedTop,palette.wood,bedX+side*.36,1.17,bedZ-.975,.60,.30,.03);
+      box(bedTop,palette.trim,bedX+side*.36,1.17,bedZ-.957,.48,.18,.02);
+    }
+    box(bedTop, palette.wood, bedX, 1.40, bedZ-1.02, 1.56, .07, .13);
+    box(bedTop, palette.gold, bedX, 1.355, bedZ-.965, 1.40, .016, .02);
+    // Footboard.
+    box(bedTop, palette.wood, bedX, .78, bedZ+1.02, 1.56, .30, .07);
+    box(bedTop, palette.trim, bedX, .78, bedZ+1.06, 1.30, .18, .02);
     }
   } else if (plan.layout === 'corridor') {
     // Six real rooms separated from the central passage by partition walls.
@@ -842,16 +942,12 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
       for (const cz of [-4.4, 0, 4.4]) {
         const cx = sx * 3.65;
         if (reserved.some(b => overlaps(footprint(cx, cz, 0.64, 0.64), b, 0.18))) continue;
-        furniture(cx, cz, 0.64, 0.64, HEIGHT, palette.trim);
-        box(group, palette.gold, cx, 2.58, cz, 0.62, 0.12, 0.62);
-        box(group, palette.wood, cx, 0.14, cz, 0.64, 0.28, 0.64);
+        column(group, palette, cx, cz, .64, HEIGHT);
+        colliders.push(solid(cx, cz, .64, .64));
       }
       for (const cz of [-2.5, 2.8]) {
-        const benchFallback=new THREE.Group();group.add(benchFallback);
-        box(benchFallback,palette.wood,sx*4.45,.225,cz,.85,.45,1.7);
-        box(benchFallback,palette.red,sx*4.45,.50,cz,.82,.16,1.65);
+        upholsteredBench(group,palette,sx*4.45,cz,.85,1.7,.58);
         colliders.push({...solid(sx*4.45,cz,.85,1.7),topY:.58});
-        mountArt(group,'bench',{x:sx*4.45,y:0,z:cz,w:.85,h:.58,d:1.7,yaw:Math.PI/2},benchFallback);
       }
       for (const cz of [-4, 0, 4]) {
         painting(sideWalls.get(sx),palette,sx*5.0,1.65,cz,sx,(number+Math.round(cz/4)+3)%3,.94,plan.mirror);
@@ -861,12 +957,18 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
     // Suspended chandelier, animated around its actual ceiling mount.
     const chandelier = new THREE.Group();
     chandelier.position.set(0, 2.76, 0); group.add(chandelier);
-    box(chandelier, palette.gold, 0, -0.20, 0, 0.10, 0.45, 0.10);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.045, 8, 32), palette.gold);
+    turned(chandelier,palette.gold,0,-.60,0,'chandelier-stem',[[0,0],[.02,.01],[.045,.04],[.025,.075],[.06,.12],[.10,.20],[.085,.27],[.03,.32],[.03,.42],[.055,.45],[.03,.48],[.02,.56]],20);
+    turned(chandelier,palette.gold,0,-.02,0,'ceiling-rose',[[.05,0],[.09,.02],[.16,.04],[.18,.06]],24);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.022, 10, 64), palette.gold);
     ring.rotation.x = Math.PI / 2; ring.position.y = -0.44; chandelier.add(ring);
     for (let n = 0; n < 8; n++) {
       const a = n * Math.PI / 4;
-      box(chandelier, bulbMaterial, Math.sin(a) * 0.78, -0.34, Math.cos(a) * 0.78, 0.10, 0.18, 0.10);
+      const sx=Math.sin(a),cz=Math.cos(a);
+      // Curved arm, drip pan, candle and flame-shaped bulb.
+      shape(chandelier,palette.gold,'arm:'+n,()=>new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(sx*.08,-.30,cz*.08),new THREE.Vector3(sx*.45,-.66,cz*.45),new THREE.Vector3(sx*.78,-.43,cz*.78)),14,.014,7),0,0,0);
+      turned(chandelier,palette.gold,sx*.78,-.42,cz*.78,'drip-pan',[[0,0],[.03,0],[.07,.022],[.074,.03],[.03,.022],[.026,.05],[0,.05]],14);
+      turned(chandelier,palette.paper,sx*.78,-.38,cz*.78,'candle',[[.021,0],[.021,.10],[0,.104]],12);
+      turned(chandelier,bulbMaterial,sx*.78,-.28,cz*.78,'flame',[[0,0],[.018,.012],[.026,.035],[.018,.065],[.006,.092],[0,.10]],12);
     }
     moving.push({ node: chandelier, kind: 'lamp', x: 0, z: 0 });
   } else if (plan.layout === 'maze') {
@@ -883,6 +985,10 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
       cutPart(shelfGroup,-2.63,dz,.85,1.02,2.35);
       colliders.push(solid(-2.63, dz, 0.85, 1.02));
       box(shelfGroup, palette.trim, 0, 1.17, 0, 0.10, 2.35, 1.02);
+      for (const side of [-1, 1]) box(shelfGroup, palette.wood, .30, 1.13, side * .495, .46, 2.26, .045);
+      box(shelfGroup, palette.trim, .30, .06, 0, .50, .12, 1.04);
+      box(shelfGroup, palette.trim, .30, 2.27, 0, .52, .10, 1.08);
+      box(shelfGroup, palette.gold, .565, 2.23, 0, .012, .014, 1.02);
       moving.push({ node: shelfGroup, kind: 'shelf', z: dz, x: -2.83 });
       for (let shelf = 0; shelf < 4; shelf++) {
         const y = 0.35 + shelf * 0.48;
@@ -909,6 +1015,17 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
   } else if (plan.layout === 'reception') {
     furniture(-2.08, -2.0, 1.68, 1.0, 1.04);
     box(group, palette.trim, -2.08, 1.06, -2.0, 1.82, 0.09, 1.1);
+    // Panelled front and ends, a plinth and a brass foot rail.
+    box(group, palette.trim, -2.08, .07, -2.0, 1.74, .14, 1.06);
+    box(group, palette.gold, -2.08, .995, -2.0, 1.71, .016, 1.03);
+    for (const side of [-1, 1]) {
+      for (const px of [-.56, 0, .56]) {
+        box(group, palette.trim, -2.08 + px, .56, -2.0 + side * .508, .48, .70, .022);
+        box(group, palette.wood, -2.08 + px, .56, -2.0 + side * .519, .36, .58, .020);
+      }
+      box(group, palette.trim, -2.08 + side * .848, .56, -2.0, .022, .70, .80);
+      box(group, palette.wood, -2.08 + side * .859, .56, -2.0, .020, .58, .68);
+    }
     const lampFallback=new THREE.Group();group.add(lampFallback);
     box(lampFallback,palette.gold,-1.8,1.16,-2,.19,.16,.19);
     mountArt(group,'lamp',{x:-1.8,y:1.105,z:-2,w:.24,h:.39,d:.24},lampFallback);
@@ -1007,16 +1124,17 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
   if(turn)occupied.push(footprint((turnX+WIDTH/2)/2,0,WIDTH/2-turnX,DEPTH));
   for(const prop of furnishRoom({plan,width:WIDTH,depth:DEPTH,bend,exitX:localExit,blocked:occupied,number})){
     const {type,x:cx,z:cz,w,d,h}=prop;
+    colliders.push({...solid(cx,cz,w,d),topY:h});
+    if(type==='bench'){upholsteredBench(group,palette,cx,cz,w,d,h);continue;}
     const fallback=new THREE.Group();group.add(fallback);
     if(type==='crate'){
       box(fallback,palette.wood,cx,h/2,cz,w,h,d);
       box(fallback,palette.trim,cx,h-.04,cz,w+.015,.075,d+.015);
     }else{
       for(const sx of [-1,1])for(const sz of [-1,1])box(fallback,palette.wood,cx+sx*(w/2-.08),h*.4,cz+sz*(d/2-.08),.08,h*.8,.08);
-      box(fallback,type==='bench'?palette.red:palette.trim,cx,h-.06,cz,w,.12,d);
+      box(fallback,palette.trim,cx,h-.06,cz,w,.12,d);
     }
-    mountArt(group,type,{x:cx,y:0,z:cz,w,h,d,yaw:type==='bench'?Math.PI/2:0},fallback);
-    colliders.push({...solid(cx,cz,w,d),topY:h});
+    mountArt(group,type,{x:cx,y:0,z:cz,w,h,d,yaw:0},fallback);
     if(type==='table'){
       const accessory=plan.layout==='library'?'books':plan.layout==='bedroom'?'lamp':'plant';
       mountArt(group,accessory,{x:cx,y:h,z:cz,w:.25,h:accessory==='books'?.14:.33,d:.25});
@@ -1054,6 +1172,16 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
   box(closet, palette.wood, -0.40, 1.12, 0, 0.10, 2.24, 1.36);
   for (const side of [-1, 1]) box(closet, palette.wood, 0, 1.12, side * 0.65, 0.9, 2.24, 0.10);
   box(closet, palette.trim, 0, 2.26, 0, 0.96, 0.14, 1.42);
+  // Stepped cornice, fluted corner posts and panelled ends; the doorway stays clear.
+  box(closet, palette.wood, 0, 2.345, 0, 1.0, .035, 1.46);
+  box(closet, palette.gold, .485, 2.20, 0, .014, .014, 1.40);
+  for (const side of [-1, 1]) {
+    for (const y of [.62, 1.60]) {
+      box(closet, palette.trim, 0, y, side * .705, .66, .80, .022);
+      box(closet, palette.wood, 0, y, side * .716, .54, .68, .020);
+    }
+    for (const x of [-.36, .36]) box(closet, palette.trim, x, .04, side * .62, .14, .08, .14);
+  }
   box(closet, palette.wood, 0, 2.16, 0, 0.89, 0.07, 1.27);
   box(closet, palette.trim, 0, 0.035, 0, 0.89, 0.07, 1.27);
   const shutters = [];
