@@ -619,6 +619,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
     moving.push({ node: desk, kind: 'desk', x: cx, z: cz });
   }
   let bedCollider = null;
+  let bedX = -2.1, bedZ = -2.1;
   const lowPass=plan.layout==='chase'?chaseLowPass(number):null;
   if(plan.layout==='chase'){
     const guidance=new THREE.MeshBasicMaterial({color:0xe2bc78});
@@ -681,21 +682,26 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
       for(const side of [-1,1]){const arrow=box(group,guidance,2.52,.027,turnZ+side*.13,.36,.025,.05);arrow.rotation.y=side*.66;}
     }
   } else if (plan.layout === 'bedroom') {
-    bedCollider = { ...solid(-2.1, -2.1, 1.55, 2.1), pronePass: true, topY: 0.94 };
-    for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91]) colliders.push(solid(-2.1 + dx, -2.1 + dz, 0.12, 0.12));
+    const ports = [...numberedDoorClearances(layout,plan.mirror), footprint(localEntry,DEPTH/2-1,1.8,2)];
+    const positions = [-2.1,2.1].flatMap(cx=>[-2.1,-1.5,-.9,-.3,.3,.9,1.5,2.1].map(cz=>({cx,cz})));
+    const spot = positions.find(({cx,cz})=>!ports.some(p=>overlaps(footprint(cx,cz,1.6,2.22),p,.20))&&!reserved.some(p=>overlaps(footprint(cx,cz,1.6,2.22),p,.08)))
+      ?? positions.find(({cx,cz})=>!ports.some(p=>overlaps(footprint(cx,cz,1.6,2.22),p,.20)));
+    if(spot){bedX=spot.cx;bedZ=spot.cz;}
+    bedCollider = { ...solid(bedX, bedZ, 1.55, 2.1), pronePass: true, topY: 0.94 };
+    for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91]) colliders.push(solid(bedX + dx, bedZ + dz, 0.12, 0.12));
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91])
-      box(group, palette.trim, -2.1 + dx, 0.32, -2.1 + dz, 0.12, 0.64, 0.12);
+      box(group, palette.trim, bedX + dx, 0.32, bedZ + dz, 0.12, 0.64, 0.12);
     const bedTop=new THREE.Group();group.add(bedTop);
-    cameraSolid(-2.1,-2.1,1.6,2.22,.62,1.05);
-    cameraSolid(-2.1,-3.12,1.60,.12,.17,1.47);
-    box(bedTop, palette.wood, -2.1, 0.69, -2.1, 1.55, 0.14, 2.1);
-    box(bedTop, palette.paper, -2.1, 0.85, -2.1, 1.48, 0.18, 1.98);
-    box(bedTop, palette.red, -2.1, 0.98, -1.82, 1.49, 0.09, 1.3);
+    cameraSolid(bedX,bedZ,1.6,2.22,.62,1.05);
+    cameraSolid(bedX,bedZ-1.02,1.60,.12,.17,1.47);
+    box(bedTop, palette.wood, bedX, 0.69, bedZ, 1.55, 0.14, 2.1);
+    box(bedTop, palette.paper, bedX, 0.85, bedZ, 1.48, 0.18, 1.98);
+    box(bedTop, palette.red, bedX, 0.98, bedZ+.28, 1.49, 0.09, 1.3);
     const pillowFallback=new THREE.Group();bedTop.add(pillowFallback);
-    box(pillowFallback,palette.paper,-2.1,1.01,-2.83,.95,.12,.39);
-    const pillow=mountArt(bedTop,'pillow',{x:-2.1,y:.95,z:-2.83,w:.91,h:.15,d:.40,yaw:Math.PI/2},pillowFallback);
+    box(pillowFallback,palette.paper,bedX,1.01,bedZ-.73,.95,.12,.39);
+    const pillow=mountArt(bedTop,'pillow',{x:bedX,y:.95,z:bedZ-.73,w:.91,h:.15,d:.40,yaw:Math.PI/2},pillowFallback);
     pillow.rotation.y=(decor%9-4)*.035;
-    box(bedTop, palette.trim, -2.1, 0.82, -3.12, 1.60, 1.30, 0.12);
+    box(bedTop, palette.trim, bedX, 0.82, bedZ-1.02, 1.60, 1.30, 0.12);
   } else if (plan.layout === 'corridor') {
     // Six real rooms separated from the central passage by partition walls.
     const corridorX = CORRIDOR.halfAisle;
@@ -955,7 +961,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
       minX: b.minX - x, maxX: b.maxX - x, minZ: b.minZ - z, maxZ: b.maxZ - z
     }))];
     obstacles.push(footprint(tableX - 0.55, tableZ, 1.9, 1.4));
-    if (bedCollider) obstacles.push(footprint(-2.1, -2.1, 1.55, 2.1));
+    if (bedCollider) obstacles.push(footprint(bedX, bedZ, 1.55, 2.1));
     for (const desk of desks) obstacles.push(footprint(desk.cx + desk.approachSide * 0.9, desk.cz, 1.4, 1.1));
     if(turn)obstacles.push(footprint((turnX+WIDTH/2)/2,0,WIDTH/2-turnX,DEPTH));
     if(bend)obstacles.push(footprint(WIDTH/2-.6,turnZ,1.6,2.3));
@@ -986,7 +992,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
   }
   // Optional furniture is fitted after the mandatory key and hiding geometry.
   const occupied=[...reserved,...colliders.map(b=>({minX:b.minX-x,maxX:b.maxX-x,minZ:b.minZ-z,maxZ:b.maxZ-z})),footprint(tableX-.70,tableZ,2.0,1.60)];
-  if(bedCollider)occupied.push(footprint(-2.1,-2.1,2.55,2.6));
+  if(bedCollider)occupied.push(footprint(bedX,bedZ,2.55,2.6));
   for(const desk of desks)occupied.push(footprint(desk.cx+desk.approachSide*.9,desk.cz,1.4,1.1));
   if(surfaceTarget)occupied.push(footprint((surfaceTarget.x-x)*plan.mirror,surfaceTarget.z-z,1.0,1.0));
   if(turn)occupied.push(footprint((turnX+WIDTH/2)/2,0,WIDTH/2-turnX,DEPTH));
@@ -1135,8 +1141,8 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
     exit: turn||bend?{x:worldX(turnX-.52),z:z+turnZ}:{ x:x+exitX, z: z - DEPTH / 2 + 0.34 },
     thresholdExit:{x:x+exitX,z:z-DEPTH/2+.34},turnCollider,
     entrance: { x:x+entryX, z: z + DEPTH / 2 - 0.34 },
-    bedTarget: { x: worldX(-0.95), z: z - 2.1 },
-    bedPosition: { x: worldX(-2.1), z: z - 2.1 },
+    bedTarget: { x: worldX(bedX-Math.sign(bedX)*1.15), z: z + bedZ },
+    bedPosition: { x: worldX(bedX), z: z + bedZ },
     terminalDisplay,
     terminalTarget: { x: worldX(-2.15), z: z - 1.15 },
     keyHintPlace,
