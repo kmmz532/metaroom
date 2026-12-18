@@ -24,8 +24,10 @@ export default function videoPlayer() {
       const videos = new Map();
       const playing = new Set();
       const sources = new Map();
+      const sessions = new Map();
 
       function stop(id) {
+        sessions.delete(id);
         const video = videos.get(id);
         if (video) {
           video.pause();
@@ -40,6 +42,8 @@ export default function videoPlayer() {
         if (!source || !screens.get(id)) return false;
         stop(id);
         playing.add(id);
+        const session = Symbol(id);
+        sessions.set(id, session);
         sources.set(id, text.trim());
         if (source.kind === 'youtube') {
           const frame = document.createElement('iframe');
@@ -48,7 +52,7 @@ export default function videoPlayer() {
           frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
           frame.referrerPolicy = 'strict-origin-when-cross-origin';
           Object.assign(frame.style, { display: 'block', width: '100%', height: '100%', border: '0', background: '#000' });
-          screens.showElement(id, frame);
+          if (!screens.showElement(id, frame)) { stop(id); return false; }
           return true;
         }
         let video = videos.get(id);
@@ -61,6 +65,7 @@ export default function videoPlayer() {
         video.src = source.url;
         screens.showVideo(id, video);
         video.play().catch(() => {
+          if (sessions.get(id) !== session) return;
           stop(id);
           showToast?.(t('video-player.failed'));
         });
@@ -70,6 +75,8 @@ export default function videoPlayer() {
       function open(id, { title } = {}) {
         const panel = document.createElement('form');
         panel.className = 'video-player-form';
+        const preview = document.createElement('p');
+        preview.setAttribute('aria-live', 'polite');
         const label = document.createElement('label');
         label.textContent = t('video-player.url');
         const url = document.createElement('input');
@@ -79,6 +86,12 @@ export default function videoPlayer() {
         url.value = sources.get(id) ?? '';
         url.autocomplete = 'off';
         label.append(url);
+        function updateSource() {
+          const source = mediaSource(url.value);
+          preview.textContent = source ? (source.kind === 'youtube' ? 'YouTube' : 'HTTPS Video') : '';
+        }
+        url.addEventListener('input', updateSource);
+        updateSource();
         const status = document.createElement('p');
         status.setAttribute('role', 'status');
         const buttons = document.createElement('div');
@@ -103,7 +116,7 @@ export default function videoPlayer() {
         };
         end.onclick = () => { stop(id); refresh(); };
         buttons.append(end, start);
-        panel.append(label, status, buttons);
+        panel.append(label, preview, status, buttons);
         refresh();
         dialog.openDialog(`video-player:${id}`, title ?? t('video-player.title'), panel);
       }
@@ -111,6 +124,7 @@ export default function videoPlayer() {
       context.on('frame', () => {
         for (const id of playing) if (!isShown(screens.get(id)?.mesh)) stop(id);
       });
+      context.onDispose(() => { for (const id of [...playing]) stop(id); videos.clear(); sources.clear(); });
       return { open, play, stop };
     }
   };
