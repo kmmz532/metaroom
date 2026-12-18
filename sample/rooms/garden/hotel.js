@@ -34,7 +34,7 @@ function masonryTexture(kind) {
 
 export const HOTEL_SITE = { x: -8, z: -30 };
 
-export function createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow, flowers }) {
+export function createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow, flowers, group }) {
   const { x, z } = HOTEL_SITE;
   function pbr(kind, color) {
     const map = masonryTexture(kind);
@@ -216,4 +216,36 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
       solid(x+side*3.3,z+dz,.25,.25);
     }
   }
+  // Dynamic elements are installed after static batching by the caller.
+  return function createAnimation() {
+    const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(.028,5,4),
+      new THREE.MeshBasicMaterial({color:0xbce5ef}), 80);
+    drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    drops.frustumCulled = false;
+    group.add(drops);
+    const transform = new THREE.Object3D();
+    const lights = [];
+    for (const side of [-1,1]) {
+      const light = new THREE.PointLight(0xffc98b,0,9,2);
+      light.position.set(x+side*2.1,2.65,z+2.5);
+      group.add(light);
+      lights.push(light);
+    }
+    let elapsed=0;
+    return (dt, night) => {
+      elapsed += Math.min(dt,.1);
+      for(let i=0;i<80;i++){
+        const phase=(elapsed*.85+Math.floor(i/8)/10)%1;
+        const angle=(i%8)*Math.PI/4;
+        const radius=.08+phase*1.23;
+        transform.position.set(x+Math.cos(angle)*radius,1.2+2.5*phase*(1-phase)-.8*phase,z+6.5+Math.sin(angle)*radius);
+        transform.updateMatrix();
+        drops.setMatrixAt(i,transform.matrix);
+      }
+      drops.instanceMatrix.needsUpdate=true;
+      lit.emissiveIntensity=.05+night*.95;
+      for(const light of lights) light.intensity=night*12;
+    };
+  };
+
 }
