@@ -1,17 +1,21 @@
+export const EXHAUSTION_ACTION = 'hotel-exhaustion';
+export const EXHAUSTION_SECONDS = 3;
 export function createStamina() {
-  let value = 100, spent = false, exhausted = 0, running = false;
+  let value = 100, spent = false, exhausted = 0, running = false, pending = false;
   return {
-    reset() { value = 100; spent = false; exhausted = 0; running = false; },
+    reset() { value = 100; spent = false; exhausted = 0; running = false; pending = false; },
     get value() { return value; },
     get spent() { return spent; },
     get exhausted() { return exhausted; },
+    takeExhaustion() { const started = pending; pending = false; return started; },
+    get action() { return exhausted > 0 ? { id: EXHAUSTION_ACTION, params: {} } : null; },
     speed(dt, sprint) {
       running = Boolean(sprint) && !spent && exhausted <= 0;
       if (exhausted > 0) return 0;
       if (spent) return 2.15;
       if (!running) return 1.6;
       value = Math.max(0, value - Math.max(0, dt || 0) * 10);
-      if (!value) { spent = true; exhausted = 3; return 0; }
+      if (!value) { spent = true; exhausted = EXHAUSTION_SECONDS; pending = true; return 0; }
       return value > 50 ? 4.2 : 3;
     },
     tick(dt, seated = false) {
