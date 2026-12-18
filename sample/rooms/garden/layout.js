@@ -19,7 +19,7 @@ export function walkwayConflicts(colliders, origin, clearance = 0.3) {
   });
 }
 
-export function unreachableDestinations(colliders, bounds, start, destinations, clearance = 0.35) {
+export function reachabilityGrid(colliders, bounds, start, clearance = 0.35) {
   const step = 0.5;
   const width = Math.floor((bounds.maxX - bounds.minX - 2 * clearance) / step) + 1;
   const depth = Math.floor((bounds.maxZ - bounds.minZ - 2 * clearance) / step) + 1;
@@ -54,5 +54,10 @@ export function unreachableDestinations(colliders, bounds, start, destinations, 
       queue.push(next);
     }
   }
+  return { width, depth, step, x0, z0, blocked, visited, cell };
+}
+
+export function unreachableDestinations(colliders, bounds, start, destinations, clearance = 0.35) {
+  const { visited, cell } = reachabilityGrid(colliders, bounds, start, clearance);
   return destinations.filter(p => !visited[cell(p)]).map(p => p.id);
 }
