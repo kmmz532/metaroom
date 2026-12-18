@@ -9,7 +9,8 @@ import { perimeter } from '../rooms/night-hotel/world-map.js';
 import { findPath, clearLine } from '../plugins/ai-companion/path.js';
 
 const gradient = () => ({ addColorStop() {} });
-const ctx = new Proxy({ createRadialGradient: gradient }, { get: (o,k) => o[k] ?? (() => {}), set: (o,k,v) => {o[k]=v;return true;} });
+const pixels = () => ({ data: new Uint8ClampedArray(256 * 256 * 4) });
+const ctx = new Proxy({ createRadialGradient: gradient, getImageData: pixels, createImageData: pixels }, { get: (o,k) => o[k] ?? (() => {}), set: (o,k,v) => {o[k]=v;return true;} });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
 const releasePalette=palette=>{for(const mat of Object.values(palette)){mat.map?.dispose();mat.dispose();}};
 
