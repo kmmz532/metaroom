@@ -9,6 +9,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
     setup(context) {
       const portal = context.plugin('portal');
       const actor = context.player.group;
+      const hands = context.player.handItems;
       const mp = context.plugin('multiplayer', { optional: true });
       let owns = false;
       const chunkKeys = Array.from({ length: 8 }, (_, i) => key + '.chunk.' + i);
@@ -70,6 +71,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend) }));
       context.hooks.filter('multiplayer:action', action => ({ ...action, penHold: Math.max(action.penHold ?? 0, holdBlend) }));
       context.hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, THREE.MathUtils.clamp(Number(action.penHold) || 0, 0, 1)) }));
+      context.hooks.filter('multiplayer:receive-action', (action, raw) => ({ ...action, penHold: Number.isFinite(raw.penHold) ? THREE.MathUtils.clamp(raw.penHold, 0, 1) : 0 }));
       let possessionClock = 0;
       const remotePosition = new THREE.Vector3();
       const remoteRotation = new THREE.Quaternion();
@@ -83,6 +85,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
           equippedOwner = v?.owner ?? null;
           if (equippedOwner !== self()) {
             equipped = false;
+            hands.release(key);
             stop();
             remotePose = !!v;
             if (v) { remotePosition.fromArray(v.pose); remoteRotation.fromArray(v.pose, 3).normalize(); pen.material.color.setHex(colors[v.color]); }
@@ -96,19 +99,23 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       pen.visible = true;
       context.register('interactable', key, {
         action() {
-          if (!active() || (equippedOwner && equippedOwner !== self())) return null;
+          if (!active() || !hands.available(key) || (equippedOwner && equippedOwner !== self())) return null;
           return { target: pen.position, name: 'お絵かきペン', verb: equipped ? '返す' : '拾う', reach: 1.6,
             run: async () => {
               if (equipped) {
-                endDraw();
+                pressed = false;
+                ++pressGeneration;
                 await finish();
                 equipped = false;
+                hands.release(key);
                 equippedOwner = null;
                 pen.position.copy(rest);
                 pen.quaternion.copy(restRotation);
                 if (mp?.isConnected()) { try { await mp.flush(possessionKey); } finally { mp.locks.release(possessionKey); } }
               } else {
-                if (mp?.isConnected() && !(await mp.locks.acquire(possessionKey))) return;
+                if (!hands.claim(key)) return;
+                if (mp?.isConnected() && !(await mp.locks.acquire(possessionKey))) { hands.release(key); return; }
+                if (!active()) { hands.release(key); if (mp?.isConnected()) mp.locks.release(possessionKey); return; }
                 equipped = true;
                 equippedOwner = self();
               }
@@ -287,6 +294,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
           if (drawing) void finish();
           if (equipped) {
             equipped = false;
+            hands.release(key);
             equippedOwner = null;
             if (mp?.isConnected()) void mp.flush(possessionKey).finally(() => mp.locks.release(possessionKey));
           }
@@ -346,7 +354,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         current = next;
         rebuild();
       });
-      context.onDispose(() => { strokes = []; rebuild(); root.removeFromParent(); pen.removeFromParent(); pen.geometry.dispose(); pen.material.dispose(); if (owns) for (const chunkKey of lockedChunks.splice(0)) mp.locks.release(chunkKey); if (equipped && mp?.isConnected()) mp.locks.release(possessionKey); });
+      context.onDispose(() => { hands.release(key); strokes = []; rebuild(); root.removeFromParent(); pen.removeFromParent(); pen.geometry.dispose(); pen.material.dispose(); if (owns) for (const chunkKey of lockedChunks.splice(0)) mp.locks.release(chunkKey); if (equipped && mp?.isConnected()) mp.locks.release(possessionKey); });
       return { stop };
     }
   };
