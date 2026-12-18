@@ -13,7 +13,27 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       let owns = false;
       let busy = false;
       let renewTime = 0;
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 12), new THREE.MeshStandardMaterial({ color: 0xf1a54b, roughness: 0.65 }));
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#f5b65d';
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.strokeStyle = '#513b30';
+      ctx.lineWidth = 5;
+      for (const x of [0, 128, 256, 384, 512]) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.bezierCurveTo(x + 48, 80, x - 48, 176, x, 256);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(0, 128);
+      ctx.lineTo(512, 128);
+      ctx.stroke();
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 12), new THREE.MeshStandardMaterial({ map: texture, roughness: 0.65 }));
       group.add(mesh);
       mesh.position.set(spawn.x, radius, spawn.z);
       const velocity = new THREE.Vector3();
@@ -23,8 +43,8 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       const online = () => mp?.isConnected() === true;
       const allowed = () => !online() || owns;
       async function acquire() {
-        if (allowed()) return true;
         if (busy) return false;
+        if (allowed()) return true;
         busy = true;
         try { owns = await mp.locks.acquire(key); return owns; }
         finally { busy = false; }
@@ -57,7 +77,8 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
             verb: held ? 'Throw' : 'Pick up',
             reach: 1.6,
             async run() {
-              if (!(await acquire()) || !active()) return;
+              if (!(await acquire())) return;
+              if (!active()) { await release(); return; }
               if (held) {
                 held = false;
                 velocity.copy(forward().multiplyScalar(6));
@@ -78,7 +99,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       }
       context.hooks.on('frame', dt => {
         if (!active()) {
-          if (held) { reset(); void release(); }
+          if (held || owns) { reset(); if (!busy) { busy = true; void release().finally(() => { busy = false; }); } }
           return;
         }
         if (!allowed()) return;
@@ -123,6 +144,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         mesh.removeFromParent();
         mesh.geometry.dispose();
         mesh.material.dispose();
+        texture.dispose();
       });
       return { reset };
     }
