@@ -33,11 +33,12 @@ function affected() {
     }
   }
   const matches = tests.filter(file => {
+    uncertain = false;
     const visited = new Set();
     dependencies(file, visited);
-    return relevant.some(p => visited.has(p));
+    return uncertain || relevant.some(p => visited.has(p));
   });
-  if (uncertain || relevant.some(p => !seen.has(p))) return tests;
+  if (relevant.some(p => !seen.has(p))) return tests;
   return matches;
 }
 try { selected = affected(); } catch (error) { console.warn('Affected test selection failed; running all tests:', error.message); }
