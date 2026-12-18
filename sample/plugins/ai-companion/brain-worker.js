@@ -49,7 +49,7 @@ onmessage = ({ data: { type, id, messages, structured, tools, temperature, maxNe
       if(!loading)initialize(DEFAULT_MODEL.id);
       const generate = await loading;
       if (stopping.interrupted) return;
-      const think = Boolean(profile.thinkingTemplate && reasoning && !structured && !tools?.length);
+      const think = Boolean(profile.thinkingTemplate && reasoning);
       const [output] = await generate(messages, {
         max_new_tokens: Number.isInteger(maxNewTokens) ? Math.max(1,Math.min(think ? 1024 : 192,maxNewTokens)) : think ? 1024 : structured ? 192 : 64,
         stopping_criteria: stopping,
