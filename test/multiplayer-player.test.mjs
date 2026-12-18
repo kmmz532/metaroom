@@ -50,3 +50,19 @@ test('いるエリアを送り、表示していないエリアの参加者を�
   assert.equal(hooks.applyFilters('player:seat-occupied', false, 'taken'), true);
   assert.equal(hooks.applyFilters('player:seat-occupied', false, 'free'), false);
 });
+
+test('manual arm control is sent and restored without a held item', () => {
+  const hooks = createHooks();
+  const player = fakePlayer();
+  player.poseContext = () => ({ manualArm: true, heldRight: 1, heldAim: [0.3, -0.2, 0.1] });
+  connectPlayer({ hooks }, player, { update() {}, isSeatOccupied: () => false });
+  const sent = hooks.applyFilters('multiplayer:action', {});
+  assert.equal(sent.manualArm, true);
+  const received = hooks.applyFilters('multiplayer:receive-action', {}, sent);
+  const pose = hooks.applyFilters('player:remote-pose-context', {}, received);
+  assert.deepEqual(pose, { manualArm: true, heldRight: 1, heldAim: [0.3, -0.2, 0.1] });
+  const invalid = hooks.applyFilters('multiplayer:receive-action', {}, { manualArm: 'true', heldAim: [0, 0, 0] });
+  assert.equal(invalid.manualArm, undefined);
+  player.poseContext = () => ({});
+  assert.equal(hooks.applyFilters('multiplayer:action', {}).manualArm, undefined);
+});
