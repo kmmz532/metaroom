@@ -81,15 +81,22 @@ export const sideSlots = () => Array.from({ length: 6 }, (_, index) => ({
 
 // Independent seed roll; does not change existing room, loot or threat rolls.
 export function branchDoors(seed,number,layout){
- if(number!==32&&(number<4||number>=ROOM_COUNT||isChaseRoom(number)||CHECKPOINTS.includes(number)||!['bedroom','gallery','library','maze'].includes(layout)))return {exit:0,decoy:null};
+ const chaseBranch = number === chaseTurnRoom(seed);
+ if(!chaseBranch&&(number<4||number>=ROOM_COUNT||isChaseRoom(number)||CHECKPOINTS.includes(number)||!['bedroom','gallery','library','maze'].includes(layout)))return {exit:0,decoy:null};
  const roll=random(seed^Math.imul(number,0x517cc1b7));
- if(number!==32&&roll()>=.08)return {exit:0,decoy:null};
+ if(!chaseBranch&&roll()>=.08)return {exit:0,decoy:null};
  const exit=roll()<.5?-1.55:1.55;
  return {exit,decoy:-exit};
+}
+// Keep the two mandatory underpasses straight; vary the actual side exit elsewhere.
+export function chaseTurnRoom(seed) {
+  const rooms = [30, 32, 34];
+  return rooms[Math.floor(random(seed ^ 0x3b7386a5)() * rooms.length)];
 }
 // Rooms share a threshold; there is one actual door, on the preceding room.
 export function roomPositions(seed) {
   let rear = 4.5;
+  const chaseTurn = chaseTurnRoom(seed);
   return placeRoomChain(Array.from({ length: ROOM_COUNT }, (_, index) => {
     const plan = planRoom(seed, index + 1);
     const depth = roomDepth(plan.layout);
@@ -99,6 +106,6 @@ export function roomPositions(seed) {
     const turn=plan.layout==='turn';
     const exitX=turn?plan.mirror*1.95:branch.exit;
     const junction=turn&&random(seed^Math.imul(index+1,0x6ac690c5))()<.18;
-    return {centre,depth,width:roomWidth(plan.layout),entryX:0,exitX,decoyX:branch.decoy,mirror:plan.mirror,turn,junction,chaseTurn:index+1===32};
+    return {centre,depth,width:roomWidth(plan.layout),entryX:0,exitX,decoyX:branch.decoy,mirror:plan.mirror,turn,junction,chaseTurn:index+1===chaseTurn};
   }));
 }

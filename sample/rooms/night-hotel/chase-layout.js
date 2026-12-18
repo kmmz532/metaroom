@@ -9,7 +9,8 @@ export const CHASE_LAYOUTS = [
 ];
 export function chaseLayout(number,start=30,bend=0){
  const layout=CHASE_LAYOUTS[number-start]??[];
- return number===32&&bend?layout.map(o=>o.x===0?o:{...o,x:-Math.abs(o.x)}):layout;
+ // Use the validated side-exit obstacle template for any selected bend.
+ return bend&&layout.length?CHASE_LAYOUTS[2].map(o=>o.x===0?o:{...o,x:-Math.abs(o.x)}):layout;
 }
 // The cue is on the open side of the obstacle, or on both sides of a centre barrier.
 export function chaseLanes(obstacle,bend=0){return obstacle.x===0?(bend?[1.65]:[-2.1,2.1]):[-Math.sign(obstacle.x)*1.65];}

@@ -188,6 +188,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           camera: context.camera,
           player,
           renderer: context.renderer,
+          remoteContext: (pose, action) => hooks.applyFilters('player:remote-pose-context', pose, action),
           models,
           onStep(run, side) {
             if (!made.isVisible()) return;

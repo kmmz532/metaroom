@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import { roomPositions } from '../sample/rooms/night-hotel/room-plan.js';
+import { roomPositions, chaseTurnRoom } from '../sample/rooms/night-hotel/room-plan.js';
 import {localToWorld,worldToLocal,entryLocal,exitLocal,roomBounds,routeAt,progressZ,perimeter,contains} from '../sample/rooms/night-hotel/world-map.js';
 test('seeded spatial chains join exactly without intersecting room interiors',()=>{
  let bends=0,min=3;
@@ -68,16 +68,19 @@ test('seeded turn rooms vary by run while keeping introductory rooms and special
  assert.ok(variants.size>30);
 });
 
-test('chase turns at room 32 and keeps both possible directions across seeds',()=>{
- const directions=new Set();
+test('chase selects a seeded side-exit room and keeps both possible directions across seeds',()=>{
+ const directions=new Set(),numbers=new Set();
  for(let seed=0;seed<100;seed++){
-  const rooms=roomPositions(seed),p=rooms[31],next=rooms[32];
+  const n=chaseTurnRoom(seed),rooms=roomPositions(seed),p=rooms[n-1],next=rooms[n];
+  numbers.add(n);
+  assert.deepEqual(rooms.slice(29,34).flatMap((r,i)=>r.bend?[i+30]:[]),[n]);
   assert.ok(p.bend);directions.add(p.bend);
   assert.equal(next.quarter,p.quarter-p.bend);assert.equal(p.decoyX,0);
   assert.equal(exitLocal(p).x,p.bend*p.width/2);
   const a=localToWorld(p,exitLocal(p)),b=localToWorld(next,entryLocal(next));assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<1e-6);
  }
  assert.equal(directions.size,2);
+ assert.deepEqual([...numbers].sort((a,b)=>a-b),[30,32,34]);
 });
 
 test('rare junctions occur only in real turn rooms and stay uncommon',()=>{

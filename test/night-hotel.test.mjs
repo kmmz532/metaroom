@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRun, isEliminated, livingMembers, validSnapshot, doorIsOpen, openedDrawers, firstRoom, checkpoint, underBed, threatPosition, sweptThreatHits, PASS_TIME, closetCode, lockpickCount, lockpickTaken, sideOpen, sideKeyTaken, sideUnlocked, underDesk, chestOpen, CLOSET_PRESSURE, lootAccessible, roomUnpowered, powerRestored, threatDuration, stillness, threatExposes, circuitOn, finaleCount, finaleReady, objectiveReady } from '../sample/plugins/night-hotel/game.js';
-import { planRoom, ROOM_COUNT, roomPositions, roomWidth } from '../sample/rooms/night-hotel/room-plan.js';
+import { planRoom, ROOM_COUNT, roomPositions, roomWidth, chaseTurnRoom } from '../sample/rooms/night-hotel/room-plan.js';
 
 function advance(run) {
   const s = run.state;
@@ -549,13 +549,13 @@ test('rare branches connect to the adjacent entrance and retain deterministic la
    const r=positions[i];assert.equal(r.entryX,0);
    assert.ok(Math.abs(r.exitX)+.74<r.width/2);
    if(r.decoyX!==null){
-    if(r.chaseTurn&&r.bend){assert.equal(r.decoyX,0);assert.equal(i+1,32);}
+    if(r.chaseTurn&&r.bend){assert.equal(r.decoyX,0);assert.equal(i+1,chaseTurnRoom(seed));}
     else if(r.junction){assert.equal(r.decoyX,0);assert.ok(r.bend);}
     else {assert.equal(r.decoyX,-r.exitX);assert.ok(Math.abs(r.exitX-r.decoyX)>1.48);}
    }
    if(i+1<30||i+1>34){total++;if(r.decoyX!==null)normal++;}
   }
-  assert.notEqual(positions[31].decoyX,null);assert.equal(positions.slice(29,34).filter(r=>r.decoyX!==null).length,1);
+  assert.notEqual(positions[chaseTurnRoom(seed)-1].decoyX,null);assert.equal(positions.slice(29,34).filter(r=>r.decoyX!==null).length,1);
  }
  assert.ok(normal>0&&normal/total<.12);
 });

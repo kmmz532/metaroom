@@ -5,6 +5,7 @@ import { createDefaultAvatar } from '@metaroom/avatar/avatar-convert.js';
 import { prepareRemoteAvatar } from '@metaroom/avatar/avatar-remote.js';
 import { createAvatarTextures } from '@metaroom/avatar/avatar-textures.js';
 import { AvatarController } from 'metaroom/avatar/avatar-controller.js';
+import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createDefaultAvatars } from 'metaroom/avatar/default-avatars.js';
 import { createOverheadAnchor } from 'metaroom/avatar/overhead-anchor.js';
 import { createGait, headLookToward, rigHipY } from 'metaroom/avatar/pose.js';
@@ -24,7 +25,7 @@ const sameParams = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const turn = (from, to) => wrapAngle(to - from);
 
-export function createBody({ id, scene, camera, player, renderer, models, onStep }) {
+export function createBody({ id, scene, camera, player, renderer, models, onStep, remoteContext }) {
   const position = new THREE.Vector3();
   const textures = createAvatarTextures({ anisotropy: () => renderer.capabilities.getMaxAnisotropy() });
   const avatars = createDefaultAvatars({
@@ -84,7 +85,8 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       height,
       humanoid,
       resolveEmote: player.resolveEmote,
-      applyPose: player.applyPose
+      applyPose: player.applyPose,
+      remoteContext
     });
 
   function createBox() {
@@ -331,7 +333,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     if(fear!==previousFear)fearTime=0;
     else fearTime+=dt;
     previousFear=fear;
-    const expression=fear>0?companionFearFace(ref.controller.expressionTargets??new Map(),fear,fearTime,{waiting:fear<.5,reduced:typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches}):{};
+    const expression=fear>0?companionFearFace(ref.controller.expressionTargets??new Map(),fear,fearTime,{waiting:fear<.5,reduced:reducedMotion.matches}):{};
     ref.controller.update(dt, {
       pose: gait.pose(record.seated, crouch, crouch),
       action: { ...record.action, ...expression },

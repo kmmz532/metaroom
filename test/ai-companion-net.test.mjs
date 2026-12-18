@@ -77,3 +77,23 @@ test('custom names can address the companion without matching unrelated prefixes
  assert.equal(addressed('Minato, hello',true,'Mina'),null);
  assert.equal(addressed('AI、ついてきて',true,'ミナ'),'ついてきて');
 });
+
+
+test('host and guest companions use the same remote pose context for fear tremor', async () => {
+  const seen = [];
+  const make = () => createBody({
+    id: 'ai', scene: new THREE.Scene(), renderer: null, models: [], onStep() {},
+    player: { group: new THREE.Group(), applyPose: (_phase, _walk, _run, _sprint, _sit, _dt, pose) => seen.push(pose.tremor) },
+    remoteContext: (pose, action) => ({ ...pose, tremor: action.hotelFear ?? 0 })
+  });
+  const host = make(), guest = make();
+  await Promise.all([host.setAvatar(null), guest.setAvatar(null)]);
+  host.update(1 / 60, { place: true, action: hotel }, world);
+  const net = readState(packState(host.record, { avatar: '', ...host.motion() }));
+  guest.follow(1 / 60, net, { ...net.action, hotelFear: net.raw.hotelFear }, true);
+  assert.deepEqual(seen, [hotel.hotelFear, hotel.hotelFear]);
+  host.update(1 / 60, { action: { area: 'night-hotel' } }, world);
+  assert.equal(seen.at(-1), 0);
+  host.dispose();
+  guest.dispose();
+});
