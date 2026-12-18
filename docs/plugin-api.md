@@ -200,7 +200,7 @@ setup(context) {
 | `player:crouch-depth` | 書き換え | しゃがみ操作中に深いしゃがみを要求する（`true`）。操作なしでは自動しゃがみにならない |
 | `player:footstep` | 通知 | `run`・`side`・床の種類。自分のアバターが足を着いたとき（着地を含む） |
 | `player:seated` | 通知 | 椅子（床に座ったときは `floor: true`）と位置。腰が座面に着いたとき。椅子の `surface` は座面の素材とする |
-| `floor:surface` | 書き換え | 床の種類（`null`）と位置 `{ x, y, z }`。足音を変えるため、部屋がその位置の種類（`grass`・`stone`・`wood`・`carpet` など）を返す |
+| `floor:surface` | 書き換え | 床の種類（`null`）と位置 `{ x, y, z }`。足音を変えるため、部屋がその位置の種類（`grass`・`sand`・`wood`・`carpet` など）を返す。石など、専用の足音がない種類では既定の足音を鳴らす |
 | `input:move` | 書き換え | `{ forward, right }`。アプリが毎フレーム求める移動の入力。gamepad・vr プラグインがスティックの量を足す |
 | `look:rotate` | 通知 | `{ dx, dy }`（ラジアン）。視点を回す量。正の値で右・下を向く。アプリが受けてカメラを回す |
 | `gamepad:connect` | 通知 | `{ connected, pad }`。コントローラーをつないだとき・外したとき |

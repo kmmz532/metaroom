@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { splitFootsteps } from '../src/plugins/audio/index.js';
@@ -23,4 +24,11 @@ test('sitting down is announced once, while the hips are lowered onto the seat',
   for (let i = 0; i < 120; i++) sitting.update(1 / 60, false);
   assert.equal(state.phase, 'seated');
   assert.deepEqual(seated, [[true, 'lower']]);
+});
+
+test('stone floors have no recording of their own, so the default footsteps are heard', () => {
+  const names = readdirSync(new URL('../src/plugins/audio/assets/', import.meta.url)).map((file) => `audio/${file.replace(/\.\w+$/, '')}`);
+  const steps = splitFootsteps({ names: (prefix) => names.filter((name) => name.startsWith(prefix)), url: (name) => name });
+  assert.deepEqual(Object.keys(steps).sort(), ['carpet', 'default', 'grass', 'sand', 'wood']);
+  assert.equal(steps.default.length, 3);
 });
