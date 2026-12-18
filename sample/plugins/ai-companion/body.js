@@ -238,26 +238,15 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     }
     lastFriend = { id: intent.friend?.id, x: friend.x, z: friend.z };
     let { goal, reach } = intent;
-    if (goal && goal === friend) {
-      // 止まっている間は、プレイヤーが少し動いただけでは立ち位置を変えない。
-      // 歩いている間は立ち位置を先へ動かし続け、着くたびに止まらないようにする
-      if (!slot || distance(slot.from, friend) > (walking ? 0.65 : 1.4)) {
-        const at = spotBeside(friend, friendYaw, position, { boxes: steering.boxes(), bounds: world.bounds, preferredSide: slot?.at?.side });
-        slot = { from: { x: friend.x, z: friend.z }, at };
-      }
-      if (slot.at) {
-        // Keep the chosen side, but translate its target with the moving player.
-        goal = { x: slot.at.x + friend.x - slot.from.x, z: slot.at.z + friend.z - slot.from.z };
-        reach = 0.35;
-      }
-    } else slot = null;
+    // Follow a destination, not the friend's instantaneous movement.
+    slot = null;
     const legs = []; // このフレームの移動。経由点ごとに分ける
     const done = (p) => distance(p, goal) <= reach && (intent.accept?.(p) ?? true);
     if (visible && intent.fixed) {
       legs.push({}); // glide が引き受ける
       path = null;
       planAge = Infinity;
-    } else if (visible && goal && !done(position) && !(slot && walking && distance(position, goal) < 0.65 && Math.hypot(friendVelocity.x, friendVelocity.z) > 0.3)) {
+    } else if (visible && goal && !done(position)) {
       planAge += dt;
       // 行けない場所は全域を調べることになるため、行き先が変わらない間は毎フレーム調べ直さない
       const unreachable = !path && failedGoal && distance(failedGoal, goal) < 0.5;
@@ -272,7 +261,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       if (stuck > STUCK_SECONDS && intent.rescue) beside();
       const rate = intent.moveSpeed ?? (intent.crouch ? CROUCH_SPEED : intent.run ? RUN : WALK);
       const stoppingDistance = Math.max(0, distance(position, goal) - reach);
-      const approachRate = slot ? rate : Math.min(rate, Math.sqrt(2 * 5 * stoppingDistance) + .15);
+      const approachRate = Math.min(rate, Math.sqrt(2 * 5 * stoppingDistance) + .15);
       pace = path ? dampSpeed(pace, approachRate, dt, 5, 8) : 0;
       let at = position;
       let left = dt;
@@ -288,19 +277,6 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
         path.shift();
       }
       walking = legs.length > 0;
-    } else if (visible && slot && goal && Math.hypot(friendVelocity.x, friendVelocity.z) > 0.3) {
-      // 立ち位置に追いついた後も、歩き続けるプレイヤーと同じ速さで並んで歩く
-      const next = { x: position.x + friendVelocity.x * dt, z: position.z + friendVelocity.z * dt };
-      if (withinBoundsXZ(next, world.bounds) && isFree(next, steering.boxes(), 0.22) && clearLine(position, next, steering.boxes(), 0.22)) {
-        pace = Math.hypot(friendVelocity.x, friendVelocity.z);
-        legs.push(worldMove(friendVelocity.x, friendVelocity.z, { speed: pace, turnRate: 6 }));
-        walking = true;
-        planAge = Infinity;
-      } else {
-        walking = false;
-        path = null;
-        planAge = Infinity;
-      }
     } else {
       walking = false;
       pace = 0;
