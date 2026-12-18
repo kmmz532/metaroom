@@ -190,7 +190,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             const photo=player.photo.state;
             if(photo.active){orbitHead.add(photo.shift);orbitHead.y+=photo.lift;}
             const bounds=roomAt(at)?.bounds;
-            if(!photo.active){view.setYaw(target.heading);view.setPitch(view.state.mode===1?0:.08);}
+            // Only first-person observation follows the target's heading.
+            // Orbit views retain the observer's normal look input.
+            const followHeading=!photo.active&&view.state.mode===1;
+            if(followHeading){view.setYaw(target.heading);view.setPitch(0);}
             try {
               view.update({head:orbitHead,baseY:at.y+(photo.active?photo.lift:0),height,clamp:pos=>{
                 if(bounds&&view.state.mode===2){
@@ -199,7 +202,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
                 }
                 pos.y=THREE.MathUtils.clamp(pos.y,.15,2.66);
               }});
-            } finally {view.setYaw(yaw);view.setPitch(pitch);}
+            } finally {if(followHeading){view.setYaw(yaw);view.setPitch(pitch);}}
           }
           return true;
         }
