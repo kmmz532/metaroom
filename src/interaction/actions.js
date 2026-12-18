@@ -7,6 +7,7 @@
 // stage は判定の順番を表す。
 //   省略: 届く距離の中で最も近いものを選ぶ。同じ距離なら先に登録したもの
 //   first: ほかの操作より先に判定し、あればそれを選ぶ
+//   fallback: ほかに届く操作がないときだけ選ぶ
 //   override: reach の距離にいれば、近くのほかの物より優先する
 //
 // options
@@ -55,7 +56,8 @@ export function createActionFinder({ registries, distanceTo, reach = 1, accept =
     if (!best) {
       let nearest = Number.POSITIVE_INFINITY;
       // 真後ろの物は、FACING_PENALTY（m）だけ遠くにあるものとして比べる
-      for (const [, action, distance] of list) {
+      const ordinary = list.filter(([entry]) => entry.stage !== 'fallback');
+      for (const [, action, distance] of ordinary.length ? ordinary : list) {
         const score = facing ? distance + ((1 - facing(action.target)) / 2) * FACING_PENALTY : distance;
         if (score < nearest) [best, nearest] = [action, score];
       }
