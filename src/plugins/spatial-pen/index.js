@@ -12,6 +12,8 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       let owns = false;
       let busy = false;
       let clock = 0;
+      let equippedOwner = null;
+      const possessionKey = key + '.possession';
       const colors = [0xff635c, 0x4cc9f0, 0xf9d65c, 0xffffff];
       const root = new THREE.Group();
       group.add(root);
@@ -51,6 +53,13 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 8), new THREE.MeshBasicMaterial({ color: colors[0] }));
       group.add(pen);
       let equipped = false;
+      const self = () => mp?.selfId() || 'local';
+      context.shared.define(possessionKey, {
+        lock: true,
+        read: () => equippedOwner,
+        validate: v => v === null || (typeof v === 'string' && v.length <= 128),
+        apply: v => { equippedOwner = v; if (v !== self()) { equipped = false; stop(); } }
+      });
       const rest = new THREE.Vector3(spawn.x, spawn.y ?? 0.95, spawn.z);
       const restRotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
       pen.quaternion.copy(restRotation);
@@ -58,11 +67,21 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       pen.visible = true;
       context.register('interactable', key, {
         action() {
-          if (!active()) return null;
+          if (!active() || (equippedOwner && equippedOwner !== self())) return null;
           return { target: pen.position, name: 'Drawing pen', verb: equipped ? 'Return' : 'Pick up', reach: 1.6,
             run: async () => {
-              if (equipped) { await finish(); equipped = false; pen.position.copy(rest); pen.quaternion.copy(restRotation); }
-              else equipped = true;
+              if (equipped) {
+                await finish();
+                equipped = false;
+                equippedOwner = null;
+                pen.position.copy(rest);
+                pen.quaternion.copy(restRotation);
+                if (mp?.isConnected()) { try { await mp.flush(possessionKey); } finally { mp.locks.release(possessionKey); } }
+              } else {
+                if (mp?.isConnected() && !(await mp.locks.acquire(possessionKey))) return;
+                equipped = true;
+                equippedOwner = self();
+              }
             }
           };
         }
@@ -127,8 +146,19 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         if (changed) { strokes = next.slice(-32); rebuild(); }
       }
       context.hooks.on('frame', (dt, camera) => {
-        if (!active()) { if (drawing) void finish(); equipped = false; pen.position.copy(rest); pen.quaternion.copy(restRotation); return; }
-        if (!equipped || !camera) return;
+        if (!active()) {
+          if (drawing) void finish();
+          if (equipped) {
+            equipped = false;
+            equippedOwner = null;
+            if (mp?.isConnected()) void mp.flush(possessionKey).finally(() => mp.locks.release(possessionKey));
+          }
+          pen.position.copy(rest);
+          pen.quaternion.copy(restRotation);
+          return;
+        }
+        if (!equipped || !camera) { pen.visible = !equippedOwner; return; }
+        if (mp?.isConnected()) mp.locks.renew(possessionKey);
         if (owns) { clock += dt; if (clock >= 0.8) { clock = 0; mp.locks.renew(key); } }
         camera.getWorldDirection(tip);
         pen.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), tip);
@@ -152,7 +182,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         current = next;
         rebuild();
       });
-      context.onDispose(() => { strokes = []; rebuild(); root.removeFromParent(); pen.removeFromParent(); pen.geometry.dispose(); pen.material.dispose(); if (owns) mp.locks.release(key); });
+      context.onDispose(() => { strokes = []; rebuild(); root.removeFromParent(); pen.removeFromParent(); pen.geometry.dispose(); pen.material.dispose(); if (owns) mp.locks.release(key); if (equipped && mp?.isConnected()) mp.locks.release(possessionKey); });
       return { stop };
     }
   };
