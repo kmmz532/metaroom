@@ -684,11 +684,16 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
       for(const side of [-1,1]){const arrow=box(group,guidance,2.52,.027,turnZ+side*.13,.36,.025,.05);arrow.rotation.y=side*.66;}
     }
   } else if (plan.layout === 'bedroom') {
-    const ports = [...numberedDoorClearances(layout,plan.mirror), footprint(localEntry,DEPTH/2-1,1.8,2)];
+    const ports = [...reserved, footprint(localEntry,DEPTH/2-1,1.8,2), ...colliders.map(b=>({minX:b.minX-x,maxX:b.maxX-x,minZ:b.minZ-z,maxZ:b.maxZ-z}))];
     const positions = [-2.1,2.1].flatMap(cx=>[-2.1,-1.5,-.9,-.3,.3,.9,1.5,2.1].map(cz=>({cx,cz})));
-    const clearPorts = ({cx,cz})=>!ports.some(p=>overlaps(footprint(cx,cz,1.6,2.22),p,.20));
+    const clearPorts = ({cx,cz})=> {
+      const bounds=footprint(cx,cz,1.6,2.22);
+      const approach=footprint(cx-Math.sign(cx)*1.15,cz,.65,.85);
+      return bounds.minZ>=-DEPTH/2+.15 && bounds.maxZ<=DEPTH/2-.15 && !ports.some(p=>overlaps(bounds,p,.20)||overlaps(approach,p,.05));
+    };
     const spot = positions.find(p=>p.cx===-2.1&&clearPorts(p)) ?? positions.find(clearPorts);
-    if(spot){bedX=spot.cx;bedZ=spot.cz;}
+    if(spot){
+    bedX=spot.cx;bedZ=spot.cz;
     bedCollider = { ...solid(bedX, bedZ, 1.55, 2.1), pronePass: true, topY: 0.94 };
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91]) colliders.push(solid(bedX + dx, bedZ + dz, 0.12, 0.12));
     for (const dx of [-0.64, 0.64]) for (const dz of [-0.91, 0.91])
@@ -704,6 +709,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
     const pillow=mountArt(bedTop,'pillow',{x:bedX,y:.95,z:bedZ-.73,w:.91,h:.15,d:.40,yaw:Math.PI/2},pillowFallback);
     pillow.rotation.y=(decor%9-4)*.035;
     box(bedTop, palette.trim, bedX, 0.82, bedZ-1.02, 1.60, 1.30, 0.12);
+    }
   } else if (plan.layout === 'corridor') {
     // Six real rooms separated from the central passage by partition walls.
     const corridorX = CORRIDOR.halfAisle;
