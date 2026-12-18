@@ -124,6 +124,11 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
   const discovered = new Set();
   let survey = 0;
   let surveyWait = 0;
+  let decision = null;
+  let decisionRequest = null;
+  let decisionSerial = 0;
+  let decisionCooldown = 0;
+  let idleLook = 0;
   const knownClosets = new Set();
   let heardThreat = false;
 
@@ -386,7 +391,14 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     }
 
     // 探索。プレイヤーが最前の部屋にいるときだけ行う
-    const searching = lead || playerRoom === frontier && (helping || order === 'search');
+    decisionCooldown = Math.max(0, decisionCooldown - dt);
+    if (hard && auto && helping && !lead && order === 'follow' && !decisionCooldown && !decisionRequest) {
+      decisionRequest = { id: ++decisionSerial, room: s.room, run: runKey, facts: { room: s.room, keyFound: s.key, stamina: Math.round(stamina.value), distanceToFriend: Math.round(distance(at,player)), openDoors: frontier.sideDoors.filter(d=>sideOpen(s,s.room,d.index)).length, exploredPoints: survey, visibleKey: discovered.has('key') } };
+      decisionCooldown = 12;
+    }
+    const chosen = decision?.room === s.room && decision.run === runKey ? decision.action : null;
+    const searching = lead || playerRoom === frontier && (helping && chosen !== 'follow' && chosen !== 'rest' || order === 'search');
+    if (hard && chosen === 'rest' && stamina.value < 80 && distance(at,player)<4 && order==='follow') return finish({face:player});
     const task = searching && ['safe', 'waiting', ...(hard ? ['rebound'] : [])].includes(s.phase) ? nextTask(s, frontier, body, base.hotelBeam) : null;
     if (task?.kind === 'survey') {
       if (distance(at, task.target) < .6 || body.blocked) {
@@ -421,7 +433,9 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     }
     if (order === 'wait') return finish({ face: player });
     const gap = distance(at, player);
-    return finish({ goal: player, reach: FOLLOW, run: gap > 3.2, face: player, rescue: !danger });
+    idleLook += dt;
+    if (gap < FOLLOW && hard) return finish({face:{x:at.x+Math.sin(idleLook*.65),z:at.z+Math.cos(idleLook*.65)}});
+    return finish({ goal: player, reach: FOLLOW, run: gap > 3.2, face: player, rescue: !danger && !hard });
   }
 
   // 家具・閉じた扉・壁。しゃがんで通る障害物は、通れるものとして扱う
@@ -476,6 +490,8 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       return on;
     },
     paused,
+    takeDecisionRequest(){const request=decisionRequest;decisionRequest=null;return request;},
+    applyDecision(request,action){if(request?.run===runKey && request.id===decisionSerial && ['search','follow','rest'].includes(action))decision={...request,action};},
     progress(id){
       const view=session();if(!view)return null;
       const s=view.state,room=view.rooms.find(r=>r.number===s.room);
