@@ -363,6 +363,34 @@ export function createGarden(gardenGroup) {
       lampLights.push(light);
     }
   }
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(110,32,20), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    uniforms: { night: { value: 0 }, dusk: { value: 0 } },
+    vertexShader: 'varying vec3 direction; void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader: `varying vec3 direction; uniform float night; uniform float dusk;
+      void main(){
+        float h=normalize(direction).y;
+        vec3 day=mix(vec3(.72,.84,.94),vec3(.20,.49,.82),smoothstep(0.,.85,h));
+        vec3 evening=mix(vec3(.95,.48,.23),vec3(.22,.25,.48),smoothstep(0.,.65,h));
+        vec3 dark=mix(vec3(.09,.13,.22),vec3(.012,.025,.075),smoothstep(0.,.85,h));
+        gl_FragColor=vec4(mix(mix(day,evening,dusk),dark,night),1.);
+        #include <colorspace_fragment>
+      }`
+  }));
+  sky.position.set(0,0,-9);
+  sky.renderOrder=-100;
+  group.add(sky);
+  const starPositions=[];
+  let starSeed=812;
+  const starRandom=()=>((starSeed=(Math.imul(starSeed,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<650;i++){
+    const y=.12+starRandom()*.88, angle=starRandom()*Math.PI*2, radius=Math.sqrt(1-y*y);
+    starPositions.push(100*radius*Math.cos(angle),100*y,100*radius*Math.sin(angle)-9);
+  }
+  const starGeometry=new THREE.BufferGeometry();
+  starGeometry.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));
+  const stars=new THREE.Points(starGeometry,new THREE.PointsMaterial({color:0xe0e9ff,size:.17,transparent:true,opacity:0,depthWrite:false}));
+  group.add(stars);
   const dayTint = new THREE.Color(0xffffff);
   const nightTint = new THREE.Color(0x657da6);
   const surfaceColors = [grass, stone, wood].map(mat => ({ mat, base: mat.color.clone() }));
@@ -398,6 +426,11 @@ export function createGarden(gardenGroup) {
     const hour = now.getHours() + now.getMinutes() / 60;
     const night = Math.max(1 - THREE.MathUtils.smoothstep(hour, 5, 7), THREE.MathUtils.smoothstep(hour, 17, 19));
     updateHotel(dt, night);
+    const dusk = Math.max(1-Math.abs(hour-6),1-Math.abs(hour-18),0);
+    sky.material.uniforms.night.value=night;
+    sky.material.uniforms.dusk.value=dusk;
+    stars.material.opacity=night*.85;
+    stars.visible=night>.02;
     if (Math.abs(night - lastNight) > 0.001) {
       lastNight = night;
       glow.emissiveIntensity = 0.08 + night * 0.92;
