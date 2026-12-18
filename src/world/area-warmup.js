@@ -7,6 +7,7 @@ import { compileShadows, resetLights } from '../shader-warmup.js';
 
 const START_SECONDS = 3; // 起動の処理と重ならないよう、始めるまでに空ける時間
 const READY_SECONDS = 20; // コンパイルを待つ時間の上限
+const COMPILE_PROGRAMS = 2; // 1フレームで作り始めるシェーダーの数。まとめて頼むと GPU の側が詰まり、描画が止まる
 const STEP_MS = 4; // 1フレームで続けて処理する時間の目安
 
 // options
@@ -32,6 +33,24 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
     wrap(() => resetLights(renderer, scene, camera))();
   }
 
+  // エリアを表示している間に描く物を、素材と形の組み合わせごとに1つずつ選ぶ
+  function samples(id) {
+    const others = new Set(areas.entries().filter(([other, area]) => area.group && other !== id).map(([, area]) => area.group));
+    const found = new Map();
+    const visit = (object) => {
+      if (others.has(object)) return;
+      if (object.material) {
+        const { isSkinnedMesh, isInstancedMesh, receiveShadow, geometry, material } = object;
+        const shape = [isSkinnedMesh, isInstancedMesh, receiveShadow, Boolean(geometry?.attributes.color), Boolean(geometry?.attributes.tangent)];
+        const key = [...[].concat(material).map((m) => m.uuid), ...shape].join();
+        if (!found.has(key)) found.set(key, object);
+      }
+      for (const child of object.children) visit(child);
+    };
+    visit(scene);
+    return [...found.values()];
+  }
+
   function* warm(id, area) {
     let ready = !area.prepare;
     if (area.prepare) {
@@ -44,22 +63,29 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
 
     const known = new Set(renderer.info.programs);
     showing(id, () => {
-      renderer.compile(scene, camera);
       if (renderer.shadowMap.enabled) compileShadows(renderer, scene, camera);
     });
     yield;
     // 鏡・水面・写真はテクスチャへ描き、画面とは色の出力が違うため、別のシェーダーになる
     offscreen ??= new THREE.WebGLRenderTarget(1, 1);
-    showing(id, () => {
-      const target = renderer.getRenderTarget();
-      renderer.setRenderTarget(offscreen);
-      try {
-        renderer.compile(scene, camera);
-      } finally {
-        renderer.setRenderTarget(target);
+    const meshes = samples(id);
+    for (const target of [null, offscreen]) {
+      for (let i = 0; i < meshes.length; ) {
+        showing(id, () => {
+          const before = renderer.getRenderTarget();
+          if (target) renderer.setRenderTarget(target);
+          try {
+            const count = renderer.info.programs.length;
+            while (i < meshes.length && renderer.info.programs.length < count + COMPILE_PROGRAMS) {
+              renderer.compile(meshes[i++], camera, scene);
+            }
+          } finally {
+            renderer.setRenderTarget(before);
+          }
+        });
+        yield;
       }
-    });
-    yield;
+    }
 
     const programs = renderer.info.programs.filter((program) => !known.has(program));
     const until = performance.now() + READY_SECONDS * 1000;

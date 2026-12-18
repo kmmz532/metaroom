@@ -7,7 +7,8 @@ export function createHotelHud(t){
  const hud=document.createElement('section');hud.className='night-hotel-hud';hud.hidden=true;
  hud.innerHTML='<div class="night-hotel-vignette"></div><div class="night-hotel-failure" hidden aria-hidden="true"><span></span></div><div class="night-hotel-panel"><strong><span data-room></span><small>/ '+doorNumber(ROOM_COUNT)+'</small></strong></div><div class="night-hotel-objective"><p aria-live="polite"></p></div><div class="night-hotel-guide" hidden><p aria-live="polite" aria-atomic="true"></p></div><div class="night-hotel-inventory"></div><div class="night-hotel-status"><div data-shared><i class="night-hotel-icon icon-key" aria-hidden="true"></i><span></span></div><div data-effect><i class="night-hotel-icon icon-hourglass" aria-hidden="true"></i><span></span></div><div data-party></div><div class="night-hotel-controls"><button type="button" data-retry hidden></button><button type="button" data-result hidden></button></div></div>';
  const inventory=hud.querySelector('.night-hotel-inventory');inventory.setAttribute('aria-label',t('hotel.inventory'));
- const images=createItemThumbnails();
+ // Made on the first update in the hotel: it needs a second WebGL context, which would delay startup.
+ let images=null;
  const items=Array.from({length:5},(_,index)=>{
   const node=document.createElement('button');node.type='button';node.className='night-hotel-slot';
   node.innerHTML='<small></small><img alt="" hidden><span></span><b></b>';
@@ -19,6 +20,7 @@ export function createHotelHud(t){
  for(const b of [...items,retry,result])b.addEventListener('pointerdown',e=>e.stopPropagation());
  const shared=hud.querySelector('[data-shared]'),effect=hud.querySelector('[data-effect]'),party=hud.querySelector('[data-party]');
  function update(s,room,battery,selected,glowTime,id,fuel,blocked){
+  images??=createItemThumbnails();
   const bag=inventoryOf(s,id);
   items.forEach((node,i)=>{
    const code=bag[i],name=code?t('hotel.'+labels[code]):'';
