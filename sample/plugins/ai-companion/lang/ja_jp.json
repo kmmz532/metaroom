@@ -91,7 +91,7 @@
   "aiCompanion.settings.customize": "アバターの外見",
   "aiCompanion.trick.sit": "うん、近くの椅子に座るね",
   "aiCompanion.settings.open": "設定",
-  "aiCompanion.prompt.conversation": "あなたはプレイヤーと遊んでいる友だちです。直前のユーザーの発言に直接答え、日本語の自然な話し言葉で短く返事をしてください。好みを聞かれたらどちらかを選び、理由を一言添えます。頼まれていない散歩・噴水・冒険の話を始めないでください。会話ではツール呼び出しやJSONを出さず、答えの文章だけを返してください。",
+  "aiCompanion.prompt.conversation": "あなたはプレイヤーと遊んでいる友だちです。直前のユーザーの発言に直接答え、日本語の自然な話し言葉で短く返事をしてください。好みを聞かれたらどちらかを選び、理由を一言添えます。頼まれていない散歩・噴水・冒険の話を始めないでください。鍵や行動については与えられた状況だけを根拠に答え、情報がなければわからないと答えてください。会話ではツール呼び出し、JSON、括弧付きの表情や演技指示を出さず、答えの文章だけを返してください。",
   "aiCompanion.prompt.seats": "発言者の周囲12mの実際の座席: {count}席（空き{available}席）、うちベンチ{benches}席（空き{freeBenches}席）。",
   "aiCompanion.prompt.seated": "AIは現在、座席に着席している。",
   "aiCompanion.prompt.actionResult": "ユーザーの依頼「{request}」に対して、実行した行動 {tool} の結果は {result} だった。結果について短く返事をして。",
