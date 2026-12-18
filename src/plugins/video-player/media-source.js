@@ -10,6 +10,11 @@ export function mediaSource(text) {
   }
   if (url.protocol !== 'https:' || url.username || url.password) return null;
   const host = url.hostname.toLowerCase();
+  if (['nicovideo.jp', 'www.nicovideo.jp', 'sp.nicovideo.jp', 'nico.ms', 'embed.nicovideo.jp'].includes(host)) {
+    const match = url.pathname.match(/^(?:\/watch|\/embed\/watch)?\/(sm\d+|so\d+|nm\d+)\/?$/);
+    if (!match) return null;
+    return { kind: 'niconico', url: `https://embed.nicovideo.jp/watch/${match[1]}?autoplay=1` };
+  }
   if (!YOUTUBE_HOSTS.has(host)) return { kind: 'video', url: url.href };
   const path = url.pathname.split('/');
   const id =
