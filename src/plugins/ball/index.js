@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export default function ball({ group, area, spawn, bounds, colliders = () => [], radius = 0.23, id = 'ball', label = 'Ball', bounceSound = 'audio/ball-bounce' }) {
+export default function ball({ group, area, spawn, bounds, colliders = () => [], radius = 0.23, id = 'ball', label = 'Ball', bounceSound = 'audio/ball-bounce', storage = spawn, restitution = 0.65, friction = 2, color = '#f5b65d' }) {
   return {
     id,
     requires: ['portal'],
@@ -17,7 +17,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       canvas.width = 512;
       canvas.height = 256;
       const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#f5b65d';
+      ctx.fillStyle = color;
       ctx.fillRect(0, 0, 512, 256);
       ctx.strokeStyle = '#513b30';
       ctx.lineWidth = 5;
@@ -35,12 +35,13 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       texture.colorSpace = THREE.SRGBColorSpace;
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 12), new THREE.MeshStandardMaterial({ map: texture, roughness: 0.65 }));
       group.add(mesh);
-      mesh.position.set(spawn.x, radius, spawn.z);
+      mesh.position.set(storage.x, radius + (storage.y ?? 0), storage.z);
       const velocity = new THREE.Vector3();
       const remoteTarget = mesh.position.clone();
       let soundClock = 0;
       let received = false;
       let held = false;
+      let stored = true;
       const active = () => portal.area() === area;
       const forward = () => new THREE.Vector3(Math.sin(actor.rotation.y), 0, Math.cos(actor.rotation.y));
       const online = () => mp?.isConnected() === true;
@@ -59,15 +60,16 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       }
       context.shared.define(key, {
         lock: true,
-        read: () => [...mesh.position.toArray(), ...velocity.toArray()],
-        validate: v => Array.isArray(v) && v.length === 6 && v.every(Number.isFinite) &&
+        read: () => [...mesh.position.toArray(), ...velocity.toArray(), stored ? 1 : 0],
+        validate: v => Array.isArray(v) && v.length === 7 && (v[6] === 0 || v[6] === 1) && v.every(Number.isFinite) &&
           v[0] >= bounds.minX && v[0] <= bounds.maxX && v[2] >= bounds.minZ && v[2] <= bounds.maxZ &&
-          v[1] >= 0 && v[1] <= 20 && v.slice(3).every(n => Math.abs(n) <= 30),
-        apply: v => { remoteTarget.fromArray(v); received = true; if (!owns) velocity.fromArray(v, 3); },
+          v[1] >= 0 && v[1] <= 20 && v.slice(3, 6).every(n => Math.abs(n) <= 30),
+        apply: v => { remoteTarget.fromArray(v); received = true; if (!owns) { velocity.fromArray(v, 3); stored = v[6] === 1; } },
         equal: (a,b) => a?.length === b?.length && a.every((n,i) => Math.abs(n-b[i]) < 0.005)
       });
       function reset() {
         held = false;
+        stored = true;
         velocity.set(0, 0, 0);
         mesh.position.set(spawn.x, radius, spawn.z);
       }
@@ -87,6 +89,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
                 velocity.copy(forward().multiplyScalar(6));
                 velocity.y = 3.8;
               } else {
+                stored = false;
                 held = true;
                 velocity.set(0, 0, 0);
               }
@@ -98,6 +101,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         { label: 'Kick ' + label, visible: () => active() && !held && actor.position.distanceTo(mesh.position) < 1.8, run: async () => {
           if (!(await acquire())) return;
           if (!active() || actor.position.distanceTo(mesh.position) >= 1.8) { await release(); return; }
+          stored = false;
           velocity.copy(forward().multiplyScalar(8));
           velocity.y = 1.8;
         }},
@@ -106,7 +110,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           velocity.copy(forward().multiplyScalar(4));
           velocity.y = 1.5;
         }},
-        { label: 'Reset ' + label, visible: active, run: async () => { if (await acquire()) { reset(); await release(); } } }
+        { label: 'Return ' + label, visible: active, run: async () => { if (await acquire()) { reset(); await release(); } } }
       ]);
       function blocked(x, z) {
         return x < bounds.minX + radius || x > bounds.maxX - radius ||
@@ -134,6 +138,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           renewTime += dt;
           if (renewTime >= 0.8) { renewTime = 0; mp.locks.renew(key); }
         }
+        if (stored) return;
         if (held) {
           mesh.position.copy(actor.position).addScaledVector(forward(), 0.65);
           mesh.position.y += 1;
@@ -146,9 +151,9 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         for (let i = 0; i < steps; i++) {
           velocity.y -= 9.81 * h;
           const p = mesh.position;
-          if (blocked(p.x + velocity.x * h, p.z)) velocity.x *= -0.65;
+          if (blocked(p.x + velocity.x * h, p.z)) velocity.x *= -restitution;
           else p.x += velocity.x * h;
-          if (blocked(p.x, p.z + velocity.z * h)) velocity.z *= -0.65;
+          if (blocked(p.x, p.z + velocity.z * h)) velocity.z *= -restitution;
           else p.z += velocity.z * h;
           p.y += velocity.y * h;
           if (p.y <= radius) {
@@ -158,9 +163,9 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
               soundClock = 0.12;
             }
             p.y = radius;
-            velocity.y = Math.abs(velocity.y) > 0.6 ? -velocity.y * 0.65 : 0;
-            velocity.x *= Math.exp(-2 * h);
-            velocity.z *= Math.exp(-2 * h);
+            velocity.y = Math.abs(velocity.y) > 0.6 ? -velocity.y * restitution : 0;
+            velocity.x *= Math.exp(-friction * h);
+            velocity.z *= Math.exp(-friction * h);
           }
           mesh.rotation.x += velocity.z * h / radius;
           mesh.rotation.z -= velocity.x * h / radius;
