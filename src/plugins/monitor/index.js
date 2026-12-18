@@ -21,10 +21,19 @@ export default function monitor(options = {}) {
       const screens = context.plugin('screen');
       const owned = new Map();
       const captures = new Map();
+      const remoteStreams = new Map();
+      const remoteDisplays = new Map();
+      const multiplayer = () => context.plugin('multiplayer');
       function close(id) {
+        const peerId = remoteDisplays.get(id);
+        if (peerId !== undefined) {
+          remoteDisplays.delete(id);
+          if (screens.get(id)?.video?.element?.srcObject === remoteStreams.get(peerId)) screens.clear(id);
+        }
         const stream = captures.get(id);
         if (stream) {
           captures.delete(id);
+          multiplayer()?.shareScreen?.(null);
           if (screens.get(id)?.video?.element?.srcObject === stream) screens.clear(id);
           for (const track of stream.getTracks()) track.stop();
         }
@@ -56,15 +65,37 @@ export default function monitor(options = {}) {
           return false;
         }
         close(id);
+        for (const other of [...captures.keys()]) close(other);
         captures.set(id, stream);
+        multiplayer()?.shareScreen?.(stream);
         screens.showVideo(id, stream);
         for (const track of stream.getVideoTracks()) track.addEventListener('ended', () => {
           if (captures.get(id) === stream) close(id);
         }, { once: true });
         return true;
       }
-      context.onDispose(() => { for (const id of new Set([...owned.keys(), ...captures.keys()])) close(id); });
-      return { open, close, shareScreen };
+      function showRemote(id, peerId) {
+        const stream = remoteStreams.get(peerId);
+        if (!stream || !screens.get(id)) return false;
+        close(id);
+        screens.showVideo(id, stream);
+        remoteDisplays.set(id, peerId);
+        return true;
+      }
+      context.on('multiplayer:screen', ({ id, stream }) => {
+        if (stream) remoteStreams.set(id, stream);
+        for (const [screenId, peerId] of remoteDisplays) {
+          if (peerId !== id) continue;
+          if (stream) screens.showVideo(screenId, stream);
+          else close(screenId);
+        }
+        if (!stream) remoteStreams.delete(id);
+      });
+      context.onDispose(() => {
+        for (const id of new Set([...owned.keys(), ...captures.keys(), ...remoteDisplays.keys()])) close(id);
+        remoteStreams.clear();
+      });
+      return { open, close, shareScreen, showRemote, remoteScreens: () => [...remoteStreams.keys()] };
     }
   };
 }
