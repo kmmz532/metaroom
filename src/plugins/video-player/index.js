@@ -53,7 +53,7 @@ export default function videoPlayer() {
           frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
           frame.referrerPolicy = 'strict-origin-when-cross-origin';
           Object.assign(frame.style, { display: 'block', width: '100%', height: '100%', border: '0', background: '#000' });
-          if (!screens.showElement(id, frame)) { stop(id); return false; }
+          if (!screens.showElement(id, frame, { interactive: true })) { stop(id); return false; }
           return true;
         }
         let video = videos.get(id);
