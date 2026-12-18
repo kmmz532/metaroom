@@ -23,7 +23,6 @@ import { startSamplePwa } from './pwa.js';
 import assets, { shaders } from 'virtual:metaroom-assets';
 import avatars from 'virtual:metaroom-avatars';
 import audio from 'metaroom/plugins/audio';
-import lamp, { lang as lampLang } from './plugins/lamp/index.js';
 import mirror from 'metaroom/plugins/mirror';
 import portal from 'metaroom/plugins/portal';
 import portalGate from './plugins/portal-gate/index.js';
@@ -38,7 +37,6 @@ const app = createMetaroom({
   shaders,
   lang: [
     { ja_jp, en_us },
-    lampLang,
     chatLang,
     emoteLang,
     emoteCustomizeLang,
@@ -238,12 +236,7 @@ bindFileDrop({ overlay: document.getElementById('drop-overlay'), onFiles: (files
 void avatar.restore();
 
 // ---- プラグイン ----
-host.use(lamp({ scene: roomGroup, position: new THREE.Vector3(2.8, 0, 2.8) }));
 host.use(shaderStyles({ prefPrefix: 'sample:' }));
-// プラグインが知らせる出来事は、フックで受け取る
-hooks.on('lamp:change', (on) =>
-  showToast(t('sample.lampChanged', { state: t(on ? 'sample.lampOn' : 'sample.lampOff') }))
-);
 
 // ---- チャット（chat プラグインの画面。送受信はマルチプレイが行う） ----
 host.use(chat({ t, toolbar: document.querySelector('.toolbar') }));
