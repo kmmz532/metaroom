@@ -14,7 +14,7 @@
 // フック: 通知 screen:url（{ id, url }）ほかの参加者が URL を共有したとき。閉じたときは url が null
 import * as THREE from 'three';
 import { createVisibilityCapture } from './visibility.js';
-import { maskClipPath } from './clip-path.js';
+import { maskClipPath, contourClipPath } from './clip-path.js';
 
 const DEG = Math.PI / 180;
 const OCCLUDER = new THREE.MeshBasicMaterial({ color: 0x000000 });
@@ -433,8 +433,10 @@ export default function screen(options = {}) {
               lastCapture = -Infinity;
               return;
             }
-            const clip = maskClipPath(mask.pixels, mask.width, mask.height, mask.viewportWidth, mask.viewportHeight, undefined, mask.left, mask.top);
-            lastMaskStats = { width: mask.width, height: mask.height, bytes: mask.pixels.byteLength, latencyMs: captureLatency, intervalMs: interval, rectangles: clip.rectangles, overlap };
+            const clip = CSS.supports('clip-path', 'path(evenodd, "M0 0L1 0L1 1Z")')
+              ? contourClipPath(mask.pixels, mask.width, mask.height, mask.viewportWidth, mask.viewportHeight, mask.left, mask.top)
+              : maskClipPath(mask.pixels, mask.width, mask.height, mask.viewportWidth, mask.viewportHeight, undefined, mask.left, mask.top);
+            lastMaskStats = { width: mask.width, height: mask.height, bytes: mask.pixels.byteLength, latencyMs: captureLatency, intervalMs: interval, rectangles: clip.rectangles, contours: clip.contours ?? 0, overlap };
             api.setOperationClip(screen.id, clip.clipPath);
           }).catch(() => {
             if (version === generation && api.operatingScreen() === screen) api.setOperationClip(screen.id, 'inset(100%)');
