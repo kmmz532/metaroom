@@ -1681,3 +1681,18 @@ body > :not(#canvas-container):not(canvas):not(.chat-bubble-layer) {
   .display-launcher .display-tile { display: grid; grid-template-columns: 26px minmax(0, 1fr); min-height: 64px; gap: 4px 10px; }
   .display-tile i { grid-row: span 2; align-self: center; }
 }
+
+.screen-browser { background: #e9edf0; }
+.screen-browser-tabs { padding: 8px 10px 0; gap: 4px; background: #d8e0e5; }
+.screen-browser-tabs button { border-radius: 8px 8px 0 0; background: #e5eaee; min-height: 38px; }
+.screen-browser-tabs button[aria-pressed="true"] { background: #f8fafc; }
+.screen-browser form { background: #f8fafc; gap: 6px; padding: 8px 10px; }
+.screen-browser .browser-icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; padding: 6px; border-radius: 6px; background: transparent; }
+.screen-browser .browser-icon-button:hover:not(:disabled) { background: #dce5eb; }
+.screen-browser-tools { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.screen-browser form input { background: #e9eef2; border-color: transparent; }
+.screen-browser form input:focus { outline: 2px solid #6487a4; }
+.garden-map-panel { display: grid; gap: 12px; min-width: 0; }
+.garden-map-panel canvas { display: block; width: auto; max-width: 100%; max-height: 42vh; margin: auto; object-fit: contain; border-radius: 6px; }
+.garden-map-destinations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.garden-map-destinations .btn { min-height: 44px; white-space: normal; }
