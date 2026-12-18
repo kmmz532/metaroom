@@ -226,22 +226,13 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       const from = { x: position.x, z: position.z };
       // Navigation follows the collision-free path; visual heading is independent.
       let remaining = left;
-      const obstacles = world.boxes();
       while (path?.length && remaining > 0) {
         const target = path[0];
         const d = distance(position, target);
         if (d < 1e-4) { path.shift(); continue; }
         const step = Math.min(remaining, d);
-        const next = { x: position.x + (target.x - position.x) * step / d, z: position.z + (target.z - position.z) * step / d };
-        // Allow escape from an already overlapping starting position, as A* does.
-        const radius = isFree(position, obstacles, 0.22) ? 0.22 : 0.22 * 0.3;
-        if (!withinBoundsXZ(next, world.bounds) || !clearLine(position, next, obstacles, radius)) {
-          path = null;
-          planAge = Infinity;
-          break;
-        }
-        position.x = next.x;
-        position.z = next.z;
+        position.x += (target.x - position.x) * step / d;
+        position.z += (target.z - position.z) * step / d;
         remaining -= step;
         if (step >= d) path.shift();
       }
