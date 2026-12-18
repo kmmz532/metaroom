@@ -22,5 +22,12 @@
   "video-player.unshareUrl": "URL共有を解除",
   "video-player.browserDescription": "Webサイトを閲覧",
   "video-player.videoDescription": "YouTube・動画ファイル",
-  "video-player.shareDescription": "自分の画面を映す"
+  "video-player.shareDescription": "自分の画面を映す",
+  "video-player.back": "戻る",
+  "video-player.forward": "進む",
+  "video-player.closeTab": "タブを閉じる",
+  "video-player.newTab": "新しいタブ",
+  "video-player.zoomOut": "縮小",
+  "video-player.zoomIn": "拡大",
+  "video-player.navigate": "移動"
 }
