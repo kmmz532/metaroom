@@ -5,6 +5,7 @@
 //   open(screenId, { title? }): URL を入力するダイアログを開く
 //   play(screenId, url): 再生する。URL が使えなければ false を返す
 //   stop(screenId): 止めて画面を戻す
+import { createScreenBrowser } from '../monitor/browser.js';
 import { mediaSource } from './media-source.js';
 import { isShown } from '../../util.js';
 import en_us from './lang/en_us.json';
@@ -108,121 +109,12 @@ export default function videoPlayer() {
 
       function browse(id, initialUrl) {
         if (!screens.get(id)) return false;
-        function normalize(value) {
-          try {
-            const url = new URL(value.includes('://') ? value : 'https://' + value);
-            return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
-          } catch { return null; }
-        }
-        const initial = normalize(initialUrl.trim());
-        if (!initial) return false;
+        const browser = createScreenBrowser(initialUrl, { t, mediaSource });
+        if (!browser) return false;
         stop(id);
-        const root = document.createElement('div');
-        root.className = 'screen-browser';
-        const tabs = document.createElement('div');
-        tabs.className = 'screen-browser-tabs';
-        const form = document.createElement('form');
-        const address = document.createElement('input');
-        address.type = 'text';
-        address.addEventListener('keydown', event => { if (event.key !== 'Escape') event.stopPropagation(); });
-        address.addEventListener('keyup', event => event.stopPropagation());
-        address.setAttribute('aria-label', t('video-player.url'));
-        const views = document.createElement('div');
-        views.className = 'screen-browser-views';
-        const entries = [];
-        let active;
-        function button(label, run) {
-          const b = document.createElement('button');
-          b.type = 'button'; b.textContent = label; b.onclick = run;
-          return b;
-        }
-        function activate(entry) {
-          active = entry;
-          for (const item of entries) {
-            item.frame.hidden = item !== entry;
-            item.tab.setAttribute('aria-pressed', String(item === entry));
-          }
-          address.value = entry.url;
-          refreshBrowser();
-        }
-        function navigate(entry, value, record = true) {
-          const url = normalize(value.trim());
-          if (!url) return;
-          if (record && entry.history[entry.index] !== url) {
-            entry.history.splice(entry.index + 1);
-            entry.history.push(url);
-            entry.index = entry.history.length - 1;
-          }
-          entry.url = url;
-          const media = mediaSource(url);
-          const destination = media && media.kind !== 'video' ? media.url : url;
-          // Same-origin pages could remove their own sandbox. External pages
-          // retain the normal origin privileges needed for storage and login.
-          const sameOrigin = new URL(destination).origin === location.origin;
-          entry.frame.setAttribute('sandbox', sameOrigin
-            ? 'allow-scripts allow-forms allow-popups'
-            : 'allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-downloads allow-modals allow-presentation allow-popups-to-escape-sandbox');
-          entry.frame.src = destination;
-          entry.tab.textContent = new URL(url).hostname;
-          address.value = url;
-          refreshBrowser();
-        }
-        function add(url) {
-          const frame = document.createElement('iframe');
-          frame.title = t('video-player.browser');
-          // Match Clubroom for external sites, but never combine scripts and
-          // same-origin privileges for pages served by the host application.
-          frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-downloads allow-modals allow-presentation allow-popups-to-escape-sandbox');
-          frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-read; clipboard-write';
-          frame.allowFullscreen = true;
-          frame.referrerPolicy = 'strict-origin-when-cross-origin';
-          const entry = { frame, url, history: [], index: -1, zoom: 100, tab: button('', () => activate(entry)) };
-          entries.push(entry);
-          tabs.insertBefore(entry.tab, plus);
-          views.append(frame);
-          navigate(entry, url);
-          activate(entry);
-        }
-        const plus = button('+', () => { if (entries.length < 8) add('https://example.com'); });
-        tabs.append(plus);
-        const close = button('×', () => {
-          if (entries.length <= 1) return;
-          const index = entries.indexOf(active);
-          active.frame.remove(); active.tab.remove(); entries.splice(index, 1);
-          activate(entries[Math.max(0, index - 1)]);
-        });
-        const reload = button('↻', () => { active.frame.src = active.frame.src; });
-        const external = button('↗', () => window.open(active.url, '_blank', 'noopener,noreferrer'));
-        external.title = t('video-player.external');
-        reload.title = t('video-player.reload');
-        const back = button('←', () => { if (active.index > 0) navigate(active, active.history[--active.index], false); });
-        const forward = button('→', () => { if (active.index + 1 < active.history.length) navigate(active, active.history[++active.index], false); });
-        const zoomLabel = document.createElement('output');
-        function zoom(delta) {
-          active.zoom = Math.max(50, Math.min(200, active.zoom + delta));
-          refreshBrowser();
-        }
-        const minus = button('−', () => zoom(-10));
-        const larger = button('+', () => zoom(10));
-        function refreshBrowser() {
-          if (!active) return;
-          back.disabled = active.index <= 0;
-          forward.disabled = active.index >= active.history.length - 1;
-          zoomLabel.value = active.zoom + '%';
-          active.frame.style.width = 10000 / active.zoom + '%';
-          active.frame.style.height = 10000 / active.zoom + '%';
-          active.frame.style.transform = 'scale(' + active.zoom / 100 + ')';
-          active.frame.style.transformOrigin = 'top left';
-          close.disabled = entries.length <= 1;
-          plus.disabled = entries.length >= 8;
-        }
-        form.append(back, forward, reload, address, minus, zoomLabel, larger, external, close);
-        form.onsubmit = event => { event.preventDefault(); navigate(active, address.value); };
-        root.append(tabs, form, views);
-        add(initial);
-        if (!screens.showElement(id, root, { interactive: true })) return false;
+        if (!screens.showElement(id, browser.root, { interactive: true })) return false;
         playing.add(id);
-        sources.set(id, initial);
+        sources.set(id, browser.initial);
         return true;
       }
 
