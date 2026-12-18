@@ -1,49 +1,57 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, appendFileSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 
-const tests = readdirSync('test').filter(name => name.endsWith('.test.mjs')).map(name => 'test/' + name);
-const base = process.argv[2];
-let selected = tests;
-function affected() {
-  if (!base || !/^[a-f0-9]{40}$/.test(base)) return tests;
-  const changed = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', base, 'HEAD'], { encoding: 'utf8' }).split('\0').filter(Boolean);
-  if (changed.some(p => !/^(src|sample|test|docs)\//.test(p) && !/\.md$/.test(p))) return tests;
-  const relevant = changed.filter(p => /^(src|sample|test)\//.test(p));
-  if (!relevant.length) return [];
-  if (relevant.some(p => !existsSync(p) || !/\.(?:m?js)$/.test(p))) return tests;
-  const seen = new Set();
+const tests = readdirSync('test').filter(name => name.endsWith('.test.mjs')).sort().map(name => 'test/' + name);
+const groups = {
+  garden: tests.filter(p => /garden/i.test(p)),
+  hotel: tests.filter(p => /night.hotel|nighthotel/i.test(p)),
+  core: tests.filter(p => !/garden|night.hotel|nighthotel/i.test(p))
+};
+const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+const common = tracked.filter(p => !/^(src|sample|test|docs)\//.test(p) && !/\.md$/.test(p));
+function fingerprint(files) {
+  const visited = new Set(common);
   let uncertain = false;
-  function dependencies(file, visited) {
+  function visit(file) {
     if (visited.has(file)) return;
     visited.add(file);
-    seen.add(file);
     const source = readFileSync(file, 'utf8');
     if (/\b(?:import|require)\s*\(\s*[^'"]/.test(source) || /import\.meta\.glob|\b(?:readFileSync|readFile|readdirSync)\s*\(/.test(source)) uncertain = true;
-    const imports = /(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)['"]([^'"]+)['"]/g;
-    for (const [, spec] of source.matchAll(imports)) {
+    for (const [, spec] of source.matchAll(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)['"]([^'"]+)['"]/g)) {
       let target;
       if (spec.startsWith('.')) target = posix.normalize(posix.join(dirname(file), spec));
       else if (spec === 'metaroom') target = 'src/index.js';
       else if (spec.startsWith('metaroom/')) target = 'src/' + spec.slice(9);
       else continue;
       const resolved = [target, target + '.js', target + '.mjs', target + '/index.js'].find(p => /\.(?:m?js)$/.test(p) && existsSync(p));
-      if (resolved) dependencies(resolved, visited);
+      if (resolved) visit(resolved);
       else uncertain = true;
     }
   }
-  const matches = tests.filter(file => {
-    uncertain = false;
-    const visited = new Set();
-    dependencies(file, visited);
-    return uncertain || relevant.some(p => visited.has(p));
-  });
-  if (relevant.some(p => !seen.has(p))) return tests;
-  return matches;
+  for (const file of files) visit(file);
+  const inputs = uncertain ? tracked.filter(p => !/^(docs\/)|\.md$/.test(p)) : [...visited];
+  const hash = createHash('sha256');
+  hash.update(JSON.stringify([process.version, process.platform, process.arch, files]));
+  for (const file of inputs.sort()) {
+    hash.update(JSON.stringify(file));
+    hash.update(existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest() : 'missing');
+  }
+  return hash.digest('hex');
 }
-try { selected = affected(); } catch (error) { console.warn('Affected test selection failed; running all tests:', error.message); }
-console.log('Selected ' + selected.length + '/' + tests.length + ' test files');
-if (selected.length) {
-  const result = spawnSync(process.execPath, ['--test', ...selected], { stdio: 'inherit' });
-  process.exitCode = result.status ?? 1;
+const group = process.argv[2];
+if (group === 'keys') {
+  for (const [name, files] of Object.entries(groups)) {
+    const line = name + '=' + fingerprint(files) + '\n';
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, line);
+    else process.stdout.write(line);
+  }
+} else {
+  if (!Object.hasOwn(groups, group)) throw new Error('Unknown test group: ' + group);
+  const files = groups[group];
+  if (files.length) {
+    const result = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' });
+    process.exitCode = result.status ?? 1;
+  }
 }
