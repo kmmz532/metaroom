@@ -61,24 +61,27 @@ export function installGarden(app, group) {
     const canvas = document.createElement('canvas');
     canvas.width = 624;
     canvas.height = 768;
-    const targets = drawGardenMap(canvas.getContext('2d'), canvas.width, canvas.height, { x: -4.4, z: 16.5 });
+    const targets = drawGardenMap(canvas.getContext('2d'), canvas.width, canvas.height, { x: -4.4, z: 16.5 }, { labels: false });
     const hint = document.createElement('p');
-    hint.textContent = '地図上の施設名、または下の移動先を選択';
-    const buttons = new Map();
-    canvas.addEventListener('click', event => {
-      const rect = canvas.getBoundingClientRect();
-      const x = (event.clientX - rect.left) * canvas.width / rect.width;
-      const y = (event.clientY - rect.top) * canvas.height / rect.height;
-      const hit = [...targets].reverse().find(p => x >= p.x && x <= p.x + p.width && y >= p.y && y <= p.y + p.height);
-      if (hit) buttons.get(hit.id)?.click();
-    });
-    const destinations = document.createElement('div');
-    destinations.className = 'garden-map-destinations';
-    for (const [id, place] of Object.entries(PLACES)) {
+    hint.textContent = '地図上の施設名を押して移動';
+    const map = document.createElement('div');
+    Object.assign(map.style, { position: 'relative', width: '100%' });
+    Object.assign(canvas.style, { display: 'block', width: '100%', height: 'auto' });
+    map.append(canvas);
+    for (const target of targets) {
+      const { id } = target;
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'btn';
-      button.textContent = place.label;
+      button.textContent = PLACES[id].label;
+      button.title = PLACES[id].label;
+      Object.assign(button.style, {
+        position: 'absolute', left: (target.x + target.width / 2) / canvas.width * 100 + '%',
+        top: (target.y + target.height / 2) / canvas.height * 100 + '%',
+        transform: 'translate(-50%, -50%)', minHeight: '24px', padding: '2px 5px',
+        border: '1px solid #b9cbb0', borderRadius: '3px', background: '#203c36',
+        color: '#fff6df', fontSize: 'clamp(10px, 2.5vw, 14px)', fontWeight: 'bold',
+        whiteSpace: 'nowrap', cursor: 'pointer', touchAction: 'manipulation'
+      });
       button.onclick = () => {
         const portal = host.plugins.get('portal');
         const portalId = 'garden-map:' + id;
@@ -94,10 +97,9 @@ export function installGarden(app, group) {
           if (!portal.use(portalId)) showToast?.('移動できません。掲示板の近くで立って操作してください。');
         } finally { remove(); }
       };
-      buttons.set(id, button);
-      destinations.append(button);
+      map.append(button);
     }
-    panel.append(hint, canvas, destinations);
+    panel.append(hint, map);
     dialog.openDialog('garden-map', '庭園マップ', panel);
   }
   host.registries.register('interactable', 'garden-equipment', {
