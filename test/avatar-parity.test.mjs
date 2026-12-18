@@ -173,3 +173,21 @@ test('speed response is independent of frame subdivision', () => {
     assert.equal(dampSpeed(from, to, 0, 5, 8), from);
   }
 });
+
+test('a fully raised pen wrist remains stable through the walking cycle and wrist roll', () => {
+  const f = figure();
+  const heldAim = [0.1, -0.75, 0.8];
+  const controller = new AvatarController({
+    local: {
+      look: { yaw: 0, pitch: 0 },
+      lookTarget: () => ({ yaw: 0, pitch: 0 }),
+      context: () => ({ ...f, hipY: f.height * 0.5, local: true, heldRight: 1, penGrip: 1, heldAim, emote: { id: null } })
+    }
+  });
+  controller.update(1 / 60, { pose: [0, 0, 0, 0, 1, 0, 0, 0] });
+  const initial = f.rig.rightHand.getWorldPosition(new THREE.Vector3());
+  for (let i = 1; i <= 20; i++) {
+    controller.update(1 / 60, { pose: [0, 0, 0, 0, 1, 0, 0, i * Math.PI / 10] });
+    assert.ok(f.rig.rightHand.getWorldPosition(new THREE.Vector3()).distanceTo(initial) < 0.025);
+  }
+});
