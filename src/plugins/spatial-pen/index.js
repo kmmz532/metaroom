@@ -87,7 +87,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       context.register('interactable', key, {
         action() {
           if (!active() || (equippedOwner && equippedOwner !== self())) return null;
-          return { target: pen.position, name: 'Drawing pen', verb: equipped ? 'Return' : 'Pick up', reach: 1.6,
+          return { target: pen.position, name: 'お絵かきペン', verb: equipped ? '返す' : '拾う', reach: 1.6,
             run: async () => {
               if (equipped) {
                 await finish();
@@ -166,20 +166,20 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         });
       }
       context.register('interactable', key + '.controls', { action: () => [
-        { label: drawing ? 'Stop drawing' : 'Start drawing', visible: () => active() && equipped, run: async () => {
+        { label: drawing ? '描画終了' : '描画開始', visible: () => active() && equipped, run: async () => {
           if (drawing) await finish();
           else if (await acquire()) { drawing = true; erasing = false; current = null; }
         }},
-        { label: erasing ? 'Stop erasing' : 'Eraser', visible: () => active() && equipped, run: async () => {
+        { label: erasing ? '消去終了' : '消しゴム', visible: () => active() && equipped, run: async () => {
           if (erasing) await finish();
           else if (await acquire()) { drawing = true; erasing = true; current = null; }
         }},
-        { label: 'Pen color', visible: () => active() && equipped, run: () => { color = (color + 1) % colors.length; current = null; }},
-        { label: 'Pen thickness', visible: () => active() && equipped, run: () => { width = (width + 1) % widths.length; current = null; }},
-        { label: 'Undo drawing', visible: () => active() && equipped, run: async () => { if (await acquire()) { strokes = strokes.slice(0, -1); rebuild(); await finish(); } }},
-        { label: 'Clear drawing', visible: () => active() && equipped, run: async () => { if (await acquire()) { strokes = []; rebuild(); await finish(); } }}
+        { label: '色変更', visible: () => active() && equipped, run: () => { color = (color + 1) % colors.length; current = null; }},
+        { label: '太さ変更', visible: () => active() && equipped, run: () => { width = (width + 1) % widths.length; current = null; }},
+        { label: '元に戻す', visible: () => active() && equipped, run: async () => { if (await acquire()) { strokes = strokes.slice(0, -1); rebuild(); await finish(); } }},
+        { label: '全消去', visible: () => active() && equipped, run: async () => { if (await acquire()) { strokes = []; rebuild(); await finish(); } }}
       ].filter(item => item.visible()).map(item => ({
-        target: pen.position, reach: 1.8, name: 'Drawing pen', verb: item.label, run: item.run
+        target: pen.position, reach: 1.8, name: 'お絵かきペン', verb: item.label, run: item.run
       })) });
       const tip = new THREE.Vector3();
       function eraseNear() {
