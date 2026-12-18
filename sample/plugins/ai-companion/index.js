@@ -306,9 +306,17 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
 
       // ---- 指示と会話 ----
       const present = () => Boolean(body) && leads();
-      // ついていく人。null は自分
+      // 明示的な相手がいなければ、活動中の参加者を選ぶ
       let leader = null;
       let automaticLeader = null;
+      let leaderUntil = 0;
+      function setLeader(id) {
+        leader = id;
+        leaderUntil = activityClock + 5;
+        if (id) automaticLeader = id;
+      }
+      let attention = null;
+      let attentionTime = 0;
       const activity = new Map();
       let activityClock = 0;
       function chooseLeader(list, dt) {
@@ -328,14 +336,16 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       }
       function people(dt = 0) {
         const here = player.areas.currentId() ?? null;
-        const self = { id: mp.selfId() ?? 'local', position: player.group.position, yaw: player.group.rotation.y, emote: player.emote.id };
+        const self = { id: mp.selfId() ?? 'local', position: player.group.position, yaw: player.group.rotation.y, emote: player.emote.id, height: player.avatar.height };
         const others = mp.isConnected()
           ? mp.remoteStates().filter(({ action }) => (action?.area ?? null) === here)
-            .map(({ id, position, heading, action }) => ({ id, position, yaw: heading, emote: action?.id ?? null }))
+            .map(({ id, position, heading, action, avatarHeight }) => ({ id, position, yaw: heading, emote: action?.id ?? null, height: avatarHeight }))
           : [];
         const list = [self, ...others];
         if (dt > 0) chooseLeader(list, dt);
-        const at = list.findIndex(({ id }) => id === (leader ?? automaticLeader));
+        if (dt > 0 && leader && (!list.some(p => p.id === leader) || (order === 'follow' && !tricks.busy() && activityClock >= leaderUntil && activityClock - activity.get(leader).time >= 5 && automaticLeader !== leader && activityClock - (activity.get(automaticLeader)?.time ?? -Infinity) < 3))) leader = null;
+        const preferred = list.some(p => p.id === leader) ? leader : automaticLeader;
+        const at = list.findIndex(({ id }) => id === preferred);
         return at > 0 ? [list[at], ...list.slice(0, at), ...list.slice(at + 1)] : list;
       }
       const tricks = createTricks({ durationOf: (id) => player.resolveEmote(id)?.duration ?? 0 });
@@ -367,7 +377,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         ...TOOL_SPECS[id],available:()=>allowedOrder(id),
         execute:(args,{sender,hasNext})=>{
           const playing=currentGame(),before=playing?.progress?.(ID);
-          leader=sender;give(id);
+          setLeader(sender);give(id);
           if(id==='wait')return args.seconds!==undefined||hasNext?waitHandle(args.seconds??3):true;
           if(id==='follow')return hasNext?{poll:()=>Math.hypot(body.record.position.x-people()[0].position.x,body.record.position.z-people()[0].position.z)<1.85?'done':'running'}:true;
           return {poll:()=>{
@@ -388,7 +398,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         if(playing&&!(gesture&&playing.calm?.()))return false;
         tricks.cancel();trickFailed=false;body?.stand();
         if(!tricks.start(trick))return false;
-        leader=sender;
+        setLeader(sender);
         selfTrick=self;
         if(!self)say(t(`aiCompanion.trick.${gesture?'emote':trick.id}`),'joy');
         return true;
@@ -446,7 +456,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           return findPath(at,front,{...world,done:p=>Math.hypot(p.x-front.x,p.z-front.z)<.18})!==null;
         });
         if(!seat||!body.sit(seat))return false;
-        tricks.cancel();leader=sender;order='wait';if(!self)say(t('aiCompanion.trick.sit'));
+        tricks.cancel();setLeader(sender);order='wait';if(!self)say(t('aiCompanion.trick.sit'));
         return {poll:()=>occupied(seat)?'failed':body?.seatStatus()??'failed',cancel:()=>body?.stand()};
       }
       context.register('ai-action','sit',{...TOOL_SPECS.sit,available:()=>present()&&!currentGame()&&chairCandidates().length>0,execute:(_args,{sender,quiet})=>startSit(sender,quiet)});
@@ -468,7 +478,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           return true;
         }
         const next=readOrder(text,{calm});
-        if(next&&allowedOrder(next)){leader=sender;give(next);return true;}
+        if(next&&allowedOrder(next)){setLeader(sender);give(next);return true;}
         return false;
       }
       // 直近に話した文。同じことを繰り返さないために使う
@@ -522,7 +532,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         }catch(error){console.warn('AI companion inference failed',error);}
         finally{thinking=false;}
       }
-      hooks.on('chat:send', (text) => hear(text, null));
+      hooks.on('chat:send', (text) => hear(text, mp.selfId() ?? 'local'));
       hooks.filter('chat:receive', (shown, sender) => {
         if (shown) hear(shown.text, sender);
         return shown;
@@ -530,12 +540,14 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
       function hear(said,sender){
         if(!present())return;
         const text=addressed(said,crowded(),companionName)?.trim();
-        if(!text)return;
+        if(!text||!people().some(p=>p.id===sender))return;
+        attention = sender;
+        attentionTime = 4;
         cancelAgent();
         // Emergency orders must not wait for a language model.
         const direct=readOrder(text);
         if((direct==='wait'||direct==='hide')&&currentGame()&&!currentGame()?.calm?.()||direct==='wait'&&/^(止まって|待って|まって|stop|wait)[。！!\s]*$/i.test(text)){
-          if(allowedOrder(direct)){leader=sender;give(direct);}return;
+          if(allowedOrder(direct)){setLeader(sender);give(direct);}return;
         }
         if(talk&&brain.status()==='ready'){
           queued={text:text.slice(0,500),sender,version:requestVersion};
@@ -588,7 +600,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         if(moved){cancelAgent();body.stand();}
         else plan.tick(dt);
         if(body.seat&&occupied(body.seat))body.stand();
-        if (moved) { activity.clear(); automaticLeader = null; }
+        if (moved) { activity.clear(); automaticLeader = leader = null; attention = null; attentionTime = 0; seenEmotes.clear(); }
         const near = people(dt);
         let intent;
         if (game) {
@@ -620,15 +632,20 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             action: { area: here }
           };
         }
+        attentionTime = Math.max(0, attentionTime - dt);
+        if (moved || (game && (tricks.active() || !(game.calm?.() ?? true)))) tricks.cancel();
+        for (const id of seenEmotes.keys()) if (!near.some(p => p.id === id)) seenEmotes.delete(id);
         for (const { id, position, emote: shown } of near) {
           if (seenEmotes.get(id) === shown) continue;
           seenEmotes.set(id, shown);
           const { x, z } = body.record.position;
-          if (shown && Math.hypot(position.x - x, position.z - z) < 8 && (game?.calm?.() ?? true)) tricks.notice(shown);
+          if (shown && Math.hypot(position.x - x, position.z - z) < 8 && (game?.calm?.() ?? true) && tricks.notice(shown)) {
+            attention = id;
+            attentionTime = 3;
+          }
         }
-        if (moved || (game && tricks.active())) tricks.cancel();
         const world = game?.world() ?? { boxes: () => areas.colliders(), bounds: areas.bounds() };
-        const { patch, say: done } = tricks.update(dt, body.record.position, near[0].position, world);
+        const { patch, say: done } = tricks.update(dt, body.record.position, (intent.friend ?? near[0]).position, world);
         const { emote, ...motion } = patch;
         if (!game) Object.assign(intent, motion);
         if (emote && !intent.action?.id && !intent.action?.hotelHidden) {
@@ -641,7 +658,15 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         intent.action = face
           ? { ...intent.action, expression: moodTime ? mood : undefined }
           : { ...intent.action, hotelFear: 0, hotelGaze: 0 };
-        body.update(dt, intent, world, player.avatar.overhead?.(head) ?? head.copy(player.group.position).setY(player.avatar.height));
+        const friend = intent.friend ?? near[0];
+        const reacting = attentionTime > 0 && (game?.calm?.() ?? true) && !intent.fixed && !intent.action?.hotelFear
+          ? near.find(p => p.id === attention && Math.hypot(p.position.x - body.record.position.x, p.position.z - body.record.position.z) < 8) : null;
+        const watched = reacting ?? friend;
+        if (reacting && !intent.action?.id?.startsWith('hotel-')) intent.face = watched.position;
+        const look = watched.id === (mp.selfId() ?? 'local')
+          ? player.avatar.overhead?.(head) ?? head.copy(player.group.position).setY(player.avatar.height)
+          : head.set(watched.position.x, (watched.position.y ?? 0) + (watched.height ?? 1.6) * 0.9, watched.position.z);
+        body.update(dt, intent, world, look);
         for (const key of intent.say ?? []) say(t(`aiCompanion.say.${key}`), moodOf(key));
         sendClock += dt;
         if (sendClock >= SEND_SECONDS) {

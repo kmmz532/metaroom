@@ -6,6 +6,7 @@ import { CHASE_START, ROOM_COUNT } from '../../rooms/night-hotel/room-plan.js';
 import { motionDelay } from './interaction-motion.js';
 import { findPath } from '../ai-companion/path.js';
 import { atExitApproach, contains } from '../../rooms/night-hotel/world-map.js';
+import { chooseHotelFriend } from './companion-target.js';
 
 const FOLLOW = 1.7;
 const REACH = 0.45;
@@ -108,12 +109,12 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
 
   // 仲間の動きを1フレーム分決める。auto は、指示がなくても次の部屋への扉を開けるか。
   // 返す値は ai-companion の body.js の intent と say（発言のキー）
-  // people は一緒にいる人 { id, position, yaw }。先頭の人につき、その人が襲われていれば残っている別の人につく
+  // people は活動順の候補。同じ部屋ではその順序、異なる部屋では進行度を優先する
   function update(body, order, dt, { auto = false, people = [] } = {}) {
     const view = session();
     const { state: s, rooms } = view;
     const living = new Set(livingMembers(s).map(([member]) => member));
-    const friend = people.find((person) => living.has(person.id)) ?? null;
+    const friend = chooseHotelFriend(people, living, position => rooms.find(room => contains(room.bounds, position))?.number);
     const player = friend?.position ?? view.player;
     const playerId = friend?.id ?? view.playerId;
     const id = body.id;

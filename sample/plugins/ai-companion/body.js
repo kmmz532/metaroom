@@ -178,12 +178,19 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       }
       intent={...intent,goal:front,reach:.16,rescue:false,run:false,crouch:false,face:null};
     }
+    if (lastFriend && lastFriend.id !== intent.friend?.id) {
+      lastFriend = null;
+      friendVelocity.x = friendVelocity.z = 0;
+      slot = path = null;
+      planAge = Infinity;
+      stuck = 0;
+    }
     if (lastFriend && dt > 0) {
       const k = Math.min(1, dt * 8);
       friendVelocity.x += ((friend.x - lastFriend.x) / dt - friendVelocity.x) * k;
       friendVelocity.z += ((friend.z - lastFriend.z) / dt - friendVelocity.z) * k;
     }
-    lastFriend = { x: friend.x, z: friend.z };
+    lastFriend = { id: intent.friend?.id, x: friend.x, z: friend.z };
     let { goal, reach } = intent;
     if (goal && goal === friend) {
       // 止まっている間は、プレイヤーが少し動いただけでは立ち位置を変えない。
@@ -278,7 +285,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     }
     position.y = intent.lift ?? 0;
     if (intent.turn) record.heading += intent.turn;
-    const near = look && distance(position, friend) < 4 && speed < 0.1 && !intent.fixed;
+    const near = look && distance(position, look) < 4 && speed < 0.1 && !intent.fixed;
     render(dt, speed, intent, near ? look : null);
   }
 

@@ -20,6 +20,7 @@ export function packState(record, { avatar, crouch, count, seated=0, name }) {
     m: cleanCompanionName(name)||undefined,
     n: count,
     e: expression,
+    l: Array.isArray(look) && look.some(Boolean) ? look : undefined,
     i: id,
     r: params,
     a: rest
@@ -27,6 +28,7 @@ export function packState(record, { avatar, crouch, count, seated=0, name }) {
   let packed = JSON.parse(JSON.stringify(state, round));
   if (JSON.stringify(packed).length > LIMIT) packed = { ...packed, i: undefined, r: undefined };
   if(JSON.stringify(packed).length>LIMIT)delete packed.m;
+  if (JSON.stringify(packed).length > LIMIT) delete packed.l;
   return packed;
 }
 
@@ -34,7 +36,7 @@ export function packState(record, { avatar, crouch, count, seated=0, name }) {
 export function readState(raw) {
   if (!raw || !Array.isArray(raw.p) || raw.p.length !== 4 || !raw.p.every((n) => Number.isFinite(n) && Math.abs(n) <= POSITION_LIMIT)) return null;
   const extra = raw.a && typeof raw.a === 'object' && !Array.isArray(raw.a) ? raw.a : {};
-  const action = { blink: true, look: [0, 0] };
+  const action = { blink: true, look: [0, 1].map(i => Number.isFinite(raw.l?.[i]) ? Math.max(-1.3, Math.min(1.3, raw.l[i])) : 0) };
   if (typeof extra.area === 'string' && extra.area.length <= 64) action.area = extra.area;
   if (EXPRESSIONS.includes(raw.e)) action.expression = raw.e;
   if (EMOTES.includes(raw.i)) action.id = raw.i;

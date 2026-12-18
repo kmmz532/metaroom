@@ -68,9 +68,10 @@ export function createTricks({ durationOf, random = Math.random }) {
     // プレイヤーがエモートを始めたとき。少し間を置いて返す
     notice(id, random) {
       const reply = cooldown || move || emote ? null : answerEmote(id, random);
-      if (!reply) return;
+      if (!reply) return false;
       answer = { id: reply, wait: 0.6 };
       cooldown = 4;
+      return true;
     },
     // intent に重ねる値と、終わったときの発言のキー { patch, say }
     update(dt, at, friend, world=null) {
