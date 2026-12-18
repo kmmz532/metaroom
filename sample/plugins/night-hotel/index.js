@@ -1,3 +1,4 @@
+import { createStamina } from './stamina.js';
 import { advanceEquipment, ITEM_VISIBLE_DRAW, ITEM_READY_DRAW } from './item-draw.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from '../../rooms/night-hotel/world-map.js';
@@ -160,7 +161,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       staminaTrack.hidden = true;
       staminaTrack.append(staminaMeter);
       hud.querySelector('.night-hotel-inventory').append(staminaTrack);
-      let stamina = 100, staminaSpent = false, staminaRun = '', sprintActive = false, exhaustionTime = 0, exhaustionPending = false;
+      const stamina = createStamina();
+      let staminaRun = '', exhaustionPending = false;
       const touchUi=createHotelTouchUi({hud,app:context.app,hooks,player,t});
       const inHotel = () => localRoom !== null && portal.area() === 'night-hotel';
       const spectating=()=>inHotel()&&!terminal(snapshot?.phase)&&isEliminated(snapshot,self());
@@ -1268,13 +1270,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       hooks.filter('player:speed', (speed, input) => {
         if (!inHotel()) return speed;
         if (difficultyOf(snapshot) !== 'hard') return snapshot?.phase === 'chase' ? Math.max(CHASE_MIN_SPEED, speed) : speed;
-        sprintActive = Boolean(input?.sprint);
-        if (exhaustionTime > 0) return 0;
-        if (staminaSpent) return 2.15;
-        if (!sprintActive) return 1.6;
-        stamina = Math.max(0, stamina - Math.max(0, input.dt || 0) * 10);
-        if (stamina === 0) { staminaSpent = true; exhaustionTime = 3; exhaustionPending = true; return 0; }
-        return stamina > 50 ? 4.2 : 3;
+        const before = stamina.exhausted;
+        const result = stamina.speed(input?.dt, input?.sprint);
+        if (!before && stamina.exhausted) exhaustionPending = true;
+        return result;
       });
       hooks.filter('player:crouch-speed', speed=>inHotel()&&snapshot?.phase==='chase'?Math.max(CHASE_CROUCH_SPEED,speed):speed);
       const lowBarriers=()=>inHotel()?activeRooms().flatMap(r=>r.colliders.filter(c=>c.crouchPass)):[];
@@ -1284,7 +1283,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const frozen = () => Boolean(spectating() || travel || pending || (inHotel() && (localHidden || hideMotion || (snapshot.phase === 'failed'||snapshot.phase==='chase-intro'&&snapshot.time<2.5))));
       hooks.filter('input:move', (move) => {
         if (spectating()&&player.photo.state.active&&!player.photo.state.movesAvatar) return move;
-        if (frozen() || (inHotel() && difficultyOf(snapshot) === 'hard' && exhaustionTime > 0)) return { forward: 0, right: 0 };
+        if (frozen() || (inHotel() && difficultyOf(snapshot) === 'hard' && stamina.exhausted > 0)) return { forward: 0, right: 0 };
         if (deskAssist) {
           if (Math.abs(move.forward) + Math.abs(move.right) > 0.01 || !player.sitState.seat?.floor || performance.now() > deskAssist.until) { deskAssist = null; return move; }
           if (player.sitState.phase !== 'seated') return move;
@@ -1364,19 +1363,12 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const hard = inHotel() && Boolean(snapshot) && difficultyOf(snapshot) === 'hard';
         staminaTrack.hidden = !hard;
         const key = hard ? `${snapshot.seed}:${snapshot.attempt}` : '';
-        if (key !== staminaRun) { staminaRun = key; stamina = 100; staminaSpent = false; sprintActive = false; exhaustionTime = 0; exhaustionPending = false; }
+        if (key !== staminaRun) { staminaRun = key; stamina.reset(); exhaustionPending = false; }
         if (hard) {
           if (exhaustionPending) { exhaustionPending = false; animation.exhaustion(); }
-          if (exhaustionTime > 0) {
-            exhaustionTime = Math.max(0, exhaustionTime - dt);
-          } else if (!sprintActive || staminaSpent) {
-            const seated = player.sitState.active && player.sitState.phase === 'seated';
-            stamina = Math.min(100, stamina + dt * (seated ? 16 : 8));
-            if (stamina >= 50) staminaSpent = false;
-          }
-          staminaMeter.value = stamina;
+          stamina.tick(dt, player.sitState.active && player.sitState.phase === 'seated');
+          staminaMeter.value = stamina.value;
         }
-        sprintActive = false;
         if(!inHotel()||!snapshot||terminal(snapshot.phase)||spectating())return;
         const bag=syncInventory(snapshot);
         if(!context.app.modal.isOpen()||mp.isConnected()){
@@ -1671,8 +1663,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (title.textContent !== roomLabel) title.textContent = roomLabel;
         ui.update(s,room,battery,selected,glowTime,self(),lighterFuel,Boolean(localHidden)||terminal(s.phase));
         staminaTrack.hidden = difficultyOf(s) !== 'hard' || spectating() || terminal(s.phase);
-        staminaMeter.value = stamina;
-        staminaMeter.dataset.spent = String(staminaSpent);
+        staminaMeter.value = stamina.value;
+        staminaMeter.dataset.spent = String(stamina.spent);
         touchUi.update(frozen()||terminal(s.phase));
         const message = s.phase === 'failed' ? 'failed' : s.phase === 'complete' ? 'complete' : s.phase==='chase-intro'?'chaseIntro':s.phase==='chase'?'chaseRun':
           s.phase === 'warning' ? 'warning' : s.phase === 'passing' ? 'passing' : s.phase === 'rebound' ? 'rebound' : s.phase === 'waiting' ? 'presence' :

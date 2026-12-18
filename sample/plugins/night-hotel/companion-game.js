@@ -1,3 +1,4 @@
+import { createStamina } from './stamina.js';
 // AIの仲間（ai-companion プラグイン）が、ホテルでどう動くかを決める。
 // 仲間は party の1人として扱い、鍵を取る・隠れるなどは、参加者と同じ検査（hostAct）を通す。
 // 部屋の配置は知っていても、鍵は引き出しや部屋を順に開けて見つかったものだけを取る
@@ -72,6 +73,7 @@ export function searchTask(s, room, checked = new Set()) {
 }
 
 export function createCompanionGame({ area, session, paused, join, leave, act, motion, boxes, reachable }) {
+  const stamina = createStamina();
   let runKey = '';
   let roomNumber = 0;
   let roomTime = 0;
@@ -91,6 +93,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
   const checked = new Set();
 
   function reset() {
+    stamina.reset();
     joined = down = false;
     closet = refuge = gesture = doing = null;
     roomNumber = 0;
@@ -123,6 +126,19 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     let nextOrder = order;
     const base = { area, hotelHidden: false, hotelHeld: '', hotelLight: false, hotelLightDraw: 0, hotelBeam: false };
     const finish = (intent) => {
+      if (difficultyOf(s) === 'hard') {
+        const moving = intent.goal && distance(at, intent.goal) > (intent.reach ?? .45);
+        if (moving && !intent.crouch && !stamina.exhausted) intent = { ...intent, moveSpeed: stamina.speed(dt, intent.run), rescue: false };
+        if (stamina.exhausted > 0) {
+          intent = { face: intent.face, visible: intent.visible };
+          base.hotelExhausted = true;
+          base.id = 'hotel-exhaustion';
+          base.params = {};
+          gesture = null;
+          doing = null;
+        }
+        stamina.tick(dt);
+      }
       if (gesture && (gesture.until -= dt) <= 0) gesture = null;
       const point = gesture?.params?.position;
       const lookTarget = Array.isArray(point) && point.length === 3 ? { x: point[0], y: point[1], z: point[2] } : null;
