@@ -27,7 +27,7 @@ export function createVisibilityCapture(renderer, width = 160, height = 90) {
     geometry.dispose();
     material.dispose();
   }
-  async function capture() {
+  async function capture(bounds, viewportWidth, viewportHeight) {
     if (pending || disposed || renderer.getRenderTarget() !== null) return null;
     pending = true;
     try {
@@ -39,16 +39,23 @@ export function createVisibilityCapture(renderer, width = 160, height = 90) {
         material.uniforms.source.value = texture;
       }
       renderer.copyFramebufferToTexture(texture);
+      const x = bounds ? Math.max(0, Math.min(width, Math.floor(bounds.left * width / viewportWidth))) : 0;
+      const right = bounds ? Math.max(x, Math.min(width, Math.ceil(bounds.right * width / viewportWidth))) : width;
+      const top = bounds ? Math.max(0, Math.min(height, Math.floor(bounds.top * height / viewportHeight))) : 0;
+      const bottom = bounds ? Math.max(top, Math.min(height, Math.ceil(bounds.bottom * height / viewportHeight))) : height;
+      const rw = right - x, rh = bottom - top;
+      if (!rw || !rh) return null;
+      const region = pixels.subarray(0, rw * rh * 4);
       let read;
       try {
         renderer.setRenderTarget(target);
         renderer.render(scene, camera);
-        read = renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height, pixels);
+        read = renderer.readRenderTargetPixelsAsync(target, x, height - bottom, rw, rh, region);
       } finally {
         renderer.setRenderTarget(null);
       }
       await read;
-      return disposed ? null : { pixels, width, height };
+      return disposed ? null : { pixels: region, width: rw, height: rh, left: bounds ? x / width * viewportWidth : 0, top: bounds ? top / height * viewportHeight : 0, viewportWidth: bounds ? rw / width * viewportWidth : undefined, viewportHeight: bounds ? rh / height * viewportHeight : undefined };
     } finally {
       pending = false;
       if (disposed) release();
