@@ -170,11 +170,11 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
       mesh(new THREE.IcosahedronGeometry(.19,1),leaves[i%3],x+side*5.4-1.3+i*.43,.48,z+3.5);
       if(flowers) mesh(new THREE.IcosahedronGeometry(.10,1),flowers[i%3],x+side*5.4-1.3+i*.43,.67,z+3.5);
     }
-    b(side*5.2,.48,7.5,2,.12,.65,dark);
-    b(side*5.2,.83,7.78,2,.48,.09,dark);
-    for(const offset of [-.75,.75]) b(side*5.2+offset,.23,7.5,.1,.46,.55,trim);
-    solid(x+side*5.2,z+7.5,2,.65);
-    for(const offset of [-.48,.48]) addSeat?.(x+side*5.2+offset,z+7.38,.54,Math.PI);
+    b(side*4.5,.48,7.5,2,.12,.65,dark);
+    b(side*4.5,.83,7.78,2,.48,.09,dark);
+    for(const offset of [-.75,.75]) b(side*4.5+offset,.23,7.5,.1,.46,.55,trim);
+    solid(x+side*4.5,z+7.5,2,.65);
+    for(const offset of [-.48,.48]) addSeat?.(x+side*4.5+offset,z+7.38,.54,Math.PI);
   }
   // Flush entrance landing: decorative low steps flank a level accessible route.
   ground(x,z+1.9,2.1,1.2,stone,.021);
