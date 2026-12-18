@@ -25,6 +25,7 @@ import avatars from 'virtual:metaroom-avatars';
 import audio from 'metaroom/plugins/audio';
 import screen from 'metaroom/plugins/screen';
 import paint, { lang as paintLang } from 'metaroom/plugins/paint';
+import spatialPen from 'metaroom/plugins/spatial-pen';
 import ball from 'metaroom/plugins/ball';
 import mirror from 'metaroom/plugins/mirror';
 import portal from 'metaroom/plugins/portal';
@@ -337,6 +338,11 @@ hooks.on('frame', () => {
     garden.updateMembers(rows);
   }
 });
+host.use(spatialPen({
+  group: gardenGroup,
+  area: 'garden',
+  bounds: { minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half, minZ: GARDEN.z - GARDEN.half, maxZ: GARDEN.z + GARDEN.half }
+}));
 host.use(ball({
   group: gardenGroup,
   area: 'garden',
