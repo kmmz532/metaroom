@@ -9,6 +9,8 @@
   "aiCompanion.settings.choose": "選ぶ",
   "aiCompanion.settings.talk": "AIとの会話",
   "aiCompanion.settings.talkNote": "初回に約750〜850 MBのモデルを取得し、端末のGPUとメモリを多く使用します。会話は端末内で処理します。WebGPUに対応したブラウザーが必要です",
+  "aiCompanion.settings.thoughts": "AIの思考をチャットに表示",
+  "aiCompanion.settings.thoughtsNote": "対応モデルのみ。現在のモデルは思考出力に非対応です。",
   "aiCompanion.settings.delete": "会話モデルの削除",
   "aiCompanion.settings.deleteNote": "会話をオフにし、ブラウザーに保存したモデルを削除します",
   "aiCompanion.settings.deleteButton": "削除",
