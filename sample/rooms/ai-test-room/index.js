@@ -130,6 +130,38 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       for (const { pivot } of pendulums) pivot.rotation.x = 0;
     }
   });
+  // A wall-mounted standing-wave exhibit compares the first three harmonics.
+  const waveX = 4.4, waveZ = 5.78;
+  box(waveX, 1.65, waveZ, 2.5, 1.45, 0.12, frame);
+  const wavePoints = new Float32Array(65 * 3);
+  const waveGeometry = new THREE.BufferGeometry();
+  waveGeometry.setAttribute('position', new THREE.BufferAttribute(wavePoints, 3));
+  const wave = new THREE.Line(waveGeometry, new THREE.LineBasicMaterial({ color: 0x75d9e8 }));
+  wave.position.set(x + waveX, 1.65, z + waveZ - 0.08);
+  wave.frustumCulled = false;
+  group.add(wave);
+  let harmonic = 1, waveTime = 0;
+  const updateWave = () => {
+    for (let i = 0; i <= 64; i++) {
+      const u = i / 64;
+      wavePoints[i * 3] = (u - 0.5) * 2.2;
+      wavePoints[i * 3 + 1] = 0.48 * Math.sin(Math.PI * harmonic * u) * Math.cos(harmonic * waveTime * 2);
+    }
+    waveGeometry.attributes.position.needsUpdate = true;
+  };
+  updateWave();
+  host.registries.register('interactable', 'ai-test-standing-wave', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target: { x: x + waveX, z: z + 4.6 }, reach: 1.2,
+      name: 'Standing wave (harmonic ' + harmonic + ')', verb: 'Change harmonic',
+      run: () => { harmonic = harmonic % 3 + 1; waveTime = 0; updateWave(); }
+    } : null
+  });
+  hooks.on('frame', dt => {
+    if (!group.visible) return;
+    waveTime = (waveTime + dt) % Math.PI;
+    updateWave();
+  });
   // A visitor can tune the sculpture's orbit without a score or a goal.
   const orbit = new THREE.Group();
   orbit.position.copy(sculpture.position);
