@@ -193,7 +193,8 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
         slot = { from: { x: friend.x, z: friend.z }, at };
       }
       if (slot.at) {
-        goal = slot.at;
+        // Keep the chosen side, but translate its target with the moving player.
+        goal = { x: slot.at.x + friend.x - slot.from.x, z: slot.at.z + friend.z - slot.from.z };
         reach = 0.35;
       }
     } else slot = null;
@@ -209,9 +210,9 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       record.heading = dampHeading(record.heading, intent.fixed.yaw, dt, 8);
       path = null;
       planAge = Infinity;
-    } else if (visible && goal && !done(position)) {
+    } else if (visible && goal && !done(position) && !(slot && walking && distance(position, goal) < 0.65 && Math.hypot(friendVelocity.x, friendVelocity.z) > 0.3)) {
       planAge += dt;
-      if (planAge >= REPLAN_SECONDS) {
+      if (planAge >= REPLAN_SECONDS || !path?.length) {
         planAge = 0;
         path = findPath(position, goal, { boxes: world.boxes(), bounds: world.bounds, done });
       }
@@ -257,7 +258,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       const moved = distance(from, position);
       if (moved > 1e-4 && dt > 0) speed = moved / dt;
       walking = moved > 1e-4;
-    } else if (visible && slot && goal && walking && Math.hypot(friendVelocity.x, friendVelocity.z) > 0.3) {
+    } else if (visible && slot && goal && Math.hypot(friendVelocity.x, friendVelocity.z) > 0.3) {
       // 立ち位置に追いついた後も、歩き続けるプレイヤーと同じ速さで並んで歩く
       const next = { x: position.x + friendVelocity.x * dt, z: position.z + friendVelocity.z * dt };
       const boxes = world.boxes();
@@ -266,6 +267,8 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
         position.z = next.z;
         speed = Math.hypot(friendVelocity.x, friendVelocity.z);
         pace = speed;
+        walking = true;
+        planAge = Infinity;
         record.heading = dampHeading(record.heading, Math.atan2(friendVelocity.x, friendVelocity.z), dt, 6);
       } else walking = false;
     } else {
