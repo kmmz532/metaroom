@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
+import { overlapsBoxXZ, resolveBoxXZ, withinBoundsXZ } from '../src/player/collision.js';
 import { createMovement } from '../src/player/movement.js';
 import { createSitState, createSitting } from '../src/player/sitting.js';
 import { createHooks } from '../src/plugins.js';
@@ -128,4 +129,19 @@ test('teleport reset clears prone, crouch and jump without moving the actor',()=
  assert.equal(movement.isProne(),false);assert.equal(movement.state.proneBlend,0);
  movement.toggleDeepCrouch();movement.updateCrouchJump(1);movement.resetPosture();assert.equal(movement.state.deepCrouchBlend,0);
  movement.startJump();movement.resetPosture();assert.equal(movement.jump.active,false);assert.deepEqual(player.position.toArray(),[2,0,3]);
+});
+
+test('shared collision predicates agree with movement resolution at box edges', () => {
+  const box = { minX: 0, maxX: 2, minZ: 0, maxZ: 2 };
+  const radius = 0.25;
+  for (const x of [-0.5, -0.25, -0.125, 1, 2.125, 2.25]) {
+    for (const z of [-0.5, -0.25, 0.125, 1, 2.25]) {
+      const pos = { x, z };
+      const overlap = overlapsBoxXZ(pos, box, radius);
+      assert.equal(resolveBoxXZ(pos, box, radius), overlap);
+      assert.equal(overlapsBoxXZ(pos, box, radius), false);
+    }
+  }
+  assert.equal(withinBoundsXZ({ x: 0, z: 2 }, box), true);
+  assert.equal(withinBoundsXZ({ x: -0.01, z: 2 }, box), false);
 });
