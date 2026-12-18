@@ -1,7 +1,8 @@
 {
   "worldLink.title": "Go to another world",
-  "worldLink.confirm": "Go to {name}? You will leave this page.",
-  "worldLink.carry": "Your settings, display name and built-in avatar choice come with you. Avatars loaded from files do not.",
-  "worldLink.go": "Go",
-  "worldLink.verb": "Go"
+  "worldLink.confirm": "Go to {name}?",
+  "worldLink.carry": "Your settings, display name, avatar choice and customization come with you. Avatars loaded from files come with you only when you open a new tab.",
+  "worldLink.go": "Go in this tab",
+  "worldLink.verb": "Go",
+  "worldLink.newTab": "Open in new tab"
 }

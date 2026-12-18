@@ -53,3 +53,29 @@ test('アプリの保存名で受け取り、検証して保存する', { skip: 
   // 受け取るのは 1 度だけ
   assert.equal(loadPref('sample:list', [], Array.isArray, { share: 'list', merge }).length, 2);
 });
+
+test('新しいタブへは、開いたタブと出発したページのオリジンが一致するときだけ値を渡す', async () => {
+  const { carryLater, offerLater } = await import('../src/carry.js');
+  const make = () => {
+    const listeners = new Set();
+    return {
+      sent: [],
+      addEventListener: (_type, fn) => listeners.add(fn),
+      removeEventListener: (_type, fn) => listeners.delete(fn),
+      dispatch: (event) => [...listeners].forEach((fn) => fn(event)),
+      postMessage(data, origin) {
+        this.sent.push({ data, origin });
+      }
+    };
+  };
+  carryLater('files', () => ({ size: 3 }));
+  const opener = make();
+  const tab = make();
+  offerLater(tab, 'https://b.example', { win: opener });
+  opener.dispatch({ source: make(), origin: 'https://b.example', data: { type: 'metaroom-carry-ready' } });
+  opener.dispatch({ source: tab, origin: 'https://evil.example', data: { type: 'metaroom-carry-ready' } });
+  assert.equal(tab.sent.length, 0);
+  opener.dispatch({ source: tab, origin: 'https://b.example', data: { type: 'metaroom-carry-ready' } });
+  await new Promise((resolve) => setTimeout(resolve));
+  assert.deepEqual(tab.sent, [{ data: { type: 'metaroom-carry-values', values: { files: { size: 3 } } }, origin: 'https://b.example' }]);
+});

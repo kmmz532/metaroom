@@ -1,7 +1,8 @@
 {
   "worldLink.title": "ほかのワールドへ移動",
-  "worldLink.confirm": "{name} へ移動します。このページを離れます。",
-  "worldLink.carry": "設定、表示名、標準アバターの選択を引き継ぎます。ファイルから読み込んだアバターは引き継ぎません。",
-  "worldLink.go": "移動する",
-  "worldLink.verb": "移動する"
+  "worldLink.confirm": "{name} へ移動します。",
+  "worldLink.carry": "設定、表示名、アバターの選択とカスタマイズを引き継ぎます。ファイルから読み込んだアバターは、新しいタブで開いた場合のみ引き継ぎます。",
+  "worldLink.go": "このタブで移動",
+  "worldLink.verb": "移動する",
+  "worldLink.newTab": "新しいタブで開く"
 }

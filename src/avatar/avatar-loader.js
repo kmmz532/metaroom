@@ -45,7 +45,7 @@ import {
 } from '@metaroom/avatar/avatar-textures.js';
 import { hideInactiveObjects, readUnityModelSettings } from '@metaroom/avatar/avatar-unity.js';
 import { useFloatJoints } from '@metaroom/avatar/avatar-joints.js';
-import { carriedFrom, carryValue } from '../carry.js';
+import { carriedFrom, carryLater, carryValue } from '../carry.js';
 import { loadPref, savePref } from '../prefs.js';
 import { createLoadingPanel, createStopwatch, nextFrame } from '../ui/loading-panel.js';
 import { bindFileInputs } from '../ui/file-drop.js';
@@ -132,6 +132,21 @@ function modelPriority(name) {
   return 1;
 }
 
+// 受け取ったファイル一覧を確かめる。形が違えば null
+export function validEntries(entries) {
+  if (!Array.isArray(entries) || entries.length === 0 || entries.length > 4096) return null;
+  const valid = entries.every(
+    (e) =>
+      e &&
+      typeof e.path === 'string' &&
+      typeof e.name === 'string' &&
+      typeof e.guid === 'string' &&
+      typeof Blob !== 'undefined' &&
+      e.blob instanceof Blob
+  );
+  return valid ? entries.map(({ path, name, guid, blob }) => ({ path, name, guid, blob })) : null;
+}
+
 export function createAvatarLoader({
   scene,
   camera,
@@ -193,6 +208,12 @@ export function createAvatarLoader({
     return model
       ? { id: model.id, name: model.name, url: new URL(model.url, window.location.href).href }
       : { id: selected };
+  });
+  // 新しいタブで開いたときは、ファイルから読み込んだアバターも元のタブから受け取る
+  const carriedFiles = carryLater('avatar-files', () => {
+    if (choice() !== 'custom') return undefined;
+    const entries = sources.get(state.root)?.entries;
+    return entries ? { entries: entries.map(({ path, name, guid, blob }) => ({ path, name, guid, blob })), parts: serializeParts() } : undefined;
   });
   const carriedChoice = typeof carried?.id === 'string' && isDefaultChoice(carried.id);
   const carriedUrl = !carriedChoice && isCarriedUrl(carried?.url) ? carried.url : null;
@@ -677,11 +698,33 @@ export function createAvatarLoader({
 
   // 保管したアバターを復元する。なければ標準のモデルを表示する（レガシーアバターを選んでいるときを除く）
   async function restore() {
+    if (await loadCarriedFiles()) return;
     if (carriedChoice) avatarSession?.clear();
     else if (!(await loadCarried())) await restoreSession();
     if (sources.has(state.root)) return;
     if (defaultModel()) await loadDefault();
     else notify();
+  }
+  // 元のタブから受け取ったファイルのアバターを読み込む。表示できたら true
+  async function loadCarriedFiles() {
+    const value = await carriedFiles;
+    const entries = validEntries(value?.entries);
+    if (!entries || loading) return false;
+    pendingPartSettings = Array.isArray(value.parts) ? value.parts : [];
+    loading = true;
+    loadingUI.show();
+    loadingUI.set('images', 0, t('metaroom.avatar.restoring'));
+    await nextFrame();
+    try {
+      await loadEntries(entries);
+    } catch (e) {
+      console.warn('引き継いだアバターの読み込みに失敗しました', e);
+    } finally {
+      pendingPartSettings = null;
+      loading = false;
+      loadingUI.hide();
+    }
+    return sources.has(state.root) && state.root !== defaultRoot;
   }
   async function restoreSession() {
     if (!avatarSession) return;

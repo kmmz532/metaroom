@@ -7,15 +7,17 @@
 //     area: 省略可。このエリアにいる間だけ使う / anchor: 近づく位置（three.js のオブジェクトか { x, z }）
 //     reach: 使える距離（既定 0.62 m）/ name・verb: 操作の案内の文言（文字列か、文字列を返す関数）
 //     auto: true にすると、reach の中に入っただけで使う / confirm: false にすると、確認のダイアログを出さない
-//     carry: true にすると、設定と標準アバターを引き継ぐ（src/carry.js）
+//     carry: true にすると、設定と標準アバターを引き継ぐ（src/carry.js）。新しいタブで開くときは、ファイルのアバターも渡す
+//     newTab: true にすると、confirm: false のときに新しいタブで開く（確認のダイアログでは、利用者が選ぶ）
 //   player: { group } / currentArea(): 省略可。今いるエリア（既定は portal プラグインのエリア）
 //   from: 省略可。出発したページとして送る URL（既定は今のページ。クエリは除く）
 //   arrive({ spawn, from }): 省略可。spawn か from を付けて開かれたとき、最初の更新の前に呼ぶ（プレイヤーを着いた場所に置くなど）
 //   navigate(url): 省略可。移る処理（既定は location.assign）
+//   openTab(url): 省略可。新しいタブで開く処理。開いたウィンドウを返す（既定は window.open）
 //
 // フック: 判定 world-link:leave（出入口）、書き換え world-link:url（URL オブジェクト, 出入口）で送る値を足せる、
 //         通知 world-link:leave（{ link, url }）・world-link:arrive（{ spawn, from }）
-import { carryHash } from '../../carry.js';
+import { carryHash, offerLater } from '../../carry.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 
@@ -32,7 +34,9 @@ export default function worldLink({
   currentArea,
   from,
   arrive,
-  navigate = (url) => window.location.assign(url)
+  navigate = (url) => window.location.assign(url),
+  // 開いた先へ postMessage で値を渡すため、noopener を付けない（受け取った側で opener を外す）
+  openTab = (url) => window.open(url, '_blank')
 }) {
   return {
     id: 'world-link',
@@ -58,37 +62,43 @@ export default function worldLink({
       window.addEventListener('pageshow', reset);
       context.onDispose(() => window.removeEventListener('pageshow', reset));
 
-      function go(link) {
+      function go(link, newTab = false) {
         const here = new URL(window.location.href);
         here.search = '';
         here.hash = '';
         const url = hooks.applyFilters('world-link:url', linkUrl(link, { from: from ?? here.href, base: here }), link);
-        if (link.carry) url.hash = carryHash();
-        leaving = true;
-        hooks.emit('world-link:leave', { link, url });
-        navigate(url.href);
+        if (link.carry) url.hash = carryHash({ channel: newTab });
+        hooks.emit('world-link:leave', { link, url, newTab });
+        if (!newTab) {
+          leaving = true;
+          navigate(url.href);
+          return;
+        }
+        const opened = openTab(url.href);
+        if (link.carry && opened) offerLater(opened, url.origin);
       }
       function use(id) {
         const link = links.find((candidate) => candidate.id === id);
         if (!link || leaving || !hooks.check('world-link:leave', link)) return false;
         if (link.confirm === false) {
-          go(link);
+          go(link, link.newTab === true);
           return true;
         }
-        const button = Object.assign(document.createElement('button'), {
-          type: 'button',
-          className: 'btn btn-blue',
-          textContent: t('worldLink.go')
-        });
-        button.addEventListener('click', () => {
-          context.dialog.closeDialog();
-          go(link);
-        });
+        const button = (text, className, newTab) => {
+          const element = Object.assign(document.createElement('button'), { type: 'button', className, textContent: text });
+          element.addEventListener('click', () => {
+            context.dialog.closeDialog();
+            go(link, newTab);
+          });
+          return element;
+        };
+        const buttons = document.createDocumentFragment();
+        buttons.append(button(t('worldLink.newTab'), 'btn', true), button(t('worldLink.go'), 'btn btn-blue', false));
         const body = Object.assign(document.createElement('p'), {
           textContent: t('worldLink.confirm', { name: call(link.name) ?? link.url })
         });
         if (link.carry) body.append(document.createElement('br'), t('worldLink.carry'));
-        return context.dialog.openDialog('world-link', t('worldLink.title'), body, button);
+        return context.dialog.openDialog('world-link', t('worldLink.title'), body, buttons);
       }
 
       // 着いたときは、最初の更新の前に着いた場所へ置き、URL から付けた値を外す
