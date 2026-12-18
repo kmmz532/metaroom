@@ -181,12 +181,22 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       }
     } : null
   });
-  // A separate observation control preserves harmonic selection and freezes the current phase.
+  // A visible wall-side control makes the observation action discoverable.
+  const observationX = waveX - 1.7;
+  const observationLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
+  box(observationX, 1.25, waveZ, 0.48, 0.38, 0.12, frame);
+  box(observationX, 1.25, waveZ - 0.08, 0.32, 0.22, 0.06, observationLamp);
+  for (const offset of [-0.055, 0.055]) {
+    box(observationX + offset, 1.25, waveZ - 0.12, 0.045, 0.13, 0.025, frame);
+  }
   host.registries.register('interactable', 'ai-test-wave-observation', {
     action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: { x: x + waveX - 1.1, z: z + 3.35 }, reach: 0.65,
+      target: { x: x + observationX, z: z + 4.6 }, reach: 0.9,
       name: 'Wave observation', verb: wavePaused ? 'Resume wave' : 'Freeze wave',
-      run: () => { wavePaused = !wavePaused; }
+      run: () => {
+        wavePaused = !wavePaused;
+        observationLamp.color.setHex(wavePaused ? 0xf5bd68 : 0x75d9e8);
+      }
     } : null
   });
   hooks.on('frame', dt => {
