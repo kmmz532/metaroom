@@ -112,6 +112,29 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
     });
   }
 
+  function instantiate(template, disposeTemplate = () => {}) {
+    const borrowed = borrowLocalAvatar(template.root, (source, target) => annotateTemplate(source, target, template));
+    let customizer;
+    try {
+      customizer = template.definition && createCustomizer(template.definition, borrowed.root, { shared: true });
+    } catch (error) {
+      borrowed.release();
+      throw error;
+    }
+    let released = false;
+    return {
+      root: borrowed.root,
+      customization: customizer ? { definition: template.definition, get value() { return customizer.value; }, set: value => customizer.set(value) } : null,
+      customize: async value => customizer?.set(value),
+      release() {
+        if (released) return;
+        released = true;
+        try { customizer?.dispose(); }
+        finally { try { borrowed.release(); } finally { disposeTemplate(); } }
+      }
+    };
+  }
+
   return {
     has: (id) => models.some((m) => m.id === id),
     // 表示に使うアバターの参照（AvatarPool.acquire と同じ形式）を返す。
@@ -122,34 +145,16 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
       if (model.entries) {
         const options = prepare();
         const textures = createAvatarTextures({ anisotropy: () => options.anisotropy ?? 1 });
-        let template, borrowed;
+        let template;
+        const dispose = () => {
+          try { if (template) VRMUtils.deepDispose(template.root); }
+          finally { textures.retire(); textures.release(); }
+        };
         try {
           template = await createTemplate(model, { ...options, textures });
-          borrowed = borrowLocalAvatar(template.root, (source, target) => {
-            annotateTemplate(source, target, template);
-          });
-          const { root, release } = borrowed;
-          const customizer = template.definition && createCustomizer(template.definition, root, { shared: true });
-          let released = false;
-          return {
-            root,
-            customization: customizer ? { definition: template.definition, get value() { return customizer.value; }, set: value => customizer.set(value) } : null,
-            customize: async value => customizer?.set(value),
-            release() {
-              if (released) return;
-              released = true;
-              customizer?.dispose();
-              release();
-              VRMUtils.deepDispose(template.root);
-              textures.retire();
-              textures.release();
-            }
-          };
+          return instantiate(template, dispose);
         } catch (error) {
-          borrowed?.release();
-          if (template) VRMUtils.deepDispose(template.root);
-          textures.retire();
-          textures.release();
+          dispose();
           throw error;
         }
       }
@@ -160,20 +165,7 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
       }
       const template = await templates.get(id);
       await pause();
-      const { root, release } = borrowLocalAvatar(template.root, (source, target) => {
-        annotateTemplate(source, target, template);
-      });
-      const customizer = template.definition && createCustomizer(template.definition, root, { shared: true });
-      await pause();
-      return {
-        root,
-        customization: customizer ? {definition:template.definition,get value(){return customizer.value;},set:value=>customizer.set(value)} : null,
-        customize: async (value) => customizer?.set(value),
-        release() {
-          customizer?.dispose();
-          release();
-        }
-      };
+      return instantiate(template);
     }
   };
 }
