@@ -56,7 +56,9 @@ export function createGarden(gardenGroup, { loadTextures = true } = {}) {
   }
   applyDaylight({ night: 0 });
   function update(dt) {
-    if (gardenGroup.visible) updateFountain(dt);
+    if (!gardenGroup.visible) return;
+    m.loadDetail();
+    updateFountain(dt);
   }
   return { group, colliders: kit.colliders, seats: kit.seats, update, applyDaylight, boardTexture, screen, updateMembers };
 }

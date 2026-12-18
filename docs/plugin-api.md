@@ -524,6 +524,7 @@ room.add(glass);
 | `createElement(tag, className, props)` | DOM 要素を作り、クラスとプロパティをまとめて設定する |
 | `wrapAngle(angle)` | 角度を -π〜π に収める |
 | `VIEW` | 視点モードの値（`FIRST`・`SECOND`・`THIRD`） |
+| `proceduralTexture({ key, size, fill, paint, color, deferred })` | キャンバスに描くテクスチャ（`metaroom/procedural-texture.js`）。描画はアイドル時間に1枚ずつ行い、それまでは `fill` の単色を表示する。同じ `key` のテクスチャは共有する。`normalMapFrom(texture, { key, strength })` は明るさを高さとみなした法線マップを作る。`flushProceduralTextures()` は待っている描画をすぐ行う |
 
 ## chat プラグイン
 

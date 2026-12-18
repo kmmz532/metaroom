@@ -1,66 +1,40 @@
 import * as THREE from 'three';
+import { normalMapFrom, proceduralTexture, seededRandom } from 'metaroom/procedural-texture.js';
 import { HOTEL_SITE } from './hotel-site.js';
 
 function masonryTexture(kind) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  let seed = 731;
-  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-  const rows = kind === 'roof' ? 16 : kind === 'brick' ? 12 : 6;
-  const cols = kind === 'stone' ? 4 : 8;
-  const w = 512 / cols, h = 512 / rows;
-  ctx.fillStyle = '#777777';
-  ctx.fillRect(0, 0, 512, 512);
-  for (let row = 0; row < rows; row++) {
-    for (let col = -1; col <= cols; col++) {
-      const x = col * w + (row % 2) * w / 2, y = row * h;
-      const shade = Math.floor(175 + random() * 65);
-      ctx.fillStyle = 'rgb(' + shade + ',' + shade + ',' + shade + ')';
-      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
-      ctx.fillStyle = '#ffffff22'; ctx.fillRect(x + 2, y + 2, w - 4, 2);
-      ctx.fillStyle = '#00000033'; ctx.fillRect(x + 2, y + h - 4, w - 4, 2);
+  return proceduralTexture({ key: 'hotel:' + kind, size: 512, fill: '#b4b4b4', paint(ctx) {
+    const random = seededRandom(731);
+    const rows = kind === 'roof' ? 16 : kind === 'brick' ? 12 : 6;
+    const cols = kind === 'stone' ? 4 : 8;
+    const w = 512 / cols, h = 512 / rows;
+    ctx.fillStyle = '#777777';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let row = 0; row < rows; row++) {
+      for (let col = -1; col <= cols; col++) {
+        const x = col * w + (row % 2) * w / 2, y = row * h;
+        const shade = Math.floor(175 + random() * 65);
+        ctx.fillStyle = 'rgb(' + shade + ',' + shade + ',' + shade + ')';
+        ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+        ctx.fillStyle = '#ffffff22'; ctx.fillRect(x + 2, y + 2, w - 4, 2);
+        ctx.fillStyle = '#00000033'; ctx.fillRect(x + 2, y + h - 4, w - 4, 2);
+      }
     }
-  }
-  for (let i = 0; i < 16000; i++) {
-    ctx.fillStyle = random() > .5 ? '#ffffff12' : '#00000012';
-    ctx.fillRect(random()*512, random()*512, 1+random()*3, 1+random()*2);
-  }
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 4;
-  return map;
+    for (let i = 0; i < 16000; i++) {
+      ctx.fillStyle = random() > .5 ? '#ffffff12' : '#00000012';
+      ctx.fillRect(random() * 512, random() * 512, 1 + random() * 3, 1 + random() * 2);
+    }
+  } });
 }
-
 
 export function createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow, flowers, group, addSeat }) {
   const { x, z } = HOTEL_SITE;
   function pbr(kind, color) {
     const map = masonryTexture(kind);
-    const source = map.image;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = source.width;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(source, 0, 0);
-    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const pixels = new Uint8ClampedArray(image.data);
-    const w = canvas.width, h = canvas.height;
-    const sample = (x,y) => pixels[(((y+h)%h)*w+(x+w)%w)*4]/255;
-    for(let y=0;y<h;y++) for(let x=0;x<w;x++){
-      const dx=(sample(x-1,y)-sample(x+1,y))*2;
-      const dy=(sample(x,y+1)-sample(x,y-1))*2;
-      const length=Math.hypot(dx,dy,1), i=(y*w+x)*4;
-      image.data[i]=128+127*dx/length;
-      image.data[i+1]=128+127*dy/length;
-      image.data[i+2]=128+127/length;
-    }
-    ctx.putImageData(image,0,0);
-    const normalMap=new THREE.CanvasTexture(canvas);
-    normalMap.wrapS=normalMap.wrapT=THREE.RepeatWrapping;
-    const roughnessMap=map.clone();
-    roughnessMap.colorSpace=THREE.NoColorSpace;
-    return material(color,{map,normalMap,roughnessMap,roughness:1});
+    const normalMap = normalMapFrom(map, { key: 'hotel:' + kind + ':normal' });
+    const roughnessMap = map.clone();
+    roughnessMap.colorSpace = THREE.NoColorSpace;
+    return material(color, { map, normalMap, roughnessMap, roughness: 1 });
   }
   const brick = pbr('brick',0x96634f);
   const trim = pbr('stone',0xd5c3a6);

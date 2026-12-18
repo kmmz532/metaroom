@@ -18,6 +18,8 @@ const at = (x, z, y) => (y === undefined ? { x: GARDEN.x + x, z: GARDEN.z + z } 
 export function installGarden(app, group) {
   const { host, hooks, dialog, showToast } = app;
   const garden = createGarden(group);
+  // Hidden until the area system shows it, so lobby frames skip garden work.
+  group.visible = false;
   const inGarden = () => group.visible;
   hooks.on('frame', garden.update);
 

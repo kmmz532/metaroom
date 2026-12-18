@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { flushProceduralTextures } from '../src/procedural-texture.js';
 import { createGarden } from '../sample/rooms/garden/index.js';
 import { GARDEN, GARDEN_BOUNDS, GARDEN_ENTRY, DESTINATIONS, unreachableDestinations, walkwayConflicts, narrowWalkways } from '../sample/rooms/garden/layout.js';
 
@@ -11,7 +12,7 @@ test('Garden map has reachable main facilities', () => {
       const canvas = { width: 0, height: 0 };
       const context = new Proxy({}, {
         get(target, key) {
-          if (key === 'getImageData') return () => ({ data: new Uint8ClampedArray(canvas.width * canvas.height * 4) });
+          if (key === 'getImageData' || key === 'createImageData') return () => ({ data: new Uint8ClampedArray(canvas.width * canvas.height * 4) });
           if (key === 'createRadialGradient' || key === 'createLinearGradient') return () => ({ addColorStop() {} });
           return target[key] ?? (() => {});
         }
@@ -23,6 +24,7 @@ test('Garden map has reachable main facilities', () => {
   try {
     const group = new THREE.Group();
     const { colliders } = createGarden(group, { loadTextures: false });
+    flushProceduralTextures();
     const issues = [];
     if (colliders.length <= 30) issues.push('Too few colliders: ' + colliders.length);
     for (const id of unreachableDestinations(colliders, GARDEN_BOUNDS, GARDEN_ENTRY, DESTINATIONS)) {

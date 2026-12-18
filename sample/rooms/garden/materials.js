@@ -1,45 +1,38 @@
 import * as THREE from 'three';
+import { proceduralTexture, seededRandom } from 'metaroom/procedural-texture.js';
 
-export const seededRandom = (seed) => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-
-// Procedural greyscale detail; tinted by the material colour and used until
-// (or instead of) the downloaded PBR maps.
+// Procedural greyscale detail, tinted by the material colour. Painted when the
+// browser is idle and replaced by the downloaded PBR maps when they arrive.
 function surfaceTexture(kind) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  const random = seededRandom(1947);
-  ctx.fillStyle = '#dedede';
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 9000; i++) {
-    const x = random() * 256;
-    const y = random() * 256;
-    const shade = Math.floor(155 + random() * 100);
-    ctx.fillStyle = 'rgb(' + shade + ',' + shade + ',' + shade + ')';
-    if (kind === 'grass') ctx.fillRect(x, y, 1 + random() * 2, 2 + random() * 5);
-    else if (kind === 'wood') ctx.fillRect(x, y, 8 + random() * 48, 0.5 + random() * 1.5);
-    else ctx.fillRect(x, y, 1 + random() * 3, 1 + random() * 3);
-  }
-  if (kind === 'wood') {
-    ctx.strokeStyle = '#55555525';
-    for (let i = 0; i < 35; i++) {
+  return proceduralTexture({ key: 'garden:' + kind, fill: '#c8c8c8', paint(ctx) {
+    const random = seededRandom(1947);
+    ctx.fillStyle = '#dedede';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 9000; i++) {
+      const x = random() * 256;
       const y = random() * 256;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.bezierCurveTo(85, y - 6, 170, y + 6, 256, y);
-      ctx.stroke();
+      const shade = Math.floor(155 + random() * 100);
+      ctx.fillStyle = 'rgb(' + shade + ',' + shade + ',' + shade + ')';
+      if (kind === 'grass') ctx.fillRect(x, y, 1 + random() * 2, 2 + random() * 5);
+      else if (kind === 'wood') ctx.fillRect(x, y, 8 + random() * 48, 0.5 + random() * 1.5);
+      else ctx.fillRect(x, y, 1 + random() * 3, 1 + random() * 3);
     }
-  }
-  if (kind === 'stone') {
-    ctx.strokeStyle = '#77777735';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(0, 0, 256, 256);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = 4;
-  return texture;
+    if (kind === 'wood') {
+      ctx.strokeStyle = '#55555525';
+      for (let i = 0; i < 35; i++) {
+        const y = random() * 256;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(85, y - 6, 170, y + 6, 256, y);
+        ctx.stroke();
+      }
+    }
+    if (kind === 'stone') {
+      ctx.strokeStyle = '#77777735';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(0, 0, 256, 256);
+    }
+  } });
 }
 
 export const material = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
@@ -67,7 +60,8 @@ function loadPbr(name, targets) {
 
 export function createGardenMaterials({ loadTextures = true } = {}) {
   const stoneMap = surfaceTexture('stone');
-  const basinMap = surfaceTexture('stone');
+  // Same pixels as the paving, repeated twice as often on the round basin.
+  const basinMap = stoneMap.clone();
   basinMap.repeat.set(2, 2);
   const m = {
     grass: material(0x64864a, { map: surfaceTexture('grass') }),
@@ -89,13 +83,17 @@ export function createGardenMaterials({ loadTextures = true } = {}) {
     flowers: [0xd8b75e, 0xd18d9d, 0xe5dfcc].map(color => material(color)),
     tiles: [0xc9c2b4, 0xd4cdbf, 0xbdb7aa, 0xc5bfb2].map(color => material(color, { map: stoneMap }))
   };
-  if (loadTextures) {
+  // Downloaded on the first visit, so the lobby never waits for garden textures.
+  let loaded = !loadTextures;
+  m.loadDetail = () => {
+    if (loaded) return;
+    loaded = true;
     loadPbr('grass', [{ mat: m.grass, normalScale: 0.65 }]);
     loadPbr('stone', [
       { mat: m.stone, normalScale: 0.65 },
       { mat: m.basin, normalScale: 0.45 },
       { mat: m.wetBasin, normalScale: 0.45, useRoughness: false }
     ]);
-  }
+  };
   return m;
 }
