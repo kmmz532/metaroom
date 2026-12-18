@@ -152,10 +152,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const staminaMeter = document.createElement('progress');
       staminaMeter.max = 100;
       staminaMeter.value = 100;
-      staminaMeter.hidden = true;
+      
       staminaMeter.setAttribute('aria-label', 'Stamina');
       staminaMeter.className = 'night-hotel-stamina';
-      hud.querySelector('.night-hotel-panel').append(staminaMeter);
+      const staminaTrack = document.createElement('div');
+      staminaTrack.className = 'night-hotel-stamina-track';
+      staminaTrack.hidden = true;
+      staminaTrack.append(staminaMeter);
+      hud.querySelector('.night-hotel-inventory').append(staminaTrack);
       let stamina = 100, staminaSpent = false, staminaRun = '';
       const touchUi=createHotelTouchUi({hud,app:context.app,hooks,player,t});
       const inHotel = () => localRoom !== null && portal.area() === 'night-hotel';
@@ -1355,7 +1359,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       function updateSupplies(dt){
         const hard = inHotel() && Boolean(snapshot) && difficultyOf(snapshot) === 'hard';
-        staminaMeter.hidden = !hard;
+        staminaTrack.hidden = !hard;
         const key = hard ? `${snapshot.seed}:${snapshot.attempt}` : '';
         if (key !== staminaRun) { staminaRun = key; stamina = 100; staminaSpent = false; }
         if (hard) {
@@ -1658,7 +1662,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const roomLabel = doorNumber(number);
         if (title.textContent !== roomLabel) title.textContent = roomLabel;
         ui.update(s,room,battery,selected,glowTime,self(),lighterFuel,Boolean(localHidden)||terminal(s.phase));
-        staminaMeter.hidden = difficultyOf(s) !== 'hard' || spectating() || terminal(s.phase);
+        staminaTrack.hidden = difficultyOf(s) !== 'hard' || spectating() || terminal(s.phase);
         staminaMeter.value = stamina;
         staminaMeter.dataset.spent = String(staminaSpent);
         touchUi.update(frozen()||terminal(s.phase));
