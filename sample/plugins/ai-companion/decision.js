@@ -28,7 +28,28 @@ export function decisionMessages(facts, mode = 'free') {
   ];
 }
 
-// Interpret only an explicit selection, never a keyword somewhere in a thought.
+// Extract distinct action references. Match complete words/tokens, not substrings.
+function mentionedActions(source) {
+  const candidates = new Set();
+  const text = source.toLowerCase();
+  for (const match of text.matchAll(/(?<![\w-])(?:search|survey|follow|rest|inspect-[a-z0-9]+|hide-\d+)(?![\w-])/g)) {
+    candidates.add(match[0] === 'survey' ? 'search' : match[0]);
+  }
+  const doors = [...text.matchAll(/\b(?:check|inspect|explore|investigate)\s+(?:the\s+)?(?:side\s+)?door\s+([a-z])\b/g)];
+  for (const [, id] of doors) candidates.add('inspect-' + id);
+  // A bare shelter number is an observation, not a choice. Require a movement/selection phrase.
+  const shelterIntent = /\b(?:(?:move|moving|go|going|head|heading)\s+to|(?:hide|hiding)\s+in|choose|choosing|select|selecting)\s+(?:the\s+)?(?:known\s+)?shelter\s+\d+\b/.test(text);
+  if (shelterIntent || [...candidates].some(action => action.startsWith('hide-'))) {
+    for (const [, id] of text.matchAll(/\bshelter\s+(\d+)\b/g)) candidates.add('hide-' + id);
+    for (const [, id] of text.matchAll(/\b(?:shelter\s+\d+|hide-\d+)\s*(?:[,/]|\bor\b|\band\b)\s*(\d+)\b/g)) candidates.add('hide-' + id);
+  }
+  if (doors.length || [...candidates].some(action => action.startsWith('inspect-'))) {
+    for (const [, id] of text.matchAll(/\b(?:door\s+[a-z]|inspect-[a-z])\s*(?:[,/]|\bor\b|\band\b)\s*(?:door\s+)?([a-z])\b/g)) candidates.add('inspect-' + id);
+  }
+  return [...candidates];
+}
+
+// Exact answers are preferred. For prose, accept a single distinct unambiguous action reference.
 export function interpretDecision(raw, facts, mode = 'free') {
   const allowed = allowedActions(facts);
   const source = String(raw ?? '').trim().replace(/^\x60{3}(?:json|text)?[ \t]*\r?\n([\s\S]*?)\r?\n\x60{3}$/i, '$1').trim();
@@ -54,8 +75,8 @@ export function interpretDecision(raw, facts, mode = 'free') {
   }
   const labeled = source.match(/^(?:\*\*)?(?:selected[\s_-]*action|final[\s_-]*action|action|decision)(?:\*\*)?\s*:\s*(?:\*\*)?["'\x60]?([a-z]+(?:-[a-z0-9]+)?)["'\x60]?(?:\*\*)?\s*\.?$/i)?.[1]?.toLowerCase();
   const standalone = source.match(/^(?:\*\*)?["'\x60]?([a-z]+(?:-[a-z0-9]+)?)["'\x60]?(?:\*\*)?\s*\.?$/i)?.[1]?.toLowerCase();
-  if (labeled) return result(labeled, 'label');
-  if (standalone) return result(standalone, 'token');
+  if (labeled) return result(labeled === 'survey' ? 'search' : labeled, labeled === 'survey' ? 'alias' : 'label');
+  if (standalone) return result(standalone === 'survey' ? 'search' : standalone, standalone === 'survey' ? 'alias' : 'token');
   try {
     const value = JSON.parse(source);
     if (value && typeof value === 'object' && !Array.isArray(value)) {
@@ -63,6 +84,8 @@ export function interpretDecision(raw, facts, mode = 'free') {
       if (keys.length === 1 && ['selectedAction', 'action'].includes(keys[0]) && typeof value[keys[0]] === 'string') return result(value[keys[0]].toLowerCase(), 'json');
     }
   } catch { /* Not a JSON action. */ }
+  // Never salvage a malformed/multi-action structured reply as a prose keyword.
+  if (/^[{\[]/.test(source)) return result(null, null);
 
   // A bounded grammar for direct commitments, including output from small models.
   const shelter = source.match(/^I (?:will |choose to |am going to )(?:move to|go to|hide in) (?:known )?shelter (\d+)\.?$/i)?.[1]
@@ -74,8 +97,16 @@ export function interpretDecision(raw, facts, mode = 'free') {
   const explanation = source.match(/^(?:\*\*|\x60)?(search|follow|rest|inspect-[a-z0-9]+|hide-\d+)(?:\*\*|\x60)?\s*\.?\s+because\s+([^\r\n]+)$/i);
   if (explanation && !/\b(?:or|instead|rather|not|but)\b/i.test(explanation[2])) {
     const chosen = explanation[1].toLowerCase();
-    const otherActions = explanation[2].toLowerCase().match(/\b(?:search|follow|rest|inspect-[a-z0-9]+|hide-\d+)\b/g) ?? [];
+    const otherActions = mentionedActions(source);
     if (otherActions.every(action => action === chosen)) return result(chosen, 'token-reason');
+  }
+  const candidates = mentionedActions(source);
+  if (candidates.length > 1) return { ...result(null, 'mention'), candidates, rejection: 'ambiguous-action' };
+  if (candidates.length === 1) {
+    if (/\b(?:not|never|cannot|can['’]t|won['’]t|don['’]t|didn['’]t|isn['’]t|wasn['’]t|shouldn['’]t|wouldn['’]t|couldn['’]t|might|maybe|perhaps|possibly|unsure|rather|instead)\b/i.test(source) || /(?:\?|\b(?:or|and|then)\s*\.?)[\s]*$/i.test(source)) {
+      return { ...result(null, 'mention'), candidates, rejection: 'uncertain-action' };
+    }
+    return result(candidates[0], 'mention');
   }
   return result(null, null);
 }

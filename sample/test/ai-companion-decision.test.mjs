@@ -94,3 +94,33 @@ test('experimental modes request one output format, without conflicting instruct
   assert.equal(interpretDecision('2', facts, 'choice').rejection, 'not-allowed');
   assert.equal(interpretDecision('{"action":"hide-11"}', facts, 'json').format, 'json');
 });
+
+test('logged prose with exactly one action is accepted without a retry', () => {
+  const facts = { doors: Array.from('ABCDEF', id => ({ id })) };
+  for (const [raw, action] of [
+    ['Perform the search for the key.', 'search'],
+    ['Survey.', 'search'],
+    ['Follow me.', 'follow'],
+    ['Action taken: **follow**  \n*Reason*: As per perception, the companion is currently', 'follow'],
+    ['Check Door E for potential exploration. Doors A-F are partially open, focusing on E gives priority as it aligns with the proximity to the objective.', 'inspect-e'],
+    ['Search for the key. Search here first.', 'search']
+  ]) assert.equal(parseDecision(raw, facts), action, raw);
+  assert.equal(interpretDecision('Perform the search for the key.', facts).format, 'mention');
+  assert.equal(interpretDecision('Survey.', facts).format, 'alias');
+  const danger = { danger: true, shelters: [{ id: 15, distance: 45.7 }, { id: 32, distance: 2.6 }] };
+  assert.equal(parseDecision('Moving to shelter 15.', danger), 'hide-15');
+  assert.equal(parseDecision('Moving to shelter 16.', danger), null);
+});
+
+test('mention fallback rejects conflicting candidates, unsafe guesses and partial words', () => {
+  const facts = { doors: [{ id: 'C' }, { id: 'E' }] };
+  for (const raw of ['Search or follow.', 'Maybe search.', 'Do not search.', 'I cannot follow.', 'I didn’t search.', 'Should I search?', 'Search or', 'research is interesting', 'rest-room is nearby', 'Search and inspect-F.', 'Check Door E or C.', 'Check Door E and check Door C.', '{"action":"search","reason":"follow"}', '{"action":"search"']) {
+    assert.equal(parseDecision(raw, facts), null, raw);
+  }
+  assert.deepEqual(interpretDecision('search or follow', facts).candidates, ['search', 'follow']);
+  assert.equal(interpretDecision('search or follow', facts).rejection, 'ambiguous-action');
+  assert.equal(interpretDecision('Maybe search.', facts).rejection, 'uncertain-action');
+  assert.equal(interpretDecision('Check Door F.', facts).rejection, 'not-allowed');
+  const danger = { danger: true, shelters: [{ id: 15 }, { id: 32 }] };
+  for (const raw of ['Moving to shelter 15 or 32.', 'Moving to shelter 15. Actually, shelter 32.', 'hide-15 because shelter 32 is closer.', 'Shelter 15 is nearby.', 'Moving to shelter 150.']) assert.equal(parseDecision(raw, danger), null, raw);
+});
