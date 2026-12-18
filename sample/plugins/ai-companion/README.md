@@ -49,3 +49,12 @@ WebGPUに対応したブラウザーが必要。初回にHugging Faceからモ�
 ## 行動ツール
 
 `ai-action` レジストリに `description`、`args`（integer/enum）、`available()`、`execute(args, {sender})` を登録する。モデルは利用可能なツールと引数の説明から、1回の発言につきLFM2.5標準の関数呼び出しを最大5件、または通常の会話文を生成する。従来のJSON形式も受理する。実行直前に名前・引数・利用条件を再検証し、古い応答は破棄する。`execute` は即時完了なら `true`、時間のかかる行動なら `poll(dt)` が `running` / `done` / `failed` を返すハンドルを返す。任意の `cancel()` で中断できる。行動計画は前の行動の完了を待ち、失敗・中断・危険時には後続を実行しない。移動経路・衝突判定・ゲーム状態はモデルに直接操作させない。
+
+## 会話モデルの比較
+
+| モデル | q4f16 | q4 | Thinking |
+| --- | ---: | ---: | --- |
+| [LFM2.5 1.2B JP](https://huggingface.co/LiquidAI/LFM2.5-1.2B-JP-202606-ONNX) | 744 MB | 834 MB | 非対応 |
+| [Qwen3 0.6B](https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX) | 570 MB | 919 MB | 任意（既定オフ） |
+
+容量は配布元のモデルファイルの概算で、実行時のGPUメモリ使用量とは異なる。FP16対応GPUではq4f16、それ以外ではq4を選択する。Thinkingは直接の会話に限定し、行動判断では使用しない。
