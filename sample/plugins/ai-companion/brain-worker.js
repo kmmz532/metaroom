@@ -37,7 +37,7 @@ function initialize(modelId) {
 
 let queue = Promise.resolve();
 const pending = new Map();
-onmessage = ({ data: { type, id, messages, structured, tools, temperature, maxNewTokens, modelId } }) => {
+onmessage = ({ data: { type, id, messages, structured, tools, temperature, maxNewTokens, modelId, reasoning } }) => {
   if(type==='initialize'){initialize(modelId);return;}
   if (type === 'cancel') { pending.get(id)?.interrupt(); return; }
   const stopping = new InterruptableStoppingCriteria();
@@ -48,20 +48,24 @@ onmessage = ({ data: { type, id, messages, structured, tools, temperature, maxNe
       if(!loading)initialize(DEFAULT_MODEL.id);
       const generate = await loading;
       if (stopping.interrupted) return;
+      const think = Boolean(profile.thinkingTemplate && reasoning && !structured && !tools?.length);
       const [output] = await generate(messages, {
-        max_new_tokens: Number.isInteger(maxNewTokens) ? Math.max(1,Math.min(192,maxNewTokens)) : structured ? 192 : 64,
+        max_new_tokens: Number.isInteger(maxNewTokens) ? Math.max(1,Math.min(192,maxNewTokens)) : think ? 512 : structured ? 192 : 64,
         stopping_criteria: stopping,
         return_full_text: false,
         // ツールを選ぶ回も少しだけ揺らし、同じ入力に毎回同じ返事をしないようにする
         do_sample: true,
-        temperature: temperature ?? (structured ? 0.3 : 0.5),
-        top_k: 50,
+        temperature: temperature ?? (think ? 0.6 : structured ? 0.3 : 0.5),
+        top_k: think ? 20 : 50,
+        ...(think && {top_p:0.95}),
         repetition_penalty: structured ? 1.05 : 1.12,
-        ...((tools?.length || profile.thinkingTemplate) && { tokenizer_encode_kwargs: { ...(tools?.length && {tools}), ...(profile.thinkingTemplate && {enable_thinking:false}) } })
+        ...((tools?.length || profile.thinkingTemplate) && { tokenizer_encode_kwargs: { ...(tools?.length && {tools}), ...(profile.thinkingTemplate && {enable_thinking:think}) } })
       });
       const generated=output?.generated_text;
       text=typeof generated==='string'?generated:generated?.at(-1)?.content??'';
       if(typeof text!=='string')text='';
+      if(think && !text.includes('</think>'))text='';
+      if(think && text.includes('</think>'))text=text.slice(text.lastIndexOf('</think>')+8);
       if(profile.thinkingTemplate)text=text.replace(/<think>[\s\S]*?<\/think>/g,'').replace(/<think>[\s\S]*$/,'').replace(/^\s*<\/think>/,'').trim();
     } catch (error) {
       if (stopping.interrupted) return;
