@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { proceduralTexture, seededRandom } from 'metaroom/procedural-texture.js';
+import { normalMapFrom, proceduralTexture, seededRandom } from 'metaroom/procedural-texture.js';
 
 // Procedural greyscale detail, tinted by the material colour. Painted when the
 // browser is idle and replaced by the downloaded PBR maps when they arrive.
@@ -37,6 +37,39 @@ function surfaceTexture(kind) {
 
 export const material = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
 
+function masonryTexture(kind) {
+  return proceduralTexture({ key: 'hotel:' + kind, size: 512, fill: '#b4b4b4', paint(ctx) {
+    const random = seededRandom(731);
+    const rows = kind === 'roof' ? 16 : kind === 'brick' ? 12 : 6;
+    const cols = kind === 'stone' ? 4 : 8;
+    const w = 512 / cols, h = 512 / rows;
+    ctx.fillStyle = '#777777';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let row = 0; row < rows; row++) {
+      for (let col = -1; col <= cols; col++) {
+        const x = col * w + (row % 2) * w / 2, y = row * h;
+        const shade = Math.floor(175 + random() * 65);
+        ctx.fillStyle = 'rgb(' + shade + ',' + shade + ',' + shade + ')';
+        ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+        ctx.fillStyle = '#ffffff22'; ctx.fillRect(x + 2, y + 2, w - 4, 2);
+        ctx.fillStyle = '#00000033'; ctx.fillRect(x + 2, y + h - 4, w - 4, 2);
+      }
+    }
+    for (let i = 0; i < 16000; i++) {
+      ctx.fillStyle = random() > .5 ? '#ffffff12' : '#00000012';
+      ctx.fillRect(random() * 512, random() * 512, 1 + random() * 3, 1 + random() * 2);
+    }
+  } });
+}
+
+export function masonryMaterial(kind, color) {
+  const map = masonryTexture(kind);
+  const normalMap = normalMapFrom(map, { key: 'hotel:' + kind + ':normal' });
+  const roughnessMap = map.clone();
+  roughnessMap.colorSpace = THREE.NoColorSpace;
+  return material(color, { map, normalMap, roughnessMap, roughness: 1 });
+}
+
 // Replace the procedural maps with Poly Haven PBR sets when they are available.
 function loadPbr(name, targets) {
   const loader = new THREE.TextureLoader();
@@ -71,6 +104,7 @@ export function createGardenMaterials({ loadTextures = true } = {}) {
     basin: material(0xa9aaa1, { map: basinMap, roughness: 0.82 }),
     wetBasin: material(0x858a80, { map: basinMap, roughness: 0.38 }),
     edge: material(0x8d8a7e),
+    planterEdge: masonryMaterial('stone', 0x8d8a7e),
     metal: material(0x39423e),
     soil: material(0x514333),
     gravel: material(0xc9bd9e),

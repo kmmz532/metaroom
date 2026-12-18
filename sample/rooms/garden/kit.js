@@ -32,18 +32,31 @@ export function createKit(group, origin, materials) {
     }
     mesh(plane, mat, x, y, z).rotation.x = -Math.PI / 2;
   }
-  function solid(x, z, w, d) {
+  function solid(x, z, w, d, topY) {
     colliders.push({
       minX: origin.x + x - w / 2,
       maxX: origin.x + x + w / 2,
       minZ: origin.z + z - d / 2,
-      maxZ: origin.z + z + d / 2
+      maxZ: origin.z + z + d / 2,
+      ...(topY === undefined ? {} : { topY })
     });
   }
   function seat(x, z, seatY, faceYaw, approachYaw) {
     seats.push({ x: origin.x + x, wz: origin.z + z, seatY, faceYaw, ...(approachYaw === undefined ? {} : { approachYaw }) });
   }
   return { group, colliders, seats, mesh, box, ground, solid, seat, ico, cylinder };
+}
+
+// Tile textured masonry boxes in proportion to their face dimensions.
+export function tileBoxUV(object) {
+  if (!object.material.map) return object;
+  const { width: w, height: h, depth: d } = object.geometry.parameters;
+  const uv = object.geometry.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    const face = Math.floor(i / 4);
+    uv.setXY(i, uv.getX(i) * (face < 2 ? d : w) / 2, uv.getY(i) * (face === 2 || face === 3 ? d : h) / 2);
+  }
+  return object;
 }
 
 // Reusable garden props. Each takes the kit and the material palette.
@@ -63,16 +76,23 @@ export function lamp(kit, m, x, z) {
 }
 
 export function flowerBed(kit, m, x, z, { width = 4.4, depth = 1.7, columns = 6, rows = 2, offset = 0 } = {}) {
-  kit.box(x, 0.14, z, width, 0.28, depth, m.edge);
-  kit.box(x, 0.29, z, width - 0.25, 0.05, depth - 0.25, m.soil);
-  kit.solid(x, z, width, depth);
-  const stepX = (width - 0.8) / Math.max(1, columns - 1);
+  const baseHeight = 0.34;
+  const soilHeight = 0.05;
+  const soilY = baseHeight + 0.01;
+  const topY = soilY + soilHeight / 2;
+  tileBoxUV(kit.box(x, baseHeight / 2, z, width, baseHeight, depth, m.planterEdge));
+  kit.box(x, soilY, z, width - 0.25, soilHeight, depth - 0.2, m.soil);
+  // Leaves and flowers yield to walkers; the masonry/soil is the physical obstacle.
+  kit.solid(x, z, width, depth, topY);
+  const spanX = columns > 1 ? width - 0.8 : 0;
+  const stepX = spanX / Math.max(1, columns - 1);
   const stepZ = rows > 1 ? (depth - 0.94) / (rows - 1) : 0;
   for (let i = 0; i < columns * rows; i++) {
-    const fx = x - (width - 0.8) / 2 + (i % columns) * stepX;
+    const fx = x - spanX / 2 + (i % columns) * stepX;
     const fz = z - stepZ * (rows - 1) / 2 + Math.floor(i / columns) * stepZ;
-    kit.mesh(kit.ico(0.23, 0), m.leaves[i % 3], fx, 0.43, fz);
-    kit.mesh(kit.ico(0.11, 0), m.flowers[(i + offset) % 3], fx, 0.65, fz);
+    const color = THREE.MathUtils.euclideanModulo(i + offset, m.flowers.length);
+    kit.mesh(kit.ico(0.23, 0), m.leaves[i % m.leaves.length], fx, topY + 0.115, fz);
+    kit.mesh(kit.ico(0.11, 0), m.flowers[color], fx, topY + 0.335, fz);
   }
 }
 

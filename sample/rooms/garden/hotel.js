@@ -1,58 +1,20 @@
 import * as THREE from 'three';
-import { normalMapFrom, proceduralTexture, seededRandom } from 'metaroom/procedural-texture.js';
 import { HOTEL_SITE } from './hotel-site.js';
 
-function masonryTexture(kind) {
-  return proceduralTexture({ key: 'hotel:' + kind, size: 512, fill: '#b4b4b4', paint(ctx) {
-    const random = seededRandom(731);
-    const rows = kind === 'roof' ? 16 : kind === 'brick' ? 12 : 6;
-    const cols = kind === 'stone' ? 4 : 8;
-    const w = 512 / cols, h = 512 / rows;
-    ctx.fillStyle = '#777777';
-    ctx.fillRect(0, 0, 512, 512);
-    for (let row = 0; row < rows; row++) {
-      for (let col = -1; col <= cols; col++) {
-        const x = col * w + (row % 2) * w / 2, y = row * h;
-        const shade = Math.floor(175 + random() * 65);
-        ctx.fillStyle = 'rgb(' + shade + ',' + shade + ',' + shade + ')';
-        ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
-        ctx.fillStyle = '#ffffff22'; ctx.fillRect(x + 2, y + 2, w - 4, 2);
-        ctx.fillStyle = '#00000033'; ctx.fillRect(x + 2, y + h - 4, w - 4, 2);
-      }
-    }
-    for (let i = 0; i < 16000; i++) {
-      ctx.fillStyle = random() > .5 ? '#ffffff12' : '#00000012';
-      ctx.fillRect(random() * 512, random() * 512, 1 + random() * 3, 1 + random() * 2);
-    }
-  } });
-}
+import { flowerBed, tileBoxUV } from './kit.js';
+import { masonryMaterial, material } from './materials.js';
 
-export function createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow, flowers, group, addSeat }) {
+export function createHotelExterior(kit, m) {
+  const { box, mesh, ground, solid, group, seat: addSeat } = kit;
+  const { stone, grass, leaves, glow, flowers } = m;
   const { x, z } = HOTEL_SITE;
-  function pbr(kind, color) {
-    const map = masonryTexture(kind);
-    const normalMap = normalMapFrom(map, { key: 'hotel:' + kind + ':normal' });
-    const roughnessMap = map.clone();
-    roughnessMap.colorSpace = THREE.NoColorSpace;
-    return material(color, { map, normalMap, roughnessMap, roughness: 1 });
-  }
-  const brick = pbr('brick',0x96634f);
-  const trim = pbr('stone',0xd5c3a6);
-  const roof = pbr('roof',0x39474e);
+  const brick = masonryMaterial('brick',0x96634f);
+  const trim = masonryMaterial('stone',0xd5c3a6);
+  const roof = masonryMaterial('roof',0x39474e);
   const glass = material(0x263a43, { roughness: 0.25 });
   const lit = material(0xc3a16c, { emissive: 0x8b5c2d, emissiveIntensity: 0.35 });
   const dark = material(0x453b34);
-  const b = (dx,y,dz,w,h,d,m) => {
-    const object = box(x+dx,y,z+dz,w,h,d,m);
-    if (m.map) {
-      const uv = object.geometry.attributes.uv;
-      for (let i=0;i<uv.count;i++) {
-        const face=Math.floor(i/4);
-        uv.setXY(i,uv.getX(i)*(face<2?d:w)/2,uv.getY(i)*(face===2||face===3?d:h)/2);
-      }
-    }
-    return object;
-  };
+  const b = (dx,y,dz,w,h,d,m) => tileBoxUV(box(x+dx,y,z+dz,w,h,d,m));
   const window = (dx,y,dz,light) => {
     b(dx,y,dz,1.2,1.65,.16,trim);
     b(dx,y,dz+.09,.92,1.38,.08,light ? lit : glass);
@@ -140,13 +102,9 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
   mesh(new THREE.PlaneGeometry(4.6,.86),new THREE.MeshBasicMaterial({map}),x,3.9,z+1.51);
   ground(x,z+5,19,8,stone,.015);
   for(const side of [-1,1]){
-    b(side*5.4,.17,3.5,3.4,.34,1.25,trim);
-    b(side*5.4,.35,3.5,3.15,.05,1.05,dark);
-    solid(x+side*5.4,z+3.5,3.4,1.25);
-    for(let i=0;i<7;i++){
-      mesh(new THREE.IcosahedronGeometry(.19,1),leaves[i%3],x+side*5.4-1.3+i*.43,.48,z+3.5);
-      if(flowers) mesh(new THREE.IcosahedronGeometry(.10,1),flowers[i%3],x+side*5.4-1.3+i*.43,.67,z+3.5);
-    }
+    flowerBed(kit, { planterEdge: trim, soil: dark, leaves, flowers }, x + side * 5.4, z + 3.5, {
+      width: 3.4, depth: 1.25, columns: 7, rows: 1
+    });
     b(side*4.5,.48,7.5,2,.12,.65,dark);
     b(side*4.5,.83,7.78,2,.48,.09,dark);
     for(const offset of [-.75,.75]) b(side*4.5+offset,.23,7.5,.1,.46,.55,trim);

@@ -3,7 +3,7 @@ import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 import { createFountainEffects } from './fountain-effects.js';
 import { createHotelExterior } from './hotel.js';
 import { GARDEN } from './layout.js';
-import { createGardenMaterials, material } from './materials.js';
+import { createGardenMaterials } from './materials.js';
 import { createKit } from './kit.js';
 import { FOUNTAIN, LAMPS, entrance, flowerGarden, fountain, mirrorLounge, park, paving, plaza, scatterTrees, stage, westCourts } from './features.js';
 import { createLayoutOverlay, reportLayoutIssues } from './diagnostics.js';
@@ -21,7 +21,7 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
   const kit = createKit(group, GARDEN, m);
 
   paving(kit, m);
-  const hotel = createHotelExterior({ ...kit, material, stone: m.stone, grass: m.grass, leaves: m.leaves, glow: m.glow, flowers: m.flowers, addSeat: kit.seat });
+  const hotel = createHotelExterior(kit, m);
   plaza(kit, m);
   fountain(kit, m);
   flowerGarden(kit, m);
@@ -62,5 +62,5 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
     m.loadDetail();
     updateFountain(dt);
   }
-  return { group, colliders: kit.colliders, seats: kit.seats, update, applyDaylight, boardTexture, screen, updateMembers };
+  return { group, colliders: kit.colliders, supports: kit.colliders.filter(box => box.topY !== undefined), seats: kit.seats, update, applyDaylight, boardTexture, screen, updateMembers };
 }
