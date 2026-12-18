@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 
-export default function ball({ group, area, spawn, bounds, colliders = () => [], radius = 0.23, id = 'ball' }) {
+export default function ball({ group, area, spawn, bounds, colliders = () => [], radius = 0.23, id = 'ball', label = 'Ball', bounceSound = 'audio/ball-bounce' }) {
   return {
     id,
     requires: ['portal'],
-    optional: ['multiplayer'],
+    optional: ['multiplayer', 'audio'],
     setup(context) {
       const portal = context.plugin('portal');
       const actor = context.player.group;
@@ -76,7 +76,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           if (!active()) return null;
           return {
             target: mesh.position,
-            name: 'Ball',
+            name: label,
             verb: held ? 'Throw' : 'Pick up',
             reach: 1.6,
             async run() {
@@ -95,18 +95,18 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         }
       });
       context.menu.add('tools', () => [
-        { label: 'Kick ball', visible: () => active() && !held && actor.position.distanceTo(mesh.position) < 1.8, run: async () => {
+        { label: 'Kick ' + label, visible: () => active() && !held && actor.position.distanceTo(mesh.position) < 1.8, run: async () => {
           if (!(await acquire())) return;
           if (!active() || actor.position.distanceTo(mesh.position) >= 1.8) { await release(); return; }
           velocity.copy(forward().multiplyScalar(8));
           velocity.y = 1.8;
         }},
-        { label: 'Pass ball', visible: () => active() && held, run: () => {
+        { label: 'Pass ' + label, visible: () => active() && held, run: () => {
           held = false;
           velocity.copy(forward().multiplyScalar(4));
           velocity.y = 1.5;
         }},
-        { label: 'Reset ball', visible: active, run: async () => { if (await acquire()) { reset(); await release(); } } }
+        { label: 'Reset ' + label, visible: active, run: async () => { if (await acquire()) { reset(); await release(); } } }
       ]);
       function blocked(x, z) {
         return x < bounds.minX + radius || x > bounds.maxX - radius ||
@@ -154,6 +154,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           if (p.y <= radius) {
             if (velocity.y < -1.2 && soundClock === 0) {
               context.hooks.emit('ball:bounce', { id, position: p.clone(), speed: -velocity.y });
+              context.plugin('audio', { optional: true })?.playSfx(bounceSound, { at: p, gain: Math.min(1, -velocity.y / 6) });
               soundClock = 0.12;
             }
             p.y = radius;
