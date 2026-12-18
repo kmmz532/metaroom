@@ -339,7 +339,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (!data || typeof data.area !== 'string' || !Number.isFinite(data.x) || !Number.isFinite(data.z)) return;
         const remote = simulationPeers().find(p => p.id === id);
         if (relay && (!remote || remote.action?.area !== data.area || distance(remote.position,data)>2.2)) return;
-        const candidates = data.area === HOTEL_AREA ? rooms.flatMap(room => [room.door,room.rear,...(room.decoys ?? [room.decoy]),...room.sideDoors]) : entrances.filter(entry=>entry.area===data.area).map(entry=>entry.gate);
+        const candidates = data.area === HOTEL_AREA ? rooms.flatMap(room => room ? [room.door, room.rear, ...(room.decoys ?? [room.decoy]), ...(room.sideDoors ?? [])] : []) : entrances.filter(entry=>entry.area===data.area).map(entry=>entry.gate);
         const target = candidates.filter(Boolean).map(door=>door.frame.getWorldPosition(new THREE.Vector3())).find(at=>distance(at,data)<1.1);
         if (!target) return;
         const now = performance.now();
@@ -355,7 +355,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const canvas = context.renderer.domElement;
         const rect = canvas.getBoundingClientRect();
         const pointer = document.pointerLockElement === canvas ? new THREE.Vector2() : new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1, 1-(event.clientY-rect.top)/rect.height*2);
-        const doors = inHotel() ? rooms.flatMap(room => [room.door, room.rear, ...(room.decoys ?? [room.decoy]), ...room.sideDoors]) : entrances.filter(entry => entry.area === portal.area()).map(entry => entry.gate);
+        const doors = inHotel() ? rooms.flatMap(room => room ? [room.door, room.rear, ...(room.decoys ?? [room.decoy]), ...(room.sideDoors ?? [])] : []) : entrances.filter(entry => entry.area === portal.area()).map(entry => entry.gate);
         const frames = new Set(doors.filter(Boolean).map(door => door.frame));
         knockRay.setFromCamera(pointer, camera);
         const hit = knockRay.intersectObject(scene, true).find(item => {
