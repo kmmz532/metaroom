@@ -138,11 +138,15 @@ const SPAWN = new THREE.Vector3(0, 0, 2);
 const avatarName = document.getElementById('avatar-name-label');
 const resetAvatar = document.getElementById('btn-reset-avatar');
 const clothButton = document.getElementById('btn-cloth');
+const areaSeats = () => {
+  const area = host.plugins.get('portal')?.area() ?? 'room';
+  return area === 'garden' ? garden.seats : area === 'room' ? seats : [];
+};
 const me = createPlayer(app, {
   spawn: SPAWN.toArray(),
   ceiling: CEILING,
   // 歩ける範囲と当たり判定は、上で登録したエリアから決まる
-  seats: () => seats,
+  seats: areaSeats,
   prefPrefix: 'sample:',
   blocked: () => menu.state.open || roomDialog.open || chatUi.overlay.isOpen(),
   avatar: {
@@ -254,7 +258,7 @@ host.use(
 );
 const mp = host.plugins.get('multiplayer');
 // AIの仲間。設定画面で有効にするまで、姿・メニュー・会話モデルは用意しない
-host.use(aiCompanion({ avatars, seats:()=>me.areas.currentId()==='room'?seats:[] }));
+host.use(aiCompanion({ avatars, seats: areaSeats }));
 host.use(nightHotel({ roomGroup }));
 host.use(surprised({ player: me }));
 const roomDialog = {
