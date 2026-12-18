@@ -11,7 +11,7 @@ export function monitorConfig(config = {}) {
 
 export { createScreenBrowser } from './browser.js';
 import { createScreenBrowser } from './browser.js';
-import { youtubeEmbedUrl } from './monitor-url.js';
+import { mediaSource } from '../video-player/media-source.js';
 
 export default function monitor(options = {}) {
   return {
@@ -23,10 +23,13 @@ export default function monitor(options = {}) {
       const sharedUrls = new Map();
       const sharedOff = new Map();
       const captures = new Map();
+      const pendingCaptures = new Map();
+      let disposed = false;
       const remoteStreams = new Map();
       const remoteDisplays = new Map();
       const multiplayer = () => context.plugin('multiplayer');
       function close(id) {
+        pendingCaptures.delete(id);
         const peerId = remoteDisplays.get(id);
         if (peerId !== undefined) {
           remoteDisplays.delete(id);
@@ -46,11 +49,13 @@ export default function monitor(options = {}) {
         if (!screens.get(id)) return false;
         const browser = createScreenBrowser(url, {
           t: overrides.t ?? options.t ?? context.t,
-          onShare: sharedOff.has(id) ? (url) => { if (validSharedUrl(url)) sharedUrls.set(id, url); } : null,
-          mediaSource: overrides.mediaSource ?? options.mediaSource ?? ((value) => {
-            const embed = youtubeEmbedUrl(value);
-            return embed ? { kind: 'youtube', url: embed } : null;
-          })
+          onShare: sharedOff.has(id) ? (url) => {
+            const safe = sharedUrl(url);
+            if (safe) sharedUrls.set(id, safe);
+            return !!safe;
+          } : null,
+          onUnshare: sharedOff.has(id) ? () => sharedUrls.set(id, null) : null,
+          mediaSource: overrides.mediaSource ?? options.mediaSource ?? mediaSource
         });
         if (!browser) return false;
         close(id);
@@ -58,18 +63,21 @@ export default function monitor(options = {}) {
         owned.set(id, browser.root);
         return true;
       }
-      function validSharedUrl(value) {
-        if (typeof value !== 'string' || value.length > 2048) return false;
+      function sharedUrl(value) {
+        if (typeof value !== 'string' || value.length > 2048) return null;
         try {
           const url = new URL(value);
-          return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash;
-        } catch { return false; }
+          if (url.protocol !== 'https:' || url.username || url.password) return null;
+          const source = mediaSource(value);
+          if (source && source.kind !== 'video') return source.url;
+          return !url.search && !url.hash ? url.href : null;
+        } catch { return null; }
       }
       function enableSharedUrl(id) {
         if (sharedOff.has(id)) return;
         sharedOff.set(id, context.shared.define('monitor.' + id + '.url', {
           read: () => sharedUrls.get(id) ?? null,
-          validate: value => value === null || validSharedUrl(value),
+          validate: value => value === null || sharedUrl(value) === value,
           apply: value => {
             if ((sharedUrls.get(id) ?? null) === value) return;
             sharedUrls.set(id, value);
@@ -80,18 +88,26 @@ export default function monitor(options = {}) {
       }
       async function shareScreen(id) {
         if (!screens.get(id) || !navigator.mediaDevices?.getDisplayMedia) return false;
+        const request = Symbol(id);
+        pendingCaptures.set(id, request);
         let stream;
         try { stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }); }
-        catch { return false; }
-        if (!screens.get(id)) {
+        catch {
+          if (pendingCaptures.get(id) === request) pendingCaptures.delete(id);
+          return false;
+        }
+        if (disposed || pendingCaptures.get(id) !== request || !screens.get(id)) {
           for (const track of stream.getTracks()) track.stop();
           return false;
         }
         close(id);
         for (const other of [...captures.keys()]) close(other);
+        if (!screens.showVideo(id, stream)) {
+          for (const track of stream.getTracks()) track.stop();
+          return false;
+        }
         captures.set(id, stream);
         multiplayer()?.shareScreen?.(stream);
-        screens.showVideo(id, stream);
         for (const track of stream.getVideoTracks()) track.addEventListener('ended', () => {
           if (captures.get(id) === stream) close(id);
         }, { once: true });
@@ -115,6 +131,8 @@ export default function monitor(options = {}) {
         if (!stream) remoteStreams.delete(id);
       });
       context.onDispose(() => {
+        disposed = true;
+        pendingCaptures.clear();
         for (const id of new Set([...owned.keys(), ...captures.keys(), ...remoteDisplays.keys()])) close(id);
         remoteStreams.clear();
         for (const off of sharedOff.values()) off();
