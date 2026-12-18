@@ -106,6 +106,83 @@ export default function videoPlayer() {
       }
       document.addEventListener('fullscreenchange', fullscreenChanged);
 
+      function browse(id, initialUrl) {
+        if (!screens.get(id)) return false;
+        function normalize(value) {
+          try {
+            const url = new URL(value.includes('://') ? value : 'https://' + value);
+            return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+          } catch { return null; }
+        }
+        const initial = normalize(initialUrl.trim());
+        if (!initial) return false;
+        stop(id);
+        const root = document.createElement('div');
+        root.className = 'screen-browser';
+        const tabs = document.createElement('div');
+        tabs.className = 'screen-browser-tabs';
+        const form = document.createElement('form');
+        const address = document.createElement('input');
+        address.type = 'text';
+        address.setAttribute('aria-label', t('video-player.url'));
+        const views = document.createElement('div');
+        views.className = 'screen-browser-views';
+        const entries = [];
+        let active;
+        function button(label, run) {
+          const b = document.createElement('button');
+          b.type = 'button'; b.textContent = label; b.onclick = run;
+          return b;
+        }
+        function activate(entry) {
+          active = entry;
+          for (const item of entries) {
+            item.frame.hidden = item !== entry;
+            item.tab.setAttribute('aria-pressed', String(item === entry));
+          }
+          address.value = entry.url;
+        }
+        function navigate(entry, value) {
+          const url = normalize(value.trim());
+          if (!url) return;
+          entry.url = url;
+          const media = mediaSource(url);
+          entry.frame.src = media && media.kind !== 'video' ? media.url : url;
+          entry.tab.textContent = new URL(url).hostname;
+          address.value = url;
+        }
+        function add(url) {
+          const frame = document.createElement('iframe');
+          frame.title = t('video-player.browser');
+          frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups');
+          frame.allow = 'autoplay; encrypted-media; fullscreen';
+          frame.referrerPolicy = 'strict-origin-when-cross-origin';
+          const entry = { frame, url, tab: button('', () => activate(entry)) };
+          entries.push(entry);
+          tabs.insertBefore(entry.tab, plus);
+          views.append(frame);
+          navigate(entry, url);
+          activate(entry);
+        }
+        const plus = button('+', () => { if (entries.length < 8) add('https://example.com'); });
+        tabs.append(plus);
+        const close = button('×', () => {
+          if (entries.length <= 1) return;
+          const index = entries.indexOf(active);
+          active.frame.remove(); active.tab.remove(); entries.splice(index, 1);
+          activate(entries[Math.max(0, index - 1)]);
+        });
+        const reload = button('↻', () => { active.frame.src = active.frame.src; });
+        form.append(reload, address, close);
+        form.onsubmit = event => { event.preventDefault(); navigate(active, address.value); };
+        root.append(tabs, form, views);
+        add(initial);
+        if (!screens.showElement(id, root, { interactive: true })) return false;
+        playing.add(id);
+        sources.set(id, initial);
+        return true;
+      }
+
       function open(id, { title } = {}) {
         const panel = document.createElement('form');
         panel.className = 'video-player-form';
@@ -161,7 +238,12 @@ export default function videoPlayer() {
         controls.className = 'btn';
         controls.textContent = t('video-player.controls');
         controls.onclick = () => { dialog.closeDialog(); void operate(id); };
-        buttons.append(controls, reload, end, start);
+        const browser = document.createElement('button');
+        browser.type = 'button';
+        browser.className = 'btn';
+        browser.textContent = t('video-player.browser');
+        browser.onclick = () => { if (browse(id, url.value || 'https://example.com')) dialog.closeDialog(); };
+        buttons.append(browser, controls, reload, end, start);
         panel.append(label, preview, status, buttons);
         refresh();
         dialog.openDialog(`video-player:${id}`, title ?? t('video-player.title'), panel);
@@ -171,7 +253,7 @@ export default function videoPlayer() {
         for (const id of playing) if (!isShown(screens.get(id)?.mesh)) stop(id);
       });
       context.onDispose(() => { document.removeEventListener('fullscreenchange', fullscreenChanged); for (const id of [...playing]) stop(id); videos.clear(); sources.clear(); });
-      return { open, play, stop };
+      return { open, play, stop, browse };
     }
   };
 }
