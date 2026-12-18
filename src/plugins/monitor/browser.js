@@ -5,8 +5,9 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
       return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
     } catch { return null; }
   }
-  const initial = normalize(initialUrl.trim());
-  if (!initial) return false;
+  const input = initialUrl.trim();
+  const initial = input ? normalize(input) : '';
+  if (initial === null) return false;
   const root = document.createElement('div');
   root.className = 'screen-browser';
   const tabs = document.createElement('div');
@@ -29,7 +30,8 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
   function activate(entry) {
     active = entry;
     for (const item of entries) {
-      item.frame.hidden = item !== entry;
+      item.frame.hidden = item !== entry || !item.url;
+      item.home.hidden = item !== entry || !!item.url;
       item.tab.setAttribute('aria-pressed', String(item === entry));
     }
     address.value = entry.url;
@@ -44,6 +46,8 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
       entry.index = entry.history.length - 1;
     }
     entry.url = url;
+    entry.home.hidden = true;
+    entry.frame.hidden = false;
     const media = mediaSource(url);
     const destination = media && media.kind !== 'video' ? media.url : url;
     // Same-origin pages could remove their own sandbox. External pages
@@ -99,18 +103,34 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
         }
       } catch { /* Cross-origin pages retain their hostname fallback. */ }
     });
+    entry.home = document.createElement('div');
+    entry.home.className = 'screen-browser-home';
+    const homeForm = document.createElement('form');
+    const homeAddress = document.createElement('input');
+    homeAddress.type = 'url';
+    homeAddress.placeholder = 'https://';
+    homeAddress.setAttribute('aria-label', t('video-player.url'));
+    homeAddress.addEventListener('keydown', event => { if (event.key !== 'Escape') event.stopPropagation(); });
+    homeAddress.addEventListener('keyup', event => event.stopPropagation());
+    const homeGo = document.createElement('button');
+    homeGo.type = 'submit';
+    homeGo.textContent = t('video-player.navigate');
+    homeForm.append(homeAddress, homeGo);
+    homeForm.onsubmit = event => { event.preventDefault(); navigate(entry, homeAddress.value); };
+    entry.home.append(homeForm);
     entries.push(entry);
     tabs.insertBefore(entry.tab, plus);
-    views.append(frame);
-    navigate(entry, url);
+    views.append(frame, entry.home);
+    if (url) navigate(entry, url);
+    else entry.label.textContent = t('video-player.newTab');
     activate(entry);
   }
-  const plus = button('+', () => { if (entries.length < 8) add('https://example.com'); });
+  const plus = button('+', () => { if (entries.length < 8) add(''); });
   tabs.append(plus);
   const close = button('×', () => {
     if (entries.length <= 1) return;
     const index = entries.indexOf(active);
-    active.frame.remove(); active.tab.remove(); entries.splice(index, 1);
+    active.frame.remove(); active.home.remove(); active.tab.remove(); entries.splice(index, 1);
     activate(entries[Math.max(0, index - 1)]);
   });
   const reload = button('↻', () => { active.frame.src = active.frame.src; });
@@ -128,6 +148,8 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
   const larger = button('+', () => zoom(10));
   function refreshBrowser() {
     if (!active) return;
+    reload.disabled = !active.url;
+    external.disabled = !active.url;
     back.disabled = active.index <= 0;
     forward.disabled = active.index >= active.history.length - 1;
     zoomLabel.value = active.zoom + '%';
