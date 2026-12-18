@@ -44,13 +44,13 @@ export function connectPlayer({ hooks }, player, multiplayer) {
   }));
   // 物を持つ腕の向きを送り、参加者のアバターに当てる
   hooks.filter('multiplayer:action', (action) => {
-    const { heldRight, heldAim } = player.poseContext?.() ?? {};
-    return heldRight > 0 ? { ...action, heldAim: clampHeldAim(heldAim).map((v) => Math.round(v * 100) / 100) } : action;
+    const { heldRight, heldAim, manualArm } = player.poseContext?.() ?? {};
+    return heldRight > 0 ? { ...action, heldAim: clampHeldAim(heldAim).map((v) => Math.round(v * 100) / 100), ...(manualArm ? { manualArm: true } : {}) } : action;
   });
   hooks.filter('multiplayer:receive-action', (action, raw) =>
-    raw.heldAim === undefined ? action : { ...action, heldAim: clampHeldAim(raw.heldAim) }
+    raw.heldAim === undefined ? action : { ...action, heldAim: clampHeldAim(raw.heldAim), ...(raw.manualArm === true ? { manualArm: true } : {}) }
   );
-  hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldAim: action?.heldAim }));
+  hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldAim: action?.heldAim, ...(action?.manualArm === true ? { manualArm: true, heldRight: 1 } : {}) }));
   hooks.guard(
     'multiplayer:remote-visible',
     (remote) => !remote.action?.area || (areas.get(remote.action.area)?.group?.visible ?? true)
