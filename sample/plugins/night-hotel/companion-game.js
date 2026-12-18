@@ -16,6 +16,7 @@ const ACT_PAUSE = 1.2;
 const SHUTTER_SECONDS = 0.3; // クローゼットの扉が開くのを待ってから出入りする
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const terminal = (phase) => phase === 'failed' || phase === 'complete';
+const HARD_SILENT_CUES = new Set(['warning', 'hush', 'rebound', 'chase', 'safe']);
 const inDanger = (phase) => ['warning', 'passing', 'rebound'].includes(phase);
 
 // 空いているクローゼット
@@ -142,7 +143,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       if (gesture && (gesture.until -= dt) <= 0) gesture = null;
       const point = gesture?.params?.position;
       const lookTarget = Array.isArray(point) && point.length === 3 ? { x: point[0], y: point[1], z: point[2] } : null;
-      return { ...intent, ...(lookTarget && { lookTarget }), ...(friend && { friend }), order: nextOrder, say: says, action: { ...base, ...(gesture && { id: gesture.id, params: gesture.params }),
+      return { ...intent, ...(lookTarget && { lookTarget }), ...(friend && { friend }), order: nextOrder, say: difficultyOf(s) === 'hard' ? says.filter(key => !HARD_SILENT_CUES.has(key)) : says, action: { ...base, ...(gesture && { id: gesture.id, params: gesture.params }),
         ...(gesture?.params.mode === 'unlock' && { hotelHeld: gesture.params.prop, hotelBeam: false }),
         ...((base.hotelHidden || intent.visible === false) && { hotelHeld: '', hotelLight: false, hotelLightDraw: 0, hotelBeam: false }) } };
     };
