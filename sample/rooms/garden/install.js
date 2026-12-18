@@ -61,7 +61,17 @@ export function installGarden(app, group) {
     const canvas = document.createElement('canvas');
     canvas.width = 624;
     canvas.height = 768;
-    drawGardenMap(canvas.getContext('2d'), canvas.width, canvas.height, { x: -4.4, z: 16.5 });
+    const targets = drawGardenMap(canvas.getContext('2d'), canvas.width, canvas.height, { x: -4.4, z: 16.5 });
+    const hint = document.createElement('p');
+    hint.textContent = '地図上の施設名、または下の移動先を選択';
+    const buttons = new Map();
+    canvas.addEventListener('click', event => {
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * canvas.width / rect.width;
+      const y = (event.clientY - rect.top) * canvas.height / rect.height;
+      const hit = [...targets].reverse().find(p => x >= p.x && x <= p.x + p.width && y >= p.y && y <= p.y + p.height);
+      if (hit) buttons.get(hit.id)?.click();
+    });
     const destinations = document.createElement('div');
     destinations.className = 'garden-map-destinations';
     for (const [id, place] of Object.entries(PLACES)) {
@@ -80,11 +90,14 @@ export function installGarden(app, group) {
           destination: () => point, facing: () => point.yaw
         });
         dialog.closeDialog();
-        try { portal.use(portalId); } finally { remove(); }
+        try {
+          if (!portal.use(portalId)) showToast?.('移動できません。掲示板の近くで立って操作してください。');
+        } finally { remove(); }
       };
+      buttons.set(id, button);
       destinations.append(button);
     }
-    panel.append(canvas, destinations);
+    panel.append(hint, canvas, destinations);
     dialog.openDialog('garden-map', '庭園マップ', panel);
   }
   host.registries.register('interactable', 'garden-equipment', {
