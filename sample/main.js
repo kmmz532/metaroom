@@ -105,14 +105,22 @@ host.use(paint({
 const gardenVideo = document.createElement('video');
 gardenVideo.playsInline = true;
 gardenVideo.crossOrigin = 'anonymous';
-host.menu.add('tools', () => [
+host.registries.register('interactable', 'garden-equipment', { action: () => [
   {
+    target: { x: GARDEN.x - 16, z: GARDEN.z + 5.5 },
+    name: 'Whiteboard',
+    verb: 'Draw',
+    reach: 2,
     label: 'Garden: Whiteboard',
     visible: () => host.plugins.get('portal')?.area() === 'garden',
     dialog: true,
     run: () => host.plugins.get('garden-paint').open()
   },
   {
+    target: { x: GARDEN.x, z: GARDEN.z + 9.5 },
+    name: 'Stage screen',
+    verb: 'Play video',
+    reach: 2.5,
     label: 'Garden: Video',
     visible: () => host.plugins.get('portal')?.area() === 'garden',
     dialog: true,
@@ -146,7 +154,7 @@ host.menu.add('tools', () => [
       dialog.openDialog('garden-video', 'Garden video', panel);
     }
   }
-]);
+].filter(item => item.visible()) });
 hooks.on('frame', () => {
   if (!gardenGroup.visible && !gardenVideo.paused) gardenVideo.pause();
 });
