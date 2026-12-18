@@ -1,10 +1,11 @@
 {
   "video-player.title": "動画プレーヤー",
-  "video-player.placeholder": "YouTube の URL / https://example.org/video.mp4",
+  "video-player.placeholder": "YouTube / ニコニコ動画 / HTTPS URL",
   "video-player.play": "再生",
   "video-player.stop": "停止",
   "video-player.failed": "動画を再生できません",
   "video-player.url": "動画URL",
   "video-player.active": "スクリーンで再生中",
-  "video-player.idle": "停止中"
+  "video-player.idle": "停止中",
+  "video-player.reload": "再読み込み"
 }
