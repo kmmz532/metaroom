@@ -10,10 +10,10 @@ export function decisionMessages(facts) {
   const system = facts.danger
     ? 'Choose a nearby known shelter. Return one token from allowedActions.'
     : 'You are a hotel companion. Advance safely together. Continue useful work and avoid repeating failed actions. Stamina ranges from 0 (exhausted) to 100 (full). Distances are meters. Explored points count visited locations, not score. Empty doors means none observed. Follow when separated, rest when tired, search for missing keys. Never invent observations. Think briefly if needed. Return one token from allowedActions.';
-  const { goal, previousDecision, recentResults, unreachablePoints, ...perception } = facts;
+  const { goal, previousDecision, recentResults, previousRoomResults, unreachablePoints, ...perception } = facts;
   return [
     { role: 'system', content: system },
-    { role: 'user', content: JSON.stringify({ goal: goal ?? 'stay safe', perception, memory: { previousDecision, recentResults, unreachablePoints }, allowedActions: actions }) }
+    { role: 'user', content: JSON.stringify({ goal: goal ?? 'stay safe', perception, memory: { previousDecision, recentResults, previousRoomResults, unreachablePoints }, allowedActions: actions }) }
   ];
 }
 
