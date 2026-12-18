@@ -236,6 +236,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           player,
           renderer: context.renderer,
           models,
+          // ゲームが、動作（action）に合う表情 { expression, face } を返す
+          expressionFor: (action, targets, dt) => hooks.applyFilters('ai-companion:expression', {}, action, { targets, dt }),
           onStep(run, side) {
             if (!made.isVisible()) return;
             const d = Math.hypot(made.record.position.x - player.group.position.x, made.record.position.z - player.group.position.z);
@@ -919,21 +921,19 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         const { patch, say: done } = tricks.update(dt, body.record.position, (intent.friend ?? near[0]).position, world);
         const { emote, ...motion } = patch;
         if (!game) Object.assign(intent, motion);
-        if (emote && !intent.action?.id && !intent.action?.hotelHidden) {
+        if (emote && !intent.action?.id && !intent.busy) {
           intent.action = { ...intent.action, id: emote };
           if (!moodTime) [mood, moodTime] = ['joy', 1];
         }
         if(done){trickFailed=done.endsWith('Blocked');if(selfTrick)selfTrick=false;else say(t(`aiCompanion.trick.${done}`),trickFailed?'sad':'joy');}
         moodTime = Math.max(0, moodTime - dt);
-        // 怖がる視線と震え（hotelFear・hotelGaze）も表情に含める
-        intent.action = face
-          ? { ...intent.action, expression: moodTime ? mood : undefined }
-          : { ...intent.action, hotelFear: 0, hotelGaze: 0 };
+        intent.expressive = face;
+        if (face) intent.action = { ...intent.action, expression: moodTime ? mood : undefined };
         const friend = intent.friend ?? near[0];
-        const reacting = attentionTime > 0 && (game?.calm?.() ?? true) && !intent.fixed && !intent.action?.hotelFear
+        const reacting = attentionTime > 0 && (game?.calm?.() ?? true) && !intent.fixed && !intent.busy
           ? near.find(p => p.id === attention && Math.hypot(p.position.x - body.record.position.x, p.position.z - body.record.position.z) < 8) : null;
         const watched = reacting ?? friend;
-        if (reacting && !intent.action?.id?.startsWith('hotel-')) intent.face = watched.position;
+        if (reacting) intent.face = watched.position;
         const look = watched.id === (mp.selfId() ?? 'local')
           ? player.avatar.overhead?.(head) ?? head.copy(player.group.position).setY(player.avatar.height)
           : head.set(watched.position.x, (watched.position.y ?? 0) + (watched.height ?? 1.6) * 0.9, watched.position.z);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {availableTools,toolPrompt,parseAgentOutput,executeTool} from '../plugins/ai-companion/agent-tools.js';
 import {createActionPlan} from '../plugins/ai-companion/action-plan.js';
-import {fearWeights,companionFearFace} from '../plugins/surprised/scared-face.js';
+import {createFearFace,fearWeights,fearFace} from '../plugins/surprised/scared-face.js';
 
 test('tool calls are validated again at execution',()=>{
  let allowed=true,calls=0;
@@ -24,10 +24,14 @@ test('AI fear uses the same worried brows and trembling mouth as the player',()=
  const weights=fearWeights(parts,1,.4);
  assert.equal(weights.browSad,1);assert.equal(weights.browUp,undefined);
  assert.equal(weights.mouthO+weights.mouthFrown,1);
- assert.deepEqual(companionFearFace(parts,1,.4),{expression:undefined,face:weights});
- assert.deepEqual(companionFearFace(new Set([...parts,'surprised']),1,0),{expression:'surprised',face:{}});
- assert.deepEqual(companionFearFace(new Set(['surprised']),1,0),{expression:'surprised',face:{}});
- assert.deepEqual(companionFearFace(parts,0,0),{});
+ assert.deepEqual(fearFace(parts,1,.4),{expression:undefined,face:weights});
+ assert.deepEqual(fearFace(new Set([...parts,'surprised']),1,0),{expression:'surprised',face:{}});
+ assert.deepEqual(fearFace(new Set(['surprised']),1,0),{expression:'surprised',face:{}});
+ assert.deepEqual(fearFace(parts,0,0),{});
+ const face=createFearFace(),calm=parts=>parts.eyeWide;
+ const startled=calm(face.update(parts,1,.1).face);
+ assert.ok(calm(face.update(parts,1,2).face)<startled);
+ assert.equal(calm(face.update(parts,.9,2).face)>calm(fearWeights(parts,.9,2)),true);
 });
 
 test('native LFM calls and ordinary conversation do not require custom JSON',()=>{

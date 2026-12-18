@@ -11,9 +11,19 @@ export function fearWeights(parts,strength,time=0,{reduced=false,waiting=false,i
 }
 
 // Prefer the model-authored expression. Fall back to individual morphs.
-export function companionFearFace(parts,strength,time,options={}){
+export function fearFace(parts,strength,time,options={}){
  if(!(strength>0))return {};
- const face=fearWeights(parts,Math.min(1,strength),time,options);
  if(parts.has('surprised'))return {expression:'surprised',face:{}};
- return Object.keys(face).length?{expression:undefined,face}:parts.has('surprised')?{expression:'surprised',face:{}}:{};
+ const face=fearWeights(parts,Math.min(1,strength),time,options);
+ return Object.keys(face).length?{expression:undefined,face}:{};
+}
+
+// The fear of one member over time: a brief startle whenever the strength changes, then sustained fear.
+// Shared by the local player and the companion. update returns fearFace's { expression, face }.
+export function createFearFace(){
+ let strength=0,time=0;
+ return {update(parts,next,dt,options={}){
+  if(next===strength)time+=dt;else{strength=next;time=0;}
+  return fearFace(parts,strength,time,{waiting:strength<.5,...options});
+ }};
 }

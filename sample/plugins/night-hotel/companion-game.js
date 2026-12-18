@@ -222,7 +222,13 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       const lookTarget = Array.isArray(point) && point.length === 3 ? { x: point[0], y: point[1], z: point[2] } : null;
       return { ...intent, ...(lookTarget && { lookTarget }), ...(friend && { friend }), order: nextOrder, say: difficultyOf(s) === 'hard' ? says.filter(key => !HARD_SILENT_CUES.has(key)) : says,
         glance: !base.hotelHidden && !action.id && !intent.lookTarget,
-        present: (shown, { heading }) => shown.hotelBeam && Object.assign(shown, beamAim(heading + shown.look[0], shown.look[1])),
+        // ほかの合図に反応できない間
+        busy: base.hotelHidden || Boolean(action.id) || base.hotelFear > 0,
+        present: (shown, { heading, expressive }) => {
+          // 怖がる視線と震えも表情に含める
+          if (!expressive) shown.hotelFear = shown.hotelGaze = 0;
+          if (shown.hotelBeam) Object.assign(shown, beamAim(heading + shown.look[0], shown.look[1]));
+        },
         action: { ...action, ...equipment.action(base.hotelBeam, !away && gesture?.params.mode === 'unlock' ? gesture.params.prop : '') } };
     };
 

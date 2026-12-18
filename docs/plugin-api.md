@@ -574,6 +574,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | `createRedrawBudget({ share, longest })` | 映り込みなど、1フレームの中で場面を再度描く処理の頻度を調整する（`metaroom/redraw-budget.js`）。`run(draw, minimum)` は、描画にかかった時間（CPU）の割合が `share`（既定0.12）に収まるよう間隔を空けて `draw` を呼び、呼んだ場合に `true` を返す。間隔の上限は `longest`（既定 250 ms） |
 | `createActions({ registries, distanceTo, reach, accept, hooks, canAct, onChange })` | 登録先 `interactable` から近くの操作を選ぶ。`update()` を毎フレーム呼び、選んだ操作が変わると `onChange` を呼ぶ。`run()` で実行する。`accept(action)` で候補を絞る |
 | `createSurfaceView({ camera, modal, hooks, id, label, closeLabel, className })` | 3Dの面（モニター・看板など）の正面へカメラを寄せ、面に重ねたHTMLを操作する画面（`metaroom/ui/surface-view.js`）。`open({ object, center, size }, element)` で開く。面は `object` のローカル座標で+Zを向くものとする。`close({ instant })` で元の視点へ戻る。動きを減らす設定では移動を省く。開いている間は `body` に `surface-view-open` を付ける |
+| `createSurfaceCamera({ camera, hooks, barHeight, onSettle, onClosed })` | `createSurfaceView` のカメラの部分（`metaroom/ui/surface-camera.js`）。面に重ねる要素を自前で用意する場合に使用する（clubroomのモニターなど）。`rect()` は面が画面に占める長方形（px）を返す |
 | `createDialog({ t, hooks })` | 共通のダイアログ。一度に1つだけ開く |
 | `lang` | コアの言語ファイル（`metaroom.*`）。翻訳の関数に追加して使う |
 | `createRadialMenu({ root, canOpen, onOpen, onClose })` | 円形のアクションメニュー。項目の階層を渡す。9個以上の項目はページに分ける |

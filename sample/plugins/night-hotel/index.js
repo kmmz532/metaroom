@@ -1,5 +1,6 @@
 import { perceivedPhase, junctionBacktrack } from './game.js';
 import { createStamina } from './stamina.js';
+import { createFearFace } from '../surprised/scared-face.js';
 import { beamAim, createEquipment } from './item-draw.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from '../../rooms/night-hotel/world-map.js';
@@ -239,6 +240,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       const gazeMotion=()=>{const fear=fearMotion();return fear>0?Math.min(1,.45+fear*.75):0;};
       hooks.filter('player:pose-context', (pose) => ({ ...pose, heldRight: canHoldLight() ? equipment.draw : 0, tremor: reducedMotion.matches ? 0 : fearMotion(), anxiousGaze: reducedMotion.matches ? gazeMotion() * .35 : gazeMotion() }));
+      // AIの仲間の怖がる表情（自分の表情は animation.fear が同じ計算で付ける）
+      const companionFace=createFearFace();
+      hooks.filter('ai-companion:expression',(shown,action,{targets,dt})=>({...shown,...companionFace.update(targets,action.hotelFear??0,dt,{reduced:reducedMotion.matches})}));
       // 参加者のアバターにも、自分と同じ明かりを持つ手と震えを付ける
       hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldRight: action.hotelLightDraw ?? Number(action.hotelLight === true), tremor: reducedMotion.matches ? 0 : action.hotelFear || 0 }));
       function resumeCheckpoint(room, value, difficulty = difficultyOf(run?.state)) {

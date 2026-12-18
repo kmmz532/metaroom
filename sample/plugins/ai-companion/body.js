@@ -6,7 +6,6 @@ import { createDefaultAvatar } from '@metaroom/avatar/avatar-convert.js';
 import { prepareRemoteAvatar } from '@metaroom/avatar/avatar-remote.js';
 import { createAvatarTextures } from '@metaroom/avatar/avatar-textures.js';
 import { createControllerFactory } from 'metaroom/avatar/avatar-controller.js';
-import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createDefaultAvatars } from 'metaroom/avatar/default-avatars.js';
 import { createOverheadAnchor } from 'metaroom/avatar/overhead-anchor.js';
 import { headLookToward, rigHipY } from 'metaroom/avatar/pose.js';
@@ -14,7 +13,6 @@ import { clearLine, findPath, freeSpotNear, START_CLEARANCE } from './path.js';
 import { avatarPartPosition } from 'metaroom/player/view-camera.js';
 import { seatFront } from 'metaroom/player/sitting.js';
 import { createCharacter, worldMove } from 'metaroom/player/character.js';
-import { companionFearFace } from '../surprised/scared-face.js';
 
 import { SPEEDS, CROUCH_SPEED } from 'metaroom/player/movement.js';
 
@@ -28,7 +26,7 @@ const RADIUS = START_CLEARANCE * 0.9;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const turn = (from, to) => wrapAngle(to - from);
 
-export function createBody({ id, scene, camera, player, renderer, models, onStep }) {
+export function createBody({ id, scene, camera, player, renderer, models, onStep, expressionFor = () => ({}) }) {
   const textures = createAvatarTextures({ anisotropy: () => renderer.capabilities.getMaxAnisotropy() });
   const avatars = createDefaultAvatars({
     models,
@@ -106,7 +104,6 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   let lastFriend = null;
   let placed = false;
   let visible = false;
-  let fearTime=0,previousFear=0;
   let requestedSeat=null,seatBlocked=0;
   function stand(){
     requestedSeat=null;path=null;planAge=Infinity;
@@ -181,8 +178,8 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     placed = true;
   }
 
-  // intent: { visible, place, friend: { position, yaw }, fixed, goal, reach, accept, run, crouch, rescue, face, turn, jump, glance, present, action }（companion-game と index.js が作る）
-  // glance は、見る相手がいないときに辺りを見回すか。present(action, record) は、視線を決めた後に送る動作を仕上げる
+  // intent: { visible, place, friend: { position, yaw }, fixed, goal, reach, accept, run, crouch, rescue, face, turn, jump, glance, present, expressive, action }（companion-game と index.js が作る）
+  // glance は、見る相手がいないときに辺りを見回すか。present(action, { heading, expressive }) は、視線を決めた後に送る動作を仕上げる。expressive は、表情を変えてよいか
   // world: { boxes(), bounds }
   function update(dt, intent, world, look) {
     // 当たり判定の一覧は、1フレームに1回だけ求める
@@ -338,13 +335,9 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     gazeYaw = THREE.MathUtils.damp(gazeYaw, record.action.look[0], 5, dt);
     gazePitch = THREE.MathUtils.damp(gazePitch, record.action.look[1], 5, dt);
     record.action.look = [gazeYaw, gazePitch];
-    intent.present?.(record.action, record);
-    const fear=record.action.hotelFear??0;
-    if(fear!==previousFear)fearTime=0;
-    else fearTime+=dt;
-    previousFear=fear;
-    const expression=fear>0?companionFearFace(ref.controller.expressionTargets??new Map(),fear,fearTime,{waiting:fear<.5,reduced:reducedMotion.matches}):{};
-    character.render(ref, dt, { ...record.action, ...expression });
+    intent.present?.(record.action, { heading: record.heading, expressive: intent.expressive !== false });
+    // 怖がる表情など、状況による表情。送らずに、それぞれの画面で動作から求める
+    character.render(ref, dt, { ...record.action, ...expressionFor(record.action, ref.controller.expressionTargets ?? new Map(), dt) });
     for (const material of ref.animatedMaterials ?? []) material.update(dt);
   }
 
