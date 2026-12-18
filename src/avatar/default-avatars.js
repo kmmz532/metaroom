@@ -117,7 +117,7 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
     // 表示に使うアバターの参照（AvatarPool.acquire と同じ形式）を返す。
     // customize(value) で、カスタマイズの設定を反映する
     async acquire(id) {
-      const model = models.find((m) => m.id === id);
+      const model = id && typeof id === 'object' && Array.isArray(id.entries) ? id : models.find((m) => m.id === id);
       if (!model) throw new Error(`標準アバターがありません: ${id}`);
       if (model.entries) {
         const options = prepare();
