@@ -41,6 +41,7 @@ export default function videoPlayer() {
       function play(id, text) {
         const source = mediaSource(text);
         if (!source || !screens.get(id)) return false;
+        context.plugin('monitor')?.close(id);
         stop(id);
         playing.add(id);
         const session = Symbol(id);
@@ -109,6 +110,11 @@ export default function videoPlayer() {
 
       function browse(id, initialUrl) {
         if (!screens.get(id)) return false;
+        const monitor = context.plugin('monitor');
+        if (monitor) {
+          stop(id);
+          return monitor.open(id, initialUrl, { t, mediaSource });
+        }
         const browser = createScreenBrowser(initialUrl, { t, mediaSource });
         if (!browser) return false;
         stop(id);
