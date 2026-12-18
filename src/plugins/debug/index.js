@@ -8,7 +8,7 @@
 // パネルは最初のフレームで作る（ほかの機能が登録し終えてから）
 // API: { log, enabled, report() }。コンソールからは metaroomDebug で使う
 import { createDebugLog, createDebugPanel, DEBUG_ENABLED, debugButton, pickObject } from '../../debug.js';
-import { loadPref, savePref } from '../../prefs.js';
+import { savePref } from '../../prefs.js';
 import { sceneStatistics } from '../../performance-monitor.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
@@ -41,14 +41,15 @@ export default function debug({ log: sharedLog = null } = {}) {
       const { t, showToast, renderer, scene } = context;
       const log = sharedLog ?? createDebugLog({ renderer });
       const { performance: monitor } = context.app;
-      const enabled = DEBUG_ENABLED && Boolean(monitor);
-      let panelPreference = loadPref('debug-panel', false);
+      let enabled = DEBUG_ENABLED && Boolean(monitor);
+      let panelPreference = enabled;
+      let panel = null;
+      const setEnabled = value => { panelPreference = enabled = Boolean(value); savePref('debug-panel', enabled); log.enabled = enabled; context.app.setDebugActive(enabled); if (panel) panel.style.display = enabled ? '' : 'none'; };
       context.settings.addSection({ id: 'debug', order: 999, label: t('metaroom.debug.settings'), items: () => [
-        { type: 'toggle', label: t('metaroom.debug.panel'), note: t('metaroom.debug.reload'), value: () => panelPreference, set: value => { panelPreference = value; savePref('debug-panel', value); } },
-        { type: 'button', label: t('metaroom.debug.apply'), button: t('metaroom.debug.apply'), run: () => location.reload() },
+        { type: 'toggle', label: t('metaroom.debug.panel'), value: () => panelPreference, set: setEnabled },
         ...context.hooks.applyFilters('settings:debug', [])
       ] });
-      if (!enabled) return { log, enabled, report: () => '' };
+      if (!monitor) return { log, enabled, report: () => '' };
 
       const sceneLines = () => {
         const { top, ...total } = sceneStatistics(scene);
@@ -62,11 +63,11 @@ export default function debug({ log: sharedLog = null } = {}) {
       // 表示中の文は毎秒作り直すため、シーンの内訳はコピーと保存のときだけ調べる
       log.sections.push(({ live }) => (live ? [gpu, monitor.report()].join('\n') : report()));
       log.details.push(() => ({ gpu, performance: monitor.data(), scene: sceneStatistics(scene, 50) }));
-      const api = { log, enabled, report, data: () => log.data(), reset: monitor.reset };
+      const api = { log, get enabled() { return enabled; }, report, data: () => log.data(), reset: monitor.reset };
       globalThis.metaroomDebug = api;
 
       context.hooks.filter('input:alt-click', (done, event) => {
-        if (done) return done;
+        if (done || !enabled) return done;
         for (const [, root] of context.registry('debug-pick').entries()) {
           const object = root();
           if (object) pickObject({ root: object, camera: context.camera, event, log, showToast, t });
@@ -86,9 +87,9 @@ export default function debug({ log: sharedLog = null } = {}) {
           download(`metaroom-debug-${new Date().toISOString().replace(/[:.]/g, '-')}.json`, JSON.stringify(log.data(), null, 2))
         )
       ];
-      let panel = null;
       let clock = 0;
       context.on('frame', (dt) => {
+        if (!enabled) return;
         if (!panel) {
           const bars = context
             .registry('debug-bar')
