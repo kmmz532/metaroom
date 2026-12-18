@@ -6,9 +6,34 @@ export function addFountainWater(group, x, y, z, radius) {
   try { quality = localStorage.getItem('sample:water-quality') ?? 'auto'; } catch { /* storage unavailable */ }
   if (quality !== 'high' && !(quality === 'auto' && typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches)) return null;
   const size = quality === 'high' ? 512 : 256;
+  // Tileable normal maps keep the water independent of network assets.
+  const normalMap = (phase) => {
+    const n = 64, data = new Uint8Array(n * n * 4);
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const u = i / n * Math.PI * 2, v = j / n * Math.PI * 2;
+        const dx = .12 * Math.cos(3 * u + 2 * v + phase) + .06 * Math.cos(7 * u - 4 * v);
+        const dy = .10 * Math.sin(2 * u - 3 * v + phase) + .05 * Math.sin(4 * u + 7 * v);
+        const k = (j * n + i) * 4;
+        data[k] = Math.round((dx * .5 + .5) * 255);
+        data[k + 1] = Math.round((dy * .5 + .5) * 255);
+        data[k + 2] = Math.round((Math.sqrt(1 - dx * dx - dy * dy) * .5 + .5) * 255);
+        data[k + 3] = 255;
+      }
+    }
+    const texture = new THREE.DataTexture(data, n, n);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.needsUpdate = true;
+    return texture;
+  };
   const surface = new Water(new THREE.CircleGeometry(radius, 48), {
-    color: 0x649eae, scale: 2, flowDirection: new THREE.Vector2(1, 0.4),
-    textureWidth: size, textureHeight: size
+    color: 0xb5d1d2, scale: 0.8, flowSpeed: 0.035, reflectivity: 0.025,
+    flowDirection: new THREE.Vector2(1, 0.4),
+    textureWidth: size, textureHeight: size,
+    normalMap0: normalMap(0), normalMap1: normalMap(2.1)
   });
   surface.rotation.x = -Math.PI / 2;
   surface.position.set(x, y, z);
