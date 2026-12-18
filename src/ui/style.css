@@ -1716,3 +1716,10 @@ body > :not(#canvas-container):not(canvas):not(.chat-bubble-layer) {
 .screen-browser .screen-browser-expand[hidden] { display: none; }
 .screen-browser .screen-browser-expand { position: absolute; top: 4px; right: 4px; z-index: 2; background: #26323ae6; color: #fff; border: 1px solid #ffffff55; }
 .screen-browser .screen-browser-expand:hover:not(:disabled) { background: #26323a; }
+
+/* Inline start page for monitor browser tabs. */
+.screen-browser-home { flex: 1; min-height: 0; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
+.screen-browser-home[hidden] { display: none; }
+.screen-browser-home form { display: flex; flex-wrap: wrap; gap: 8px; width: min(100%, 480px); }
+.screen-browser-home input { flex: 1 1 180px; min-width: 0; padding: 12px; border-radius: 6px; }
+.screen-browser-home button { min-height: 44px; padding: 8px 16px; }
