@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { dampSpeed } from '../src/util.js';
 import * as THREE from 'three';
 import { AvatarController } from '../src/avatar/avatar-controller.js';
 import { createTrackedHands, followBlend, createGait } from '../src/avatar/pose.js';
@@ -174,4 +175,14 @@ test('gait pose snapshot preserves the multiplayer pose layout', () => {
   const gait = createGait();
   Object.assign(gait.state, { walk: 0.5, run: 0.2, sprint: 0.1, cycle: 2 });
   assert.deepEqual(gait.pose(1, 0.3, 0.2, 0), [1, 0.3, 0.2, 0, 0.5, 0.2, 0.1, 2]);
+});
+
+test('speed response is independent of frame subdivision', () => {
+  for (const [from, to] of [[0, 2], [2, 0]]) {
+    const single = dampSpeed(from, to, 0.2, 5, 8);
+    let split = from;
+    for (let i = 0; i < 12; i++) split = dampSpeed(split, to, 0.2 / 12, 5, 8);
+    assert.ok(Math.abs(single - split) < 1e-10);
+    assert.equal(dampSpeed(from, to, 0, 5, 8), from);
+  }
 });
