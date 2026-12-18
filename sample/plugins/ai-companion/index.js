@@ -281,6 +281,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
 
       // 近づくと、AIの仲間の設定を開ける（参加者の設定と同じ案内ボタン）
       context.register('interactable', 'ai-companion', {
+        stage: 'fallback',
         action: () =>
           body?.isVisible()
             ? {
