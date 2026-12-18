@@ -279,6 +279,24 @@ export function createGarden(gardenGroup) {
   const emblem = mesh(new THREE.TorusGeometry(0.65, 0.12, 8, 24), glow, -16, 3.25, -9.72);
   emblem.rotation.z = Math.PI / 4;
 
+  // Interactive surfaces are owned by their respective plugins, not static batches.
+  const boardCanvas = document.createElement('canvas');
+  boardCanvas.width = 768;
+  boardCanvas.height = 384;
+  const boardContext = boardCanvas.getContext('2d');
+  boardContext.fillStyle = '#f8fafc';
+  boardContext.fillRect(0, 0, 768, 384);
+  const boardTexture = new THREE.CanvasTexture(boardCanvas);
+  boardTexture.colorSpace = THREE.SRGBColorSpace;
+  box(-16, 1.6, 5, 4.2, 2.2, 0.15, metal);
+  const board = mesh(new THREE.PlaneGeometry(4, 2), new THREE.MeshBasicMaterial({ map: boardTexture }), -16, 1.6, 5.09);
+  board.name = 'garden-whiteboard';
+  for (const x of [-17.8, -14.2]) box(x, 0.55, 5, 0.15, 1.1, 0.3, metal);
+  solid(-16, 5, 4.2, 0.3);
+  const screen = mesh(new THREE.PlaneGeometry(7.2, 2.4), new THREE.MeshBasicMaterial({ color: 0x101820 }), 0, 1.9, 10.32);
+  screen.rotation.y = Math.PI;
+  screen.name = 'garden-stage-screen';
+
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
   // One instanced draw call for the fountain droplets.
@@ -323,5 +341,5 @@ export function createGarden(gardenGroup) {
     }
   }
   update(0);
-  return { colliders, seats, update };
+  return { colliders, seats, update, boardTexture, screen };
 }
