@@ -122,6 +122,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         finally { busy = false; }
       }
       async function finish() {
+        sendAppend();
         stop();
         if (!owns) return;
         busy = true;
@@ -154,17 +155,49 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
           apply: v => {
             if (owns) return;
             stop();
+            for (const id of previews.keys()) if (id % chunkKeys.length === index) previews.delete(id);
             receivedChunks[index] = v.map((s, i) => {
               const decoded = { id: s.id, color: s.color, width: s.width, points: decodePoints(s.data) };
               sequence = Math.max(sequence, decoded.id);
               return JSON.stringify(decoded) === JSON.stringify(receivedChunks[index][i]) ? receivedChunks[index][i] : decoded;
             });
-            strokes = receivedChunks.flat().sort((a, b) => a.id - b.id);
+            strokes = receivedChunks.flat().filter(s => !previews.has(s.id)).concat([...previews.values()]).sort((a, b) => a.id - b.id).slice(-32);
             rebuild();
           },
           equal: (a, b) => JSON.stringify(a) === JSON.stringify(b)
         });
       }
+      // Low-latency append events are provisional; locked snapshots remain
+      // authoritative and repair missed events or late joins.
+      const previews = new Map();
+      const eventName = key + ':append';
+      let pending = null;
+      let sendClock = 0;
+      function sendAppend() {
+        if (!pending) return;
+        const packet = pending;
+        pending = null;
+        if (owns && mp?.isConnected()) context.hooks.emit('multiplayer:send', eventName, {
+          id: packet.id, offset: packet.offset, color: packet.color, width: packet.width,
+          data: encodePoints(packet.points)
+        });
+      }
+      context.hooks.on('multiplayer:event', (name, packet, sender) => {
+        if (name !== eventName || owns || !packet || sender?.id !== equippedOwner) return;
+        if (!Number.isSafeInteger(packet.id) || packet.id <= 0 || !Number.isInteger(packet.offset) || packet.offset < 0 || packet.offset >= 256) return;
+        if (mp?.locks.owner(chunkKeys[packet.id % chunkKeys.length]) !== sender.id) return;
+        let points;
+        try { points = decodePoints(packet.data); } catch { return; }
+        if (!points.length || points.length > 24 || packet.offset + points.length > 256) return;
+        const base = previews.get(packet.id) ?? strokes.find(s => s.id === packet.id);
+        if ((base?.points.length ?? 0) !== packet.offset) return;
+        const next = { id: packet.id, color: packet.color, width: packet.width, points: [...(base?.points ?? []), ...points] };
+        if (!validStroke(next)) return;
+        if (!previews.has(next.id) && previews.size >= 32) return;
+        previews.set(next.id, next);
+        strokes = [...strokes.filter(s => s.id !== next.id), next].sort((a,b) => a.id-b.id).slice(-32);
+        rebuild();
+      });
       context.register('interactable', key + '.controls', { action: () => [
         { label: drawing ? '描画終了' : '描画開始', visible: () => active() && equipped, run: async () => {
           if (drawing) await finish();
@@ -235,6 +268,8 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         tip.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(pen.quaternion), 0.12);
         pen.material.color.setHex(erasing ? 0xaaaaaa : colors[color]);
         pen.visible = true;
+        sendClock += dt;
+        if (sendClock >= 0.1) { sendClock = 0; sendAppend(); }
         if (!drawing) return;
         const p = tip.toArray().map(n => Math.round(n * 100) / 100);
         if (!validPoint(p)) return;
@@ -245,6 +280,9 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
           current = { id: newStrokeId(), color, width, points: [] };
           strokes = [...strokes.slice(-31), current];
         }
+        if (pending && (pending.id !== current.id || pending.points.length >= 24)) sendAppend();
+        if (!pending) pending = { id: current.id, offset: current.points.length, color: current.color, width: current.width, points: [] };
+        pending.points.push(p);
         const next = { ...current, points: [...current.points, p] };
         strokes = [...strokes.slice(0, -1), next];
         current = next;
