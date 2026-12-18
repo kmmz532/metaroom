@@ -115,7 +115,7 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
       for(const map of [closetPressure,closetCooldown]) if(map.has(oldId)){map.set(newId,map.get(oldId));map.delete(oldId);}
     }
   }
-  const canAdvance = () => state.phase === 'safe' && livingMembers(state).length>0 && !livingMembers(state).some(([, hidden]) => hidden) &&
+  const canAdvance = () => (state.phase === 'safe' || difficultyOf(state) === 'hard' && state.phase === 'rebound' && state.pass > 0) && livingMembers(state).length>0 && !livingMembers(state).some(([, hidden]) => hidden) &&
     (!planRoom(state.seed, state.room, difficultyOf(state)).keyPlace || state.key) && finaleReady(state) && objectiveReady(state);
   function act(id, kind, index, room = state.room) {
     const member = memberOf(id);
@@ -220,7 +220,7 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
       return true;
     }
     if (kind === 'pick-lock') {
-      if (state.phase !== 'safe' || state.key || !planRoom(state.seed, room, difficultyOf(state)).keyPlace || lockpickCount(state,id) === 0) return false;
+      if (!(state.phase === 'safe' || difficultyOf(state) === 'hard' && state.phase === 'rebound') || state.key || !planRoom(state.seed, room, difficultyOf(state)).keyPlace || lockpickCount(state,id) === 0) return false;
       member[2]=member[2].replace('P','');
       state.stats[4]++;
       state.key = true;state.keyMethod='pick';
