@@ -158,6 +158,7 @@ const me = createPlayer(app, {
 });
 const { avatar, movement, sitState } = me;
 const player = me.group;
+if (globalThis.metaroomSample) globalThis.metaroomSample.player = me;
 host.use(avatarCustomize({ player: me, storageKey: 'sample:avatar-custom' }));
 // エモートと表情のカスタマイズ（メニューの「エモート」「表情」に項目を加える）
 host.use(emoteCustomize({ player: me }));

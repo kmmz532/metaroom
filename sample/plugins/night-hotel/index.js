@@ -5,7 +5,7 @@ import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, en
 import * as THREE from 'three';
 import { createRun, MAX_PLAYERS, othersClosetMoves, isEliminated, livingMembers, difficultyOf, searchHintDelay, DIFFICULTIES, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, firstRoom, checkpoint, checkpointsFor, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS, CHASE_MIN_SPEED, CHASE_CROUCH_SPEED } from './game.js';
 import { doorNumber, planRoom, ROOM_COUNT, roomPositions, isChaseRoom } from '../../rooms/night-hotel/room-plan.js';
-import { createDoor, createHotelRoom, createPalette, disposeHotel, doorHandleAt } from '../../rooms/night-hotel/index.js';
+import { createDoor, createPalette, disposeHotel, doorHandleAt } from '../../rooms/night-hotel/index.js';
 import { createHotelSound, ambientAnchor, ambientLight, threatWarningLight, threatWarningSound } from './sound.js';
 import { createFlashlight, createRemoteBeams } from '../../rooms/night-hotel/flashlight.js';
 import { createTerminalView } from './terminal-view.js';
@@ -19,7 +19,7 @@ import { createHotelTouchUi } from './touch-ui.js';
 import { prefetchHotelArt } from '../../rooms/night-hotel/art.js';
 import { lighterModel, lockpickModel, keyModel, disposeItem, lockFrame, placeHandTool, resetHeldModels } from '../../rooms/night-hotel/items.js';
 import { createHotelLights } from '../../rooms/night-hotel/render.js';
-import { optimizeRoom, prepareHotelRoom, runFor } from '../../rooms/night-hotel/optimize.js';
+import { prepareHotelRoom, runFor } from '../../rooms/night-hotel/optimize.js';
 import { createDoorCamera, updateCutaway, keepCameraOutsideFurniture } from '../../rooms/night-hotel/cutaway.js';
 import { closetPeekPose, closetCameraMode, outsideClosetCamera } from '../../rooms/night-hotel/closet-view.js';
 import { lowPassOverlap, chaseVisualRoute, chaseIntroProgress, chaseSource } from '../../rooms/night-hotel/chase-layout.js';
@@ -416,13 +416,18 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       // while the player is still elsewhere (area.preview, see world/area-warmup.js).
       let warmMaterials = [];
       async function previewRoom() {
-        const sample = createHotelRoom(scene, roomPalette, 2, planRoom(1, 2), roomPositions(1)[1]);
-        optimizeRoom(sample);
+        const steps = prepareHotelRoom(roomPalette, 2, planRoom(1, 2), roomPositions(1)[1]);
+        let sample = null;
+        while (!sample) {
+          runFor(steps, 4, (room) => { sample = room; });
+          await new Promise((resolve) => setTimeout(resolve, 16));
+        }
         // Loaded models also use double-sided materials, with and without a texture.
         // Disposing a program's last material deletes the program, so these two are kept.
         if (!warmMaterials.length) warmMaterials = [roomPalette.wood, roomPalette.trim].map((material) => Object.assign(material.clone(), { side: THREE.DoubleSide }));
         sample.group.add(...warmMaterials.map((material) => new THREE.Mesh(new THREE.PlaneGeometry(.1, .1), material)));
         sample.group.visible = false;
+        scene.add(sample.group);
         // Models already loaded are mounted in the following microtasks.
         await new Promise((resolve) => setTimeout(resolve, 50));
         return {
