@@ -33,6 +33,10 @@ npm のスコープ（`@metaroom`）は、公開の前に取得する。取得�
 | モジュール | 内容 |
 | --- | --- |
 | `player/player.js` | プレイヤーの各部品の組み立てと、毎フレームの更新 |
+| `shader-readiness.js` | 表示する物のシェーダーが揃うまで描画を待つ処理と、シェーダーの作成の共通部分 |
+| `world/area-warmup.js` | 未表示のエリアのシェーダーとテクスチャの先行準備 |
+| `hitch-log.js` | 描画が停止したフレームの記録 |
+| `offscreen-image.js` | 場面を画面外で描いて画像にする処理 |
 | `player/player-input.js` | キー・右クリック・ピンチ・画面のボタンと操作の接続 |
 | `player/player-interaction.js` | 近くの操作の選択と案内の表示 |
 | `player/player-menu.js`・`player/player-settings.js` | アクションメニューと設定画面の標準の項目 |

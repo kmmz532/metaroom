@@ -84,6 +84,9 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
     });
     yield;
     const jobs = shaderJobs(samples(id));
+    // 前に頼んだシェーダーが完成してから次を頼む（溜まると、次に頼んだときに描画が止まる）
+    const until = performance.now() + READY_SECONDS * 1000;
+    const allReady = () => performance.now() > until || renderer.info.programs.every((program) => known.has(program) || program.isReady());
     while (jobs.length) {
       showing(id, preview, () => {
         const count = renderer.info.programs.length;
@@ -92,12 +95,11 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
           compileSample(renderer, scene, camera, object, { toTexture });
         }
       });
-      yield;
+      do yield;
+      while (!allReady());
     }
 
     const programs = renderer.info.programs.filter((program) => !known.has(program));
-    const until = performance.now() + READY_SECONDS * 1000;
-    while (performance.now() < until && programs.some((program) => !program.isReady())) yield;
     let started = performance.now();
     for (const program of programs) {
       if (!renderer.info.programs.includes(program)) continue;

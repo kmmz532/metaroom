@@ -118,6 +118,10 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 | `colliders()` | 省略可。このエリアにいる間の当たり判定の箱の配列 |
 | `supports()` | 省略可。このエリアにいる間の乗れる箱の配列 |
 | `group` | 省略可。このエリアの three.js のグループ。今いるエリアと、出入口を通って移る先のエリアだけを表示する。ほかのエリアも見せるときは、フック `area:visible`（書き換え。表示するかとエリアの ID）で `true` を返す |
+| `prepare()` | 省略可。表示する前に読み込む素材があれば、読み込んで Promise を返す。下記の先行準備の最初に呼ぶ |
+| `preview()` | 省略可。入るまで中身を作成しないエリアが、`group` の代わりに先行準備用の見本を返す（Promise も可）。値は `{ group, show(draw), dispose() }`。`group` はシーンに追加した見本、`show(draw)` はそのエリアのライトと霧を設定して `draw` を呼び、元に戻す関数、`dispose()` は準備の終了時に呼ぶ後始末とする |
+
+createPlayer は、`group` か `preview` を持つ未表示のエリアについて、起動の3秒後からシェーダーの作成とテクスチャの転送を1フレームずつ進める。エリアを登録するだけで有効になり、初めて入ったときの停止を防ぐ。
 
 createPlayer は、今いるエリアの範囲にプレイヤーとカメラを収め、写真モードのカメラの範囲（`bounds` の既定）にも使う。今いるエリアは portal プラグインのエリアとし、portal がなければ最初に登録したエリアとする。出入口を通る間は、カメラの範囲を行き先のエリアへ滑らかに移す。エリアを1つも登録しなければ、範囲には収めない。`createAreas(host, { current, next })` で、createPlayer を使わずに作ることもできる。
 
@@ -234,6 +238,7 @@ setup(context) {
 | `render:frame` | 書き換え | 1フレームを描画する関数と、描画に使うカメラ。包んだ関数を返す（画面全体の効果など）。撮影の描画にも適用する |
 | `render:rate` | 書き換え | 1秒間に処理するフレーム数の目安。操作中は60、操作とカメラの動きがない間は30（1分で15）。映像の表示中とほかの参加者がいる間は30以上。画質「高」とVRでは呼ばない |
 | `player:render` | 通知 | 描画に使うカメラ。描画の直前に呼ぶ |
+| `frame:hitch` | 通知 | 処理が50 ms以上、または間隔が100 ms以上になったフレームの記録 `{ at, gap, work, programs, textures }`。`programs`・`textures` は、その間に増えたシェーダーとテクスチャの数 |
 | `photo:render` | 書き換え | 撮影の描画をする関数。包んだ関数を返す（画面のテクスチャを差し替えてから描画するなど） |
 | `photo:change` | 通知 | 写真モードの状態 `{ active, movesAvatar, ... }`。開始・終了と、移動の対象を切り替えたとき |
 | `object:material` | 書き換え | 置く物の素材と `{ id, def, mesh, object }`。物を置くときに素材ごとに呼ぶ。置いた後に登録しても、置いてある物には適用しない |
@@ -489,7 +494,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 
 ## createMetaroom
 
-アプリの土台をまとめて作る。言語、プラグインのホスト、描画（`scene`・`camera`・`renderer`）、画面の枠、通知、ダイアログ、キー操作（`createControls`）、設定画面、アクションメニューを返す。`start(update)` で描画ループを始め、毎フレーム `update(dt)` の後に `frame` フックを呼んで描画する。`update` が自分で描画した場合は `true` を返す。既定と別のカメラを使う場合は `{ camera, rendered }` を返す。`frame` フックと描画にはそのカメラを使用し、`rendered` が `true` であれば描画を省略する。部屋・物・プラグインはアプリが登録する。`start` は `simulation:tick` の時計も開始する。`stop()` は描画と時計を停止する。描画・姿勢の補間・物理は `player:update` に残し、ネットワーク送信やゲームの進行には `simulation:tick` を使う。マルチプレイの `remoteStates()` は補間前の最新受信位置・姿勢を返す。ブラウザやOSがページを完全に停止した場合の動作は保証しない。
+アプリの土台をまとめて作る。言語、プラグインのホスト、描画（`scene`・`camera`・`renderer`）、画面の枠、通知、ダイアログ、キー操作（`createControls`）、設定画面、アクションメニューを返す。`start(update)` で描画ループを始め、毎フレーム `update(dt)` の後に `frame` フックを呼んで描画する。`update` が自分で描画した場合は `true` を返す。既定と別のカメラを使う場合は `{ camera, rendered }` を返す。`frame` フックと描画にはそのカメラを使用し、`rendered` が `true` であれば描画を省略する。部屋・物・プラグインはアプリが登録する。`start` は `simulation:tick` の時計も開始する。`stop()` は描画と時計を停止する。起動時と、表示するエリアの組み合わせが変わったときは、表示する物のシェーダーが揃うまで描画を待ち、前の画面を維持する（上限6秒。その間も入力と更新は続く。VRとレンダーターゲットへの描画は待たない）。`hitches()` は `frame:hitch` の記録を最大100件返す。`?debug` を付けた場合はコンソールにも出力する。描画・姿勢の補間・物理は `player:update` に残し、ネットワーク送信やゲームの進行には `simulation:tick` を使う。マルチプレイの `remoteStates()` は補間前の最新受信位置・姿勢を返す。ブラウザやOSがページを完全に停止した場合の動作は保証しない。
 
 `modal` は画面（モニター・選択画面・パネルなど）を開いている間を表す。`open(id)`・`close(id)` で開閉し、`isOpen(id)` で確かめる。`id` を省略した `isOpen()` は、どれか1つでも開いているか、ダイアログを開いているときに `true` を返す。開閉はフック `modal:change` で知らせる。アクションメニューと createPlayer の部屋の操作は、開いている間は止まる。
 
@@ -547,6 +552,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 |---|---|
 | `createCharacter({ actor, hipY, resolveEmote, onStep, movement, sitting })` | 1人分の移動・姿勢・着席・歩行・エモート（`metaroom/player/character.js`）。自分のプレイヤー・ほかの参加者・AIに共通とする。入力は `step(dt, move)`・`act(id, params)`、または受信した状態を渡す `receive(state)` と `follow(dt)`、出力は `pose()`・`action()`・`render(ref, dt, action)` とする。視点を持たない人物の移動は `worldMove(dx, dz, { speed, turnRate })` で作る |
 | `createMovement(context)` | プレイヤーの移動・姿勢・当たり判定。部屋の範囲や当たり判定、入力は引数で渡す（`src/player/movement.js` の先頭に一覧がある） |
+| `renderToCanvas(renderer, scene, camera, { width, height })` | 場面を画面外で描き、背景が透明な canvas を Promise で返す（`metaroom/offscreen-image.js`）。持ち物の画像などに使用する。レンダラーを追加で作成せず、シェーダーの完成を待つ間も画面の描画を止めない |
 | `createActions({ registries, distanceTo, reach, accept, hooks, canAct, onChange })` | 登録先 `interactable` から近くの操作を選ぶ。`update()` を毎フレーム呼び、選んだ操作が変わると `onChange` を呼ぶ。`run()` で実行する。`accept(action)` で候補を絞る |
 | `createDialog({ t, hooks })` | 共通のダイアログ。一度に1つだけ開く |
 | `lang` | コアの言語ファイル（`metaroom.*`）。翻訳の関数に追加して使う |
