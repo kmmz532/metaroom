@@ -231,9 +231,14 @@ export function surfaceUV(geometry, material) {
     const size = geometry.boundingBox.getSize(new THREE.Vector3());
     const around = Math.max(size.x, size.z) * Math.PI;
     const turns = Math.max(1, Math.round(around / tile[grain ? 1 : 0]));
+    // A turned profile is measured along its curve, so that ledges are not streaked.
+    const points = geometry.type === 'LatheGeometry' ? geometry.parameters.points : null;
+    const lengths = [0];
+    for (let j = 1; j < points?.length; j++) lengths.push(lengths[j - 1] + points[j].distanceTo(points[j - 1]));
     for (let i = 0; i < uv.count; i++) {
-      if (grain) uv.setXY(i, (uv.getY(i) * size.y) / tile[0], uv.getX(i) * turns);
-      else uv.setXY(i, uv.getX(i) * turns, (uv.getY(i) * size.y) / tile[1]);
+      const v = points ? lengths[i % points.length] : uv.getY(i) * size.y;
+      if (grain) uv.setXY(i, v / tile[0], uv.getX(i) * turns);
+      else uv.setXY(i, uv.getX(i) * turns, v / tile[1]);
       // The flat ends of a cylinder are cut from the sheet.
       if (geometry.type === 'CylinderGeometry' && Math.abs(geometry.attributes.normal.getY(i)) === 1) uv.setXY(i, position.getX(i) / tile[0], position.getZ(i) / tile[1]);
     }
