@@ -1660,3 +1660,7 @@ body > :not(#canvas-container):not(canvas):not(.chat-bubble-layer) {
 .metaroom-screen.display-operating { z-index: 1 !important; pointer-events: auto !important; }
 .metaroom-screen.display-operating iframe { pointer-events: auto; }
 .display-operation-exit { position: fixed; top: 16px; right: 16px; z-index: 10000; }
+
+.screen-browser-tabs button { display: inline-flex; align-items: center; gap: 6px; max-width: 240px; }
+.screen-browser-tabs button span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen-browser-tabs button img[hidden], .screen-browser-tabs button span[hidden] { display: none; }
