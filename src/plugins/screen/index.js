@@ -324,6 +324,7 @@ export default function screen(options = {}) {
       let capture;
       let active;
       let generation = 0;
+      let lastCapture = -Infinity;
       context.hooks.filter('render:frame', (draw) => () => {
         const screen = api.operatingScreen();
         const result = draw();
@@ -331,6 +332,7 @@ export default function screen(options = {}) {
           if (active) api.setOperationClip(active.id, null);
           active = screen;
           generation++;
+          lastCapture = -Infinity;
           if (screen) api.setOperationClip(screen.id, 'inset(100%)');
         }
         if (!screen || !context.renderer) {
@@ -348,7 +350,9 @@ export default function screen(options = {}) {
           return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
         });
         capture ??= createVisibilityCapture(context.renderer);
-        if (!capture.pending) {
+        const now = performance.now();
+        if (!capture.pending && now - lastCapture >= (overlap ? 100 : 50)) {
+          lastCapture = now;
           const version = generation;
           const element = screen.element;
           const transform = element.wrapper.style.transform;
