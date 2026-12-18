@@ -8,8 +8,11 @@ export function createGarden(gardenGroup) {
   gardenGroup.add(group);
   group.position.set(GARDEN.x, 0, GARDEN.z);
   const colliders = [];
+  const seats = [];
   const material = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
   const grass = material(0x64864a);
+  const water = material(0x5599ad, { roughness: 0.24, metalness: 0.15 });
+  const basin = material(0xa9aaa1);
   const stone = material(0xbcb5a5);
   const edge = material(0x8d8a7e);
   const wood = material(0x79563b);
@@ -92,6 +95,9 @@ export function createGarden(gardenGroup) {
         box(x, 0.22, z + dz, 0.48, 0.44, 0.09, metal);
       }
       solid(x, z, 0.65, 1.8);
+      for (const dz of [-0.43, 0.43]) {
+        seats.push({ x: GARDEN.x + x - side * 0.08, wz: GARDEN.z + z + dz, seatY: 0.54, faceYaw: -side * Math.PI / 2 });
+      }
     }
 
     for (const z of [-9.5, 9.5]) {
@@ -103,7 +109,36 @@ export function createGarden(gardenGroup) {
     }
   }
 
+  // A fountain beside the northern path, leaving both portal approaches open.
+  const fountainX = -4.5;
+  const fountainZ = -10;
+  mesh(new THREE.CylinderGeometry(1.65, 1.75, 0.35, 32), basin, fountainX, 0.175, fountainZ);
+  mesh(new THREE.CylinderGeometry(1.47, 1.47, 0.025, 32), water, fountainX, 0.36, fountainZ);
+  const rim = mesh(new THREE.TorusGeometry(1.56, 0.09, 8, 32), basin, fountainX, 0.39, fountainZ);
+  rim.rotation.x = -Math.PI / 2;
+  mesh(new THREE.CylinderGeometry(0.22, 0.45, 0.85, 16), basin, fountainX, 0.75, fountainZ);
+  mesh(new THREE.CylinderGeometry(0.65, 0.32, 0.18, 24), basin, fountainX, 1.2, fountainZ);
+  mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.025, 24), water, fountainX, 1.3, fountainZ);
+  solid(fountainX, fountainZ, 3.5, 3.5);
+
+  // Low shrubs frame the outer lawn without obstructing the mirror or gates.
+  for (const side of [-1, 1]) {
+    for (const z of [-12.5, -10.8, -7.2, -3.8, 3.8, 7.2, 10.8, 12.5]) {
+      const x = side * 13.1;
+      const shrub = mesh(new THREE.IcosahedronGeometry(0.55, 1), leaves[(Math.round(Math.abs(z) * 10)) % 3], x, 0.42, z);
+      shrub.scale.set(1, 0.85, 1.35);
+      solid(x, z, 1.1, 1.4);
+    }
+  }
+  // Additional canopy clusters soften the regular silhouette of the trees.
+  for (const side of [-1, 1]) {
+    for (const z of [-9, -5, 5, 9]) {
+      const crown = mesh(new THREE.IcosahedronGeometry(0.85, 1), leaves[2], side * 12.3 + side * 0.35, 3.35, z - 0.65);
+      crown.scale.set(1.15, 0.85, 1);
+    }
+  }
+
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
-  return { colliders };
+  return { colliders, seats };
 }
