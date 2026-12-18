@@ -592,7 +592,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
               ?buildMessages({shots:examples(t),system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts:situation,tools:offered,history:self?[]:history.slice(-4),text:userText})
               :{messages:buildConversationMessages({system:t('aiCompanion.prompt.conversation'),name:displayName(),facts:worldQuestion(userText)||after?situation:[],history:after?[]:history,text:userText}),tools:[]};
             const valid=()=>version===requestVersion&&present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!sender||people().some(p=>p.id===sender));
-            let raw=await brain.reply(prompt.messages,{structured:actionRequest,tools:prompt.tools,reasoning:useReasoning&&!actionRequest&&!self&&!after,onThought: text => { if (valid() && showThoughts) chat.overlay.show({ name: `${displayName()} (Thinking)`, text, kind: 'chat' }); }});
+            let raw=await brain.reply(prompt.messages,{structured:actionRequest,tools:prompt.tools,reasoning:useReasoning&&!after,onThought: text => { if (valid() && showThoughts) chat.overlay.show({ name: `${displayName()} (Thinking)`, text, kind: 'chat' }); }});
             if(!valid())continue;
             let call=parseAgentOutput(raw);
             const choices=!actionRequest&&!after?choiceOptions(text):null;
