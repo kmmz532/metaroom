@@ -1,4 +1,4 @@
-import { perceivedPhase } from './game.js';
+import { perceivedPhase, junctionBacktrack } from './game.js';
 import { beamAim, createEquipment } from './item-draw.js';
 import { createStamina } from './stamina.js';
 // AIの仲間（ai-companion プラグイン）が、ホテルでどう動くかを決める。
@@ -408,7 +408,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     }
     const helping = auto && order === 'follow' && roomTime > HELP_DELAY && playerRoom === frontier;
     const opening = auto && helping && ready && !checked.has('door:undefined');
-    if (order === 'open' && !lead || (lead || opening) && ready) {
+    if (!junctionBacktrack(s) && (order === 'open' && !lead || (lead || opening) && ready)) {
       if (opening && body.blocked) {
         checked.add('door:undefined');
         return finish({ face: player });
@@ -432,7 +432,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     }
     decisionCooldown = Math.max(0, decisionCooldown - dt);
     if (hard && auto && helping && !lead && order === 'follow' && !decisionPending && !decisionRequest && (!decisionCooldown || decisionEvent && decisionCooldown<=9)) {
-      decisionRequest = { id: ++decisionSerial, room: s.room, run: runKey, createdAt:performance.now(), facts: { room: s.room, keyFound: s.key, stamina: Math.round(stamina.value), distanceToFriend: Math.round(distance(at,player)), doors: frontier.sideDoors.filter(d=>observedDoors.has(d.index)).map(d=>({id:String.fromCharCode(65+d.index),open:sideOpen(s,s.room,d.index),distance:Math.round(distance(at,d.target)*10)/10,visited:[...visitedPoints].some(p=>p.startsWith(`door:${d.index}:`))})), exploredPoints: visitedPoints.size, visibleKey: discovered.has('key') } };
+      decisionRequest = { id: ++decisionSerial, room: s.room, run: runKey, createdAt:performance.now(), facts: { room: junctionBacktrack(s) ? null : s.room, keyFound: s.key, stamina: Math.round(stamina.value), distanceToFriend: Math.round(distance(at,player)), doors: frontier.sideDoors.filter(d=>observedDoors.has(d.index)).map(d=>({id:String.fromCharCode(65+d.index),open:sideOpen(s,s.room,d.index),distance:Math.round(distance(at,d.target)*10)/10,visited:[...visitedPoints].some(p=>p.startsWith(`door:${d.index}:`))})), exploredPoints: visitedPoints.size, visibleKey: discovered.has('key') } };
       decisionCooldown = 12;
       decisionEvent=false;
     }
@@ -567,7 +567,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       if (room.plan.keyPlace) keys.push(s.key ? 'hotel.ai.hasKey' : 'hotel.ai.needsKey');
       if (!objectiveReady(s)) keys.push('hotel.ai.lever');
       if (hasRoomBit(s.broken, s.room)) keys.push('hotel.ai.dark');
-      return [['hotel.ai.room', { number: s.room, count: ROOM_COUNT }], ...keys.map((key) => [key])];
+      return [['hotel.ai.room', { number: junctionBacktrack(s) ? '---' : s.room, count: ROOM_COUNT }], ...keys.map((key) => [key])];
     }
   };
 }
