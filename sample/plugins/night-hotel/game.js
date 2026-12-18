@@ -5,6 +5,8 @@ export const isChasePhase = phase => phase==='chase-intro'||phase==='chase';
 export const hasRoomBit = (mask,room) => Math.floor(mask/2**(room-1))%2===1;
 export const setRoomBit = (mask,room,on=true) => hasRoomBit(mask,room)===on?mask:mask+(on?1:-1)*2**(room-1);
 export const chasePosition = (positions,elapsed) => positions[CHASE_START-1].centre+positions[CHASE_START-1].depth/2+7-2.25*elapsed;
+export const CHASE_MIN_SPEED = 3.7;
+export const CHASE_CROUCH_SPEED = 2.35;
 export const DIFFICULTIES = ['classic','hard'];
 export const difficultyOf = s => s?.difficulty ?? 'classic';
 export const validDifficulty = value => DIFFICULTIES.includes(value);
