@@ -160,7 +160,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       staminaTrack.hidden = true;
       staminaTrack.append(staminaMeter);
       hud.querySelector('.night-hotel-inventory').append(staminaTrack);
-      let stamina = 100, staminaSpent = false, staminaRun = '', sprintActive = false, exhaustionTime = 0;
+      let stamina = 100, staminaSpent = false, staminaRun = '', sprintActive = false, exhaustionTime = 0, exhaustionPending = false;
       const touchUi=createHotelTouchUi({hud,app:context.app,hooks,player,t});
       const inHotel = () => localRoom !== null && portal.area() === 'night-hotel';
       const spectating=()=>inHotel()&&!terminal(snapshot?.phase)&&isEliminated(snapshot,self());
@@ -1273,7 +1273,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (staminaSpent) return 2.15;
         if (!sprintActive) return 1.6;
         stamina = Math.max(0, stamina - Math.max(0, input.dt || 0) * 10);
-        if (stamina === 0) { staminaSpent = true; exhaustionTime = 3; return 0; }
+        if (stamina === 0) { staminaSpent = true; exhaustionTime = 3; exhaustionPending = true; return 0; }
         return stamina > 50 ? 4.2 : 3;
       });
       hooks.filter('player:crouch-speed', speed=>inHotel()&&snapshot?.phase==='chase'?Math.max(CHASE_CROUCH_SPEED,speed):speed);
@@ -1364,8 +1364,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const hard = inHotel() && Boolean(snapshot) && difficultyOf(snapshot) === 'hard';
         staminaTrack.hidden = !hard;
         const key = hard ? `${snapshot.seed}:${snapshot.attempt}` : '';
-        if (key !== staminaRun) { staminaRun = key; stamina = 100; staminaSpent = false; sprintActive = false; exhaustionTime = 0; }
+        if (key !== staminaRun) { staminaRun = key; stamina = 100; staminaSpent = false; sprintActive = false; exhaustionTime = 0; exhaustionPending = false; }
         if (hard) {
+          if (exhaustionPending) { exhaustionPending = false; animation.exhaustion(); }
           if (exhaustionTime > 0) {
             exhaustionTime = Math.max(0, exhaustionTime - dt);
           } else if (!sprintActive || staminaSpent) {
