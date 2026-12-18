@@ -52,6 +52,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   let slot = null; // ついて歩くときの立ち位置 { from: 決めたときのプレイヤーの位置, at }
   let pace = 0; // 歩く速さ。急に歩き出したり止まったりしないよう、目標の速さへ少しずつ近づける
   let walking = false;
+  let visualSpeed = 0;
   let lastFriend = null;
   const friendVelocity = { x: 0, z: 0 };
   let placed = false;
@@ -135,6 +136,12 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     path = null;
     planAge = Infinity;
     stuck = 0;
+    pace = 0;
+    visualSpeed = 0;
+    slot = null;
+    walking = false;
+    lastFriend = null;
+    friendVelocity.x = friendVelocity.z = 0;
     placed = true;
   }
 
@@ -213,11 +220,13 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       if (stuck > STUCK_SECONDS && intent.rescue) beside();
       const rate = intent.crouch ? CROUCH : intent.run ? RUN : WALK;
       pace = path ? THREE.MathUtils.damp(pace, rate, pace < rate ? 5 : 8, dt) : 0;
-      let left = dt * Math.max(pace, 0.35);
+      let left = dt * pace;
       const from = { x: position.x, z: position.z };
       while (path?.length && left > 0) {
         const d = distance(position, path[0]);
-        const step = Math.min(left, d);
+        const heading = Math.atan2(path[0].x - position.x, path[0].z - position.z);
+        const angle = Math.abs(turn(record.heading, heading));
+        const step = Math.min(left * Math.max(0.15, Math.cos(angle * 0.5)), d);
         if (d > 1e-4) {
           position.x += ((path[0].x - position.x) * step) / d;
           position.z += ((path[0].z - position.z) * step) / d;
@@ -290,8 +299,9 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   }
 
   function render(dt, speed, intent, look) {
-    if (speed > 0) gait.advance(dt, speed);
-    gait.blend(dt, speed > 0, speed);
+    visualSpeed = THREE.MathUtils.damp(visualSpeed, speed, speed > visualSpeed ? 10 : 14, dt);
+    if (visualSpeed > 0.025) gait.advance(dt, visualSpeed);
+    gait.blend(dt, visualSpeed > 0.025, visualSpeed);
     crouch = THREE.MathUtils.damp(crouch, intent.crouch ? 1 : 0, 14, dt);
     if (record.action.id !== intent.action?.id || (record.action.params !== intent.action?.params && !sameParams(record.action.params, intent.action?.params))) {
       record.actionAt = performance.now();
