@@ -193,9 +193,9 @@ export default function videoPlayer() {
         const monitor = context.plugin('monitor');
         if (monitor) {
           stop(id);
-          return monitor.open(id, initialUrl, { t, mediaSource });
+          return monitor.open(id, initialUrl, { t, mediaSource, onPlay: url => play(id, url) });
         }
-        const browser = createScreenBrowser(initialUrl, { t, mediaSource });
+        const browser = createScreenBrowser(initialUrl, { t, mediaSource, onPlay: url => play(id, url) });
         if (!browser) return false;
         stop(id);
         if (!screens.showElement(id, browser.root, { interactive: true })) return false;
