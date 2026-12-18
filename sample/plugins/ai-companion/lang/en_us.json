@@ -104,5 +104,6 @@
   "aiCompanion.model.recovering": "The conversation model stopped responding. Reinitializing WebGPU.",
   "aiCompanion.model.replyFailed": "Conversation inference failed. Check the console for details.",
   "aiCompanion.debug.inferenceDisplay": "Show MetAI inference status",
-  "aiCompanion.debug.inferring": "Inferring"
+  "aiCompanion.debug.inferring": "Inferring",
+  "aiCompanion.model.manage": "AI model management"
 }
