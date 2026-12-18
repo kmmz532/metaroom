@@ -127,7 +127,6 @@ export function flowerGarden(kit, m) {
 
 // Outer park: a shaded pavilion, a woodland edge and a low meadow.
 export function park(kit, m) {
-  kit.ground(15, -15, 7, 6, m.gravel, 0.012);
   for (const dx of [-2.7, 2.7]) {
     for (const dz of [-2.1, 2.1]) {
       kit.box(15 + dx, 1.5, -15 + dz, 0.22, 3, 0.22, m.wood);
@@ -216,7 +215,6 @@ export function mirrorLounge(kit, m) {
 
 // West courts: a play court with the whiteboard, pen table and ball rack, and a photo arch.
 export function westCourts(kit, m) {
-  kit.ground(-14.5, -8.5, 6, 3.2, m.gravel, 0.02);
   for (const x of [-16.7, -12.3]) {
     kit.box(x, 1.65, -8.5, 0.4, 3.3, 0.4, m.accent);
     kit.solid(x, -8.5, 0.4, 0.4);
