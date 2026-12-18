@@ -190,10 +190,31 @@ export default function videoPlayer() {
           dialog.closeDialog();
           await monitor.shareScreen(id);
         };
+        const remote = document.createElement('select');
+        remote.setAttribute('aria-label', t('video-player.remote'));
+        function refreshRemote() {
+          const selected = remote.value;
+          const ids = context.plugin('monitor')?.remoteScreens() ?? [];
+          remote.replaceChildren(new Option(t('video-player.remote'), ''));
+          for (const id of ids) remote.add(new Option(id, id));
+          if (ids.includes(selected)) remote.value = selected;
+          remote.disabled = !ids.length;
+        }
+        remote.onchange = () => {
+          if (!remote.value) return;
+          const peerId = remote.value;
+          stop(id);
+          if (context.plugin('monitor')?.showRemote(id, peerId)) dialog.closeDialog();
+        };
+        refreshRemote();
+        const timer = setInterval(refreshRemote, 1000);
         buttons.append(browser, share, controls, reload, end, start);
+        panel.append(remote);
         panel.append(label, preview, status, buttons);
         refresh();
-        dialog.openDialog(`video-player:${id}`, title ?? t('video-player.title'), panel);
+        if (dialog.openDialog(`video-player:${id}`, title ?? t('video-player.title'), panel)) {
+          dialog.onDialogClose(() => clearInterval(timer));
+        } else clearInterval(timer);
       }
 
       context.on('frame', () => {
