@@ -29,6 +29,8 @@ export const lang = { ja_jp, en_us };
 
 const ID = 'ai-companion';
 const HISTORY = 6;
+// 場所ごとの説明。ゲーム中はゲームの situation() を使う
+const PLACES = { room: 'aiCompanion.prompt.lobby', garden: 'aiCompanion.prompt.garden' };
 const MOOD_SECONDS = 4;
 // 発言に合わせる表情
 const MOODS = {
@@ -447,7 +449,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             const {text,sender,version,self}=queued;queued=null;
             if(!present()||!talk||brain.status()!=='ready')continue;
             const playing=currentGame(),here=player.areas.currentId();
-            const facts=(playing?.situation()??[['aiCompanion.prompt.lobby'],['aiCompanion.prompt.area',{area:here??'-'}]]).map(([key,values])=>t(key,values));
+            const facts=(playing?.situation()??[PLACES[here]?[PLACES[here]]:['aiCompanion.prompt.area',{area:here??'-'}]]).map(([key,values])=>t(key,values));
             const offered=availableTools(actions);
             const prompt=buildMessages({system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts,tools:offered,history:history.slice(-HISTORY),text});
             const raw=await brain.reply(prompt.messages,{structured:true,tools:prompt.tools});

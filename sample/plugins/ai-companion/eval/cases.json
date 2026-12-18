@@ -1,7 +1,7 @@
 {
   "scenes": {
     "lobby": {
-      "facts": ["ロビーにいる。ロビーには、怪異の出るHOTELへの扉がある。", "今いる場所は「lobby」。", "近くに空いている椅子がある。"],
+      "facts": ["広い庭にいる。芝生、花壇、噴水、ベンチがある。", "近くに空いているベンチがある。"],
       "tools": ["follow", "wait", "circle", "spin", "jump", "wander", "emote", "sit", "stand"]
     },
     "hotel": {
