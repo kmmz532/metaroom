@@ -7,7 +7,7 @@
 //     hipY(): 立ったときの股関節の高さ / walkSpeed: 椅子へ歩く速さ（数か、数を返す関数）
 //     movement: { jumping(), isProne(), leaveProne(), resolveCollisions(pos), advanceGait(dt, speed) }
 //     canSit(seat): 座れるか（false で取りやめる） / canStand(): 立てるか
-//     isSeatOccupied(seat): ほかの参加者が座っているか
+//     isSeatOccupied(seat): ほかの参加者が座っているか / onSeated(seat): 腰が座面に着いたとき
 import * as THREE from 'three';
 import { SIT_POSE } from '../avatar/pose.js';
 import { wrapAngle } from '../util.js';
@@ -15,6 +15,7 @@ import { wrapAngle } from '../util.js';
 const SIT_RANGE = 0.9;
 const SIT_FRONT = 0.42; // 椅子の前で振り向く位置（座面中心からの距離）
 const SIT_DURATION = 0.9;
+const SIT_CONTACT = 0.72; // 腰が座面に触れ始める時点（SIT_DURATION に対する割合）
 const RISE_DURATION = 0.75;
 
 export function seatFront(seat) {
@@ -45,6 +46,7 @@ export function createSitting({
   canSit = () => true,
   canStand = () => true,
   isSeatOccupied = () => false,
+  onSeated = () => {},
   showToast = () => {},
   t = (key) => key
 }) {
@@ -178,12 +180,15 @@ export function createSitting({
           sitState.t = 0;
         }
         return false;
-      case 'lower':
+      case 'lower': {
+        const before = sitState.t;
         sitState.t = Math.min(1, sitState.t + dt / SIT_DURATION);
+        if (before < SIT_CONTACT && sitState.t >= SIT_CONTACT) onSeated(sitState.seat);
         turnToward(sitState.seat.faceYaw, dt, 10);
         placeOnSitCurve(sitState.t);
         if (sitState.t >= 1) sitState.phase = 'seated';
         return false;
+      }
       case 'seated':
         if (wantsToMove) standUp();
         return false;

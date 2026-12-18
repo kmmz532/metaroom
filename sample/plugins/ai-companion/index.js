@@ -238,7 +238,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
           onStep(run, side) {
             if (!made.isVisible()) return;
             const d = Math.hypot(made.record.position.x - player.group.position.x, made.record.position.z - player.group.position.z);
-            hooks.emit('multiplayer:footstep', run, side, { gain: 0.6 / (1 + d * d * 0.15), pan: 0 });
+            hooks.emit('multiplayer:footstep', run, side, { gain: 0.6 / (1 + d * d * 0.15), pan: 0 }, hooks.applyFilters('floor:surface', null, made.record.position));
           }
         });
         return made;

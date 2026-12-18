@@ -529,7 +529,7 @@ export function createMultiplayer({
           if (added.shown === false || mutedMembers.has(id)) return;
           const spatial = spatialFor(character.actor.position);
           playFootstep(run, side, spatial);
-          hooks.emit('multiplayer:footstep', run, side, spatial);
+          hooks.emit('multiplayer:footstep', run, side, spatial, hooks.applyFilters('floor:surface', null, character.actor.position));
         }
       });
       r = { mesh, character, ready: !avatar.prepare };

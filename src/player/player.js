@@ -390,6 +390,9 @@ export function createPlayer(
   // 移動・姿勢・着席・歩行・エモートは、ほかの参加者やAIと共通の createCharacter が扱い、ここでは入力と条件を渡す
   const { input: movementInput = {}, ...movementRest } = movementOptions;
   // 当たり判定と乗れる箱は、フック player:colliders・player:supports（書き換え）で加えられる
+  // 床の種類（足音を変える）は、フック floor:surface（書き換え）で部屋が答える
+  const emitFootstep = (run, side) =>
+    hooks.emit('player:footstep', run, side, hooks.applyFilters('floor:surface', null, group.position));
   const characterMovement = {
     radius,
     world: {
@@ -415,7 +418,7 @@ export function createPlayer(
       showProne: (active) => showProneButton(active, t),
       ...movementInput
     },
-    playFootstep: (run, side) => hooks.emit('player:footstep', run, side),
+    playFootstep: emitFootstep,
     showToast,
     t,
     hooks,
@@ -433,6 +436,7 @@ export function createPlayer(
     showToast,
     t,
     ...sittingOptions,
+    onSeated: (seat) => hooks.emit('player:seated', seat, group.position.clone()),
     // 座れるか（椅子なら player:sit、床なら seat が null）・立てるかはフック（判定）、
     // ほかの参加者が座っている椅子かはフック player:seat-occupied（書き換え）でも決められる
     canSit: (seat) => (sittingOptions.canSit?.(seat) ?? true) && hooks.check('player:sit', seat),
@@ -447,7 +451,7 @@ export function createPlayer(
     // 片足が着くたびに pose.footstep(run, side) を呼び、フック player:footstep で知らせる（足音）
     onStep(run, side) {
       poseOptions.footstep?.(run, side);
-      hooks.emit('player:footstep', run, side);
+      emitFootstep(run, side);
     },
     movement: characterMovement,
     sitting: characterSitting

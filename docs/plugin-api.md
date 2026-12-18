@@ -198,7 +198,9 @@ setup(context) {
 | `player:crouch-speed` | 書き換え | しゃがみ中の移動速度（深いしゃがみを含む） |
 | `player:low-clearance` | 書き換え | 低い空間内では `true` を返し、起立とジャンプを抑制する |
 | `player:crouch-depth` | 書き換え | しゃがみ操作中に深いしゃがみを要求する（`true`）。操作なしでは自動しゃがみにならない |
-| `player:footstep` | 通知 | `run`・`side`。自分のアバターが足を着いたとき（着地を含む） |
+| `player:footstep` | 通知 | `run`・`side`・床の種類。自分のアバターが足を着いたとき（着地を含む） |
+| `player:seated` | 通知 | 椅子（床に座ったときは `floor: true`）と位置。腰が座面に着いたとき。椅子の `surface` は座面の素材とする |
+| `floor:surface` | 書き換え | 床の種類（`null`）と位置 `{ x, y, z }`。足音を変えるため、部屋がその位置の種類（`grass`・`stone`・`wood`・`carpet` など）を返す |
 | `input:move` | 書き換え | `{ forward, right }`。アプリが毎フレーム求める移動の入力。gamepad・vr プラグインがスティックの量を足す |
 | `look:rotate` | 通知 | `{ dx, dy }`（ラジアン）。視点を回す量。正の値で右・下を向く。アプリが受けてカメラを回す |
 | `gamepad:connect` | 通知 | `{ connected, pad }`。コントローラーをつないだとき・外したとき |
@@ -257,7 +259,7 @@ setup(context) {
 | `multiplayer:screen` | 通知 | `{ stream, id }`。画面共有が届いたとき |
 | `multiplayer:send` | 通知 | `name`・`data`。出来事を参加者に送る。`data` は JSON にした長さが512文字以下の値 |
 | `multiplayer:event` | 通知 | `name`・`data`・`{ id, spatial(position) }`。参加者から出来事が届いたとき。`spatial` は位置から、聞く人に対する `{ gain, pan }` を求める |
-| `multiplayer:footstep` | 通知 | `run`・`side`・`{ gain, pan }`。参加者が足を着いたとき。音量と左右は聞く人からの位置で求めた値 |
+| `multiplayer:footstep` | 通知 | `run`・`side`・`{ gain, pan }`・床の種類。参加者が足を着いたとき。音量と左右は聞く人からの位置で求めた値 |
 | `portal:enter` | 通知 | `{ id, from, to }`。出入口を通り、エリアが変わったとき |
 | `world-link:leave` | 判定 | 出入口。`false` を返すとほかのサーバーへ移らない |
 | `world-link:url` | 書き換え | 移る先の `URL` オブジェクトと出入口。送る値をクエリに追加できる |
@@ -359,7 +361,7 @@ context.hooks.filter('object:material', (material, { def }) =>
 
 ## audio プラグイン
 
-`audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。効果音の名前は素材の名前とし、音声の素材は最初にまとめて読み込む。`effects`（`{ 名前: { gain, url } }`）で既定の音量や、素材にない音の URL を指定できる。`footsteps` を省略すると素材 `audio/footstep-*` を使用する。戻り値の API は `playSfx(name, { gain, delay, at, share, spatial })`・`caption(name, { gain, pan })`・`playLoop(name, { gain, pan, fade })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`playLoop` は環境音や音楽を繰り返し再生し、`{ set({ gain, pan }), stop(fade) }` を返す（`fade` は秒。参加者には送らない）。`settings: false` を指定しない限り、設定画面に「サウンド」（音量）を加える。音量を変えたときは `testSound`（既定 `audio/click`）を鳴らす。`playSfx` に `at`（`{ x, y, z }`）を渡すと、マルチプレイの参加者の画面でもその位置の音として鳴らす。`share: false` を指定すると送らない。`spatial`（`{ gain, pan }`）は自分の画面で鳴らす音量と左右とする。
+`audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。効果音の名前は素材の名前とし、音声の素材は最初にまとめて読み込む。`effects`（`{ 名前: { gain, url } }`）で既定の音量や、素材にない音の URL を指定できる。`footsteps` を省略すると素材 `audio/footstep-<番号>` と、床の種類ごとの `audio/footstep-<種類>-<番号>` を使用する。その種類の素材がなければ前者を鳴らす。着席の音は `audio/sit-<座面の素材>`（既定は `cushion`、床は `floor`）とする。戻り値の API は `playSfx(name, { gain, delay, at, share, spatial })`・`caption(name, { gain, pan })`・`playLoop(name, { gain, pan, fade })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`playLoop` は環境音や音楽を繰り返し再生し、`{ set({ gain, pan }), stop(fade) }` を返す（`fade` は秒。参加者には送らない）。`settings: false` を指定しない限り、設定画面に「サウンド」（音量）を加える。音量を変えたときは `testSound`（既定 `audio/click`）を鳴らす。`playSfx` に `at`（`{ x, y, z }`）を渡すと、マルチプレイの参加者の画面でもその位置の音として鳴らす。`share: false` を指定すると送らない。`spatial`（`{ gain, pan }`）は自分の画面で鳴らす音量と左右とする。
 
 字幕は設定画面の「サウンド」で表示する（既定はオフ）。`playSfx`・`playLoop`・参加者の効果音と足音で、言語ファイルに `subtitle.<音の名前>` の文がある音だけを表示する。足音は `subtitle.footstep` とする。`playFootstep` など、`playSfx` を通さずに鳴らす音には `caption(name, { gain, pan })` を呼ぶ。
 

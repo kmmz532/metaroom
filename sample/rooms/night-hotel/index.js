@@ -384,7 +384,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
   const colliders = [];
   const cutaways = [], cameraObstacles=[];
   function cameraSolid(cx,cz,w,d,minY,maxY){cameraObstacles.push({minX:x+cx*plan.mirror-w/2,maxX:x+cx*plan.mirror+w/2,minZ:z+cz-d/2,maxZ:z+cz+d/2,minY,maxY});}
-  const rugObstacles=[];
+  const rugObstacles=[],rugAreas=[];
   const CUT_HEIGHT=.28;
   function cutPart(full,cx,cz,w,d,height=HEIGHT,lowWall=true){
     const low=lowWall?new THREE.Group():null;
@@ -793,6 +793,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
       // A small rug identifies the guest room without changing collision geometry.
       const rug=buildRug(group,{...palette,carpet:index%2?palette.alternateRug:palette.carpet},1.35,1.75,cz+.12);
       rug.position.x=side*3.18;
+      rugAreas.push({x:side*3.18,z:cz+.12,w:1.35,d:1.75});
       if (index !== 2) colliders.push({...solid(sx, sz, 1.10, 0.80), ...(type === 0 ? {topY: SMALL_DESK_HEIGHT + 0.04} : type === 1 ? {topY: 0.925} : {})});
       const itemY=index===2?LARGE_DESK.clearance+.14:type===0?SMALL_DESK_HEIGHT+.04:type===1?.925:.92;
       const itemX = sx;
@@ -1141,7 +1142,10 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
     drawer.target.z = z + tableZ + (drawer.index - 1) * 0.36;
   }
   const rugPalette={...palette,carpet:['bedroom','library'].includes(plan.layout)?palette.alternateRug:palette.carpet};
-  if(!turn&&!bend)for(const rug of planRugs(plan.layout,WIDTH,DEPTH,rugObstacles))buildRug(group,rugPalette,rug.width,rug.depth,rug.z);
+  if(!turn&&!bend)for(const rug of planRugs(plan.layout,WIDTH,DEPTH,rugObstacles)){
+    buildRug(group,rugPalette,rug.width,rug.depth,rug.z);
+    rugAreas.push({x:0,z:rug.z,w:rug.width,d:rug.depth});
+  }
   const room={
     number, bulbMaterial, lightLevel: 6.8,
     id: roomId(number), group, roof, cutaways, cameraObstacles, bounds, colliders, closets, desks, lights, moving, sideDoors, sideKey, sideKeyTarget, creature, key, door, rear, decoy, decoys, lowPass, drawers, battery, loot, chest, powerPanel, circuits, plan, tableX, bedCollider,
@@ -1159,7 +1163,12 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
     batteryTarget: { x: worldX(tableX - 0.70), z: z + tableZ + props.battery.z },
     lootTarget: plan.lootDrawer>=0 ? drawers[plan.lootDrawer].target : { x: worldX(tableX - 0.75), z: z + tableZ + (plan.chest?props.chest.z:props.loot.z) },
     supports: [...colliders, ...(bedCollider ? [bedCollider] : [])].filter(c => Number.isFinite(c.topY)),
-    centre: { x, z }, layout
+    centre: { x, z }, layout,
+    surfaceAt(position){
+      const at=group.worldToLocal(new THREE.Vector3().copy(position));
+      if(at.y<.3&&rugAreas.some(r=>Math.abs(at.x-r.x)<=r.w/2&&Math.abs(at.z-r.z)<=r.d/2))return 'carpet';
+      return serviceWalls?'stone':'wood';
+    }
   };
   return placeRoomGeometry(room,layout);
 }

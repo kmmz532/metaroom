@@ -166,6 +166,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let staminaRun = '';
       const touchUi=createHotelTouchUi({hud,app:context.app,hooks,player,t});
       const inHotel = () => localRoom !== null && portal.area() === 'night-hotel';
+      hooks.filter('floor:surface', (surface, position) => inHotel() ? (roomAt(position) ?? localRoom).surfaceAt(position) : surface);
       const spectating=()=>inHotel()&&!terminal(snapshot?.phase)&&isEliminated(snapshot,self());
       const eligibleSpectatorTarget=r=>r&&r.action?.area===HOTEL_AREA&&!isEliminated(snapshot,r.id)&&snapshot?.party.some(m=>m[0]===r.id);
       const spectatorTarget=()=>{

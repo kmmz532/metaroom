@@ -270,5 +270,6 @@ export function createLobby(room, half, ceiling) {
   // 動かないため、素材ごとにまとめて描画の回数を減らす
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
-  return { colliders, seats };
+  const surfaceAt = (x, z) => (Math.abs(x) < 1.23 && Math.abs(z) < 3.4 ? 'carpet' : 'stone');
+  return { colliders, seats, surfaceAt };
 }

@@ -99,7 +99,7 @@ const gardenGroup = new THREE.Group();
 scene.add(roomGroup, gardenGroup);
 const HALF = 4;
 const CEILING = 2.8;
-const { colliders, seats } = createLobby(roomGroup, HALF, CEILING);
+const { colliders, seats, surfaceAt } = createLobby(roomGroup, HALF, CEILING);
 
 // ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 48 m × 奥行き 48 m） ----
 const garden = installGarden(app, gardenGroup);
@@ -151,6 +151,9 @@ const areaSeats = () => {
   const area = host.plugins.get('portal')?.area() ?? 'room';
   return area === 'garden' ? garden.seats : area === 'room' ? seats : [];
 };
+hooks.filter('floor:surface', (surface, { x, z }) =>
+  (host.plugins.get('portal')?.area() ?? 'room') === 'room' ? surfaceAt(x, z) : surface
+);
 const me = createPlayer(app, {
   spawn: SPAWN.toArray(),
   ceiling: CEILING,

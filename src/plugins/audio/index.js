@@ -1,18 +1,30 @@
 // 効果音と足音のプラグイン。自分の足音（player:footstep）と参加者の足音（multiplayer:footstep）を鳴らす。
 //   効果音の名前は素材の名前（'pc-build/screw' など。context.assets）とし、音声の素材は最初に読み込んでおく
 //   effects: { 名前: { gain, url } }。既定の音量や、素材にない音の URL を指定する（省略可）
-//   footsteps: 足音の URL の配列。省略すると、素材 audio/footstep-1・audio/footstep-2… を使用する
+//   footsteps: 足音の URL の配列か、床の種類ごとの { default, grass, ... }。省略すると、素材 audio/footstep-<番号> と
+//     audio/footstep-<床の種類>-<番号> を使用する
 //   volumeKey: 全体の音量を保存する名前（prefs.js）
 //   settings: 設定画面に「サウンド」（音量）を加えるか（既定 true）/ testSound: 音量を変えたときに鳴らす効果音の名前（既定 audio/click）
 // 戻り値の API:
 //   playSfx(name, { gain, delay, at, share, spatial }): 効果音を鳴らす。gain は既定の音量に掛ける。at（{ x, y, z }）を渡すと、マルチプレイの参加者にも
 //     その位置の音として鳴らす（share: false で送らない）。spatial（{ gain, pan }）で自分の画面での音量と左右を変える
 //   playLoop(name, { gain, pan, fade }): 繰り返し再生する（自分の画面のみ）。戻り値は { set({ gain, pan }), stop(fade) }
-//   playFootstep(run, side, { gain, pan })・volume()・setVolume(value)
+//   playFootstep(run, side, { gain, pan, surface })・volume()・setVolume(value)
 //   caption(name, { gain, pan }): 字幕に音の説明（言語ファイルの subtitle.<name>）を出す。直接鳴らした音に使う
 import { createAudio } from '../../audio.js';
 import { loadPref, savePref } from '../../prefs.js';
 import { createSubtitles } from './subtitles.js';
+
+// 素材の足音を床の種類ごとに分ける
+export function splitFootsteps(assets) {
+  const steps = { default: [] };
+  for (const name of assets?.names?.('audio/footstep-') ?? []) {
+    const [, surface = 'default'] = /^audio\/footstep-(?:([a-z]+)-)?\d+$/.exec(name) ?? [];
+    const url = assets.url(name);
+    if (url) (steps[surface] ??= []).push(url);
+  }
+  return steps;
+}
 
 export default function audio({
   effects = {},
@@ -25,8 +37,7 @@ export default function audio({
     id: 'audio',
     setup(context) {
       const { hooks, assets } = context;
-      const steps =
-        footsteps ?? (assets?.names?.('audio/footstep-') ?? []).map((name) => assets.url(name)).filter(Boolean);
+      const steps = footsteps ?? splitFootsteps(assets);
       const base = createAudio({ ...options, footsteps: steps });
       const isSound = (url) => /^data:audio\/|\.(mp3|wav|ogg|m4a)([?#]|$)/i.test(url);
       // 効果音を使える状態にする。素材の音は最初にまとめて読み込む
@@ -46,9 +57,13 @@ export default function audio({
         subtitles.show(text, spatial?.pan ?? 0);
       }
       context.onDispose?.(() => subtitles?.dispose());
-      hooks.on('player:footstep', (run, side) => base.playFootstep(run, side));
-      hooks.on('multiplayer:footstep', (run, side, spatial) => {
-        base.playFootstep(run, side, spatial);
+      hooks.on('player:footstep', (run, side, surface) => base.playFootstep(run, side, { surface }));
+      // 腰を下ろした音。座面の素材（seat.surface）がなければクッションとする
+      hooks.on('player:seated', (seat, at) =>
+        playSfx(`audio/sit-${seat.floor ? 'floor' : (seat.surface ?? 'cushion')}`, { at })
+      );
+      hooks.on('multiplayer:footstep', (run, side, spatial, surface) => {
+        base.playFootstep(run, side, { ...spatial, surface });
         caption('footstep', spatial);
       });
       // 参加者が鳴らした効果音を、その位置の音として鳴らす

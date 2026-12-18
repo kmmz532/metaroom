@@ -2,7 +2,7 @@
 //
 //   createAudio({ effects, footsteps, volumeKey })
 //     effects: { 名前: { url, gain } }（playSfx(名前) で鳴らす）
-//     footsteps: 足音の URL の配列（順に変えながら鳴らす）
+//     footsteps: 足音の URL の配列（順に変えながら鳴らす）。床ごとに分ける場合は { default: [...], grass: [...] }
 //     volumeKey: 全体の音量を保存する名前（prefs.js）
 //   playLoop(name, { gain, pan, fade }): 繰り返し再生する。戻り値の set({ gain, pan }) で変更し、stop(fade) で止める（fade は秒）
 //   addEffect(name, { url, gain }): 効果音を後から加える（同じ名前があれば何もしない）
@@ -19,9 +19,10 @@ export function configureAudioSession(navigatorObject = globalThis.navigator, ty
 export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume', audioSessionType = 'playback' } = {}) {
   // Declare playback before the first gesture can construct the audio context.
   configureAudioSession(globalThis.navigator, audioSessionType);
+  const steps = Array.isArray(footsteps) ? { default: footsteps } : footsteps;
   const urls = new Map([
     ...Object.entries(effects).map(([name, e]) => [name, e.url]),
-    ...footsteps.map((url, i) => [`footstep-${i}`, url])
+    ...Object.entries(steps).flatMap(([surface, list]) => list.map((url, i) => [`footstep-${surface}-${i}`, url]))
   ]);
   const fetchRecording = (url) =>
     fetch(url)
@@ -35,7 +36,7 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
     recording.then((data) => (data ? context.decodeAudioData(data) : null)).catch(() => null);
   let context = null;
   let volume = loadPref(volumeKey, 1, (v) => v >= 0 && v <= 1, { share: 'volume' });
-  let lastFootstep = -1;
+  const lastFootstep = {};
   let primed = false;
   let resumePending = null;
 
@@ -190,11 +191,15 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
       if (gain !== undefined && level > 0) play(name, { gain: gain * level, delay, pan });
     },
     // runAmt: 走っている度合い（0〜1）。side: -1 で左足、1 で右足
-    playFootstep(runAmt, side, { gain = 1, pan = 0 } = {}) {
-      if (gain <= 0 || footsteps.length === 0) return;
-      if (lastFootstep < 0) lastFootstep = Math.floor(Math.random() * footsteps.length);
-      else lastFootstep = (lastFootstep + 1 + Math.floor(Math.random() * (footsteps.length - 1))) % footsteps.length;
-      play(`footstep-${lastFootstep}`, {
+    // surface: 床の種類。その足音がなければ default を鳴らす
+    playFootstep(runAmt, side, { gain = 1, pan = 0, surface } = {}) {
+      const kind = Object.hasOwn(steps, surface ?? '') && steps[surface].length ? surface : 'default';
+      const count = steps[kind]?.length ?? 0;
+      if (gain <= 0 || count === 0) return;
+      const last = lastFootstep[kind];
+      lastFootstep[kind] = last === undefined ? Math.floor(Math.random() * count)
+        : (last + 1 + Math.floor(Math.random() * (count - 1))) % count;
+      play(`footstep-${kind}-${lastFootstep[kind]}`, {
         gain: gain * (0.28 + 0.23 * runAmt) * (0.88 + Math.random() * 0.24),
         pan: Math.max(-1, Math.min(1, pan + side * 0.15)),
         rate: 0.94 + 0.13 * runAmt + Math.random() * 0.09

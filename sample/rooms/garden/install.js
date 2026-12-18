@@ -12,7 +12,7 @@ import monitor from 'metaroom/plugins/monitor';
 import water from 'metaroom/plugins/water';
 import memberBoard from '../../plugins/member-board/index.js';
 import { createGarden } from './index.js';
-import { GARDEN, GARDEN_BOUNDS, PLACES } from './layout.js';
+import { GARDEN, GARDEN_BOUNDS, PLACES, surfaceAt } from './layout.js';
 import { FOUNTAIN, PEN_TRAY_Y, PLAY, STAGE, rackHeight } from './features.js';
 import { createFountainSound } from './fountain-sound.js';
 import { drawGardenMap } from './map.js';
@@ -28,6 +28,8 @@ export function installGarden(app, group) {
   group.visible = false;
   const inGarden = () => group.visible;
   hooks.on('frame', garden.update);
+  hooks.filter('floor:surface', (surface, { x, y, z }) =>
+    inGarden() ? surfaceAt(x - GARDEN.x, z - GARDEN.z, y) : surface);
   hooks.on('frame', createFountainSound({
     source: at(FOUNTAIN.x, FOUNTAIN.z),
     url: new URL('./assets/fountain.mp3', import.meta.url).href,
