@@ -53,5 +53,9 @@
   "sample.update.error": "更新できなかった。通信状態を確認しよう。",
   "sample.touch.sit": "座る／立つ",
   "sample.touch.crouch": "しゃがむ",
-  "sample.touch.jump": "ジャンプ"
+  "sample.touch.jump": "ジャンプ",
+  "sample.portal.settings": "ポータル",
+  "sample.portal.auto": "触れると自動で移動",
+  "sample.portal.garden": "庭園",
+  "sample.portal.room": "部屋"
 }
