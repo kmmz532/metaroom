@@ -408,6 +408,11 @@ export function createGarden(gardenGroup) {
   group.add(droplets);
   const transform = new THREE.Object3D();
   const ripples = [];
+  const splashCount = 48;
+  const splashes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.018, 5, 4), new THREE.MeshBasicMaterial({ color: 0xd9f3ff, transparent: true, opacity: 0.7, depthWrite: false }), splashCount);
+  splashes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  splashes.frustumCulled = false;
+  group.add(splashes);
   for (let i = 0; i < 3; i++) {
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.94, 1, 32),
@@ -447,6 +452,17 @@ export function createGarden(gardenGroup) {
       droplets.setMatrixAt(i, transform.matrix);
     }
     droplets.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < splashCount; i++) {
+      const phase = (elapsed * 2.1 + i / splashCount) % 1;
+      const angle = i * 2.399963;
+      const radius = 1.12 + phase * 0.25;
+      transform.position.set(fountainX + Math.cos(angle) * radius, 0.39 + 0.65 * phase * (1 - phase), fountainZ + Math.sin(angle) * radius);
+      transform.scale.setScalar(1 - phase * 0.8);
+      transform.updateMatrix();
+      splashes.setMatrixAt(i, transform.matrix);
+    }
+    transform.scale.setScalar(1);
+    splashes.instanceMatrix.needsUpdate = true;
     for (let i = 0; i < ripples.length; i++) {
       const phase = (elapsed * 0.8 + i / ripples.length) % 1;
       ripples[i].scale.setScalar(0.55 + phase * 0.85);
