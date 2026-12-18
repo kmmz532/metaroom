@@ -10,6 +10,7 @@
   "aiCompanion.settings.talk": "Talk with the AI",
   "aiCompanion.settings.talkNote": "Downloads a model of about 750–850 MB the first time and uses a lot of GPU and memory. Conversations stay on this device. Requires a browser with WebGPU",
   "aiCompanion.settings.model": "AI model",
+  "aiCompanion.settings.reasoning": "Enable thinking",
   "aiCompanion.settings.thoughts": "Show AI reasoning in chat",
   "aiCompanion.settings.thoughtsNote": "Available only for models supporting reasoning output.",
   "aiCompanion.settings.delete": "Delete the conversation model",
