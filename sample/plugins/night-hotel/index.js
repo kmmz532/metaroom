@@ -348,7 +348,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (portal.area()===data.area) playAt('distant-knock',target,.85);
         if (relay) send('knock-sound',{...data,from:id});
       }
-      context.renderer.domElement.addEventListener('pointerdown', event => {
+      hooks.on('player:swing-click', event => {
         if (event.button !== 0 || event.pointerType === 'touch' || context.app.modal.isOpen() || context.app.menu.state.open || player.photo.state.active || travel || pending || (inHotel() && spectating())) return;
         const now = performance.now();
         if (now - lastKnock < 250) return;
@@ -358,7 +358,13 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const doors = inHotel() ? rooms.flatMap(room => [room.door, room.rear, ...(room.decoys ?? [room.decoy]), ...room.sideDoors]) : entrances.filter(entry => entry.area === portal.area()).map(entry => entry.gate);
         const frames = new Set(doors.filter(Boolean).map(door => door.frame));
         knockRay.setFromCamera(pointer, camera);
-        const hit = knockRay.intersectObject(scene, true).find(item => { for(let node=item.object;node;node=node.parent) if(!node.visible) return false; return true; });
+        const hit = knockRay.intersectObject(scene, true).find(item => {
+          for (let node = item.object; node; node = node.parent) {
+            if (!node.visible || node === actor) return false;
+          }
+          const material = Array.isArray(item.object.material) ? item.object.material[item.face?.materialIndex ?? 0] : item.object.material;
+          return material?.visible !== false && !(material?.transparent && material.opacity === 0);
+        });
         if (!hit || distance(actor.position, hit.point) > 1.8) return;
         let node = hit.object;
         while (node && !frames.has(node)) node = node.parent;
