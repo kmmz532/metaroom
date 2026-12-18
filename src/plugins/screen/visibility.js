@@ -10,9 +10,9 @@ export function createVisibilityCapture(renderer, width = 160, height = 90) {
   camera.position.z = 1;
   const geometry = new THREE.PlaneGeometry(2, 2);
   const material = new THREE.ShaderMaterial({
-    uniforms: { source: { value: null } },
+    uniforms: { source: { value: null }, uvOffset: { value: new THREE.Vector2() }, uvScale: { value: new THREE.Vector2(1, 1) } },
     vertexShader: 'varying vec2 uv0; void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader: 'uniform sampler2D source; varying vec2 uv0; void main(){float a=texture2D(source,uv0).a;gl_FragColor=vec4(vec3(step(a,0.01)),1.);}',
+    fragmentShader: 'uniform sampler2D source; uniform vec2 uvOffset; uniform vec2 uvScale; varying vec2 uv0; void main(){float a=texture2D(source,uvOffset+uv0*uvScale).a;gl_FragColor=vec4(vec3(step(a,0.01)),1.);}',
     depthTest: false,
     depthWrite: false
   });
@@ -42,14 +42,21 @@ export function createVisibilityCapture(renderer, width = 160, height = 90) {
       if (!rw || !rh) return null;
       const sx = Math.floor(x * size.x / width);
       const sy = Math.floor((height - bottom) * size.y / height);
-      const sw = Math.ceil(right * size.x / width) - sx;
-      const sh = Math.ceil((height - top) * size.y / height) - sy;
+      const requiredWidth = Math.ceil(right * size.x / width) - sx;
+      const requiredHeight = Math.ceil((height - top) * size.y / height) - sy;
+      // Bucket allocations, but never copy beyond the drawing buffer.
+      const sw = Math.min(size.x, Math.ceil(requiredWidth / 64) * 64);
+      const sh = Math.min(size.y, Math.ceil(requiredHeight / 64) * 64);
+      const copyX = Math.min(sx, size.x - sw);
+      const copyY = Math.min(sy, size.y - sh);
       if (!texture || texture.image.width !== sw || texture.image.height !== sh) {
         texture?.dispose();
         texture = new THREE.FramebufferTexture(sw, sh);
         material.uniforms.source.value = texture;
       }
-      renderer.copyFramebufferToTexture(texture, origin.set(sx, sy));
+      material.uniforms.uvOffset.value.set((x * size.x / width - copyX) / sw, ((height - bottom) * size.y / height - copyY) / sh);
+      material.uniforms.uvScale.value.set(rw * size.x / width / sw, rh * size.y / height / sh);
+      renderer.copyFramebufferToTexture(texture, origin.set(copyX, copyY));
       target.setSize(rw, rh);
       const region = pixels.subarray(0, rw * rh * 4);
       let read;
