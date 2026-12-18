@@ -11,5 +11,6 @@
   "video-player.controls": "プレーヤーを操作",
   "video-player.browser": "ブラウザで開く",
   "video-player.external": "別タブで開く",
-  "video-player.share": "画面共有"
+  "video-player.share": "画面共有",
+  "video-player.remote": "参加者の共有画面"
 }
