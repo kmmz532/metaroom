@@ -1416,6 +1416,15 @@ body:not(.touch-ui) #help-card .help-touch {
   will-change: transform;
 }
 
+/* 画面の準備を待つ間の表示（waiting-notice.js）。アバターの進捗と重ならないよう、中央に出す */
+.waiting-notice {
+  top: 50%;
+  bottom: auto;
+  width: 200px;
+  text-align: center;
+  pointer-events: none;
+}
+
 /* 招待リンクの QR コード（読み取りやすいよう、白地に黒で出す） */
 .multiplayer-qr {
   justify-self: center;

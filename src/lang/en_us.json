@@ -116,6 +116,7 @@
   "metaroom.player.settings.topBar.auto": "Auto",
   "metaroom.player.settings.topBar.always": "Always",
   "metaroom.player.settings.topBar.hidden": "Hidden",
+  "metaroom.preparing": "Loading",
   "metaroom.topBar.show": "Show the top bar",
   "metaroom.player.settings.avatar": "Avatar",
   "metaroom.player.settings.blink": "Auto blink",

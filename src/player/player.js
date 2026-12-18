@@ -555,7 +555,8 @@ export function createPlayer(
   function readMove() {
     let forward = 0;
     let right = 0;
-    if (!isBlocked()) {
+    // 画面の準備を待つ間は、見えないまま歩かせない
+    if (!isBlocked() && !app.isPreparing()) {
       forward = Number(keyboard.movementKeyHeld('forward')) - Number(keyboard.movementKeyHeld('backward'));
       right = Number(keyboard.movementKeyHeld('right')) - Number(keyboard.movementKeyHeld('left'));
       if (joystick) {

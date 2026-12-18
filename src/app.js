@@ -36,6 +36,7 @@ import { createShaderReadiness } from './shader-readiness.js';
 import { DEBUG_ENABLED } from './debug.js';
 import { loadArea } from './world/area-build.js';
 import { createRenderQuality, RENDER_QUALITY_LEVELS } from './render-quality.js';
+import { createWaitingNotice } from './ui/waiting-notice.js';
 import { createDialog } from './ui/dialog.js';
 import { createFrame } from './ui/frame.js';
 import { menuRoot, settingSections } from './ui/menu-tree.js';
@@ -313,6 +314,7 @@ export function createMetaroom({
   // 影などの効果の内側、鏡の描画の外側で待つ
   hooks.filter('render:frame', readiness.wrap, { priority: -50 });
   hooks.on('player:render', readiness.arm, { priority: 100 });
+  const waitingNotice = createWaitingNotice({ label: t('metaroom.preparing') });
   const hitchLog = createHitchLog({
     info: renderer.info,
     onHitch: (entry) => {
@@ -362,6 +364,7 @@ export function createMetaroom({
         readiness.arm();
         hooks.applyFilters('render:frame', () => renderer.render(scene, view), view)();
       }
+      waitingNotice.update(readiness.waiting());
     }
   }
 

@@ -35,7 +35,7 @@ function setup() {
     readiness.wrap(() => drawn++, null)();
     return drawn > before;
   };
-  return { scene, renderer, state, frame };
+  return { scene, renderer, state, frame, readiness };
 }
 
 test('samples one object per material and skips hidden subtrees', () => {
@@ -109,6 +109,15 @@ test('never holds photos, draws to a texture or VR', () => {
   state.target = null;
   renderer.xr.isPresenting = true;
   assert.equal(frame(), true);
+});
+
+test('stops waiting when VR starts in the middle', () => {
+  const { renderer, frame, readiness } = setup();
+  assert.equal(frame(), false);
+  assert.equal(readiness.waiting(), true);
+  renderer.xr.isPresenting = true;
+  assert.equal(frame(), true);
+  assert.equal(readiness.waiting(), false);
 });
 
 test('compiles the texture variant when an object redraws the scene', () => {

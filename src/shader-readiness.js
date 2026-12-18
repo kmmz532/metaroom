@@ -163,7 +163,10 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
       armed = false;
       return () => {
         // テクスチャを経由する効果と VR は、1フレームでも抜けると乱れるため待たせない
-        if (renderer.getRenderTarget() || renderer.xr.isPresenting) return draw();
+        if (renderer.getRenderTarget() || renderer.xr.isPresenting) {
+          steps = null;
+          return draw();
+        }
         const current = key();
         if (current !== checked) {
           checked = current;
