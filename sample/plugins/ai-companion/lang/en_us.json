@@ -80,5 +80,6 @@
   "aiCompanion.say.unclear": "Sorry, I didn't quite understand",
   "aiCompanion.settings.name": "Name",
   "aiCompanion.settings.customize": "Avatar appearance",
-  "aiCompanion.trick.sit": "Sure, I'll sit on a nearby chair."
+  "aiCompanion.trick.sit": "Sure, I'll sit on a nearby chair.",
+  "aiCompanion.settings.open": "Settings"
 }

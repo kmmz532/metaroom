@@ -243,6 +243,23 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
         }
       }
 
+      // 近づくと、AIの仲間の設定を開ける（参加者の設定と同じ案内ボタン）
+      context.register('interactable', 'ai-companion', {
+        action: () =>
+          body?.isVisible()
+            ? {
+                target: body.record.position,
+                reach: 1.2,
+                verb: t('aiCompanion.settings.open'),
+                name: displayName(),
+                opensUi: true,
+                run: () => {
+                  context.app.settings.show('ai-companion');
+                  context.app.settings.open();
+                }
+              }
+            : null
+      });
       context.settings.addSection({
         id: 'ai-companion',
         order: 90,

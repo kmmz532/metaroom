@@ -80,5 +80,6 @@
   "aiCompanion.say.unclear": "ごめん、どうしたらいいかよくわからなかった",
   "aiCompanion.settings.name": "名前",
   "aiCompanion.settings.customize": "アバターの外見",
-  "aiCompanion.trick.sit": "うん、近くの椅子に座るね"
+  "aiCompanion.trick.sit": "うん、近くの椅子に座るね",
+  "aiCompanion.settings.open": "設定"
 }
