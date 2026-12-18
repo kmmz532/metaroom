@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addFountainWater } from './water.js';
+import { createFountainJets } from './fountain.js';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 
 import { createHotelExterior, HOTEL_SITE } from './hotel.js';
@@ -397,16 +398,7 @@ export function createGarden(gardenGroup) {
   const surfaceColors = [grass, stone, wood].map(mat => ({ mat, base: mat.color.clone() }));
   const tint = new THREE.Color();
   let lastNight = -1;
-  // One instanced draw call for the fountain droplets.
-  const count = 96;
-  const droplets = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.035, 5, 4),
-    new THREE.MeshBasicMaterial({ color: 0xb9e4f2 }),
-    count
-  );
-  droplets.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  droplets.frustumCulled = false;
-  group.add(droplets);
+  const updateJets = createFountainJets(group, { x: fountainX, z: fountainZ });
   const transform = new THREE.Object3D();
   const ripples = [];
   addFountainWater(group, fountainX, 0.39, fountainZ, 1.45);
@@ -445,15 +437,7 @@ export function createGarden(gardenGroup) {
       tint.copy(dayTint).lerp(nightTint, night * 0.65);
       for (const { mat, base } of surfaceColors) mat.color.copy(base).multiply(tint);
     }
-    for (let i = 0; i < count; i++) {
-      const angle = (i % 8) * Math.PI / 4;
-      const phase = (elapsed * 0.9 + Math.floor(i / 8) / 12) % 1;
-      const radius = 0.12 + phase * 1.18;
-      transform.position.set(fountainX + Math.cos(angle) * radius, 1.32 + 2.6 * phase * (1 - phase) - 0.96 * phase, fountainZ + Math.sin(angle) * radius);
-      transform.updateMatrix();
-      droplets.setMatrixAt(i, transform.matrix);
-    }
-    droplets.instanceMatrix.needsUpdate = true;
+    updateJets(dt);
     for (let i = 0; i < splashCount; i++) {
       const phase = (elapsed * 2.1 + i / splashCount) % 1;
       const angle = i * 2.399963;
