@@ -296,6 +296,19 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     if (intent.turn) record.heading += intent.turn;
     const near = look && distance(position, look) < 4 && speed < WALK * .65 && !intent.fixed;
     const focus = intent.lookTarget;
+    if (intent.action?.area === 'night-hotel') {
+      const action = { ...intent.action };
+      const wantsLight = action.hotelHeld === 'F' && !action.hotelHidden && visible;
+      flashlightDraw = THREE.MathUtils.clamp(flashlightDraw + dt * (wantsLight ? 1.65 : -2), 0, 1);
+      if (!visible || action.hotelHidden) flashlightDraw = 0;
+      if (!action.hotelHeld || action.hotelHeld === 'F') {
+        action.hotelLightDraw = flashlightDraw;
+        action.hotelLight = flashlightDraw > .25;
+        action.hotelHeld = action.hotelLight ? 'F' : '';
+        action.hotelBeam = wantsLight && flashlightDraw >= .94;
+      }
+      intent = { ...intent, action };
+    } else flashlightDraw = 0;
     render(dt, speed, intent, focus && Number.isFinite(focus.y) ? new THREE.Vector3(focus.x, focus.y, focus.z) : near ? look : null);
   }
 
@@ -321,6 +334,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   let scanYaw = 0, scanPitch = 0;
   let gazeYaw = 0, gazePitch = 0;
   let lastRenderHeading = null;
+  let flashlightDraw = 0;
   function render(dt, speed, intent, look) {
     scanRemaining -= dt;
     const angularSpeed = lastRenderHeading === null || dt <= 0 ? 0 : Math.abs(turn(lastRenderHeading, record.heading)) / dt;
