@@ -44,7 +44,7 @@ export function connectPlayer({ hooks }, player, multiplayer) {
   }));
   // 物を持つ腕の向きを送り、参加者のアバターに当てる
   hooks.filter('multiplayer:action', (action) => {
-    const { heldRight, heldAim } = player.poseContext();
+    const { heldRight, heldAim } = player.poseContext?.() ?? {};
     return heldRight > 0 ? { ...action, heldAim: clampHeldAim(heldAim).map((v) => Math.round(v * 100) / 100) } : action;
   });
   hooks.filter('multiplayer:receive-action', (action, raw) =>
