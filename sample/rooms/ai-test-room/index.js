@@ -74,10 +74,11 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   colliders.push({ minX: x - 2.6, maxX: x + 2.6, minZ: z - 6, maxZ: z - 5.7, topY: 2.7 });
   // Visitors can reshape the optical artwork independently of the resonance mode.
   let opticalMode = 0;
+  const opticalNames = ['Spread', 'Overlap', 'Fan'];
   const opticalTarget = { x, z: z - 4.65 };
   host.registries.register('interactable', 'ai-test-optics', {
     action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: opticalTarget, reach: 1.4, name: 'Spectrum wall', verb: 'Refract light',
+      target: opticalTarget, reach: 1.4, name: 'Spectrum wall (' + opticalNames[opticalMode] + ')', verb: 'Refract light',
       run: () => {
         opticalMode = (opticalMode + 1) % 3;
         diffraction.children.forEach((pane, i) => {
@@ -192,7 +193,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   host.registries.register('interactable', 'ai-test-wave-observation', {
     action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
       target: { x: x + observationX, z: z + 4.6 }, reach: 0.9,
-      name: 'Wave observation', verb: wavePaused ? 'Resume wave' : 'Freeze wave',
+      name: 'Wave observation (' + (wavePaused ? 'Frozen' : 'Running') + ')', verb: wavePaused ? 'Resume wave' : 'Freeze wave',
       run: () => {
         wavePaused = !wavePaused;
         observationLamp.color.setHex(wavePaused ? 0xf5bd68 : 0x75d9e8);
@@ -267,7 +268,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   const target = { x, z: z + 1.15 };
   host.registries.register('interactable', 'ai-test-resonance', {
     action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target, reach: 1.5, name: 'Resonance sculpture', verb: 'Tune resonance',
+      target, reach: 1.5, name: 'Resonance sculpture (harmonic ' + harmonic + ')', verb: 'Tune resonance',
       run: () => {
         mode = (mode + 1) % modes.length;
         harmonic = mode + 1;
