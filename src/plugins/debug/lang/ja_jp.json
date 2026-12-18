@@ -1,4 +1,8 @@
 {
   "metaroom.debug.reset": "計測をやり直す",
-  "metaroom.debug.save": "保存"
+  "metaroom.debug.save": "保存",
+  "metaroom.debug.settings": "デバッグ",
+  "metaroom.debug.panel": "デバッグ表示",
+  "metaroom.debug.reload": "変更はページの再読み込み後に反映される。",
+  "metaroom.debug.apply": "再読み込みして適用"
 }
