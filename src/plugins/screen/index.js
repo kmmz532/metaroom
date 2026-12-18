@@ -330,7 +330,7 @@ export default function screen(options = {}) {
       let captureSize = '';
       let projectionKey;
       let captureLatency = 0;
-      let maskLimit = 320;
+      let maskLimit = 640;
       let lastResolutionChange = -Infinity;
       let lastMaskStats = null;
       api.visibilityStats = () => lastMaskStats ? { ...lastMaskStats, pending: capture?.pending ?? false } : null;
@@ -344,7 +344,7 @@ export default function screen(options = {}) {
           lastCapture = -Infinity;
           captureLatency = 0;
           lastMaskStats = null;
-          maskLimit = 320;
+          maskLimit = 640;
           lastResolutionChange = -Infinity;
           if (screen) api.setOperationClip(screen.id, 'inset(100%)');
         }
@@ -375,7 +375,7 @@ export default function screen(options = {}) {
         });
         const viewportWidth = Math.max(1, window.innerWidth);
         const viewportHeight = Math.max(1, window.innerHeight);
-        const scale = Math.min(0.5, maskLimit / Math.max(viewportWidth, viewportHeight));
+        const scale = Math.min(1, maskLimit / Math.max(viewportWidth, viewportHeight));
         const maskWidth = Math.max(1, Math.round(viewportWidth * scale));
         const maskHeight = Math.max(1, Math.round(viewportHeight * scale));
         const sizeKey = maskWidth + ':' + maskHeight;
@@ -419,7 +419,7 @@ export default function screen(options = {}) {
               const elapsed = performance.now() - now;
               captureLatency = captureLatency ? captureLatency * 0.8 + elapsed * 0.2 : elapsed;
               if (now - lastResolutionChange >= 2000) {
-                const nextLimit = captureLatency > 80 ? Math.max(160, maskLimit - 80) : captureLatency < 25 ? Math.min(320, maskLimit + 80) : maskLimit;
+                const nextLimit = captureLatency > 80 ? Math.max(320, maskLimit - 160) : captureLatency < 25 ? Math.min(640, maskLimit + 160) : maskLimit;
                 if (nextLimit !== maskLimit) {
                   maskLimit = nextLimit;
                   lastResolutionChange = now;
