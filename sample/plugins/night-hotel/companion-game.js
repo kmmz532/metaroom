@@ -7,6 +7,7 @@ import { createStamina } from './stamina.js';
 import { difficultyOf, circuitOn, closetCode, closetIndex, closetRoom, FINALE_CIRCUITS, finaleReady, firstRoom, hasRoomBit, isChasePhase, isClosetHidden, isEliminated, keyAccessible, livingMembers, objectiveReady, openedDrawers, roomUnpowered, sideKeyTaken, sideOpen, sideUnlocked, CHASE_CROUCH_SPEED } from './game.js';
 import { CHASE_START, ROOM_COUNT } from '../../rooms/night-hotel/room-plan.js';
 import { motionDelay } from './interaction-motion.js';
+import { createMemory } from '../ai-companion/memory.js';
 import { findPath } from '../ai-companion/path.js';
 import { atExitApproach, contains } from '../../rooms/night-hotel/world-map.js';
 import { chooseHotelFriend } from './companion-target.js';
@@ -132,8 +133,8 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
   let dangerObserved = false;
   let decisionPending = false;
   let decisionEvent = true;
-  const actionMemory = [];
-  function rememberAction(action,result){actionMemory.push({action,result});if(actionMemory.length>6)actionMemory.shift();}
+  const actionMemory = createMemory();
+  function rememberAction(action,result){actionMemory.remember(roomNumber,action,result);}
   const surveyedPoints = new Set();
   const visitedPoints = new Set();
   const unreachablePoints = new Set();
@@ -143,6 +144,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
   let heardThreat = false;
 
   function reset() {
+    actionMemory.clear();
     stamina.reset();
     equipment.reset();
     knownClosets.clear();
@@ -216,7 +218,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
       blocked = 0;
       checked.clear();
       discovered.clear(); surveyWait = 0;
-      actionMemory.length=0;decision=null;decisionRequest=null;decisionPending=false;decisionEvent=true;decisionCooldown=0;decisionSerial++;
+      decision=null;decisionRequest=null;decisionPending=false;decisionEvent=true;decisionCooldown=0;decisionSerial++;
       surveyedPoints.clear();visitedPoints.clear();unreachablePoints.clear();observedDoors.clear();surveyTarget=null;
       refuge = doing = null;
     }
@@ -435,7 +437,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     }
     decisionCooldown = Math.max(0, decisionCooldown - dt);
     if (auto && helping && order === 'follow' && !decisionPending && !decisionRequest && (!decisionCooldown || decisionEvent && decisionCooldown<=9)) {
-      decisionRequest = { id: ++decisionSerial, room: s.room, run: runKey, createdAt:performance.now(), facts: { goal: 'advance safely with companion', previousDecision:decision?.action??null, recentResults:actionMemory.slice(), unreachablePoints:unreachablePoints.size, room: junctionBacktrack(s) ? null : s.room, keyFound: s.key, stamina: Math.round(stamina.value), distanceToFriend: Math.round(distance(at,player)), doors: frontier.sideDoors.filter(d=>observedDoors.has(d.index)).map(d=>({id:String.fromCharCode(65+d.index),open:sideOpen(s,s.room,d.index),distance:Math.round(distance(at,d.target)*10)/10,visited:[...visitedPoints].some(p=>p.startsWith(`door:${d.index}:`))})), exploredPoints: visitedPoints.size, visibleKey: discovered.has('key') } };
+      decisionRequest = { id: ++decisionSerial, room: s.room, run: runKey, createdAt:performance.now(), facts: { goal: 'advance safely with companion', previousDecision:decision?.action??null, recentResults:actionMemory.recall(roomNumber).current,previousRoomResults:actionMemory.recall(roomNumber).previous, unreachablePoints:unreachablePoints.size, room: junctionBacktrack(s) ? null : s.room, keyFound: s.key, stamina: Math.round(stamina.value), distanceToFriend: Math.round(distance(at,player)), doors: frontier.sideDoors.filter(d=>observedDoors.has(d.index)).map(d=>({id:String.fromCharCode(65+d.index),open:sideOpen(s,s.room,d.index),distance:Math.round(distance(at,d.target)*10)/10,visited:[...visitedPoints].some(p=>p.startsWith(`door:${d.index}:`))})), exploredPoints: visitedPoints.size, visibleKey: discovered.has('key') } };
       decisionCooldown = 12;
       decisionEvent=false;
     }
