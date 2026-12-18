@@ -63,6 +63,21 @@ export function createGarden(gardenGroup) {
   const stoneMap = surfaceTexture('stone', 1);
   const stone = material(0xbcb5a5, { map: stoneMap });
   const edge = material(0x8d8a7e);
+  const loader = new THREE.TextureLoader();
+  for (const [name, mat] of [['grass', grass], ['stone', stone]]) {
+    Promise.all(['color', 'normal', 'roughness'].map(kind => loader.loadAsync(import.meta.env.BASE_URL + 'garden-materials/' + name + '-' + kind + '.jpg'))).then(([color, normal, roughness]) => {
+      for (const texture of [color, normal, roughness]) {
+        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+        texture.anisotropy = 4;
+      }
+      color.colorSpace = THREE.SRGBColorSpace;
+      mat.map = color;
+      mat.normalMap = normal;
+      mat.roughnessMap = roughness;
+      mat.normalScale.set(.65, .65);
+      mat.needsUpdate = true;
+    }).catch(() => { /* retain procedural offline fallback */ });
+  }
   const wood = material(0x79563b, { map: surfaceTexture('wood', 1) });
   const metal = material(0x39423e);
   const soil = material(0x514333);
