@@ -53,7 +53,6 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   let slot = null; // ついて歩くときの立ち位置 { from: 決めたときのプレイヤーの位置, at }
   let pace = 0; // 歩く速さ。急に歩き出したり止まったりしないよう、目標の速さへ少しずつ近づける
   let walking = false;
-  let visualSpeed = 0;
   let lastFriend = null;
   const friendVelocity = { x: 0, z: 0 };
   let placed = false;
@@ -138,7 +137,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     planAge = Infinity;
     stuck = 0;
     pace = 0;
-    visualSpeed = 0;
+    gait.reset();
     slot = null;
     walking = false;
     lastFriend = null;
@@ -312,9 +311,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
   }
 
   function render(dt, speed, intent, look) {
-    visualSpeed = THREE.MathUtils.damp(visualSpeed, speed, speed > visualSpeed ? 10 : 14, dt);
-    if (visualSpeed > 0.025) gait.advance(dt, visualSpeed);
-    gait.blend(dt, visualSpeed > 0.025, visualSpeed);
+    gait.updateMeasured(dt, speed);
     crouch = THREE.MathUtils.damp(crouch, intent.crouch ? 1 : 0, 14, dt);
     if (record.action.id !== intent.action?.id || (record.action.params !== intent.action?.params && !sameParams(record.action.params, intent.action?.params))) {
       record.actionAt = performance.now();
