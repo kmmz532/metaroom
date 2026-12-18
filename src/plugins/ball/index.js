@@ -43,6 +43,15 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       let soundClock = 0;
       let received = false;
       let held = false;
+      let holdBlend = 0;
+      let throwTime = 0;
+      let throwSpeed = 0;
+      let throwLift = 0;
+      const handWorld = new THREE.Vector3();
+      const localHand = new THREE.Vector3();
+      context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend) }));
+      context.hooks.filter('multiplayer:action', action => ({ ...action, ballHold: Math.max(action.ballHold ?? 0, holdBlend) }));
+      context.hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, THREE.MathUtils.clamp(Number(action.ballHold) || 0, 0, 1)) }));
       let stored = true;
       const active = () => portal.area() === area;
       const peers = worlds.get(group) ?? new Set();
@@ -99,6 +108,7 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       });
       function reset() {
         held = false;
+        throwTime = 0;
         stored = true;
         velocity.set(0, 0, 0);
         mesh.position.set(spawn.x, radius, spawn.z);
@@ -115,9 +125,10 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
               if (!(await acquire())) return;
               if (!active()) { await release(); return; }
               if (held) {
-                held = false;
-                velocity.copy(forward().multiplyScalar(6));
-                velocity.y = 3.8;
+                if (throwTime > 0) return;
+                throwTime = .24;
+                throwSpeed = 6;
+                throwLift = 3.8;
               } else {
                 stored = false;
                 held = true;
@@ -136,9 +147,10 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           velocity.y = 1.8;
         }},
         { label: 'パス：' + label, visible: () => active() && held, run: () => {
-          held = false;
-          velocity.copy(forward().multiplyScalar(4));
-          velocity.y = 1.5;
+          if (throwTime > 0) return;
+          throwTime = .24;
+          throwSpeed = 4;
+          throwLift = 1.5;
         }},
         { label: '返す：' + label, visible: active, run: async () => { if (await acquire()) { reset(); await release(); } } }
       ].filter(item => item.visible()).map(item => ({
@@ -151,6 +163,8 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
       }
       context.hooks.on('frame', dt => {
         soundClock = Math.max(0, soundClock - dt);
+        const targetBlend = active() && held ? (throwTime > 0 ? .55 : 1) : 0;
+        holdBlend = THREE.MathUtils.lerp(holdBlend, targetBlend, 1 - Math.exp(-12 * dt));
         if (!active()) {
           if (held || owns) { reset(); if (!busy) { busy = true; void release().finally(() => { busy = false; }); } }
           return;
@@ -175,7 +189,22 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           mesh.position.copy(actor.position).addScaledVector(forward(), 0.65);
           mesh.position.y += 1;
           const hand = context.player.poseContext()?.rig?.rightHand;
-          if (hand?.isObject3D) hand.getWorldPosition(mesh.position);
+          if (hand?.isObject3D) {
+            hand.getWorldPosition(handWorld);
+            group.worldToLocal(localHand.copy(handWorld));
+            mesh.position.copy(localHand);
+          }
+          mesh.position.addScaledVector(forward(), radius * .75);
+          mesh.position.y += radius * .65;
+          if (throwTime > 0) {
+            throwTime = Math.max(0, throwTime - dt);
+            mesh.position.addScaledVector(forward(), (.24 - throwTime) * .65);
+            if (throwTime === 0) {
+              held = false;
+              velocity.copy(forward().multiplyScalar(throwSpeed));
+              velocity.y = throwLift;
+            }
+          }
           mesh.position.x = THREE.MathUtils.clamp(mesh.position.x, bounds.minX + radius, bounds.maxX - radius);
           mesh.position.z = THREE.MathUtils.clamp(mesh.position.z, bounds.minZ + radius, bounds.maxZ - radius);
           return;
