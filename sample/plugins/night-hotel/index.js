@@ -332,6 +332,26 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       function playAt(name, target, gain = 0.7) {
         sound.play(name, gain, hear(target));
       }
+      const knockRay = new THREE.Raycaster();
+      let lastKnock = -Infinity;
+      context.renderer.domElement.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || event.pointerType === 'touch' || player.photo.state.active || travel || pending || (inHotel() && spectating())) return;
+        const now = performance.now();
+        if (now - lastKnock < 250) return;
+        const canvas = context.renderer.domElement;
+        const rect = canvas.getBoundingClientRect();
+        const pointer = document.pointerLockElement === canvas ? new THREE.Vector2() : new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1, 1-(event.clientY-rect.top)/rect.height*2);
+        const doors = inHotel() ? rooms.flatMap(room => [room.door, room.rear, ...(room.decoys ?? [room.decoy]), ...room.sideDoors]) : entrances.filter(entry => entry.area === portal.area()).map(entry => entry.gate);
+        const frames = new Set(doors.filter(Boolean).map(door => door.frame));
+        knockRay.setFromCamera(pointer, camera);
+        const hit = knockRay.intersectObject(scene, true).find(item => { for(let node=item.object;node;node=node.parent) if(!node.visible) return false; return true; });
+        if (!hit || distance(actor.position, hit.point) > 1.8) return;
+        let node = hit.object;
+        while (node && !frames.has(node)) node = node.parent;
+        if (!node) return;
+        lastKnock = now;
+        playAt('distant-knock', hit.point, .85);
+      });
       const approachClear=(from,to)=>resolvedApproach(from,to,p=>{const probe=new THREE.Vector3(p.x,p.y,p.z);player.movement.resolveCollisions(probe,p.y);p.x=probe.x;p.z=probe.z;});
       function walkTo(target, dt, speed = 1.65) {
         const dx = target.x - actor.position.x;
