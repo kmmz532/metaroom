@@ -13,6 +13,8 @@
 //   sharedUrls: true にすると、showUrl で開いた URL と、clear で閉じたことを参加者と共有する（キーは screen.<物の id>.url）
 // フック: 通知 screen:url（{ id, url }）ほかの参加者が URL を共有したとき。閉じたときは url が null
 import * as THREE from 'three';
+import { createVisibilityCapture } from './visibility.js';
+import { maskClipPath } from './clip-path.js';
 
 const DEG = Math.PI / 180;
 const HOLE = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending });
@@ -252,6 +254,7 @@ export function createScreens({ camera, container = document.body, hooks }) {
     },
     renderWithOriginal,
     setOperationClip,
+    operatingScreen: () => [...screens.values()].find(s => s.element?.wrapper.classList.contains('display-operating')),
     get: (id) => screens.get(id),
     ids: () => [...screens.keys()],
     // 位置 position（x・z）に最も近い画面の id
@@ -316,6 +319,37 @@ export default function screen(options = {}) {
             off();
           };
         }
+      });
+      let capture;
+      let active;
+      let generation = 0;
+      context.hooks.filter('render:frame', (draw) => () => {
+        const result = draw();
+        const screen = api.operatingScreen();
+        if (active !== screen) {
+          if (active) api.setOperationClip(active.id, null);
+          active = screen;
+          generation++;
+          if (screen) api.setOperationClip(screen.id, 'inset(100%)');
+        }
+        // Alpha alone cannot distinguish overlapping screen holes.
+        if (!screen || !context.renderer || api.ids().some(id => id !== screen.id && api.get(id)?.element)) return result;
+        capture ??= createVisibilityCapture(context.renderer);
+        if (!capture.pending) {
+          const version = generation;
+          const element = screen.element;
+          const transform = element.wrapper.style.transform;
+          const width = window.innerWidth;
+          const height = window.innerHeight;
+          void capture.capture().then(mask => {
+            if (!mask || version !== generation || api.operatingScreen() !== screen || screen.element !== element ||
+                element.wrapper.style.transform !== transform || width !== window.innerWidth || height !== window.innerHeight) return;
+            api.setOperationClip(screen.id, maskClipPath(mask.pixels, mask.width, mask.height, width, height).clipPath);
+          }).catch(() => {
+            if (version === generation && api.operatingScreen() === screen) api.setOperationClip(screen.id, 'inset(100%)');
+          });
+        }
+        return result;
       });
       context.on('frame', api.update);
       return api;
