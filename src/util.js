@@ -3,6 +3,10 @@
 // 角度を -π〜π に収める
 export const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
+// Frame-rate independent interpolation, shared by local, remote and AI actors.
+export const motionBlend = (dt, rate) => -Math.expm1(-Math.max(0, dt) * Math.max(0, rate));
+export const dampHeading = (from, to, dt, rate) => from + wrapAngle(to - from) * motionBlend(dt, rate);
+
 // DOM 要素を作り、クラスとプロパティ（textContent など）をまとめて設定する
 export const createElement = (tag, className = '', props = {}) =>
   Object.assign(document.createElement(tag), { className, ...props });
