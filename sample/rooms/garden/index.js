@@ -102,7 +102,8 @@ export function createGarden(gardenGroup) {
   ground(0, -9, 48, 66, grass, 0.002);
   ground(0, -29, 4, 18, stone, 0.004);
   ground(-4, -22, 8, 3, stone, 0.008);
-  const createHotelAnimation = createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow, group });
+  const createHotelAnimation = createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow, flowers, group,
+    addSeat: (x, z, seatY, faceYaw) => seats.push({ x: GARDEN.x + x, wz: GARDEN.z + z, seatY, faceYaw }) });
   ground(0, 0, 4, 48, stone, 0.004);
   ground(0, 0, 48, 3, stone, 0.005);
   ground(3, -19, 2, 10, stone, 0.005);
@@ -382,6 +383,7 @@ export function createGarden(gardenGroup) {
     const hour = now.getHours() + now.getMinutes() / 60;
     const night = Math.max(1 - THREE.MathUtils.smoothstep(hour, 5, 7), THREE.MathUtils.smoothstep(hour, 17, 19));
     updateHotel(dt, night);
+    glow.emissiveIntensity = 0.08 + night * 0.92;
     for (let i = 0; i < count; i++) {
       const angle = (i % 8) * Math.PI / 4;
       const phase = (elapsed * 0.9 + Math.floor(i / 8) / 12) % 1;
