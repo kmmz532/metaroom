@@ -130,7 +130,7 @@ export function createScreens({ camera, container = document.body, hooks }) {
       screen.video = null;
     }
     if (screen.element) {
-      screen.element.wrapper.remove();
+      (screen.element.clipWrapper ?? screen.element.wrapper).remove();
       screen.element = null;
     }
     screen.url = null;
@@ -180,8 +180,13 @@ export function createScreens({ camera, container = document.body, hooks }) {
       zIndex: '-1'
     });
     wrapper.append(element);
-    container.append(wrapper);
-    screen.element = { wrapper, pixels, interactive };
+    const clipWrapper = document.createElement('div');
+    Object.assign(clipWrapper.style, {
+      position: 'fixed', inset: '0', pointerEvents: 'none', display: 'contents'
+    });
+    clipWrapper.append(wrapper);
+    container.append(clipWrapper);
+    screen.element = { wrapper, clipWrapper, pixels, interactive };
     screen.mesh.material = HOLE;
     // Clear the visible screen pixels after opaque scenery, retaining depth occlusion.
     screen.mesh.renderOrder = 10000;
@@ -202,6 +207,15 @@ export function createScreens({ camera, container = document.body, hooks }) {
       hooks?.emit('screen:show-url', { id, url: safe });
     }
     return wrapper;
+  }
+
+  // Keep the iframe mounted while switching to viewport-space clipping.
+  function setOperationClip(id, clipPath) {
+    const element = screens.get(id)?.element;
+    if (!element) return;
+    element.clipWrapper.style.display = clipPath == null ? 'contents' : 'block';
+    element.clipWrapper.style.clipPath = clipPath ?? 'none';
+    element.clipWrapper.style.zIndex = clipPath == null ? 'auto' : '1';
   }
 
   function project(screen) {
@@ -237,6 +251,7 @@ export function createScreens({ camera, container = document.body, hooks }) {
       for (const screen of screens.values()) project(screen);
     },
     renderWithOriginal,
+    setOperationClip,
     get: (id) => screens.get(id),
     ids: () => [...screens.keys()],
     // 位置 position（x・z）に最も近い画面の id
