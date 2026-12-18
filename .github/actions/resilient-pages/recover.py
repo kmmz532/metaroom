@@ -23,7 +23,7 @@ def docs_only(files):
     )
 
 
-def candidate_runs(runs, current_id, current_sha):
+def candidate_runs(runs, current_id, current_sha, published_after=""):
     # Do not touch successful or currently executing SHAs. A successful
     # workflow may have skipped publication, so do not stop the scan there.
     protected = {r["head_sha"] for r in runs if r["status"] != "completed" or r["conclusion"] == "success"}
@@ -31,7 +31,8 @@ def candidate_runs(runs, current_id, current_sha):
     for run in runs:
         sha = run["head_sha"]
         if (run["id"] != current_id and sha not in seen and sha not in protected
-                and run["status"] == "completed" and run["conclusion"] in {"failure", "cancelled", "timed_out"}):
+                and run["status"] == "completed" and run["conclusion"] in {"failure", "cancelled", "timed_out"}
+                and run.get("updated_at", "") >= published_after):
             seen.add(sha)
             yield run
 
@@ -101,7 +102,17 @@ def preflight(api, sha, run_id, branch, deployment_job):
     current = api.request(f"actions/runs/{run_id}")
     runs = api.request(f"actions/workflows/{current['workflow_id']}/runs?" +
                        urlencode({"branch": branch, "per_page": 100}))["workflow_runs"]
-    for run in candidate_runs(runs, run_id, sha):
+    # A verified successful publication establishes that prior residual requests
+    # were not blocking Pages. Keep failures that ended after that publication.
+    published_after = ""
+    successful = sorted((r for r in runs if r["status"] == "completed" and
+                         r["conclusion"] == "success" and r.get("updated_at")),
+                        key=lambda r: r["updated_at"], reverse=True)
+    for run in successful[:5]:
+        if api.status(run["head_sha"]) in SUCCESS:
+            published_after = run["updated_at"]
+            break
+    for run in candidate_runs(runs, run_id, sha, published_after):
         old_sha = run["head_sha"]
         if api.status(old_sha) not in ACTIVE:
             continue
