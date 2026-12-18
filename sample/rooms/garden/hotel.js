@@ -221,6 +221,8 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
   for(const side of [-1,1]) {
     for(let i=0;i<5;i++){
       const px=x+side*(5+i*1.3),pz=z+7+Math.sin(i*.7)*1.5;
+      // Keep the clubroom gate and its approach free of landscaping.
+      if (px > 1 && pz > -26 && pz < -19) continue;
       ground(px,pz,1.15,1.15,grass,.018);
       mesh(new THREE.IcosahedronGeometry(.55,1),leaves[i%3],px,.48,pz);
       solid(px,pz,1.05,1.05);
