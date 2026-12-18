@@ -72,6 +72,22 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     diffraction.add(pane);
   }
   colliders.push({ minX: x - 2.6, maxX: x + 2.6, minZ: z - 6, maxZ: z - 5.7, topY: 2.7 });
+  // Visitors can reshape the optical artwork independently of the resonance mode.
+  let opticalMode = 0;
+  const opticalTarget = { x, z: z - 4.65 };
+  host.registries.register('interactable', 'ai-test-optics', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target: opticalTarget, reach: 1.4, name: 'Spectrum wall', verb: 'Refract light',
+      run: () => {
+        opticalMode = (opticalMode + 1) % 3;
+        diffraction.children.forEach((pane, i) => {
+          const offset = i - 2.5;
+          pane.position.x = offset * [0.68, 0.32, 0.48][opticalMode];
+          pane.rotation.z = offset * [0.13, -0.22, 0.36][opticalMode];
+        });
+      }
+    } : null
+  });
   // A visitor can tune the sculpture's orbit without a score or a goal.
   const orbit = new THREE.Group();
   orbit.position.copy(sculpture.position);
