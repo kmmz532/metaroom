@@ -59,8 +59,11 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
           if (distance >= minimum || distance < 0.00001) continue;
           normal.divideScalar(distance);
           const movable = other.movable();
+          // Never mutate a body owned by another participant.
           const penetration = minimum - distance;
           mesh.position.addScaledVector(normal, penetration * (movable ? 0.5 : 1));
+          mesh.position.x = THREE.MathUtils.clamp(mesh.position.x, bounds.minX + radius, bounds.maxX - radius);
+          mesh.position.z = THREE.MathUtils.clamp(mesh.position.z, bounds.minZ + radius, bounds.maxZ - radius);
           if (movable) other.mesh.position.addScaledVector(normal, -penetration * 0.5);
           const speed = velocity.clone().sub(other.velocity).dot(normal);
           if (speed >= 0) continue;
@@ -168,6 +171,8 @@ export default function ball({ group, area, spawn, bounds, colliders = () => [],
         if (held) {
           mesh.position.copy(actor.position).addScaledVector(forward(), 0.65);
           mesh.position.y += 1;
+          const hand = context.player.poseContext()?.rig?.rightHand;
+          if (hand?.isObject3D) hand.getWorldPosition(mesh.position);
           mesh.position.x = THREE.MathUtils.clamp(mesh.position.x, bounds.minX + radius, bounds.maxX - radius);
           mesh.position.z = THREE.MathUtils.clamp(mesh.position.z, bounds.minZ + radius, bounds.maxZ - radius);
           return;
