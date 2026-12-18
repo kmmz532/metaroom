@@ -1,16 +1,58 @@
 import * as THREE from 'three';
 
+function masonryTexture(kind) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  let seed = 731;
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const rows = kind === 'roof' ? 16 : kind === 'brick' ? 12 : 6;
+  const cols = kind === 'stone' ? 4 : 8;
+  const w = 512 / cols, h = 512 / rows;
+  ctx.fillStyle = '#777777';
+  ctx.fillRect(0, 0, 512, 512);
+  for (let row = 0; row < rows; row++) {
+    for (let col = -1; col <= cols; col++) {
+      const x = col * w + (row % 2) * w / 2, y = row * h;
+      const shade = Math.floor(175 + random() * 65);
+      ctx.fillStyle = 'rgb(' + shade + ',' + shade + ',' + shade + ')';
+      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+      ctx.fillStyle = '#ffffff22'; ctx.fillRect(x + 2, y + 2, w - 4, 2);
+      ctx.fillStyle = '#00000033'; ctx.fillRect(x + 2, y + h - 4, w - 4, 2);
+    }
+  }
+  for (let i = 0; i < 16000; i++) {
+    ctx.fillStyle = random() > .5 ? '#ffffff12' : '#00000012';
+    ctx.fillRect(random()*512, random()*512, 1+random()*3, 1+random()*2);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 4;
+  return map;
+}
+
 export const HOTEL_SITE = { x: -8, z: -30 };
 
 export function createHotelExterior({ box, mesh, ground, solid, material, stone, grass, leaves, glow }) {
   const { x, z } = HOTEL_SITE;
-  const brick = material(0x96634f);
-  const trim = material(0xd5c3a6);
-  const roof = material(0x39474e);
+  const brick = material(0x96634f, { map: masonryTexture('brick') });
+  const trim = material(0xd5c3a6, { map: masonryTexture('stone') });
+  const roof = material(0x39474e, { map: masonryTexture('roof') });
   const glass = material(0x263a43, { roughness: 0.25 });
   const lit = material(0xc3a16c, { emissive: 0x8b5c2d, emissiveIntensity: 0.35 });
   const dark = material(0x453b34);
-  const b = (dx,y,dz,w,h,d,m) => box(x+dx,y,z+dz,w,h,d,m);
+  const b = (dx,y,dz,w,h,d,m) => {
+    const object = box(x+dx,y,z+dz,w,h,d,m);
+    if (m.map) {
+      const uv = object.geometry.attributes.uv;
+      for (let i=0;i<uv.count;i++) {
+        const face=Math.floor(i/4);
+        uv.setXY(i,uv.getX(i)*(face<2?d:w)/2,uv.getY(i)*(face===2||face===3?d:h)/2);
+      }
+    }
+    return object;
+  };
   const window = (dx,y,dz,light) => {
     b(dx,y,dz,1.2,1.65,.16,trim);
     b(dx,y,dz+.09,.92,1.38,.08,light ? lit : glass);
@@ -31,11 +73,42 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
         window(wx,1.6+floor*2.75,front+.03,(col+floor)%4===1);
       }
     }
+    // Recessed-looking side and rear window assemblies.
+    for (let floor=0;floor<3;floor++) {
+      const y=1.6+floor*2.75;
+      for (const offset of [-2,0,2]) {
+        b(dx+offset,y,dz-d/2-.06,1.2,1.65,.18,trim);
+        b(dx+offset,y,dz-d/2-.17,.92,1.38,.08,glass);
+        for (const side of [-1,1]) {
+          b(dx+side*(w/2+.06),y,dz+offset,.18,1.65,1.2,trim);
+          b(dx+side*(w/2+.17),y,dz+offset,.08,1.38,.92,(floor+offset)%3===0?lit:glass);
+        }
+      }
+    }
+    for (const side of [-1,1]) {
+      b(dx+side*(w/2-.25),h/2,front+.24,.09,h,.09,dark);
+      b(dx+side*(w/2-.25),.25,front+.39,.09,.09,.3,dark);
+    }
+    if (central) {
+      b(dx,3.3,front+.65,4.3,.2,1.25,trim);
+      b(dx,4.15,front+1.22,4.3,.08,.08,dark);
+      for(let i=0;i<15;i++) b(dx-2.05+i*.29,3.76,front+1.22,.045,.78,.045,dark);
+    } else {
+      b(dx,4.35,front+.32,2.1,2,.65,trim);
+      b(dx,4.35,front+.69,1.7,1.65,.08,glass);
+      b(dx,5.42,front+.32,2.3,.16,.8,roof);
+    }
     const cap=mesh(new THREE.CylinderGeometry(w*.29,w*.72,1.7,4),roof,x+dx,h+.85,z+dz);
     cap.rotation.y=Math.PI/4;
     cap.scale.z=d/w;
     b(dx,h+1.75,dz,w*.42,.12,d*.42,roof);
-    for(const side of [-1,1]) b(dx+side*w*.25,h+1.6,dz-.5,.55,1.6,.55,brick);
+    for(const side of [-1,1]) {
+      b(dx+side*w*.25,h+1.6,dz-.5,.55,1.6,.55,brick);
+      b(dx+side*1.4,h+.75,front-.45,1.15,1.25,.8,trim);
+      b(dx+side*1.4,h+.75,front,.8,.9,.1,glass);
+      const dormer=mesh(new THREE.ConeGeometry(.86,.65,4),roof,x+dx+side*1.4,h+1.65,z+front-.45);
+      dormer.rotation.y=Math.PI/4;
+    }
   }
   wing(-7,-4,7,7,8.4);
   wing(7,-4,7,7,8.4);
@@ -61,7 +134,35 @@ export function createHotelExterior({ box, mesh, ground, solid, material, stone,
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
   mesh(new THREE.PlaneGeometry(4.6,.86),new THREE.MeshBasicMaterial({map}),x,3.9,z+1.51);
   ground(x,z+5,19,8,stone,.015);
-  ground(x,z+12,4,8,stone,.016);
+  // Two curved approaches leave the entrance axis open around the fountain.
+  const water=material(0x649eae,{roughness:.22,metalness:.15});
+  mesh(new THREE.CylinderGeometry(1.5,1.65,.36,32),trim,x,.18,z+6.5);
+  mesh(new THREE.CylinderGeometry(1.35,1.35,.04,32),water,x,.37,z+6.5);
+  mesh(new THREE.CylinderGeometry(.19,.42,.85,16),trim,x,.72,z+6.5);
+  mesh(new THREE.CylinderGeometry(.65,.4,.13,24),trim,x,1.12,z+6.5);
+  solid(x,z+6.5,3.3,3.3);
+  for(const side of [-1,1]) {
+    const curve=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x, .019,z+15),
+      new THREE.Vector3(x+side*3.1,.019,z+10),
+      new THREE.Vector3(x+side*3.2,.019,z+6.5),
+      new THREE.Vector3(x+side*1.8,.019,z+3)
+    ]);
+    const positions=[],uvs=[],indices=[];
+    for(let i=0;i<=32;i++){
+      const p=curve.getPointAt(i/32),t=curve.getTangentAt(i/32);
+      for(const edge of [-1,1]){
+        positions.push(p.x+edge*t.z*1.15,p.y,p.z-edge*t.x*1.15);
+        uvs.push((edge+1)/2,i/4);
+      }
+      if(i<32){const k=i*2;indices.push(k,k+2,k+1,k+1,k+2,k+3);}
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+    geometry.setIndex(indices);geometry.computeVertexNormals();
+    mesh(geometry,stone,0,0,0);
+  }
   for(const side of [-1,1]) {
     for(let i=0;i<5;i++){
       const px=x+side*(5+i*1.3),pz=z+7+Math.sin(i*.7)*1.5;
