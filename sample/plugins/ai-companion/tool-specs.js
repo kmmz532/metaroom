@@ -24,7 +24,7 @@ export function examples(say) {
   return [
     { user: say('aiCompanion.example.chat'), reply: say('aiCompanion.example.chatReply') },
     { user: say('aiCompanion.example.act'), call: '[emote(name="wave")]', tool: 'emote' },
-    { user: say('aiCompanion.example.praise'), reply: say('aiCompanion.example.praiseReply') }
+    { user: say('aiCompanion.example.stay'), call: '[wait()]', tool: 'wait' }
   ];
 }
 function exampleTurns(shots, tools) {
