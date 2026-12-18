@@ -28,3 +28,14 @@ test('separate visible regions preserve an occluded column', () => {
     clipPath: 'path("M0 0H10V20H0Z M20 0H30V20H20Z")', rectangles: 2
   });
 });
+
+test('cropped mask retains viewport offset', () => {
+  assert.equal(maskClipPath(mask([1, 1]), 2, 1, 20, 10, undefined, 30, 40).clipPath,
+    'path("M30 40H50V50H30Z")');
+});
+
+test('scan bounds exclude unrelated visible pixels', () => {
+  assert.equal(maskClipPath(mask([1, 1, 1]), 3, 1, 30, 10,
+    { left: 10, right: 20, top: 0, bottom: 10 }).clipPath,
+    'path("M10 0H20V10H10Z")');
+});
