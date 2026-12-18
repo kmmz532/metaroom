@@ -1,6 +1,6 @@
 // 仲間の体。アバターの表示・歩行・障害物を避けた移動を扱う。行き先は呼び出し側が決める
 import * as THREE from 'three';
-import { motionBlend, dampHeading, wrapAngle } from 'metaroom/util.js';
+import { motionBlend, dampHeading, wrapAngle, dampSpeed } from 'metaroom/util.js';
 import { createDefaultAvatar } from '@metaroom/avatar/avatar-convert.js';
 import { prepareRemoteAvatar } from '@metaroom/avatar/avatar-remote.js';
 import { createAvatarTextures } from '@metaroom/avatar/avatar-textures.js';
@@ -220,7 +220,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       stuck = path ? 0 : stuck + dt;
       if (stuck > STUCK_SECONDS && intent.rescue) beside();
       const rate = intent.crouch ? CROUCH : intent.run ? RUN : WALK;
-      pace = path ? THREE.MathUtils.damp(pace, rate, pace < rate ? 5 : 8, dt) : 0;
+      pace = path ? dampSpeed(pace, rate, dt, 5, 8) : 0;
       const left = dt * pace;
       const from = { x: position.x, z: position.z };
       // Navigation follows the collision-free path; visual heading is independent.
