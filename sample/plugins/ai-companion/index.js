@@ -881,14 +881,10 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
         } else {
           const friend = near[0].position;
           if (moved) style.reset();
-          const want = style.decide(lobby, dt, friend, body.record.position);
+          const want = style.decide(lobby, body.record.position);
           order = want === 'stay' ? 'wait' : 'follow';
           roamWait = Math.max(0, roamWait - dt);
           if (want !== 'roam' && tricks.roaming()) tricks.cancel();
-          if (lobby === 'auto' && want === 'follow' && restClock) {
-            restClock = 0;
-            body.stand();
-          }
           // おまかせの間は、プレイヤーが蹴るか投げたボールを追って蹴り返す
           const pass = ballPlay.update(dt, {
             balls: balls(), friend,

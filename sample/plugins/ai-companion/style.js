@@ -1,39 +1,21 @@
-// ゲームの外での動き方。follow: ついていく、wait: その場で待つ、wander: その場の周りを歩き回る、auto: おまかせ
+// ゲームの外での動き方。follow: ついていく、wait: その場で待つ、wander: その場の周りを歩き回る、
+// auto: おまかせ（プレイヤーについていかず、エリアの中を自由に歩き回る）
 export const STYLES = ['follow', 'wait', 'wander', 'auto'];
 export const DEFAULT_STYLE = 'auto';
-const IDLE_SECONDS = 4;
-// おまかせでは範囲を決めず、エリアの中を自由に歩き回る。プレイヤーが歩き回り始めた位置から離れたら戻る
+// おまかせでは歩き回る範囲を決めない
 export const ROAM_RADIUS = Infinity;
-const LEFT_METERS = 4;
-const MOVING_SPEED = 0.4;
 
-// decide は 'follow'・'stay'・'roam' を返す。roam のときの中心は anchor
-export function createStyle({ idleSeconds = IDLE_SECONDS, leftMeters = LEFT_METERS } = {}) {
-  let still = 0, last = null, anchor = null;
-  const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// decide は 'follow'・'stay'・'roam' を返す。roam のときの中心は anchor（歩き回り始めた位置）
+export function createStyle() {
+  let anchor = null;
   return {
     reset() {
-      still = 0;
-      last = null;
       anchor = null;
     },
-    decide(style, dt, friend, self) {
-      const moved = last ? distance(friend, last) : 0;
-      last = { x: friend.x, z: friend.z };
-      still = dt > 0 && moved > dt * MOVING_SPEED ? 0 : still + dt;
+    decide(style, self) {
       if (style === 'wait') return 'stay';
       if (style === 'follow') return 'follow';
-      if (style === 'wander') {
-        anchor ??= { x: self.x, z: self.z };
-        return 'roam';
-      }
-      // おまかせ: プレイヤーがしばらく立ち止まっていれば、その周りを自由に歩き回る。
-      // 歩き回り始めた後は、プレイヤーが離れるまでついていかない
-      if (anchor ? distance(friend, anchor) > leftMeters : still < idleSeconds) {
-        anchor = null;
-        return 'follow';
-      }
-      anchor ??= { x: friend.x, z: friend.z };
+      anchor ??= { x: self.x, z: self.z };
       return 'roam';
     },
     get anchor() {
