@@ -1593,3 +1593,10 @@ body > :not(#canvas-container):not(canvas):not(.chat-bubble-layer) {
 .video-player-buttons .btn { min-height: 40px; padding: 8px 18px; }
 .video-player-buttons .btn[type="submit"] { background: #2563eb; color: white; }
 .video-player-buttons .btn:disabled { opacity: .4; cursor: default; }
+
+.metaroom-screen.video-operating:fullscreen { transform: none !important; visibility: visible !important; pointer-events: auto !important; background: #000; width: 100% !important; height: 100% !important; }
+.metaroom-screen.video-operating:fullscreen iframe { pointer-events: auto; }
+.video-native-controls video { display: block; width: 100%; max-height: 65vh; }
+.game-dialog[data-kind^="video-player:"] { width: min(520px, calc(100% - 32px)); }
+.video-player-form { width: 100%; }
+.video-player-buttons { flex-wrap: wrap; }
