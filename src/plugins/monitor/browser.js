@@ -165,7 +165,21 @@ export function createScreenBrowser(initialUrl, { t, mediaSource, onShare, onUns
   const tools = document.createElement('div');
   tools.className = 'screen-browser-tools';
   tools.append(minus, zoomLabel, larger, external, close);
-  form.append(back, forward, reload, address, go, tools);
+  const menu = document.createElement('details');
+  menu.className = 'screen-browser-menu';
+  const summary = document.createElement('summary');
+  summary.title = 'Menu';
+  summary.setAttribute('aria-label', 'Menu');
+  const dots = document.createElement('i');
+  dots.className = 'fa-solid fa-ellipsis-vertical';
+  dots.setAttribute('aria-hidden', 'true');
+  summary.append(dots);
+  menu.append(summary, tools);
+  form.append(back, forward, reload, address, go, menu);
+  root.addEventListener('pointerdown', event => {
+    if (!menu.contains(event.target)) menu.open = false;
+  });
+  views.addEventListener('pointerenter', () => { menu.open = false; });
   if (onShare) {
     const share = button(t('video-player.shareUrl'), () => onShare(active.url));
     tools.append(share);
