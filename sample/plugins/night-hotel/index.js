@@ -1672,13 +1672,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         let text = t(`hotel.${message}`);
         const chaseLocal=message==='chaseRun'&&room.lowPass?worldToLocal(room.layout,actor.position):null;
         const needsCrouch=Boolean(chaseLocal&&chaseLocal.z<=room.lowPass.z+room.lowPass.depth/2+3.5&&chaseLocal.z>room.lowPass.z-room.lowPass.depth/2-.3);
-        touchUi.guide(needsCrouch?'crouch':null);
+        const hard = difficultyOf(s) === 'hard';
+        touchUi.guide(!hard&&needsCrouch?'crouch':null);
         if(needsCrouch)text=chaseCrouchHint(t,{touch:document.body.classList.contains('touch-ui'),key:keyLabel(player.bindings.sneak||'KeyC')});
         else if((message==='chaseRun'||message==='next')&&room.decoy)text=t(message==='next'&&difficultyOf(s)==='hard'?'hotel.checkDoorNumber':'hotel.chooseDoor',{number:doorNumber(number)});
         if(message==='finaleObjective')text+=' '+finaleCount(s)+' / '+FINALE_CIRCUITS;
         if(rooms[s.room-1]?.plan.threat==='hush'&&['presence','warning','passing'].includes(message))text=t(message==='presence'?'hotel.hushPresence':message==='warning'?'hotel.hushWarning':'hotel.hushPassing');
         const hintDelay=searchHintDelay(s);
-        if (message === 'findKey' && searchClock >= hintDelay) {
+        if (!hard && message === 'findKey' && searchClock >= hintDelay) {
           if (room.plan.layout === 'corridor') {
             const locked = room.plan.keySide === room.plan.sideLocked && !sideUnlocked(s, number);
             const findingSideKey = locked && !sideKeyTaken(s, number);
@@ -1689,8 +1690,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const urgent=needsCrouch||((message==='chaseRun'||message==='next')&&Boolean(room.decoy))||
           ['chaseIntro','chaseRun','warning','passing','rebound','presence','failed','hidden','finaleObjective','leverObjective'].includes(message)||
           message==='findKey'&&searchClock>=hintDelay;
+        if (hard && ['presence','warning','passing','rebound','chaseIntro','chaseRun','findKey','next','backtrack','opening'].includes(message)) text = '';
         const delayed=!authority()&&hostWatch.delayed&&!terminal(s.phase);
-        ui.instruction(delayed?t('hotel.syncWaiting'):spectating()?t('hotel.spectating'):failure?'':text,delayed||spectating()||urgent&&!failure,!delayed&&['warning','passing','rebound','failed','chase'].includes(s.phase));
+        ui.instruction(delayed?t('hotel.syncWaiting'):spectating()?t('hotel.spectating'):failure?'':text,delayed||spectating()||urgent&&!failure&&Boolean(text),!delayed&&['warning','passing','rebound','failed','chase'].includes(s.phase));
         const readyResult=Boolean(completedResult&&resultReady(s.phase,attackClock,reducedMotion.matches));
         retry.hidden = !(s.phase==='failed'&&readyResult&&resultShown&&authority()&&!context.app.modal.isOpen());
         resultButton.hidden = !readyResult;
