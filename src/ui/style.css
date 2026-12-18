@@ -1709,3 +1709,10 @@ body > :not(#canvas-container):not(canvas):not(.chat-bubble-layer) {
 .screen-browser-menu[open] summary { background: #dce5eb; }
 .screen-browser-menu .screen-browser-tools { position: absolute; right: 6px; top: 100%; width: max-content; max-width: calc(100% - 12px); padding: 8px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 4px 12px #0002; font-size: 14px; }
 .screen-browser-menu .screen-browser-tools button { font-size: 14px; padding: 5px 8px; }
+
+.screen-browser { position: relative; }
+.screen-browser.chrome-collapsed > .screen-browser-tabs,
+.screen-browser.chrome-collapsed > form,
+.screen-browser .screen-browser-expand[hidden] { display: none; }
+.screen-browser .screen-browser-expand { position: absolute; top: 4px; right: 4px; z-index: 2; background: #26323ae6; color: #fff; border: 1px solid #ffffff55; }
+.screen-browser .screen-browser-expand:hover:not(:disabled) { background: #26323a; }
