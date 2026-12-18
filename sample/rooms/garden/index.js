@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Water } from 'three/addons/objects/Water2.js';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 
 import { createHotelExterior, HOTEL_SITE } from './hotel.js';
@@ -408,6 +409,14 @@ export function createGarden(gardenGroup) {
   group.add(droplets);
   const transform = new THREE.Object3D();
   const ripples = [];
+  // Water2 is optional at runtime; the original basin surface stays as fallback.
+  const useWater = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
+  if (useWater) {
+    const surface = new Water(new THREE.CircleGeometry(1.45, 48), { color: 0x649eae, scale: 2, flowDirection: new THREE.Vector2(1, 0.4), textureWidth: 256, textureHeight: 256 });
+    surface.rotation.x = -Math.PI / 2;
+    surface.position.set(fountainX, 0.39, fountainZ);
+    group.add(surface);
+  }
   const splashCount = 48;
   const splashes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.018, 5, 4), new THREE.MeshBasicMaterial({ color: 0xd9f3ff, transparent: true, opacity: 0.7, depthWrite: false }), splashCount);
   splashes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
