@@ -68,8 +68,27 @@ function modelPriority(name) {
 }
 
 
+export function normalizePath(path) {
+  const parts = [];
+  for (const part of String(path ?? '').replace(/\\/g, '/').split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') parts.pop();
+    else parts.push(part);
+  }
+  return parts.join('/');
+}
+
 export async function prepareAvatarFiles(fileEntries, { textures, loadingUI = {set(){}}, t = key => key, sw = {lap(){}}, debugLog = () => {} }) {
     let blendShapeDefaults = null;
+    const candidates = fileEntries.filter((item) => /\.(vrm|glb|gltf|pmx|pmd|fbx)$/i.test(item.name));
+    if (candidates.length === 0) {
+      return null;
+    }
+    // 同じ優先度なら、材質や表示の設定をたどれる UnityPackage 内のモデル（guid がある）を選ぶ
+    candidates.sort(
+      (a, b) => modelPriority(b.name) - modelPriority(a.name) || !!b.guid - !!a.guid || b.blob.size - a.blob.size
+    );
+    const target = candidates[0];
     const urlByPath = new Map();
     const urlByName = new Map();
     const imageEntries = [];
@@ -84,7 +103,7 @@ export async function prepareAvatarFiles(fileEntries, { textures, loadingUI = {s
     loadingUI.set('images', 0, t('metaroom.avatar.images', { count: imageFiles.length }));
     await Promise.all(
       imageFiles.map(async (item) => {
-        const dupKey = `${item.name.toLowerCase()}:${item.blob.size}`;
+        const dupKey = item.blob;
         let urlPromise = urlCache.get(dupKey);
         if (!urlPromise) {
           urlPromise = /\.tga$/i.test(item.name)
@@ -95,8 +114,10 @@ export async function prepareAvatarFiles(fileEntries, { textures, loadingUI = {s
         const url = await urlPromise;
         loadingUI.set('images', ++imagesDone / imageFiles.length, item.name);
         if (!url) return;
-        urlByPath.set(item.path, url);
-        urlByName.set(item.name.toLowerCase(), url);
+        urlByPath.set(normalizePath(item.path), url);
+        const name = item.name.toLowerCase();
+        if (!urlByName.has(name)) urlByName.set(name, url);
+        else if (urlByName.get(name) !== url) urlByName.set(name, null);
         if (item.guid) urlByName.set(item.guid.toLowerCase(), url);
         // GUID 照合用に重複分も登録するが、候補一覧（名前一致での選択や切り替え）には1枚だけ入れる
         if (/\.(png|jpg|jpeg|bmp|webp|tga)$/i.test(item.name)) {
@@ -117,15 +138,6 @@ export async function prepareAvatarFiles(fileEntries, { textures, loadingUI = {s
       images: imageEntries.map((im) => im.name)
     });
 
-    const candidates = fileEntries.filter((item) => /\.(vrm|glb|gltf|pmx|pmd|fbx)$/i.test(item.name));
-    if (candidates.length === 0) {
-      return null;
-    }
-    // 同じ優先度なら、材質や表示の設定をたどれる UnityPackage 内のモデル（guid がある）を選ぶ
-    candidates.sort(
-      (a, b) => modelPriority(b.name) - modelPriority(a.name) || !!b.guid - !!a.guid || b.blob.size - a.blob.size
-    );
-    const target = candidates[0];
     // モデルの .meta に材質の割り当てがあれば、名前の照合より優先する
     const unityModel = await readUnityModelSettings(fileEntries, target);
     for (const [name, matGuid] of unityModel.materials) {
@@ -146,9 +158,12 @@ export async function prepareAvatarFiles(fileEntries, { textures, loadingUI = {s
     const texturesSettled = trackPendingLoads(manager);
     manager.setURLModifier((url) => {
       if (url.startsWith('data:')) return url;
-      const clean = decodeURIComponent(url).replace(/\\/g, '/');
-      if (urlByPath.has(clean)) return urlByPath.get(clean);
-      return urlByName.get(clean.split('/').pop().toLowerCase()) ?? url;
+      let decoded = url;
+      try { decoded = decodeURIComponent(url); } catch {}
+      const clean = normalizePath(decoded);
+      const directory = normalizePath(target.path).split('/').slice(0, -1).join('/');
+      const relative = normalizePath(directory + '/' + decoded);
+      return urlByPath.get(relative) ?? urlByPath.get(clean) ?? urlByName.get(clean.split('/').pop().toLowerCase()) ?? url;
     });
     const common = { imageEntries, unityMaterials, meshMaterials: unityModel.meshMaterials, texturesSettled };
 
