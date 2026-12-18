@@ -329,6 +329,7 @@ export default function screen(options = {}) {
       let lastCapture = -Infinity;
       let captureSize = '';
       let projectionKey;
+      let captureLatency = 0;
       context.hooks.filter('render:frame', (draw) => () => {
         const screen = api.operatingScreen();
         if (active !== screen) {
@@ -337,6 +338,7 @@ export default function screen(options = {}) {
           projectionKey = undefined;
           generation++;
           lastCapture = -Infinity;
+          captureLatency = 0;
           if (screen) api.setOperationClip(screen.id, 'inset(100%)');
         }
         if (!screen || !context.renderer || context.renderer.getContext().isContextLost()) {
@@ -379,7 +381,8 @@ export default function screen(options = {}) {
         let result;
         let drawn = false;
         const now = performance.now();
-        if (!capture.pending && now - lastCapture >= (overlap ? 100 : 50)) {
+        const interval = Math.max(overlap ? 100 : 50, Math.min(250, captureLatency * 2));
+        if (!capture.pending && now - lastCapture >= interval) {
           lastCapture = now;
           const version = generation;
           const element = screen.element;
@@ -405,6 +408,10 @@ export default function screen(options = {}) {
             reading = capture.capture(a, width, height);
           }
           void reading.then(mask => {
+            if (version === generation && api.operatingScreen() === screen && mask) {
+              const elapsed = performance.now() - now;
+              captureLatency = captureLatency ? captureLatency * 0.8 + elapsed * 0.2 : elapsed;
+            }
             if (!mask && version === generation && api.operatingScreen() === screen) api.setOperationClip(screen.id, 'inset(100%)');
             if (!mask || version !== generation || api.operatingScreen() !== screen || screen.element !== element) return;
             if (element.wrapper.style.transform !== transform || width !== window.innerWidth || height !== window.innerHeight) {
