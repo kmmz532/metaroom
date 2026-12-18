@@ -653,6 +653,9 @@ export function createAvatarExchange({
           refs.delete(id);
           const r = remotes.get(id);
           if (r) r.mesh.visible = true;
+          // 次の案内を待たず、相手のアバターを受け取り直す
+          if (offers.has(id))
+            requestAvatar(id).catch((error) => console.warn('Avatar request failed', error));
         }
       }
       observedRoot = avatar.root;
