@@ -234,7 +234,9 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       stuck = path ? 0 : stuck + dt;
       if (stuck > STUCK_SECONDS && intent.rescue) beside();
       const rate = intent.crouch ? CROUCH : intent.run ? RUN : WALK;
-      pace = path ? dampSpeed(pace, rate, dt, 5, 8) : 0;
+      const stoppingDistance = Math.max(0, distance(position, goal) - reach);
+      const approachRate = slot ? rate : Math.min(rate, Math.sqrt(2 * 5 * stoppingDistance) + .15);
+      pace = path ? dampSpeed(pace, approachRate, dt, 5, 8) : 0;
       const left = dt * pace;
       const from = { x: position.x, z: position.z };
       // Navigation follows the collision-free path; visual heading is independent.
@@ -253,7 +255,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
       if (moved > 1e-4 && dt > 0) {
         speed = moved / dt;
         const yaw = Math.atan2(position.x - from.x, position.z - from.z);
-        record.heading = dampHeading(record.heading, yaw, dt, 9);
+        record.heading = dampHeading(record.heading, yaw, dt, intent.run ? 8 : 6);
       }
       walking = moved > 1e-4;
     } else if (visible && slot && goal && Math.hypot(friendVelocity.x, friendVelocity.z) > 0.3) {
@@ -291,7 +293,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     }
     position.y = intent.lift ?? 0;
     if (intent.turn) record.heading += intent.turn;
-    const near = look && distance(position, look) < 4 && speed < 0.1 && !intent.fixed;
+    const near = look && distance(position, look) < 4 && speed < WALK * .65 && !intent.fixed;
     const focus = intent.lookTarget;
     render(dt, speed, intent, focus && Number.isFinite(focus.y) ? new THREE.Vector3(focus.x, focus.y, focus.z) : near ? look : null);
   }
