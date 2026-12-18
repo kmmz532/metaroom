@@ -5,7 +5,7 @@
   "aiCompanion.settings.enabled": "AIの仲間",
   "aiCompanion.settings.enabledNote": "AIが部屋やHOTELを一緒に歩きます。ルームではホストのAIが参加し、「AI、ついてきて」のように呼ぶと応じます",
   "aiCompanion.settings.avatar": "AIのアバター",
-  "aiCompanion.settings.file": "VRMファイルをAIのアバターにする",
+  "aiCompanion.settings.file": "アバターファイルをAIのアバターにする",
   "aiCompanion.settings.choose": "選ぶ",
   "aiCompanion.settings.talk": "AIとの会話",
   "aiCompanion.settings.talkNote": "初回に約750〜850 MBのモデルを取得し、端末のGPUとメモリを多く使用します。会話は端末内で処理します。WebGPUに対応したブラウザーが必要です",
