@@ -27,9 +27,9 @@ for (const item of cases) {
   const scene = scenes[item.scene];
   const tools = scene.tools.map((name) => ({ name, ...TOOL_SPECS[name] }));
   const text = item.free ? lang['aiCompanion.prompt.free'] : item.text;
-  const messages = buildMessages({ system: lang['aiCompanion.prompt.system'], now: lang['aiCompanion.prompt.now'], name: 'AI', facts: scene.facts, tools, text });
+  const { messages, tools: definitions } = buildMessages({ system: lang['aiCompanion.prompt.system'], now: lang['aiCompanion.prompt.now'], name: 'AI', facts: scene.facts, tools, text });
   const started = performance.now();
-  const output = await generate(messages, { max_new_tokens: 192, do_sample: false, repetition_penalty: 1.05 });
+  const output = await generate(messages, { max_new_tokens: 192, do_sample: false, repetition_penalty: 1.05, tokenizer_encode_kwargs: { tools: definitions } });
   ms += performance.now() - started;
   const raw = output[0].generated_text.at(-1).content;
   const call = parseAgentOutput(raw);

@@ -1,6 +1,6 @@
 // 会話モデルに見せる行動ツールの説明と引数。本番（index.js）と評価（eval/）で同じものを使う
 import { EMOTES } from './tricks.js';
-import { toolPrompt } from './agent-tools.js';
+import { TOOL_INSTRUCTIONS, toolDefinitions } from './agent-tools.js';
 
 const count = { type: 'integer', min: 1, max: 5, default: 1 };
 export const TOOL_SPECS = {
@@ -18,11 +18,14 @@ export const TOOL_SPECS = {
   stand: { description: 'Stand up from a chair / 椅子から立つ', args: {} }
 };
 
-// 会話モデルへ渡すメッセージ。facts は今の状況の文、history は直近のやり取り
+// 会話モデルへ渡すメッセージと、チャットのテンプレートへ渡すツールの定義。facts は今の状況の文、history は直近のやり取り
 export function buildMessages({ system, now, name, facts, tools, history = [], text }) {
-  return [
-    { role: 'system', content: `${system}\nYour name: ${JSON.stringify(name)}\n${now}${facts.join('')}\n${toolPrompt(tools)}` },
-    ...history,
-    { role: 'user', content: text }
-  ];
+  return {
+    messages: [
+      { role: 'system', content: `${system}\nYour name: ${JSON.stringify(name)}\n${now}${facts.join('')}\n${TOOL_INSTRUCTIONS}` },
+      ...history,
+      { role: 'user', content: text }
+    ],
+    tools: toolDefinitions(tools)
+  };
 }

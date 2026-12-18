@@ -1,19 +1,25 @@
 // Model output is a request, never executable code. Only registered tools
 // with valid arguments and a currently satisfied availability check can run.
+const POSITIONAL='_';
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 export function availableTools(registry){
  return registry.entries().filter(([,tool])=>tool.available?.()!==false)
   .map(([name,tool])=>({name,description:tool.description,args:tool.args??{}}));
 }
 // LFM2.5's native tool format, as documented in its model card.
-export function toolPrompt(tools){
- const definitions=tools.map(({name,description,args})=>({
+// Tool definitions for the chat template's `tools`, which wraps them in the
+// model's own <|tool_list_start|> markers.
+export function toolDefinitions(tools){
+ return tools.map(({name,description,args})=>({
   name,description,parameters:{type:'object',
    properties:Object.fromEntries(Object.entries(args).map(([key,spec])=>[key,spec.type==='enum'?{type:'string',enum:spec.values}:{type:'integer',minimum:spec.min,maximum:spec.max,...(spec.default!==undefined?{default:spec.default}:{})}])),
    required:Object.entries(args).filter(([,spec])=>!spec.optional&&spec.default===undefined).map(([key])=>key),
    additionalProperties:false}
  }));
- return 'Use one or up to five tools in a single list, in the order they should be performed. Example: [wander(seconds=10), emote(name=\"wave\"), follow()]. Use multiple tools only when the player requests a sequence. Answer ordinary conversation naturally in plain text. Do not claim an action has happened before it runs.\nList of tools: '+JSON.stringify(definitions);
+}
+export const TOOL_INSTRUCTIONS='Use one or up to five tools in a single list, in the order they should be performed. Example: [wander(seconds=10), emote(name=\"wave\"), follow()]. Use multiple tools only when the player requests a sequence. Answer ordinary conversation naturally in plain text. Do not claim an action has happened before it runs.';
+export function toolPrompt(tools){
+ return TOOL_INSTRUCTIONS+'\nList of tools: '+JSON.stringify(toolDefinitions(tools));
 }
 // Only a bounded list of functions with keyword arguments and scalar literals is
 // accepted. No eval, expressions, nested calls, or arbitrary code execution.
@@ -22,10 +28,13 @@ function parseNative(text){
  let rest=text.slice(1,-1).trim();
  const steps=[];
  while(rest){
-  const match=/^([A-Za-z][A-Za-z0-9_-]*)\s*\(((?:[^()"']|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')*)\)\s*/.exec(rest);
+  const match=/^([A-Za-z][A-Za-z0-9_-]*)\s*(?:\(((?:[^()"']|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')*)\))?\s*(?=,|$)/.exec(rest);
   if(!match||steps.length>=5)return null;
   const args=Object.create(null);
-  let input=match[2].trim();
+  let input=(match[2]??'').trim();
+  // A single positional literal, such as emote("wave"), is kept for the caller to name.
+  const positional=/^("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|-?\d+)$/.exec(input);
+  if(positional){try{args[POSITIONAL]=positional[1][0]==="'"?positional[1].slice(1,-1):JSON.parse(positional[1]);}catch{return null;}input='';}
   while(input){
    const arg=/^([A-Za-z][A-Za-z0-9_]*)\s*=\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|-?\d+)(?:\s*,\s*|\s*$)/.exec(input);
    if(!arg||Object.hasOwn(args,arg[1]))return null;
@@ -69,6 +78,11 @@ export function parseAgentOutput(raw){
  return null;
 }
 export function validateToolArgs(schema={},args){
+ if(object(args)&&Object.hasOwn(args,POSITIONAL)){
+  const keys=Object.keys(schema);
+  if(keys.length!==1||Object.keys(args).length!==1)return null;
+  args={[keys[0]]:args[POSITIONAL]};
+ }
  if(!object(args)||Object.keys(args).some(key=>!Object.hasOwn(schema,key)))return null;
  const result=Object.create(null);
  for(const [key,spec] of Object.entries(schema)){

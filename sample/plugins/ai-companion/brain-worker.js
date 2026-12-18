@@ -26,7 +26,7 @@ loading.then(
 );
 
 let queue = Promise.resolve();
-onmessage = ({ data: { id, messages, structured } }) => {
+onmessage = ({ data: { id, messages, structured, tools } }) => {
   queue = queue.then(async () => {
     let text = '';
     try {
@@ -36,7 +36,8 @@ onmessage = ({ data: { id, messages, structured } }) => {
         return_full_text: false,
         do_sample: !structured,
         ...(!structured && { temperature: 0.5, top_k: 50 }),
-        repetition_penalty: 1.05
+        repetition_penalty: 1.05,
+        ...(tools?.length && { tokenizer_encode_kwargs: { tools } })
       });
       const generated=output?.generated_text;
       text=typeof generated==='string'?generated:generated?.at(-1)?.content??'';

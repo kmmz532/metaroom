@@ -449,7 +449,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], prefPrefix = '
             const playing=currentGame(),here=player.areas.currentId();
             const facts=(playing?.situation()??[['aiCompanion.prompt.lobby'],['aiCompanion.prompt.area',{area:here??'-'}]]).map(([key,values])=>t(key,values));
             const offered=availableTools(actions);
-            const raw=await brain.reply(buildMessages({system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts,tools:offered,history:history.slice(-HISTORY),text}),{structured:true});
+            const prompt=buildMessages({system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts,tools:offered,history:history.slice(-HISTORY),text});
+            const raw=await brain.reply(prompt.messages,{structured:true,tools:prompt.tools});
             if(version!==requestVersion||!present()||!talk||here!==player.areas.currentId()||playing!==currentGame()||sender&&!people().some(p=>p.id===sender))continue;
             const call=parseAgentOutput(raw);
             if(call?.tool||call?.steps){
