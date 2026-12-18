@@ -55,10 +55,10 @@ export function createMovement(ctx) {
     ctx.showToast(t('metaroom.speed.changed', { label: SPEED_LEVELS[i].label }));
   }
   // 走るキー（または二度押し）で加速し、しゃがむ間は遅くする。プラグインはフック player:speed で変えられる
-  function currentMoveSpeed() {
+  function currentMoveSpeed(dt = 0) {
     if (crouching) return hooks.applyFilters('player:crouch-speed',deepCrouch ? DEEP_CROUCH_SPEED : CROUCH_SPEED);
     const level = input.sprintHeld() ? (state.speedLevel < 3 ? 3 : 4) : state.speedLevel;
-    return hooks.applyFilters('player:speed', SPEEDS[level]);
+    return hooks.applyFilters('player:speed', SPEEDS[level], { dt, sprint: input.sprintHeld(), level });
   }
 
   // 範囲の外と、壁・家具にめり込んだ位置を、めり込みの最も浅い方向へ押し戻す
@@ -287,7 +287,7 @@ export function createMovement(ctx) {
       return false;
     }
     tmpMove.divideScalar(Math.max(moveLen, 1));
-    const speed = currentMoveSpeed() * Math.min(moveLen, 1);
+    const speed = currentMoveSpeed(dt) * Math.min(moveLen, 1);
     player.position.addScaledVector(tmpMove, speed * dt);
     resolveCollisions(player.position, player.position.y);
     // 向きを移動方向へ滑らかに回す（1人称はカメラの向きに合わせる）
