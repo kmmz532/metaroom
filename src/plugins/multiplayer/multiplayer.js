@@ -57,7 +57,7 @@ import {
 import { nextRemoteFootstep, spatialFootstep } from '../../multiplayer/remote-footsteps.js';
 import { decodeState, encodeState, PROTOCOL_VERSION } from '../../multiplayer/state-codec.js';
 import { compactAction, createStateGate } from '../../multiplayer/state-gate.js';
-import { wrapAngle } from '../../util.js';
+import { wrapAngle, motionBlend, dampHeading } from '../../util.js';
 import { createChatRelay } from '../chat/chat-relay.js';
 import { carryValue } from '../../carry.js';
 import { choicePref } from '../../prefs.js';
@@ -705,8 +705,8 @@ export function createMultiplayer({
         r.mesh.position.copy(r.target);
         r.mesh.rotation.y = r.yaw;
       }
-      r.mesh.position.lerp(r.target, 1 - Math.exp(-12 * dt));
-      r.mesh.rotation.y += wrapAngle(r.yaw - r.mesh.rotation.y) * (1 - Math.exp(-12 * dt));
+      r.mesh.position.lerp(r.target, motionBlend(dt, 12));
+      r.mesh.rotation.y = dampHeading(r.mesh.rotation.y, r.yaw, dt, 12);
       if (r.pose) {
         if (!r.renderPose) r.renderPose = r.pose.slice();
         for (let i = 0; i < 7; i++) r.renderPose[i] = followBlend(r.renderPose[i], r.pose[i], dt);
