@@ -1,3 +1,4 @@
+import { advanceItemDraw, ITEM_VISIBLE_DRAW, ITEM_READY_DRAW } from './item-draw.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from '../../rooms/night-hotel/world-map.js';
 import * as THREE from 'three';
@@ -165,9 +166,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const insideDesk = (r, at) => r.desks.some(({ bounds: b }) => at.x >= b.minX - 0.20 && at.x <= b.maxX + 0.20 && at.z >= b.minZ - 0.20 && at.z <= b.maxZ + 0.20);
       const oldest = (s) => firstRoom(s.room);
       const canHoldLight = () => inHotel() && !spectating() && !localHidden && !hideMotion && !travel && !player.emote.id && player.movement.state.proneBlend < 0.1 && snapshot?.phase !== 'failed';
-      const carryingLight = () => canHoldLight() && lightDraw > 0.25 && heldCode==='F';
-      const carryingItem = () => canHoldLight() && lightDraw>0.25 && Boolean(heldCode);
-      const beamOn = () => carryingLight() && flashlightOn && lightDraw >= 0.94;
+      const carryingLight = () => canHoldLight() && lightDraw > ITEM_VISIBLE_DRAW && heldCode==='F';
+      const carryingItem = () => canHoldLight() && lightDraw>ITEM_VISIBLE_DRAW && Boolean(heldCode);
+      const beamOn = () => carryingLight() && flashlightOn && lightDraw >= ITEM_READY_DRAW;
       
       const viewHeight=()=>player.avatar.height*(1-.70*player.movement.state.proneBlend)*(1-.36*sittingOnFloor());
       const orbitHead=new THREE.Vector3();
@@ -1340,7 +1341,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(!inHotel()||!snapshot||terminal(snapshot.phase)||spectating())return;
         const bag=syncInventory(snapshot);
         if(!context.app.modal.isOpen()||mp.isConnected()){
-          if(heldCode==='L'&&selectedCode==='L'&&canHoldLight()&&lightDraw>=.94){
+          if(heldCode==='L'&&selectedCode==='L'&&canHoldLight()&&lightDraw>=ITEM_READY_DRAW){
             lighterFuel=Math.max(0,lighterFuel-dt*1.25);
             if(!lighterFuel){selected=-1;selectedCode='';}
           }
@@ -1616,8 +1617,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(lightDraw<=0)heldCode=selectedCode;
         const previousDraw = lightDraw;
         const wanted = Boolean(heldCode)&&heldCode===selectedCode&&canHoldLight();
-        lightDraw = THREE.MathUtils.clamp(lightDraw + dt * (wanted ? 1.65 : -2), 0, 1);
-        if (wanted && previousDraw < 0.94 && lightDraw >= 0.94 && heldCode!=='P') sound.play(heldCode==='L'?'lighter':'switch', 0.6);
+        lightDraw = advanceItemDraw(lightDraw, wanted, dt);
+        if (wanted && previousDraw < ITEM_READY_DRAW && lightDraw >= ITEM_READY_DRAW && heldCode!=='P') sound.play(heldCode==='L'?'lighter':'switch', 0.6);
 
         glowLight.visible = true;
         glowLight.position.set(actor.position.x, actor.position.y + 0.8, actor.position.z);
@@ -1728,7 +1729,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             flashlight.target.position.copy(flashlight.position).addScaledVector(direction,6);
           }else{
             heldLight.hide();const model=heldCode==='L'?lighter:pick;model.visible=true;model.position.copy(handPosition);model.rotation.set(0,yaw,0);
-            if(heldCode==='L'){const lit=lightDraw>=.94&&lighterFuel>0&&selectedCode==='L';lighter.userData.flame.visible=lit;lighterLight.position.copy(handPosition);lighterLight.position.y+=.1;lighterLight.intensity=lit?1.1*(.92+.08*Math.sin(clock*22)):0;}
+            if(heldCode==='L'){const lit=lightDraw>=ITEM_READY_DRAW&&lighterFuel>0&&selectedCode==='L';lighter.userData.flame.visible=lit;lighterLight.position.copy(handPosition);lighterLight.position.y+=.1;lighterLight.intensity=lit?1.1*(.92+.08*Math.sin(clock*22)):0;}
           }
         } else heldLight.hide();
         const seen = new Set();
