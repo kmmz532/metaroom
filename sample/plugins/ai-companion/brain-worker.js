@@ -51,7 +51,7 @@ onmessage = ({ data: { type, id, messages, structured, tools, temperature, maxNe
       if (stopping.interrupted) return;
       const think = Boolean(profile.thinkingTemplate && reasoning && !structured && !tools?.length);
       const [output] = await generate(messages, {
-        max_new_tokens: Number.isInteger(maxNewTokens) ? Math.max(1,Math.min(192,maxNewTokens)) : think ? 512 : structured ? 192 : 64,
+        max_new_tokens: Number.isInteger(maxNewTokens) ? Math.max(1,Math.min(192,maxNewTokens)) : think ? 1024 : structured ? 192 : 64,
         stopping_criteria: stopping,
         return_full_text: false,
         // ツールを選ぶ回も少しだけ揺らし、同じ入力に毎回同じ返事をしないようにする
@@ -65,8 +65,12 @@ onmessage = ({ data: { type, id, messages, structured, tools, temperature, maxNe
       const generated=output?.generated_text;
       text=typeof generated==='string'?generated:generated?.at(-1)?.content??'';
       if(typeof text!=='string')text='';
-      if(think && !text.includes('</think>'))text='';
-      if(think && text.includes('</think>'))text=text.slice(text.lastIndexOf('</think>')+8);
+      if (think) {
+        const end = text.indexOf('</think>');
+        const thought = (end < 0 ? text : text.slice(0, end)).replace(/^\s*<think>\s*/, '').trim();
+        if (thought && !stopping.interrupted) postMessage({ type: 'thought', id, text: thought });
+        text = end < 0 ? '' : text.slice(end + 8);
+      }
       if(profile.thinkingTemplate)text=text.replace(/<think>[\s\S]*?<\/think>/g,'').replace(/<think>[\s\S]*$/,'').replace(/^\s*<\/think>/,'').trim();
     } catch (error) {
       if (stopping.interrupted) return;
