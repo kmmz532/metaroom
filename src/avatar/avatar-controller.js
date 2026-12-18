@@ -146,8 +146,12 @@ export class AvatarController {
   // 共通の揺れもの更新前処理。移動・旋回・モデル交換による不連続を検出する。
   updateNativeVrm(dt, actor, vrm) {
     if (!vrm) return;
-    if (this.prepareSpringFrame(actor, vrm)) vrm.springBoneManager?.reset?.();
-    vrm.update(Math.min(Math.max(dt, 0), 0.05));
+    this.updateSpringRuntime(dt, actor, vrm.springBoneManager, step => vrm.update(step), vrm);
+  }
+
+  updateSpringRuntime(dt, actor, manager, update, model = manager) {
+    if (this.prepareSpringFrame(actor, model)) manager?.reset?.();
+    update(Math.min(Math.max(dt, 0), 0.05));
   }
 
   prepareSpringFrame(actor, model) {
@@ -177,8 +181,7 @@ export class AvatarController {
     }else this.eyes.update(dt,this.root,this.humanoid,this.actor,this.humanoid?0:strength,this.humanoid?.getRawBoneNode?.('head')??this.rig?.head?.bone,this.gazeTime);
     this.sharedExpressions?.expressionManager.update();
     if (this.springs) {
-      if (this.prepareSpringFrame(this.actor, this.springs)) this.springs.reset();
-      else this.springs.update(Math.min(Math.max(dt, 0), 0.05));
+      this.updateSpringRuntime(dt, this.actor, this.springs, step => this.springs.update(step));
     }
   }
 }
