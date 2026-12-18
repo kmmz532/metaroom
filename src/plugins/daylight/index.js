@@ -18,7 +18,7 @@ export function daylightAt(hour, { dawn = [5, 7], dusk: evening = [17, 19] } = {
   return { night, dusk, hour };
 }
 
-const SKY_VERTEX = 'varying vec3 direction; void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
+const SKY_VERTEX = 'varying vec3 direction; void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);gl_Position.z=gl_Position.w*0.99999;}';
 const SKY_FRAGMENT = `varying vec3 direction; uniform float night; uniform float dusk;
   void main(){
     float h=normalize(direction).y;
@@ -44,6 +44,7 @@ export default function daylight({ now = () => new Date(), ...range } = {}) {
           new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms, vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT })
         );
         dome.renderOrder = -100;
+        dome.frustumCulled = false;
         group.add(dome);
         let seed = 812;
         const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -61,6 +62,10 @@ export default function daylight({ now = () => new Date(), ...range } = {}) {
           geometry,
           new THREE.PointsMaterial({ color: 0xe0e9ff, size: 0.17, transparent: true, opacity: 0, depthWrite: false })
         );
+        stars.frustumCulled = false;
+        stars.material.onBeforeCompile = shader => {
+          shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n gl_Position.z = gl_Position.w * 0.99998;');
+        };
         group.add(stars);
         const sky = {
           apply({ night, dusk }) {
