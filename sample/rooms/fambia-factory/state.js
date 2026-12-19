@@ -88,7 +88,7 @@ export function collectIngot(state) { return collectMachineOutputs(state, 'furna
 export function startPressing(state) { return startMachineRecipe(state, 'press', 'press-plate'); }
 export function collectPlate(state) { return collectMachineOutputs(state, 'press'); }
 export function tickFactoryMachines(state, dt) {
-  const completed = { ingotReady: false, plateReady: false, machines: [] };
+  const completed = { ingotReady: false, plateReady: false };
   if (!Number.isFinite(dt) || dt <= 0) return completed;
   for (const [machineId, machine] of Object.entries(state.machines)) {
     if (machine.remaining <= 0 || !machine.currentRecipe) continue;
@@ -97,7 +97,6 @@ export function tickFactoryMachines(state, dt) {
     const recipe = recipeFor(state, machine.currentRecipe);
     for (const output of recipe.outputs) machine.outputs[output.item] = (machine.outputs[output.item] ?? 0) + output.amount;
     syncCompatibilityCounters(machine, recipe);
-    completed.machines.push(machineId);
     if (machineId === 'furnace') completed.ingotReady = true;
     if (machineId === 'press') completed.plateReady = true;
   }
