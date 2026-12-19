@@ -33,7 +33,7 @@ const TURNED = {
   lanternRoof: [[0, 0], [.130, 0], [.270, -.015], [.275, .015], [.150, .100], [.050, .150], [.034, .170], [.052, .200], [.040, .240], [0, .275]]
 };
 
-export function createFurnishings({ box, shape, obstacle, materials: m }) {
+export function createFurnishings({ box, shape, obstacle, registerFuton, materials: m }) {
   function put(parent, geometry, material, x, y, z, turn = null) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
@@ -326,10 +326,11 @@ export function createFurnishings({ box, shape, obstacle, materials: m }) {
       // Bedding left as if someone had just got up.
       const x = -2.86, z = centre + .15;
       pad(parent, m.linen, x, .075, z, 1.12, .13, 2.03, { radius: .055, crown: .018 });
-      pad(parent, m.quilt, x + .06, .19, z - .30, 1.18, .13, 1.34, { radius: .06, crown: .045 }, [0, .07, 0]);
+      const quilt = pad(parent, m.quilt, x + .06, .19, z - .30, 1.18, .13, 1.34, { radius: .06, crown: .045 }, [0, .07, 0]);
       pad(parent, m.linen, x + .10, .245, z + .30, 1.14, .07, .30, { radius: .034, crown: .02 }, [.10, .12, 0]);
       pad(parent, m.indigoCloth, x - .05, .20, z + .77, .50, .13, .26, { radius: .06, crown: .02 }, [0, -.10, 0]);
       obstacle(x, z, 1.2, 2.05, .24);
+      registerFuton?.({ x, z, quilt });
       andon(parent, -3.90, centre + .98, false);
       // A tall chest with a row of wooden dolls on it.
       const cx = 3.37, cz = centre + .4;

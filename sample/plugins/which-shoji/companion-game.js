@@ -29,7 +29,7 @@ export function shojiDoorChoice(plan, step) {
   return plan.crests.indexOf(plan.mode === 'puzzle' ? plan.clues[0] : plan.clue);
 }
 
-export function createShojiCompanion({ session, world, paused, join, leave, partyId, act, reachable }) {
+export function createShojiCompanion({ session, world, paused, join, leave, partyId, act, reachable, shelterAvailable = () => true }) {
   const { roomAt: locate, contains, spawn } = world;
   let previousRun, bodyRecord, down = false, crouched = false, allowLow = false, busy = false, hiding = null, gesture = null, helpRoom = -1, helpTime = 0;
   const closest = (items, at, room, filter = () => true) => items.filter(item => item.room === room && filter(item))
@@ -52,7 +52,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       const room = run.next;
       return { room, phase: run.complete ? 'complete' : run.encounter?.phase ?? 'safe',
         danger: Boolean(run.encounter), terminal: Boolean(run.failure || run.complete), down: Boolean(run.failureFor(id)), busy,
-        hidden: Boolean(bodyRecord && world.isHidden(locate(bodyRecord.position), bodyRecord.position)),
+        hidden: Boolean(bodyRecord && world.isHidden(locate(bodyRecord.position), bodyRecord.position, bodyRecord.action?.shojiCovered === true)),
         ready: !run.isBlackout(room) && (run.plan[room]?.mode !== 'key' || run.hasKey(room)) };
     },
     situation() {
@@ -103,13 +103,34 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         }
         return go(target.target, { busy: true, accept: p => reachable(p, target.target, kind === 'door' ? 1.45 : 1.25) });
       };
-      if ((e && e.kind !== 'chase' && e.room === room) || order === 'hide') {
-        // Listener reacts to movement. For other threats use an actual screen.
+      const needShelter = (e && e.kind !== 'chase' && room <= e.room) || order === 'hide';
+      // When a companion has entered bedding, keep its logical body in the
+      // shelter while hiding the rendered avatar. Explicitly leave before pathfinding.
+      const covered = hiding?.kind === 'futon' && world.isHidden(room, at, true);
+      if (hiding?.kind === 'futon' && !needShelter) {
+        if (distance(at, hiding.target) > .12) {
+          busy = true;
+          return intent({ fixed: { ...hiding.target, yaw: body.heading }, busy: true });
+        }
+        hiding = null;
+      }
+      if (needShelter) {
+        if (covered) {
+          busy = true;
+          return intent({ fixed: { ...hiding.position, yaw: body.heading }, busy: true,
+            action: { ...base.action, shojiCovered: true, concealed: true } });
+        }
+        // Listener reacts to movement. Do not run toward a passing spirit from behind.
         if (e?.kind === 'listener') return intent({ busy: true });
-        const shelter = closest(world.shelters, at, room);
-        if (!shelter) return intent({ busy: true });
-        busy = true;
         if (world.isHidden(room, at)) { hiding = null; return intent({ busy: true }); }
+        const shelter = hiding?.room === room ? hiding :
+          closest(world.shelters, at, room, spot => shelterAvailable(spot, body.id));
+        if (!shelter && e?.room === room && e.kind !== 'chase') {
+          const slot = run.inventoryFor(body.id).indexOf('talisman');
+          if (slot >= 0 && act(body.id, 'use', room, slot, body)) return intent({ busy: true });
+        }
+        if (!shelter) return e && room < e.room ? go(spawn(room + 1), { run: true, busy: true }) : intent({ busy: true });
+        busy = true;
         if (hiding === shelter || reachable(at, shelter.target, .45)) {
           hiding = shelter;
           return intent({ fixed: { ...shelter.position, yaw: body.heading }, busy: true });
@@ -122,8 +143,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         const goal = index > room + 1 ? spawn(room + 1) : index < room - 1 ? spawn(room - 1) : friend.position;
         return go(goal, { reach: index === room ? 1.7 : .35, run: false });
       };
-      // The presence also walks through the rooms behind; the screen to hide behind is ahead.
-      if (e && e.kind !== 'chase') return room < e.room ? go(spawn(room + 1), { run: true, busy: true }) : intent({});
+      if (e && e.kind !== 'chase') return intent({});
       const chase = e?.kind === 'chase';
       allowLow = Boolean(chase);
       crouched = Boolean(chase && world.lowClearance(at, 1.35));

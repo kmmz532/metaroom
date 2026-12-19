@@ -69,7 +69,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       if (remaining <= dt) dimmed.delete(index); else dimmed.set(index, remaining - dt);
     }
     if (encounter?.kind === 'chase' && room > encounter.room && next > encounter.room) {
-      const continuous = encounter.room >= 50 && room <= 54 && room === encounter.room + 1;
+      const continuous = room === encounter.room + 1 && plan[room]?.threat === 'chase';
       finishEncounter();
       if (continuous) {
         visited.add(room);
@@ -139,8 +139,8 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     applySnapshot(state) {
       if (!state || state.seed !== (seed >>> 0) || state.start !== start || state.difficulty !== difficulty || !Number.isInteger(state.next) || state.next < start || state.next > ROOM_COUNT) return false;
       const arrays = ['inventory', 'visited', 'searched', 'keyRooms', 'charmsTaken', 'blackouts', 'dimmed', 'wrongs', 'cursed'];
-      if (arrays.some(key => !Array.isArray(state[key])) || state.inventory.length > 4 || state.inventory.some(item => !['charm', 'herb'].includes(item))) return false;
-      if (state.bags !== undefined && (!Array.isArray(state.bags) || state.bags.some(pair => !Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || !Array.isArray(pair[1]) || pair[1].length > 4 || pair[1].some(item => !['charm', 'herb'].includes(item))))) return false;
+      if (arrays.some(key => !Array.isArray(state[key])) || state.inventory.length > 4 || state.inventory.some(item => !['charm', 'herb', 'talisman'].includes(item))) return false;
+      if (state.bags !== undefined && (!Array.isArray(state.bags) || state.bags.some(pair => !Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || !Array.isArray(pair[1]) || pair[1].length > 4 || pair[1].some(item => !['charm', 'herb', 'talisman'].includes(item))))) return false;
       if (state.eliminated !== undefined && (!Array.isArray(state.eliminated) || state.eliminated.some(pair => !Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || !pair[1] || !Number.isInteger(pair[1].room) || typeof pair[1].reason !== 'string'))) return false;
       const numbers = ['mistakes', 'step', 'survived', 'keys', 'elapsed', 'checkpoint', 'wards', 'cooldown', 'still'];
       if (numbers.some(key => !Number.isFinite(state[key]) || state[key] < 0)) return false;
@@ -185,9 +185,16 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       if (eliminated.has(id) || failure || complete || encounter || room !== next || !plan[room]?.amulet || inventory.length >= 4 || charmsTaken.has(room)) return false;
       inventory.push('charm'); charmsTaken.add(room); return true;
     },
-    useItem(index, recover, id = 'local') {
-      const inventory = bagFor(id);
-      if (eliminated.has(id) || failure || complete || inventory[index] !== 'herb' || !recover(40)) return false;
+    useItem(index, recover, id = 'local', room = next) {
+      const inventory = bagFor(id), item = inventory[index];
+      if (eliminated.has(id) || failure || complete) return false;
+      if (item === 'herb') {
+        if (!recover(40)) return false;
+      } else if (item === 'talisman') {
+        // An active defense, not a spare life. It does not stop the pursuer.
+        if (!encounter || encounter.kind === 'chase' || encounter.room !== room) return false;
+        finishEncounter();
+      } else return false;
       inventory.splice(index, 1); return true;
     },
     discardItem(index, id = 'local') {
@@ -205,11 +212,11 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       if (encounter || keyRooms.has(room)) return null;
       if (!searched.has(room)) searched.set(room, new Set());
       if (searched.get(room).has(index)) return null;
+      if (plan[room].loot && plan[room].keySlot === index && inventory.length >= 4) return 'full';
       searched.get(room).add(index);
       if (plan[room].keySlot !== index) return 'empty';
       if (plan[room].loot) {
-        if (inventory.length >= 4) return 'empty';
-        const item = hard && room % 2 === 0 ? 'herb' : 'charm';
+        const item = ((seed >>> 0) + room) % 4 === 0 ? 'talisman' : hard && room % 2 === 0 ? 'herb' : 'charm';
         inventory.push(item); return item;
       }
       keyRooms.add(room); keys++; return 'key';

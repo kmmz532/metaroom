@@ -58,4 +58,19 @@ export function herbModel() {
   return model;
 }
 
-export const SHOJI_ITEMS = [['key', keyModel], ['charm', charmModel], ['herb', herbModel]];
+// A narrow strip of washi with an original red stamped pattern.
+export function talismanModel() {
+  const model = new THREE.Group(), paper = matte(0xdccda9), ink = matte(0x562921), stamp = matte(0x9d3f32);
+  function mark(material, x, y, w, h, turn = 0) {
+    const block = new THREE.Mesh(new THREE.BoxGeometry(w, h, .002), material);
+    block.position.set(x, y, .006); block.rotation.z = turn; model.add(block);
+  }
+  model.add(new THREE.Mesh(new THREE.BoxGeometry(.13, .32, .010), paper));
+  mark(stamp, 0, .105, .055, .045);
+  mark(ink, 0, -.005, .012, .125);
+  for (const y of [.052, .012, -.035]) mark(ink, 0, y, .074, .009, y < 0 ? -.25 : .18);
+  for (const side of [-1, 1]) mark(ink, side * .027, -.090, .010, .055, -side * .35);
+  return model;
+}
+
+export const SHOJI_ITEMS = [['key', keyModel], ['charm', charmModel], ['herb', herbModel], ['talisman', talismanModel]];

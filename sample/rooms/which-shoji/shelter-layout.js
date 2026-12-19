@@ -16,3 +16,16 @@ export function shojiShelterLayout(blocked, firstSide = -1) {
   }
   return result;
 }
+
+// Physical furniture is concealed only after using it, not by jumping onto it.
+// The separate entrance point stays outside the obstacle.
+export const futonShelter = (x, z) => ({
+  kind: 'futon', x, z, targetX: x + 1.02, targetZ: z,
+  minX: x - .44, maxX: x + .44, minZ: z - .7, maxZ: z + .7
+});
+
+export function shojiShelterContains(shelter, room, pos, concealed = false) {
+  if (!pos || shelter.room !== room || (shelter.kind === 'futon' && !concealed)) return false;
+  const b = shelter.bounds;
+  return (pos.y ?? 0) < .45 && pos.x > b.minX && pos.x < b.maxX && pos.z > b.minZ && pos.z < b.maxZ;
+}

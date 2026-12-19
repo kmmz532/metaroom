@@ -130,3 +130,8 @@ body.which-shoji-active {
   --control-ink: #f3e6cd; --control: #2b1512; --control-edge: #8c4a38; --control-line: #5a2219; --control-on: #9c3427;
   --control-font: "Yu Mincho", YuMincho, "Hiragino Mincho ProN", "Noto Serif JP", "Noto Serif CJK JP", serif;
 }
+
+/* From inside the bedding only a little light reaches the visitor. */
+.which-shoji-hud[data-covered='true'] .night-hotel-vignette {
+  background: radial-gradient(ellipse at 50% 44%, #170c07b3 3%, #150c08f2 24%, #090605 66%);
+}

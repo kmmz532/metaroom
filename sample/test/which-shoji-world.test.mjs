@@ -91,6 +91,22 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     assert.ok(shelter);
     assert.ok(world.isHidden(3, { ...shelter.position, y: 0 }));
     assert.equal(world.isHidden(3, { ...shelter.target, y: 0 }), false);
+    // Bedding stays solid outside the explicit hide action, and its exposed
+    // approach is clear even after the room and colliders are transformed.
+    world.update(.016, camera, 11);
+    const futon = world.shelters.find(s => s.room === 11 && s.kind === 'futon');
+    assert.ok(futon);
+    assert.equal(world.isHidden(11, { ...futon.position, y: 0 }), false);
+    assert.equal(world.isHidden(11, { ...futon.position, y: 0 }, true), true);
+    assert.equal(world.isHidden(11, { ...futon.target, y: 0 }, true), false);
+    assert.ok(world.colliders().some(b => futon.position.x > b.minX && futon.position.x < b.maxX &&
+      futon.position.z > b.minZ && futon.position.z < b.maxZ));
+    assert.equal(world.colliders().some(b => futon.target.x > b.minX - .24 && futon.target.x < b.maxX + .24 &&
+      futon.target.z > b.minZ - .24 && futon.target.z < b.maxZ + .24), false);
+    world.update(.1, camera, 11, true, null, [], [{ ...futon.position, y: 0 }]);
+    assert.equal(futon.quilt.scale.y, 2.5);
+    world.update(.1, camera, 11, true);
+    assert.equal(futon.quilt.scale.y, 1);
     const missingRoom = plan.findIndex((room, i) => i >= 40 && i < 80 && room.mode === 'puzzle' && room.rule === 'missing');
     assert.ok(missingRoom >= 40);
     world.update(.016, camera, missingRoom);

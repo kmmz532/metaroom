@@ -87,7 +87,13 @@ export default function whichShoji() {
         const index = slot - Number(keyShown());
         if (index >= 0 && !requestAction(kind, currentRoom(), index)) apply(index);
       };
-      const useItem = itemAction('use', index => { if (run.useItem(index, amount => stamina.recover(amount))) sound.play('pickup', .5); });
+      const useItem = itemAction('use', index => {
+        const item = run.inventoryFor('local')[index];
+        if (run.useItem(index, amount => stamina.recover(amount), 'local', currentRoom())) {
+          sound.play('pickup', .5);
+          if (item === 'talisman') showToast(t('sample.shoji.talismanUsed'));
+        } else if (item === 'talisman') showToast(t('sample.shoji.talismanUnavailable'));
+      });
       const slots = createInventorySlots({
         container: progressItems, emptyLabel: t('hotel.emptySlot'), onUse: useItem,
         onDiscard: itemAction('discard', index => run.discardItem(index))
@@ -106,6 +112,7 @@ export default function whichShoji() {
       const currentRoom = () => Math.max(0, world.roomAt(player.group.position));
       function startRun(value, start = 0, mode = difficulty) {
         difficulty = mode; stamina.reset(); lastWards = 0;
+        coveredFuton = hiding = pending = null;
         run = createShojiRun(value, start, difficulty); lastSaved = -1; previousPosition = null; lastCue = ''; failureClock = 0; resultShown = false;
         curtain.hidden = true;
         remoteMotion.clear(); lastUnease = -1;
@@ -184,7 +191,15 @@ export default function whichShoji() {
       const passage = createPassage({ walkTo: stage.walkTo, reach: handle => playReach(player, handle),
         sound: at => sound.play('shoji-slide', .6, undefined, at) });
       // A hand reaches out first, and the action follows when it arrives.
-      let pending = null, hiding = null;
+      let pending = null, hiding = null, coveredFuton = null;
+      const occupiedFuton = () => active() && coveredFuton && coveredFuton.run === run && !localFailure() &&
+        world.futonAt(currentRoom(), player.group.position) === coveredFuton.shelter ? coveredFuton.shelter : null;
+      function leaveFuton() {
+        const spot = occupiedFuton();
+        if (!spot) return;
+        coveredFuton = null;
+        stage.place(spot.target, player.group.rotation.y);
+      }
       function reachFor(node, mode, act) {
         if (pending) return;
         if (!node || player.sitState.active || player.movement.isProne()) { act(); return; }
@@ -200,11 +215,19 @@ export default function whichShoji() {
       }
       // Walks round the end of the folding screen instead of appearing behind it.
       context.register('movement', 'which-shoji-hide', {
-        active: () => Boolean(hiding),
+        active: () => Boolean(hiding || occupiedFuton()),
         update(dt) {
+          if (occupiedFuton()) return false;
           if (!active() || run !== hiding.run || localFailure()) { hiding = null; return false; }
           if (stage.walkTo(hiding.path[0], dt, 2.6)) hiding.path.shift();
-          if (!hiding.path.length) hiding = null;
+          if (!hiding.path.length) {
+            if (hiding.futon && world.shelters.includes(hiding.futon)) {
+              const shelter = hiding.futon;
+              stage.place(shelter.position, world.yaw(shelter.room));
+              coveredFuton = { run, shelter };
+            }
+            hiding = null;
+          }
           return true;
         }
       });
@@ -251,8 +274,9 @@ export default function whichShoji() {
       hooks.filter('player:crouch-depth', deep => deep || active() && world.lowClearance(player.group.position, 1.35));
       hooks.guard('player:stand-from-prone', () => !active() || !world.lowClearance(player.group.position));
       hooks.guard('player:stand', () => !active() || !world.lowClearance(player.group.position));
-      for (const name of ['player:posture', 'player:sit', 'player:lie-down', 'player:swing']) hooks.guard(name, () => !active() || !localFailure());
-      const reachable = (target, reach = 1.25) => shortApproach(player.group.position, target, reach) &&
+      for (const name of ['player:posture', 'player:sit', 'player:lie-down', 'player:swing']) hooks.guard(name, () => !active() || !localFailure() && !occupiedFuton());
+      hooks.guard('player:height', () => !occupiedFuton());
+      const reachable = (target, reach = 1.25) => !occupiedFuton() && shortApproach(player.group.position, target, reach) &&
         clearApproach(player.group.position, target, world.colliders());
       context.register('interactable', 'which-shoji-lamp', {
         action() {
@@ -289,23 +313,30 @@ export default function whichShoji() {
           if (!chest) return null;
           return { target: chest.target, name: t('sample.shoji.chest'), verb: t('sample.shoji.search'), reach: 1.25, run: () => reachFor(chest.lid, 'reach', () => {
             if (!active() || !run || currentRoom() !== room || !world.chests.includes(chest) || !reachable(chest.target)) return;
+            if (run.plan[room]?.loot && run.inventoryFor(inventoryId()).length >= 4) { showToast(t('sample.shoji.full')); return; }
             if (requestAction('search', room, chest.slot)) return;
             const result = run.search(room, chest.slot);
-            if (result) { playSound(result === 'charm' || result === 'herb' ? 'key' : result); showToast(t('sample.shoji.' + ({ charm: 'charmTaken', herb: 'herbFound', key: 'keyFound' }[result] ?? 'empty'))); }
+            if (result === 'full') { showToast(t('sample.shoji.full')); return; }
+            if (result) { playSound(result === 'empty' ? 'empty' : 'key'); showToast(t('sample.shoji.' + ({ charm: 'charmTaken', herb: 'herbFound', talisman: 'talismanFound', key: 'keyFound' }[result] ?? 'empty'))); }
           }) };
         }
       });
       context.register('interactable', 'which-shoji-shelter', {
         action() {
           const room = currentRoom();
-          if (!active() || !run || localFailure() || world.isHidden(room, player.group.position)) return null;
-          const shelter = world.shelters.filter(s => s.room === room && reachable(s.target))
+          if (!active() || !run || localFailure()) return null;
+          const covered = occupiedFuton();
+          if (covered) return { target: player.group.position, name: t('sample.shoji.futon'), verb: t('sample.shoji.unhide'), reach: 1.25, run: leaveFuton };
+          if (world.isHidden(room, player.group.position)) return null;
+          const shelter = world.shelters.filter(s => s.room === room && reachable(s.target) &&
+            (s.kind !== 'futon' || !partyPeers().some(peer => peer.action?.shojiCovered === true && peer.position && world.futonAt(room, peer.position) === s)))
             .sort((a, b) => Math.hypot(a.target.x - player.group.position.x, a.target.z - player.group.position.z) - Math.hypot(b.target.x - player.group.position.x, b.target.z - player.group.position.z))[0];
           if (!shelter) return null;
-          return { target: shelter.target, name: t(shelter.kind === 'alcove' ? 'sample.shoji.alcove' : 'sample.shoji.screen'), verb: t('sample.shoji.hide'), reach: 1.25, run: () => {
+          return { target: shelter.target, name: t('sample.shoji.' + shelter.kind), verb: t('sample.shoji.hide'), reach: 1.25, run: () => {
             if (!active() || !run || localFailure() || currentRoom() !== room || !world.shelters.includes(shelter) || !reachable(shelter.target)) return;
             player.sitting.reset(); player.movement.resetPosture();
-            hiding = { run, path: [{ ...shelter.target }, { ...shelter.position }] };
+            hiding = { run, futon: shelter.kind === 'futon' ? shelter : null,
+              path: shelter.kind === 'futon' ? [{ ...shelter.target }] : [{ ...shelter.target }, { ...shelter.position }] };
           } };
         }
       });
@@ -378,6 +409,8 @@ export default function whichShoji() {
         join: id => { aiId = id; },
         leave: id => { aiId = null; remoteMotion.delete(id); },
         partyId,
+        shelterAvailable: (spot, id) => spot.kind !== 'futon' || (occupiedFuton() !== spot &&
+          !partyPeers().some(peer => peer.id !== id && peer.action?.shojiCovered === true && world.futonAt(spot.room, peer.position) === spot)),
         reachable: (position, target, reach) => shortApproach(position, target, reach) && clearApproach(position, target, world.colliders()),
         act: (id, kind, room, index, actor) => hostAct(id, { kind, room, index, seed: run.seed, start: run.start }, actor)
       }));
@@ -394,13 +427,16 @@ export default function whichShoji() {
       const fear = () => fearLevel(visualFearPhase());
       hooks.filter('player:pose-context', pose => active() ? { ...pose, ...fearPose(fear()) } : pose);
       hooks.filter('multiplayer:action', action => active()
-        ? { ...action, ...fearAction(fear(), player.controller.eyes.time) } : action);
+        ? { ...action, shojiCovered: Boolean(occupiedFuton()), ...fearAction(fear(), player.controller.eyes.time) } : action);
+      hooks.filter('multiplayer:receive-action', (action, raw) => ({ ...action, shojiCovered: raw.shojiCovered === true }));
+      hooks.guard('multiplayer:remote-visible', peer => peer.action?.area !== SHOJI_AREA || !peer.action.shojiCovered ||
+        !world.futonAt(world.roomAt(peer.position), peer.position));
       hooks.filter('player:remote-pose-context', (pose, action) => action.area === SHOJI_AREA
         ? { ...pose, tremor: fearPose(action.hotelFear || 0).tremor } : pose);
       hooks.filter('render:rate', rate => active() && (fear() || companion?.actor()?.action?.hotelFear)
         ? Math.max(rate, 60) : rate);
-      hooks.guard('view:avatar', () => !spectating());
-      hooks.guard('view:arms', () => !spectating());
+      hooks.guard('view:avatar', () => !spectating() && !occupiedFuton());
+      hooks.guard('view:arms', () => !spectating() && !occupiedFuton());
       hooks.filter('view:override', overridden => {
         if (overridden || !spectating()) return overridden;
         const target = spectatorTarget();
@@ -442,10 +478,13 @@ export default function whichShoji() {
         if (!['discard', 'use', 'door', 'search', 'charm', 'lamp'].includes(kind) || index < 0) return;
         if (world.roomAt(remote.position) !== room) return;
         if (kind === 'discard' || kind === 'use') {
-          if (kind === 'discard') run.discardItem(index, id);
-          else if (run.useItem(index, () => true, id)) send('recover', { to: id, seed: run.seed, start: run.start });
-          publish();
-          return;
+          const item = run.inventoryFor(id)[index];
+          const changed = kind === 'discard' ? run.discardItem(index, id) : run.useItem(index, () => true, id, room);
+          if (changed) {
+            if (kind === 'use') send(item === 'herb' ? 'recover' : 'repel', { to: id, seed: run.seed, start: run.start });
+            publish();
+          }
+          return changed;
         }
         if (room !== run.next) return;
         const targets = { door: world.doors, search: world.chests, charm: world.charms, lamp: world.lamps };
@@ -462,7 +501,9 @@ export default function whichShoji() {
           if (result === 'wrong') target.timeout = chapterAt(room).wrongSeconds;
           else if (result === 'seal') target.confirmed = true;
           else world.markProgress(run.next, run.firstDoor);
-        } else if (kind === 'search') changed = Boolean(run.search(room, index, id));
+        } else if (kind === 'search') {
+          const result = run.search(room, index, id); changed = Boolean(result && result !== 'full');
+        }
         else if (kind === 'charm') changed = run.collectCharm(room, id);
         else if (kind === 'lamp') changed = run.restoreLight(room);
         if (changed && mp.selfId()) publish();
@@ -475,6 +516,9 @@ export default function whichShoji() {
           if (name === 'which-shoji:act' && mp.members().includes(id)) hostAct(id, data);
           if (name === 'which-shoji:join' && mp.members().includes(id) && run) publish();
           return;
+        }
+        if (id === mp.hostId() && name === 'which-shoji:repel' && data?.to === mp.selfId() && run && data.seed === run.seed && data.start === run.start) {
+          if (!localFailure()) { playSound('key'); showToast(t('sample.shoji.talismanUsed')); } return;
         }
         if (id === mp.hostId() && name === 'which-shoji:recover' && data?.to === mp.selfId() && run && data.seed === run.seed && data.start === run.start) {
           if (!localFailure()) { stamina.recover(40); playSound('pickup'); } return;
@@ -527,10 +571,11 @@ export default function whichShoji() {
         const room = currentRoom(), pos = player.group.position;
         const speed = previousPosition ? Math.hypot(pos.x - previousPosition.x, pos.y - previousPosition.y, pos.z - previousPosition.z) / Math.max(.001, dt) : 0;
         previousPosition = { x: pos.x, y: pos.y, z: pos.z };
-        const hidden = world.isHidden(room, pos);
+        const localCovered = Boolean(occupiedFuton());
+        const hidden = world.isHidden(room, pos, localCovered);
         const step = Math.min(.1, Math.max(0, dt));
         const peers = partyPeers();
-        const members = [...peers, { id: 'local', position: pos }];
+        const members = [...peers, { id: 'local', position: pos, action: { shojiCovered: localCovered } }];
         const cooperative = peers.length > 0;
         if (authority() && cooperative) updateShojiParty(run, members, remoteMotion, step, world.isHidden, world);
         const previousCheckpoint = run.checkpoint;
@@ -562,7 +607,8 @@ export default function whichShoji() {
         }
         const cameraRoom = spectating() ? Math.max(0, world.roomAt(spectatorTarget().position)) : room;
         const occupiedRooms = peers.filter(peer => peer.position && !run.failureFor(partyId(peer.id))).map(peer => world.roomAt(peer.position));
-        world.update(dt, camera, cameraRoom, reducedMotion.matches, run, occupiedRooms);
+        const concealed = members.filter(peer => peer.position && peer.action?.shojiCovered === true && !run.failureFor(peer.id)).map(peer => peer.position);
+        world.update(dt, camera, cameraRoom, reducedMotion.matches, run, occupiedRooms, concealed);
         const e = run.encounter;
         if (run.plan[room]?.unease && run.isDimmed(room) && lastUnease !== room) {
           lastUnease = room;
@@ -575,6 +621,7 @@ export default function whichShoji() {
         sound.update(step, { phase, room: run.next + 1, hidden, chaseTime: e?.time }, name => sound.play(name, .22));
         gameHud.dataset.phase = localFailure() ? 'failed' : e?.phase || 'playing';
         gameHud.dataset.hidden = String(hidden);
+        gameHud.dataset.covered = String(localCovered && player.firstPerson());
         // A chase spans multiple rooms; its opening cue belongs to the encounter, not each door.
         const cue = e?.kind === 'chase' && e.phase === 'chase' ? 'chase' : e ? e.room + ':' + e.phase + ':' + e.pass : '';
         if (cue !== lastCue) {
@@ -606,7 +653,7 @@ export default function whichShoji() {
           (e.kind === 'chase' && world.lowClearance(pos, 1.35) ? ' · ' + t('sample.shoji.crouch') : '') : objective;
         progress.classList.toggle('danger', Boolean(e || localFailure()));
         const urgent = Boolean(e || localFailure());
-        instruction(detail, urgent, urgent);
+        instruction(localCovered && !urgent ? t('sample.shoji.futonExit') : detail, urgent, urgent);
         const items = run.inventoryFor(inventoryId()).map(code => ({ id: code, label: t('sample.shoji.' + code), image: images[code] }));
         if (keyShown()) items.unshift({ id: 'key', label: t('sample.shoji.keyCarried'), image: images.key });
         slots.nodes.forEach((_, i) => slots.set(i, items[i] ?? null, { disabled: Boolean(localFailure() || run.complete) }));

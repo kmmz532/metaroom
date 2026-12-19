@@ -310,7 +310,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     }
     character.follow(dt);
     placed = true;
-    show(dt, 0, { action: character.action() }, null);
+    show(dt, 0, { action: { ...state.action, ...character.action() } }, null);
   }
 
   let scanRemaining = 0;
@@ -327,7 +327,7 @@ export function createBody({ id, scene, camera, player, renderer, models, onStep
     const shown = ref && (ref.actor || ref.root);
     if (!shown) return;
     // カメラが体の中に入るときは描かない
-    shown.visible = visible && !(camera && distance(camera.position, position) < 0.45);
+    shown.visible = visible && record.action.concealed !== true && !(camera && distance(camera.position, position) < 0.45);
     if (!visible) return;
     character.place(ref);
     if (look && ref.rig?.head?.bone) {
