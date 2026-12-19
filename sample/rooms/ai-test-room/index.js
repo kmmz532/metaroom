@@ -11,7 +11,12 @@ export const AI_TEST_BOUNDS = {
 };
 
 export function installAiTestRoom(app, gardenGroup, auto = true) {
-  const { host, scene, hooks } = app;
+  const { host, scene, hooks, t } = app;
+  const text = (key, values) => t('sample.aiTest.' + key, values);
+  // An exhibit the visitor can operate. describe() returns the target, reach, name, verb and run.
+  const exhibit = (id, describe) => host.registries.register('interactable', id, {
+    action: () => (host.plugins.get('portal')?.area() === AI_TEST_AREA ? describe() : null)
+  });
   const group = new THREE.Group();
   group.visible = false;
   scene.add(group);
@@ -28,11 +33,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   const partitions = buildLayout({ x, z, box, material });
   // A small story corner: visitors turn the pages of a stranded explorer's diary.
   const { x: diaryX, z: diaryZ } = roomPoint('B', -4.5, 0);
-  const diaryPages = [
-    'Day 1: The door opened onto a room that was not on the map.',
-    'Day 2: I left a chair here for whoever arrives next.',
-    'Day 3: Perhaps the room is waiting for us to invent its purpose.'
-  ];
+  const diaryPages = 3;
   let diaryPage = 0;
   const wood = material(0x79583e);
   box(diaryX, 0.75, diaryZ, 1.5, 0.12, 0.85, wood);
@@ -42,13 +43,11 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   const paper = material(0xf0dfb9);
   box(diaryX, 0.83, diaryZ, 0.55, 0.035, 0.38, paper);
   box(diaryX, 0.855, diaryZ, 0.015, 0.015, 0.38, wood);
-  host.registries.register('interactable', 'ai-test-explorer-diary', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: { x: x + diaryX + 0.95, z: z + diaryZ }, reach: 0.85,
-      name: diaryPages[diaryPage], verb: 'Turn diary page',
-      run: () => { diaryPage = (diaryPage + 1) % diaryPages.length; }
-    } : null
-  });
+  exhibit('ai-test-explorer-diary', () => ({
+    target: { x: x + diaryX + 0.95, z: z + diaryZ }, reach: 0.85,
+    name: text('diary.' + (diaryPage + 1)), verb: text('diary.turn'),
+    run: () => { diaryPage = (diaryPage + 1) % diaryPages; }
+  }));
   // A central sculpture leaves the entrance and circulation routes clear.
   box(0, 0.35, 0, 1.4, 0.7, 1.4, wall);
   const sculpture = new THREE.Mesh(new THREE.IcosahedronGeometry(0.65, 0),
@@ -70,17 +69,15 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   group.add(readingLight);
   let readingLampOn = true;
   const lampTarget = { x: x + diaryX, z: z + diaryZ - 1.05 };
-  host.registries.register('interactable', 'ai-test-reading-lamp', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: lampTarget, reach: 0.65,
-      name: 'Reading lamp', verb: readingLampOn ? 'Turn off' : 'Turn on',
-      run: () => {
-        readingLampOn = !readingLampOn;
-        readingLight.visible = readingLampOn;
-        lampShade.emissiveIntensity = readingLampOn ? 0.65 : 0;
-      }
-    } : null
-  });
+  exhibit('ai-test-reading-lamp', () => ({
+    target: lampTarget, reach: 0.65,
+    name: text('lamp'), verb: text(readingLampOn ? 'lamp.off' : 'lamp.on'),
+    run: () => {
+      readingLampOn = !readingLampOn;
+      readingLight.visible = readingLampOn;
+      lampShade.emissiveIntensity = readingLampOn ? 0.65 : 0;
+    }
+  }));
   // A little indoor nursery: visitors can plant, water and harvest a flower.
   const { x: nurseryX, z: nurseryZ } = roomPoint('B', 4.4, 0);
   const terracotta = material(0xb46a48);
@@ -120,6 +117,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   const center = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), soil);
   flower.add(center);
   let growth = 0, watered = false;
+  const plantState = () => (growth === 0 ? 'empty' : growth >= 1 ? 'blooming' : watered ? 'growing' : 'seedling');
   const updatePlant = () => {
     plant.visible = growth > 0;
     plant.scale.setScalar(0.18 + growth * 0.82);
@@ -127,19 +125,17 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   };
   updatePlant();
   const nurseryTarget = { x: x + nurseryX - 1.1, z: z + nurseryZ };
-  host.registries.register('interactable', 'ai-test-nursery', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: nurseryTarget, reach: 0.8,
-      name: 'Flower nursery (' + (growth === 0 ? 'Empty' : growth >= 1 ? 'Blooming' : watered ? 'Growing' : 'Seedling') + ')',
-      verb: growth === 0 ? 'Plant seed' : growth >= 1 ? 'Harvest flower' : watered ? 'Growing…' : 'Water plant',
-      run: () => {
-        if (growth === 0) growth = 0.05;
-        else if (growth >= 1) { growth = 0; watered = false; }
-        else watered = true;
-        updatePlant();
-      }
-    } : null
-  });
+  exhibit('ai-test-nursery', () => ({
+    target: nurseryTarget, reach: 0.8,
+    name: text('nursery', { state: text('nursery.' + plantState()) }),
+    verb: text('nursery.' + plantState() + '.verb'),
+    run: () => {
+      if (growth === 0) growth = 0.05;
+      else if (growth >= 1) { growth = 0; watered = false; }
+      else watered = true;
+      updatePlant();
+    }
+  }));
   hooks.on('frame', dt => {
     if (!group.visible || !watered || growth >= 1) return;
     growth = Math.min(1, growth + dt / 12);
@@ -185,21 +181,18 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   colliders.push({ minX: x - 2.6, maxX: x + 2.6, minZ: z - 42, maxZ: z - 41.7, topY: 2.7 });
   // Visitors can reshape the optical artwork independently of the resonance mode.
   let opticalMode = 0;
-  const opticalNames = ['Spread', 'Overlap', 'Fan'];
   const opticalTarget = { x, z: z - 40.65 };
-  host.registries.register('interactable', 'ai-test-optics', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: opticalTarget, reach: 1.4, name: 'Spectrum wall (' + opticalNames[opticalMode] + ')', verb: 'Refract light',
-      run: () => {
-        opticalMode = (opticalMode + 1) % 3;
-        diffraction.children.forEach((pane, i) => {
-          const offset = i - 2.5;
-          pane.position.x = offset * [0.68, 0.32, 0.48][opticalMode];
-          pane.rotation.z = offset * [0.13, -0.22, 0.36][opticalMode];
-        });
-      }
-    } : null
-  });
+  exhibit('ai-test-optics', () => ({
+    target: opticalTarget, reach: 1.4, name: text('optics', { mode: text('optics.' + (opticalMode + 1)) }), verb: text('optics.verb'),
+    run: () => {
+      opticalMode = (opticalMode + 1) % 3;
+      diffraction.children.forEach((pane, i) => {
+        const offset = i - 2.5;
+        pane.position.x = offset * [0.68, 0.32, 0.48][opticalMode];
+        pane.rotation.z = offset * [0.13, -0.22, 0.36][opticalMode];
+      });
+    }
+  }));
   // A kinetic pendulum exhibit uses a small-angle model, not a physics engine.
   // Its wall-side footprint leaves the central aisle and exit clear.
   const pendulumX = -4.4, pendulumZ = 2.4;
@@ -226,7 +219,6 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   let pendulumTime = 0;
   let pendulumRunning = false;
   let pendulumMode = 0;
-  const pendulumModes = ['Together', 'Cascade'];
   const releasePendulums = () => {
     pendulumTime = 0;
     pendulumRunning = true;
@@ -238,25 +230,21 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   box(pendulumX + 0.65, 1.15, pendulumZ + 0.42, 0.35, 0.22, 0.08, frame);
   const pendulumLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
   box(pendulumX + 0.65, 1.15, pendulumZ + 0.48, 0.24, 0.13, 0.04, pendulumLamp);
-  host.registries.register('interactable', 'ai-test-pendulum-phase', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: modeTarget, reach: 0.65,
-      name: 'Pendulum phase (' + pendulumModes[pendulumMode] + ')',
-      verb: 'Change release pattern',
-      run: () => {
-        pendulumMode = 1 - pendulumMode;
-        pendulumLamp.color.setHex(pendulumMode ? 0xf5bd68 : 0x75d9e8);
-        releasePendulums();
-      }
-    } : null
-  });
-  host.registries.register('interactable', 'ai-test-pendulums', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: { x: x + pendulumX + 1.35, z: z + pendulumZ },
-      reach: 1.2, name: 'Pendulum exhibit', verb: 'Release pendulums',
-      run: releasePendulums
-    } : null
-  });
+  exhibit('ai-test-pendulum-phase', () => ({
+    target: modeTarget, reach: 0.65,
+    name: text('pendulumPhase', { mode: text('pendulumPhase.' + (pendulumMode + 1)) }),
+    verb: text('pendulumPhase.verb'),
+    run: () => {
+      pendulumMode = 1 - pendulumMode;
+      pendulumLamp.color.setHex(pendulumMode ? 0xf5bd68 : 0x75d9e8);
+      releasePendulums();
+    }
+  }));
+  exhibit('ai-test-pendulums', () => ({
+    target: { x: x + pendulumX + 1.35, z: z + pendulumZ },
+    reach: 1.2, name: text('pendulums'), verb: text('pendulums.verb'),
+    run: releasePendulums
+  }));
   hooks.on('frame', dt => {
     if (!group.visible || !pendulumRunning) return;
     pendulumTime += dt;
@@ -306,20 +294,18 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   };
   updateWave();
   updateWaveNodes();
-  host.registries.register('interactable', 'ai-test-standing-wave', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: { x: x + waveX, z: z + 4.6 }, reach: 1.2,
-      name: 'Standing wave (harmonic ' + harmonic + ')', verb: 'Change harmonic',
-      run: () => {
-        harmonic = harmonic % 3 + 1;
-        mode = harmonic - 1;
-        waveTime = 0;
-        updateWave();
-        updateWaveNodes();
-        applyResonance();
-      }
-    } : null
-  });
+  exhibit('ai-test-standing-wave', () => ({
+    target: { x: x + waveX, z: z + 4.6 }, reach: 1.2,
+    name: text('wave', { harmonic }), verb: text('wave.verb'),
+    run: () => {
+      harmonic = harmonic % 3 + 1;
+      mode = harmonic - 1;
+      waveTime = 0;
+      updateWave();
+      updateWaveNodes();
+      applyResonance();
+    }
+  }));
   // A visible wall-side control makes the observation action discoverable.
   const observationX = waveX - 1.7;
   const observationLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
@@ -328,16 +314,14 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   for (const offset of [-0.055, 0.055]) {
     box(observationX + offset, 1.25, waveZ - 0.12, 0.045, 0.13, 0.025, frame);
   }
-  host.registries.register('interactable', 'ai-test-wave-observation', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: { x: x + observationX, z: z + 4.6 }, reach: 0.9,
-      name: 'Wave observation (' + (wavePaused ? 'Frozen' : 'Running') + ')', verb: wavePaused ? 'Resume wave' : 'Freeze wave',
-      run: () => {
-        wavePaused = !wavePaused;
-        observationLamp.color.setHex(wavePaused ? 0xf5bd68 : 0x75d9e8);
-      }
-    } : null
-  });
+  exhibit('ai-test-wave-observation', () => ({
+    target: { x: x + observationX, z: z + 4.6 }, reach: 0.9,
+    name: text(wavePaused ? 'waveView.frozen' : 'waveView.running'), verb: text(wavePaused ? 'waveView.resume' : 'waveView.freeze'),
+    run: () => {
+      wavePaused = !wavePaused;
+      observationLamp.color.setHex(wavePaused ? 0xf5bd68 : 0x75d9e8);
+    }
+  }));
   hooks.on('frame', dt => {
     if (!group.visible || wavePaused) return;
     waveTime = (waveTime + dt) % Math.PI;
@@ -366,22 +350,20 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     drawingGeometry.attributes.position.needsUpdate = true;
   };
   updateDrawing();
-  host.registries.register('interactable', 'ai-test-harmonograph', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: { x: x - 4.65, z: z + drawingZ }, reach: 1.1,
-      name: 'Harmonograph (' + ratios[drawingMode].join(':') + ')', verb: drawingHeld ? 'Advance phase' : 'Change frequency ratio',
-      run: () => {
-        if (drawingHeld) {
-          drawingPhase = (drawingPhase + Math.PI / 8) % (Math.PI * 2);
-          updateDrawing();
-          return;
-        }
-        drawingMode = (drawingMode + 1) % ratios.length;
-        drawingPhase = 0;
+  exhibit('ai-test-harmonograph', () => ({
+    target: { x: x - 4.65, z: z + drawingZ }, reach: 1.1,
+    name: text('harmonograph', { ratio: ratios[drawingMode].join(':') }), verb: text(drawingHeld ? 'harmonograph.phase' : 'harmonograph.ratio'),
+    run: () => {
+      if (drawingHeld) {
+        drawingPhase = (drawingPhase + Math.PI / 8) % (Math.PI * 2);
         updateDrawing();
+        return;
       }
-    } : null
-  });
+      drawingMode = (drawingMode + 1) % ratios.length;
+      drawingPhase = 0;
+      updateDrawing();
+    }
+  }));
   hooks.on('frame', dt => {
     if (!group.visible || drawingHeld) return;
     drawingPhase = (drawingPhase + dt * 0.35) % (Math.PI * 2);
@@ -409,16 +391,14 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   group.add(rotatingGrating);
   const gratingAngles = [0, 3, 6, 12, 24];
   let gratingMode = 0;
-  host.registries.register('interactable', 'ai-test-moire', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: { x: x + 4.65, z: z + 1.2 }, reach: 1.1,
-      name: 'Moire gratings (' + gratingAngles[gratingMode] + ' degrees)', verb: 'Rotate grating',
-      run: () => {
-        gratingMode = (gratingMode + 1) % gratingAngles.length;
-        rotatingGrating.rotation.x = gratingAngles[gratingMode] * Math.PI / 180;
-      }
-    } : null
-  });
+  exhibit('ai-test-moire', () => ({
+    target: { x: x + 4.65, z: z + 1.2 }, reach: 1.1,
+    name: text('moire', { angle: gratingAngles[gratingMode] }), verb: text('moire.verb'),
+    run: () => {
+      gratingMode = (gratingMode + 1) % gratingAngles.length;
+      rotatingGrating.rotation.x = gratingAngles[gratingMode] * Math.PI / 180;
+    }
+  }));
   // A magnetic field atlas visualizes the direction of a pair of ideal dipoles.
   // The panel occupies the north-east wall segment beside the spectrum wall.
   const fieldX = 4.15, fieldZ = -5.78;
@@ -455,14 +435,12 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     fieldGeometry.attributes.position.needsUpdate = true;
   };
   updateField();
-  host.registries.register('interactable', 'ai-test-field-atlas', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: { x: x + fieldX, z: z - 4.65 }, reach: 1.1,
-      name: 'Dipole field (' + (fieldReversed ? 'Opposed' : 'Aligned') + ')',
-      verb: 'Reverse dipole',
-      run: () => { fieldReversed = !fieldReversed; updateField(); }
-    } : null
-  });
+  exhibit('ai-test-field-atlas', () => ({
+    target: { x: x + fieldX, z: z - 4.65 }, reach: 1.1,
+    name: text(fieldReversed ? 'field.opposed' : 'field.aligned'),
+    verb: text('field.verb'),
+    run: () => { fieldReversed = !fieldReversed; updateField(); }
+  }));
   // A perspective relief demonstrates how a projection changes with viewing angle.
   // The shallow north-west panel leaves the floor and workstations unchanged.
   const reliefX = -4.15;
@@ -489,16 +467,14 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   relief.add(new THREE.LineSegments(reliefGeometry, new THREE.LineBasicMaterial({ color: 0xf5dc75 })));
   const reliefAngles = [0, 25, -25];
   let reliefMode = 0;
-  host.registries.register('interactable', 'ai-test-perspective-relief', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: { x: x + reliefX, z: z - 4.65 }, reach: 1.1,
-      name: 'Perspective relief (' + reliefAngles[reliefMode] + ' degrees)', verb: 'Turn relief',
-      run: () => {
-        reliefMode = (reliefMode + 1) % reliefAngles.length;
-        relief.rotation.y = reliefAngles[reliefMode] * Math.PI / 180;
-      }
-    } : null
-  });
+  exhibit('ai-test-perspective-relief', () => ({
+    target: { x: x + reliefX, z: z - 4.65 }, reach: 1.1,
+    name: text('relief', { angle: reliefAngles[reliefMode] }), verb: text('relief.verb'),
+    run: () => {
+      reliefMode = (reliefMode + 1) % reliefAngles.length;
+      relief.rotation.y = reliefAngles[reliefMode] * Math.PI / 180;
+    }
+  }));
   // A phase portrait turns the existing harmonograph into a visitor-controlled
   // drawing: freeze the motion and advance its phase in deliberate steps.
   let drawingHeld = false;
@@ -506,17 +482,15 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   const phaseLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
   box(-5.84, 1.25, phaseControlZ, 0.12, 0.38, 0.48, frame);
   box(-5.75, 1.25, phaseControlZ, 0.06, 0.22, 0.32, phaseLamp);
-  host.registries.register('interactable', 'ai-test-drawing-hold', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: { x: x - 4.65, z: z + phaseControlZ }, reach: 0.65,
-      name: 'Drawing phase (' + (drawingHeld ? 'Held' : 'Moving') + ')',
-      verb: drawingHeld ? 'Resume drawing' : 'Hold drawing',
-      run: () => {
-        drawingHeld = !drawingHeld;
-        phaseLamp.color.setHex(drawingHeld ? 0xf5bd68 : 0x75d9e8);
-      }
-    } : null
-  });
+  exhibit('ai-test-drawing-hold', () => ({
+    target: { x: x - 4.65, z: z + phaseControlZ }, reach: 0.65,
+    name: text(drawingHeld ? 'drawing.held' : 'drawing.moving'),
+    verb: text(drawingHeld ? 'drawing.resume' : 'drawing.hold'),
+    run: () => {
+      drawingHeld = !drawingHeld;
+      phaseLamp.color.setHex(drawingHeld ? 0xf5bd68 : 0x75d9e8);
+    }
+  }));
   // A discrete-time motion sculpture: equally spaced samples of a rotating
   // wheel can appear to move forwards, stand still, or move backwards.
   // No flashing lights: only the orientation of the sampled wheel changes.
@@ -547,21 +521,18 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   ], 3));
   aliasReference.add(new THREE.LineSegments(referenceGeometry,
     new THREE.LineBasicMaterial({ color: 0x75d9e8 })));
-  const aliasNames = ['Backward', 'Still', 'Forward'];
   let aliasMode = 0, aliasTime = 0, aliasAngle = 0;
-  host.registries.register('interactable', 'ai-test-motion-aliasing', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: { x: x + 16.65, z: z + aliasZ }, reach: 0.85,
-      name: 'Sampled wheel (' + aliasNames[aliasMode] + ')', verb: 'Change rotation step',
-      run: () => {
-        aliasMode = (aliasMode + 1) % aliasSteps.length;
-        aliasTime = 0;
-        aliasAngle = 0;
-        aliasWheel.rotation.x = 0;
-        aliasReference.rotation.x = 0;
-      }
-    } : null
-  });
+  exhibit('ai-test-motion-aliasing', () => ({
+    target: { x: x + 16.65, z: z + aliasZ }, reach: 0.85,
+    name: text('wheel', { mode: text('wheel.' + (aliasMode + 1)) }), verb: text('wheel.verb'),
+    run: () => {
+      aliasMode = (aliasMode + 1) % aliasSteps.length;
+      aliasTime = 0;
+      aliasAngle = 0;
+      aliasWheel.rotation.x = 0;
+      aliasReference.rotation.x = 0;
+    }
+  }));
   hooks.on('frame', dt => {
     if (!group.visible) return;
     aliasReference.rotation.x = (aliasReference.rotation.x + dt * aliasSteps[aliasMode] / 0.18) % (Math.PI * 2);
@@ -610,17 +581,15 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     tapestryGeometry.attributes.position.needsUpdate = true;
   };
   updateTapestry();
-  host.registries.register('interactable', 'ai-test-cellular-tapestry', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: { x: x + tapestryX, z: z + 4.65 }, reach: 1.0,
-      name: 'Cellular tapestry (Rule ' + tapestryRules[tapestryMode] + ')',
-      verb: 'Change growth rule',
-      run: () => {
-        tapestryMode = (tapestryMode + 1) % tapestryRules.length;
-        updateTapestry();
-      }
-    } : null
-  });
+  exhibit('ai-test-cellular-tapestry', () => ({
+    target: { x: x + tapestryX, z: z + 4.65 }, reach: 1.0,
+    name: text('tapestry', { rule: tapestryRules[tapestryMode] }),
+    verb: text('tapestry.verb'),
+    run: () => {
+      tapestryMode = (tapestryMode + 1) % tapestryRules.length;
+      updateTapestry();
+    }
+  }));
   // A visitor can tune the sculpture's orbit without a score or a goal.
   const orbit = new THREE.Group();
   orbit.position.copy(sculpture.position);
@@ -643,19 +612,17 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     wave.material.color.setHex(color);
   };
   const target = { x, z: z + 1.15 };
-  host.registries.register('interactable', 'ai-test-resonance', {
-    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target, reach: 1.5, name: 'Resonance sculpture (harmonic ' + harmonic + ')', verb: 'Tune resonance',
-      run: () => {
-        mode = (mode + 1) % modes.length;
-        harmonic = mode + 1;
-        waveTime = 0;
-        updateWave();
-        updateWaveNodes();
-        applyResonance();
-      }
-    } : null
-  });
+  exhibit('ai-test-resonance', () => ({
+    target, reach: 1.5, name: text('resonance', { harmonic }), verb: text('resonance.verb'),
+    run: () => {
+      mode = (mode + 1) % modes.length;
+      harmonic = mode + 1;
+      waveTime = 0;
+      updateWave();
+      updateWaveNodes();
+      applyResonance();
+    }
+  }));
   applyResonance();
   hooks.on('frame', dt => {
     if (!group.visible) return;
@@ -686,24 +653,22 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   };
   moveMosaicCursor();
   for (const [id, offset, verb, run] of [
-    ['paint', -0.65, 'Change tile colour', () => {
+    ['paint', -0.65, 'mosaic.paint', () => {
       const i = mosaicCursor;
       mosaicStates[i] = (mosaicStates[i] + 1) % mosaicColors.length;
       mosaicTiles[i].material.color.setHex(mosaicColors[mosaicStates[i]]);
     }],
-    ['next', 0.65, 'Select next tile', () => {
+    ['next', 0.65, 'mosaic.next', () => {
       mosaicCursor = (mosaicCursor + 1) % mosaicTiles.length;
       moveMosaicCursor();
     }]
   ]) {
     box(mosaic.x + offset, 0.79, mosaic.z + 1.02, 0.24, 0.14, 0.24,
       material(id === 'paint' ? 0xf4bd68 : 0x70d6c5));
-    host.registries.register('interactable', 'ai-test-mosaic-' + id, {
-      action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-        target: { x: x + mosaic.x + offset, z: z + mosaic.z + 1.65 },
-        reach: 0.6, name: 'Mosaic studio (' + (mosaicCursor + 1) + '/9)', verb, run
-      } : null
-    });
+    exhibit('ai-test-mosaic-' + id, () => ({
+      target: { x: x + mosaic.x + offset, z: z + mosaic.z + 1.65 },
+      reach: 0.6, name: text('mosaic', { tile: mosaicCursor + 1 }), verb: text(verb), run
+    }));
   }
   // G: a small indoor stone garden. The rake changes the sand pattern.
   {
@@ -730,16 +695,14 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       group.add(rock);
     }
     let direction = 0;
-    host.registries.register('interactable', 'ai-test-stone-garden', {
-      action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-        target: { x: x + garden.x, z: z + garden.z + 1.9 }, reach: 0.75,
-        name: 'Stone garden', verb: 'Rake sand',
-        run: () => {
-          direction = (direction + 1) % 2;
-          patterns.rotation.y = direction * Math.PI / 2;
-        }
-      } : null
-    });
+    exhibit('ai-test-stone-garden', () => ({
+      target: { x: x + garden.x, z: z + garden.z + 1.9 }, reach: 0.75,
+      name: text('stoneGarden'), verb: text('stoneGarden.verb'),
+      run: () => {
+        direction = (direction + 1) % 2;
+        patterns.rotation.y = direction * Math.PI / 2;
+      }
+    }));
   }
   // F: a small memory game on a tabletop, away from both door axes.
   {
@@ -774,27 +737,23 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       } else paint(elapsed % 0.8 < 0.5 ? sequence[step] : -1);
     });
     for (let i = 0; i < tiles.length; i++) {
-      host.registries.register('interactable', 'ai-test-memory-' + i, {
-        action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-          target: { x: x + table.x + (i - 1) * 0.75, z: z + table.z + 1.05 },
-          reach: 0.48,
-          name: phase === 'input' ? 'Memory: ' + entered + '/' + sequence.length :
-            phase === 'won' ? 'Memory: correct!' : phase === 'lost' ? 'Memory: try again' : 'Memory table',
-          verb: phase === 'input' ? ['Amber', 'Teal', 'Violet'][i] :
-            phase === 'show' ? 'Watch sequence' : 'Start round',
-          run: () => {
-            if (phase === 'show') return;
-            if (phase !== 'input') { reset(); return; }
-            if (sequence[entered] !== i) {
-              phase = 'lost'; indicator.material.color.setHex(0xe57373); paint(-1); return;
-            }
-            entered++;
-            if (entered === sequence.length) {
-              phase = 'won'; indicator.material.color.setHex(0x76c98b); paint(-1);
-            }
+      exhibit('ai-test-memory-' + i, () => ({
+        target: { x: x + table.x + (i - 1) * 0.75, z: z + table.z + 1.05 },
+        reach: 0.48,
+        name: text('memory.' + phase, { entered, count: sequence.length }),
+        verb: text(phase === 'input' ? 'memory.color.' + (i + 1) : phase === 'show' ? 'memory.watch' : 'memory.start'),
+        run: () => {
+          if (phase === 'show') return;
+          if (phase !== 'input') { reset(); return; }
+          if (sequence[entered] !== i) {
+            phase = 'lost'; indicator.material.color.setHex(0xe57373); paint(-1); return;
           }
-        } : null
-      });
+          entered++;
+          if (entered === sequence.length) {
+            phase = 'won'; indicator.material.color.setHex(0x76c98b); paint(-1);
+          }
+        }
+      }));
     }
   }
   // E: a miniature theatre with three interchangeable stage scenes.
@@ -802,9 +761,9 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   {
     const stage = roomPoint('E', 3.4, -3.4);
     const scenes = [
-      { name: 'Moonlit forest', sky: 0x233653, ground: 0x41634e, prop: 0x99b8ce },
-      { name: 'Desert sunrise', sky: 0xd68c65, ground: 0xc8a36c, prop: 0xffd79a },
-      { name: 'Underwater city', sky: 0x164e63, ground: 0x287c83, prop: 0x85ded2 }
+      { sky: 0x233653, ground: 0x41634e, prop: 0x99b8ce },
+      { sky: 0xd68c65, ground: 0xc8a36c, prop: 0xffd79a },
+      { sky: 0x164e63, ground: 0x287c83, prop: 0x85ded2 }
     ];
     box(stage.x, 0.28, stage.z, 2.8, 0.56, 2.2, wood);
     const ground = box(stage.x, 0.59, stage.z, 2.5, 0.06, 1.9, material(scenes[0].ground));
@@ -832,18 +791,15 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     updateStage();
     colliders.push({ minX: x + stage.x - 1.4, maxX: x + stage.x + 1.4,
       minZ: z + stage.z - 1.1, maxZ: z + stage.z + 1.1, topY: 2.18 });
-    host.registries.register('interactable', 'ai-test-mini-theatre', {
-      action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-        target: { x: x + stage.x, z: z + stage.z + 1.55 }, reach: 0.7,
-        name: 'Miniature theatre: ' + scenes[sceneIndex].name, verb: 'Change scenery',
-        run: () => { sceneIndex = (sceneIndex + 1) % scenes.length; updateStage(); }
-      } : null
-    });
+    exhibit('ai-test-mini-theatre', () => ({
+      target: { x: x + stage.x, z: z + stage.z + 1.55 }, reach: 0.7,
+      name: text('theatre', { scene: text('theatre.' + (sceneIndex + 1)) }), verb: text('theatre.verb'),
+      run: () => { sceneIndex = (sceneIndex + 1) % scenes.length; updateStage(); }
+    }));
   }
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
   const portal = host.plugins.get('portal');
-  const { t } = app;
   const note = t('sample.portal.to');
   const entrance = gateApi.create({ color: 0x22d3ee, view: 'ai-test-room/portal-view', sign: { name: t('sample.portal.aiTest'), note } });
   entrance.position.set(AI_TEST_GATE.x, 0, AI_TEST_GATE.z);
