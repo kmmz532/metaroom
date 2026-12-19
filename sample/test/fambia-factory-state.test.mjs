@@ -112,6 +112,7 @@ test('factory machines occupy grid cells and conveyors route around them', () =>
   assert.ok(placeFactoryMachine(layout, 'furnace', 'furnace', { x: 0, z: 0 }, { width: 2, depth: 2 }));
   assert.equal(placeFactoryMachine(layout, 'overlap', 'press', { x: 0, z: 0 }), false);
   assert.ok(placeFactoryMachine(layout, 'press', 'press', { x: 4, z: 0 }));
+  assert.ok(placeFactoryMachine(layout, 'blocker', 'storage', { x: 2, z: 0 }));
   const path = findConveyorPath(layout, { x: 1, z: 0 }, { x: 3, z: 0 });
   assert.ok(path);
   assert.ok(path.length > 3);
