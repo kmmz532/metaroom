@@ -6,7 +6,7 @@ import { createShojiRun, shojiCheckpoints } from './game.js';
 import { createShojiSound } from './sound.js';
 import './style.css';
 import { createWhichShoji } from '../../rooms/which-shoji/index.js';
-import { chapterAt, CREST_LABELS, kanjiNumber, ENTRY, EXIT, ROOM_COUNT, ROOM_DEPTH, roomCentre, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, roomAt, roomKanji, roomSpawn, surfaceAt } from '../../rooms/which-shoji/layout.js';
+import { chapterAt, CREST_LABELS, kanjiNumber, ENTRY, EXIT, ROOM_COUNT, ROOM_DEPTH, roomCentre, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, roomAt, roomKanji, roomNumber, roomSpawn, surfaceAt } from '../../rooms/which-shoji/layout.js';
 import { GARDEN } from '../../rooms/garden/layout.js';
 import { RYOKAN_SITE } from '../../rooms/garden/ryokan-site.js';
 
@@ -34,6 +34,11 @@ export default function whichShoji() {
       const progress = document.createElement('div');
       progress.className = 'which-shoji-progress'; progress.hidden = true;
       const progressNumber = document.createElement('div');
+      const roomRuby = (label, reading) => {
+        const ruby = document.createElement('ruby');
+        const rt = document.createElement('rt'); rt.textContent = reading;
+        ruby.append(label, rt); return ruby;
+      };
       const progressRule = document.createElement('div'); progressRule.className = 'which-shoji-progress-rule';
       const progressTitle = document.createElement('div'); progressTitle.className = 'which-shoji-progress-title';
       const progressItems = document.createElement('div'); progressItems.className = 'which-shoji-progress-items';
@@ -127,7 +132,7 @@ export default function whichShoji() {
           try { saves = checkpointsFor(difficulty).load(window.localStorage); } catch { /* Storage may be unavailable. */ }
           for (const room of shojiCheckpoints(difficulty)) {
             const button = document.createElement('button'); button.type = 'button'; button.className = 'btn';
-            button.textContent = roomKanji(room - 1); button.disabled = !canChange || saves[room] === undefined;
+            button.append(roomRuby(roomKanji(room - 1), roomNumber(room - 1))); button.disabled = !canChange || saves[room] === undefined;
             button.addEventListener('click', () => resume(room, saves[room])); grid.append(button);
           }
         }
@@ -305,7 +310,10 @@ export default function whichShoji() {
           if (frame.ready && !resultShown) resultShown = openResult();
         }
         const label = roomKanji(Math.min(room, ROOM_COUNT - 1)) + ' / ' + kanjiNumber(ROOM_COUNT);
-        if (progressNumber.textContent !== label) progressNumber.textContent = label;
+        if (progressNumber.dataset.label !== label) {
+          progressNumber.dataset.label = label;
+          progressNumber.replaceChildren(roomRuby(label, roomNumber(Math.min(room, ROOM_COUNT - 1)) + ' / ' + ROOM_COUNT));
+        }
         const plan = run.plan[room];
         const objective = !plan ? t('sample.shoji.exit') : run.isBlackout(room) ? t('sample.shoji.objective.blackout') :
           plan.mode === 'puzzle' ? t('sample.shoji.rule.' + plan.rule, { count: kanjiNumber(run.sequenceStep(room)), total: kanjiNumber(plan.order.length) }) :
