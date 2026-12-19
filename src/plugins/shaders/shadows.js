@@ -5,16 +5,25 @@
 import * as THREE from 'three';
 
 const DIRECTION = new THREE.Vector3(0.9, 5, 0.6).normalize(); // 光の来る方向
-const DISTANCE = 7.7; // 範囲の中心から光源までの距離（m）
-const RANGE = 6; // 影を付ける範囲（中心からの距離。m）
+export const DEFAULT_SHADOW_RANGE = 6; // 影を付ける範囲（中心からの距離。m）
+const DISTANCE = 7.7; // 既定の範囲での、範囲の中心から光源までの距離（m）
+const DEPTH_MARGIN = 0.3; // 範囲を 1 m 広げるごとに、光の向きの前後へ広げる距離（光が斜めのため、端ほど奥行きがずれる。m）
+const NEAR = 0.5;
+const FAR = 14;
+const BIAS = 0.0005 * (FAR - NEAR); // 影の判定をずらす奥行き（m）
+const MAX_SIZE = 4096; // 影の画像の大きさの上限
 const SCAN_SECONDS = 1;
 const MIN_RADIUS = 0.06; // これより小さい部品は影を作らない（PC パーツの細かい部品など。影がほぼ見えず、描画の回数だけが増えるため）
 const FLAT_HEIGHT = 0.02; // 高さがこれより小さい水平な面（床・地面・敷物）は影を作らない（m）
 
 // options
 //   ambient・direct: 全体を照らす光と、天井からの光に掛ける値。差を付けるほど影がはっきりする
-//   size: 影の画像の大きさ / blur: 影の縁のぼかし
-export function createShadows(context, { ambient: ambientScale, direct: directScale, size, blur }) {
+//   size: 既定の範囲での影の画像の大きさ。範囲を広げると、上限まで同じ割合で大きくする / blur: 影の縁のぼかし
+//   range: 影を付ける範囲（m）を返す関数。描画のたびに読み、変わると影の画像を作り直す
+export function createShadows(
+  context,
+  { ambient: ambientScale, direct: directScale, size: baseSize, blur, range: getRange = () => DEFAULT_SHADOW_RANGE }
+) {
   const { renderer, scene } = context;
   let direct = null;
   const ambient = [];
@@ -25,14 +34,31 @@ export function createShadows(context, { ambient: ambientScale, direct: directSc
   if (!direct) return { render: (draw) => draw(), dispose() {} };
 
   const { shadow } = direct;
-  shadow.mapSize.set(size, size);
   shadow.radius = blur;
-  shadow.bias = -0.0005;
-  // 影の画像の 1 画素の大きさ（m）。粗いほど、光とほぼ平行な面に縞が出やすいため、判定をずらす量を増やす
-  const texel = (RANGE * 2) / size;
-  shadow.normalBias = texel * 4;
-  Object.assign(shadow.camera, { left: -RANGE, right: RANGE, top: RANGE, bottom: -RANGE, near: 0.5, far: 14 });
-  shadow.camera.updateProjectionMatrix();
+  let range = null;
+  let distance = DISTANCE;
+  let texel = 0; // 影の画像の 1 画素の大きさ（m）
+  function applyRange() {
+    const next = getRange();
+    if (next === range) return;
+    range = next;
+    const limit = Math.min(MAX_SIZE, renderer.capabilities?.maxTextureSize ?? MAX_SIZE);
+    const size = Math.min(limit, Math.round((baseSize * range) / DEFAULT_SHADOW_RANGE));
+    if (shadow.mapSize.x !== size) {
+      shadow.dispose();
+      shadow.map = null;
+      shadow.mapSize.set(size, size);
+    }
+    texel = (range * 2) / size;
+    // 粗いほど、光とほぼ平行な面に縞が出やすいため、判定をずらす量を増やす
+    shadow.normalBias = texel * 4;
+    const margin = Math.max(0, range - DEFAULT_SHADOW_RANGE) * DEPTH_MARGIN;
+    distance = DISTANCE + margin;
+    const far = FAR + margin * 2;
+    shadow.bias = -BIAS / (far - NEAR);
+    Object.assign(shadow.camera, { left: -range, right: range, top: range, bottom: -range, near: NEAR, far });
+    shadow.camera.updateProjectionMatrix();
+  }
   // 影の画像は毎フレーム描き直す。間引くと、歩くアバターに前のフレームの影が落ち、体がぶれて見える
 
   // 影の設定を付ける。後から入るアバターなどにも付くよう、一定の時間ごとに、新しい物と素材の変わった物を調べる
@@ -93,13 +119,14 @@ export function createShadows(context, { ambient: ambientScale, direct: directSc
   const target = new THREE.Vector3();
   function render(draw) {
     scan();
+    applyRange();
     position.copy(direct.position);
     target.copy(direct.target.position);
     for (let i = 0; i < lights.length; i++) levels[i] = lights[i].intensity;
     const { enabled, type } = renderer.shadowMap;
     center(direct.target.position, context.player.group.position);
     direct.target.updateMatrixWorld();
-    direct.position.copy(direct.target.position).addScaledVector(DIRECTION, DISTANCE);
+    direct.position.copy(direct.target.position).addScaledVector(DIRECTION, distance);
     direct.intensity = (direct.userData.shadowIntensity ?? direct.intensity) * directScale;
     for (const light of ambient) light.intensity *= ambientScale;
     direct.castShadow = true;

@@ -51,3 +51,30 @@ test('描画する間だけライトを強め、shadowIntensity があればそ�
     assert.deepEqual([light.intensity, light.castShadow], [intensity, false]);
   }
 });
+
+test('影の描画距離の変更を次の描画で反映し、影の画像は上限まで大きくする', () => {
+  const light = new THREE.DirectionalLight();
+  const scene = new THREE.Scene();
+  scene.add(light);
+  let range = 6;
+  const context = { scene, renderer: { shadowMap: {} }, player: { group: new THREE.Group() } };
+  const shadows = createShadows(context, { ambient: 1, direct: 1, size: 1024, blur: 1, range: () => range });
+  for (const [value, size] of [[6, 1024], [12, 2048], [48, 4096], [6, 1024]]) {
+    range = value;
+    let disposed = false;
+    const changed = light.shadow.mapSize.x !== size;
+    light.shadow.map = { dispose: () => { disposed = true; } };
+    shadows.render(() => {});
+    assert.deepEqual([light.shadow.camera.right, light.shadow.camera.top, light.shadow.mapSize.x], [value, value, size]);
+    assert.equal(disposed, changed);
+    // 範囲の端の地面も、影のカメラの奥行きに収まる
+    shadows.render(() => {
+      scene.updateMatrixWorld();
+      light.shadow.updateMatrices(light);
+      for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const point = new THREE.Vector3(x, 0, z).multiplyScalar(value * 0.95).project(light.shadow.camera);
+        assert.ok(Math.abs(point.z) < 1);
+      }
+    });
+  }
+});

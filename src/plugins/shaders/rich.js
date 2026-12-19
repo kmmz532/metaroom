@@ -7,9 +7,9 @@ import { createShadows } from './shadows.js';
 const BLOOM_SCALE = 4;
 const AO_SCALE = 2;
 
-export function createRichStyle(context) {
+export function createRichStyle(context, { shadowRange } = {}) {
   const { renderer, shaders } = context;
-  const shadows = createShadows(context, { ambient: 0.72, direct: 1.9, size: 2048, blur: 5 });
+  const shadows = createShadows(context, { ambient: 0.72, direct: 1.9, size: 2048, blur: 5, range: shadowRange });
   const image = createSceneTarget();
   const shade = createTarget({ type: THREE.UnsignedByteType });
   const bloom = [createTarget(), createTarget()];

@@ -356,9 +356,9 @@ context.hooks.filter('object:material', (material, { def }) =>
 | `rich`（リッチ） | 影、物の隅の陰、明るい部分のにじみ、物の艶を加える |
 | `custom`（カスタム） | 設定画面で入力した GLSL の断片シェーダーを画面全体に適用する。`image`・`depth`・`resolution`・`time`・`vUv` を宣言なしで利用できる |
 
-見た目は、登録先 `shader-style` に `{ label, order, objects, create(context) }` を登録して追加できる。`create` は `{ render(draw, camera), dispose() }` を返す。`objects`（0〜1）は、`createObjects` で置いた物の艶の強さとする。
+見た目は、登録先 `shader-style` に `{ label, order, objects, create(context, { shadowRange }) }` を登録して追加できる。`create` は `{ render(draw, camera), dispose() }` を返す。`shadowRange()` は、設定画面で選択した影の描画距離（m）を返す。`objects`（0〜1）は、`createObjects` で置いた物の艶の強さとする。
 
-影は、シーンの直下に追加した `DirectionalLight` を使用して付ける。通常の描画で消灯するライトには、`light.userData.shadowIntensity` に影を付ける間の強さを指定する。素材の `userData.castShadow` を `false` にすると、その素材の面は影を作らない。戻り値の API は `current()`・`set(id)` とする。
+影の描画距離は、プレイヤーから 6 m（既定）・12 m・24 m・48 m のいずれかとし、`shadow-distance` に保存する。距離に応じて影の画像を最大 4096 px まで拡大する。遠いほど描画の負荷が増え、上限に達した後は影が粗くなる。影は、シーンの直下に追加した `DirectionalLight` を使用して付ける。通常の描画で消灯するライトには、`light.userData.shadowIntensity` に影を付ける間の強さを指定する。素材の `userData.castShadow` を `false` にすると、その素材の面は影を作らない。戻り値の API は `current()`・`set(id)` とする。
 
 ## audio プラグイン
 
@@ -499,7 +499,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | 節 | `order` | 主な項目 |
 | --- | --- | --- |
 | 映像 | 10 | 画質・描画距離・最大フレームレート・明るさ（フック `settings:quality` で追加） |
-| シェーダー | 15 | 表示方式 |
+| シェーダー | 15 | 表示方式・影の描画距離 |
 | 表示 | 20 | 視野角・腕・タッチ操作・上部バー・UIの大きさ・動きを減らす・設定を初期値に戻す |
 | アバター | 21 | まばたき・顔の向き連動・眉・カメラでの表情追跡 |
 | チャット | 25 | 表示名・吹き出し |

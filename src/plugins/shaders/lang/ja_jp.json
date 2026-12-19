@@ -5,6 +5,7 @@
   "shaders.simple": "シンプル",
   "shaders.rich": "リッチ",
   "shaders.custom": "カスタム",
+  "shaders.shadowDistance": "影の描画距離",
   "shaders.code": "カスタムのコード（GLSL）",
   "shaders.codeNote": "断片シェーダーを入力し、画面全体に適用します",
   "shaders.edit": "編集",

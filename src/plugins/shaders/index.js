@@ -2,8 +2,9 @@
 // 「なし」は効果を通さずに描画する。既定の「シンプル」は薄い影だけ、「リッチ」は影と画面全体の効果を加える。
 // 「カスタム」は、画面で入力した GLSL を通す（custom.js）。
 //
-// 登録先 shader-style: 見た目。{ label, order?, objects?（createObjects で置いた物の艶と縁の光の強さ。0〜1）, create?(context) }
+// 登録先 shader-style: 見た目。{ label, order?, objects?（createObjects で置いた物の艶と縁の光の強さ。0〜1）, create?(context, { shadowRange }) }
 //   create は画面全体の効果を作り、{ render(draw, camera), dispose() } を返す。選んだときに作り、ほかを選ぶと片付ける。
+//   shadowRange() は設定画面で選んだ影の描画距離（m）を返す。
 //   draw() は今のレンダーターゲットに 1 フレームを描画する
 // options
 //   style: 選んでいないときの見た目（既定 simple）
@@ -14,7 +15,7 @@ import { openCodeEditor } from './editor.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 import { createRichStyle } from './rich.js';
-import { createShadows } from './shadows.js';
+import { createShadows, DEFAULT_SHADOW_RANGE } from './shadows.js';
 
 export const lang = { ja_jp, en_us };
 
@@ -22,6 +23,7 @@ const NONE = 'none';
 const CUSTOM = 'custom';
 // 元の明るさに近いまま、薄く、縁をあまりぼかさない影だけを付ける。影は小さい画像に描く
 const SIMPLE_SHADOWS = { ambient: 0.92, direct: 1.2, size: 1024, blur: 1 };
+const SHADOW_RANGES = [6, 12, 24, 48]; // 選べる影の描画距離（m）
 
 export default function shaders({ style: initial = 'simple', prefPrefix = '' } = {}) {
   return {
@@ -31,13 +33,19 @@ export default function shaders({ style: initial = 'simple', prefPrefix = '' } =
       const { renderer, t, dialog, hooks } = context;
       const styleKey = `${prefPrefix}shader-style`;
       const codeKey = `${prefPrefix}shader-code`;
+      const rangeKey = `${prefPrefix}shadow-distance`;
+      let range = loadPref(rangeKey, DEFAULT_SHADOW_RANGE, (value) => SHADOW_RANGES.includes(value), {
+        share: 'shadow-distance'
+      });
+      const shadowRange = () => range;
+      const simpleShadows = (c) => createShadows(c, { ...SIMPLE_SHADOWS, range: shadowRange });
       context.defineRegistry('shader-style');
       const styles = context.registry('shader-style');
       context.register('shader-style', NONE, { label: t('shaders.none'), order: 0 });
       context.register('shader-style', 'simple', {
         label: t('shaders.simple'),
         order: 10,
-        create: (c) => createShadows(c, SIMPLE_SHADOWS)
+        create: simpleShadows
       });
       context.register('shader-style', 'rich', {
         label: t('shaders.rich'),
@@ -50,7 +58,7 @@ export default function shaders({ style: initial = 'simple', prefPrefix = '' } =
       context.register('shader-style', CUSTOM, {
         label: t('shaders.custom'),
         order: 90,
-        create: (c) => createCustomStyle(c, code, createShadows(c, SIMPLE_SHADOWS))
+        create: (c) => createCustomStyle(c, code, simpleShadows(c))
       });
 
       let selected = loadPref(styleKey, initial, (value) => typeof value === 'string', {
@@ -69,7 +77,7 @@ export default function shaders({ style: initial = 'simple', prefPrefix = '' } =
         const id = current();
         if (active?.id !== id) {
           discard();
-          active = { id, effect: styles.get(id).create?.(context) ?? null };
+          active = { id, effect: styles.get(id).create?.(context, { shadowRange }) ?? null };
         }
         return active.effect;
       }
@@ -131,6 +139,16 @@ export default function shaders({ style: initial = 'simple', prefPrefix = '' } =
             ),
             value: current,
             set
+          },
+          {
+            type: 'select',
+            label: t('shaders.shadowDistance'),
+            options: Object.fromEntries(SHADOW_RANGES.map((value) => [value, `${value} m`])),
+            value: () => String(range),
+            set(value) {
+              range = Number(value);
+              savePref(rangeKey, range);
+            }
           },
           {
             type: 'button',
