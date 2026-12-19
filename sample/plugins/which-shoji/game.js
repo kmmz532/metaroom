@@ -48,6 +48,14 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     encounter = null;
     return true;
   }
+  function eliminate(id, reason, room = next) {
+      if (eliminated.has(id) || complete || typeof id !== 'string' || typeof reason !== 'string') return false;
+      const bag = bagFor(id);
+      const ward = bag.indexOf('charm');
+      if (ward >= 0) { bag.splice(ward, 1); wards++; return false; }
+      eliminated.set(id, { room, reason });
+      return true;
+  }
   function passes(e) {
     if (e.kind === 'listener') return 1;
     const base = e.kind === 'echo' ? 2 : 1;
@@ -97,7 +105,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   function isSelected(room, door) {
     return room === next && plan[room]?.rule === 'sequence' && plan[room].order.slice(0, step).includes(plan[room].crests[door]);
   }
-  function wrong(room) {
+  function wrong(room, id = 'local', cooperative = false) {
     mistakes++; step = 0; penalty = 'delay';
     // No lethal surprises in the tutorial or at recovery checkpoints.
     const protectedRoom = room <= 2 || checkpoints.includes(room + 1);
@@ -107,7 +115,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     wrongs.set(room, count);
     if (hard && !protectedRoom) {
       penalty = wrongDoorPenalty(random());
-      if (penalty === 'eliminated' && !fail('wrong-door')) penalty = 'warded';
+      if (penalty === 'eliminated' && !(cooperative ? eliminate(id, 'wrong-door', room) : fail('wrong-door'))) penalty = 'warded';
       if (penalty === 'blackout') {
         if (encounter?.kind === 'chase') penalty = 'delay';
         else blackouts.add(room);
@@ -159,14 +167,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     },
     charmTaken(room) { return charmsTaken.has(room); },
     failureFor(id = 'local') { return eliminated.get(id) ?? (id === 'local' ? failure : null); },
-    eliminate(id, reason, room = next) {
-      if (eliminated.has(id) || complete || typeof id !== 'string' || typeof reason !== 'string') return false;
-      const bag = bagFor(id);
-      const ward = bag.indexOf('charm');
-      if (ward >= 0) { bag.splice(ward, 1); wards++; return false; }
-      eliminated.set(id, { room, reason });
-      return true;
-    },
+    eliminate,
     revive(id) { return eliminated.delete(id); },
     failParty(reason = 'chase') { failure = Object.freeze({ room: encounter?.room ?? next, reason }); encounter = null; },
     inventoryFor(id = 'local') { return bagFor(id).slice(); },
@@ -204,12 +205,12 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       }
       keyRooms.add(room); keys++; return 'key';
     },
-    select(room, door) {
-      if (failure || complete || room !== next || !plan[room] || !Number.isInteger(door) || door < 0 || door >= plan[room].crests.length) return null;
+    select(room, door, id = 'local', cooperative = false) {
+      if (eliminated.has(id) || failure || complete || room !== next || !plan[room] || !Number.isInteger(door) || door < 0 || door >= plan[room].crests.length) return null;
       visit(room);
       if (!canOpen(room) || isSelected(room, door)) return null;
       const puzzle = plan[room], expected = puzzle.order[step];
-      if (puzzle.crests[door] !== expected) return wrong(room);
+      if (puzzle.crests[door] !== expected) return wrong(room, id, cooperative);
       if (puzzle.mode === 'key' && !keyRooms.has(room)) return 'locked';
       if (step + 1 < puzzle.order.length) { step++; return 'seal'; }
       step = 0; next++;
