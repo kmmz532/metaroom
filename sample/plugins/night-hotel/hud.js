@@ -1,3 +1,4 @@
+import { createHorrorInstruction } from './api/hud.js';
 import { renderFailureFrame } from './api/failure-sequence.js';
 import { inventoryOf, sideKeyTaken, sideUnlocked } from './game.js';
 import { ROOM_COUNT, doorNumber } from '../../rooms/night-hotel/room-plan.js';
@@ -49,11 +50,7 @@ export function createHotelHud(t,renderer){
   party.hidden=s.party.length<=1;setText(party,t('hotel.team')+' '+s.party.length);
  }
  const hint=hud.querySelector('.night-hotel-objective p'),guide=hud.querySelector('.night-hotel-guide');
- function instruction(text,urgent=false,danger=false){
-  setText(hint,urgent?'':text);setText(guide.querySelector('p'),urgent?text:'');
-  guide.hidden=!urgent||!text;
-  guide.dataset.danger=String(danger);hint.parentElement.dataset.danger=String(danger);
- }
+ const instruction = createHorrorInstruction(hint, guide);
  const curtain=hud.querySelector('.night-hotel-failure');
  setText(curtain.querySelector('span'),t('hotel.result.failed'));
  function failure(frame){ renderFailureFrame(hud, curtain, frame); }
