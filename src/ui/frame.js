@@ -13,7 +13,8 @@
 import { loadPref, savePref } from '../prefs.js';
 
 export const TOP_BAR_MODES = ['auto', 'always', 'hidden'];
-const TOUCH_HIDE_DELAY = 4000;
+const TEMPORARY_HIDE_DELAY = 4000;
+const HOVER_EDGE = 56;
 
 const el = (tag, props = {}, children = []) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -68,11 +69,22 @@ export function createFrame({ title = '', help = null, barLabel = '', parent = d
   let mode = loadPref('top-bar', 'auto', (v) => TOP_BAR_MODES.includes(v), { share: 'top-bar' });
   const setTopBar = (visible) => document.body.classList.toggle('top-bar-visible', visible && mode !== 'hidden' && !fullySuppressed());
   let hideTimer;
-  function showForTouch() {
+  function cancelHide() {
     clearTimeout(hideTimer);
+    hideTimer = undefined;
+  }
+  function showTemporarily() {
+    cancelHide();
     setTopBar(true);
-    hideTimer = setTimeout(() => setTopBar(false), TOUCH_HIDE_DELAY);
+    hideTimer = setTimeout(() => {
+      hideTimer = undefined;
+      setTopBar(false);
+    }, TEMPORARY_HIDE_DELAY);
     hideTimer.unref?.();
+  }
+  function showForTouch() {
+    if (suppressions.size || document.pointerLockElement || autoHide() === false) return;
+    showTemporarily();
   }
   const updateInset = () =>
     document.body.style.setProperty(
@@ -100,14 +112,33 @@ export function createFrame({ title = '', help = null, barLabel = '', parent = d
       updateSuppression();
     };
   }
-  window.addEventListener('pointermove', (e) => {
+  // Observe real mouse movement before game controls can stop propagation.
+  // Pointer-lock events have a fixed clientY, not a real cursor location.
+  function onMouse(e) {
     if (e.pointerType !== 'mouse') return;
-    setTopBar(autoHide() !== false && (e.clientY <= 56 || topBar.matches(':hover')));
-  });
+    cancelHide();
+    const hover = e.clientY <= HOVER_EDGE || topBar.matches(':hover') || e.composedPath?.().includes(topBar);
+    setTopBar(!document.pointerLockElement && autoHide() !== false && hover);
+  }
+  window.addEventListener('pointermove', onMouse, { capture: true, passive: true });
+  window.addEventListener('pointerover', onMouse, { capture: true, passive: true });
   window.addEventListener('pointerout', (e) => {
-    if (e.pointerType === 'mouse' && !e.relatedTarget) setTopBar(false);
+    if (e.pointerType === 'mouse' && !e.relatedTarget) {
+      cancelHide();
+      setTopBar(false);
+    }
+  }, { capture: true, passive: true });
+  window.addEventListener('blur', () => { cancelHide(); setTopBar(false); });
+  // Escape releases the mouse in the 3D view. Briefly reveal the toolbar
+  // even if the browser restores the cursor at the center of the viewport.
+  let wasLocked = Boolean(document.pointerLockElement);
+  document.addEventListener('pointerlockchange', () => {
+    const locked = Boolean(document.pointerLockElement);
+    cancelHide();
+    if (locked) setTopBar(false);
+    else if (wasLocked && autoHide() !== false && mode === 'auto' && !fullySuppressed()) showTemporarily();
+    wasLocked = locked;
   });
-  window.addEventListener('blur', () => setTopBar(false));
   handle.addEventListener('click', showForTouch);
   // バーを操作している間は隠さない
   topBar.addEventListener('pointerdown', (e) => {
@@ -129,7 +160,7 @@ export function createFrame({ title = '', help = null, barLabel = '', parent = d
     viewBar,
     addButton,
     toggleHelp: (force) => helpCard.classList.toggle('hidden', force === undefined ? undefined : !force),
-    hideTopBar: () => setTopBar(false),
+    hideTopBar: () => { cancelHide(); setTopBar(false); },
     suppressTopBar,
     topBarMode: () => mode,
     setTopBarMode(value) {

@@ -15,7 +15,7 @@ test('top-bar suppression persists across mouse events until every owner release
   globalThis.matchMedia = () => ({ matches: true });
   const previousDocument = globalThis.document, previousWindow = globalThis.window;
   const body = node();
-  globalThis.document = { body, createElement: node };
+  globalThis.document = { body, createElement: node, addEventListener() {} };
   globalThis.window = { addEventListener(name, callback) { events.set(name, callback); } };
   try {
     const frame = createFrame();
@@ -64,7 +64,7 @@ test('on touch screens the top bar hides by itself unless it is set to always', 
   const previous = names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
   const body = node('body');
   Object.assign(globalThis, {
-    document: { body, createElement: node },
+    document: { body, createElement: node, addEventListener() {} },
     window: { addEventListener() {} },
     ResizeObserver: class { observe() {} },
     matchMedia: () => ({ matches: false })
@@ -97,6 +97,70 @@ test('on touch screens the top bar hides by itself unless it is set to always', 
     assert.equal(body.classList.contains('top-bar-pinned'), false);
     release();
     assert.equal(body.classList.contains('top-bar-pinned'), true);
+  } finally {
+    mock.timers.reset();
+    for (const [name, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  }
+});
+
+test('desktop hover works in capture phase and after pointer lock is released', () => {
+  const events = new Map(), docEvents = new Map(), options = new Map();
+  const node = () => {
+    const classes = new Set();
+    return {
+      append() {}, prepend() {}, addEventListener() {}, setAttribute() {}, matches() { return false; },
+      style: { setProperty() {} }, getBoundingClientRect: () => ({ bottom: 58 }),
+      classList: { toggle(name, force) { if (force) classes.add(name); else classes.delete(name); }, contains: name => classes.has(name) }
+    };
+  };
+  const names = ['document', 'window', 'ResizeObserver', 'matchMedia'];
+  const previous = names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+  const body = node();
+  Object.assign(globalThis, {
+    document: { body, createElement: node, pointerLockElement: null, addEventListener: (name, callback) => docEvents.set(name, callback) },
+    window: { addEventListener(name, callback, opts) { events.set(name, callback); options.set(name, opts); } },
+    ResizeObserver: class { observe() {} },
+    matchMedia: () => ({ matches: false }) // hybrid device: the primary pointer is touch
+  });
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const frame = createFrame();
+    const shown = () => body.classList.contains('top-bar-visible');
+    const mouse = (clientY, type = 'pointermove', extra = {}) => events.get(type)({ pointerType: 'mouse', clientY, ...extra });
+    const lock = value => { document.pointerLockElement = value; docEvents.get('pointerlockchange')(); };
+    assert.equal(options.get('pointermove').capture, true);
+    assert.equal(options.get('pointerover').capture, true);
+    // Switching to a mouse cancels an existing touch timeout.
+    mock.timers.tick(3000);
+    mouse(2, 'pointerover');
+    mock.timers.tick(2000);
+    assert.ok(shown());
+    mouse(80, 'pointermove', { composedPath: () => [frame.topBar] });
+    assert.ok(shown());
+    mouse(300);
+    assert.ok(!shown());
+    lock({}); mouse(0);
+    assert.ok(!shown(), 'locked coordinates cannot reveal a toolbar');
+    lock(null);
+    assert.ok(shown(), 'Escape makes the toolbar immediately accessible');
+    mock.timers.tick(4000);
+    assert.ok(!shown());
+    mouse(5);
+    assert.ok(shown());
+    events.get('pointerout')({ pointerType: 'mouse', relatedTarget: null });
+    assert.ok(!shown());
+    frame.setTopBarMode('hidden');
+    lock({}); lock(null); mouse(0);
+    assert.ok(!shown());
+    frame.setTopBarMode('auto');
+    const release = frame.suppressTopBar();
+    lock({}); lock(null); mouse(0);
+    assert.ok(!shown());
+    release(); mouse(0);
+    assert.ok(shown());
   } finally {
     mock.timers.reset();
     for (const [name, descriptor] of previous) {

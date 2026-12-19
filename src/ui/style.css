@@ -907,7 +907,7 @@ body.photo-mode > *:not(#canvas-container):not(#photo-bar):not(#joystick-base):n
 #top-bar[hidden] {
   display: none !important;
 }
-@media not ((hover: hover) and (pointer: fine)) {
+@media not ((any-hover: hover) and (any-pointer: fine)) {
   #top-bar.hover-only { display: none !important; }
 }
 #top-bar {
