@@ -37,10 +37,10 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
   const stamina = createStamina();
   let exploration = null;
   let sprinting = false;
-  const discovered = new Set(), knownShelters = new Set(), knownClues = new Map(), knownDoors = new Map(), knownLamps = new Set(), knownCharms = new Set();
+  const discovered = new Set(), knownShelters = new Set(), knownClues = new Map(), knownDoors = new Map(), knownExits = new Map(), knownLamps = new Set(), knownCharms = new Set();
   const closest = (items, at, room, filter = () => true) => items.filter(item => item.room === room && filter(item))
     .sort((a, b) => distance(a.target, at) - distance(b.target, at))[0];
-  const reset = () => { exploration = null; stamina.reset(); sprinting = false; discovered.clear(); knownShelters.clear(); knownClues.clear(); knownDoors.clear(); knownLamps.clear(); knownCharms.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
+  const reset = () => { exploration = null; stamina.reset(); sprinting = false; discovered.clear(); knownShelters.clear(); knownClues.clear(); knownDoors.clear(); knownExits.clear(); knownLamps.clear(); knownCharms.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
   return {
     active() { const on = Boolean(session()); if (!on) reset(); return on; },
     paused,
@@ -88,7 +88,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       if (entering) { exploration = null; stamina.reset(); sprinting = false; }
       if (run.difficulty === 'hard') { stamina.tick(dt); stamina.speed(dt, sprinting); }
       sprinting = false;
-      if (entering) { discovered.clear(); knownShelters.clear(); knownClues.clear(); knownDoors.clear(); knownLamps.clear(); knownCharms.clear(); }
+      if (entering) { discovered.clear(); knownShelters.clear(); knownClues.clear(); knownDoors.clear(); knownExits.clear(); knownLamps.clear(); knownCharms.clear(); }
       previousRun = run;
       bodyRecord = body;
       join(body.id);
@@ -188,7 +188,10 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         if (canSee(clue.target)) knownClues.set(`${room}:${clue.slot}`, clue.crest);
       }
       for (const door of world.doors) {
-        if (door.room === room && canSee(door.target)) knownDoors.set(`${room}:${door.index}`, door.crest);
+        if (door.room === room && door.target && canSee(door.target)) {
+          knownDoors.set(`${room}:${door.index}`, door.crest);
+          if (door.correct) knownExits.set(room, door.index);
+        }
       }
       for (const lamp of world.lamps ?? []) if (lamp.room === room && canSee(lamp.target)) knownLamps.add(room);
       for (const charm of world.charms ?? []) if (charm.room === room && canSee(charm.target)) knownCharms.add(room);
@@ -292,7 +295,9 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         clues: plan.clues.map((_, slot) => knownClues.get(`${room}:${slot}`)),
         crests: plan.crests.map((_, slot) => knownDoors.get(`${room}:${slot}`))
       } : plan;
-      const index = shojiDoorChoice(observedPlan, run.sequenceStep(room));
+      // Conventional exits display the next room number; do not use hidden crest data.
+      if (hard && plan.mode !== 'puzzle' && !knownExits.has(room)) return explore();
+      const index = hard && plan.mode !== 'puzzle' ? knownExits.get(room) : shojiDoorChoice(observedPlan, run.sequenceStep(room));
       const door = world.doors.find(d => d.room === room && d.index === index);
       if (!run.canOpen(room)) return chase && door ? go(door.target, { run: true, crouch: crouched, reach: .7 }) : intent({});
       const motion = perform('door', door, index);
