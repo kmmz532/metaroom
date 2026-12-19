@@ -887,6 +887,135 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
         minZ: z + alcove.z + dz - 0.06, maxZ: z + alcove.z + dz + 0.06, topY: 2.5 });
     }
   }
+  // D: a globe inside a browser window, mounted on the solid west wall.
+  // The doorway to H and the spectrum wall stay clear. Visitors can change
+  // the season, move a city marker around the graticule, or hold the spin.
+  {
+    const panelZ = roomPoint('D').z;
+    box(-5.84, 1.62, panelZ, 0.12, 2.24, 2.7, frame);
+    box(-5.76, 2.58, panelZ, 0.08, 0.3, 2.7, trim);
+    for (const [dz, color] of [[-1.12, 0xe57373], [-0.86, 0xf5bd68], [-0.6, 0x76c98b]]) {
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8),
+        new THREE.MeshBasicMaterial({ color }));
+      dot.position.set(x - 5.7, 2.58, z + panelZ + dz);
+      group.add(dot);
+    }
+    box(-5.72, 2.58, panelZ + 0.42, 0.05, 0.15, 1.55, display);
+    const globeCenter = new THREE.Vector3(x - 5.08, 1.42, z + panelZ);
+    const globeRadius = 0.62;
+    const ocean = new THREE.Mesh(new THREE.SphereGeometry(globeRadius, 32, 20),
+      new THREE.MeshStandardMaterial({
+        color: 0x1d4e6b, roughness: 0.45, emissive: 0x0b2436, emissiveIntensity: 0.55
+      }));
+    ocean.position.copy(globeCenter);
+    group.add(ocean);
+    const tilt = new THREE.Group();
+    tilt.position.copy(globeCenter);
+    tilt.rotation.z = -23.4 * Math.PI / 180;
+    group.add(tilt);
+    const spin = new THREE.Group();
+    tilt.add(spin);
+    const pointOnGlobe = (latitude, longitude, scale = 1.01) => {
+      const phi = latitude * Math.PI / 180, theta = longitude * Math.PI / 180;
+      const radius = globeRadius * scale;
+      return [radius * Math.cos(phi) * Math.sin(theta), radius * Math.sin(phi),
+        radius * Math.cos(phi) * Math.cos(theta)];
+    };
+    const graticulePoints = [];
+    for (let latitude = -60; latitude <= 60; latitude += 30) {
+      for (let longitude = -180; longitude < 180; longitude += 10) {
+        graticulePoints.push(...pointOnGlobe(latitude, longitude),
+          ...pointOnGlobe(latitude, longitude + 10));
+      }
+    }
+    for (let longitude = -150; longitude <= 180; longitude += 30) {
+      for (let latitude = -80; latitude < 80; latitude += 10) {
+        graticulePoints.push(...pointOnGlobe(latitude, longitude),
+          ...pointOnGlobe(latitude + 10, longitude));
+      }
+    }
+    const graticuleGeometry = new THREE.BufferGeometry();
+    graticuleGeometry.setAttribute('position',
+      new THREE.Float32BufferAttribute(graticulePoints, 3));
+    spin.add(new THREE.LineSegments(graticuleGeometry, new THREE.LineBasicMaterial({
+      color: 0x9edce8, transparent: true, opacity: 0.75
+    })));
+    const axis = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.55, 8), trim);
+    tilt.add(axis);
+    const cities = [[35.68, 139.69], [51.5, -0.12], [40.71, -74.01], [-33.87, 151.21]];
+    let city = 0;
+    const marker = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xf5bd68 }));
+    spin.add(marker);
+    const updateCity = () => marker.position.set(...pointOnGlobe(...cities[city], 1.04));
+    updateCity();
+    // The sun is an icon on the browser panel; only its direction, shown by
+    // the terminator ring, reaches into the room, so no prop blocks the path.
+    const seasons = [
+      { icon: [2.2, -1], direction: [0.85, 0.45, -0.35] },
+      { icon: [1.42, -1.12], direction: [1, 0, 0] },
+      { icon: [0.68, 1], direction: [0.85, -0.45, 0.35] }
+    ];
+    let season = 0;
+    const sun = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+    group.add(sun);
+    const terminator = new THREE.Mesh(new THREE.TorusGeometry(globeRadius * 1.02, 0.012, 8, 64),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
+    terminator.position.copy(globeCenter);
+    group.add(terminator);
+    const updateSeason = () => {
+      const [iconY, iconDz] = seasons[season].icon;
+      sun.position.set(x - 5.68, iconY, z + panelZ + iconDz);
+      terminator.lookAt(globeCenter.clone().add(new THREE.Vector3(...seasons[season].direction)));
+    };
+    updateSeason();
+    // A small satellite cursor circles in the plane of the browser window.
+    const satellite = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    group.add(satellite);
+    colliders.push({ minX: x - 5.9, maxX: x - 4.4,
+      minZ: z + panelZ - 1.4, maxZ: z + panelZ + 1.4, topY: 2.74 });
+    exhibit('ai-test-globe-browser', () => ({
+      target: { x: x - 3.8, z: z + panelZ }, reach: 1.05,
+      name: text('globe', {
+        season: text('globe.season.' + (season + 1)),
+        city: text('globe.city.' + (city + 1))
+      }),
+      verb: text('globe.verb'),
+      run: () => { season = (season + 1) % seasons.length; updateSeason(); }
+    }));
+    box(-5.84, 1.25, panelZ - 1.62, 0.12, 0.38, 0.48, frame);
+    box(-5.75, 1.25, panelZ - 1.62, 0.06, 0.22, 0.32,
+      new THREE.MeshBasicMaterial({ color: 0xf5bd68 }));
+    exhibit('ai-test-globe-city', () => ({
+      target: { x: x - 4.65, z: z + panelZ - 1.62 }, reach: 0.65,
+      name: text('globeCity', { city: text('globe.city.' + (city + 1)) }),
+      verb: text('globeCity.verb'),
+      run: () => { city = (city + 1) % cities.length; updateCity(); }
+    }));
+    let spinning = true, orbitTime = 0;
+    const spinLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
+    box(-5.84, 1.25, panelZ + 1.62, 0.12, 0.38, 0.48, frame);
+    box(-5.75, 1.25, panelZ + 1.62, 0.06, 0.22, 0.32, spinLamp);
+    exhibit('ai-test-globe-spin', () => ({
+      target: { x: x - 4.65, z: z + panelZ + 1.62 }, reach: 0.65,
+      name: text(spinning ? 'globeSpin.spinning' : 'globeSpin.held'),
+      verb: text(spinning ? 'globeSpin.hold' : 'globeSpin.resume'),
+      run: () => {
+        spinning = !spinning;
+        spinLamp.color.setHex(spinning ? 0x75d9e8 : 0xf5bd68);
+      }
+    }));
+    hooks.on('frame', dt => {
+      if (!group.visible) return;
+      orbitTime += dt;
+      satellite.position.set(x - 4.92, 1.42 + Math.sin(orbitTime * 0.7) * 0.88,
+        z + panelZ + Math.cos(orbitTime * 0.7) * 0.88);
+      marker.scale.setScalar(1 + Math.sin(orbitTime * 3) * 0.18);
+      if (spinning) spin.rotation.y += dt * 0.45;
+    });
+  }
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
   const portal = host.plugins.get('portal');
