@@ -58,6 +58,40 @@ export function createShojiMaterials() {
     }
   });
   screen.colorSpace = THREE.SRGBColorSpace;
+  // A hanging scroll in ink: a moon over misty hills. Drawn for a sheet twice as tall as it is wide.
+  const landscape = proceduralTexture({
+    key: 'which-shoji:landscape', size: 256, fill: '#ded3b8',
+    paint(ctx, w) {
+      ctx.fillStyle = '#f0e8d2'; ctx.beginPath(); ctx.ellipse(168, 58, 36, 18, 0, 0, Math.PI * 2); ctx.fill();
+      for (const [y, tall, shade] of [[150, 62, '#a39c88'], [185, 50, '#7b7768'], [222, 34, '#45443c']]) {
+        ctx.fillStyle = shade; ctx.beginPath(); ctx.moveTo(0, y + 26);
+        for (let x = 0; x <= w; x += 8) ctx.lineTo(x, y - tall * (.5 + .5 * Math.sin(x / 41 + y)) * (.6 + .4 * Math.sin(x / 17 + y * 2)));
+        ctx.lineTo(w, y + 26); ctx.fill();
+        ctx.fillStyle = '#ded3b8aa'; ctx.fillRect(0, y + 8, w, 20);
+      }
+      ctx.strokeStyle = '#2d2c27'; ctx.lineWidth = 3;
+      for (const [x, y] of [[40, 80], [58, 74], [80, 83]]) { ctx.beginPath(); ctx.moveTo(x - 9, y - 3); ctx.lineTo(x, y); ctx.lineTo(x + 9, y - 4); ctx.stroke(); }
+      ctx.fillStyle = '#9c3427'; ctx.fillRect(22, 226, 18, 9);
+    }
+  });
+  // Raked gravel for the dry garden: rings around its three stones. The sheet is 1.95 by 4.3 metres.
+  const gravel = proceduralTexture({
+    key: 'which-shoji:gravel', size: 512, fill: '#b9b5a6',
+    paint(ctx, w) {
+      for (let i = 0; i < 9000; i++) {
+        ctx.fillStyle = i % 3 ? '#8f8c8055' : '#d8d4c655';
+        ctx.fillRect((i * 0.6180339) % 1 * w, (i * 0.4142135) % 1 * w, 3, 1.5);
+      }
+      const px = w / 1.95, py = w / 4.3;
+      const rake = draw => { for (const [shift, color] of [[0, '#7f7b6e'], [2, '#dedacb']]) { ctx.strokeStyle = color; ctx.lineWidth = 1.6; draw(shift); } };
+      rake(shift => { for (let x = 6; x < w; x += 15) { ctx.beginPath(); ctx.moveTo(x + shift, 0); ctx.lineTo(x + shift, w); ctx.stroke(); } });
+      for (const [x, z, r] of [[.595, 1.25, .40], [1.095, 2.45, .54], [.655, 3.38, .25]]) {
+        ctx.fillStyle = '#b3af9f'; ctx.beginPath(); ctx.ellipse(x * px, z * py, (r + .30) * px, (r + .22) * py, 0, 0, Math.PI * 2); ctx.fill();
+        rake(shift => { for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.ellipse(x * px + shift, z * py, (r + .04 + i * .052) * px, (r - .04 + i * .052) * py, 0, 0, Math.PI * 2); ctx.stroke(); } });
+      }
+    }
+  });
+  for (const map of [landscape, gravel]) map.colorSpace = THREE.SRGBColorSpace;
   const made = (color, kind, options) => surface(material(color, options), kind);
   return {
     tatami: material(0xffffff, { map: tatami }), screen: material(0xffffff, { map: screen, roughness: .7, side: THREE.DoubleSide }),
@@ -67,8 +101,15 @@ export function createShojiMaterials() {
     linen: made(0xd9d1bb, 'cloth'), cushion: made(0x7a3030, 'cloth'), bronze: made(0xaa8854, 'brass', { roughness: .5, metalness: .4 }),
     light: material(0xf7ce8e, { emissive: 0xf6a953, emissiveIntensity: .5 }),
     black: material(0x14181a), ink: made(0x2f3831, 'concrete', { roughness: .5 }),
-    bathStone: made(0x666a64, 'concrete'), water: material(0x456d69, { roughness: .22, metalness: .15 }),
-    gardenStone: made(0x929289, 'concrete'), plant: material(0x3e6341)
+    bathStone: made(0x666a64, 'concrete'), water: made(0x456d69, 'water', { roughness: .16, metalness: .15 }),
+    gardenStone: made(0x929289, 'concrete'), plant: material(0x3e6341, { roughness: .6 }),
+    hinoki: made(0xb48d5c, 'wood'), bamboo: made(0x9c8f52, 'wood', { roughness: .5 }), wicker: made(0x9a7442, 'cloth'),
+    copper: made(0x8f5536, 'brass', { roughness: .45, metalness: .5 }), iron: made(0x2b2b2a, 'concrete', { roughness: .55, metalness: .4 }),
+    gold: material(0xc39a4c, { roughness: .4, metalness: .5 }), moss: made(0x4b5c2c, 'soil'),
+    celadon: material(0x86a08c, { roughness: .22 }), porcelain: material(0xe4e0d4, { roughness: .22 }),
+    glaze: made(0x5f3a22, 'earth', { roughness: .25 }), indigo: material(0x2b3f63, { roughness: .28 }),
+    indigoCloth: made(0x2f405c, 'cloth'), quilt: made(0x6d2b33, 'cloth'), petal: material(0xa83434, { roughness: .6 }),
+    brocade: made(0x4d5a41, 'cloth'), landscape: material(0xffffff, { map: landscape }), gravel: material(0xffffff, { map: gravel })
   };
 }
 

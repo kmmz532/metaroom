@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
-import { cushionGeometry } from 'metaroom/shapes.js';
+import { bevelledBox } from 'metaroom/shapes.js';
 import { surfaceUV } from '../surfaces.js';
 import { createChaseCreature } from '../night-hotel/chase-creature.js';
 import { chaseLowPass, lowPassOverlap, interpolateChaseRoute } from '../night-hotel/chase-layout.js';
 import { charmModel } from './items.js';
+import { createFurnishings } from './furnishings.js';
 import { createShojiMaterials, makeSign, makePresenceMaterial } from './materials.js';
 import { CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumber, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_ORIGIN, correctDoor, partitionSpans, roomCentre, roomKanji, roomNumber, roomWindow, partyRoomWindow, threshold, pursuitScreens } from './layout.js';
 
@@ -23,15 +24,16 @@ export function createWhichShoji(group) {
   const crestMaterials = new Map(), presenceMaterials = new Map(), lanternMaterials = new Map();
   // Boxes of the same size and surface share a geometry. A room merges them once it is complete.
   const geometries = new Map();
-  let m;
-  function boxGeometry(w, h, d, material) {
-    const key = [w, h, d, material.userData.surface?.kind].join();
+  let m, furnishings;
+  function shape(name, material, make) {
+    const key = name + ',' + material.userData.surface?.kind;
     if (!geometries.has(key)) {
-      const made = new THREE.BoxGeometry(w, h, d);
+      const made = make();
       geometries.set(key, material.userData.surface ? surfaceUV(made, material) : made);
     }
     return geometries.get(key);
   }
+  const boxGeometry = (w, h, d, material) => shape([w, h, d].join(), material, () => new THREE.BoxGeometry(w, h, d));
   function box(parent, material, x, y, z, w, h, d) {
     const mesh = new THREE.Mesh(boxGeometry(w, h, d, material), material);
     mesh.position.set(x, y, z);
@@ -122,22 +124,6 @@ export function createWhichShoji(group) {
       box(parent, m.wood, x + side * .205, 2.40, z, .010, .42, .010);
     }
   }
-  const zabuton = cushionGeometry(.52, .08, .52, { radius: .035, crown: .022 });
-  function lowTable(parent, x, z) {
-    box(parent, m.lacquer, x, .39, z, 1.28, .045, .8);
-    for (const side of [-1, 1]) {
-      box(parent, m.lacquer, x, .325, z + side * .33, 1.12, .085, .03);
-      box(parent, m.lacquer, x + side * .55, .325, z, .03, .085, .66);
-    }
-    for (const a of [-1, 1]) for (const b of [-1, 1]) box(parent, m.lacquer, x + a * .55, .185, z + b * .33, .06, .37, .06);
-    obstacle(x, z, 1.28, .8, .415);
-    for (const side of [-1, 1]) {
-      const pad = new THREE.Mesh(zabuton, m.cushion);
-      pad.position.set(x, .045, z + side * .80); parent.add(pad);
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(.055, .038, .078, 12), m.linen);
-      cup.position.set(x + side * .27, .454, z + .12); parent.add(cup);
-    }
-  }
   function room(index) {
     const centre = roomCentre(index), type = ROOMS[index]?.name ?? 'exit', theme = chapterAt(index), plan = currentPlan[index];
     const solidStart = solid.length, supportStart = supports.length, doorStart = doors.length, chestStart = chests.length, shelterStart = shelters.length, lampStart = lamps.length, charmStart = charms.length;
@@ -201,42 +187,7 @@ export function createWhichShoji(group) {
       bell.position.set(-3.30, 1.02, centre - .10); part.add(bell);
       const ledger = sign(keep, '宿帳', -2.55, 1.30, centre - .035, .93, .56);
       terminal = { object: ledger, target: { x: SHOJI_ORIGIN.x - 2.55, z: SHOJI_ORIGIN.z + centre + .58 }, size: [.93, .56] };
-      lowTable(part, 2.77, centre + .2);
-    } else if (type === 'guest') {
-      lowTable(part, 2.77, centre + .2);
-      // Tokonoma alcove with a small scroll and a ceramic vase.
-      box(part, m.dark, -3.50, .10, centre - .25, .95, .2, 1.45);
-      obstacle(-3.50, centre - .25, .95, 1.45, .2);
-      const vase = new THREE.Mesh(new THREE.CylinderGeometry(.13, .22, .40, 18), m.ink);
-      vase.position.set(-3.51, .4, centre - .62); part.add(vase);
-    } else if (type === 'hall') {
-      for (const x of [-2.75, 2.75]) for (const z of [-.9, 1.1]) lowTable(part, x, centre + z);
-    } else if (type === 'tea') {
-      lowTable(part, 2.75, centre + .2);
-      // A low shelf with a kettle and bowls; leave the central path open.
-      box(part, m.lacquer, -3.45, .28, centre + .25, 1.05, .56, 1.85);
-      obstacle(-3.45, centre + .25, 1.05, 1.85, .56);
-      const kettle = new THREE.Mesh(new THREE.SphereGeometry(.19, 16, 12), m.ink);
-      kettle.scale.y = .73; kettle.position.set(-3.45, .70, centre + .06); part.add(kettle);
-      const handle = new THREE.Mesh(new THREE.TorusGeometry(.12, .025, 8, 16), m.ink);
-      handle.position.set(-3.45, .85, centre + .06); part.add(handle);
-      for (const offset of [-.51, .52]) {
-        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.13, .08, .07, 16), m.bronze);
-        bowl.position.set(-3.45, .6, centre + offset); part.add(bowl);
-      }
-    } else if (type === 'corridor') {
-      // Engawa-like wood passage with a small dry garden behind a low border.
-      box(part, m.gardenStone, 2.98, .06, centre, 1.95, .12, 4.3);
-      obstacle(2.98, centre, 1.95, 4.3, .12);
-      for (const [x, z, size] of [[2.6, -.9, .43], [3.1, .3, .58], [2.66, 1.23, .27]]) {
-        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(size, 0), m.bathStone);
-        rock.scale.set(1.2, .65, .9); rock.position.set(x, .19, centre + z); part.add(rock);
-      }
-      for (const z of [-.8, .9]) {
-        box(part, m.wood, -3.43, .33, centre + z, 1.05, .12, 1.18);
-        obstacle(-3.43, centre + z, 1.05, 1.18, .39);
-      }
-      for (let n = -2; n <= 2; n++) box(part, m.dark, 2.0, .10, centre + n * .85, .10, .20, .86);
+      furnishings.lowTable(part, 2.77, centre + .2);
     } else if (type === 'maze') {
       // Folding partitions leave alternating side passages wider than 2 metres.
       // A deterministic orientation preserves navigation across regeneration.
@@ -247,57 +198,7 @@ export function createWhichShoji(group) {
         fusuma(part, x, z, width, 2.10);
         solid.push(collider(x, z, width, .15));
       }
-    } else if (type === 'gallery') {
-      // A gallery of ceramics and flowers along the walls, with a clear central aisle.
-      for (const side of [-1, 1]) for (const offset of [-1.15, 1.15]) {
-        const x = side * 3.42, z = centre + offset;
-        box(part, m.lacquer, x, .39, z, .82, .78, .94);
-        box(part, m.wood, x, .81, z, .92, .08, 1.04);
-        obstacle(x, z, .92, 1.04, .85);
-        const vase = new THREE.Mesh(new THREE.CylinderGeometry(.10, .20, .40, 16), side < 0 ? m.bronze : m.linen);
-        vase.position.set(x, 1.05, z); part.add(vase);
-        if (offset > 0) {
-          const stem = new THREE.Mesh(new THREE.CylinderGeometry(.012, .018, .42, 6), m.plant);
-          stem.position.set(x, 1.42, z); part.add(stem);
-          const flower = new THREE.Mesh(new THREE.IcosahedronGeometry(.12, 0), m.cushion);
-          flower.position.set(x, 1.66, z); part.add(flower);
-        }
-      }
-    } else if (type === 'store') {
-      // Stacked wooden chests in an old linen store; opening paths stay unobstructed.
-      for (const side of [-1, 1]) for (const offset of [-1.25, .65]) {
-        const x = side * 3.38, z = centre + offset;
-        const height = offset < 0 ? 1.18 : .72;
-        box(part, m.dark, x, height / 2, z, .95, height, 1.40);
-        for (let y = .18; y < height; y += .36) {
-          box(part, m.wood, x - side * .49, y, z, .06, .30, 1.28);
-          box(part, m.bronze, x - side * .53, y, z, .035, .055, .18);
-        }
-        obstacle(x, z, 1.03, 1.40, height);
-      }
-    } else if (type === 'old') {
-      box(part, m.linen, -2.86, .09, centre + .15, 1.2, .18, 2.05);
-      box(part, m.cushion, -2.86, .20, centre + .87, .85, .12, .38);
-      obstacle(-2.86, centre + .15, 1.2, 2.05, .18);
-      box(part, m.wood, 3.37, .78, centre + .4, .9, 1.56, 1.52);
-      obstacle(3.37, centre + .4, .9, 1.52, 1.56);
-      for (const y of [.32, .85, 1.36]) box(part, m.dark, 2.90, y, centre + .4, .04, .08, 1.48);
-    } else if (type === 'bath') {
-      // Stone bathing room and a deep wooden tub. Both keep the centre clear.
-      const tx = 2.45, tz = centre + .12;
-      box(part, m.wood, tx, .26, tz, 2.55, .52, 3.14);
-      box(part, m.water, tx, .56, tz, 2.20, .025, 2.79);
-      for (const a of [-1, 1]) {
-        box(part, m.wood, tx + a * 1.18, .63, tz, .20, .18, 3.14);
-        box(part, m.wood, tx, .63, tz + a * 1.47, 2.55, .18, .20);
-      }
-      obstacle(tx, tz, 2.55, 3.14, .72);
-      for (const offset of [-1.15, .4, 1.45]) {
-        box(part, m.wood, -3.15, .18, centre + offset, .55, .36, .55);
-        obstacle(-3.15, centre + offset, .55, .55, .36);
-        box(part, m.bronze, -3.98, .85, centre + offset, .22, .055, .11);
-      }
-    }
+    } else furnishings.kinds[type]?.(part, centre, plan);
     if (plan) {
       // Wall-mounted lamp switch. It remains reachable even when the room is dark.
       const x = 3.91, z = centre + 2.58;
@@ -335,7 +236,9 @@ export function createWhichShoji(group) {
       // Three low lacquer boxes along the clear inner edge of the furniture.
       for (const [slot, [x, offset]] of [[-1.40, -1.1], [1.40, .20], [-1.40, 1.15]].entries()) {
         const z = centre + offset;
-        box(part, m.lacquer, x, .16, z, .55, .32, .47);
+        const body = new THREE.Mesh(shape('search-box', m.lacquer, () => bevelledBox(.55, .32, .47)), m.lacquer);
+        body.position.set(x, .16, z); part.add(body);
+        for (const a of [-1, 1]) for (const b of [-1, 1]) for (const y of [.034, .286]) box(part, m.bronze, x + a * .245, y, z + b * .205, .068, .068, .068);
         const lid = moving(box(keep, m.wood, x, .36, z, .59, .08, .51));
         box(part, m.bronze, x, .29, z + .25, .11, .09, .045);
         obstacle(x, z, .59, .51, .4);
@@ -410,6 +313,7 @@ export function createWhichShoji(group) {
   }
   function* build() {
     m = createShojiMaterials();
+    furnishings = createFurnishings({ box, shape, obstacle, materials: m });
     for (const [crest, label] of Object.entries(CREST_LABELS)) crestMaterials.set(crest, makeSign(label));
     for (const theme of CHAPTERS) {
       if (!presenceMaterials.has(theme.presence)) presenceMaterials.set(theme.presence, makePresenceMaterial(theme.presence));
@@ -475,7 +379,7 @@ export function createWhichShoji(group) {
   function releaseRoom(index) {
     const record = rooms.get(index);
     if (!record) return;
-    const shared = new Set([zabuton, ...geometries.values(), ...Object.values(m), ...crestMaterials.values(), ...presenceMaterials.values(), ...lanternMaterials.values(), blankMarker, sealMarker]);
+    const shared = new Set([...geometries.values(), ...Object.values(m), ...crestMaterials.values(), ...presenceMaterials.values(), ...lanternMaterials.values(), blankMarker, sealMarker]);
     const resources = new Set();
     record.root.traverse(node => {
       if (node.geometry && !shared.has(node.geometry)) resources.add(node.geometry);
@@ -593,7 +497,7 @@ export function createWhichShoji(group) {
     }
   }
   function dispose() {
-    const resources = new Set([zabuton, ...geometries.values(), ...Object.values(m ?? {}), ...crestMaterials.values(), ...presenceMaterials.values(), ...lanternMaterials.values(), blankMarker, sealMarker]);
+    const resources = new Set([...geometries.values(), ...Object.values(m ?? {}), ...crestMaterials.values(), ...presenceMaterials.values(), ...lanternMaterials.values(), blankMarker, sealMarker]);
     for (const material of [...crestMaterials.values(), ...presenceMaterials.values(), blankMarker, sealMarker]) if (material?.map) resources.add(material.map);
     group.traverse(node => {
       if (node.geometry) resources.add(node.geometry);
