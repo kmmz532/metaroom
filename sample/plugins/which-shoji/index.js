@@ -37,7 +37,10 @@ export default function whichShoji() {
       const publish = () => states.publish(run.snapshot());
       let syncClock = 0, silence = 0;
       let disconnectedGuest = false;
-      const sound = createHotelSound(context.plugin('audio'));
+      const sound = createHotelSound(context.plugin('audio'), {
+        reception: 'ryokan-reception',
+        recordings: { 'loop-ryokan-reception': new URL('./assets/loop-ryokan-reception.mp3', import.meta.url).href }
+      });
       const playSound = (kind, gain) => sound.play(({ key: 'pickup', empty: 'door-impact', listener: 'distant-creak-2', failure: 'fail', warning: 'warning' })[kind] || kind, gain);
       const group = new THREE.Group();
       group.visible = false; scene.add(group);

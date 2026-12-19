@@ -12,9 +12,9 @@ const MUSIC = ['reception-groove', 'ambient', 'deep', 'chase', 'narrow-passage',
 const SWELL_SECONDS = 22;
 
 // Target level of every loop for the current situation. Loops that are not listed fade out.
-export function loopLevels({ phase, room, hidden = false, threat = null, swell = false }) {
+export function loopLevels({ phase, room, hidden = false, threat = null, swell = false, reception = 'reception-groove' }) {
   if (phase === 'failed' || phase === 'complete') return {};
-  if (room === 1 && phase === 'safe') return { 'reception-groove': { gain: 0.5 } };
+  if (room === 1 && phase === 'safe') return { [reception]: { gain: 0.5 } };
   if (phase === 'chase-intro') return { 'heart-fast': { gain: 0.6 } };
   if (phase === 'chase') {
     return { 'narrow-passage': { gain: 0.48 }, 'heart-fast': { gain: 0.35 } };
@@ -54,7 +54,9 @@ export function doorImpactUrl() {
   return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...bytes));
 }
 
-export function createHotelSound(audio, random = Math.random) {
+// reception names the loop of room 001; recordings ({ name: url }) adds a stage's own files.
+export function createHotelSound(audio, { random = Math.random, reception = 'reception-groove', recordings: own = {} } = {}) {
+  const music = [...MUSIC, reception];
   const loops = new Map();
   let loaded = false;
   let distant = 15;
@@ -68,7 +70,8 @@ export function createHotelSound(audio, random = Math.random) {
     audio.addEffect('night-hotel/door-impact', { url: doorImpactUrl() });
     const files = import.meta.glob('../assets/*.mp3', { eager: true, query: '?url', import: 'default' });
     for (const [path, url] of Object.entries(files)) recordings.set(path.split('/').at(-1).replace(/\.mp3$/, ''), url);
-    for (const name of recordings.keys()) if (!MUSIC.includes(name.replace(/^loop-/, ''))) prepare(name);
+    for (const [name, url] of Object.entries(own)) recordings.set(name, url);
+    for (const name of recordings.keys()) if (!music.includes(name.replace(/^loop-/, ''))) prepare(name);
   }
   function prepare(name) {
     if (!recordings.has(name)) return;
@@ -102,7 +105,7 @@ export function createHotelSound(audio, random = Math.random) {
         const step=chaseFootfall(lastChaseStep,situation.chaseTime);lastChaseStep=step.count;
         if(step.side!==null&&situation.chaser){const {gain,pan}=situation.chaser;audio.playFootstep(1,step.side,{gain:gain*.85,pan});audio.caption?.('night-hotel/chaser-step',{gain,pan});}
       }else lastChaseStep=null;
-      const levels = loopLevels({ ...situation, swell: swell < 0 });
+      const levels = loopLevels({ ...situation, swell: swell < 0, reception });
       for (const [name, level] of Object.entries(levels)) {
         if (!loops.has(name)) {
           prepare(`loop-${name}`);
@@ -111,7 +114,7 @@ export function createHotelSound(audio, random = Math.random) {
         else loops.get(name).set(level);
       }
       for (const [name, loop] of loops) if (!levels[name]) {
-        loop.stop(name === 'reception-groove' ? 1.2 : name === 'chase' || name === 'narrow-passage' ? 1.5 : MUSIC.includes(name) ? 5 : 0.9);
+        loop.stop(name === reception ? 1.2 : name === 'chase' || name === 'narrow-passage' ? 1.5 : music.includes(name) ? 5 : 0.9);
         loops.delete(name);
       }
       if (situation.phase !== 'safe') return;

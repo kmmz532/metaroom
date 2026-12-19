@@ -88,6 +88,14 @@ test('every hotel sound that is played has a recording', () => {
   }
 });
 
+test('the ryokan plays its own reception music in room 001 only', () => {
+  const own = (room) => loopLevels({ phase: 'safe', room, reception: 'ryokan-reception' });
+  assert.deepEqual(Object.keys(own(1)), ['ryokan-reception']);
+  assert.deepEqual(own(2), {});
+  const assets = new URL('../sample/plugins/which-shoji/assets/', import.meta.url);
+  assert.ok(readdirSync(assets).includes('loop-ryokan-reception.mp3'));
+});
+
 test('media session configuration is safe on unsupported browsers and can be restored', async () => {
   const { configureAudioSession } = await import('../src/audio.js');
   const nav = { audioSession: { type: 'auto' } };
