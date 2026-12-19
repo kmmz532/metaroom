@@ -124,7 +124,9 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
       press.output > 0 ? t('sample.factory.outputReady') : t('sample.factory.idle');
     ctx.fillStyle = '#f4f1e8';
     ctx.fillText(t('sample.factory.furnaceState', { state: furnaceState }), 340, 112);
-    ctx.fillText(t('sample.factory.pressState', { state: pressState }), 340, 158);\n    ctx.fillText(t('sample.factory.furnaceBuffer', { count: furnace.buffer }), 340, 204);\n    ctx.fillText(t('sample.factory.beltQueue', { count: beltCargo.length }), 30, 250);
+    ctx.fillText(t('sample.factory.pressState', { state: pressState }), 340, 158);
+    ctx.fillText(t('sample.factory.furnaceBuffer', { count: furnace.buffer }), 340, 204);
+    ctx.fillText(t('sample.factory.beltQueue', { count: beltCargo.length }), 30, 250);
     ctx.fillStyle = '#e8b44c'; ctx.font = '20px sans-serif';
     ctx.fillText('FAMBIA FACTORY  /  PROTOTYPE', 30, 282);
     texture.needsUpdate = true;
