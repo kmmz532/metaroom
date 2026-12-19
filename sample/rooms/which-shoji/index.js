@@ -344,7 +344,7 @@ export function createWhichShoji(group) {
         area.maxX - area.minX < .3 && area.minZ < SHOJI_ORIGIN.z + z && area.maxZ > SHOJI_ORIGIN.z + z)?.full ?? part;
       box(behind, m.wood, x, 1.1, z, .16, .43, .31);
       const indicator = box(behind, m.bronze, x - .10, 1.1, z, .05, .13, .13);
-      sign(behind, '灯', x + .06, 1.49, z, .24, .30, -Math.PI / 2);
+      sign(behind, '灯', x - .10, 1.49, z, .24, .30, -Math.PI / 2);
       lamps.push({ room: index, indicator, target: { x: SHOJI_ORIGIN.x + 3.23, z: SHOJI_ORIGIN.z + z } });
     }
     if (plan?.amulet) {
