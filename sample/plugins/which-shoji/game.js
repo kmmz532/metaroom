@@ -112,7 +112,21 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   return {
     seed: seed >>> 0, plan, start, difficulty,
     snapshot() {
-      return { seed: seed >>> 0, start, difficulty, next, mistakes, complete, failure, encounter: encounter && { ...encounter }, step, survived, keys, elapsed, checkpoint, inventory: inventory.slice(), wards, penalty, visited: [...visited], searched: [...searched].map(([room, slots]) => [room, [...slots]]), keyRooms: [...keyRooms], charmsTaken: [...charmsTaken], blackouts: [...blackouts], dimmed: [...dimmed], cooldown };
+      return { seed: seed >>> 0, start, difficulty, next, mistakes, complete, failure, encounter: encounter && { ...encounter }, step, survived, keys, elapsed, checkpoint, inventory: inventory.slice(), wards, penalty, visited: [...visited], searched: [...searched].map(([room, slots]) => [room, [...slots]]), keyRooms: [...keyRooms], charmsTaken: [...charmsTaken], blackouts: [...blackouts], dimmed: [...dimmed], cooldown, still, wrongs: [...wrongs], cursed: [...cursed] };
+    },
+    applySnapshot(state) {
+      if (!state || state.seed !== (seed >>> 0) || state.start !== start || state.difficulty !== difficulty || !Number.isInteger(state.next) || state.next < start || state.next > ROOM_COUNT) return false;
+      const arrays = ['inventory', 'visited', 'searched', 'keyRooms', 'charmsTaken', 'blackouts', 'dimmed', 'wrongs', 'cursed'];
+      if (arrays.some(key => !Array.isArray(state[key])) || state.inventory.length > 4 || state.inventory.some(item => !['charm', 'herb'].includes(item))) return false;
+      const numbers = ['mistakes', 'step', 'survived', 'keys', 'elapsed', 'checkpoint', 'wards', 'cooldown', 'still'];
+      if (numbers.some(key => !Number.isFinite(state[key]) || state[key] < 0)) return false;
+      if (['searched', 'dimmed', 'wrongs'].some(key => state[key].some(pair => !Array.isArray(pair) || pair.length !== 2)) || state.searched.some(pair => !Array.isArray(pair[1]))) return false;
+      ({ next, mistakes, complete, failure, step, survived, keys, elapsed, checkpoint, wards, penalty, cooldown, still } = state);
+      encounter = state.encounter ? { ...state.encounter } : null;
+      inventory.splice(0, inventory.length, ...state.inventory);
+      for (const [target, values] of [[visited,state.visited],[keyRooms,state.keyRooms],[charmsTaken,state.charmsTaken],[blackouts,state.blackouts],[cursed,state.cursed]]) { target.clear(); for (const value of values) target.add(value); }
+      for (const [target, values] of [[searched,state.searched.map(([room,slots]) => [room,new Set(slots)])],[dimmed,state.dimmed],[wrongs,state.wrongs]]) { target.clear(); for (const [key,value] of values) target.set(key,value); }
+      return true;
     },
     get next() { return next; }, get mistakes() { return mistakes; }, get penalty() { return penalty; },
     get ready() { return !failure && next === plan.length && !encounter; },
