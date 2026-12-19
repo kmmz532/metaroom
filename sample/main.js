@@ -113,9 +113,10 @@ const { colliders, seats, surfaceAt } = createLobby(roomGroup, HALF, CEILING);
 
 // ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 48 m × 奥行き 48 m） ----
 const garden = installGarden(app, gardenGroup);
+// Register factory definitions before constructing the room that consumes them.
+host.use(fambiaFactory());
 const fambiaFactoryWorld = createFambiaFactoryRoom(fambiaFactoryRoot, app);
 fambiaFactoryRoot.visible = false;
-host.use(fambiaFactory());
 
 // ---- エリア（歩ける空間。createPlayer が今いるエリアの範囲にプレイヤーとカメラを収める） ----
 host.registries.register('area', FAMBIA_FACTORY_AREA, {
