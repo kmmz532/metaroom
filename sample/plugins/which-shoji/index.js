@@ -130,7 +130,7 @@ export default function whichShoji() {
         for (const [label, value] of [['rooms', run.next - run.start], ['keys', run.keys], ['survived', run.survived], ['wards', run.wards], ['time', Math.floor(run.elapsed)]]) {
           const line = document.createElement('div'); line.textContent = t('sample.shoji.result.' + label) + ': ' + value; body.append(line);
         }
-        if (localFailure() && active()) {
+        if (localFailure() && active() && (!mp.selfId() || run.failure)) {
           const actions = document.createElement('div'); actions.className = 'which-shoji-result-actions'; body.append(actions);
           for (const [label, action] of [[t('sample.shoji.retry', { room: roomKanji(run.checkpoint) }), retry], [t('sample.shoji.leave'), leaveNow]]) {
             const button = document.createElement('button'); button.className = 'btn'; button.type = 'button'; button.textContent = label;
@@ -336,14 +336,15 @@ export default function whichShoji() {
       hooks.on('multiplayer:remotes', list => { remotes = list; });
       function requestAction(kind, room, index = 0) {
         if (authority()) return false;
-        if (run) send('act', { kind, room, index, seed: run.seed, start: run.start });
+        if (run && !localFailure()) send('act', { kind, room, index, seed: run.seed, start: run.start });
         return true;
       }
       function hostAct(id, data) {
-        if (!run || run.failureFor(id) || !data || data.seed !== run.seed || data.start !== run.start || !Number.isInteger(data.room) || !Number.isInteger(data.index)) return;
+        if (!run || run.failure || run.failureFor(id) || !data || data.seed !== run.seed || data.start !== run.start || !Number.isInteger(data.room) || !Number.isInteger(data.index)) return;
         const remote = remotes.find(p => p.id === id && p.action?.area === SHOJI_AREA);
         if (!remote?.position) return;
         const { kind, room, index } = data;
+        if (!['discard', 'use', 'door', 'search', 'charm', 'lamp'].includes(kind) || index < 0) return;
         if (roomAt(remote.position.z - SHOJI_ORIGIN.z) !== room) return;
         if (kind === 'discard' || kind === 'use') {
           if (kind === 'discard') run.discardItem(index, id);
@@ -376,7 +377,7 @@ export default function whichShoji() {
           return;
         }
         if (id === mp.hostId() && name === 'which-shoji:recover' && data?.to === mp.selfId() && run && data.seed === run.seed && data.start === run.start) {
-          stamina.recover(40); sound.play('pickup', .5); return;
+          if (!localFailure()) { stamina.recover(40); playSound('pickup'); } return;
         }
         if (lastHost !== mp.hostId()) { lastHost = mp.hostId(); receivedSerial = -1; }
         if (id !== mp.hostId() || name !== 'which-shoji:state' || !Number.isSafeInteger(data?.seq) || data.seq <= receivedSerial) return;
