@@ -6,7 +6,7 @@ export const AI_TEST_ORIGIN = { x: 80, z: -40 };
 export const AI_TEST_GATE = { x: GARDEN.x + 2.4, z: GARDEN.z + 21 };
 export const AI_TEST_BOUNDS = {
   minX: AI_TEST_ORIGIN.x - 6, maxX: AI_TEST_ORIGIN.x + 6,
-  minZ: AI_TEST_ORIGIN.z - 6, maxZ: AI_TEST_ORIGIN.z + 6
+  minZ: AI_TEST_ORIGIN.z - 18, maxZ: AI_TEST_ORIGIN.z + 6
 };
 
 export function installAiTestRoom(app, gardenGroup, auto = true) {
@@ -27,9 +27,18 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   box(0, -0.1, 0, 12, 0.2, 12, floor);
   for (const side of [-1, 1]) {
     box(side * 6.05, 1.5, 0, 0.1, 3, 12, wall);
-    box(0, 1.5, side * 6.05, 12, 3, 0.1, wall);
+    if (side === 1) box(0, 1.5, 6.05, 12, 3, 0.1, wall);
+    else for (const dx of [-3.9, 3.9]) box(dx, 1.5, -6.05, 4.2, 3, 0.1, wall);
     box(side * 5.96, 0.12, 0, 0.08, 0.24, 12, trim);
   }
+  // Open annex: reserve a full room for future independent experiences.
+  const annexFloor = material(0x596b62);
+  box(0, -0.1, -12, 12, 0.2, 12, annexFloor);
+  for (const side of [-1, 1]) {
+    box(side * 6.05, 1.5, -12, 0.1, 3, 12, wall);
+    box(side * 5.96, 0.12, -12, 0.08, 0.24, 12, trim);
+  }
+  box(0, 1.5, -18.05, 12, 3, 0.1, wall);
   // A central sculpture leaves the entrance and circulation routes clear.
   box(0, 0.35, 0, 1.4, 0.7, 1.4, wall);
   const sculpture = new THREE.Mesh(new THREE.IcosahedronGeometry(0.65, 0),
@@ -37,6 +46,11 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   sculpture.position.set(x, 1.5, z);
   group.add(sculpture);
   const colliders = [{ minX: x - 0.7, maxX: x + 0.7, minZ: z - 0.7, maxZ: z + 0.7, topY: 0.7 }];
+  // Partition walls leave a 3.6 m opening between the original room and annex.
+  for (const side of [-1, 1]) colliders.push({
+    minX: x + (side < 0 ? -6 : 1.8), maxX: x + (side < 0 ? -1.8 : 6),
+    minZ: z - 6.1, maxZ: z - 6, topY: 3
+  });
   // Two wall-side workstations leave the central sculpture and portal aisle free.
   const worktop = material(0x708b9b);
   const frame = material(0x182b38);
@@ -57,9 +71,9 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   // A passive diffraction wall: overlapping coloured shadows suggest an optical bench.
   // All pieces are fixed against the north wall, outside the circulation area.
   const spectrum = [0x627cff, 0x60caff, 0x6de4b2, 0xf5dc75, 0xf49b69, 0xe47ab8];
-  box(0, 1.65, -5.86, 5.2, 2.1, 0.12, frame);
+  box(0, 1.65, -17.86, 5.2, 2.1, 0.12, frame);
   const diffraction = new THREE.Group();
-  diffraction.position.set(x, 1.65, z - 5.77);
+  diffraction.position.set(x, 1.65, z - 17.77);
   group.add(diffraction);
   const paneGeometry = new THREE.PlaneGeometry(0.72, 1.65);
   for (let i = 0; i < spectrum.length; i++) {
@@ -71,11 +85,11 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     pane.rotation.z = (i - 2.5) * 0.13;
     diffraction.add(pane);
   }
-  colliders.push({ minX: x - 2.6, maxX: x + 2.6, minZ: z - 6, maxZ: z - 5.7, topY: 2.7 });
+  colliders.push({ minX: x - 2.6, maxX: x + 2.6, minZ: z - 18, maxZ: z - 17.7, topY: 2.7 });
   // Visitors can reshape the optical artwork independently of the resonance mode.
   let opticalMode = 0;
   const opticalNames = ['Spread', 'Overlap', 'Fan'];
-  const opticalTarget = { x, z: z - 4.65 };
+  const opticalTarget = { x, z: z - 16.65 };
   host.registries.register('interactable', 'ai-test-optics', {
     action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
       target: opticalTarget, reach: 1.4, name: 'Spectrum wall (' + opticalNames[opticalMode] + ')', verb: 'Refract light',
