@@ -152,6 +152,7 @@ const gates = [
     rotation: GATE_SITES['fambia-factory'].yaw,
     color: 0xf59e0b,
     name: 'Fambia Factory',
+    view: 'fambia-factory/portal-view'
   },
   {
     id: 'to-fambia-garden', pair: 'to-fambia-factory',
@@ -259,7 +260,7 @@ installAiTestRoom(app, gardenGroup, () => autoPortal);
 // 部室のワールドへつなぐ。spawn に world-gate を付けて開かれたときは、庭のこのポータルの前に着く
 const WORLD_GATE = { x: GARDEN.x + GATE_SITES.clubroom.x, z: GARDEN.z + GATE_SITES.clubroom.z };
 const worldGate = host.plugins.get('portal-gate').create({
-  color: 0xa78bfa, external: true, sign: { name: t('sample.world.clubroom'), note: t('sample.portal.toWorld') }
+  color: 0xa78bfa, external: true, view: 'clubroom/portal-view', sign: { name: t('sample.world.clubroom'), note: t('sample.portal.toWorld') }
 });
 worldGate.position.set(WORLD_GATE.x, 0, WORLD_GATE.z);
 gardenGroup.add(worldGate);
