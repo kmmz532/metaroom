@@ -285,12 +285,15 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
       }
       // Pictures of the goods, made the first time a shop is opened.
-      let goodsImages = {}, goodsDrawn = null;
+      let goodsImages = {}, goodsRequested = false;
       const shopRoot = document.createElement('div');
       function openShop() {
         if (!inHotel() || spectating() || !isShopRoom(localRoom?.number)) return;
-        goodsDrawn ??= createItemThumbnails(context.renderer, ['battery','glowstick','lockpick','lighter','watch','salt','bandage'].map((kind) => [kind, () => displayModel(kind)]))
-          .then((images) => { goodsImages = images; if (context.dialog.isDialogOpen('night-hotel-shop')) openShop(); });
+        if (!goodsRequested) {
+          goodsRequested = true;
+          createItemThumbnails(context.renderer, ['battery','glowstick','lockpick','lighter','watch','salt','bandage'].map((kind) => [kind, () => displayModel(kind)]))
+            .then((images) => { goodsImages = images; if (context.dialog.isDialogOpen('night-hotel-shop')) openShop(); });
+        }
         const focused = document.activeElement?.closest?.('.hotel-shop-goods button');
         const focusIndex = focused ? [...focused.parentElement.children].indexOf(focused) : -1;
         const room = localRoom.number;
