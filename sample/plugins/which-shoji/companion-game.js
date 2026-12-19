@@ -35,7 +35,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
   const { roomAt: locate, contains, spawn } = world;
   let previousRun, bodyRecord, down = false, crouched = false, allowLow = false, busy = false, hiding = null, gesture = null, helpRoom = -1, helpTime = 0;
   const stamina = createStamina();
-  let exploration = null;
+  let exploration = null, threatMemory = null, threatAge = 0;
   let sprinting = false;
   const discovered = new Set(), knownShelters = new Set(), knownClues = new Map(), knownDoors = new Map(), knownExits = new Map(), knownLamps = new Set(), knownCharms = new Set();
   const closest = (items, at, room, filter = () => true) => items.filter(item => item.room === room && filter(item))
@@ -55,7 +55,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
     const audible = range <= 3 && reachable(at, target, 3);
     return visible || audible ? e : null;
   };
-  const reset = () => { exploration = null; stamina.reset(); sprinting = false; discovered.clear(); knownShelters.clear(); knownClues.clear(); knownDoors.clear(); knownExits.clear(); knownLamps.clear(); knownCharms.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
+  const reset = () => { threatMemory = null; threatAge = 0; exploration = null; stamina.reset(); sprinting = false; discovered.clear(); knownShelters.clear(); knownClues.clear(); knownDoors.clear(); knownExits.clear(); knownLamps.clear(); knownCharms.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
   return {
     active() { const on = Boolean(session()); if (!on) reset(); return on; },
     paused,
@@ -102,14 +102,14 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       crouched = allowLow = busy = false;
       if (!run || run.failure || run.complete) return { ...base, visible: false };
       const entering = previousRun !== run;
-      if (entering) { exploration = null; stamina.reset(); sprinting = false; }
+      if (entering) { threatMemory = null; threatAge = 0; exploration = null; stamina.reset(); sprinting = false; }
       if (run.difficulty === 'hard') { stamina.tick(dt); stamina.speed(dt, sprinting); }
       sprinting = false;
       if (entering) { discovered.clear(); knownShelters.clear(); knownClues.clear(); knownDoors.clear(); knownExits.clear(); knownLamps.clear(); knownCharms.clear(); }
       previousRun = run;
       bodyRecord = body;
       join(body.id);
-      if (run.failureFor(body.id)) { down = true; hiding = null; return { ...base, visible: false }; }
+      if (run.failureFor(body.id)) { threatMemory = null; threatAge = 0; down = true; hiding = null; return { ...base, visible: false }; }
       const friend = people.find(p => contains(p.position) && !run.failureFor(partyId(p.id)));
       if (entering || down || !contains(at)) {
         const anchor = down ? spawn(run.checkpoint) : friend?.position ?? spawn(run.next);
@@ -117,7 +117,15 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         return { ...base, place: true, friend: { id: friend?.id, position: anchor, yaw: friend?.yaw ?? world.yaw(Math.min(ROOM_COUNT, run.next)) ?? Math.PI } };
       }
       // Nearby warnings are audible; distant encounters must not drive decisions.
-      const e = perceive(run, body);
+      const sensed = perceive(run, body);
+      if (sensed) {
+        threatMemory = { kind: sensed.kind, phase: sensed.phase, room: sensed.room };
+        threatAge = 0;
+      } else {
+        threatAge += dt;
+        if (threatAge >= 6) threatMemory = null;
+      }
+      const e = sensed ?? (run.difficulty === 'hard' ? threatMemory : null);
       const solo = !friend;
       const intent = patch => {
         const motion = { ...base, ...(friend && { friend }), busy: level > 0, ...patch };
@@ -146,7 +154,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       const explore = () => {
         if (exploration?.room !== room) {
           const bounds = world.nearBounds(room), origin = spawn(room);
-          const points = [origin], obstacles = world.colliders(false);
+          const points = [origin], obstacles = world.colliders(allowLow);
           for (let x = Math.ceil(bounds.minX); x < bounds.maxX; x += 1.5) {
             for (let z = Math.ceil(bounds.minZ); z < bounds.maxZ; z += 1.5) {
               const p = { x, z };
@@ -170,14 +178,14 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         const d = distance(at, s.target);
         if (d < .45) {
           s.scan += dt;
-          const angle = s.scan * Math.PI / 2;
-          if (s.scan >= 4) { s.visited.add(s.target); s.target = null; }
+          const angle = s.scan * Math.PI * (e?.kind === 'chase' ? 2 : .5);
+          if (s.scan >= (e?.kind === 'chase' ? 1 : 4)) { s.visited.add(s.target); s.target = null; }
           return intent({ busy: true, face: { x: at.x + Math.sin(angle), z: at.z + Math.cos(angle) } });
         }
         if (d < s.best - .1) { s.best = d; s.stalled = 0; }
         else s.stalled += dt;
-        if (s.stalled >= 8) { s.blocked.set(s.target, s.time + 20); s.target = null; return intent({ busy: true }); }
-        return go(s.target, { busy: true, reach: .3 });
+        if (s.stalled >= (e?.kind === 'chase' ? 2 : 8)) { s.blocked.set(s.target, s.time + 20); s.target = null; return intent({ busy: true }); }
+        return go(s.target, { busy: true, reach: .3, run: e?.kind === 'chase', crouch: crouched });
       };
       const perform = (kind, target, index = 0) => {
         if (!target) return intent({});
