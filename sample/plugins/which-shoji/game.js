@@ -225,7 +225,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       if (eliminated.has(id) || failure || complete || room !== next || (plan[room]?.mode !== 'key' && !plan[room]?.loot) ||
           !Number.isInteger(index) || index < 0 || index > 2) return null;
       visit(room);
-      if (encounter || keyRooms.has(room)) return null;
+      if (encounter) return null;
       if (!searched.has(room)) searched.set(room, new Set());
       if (searched.get(room).has(index)) return null;
       if (plan[room].loot && plan[room].keySlot === index && inventory.length >= 4) return 'full';
