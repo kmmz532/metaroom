@@ -33,9 +33,10 @@ export function shojiDoorChoice(plan, step) {
 export function createShojiCompanion({ session, world, paused, join, leave, partyId, act, reachable, shelterAvailable = () => true }) {
   const { roomAt: locate, contains, spawn } = world;
   let previousRun, bodyRecord, down = false, crouched = false, allowLow = false, busy = false, hiding = null, gesture = null, helpRoom = -1, helpTime = 0;
+  const discovered = new Set();
   const closest = (items, at, room, filter = () => true) => items.filter(item => item.room === room && filter(item))
     .sort((a, b) => distance(a.target, at) - distance(b.target, at))[0];
-  const reset = () => { previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
+  const reset = () => { discovered.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
   return {
     active() { const on = Boolean(session()); if (!on) reset(); return on; },
     paused,
@@ -80,6 +81,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       crouched = allowLow = busy = false;
       if (!run || run.failure || run.complete) return { ...base, visible: false };
       const entering = previousRun !== run;
+      if (entering) discovered.clear();
       previousRun = run;
       bodyRecord = body;
       join(body.id);
@@ -187,9 +189,12 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         const facing = Math.sin(body.heading) * dx + Math.cos(body.heading) * dz;
         return range <= limit && (range < .65 || facing >= range * .35) && reachable(at, chest.target, limit);
       };
+      for (const chest of world.chests) {
+        if (chest.room === room && visibleChest(chest)) discovered.add(`${room}:${chest.slot}`);
+      }
       const wantsSupplies = plan.loot && bag.length < 4 && (order === 'search' || ((auto || solo) && !bag.includes('charm')));
       if ((plan.mode === 'key' && !run.hasKey(room)) || wantsSupplies) {
-        const chest = closest(world.chests, at, room, c => !run.searched(room, c.slot) && visibleChest(c));
+        const chest = closest(world.chests, at, room, c => !run.searched(room, c.slot) && (!hard || discovered.has(`${room}:${c.slot}`)));
         if (chest) return perform('search', chest, chest.slot);
         if (plan.mode === 'key') {
           // Explore the room rather than targeting an unseen container.
