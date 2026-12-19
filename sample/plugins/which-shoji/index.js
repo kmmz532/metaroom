@@ -7,17 +7,26 @@ import { createShojiCompanion, shojiHorrorPhase, shojiFearPhase } from './compan
 import { updateShojiParty } from './party.js';
 import { ledgerView, shojiResultView } from './views.js';
 import { createDoorCamera, keepCameraOutsideFurniture, updateCutaway } from '../../rooms/night-hotel/cutaway.js';
+import { playReach } from '../night-hotel/animation.js';
+import { motionDelay } from '../night-hotel/interaction-motion.js';
+import { createPassage } from './passage.js';
+import { slideUrl } from './sound.js';
+import { ENTRANCE_OPENING_X } from '../../rooms/which-shoji/entrance.js';
 import { createItemThumbnails } from '../../rooms/night-hotel/items.js';
 import { SHOJI_ITEMS } from '../../rooms/which-shoji/items.js';
 import '../night-hotel/style.css';
 import './style.css';
 import { createWhichShoji } from '../../rooms/which-shoji/index.js';
-import { chapterAt, CREST_LABELS, kanjiNumber, daijiNumber, ENTRY, ROOM_COUNT, SHOJI_AREA, SPAWN, roomKanji, roomNumber } from '../../rooms/which-shoji/layout.js';
+import { chapterAt, CREST_LABELS, kanjiNumber, daijiNumber, ENTRY, ROOM_COUNT, ROOM_DEPTH, SHOJI_AREA, SHOJI_ORIGIN, SPAWN, roomKanji, roomNumber } from '../../rooms/which-shoji/layout.js';
 import { GARDEN } from '../../rooms/garden/layout.js';
 import { RYOKAN_SITE } from '../../rooms/garden/ryokan-site.js';
 
 // Rooms that still say where to go; later ones show a task only when there is one.
 const INTRO_ROOMS = 3;
+// On either side of the entrance: where the visitor takes hold of the door, and where the walk through it ends.
+const FACADE = GARDEN.z + RYOKAN_SITE.z + RYOKAN_SITE.depth / 2, WALL = SHOJI_ORIGIN.z + ROOM_DEPTH / 2 - .11;
+const OUTSIDE = { x: GARDEN.x + RYOKAN_SITE.x + ENTRANCE_OPENING_X, z: FACADE + 1 }, OUTSIDE_DOOR = { x: OUTSIDE.x, z: FACADE + .42 };
+const INSIDE = { x: SHOJI_ORIGIN.x - ENTRANCE_OPENING_X, z: WALL - 1 }, INSIDE_DOOR = { x: INSIDE.x, z: WALL - .42 };
 const GATE = { x: GARDEN.x + RYOKAN_SITE.x, z: GARDEN.z + RYOKAN_SITE.entranceZ };
 const RETURN = { x: GATE.x, z: GARDEN.z + RYOKAN_SITE.returnZ };
 const checkpointsFor = difficulty => createCheckpointStore('metaroom.which-shoji.checkpoints.v1' + (difficulty === 'hard' ? '.hard' : ''), shojiCheckpoints(difficulty));
@@ -40,7 +49,8 @@ export default function whichShoji() {
       let disconnectedGuest = false;
       const sound = createHotelSound(context.plugin('audio'), {
         reception: 'ryokan-reception',
-        recordings: { 'loop-ryokan-reception': new URL('./assets/loop-ryokan-reception.mp3', import.meta.url).href }
+        recordings: { 'loop-ryokan-reception': new URL('./assets/loop-ryokan-reception.mp3', import.meta.url).href,
+          'shoji-slide': slideUrl() }
       });
       const playSound = (kind, gain) => sound.play(({ key: 'pickup', empty: 'door-impact', listener: 'distant-creak-2', failure: 'fail', warning: 'warning' })[kind] || kind, gain);
       const group = new THREE.Group();
@@ -167,17 +177,52 @@ export default function whichShoji() {
         group, build: world.build, bounds: world.bounds,
         colliders: () => world.colliders(!player.movement.jump.active && (player.movement.state.deepCrouchBlend > .75 || player.movement.state.proneBlend > .90)), supports: world.supports
       });
+      // The same doors stand on the façade in the garden and at the back of the reception.
+      let facade = null;
+      const outer = () => (facade ??= scene.getObjectByName('ryokan-garden-entrance')?.userData.entrance ?? null);
+      const passage = createPassage({ walkTo: stage.walkTo, reach: handle => playReach(player, handle),
+        sound: at => sound.play('shoji-slide', .6, undefined, at) });
+      // A hand reaches out first, and the action follows when it arrives.
+      let pending = null, hiding = null;
+      function reachFor(node, mode, act) {
+        if (pending) return;
+        if (!node || player.sitState.active || player.movement.isProne()) { act(); return; }
+        playReach(player, node, mode);
+        pending = { time: motionDelay(mode), act, run };
+      }
+      function updateReach(dt) {
+        if (!pending) return;
+        const current = pending;
+        if (!active() || run !== current.run || localFailure()) { pending = null; return; }
+        current.time -= dt;
+        if (current.time <= 0) { pending = null; current.act(); }
+      }
+      // Walks round the end of the folding screen instead of appearing behind it.
+      context.register('movement', 'which-shoji-hide', {
+        active: () => Boolean(hiding),
+        update(dt) {
+          if (!active() || run !== hiding.run || localFailure()) { hiding = null; return false; }
+          if (stage.walkTo(hiding.path[0], dt, 2.6)) hiding.path.shift();
+          if (!hiding.path.length) hiding = null;
+          return true;
+        }
+      });
+      hooks.filter('player:walking', walking => walking || passage.walking());
+      hooks.guard('action:find', () => !active() || !pending && !hiding);
+      hooks.filter('render:rate', rate => outer()?.moving() || active() && (pending || world.entrance()?.moving() || world.doorsMoving()) ? Math.max(rate, 60) : rate);
       const inward = portal.add({
         id: 'which-shoji-entrance', areas: ['garden', SHOJI_AREA], anchor: GATE,
         reach: 1.3, teleport: true, name: 'Which Shoji', verb: () => t('sample.shoji.enter'),
-        canUse: () => portal.area() === 'garden', destination: () => SPAWN, facing: () => Math.PI
+        canUse: () => portal.area() === 'garden', destination: () => INSIDE_DOOR, facing: () => Math.PI,
+        prepare: passage.leave(outer, OUTSIDE, OUTSIDE_DOOR), finish: passage.arrive(world.entrance, SPAWN)
       });
-      const leave = (id, anchor, canUse = () => true) => portal.add({
+      const leave = (id, anchor, canUse = () => true, way = {}) => portal.add({
         id, areas: [SHOJI_AREA, 'garden'], anchor, reach: 1.3, teleport: true,
         name: () => t('sample.portal.garden'), verb: () => t('sample.shoji.leave'),
-        canUse: () => active() && canUse(), destination: () => RETURN, facing: () => 0
+        canUse: () => active() && canUse(), destination: () => RETURN, facing: () => 0, ...way
       });
-      const back = leave('which-shoji-back', ENTRY);
+      const back = leave('which-shoji-back', ENTRY, undefined, { destination: () => OUTSIDE_DOOR,
+        prepare: passage.leave(world.entrance, INSIDE, INSIDE_DOOR), finish: passage.arrive(outer, RETURN) });
       const finish = leave('which-shoji-exit', world.exitAnchor,
         () => Boolean(run?.ready));
       hooks.on('portal:enter', ({ id }) => {
@@ -194,7 +239,7 @@ export default function whichShoji() {
         { label: t('sample.shoji.leave'), icon: 'door-open', order: 35, visible: active, run: leaveNow },
         { label: t('sample.shoji.result.open'), icon: 'file-text', order: 36, visible: () => active() && Boolean(localFailure()), run: openResult }
       ]);
-      hooks.filter('input:move', move => active() && (disconnectedGuest || localFailure() || run?.difficulty === 'hard' && stamina.exhausted > 0) ? { forward: 0, right: 0 } : move);
+      hooks.filter('input:move', move => active() && (disconnectedGuest || pending || localFailure() || run?.difficulty === 'hard' && stamina.exhausted > 0) ? { forward: 0, right: 0 } : move);
       hooks.filter('player:speed', (speed, input) => {
         if (!active() || !run) return speed;
         return run.difficulty === 'hard' ? stamina.speed(input?.dt, input?.sprint) :
@@ -214,11 +259,11 @@ export default function whichShoji() {
           if (!active() || !run || localFailure() || run.encounter || !run.isBlackout(room) || run.next !== room) return null;
           const lamp = world.lamps.find(l => l.room === room && reachable(l.target));
           if (!lamp) return null;
-          return { target: lamp.target, name: t('sample.shoji.lamp'), verb: t('sample.shoji.restore'), reach: 1.25, run: () => {
+          return { target: lamp.target, name: t('sample.shoji.lamp'), verb: t('sample.shoji.restore'), reach: 1.25, run: () => reachFor(lamp.indicator, 'reach', () => {
             if (active() && run && currentRoom() === room && world.lamps.includes(lamp) && reachable(lamp.target) && !requestAction('lamp', room) && run.restoreLight(room)) {
               playSound('key'); showToast(t('sample.shoji.restored'));
             }
-          } };
+          }) };
         }
       });
       context.register('interactable', 'which-shoji-charm', {
@@ -227,11 +272,11 @@ export default function whichShoji() {
           if (!active() || !run || localFailure() || run.encounter || run.inventoryFor(inventoryId()).includes('charm') || run.charmTaken(room) || run.next !== room) return null;
           const charm = world.charms.find(c => c.room === room && reachable(c.target));
           if (!charm) return null;
-          return { target: charm.target, name: t('sample.shoji.charm'), verb: t('sample.shoji.take'), reach: 1.25, run: () => {
+          return { target: charm.target, name: t('sample.shoji.charm'), verb: t('sample.shoji.take'), reach: 1.25, run: () => reachFor(charm.object, 'pickup', () => {
             if (active() && run && currentRoom() === room && world.charms.includes(charm) && reachable(charm.target) && !requestAction('charm', room) && run.collectCharm(room)) {
               playSound('key'); showToast(t('sample.shoji.charmTaken'));
             }
-          } };
+          }) };
         }
       });
       context.register('interactable', 'which-shoji-chest', {
@@ -241,12 +286,12 @@ export default function whichShoji() {
           const chest = world.chests.filter(c => c.room === room && !run.searched(room, c.slot) && reachable(c.target))
             .sort((a, b) => Math.hypot(a.target.x - player.group.position.x, a.target.z - player.group.position.z) - Math.hypot(b.target.x - player.group.position.x, b.target.z - player.group.position.z))[0];
           if (!chest) return null;
-          return { target: chest.target, name: t('sample.shoji.chest'), verb: t('sample.shoji.search'), reach: 1.25, run: () => {
+          return { target: chest.target, name: t('sample.shoji.chest'), verb: t('sample.shoji.search'), reach: 1.25, run: () => reachFor(chest.lid, 'reach', () => {
             if (!active() || !run || currentRoom() !== room || !world.chests.includes(chest) || !reachable(chest.target)) return;
             if (requestAction('search', room, chest.slot)) return;
             const result = run.search(room, chest.slot);
             if (result) { playSound(result === 'charm' || result === 'herb' ? 'key' : result); showToast(t('sample.shoji.' + ({ charm: 'charmTaken', herb: 'herbFound', key: 'keyFound' }[result] ?? 'empty'))); }
-          } };
+          }) };
         }
       });
       context.register('interactable', 'which-shoji-shelter', {
@@ -258,7 +303,7 @@ export default function whichShoji() {
           return { target: shelter.target, name: t('sample.shoji.screen'), verb: t('sample.shoji.hide'), reach: 1.25, run: () => {
             if (!active() || !run || localFailure() || currentRoom() !== room || !world.shelters.includes(shelter) || !reachable(shelter.target)) return;
             player.sitting.reset(); player.movement.resetPosture();
-            player.group.position.set(shelter.position.x, 0, shelter.position.z);
+            hiding = { run, path: [{ ...shelter.target }, { ...shelter.position }] };
           } };
         }
       });
@@ -269,6 +314,12 @@ export default function whichShoji() {
           return { target: terminal.target, name: t('sample.shoji.ledger'), verb: t('sample.shoji.read'), reach: 1.4, dialog: true, run: () => openLedger() };
         }
       });
+      // The hand goes to the pull of the nearer leaf.
+      function nearHandle(door) {
+        const at = player.group.position, point = new THREE.Vector3();
+        const far = ({ handle }) => { handle.getWorldPosition(point); return Math.hypot(point.x - at.x, point.z - at.z); };
+        return [...door.leaves].sort((a, b) => far(a) - far(b))[0].handle;
+      }
       context.register('interactable', 'which-shoji-door', {
         action() {
           if (!active() || !run || localFailure()) return null;
@@ -285,7 +336,7 @@ export default function whichShoji() {
           return {
             target: door.target, name: run.plan[room].mode === 'puzzle' ? CREST_LABELS[door.crest] : door.correct ?
               (room === ROOM_COUNT - 1 ? t('sample.shoji.exit') : roomKanji(room + 1)) : t('sample.shoji.emptyRoom'), verb: t('sample.shoji.open'), reach: doorReach,
-            run: () => {
+            run: () => reachFor(nearHandle(door), 'reach', () => {
               if (!active() || !run || door.open || currentRoom() !== door.room ||
                   !world.doors.includes(door) || !canReachDoor(player.group.position, door)) return;
               if (requestAction('door', door.room, door.index)) return;
@@ -293,7 +344,7 @@ export default function whichShoji() {
               if (!result) return;
               if (result === 'locked') { showToast(t('sample.shoji.locked')); return; }
               door.open = true;
-              sound.play('door-impact', .45, stage.hear(door.target), door.target);
+              sound.play('shoji-slide', .7, stage.hear(door.target), door.target);
               if (result === 'wrong') {
                 door.timeout = chapterAt(door.room).wrongSeconds;
                 if (run.penalty === 'fright') stamina.fright();
@@ -301,8 +352,8 @@ export default function whichShoji() {
               } else if (result === 'seal') {
                 door.confirmed = true; playSound('key');
                 showToast(t('sample.shoji.seal', { count: kanjiNumber(run.sequenceStep(room)), total: kanjiNumber(run.plan[room].order.length) }));
-              } else world.markProgress(run.next);
-            }
+              } else world.markProgress(run.next, run.firstDoor);
+            })
           };
         }
       });
@@ -405,10 +456,10 @@ export default function whichShoji() {
           if (!result || result === 'locked') return;
           changed = true;
           target.open = true;
-          sound.play('door-impact', .45, undefined, target.target);
+          sound.play('shoji-slide', .7, stage.hear(target.target), target.target);
           if (result === 'wrong') target.timeout = chapterAt(room).wrongSeconds;
           else if (result === 'seal') target.confirmed = true;
-          else world.markProgress(run.next);
+          else world.markProgress(run.next, run.firstDoor);
         } else if (kind === 'search') changed = Boolean(run.search(room, index, id));
         else if (kind === 'charm') changed = run.collectCharm(room, id);
         else if (kind === 'lamp') changed = run.restoreLight(room);
@@ -443,7 +494,7 @@ export default function whichShoji() {
           stamina.reset(); failureClock = 0; resultShown = false;
           if (context.dialog.isDialogOpen('which-shoji-result')) context.dialog.closeDialog();
         }
-        world.markProgress(run.next);
+        world.markProgress(run.next, run.firstDoor);
         return true;
       }
       hooks.on('multiplayer:leave', () => {
@@ -451,6 +502,7 @@ export default function whichShoji() {
         remotes = []; remoteMotion.clear(); states.reset(); silence = 0;
       });
       hooks.on('frame', dt => {
+        outer()?.update(dt); world.entrance()?.update(dt); updateReach(dt);
         if (!active()) { disconnectedGuest = false; aiId = null; remoteMotion.clear(); }
         if (mp.selfId() && !mp.isHost()) lastGuestId = mp.selfId();
         if (active() && !authority() && mp.selfId()) {
@@ -486,7 +538,7 @@ export default function whichShoji() {
         const rank = position => { const index = world.roomAt(position); return index < 0 ? -1 : index + Math.max(0, Math.min(.999, world.progress(index, position))); };
         const leader = cooperative ? living.reduce((front, peer) => !front || rank(peer.position) > rank(front) ? peer.position : front, null) ?? pos : pos;
         const leaderRoom = Math.max(0, world.roomAt(leader));
-        if (authority()) run.tick(step, { cooperative, room: leaderRoom, speed, hidden, progress: world.progress(leaderRoom, leader) });
+        if (authority()) run.tick(step, { cooperative, room: leaderRoom, rear: Math.min(leaderRoom, ...living.map(peer => world.roomAt(peer.position)).filter(index => index >= 0)), speed, hidden, progress: world.progress(leaderRoom, leader) });
         if (authority() && run.checkpoint !== previousCheckpoint) {
           if (run.revive('local')) {
             placePlayer(run.checkpoint); stamina.reset(); failureClock = 0; resultShown = false;

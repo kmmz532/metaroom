@@ -22,7 +22,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     if (!bags.has(id)) bags.set(id, []);
     return bags.get(id);
   };
-  let wards = 0, penalty = null;
+  let wards = 0, penalty = null, firstDoor = null;
   const visited = new Set(), searched = new Map(), keyRooms = new Set(), wrongs = new Map(), cursed = new Set();
   const charmsTaken = new Set(), blackouts = new Set(), dimmed = new Map();
   const startEncounter = (room, kind) => {
@@ -62,7 +62,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     const base = e.kind === 'echo' ? 2 : 1;
     return hard ? Math.max(base, e.room >= 80 ? 3 : e.room >= 40 ? 2 : 1) : base;
   }
-  function tick(dt, { room, hidden = false, speed = 0, progress = 0, cooperative = false } = {}) {
+  function tick(dt, { room, hidden = false, speed = 0, progress = 0, cooperative = false, rear = room } = {}) {
     if (failure || complete || !Number.isFinite(dt) || dt <= 0) return;
     elapsed += dt; cooldown = Math.max(0, cooldown - dt);
     for (const [index, remaining] of dimmed) {
@@ -84,7 +84,12 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     still = here && speed < .10 ? still + dt : 0;
     e.time = Math.min(e.duration, e.time + dt);
     if (e.phase === 'warning' || e.phase === 'gap') {
-      if (e.time >= e.duration) phase(e.kind === 'chase' ? 'chase' : 'passing', e.kind === 'chase' ? (hard ? 10 : 12) : PASSING);
+      if (e.time < e.duration) return;
+      if (e.kind === 'chase') { phase('chase', hard ? 10 : 12); return; }
+      // Staying behind is no shelter: the presence starts in the rearmost member's room.
+      const from = cooperative && Number.isInteger(rear) ? Math.max(start, Math.min(e.room, rear)) : e.room;
+      phase('passing', PASSING * (1 + .5 * (e.room - from)));
+      encounter.from = from;
       return;
     }
     if (e.phase === 'chase') {
@@ -129,7 +134,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   return {
     seed: seed >>> 0, plan, start, difficulty,
     snapshot() {
-      return { seed: seed >>> 0, start, difficulty, next, mistakes, complete, failure, encounter: encounter && { ...encounter }, step, survived, keys, elapsed, checkpoint, inventory: inventory.slice(), bags: [...bags].map(([id, items]) => [id, items.slice()]), eliminated: [...eliminated], wards, penalty, visited: [...visited], searched: [...searched].map(([room, slots]) => [room, [...slots]]), keyRooms: [...keyRooms], charmsTaken: [...charmsTaken], blackouts: [...blackouts], dimmed: [...dimmed], cooldown, still, wrongs: [...wrongs], cursed: [...cursed] };
+      return { seed: seed >>> 0, start, difficulty, next, firstDoor, mistakes, complete, failure, encounter: encounter && { ...encounter }, step, survived, keys, elapsed, checkpoint, inventory: inventory.slice(), bags: [...bags].map(([id, items]) => [id, items.slice()]), eliminated: [...eliminated], wards, penalty, visited: [...visited], searched: [...searched].map(([room, slots]) => [room, [...slots]]), keyRooms: [...keyRooms], charmsTaken: [...charmsTaken], blackouts: [...blackouts], dimmed: [...dimmed], cooldown, still, wrongs: [...wrongs], cursed: [...cursed] };
     },
     applySnapshot(state) {
       if (!state || state.seed !== (seed >>> 0) || state.start !== start || state.difficulty !== difficulty || !Number.isInteger(state.next) || state.next < start || state.next > ROOM_COUNT) return false;
@@ -142,6 +147,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       if (['searched', 'dimmed', 'wrongs'].some(key => state[key].some(pair => !Array.isArray(pair) || pair.length !== 2)) || state.searched.some(pair => !Array.isArray(pair[1]))) return false;
       ({ next, mistakes, complete, failure, step, survived, keys, elapsed, checkpoint, wards, penalty, cooldown, still } = state);
       encounter = state.encounter ? { ...state.encounter } : null;
+      firstDoor = Number.isInteger(state.firstDoor) ? state.firstDoor : null;
       inventory.splice(0, inventory.length, ...state.inventory);
       eliminated.clear();
       for (const [id, cause] of state.eliminated ?? []) eliminated.set(id, { ...cause });
@@ -151,6 +157,8 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       for (const [target, values] of [[searched,state.searched.map(([room,slots]) => [room,new Set(slots)])],[dimmed,state.dimmed],[wrongs,state.wrongs]]) { target.clear(); for (const [key,value] of values) target.set(key,value); }
       return true;
     },
+    // The door of room 001 that was opened; the others stay shut.
+    get firstDoor() { return firstDoor; },
     get next() { return next; }, get mistakes() { return mistakes; }, get penalty() { return penalty; },
     get ready() { return !failure && next === plan.length && !encounter; },
     get complete() { return complete; }, get failure() { return failure; },
@@ -210,6 +218,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       if (eliminated.has(id) || failure || complete || room !== next || !plan[room] || !Number.isInteger(door) || door < 0 || door >= plan[room].crests.length) return null;
       visit(room);
       if (!canOpen(room) || isSelected(room, door)) return null;
+      if (plan[room].anyDoor) { firstDoor = door; step = 0; next++; return 'correct'; }
       const puzzle = plan[room], expected = puzzle.order[step];
       if (puzzle.crests[door] !== expected) return wrong(room, id, cooperative);
       if (puzzle.mode === 'key' && !keyRooms.has(room)) return 'locked';

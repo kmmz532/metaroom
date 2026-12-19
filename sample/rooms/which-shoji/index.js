@@ -6,9 +6,10 @@ import { createChaseCreature } from '../night-hotel/chase-creature.js';
 import { chaseLowPass, lowPassOverlap, interpolateChaseRoute } from '../night-hotel/chase-layout.js';
 import { createShojiSpatialMap, shojiChestLayout } from './spatial.js';
 import { charmModel } from './items.js';
+import { createEntrance, slideEase } from './entrance.js';
 import { createFurnishings } from './furnishings.js';
 import { createShojiMaterials, makeSign, makePresenceMaterial } from './materials.js';
-import { CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumber, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_ORIGIN, correctDoor, partitionSpans, roomCentre, roomKanji, roomNumber, roomWindow, partyRoomWindow, threshold, pursuitScreens, surfaceAt } from './layout.js';
+import { presencePlace, CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumber, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_ORIGIN, correctDoor, partitionSpans, roomCentre, roomKanji, roomNumber, roomWindow, partyRoomWindow, threshold, pursuitScreens, surfaceAt } from './layout.js';
 
 const HEIGHT = 2.75;
 const HALF = ROOM_WIDTH / 2;
@@ -17,6 +18,7 @@ const LEAF_OVERLAP = .05, LEAF_Z = .115;
 // The inner face of a side wall with an opening, and of one with windows.
 const OPEN_WALL = HALF - .09, WINDOW_WALL = HALF - .02;
 const CUT_HEIGHT = .28;
+const SLIDE_SECONDS = .65;
 
 // A separate world; the plugin only receives doors, collisions and a reset/update API.
 export function createWhichShoji(group) {
@@ -25,10 +27,10 @@ export function createWhichShoji(group) {
   const supports = [];
   const doors = [], chests = [], shelters = [], lamps = [], charms = [];
   const roomViews = new Map(), rooms = new Map(), lightPool = [];
-  let currentPlan = ROOMS, runStart = 0, openedThrough = 0, windowKey = '', windowRooms = [];
+  let currentPlan = ROOMS, runStart = 0, openedThrough = 0, firstDoor = null, windowKey = '', windowRooms = [];
   let map = createShojiSpatialMap(ROOMS);
   const bounds = { ...map.bounds }, exitAnchor = { ...map.exitAnchor };
-  let terminal = null, apparition = null, chaser = null, blankMarker = null, sealMarker = null;
+  let terminal = null, entrance = null, apparition = null, chaser = null, blankMarker = null, sealMarker = null;
   const crestMaterials = new Map(), presenceMaterials = new Map(), lanternMaterials = new Map();
   // Boxes of the same size and surface share a geometry. A room merges them once it is complete.
   const geometries = new Map();
@@ -196,18 +198,35 @@ export function createWhichShoji(group) {
     const rear = centre + ROOM_DEPTH / 2, front = centre - ROOM_DEPTH / 2;
     const incomingWidth = index > 0 ? doorWidth(currentPlan[index - 1]) : 0;
     let overEntrance = null;
-    for (const [left, right] of incomingWidth ? [[-HALF, -incomingWidth / 2], [incomingWidth / 2, HALF]] : [[-HALF, HALF]]) {
+    const openings = !incomingWidth ? [] : currentPlan[index - 1].anyDoor ? doorPositions(currentPlan[index - 1]) : [0];
+    for (const [left, right] of partitionSpans(openings, incomingWidth)) {
       // Only this room's half of the shared wall: the other half would fill the
       // openings of the preceding room's wrong doors.
       const x = (left + right) / 2, w = right - left;
       overEntrance = wall(x, rear, w, .18, [rear - .045, .09]);
       box(overEntrance, m.wood, x, .05, rear - .10, w, .10, .03);
       rearBeams(overEntrance, x, w);
-      if (incomingWidth) box(overEntrance, m.wood, Math.sign(x) * (incomingWidth / 2 + .035), 1.1, rear - .075, .07, 2.2, .09);
+      for (const [edge, at] of [[left, left + .035], [right, right - .035]]) if (Math.abs(edge) < HALF - .01) box(overEntrance, m.wood, at, 1.1, rear - .075, .07, 2.2, .09);
     }
-    if (incomingWidth) { overEntrance = lintel(0, rear - .045, incomingWidth, .09); rearBeams(overEntrance, 0, incomingWidth); }
-    const rearCap = incomingWidth ? box(cutPart(new THREE.Group(), 0, rear, incomingWidth, .18), m.dark, 0, HEIGHT / 2, rear, incomingWidth, HEIGHT, .18) : null;
-    if (rearCap) rearCap.visible = false;
+    const rearCaps = openings.map(x => {
+      const over = lintel(x, rear - .045, incomingWidth, .09);
+      rearBeams(over, x, incomingWidth);
+      if (x === 0) overEntrance = over;
+      const cap = box(cutPart(new THREE.Group(), x, rear, incomingWidth, .18), m.dark, x, HEIGHT / 2, rear, incomingWidth, HEIGHT, .18);
+      cap.visible = false;
+      return cap;
+    });
+    if (index === 0) {
+      // The same doors and curtain as on the garden side, lowered to the floor of the room.
+      entrance = createEntrance(overEntrance, { box, wood: m.wood, paper: m.paper, pale: m.ceiling, cloth: m.noren, beyond: m.outdoors,
+        mesh(parent, geometry, material, x, y, z) {
+          const made = new THREE.Mesh(material.userData.surface ? surfaceUV(geometry.clone(), material) : geometry, material);
+          made.position.set(x, y, z); parent.add(made);
+          return made;
+        } });
+      entrance.root.position.set(0, -.17, rear - .11);
+      entrance.root.rotation.y = Math.PI;
+    }
     if (!plan) wall(0, front, ROOM_WIDTH, .18);
     for (const side of [-1, 1]) {
       if (side === bend) {
@@ -384,7 +403,7 @@ export function createWhichShoji(group) {
       const numberMaterial = plan.mode === 'puzzle' ? null : makeSign(index === ROOMS.length - 1 ? '出口' : roomKanji(index + 1), { wood: true, ruby: index === ROOMS.length - 1 ? '' : roomNumber(index + 1) });
       const view = { index, clues, numberMaterial, doors: [] }; roomViews.set(index, view);
       // This room's own number hangs over the way in, apart from the numbers of the doors ahead.
-      sign(overEntrance, '', 0, 2.48, centre + ROOM_DEPTH / 2 - .19, .70, .29, Math.PI, makeSign(roomKanji(index), { wood: true, ruby: roomNumber(index), width: 384, height: 160 }));
+      sign(overEntrance, '', 0, index ? 2.48 : 2.54, centre + ROOM_DEPTH / 2 - .19, .70, .29, Math.PI, makeSign(roomKanji(index), { wood: true, ruby: roomNumber(index), width: 384, height: 160 }));
       const z = threshold(index);
       const positions = doorPositions(plan), width = doorWidth(plan);
       const frontPositions = bend ? positions.filter((_, i) => !correctDoor(plan, i)) : positions;
@@ -410,7 +429,9 @@ export function createWhichShoji(group) {
           doorGroup.add(leaf);
           panel(leaf, side * LEAF_OVERLAP / 2, 0, width / 2 + LEAF_OVERLAP, 2.18);
           box(leaf, m.dark, -side * (width / 4 - .07), 1.02, .055, .075, .14, .035);
-          return { leaf, side, start: leaf.position.x };
+          const handle = new THREE.Object3D();
+          handle.position.set(-side * (width / 4 - .07), 1.02, .08); leaf.add(handle);
+          return { leaf, side, handle, start: leaf.position.x };
         });
         const marker = sign(doorGroup, '', x, 2.44, z + .16, .36, .38, 0, crestMaterials.get(crest));
         const blocker = box(doorGroup, m.black, x, 1.09, z + .006, width, 2.18, .012);
@@ -423,7 +444,7 @@ export function createWhichShoji(group) {
         const seal = sign(doorGroup, '', x + .36, 2.44, z + .17, .20, .23, 0, sealMarker); seal.visible = false;
         const shadow = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(1.18, width - .05), 2.06), presenceMaterials.get(theme.presence));
         shadow.position.set(x, 1.08, z + .022); shadow.visible = false; doorGroup.add(moving(shadow));
-        const door = { room: index, index: doorIndex, crest, correct: false, marker, blocker, back, shadow, seal, width, confirmed: false, leaves, amount: 0, open: false, timeout: 0,
+        const door = { room: index, index: doorIndex, crest, correct: false, marker, blocker, back, shadow, seal, width, confirmed: false, leaves, slid: 0, amount: 0, open: false, timeout: 0,
           target: side ? { x: SHOJI_ORIGIN.x + doorPlace.x - side * .65, z: SHOJI_ORIGIN.z + centre + doorPlace.z } :
             { x: SHOJI_ORIGIN.x + x, z: SHOJI_ORIGIN.z + z + .65 },
           collision: side ? collider(doorPlace.x, centre + doorPlace.z, .20, width) : collider(x, z, width, .20) };
@@ -455,9 +476,9 @@ export function createWhichShoji(group) {
     }
     if (index === 0 && terminal) Object.assign(terminal.target, map.canonical(index, terminal.target));
     freezeStatic([root]);
-    mergeStaticMeshes([root], new Set([roof, keep, ...keep.children, ...cutaways.flatMap(c => c.low ? [c.full, c.low] : [c.full]), ...(rearCap ? [rearCap] : []),
+    mergeStaticMeshes([root], new Set([roof, keep, ...keep.children, ...cutaways.flatMap(c => c.low ? [c.full, c.low] : [c.full]), ...rearCaps,
       ...lamps.slice(lampStart).map(lamp => lamp.indicator), ...doors.slice(doorStart).flatMap(d => [d.marker, d.blocker, d.back, d.seal, d.shadow])]));
-    rooms.set(index, { root, group: root, roof, cutaways, cameraObstacles, rearCap, solid: solid.slice(solidStart), supports: supports.slice(supportStart), doors: doors.slice(doorStart), chests: chests.slice(chestStart), shelters: shelters.slice(shelterStart), lamps: lamps.slice(lampStart), charms: charms.slice(charmStart) });
+    rooms.set(index, { root, group: root, roof, cutaways, cameraObstacles, rearCaps, solid: solid.slice(solidStart), supports: supports.slice(supportStart), doors: doors.slice(doorStart), chests: chests.slice(chestStart), shelters: shelters.slice(shelterStart), lamps: lamps.slice(lampStart), charms: charms.slice(charmStart) });
   }
   function* build() {
     m = createShojiMaterials();
@@ -485,6 +506,8 @@ export function createWhichShoji(group) {
     windowKey = ''; windowRooms = [];
     ensureAround(runStart);
   }
+  // The right door of every room behind the party, and in 001 the one that was chosen.
+  const passed = door => door.correct && door.room < openedThrough && (!currentPlan[door.room].anyDoor || firstDoor === null || door.index === firstDoor);
   function applyPlan(view) {
     const roomPlan = currentPlan[view.index];
     for (const [i, scroll] of view.clues.entries()) {
@@ -500,8 +523,8 @@ export function createWhichShoji(group) {
       door.marker.material = roomPlan.mode === 'puzzle' ? crestMaterials.get(door.crest) : door.correct ? view.numberMaterial : blankMarker;
       door.blocker.visible = door.back.visible = !door.correct;
       door.shadow.visible = false; door.seal.visible = false; door.confirmed = false;
-      door.open = door.correct && view.index < openedThrough;
-      door.amount = door.open ? 1 : 0; door.timeout = 0;
+      door.open = passed(door);
+      door.slid = door.amount = door.open ? 1 : 0; door.timeout = 0;
       for (const { leaf, side, start } of door.leaves) leaf.position.x = start + side * door.width * .51 * door.amount;
     }
   }
@@ -509,15 +532,15 @@ export function createWhichShoji(group) {
     currentPlan = plan;
     map = createShojiSpatialMap(plan);
     Object.assign(bounds, map.bounds); Object.assign(exitAnchor, map.exitAnchor);
-    runStart = start; openedThrough = start; windowKey = ''; windowRooms = [];
+    runStart = start; openedThrough = start; firstDoor = null; windowKey = ''; windowRooms = [];
     // Gameplay-dependent furniture and clues are rebuilt for a changed seed.
     if (m) { for (const index of [...rooms.keys()]) releaseRoom(index); ensureAround(start); }
     if (apparition) apparition.visible = false;
     if (chaser) chaser.visible = false;
   }
-  function markProgress(next) {
-    openedThrough = next;
-    for (const door of doors) if (door.correct && door.room < next) door.open = true;
+  function markProgress(next, chosen = null) {
+    openedThrough = next; firstDoor = chosen;
+    for (const door of doors) if (passed(door)) door.open = true;
   }
   function releaseRoom(index) {
     const record = rooms.get(index);
@@ -538,7 +561,7 @@ export function createWhichShoji(group) {
       for (let i = list.length - 1; i >= 0; i--) if (removed.has(list[i])) list.splice(i, 1);
     }
     rooms.delete(index); roomViews.delete(index);
-    if (index === 0) terminal = null;
+    if (index === 0) terminal = entrance = null;
   }
   function ensureAround(index, occupied = []) {
     if (!m) return;
@@ -549,7 +572,7 @@ export function createWhichShoji(group) {
     for (const i of [...rooms.keys()]) if (!wanted.includes(i)) releaseRoom(i);
     windowKey = key;
     windowRooms = wanted;
-    for (const [i, record] of rooms) if (record.rearCap) record.rearCap.visible = !rooms.has(i - 1);
+    for (const [i, record] of rooms) for (const cap of record.rearCaps) cap.visible = !rooms.has(i - 1);
   }
   function update(dt, camera, room, reduced = false, run = null, occupied = []) {
     ensureAround(room, occupied);
@@ -570,10 +593,9 @@ export function createWhichShoji(group) {
     if (apparition) {
       apparition.visible = Boolean(encounter && encounter.phase === 'passing');
       if (apparition.visible) {
-        const fraction = encounter.time / encounter.duration;
-        const distance = encounter.pass % 2 === 1 ? 1 - fraction : fraction;
+        const { room: place, fraction: distance } = presencePlace(encounter);
         apparition.material = presenceMaterials.get(encounter.kind === 'listener' ? 'hands' : 'figure');
-        const at = map.point(encounter.room, 0, ROOM_DEPTH * (.5 - distance));
+        const at = map.point(place, 0, ROOM_DEPTH * (.5 - distance));
         apparition.position.set(at.x - SHOJI_ORIGIN.x, 1.23, at.z - SHOJI_ORIGIN.z);
         apparition.rotation.y = Math.atan2(camera.position.x - SHOJI_ORIGIN.x, camera.position.z - SHOJI_ORIGIN.z - apparition.position.z);
         apparition.scale.setScalar(1);
@@ -630,7 +652,9 @@ export function createWhichShoji(group) {
         door.timeout = Math.max(0, door.timeout - dt);
         if (!door.timeout && !door.correct) door.open = false;
       }
-      door.amount = THREE.MathUtils.damp(door.amount, door.open ? 1 : 0, 8, dt);
+      // Pushed off quickly, and slowing down towards the end of the track.
+      door.slid = Math.max(0, Math.min(1, door.slid + (door.open ? dt : -dt) / SLIDE_SECONDS));
+      door.amount = door.open ? slideEase(door.slid) : 1 - slideEase(1 - door.slid);
       door.shadow.visible = !door.correct && !door.confirmed && door.open && door.amount > .24;
       if (door.shadow.visible) {
         const theme = chapterAt(door.room);
@@ -666,7 +690,8 @@ export function createWhichShoji(group) {
       const local = map.local(index, { x, z });
       return surfaceAt(local.x, y, roomCentre(index) + local.z);
     },
-    isHidden: (room, pos) => shelters.some(s => s.room === room && pos.y < .45 && pos.x > s.bounds.minX && pos.x < s.bounds.maxX && pos.z > s.bounds.minZ && pos.z < s.bounds.maxZ), terminal: () => terminal, supports: () => supports,
+    isHidden: (room, pos) => shelters.some(s => s.room === room && pos.y < .45 && pos.x > s.bounds.minX && pos.x < s.bounds.maxX && pos.z > s.bounds.minZ && pos.z < s.bounds.maxZ), terminal: () => terminal, entrance: () => entrance,
+    doorsMoving: () => doors.some(door => door.slid !== (door.open ? 1 : 0)), supports: () => supports,
     lowClearance: (pos, radius = .25) => solid.some(c => c.crouchPass && lowPassOverlap(c, pos, radius)),
     colliders: (crouched = false) => {
       const boxes = [...solid.filter(c => !crouched || !c.crouchPass), ...doors.filter(d => !d.correct || d.amount < .93).map(d => d.collision)];
@@ -675,7 +700,7 @@ export function createWhichShoji(group) {
         const side = !isRear && room.bend;
         const rotated = Math.abs(room.quarter % 2) === 1;
         const horizontal = Boolean(side) === rotated;
-        const width = doorWidth(currentPlan[isRear ? index - 1 : index]);
+        const from = currentPlan[isRear ? index - 1 : index], width = isRear && from.anyDoor ? ROOM_WIDTH : doorWidth(from);
         const w = horizontal ? width : .20, d = horizontal ? .20 : width;
         return { minX: at.x - w / 2, maxX: at.x + w / 2, minZ: at.z - d / 2, maxZ: at.z + d / 2 };
       };

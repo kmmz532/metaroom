@@ -4,7 +4,7 @@ import { beamAim, createEquipment, mergeEquipmentPose } from './item-draw.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from '../../rooms/night-hotel/world-map.js';
 import * as THREE from 'three';
-import { createRun, heartsOf, MAX_PLAYERS, othersClosetMoves, isEliminated, livingMembers, difficultyOf, searchHintDelay, warningTime, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, firstRoom, checkpoint, checkpointsFor, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS, CHASE_MIN_SPEED, CHASE_CROUCH_SPEED } from './game.js';
+import { createRun, heartsOf, MAX_PLAYERS, othersClosetMoves, isEliminated, livingMembers, difficultyOf, searchHintDelay, warningTime, threatStartRoom, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, firstRoom, checkpoint, checkpointsFor, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS, CHASE_MIN_SPEED, CHASE_CROUCH_SPEED } from './game.js';
 import { doorNumber, planRoom, ROOM_COUNT, roomPositions, isChaseRoom, isShopRoom } from '../../rooms/night-hotel/room-plan.js';
 import { createDoor, createPalette, disposeHotel, doorHandleAt } from '../../rooms/night-hotel/index.js';
 import { createHotelSound, ambientAnchor, ambientLight, threatWarningLight, threatWarningSound } from './api/sound.js';
@@ -1551,7 +1551,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const entered=(at,margin)=>at&&contains(frontierRoom.bounds,at)&&worldToLocal(frontierRoom.layout,at).z<=frontierRoom.layout.depth/2-margin;
           const ready=Boolean(frontierRoom&&partyPositions.some(({at})=>entered(at,.6)));
           if (!context.app.modal.isOpen() || mp.isConnected()) run.tick(dt, {
-            ready, elapsed,
+            ready, elapsed, rear: partyPositions.reduce((last,{room})=>Number.isInteger(room)?Math.min(last,room):last,run.state.room),
             chaseReady: Boolean(frontierRoom&&partyPositions.every(({at})=>entered(at,.45))),
             chaseExit: Boolean(frontierRoom&&partyPositions.every(({at})=>{if(!at||!contains(frontierRoom.bounds,at))return false;return atExitApproach(frontierRoom.layout,at);})),
             chaseCaught: state=>partyPositions.filter(({progress})=>progress!==null&&progress>=chasePosition(positions,state.time)-.9),
@@ -1662,7 +1662,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           for (const plaque of candidate.rear.plaques ?? []) plaque.visible = !(junctionBacktrack(s) && (n === s.room || n === s.room-1));
           candidate.rear.pivot.rotation.y = THREE.MathUtils.damp(candidate.rear.pivot.rotation.y, travel?.door === candidate.rear && travel.phase !== 'approach' ? Math.PI / 2 : 0, 6, dt);
           if (!candidate.group.visible) continue;
-          const threatened = n >= s.room - 2 && n <= s.room;
+          const threatened = n >= threatStartRoom(s) && n <= s.room;
           const vibration = threatZ === null ? (threatened && s.phase === 'warning' ? 0.13 : 0) : Math.max(0, 1 - Math.abs(threatZ - candidate.layout.centre) / 8);
           for (const fixture of candidate.moving) {
             const magnitude = fixture.kind === 'lamp' ? 0.095 : fixture.kind==='curtain'?.075:.008;

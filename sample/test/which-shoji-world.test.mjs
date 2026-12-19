@@ -5,7 +5,7 @@ import { createShojiRun } from '../plugins/which-shoji/game.js';
 import { createWhichShoji } from '../rooms/which-shoji/index.js';
 import { createShojiSpatialMap } from '../rooms/which-shoji/spatial.js';
 import { updateCutaway } from '../rooms/night-hotel/cutaway.js';
-import { chapterAt, createShojiPlan, roomCentre } from '../rooms/which-shoji/layout.js';
+import { chapterAt, createShojiPlan, doorPositions, roomCentre } from '../rooms/which-shoji/layout.js';
 
 test('the streamed world keeps a bounded door set including on checkpoint resume and backward travel', () => {
   const previous = globalThis.document;
@@ -57,11 +57,25 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     }
     updateCutaway(world.cutawayRooms(), { ...centre0, y: 1.5 }, { ...centre0, y: 0 }, 1.6, false);
     assert.ok(entry0().roof.visible && entry0().cutaways.every(part => part.full.visible && !part.low?.visible));
+    // Any door of 001 can be walked through into 002; the two that were not chosen stay shut.
+    const chain = createShojiSpatialMap(plan);
+    for (const [chosen, x] of doorPositions(plan[0]).entries()) {
+      world.reset(plan); world.markProgress(1, chosen);
+      for (let i = 0; i < 60; i++) world.update(.016, camera, 0);
+      assert.deepEqual(world.doors.filter(d => d.room === 0).map(d => d.open), [0, 1, 2].map(i => i === chosen));
+      for (let z = -2.4; z > -4.9; z -= .1) {
+        const p = chain.point(0, x, z);
+        assert.equal(world.colliders().some(b => p.x > b.minX - .24 && p.x < b.maxX + .24 && p.z > b.minZ - .24 && p.z < b.maxZ + .24), false, chosen + ' at ' + z.toFixed(1));
+        assert.ok(world.roomAt(p) === 0 || world.roomAt(p) === 1);
+      }
+    }
+    assert.ok(world.entrance());
+    world.reset(plan);
     world.markProgress(55);
     for (const i of [1, 2, 50, 51, 49, 0]) {
       world.update(.016, camera, i);
       assert.ok(world.doors.length <= 20);
-      for (const door of world.doors) assert.equal(door.correct, plan[door.room].crests[door.index] === plan[door.room].clue);
+      for (const door of world.doors) assert.equal(door.correct, plan[door.room].crests[door.index] === plan[door.room].clue || door.room === 0);
     }
     assert.ok(world.terminal());
     // A missing-crest room shows both wrong crests, one scroll on each wall.

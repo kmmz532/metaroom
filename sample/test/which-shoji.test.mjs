@@ -10,7 +10,7 @@ test('each room has distinct crests and exactly one final exit', () => {
     assert.deepEqual([...room.crests].sort(), (room.crests.length === 5 ? [...CRESTS, ...EXTRA_CRESTS] : [...CRESTS]).sort());
     assert.equal(new Set(room.order).size, room.order.length);
     assert.equal(room.order.at(-1), room.clue);
-    assert.equal(room.crests.filter((_, i) => correctDoor(room, i)).length, 1);
+    assert.equal(room.crests.filter((_, i) => correctDoor(room, i)).length, room.anyDoor ? 3 : 1);
   }
 });
 test('room partitions leave only the intended shoji openings', () => {
@@ -82,7 +82,7 @@ test('a run only progresses through correct sequential doors or a reached starti
     }
     const plan = run.plan[i];
     const wrong = plan.crests.findIndex(crest => !plan.order.includes(crest));
-    assert.equal(run.select(i, wrong), 'wrong');
+    if (!plan.anyDoor) assert.equal(run.select(i, wrong), 'wrong');
     assert.equal(run.next, i);
     run.tick(2.3, { room: i, hidden: true, speed: 0, progress: .9 });
     for (const crest of plan.order.slice(0, -1)) {
@@ -93,7 +93,7 @@ test('a run only progresses through correct sequential doors or a reached starti
     assert.equal(run.select(i, answer), null);
     run.tick(.1, { room: i + 1, hidden: true, speed: 0, progress: .9 });
   }
-  assert.equal(run.mistakes, 100);
+  assert.equal(run.mistakes, 99);
   assert.equal(run.ready, true);
   assert.equal(run.finish(), true);
   assert.equal(run.finish(), false);
@@ -160,7 +160,9 @@ test('previous checkpoint seeds retain the correct crest and wall; wide rooms ma
         const j = Math.floor(random() * (i + 1));
         [crests[i], crests[j]] = [crests[j], crests[i]];
       }
-      if (room.crests.length === 3) assert.deepEqual(room.crests, crests);
+      // The reception's doors all lead on, and its aligned door is the middle one.
+      if (room.anyDoor) assert.equal(room.crests[1], room.clue);
+      else if (room.crests.length === 3) assert.deepEqual(room.crests, crests);
       else assert.ok(crests.every(crest => room.crests.includes(crest)));
       assert.equal(room.clue, crests[Math.floor(random() * crests.length)]);
       assert.equal(room.clueSide, random() < .5 ? -1 : 1);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { proceduralTexture } from 'metaroom/procedural-texture.js';
 import { surface } from '../surfaces.js';
+import { createEntrance } from '../which-shoji/entrance.js';
 import { makeSign } from '../which-shoji/materials.js';
 import { foliage } from './kit.js';
 import { material } from './materials.js';
@@ -182,32 +183,16 @@ export function createRyokanExterior(kit, m) {
   put(new THREE.PlaneGeometry(1.7, 0.62), makeSign('旅館', { wood: true, ruby: 'WHICH SHOJI', width: 704, height: 256 }), 0, 2.52, front + 1.665);
   b(0, 2.52, front + 1.63, 1.84, 0.74, 0.05, ink);
 
-  // Sliding doors behind a divided curtain.
+  // Sliding doors behind a divided curtain, shared with the reception inside.
   for (const side of [-1, 1]) {
-    lattice(side * 0.72, 1.28, 1.36, 2.1, 0, front + (side > 0 ? 0.03 : 0.08), 0.15);
-    b(side * 1.5, 1.4, front + 0.1, 0.17, 2.5, 0.2, wood);
     lattice(side * 2.35, 1.95, 1.2, 1.6, 0, front);
     b(side * 2.35, 0.7, front + 0.02, 1.4, 0.56, 0.06, pale);
   }
-  b(0, 2.44, front + 0.12, 3.2, 0.16, 0.24, wood);
-  bar([-1.45, 2.3, front + 0.3], [1.45, 2.3, front + 0.3], 0.022, pale);
-  const crest = kit.geometry('noren-crest', () => new THREE.RingGeometry(0.115, 0.15, 28));
-  for (let i = 0; i < 4; i++) {
-    const cloth = kit.geometry('noren', () => {
-      const geometry = new THREE.PlaneGeometry(0.69, 0.78, 10, 6), { position } = geometry.attributes;
-      for (let n = 0; n < position.count; n++) {
-        const drop = 0.5 - position.getY(n) / 0.78;
-        position.setZ(n, Math.sin(position.getX(n) * 16) * 0.028 * drop);
-      }
-      geometry.computeVertexNormals();
-      geometry.userData.metricUV = true;
-      return geometry;
-    });
-    const dx = -1.065 + i * 0.71;
-    put(cloth, indigo, dx, 1.92, front + 0.3).rotation.x = 0.03 * (i % 2 ? 1 : -1);
-    put(crest, paper, dx, 1.88, front + 0.345);
-    put(kit.geometry('noren-dot', () => new THREE.CircleGeometry(0.05, 20)), paper, dx, 1.88, front + 0.345);
-  }
+  const entrance = createEntrance(kit.group, { wood, paper, pale, cloth: indigo, beyond: material(0x3a2416, { emissive: 0xd98a3c, emissiveIntensity: 0.35 }),
+    box(parent, mat, ...size) { const part = kit.box(...size, mat); parent.add(part); return part; },
+    mesh(parent, geometry, mat, ...at) { const part = kit.mesh(geometry, mat, ...at); parent.add(part); return part; } });
+  entrance.root.name = 'ryokan-garden-entrance';
+  entrance.root.position.set(x, 0, z + front);
   // Paper lanterns: ribbed bodies between black caps.
   const body = kit.geometry('chochin', () => {
     const points = [];

@@ -108,7 +108,8 @@ export function createShojiMaterials() {
     gold: material(0xc39a4c, { roughness: .4, metalness: .5 }), moss: made(0x4b5c2c, 'soil'),
     celadon: material(0x86a08c, { roughness: .22 }), porcelain: material(0xe4e0d4, { roughness: .22 }),
     glaze: made(0x5f3a22, 'earth', { roughness: .25 }), indigo: material(0x2b3f63, { roughness: .28 }),
-    indigoCloth: made(0x2f405c, 'cloth'), quilt: made(0x6d2b33, 'cloth'), petal: material(0xa83434, { roughness: .6 }),
+    indigoCloth: made(0x2f405c, 'cloth'), noren: made(0x2c3d5c, 'cloth', { side: THREE.DoubleSide }),
+    outdoors: material(0x8fa08a, { emissive: 0x5d6f5a, emissiveIntensity: .5 }), quilt: made(0x6d2b33, 'cloth'), petal: material(0xa83434, { roughness: .6 }),
     brocade: made(0x4d5a41, 'cloth'), landscape: material(0xffffff, { map: landscape }), gravel: material(0xffffff, { map: gravel })
   };
 }

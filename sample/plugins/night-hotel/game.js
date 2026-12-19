@@ -49,7 +49,9 @@ export const livingMembers = s => s.party.filter(m=>m[1]!==ELIMINATED);
 export const BACKTRACK = 4;
 export const PASS_TIME = 3.6;
 export const CLOSET_PRESSURE = Object.freeze({ warning: 32, eject: 42, cooldown: 3 });
-export const threatStartRoom = (s) => Math.max(s.start, firstRoom(s.room), s.room - 2);
+// A presence starts two rooms back, or in the room of a member who stayed further behind.
+export const reachableRear = (s) => (checkpointDoorClosed(s) ? Math.max(s.start, firstRoom(s.room)) : firstRoom(s.room));
+export const threatStartRoom = (s) => s.rear ?? Math.max(s.start, firstRoom(s.room), s.room - 2);
 export const checkpointsFor = (difficulty = 'classic') => rulesFor(difficulty).checkpoints;
 export const checkpoint = (room, difficulty = 'classic') => [1,...checkpointsFor(difficulty)].filter(n=>n<=room).at(-1)??1;
 export const firstRoom = (frontier) => Math.max(1, frontier - BACKTRACK);
@@ -92,6 +94,7 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
     closetPressure.clear();
     closetCooldown.clear();
     warded.clear();
+    delete state.rear;
     const plan = planRoom(state.seed, number, difficultyOf(state));
     Object.assign(state, { room: number, phase: isChaseRoom(number)?'chase-intro':plan.threat ? 'waiting' : 'safe', time: isChaseRoom(number)?2.5:plan.threat ? (difficultyOf(state) === 'hard' ? hardEncounterDelay(state.seed, number, state.attempt) : plan.delay) : 0,
       key: false, keyMethod:null, opened: 0, pass: 0 });
@@ -357,7 +360,7 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
     if(!livingMembers(state).length){fail(cause,list.at(-1));return true;}
     return false;
   }
-  function tick(dt, { ready = true, exposed = null, elapsed = dt, chaseReady = false, chaseExit = false, chaseCaught = null } = {}) {
+  function tick(dt, { ready = true, exposed = null, elapsed = dt, chaseReady = false, chaseExit = false, chaseCaught = null, rear = null } = {}) {
     if (['complete','failed'].includes(state.phase)) return;
     if(!livingMembers(state).length){fail('timeout');return;}
     elapsedMs = Math.min(604800000, elapsedMs + Math.max(0, Number.isFinite(elapsed) ? elapsed : 0)*1000);
@@ -402,9 +405,12 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
         }
       } else if (state.phase === 'waiting' || state.phase === 'rebound') {
         state.phase = 'warning';
+        delete state.rear;
+        if (Number.isInteger(rear) && rear < threatStartRoom(state)) state.rear = Math.max(reachableRear(state), rear);
         state.time = warningTime(state);
       } else if (state.phase === 'warning') {
         state.phase = 'passing';
+        if (Number.isInteger(rear) && rear < threatStartRoom(state)) state.rear = Math.max(reachableRear(state), rear);
         warded.clear();
         state.time = threatDuration(state);
       } else if (!exposed && casualties(planRoom(state.seed, state.room, difficultyOf(state)).threat??'rush',livingMembers(state).filter(([,hidden])=>!hidden).map(([id])=>({id})))) {
@@ -415,9 +421,10 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
         state.time = difficultyOf(state) === 'hard' ? hardRepeatDelay(state.seed, state.room, state.attempt, state.pass) : 3;
       } else {
         if (planRoom(state.seed, state.room, difficultyOf(state)).threat === 'rush') {
-          for (let n = Math.max(firstRoom(state.room), state.room - 2); n <= state.room; n++) state.broken=setRoomBit(state.broken,n);
+          for (let n = Math.min(threatStartRoom(state), Math.max(firstRoom(state.room), state.room - 2)); n <= state.room; n++) state.broken=setRoomBit(state.broken,n);
         }
         state.stats[3]++;
+        delete state.rear;
         state.phase = 'safe';
       }
     }
@@ -433,7 +440,7 @@ export function validSnapshot(s) {
     ['safe', 'waiting', 'warning', 'passing', 'rebound', 'opening', 'failed', 'complete','chase-intro','chase'].includes(s.phase) && (!isChasePhase(s.phase)||isChaseRoom(s.room)) &&
     Number.isFinite(s.time) && s.time >= 0 && s.time <= (isChasePhase(s.phase)||s.phase==='failed'&&isChaseRoom(s.room)?90:difficultyOf(s)==='hard'?40:13) &&
     (s.failure===undefined||s.phase==='failed'&&validFailure(s.failure,firstRoom(s.room),s.room)) &&
-    (s.backOpen===undefined||typeof s.backOpen==='boolean') && typeof s.key === 'boolean' && (s.keyMethod===undefined||s.keyMethod===null||s.key&&['key','pick'].includes(s.keyMethod)) && Number.isInteger(s.opened) && s.opened >= 0 && s.opened <= 7 &&
+    (s.rear===undefined||Number.isInteger(s.rear)&&s.rear>=firstRoom(s.room)&&s.rear<=s.room) && (s.backOpen===undefined||typeof s.backOpen==='boolean') && typeof s.key === 'boolean' && (s.keyMethod===undefined||s.keyMethod===null||s.key&&['key','pick'].includes(s.keyMethod)) && Number.isInteger(s.opened) && s.opened >= 0 && s.opened <= 7 &&
     [1,...checkpointsFor(difficultyOf(s))].includes(s.start) && s.start <= s.room && Number.isSafeInteger(s.attempt) && s.attempt >= 0 &&
     (Number.isInteger(s.pass) && s.pass >= 0 && s.pass <= (difficultyOf(s) === 'hard' ? 2 : 1)) && typeof s.history === 'string' && /^[0-7]*$/.test(s.history) &&
     s.history.length === s.room - 1 && Number.isInteger(s.broken) && s.broken >= 0 && s.broken < LOOT_BASE && Array.isArray(s.party) && s.party.length > 0 && s.party.length <= MAX_PLAYERS &&
@@ -484,7 +491,7 @@ export function underBed(bounds, at, yaw, height, prone) {
   return false;
 }
 
-export const threatDuration = s => planRoom(s.seed, s.room, difficultyOf(s)).threat==='hush' ? 5.2 : PASS_TIME;
+export const threatDuration = s => (planRoom(s.seed, s.room, difficultyOf(s)).threat==='hush' ? 5.2 : PASS_TIME) * (1 + .25 * Math.max(0, s.room - 2 - threatStartRoom(s)));
 // Accumulate a short stillness window; a single frame of releasing a key is not enough.
 export function stillness(previous,position,dt){
   if(!position || !previous || !Number.isFinite(dt)||dt<=0||dt>1)return 0;

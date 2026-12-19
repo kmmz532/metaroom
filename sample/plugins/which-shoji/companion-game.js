@@ -1,6 +1,9 @@
 import { fearAction, fearLevel } from '../night-hotel/api/fear-state.js';
 import { ROOM_COUNT, SHOJI_AREA } from '../../rooms/which-shoji/layout.js';
 
+// Without an order, seconds given to the people to open the next door themselves.
+const HELP_DELAY = 10;
+
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // Translate a Shoji encounter to the shared horror presentation phases.
 // Nearby companions hear a warning, but distant party members stay calm.
@@ -28,10 +31,10 @@ export function shojiDoorChoice(plan, step) {
 
 export function createShojiCompanion({ session, world, paused, join, leave, partyId, act, reachable }) {
   const { roomAt: locate, contains, spawn } = world;
-  let previousRun, bodyRecord, down = false, crouched = false, allowLow = false, busy = false, hiding = null;
+  let previousRun, bodyRecord, down = false, crouched = false, allowLow = false, busy = false, hiding = null, gesture = null, helpRoom = -1, helpTime = 0;
   const closest = (items, at, room, filter = () => true) => items.filter(item => item.room === room && filter(item))
     .sort((a, b) => distance(a.target, at) - distance(b.target, at))[0];
-  const reset = () => { previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = null; };
+  const reset = () => { previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
   return {
     active() { const on = Boolean(session()); if (!on) reset(); return on; },
     paused,
@@ -62,13 +65,14 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         { time: Math.ceil(run.encounter.duration - run.encounter.time) }]);
       return [['hotel.ai.room', { number: Math.min(ROOM_COUNT, run.next + 1), count: ROOM_COUNT }], ...facts];
     },
-    update(body, order, _dt, { auto = false, people = [] } = {}) {
+    update(body, order, dt, { auto = false, people = [] } = {}) {
       const run = session(), at = body.position;
       const room = locate(at);
       const startled = world.doors.some(door => door.room === room && door.timeout > 0) || Boolean(run?.plan[room]?.unease && run.isDimmed(room));
       const level = contains(at) ? fearLevel(shojiFearPhase(run, room, Boolean(run?.failureFor(body.id)), startled)) : 0;
+      if (gesture && (gesture.time -= dt) <= 0) gesture = null;
       const base = {
-        order, say: [], action: { area: SHOJI_AREA, ...fearAction(level) },
+        order, say: [], action: { area: SHOJI_AREA, ...fearAction(level), ...(gesture && { id: 'hotel-reach', params: gesture.params }) },
         // Respect the same expression preference as the hotel companion.
         present: (shown, { expressive }) => { if (!expressive) Object.assign(shown, fearAction(0)); }
       };
@@ -94,6 +98,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         busy = true;
         if (reachable(at, target.target, kind === 'door' ? 1.45 : 1.25)) {
           const done = act(body.id, kind, room, index, body);
+          if (done) gesture = { time: 1.1, params: { position: [target.target.x, kind === 'search' ? .4 : 1, target.target.z], mode: kind === 'charm' ? 'pickup' : 'reach', prop: '' } };
           return intent({ busy: true, face: target.target, order: done && order === 'open' && run.next !== room ? 'follow' : order });
         }
         return go(target.target, { busy: true, accept: p => reachable(p, target.target, kind === 'door' ? 1.45 : 1.25) });
@@ -112,17 +117,26 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         return go(shelter.target, { busy: true, run: true, reach: .3, accept: p => reachable(p, shelter.target, .45) });
       }
       hiding = null;
-      if (e && e.kind !== 'chase') return intent({});
+      const follow = () => {
+        const index = locate(friend.position);
+        const goal = index > room + 1 ? spawn(room + 1) : index < room - 1 ? spawn(room - 1) : friend.position;
+        return go(goal, { reach: index === room ? 1.7 : .35, run: false });
+      };
+      // The presence also walks through the rooms behind; the screen to hide behind is ahead.
+      if (e && e.kind !== 'chase') return room < e.room ? go(spawn(room + 1), { run: true, busy: true }) : intent({});
       const chase = e?.kind === 'chase';
       allowLow = Boolean(chase);
       crouched = Boolean(chase && world.lowClearance(at, 1.35));
       if (order === 'wait' && !chase && !solo) return intent({});
-      const advancing = chase || solo || order === 'open' || order === 'search' || auto;
+      // Help only where a person already is. Never go ahead of everyone.
+      const friendRoom = friend ? locate(friend.position) : -1;
+      if (helpRoom !== run.next) { helpRoom = run.next; helpTime = 0; }
+      const helping = auto && friendRoom === run.next;
+      if (helping) helpTime += dt;
+      const advancing = chase || solo || order === 'open' || order === 'search' || helping;
       if (!advancing || (room === 0 && run.next === 0 && order !== 'open' && !solo)) {
         if (!friend) return intent({});
-        const friendRoom = locate(friend.position);
-        const goal = friendRoom > room + 1 ? spawn(room + 1) : friendRoom < room - 1 ? spawn(room - 1) : friend.position;
-        return go(goal, { reach: friendRoom === room ? 1.7 : .35, run: false });
+        return follow();
       }
       if (room < run.next) return go(spawn(room + 1), { run: chase, crouch: crouched });
       if (room >= ROOM_COUNT) {
@@ -145,6 +159,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         if (plan.mode === 'key') return intent({});
       }
       if (order === 'search' && !chase) return intent({ order: 'follow' });
+      if (!chase && !solo && order !== 'open' && helpTime < HELP_DELAY) return follow();
       const index = shojiDoorChoice(plan, run.sequenceStep(room));
       const door = world.doors.find(d => d.room === room && d.index === index);
       if (!run.canOpen(room)) return chase && door ? go(door.target, { run: true, crouch: crouched, reach: .7 }) : intent({});

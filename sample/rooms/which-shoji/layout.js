@@ -96,6 +96,12 @@ export function createShojiPlan(seed) {
     const rule = sequence ? 'sequence' : puzzleRule(index);
     const wide = sequence && index >= 26;
     const choices = wide ? [...crests, ...EXTRA_CRESTS] : [...crests];
+    // Every door of the reception leads on. The rooms line up, so the aligned door is the middle one.
+    const anyDoor = index === 0;
+    if (anyDoor) {
+      const at = choices.indexOf(clue);
+      [choices[1], choices[at]] = [choices[at], choices[1]];
+    }
     // Shuffle five choices without changing the original three-choice stream.
     if (wide) for (let i = choices.length - 1; i > 0; i--) {
       const j = Math.floor(gameplayRoll(seed, index, 310 + i) * (i + 1));
@@ -106,7 +112,7 @@ export function createShojiPlan(seed) {
     const remaining = other.filter(crest => crest !== first);
     const order = sequence ? (wide && index >= 62 ? [first, remaining[Math.floor(gameplayRoll(seed, index, 320) * remaining.length)], clue] : [first, clue]) : [clue];
     return Object.freeze({
-      name, ...gameplay, clue, rule, order: Object.freeze(order),
+      name, ...gameplay, anyDoor, clue, rule, order: Object.freeze(order),
       clues: Object.freeze(rule === 'sequence' ? order : rule === 'missing' ? crests.filter(crest => crest !== clue) : [clue]),
       crests: Object.freeze(choices), clueSide
     });
@@ -137,7 +143,7 @@ export const ENTRY = Object.freeze({ x: SHOJI_ORIGIN.x, z: SHOJI_ORIGIN.z + 3.2 
 export const EXIT = Object.freeze({ x: SHOJI_ORIGIN.x, z: SHOJI_ORIGIN.z + threshold(ROOMS.length) + .4 });
 
 export function correctDoor(room, index) {
-  return room.crests[index] === room.clue;
+  return Boolean(room.anyDoor) || room.crests[index] === room.clue;
 }
 
 // Partition pieces leave exactly the three prescribed door openings.
@@ -158,6 +164,14 @@ export function surfaceAt(x, y, z) {
   if (type === 'bath') return 'stone';
   if (['corridor', 'store', 'exit'].includes(type)) return 'wood';
   return Math.abs(x) < 3.68 && Math.abs(z - roomCentre(index)) < 2.76 ? 'carpet' : 'wood';
+}
+
+// A presence walks from the rearmost member's room to the encounter's room, and back on odd passes.
+export function presencePlace({ room, from = room, time, duration, pass = 0 }) {
+  const count = room - from + 1, passed = Math.max(0, Math.min(1, time / duration));
+  const along = (pass % 2 ? 1 - passed : passed) * count;
+  const step = Math.min(count - 1, Math.floor(along));
+  return { room: from + step, fraction: along - step };
 }
 
 // Shared geometry for pursuit obstacles and creature navigation.
