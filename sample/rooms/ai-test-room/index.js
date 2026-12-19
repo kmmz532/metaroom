@@ -398,6 +398,17 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   aliasWheel.add(new THREE.LineSegments(aliasGeometry,
     new THREE.LineBasicMaterial({ color: 0xf5dc75 })));
   const aliasSteps = [Math.PI / 6, Math.PI / 4, Math.PI / 3];
+  // Compare the sampled motion with a continuously rotating reference spoke.
+  const aliasReference = new THREE.Group();
+  aliasReference.position.copy(aliasWheel.position);
+  aliasReference.position.x -= 0.015;
+  group.add(aliasReference);
+  const referenceGeometry = new THREE.BufferGeometry();
+  referenceGeometry.setAttribute('position', new THREE.Float32BufferAttribute([
+    0, 0.63, 0, 0, 0.71, 0
+  ], 3));
+  aliasReference.add(new THREE.LineSegments(referenceGeometry,
+    new THREE.LineBasicMaterial({ color: 0x75d9e8 })));
   const aliasNames = ['Backward', 'Still', 'Forward'];
   let aliasMode = 0, aliasTime = 0, aliasAngle = 0;
   host.registries.register('interactable', 'ai-test-motion-aliasing', {
@@ -409,11 +420,13 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
         aliasTime = 0;
         aliasAngle = 0;
         aliasWheel.rotation.x = 0;
+        aliasReference.rotation.x = 0;
       }
     } : null
   });
   hooks.on('frame', dt => {
     if (!group.visible) return;
+    aliasReference.rotation.x = (aliasReference.rotation.x + dt * aliasSteps[aliasMode] / 0.18) % (Math.PI * 2);
     aliasTime += dt;
     const steps = Math.floor(aliasTime / 0.18);
     if (!steps) return;
