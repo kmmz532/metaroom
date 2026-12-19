@@ -71,6 +71,29 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   const colliders = [{ minX: x - 0.7, maxX: x + 0.7, minZ: z - 0.7, maxZ: z + 0.7, topY: 0.7 }];
   colliders.push({ minX: x + diaryX - 0.75, maxX: x + diaryX + 0.75,
     minZ: z + diaryZ - 0.425, maxZ: z + diaryZ + 0.425, topY: 0.81 });
+  // A small reading lamp makes the diary corner feel like an inhabited place.
+  const lampShade = new THREE.MeshStandardMaterial({ color: 0xffd59a, emissive: 0x8b481b, emissiveIntensity: 0.65 });
+  box(diaryX - 0.53, 0.84, diaryZ - 0.25, 0.23, 0.06, 0.23, wood);
+  box(diaryX - 0.53, 1.04, diaryZ - 0.25, 0.035, 0.36, 0.035, wood);
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.17, 0.18, 16), lampShade);
+  shade.position.set(x + diaryX - 0.53, 1.25, z + diaryZ - 0.25);
+  group.add(shade);
+  const readingLight = new THREE.PointLight(0xffc987, 1.8, 2.5, 2);
+  readingLight.position.set(x + diaryX - 0.53, 1.13, z + diaryZ - 0.25);
+  group.add(readingLight);
+  let readingLampOn = true;
+  const lampTarget = { x: x + diaryX, z: z + diaryZ - 1.05 };
+  host.registries.register('interactable', 'ai-test-reading-lamp', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target: lampTarget, reach: 0.65,
+      name: 'Reading lamp', verb: readingLampOn ? 'Turn off' : 'Turn on',
+      run: () => {
+        readingLampOn = !readingLampOn;
+        readingLight.visible = readingLampOn;
+        lampShade.emissiveIntensity = readingLampOn ? 0.65 : 0;
+      }
+    } : null
+  });
   // Partition walls leave a 3.6 m opening between the original room and annex.
   for (const side of [-1, 1]) colliders.push({
     minX: x + (side < 0 ? -6 : 1.8), maxX: x + (side < 0 ? -1.8 : 6),
