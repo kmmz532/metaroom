@@ -314,7 +314,7 @@ export default function whichShoji() {
               if (!active() || !run || door.open || currentRoom() !== door.room ||
                   !world.doors.includes(door) || !canReachDoor(player.group.position, door)) return;
               if (requestAction('door', door.room, door.index)) return;
-              const result = run.select(door.room, door.index);
+              const result = run.select(door.room, door.index, 'local', Boolean(mp.selfId() && remotes.some(peer => peer.action?.area === SHOJI_AREA)));
               if (!result) return;
               if (result === 'locked') { showToast(t('sample.shoji.locked')); return; }
               door.open = true;
@@ -379,7 +379,7 @@ export default function whichShoji() {
         if (!target || !shortApproach(remote.position, target.target, 1.65) || !clearApproach(remote.position, target.target, world.colliders())) return;
         if (kind === 'door') {
           if (target.open) return;
-          const result = run.select(room, index);
+          const result = run.select(room, index, id, true);
           if (!result || result === 'locked') return;
           target.open = true;
           if (result === 'wrong') target.timeout = chapterAt(room).wrongSeconds;
