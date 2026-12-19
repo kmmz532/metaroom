@@ -100,7 +100,10 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     if (hard && !protectedRoom) {
       penalty = wrongDoorPenalty(random());
       if (penalty === 'eliminated' && !fail('wrong-door')) penalty = 'warded';
-      if (penalty === 'blackout') blackouts.add(room);
+      if (penalty === 'blackout') {
+        if (encounter?.kind === 'chase') penalty = 'delay';
+        else blackouts.add(room);
+      }
     } else if (count >= 2 && !encounter && !protectedRoom && !cursed.has(room)) {
       cursed.add(room); startEncounter(room, 'listener');
     }
@@ -120,7 +123,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     isDimmed(room) { return dimmed.has(room); },
     isBlackout(room) { return blackouts.has(room); },
     restoreLight(room) {
-      if (failure || complete || encounter || room !== next || !blackouts.has(room)) return false;
+      if (failure || complete || (encounter && encounter.kind !== 'chase') || room !== next || !blackouts.has(room)) return false;
       blackouts.delete(room); dimmed.delete(room); return true;
     },
     charmTaken(room) { return charmsTaken.has(room); },
