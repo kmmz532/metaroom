@@ -750,21 +750,32 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       show();
     };
     // Keep each tile identifiable even when the sequence is not flashing.
-    const paint = active => tiles.forEach((tile, i) => {
-      tile.material.color.setHex(colors[i]).multiplyScalar(i === active ? 1 : 0.32);
-      tile.material.emissive.setHex(colors[i]);
-      tile.material.emissiveIntensity = i === active ? 0.45 : 0;
-      // Raise the active tile as a second cue independent of colour.
-      tile.position.y = i === active ? 0.91 : 0.79;
-      memorySymbols[i].position.y = tile.position.y + 0.075;
-    });
+    let paintedTile = null;
+    const paint = active => {
+      if (paintedTile === active) return;
+      paintedTile = active;
+      tiles.forEach((tile, i) => {
+        tile.material.color.setHex(colors[i]).multiplyScalar(i === active ? 1 : 0.32);
+        tile.material.emissive.setHex(colors[i]);
+        tile.material.emissiveIntensity = i === active ? 0.45 : 0;
+        // Raise the active tile as a second cue independent of colour.
+        tile.position.y = i === active ? 0.91 : 0.79;
+        memorySymbols[i].position.y = tile.position.y + 0.075;
+      });
+    };
     paint(-1);
     hooks.on('frame', dt => {
-      if (!group.visible || phase !== 'show') return;
+      if (!group.visible) return;
+      if (phase === 'input') {
+        elapsed += dt;
+        if (elapsed >= 0.18) paint(-1);
+        return;
+      }
+      if (phase !== 'show') return;
       elapsed += dt;
       const step = Math.floor(elapsed / 0.8);
       if (step >= sequence.length) {
-        phase = 'input'; paint(-1);
+        phase = 'input'; elapsed = 0; paint(-1);
         indicator.material.color.setHex(0x75d9e8);
       } else paint(elapsed % 0.8 < 0.5 ? sequence[step] : -1);
     });
@@ -786,6 +797,8 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
           }
           entered++;
           updateMarkers();
+          paint(i);
+          elapsed = 0;
           if (entered === sequence.length) {
             phase = 'won'; indicator.material.color.setHex(0x76c98b); paint(-1);
           }
