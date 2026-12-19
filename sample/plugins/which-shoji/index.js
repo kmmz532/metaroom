@@ -1,12 +1,10 @@
 import * as THREE from 'three';
-import { clearApproach, shortApproach, createCheckpointStore, failureFrame, renderFailureFrame, createHorrorInstruction, createStamina, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, anxiousGaze, playExhaustion, HORROR_DIFFICULTIES } from '../night-hotel/api/index.js';
+import { clearApproach, shortApproach, createCheckpointStore, failureFrame, renderFailureFrame, createHorrorInstruction, createStamina, createStaminaMeter, createInventorySlots, registerSlotKeys, createStateChannel, createHotelSound, createHotelTouchUi, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, anxiousGaze, playExhaustion, HORROR_DIFFICULTIES } from '../night-hotel/api/index.js';
 import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createShojiRun, shojiCheckpoints } from './game.js';
 import { createShojiCompanion, inShoji, shojiRoomAt } from './companion-game.js';
 import { roomProgress, updateShojiParty } from './party.js';
-import { createHotelSound } from '../night-hotel/sound.js';
-import { createHotelTouchUi } from '../night-hotel/touch-ui.js';
 import '../night-hotel/style.css';
 import './style.css';
 import { createWhichShoji } from '../../rooms/which-shoji/index.js';
@@ -30,7 +28,9 @@ export default function whichShoji() {
       const inventoryId = () => authority() ? 'local' : mp.selfId() ?? lastGuestId;
       let lastGuestId = 'local';
       const send = (kind, data) => hooks.emit('multiplayer:send', `which-shoji:${kind}`, data);
-      let syncClock = 0, serial = 0, receivedSerial = -1, lastHost = null, silence = 0;
+      const states = createStateChannel(message => send('state', message));
+      const publish = () => states.publish(run.snapshot());
+      let syncClock = 0, silence = 0;
       let disconnectedGuest = false;
       const sound = createHotelSound(context.plugin('audio'));
       const playSound = (kind, gain) => sound.play(({ key: 'pickup', empty: 'door-impact', listener: 'distant-creak-2', failure: 'fail', warning: 'warning' })[kind] || kind, gain);
@@ -61,34 +61,21 @@ export default function whichShoji() {
       const instruction = createHorrorInstruction(progressRule, guide);
       const progressTitle = document.createElement('div'); progressTitle.className = 'which-shoji-progress-title';
       const progressItems = document.createElement('div'); progressItems.className = 'night-hotel-inventory';
-      const slots = Array.from({ length: 5 }, () => {
-        const slot = document.createElement('button'); slot.type = 'button'; slot.disabled = true;
-        const label = document.createElement('span'); slot.append(label); progressItems.append(slot);
-        const discard = () => {
-          if (!active() || !run || localFailure()) return;
-          const index = slots.findIndex(entry => entry.slot === slot) - Number(run.hasKey(currentRoom()) && run.next === currentRoom());
-          if (!requestAction('discard', currentRoom(), index)) run.discardItem(index);
-        };
-        slot.addEventListener('click', () => {
-          if (!active() || !run) return;
-          const index = slots.findIndex(entry => entry.slot === slot) - Number(run.hasKey(currentRoom()) && run.next === currentRoom());
-          if (!authority()) { requestAction('use', currentRoom(), index); return; }
-          if (run.useItem(index, amount => stamina.recover(amount))) sound.play('pickup', .5);
-        });
-        slot.addEventListener('contextmenu', event => { event.preventDefault(); if (event.pointerType !== 'touch') discard(); });
-        let hold = null;
-        const cancelHold = () => { if (hold !== null) clearTimeout(hold); hold = null; };
-        slot.addEventListener('pointerdown', event => {
-          if (event.pointerType !== 'touch') return;
-          cancelHold(); hold = setTimeout(() => { hold = null; discard(); }, 700);
-        });
-        for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) slot.addEventListener(type, cancelHold);
-        context.onDispose(cancelHold);
-        return { slot, label };
+      // The key of the room is shown first, in front of the items that can be used or discarded.
+      const keyShown = () => run.hasKey(currentRoom()) && run.next === currentRoom();
+      const itemAction = (kind, apply) => slot => {
+        if (!active() || !run || localFailure() || run.complete) return;
+        const index = slot - Number(keyShown());
+        if (index >= 0 && !requestAction(kind, currentRoom(), index)) apply(index);
+      };
+      const useItem = itemAction('use', index => { if (run.useItem(index, amount => stamina.recover(amount))) sound.play('pickup', .5); });
+      const slots = createInventorySlots({
+        container: progressItems, emptyLabel: t('hotel.emptySlot'), onUse: useItem,
+        onDiscard: itemAction('discard', index => run.discardItem(index))
       });
-      const staminaMeter = document.createElement('progress'); staminaMeter.className = 'which-shoji-stamina'; staminaMeter.max = 100;
-      staminaMeter.setAttribute('aria-label', t('sample.shoji.stamina'));
-      progress.append(progressTitle, progressNumber, staminaMeter);
+      registerSlotKeys({ hooks, app: context.app, enabled: () => active() && Boolean(run) && !localFailure(), press: useItem });
+      const staminaMeter = createStaminaMeter(progressItems, t('sample.shoji.stamina'));
+      progress.append(progressTitle, progressNumber);
       const gameHud = document.createElement('section');
       gameHud.className = 'night-hotel-hud which-shoji-hud'; gameHud.hidden = true;
       const vignette = document.createElement('div'); vignette.className = 'night-hotel-vignette';
@@ -208,7 +195,7 @@ export default function whichShoji() {
       hooks.on('portal:enter', ({ id }) => {
         if (id === 'which-shoji-entrance') {
           if (authority()) startRun(seed());
-          else { run = null; receivedSerial = -1; silence = 0; send('join', {}); }
+          else { run = null; states.reset(); silence = 0; send('join', {}); }
           showToast(t('sample.shoji.guide'));
         }
         if (id === 'which-shoji-exit' && run?.finish()) { sound.stop(); sound.play('success', .6); openResult(); }
@@ -393,7 +380,7 @@ export default function whichShoji() {
         if (kind === 'discard' || kind === 'use') {
           if (kind === 'discard') run.discardItem(index, id);
           else if (run.useItem(index, () => true, id)) send('recover', { to: id, seed: run.seed, start: run.start });
-          send('state', { seq: ++serial, state: run.snapshot() });
+          publish();
           return;
         }
         if (room !== run.next) return;
@@ -414,7 +401,7 @@ export default function whichShoji() {
         } else if (kind === 'search') changed = Boolean(run.search(room, index, id));
         else if (kind === 'charm') changed = run.collectCharm(room, id);
         else if (kind === 'lamp') changed = run.restoreLight(room);
-        if (changed && mp.selfId()) send('state', { seq: ++serial, state: run.snapshot() });
+        if (changed && mp.selfId()) publish();
         return changed;
       }
       hooks.on('multiplayer:event', (name, data, { id }) => {
@@ -422,35 +409,35 @@ export default function whichShoji() {
         if (disconnectedGuest && mp.selfId() && id === mp.hostId()) disconnectedGuest = false;
         if (authority()) {
           if (name === 'which-shoji:act' && mp.members().includes(id)) hostAct(id, data);
-          if (name === 'which-shoji:join' && mp.members().includes(id) && run) send('state', { seq: ++serial, state: run.snapshot() });
+          if (name === 'which-shoji:join' && mp.members().includes(id) && run) publish();
           return;
         }
         if (id === mp.hostId() && name === 'which-shoji:recover' && data?.to === mp.selfId() && run && data.seed === run.seed && data.start === run.start) {
           if (!localFailure()) { stamina.recover(40); playSound('pickup'); } return;
         }
-        if (lastHost !== mp.hostId()) { lastHost = mp.hostId(); receivedSerial = -1; }
-        if (id !== mp.hostId() || name !== 'which-shoji:state' || !Number.isSafeInteger(data?.seq) || data.seq <= receivedSerial) return;
-        const state = data.state;
-        if (!state || !Number.isInteger(state.seed) || !Number.isInteger(state.start) || !HORROR_DIFFICULTIES.includes(state.difficulty)) return;
+        if (id === mp.hostId() && name === 'which-shoji:state' && states.accept(data, id, receiveState)) silence = 0;
+      });
+      function receiveState(state) {
+        if (!state || !Number.isInteger(state.seed) || !Number.isInteger(state.start) || !HORROR_DIFFICULTIES.includes(state.difficulty)) return false;
         if (!run || run.seed !== state.seed || run.start !== state.start || run.difficulty !== state.difficulty) {
           const candidate = createShojiRun(state.seed, state.start, state.difficulty);
-          if (!candidate.applySnapshot(state)) return;
+          if (!candidate.applySnapshot(state)) return false;
           startRun(state.seed, state.start, state.difficulty);
           placePlayer(Math.min(ROOM_COUNT - 1, state.next));
         }
         const wasDead = Boolean(localFailure());
-        if (!run.applySnapshot(state)) return;
+        if (!run.applySnapshot(state)) return false;
         if (wasDead && !localFailure()) {
           placePlayer(Math.min(ROOM_COUNT - 1, run.checkpoint));
           stamina.reset(); failureClock = 0; resultShown = false;
           if (context.dialog.isDialogOpen('which-shoji-result')) context.dialog.closeDialog();
         }
-        receivedSerial = data.seq; silence = 0;
         world.markProgress(run.next);
-      });
+        return true;
+      }
       hooks.on('multiplayer:leave', () => {
-        if (active() && run && lastHost && !mp.isHost()) disconnectedGuest = true;
-        remotes = []; remoteMotion.clear(); receivedSerial = -1; lastHost = null; silence = 0;
+        if (active() && run && states.host() && !mp.isHost()) disconnectedGuest = true;
+        remotes = []; remoteMotion.clear(); states.reset(); silence = 0;
       });
       hooks.on('frame', dt => {
         if (!active()) { disconnectedGuest = false; aiId = null; remoteMotion.clear(); }
@@ -503,7 +490,7 @@ export default function whichShoji() {
         if (lastWards !== run.wards) { lastWards = run.wards; playSound('key'); showToast(t('sample.shoji.warded')); }
         if (authority() && mp.selfId()) {
           syncClock += step;
-          if (syncClock >= .25) { syncClock = 0; send('state', { seq: ++serial, state: run.snapshot() }); }
+          if (syncClock >= .25) { syncClock = 0; publish(); }
         }
         const cameraRoom = spectating() ? shojiRoomAt(spectatorTarget().position) : room;
         const occupiedRooms = peers.filter(peer => peer.position && !run.failureFor(partyId(peer.id))).map(peer => shojiRoomAt(peer.position));
@@ -546,16 +533,10 @@ export default function whichShoji() {
         progress.classList.toggle('danger', Boolean(e || localFailure()));
         const urgent = Boolean(e || localFailure());
         instruction(detail, urgent, urgent);
-        const items = run.inventoryFor(inventoryId()).map(code => t('sample.shoji.' + code));
-        if (run.hasKey(room) && run.next === room) items.unshift(t('sample.shoji.keyCarried'));
-        slots.forEach(({ slot, label }, i) => {
-          const item = items[i] || '';
-          if (label.textContent !== item) label.textContent = item;
-          slot.dataset.empty = String(!item); slot.title = item;
-          slot.disabled = !item || Boolean(localFailure() || run.complete);
-          slot.setAttribute('aria-label', item || t('hotel.emptySlot'));
-        });
-        staminaMeter.hidden = run.difficulty !== 'hard'; staminaMeter.value = stamina.value;
+        const items = run.inventoryFor(inventoryId()).map(code => ({ id: code, label: t('sample.shoji.' + code) }));
+        if (keyShown()) items.unshift({ id: 'key', label: t('sample.shoji.keyCarried') });
+        slots.nodes.forEach((_, i) => slots.set(i, items[i] ?? null, { disabled: Boolean(localFailure() || run.complete) }));
+        staminaMeter.update(stamina, run.difficulty === 'hard' && !localFailure() && !run.complete);
         if (!localFailure() && room !== lastSaved && room <= run.next && shojiCheckpoints(run.difficulty).includes(room + 1)) {
           lastSaved = room;
           try { if (checkpointsFor(run.difficulty).save(window.localStorage, room + 1, run.seed)) showToast(t('sample.shoji.saved')); } catch { /* Storage may be unavailable. */ }
@@ -564,6 +545,7 @@ export default function whichShoji() {
       context.onDispose(() => {
         if (touchActive) touchUi.leave();
         fearExpression.set(false);
+        slots.dispose();
         inward(); back(); finish();
         sound.dispose(); ledger.dispose(); gameHud.remove(); world.dispose();
       });

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createHotelTouchUi} from '../plugins/night-hotel/touch-ui.js';
+import {createHotelTouchUi} from '../plugins/night-hotel/api/touch-ui.js';
 test('hotel touch controls reuse guarded commands and restore lobby class',()=>{
  const old=globalThis.document,classes=new Set(),calls=[];
  const node=()=>({children:[],listeners:{},attributes:{},dataset:{},append(...nodes){this.children.push(...nodes);},setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},hasAttribute(k){return Object.hasOwn(this.attributes,k);},toggleAttribute(k,force){const on=force??!this.hasAttribute(k);if(on)this.attributes[k]='';else delete this.attributes[k];return on;},addEventListener(k,v){this.listeners[k]=v;}});

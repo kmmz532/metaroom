@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {furnishRoom,footprint,overlaps,closetSlots,closetClearance,dresserPlacement} from '../rooms/night-hotel/layout.js';
 import { planRoom, roomPositions } from '../rooms/night-hotel/room-plan.js';
-import {ambientAnchor,ambientLight,loopLevels} from '../plugins/night-hotel/sound.js';
+import {ambientAnchor,ambientLight,loopLevels} from '../plugins/night-hotel/api/sound.js';
 test('optional furnishing avoids reserved paths and mandatory furniture',()=>{
  let added=0;
  for(let seed=0;seed<20;seed++)for(const [i,p] of roomPositions(seed).entries()){

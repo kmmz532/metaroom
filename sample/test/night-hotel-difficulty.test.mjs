@@ -4,7 +4,7 @@ import { createRun, difficultyOf, validSnapshot, warningTime, searchHintDelay, h
 import { roomPositions } from '../rooms/night-hotel/room-plan.js';
 import {loadCheckpoints, saveCheckpoint} from '../plugins/night-hotel/save.js';
 import {createResult, bestResult} from '../plugins/night-hotel/results.js';
-import {threatWarningLight, threatWarningSound} from '../plugins/night-hotel/sound.js';
+import {threatWarningLight, threatWarningSound} from '../plugins/night-hotel/api/sound.js';
 
 test('difficulty changes only at reception and is shared in snapshots',()=>{
  const run=createRun(42,'host');

@@ -1,5 +1,5 @@
 import { perceivedPhase, junctionBacktrack } from './game.js';
-import { createStamina, createHostWatch, failureFrame, assistProgress, clearApproach, directAssist, shortApproach, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, anxiousGaze, playExhaustion, ease } from './api/index.js';
+import { createStamina, createStaminaMeter, createStateChannel, registerSlotKeys, createHostWatch, failureFrame, assistProgress, clearApproach, directAssist, shortApproach, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, anxiousGaze, playExhaustion, ease } from './api/index.js';
 import { createFearFace } from '../surprised/scared-face.js';
 import { beamAim, createEquipment, mergeEquipmentPose } from './item-draw.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { createRun, MAX_PLAYERS, othersClosetMoves, isEliminated, livingMembers, difficultyOf, searchHintDelay, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, firstRoom, checkpoint, checkpointsFor, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, INVENTORY_CAPACITY, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS, CHASE_MIN_SPEED, CHASE_CROUCH_SPEED } from './game.js';
 import { doorNumber, planRoom, ROOM_COUNT, roomPositions, isChaseRoom } from '../../rooms/night-hotel/room-plan.js';
 import { createDoor, createPalette, disposeHotel, doorHandleAt } from '../../rooms/night-hotel/index.js';
-import { createHotelSound, ambientAnchor, ambientLight, threatWarningLight, threatWarningSound } from './sound.js';
+import { createHotelSound, ambientAnchor, ambientLight, threatWarningLight, threatWarningSound } from './api/sound.js';
 import { createFlashlight, createRemoteBeams } from '../../rooms/night-hotel/flashlight.js';
 import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import { difficultyTable } from './terminal-content.js';
@@ -16,7 +16,7 @@ import { loadCheckpoints, saveCheckpoint } from './save.js';
 import { createResult, loadResults, storeResult, resultReady } from './results.js';
 import { resultView, historyView, unavailableResultView } from './result-view.js';
 import { createHotelHud } from './hud.js';
-import { createHotelTouchUi } from './touch-ui.js';
+import { createHotelTouchUi } from './api/touch-ui.js';
 import { prefetchHotelArt } from '../../rooms/night-hotel/art.js';
 import { lighterModel, lockpickModel, keyModel, disposeItem, lockFrame, placeHandTool, resetHeldModels } from '../../rooms/night-hotel/items.js';
 import { createHotelLights } from '../../rooms/night-hotel/render.js';
@@ -82,8 +82,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let run = null;
       let snapshot = null;
       let requested = false;
-      let serial = 0;
-      let lastSerial = -1;
+      const states = createStateChannel((message) => send('state', message));
       let rooms = [];
       let builtSeed = null;
       let positions = [];
@@ -157,20 +156,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const forward = new THREE.Vector3();
       let savedMark = '';
 
-      const ui = createHotelHud(t, context.renderer);
-      const {hud,title,items,retry,result:resultButton} = ui;
+      const ui = createHotelHud(t, context.renderer, { press: (index) => selectSlot(index) });
+      const {hud,title,retry,result:resultButton} = ui;
       document.body.append(hud);
-      const staminaMeter = document.createElement('progress');
-      staminaMeter.max = 100;
-      staminaMeter.value = 100;
-      
-      staminaMeter.setAttribute('aria-label', 'Stamina');
-      staminaMeter.className = 'night-hotel-stamina';
-      const staminaTrack = document.createElement('div');
-      staminaTrack.className = 'night-hotel-stamina-track';
-      staminaTrack.hidden = true;
-      staminaTrack.append(staminaMeter);
-      hud.querySelector('.night-hotel-inventory').append(staminaTrack);
+      const staminaMeter = createStaminaMeter(hud.querySelector('.night-hotel-inventory'), t('hotel.stamina'));
       const stamina = createStamina();
       let staminaRun = '';
       const touchUi=createHotelTouchUi({hud,app:context.app,hooks,player,t});
@@ -829,12 +818,12 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       function publish() {
         if (!run) {
-          send('state', { seq: ++serial, s: null });
+          states.publish(null);
           return;
         }
         const s = run.snapshot();
         apply(s);
-        send('state', { seq: ++serial, s });
+        states.publish(s);
         networkClock = 0;
       }
       function startSession() {
@@ -1131,11 +1120,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (!authority()) {
           if (id !== mp.hostId()) return;
           if (kind === 'knock-sound') { if (typeof data?.from === 'string' && data.from !== self()) receiveKnock(data,data.from); return; }
-          if (kind === 'state' && Number.isSafeInteger(data?.seq) && data.seq > lastSerial && (data.s === null || validSnapshot(data.s))) {
-            lastSerial = data.seq;
-            hostWatch.reset();
-            if (data.s === null) { requested = false; snapshot = null; returnLobby(); }
-            else if (requested) apply(data.s);
+          if (kind === 'state') {
+            states.accept(data, id, (s) => {
+              if (s !== null && !validSnapshot(s)) return false;
+              hostWatch.reset();
+              if (s === null) { requested = false; snapshot = null; returnLobby(); }
+              else if (requested) apply(s);
+              return true;
+            });
           } else if(kind==='spider-trap'&&requested&&data?.seed===snapshot?.seed&&data?.attempt===snapshot?.attempt&&Number.isInteger(data.room)&&Number.isInteger(data.index)) {
             spiderTrap(data);
           } else if(kind==='closet-pressure'&&requested&&data?.to===self()&&typeof data.forced==='boolean') {
@@ -1164,7 +1156,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             if(now-lastSyncReply>=500){
               lastSyncReply=now;
               // A recovery request needs only the snapshot, not another local apply.
-              send('state',{seq:++serial,s:run.snapshot()});
+              states.publish(run.snapshot());
             }
           }else send('session-ended',{to:id});
         } else if (kind === 'leave' && run) {
@@ -1183,7 +1175,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           returnLobby();
         }
         if (!run) { requested = false; snapshot = null; returnLobby(); }
-        lastSerial = -1;
+        states.reset();
       });
       function selectSlot(index) {
         if(!inHotel()||spectating()||localHidden||hideMotion||travel||context.app.modal.isOpen()||terminal(snapshot.phase))return;
@@ -1193,15 +1185,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(equipment.held==='F'&&selectedCode!=='F')sound.play('switch',.35);
       }
       function toggleLight(){const n=inventoryOf(snapshot??{party:[]},self()).indexOf('F');if(n>=0)selectSlot(n);}
-      items.forEach((button,index)=>button.addEventListener('click',()=>selectSlot(index)));
       // 1〜5は、ホテルの中だけ持ち物の選択に使う（外では視点の切り替えなど、部屋のキーのまま）。
       // キー割り当てに登録すると、重なったほかの操作のキーが別のキーへ移ってしまう
       for(let n=0;n<5;n++)context.register('command','hotelSlot'+(n+1),()=>selectSlot(n));
-      hooks.guard('input:keydown',(e)=>{
-        const slot=/^Digit([1-5])$/.exec(e.code);
-        if(!slot||!inHotel()||spectating()||e.repeat||e.ctrlKey||e.altKey||e.metaKey||context.app.modal.isOpen()||context.app.menu.state.open||context.app.dialog.isDialogOpen()||e.target.closest?.('input, textarea'))return true;
-        e.preventDefault();selectSlot(Number(slot[1])-1);return false;
-      });
+      registerSlotKeys({ hooks, app: context.app, enabled: () => inHotel() && !spectating(), press: selectSlot });
       retry.addEventListener('click', () => restart());
       context.register('command', 'hotelFlashlight', toggleLight);
       if (context.plugin('command', { optional: true })) {
@@ -1453,14 +1440,13 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       function updateSupplies(dt){
         const hard = inHotel() && Boolean(snapshot) && difficultyOf(snapshot) === 'hard';
-        staminaTrack.hidden = !hard;
         const key = hard ? `${snapshot.seed}:${snapshot.attempt}` : '';
         if (key !== staminaRun) { staminaRun = key; stamina.reset(); }
         if (hard) {
           if (stamina.takeExhaustion()) playBreath();
           stamina.tick(dt, player.sitState.active && player.sitState.phase === 'seated');
-          staminaMeter.value = stamina.value;
         }
+        staminaMeter.update(stamina, hard);
         if(!inHotel()||!snapshot||terminal(snapshot.phase)||spectating())return;
         const bag=syncInventory(snapshot);
         if(!context.app.modal.isOpen()||mp.isConnected()){
@@ -1552,7 +1538,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if (recovery==='leave') {
             if(mp.isConnected())send('leave',{});
             requested = false;
-            lastSerial = -1;
+            states.reset();
             snapshot = null;
             if (!localRoom) position(origin.returnPosition, 0);
             returnLobby();
@@ -1749,9 +1735,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const roomLabel = junctionBacktrack(s) ? '---' : doorNumber(number);
         if (title.textContent !== roomLabel) title.textContent = roomLabel;
         ui.update(s,room,battery,selected,glowTime,self(),lighterFuel,Boolean(localHidden)||terminal(s.phase));
-        staminaTrack.hidden = difficultyOf(s) !== 'hard' || spectating() || terminal(s.phase);
-        staminaMeter.value = stamina.value;
-        staminaMeter.dataset.spent = String(stamina.spent);
+        staminaMeter.update(stamina, difficultyOf(s) === 'hard' && !spectating() && !terminal(s.phase));
         touchUi.update(frozen()||terminal(s.phase),terminal(s.phase));
         const message = s.phase === 'failed' ? 'failed' : s.phase === 'complete' ? 'complete' : s.phase==='chase-intro'?'chaseIntro':s.phase==='chase'?'chaseRun':
           s.phase === 'warning' ? 'warning' : s.phase === 'passing' ? 'passing' : s.phase === 'rebound' ? 'rebound' : s.phase === 'waiting' ? 'presence' :

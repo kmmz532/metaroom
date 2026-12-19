@@ -75,3 +75,61 @@ test('fear grows with the phase and is calmer with reduced motion', () => {
   assert.deepEqual(api.fearPose(0, false), { tremor: 0, anxiousGaze: 0 });
   assert.equal(api.fearPose(1, true).tremor, 0);
 });
+test('game states are applied in order, and a new host counts from its own start', () => {
+  const messages = [], applied = [];
+  const host = api.createStateChannel((message) => messages.push(message));
+  for (const state of ['a', 'b', null]) host.publish(state);
+  const guest = api.createStateChannel(() => {});
+  const apply = (state) => { applied.push(state); };
+  assert.equal(guest.accept(messages[1], 'h1', apply), true);
+  assert.equal(guest.accept(messages[0], 'h1', apply), false, 'late');
+  assert.equal(guest.accept(messages[1], 'h1', apply), false, 'twice');
+  assert.equal(guest.accept(messages[2], 'h1', () => false), false, 'refused');
+  assert.equal(guest.accept(messages[2], 'h1', apply), true, 'a refused state does not use up its number');
+  assert.equal(guest.accept(messages[0], 'h2', apply), true);
+  assert.equal(guest.accept({ seq: 'x', s: 1 }, 'h2', apply), false);
+  assert.deepEqual(applied, ['b', null, 'a']);
+  assert.equal(guest.host(), 'h2');
+});
+test('item slots are used by a press, and a long touch discards without using the next item', (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const old = globalThis.document;
+  const node = () => ({
+    children: [], listeners: {}, dataset: {}, style: { setProperty() {} }, textContent: '',
+    append(...nodes) { this.children.push(...nodes); }, setAttribute(name, value) { this[name] = value; },
+    removeAttribute(name) { delete this[name]; }, addEventListener(type, run) { this.listeners[type] = run; }
+  });
+  globalThis.document = { createElement: node };
+  try {
+    const calls = [];
+    const bag = api.createInventorySlots({ container: node(), emptyLabel: 'empty', onUse: (i) => calls.push(['use', i]), onDiscard: (i) => calls.push(['discard', i]) });
+    const [first, second] = bag.nodes;
+    bag.set(0, { id: 'herb', label: 'Herb' });
+    bag.set(1, null);
+    assert.equal(first.disabled, false);
+    assert.equal(first['aria-label'], 'Herb');
+    assert.equal(second.disabled, true);
+    assert.equal(second['aria-label'], 'empty');
+    const touch = { pointerType: 'touch', stopPropagation() {} };
+    first.listeners.pointerdown(touch); first.listeners.pointerup(); first.listeners.click();
+    first.listeners.pointerdown(touch); context.mock.timers.tick(800); first.listeners.pointerup(); first.listeners.click();
+    first.listeners.pointerdown(touch); first.listeners.click();
+    assert.deepEqual(calls, [['use', 0], ['discard', 0], ['use', 0]]);
+  } finally { globalThis.document = old; }
+});
+test('number keys press a slot only while the game accepts them', () => {
+  let guard, enabled = true, dialog = false;
+  const pressed = [];
+  api.registerSlotKeys({
+    hooks: { guard: (name, run) => { guard = run; } }, enabled: () => enabled, press: (i) => pressed.push(i),
+    app: { modal: { isOpen: () => false }, menu: { state: { open: false } }, dialog: { isDialogOpen: () => dialog } }
+  });
+  const key = (code, more) => guard({ code, target: {}, preventDefault() {}, ...more });
+  assert.equal(key('Digit3'), false);
+  assert.equal(key('Digit6'), true);
+  assert.equal(key('KeyA'), true);
+  assert.equal(key('Digit1', { ctrlKey: true }), true);
+  dialog = true; assert.equal(key('Digit1'), true); dialog = false;
+  enabled = false; assert.equal(key('Digit1'), true);
+  assert.deepEqual(pressed, [2]);
+});

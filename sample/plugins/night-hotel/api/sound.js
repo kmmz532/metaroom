@@ -1,7 +1,7 @@
-import { chaseFootfall } from '../../rooms/night-hotel/chase-layout.js';
+import { chaseFootfall } from '../../../rooms/night-hotel/chase-layout.js';
 // Hotel sound direction: quiet ambience that comes and goes, occasional noises, the approaching threat, heartbeat and chase music.
 // Recordings are CC0 (see rooms/night-hotel/CREDITS.md). Playback and the volume setting belong to the audio plugin.
-import { CHASE_END, CHASE_START, ROOM_COUNT } from '../../rooms/night-hotel/room-plan.js';
+import { CHASE_END, CHASE_START, ROOM_COUNT } from '../../../rooms/night-hotel/room-plan.js';
 
 const DISTANT = ['creak-1', 'door', 'creak-2', 'knock', 'moan'];
 const THREATENED = ['waiting', 'warning', 'passing', 'rebound', 'chase-intro', 'chase'];
@@ -66,7 +66,7 @@ export function createHotelSound(audio, random = Math.random) {
     if (loaded) return;
     loaded = true;
     audio.addEffect('night-hotel/door-impact', { url: doorImpactUrl() });
-    const files = import.meta.glob('./assets/*.mp3', { eager: true, query: '?url', import: 'default' });
+    const files = import.meta.glob('../assets/*.mp3', { eager: true, query: '?url', import: 'default' });
     for (const [path, url] of Object.entries(files)) recordings.set(path.split('/').at(-1).replace(/\.mp3$/, ''), url);
     for (const name of recordings.keys()) if (!MUSIC.includes(name.replace(/^loop-/, ''))) prepare(name);
   }

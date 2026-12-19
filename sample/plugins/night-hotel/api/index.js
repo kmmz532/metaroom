@@ -4,6 +4,11 @@ export { createStamina, EXHAUSTION_ACTION, EXHAUSTION_SECONDS } from './stamina.
 export { createHostWatch } from './connection-watch.js';
 export { failureFrame, renderFailureFrame } from './failure-sequence.js';
 export { createHorrorInstruction } from './hud.js';
+export { createInventorySlots, registerSlotKeys } from './inventory-slots.js';
+export { createStaminaMeter } from './stamina-meter.js';
+export { createStateChannel } from './state-channel.js';
+export { createHotelTouchUi } from './touch-ui.js';
+export { createHotelSound } from './sound.js';
 export { createStageActor, hearFrom } from './stage-actor.js';
 export { createSpectatorView } from './spectator-view.js';
 export { fearLevel, anxiousGaze, fearPose, createFearExpression } from './fear.js';
