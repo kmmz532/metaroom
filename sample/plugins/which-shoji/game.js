@@ -128,6 +128,10 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       if (failure || complete || encounter || room !== next || !plan[room]?.amulet || inventory.length >= 4 || charmsTaken.has(room)) return false;
       inventory.push('charm'); charmsTaken.add(room); return true;
     },
+    discardItem(index) {
+      if (failure || complete || !Number.isInteger(index) || index < 0 || index >= inventory.length) return false;
+      inventory.splice(index, 1); return true;
+    },
     hasKey(room) { return keyRooms.has(room); },
     searched(room, index) { return searched.get(room)?.has(index) ?? false; },
     search(room, index) {
