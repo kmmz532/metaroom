@@ -60,7 +60,7 @@ export default function whichShoji() {
         const slot = document.createElement('button'); slot.type = 'button'; slot.disabled = true;
         const label = document.createElement('span'); slot.append(label); progressItems.append(slot);
         const discard = () => {
-          if (!active() || !run) return;
+          if (!active() || !run || localFailure()) return;
           const index = slots.findIndex(entry => entry.slot === slot) - Number(run.hasKey(currentRoom()) && run.next === currentRoom());
           if (!requestAction('discard', currentRoom(), index)) run.discardItem(index);
         };
@@ -218,7 +218,7 @@ export default function whichShoji() {
         { label: t('sample.shoji.leave'), icon: 'door-open', order: 35, visible: active, run: leaveNow },
         { label: t('sample.shoji.result.open'), icon: 'file-text', order: 36, visible: () => active() && Boolean(run?.failure), run: openResult }
       ]);
-      hooks.filter('input:move', move => active() && (run?.failure || run?.difficulty === 'hard' && stamina.exhausted > 0) ? { forward: 0, right: 0 } : move);
+      hooks.filter('input:move', move => active() && (localFailure() || run?.difficulty === 'hard' && stamina.exhausted > 0) ? { forward: 0, right: 0 } : move);
       hooks.filter('player:speed', (speed, input) => {
         if (!active() || !run) return speed;
         return run.difficulty === 'hard' ? stamina.speed(input?.dt, input?.sprint) :
@@ -295,7 +295,7 @@ export default function whichShoji() {
       });
       context.register('interactable', 'which-shoji-door', {
         action() {
-          if (!active() || !run || run.failure) return null;
+          if (!active() || !run || localFailure()) return null;
           const pos = player.group.position, room = currentRoom();
           if (!run.canOpen(room)) return null;
           let best = null, near = doorReach;
@@ -331,6 +331,8 @@ export default function whichShoji() {
         }
       });
       let remotes = [];
+      const remoteMotion = new Map();
+      const localFailure = () => run?.failureFor(inventoryId());
       hooks.on('multiplayer:remotes', list => { remotes = list; });
       function requestAction(kind, room, index = 0) {
         if (authority()) return false;
@@ -338,7 +340,7 @@ export default function whichShoji() {
         return true;
       }
       function hostAct(id, data) {
-        if (!run || !data || data.seed !== run.seed || data.start !== run.start || !Number.isInteger(data.room) || !Number.isInteger(data.index)) return;
+        if (!run || run.failureFor(id) || !data || data.seed !== run.seed || data.start !== run.start || !Number.isInteger(data.room) || !Number.isInteger(data.index)) return;
         const remote = remotes.find(p => p.id === id && p.action?.area === SHOJI_AREA);
         if (!remote?.position) return;
         const { kind, room, index } = data;
@@ -396,7 +398,7 @@ export default function whichShoji() {
           touchActive = playing;
           if (playing) touchUi.enter(); else { touchUi.leave(); sound.stop(); }
         }
-        if (playing) touchUi.update(Boolean(run.failure), Boolean(run.failure || run.complete));
+        if (playing) touchUi.update(Boolean(localFailure()), Boolean(localFailure() || run.complete));
         gameHud.hidden = !playing;
         if (!playing || !run.failure) renderFailureFrame(gameHud, curtain, null);
         progress.hidden = !playing;
@@ -406,6 +408,24 @@ export default function whichShoji() {
         previousPosition = { x: pos.x, y: pos.y, z: pos.z };
         const hidden = world.isHidden(room, pos);
         const step = Math.min(.1, Math.max(0, dt));
+        if (authority() && mp.selfId() && run.encounter) {
+          const e = run.encounter;
+          for (const peer of remotes) {
+            if (peer.action?.area !== SHOJI_AREA || !peer.position || run.failureFor(peer.id)) continue;
+            const at = peer.position, prior = remoteMotion.get(peer.id);
+            const moving = prior && Math.hypot(at.x - prior.x, at.z - prior.z) > .025;
+            const still = moving || !prior ? 0 : prior.still + step;
+            remoteMotion.set(peer.id, { x: at.x, z: at.z, still });
+            const peerRoom = roomAt(at.z - SHOJI_ORIGIN.z);
+            if (peerRoom !== e.room) continue;
+            const sheltered = world.isHidden(peerRoom, at);
+            if (e.phase === 'passing' && e.time >= .65 && !sheltered && (e.kind !== 'listener' || still < .60)) run.eliminate(peer.id, e.kind, peerRoom);
+            if (e.phase === 'chase') {
+              const progress = (roomCentre(peerRoom) + ROOM_DEPTH / 2 - (at.z - SHOJI_ORIGIN.z)) / ROOM_DEPTH;
+              if (progress < -.18 + 1.24 * (e.time / e.duration)) run.eliminate(peer.id, 'chase', peerRoom);
+            }
+          }
+        }
         if (authority()) run.tick(step, { room, speed, hidden, progress: (roomCentre(room) + ROOM_DEPTH / 2 - (pos.z - SHOJI_ORIGIN.z)) / ROOM_DEPTH });
         if (run.difficulty === 'hard') stamina.tick(step, player.sitState.active);
         if (lastWards !== run.wards) { lastWards = run.wards; playSound('key'); showToast(t('sample.shoji.warded')); }
