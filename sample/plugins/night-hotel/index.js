@@ -1,6 +1,5 @@
 import { perceivedPhase, junctionBacktrack } from './game.js';
 import { createStamina, createStaminaMeter, createStateChannel, registerSlotKeys, createHostWatch, failureFrame, assistProgress, clearApproach, directAssist, shortApproach, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, anxiousGaze, playExhaustion, ease } from './api/index.js';
-import { createFearFace } from '../surprised/scared-face.js';
 import { beamAim, createEquipment, mergeEquipmentPose } from './item-draw.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from '../../rooms/night-hotel/world-map.js';
@@ -220,10 +219,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         return fearLevel(perceivedPhase(snapshot));
       }
       const gazeMotion=()=>anxiousGaze(fearMotion());
-      hooks.filter('player:pose-context', (pose) => ({ ...mergeEquipmentPose(pose, canHoldLight() ? equipment.draw : 0), ...fearPose(fearMotion()) }));
-      // AIの仲間の怖がる表情（自分の表情は createFearExpression が同じ計算で付ける）
-      const companionFace=createFearFace();
-      hooks.filter('ai-companion:expression',(shown,action,{targets,dt})=>({...shown,...companionFace.update(targets,action.hotelFear??0,dt,{reduced:reducedMotion.matches})}));
+      hooks.filter('player:pose-context', pose => inHotel() ? { ...mergeEquipmentPose(pose, canHoldLight() ? equipment.draw : 0), ...fearPose(fearMotion()) } : pose);
       // 参加者のアバターにも、自分と同じ明かりを持つ手と震えを付ける
       hooks.filter('player:remote-pose-context', (pose, action) => ({ ...mergeEquipmentPose(pose, action.hotelLightDraw ?? Number(action.hotelLight === true)), tremor: reducedMotion.matches ? 0 : action.hotelFear || 0 }));
       function resumeCheckpoint(room, value, difficulty = difficultyOf(run?.state)) {
@@ -1414,7 +1410,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
       });
       hooks.filter('player:walking', (walking) => walking || Boolean(hideMotion?.kind === true && hideMotion.t > 0.25 && hideMotion.t < 0.9));
-      hooks.filter('multiplayer:action', (a) => ({ ...a, hotelHidden: inHotel() && localHidden && !hideMotion, ...equipment.action(flashlightOn && canHoldLight(), pending?.prop), ...(beamOn() ? beamAim(player.firstPerson() ? player.view.state.yaw : actor.rotation.y, player.firstPerson() ? player.view.state.pitch : 0) : { hotelBeamYaw: 0, hotelBeamPitch: 0 }), hotelBeamPower: beamOn()?Math.min(1,battery/12):0, hotelFear: fearMotion(), hotelGaze:gazeMotion(),hotelGazeTime:gazeMotion()>0?Math.round(player.controller.eyes.time*1000)/1000:0 }));
+      hooks.filter('multiplayer:action', (a) => ({ ...a, hotelHidden: inHotel() && localHidden && !hideMotion, ...equipment.action(flashlightOn && canHoldLight(), pending?.prop), ...(beamOn() ? beamAim(player.firstPerson() ? player.view.state.yaw : actor.rotation.y, player.firstPerson() ? player.view.state.pitch : 0) : { hotelBeamYaw: 0, hotelBeamPitch: 0 }), hotelBeamPower: beamOn()?Math.min(1,battery/12):0, ...(inHotel() && { hotelFear: fearMotion(), hotelGaze:gazeMotion(), hotelGazeTime:gazeMotion()>0?Math.round(player.controller.eyes.time*1000)/1000:0 }) }));
       hooks.filter('multiplayer:receive-action', (a, raw) => ({ ...a, hotelHidden: raw.hotelHidden === true, hotelLight: raw.hotelLight === true, hotelHeld: ['F','P','L','K'].includes(raw.hotelHeld)?raw.hotelHeld:'', hotelLightDraw: Number.isFinite(raw.hotelLightDraw) ? THREE.MathUtils.clamp(raw.hotelLightDraw, 0, 1) : Number(raw.hotelLight === true), hotelBeam: raw.hotelBeam === true, hotelBeamYaw:Number.isFinite(raw.hotelBeamYaw)&&Math.abs(raw.hotelBeamYaw)<=Math.PI?raw.hotelBeamYaw:undefined, hotelBeamPitch: Number.isFinite(raw.hotelBeamPitch)?THREE.MathUtils.clamp(raw.hotelBeamPitch,-1.4,1.4):0, hotelBeamPower: Number.isFinite(raw.hotelBeamPower)?THREE.MathUtils.clamp(raw.hotelBeamPower,0,1):1, hotelFear: Number.isFinite(raw.hotelFear) ? THREE.MathUtils.clamp(raw.hotelFear, 0, 1) : 0, hotelGaze:Number.isFinite(raw.hotelGaze)?THREE.MathUtils.clamp(raw.hotelGaze,0,1):undefined,hotelGazeTime:Number.isFinite(raw.hotelGazeTime)&&raw.hotelGazeTime>=0&&raw.hotelGazeTime<=86400?raw.hotelGazeTime:undefined }));
 
       hooks.filter('multiplayer:send-action',(a,raw)=>{

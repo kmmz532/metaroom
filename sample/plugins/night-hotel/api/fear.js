@@ -4,9 +4,8 @@ import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createFearFace } from '../../surprised/scared-face.js';
 import { getActiveExpression, setExpression, getCustomExpression, setCustomExpression, adjustableExpressions, availableExpressions, CUSTOM_EXPRESSION } from '@metaroom/avatar/avatar-expression-state.js';
 
-const LEVELS = { waiting: 0.35, warning: 0.75, rebound: 0.75, passing: 1, 'chase-intro': 1, chase: 1, failed: 1 };
-export const fearLevel = (phase) => LEVELS[phase] ?? 0;
-export const anxiousGaze = (level) => (level > 0 ? Math.min(1, 0.45 + level * 0.75) : 0);
+import { anxiousGaze } from './fear-state.js';
+export { fearLevel, anxiousGaze, fearAction } from './fear-state.js';
 // For the filter player:pose-context.
 export const fearPose = (level, reduced = reducedMotion.matches) => ({
   tremor: reduced ? 0 : level,

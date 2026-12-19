@@ -1,9 +1,27 @@
+import { fearAction, fearLevel } from '../night-hotel/api/fear-state.js';
 import { ROOM_COUNT, ROOM_DEPTH, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, roomAt, roomSpawn } from '../../rooms/which-shoji/layout.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const shojiRoomAt = position => roomAt(position.z - SHOJI_ORIGIN.z);
 export const inShoji = p => p && p.x >= SHOJI_BOUNDS.minX && p.x <= SHOJI_BOUNDS.maxX &&
   p.z >= SHOJI_BOUNDS.minZ && p.z <= SHOJI_BOUNDS.maxZ;
+
+// Translate a Shoji encounter to the shared horror presentation phases.
+// Nearby companions hear a warning, but distant party members stay calm.
+export function shojiHorrorPhase(run, down = false) {
+  if (down || run?.failure) return 'failed';
+  if (run?.complete) return 'complete';
+  const e = run?.encounter;
+  if (e?.kind === 'chase' && e.phase === 'warning') return 'chase-intro';
+  return e?.phase === 'gap' ? 'rebound' : e?.phase ?? 'safe';
+}
+
+export function shojiFearPhase(run, room, down = false, startled = false) {
+  if (down || run?.failure || run?.complete) return shojiHorrorPhase(run, down);
+  const e = run?.encounter;
+  if (e && Math.abs(e.room - room) <= 1) return shojiHorrorPhase(run);
+  return startled ? 'warning' : 'safe';
+}
 
 // Read the same clues and numbered doors that are displayed to players.
 export function shojiDoorChoice(plan, step) {
@@ -52,7 +70,14 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
     },
     update(body, order, _dt, { auto = false, people = [] } = {}) {
       const run = session(), at = body.position;
-      const base = { order, say: [], action: { area: SHOJI_AREA } };
+      const room = shojiRoomAt(at);
+      const startled = world.doors.some(door => door.room === room && door.timeout > 0);
+      const level = inShoji(at) ? fearLevel(shojiFearPhase(run, room, Boolean(run?.failureFor(body.id)), startled)) : 0;
+      const base = {
+        order, say: [], action: { area: SHOJI_AREA, ...fearAction(level) },
+        // Respect the same expression preference as the hotel companion.
+        present: (shown, { expressive }) => { if (!expressive) Object.assign(shown, fearAction(0)); }
+      };
       crouched = allowLow = busy = false;
       if (!run || run.failure || run.complete) return { ...base, visible: false };
       const entering = previousRun !== run;
@@ -66,9 +91,9 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         down = false; hiding = null;
         return { ...base, place: true, friend: { id: friend?.id, position: anchor, yaw: friend?.yaw ?? Math.PI } };
       }
-      const room = shojiRoomAt(at), e = run.encounter;
+      const e = run.encounter;
       const solo = !friend;
-      const intent = patch => ({ ...base, ...(friend && { friend }), ...patch });
+      const intent = patch => ({ ...base, ...(friend && { friend }), busy: level > 0, ...patch });
       const go = (goal, patch = {}) => intent({ goal, reach: .35, ...patch });
       const perform = (kind, target, index = 0) => {
         if (!target) return intent({});

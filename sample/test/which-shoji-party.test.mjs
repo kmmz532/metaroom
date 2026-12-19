@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createShojiRun } from '../plugins/which-shoji/game.js';
-import { createShojiCompanion, shojiDoorChoice, inShoji } from '../plugins/which-shoji/companion-game.js';
+import { createShojiCompanion, shojiDoorChoice, inShoji, shojiHorrorPhase, shojiFearPhase } from '../plugins/which-shoji/companion-game.js';
+import { fearAction, fearLevel } from '../plugins/night-hotel/api/fear-state.js';
+import { createFearFace } from '../plugins/surprised/scared-face.js';
 import { updateShojiParty } from '../plugins/which-shoji/party.js';
 import { createShojiPlan, partyRoomWindow, roomSpawn, SHOJI_ORIGIN } from '../rooms/which-shoji/layout.js';
 
@@ -71,4 +73,54 @@ test('an AI amulet protects the whole exposure, not just one frame', () => {
 test('room windows retain separated party members without generating intervening rooms', () => {
   assert.deepEqual(partyRoomWindow([2, 17, 2]), [0, 1, 2, 3, 15, 16, 17, 18]);
   assert.deepEqual(partyRoomWindow([20, 21], 20), [20, 21, 22]);
+});
+
+
+test('MetAI shares Shoji fear, gaze and recovery for nearby threats and wrong doors', () => {
+  const run = createShojiRun(123, 3);
+  const body = { id: 'ai', position: roomSpawn(3), heading: Math.PI };
+  const people = [{ id: 'local', position: roomSpawn(3), yaw: Math.PI }];
+  const world = { colliders: () => [], lowClearance: () => false, isHidden: () => false,
+    chests: [], charms: [], lamps: [], doors: [], shelters: [] };
+  const adapter = createShojiCompanion({ session: () => run, world, paused: () => false, join() {}, leave() {},
+    partyId: id => id, reachable: () => false, act: () => false });
+  const next = () => adapter.update(body, 'follow', .1, { people });
+  next();
+  assert.equal(next().action.hotelFear, 0);
+  run.visit(3);
+  const warning = next();
+  assert.equal(warning.action.hotelFear, .75);
+  assert.ok(warning.action.hotelGaze > .9);
+  const disabled = { ...warning.action };
+  warning.present(disabled, { expressive: false });
+  assert.equal(disabled.hotelFear, 0);
+  assert.equal(disabled.hotelGaze, 0);
+  run.tick(100, { room: 3, cooperative: true });
+  assert.equal(next().action.hotelFear, 1);
+  body.position = roomSpawn(0);
+  assert.equal(next().action.hotelFear, 0);
+  body.position = roomSpawn(3);
+  run.tick(100, { room: 3, cooperative: true });
+  assert.equal(next().action.hotelFear, 0);
+  world.doors.push({ room: 3, timeout: 1 });
+  assert.equal(next().action.hotelFear, .75);
+  world.doors[0].timeout = 0;
+  assert.equal(next().action.hotelFear, 0);
+});
+
+test('shared presentation maps pursuit, repeated procession, fear face and synchronized gaze', () => {
+  const run = { encounter: { room: 50, kind: 'chase', phase: 'warning' } };
+  assert.equal(shojiHorrorPhase(run), 'chase-intro');
+  assert.equal(fearLevel(shojiFearPhase(run, 51)), 1);
+  assert.equal(fearLevel(shojiFearPhase(run, 53)), 0);
+  run.encounter = { room: 50, kind: 'echo', phase: 'gap' };
+  assert.equal(shojiHorrorPhase(run), 'rebound');
+  assert.equal(fearLevel(shojiFearPhase(run, 50)), .75);
+  assert.equal(shojiFearPhase(run, 53, true), 'failed');
+  assert.deepEqual(fearAction(1, 12.3456), { hotelFear: 1, hotelGaze: 1, hotelGazeTime: 12.346 });
+  assert.deepEqual(fearAction(0, 12), { hotelFear: 0, hotelGaze: 0, hotelGazeTime: 0 });
+  const face = createFearFace();
+  assert.equal(face.update(new Set(['surprised']), 1, .1).expression, 'surprised');
+  assert.ok(face.update(new Set(['eyeWide', 'mouthOpen']), 1, .1).face.eyeWide > 0);
+  assert.deepEqual(face.update(new Set(['eyeWide']), 0, .1), {});
 });

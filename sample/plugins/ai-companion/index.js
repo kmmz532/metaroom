@@ -13,6 +13,8 @@ import * as fflate from 'fflate';
 import { createAvatarSession } from 'metaroom/avatar/avatar-session.js';
 import { loadPref, savePref } from 'metaroom/prefs.js';
 import { createBody } from './body.js';
+import { createFearFace } from '../surprised/scared-face.js';
+import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createBrain } from './brain.js';
 import { deleteModel, DEFAULT_MODEL, MODEL_PROFILES } from './model.js';
 import { addressed, cleanCompanionName } from './net.js';
@@ -228,6 +230,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
 
       // ---- オンとオフ ----
       const makeBody = () => {
+        const fearFace = createFearFace();
         const made = createBody({
           id: ID,
           scene: context.scene,
@@ -236,7 +239,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
           renderer: context.renderer,
           models,
           // ゲームが、動作（action）に合う表情 { expression, face } を返す
-          expressionFor: (action, targets, dt) => hooks.applyFilters('ai-companion:expression', {}, action, { targets, dt }),
+          expressionFor: (action, targets, dt) => hooks.applyFilters('ai-companion:expression',
+            fearFace.update(targets, action.hotelFear ?? 0, dt, { reduced: reducedMotion.matches }), action, { targets, dt }),
           onStep(run, side) {
             if (!made.isVisible()) return;
             const d = Math.hypot(made.record.position.x - player.group.position.x, made.record.position.z - player.group.position.z);

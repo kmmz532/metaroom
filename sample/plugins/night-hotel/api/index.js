@@ -11,7 +11,7 @@ export { createHotelTouchUi } from './touch-ui.js';
 export { createHotelSound } from './sound.js';
 export { createStageActor, hearFrom } from './stage-actor.js';
 export { createSpectatorView } from './spectator-view.js';
-export { fearLevel, anxiousGaze, fearPose, createFearExpression } from './fear.js';
+export { fearLevel, anxiousGaze, fearAction, fearPose, createFearExpression } from './fear.js';
 export { ease, exhaustionAction, playExhaustion } from './exhaustion.js';
 export { assistProgress, clearApproach, resolvedApproach, directAssist, shortApproach } from './interaction-assist.js';
 export { createCheckpointStore } from './checkpoint-store.js';

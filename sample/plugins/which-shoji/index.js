@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { clearApproach, shortApproach, createCheckpointStore, failureFrame, renderFailureFrame, createHorrorInstruction, createStamina, createStaminaMeter, createInventorySlots, registerSlotKeys, createStateChannel, createHotelSound, createHotelTouchUi, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, anxiousGaze, playExhaustion, HORROR_DIFFICULTIES } from '../night-hotel/api/index.js';
+import { clearApproach, shortApproach, createCheckpointStore, failureFrame, renderFailureFrame, createHorrorInstruction, createStamina, createStaminaMeter, createInventorySlots, registerSlotKeys, createStateChannel, createHotelSound, createHotelTouchUi, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, fearAction, playExhaustion, HORROR_DIFFICULTIES } from '../night-hotel/api/index.js';
 import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createShojiRun, shojiCheckpoints } from './game.js';
-import { createShojiCompanion, inShoji, shojiRoomAt } from './companion-game.js';
+import { createShojiCompanion, inShoji, shojiRoomAt, shojiHorrorPhase, shojiFearPhase } from './companion-game.js';
 import { roomProgress, updateShojiParty } from './party.js';
 import '../night-hotel/style.css';
 import './style.css';
@@ -344,18 +344,20 @@ export default function whichShoji() {
       hooks.on('multiplayer:remotes', list => { remotes = list; });
       const spectatorTarget = () => partyPeers().find(peer => peer.position && !run?.failureFor(partyId(peer.id)));
       const spectating = () => active() && Boolean(localFailure() && !run?.failure && !run?.complete && spectatorTarget());
-      // The phases of the shared API, for the sounds and the fear of the visitor.
-      const horrorPhase = () => {
-        const e = run?.encounter;
-        if (localFailure()) return 'failed';
-        if (run?.complete) return 'complete';
-        if (e?.kind === 'chase' && e.phase === 'warning') return 'chase-intro';
-        return e?.phase === 'gap' ? 'rebound' : e?.phase || 'safe';
+      const horrorPhase = () => shojiHorrorPhase(run, Boolean(localFailure()));
+      const visualFearPhase = () => {
+        if (!active() || !run || spectating()) return 'safe';
+        const room = currentRoom();
+        return shojiFearPhase(run, room, Boolean(localFailure()), world.doors.some(door => door.room === room && door.timeout > 0));
       };
-      const fear = () => active() && run && !spectating() ? fearLevel(horrorPhase()) : 0;
+      const fear = () => fearLevel(visualFearPhase());
       hooks.filter('player:pose-context', pose => active() ? { ...pose, ...fearPose(fear()) } : pose);
-      // Night Hotel shows these on the other members' avatars.
-      hooks.filter('multiplayer:action', action => active() ? { ...action, hotelFear: fear(), hotelGaze: anxiousGaze(fear()) } : action);
+      hooks.filter('multiplayer:action', action => active()
+        ? { ...action, ...fearAction(fear(), player.controller.eyes.time) } : action);
+      hooks.filter('player:remote-pose-context', (pose, action) => action.area === SHOJI_AREA
+        ? { ...pose, tremor: fearPose(action.hotelFear || 0).tremor } : pose);
+      hooks.filter('render:rate', rate => active() && (fear() || companion?.actor()?.action?.hotelFear)
+        ? Math.max(rate, 60) : rate);
       hooks.guard('view:avatar', () => !spectating());
       hooks.guard('view:arms', () => !spectating());
       hooks.filter('view:override', overridden => {
@@ -497,7 +499,7 @@ export default function whichShoji() {
         world.update(dt, camera, cameraRoom, reducedMotion.matches, run, occupiedRooms);
         const e = run.encounter;
         const phase = horrorPhase(), level = fear();
-        fearExpression.set(level > 0, level, phase);
+        fearExpression.set(level > 0, level, visualFearPhase());
         fearExpression.update(step);
         sound.update(step, { phase, room: room + 1, hidden, chaseTime: e?.time }, name => sound.play(name, .22));
         gameHud.dataset.phase = localFailure() ? 'failed' : e?.phase || 'playing';
