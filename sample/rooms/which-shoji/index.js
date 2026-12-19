@@ -377,8 +377,12 @@ export function createWhichShoji(group) {
       // Three low lacquer boxes along the clear inner edge of the furniture.
       for (const [slot, entry] of shojiChestLayout(plan, annex).entries()) {
         const { x } = entry, z = centre + entry.z;
-        const body = new THREE.Mesh(shape('search-box', m.lacquer, () => bevelledBox(.55, .32, .47)), m.lacquer);
-        body.position.set(x, .16, z); part.add(body);
+        // Hollow wooden chest: floor and four separate walls.
+        box(part, m.lacquer, x, .035, z, .55, .07, .47);
+        for (const side of [-1, 1]) {
+          box(part, m.lacquer, x + side * .25, .19, z, .05, .26, .47);
+          box(part, m.lacquer, x, .19, z + side * .21, .45, .26, .05);
+        }
         for (const a of [-1, 1]) for (const b of [-1, 1]) for (const y of [.034, .286]) box(part, m.bronze, x + a * .245, y, z + b * .205, .068, .068, .068);
         const lid = moving(box(keep, m.wood, x, .36, z, .59, .08, .51));
         box(part, m.bronze, x, .29, z + .25, .11, .09, .045);
@@ -668,8 +672,9 @@ export function createWhichShoji(group) {
     for (const chest of chests) {
       const opened = run?.searched(chest.room, chest.slot);
       chest.lid.rotation.x = THREE.MathUtils.damp(chest.lid.rotation.x, opened ? -1.05 : 0, 8, dt);
-      chest.lid.position.z = chest.z + (opened ? -.19 : 0);
-      chest.lid.position.y = opened ? .50 : .36;
+      const angle = chest.lid.rotation.x;
+      chest.lid.position.z = chest.z - .255 + .255 * Math.cos(angle);
+      chest.lid.position.y = .36 - .255 * Math.sin(angle);
     }
     if (apparition) {
       apparition.visible = Boolean(encounter && encounter.phase === 'passing');
