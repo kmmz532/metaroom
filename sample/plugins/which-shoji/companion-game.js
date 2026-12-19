@@ -1,0 +1,131 @@
+import { ROOM_COUNT, ROOM_DEPTH, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, roomAt, roomSpawn } from '../../rooms/which-shoji/layout.js';
+
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+export const shojiRoomAt = position => roomAt(position.z - SHOJI_ORIGIN.z);
+export const inShoji = p => p && p.x >= SHOJI_BOUNDS.minX && p.x <= SHOJI_BOUNDS.maxX &&
+  p.z >= SHOJI_BOUNDS.minZ && p.z <= SHOJI_BOUNDS.maxZ;
+
+// Read the same clues and numbered doors that are displayed to players.
+export function shojiDoorChoice(plan, step) {
+  if (plan.rule === 'sequence') return plan.crests.indexOf(plan.clues[step]);
+  if (plan.mode === 'puzzle' && plan.rule === 'missing') return plan.crests.findIndex(crest => !plan.clues.includes(crest));
+  return plan.crests.indexOf(plan.mode === 'puzzle' ? plan.clues[0] : plan.clue);
+}
+
+export function createShojiCompanion({ session, world, paused, join, leave, partyId, act, reachable }) {
+  let previousRun, bodyRecord, down = false, crouched = false, allowLow = false, busy = false, hiding = null;
+  const closest = (items, at, room, filter = () => true) => items.filter(item => item.room === room && filter(item))
+    .sort((a, b) => distance(a.target, at) - distance(b.target, at))[0];
+  const reset = () => { previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = null; };
+  return {
+    active() { const on = Boolean(session()); if (!on) reset(); return on; },
+    paused,
+    calm: () => Boolean(session() && !session().encounter),
+    world: () => {
+      const at = bodyRecord?.position;
+      // Do not allocate a path grid for the full 720m long corridor.
+      const centre = inShoji(at) && !down ? at.z : roomSpawn(session()?.next ?? 0).z;
+      return { boxes: () => world.colliders(allowLow), bounds: {
+        ...SHOJI_BOUNDS, minZ: Math.max(SHOJI_BOUNDS.minZ, centre - ROOM_DEPTH * 2),
+        maxZ: Math.min(SHOJI_BOUNDS.maxZ, centre + ROOM_DEPTH * 2)
+      } };
+    },
+    leave(id) { leave(id); reset(); },
+    progress(id) {
+      const run = session();
+      if (!run) return null;
+      const room = run.next;
+      return { room, phase: run.complete ? 'complete' : run.encounter?.phase ?? 'safe',
+        danger: Boolean(run.encounter), terminal: Boolean(run.failure || run.complete), down: Boolean(run.failureFor(id)), busy,
+        hidden: Boolean(bodyRecord && world.isHidden(shojiRoomAt(bodyRecord.position), bodyRecord.position)),
+        ready: !run.isBlackout(room) && (run.plan[room]?.mode !== 'key' || run.hasKey(room)) };
+    },
+    situation() {
+      const run = session();
+      if (!run) return [];
+      const facts = [['sample.shoji.objective.passage']];
+      if (run.isBlackout(run.next)) facts[0] = ['sample.shoji.objective.blackout'];
+      else if (run.plan[run.next]?.mode === 'key' && !run.hasKey(run.next)) facts[0] = ['sample.shoji.objective.key'];
+      if (run.encounter) facts.push(['sample.shoji.encounter.' + run.encounter.kind + '.' + run.encounter.phase,
+        { time: Math.ceil(run.encounter.duration - run.encounter.time) }]);
+      return [['hotel.ai.room', { number: Math.min(ROOM_COUNT, run.next + 1), count: ROOM_COUNT }], ...facts];
+    },
+    update(body, order, _dt, { auto = false, people = [] } = {}) {
+      const run = session(), at = body.position;
+      const base = { order, say: [], action: { area: SHOJI_AREA } };
+      crouched = allowLow = busy = false;
+      if (!run || run.failure || run.complete) return { ...base, visible: false };
+      const entering = previousRun !== run;
+      previousRun = run;
+      bodyRecord = body;
+      join(body.id);
+      if (run.failureFor(body.id)) { down = true; hiding = null; return { ...base, visible: false }; }
+      const friend = people.find(p => inShoji(p.position) && !run.failureFor(partyId(p.id)));
+      if (entering || down || !inShoji(at)) {
+        const anchor = down ? roomSpawn(run.checkpoint) : friend?.position ?? roomSpawn(run.next);
+        down = false; hiding = null;
+        return { ...base, place: true, friend: { id: friend?.id, position: anchor, yaw: friend?.yaw ?? Math.PI } };
+      }
+      const room = shojiRoomAt(at), e = run.encounter;
+      const solo = !friend;
+      const intent = patch => ({ ...base, ...(friend && { friend }), ...patch });
+      const go = (goal, patch = {}) => intent({ goal, reach: .35, ...patch });
+      const perform = (kind, target, index = 0) => {
+        if (!target) return intent({});
+        busy = true;
+        if (reachable(at, target.target, kind === 'door' ? 1.45 : 1.25)) {
+          const done = act(body.id, kind, room, index, body);
+          return intent({ busy: true, face: target.target, order: done && order === 'open' && run.next !== room ? 'follow' : order });
+        }
+        return go(target.target, { busy: true, accept: p => reachable(p, target.target, kind === 'door' ? 1.45 : 1.25) });
+      };
+      if ((e && e.kind !== 'chase' && e.room === room) || order === 'hide') {
+        // Listener reacts to movement. For other threats use an actual screen.
+        if (e?.kind === 'listener') return intent({ busy: true });
+        const shelter = closest(world.shelters, at, room);
+        if (!shelter) return intent({ busy: true });
+        busy = true;
+        if (world.isHidden(room, at)) { hiding = null; return intent({ busy: true }); }
+        if (hiding === shelter || reachable(at, shelter.target, .45)) {
+          hiding = shelter;
+          return intent({ fixed: { ...shelter.position, yaw: body.heading }, busy: true });
+        }
+        return go(shelter.target, { busy: true, run: true, reach: .3, accept: p => reachable(p, shelter.target, .45) });
+      }
+      hiding = null;
+      if (e && e.kind !== 'chase') return intent({});
+      const chase = e?.kind === 'chase';
+      allowLow = Boolean(chase);
+      crouched = Boolean(chase && world.lowClearance(at, 1.35));
+      if (order === 'wait' && !chase && !solo) return intent({});
+      const advancing = chase || solo || order === 'open' || order === 'search' || auto;
+      if (!advancing || (room === 0 && run.next === 0 && order !== 'open' && !solo)) {
+        return friend ? go(friend.position, { reach: 1.7, run: false }) : intent({});
+      }
+      if (room < run.next) return go(roomSpawn(room + 1), { run: chase, crouch: crouched });
+      if (room >= ROOM_COUNT) {
+        if (solo && run.ready) run.finish();
+        return intent({});
+      }
+      if (room !== run.next) return intent({});
+      const plan = run.plan[room];
+      if (run.isBlackout(room)) return perform('lamp', closest(world.lamps, at, room));
+      if (!e && plan.amulet && !run.charmTaken(room) && !run.inventoryFor(body.id).includes('charm') &&
+          run.inventoryFor(body.id).length < 4) {
+        const charm = closest(world.charms, at, room);
+        if (charm) return perform('charm', charm);
+      }
+      if (plan.mode === 'key' && !run.hasKey(room)) {
+        const chest = closest(world.chests, at, room, c => !run.searched(room, c.slot));
+        if (chest) return perform('search', chest, chest.slot);
+        return intent({});
+      }
+      if (order === 'search' && !chase) return intent({ order: 'follow' });
+      const index = shojiDoorChoice(plan, run.sequenceStep(room));
+      const door = world.doors.find(d => d.room === room && d.index === index);
+      if (!run.canOpen(room)) return chase && door ? go(door.target, { run: true, crouch: crouched, reach: .7 }) : intent({});
+      const motion = perform('door', door, index);
+      return { ...motion, run: chase, crouch: crouched };
+    }
+  };
+}

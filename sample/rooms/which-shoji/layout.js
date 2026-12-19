@@ -116,6 +116,10 @@ export function roomWindow(index, start = 0) {
   const first = Math.max(start, index - 2), last = Math.min(ROOM_COUNT, index + 1);
   return Array.from({ length: last - first + 1 }, (_, i) => first + i);
 }
+// Keep only the union of nearby rooms, even if party members split up.
+export function partyRoomWindow(indices, start = 0) {
+  return [...new Set(indices.flatMap(index => roomWindow(index, start)))].sort((a, b) => a - b);
+}
 export const threshold = index => roomCentre(index) - ROOM_DEPTH / 2;
 export const roomAt = z => Math.max(0, Math.min(ROOMS.length, Math.floor((ROOM_DEPTH / 2 - z) / ROOM_DEPTH)));
 export const SHOJI_BOUNDS = Object.freeze({

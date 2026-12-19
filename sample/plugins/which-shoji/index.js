@@ -3,12 +3,14 @@ import { clearApproach, shortApproach, createCheckpointStore, failureFrame, rend
 import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createShojiRun, shojiCheckpoints } from './game.js';
+import { createShojiCompanion, inShoji, shojiRoomAt } from './companion-game.js';
+import { roomProgress, updateShojiParty } from './party.js';
 import { createHotelSound } from '../night-hotel/sound.js';
 import { createHotelTouchUi } from '../night-hotel/touch-ui.js';
 import '../night-hotel/style.css';
 import './style.css';
 import { createWhichShoji } from '../../rooms/which-shoji/index.js';
-import { chapterAt, CREST_LABELS, kanjiNumber, daijiNumber, ENTRY, EXIT, ROOM_COUNT, ROOM_DEPTH, roomCentre, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, roomAt, roomKanji, roomNumber, roomSpawn, surfaceAt } from '../../rooms/which-shoji/layout.js';
+import { chapterAt, CREST_LABELS, kanjiNumber, daijiNumber, ENTRY, EXIT, ROOM_COUNT, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, roomAt, roomKanji, roomNumber, roomSpawn, surfaceAt } from '../../rooms/which-shoji/layout.js';
 import { GARDEN } from '../../rooms/garden/layout.js';
 import { RYOKAN_SITE } from '../../rooms/garden/ryokan-site.js';
 
@@ -25,7 +27,8 @@ export default function whichShoji() {
       const portal = context.plugin('portal');
       const mp = context.plugin('multiplayer');
       const authority = () => !disconnectedGuest && (!mp.selfId() || mp.isHost());
-      const inventoryId = () => authority() ? 'local' : mp.selfId();
+      const inventoryId = () => authority() ? 'local' : mp.selfId() ?? lastGuestId;
+      let lastGuestId = 'local';
       const send = (kind, data) => hooks.emit('multiplayer:send', `which-shoji:${kind}`, data);
       let syncClock = 0, serial = 0, receivedSerial = -1, lastHost = null, silence = 0;
       let disconnectedGuest = false;
@@ -99,6 +102,7 @@ export default function whichShoji() {
         difficulty = mode; stamina.reset(); lastWards = 0;
         run = createShojiRun(value, start, difficulty); lastSaved = -1; previousPosition = null; lastCue = ''; failureClock = 0; resultShown = false;
         curtain.hidden = true;
+        remoteMotion.clear();
         world.reset(run.plan, start);
       }
       function placePlayer(index) {
@@ -106,7 +110,7 @@ export default function whichShoji() {
         previousPosition = null;
       }
       function retry() {
-        if (!active() || !localFailure() || !authority()) return;
+        if (!active() || !run?.failure || !authority()) return;
         const { seed, checkpoint, difficulty: mode } = run;
         context.dialog.closeDialog(); startRun(seed, checkpoint, mode); placePlayer(checkpoint);
         showToast(t('sample.shoji.resumed', { room: roomKanji(checkpoint) }));
@@ -127,7 +131,7 @@ export default function whichShoji() {
         for (const [label, value] of [['rooms', run.next - run.start], ['keys', run.keys], ['survived', run.survived], ['wards', run.wards], ['time', Math.floor(run.elapsed)]]) {
           const line = document.createElement('div'); line.textContent = t('sample.shoji.result.' + label) + ': ' + value; body.append(line);
         }
-        if (localFailure() && active() && (!mp.selfId() || run.failure)) {
+        if (localFailure() && active() && authority() && run.failure) {
           const actions = document.createElement('div'); actions.className = 'which-shoji-result-actions'; body.append(actions);
           for (const [label, action] of [[t('sample.shoji.retry', { room: roomKanji(run.checkpoint) }), retry], [t('sample.shoji.leave'), leaveNow]]) {
             const button = document.createElement('button'); button.className = 'btn'; button.type = 'button'; button.textContent = label;
@@ -310,7 +314,7 @@ export default function whichShoji() {
               if (!active() || !run || door.open || currentRoom() !== door.room ||
                   !world.doors.includes(door) || !canReachDoor(player.group.position, door)) return;
               if (requestAction('door', door.room, door.index)) return;
-              const result = run.select(door.room, door.index, 'local', Boolean(mp.selfId() && remotes.some(peer => peer.action?.area === SHOJI_AREA)));
+              const result = run.select(door.room, door.index, 'local', partyPeers().length > 0);
               if (!result) return;
               if (result === 'locked') { showToast(t('sample.shoji.locked')); return; }
               door.open = true;
@@ -330,32 +334,29 @@ export default function whichShoji() {
       let remotes = [];
       const remoteMotion = new Map();
       const companion = context.plugin('ai-companion', { optional: true });
-      if (companion) context.register('ai-game', SHOJI_AREA, {
-        active: () => active() && authority() && Boolean(run),
+      let aiId = null;
+      const partyId = id => id === mp.hostId() || authority() && id === mp.selfId() ? 'local' : id;
+      const partyPeers = () => {
+        const peers = remotes.filter(peer => peer.action?.area === SHOJI_AREA && inShoji(peer.position) && peer.id !== companion?.id);
+        const actor = companion?.actor();
+        if (actor?.action?.area === SHOJI_AREA && inShoji(actor.position)) peers.push(actor);
+        else if (authority() && aiId && companion?.isEnabled()) peers.push({ id: aiId, position: null });
+        return peers;
+      };
+      if (companion) context.register('ai-game', SHOJI_AREA, createShojiCompanion({
+        session: () => active() && authority() ? run : null,
+        world,
         paused: () => context.app.modal.isOpen(),
-        calm: () => !run?.encounter,
-        world: () => ({ boxes: () => world.colliders(), bounds: SHOJI_BOUNDS }),
-        leave: id => { remoteMotion.delete(id); },
-        situation: () => [],
-        update(body, order, dt, { people = [] } = {}) {
-          const action = { area: SHOJI_AREA };
-          const base = { order, say: [], action };
-          if (!run || run.failure || run.complete || run.failureFor(body.id)) return { ...base, visible: false };
-          const friend = people.find(peer => peer.position && peer.action?.area === SHOJI_AREA && !run.failureFor(peer.id));
-          const target = friend?.position ?? player.group.position;
-          if (roomAt(body.position.z - SHOJI_ORIGIN.z) < 0) return { ...base, place: true };
-          if (run.encounter?.kind !== 'chase' && run.encounter) {
-            const room = roomAt(body.position.z - SHOJI_ORIGIN.z);
-            const shelter = world.shelters.filter(item => item.room === room).sort((a,b) => Math.hypot(a.target.x-body.position.x,a.target.z-body.position.z)-Math.hypot(b.target.x-body.position.x,b.target.z-body.position.z))[0];
-            if (shelter) return { ...base, goal: shelter.target, reach: .3, crouch: true, busy: true };
-          }
-          return { ...base, goal: target, reach: 1.7, run: run.encounter?.kind === 'chase', friend };
-        }
-      });
+        join: id => { aiId = id; },
+        leave: id => { aiId = null; remoteMotion.delete(id); },
+        partyId,
+        reachable: (position, target, reach) => shortApproach(position, target, reach) && clearApproach(position, target, world.colliders()),
+        act: (id, kind, room, index, actor) => hostAct(id, { kind, room, index, seed: run.seed, start: run.start }, actor)
+      }));
       const localFailure = () => run?.failureFor(inventoryId()) ?? run?.failure;
       hooks.on('multiplayer:remotes', list => { remotes = list; });
-      const spectating = () => active() && Boolean(mp.selfId() && localFailure() && !run?.failure && !run?.complete);
-      const spectatorTarget = () => remotes.find(peer => peer.position && peer.action?.area === SHOJI_AREA && !run?.failureFor(peer.id));
+      const spectatorTarget = () => partyPeers().find(peer => peer.position && !run?.failureFor(partyId(peer.id)));
+      const spectating = () => active() && Boolean(localFailure() && !run?.failure && !run?.complete && spectatorTarget());
       // The phases of the shared API, for the sounds and the fear of the visitor.
       const horrorPhase = () => {
         const e = run?.encounter;
@@ -382,9 +383,9 @@ export default function whichShoji() {
         if (run && !localFailure()) send('act', { kind, room, index, seed: run.seed, start: run.start });
         return true;
       }
-      function hostAct(id, data) {
+      function hostAct(id, data, actor = null) {
         if (!run || run.failure || run.failureFor(id) || !data || data.seed !== run.seed || data.start !== run.start || !Number.isInteger(data.room) || !Number.isInteger(data.index)) return;
-        const remote = remotes.find(p => p.id === id && p.action?.area === SHOJI_AREA);
+        const remote = actor ?? remotes.find(p => p.id === id && p.action?.area === SHOJI_AREA);
         if (!remote?.position) return;
         const { kind, room, index } = data;
         if (!['discard', 'use', 'door', 'search', 'charm', 'lamp'].includes(kind) || index < 0) return;
@@ -399,18 +400,22 @@ export default function whichShoji() {
         const targets = { door: world.doors, search: world.chests, charm: world.charms, lamp: world.lamps };
         const target = targets[kind]?.find(o => o.room === room && (kind === 'door' ? o.index === index : kind === 'search' ? o.slot === index : true));
         if (!target || !shortApproach(remote.position, target.target, 1.65) || !clearApproach(remote.position, target.target, world.colliders())) return;
+        let changed;
         if (kind === 'door') {
           if (target.open) return;
           const result = run.select(room, index, id, true);
           if (!result || result === 'locked') return;
+          changed = true;
           target.open = true;
+          sound.play('door-impact', .45, undefined, target.target);
           if (result === 'wrong') target.timeout = chapterAt(room).wrongSeconds;
           else if (result === 'seal') target.confirmed = true;
           else world.markProgress(run.next);
-        } else if (kind === 'search') run.search(room, index, id);
-        else if (kind === 'charm') run.collectCharm(room, id);
-        else if (kind === 'lamp') run.restoreLight(room);
-        send('state', { seq: ++serial, state: run.snapshot() });
+        } else if (kind === 'search') changed = Boolean(run.search(room, index, id));
+        else if (kind === 'charm') changed = run.collectCharm(room, id);
+        else if (kind === 'lamp') changed = run.restoreLight(room);
+        if (changed && mp.selfId()) send('state', { seq: ++serial, state: run.snapshot() });
+        return changed;
       }
       hooks.on('multiplayer:event', (name, data, { id }) => {
         if (!active()) return;
@@ -448,7 +453,8 @@ export default function whichShoji() {
         remotes = []; remoteMotion.clear(); receivedSerial = -1; lastHost = null; silence = 0;
       });
       hooks.on('frame', dt => {
-        if (!active()) disconnectedGuest = false;
+        if (!active()) { disconnectedGuest = false; aiId = null; remoteMotion.clear(); }
+        if (mp.selfId() && !mp.isHost()) lastGuestId = mp.selfId();
         if (active() && !authority() && mp.selfId()) {
           silence += Math.min(.25, Math.max(0, dt));
           if (silence >= 2) { silence = 0; send('join', {}); }
@@ -461,7 +467,7 @@ export default function whichShoji() {
         }
         if (playing) touchUi.update(Boolean(localFailure()), Boolean(localFailure() || run.complete));
         gameHud.hidden = !playing;
-        if (!playing || !localFailure()) renderFailureFrame(gameHud, curtain, null);
+        if (!playing || !localFailure() || spectating()) renderFailureFrame(gameHud, curtain, null);
         progress.hidden = !playing;
         if (!playing) { curtain.hidden = true; if (ledger.active()) ledger.close({ instant: true }); return; }
         const room = currentRoom(), pos = player.group.position;
@@ -469,34 +475,23 @@ export default function whichShoji() {
         previousPosition = { x: pos.x, y: pos.y, z: pos.z };
         const hidden = world.isHidden(room, pos);
         const step = Math.min(.1, Math.max(0, dt));
-        const partyPeers = remotes.filter(peer => peer.action?.area === SHOJI_AREA && peer.position);
-        const cooperative = Boolean(mp.selfId() && partyPeers.length);
-        if (authority() && cooperative && run.encounter) {
-          const e = run.encounter;
-          for (const peer of [...partyPeers, { id: 'local', position: pos, action: { area: SHOJI_AREA } }]) {
-            if (peer.action?.area !== SHOJI_AREA || !peer.position || run.failureFor(peer.id)) continue;
-            const at = peer.position, prior = remoteMotion.get(peer.id);
-            const moving = prior && Math.hypot(at.x - prior.x, at.z - prior.z) > .025;
-            const still = moving || !prior ? 0 : prior.still + step;
-            remoteMotion.set(peer.id, { x: at.x, z: at.z, still });
-            const peerRoom = roomAt(at.z - SHOJI_ORIGIN.z);
-            if (peerRoom !== e.room) continue;
-            const sheltered = world.isHidden(peerRoom, at);
-            if (e.phase === 'passing' && e.time >= .65 && !sheltered && (e.kind !== 'listener' || still < .60)) run.eliminate(peer.id, e.kind, peerRoom);
-            if (e.phase === 'chase') {
-              const progress = (roomCentre(peerRoom) + ROOM_DEPTH / 2 - (at.z - SHOJI_ORIGIN.z)) / ROOM_DEPTH;
-              if (progress < -.18 + 1.24 * (e.time / e.duration)) run.eliminate(peer.id, 'chase', peerRoom);
-            }
-          }
-        }
+        const peers = partyPeers();
+        const members = [...peers, { id: 'local', position: pos }];
+        const cooperative = peers.length > 0;
+        if (authority() && cooperative) updateShojiParty(run, members, remoteMotion, step, world.isHidden);
         const previousCheckpoint = run.checkpoint;
-        if (authority() && cooperative && run.failureFor('local') && partyPeers.every(peer => run.failureFor(peer.id))) run.failParty(run.encounter?.kind ?? 'chase');
-        const leader = cooperative && run.failureFor('local') ? partyPeers.find(peer => !run.failureFor(peer.id))?.position ?? pos : pos;
-        const leaderRoom = roomAt(leader.z - SHOJI_ORIGIN.z);
-        if (authority()) run.tick(step, { cooperative, room: leaderRoom, speed, hidden, progress: (roomCentre(leaderRoom) + ROOM_DEPTH / 2 - (leader.z - SHOJI_ORIGIN.z)) / ROOM_DEPTH });
+        const living = members.filter(peer => peer.position && !run.failureFor(peer.id));
+        if (authority() && !run.failure && run.failureFor('local') && !living.length) run.failParty(run.encounter?.kind ?? 'chase');
+        // Progress and checkpoints follow the foremost living party member, not a dead host.
+        const leader = cooperative ? living.reduce((front, peer) => !front || peer.position.z < front.z ? peer.position : front, null) ?? pos : pos;
+        const leaderRoom = shojiRoomAt(leader);
+        if (authority()) run.tick(step, { cooperative, room: leaderRoom, speed, hidden, progress: roomProgress(leaderRoom, leader) });
         if (authority() && run.checkpoint !== previousCheckpoint) {
-          if (run.revive('local')) { placePlayer(run.checkpoint); stamina.reset(); failureClock = 0; resultShown = false; }
-          for (const peer of remotes) if (peer.action?.area === SHOJI_AREA) run.revive(peer.id);
+          if (run.revive('local')) {
+            placePlayer(run.checkpoint); stamina.reset(); failureClock = 0; resultShown = false;
+            if (context.dialog.isDialogOpen('which-shoji-result')) context.dialog.closeDialog();
+          }
+          for (const peer of peers) run.revive(peer.id);
         }
         if (run.difficulty === 'hard') {
           stamina.tick(step, player.sitState.active);
@@ -510,7 +505,9 @@ export default function whichShoji() {
           syncClock += step;
           if (syncClock >= .25) { syncClock = 0; send('state', { seq: ++serial, state: run.snapshot() }); }
         }
-        world.update(dt, camera, room, reducedMotion.matches, run);
+        const cameraRoom = spectating() ? shojiRoomAt(spectatorTarget().position) : room;
+        const occupiedRooms = peers.filter(peer => peer.position && !run.failureFor(partyId(peer.id))).map(peer => shojiRoomAt(peer.position));
+        world.update(dt, camera, cameraRoom, reducedMotion.matches, run, occupiedRooms);
         const e = run.encounter;
         const phase = horrorPhase(), level = fear();
         fearExpression.set(level > 0, level, phase);
@@ -524,13 +521,14 @@ export default function whichShoji() {
           else if (e) playSound(e.kind === 'listener' ? 'listener' : 'warning', .7);
           lastCue = cue;
         }
-        if (localFailure()) {
+        if (localFailure() && !spectating()) {
           if (!failureClock) playSound('failure', .8);
           failureClock += step;
           const frame = failureFrame(failureClock, reducedMotion.matches);
           renderFailureFrame(gameHud, curtain, frame);
           if (frame.ready && !resultShown) resultShown = openResult();
         }
+        if (run.complete && !resultShown) resultShown = openResult();
         const label = roomKanji(Math.min(room, ROOM_COUNT - 1)) + ' / ' + daijiNumber(ROOM_COUNT);
         if (progressNumber.dataset.label !== label) {
           progressNumber.dataset.label = label;
