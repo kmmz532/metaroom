@@ -723,8 +723,11 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       sequence = Array.from({ length: 3 }, () => Math.floor(Math.random() * 3));
       show();
     };
+    // Keep each tile identifiable even when the sequence is not flashing.
     const paint = active => tiles.forEach((tile, i) => {
-      tile.material.color.setHex(i === active ? colors[i] : 0x394554);
+      tile.material.color.setHex(colors[i]).multiplyScalar(i === active ? 1 : 0.32);
+      tile.material.emissive.setHex(colors[i]);
+      tile.material.emissiveIntensity = i === active ? 0.45 : 0;
     });
     paint(-1);
     hooks.on('frame', dt => {
