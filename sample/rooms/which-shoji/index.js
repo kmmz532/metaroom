@@ -785,7 +785,7 @@ export function createWhichShoji(group) {
       const view = roomViews.get(index);
       return (view?.clues ?? []).map((scroll, slot) => {
         const point = scroll.getWorldPosition(new THREE.Vector3());
-        return { slot, target: { x: point.x, z: point.z } };
+        return { slot, crest: currentPlan[index].clues[slot], target: { x: point.x, z: point.z } };
       });
     },
     surface: (x, y, z) => {
