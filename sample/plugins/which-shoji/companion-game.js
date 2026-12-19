@@ -67,8 +67,10 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       const facts = [['sample.shoji.objective.passage']];
       if (run.isBlackout(run.next)) facts[0] = ['sample.shoji.objective.blackout'];
       else if (run.plan[run.next]?.mode === 'key' && !run.hasKey(run.next)) facts[0] = ['sample.shoji.objective.key'];
-      if (run.encounter) facts.push(['sample.shoji.encounter.' + run.encounter.kind + '.' + run.encounter.phase,
-        { time: Math.ceil(run.encounter.duration - run.encounter.time) }]);
+      const encounter = run.encounter;
+      const audible = encounter && (run.difficulty !== 'hard' || (bodyRecord && Math.abs(encounter.room - locate(bodyRecord.position)) <= 1));
+      if (audible) facts.push(['sample.shoji.encounter.' + encounter.kind + '.' + encounter.phase,
+        run.difficulty === 'hard' ? {} : { time: Math.ceil(encounter.duration - encounter.time) }]);
       return [['hotel.ai.room', { number: Math.min(ROOM_COUNT, run.next + 1), count: ROOM_COUNT }], ...facts];
     },
     update(body, order, dt, { auto = false, people = [] } = {}) {
@@ -99,7 +101,9 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         down = false; hiding = null;
         return { ...base, place: true, friend: { id: friend?.id, position: anchor, yaw: friend?.yaw ?? world.yaw(Math.min(ROOM_COUNT, run.next)) ?? Math.PI } };
       }
-      const e = run.encounter;
+      // Nearby warnings are audible; distant encounters must not drive decisions.
+      const encounter = run.encounter;
+      const e = run.difficulty !== 'hard' || (encounter && Math.abs(encounter.room - room) <= 1) ? encounter : null;
       const solo = !friend;
       const intent = patch => {
         const motion = { ...base, ...(friend && { friend }), busy: level > 0, ...patch };
