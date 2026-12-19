@@ -1189,6 +1189,201 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       particleGeometry.attributes.position.needsUpdate = true;
     });
   }
+  // B: a dream aquarium in the north-east corner, beside the nursery.
+  // A school of procedural fish circles the tank with jellyfish, bubbles
+  // and swaying seaweed; visitors can recolor the whole tank, raise the
+  // current, or scatter food and watch the school gather at the surface.
+  {
+    const tank = roomPoint('B', 3.6, -3.6);
+    box(tank.x, 0.36, tank.z, 2.6, 0.72, 1.7, wood);
+    colliders.push({ minX: x + tank.x - 1.3, maxX: x + tank.x + 1.3,
+      minZ: z + tank.z - 0.85, maxZ: z + tank.z + 0.85, topY: 0.8 });
+    const waterMaterial = new THREE.MeshStandardMaterial({
+      color: 0x1d6f8e, transparent: true, opacity: 0.2, depthWrite: false, roughness: 0.2
+    });
+    box(tank.x, 1.4, tank.z, 2.26, 1.2, 1.31, waterMaterial);
+    box(tank.x, 0.84, tank.z, 2.26, 0.1, 1.31, material(0xd9c49a));
+    const glassMaterial = new THREE.MeshStandardMaterial({
+      color: 0xcfeef7, transparent: true, opacity: 0.12,
+      side: THREE.DoubleSide, depthWrite: false, roughness: 0.1
+    });
+    box(tank.x, 1.42, tank.z, 2.34, 1.28, 1.39, glassMaterial);
+    for (const dy of [0.78, 2.06]) box(tank.x, dy, tank.z, 2.42, 0.07, 1.47, trim);
+    for (const dx of [-1.18, 1.18]) for (const dz of [-0.7, 0.7]) {
+      box(tank.x + dx, 1.42, tank.z + dz, 0.07, 1.28, 0.07, trim);
+    }
+    const coralMaterial = material(0xf472b6);
+    for (const [dx, dz, height] of [[-0.85, -0.35, 0.42], [-0.68, -0.28, 0.3], [0.88, 0.38, 0.36]]) {
+      const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.05, height, 7),
+        coralMaterial);
+      branch.position.set(x + tank.x + dx, 0.89 + height / 2, z + tank.z + dz);
+      branch.rotation.z = dx > 0 ? -0.25 : 0.3;
+      group.add(branch);
+    }
+    const seaweed = [];
+    for (let i = 0; i < 6; i++) {
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.72, 6), material(0x2f9e6e));
+      blade.position.set(x + tank.x - 1 + i * 0.4, 1.24, z + tank.z - 0.52 + (i % 2) * 0.16);
+      group.add(blade);
+      seaweed.push(blade);
+    }
+    box(tank.x + 0.55, 0.96, tank.z - 0.32, 0.42, 0.2, 0.3, wood);
+    box(tank.x + 0.55, 1.08, tank.z - 0.32, 0.44, 0.06, 0.32,
+      new THREE.MeshBasicMaterial({ color: 0xf5bd68 }));
+    const themes = [
+      { fish: [0xf59e0b, 0x38bdf8, 0xf472b6], water: 0x1d6f8e, coral: 0xf472b6 },
+      { fish: [0x818cf8, 0x22d3ee, 0xa78bfa], water: 0x1e2a5a, coral: 0x818cf8 },
+      { fish: [0xfb923c, 0xf43f5e, 0xfacc15], water: 0x7c3f58, coral: 0xfb923c },
+      { fish: [0x5eead4, 0xa3e635, 0x67e8f9], water: 0x134e4a, coral: 0x5eead4 }
+    ];
+    let theme = 0, current = 0, feeding = false, tankTime = 0;
+    const currents = [0.55, 1, 1.8];
+    const fishMaterials = themes[0].fish.map(color => material(color));
+    const fish = [];
+    for (let i = 0; i < 12; i++) {
+      const swimmer = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 10),
+        fishMaterials[i % fishMaterials.length]);
+      body.scale.set(0.45, 0.72, 1.65);
+      swimmer.add(body);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.16, 8),
+        fishMaterials[i % fishMaterials.length]);
+      tail.position.z = -0.19;
+      tail.rotation.x = -Math.PI / 2;
+      tail.scale.x = 0.3;
+      swimmer.add(tail);
+      group.add(swimmer);
+      fish.push({ swimmer, tail, phase: i * Math.PI * 2 / 12,
+        radiusX: 0.55 + (i % 4) * 0.14, radiusZ: 0.26 + (i % 3) * 0.11,
+        baseY: 1.18 + (i % 5) * 0.14, speed: 0.5 + (i % 4) * 0.09 });
+    }
+    const jellyMaterial = new THREE.MeshStandardMaterial({
+      color: 0xf9a8d4, transparent: true, opacity: 0.55, depthWrite: false
+    });
+    const jellies = [];
+    for (let i = 0; i < 3; i++) {
+      const jelly = new THREE.Group();
+      const bell = new THREE.Mesh(
+        new THREE.SphereGeometry(0.15, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), jellyMaterial);
+      jelly.add(bell);
+      for (let t = 0; t < 5; t++) {
+        const tentacle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.34, 5),
+          jellyMaterial);
+        tentacle.position.set(Math.cos(t * 1.26) * 0.08, -0.17, Math.sin(t * 1.26) * 0.08);
+        jelly.add(tentacle);
+      }
+      jelly.position.set(x + tank.x - 0.75 + i * 0.75, 1.68, z + tank.z + 0.3 - i * 0.24);
+      group.add(jelly);
+      jellies.push(jelly);
+    }
+    const bubbleCount = 90;
+    const bubblePositions = new Float32Array(bubbleCount * 3);
+    for (let i = 0; i < bubbleCount; i++) {
+      bubblePositions[i * 3] = -1.05 + (i * 37 % 100) / 100 * 2.1;
+      bubblePositions[i * 3 + 1] = (i * 53 % 100) / 100 * 1.05;
+      bubblePositions[i * 3 + 2] = -0.55 + (i * 71 % 100) / 100 * 1.1;
+    }
+    const bubbleGeometry = new THREE.BufferGeometry();
+    bubbleGeometry.setAttribute('position', new THREE.BufferAttribute(bubblePositions, 3));
+    const bubbles = new THREE.Points(bubbleGeometry, new THREE.PointsMaterial({
+      color: 0xe0f7ff, size: 0.028, transparent: true, opacity: 0.75, depthWrite: false
+    }));
+    bubbles.position.set(x + tank.x, 0.92, z + tank.z);
+    bubbles.frustumCulled = false;
+    group.add(bubbles);
+    const foodCount = 70;
+    const foodPositions = new Float32Array(foodCount * 3);
+    for (let i = 0; i < foodCount; i++) {
+      foodPositions[i * 3] = -0.4 + (i * 37 % 100) / 100 * 0.8;
+      foodPositions[i * 3 + 1] = (i * 61 % 100) / 100 * 0.45;
+      foodPositions[i * 3 + 2] = -0.25 + (i * 83 % 100) / 100 * 0.5;
+    }
+    const foodGeometry = new THREE.BufferGeometry();
+    foodGeometry.setAttribute('position', new THREE.BufferAttribute(foodPositions, 3));
+    const food = new THREE.Points(foodGeometry, new THREE.PointsMaterial({
+      color: 0xf5bd68, size: 0.032, transparent: true, opacity: 0.95, depthWrite: false
+    }));
+    food.position.set(x + tank.x, 1.52, z + tank.z);
+    food.frustumCulled = false;
+    food.visible = false;
+    group.add(food);
+    const themeButton = new THREE.MeshBasicMaterial({ color: themes[0].fish[0] });
+    const updateTheme = () => {
+      themes[theme].fish.forEach((color, i) => fishMaterials[i].color.setHex(color));
+      waterMaterial.color.setHex(themes[theme].water);
+      coralMaterial.color.setHex(themes[theme].coral);
+      jellyMaterial.color.setHex(themes[theme].fish[2]);
+      themeButton.color.setHex(themes[theme].fish[0]);
+    };
+    updateTheme();
+    const controls = [
+      ['ai-test-aquarium', -0.8, themeButton,
+        () => text('aquarium', { theme: text('aquarium.theme.' + (theme + 1)) }),
+        () => text('aquarium.verb'),
+        () => { theme = (theme + 1) % themes.length; updateTheme(); }],
+      ['ai-test-aquarium-current', 0, new THREE.MeshBasicMaterial({ color: 0x75d9e8 }),
+        () => text('aquariumCurrent', { current: text('aquariumCurrent.' + (current + 1)) }),
+        () => text('aquariumCurrent.verb'),
+        () => { current = (current + 1) % currents.length; }],
+      ['ai-test-aquarium-feed', 0.8, new THREE.MeshBasicMaterial({ color: 0xf5bd68 }),
+        () => text(feeding ? 'aquariumFeed.feeding' : 'aquariumFeed.idle'),
+        () => text(feeding ? 'aquariumFeed.stop' : 'aquariumFeed.scatter'),
+        () => { feeding = !feeding; food.visible = feeding; }]
+    ];
+    for (const [id, offset, buttonMaterial, name, verb, run] of controls) {
+      box(tank.x + offset, 0.79, tank.z + 0.68, 0.26, 0.14, 0.26, buttonMaterial);
+      exhibit(id, () => ({
+        target: { x: x + tank.x + offset, z: z + tank.z + 1.35 },
+        reach: 0.6, name: name(), verb: verb(), run
+      }));
+    }
+    const desired = new THREE.Vector3(), ahead = new THREE.Vector3();
+    hooks.on('frame', dt => {
+      if (!group.visible) return;
+      tankTime += dt;
+      const direction = current === 2 ? -1 : 1;
+      for (const [i, entry] of fish.entries()) {
+        const angle = entry.phase + tankTime * entry.speed * currents[current] * direction;
+        if (feeding) {
+          desired.set(x + tank.x + Math.cos(i * 2.4) * 0.42,
+            1.78 + Math.sin(tankTime * 3 + i) * 0.05,
+            z + tank.z + Math.sin(i * 2.4) * 0.28);
+          ahead.set(x + tank.x, 1.95, z + tank.z);
+        } else {
+          desired.set(x + tank.x + Math.cos(angle) * entry.radiusX,
+            entry.baseY + Math.sin(tankTime * 1.4 + entry.phase) * 0.09,
+            z + tank.z + Math.sin(angle) * entry.radiusZ);
+          const next = angle + 0.1 * direction;
+          ahead.set(x + tank.x + Math.cos(next) * entry.radiusX, desired.y,
+            z + tank.z + Math.sin(next) * entry.radiusZ);
+        }
+        entry.swimmer.position.lerp(desired, Math.min(1, dt * 2.2));
+        entry.swimmer.lookAt(ahead);
+        entry.tail.rotation.y = Math.sin(tankTime * 7 + entry.phase) * 0.45;
+      }
+      jellies.forEach((jelly, i) => {
+        jelly.position.y = 1.62 + Math.sin(tankTime * 0.8 + i * 2.1) * 0.13;
+        const pulse = 1 + Math.sin(tankTime * 2.2 + i * 2.1) * 0.12;
+        jelly.scale.set(pulse, 2 - pulse, pulse);
+      });
+      seaweed.forEach((blade, i) => {
+        blade.rotation.z = Math.sin(tankTime * (0.7 + currents[current] * 0.4) + i) *
+          0.08 * currents[current];
+      });
+      for (let i = 0; i < bubbleCount; i++) {
+        bubblePositions[i * 3 + 1] += dt * (0.14 + currents[current] * 0.08);
+        if (bubblePositions[i * 3 + 1] > 1.08) bubblePositions[i * 3 + 1] = 0;
+      }
+      bubbleGeometry.attributes.position.needsUpdate = true;
+      if (feeding) {
+        for (let i = 0; i < foodCount; i++) {
+          foodPositions[i * 3 + 1] -= dt * 0.16;
+          if (foodPositions[i * 3 + 1] < 0) foodPositions[i * 3 + 1] = 0.45;
+        }
+        foodGeometry.attributes.position.needsUpdate = true;
+      }
+    });
+  }
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
   const portal = host.plugins.get('portal');
