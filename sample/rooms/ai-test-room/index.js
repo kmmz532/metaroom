@@ -800,6 +800,29 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       run: () => { sceneIndex = (sceneIndex + 1) % scenes.length; updateStage(); }
     }));
   }
+  // C: a sheltered rest alcove, with a bench and a timber canopy.
+  // The west wall is solid; leave the north/south doorway approaches open.
+  {
+    const alcove = roomPoint('C', -4.5, 0);
+    const cushion = material(0x647f76);
+    const canopy = material(0xbda47d);
+    box(alcove.x, 0.22, alcove.z, 0.75, 0.44, 2.8, wood);
+    box(alcove.x, 0.49, alcove.z, 0.75, 0.1, 2.7, cushion);
+    box(alcove.x - 0.39, 0.8, alcove.z, 0.12, 0.7, 2.8, wood);
+    for (const dz of [-1.5, 1.5]) {
+      box(alcove.x - 0.65, 1.25, alcove.z + dz, 0.12, 2.5, 0.12, wood);
+    }
+    box(alcove.x - 0.15, 2.55, alcove.z, 1.7, 0.12, 3.2, canopy);
+    for (const dz of [-1.2, -0.6, 0, 0.6, 1.2]) {
+      box(alcove.x - 0.15, 2.45, alcove.z + dz, 1.65, 0.08, 0.1, wood);
+    }
+    colliders.push({ minX: x + alcove.x - 0.45, maxX: x + alcove.x + 0.375,
+      minZ: z + alcove.z - 1.4, maxZ: z + alcove.z + 1.4, topY: 0.54 });
+    for (const dz of [-1.5, 1.5]) {
+      colliders.push({ minX: x + alcove.x - 0.71, maxX: x + alcove.x - 0.59,
+        minZ: z + alcove.z + dz - 0.06, maxZ: z + alcove.z + dz + 0.06, topY: 2.5 });
+    }
+  }
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
   const portal = host.plugins.get('portal');
