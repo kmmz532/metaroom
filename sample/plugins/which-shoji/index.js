@@ -26,10 +26,11 @@ export default function whichShoji() {
       const { scene, player, camera, hooks, t, showToast } = context;
       const portal = context.plugin('portal');
       const mp = context.plugin('multiplayer');
-      const authority = () => !mp.selfId() || mp.isHost();
+      const authority = () => !disconnectedGuest && (!mp.selfId() || mp.isHost());
       const inventoryId = () => authority() ? 'local' : mp.selfId();
       const send = (kind, data) => hooks.emit('multiplayer:send', `which-shoji:${kind}`, data);
       let syncClock = 0, serial = 0, receivedSerial = -1, lastHost = null, silence = 0;
+      let disconnectedGuest = false;
       const sound = createHotelSound(context.plugin('audio'));
       const playSound = (kind, gain) => sound.play(({ key: 'pickup', empty: 'door-impact', listener: 'distant-creak-2', failure: 'fail', warning: 'warning' })[kind] || kind, gain);
       const group = new THREE.Group();
@@ -218,7 +219,7 @@ export default function whichShoji() {
         { label: t('sample.shoji.leave'), icon: 'door-open', order: 35, visible: active, run: leaveNow },
         { label: t('sample.shoji.result.open'), icon: 'file-text', order: 36, visible: () => active() && Boolean(localFailure()), run: openResult }
       ]);
-      hooks.filter('input:move', move => active() && (localFailure() || run?.difficulty === 'hard' && stamina.exhausted > 0) ? { forward: 0, right: 0 } : move);
+      hooks.filter('input:move', move => active() && (disconnectedGuest || localFailure() || run?.difficulty === 'hard' && stamina.exhausted > 0) ? { forward: 0, right: 0 } : move);
       hooks.filter('player:speed', (speed, input) => {
         if (!active() || !run) return speed;
         return run.difficulty === 'hard' ? stamina.speed(input?.dt, input?.sprint) :
@@ -391,6 +392,7 @@ export default function whichShoji() {
       }
       hooks.on('multiplayer:event', (name, data, { id }) => {
         if (!active()) return;
+        if (disconnectedGuest && mp.selfId() && id === mp.hostId()) disconnectedGuest = false;
         if (authority()) {
           if (name === 'which-shoji:act' && mp.members().includes(id)) hostAct(id, data);
           if (name === 'which-shoji:join' && mp.members().includes(id) && run) send('state', { seq: ++serial, state: run.snapshot() });
@@ -420,11 +422,12 @@ export default function whichShoji() {
         world.markProgress(run.next);
       });
       hooks.on('multiplayer:leave', () => {
+        if (active() && run && lastHost && !mp.isHost()) disconnectedGuest = true;
         remotes = []; remoteMotion.clear(); receivedSerial = -1; lastHost = null; silence = 0;
-        if (active() && run && !authority()) run = null;
       });
       hooks.on('frame', dt => {
-        if (active() && !authority()) {
+        if (!active()) disconnectedGuest = false;
+        if (active() && !authority() && mp.selfId()) {
           silence += Math.min(.25, Math.max(0, dt));
           if (silence >= 2) { silence = 0; send('join', {}); }
         }
