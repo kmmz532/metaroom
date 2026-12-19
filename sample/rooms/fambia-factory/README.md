@@ -17,7 +17,7 @@ Fambia Factory is an evolving factory/automation playground inside the MetaRoom 
 4. Start the furnace with two buffered ore; collect the ingot when complete.
 5. Start the press with one ingot; collect the plate when complete.
 
-Recipe inputs, outputs and durations come from the item/recipe/machine registries. Inventory and machine state are currently local in-memory state. They are not persistent and are not synchronized between participants.
+Recipe inputs, outputs and durations come from the item/recipe/machine registries. The current production helpers consume the first input and produce the first output of each recipe; multi-input/output recipes are a later extension. Inventory and machine state are currently local in-memory state. They are not persistent and are not synchronized between participants.
 
 ## Working on this feature
 
