@@ -214,8 +214,8 @@ export function park(kit, m) {
   for (const side of [-1, 1]) {
     for (let i = 0; i < 9; i++) {
       const z = -19 + i * 4.75;
-      // Crowns would pierce the stage wall on the east side.
-      if (Math.abs(z) < 2 || (side > 0 && z > 6 && z < 20)) continue;
+      // Crowns would pierce the stage wall on the east side, and the laboratory and the factory on the west.
+      if (Math.abs(z) < 2 || (side > 0 && z > 6 && z < 20) || (side < 0 && (Math.abs(z) < 6 || z < -18))) continue;
       const x = side * (22 + (i % 2) * 0.5);
       tree(kit, m, x, z, { height: 2.6 + (i % 3) * 0.4, crown: 1.45, leaves: i });
     }

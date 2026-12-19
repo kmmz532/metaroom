@@ -7,6 +7,7 @@ import help from './plugins/help/index.js';
 import { createLobby } from './rooms/lobby/index.js';
 import { GARDEN, HOTEL_SITE } from './rooms/garden/index.js';
 import { installGarden } from './rooms/garden/install.js';
+import { GATE_SITES } from './rooms/garden/gate-sites.js';
 import { installAiTestRoom } from './rooms/ai-test-room/index.js';
 import { createFambiaFactoryRoom, FAMBIA_FACTORY_AREA, FAMBIA_FACTORY_BOUNDS, FAMBIA_FACTORY_ORIGIN } from './rooms/fambia-factory/index.js';
 import fambiaFactory from './plugins/fambia-factory/index.js';
@@ -138,8 +139,8 @@ const gates = [
   {
     id: 'to-room', pair: 'to-garden',
     areas: ['garden', 'room'],
-    at: [GARDEN.x, GARDEN.z + GARDEN.half - 0.5],
-    rotation: Math.PI,
+    at: [GARDEN.x + GATE_SITES.lobby.x, GARDEN.z + GATE_SITES.lobby.z],
+    rotation: GATE_SITES.lobby.yaw,
     color: 0xf472b6,
     name: t('sample.portal.room'),
     view: 'lobby/portal-view'
@@ -147,8 +148,8 @@ const gates = [
   {
     id: 'to-fambia-factory', pair: 'to-fambia-garden',
     areas: ['garden', FAMBIA_FACTORY_AREA],
-    at: [GARDEN.x - 19, GARDEN.z - 30],
-    rotation: 0,
+    at: [GARDEN.x + GATE_SITES['fambia-factory'].x, GARDEN.z + GATE_SITES['fambia-factory'].z],
+    rotation: GATE_SITES['fambia-factory'].yaw,
     color: 0xf59e0b,
     name: 'Fambia Factory',
   },
@@ -256,7 +257,7 @@ installAiTestRoom(app, gardenGroup, () => autoPortal);
 
 // ---- ほかのワールドへのポータル（world-link プラグイン） ----
 // 部室のワールドへつなぐ。spawn に world-gate を付けて開かれたときは、庭のこのポータルの前に着く
-const WORLD_GATE = { x: GARDEN.x + 3, z: GARDEN.z - GARDEN.half + 0.5 };
+const WORLD_GATE = { x: GARDEN.x + GATE_SITES.clubroom.x, z: GARDEN.z + GATE_SITES.clubroom.z };
 const worldGate = host.plugins.get('portal-gate').create({
   color: 0xa78bfa, external: true, sign: { name: t('sample.world.clubroom'), note: t('sample.portal.toWorld') }
 });

@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { buildLayout, roomPoint } from './layout.js';
+import { GATE_SITES, sitePoint } from '../garden/gate-sites.js';
 import { GARDEN } from '../garden/layout.js';
 
 export const AI_TEST_AREA = 'ai-test-room';
 export const AI_TEST_ORIGIN = { x: 80, z: -40 };
-export const AI_TEST_GATE = { x: GARDEN.x + 2.4, z: GARDEN.z + 21 };
+const GATE = GATE_SITES['ai-test'], OUTSIDE = sitePoint(GATE, 0, 1.2);
+export const AI_TEST_GATE = { x: GARDEN.x + GATE.x, z: GARDEN.z + GATE.z };
 export const AI_TEST_BOUNDS = {
   minX: AI_TEST_ORIGIN.x - 6, maxX: AI_TEST_ORIGIN.x + 18,
   minZ: AI_TEST_ORIGIN.z - 42, maxZ: AI_TEST_ORIGIN.z + 6
@@ -844,7 +846,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   const note = t('sample.portal.to');
   const entrance = gateApi.create({ color: 0x22d3ee, view: 'ai-test-room/portal-view', sign: { name: t('sample.portal.aiTest'), note } });
   entrance.position.set(AI_TEST_GATE.x, 0, AI_TEST_GATE.z);
-  entrance.rotation.y = Math.PI;
+  entrance.rotation.y = GATE.yaw;
   gardenGroup.add(entrance);
   const exit = gateApi.create({ color: 0x38bdf8, view: 'garden/portal-view', sign: { name: t('sample.portal.garden'), note } });
   exit.position.set(x, 0, z + 5);
@@ -855,5 +857,5 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     destination: () => ({ x, z: z + 3.8 }), facing: () => Math.PI });
   portal.add({ id: 'ai-test-room-to-garden', areas: [AI_TEST_AREA, 'garden'], anchor: exit,
     reach: 0.5, auto, teleport: true, name: t('sample.portal.garden'),
-    destination: () => ({ x: AI_TEST_GATE.x, z: AI_TEST_GATE.z - 1.2 }), facing: () => Math.PI });
+    destination: () => ({ x: GARDEN.x + OUTSIDE.x, z: GARDEN.z + OUTSIDE.z }), facing: () => GATE.yaw });
 }

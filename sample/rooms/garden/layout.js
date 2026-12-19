@@ -1,3 +1,4 @@
+import { GATE_SITES } from './gate-sites.js';
 import { HOTEL_SITE } from './hotel-site.js';
 import { RYOKAN_SITE } from './ryokan-site.js';
 
@@ -24,7 +25,8 @@ export const PLACES = {
   photo: { x: -14.5, z: -7, label: '撮影スポット' },
   'flower-garden': { x: -15, z: -14.1, label: '花壇' },
   lobby: { x: 0, z: 18.5, label: 'ロビーへ' },
-  'fambia-factory': { x: -19, z: -30, label: 'Fambia Factory' }
+  'ai-test': { x: -14.8, z: 0, label: 'AIテストルーム' },
+  'fambia-factory': { x: -16.2, z: -25, label: 'Fambia Factory' }
 };
 export const DESTINATIONS = Object.entries(PLACES)
   .map(([id, p]) => ({ id, x: p.x + GARDEN.x, z: p.z + GARDEN.z }));
@@ -56,7 +58,8 @@ export const GARDEN_PATHS = [
   { id: 'ryokan-forecourt', kind: 'rect', x: RYOKAN_SITE.x, z: -26.0, width: 11, depth: 4.3 },
   { id: 'play-court', kind: 'disc', x: -14.5, z: 8.5, radius: 4 },
   { id: 'photo-court', kind: 'disc', x: -14.5, z: -8.5, radius: 3.4 },
-  { id: 'fambia-factory-walk', kind: 'curve', width: 2.8, points: [[-12.4, -13.2], [-10.4, -16.5], [-11, -19], [-19, -20], [-20, -25], [-19, -30]] }
+  { id: 'lab-court', kind: 'rect', x: GATE_SITES['ai-test'].x + 1.5, z: 0, width: 4, depth: 6.4 },
+  { id: 'factory-apron', kind: 'rect', x: GATE_SITES['fambia-factory'].x + 0.2, z: -25, width: 2, depth: 8 }
 ];
 // Walks are routes that furniture must keep clear of.
 export const WALKWAYS = GARDEN_PATHS.filter(p => p.kind === 'curve' || p.kind === 'ring');

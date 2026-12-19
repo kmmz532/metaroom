@@ -1,4 +1,5 @@
 import { GARDEN, GARDEN_PATHS, PLACES, centerline } from './layout.js';
+import { GATE_SETBACK, GATE_SITES, sitePoint } from './gate-sites.js';
 import { HOTEL_SITE } from './hotel-site.js';
 import { RYOKAN_SITE } from './ryokan-site.js';
 
@@ -48,6 +49,12 @@ export function drawGardenMap(ctx, width, height, here, { labels = true, note = 
   ctx.fillRect(px(HOTEL_SITE.x - 7), py(HOTEL_SITE.z - 6), s * 14, s * 6.5);
   ctx.fillStyle = '#745e42';
   ctx.fillRect(px(RYOKAN_SITE.x - RYOKAN_SITE.width / 2), py(RYOKAN_SITE.z - RYOKAN_SITE.depth / 2), s * RYOKAN_SITE.width, s * RYOKAN_SITE.depth);
+  for (const [site, color] of [['lobby', '#c9b48d'], ['ai-test', '#dfe8ea'], ['fambia-factory', '#a2705a'], ['clubroom', '#6d8ba0']]) {
+    const { width: w, depth: d } = GATE_SITES[site];
+    const [a, b] = [[-w / 2, -GATE_SETBACK], [w / 2, -GATE_SETBACK - d]].map(([right, forward]) => sitePoint(GATE_SITES[site], right, forward));
+    ctx.fillStyle = color;
+    ctx.fillRect(px(Math.min(a.x, b.x)), py(Math.min(a.z, b.z)), s * Math.abs(a.x - b.x), s * Math.min(Math.abs(a.z - b.z), maxZ - Math.min(a.z, b.z)));
+  }
   ctx.fillStyle = '#6fb6d6';
   ctx.beginPath();
   ctx.arc(px(0), py(0), 1.8 * s, 0, Math.PI * 2);

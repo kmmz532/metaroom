@@ -81,7 +81,7 @@ export function tileBoxUV(object) {
 }
 
 // A leafy volume: an opaque core that closes the gaps, covered with leaf cards.
-function foliage(kit, m, x, y, z, radius, { leaves = 0, squash = 1, cards = 30, variant = 0 } = {}) {
+export function foliage(kit, m, x, y, z, radius, { leaves = 0, squash = 1, cards = 30, variant = 0 } = {}) {
   const i = leaves % m.leaves.length;
   const yaw = variant * 2.1 + x;
   const add = (geometry, mat, size) => {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 import { createFountainEffects } from './fountain-effects.js';
 import { createHotelExterior } from './hotel.js';
+import { destinations } from './destinations.js';
 import { createRyokanExterior } from './ryokan.js';
 import { GARDEN } from './layout.js';
 import { createGardenMaterials } from './materials.js';
@@ -39,9 +40,9 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
     yield;
     const hotel = createHotelExterior(kit, m);
     yield;
-    const ryokan = createRyokanExterior(kit);
+    const ryokan = createRyokanExterior(kit, m);
     yield;
-    for (const feature of [plaza, fountain, flowerGarden, park, stage, mirrorLounge, westCourts]) {
+    for (const feature of [destinations, plaza, fountain, flowerGarden, park, stage, mirrorLounge, westCourts]) {
       feature(kit, m);
       yield;
     }

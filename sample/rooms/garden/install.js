@@ -164,7 +164,7 @@ export function installGarden(app, group) {
     }));
   }
   // Arrival points by place name (PLACES). Yaw 0 faces south (+Z), PI/2 east and PI north (the default).
-  const SPAWN_YAW = { stage: Math.PI / 2, whiteboard: -Math.PI / 2 };
+  const SPAWN_YAW = { stage: Math.PI / 2, whiteboard: -Math.PI / 2, 'ai-test': -Math.PI / 2, 'fambia-factory': -Math.PI / 2, lobby: 0 };
   function spawnPoint(name) {
     const place = PLACES[name];
     return place ? { ...at(place.x, place.z), yaw: SPAWN_YAW[name] ?? Math.PI } : null;

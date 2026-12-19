@@ -156,8 +156,8 @@ export function createHotelExterior(kit, m) {
   for(const side of [-1,1]) {
     for(let i=0;i<5;i++){
       const px=x+side*(5+i*1.3),pz=z+6.3+Math.sin(i*.7)*1.5;
-      // Keep the clubroom gate and its approach free of landscaping.
-      if (px > -2.825 && pz > -26 && pz < -19) continue;
+      // Keep the gates of the clubroom and the factory and their approaches free of landscaping.
+      if ((px > -2.825 && pz > -26 && pz < -19) || px < -16.5) continue;
       // Shrubs on the paving grow out of a round bed.
       mesh(kit.cylinder(0.62, 0.66, 0.1, 24), m.edge, px, 0.05, pz);
       mesh(kit.cylinder(0.56, 0.56, 0.02, 24), m.soil, px, 0.1, pz);
