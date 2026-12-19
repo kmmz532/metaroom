@@ -414,9 +414,11 @@ export default function whichShoji() {
         previousPosition = { x: pos.x, y: pos.y, z: pos.z };
         const hidden = world.isHidden(room, pos);
         const step = Math.min(.1, Math.max(0, dt));
-        if (authority() && mp.selfId() && run.encounter) {
+        const partyPeers = remotes.filter(peer => peer.action?.area === SHOJI_AREA && peer.position);
+        const cooperative = Boolean(mp.selfId() && partyPeers.length);
+        if (authority() && cooperative && run.encounter) {
           const e = run.encounter;
-          for (const peer of remotes) {
+          for (const peer of [...partyPeers, { id: 'local', position: pos, action: { area: SHOJI_AREA } }]) {
             if (peer.action?.area !== SHOJI_AREA || !peer.position || run.failureFor(peer.id)) continue;
             const at = peer.position, prior = remoteMotion.get(peer.id);
             const moving = prior && Math.hypot(at.x - prior.x, at.z - prior.z) > .025;
@@ -433,8 +435,12 @@ export default function whichShoji() {
           }
         }
         const previousCheckpoint = run.checkpoint;
-        if (authority()) run.tick(step, { room, speed, hidden, progress: (roomCentre(room) + ROOM_DEPTH / 2 - (pos.z - SHOJI_ORIGIN.z)) / ROOM_DEPTH });
+        if (authority() && cooperative && run.failureFor('local') && partyPeers.every(peer => run.failureFor(peer.id))) run.failParty(run.encounter?.kind ?? 'chase');
+        const leader = cooperative && run.failureFor('local') ? partyPeers.find(peer => !run.failureFor(peer.id))?.position ?? pos : pos;
+        const leaderRoom = roomAt(leader.z - SHOJI_ORIGIN.z);
+        if (authority()) run.tick(step, { cooperative, room: leaderRoom, speed, hidden, progress: (roomCentre(room) + ROOM_DEPTH / 2 - (pos.z - SHOJI_ORIGIN.z)) / ROOM_DEPTH });
         if (authority() && run.checkpoint !== previousCheckpoint) {
+          if (run.revive('local')) { placePlayer(run.checkpoint); stamina.reset(); failureClock = 0; resultShown = false; }
           for (const peer of remotes) if (peer.action?.area === SHOJI_AREA) run.revive(peer.id);
         }
         if (run.difficulty === 'hard') stamina.tick(step, player.sitState.active);
