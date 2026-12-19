@@ -279,5 +279,12 @@
   "sample.factory.collectedIngot": "Collected a metal ingot.",
   "sample.factory.pressing": "The press has started.",
   "sample.factory.plateReady": "A metal plate is ready.",
-  "sample.factory.collectedPlate": "Collected a metal plate."
+  "sample.factory.collectedPlate": "Collected a metal plate.",
+  "sample.factory.furnaceBuffer": "Furnace input: {count}",
+  "sample.factory.beltQueue": "Ore on belt: {count}",
+  "sample.factory.conveyor": "Conveyor belt",
+  "sample.factory.loadBelt": "Load ore onto belt",
+  "sample.factory.beltFull": "Conveyor is full",
+  "sample.factory.beltLoaded": "Loaded ore onto the conveyor.",
+  "sample.factory.oreDelivered": "Ore arrived at the furnace."
 }
