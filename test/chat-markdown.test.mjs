@@ -1,3 +1,4 @@
+import chatMarkdown from '../src/plugins/chat-markdown/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appendChatMarkdown } from '../src/plugins/chat-markdown/render.js';
@@ -23,4 +24,20 @@ test('HTML stays literal even inside formatting', () => {
 test('unclosed markers and escaped markers stay literal', () => {
   assert.deepEqual(render('**unfinished'), ['**unfinished']);
   assert.equal(render('\\*literal').join(''), '*literal');
+});
+
+test('optional plugin registers only the rendering hook', () => {
+  let filter;
+  chatMarkdown().setup({ hooks: { filter(name, fn) {
+    assert.equal(name, 'chat:render');
+    filter = fn;
+  } } });
+  assert.equal(filter(true, null, '**ignored**'), true);
+  const children = [];
+  const parent = { ownerDocument: { createTextNode: text => text }, append: node => children.push(node) };
+  assert.equal(filter(false, parent, 'plain'), true);
+  assert.deepEqual(children, ['plain']);
+});
+test('unsupported Markdown does not create links or images', () => {
+  assert.deepEqual(render('[link](https://example.com) ![image](x)'), ['[link](https://example.com) ![image](x)']);
 });

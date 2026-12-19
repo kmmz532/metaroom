@@ -192,6 +192,7 @@ setup(context) {
 | `registry:<type>` | 通知 | `{ action, id, value }` |
 | `avatar:custom` | 書き換え | カスタマイズの設定（`null`）と標準アバターの `id`。標準アバターを表示するときに反映する設定を返す |
 | `avatar:customize` | 通知 | 標準アバターの `id` とカスタマイズの設定。設定が変わったとき |
+| `chat:render` | 書き換え | 描画済みフラグ（初期値 `false`）、描画先 DOM 要素、発言文字列。描画した場合は `true` を返す |
 | `chat:send` | 通知 | 送信する文字列 |
 | `chat:receive` | 書き換え | `{ name, text }`。`null` を返すと表示しない |
 | `player:speed` | 書き換え | 通常の移動速度 |
@@ -642,6 +643,12 @@ context.onDispose(release);
 
 拡張は `context.register('slash-command', 'name', { description, run(args, { reply }), acceptsArgs: true, suggest: () => [{ id, description }] })` で登録する（command プラグインを先に読み込む）。旧 `chat-command` レジストリも互換のため受け付ける。両方に同じIDがあれば slash-command を優先する。引数を取る場合は acceptsArgs を true にする。suggest は省略可。未知・失敗したコマンドは発言として送信しない。非同期 run の失敗もローカル通知する。
 
-chat 自身は `chat:input` フィルター（文字列を変換し、null で送信を抑止。第2引数 reply）と `chat:suggestions` フィルター（候補配列、第2引数は入力文字列）だけを提供する。command を導入すると `/help` で一覧、`//` でスラッシュ付き発言のエスケープ、候補のタップまたは Tab で補完。chat 単体では通常の発言として扱う。
+chat 自身は `chat:input` フィルター（文字列を変換し、null で送信を抑止。第2引数 reply）と `chat:suggestions` フィルター（候補配列、第2引数は入力文字列）を提供する。command を導入すると `/help` で一覧、`//` でスラッシュ付き発言のエスケープ、候補のタップまたは Tab で補完。chat 単体では通常の発言として扱う。
 
 標準コマンド: `/help [名前]`、`/view [first|second|third]`、`/photo`、`/jump`、`/sit`、`/crouch`、`/prone`、`/fullscreen`、`/menu`、`/controls`、`/interact`、`/emote [ID]`、`/wave`、`/cheer`、`/clap`、`/point`、`/speed [1–5]`、`/topbar [auto|always|hidden]`、`/where`、`/portal [ID]`、`/players`、`/volume [0–100]`、`/clear`、`/names [on|off|toggle]`、`/bubbles [on|off|toggle]`。既存の操作・ポータル制限を再利用する。対象プラグインや操作がなければ実行不能を通知する。Night Hotel は追加の `/flashlight` と `/slot 1–5` を登録する。
+
+## chat-markdown プラグイン
+
+`import chatMarkdown from 'metaroom/plugins/chat-markdown'` と `host.use(chatMarkdown())` で有効化する。チャットログと吹き出しの発言だけを装飾する。対応記法は `**bold**`、`*italic*`、`***both***`、`~~strike~~`、インラインコード。HTML・画像・リンクは解釈しない。通信する文字列は変更しない。
+
+独自の装飾プラグインは `context.hooks.filter('chat:render', (handled, parent, text) => ...)` を利用できる。handled が true なら既存の描画を維持し、処理した場合だけ true を返す。未処理の場合は chat がテキストノードを追加する。信頼できない発言を innerHTML に代入しないこと。
