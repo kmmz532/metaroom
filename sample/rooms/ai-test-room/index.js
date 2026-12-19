@@ -39,6 +39,29 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     box(side * 5.96, 0.12, -12, 0.08, 0.24, 12, trim);
   }
   box(0, 1.5, -18.05, 12, 3, 0.1, wall);
+  // A small story corner: visitors turn the pages of a stranded explorer's diary.
+  const diaryX = -4.5, diaryZ = -12;
+  const diaryPages = [
+    'Day 1: The door opened onto a room that was not on the map.',
+    'Day 2: I left a chair here for whoever arrives next.',
+    'Day 3: Perhaps the room is waiting for us to invent its purpose.'
+  ];
+  let diaryPage = 0;
+  const wood = material(0x79583e);
+  box(diaryX, 0.75, diaryZ, 1.5, 0.12, 0.85, wood);
+  for (const dx of [-0.58, 0.58]) {
+    for (const dz of [-0.3, 0.3]) box(diaryX + dx, 0.35, diaryZ + dz, 0.09, 0.7, 0.09, wood);
+  }
+  const paper = material(0xf0dfb9);
+  box(diaryX, 0.83, diaryZ, 0.55, 0.035, 0.38, paper);
+  box(diaryX, 0.855, diaryZ, 0.015, 0.015, 0.38, wood);
+  host.registries.register('interactable', 'ai-test-explorer-diary', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target: { x: x + diaryX + 0.95, z: z + diaryZ }, reach: 0.85,
+      name: diaryPages[diaryPage], verb: 'Turn diary page',
+      run: () => { diaryPage = (diaryPage + 1) % diaryPages.length; }
+    } : null
+  });
   // A central sculpture leaves the entrance and circulation routes clear.
   box(0, 0.35, 0, 1.4, 0.7, 1.4, wall);
   const sculpture = new THREE.Mesh(new THREE.IcosahedronGeometry(0.65, 0),
@@ -46,6 +69,8 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   sculpture.position.set(x, 1.5, z);
   group.add(sculpture);
   const colliders = [{ minX: x - 0.7, maxX: x + 0.7, minZ: z - 0.7, maxZ: z + 0.7, topY: 0.7 }];
+  colliders.push({ minX: x + diaryX - 0.75, maxX: x + diaryX + 0.75,
+    minZ: z + diaryZ - 0.425, maxZ: z + diaryZ + 0.425, topY: 0.81 });
   // Partition walls leave a 3.6 m opening between the original room and annex.
   for (const side of [-1, 1]) colliders.push({
     minX: x + (side < 0 ? -6 : 1.8), maxX: x + (side < 0 ? -1.8 : 6),
