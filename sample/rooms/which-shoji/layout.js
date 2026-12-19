@@ -56,7 +56,7 @@ function gameplayFor(seed, index) {
   }
   // Harmless unease breaks the association between a flickering lantern and a guaranteed attack.
   const unease = index > 3 && !safe && !threat && !mazeRoom(index) && mode === 'passage' && gameplayRoll(seed, index, 229) < .18;
-  return { mode, threat, unease, loot: mode === 'passage' && !threat && !safe && !chase && gameplayRoll(seed, index, 57) < .22, amulet: safe && !chase && index % 20 === 10, keySlot: Math.floor(gameplayRoll(seed, index, 41) * 3) };
+  return { mode, threat, unease, loot: mode === 'passage' && !threat && !safe && !chase && gameplayRoll(seed, index, 57) < .42, amulet: safe && !chase && index % 20 === 10, keySlot: Math.floor(gameplayRoll(seed, index, 41) * 3) };
 }
 export const CHECKPOINTS = Object.freeze(Array.from({ length: 9 }, (_, i) => 11 + i * 10));
 export const roomNumber = index => String(index + 1).padStart(3, '0');
