@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createChaseCreature } from '../night-hotel/chase-creature.js';
 import { chaseLowPass, lowPassOverlap } from '../night-hotel/chase-layout.js';
 import { createShojiMaterials, makeSign, makePresenceMaterial } from './materials.js';
-import { CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumber, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_ORIGIN, correctDoor, partitionSpans, roomCentre, roomKanji, roomWindow, threshold } from './layout.js';
+import { CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumber, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_ORIGIN, correctDoor, partitionSpans, roomCentre, roomKanji, roomNumber, roomWindow, threshold } from './layout.js';
 
 const HEIGHT = 2.75;
 const HALF = ROOM_WIDTH / 2;
@@ -273,9 +273,9 @@ export function createWhichShoji(group) {
         scroll.name = 'which-shoji-clue';
         return scroll;
       });
-      const numberMaterial = plan.mode === 'puzzle' ? null : makeSign(index === ROOMS.length - 1 ? '出口' : roomKanji(index + 1));
+      const numberMaterial = plan.mode === 'puzzle' ? null : makeSign(index === ROOMS.length - 1 ? '出口' : roomKanji(index + 1), { ruby: index === ROOMS.length - 1 ? '' : roomNumber(index + 1) });
       const view = { index, clues, numberMaterial, doors: [] }; roomViews.set(index, view);
-      sign(part, roomKanji(index), 0, 2.66, threshold(index) + .17, .50, .15);
+      sign(part, '', 0, 2.59, threshold(index) + .17, .65, .27, 0, makeSign(roomKanji(index), { ruby: roomNumber(index), width: 384, height: 160 }));
       const z = threshold(index);
       const positions = doorPositions(plan), width = doorWidth(plan);
       for (const [left, right] of partitionSpans(positions, width)) {
