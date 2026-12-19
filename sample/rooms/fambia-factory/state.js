@@ -1,54 +1,107 @@
 // Pure Fambia Factory simulation state. Keep Three.js and MetaRoom APIs out of this module.
 export const CONVEYOR_CAPACITY = 4;
-export const SMELT_DURATION = 3;
-export const PRESS_DURATION = 2;
 
-export function createFactoryState() {
+const DEFAULT_DEFINITIONS = {
+  items: [
+    { id: 'raw-ore' },
+    { id: 'metal-ingot' },
+    { id: 'metal-plate' }
+  ],
+  recipes: [
+    { id: 'smelt-ore', inputs: [{ item: 'raw-ore', amount: 2 }], outputs: [{ item: 'metal-ingot', amount: 1 }], duration: 3, machine: 'furnace' },
+    { id: 'press-plate', inputs: [{ item: 'metal-ingot', amount: 1 }], outputs: [{ item: 'metal-plate', amount: 1 }], duration: 2, machine: 'press' }
+  ],
+  machines: [
+    { id: 'furnace', accepts: ['smelt-ore'] },
+    { id: 'press', accepts: ['press-plate'] }
+  ]
+};
+
+const byId = definitions => Object.fromEntries(definitions.map(definition => [definition.id, definition]));
+
+export function createFactoryState(definitions = DEFAULT_DEFINITIONS) {
+  const items = definitions.items?.length ? definitions.items : DEFAULT_DEFINITIONS.items;
+  const recipes = definitions.recipes?.length ? definitions.recipes : DEFAULT_DEFINITIONS.recipes;
+  const machines = definitions.machines?.length ? definitions.machines : DEFAULT_DEFINITIONS.machines;
   return {
-    inventory: { 'raw-ore': 0, 'metal-ingot': 0, 'metal-plate': 0 },
+    inventory: Object.fromEntries(items.map(item => [item.id, 0])),
+    recipes: byId(recipes),
+    machines: byId(machines),
     furnace: { remaining: 0, output: 0, buffer: 0 },
     press: { remaining: 0, output: 0 }
   };
 }
 
+function recipeFor(state, id) {
+  return state.recipes[id];
+}
+
+function machineAccepts(state, machineId, recipeId) {
+  const machine = state.machines[machineId];
+  return Boolean(machine && machine.accepts.includes(recipeId));
+}
+
+function inputOf(recipe) {
+  return recipe?.inputs?.[0];
+}
+
+function outputOf(recipe) {
+  return recipe?.outputs?.[0];
+}
+
 export function mineOre(state) {
-  state.inventory['raw-ore']++;
+  const input = inputOf(recipeFor(state, 'smelt-ore'));
+  if (!input) return false;
+  state.inventory[input.item] = (state.inventory[input.item] ?? 0) + 1;
+  return true;
 }
 
 export function loadOreOntoConveyor(state, queuedCount) {
-  if (queuedCount >= CONVEYOR_CAPACITY || state.inventory['raw-ore'] < 1) return false;
-  state.inventory['raw-ore']--;
+  const input = inputOf(recipeFor(state, 'smelt-ore'));
+  if (!input || queuedCount >= CONVEYOR_CAPACITY || (state.inventory[input.item] ?? 0) < 1) return false;
+  state.inventory[input.item]--;
   return true;
 }
 
 export function deliverOreToFurnace(state) {
-  state.furnace.buffer++;
+  const input = inputOf(recipeFor(state, 'smelt-ore'));
+  if (!input) return false;
+  state.furnace.buffer += 1;
+  return true;
 }
 
 export function startSmelting(state) {
-  if (state.furnace.remaining > 0 || state.furnace.buffer < 2) return false;
-  state.furnace.buffer -= 2;
-  state.furnace.remaining = SMELT_DURATION;
+  const recipe = recipeFor(state, 'smelt-ore');
+  const input = inputOf(recipe);
+  if (!recipe || !input || !machineAccepts(state, 'furnace', recipe.id) ||
+      state.furnace.remaining > 0 || state.furnace.buffer < input.amount) return false;
+  state.furnace.buffer -= input.amount;
+  state.furnace.remaining = recipe.duration;
   return true;
 }
 
 export function collectIngot(state) {
-  if (state.furnace.output < 1) return false;
-  state.inventory['metal-ingot'] += state.furnace.output;
+  const output = outputOf(recipeFor(state, 'smelt-ore'));
+  if (!output || state.furnace.output < 1) return false;
+  state.inventory[output.item] = (state.inventory[output.item] ?? 0) + output.amount * state.furnace.output;
   state.furnace.output = 0;
   return true;
 }
 
 export function startPressing(state) {
-  if (state.press.remaining > 0 || state.inventory['metal-ingot'] < 1) return false;
-  state.inventory['metal-ingot']--;
-  state.press.remaining = PRESS_DURATION;
+  const recipe = recipeFor(state, 'press-plate');
+  const input = inputOf(recipe);
+  if (!recipe || !input || !machineAccepts(state, 'press', recipe.id) ||
+      state.press.remaining > 0 || (state.inventory[input.item] ?? 0) < input.amount) return false;
+  state.inventory[input.item] -= input.amount;
+  state.press.remaining = recipe.duration;
   return true;
 }
 
 export function collectPlate(state) {
-  if (state.press.output < 1) return false;
-  state.inventory['metal-plate'] += state.press.output;
+  const output = outputOf(recipeFor(state, 'press-plate'));
+  if (!output || state.press.output < 1) return false;
+  state.inventory[output.item] = (state.inventory[output.item] ?? 0) + output.amount * state.press.output;
   state.press.output = 0;
   return true;
 }
