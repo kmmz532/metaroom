@@ -111,6 +111,9 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   }
   return {
     seed: seed >>> 0, plan, start, difficulty,
+    snapshot() {
+      return { seed: seed >>> 0, start, difficulty, next, mistakes, complete, failure, encounter: encounter && { ...encounter }, step, survived, keys, elapsed, checkpoint, inventory: inventory.slice(), wards, penalty, visited: [...visited], searched: [...searched].map(([room, slots]) => [room, [...slots]]), keyRooms: [...keyRooms], charmsTaken: [...charmsTaken], blackouts: [...blackouts], dimmed: [...dimmed], cooldown };
+    },
     get next() { return next; }, get mistakes() { return mistakes; }, get penalty() { return penalty; },
     get ready() { return !failure && next === plan.length && !encounter; },
     get complete() { return complete; }, get failure() { return failure; },
