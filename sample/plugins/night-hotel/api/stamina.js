@@ -6,6 +6,12 @@ export function createStamina({ actionId = EXHAUSTION_ACTION } = {}) {
   return {
     reset() { value = 100; spent = false; exhausted = 0; running = false; pending = false; },
     fright() { value = 0; spent = true; exhausted = EXHAUSTION_SECONDS; pending = true; running = false; },
+    recover(amount = 40) {
+      if (!Number.isFinite(amount) || amount <= 0 || value >= 100) return false;
+      value = Math.min(100, value + amount);
+      if (value >= 50) { spent = false; exhausted = 0; pending = false; }
+      return true;
+    },
     get value() { return value; },
     get spent() { return spent; },
     get exhausted() { return exhausted; },
