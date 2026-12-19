@@ -46,3 +46,29 @@ test('completed smelting and pressing produce collectable inventory', () => {
   assert.equal(collectPlate(state), true);
   assert.equal(state.inventory['metal-plate'], 1);
 });
+
+test('registered recipe amounts and durations drive the production loop', () => {
+  const state = createFactoryState({
+    items: [{ id: 'ore' }, { id: 'ingot' }, { id: 'plate' }],
+    recipes: [
+      { id: 'smelt-ore', inputs: [{ item: 'ore', amount: 3 }], outputs: [{ item: 'ingot', amount: 2 }], duration: 7, machine: 'furnace' },
+      { id: 'press-plate', inputs: [{ item: 'ingot', amount: 2 }], outputs: [{ item: 'plate', amount: 4 }], duration: 5, machine: 'press' }
+    ],
+    machines: [
+      { id: 'furnace', accepts: ['smelt-ore'] },
+      { id: 'press', accepts: ['press-plate'] }
+    ]
+  });
+  state.furnace.buffer = 3;
+  assert.equal(startSmelting(state), true);
+  assert.equal(state.furnace.remaining, 7);
+  assert.deepEqual(tickFactoryMachines(state, 7), { ingotReady: true, plateReady: false });
+  assert.equal(collectIngot(state), true);
+  assert.equal(state.inventory.ingot, 2);
+  assert.equal(startPressing(state), true);
+  assert.equal(state.inventory.ingot, 0);
+  assert.equal(state.press.remaining, 5);
+  assert.deepEqual(tickFactoryMachines(state, 5), { ingotReady: false, plateReady: true });
+  assert.equal(collectPlate(state), true);
+  assert.equal(state.inventory.plate, 4);
+});
