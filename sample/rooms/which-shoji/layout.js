@@ -5,8 +5,11 @@ export const ROOM_WIDTH = 8.4;
 export const ROOM_DEPTH = 7.2;
 export const DOOR_WIDTH = 1.54;
 export const DOOR_X = Object.freeze([-2.65, 0, 2.65]);
+export const WIDE_DOOR_X = Object.freeze([-3.28, -1.64, 0, 1.64, 3.28]);
+export const WIDE_DOOR_WIDTH = 1.16;
 export const CRESTS = Object.freeze(['moon', 'snow', 'flower']);
-export const CREST_LABELS = Object.freeze({ moon: '月', snow: '雪', flower: '花' });
+export const EXTRA_CRESTS = Object.freeze(['bamboo', 'wave']);
+export const CREST_LABELS = Object.freeze({ moon: '月', snow: '雪', flower: '花', bamboo: '竹', wave: '波' });
 export const ROOM_COUNT = 100;
 export const ROOM_TYPES = Object.freeze(['guest', 'hall', 'tea', 'corridor', 'old', 'bath']);
 const chapter = (id, color, intensity, presence, wrongSeconds, types) =>
@@ -19,7 +22,8 @@ export const CHAPTERS = Object.freeze([
   chapter('sealed', 0xe49d82, 3.9, 'mask', 3.3, ['store', 'old', 'gallery', 'hall', 'corridor', 'guest'])
 ]);
 export const chapterAt = index => CHAPTERS[Math.max(0, Math.min(CHAPTERS.length - 1, Math.floor(index / 20)))];
-const roomType = index => index === 0 ? 'reception' :
+const mazeRoom = index => [16, 28, 38, 58, 68, 88].includes(index);
+const roomType = index => index === 0 ? 'reception' : mazeRoom(index) ? 'maze' :
   chapterAt(index).types[(index - 1) % chapterAt(index).types.length];
 const puzzleRule = index => index >= 80 ? (index % 3 !== 2 ? 'missing' : 'match') :
   index >= 40 && index % 3 === 1 ? 'missing' : 'match';
@@ -30,13 +34,15 @@ const gameplayRoll = (seed, index, salt) => {
   value = Math.imul(value ^ (value >>> 15), 0x846ca68b);
   return ((value ^ (value >>> 16)) >>> 0) / 4294967296;
 };
-export const isChaseRoom = index => (index >= 33 && index <= 35) || (index >= 73 && index <= 75);
+export const isChaseRoom = index => (index >= 33 && index <= 35) || (index >= 50 && index <= 54) || (index >= 73 && index <= 75);
 function gameplayFor(seed, index) {
   const safe = index === 0 || index % 10 === 0;
   const chase = isChaseRoom(index);
   const roll = gameplayRoll(seed, index, 17);
-  const mode = safe || chase ? 'passage' : index === 1 || index === 99 ? 'key' :
-    index === 2 ? 'puzzle' : roll < .42 ? 'passage' : roll < .75 ? 'key' : 'puzzle';
+  // Frequent crest puzzles, with guaranteed introductions to the new sequence rooms.
+  const sequenceIntro = [12, 26, 42, 62, 82, 94].includes(index);
+  const mode = safe || chase || mazeRoom(index) ? 'passage' : index === 1 || index === 99 ? 'key' :
+    index === 2 || sequenceIntro ? 'puzzle' : roll < .29 ? 'passage' : roll < .54 ? 'key' : 'puzzle';
   let threat = null;
   if (chase) threat = 'chase';
   else if (index === 3) threat = 'procession';
@@ -45,10 +51,15 @@ function gameplayFor(seed, index) {
     const roll = gameplayRoll(seed, index, 119);
     threat = index >= 20 && roll < .32 ? 'echo' : roll < .65 ? 'listener' : 'procession';
   }
-  return { mode, threat, keySlot: Math.floor(gameplayRoll(seed, index, 41) * 3) };
+  return { mode, threat, amulet: safe && !chase && index % 20 === 10, keySlot: Math.floor(gameplayRoll(seed, index, 41) * 3) };
 }
 export const CHECKPOINTS = Object.freeze(Array.from({ length: 9 }, (_, i) => 11 + i * 10));
 export const roomNumber = index => String(index + 1).padStart(3, '0');
+const digits = '〇一二三四五六七八九';
+export const kanjiNumber = number => String(number).replace(/\d/g, digit => digits[Number(digit)]);
+export const roomKanji = index => kanjiNumber(roomNumber(index));
+export const doorPositions = room => room.crests.length === 5 ? WIDE_DOOR_X : DOOR_X;
+export const doorWidth = room => room.crests.length === 5 ? WIDE_DOOR_WIDTH : DOOR_WIDTH;
 
 // A separate deterministic stream makes retrying a seed reproduce the clues.
 export function createShojiPlan(seed) {
@@ -65,12 +76,28 @@ export function createShojiPlan(seed) {
       [crests[i], crests[j]] = [crests[j], crests[i]];
     }
     const clue = crests[Math.floor(random() * crests.length)];
-    const rule = puzzleRule(index);
-    // Retain the original RNG sequence so existing saved seeds keep their answers.
+    // Keep the old crest RNG and the final exit's identity. The extra stage-game
+    // stream chooses new sequence puzzles independently of geometry and difficulty.
     const clueSide = random() < .5 ? -1 : 1;
+    const gameplay = gameplayFor(seed, index);
+    const sequence = gameplay.mode === 'puzzle' && index >= 12 &&
+      ([12, 26, 42, 62, 82, 94].includes(index) || gameplayRoll(seed, index, 193) < (index >= 60 ? .55 : .28));
+    const rule = sequence ? 'sequence' : puzzleRule(index);
+    const wide = sequence && index >= 26;
+    const choices = wide ? [...crests, ...EXTRA_CRESTS] : [...crests];
+    // Shuffle five choices without changing the original three-choice stream.
+    if (wide) for (let i = choices.length - 1; i > 0; i--) {
+      const j = Math.floor(gameplayRoll(seed, index, 310 + i) * (i + 1));
+      [choices[i], choices[j]] = [choices[j], choices[i]];
+    }
+    const other = choices.filter(crest => crest !== clue);
+    const first = sequence ? other[Math.floor(gameplayRoll(seed, index, 319) * other.length)] : null;
+    const remaining = other.filter(crest => crest !== first);
+    const order = sequence ? (wide && index >= 62 ? [first, remaining[Math.floor(gameplayRoll(seed, index, 320) * remaining.length)], clue] : [first, clue]) : [clue];
     return Object.freeze({
-      name, ...gameplayFor(seed, index), clue, rule, clues: Object.freeze(rule === 'missing' ? crests.filter(crest => crest !== clue) : [clue]),
-      crests: Object.freeze(crests), clueSide
+      name, ...gameplay, clue, rule, order: Object.freeze(order),
+      clues: Object.freeze(rule === 'sequence' ? order : rule === 'missing' ? crests.filter(crest => crest !== clue) : [clue]),
+      crests: Object.freeze(choices), clueSide
     });
   }));
 }
@@ -99,12 +126,12 @@ export function correctDoor(room, index) {
 }
 
 // Partition pieces leave exactly the three prescribed door openings.
-export function partitionSpans() {
+export function partitionSpans(positions = DOOR_X, width = DOOR_WIDTH) {
   let left = -ROOM_WIDTH / 2;
   const spans = [];
-  for (const x of DOOR_X) {
-    spans.push([left, x - DOOR_WIDTH / 2]);
-    left = x + DOOR_WIDTH / 2;
+  for (const x of positions) {
+    spans.push([left, x - width / 2]);
+    left = x + width / 2;
   }
   spans.push([left, ROOM_WIDTH / 2]);
   return spans;

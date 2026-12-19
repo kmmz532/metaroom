@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAPTERS, chapterAt, CRESTS, CHECKPOINTS, ROOM_COUNT, DOOR_WIDTH, DOOR_X, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, ENTRY, EXIT, correctDoor, partitionSpans, roomAt, roomCentre, threshold, roomWindow, createShojiPlan, roomNumber, surfaceAt } from '../rooms/which-shoji/layout.js';
+import { CHAPTERS, chapterAt, CRESTS, EXTRA_CRESTS, CHECKPOINTS, ROOM_COUNT, DOOR_WIDTH, DOOR_X, doorPositions, doorWidth, roomKanji, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, ENTRY, EXIT, correctDoor, partitionSpans, roomAt, roomCentre, threshold, roomWindow, createShojiPlan, roomNumber, surfaceAt } from '../rooms/which-shoji/layout.js';
 import { RYOKAN_SITE } from '../rooms/garden/ryokan-site.js';
 import { HOTEL_SITE } from '../rooms/garden/hotel-site.js';
 import { GARDEN, GARDEN_BOUNDS, PLACES, GARDEN_PATHS, pathContains } from '../rooms/garden/layout.js';
 
-test('each room has three different crests and exactly one solution', () => {
+test('each room has distinct crests and exactly one final exit', () => {
   for (const room of ROOMS) {
-    assert.deepEqual([...room.crests].sort(), [...CRESTS].sort());
+    assert.deepEqual([...room.crests].sort(), (room.crests.length === 5 ? [...CRESTS, ...EXTRA_CRESTS] : [...CRESTS]).sort());
+    assert.equal(new Set(room.order).size, room.order.length);
+    assert.equal(room.order.at(-1), room.clue);
     assert.equal(room.crests.filter((_, i) => correctDoor(room, i)).length, 1);
   }
 });
@@ -42,8 +44,8 @@ test('ryokan sits beside hotel inside the garden with a paved accessible forecou
   assert.ok(GARDEN_PATHS.some(path => pathContains(path, PLACES.ryokan.x, PLACES.ryokan.z)));
 });
 
-import { createShojiRun } from '../plugins/which-shoji/game.js';
-import { createCheckpointStore } from '../plugins/night-hotel/api/index.js';
+import { createShojiRun, shojiCheckpoints, encounterTimes } from '../plugins/which-shoji/game.js';
+import { createCheckpointStore, wrongDoorPenalty } from '../plugins/night-hotel/api/index.js';
 
 test('100 numbered rooms have repeatable seed-dependent solutions', () => {
   assert.equal(ROOM_COUNT, 100);
@@ -78,9 +80,15 @@ test('a run only progresses through correct sequential doors or a reached starti
       assert.equal(run.select(i, answer), 'locked');
       assert.equal(run.search(i, run.plan[i].keySlot), 'key');
     }
-    assert.equal(run.select(i, (answer + 1) % 3), 'wrong');
+    const plan = run.plan[i];
+    const wrong = plan.crests.findIndex(crest => !plan.order.includes(crest));
+    assert.equal(run.select(i, wrong), 'wrong');
     assert.equal(run.next, i);
-    run.tick(1, { room: i, hidden: true, speed: 0, progress: .9 });
+    run.tick(2.3, { room: i, hidden: true, speed: 0, progress: .9 });
+    for (const crest of plan.order.slice(0, -1)) {
+      assert.equal(run.select(i, plan.crests.indexOf(crest)), 'seal');
+      assert.equal(run.next, i);
+    }
     assert.equal(run.select(i, answer), 'correct');
     assert.equal(run.select(i, answer), null);
     run.tick(.1, { room: i + 1, hidden: true, speed: 0, progress: .9 });
@@ -115,25 +123,31 @@ test('five twenty-room wings introduce visible, uniquely solvable missing-crest 
   assert.equal(CHAPTERS.length, 5);
   assert.deepEqual([0, 20, 40, 60, 80, 100].map(index => chapterAt(index).id),
     ['front', 'garden', 'old', 'bath', 'sealed', 'sealed']);
-  assert.equal(new Set(ROOMS.map(room => room.name)).size, 9);
+  assert.equal(new Set(ROOMS.map(room => room.name)).size, 10);
   for (const seed of [0, 1, 73, 0xffffffff]) {
     for (const [i, room] of createShojiPlan(seed).entries()) {
-      const candidates = room.crests.filter(crest =>
-        room.rule === 'missing' ? !room.clues.includes(crest) : room.clues.includes(crest));
-      assert.deepEqual(candidates, [room.clue]);
-      assert.equal(room.clues.length, room.rule === 'missing' ? 2 : 1);
-      if (i < 40) assert.equal(room.rule, 'match');
+      if (room.rule === 'sequence') {
+        assert.deepEqual(room.order, room.clues);
+        assert.ok(room.order.length >= 2 && room.order.length <= 3);
+        assert.equal(room.order.at(-1), room.clue);
+      } else {
+        const candidates = room.crests.filter(crest =>
+          room.rule === 'missing' ? !room.clues.includes(crest) : room.clues.includes(crest));
+        assert.deepEqual(candidates, [room.clue]);
+        assert.equal(room.clues.length, room.rule === 'missing' ? 2 : 1);
+      }
+      if (i < 12) assert.equal(room.rule, 'match');
     }
   }
   const countMissing = rooms => rooms.filter(room => room.rule === 'missing').length;
   assert.ok(countMissing(ROOMS.slice(40, 60)) > 0);
-  assert.ok(countMissing(ROOMS.slice(80)) > countMissing(ROOMS.slice(40, 60)));
+  assert.ok(countMissing(ROOMS.slice(80)) > 0);
   assert.equal(CHAPTERS[0].presence, 'figure');
   assert.equal(CHAPTERS[2].presence, 'hands');
   assert.equal(CHAPTERS[4].presence, 'mask');
 });
 
-test('previous checkpoint seeds retain the exact same correct door and wall', () => {
+test('previous checkpoint seeds retain the correct crest and wall; wide rooms may change its position', () => {
   for (const seed of [0, 73, 0xffffffff]) {
     let state = seed >>> 0;
     const random = () => {
@@ -146,7 +160,8 @@ test('previous checkpoint seeds retain the exact same correct door and wall', ()
         const j = Math.floor(random() * (i + 1));
         [crests[i], crests[j]] = [crests[j], crests[i]];
       }
-      assert.deepEqual(room.crests, crests);
+      if (room.crests.length === 3) assert.deepEqual(room.crests, crests);
+      else assert.ok(crests.every(crest => room.crests.includes(crest)));
       assert.equal(room.clue, crests[Math.floor(random() * crests.length)]);
       assert.equal(room.clueSide, random() < .5 ? -1 : 1);
     }
@@ -159,10 +174,10 @@ test('normal rooms, key searches and puzzles coexist with safe checkpoints', () 
     assert.deepEqual(plan.slice(0, 3).map(room => room.mode), ['passage', 'key', 'puzzle']);
     for (const mode of ['passage', 'key', 'puzzle']) assert.ok(plan.filter(r => r.mode === mode).length >= 12);
     for (const room of CHECKPOINTS) {
-      assert.equal(plan[room - 1].threat, null);
+      assert.equal(plan[room - 1].threat, room === 51 ? 'chase' : null);
       assert.equal(plan[room - 1].mode, 'passage');
     }
-    assert.equal(plan.filter(room => room.threat === 'chase').length, 6);
+    assert.equal(plan.filter(room => room.threat === 'chase').length, 11);
   }
   const run = createShojiRun(32, 1), plan = run.plan[1], door = plan.crests.indexOf(plan.clue);
   assert.equal(run.select(1, door), 'locked');
@@ -189,7 +204,7 @@ test('procession and echo require hiding for the full encounter; failures preven
   const echo = createShojiRun(1, 99);
   echo.visit(99); echo.tick(7, { room: 99, hidden: true });
   echo.tick(2.6, { room: 99, hidden: true }); assert.equal(echo.encounter.phase, 'gap');
-  echo.tick(3, { room: 99, hidden: true }); assert.equal(echo.encounter.pass, 1);
+  echo.tick(encounterTimes.gap, { room: 99, hidden: true }); assert.equal(echo.encounter.pass, 1);
   echo.tick(.1, { room: 99, hidden: false });
   assert.equal(echo.failure.reason, 'echo');
 });
@@ -222,4 +237,96 @@ test('the latest reached checkpoint persists within a failed run for retry', () 
   const resumed = createShojiRun(run.seed, run.checkpoint);
   assert.equal(resumed.next, 10);
   assert.deepEqual(resumed.plan, run.plan);
+});
+
+test('Japanese plaques, five-door partitions and ordered seals are consistent', () => {
+  assert.equal(roomKanji(50), '〇五一');
+  assert.equal(roomKanji(99), '一〇〇');
+  const game = createShojiRun(73, 62), plan = game.plan[62];
+  assert.equal(plan.crests.length, 5);
+  assert.equal(plan.order.length, 3);
+  const positions = doorPositions(plan), width = doorWidth(plan);
+  const spans = partitionSpans(positions, width);
+  assert.equal(spans.length, 6);
+  for (const [i, x] of positions.entries()) {
+    assert.equal(spans[i][1], x - width / 2);
+    assert.equal(spans[i + 1][0], x + width / 2);
+  }
+  const first = plan.crests.indexOf(plan.order[0]), last = plan.crests.indexOf(plan.clue);
+  assert.equal(game.select(62, first), 'seal');
+  assert.equal(game.isSelected(62, first), true);
+  assert.equal(game.select(62, first), null);
+  assert.equal(game.select(62, last), 'wrong');
+  assert.equal(game.sequenceStep(62), 0);
+  assert.equal(game.isSelected(62, first), false);
+  assert.equal(game.isDimmed(62), true);
+  assert.equal(game.select(62, first), null);
+  game.tick(2.3, { room: 62 });
+  assert.equal(game.select(62, first), 'seal');
+  assert.equal(game.select(62, plan.crests.indexOf(plan.order[1])), 'seal');
+  assert.equal(game.select(62, last), 'correct');
+  assert.equal(game.next, 63);
+});
+test('hard mode shares the hotel probabilities, timings and independent checkpoints', () => {
+  assert.deepEqual([.01, .1, .69, .7, .99].map(wrongDoorPenalty), ['eliminated', 'fright', 'fright', 'blackout', 'blackout']);
+  assert.deepEqual(shojiCheckpoints('hard'), [21, 51, 81]);
+  assert.deepEqual(shojiCheckpoints('classic'), CHECKPOINTS);
+  for (const [roll, penalty] of [[.01, 'eliminated'], [.50, 'fright'], [.99, 'blackout']]) {
+    const game = createShojiRun(73, 12, 'hard', () => roll);
+    const plan = game.plan[12], wrong = plan.crests.findIndex(crest => !plan.order.includes(crest));
+    assert.equal(game.select(12, wrong), 'wrong');
+    assert.equal(game.penalty, penalty);
+    if (penalty === 'eliminated') assert.equal(game.failure.reason, 'wrong-door');
+    if (penalty === 'blackout') {
+      assert.equal(game.isBlackout(12), true);
+      assert.equal(game.restoreLight(12), true);
+      assert.equal(game.isBlackout(12), false);
+    }
+  }
+  const hard = createShojiRun(73, 3, 'hard'); hard.visit(3);
+  assert.equal(hard.encounter.duration, 5);
+  const normal = createShojiRun(73, 3); normal.visit(3);
+  assert.equal(normal.encounter.duration, 7);
+  assert.deepEqual(hard.plan, normal.plan);
+});
+test('an amulet protects exactly once, and the 051 chase is a retry checkpoint', () => {
+  const game = createShojiRun(73, 10, 'hard', () => .01);
+  assert.equal(game.collectCharm(10), true);
+  assert.equal(game.collectCharm(10), false);
+  const door = game.plan[10].crests.indexOf(game.plan[10].clue);
+  assert.equal(game.select(10, door), 'correct');
+  const wrong = game.plan[11].crests.findIndex(crest => !game.plan[11].order.includes(crest));
+  assert.equal(game.select(11, wrong), 'wrong');
+  assert.equal(game.penalty, 'warded');
+  assert.equal(game.charm, false); assert.equal(game.failure, null); assert.equal(game.wards, 1);
+  game.tick(2.3, { room: 11 });
+  assert.equal(game.select(11, wrong), 'wrong');
+  assert.equal(game.failure.reason, 'wrong-door');
+  for (const difficulty of ['classic', 'hard']) {
+    const chase = createShojiRun(73, 50, difficulty);
+    chase.visit(50);
+    assert.equal(chase.checkpoint, 50);
+    assert.equal(chase.encounter.kind, 'chase');
+  }
+});
+
+test('all 100 rooms remain clearable in Hard including multi-pass and 051 pursuit', () => {
+  const run = createShojiRun(179, 0, 'hard', () => .99);
+  for (let room = 0; room < ROOM_COUNT; room++) {
+    run.visit(room);
+    let steps = 0;
+    while (run.encounter && run.encounter.phase !== 'chase' && steps++ < 60) {
+      run.tick(.5, { room, hidden: true, speed: 0, progress: .95 });
+    }
+    assert.ok(steps < 60);
+    const plan = run.plan[room];
+    if (plan.mode === 'key') assert.equal(run.search(room, plan.keySlot), 'key');
+    for (const [i, crest] of plan.order.entries()) {
+      assert.equal(run.select(room, plan.crests.indexOf(crest)), i === plan.order.length - 1 ? 'correct' : 'seal');
+    }
+    run.tick(.1, { room: room + 1, hidden: true, speed: 0, progress: .95 });
+    assert.equal(run.failure, null);
+  }
+  assert.equal(run.checkpoint, 80);
+  assert.equal(run.finish(), true);
 });

@@ -60,3 +60,56 @@
 .which-shoji-result { display: grid; gap: .65rem; }
 .which-shoji-result-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .which-shoji-result-actions button { min-height: 44px; }
+
+/* Lacquered, paper-lined interface; keep all status text legible on mobile. */
+.which-shoji-progress {
+  border: 1px solid #aa8957;
+  border-left: 4px solid #cba977;
+  border-radius: 2px;
+  background: #251e19e8;
+  padding: 10px 13px;
+  color: #f8e7c9;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", Georgia, serif;
+  font-size: 22px;
+}
+.which-shoji-progress-title {
+  font: 500 11px/1.4 system-ui, sans-serif;
+  letter-spacing: .12em;
+  color: #d1b995;
+  margin-bottom: 3px;
+}
+.which-shoji-progress-items {
+  font: 500 12px/1.4 system-ui, sans-serif;
+  color: #f2dcaa;
+  border-top: 1px solid #8d775466;
+  margin-top: 6px;
+  padding-top: 5px;
+}
+.which-shoji-progress-items[hidden], .which-shoji-stamina[hidden] { display: none; }
+.which-shoji-stamina {
+  margin-top: 6px;
+  display: block;
+  height: 6px;
+  width: 100%;
+  accent-color: #bfa36d;
+}
+.which-shoji-progress.danger { border-left-color: #dd9874; }
+.which-shoji-ledger-content {
+  background: #e9debf;
+  background-image: repeating-linear-gradient(0deg, transparent 0 25px, #a38c5d14 25px 26px);
+  padding: 4cqw;
+}
+.which-shoji-ledger-content h2 {
+  padding-bottom: .25em;
+  border-bottom: 2px solid #8e714c;
+}
+.which-shoji-mode-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 2cqw; margin-bottom: 2cqw; }
+.which-shoji-mode-buttons .btn {
+  min-height: 44px;
+  color: #49331f;
+  font: inherit;
+  background: #d3c19c;
+  border: 1px solid #9e8159;
+}
+.which-shoji-mode-buttons .btn[aria-pressed="true"] { background: #5c3a28; color: #fff1d2; }
+.which-shoji-ledger-slots button { letter-spacing: .12em; }

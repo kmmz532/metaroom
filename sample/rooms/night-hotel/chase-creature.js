@@ -3,13 +3,13 @@ import { CHASE_GAIT_RATE } from './chase-layout.js';
 
 // Original articulated apparition: tapered limbs, exposed ribs and a fractured mask.
 // Allocate the rig only when needed. Root origin is on the floor.
-export function createChaseCreature(){
+export function createChaseCreature({ skinColor = 0x201b23, tendonColor = 0x47343a, maskColor = 0x918377, glowColor = 0xffb96c, noh = false } = {}){
  const root=new THREE.Group(),body=new THREE.Group();root.add(body);
- const skin=new THREE.MeshStandardMaterial({color:0x201b23,roughness:.42,metalness:.12});
- const tendon=new THREE.MeshStandardMaterial({color:0x47343a,roughness:.66});
- const mask=new THREE.MeshStandardMaterial({color:0x918377,roughness:.86});
+ const skin=new THREE.MeshStandardMaterial({color:skinColor,roughness:.42,metalness:.12});
+ const tendon=new THREE.MeshStandardMaterial({color:tendonColor,roughness:.66});
+ const mask=new THREE.MeshStandardMaterial({color:maskColor,roughness:.86});
  const black=new THREE.MeshBasicMaterial({color:0x09070b});
- const glow=new THREE.MeshBasicMaterial({color:0xffb96c});
+ const glow=new THREE.MeshBasicMaterial({color:glowColor});
  const sphere=new THREE.SphereGeometry(1,16,12);
  const mesh=(parent,geo,mat,x,y,z)=>{const n=new THREE.Mesh(geo,mat);n.position.set(x,y,z);parent.add(n);return n;};
  const ball=(p,mat,x,y,z,sx,sy,sz)=>{const n=mesh(p,sphere,mat,x,y,z);n.scale.set(sx,sy,sz);return n;};
@@ -32,6 +32,15 @@ export function createChaseCreature(){
  }
  ball(head,black,.005,-.025,.19,.060,.047,.018);
  const split=mesh(head,new THREE.BoxGeometry(.012,.19,.012),black,.045,.16,.213);split.rotation.z=-.34;
+ if(noh){
+  // A small pointed crown, lacquer-red brows and a pale mask distinguish the ryokan pursuer.
+  const red=new THREE.MeshStandardMaterial({color:0x7f231b,roughness:.7});
+  for(const side of [-1,1]){
+   const brow=ball(head,red,side*.066,.185,.196,.055,.012,.018);brow.rotation.z=side*.28;
+   const horn=mesh(head,new THREE.ConeGeometry(.041,.19,8),mask,side*.10,.28,.06);horn.rotation.z=-side*.22;
+  }
+  ball(head,red,0,-.019,.204,.038,.018,.012);
+ }
  const limbs=[];
  for(const side of [-1,1]){
   const shoulder=joint(spine,side*.27,.55,0);ball(shoulder,skin,0,0,0,.12,.11,.115);

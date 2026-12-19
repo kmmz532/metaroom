@@ -1,4 +1,5 @@
 import { ROOM_COUNT, CHASE_START, CHASE_END, CHECKPOINTS, isChaseRoom, isJunctionRoom, planRoom, roomPositions } from '../../rooms/night-hotel/room-plan.js';
+import { HORROR_DIFFICULTIES, horrorTiming, wrongDoorPenalty } from './api/difficulty.js';
 
 export const FINALE_CIRCUITS = 3;
 export const isChasePhase = phase => phase==='chase-intro'||phase==='chase';
@@ -7,12 +8,12 @@ export const setRoomBit = (mask,room,on=true) => hasRoomBit(mask,room)===on?mask
 export const chasePosition = (positions,elapsed) => positions[CHASE_START-1].centre+positions[CHASE_START-1].depth/2+7-2.25*elapsed;
 export const CHASE_MIN_SPEED = 3.7;
 export const CHASE_CROUCH_SPEED = 2.35;
-export const DIFFICULTIES = ['classic','hard'];
+export const DIFFICULTIES = HORROR_DIFFICULTIES;
 export const difficultyOf = s => s?.difficulty ?? 'classic';
 export const validDifficulty = value => DIFFICULTIES.includes(value);
 export const DIFFICULTY_RULES = Object.freeze({
-  classic: Object.freeze({ warning: 7, repeatWarning: 3.5, hintDelay: 60, checkpoints: Object.freeze([...CHECKPOINTS]), wrongDoorDamage: false }),
-  hard: Object.freeze({ warning: 5, repeatWarning: 2.5, hintDelay: 90, checkpoints: Object.freeze([25]), wrongDoorDamage: true })
+  classic: Object.freeze({ ...horrorTiming.classic, checkpoints: Object.freeze([...CHECKPOINTS]), wrongDoorDamage: false }),
+  hard: Object.freeze({ ...horrorTiming.hard, checkpoints: Object.freeze([25]), wrongDoorDamage: true })
 });
 export const rulesFor = difficulty => DIFFICULTY_RULES[difficulty] ?? DIFFICULTY_RULES.classic;
 export function hardEncounterDelay(seed, room, attempt = 0) {
@@ -236,9 +237,9 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
       const layout=roomPositions(state.seed)[room-1];
       const count=layout.junction?2:layout.decoyX!==null?1:0;
       if(!Number.isInteger(index)||index<0||index>=count)return false;
-      const roll = random();
-      if (roll < .1) { casualties('timeout', { id, room }); return 'eliminated'; }
-      if (roll < .7) return 'fright';
+      const penalty = wrongDoorPenalty(random());
+      if (penalty === 'eliminated') { casualties('timeout', { id, room }); return 'eliminated'; }
+      if (penalty === 'fright') return 'fright';
       state.broken=setRoomBit(state.broken,room);
       // A mistake can draw an already approaching presence closer. Do not
       // spawn an unplanned threat in a room without suitable hiding places.

@@ -1,19 +1,25 @@
-import { createShojiPlan, correctDoor, ROOM_COUNT, CHECKPOINTS } from '../../rooms/which-shoji/layout.js';
+import { createShojiPlan, ROOM_COUNT, CHECKPOINTS } from '../../rooms/which-shoji/layout.js';
+import { HORROR_DIFFICULTIES, horrorTiming, wrongDoorPenalty } from '../night-hotel/api/difficulty.js';
 
-const WARNING = 7, PASSING = 2.6, GAP = 3, CHASE_SECONDS = 12;
-const times = Object.freeze({ warning: WARNING, passing: PASSING, gap: GAP, chase: CHASE_SECONDS });
-export const encounterTimes = times;
+const PASSING = 2.6;
+const HARD_CHECKPOINTS = Object.freeze([21, 51, 81]);
+export const shojiCheckpoints = difficulty => difficulty === 'hard' ? HARD_CHECKPOINTS : CHECKPOINTS;
+export const encounterTimes = Object.freeze({ warning: horrorTiming.classic.warning, passing: PASSING, gap: horrorTiming.classic.repeatWarning, chase: 12 });
 
-// The run owns every gameplay decision. Meshes and controls only reflect its state.
-export function createShojiRun(seed, start = 0) {
+// The run owns gameplay decisions. Meshes and controls only reflect its state.
+export function createShojiRun(seed, start = 0, difficulty = 'classic', random = Math.random) {
   const plan = createShojiPlan(seed);
+  difficulty = HORROR_DIFFICULTIES.includes(difficulty) ? difficulty : 'classic';
+  const hard = difficulty === 'hard', timing = horrorTiming[difficulty], checkpoints = shojiCheckpoints(difficulty);
   start = Number.isInteger(start) && start >= 0 && start < ROOM_COUNT ? start : 0;
-  let next = start, mistakes = 0, complete = false, failure = null, encounter = null;
+  let next = start, mistakes = 0, complete = false, failure = null, encounter = null, step = 0;
   let survived = 0, keys = 0, elapsed = 0, still = 0, cooldown = 0, checkpoint = start;
+  let charm = false, wards = 0, penalty = null;
   const visited = new Set(), searched = new Map(), keyRooms = new Set(), wrongs = new Map(), cursed = new Set();
+  const charmsTaken = new Set(), blackouts = new Set(), dimmed = new Map();
   const startEncounter = (room, kind) => {
     still = 0;
-    encounter = { room, kind, phase: 'warning', time: 0, pass: 0, duration: kind === 'chase' ? 2.5 : WARNING };
+    encounter = { room, kind, phase: 'warning', time: 0, pass: 0, duration: kind === 'chase' ? 2.5 : timing.warning };
   };
   const finishEncounter = () => { encounter = null; survived++; };
   const phase = (name, duration, pass = encounter.pass) => {
@@ -22,16 +28,29 @@ export function createShojiRun(seed, start = 0) {
   function visit(room) {
     if (failure || complete || room !== next || !plan[room] || visited.has(room) || encounter) return;
     visited.add(room);
-    if (CHECKPOINTS.includes(room + 1)) checkpoint = room;
+    if (checkpoints.includes(room + 1)) checkpoint = room;
     if (plan[room].threat) startEncounter(room, plan[room].threat);
   }
   function fail(reason) {
+    if (charm) {
+      charm = false; wards++; encounter = null;
+      return false;
+    }
     failure = Object.freeze({ room: encounter?.room ?? next, reason });
     encounter = null;
+    return true;
+  }
+  function passes(e) {
+    if (e.kind === 'listener') return 1;
+    const base = e.kind === 'echo' ? 2 : 1;
+    return hard ? Math.max(base, e.room >= 80 ? 3 : e.room >= 40 ? 2 : 1) : base;
   }
   function tick(dt, { room, hidden = false, speed = 0, progress = 0 } = {}) {
     if (failure || complete || !Number.isFinite(dt) || dt <= 0) return;
     elapsed += dt; cooldown = Math.max(0, cooldown - dt);
+    for (const [index, remaining] of dimmed) {
+      if (remaining <= dt) dimmed.delete(index); else dimmed.set(index, remaining - dt);
+    }
     if (encounter?.kind === 'chase' && room > encounter.room && next > encounter.room) finishEncounter();
     visit(room);
     if (!encounter) return;
@@ -40,18 +59,17 @@ export function createShojiRun(seed, start = 0) {
     still = here && speed < .10 ? still + dt : 0;
     e.time = Math.min(e.duration, e.time + dt);
     if (e.phase === 'warning' || e.phase === 'gap') {
-      if (e.time >= e.duration) phase(e.kind === 'chase' ? 'chase' : 'passing', e.kind === 'chase' ? CHASE_SECONDS : PASSING);
+      if (e.time >= e.duration) phase(e.kind === 'chase' ? 'chase' : 'passing', e.kind === 'chase' ? (hard ? 10 : 12) : PASSING);
       return;
     }
     if (e.phase === 'chase') {
-      // The mask advances from the entry. Backtracking or staying behind it is fatal.
-      const chaser = -.24 + 1.24 * (e.time / CHASE_SECONDS);
+      const chaser = -.24 + 1.24 * (e.time / e.duration);
       if (!here || progress < chaser + .06 || e.time >= e.duration) fail('chase');
       return;
     }
     if (!here || (e.kind === 'listener' ? !hidden && still < .60 : !hidden)) { fail(e.kind); return; }
     if (e.time >= e.duration) {
-      if (e.kind === 'echo' && e.pass === 0) phase('gap', GAP, 1);
+      if (e.pass + 1 < passes(e)) phase('gap', timing.repeatWarning, e.pass + 1);
       else finishEncounter();
     }
   }
@@ -59,14 +77,47 @@ export function createShojiRun(seed, start = 0) {
     return !failure && !complete && room === next && cooldown <= 0 &&
       (!encounter || encounter.kind === 'chase' && encounter.phase === 'chase');
   }
+  function isSelected(room, door) {
+    return room === next && plan[room]?.rule === 'sequence' && plan[room].order.slice(0, step).includes(plan[room].crests[door]);
+  }
+  function wrong(room) {
+    mistakes++; step = 0; penalty = 'delay';
+    // No lethal surprises in the tutorial or at recovery checkpoints.
+    const protectedRoom = room <= 2 || CHECKPOINTS.includes(room + 1);
+    cooldown = encounter?.kind === 'chase' ? 1 : 2.2;
+    dimmed.set(room, 6);
+    const count = (wrongs.get(room) ?? 0) + 1;
+    wrongs.set(room, count);
+    if (hard && !protectedRoom) {
+      penalty = wrongDoorPenalty(random());
+      if (penalty === 'eliminated' && !fail('wrong-door')) penalty = 'warded';
+      if (penalty === 'blackout') blackouts.add(room);
+    } else if (count >= 2 && !encounter && !protectedRoom && !cursed.has(room)) {
+      cursed.add(room); startEncounter(room, 'listener');
+    }
+    return 'wrong';
+  }
   return {
-    seed: seed >>> 0, plan, start,
-    get next() { return next; }, get mistakes() { return mistakes; },
+    seed: seed >>> 0, plan, start, difficulty,
+    get next() { return next; }, get mistakes() { return mistakes; }, get penalty() { return penalty; },
     get ready() { return !failure && next === plan.length && !encounter; },
     get complete() { return complete; }, get failure() { return failure; },
     get encounter() { return encounter; }, get checkpoint() { return checkpoint; },
     get survived() { return survived; }, get keys() { return keys; }, get elapsed() { return elapsed; },
-    visit, tick, canOpen,
+    get charm() { return charm; }, get wards() { return wards; },
+    sequenceStep(room) { return room === next ? step : 0; },
+    isSelected, visit, tick, canOpen,
+    isDimmed(room) { return dimmed.has(room); },
+    isBlackout(room) { return blackouts.has(room); },
+    restoreLight(room) {
+      if (failure || complete || encounter || room !== next || !blackouts.has(room)) return false;
+      blackouts.delete(room); dimmed.delete(room); return true;
+    },
+    charmTaken(room) { return charmsTaken.has(room); },
+    collectCharm(room) {
+      if (failure || complete || encounter || room !== next || !plan[room]?.amulet || charm || charmsTaken.has(room)) return false;
+      charm = true; charmsTaken.add(room); return true;
+    },
     hasKey(room) { return keyRooms.has(room); },
     searched(room, index) { return searched.get(room)?.has(index) ?? false; },
     search(room, index) {
@@ -83,18 +134,12 @@ export function createShojiRun(seed, start = 0) {
     select(room, door) {
       if (failure || complete || room !== next || !plan[room] || !Number.isInteger(door) || door < 0 || door >= plan[room].crests.length) return null;
       visit(room);
-      if (!canOpen(room)) return null;
-      if (!correctDoor(plan[room], door)) {
-        mistakes++; cooldown = 1;
-        const count = (wrongs.get(room) ?? 0) + 1;
-        wrongs.set(room, count);
-        if (count >= 2 && !encounter && room > 2 && !CHECKPOINTS.includes(room + 1) && !cursed.has(room)) {
-          cursed.add(room); startEncounter(room, 'listener');
-        }
-        return 'wrong';
-      }
-      if (plan[room].mode === 'key' && !keyRooms.has(room)) return 'locked';
-      next++;
+      if (!canOpen(room) || isSelected(room, door)) return null;
+      const puzzle = plan[room], expected = puzzle.order[step];
+      if (puzzle.crests[door] !== expected) return wrong(room);
+      if (puzzle.mode === 'key' && !keyRooms.has(room)) return 'locked';
+      if (step + 1 < puzzle.order.length) { step++; return 'seal'; }
+      step = 0; next++;
       return 'correct';
     },
     finish() {
