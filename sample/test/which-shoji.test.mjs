@@ -282,8 +282,11 @@ test('hard mode shares the hotel probabilities, timings and independent checkpoi
     if (penalty === 'eliminated') assert.equal(game.failure.reason, 'wrong-door');
     if (penalty === 'blackout') {
       assert.equal(game.isBlackout(12), true);
+      game.tick(2.3, { room: 12 });
+      assert.equal(game.canOpen(12), false);
       assert.equal(game.restoreLight(12), true);
       assert.equal(game.isBlackout(12), false);
+      assert.equal(game.canOpen(12), true);
     }
   }
   const hard = createShojiRun(73, 3, 'hard'); hard.visit(3);
@@ -332,4 +335,19 @@ test('all 100 rooms remain clearable in Hard including multi-pass and 051 pursui
   }
   assert.equal(run.checkpoint, 80);
   assert.equal(run.finish(), true);
+});
+
+test('central pursuit continues without another warning between rooms', () => {
+  for (const difficulty of ['classic', 'hard']) {
+    const run = createShojiRun(73, 50, difficulty);
+    run.visit(50);
+    run.tick(2.5, { room: 50, progress: .9 });
+    for (let room = 50; room <= 54; room++) {
+      assert.equal(run.encounter.phase, 'chase');
+      assert.equal(run.select(room, run.plan[room].crests.indexOf(run.plan[room].clue)), 'correct');
+      run.tick(.1, { room: room + 1, progress: .1 });
+      assert.equal(run.failure, null);
+    }
+    assert.equal(run.encounter, null);
+  }
 });
