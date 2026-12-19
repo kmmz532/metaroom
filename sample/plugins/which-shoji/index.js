@@ -21,10 +21,14 @@ const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 export default function whichShoji() {
   return {
-    id: SHOJI_AREA, requires: ['portal', 'audio'],
+    id: SHOJI_AREA, requires: ['portal', 'audio', 'multiplayer'],
     setup(context) {
       const { scene, player, camera, hooks, t, showToast } = context;
       const portal = context.plugin('portal');
+      const mp = context.plugin('multiplayer');
+      const authority = () => !mp.selfId() || mp.isHost();
+      const send = (kind, data) => hooks.emit('multiplayer:send', `which-shoji:${kind}`, data);
+      let syncClock = 0, serial = 0, receivedSerial = -1;
       const sound = createHotelSound(context.plugin('audio'));
       const playSound = (kind, gain) => sound.play(({ key: 'pickup', empty: 'door-impact', listener: 'distant-creak-2', failure: 'fail', warning: 'warning' })[kind] || kind, gain);
       const group = new THREE.Group();
@@ -200,7 +204,8 @@ export default function whichShoji() {
         () => Boolean(run?.ready));
       hooks.on('portal:enter', ({ id }) => {
         if (id === 'which-shoji-entrance') {
-          startRun(seed());
+          if (authority()) startRun(seed());
+          else { receivedSerial = -1; send('join', {}); }
           showToast(t('sample.shoji.guide'));
         }
         if (id === 'which-shoji-exit' && run?.finish()) { sound.stop(); sound.play('success', .6); openResult(); }
@@ -321,6 +326,25 @@ export default function whichShoji() {
           };
         }
       });
+      hooks.on('multiplayer:event', (name, data, { id }) => {
+        if (!active()) return;
+        if (authority()) {
+          if (name === 'which-shoji:join' && mp.members().includes(id) && run) send('state', { seq: ++serial, state: run.snapshot() });
+          return;
+        }
+        if (id !== mp.hostId() || name !== 'which-shoji:state' || !Number.isSafeInteger(data?.seq) || data.seq <= receivedSerial) return;
+        const state = data.state;
+        if (!state || !Number.isInteger(state.seed) || !Number.isInteger(state.start) || !HORROR_DIFFICULTIES.includes(state.difficulty)) return;
+        if (!run || run.seed !== state.seed || run.start !== state.start || run.difficulty !== state.difficulty) {
+          const candidate = createShojiRun(state.seed, state.start, state.difficulty);
+          if (!candidate.applySnapshot(state)) return;
+          startRun(state.seed, state.start, state.difficulty);
+          placePlayer(Math.min(ROOM_COUNT - 1, state.next));
+        }
+        if (!run.applySnapshot(state)) return;
+        receivedSerial = data.seq;
+        world.markProgress(run.next);
+      });
       hooks.on('frame', dt => {
         const playing = active() && Boolean(run);
         if (playing) context.frame.hideTopBar();
@@ -338,9 +362,13 @@ export default function whichShoji() {
         previousPosition = { x: pos.x, y: pos.y, z: pos.z };
         const hidden = world.isHidden(room, pos);
         const step = Math.min(.1, Math.max(0, dt));
-        run.tick(step, { room, speed, hidden, progress: (roomCentre(room) + ROOM_DEPTH / 2 - (pos.z - SHOJI_ORIGIN.z)) / ROOM_DEPTH });
+        if (authority()) run.tick(step, { room, speed, hidden, progress: (roomCentre(room) + ROOM_DEPTH / 2 - (pos.z - SHOJI_ORIGIN.z)) / ROOM_DEPTH });
         if (run.difficulty === 'hard') stamina.tick(step, player.sitState.active);
         if (lastWards !== run.wards) { lastWards = run.wards; playSound('key'); showToast(t('sample.shoji.warded')); }
+        if (authority() && mp.selfId()) {
+          syncClock += step;
+          if (syncClock >= .25) { syncClock = 0; send('state', { seq: ++serial, state: run.snapshot() }); }
+        }
         world.update(dt, camera, room, reducedMotion.matches, run);
         const e = run.encounter;
         const audioPhase = run.failure ? 'failed' : run.complete ? 'complete' : e?.kind === 'chase' && e.phase === 'warning' ? 'chase-intro' : e?.phase === 'gap' ? 'rebound' : e?.phase || 'safe';
