@@ -333,19 +333,14 @@ body.surface-view-open .night-hotel-hud{visibility:hidden;}
 .night-hotel-stamina[data-spent='true']::-webkit-progress-value{background:#b9664d;}
 .night-hotel-stamina[data-spent='true']::-moz-progress-bar{background:#b9664d;}
 
-/* One frame for every control of a horror game: metaroom's own photo and view buttons on a computer,
-   and the game's layout of them on a touch screen, where the thumb controls take their place.
+/* The game's own controls on a touch screen share one frame; the thumb buttons are round.
+   On a computer metaroom's photo and view buttons are used as they are.
    A game changes the colours through the --control properties. */
 body.night-hotel-active{--control-ink:#f0e6d2;--control:#211c17;--control-edge:#aa916a;--control-line:#62513b;--control-on:#574323;--control-font:inherit;}
-body.night-hotel-active :is(#view-bar,.night-hotel-touch-menu,.night-hotel-touch-view,.night-hotel-touch-button){
- box-sizing:border-box;border:1px solid var(--control-edge);border-radius:0;background:var(--control);color:var(--control-ink);
- box-shadow:inset 0 0 0 2px var(--control),inset 0 0 0 3px var(--control-line);backdrop-filter:none;font-family:var(--control-font);
+body.night-hotel-active :is(.night-hotel-touch-menu,.night-hotel-touch-view,.night-hotel-touch-button){
+ box-sizing:border-box;border:1px solid var(--control-edge);background:var(--control);color:var(--control-ink);
+ box-shadow:inset 0 0 0 2px var(--control),inset 0 0 0 3px var(--control-line);font-family:var(--control-font);
 }
-body.night-hotel-active #view-bar{right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));gap:0;padding:5px;}
-body.night-hotel-active #view-bar button,
-body.night-hotel-active #view-bar #btn-view{min-height:34px;border-radius:0;background:transparent;box-shadow:none;color:inherit;font-family:inherit;}
-body.night-hotel-active #view-bar button+button{border-left:1px solid var(--control-line);}
-body.night-hotel-active #view-bar button:not(:disabled):hover,
+body.night-hotel-active :is(.night-hotel-touch-menu,.night-hotel-touch-view){border-radius:0;}
 body.night-hotel-active :is(.night-hotel-touch-menu,.night-hotel-touch-view,.night-hotel-touch-button):active,
-body.night-hotel-active .night-hotel-touch-button[aria-pressed='true']{background:var(--control-on);color:var(--control-ink);}
-body.night-hotel-active #view-bar button:focus-visible{outline:2px solid var(--control-ink);outline-offset:-2px;}
+body.night-hotel-active .night-hotel-touch-button[aria-pressed='true']{background:var(--control-on);}
