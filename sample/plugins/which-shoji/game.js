@@ -125,7 +125,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     },
     charmTaken(room) { return charmsTaken.has(room); },
     collectCharm(room) {
-      if (failure || complete || encounter || room !== next || !plan[room]?.amulet || inventory.length >= 5 || charmsTaken.has(room)) return false;
+      if (failure || complete || encounter || room !== next || !plan[room]?.amulet || inventory.length >= 4 || charmsTaken.has(room)) return false;
       inventory.push('charm'); charmsTaken.add(room); return true;
     },
     hasKey(room) { return keyRooms.has(room); },
