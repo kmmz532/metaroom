@@ -1,7 +1,6 @@
 import { createShojiPlan, correctDoor, ROOM_COUNT, CHECKPOINTS } from '../../rooms/which-shoji/layout.js';
 
 const WARNING = 7, PASSING = 2.6, GAP = 3, CHASE_SECONDS = 12;
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const times = Object.freeze({ warning: WARNING, passing: PASSING, gap: GAP, chase: CHASE_SECONDS });
 export const encounterTimes = times;
 
