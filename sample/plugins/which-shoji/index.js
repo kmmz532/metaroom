@@ -59,6 +59,11 @@ export default function whichShoji() {
           const index = slots.findIndex(entry => entry.slot === slot) - Number(run.hasKey(currentRoom()) && run.next === currentRoom());
           run.discardItem(index);
         };
+        slot.addEventListener('click', () => {
+          if (!active() || !run) return;
+          const index = slots.findIndex(entry => entry.slot === slot) - Number(run.hasKey(currentRoom()) && run.next === currentRoom());
+          if (run.useItem(index, amount => stamina.recover(amount))) sound.play('pickup', .5);
+        });
         slot.addEventListener('contextmenu', event => { event.preventDefault(); if (event.pointerType !== 'touch') discard(); });
         let hold = null;
         const cancelHold = () => { if (hold !== null) clearTimeout(hold); hold = null; };
@@ -256,7 +261,7 @@ export default function whichShoji() {
           return { target: chest.target, name: t('sample.shoji.chest'), verb: t('sample.shoji.search'), reach: 1.25, run: () => {
             if (!active() || !run || currentRoom() !== room || !world.chests.includes(chest) || !reachable(chest.target)) return;
             const result = run.search(room, chest.slot);
-            if (result) { playSound(result === 'charm' ? 'key' : result); showToast(t('sample.shoji.' + (result === 'charm' ? 'charmTaken' : result === 'key' ? 'keyFound' : 'empty'))); }
+            if (result) { playSound(result === 'charm' || result === 'herb' ? 'key' : result); showToast(result === 'herb' ? '薬草 / Recovery herb' : t('sample.shoji.' + (result === 'charm' ? 'charmTaken' : result === 'key' ? 'keyFound' : 'empty'))); }
           } };
         }
       });
