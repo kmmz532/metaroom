@@ -1,3 +1,4 @@
+import { placeRoomChain } from '../night-hotel/world-map.js';
 // Shared dimensions; each visit gets its own reproducible puzzle plan.
 export const SHOJI_AREA = 'which-shoji';
 export const SHOJI_ORIGIN = Object.freeze({ x: -80, z: -10 });
@@ -155,4 +156,14 @@ export function surfaceAt(x, y, z) {
 export function pursuitScreens(plan) {
   const spacing = .85 + plan.keySlot * .2;
   return [[plan.clueSide, spacing], [-plan.clueSide, -spacing]];
+}
+
+// Keep puzzle numbering independent from physical placement.
+export function createShojiRoomChain(plan) {
+  const turns = new Set([16, 28, 38, 58, 68, 88]);
+  return placeRoomChain(Array.from({ length: plan.length + 1 }, (_, index) => ({
+    centre: roomCentre(index), width: ROOM_WIDTH, depth: ROOM_DEPTH,
+    entryX: 0, exitX: plan[index] ? doorPositions(plan[index])[plan[index].crests.indexOf(plan[index].clue)] : 0,
+    mirror: plan[index]?.clueSide ?? 1, turn: turns.has(index), chaseTurn: index === 52
+  })), { origin: { x: SHOJI_ORIGIN.x, z: SHOJI_ORIGIN.z + ROOM_DEPTH / 2 } });
 }
