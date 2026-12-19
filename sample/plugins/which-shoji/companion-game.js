@@ -196,6 +196,11 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       }
       if (order === 'search' && !chase) return intent({ order: 'follow' });
       if (!chase && !solo && order !== 'open' && helpTime < HELP_DELAY) return follow();
+      // Hard companions must approach and spend time inspecting the room before solving its clues.
+      if (hard && !chase && plan.mode === 'puzzle' && helpTime < HELP_DELAY + 5 + run.sequenceStep(room) * 3) {
+        const origin = spawn(room);
+        return go(origin, { busy: true, reach: .6 });
+      }
       const index = shojiDoorChoice(plan, run.sequenceStep(room));
       const door = world.doors.find(d => d.room === room && d.index === index);
       if (!run.canOpen(room)) return chase && door ? go(door.target, { run: true, crouch: crouched, reach: .7 }) : intent({});
