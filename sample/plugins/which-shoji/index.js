@@ -347,7 +347,6 @@ export default function whichShoji() {
           if (!chest) return null;
           return { target: chest.target, name: t('sample.shoji.' + (chest.kind ?? 'chest')), verb: t(chest.kind === 'stand' ? 'sample.shoji.liftCover' : 'sample.shoji.search'), reach: 1.25, run: () => reachFor(chest.lid, 'reach', () => {
             if (!active() || !run || currentRoom() !== room || !world.chests.includes(chest) || !reachable(chest.target)) return;
-            sound.play(`shoji-search-${chest.kind ?? 'chest'}`, .45, undefined, chest.target);
             if (requestAction('search', room, chest.slot)) return;
             const result = run.search(room, chest.slot);
             if (result === 'full') { showToast(t('sample.shoji.full')); return; }
@@ -670,6 +669,15 @@ export default function whichShoji() {
           return seconds > 0 ? [{ position: peer.position, seconds }] : [];
         }).sort((a, b) => Math.hypot(a.position.x - camera.position.x, a.position.z - camera.position.z) -
           Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z));
+        // All clients observe the same authoritative search transition, including AI searches.
+        // Newly streamed rooms establish a baseline without replaying old sounds.
+        for (const chest of world.chests) {
+          const opened = run.searched(chest.room, chest.slot);
+          if (opened && chest.soundOpened === false) {
+            sound.play(`shoji-search-${chest.kind ?? 'chest'}`, .45, undefined, chest.target);
+          }
+          chest.soundOpened = opened;
+        }
         world.update(dt, camera, cameraRoom, reducedMotion.matches, run, occupiedRooms, concealed, lightSources);
         const e = run.encounter;
         if (run.plan[room]?.unease && run.isDimmed(room) && lastUnease !== room) {
