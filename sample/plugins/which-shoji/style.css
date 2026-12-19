@@ -40,7 +40,7 @@ body.touch-ui.night-hotel-active .which-shoji-hud .night-hotel-panel { padding: 
   position: relative; isolation: isolate; background: none; border: 0; box-shadow: none; overflow: visible;
   font-family: var(--mincho); font-weight: 600;
 }
-.which-shoji-hud .night-hotel-objective p { margin: 4px 0 0; padding: 16px 30px 13px 28px; color: var(--sumi); font-size: 14px; }
+.which-shoji-hud .night-hotel-objective p { margin: 4px 0 0; padding: 16px 30px 13px 36px; color: var(--sumi); font-size: 14px; }
 .which-shoji-hud .night-hotel-guide p, body.touch-ui.night-hotel-active .which-shoji-hud .night-hotel-guide p { padding: 13px 52px 13px 34px; color: #fff4e1; font-weight: 700; }
 .which-shoji-hud .night-hotel-objective p:empty { display: none; }
 :is(.which-shoji-hud .night-hotel-objective p, .which-shoji-hud .night-hotel-guide p)::before { content: ''; position: absolute; inset: 0; z-index: -1; border: 0 solid; }
