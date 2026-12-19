@@ -104,10 +104,48 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   const paper = material(0xf0dfb9);
   box(diaryX, 0.83, diaryZ, 0.55, 0.035, 0.38, paper);
   box(diaryX, 0.855, diaryZ, 0.015, 0.015, 0.38, wood);
+  // Illustrations make the current diary page visible even before interacting.
+  const diaryIllustrations = Array.from({ length: diaryPages }, (_, page) =>
+    canvasTexture(512, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#f0dfb9';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#92734c';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(12, 12, w - 24, h - 24);
+      ctx.fillStyle = '#604c35';
+      ctx.font = 'bold 30px serif';
+      ctx.fillText(String(page + 1).padStart(2, '0'), 28, 48);
+      for (let line = 0; line < 7; line++) {
+        ctx.fillRect(28, 72 + line * 22, 150 + ((line * 37 + page * 53) % 65), 3);
+      }
+      ctx.strokeStyle = '#604c35';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      if (page === 0) {
+        ctx.moveTo(280, 190); ctx.lineTo(350, 75); ctx.lineTo(420, 190);
+        ctx.moveTo(350, 75); ctx.lineTo(470, 190);
+      } else if (page === 1) {
+        ctx.arc(375, 130, 65, 0, Math.PI * 2);
+        ctx.moveTo(375, 65); ctx.lineTo(400, 155); ctx.lineTo(375, 195); ctx.lineTo(350, 105); ctx.closePath();
+      } else {
+        ctx.moveTo(290, 190); ctx.lineTo(290, 95); ctx.lineTo(450, 95); ctx.lineTo(450, 190);
+        ctx.moveTo(270, 95); ctx.lineTo(370, 45); ctx.lineTo(470, 95);
+        ctx.moveTo(350, 190); ctx.lineTo(350, 135); ctx.lineTo(390, 135); ctx.lineTo(390, 190);
+      }
+      ctx.stroke();
+    }));
+  const diaryFace = new THREE.MeshBasicMaterial({ map: diaryIllustrations[0] });
+  const diarySpread = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.35), diaryFace);
+  diarySpread.rotation.x = -Math.PI / 2;
+  diarySpread.position.set(x + diaryX, 0.85, z + diaryZ);
+  group.add(diarySpread);
   exhibit('ai-test-explorer-diary', () => ({
     target: { x: x + diaryX + 0.95, z: z + diaryZ }, reach: 0.85,
     name: text('diary.' + (diaryPage + 1)), verb: text('diary.turn'),
-    run: () => { diaryPage = (diaryPage + 1) % diaryPages; }
+    run: () => {
+      diaryPage = (diaryPage + 1) % diaryPages;
+      diaryFace.map = diaryIllustrations[diaryPage];
+    }
   }));
   // A central sculpture leaves the entrance and circulation routes clear.
   box(0, 0.35, 0, 1.4, 0.7, 1.4, wall);
