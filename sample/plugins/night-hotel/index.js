@@ -1325,7 +1325,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           }
           if (number === 1) {
             actions.push(exitDoor(room.entrance, room.rear));
-            actions.push(action(room.terminalTarget, 'check', t('hotel.terminal'), openTerminal, 1.4));
+            if (s.room === 1) actions.push(action(room.terminalTarget, 'check', t('hotel.terminal'), openTerminal, 1.4));
           }
           if (isShopRoom(number) && number>=s.start) actions.push(action(room.terminalTarget, 'look', t('hotel.shop'), () => openShop(), 1.4));
           // Reconstructed pre-checkpoint rooms may be visited and used for cover,

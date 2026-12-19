@@ -134,10 +134,16 @@ export default function whichShoji() {
         placePlayer(room - 1);
         showToast(t('sample.shoji.resumed', { room: roomKanji(room - 1) }));
       }
-      function openLedger(tab = 'mode', focus = null) {
+      // As with the hotel's terminal, the ledger is out of use once the first door is open.
+      function usableLedger() {
         const terminal = world.terminal();
-        if (!active() || localFailure() || currentRoom() !== 0 || !terminal || !shortApproach(player.group.position, terminal.target, 1.4)) return;
-        const editable = authority() && run?.next === 0 && run.mistakes === 0;
+        return active() && !localFailure() && currentRoom() === 0 && run?.next === 0 && terminal &&
+          shortApproach(player.group.position, terminal.target, 1.4) ? terminal : null;
+      }
+      function openLedger(tab = 'mode', focus = null) {
+        const terminal = usableLedger();
+        if (!terminal) return;
+        const editable = authority() && run.mistakes === 0;
         let saves = {};
         try { saves = checkpointsFor(difficulty).load(window.localStorage); } catch { /* Storage may be unavailable. */ }
         const view = ledgerView(tab, {
@@ -257,8 +263,8 @@ export default function whichShoji() {
       });
       context.register('interactable', 'which-shoji-ledger', {
         action() {
-          const terminal = world.terminal();
-          if (!active() || localFailure() || currentRoom() !== 0 || !terminal || !shortApproach(player.group.position, terminal.target, 1.4)) return null;
+          const terminal = usableLedger();
+          if (!terminal) return null;
           return { target: terminal.target, name: t('sample.shoji.ledger'), verb: t('sample.shoji.read'), reach: 1.4, dialog: true, run: () => openLedger() };
         }
       });
@@ -450,6 +456,7 @@ export default function whichShoji() {
         if (!playing || !localFailure() || spectating()) renderFailureFrame(gameHud, curtain, null);
         progress.hidden = !playing;
         if (!playing) { curtain.hidden = true; if (ledger.active()) ledger.close({ instant: true }); return; }
+        if (run.next !== 0 && ledger.active()) ledger.close({ instant: true });
         const room = currentRoom(), pos = player.group.position;
         const speed = previousPosition ? Math.hypot(pos.x - previousPosition.x, pos.y - previousPosition.y, pos.z - previousPosition.z) / Math.max(.001, dt) : 0;
         previousPosition = { x: pos.x, y: pos.y, z: pos.z };
@@ -497,7 +504,8 @@ export default function whichShoji() {
         const phase = horrorPhase(), level = fear();
         fearExpression.set(level > 0, level, visualFearPhase());
         fearExpression.update(step);
-        sound.update(step, { phase, room: room + 1, hidden, chaseTime: e?.time }, name => sound.play(name, .22));
+        // The music follows the run, not the player: opening a door moves it on.
+        sound.update(step, { phase, room: run.next + 1, hidden, chaseTime: e?.time }, name => sound.play(name, .22));
         gameHud.dataset.phase = localFailure() ? 'failed' : e?.phase || 'playing';
         gameHud.dataset.hidden = String(hidden);
         const cue = e ? e.room + ':' + e.phase + ':' + e.pass : '';
