@@ -16,6 +16,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   let survived = 0, keys = 0, elapsed = 0, still = 0, cooldown = 0, checkpoint = start;
   const inventory = [];
   const bags = new Map();
+  const eliminated = new Map();
   const bagFor = id => {
     if (id === 'local') return inventory;
     if (!bags.has(id)) bags.set(id, []);
@@ -118,19 +119,22 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   return {
     seed: seed >>> 0, plan, start, difficulty,
     snapshot() {
-      return { seed: seed >>> 0, start, difficulty, next, mistakes, complete, failure, encounter: encounter && { ...encounter }, step, survived, keys, elapsed, checkpoint, inventory: inventory.slice(), bags: [...bags].map(([id, items]) => [id, items.slice()]), wards, penalty, visited: [...visited], searched: [...searched].map(([room, slots]) => [room, [...slots]]), keyRooms: [...keyRooms], charmsTaken: [...charmsTaken], blackouts: [...blackouts], dimmed: [...dimmed], cooldown, still, wrongs: [...wrongs], cursed: [...cursed] };
+      return { seed: seed >>> 0, start, difficulty, next, mistakes, complete, failure, encounter: encounter && { ...encounter }, step, survived, keys, elapsed, checkpoint, inventory: inventory.slice(), bags: [...bags].map(([id, items]) => [id, items.slice()]), eliminated: [...eliminated], wards, penalty, visited: [...visited], searched: [...searched].map(([room, slots]) => [room, [...slots]]), keyRooms: [...keyRooms], charmsTaken: [...charmsTaken], blackouts: [...blackouts], dimmed: [...dimmed], cooldown, still, wrongs: [...wrongs], cursed: [...cursed] };
     },
     applySnapshot(state) {
       if (!state || state.seed !== (seed >>> 0) || state.start !== start || state.difficulty !== difficulty || !Number.isInteger(state.next) || state.next < start || state.next > ROOM_COUNT) return false;
       const arrays = ['inventory', 'visited', 'searched', 'keyRooms', 'charmsTaken', 'blackouts', 'dimmed', 'wrongs', 'cursed'];
       if (arrays.some(key => !Array.isArray(state[key])) || state.inventory.length > 4 || state.inventory.some(item => !['charm', 'herb'].includes(item))) return false;
       if (state.bags !== undefined && (!Array.isArray(state.bags) || state.bags.some(pair => !Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || !Array.isArray(pair[1]) || pair[1].length > 4 || pair[1].some(item => !['charm', 'herb'].includes(item))))) return false;
+      if (state.eliminated !== undefined && (!Array.isArray(state.eliminated) || state.eliminated.some(pair => !Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || !pair[1] || !Number.isInteger(pair[1].room) || typeof pair[1].reason !== 'string'))) return false;
       const numbers = ['mistakes', 'step', 'survived', 'keys', 'elapsed', 'checkpoint', 'wards', 'cooldown', 'still'];
       if (numbers.some(key => !Number.isFinite(state[key]) || state[key] < 0)) return false;
       if (['searched', 'dimmed', 'wrongs'].some(key => state[key].some(pair => !Array.isArray(pair) || pair.length !== 2)) || state.searched.some(pair => !Array.isArray(pair[1]))) return false;
       ({ next, mistakes, complete, failure, step, survived, keys, elapsed, checkpoint, wards, penalty, cooldown, still } = state);
       encounter = state.encounter ? { ...state.encounter } : null;
       inventory.splice(0, inventory.length, ...state.inventory);
+      eliminated.clear();
+      for (const [id, cause] of state.eliminated ?? []) eliminated.set(id, { ...cause });
       bags.clear();
       for (const [id, items] of state.bags ?? []) bags.set(id, items.slice());
       for (const [target, values] of [[visited,state.visited],[keyRooms,state.keyRooms],[charmsTaken,state.charmsTaken],[blackouts,state.blackouts],[cursed,state.cursed]]) { target.clear(); for (const value of values) target.add(value); }
@@ -153,27 +157,37 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       blackouts.delete(room); dimmed.delete(room); return true;
     },
     charmTaken(room) { return charmsTaken.has(room); },
+    failureFor(id = 'local') { return eliminated.get(id) ?? (id === 'local' ? failure : null); },
+    eliminate(id, reason, room = next) {
+      if (eliminated.has(id) || complete || typeof id !== 'string' || typeof reason !== 'string') return false;
+      const bag = bagFor(id);
+      const ward = bag.indexOf('charm');
+      if (ward >= 0) { bag.splice(ward, 1); wards++; return false; }
+      eliminated.set(id, { room, reason });
+      return true;
+    },
+    revive(id) { return eliminated.delete(id); },
     inventoryFor(id = 'local') { return bagFor(id).slice(); },
     collectCharm(room, id = 'local') {
       const inventory = bagFor(id);
-      if (failure || complete || encounter || room !== next || !plan[room]?.amulet || inventory.length >= 4 || charmsTaken.has(room)) return false;
+      if (eliminated.has(id) || failure || complete || encounter || room !== next || !plan[room]?.amulet || inventory.length >= 4 || charmsTaken.has(room)) return false;
       inventory.push('charm'); charmsTaken.add(room); return true;
     },
     useItem(index, recover, id = 'local') {
       const inventory = bagFor(id);
-      if (failure || complete || inventory[index] !== 'herb' || !recover(40)) return false;
+      if (eliminated.has(id) || failure || complete || inventory[index] !== 'herb' || !recover(40)) return false;
       inventory.splice(index, 1); return true;
     },
     discardItem(index, id = 'local') {
       const inventory = bagFor(id);
-      if (failure || complete || !Number.isInteger(index) || index < 0 || index >= inventory.length) return false;
+      if (eliminated.has(id) || failure || complete || !Number.isInteger(index) || index < 0 || index >= inventory.length) return false;
       inventory.splice(index, 1); return true;
     },
     hasKey(room) { return keyRooms.has(room); },
     searched(room, index) { return searched.get(room)?.has(index) ?? false; },
     search(room, index, id = 'local') {
       const inventory = bagFor(id);
-      if (failure || complete || room !== next || (plan[room]?.mode !== 'key' && !plan[room]?.loot) ||
+      if (eliminated.has(id) || failure || complete || room !== next || (plan[room]?.mode !== 'key' && !plan[room]?.loot) ||
           !Number.isInteger(index) || index < 0 || index > 2) return null;
       visit(room);
       if (encounter || keyRooms.has(room)) return null;
