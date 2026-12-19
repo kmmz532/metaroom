@@ -134,6 +134,8 @@
   "sample.shoji.charm": "Amulet",
   "sample.shoji.take": "Take",
   "sample.shoji.charmTaken": "Found an amulet. It protects you once.",
+  "sample.shoji.herb": "Recovery herb",
+  "sample.shoji.herbFound": "Found a herb that restores stamina.",
   "sample.shoji.warded": "The amulet protected you.",
   "sample.shoji.keyCarried": "Key",
   "sample.shoji.crouch": "Crouch under the beam",

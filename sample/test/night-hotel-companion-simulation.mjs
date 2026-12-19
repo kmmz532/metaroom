@@ -7,7 +7,7 @@ import { closetDoor, createCompanionGame, freeClosets, reachableClosets } from '
 import { chasePosition, closetIndex, closetRoom, createRun, firstRoom, isClosetHidden, isEliminated, livingMembers, passageIsOpen, sideOpen, stillness, threatExposes, threatPosition } from '../plugins/night-hotel/game.js';
 import { planRoom, roomPositions } from '../rooms/night-hotel/room-plan.js';
 import { createHotelRoom, createPalette, disposeHotel } from '../rooms/night-hotel/index.js';
-import { clearApproach } from '../plugins/night-hotel/interaction-assist.js';
+import { clearApproach } from '../plugins/night-hotel/api/index.js';
 import { atExitApproach, contains, perimeter, progressZ, worldToLocal } from '../rooms/night-hotel/world-map.js';
 
 // 質感の画像は描かない

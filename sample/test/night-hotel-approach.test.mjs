@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {clearApproach,resolvedApproach,directAssist,shortApproach} from '../plugins/night-hotel/interaction-assist.js';
+import {clearApproach,resolvedApproach,directAssist,shortApproach} from '../plugins/night-hotel/api/index.js';
 const wall={minX:-1,maxX:1,minZ:-.01,maxZ:.01};
 test('automatic approaches cannot cross thin walls even over long segments',()=>{
  assert.equal(clearApproach({x:0,z:-2},{x:0,z:2},[wall]),false);

@@ -583,7 +583,8 @@ test('closet view stays within the cabinet and faces the louvers on both sides',
  }
 });
 
-import {assistProgress,chaseCrouchHint} from '../plugins/night-hotel/interaction-assist.js';
+import {assistProgress} from '../plugins/night-hotel/api/index.js';
+import {chaseCrouchHint} from '../plugins/night-hotel/guidance.js';
 test('only a completed explicit exit with standing clearance restores posture',()=>{
  const options={manual:false,valid:true,expired:false,distance:.02,tolerance:.1,exit:true,clear:true};
  assert.equal(assistProgress(options),'stand');
@@ -699,7 +700,7 @@ test('failure metadata identifies the room of contact independently of frontier 
 });
 
 test('failure transition separates attack, blackout, pause, title and result',async()=>{
- const {failureFrame}=await import('../plugins/night-hotel/failure-sequence.js');
+ const {failureFrame}=await import('../plugins/night-hotel/api/index.js');
  assert.equal(failureFrame(.5).stage,'attack');assert.equal(failureFrame(.5).darkness,0);
  assert.equal(failureFrame(1.2).stage,'fade');assert.ok(failureFrame(1.2).darkness>0&&failureFrame(1.2).darkness<1);
  assert.equal(failureFrame(1.8).stage,'hold');assert.equal(failureFrame(1.8).darkness,1);assert.equal(failureFrame(1.8).attack,false);

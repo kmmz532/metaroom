@@ -19,3 +19,7 @@ export function guidanceFor(message, { number, front, hidden = false, keyPlace =
   return keyPlace && hasKey ? 'guide.useKey' : null;
 }
 export const isProminent = (key) => PROMINENT.has(key);
+
+export function chaseCrouchHint(t, { touch, key }) {
+  return t(touch ? 'hotel.chaseCrouchTouch' : 'hotel.chaseCrouchKey', { key });
+}

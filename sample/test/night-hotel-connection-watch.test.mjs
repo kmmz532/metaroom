@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHostWatch} from '../plugins/night-hotel/connection-watch.js';
+import {createHostWatch} from '../plugins/night-hotel/api/index.js';
 
 test('throttled connected host keeps an established run and retries at bounded intervals',()=>{
  const watch=createHostWatch(),options={connected:true,established:true};

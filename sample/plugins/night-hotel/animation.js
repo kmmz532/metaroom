@@ -1,14 +1,7 @@
-import { reducedMotion } from 'metaroom/reduced-motion.js';
 import * as THREE from 'three';
 import { unlockGrip, lockFrame } from '../../rooms/night-hotel/items.js';
 import { unlockInsertion } from './interaction-motion.js';
-import { createFearFace } from '../surprised/scared-face.js';
-import { getActiveExpression, setExpression, getCustomExpression, setCustomExpression, adjustableExpressions, availableExpressions, CUSTOM_EXPRESSION } from '@metaroom/avatar/avatar-expression-state.js';
-
-export const ease = (value) => {
-  const t = Math.max(0, Math.min(1, value));
-  return t * t * (3 - 2 * t);
-};
+import { EXHAUSTION_ACTION, ease, exhaustionAction } from './api/index.js';
 
 // Parameters that aim a hand at a handle, a pickup or a keyhole.
 export function reachParams(handle, mode='reach', prop='') {
@@ -16,27 +9,8 @@ export function reachParams(handle, mode='reach', prop='') {
   return { position: point.toArray(), mode, prop, ...(mode==='unlock'&&prop?{normal:lockFrame(handle).normal.toArray()}: {}) };
 }
 
-import { EXHAUSTION_ACTION, EXHAUSTION_SECONDS } from './api/index.js';
-export function exhaustionAction() {
-  return {
-    duration: EXHAUSTION_SECONDS, blendTime: .22,
-    body(time) {
-      const weight = ease(time/.25)*(1-ease((time-2.55)/.45));
-      // Deepest lean on each exhale of exhausted-breath.mp3 (0.15, 0.95, 1.8 and 2.55 s).
-      const breath = reducedMotion.matches ? 0 : Math.cos((time-.15)*Math.PI*2/.81);
-      return { lean: weight*(24+3*breath), crouch: weight*(.14+.025*breath) };
-    }
-  };
-}
-
 export function createHotelAnimation(context) {
   const { player } = context;
-  let previous = null;
-  let previousWeights = null;
-  let activeFear = null;
-  let scared = false;
-  let strength = 0;
-  let fearPhase='', faceClock=0, faceParts=null, face=null;
   const validPosition = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
   function reach(params = {}, handle = null) {
     if (!validPosition(params.position)) return null;
@@ -66,39 +40,6 @@ export function createHotelAnimation(context) {
     const params = reachParams(handle, mode, prop);
     player.playEmote('hotel-reach', reach(params, handle), params);
   }
-  function fear(on, intensity = 1, phase='') {
-    if (on === scared && (!on || strength === intensity && phase===fearPhase)) return;
-    fearPhase=phase;faceClock=0;
-    const beginning = on && !scared;
-    scared = on;
-    strength = intensity;
-    if (on) {
-      if (beginning) {
-        previous = getActiveExpression();
-        previousWeights = getCustomExpression();
-      }
-      faceParts = new Set(adjustableExpressions().map(({ id }) => id));
-      if (availableExpressions().some(({ id }) => id === 'surprised')) faceParts.add('surprised');
-      face = createFearFace();
-      const first = face.update(faceParts, intensity, 0, { initial: true });
-      activeFear = first.expression ?? (first.face ? CUSTOM_EXPRESSION : null);
-      if (activeFear === CUSTOM_EXPRESSION) setCustomExpression(first.face);
-      if (activeFear && getActiveExpression() !== activeFear) setExpression(activeFear);
-    } else {
-      if (activeFear === CUSTOM_EXPRESSION && previousWeights) setCustomExpression(previousWeights);
-      if (activeFear && getActiveExpression() === activeFear && previous !== activeFear) setExpression(previous);
-      activeFear = null;faceParts=face=null;
-    }
-  }
-  function updateFear(dt){
-    if(!scared||activeFear!==CUSTOM_EXPRESSION||getActiveExpression()!==CUSTOM_EXPRESSION||!faceParts)return;
-    faceClock+=dt;if(faceClock<.04)return;
-    setCustomExpression(face.update(faceParts,strength,faceClock,{reduced:reducedMotion.matches}).face);
-    faceClock=0;
-  }
-  function exhaustion() {
-    player.playEmote(EXHAUSTION_ACTION, exhaustionAction(), {});
-  }
   context.register('avatar-action', EXHAUSTION_ACTION, exhaustionAction);
-  return { play, fear, updateFear, exhaustion };
+  return { play };
 }

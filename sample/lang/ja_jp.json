@@ -134,6 +134,8 @@
   "sample.shoji.charm": "御守",
   "sample.shoji.take": "拾う",
   "sample.shoji.charmTaken": "御守を手に入れた。一度だけ災いを防ぐ。",
+  "sample.shoji.herb": "薬草",
+  "sample.shoji.herbFound": "体力を回復する薬草を見つけた。",
   "sample.shoji.warded": "御守が災いを防いだ。",
   "sample.shoji.keyCarried": "鍵",
   "sample.shoji.crouch": "梁の下はしゃがむ",

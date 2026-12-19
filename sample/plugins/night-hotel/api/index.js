@@ -2,7 +2,12 @@
 // construct a world, register controls or import its state machine.
 export { createStamina, EXHAUSTION_ACTION, EXHAUSTION_SECONDS } from './stamina.js';
 export { createHostWatch } from './connection-watch.js';
-export { failureFrame } from './failure-sequence.js';
+export { failureFrame, renderFailureFrame } from './failure-sequence.js';
+export { createHorrorInstruction } from './hud.js';
+export { createStageActor, hearFrom } from './stage-actor.js';
+export { createSpectatorView } from './spectator-view.js';
+export { fearLevel, anxiousGaze, fearPose, createFearExpression } from './fear.js';
+export { ease, exhaustionAction, playExhaustion } from './exhaustion.js';
 export { assistProgress, clearApproach, resolvedApproach, directAssist, shortApproach } from './interaction-assist.js';
 export { createCheckpointStore } from './checkpoint-store.js';
 export { HORROR_DIFFICULTIES, horrorTiming, wrongDoorPenalty } from './difficulty.js';

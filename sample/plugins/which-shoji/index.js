@@ -1,7 +1,5 @@
-import { createHorrorInstruction } from '../night-hotel/api/hud.js';
-import { renderFailureFrame } from '../night-hotel/api/failure-sequence.js';
 import * as THREE from 'three';
-import { clearApproach, shortApproach, createCheckpointStore, failureFrame, createStamina, HORROR_DIFFICULTIES } from '../night-hotel/api/index.js';
+import { clearApproach, shortApproach, createCheckpointStore, failureFrame, renderFailureFrame, createHorrorInstruction, createStamina, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, anxiousGaze, playExhaustion, HORROR_DIFFICULTIES } from '../night-hotel/api/index.js';
 import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createShojiRun, shojiCheckpoints } from './game.js';
@@ -37,6 +35,9 @@ export default function whichShoji() {
       group.visible = false; scene.add(group);
       const world = createWhichShoji(group);
       const stamina = createStamina();
+      const stage = createStageActor(player);
+      const spectator = createSpectatorView(player);
+      const fearExpression = createFearExpression();
       const active = () => portal.area() === SHOJI_AREA;
       let run = null, difficulty = 'classic', lastSaved = -1, previousPosition = null, lastCue = '', failureClock = 0, resultShown = false, lastWards = 0;
       const curtain = document.createElement('div'); curtain.className = 'night-hotel-failure'; curtain.hidden = true;
@@ -101,10 +102,7 @@ export default function whichShoji() {
         world.reset(run.plan, start);
       }
       function placePlayer(index) {
-        const position = roomSpawn(index);
-        player.group.position.set(position.x, 0, position.z);
-        player.group.rotation.y = Math.PI; player.view.setYaw(Math.PI); player.view.setPitch(0);
-        player.sitting.reset(); player.movement.resetPosture();
+        stage.place(roomSpawn(index));
         previousPosition = null;
       }
       function retry() {
@@ -117,9 +115,7 @@ export default function whichShoji() {
         if (!active() || portal.isUsing()) return;
         if (context.dialog.isDialogOpen('which-shoji-result')) context.dialog.closeDialog();
         ledger.close({ instant: true }); run = null; curtain.hidden = true;
-        portal.setArea('garden'); player.group.position.set(RETURN.x, 0, RETURN.z);
-        player.group.rotation.y = 0; player.view.setYaw(0); player.view.setPitch(0);
-        player.sitting.reset(); player.movement.resetPosture();
+        portal.setArea('garden'); stage.place(RETURN, 0);
       }
       function openResult() {
         if (!run || (!localFailure() && !run.complete)) return false;
@@ -270,7 +266,7 @@ export default function whichShoji() {
             if (!active() || !run || currentRoom() !== room || !world.chests.includes(chest) || !reachable(chest.target)) return;
             if (requestAction('search', room, chest.slot)) return;
             const result = run.search(room, chest.slot);
-            if (result) { playSound(result === 'charm' || result === 'herb' ? 'key' : result); showToast(result === 'herb' ? '薬草 / Recovery herb' : t('sample.shoji.' + (result === 'charm' ? 'charmTaken' : result === 'key' ? 'keyFound' : 'empty'))); }
+            if (result) { playSound(result === 'charm' || result === 'herb' ? 'key' : result); showToast(t('sample.shoji.' + ({ charm: 'charmTaken', herb: 'herbFound', key: 'keyFound' }[result] ?? 'empty'))); }
           } };
         }
       });
@@ -318,7 +314,7 @@ export default function whichShoji() {
               if (!result) return;
               if (result === 'locked') { showToast(t('sample.shoji.locked')); return; }
               door.open = true;
-              sound.play('door-impact', .45, undefined, door.target);
+              sound.play('door-impact', .45, stage.hear(door.target), door.target);
               if (result === 'wrong') {
                 door.timeout = chapterAt(door.room).wrongSeconds;
                 if (run.penalty === 'fright') stamina.fright();
@@ -360,22 +356,25 @@ export default function whichShoji() {
       hooks.on('multiplayer:remotes', list => { remotes = list; });
       const spectating = () => active() && Boolean(mp.selfId() && localFailure() && !run?.failure && !run?.complete);
       const spectatorTarget = () => remotes.find(peer => peer.position && peer.action?.area === SHOJI_AREA && !run?.failureFor(peer.id));
-      const spectatorHead = camera.position.clone();
+      // The phases of the shared API, for the sounds and the fear of the visitor.
+      const horrorPhase = () => {
+        const e = run?.encounter;
+        if (localFailure()) return 'failed';
+        if (run?.complete) return 'complete';
+        if (e?.kind === 'chase' && e.phase === 'warning') return 'chase-intro';
+        return e?.phase === 'gap' ? 'rebound' : e?.phase || 'safe';
+      };
+      const fear = () => active() && run && !spectating() ? fearLevel(horrorPhase()) : 0;
+      hooks.filter('player:pose-context', pose => active() ? { ...pose, ...fearPose(fear()) } : pose);
+      // Night Hotel shows these on the other members' avatars.
+      hooks.filter('multiplayer:action', action => active() ? { ...action, hotelFear: fear(), hotelGaze: anxiousGaze(fear()) } : action);
       hooks.guard('view:avatar', () => !spectating());
       hooks.guard('view:arms', () => !spectating());
       hooks.filter('view:override', overridden => {
         if (overridden || !spectating()) return overridden;
         const target = spectatorTarget();
         if (!target) return overridden;
-        const view = player.view;
-        const height = (target.avatarHeight || 1.6) * (1 - .72 * (target.prone ?? 0));
-        spectatorHead.copy(target.position);
-        spectatorHead.y += Math.max(.35, height * .88);
-        const { yaw, pitch } = view.state;
-        const follow = view.state.mode === 1 && Number.isFinite(target.heading);
-        if (follow) { view.setYaw(target.heading); view.setPitch(0); }
-        try { view.update({ head: spectatorHead, baseY: target.position.y, height }); }
-        finally { if (follow) { view.setYaw(yaw); view.setPitch(pitch); } }
+        spectator.follow(target);
         return true;
       });
       function requestAction(kind, room, index = 0) {
@@ -458,7 +457,7 @@ export default function whichShoji() {
         if (playing) context.frame.hideTopBar();
         if (playing !== touchActive) {
           touchActive = playing;
-          if (playing) touchUi.enter(); else { touchUi.leave(); sound.stop(); }
+          if (playing) touchUi.enter(); else { touchUi.leave(); sound.stop(); fearExpression.set(false); }
         }
         if (playing) touchUi.update(Boolean(localFailure()), Boolean(localFailure() || run.complete));
         gameHud.hidden = !playing;
@@ -499,7 +498,13 @@ export default function whichShoji() {
           if (run.revive('local')) { placePlayer(run.checkpoint); stamina.reset(); failureClock = 0; resultShown = false; }
           for (const peer of remotes) if (peer.action?.area === SHOJI_AREA) run.revive(peer.id);
         }
-        if (run.difficulty === 'hard') stamina.tick(step, player.sitState.active);
+        if (run.difficulty === 'hard') {
+          stamina.tick(step, player.sitState.active);
+          if (stamina.takeExhaustion() && !localFailure()) {
+            playExhaustion(player);
+            sound.play('exhausted-breath', .45, undefined, pos);
+          }
+        }
         if (lastWards !== run.wards) { lastWards = run.wards; playSound('key'); showToast(t('sample.shoji.warded')); }
         if (authority() && mp.selfId()) {
           syncClock += step;
@@ -507,8 +512,10 @@ export default function whichShoji() {
         }
         world.update(dt, camera, room, reducedMotion.matches, run);
         const e = run.encounter;
-        const audioPhase = localFailure() ? 'failed' : run.complete ? 'complete' : e?.kind === 'chase' && e.phase === 'warning' ? 'chase-intro' : e?.phase === 'gap' ? 'rebound' : e?.phase || 'safe';
-        sound.update(step, { phase: audioPhase, room: room + 1, hidden, chaseTime: e?.time }, name => sound.play(name, .22));
+        const phase = horrorPhase(), level = fear();
+        fearExpression.set(level > 0, level, phase);
+        fearExpression.update(step);
+        sound.update(step, { phase, room: room + 1, hidden, chaseTime: e?.time }, name => sound.play(name, .22));
         gameHud.dataset.phase = localFailure() ? 'failed' : e?.phase || 'playing';
         gameHud.dataset.hidden = String(hidden);
         const cue = e ? e.room + ':' + e.phase + ':' + e.pass : '';
@@ -558,6 +565,7 @@ export default function whichShoji() {
       });
       context.onDispose(() => {
         if (touchActive) touchUi.leave();
+        fearExpression.set(false);
         inward(); back(); finish();
         sound.dispose(); ledger.dispose(); gameHud.remove(); world.dispose();
       });

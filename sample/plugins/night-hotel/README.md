@@ -12,6 +12,20 @@
 - `companion-game.js`：AIの仲間のゲーム行動。
 - その他：HUD、タッチ操作、失敗演出、音響、操作補助、アバター動作。
 
+## api/
+
+| モジュール | 内容 |
+|---|---|
+| `stage-actor.js` | `createStageActor(player)`：プレイヤーの配置（`place`）、自動の歩行（`walkTo`）、経路の確認（`approachClear`）、位置のある音の音量と左右（`hear`） |
+| `spectator-view.js` | `createSpectatorView(player)`：脱落後の観戦カメラ。写真モードにも対応する |
+| `fear.js` | 局面ごとの恐怖の強さ（`fearLevel`）、震えと視線（`fearPose`）、表情（`createFearExpression`） |
+| `stamina.js`・`exhaustion.js` | スタミナと、息切れの動作（`playExhaustion`） |
+| `failure-sequence.js`・`hud.js` | 失敗演出の時間軸と表示、案内の表示 |
+| `difficulty.js`・`checkpoint-store.js` | 難易度ごとの警告時間と誤選択の抽選、中間地点の保存 |
+| `interaction-assist.js`・`connection-watch.js` | 操作の距離と障害物の判定、ホストの応答の監視 |
+
+局面の名前は `waiting`・`warning`・`passing`・`rebound`・`chase-intro`・`chase`・`failed` とする。恐怖の強さを `multiplayer:action` の `hotelFear` と `hotelGaze` に入れると、ほかの参加者の画面にも表示される。使用例は [which-shoji](../which-shoji/index.js) を参照。
+
 APIのスタミナは既存の動作IDを既定値とし、別のゲームは必要に応じて `actionId` を指定できる（対応するアニメーション登録・同期は各ゲーム側の責務）。ゲーム進行・難易度・怪異・AIやリザルトは現時点ではホテル固有のままにする。チェックポイントの保存先と対象番号は各ゲームから指定する。旧モジュールは互換用の再エクスポートのみとし、実装を複製しない。
 
 [UI設計](UI-DESIGN.md) / [素材クレジット](../../rooms/night-hotel/CREDITS.md)

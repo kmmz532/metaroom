@@ -1,5 +1,5 @@
 import { perceivedPhase, junctionBacktrack } from './game.js';
-import { createStamina, createHostWatch, failureFrame, assistProgress, clearApproach, resolvedApproach, directAssist, shortApproach } from './api/index.js';
+import { createStamina, createHostWatch, failureFrame, assistProgress, clearApproach, directAssist, shortApproach, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, anxiousGaze, playExhaustion, ease } from './api/index.js';
 import { createFearFace } from '../surprised/scared-face.js';
 import { beamAim, createEquipment, mergeEquipmentPose } from './item-draw.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
@@ -24,11 +24,10 @@ import { prepareHotelRoom, runFor } from '../../rooms/night-hotel/optimize.js';
 import { createDoorCamera, updateCutaway, keepCameraOutsideFurniture } from '../../rooms/night-hotel/cutaway.js';
 import { closetPeekPose, closetCameraMode, outsideClosetCamera } from '../../rooms/night-hotel/closet-view.js';
 import { lowPassOverlap, chaseVisualRoute, chaseIntroProgress, chaseSource } from '../../rooms/night-hotel/chase-layout.js';
-import { chaseCrouchHint } from './interaction-assist.js';
-import { stopEmote } from '../../../src/avatar/pose.js';
-import { guidanceFor, isProminent } from './guidance.js';
+import { stopEmote } from 'metaroom/avatar/pose.js';
+import { chaseCrouchHint, guidanceFor, isProminent } from './guidance.js';
 import { keyLabel } from '../../../src/input/key-bindings.js';
-import { createHotelAnimation, ease, reachParams } from './animation.js';
+import { createHotelAnimation, reachParams } from './animation.js';
 import { createCompanionGame } from './companion-game.js';
 import { cleanReachMotion, motionDelay, UNLOCK_CONTACT, unlockTwist, reachTime } from './interaction-motion.js';
 import { HOTEL_ENTRANCE } from '../../rooms/lobby/doorway.js';
@@ -65,8 +64,12 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const selectOrigin = (entry) => { origin = entry; gate = entry.gate; };
       const actor = player.group;
       const animation = createHotelAnimation(context);
+      const stage = createStageActor(player);
+      const { place: position, walkTo, approachClear, hear } = stage;
+      const spectator = createSpectatorView(player);
+      const fearExpression = createFearExpression();
        function playBreath() {
-         animation.exhaustion();
+         playExhaustion(player);
          sound.play('exhausted-breath', 0.45, undefined, actor.position);
        }
        context.register('command','surpriseBreath',()=>{
@@ -205,26 +208,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(spectating()){
           const target=spectatorTarget();
           if(target){
-            const at=target.position,view=player.view;
-            const height=target.avatarHeight*(1-.72*(target.prone??0));
-            orbitHead.copy(at);orbitHead.y+=Math.max(.35,height*.88);
-            const {yaw,pitch}=view.state;
-            const photo=player.photo.state;
-            if(photo.active){orbitHead.add(photo.shift);orbitHead.y+=photo.lift;}
-            const bounds=roomAt(at)?.bounds;
-            // Only first-person observation follows the target's heading.
-            // Orbit views retain the observer's normal look input.
-            const followHeading=!photo.active&&view.state.mode===1;
-            if(followHeading){view.setYaw(target.heading);view.setPitch(0);}
-            try {
-              view.update({head:orbitHead,baseY:at.y+(photo.active?photo.lift:0),height,clamp:pos=>{
-                if(bounds&&view.state.mode===2){
-                  pos.x=THREE.MathUtils.clamp(pos.x,bounds.minX+.12,bounds.maxX-.12);
-                  pos.z=THREE.MathUtils.clamp(pos.z,bounds.minZ+.12,bounds.maxZ-.12);
-                }
-                pos.y=THREE.MathUtils.clamp(pos.y,.15,2.66);
-              }});
-            } finally {if(followHeading){view.setYaw(yaw);view.setPitch(pitch);}}
+            // The lowest ceiling of the hotel keeps the camera under the beams.
+            spectator.follow(target,{bounds:roomAt(target.position)?.bounds,ceiling:2.66});
           }
           return true;
         }
@@ -243,12 +228,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const fearPhase = () => ['waiting', 'warning', 'passing', 'rebound', 'opening', 'chase-intro', 'chase'].includes(perceivedPhase(snapshot)) || Boolean(travel || hideMotion || pending);
       function fearMotion() {
         if (!inHotel()||spectating()) return 0;
-        const phase = perceivedPhase(snapshot);
-        return phase === 'waiting' ? 0.35 : phase === 'warning' || phase === 'rebound' ? 0.75 : ['passing','chase-intro','chase','failed'].includes(phase) ? 1 : 0;
+        return fearLevel(perceivedPhase(snapshot));
       }
-      const gazeMotion=()=>{const fear=fearMotion();return fear>0?Math.min(1,.45+fear*.75):0;};
-      hooks.filter('player:pose-context', (pose) => ({ ...mergeEquipmentPose(pose, canHoldLight() ? equipment.draw : 0), tremor: reducedMotion.matches ? 0 : fearMotion(), anxiousGaze: reducedMotion.matches ? gazeMotion() * .35 : gazeMotion() }));
-      // AIの仲間の怖がる表情（自分の表情は animation.fear が同じ計算で付ける）
+      const gazeMotion=()=>anxiousGaze(fearMotion());
+      hooks.filter('player:pose-context', (pose) => ({ ...mergeEquipmentPose(pose, canHoldLight() ? equipment.draw : 0), ...fearPose(fearMotion()) }));
+      // AIの仲間の怖がる表情（自分の表情は createFearExpression が同じ計算で付ける）
       const companionFace=createFearFace();
       hooks.filter('ai-companion:expression',(shown,action,{targets,dt})=>({...shown,...companionFace.update(targets,action.hotelFear??0,dt,{reduced:reducedMotion.matches})}));
       // 参加者のアバターにも、自分と同じ明かりを持つ手と震えを付ける
@@ -336,14 +320,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       context.menu.add('tools', () => [{ label: t('hotel.exit'), icon: 'door-open', order: 35, visible: inHotel, run: () => leave() }]);
       // Volume and stereo position of a point in the hotel; reach is the distance at half volume.
-      function hear(target, reach = 4) {
-        const dx = target.x - actor.position.x;
-        const dz = target.z - actor.position.z;
-        const yaw = player.view.state.yaw;
-        const dist = Math.hypot(dx, dz);
-        const pan = THREE.MathUtils.clamp((-Math.cos(yaw) * dx + Math.sin(yaw) * dz) / Math.max(1, dist), -0.85, 0.85);
-        return { gain: 1 / (1 + Math.pow(dist / reach, 1.6)), pan };
-      }
       function playAt(name, target, gain = 0.7) {
         sound.play(name, gain, hear(target));
       }
@@ -395,21 +371,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const data = {area:portal.area(),x:hit.point.x,z:hit.point.z};
         if (mp.selfId()) send(authority()?'knock-sound':'knock-request',authority()?{...data,from:self()}:data);
       });
-      const approachClear=(from,to)=>resolvedApproach(from,to,p=>{const probe=new THREE.Vector3(p.x,p.y,p.z);player.movement.resolveCollisions(probe,p.y);p.x=probe.x;p.z=probe.z;});
-      function walkTo(target, dt, speed = 1.65) {
-        const dx = target.x - actor.position.x;
-        const dz = target.z - actor.position.z;
-        const d = Math.hypot(dx, dz);
-        if (d < 0.015) return true;
-        const step = Math.min(d, dt * speed);
-        actor.position.x += dx * step / d;
-        actor.position.z += dz * step / d;
-        const yaw = Math.atan2(dx, dz);
-        actor.rotation.y += Math.atan2(Math.sin(yaw - actor.rotation.y), Math.cos(yaw - actor.rotation.y)) * Math.min(1, dt * 12);
-        if (player.firstPerson()) player.view.setYaw(actor.rotation.y);
-        player.gait.advance(dt, speed);
-        return d - step < 0.015;
-      }
       function beginTravel(kind, door, target, finish) {
         const centre = door.frame.getWorldPosition(new THREE.Vector3());
         const normal=door.frame.localToWorld(new THREE.Vector3(0,0,1)).sub(centre).normalize();
@@ -456,13 +417,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (!number) return;
         preparing ??= { number, steps: prepareRoom(number) };
         advanceRoom(4);
-      }
-      function position(at, yaw = Math.PI) {
-        actor.position.set(at.x, 0, at.z);
-        player.sitting.reset();player.movement.resetPosture();stopEmote(player.emote);
-        actor.rotation.y = yaw;
-        player.view.setYaw(yaw);
-        player.view.setPitch(0);
       }
       function releaseRooms() {
         cancelRoom();
@@ -681,7 +635,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         hotelLights.hide();
         updateCutaway(rooms,camera.position,actor.position,viewHeight(),false);
         for (const room of rooms.filter(Boolean)) showRoom(room, false);
-        animation.fear(false);
+        fearExpression.set(false);
         hideMotion = null;
         pending = null;
         bedAssist = null;
@@ -855,7 +809,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (lastPhase !== s.phase) {
           lastPhase = s.phase;
           attackClock = 0;
-          animation.fear(['waiting', 'warning', 'passing', 'rebound', 'failed','chase-intro','chase'].includes(perceivedPhase(s)), s.phase === 'waiting' ? 0.35 : perceivedPhase(s) === 'rebound' ? 0.65 : s.phase === 'warning' ? 0.8 : 1,s.phase);
+          fearExpression.set(['waiting', 'warning', 'passing', 'rebound', 'failed','chase-intro','chase'].includes(perceivedPhase(s)), s.phase === 'waiting' ? 0.35 : perceivedPhase(s) === 'rebound' ? 0.65 : s.phase === 'warning' ? 0.8 : 1,s.phase);
           // Checkpoints are saved when physically reached, not when the preceding door opens.
           if (s.phase === 'chase-intro') {
             const source=chaseSource(positions,chaseIntroProgress(positions));
@@ -1614,7 +1568,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         gate.pivot.rotation.y = THREE.MathUtils.damp(gate.pivot.rotation.y, travel?.door === gate && travel.phase !== 'approach' ? Math.PI / 2 : 0, 6, dt);
         if (!inHotel()) return;
         const s = run && authority() ? run.state : snapshot;
-        animation.updateFear(dt);
+        fearExpression.update(dt);
         if(spectating()){localRoom=rooms[s.room-1];if(!contains(localRoom.bounds,actor.position))position(startSpot(localRoom),spawnYaw(localRoom));}
         else if (!localHidden && !hideMotion) localRoom = roomAt(actor.position)??localRoom??rooms[snapshot.room-1];
         const room = localRoom;

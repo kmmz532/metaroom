@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createStamina, EXHAUSTION_ACTION } from '../plugins/night-hotel/stamina.js';
+import { createStamina, EXHAUSTION_ACTION } from '../plugins/night-hotel/api/index.js';
 
 test('running slows at half stamina and exhaustion stops movement for three seconds', () => {
   const s = createStamina();
