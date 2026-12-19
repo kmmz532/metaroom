@@ -125,3 +125,36 @@ test('factory machines occupy grid cells and conveyors route around them', () =>
   assert.equal(removeFactoryMachine(layout, 'furnace'), true);
   assert.equal(layout.conveyors.length, 0);
 });
+
+test('legacy counters reflect the same buffer and collected outputs as the generic recipe', () => {
+  const state = createFactoryState();
+  state.furnace.buffer = 2;
+  assert.equal(state.furnace.inputs['raw-ore'], 2);
+  assert.equal(startSmelting(state), true);
+  assert.equal(state.furnace.buffer, 0);
+  tickFactoryMachines(state, 3);
+  assert.equal(state.furnace.output, 1);
+  assert.equal(collectIngot(state), true);
+  assert.equal(state.furnace.output, 0);
+  assert.equal(startPressing(state), true);
+  assert.equal(state.inventory['metal-ingot'], 0);
+  assert.equal(startPressing(state), false);
+});
+
+test('a failed recipe never consumes partial or repeated ingredients', () => {
+  const state = createFactoryState({
+    items: [{ id: 'ingot' }, { id: 'plate' }],
+    recipes: [{ id: 'press-plate', inputs: [{ item: 'ingot', amount: 2 }, { item: 'ingot', amount: 2 }],
+      outputs: [{ item: 'plate', amount: 1 }], duration: 2 }],
+    machines: [{ id: 'press', accepts: ['press-plate'] }]
+  });
+  addMachineInput(state, 'press', 'ingot', 2);
+  state.inventory.ingot = 1;
+  assert.equal(startPressing(state), false);
+  assert.equal(state.press.buffer, 2);
+  assert.equal(state.inventory.ingot, 1);
+  state.inventory.ingot++;
+  assert.equal(startPressing(state), true);
+  assert.equal(state.press.buffer, 0);
+  assert.equal(state.inventory.ingot, 0);
+});
