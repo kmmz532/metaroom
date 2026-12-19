@@ -712,16 +712,14 @@ export function createWhichShoji(group) {
       // Search awards the item immediately; show a short reveal only on a new search.
       // Never expose unopened contents through the scene or AI observation.
       if (opened && chest.wasOpened === false && !reduced && run) {
-        const plan = run.plan[chest.room];
-        if (plan?.keySlot === chest.slot) {
-          const roll = (run.seed + chest.room) % 4;
-          const kind = !plan.loot ? 'key' : roll === 0 ? 'talisman' : roll === 1 ? 'lantern' :
-            run.difficulty === 'hard' && chest.room % 2 === 0 ? 'herb' : 'charm';
+        const kind = run.discoveredItem(chest.room, chest.slot);
+        if (kind && kind !== 'empty') {
           const factory = SHOJI_ITEMS.find(([id]) => id === kind)?.[1];
           if (factory) {
             chest.reveal = factory();
             chest.reveal.scale.setScalar(.55);
-            chest.reveal.rotation.x = -Math.PI / 2;
+            chest.reveal.rotation.x = kind === 'lantern' ? 0 : -Math.PI / 2;
+            chest.reveal.visible = false;
             chest.reveal.position.set(chest.lid.position.x, .12, chest.z);
             chest.lid.parent.add(chest.reveal);
             chest.revealTime = 0;
