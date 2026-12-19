@@ -110,22 +110,49 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   });
   colliders.push({ minX: x + pendulumX - 1.1, maxX: x + pendulumX + 1.1,
     minZ: z + pendulumZ - 0.65, maxZ: z + pendulumZ + 0.65, topY: 0.16 });
+  // Alternate between equal-angle release and a phase-offset choreography.
+  // The latter starts each pendulum at a different point in its own cycle.
   let pendulumTime = 0;
   let pendulumRunning = false;
+  let pendulumMode = 0;
+  const pendulumModes = ['Together', 'Cascade'];
+  const releasePendulums = () => {
+    pendulumTime = 0;
+    pendulumRunning = true;
+    pendulums.forEach(({ pivot }, i) => {
+      pivot.rotation.x = 0.28 * Math.cos(pendulumMode * i * Math.PI / 2);
+    });
+  };
+  const modeTarget = { x: x + pendulumX + 1.35, z: z + pendulumZ + 1.4 };
+  box(pendulumX + 0.65, 1.15, pendulumZ + 0.42, 0.35, 0.22, 0.08, frame);
+  const pendulumLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
+  box(pendulumX + 0.65, 1.15, pendulumZ + 0.48, 0.24, 0.13, 0.04, pendulumLamp);
+  host.registries.register('interactable', 'ai-test-pendulum-phase', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target: modeTarget, reach: 0.65,
+      name: 'Pendulum phase (' + pendulumModes[pendulumMode] + ')',
+      verb: 'Change release pattern',
+      run: () => {
+        pendulumMode = 1 - pendulumMode;
+        pendulumLamp.color.setHex(pendulumMode ? 0xf5bd68 : 0x75d9e8);
+        releasePendulums();
+      }
+    } : null
+  });
   host.registries.register('interactable', 'ai-test-pendulums', {
     action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
       target: { x: x + pendulumX + 1.35, z: z + pendulumZ },
       reach: 1.2, name: 'Pendulum exhibit', verb: 'Release pendulums',
-      run: () => { pendulumTime = 0; pendulumRunning = true; }
+      run: releasePendulums
     } : null
   });
   hooks.on('frame', dt => {
     if (!group.visible || !pendulumRunning) return;
     pendulumTime += dt;
     const amplitude = 0.28 * Math.exp(-pendulumTime / 18);
-    for (const { pivot, length } of pendulums) {
-      pivot.rotation.x = amplitude * Math.cos(Math.sqrt(9.81 / length) * pendulumTime);
-    }
+    pendulums.forEach(({ pivot, length }, i) => {
+      pivot.rotation.x = amplitude * Math.cos(Math.sqrt(9.81 / length) * pendulumTime + pendulumMode * i * Math.PI / 2);
+    });
     if (amplitude < 0.005) {
       pendulumRunning = false;
       for (const { pivot } of pendulums) pivot.rotation.x = 0;
