@@ -705,6 +705,42 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       } : null
     });
   }
+  // G: a small indoor stone garden. The rake changes the sand pattern.
+  {
+    const garden = roomPoint('G', 3.5, -3.5);
+    const sand = material(0xcbb99a);
+    const stone = material(0x666b70);
+    const groove = material(0x9c896d);
+    box(garden.x, 0.15, garden.z, 3, 0.3, 3, wood);
+    box(garden.x, 0.32, garden.z, 2.8, 0.04, 2.8, sand);
+    colliders.push({ minX: x + garden.x - 1.5, maxX: x + garden.x + 1.5,
+      minZ: z + garden.z - 1.5, maxZ: z + garden.z + 1.5, topY: 0.34 });
+    const patterns = new THREE.Group();
+    patterns.position.set(x + garden.x, 0.35, z + garden.z);
+    group.add(patterns);
+    for (let i = -5; i <= 5; i++) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.012, 0.025), groove);
+      line.position.z = i * 0.23;
+      patterns.add(line);
+    }
+    for (const [dx, dz, scale] of [[-0.65, -0.5, 0.35], [0.5, 0.45, 0.24], [0.7, -0.65, 0.18]]) {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(scale, 0), stone);
+      rock.scale.y = 0.65;
+      rock.position.set(x + garden.x + dx, 0.34 + scale * 0.35, z + garden.z + dz);
+      group.add(rock);
+    }
+    let direction = 0;
+    host.registries.register('interactable', 'ai-test-stone-garden', {
+      action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+        target: { x: x + garden.x, z: z + garden.z + 1.9 }, reach: 0.75,
+        name: 'Stone garden', verb: 'Rake sand',
+        run: () => {
+          direction = (direction + 1) % 2;
+          patterns.rotation.y = direction * Math.PI / 2;
+        }
+      } : null
+    });
+  }
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
   const portal = host.plugins.get('portal');
