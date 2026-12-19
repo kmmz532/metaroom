@@ -194,7 +194,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       for (const door of world.doors) {
         if (door.room === room && door.target && canSee(door.target)) {
           knownDoors.set(`${room}:${door.index}`, door.crest);
-          if (door.correct) knownExits.set(room, door.index);
+          if (world.exitSign?.(door)) knownExits.set(room, door.index);
         }
       }
       for (const lamp of world.lamps ?? []) if (lamp.room === room && canSee(lamp.target)) knownLamps.add(room);
@@ -291,10 +291,10 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       if (order === 'search' && !chase) return intent({ order: 'follow' });
       if (!chase && !solo && order !== 'open' && helpTime < HELP_DELAY) return follow();
       // Explore without targeting the hidden clue coordinates.
-      if (hard && !chase && plan.mode === 'puzzle' && (plan.clues.some((_, slot) => !knownClues.has(`${room}:${slot}`)) || plan.crests.some((_, slot) => !knownDoors.has(`${room}:${slot}`)))) {
+      if (hard && plan.mode === 'puzzle' && (plan.clues.some((_, slot) => !knownClues.has(`${room}:${slot}`)) || plan.crests.some((_, slot) => !knownDoors.has(`${room}:${slot}`)))) {
         return explore();
       }
-      const observedPlan = hard && !chase && plan.mode === 'puzzle' ? {
+      const observedPlan = hard && plan.mode === 'puzzle' ? {
         mode: plan.mode, rule: plan.rule,
         clues: plan.clues.map((_, slot) => knownClues.get(`${room}:${slot}`)),
         crests: plan.crests.map((_, slot) => knownDoors.get(`${room}:${slot}`))
