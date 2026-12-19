@@ -1,3 +1,4 @@
+import { renderFailureFrame } from './api/failure-sequence.js';
 import { inventoryOf, sideKeyTaken, sideUnlocked } from './game.js';
 import { ROOM_COUNT, doorNumber } from '../../rooms/night-hotel/room-plan.js';
 import { createItemThumbnails } from '../../rooms/night-hotel/items.js';
@@ -55,12 +56,6 @@ export function createHotelHud(t,renderer){
  }
  const curtain=hud.querySelector('.night-hotel-failure');
  setText(curtain.querySelector('span'),t('hotel.result.failed'));
- function failure(frame){
-  if(!frame){curtain.hidden=true;delete hud.dataset.ending;return;}
-  curtain.hidden=false;
-  if(hud.dataset.ending!==frame.stage)hud.dataset.ending=frame.stage;
-  curtain.style.setProperty('--darkness',String(frame.darkness));
-  curtain.style.setProperty('--ending-title',String(frame.title));
- }
+ function failure(frame){ renderFailureFrame(hud, curtain, frame); }
  return {hud,title:hud.querySelector('[data-room]'),items,drawItems,retry,result,update,instruction,failure};
 }
