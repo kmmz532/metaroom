@@ -33,6 +33,18 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     return mesh;
   };
   const partitions = buildLayout({ x, z, box, material });
+  // Painted canvas textures, for exhibits that want gradients and patterns
+  // instead of the room's usual flat colours.
+  const canvasTexture = (width, height, paint) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    paint(canvas.getContext('2d'), width, height);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    return texture;
+  };
   // A small story corner: visitors turn the pages of a stranded explorer's diary.
   const { x: diaryX, z: diaryZ } = roomPoint('B', -4.5, 0);
   const diaryPages = 3;
@@ -948,11 +960,61 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       group.add(dot);
     }
     box(-5.72, 2.58, panelZ + 0.42, 0.05, 0.15, 1.55, display);
+    const spaceBackdrop = new THREE.Mesh(new THREE.PlaneGeometry(2.62, 1.98),
+      new THREE.MeshBasicMaterial({
+        map: canvasTexture(512, 384, (ctx, w, h) => {
+          const gradient = ctx.createLinearGradient(0, 0, w, h);
+          gradient.addColorStop(0, '#101a3a');
+          gradient.addColorStop(0.45, '#1d2a5e');
+          gradient.addColorStop(0.75, '#123a5e');
+          gradient.addColorStop(1, '#0b4a56');
+          ctx.fillStyle = gradient;
+          ctx.fillRect(0, 0, w, h);
+          for (const [nx, ny, radius, color] of [
+            [120, 90, 130, 'rgba(124,93,250,0.35)'], [410, 300, 150, 'rgba(45,212,191,0.28)'],
+            [430, 70, 90, 'rgba(244,114,182,0.22)']
+          ]) {
+            const nebula = ctx.createRadialGradient(nx, ny, 0, nx, ny, radius);
+            nebula.addColorStop(0, color);
+            nebula.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = nebula;
+            ctx.fillRect(nx - radius, ny - radius, radius * 2, radius * 2);
+          }
+          ctx.fillStyle = '#ffffff';
+          for (let i = 0; i < 180; i++) {
+            ctx.globalAlpha = 0.25 + (i * 37 % 100) / 140;
+            ctx.beginPath();
+            ctx.arc((i * 173) % w, (i * 269) % h, i % 9 === 0 ? 2 : 1.1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        })
+      }));
+    spaceBackdrop.position.set(x - 5.77, 1.48, z + panelZ);
+    spaceBackdrop.rotation.y = Math.PI / 2;
+    group.add(spaceBackdrop);
     const globeCenter = new THREE.Vector3(x - 5.08, 1.42, z + panelZ);
     const globeRadius = 0.62;
+    const oceanTexture = canvasTexture(512, 256, (ctx, w, h) => {
+      const gradient = ctx.createLinearGradient(0, 0, 0, h);
+      gradient.addColorStop(0, '#bfe3f2');
+      gradient.addColorStop(0.18, '#2a7ab0');
+      gradient.addColorStop(0.5, '#1b9aaa');
+      gradient.addColorStop(0.82, '#2563a8');
+      gradient.addColorStop(1, '#d8eef7');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 700; i++) {
+        ctx.fillStyle = i % 3 ? 'rgba(255,255,255,0.10)' : 'rgba(8,47,73,0.16)';
+        ctx.beginPath();
+        ctx.ellipse((i * 197) % w, (i * 113) % h, 3 + i % 9, 1.5 + i % 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
     const ocean = new THREE.Mesh(new THREE.SphereGeometry(globeRadius, 32, 20),
       new THREE.MeshStandardMaterial({
-        color: 0x1d4e6b, roughness: 0.45, emissive: 0x0b2436, emissiveIntensity: 0.55
+        map: oceanTexture, roughness: 0.35,
+        emissive: 0xffffff, emissiveMap: oceanTexture, emissiveIntensity: 0.28
       }));
     ocean.position.copy(globeCenter);
     group.add(ocean);
@@ -999,7 +1061,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       [46, -102, 17, 34], [-14, -61, 19, 14], [6, 21, 27, 21], [49, 68, 17, 68],
       [16, 104, 12, 15], [-25, 134, 10, 16], [37, 138, 5, 4], [72, -40, 8, 18]
     ];
-    const landPoints = [];
+    const landPoints = [], landColors = [];
     for (let latitude = -58; latitude <= 78; latitude += 4) {
       for (let longitude = -178; longitude <= 178; longitude += 4) {
         const onLand = continents.some(([lat, lon, latRadius, lonRadius]) => {
@@ -1007,13 +1069,19 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
             Math.cos((longitude - lon) * Math.PI / 180)) * 180 / Math.PI;
           return ((latitude - lat) / latRadius) ** 2 + (dLon / lonRadius) ** 2 < 1;
         });
-        if (onLand) landPoints.push(...pointOnGlobe(latitude, longitude, 1.012));
+        if (onLand) {
+          landPoints.push(...pointOnGlobe(latitude, longitude, 1.012));
+          const landColor = new THREE.Color(
+            Math.abs(latitude) > 62 ? 0xf2f7f5 : Math.abs(latitude) < 24 ? 0x4caf6d : 0xc2b280);
+          landColors.push(landColor.r, landColor.g, landColor.b);
+        }
       }
     }
     const landGeometry = new THREE.BufferGeometry();
     landGeometry.setAttribute('position', new THREE.Float32BufferAttribute(landPoints, 3));
+    landGeometry.setAttribute('color', new THREE.Float32BufferAttribute(landColors, 3));
     spin.add(new THREE.Points(landGeometry, new THREE.PointsMaterial({
-      color: 0x8fce7a, size: 0.034, transparent: true, opacity: 0.95
+      vertexColors: true, size: 0.036, transparent: true, opacity: 0.95
     })));
     const axis = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.55, 8), trim);
     tilt.add(axis);
@@ -1295,7 +1363,69 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       color: 0x1d6f8e, transparent: true, opacity: 0.2, depthWrite: false, roughness: 0.2
     });
     box(tank.x, 1.4, tank.z, 2.26, 1.2, 1.31, waterMaterial);
-    box(tank.x, 0.84, tank.z, 2.26, 0.1, 1.31, material(0xd9c49a));
+    const backdropMaterial = new THREE.MeshBasicMaterial({
+      map: canvasTexture(512, 288, (ctx, w, h) => {
+        const gradient = ctx.createLinearGradient(0, 0, 0, h);
+        gradient.addColorStop(0, '#7dd3e8');
+        gradient.addColorStop(0.35, '#2a9db8');
+        gradient.addColorStop(0.75, '#14607e');
+        gradient.addColorStop(1, '#0a3550');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(255,255,255,0.13)';
+        for (let i = 0; i < 6; i++) {
+          ctx.beginPath();
+          ctx.moveTo(30 + i * 85, 0);
+          ctx.lineTo(75 + i * 85, 0);
+          ctx.lineTo(20 + i * 85, h);
+          ctx.lineTo(-30 + i * 85, h);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        for (let i = 0; i < 90; i++) {
+          ctx.beginPath();
+          ctx.arc((i * 149) % w, (i * 211) % h, 1 + i % 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      })
+    });
+    const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 1.2), backdropMaterial);
+    backdrop.position.set(x + tank.x, 1.4, z + tank.z - 0.63);
+    group.add(backdrop);
+    const surface = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 1.31),
+      new THREE.MeshBasicMaterial({
+        transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide,
+        map: canvasTexture(256, 160, (ctx, w, h) => {
+          ctx.fillStyle = 'rgba(125,211,232,0.35)';
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+          ctx.lineWidth = 2;
+          for (let i = 0; i < 26; i++) {
+            ctx.beginPath();
+            ctx.ellipse((i * 83) % w, (i * 47) % h, 14 + i % 22, 4 + i % 6, 0.3, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        })
+      }));
+    surface.rotation.x = -Math.PI / 2;
+    surface.position.set(x + tank.x, 1.98, z + tank.z);
+    group.add(surface);
+    box(tank.x, 0.84, tank.z, 2.26, 0.1, 1.31, new THREE.MeshStandardMaterial({
+      roughness: 0.95,
+      map: canvasTexture(256, 160, (ctx, w, h) => {
+        const gradient = ctx.createLinearGradient(0, 0, w, h);
+        gradient.addColorStop(0, '#e8d5a8');
+        gradient.addColorStop(0.55, '#d9c49a');
+        gradient.addColorStop(1, '#b89a6a');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 900; i++) {
+          ctx.fillStyle = ['#fff6dd', '#a8895a', '#8a6d42', '#e8b4b8'][i % 4];
+          ctx.fillRect((i * 131) % w, (i * 71) % h, 2, 2);
+        }
+      })
+    }));
     const glassMaterial = new THREE.MeshStandardMaterial({
       color: 0xcfeef7, transparent: true, opacity: 0.12,
       side: THREE.DoubleSide, depthWrite: false, roughness: 0.1
@@ -1324,14 +1454,34 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     box(tank.x + 0.55, 1.08, tank.z - 0.32, 0.44, 0.06, 0.32,
       new THREE.MeshBasicMaterial({ color: 0xf5bd68 }));
     const themes = [
-      { fish: [0xf59e0b, 0x38bdf8, 0xf472b6], water: 0x1d6f8e, coral: 0xf472b6 },
-      { fish: [0x818cf8, 0x22d3ee, 0xa78bfa], water: 0x1e2a5a, coral: 0x818cf8 },
-      { fish: [0xfb923c, 0xf43f5e, 0xfacc15], water: 0x7c3f58, coral: 0xfb923c },
-      { fish: [0x5eead4, 0xa3e635, 0x67e8f9], water: 0x134e4a, coral: 0x5eead4 }
+      { fish: [0xf59e0b, 0x38bdf8, 0xf472b6], water: 0x1d6f8e, coral: 0xf472b6, tint: 0xffffff },
+      { fish: [0x818cf8, 0x22d3ee, 0xa78bfa], water: 0x1e2a5a, coral: 0x818cf8, tint: 0x8fa8e8 },
+      { fish: [0xfb923c, 0xf43f5e, 0xfacc15], water: 0x7c3f58, coral: 0xfb923c, tint: 0xffc4a3 },
+      { fish: [0x5eead4, 0xa3e635, 0x67e8f9], water: 0x134e4a, coral: 0x5eead4, tint: 0xa7f3d0 }
     ];
     let theme = 0, current = 0, feeding = false, tankTime = 0;
     const currents = [0.55, 1, 1.8];
-    const fishMaterials = themes[0].fish.map(color => material(color));
+    const fishTexture = canvasTexture(128, 64, (ctx, w, h) => {
+      const gradient = ctx.createLinearGradient(0, 0, 0, h);
+      gradient.addColorStop(0, '#ffffff');
+      gradient.addColorStop(0.55, '#d9d9d9');
+      gradient.addColorStop(1, '#ffffff');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(40,40,60,0.55)';
+      for (const stripeX of [18, 46, 74]) ctx.fillRect(stripeX, 0, 9, h);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath();
+      ctx.arc(108, 24, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#222233';
+      ctx.beginPath();
+      ctx.arc(109, 24, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    const fishMaterials = themes[0].fish.map(color => new THREE.MeshStandardMaterial({
+      color, map: fishTexture, roughness: 0.55
+    }));
     const fish = [];
     for (let i = 0; i < 12; i++) {
       const swimmer = new THREE.Group();
@@ -1421,6 +1571,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     const updateTheme = () => {
       themes[theme].fish.forEach((color, i) => fishMaterials[i].color.setHex(color));
       waterMaterial.color.setHex(themes[theme].water);
+      backdropMaterial.color.setHex(themes[theme].tint);
       coralMaterial.color.setHex(themes[theme].coral);
       jellyMaterial.color.setHex(themes[theme].fish[2]);
       themeButton.color.setHex(themes[theme].fish[0]);
