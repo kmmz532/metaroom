@@ -1,3 +1,4 @@
+import { createStamina } from '../night-hotel/api/stamina.js';
 import { requiresCover, shojiShelterContains } from '../../rooms/which-shoji/shelter-layout.js';
 import { fearAction, fearLevel } from '../night-hotel/api/fear-state.js';
 import { ROOM_COUNT, SHOJI_AREA } from '../../rooms/which-shoji/layout.js';
@@ -33,10 +34,12 @@ export function shojiDoorChoice(plan, step) {
 export function createShojiCompanion({ session, world, paused, join, leave, partyId, act, reachable, shelterAvailable = () => true }) {
   const { roomAt: locate, contains, spawn } = world;
   let previousRun, bodyRecord, down = false, crouched = false, allowLow = false, busy = false, hiding = null, gesture = null, helpRoom = -1, helpTime = 0;
+  const stamina = createStamina();
+  let sprinting = false;
   const discovered = new Set(), knownShelters = new Set();
   const closest = (items, at, room, filter = () => true) => items.filter(item => item.room === room && filter(item))
     .sort((a, b) => distance(a.target, at) - distance(b.target, at))[0];
-  const reset = () => { discovered.clear(); knownShelters.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
+  const reset = () => { stamina.reset(); sprinting = false; discovered.clear(); knownShelters.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
   return {
     active() { const on = Boolean(session()); if (!on) reset(); return on; },
     paused,
@@ -81,6 +84,9 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       crouched = allowLow = busy = false;
       if (!run || run.failure || run.complete) return { ...base, visible: false };
       const entering = previousRun !== run;
+      if (entering) { stamina.reset(); sprinting = false; }
+      if (run.difficulty === 'hard') { stamina.tick(dt); stamina.speed(dt, sprinting); }
+      sprinting = false;
       if (entering) { discovered.clear(); knownShelters.clear(); }
       previousRun = run;
       bodyRecord = body;
@@ -94,7 +100,15 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       }
       const e = run.encounter;
       const solo = !friend;
-      const intent = patch => ({ ...base, ...(friend && { friend }), busy: level > 0, ...patch });
+      const intent = patch => {
+        const motion = { ...base, ...(friend && { friend }), busy: level > 0, ...patch };
+        if (run.difficulty === 'hard') {
+          sprinting = Boolean(motion.run && motion.goal && !stamina.spent && !stamina.exhausted);
+          motion.run = sprinting;
+          if (stamina.exhausted && motion.goal) { delete motion.goal; motion.busy = true; }
+        }
+        return motion;
+      };
       const go = (goal, patch = {}) => intent({ goal, reach: .35, ...patch });
       const perform = (kind, target, index = 0) => {
         if (!target) return intent({});
@@ -227,7 +241,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       const door = world.doors.find(d => d.room === room && d.index === index);
       if (!run.canOpen(room)) return chase && door ? go(door.target, { run: true, crouch: crouched, reach: .7 }) : intent({});
       const motion = perform('door', door, index);
-      return { ...motion, run: chase, crouch: crouched };
+      return intent({ ...motion, run: chase, crouch: crouched });
     }
   };
 }
