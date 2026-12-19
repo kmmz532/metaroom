@@ -35,6 +35,12 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   const phase = (name, duration, pass = encounter.pass) => {
     encounter = { ...encounter, phase: name, duration, pass, time: 0 };
   };
+  function searchItem(room, index) {
+    if (!plan[room] || plan[room].keySlot !== index) return 'empty';
+    if (!plan[room].loot) return plan[room].mode === 'key' ? 'key' : 'empty';
+    const roll = ((seed >>> 0) + room) % 4;
+    return roll === 0 ? 'talisman' : roll === 1 ? 'lantern' : hard && room % 2 === 0 ? 'herb' : 'charm';
+  }
   function visit(room) {
     if (failure || complete || room !== next || !plan[room] || visited.has(room) || encounter) return;
     visited.add(room);
@@ -219,6 +225,9 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       inventory.splice(index, 1); return true;
     },
     hasKey(room) { return keyRooms.has(room); },
+    discoveredItem(room, index) {
+      return searched.get(room)?.has(index) ? searchItem(room, index) : null;
+    },
     searched(room, index) { return searched.get(room)?.has(index) ?? false; },
     search(room, index, id = 'local') {
       const inventory = bagFor(id);
@@ -230,10 +239,9 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       if (searched.get(room).has(index)) return null;
       if (plan[room].loot && plan[room].keySlot === index && inventory.length >= 4) return 'full';
       searched.get(room).add(index);
-      if (plan[room].keySlot !== index) return 'empty';
-      if (plan[room].loot) {
-        const roll = ((seed >>> 0) + room) % 4;
-        const item = roll === 0 ? 'talisman' : roll === 1 ? 'lantern' : hard && room % 2 === 0 ? 'herb' : 'charm';
+      const item = searchItem(room, index);
+      if (item === 'empty') return item;
+      if (item !== 'key') {
         inventory.push(item); return item;
       }
       keyRooms.add(room); keys++; return 'key';
