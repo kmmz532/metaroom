@@ -54,14 +54,28 @@ export default function fambiaFactory() {
       for (const [id, definition] of Object.entries(STARTER_MACHINES))
         context.register('fambia-machine', id, definition);
 
-      // Shared entry point for small gameplay systems. Definitions are data;
-      // simulation and presentation can be added incrementally by later tasks.
+      const getDefinitions = () => ({
+        items: registries['fambia-item'].entries().map(([id, definition]) => ({ id, ...definition })),
+        recipes: registries['fambia-recipe'].entries().map(([id, definition]) => ({ id, ...definition })),
+        machines: registries['fambia-machine'].entries().map(([id, definition]) => ({ id, ...definition }))
+      });
+
+      // Shared entry point for small gameplay systems. Consumers receive live registry reads.
       context.register('fambia-factory', 'systems', {
         registries,
-        getDefinitions() {
-          return Object.fromEntries(REGISTRIES.map(name => [name, registries[name].values()]));
-        }
+        getDefinitions,
+        getItem: id => registries['fambia-item'].get(id),
+        getRecipe: id => registries['fambia-recipe'].get(id),
+        getMachine: id => registries['fambia-machine'].get(id)
       });
+
+      return {
+        registries,
+        getDefinitions,
+        getItem: id => registries['fambia-item'].get(id),
+        getRecipe: id => registries['fambia-recipe'].get(id),
+        getMachine: id => registries['fambia-machine'].get(id)
+      };
     }
   };
 }
