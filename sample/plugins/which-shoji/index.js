@@ -5,7 +5,7 @@ import { clearApproach, shortApproach, createCheckpointStore, failureFrame, crea
 import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createShojiRun, shojiCheckpoints } from './game.js';
-import { createShojiSound } from './sound.js';
+import { createHotelSound } from '../night-hotel/sound.js';
 import { createHotelTouchUi } from '../night-hotel/touch-ui.js';
 import '../night-hotel/style.css';
 import './style.css';
@@ -25,7 +25,8 @@ export default function whichShoji() {
     setup(context) {
       const { scene, player, camera, hooks, t, showToast } = context;
       const portal = context.plugin('portal');
-      const playSound = createShojiSound(context.plugin('audio'));
+      const sound = createHotelSound(context.plugin('audio'));
+      const playSound = (kind, gain) => sound.play(({ key: 'pickup', empty: 'door-impact', listener: 'distant-creak-2', failure: 'fail', warning: 'warning' })[kind] || kind, gain);
       const group = new THREE.Group();
       group.visible = false; scene.add(group);
       const world = createWhichShoji(group);
@@ -319,7 +320,7 @@ export default function whichShoji() {
         if (playing) context.frame.hideTopBar();
         if (playing !== touchActive) {
           touchActive = playing;
-          if (playing) touchUi.enter(); else touchUi.leave();
+          if (playing) touchUi.enter(); else { touchUi.leave(); sound.stop(); }
         }
         if (playing) touchUi.update(Boolean(run.failure), Boolean(run.failure || run.complete));
         gameHud.hidden = !playing;
@@ -336,6 +337,8 @@ export default function whichShoji() {
         if (lastWards !== run.wards) { lastWards = run.wards; playSound('key'); showToast(t('sample.shoji.warded')); }
         world.update(dt, camera, room, reducedMotion.matches, run);
         const e = run.encounter;
+        const audioPhase = run.failure ? 'failed' : run.complete ? 'complete' : e?.kind === 'chase' && e.phase === 'warning' ? 'chase-intro' : e?.phase === 'gap' ? 'rebound' : e?.phase || 'safe';
+        sound.update(step, { phase: audioPhase, room: room + 1, hidden, chaseTime: e?.time }, name => sound.play(name, .22));
         gameHud.dataset.phase = run.failure ? 'failed' : e?.phase || 'playing';
         gameHud.dataset.hidden = String(hidden);
         const cue = e ? e.room + ':' + e.phase + ':' + e.pass : '';
@@ -385,7 +388,7 @@ export default function whichShoji() {
       context.onDispose(() => {
         if (touchActive) touchUi.leave();
         inward(); back(); finish();
-        ledger.dispose(); gameHud.remove(); world.dispose();
+        sound.dispose(); ledger.dispose(); gameHud.remove(); world.dispose();
       });
     }
   };
