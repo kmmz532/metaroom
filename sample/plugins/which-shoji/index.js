@@ -52,7 +52,7 @@ export default function whichShoji() {
       const sound = createHotelSound(context.plugin('audio'), {
         reception: 'ryokan-reception',
         recordings: { 'loop-ryokan-reception': new URL('./assets/loop-ryokan-reception.mp3', import.meta.url).href,
-          'shoji-slide': slideUrl() }
+          'shoji-slide': slideUrl(), ...Object.fromEntries(['chest', 'basket', 'jar', 'stand'].map(kind => [`shoji-search-${kind}`, slideUrl(kind)])) }
       });
       const playSound = (kind, gain) => sound.play(({ key: 'pickup', empty: 'door-impact', failure: 'fail' })[kind] || kind, gain);
       const group = new THREE.Group();
@@ -347,6 +347,7 @@ export default function whichShoji() {
           if (!chest) return null;
           return { target: chest.target, name: t('sample.shoji.' + (chest.kind ?? 'chest')), verb: t(chest.kind === 'stand' ? 'sample.shoji.liftCover' : 'sample.shoji.search'), reach: 1.25, run: () => reachFor(chest.lid, 'reach', () => {
             if (!active() || !run || currentRoom() !== room || !world.chests.includes(chest) || !reachable(chest.target)) return;
+            sound.play(`shoji-search-${chest.kind ?? 'chest'}`, .45, undefined, chest.target);
             if (requestAction('search', room, chest.slot)) return;
             const result = run.search(room, chest.slot);
             if (result === 'full') { showToast(t('sample.shoji.full')); return; }
