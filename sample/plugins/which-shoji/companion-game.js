@@ -152,16 +152,18 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       }
       const go = (goal, patch = {}) => intent({ goal, reach: .35, ...patch });
       const explore = () => {
-        if (exploration?.room !== room) {
+        if (exploration?.room !== room || exploration.low !== allowLow) {
           const bounds = world.nearBounds(room), origin = spawn(room);
-          const points = [origin], obstacles = world.colliders(allowLow);
+          const points = [], obstacles = world.colliders(allowLow);
+          const clear = p => !obstacles.some(b => p.x > b.minX - .3 && p.x < b.maxX + .3 && p.z > b.minZ - .3 && p.z < b.maxZ + .3);
+          if (locate(origin) === room && clear(origin)) points.push(origin);
           for (let x = Math.ceil(bounds.minX); x < bounds.maxX; x += 1.5) {
             for (let z = Math.ceil(bounds.minZ); z < bounds.maxZ; z += 1.5) {
               const p = { x, z };
-              if (locate(p) === room && !obstacles.some(b => x > b.minX - .3 && x < b.maxX + .3 && z > b.minZ - .3 && z < b.maxZ + .3)) points.push(p);
+              if (locate(p) === room && clear(p)) points.push(p);
             }
           }
-          exploration = { room, points, visited: new Set(), blocked: new Map(), target: null, best: Infinity, stalled: 0, scan: 0, time: 0 };
+          exploration = { room, low: allowLow, points, visited: new Set(), blocked: new Map(), target: null, best: Infinity, stalled: 0, scan: 0, time: 0 };
         }
         const s = exploration;
         s.time += dt;
@@ -171,7 +173,9 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
             s.visited.clear();
             candidates = s.points.filter(p => (s.blocked.get(p) ?? 0) <= s.time);
           }
-          s.target = candidates.sort((a, b) => distance(a, at) - distance(b, at))[0];
+          // Prefer nearby unobstructed exploration points before routing around furniture.
+          const score = p => distance(p, at) + (reachable(at, p, 4.5) ? 0 : 4);
+          s.target = candidates.map(p => ({ p, score: score(p) })).sort((a, b) => a.score - b.score)[0]?.p;
           s.best = Infinity; s.stalled = 0; s.scan = 0;
         }
         if (!s.target) return intent({ busy: true });
