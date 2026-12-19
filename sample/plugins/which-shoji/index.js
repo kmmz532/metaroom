@@ -256,7 +256,7 @@ export default function whichShoji() {
           return { target: chest.target, name: t('sample.shoji.chest'), verb: t('sample.shoji.search'), reach: 1.25, run: () => {
             if (!active() || !run || currentRoom() !== room || !world.chests.includes(chest) || !reachable(chest.target)) return;
             const result = run.search(room, chest.slot);
-            if (result) { playSound(result); showToast(t('sample.shoji.' + (result === 'key' ? 'keyFound' : 'empty'))); }
+            if (result) { playSound(result === 'charm' ? 'key' : result); showToast(t('sample.shoji.' + (result === 'charm' ? 'charmTaken' : result === 'key' ? 'keyFound' : 'empty'))); }
           } };
         }
       });
