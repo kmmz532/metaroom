@@ -230,7 +230,7 @@ export function createRyokanExterior(kit, m) {
       put(kit.ico(r, 1), stone, side * dx, r * 0.45, front + dz).scale.set(1.3, 0.85, 0.95);
       kit.round(x + side * dx, z + front + dz, r, { height: r });
     }
-    const bx = side < 0 ? -5.3 : 4.35;
+    const bx = side < 0 ? -5.5 : 4.35;
     foliage(kit, m, x + bx, 0.3, z + front + 0.72, 0.42, { squash: 0.75, variant: 2 });
     kit.round(x + bx, z + front + 0.72, 0.4, { height: 0.6 });
   }
