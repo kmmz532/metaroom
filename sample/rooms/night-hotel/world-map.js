@@ -27,7 +27,7 @@ function intersects(a,b,pad=0){return a.minX<b.maxX+pad-EPS&&a.maxX>b.minX-pad+E
 // the preceding room's lateral offset. This avoids corridor partition walls.
 // Search the small set of bend combinations. Reject overlaps before any
 // geometry is built. Prefer more bends, then the seed's existing mirror choices.
-export function placeRoomChain(canonical){
+export function placeRoomChain(canonical,{origin={x:HOTEL_X,z:4.5}}={}){
  const turns=canonical.filter(p=>p.turn||p.chaseTurn);
  const chaseIndex=turns.findIndex(p=>p.chaseTurn);
  // Visit only the ranked combinations that are still possible. This keeps
@@ -49,7 +49,7 @@ export function placeRoomChain(canonical){
   }
  }
  for(const choice of ranked()){
-  const placed=[],bounds=[];let q=0,turnIndex=0,anchor={x:HOTEL_X,z:4.5},valid=true;
+  const placed=[],bounds=[];let q=0,turnIndex=0,anchor={...origin},valid=true;
   for(const p of canonical){
    const bend=p.turn||p.chaseTurn?choice[turnIndex++]:0;
    const entry=rotate(p.entryX,p.depth/2,q);
@@ -61,7 +61,7 @@ export function placeRoomChain(canonical){
   }
   if(valid)return placed;
  }
- throw new Error('No non-overlapping hotel chain');
+ throw new Error('No non-overlapping room chain');
 }
 function route(p){
  const a=entryLocal(p),b=exitLocal(p);
