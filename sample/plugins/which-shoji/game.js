@@ -131,6 +131,10 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       if (failure || complete || encounter || room !== next || !plan[room]?.amulet || inventory.length >= 4 || charmsTaken.has(room)) return false;
       inventory.push('charm'); charmsTaken.add(room); return true;
     },
+    useItem(index, recover) {
+      if (failure || complete || inventory[index] !== 'herb' || !recover(40)) return false;
+      inventory.splice(index, 1); return true;
+    },
     discardItem(index) {
       if (failure || complete || !Number.isInteger(index) || index < 0 || index >= inventory.length) return false;
       inventory.splice(index, 1); return true;
@@ -148,7 +152,8 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       if (plan[room].keySlot !== index) return 'empty';
       if (plan[room].loot) {
         if (inventory.length >= 4) return 'empty';
-        inventory.push('charm'); return 'charm';
+        const item = hard && room % 2 === 0 ? 'herb' : 'charm';
+        inventory.push(item); return item;
       }
       keyRooms.add(room); keys++; return 'key';
     },
