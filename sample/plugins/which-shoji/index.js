@@ -30,9 +30,9 @@ export default function whichShoji() {
       const stamina = createStamina();
       const active = () => portal.area() === SHOJI_AREA;
       let run = null, difficulty = 'classic', lastSaved = -1, previousPosition = null, lastCue = '', failureClock = 0, resultShown = false, lastWards = 0;
-      const curtain = document.createElement('div'); curtain.className = 'which-shoji-failure'; curtain.hidden = true;
-      const failureTitle = document.createElement('strong'); failureTitle.textContent = t('sample.shoji.failed');
-      curtain.append(failureTitle); document.body.append(curtain);
+      const curtain = document.createElement('div'); curtain.className = 'night-hotel-failure'; curtain.hidden = true;
+      const failureTitle = document.createElement('span'); failureTitle.textContent = t('sample.shoji.failed');
+      curtain.append(failureTitle); curtain.setAttribute('aria-hidden', 'true');
       const progress = document.createElement('div');
       progress.className = 'night-hotel-panel which-shoji-room-panel'; progress.hidden = true;
       const progressNumber = document.createElement('div');
@@ -53,7 +53,7 @@ export default function whichShoji() {
       const gameHud = document.createElement('section');
       gameHud.className = 'night-hotel-hud which-shoji-hud'; gameHud.hidden = true;
       const vignette = document.createElement('div'); vignette.className = 'night-hotel-vignette';
-      gameHud.append(vignette, progress, objectivePanel, guide); document.body.append(gameHud);
+      gameHud.append(vignette, curtain, progress, objectivePanel, guide); document.body.append(gameHud);
       const touchUi = createHotelTouchUi({ hud: gameHud, app: context.app, hooks, player, t });
       let touchActive = false;
       const ledger = createSurfaceView({ camera, modal: context.app.modal, hooks, id: 'which-shoji-ledger',
@@ -301,6 +301,7 @@ export default function whichShoji() {
         }
         if (playing) touchUi.update(Boolean(run.failure), Boolean(run.failure || run.complete));
         gameHud.hidden = !playing;
+        if (!playing || !run.failure) delete gameHud.dataset.ending;
         progress.hidden = !playing;
         if (!playing) { curtain.hidden = true; if (ledger.active()) ledger.close({ instant: true }); return; }
         const room = currentRoom(), pos = player.group.position;
@@ -324,8 +325,10 @@ export default function whichShoji() {
           if (!failureClock) playSound('failure', .8);
           failureClock += step;
           const frame = failureFrame(failureClock, reducedMotion.matches);
-          curtain.hidden = false; curtain.style.opacity = String(frame.ready ? .28 : frame.darkness);
-          failureTitle.style.opacity = String(frame.title);
+          curtain.hidden = false;
+          gameHud.dataset.ending = frame.stage;
+          curtain.style.setProperty('--darkness', String(frame.darkness));
+          curtain.style.setProperty('--ending-title', String(frame.title));
           if (frame.ready && !resultShown) resultShown = openResult();
         }
         const label = roomKanji(Math.min(room, ROOM_COUNT - 1)) + ' / ' + daijiNumber(ROOM_COUNT);
@@ -360,7 +363,7 @@ export default function whichShoji() {
       context.onDispose(() => {
         if (touchActive) touchUi.leave();
         inward(); back(); finish();
-        ledger.dispose(); gameHud.remove(); curtain.remove(); world.dispose();
+        ledger.dispose(); gameHud.remove(); world.dispose();
       });
     }
   };
