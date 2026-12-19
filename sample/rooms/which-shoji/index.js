@@ -6,7 +6,10 @@ import { CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumbe
 
 const HEIGHT = 2.75;
 const HALF = ROOM_WIDTH / 2;
-const pursuitScreens = plan => [[plan.clueSide, 1], [-plan.clueSide, -1]];
+const pursuitScreens = plan => {
+  const spacing = .85 + plan.keySlot * .2;
+  return [[plan.clueSide, spacing], [-plan.clueSide, -spacing]];
+};
 
 // A separate world; the plugin only receives doors, collisions and a reset/update API.
 export function createWhichShoji(group) {
