@@ -14,7 +14,8 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   start = Number.isInteger(start) && start >= 0 && start < ROOM_COUNT ? start : 0;
   let next = start, mistakes = 0, complete = false, failure = null, encounter = null, step = 0;
   let survived = 0, keys = 0, elapsed = 0, still = 0, cooldown = 0, checkpoint = start;
-  let charm = false, wards = 0, penalty = null;
+  const inventory = [];
+  let wards = 0, penalty = null;
   const visited = new Set(), searched = new Map(), keyRooms = new Set(), wrongs = new Map(), cursed = new Set();
   const charmsTaken = new Set(), blackouts = new Set(), dimmed = new Map();
   const startEncounter = (room, kind) => {
@@ -32,8 +33,8 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     if (plan[room].threat) startEncounter(room, plan[room].threat);
   }
   function fail(reason) {
-    if (charm) {
-      charm = false; wards++; encounter = null;
+    if (inventory.includes('charm')) {
+      inventory.splice(inventory.indexOf('charm'), 1); wards++; encounter = null;
       return false;
     }
     failure = Object.freeze({ room: encounter?.room ?? next, reason });
@@ -112,7 +113,8 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     get complete() { return complete; }, get failure() { return failure; },
     get encounter() { return encounter; }, get checkpoint() { return checkpoint; },
     get survived() { return survived; }, get keys() { return keys; }, get elapsed() { return elapsed; },
-    get charm() { return charm; }, get wards() { return wards; },
+    get inventory() { return inventory.slice(); },
+    get charm() { return inventory.includes('charm'); }, get wards() { return wards; },
     sequenceStep(room) { return room === next ? step : 0; },
     isSelected, visit, tick, canOpen,
     isDimmed(room) { return dimmed.has(room); },
@@ -123,8 +125,8 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     },
     charmTaken(room) { return charmsTaken.has(room); },
     collectCharm(room) {
-      if (failure || complete || encounter || room !== next || !plan[room]?.amulet || charm || charmsTaken.has(room)) return false;
-      charm = true; charmsTaken.add(room); return true;
+      if (failure || complete || encounter || room !== next || !plan[room]?.amulet || inventory.length >= 5 || charmsTaken.has(room)) return false;
+      inventory.push('charm'); charmsTaken.add(room); return true;
     },
     hasKey(room) { return keyRooms.has(room); },
     searched(room, index) { return searched.get(room)?.has(index) ?? false; },
