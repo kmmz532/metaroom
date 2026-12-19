@@ -6,6 +6,7 @@ import { CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumbe
 
 const HEIGHT = 2.75;
 const HALF = ROOM_WIDTH / 2;
+const pursuitScreens = plan => [[plan.clueSide, 1], [-plan.clueSide, -1]];
 
 // A separate world; the plugin only receives doors, collisions and a reset/update API.
 export function createWhichShoji(group) {
@@ -227,8 +228,7 @@ export function createWhichShoji(group) {
     }
     if (plan?.threat === 'chase') {
       // Alternating screens create a slalom without requiring new movement controls.
-      const mirror = plan.clueSide;
-      for (const [side, offset] of [[mirror, 1.0], [-mirror, -1.0]]) {
+      for (const [side, offset] of pursuitScreens(plan)) {
         const x = side * .72, z = centre + offset;
         panel(part, x, z, 2.65, 1.65);
         solid.push(collider(x, z, 2.65, .15));
@@ -439,11 +439,13 @@ export function createWhichShoji(group) {
     if (chaser) {
       chaser.visible = Boolean(chaseActive);
       if (chaseActive) {
-        const index = encounter.room, mirror = currentPlan[index].clueSide;
+        const index = encounter.room;
         const fraction = encounter.phase === 'chase' ? encounter.time / encounter.duration : 0;
         const z = ROOM_DEPTH * (.5 - (-.24 + 1.24 * fraction));
         const plan = currentPlan[index], exitX = doorPositions(plan)[plan.crests.indexOf(plan.clue)];
-        const points = [[3.6, 0], [1.55, -mirror * 1.7], [.45, -mirror * 1.7], [-.45, mirror * 1.7], [-1.55, mirror * 1.7], [-3.6, exitX]];
+        const points = [[ROOM_DEPTH / 2, 0], ...pursuitScreens(plan).flatMap(([side, offset]) => [
+          [offset + .55, -side * 1.7], [offset - .55, -side * 1.7]
+        ]), [-ROOM_DEPTH / 2, exitX]];
         let x = 0, yaw = Math.PI;
         for (let i = 1; i < points.length; i++) {
           const [az, ax] = points[i - 1], [bz, bx] = points[i];
