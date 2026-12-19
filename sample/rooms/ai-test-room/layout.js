@@ -58,5 +58,17 @@ export function buildLayout({ x, z, box, material }) {
       box(centerX, 0.012, boundaryZ, width, 0.024, 0.65, trim);
     }
   }
+  // High wall bands give the galleries a continuous architectural datum.
+  // Keep them inside the perimeter and above the exhibit interaction height.
+  const ceilingBand = material(0x526a72);
+  const lightStrip = material(0xb4d4d8);
+  for (const edgeX of [-5.94, 17.94]) {
+    box(edgeX, 2.91, -18, 0.12, 0.18, 48, ceilingBand);
+    box(edgeX + (edgeX < 0 ? 0.07 : -0.07), 2.83, -18, 0.025, 0.035, 48, lightStrip);
+  }
+  for (const edgeZ of [5.94, -41.94]) {
+    box(6, 2.91, edgeZ, 23.76, 0.18, 0.12, ceilingBand);
+    box(6, 2.83, edgeZ + (edgeZ > 0 ? -0.07 : 0.07), 23.76, 0.035, 0.025, lightStrip);
+  }
   return partitions;
 }
