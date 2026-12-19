@@ -219,6 +219,24 @@ export function panelPosts(kit, mat, x, z, { yaw = 0, width, height }) {
   }
 }
 
+// The back of an upright panel facing yaw: a frame, a middle rail and studs over a recessed sheet.
+// (x, y, z) is the panel's centre and depth its thickness.
+export function panelBack(kit, { sheet, frame }, x, y, z, { yaw = 0, width, height, depth, stud = 0.9 }) {
+  const sin = Math.sin(yaw), cos = Math.cos(yaw);
+  const part = (u, v, out, w, h, d, mat) => {
+    const back = -(depth / 2 + out);
+    kit.box(x + cos * u + sin * back, y + v, z - sin * u + cos * back, w, h, d, mat).rotation.y = yaw;
+  };
+  part(0, 0, 0.004, width - 0.04, height - 0.04, 0.016, sheet);
+  for (const side of [-1, 1]) {
+    part(0, side * (height / 2 - 0.05), 0.025, width, 0.1, 0.06, frame);
+    part(side * (width / 2 - 0.05), 0, 0.025, 0.1, height - 0.2, 0.06, frame);
+  }
+  part(0, 0, 0.02, width - 0.2, 0.08, 0.05, frame);
+  const bays = Math.max(1, Math.round(width / stud));
+  for (let i = 1; i < bays; i++) part(-width / 2 + (i * width) / bays, 0, 0.016, 0.07, height - 0.2, 0.04, frame);
+}
+
 // A wooden notice board facing yaw (0 faces +Z) with a redrawable canvas face.
 // paint(ctx, width, height) draws the face; the returned redraw(paint?) repaints it.
 export function board(kit, m, x, z, { yaw = 0, width = 3, height = 2, pixels = 256, name = 'board', paint }) {
@@ -238,6 +256,7 @@ export function board(kit, m, x, z, { yaw = 0, width = 3, height = 2, pixels = 2
   const y = 0.55 + height / 2;
   const sin = Math.sin(yaw), cos = Math.cos(yaw);
   kit.box(x, y, z, width + 0.2, height + 0.2, 0.15, m.wood).rotation.y = yaw;
+  panelBack(kit, { sheet: m.accent, frame: m.wood }, x, y, z, { yaw, width: width + 0.2, height: height + 0.2, depth: 0.15 });
   const face = kit.mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture }), x + sin * 0.09, y, z + cos * 0.09);
   face.rotation.y = yaw;
   face.name = name;

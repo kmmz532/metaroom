@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { seededRandom } from 'metaroom/procedural-texture.js';
 import { GARDEN, GARDEN_PATHS, PLACES, centerline, pathContains } from './layout.js';
 import { drawGardenMap } from './map.js';
-import { bench, board, flowerBed, lamp, panelPosts, shrub, signboard, tileBoxUV, tree } from './kit.js';
+import { bench, board, flowerBed, lamp, panelBack, panelPosts, shrub, signboard, tileBoxUV, tree } from './kit.js';
 import { turnedGeometry } from 'metaroom/shapes.js';
 import { sofa } from './furniture.js';
 import { flowerClump, foliageGeometry, hedgeLeaves } from './plants.js';
@@ -311,6 +311,13 @@ export function stage(kit, m) {
     kit.solid(x + 0.04, z + dz, 0.5, 0.24, { height: 6.2 });
   }
   kit.box(x + 0.04, 6.24, z, 0.54, 0.12, 11, m.metal);
+  // Behind the wall: the frame that carries it, and a cabinet with conduits for the screen.
+  panelBack(kit, { sheet: m.stage, frame: m.metal }, x + 0.14, 3.05, z, { yaw: -Math.PI / 2, width: 10.4, height: 6.1, depth: 0.2, stud: 1.3 });
+  kit.box(x + 0.4, 1.15, z, 0.26, 1.1, 0.8, m.trimLight);
+  kit.box(x + 0.54, 1.15, z, 0.02, 0.98, 0.68, m.metal);
+  kit.box(x + 0.56, 1.15, z + 0.26, 0.03, 0.16, 0.04, m.trimLight);
+  for (const dz of [-0.2, 0.2]) kit.mesh(kit.cylinder(0.03, 0.03, 1.6, 10), m.metal, x + 0.34, 2.45, z + dz);
+  kit.solid(x + 0.41, z, 0.3, 0.8, { minY: 0.6, height: 1.7 });
   // Deck: an edge lip with recessed footlights, then cladding and a moulded frame around the screen.
   kit.box(17.99, 0.045, z, 0.06, 0.09, 10.66, m.metal);
   for (const side of [-1, 1]) kit.box(19.4, 0.045, z + side * 5.32, 2.8, 0.09, 0.06, m.metal);
@@ -409,6 +416,7 @@ export function westCourts(kit, m) {
   // The whiteboard stands on the court's west edge, facing east.
   const { board: wb, penTable, rack } = PLAY;
   kit.box(wb.x, 1.6, wb.z, 0.15, 2.2, 4.2, m.metal);
+  panelBack(kit, { sheet: m.trimLight, frame: m.metal }, wb.x, 1.6, wb.z, { yaw: Math.PI / 2, width: 4.2, height: 2.2, depth: 0.15 });
   panelPosts(kit, m.metal, wb.x, wb.z, { yaw: Math.PI / 2, width: 4.2, height: 2.74 });
   kit.box(wb.x + 0.14, 0.53, wb.z, 0.14, 0.03, 3.4, m.metal);
   kit.solid(wb.x, wb.z, 0.15, 4.2, { minY: 0.5, height: 2.7 });
