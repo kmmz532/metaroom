@@ -205,7 +205,9 @@ export default function whichShoji() {
         const spot = occupiedShelter();
         if (!spot) return;
         coveredShelter = null;
-        stage.place(spot.target, player.group.rotation.y);
+        if (spot.kind === 'futon' && !reducedMotion.matches) {
+          hiding = { run, exit: spot, yaw: player.group.rotation.y, entry: 0 };
+        } else stage.place(spot.target, player.group.rotation.y);
         if (spot.kind === 'closet') sound.play('shoji-slide', .45, undefined, spot.target);
       }
       function reachFor(node, mode, act) {
@@ -227,6 +229,14 @@ export default function whichShoji() {
         update(dt) {
           if (occupiedShelter()) return false;
           if (!active() || run !== hiding.run || localFailure()) { hiding = null; return false; }
+          if (hiding.exit) {
+            const spot = hiding.exit;
+            hiding.entry = Math.min(1, hiding.entry + dt / .65);
+            const t = THREE.MathUtils.smoothstep(hiding.entry, 0, 1);
+            stage.place({ x: THREE.MathUtils.lerp(spot.position.x, spot.target.x, t), z: THREE.MathUtils.lerp(spot.position.z, spot.target.z, t) }, hiding.yaw);
+            if (hiding.entry >= 1) hiding = null;
+            return true;
+          }
           if (hiding.path.length && stage.walkTo(hiding.path[0], dt, 2.6)) hiding.path.shift();
           if (!hiding.path.length && hiding.cover?.kind === 'futon' && !reducedMotion.matches) {
             const spot = hiding.cover;
