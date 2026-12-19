@@ -1922,6 +1922,53 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       targetMaterial.color.setHex(state === 'playing' ? 0xf5bd68 : 0x8a7648);
     });
   }
+  // Shared GPT credit material; each plaque is placed on its exhibit or nearby wall.
+  const gptCredit = new THREE.MeshBasicMaterial({
+    map: canvasTexture(384, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#20313b';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#8ab8c1';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.fillStyle = '#e7f5f5';
+      ctx.font = 'bold 54px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('by GPT', w / 2, h / 2);
+    })
+  });
+  const creditGeometry = new THREE.PlaneGeometry(0.66, 0.22);
+  const credit = (dx, y, dz, yaw = 0) => {
+    const plaque = new THREE.Mesh(creditGeometry, gptCredit);
+    plaque.position.set(x + dx, y, z + dz);
+    plaque.rotation.y = yaw;
+    group.add(plaque);
+  };
+  credit(diaryX, 0.75, diaryZ + 0.435);
+  credit(nurseryX, 0.45, nurseryZ + 0.56);
+  credit(0, 0.35, 0.71);
+  credit(0, 0.82, -41.78);
+  credit(pendulumX, 2.76, pendulumZ + 0.07);
+  credit(waveX, 0.78, waveZ - 0.09, Math.PI);
+  credit(-5.75, 0.62, drawingZ, Math.PI / 2);
+  credit(5.75, 0.62, 1.2, -Math.PI / 2);
+  credit(fieldX, 0.85, fieldZ + 0.09);
+  credit(reliefX, 0.85, -5.77);
+  credit(aliasX - 0.1, 0.55, aliasZ, -Math.PI / 2);
+  credit(tapestryX, 0.55, tapestryZ - 0.1, Math.PI);
+  for (const [id, dx, dz, y, front] of [
+    ['H', 3.4, -3.4, 0.45, 1.21],
+    ['G', 3.5, -3.5, 0.15, 1.51],
+    ['F', 3.5, -3.5, 0.45, 0.71],
+    ['E', 3.4, -3.4, 0.35, 1.11]
+  ]) {
+    const point = roomPoint(id, dx, dz);
+    credit(point.x, y, point.z + front);
+  }
+  {
+    const alcove = roomPoint('C', -4.5, 0);
+    credit(alcove.x - 0.15, 2.55, alcove.z + 1.61);
+  }
   // Nameplates on the exhibits Muse built: globe browser, weather dome,
   // dream aquarium and meteor strike.
   nameplate(-5.76, 0.52, roomPoint('D').z, Math.PI / 2);
