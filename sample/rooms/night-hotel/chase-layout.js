@@ -31,8 +31,7 @@ export function chaseVisualRoute(room,number,worldZ){
   const x=chaseLanes(o)[0]*mirror,margin=o.d/2+.35;
   return [{z:o.z+margin,x},{z:o.z-margin,x}];
  }),{z:-room.depth/2,x:room.exitX??0}].sort((a,b)=>b.z-a.z);
- let x=points[0].x,yaw=0;
- for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(z<=a.z&&z>=b.z){const u=(a.z-z)/(a.z-b.z),f=u*u*(3-2*u);x=a.x+(b.x-a.x)*f;yaw=Math.atan2((b.x-a.x)*6*u*(1-u),a.z-b.z);break;}if(z<b.z)x=b.x;}
+ const {x,yaw}=interpolateChaseRoute(points,z);
  const low=chaseLowPass(number),crouch=low?Math.max(0,Math.min(1,1-(Math.abs(z-low.z)-.36)/.9)):0;
  return {x,z:Math.max(-room.depth/2,Math.min(room.depth/2,z)),yaw,crouch};
 }
@@ -54,4 +53,10 @@ export function chaseSource(positions,progress){
  const index=positions.findIndex(p=>progress>=p.centre-p.depth/2&&progress<=p.centre+p.depth/2);
  if(index<0)return null;
  const room=positions[index];return localToWorld(room,chaseVisualRoute(room,index+1,progress));
+}
+
+export function interpolateChaseRoute(points,z){
+ let x=points[0].x,yaw=0;
+ for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(z<=a.z&&z>=b.z){const u=(a.z-z)/(a.z-b.z),f=u*u*(3-2*u);x=a.x+(b.x-a.x)*f;yaw=Math.atan2((b.x-a.x)*6*u*(1-u),a.z-b.z);break;}if(z<b.z)x=b.x;}
+ return {x,yaw};
 }
