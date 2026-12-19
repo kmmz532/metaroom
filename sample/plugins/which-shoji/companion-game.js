@@ -199,9 +199,13 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         if (plan.mode === 'key') {
           // Explore the room rather than targeting an unseen container.
           if (hard) {
-            const phase = Math.floor(helpTime / 3) % 4;
+            const phase = Math.floor(helpTime / 5) % 9;
             const origin = spawn(room);
-            return go({ x: origin.x + (phase % 2 ? 2 : -2), z: origin.z + (phase < 2 ? -1.5 : 1.5) }, { busy: true });
+            const bounds = world.nearBounds(room);
+            const offsets = [[0, 0], [-2, -1.5], [2, -1.5], [2, 1.5], [-2, 1.5], [-4, 0], [4, 0], [-6, 0], [6, 0]];
+            const [x, z] = offsets[phase];
+            const goal = { x: Math.max(bounds.minX + .4, Math.min(bounds.maxX - .4, origin.x + x)), z: Math.max(bounds.minZ + .4, Math.min(bounds.maxZ - .4, origin.z + z)) };
+            return go(locate(goal) === room ? goal : origin, { busy: true });
           }
           return intent({});
         }
