@@ -161,21 +161,21 @@ html[data-motion="reduce"] .night-hotel-touch-menu {transition:none;}
 .night-hotel-touch-menu{box-shadow:inset 0 0 0 2px #211c17,inset 0 0 0 3px #62513b;}
 .night-hotel-touch-button[aria-pressed='true']{outline:2px solid #e3c690;outline-offset:-4px;}
 body.touch-ui.night-hotel-active .night-hotel-controls button{min-height:44px;}
-.game-dialog:is([data-kind="night-hotel-result"],[data-kind="night-hotel-history"],[data-kind="night-hotel-checkpoints"]){
+.game-dialog:is([data-kind="night-hotel-result"],[data-kind="night-hotel-history"],[data-kind="night-hotel-checkpoints"],[data-kind="night-hotel-shop"]){
  --panel-text:#f0e7d6;--panel-bg:#191510;--panel-border:1px solid #a88b5d;
  box-sizing:border-box;width:min(460px,calc(100% - 24px));overflow:auto;
  border-radius:2px;box-shadow:inset 0 0 0 3px #191510,inset 0 0 0 4px #62513b;
 }
-.game-dialog:is([data-kind="night-hotel-result"],[data-kind="night-hotel-history"],[data-kind="night-hotel-checkpoints"])::backdrop{background:#080604b3;}
-.game-dialog:is([data-kind="night-hotel-result"],[data-kind="night-hotel-history"],[data-kind="night-hotel-checkpoints"]) #game-dialog-title{
+.game-dialog:is([data-kind="night-hotel-result"],[data-kind="night-hotel-history"],[data-kind="night-hotel-checkpoints"],[data-kind="night-hotel-shop"])::backdrop{background:#080604b3;}
+.game-dialog:is([data-kind="night-hotel-result"],[data-kind="night-hotel-history"],[data-kind="night-hotel-checkpoints"],[data-kind="night-hotel-shop"]) #game-dialog-title{
  color:#ead3a5;padding-bottom:10px;border-bottom:1px solid #806645;
 }
-.game-dialog:is([data-kind="night-hotel-result"],[data-kind="night-hotel-history"],[data-kind="night-hotel-checkpoints"]) .btn{
+.game-dialog:is([data-kind="night-hotel-result"],[data-kind="night-hotel-history"],[data-kind="night-hotel-checkpoints"],[data-kind="night-hotel-shop"]) .btn{
  color:#f0e7d6;background:#32291e;border:1px solid #806645;border-radius:2px;
 }
-.game-dialog:is([data-kind="night-hotel-result"],[data-kind="night-hotel-history"],[data-kind="night-hotel-checkpoints"]) .btn:not(:disabled):hover{background:#4a3824;}
-.game-dialog:is([data-kind="night-hotel-result"],[data-kind="night-hotel-history"],[data-kind="night-hotel-checkpoints"]) .btn:focus-visible{outline:2px solid #fff0d2;outline-offset:2px;}
-body.touch-ui .game-dialog:is([data-kind="night-hotel-result"],[data-kind="night-hotel-history"],[data-kind="night-hotel-checkpoints"]) .btn{min-height:44px;}
+.game-dialog:is([data-kind="night-hotel-result"],[data-kind="night-hotel-history"],[data-kind="night-hotel-checkpoints"],[data-kind="night-hotel-shop"]) .btn:not(:disabled):hover{background:#4a3824;}
+.game-dialog:is([data-kind="night-hotel-result"],[data-kind="night-hotel-history"],[data-kind="night-hotel-checkpoints"],[data-kind="night-hotel-shop"]) .btn:focus-visible{outline:2px solid #fff0d2;outline-offset:2px;}
+body.touch-ui .game-dialog:is([data-kind="night-hotel-result"],[data-kind="night-hotel-history"],[data-kind="night-hotel-checkpoints"],[data-kind="night-hotel-shop"]) .btn{min-height:44px;}
 .night-hotel-result{min-width:0;}
 .night-hotel-result-metrics>div{min-width:0;overflow-wrap:anywhere;background:#211b14;}
 .night-hotel-result-details{grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;}
@@ -368,3 +368,4 @@ body.night-hotel-active .night-hotel-touch-button[aria-pressed='true']{backgroun
 .hotel-shop-goods strong{font:600 15px/1.3 inherit;font-size:15px;}
 .hotel-shop-goods span{font-size:12px;line-height:1.45;flex:1;}
 .hotel-shop-goods small{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;}
+.game-dialog[data-kind="night-hotel-shop"]{width:min(760px,calc(100% - 24px));max-width:none;}
