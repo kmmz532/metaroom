@@ -797,6 +797,49 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       });
     }
   }
+  // E: a miniature theatre with three interchangeable stage scenes.
+  // West-east doorway is on the south side; keep the stage in the north-east corner.
+  {
+    const stage = roomPoint('E', 3.4, -3.4);
+    const scenes = [
+      { name: 'Moonlit forest', sky: 0x233653, ground: 0x41634e, prop: 0x99b8ce },
+      { name: 'Desert sunrise', sky: 0xd68c65, ground: 0xc8a36c, prop: 0xffd79a },
+      { name: 'Underwater city', sky: 0x164e63, ground: 0x287c83, prop: 0x85ded2 }
+    ];
+    box(stage.x, 0.28, stage.z, 2.8, 0.56, 2.2, wood);
+    const ground = box(stage.x, 0.59, stage.z, 2.5, 0.06, 1.9, material(scenes[0].ground));
+    const backdrop = box(stage.x, 1.38, stage.z - 0.96, 2.6, 1.6, 0.12, material(scenes[0].sky));
+    const props = scenes.map((_, i) => {
+      const set = new THREE.Group();
+      set.position.set(x + stage.x, 0.62, z + stage.z);
+      group.add(set);
+      for (let j = 0; j < 3; j++) {
+        const geometry = i === 0 ? new THREE.ConeGeometry(0.22, 0.7, 8) :
+          i === 1 ? new THREE.ConeGeometry(0.3, 0.48, 4) :
+            new THREE.BoxGeometry(0.28, 0.4 + j * 0.16, 0.28);
+        const prop = new THREE.Mesh(geometry, material(scenes[i].prop));
+        prop.position.set((j - 1) * 0.68, i === 0 ? 0.35 : i === 1 ? 0.24 : (0.4 + j * 0.16) / 2, -0.15);
+        set.add(prop);
+      }
+      return set;
+    });
+    let sceneIndex = 0;
+    const updateStage = () => {
+      ground.material.color.setHex(scenes[sceneIndex].ground);
+      backdrop.material.color.setHex(scenes[sceneIndex].sky);
+      props.forEach((set, i) => { set.visible = i === sceneIndex; });
+    };
+    updateStage();
+    colliders.push({ minX: x + stage.x - 1.4, maxX: x + stage.x + 1.4,
+      minZ: z + stage.z - 1.1, maxZ: z + stage.z + 1.1, topY: 2.18 });
+    host.registries.register('interactable', 'ai-test-mini-theatre', {
+      action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+        target: { x: x + stage.x, z: z + stage.z + 1.55 }, reach: 0.7,
+        name: 'Miniature theatre: ' + scenes[sceneIndex].name, verb: 'Change scenery',
+        run: () => { sceneIndex = (sceneIndex + 1) % scenes.length; updateStage(); }
+      } : null
+    });
+  }
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
   const portal = host.plugins.get('portal');
