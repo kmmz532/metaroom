@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createShojiRun } from '../plugins/which-shoji/game.js';
 import { createWhichShoji } from '../rooms/which-shoji/index.js';
 import { createShojiSpatialMap } from '../rooms/which-shoji/spatial.js';
+import { updateCutaway } from '../rooms/night-hotel/cutaway.js';
 import { chapterAt, createShojiPlan, roomCentre } from '../rooms/which-shoji/layout.js';
 
 test('the streamed world keeps a bounded door set including on checkpoint resume and backward travel', () => {
@@ -44,6 +45,18 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     assert.ok(woodUnderMats < matTop - .01);
     // Four rooms of joinery stay within a bounded number of draw calls.
     assert.ok(meshes < 420, String(meshes));
+    // From behind, whatever stands between the camera and the player is cut away, and only that.
+    const spawn = world.spawn(0), entry0 = () => world.cutawayRooms()[0];
+    const centre0 = { x: (world.roomBounds(0, spawn).minX + world.roomBounds(0, spawn).maxX) / 2, z: (world.roomBounds(0, spawn).minZ + world.roomBounds(0, spawn).maxZ) / 2 };
+    for (const [dx, dz] of [[6, 0], [-6, 0], [0, 6], [0, -6]]) {
+      updateCutaway(world.cutawayRooms(), { x: centre0.x + dx, y: 3.2, z: centre0.z + dz }, { ...centre0, y: 0 }, 1.6, true);
+      assert.equal(entry0().roof.visible, false);
+      const hidden = entry0().cutaways.filter(part => !part.full.visible);
+      assert.ok(hidden.length > 0 && hidden.length < entry0().cutaways.length, [dx, dz].join());
+      for (const part of hidden) assert.equal(part.low?.visible ?? true, true);
+    }
+    updateCutaway(world.cutawayRooms(), { ...centre0, y: 1.5 }, { ...centre0, y: 0 }, 1.6, false);
+    assert.ok(entry0().roof.visible && entry0().cutaways.every(part => part.full.visible && !part.low?.visible));
     world.markProgress(55);
     for (const i of [1, 2, 50, 51, 49, 0]) {
       world.update(.016, camera, i);

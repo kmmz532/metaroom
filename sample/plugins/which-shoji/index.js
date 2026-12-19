@@ -6,6 +6,7 @@ import { createShojiRun, shojiCheckpoints } from './game.js';
 import { createShojiCompanion, shojiHorrorPhase, shojiFearPhase } from './companion-game.js';
 import { updateShojiParty } from './party.js';
 import { ledgerView, shojiResultView } from './views.js';
+import { createDoorCamera, keepCameraOutsideFurniture, updateCutaway } from '../../rooms/night-hotel/cutaway.js';
 import { createItemThumbnails } from '../../rooms/night-hotel/items.js';
 import { SHOJI_ITEMS } from '../../rooms/which-shoji/items.js';
 import '../night-hotel/style.css';
@@ -354,14 +355,26 @@ export default function whichShoji() {
         spectator.follow(target);
         return true;
       });
-      const roomCamera = createRoomCamera();
+      const roomCamera = createRoomCamera(), doorCamera = createDoorCamera();
       let cameraDt = 0;
       hooks.on('player:before-update', dt => { cameraDt = dt; });
       hooks.on('player:render', () => {
-        if (!active() || spectating() || ledger.active() || player.photo.state.active || player.view.state.mode === 1) { roomCamera.reset(); return; }
-        const at = player.group.position, bounds = world.roomBounds(currentRoom(), at);
-        const head = { x: at.x, y: at.y + player.avatar.height * (1 - .7 * player.movement.state.proneBlend) * .88, z: at.z };
-        roomCamera.update(camera.position, head, { ...bounds, maxY: 2.55 }, cameraDt);
+        if (!active()) { roomCamera.reset(); doorCamera.reset(); return; }
+        const watched = spectating() ? spectatorTarget() : null;
+        const mode = player.view.state.mode, photo = player.photo.state.active;
+        const at = watched?.position ?? player.group.position;
+        const height = watched ? watched.avatarHeight ?? player.avatar.height : player.avatar.height * (1 - .7 * player.movement.state.proneBlend);
+        const head = { x: at.x, y: at.y + height * .88, z: at.z };
+        // From behind, walls and the ceiling are cut away as in the hotel; the view from the front stays in the room.
+        const cut = !ledger.active() && mode === 3, rooms = world.cutawayRooms();
+        let pulling = false;
+        if (cut && !photo) {
+          pulling = doorCamera.update(rooms, camera.position, head, cameraDt);
+          if (keepCameraOutsideFurniture(rooms, camera.position)) camera.lookAt(at.x, at.y + height * .72, at.z);
+        } else doorCamera.reset();
+        updateCutaway(rooms, camera.position, at, height, cut, pulling);
+        if (mode === 2 && !watched && !photo && !ledger.active()) roomCamera.update(camera.position, head, { ...world.roomBounds(currentRoom(), at), maxY: 2.55 }, cameraDt);
+        else roomCamera.reset();
       });
       function requestAction(kind, room, index = 0) {
         if (authority()) return false;

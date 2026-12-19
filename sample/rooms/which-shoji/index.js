@@ -12,6 +12,7 @@ import { CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumbe
 
 const HEIGHT = 2.75;
 const HALF = ROOM_WIDTH / 2;
+const CUT_HEIGHT = .28;
 
 // A separate world; the plugin only receives doors, collisions and a reset/update API.
 export function createWhichShoji(group) {
@@ -19,7 +20,7 @@ export function createWhichShoji(group) {
   const solid = [];
   const supports = [];
   const doors = [], chests = [], shelters = [], lamps = [], charms = [];
-  const roofs = [], roomViews = new Map(), rooms = new Map(), lightPool = [];
+  const roomViews = new Map(), rooms = new Map(), lightPool = [];
   let currentPlan = ROOMS, runStart = 0, openedThrough = 0, windowKey = '', windowRooms = [];
   let map = createShojiSpatialMap(ROOMS);
   const bounds = { ...map.bounds }, exitAnchor = { ...map.exitAnchor };
@@ -150,23 +151,41 @@ export function createWhichShoji(group) {
         box(part, m.wood, 0, -.015, centre + sign * (ROOM_DEPTH / 2 - end / 2), 8 * matWidth, .03, end);
       }
     }
-    const roof = new THREE.Group(); root.add(roof); roofs.push(roof);
+    const roof = new THREE.Group(); root.add(roof);
     // Boards held by thin battens.
     box(roof, m.ceiling, 0, HEIGHT + .05, centre, ROOM_WIDTH, .1, ROOM_DEPTH);
     for (let n = -7; n <= 7; n++) box(roof, m.wood, 0, HEIGHT - .018, centre + n * .48, ROOM_WIDTH, .036, .032);
     for (const side of [-1, 1]) box(roof, m.wood, side * (HALF - .05), HEIGHT - .04, centre, .10, .08, ROOM_DEPTH);
     // In a folded map the room edges must be physical walls, not only a global clamp.
+    // Each stretch is a part of its own, so that the third-person view can cut it away
+    // (night-hotel/cutaway.js). What hangs on a wall belongs to the wall's group.
+    const cutaways = [];
+    const cutPart = (full, x, z, w, d, { minY = 0, maxY = HEIGHT, low = false, door = null } = {}) => {
+      if (!full.parent) root.add(full);
+      const short = low ? moving(new THREE.Group()) : null;
+      if (short) { root.add(short); short.visible = false; box(short, m.wood, x, CUT_HEIGHT / 2, z, w, CUT_HEIGHT, d); }
+      cutaways.push({ full, low: short, door, area: collider(x, z, w, d), minY, maxY });
+      return full;
+    };
     const wall = (x, z, w, d) => {
-      box(part, m.plaster, x, HEIGHT / 2, z, w, HEIGHT, d);
+      const full = cutPart(new THREE.Group(), x, z, w, d, { low: true });
+      box(full, m.plaster, x, HEIGHT / 2, z, w, HEIGHT, d);
       solid.push(collider(x, z, w, d));
+      return full;
+    };
+    const lintel = (x, z, w, d) => {
+      const full = cutPart(new THREE.Group(), x, z, w, d, { minY: 2.18 });
+      box(full, m.plaster, x, 2.46, z, w, .54, d);
+      return full;
     };
     const rear = centre + ROOM_DEPTH / 2, front = centre - ROOM_DEPTH / 2;
     const incomingWidth = index > 0 ? doorWidth(currentPlan[index - 1]) : 0;
+    let overEntrance = null;
     for (const [left, right] of incomingWidth ? [[-HALF, -incomingWidth / 2], [incomingWidth / 2, HALF]] : [[-HALF, HALF]]) {
-      wall((left + right) / 2, rear, right - left, .18);
+      overEntrance = wall((left + right) / 2, rear, right - left, .18);
     }
-    if (incomingWidth) box(part, m.plaster, 0, 2.46, rear, incomingWidth, .54, .18);
-    const rearCap = incomingWidth ? box(keep, m.dark, 0, HEIGHT / 2, rear, incomingWidth, HEIGHT, .18) : null;
+    if (incomingWidth) overEntrance = lintel(0, rear, incomingWidth, .18);
+    const rearCap = incomingWidth ? box(cutPart(new THREE.Group(), 0, rear, incomingWidth, .18), m.dark, 0, HEIGHT / 2, rear, incomingWidth, HEIGHT, .18) : null;
     if (rearCap) rearCap.visible = false;
     if (!plan) wall(0, front, ROOM_WIDTH, .18);
     for (const side of [-1, 1]) {
@@ -176,8 +195,7 @@ export function createWhichShoji(group) {
         for (const [a, b] of [[rear - ROOM_DEPTH, z - exit.width / 2], [z + exit.width / 2, rear]]) {
           if (b > a) wall(side * HALF, (a + b) / 2, .18, b - a);
         }
-        box(part, m.plaster, side * HALF, 2.46, z, .18, .54, exit.width);
-        box(part, m.wood, side * HALF, 2.225, z, .28, .09, exit.width);
+        box(lintel(side * HALF, z, .18, exit.width), m.wood, side * HALF, 2.225, z, .28, .09, exit.width);
         continue;
       }
       if (annex?.side === side) {
@@ -185,22 +203,22 @@ export function createWhichShoji(group) {
         for (const [a, b] of [[-ROOM_DEPTH / 2, -annex.opening / 2], [annex.opening / 2, ROOM_DEPTH / 2]]) {
           wall(side * HALF, centre + (a + b) / 2, .18, b - a);
         }
-        box(part, m.plaster, side * HALF, 2.46, centre, .18, .54, annex.opening);
-        box(part, m.wood, side * HALF, 2.225, centre, .30, .09, annex.opening);
+        const over = lintel(side * HALF, centre, .18, annex.opening);
+        box(over, m.wood, side * HALF, 2.225, centre, .30, .09, annex.opening);
         for (const z of [-annex.opening / 2, annex.opening / 2]) box(part, m.wood, side * HALF, 1.1, centre + z, .24, 2.2, .10);
-        sign(part, '納戸', side * (HALF - .17), 2.48, centre, .72, .29, -side * Math.PI / 2);
+        sign(over, '納戸', side * (HALF - .17), 2.48, centre, .72, .29, -side * Math.PI / 2);
         continue;
       }
       const x = side * (HALF + .06);
-      wall(x, centre, .16, ROOM_DEPTH);
-      box(part, m.wood, side * (HALF - .03), .05, centre, .06, .10, ROOM_DEPTH);
-      box(part, m.wood, side * (HALF - .045), 2.45, centre, .09, .10, ROOM_DEPTH);
+      const full = wall(x, centre, .16, ROOM_DEPTH);
+      box(full, m.wood, side * (HALF - .03), .05, centre, .06, .10, ROOM_DEPTH);
+      box(full, m.wood, side * (HALF - .045), 2.45, centre, .09, .10, ROOM_DEPTH);
       // The posts stand beside the windows.
-      for (const offset of [-3.5, -2.36, -.84, .84, 2.36, 3.5]) box(part, m.wood, side * (HALF - .04), HEIGHT / 2, centre + offset, .10, HEIGHT, .10);
+      for (const offset of [-3.5, -2.36, -.84, .84, 2.36, 3.5]) box(full, m.wood, side * (HALF - .04), HEIGHT / 2, centre + offset, .10, HEIGHT, .10);
       // Fixed latticed windows; no exterior passage or fake collision gaps.
       for (const offset of [-1.6, 1.6]) {
         const screen = new THREE.Group(); screen.position.set(side * (HALF - .045), 0, centre + offset);
-        screen.rotation.y = -side * Math.PI / 2; part.add(screen);
+        screen.rotation.y = -side * Math.PI / 2; full.add(screen);
         panel(screen, 0, 0, 1.40, 1.40, 1.68);
         box(screen, m.wood, 0, .95, .02, 1.46, .06, .12);
       }
@@ -211,12 +229,10 @@ export function createWhichShoji(group) {
       box(part, m.wood, x, -.065, centre, annex.width, .13, annex.depth);
       box(roof, m.ceiling, x, HEIGHT + .05, centre, annex.width, .10, annex.depth);
       for (const side of [-1, 1]) {
-        wall(x, centre + side * annex.depth / 2, annex.width, .18);
-        box(part, m.wood, x, .055, centre + side * (annex.depth / 2 - .09), annex.width, .11, .08);
+        box(wall(x, centre + side * annex.depth / 2, annex.width, .18), m.wood, x, .055, centre + side * (annex.depth / 2 - .09), annex.width, .11, .08);
       }
-      wall(outer, centre, .18, annex.depth);
-      box(part, m.wood, outer - annex.side * .10, 2.44, centre, .10, .12, annex.depth);
-      lantern(part, x, centre, theme);
+      box(wall(outer, centre, .18, annex.depth), m.wood, outer - annex.side * .10, 2.44, centre, .10, .12, annex.depth);
+      lantern(roof, x, centre, theme);
       // Storage at the far corners; keep the entrance and chest approach clear.
       for (const offset of [-2.02, 2.02]) {
         const sx = outer - annex.side * .48, sz = centre + offset;
@@ -225,7 +241,7 @@ export function createWhichShoji(group) {
         obstacle(sx, sz, .72, .54, 1.07);
       }
     }
-    lantern(part, 0, centre, theme);
+    lantern(roof, 0, centre, theme);
     if (type === 'reception') {
       // A staffed-inn style counter with an upright guest register instead of another screen.
       box(part, m.lacquer, -2.55, .48, centre - .40, 2.05, .96, .89);
@@ -261,7 +277,7 @@ export function createWhichShoji(group) {
       for (const [i, offset] of [1.55, 0, -1.55].entries()) {
         const side = i % 2 === 0 ? mirror : -mirror;
         const width = 6.25, x = side * (HALF - width / 2), z = centre + offset;
-        fusuma(part, x, z, width, 2.10);
+        fusuma(cutPart(new THREE.Group(), x, z, width, .15, { maxY: 2.17, low: true }), x, z, width, 2.10);
         solid.push(collider(x, z, width, .15));
       }
     } else if (annex) {
@@ -271,9 +287,11 @@ export function createWhichShoji(group) {
     if (plan) {
       // Wall-mounted lamp switch. It remains reachable even when the room is dark.
       const x = 3.91, z = centre + 2.58;
-      box(part, m.wood, x, 1.1, z, .16, .43, .31);
-      const indicator = box(keep, m.bronze, x - .10, 1.1, z, .05, .13, .13);
-      sign(part, '灯', x - .11, 1.43, z, .24, .30, -Math.PI / 2);
+      const behind = cutaways.find(({ area }) => area.minX < SHOJI_ORIGIN.x + HALF + .10 && area.maxX > SHOJI_ORIGIN.x + HALF - .10 &&
+        area.maxX - area.minX < .3 && area.minZ < SHOJI_ORIGIN.z + z && area.maxZ > SHOJI_ORIGIN.z + z)?.full ?? part;
+      box(behind, m.wood, x, 1.1, z, .16, .43, .31);
+      const indicator = box(behind, m.bronze, x - .10, 1.1, z, .05, .13, .13);
+      sign(behind, '灯', x - .11, 1.43, z, .24, .30, -Math.PI / 2);
       lamps.push({ room: index, indicator, target: { x: SHOJI_ORIGIN.x + 3.23, z: SHOJI_ORIGIN.z + z } });
     }
     if (plan?.amulet) {
@@ -295,9 +313,10 @@ export function createWhichShoji(group) {
       const low = chaseLowPass(index + 1 - 20);
       if (low) {
         const z = centre + low.z;
-        box(part, m.wood, 0, low.clearance + .18, z, ROOM_WIDTH, .36, low.depth);
-        box(part, m.lacquer, 0, low.clearance + .36, z, ROOM_WIDTH, .12, low.depth + .07);
-        for (const x of [-1.3, 1.3]) sign(part, '屈', x, low.clearance + .18, z + low.depth / 2 + .015, .25, .25);
+        const beam = cutPart(new THREE.Group(), 0, z, ROOM_WIDTH, low.depth, { minY: low.clearance, maxY: low.clearance + .42 });
+        box(beam, m.wood, 0, low.clearance + .18, z, ROOM_WIDTH, .36, low.depth);
+        box(beam, m.lacquer, 0, low.clearance + .36, z, ROOM_WIDTH, .12, low.depth + .07);
+        for (const x of [-1.3, 1.3]) sign(beam, '屈', x, low.clearance + .18, z + low.depth / 2 + .015, .25, .25);
         solid.push(collider(0, z, ROOM_WIDTH, low.depth, { crouchPass: true }));
       }
     }
@@ -336,26 +355,26 @@ export function createWhichShoji(group) {
       const numberMaterial = plan.mode === 'puzzle' ? null : makeSign(index === ROOMS.length - 1 ? '出口' : roomKanji(index + 1), { wood: true, ruby: index === ROOMS.length - 1 ? '' : roomNumber(index + 1) });
       const view = { index, clues, numberMaterial, doors: [] }; roomViews.set(index, view);
       // This room's own number hangs over the way in, apart from the numbers of the doors ahead.
-      sign(part, '', 0, 2.48, centre + ROOM_DEPTH / 2 - .19, .70, .29, Math.PI, makeSign(roomKanji(index), { wood: true, ruby: roomNumber(index), width: 384, height: 160 }));
+      sign(overEntrance, '', 0, 2.48, centre + ROOM_DEPTH / 2 - .19, .70, .29, Math.PI, makeSign(roomKanji(index), { wood: true, ruby: roomNumber(index), width: 384, height: 160 }));
       const z = threshold(index);
       const positions = doorPositions(plan), width = doorWidth(plan);
       const frontPositions = bend ? positions.filter((_, i) => !correctDoor(plan, i)) : positions;
       for (const [left, right] of partitionSpans(frontPositions, width)) {
         const x = (left + right) / 2, w = right - left;
-        box(part, m.plaster, x, HEIGHT / 2, z, w, HEIGHT, .17);
+        box(cutPart(new THREE.Group(), x, z, w, .17, { low: true }), m.plaster, x, HEIGHT / 2, z, w, HEIGHT, .17);
         solid.push(collider(x, z, w, .2));
       }
-      box(part, m.plaster, 0, 2.46, z, ROOM_WIDTH, .54, .17);
-      box(part, m.wood, 0, 2.225, z, ROOM_WIDTH, .09, .30);
-      box(part, m.wood, 0, 2.715, z, ROOM_WIDTH, .07, .24);
+      const over = lintel(0, z, ROOM_WIDTH, .17);
+      box(over, m.wood, 0, 2.225, z, ROOM_WIDTH, .09, .30);
+      box(over, m.wood, 0, 2.715, z, ROOM_WIDTH, .07, .24);
       currentPlan[index].crests.forEach((crest, doorIndex) => {
         const doorPlace = map.doorLocal(index, doorIndex);
-        const side = doorPlace.side, doorGroup = side ? new THREE.Group() : keep;
+        const side = doorPlace.side, doorGroup = new THREE.Group();
+        keep.add(doorGroup);
         const x = side ? 0 : positions[doorIndex], z = side ? 0 : threshold(index);
         if (side) {
           doorGroup.position.set(doorPlace.x, 0, centre + doorPlace.z);
           doorGroup.rotation.y = -side * Math.PI / 2;
-          keep.add(doorGroup);
         }
         const leaves = [-1, 1].map(side => {
           const leaf = moving(new THREE.Group()); leaf.position.set(x + side * width / 4, 0, z + .13);
@@ -379,6 +398,9 @@ export function createWhichShoji(group) {
           target: side ? { x: SHOJI_ORIGIN.x + doorPlace.x - side * .65, z: SHOJI_ORIGIN.z + centre + doorPlace.z } :
             { x: SHOJI_ORIGIN.x + x, z: SHOJI_ORIGIN.z + z + .65 },
           collision: side ? collider(doorPlace.x, centre + doorPlace.z, .20, width) : collider(x, z, width, .20) };
+        // The cutaway reads a hinge angle; a sliding door reports how far it is open instead.
+        cutPart(doorGroup, side ? doorPlace.x : x, side ? centre + doorPlace.z : z, side ? .20 : width, side ? width : .20,
+          { maxY: 2.18, door: { frame: doorGroup, pivot: { rotation: { get y() { return door.amount * 1.6; } } } } });
         doors.push(door); view.doors.push(door);
       });
       applyPlan(view);
@@ -391,6 +413,11 @@ export function createWhichShoji(group) {
     root.rotation.y = placement.quarter * Math.PI / 2;
     const transform = box => Object.assign(box, map.transformBox(index, box));
     for (const box of new Set([...solid.slice(solidStart), ...supports.slice(supportStart)])) transform(box);
+    for (const part of cutaways) {
+      const b = map.transformBox(index, part.area);
+      part.bounds = { min: { x: b.minX, y: part.minY, z: b.minZ }, max: { x: b.maxX, y: part.maxY, z: b.maxZ } };
+    }
+    const cameraObstacles = supports.slice(supportStart).map(b => ({ ...b, minY: 0, maxY: b.topY }));
     for (const item of [...doors.slice(doorStart), ...chests.slice(chestStart), ...shelters.slice(shelterStart), ...lamps.slice(lampStart), ...charms.slice(charmStart)]) {
       Object.assign(item.target, map.canonical(index, item.target));
       if (item.position) Object.assign(item.position, map.canonical(index, item.position));
@@ -399,8 +426,9 @@ export function createWhichShoji(group) {
     }
     if (index === 0 && terminal) Object.assign(terminal.target, map.canonical(index, terminal.target));
     freezeStatic([root]);
-    mergeStaticMeshes([root], new Set([roof, keep, ...keep.children, ...doors.slice(doorStart).flatMap(d => [d.marker, d.blocker, d.back, d.seal, d.shadow])]));
-    rooms.set(index, { root, roof, rearCap, solid: solid.slice(solidStart), supports: supports.slice(supportStart), doors: doors.slice(doorStart), chests: chests.slice(chestStart), shelters: shelters.slice(shelterStart), lamps: lamps.slice(lampStart), charms: charms.slice(charmStart) });
+    mergeStaticMeshes([root], new Set([roof, keep, ...keep.children, ...cutaways.flatMap(c => c.low ? [c.full, c.low] : [c.full]), ...(rearCap ? [rearCap] : []),
+      ...lamps.slice(lampStart).map(lamp => lamp.indicator), ...doors.slice(doorStart).flatMap(d => [d.marker, d.blocker, d.back, d.seal, d.shadow])]));
+    rooms.set(index, { root, group: root, roof, cutaways, cameraObstacles, rearCap, solid: solid.slice(solidStart), supports: supports.slice(supportStart), doors: doors.slice(doorStart), chests: chests.slice(chestStart), shelters: shelters.slice(shelterStart), lamps: lamps.slice(lampStart), charms: charms.slice(charmStart) });
   }
   function* build() {
     m = createShojiMaterials();
@@ -476,7 +504,7 @@ export function createWhichShoji(group) {
     });
     record.root.removeFromParent();
     for (const resource of resources) resource.dispose();
-    for (const [list, items] of [[solid, record.solid], [supports, record.supports], [doors, record.doors], [chests, record.chests], [shelters, record.shelters], [lamps, record.lamps], [charms, record.charms], [roofs, [record.roof]]]) {
+    for (const [list, items] of [[solid, record.solid], [supports, record.supports], [doors, record.doors], [chests, record.chests], [shelters, record.shelters], [lamps, record.lamps], [charms, record.charms]]) {
       const removed = new Set(items);
       for (let i = list.length - 1; i >= 0; i--) if (removed.has(list[i])) list.splice(i, 1);
     }
@@ -563,7 +591,6 @@ export function createWhichShoji(group) {
       light.intensity = THREE.MathUtils.damp(light.intensity,
         index < 0 || index > ROOMS.length ? 0 : theme.intensity * (run?.isBlackout(index) ? .10 : i === 1 && (pressure > 0 || run?.isDimmed(index)) ? dim : 1) * threatDim, 6, dt);
     });
-    for (const roof of roofs) roof.visible = camera.position.y < HEIGHT + .10;
     for (const door of doors) {
       if (door.correct) door.blocker.visible = !rooms.has(door.room + 1);
       const confirmed = Boolean(run?.isSelected(door.room, door.index));
@@ -598,6 +625,8 @@ export function createWhichShoji(group) {
     for (const resource of resources) resource?.dispose?.();
   }
   return {
+    // For night-hotel/cutaway.js: the walls, doors, ceilings and furniture around the camera.
+    cutawayRooms: () => [...rooms.values()],
     build, doors, chests, shelters, lamps, charms, reset, markProgress, update, dispose,
     bounds, exitAnchor, roomAt: position => map.locate(position), contains: position => map.locate(position) >= 0,
     roomBounds: (index, at) => map.regionBounds(index, at), progress: (index, position) => map.progress(index, position),
