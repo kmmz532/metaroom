@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildLayout, roomPoint } from './layout.js';
 import { GARDEN } from '../garden/layout.js';
 
 export const AI_TEST_AREA = 'ai-test-room';
@@ -16,7 +17,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   scene.add(group);
   const { x, z } = AI_TEST_ORIGIN;
   const material = color => new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
-  const floor = material(0x435363), wall = material(0x263746), trim = material(0x8ab8c1);
+  const wall = material(0x263746), trim = material(0x8ab8c1);
   const box = (dx, y, dz, w, h, d, mat) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     mesh.position.set(x + dx, y, z + dz);
@@ -24,41 +25,9 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     group.add(mesh);
     return mesh;
   };
-  // Eight rooms in a rectangular grid. Partition geometry and collision
-  // bounds share the same dimensions; openings form a connected loop network.
-  const roomFloors = [floor, material(0x596b62), material(0x746b60), material(0x536775)];
-  const eastFloors = [material(0x655b70), material(0x626d55), material(0x70665b), material(0x526e70)];
-  const partitions = [];
-  const partition = (dx, dz, w, d) => {
-    box(dx, 1.5, dz, w, 3, d, wall);
-    partitions.push({ minX: x + dx - w / 2, maxX: x + dx + w / 2,
-      minZ: z + dz - d / 2, maxZ: z + dz + d / 2, topY: 3 });
-  };
-  for (let row = 0; row < 4; row++) {
-    const centerZ = -12 * row;
-    box(0, -0.1, centerZ, 12, 0.2, 12, roomFloors[row]);
-    box(12, -0.1, centerZ, 12, 0.2, 12, eastFloors[row]);
-    for (const edgeX of [-6.05, 18.05]) {
-      box(edgeX, 1.5, centerZ, 0.1, 3, 12, wall);
-      box(edgeX < 0 ? -5.96 : 17.96, 0.12, centerZ, 0.08, 0.24, 12, trim);
-    }
-    // Offset the east-west openings away from existing wall exhibits and furniture.
-    const openingZ = centerZ + (row < 2 ? 3.8 : 0);
-    const low = centerZ - 6, high = centerZ + 6;
-    for (const [from, to] of [[low, openingZ - 1.5], [openingZ + 1.5, high]]) {
-      if (to > from) partition(6, (from + to) / 2, 0.1, to - from);
-    }
-  }
-  for (const centerX of [0, 12]) {
-    for (const boundaryZ of [-6, -18, -30]) {
-      const halfOpening = centerX === 0 && boundaryZ === -6 ? 1.8 : 2.5;
-      const width = 6 - halfOpening;
-      for (const side of [-1, 1]) partition(centerX + side * (6 + halfOpening) / 2, boundaryZ, width, 0.1);
-    }
-    for (const edgeZ of [6.05, -42.05]) box(centerX, 1.5, edgeZ, 12, 3, 0.1, wall);
-  }
+  const partitions = buildLayout({ x, z, box, material });
   // A small story corner: visitors turn the pages of a stranded explorer's diary.
-  const diaryX = -4.5, diaryZ = -12;
+  const { x: diaryX, z: diaryZ } = roomPoint('B', -4.5, 0);
   const diaryPages = [
     'Day 1: The door opened onto a room that was not on the map.',
     'Day 2: I left a chair here for whoever arrives next.',
@@ -113,7 +82,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     } : null
   });
   // A little indoor nursery: visitors can plant, water and harvest a flower.
-  const nurseryX = 4.4, nurseryZ = -12;
+  const { x: nurseryX, z: nurseryZ } = roomPoint('B', 4.4, 0);
   const terracotta = material(0xb46a48);
   const soil = material(0x48372b);
   const leaf = material(0x477d39);
