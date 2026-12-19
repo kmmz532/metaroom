@@ -779,7 +779,15 @@ export function createWhichShoji(group) {
         const at = map.point(place, 0, ROOM_DEPTH * (.5 - distance));
         apparition.position.set(at.x - SHOJI_ORIGIN.x, 1.23, at.z - SHOJI_ORIGIN.z);
         apparition.rotation.y = Math.atan2(camera.position.x - SHOJI_ORIGIN.x, camera.position.z - SHOJI_ORIGIN.z - apparition.position.z);
-        apparition.scale.setScalar(1);
+        const phase = THREE.MathUtils.clamp(encounter.time / Math.max(.001, encounter.duration), 0, 1);
+        const emerge = reduced ? 1 : THREE.MathUtils.smoothstep(phase, 0, .12);
+        const vanish = reduced ? 1 : 1 - THREE.MathUtils.smoothstep(phase, .86, 1);
+        const stride = reduced ? 0 : Math.sin(encounter.time * 7);
+        const listener = encounter.kind === 'listener';
+        apparition.position.y += stride * (listener ? .045 : .025);
+        apparition.rotation.z = stride * (listener ? .055 : .018);
+        apparition.scale.set(.82 + .18 * emerge, Math.max(.01, emerge * vanish) * (1 + stride * .018), 1);
+        apparition.visible = emerge * vanish > .02;
       }
     }
     // Articulated 3D pursuer reuses the hotel's rig, with a pale oni-like mask.
