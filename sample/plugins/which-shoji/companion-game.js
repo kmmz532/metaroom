@@ -40,6 +40,21 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
   const discovered = new Set(), knownShelters = new Set(), knownClues = new Map(), knownDoors = new Map(), knownExits = new Map(), knownLamps = new Set(), knownCharms = new Set();
   const closest = (items, at, room, filter = () => true) => items.filter(item => item.room === room && filter(item))
     .sort((a, b) => distance(a.target, at) - distance(b.target, at))[0];
+  // Warning sounds are audible nearby; moving apparitions also have a physical location.
+  const perceive = (run, body) => {
+    const e = run?.encounter;
+    if (!e || run.difficulty !== 'hard') return e;
+    if (!body || !contains(body.position)) return null;
+    const at = body.position, room = locate(at);
+    if (['warning', 'gap'].includes(e.phase) && Math.abs(e.room - room) <= 1) return e;
+    const target = world.threatPosition?.();
+    if (!target) return e.kind === 'listener' && e.room === room ? e : null;
+    const dx = target.x - at.x, dz = target.z - at.z, range = Math.hypot(dx, dz);
+    const limit = (run.isDimmed(room) || run.isBlackout(room)) && !run.lanternFor(body.id) ? 1.8 : 4.5;
+    const visible = range <= limit && (range < .65 || Math.sin(body.heading) * dx + Math.cos(body.heading) * dz >= range * .35) && reachable(at, target, limit);
+    const audible = range <= 3 && reachable(at, target, 3);
+    return visible || audible ? e : null;
+  };
   const reset = () => { exploration = null; stamina.reset(); sprinting = false; discovered.clear(); knownShelters.clear(); knownClues.clear(); knownDoors.clear(); knownExits.clear(); knownLamps.clear(); knownCharms.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
   return {
     active() { const on = Boolean(session()); if (!on) reset(); return on; },
@@ -68,7 +83,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       if (run.isBlackout(run.next)) facts[0] = ['sample.shoji.objective.blackout'];
       else if (run.plan[run.next]?.mode === 'key' && !run.hasKey(run.next)) facts[0] = ['sample.shoji.objective.key'];
       const encounter = run.encounter;
-      const audible = encounter && (run.difficulty !== 'hard' || (bodyRecord && Math.abs(encounter.room - locate(bodyRecord.position)) <= 1));
+      const audible = perceive(run, bodyRecord);
       if (audible) facts.push(['sample.shoji.encounter.' + encounter.kind + '.' + encounter.phase,
         run.difficulty === 'hard' ? {} : { time: Math.ceil(encounter.duration - encounter.time) }]);
       return [['hotel.ai.room', { number: Math.min(ROOM_COUNT, run.next + 1), count: ROOM_COUNT }], ...facts];
@@ -102,8 +117,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         return { ...base, place: true, friend: { id: friend?.id, position: anchor, yaw: friend?.yaw ?? world.yaw(Math.min(ROOM_COUNT, run.next)) ?? Math.PI } };
       }
       // Nearby warnings are audible; distant encounters must not drive decisions.
-      const encounter = run.encounter;
-      const e = run.difficulty !== 'hard' || (encounter && Math.abs(encounter.room - room) <= 1) ? encounter : null;
+      const e = perceive(run, body);
       const solo = !friend;
       const intent = patch => {
         const motion = { ...base, ...(friend && { friend }), busy: level > 0, ...patch };
