@@ -994,6 +994,27 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     spin.add(new THREE.LineSegments(graticuleGeometry, new THREE.LineBasicMaterial({
       color: 0x9edce8, transparent: true, opacity: 0.75
     })));
+    // Stylised continents as a dot map over the ocean.
+    const continents = [
+      [46, -102, 17, 34], [-14, -61, 19, 14], [6, 21, 27, 21], [49, 68, 17, 68],
+      [16, 104, 12, 15], [-25, 134, 10, 16], [37, 138, 5, 4], [72, -40, 8, 18]
+    ];
+    const landPoints = [];
+    for (let latitude = -58; latitude <= 78; latitude += 4) {
+      for (let longitude = -178; longitude <= 178; longitude += 4) {
+        const onLand = continents.some(([lat, lon, latRadius, lonRadius]) => {
+          const dLon = Math.atan2(Math.sin((longitude - lon) * Math.PI / 180),
+            Math.cos((longitude - lon) * Math.PI / 180)) * 180 / Math.PI;
+          return ((latitude - lat) / latRadius) ** 2 + (dLon / lonRadius) ** 2 < 1;
+        });
+        if (onLand) landPoints.push(...pointOnGlobe(latitude, longitude, 1.012));
+      }
+    }
+    const landGeometry = new THREE.BufferGeometry();
+    landGeometry.setAttribute('position', new THREE.Float32BufferAttribute(landPoints, 3));
+    spin.add(new THREE.Points(landGeometry, new THREE.PointsMaterial({
+      color: 0x8fce7a, size: 0.034, transparent: true, opacity: 0.95
+    })));
     const axis = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.55, 8), trim);
     tilt.add(axis);
     // Deterministic cloud bands drift a little faster than the surface.
@@ -1025,7 +1046,15 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     const marker = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12),
       new THREE.MeshBasicMaterial({ color: 0xf5bd68 }));
     spin.add(marker);
-    const updateCity = () => marker.position.set(...pointOnGlobe(...cities[city], 1.04));
+    const markerRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xf5bd68, transparent: true, opacity: 0.85 }));
+    spin.add(markerRing);
+    const updateCity = () => {
+      marker.position.set(...pointOnGlobe(...cities[city], 1.04));
+      markerRing.position.set(...pointOnGlobe(...cities[city], 1.03));
+      markerRing.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1),
+        markerRing.position.clone().normalize());
+    };
     updateCity();
     // The sun is an icon on the browser panel; only its direction, shown by
     // the terminator ring, reaches into the room, so no prop blocks the path.
@@ -1094,9 +1123,10 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       satellite.position.set(x - 4.92, 1.42 + Math.sin(orbitTime * 0.7) * 0.88,
         z + panelZ + Math.cos(orbitTime * 0.7) * 0.88);
       marker.scale.setScalar(1 + Math.sin(orbitTime * 3) * 0.18);
+      markerRing.scale.setScalar(1 + Math.sin(orbitTime * 3) * 0.22);
       moon.position.set(x - 4.88, 1.42 + Math.sin(-orbitTime * 0.32 + Math.PI) * 0.98,
         z + panelZ + Math.cos(-orbitTime * 0.32 + Math.PI) * 0.98);
-      auroraMaterial.opacity = 0.35 + Math.sin(orbitTime * 1.7) * 0.14;
+      auroraMaterial.opacity = [0.16, 0.34, 0.55][season] + Math.sin(orbitTime * 1.7) * 0.12;
       aurora.scale.setScalar(1 + Math.sin(orbitTime * 1.1) * 0.07);
       if (spinning) {
         spin.rotation.y += dt * 0.45;
@@ -1154,6 +1184,18 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     rim.position.copy(glass.position);
     rim.rotation.x = Math.PI / 2;
     group.add(rim);
+    // A rainbow fades in while it rains inside the dome.
+    const rainbowMaterials = [0xe15a5a, 0xf59e0b, 0xfacc15, 0x76c98b, 0x38bdf8, 0xa78bfa]
+      .map((color, i) => {
+        const rainbowMaterial = new THREE.MeshBasicMaterial({
+          color, transparent: true, opacity: 0, depthWrite: false
+        });
+        const arc = new THREE.Mesh(
+          new THREE.TorusGeometry(0.94 - i * 0.045, 0.021, 8, 48, Math.PI), rainbowMaterial);
+        arc.position.set(x + dome.x, 0.82, z + dome.z - 0.28);
+        group.add(arc);
+        return rainbowMaterial;
+      });
     const weathers = [
       { particle: 0xf6b8d0, size: 0.045, fall: 0.18, sway: 0.3,
         foliage: 0xf2a7c3, ground: 0x7fae6a },
@@ -1224,6 +1266,10 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       if (!group.visible) return;
       weatherTime += dt;
       foliage.rotation.z = Math.sin(weatherTime * 1.3) * 0.025 * (1 + wind * 2);
+      const rainbowTarget = weather === 1 && precipitating ? 0.72 : 0;
+      for (const rainbowMaterial of rainbowMaterials) {
+        rainbowMaterial.opacity += (rainbowTarget - rainbowMaterial.opacity) * Math.min(1, dt * 1.5);
+      }
       if (!precipitating) return;
       const current = weathers[weather];
       for (let i = 0; i < particleCount; i++) {
@@ -1304,6 +1350,23 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
         radiusX: 0.55 + (i % 4) * 0.14, radiusZ: 0.26 + (i % 3) * 0.11,
         baseY: 1.18 + (i % 5) * 0.14, speed: 0.5 + (i % 4) * 0.09 });
     }
+    const turtle = new THREE.Group();
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 12), material(0x3f7d5a));
+    shell.scale.set(1, 0.45, 1.25);
+    turtle.add(shell);
+    const turtleHead = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), material(0x6fae7e));
+    turtleHead.position.set(0, 0.01, 0.24);
+    turtle.add(turtleHead);
+    const flippers = [];
+    for (const [dx, dz] of [[-0.17, 0.12], [0.17, 0.12], [-0.15, -0.15], [0.15, -0.15]]) {
+      const flipper = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 8), material(0x6fae7e));
+      flipper.position.set(dx, -0.02, dz);
+      flipper.rotation.z = dx > 0 ? -Math.PI / 2 : Math.PI / 2;
+      flipper.scale.z = 0.35;
+      turtle.add(flipper);
+      flippers.push(flipper);
+    }
+    group.add(turtle);
     const jellyMaterial = new THREE.MeshStandardMaterial({
       color: 0xf9a8d4, transparent: true, opacity: 0.55, depthWrite: false
     });
@@ -1408,6 +1471,14 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
         entry.swimmer.lookAt(ahead);
         entry.tail.rotation.y = Math.sin(tankTime * 7 + entry.phase) * 0.45;
       }
+      const turtleAngle = -tankTime * 0.22;
+      turtle.position.set(x + tank.x + Math.cos(turtleAngle) * 0.72,
+        1.34 + Math.sin(tankTime * 0.7) * 0.1, z + tank.z + Math.sin(turtleAngle) * 0.36);
+      turtle.lookAt(x + tank.x + Math.cos(turtleAngle - 0.1) * 0.72, turtle.position.y,
+        z + tank.z + Math.sin(turtleAngle - 0.1) * 0.36);
+      flippers.forEach((flipper, i) => {
+        flipper.rotation.x = Math.sin(tankTime * 2.4 + (i % 2) * Math.PI) * 0.5;
+      });
       jellies.forEach((jelly, i) => {
         jelly.position.y = 1.62 + Math.sin(tankTime * 0.8 + i * 2.1) * 0.13;
         const pulse = 1 + Math.sin(tankTime * 2.2 + i * 2.1) * 0.12;
@@ -1418,7 +1489,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
           0.08 * currents[current];
       });
       for (let i = 0; i < bubbleCount; i++) {
-        bubblePositions[i * 3 + 1] += dt * (0.14 + currents[current] * 0.08);
+        bubblePositions[i * 3 + 1] += dt * (0.14 + currents[current] * 0.08) * (feeding ? 2.2 : 1);
         if (bubblePositions[i * 3 + 1] > 1.08) bubblePositions[i * 3 + 1] = 0;
       }
       bubbleGeometry.attributes.position.needsUpdate = true;
@@ -1469,17 +1540,26 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     const threshold = () => Math.max(0.34 - round * 0.018, 0.17);
     const speed = () => (1.55 + round * 0.24) * (round % 2 ? -1 : 1);
     const targetMaterial = new THREE.MeshBasicMaterial({ color: 0xf5bd68 });
-    let targetArc = null;
+    let targetArc = null, perfectArc = null;
     const drawTarget = () => {
       if (targetArc) {
         group.remove(targetArc);
         targetArc.geometry.dispose();
+        group.remove(perfectArc);
+        perfectArc.geometry.dispose();
       }
       targetArc = new THREE.Mesh(
         new THREE.TorusGeometry(ringRadius, 0.055, 8, 24, threshold() * 2), targetMaterial);
       targetArc.position.copy(ring.position);
       targetArc.rotation.z = targetAngle - threshold();
       group.add(targetArc);
+      // The bright core of the arc is the perfect zone, worth a bonus.
+      perfectArc = new THREE.Mesh(
+        new THREE.TorusGeometry(ringRadius, 0.075, 8, 16, threshold() * 0.7),
+        new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+      perfectArc.position.copy(ring.position);
+      perfectArc.rotation.z = targetAngle - threshold() * 0.35;
+      group.add(perfectArc);
     };
     drawTarget();
     const cometMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -1507,7 +1587,8 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     const paintLamps = () => {
       const own = results[selfId()] ?? [];
       lampMaterials.forEach((lamp, i) => lamp.color.setHex(
-        own[i] === true ? 0x76c98b : own[i] === false ? 0xe15a5a : 0x3a4a56));
+        own[i] === 'perfect' ? 0xffd166
+          : own[i] === true ? 0x76c98b : own[i] === false ? 0xe15a5a : 0x3a4a56));
     };
     const newTarget = () => {
       targetAngle = (round * 2.399 + 1.1) % (Math.PI * 2);
@@ -1558,16 +1639,18 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       const difference = Math.abs(Math.atan2(
         Math.sin(atAngle - targetAngle), Math.cos(atAngle - targetAngle)));
       const hit = difference <= threshold();
+      const perfect = difference <= threshold() * 0.35;
       if (hit) {
         streaks[id] += 1;
-        scores[id] += Math.round(100 * (1 - difference / threshold())) + (streaks[id] - 1) * 15;
+        scores[id] += Math.round(100 * (1 - difference / threshold())) +
+          (streaks[id] - 1) * 15 + (perfect ? 50 : 0);
       } else {
         streaks[id] = 0;
       }
-      results[id][round] = hit;
+      results[id][round] = perfect ? 'perfect' : hit;
       struck.push(id);
       if (id === selfId()) {
-        cometMaterial.color.setHex(hit ? 0x9be7a8 : 0xff8a8a);
+        cometMaterial.color.setHex(perfect ? 0xffd166 : hit ? 0x9be7a8 : 0xff8a8a);
         flash = 0.45;
         paintLamps();
       }
