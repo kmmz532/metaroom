@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createChaseCreature } from '../night-hotel/chase-creature.js';
-import { chaseLowPass, lowPassOverlap } from '../night-hotel/chase-layout.js';
+import { chaseLowPass, lowPassOverlap, interpolateChaseRoute } from '../night-hotel/chase-layout.js';
 import { createShojiMaterials, makeSign, makePresenceMaterial } from './materials.js';
 import { CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumber, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_ORIGIN, correctDoor, partitionSpans, roomCentre, roomKanji, roomNumber, roomWindow, threshold, pursuitScreens } from './layout.js';
 
@@ -445,12 +445,8 @@ export function createWhichShoji(group) {
         const points = [[ROOM_DEPTH / 2, 0], ...pursuitScreens(plan).flatMap(([side, offset]) => [
           [offset + .55, -side * 1.7], [offset - .55, -side * 1.7]
         ]), [-ROOM_DEPTH / 2, exitX]];
-        let x = 0, yaw = Math.PI;
-        for (let i = 1; i < points.length; i++) {
-          const [az, ax] = points[i - 1], [bz, bx] = points[i];
-          if (z <= az && z >= bz) { const t = (az - z) / (az - bz); x = THREE.MathUtils.lerp(ax, bx, t); yaw = Math.atan2(bx - ax, bz - az); break; }
-          if (z < bz) x = bx;
-        }
+        const route = interpolateChaseRoute(points.map(([z, x]) => ({ z, x })), z);
+        const x = route.x, yaw = Math.PI - route.yaw;
         const low = chaseLowPass(index + 1 - 20);
         const crouch = low ? Math.max(0, 1 - Math.abs(z - low.z) / 1.15) : 0;
         const intro = encounter.phase === 'warning' ? encounter.time / encounter.duration : 1;
