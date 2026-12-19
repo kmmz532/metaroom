@@ -379,6 +379,48 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       }
     } : null
   });
+  // A discrete-time motion sculpture: equally spaced samples of a rotating
+  // wheel can appear to move forwards, stand still, or move backwards.
+  // No flashing lights: only the orientation of the sampled wheel changes.
+  const aliasX = 5.84, aliasZ = 3.65;
+  box(aliasX, 1.65, aliasZ, 0.12, 1.55, 1.55, frame);
+  const aliasWheel = new THREE.Group();
+  aliasWheel.position.set(x + aliasX - 0.10, 1.65, z + aliasZ);
+  group.add(aliasWheel);
+  const aliasPoints = [];
+  for (let i = 0; i < 8; i++) {
+    const angle = i * Math.PI / 4;
+    aliasPoints.push(0, 0.14 * Math.cos(angle), 0.14 * Math.sin(angle),
+      0, 0.59 * Math.cos(angle), 0.59 * Math.sin(angle));
+  }
+  const aliasGeometry = new THREE.BufferGeometry();
+  aliasGeometry.setAttribute('position', new THREE.Float32BufferAttribute(aliasPoints, 3));
+  aliasWheel.add(new THREE.LineSegments(aliasGeometry,
+    new THREE.LineBasicMaterial({ color: 0xf5dc75 })));
+  const aliasSteps = [Math.PI / 6, Math.PI / 4, Math.PI / 3];
+  const aliasNames = ['Backward', 'Still', 'Forward'];
+  let aliasMode = 0, aliasTime = 0, aliasAngle = 0;
+  host.registries.register('interactable', 'ai-test-motion-aliasing', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target: { x: x + 4.65, z: z + aliasZ }, reach: 0.85,
+      name: 'Sampled wheel (' + aliasNames[aliasMode] + ')', verb: 'Change rotation step',
+      run: () => {
+        aliasMode = (aliasMode + 1) % aliasSteps.length;
+        aliasTime = 0;
+        aliasAngle = 0;
+        aliasWheel.rotation.x = 0;
+      }
+    } : null
+  });
+  hooks.on('frame', dt => {
+    if (!group.visible) return;
+    aliasTime += dt;
+    const steps = Math.floor(aliasTime / 0.18);
+    if (!steps) return;
+    aliasTime -= steps * 0.18;
+    aliasAngle = (aliasAngle + steps * aliasSteps[aliasMode]) % (Math.PI * 2);
+    aliasWheel.rotation.x = aliasAngle;
+  });
   // A visitor can tune the sculpture's orbit without a score or a goal.
   const orbit = new THREE.Group();
   orbit.position.copy(sculpture.position);
