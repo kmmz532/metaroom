@@ -781,6 +781,11 @@ export function createWhichShoji(group) {
     bounds, exitAnchor, roomAt: position => map.locate(position), contains: position => map.locate(position) >= 0,
     roomBounds: (index, at) => map.regionBounds(index, at), progress: (index, position) => map.progress(index, position),
     spawn: index => map.spawn(index), yaw: index => map.yaw(index), nearBounds: index => map.nearBounds(index),
+    // Read the rendered number sign, not the logical correctness flag.
+    exitSign(door) {
+      const view = roomViews.get(door.room);
+      return Boolean(view?.numberMaterial && door.marker?.material === view.numberMaterial);
+    },
     clueTargets(index) {
       const view = roomViews.get(index);
       return (view?.clues ?? []).map((scroll, slot) => {
