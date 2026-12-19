@@ -52,7 +52,14 @@ export default function whichShoji() {
       const progressItems = document.createElement('div'); progressItems.className = 'night-hotel-inventory';
       const slots = Array.from({ length: 5 }, () => {
         const slot = document.createElement('button'); slot.type = 'button'; slot.disabled = true;
-        const label = document.createElement('span'); slot.append(label); progressItems.append(slot); return { slot, label };
+        const label = document.createElement('span'); slot.append(label); progressItems.append(slot);
+        slot.addEventListener('contextmenu', event => {
+          event.preventDefault();
+          if (!active() || !run) return;
+          const index = slots.findIndex(entry => entry.slot === slot) - Number(run.hasKey(currentRoom()) && run.next === currentRoom());
+          run.discardItem(index);
+        });
+        return { slot, label };
       });
       const staminaMeter = document.createElement('progress'); staminaMeter.className = 'which-shoji-stamina'; staminaMeter.max = 100;
       staminaMeter.setAttribute('aria-label', t('sample.shoji.stamina'));
@@ -358,6 +365,7 @@ export default function whichShoji() {
           const item = items[i] || '';
           if (label.textContent !== item) label.textContent = item;
           slot.dataset.empty = String(!item); slot.title = item;
+          slot.disabled = !item || Boolean(run.failure || run.complete);
           slot.setAttribute('aria-label', item || t('hotel.emptySlot'));
         });
         staminaMeter.hidden = run.difficulty !== 'hard'; staminaMeter.value = stamina.value;
