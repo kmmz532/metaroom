@@ -12,3 +12,11 @@ export function failureFrame(seconds,reducedMotion=false){
  const stage=ready?'result':time>=2.2?'title':time>=1.55?'hold':time>=.85?'fade':'attack';
  return {stage,darkness:smooth((time-.85)/.7),title:ready?0:smooth((time-2.2)/.38),attack:time<1.55,ready};
 }
+
+export function renderFailureFrame(hud, curtain, frame) {
+ if (!frame) { curtain.hidden = true; delete hud.dataset.ending; return; }
+ curtain.hidden = false;
+ if (hud.dataset.ending !== frame.stage) hud.dataset.ending = frame.stage;
+ curtain.style.setProperty('--darkness', String(frame.darkness));
+ curtain.style.setProperty('--ending-title', String(frame.title));
+}
