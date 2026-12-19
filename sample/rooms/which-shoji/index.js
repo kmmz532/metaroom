@@ -6,7 +6,7 @@ import { chaseLowPass, lowPassOverlap, interpolateChaseRoute } from '../night-ho
 import { createShojiSpatialMap, shojiChestLayout } from './spatial.js';
 import { updateShojiDoor, shojiDoorPassable } from './door-state.js';
 import { shojiShelterLayout, futonShelter, tableShelter, requiresCover, shojiShelterContains } from './shelter-layout.js';
-import { charmModel } from './items.js';
+import { charmModel, SHOJI_ITEMS } from './items.js';
 import { createEntrance, slideEase } from './entrance.js';
 import { createFurnishings } from './furnishings.js';
 import { createShojiMaterials, makeSign, makePresenceMaterial } from './materials.js';
@@ -709,6 +709,43 @@ export function createWhichShoji(group) {
       const progress = chest.progress = reduced ? Number(Boolean(opened)) : THREE.MathUtils.clamp(
         (chest.progress ?? 0) + (opened ? 1 : -1) * dt / .8, 0, 1);
       const eased = THREE.MathUtils.smoothstep(progress, 0, 1);
+      // Search awards the item immediately; show a short reveal only on a new search.
+      // Never expose unopened contents through the scene or AI observation.
+      if (opened && chest.wasOpened === false && !reduced && run) {
+        const plan = run.plan[chest.room];
+        if (plan?.keySlot === chest.slot) {
+          const roll = (run.seed + chest.room) % 4;
+          const kind = !plan.loot ? 'key' : roll === 0 ? 'talisman' : roll === 1 ? 'lantern' :
+            run.difficulty === 'hard' && chest.room % 2 === 0 ? 'herb' : 'charm';
+          const factory = SHOJI_ITEMS.find(([id]) => id === kind)?.[1];
+          if (factory) {
+            chest.reveal = factory();
+            chest.reveal.scale.setScalar(.55);
+            chest.reveal.rotation.x = -Math.PI / 2;
+            chest.reveal.position.set(chest.lid.position.x, .12, chest.z);
+            chest.lid.parent.add(chest.reveal);
+            chest.revealTime = 0;
+          }
+        }
+      }
+      chest.wasOpened = Boolean(opened);
+      if (chest.reveal) {
+        chest.revealTime += dt;
+        const t = THREE.MathUtils.clamp((chest.revealTime - .3) / .65, 0, 1);
+        chest.reveal.visible = !reduced && opened && chest.revealTime >= .3 && t < 1;
+        chest.reveal.position.y = (chest.kind === 'stand' ? .49 : .16) + .48 * t;
+        chest.reveal.scale.setScalar(.55 * (1 - t * t));
+        if (t >= 1 || !opened || reduced) {
+          chest.reveal.removeFromParent();
+          const resources = new Set();
+          chest.reveal.traverse(node => {
+            if (node.geometry) resources.add(node.geometry);
+            if (node.material) resources.add(node.material);
+          });
+          for (const resource of resources) resource.dispose();
+          chest.reveal = null;
+        }
+      }
       if (chest.kind === 'stand') {
         chest.lid.position.z = chest.z - .12 * eased;
         chest.lid.position.y = .49 + .06 * Math.sin(Math.PI * eased);
