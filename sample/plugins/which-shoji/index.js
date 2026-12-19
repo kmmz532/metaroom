@@ -53,12 +53,20 @@ export default function whichShoji() {
       const slots = Array.from({ length: 5 }, () => {
         const slot = document.createElement('button'); slot.type = 'button'; slot.disabled = true;
         const label = document.createElement('span'); slot.append(label); progressItems.append(slot);
-        slot.addEventListener('contextmenu', event => {
-          event.preventDefault();
+        const discard = () => {
           if (!active() || !run) return;
           const index = slots.findIndex(entry => entry.slot === slot) - Number(run.hasKey(currentRoom()) && run.next === currentRoom());
           run.discardItem(index);
+        };
+        slot.addEventListener('contextmenu', event => { event.preventDefault(); if (event.pointerType !== 'touch') discard(); });
+        let hold = null;
+        const cancelHold = () => { if (hold !== null) clearTimeout(hold); hold = null; };
+        slot.addEventListener('pointerdown', event => {
+          if (event.pointerType !== 'touch') return;
+          cancelHold(); hold = setTimeout(() => { hold = null; discard(); }, 700);
         });
+        for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) slot.addEventListener(type, cancelHold);
+        context.onDispose(cancelHold);
         return { slot, label };
       });
       const staminaMeter = document.createElement('progress'); staminaMeter.className = 'which-shoji-stamina'; staminaMeter.max = 100;
