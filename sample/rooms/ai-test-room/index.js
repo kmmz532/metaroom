@@ -1189,6 +1189,458 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       particleGeometry.attributes.position.needsUpdate = true;
     });
   }
+  // B: a dream aquarium in the north-east corner, beside the nursery.
+  // A school of procedural fish circles the tank with jellyfish, bubbles
+  // and swaying seaweed; visitors can recolor the whole tank, raise the
+  // current, or scatter food and watch the school gather at the surface.
+  {
+    const tank = roomPoint('B', 3.6, -3.6);
+    box(tank.x, 0.36, tank.z, 2.6, 0.72, 1.7, wood);
+    colliders.push({ minX: x + tank.x - 1.3, maxX: x + tank.x + 1.3,
+      minZ: z + tank.z - 0.85, maxZ: z + tank.z + 0.85, topY: 0.8 });
+    const waterMaterial = new THREE.MeshStandardMaterial({
+      color: 0x1d6f8e, transparent: true, opacity: 0.2, depthWrite: false, roughness: 0.2
+    });
+    box(tank.x, 1.4, tank.z, 2.26, 1.2, 1.31, waterMaterial);
+    box(tank.x, 0.84, tank.z, 2.26, 0.1, 1.31, material(0xd9c49a));
+    const glassMaterial = new THREE.MeshStandardMaterial({
+      color: 0xcfeef7, transparent: true, opacity: 0.12,
+      side: THREE.DoubleSide, depthWrite: false, roughness: 0.1
+    });
+    box(tank.x, 1.42, tank.z, 2.34, 1.28, 1.39, glassMaterial);
+    for (const dy of [0.78, 2.06]) box(tank.x, dy, tank.z, 2.42, 0.07, 1.47, trim);
+    for (const dx of [-1.18, 1.18]) for (const dz of [-0.7, 0.7]) {
+      box(tank.x + dx, 1.42, tank.z + dz, 0.07, 1.28, 0.07, trim);
+    }
+    const coralMaterial = material(0xf472b6);
+    for (const [dx, dz, height] of [[-0.85, -0.35, 0.42], [-0.68, -0.28, 0.3], [0.88, 0.38, 0.36]]) {
+      const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.05, height, 7),
+        coralMaterial);
+      branch.position.set(x + tank.x + dx, 0.89 + height / 2, z + tank.z + dz);
+      branch.rotation.z = dx > 0 ? -0.25 : 0.3;
+      group.add(branch);
+    }
+    const seaweed = [];
+    for (let i = 0; i < 6; i++) {
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.72, 6), material(0x2f9e6e));
+      blade.position.set(x + tank.x - 1 + i * 0.4, 1.24, z + tank.z - 0.52 + (i % 2) * 0.16);
+      group.add(blade);
+      seaweed.push(blade);
+    }
+    box(tank.x + 0.55, 0.96, tank.z - 0.32, 0.42, 0.2, 0.3, wood);
+    box(tank.x + 0.55, 1.08, tank.z - 0.32, 0.44, 0.06, 0.32,
+      new THREE.MeshBasicMaterial({ color: 0xf5bd68 }));
+    const themes = [
+      { fish: [0xf59e0b, 0x38bdf8, 0xf472b6], water: 0x1d6f8e, coral: 0xf472b6 },
+      { fish: [0x818cf8, 0x22d3ee, 0xa78bfa], water: 0x1e2a5a, coral: 0x818cf8 },
+      { fish: [0xfb923c, 0xf43f5e, 0xfacc15], water: 0x7c3f58, coral: 0xfb923c },
+      { fish: [0x5eead4, 0xa3e635, 0x67e8f9], water: 0x134e4a, coral: 0x5eead4 }
+    ];
+    let theme = 0, current = 0, feeding = false, tankTime = 0;
+    const currents = [0.55, 1, 1.8];
+    const fishMaterials = themes[0].fish.map(color => material(color));
+    const fish = [];
+    for (let i = 0; i < 12; i++) {
+      const swimmer = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 10),
+        fishMaterials[i % fishMaterials.length]);
+      body.scale.set(0.45, 0.72, 1.65);
+      swimmer.add(body);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.16, 8),
+        fishMaterials[i % fishMaterials.length]);
+      tail.position.z = -0.19;
+      tail.rotation.x = -Math.PI / 2;
+      tail.scale.x = 0.3;
+      swimmer.add(tail);
+      group.add(swimmer);
+      fish.push({ swimmer, tail, phase: i * Math.PI * 2 / 12,
+        radiusX: 0.55 + (i % 4) * 0.14, radiusZ: 0.26 + (i % 3) * 0.11,
+        baseY: 1.18 + (i % 5) * 0.14, speed: 0.5 + (i % 4) * 0.09 });
+    }
+    const jellyMaterial = new THREE.MeshStandardMaterial({
+      color: 0xf9a8d4, transparent: true, opacity: 0.55, depthWrite: false
+    });
+    const jellies = [];
+    for (let i = 0; i < 3; i++) {
+      const jelly = new THREE.Group();
+      const bell = new THREE.Mesh(
+        new THREE.SphereGeometry(0.15, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), jellyMaterial);
+      jelly.add(bell);
+      for (let t = 0; t < 5; t++) {
+        const tentacle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.34, 5),
+          jellyMaterial);
+        tentacle.position.set(Math.cos(t * 1.26) * 0.08, -0.17, Math.sin(t * 1.26) * 0.08);
+        jelly.add(tentacle);
+      }
+      jelly.position.set(x + tank.x - 0.75 + i * 0.75, 1.68, z + tank.z + 0.3 - i * 0.24);
+      group.add(jelly);
+      jellies.push(jelly);
+    }
+    const bubbleCount = 90;
+    const bubblePositions = new Float32Array(bubbleCount * 3);
+    for (let i = 0; i < bubbleCount; i++) {
+      bubblePositions[i * 3] = -1.05 + (i * 37 % 100) / 100 * 2.1;
+      bubblePositions[i * 3 + 1] = (i * 53 % 100) / 100 * 1.05;
+      bubblePositions[i * 3 + 2] = -0.55 + (i * 71 % 100) / 100 * 1.1;
+    }
+    const bubbleGeometry = new THREE.BufferGeometry();
+    bubbleGeometry.setAttribute('position', new THREE.BufferAttribute(bubblePositions, 3));
+    const bubbles = new THREE.Points(bubbleGeometry, new THREE.PointsMaterial({
+      color: 0xe0f7ff, size: 0.028, transparent: true, opacity: 0.75, depthWrite: false
+    }));
+    bubbles.position.set(x + tank.x, 0.92, z + tank.z);
+    bubbles.frustumCulled = false;
+    group.add(bubbles);
+    const foodCount = 70;
+    const foodPositions = new Float32Array(foodCount * 3);
+    for (let i = 0; i < foodCount; i++) {
+      foodPositions[i * 3] = -0.4 + (i * 37 % 100) / 100 * 0.8;
+      foodPositions[i * 3 + 1] = (i * 61 % 100) / 100 * 0.45;
+      foodPositions[i * 3 + 2] = -0.25 + (i * 83 % 100) / 100 * 0.5;
+    }
+    const foodGeometry = new THREE.BufferGeometry();
+    foodGeometry.setAttribute('position', new THREE.BufferAttribute(foodPositions, 3));
+    const food = new THREE.Points(foodGeometry, new THREE.PointsMaterial({
+      color: 0xf5bd68, size: 0.032, transparent: true, opacity: 0.95, depthWrite: false
+    }));
+    food.position.set(x + tank.x, 1.52, z + tank.z);
+    food.frustumCulled = false;
+    food.visible = false;
+    group.add(food);
+    const themeButton = new THREE.MeshBasicMaterial({ color: themes[0].fish[0] });
+    const updateTheme = () => {
+      themes[theme].fish.forEach((color, i) => fishMaterials[i].color.setHex(color));
+      waterMaterial.color.setHex(themes[theme].water);
+      coralMaterial.color.setHex(themes[theme].coral);
+      jellyMaterial.color.setHex(themes[theme].fish[2]);
+      themeButton.color.setHex(themes[theme].fish[0]);
+    };
+    updateTheme();
+    const controls = [
+      ['ai-test-aquarium', -0.8, themeButton,
+        () => text('aquarium', { theme: text('aquarium.theme.' + (theme + 1)) }),
+        () => text('aquarium.verb'),
+        () => { theme = (theme + 1) % themes.length; updateTheme(); }],
+      ['ai-test-aquarium-current', 0, new THREE.MeshBasicMaterial({ color: 0x75d9e8 }),
+        () => text('aquariumCurrent', { current: text('aquariumCurrent.' + (current + 1)) }),
+        () => text('aquariumCurrent.verb'),
+        () => { current = (current + 1) % currents.length; }],
+      ['ai-test-aquarium-feed', 0.8, new THREE.MeshBasicMaterial({ color: 0xf5bd68 }),
+        () => text(feeding ? 'aquariumFeed.feeding' : 'aquariumFeed.idle'),
+        () => text(feeding ? 'aquariumFeed.stop' : 'aquariumFeed.scatter'),
+        () => { feeding = !feeding; food.visible = feeding; }]
+    ];
+    for (const [id, offset, buttonMaterial, name, verb, run] of controls) {
+      box(tank.x + offset, 0.79, tank.z + 0.68, 0.26, 0.14, 0.26, buttonMaterial);
+      exhibit(id, () => ({
+        target: { x: x + tank.x + offset, z: z + tank.z + 1.35 },
+        reach: 0.6, name: name(), verb: verb(), run
+      }));
+    }
+    const desired = new THREE.Vector3(), ahead = new THREE.Vector3();
+    hooks.on('frame', dt => {
+      if (!group.visible) return;
+      tankTime += dt;
+      const direction = current === 2 ? -1 : 1;
+      for (const [i, entry] of fish.entries()) {
+        const angle = entry.phase + tankTime * entry.speed * currents[current] * direction;
+        if (feeding) {
+          desired.set(x + tank.x + Math.cos(i * 2.4) * 0.42,
+            1.78 + Math.sin(tankTime * 3 + i) * 0.05,
+            z + tank.z + Math.sin(i * 2.4) * 0.28);
+          ahead.set(x + tank.x, 1.95, z + tank.z);
+        } else {
+          desired.set(x + tank.x + Math.cos(angle) * entry.radiusX,
+            entry.baseY + Math.sin(tankTime * 1.4 + entry.phase) * 0.09,
+            z + tank.z + Math.sin(angle) * entry.radiusZ);
+          const next = angle + 0.1 * direction;
+          ahead.set(x + tank.x + Math.cos(next) * entry.radiusX, desired.y,
+            z + tank.z + Math.sin(next) * entry.radiusZ);
+        }
+        entry.swimmer.position.lerp(desired, Math.min(1, dt * 2.2));
+        entry.swimmer.lookAt(ahead);
+        entry.tail.rotation.y = Math.sin(tankTime * 7 + entry.phase) * 0.45;
+      }
+      jellies.forEach((jelly, i) => {
+        jelly.position.y = 1.62 + Math.sin(tankTime * 0.8 + i * 2.1) * 0.13;
+        const pulse = 1 + Math.sin(tankTime * 2.2 + i * 2.1) * 0.12;
+        jelly.scale.set(pulse, 2 - pulse, pulse);
+      });
+      seaweed.forEach((blade, i) => {
+        blade.rotation.z = Math.sin(tankTime * (0.7 + currents[current] * 0.4) + i) *
+          0.08 * currents[current];
+      });
+      for (let i = 0; i < bubbleCount; i++) {
+        bubblePositions[i * 3 + 1] += dt * (0.14 + currents[current] * 0.08);
+        if (bubblePositions[i * 3 + 1] > 1.08) bubblePositions[i * 3 + 1] = 0;
+      }
+      bubbleGeometry.attributes.position.needsUpdate = true;
+      if (feeding) {
+        for (let i = 0; i < foodCount; i++) {
+          foodPositions[i * 3 + 1] -= dt * 0.16;
+          if (foodPositions[i * 3 + 1] < 0) foodPositions[i * 3 + 1] = 0.45;
+        }
+        foodGeometry.attributes.position.needsUpdate = true;
+      }
+    });
+  }
+  // B: a meteor timing game in the north-west corner. One button starts a
+  // ten-round game and strikes each round: stop the comet inside the golden
+  // arc to score, with accuracy points, a streak bonus, a shrinking target
+  // and a faster comet every round. Ten lamps record hits and misses.
+  // Connected to a multiplayer room it becomes a versus game instead: the
+  // host runs the rounds, everyone strikes once per round, and the highest
+  // score after ten rounds wins. Guests send their strike angle to the host,
+  // who judges it and broadcasts the scoreboard.
+  {
+    const game = roomPoint('B', -3.6, -4.35);
+    const boardY = 1.62, ringRadius = 0.78, rounds = 10;
+    box(game.x, 1.5, game.z, 2.7, 2.35, 0.14, wall);
+    box(game.x, 1.5, game.z + 0.09, 2.5, 2.15, 0.04, material(0x14202e));
+    box(game.x, 0.32, game.z + 0.45, 2.2, 0.64, 0.8, wood);
+    colliders.push({ minX: x + game.x - 1.35, maxX: x + game.x + 1.35,
+      minZ: z + game.z - 0.1, maxZ: z + game.z + 0.85, topY: 2.68 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(ringRadius, 0.025, 8, 72), trim);
+    ring.position.set(x + game.x, boardY, z + game.z + 0.14);
+    group.add(ring);
+    for (let i = 0; i < 24; i++) {
+      const star = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 5),
+        new THREE.MeshBasicMaterial({ color: 0xcfe8ff }));
+      const starAngle = i * 2.399, radius = 0.25 + (i * 37 % 100) / 100 * 0.85;
+      star.position.set(x + game.x + Math.cos(starAngle) * radius,
+        boardY + Math.sin(starAngle) * radius * 0.82, z + game.z + 0.12);
+      group.add(star);
+    }
+    const mp = () => host.plugins.get('multiplayer');
+    const connected = () => mp()?.isConnected?.() === true;
+    const selfId = () => mp()?.selfId?.() ?? 'local';
+    const isHost = () => !connected() || mp().isHost();
+    let state = 'idle', versus = false, round = 0, best = 0;
+    let angle = 0, targetAngle = Math.PI / 2, flash = 0, roundTime = 0, publishClock = 0;
+    let players = ['local'], scores = { local: 0 }, streaks = { local: 0 };
+    let struck = [], results = { local: [] }, winner = null;
+    const threshold = () => Math.max(0.34 - round * 0.018, 0.17);
+    const speed = () => (1.55 + round * 0.24) * (round % 2 ? -1 : 1);
+    const targetMaterial = new THREE.MeshBasicMaterial({ color: 0xf5bd68 });
+    let targetArc = null;
+    const drawTarget = () => {
+      if (targetArc) {
+        group.remove(targetArc);
+        targetArc.geometry.dispose();
+      }
+      targetArc = new THREE.Mesh(
+        new THREE.TorusGeometry(ringRadius, 0.055, 8, 24, threshold() * 2), targetMaterial);
+      targetArc.position.copy(ring.position);
+      targetArc.rotation.z = targetAngle - threshold();
+      group.add(targetArc);
+    };
+    drawTarget();
+    const cometMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const comet = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 12), cometMaterial);
+    group.add(comet);
+    const trail = [];
+    for (let i = 0; i < 6; i++) {
+      const ghost = new THREE.Mesh(new THREE.SphereGeometry(0.06 - i * 0.008, 10, 8),
+        new THREE.MeshBasicMaterial({
+          color: 0x75d9e8, transparent: true, opacity: 0.55 - i * 0.08, depthWrite: false
+        }));
+      group.add(ghost);
+      trail.push(ghost);
+    }
+    const lampMaterials = [];
+    for (let i = 0; i < rounds; i++) {
+      const lampMaterial = new THREE.MeshBasicMaterial({ color: 0x3a4a56 });
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), lampMaterial);
+      lamp.position.set(x + game.x - 1.02 + i * 0.227, 0.52, z + game.z + 0.14);
+      group.add(lamp);
+      lampMaterials.push(lampMaterial);
+    }
+    const buttonMaterial = new THREE.MeshBasicMaterial({ color: 0x76c98b });
+    box(game.x, 0.72, game.z + 0.45, 0.42, 0.16, 0.42, buttonMaterial);
+    const paintLamps = () => {
+      const own = results[selfId()] ?? [];
+      lampMaterials.forEach((lamp, i) => lamp.color.setHex(
+        own[i] === true ? 0x76c98b : own[i] === false ? 0xe15a5a : 0x3a4a56));
+    };
+    const newTarget = () => {
+      targetAngle = (round * 2.399 + 1.1) % (Math.PI * 2);
+      drawTarget();
+    };
+    const publish = () => {
+      if (!versus || !connected() || !isHost()) return;
+      hooks.emit('multiplayer:send', 'ai-test-meteor:state', {
+        state, round, targetAngle, angle, players, scores, streaks, struck, results, winner
+      });
+    };
+    const startGame = (versusGame) => {
+      versus = versusGame;
+      players = versus ? [selfId(), ...mp().members()] : ['local'];
+      scores = Object.fromEntries(players.map(id => [id, 0]));
+      streaks = Object.fromEntries(players.map(id => [id, 0]));
+      results = Object.fromEntries(players.map(id => [id, []]));
+      struck = [];
+      winner = null;
+      state = 'playing';
+      round = 0;
+      roundTime = 0;
+      angle = -Math.PI / 2;
+      paintLamps();
+      buttonMaterial.color.setHex(0xf5bd68);
+      newTarget();
+      publish();
+    };
+    const advance = () => {
+      round += 1;
+      struck = [];
+      roundTime = 0;
+      if (round >= rounds) {
+        state = 'finished';
+        const top = Math.max(...players.map(id => scores[id] ?? 0));
+        const leaders = players.filter(id => scores[id] === top);
+        winner = leaders.length === 1 ? leaders[0] : 'draw';
+        best = Math.max(best, scores[selfId()] ?? 0);
+        buttonMaterial.color.setHex(0x75d9e8);
+      } else {
+        newTarget();
+      }
+      paintLamps();
+      publish();
+    };
+    const judge = (id, atAngle) => {
+      if (state !== 'playing' || !players.includes(id) || struck.includes(id)) return;
+      const difference = Math.abs(Math.atan2(
+        Math.sin(atAngle - targetAngle), Math.cos(atAngle - targetAngle)));
+      const hit = difference <= threshold();
+      if (hit) {
+        streaks[id] += 1;
+        scores[id] += Math.round(100 * (1 - difference / threshold())) + (streaks[id] - 1) * 15;
+      } else {
+        streaks[id] = 0;
+      }
+      results[id][round] = hit;
+      struck.push(id);
+      if (id === selfId()) {
+        cometMaterial.color.setHex(hit ? 0x9be7a8 : 0xff8a8a);
+        flash = 0.45;
+        paintLamps();
+      }
+      if (struck.length >= players.length) advance();
+      else publish();
+    };
+    const applyState = (data) => {
+      if (!data || !Array.isArray(data.players) || !data.scores) return;
+      versus = true;
+      state = data.state;
+      round = data.round;
+      targetAngle = data.targetAngle;
+      players = data.players;
+      scores = data.scores;
+      streaks = data.streaks ?? {};
+      struck = data.struck ?? [];
+      results = data.results ?? {};
+      winner = data.winner ?? null;
+      const drift = Math.abs(Math.atan2(Math.sin(data.angle - angle), Math.cos(data.angle - angle)));
+      if (drift > 0.35) angle = data.angle;
+      if (state === 'finished') best = Math.max(best, scores[selfId()] ?? 0);
+      buttonMaterial.color.setHex(state === 'playing' ? 0xf5bd68 : 0x75d9e8);
+      drawTarget();
+      paintLamps();
+    };
+    hooks.on('multiplayer:event', (name, data, { id }) => {
+      if (!connected()) return;
+      if (isHost()) {
+        if (!mp().members().includes(id)) return;
+        if (name === 'ai-test-meteor:start' && state !== 'playing') startGame(true);
+        if (name === 'ai-test-meteor:strike' && data?.round === round &&
+          Number.isFinite(data.angle)) judge(id, data.angle);
+      } else if (id === mp().hostId() && name === 'ai-test-meteor:state') {
+        applyState(data);
+      }
+    });
+    const leader = () => players.reduce((top, id) =>
+      (scores[id] ?? 0) > (scores[top] ?? 0) ? id : top, players[0]);
+    const label = (id) => id === 'draw' ? text('meteor.draw')
+      : mp()?.memberLabel?.(id) ?? id;
+    exhibit('ai-test-meteor-strike', () => ({
+      target: { x: x + game.x, z: z + game.z + 1.45 }, reach: 0.75,
+      name: state === 'playing'
+        ? versus
+          ? text('meteor.versus', {
+            round: round + 1, score: scores[selfId()] ?? 0,
+            leader: label(leader()), leaderScore: scores[leader()] ?? 0
+          })
+          : text('meteor.playing', {
+            round: round + 1, score: scores.local, streak: streaks.local
+          })
+        : state === 'finished'
+          ? versus
+            ? text('meteor.versusFinished', {
+              score: scores[selfId()] ?? 0, winner: label(winner)
+            })
+            : text('meteor.finished', { score: scores.local, best })
+          : connected()
+            ? text('meteor.versusIdle', { players: mp().members().length + 1 })
+            : text('meteor.idle', { best }),
+      verb: text(state === 'playing' ? 'meteor.strike'
+        : connected() ? 'meteor.startVersus'
+          : state === 'finished' ? 'meteor.again' : 'meteor.start'),
+      run: () => {
+        if (state === 'playing') {
+          if (versus && connected() && !isHost()) {
+            if (!struck.includes(selfId())) {
+              struck.push(selfId());
+              hooks.emit('multiplayer:send', 'ai-test-meteor:strike', { round, angle });
+            }
+          } else {
+            judge(selfId(), angle);
+          }
+        } else if (connected()) {
+          if (isHost()) startGame(true);
+          else hooks.emit('multiplayer:send', 'ai-test-meteor:start', {});
+        } else {
+          startGame(false);
+        }
+      }
+    }));
+    hooks.on('frame', dt => {
+      if (!group.visible) return;
+      const currentSpeed = state === 'playing' ? speed() : 0.45;
+      angle += dt * currentSpeed;
+      if (flash > 0) {
+        flash -= dt;
+        if (flash <= 0) cometMaterial.color.setHex(0xffffff);
+      }
+      if (state === 'playing' && versus && connected() && isHost()) {
+        roundTime += dt;
+        publishClock += dt;
+        if (publishClock >= 0.25) {
+          publishClock = 0;
+          publish();
+        }
+        // Two full laps without striking counts as a miss, so a round
+        // never waits forever on one player.
+        if (roundTime > Math.PI * 4 / Math.abs(speed())) {
+          for (const id of players) {
+            if (!struck.includes(id)) {
+              streaks[id] = 0;
+              results[id][round] = false;
+              struck.push(id);
+            }
+          }
+          advance();
+        }
+      }
+      comet.position.set(x + game.x + Math.cos(angle) * ringRadius,
+        boardY + Math.sin(angle) * ringRadius, z + game.z + 0.18);
+      comet.scale.setScalar(1 + Math.max(flash, 0) * 0.9);
+      trail.forEach((ghost, i) => {
+        const behind = angle - Math.sign(currentSpeed) * (i + 1) * 0.09;
+        ghost.position.set(x + game.x + Math.cos(behind) * ringRadius,
+          boardY + Math.sin(behind) * ringRadius, z + game.z + 0.16);
+      });
+      targetMaterial.color.setHex(state === 'playing' ? 0xf5bd68 : 0x8a7648);
+    });
+  }
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
   const portal = host.plugins.get('portal');
