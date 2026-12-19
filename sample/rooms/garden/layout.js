@@ -56,7 +56,7 @@ export const GARDEN_PATHS = [
   { id: 'ryokan-forecourt', kind: 'rect', x: RYOKAN_SITE.x, z: -26.0, width: 11, depth: 4.3 },
   { id: 'play-court', kind: 'disc', x: -14.5, z: 8.5, radius: 4 },
   { id: 'photo-court', kind: 'disc', x: -14.5, z: -8.5, radius: 3.4 },
-  { id: 'fambia-factory-walk', kind: 'curve', width: 2.8, points: [[-12.4, -13.2], [-15, -18], [-18, -24], [-19, -30]] }
+  { id: 'fambia-factory-walk', kind: 'curve', width: 2.8, points: [[-12.4, -13.2], [-10.4, -16.5], [-11, -20], [-18, -25], [-19, -30]] }
 ];
 // Walks are routes that furniture must keep clear of.
 export const WALKWAYS = GARDEN_PATHS.filter(p => p.kind === 'curve' || p.kind === 'ring');
