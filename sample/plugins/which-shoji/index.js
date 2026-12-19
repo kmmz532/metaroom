@@ -1,3 +1,4 @@
+import { renderFailureFrame } from '../night-hotel/api/failure-sequence.js';
 import * as THREE from 'three';
 import { clearApproach, shortApproach, createCheckpointStore, failureFrame, createStamina, HORROR_DIFFICULTIES } from '../night-hotel/api/index.js';
 import { createSurfaceView } from 'metaroom/ui/surface-view.js';
@@ -301,7 +302,7 @@ export default function whichShoji() {
         }
         if (playing) touchUi.update(Boolean(run.failure), Boolean(run.failure || run.complete));
         gameHud.hidden = !playing;
-        if (!playing || !run.failure) delete gameHud.dataset.ending;
+        if (!playing || !run.failure) renderFailureFrame(gameHud, curtain, null);
         progress.hidden = !playing;
         if (!playing) { curtain.hidden = true; if (ledger.active()) ledger.close({ instant: true }); return; }
         const room = currentRoom(), pos = player.group.position;
@@ -325,10 +326,7 @@ export default function whichShoji() {
           if (!failureClock) playSound('failure', .8);
           failureClock += step;
           const frame = failureFrame(failureClock, reducedMotion.matches);
-          curtain.hidden = false;
-          gameHud.dataset.ending = frame.stage;
-          curtain.style.setProperty('--darkness', String(frame.darkness));
-          curtain.style.setProperty('--ending-title', String(frame.title));
+          renderFailureFrame(gameHud, curtain, frame);
           if (frame.ready && !resultShown) resultShown = openResult();
         }
         const label = roomKanji(Math.min(room, ROOM_COUNT - 1)) + ' / ' + daijiNumber(ROOM_COUNT);
