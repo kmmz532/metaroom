@@ -177,7 +177,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
         furnace.output = 0;
         notify('collectedIngot');
       } else if (furnace.remaining <= 0 && furnace.buffer >= 2) {
-        inventory['raw-ore'] -= 2;
+        furnace.buffer -= 2;
         furnace.remaining = 3;
         notify('smelting');
       } else if (furnace.remaining <= 0) notify('needOre');
@@ -206,6 +206,19 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
   hooks.on('frame', dt => {
     if (!active()) return;
     let changed = false;
+    for (const roller of rollers) roller.rotation.z += dt * 5;
+    for (let i = beltCargo.length - 1; i >= 0; i--) {
+      const cargo = beltCargo[i];
+      cargo.progress += dt * 1.45;
+      cargo.group.position.x = -2.65 + cargo.progress;
+      if (cargo.progress >= 5.3) {
+        beltGroup.remove(cargo.group);
+        beltCargo.splice(i, 1);
+        furnace.buffer++;
+        notify('oreDelivered');
+        changed = true;
+      }
+    }
     if (furnace.remaining > 0) {
       furnace.remaining = Math.max(0, furnace.remaining - dt);
       furnaceFire.material.emissiveIntensity = 1.1 + Math.sin(performance.now() / 120) * 0.35;
