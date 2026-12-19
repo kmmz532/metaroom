@@ -242,7 +242,7 @@ export function createWhichShoji(group) {
         solid.push(collider(0, z, ROOM_WIDTH, low.depth, { crouchPass: true }));
       }
     }
-    if (plan?.mode === 'key') {
+    if (plan?.mode === 'key' || plan?.loot) {
       // Three low lacquer boxes along the clear inner edge of the furniture.
       for (const [slot, [x, offset]] of [[-1.40, -1.1], [1.40, .20], [-1.40, 1.15]].entries()) {
         const z = centre + offset;
