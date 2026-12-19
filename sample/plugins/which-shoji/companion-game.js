@@ -248,10 +248,16 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       // Explore without targeting the hidden clue coordinates.
       if (hard && !chase && plan.mode === 'puzzle' && (plan.clues.some((_, slot) => !knownClues.has(`${room}:${slot}`)) || plan.crests.some((_, slot) => !knownDoors.has(`${room}:${slot}`)))) {
         const origin = spawn(room);
-        const phase = Math.floor(helpTime / 3) % 8;
-        const angle = phase * Math.PI / 4;
-        const goal = { x: origin.x + Math.cos(angle) * 2, z: origin.z + Math.sin(angle) * 2 };
-        return go(locate(goal) === room ? goal : origin, { busy: true, reach: .3 });
+        const phase = Math.floor(helpTime / 4) % 24;
+        const angle = (phase % 8) * Math.PI / 4;
+        const radius = [1.5, 2.8, 4][Math.floor(phase / 8)];
+        const goal = { x: origin.x + Math.cos(angle) * radius, z: origin.z + Math.sin(angle) * radius };
+        if (locate(goal) !== room) return go(origin, { busy: true, reach: .3 });
+        if (distance(at, goal) < .45) {
+          const scan = angle + (helpTime % 4) * Math.PI / 2;
+          return intent({ busy: true, face: { x: at.x + Math.cos(scan), z: at.z + Math.sin(scan) } });
+        }
+        return go(goal, { busy: true, reach: .3 });
       }
       const index = shojiDoorChoice(plan, run.sequenceStep(room));
       const door = world.doors.find(d => d.room === room && d.index === index);
