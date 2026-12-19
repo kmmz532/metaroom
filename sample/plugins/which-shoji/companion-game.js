@@ -185,7 +185,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         if (canSee(spot.target)) knownShelters.add(shelterKey(spot));
       }
       for (const clue of world.clueTargets?.(room) ?? []) {
-        if (canSee(clue.target)) knownClues.set(`${room}:${clue.slot}`, clue.crest ?? run.plan[room]?.clues[clue.slot]);
+        if (canSee(clue.target)) knownClues.set(`${room}:${clue.slot}`, clue.crest);
       }
       for (const door of world.doors) {
         if (door.room === room && canSee(door.target)) knownDoors.set(`${room}:${door.index}`, door.crest);
