@@ -105,8 +105,11 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         if (run.difficulty === 'hard') {
           sprinting = Boolean(motion.run && motion.goal && !stamina.spent && !stamina.exhausted);
           motion.run = sprinting;
+          if (motion.goal && !motion.crouch) motion.moveSpeed = stamina.spent ? 2.15 : sprinting ? (stamina.value > 50 ? 4.2 : 3) : 1.6;
+          motion.rescue = false;
           if (stamina.exhausted) {
             delete motion.goal; delete motion.fixed;
+            motion.moveSpeed = 0;
             motion.busy = true;
             motion.action = { ...motion.action, ...stamina.action };
           }
