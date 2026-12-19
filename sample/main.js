@@ -150,7 +150,6 @@ const gates = [
     rotation: 0,
     color: 0xf59e0b,
     name: 'Fambia Factory',
-    view: 'fambia-factory/portal-view'
   },
   {
     id: 'to-fambia-garden', pair: 'to-fambia-factory',
