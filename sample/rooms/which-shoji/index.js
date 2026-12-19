@@ -377,6 +377,18 @@ export function createWhichShoji(group) {
       // Three low lacquer boxes along the clear inner edge of the furniture.
       for (const [slot, entry] of shojiChestLayout(plan, annex).entries()) {
         const { x } = entry, z = centre + entry.z;
+        if (plan.loot && slot === 0 && index % 2 === 0) {
+          // A small covered basket provides an alternative search container.
+          const basket = new THREE.Mesh(new THREE.CylinderGeometry(.26, .20, .27, 16, 1, true), m.wood);
+          basket.position.set(x, .165, z); part.add(basket);
+          const bottom = new THREE.Mesh(new THREE.CylinderGeometry(.20, .20, .06, 16), m.wood);
+          bottom.position.set(x, .04, z); part.add(bottom);
+          const lid = moving(new THREE.Mesh(new THREE.CylinderGeometry(.28, .28, .05, 16), m.wood));
+          lid.position.set(x, .36, z); keep.add(lid);
+          obstacle(x, z, .56, .56, .4);
+          chests.push({ room: index, slot, kind: 'basket', lid, z, target: { x: SHOJI_ORIGIN.x + entry.targetX, z: SHOJI_ORIGIN.z + centre + entry.targetZ } });
+          continue;
+        }
         // Hollow wooden chest: floor and four separate walls.
         box(part, m.lacquer, x, .035, z, .55, .07, .47);
         for (const side of [-1, 1]) {
@@ -671,6 +683,11 @@ export function createWhichShoji(group) {
     const passing = risk && ['passing', 'chase'].includes(encounter.phase);
     for (const chest of chests) {
       const opened = run?.searched(chest.room, chest.slot);
+      if (chest.kind === 'basket') {
+        chest.lid.position.y = THREE.MathUtils.damp(chest.lid.position.y, opened ? .43 : .36, 8, dt);
+        chest.lid.position.z = THREE.MathUtils.damp(chest.lid.position.z, chest.z + (opened ? -.48 : 0), 8, dt);
+        continue;
+      }
       chest.lid.rotation.x = THREE.MathUtils.damp(chest.lid.rotation.x, opened ? -1.05 : 0, 8, dt);
       const angle = chest.lid.rotation.x;
       chest.lid.position.z = chest.z - .255 + .255 * Math.cos(angle);
