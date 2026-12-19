@@ -220,7 +220,12 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   const updatePlant = () => {
     plant.visible = growth > 0;
     plant.scale.setScalar(0.18 + growth * 0.82);
-    flower.visible = growth >= 1;
+    // The bud opens during the final third of growth, so visitors can
+    // see that watering is progressing before the harvest becomes available.
+    const bloomProgress = THREE.MathUtils.clamp((growth - 0.65) / 0.35, 0, 1);
+    const opening = bloomProgress * bloomProgress * (3 - 2 * bloomProgress);
+    flower.visible = bloomProgress > 0;
+    flower.scale.set(0.2 + opening * 0.8, 0.65 + opening * 0.35, 0.2 + opening * 0.8);
   };
   updatePlant();
   const nurseryTarget = { x: x + nurseryX - 1.1, z: z + nurseryZ };
