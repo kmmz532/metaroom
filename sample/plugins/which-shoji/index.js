@@ -352,7 +352,8 @@ export default function whichShoji() {
         progress.classList.toggle('danger', Boolean(e || run.failure));
         const urgent = Boolean(e || run.failure);
         instruction(detail, urgent, urgent);
-        const items = [run.charm ? t('sample.shoji.charm') : '', run.hasKey(room) && run.next === room ? t('sample.shoji.keyCarried') : ''].filter(Boolean);
+        const items = run.inventory.map(code => t('sample.shoji.' + code));
+        if (run.hasKey(room) && run.next === room) items.unshift(t('sample.shoji.keyCarried'));
         slots.forEach(({ slot, label }, i) => {
           const item = items[i] || '';
           if (label.textContent !== item) label.textContent = item;
