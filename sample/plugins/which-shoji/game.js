@@ -51,7 +51,15 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     for (const [index, remaining] of dimmed) {
       if (remaining <= dt) dimmed.delete(index); else dimmed.set(index, remaining - dt);
     }
-    if (encounter?.kind === 'chase' && room > encounter.room && next > encounter.room) finishEncounter();
+    if (encounter?.kind === 'chase' && room > encounter.room && next > encounter.room) {
+      const continuous = encounter.room >= 50 && room <= 54 && room === encounter.room + 1;
+      finishEncounter();
+      if (continuous) {
+        visited.add(room);
+        startEncounter(room, 'chase');
+        phase('chase', hard ? 10 : 12);
+      }
+    }
     visit(room);
     if (!encounter) return;
     const e = encounter;
@@ -74,7 +82,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     }
   }
   function canOpen(room) {
-    return !failure && !complete && room === next && cooldown <= 0 &&
+    return !failure && !complete && room === next && cooldown <= 0 && !blackouts.has(room) &&
       (!encounter || encounter.kind === 'chase' && encounter.phase === 'chase');
   }
   function isSelected(room, door) {
@@ -83,7 +91,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   function wrong(room) {
     mistakes++; step = 0; penalty = 'delay';
     // No lethal surprises in the tutorial or at recovery checkpoints.
-    const protectedRoom = room <= 2 || CHECKPOINTS.includes(room + 1);
+    const protectedRoom = room <= 2 || checkpoints.includes(room + 1);
     cooldown = encounter?.kind === 'chase' ? 1 : 2.2;
     dimmed.set(room, 6);
     const count = (wrongs.get(room) ?? 0) + 1;
