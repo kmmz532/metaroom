@@ -81,16 +81,32 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     // A missing-crest room shows both wrong crests, one scroll on each wall.
     world.update(.016, camera, 3);
     const hidingSpots = world.shelters.filter(s => s.room === 3);
-    assert.equal(hidingSpots.length, 2);
-    assert.equal(new Set(hidingSpots.map(s => s.kind)).size, 2);
+    // The tea room retains both rear refuges and uses its existing low table.
+    assert.deepEqual(hidingSpots.map(s => s.kind).sort(), ['closet', 'screen', 'table']);
     for (const spot of hidingSpots) {
-      assert.ok(world.isHidden(3, { ...spot.position, y: 0 }));
-      assert.equal(world.isHidden(3, { ...spot.target, y: 0 }), false);
+      const explicit = spot.kind !== 'screen';
+      assert.equal(world.isHidden(3, { ...spot.position, y: 0 }), !explicit);
+      assert.equal(world.isHidden(3, { ...spot.position, y: 0 }, true), true);
+      assert.equal(world.isHidden(3, { ...spot.target, y: 0 }, true), false);
+      assert.equal(world.colliders().some(b => spot.target.x > b.minX - .24 && spot.target.x < b.maxX + .24 &&
+        spot.target.z > b.minZ - .24 && spot.target.z < b.maxZ + .24), false);
+      if (explicit) assert.ok(world.colliders().some(b => spot.position.x > b.minX && spot.position.x < b.maxX &&
+        spot.position.z > b.minZ && spot.position.z < b.maxZ));
     }
-    const shelter = world.shelters.find(s => s.room === 3);
-    assert.ok(shelter);
-    assert.ok(world.isHidden(3, { ...shelter.position, y: 0 }));
-    assert.equal(world.isHidden(3, { ...shelter.target, y: 0 }), false);
+    const closet = hidingSpots.find(s => s.kind === 'closet');
+    const original = closet.closetDoor.leaf.position.z;
+    world.update(.1, camera, 3, false, null, [], [{ ...closet.position, y: 0 }]);
+    assert.equal(closet.closetDoor.occupied, true);
+    assert.notEqual(closet.closetDoor.leaf.position.z, original);
+    world.update(1, camera, 3, true, null, [], []);
+    assert.equal(closet.closetDoor.occupied, false);
+    assert.equal(closet.closetDoor.leaf.position.z, original);
+    const portableLight = scene.getObjectByName('which-shoji-portable-light');
+    assert.ok(portableLight);
+    world.update(.1, camera, 3, true, null, [], [], [{ position: world.spawn(3), seconds: 12 }]);
+    assert.ok(portableLight.intensity > 0);
+    world.update(.1, camera, 3, true);
+    assert.equal(portableLight.intensity, 0);
     // Bedding stays solid outside the explicit hide action, and its exposed
     // approach is clear even after the room and colliders are transformed.
     world.update(.016, camera, 11);

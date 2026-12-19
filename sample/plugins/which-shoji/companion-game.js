@@ -1,3 +1,4 @@
+import { requiresCover, shojiShelterContains } from '../../rooms/which-shoji/shelter-layout.js';
 import { fearAction, fearLevel } from '../night-hotel/api/fear-state.js';
 import { ROOM_COUNT, SHOJI_AREA } from '../../rooms/which-shoji/layout.js';
 
@@ -104,10 +105,10 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         return go(target.target, { busy: true, accept: p => reachable(p, target.target, kind === 'door' ? 1.45 : 1.25) });
       };
       const needShelter = (e && e.kind !== 'chase' && room <= e.room) || order === 'hide';
-      // When a companion has entered bedding, keep its logical body in the
+      // When a companion has entered covered furniture, keep its logical body in the
       // shelter while hiding the rendered avatar. Explicitly leave before pathfinding.
-      const covered = hiding?.kind === 'futon' && world.isHidden(room, at, true);
-      if (hiding?.kind === 'futon' && !needShelter) {
+      const covered = requiresCover(hiding) && shojiShelterContains(hiding, room, at, true);
+      if (requiresCover(hiding) && !needShelter) {
         if (distance(at, hiding.target) > .12) {
           busy = true;
           return intent({ fixed: { ...hiding.target, yaw: body.heading }, busy: true });
@@ -123,6 +124,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         // Listener reacts to movement. Do not run toward a passing spirit from behind.
         if (e?.kind === 'listener') return intent({ busy: true });
         if (world.isHidden(room, at)) { hiding = null; return intent({ busy: true }); }
+        if (hiding && !shelterAvailable(hiding, body.id)) hiding = null;
         const shelter = hiding?.room === room ? hiding :
           closest(world.shelters, at, room, spot => shelterAvailable(spot, body.id));
         if (!shelter && e?.room === room && e.kind !== 'chase') {
@@ -165,6 +167,10 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       }
       if (room !== run.next) return intent({});
       const plan = run.plan[room];
+      if (!e && (run.isBlackout(room) || run.isDimmed(room)) && !run.lanternFor(body.id)) {
+        const slot = run.inventoryFor(body.id).indexOf('lantern');
+        if (slot >= 0 && act(body.id, 'use', room, slot, body)) return intent({ busy: true });
+      }
       if (run.isBlackout(room)) return perform('lamp', closest(world.lamps, at, room));
       if (!e && plan.amulet && !run.charmTaken(room) && !run.inventoryFor(body.id).includes('charm') &&
           run.inventoryFor(body.id).length < 4) {

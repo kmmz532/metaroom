@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createShojiRun } from '../plugins/which-shoji/game.js';
+import { createShojiRun, LANTERN_SECONDS } from '../plugins/which-shoji/game.js';
 import { createShojiCompanion, shojiHorrorPhase } from '../plugins/which-shoji/companion-game.js';
 import { updateShojiParty } from '../plugins/which-shoji/party.js';
-import { futonShelter, shojiShelterContains } from '../rooms/which-shoji/shelter-layout.js';
+import { futonShelter, tableShelter, shojiShelterContains } from '../rooms/which-shoji/shelter-layout.js';
 
 test('every pursuit wing has one introductory warning and continuous chase music', () => {
   for (const difficulty of ['classic', 'hard']) for (const [first, last] of [[33, 35], [50, 54], [73, 75]]) {
@@ -34,7 +34,7 @@ test('a full bag leaves loot available until the visitor discards something', ()
   assert.equal(run.search(room, slot), 'full');
   assert.equal(run.searched(room, slot), false);
   assert.equal(run.discardItem(0), true);
-  assert.ok(['charm', 'herb', 'talisman'].includes(run.search(room, slot)));
+  assert.ok(['charm', 'herb', 'talisman', 'lantern'].includes(run.search(room, slot)));
   assert.equal(run.searched(room, slot), true);
   assert.equal(run.inventory.length, 4);
 });
@@ -117,4 +117,74 @@ test('MetAI enters and leaves a futon without standing on the mattress', () => {
   assert.notEqual(leaving.action.concealed, true);
   body.position = shelter.target;
   assert.equal(update().fixed, undefined);
+});
+
+
+test('portable lanterns consume one item, expire, and synchronize independently per visitor', () => {
+  const run = createShojiRun(1, 0);
+  assert.equal(run.applySnapshot({ ...run.snapshot(), inventory: ['lantern','lantern'], bags: [['peer',['lantern']]] }), true);
+  assert.equal(run.useItem(0, () => false), true);
+  assert.equal(run.lanternFor(), LANTERN_SECONDS);
+  assert.deepEqual(run.inventory, ['lantern']);
+  assert.equal(run.useItem(0, () => false), false);
+  assert.equal(run.lanternFor('peer'), 0);
+  run.tick(2, { room: 0 });
+  assert.equal(run.useItem(0, () => false, 'peer'), true);
+  assert.equal(run.lanternFor(), LANTERN_SECONDS - 2);
+  const guest = createShojiRun(1, 0);
+  assert.equal(guest.applySnapshot(run.snapshot()), true);
+  assert.equal(guest.lanternFor('peer'), LANTERN_SECONDS);
+  assert.equal(guest.lanternFor(), LANTERN_SECONDS - 2);
+  run.tick(LANTERN_SECONDS - 1, { room: 0 });
+  assert.equal(run.lanternFor(), 0);
+  assert.equal(run.lanternFor('peer'), 1);
+  assert.equal(run.useItem(0, () => false), true);
+  assert.equal(run.eliminate('peer','procession'), true);
+  assert.equal(run.lanternFor('peer'), 0);
+});
+
+test('lanterns can be collected from optional supply rooms; old snapshots remain valid', () => {
+  let fixture;
+  for (let seed = 0; seed < 20 && !fixture; seed++) {
+    const plan = createShojiRun(seed).plan;
+    const room = plan.findIndex((p, i) => p.loot && (seed + i) % 4 === 1);
+    if (room >= 0) fixture = { seed, room, slot: plan[room].keySlot };
+  }
+  assert.ok(fixture);
+  const run = createShojiRun(fixture.seed, fixture.room);
+  const { lanterns, ...old } = run.snapshot();
+  assert.deepEqual(lanterns, []);
+  assert.equal(run.applySnapshot(old), true);
+  assert.equal(run.search(fixture.room, fixture.slot), 'lantern');
+  assert.equal(run.applySnapshot({ ...run.snapshot(), lanterns: [['local', LANTERN_SECONDS + 1]] }), false);
+});
+
+test('MetAI uses the same explicit covered state under a table and inside a closet', () => {
+  for (const spot of [tableShelter(2.75, .2), { kind: 'closet', x: 3.02, z: 2.74, targetX: 1.86, targetZ: 2.74,
+    minX: 2.38, maxX: 3.66, minZ: 2.36, maxZ: 3.12 }]) {
+    const run = createShojiRun(1, 3);
+    const shelter = { ...spot, room: 3, bounds: spot, position: { x: spot.x, y: 0, z: spot.z },
+      target: { x: spot.targetX, y: 0, z: spot.targetZ } };
+    const body = { id: 'ai', position: shelter.target, heading: 0 };
+    const world = {
+      roomAt: () => 3, contains: () => true, spawn: () => shelter.target, yaw: () => 0,
+      isHidden: (...args) => shojiShelterContains(shelter, ...args),
+      doors: [], chests: [], shelters: [shelter], charms: [], lamps: [], colliders: () => [], lowClearance: () => false
+    };
+    let available = false;
+    const ai = createShojiCompanion({ session: () => run, world, paused: () => false, join() {}, leave() {},
+      partyId: id => id, act: () => false, reachable: () => true, shelterAvailable: () => available });
+    const people = [{ id: 'local', position: shelter.target }];
+    const update = () => ai.update(body, 'follow', .1, { people });
+    assert.equal(update().place, true);
+    run.visit(3);
+    assert.equal(update().fixed, undefined);
+    available = true;
+    assert.deepEqual(update().fixed, { ...shelter.position, yaw: 0 });
+    body.position = shelter.position;
+    assert.equal(update().action.shojiCovered, true);
+    run.tick(7, { room: 3, cooperative: true });
+    run.tick(2.6, { room: 3, cooperative: true });
+    assert.deepEqual(update().fixed, { ...shelter.target, yaw: 0 });
+  }
 });

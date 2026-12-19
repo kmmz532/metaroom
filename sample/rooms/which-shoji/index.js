@@ -6,7 +6,7 @@ import { createChaseCreature } from '../night-hotel/chase-creature.js';
 import { chaseLowPass, lowPassOverlap, interpolateChaseRoute } from '../night-hotel/chase-layout.js';
 import { createShojiSpatialMap, shojiChestLayout } from './spatial.js';
 import { updateShojiDoor, shojiDoorPassable } from './door-state.js';
-import { shojiShelterLayout, futonShelter, shojiShelterContains } from './shelter-layout.js';
+import { shojiShelterLayout, futonShelter, tableShelter, requiresCover, shojiShelterContains } from './shelter-layout.js';
 import { charmModel } from './items.js';
 import { createEntrance, slideEase } from './entrance.js';
 import { createFurnishings } from './furnishings.js';
@@ -32,11 +32,13 @@ export function createWhichShoji(group) {
   let currentPlan = ROOMS, runStart = 0, openedThrough = 0, firstDoor = null, windowKey = '', windowRooms = [];
   let map = createShojiSpatialMap(ROOMS);
   const bounds = { ...map.bounds }, exitAnchor = { ...map.exitAnchor };
+  let portableLight = null;
   let terminal = null, entrance = null, apparition = null, chaser = null, blankMarker = null, sealMarker = null;
   const crestMaterials = new Map(), presenceMaterials = new Map(), lanternMaterials = new Map();
   // Boxes of the same size and surface share a geometry. A room merges them once it is complete.
   const geometries = new Map();
-  let m, furnishings, pendingFuton;
+  let m, furnishings;
+  const furnitureShelters = [];
   function shape(name, material, make) {
     const key = name + ',' + material.userData.surface?.kind;
     if (!geometries.has(key)) {
@@ -137,7 +139,7 @@ export function createWhichShoji(group) {
     }
   }
   function room(index) {
-    pendingFuton = null;
+    furnitureShelters.length = 0;
     const placement = map.rooms[index], bend = placement.bend || 0, annex = map.annexes[index];
     const centre = roomCentre(index), type = ROOMS[index]?.name ?? 'exit', theme = chapterAt(index), plan = currentPlan[index];
     const solidStart = solid.length, supportStart = supports.length, doorStart = doors.length, chestStart = chests.length, shelterStart = shelters.length, lampStart = lamps.length, charmStart = charms.length;
@@ -389,32 +391,53 @@ export function createWhichShoji(group) {
       // a co-op member is still in a previous room. Avoid blocking furniture.
       const occupied = solid.slice(solidStart).map(b => ({ minX: b.minX - SHOJI_ORIGIN.x, maxX: b.maxX - SHOJI_ORIGIN.x,
         minZ: b.minZ - SHOJI_ORIGIN.z - centre, maxZ: b.maxZ - SHOJI_ORIGIN.z - centre }));
-      if (pendingFuton) {
-        const { x, z, quilt } = pendingFuton;
-        const spot = futonShelter(x, z - centre);
+      for (const { kind, x, z, quilt } of furnitureShelters) {
+        const spot = (kind === 'futon' ? futonShelter : tableShelter)(x, z - centre);
         const target = { x: SHOJI_ORIGIN.x + spot.targetX, z: SHOJI_ORIGIN.z + centre + spot.targetZ };
         const clear = !occupied.some(b => spot.targetX + .3 > b.minX && spot.targetX - .3 < b.maxX &&
           spot.targetZ + .3 > b.minZ && spot.targetZ - .3 < b.maxZ);
         if (clear) {
-          keep.add(moving(quilt));
+          if (quilt) keep.add(moving(quilt));
           shelters.push({ room: index, kind: spot.kind, target, quilt,
             position: { x: SHOJI_ORIGIN.x + x, z: SHOJI_ORIGIN.z + z },
             bounds: collider(x, z, spot.maxX - spot.minX, spot.maxZ - spot.minZ) });
         }
       }
-      for (const spot of shojiShelterLayout(occupied, plan.clueSide)) {
+      for (const spot of shojiShelterLayout(occupied, plan.clueSide, ['guest', 'old', 'tea', 'store'].includes(type))) {
         const { x, width, screenZ, targetX, z, kind } = spot;
         const front = centre + screenZ;
+        let closetDoor = null;
         if (kind === 'screen') byobu(part, x, front, width, 1.94);
-        else {
+        else if (kind === 'closet') {
+          // Three fixed faces and a sliding inner face. The entire footprint
+          // stays solid; entry/exit use the same explicit action as bedding.
+          const depth = 1.12, back = front + depth, edge = x - width / 2;
+          fusuma(part, x, front, width, 2.10);
+          box(part, m.wood, x, 1.05, back, width, 2.10, .08);
+          box(part, m.wood, x + width / 2, 1.05, front + depth / 2, .08, 2.10, depth);
+          box(part, m.wood, x, 2.14, front + depth / 2, width + .06, .10, depth);
+          const frame = new THREE.Group();
+          frame.position.set(edge, 0, front + depth / 2);
+          frame.rotation.y = Math.PI / 2;
+          part.add(frame);
+          box(frame, m.wood, 0, .035, 0, depth, .07, .09);
+          box(frame, m.wood, 0, 2.08, 0, depth, .07, .09);
+          fusuma(frame, depth / 4, 0, depth / 2, 2.05);
+          const leaf = moving(new THREE.Group()); keep.add(leaf);
+          leaf.position.set(edge - .04, 0, front + depth * .75);
+          leaf.rotation.y = Math.PI / 2;
+          fusuma(leaf, 0, 0, depth / 2, 2.05);
+          closetDoor = { leaf, base: leaf.position.z, time: 0, occupied: false };
+          solid.push(collider(x, front + depth / 2, width, depth));
+        } else {
           // A shallow linen alcove with an opaque fusuma and open inner side.
           fusuma(part, x, front, width, 2.10);
           box(part, m.wood, x, 2.20, front, width + .06, .16, .28);
           box(part, m.wood, x + spot.side * (width / 2 - .03), 1.10, front, .09, 2.20, .12);
         }
-        solid.push(collider(x, front, width, .15));
+        if (kind !== 'closet') solid.push(collider(x, front, width, .15));
         sign(part, '隠', x, kind === 'screen' ? 2.11 : 2.40, front + .055, .34, .36);
-        shelters.push({ room: index, kind, target: { x: SHOJI_ORIGIN.x + targetX, z: SHOJI_ORIGIN.z + centre + z },
+        shelters.push({ room: index, kind, closetDoor, target: { x: SHOJI_ORIGIN.x + targetX, z: SHOJI_ORIGIN.z + centre + z },
           position: { x: SHOJI_ORIGIN.x + x, z: SHOJI_ORIGIN.z + centre + z },
           bounds: collider(x, centre + z, 1.28, .76) });
       }
@@ -510,7 +533,7 @@ export function createWhichShoji(group) {
   }
   function* build() {
     m = createShojiMaterials();
-    furnishings = createFurnishings({ box, shape, obstacle, registerFuton: spot => { pendingFuton = spot; }, materials: m });
+    furnishings = createFurnishings({ box, shape, obstacle, registerFurnitureShelter: spot => furnitureShelters.push(spot), materials: m });
     for (const [crest, label] of Object.entries(CREST_LABELS)) crestMaterials.set(crest, makeSign(label));
     for (const theme of CHAPTERS) {
       if (!presenceMaterials.has(theme.presence)) presenceMaterials.set(theme.presence, makePresenceMaterial(theme.presence));
@@ -527,6 +550,10 @@ export function createWhichShoji(group) {
       const light = new THREE.PointLight(0xffcf91, 0, 8.2, 2);
       group.add(light); lightPool.push(light);
     }
+    // A single additional non-shadow-casting light keeps the shader light
+    // count bounded even when several party members light lanterns.
+    portableLight = new THREE.PointLight(0xffbd71, 0, 5.6, 2);
+    portableLight.name = 'which-shoji-portable-light'; group.add(portableLight);
     for (const index of roomWindow(runStart, runStart)) {
       if (!rooms.has(index)) room(index);
       yield;
@@ -565,6 +592,7 @@ export function createWhichShoji(group) {
     if (m) { for (const index of [...rooms.keys()]) releaseRoom(index); ensureAround(start); }
     if (apparition) apparition.visible = false;
     if (chaser) chaser.visible = false;
+    if (portableLight) portableLight.intensity = 0;
   }
   function markProgress(next, chosen = null) {
     openedThrough = next; firstDoor = chosen;
@@ -602,15 +630,31 @@ export function createWhichShoji(group) {
     windowRooms = wanted;
     for (const [i, record] of rooms) for (const cap of record.rearCaps) cap.visible = !rooms.has(i - 1);
   }
-  function update(dt, camera, room, reduced = false, run = null, occupied = [], concealed = []) {
+  function update(dt, camera, room, reduced = false, run = null, occupied = [], concealed = [], lightSources = []) {
     ensureAround(room, occupied);
     // Dim the current lantern briefly when an incorrect shoji is opened.
     const pressure = doors.reduce((value, door) => door.room === room && !door.correct ? Math.max(value, door.timeout) : value, 0);
     const encounter = run?.encounter;
-    for (const shelter of shelters) if (shelter.quilt) {
-      const occupied = concealed.some(pos => shojiShelterContains(shelter, shelter.room, pos, true));
-      shelter.quilt.scale.y = reduced ? (occupied ? 2.5 : 1) : THREE.MathUtils.damp(shelter.quilt.scale.y, occupied ? 2.5 : 1, 9, dt);
-      shelter.quilt.position.y = .19 + .065 * (shelter.quilt.scale.y - 1);
+    if (portableLight) {
+      const source = lightSources[0];
+      if (source) portableLight.position.set(source.position.x - SHOJI_ORIGIN.x,
+        (source.position.y ?? 0) + .85, source.position.z - SHOJI_ORIGIN.z);
+      const amount = source ? 4 * Math.min(1, source.seconds / 3) : 0;
+      portableLight.intensity = reduced ? amount : THREE.MathUtils.damp(portableLight.intensity, amount, 8, dt);
+    }
+    for (const shelter of shelters) {
+      if (!shelter.quilt && !shelter.closetDoor) continue;
+      const inside = concealed.some(pos => shojiShelterContains(shelter, shelter.room, pos, true));
+      if (shelter.quilt) {
+        shelter.quilt.scale.y = reduced ? (inside ? 2.5 : 1) : THREE.MathUtils.damp(shelter.quilt.scale.y, inside ? 2.5 : 1, 9, dt);
+        shelter.quilt.position.y = .19 + .065 * (shelter.quilt.scale.y - 1);
+      }
+      if (shelter.closetDoor) {
+        const door = shelter.closetDoor;
+        if (door.occupied !== inside) { door.occupied = inside; door.time = .64; }
+        door.time = Math.max(0, door.time - dt);
+        door.leaf.position.z = door.base - (reduced ? 0 : .46 * Math.sin(Math.PI * door.time / .64));
+      }
     }
     for (const lamp of lamps) lamp.indicator.visible = !run?.isBlackout(lamp.room);
     for (const charm of charms) charm.object.visible = !run?.charmTaken(charm.room);
@@ -719,7 +763,7 @@ export function createWhichShoji(group) {
       return surfaceAt(local.x, y, roomCentre(index) + local.z);
     },
     isHidden: (room, pos, concealed = false) => shelters.some(s => shojiShelterContains(s, room, pos, concealed)),
-    futonAt: (room, pos) => shelters.find(s => s.kind === 'futon' && shojiShelterContains(s, room, pos, true)), terminal: () => terminal, entrance: () => entrance,
+    coveredShelterAt: (room, pos) => shelters.find(s => requiresCover(s) && shojiShelterContains(s, room, pos, true)), terminal: () => terminal, entrance: () => entrance,
     doorsMoving: () => doors.some(door => door.slid !== (door.open ? 1 : 0)), supports: () => supports,
     lowClearance: (pos, radius = .25) => solid.some(c => c.crouchPass && lowPassOverlap(c, pos, radius)),
     colliders: (crouched = false) => {

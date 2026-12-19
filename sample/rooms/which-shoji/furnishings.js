@@ -33,7 +33,7 @@ const TURNED = {
   lanternRoof: [[0, 0], [.130, 0], [.270, -.015], [.275, .015], [.150, .100], [.050, .150], [.034, .170], [.052, .200], [.040, .240], [0, .275]]
 };
 
-export function createFurnishings({ box, shape, obstacle, registerFuton, materials: m }) {
+export function createFurnishings({ box, shape, obstacle, registerFurnitureShelter, materials: m }) {
   function put(parent, geometry, material, x, y, z, turn = null) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
@@ -130,7 +130,7 @@ export function createFurnishings({ box, shape, obstacle, registerFuton, materia
     turned(parent, 'hoop', m.copper, x, y + .105, z).scale.set(1.075, 1, 1.075);
   }
 
-  function lowTable(parent, x, z, setting = 'tea') {
+  function lowTable(parent, x, z, setting = 'tea', sheltered = false) {
     block(parent, m.lacquer, x, .39, z, 1.28, .045, .8);
     for (const side of [-1, 1]) {
       box(parent, m.lacquer, x, .325, z + side * .33, 1.12, .085, .03);
@@ -144,6 +144,15 @@ export function createFurnishings({ box, shape, obstacle, registerFuton, materia
       block(parent, m.lacquer, x + a * .56, .02, z + b * .34, .09, .04, .09);
     }
     obstacle(x, z, 1.28, .8, .415);
+    if (sheltered) {
+      // A low kotatsu-style cloth covers the legs, leaving a believable
+      // enclosed space beneath the tabletop. It adds no collision footprint.
+      for (const side of [-1, 1]) {
+        pad(parent, m.quilt, x, .185, z + side * .375, 1.24, .34, .05, { radius: .025, crown: .012 });
+        pad(parent, m.quilt, x + side * .61, .185, z, .05, .34, .74, { radius: .025, crown: .012 });
+      }
+      registerFurnitureShelter?.({ kind: 'table', x, z });
+    }
     const top = .413;
     for (const side of [-1, 1]) {
       pad(parent, m.cushion, x, .045, z + side * .80, .52, .08, .52, { radius: .035, crown: .022 });
@@ -172,7 +181,7 @@ export function createFurnishings({ box, shape, obstacle, registerFuton, materia
 
   const kinds = {
     guest(parent, centre, plan) {
-      lowTable(parent, 2.77, centre + .2);
+      lowTable(parent, 2.77, centre + .2, 'tea', true);
       andon(parent, 3.82, centre + 1.55);
       // Tokonoma: a raised floor behind a lacquered sill, with its own post.
       const z = centre - .25;
@@ -193,7 +202,7 @@ export function createFurnishings({ box, shape, obstacle, registerFuton, materia
       for (const x of [-2.75, 2.75]) for (const z of [-.9, 1.1]) lowTable(parent, x, centre + z, 'meal');
     },
     tea(parent, centre) {
-      lowTable(parent, 2.75, centre + .2);
+      lowTable(parent, 2.75, centre + .2, 'tea', true);
       // A low cupboard with sliding doors, laid out for making tea.
       const x = -3.45, z = centre + .25, front = x + .5;
       block(parent, m.lacquer, x, .28, z, .98, .50, 1.80);
@@ -330,7 +339,7 @@ export function createFurnishings({ box, shape, obstacle, registerFuton, materia
       pad(parent, m.linen, x + .10, .245, z + .30, 1.14, .07, .30, { radius: .034, crown: .02 }, [.10, .12, 0]);
       pad(parent, m.indigoCloth, x - .05, .20, z + .77, .50, .13, .26, { radius: .06, crown: .02 }, [0, -.10, 0]);
       obstacle(x, z, 1.2, 2.05, .24);
-      registerFuton?.({ x, z, quilt });
+      registerFurnitureShelter?.({ kind: 'futon', x, z, quilt });
       andon(parent, -3.90, centre + .98, false);
       // A tall chest with a row of wooden dolls on it.
       const cx = 3.37, cz = centre + .4;

@@ -73,4 +73,23 @@ export function talismanModel() {
   return model;
 }
 
-export const SHOJI_ITEMS = [['key', keyModel], ['charm', charmModel], ['herb', herbModel], ['talisman', talismanModel]];
+// A small portable paper lantern with bamboo ribs and loop handle.
+export function lanternModel() {
+  const model = new THREE.Group(), paper = matte(0xe8c990), wood = matte(0x553b27);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(.14, 20, 12), paper);
+  body.scale.y = 1.15; model.add(body);
+  for (const y of [-.12, -.075, -.025, .025, .075, .12]) {
+    const radius = .14 * Math.sqrt(1 - (y / .161) ** 2);
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(radius, .0035, 5, 24), wood);
+    rib.rotation.x = Math.PI / 2; rib.position.y = y; model.add(rib);
+  }
+  for (const y of [-.15, .15]) {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(.065, .065, .025, 16), wood);
+    cap.position.y = y; model.add(cap);
+  }
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(.067, .008, 8, 18, Math.PI), wood);
+  handle.position.y = .16; model.add(handle);
+  return model;
+}
+
+export const SHOJI_ITEMS = [['key', keyModel], ['charm', charmModel], ['herb', herbModel], ['talisman', talismanModel], ['lantern', lanternModel]];
