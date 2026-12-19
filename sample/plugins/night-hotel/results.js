@@ -1,4 +1,4 @@
-import { failureFrame } from './failure-sequence.js';
+import { failureFrame } from './api/index.js';
 import { validStats, difficultyOf } from './game.js';
 import { ROOM_COUNT } from '../../rooms/night-hotel/room-plan.js';
 const KEY = 'metaroom.night-hotel.results.v1';

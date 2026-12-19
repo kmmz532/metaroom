@@ -16,7 +16,7 @@ export function reachParams(handle, mode='reach', prop='') {
   return { position: point.toArray(), mode, prop, ...(mode==='unlock'&&prop?{normal:lockFrame(handle).normal.toArray()}: {}) };
 }
 
-import { EXHAUSTION_ACTION, EXHAUSTION_SECONDS } from './stamina.js';
+import { EXHAUSTION_ACTION, EXHAUSTION_SECONDS } from './api/index.js';
 export function exhaustionAction() {
   return {
     duration: EXHAUSTION_SECONDS, blendTime: .22,

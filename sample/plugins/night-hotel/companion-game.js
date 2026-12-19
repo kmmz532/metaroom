@@ -1,6 +1,6 @@
 import { perceivedPhase, junctionBacktrack } from './game.js';
 import { beamAim, createEquipment } from './item-draw.js';
-import { createStamina } from './stamina.js';
+import { createStamina } from './api/index.js';
 // AIの仲間（ai-companion プラグイン）が、ホテルでどう動くかを決める。
 // 仲間は party の1人として扱い、鍵を取る・隠れるなどは、参加者と同じ検査（hostAct）を通す。
 // 部屋の配置は知っていても、鍵は引き出しや部屋を順に開けて見つかったものだけを取る

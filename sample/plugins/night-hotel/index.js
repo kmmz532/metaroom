@@ -1,5 +1,5 @@
 import { perceivedPhase, junctionBacktrack } from './game.js';
-import { createStamina } from './stamina.js';
+import { createStamina, createHostWatch, failureFrame, assistProgress, clearApproach, resolvedApproach, directAssist, shortApproach } from './api/index.js';
 import { createFearFace } from '../surprised/scared-face.js';
 import { beamAim, createEquipment, mergeEquipmentPose } from './item-draw.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
@@ -12,11 +12,9 @@ import { createHotelSound, ambientAnchor, ambientLight, threatWarningLight, thre
 import { createFlashlight, createRemoteBeams } from '../../rooms/night-hotel/flashlight.js';
 import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import { difficultyTable } from './terminal-content.js';
-import { createHostWatch } from './connection-watch.js';
 import { loadCheckpoints, saveCheckpoint } from './save.js';
 import { createResult, loadResults, storeResult, resultReady } from './results.js';
 import { resultView, historyView, unavailableResultView } from './result-view.js';
-import { failureFrame } from './failure-sequence.js';
 import { createHotelHud } from './hud.js';
 import { createHotelTouchUi } from './touch-ui.js';
 import { prefetchHotelArt } from '../../rooms/night-hotel/art.js';
@@ -26,7 +24,7 @@ import { prepareHotelRoom, runFor } from '../../rooms/night-hotel/optimize.js';
 import { createDoorCamera, updateCutaway, keepCameraOutsideFurniture } from '../../rooms/night-hotel/cutaway.js';
 import { closetPeekPose, closetCameraMode, outsideClosetCamera } from '../../rooms/night-hotel/closet-view.js';
 import { lowPassOverlap, chaseVisualRoute, chaseIntroProgress, chaseSource } from '../../rooms/night-hotel/chase-layout.js';
-import { assistProgress, chaseCrouchHint, clearApproach, resolvedApproach, directAssist, shortApproach } from './interaction-assist.js';
+import { chaseCrouchHint } from './interaction-assist.js';
 import { stopEmote } from '../../../src/avatar/pose.js';
 import { guidanceFor, isProminent } from './guidance.js';
 import { keyLabel } from '../../../src/input/key-bindings.js';

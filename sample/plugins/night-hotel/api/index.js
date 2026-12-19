@@ -1,0 +1,6 @@
+// Shared sample-game mechanics. Importing this API does not install Night Hotel,
+// construct a world, register controls or import its state machine.
+export { createStamina, EXHAUSTION_ACTION, EXHAUSTION_SECONDS } from './stamina.js';
+export { createHostWatch } from './connection-watch.js';
+export { failureFrame } from './failure-sequence.js';
+export { assistProgress, clearApproach, resolvedApproach, directAssist, shortApproach } from './interaction-assist.js';

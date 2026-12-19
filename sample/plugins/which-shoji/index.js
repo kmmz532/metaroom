@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clearApproach, shortApproach } from '../night-hotel/api/index.js';
 import { createWhichShoji } from '../../rooms/which-shoji/index.js';
 import { CREST_LABELS, ENTRY, EXIT, ROOMS, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, roomAt } from '../../rooms/which-shoji/layout.js';
 import { GARDEN } from '../../rooms/garden/layout.js';
@@ -17,6 +18,10 @@ export default function whichShoji() {
       group.visible = false; scene.add(group);
       const world = createWhichShoji(group);
       const active = () => portal.area() === SHOJI_AREA;
+      const doorReach = 1.45;
+      // Check the same short, unobstructed approach used for hotel interactions.
+      const canReachDoor = (position, door) => shortApproach(position, door.target, doorReach) &&
+        clearApproach(position, door.target, world.colliders());
       context.register('area', SHOJI_AREA, {
         group, build: world.build, bounds: SHOJI_BOUNDS,
         colliders: world.colliders, supports: world.supports
@@ -46,19 +51,19 @@ export default function whichShoji() {
         action() {
           if (!active()) return null;
           const pos = player.group.position, room = roomAt(pos.z - SHOJI_ORIGIN.z);
-          let best = null, near = 1.45;
+          let best = null, near = doorReach;
           for (const door of world.doors) {
             if (door.room !== room || door.open) continue;
             const distance = Math.hypot(pos.x - door.target.x, pos.z - door.target.z);
-            if (distance < near) { best = door; near = distance; }
+            if (distance < near && canReachDoor(pos, door)) { best = door; near = distance; }
           }
           if (!best) return null;
           const door = best;
           return {
-            target: door.target, name: CREST_LABELS[door.crest], verb: t('sample.shoji.open'), reach: 1.45,
+            target: door.target, name: CREST_LABELS[door.crest], verb: t('sample.shoji.open'), reach: doorReach,
             run: () => {
               if (!active() || door.open || roomAt(player.group.position.z - SHOJI_ORIGIN.z) !== door.room ||
-                  Math.hypot(player.group.position.x - door.target.x, player.group.position.z - door.target.z) > 1.45) return;
+                  !canReachDoor(player.group.position, door)) return;
               door.open = true;
               if (!door.correct) {
                 door.timeout = 1.9;
