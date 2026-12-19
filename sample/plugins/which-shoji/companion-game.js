@@ -37,7 +37,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
   const stamina = createStamina();
   let exploration = null;
   let sprinting = false;
-  const discovered = new Set(), knownShelters = new Set(), knownClues = new Set(), knownDoors = new Set(), knownLamps = new Set(), knownCharms = new Set();
+  const discovered = new Set(), knownShelters = new Set(), knownClues = new Map(), knownDoors = new Map(), knownLamps = new Set(), knownCharms = new Set();
   const closest = (items, at, room, filter = () => true) => items.filter(item => item.room === room && filter(item))
     .sort((a, b) => distance(a.target, at) - distance(b.target, at))[0];
   const reset = () => { exploration = null; stamina.reset(); sprinting = false; discovered.clear(); knownShelters.clear(); knownClues.clear(); knownDoors.clear(); knownLamps.clear(); knownCharms.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
@@ -185,10 +185,10 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         if (canSee(spot.target)) knownShelters.add(shelterKey(spot));
       }
       for (const clue of world.clueTargets?.(room) ?? []) {
-        if (canSee(clue.target)) knownClues.add(`${room}:${clue.slot}`);
+        if (canSee(clue.target)) knownClues.set(`${room}:${clue.slot}`, clue.crest ?? run.plan[room]?.clues[clue.slot]);
       }
       for (const door of world.doors) {
-        if (door.room === room && canSee(door.target)) knownDoors.add(`${room}:${door.index}`);
+        if (door.room === room && canSee(door.target)) knownDoors.set(`${room}:${door.index}`, door.crest);
       }
       for (const lamp of world.lamps) if (lamp.room === room && canSee(lamp.target)) knownLamps.add(room);
       for (const charm of world.charms) if (charm.room === room && canSee(charm.target)) knownCharms.add(room);
@@ -287,7 +287,12 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       if (hard && !chase && plan.mode === 'puzzle' && (plan.clues.some((_, slot) => !knownClues.has(`${room}:${slot}`)) || plan.crests.some((_, slot) => !knownDoors.has(`${room}:${slot}`)))) {
         return explore();
       }
-      const index = shojiDoorChoice(plan, run.sequenceStep(room));
+      const observedPlan = hard && !chase && plan.mode === 'puzzle' ? {
+        mode: plan.mode, rule: plan.rule,
+        clues: plan.clues.map((_, slot) => knownClues.get(`${room}:${slot}`)),
+        crests: plan.crests.map((_, slot) => knownDoors.get(`${room}:${slot}`))
+      } : plan;
+      const index = shojiDoorChoice(observedPlan, run.sequenceStep(room));
       const door = world.doors.find(d => d.room === room && d.index === index);
       if (!run.canOpen(room)) return chase && door ? go(door.target, { run: true, crouch: crouched, reach: .7 }) : intent({});
       const motion = perform('door', door, index);
