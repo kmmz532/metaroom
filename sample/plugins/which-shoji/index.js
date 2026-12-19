@@ -198,7 +198,7 @@ export default function whichShoji() {
           startRun(seed());
           showToast(t('sample.shoji.guide'));
         }
-        if (id === 'which-shoji-exit' && run?.finish()) openResult();
+        if (id === 'which-shoji-exit' && run?.finish()) { sound.stop(); sound.play('success', .6); openResult(); }
         if (id === 'which-shoji-back') run = null;
       });
       hooks.filter('floor:surface', (surface, { x, y, z }) => active() ? surfaceAt(x - SHOJI_ORIGIN.x, y, z - SHOJI_ORIGIN.z) : surface);
@@ -303,6 +303,7 @@ export default function whichShoji() {
               if (!result) return;
               if (result === 'locked') { showToast(t('sample.shoji.locked')); return; }
               door.open = true;
+              sound.play('door-impact', .45, undefined, door.target);
               if (result === 'wrong') {
                 door.timeout = chapterAt(door.room).wrongSeconds;
                 if (run.penalty === 'fright') stamina.fright();
@@ -343,7 +344,8 @@ export default function whichShoji() {
         gameHud.dataset.hidden = String(hidden);
         const cue = e ? e.room + ':' + e.phase + ':' + e.pass : '';
         if (cue !== lastCue) {
-          if (e) playSound(e.kind === 'listener' ? 'listener' : 'warning', .7);
+          if (e?.kind === 'chase' && e.phase === 'chase') sound.play('chaser-rise', .85);
+          else if (e) playSound(e.kind === 'listener' ? 'listener' : 'warning', .7);
           lastCue = cue;
         }
         if (run.failure) {
