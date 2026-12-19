@@ -53,7 +53,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     const base = e.kind === 'echo' ? 2 : 1;
     return hard ? Math.max(base, e.room >= 80 ? 3 : e.room >= 40 ? 2 : 1) : base;
   }
-  function tick(dt, { room, hidden = false, speed = 0, progress = 0 } = {}) {
+  function tick(dt, { room, hidden = false, speed = 0, progress = 0, cooperative = false } = {}) {
     if (failure || complete || !Number.isFinite(dt) || dt <= 0) return;
     elapsed += dt; cooldown = Math.max(0, cooldown - dt);
     for (const [index, remaining] of dimmed) {
@@ -80,10 +80,11 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     }
     if (e.phase === 'chase') {
       const chaser = -.24 + 1.24 * (e.time / e.duration);
-      if (!here || progress < chaser + .06 || e.time >= e.duration) fail('chase');
+      if (!cooperative && (!here || progress < chaser + .06 || e.time >= e.duration)) fail('chase');
+      else if (cooperative && e.time >= e.duration) finishEncounter();
       return;
     }
-    if (!here || (e.kind === 'listener' ? !hidden && still < .60 : !hidden)) { fail(e.kind); return; }
+    if (!cooperative && (!here || (e.kind === 'listener' ? !hidden && still < .60 : !hidden))) { fail(e.kind); return; }
     if (e.time >= e.duration) {
       if (e.pass + 1 < passes(e)) phase('gap', timing.repeatWarning, e.pass + 1);
       else finishEncounter();
@@ -167,6 +168,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       return true;
     },
     revive(id) { return eliminated.delete(id); },
+    failParty(reason = 'chase') { failure = Object.freeze({ room: encounter?.room ?? next, reason }); encounter = null; },
     inventoryFor(id = 'local') { return bagFor(id).slice(); },
     collectCharm(room, id = 'local') {
       const inventory = bagFor(id);
