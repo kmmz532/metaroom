@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createShojiRun } from '../plugins/which-shoji/game.js';
+import { createShojiCompanion, shojiDoorChoice, inShoji } from '../plugins/which-shoji/companion-game.js';
+import { updateShojiParty } from '../plugins/which-shoji/party.js';
+import { createShojiPlan, partyRoomWindow, roomSpawn, SHOJI_ORIGIN } from '../rooms/which-shoji/layout.js';
+
+test('AI reads visible clues and numbered exit for every room without using key slots', () => {
+  for (const seed of [0, 1, 19, 987]) {
+    for (const plan of createShojiPlan(seed)) {
+      for (let step = 0; step < plan.order.length; step++) assert.equal(plan.crests[shojiDoorChoice(plan, step)], plan.order[step]);
+    }
+  }
+});
+
+test('AI enters by placement, waits in reception and searches each reachable chest', () => {
+  const run = createShojiRun(123, 0);
+  const body = { id: 'ai', position: { x: 0, z: 0 }, heading: Math.PI };
+  const people = [{ id: 'local', position: roomSpawn(0), yaw: Math.PI }];
+  let joined, action;
+  const world = { colliders: () => [], lowClearance: () => false, isHidden: () => false, chests: [], charms: [], lamps: [], doors: [] };
+  const adapter = createShojiCompanion({ session: () => run, world, paused: () => false, join: id => { joined = id; }, leave() {},
+    partyId: id => id, reachable: () => true, act: (id, kind, room, index) => { action = { kind, room, index }; return run.search(room, index, id); } });
+  assert.equal(adapter.update(body, 'follow', .1, { auto: true, people }).place, true);
+  assert.equal(joined, body.id);
+  body.position = roomSpawn(0);
+  adapter.update(body, 'follow', .1, { auto: true, people });
+  assert.equal(action, undefined);
+  run.select(0, shojiDoorChoice(run.plan[0], 0));
+  body.position = roomSpawn(1);
+  people[0].position = roomSpawn(1);
+  world.chests = [0, 1, 2].map(slot => ({ room: 1, slot, target: { x: body.position.x + slot * .2, z: body.position.z } }));
+  adapter.update(body, 'follow', .1, { auto: true, people });
+  assert.deepEqual(action, { kind: 'search', room: 1, index: 0 });
+  if (!run.hasKey(1)) {
+    adapter.update(body, 'search', .1, { auto: false, people });
+    assert.equal(action.index, 1);
+  }
+  assert.equal(inShoji(body.position), true);
+  assert.equal(inShoji({ x: SHOJI_ORIGIN.x, z: 100 }), false);
+  run.eliminate(body.id, 'chase', 1);
+  assert.equal(adapter.update(body, 'follow', .1, { people }).visible, false);
+  run.revive(body.id);
+  assert.equal(adapter.update(body, 'follow', .1, { people }).place, true);
+});
+
+test('an AI amulet protects the whole exposure, not just one frame', () => {
+  const run = createShojiRun(123, 10);
+  assert.equal(run.collectCharm(10, 'ai'), true);
+  for (let room = 10; room < 13; room++) {
+    const plan = run.plan[room];
+    run.visit(room);
+    if (run.encounter) run.tick(100, { room, cooperative: true });
+    if (run.encounter) run.tick(100, { room, cooperative: true });
+    if (plan.mode === 'key') run.search(room, plan.keySlot);
+    for (let i = 0; i < plan.order.length; i++) run.select(room, shojiDoorChoice(plan, i));
+  }
+  // Exercise the same exposure across multiple frames using a deterministic fixture.
+  const position = roomSpawn(13);
+  const encounter = { room: 13, kind: 'procession', phase: 'passing', time: 1, duration: 2.6, pass: 0 };
+  const fixture = { encounter, failureFor: id => run.failureFor(id), eliminate: (...args) => run.eliminate(...args) };
+  const motion = new Map();
+  for (let frame = 0; frame < 10; frame++) updateShojiParty(fixture, [{ id: 'ai', position }], motion, .1, () => false);
+  assert.equal(run.wards, 1);
+  assert.equal(run.failureFor('ai'), null);
+  encounter.pass = 1;
+  updateShojiParty(fixture, [{ id: 'ai', position }], motion, .1, () => false);
+  assert.equal(run.failureFor('ai').reason, 'procession');
+});
+
+test('room windows retain separated party members without generating intervening rooms', () => {
+  assert.deepEqual(partyRoomWindow([2, 17, 2]), [0, 1, 2, 3, 15, 16, 17, 18]);
+  assert.deepEqual(partyRoomWindow([20, 21], 20), [20, 21, 22]);
+});

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createChaseCreature } from '../night-hotel/chase-creature.js';
 import { chaseLowPass, lowPassOverlap, interpolateChaseRoute } from '../night-hotel/chase-layout.js';
 import { createShojiMaterials, makeSign, makePresenceMaterial } from './materials.js';
-import { CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumber, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_ORIGIN, correctDoor, partitionSpans, roomCentre, roomKanji, roomNumber, roomWindow, threshold, pursuitScreens } from './layout.js';
+import { CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumber, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_ORIGIN, correctDoor, partitionSpans, roomCentre, roomKanji, roomNumber, roomWindow, partyRoomWindow, threshold, pursuitScreens } from './layout.js';
 
 const HEIGHT = 2.75;
 const HALF = ROOM_WIDTH / 2;
@@ -14,7 +14,7 @@ export function createWhichShoji(group) {
   const supports = [];
   const doors = [], chests = [], shelters = [], lamps = [], charms = [];
   const roofs = [], roomViews = new Map(), rooms = new Map(), lightPool = [];
-  let currentPlan = ROOMS, runStart = 0, openedThrough = 0, windowRoom = -1;
+  let currentPlan = ROOMS, runStart = 0, openedThrough = 0, windowKey = '', windowRooms = [];
   let terminal = null, backstop = null, apparition = null, chaser = null, blankMarker = null, sealMarker = null;
   const crestMaterials = new Map(), presenceMaterials = new Map(), lanternMaterials = new Map();
   const geometry = new THREE.BoxGeometry(1, 1, 1);
@@ -338,7 +338,7 @@ export function createWhichShoji(group) {
       if (!rooms.has(index)) room(index);
       yield;
     }
-    windowRoom = -1;
+    windowKey = ''; windowRooms = [];
     ensureAround(runStart);
   }
   function applyPlan(view) {
@@ -362,13 +362,16 @@ export function createWhichShoji(group) {
     }
   }
   function reset(plan = ROOMS, start = 0) {
-    currentPlan = plan; runStart = start; openedThrough = start; windowRoom = -1;
+    currentPlan = plan; runStart = start; openedThrough = start; windowKey = ''; windowRooms = [];
     // Gameplay-dependent furniture and clues are rebuilt for a changed seed.
     if (m) { for (const index of [...rooms.keys()]) releaseRoom(index); ensureAround(start); }
     if (apparition) apparition.visible = false;
     if (chaser) chaser.visible = false;
   }
-  function markProgress(next) { openedThrough = next; }
+  function markProgress(next) {
+    openedThrough = next;
+    for (const door of doors) if (door.correct && door.room < next) door.open = true;
+  }
   function releaseRoom(index) {
     const record = rooms.get(index);
     if (!record) return;
@@ -390,20 +393,22 @@ export function createWhichShoji(group) {
     rooms.delete(index); roomViews.delete(index);
     if (index === 0) terminal = null;
   }
-  function ensureAround(index) {
-    if (!m || index === windowRoom) return;
-    const wanted = roomWindow(index, runStart);
-    if (!wanted.length) return;
+  function ensureAround(index, occupied = []) {
+    if (!m) return;
+    const wanted = partyRoomWindow([index, ...occupied], runStart);
+    const key = wanted.join(',');
+    if (!wanted.length || key === windowKey) return;
     for (const i of wanted) if (!rooms.has(i)) room(i);
     for (const i of [...rooms.keys()]) if (!wanted.includes(i)) releaseRoom(i);
-    windowRoom = index;
+    windowKey = key;
+    windowRooms = wanted;
     if (backstop) {
       backstop.visible = wanted[0] > 0;
       backstop.position.z = threshold(wanted[0] - 1);
     }
   }
-  function update(dt, camera, room, reduced = false, run = null) {
-    ensureAround(room);
+  function update(dt, camera, room, reduced = false, run = null, occupied = []) {
+    ensureAround(room, occupied);
     // Dim the current lantern briefly when an incorrect shoji is opened.
     const pressure = doors.reduce((value, door) => door.room === room && !door.correct ? Math.max(value, door.timeout) : value, 0);
     const encounter = run?.encounter;
@@ -505,10 +510,9 @@ export function createWhichShoji(group) {
     lowClearance: (pos, radius = .25) => solid.some(c => c.crouchPass && lowPassOverlap(c, pos, radius)),
     colliders: (crouched = false) => {
       const boxes = [...solid.filter(c => !crouched || !c.crouchPass), ...doors.filter(d => !d.correct || d.amount < .93).map(d => d.collision)];
-      if (windowRoom >= 0) {
-        const wanted = roomWindow(windowRoom, runStart);
-        if (wanted[0] > 0) boxes.push(collider(0, threshold(wanted[0] - 1), ROOM_WIDTH, .20));
-        if (wanted.at(-1) < ROOMS.length) boxes.push(collider(0, threshold(wanted.at(-1)), ROOM_WIDTH, .20));
+      for (const index of windowRooms) {
+        if (index > 0 && !rooms.has(index - 1)) boxes.push(collider(0, threshold(index - 1), ROOM_WIDTH, .20));
+        if (index < ROOMS.length && !rooms.has(index + 1)) boxes.push(collider(0, threshold(index), ROOM_WIDTH, .20));
       }
       return boxes;
     }
