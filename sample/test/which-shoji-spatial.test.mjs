@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createShojiPlan, ROOM_COUNT, ROOM_DEPTH, SHOJI_ORIGIN, roomCentre } from '../rooms/which-shoji/layout.js';
 import { createShojiRun } from '../plugins/which-shoji/game.js';
-import { createShojiSpatialMap } from '../rooms/which-shoji/spatial.js';
+import { createShojiSpatialMap, shojiChestLayout } from '../rooms/which-shoji/spatial.js';
 
 const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < 1e-7;
 const overlaps = (a, b) => Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) > 1e-6 &&
@@ -68,4 +68,48 @@ test('ordinary visitor rooms occasionally dim without a threat or blocked exit',
     }
   }
   assert.ok(found > 0);
+});
+
+test('side rooms are real, non-overlapping exploration areas with reproducible chest positions', () => {
+  let left = 0, right = 0, rewards = 0, keys = 0;
+  for (let seed = 0; seed < 100; seed++) {
+    const plan = createShojiPlan(seed), map = createShojiSpatialMap(plan);
+    assert.deepEqual(map.annexes, createShojiSpatialMap(plan).annexes);
+    const annexes = map.annexes.filter(Boolean);
+    assert.ok(annexes.length >= 5);
+    for (const [i, annex] of map.annexes.entries()) {
+      if (!annex) continue;
+      assert.equal(plan[i].threat, null);
+      assert.equal(map.rooms[i].bend, 0);
+      assert.ok(plan[i].loot || plan[i].mode === 'key');
+      if (annex.side < 0) left++; else right++;
+      for (const [j, box] of map.boxes.entries()) {
+        assert.equal(overlaps(annex.bounds, box), false, seed + ':' + i + '/' + j);
+      }
+      for (const other of annexes) if (other !== annex) assert.equal(overlaps(annex.bounds, other.bounds), false);
+      for (const x of [annex.inner - .30, annex.inner + .30, annex.inner + annex.width / 2]) {
+        assert.equal(map.locate(map.point(i, annex.side * x, 0)), i);
+      }
+      const at = map.point(i, annex.side * (annex.inner + annex.width / 2), 0);
+      assert.equal(map.regionBounds(i, at), annex.bounds);
+      assert.equal(map.regionBounds(i, map.spawn(i)), map.boxes[i]);
+      const nearby = map.nearBounds(i);
+      assert.ok(nearby.minX <= annex.bounds.minX && nearby.maxX >= annex.bounds.maxX &&
+        nearby.minZ <= annex.bounds.minZ && nearby.maxZ >= annex.bounds.maxZ);
+      assert.ok(map.bounds.minX <= nearby.minX && map.bounds.maxX >= nearby.maxX &&
+        map.bounds.minZ <= nearby.minZ && map.bounds.maxZ >= nearby.maxZ);
+      const slots = shojiChestLayout(plan[i], annex);
+      assert.equal(slots.length, 3);
+      for (const slot of slots) {
+        assert.equal(map.locate(map.point(i, slot.x, slot.z)), i);
+        assert.equal(map.locate(map.point(i, slot.targetX, slot.targetZ)), i);
+      }
+      const prize = slots[plan[i].keySlot];
+      if (plan[i].loot) {
+        rewards++;
+        assert.ok(map.inAnnex(i, map.point(i, prize.x, prize.z)));
+      } else if (map.inAnnex(i, map.point(i, prize.x, prize.z))) keys++;
+    }
+  }
+  assert.ok(left > 0 && right > 0 && rewards > 0 && keys > 0);
 });

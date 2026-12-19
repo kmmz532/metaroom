@@ -4,7 +4,7 @@ import { bevelledBox } from 'metaroom/shapes.js';
 import { surfaceUV } from '../surfaces.js';
 import { createChaseCreature } from '../night-hotel/chase-creature.js';
 import { chaseLowPass, lowPassOverlap, interpolateChaseRoute } from '../night-hotel/chase-layout.js';
-import { createShojiSpatialMap } from './spatial.js';
+import { createShojiSpatialMap, shojiChestLayout } from './spatial.js';
 import { charmModel } from './items.js';
 import { createFurnishings } from './furnishings.js';
 import { createShojiMaterials, makeSign, makePresenceMaterial } from './materials.js';
@@ -128,7 +128,7 @@ export function createWhichShoji(group) {
     }
   }
   function room(index) {
-    const placement = map.rooms[index], bend = placement.bend || 0;
+    const placement = map.rooms[index], bend = placement.bend || 0, annex = map.annexes[index];
     const centre = roomCentre(index), type = ROOMS[index]?.name ?? 'exit', theme = chapterAt(index), plan = currentPlan[index];
     const solidStart = solid.length, supportStart = supports.length, doorStart = doors.length, chestStart = chests.length, shelterStart = shelters.length, lampStart = lamps.length, charmStart = charms.length;
     const root = new THREE.Group(); group.add(root);
@@ -180,6 +180,17 @@ export function createWhichShoji(group) {
         box(part, m.wood, side * HALF, 2.225, z, .28, .09, exit.width);
         continue;
       }
+      if (annex?.side === side) {
+        // A real opening in the room perimeter, with a lintel and wooden jambs.
+        for (const [a, b] of [[-ROOM_DEPTH / 2, -annex.opening / 2], [annex.opening / 2, ROOM_DEPTH / 2]]) {
+          wall(side * HALF, centre + (a + b) / 2, .18, b - a);
+        }
+        box(part, m.plaster, side * HALF, 2.46, centre, .18, .54, annex.opening);
+        box(part, m.wood, side * HALF, 2.225, centre, .30, .09, annex.opening);
+        for (const z of [-annex.opening / 2, annex.opening / 2]) box(part, m.wood, side * HALF, 1.1, centre + z, .24, 2.2, .10);
+        sign(part, '納戸', side * (HALF - .17), 2.48, centre, .72, .29, -side * Math.PI / 2);
+        continue;
+      }
       const x = side * (HALF + .06);
       wall(x, centre, .16, ROOM_DEPTH);
       box(part, m.wood, side * (HALF - .03), .05, centre, .06, .10, ROOM_DEPTH);
@@ -192,6 +203,26 @@ export function createWhichShoji(group) {
         screen.rotation.y = -side * Math.PI / 2; part.add(screen);
         panel(screen, 0, 0, 1.40, 1.40, 1.68);
         box(screen, m.wood, 0, .95, .02, 1.46, .06, .12);
+      }
+    }
+    if (annex) {
+      const x = annex.side * (annex.inner + annex.width / 2), outer = annex.side * (annex.inner + annex.width);
+      // The floor and ceiling join the parent room without a step or overlapping faces.
+      box(part, m.wood, x, -.065, centre, annex.width, .13, annex.depth);
+      box(roof, m.ceiling, x, HEIGHT + .05, centre, annex.width, .10, annex.depth);
+      for (const side of [-1, 1]) {
+        wall(x, centre + side * annex.depth / 2, annex.width, .18);
+        box(part, m.wood, x, .055, centre + side * (annex.depth / 2 - .09), annex.width, .11, .08);
+      }
+      wall(outer, centre, .18, annex.depth);
+      box(part, m.wood, outer - annex.side * .10, 2.44, centre, .10, .12, annex.depth);
+      lantern(part, x, centre, theme);
+      // Storage at the far corners; keep the entrance and chest approach clear.
+      for (const offset of [-2.02, 2.02]) {
+        const sx = outer - annex.side * .48, sz = centre + offset;
+        box(part, m.lacquer, sx, .51, sz, .64, 1.02, .46);
+        box(part, m.wood, sx, 1.03, sz, .72, .08, .54);
+        obstacle(sx, sz, .72, .54, 1.07);
       }
     }
     lantern(part, 0, centre, theme);
@@ -233,6 +264,9 @@ export function createWhichShoji(group) {
         fusuma(part, x, z, width, 2.10);
         solid.push(collider(x, z, width, .15));
       }
+    } else if (annex) {
+      // Keep the lateral corridor clear instead of putting furniture across the opening.
+      furnishings.lowTable(part, -annex.side * 2.65, centre - 1.15);
     } else furnishings.kinds[type]?.(part, centre, plan);
     if (plan) {
       // Wall-mounted lamp switch. It remains reachable even when the room is dark.
@@ -269,15 +303,15 @@ export function createWhichShoji(group) {
     }
     if (plan?.mode === 'key' || plan?.loot) {
       // Three low lacquer boxes along the clear inner edge of the furniture.
-      for (const [slot, [x, offset]] of [[-1.40, -1.1], [1.40, .20], [-1.40, 1.15]].entries()) {
-        const z = centre + offset;
+      for (const [slot, entry] of shojiChestLayout(plan, annex).entries()) {
+        const { x } = entry, z = centre + entry.z;
         const body = new THREE.Mesh(shape('search-box', m.lacquer, () => bevelledBox(.55, .32, .47)), m.lacquer);
         body.position.set(x, .16, z); part.add(body);
         for (const a of [-1, 1]) for (const b of [-1, 1]) for (const y of [.034, .286]) box(part, m.bronze, x + a * .245, y, z + b * .205, .068, .068, .068);
         const lid = moving(box(keep, m.wood, x, .36, z, .59, .08, .51));
         box(part, m.bronze, x, .29, z + .25, .11, .09, .045);
         obstacle(x, z, .59, .51, .4);
-        chests.push({ room: index, slot, lid, z, target: { x: SHOJI_ORIGIN.x + x, z: SHOJI_ORIGIN.z + z + .56 } });
+        chests.push({ room: index, slot, lid, z, target: { x: SHOJI_ORIGIN.x + entry.targetX, z: SHOJI_ORIGIN.z + centre + entry.targetZ } });
       }
     }
     if (plan?.threat === 'procession' || plan?.threat === 'echo') {
@@ -517,7 +551,9 @@ export function createWhichShoji(group) {
     }
     lightPool.forEach((light, i) => {
       const index = room + i - 1;
-      const at = map.rooms[index]?.world;
+      const annex = map.annexes[index];
+      const at = i === 1 && annex && map.inAnnex(index, camera.position) ?
+        map.point(index, annex.side * (annex.inner + annex.width * .38), 0) : map.rooms[index]?.world;
       if (at) light.position.set(at.x - SHOJI_ORIGIN.x, 2.08, at.z - SHOJI_ORIGIN.z);
       const theme = chapterAt(index);
       light.color.setHex(theme.color);
@@ -564,11 +600,11 @@ export function createWhichShoji(group) {
   return {
     build, doors, chests, shelters, lamps, charms, reset, markProgress, update, dispose,
     bounds, exitAnchor, roomAt: position => map.locate(position), contains: position => map.locate(position) >= 0,
-    roomBounds: index => map.boxes[index], progress: (index, position) => map.progress(index, position),
+    roomBounds: (index, at) => map.regionBounds(index, at), progress: (index, position) => map.progress(index, position),
     spawn: index => map.spawn(index), yaw: index => map.yaw(index), nearBounds: index => map.nearBounds(index),
     surface: (x, y, z) => {
       const index = map.locate({ x, z });
-      if (index < 0) return 'wood';
+      if (index < 0 || map.inAnnex(index, { x, z })) return 'wood';
       const local = map.local(index, { x, z });
       return surfaceAt(local.x, y, roomCentre(index) + local.z);
     },

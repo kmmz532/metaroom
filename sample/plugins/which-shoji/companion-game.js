@@ -137,10 +137,12 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         const charm = closest(world.charms, at, room);
         if (charm) return perform('charm', charm);
       }
-      if (plan.mode === 'key' && !run.hasKey(room)) {
+      const bag = run.inventoryFor(body.id);
+      const wantsSupplies = plan.loot && bag.length < 4 && (order === 'search' || ((auto || solo) && !bag.includes('charm')));
+      if ((plan.mode === 'key' && !run.hasKey(room)) || wantsSupplies) {
         const chest = closest(world.chests, at, room, c => !run.searched(room, c.slot));
         if (chest) return perform('search', chest, chest.slot);
-        return intent({});
+        if (plan.mode === 'key') return intent({});
       }
       if (order === 'search' && !chase) return intent({ order: 'follow' });
       const index = shojiDoorChoice(plan, run.sequenceStep(room));
@@ -151,3 +153,4 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
     }
   };
 }
+
