@@ -1,5 +1,6 @@
 import { ROOM_COUNT, CHASE_START, CHASE_END, CHECKPOINTS, isChaseRoom, isJunctionRoom, planRoom, roomPositions } from '../../rooms/night-hotel/room-plan.js';
-import { HORROR_DIFFICULTIES, horrorTiming, wrongDoorPenalty } from './api/difficulty.js';
+import { HORROR_DIFFICULTIES, horrorTiming } from './api/difficulty.js';
+import { ITEM_CODES, MAX_COINS, RESTOCKED, SOLD_LIMIT, canCarry, drawerCoins, isSold, markSold, shopGoods, startCoins, validInventory } from './shop.js';
 
 export const FINALE_CIRCUITS = 3;
 export const isChasePhase = phase => phase==='chase-intro'||phase==='chase';
@@ -12,8 +13,8 @@ export const DIFFICULTIES = HORROR_DIFFICULTIES;
 export const difficultyOf = s => s?.difficulty ?? 'classic';
 export const validDifficulty = value => DIFFICULTIES.includes(value);
 export const DIFFICULTY_RULES = Object.freeze({
-  classic: Object.freeze({ ...horrorTiming.classic, checkpoints: Object.freeze([...CHECKPOINTS]), wrongDoorDamage: false }),
-  hard: Object.freeze({ ...horrorTiming.hard, checkpoints: Object.freeze([25]), wrongDoorDamage: true })
+  classic: Object.freeze({ ...horrorTiming.classic, checkpoints: Object.freeze([...CHECKPOINTS]), hearts: 0 }),
+  hard: Object.freeze({ ...horrorTiming.hard, checkpoints: Object.freeze([25]), hearts: 3 })
 });
 export const rulesFor = difficulty => DIFFICULTY_RULES[difficulty] ?? DIFFICULTY_RULES.classic;
 export function hardEncounterDelay(seed, room, attempt = 0) {
@@ -41,6 +42,9 @@ export const MAX_PLAYERS = 4;
 // Party slot 1: false = active, 1 = eliminated, 2 = under furniture, 3+ = wardrobe.
 export const ELIMINATED = 1;
 export const isEliminated = (s,id) => s?.party?.some(m=>m[0]===id&&m[1]===ELIMINATED)??false;
+// Hearts absorb small mistakes only: a hit by a presence still eliminates at once.
+// Party slot 3 counts the lost hearts and exists only after the first one is lost.
+export const heartsOf = (s,id) => Math.max(0,rulesFor(difficultyOf(s)).hearts-(s.party.find(m=>m[0]===id)?.[3]??0));
 export const livingMembers = s => s.party.filter(m=>m[1]!==ELIMINATED);
 export const BACKTRACK = 4;
 export const PASS_TIME = 3.6;
@@ -58,10 +62,8 @@ export const chestOpen=(s,room)=>hasRoomBit(s.c,room);
 export const powerRestored = (s,room) => hasRoomBit(s.p,room);
 export const roomUnpowered = (s,plan,room) => hasRoomBit(s.broken,room) || (plan.dark && !powerRestored(s,room));
 export const lootAccessible = (s,plan,room) => Boolean(plan.loot && (!plan.chest || chestOpen(s,room)) && (plan.lootDrawer < 0 || (openedDrawers(s,room) & (1 << plan.lootDrawer))));
-export const INVENTORY_CAPACITY = 5;
 export const inventoryOf = (s,id) => s.party.find(m=>m[0]===id)?.[2] ?? '';
 export const lockpickCount = (s,id) => (id === undefined ? s.party.map(m=>m[2]).join('') : inventoryOf(s,id)).split('P').length-1;
-export const validInventory = value => typeof value === 'string' && /^F[PL]{0,4}$/.test(value) && value.split('L').length<=2;
 export const lockpickTaken = (s, room) => hasRoomBit(s.l,room);
 export const sideState = (s, room) => parseInt(s.d.slice((room - 1) * 2, room * 2), 16) || 0;
 export const circuitOn = (s,index,room=ROOM_COUNT) => Boolean(sideState(s,room)&(1<<index));
@@ -78,18 +80,26 @@ export const keyAccessible = (s, plan, room) => Boolean(plan.keyPlace &&
 const isActive = (phase) => !['failed', 'complete', 'opening'].includes(phase);
 
 export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'classic', random = Math.random) {
-  const state = { seed: seed >>> 0, difficulty:validDifficulty(difficulty)?difficulty:'classic', room: 1, phase: 'safe', time: 0, key: false, keyMethod: null, backOpen:false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, start, attempt, l: 0, c: 0, p: 0, d: '00'.repeat(ROOM_COUNT), stats: [0,0,0,0,0,1], party: [[leader, false, 'F']] };
+  const state = { seed: seed >>> 0, difficulty:validDifficulty(difficulty)?difficulty:'classic', room: 1, phase: 'safe', time: 0, key: false, keyMethod: null, backOpen:false, opened: 0, pass: 0, history: '0'.repeat(start - 1), broken: 0, coins: startCoins(start), sold: 0, start, attempt, l: 0, c: 0, p: 0, d: '00'.repeat(ROOM_COUNT), stats: [0,0,0,0,0,1], party: [[leader, false, 'F']] };
   // Elapsed milliseconds, exit keys, guest keys, encounters survived, lockpicks spent, peak party.
   let elapsedMs = 0;
   const closetPressure = new Map();
   const closetCooldown = new Map();
+  // Only the host needs to know which drawers were searched and whom the salt protects.
+  const searched = new Set();
+  const warded = new Set();
   function enter(number) {
     closetPressure.clear();
     closetCooldown.clear();
+    warded.clear();
     const plan = planRoom(state.seed, number, difficultyOf(state));
     Object.assign(state, { room: number, phase: isChaseRoom(number)?'chase-intro':plan.threat ? 'waiting' : 'safe', time: isChaseRoom(number)?2.5:plan.threat ? (difficultyOf(state) === 'hard' ? hardEncounterDelay(state.seed, number, state.attempt) : plan.delay) : 0,
       key: false, keyMethod:null, opened: 0, pass: 0 });
-    for (const member of state.party) if(member[1]!==ELIMINATED||checkpointsFor(difficultyOf(state)).includes(number)) member[1] = false;
+    const restored=checkpointsFor(difficultyOf(state)).includes(number);
+    for (const member of state.party) {
+      if(member[1]!==ELIMINATED||restored) member[1] = false;
+      if(restored) member.length = 3;
+    }
   }
   enter(start);
   const memberOf = (id) => state.party.find(([member]) => member === id);
@@ -115,6 +125,45 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
       member[0] = newId;
       for(const map of [closetPressure,closetCooldown]) if(map.has(oldId)){map.set(newId,map.get(oldId));map.delete(oldId);}
     }
+  }
+  // Returns 'eliminated' when the last heart is gone.
+  function hurt(id, room = state.room) {
+    const member = memberOf(id);
+    if (!rulesFor(difficultyOf(state)).hearts || !member || member[1]===ELIMINATED) return false;
+    member[3] = (member[3] ?? 0) + 1;
+    if (heartsOf(state,id) > 0) return true;
+    casualties('wound', { id, room });
+    return 'eliminated';
+  }
+  function heal(member) {
+    if (!member[3] || --member[3]) return;
+    member.length = 3;
+  }
+  // The first opening of a drawer. Returns what the member found, or null.
+  function searchDrawer(member, room, index) {
+    const key = room + ':' + index;
+    if (searched.has(key)) return null;
+    searched.add(key);
+    const plan = planRoom(state.seed, room, difficultyOf(state));
+    if (index === plan.keyDrawer || index === plan.lootDrawer) return null;
+    if (member[3] && random() < .15) { heal(member); return { bandage: true }; }
+    const coins = Math.min(MAX_COINS - state.coins, drawerCoins(state.seed, room, index));
+    state.coins += coins;
+    return coins ? { coins } : null;
+  }
+  function buy(member, room, index) {
+    const item = shopGoods(state.seed, room, rulesFor(difficultyOf(state)).hearts > 0).find(goods => goods.index === index);
+    if (!item || room < Math.max(state.start, firstRoom(state.room)) || room > state.room || state.coins < item.price || isSold(state.sold, room, index)) return false;
+    if (item.kind === 'bandage') {
+      if (!member[3]) return false;
+      heal(member);
+    } else if (ITEM_CODES[item.kind]) {
+      if (!canCarry(member[2], item.kind)) return false;
+      member[2] += ITEM_CODES[item.kind];
+    }
+    state.coins -= item.price;
+    if (!RESTOCKED.includes(item.kind)) state.sold = markSold(state.sold, room, index);
+    return { bought: item.kind };
   }
   const canAdvance = () => (state.phase === 'safe' || difficultyOf(state) === 'hard' && state.phase === 'rebound' && state.pass > 0) && livingMembers(state).length>0 && !livingMembers(state).some(([, hidden]) => hidden) &&
     (!planRoom(state.seed, state.room, difficultyOf(state)).keyPlace || state.key) && finaleReady(state) && objectiveReady(state);
@@ -153,7 +202,7 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
       if (mask === next) return false;
       if (room === state.room) state.opened = next;
       else state.history = state.history.slice(0, room - 1) + next + state.history.slice(room);
-      return true;
+      return kind === 'drawer' && searchDrawer(member, room, index) || true;
     }
     if (kind === 'discard-lighter') {
       if (!member[2].includes('L')) return false;
@@ -173,11 +222,11 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
       state.c=setRoomBit(state.c,room);
       return true;
     }
-    if (kind === 'lockpick' || kind === 'lighter') {
+    if (kind === 'buy') return buy(member, room, index);
+    if (Object.hasOwn(ITEM_CODES, kind)) {
       if (!Number.isInteger(room) || room < Math.max(state.start, firstRoom(state.room)) || room > state.room ||
-        planRoom(state.seed, room, difficultyOf(state)).loot !== kind || !lootAccessible(state,planRoom(state.seed, room, difficultyOf(state)),room) || lockpickTaken(state, room) || member[2].length >= INVENTORY_CAPACITY ||
-        (kind==='lighter' && member[2].includes('L'))) return false;
-      member[2] += kind==='lockpick'?'P':'L';
+        planRoom(state.seed, room, difficultyOf(state)).loot !== kind || !lootAccessible(state,planRoom(state.seed, room, difficultyOf(state)),room) || lockpickTaken(state, room) || !canCarry(member[2], kind)) return false;
+      member[2] += ITEM_CODES[kind];
       state.l=setRoomBit(state.l,room);
       return true;
     }
@@ -233,13 +282,12 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
       state.stats[1]++;
       return true;
     }
-    if(kind==='wrong-door'&&rulesFor(difficultyOf(state)).wrongDoorDamage){
+    if(kind==='wrong-door'&&rulesFor(difficultyOf(state)).hearts){
       const layout=roomPositions(state.seed)[room-1];
       const count=layout.junction?2:layout.decoyX!==null?1:0;
       if(!Number.isInteger(index)||index<0||index>=count)return false;
-      const penalty = wrongDoorPenalty(random());
-      if (penalty === 'eliminated') { casualties('timeout', { id, room }); return 'eliminated'; }
-      if (penalty === 'fright') return 'fright';
+      if (hurt(id, room) === 'eliminated') return 'eliminated';
+      if (random() < .6) return 'fright';
       state.broken=setRoomBit(state.broken,room);
       // A mistake can draw an already approaching presence closer. Do not
       // spawn an unplanned threat in a room without suitable hiding places.
@@ -281,6 +329,7 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
         member[1]=false;
         closetPressure.delete(id);
         closetCooldown.set(id,CLOSET_PRESSURE.cooldown);
+        hurt(id,closetRoom(hidden));
         events.push({id,forced:true});
       }else{
         closetPressure.set(id,age);
@@ -298,7 +347,13 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
     const list=Array.isArray(hits)?hits:hits?[hits]:[];
     if(!list.length)return false;
     if(list.some(hit=>typeof hit?.id!=='string')){fail(cause,list[0]);return true;}
-    for(const hit of list){const member=memberOf(hit.id);if(member&&member[1]!==ELIMINATED){member[1]=ELIMINATED;closetPressure.delete(hit.id);closetCooldown.delete(hit.id);}}
+    for(const hit of list){const member=memberOf(hit.id);if(member&&member[1]!==ELIMINATED){
+      // Salt turns one pass of a presence away. The chaser ignores it.
+      if(['rush','echo','hush'].includes(cause)){
+        if(warded.has(hit.id))continue;
+        if(member[2].includes(ITEM_CODES.salt)){member[2]=member[2].replace(ITEM_CODES.salt,'');warded.add(hit.id);continue;}
+      }
+      member[1]=ELIMINATED;closetPressure.delete(hit.id);closetCooldown.delete(hit.id);}}
     if(!livingMembers(state).length){fail(cause,list.at(-1));return true;}
     return false;
   }
@@ -350,6 +405,7 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
         state.time = warningTime(state);
       } else if (state.phase === 'warning') {
         state.phase = 'passing';
+        warded.clear();
         state.time = threatDuration(state);
       } else if (!exposed && casualties(planRoom(state.seed, state.room, difficultyOf(state)).threat??'rush',livingMembers(state).filter(([,hidden])=>!hidden).map(([id])=>({id})))) {
         return;
@@ -367,10 +423,10 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
     }
   }
   const snapshot = () => ({ ...state, time: Math.round(state.time * 100) / 100, stats: [...state.stats], ...(state.failure?{failure:[...state.failure]}:{}), party: state.party.map((m) => [...m]) });
-  return { state, setDifficulty, join, remove, rename, act, setBedHidden, updateClosetPressure, tick, canAdvance, snapshot };
+  return { state, hurt, setDifficulty, join, remove, rename, act, setBedHidden, updateClosetPressure, tick, canAdvance, snapshot };
 }
 
-export const validFailure=(f,min,max)=>Array.isArray(f)&&f.length===2&&Number.isInteger(f[0])&&f[0]>=min&&f[0]<=max&&['rush','echo','hush','chase','timeout'].includes(f[1]);
+export const validFailure=(f,min,max)=>Array.isArray(f)&&f.length===2&&Number.isInteger(f[0])&&f[0]>=min&&f[0]<=max&&['rush','echo','hush','chase','timeout','wound'].includes(f[1]);
 export function validSnapshot(s) {
   return Boolean(s && Number.isInteger(s.seed) && s.seed >= 0 && s.seed <= 0xffffffff &&
     (s.difficulty===undefined||validDifficulty(s.difficulty)) && Number.isInteger(s.room) && s.room >= 1 && s.room <= ROOM_COUNT &&
@@ -381,12 +437,13 @@ export function validSnapshot(s) {
     [1,...checkpointsFor(difficultyOf(s))].includes(s.start) && s.start <= s.room && Number.isSafeInteger(s.attempt) && s.attempt >= 0 &&
     (Number.isInteger(s.pass) && s.pass >= 0 && s.pass <= (difficultyOf(s) === 'hard' ? 2 : 1)) && typeof s.history === 'string' && /^[0-7]*$/.test(s.history) &&
     s.history.length === s.room - 1 && Number.isInteger(s.broken) && s.broken >= 0 && s.broken < LOOT_BASE && Array.isArray(s.party) && s.party.length > 0 && s.party.length <= MAX_PLAYERS &&
-    s.party.every((m) => Array.isArray(m) && m.length === 3 && validInventory(m[2]) && typeof m[0] === 'string' &&
+    s.party.every((m) => Array.isArray(m) && (m.length === 3 || m.length === 4 && Number.isInteger(m[3]) && m[3] >= 1 && m[3] <= rulesFor(difficultyOf(s)).hearts) && validInventory(m[2]) && typeof m[0] === 'string' &&
       m[0].length > 0 && m[0].length <= 64 && (m[1] === false || m[1] === ELIMINATED || m[1] === 2 || (isClosetHidden(m[1]) && closetRoom(m[1]) >= firstRoom(s.room) && closetRoom(m[1]) <= s.room && closetIndex(m[1]) < planRoom(s.seed, closetRoom(m[1]), difficultyOf(s)).closets))) &&
     validStats(s.stats) && s.stats[5] >= s.party.length && s.stats[5] <= MAX_PLAYERS &&
     typeof s.d === 'string' && s.d.length===ROOM_COUNT*2 && /^[0-9a-f]+$/.test(s.d) &&
     Number.isSafeInteger(s.c)&&s.c>=0&&s.c<LOOT_BASE &&
     Number.isSafeInteger(s.p)&&s.p>=0&&s.p<LOOT_BASE &&
+    Number.isInteger(s.coins) && s.coins >= 0 && s.coins <= MAX_COINS && Number.isInteger(s.sold) && s.sold >= 0 && s.sold < SOLD_LIMIT &&
     Number.isSafeInteger(s.l) && s.l >= 0 && s.l < LOOT_BASE &&
     new Set(s.party.map(([id]) => id)).size === s.party.length &&
     new Set(s.party.map(([, v]) => v).filter(isClosetHidden)).size === s.party.filter(([, v]) => isClosetHidden(v)).length);

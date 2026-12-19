@@ -5,6 +5,15 @@ export const ROOM_COUNT = 50;
 export const CHASE_START = 30, CHASE_END = 34;
 export const CHECKPOINTS = [11,21,30,35,41];
 
+// Lounges with a shop on the reception desk. 030 starts the chase, so it has none.
+export const SHOP_GOODS = Object.freeze({ rooms: Object.freeze([11, 21, 35, 41]), slots: 5 });
+export const isShopRoom = number => SHOP_GOODS.rooms.includes(number);
+export function shopStock(seed, number) {
+  if (!isShopRoom(number)) return [];
+  const rng = random(seed ^ Math.imul(number, 0x2f6b4c1d));
+  return ['battery', 'glowstick', rng() < .65 ? 'lockpick' : 'lighter', rng() < .5 ? 'watch' : 'salt', 'bandage'];
+}
+
 export const isChaseRoom = n => n>=CHASE_START&&n<=CHASE_END;
 
 const TURN_WINDOWS=Object.freeze([[9,10],[12,13,15,17,19,20],[22,23,26,28,29],[36,37,39],[42,43,44,45,47,49]]);
@@ -37,6 +46,7 @@ export function planRoom(seed, number) {
   const threat = number <= 3 || safe ? null : number === ROOM_COUNT ? 'echo' :
     number === FIRST_THREAT_ROOM ? 'rush' : rng() < 0.48 ? (rng() < 0.50 ? 'rush' : 'echo') : null;
   const plan = {
+    seed,
     decorSeed:(seed^Math.imul(number,0x27d4eb2d))>>>0,
     layout, keyDrawer, threat,
     delay: 5 + rng() * 5,
@@ -65,7 +75,10 @@ export function planRoom(seed, number) {
   const drawers = [0,1,2].filter(i=>i!==plan.keyDrawer);
   plan.lootDrawer = plan.loot && !plan.chest && number > 3 && rng()<0.42 ? drawers[Math.floor(rng()*drawers.length)] : -1;
   plan.powerPanel = number > 3 && !safe && (number===9 || number===19 || number===28 || rng()<0.30);
-  // A separate seeded roll preserves the established room and loot layouts.
+  // Separate rolls preserve the established room and loot layouts.
+  const rare = random(seed ^ Math.imul(number, 0x1b56c4e9))();
+  if(plan.loot==='lighter' && rare<.35)plan.loot='watch';
+  else if(plan.chest && plan.loot==='lockpick' && rare<.2)plan.loot='salt';
   if(number===14 || number===24 || (number>14 && number<ROOM_COUNT && !safe && plan.threat==='rush' && random(seed ^ Math.imul(number,0x85ebca6b))()<.22))plan.threat='hush';
   if(isChaseRoom(number))Object.assign(plan,{layout:'chase',threat:null,keyPlace:null,keyDrawer:-1,closets:0,battery:false,loot:null,lootDrawer:-1,chest:false,powerPanel:false,dark:false,tableZ:0});
   // Geometry variation must not silently remove hiding places, power or key mechanics.

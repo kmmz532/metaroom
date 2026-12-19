@@ -3,7 +3,7 @@
 //
 //   tabbedView({ id, label, tabs: [[key, text]], selected, onSelect(key, focus), crest }) -> { body, panel, focus(target) }
 //   modeTable({ modes, current, title(mode), state(mode), rows: [[label, (mode) => text]], onSelect }) -> table
-//   slotGrid([{ title, note, disabled, run }]) -> element
+//   slotGrid([{ title, note, disabled, run, image, detail }]) -> element
 //   resultBody({ lead, title, cause, metrics: [[label, value]], details: [[label, value]], note, actions: [{ label, run, primary }] })
 export function element(tag, { text, className, children = [], ...attributes } = {}) {
   const node = document.createElement(tag);
@@ -70,9 +70,10 @@ export function modeTable({ modes, current, title, state, rows, onSelect = null 
 }
 
 export function slotGrid(slots) {
-  return element('div', { className: 'hotel-terminal-slots', children: slots.map(({ title, note, disabled, run }) => {
+  return element('div', { className: 'hotel-terminal-slots', children: slots.map(({ title, note, disabled, run, image, detail }) => {
     const node = button(undefined, run);
-    node.append(element('strong', { text: title }), element('small', { text: note }));
+    if (image) node.append(element('img', { src: image, alt: '' }));
+    node.append(element('strong', { text: title }), ...(detail ? [element('span', { text: detail })] : []), element('small', { text: note }));
     node.disabled = Boolean(disabled);
     return node;
   }) });

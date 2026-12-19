@@ -112,6 +112,61 @@ export function glowStickModel(){
  part(g,dark,new THREE.TorusGeometry(.010,.003,8,16),0,0,-.122,0,Math.PI/2);
  return compact(g);
 }
+// An open pocket watch: the dial faces +Z, the crown and bow are above it.
+export const watchModel=()=>shared('watch',buildWatch);
+function buildWatch(){
+ const g=new THREE.Group(),brass=material(0xb3914f,.75,.32),dial=material(0xe4d9bd,0,.6),dark=material(0x241f19,.1,.6);
+ part(g,brass,new THREE.CylinderGeometry(.036,.036,.011,40),0,0,0,Math.PI/2);
+ part(g,brass,new THREE.TorusGeometry(.035,.0042,10,44),0,0,.004);
+ part(g,dial,new THREE.CylinderGeometry(.0315,.0315,.002,40),0,0,.0062,Math.PI/2);
+ for(let i=0;i<12;i++){const a=i*Math.PI/6;part(g,dark,new THREE.BoxGeometry(.0014,i%3?.004:.007,.001),Math.sin(a)*.026,Math.cos(a)*.026,.0076,0,0,-a);}
+ part(g,dark,new THREE.BoxGeometry(.0022,.016,.001),-.0055,.0055,.0082,0,0,Math.PI/4);
+ part(g,dark,new THREE.BoxGeometry(.0016,.024,.001),.0055,.0105,.0086,0,0,-.48);
+ part(g,brass,new THREE.SphereGeometry(.0026,10,8),0,0,.0084);
+ part(g,brass,new THREE.CylinderGeometry(.0045,.0055,.010,14),0,.042,0);
+ part(g,brass,new THREE.TorusGeometry(.0095,.0019,8,24),0,.054,0);
+ for(let i=0;i<7;i++)part(g,brass,new THREE.TorusGeometry(.0048,.0012,6,14),.004+i*.0068,.064+Math.sin(i*.8)*.004,0,i%2?Math.PI/2:0);
+ return compact(g);
+}
+// A corked glass phial of salt with a paper label.
+export const saltModel=()=>shared('salt',buildSalt);
+function buildSalt(){
+ const g=new THREE.Group(),salt=material(0xf1eee4,0,.95),cork=material(0x9a7448,0,.9),paper=material(0xcdb98d,0,.85),twine=material(0x7c2f26,0,.9);
+ const glass=new THREE.MeshStandardMaterial({color:0xbfd3cf,roughness:.12,transparent:true,opacity:.34,depthWrite:false});
+ const profile=[[0,-.045],[.024,-.045],[.0265,-.042],[.0265,.018],[.022,.028],[.0125,.035],[.0125,.047],[.0145,.049]].map(([x,y])=>new THREE.Vector2(x,y));
+ part(g,salt,new THREE.LatheGeometry([[0,-.042],[.0235,-.042],[.0235,.008],[.012,.014],[0,.016]].map(([x,y])=>new THREE.Vector2(x,y)),24));
+ part(g,cork,new THREE.CylinderGeometry(.0125,.0105,.020,16),0,.052);
+ part(g,paper,new THREE.CylinderGeometry(.0269,.0269,.026,24,1,true,-.9,1.8),0,-.014);
+ part(g,twine,new THREE.TorusGeometry(.0135,.0017,6,20),0,.039,0,Math.PI/2);
+ part(g,glass,new THREE.LatheGeometry(profile,24));
+ return compact(g);
+}
+// Shop goods that are used on the spot.
+export const bandageModel=()=>shared('bandage',()=>{
+ const g=new THREE.Group(),gauze=material(0xe6dfcc,0,.95),edge=material(0xcfc5ac,0,.95),red=material(0x9c3327,0,.8);
+ part(g,gauze,new THREE.CylinderGeometry(.034,.034,.052,28),0,0,0);
+ for(const y of [-.0265,.0265])for(const r of [.012,.020,.028])part(g,edge,new THREE.TorusGeometry(r,.0016,6,26),0,y,0,Math.PI/2);
+ part(g,edge,new RoundedBoxGeometry(.034,.050,.003,2,.001),.018,0,.0335,0,.45);
+ for(const [w,h] of [[.020,.0065],[.0065,.020]])part(g,red,new THREE.BoxGeometry(w,h,.002),-.006,0,.0345);
+ return compact(g);
+});
+export const batteryModel=()=>shared('battery',()=>{
+ const g=new THREE.Group(),body=material(0x2c3b36,.25,.45),band=material(0xb08a45,.7,.35),steel=material(0xb9bbb6,.8,.3);
+ for(const x of [-.019,.019]){
+  part(g,body,new THREE.CylinderGeometry(.0165,.0165,.056,22),x,-.006);
+  part(g,band,new THREE.CylinderGeometry(.0168,.0168,.018,22),x,.031);
+  part(g,steel,new THREE.CylinderGeometry(.006,.006,.006,14),x,.043);
+  part(g,steel,new THREE.CylinderGeometry(.0155,.0155,.002,22),x,-.035);
+ }
+ return compact(g);
+});
+const MODELS={lockpick:lockpickModel,lighter:lighterModel,watch:watchModel,salt:saltModel,glowstick:glowStickModel,battery:batteryModel,bandage:bandageModel};
+// The item as it lies on furniture or stands on the shop's tray.
+export function displayModel(kind){
+ const model=MODELS[kind]();
+ if(kind==='lighter'||kind==='watch')model.rotation.x=kind==='watch'?-Math.PI/2:Math.PI/2;
+ return restModel(model);
+}
 export function disposeItem(model){
  const resources=new Set();
  model.traverse(n=>{
@@ -122,7 +177,7 @@ export function disposeItem(model){
  model.removeFromParent();
 }
 // items: [[id, make]], where make returns a new model.
-export async function createItemThumbnails(renderer,items=[['F',()=>flashlightModel().model],['P',lockpickModel],['L',lighterModel]]){
+export async function createItemThumbnails(renderer,items=[['F',()=>flashlightModel().model],['P',lockpickModel],['L',lighterModel],['W',watchModel],['S',saltModel]]){
  const urls={};
  const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(32,1,.01,20);
  scene.add(new THREE.HemisphereLight(0xfff0d4,0x66574a,2.4));

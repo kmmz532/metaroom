@@ -3,15 +3,16 @@ import { dresserProps, drawerPose, looseKeyPose, guestKeyPose } from './surface-
 import { BEND_Z, canonicalPoint, canonicalBounds } from './world-map.js';
 import * as THREE from 'three';
 import { bevelledBox, cushionGeometry, turnedGeometry } from 'metaroom/shapes.js';
-import { doorNumber, roomId, sideSlots } from './room-plan.js';
+import { doorNumber, roomId, shopStock, sideSlots } from './room-plan.js';
 import { architecturalBox, buildWall, buildDoorLintel, boundaryWallZ, WALL_THICKNESS, floorSurface, planRugs, buildRug } from './walls.js';
 import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
 import { cupboard, dressRoom, plankCrate, sconce } from './dressing.js';
+import { shopCounter } from './shop-counter.js';
 import { CLOSET_LOUVERS } from './closet-view.js';
 import { createChaseCreature } from './chase-creature.js';
 import { createPresence } from './presence.js';
 import { chaseLayout,chaseLanes,chaseLowPass } from './chase-layout.js';
-import { keyModel, lockpickModel, lighterModel, glowStickModel, isSharedItemResource, restModel } from './items.js';
+import { keyModel, displayModel, isSharedItemResource, restModel } from './items.js';
 import { CORRIDOR, SMALL_DESK_HEIGHT, LARGE_DESK, closetSlots as slotsFor, closetClearance, footprint, overlaps, chooseSurface, corridorFurniture, corridorFixtures } from './layout.js';
 import { DOOR_OPENING, wallSpans } from '../doorway.js';
 import { surface, surfaceUV } from '../surfaces.js';
@@ -198,7 +199,7 @@ const cushion=(parent,material,x,y,z,w,h,d,options)=>
   shape(parent,material,`cushion:${w},${h},${d},${JSON.stringify(options)}`,()=>cushionGeometry(w,h,d,options),x,y,z);
 const turned=(parent,material,x,y,z,key,profile,segments=16)=>
   shape(parent,material,'turned:'+key,()=>turnedGeometry(profile,segments),x,y,z);
-const kit={box,turned,shape,painting};
+const kit={box,turned,shape,painting,plaque};
 // A turned furniture leg: brass shoe, taper, rings and a square-looking block at the top.
 function turnedLeg(parent,palette,x,z,height,radius){
   const r=radius;
@@ -602,6 +603,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
   let sideKeyTarget = null;
   let surfaceTarget = null;
   let terminalDisplay = null;
+  let goods = [];
   const bulbMaterial = palette.glass.clone();
   group.userData.hotelOwnedResources.push(bulbMaterial);
   const fixtures = plan.layout === 'corridor' ? corridorFixtures() : [-2.3, 2.1].map(z => ({ x: 0, z, range: 8, strength: 1 }));
@@ -1047,6 +1049,8 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
       box(radioFallback,palette.dark,-2.4,1.16,-2,.35,.12,.27);
       mountArt(group,'radio',{x:-2.4,y:1.105,z:-2,w:.40,h:.24,d:.20},radioFallback);
     }
+    const stock=shopStock(plan.seed,number);
+    if(stock.length)goods=shopCounter(kit,group,palette,{x:-2.08,y:1.105,z:-1.66,stock,mirror:plan.mirror});
     if (number === 1) {
       // Reception workstation: separate case, recessed display, keyboard and indicator.
       const casing=new THREE.MeshStandardMaterial({color:0x908b77,roughness:.78});
@@ -1223,13 +1227,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
   yield;
   const loot = new THREE.Group();
   setProp(loot,props.loot,tableX,dy(1.0),tableZ);
-  if (plan.loot === 'lockpick') {
-    loot.add(restModel(lockpickModel()));
-  } else if (plan.loot === 'lighter') {
-    const model=lighterModel(); model.rotation.x=Math.PI/2;loot.add(restModel(model));
-  } else if (plan.loot === 'glowstick') {
-    loot.add(restModel(glowStickModel()));
-  }
+  if (plan.loot) loot.add(displayModel(plan.loot));
   let chest=null;
   if(plan.chest){
     const body=new THREE.Group();
@@ -1300,7 +1298,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
     entrance: { x:x+entryX, z: z + DEPTH / 2 - 0.34 },
     bedTarget: { x: worldX(bedX-Math.sign(bedX)*1.15), z: z + bedZ },
     bedPosition: { x: worldX(bedX), z: z + bedZ },
-    terminalDisplay,
+    terminalDisplay, goods,
     terminalTarget: { x: worldX(-2.15), z: z - 1.15 },
     keyHintPlace,
     keyTarget: plan.keyPlace === 'drawer' ? drawers[plan.keyDrawer].target : surfaceTarget ?? { x: worldX(tableX - 0.90), z: z + tableZ },

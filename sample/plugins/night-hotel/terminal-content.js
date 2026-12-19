@@ -7,7 +7,8 @@ export function difficultyTable(current, t, onSelect = null) {
   const rows = {
     warning: (mode) => t('hotel.difficulty.seconds', { count: rulesFor(mode).warning }),
     encounters: (mode) => t('hotel.difficulty.encounters.' + mode),
-    wrongDoor: (mode) => t(rulesFor(mode).wrongDoorDamage ? 'hotel.difficulty.wrongDoor.damage' : 'hotel.difficulty.wrongDoor.none'),
+    hearts: (mode) => (rulesFor(mode).hearts ? t('hotel.difficulty.hearts', { count: rulesFor(mode).hearts }) : t('hotel.difficulty.hearts.none')),
+    wrongDoor: (mode) => t(rulesFor(mode).hearts ? 'hotel.difficulty.wrongDoor.damage' : 'hotel.difficulty.wrongDoor.none'),
     sprint: (mode) => t('hotel.difficulty.sprint.' + mode),
     checkpoints: (mode) => rulesFor(mode).checkpoints.map(doorNumber).join(' ')
   };
