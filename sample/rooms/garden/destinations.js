@@ -62,7 +62,7 @@ function windowFrame(at, x, y, z, w, h, mat, columns = 1, rows = 1) {
 // The lobby: a glazed timber pavilion that interrupts the hedge at the south end of the avenue.
 function lobbyPavilion(kit, m) {
   const site = GATE_SITES.lobby, at = onSite(kit, site), { width, depth } = site;
-  const white = surface(material(0xe4ddcf), 'plaster', { gain: 1.25 }), timber = m.accent;
+  const white = surface(material(0xe4ddcf), 'plaster', { gain: 1.9 }), timber = m.accent;
   const inside = pane('lobby', { emissive: 0.45 }, ctx => {
     const back = ctx.createLinearGradient(0, 0, 0, 256);
     for (const [stop, color] of [[0, '#f3ddb0'], [0.7, '#c99f66'], [0.72, '#8a6238'], [1, '#6d4a2a']]) back.addColorStop(stop, color);
@@ -97,7 +97,7 @@ function lobbyPavilion(kit, m) {
 // The AI test room: a white laboratory with a lit server hall and a small robot at the door.
 function laboratory(kit, m) {
   const site = GATE_SITES['ai-test'], at = onSite(kit, site), { width, depth } = site;
-  const shell = surface(material(0xe3e9eb, { roughness: 0.5 }), 'panel', { gain: 1.3 });
+  const shell = surface(material(0xe3e9eb, { roughness: 0.5 }), 'panel', { gain: 2.3 });
   const trim = surface(material(0x58676f, { roughness: 0.5 }), 'steel');
   const cyan = material(0x5fe3ee, { emissive: 0x22d3ee, emissiveIntensity: 0.9 });
   const dark = material(0x18242b, { roughness: 0.3 });
@@ -269,7 +269,7 @@ function factory(kit, m) {
 // The clubroom: a prefabricated hut with a workbench at the window and an aerial on the roof.
 function clubHut(kit, m) {
   const site = GATE_SITES.clubroom, at = onSite(kit, site), { width, depth } = site;
-  const panel = surface(material(0xe0d8c3), 'steel', { gain: 1.3 }), frame = surface(material(0x8f9aa0, { roughness: 0.4, metalness: 0.4 }), 'steel');
+  const panel = surface(material(0xe0d8c3), 'steel', { gain: 2 }), frame = surface(material(0x8f9aa0, { roughness: 0.4, metalness: 0.4 }), 'steel');
   const roof = surface(material(0x4d6f87), 'steel'), dark = surface(material(0x343b40), 'steel');
   const bench = pane('workbench', { emissive: 0.45 }, ctx => {
     ctx.fillStyle = '#d9d3bd'; ctx.fillRect(0, 0, 256, 256);
