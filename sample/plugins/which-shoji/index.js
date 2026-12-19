@@ -341,13 +341,12 @@ export default function whichShoji() {
       context.register('interactable', 'which-shoji-chest', {
         action() {
           const room = currentRoom();
-          if (!active() || !run || localFailure() || run.encounter || run.next !== room || run.hasKey(room)) return null;
+          if (!active() || !run || localFailure() || run.encounter || run.next !== room) return null;
           const chest = world.chests.filter(c => c.room === room && !run.searched(room, c.slot) && reachable(c.target))
             .sort((a, b) => Math.hypot(a.target.x - player.group.position.x, a.target.z - player.group.position.z) - Math.hypot(b.target.x - player.group.position.x, b.target.z - player.group.position.z))[0];
           if (!chest) return null;
           return { target: chest.target, name: t('sample.shoji.chest'), verb: t('sample.shoji.search'), reach: 1.25, run: () => reachFor(chest.lid, 'reach', () => {
             if (!active() || !run || currentRoom() !== room || !world.chests.includes(chest) || !reachable(chest.target)) return;
-            if (run.plan[room]?.loot && run.inventoryFor(inventoryId()).length >= 4) { showToast(t('sample.shoji.full')); return; }
             if (requestAction('search', room, chest.slot)) return;
             const result = run.search(room, chest.slot);
             if (result === 'full') { showToast(t('sample.shoji.full')); return; }
