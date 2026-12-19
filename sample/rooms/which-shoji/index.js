@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createShojiMaterials, makeSign, makePresenceMaterial } from './materials.js';
-import { CREST_LABELS, DOOR_WIDTH, DOOR_X, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_ORIGIN, correctDoor, partitionSpans, roomCentre, roomNumber, roomWindow, threshold } from './layout.js';
+import { CHAPTERS, chapterAt, CREST_LABELS, DOOR_WIDTH, DOOR_X, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_ORIGIN, correctDoor, partitionSpans, roomCentre, roomNumber, roomWindow, threshold } from './layout.js';
 
 const HEIGHT = 2.75;
 const HALF = ROOM_WIDTH / 2;
@@ -14,8 +14,7 @@ export function createWhichShoji(group) {
   const roofs = [], roomViews = new Map(), rooms = new Map(), lightPool = [];
   let currentPlan = ROOMS, runStart = 0, openedThrough = 0, windowRoom = -1;
   let terminal = null, backstop = null;
-  const crestMaterials = new Map();
-  let presenceMaterial;
+  const crestMaterials = new Map(), presenceMaterials = new Map(), lanternMaterials = new Map();
   const geometry = new THREE.BoxGeometry(1, 1, 1);
   let m;
   function box(parent, material, x, y, z, w, h, d) {
@@ -47,9 +46,9 @@ export function createWhichShoji(group) {
     for (let i = 1; i < 3; i++) box(parent, m.wood, x - width / 2 + width * i / 3, y, z, .025, height, .065);
     for (let i = 1; i < 6; i++) box(parent, m.wood, x, y - height / 2 + height * i / 6, z, width, .027, .065);
   }
-  function lantern(parent, x, z) {
+  function lantern(parent, x, z, theme) {
     box(parent, m.wood, x, 2.65, z, .47, .12, .47);
-    box(parent, m.light, x, 2.40, z, .40, .40, .40);
+    box(parent, lanternMaterials.get(theme.id), x, 2.40, z, .40, .40, .40);
     box(parent, m.wood, x, 2.17, z, .47, .085, .47);
     for (const a of [-1, 1]) for (const b of [-1, 1]) box(parent, m.wood, x + a * .205, 2.4, z + b * .205, .034, .45, .034);
   }
@@ -64,11 +63,11 @@ export function createWhichShoji(group) {
     }
   }
   function room(index) {
-    const centre = roomCentre(index), type = ROOMS[index]?.name ?? 'exit';
+    const centre = roomCentre(index), type = ROOMS[index]?.name ?? 'exit', theme = chapterAt(index);
     const solidStart = solid.length, supportStart = supports.length, doorStart = doors.length;
     const root = new THREE.Group(); group.add(root);
     const part = new THREE.Group(); root.add(part);
-    const hasTatami = !['corridor', 'bath', 'exit'].includes(type);
+    const hasTatami = !['corridor', 'store', 'bath', 'exit'].includes(type);
     // Never put the wood and mat tops on the same plane (z-fighting).
     box(part, type === 'bath' ? m.bathStone : m.wood, 0, hasTatami ? -.08 : -.065, centre, ROOM_WIDTH, hasTatami ? .10 : .13, ROOM_DEPTH);
     // Individual rush mats have topY=0; the subfloor surface is lower.
@@ -98,7 +97,7 @@ export function createWhichShoji(group) {
         panel(screen, 0, 0, 1.30, 1.40, 1.68);
       }
     }
-    lantern(part, 0, centre);
+    lantern(part, 0, centre, theme);
     if (type === 'reception') {
       // A staffed-inn style counter with an upright guest register instead of another screen.
       box(part, m.lacquer, -2.55, .48, centre - .40, 2.05, .96, .89);
@@ -143,6 +142,34 @@ export function createWhichShoji(group) {
         obstacle(-3.43, centre + z, 1.05, 1.18, .39);
       }
       for (let n = -2; n <= 2; n++) box(part, m.dark, 2.0, .10, centre + n * .85, .10, .20, .86);
+    } else if (type === 'gallery') {
+      // A gallery of ceramics and flowers along the walls, with a clear central aisle.
+      for (const side of [-1, 1]) for (const offset of [-1.15, 1.15]) {
+        const x = side * 3.42, z = centre + offset;
+        box(part, m.lacquer, x, .39, z, .82, .78, .94);
+        box(part, m.wood, x, .81, z, .92, .08, 1.04);
+        obstacle(x, z, .92, 1.04, .85);
+        const vase = new THREE.Mesh(new THREE.CylinderGeometry(.10, .20, .40, 16), side < 0 ? m.bronze : m.linen);
+        vase.position.set(x, 1.05, z); part.add(vase);
+        if (offset > 0) {
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(.012, .018, .42, 6), m.plant);
+          stem.position.set(x, 1.42, z); part.add(stem);
+          const flower = new THREE.Mesh(new THREE.IcosahedronGeometry(.12, 0), m.cushion);
+          flower.position.set(x, 1.66, z); part.add(flower);
+        }
+      }
+    } else if (type === 'store') {
+      // Stacked wooden chests in an old linen store; opening paths stay unobstructed.
+      for (const side of [-1, 1]) for (const offset of [-1.25, .65]) {
+        const x = side * 3.38, z = centre + offset;
+        const height = offset < 0 ? 1.18 : .72;
+        box(part, m.dark, x, height / 2, z, .95, height, 1.40);
+        for (let y = .18; y < height; y += .36) {
+          box(part, m.wood, x - side * .49, y, z, .06, .30, 1.28);
+          box(part, m.bronze, x - side * .53, y, z, .035, .055, .18);
+        }
+        obstacle(x, z, 1.03, 1.40, height);
+      }
     } else if (type === 'old') {
       box(part, m.linen, -2.86, .09, centre + .15, 1.2, .18, 2.05);
       box(part, m.cushion, -2.86, .20, centre + .87, .85, .12, .38);
@@ -168,8 +195,12 @@ export function createWhichShoji(group) {
     }
     if (index < ROOMS.length) {
       // The hanging scroll and the crests change with the local run, without rebuilding geometry.
-      const clue = sign(part, '', 0, 1.68, centre + .10, .46, .78, 0, crestMaterials.get(currentPlan[index].clue));
-      const view = { index, clue, doors: [] }; roomViews.set(index, view);
+      const clues = currentPlan[index].clues.map(crest => {
+        const scroll = sign(part, '', 0, 1.68, centre + .10, .46, .78, 0, crestMaterials.get(crest));
+        scroll.name = 'which-shoji-clue';
+        return scroll;
+      });
+      const view = { index, clues, doors: [] }; roomViews.set(index, view);
       sign(part, roomNumber(index), 0, 2.66, threshold(index) + .17, .50, .15);
       const z = threshold(index);
       for (const [left, right] of partitionSpans()) {
@@ -189,7 +220,7 @@ export function createWhichShoji(group) {
         });
         const marker = sign(part, '', x, 2.44, z + .16, .36, .38, 0, crestMaterials.get(crest));
         const blocker = box(part, m.black, x, 1.09, z - .065, DOOR_WIDTH, 2.18, .10);
-        const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 2.06), presenceMaterial);
+        const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 2.06), presenceMaterials.get(theme.presence));
         shadow.position.set(x, 1.08, z + .015); shadow.visible = false; part.add(shadow);
         const door = { room: index, index: doorIndex, crest, correct: false, marker, blocker, shadow, leaves, amount: 0, open: false, timeout: 0,
           target: { x: SHOJI_ORIGIN.x + x, z: SHOJI_ORIGIN.z + z + .65 },
@@ -205,7 +236,12 @@ export function createWhichShoji(group) {
   function* build() {
     m = createShojiMaterials();
     for (const [crest, label] of Object.entries(CREST_LABELS)) crestMaterials.set(crest, makeSign(label));
-    presenceMaterial = makePresenceMaterial();
+    for (const theme of CHAPTERS) {
+      if (!presenceMaterials.has(theme.presence)) presenceMaterials.set(theme.presence, makePresenceMaterial(theme.presence));
+      const lanternMaterial = m.light.clone();
+      lanternMaterial.color.setHex(theme.color); lanternMaterial.emissive.setHex(theme.color);
+      lanternMaterials.set(theme.id, lanternMaterial);
+    }
     // A fixed-size pool avoids adding a point light for every new guest room.
     for (let i = 0; i < 3; i++) {
       const light = new THREE.PointLight(0xffcf91, 0, 8.2, 2);
@@ -228,9 +264,12 @@ export function createWhichShoji(group) {
   }
   function applyPlan(view) {
     const roomPlan = currentPlan[view.index];
-    view.clue.material = crestMaterials.get(roomPlan.clue);
-    view.clue.position.x = roomPlan.clueSide * (HALF - .22);
-    view.clue.rotation.y = -roomPlan.clueSide * Math.PI / 2;
+    for (const [i, scroll] of view.clues.entries()) {
+      const side = roomPlan.clueSide * (i === 0 ? 1 : -1);
+      scroll.material = crestMaterials.get(roomPlan.clues[i]);
+      scroll.position.x = side * (HALF - .22);
+      scroll.rotation.y = -side * Math.PI / 2;
+    }
     for (const door of view.doors) {
       door.crest = roomPlan.crests[door.index];
       door.correct = correctDoor(roomPlan, door.index);
@@ -251,7 +290,7 @@ export function createWhichShoji(group) {
   function releaseRoom(index) {
     const record = rooms.get(index);
     if (!record) return;
-    const shared = new Set([...Object.values(m), ...crestMaterials.values(), presenceMaterial]);
+    const shared = new Set([...Object.values(m), ...crestMaterials.values(), ...presenceMaterials.values(), ...lanternMaterials.values()]);
     const resources = new Set();
     record.root.traverse(node => {
       if (node.geometry && node.geometry !== geometry) resources.add(node.geometry);
@@ -288,9 +327,11 @@ export function createWhichShoji(group) {
     lightPool.forEach((light, i) => {
       const index = room + i - 1;
       light.position.set(0, 2.08, roomCentre(index));
+      const theme = chapterAt(index);
+      light.color.setHex(theme.color);
       const dim = reduced ? .65 : .35;
       light.intensity = THREE.MathUtils.damp(light.intensity,
-        index < 0 || index > ROOMS.length ? 0 : 5.2 * (i === 1 && pressure > 0 ? dim : 1), 6, dt);
+        index < 0 || index > ROOMS.length ? 0 : theme.intensity * (i === 1 && pressure > 0 ? dim : 1), 6, dt);
     });
     for (const roof of roofs) roof.visible = camera.position.y < HEIGHT + .10;
     for (const door of doors) {
@@ -300,13 +341,18 @@ export function createWhichShoji(group) {
       }
       door.amount = THREE.MathUtils.damp(door.amount, door.open ? 1 : 0, 8, dt);
       door.shadow.visible = !door.correct && door.open && door.amount > .24;
+      if (door.shadow.visible) {
+        const theme = chapterAt(door.room);
+        // The deeper apparition appears to draw near; reduced motion keeps it still.
+        const approach = !reduced && theme.presence === 'mask' ? .22 * (1 - door.timeout / theme.wrongSeconds) : 0;
+        door.shadow.scale.setScalar(1 + approach);
+      } else door.shadow.scale.setScalar(1);
       for (const { leaf, side, start } of door.leaves) leaf.position.x = start + side * DOOR_WIDTH * .51 * door.amount;
     }
   }
   function dispose() {
-    const resources = new Set([geometry, ...Object.values(m ?? {}), ...crestMaterials.values()]);
-    for (const material of crestMaterials.values()) resources.add(material.map);
-    if (presenceMaterial) { resources.add(presenceMaterial); resources.add(presenceMaterial.map); }
+    const resources = new Set([geometry, ...Object.values(m ?? {}), ...crestMaterials.values(), ...presenceMaterials.values(), ...lanternMaterials.values()]);
+    for (const material of [...crestMaterials.values(), ...presenceMaterials.values()]) resources.add(material.map);
     group.traverse(node => {
       if (node.geometry) resources.add(node.geometry);
       if (node.material) resources.add(node.material);

@@ -5,7 +5,7 @@ import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createShojiRun } from './game.js';
 import './style.css';
 import { createWhichShoji } from '../../rooms/which-shoji/index.js';
-import { CREST_LABELS, CHECKPOINTS, ENTRY, EXIT, ROOM_COUNT, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, roomAt, roomNumber, roomSpawn, surfaceAt } from '../../rooms/which-shoji/layout.js';
+import { chapterAt, CREST_LABELS, CHECKPOINTS, ENTRY, EXIT, ROOM_COUNT, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, roomAt, roomNumber, roomSpawn, surfaceAt } from '../../rooms/which-shoji/layout.js';
 import { GARDEN } from '../../rooms/garden/layout.js';
 import { RYOKAN_SITE } from '../../rooms/garden/ryokan-site.js';
 
@@ -27,6 +27,9 @@ export default function whichShoji() {
       let run = null, lastSaved = -1;
       const progress = document.createElement('div');
       progress.className = 'which-shoji-progress'; progress.hidden = true;
+      const progressNumber = document.createElement('div');
+      const progressRule = document.createElement('div'); progressRule.className = 'which-shoji-progress-rule';
+      progress.append(progressNumber, progressRule);
       document.body.append(progress);
       const ledger = createSurfaceView({ camera, modal: context.app.modal, hooks, id: 'which-shoji-ledger',
         label: t('sample.shoji.ledger'), closeLabel: t('metaroom.dialog.close'), className: 'which-shoji-ledger' });
@@ -127,7 +130,7 @@ export default function whichShoji() {
               if (!result) return;
               door.open = true;
               if (result === 'wrong') {
-                door.timeout = 1.9;
+                door.timeout = chapterAt(door.room).wrongSeconds;
                 showToast(t('sample.shoji.wrong'));
               } else world.markProgress(run.next);
             }
@@ -141,7 +144,11 @@ export default function whichShoji() {
         const room = currentRoom();
         world.update(dt, camera, room, reducedMotion.matches);
         const label = roomNumber(Math.min(room, ROOM_COUNT - 1)) + ' / ' + ROOM_COUNT;
-        if (progress.textContent !== label) progress.textContent = label;
+        if (progressNumber.textContent !== label) progressNumber.textContent = label;
+        const plan = run.plan[room];
+        const detail = plan ? t('sample.shoji.chapter.' + chapterAt(room).id) + ' · ' + t('sample.shoji.rule.' + plan.rule)
+          : t('sample.shoji.exit');
+        if (progressRule.textContent !== detail) progressRule.textContent = detail;
         if (room !== lastSaved && room <= run.next && CHECKPOINTS.includes(room + 1)) {
           lastSaved = room;
           try { if (checkpoints.save(window.localStorage, room + 1, run.seed)) showToast(t('sample.shoji.saved')); } catch { /* Storage may be unavailable. */ }

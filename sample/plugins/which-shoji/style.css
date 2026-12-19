@@ -12,6 +12,11 @@
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
+.which-shoji-progress-rule {
+  margin-top: 4px;
+  font: 500 12px/1.4 system-ui, sans-serif;
+  color: #f2dec1;
+}
 .which-shoji-progress[hidden] { display: none; }
 .which-shoji-ledger-content {
   height: 100%;

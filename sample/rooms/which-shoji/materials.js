@@ -54,24 +54,47 @@ export function makeSign(text, { background = '#e6d9bb', color = '#372a22', widt
   return new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
 }
 
-/** Original ink silhouette, visible for a moment through an incorrectly opened shoji. */
-export function makePresenceMaterial() {
+/** Original apparitions revealed through an incorrectly opened shoji. */
+export function makePresenceMaterial(kind = 'figure') {
   const canvas = document.createElement('canvas');
   canvas.width = 128; canvas.height = 256;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#05080b';
-  ctx.beginPath();
-  ctx.ellipse(64, 48, 24, 34, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(44, 70); ctx.bezierCurveTo(15, 92, 25, 135, 12, 230);
-  ctx.lineTo(116, 230); ctx.bezierCurveTo(95, 148, 115, 100, 84, 70);
-  ctx.closePath(); ctx.fill();
-  // Long irregular strands, not a duplicate of the hotel's creatures.
-  for (let i = 0; i < 7; i++) {
-    ctx.beginPath(); ctx.moveTo(39 + i * 8, 40);
-    ctx.quadraticCurveTo(28 + i * 11, 99, 27 + i * 12, 139 + i * 4);
-    ctx.lineWidth = 4; ctx.strokeStyle = '#05080b'; ctx.stroke();
+  if (kind === 'hands') {
+    // Two reaching ink-stained hands, at deliberately uneven heights.
+    for (const [x, y, tilt] of [[36, 117, -.25], [90, 79, .25]]) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(tilt);
+      ctx.beginPath(); ctx.ellipse(0, 7, 15, 23, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#05080b'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath(); ctx.moveTo(-12 + i * 8, 2);
+        ctx.lineTo(-18 + i * 12, -32 - (i % 2) * 9); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(-11, 14); ctx.lineTo(-26, 1); ctx.stroke();
+      ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(2, 23); ctx.lineTo(10, 123); ctx.stroke();
+      ctx.restore();
+    }
+  } else {
+    ctx.beginPath();
+    ctx.ellipse(64, 48, 24, 34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(44, 70); ctx.bezierCurveTo(15, 92, 25, 135, 12, 230);
+    ctx.lineTo(116, 230); ctx.bezierCurveTo(95, 148, 115, 100, 84, 70);
+    ctx.closePath(); ctx.fill();
+    // Long irregular strands, not a duplicate of the hotel's creatures.
+    for (let i = 0; i < 7; i++) {
+      ctx.beginPath(); ctx.moveTo(39 + i * 8, 40);
+      ctx.quadraticCurveTo(28 + i * 11, 99, 27 + i * 12, 139 + i * 4);
+      ctx.lineWidth = 4; ctx.strokeStyle = '#05080b'; ctx.stroke();
+    }
+    if (kind === 'mask') {
+      ctx.fillStyle = '#d9d0b7'; ctx.beginPath();
+      ctx.ellipse(64, 48, 19, 28, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#151919';
+      for (const x of [56, 72]) { ctx.beginPath(); ctx.ellipse(x, 43, 4, 6, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.beginPath(); ctx.ellipse(64, 63, 3, 5, 0, 0, Math.PI * 2); ctx.fill();
+    }
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createWhichShoji } from '../rooms/which-shoji/index.js';
-import { createShojiPlan } from '../rooms/which-shoji/layout.js';
+import { chapterAt, createShojiPlan, roomCentre } from '../rooms/which-shoji/layout.js';
 
 test('the streamed world keeps a bounded door set including on checkpoint resume and backward travel', () => {
   const previous = globalThis.document;
@@ -31,6 +31,27 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
       for (const door of world.doors) assert.equal(door.correct, plan[door.room].crests[door.index] === plan[door.room].clue);
     }
     assert.ok(world.terminal());
+    // A missing-crest room shows both wrong crests, one scroll on each wall.
+    world.update(.016, camera, 40);
+    const wrong = world.doors.filter(d => d.room === 40 && !d.correct);
+    const scrolls = [];
+    scene.traverse(node => {
+      if (node.name === 'which-shoji-clue' && Math.abs(node.position.z - roomCentre(40)) < .2) scrolls.push(node);
+    });
+    assert.equal(scrolls.length, 2);
+    assert.equal(Math.sign(scrolls[0].position.x), -Math.sign(scrolls[1].position.x));
+    assert.deepEqual(new Set(scrolls.map(node => node.material)), new Set(wrong.map(door => door.marker.material)));
+    world.update(.016, camera, 81);
+    const mask = world.doors.find(d => d.room === 81 && !d.correct);
+    mask.open = true; mask.timeout = chapterAt(81).wrongSeconds;
+    world.update(.15, camera, 81);
+    assert.equal(mask.shadow.visible, true);
+    assert.ok(mask.shadow.scale.x > 1);
+    assert.notEqual(mask.shadow.material, wrong[0].shadow.material);
+    world.update(.15, camera, 81, true);
+    assert.equal(mask.shadow.scale.x, 1);
+    world.update(5, camera, 81);
+    assert.equal(mask.shadow.visible, false);
     world.reset(plan, 90);
     world.update(.016, camera, 90);
     assert.equal(world.terminal(), null);

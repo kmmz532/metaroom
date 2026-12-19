@@ -65,12 +65,20 @@
   "sample.shoji.enter": "Enter the inn",
   "sample.shoji.leave": "Return to garden",
   "sample.shoji.open": "Slide shoji open",
-  "sample.shoji.guide": "Find the crest on the hanging scroll and choose the matching shoji.",
+  "sample.shoji.guide": "Choose the shoji with the same crest for one scroll, or the missing crest for two scrolls.",
   "sample.shoji.wrong": "Something is there. Choose another shoji.",
   "sample.shoji.clear": "You escaped the inn. Wrong shoji: {mistakes}.",
   "sample.shoji.ledger": "Guest register",
   "sample.shoji.read": "Open register",
   "sample.shoji.checkpoints": "Resume from a checkpoint",
   "sample.shoji.saved": "Checkpoint recorded in the guest register.",
-  "sample.shoji.resumed": "Resumed from room {room}."
+  "sample.shoji.resumed": "Resumed from room {room}.",
+  "sample.shoji.chapter.front": "Main inn",
+  "sample.shoji.chapter.garden": "Garden wing",
+  "sample.shoji.chapter.old": "Old wing",
+  "sample.shoji.chapter.bath": "Bath house",
+  "sample.shoji.chapter.sealed": "Inner rooms",
+  "sample.shoji.rule.match": "Match the scroll",
+  "sample.shoji.rule.missing": "Find the missing crest (2 scrolls)",
+  "sample.shoji.exit": "Exit"
 }

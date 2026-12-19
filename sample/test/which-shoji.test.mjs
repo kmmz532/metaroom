@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CRESTS, CHECKPOINTS, ROOM_COUNT, DOOR_WIDTH, DOOR_X, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, ENTRY, EXIT, correctDoor, partitionSpans, roomAt, roomCentre, threshold, roomWindow, createShojiPlan, roomNumber, surfaceAt } from '../rooms/which-shoji/layout.js';
+import { CHAPTERS, chapterAt, CRESTS, CHECKPOINTS, ROOM_COUNT, DOOR_WIDTH, DOOR_X, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, ENTRY, EXIT, correctDoor, partitionSpans, roomAt, roomCentre, threshold, roomWindow, createShojiPlan, roomNumber, surfaceAt } from '../rooms/which-shoji/layout.js';
 import { RYOKAN_SITE } from '../rooms/garden/ryokan-site.js';
 import { HOTEL_SITE } from '../rooms/garden/hotel-site.js';
 import { GARDEN, GARDEN_BOUNDS, PLACES, GARDEN_PATHS, pathContains } from '../rooms/garden/layout.js';
 
-test('each prototype room has three different crests and exactly one solution', () => {
+test('each room has three different crests and exactly one solution', () => {
   for (const room of ROOMS) {
     assert.deepEqual([...room.crests].sort(), [...CRESTS].sort());
     assert.equal(room.crests.filter((_, i) => correctDoor(room, i)).length, 1);
@@ -99,4 +99,46 @@ test('tatami, bath stone and wooden corridor footsteps follow the floor', () => 
   assert.equal(surfaceAt(4, 0, roomCentre(0)), 'wood');
   assert.equal(surfaceAt(0, 0, roomCentre(4)), 'wood');
   assert.equal(surfaceAt(0, 0, roomCentre(6)), 'stone');
+});
+
+test('five twenty-room wings introduce visible, uniquely solvable missing-crest puzzles', () => {
+  assert.equal(CHAPTERS.length, 5);
+  assert.deepEqual([0, 20, 40, 60, 80, 100].map(index => chapterAt(index).id),
+    ['front', 'garden', 'old', 'bath', 'sealed', 'sealed']);
+  assert.equal(new Set(ROOMS.map(room => room.name)).size, 9);
+  for (const seed of [0, 1, 73, 0xffffffff]) {
+    for (const [i, room] of createShojiPlan(seed).entries()) {
+      const candidates = room.crests.filter(crest =>
+        room.rule === 'missing' ? !room.clues.includes(crest) : room.clues.includes(crest));
+      assert.deepEqual(candidates, [room.clue]);
+      assert.equal(room.clues.length, room.rule === 'missing' ? 2 : 1);
+      if (i < 40) assert.equal(room.rule, 'match');
+    }
+  }
+  const countMissing = rooms => rooms.filter(room => room.rule === 'missing').length;
+  assert.ok(countMissing(ROOMS.slice(40, 60)) > 0);
+  assert.ok(countMissing(ROOMS.slice(80)) > countMissing(ROOMS.slice(40, 60)));
+  assert.equal(CHAPTERS[0].presence, 'figure');
+  assert.equal(CHAPTERS[2].presence, 'hands');
+  assert.equal(CHAPTERS[4].presence, 'mask');
+});
+
+test('previous checkpoint seeds retain the exact same correct door and wall', () => {
+  for (const seed of [0, 73, 0xffffffff]) {
+    let state = seed >>> 0;
+    const random = () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 0x100000000;
+    };
+    for (const room of createShojiPlan(seed)) {
+      const crests = [...CRESTS];
+      for (let i = crests.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [crests[i], crests[j]] = [crests[j], crests[i]];
+      }
+      assert.deepEqual(room.crests, crests);
+      assert.equal(room.clue, crests[Math.floor(random() * crests.length)]);
+      assert.equal(room.clueSide, random() < .5 ? -1 : 1);
+    }
+  }
 });
