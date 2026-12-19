@@ -71,7 +71,7 @@ test('ordinary visitor rooms occasionally dim without a threat or blocked exit',
 });
 
 test('side rooms are real, non-overlapping exploration areas with reproducible chest positions', () => {
-  let left = 0, right = 0, rewards = 0, keys = 0;
+  let left = 0, right = 0, rewards = 0, mainRewards = 0, annexRewards = 0, keys = 0;
   for (let seed = 0; seed < 100; seed++) {
     const plan = createShojiPlan(seed), map = createShojiSpatialMap(plan);
     assert.deepEqual(map.annexes, createShojiSpatialMap(plan).annexes);
@@ -104,12 +104,17 @@ test('side rooms are real, non-overlapping exploration areas with reproducible c
         assert.equal(map.locate(map.point(i, slot.x, slot.z)), i);
         assert.equal(map.locate(map.point(i, slot.targetX, slot.targetZ)), i);
       }
+      for (const [slot, chest] of slots.entries()) {
+        assert.equal(map.inAnnex(i, map.point(i, chest.x, chest.z)), slot !== 0);
+        assert.equal(map.inAnnex(i, map.point(i, chest.targetX, chest.targetZ)), slot !== 0);
+      }
       const prize = slots[plan[i].keySlot];
       if (plan[i].loot) {
         rewards++;
-        assert.ok(map.inAnnex(i, map.point(i, prize.x, prize.z)));
+        if (map.inAnnex(i, map.point(i, prize.x, prize.z))) annexRewards++; else mainRewards++;
       } else if (map.inAnnex(i, map.point(i, prize.x, prize.z))) keys++;
     }
   }
   assert.ok(left > 0 && right > 0 && rewards > 0 && keys > 0);
+  assert.ok(mainRewards > 0 && annexRewards > 0);
 });
