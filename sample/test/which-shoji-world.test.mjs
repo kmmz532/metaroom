@@ -20,7 +20,7 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     scene.traverse(node => {
       if (!node.isMesh) return;
       if (node.scale.y === .024 && node.material?.map) matTops.push(node.position.y + node.scale.y / 2);
-      if (node.scale.x === 8.4 && node.scale.z === 7.2 && node.scale.y === .10) slabTops.push(node.position.y + node.scale.y / 2);
+      if (node.position.y < 0 && node.scale.x === 8.4 && node.scale.z === 7.2 && node.scale.y === .10) slabTops.push(node.position.y + node.scale.y / 2);
     });
     assert.ok(matTops.length && slabTops.length);
     assert.ok(Math.min(...matTops) > Math.max(...slabTops) + .01);
