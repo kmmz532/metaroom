@@ -34,23 +34,26 @@ export default function whichShoji() {
       const failureTitle = document.createElement('strong'); failureTitle.textContent = t('sample.shoji.failed');
       curtain.append(failureTitle); document.body.append(curtain);
       const progress = document.createElement('div');
-      progress.className = 'which-shoji-progress'; progress.hidden = true;
+      progress.className = 'night-hotel-panel which-shoji-room-panel'; progress.hidden = true;
       const progressNumber = document.createElement('div');
       const roomRuby = (label, reading) => {
         const ruby = document.createElement('ruby');
         const rt = document.createElement('rt'); rt.textContent = reading;
         ruby.append(label, rt); return ruby;
       };
-      const progressRule = document.createElement('div'); progressRule.className = 'which-shoji-progress-rule';
+      const objectivePanel = document.createElement('div'); objectivePanel.className = 'night-hotel-objective';
+      const progressRule = document.createElement('p'); objectivePanel.append(progressRule);
+      const guide = document.createElement('div'); guide.className = 'night-hotel-guide'; guide.hidden = true;
+      const guideText = document.createElement('p'); guideText.setAttribute('aria-live', 'polite'); guide.append(guideText);
       const progressTitle = document.createElement('div'); progressTitle.className = 'which-shoji-progress-title';
       const progressItems = document.createElement('div'); progressItems.className = 'which-shoji-progress-items';
       const staminaMeter = document.createElement('progress'); staminaMeter.className = 'which-shoji-stamina'; staminaMeter.max = 100;
       staminaMeter.setAttribute('aria-label', t('sample.shoji.stamina'));
-      progress.append(progressTitle, progressNumber, progressRule, progressItems, staminaMeter);
+      progress.append(progressTitle, progressNumber, progressItems, staminaMeter);
       const gameHud = document.createElement('section');
       gameHud.className = 'night-hotel-hud which-shoji-hud'; gameHud.hidden = true;
       const vignette = document.createElement('div'); vignette.className = 'night-hotel-vignette';
-      gameHud.append(vignette, progress); document.body.append(gameHud);
+      gameHud.append(vignette, progress, objectivePanel, guide); document.body.append(gameHud);
       const touchUi = createHotelTouchUi({ hud: gameHud, app: context.app, hooks, player, t });
       let touchActive = false;
       const ledger = createSurfaceView({ camera, modal: context.app.modal, hooks, id: 'which-shoji-ledger',
@@ -340,7 +343,11 @@ export default function whichShoji() {
           t('sample.shoji.encounter.' + e.kind + '.' + e.phase, { time: Math.ceil(e.duration - e.time) }) +
           (e.kind === 'chase' && world.lowClearance(pos, 1.35) ? ' · ' + t('sample.shoji.crouch') : '') : objective;
         progress.classList.toggle('danger', Boolean(e || run.failure));
-        if (progressRule.textContent !== detail) progressRule.textContent = detail;
+        const urgent = Boolean(e || run.failure);
+        guide.hidden = !urgent;
+        guide.dataset.danger = String(urgent);
+        if (guideText.textContent !== (urgent ? detail : '')) guideText.textContent = urgent ? detail : '';
+        if (progressRule.textContent !== (urgent ? '' : detail)) progressRule.textContent = urgent ? '' : detail;
         const items = [run.charm ? t('sample.shoji.charm') + ' × 一' : '', run.hasKey(room) && run.next === room ? t('sample.shoji.keyCarried') : ''].filter(Boolean).join(' · ');
         if (progressItems.textContent !== items) progressItems.textContent = items;
         progressItems.hidden = !items;
