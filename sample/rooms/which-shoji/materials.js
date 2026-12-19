@@ -34,7 +34,7 @@ export function createShojiMaterials() {
   };
 }
 
-export function makeSign(text, { background = '#e6d9bb', color = '#372a22', width = 256, height = 256 } = {}) {
+export function makeSign(text, { background = '#e6d9bb', color = '#372a22', width = 256, height = 256, ruby = '' } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -48,7 +48,12 @@ export function makeSign(text, { background = '#e6d9bb', color = '#372a22', widt
   ctx.font = 'bold ' + Math.round(height * .50) + 'px serif';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
-  ctx.fillText(text, width / 2, height / 2, width - 30);
+  if (ruby) {
+    ctx.font = 'bold ' + Math.round(height * .22) + 'px sans-serif';
+    ctx.fillText(ruby, width / 2, height * .25, width - 30);
+    ctx.font = 'bold ' + Math.round(height * .43) + 'px serif';
+  }
+  ctx.fillText(text, width / 2, height * (ruby ? .65 : .5), width - 30);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
