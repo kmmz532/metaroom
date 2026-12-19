@@ -782,6 +782,13 @@ export function createWhichShoji(group) {
     roomBounds: (index, at) => map.regionBounds(index, at), progress: (index, position) => map.progress(index, position),
     spawn: index => map.spawn(index), yaw: index => map.yaw(index), nearBounds: index => map.nearBounds(index),
     // Read the rendered number sign, not the logical correctness flag.
+    // The same rendered apparition/pursuer position is used for sensory queries.
+    threatPosition() {
+      const object = chaser?.visible ? chaser : apparition?.visible ? apparition : null;
+      if (!object) return null;
+      const point = object.getWorldPosition(new THREE.Vector3());
+      return { x: point.x, z: point.z };
+    },
     exitSign(door) {
       const view = roomViews.get(door.room);
       return Boolean(view?.numberMaterial && door.marker?.material === view.numberMaterial);
