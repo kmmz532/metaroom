@@ -179,7 +179,14 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       }
       const bag = run.inventoryFor(body.id);
       const hard = run.difficulty === 'hard';
-      const visibleChest = chest => !hard || reachable(at, chest.target, run.isDimmed(room) && !run.lanternFor(body.id) ? 1.8 : 4.5);
+      const visibleChest = chest => {
+        if (!hard) return true;
+        const dx = chest.target.x - at.x, dz = chest.target.z - at.z;
+        const range = Math.hypot(dx, dz);
+        const limit = (run.isBlackout(room) || run.isDimmed(room)) && !run.lanternFor(body.id) ? 1.8 : 4.5;
+        const facing = Math.sin(body.heading) * dx + Math.cos(body.heading) * dz;
+        return range <= limit && (range < .65 || facing >= range * .35) && reachable(at, chest.target, limit);
+      };
       const wantsSupplies = plan.loot && bag.length < 4 && (order === 'search' || ((auto || solo) && !bag.includes('charm')));
       if ((plan.mode === 'key' && !run.hasKey(room)) || wantsSupplies) {
         const chest = closest(world.chests, at, room, c => !run.searched(room, c.slot) && visibleChest(c));
