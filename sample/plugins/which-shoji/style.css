@@ -34,15 +34,27 @@
 body.touch-ui.night-hotel-active .which-shoji-hud .night-hotel-panel { padding: 5px 13px 6px 31px; }
 .which-shoji-hud .night-hotel-panel.danger { border-color: var(--shu); }
 
-/* Guidance: ink on a strip of paper. An urgent one is turned to vermilion. */
-.which-shoji-hud .night-hotel-objective p,
-.which-shoji-hud .night-hotel-guide p {
-  color: var(--sumi); background: var(--washi); border: 0; border-left: 4px solid var(--sumi-soft);
-  font-family: var(--mincho); font-weight: 600; box-shadow: 0 1px 4px #0008;
+/* Guidance: a hand scroll opened between its two rollers. The bands are the cloth of its mounting. */
+.which-shoji-hud :is(.night-hotel-objective, .night-hotel-guide) p {
+  --cloth: #56683f; --sheet: var(--washi);
+  position: relative; color: var(--sumi); border: 0; overflow: visible;
+  background: linear-gradient(var(--cloth) 0 4px, #b99a55 4px 5px, transparent 5px calc(100% - 5px), #b99a55 calc(100% - 5px) calc(100% - 4px), var(--cloth) calc(100% - 4px)),
+    linear-gradient(90deg, #7a6240 0, transparent 14px calc(100% - 14px), #7a6240), var(--sheet);
+  font-family: var(--mincho); font-weight: 600; box-shadow: 0 3px 6px #0009;
 }
-.which-shoji-hud .night-hotel-objective p { font-size: 14px; padding: 5px 11px 5px 9px; }
-.which-shoji-hud .night-hotel-guide p { padding: 9px 20px; border-left: 0; }
-.which-shoji-hud .night-hotel-guide[data-danger="true"] p { color: #fff4e1; background: var(--shu); }
+.which-shoji-hud .night-hotel-objective p { margin: 5px 0 0 5px; padding: 8px 17px; font-size: 14px; }
+.which-shoji-hud .night-hotel-guide p { padding: 12px 28px; }
+.which-shoji-hud :is(.night-hotel-objective, .night-hotel-guide) p:empty { display: none; }
+.which-shoji-hud :is(.night-hotel-objective, .night-hotel-guide) p::before,
+.which-shoji-hud :is(.night-hotel-objective, .night-hotel-guide) p::after {
+  content: ''; position: absolute; top: -6px; bottom: -6px; left: -5px; width: 10px;
+  /* Lacquered knobs, narrower than the rolled paper between them. */
+  clip-path: polygon(20% 0, 80% 0, 80% 6px, 100% 6px, 100% calc(100% - 6px), 80% calc(100% - 6px), 80% 100%, 20% 100%, 20% calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 20% 6px);
+  background: linear-gradient(90deg, #0008, transparent 35%, #fff5 48%, transparent 62%, #0009),
+    linear-gradient(#5a1d15 0 6px, var(--cloth) 6px 10px, #d6c6a2 10px calc(100% - 10px), var(--cloth) calc(100% - 10px) calc(100% - 6px), #5a1d15 calc(100% - 6px));
+}
+.which-shoji-hud :is(.night-hotel-objective, .night-hotel-guide) p::after { left: auto; right: -5px; }
+.which-shoji-hud .night-hotel-guide[data-danger="true"] p { --cloth: #3a1512; --sheet: var(--shu); color: #fff4e1; }
 
 /* Items: the hotel's slots in the colours of lacquer. */
 .which-shoji-hud .night-hotel-slot { background: #2b1512e8; border-color: #8c4a38; color: #f3e6cd; }
