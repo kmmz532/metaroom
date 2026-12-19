@@ -310,7 +310,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       function receiveFind({ coins, bandage, bought }) {
         if (bought === 'battery') battery = Math.min(100, battery + 45);
         if (bought === 'glowstick') glowTime = Math.min(120, glowTime + 65);
-        sound.play(bought === 'glowstick' ? 'glow-stick' : 'pickup', 0.6);
+        const cue = bought === 'glowstick' ? 'glow-stick' : 'pickup';
+        sound.play(cue, 0.6);
         context.showToast(bought ? t('hotel.shop.bought', { item: t('hotel.' + bought) }) : bandage ? t('hotel.foundBandage') : t('hotel.foundCoins', { count: coins }));
         if (bought && context.dialog.isDialogOpen('night-hotel-shop')) openShop();
       }
