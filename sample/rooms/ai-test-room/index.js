@@ -67,11 +67,8 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     ctx.stroke();
     ctx.fillStyle = '#3d2c1e';
     ctx.textAlign = 'left';
-    ctx.font = 'bold 58px sans-serif';
-    ctx.fillText('Muse 作', 155, 86);
-    ctx.font = '34px sans-serif';
-    ctx.fillStyle = '#7a5c3e';
-    ctx.fillText('by Muse', 158, 132);
+    ctx.font = 'bold 64px sans-serif';
+    ctx.fillText('Muse 作', 160, 104);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
