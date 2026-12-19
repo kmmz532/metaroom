@@ -107,7 +107,7 @@ export default function whichShoji() {
         previousPosition = null;
       }
       function retry() {
-        if (!active() || !run?.failure) return;
+        if (!active() || !localFailure() || !authority()) return;
         const { seed, checkpoint, difficulty: mode } = run;
         context.dialog.closeDialog(); startRun(seed, checkpoint, mode); placePlayer(checkpoint);
         showToast(t('sample.shoji.resumed', { room: roomKanji(checkpoint) }));
@@ -121,23 +121,23 @@ export default function whichShoji() {
         player.sitting.reset(); player.movement.resetPosture();
       }
       function openResult() {
-        if (!run || (!run.failure && !run.complete)) return false;
+        if (!run || (!localFailure() && !run.complete)) return false;
         const body = document.createElement('div'); body.className = 'which-shoji-result';
         const summary = document.createElement('p');
-        summary.textContent = run.failure ? roomKanji(run.failure.room) + ' · ' + t('sample.shoji.cause.' + run.failure.reason) : t('sample.shoji.clear', { mistakes: run.mistakes });
+        summary.textContent = localFailure() ? roomKanji(localFailure().room) + ' · ' + t('sample.shoji.cause.' + localFailure().reason) : t('sample.shoji.clear', { mistakes: run.mistakes });
         body.append(summary);
         const mode = document.createElement('p'); mode.textContent = t('sample.shoji.difficulty.' + run.difficulty); body.append(mode);
         for (const [label, value] of [['rooms', run.next - run.start], ['keys', run.keys], ['survived', run.survived], ['wards', run.wards], ['time', Math.floor(run.elapsed)]]) {
           const line = document.createElement('div'); line.textContent = t('sample.shoji.result.' + label) + ': ' + value; body.append(line);
         }
-        if (run.failure && active()) {
+        if (localFailure() && active()) {
           const actions = document.createElement('div'); actions.className = 'which-shoji-result-actions'; body.append(actions);
           for (const [label, action] of [[t('sample.shoji.retry', { room: roomKanji(run.checkpoint) }), retry], [t('sample.shoji.leave'), leaveNow]]) {
             const button = document.createElement('button'); button.className = 'btn'; button.type = 'button'; button.textContent = label;
             button.addEventListener('click', action); actions.append(button);
           }
         }
-        return Boolean(context.dialog.openDialog('which-shoji-result', t(run.failure ? 'sample.shoji.failed' : 'sample.shoji.cleared'), body));
+        return Boolean(context.dialog.openDialog('which-shoji-result', t(localFailure() ? 'sample.shoji.failed' : 'sample.shoji.cleared'), body));
       }
       function resume(room, value) {
         if (!active() || currentRoom() !== 0 || run?.next !== 0 || !shojiCheckpoints(difficulty).includes(room)) return;
@@ -235,7 +235,7 @@ export default function whichShoji() {
       context.register('interactable', 'which-shoji-lamp', {
         action() {
           const room = currentRoom();
-          if (!active() || !run || run.failure || run.encounter || !run.isBlackout(room) || run.next !== room) return null;
+          if (!active() || !run || localFailure() || run.encounter || !run.isBlackout(room) || run.next !== room) return null;
           const lamp = world.lamps.find(l => l.room === room && reachable(l.target));
           if (!lamp) return null;
           return { target: lamp.target, name: t('sample.shoji.lamp'), verb: t('sample.shoji.restore'), reach: 1.25, run: () => {
@@ -248,7 +248,7 @@ export default function whichShoji() {
       context.register('interactable', 'which-shoji-charm', {
         action() {
           const room = currentRoom();
-          if (!active() || !run || run.failure || run.encounter || run.inventoryFor(inventoryId()).includes('charm') || run.charmTaken(room) || run.next !== room) return null;
+          if (!active() || !run || localFailure() || run.encounter || run.inventoryFor(inventoryId()).includes('charm') || run.charmTaken(room) || run.next !== room) return null;
           const charm = world.charms.find(c => c.room === room && reachable(c.target));
           if (!charm) return null;
           return { target: charm.target, name: t('sample.shoji.charm'), verb: t('sample.shoji.take'), reach: 1.25, run: () => {
@@ -261,7 +261,7 @@ export default function whichShoji() {
       context.register('interactable', 'which-shoji-chest', {
         action() {
           const room = currentRoom();
-          if (!active() || !run || run.failure || run.encounter || run.next !== room || run.hasKey(room)) return null;
+          if (!active() || !run || localFailure() || run.encounter || run.next !== room || run.hasKey(room)) return null;
           const chest = world.chests.filter(c => c.room === room && !run.searched(room, c.slot) && reachable(c.target))
             .sort((a, b) => Math.hypot(a.target.x - player.group.position.x, a.target.z - player.group.position.z) - Math.hypot(b.target.x - player.group.position.x, b.target.z - player.group.position.z))[0];
           if (!chest) return null;
@@ -276,11 +276,11 @@ export default function whichShoji() {
       context.register('interactable', 'which-shoji-shelter', {
         action() {
           const room = currentRoom();
-          if (!active() || !run || run.failure || world.isHidden(room, player.group.position)) return null;
+          if (!active() || !run || localFailure() || world.isHidden(room, player.group.position)) return null;
           const shelter = world.shelters.find(s => s.room === room && reachable(s.target));
           if (!shelter) return null;
           return { target: shelter.target, name: t('sample.shoji.screen'), verb: t('sample.shoji.hide'), reach: 1.25, run: () => {
-            if (!active() || !run || run.failure || currentRoom() !== room || !world.shelters.includes(shelter) || !reachable(shelter.target)) return;
+            if (!active() || !run || localFailure() || currentRoom() !== room || !world.shelters.includes(shelter) || !reachable(shelter.target)) return;
             player.sitting.reset(); player.movement.resetPosture();
             player.group.position.set(shelter.position.x, 0, shelter.position.z);
           } };
@@ -387,7 +387,13 @@ export default function whichShoji() {
           startRun(state.seed, state.start, state.difficulty);
           placePlayer(Math.min(ROOM_COUNT - 1, state.next));
         }
+        const wasDead = Boolean(localFailure());
         if (!run.applySnapshot(state)) return;
+        if (wasDead && !localFailure()) {
+          placePlayer(Math.min(ROOM_COUNT - 1, run.checkpoint));
+          stamina.reset(); failureClock = 0; resultShown = false;
+          if (context.dialog.isDialogOpen('which-shoji-result')) context.dialog.closeDialog();
+        }
         receivedSerial = data.seq;
         world.markProgress(run.next);
       });
@@ -400,7 +406,7 @@ export default function whichShoji() {
         }
         if (playing) touchUi.update(Boolean(localFailure()), Boolean(localFailure() || run.complete));
         gameHud.hidden = !playing;
-        if (!playing || !run.failure) renderFailureFrame(gameHud, curtain, null);
+        if (!playing || !localFailure()) renderFailureFrame(gameHud, curtain, null);
         progress.hidden = !playing;
         if (!playing) { curtain.hidden = true; if (ledger.active()) ledger.close({ instant: true }); return; }
         const room = currentRoom(), pos = player.group.position;
@@ -426,7 +432,11 @@ export default function whichShoji() {
             }
           }
         }
+        const previousCheckpoint = run.checkpoint;
         if (authority()) run.tick(step, { room, speed, hidden, progress: (roomCentre(room) + ROOM_DEPTH / 2 - (pos.z - SHOJI_ORIGIN.z)) / ROOM_DEPTH });
+        if (authority() && run.checkpoint !== previousCheckpoint) {
+          for (const peer of remotes) if (peer.action?.area === SHOJI_AREA) run.revive(peer.id);
+        }
         if (run.difficulty === 'hard') stamina.tick(step, player.sitState.active);
         if (lastWards !== run.wards) { lastWards = run.wards; playSound('key'); showToast(t('sample.shoji.warded')); }
         if (authority() && mp.selfId()) {
@@ -435,9 +445,9 @@ export default function whichShoji() {
         }
         world.update(dt, camera, room, reducedMotion.matches, run);
         const e = run.encounter;
-        const audioPhase = run.failure ? 'failed' : run.complete ? 'complete' : e?.kind === 'chase' && e.phase === 'warning' ? 'chase-intro' : e?.phase === 'gap' ? 'rebound' : e?.phase || 'safe';
+        const audioPhase = localFailure() ? 'failed' : run.complete ? 'complete' : e?.kind === 'chase' && e.phase === 'warning' ? 'chase-intro' : e?.phase === 'gap' ? 'rebound' : e?.phase || 'safe';
         sound.update(step, { phase: audioPhase, room: room + 1, hidden, chaseTime: e?.time }, name => sound.play(name, .22));
-        gameHud.dataset.phase = run.failure ? 'failed' : e?.phase || 'playing';
+        gameHud.dataset.phase = localFailure() ? 'failed' : e?.phase || 'playing';
         gameHud.dataset.hidden = String(hidden);
         const cue = e ? e.room + ':' + e.phase + ':' + e.pass : '';
         if (cue !== lastCue) {
@@ -445,7 +455,7 @@ export default function whichShoji() {
           else if (e) playSound(e.kind === 'listener' ? 'listener' : 'warning', .7);
           lastCue = cue;
         }
-        if (run.failure) {
+        if (localFailure()) {
           if (!failureClock) playSound('failure', .8);
           failureClock += step;
           const frame = failureFrame(failureClock, reducedMotion.matches);
@@ -463,11 +473,11 @@ export default function whichShoji() {
           plan.mode === 'key' && !run.hasKey(room) ? t('sample.shoji.objective.key') : t('sample.shoji.objective.passage');
         const title = (plan ? t('sample.shoji.chapter.' + chapterAt(room).id) + ' · ' : '') + t('sample.shoji.difficulty.' + run.difficulty);
         if (progressTitle.textContent !== title) progressTitle.textContent = title;
-        const detail = run.failure ? t('sample.shoji.failed') : e ?
+        const detail = localFailure() ? t('sample.shoji.failed') : e ?
           t('sample.shoji.encounter.' + e.kind + '.' + e.phase, { time: Math.ceil(e.duration - e.time) }) +
           (e.kind === 'chase' && world.lowClearance(pos, 1.35) ? ' · ' + t('sample.shoji.crouch') : '') : objective;
-        progress.classList.toggle('danger', Boolean(e || run.failure));
-        const urgent = Boolean(e || run.failure);
+        progress.classList.toggle('danger', Boolean(e || localFailure()));
+        const urgent = Boolean(e || localFailure());
         instruction(detail, urgent, urgent);
         const items = run.inventoryFor(inventoryId()).map(code => t('sample.shoji.' + code));
         if (run.hasKey(room) && run.next === room) items.unshift(t('sample.shoji.keyCarried'));
@@ -475,11 +485,11 @@ export default function whichShoji() {
           const item = items[i] || '';
           if (label.textContent !== item) label.textContent = item;
           slot.dataset.empty = String(!item); slot.title = item;
-          slot.disabled = !item || Boolean(run.failure || run.complete);
+          slot.disabled = !item || Boolean(localFailure() || run.complete);
           slot.setAttribute('aria-label', item || t('hotel.emptySlot'));
         });
         staminaMeter.hidden = run.difficulty !== 'hard'; staminaMeter.value = stamina.value;
-        if (!run.failure && room !== lastSaved && room <= run.next && shojiCheckpoints(run.difficulty).includes(room + 1)) {
+        if (!localFailure() && room !== lastSaved && room <= run.next && shojiCheckpoints(run.difficulty).includes(room + 1)) {
           lastSaved = room;
           try { if (checkpointsFor(run.difficulty).save(window.localStorage, room + 1, run.seed)) showToast(t('sample.shoji.saved')); } catch { /* Storage may be unavailable. */ }
         }
