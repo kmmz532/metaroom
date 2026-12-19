@@ -33,6 +33,7 @@ import portalGate from './plugins/portal-gate/index.js';
 import shaderStyles from 'metaroom/plugins/shaders';
 import worldLink, { lang as worldLinkLang } from 'metaroom/plugins/world-link';
 import nightHotel, { lang as hotelLang } from './plugins/night-hotel/index.js';
+import whichShoji from './plugins/which-shoji/index.js';
 
 // ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ・キー操作・設定画面。metaroom の createMetaroom） ----
 const app = createMetaroom({
@@ -297,6 +298,7 @@ host.use(nightHotel({
     returnPosition: { x: GARDEN.x + HOTEL_SITE.x, z: GARDEN.z + HOTEL_SITE.z + 3.5 }
   }]
 }));
+host.use(whichShoji());
 host.use(surprised({ player: me }));
 const roomDialog = {
   get open() {

@@ -61,5 +61,11 @@
   "sample.portal.toWorld": "別のワールドへ移動",
   "sample.portal.aiTest": "AIテストルーム",
   "sample.portal.garden": "庭園",
-  "sample.portal.room": "部屋"
+  "sample.portal.room": "部屋",
+  "sample.shoji.enter": "旅館に入る",
+  "sample.shoji.leave": "庭園に戻る",
+  "sample.shoji.open": "障子を開ける",
+  "sample.shoji.guide": "掛け軸の印を手掛かりに、正しい障子を選ぼう。",
+  "sample.shoji.wrong": "この先には何もない。掛け軸をもう一度見てみよう。",
+  "sample.shoji.clear": "旅館の出口にたどり着いた。"
 }

@@ -1,5 +1,6 @@
 import { GARDEN, GARDEN_PATHS, PLACES, centerline } from './layout.js';
 import { HOTEL_SITE } from './hotel-site.js';
+import { RYOKAN_SITE } from './ryokan-site.js';
 
 // Draws the garden map from the layout data, north up, with a "you are here" marker.
 // ctx: a 2D canvas context of width × height pixels; here: garden-local { x, z }.
@@ -45,6 +46,8 @@ export function drawGardenMap(ctx, width, height, here, { labels = true, note = 
   // Landmarks: the hotel, the fountain and the stage screen.
   ctx.fillStyle = '#8a5a48';
   ctx.fillRect(px(HOTEL_SITE.x - 7), py(HOTEL_SITE.z - 6), s * 14, s * 6.5);
+  ctx.fillStyle = '#745e42';
+  ctx.fillRect(px(RYOKAN_SITE.x - RYOKAN_SITE.width / 2), py(RYOKAN_SITE.z - RYOKAN_SITE.depth / 2), s * RYOKAN_SITE.width, s * RYOKAN_SITE.depth);
   ctx.fillStyle = '#6fb6d6';
   ctx.beginPath();
   ctx.arc(px(0), py(0), 1.8 * s, 0, Math.PI * 2);

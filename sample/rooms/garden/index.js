@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 import { createFountainEffects } from './fountain-effects.js';
 import { createHotelExterior } from './hotel.js';
+import { createRyokanExterior } from './ryokan.js';
 import { GARDEN } from './layout.js';
 import { createGardenMaterials } from './materials.js';
 import { createLawnDetail } from './lawn.js';
@@ -30,13 +31,15 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
   for (const mat of surfaces) mat.userData.dayColor = mat.color.clone();
   const nightTint = new THREE.Color(0x657da6);
   let lampLights = [];
-  let hotelLights = null, updateFountain = null, drawMembers = null;
+  let hotelLights = null, ryokanLights = null, updateFountain = null, drawMembers = null;
   let night = 0;
 
   function* build() {
     paving(kit, m);
     yield;
     const hotel = createHotelExterior(kit, m);
+    yield;
+    const ryokan = createRyokanExterior(kit);
     yield;
     for (const feature of [plaza, fountain, flowerGarden, park, stage, mirrorLounge, westCourts]) {
       feature(kit, m);
@@ -56,6 +59,7 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
     createLawnDetail(group, kit.colliders, m);
     if (import.meta.env?.DEV && new URLSearchParams(location.search).get('garden-layout') === '1') group.add(createLayoutOverlay(kit.colliders));
     hotelLights = hotel();
+    ryokanLights = ryokan();
     // Local light pools avoid adding a shadow-casting light for every lamp.
     lampLights = LAMPS.map(({ x, z }) => {
       const light = new THREE.PointLight(0xffd6a0, 0, 8, 2);
@@ -70,6 +74,7 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
   function applyDaylight(state) {
     night = state.night;
     hotelLights?.(night);
+    ryokanLights?.(night);
     m.glow.emissiveIntensity = 0.08 + night * 0.92;
     for (const light of lampLights) light.intensity = night * 10;
     const tint = new THREE.Color(0xffffff).lerp(nightTint, night * 0.65);

@@ -1,4 +1,5 @@
 import { HOTEL_SITE } from './hotel-site.js';
+import { RYOKAN_SITE } from './ryokan-site.js';
 
 // Garden origin in world space; layout coordinates below are local to it.
 export const GARDEN = { x: 0, z: -40, half: 24, north: 42 };
@@ -13,6 +14,7 @@ export const GARDEN_ENTRY = { x: GARDEN.x, z: GARDEN.z + GARDEN.half - 1 };
 export const PLACES = {
   plaza: { x: 0, z: 3.2, label: '噴水広場' },
   hotel: { x: HOTEL_SITE.x, z: HOTEL_SITE.z + 3.5, label: 'ホテル' },
+  ryokan: { x: RYOKAN_SITE.x, z: RYOKAN_SITE.returnZ, label: '旅館' },
   clubroom: { x: 3, z: -22, label: '部室へ' },
   stage: { x: 15.5, z: 13, label: 'ステージ' },
   mirror: { x: 15.4, z: 0, label: '鏡' },
@@ -49,6 +51,8 @@ export const GARDEN_PATHS = [
   { id: 'stage-court', kind: 'disc', x: 15.5, z: 13, radius: 4.6 },
   { id: 'mirror-lounge', kind: 'rect', x: 16, z: 0, width: 5, depth: 10 },
   { id: 'hotel-forecourt', kind: 'rect', x: HOTEL_SITE.x, z: HOTEL_SITE.z + 5, width: 19, depth: 8 },
+  { id: 'ryokan-walk', kind: 'curve', width: 2.4, points: [[1.7, -19.7], [6, -23.1], [10.2, -25.1], [13, -26.3]] },
+  { id: 'ryokan-forecourt', kind: 'rect', x: RYOKAN_SITE.x, z: -26.0, width: 11, depth: 4.3 },
   { id: 'play-court', kind: 'disc', x: -14.5, z: 8.5, radius: 4 },
   { id: 'photo-court', kind: 'disc', x: -14.5, z: -8.5, radius: 3.4 }
 ];

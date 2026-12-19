@@ -61,5 +61,11 @@
   "sample.portal.toWorld": "To another world",
   "sample.portal.aiTest": "AI Test Room",
   "sample.portal.garden": "Garden",
-  "sample.portal.room": "Room"
+  "sample.portal.room": "Room",
+  "sample.shoji.enter": "Enter the inn",
+  "sample.shoji.leave": "Return to garden",
+  "sample.shoji.open": "Slide shoji open",
+  "sample.shoji.guide": "Find the crest on the hanging scroll and choose the matching shoji.",
+  "sample.shoji.wrong": "There is nothing beyond this shoji. Check the hanging scroll again.",
+  "sample.shoji.clear": "You found the way out of the inn."
 }
