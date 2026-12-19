@@ -719,6 +719,16 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     const colors = [0xe8a65b, 0x6ac5bb, 0xb49ce8];
     const tiles = colors.map((color, i) => box(table.x + (i - 1) * 0.75,
       0.79, table.z, 0.58, 0.14, 0.58, material(color)));
+    // Distinct raised shapes identify the three buttons without colour vision.
+    const symbolMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const memorySymbols = tiles.map((tile, i) => {
+      const symbol = new THREE.Mesh(new THREE.RingGeometry(0.085, 0.12, [3, 4, 32][i]), symbolMaterial);
+      symbol.rotation.x = -Math.PI / 2;
+      symbol.position.copy(tile.position);
+      symbol.position.y += 0.075;
+      group.add(symbol);
+      return symbol;
+    });
     const indicator = box(table.x, 0.8, table.z - 0.53, 1.8, 0.12, 0.15, material(0x718096));
     let sequence = [], entered = 0, elapsed = 0, phase = 'idle';
     const maxSequence = 12;
@@ -744,6 +754,9 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       tile.material.color.setHex(colors[i]).multiplyScalar(i === active ? 1 : 0.32);
       tile.material.emissive.setHex(colors[i]);
       tile.material.emissiveIntensity = i === active ? 0.45 : 0;
+      // Raise the active tile as a second cue independent of colour.
+      tile.position.y = i === active ? 0.91 : 0.79;
+      memorySymbols[i].position.y = tile.position.y + 0.075;
     });
     paint(-1);
     hooks.on('frame', dt => {
