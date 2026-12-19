@@ -1960,6 +1960,52 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       targetMaterial.color.setHex(state === 'playing' ? 0xf5bd68 : 0x8a7648);
     });
   }
+  // A gallery directory above each doorway identifies the destination on both sides.
+  // The map uses the same room grid as the physical layout.
+  const directoryGeometry = new THREE.PlaneGeometry(1.55, 0.42);
+  const directoryMaterials = new Map();
+  const directory = (id, dx, dz, yaw) => {
+    if (!directoryMaterials.has(id)) {
+      const texture = canvasTexture(620, 168, (ctx, w, h) => {
+        ctx.fillStyle = '#172932';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#d5e9e9';
+        ctx.font = 'bold 76px sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(id, 28, h / 2);
+        ctx.font = '26px sans-serif';
+        ctx.fillText('GALLERY', 105, h / 2 - 17);
+        ctx.font = '20px sans-serif';
+        ctx.fillText('by GPT', 105, h / 2 + 22);
+        for (let i = 0; i < 8; i++) {
+          const px = 390 + Math.floor(i / 4) * 76;
+          const py = 12 + (i % 4) * 37;
+          ctx.fillStyle = 'ABCDEFGH'[i] === id ? '#eac77b' : '#526a72';
+          ctx.fillRect(px, py, 68, 31);
+          ctx.fillStyle = '#172932';
+          ctx.font = 'bold 22px sans-serif';
+          ctx.fillText('ABCDEFGH'[i], px + 25, py + 16);
+        }
+      });
+      directoryMaterials.set(id, new THREE.MeshBasicMaterial({ map: texture }));
+    }
+    const sign = new THREE.Mesh(directoryGeometry, directoryMaterials.get(id));
+    sign.position.set(x + dx, 2.76, z + dz);
+    sign.rotation.y = yaw;
+    group.add(sign);
+  };
+  for (let row = 0; row < 4; row++) {
+    const openingZ = -12 * row + (row < 2 ? 3.8 : 0);
+    directory('EFGH'[row], 5.85, openingZ, -Math.PI / 2);
+    directory('ABCD'[row], 6.15, openingZ, Math.PI / 2);
+  }
+  for (let row = 0; row < 3; row++) {
+    const boundaryZ = -6 - row * 12;
+    for (const [centerX, ids] of [[0, 'ABCD'], [12, 'EFGH']]) {
+      directory(ids[row + 1], centerX, boundaryZ + 0.15, 0);
+      directory(ids[row], centerX, boundaryZ - 0.15, Math.PI);
+    }
+  }
   // Shared GPT credit material; each plaque is placed on its exhibit or nearby wall.
   const gptCredit = new THREE.MeshBasicMaterial({
     map: canvasTexture(384, 128, (ctx, w, h) => {
