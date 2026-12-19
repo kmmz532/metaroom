@@ -74,13 +74,13 @@ export function createShojiSpatialMap(plan) {
 }
 
 // Place chests independently of the hidden key/reward slot. A mandatory key
-// may be in either space; optional supplies draw the player into the side room.
-export function shojiChestLayout(plan, annex) {
+// or optional reward may be in either space, encouraging varied exploration.
+export function shojiChestLayout(_plan, annex) {
   if (!annex) return [[-1.40, -1.1], [1.40, .20], [-1.40, 1.15]].map(([x, z]) =>
     ({ x, z, targetX: x, targetZ: z + .56 }));
   const x = annex.side * (annex.inner + annex.width - 1.05);
   const approach = annex.side * (annex.inner + annex.width - 1.90);
-  return [-1.5, 0, 1.5].map((z, slot) => plan.mode === 'key' && slot === 0 ?
+  return [-1.5, 0, 1.5].map((z, slot) => slot === 0 ?
     { x: -annex.side * 1.10, z: 1.65, targetX: -annex.side * 1.10, targetZ: 2.21 } :
     { x, z, targetX: approach, targetZ: z });
 }
