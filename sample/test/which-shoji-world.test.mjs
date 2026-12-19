@@ -80,6 +80,13 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     assert.ok(world.terminal());
     // A missing-crest room shows both wrong crests, one scroll on each wall.
     world.update(.016, camera, 3);
+    const hidingSpots = world.shelters.filter(s => s.room === 3);
+    assert.equal(hidingSpots.length, 2);
+    assert.equal(new Set(hidingSpots.map(s => s.kind)).size, 2);
+    for (const spot of hidingSpots) {
+      assert.ok(world.isHidden(3, { ...spot.position, y: 0 }));
+      assert.equal(world.isHidden(3, { ...spot.target, y: 0 }), false);
+    }
     const shelter = world.shelters.find(s => s.room === 3);
     assert.ok(shelter);
     assert.ok(world.isHidden(3, { ...shelter.position, y: 0 }));
@@ -117,6 +124,23 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     assert.equal(confirmed.seal.visible, true);
     assert.equal(confirmed.shadow.visible, false);
     assert.ok(world.colliders().includes(confirmed.collision));
+    // The real exit must not remain open when selected before the sequence.
+    world.reset(plan, 62);
+    const wrongRun = createShojiRun(73, 62);
+    const final = sequence.crests.indexOf(sequence.clue);
+    const premature = world.doors.find(d => d.room === 62 && d.index === final);
+    assert.equal(wrongRun.select(62, final), 'wrong');
+    premature.open = true; premature.timeout = chapterAt(62).wrongSeconds;
+    world.update(1, camera, 62, false, wrongRun);
+    assert.equal(premature.shadow.visible, true);
+    assert.ok(world.colliders().includes(premature.collision));
+    wrongRun.tick(5, { room: 62 });
+    world.update(5, camera, 62, false, wrongRun);
+    assert.equal(premature.open, false);
+    for (const crest of sequence.order) assert.equal(wrongRun.select(62, sequence.crests.indexOf(crest)), crest === sequence.clue ? 'correct' : 'seal');
+    world.markProgress(wrongRun.next);
+    world.update(1, camera, 62, false, wrongRun);
+    assert.equal(world.colliders().includes(premature.collision), false);
     world.reset(plan, 50);
     const chase = createShojiRun(73, 50);
     chase.visit(50); chase.tick(2.5, { room: 50, progress: .4 });

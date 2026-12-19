@@ -5,6 +5,8 @@ import { surfaceUV } from '../surfaces.js';
 import { createChaseCreature } from '../night-hotel/chase-creature.js';
 import { chaseLowPass, lowPassOverlap, interpolateChaseRoute } from '../night-hotel/chase-layout.js';
 import { createShojiSpatialMap, shojiChestLayout } from './spatial.js';
+import { updateShojiDoor, shojiDoorPassable } from './door-state.js';
+import { shojiShelterLayout } from './shelter-layout.js';
 import { charmModel } from './items.js';
 import { createEntrance, slideEase } from './entrance.js';
 import { createFurnishings } from './furnishings.js';
@@ -381,15 +383,27 @@ export function createWhichShoji(group) {
         chests.push({ room: index, slot, lid, z, target: { x: SHOJI_ORIGIN.x + entry.targetX, z: SHOJI_ORIGIN.z + centre + entry.targetZ } });
       }
     }
-    if (plan?.threat === 'procession' || plan?.threat === 'echo') {
-      // A folding screen covers a reachable rear corner. Its inner side remains open.
-      const x = -3.0, z = centre + 2.14;
-      byobu(part, x, z, 1.55, 1.94);
-      solid.push(collider(x, z, 1.55, .13));
-      sign(part, '隠', x, 2.11, z + .05, .34, .36);
-      shelters.push({ room: index, target: { x: SHOJI_ORIGIN.x - 1.78, z: SHOJI_ORIGIN.z + centre + 2.76 },
-        position: { x: SHOJI_ORIGIN.x + x, z: SHOJI_ORIGIN.z + centre + 2.76 },
-        bounds: collider(x, centre + 2.76, 1.4, .94) });
+    if (index >= 3 && plan && plan.threat !== 'chase') {
+      // Safe refuges are also useful before a monster arrives, especially if
+      // a co-op member is still in a previous room. Avoid blocking furniture.
+      const occupied = solid.slice(solidStart).map(b => ({ minX: b.minX - SHOJI_ORIGIN.x, maxX: b.maxX - SHOJI_ORIGIN.x,
+        minZ: b.minZ - SHOJI_ORIGIN.z - centre, maxZ: b.maxZ - SHOJI_ORIGIN.z - centre }));
+      for (const spot of shojiShelterLayout(occupied, plan.clueSide)) {
+        const { x, width, screenZ, targetX, z, kind } = spot;
+        const front = centre + screenZ;
+        if (kind === 'screen') byobu(part, x, front, width, 1.94);
+        else {
+          // A shallow linen alcove with an opaque fusuma and open inner side.
+          fusuma(part, x, front, width, 2.10);
+          box(part, m.wood, x, 2.20, front, width + .06, .16, .28);
+          box(part, m.wood, x + spot.side * (width / 2 - .03), 1.10, front, .09, 2.20, .12);
+        }
+        solid.push(collider(x, front, width, .15));
+        sign(part, '隠', x, kind === 'screen' ? 2.11 : 2.40, front + .055, .34, .36);
+        shelters.push({ room: index, kind, target: { x: SHOJI_ORIGIN.x + targetX, z: SHOJI_ORIGIN.z + centre + z },
+          position: { x: SHOJI_ORIGIN.x + x, z: SHOJI_ORIGIN.z + centre + z },
+          bounds: collider(x, centre + z, 1.28, .76) });
+      }
     }
     if (plan) {
       // Display hints only in puzzle rooms; conventional doors have the next room's number.
@@ -643,19 +657,14 @@ export function createWhichShoji(group) {
         index < 0 || index > ROOMS.length ? 0 : theme.intensity * (run?.isBlackout(index) ? .10 : i === 1 && (pressure > 0 || run?.isDimmed(index)) ? dim : 1) * threatDim, 6, dt);
     });
     for (const door of doors) {
-      if (door.correct) door.blocker.visible = !rooms.has(door.room + 1);
-      const confirmed = Boolean(run?.isSelected(door.room, door.index));
-      if (confirmed) { door.open = true; door.timeout = 0; }
-      else if (door.confirmed && !door.correct) door.open = false;
-      door.confirmed = confirmed; door.seal.visible = confirmed;
-      if (door.timeout > 0) {
-        door.timeout = Math.max(0, door.timeout - dt);
-        if (!door.timeout && !door.correct) door.open = false;
-      }
+      const accepted = passed(door), confirmed = Boolean(run?.isSelected(door.room, door.index));
+      const preview = updateShojiDoor(door, accepted, confirmed, dt);
+      door.blocker.visible = !door.correct || preview || !rooms.has(door.room + 1);
+      door.seal.visible = confirmed;
       // Pushed off quickly, and slowing down towards the end of the track.
       door.slid = Math.max(0, Math.min(1, door.slid + (door.open ? dt : -dt) / SLIDE_SECONDS));
       door.amount = door.open ? slideEase(door.slid) : 1 - slideEase(1 - door.slid);
-      door.shadow.visible = !door.correct && !door.confirmed && door.open && door.amount > .24;
+      door.shadow.visible = preview && door.amount > .24;
       if (door.shadow.visible) {
         const theme = chapterAt(door.room);
         // The deeper apparition appears to draw near; reduced motion keeps it still.
@@ -694,7 +703,7 @@ export function createWhichShoji(group) {
     doorsMoving: () => doors.some(door => door.slid !== (door.open ? 1 : 0)), supports: () => supports,
     lowClearance: (pos, radius = .25) => solid.some(c => c.crouchPass && lowPassOverlap(c, pos, radius)),
     colliders: (crouched = false) => {
-      const boxes = [...solid.filter(c => !crouched || !c.crouchPass), ...doors.filter(d => !d.correct || d.amount < .93).map(d => d.collision)];
+      const boxes = [...solid.filter(c => !crouched || !c.crouchPass), ...doors.filter(d => !shojiDoorPassable(d, passed(d))).map(d => d.collision)];
       const cap = (index, isRear) => {
         const at = isRear ? map.entry(index) : map.exit(index), room = map.rooms[index];
         const side = !isRear && room.bend;

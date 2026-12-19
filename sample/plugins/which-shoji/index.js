@@ -10,6 +10,7 @@ import { createDoorCamera, keepCameraOutsideFurniture, updateCutaway } from '../
 import { playReach } from '../night-hotel/animation.js';
 import { motionDelay } from '../night-hotel/interaction-motion.js';
 import { createPassage } from './passage.js';
+import { threatWarningSound } from '../night-hotel/api/sound.js';
 import { slideUrl } from './sound.js';
 import { ENTRANCE_OPENING_X } from '../../rooms/which-shoji/entrance.js';
 import { createItemThumbnails } from '../../rooms/night-hotel/items.js';
@@ -52,7 +53,7 @@ export default function whichShoji() {
         recordings: { 'loop-ryokan-reception': new URL('./assets/loop-ryokan-reception.mp3', import.meta.url).href,
           'shoji-slide': slideUrl() }
       });
-      const playSound = (kind, gain) => sound.play(({ key: 'pickup', empty: 'door-impact', listener: 'distant-creak-2', failure: 'fail', warning: 'warning' })[kind] || kind, gain);
+      const playSound = (kind, gain) => sound.play(({ key: 'pickup', empty: 'door-impact', failure: 'fail' })[kind] || kind, gain);
       const group = new THREE.Group();
       group.visible = false; scene.add(group);
       const world = createWhichShoji(group);
@@ -298,9 +299,10 @@ export default function whichShoji() {
         action() {
           const room = currentRoom();
           if (!active() || !run || localFailure() || world.isHidden(room, player.group.position)) return null;
-          const shelter = world.shelters.find(s => s.room === room && reachable(s.target));
+          const shelter = world.shelters.filter(s => s.room === room && reachable(s.target))
+            .sort((a, b) => Math.hypot(a.target.x - player.group.position.x, a.target.z - player.group.position.z) - Math.hypot(b.target.x - player.group.position.x, b.target.z - player.group.position.z))[0];
           if (!shelter) return null;
-          return { target: shelter.target, name: t('sample.shoji.screen'), verb: t('sample.shoji.hide'), reach: 1.25, run: () => {
+          return { target: shelter.target, name: t(shelter.kind === 'alcove' ? 'sample.shoji.alcove' : 'sample.shoji.screen'), verb: t('sample.shoji.hide'), reach: 1.25, run: () => {
             if (!active() || !run || localFailure() || currentRoom() !== room || !world.shelters.includes(shelter) || !reachable(shelter.target)) return;
             player.sitting.reset(); player.movement.resetPosture();
             hiding = { run, path: [{ ...shelter.target }, { ...shelter.position }] };
@@ -348,7 +350,7 @@ export default function whichShoji() {
               if (result === 'wrong') {
                 door.timeout = chapterAt(door.room).wrongSeconds;
                 if (run.penalty === 'fright') stamina.fright();
-                playSound('warning'); showToast(t('sample.shoji.penalty.' + run.penalty));
+                playSound('empty'); showToast(t('sample.shoji.penalty.' + run.penalty));
               } else if (result === 'seal') {
                 door.confirmed = true; playSound('key');
                 showToast(t('sample.shoji.seal', { count: kanjiNumber(run.sequenceStep(room)), total: kanjiNumber(run.plan[room].order.length) }));
@@ -576,7 +578,8 @@ export default function whichShoji() {
         const cue = e ? e.room + ':' + e.phase + ':' + e.pass : '';
         if (cue !== lastCue) {
           if (e?.kind === 'chase' && e.phase === 'chase') sound.play('chaser-rise', .85);
-          else if (e) playSound(e.kind === 'listener' ? 'listener' : 'warning', .7);
+          else if (e && ['warning', 'gap'].includes(e.phase)) sound.play(threatWarningSound(e.kind), .7);
+          else if (e?.phase === 'passing') sound.play('presence', .55);
           lastCue = cue;
         }
         if (localFailure() && !spectating()) {

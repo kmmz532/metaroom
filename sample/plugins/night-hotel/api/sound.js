@@ -3,7 +3,8 @@ import { chaseFootfall } from '../../../rooms/night-hotel/chase-layout.js';
 // Recordings are CC0 (see rooms/night-hotel/CREDITS.md). Playback and the volume setting belong to the audio plugin.
 import { CHASE_END, CHASE_START, ROOM_COUNT } from '../../../rooms/night-hotel/room-plan.js';
 
-const DISTANT = ['creak-1', 'door', 'creak-2', 'knock', 'moan'];
+const DISTANT = ['creak-1', 'door', 'creak-2'];
+export const ambientSoundName = (random = Math.random) => 'distant-' + DISTANT[Math.min(DISTANT.length - 1, Math.floor(random() * DISTANT.length))];
 const THREATENED = ['waiting', 'warning', 'passing', 'rebound', 'chase-intro', 'chase'];
 
 const bedFor = (room) => room === ROOM_COUNT ? 'last-circuit' : room > CHASE_END ? 'still-corridor' : room > 15 ? 'deep' : 'ambient';
@@ -54,6 +55,38 @@ export function doorImpactUrl() {
   return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...bytes));
 }
 
+// Original, dedicated danger cues. A listening threat has a sustained rising
+// metallic breath; a returning threat is announced by two separate low pulses.
+export function warningCueUrl(kind) {
+  const rate = 16000, duration = kind === 'echo' ? 1.3 : 1.05, length = Math.round(rate * duration);
+  const bytes = new Uint8Array(44 + length * 2), view = new DataView(bytes.buffer);
+  const tag = (offset, value) => { for (let i = 0; i < value.length; i++) bytes[offset + i] = value.charCodeAt(i); };
+  tag(0, 'RIFF'); view.setUint32(4, bytes.length - 8, true); tag(8, 'WAVE'); tag(12, 'fmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true); tag(36, 'data'); view.setUint32(40, length * 2, true);
+  let noise = 0, seed = 137;
+  for (let i = 0; i < length; i++) {
+    const t = i / rate;
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    noise += .32 * (seed / 2147483648 - 1 - noise);
+    let sample;
+    if (kind === 'echo') {
+      sample = [0, .47].reduce((sum, begin) => {
+        const x = t - begin;
+        return sum + (x < 0 ? 0 : Math.min(1, x / .018) * Math.exp(-x / .11) *
+          (.43 * Math.sin(2 * Math.PI * 86 * x) + .26 * Math.sin(2 * Math.PI * 139 * x) + .12 * noise));
+      }, 0);
+    } else {
+      const env = Math.sin(Math.PI * t / duration) ** 2;
+      sample = env * (.29 * Math.sin(2 * Math.PI * (235 * t + 73 * t * t)) +
+        .13 * Math.sin(2 * Math.PI * (381 * t + 44 * t * t)) + .22 * noise);
+    }
+    view.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, sample)) * 32767), true);
+  }
+  return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...bytes));
+}
+
 // reception names the loop of room 001; recordings ({ name: url }) adds a stage's own files.
 export function createHotelSound(audio, { random = Math.random, reception = 'reception-groove', recordings: own = {} } = {}) {
   const music = [...MUSIC, reception];
@@ -68,6 +101,8 @@ export function createHotelSound(audio, { random = Math.random, reception = 'rec
     if (loaded) return;
     loaded = true;
     audio.addEffect('night-hotel/door-impact', { url: doorImpactUrl() });
+    audio.addEffect('night-hotel/warning-listener', { url: warningCueUrl('listener') });
+    audio.addEffect('night-hotel/warning-echo', { url: warningCueUrl('echo') });
     const files = import.meta.glob('../assets/*.mp3', { eager: true, query: '?url', import: 'default' });
     for (const [path, url] of Object.entries(files)) recordings.set(path.split('/').at(-1).replace(/\.mp3$/, ''), url);
     for (const [name, url] of Object.entries(own)) recordings.set(name, url);
@@ -121,9 +156,7 @@ export function createHotelSound(audio, { random = Math.random, reception = 'rec
       distant -= dt;
       if (distant > 0) return;
       distant = 18 + random() * 22;
-      // The voice is reserved for rooms after the introduction and the first floor.
-      const names = situation.room > 10 ? DISTANT : DISTANT.slice(0, -1);
-      onDistant?.(`distant-${names[Math.floor(random() * names.length)]}`);
+      onDistant?.(ambientSoundName(random));
     },
     dispose: stop
   };
@@ -154,5 +187,5 @@ export function threatWarningLight(kind, time, reduced=false){
  return .58+.30*Math.sin(time*5);
 }
 export function threatWarningSound(kind){
- return kind==='hush'?'distant-creak-2':kind==='echo'?'distant-knock':'warning';
+ return kind === 'hush' || kind === 'listener' ? 'warning-listener' : kind === 'echo' ? 'warning-echo' : 'warning';
 }
