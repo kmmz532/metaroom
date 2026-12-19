@@ -782,6 +782,13 @@ export function createWhichShoji(group) {
     bounds, exitAnchor, roomAt: position => map.locate(position), contains: position => map.locate(position) >= 0,
     roomBounds: (index, at) => map.regionBounds(index, at), progress: (index, position) => map.progress(index, position),
     spawn: index => map.spawn(index), yaw: index => map.yaw(index), nearBounds: index => map.nearBounds(index),
+    clueTargets(index) {
+      const view = roomViews.get(index);
+      return (view?.clues ?? []).map((scroll, slot) => {
+        const point = scroll.getWorldPosition(new THREE.Vector3());
+        return { slot, target: { x: point.x, z: point.z } };
+      });
+    },
     surface: (x, y, z) => {
       const index = map.locate({ x, z });
       if (index < 0 || map.inAnnex(index, { x, z })) return 'wood';
