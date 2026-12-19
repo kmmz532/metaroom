@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createFactoryLayout, placeFactoryMachine, connectFactoryConveyor } from './layout.js';
 import {
   collectIngot,
   collectPlate,
@@ -38,6 +39,16 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
   const factoryDefinitions = host.plugins.get('fambia-factory')?.getDefinitions?.();
   const state = createFactoryState(factoryDefinitions);
   const { inventory, furnace, press } = state;
+  // The starter installation is expressed on a grid; future placement tools can move these definitions.
+  const layout = createFactoryLayout();
+  placeFactoryMachine(layout, 'ore-outcrop', 'ore-outcrop', { x: 4, z: 4 }, { width: 2, depth: 2 });
+  placeFactoryMachine(layout, 'ore-loader', 'ore-loader', { x: 4, z: 8 });
+  placeFactoryMachine(layout, 'furnace', 'furnace', { x: 10, z: 4 }, { width: 2, depth: 2 });
+  placeFactoryMachine(layout, 'press', 'press', { x: 16, z: 4 }, { width: 2, depth: 2 });
+  const factoryRoute = connectFactoryConveyor(layout, 'ore-to-furnace',
+    { machine: 'ore-loader', port: { x: 5, z: 8 } },
+    { machine: 'furnace', port: { x: 8, z: 4 } });
+  const conveyorPath = factoryRoute?.path ?? [{ x: 5, z: 8 }, { x: 6, z: 8 }, { x: 7, z: 8 }, { x: 8, z: 8 }, { x: 8, z: 7 }, { x: 8, z: 6 }, { x: 8, z: 5 }, { x: 8, z: 4 }];
   const at = (x, z) => ({ x: origin.x + x, z: origin.z + z });
   const addCollider = (x, z, w, d, topY) => colliders.push({
     minX: origin.x + x - w / 2, maxX: origin.x + x + w / 2,
@@ -60,28 +71,38 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
   ore.add(oreBase);
   addCollider(4, 4, 1.6, 1.5, 0.35);
 
-  // A short conveyor transports mined ore into the furnace's input buffer.
+  // The belt is built from the grid route, including turns around occupied machine cells.
   const beltGroup = new THREE.Group();
-  beltGroup.position.set(origin.x + 7, 0, origin.z + 8);
+  beltGroup.position.set(origin.x, 0, origin.z);
   group.add(beltGroup);
-  box(beltGroup, dark, 0, 0.18, 0, 6.6, 0.36, 1.35);
-  box(beltGroup, steel, 0, 0.39, 0, 6.35, 0.08, 1.12);
-  for (const side of [-1, 1]) {
-    box(beltGroup, hazard, 0, 0.55, side * 0.61, 6.5, 0.22, 0.08);
-  }
   const rollers = [];
-  for (let x = -2.85; x <= 2.86; x += 0.55) {
-    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1.12, 12), trim);
-    roller.rotation.x = Math.PI / 2;
-    roller.position.set(x, 0.43, 0);
-    roller.castShadow = true;
-    beltGroup.add(roller);
-    rollers.push(roller);
+  for (let i = 0; i < conveyorPath.length; i++) {
+    const cell = conveyorPath[i];
+    const previous = conveyorPath[Math.max(0, i - 1)];
+    const next = conveyorPath[Math.min(conveyorPath.length - 1, i + 1)];
+    const horizontal = previous.z === next.z;
+    box(beltGroup, dark, cell.x, 0.18, cell.z, 0.96, 0.36, 0.96);
+    box(beltGroup, steel, cell.x, 0.39, cell.z, 0.9, 0.08, 0.9);
+    const sideOffset = 0.43;
+    for (const side of [-1, 1]) {
+      box(beltGroup, hazard,
+        cell.x + (horizontal ? 0 : side * sideOffset), 0.55,
+        cell.z + (horizontal ? side * sideOffset : 0),
+        horizontal ? 0.9 : 0.08, 0.22, horizontal ? 0.08 : 0.9);
+    }
+    for (const offset of [-0.25, 0.25]) {
+      const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.82, 10), trim);
+      roller.rotation.x = Math.PI / 2;
+      roller.position.set(cell.x + (horizontal ? offset : 0), 0.43, cell.z + (horizontal ? 0 : offset));
+      roller.castShadow = true;
+      beltGroup.add(roller);
+      rollers.push(roller);
+    }
+    addCollider(cell.x, cell.z, 0.96, 0.96, 0.38);
   }
   const beltCargo = [];
   const beltCargoMaterial = material(0x9b805d, { metalness: 0.12, roughness: 0.88 });
   const beltCargoVein = material(0xd49a50, { metalness: 0.28, roughness: 0.5 });
-  addCollider(7, 8, 6.8, 1.55, 0.38);
 
   // Furnace: the glowing chamber is the actual production state indicator.
   const furnaceGroup = new THREE.Group();
@@ -169,7 +190,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
         rock.rotation.set(0.3, 0.7, 0.2);
         rock.castShadow = true;
         cargo.add(rock);
-        cargo.position.set(-2.65, 0.48, 0);
+        cargo.position.set(conveyorPath[0].x, 0.48, conveyorPath[0].z);
         beltGroup.add(cargo);
         beltCargo.push({ group: cargo, progress: 0 });
         notify('beltLoaded');
@@ -216,8 +237,16 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
     for (let i = beltCargo.length - 1; i >= 0; i--) {
       const cargo = beltCargo[i];
       cargo.progress += dt * 1.45;
-      cargo.group.position.x = -2.65 + cargo.progress;
-      if (cargo.progress >= 5.3) {
+      const segment = Math.min(Math.floor(cargo.progress), conveyorPath.length - 1);
+      const fraction = Math.min(1, cargo.progress - segment);
+      const from = conveyorPath[segment];
+      const to = conveyorPath[Math.min(segment + 1, conveyorPath.length - 1)];
+      cargo.group.position.set(
+        from.x + (to.x - from.x) * fraction,
+        0.48,
+        from.z + (to.z - from.z) * fraction
+      );
+      if (cargo.progress >= conveyorPath.length - 1) {
         beltGroup.remove(cargo.group);
         beltCargo.splice(i, 1);
         deliverOreToFurnace(state);
