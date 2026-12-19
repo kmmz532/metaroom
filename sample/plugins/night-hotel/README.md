@@ -22,6 +22,8 @@
 | `stamina.js`・`exhaustion.js` | スタミナと、息切れの動作（`playExhaustion`） |
 | `inventory-slots.js`・`stamina-meter.js` | 持ち物の枠（`createInventorySlots`）、数字キーによる選択（`registerSlotKeys`）、スタミナの表示（`createStaminaMeter`） |
 | `state-channel.js` | `createStateChannel(send)`：ホストの状態の送信と、届いた順序の検査 |
+| `views.js` | 端末のタブ、難易度の比較表、中間地点の一覧、結果画面の骨組み（`tabbedView`・`modeTable`・`slotGrid`・`resultBody`・`resultActions`） |
+| `room-camera.js` | `createRoomCamera()`：部屋の壁を越えない3人称カメラ |
 | `touch-ui.js`・`sound.js` | タッチ操作のボタン、効果音と環境音 |
 | `failure-sequence.js`・`hud.js` | 失敗演出の時間軸と表示、案内の表示 |
 | `difficulty.js`・`checkpoint-store.js` | 難易度ごとの警告時間と誤選択の抽選、中間地点の保存 |
