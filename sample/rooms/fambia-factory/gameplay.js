@@ -25,7 +25,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
   const glow = material(0xff9b38, { emissive: 0xff5b12, emissiveIntensity: 1.5 });
   const colliders = [];
   const inventory = { 'raw-ore': 0, 'metal-ingot': 0, 'metal-plate': 0 };
-  const furnace = { remaining: 0, output: 0 };
+  const furnace = { remaining: 0, output: 0, buffer: 0 };
   const press = { remaining: 0, output: 0 };
   const at = (x, z) => ({ x: origin.x + x, z: origin.z + z });
   const addCollider = (x, z, w, d, topY) => colliders.push({
@@ -48,6 +48,29 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
   oreBase.position.y = 0.08;
   ore.add(oreBase);
   addCollider(4, 4, 1.6, 1.5, 0.35);
+
+  // A short conveyor transports mined ore into the furnace's input buffer.
+  const beltGroup = new THREE.Group();
+  beltGroup.position.set(origin.x + 7, 0, origin.z + 8);
+  group.add(beltGroup);
+  box(beltGroup, dark, 0, 0.18, 0, 6.6, 0.36, 1.35);
+  box(beltGroup, steel, 0, 0.39, 0, 6.35, 0.08, 1.12);
+  for (const side of [-1, 1]) {
+    box(beltGroup, hazard, 0, 0.55, side * 0.61, 6.5, 0.22, 0.08);
+  }
+  const rollers = [];
+  for (let x = -2.85; x <= 2.86; x += 0.55) {
+    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1.12, 12), trim);
+    roller.rotation.x = Math.PI / 2;
+    roller.position.set(x, 0.43, 0);
+    roller.castShadow = true;
+    beltGroup.add(roller);
+    rollers.push(roller);
+  }
+  const beltCargo = [];
+  const beltCargoMaterial = material(0x9b805d, { metalness: 0.12, roughness: 0.88 });
+  const beltCargoVein = material(0xd49a50, { metalness: 0.28, roughness: 0.5 });
+  addCollider(7, 8, 6.8, 1.55, 0.38);
 
   // Furnace: the glowing chamber is the actual production state indicator.
   const furnaceGroup = new THREE.Group();
@@ -101,7 +124,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
       press.output > 0 ? t('sample.factory.outputReady') : t('sample.factory.idle');
     ctx.fillStyle = '#f4f1e8';
     ctx.fillText(t('sample.factory.furnaceState', { state: furnaceState }), 340, 112);
-    ctx.fillText(t('sample.factory.pressState', { state: pressState }), 340, 158);
+    ctx.fillText(t('sample.factory.pressState', { state: pressState }), 340, 158);\n    ctx.fillText(t('sample.factory.furnaceBuffer', { count: furnace.buffer }), 340, 204);\n    ctx.fillText(t('sample.factory.beltQueue', { count: beltCargo.length }), 30, 250);
     ctx.fillStyle = '#e8b44c'; ctx.font = '20px sans-serif';
     ctx.fillText('FAMBIA FACTORY  /  PROTOTYPE', 30, 282);
     texture.needsUpdate = true;
@@ -121,17 +144,39 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
       renderBoard();
     }
   }));
+  interact('fambia-conveyor-loader', at(4, 9.05), () => ({
+    name: t('sample.factory.conveyor'),
+    verb: beltCargo.length >= 4 ? t('sample.factory.beltFull') :
+      inventory['raw-ore'] > 0 ? t('sample.factory.loadBelt') : t('sample.factory.needOre'),
+    run: () => {
+      if (inventory['raw-ore'] > 0 && beltCargo.length < 4) {
+        inventory['raw-ore']--;
+        const cargo = new THREE.Group();
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25, 0), beltCargo.length % 2 ? beltCargoMaterial : beltCargoVein);
+        rock.position.y = 0.22;
+        rock.rotation.set(0.3, 0.7, 0.2);
+        rock.castShadow = true;
+        cargo.add(rock);
+        cargo.position.set(-2.65, 0.48, 0);
+        beltGroup.add(cargo);
+        beltCargo.push({ group: cargo, progress: 0 });
+        notify('beltLoaded');
+      } else if (beltCargo.length >= 4) notify('beltFull');
+      else notify('needOre');
+      renderBoard();
+    }
+  }));
   interact('fambia-furnace', at(10, 5.15), () => ({
     name: t('sample.factory.furnace'),
     verb: furnace.output ? t('sample.factory.collectIngot') :
       furnace.remaining > 0 ? t('sample.factory.working') :
-      inventory['raw-ore'] >= 2 ? t('sample.factory.startSmelt') : t('sample.factory.needOre'),
+      furnace.buffer >= 2 ? t('sample.factory.startSmelt') : t('sample.factory.needOre'),
     run: () => {
       if (furnace.output > 0) {
         inventory['metal-ingot'] += furnace.output;
         furnace.output = 0;
         notify('collectedIngot');
-      } else if (furnace.remaining <= 0 && inventory['raw-ore'] >= 2) {
+      } else if (furnace.remaining <= 0 && furnace.buffer >= 2) {
         inventory['raw-ore'] -= 2;
         furnace.remaining = 3;
         notify('smelting');
