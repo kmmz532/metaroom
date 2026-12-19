@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createShojiRun } from '../plugins/which-shoji/game.js';
 import { createWhichShoji } from '../rooms/which-shoji/index.js';
-import { chapterAt, createShojiPlan, roomCentre, SHOJI_ORIGIN } from '../rooms/which-shoji/layout.js';
+import { createShojiSpatialMap } from '../rooms/which-shoji/spatial.js';
+import { chapterAt, createShojiPlan, roomCentre } from '../rooms/which-shoji/layout.js';
 
 test('the streamed world keeps a bounded door set including on checkpoint resume and backward travel', () => {
   const previous = globalThis.document;
@@ -96,7 +97,7 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     const low = world.colliders().find(c => c.crouchPass);
     assert.ok(low);
     assert.equal(world.colliders(true).some(c => c.crouchPass), false);
-    assert.ok(world.lowClearance({ x: SHOJI_ORIGIN.x, z: SHOJI_ORIGIN.z + roomCentre(50) - .35 }));
+    assert.ok(world.lowClearance(createShojiSpatialMap(plan).point(50, 0, -.35)));
     assert.ok(scene.children.some(node => node.visible && typeof node.userData.animate === 'function'));
     world.reset(plan, 90);
     world.update(.016, camera, 90);
