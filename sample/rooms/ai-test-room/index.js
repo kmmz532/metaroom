@@ -715,8 +715,18 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       0.79, table.z, 0.58, 0.14, 0.58, material(color)));
     const indicator = box(table.x, 0.8, table.z - 0.53, 1.8, 0.12, 0.15, material(0x718096));
     let sequence = [], entered = 0, elapsed = 0, phase = 'idle';
+    const maxSequence = 12;
+    // Physical progress markers remain readable without relying on tile colours.
+    const markers = Array.from({ length: maxSequence }, (_, i) =>
+      box(table.x + (i - 5.5) * 0.14, 0.89, table.z - 0.53, 0.09, 0.045, 0.09, material(0x34465b)));
+    const updateMarkers = () => markers.forEach((marker, i) => {
+      marker.visible = i < sequence.length;
+      marker.material.color.setHex(i < entered ? 0x76c98b : 0x34465b);
+    });
+    updateMarkers();
     const show = () => {
       phase = 'show'; elapsed = 0; entered = 0;
+      updateMarkers();
       indicator.material.color.setHex(0xf4bd68);
     };
     const reset = () => {
@@ -747,11 +757,16 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
         verb: text(phase === 'input' ? 'memory.color.' + (i + 1) : phase === 'show' ? 'memory.watch' : 'memory.start'),
         run: () => {
           if (phase === 'show') return;
+          if (phase === 'won' && sequence.length < maxSequence) {
+            sequence.push(Math.floor(Math.random() * tiles.length));
+            show(); return;
+          }
           if (phase !== 'input') { reset(); return; }
           if (sequence[entered] !== i) {
             phase = 'lost'; indicator.material.color.setHex(0xe57373); paint(-1); return;
           }
           entered++;
+          updateMarkers();
           if (entered === sequence.length) {
             phase = 'won'; indicator.material.color.setHex(0x76c98b); paint(-1);
           }
