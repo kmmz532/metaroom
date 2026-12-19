@@ -35,7 +35,8 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
   const oreVein = material(0xc78b4b, { metalness: 0.35, roughness: 0.45 });
   const glow = material(0xff9b38, { emissive: 0xff5b12, emissiveIntensity: 1.5 });
   const colliders = [];
-  const state = createFactoryState();
+  const factoryDefinitions = host.plugins.get('fambia-factory')?.getDefinitions?.();
+  const state = createFactoryState(factoryDefinitions);
   const { inventory, furnace, press } = state;
   const at = (x, z) => ({ x: origin.x + x, z: origin.z + z });
   const addCollider = (x, z, w, d, topY) => colliders.push({
