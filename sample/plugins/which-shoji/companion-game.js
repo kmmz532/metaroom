@@ -116,6 +116,13 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         }
         return motion;
       };
+      // Exhaustion blocks interactions as well as movement until recovery.
+      if (run.difficulty === 'hard' && stamina.exhausted) {
+        busy = true;
+        return intent({ busy: true, ...(requiresCover(hiding) && shojiShelterContains(hiding, room, at, true) && {
+          action: { ...base.action, shojiCovered: true, concealed: true }
+        }) });
+      }
       const go = (goal, patch = {}) => intent({ goal, reach: .35, ...patch });
       const perform = (kind, target, index = 0) => {
         if (!target) return intent({});
