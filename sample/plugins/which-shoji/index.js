@@ -1,3 +1,4 @@
+import { createHorrorInstruction } from '../night-hotel/api/hud.js';
 import { renderFailureFrame } from '../night-hotel/api/failure-sequence.js';
 import * as THREE from 'three';
 import { clearApproach, shortApproach, createCheckpointStore, failureFrame, createStamina, HORROR_DIFFICULTIES } from '../night-hotel/api/index.js';
@@ -46,6 +47,7 @@ export default function whichShoji() {
       const progressRule = document.createElement('p'); objectivePanel.append(progressRule);
       const guide = document.createElement('div'); guide.className = 'night-hotel-guide'; guide.hidden = true;
       const guideText = document.createElement('p'); guideText.setAttribute('aria-live', 'polite'); guide.append(guideText);
+      const instruction = createHorrorInstruction(progressRule, guide);
       const progressTitle = document.createElement('div'); progressTitle.className = 'which-shoji-progress-title';
       const progressItems = document.createElement('div'); progressItems.className = 'which-shoji-progress-items';
       const staminaMeter = document.createElement('progress'); staminaMeter.className = 'which-shoji-stamina'; staminaMeter.max = 100;
@@ -345,10 +347,7 @@ export default function whichShoji() {
           (e.kind === 'chase' && world.lowClearance(pos, 1.35) ? ' · ' + t('sample.shoji.crouch') : '') : objective;
         progress.classList.toggle('danger', Boolean(e || run.failure));
         const urgent = Boolean(e || run.failure);
-        guide.hidden = !urgent;
-        guide.dataset.danger = String(urgent);
-        if (guideText.textContent !== (urgent ? detail : '')) guideText.textContent = urgent ? detail : '';
-        if (progressRule.textContent !== (urgent ? '' : detail)) progressRule.textContent = urgent ? '' : detail;
+        instruction(detail, urgent, urgent);
         const items = [run.charm ? t('sample.shoji.charm') + ' × 一' : '', run.hasKey(room) && run.next === room ? t('sample.shoji.keyCarried') : ''].filter(Boolean).join(' · ');
         if (progressItems.textContent !== items) progressItems.textContent = items;
         progressItems.hidden = !items;
