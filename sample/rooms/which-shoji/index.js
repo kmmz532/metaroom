@@ -376,6 +376,15 @@ export function createWhichShoji(group) {
       // Three low lacquer boxes along the clear inner edge of the furniture.
       for (const [slot, entry] of shojiChestLayout(plan, annex).entries()) {
         const { x } = entry, z = centre + entry.z;
+        if (slot === 2 && index % 3 === 2) {
+          // A low writing stand with a movable folded cloth concealing the search spot.
+          box(part, m.wood, x, .43, z, .62, .07, .46);
+          for (const side of [-1, 1]) box(part, m.wood, x + side * .25, .21, z, .07, .42, .39);
+          const lid = moving(box(keep, m.lacquer, x, .49, z, .34, .045, .25));
+          obstacle(x, z, .62, .46, .48);
+          chests.push({ room: index, slot, kind: 'stand', lid, z, target: { x: SHOJI_ORIGIN.x + entry.targetX, z: SHOJI_ORIGIN.z + centre + entry.targetZ } });
+          continue;
+        }
         if (slot === 1 && index % 3 === 1) {
           // A shallow ceramic jar with a removable lid, sharing the search slot protocol.
           const jar = new THREE.Mesh(new THREE.LatheGeometry([
@@ -697,6 +706,11 @@ export function createWhichShoji(group) {
     const passing = risk && ['passing', 'chase'].includes(encounter.phase);
     for (const chest of chests) {
       const opened = run?.searched(chest.room, chest.slot);
+      if (chest.kind === 'stand') {
+        chest.lid.position.z = THREE.MathUtils.damp(chest.lid.position.z, opened ? chest.z - .12 : chest.z, 8, dt);
+        chest.lid.rotation.x = THREE.MathUtils.damp(chest.lid.rotation.x, opened ? -.65 : 0, 8, dt);
+        continue;
+      }
       if (chest.kind === 'jar') {
         chest.lid.position.y = THREE.MathUtils.damp(chest.lid.position.y, opened ? .08 : .405, 8, dt);
         chest.lid.position.z = THREE.MathUtils.damp(chest.lid.position.z, chest.z + (opened ? -.32 : 0), 8, dt);
