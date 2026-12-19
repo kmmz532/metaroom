@@ -2,14 +2,10 @@ import * as THREE from 'three';
 import { createChaseCreature } from '../night-hotel/chase-creature.js';
 import { chaseLowPass, lowPassOverlap } from '../night-hotel/chase-layout.js';
 import { createShojiMaterials, makeSign, makePresenceMaterial } from './materials.js';
-import { CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumber, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_ORIGIN, correctDoor, partitionSpans, roomCentre, roomKanji, roomNumber, roomWindow, threshold } from './layout.js';
+import { CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumber, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_ORIGIN, correctDoor, partitionSpans, roomCentre, roomKanji, roomNumber, roomWindow, threshold, pursuitScreens } from './layout.js';
 
 const HEIGHT = 2.75;
 const HALF = ROOM_WIDTH / 2;
-const pursuitScreens = plan => {
-  const spacing = .85 + plan.keySlot * .2;
-  return [[plan.clueSide, spacing], [-plan.clueSide, -spacing]];
-};
 
 // A separate world; the plugin only receives doors, collisions and a reset/update API.
 export function createWhichShoji(group) {
