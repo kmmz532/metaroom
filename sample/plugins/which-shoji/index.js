@@ -29,7 +29,7 @@ export default function whichShoji() {
       const authority = () => !mp.selfId() || mp.isHost();
       const inventoryId = () => authority() ? 'local' : mp.selfId();
       const send = (kind, data) => hooks.emit('multiplayer:send', `which-shoji:${kind}`, data);
-      let syncClock = 0, serial = 0, receivedSerial = -1;
+      let syncClock = 0, serial = 0, receivedSerial = -1, lastHost = null, silence = 0;
       const sound = createHotelSound(context.plugin('audio'));
       const playSound = (kind, gain) => sound.play(({ key: 'pickup', empty: 'door-impact', listener: 'distant-creak-2', failure: 'fail', warning: 'warning' })[kind] || kind, gain);
       const group = new THREE.Group();
@@ -147,7 +147,7 @@ export default function whichShoji() {
       }
       function openLedger() {
         const terminal = world.terminal();
-        if (!active() || run?.failure || currentRoom() !== 0 || !terminal || !shortApproach(player.group.position, terminal.target, 1.4)) return;
+        if (!active() || localFailure() || currentRoom() !== 0 || !terminal || !shortApproach(player.group.position, terminal.target, 1.4)) return;
         const body = document.createElement('div'); body.className = 'which-shoji-ledger-content';
         const title = document.createElement('h2'); title.textContent = t('sample.shoji.ledger'); body.append(title);
         const hint = document.createElement('p'); hint.textContent = t('sample.shoji.guide'); body.append(hint);
@@ -207,7 +207,7 @@ export default function whichShoji() {
       hooks.on('portal:enter', ({ id }) => {
         if (id === 'which-shoji-entrance') {
           if (authority()) startRun(seed());
-          else { receivedSerial = -1; send('join', {}); }
+          else { run = null; receivedSerial = -1; silence = 0; send('join', {}); }
           showToast(t('sample.shoji.guide'));
         }
         if (id === 'which-shoji-exit' && run?.finish()) { sound.stop(); sound.play('success', .6); openResult(); }
@@ -216,7 +216,7 @@ export default function whichShoji() {
       hooks.filter('floor:surface', (surface, { x, y, z }) => active() ? surfaceAt(x - SHOJI_ORIGIN.x, y, z - SHOJI_ORIGIN.z) : surface);
       context.menu.add('tools', () => [
         { label: t('sample.shoji.leave'), icon: 'door-open', order: 35, visible: active, run: leaveNow },
-        { label: t('sample.shoji.result.open'), icon: 'file-text', order: 36, visible: () => active() && Boolean(run?.failure), run: openResult }
+        { label: t('sample.shoji.result.open'), icon: 'file-text', order: 36, visible: () => active() && Boolean(localFailure()), run: openResult }
       ]);
       hooks.filter('input:move', move => active() && (localFailure() || run?.difficulty === 'hard' && stamina.exhausted > 0) ? { forward: 0, right: 0 } : move);
       hooks.filter('player:speed', (speed, input) => {
@@ -229,7 +229,7 @@ export default function whichShoji() {
       hooks.filter('player:crouch-depth', deep => deep || active() && world.lowClearance(player.group.position, 1.35));
       hooks.guard('player:stand-from-prone', () => !active() || !world.lowClearance(player.group.position));
       hooks.guard('player:stand', () => !active() || !world.lowClearance(player.group.position));
-      for (const name of ['player:posture', 'player:sit', 'player:lie-down', 'player:swing']) hooks.guard(name, () => !active() || !run?.failure);
+      for (const name of ['player:posture', 'player:sit', 'player:lie-down', 'player:swing']) hooks.guard(name, () => !active() || !localFailure());
       const reachable = (target, reach = 1.25) => shortApproach(player.group.position, target, reach) &&
         clearApproach(player.group.position, target, world.colliders());
       context.register('interactable', 'which-shoji-lamp', {
@@ -289,7 +289,7 @@ export default function whichShoji() {
       context.register('interactable', 'which-shoji-ledger', {
         action() {
           const terminal = world.terminal();
-          if (!active() || run?.failure || currentRoom() !== 0 || !terminal || !shortApproach(player.group.position, terminal.target, 1.4)) return null;
+          if (!active() || localFailure() || currentRoom() !== 0 || !terminal || !shortApproach(player.group.position, terminal.target, 1.4)) return null;
           return { target: terminal.target, name: t('sample.shoji.ledger'), verb: t('sample.shoji.read'), reach: 1.4, dialog: true, run: openLedger };
         }
       });
@@ -332,7 +332,7 @@ export default function whichShoji() {
       });
       let remotes = [];
       const remoteMotion = new Map();
-      const localFailure = () => run?.failureFor(inventoryId());
+      const localFailure = () => run?.failureFor(inventoryId()) ?? run?.failure;
       hooks.on('multiplayer:remotes', list => { remotes = list; });
       function requestAction(kind, room, index = 0) {
         if (authority()) return false;
@@ -378,6 +378,7 @@ export default function whichShoji() {
         if (id === mp.hostId() && name === 'which-shoji:recover' && data?.to === mp.selfId() && run && data.seed === run.seed && data.start === run.start) {
           stamina.recover(40); sound.play('pickup', .5); return;
         }
+        if (lastHost !== mp.hostId()) { lastHost = mp.hostId(); receivedSerial = -1; }
         if (id !== mp.hostId() || name !== 'which-shoji:state' || !Number.isSafeInteger(data?.seq) || data.seq <= receivedSerial) return;
         const state = data.state;
         if (!state || !Number.isInteger(state.seed) || !Number.isInteger(state.start) || !HORROR_DIFFICULTIES.includes(state.difficulty)) return;
@@ -394,10 +395,18 @@ export default function whichShoji() {
           stamina.reset(); failureClock = 0; resultShown = false;
           if (context.dialog.isDialogOpen('which-shoji-result')) context.dialog.closeDialog();
         }
-        receivedSerial = data.seq;
+        receivedSerial = data.seq; silence = 0;
         world.markProgress(run.next);
       });
+      hooks.on('multiplayer:leave', () => {
+        remotes = []; remoteMotion.clear(); receivedSerial = -1; lastHost = null; silence = 0;
+        if (active() && run && !authority()) run = null;
+      });
       hooks.on('frame', dt => {
+        if (active() && !authority()) {
+          silence += Math.min(.25, Math.max(0, dt));
+          if (silence >= 2) { silence = 0; send('join', {}); }
+        }
         const playing = active() && Boolean(run);
         if (playing) context.frame.hideTopBar();
         if (playing !== touchActive) {
@@ -438,7 +447,7 @@ export default function whichShoji() {
         if (authority() && cooperative && run.failureFor('local') && partyPeers.every(peer => run.failureFor(peer.id))) run.failParty(run.encounter?.kind ?? 'chase');
         const leader = cooperative && run.failureFor('local') ? partyPeers.find(peer => !run.failureFor(peer.id))?.position ?? pos : pos;
         const leaderRoom = roomAt(leader.z - SHOJI_ORIGIN.z);
-        if (authority()) run.tick(step, { cooperative, room: leaderRoom, speed, hidden, progress: (roomCentre(room) + ROOM_DEPTH / 2 - (pos.z - SHOJI_ORIGIN.z)) / ROOM_DEPTH });
+        if (authority()) run.tick(step, { cooperative, room: leaderRoom, speed, hidden, progress: (roomCentre(leaderRoom) + ROOM_DEPTH / 2 - (leader.z - SHOJI_ORIGIN.z)) / ROOM_DEPTH });
         if (authority() && run.checkpoint !== previousCheckpoint) {
           if (run.revive('local')) { placePlayer(run.checkpoint); stamina.reset(); failureClock = 0; resultShown = false; }
           for (const peer of remotes) if (peer.action?.area === SHOJI_AREA) run.revive(peer.id);
