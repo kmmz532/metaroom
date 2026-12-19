@@ -4,6 +4,8 @@ import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createShojiRun, shojiCheckpoints } from './game.js';
 import { createShojiSound } from './sound.js';
+import { createHotelTouchUi } from '../night-hotel/touch-ui.js';
+import '../night-hotel/style.css';
 import './style.css';
 import { createWhichShoji } from '../../rooms/which-shoji/index.js';
 import { chapterAt, CREST_LABELS, kanjiNumber, daijiNumber, ENTRY, EXIT, ROOM_COUNT, ROOM_DEPTH, roomCentre, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, roomAt, roomKanji, roomNumber, roomSpawn, surfaceAt } from '../../rooms/which-shoji/layout.js';
@@ -46,6 +48,8 @@ export default function whichShoji() {
       staminaMeter.setAttribute('aria-label', t('sample.shoji.stamina'));
       progress.append(progressTitle, progressNumber, progressRule, progressItems, staminaMeter);
       document.body.append(progress);
+      const touchUi = createHotelTouchUi({ hud: progress, app: context.app, hooks, player, t });
+      let touchActive = false;
       const ledger = createSurfaceView({ camera, modal: context.app.modal, hooks, id: 'which-shoji-ledger',
         label: t('sample.shoji.ledger'), closeLabel: t('metaroom.dialog.close'), className: 'which-shoji-ledger' });
       const currentRoom = () => roomAt(player.group.position.z - SHOJI_ORIGIN.z);
@@ -285,6 +289,11 @@ export default function whichShoji() {
       hooks.on('frame', dt => {
         const playing = active() && Boolean(run);
         if (playing) context.frame.hideTopBar();
+        if (playing !== touchActive) {
+          touchActive = playing;
+          if (playing) touchUi.enter(); else touchUi.leave();
+        }
+        if (playing) touchUi.update(Boolean(run.failure), Boolean(run.failure || run.complete));
         progress.hidden = !playing;
         if (!playing) { curtain.hidden = true; if (ledger.active()) ledger.close({ instant: true }); return; }
         const room = currentRoom(), pos = player.group.position;
@@ -336,6 +345,7 @@ export default function whichShoji() {
         }
       });
       context.onDispose(() => {
+        if (touchActive) touchUi.leave();
         inward(); back(); finish();
         ledger.dispose(); progress.remove(); curtain.remove(); world.dispose();
       });
