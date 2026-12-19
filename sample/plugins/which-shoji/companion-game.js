@@ -154,7 +154,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       const friendRoom = friend ? locate(friend.position) : -1;
       if (helpRoom !== run.next) { helpRoom = run.next; helpTime = 0; }
       const helping = auto && friendRoom === run.next;
-      if (helping) helpTime += dt;
+      if (helping || solo || order === 'search' || order === 'open') helpTime += dt;
       const advancing = chase || solo || order === 'open' || order === 'search' || helping;
       if (!advancing || (room === 0 && run.next === 0 && order !== 'open' && !solo)) {
         if (!friend) return intent({});
@@ -178,11 +178,21 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         if (charm) return perform('charm', charm);
       }
       const bag = run.inventoryFor(body.id);
+      const hard = run.difficulty === 'hard';
+      const visibleChest = chest => !hard || reachable(at, chest.target, run.isDimmed(room) && !run.lanternFor(body.id) ? 1.8 : 4.5);
       const wantsSupplies = plan.loot && bag.length < 4 && (order === 'search' || ((auto || solo) && !bag.includes('charm')));
       if ((plan.mode === 'key' && !run.hasKey(room)) || wantsSupplies) {
-        const chest = closest(world.chests, at, room, c => !run.searched(room, c.slot));
+        const chest = closest(world.chests, at, room, c => !run.searched(room, c.slot) && visibleChest(c));
         if (chest) return perform('search', chest, chest.slot);
-        if (plan.mode === 'key') return intent({});
+        if (plan.mode === 'key') {
+          // Explore the room rather than targeting an unseen container.
+          if (hard) {
+            const phase = Math.floor(helpTime / 3) % 4;
+            const origin = spawn(room);
+            return go({ x: origin.x + (phase % 2 ? 2 : -2), z: origin.z + (phase < 2 ? -1.5 : 1.5) }, { busy: true });
+          }
+          return intent({});
+        }
       }
       if (order === 'search' && !chase) return intent({ order: 'follow' });
       if (!chase && !solo && order !== 'open' && helpTime < HELP_DELAY) return follow();
