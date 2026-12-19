@@ -146,7 +146,7 @@ const gates = [
   {
     id: 'to-fambia-factory', pair: 'to-fambia-garden',
     areas: ['garden', FAMBIA_FACTORY_AREA],
-    at: [-19, -30],
+    at: [GARDEN.x - 19, GARDEN.z - 30],
     rotation: 0,
     color: 0xf59e0b,
     name: 'Fambia Factory',
