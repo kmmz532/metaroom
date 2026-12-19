@@ -150,3 +150,9 @@ export function surfaceAt(x, y, z) {
   if (['corridor', 'store', 'exit'].includes(type)) return 'wood';
   return Math.abs(x) < 3.68 && Math.abs(z - roomCentre(index)) < 2.76 ? 'carpet' : 'wood';
 }
+
+// Shared geometry for pursuit obstacles and creature navigation.
+export function pursuitScreens(plan) {
+  const spacing = .85 + plan.keySlot * .2;
+  return [[plan.clueSide, spacing], [-plan.clueSide, -spacing]];
+}
