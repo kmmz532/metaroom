@@ -750,6 +750,7 @@ export function createPlayer(
     updateFirstPersonPose(dt);
     const renderCamera = hooks.applyFilters('render:camera', camera);
     areas.updateVisibility();
+    app.renderDistance?.useArea(areas.current());
     hooks.emit('player:render', renderCamera);
     updateBrows();
     areaWarmup.update(dt);

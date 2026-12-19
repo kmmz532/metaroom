@@ -117,6 +117,7 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 | `camera` | 省略可。`{ margin, bounds }`。`margin` はカメラが範囲の外へ出られる距離（既定 0）、`bounds` はカメラだけの範囲（既定は歩ける範囲） |
 | `colliders()` | 省略可。このエリアにいる間の当たり判定の箱の配列 |
 | `supports()` | 省略可。このエリアにいる間の乗れる箱の配列 |
+| `viewDistance` | 省略可。描画距離の設定が `standard` のときに描く距離（m）。既定は30。遠くの建物まで見せる屋外などで指定する |
 | `group` | 省略可。このエリアの three.js のグループ。今いるエリアと、出入口を通って移る先のエリアだけを表示する。ほかのエリアも見せるときは、フック `area:visible`（書き換え。表示するかとエリアの ID）で `true` を返す |
 | `build()` | 省略可。中身を組み立てるジェネレーターを返す。createPlayer が起動後のフレームに分けて進め、終わる前にそのエリアへ入った場合は残りを一度に済ませる。当たり判定などの配列は、組み立てに合わせて要素を追加する |
 | `prepare()` | 省略可。表示する前に読み込む素材があれば、読み込んで Promise を返す。下記の先行準備の最初に呼ぶ |
@@ -507,7 +508,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | 操作 | 35 | 感度・上下反転・しゃがみと走りのキー（押している間・押すたびに切り替え） |
 | キー設定 | 40 | キーの割り当て |
 
-描画距離は `near`（15 m）・`standard`（30 m）・`far`（60 m）・`max`（120 m）とし、既定は `standard` とする。最大フレームレートは `auto`（従来の間引き）・`30`・`60`・`unlimited` とする。UIの大きさは CSS の `zoom` で、`#canvas-container` と吹き出しを除く `body` の子要素に掛ける。拡大する要素の中で画面の大きさを基準にする長さ（`vw`・`vh`・`dvh`）は `var(--ui-scale)` で割る。
+描画距離は、今いるエリアの `viewDistance`（既定 30 m）に対する倍率とし、`near`（0.5倍）・`standard`（1倍）・`far`（2倍）・`max`（4倍）から選択する。既定は `standard` とする。最大フレームレートは `auto`（従来の間引き）・`30`・`60`・`unlimited` とする。UIの大きさは CSS の `zoom` で、`#canvas-container` と吹き出しを除く `body` の子要素に掛ける。拡大する要素の中で画面の大きさを基準にする長さ（`vw`・`vh`・`dvh`）は `var(--ui-scale)` で割る。
 
 動きを減らす設定は `metaroom/reduced-motion.js` の `reducedMotion.matches` で読む。`auto` は OS の設定に従う。CSS では `html[data-motion="reduce"]` を使用し、`@media (prefers-reduced-motion)` は使用しない。
 

@@ -18,6 +18,8 @@ import { createFountainSound } from './fountain-sound.js';
 import { drawGardenMap } from './map.js';
 
 export const GARDEN_AREA = 'garden';
+// The hotel and the ryokan stay in sight from the far end of the garden.
+const VIEW_DISTANCE = 72;
 const at = (x, z, y) => (y === undefined ? { x: GARDEN.x + x, z: GARDEN.z + z } : { x: GARDEN.x + x, y, z: GARDEN.z + z });
 
 export function installGarden(app, group) {
@@ -38,7 +40,7 @@ export function installGarden(app, group) {
     active: inGarden
   }));
 
-  host.registries.register('area', GARDEN_AREA, { group, build: garden.build, prepare: garden.prepare, bounds: GARDEN_BOUNDS, colliders: () => garden.colliders, supports: () => garden.supports });
+  host.registries.register('area', GARDEN_AREA, { group, build: garden.build, prepare: garden.prepare, bounds: GARDEN_BOUNDS, viewDistance: VIEW_DISTANCE, colliders: () => garden.colliders, supports: () => garden.supports });
 
   if (!host.plugins.has('daylight')) host.use(daylight());
   const sun = host.plugins.get('daylight');

@@ -1,5 +1,5 @@
 // Takes the pictures shown in the portals and stores them as assets (sample/portal-views.js lists them).
-//   npm run portal:views             all of them
+//   npm run portal:views             all of them, except those of other worlds
 //   npm run portal:views -- garden   the ones whose name contains a word
 // Needs Chrome or Edge; set CHROME_PATH when it is not found.
 import { spawn } from 'node:child_process';
@@ -15,7 +15,7 @@ const sample = fileURLToPath(new URL('../sample/', import.meta.url));
 const wait = ms => new Promise(done => setTimeout(done, ms));
 
 const words = process.argv.slice(2);
-const wanted = Object.entries(PORTAL_VIEWS).filter(([name]) => !words.length || words.some(word => name.includes(word)));
+const wanted = Object.entries(PORTAL_VIEWS).filter(([name, view]) => words.length ? words.some(word => name.includes(word)) : !view.url);
 if (!wanted.length) throw new Error('No view matches. Known views: ' + Object.keys(PORTAL_VIEWS).join(', '));
 
 const { PROGRAMFILES = '', LOCALAPPDATA = '' } = process.env, x86 = process.env['PROGRAMFILES(X86)'] ?? '';
@@ -89,6 +89,7 @@ async function capture(endpoint, view, app) {
     await wait(2000);
     await run(({ area, x, z, yaw }) => {
       const { host, player } = globalThis.metaroomSample;
+      globalThis.metaroomSample.renderDistance.set('max');
       host.plugins.get('portal').setArea(area);
       player.view.setMode(1);
       player.group.position.set(x, 0, z);

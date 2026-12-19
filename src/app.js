@@ -120,20 +120,31 @@ export function createMetaroom({
   // シェーダーのエラーの確認は、初めて使うたびに GPU の返事を待って描画が止まるため、開発中だけ行う
   renderer.debug.checkShaderErrors = Boolean(import.meta.env?.DEV);
   const quality = createRenderQuality(renderer);
-  // 描画距離（カメラから何 m 先まで描くか）。設定は render-distance に保存する
-  const RENDER_DISTANCES = { near: 15, standard: 30, far: 60, max: 120 };
+  // 描画距離（カメラから何 m 先まで描くか）。エリアの標準の距離に、設定（render-distance に保存する）の倍率を掛ける
+  const RENDER_DISTANCES = { near: 0.5, standard: 1, far: 2, max: 4 };
+  const STANDARD_DISTANCE = 30;
   const renderDistance = {
     value: loadPref('render-distance', 'standard', (v) => Object.hasOwn(RENDER_DISTANCES, v), { share: 'render-distance' }),
     set(v) {
       if (!Object.hasOwn(RENDER_DISTANCES, v)) return;
       this.value = v;
       savePref('render-distance', v);
-      camera.far = RENDER_DISTANCES[v];
+      this.apply();
+    },
+    // 今いるエリアの標準の距離。省略すると既定に戻す
+    standard: STANDARD_DISTANCE,
+    apply(standard = this.standard) {
+      this.standard = standard;
+      const far = standard * RENDER_DISTANCES[this.value];
+      if (camera.far === far) return;
+      camera.far = far;
       camera.updateProjectionMatrix();
+    },
+    useArea(area) {
+      this.apply(area?.viewDistance ?? STANDARD_DISTANCE);
     }
   };
-  camera.far = RENDER_DISTANCES[renderDistance.value];
-  camera.updateProjectionMatrix();
+  renderDistance.apply();
   // 最大フレームレート。auto は画面の動きに合わせて間引き、unlimited は間引かない
   const FRAME_RATES = ['auto', '30', '60', 'unlimited'];
   const frameRate = {
