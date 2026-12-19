@@ -6,6 +6,7 @@ import { bevelledBox, cushionGeometry, turnedGeometry } from 'metaroom/shapes.js
 import { doorNumber, roomId, sideSlots } from './room-plan.js';
 import { architecturalBox, buildWall, buildDoorLintel, boundaryWallZ, WALL_THICKNESS, floorSurface, planRugs, buildRug } from './walls.js';
 import { artTextures, mountArt, isSharedArtGeometry } from './art.js';
+import { cupboard, dressRoom, plankCrate, sconce } from './dressing.js';
 import { CLOSET_LOUVERS } from './closet-view.js';
 import { createChaseCreature } from './chase-creature.js';
 import { createPresence } from './presence.js';
@@ -144,6 +145,13 @@ export function createPalette() {
     serviceCeiling: surface(mat(0x777064,{roughness:.96}),'plaster'),
     gold: surface(mat(brass, { metalness: 0.65, roughness: 0.35 }),'brass'),
     dark: surface(mat(0x100e0d),'steel'),
+    crate: surface(mat(0x7a5c3c,{roughness:.9}),'wood'),
+    crateEdge: surface(mat(0x5d432b,{roughness:.9}),'wood'),
+    pipe: surface(mat(0x77746a,{metalness:.3,roughness:.6}),'steel'),
+    copper: surface(mat(0x8a5a3c,{metalness:.5,roughness:.5}),'brass'),
+    valve: surface(mat(0x7d2a22,{roughness:.6}),'steel'),
+    cabinet: surface(mat(0x4f5a50,{roughness:.7}),'steel'),
+    floorLine: surface(mat(0x6f5a28,{roughness:.95}),'concrete'),
     glass: mat(0xe1cda4, { emissive: 0xffd7a1, emissiveIntensity: 0.35, roughness:.55 }),
     red: surface(mat(0x63272d),'velvet'),
     paper: surface(mat(0xcab78e),'paper'),
@@ -190,6 +198,7 @@ const cushion=(parent,material,x,y,z,w,h,d,options)=>
   shape(parent,material,`cushion:${w},${h},${d},${JSON.stringify(options)}`,()=>cushionGeometry(w,h,d,options),x,y,z);
 const turned=(parent,material,x,y,z,key,profile,segments=16)=>
   shape(parent,material,'turned:'+key,()=>turnedGeometry(profile,segments),x,y,z);
+const kit={box,turned,shape,painting};
 // A turned furniture leg: brass shoe, taper, rings and a square-looking block at the top.
 function turnedLeg(parent,palette,x,z,height,radius){
   const r=radius;
@@ -284,7 +293,9 @@ export function orientTextTexture(map, mirror = 1) {
 function painting(parent,palette,x,y,z,side,index,width=.86,mirror=1){
  const map=texture(ctx=>{ctx.fillStyle='#30291f';ctx.fillRect(0,0,256,256);});
  applyArtTexture(map,artTextures.paintings[index%artTextures.paintings.length],null,mirror);
- const frame=new THREE.Group();parent.add(frame);frame.position.set(x,y,z);frame.rotation.y=-side*Math.PI/2;
+ const frame=new THREE.Group();parent.add(frame);frame.position.set(x,y,z);
+ (parent.userData.hung??=[]).push({z,half:width/2+.08});
+frame.rotation.y=-side*Math.PI/2;
  const height=width/[1.28,1.27,1.22][index%3];
  box(frame,palette.wood,0,0,0,width+.10,height+.10,.065);
  box(frame,palette.gold,0,0,.038,width+.035,height+.035,.025);
@@ -672,7 +683,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
     const paper=box(dresserBooks,palette.paper,.015,.076,-.008,.24,.032,.19);paper.rotation.y=.14;
     mountArt(pile,'books',{x:0,y:0,z:0,w:.27,h:.13,d:.21},dresserBooks);
   }
-  if(!['chase','storage','finale'].includes(plan.layout))painting(sideWalls.get(1),palette,WIDTH/2-.13,1.77,tableZ,1,number%3,.73,plan.mirror);
+  if(!['chase','storage','finale','ballroom'].includes(plan.layout))painting(sideWalls.get(1),palette,WIDTH/2-.13,1.77,tableZ,1,number%3,.73,plan.mirror);
   colliders.push({...solid(tableX, tableZ, 1.0, 1.23), topY: dy(1.0)});
   const key = new THREE.Group();
   // Rest the key flat on the actual support instead of floating at its centre.
@@ -756,25 +767,8 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
       // The silhouette matches the collision footprint. Low obstacles are
       // overturned cabinets; taller ones are shelves and closed cupboards.
       const debris=new THREE.Group();debris.position.set(cx,0,cz);group.add(debris);
-      const fallback=new THREE.Group();debris.add(fallback);
       const low=h<.5,open=(number+Math.round(cz*10))%2===0;
-      const border=Math.min(.09,h*.18,d*.15);
-      box(fallback,palette.wood,0,border/2,0,w,border,d);
-      box(fallback,palette.wood,0,h-border/2,0,w,border,d);
-      for(const s of [-1,1])box(fallback,palette.trim,s*(w-border)/2,h/2,0,border,h-2*border,d);
-      box(fallback,palette.wood,0,h/2,-(d-border)/2,w-2*border,h-2*border,border);
-      if(open&&!low){
-        for(const y of [h/3,2*h/3])box(fallback,palette.wood,0,y,0,w-2*border,border,d);
-        box(fallback,palette.trim,0,h/2,0,border,h-2*border,d);
-      }else{
-        for(const s of [-1,1]){
-          box(fallback,palette.wood,s*w*.23,h/2,(d-border)/2,w*.44,h-2*border,border);
-          box(fallback,palette.gold,s*.08,h/2,d/2-.005,.035,.07,.025);
-        }
-      }
-      // CC0 furniture assets are fitted to the actual blocker, not added
-      // over the fallback. Loading failures leave a coherent visual.
-      mountArt(debris,open&&!low?'shelf':'cabinet',{x:0,y:0,z:0,w,h,d,yaw:0},fallback);
+      cupboard(kit,debris,palette,w,h,d,{open:open&&!low});
       colliders.push({...solid(cx,cz,w,d),...(h<1.45?{topY:h}:{})});
       // Place book models on the obstacle only, never across the safe lane.
       if(!low){
@@ -858,6 +852,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
         const partition=wallSection(wx,zz,.20,span);
         buildWall(partition,palette,wall,{x:wx,z:zz,length:span,thickness:.14,axis:'z',faces:[-1,1]});
         colliders.push(solid(wx, zz, 0.14, span));
+        if(sign===1)sconce(kit,partition,palette,bulbMaterial,wx-side*.07,1.78,zz,-side*Math.PI/2);
       }
       const lintel=new THREE.Group();group.add(lintel);
       buildDoorLintel(lintel,palette,wall,{x:wx,z:cz,length:opening,openingHeight:DOOR_OPENING.height,thickness:.14,axis:'z',faces:[-1,1]});
@@ -882,24 +877,23 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
         woodenTable(group,palette,sx,sz,1.03,.76,SMALL_DESK_HEIGHT+.04);
         box(group, palette.paper, sx, SMALL_DESK_HEIGHT + 0.06, sz + 0.18, 0.30, 0.035, 0.25);
       } else if (type === 1) {
-        const fallback=new THREE.Group();group.add(fallback);
-        box(fallback, palette.wood, sx, 0.43, sz, 1.04, 0.86, 0.76);
-        box(fallback, palette.trim, sx, 0.88, sz, 1.10, 0.09, 0.8);
-        for (const dx of [-0.32, 0.32]) box(fallback, palette.gold, sx + dx, 0.48, sz + 0.39, 0.055, 0.7, 0.03);
-        mountArt(group,'cabinet',{x:sx,y:0,z:sz,w:1.10,h:.925,d:.80},fallback);
+        const cabinet=new THREE.Group();cabinet.position.set(sx,0,sz);group.add(cabinet);
+        cupboard(kit,cabinet,palette,1.10,.925,.80);
       } else {
         const shelf = new THREE.Group();
         shelf.position.set(sx, 0, sz); group.add(shelf);
-        const fallback=new THREE.Group();shelf.add(fallback);
-        box(fallback, palette.wood, 0, 0.9, -0.30, 1.03, 1.8, 0.08);
-        for (const dx of [-0.5, 0.5]) box(fallback, palette.wood, dx, 0.9, 0, 0.08, 1.8, 0.68);
-        for (const y of [0.15, 0.88, 1.77]) box(fallback, palette.trim, 0, y, 0, 1.03, 0.08, 0.68);
-        for (let j = 0; j < 4; j++) box(fallback, [palette.red, palette.paper, palette.dark][j % 3], -0.35 + j * 0.17, 1.10, -0.10, 0.12, 0.35, 0.26);
-        // Keep the known shelf height wherever a key may sit.
-        if(index!==plan.keySide&&index!==plan.sideKeyRoom){
-          mountArt(shelf,'shelf',{x:0,y:0,z:0,w:1.03,h:1.81,d:.68},fallback);
-          mountArt(shelf,'books',{x:0,y:1.81,z:0,w:.55,h:.20,d:.26});
+        box(shelf, palette.wood, 0, 0.9, -0.30, 1.03, 1.8, 0.08);
+        for (const dx of [-0.5, 0.5]) {
+          box(shelf, palette.wood, dx, 0.9, 0, 0.08, 1.8, 0.68);
+          box(shelf, palette.trim, dx, 0.95, 0.345, 0.09, 1.62, 0.02);
         }
+        for (const y of [0.15, 0.88, 1.77]) box(shelf, palette.trim, 0, y, 0, 1.03, 0.08, 0.68);
+        box(shelf, palette.trim, 0, 0.055, 0.02, 0.96, 0.11, 0.62);
+        box(shelf, palette.gold, 0, 1.725, 0.342, 0.90, 0.012, 0.010);
+        // The middle board stays clear wherever a key may lie.
+        const books=new THREE.Group();books.rotation.y=-Math.PI/2;shelf.add(books);
+        bookRow(books,palette,.22,.19,0,.86,decor%997+index*31);
+        if(index!==plan.keySide&&index!==plan.sideKeyRoom)bookRow(books,palette,.22,.92,0,.86,decor%991+index*47);
         moving.push({ node: shelf, kind: 'shelf', z: sz, x: sx });
       }
       // Reserve actual furniture and hiding approaches before placing possessions.
@@ -907,11 +901,8 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
       const accessory=guestAccessoryPlacement(decor,index,side,cz,occupied);
       if(accessory){
         const {x:ax,z:az,w,d,h,type:kind}=accessory;
-        const fallback=new THREE.Group();group.add(fallback);
         if(kind==='crate'){
-          box(fallback,palette.wood,ax,.23,az,w,.46,.42);
-          box(fallback,palette.gold,ax,.46,az,.28,.045,.08);
-          mountArt(group,'crate',{x:ax,y:0,z:az,w,h,d:.42,yaw:side*.15},fallback);
+          plankCrate(kit,group,palette,ax,0,az,w,h,.42).rotation.y=side*.15;
         }else{
           woodenTable(group,palette,ax,az,w,d,h);
           mountArt(group,kind,{x:ax+side*.07,y:h,z:az-.06,w:.23,h:.32,d:.23,yaw:side*.2});
@@ -960,9 +951,6 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
       box(exitLights,material,(index-1)*.42,2.53,-DEPTH/2+.18,.26,.10,.04);
       circuits[index].exitLed=material;
     }
-    for(const side of [-1,1])for(const cz of [-4.5,4.5]){
-      box(group,palette.gold,side*4.7,2.35,cz,.24,.12,.24);
-    }
   } else if (plan.layout === 'ballroom') {
     // A broad ceremonial hall with an open central aisle and side alcoves.
 
@@ -1004,6 +992,12 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
       const partition=wallSection(cx,cz,length+.04,.24);
       buildWall(partition,palette,wall,{x:cx,z:cz,length,thickness:.18,faces:[-1,1]});
       colliders.push(solid(cx, cz, length, 0.24));
+      // A picture between two lamps on both faces of the partition.
+      for(const face of [-1,1]){
+        const yaw=face>0?0:Math.PI,out=cz+face*.09;
+        painting(partition,palette,cx,1.66,out+face*.055,1,number+Math.round(cx*3)+face+9,.86,plan.mirror).rotation.y=yaw;
+        for(const dx of [-1.1,1.1])sconce(kit,partition,palette,bulbMaterial,cx+dx,1.78,out,yaw);
+      }
     }
   } else if (plan.layout === 'library') {
     for (const dz of [-2.8, -1.7]) {
@@ -1028,11 +1022,8 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
     for (let i = 0; i < 3; i++) {
       const dz = -2.9 + i * 0.75;
       const height=.55+(i%2)*.4;
-      const fallback=new THREE.Group();group.add(fallback);
-      box(fallback,palette.wood,-2.68,height/2,dz,.78,height,.66);
-      box(fallback,palette.trim,-2.68,.31,dz,.8,.055,.68);
+      plankCrate(kit,group,palette,-2.68,0,dz,.78,height,.66);
       colliders.push({...solid(-2.68,dz,.78,.66),topY:height});
-      mountArt(group,'crate',{x:-2.68,y:0,z:dz,w:.78,h:height,d:.66,yaw:i*Math.PI/2},fallback);
     }
   } else if (plan.layout === 'reception') {
     furniture(-2.08, -2.0, 1.68, 1.0, 1.04);
@@ -1122,7 +1113,6 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
     const sx = spot.x, sz = spot.z;
     const support = new THREE.Group(); support.position.set(sx, 0, sz); group.add(support);
     const y = plan.keyPlace === 'crate' ? 0.62 : plan.keyPlace === 'shelf' ? 1.16 : SMALL_DESK_HEIGHT;
-    const supportVisual=new THREE.Group();support.add(supportVisual);
     if (plan.keyPlace === 'desk') {
       woodenTable(support,palette,0,0,1.03,.72,y+.04);
     } else if (plan.keyPlace === 'shelf') {
@@ -1130,9 +1120,8 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
       box(support, palette.wood, 0, 0.8, -0.29, 1, 1.6, 0.07);
       box(support, palette.trim, 0, 0.45, 0, 1, 0.07, 0.65);
       moving.push({ node: support, kind: 'shelf', z: sz, x: sx });
-    } else box(supportVisual, palette.wood, 0, y / 2, 0, 0.94, y, 0.68);
-    if(plan.keyPlace!=='desk')box(supportVisual, palette.trim, 0, y, 0, 1.03, 0.08, 0.72);
-    if(plan.keyPlace==='crate')mountArt(support,'crate',{x:0,y:0,z:0,w:1.03,h:y+.04,d:.72},supportVisual);
+      box(support, palette.trim, 0, y, 0, 1.03, 0.08, 0.72);
+    } else plankCrate(kit,support,palette,0,0,0,1.03,y+.04,.72);
     support.add(key); setProp(key,looseKeyPose(decor,13),0,y+.04,0);
     colliders.push({...solid(sx, sz, 1.03, 0.72), ...(plan.keyPlace !== 'shelf' ? {topY: y + 0.04} : {})});
     surfaceTarget = { x: x + spot.targetX * plan.mirror, z: z + sz };
@@ -1154,10 +1143,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
       mountArt(group,accessory,{x:cx,y:h,z:cz,w:.25,h:accessory==='books'?.14:.33,d:.25});
       continue;
     }
-    const fallback=new THREE.Group();group.add(fallback);
-    box(fallback,palette.wood,cx,h/2,cz,w,h,d);
-    box(fallback,palette.trim,cx,h-.04,cz,w+.015,.075,d+.015);
-    mountArt(group,type,{x:cx,y:0,z:cz,w,h,d,yaw:0},fallback);
+    plankCrate(kit,group,palette,cx,0,cz,w,h,d);
   }
   // Real window artwork, selected by room style. No extra colliders.
   const windowZ=2.4,wx=WIDTH/2-.18;
@@ -1223,6 +1209,18 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
   }
   return { index, shutters, collider: solid(cx, cz, 0.9, 1.36), cx, cz, direction };
   });
+  // Fittings go where the walls are still free: not behind tall furniture, pictures, controls or doors.
+  const taken={};
+  for(const side of [-1,1]){
+    const near=b=>side>0?b.maxX-x>WIDTH/2-.65:b.minX-x<-WIDTH/2+.65;
+    taken[side]=[...(sideWalls.get(side).userData.hung??[]),
+      ...[...colliders.filter(c=>!(c.topY<1.3)),...closets.map(c=>c.collider)].filter(near).map(b=>({z:(b.minZ+b.maxZ)/2-z,half:(b.maxZ-b.minZ)/2+.06})),
+      ...circuits.filter(c=>(c.target.x-x)*plan.mirror*side>1).map(c=>({z:c.target.z-z,half:.42}))];
+    if(side>0)taken[side].push({z:windowZ,half:1.0});
+    if(bend&&side>0||layout.junction&&side<0)taken[side].push({z:turnZ,half:1.0});
+  }
+  dressRoom(kit,{layout:plan.layout,number,mirror:plan.mirror,group,roof,sideWalls,palette,bulb:bulbMaterial,width:WIDTH,depth:DEPTH,taken});
+  yield;
   const loot = new THREE.Group();
   setProp(loot,props.loot,tableX,dy(1.0),tableZ);
   if (plan.loot === 'lockpick') {

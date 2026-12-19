@@ -19,11 +19,6 @@ const urls={
  books:new URL('./art/models/books.glb',import.meta.url).href,
  lamp:new URL('./art/models/lampRoundTable.glb',import.meta.url).href,
  radio:new URL('./art/models/radio.glb',import.meta.url).href,
- pillow:new URL('./art/models/pillow.glb',import.meta.url).href,
- table:new URL('./art/models/table.glb',import.meta.url).href,
- cabinet:new URL('./art/models/bookcaseClosed.glb',import.meta.url).href,
- shelf:new URL('./art/models/bookcaseOpen.glb',import.meta.url).href,
- crate:new URL('./art/models/cardboardBoxClosed.glb',import.meta.url).href,
  plant:new URL('./art/models/pottedPlant.glb',import.meta.url).href
 };
 const models=new Map();
