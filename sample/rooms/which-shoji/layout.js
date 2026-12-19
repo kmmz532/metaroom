@@ -55,7 +55,7 @@ function gameplayFor(seed, index) {
 }
 export const CHECKPOINTS = Object.freeze(Array.from({ length: 9 }, (_, i) => 11 + i * 10));
 export const roomNumber = index => String(index + 1).padStart(3, '0');
-const digits = '〇一二三四五六七八九';
+const digits = '零弌弐参肆伍陸漆捌玖';
 export const kanjiNumber = number => String(number).replace(/\d/g, digit => digits[Number(digit)]);
 export const roomKanji = index => kanjiNumber(roomNumber(index));
 export const doorPositions = room => room.crests.length === 5 ? WIDE_DOOR_X : DOOR_X;
