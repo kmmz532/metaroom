@@ -6,18 +6,19 @@ Fambia Factory is an evolving factory/automation playground inside the MetaRoom 
 
 - `index.js`: world footprint, spawn, bounds and collision/support integration. Keep factory game rules out of this file.
 - `gameplay.js`: MetaRoom integration, Three.js presentation, interaction registration and frame-loop wiring.
-- `state.js`: pure production state and transitions. No DOM, Three.js, MetaRoom host, storage or network access.
+- `state.js`: pure production state and transitions, including recipes with multiple inputs and outputs. No DOM, Three.js, MetaRoom host, storage or network access.
+- `layout.js`: pure grid placement, footprint collision checks, machine removal and four-way conveyor pathfinding.
 - `../plugins/fambia-factory/index.js`: data registries and starter item/recipe/machine definitions. The room reads these definitions when creating its simulation state.
 
 ## Current gameplay flow
 
 1. Mine raw ore at the outcrop.
-2. Load ore onto the conveyor (up to four pieces in transit).
+2. Load ore onto the grid-routed conveyor (up to four pieces in transit).
 3. Conveyor movement delivers ore into the furnace input buffer.
 4. Start the furnace with two buffered ore; collect the ingot when complete.
 5. Start the press with one ingot; collect the plate when complete.
 
-Recipe inputs, outputs and durations come from the item/recipe/machine registries. The current production helpers consume the first input and produce the first output of each recipe; multi-input/output recipes are a later extension. Inventory and machine state are currently local in-memory state. They are not persistent and are not synchronized between participants.
+Recipe inputs, outputs and durations come from the item/recipe/machine registries. Machine buffers are item-specific; a recipe starts only when every input is available, then all outputs are produced together. The starter machines are placed on a grid, and the visible conveyor follows a path routed around occupied machine cells. The layout module already supports placement/removal and route calculation, but there is not yet an in-world machine placement editor. Inventory and machine state are currently local in-memory state. They are not persistent and are not synchronized between participants.
 
 ## Working on this feature
 
@@ -32,7 +33,7 @@ Recipe inputs, outputs and durations come from the item/recipe/machine registrie
 
 ## Useful next tasks
 
-- Add recipe validation for multiple inputs/outputs and machine-specific input buffers as the production chain grows.
-- Decide how machine placement and conveyor routing should work before adding many fixed layouts.
+- Add an in-world placement tool that lets players choose a machine and position it on the grid.
+- Add conveyor editing and item transfer along multiple connected routes; the current routed belt is a single starter connection.
 - Define ownership and synchronization before making inventory or machine state multiplayer.
 - Add save/load only after the intended persistence scope is clear.
