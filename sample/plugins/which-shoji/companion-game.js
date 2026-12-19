@@ -255,7 +255,19 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         if (!friend) return intent({});
         return follow();
       }
-      if (room < run.next) return go(spawn(room + 1), { run: chase, crouch: crouched });
+      if (room < run.next) {
+        if (!hardShelters) return go(spawn(room + 1), { run: chase, crouch: crouched });
+        // Cross an observed open doorway using its physical threshold and approach side.
+        const exit = closest(world.doors, at, room, d => d.open && d.amount >= .9 &&
+          knownDoors.has(`${room}:${d.index}`) && d.collision && !d.blocker?.visible);
+        if (!exit) return explore();
+        const c = exit.collision;
+        const x = (c.minX + c.maxX) / 2, z = (c.minZ + c.maxZ) / 2;
+        const dx = x - exit.target.x, dz = z - exit.target.z;
+        const length = Math.hypot(dx, dz);
+        if (length < .01) return explore();
+        return go({ x: x + dx / length * 1.1, z: z + dz / length * 1.1 }, { run: chase, crouch: crouched });
+      }
       if (room >= ROOM_COUNT) {
         if (solo && run.ready) run.finish();
         return intent({});
