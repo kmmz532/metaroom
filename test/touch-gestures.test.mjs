@@ -4,10 +4,15 @@ import { createPinchZoom, createJoystick } from '../src/input/touch.js';
 
 function surface() {
   const listeners = new Map();
+  const captured = new Set();
   return {
-    addEventListener(type, fn) { listeners.set(type, fn); },
-    emit(type, event) { listeners.get(type)?.(event); },
-    setPointerCapture() {},
+    listeners,
+    addEventListener(type, fn, options) { listeners.set(type, { fn, options }); },
+    removeEventListener(type) { listeners.delete(type); },
+    emit(type, event) { listeners.get(type)?.fn({ type, ...event }); },
+    setPointerCapture(id) { captured.add(id); },
+    hasPointerCapture(id) { return captured.has(id); },
+    releasePointerCapture(id) { captured.delete(id); },
     getBoundingClientRect() { return { width: 0, height: 0, left: 0, top: 0 }; }
   };
 }
@@ -79,4 +84,131 @@ test('joystick sprints beyond full walking input and releases with hysteresis', 
   assert.equal(joystick.sprint, true);
   target.emit('blur');
   assert.equal(joystick.sprint, false);
+});
+
+function stick(options = {}) {
+  const el = surface(), target = surface(), knob = { style: {} }, doc = surface();
+  el.ownerDocument = doc;
+  el.getBoundingClientRect = () => ({ width: 100, height: 100, left: 0, top: 0 });
+  const joystick = createJoystick(el, knob, { target, ...options });
+  const press = (id = 7, extra = {}) => el.emit('pointerdown', {
+    pointerId: id, pointerType: 'touch', button: 0, clientX: 100, clientY: 0, ...extra
+  });
+  const touch = (identifier, origin = el, x = 100, y = 0) => ({ identifier, target: origin, clientX: x, clientY: y });
+  const native = (type, touches, changedTouches = []) => target.emit(type, { touches, changedTouches });
+  const assertStopped = () => {
+    assert.deepEqual(joystick.vector, { x: 0, y: 0 });
+    assert.equal(joystick.sprint, false);
+    assert.equal(knob.style.transform, 'translate(0px, 0px)');
+  };
+  return { el, target, doc, knob, joystick, press, touch, native, assertStopped };
+}
+
+test('window capture releases the stick even when the pointer ends outside it', () => {
+  const { el, target, joystick, press, assertStopped } = stick();
+  assert.equal(target.listeners.get('pointerup').options, true);
+  press();
+  assert.equal(joystick.sprint, true);
+  target.emit('pointerup', { pointerId: 8 }); // other finger must not stop walking
+  assert.equal(joystick.sprint, true);
+  target.emit('pointerup', { pointerId: 7 });
+  assertStopped();
+  assert.equal(el.hasPointerCapture(7), false);
+  target.emit('pointermove', { pointerId: 7, clientX: 100, clientY: 0 });
+  assertStopped();
+  press(9);
+  target.emit('pointercancel', { pointerId: 9 });
+  assertStopped();
+});
+
+test('native touch release clears a lost pointer sequence without ending a different finger', () => {
+  const { el, joystick, press, touch, native, assertStopped } = stick();
+  press(7);
+  const moving = touch(134), other = touch(200, {}); // IDs intentionally differ from pointer IDs
+  native('touchstart', [moving], [moving]);
+  el.emit('touchstart', { touches: [moving], changedTouches: [moving] });
+  native('touchstart', [moving, other], [other]);
+  native('touchend', [moving], [other]);
+  assert.equal(joystick.sprint, true);
+  const stillOnStick = touch(135);
+  native('touchstart', [moving, stillOnStick], [stillOnStick]);
+  el.emit('touchstart', { touches: [moving, stillOnStick], changedTouches: [stillOnStick] });
+  native('touchend', [stillOnStick], [moving]); // pointerup never arrives
+  assertStopped();
+  native('touchmove', [stillOnStick], [stillOnStick]);
+  assertStopped(); // no implicit handoff to the second finger
+});
+
+test('touch-only input and touchstart-before-pointerdown both recover on cancellation', () => {
+  const { el, joystick, press, touch, native, assertStopped } = stick();
+  const first = touch(22);
+  el.emit('touchstart', { touches: [first], changedTouches: [first] });
+  assert.equal(joystick.sprint, true);
+  const moved = touch(22, el, 50, 86);
+  native('touchmove', [moved], [moved]);
+  assert.equal(joystick.vector.y, 1);
+  native('touchcancel', [], [moved]);
+  assertStopped();
+  el.emit('touchstart', { touches: [first], changedTouches: [first] });
+  press(9);
+  native('touchend', [], [first]);
+  assertStopped();
+});
+
+test('capture failure, lost capture and a new primary gesture never leave stale input', () => {
+  const { el, target, joystick, press, assertStopped } = stick();
+  el.setPointerCapture = () => { throw new Error('capture unavailable'); };
+  press();
+  assert.equal(joystick.sprint, true);
+  target.emit('pointermove', { pointerId: 7, clientX: 50, clientY: 50 });
+  assert.deepEqual(joystick.vector, { x: 0, y: 0 });
+  target.emit('pointerup', { pointerId: 7 });
+  assertStopped();
+  press();
+  target.emit('lostpointercapture', { pointerId: 7 });
+  assertStopped();
+  press();
+  target.emit('pointerdown', { pointerId: 10, pointerType: 'touch', isPrimary: true, button: 0 });
+  assertStopped();
+  press(10);
+  assert.equal(joystick.sprint, true);
+});
+
+test('blocked or hidden controls and browser lifecycle reset movement and sprint', () => {
+  let blocked = false;
+  const { el, target, doc, joystick, press, assertStopped } = stick({ blocked: () => blocked });
+  press();
+  blocked = true;
+  joystick.sync();
+  assertStopped();
+  press(8);
+  assertStopped();
+  blocked = false;
+  press(9);
+  el.checkVisibility = () => false;
+  joystick.sync();
+  assertStopped();
+  el.checkVisibility = () => true;
+  press(10);
+  doc.hidden = true;
+  doc.emit('visibilitychange');
+  assertStopped();
+  doc.hidden = false;
+  press(11);
+  target.emit('pagehide');
+  assertStopped();
+  press(12);
+  target.emit('orientationchange');
+  assertStopped();
+  press(13);
+  joystick.dispose();
+  assertStopped();
+  assert.equal(target.listeners.size, 0);
+  assert.equal(el.listeners.size, 0);
+});
+test('mouse move with no held button clears the stick after a missed release', () => {
+  const { target, press, assertStopped } = stick();
+  press(2, { pointerType: 'mouse' });
+  target.emit('pointermove', { pointerId: 2, buttons: 0, clientX: 100, clientY: 0 });
+  assertStopped();
 });

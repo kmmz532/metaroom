@@ -223,7 +223,11 @@ export function createPlayer(
       showToast(t('metaroom.player.heldHint', { turn: keyOf('heldUp', 'heldLeft', 'heldDown', 'heldRight'), tilt: keyOf('heldTiltLeft', 'heldTiltRight') }));
     }
   });
-  const joystick = joystickElements.base ? createJoystick(joystickElements.base, joystickElements.knob) : null;
+  const joystick = joystickElements.base
+    ? createJoystick(joystickElements.base, joystickElements.knob, {
+        blocked: () => isBlocked() || app.menu.state.open || app.isPreparing()
+      })
+    : null;
 
   // ---- 視点 ----
   const view = createViewCamera({ camera, actor: group, ceiling, firstPersonFovKey: pref('first-person-fov') });
@@ -594,6 +598,8 @@ export function createPlayer(
   // ---- 毎フレーム ----
   // 移動の入力（キー・バーチャルスティック。input:move フックでゲームコントローラーなども加わる）
   function readMove() {
+    // UIや準備状態によって入力が無効になったら、前のタッチを復元しない。
+    joystick?.sync();
     let forward = 0;
     let right = 0;
     // 画面の準備を待つ間は、見えないまま歩かせない
