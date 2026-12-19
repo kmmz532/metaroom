@@ -16,11 +16,11 @@ export const ROOM_TYPES = Object.freeze(['guest', 'hall', 'tea', 'corridor', 'ol
 const chapter = (id, color, intensity, presence, wrongSeconds, types) =>
   Object.freeze({ id, color, intensity, presence, wrongSeconds, types: Object.freeze(types) });
 export const CHAPTERS = Object.freeze([
-  chapter('front', 0xffcf91, 5.2, 'figure', 1.9, [...ROOM_TYPES]),
-  chapter('garden', 0xc3dfeb, 4.9, 'figure', 2.2, ['corridor', 'gallery', 'tea', 'guest', 'gallery', 'hall']),
-  chapter('old', 0xe9bb8a, 4.5, 'hands', 2.6, ['old', 'store', 'guest', 'tea', 'old', 'gallery']),
-  chapter('bath', 0xb0dfd6, 4.7, 'hands', 2.8, ['bath', 'corridor', 'bath', 'store', 'tea', 'old']),
-  chapter('sealed', 0xe49d82, 3.9, 'mask', 3.3, ['store', 'old', 'gallery', 'hall', 'corridor', 'guest'])
+  chapter('front', 0xffcf91, 3.6, 'figure', 1.9, [...ROOM_TYPES]),
+  chapter('garden', 0xc3dfeb, 3.2, 'figure', 2.2, ['corridor', 'gallery', 'tea', 'guest', 'gallery', 'hall']),
+  chapter('old', 0xe9bb8a, 2.6, 'hands', 2.6, ['old', 'store', 'guest', 'tea', 'old', 'gallery']),
+  chapter('bath', 0xb0dfd6, 2.8, 'hands', 2.8, ['bath', 'corridor', 'bath', 'store', 'tea', 'old']),
+  chapter('sealed', 0xe49d82, 2.1, 'mask', 3.3, ['store', 'old', 'gallery', 'hall', 'corridor', 'guest'])
 ]);
 export const chapterAt = index => CHAPTERS[Math.max(0, Math.min(CHAPTERS.length - 1, Math.floor(index / 20)))];
 const mazeRooms = new Set([5, 16, 28, 38, 58, 68, 88]);
