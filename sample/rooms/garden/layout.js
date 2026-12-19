@@ -40,11 +40,11 @@ export const GARDEN_PATHS = [
   { id: 'entry-court', kind: 'disc', x: 0, z: 19.5, radius: 3.6 },
   { id: 'plaza', kind: 'disc', x: 0, z: 0, radius: 7.5 },
   { id: 'promenade', kind: 'ring', x: 0, z: 0, radius: 12.5, width: 2.6 },
-  { id: 'avenue', kind: 'curve', width: 3.2, points: [[0, 23.6], [0.9, 16], [-0.4, 10.5], [0, 6.8]] },
+  { id: 'avenue', kind: 'curve', width: 3.2, points: [[0, 22.4], [0.9, 16], [-0.4, 10.5], [0, 6.8]] },
   { id: 'east-spoke', kind: 'curve', width: 2.4, points: [[7, 0], [9.5, 0.5], [11.6, 0]] },
   { id: 'west-spoke', kind: 'curve', width: 2.4, points: [[-7, 0], [-9.5, -0.5], [-11.6, 0]] },
   { id: 'north-spoke', kind: 'curve', width: 2.6, points: [[0, -7], [0.3, -9.5], [0, -11.6]] },
-  { id: 'gate-walk', kind: 'curve', width: 2.6, points: [[0, -13.4], [0.8, -17.5], [2.6, -21], [3, -23.9]] },
+  { id: 'gate-walk', kind: 'curve', width: 2.6, points: [[0, -13.4], [0.8, -17.5], [2.6, -21], [3, -22.5]] },
   { id: 'hotel-walk', kind: 'curve', width: 2.6, points: [[-6.2, -11], [-8.4, -15.5], [-8, -21.5]] },
   { id: 'flower-walk', kind: 'curve', width: 2, points: [[-8.4, -15], [-10.4, -13.4], [-12.4, -13.2]] },
   { id: 'pavilion-walk', kind: 'curve', width: 2.2, points: [[8.84, -8.84], [9.6, -12.6], [11, -14.8]] },
@@ -58,6 +58,8 @@ export const GARDEN_PATHS = [
   { id: 'ryokan-forecourt', kind: 'rect', x: RYOKAN_SITE.x, z: -26.0, width: 11, depth: 4.3 },
   { id: 'play-court', kind: 'disc', x: -14.5, z: 8.5, radius: 4 },
   { id: 'photo-court', kind: 'disc', x: -14.5, z: -8.5, radius: 3.4 },
+  { id: 'lobby-apron', kind: 'rect', x: 0, z: 23.1, width: 7, depth: 1.8 },
+  { id: 'clubroom-apron', kind: 'rect', x: 3, z: -23, width: 4.6, depth: 2 },
   { id: 'lab-court', kind: 'rect', x: GATE_SITES['ai-test'].x + 1.5, z: 0, width: 4, depth: 6.4 },
   { id: 'factory-apron', kind: 'rect', x: GATE_SITES['fambia-factory'].x + 0.2, z: -25, width: 2, depth: 8 }
 ];
