@@ -5,7 +5,7 @@ export const AI_TEST_AREA = 'ai-test-room';
 export const AI_TEST_ORIGIN = { x: 80, z: -40 };
 export const AI_TEST_GATE = { x: GARDEN.x + 2.4, z: GARDEN.z + 21 };
 export const AI_TEST_BOUNDS = {
-  minX: AI_TEST_ORIGIN.x - 6, maxX: AI_TEST_ORIGIN.x + 6,
+  minX: AI_TEST_ORIGIN.x - 6, maxX: AI_TEST_ORIGIN.x + 18,
   minZ: AI_TEST_ORIGIN.z - 42, maxZ: AI_TEST_ORIGIN.z + 6
 };
 
@@ -24,33 +24,39 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     group.add(mesh);
     return mesh;
   };
-  box(0, -0.1, 0, 12, 0.2, 12, floor);
-  for (const side of [-1, 1]) {
-    box(side * 6.05, 1.5, 0, 0.1, 3, 12, wall);
-    if (side === 1) box(0, 1.5, 6.05, 12, 3, 0.1, wall);
-    else for (const dx of [-3.9, 3.9]) box(dx, 1.5, -6.05, 4.2, 3, 0.1, wall);
-    box(side * 5.96, 0.12, 0, 0.08, 0.24, 12, trim);
-  }
-  // Open annex: reserve a full room for future independent experiences.
-  const annexFloor = material(0x596b62);
-  box(0, -0.1, -12, 12, 0.2, 12, annexFloor);
-  for (const side of [-1, 1]) {
-    box(side * 6.05, 1.5, -12, 0.1, 3, 12, wall);
-    box(side * 5.96, 0.12, -12, 0.08, 0.24, 12, trim);
-  }
-  // Two additional 12 m rooms, connected by aligned walk-through openings.
-  const expansionFloors = [material(0x746b60), material(0x536775)];
-  for (const [i, centerZ] of [-24, -36].entries()) {
-    box(0, -0.1, centerZ, 12, 0.2, 12, expansionFloors[i]);
-    for (const side of [-1, 1]) {
-      box(side * 6.05, 1.5, centerZ, 0.1, 3, 12, wall);
-      box(side * 5.96, 0.12, centerZ, 0.08, 0.24, 12, trim);
+  // Eight rooms in a rectangular grid. Partition geometry and collision
+  // bounds share the same dimensions; openings form a connected loop network.
+  const roomFloors = [floor, material(0x596b62), material(0x746b60), material(0x536775)];
+  const eastFloors = [material(0x655b70), material(0x626d55), material(0x70665b), material(0x526e70)];
+  const partitions = [];
+  const partition = (dx, dz, w, d) => {
+    box(dx, 1.5, dz, w, 3, d, wall);
+    partitions.push({ minX: x + dx - w / 2, maxX: x + dx + w / 2,
+      minZ: z + dz - d / 2, maxZ: z + dz + d / 2, topY: 3 });
+  };
+  for (let row = 0; row < 4; row++) {
+    const centerZ = -12 * row;
+    box(0, -0.1, centerZ, 12, 0.2, 12, roomFloors[row]);
+    box(12, -0.1, centerZ, 12, 0.2, 12, eastFloors[row]);
+    for (const edgeX of [-6.05, 18.05]) {
+      box(edgeX, 1.5, centerZ, 0.1, 3, 12, wall);
+      box(edgeX < 0 ? -5.96 : 17.96, 0.12, centerZ, 0.08, 0.24, 12, trim);
+    }
+    // Offset the east-west openings away from existing wall exhibits and furniture.
+    const openingZ = centerZ + (row < 2 ? 3.8 : 0);
+    const low = centerZ - 6, high = centerZ + 6;
+    for (const [from, to] of [[low, openingZ - 1.5], [openingZ + 1.5, high]]) {
+      if (to > from) partition(6, (from + to) / 2, 0.1, to - from);
     }
   }
-  for (const boundaryZ of [-18, -30]) {
-    for (const dx of [-4.25, 4.25]) box(dx, 1.5, boundaryZ, 3.5, 3, 0.1, wall);
+  for (const centerX of [0, 12]) {
+    for (const boundaryZ of [-6, -18, -30]) {
+      const halfOpening = centerX === 0 && boundaryZ === -6 ? 1.8 : 2.5;
+      const width = 6 - halfOpening;
+      for (const side of [-1, 1]) partition(centerX + side * (6 + halfOpening) / 2, boundaryZ, width, 0.1);
+    }
+    for (const edgeZ of [6.05, -42.05]) box(centerX, 1.5, edgeZ, 12, 3, 0.1, wall);
   }
-  box(0, 1.5, -42.05, 12, 3, 0.1, wall);
   // A small story corner: visitors turn the pages of a stranded explorer's diary.
   const diaryX = -4.5, diaryZ = -12;
   const diaryPages = [
@@ -172,17 +178,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   });
   colliders.push({ minX: x + nurseryX - 0.75, maxX: x + nurseryX + 0.75,
     minZ: z + nurseryZ - 0.55, maxZ: z + nurseryZ + 0.55, topY: 0.7 });
-  // Partition walls leave a 3.6 m opening between the original room and annex.
-  for (const side of [-1, 1]) colliders.push({
-    minX: x + (side < 0 ? -6 : 1.8), maxX: x + (side < 0 ? -1.8 : 6),
-    minZ: z - 6.1, maxZ: z - 6, topY: 3
-  });
-  for (const boundaryZ of [-18, -30]) {
-    for (const side of [-1, 1]) colliders.push({
-      minX: x + (side < 0 ? -6 : 2.5), maxX: x + (side < 0 ? -2.5 : 6),
-      minZ: z + boundaryZ - 0.05, maxZ: z + boundaryZ + 0.05, topY: 3
-    });
-  }
+  colliders.push(...partitions);
   // Two wall-side workstations leave the central sculpture and portal aisle free.
   const worktop = material(0x708b9b);
   const frame = material(0x182b38);
@@ -555,7 +551,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   // A discrete-time motion sculpture: equally spaced samples of a rotating
   // wheel can appear to move forwards, stand still, or move backwards.
   // No flashing lights: only the orientation of the sampled wheel changes.
-  const aliasX = 5.84, aliasZ = 3.65;
+  const aliasX = 17.84, aliasZ = 3.65;
   box(aliasX, 1.65, aliasZ, 0.12, 1.55, 1.55, frame);
   const aliasWheel = new THREE.Group();
   aliasWheel.position.set(x + aliasX - 0.10, 1.65, z + aliasZ);
@@ -586,7 +582,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   let aliasMode = 0, aliasTime = 0, aliasAngle = 0;
   host.registries.register('interactable', 'ai-test-motion-aliasing', {
     action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
-      target: { x: x + 4.65, z: z + aliasZ }, reach: 0.85,
+      target: { x: x + 16.65, z: z + aliasZ }, reach: 0.85,
       name: 'Sampled wheel (' + aliasNames[aliasMode] + ')', verb: 'Change rotation step',
       run: () => {
         aliasMode = (aliasMode + 1) % aliasSteps.length;
