@@ -137,5 +137,7 @@
   "sample.shoji.warded": "The amulet protected you.",
   "sample.shoji.keyCarried": "Key",
   "sample.shoji.crouch": "Crouch under the beam",
-  "sample.shoji.result.wards": "Amulet protections"
+  "sample.shoji.result.wards": "Amulet protections",
+  "sample.portal.fambiaFactory": "Fambia Factory",
+  "sample.portal.fambiaGarden": "Return to Garden"
 }
