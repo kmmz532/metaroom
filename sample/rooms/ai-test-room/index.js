@@ -741,6 +741,62 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       } : null
     });
   }
+  // F: a small memory game on a tabletop, away from both door axes.
+  {
+    const table = roomPoint('F', 3.5, -3.5);
+    box(table.x, 0.36, table.z, 2.6, 0.72, 1.4, wood);
+    colliders.push({ minX: x + table.x - 1.3, maxX: x + table.x + 1.3,
+      minZ: z + table.z - 0.7, maxZ: z + table.z + 0.7, topY: 0.8 });
+    const colors = [0xe8a65b, 0x6ac5bb, 0xb49ce8];
+    const tiles = colors.map((color, i) => box(table.x + (i - 1) * 0.75,
+      0.79, table.z, 0.58, 0.14, 0.58, material(color)));
+    const indicator = box(table.x, 0.8, table.z - 0.53, 1.8, 0.12, 0.15, material(0x718096));
+    let sequence = [], entered = 0, elapsed = 0, phase = 'idle';
+    const show = () => {
+      phase = 'show'; elapsed = 0; entered = 0;
+      indicator.material.color.setHex(0xf4bd68);
+    };
+    const reset = () => {
+      sequence = Array.from({ length: 3 }, () => Math.floor(Math.random() * 3));
+      show();
+    };
+    const paint = active => tiles.forEach((tile, i) => {
+      tile.material.color.setHex(i === active ? colors[i] : 0x394554);
+    });
+    paint(-1);
+    hooks.on('frame', dt => {
+      if (!group.visible || phase !== 'show') return;
+      elapsed += dt;
+      const step = Math.floor(elapsed / 0.8);
+      if (step >= sequence.length) {
+        phase = 'input'; paint(-1);
+        indicator.material.color.setHex(0x75d9e8);
+      } else paint(elapsed % 0.8 < 0.5 ? sequence[step] : -1);
+    });
+    for (let i = 0; i < tiles.length; i++) {
+      host.registries.register('interactable', 'ai-test-memory-' + i, {
+        action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+          target: { x: x + table.x + (i - 1) * 0.75, z: z + table.z + 1.05 },
+          reach: 0.48,
+          name: phase === 'input' ? 'Memory: ' + entered + '/' + sequence.length :
+            phase === 'won' ? 'Memory: correct!' : phase === 'lost' ? 'Memory: try again' : 'Memory table',
+          verb: phase === 'input' ? ['Amber', 'Teal', 'Violet'][i] :
+            phase === 'show' ? 'Watch sequence' : 'Start round',
+          run: () => {
+            if (phase === 'show') return;
+            if (phase !== 'input') { reset(); return; }
+            if (sequence[entered] !== i) {
+              phase = 'lost'; indicator.material.color.setHex(0xe57373); paint(-1); return;
+            }
+            entered++;
+            if (entered === sequence.length) {
+              phase = 'won'; indicator.material.color.setHex(0x76c98b); paint(-1);
+            }
+          }
+        } : null
+      });
+    }
+  }
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
   const portal = host.plugins.get('portal');
