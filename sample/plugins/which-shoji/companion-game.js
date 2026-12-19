@@ -36,10 +36,10 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
   let previousRun, bodyRecord, down = false, crouched = false, allowLow = false, busy = false, hiding = null, gesture = null, helpRoom = -1, helpTime = 0;
   const stamina = createStamina();
   let sprinting = false;
-  const discovered = new Set(), knownShelters = new Set();
+  const discovered = new Set(), knownShelters = new Set(), knownClues = new Set();
   const closest = (items, at, room, filter = () => true) => items.filter(item => item.room === room && filter(item))
     .sort((a, b) => distance(a.target, at) - distance(b.target, at))[0];
-  const reset = () => { stamina.reset(); sprinting = false; discovered.clear(); knownShelters.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
+  const reset = () => { stamina.reset(); sprinting = false; discovered.clear(); knownShelters.clear(); knownClues.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
   return {
     active() { const on = Boolean(session()); if (!on) reset(); return on; },
     paused,
@@ -87,7 +87,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       if (entering) { stamina.reset(); sprinting = false; }
       if (run.difficulty === 'hard') { stamina.tick(dt); stamina.speed(dt, sprinting); }
       sprinting = false;
-      if (entering) { discovered.clear(); knownShelters.clear(); }
+      if (entering) { discovered.clear(); knownShelters.clear(); knownClues.clear(); }
       previousRun = run;
       bodyRecord = body;
       join(body.id);
@@ -139,6 +139,9 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       for (const spot of world.shelters) {
         if (spot.room !== room) continue;
         if (canSee(spot.target)) knownShelters.add(shelterKey(spot));
+      }
+      for (const clue of world.clueTargets?.(room) ?? []) {
+        if (canSee(clue.target)) knownClues.add(`${room}:${clue.slot}`);
       }
       const needShelter = (e && e.kind !== 'chase' && room <= e.room) || order === 'hide';
       // When a companion has entered covered furniture, keep its logical body in the
@@ -239,10 +242,13 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       }
       if (order === 'search' && !chase) return intent({ order: 'follow' });
       if (!chase && !solo && order !== 'open' && helpTime < HELP_DELAY) return follow();
-      // Hard companions must approach and spend time inspecting the room before solving its clues.
-      if (hard && !chase && plan.mode === 'puzzle' && helpTime < HELP_DELAY + 5 + run.sequenceStep(room) * 3) {
+      // Explore without targeting the hidden clue coordinates.
+      if (hard && !chase && plan.mode === 'puzzle' && plan.clues.some((_, slot) => !knownClues.has(`${room}:${slot}`))) {
         const origin = spawn(room);
-        return go(origin, { busy: true, reach: .6 });
+        const phase = Math.floor(helpTime / 3) % 8;
+        const angle = phase * Math.PI / 4;
+        const goal = { x: origin.x + Math.cos(angle) * 2, z: origin.z + Math.sin(angle) * 2 };
+        return go(locate(goal) === room ? goal : origin, { busy: true, reach: .3 });
       }
       const index = shojiDoorChoice(plan, run.sequenceStep(room));
       const door = world.doors.find(d => d.room === room && d.index === index);
