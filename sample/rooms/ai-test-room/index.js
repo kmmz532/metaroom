@@ -662,6 +662,49 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     orbit.rotation.y += dt * (0.25 + mode * 0.35);
     orbit.rotation.x += dt * 0.12;
   });
+  // H: a visitor-composed mosaic, tucked into the north-east corner.
+  // Keep both central doorways and their approach paths clear.
+  const mosaic = roomPoint('H', 3.4, -3.4);
+  const mosaicColors = [0x34465b, 0xf4bd68, 0x70d6c5, 0xc3a6ed];
+  const mosaicTiles = [];
+  const mosaicStates = Array(9).fill(0);
+  box(mosaic.x, 0.36, mosaic.z, 2.4, 0.72, 2.4, wood);
+  colliders.push({ minX: x + mosaic.x - 1.2, maxX: x + mosaic.x + 1.2,
+    minZ: z + mosaic.z - 1.2, maxZ: z + mosaic.z + 1.2, topY: 0.8 });
+  for (let i = 0; i < 9; i++) {
+    const dx = (i % 3 - 1) * 0.7, dz = (Math.floor(i / 3) - 1) * 0.7;
+    mosaicTiles.push(box(mosaic.x + dx, 0.76, mosaic.z + dz, 0.64, 0.08, 0.64,
+      material(mosaicColors[0])));
+  }
+  let mosaicCursor = 0;
+  const cursor = new THREE.Mesh(new THREE.BoxGeometry(0.67, 0.025, 0.67),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true }));
+  group.add(cursor);
+  const moveMosaicCursor = () => {
+    cursor.position.copy(mosaicTiles[mosaicCursor].position);
+    cursor.position.y = 0.82;
+  };
+  moveMosaicCursor();
+  for (const [id, offset, verb, run] of [
+    ['paint', -0.65, 'Change tile colour', () => {
+      const i = mosaicCursor;
+      mosaicStates[i] = (mosaicStates[i] + 1) % mosaicColors.length;
+      mosaicTiles[i].material.color.setHex(mosaicColors[mosaicStates[i]]);
+    }],
+    ['next', 0.65, 'Select next tile', () => {
+      mosaicCursor = (mosaicCursor + 1) % mosaicTiles.length;
+      moveMosaicCursor();
+    }]
+  ]) {
+    box(mosaic.x + offset, 0.79, mosaic.z + 1.02, 0.24, 0.14, 0.24,
+      material(id === 'paint' ? 0xf4bd68 : 0x70d6c5));
+    host.registries.register('interactable', 'ai-test-mosaic-' + id, {
+      action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+        target: { x: x + mosaic.x + offset, z: z + mosaic.z + 1.65 },
+        reach: 0.6, name: 'Mosaic studio (' + (mosaicCursor + 1) + '/9)', verb, run
+      } : null
+    });
+  }
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
   const portal = host.plugins.get('portal');
