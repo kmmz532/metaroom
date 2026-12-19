@@ -180,7 +180,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         const limit = (run.isDimmed(room) || run.isBlackout(room)) && !run.lanternFor(body.id) ? 1.8 : 4.5;
         return range <= limit && (range < .65 || Math.sin(body.heading) * dx + Math.cos(body.heading) * dz >= range * .35) && reachable(at, target, limit);
       };
-      for (const spot of world.shelters) {
+      for (const spot of world.shelters ?? []) {
         if (spot.room !== room) continue;
         if (canSee(spot.target)) knownShelters.add(shelterKey(spot));
       }
@@ -190,8 +190,8 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       for (const door of world.doors) {
         if (door.room === room && canSee(door.target)) knownDoors.set(`${room}:${door.index}`, door.crest);
       }
-      for (const lamp of world.lamps) if (lamp.room === room && canSee(lamp.target)) knownLamps.add(room);
-      for (const charm of world.charms) if (charm.room === room && canSee(charm.target)) knownCharms.add(room);
+      for (const lamp of world.lamps ?? []) if (lamp.room === room && canSee(lamp.target)) knownLamps.add(room);
+      for (const charm of world.charms ?? []) if (charm.room === room && canSee(charm.target)) knownCharms.add(room);
       const needShelter = (e && e.kind !== 'chase' && room <= e.room) || order === 'hide';
       // When a companion has entered covered furniture, keep its logical body in the
       // shelter while hiding the rendered avatar. Explicitly leave before pathfinding.
