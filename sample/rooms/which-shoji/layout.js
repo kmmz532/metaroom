@@ -52,7 +52,7 @@ function gameplayFor(seed, index) {
     const roll = gameplayRoll(seed, index, 119);
     threat = index >= 20 && roll < .32 ? 'echo' : roll < .65 ? 'listener' : 'procession';
   }
-  return { mode, threat, amulet: safe && !chase && index % 20 === 10, keySlot: Math.floor(gameplayRoll(seed, index, 41) * 3) };
+  return { mode, threat, loot: mode === 'passage' && !threat && !safe && !chase && gameplayRoll(seed, index, 57) < .22, amulet: safe && !chase && index % 20 === 10, keySlot: Math.floor(gameplayRoll(seed, index, 41) * 3) };
 }
 export const CHECKPOINTS = Object.freeze(Array.from({ length: 9 }, (_, i) => 11 + i * 10));
 export const roomNumber = index => String(index + 1).padStart(3, '0');
