@@ -21,8 +21,8 @@ jobs:
       cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
@@ -33,7 +33,7 @@ jobs:
       - name: Compute test fingerprints
         id: test-keys
         run: node scripts/test-affected.mjs keys
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v5
         id: test-garden
         with:
           path: .test-cache/garden
@@ -44,12 +44,12 @@ jobs:
           node scripts/test-affected.mjs garden
           mkdir -p .test-cache
           touch .test-cache/garden
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v5
         if: steps.test-garden.outputs.cache-hit != 'true'
         with:
           path: .test-cache/garden
           key: test-result-v1-${{ steps.test-keys.outputs.garden }}
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v5
         id: test-core
         with:
           path: .test-cache/core
@@ -60,12 +60,12 @@ jobs:
           node scripts/test-affected.mjs core
           mkdir -p .test-cache
           touch .test-cache/core
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v5
         if: steps.test-core.outputs.cache-hit != 'true'
         with:
           path: .test-cache/core
           key: test-result-v1-${{ steps.test-keys.outputs.core }}
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v5
         id: test-hotel
         with:
           path: .test-cache/hotel
@@ -76,7 +76,7 @@ jobs:
           node scripts/test-affected.mjs hotel
           mkdir -p .test-cache
           touch .test-cache/hotel
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v5
         if: steps.test-hotel.outputs.cache-hit != 'true'
         with:
           path: .test-cache/hotel
@@ -95,10 +95,11 @@ jobs:
           }
           console.log('Verified', manifest.length, 'sample assets');
           JS
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist-sample
+          include-hidden-files: true
   # アップロードの直後は成果物が見つからないことがあるため、公開は別のジョブで行う
   # 公開に進んだものは、新しい push が来ても最後まで続ける
   deploy:
@@ -111,7 +112,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - id: deployment

@@ -29,7 +29,7 @@ runs:
       id: first
       if: steps.check.outputs.proceed == 'true'
       continue-on-error: true
-      uses: actions/deploy-pages@v4
+      uses: actions/deploy-pages@v5
       with:
         token: ${{ inputs.token }}
     - name: Inspect first failed deployment
@@ -45,7 +45,7 @@ runs:
       id: second
       if: steps.recovery1.outputs.retry == 'true'
       continue-on-error: true
-      uses: actions/deploy-pages@v4
+      uses: actions/deploy-pages@v5
       with:
         token: ${{ inputs.token }}
     - name: Inspect second failed deployment
@@ -61,7 +61,7 @@ runs:
       id: third
       if: steps.recovery2.outputs.retry == 'true'
       continue-on-error: true
-      uses: actions/deploy-pages@v4
+      uses: actions/deploy-pages@v5
       with:
         token: ${{ inputs.token }}
     - name: Clean up final failed deployment
