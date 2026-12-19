@@ -10,8 +10,18 @@ import {
   mineOre,
   startPressing,
   startSmelting,
-  tickFactoryMachines
+  tickFactoryMachines,
+  addMachineInput,
+  startMachineRecipe,
+  collectMachineOutputs
 } from '../rooms/fambia-factory/state.js';
+import {
+  createFactoryLayout,
+  placeFactoryMachine,
+  removeFactoryMachine,
+  findConveyorPath,
+  connectFactoryConveyor
+} from '../rooms/fambia-factory/layout.js';
 
 test('ore can be mined and loaded onto a conveyor up to its capacity', () => {
   const state = createFactoryState();
@@ -71,4 +81,46 @@ test('registered recipe amounts and durations drive the production loop', () => 
   assert.deepEqual(tickFactoryMachines(state, 5), { ingotReady: false, plateReady: true });
   assert.equal(collectPlate(state), true);
   assert.equal(state.inventory.plate, 4);
+});
+
+test('a machine consumes multiple inputs and produces multiple outputs', () => {
+  const state = createFactoryState({
+    items: [{ id: 'copper' }, { id: 'polymer' }, { id: 'wire' }, { id: 'gear' }],
+    recipes: [{
+      id: 'assemble-kit',
+      inputs: [{ item: 'copper', amount: 2 }, { item: 'polymer', amount: 3 }],
+      outputs: [{ item: 'wire', amount: 4 }, { item: 'gear', amount: 1 }],
+      duration: 4
+    }],
+    machines: [{ id: 'assembler', accepts: ['assemble-kit'] }]
+  });
+  assert.equal(addMachineInput(state, 'assembler', 'copper', 2), true);
+  assert.equal(addMachineInput(state, 'assembler', 'polymer', 2), true);
+  assert.equal(startMachineRecipe(state, 'assembler', 'assemble-kit'), false);
+  assert.equal(addMachineInput(state, 'assembler', 'polymer', 1), true);
+  assert.equal(startMachineRecipe(state, 'assembler', 'assemble-kit'), true);
+  assert.equal(state.machines.assembler.inputs.copper, 0);
+  assert.equal(state.machines.assembler.inputs.polymer, 0);
+  assert.deepEqual(tickFactoryMachines(state, 4), { ingotReady: false, plateReady: false });
+  assert.equal(collectMachineOutputs(state, 'assembler'), true);
+  assert.equal(state.inventory.wire, 4);
+  assert.equal(state.inventory.gear, 1);
+});
+
+test('factory machines occupy grid cells and conveyors route around them', () => {
+  const layout = createFactoryLayout();
+  assert.ok(placeFactoryMachine(layout, 'furnace', 'furnace', { x: 0, z: 0 }, { width: 2, depth: 2 }));
+  assert.equal(placeFactoryMachine(layout, 'overlap', 'press', { x: 0, z: 0 }), false);
+  assert.ok(placeFactoryMachine(layout, 'press', 'press', { x: 4, z: 0 }));
+  const path = findConveyorPath(layout, { x: 1, z: 0 }, { x: 3, z: 0 });
+  assert.ok(path);
+  assert.ok(path.length > 3);
+  assert.ok(path.every(cell => !layout.occupied[`${cell.x},${cell.z}`]));
+  const route = connectFactoryConveyor(layout, 'furnace-to-press',
+    { machine: 'furnace', port: { x: 1, z: 0 } },
+    { machine: 'press', port: { x: 3, z: 0 } });
+  assert.ok(route);
+  assert.equal(route.path.length, path.length);
+  assert.equal(removeFactoryMachine(layout, 'furnace'), true);
+  assert.equal(layout.conveyors.length, 0);
 });
