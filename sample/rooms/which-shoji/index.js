@@ -12,6 +12,10 @@ import { CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumbe
 
 const HEIGHT = 2.75;
 const HALF = ROOM_WIDTH / 2;
+// Closed leaves overlap the wall beside their opening, so that no gap shows at an angle.
+const LEAF_OVERLAP = .05, LEAF_Z = .115;
+// The inner face of a side wall with an opening, and of one with windows.
+const OPEN_WALL = HALF - .09, WINDOW_WALL = HALF - .02;
 const CUT_HEIGHT = .28;
 
 // A separate world; the plugin only receives doors, collisions and a reset/update API.
@@ -167,9 +171,9 @@ export function createWhichShoji(group) {
       cutaways.push({ full, low: short, door, area: collider(x, z, w, d), minY, maxY });
       return full;
     };
-    const wall = (x, z, w, d) => {
-      const full = cutPart(new THREE.Group(), x, z, w, d, { low: true });
-      box(full, m.plaster, x, HEIGHT / 2, z, w, HEIGHT, d);
+    const wall = (x, z, w, d, [plasterZ, plasterDepth] = [z, d]) => {
+      const full = cutPart(new THREE.Group(), x, plasterZ, w, plasterDepth, { low: true });
+      box(full, m.plaster, x, HEIGHT / 2, plasterZ, w, HEIGHT, plasterDepth);
       solid.push(collider(x, z, w, d));
       return full;
     };
@@ -178,13 +182,30 @@ export function createWhichShoji(group) {
       box(full, m.plaster, x, 2.46, z, w, .54, d);
       return full;
     };
+    // Rail, posts and skirting of one stretch, from local z a to b, of a side wall with an opening.
+    const trimSide = (full, side, a, b, skirting = null) => {
+      box(full, m.wood, side * (OPEN_WALL - .02), 2.45, centre + (a + b) / 2, .08, .10, b - a);
+      for (const z of [-3.5, -2.36, 2.36, 3.5]) if (z > a && z < b) box(full, m.wood, side * OPEN_WALL, HEIGHT / 2, centre + z, .10, HEIGHT, .10);
+      if (skirting) box(full, m.wood, side * (OPEN_WALL - .01), .05, centre + (skirting[0] + skirting[1]) / 2, .06, .10, skirting[1] - skirting[0]);
+    };
+    // Beams of the shared wall, seen from the room behind the door.
+    const rearBeams = (full, x, w) => {
+      box(full, m.wood, x, 2.225, rear - .0875, w, .09, .135);
+      box(full, m.wood, x, 2.715, rear - .0625, w, .07, .125);
+    };
     const rear = centre + ROOM_DEPTH / 2, front = centre - ROOM_DEPTH / 2;
     const incomingWidth = index > 0 ? doorWidth(currentPlan[index - 1]) : 0;
     let overEntrance = null;
     for (const [left, right] of incomingWidth ? [[-HALF, -incomingWidth / 2], [incomingWidth / 2, HALF]] : [[-HALF, HALF]]) {
-      overEntrance = wall((left + right) / 2, rear, right - left, .18);
+      // Only this room's half of the shared wall: the other half would fill the
+      // openings of the preceding room's wrong doors.
+      const x = (left + right) / 2, w = right - left;
+      overEntrance = wall(x, rear, w, .18, [rear - .045, .09]);
+      box(overEntrance, m.wood, x, .05, rear - .10, w, .10, .03);
+      rearBeams(overEntrance, x, w);
+      if (incomingWidth) box(overEntrance, m.wood, Math.sign(x) * (incomingWidth / 2 + .035), 1.1, rear - .075, .07, 2.2, .09);
     }
-    if (incomingWidth) overEntrance = lintel(0, rear, incomingWidth, .18);
+    if (incomingWidth) { overEntrance = lintel(0, rear - .045, incomingWidth, .09); rearBeams(overEntrance, 0, incomingWidth); }
     const rearCap = incomingWidth ? box(cutPart(new THREE.Group(), 0, rear, incomingWidth, .18), m.dark, 0, HEIGHT / 2, rear, incomingWidth, HEIGHT, .18) : null;
     if (rearCap) rearCap.visible = false;
     if (!plan) wall(0, front, ROOM_WIDTH, .18);
@@ -193,19 +214,27 @@ export function createWhichShoji(group) {
         const exit = map.doorLocal(index, plan.crests.indexOf(plan.clue));
         const z = centre + exit.z;
         for (const [a, b] of [[rear - ROOM_DEPTH, z - exit.width / 2], [z + exit.width / 2, rear]]) {
-          if (b > a) wall(side * HALF, (a + b) / 2, .18, b - a);
+          if (b <= a) continue;
+          const full = wall(side * HALF, (a + b) / 2, .18, b - a), behind = b < z;
+          box(full, m.wood, side * HALF, 2.225, (a + b) / 2, .28, .09, b - a);
+          // The open leaves slide along the wall, so the skirting stops where they end.
+          const slide = exit.width + LEAF_OVERLAP + .05;
+          trimSide(full, side, a - centre, b - centre, behind ? [a - centre, exit.z - slide] : [exit.z + slide, b - centre]);
         }
-        box(lintel(side * HALF, z, .18, exit.width), m.wood, side * HALF, 2.225, z, .28, .09, exit.width);
+        const over = lintel(side * HALF, z, .18, exit.width);
+        box(over, m.wood, side * HALF, 2.225, z, .28, .09, exit.width);
+        trimSide(over, side, exit.z - exit.width / 2, exit.z + exit.width / 2);
         continue;
       }
       if (annex?.side === side) {
         // A real opening in the room perimeter, with a lintel and wooden jambs.
         for (const [a, b] of [[-ROOM_DEPTH / 2, -annex.opening / 2], [annex.opening / 2, ROOM_DEPTH / 2]]) {
-          wall(side * HALF, centre + (a + b) / 2, .18, b - a);
+          trimSide(wall(side * HALF, centre + (a + b) / 2, .18, b - a), side, a, b, [a, b]);
         }
         const over = lintel(side * HALF, centre, .18, annex.opening);
         box(over, m.wood, side * HALF, 2.225, centre, .30, .09, annex.opening);
         for (const z of [-annex.opening / 2, annex.opening / 2]) box(part, m.wood, side * HALF, 1.1, centre + z, .24, 2.2, .10);
+        trimSide(over, side, -annex.opening / 2, annex.opening / 2);
         sign(over, '納戸', side * (HALF - .17), 2.48, centre, .72, .29, -side * Math.PI / 2);
         continue;
       }
@@ -286,12 +315,12 @@ export function createWhichShoji(group) {
     } else furnishings.kinds[type]?.(part, centre, plan);
     if (plan) {
       // Wall-mounted lamp switch. It remains reachable even when the room is dark.
-      const x = 3.91, z = centre + 2.58;
+      const x = (annex?.side === 1 || bend === 1 ? OPEN_WALL : WINDOW_WALL) - .08, z = centre + 2.58;
       const behind = cutaways.find(({ area }) => area.minX < SHOJI_ORIGIN.x + HALF + .10 && area.maxX > SHOJI_ORIGIN.x + HALF - .10 &&
         area.maxX - area.minX < .3 && area.minZ < SHOJI_ORIGIN.z + z && area.maxZ > SHOJI_ORIGIN.z + z)?.full ?? part;
       box(behind, m.wood, x, 1.1, z, .16, .43, .31);
       const indicator = box(behind, m.bronze, x - .10, 1.1, z, .05, .13, .13);
-      sign(behind, '灯', x - .11, 1.43, z, .24, .30, -Math.PI / 2);
+      sign(behind, '灯', x + .06, 1.49, z, .24, .30, -Math.PI / 2);
       lamps.push({ room: index, indicator, target: { x: SHOJI_ORIGIN.x + 3.23, z: SHOJI_ORIGIN.z + z } });
     }
     if (plan?.amulet) {
@@ -377,23 +406,23 @@ export function createWhichShoji(group) {
           doorGroup.rotation.y = -side * Math.PI / 2;
         }
         const leaves = [-1, 1].map(side => {
-          const leaf = moving(new THREE.Group()); leaf.position.set(x + side * width / 4, 0, z + .13);
+          const leaf = moving(new THREE.Group()); leaf.position.set(x + side * width / 4, 0, z + LEAF_Z);
           doorGroup.add(leaf);
-          panel(leaf, 0, 0, width / 2, 2.18);
+          panel(leaf, side * LEAF_OVERLAP / 2, 0, width / 2 + LEAF_OVERLAP, 2.18);
           box(leaf, m.dark, -side * (width / 4 - .07), 1.02, .055, .075, .14, .035);
           return { leaf, side, start: leaf.position.x };
         });
         const marker = sign(doorGroup, '', x, 2.44, z + .16, .36, .38, 0, crestMaterials.get(crest));
-        const blocker = box(doorGroup, m.black, x, 1.09, z - .065, width, 2.18, .10);
+        const blocker = box(doorGroup, m.black, x, 1.09, z + .006, width, 2.18, .012);
         // Seen from the next room, an empty room's doors are closed as well.
-        const back = new THREE.Group(); back.position.set(x, 0, z - .135); doorGroup.add(back);
+        const back = new THREE.Group(); back.position.set(x, 0, z - LEAF_Z); doorGroup.add(back);
         for (const side of [-1, 1]) {
-          panel(back, side * width / 4, 0, width / 2, 2.18);
+          panel(back, side * (width / 4 + LEAF_OVERLAP / 2), 0, width / 2 + LEAF_OVERLAP, 2.18);
           box(back, m.dark, side * .07, 1.02, -.022, .05, .12, .012);
         }
         const seal = sign(doorGroup, '', x + .36, 2.44, z + .17, .20, .23, 0, sealMarker); seal.visible = false;
         const shadow = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(1.18, width - .05), 2.06), presenceMaterials.get(theme.presence));
-        shadow.position.set(x, 1.08, z + .015); shadow.visible = false; doorGroup.add(moving(shadow));
+        shadow.position.set(x, 1.08, z + .022); shadow.visible = false; doorGroup.add(moving(shadow));
         const door = { room: index, index: doorIndex, crest, correct: false, marker, blocker, back, shadow, seal, width, confirmed: false, leaves, amount: 0, open: false, timeout: 0,
           target: side ? { x: SHOJI_ORIGIN.x + doorPlace.x - side * .65, z: SHOJI_ORIGIN.z + centre + doorPlace.z } :
             { x: SHOJI_ORIGIN.x + x, z: SHOJI_ORIGIN.z + z + .65 },
