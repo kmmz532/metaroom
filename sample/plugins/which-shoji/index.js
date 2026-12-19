@@ -227,7 +227,15 @@ export default function whichShoji() {
         update(dt) {
           if (occupiedShelter()) return false;
           if (!active() || run !== hiding.run || localFailure()) { hiding = null; return false; }
-          if (stage.walkTo(hiding.path[0], dt, 2.6)) hiding.path.shift();
+          if (hiding.path.length && stage.walkTo(hiding.path[0], dt, 2.6)) hiding.path.shift();
+          if (!hiding.path.length && hiding.cover?.kind === 'futon' && !reducedMotion.matches) {
+            const spot = hiding.cover;
+            if (!world.shelters.includes(spot) || !shelterAvailable(spot)) { hiding = null; return false; }
+            hiding.entry = Math.min(1, (hiding.entry ?? 0) + dt / .65);
+            const t = THREE.MathUtils.smoothstep(hiding.entry, 0, 1);
+            stage.place({ x: THREE.MathUtils.lerp(spot.target.x, spot.position.x, t), z: THREE.MathUtils.lerp(spot.target.z, spot.position.z, t) }, world.yaw(spot.room));
+            if (hiding.entry < 1) return true;
+          }
           if (!hiding.path.length) {
             if (hiding.cover && world.shelters.includes(hiding.cover) && shelterAvailable(hiding.cover)) {
               const shelter = hiding.cover;
