@@ -21,7 +21,7 @@ const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 export default function whichShoji() {
   return {
-    id: SHOJI_AREA, requires: ['portal', 'audio', 'multiplayer'],
+    id: SHOJI_AREA, requires: ['portal', 'audio', 'multiplayer'], optional: ['ai-companion'],
     setup(context) {
       const { scene, player, camera, hooks, t, showToast } = context;
       const portal = context.plugin('portal');
@@ -333,6 +333,29 @@ export default function whichShoji() {
       });
       let remotes = [];
       const remoteMotion = new Map();
+      const companion = context.plugin('ai-companion', { optional: true });
+      if (companion) context.register('ai-game', SHOJI_AREA, {
+        active: () => active() && authority() && Boolean(run),
+        paused: () => context.app.modal.isOpen(),
+        calm: () => !run?.encounter,
+        world: () => ({ boxes: () => world.colliders(), bounds: SHOJI_BOUNDS }),
+        leave: id => { remoteMotion.delete(id); },
+        situation: () => [],
+        update(body, order, dt, { people = [] } = {}) {
+          const action = { area: SHOJI_AREA };
+          const base = { order, say: [], action };
+          if (!run || run.failure || run.complete || run.failureFor(body.id)) return { ...base, visible: false };
+          const friend = people.find(peer => peer.position && peer.action?.area === SHOJI_AREA && !run.failureFor(peer.id));
+          const target = friend?.position ?? player.group.position;
+          if (roomAt(body.position.z - SHOJI_ORIGIN.z) < 0) return { ...base, place: true };
+          if (run.encounter?.kind !== 'chase' && run.encounter) {
+            const room = roomAt(body.position.z - SHOJI_ORIGIN.z);
+            const shelter = world.shelters.filter(item => item.room === room).sort((a,b) => Math.hypot(a.target.x-body.position.x,a.target.z-body.position.z)-Math.hypot(b.target.x-body.position.x,b.target.z-body.position.z))[0];
+            if (shelter) return { ...base, goal: shelter.target, reach: .3, crouch: true, busy: true };
+          }
+          return { ...base, goal: target, reach: 1.7, run: run.encounter?.kind === 'chase', friend };
+        }
+      });
       const localFailure = () => run?.failureFor(inventoryId()) ?? run?.failure;
       hooks.on('multiplayer:remotes', list => { remotes = list; });
       const spectating = () => active() && Boolean(mp.selfId() && localFailure() && !run?.failure && !run?.complete);
