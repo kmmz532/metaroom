@@ -7,7 +7,7 @@ import { createFearFace } from '../plugins/surprised/scared-face.js';
 import { updateShojiParty } from '../plugins/which-shoji/party.js';
 import { createShojiPlan, partyRoomWindow, SHOJI_ORIGIN } from '../rooms/which-shoji/layout.js';
 
-import { createShojiSpatialMap } from '../rooms/which-shoji/spatial.js';
+import { createShojiSpatialMap, shojiChestLayout } from '../rooms/which-shoji/spatial.js';
 function spatialWorld(run) {
   const map = createShojiSpatialMap(run.plan);
   return { ...map, roomAt: map.locate, contains: p => map.locate(p) >= 0 };
@@ -132,4 +132,33 @@ test('shared presentation maps pursuit, repeated procession, fear face and synch
   assert.equal(face.update(new Set(['surprised']), 1, .1).expression, 'surprised');
   assert.ok(face.update(new Set(['eyeWide', 'mouthOpen']), 1, .1).face.eyeWide > 0);
   assert.deepEqual(face.update(new Set(['eyeWide']), 0, .1), {});
+});
+
+
+test('AI explores optional side-room chests before advancing when asked to search', () => {
+  const seed = 42, plan = createShojiPlan(seed), map = createShojiSpatialMap(plan);
+  const room = map.annexes.findIndex((annex, i) => annex && plan[i].loot);
+  assert.ok(room >= 4);
+  const run = createShojiRun(seed, room), spatial = spatialWorld(run);
+  const body = { id: 'ai', position: spatial.spawn(room), heading: Math.PI };
+  const people = [{ id: 'local', position: body.position, yaw: Math.PI }];
+  const chests = shojiChestLayout(plan[room], map.annexes[room]).map((p, slot) =>
+    ({ slot, room, target: map.point(room, p.targetX, p.targetZ) }));
+  const world = { ...spatial, colliders: () => [], lowClearance: () => false, isHidden: () => false,
+    chests, charms: [], lamps: [], doors: [], shelters: [] };
+  const actions = [];
+  const adapter = createShojiCompanion({ session: () => run, world, paused: () => false,
+    join() {}, leave() {}, partyId: id => id, reachable: (a, b, reach) => Math.hypot(a.x - b.x, a.z - b.z) < reach,
+    act: (id, kind, index, slot) => { actions.push(slot); return run.search(index, slot, id); } });
+  const update = () => adapter.update(body, 'search', .1, { people });
+  assert.equal(update().place, true);
+  for (let i = 0; i < 3; i++) {
+    const motion = update();
+    if (motion.order === 'follow') break;
+    assert.ok(chests.some(c => c.target === motion.goal) || actions.length > 0);
+    if (motion.goal) { body.position = motion.goal; update(); }
+  }
+  assert.ok(run.inventoryFor(body.id).includes('charm'));
+  assert.equal(run.next, room);
+  assert.equal(new Set(actions).size, actions.length);
 });

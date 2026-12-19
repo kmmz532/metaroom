@@ -350,7 +350,7 @@ export default function whichShoji() {
       hooks.on('player:before-update', dt => { cameraDt = dt; });
       hooks.on('player:render', () => {
         if (!active() || spectating() || ledger.active() || player.photo.state.active || player.view.state.mode === 1) { roomCamera.reset(); return; }
-        const at = player.group.position, bounds = world.roomBounds(currentRoom());
+        const at = player.group.position, bounds = world.roomBounds(currentRoom(), at);
         const head = { x: at.x, y: at.y + player.avatar.height * (1 - .7 * player.movement.state.proneBlend) * .88, z: at.z };
         roomCamera.update(camera.position, head, { ...bounds, maxY: 2.55 }, cameraDt);
       });
@@ -547,3 +547,4 @@ export default function whichShoji() {
     }
   };
 }
+

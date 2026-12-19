@@ -99,6 +99,42 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     assert.equal(world.colliders(true).some(c => c.crouchPass), false);
     assert.ok(world.lowClearance(createShojiSpatialMap(plan).point(50, 0, -.35)));
     assert.ok(scene.children.some(node => node.visible && typeof node.userData.animate === 'function'));
+    // Enter and leave an actual annex without crossing any collider. Its side
+    // wall is open only at the doorway, and each search target is accessible.
+    const spatial = createShojiSpatialMap(plan);
+    const branchRoom = spatial.annexes.findIndex(Boolean);
+    const branch = spatial.annexes[branchRoom];
+    assert.ok(branchRoom >= 4);
+    world.reset(plan, branchRoom);
+    world.update(.016, camera, branchRoom);
+    const inside = (box, p, radius = 0) => p.x > box.minX - radius && p.x < box.maxX + radius &&
+      p.z > box.minZ - radius && p.z < box.maxZ + radius;
+    const blocked = (p, radius = 0) => world.colliders().some(box => inside(box, p, radius));
+    for (let x = 0; x < branch.inner + branch.width - 1.9; x += .15) {
+      const p = spatial.point(branchRoom, branch.side * x, 0);
+      assert.equal(world.roomAt(p), branchRoom);
+      assert.equal(blocked(p, .24), false, 'branch approach at ' + x);
+    }
+    assert.ok(blocked(spatial.point(branchRoom, branch.side * branch.inner, 1.5)));
+    assert.ok(blocked(spatial.point(branchRoom, branch.side * (branch.inner + branch.width), 0)));
+    const chests = world.chests.filter(c => c.room === branchRoom);
+    assert.equal(chests.length, 3);
+    for (const chest of chests) {
+      assert.equal(world.roomAt(chest.target), branchRoom);
+      assert.equal(blocked(chest.target, .24), false);
+      if (spatial.inAnnex(branchRoom, chest.target)) {
+        const local = spatial.local(branchRoom, chest.target);
+        for (let t = 0; t <= 1; t += .05) {
+          assert.equal(blocked(spatial.point(branchRoom, local.x, local.z * t), .24), false);
+        }
+        assert.equal(world.surface(chest.target.x, 0, chest.target.z), 'wood');
+      }
+    }
+    assert.deepEqual(world.roomBounds(branchRoom, spatial.point(branchRoom, branch.side * (branch.inner + 1), 0)), branch.bounds);
+    world.update(.016, camera, branchRoom + 5);
+    assert.ok(world.chests.every(c => c.room !== branchRoom));
+    world.update(.016, camera, branchRoom, false, null, [branchRoom + 5]);
+    assert.deepEqual(world.chests.filter(c => c.room === branchRoom).map(c => c.target), chests.map(c => c.target));
     world.reset(plan, 90);
     world.update(.016, camera, 90);
     assert.equal(world.terminal(), null);
