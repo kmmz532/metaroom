@@ -729,10 +729,16 @@ export function createWhichShoji(group) {
       chest.wasOpened = Boolean(opened);
       if (chest.reveal) {
         chest.revealTime += dt;
-        const t = THREE.MathUtils.clamp((chest.revealTime - .3) / .65, 0, 1);
-        chest.reveal.visible = !reduced && opened && chest.revealTime >= .3 && t < 1;
-        chest.reveal.position.y = (chest.kind === 'stand' ? .49 : .16) + .48 * t;
-        chest.reveal.scale.setScalar(.55 * (1 - t * t));
+        const removable = chest.kind === 'jar' || chest.kind === 'basket';
+        const delay = removable ? .57 : .36;
+        const t = THREE.MathUtils.clamp((chest.revealTime - delay) / .75, 0, 1);
+        const lift = THREE.MathUtils.smoothstep(t, .12, .72);
+        const collect = THREE.MathUtils.smoothstep(t, .65, 1);
+        const base = chest.kind === 'stand' ? .52 : chest.kind === 'jar' ? .31 : .19;
+        chest.reveal.visible = !reduced && opened && chest.revealTime >= delay && t < 1;
+        chest.reveal.position.y = base + .42 * lift;
+        chest.reveal.position.z = chest.z + .16 * collect;
+        chest.reveal.scale.setScalar(.55 * (1 - collect));
         if (t >= 1 || !opened || reduced) {
           chest.reveal.removeFromParent();
           const resources = new Set();
