@@ -23,6 +23,30 @@ const roomType = index => index === 0 ? 'reception' :
   chapterAt(index).types[(index - 1) % chapterAt(index).types.length];
 const puzzleRule = index => index >= 80 ? (index % 3 !== 2 ? 'missing' : 'match') :
   index >= 40 && index % 3 === 1 ? 'missing' : 'match';
+// Independent RNG for new gameplay features, preserving old crest solutions and checkpoint seeds.
+const gameplayRoll = (seed, index, salt) => {
+  let value = (seed ^ Math.imul(index + 1, 0x9e3779b1) ^ salt) >>> 0;
+  value = Math.imul(value ^ (value >>> 16), 0x7feb352d);
+  value = Math.imul(value ^ (value >>> 15), 0x846ca68b);
+  return ((value ^ (value >>> 16)) >>> 0) / 4294967296;
+};
+export const isChaseRoom = index => (index >= 33 && index <= 35) || (index >= 73 && index <= 75);
+function gameplayFor(seed, index) {
+  const safe = index === 0 || index % 10 === 0;
+  const chase = isChaseRoom(index);
+  const roll = gameplayRoll(seed, index, 17);
+  const mode = safe || chase ? 'passage' : index === 1 || index === 99 ? 'key' :
+    index === 2 ? 'puzzle' : roll < .42 ? 'passage' : roll < .75 ? 'key' : 'puzzle';
+  let threat = null;
+  if (chase) threat = 'chase';
+  else if (index === 3) threat = 'procession';
+  else if (index === 99) threat = 'echo';
+  else if (!safe && index > 3 && (index % 10 === 3 || index % 10 === 7)) {
+    const roll = gameplayRoll(seed, index, 119);
+    threat = index >= 20 && roll < .32 ? 'echo' : roll < .65 ? 'listener' : 'procession';
+  }
+  return { mode, threat, keySlot: Math.floor(gameplayRoll(seed, index, 41) * 3) };
+}
 export const CHECKPOINTS = Object.freeze(Array.from({ length: 9 }, (_, i) => 11 + i * 10));
 export const roomNumber = index => String(index + 1).padStart(3, '0');
 
@@ -45,7 +69,7 @@ export function createShojiPlan(seed) {
     // Retain the original RNG sequence so existing saved seeds keep their answers.
     const clueSide = random() < .5 ? -1 : 1;
     return Object.freeze({
-      name, clue, rule, clues: Object.freeze(rule === 'missing' ? crests.filter(crest => crest !== clue) : [clue]),
+      name, ...gameplayFor(seed, index), clue, rule, clues: Object.freeze(rule === 'missing' ? crests.filter(crest => crest !== clue) : [clue]),
       crests: Object.freeze(crests), clueSide
     });
   }));

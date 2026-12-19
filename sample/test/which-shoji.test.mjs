@@ -69,11 +69,21 @@ test('a run only progresses through correct sequential doors or a reached starti
   const run = createShojiRun(27);
   assert.equal(run.select(1, 0), null);
   for (let i = 0; i < ROOM_COUNT; i++) {
+    run.visit(i);
+    let steps = 0;
+    while (run.encounter && run.encounter.phase !== 'chase' && steps++ < 40) run.tick(.5, { room: i, hidden: true, speed: 0, progress: .9 });
+    assert.ok(steps < 40);
     const answer = run.plan[i].crests.indexOf(run.plan[i].clue);
+    if (run.plan[i].mode === 'key') {
+      assert.equal(run.select(i, answer), 'locked');
+      assert.equal(run.search(i, run.plan[i].keySlot), 'key');
+    }
     assert.equal(run.select(i, (answer + 1) % 3), 'wrong');
     assert.equal(run.next, i);
+    run.tick(1, { room: i, hidden: true, speed: 0, progress: .9 });
     assert.equal(run.select(i, answer), 'correct');
     assert.equal(run.select(i, answer), null);
+    run.tick(.1, { room: i + 1, hidden: true, speed: 0, progress: .9 });
   }
   assert.equal(run.mistakes, 100);
   assert.equal(run.ready, true);
@@ -141,4 +151,75 @@ test('previous checkpoint seeds retain the exact same correct door and wall', ()
       assert.equal(room.clueSide, random() < .5 ? -1 : 1);
     }
   }
+});
+
+test('normal rooms, key searches and puzzles coexist with safe checkpoints', () => {
+  for (const seed of [0, 73, 1736]) {
+    const plan = createShojiPlan(seed);
+    assert.deepEqual(plan.slice(0, 3).map(room => room.mode), ['passage', 'key', 'puzzle']);
+    for (const mode of ['passage', 'key', 'puzzle']) assert.ok(plan.filter(r => r.mode === mode).length >= 12);
+    for (const room of CHECKPOINTS) {
+      assert.equal(plan[room - 1].threat, null);
+      assert.equal(plan[room - 1].mode, 'passage');
+    }
+    assert.equal(plan.filter(room => room.threat === 'chase').length, 6);
+  }
+  const run = createShojiRun(32, 1), plan = run.plan[1], door = plan.crests.indexOf(plan.clue);
+  assert.equal(run.select(1, door), 'locked');
+  const empty = (plan.keySlot + 1) % 3;
+  assert.equal(run.search(1, empty), 'empty');
+  assert.equal(run.search(1, empty), null);
+  assert.equal(run.search(1, plan.keySlot), 'key');
+  assert.equal(run.keys, 1);
+  assert.equal(run.select(1, door), 'correct');
+});
+
+test('procession and echo require hiding for the full encounter; failures prevent further progress', () => {
+  const exposed = createShojiRun(1, 3);
+  exposed.visit(3);
+  assert.equal(exposed.encounter.kind, 'procession');
+  exposed.tick(7, { room: 3 });
+  exposed.tick(.1, { room: 3 });
+  assert.deepEqual(exposed.failure, { room: 3, reason: 'procession' });
+  assert.equal(exposed.select(3, 0), null);
+  const safe = createShojiRun(1, 3);
+  safe.visit(3); safe.tick(7, { room: 3, hidden: true });
+  safe.tick(2.6, { room: 3, hidden: true });
+  assert.equal(safe.encounter, null); assert.equal(safe.survived, 1);
+  const echo = createShojiRun(1, 99);
+  echo.visit(99); echo.tick(7, { room: 99, hidden: true });
+  echo.tick(2.6, { room: 99, hidden: true }); assert.equal(echo.encounter.phase, 'gap');
+  echo.tick(3, { room: 99, hidden: true }); assert.equal(echo.encounter.pass, 1);
+  echo.tick(.1, { room: 99, hidden: false });
+  assert.equal(echo.failure.reason, 'echo');
+});
+test('listener punishes movement, while a chase can be escaped through the numbered door', () => {
+  const plan = createShojiPlan(1), room = plan.findIndex(r => r.threat === 'listener');
+  assert.ok(room >= 0);
+  const caught = createShojiRun(1, room); caught.visit(room);
+  caught.tick(7, { room, speed: 0 }); caught.tick(.1, { room, speed: 2 });
+  assert.equal(caught.failure.reason, 'listener');
+  const quiet = createShojiRun(1, room); quiet.visit(room);
+  quiet.tick(7, { room, speed: 0 }); quiet.tick(2.6, { room, speed: 0 });
+  assert.equal(quiet.survived, 1);
+  const chase = createShojiRun(1, 33); chase.visit(33);
+  chase.tick(2.5, { room: 33, progress: .4 });
+  const answer = chase.plan[33].crests.indexOf(chase.plan[33].clue);
+  assert.equal(chase.select(33, answer), 'correct');
+  chase.tick(.1, { room: 34, progress: .25 });
+  assert.equal(chase.survived, 1);
+  assert.equal(chase.encounter.room, 34);
+  const slow = createShojiRun(1, 33); slow.visit(33);
+  slow.tick(2.5, { room: 33, progress: .2 }); slow.tick(5, { room: 33, progress: .2 });
+  assert.equal(slow.failure.reason, 'chase');
+});
+
+test('the latest reached checkpoint persists within a failed run for retry', () => {
+  const run = createShojiRun(73, 10);
+  run.visit(10);
+  assert.equal(run.checkpoint, 10);
+  assert.equal(run.plan[10].threat, null);
+  const resumed = createShojiRun(run.seed, run.checkpoint);
+  assert.equal(resumed.next, 10);
+  assert.deepEqual(resumed.plan, run.plan);
 });

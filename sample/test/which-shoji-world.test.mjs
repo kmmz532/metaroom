@@ -15,6 +15,7 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     for (const _step of world.build()) { /* exhaust the initial incremental build */ }
     assert.ok(world.terminal());
     assert.equal(world.doors.length, 6);
+    assert.equal(world.chests.length, 3);
     // Mats and the underlying wide wooden slabs must not share a top plane.
     const matTops = [], slabTops = [];
     scene.traverse(node => {
@@ -32,11 +33,18 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     }
     assert.ok(world.terminal());
     // A missing-crest room shows both wrong crests, one scroll on each wall.
-    world.update(.016, camera, 40);
-    const wrong = world.doors.filter(d => d.room === 40 && !d.correct);
+    world.update(.016, camera, 3);
+    const shelter = world.shelters.find(s => s.room === 3);
+    assert.ok(shelter);
+    assert.ok(world.isHidden(3, { ...shelter.position, y: 0 }));
+    assert.equal(world.isHidden(3, { ...shelter.target, y: 0 }), false);
+    const missingRoom = plan.findIndex((room, i) => i >= 40 && i < 80 && room.mode === 'puzzle' && room.rule === 'missing');
+    assert.ok(missingRoom >= 40);
+    world.update(.016, camera, missingRoom);
+    const wrong = world.doors.filter(d => d.room === missingRoom && !d.correct);
     const scrolls = [];
     scene.traverse(node => {
-      if (node.name === 'which-shoji-clue' && Math.abs(node.position.z - roomCentre(40)) < .2) scrolls.push(node);
+      if (node.name === 'which-shoji-clue' && Math.abs(node.position.z - roomCentre(missingRoom)) < .2) scrolls.push(node);
     });
     assert.equal(scrolls.length, 2);
     assert.equal(Math.sign(scrolls[0].position.x), -Math.sign(scrolls[1].position.x));

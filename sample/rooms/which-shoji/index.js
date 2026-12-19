@@ -10,10 +10,10 @@ export function createWhichShoji(group) {
   group.position.set(SHOJI_ORIGIN.x, 0, SHOJI_ORIGIN.z);
   const solid = [];
   const supports = [];
-  const doors = [];
+  const doors = [], chests = [], shelters = [];
   const roofs = [], roomViews = new Map(), rooms = new Map(), lightPool = [];
   let currentPlan = ROOMS, runStart = 0, openedThrough = 0, windowRoom = -1;
-  let terminal = null, backstop = null;
+  let terminal = null, backstop = null, apparition = null, blankMarker = null;
   const crestMaterials = new Map(), presenceMaterials = new Map(), lanternMaterials = new Map();
   const geometry = new THREE.BoxGeometry(1, 1, 1);
   let m;
@@ -63,8 +63,8 @@ export function createWhichShoji(group) {
     }
   }
   function room(index) {
-    const centre = roomCentre(index), type = ROOMS[index]?.name ?? 'exit', theme = chapterAt(index);
-    const solidStart = solid.length, supportStart = supports.length, doorStart = doors.length;
+    const centre = roomCentre(index), type = ROOMS[index]?.name ?? 'exit', theme = chapterAt(index), plan = currentPlan[index];
+    const solidStart = solid.length, supportStart = supports.length, doorStart = doors.length, chestStart = chests.length, shelterStart = shelters.length;
     const root = new THREE.Group(); group.add(root);
     const part = new THREE.Group(); root.add(part);
     const hasTatami = !['corridor', 'store', 'bath', 'exit'].includes(type);
@@ -193,14 +193,45 @@ export function createWhichShoji(group) {
         box(part, m.bronze, -3.98, .85, centre + offset, .22, .055, .11);
       }
     }
-    if (index < ROOMS.length) {
-      // The hanging scroll and the crests change with the local run, without rebuilding geometry.
-      const clues = currentPlan[index].clues.map(crest => {
+    if (plan?.threat === 'chase') {
+      // Alternating screens create a slalom without requiring new movement controls.
+      const mirror = index % 2 === 0 ? 1 : -1;
+      for (const [side, offset] of [[mirror, 1.0], [-mirror, -1.0]]) {
+        const x = side * .72, z = centre + offset;
+        panel(part, x, z, 2.65, 1.65);
+        solid.push(collider(x, z, 2.65, .15));
+      }
+    }
+    if (plan?.mode === 'key') {
+      // Three low lacquer boxes along the clear inner edge of the furniture.
+      for (const [slot, [x, offset]] of [[-1.40, -1.1], [1.40, .20], [-1.40, 1.15]].entries()) {
+        const z = centre + offset;
+        box(part, m.lacquer, x, .16, z, .55, .32, .47);
+        const lid = box(part, m.wood, x, .36, z, .59, .08, .51);
+        box(part, m.bronze, x, .29, z + .25, .11, .09, .045);
+        obstacle(x, z, .59, .51, .4);
+        chests.push({ room: index, slot, lid, z, target: { x: SHOJI_ORIGIN.x + x, z: SHOJI_ORIGIN.z + z + .56 } });
+      }
+    }
+    if (plan?.threat === 'procession' || plan?.threat === 'echo') {
+      // A folding screen covers a reachable rear corner. Its inner side remains open.
+      const x = -3.0, z = centre + 2.14;
+      panel(part, x, z, 1.55, 1.94);
+      solid.push(collider(x, z, 1.55, .13));
+      sign(part, '隠', x, 2.11, z + .05, .34, .36);
+      shelters.push({ room: index, target: { x: SHOJI_ORIGIN.x - 1.78, z: SHOJI_ORIGIN.z + centre + 2.76 },
+        position: { x: SHOJI_ORIGIN.x + x, z: SHOJI_ORIGIN.z + centre + 2.76 },
+        bounds: collider(x, centre + 2.76, 1.4, .94) });
+    }
+    if (plan) {
+      // Display hints only in puzzle rooms; conventional doors have the next room's number.
+      const clues = (plan.mode === 'puzzle' ? plan.clues : []).map(crest => {
         const scroll = sign(part, '', 0, 1.68, centre + .10, .46, .78, 0, crestMaterials.get(crest));
         scroll.name = 'which-shoji-clue';
         return scroll;
       });
-      const view = { index, clues, doors: [] }; roomViews.set(index, view);
+      const numberMaterial = plan.mode === 'puzzle' ? null : makeSign(index === ROOMS.length - 1 ? '出口' : roomNumber(index + 1));
+      const view = { index, clues, numberMaterial, doors: [] }; roomViews.set(index, view);
       sign(part, roomNumber(index), 0, 2.66, threshold(index) + .17, .50, .15);
       const z = threshold(index);
       for (const [left, right] of partitionSpans()) {
@@ -231,7 +262,7 @@ export function createWhichShoji(group) {
     } else {
       sign(part, '出口', 0, 2.32, threshold(index) + .12, .8, .43);
     }
-    rooms.set(index, { root, roof, solid: solid.slice(solidStart), supports: supports.slice(supportStart), doors: doors.slice(doorStart) });
+    rooms.set(index, { root, roof, solid: solid.slice(solidStart), supports: supports.slice(supportStart), doors: doors.slice(doorStart), chests: chests.slice(chestStart), shelters: shelters.slice(shelterStart) });
   }
   function* build() {
     m = createShojiMaterials();
@@ -242,6 +273,9 @@ export function createWhichShoji(group) {
       lanternMaterial.color.setHex(theme.color); lanternMaterial.emissive.setHex(theme.color);
       lanternMaterials.set(theme.id, lanternMaterial);
     }
+    blankMarker = makeSign('—');
+    apparition = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.4), presenceMaterials.get('mask'));
+    apparition.visible = false; group.add(apparition);
     // A fixed-size pool avoids adding a point light for every new guest room.
     for (let i = 0; i < 3; i++) {
       const light = new THREE.PointLight(0xffcf91, 0, 8.2, 2);
@@ -273,7 +307,7 @@ export function createWhichShoji(group) {
     for (const door of view.doors) {
       door.crest = roomPlan.crests[door.index];
       door.correct = correctDoor(roomPlan, door.index);
-      door.marker.material = crestMaterials.get(door.crest);
+      door.marker.material = roomPlan.mode === 'puzzle' ? crestMaterials.get(door.crest) : door.correct ? view.numberMaterial : blankMarker;
       door.blocker.visible = !door.correct;
       door.shadow.visible = false;
       door.open = door.correct && view.index < openedThrough;
@@ -283,14 +317,15 @@ export function createWhichShoji(group) {
   }
   function reset(plan = ROOMS, start = 0) {
     currentPlan = plan; runStart = start; openedThrough = start; windowRoom = -1;
-    for (const view of roomViews.values()) applyPlan(view);
-    if (m) ensureAround(start);
+    // Gameplay-dependent furniture and clues are rebuilt for a changed seed.
+    if (m) { for (const index of [...rooms.keys()]) releaseRoom(index); ensureAround(start); }
+    if (apparition) apparition.visible = false;
   }
   function markProgress(next) { openedThrough = next; }
   function releaseRoom(index) {
     const record = rooms.get(index);
     if (!record) return;
-    const shared = new Set([...Object.values(m), ...crestMaterials.values(), ...presenceMaterials.values(), ...lanternMaterials.values()]);
+    const shared = new Set([...Object.values(m), ...crestMaterials.values(), ...presenceMaterials.values(), ...lanternMaterials.values(), blankMarker]);
     const resources = new Set();
     record.root.traverse(node => {
       if (node.geometry && node.geometry !== geometry) resources.add(node.geometry);
@@ -301,7 +336,7 @@ export function createWhichShoji(group) {
     });
     record.root.removeFromParent();
     for (const resource of resources) resource.dispose();
-    for (const [list, items] of [[solid, record.solid], [supports, record.supports], [doors, record.doors], [roofs, [record.roof]]]) {
+    for (const [list, items] of [[solid, record.solid], [supports, record.supports], [doors, record.doors], [chests, record.chests], [shelters, record.shelters], [roofs, [record.roof]]]) {
       const removed = new Set(items);
       for (let i = list.length - 1; i >= 0; i--) if (removed.has(list[i])) list.splice(i, 1);
     }
@@ -320,18 +355,42 @@ export function createWhichShoji(group) {
       backstop.position.z = threshold(wanted[0] - 1);
     }
   }
-  function update(dt, camera, room, reduced = false) {
+  function update(dt, camera, room, reduced = false, run = null) {
     ensureAround(room);
     // Dim the current lantern briefly when an incorrect shoji is opened.
     const pressure = doors.reduce((value, door) => door.room === room && !door.correct ? Math.max(value, door.timeout) : value, 0);
+    const encounter = run?.encounter;
+    const risk = encounter && encounter.room === room;
+    const warning = risk && ['warning', 'gap'].includes(encounter.phase);
+    const passing = risk && ['passing', 'chase'].includes(encounter.phase);
+    for (const chest of chests) {
+      const opened = run?.searched(chest.room, chest.slot);
+      chest.lid.rotation.x = THREE.MathUtils.damp(chest.lid.rotation.x, opened ? -1.05 : 0, 8, dt);
+      chest.lid.position.z = chest.z + (opened ? -.19 : 0);
+      chest.lid.position.y = opened ? .50 : .36;
+    }
+    if (apparition) {
+      apparition.visible = Boolean(encounter && ['passing', 'chase'].includes(encounter.phase));
+      if (apparition.visible) {
+        const chase = encounter.kind === 'chase';
+        const fraction = encounter.time / encounter.duration;
+        const distance = chase ? -.24 + 1.24 * fraction : encounter.pass === 1 ? 1 - fraction : fraction;
+        apparition.material = presenceMaterials.get(chase ? 'mask' : encounter.kind === 'listener' ? 'hands' : 'figure');
+        apparition.position.set(0, 1.23, roomCentre(encounter.room) + ROOM_DEPTH * (.5 - distance));
+        apparition.rotation.y = Math.atan2(camera.position.x - SHOJI_ORIGIN.x, camera.position.z - SHOJI_ORIGIN.z - apparition.position.z);
+        apparition.scale.setScalar(chase ? 1.1 : 1);
+      }
+    }
     lightPool.forEach((light, i) => {
       const index = room + i - 1;
       light.position.set(0, 2.08, roomCentre(index));
       const theme = chapterAt(index);
       light.color.setHex(theme.color);
       const dim = reduced ? .65 : .35;
+      const threatDim = i !== 1 ? 1 : passing ? .30 : warning ?
+        reduced ? .65 : .62 + .22 * Math.sin(encounter.time * 5) : 1;
       light.intensity = THREE.MathUtils.damp(light.intensity,
-        index < 0 || index > ROOMS.length ? 0 : theme.intensity * (i === 1 && pressure > 0 ? dim : 1), 6, dt);
+        index < 0 || index > ROOMS.length ? 0 : theme.intensity * (i === 1 && pressure > 0 ? dim : 1) * threatDim, 6, dt);
     });
     for (const roof of roofs) roof.visible = camera.position.y < HEIGHT + .10;
     for (const door of doors) {
@@ -351,8 +410,8 @@ export function createWhichShoji(group) {
     }
   }
   function dispose() {
-    const resources = new Set([geometry, ...Object.values(m ?? {}), ...crestMaterials.values(), ...presenceMaterials.values(), ...lanternMaterials.values()]);
-    for (const material of [...crestMaterials.values(), ...presenceMaterials.values()]) resources.add(material.map);
+    const resources = new Set([geometry, ...Object.values(m ?? {}), ...crestMaterials.values(), ...presenceMaterials.values(), ...lanternMaterials.values(), blankMarker]);
+    for (const material of [...crestMaterials.values(), ...presenceMaterials.values(), blankMarker]) if (material?.map) resources.add(material.map);
     group.traverse(node => {
       if (node.geometry) resources.add(node.geometry);
       if (node.material) resources.add(node.material);
@@ -360,10 +419,11 @@ export function createWhichShoji(group) {
       if (node.isLight) resources.add(node);
     });
     group.removeFromParent();
-    for (const resource of resources) resource.dispose?.();
+    for (const resource of resources) resource?.dispose?.();
   }
   return {
-    build, doors, reset, markProgress, update, dispose, terminal: () => terminal, supports: () => supports,
+    build, doors, chests, shelters, reset, markProgress, update, dispose,
+    isHidden: (room, pos) => shelters.some(s => s.room === room && pos.y < .45 && pos.x > s.bounds.minX && pos.x < s.bounds.maxX && pos.z > s.bounds.minZ && pos.z < s.bounds.maxZ), terminal: () => terminal, supports: () => supports,
     colliders: () => {
       const boxes = [...solid, ...doors.filter(d => !d.correct || d.amount < .93).map(d => d.collision)];
       if (windowRoom >= 0) {
