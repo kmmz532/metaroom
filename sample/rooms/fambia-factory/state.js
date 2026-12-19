@@ -1,127 +1,105 @@
 // Pure Fambia Factory simulation state. Keep Three.js and MetaRoom APIs out of this module.
 export const CONVEYOR_CAPACITY = 4;
-
 const DEFAULT_DEFINITIONS = {
-  items: [
-    { id: 'raw-ore' },
-    { id: 'metal-ingot' },
-    { id: 'metal-plate' }
-  ],
+  items: [{ id: 'raw-ore' }, { id: 'metal-ingot' }, { id: 'metal-plate' }],
   recipes: [
     { id: 'smelt-ore', inputs: [{ item: 'raw-ore', amount: 2 }], outputs: [{ item: 'metal-ingot', amount: 1 }], duration: 3, machine: 'furnace' },
     { id: 'press-plate', inputs: [{ item: 'metal-ingot', amount: 1 }], outputs: [{ item: 'metal-plate', amount: 1 }], duration: 2, machine: 'press' }
   ],
-  machines: [
-    { id: 'furnace', accepts: ['smelt-ore'] },
-    { id: 'press', accepts: ['press-plate'] }
-  ]
+  machines: [{ id: 'furnace', accepts: ['smelt-ore'] }, { id: 'press', accepts: ['press-plate'] }]
 };
-
 const byId = definitions => Object.fromEntries(definitions.map(definition => [definition.id, definition]));
+const makeMachineState = definition => ({ ...definition, remaining: 0, currentRecipe: null, inputs: {}, outputs: {}, buffer: 0, output: 0 });
 
 export function createFactoryState(definitions = DEFAULT_DEFINITIONS) {
   const items = definitions.items?.length ? definitions.items : DEFAULT_DEFINITIONS.items;
   const recipes = definitions.recipes?.length ? definitions.recipes : DEFAULT_DEFINITIONS.recipes;
   const machines = definitions.machines?.length ? definitions.machines : DEFAULT_DEFINITIONS.machines;
-  return {
+  const state = {
     inventory: Object.fromEntries(items.map(item => [item.id, 0])),
     recipes: byId(recipes),
-    machines: byId(machines),
-    furnace: { remaining: 0, output: 0, buffer: 0 },
-    press: { remaining: 0, output: 0 }
+    machines: Object.fromEntries(machines.map(machine => [machine.id, makeMachineState(machine)]))
   };
+  state.furnace = state.machines.furnace ?? null;
+  state.press = state.machines.press ?? null;
+  return state;
 }
 
-function recipeFor(state, id) {
-  return state.recipes[id];
+function recipeFor(state, id) { return state.recipes[id]; }
+function machineAccepts(machine, recipeId) { return Boolean(machine && (machine.accepts ?? []).includes(recipeId)); }
+function syncCompatibilityCounters(machine, recipe) {
+  machine.buffer = recipe?.inputs?.[0] ? (machine.inputs[recipe.inputs[0].item] ?? 0) : 0;
+  machine.output = recipe?.outputs?.[0] ? (machine.outputs[recipe.outputs[0].item] ?? 0) : 0;
 }
-
-function machineAccepts(state, machineId, recipeId) {
+export function addMachineInput(state, machineId, item, amount = 1) {
   const machine = state.machines[machineId];
-  return Boolean(machine && machine.accepts.includes(recipeId));
-}
-
-function inputOf(recipe) {
-  return recipe?.inputs?.[0];
-}
-
-function outputOf(recipe) {
-  return recipe?.outputs?.[0];
-}
-
-export function mineOre(state) {
-  const input = inputOf(recipeFor(state, 'smelt-ore'));
-  if (!input) return false;
-  state.inventory[input.item] = (state.inventory[input.item] ?? 0) + 1;
+  if (!machine || !Number.isInteger(amount) || amount <= 0) return false;
+  const recipe = Object.values(state.recipes).find(candidate =>
+    machineAccepts(machine, candidate.id) && candidate.inputs?.some(input => input.item === item));
+  if (!recipe) return false;
+  machine.inputs[item] = (machine.inputs[item] ?? 0) + amount;
+  syncCompatibilityCounters(machine, recipe);
   return true;
 }
-
+export function startMachineRecipe(state, machineId, recipeId) {
+  const machine = state.machines[machineId], recipe = recipeFor(state, recipeId);
+  if (!machine || !recipe || !machineAccepts(machine, recipeId) || machine.remaining > 0 ||
+      !Number.isFinite(recipe.duration) || recipe.duration <= 0 || !recipe.inputs?.length || !recipe.outputs?.length) return false;
+  if (recipe.inputs.some(input => !Number.isInteger(input.amount) || input.amount <= 0 ||
+      (machine.inputs[input.item] ?? 0) < input.amount)) return false;
+  if (recipe.outputs.some(output => !Number.isInteger(output.amount) || output.amount <= 0 ||
+      !(output.item in state.inventory))) return false;
+  for (const input of recipe.inputs) machine.inputs[input.item] -= input.amount;
+  machine.currentRecipe = recipeId;
+  machine.remaining = recipe.duration;
+  syncCompatibilityCounters(machine, recipe);
+  return true;
+}
+export function collectMachineOutputs(state, machineId) {
+  const machine = state.machines[machineId];
+  if (!machine) return false;
+  const entries = Object.entries(machine.outputs).filter(([, amount]) => amount > 0);
+  if (!entries.length) return false;
+  for (const [item, amount] of entries) {
+    state.inventory[item] = (state.inventory[item] ?? 0) + amount;
+    machine.outputs[item] = 0;
+  }
+  syncCompatibilityCounters(machine, recipeFor(state, machine.currentRecipe));
+  return true;
+}
+export function mineOre(state) {
+  const input = recipeFor(state, 'smelt-ore')?.inputs?.[0];
+  if (!input || !(input.item in state.inventory)) return false;
+  state.inventory[input.item]++;
+  return true;
+}
 export function loadOreOntoConveyor(state, queuedCount) {
-  const input = inputOf(recipeFor(state, 'smelt-ore'));
+  const input = recipeFor(state, 'smelt-ore')?.inputs?.[0];
   if (!input || queuedCount >= CONVEYOR_CAPACITY || (state.inventory[input.item] ?? 0) < 1) return false;
   state.inventory[input.item]--;
   return true;
 }
-
 export function deliverOreToFurnace(state) {
-  const input = inputOf(recipeFor(state, 'smelt-ore'));
-  if (!input) return false;
-  state.furnace.buffer += 1;
-  return true;
+  const input = recipeFor(state, 'smelt-ore')?.inputs?.[0];
+  return Boolean(input && addMachineInput(state, 'furnace', input.item, 1));
 }
-
-export function startSmelting(state) {
-  const recipe = recipeFor(state, 'smelt-ore');
-  const input = inputOf(recipe);
-  if (!recipe || !input || !machineAccepts(state, 'furnace', recipe.id) ||
-      state.furnace.remaining > 0 || state.furnace.buffer < input.amount) return false;
-  state.furnace.buffer -= input.amount;
-  state.furnace.remaining = recipe.duration;
-  return true;
-}
-
-export function collectIngot(state) {
-  const output = outputOf(recipeFor(state, 'smelt-ore'));
-  if (!output || state.furnace.output < 1) return false;
-  state.inventory[output.item] = (state.inventory[output.item] ?? 0) + output.amount * state.furnace.output;
-  state.furnace.output = 0;
-  return true;
-}
-
-export function startPressing(state) {
-  const recipe = recipeFor(state, 'press-plate');
-  const input = inputOf(recipe);
-  if (!recipe || !input || !machineAccepts(state, 'press', recipe.id) ||
-      state.press.remaining > 0 || (state.inventory[input.item] ?? 0) < input.amount) return false;
-  state.inventory[input.item] -= input.amount;
-  state.press.remaining = recipe.duration;
-  return true;
-}
-
-export function collectPlate(state) {
-  const output = outputOf(recipeFor(state, 'press-plate'));
-  if (!output || state.press.output < 1) return false;
-  state.inventory[output.item] = (state.inventory[output.item] ?? 0) + output.amount * state.press.output;
-  state.press.output = 0;
-  return true;
-}
-
-// Advances machine timers only. Conveyor movement remains presentation-owned.
+export function startSmelting(state) { return startMachineRecipe(state, 'furnace', 'smelt-ore'); }
+export function collectIngot(state) { return collectMachineOutputs(state, 'furnace'); }
+export function startPressing(state) { return startMachineRecipe(state, 'press', 'press-plate'); }
+export function collectPlate(state) { return collectMachineOutputs(state, 'press'); }
 export function tickFactoryMachines(state, dt) {
-  const completed = { ingotReady: false, plateReady: false };
-  if (state.furnace.remaining > 0) {
-    state.furnace.remaining = Math.max(0, state.furnace.remaining - dt);
-    if (state.furnace.remaining === 0) {
-      state.furnace.output++;
-      completed.ingotReady = true;
-    }
-  }
-  if (state.press.remaining > 0) {
-    state.press.remaining = Math.max(0, state.press.remaining - dt);
-    if (state.press.remaining === 0) {
-      state.press.output++;
-      completed.plateReady = true;
-    }
+  const completed = { ingotReady: false, plateReady: false, machines: [] };
+  if (!Number.isFinite(dt) || dt <= 0) return completed;
+  for (const [machineId, machine] of Object.entries(state.machines)) {
+    if (machine.remaining <= 0 || !machine.currentRecipe) continue;
+    machine.remaining = Math.max(0, machine.remaining - dt);
+    if (machine.remaining > 0) continue;
+    const recipe = recipeFor(state, machine.currentRecipe);
+    for (const output of recipe.outputs) machine.outputs[output.item] = (machine.outputs[output.item] ?? 0) + output.amount;
+    syncCompatibilityCounters(machine, recipe);
+    completed.machines.push(machineId);
+    if (machineId === 'furnace') completed.ingotReady = true;
+    if (machineId === 'press') completed.plateReady = true;
   }
   return completed;
 }
