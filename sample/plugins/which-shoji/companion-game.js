@@ -35,11 +35,12 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
   const { roomAt: locate, contains, spawn } = world;
   let previousRun, bodyRecord, down = false, crouched = false, allowLow = false, busy = false, hiding = null, gesture = null, helpRoom = -1, helpTime = 0;
   const stamina = createStamina();
+  let exploration = null;
   let sprinting = false;
   const discovered = new Set(), knownShelters = new Set(), knownClues = new Set(), knownDoors = new Set();
   const closest = (items, at, room, filter = () => true) => items.filter(item => item.room === room && filter(item))
     .sort((a, b) => distance(a.target, at) - distance(b.target, at))[0];
-  const reset = () => { stamina.reset(); sprinting = false; discovered.clear(); knownShelters.clear(); knownClues.clear(); knownDoors.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
+  const reset = () => { exploration = null; stamina.reset(); sprinting = false; discovered.clear(); knownShelters.clear(); knownClues.clear(); knownDoors.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
   return {
     active() { const on = Boolean(session()); if (!on) reset(); return on; },
     paused,
@@ -84,7 +85,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       crouched = allowLow = busy = false;
       if (!run || run.failure || run.complete) return { ...base, visible: false };
       const entering = previousRun !== run;
-      if (entering) { stamina.reset(); sprinting = false; }
+      if (entering) { exploration = null; stamina.reset(); sprinting = false; }
       if (run.difficulty === 'hard') { stamina.tick(dt); stamina.speed(dt, sprinting); }
       sprinting = false;
       if (entering) { discovered.clear(); knownShelters.clear(); knownClues.clear(); knownDoors.clear(); }
@@ -124,6 +125,42 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         }) });
       }
       const go = (goal, patch = {}) => intent({ goal, reach: .35, ...patch });
+      const explore = () => {
+        if (exploration?.room !== room) {
+          const bounds = world.nearBounds(room), origin = spawn(room);
+          const points = [origin];
+          for (let x = Math.ceil(bounds.minX); x < bounds.maxX; x += 1.5) {
+            for (let z = Math.ceil(bounds.minZ); z < bounds.maxZ; z += 1.5) {
+              const p = { x, z };
+              if (locate(p) === room && !world.colliders(false).some(b => x > b.minX - .3 && x < b.maxX + .3 && z > b.minZ - .3 && z < b.maxZ + .3)) points.push(p);
+            }
+          }
+          exploration = { room, points, visited: new Set(), blocked: new Map(), target: null, best: Infinity, stalled: 0, scan: 0, time: 0 };
+        }
+        const s = exploration;
+        s.time += dt;
+        if (!s.target) {
+          let candidates = s.points.filter(p => !s.visited.has(p) && (s.blocked.get(p) ?? 0) <= s.time);
+          if (!candidates.length && s.visited.size) {
+            s.visited.clear();
+            candidates = s.points.filter(p => (s.blocked.get(p) ?? 0) <= s.time);
+          }
+          s.target = candidates.sort((a, b) => distance(a, at) - distance(b, at))[0];
+          s.best = Infinity; s.stalled = 0; s.scan = 0;
+        }
+        if (!s.target) return intent({ busy: true });
+        const d = distance(at, s.target);
+        if (d < .45) {
+          s.scan += dt;
+          const angle = s.scan * Math.PI / 2;
+          if (s.scan >= 4) { s.visited.add(s.target); s.target = null; }
+          return intent({ busy: true, face: { x: at.x + Math.sin(angle), z: at.z + Math.cos(angle) } });
+        }
+        if (d < s.best - .1) { s.best = d; s.stalled = 0; }
+        else s.stalled += dt;
+        if (s.stalled >= 8) { s.blocked.set(s.target, s.time + 20); s.target = null; return intent({ busy: true }); }
+        return go(s.target, { busy: true, reach: .3 });
+      };
       const perform = (kind, target, index = 0) => {
         if (!target) return intent({});
         busy = true;
@@ -238,15 +275,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         if (chest) return perform('search', chest, chest.slot);
         if (plan.mode === 'key') {
           // Explore the room rather than targeting an unseen container.
-          if (hard) {
-            const phase = Math.floor(helpTime / 5) % 9;
-            const origin = spawn(room);
-            const bounds = world.nearBounds(room);
-            const offsets = [[0, 0], [-2, -1.5], [2, -1.5], [2, 1.5], [-2, 1.5], [-4, 0], [4, 0], [-6, 0], [6, 0]];
-            const [x, z] = offsets[phase];
-            const goal = { x: Math.max(bounds.minX + .4, Math.min(bounds.maxX - .4, origin.x + x)), z: Math.max(bounds.minZ + .4, Math.min(bounds.maxZ - .4, origin.z + z)) };
-            return go(locate(goal) === room ? goal : origin, { busy: true });
-          }
+          if (hard) return explore();
           return intent({});
         }
       }
@@ -254,17 +283,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       if (!chase && !solo && order !== 'open' && helpTime < HELP_DELAY) return follow();
       // Explore without targeting the hidden clue coordinates.
       if (hard && !chase && plan.mode === 'puzzle' && (plan.clues.some((_, slot) => !knownClues.has(`${room}:${slot}`)) || plan.crests.some((_, slot) => !knownDoors.has(`${room}:${slot}`)))) {
-        const origin = spawn(room);
-        const phase = Math.floor(helpTime / 4) % 24;
-        const angle = (phase % 8) * Math.PI / 4;
-        const radius = [1.5, 2.8, 4][Math.floor(phase / 8)];
-        const goal = { x: origin.x + Math.cos(angle) * radius, z: origin.z + Math.sin(angle) * radius };
-        if (locate(goal) !== room) return go(origin, { busy: true, reach: .3 });
-        if (distance(at, goal) < .45) {
-          const scan = angle + (helpTime % 4) * Math.PI / 2;
-          return intent({ busy: true, face: { x: at.x + Math.cos(scan), z: at.z + Math.sin(scan) } });
-        }
-        return go(goal, { busy: true, reach: .3 });
+        return explore();
       }
       const index = shojiDoorChoice(plan, run.sequenceStep(room));
       const door = world.doors.find(d => d.room === room && d.index === index);
