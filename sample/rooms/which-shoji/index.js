@@ -706,23 +706,27 @@ export function createWhichShoji(group) {
     const passing = risk && ['passing', 'chase'].includes(encounter.phase);
     for (const chest of chests) {
       const opened = run?.searched(chest.room, chest.slot);
+      const progress = chest.progress = reduced ? Number(Boolean(opened)) : THREE.MathUtils.clamp(
+        (chest.progress ?? 0) + (opened ? 1 : -1) * dt / .8, 0, 1);
+      const eased = THREE.MathUtils.smoothstep(progress, 0, 1);
       if (chest.kind === 'stand') {
-        chest.lid.position.z = THREE.MathUtils.damp(chest.lid.position.z, opened ? chest.z - .12 : chest.z, 8, dt);
-        chest.lid.rotation.x = THREE.MathUtils.damp(chest.lid.rotation.x, opened ? -.65 : 0, 8, dt);
+        chest.lid.position.z = chest.z - .12 * eased;
+        chest.lid.position.y = .49 + .06 * Math.sin(Math.PI * eased);
+        chest.lid.rotation.x = -.65 * eased;
         continue;
       }
-      if (chest.kind === 'jar') {
-        chest.lid.position.y = THREE.MathUtils.damp(chest.lid.position.y, opened ? .08 : .405, 8, dt);
-        chest.lid.position.z = THREE.MathUtils.damp(chest.lid.position.z, chest.z + (opened ? -.32 : 0), 8, dt);
+      if (chest.kind === 'jar' || chest.kind === 'basket') {
+        // Lift clear of the rim before moving sideways, then lower onto the floor.
+        const jar = chest.kind === 'jar';
+        const base = jar ? .405 : .36;
+        const lift = THREE.MathUtils.smoothstep(progress, 0, .25);
+        const shift = THREE.MathUtils.smoothstep(progress, .25, .7);
+        const lower = THREE.MathUtils.smoothstep(progress, .7, 1);
+        chest.lid.position.y = base + .13 * lift - (base + .13 - .055) * lower;
+        chest.lid.position.z = chest.z - (jar ? .43 : .59) * shift;
         continue;
       }
-      if (chest.kind === 'basket') {
-        chest.lid.position.y = THREE.MathUtils.damp(chest.lid.position.y, opened ? .43 : .36, 8, dt);
-        chest.lid.position.z = THREE.MathUtils.damp(chest.lid.position.z, chest.z + (opened ? -.48 : 0), 8, dt);
-        continue;
-      }
-      chest.lid.rotation.x = THREE.MathUtils.damp(chest.lid.rotation.x, opened ? -1.05 : 0, 8, dt);
-      const angle = chest.lid.rotation.x;
+      const angle = chest.lid.rotation.x = -1.35 * eased;
       chest.lid.position.z = chest.z - .255 + .255 * Math.cos(angle);
       chest.lid.position.y = .36 - .255 * Math.sin(angle);
     }
