@@ -46,16 +46,23 @@ export function buildLayout({ x, z, box, material }) {
   }
   // Give each threshold a visible architectural frame without narrowing the opening.
   const lintel = material(0x526a72);
+  const threshold = material(0x344951);
   for (let row = 0; row < 4; row++) {
     const openingZ = -12 * row + (row < 2 ? 3.8 : 0);
     box(6, 2.85, openingZ, 0.28, 0.3, 3, lintel);
-    box(6, 0.012, openingZ, 0.65, 0.024, 3, trim);
+    box(6, 0.012, openingZ, 0.65, 0.024, 3, threshold);
+    for (const side of [-1, 1]) {
+      box(6 + side * 0.24, 0.026, openingZ, 0.035, 0.004, 3, trim);
+    }
   }
   for (const centerX of [0, 12]) {
     for (const boundaryZ of [-6, -18, -30]) {
       const width = centerX === 0 && boundaryZ === -6 ? 3.6 : 5;
       box(centerX, 2.85, boundaryZ, width, 0.3, 0.28, lintel);
-      box(centerX, 0.012, boundaryZ, width, 0.024, 0.65, trim);
+      box(centerX, 0.012, boundaryZ, width, 0.024, 0.65, threshold);
+      for (const side of [-1, 1]) {
+        box(centerX, 0.026, boundaryZ + side * 0.24, width, 0.004, 0.035, trim);
+      }
     }
   }
   // High wall bands give the galleries a continuous architectural datum.
