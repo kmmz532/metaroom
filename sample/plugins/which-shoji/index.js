@@ -334,6 +334,26 @@ export default function whichShoji() {
       const remoteMotion = new Map();
       const localFailure = () => run?.failureFor(inventoryId()) ?? run?.failure;
       hooks.on('multiplayer:remotes', list => { remotes = list; });
+      const spectating = () => active() && Boolean(mp.selfId() && localFailure() && !run?.failure && !run?.complete);
+      const spectatorTarget = () => remotes.find(peer => peer.position && peer.action?.area === SHOJI_AREA && !run?.failureFor(peer.id));
+      const spectatorHead = camera.position.clone();
+      hooks.guard('view:avatar', () => !spectating());
+      hooks.guard('view:arms', () => !spectating());
+      hooks.filter('view:override', overridden => {
+        if (overridden || !spectating()) return overridden;
+        const target = spectatorTarget();
+        if (!target) return overridden;
+        const view = player.view;
+        const height = (target.avatarHeight || 1.6) * (1 - .72 * (target.prone ?? 0));
+        spectatorHead.copy(target.position);
+        spectatorHead.y += Math.max(.35, height * .88);
+        const { yaw, pitch } = view.state;
+        const follow = view.state.mode === 1 && Number.isFinite(target.heading);
+        if (follow) { view.setYaw(target.heading); view.setPitch(0); }
+        try { view.update({ head: spectatorHead, baseY: target.position.y, height }); }
+        finally { if (follow) { view.setYaw(yaw); view.setPitch(pitch); } }
+        return true;
+      });
       function requestAction(kind, room, index = 0) {
         if (authority()) return false;
         if (run && !localFailure()) send('act', { kind, room, index, seed: run.seed, start: run.start });
