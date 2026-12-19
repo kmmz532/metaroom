@@ -101,7 +101,7 @@ export function createShojiMaterials() {
     linen: made(0xd9d1bb, 'cloth'), cushion: made(0x7a3030, 'cloth'), bronze: made(0xaa8854, 'brass', { roughness: .5, metalness: .4 }),
     light: material(0xf7ce8e, { emissive: 0xf6a953, emissiveIntensity: .5 }),
     black: material(0x14181a), ink: made(0x2f3831, 'concrete', { roughness: .5 }),
-    bathStone: made(0x666a64, 'concrete'), water: made(0x456d69, 'water', { roughness: .16, metalness: .15 }),
+    bathStone: made(0x666a64, 'concrete'), water: made(0x6f9f94, 'water', { roughness: .16, metalness: .15 }),
     gardenStone: made(0x929289, 'concrete'), plant: material(0x3e6341, { roughness: .6 }),
     hinoki: made(0xb48d5c, 'wood'), bamboo: made(0x9c8f52, 'wood', { roughness: .5 }), wicker: made(0x9a7442, 'cloth'),
     copper: made(0x8f5536, 'brass', { roughness: .45, metalness: .5 }), iron: made(0x2b2b2a, 'concrete', { roughness: .55, metalness: .4 }),

@@ -369,8 +369,8 @@ export function createFurnishings({ box, shape, obstacle, materials: m }) {
       pail(parent, 1.27, .72, tz + .95);
       obstacle(tx, tz, wide, long, .72);
       // Washing places: a stool, a pail and a tap for each, over a duckboard.
-      box(parent, m.bathStone, -4.10, .62, centre + .15, .06, 1.02, 3.9);
-      block(parent, m.hinoki, -4.02, 1.145, centre + .15, .22, .035, 3.9);
+      box(parent, m.bathStone, -4.10, .51, centre + .15, .06, .80, 3.9);
+      block(parent, m.hinoki, -4.02, .928, centre + .15, .22, .035, 3.9);
       for (let i = 0; i < 9; i++) block(parent, m.hinoki, -3.80 + i * .155, .030, centre + .15, .115, .026, 3.7);
       for (const offset of [-1.15, .4, 1.45]) {
         const z = centre + offset;
