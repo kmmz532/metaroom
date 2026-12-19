@@ -33,10 +33,10 @@ export function shojiDoorChoice(plan, step) {
 export function createShojiCompanion({ session, world, paused, join, leave, partyId, act, reachable, shelterAvailable = () => true }) {
   const { roomAt: locate, contains, spawn } = world;
   let previousRun, bodyRecord, down = false, crouched = false, allowLow = false, busy = false, hiding = null, gesture = null, helpRoom = -1, helpTime = 0;
-  const discovered = new Set();
+  const discovered = new Set(), knownShelters = new Set();
   const closest = (items, at, room, filter = () => true) => items.filter(item => item.room === room && filter(item))
     .sort((a, b) => distance(a.target, at) - distance(b.target, at))[0];
-  const reset = () => { discovered.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
+  const reset = () => { discovered.clear(); knownShelters.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
   return {
     active() { const on = Boolean(session()); if (!on) reset(); return on; },
     paused,
@@ -81,7 +81,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       crouched = allowLow = busy = false;
       if (!run || run.failure || run.complete) return { ...base, visible: false };
       const entering = previousRun !== run;
-      if (entering) discovered.clear();
+      if (entering) { discovered.clear(); knownShelters.clear(); }
       previousRun = run;
       bodyRecord = body;
       join(body.id);
@@ -106,6 +106,15 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         }
         return go(target.target, { busy: true, accept: p => reachable(p, target.target, kind === 'door' ? 1.45 : 1.25) });
       };
+      const shelterKey = spot => `${spot.room}:${spot.target.x}:${spot.target.z}`;
+      const hardShelters = run.difficulty === 'hard';
+      for (const spot of world.shelters) {
+        if (spot.room !== room) continue;
+        const dx = spot.target.x - at.x, dz = spot.target.z - at.z;
+        const range = Math.hypot(dx, dz);
+        const limit = (run.isDimmed(room) || run.isBlackout(room)) && !run.lanternFor(body.id) ? 1.8 : 4.5;
+        if (range <= limit && (range < .65 || Math.sin(body.heading) * dx + Math.cos(body.heading) * dz >= range * .35) && reachable(at, spot.target, limit)) knownShelters.add(shelterKey(spot));
+      }
       const needShelter = (e && e.kind !== 'chase' && room <= e.room) || order === 'hide';
       // When a companion has entered covered furniture, keep its logical body in the
       // shelter while hiding the rendered avatar. Explicitly leave before pathfinding.
@@ -128,7 +137,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         if (world.isHidden(room, at)) { hiding = null; return intent({ busy: true }); }
         if (hiding && !shelterAvailable(hiding, body.id)) hiding = null;
         const shelter = hiding?.room === room ? hiding :
-          closest(world.shelters, at, room, spot => shelterAvailable(spot, body.id));
+          closest(world.shelters, at, room, spot => shelterAvailable(spot, body.id) && (!hardShelters || knownShelters.has(shelterKey(spot))));
         if (!shelter && e?.room === room && e.kind !== 'chase') {
           const slot = run.inventoryFor(body.id).indexOf('talisman');
           if (slot >= 0 && act(body.id, 'use', room, slot, body)) return intent({ busy: true });
