@@ -575,7 +575,8 @@ export default function whichShoji() {
         sound.update(step, { phase, room: run.next + 1, hidden, chaseTime: e?.time }, name => sound.play(name, .22));
         gameHud.dataset.phase = localFailure() ? 'failed' : e?.phase || 'playing';
         gameHud.dataset.hidden = String(hidden);
-        const cue = e ? e.room + ':' + e.phase + ':' + e.pass : '';
+        // A chase spans multiple rooms; its opening cue belongs to the encounter, not each door.
+        const cue = e?.kind === 'chase' && e.phase === 'chase' ? 'chase' : e ? e.room + ':' + e.phase + ':' + e.pass : '';
         if (cue !== lastCue) {
           if (e?.kind === 'chase' && e.phase === 'chase') sound.play('chaser-rise', .85);
           else if (e && ['warning', 'gap'].includes(e.phase)) sound.play(threatWarningSound(e.kind), .7);
