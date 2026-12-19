@@ -108,12 +108,16 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       };
       const shelterKey = spot => `${spot.room}:${spot.target.x}:${spot.target.z}`;
       const hardShelters = run.difficulty === 'hard';
-      for (const spot of world.shelters) {
-        if (spot.room !== room) continue;
-        const dx = spot.target.x - at.x, dz = spot.target.z - at.z;
+      const canSee = target => {
+        if (!hardShelters) return true;
+        const dx = target.x - at.x, dz = target.z - at.z;
         const range = Math.hypot(dx, dz);
         const limit = (run.isDimmed(room) || run.isBlackout(room)) && !run.lanternFor(body.id) ? 1.8 : 4.5;
-        if (range <= limit && (range < .65 || Math.sin(body.heading) * dx + Math.cos(body.heading) * dz >= range * .35) && reachable(at, spot.target, limit)) knownShelters.add(shelterKey(spot));
+        return range <= limit && (range < .65 || Math.sin(body.heading) * dx + Math.cos(body.heading) * dz >= range * .35) && reachable(at, target, limit);
+      };
+      for (const spot of world.shelters) {
+        if (spot.room !== room) continue;
+        if (canSee(spot.target)) knownShelters.add(shelterKey(spot));
       }
       const needShelter = (e && e.kind !== 'chase' && room <= e.room) || order === 'hide';
       // When a companion has entered covered furniture, keep its logical body in the
@@ -190,14 +194,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       }
       const bag = run.inventoryFor(body.id);
       const hard = run.difficulty === 'hard';
-      const visibleChest = chest => {
-        if (!hard) return true;
-        const dx = chest.target.x - at.x, dz = chest.target.z - at.z;
-        const range = Math.hypot(dx, dz);
-        const limit = (run.isBlackout(room) || run.isDimmed(room)) && !run.lanternFor(body.id) ? 1.8 : 4.5;
-        const facing = Math.sin(body.heading) * dx + Math.cos(body.heading) * dz;
-        return range <= limit && (range < .65 || facing >= range * .35) && reachable(at, chest.target, limit);
-      };
+      const visibleChest = chest => canSee(chest.target);
       for (const chest of world.chests) {
         if (chest.room === room && visibleChest(chest)) discovered.add(`${room}:${chest.slot}`);
       }
