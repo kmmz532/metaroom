@@ -121,13 +121,14 @@ export function disposeItem(model){
  for(const resource of resources)resource.dispose();
  model.removeFromParent();
 }
-export async function createItemThumbnails(renderer){
+// items: [[id, make]], where make returns a new model.
+export async function createItemThumbnails(renderer,items=[['F',()=>flashlightModel().model],['P',lockpickModel],['L',lighterModel]]){
  const urls={};
  const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(32,1,.01,20);
  scene.add(new THREE.HemisphereLight(0xfff0d4,0x66574a,2.4));
  const key=new THREE.DirectionalLight(0xffe6c7,3);key.position.set(3,5,4);scene.add(key);
  const fill=new THREE.DirectionalLight(0xb6d4ff,1.3);fill.position.set(-4,2,-3);scene.add(fill);
- for(const [id,make] of [['F',()=>flashlightModel().model],['P',lockpickModel],['L',lighterModel]]){
+ for(const [id,make] of items){
   const model=make();model.visible=true;
   const box=new THREE.Box3().setFromObject(model), center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
   const pivot=new THREE.Group();model.position.sub(center);pivot.add(model);

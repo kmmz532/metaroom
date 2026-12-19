@@ -10,6 +10,7 @@ import { createDoor, createPalette, disposeHotel, doorHandleAt } from '../../roo
 import { createHotelSound, ambientAnchor, ambientLight, threatWarningLight, threatWarningSound } from './api/sound.js';
 import { createFlashlight, createRemoteBeams } from '../../rooms/night-hotel/flashlight.js';
 import { createSurfaceView } from 'metaroom/ui/surface-view.js';
+import { slotGrid, tabbedView } from './api/views.js';
 import { difficultyTable } from './terminal-content.js';
 import { loadCheckpoints, saveCheckpoint } from './save.js';
 import { createResult, loadResults, storeResult, resultReady } from './results.js';
@@ -248,27 +249,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const tabs=[['mode','hotel.difficulty'],['slots','hotel.terminal.checkpoints'],['history','hotel.result.history']];
         if(!tabs.some(([key])=>key===tab))tab='mode';
         const difficulty=difficultyOf(snapshot);
-        const body = document.createElement('div');
-        body.className = 'night-hotel-terminal';
-        const header=document.createElement('header');
-        const crest=document.createElement('span');crest.className='hotel-terminal-crest';crest.setAttribute('aria-hidden','true');header.append(crest);body.append(header);
+        const view=tabbedView({id:'hotel-terminal',label:t('hotel.terminal'),tabs:tabs.map(([key,label])=>[key,t(label)]),selected:tab,onSelect:(key,next)=>openTerminal(key,null,next)});
+        const {body,panel}=view;
         const note=key=>{const p=document.createElement('p');p.textContent=t(key);return p;};
-        const nav=document.createElement('nav');nav.className='hotel-terminal-nav';nav.setAttribute('role','tablist');nav.setAttribute('aria-label',t('hotel.terminal'));
-        for(const [i,[key,label]] of tabs.entries()){
-          const button=document.createElement('button');button.type='button';button.textContent=t(label);
-          button.id='hotel-terminal-tab-'+key;button.setAttribute('role','tab');button.setAttribute('aria-controls','hotel-terminal-panel');
-          button.setAttribute('aria-selected',String(tab===key));button.tabIndex=tab===key?0:-1;
-          button.addEventListener('click',()=>openTerminal(key,null,'tab'));
-          button.addEventListener('keydown',event=>{
-            const next=event.key==='ArrowRight'?(i+1)%tabs.length:event.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;
-            if(next<0)return;event.preventDefault();openTerminal(tabs[next][0],null,'tab');
-          });
-          nav.append(button);
-        }
-        header.append(nav);
-        const panel=document.createElement('div');panel.className='hotel-terminal-panel';panel.id='hotel-terminal-panel';
-        panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','hotel-terminal-tab-'+tab);panel.tabIndex=0;
-        body.append(panel);
         if(tab==='mode'){
           const host=authority()&&run?.state.room===1;
           panel.append(note(host?'hotel.difficulty.lead':'hotel.difficulty.guest'),difficultyTable(difficulty,t,host?mode=>{if(!authority()||!run?.setDifficulty(mode))return;publish();openTerminal('mode',null,'panel');}:null));
@@ -276,15 +259,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if(authority()&&run?.state.room===1){
             let saves={};
             try{saves=loadCheckpoints(window.localStorage,difficulty);}catch{/* Storage may be disabled. */}
-            panel.append(note('hotel.terminal.slotsLead'));
-            const slots=document.createElement('div');slots.className='hotel-terminal-slots';panel.append(slots);
-            for(const number of checkpointsFor(difficulty)){
-              const button=document.createElement('button');button.type='button';button.className='btn';
-              const code=document.createElement('strong');code.textContent=doorNumber(number);
-              const status=document.createElement('small');status.textContent=t(saves[number]===undefined?'hotel.saveLocked':'hotel.resume');button.append(code,status);
-              button.disabled=saves[number]===undefined;
-              button.addEventListener('click',()=>{receptionTerminal.close({instant:true});resumeCheckpoint(number,saves[number]);});slots.append(button);
-            }
+            panel.append(note('hotel.terminal.slotsLead'),slotGrid(checkpointsFor(difficulty).map(number=>({
+              title:doorNumber(number),note:t(saves[number]===undefined?'hotel.saveLocked':'hotel.resume'),disabled:saves[number]===undefined,
+              run:()=>{receptionTerminal.close({instant:true});resumeCheckpoint(number,saves[number]);}
+            }))));
           }else{
             panel.append(note('hotel.terminal.hostOnly'));
           }
@@ -299,8 +277,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           }else panel.append(note('hotel.terminal.historyLead'),historyView(rows,t,result=>openTerminal('history',result,'panel')));
         }
         if(receptionTerminal.open({object:localRoom.group,center:[-2.15,1.54,-2.027],size:[.56,.35]},body)){
-          if(focus==='tab')nav.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});
-          else if(focus==='panel')(panel.querySelector('button:not(:disabled)')??panel).focus({preventScroll:true});
+          view.focus(focus);
         }
       }
       context.menu.add('tools', () => [{ label: t('hotel.exit'), icon: 'door-open', order: 35, visible: inHotel, run: () => leave() }]);

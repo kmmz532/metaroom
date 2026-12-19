@@ -240,10 +240,10 @@ test('the latest reached checkpoint persists within a failed run for retry', () 
 });
 
 test('Japanese plaques, five-door partitions and ordered seals are consistent', () => {
-  assert.equal(roomKanji(0), '弌');
+  assert.equal(roomKanji(0), '壱');
   assert.equal(roomKanji(9), '拾');
   assert.equal(roomKanji(24), '弐拾伍');
-  assert.equal(roomKanji(50), '伍拾弌');
+  assert.equal(roomKanji(50), '伍拾壱');
   assert.equal(roomKanji(99), '百');
   const game = createShojiRun(73, 62), plan = game.plan[62];
   assert.equal(plan.crests.length, 5);

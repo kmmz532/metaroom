@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { proceduralTexture } from 'metaroom/procedural-texture.js';
+import { surface } from '../surfaces.js';
 
 const material = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: .88, ...options });
 export function createShojiMaterials() {
@@ -22,41 +23,87 @@ export function createShojiMaterials() {
     }
   });
   tatami.colorSpace = THREE.SRGBColorSpace;
+  // A folding screen: ink pines under drifting clouds of gold leaf, continued over its leaves.
+  const screen = proceduralTexture({
+    key: 'which-shoji:byobu', size: 512, fill: '#b99a5c',
+    paint(ctx, w) {
+      for (let y = 0; y < w; y += 64) for (let x = 0; x < w; x += 64) {
+        ctx.fillStyle = (x * 7 + y * 3) % 5 < 2 ? '#c2a466' : '#b08f50';
+        ctx.fillRect(x + 1, y + 1, 62, 62);
+      }
+      ctx.fillStyle = '#5d6b4c';
+      ctx.beginPath(); ctx.moveTo(0, w); ctx.lineTo(0, 440);
+      ctx.bezierCurveTo(130, 380, 210, 470, 330, 430); ctx.bezierCurveTo(410, 405, 460, 440, w, 415);
+      ctx.lineTo(w, w); ctx.fill();
+      const pine = (x, y, size, lean) => {
+        ctx.strokeStyle = '#3a2a20'; ctx.lineCap = 'round'; ctx.lineWidth = size * .16;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        ctx.bezierCurveTo(x + lean, y - size * .7, x - lean, y - size * 1.2, x + lean * .6, y - size * 2); ctx.stroke();
+        for (const [dx, dy, r] of [[-.8, -1.1, .62], [.75, -1.45, .7], [-.35, -1.85, .66], [.35, -2.2, .56]]) {
+          ctx.lineWidth = size * .07;
+          ctx.beginPath(); ctx.moveTo(x, y + dy * size * .8); ctx.lineTo(x + dx * size, y + dy * size); ctx.stroke();
+          ctx.fillStyle = '#26392c';
+          for (const [a, b, s] of [[-.5, .06, .55], [0, -.08, .75], [.5, .06, .55]]) {
+            ctx.beginPath(); ctx.ellipse(x + (dx + a * r) * size, y + (dy + b) * size, s * r * size, s * r * size * .42, 0, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      };
+      pine(110, 455, 112, 26); pine(395, 450, 86, -22);
+      ctx.fillStyle = '#d6bb7d';
+      for (const [x, y, s] of [[40, 110, 70], [250, 70, 90], [300, 300, 64], [470, 190, 74]]) {
+        for (const [dx, dy, r] of [[-1, .1, .42], [-.3, -.1, .55], [.5, .05, .48], [1.1, .12, .34]]) {
+          ctx.beginPath(); ctx.ellipse(x + dx * s, y + dy * s, r * s * 1.3, r * s * .5, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+  });
+  screen.colorSpace = THREE.SRGBColorSpace;
+  const made = (color, kind, options) => surface(material(color, options), kind);
   return {
-    tatami: material(0xffffff, { map: tatami }),
-    wood: material(0x76503a), dark: material(0x382b23), lacquer: material(0x482d23),
-    plaster: material(0xc6bca0), paper: material(0xeee3c6),
-    linen: material(0xd9d1bb), cushion: material(0x526a61), bronze: material(0xaa8854),
+    tatami: material(0xffffff, { map: tatami }), screen: material(0xffffff, { map: screen, roughness: .7, side: THREE.DoubleSide }),
+    wood: made(0x6b4731, 'wood'), dark: made(0x2c211b, 'wood'), lacquer: made(0x3a1a15, 'wood', { roughness: .38 }),
+    ceiling: made(0x8c6b48, 'wood'), plaster: made(0xb3a07a, 'earth'),
+    paper: made(0xe6dcc2, 'washi', { emissive: 0x6b5836, emissiveIntensity: .35 }),
+    linen: made(0xd9d1bb, 'cloth'), cushion: made(0x7a3030, 'cloth'), bronze: made(0xaa8854, 'brass', { roughness: .5, metalness: .4 }),
     light: material(0xf7ce8e, { emissive: 0xf6a953, emissiveIntensity: .5 }),
-    black: material(0x344547), ink: material(0x2f3831),
-    bathStone: material(0x666a64), water: material(0x456d69, { roughness: .22, metalness: .15 }),
-    gardenStone: material(0x929289), plant: material(0x3e6341)
+    black: material(0x14181a), ink: made(0x2f3831, 'concrete', { roughness: .5 }),
+    bathStone: made(0x666a64, 'concrete'), water: material(0x456d69, { roughness: .22, metalness: .15 }),
+    gardenStone: made(0x929289, 'concrete'), plant: material(0x3e6341)
   };
 }
 
-export function makeSign(text, { background = '#e6d9bb', color = '#372a22', width = 256, height = 256, ruby = '' } = {}) {
+const MINCHO = '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", "Noto Serif CJK JP", serif';
+// A strip of paper, or with wood: true a plain wooden tag.
+export function makeSign(text, { wood = false, background = wood ? '#dcb987' : '#e6dcc4', color = '#221a15', width = 256, height = 256, ruby = '' } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, width, height);
-  ctx.strokeStyle = '#8d7754';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(10, 10, width - 20, height - 20);
+  for (let i = 0; i < 46; i++) {
+    // The grain of the tag, or the fibres of the paper. The steps spread the strokes without a pattern.
+    const at = (i * 0.618) % 1, along = (i * 0.414) % 1;
+    ctx.strokeStyle = wood ? `rgba(94,62,32,${0.06 + along * 0.14})` : `rgba(120,98,64,${0.06 + along * 0.14})`;
+    ctx.lineWidth = wood ? 1 + along * 2 : 1;
+    ctx.beginPath();
+    if (wood) { ctx.moveTo(0, at * height); ctx.bezierCurveTo(width * .3, at * height + along * 12, width * .6, at * height - along * 10, width, at * height); }
+    else { ctx.moveTo(at * width, along * height); ctx.lineTo(at * width + (along - .5) * 46, along * height + (at - .5) * 40); }
+    ctx.stroke();
+  }
   ctx.fillStyle = color;
-  ctx.font = 'bold ' + Math.round(height * .50) + 'px serif';
+  ctx.font = 'bold ' + Math.round(height * .50) + 'px ' + MINCHO;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   if (ruby) {
-    ctx.font = 'bold ' + Math.round(height * .22) + 'px sans-serif';
-    ctx.fillText(ruby, width / 2, height * .25, width - 30);
-    ctx.font = 'bold ' + Math.round(height * .43) + 'px serif';
+    ctx.font = 'bold ' + Math.round(height * .24) + 'px ' + MINCHO;
+    ctx.fillText(ruby, width / 2, height * .17, width - 30);
+    ctx.font = 'bold ' + Math.round(height * .56) + 'px ' + MINCHO;
   }
-  ctx.fillText(text, width / 2, height * (ruby ? .65 : .5), width - 30);
+  ctx.fillText(text, width / 2, height * (ruby ? .60 : .5), width - 30);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
+  return new THREE.MeshBasicMaterial({ map, color: 0xcfc6b4, side: THREE.DoubleSide });
 }
 
 /** Original apparitions revealed through an incorrectly opened shoji. */

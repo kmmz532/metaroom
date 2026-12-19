@@ -187,6 +187,30 @@ const KINDS = {
   water: { tile: [0.9, 0.9], gain: 1.4, strength: 1, paint(ctx, random) {
     mottle(ctx, random, 110, 26, 0.2);
   } },
+  // Handmade paper: long fibres in a soft sheet.
+  washi: { tile: [0.7, 0.7], gain: 1.4, strength: 0.4, paint(ctx, random) {
+    mottle(ctx, random, 40, 44, 0.1);
+    for (let i = 0; i < 420; i++) {
+      ctx.strokeStyle = grey(random() > 0.35 ? 250 : 150, 0.2 + random() * 0.25);
+      ctx.lineWidth = 0.5 + random() * 0.9;
+      const x = random() * SIZE, y = random() * SIZE, turn = random() * Math.PI * 2, length = 8 + random() * 26;
+      for (const dx of [-SIZE, 0, SIZE]) for (const dy of [-SIZE, 0, SIZE]) {
+        ctx.beginPath();
+        ctx.moveTo(x + dx, y + dy);
+        ctx.quadraticCurveTo(x + dx + Math.cos(turn + 0.6) * length * 0.5, y + dy + Math.sin(turn + 0.6) * length * 0.5, x + dx + Math.cos(turn) * length, y + dy + Math.sin(turn) * length);
+        ctx.stroke();
+      }
+    }
+  } },
+  // An earthen wall finished with sand and chopped straw.
+  earth: { tile: [0.9, 0.9], gain: 1.55, strength: 1.1, paint(ctx, random) {
+    mottle(ctx, random, 50, 46, 0.07);
+    speckle(ctx, random, 11000, 2, 2, 0.26);
+    for (let i = 0; i < 240; i++) {
+      ctx.fillStyle = grey(random() > 0.5 ? 250 : 120, 0.4);
+      tiled(ctx, random() * SIZE, random() * SIZE, 3 + random() * 7, 1);
+    }
+  } },
   // The cut edges of pages.
   paper: { tile: [0.2, 0.05], grain: true, gain: 1.35, strength: 0.5, paint(ctx, random) {
     for (let y = 0; y < SIZE; y += 4) {

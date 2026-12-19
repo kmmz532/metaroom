@@ -7,8 +7,13 @@ import { chapterAt, createShojiPlan, roomCentre, SHOJI_ORIGIN } from '../rooms/w
 
 test('the streamed world keeps a bounded door set including on checkpoint resume and backward travel', () => {
   const previous = globalThis.document;
-  const context = new Proxy({}, { get: (target, key) => target[key] ?? (() => {}) });
-  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => context }) };
+  globalThis.document = { createElement() {
+    const canvas = { width: 0, height: 0 };
+    const context = new Proxy({}, { get: (target, key) => key === 'createRadialGradient' ? () => ({ addColorStop() {} }) :
+      ['getImageData', 'createImageData'].includes(key) ? () => ({ data: new Uint8ClampedArray(canvas.width * canvas.height * 4) }) : target[key] ?? (() => {}) });
+    canvas.getContext = () => context;
+    return canvas;
+  } };
   const scene = new THREE.Group(), world = createWhichShoji(scene);
   const camera = { position: { y: 1.5 } }, plan = createShojiPlan(73);
   try {
@@ -18,14 +23,26 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     assert.equal(world.doors.length, 6);
     assert.equal(world.chests.length, 3);
     // Mats and the underlying wide wooden slabs must not share a top plane.
-    const matTops = [], slabTops = [];
+    // The room is merged by material, so compare the upward faces of the floor.
+    let matTop = -Infinity, woodUnderMats = -Infinity, meshes = 0;
+    const normal = new THREE.Vector3(), at = new THREE.Vector3();
+    scene.updateMatrixWorld(true);
     scene.traverse(node => {
       if (!node.isMesh) return;
-      if (node.scale.y === .024 && node.material?.map) matTops.push(node.position.y + node.scale.y / 2);
-      if (node.position.y < 0 && node.scale.x === 8.4 && node.scale.z === 7.2 && node.scale.y === .10) slabTops.push(node.position.y + node.scale.y / 2);
+      meshes++;
+      const { position, normal: normals } = node.geometry.attributes, mat = Boolean(node.material.map) && !node.material.userData.surface;
+      for (let n = 0; n < position.count; n++) {
+        normal.fromBufferAttribute(normals, n);
+        at.fromBufferAttribute(position, n).applyMatrix4(node.matrixWorld);
+        if (normal.y < .99 || Math.abs(at.y) > .06) continue;
+        if (mat) matTop = Math.max(matTop, at.y);
+        else if (Math.abs(at.y) > .0001) woodUnderMats = Math.max(woodUnderMats, at.y < 0 ? at.y : -Infinity);
+      }
     });
-    assert.ok(matTops.length && slabTops.length);
-    assert.ok(Math.min(...matTops) > Math.max(...slabTops) + .01);
+    assert.ok(Math.abs(matTop) < .001);
+    assert.ok(woodUnderMats < matTop - .01);
+    // Four rooms of joinery stay within a bounded number of draw calls.
+    assert.ok(meshes < 420, String(meshes));
     world.markProgress(55);
     for (const i of [1, 2, 50, 51, 49, 0]) {
       world.update(.016, camera, i);

@@ -1,14 +1,17 @@
 import * as THREE from 'three';
-import { clearApproach, shortApproach, createCheckpointStore, failureFrame, renderFailureFrame, createHorrorInstruction, createStamina, createStaminaMeter, createInventorySlots, registerSlotKeys, createStateChannel, createHotelSound, createHotelTouchUi, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, fearAction, playExhaustion, HORROR_DIFFICULTIES } from '../night-hotel/api/index.js';
+import { clearApproach, shortApproach, createCheckpointStore, failureFrame, renderFailureFrame, createHorrorInstruction, createStamina, createStaminaMeter, createInventorySlots, registerSlotKeys, createStateChannel, createHotelSound, createHotelTouchUi, createStageActor, createRoomCamera, createSpectatorView, createFearExpression, fearLevel, fearPose, fearAction, playExhaustion, HORROR_DIFFICULTIES } from '../night-hotel/api/index.js';
 import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createShojiRun, shojiCheckpoints } from './game.js';
 import { createShojiCompanion, inShoji, shojiRoomAt, shojiHorrorPhase, shojiFearPhase } from './companion-game.js';
 import { roomProgress, updateShojiParty } from './party.js';
+import { ledgerView, shojiResultView } from './views.js';
+import { createItemThumbnails } from '../../rooms/night-hotel/items.js';
+import { SHOJI_ITEMS } from '../../rooms/which-shoji/items.js';
 import '../night-hotel/style.css';
 import './style.css';
 import { createWhichShoji } from '../../rooms/which-shoji/index.js';
-import { chapterAt, CREST_LABELS, kanjiNumber, daijiNumber, ENTRY, EXIT, ROOM_COUNT, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, roomAt, roomKanji, roomNumber, roomSpawn, surfaceAt } from '../../rooms/which-shoji/layout.js';
+import { chapterAt, CREST_LABELS, kanjiNumber, daijiNumber, ENTRY, EXIT, ROOM_COUNT, ROOM_DEPTH, roomCentre, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, roomAt, roomKanji, roomNumber, roomSpawn, surfaceAt } from '../../rooms/which-shoji/layout.js';
 import { GARDEN } from '../../rooms/garden/layout.js';
 import { RYOKAN_SITE } from '../../rooms/garden/ryokan-site.js';
 
@@ -48,18 +51,17 @@ export default function whichShoji() {
       curtain.append(failureTitle); curtain.setAttribute('aria-hidden', 'true');
       const progress = document.createElement('div');
       progress.className = 'night-hotel-panel which-shoji-room-panel'; progress.hidden = true;
-      const progressNumber = document.createElement('div');
-      const roomRuby = (label, reading) => {
-        const ruby = document.createElement('ruby');
-        const rt = document.createElement('rt'); rt.textContent = reading;
-        ruby.append(label, rt); return ruby;
-      };
+      const progressNumber = document.createElement('strong');
+      const roomName = document.createElement('span'), roomCount = document.createElement('small');
+      roomCount.textContent = '/ ' + daijiNumber(ROOM_COUNT);
+      progressNumber.append(roomName, roomCount);
+      let images = {}, drawn = null;
+      const drawItems = () => drawn ??= createItemThumbnails(context.renderer, SHOJI_ITEMS).then(urls => { images = urls; });
       const objectivePanel = document.createElement('div'); objectivePanel.className = 'night-hotel-objective';
       const progressRule = document.createElement('p'); objectivePanel.append(progressRule);
       const guide = document.createElement('div'); guide.className = 'night-hotel-guide'; guide.hidden = true;
       const guideText = document.createElement('p'); guideText.setAttribute('aria-live', 'polite'); guide.append(guideText);
       const instruction = createHorrorInstruction(progressRule, guide);
-      const progressTitle = document.createElement('div'); progressTitle.className = 'which-shoji-progress-title';
       const progressItems = document.createElement('div'); progressItems.className = 'night-hotel-inventory';
       // The key of the room is shown first, in front of the items that can be used or discarded.
       const keyShown = () => run.hasKey(currentRoom()) && run.next === currentRoom();
@@ -75,7 +77,7 @@ export default function whichShoji() {
       });
       registerSlotKeys({ hooks, app: context.app, enabled: () => active() && Boolean(run) && !localFailure(), press: useItem });
       const staminaMeter = createStaminaMeter(progressItems, t('sample.shoji.stamina'));
-      progress.append(progressTitle, progressNumber);
+      progress.append(progressNumber);
       const gameHud = document.createElement('section');
       gameHud.className = 'night-hotel-hud which-shoji-hud'; gameHud.hidden = true;
       const vignette = document.createElement('div'); vignette.className = 'night-hotel-vignette';
@@ -83,7 +85,7 @@ export default function whichShoji() {
       const touchUi = createHotelTouchUi({ hud: gameHud, app: context.app, hooks, player, t });
       let touchActive = false;
       const ledger = createSurfaceView({ camera, modal: context.app.modal, hooks, id: 'which-shoji-ledger',
-        label: t('sample.shoji.ledger'), closeLabel: t('metaroom.dialog.close'), className: 'which-shoji-ledger' });
+        label: t('sample.shoji.ledger'), closeLabel: t('metaroom.dialog.close'), className: 'hotel-monitor which-shoji-ledger' });
       const currentRoom = () => roomAt(player.group.position.z - SHOJI_ORIGIN.z);
       function startRun(value, start = 0, mode = difficulty) {
         difficulty = mode; stamina.reset(); lastWards = 0;
@@ -110,21 +112,15 @@ export default function whichShoji() {
       }
       function openResult() {
         if (!run || (!localFailure() && !run.complete)) return false;
-        const body = document.createElement('div'); body.className = 'which-shoji-result';
-        const summary = document.createElement('p');
-        summary.textContent = localFailure() ? roomKanji(localFailure().room) + ' · ' + t('sample.shoji.cause.' + localFailure().reason) : t('sample.shoji.clear', { mistakes: run.mistakes });
-        body.append(summary);
-        const mode = document.createElement('p'); mode.textContent = t('sample.shoji.difficulty.' + run.difficulty); body.append(mode);
-        for (const [label, value] of [['rooms', run.next - run.start], ['keys', run.keys], ['survived', run.survived], ['wards', run.wards], ['time', Math.floor(run.elapsed)]]) {
-          const line = document.createElement('div'); line.textContent = t('sample.shoji.result.' + label) + ': ' + value; body.append(line);
-        }
-        if (localFailure() && active() && authority() && run.failure) {
-          const actions = document.createElement('div'); actions.className = 'which-shoji-result-actions'; body.append(actions);
-          for (const [label, action] of [[t('sample.shoji.retry', { room: roomKanji(run.checkpoint) }), retry], [t('sample.shoji.leave'), leaveNow]]) {
-            const button = document.createElement('button'); button.className = 'btn'; button.type = 'button'; button.textContent = label;
-            button.addEventListener('click', action); actions.append(button);
-          }
-        }
+        const failure = localFailure();
+        const retryable = failure && active() && run.failure;
+        const body = shojiResultView(run, failure, {
+          t, note: retryable && !authority() ? t('sample.shoji.result.hostRetry') : '',
+          actions: active() && (retryable || run.complete) ? [
+            ...(retryable && authority() ? [{ label: t('sample.shoji.retry', { room: roomKanji(run.checkpoint) }), run: retry, primary: true }] : []),
+            { label: t('sample.shoji.leave'), run: leaveNow }
+          ] : []
+        });
         return Boolean(context.dialog.openDialog('which-shoji-result', t(localFailure() ? 'sample.shoji.failed' : 'sample.shoji.cleared'), body));
       }
       function resume(room, value) {
@@ -133,43 +129,23 @@ export default function whichShoji() {
         placePlayer(room - 1);
         showToast(t('sample.shoji.resumed', { room: roomKanji(room - 1) }));
       }
-      function openLedger() {
+      function openLedger(tab = 'mode', focus = null) {
         const terminal = world.terminal();
         if (!active() || localFailure() || currentRoom() !== 0 || !terminal || !shortApproach(player.group.position, terminal.target, 1.4)) return;
-        const body = document.createElement('div'); body.className = 'which-shoji-ledger-content';
-        const title = document.createElement('h2'); title.textContent = t('sample.shoji.ledger'); body.append(title);
-        const hint = document.createElement('p'); hint.textContent = t('sample.shoji.guide'); body.append(hint);
-        const modeHeading = document.createElement('h3'); modeHeading.textContent = t('sample.shoji.difficulty'); body.append(modeHeading);
-        const modeButtons = document.createElement('div'); modeButtons.className = 'which-shoji-mode-buttons'; body.append(modeButtons);
-        const description = document.createElement('p'); body.append(description);
-        const heading = document.createElement('h3'); heading.textContent = t('sample.shoji.checkpoints'); body.append(heading);
-        const grid = document.createElement('div'); grid.className = 'which-shoji-ledger-slots'; body.append(grid);
-        function drawMode() {
-          modeButtons.replaceChildren(); grid.replaceChildren();
-          const canChange = run?.next === 0 && run.mistakes === 0;
-          for (const mode of HORROR_DIFFICULTIES) {
-            const button = document.createElement('button'); button.type = 'button'; button.className = 'btn';
-            button.textContent = t('sample.shoji.difficulty.' + mode);
-            button.setAttribute('aria-pressed', String(mode === difficulty)); button.disabled = !canChange;
-            button.addEventListener('click', () => {
-              if (!active() || currentRoom() !== 0 || run?.next !== 0 || run.mistakes !== 0) return;
-              // Same plan in both modes; the terminal's mesh remains valid.
-              difficulty = mode; run = createShojiRun(run.seed, 0, mode); stamina.reset(); lastSaved = -1; lastWards = 0;
-              drawMode();
-            });
-            modeButtons.append(button);
-          }
-          description.textContent = t('sample.shoji.difficulty.detail.' + difficulty);
-          let saves = {};
-          try { saves = checkpointsFor(difficulty).load(window.localStorage); } catch { /* Storage may be unavailable. */ }
-          for (const room of shojiCheckpoints(difficulty)) {
-            const button = document.createElement('button'); button.type = 'button'; button.className = 'btn';
-            button.append(roomRuby(roomKanji(room - 1), roomNumber(room - 1))); button.disabled = !canChange || saves[room] === undefined;
-            button.addEventListener('click', () => resume(room, saves[room])); grid.append(button);
-          }
-        }
-        drawMode();
-        ledger.open({ object: terminal.object, center: [0, 0, 0], size: terminal.size }, body);
+        const editable = authority() && run?.next === 0 && run.mistakes === 0;
+        let saves = {};
+        try { saves = checkpointsFor(difficulty).load(window.localStorage); } catch { /* Storage may be unavailable. */ }
+        const view = ledgerView(tab, {
+          t, difficulty, saves, open: openLedger, resume: editable ? resume : null,
+          select: editable ? mode => {
+            if (!active() || currentRoom() !== 0 || run?.next !== 0 || run.mistakes !== 0) return;
+            // Same plan in both modes; the terminal's mesh remains valid.
+            difficulty = mode; run = createShojiRun(run.seed, 0, mode); stamina.reset(); lastSaved = -1; lastWards = 0;
+            openLedger('mode', 'panel');
+          } : null
+        });
+        ledger.open({ object: terminal.object, center: [0, 0, 0], size: terminal.size }, view.body);
+        view.focus(focus);
       }
       const doorReach = 1.45;
       // Check the same short, unobstructed approach used for hotel interactions.
@@ -278,7 +254,7 @@ export default function whichShoji() {
         action() {
           const terminal = world.terminal();
           if (!active() || localFailure() || currentRoom() !== 0 || !terminal || !shortApproach(player.group.position, terminal.target, 1.4)) return null;
-          return { target: terminal.target, name: t('sample.shoji.ledger'), verb: t('sample.shoji.read'), reach: 1.4, dialog: true, run: openLedger };
+          return { target: terminal.target, name: t('sample.shoji.ledger'), verb: t('sample.shoji.read'), reach: 1.4, dialog: true, run: () => openLedger() };
         }
       });
       context.register('interactable', 'which-shoji-door', {
@@ -367,6 +343,15 @@ export default function whichShoji() {
         spectator.follow(target);
         return true;
       });
+      const roomCamera = createRoomCamera();
+      let cameraDt = 0;
+      hooks.on('player:before-update', dt => { cameraDt = dt; });
+      hooks.on('player:render', () => {
+        if (!active() || spectating() || ledger.active() || player.photo.state.active || player.view.state.mode === 1) { roomCamera.reset(); return; }
+        const at = player.group.position, centre = SHOJI_ORIGIN.z + roomCentre(currentRoom());
+        const head = { x: at.x, y: at.y + player.avatar.height * (1 - .7 * player.movement.state.proneBlend) * .88, z: at.z };
+        roomCamera.update(camera.position, head, { minX: SHOJI_BOUNDS.minX, maxX: SHOJI_BOUNDS.maxX, minZ: centre - ROOM_DEPTH / 2, maxZ: centre + ROOM_DEPTH / 2, maxY: 2.55 }, cameraDt);
+      });
       function requestAction(kind, room, index = 0) {
         if (authority()) return false;
         if (run && !localFailure()) send('act', { kind, room, index, seed: run.seed, start: run.start });
@@ -452,6 +437,7 @@ export default function whichShoji() {
         if (playing) context.frame.hideTopBar();
         if (playing !== touchActive) {
           touchActive = playing;
+          document.body.classList.toggle('which-shoji-active', playing);
           if (playing) touchUi.enter(); else { touchUi.leave(); sound.stop(); fearExpression.set(false); }
         }
         if (playing) touchUi.update(Boolean(localFailure()), Boolean(localFailure() || run.complete));
@@ -518,25 +504,24 @@ export default function whichShoji() {
           if (frame.ready && !resultShown) resultShown = openResult();
         }
         if (run.complete && !resultShown) resultShown = openResult();
-        const label = roomKanji(Math.min(room, ROOM_COUNT - 1)) + ' / ' + daijiNumber(ROOM_COUNT);
-        if (progressNumber.dataset.label !== label) {
-          progressNumber.dataset.label = label;
-          progressNumber.replaceChildren(roomRuby(label, roomNumber(Math.min(room, ROOM_COUNT - 1)) + ' / ' + ROOM_COUNT));
+        drawItems();
+        const label = roomKanji(Math.min(room, ROOM_COUNT - 1));
+        if (roomName.textContent !== label) {
+          roomName.textContent = label;
+          progressNumber.setAttribute('aria-label', roomNumber(Math.min(room, ROOM_COUNT - 1)) + ' / ' + ROOM_COUNT);
         }
         const plan = run.plan[room];
         const objective = !plan ? t('sample.shoji.exit') : run.isBlackout(room) ? t('sample.shoji.objective.blackout') :
           plan.mode === 'puzzle' ? t('sample.shoji.rule.' + plan.rule, { count: kanjiNumber(run.sequenceStep(room)), total: kanjiNumber(plan.order.length) }) :
           plan.mode === 'key' && !run.hasKey(room) ? t('sample.shoji.objective.key') : t('sample.shoji.objective.passage');
-        const title = (plan ? t('sample.shoji.chapter.' + chapterAt(room).id) + ' · ' : '') + t('sample.shoji.difficulty.' + run.difficulty);
-        if (progressTitle.textContent !== title) progressTitle.textContent = title;
         const detail = localFailure() ? t('sample.shoji.failed') : e ?
           t('sample.shoji.encounter.' + e.kind + '.' + e.phase, { time: Math.ceil(e.duration - e.time) }) +
           (e.kind === 'chase' && world.lowClearance(pos, 1.35) ? ' · ' + t('sample.shoji.crouch') : '') : objective;
         progress.classList.toggle('danger', Boolean(e || localFailure()));
         const urgent = Boolean(e || localFailure());
         instruction(detail, urgent, urgent);
-        const items = run.inventoryFor(inventoryId()).map(code => ({ id: code, label: t('sample.shoji.' + code) }));
-        if (keyShown()) items.unshift({ id: 'key', label: t('sample.shoji.keyCarried') });
+        const items = run.inventoryFor(inventoryId()).map(code => ({ id: code, label: t('sample.shoji.' + code), image: images[code] }));
+        if (keyShown()) items.unshift({ id: 'key', label: t('sample.shoji.keyCarried'), image: images.key });
         slots.nodes.forEach((_, i) => slots.set(i, items[i] ?? null, { disabled: Boolean(localFailure() || run.complete) }));
         staminaMeter.update(stamina, run.difficulty === 'hard' && !localFailure() && !run.complete);
         if (!localFailure() && room !== lastSaved && room <= run.next && shojiCheckpoints(run.difficulty).includes(room + 1)) {
@@ -546,6 +531,7 @@ export default function whichShoji() {
       });
       context.onDispose(() => {
         if (touchActive) touchUi.leave();
+        document.body.classList.remove('which-shoji-active');
         fearExpression.set(false);
         slots.dispose();
         inward(); back(); finish();
