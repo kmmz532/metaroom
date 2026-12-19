@@ -232,7 +232,7 @@ body.night-hotel-active.radial-open .night-hotel-guide,
 body.night-hotel-active:has(> dialog[open]) .night-hotel-guide{visibility:hidden;}
 
 .night-hotel-result-actions{display:grid;gap:8px;margin-top:4px;}
-.night-hotel-result-actions .btn{min-height:44px;white-space:normal;}
+.night-hotel-result-actions .btn{min-height:44px;white-space:normal;justify-content:center;text-align:center;}
 
 /* Notices share the top edge with the room plaque, and with the menu button on phones. */
 body.night-hotel-active #toast-box{margin-inline:auto;}
