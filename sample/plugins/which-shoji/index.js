@@ -27,6 +27,7 @@ export default function whichShoji() {
       const portal = context.plugin('portal');
       const mp = context.plugin('multiplayer');
       const authority = () => !mp.selfId() || mp.isHost();
+      const inventoryId = () => authority() ? 'local' : mp.selfId();
       const send = (kind, data) => hooks.emit('multiplayer:send', `which-shoji:${kind}`, data);
       let syncClock = 0, serial = 0, receivedSerial = -1;
       const sound = createHotelSound(context.plugin('audio'));
@@ -61,11 +62,12 @@ export default function whichShoji() {
         const discard = () => {
           if (!active() || !run) return;
           const index = slots.findIndex(entry => entry.slot === slot) - Number(run.hasKey(currentRoom()) && run.next === currentRoom());
-          run.discardItem(index);
+          if (!requestAction('discard', currentRoom(), index)) run.discardItem(index);
         };
         slot.addEventListener('click', () => {
           if (!active() || !run) return;
           const index = slots.findIndex(entry => entry.slot === slot) - Number(run.hasKey(currentRoom()) && run.next === currentRoom());
+          if (!authority()) { requestAction('use', currentRoom(), index); return; }
           if (run.useItem(index, amount => stamina.recover(amount))) sound.play('pickup', .5);
         });
         slot.addEventListener('contextmenu', event => { event.preventDefault(); if (event.pointerType !== 'touch') discard(); });
@@ -246,7 +248,7 @@ export default function whichShoji() {
       context.register('interactable', 'which-shoji-charm', {
         action() {
           const room = currentRoom();
-          if (!active() || !run || run.failure || run.encounter || run.charm || run.charmTaken(room) || run.next !== room) return null;
+          if (!active() || !run || run.failure || run.encounter || run.inventoryFor(inventoryId()).includes('charm') || run.charmTaken(room) || run.next !== room) return null;
           const charm = world.charms.find(c => c.room === room && reachable(c.target));
           if (!charm) return null;
           return { target: charm.target, name: t('sample.shoji.charm'), verb: t('sample.shoji.take'), reach: 1.25, run: () => {
@@ -336,10 +338,18 @@ export default function whichShoji() {
         return true;
       }
       function hostAct(id, data) {
-        if (!run || !data || data.seed !== run.seed || data.start !== run.start || data.room !== run.next || !Number.isInteger(data.index)) return;
+        if (!run || !data || data.seed !== run.seed || data.start !== run.start || !Number.isInteger(data.room) || !Number.isInteger(data.index)) return;
         const remote = remotes.find(p => p.id === id && p.action?.area === SHOJI_AREA);
         if (!remote?.position) return;
         const { kind, room, index } = data;
+        if (roomAt(remote.position.z - SHOJI_ORIGIN.z) !== room) return;
+        if (kind === 'discard' || kind === 'use') {
+          if (kind === 'discard') run.discardItem(index, id);
+          else if (run.useItem(index, () => true, id)) send('recover', { to: id, seed: run.seed, start: run.start });
+          send('state', { seq: ++serial, state: run.snapshot() });
+          return;
+        }
+        if (room !== run.next) return;
         const targets = { door: world.doors, search: world.chests, charm: world.charms, lamp: world.lamps };
         const target = targets[kind]?.find(o => o.room === room && (kind === 'door' ? o.index === index : kind === 'search' ? o.slot === index : true));
         if (!target || !shortApproach(remote.position, target.target, 1.65) || !clearApproach(remote.position, target.target, world.colliders())) return;
@@ -351,8 +361,8 @@ export default function whichShoji() {
           if (result === 'wrong') target.timeout = chapterAt(room).wrongSeconds;
           else if (result === 'seal') target.confirmed = true;
           else world.markProgress(run.next);
-        } else if (kind === 'search') run.search(room, index);
-        else if (kind === 'charm') run.collectCharm(room);
+        } else if (kind === 'search') run.search(room, index, id);
+        else if (kind === 'charm') run.collectCharm(room, id);
         else if (kind === 'lamp') run.restoreLight(room);
         send('state', { seq: ++serial, state: run.snapshot() });
       }
@@ -362,6 +372,9 @@ export default function whichShoji() {
           if (name === 'which-shoji:act' && mp.members().includes(id)) hostAct(id, data);
           if (name === 'which-shoji:join' && mp.members().includes(id) && run) send('state', { seq: ++serial, state: run.snapshot() });
           return;
+        }
+        if (id === mp.hostId() && name === 'which-shoji:recover' && data?.to === mp.selfId() && run && data.seed === run.seed && data.start === run.start) {
+          stamina.recover(40); sound.play('pickup', .5); return;
         }
         if (id !== mp.hostId() || name !== 'which-shoji:state' || !Number.isSafeInteger(data?.seq) || data.seq <= receivedSerial) return;
         const state = data.state;
@@ -436,7 +449,7 @@ export default function whichShoji() {
         progress.classList.toggle('danger', Boolean(e || run.failure));
         const urgent = Boolean(e || run.failure);
         instruction(detail, urgent, urgent);
-        const items = run.inventory.map(code => t('sample.shoji.' + code));
+        const items = run.inventoryFor(inventoryId()).map(code => t('sample.shoji.' + code));
         if (run.hasKey(room) && run.next === room) items.unshift(t('sample.shoji.keyCarried'));
         slots.forEach(({ slot, label }, i) => {
           const item = items[i] || '';
