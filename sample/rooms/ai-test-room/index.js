@@ -1384,6 +1384,135 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       }
     });
   }
+  // B: a meteor timing game in the north-west corner. One button starts a
+  // ten-round game and strikes each round: stop the comet inside the golden
+  // arc to score, with accuracy points, a streak bonus, a shrinking target
+  // and a faster comet every round. Ten lamps record hits and misses.
+  {
+    const game = roomPoint('B', -3.6, -4.35);
+    const boardY = 1.62, ringRadius = 0.78, rounds = 10;
+    box(game.x, 1.5, game.z, 2.7, 2.35, 0.14, wall);
+    box(game.x, 1.5, game.z + 0.09, 2.5, 2.15, 0.04, material(0x14202e));
+    box(game.x, 0.32, game.z + 0.45, 2.2, 0.64, 0.8, wood);
+    colliders.push({ minX: x + game.x - 1.35, maxX: x + game.x + 1.35,
+      minZ: z + game.z - 0.1, maxZ: z + game.z + 0.85, topY: 2.68 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(ringRadius, 0.025, 8, 72), trim);
+    ring.position.set(x + game.x, boardY, z + game.z + 0.14);
+    group.add(ring);
+    for (let i = 0; i < 24; i++) {
+      const star = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 5),
+        new THREE.MeshBasicMaterial({ color: 0xcfe8ff }));
+      const angle = i * 2.399, radius = 0.25 + (i * 37 % 100) / 100 * 0.85;
+      star.position.set(x + game.x + Math.cos(angle) * radius,
+        boardY + Math.sin(angle) * radius * 0.82, z + game.z + 0.12);
+      group.add(star);
+    }
+    let state = 'idle', round = 0, score = 0, streak = 0, best = 0;
+    let angle = 0, targetAngle = Math.PI / 2, flash = 0;
+    const threshold = () => Math.max(0.34 - round * 0.018, 0.17);
+    const targetMaterial = new THREE.MeshBasicMaterial({ color: 0xf5bd68 });
+    let targetArc = null;
+    const drawTarget = () => {
+      if (targetArc) {
+        group.remove(targetArc);
+        targetArc.geometry.dispose();
+      }
+      targetArc = new THREE.Mesh(
+        new THREE.TorusGeometry(ringRadius, 0.055, 8, 24, threshold() * 2), targetMaterial);
+      targetArc.position.copy(ring.position);
+      targetArc.rotation.z = targetAngle - threshold();
+      group.add(targetArc);
+    };
+    drawTarget();
+    const cometMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const comet = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 12), cometMaterial);
+    group.add(comet);
+    const trail = [];
+    for (let i = 0; i < 6; i++) {
+      const ghost = new THREE.Mesh(new THREE.SphereGeometry(0.06 - i * 0.008, 10, 8),
+        new THREE.MeshBasicMaterial({
+          color: 0x75d9e8, transparent: true, opacity: 0.55 - i * 0.08, depthWrite: false
+        }));
+      group.add(ghost);
+      trail.push(ghost);
+    }
+    const lampMaterials = [];
+    for (let i = 0; i < rounds; i++) {
+      const lampMaterial = new THREE.MeshBasicMaterial({ color: 0x3a4a56 });
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), lampMaterial);
+      lamp.position.set(x + game.x - 1.02 + i * 0.227, 0.52, z + game.z + 0.14);
+      group.add(lamp);
+      lampMaterials.push(lampMaterial);
+    }
+    const buttonMaterial = new THREE.MeshBasicMaterial({ color: 0x76c98b });
+    box(game.x, 0.72, game.z + 0.45, 0.42, 0.16, 0.42, buttonMaterial);
+    const newTarget = () => {
+      targetAngle = (round * 2.399 + 1.1) % (Math.PI * 2);
+      drawTarget();
+    };
+    const startGame = () => {
+      state = 'playing';
+      round = 0;
+      score = 0;
+      streak = 0;
+      angle = -Math.PI / 2;
+      lampMaterials.forEach(lamp => lamp.color.setHex(0x3a4a56));
+      buttonMaterial.color.setHex(0xf5bd68);
+      newTarget();
+    };
+    const strike = () => {
+      const difference = Math.abs(Math.atan2(
+        Math.sin(angle - targetAngle), Math.cos(angle - targetAngle)));
+      const hit = difference <= threshold();
+      if (hit) {
+        streak += 1;
+        score += Math.round(100 * (1 - difference / threshold())) + (streak - 1) * 15;
+      } else {
+        streak = 0;
+      }
+      lampMaterials[round].color.setHex(hit ? 0x76c98b : 0xe15a5a);
+      cometMaterial.color.setHex(hit ? 0x9be7a8 : 0xff8a8a);
+      flash = 0.45;
+      round += 1;
+      if (round >= rounds) {
+        state = 'finished';
+        best = Math.max(best, score);
+        buttonMaterial.color.setHex(0x75d9e8);
+      } else {
+        newTarget();
+      }
+    };
+    exhibit('ai-test-meteor-strike', () => ({
+      target: { x: x + game.x, z: z + game.z + 1.45 }, reach: 0.75,
+      name: state === 'playing'
+        ? text('meteor.playing', { round: round + 1, score, streak })
+        : state === 'finished'
+          ? text('meteor.finished', { score, best })
+          : text('meteor.idle', { best }),
+      verb: text(state === 'playing' ? 'meteor.strike'
+        : state === 'finished' ? 'meteor.again' : 'meteor.start'),
+      run: () => { if (state === 'playing') strike(); else startGame(); }
+    }));
+    hooks.on('frame', dt => {
+      if (!group.visible) return;
+      const direction = round % 2 ? -1 : 1;
+      const speed = state === 'playing' ? (1.55 + round * 0.24) * direction : 0.45;
+      angle += dt * speed;
+      if (flash > 0) {
+        flash -= dt;
+        if (flash <= 0) cometMaterial.color.setHex(0xffffff);
+      }
+      comet.position.set(x + game.x + Math.cos(angle) * ringRadius,
+        boardY + Math.sin(angle) * ringRadius, z + game.z + 0.18);
+      comet.scale.setScalar(1 + Math.max(flash, 0) * 0.9);
+      trail.forEach((ghost, i) => {
+        const behind = angle - Math.sign(speed) * (i + 1) * 0.09;
+        ghost.position.set(x + game.x + Math.cos(behind) * ringRadius,
+          boardY + Math.sin(behind) * ringRadius, z + game.z + 0.16);
+      });
+      targetMaterial.color.setHex(state === 'playing' ? 0xf5bd68 : 0x8a7648);
+    });
+  }
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
   const portal = host.plugins.get('portal');
