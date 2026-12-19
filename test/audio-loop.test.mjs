@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { loopLevels } from '../sample/plugins/night-hotel/sound.js';
+import { loopLevels } from '../sample/plugins/night-hotel/api/sound.js';
 
 const param = () => ({ value: 0, target: null, setTargetAtTime(v) { this.target = v; }, cancelScheduledValues() {} });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));

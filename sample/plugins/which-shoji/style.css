@@ -28,6 +28,8 @@
 .which-shoji-result-actions button { min-height: 44px; }
 
 /* Lacquered, paper-lined interface; keep all status text legible on mobile. */
+/* The room panel has three lines here. */
+.which-shoji-hud .night-hotel-objective { top: calc(var(--hud-top) + 70px); }
 .which-shoji-progress-title {
   font: 500 11px/1.4 system-ui, sans-serif;
   letter-spacing: .12em;
