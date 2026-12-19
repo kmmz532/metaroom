@@ -461,6 +461,55 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     aliasAngle = (aliasAngle + steps * aliasSteps[aliasMode]) % (Math.PI * 2);
     aliasWheel.rotation.x = aliasAngle;
   });
+  // A cellular automaton tapestry grows a pattern from a single seed.
+  // The south-west wall is clear of the entrance and central circulation.
+  const tapestryX = -4.35, tapestryZ = 5.78;
+  box(tapestryX, 1.65, tapestryZ, 2.5, 1.5, 0.12, frame);
+  const tapestryRules = [30, 90, 110];
+  let tapestryMode = 0;
+  const tapestryWidth = 31, tapestryHeight = 15, cell = 0.073;
+  const tapestryPoints = new Float32Array(tapestryWidth * tapestryHeight * 6);
+  const tapestryGeometry = new THREE.BufferGeometry();
+  tapestryGeometry.setAttribute('position', new THREE.BufferAttribute(tapestryPoints, 3));
+  const tapestry = new THREE.LineSegments(tapestryGeometry,
+    new THREE.LineBasicMaterial({ color: 0x9edce8 }));
+  tapestry.position.set(x + tapestryX, 1.65, z + tapestryZ - 0.08);
+  tapestry.frustumCulled = false;
+  group.add(tapestry);
+  const updateTapestry = () => {
+    let row = new Uint8Array(tapestryWidth);
+    row[Math.floor(tapestryWidth / 2)] = 1;
+    let count = 0;
+    for (let j = 0; j < tapestryHeight; j++) {
+      for (let i = 0; i < tapestryWidth; i++) {
+        if (!row[i]) continue;
+        const u = (i - (tapestryWidth - 1) / 2) * cell;
+        const v = ((tapestryHeight - 1) / 2 - j) * cell;
+        tapestryPoints.set([u - cell * 0.38, v, 0, u + cell * 0.38, v, 0], count * 6);
+        count++;
+      }
+      const next = new Uint8Array(tapestryWidth);
+      for (let i = 0; i < tapestryWidth; i++) {
+        const neighborhood = ((row[i - 1] || 0) << 2) | (row[i] << 1) | (row[i + 1] || 0);
+        next[i] = (tapestryRules[tapestryMode] >> neighborhood) & 1;
+      }
+      row = next;
+    }
+    tapestryGeometry.setDrawRange(0, count * 2);
+    tapestryGeometry.attributes.position.needsUpdate = true;
+  };
+  updateTapestry();
+  host.registries.register('interactable', 'ai-test-cellular-tapestry', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target: { x: x + tapestryX, z: z + 4.65 }, reach: 1.0,
+      name: 'Cellular tapestry (Rule ' + tapestryRules[tapestryMode] + ')',
+      verb: 'Change growth rule',
+      run: () => {
+        tapestryMode = (tapestryMode + 1) % tapestryRules.length;
+        updateTapestry();
+      }
+    } : null
+  });
   // A visitor can tune the sculpture's orbit without a score or a goal.
   const orbit = new THREE.Group();
   orbit.position.copy(sculpture.position);
