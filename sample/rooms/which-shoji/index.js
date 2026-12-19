@@ -646,8 +646,12 @@ export function createWhichShoji(group) {
       if (!shelter.quilt && !shelter.closetDoor) continue;
       const inside = concealed.some(pos => shojiShelterContains(shelter, shelter.room, pos, true));
       if (shelter.quilt) {
-        shelter.quilt.scale.y = reduced ? (inside ? 2.5 : 1) : THREE.MathUtils.damp(shelter.quilt.scale.y, inside ? 2.5 : 1, 9, dt);
-        shelter.quilt.position.y = .19 + .065 * (shelter.quilt.scale.y - 1);
+        const progress = shelter.quiltProgress = reduced ? Number(inside) : THREE.MathUtils.clamp((shelter.quiltProgress ?? 0) + (inside ? 1 : -1) * dt / .85, 0, 1);
+        const settled = THREE.MathUtils.smoothstep(progress, 0, 1);
+        const lift = reduced ? 0 : Math.sin(progress * Math.PI);
+        shelter.quilt.scale.y = 1 + 1.5 * settled;
+        shelter.quilt.position.y = .19 + .0975 * settled + .13 * lift;
+        shelter.quilt.rotation.x = -.16 * lift;
       }
       if (shelter.closetDoor) {
         const door = shelter.closetDoor;
