@@ -672,7 +672,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       reach: 0.6, name: text('mosaic', { tile: mosaicCursor + 1 }), verb: text(verb), run
     }));
   }
-  // G: a small indoor stone garden. The rake changes the sand pattern.
+  // G: a small indoor stone garden. The rake cycles parallel, crosswise and fan patterns.
   {
     const garden = roomPoint('G', 3.5, -3.5);
     const sand = material(0xcbb99a);
@@ -701,8 +701,12 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       target: { x: x + garden.x, z: z + garden.z + 1.9 }, reach: 0.75,
       name: text('stoneGarden'), verb: text('stoneGarden.verb'),
       run: () => {
-        direction = (direction + 1) % 2;
-        patterns.rotation.y = direction * Math.PI / 2;
+        direction = (direction + 1) % 3;
+        patterns.rotation.y = direction === 1 ? Math.PI / 2 : 0;
+        patterns.children.forEach((line, i) => {
+          line.rotation.y = direction === 2 ? (i - 5) * 0.045 : 0;
+          line.scale.x = direction === 2 ? 0.86 : 1;
+        });
       }
     }));
   }
