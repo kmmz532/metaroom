@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 export const FAMBIA_FACTORY_AREA = 'fambia-factory';
 export const FAMBIA_FACTORY_ORIGIN = { x: 400, z: -40 };
-export const FAMBIA_FACTORY_SIZE = 256;
+export const FAMBIA_FACTORY_SIZE = 512;
 const HALF = FAMBIA_FACTORY_SIZE / 2;
 
 export const FAMBIA_FACTORY_BOUNDS = {
@@ -28,7 +28,7 @@ export function createFambiaFactoryRoom(root) {
   floor.position.set(FAMBIA_FACTORY_ORIGIN.x, -0.025, FAMBIA_FACTORY_ORIGIN.z);
   group.add(floor);
 
-  const grid = new THREE.GridHelper(FAMBIA_FACTORY_SIZE, 64, 0x71808a, 0x52616a);
+  const grid = new THREE.GridHelper(FAMBIA_FACTORY_SIZE, 128, 0x71808a, 0x52616a);
   grid.position.set(FAMBIA_FACTORY_ORIGIN.x, 0.005, FAMBIA_FACTORY_ORIGIN.z);
   group.add(grid);
 
