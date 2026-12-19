@@ -138,7 +138,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     hasKey(room) { return keyRooms.has(room); },
     searched(room, index) { return searched.get(room)?.has(index) ?? false; },
     search(room, index) {
-      if (failure || complete || room !== next || plan[room]?.mode !== 'key' ||
+      if (failure || complete || room !== next || (plan[room]?.mode !== 'key' && !plan[room]?.loot) ||
           !Number.isInteger(index) || index < 0 || index > 2) return null;
       visit(room);
       if (encounter || keyRooms.has(room)) return null;
@@ -146,6 +146,10 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       if (searched.get(room).has(index)) return null;
       searched.get(room).add(index);
       if (plan[room].keySlot !== index) return 'empty';
+      if (plan[room].loot) {
+        if (inventory.length >= 4) return 'empty';
+        inventory.push('charm'); return 'charm';
+      }
       keyRooms.add(room); keys++; return 'key';
     },
     select(room, door) {
