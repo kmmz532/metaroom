@@ -23,7 +23,8 @@ export const PLACES = {
   pavilion: { x: 13, z: -15, label: 'あずまや' },
   photo: { x: -14.5, z: -7, label: '撮影スポット' },
   'flower-garden': { x: -15, z: -14.1, label: '花壇' },
-  lobby: { x: 0, z: 18.5, label: 'ロビーへ' }
+  lobby: { x: 0, z: 18.5, label: 'ロビーへ' },
+  'fambia-factory': { x: -19, z: -30, label: 'Fambia Factory' }
 };
 export const DESTINATIONS = Object.entries(PLACES)
   .map(([id, p]) => ({ id, x: p.x + GARDEN.x, z: p.z + GARDEN.z }));
@@ -54,7 +55,8 @@ export const GARDEN_PATHS = [
   { id: 'ryokan-walk', kind: 'curve', width: 2.4, points: [[1.7, -19.7], [6, -23.1], [10.2, -25.1], [13, -26.3]] },
   { id: 'ryokan-forecourt', kind: 'rect', x: RYOKAN_SITE.x, z: -26.0, width: 11, depth: 4.3 },
   { id: 'play-court', kind: 'disc', x: -14.5, z: 8.5, radius: 4 },
-  { id: 'photo-court', kind: 'disc', x: -14.5, z: -8.5, radius: 3.4 }
+  { id: 'photo-court', kind: 'disc', x: -14.5, z: -8.5, radius: 3.4 },
+  { id: 'fambia-factory-walk', kind: 'curve', width: 2.8, points: [[-12.4, -13.2], [-15, -18], [-18, -24], [-19, -30]] }
 ];
 // Walks are routes that furniture must keep clear of.
 export const WALKWAYS = GARDEN_PATHS.filter(p => p.kind === 'curve' || p.kind === 'ring');
