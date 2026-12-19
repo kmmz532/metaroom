@@ -23,7 +23,8 @@ export const PLACES = {
   pavilion: { x: 13, z: -15, label: 'あずまや' },
   photo: { x: -14.5, z: -7, label: '撮影スポット' },
   'flower-garden': { x: -15, z: -14.1, label: '花壇' },
-  lobby: { x: 0, z: 18.5, label: 'ロビーへ' }
+  lobby: { x: 0, z: 18.5, label: 'ロビーへ' },
+  'fambia-factory': { x: -2.4, z: 21, label: 'Fambia Factory' }
 };
 export const DESTINATIONS = Object.entries(PLACES)
   .map(([id, p]) => ({ id, x: p.x + GARDEN.x, z: p.z + GARDEN.z }));
