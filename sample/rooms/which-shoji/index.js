@@ -337,7 +337,7 @@ export function createWhichShoji(group) {
       // Keep the lateral corridor clear instead of putting furniture across the opening.
       furnishings.lowTable(part, -annex.side * 2.65, centre - 1.15);
     } else furnishings.kinds[type]?.(part, centre, plan);
-    if (plan) {
+    if (plan?.mode === 'puzzle' && index > 2) {
       // Wall-mounted lamp switch. It remains reachable even when the room is dark.
       const x = (annex?.side === 1 || bend === 1 ? OPEN_WALL : WINDOW_WALL) - .08, z = centre + 2.58;
       const behind = cutaways.find(({ area }) => area.minX < SHOJI_ORIGIN.x + HALF + .10 && area.maxX > SHOJI_ORIGIN.x + HALF - .10 &&
