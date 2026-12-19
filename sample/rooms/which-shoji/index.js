@@ -376,7 +376,22 @@ export function createWhichShoji(group) {
       // Three low lacquer boxes along the clear inner edge of the furniture.
       for (const [slot, entry] of shojiChestLayout(plan, annex).entries()) {
         const { x } = entry, z = centre + entry.z;
-        if (plan.loot && slot === 0 && index % 2 === 0) {
+        if (slot === 1 && index % 3 === 1) {
+          // A shallow ceramic jar with a removable lid, sharing the search slot protocol.
+          const jar = new THREE.Mesh(new THREE.LatheGeometry([
+            new THREE.Vector2(.14, 0), new THREE.Vector2(.21, .08),
+            new THREE.Vector2(.24, .20), new THREE.Vector2(.19, .32),
+            new THREE.Vector2(.13, .36), new THREE.Vector2(.105, .36),
+            new THREE.Vector2(.15, .20), new THREE.Vector2(.10, .04)
+          ], 20), m.lacquer);
+          jar.position.set(x, .025, z); part.add(jar);
+          const lid = moving(new THREE.Mesh(new THREE.CylinderGeometry(.15, .16, .045, 20), m.wood));
+          lid.position.set(x, .405, z); keep.add(lid);
+          obstacle(x, z, .49, .49, .42);
+          chests.push({ room: index, slot, kind: 'jar', lid, z, target: { x: SHOJI_ORIGIN.x + entry.targetX, z: SHOJI_ORIGIN.z + centre + entry.targetZ } });
+          continue;
+        }
+        if (slot === 0 && index % 2 === 0) {
           // A small covered basket provides an alternative search container.
           const basket = new THREE.Mesh(new THREE.CylinderGeometry(.26, .20, .27, 16, 1, true), m.wood);
           basket.position.set(x, .165, z); part.add(basket);
@@ -682,6 +697,11 @@ export function createWhichShoji(group) {
     const passing = risk && ['passing', 'chase'].includes(encounter.phase);
     for (const chest of chests) {
       const opened = run?.searched(chest.room, chest.slot);
+      if (chest.kind === 'jar') {
+        chest.lid.position.y = THREE.MathUtils.damp(chest.lid.position.y, opened ? .08 : .405, 8, dt);
+        chest.lid.position.z = THREE.MathUtils.damp(chest.lid.position.z, chest.z + (opened ? -.32 : 0), 8, dt);
+        continue;
+      }
       if (chest.kind === 'basket') {
         chest.lid.position.y = THREE.MathUtils.damp(chest.lid.position.y, opened ? .43 : .36, 8, dt);
         chest.lid.position.z = THREE.MathUtils.damp(chest.lid.position.z, chest.z + (opened ? -.48 : 0), 8, dt);
