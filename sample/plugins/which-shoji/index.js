@@ -662,6 +662,8 @@ export default function whichShoji() {
         const cameraRoom = spectating() ? Math.max(0, world.roomAt(spectatorTarget().position)) : room;
         const occupiedRooms = peers.filter(peer => peer.position && !run.failureFor(partyId(peer.id))).map(peer => world.roomAt(peer.position));
         const concealed = members.filter(peer => peer.position && peer.action?.shojiCovered === true && !run.failureFor(partyId(peer.id))).map(peer => peer.position);
+        // Begin lifting the quilt while the local avatar is still entering.
+        if (hiding?.cover?.kind === 'futon' && hiding.entry !== undefined && !localFailure()) concealed.push(hiding.cover.position);
         const lightSources = members.flatMap(peer => {
           if (!peer.position || world.roomAt(peer.position) !== cameraRoom || peer.action?.shojiCovered || run.failureFor(partyId(peer.id))) return [];
           const seconds = run.lanternFor(partyId(peer.id));
