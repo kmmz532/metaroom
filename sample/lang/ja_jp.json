@@ -137,5 +137,7 @@
   "sample.shoji.warded": "御守が災いを防いだ。",
   "sample.shoji.keyCarried": "鍵",
   "sample.shoji.crouch": "梁の下はしゃがむ",
-  "sample.shoji.result.wards": "御守で防いだ回数"
+  "sample.shoji.result.wards": "御守で防いだ回数",
+  "sample.portal.fambiaFactory": "Fambia Factory",
+  "sample.portal.fambiaGarden": "庭園へ戻る"
 }
