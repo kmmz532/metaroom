@@ -6,7 +6,7 @@ import { createShojiRun, shojiCheckpoints } from './game.js';
 import { createShojiSound } from './sound.js';
 import './style.css';
 import { createWhichShoji } from '../../rooms/which-shoji/index.js';
-import { chapterAt, CREST_LABELS, kanjiNumber, ENTRY, EXIT, ROOM_COUNT, ROOM_DEPTH, roomCentre, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, roomAt, roomKanji, roomNumber, roomSpawn, surfaceAt } from '../../rooms/which-shoji/layout.js';
+import { chapterAt, CREST_LABELS, kanjiNumber, daijiNumber, ENTRY, EXIT, ROOM_COUNT, ROOM_DEPTH, roomCentre, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, roomAt, roomKanji, roomNumber, roomSpawn, surfaceAt } from '../../rooms/which-shoji/layout.js';
 import { GARDEN } from '../../rooms/garden/layout.js';
 import { RYOKAN_SITE } from '../../rooms/garden/ryokan-site.js';
 
@@ -284,6 +284,7 @@ export default function whichShoji() {
       });
       hooks.on('frame', dt => {
         const playing = active() && Boolean(run);
+        if (playing) context.frame.hideTopBar();
         progress.hidden = !playing;
         if (!playing) { curtain.hidden = true; if (ledger.active()) ledger.close({ instant: true }); return; }
         const room = currentRoom(), pos = player.group.position;
@@ -309,7 +310,7 @@ export default function whichShoji() {
           failureTitle.style.opacity = String(frame.title);
           if (frame.ready && !resultShown) resultShown = openResult();
         }
-        const label = roomKanji(Math.min(room, ROOM_COUNT - 1)) + ' / ' + kanjiNumber(ROOM_COUNT);
+        const label = roomKanji(Math.min(room, ROOM_COUNT - 1)) + ' / ' + daijiNumber(ROOM_COUNT);
         if (progressNumber.dataset.label !== label) {
           progressNumber.dataset.label = label;
           progressNumber.replaceChildren(roomRuby(label, roomNumber(Math.min(room, ROOM_COUNT - 1)) + ' / ' + ROOM_COUNT));
