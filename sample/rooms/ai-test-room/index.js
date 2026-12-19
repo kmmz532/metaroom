@@ -820,10 +820,27 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       return set;
     });
     let sceneIndex = 0;
+    // Each scene has a different choreography, so changing scenery also
+    // changes the miniature performance rather than just its palette.
+    let stageTime = 0;
+    hooks.on('frame', dt => {
+      if (!group.visible) return;
+      stageTime = (stageTime + dt) % (Math.PI * 20);
+      props[sceneIndex].children.forEach((prop, i) => {
+        const phase = stageTime + i * Math.PI * 2 / 3;
+        prop.position.z = -0.15 + Math.sin(phase) * 0.22;
+        prop.rotation.y = Math.sin(phase * 0.5) * 0.45;
+        prop.rotation.z = sceneIndex === 0 ? Math.sin(phase) * 0.12 : 0;
+      });
+    });
     const updateStage = () => {
       ground.material.color.setHex(scenes[sceneIndex].ground);
       backdrop.material.color.setHex(scenes[sceneIndex].sky);
-      props.forEach((set, i) => { set.visible = i === sceneIndex; });
+      stageTime = 0;
+      props.forEach((set, i) => {
+        set.visible = i === sceneIndex;
+        set.children.forEach(prop => { prop.position.z = -0.15; prop.rotation.set(0, 0, 0); });
+      });
     };
     updateStage();
     colliders.push({ minX: x + stage.x - 1.4, maxX: x + stage.x + 1.4,
