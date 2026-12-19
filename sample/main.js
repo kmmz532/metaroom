@@ -7,6 +7,7 @@ import help from './plugins/help/index.js';
 import { createLobby } from './rooms/lobby/index.js';
 import { GARDEN, HOTEL_SITE } from './rooms/garden/index.js';
 import { installGarden } from './rooms/garden/install.js';
+import { FAMBIA_FACTORY_AREA, FAMBIA_FACTORY_GATE, installFambiaFactory } from './rooms/fambia-factory/index.js';
 import { installAiTestRoom } from './rooms/ai-test-room/index.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
@@ -108,6 +109,8 @@ const { colliders, seats, surfaceAt } = createLobby(roomGroup, HALF, CEILING);
 
 // ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 48 m × 奥行き 48 m） ----
 const garden = installGarden(app, gardenGroup);
+// ---- Fambia Factory（工業化・アイテム変換ゲームの入口。ゲーム本体はこのエリアから拡張する） ----
+const fambiaFactory = installFambiaFactory(app);
 
 // ---- エリア（歩ける空間。createPlayer が今いるエリアの範囲にプレイヤーとカメラを収める） ----
 host.registries.register('area', 'room', {
@@ -119,17 +122,37 @@ host.registries.register('area', 'room', {
 });
 
 // ---- ポータル（portal プラグイン。入ると、もう一方のエリアのポータルの前へ移る） ----
+const areaGroups = { room: roomGroup, garden: gardenGroup, [FAMBIA_FACTORY_AREA]: fambiaFactory.group };
 const gates = [
-  { id: 'to-garden', areas: ['room', 'garden'], at: [-2.5, -HALF + 0.3], rotation: 0, color: 0x38bdf8,
+  { id: 'to-garden', destinationId: 'to-room', areas: ['room', 'garden'], at: [-2.5, -HALF + 0.3], rotation: 0, color: 0x38bdf8,
     name: t('sample.portal.garden'), view: 'garden/portal-view' },
   {
     id: 'to-room',
+    destinationId: 'to-garden',
     areas: ['garden', 'room'],
     at: [GARDEN.x, GARDEN.z + GARDEN.half - 0.5],
     rotation: Math.PI,
     color: 0xf472b6,
     name: t('sample.portal.room'),
     view: 'lobby/portal-view'
+  },
+  {
+    id: 'to-fambia-factory',
+    destinationId: 'from-fambia-factory',
+    areas: ['garden', FAMBIA_FACTORY_AREA],
+    at: [GARDEN.x - 2.4, GARDEN.z + 21],
+    rotation: Math.PI,
+    color: 0xf59e0b,
+    name: t('sample.portal.fambiaFactory')
+  },
+  {
+    id: 'from-fambia-factory',
+    destinationId: 'to-fambia-factory',
+    areas: [FAMBIA_FACTORY_AREA, 'garden'],
+    at: [FAMBIA_FACTORY_GATE.x, FAMBIA_FACTORY_GATE.z],
+    rotation: 0,
+    color: 0x22c55e,
+    name: t('sample.portal.fambiaGarden')
   }
 ];
 host.use(portalGate({ showView: loadPref('sample:portal-view', true, (value) => typeof value === 'boolean') }));
@@ -139,7 +162,7 @@ for (const def of gates) {
   });
   def.gate.position.set(def.at[0], 0, def.at[1]);
   def.gate.rotation.y = def.rotation;
-  (def.areas[0] === 'room' ? roomGroup : gardenGroup).add(def.gate);
+  areaGroups[def.areas[0]].add(def.gate);
 }
 // 移った先は、向こうのポータルの1.2 m 手前で、ポータルに背を向ける
 const exitOf = (id) => {
@@ -204,8 +227,7 @@ host.use(
       isJumping: () => movement.jump.active,
       isProne: () => movement.isProne()
     },
-    portals: gates.map(({ id, areas, gate, name }) => {
-      const other = id === 'to-garden' ? 'to-room' : 'to-garden';
+    portals: gates.map(({ id, areas, gate, name, destinationId }) => {
       return {
         id,
         areas,
@@ -214,8 +236,8 @@ host.use(
         reach: 0.5,
         auto: () => autoPortal,
         teleport: true,
-        destination: () => exitOf(other),
-        facing: () => exitOf(other).facing
+        destination: () => exitOf(destinationId),
+        facing: () => exitOf(destinationId).facing
       };
     })
   })
