@@ -162,3 +162,26 @@ test('AI explores optional side-room chests before advancing when asked to searc
   assert.equal(run.next, room);
   assert.equal(new Set(actions).size, actions.length);
 });
+
+test('hard pursuit chooses a visible numbered sign rather than the hidden correct flag', () => {
+  const room = 33, run = createShojiRun(123, room, 'hard');
+  const spatial = spatialWorld(run);
+  const position = spatial.spawn(room);
+  const body = { id: 'ai', position, heading: 0 };
+  const doors = [
+    { room, index: 0, correct: true, target: { x: position.x, z: position.z + .3 } },
+    { room, index: 1, correct: false, target: { x: position.x + .2, z: position.z + .3 } }
+  ];
+  const world = { ...spatial, colliders: () => [], lowClearance: () => false, isHidden: () => false,
+    chests: [], charms: [], lamps: [], shelters: [], doors, exitSign: door => door.index === 1 };
+  const actions = [];
+  const adapter = createShojiCompanion({ session: () => run, world, paused: () => false,
+    join() {}, leave() {}, partyId: id => id, reachable: () => true,
+    act: (id, kind, index, slot) => { actions.push({ kind, index, slot }); return true; } });
+  adapter.update(body, 'open', .1);
+  run.visit(room);
+  run.tick(3, { room, cooperative: true });
+  assert.equal(run.encounter?.phase, 'chase');
+  adapter.update(body, 'open', .1);
+  assert.deepEqual(actions, [{ kind: 'door', index: room, slot: 1 }]);
+});
