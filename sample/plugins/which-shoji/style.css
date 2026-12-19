@@ -1,0 +1,39 @@
+.which-shoji-progress {
+  position: fixed;
+  top: max(60px, calc(env(safe-area-inset-top) + 42px));
+  left: 16px;
+  z-index: 12;
+  padding: 7px 12px;
+  border: 1px solid #c8ad7566;
+  border-radius: 5px;
+  background: #281e19da;
+  color: #f4e4c6;
+  font: 600 18px/1.15 Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.which-shoji-progress[hidden] { display: none; }
+.which-shoji-ledger-content {
+  height: 100%;
+  overflow: auto;
+  padding: 4cqw;
+  box-sizing: border-box;
+  background: #e9debf;
+  color: #392a20;
+  font: 500 clamp(14px, 4cqw, 22px)/1.45 serif;
+}
+.which-shoji-ledger-content h2, .which-shoji-ledger-content h3 { margin: 0 0 .5em; }
+.which-shoji-ledger-content p { margin: 0 0 .8em; }
+.which-shoji-ledger-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2cqw;
+}
+.which-shoji-ledger-slots button {
+  min-height: 44px;
+  font: inherit;
+  color: #f4e6c7;
+  background: #634632;
+  border: 1px solid #8d7754;
+}
+.which-shoji-ledger-slots button:disabled { opacity: .45; }

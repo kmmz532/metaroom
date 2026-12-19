@@ -66,6 +66,11 @@
   "sample.shoji.leave": "庭園に戻る",
   "sample.shoji.open": "障子を開ける",
   "sample.shoji.guide": "掛け軸の印を手掛かりに、正しい障子を選ぼう。",
-  "sample.shoji.wrong": "この先には何もない。掛け軸をもう一度見てみよう。",
-  "sample.shoji.clear": "旅館の出口にたどり着いた。"
+  "sample.shoji.wrong": "何かがいる。別の障子を探そう。",
+  "sample.shoji.clear": "旅館から脱出した。間違えた障子：{mistakes}回",
+  "sample.shoji.ledger": "宿帳",
+  "sample.shoji.read": "宿帳を開く",
+  "sample.shoji.checkpoints": "中間地点から再開",
+  "sample.shoji.saved": "宿帳に中間地点を記録した。",
+  "sample.shoji.resumed": "{room}号室から再開した。"
 }

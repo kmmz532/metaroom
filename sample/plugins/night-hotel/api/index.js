@@ -4,3 +4,4 @@ export { createStamina, EXHAUSTION_ACTION, EXHAUSTION_SECONDS } from './stamina.
 export { createHostWatch } from './connection-watch.js';
 export { failureFrame } from './failure-sequence.js';
 export { assistProgress, clearApproach, resolvedApproach, directAssist, shortApproach } from './interaction-assist.js';
+export { createCheckpointStore } from './checkpoint-store.js';

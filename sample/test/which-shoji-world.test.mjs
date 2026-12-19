@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { createWhichShoji } from '../rooms/which-shoji/index.js';
+import { createShojiPlan } from '../rooms/which-shoji/layout.js';
+
+test('the streamed world keeps a bounded door set including on checkpoint resume and backward travel', () => {
+  const previous = globalThis.document;
+  const context = new Proxy({}, { get: (target, key) => target[key] ?? (() => {}) });
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => context }) };
+  const scene = new THREE.Group(), world = createWhichShoji(scene);
+  const camera = { position: { y: 1.5 } }, plan = createShojiPlan(73);
+  try {
+    world.reset(plan);
+    for (const _step of world.build()) { /* exhaust the initial incremental build */ }
+    assert.ok(world.terminal());
+    assert.equal(world.doors.length, 6);
+    // Mats and the underlying wide wooden slabs must not share a top plane.
+    const matTops = [], slabTops = [];
+    scene.traverse(node => {
+      if (!node.isMesh) return;
+      if (node.scale.y === .024 && node.material?.map) matTops.push(node.position.y + node.scale.y / 2);
+      if (node.scale.x === 8.4 && node.scale.z === 7.2 && node.scale.y === .10) slabTops.push(node.position.y + node.scale.y / 2);
+    });
+    assert.ok(matTops.length && slabTops.length);
+    assert.ok(Math.min(...matTops) > Math.max(...slabTops) + .01);
+    world.markProgress(55);
+    for (const i of [1, 2, 50, 51, 49, 0]) {
+      world.update(.016, camera, i);
+      assert.ok(world.doors.length <= 12);
+      for (const door of world.doors) assert.equal(door.correct, plan[door.room].crests[door.index] === plan[door.room].clue);
+    }
+    assert.ok(world.terminal());
+    world.reset(plan, 90);
+    world.update(.016, camera, 90);
+    assert.equal(world.terminal(), null);
+    assert.ok(world.doors.every(d => d.room >= 90));
+    assert.ok(world.doors.every(d => !d.open));
+    world.markProgress(100);
+    world.update(.016, camera, 100);
+    assert.ok(world.doors.every(d => d.room >= 98));
+    assert.ok(world.doors.filter(d => d.correct).every(d => d.open));
+  } finally {
+    world.dispose();
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});

@@ -1,12 +1,18 @@
 import * as THREE from 'three';
-import { clearApproach, shortApproach } from '../night-hotel/api/index.js';
+import { clearApproach, shortApproach, createCheckpointStore } from '../night-hotel/api/index.js';
+import { createSurfaceView } from 'metaroom/ui/surface-view.js';
+import { reducedMotion } from 'metaroom/reduced-motion.js';
+import { createShojiRun } from './game.js';
+import './style.css';
 import { createWhichShoji } from '../../rooms/which-shoji/index.js';
-import { CREST_LABELS, ENTRY, EXIT, ROOMS, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, roomAt } from '../../rooms/which-shoji/layout.js';
+import { CREST_LABELS, CHECKPOINTS, ENTRY, EXIT, ROOM_COUNT, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, SPAWN, roomAt, roomNumber, roomSpawn, surfaceAt } from '../../rooms/which-shoji/layout.js';
 import { GARDEN } from '../../rooms/garden/layout.js';
 import { RYOKAN_SITE } from '../../rooms/garden/ryokan-site.js';
 
 const GATE = { x: GARDEN.x + RYOKAN_SITE.x, z: GARDEN.z + RYOKAN_SITE.entranceZ };
 const RETURN = { x: GATE.x, z: GARDEN.z + RYOKAN_SITE.returnZ };
+const checkpoints = createCheckpointStore('metaroom.which-shoji.checkpoints.v1', CHECKPOINTS);
+const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 export default function whichShoji() {
   return {
@@ -18,6 +24,43 @@ export default function whichShoji() {
       group.visible = false; scene.add(group);
       const world = createWhichShoji(group);
       const active = () => portal.area() === SHOJI_AREA;
+      let run = null, lastSaved = -1;
+      const progress = document.createElement('div');
+      progress.className = 'which-shoji-progress'; progress.hidden = true;
+      document.body.append(progress);
+      const ledger = createSurfaceView({ camera, modal: context.app.modal, hooks, id: 'which-shoji-ledger',
+        label: t('sample.shoji.ledger'), closeLabel: t('metaroom.dialog.close'), className: 'which-shoji-ledger' });
+      const currentRoom = () => roomAt(player.group.position.z - SHOJI_ORIGIN.z);
+      function startRun(value, start = 0) {
+        run = createShojiRun(value, start); lastSaved = -1;
+        world.reset(run.plan, start);
+      }
+      function resume(room, value) {
+        if (!active() || currentRoom() !== 0 || !CHECKPOINTS.includes(room)) return;
+        ledger.close({ instant: true }); startRun(value, room - 1);
+        const position = roomSpawn(room - 1);
+        player.group.position.set(position.x, 0, position.z);
+        player.group.rotation.y = Math.PI; player.view.setYaw(Math.PI); player.view.setPitch(0);
+        player.sitting.reset(); player.movement.resetPosture();
+        showToast(t('sample.shoji.resumed', { room: roomNumber(room - 1) }));
+      }
+      function openLedger() {
+        const terminal = world.terminal();
+        if (!active() || currentRoom() !== 0 || !terminal || !shortApproach(player.group.position, terminal.target, 1.4)) return;
+        const body = document.createElement('div'); body.className = 'which-shoji-ledger-content';
+        const title = document.createElement('h2'); title.textContent = t('sample.shoji.ledger'); body.append(title);
+        const hint = document.createElement('p'); hint.textContent = t('sample.shoji.guide'); body.append(hint);
+        const heading = document.createElement('h3'); heading.textContent = t('sample.shoji.checkpoints'); body.append(heading);
+        const grid = document.createElement('div'); grid.className = 'which-shoji-ledger-slots'; body.append(grid);
+        let saves = {};
+        try { saves = checkpoints.load(window.localStorage); } catch { /* Storage may be unavailable. */ }
+        for (const room of CHECKPOINTS) {
+          const button = document.createElement('button'); button.type = 'button'; button.className = 'btn';
+          button.textContent = roomNumber(room - 1); button.disabled = saves[room] === undefined;
+          button.addEventListener('click', () => resume(room, saves[room])); grid.append(button);
+        }
+        ledger.open({ object: terminal.object, center: [0, 0, 0], size: terminal.size }, body);
+      }
       const doorReach = 1.45;
       // Check the same short, unobstructed approach used for hotel interactions.
       const canReachDoor = (position, door) => shortApproach(position, door.target, doorReach) &&
@@ -38,19 +81,35 @@ export default function whichShoji() {
       });
       const back = leave('which-shoji-back', ENTRY);
       const finish = leave('which-shoji-exit', EXIT,
-        () => ROOMS.every((_, i) => world.doors.some(d => d.room === i && d.correct && d.open)));
+        () => Boolean(run?.ready));
       hooks.on('portal:enter', ({ id }) => {
         if (id === 'which-shoji-entrance') {
-          world.reset();
+          startRun(seed());
           showToast(t('sample.shoji.guide'));
         }
-        if (id === 'which-shoji-exit') showToast(t('sample.shoji.clear'));
+        if (id === 'which-shoji-exit' && run?.finish()) showToast(t('sample.shoji.clear', { mistakes: run.mistakes }));
+        if (id === 'which-shoji-back') run = null;
       });
-      hooks.filter('floor:surface', surface => active() ? 'wood' : surface);
+      hooks.filter('floor:surface', (surface, { x, y, z }) => active() ? surfaceAt(x - SHOJI_ORIGIN.x, y, z - SHOJI_ORIGIN.z) : surface);
+      context.menu.add('tools', () => [{ label: t('sample.shoji.leave'), icon: 'door-open', order: 35, visible: active, run: () => {
+        if (!active() || portal.isUsing()) return;
+        ledger.close({ instant: true }); run = null;
+        portal.setArea('garden'); player.group.position.set(RETURN.x, 0, RETURN.z);
+        player.group.rotation.y = 0; player.view.setYaw(0); player.view.setPitch(0);
+        player.sitting.reset(); player.movement.resetPosture();
+      } }]);
+      context.register('interactable', 'which-shoji-ledger', {
+        action() {
+          const terminal = world.terminal();
+          if (!active() || currentRoom() !== 0 || !terminal || !shortApproach(player.group.position, terminal.target, 1.4)) return null;
+          return { target: terminal.target, name: t('sample.shoji.ledger'), verb: t('sample.shoji.read'), reach: 1.4, dialog: true, run: openLedger };
+        }
+      });
       context.register('interactable', 'which-shoji-door', {
         action() {
-          if (!active()) return null;
-          const pos = player.group.position, room = roomAt(pos.z - SHOJI_ORIGIN.z);
+          if (!active() || !run) return null;
+          const pos = player.group.position, room = currentRoom();
+          if (run.next !== room) return null;
           let best = null, near = doorReach;
           for (const door of world.doors) {
             if (door.room !== room || door.open) continue;
@@ -62,21 +121,35 @@ export default function whichShoji() {
           return {
             target: door.target, name: CREST_LABELS[door.crest], verb: t('sample.shoji.open'), reach: doorReach,
             run: () => {
-              if (!active() || door.open || roomAt(player.group.position.z - SHOJI_ORIGIN.z) !== door.room ||
-                  !canReachDoor(player.group.position, door)) return;
+              if (!active() || !run || door.open || currentRoom() !== door.room ||
+                  !world.doors.includes(door) || !canReachDoor(player.group.position, door)) return;
+              const result = run.select(door.room, door.index);
+              if (!result) return;
               door.open = true;
-              if (!door.correct) {
+              if (result === 'wrong') {
                 door.timeout = 1.9;
                 showToast(t('sample.shoji.wrong'));
-              }
+              } else world.markProgress(run.next);
             }
           };
         }
       });
-      hooks.on('frame', dt => { if (active()) world.update(dt, camera); });
+      hooks.on('frame', dt => {
+        const playing = active() && Boolean(run);
+        progress.hidden = !playing;
+        if (!playing) { if (ledger.active()) ledger.close({ instant: true }); return; }
+        const room = currentRoom();
+        world.update(dt, camera, room, reducedMotion.matches);
+        const label = roomNumber(Math.min(room, ROOM_COUNT - 1)) + ' / ' + ROOM_COUNT;
+        if (progress.textContent !== label) progress.textContent = label;
+        if (room !== lastSaved && room <= run.next && CHECKPOINTS.includes(room + 1)) {
+          lastSaved = room;
+          try { if (checkpoints.save(window.localStorage, room + 1, run.seed)) showToast(t('sample.shoji.saved')); } catch { /* Storage may be unavailable. */ }
+        }
+      });
       context.onDispose(() => {
         inward(); back(); finish();
-        world.dispose();
+        ledger.dispose(); progress.remove(); world.dispose();
       });
     }
   };
