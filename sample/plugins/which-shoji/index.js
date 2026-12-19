@@ -47,8 +47,11 @@ export default function whichShoji() {
       const staminaMeter = document.createElement('progress'); staminaMeter.className = 'which-shoji-stamina'; staminaMeter.max = 100;
       staminaMeter.setAttribute('aria-label', t('sample.shoji.stamina'));
       progress.append(progressTitle, progressNumber, progressRule, progressItems, staminaMeter);
-      document.body.append(progress);
-      const touchUi = createHotelTouchUi({ hud: progress, app: context.app, hooks, player, t });
+      const gameHud = document.createElement('section');
+      gameHud.className = 'night-hotel-hud which-shoji-hud'; gameHud.hidden = true;
+      const vignette = document.createElement('div'); vignette.className = 'night-hotel-vignette';
+      gameHud.append(vignette, progress); document.body.append(gameHud);
+      const touchUi = createHotelTouchUi({ hud: gameHud, app: context.app, hooks, player, t });
       let touchActive = false;
       const ledger = createSurfaceView({ camera, modal: context.app.modal, hooks, id: 'which-shoji-ledger',
         label: t('sample.shoji.ledger'), closeLabel: t('metaroom.dialog.close'), className: 'which-shoji-ledger' });
@@ -294,6 +297,7 @@ export default function whichShoji() {
           if (playing) touchUi.enter(); else touchUi.leave();
         }
         if (playing) touchUi.update(Boolean(run.failure), Boolean(run.failure || run.complete));
+        gameHud.hidden = !playing;
         progress.hidden = !playing;
         if (!playing) { curtain.hidden = true; if (ledger.active()) ledger.close({ instant: true }); return; }
         const room = currentRoom(), pos = player.group.position;
@@ -306,6 +310,8 @@ export default function whichShoji() {
         if (lastWards !== run.wards) { lastWards = run.wards; playSound('key'); showToast(t('sample.shoji.warded')); }
         world.update(dt, camera, room, reducedMotion.matches, run);
         const e = run.encounter;
+        gameHud.dataset.phase = run.failure ? 'failed' : e?.phase || 'playing';
+        gameHud.dataset.hidden = String(hidden);
         const cue = e ? e.room + ':' + e.phase + ':' + e.pass : '';
         if (cue !== lastCue) {
           if (e) playSound(e.kind === 'listener' ? 'listener' : 'warning', .7);
@@ -347,7 +353,7 @@ export default function whichShoji() {
       context.onDispose(() => {
         if (touchActive) touchUi.leave();
         inward(); back(); finish();
-        ledger.dispose(); progress.remove(); curtain.remove(); world.dispose();
+        ledger.dispose(); gameHud.remove(); curtain.remove(); world.dispose();
       });
     }
   };
