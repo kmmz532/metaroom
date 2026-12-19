@@ -113,7 +113,7 @@ const { colliders, seats, surfaceAt } = createLobby(roomGroup, HALF, CEILING);
 
 // ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 48 m × 奥行き 48 m） ----
 const garden = installGarden(app, gardenGroup);
-const fambiaFactoryWorld = createFambiaFactoryRoom(fambiaFactoryRoot);
+const fambiaFactoryWorld = createFambiaFactoryRoom(fambiaFactoryRoot, app);
 fambiaFactoryRoot.visible = false;
 host.use(fambiaFactory());
 
