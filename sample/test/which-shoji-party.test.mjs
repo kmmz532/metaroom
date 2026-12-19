@@ -1,11 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createShojiRun } from '../plugins/which-shoji/game.js';
-import { createShojiCompanion, shojiDoorChoice, inShoji, shojiHorrorPhase, shojiFearPhase } from '../plugins/which-shoji/companion-game.js';
+import { createShojiCompanion, shojiDoorChoice, shojiHorrorPhase, shojiFearPhase } from '../plugins/which-shoji/companion-game.js';
 import { fearAction, fearLevel } from '../plugins/night-hotel/api/fear-state.js';
 import { createFearFace } from '../plugins/surprised/scared-face.js';
 import { updateShojiParty } from '../plugins/which-shoji/party.js';
-import { createShojiPlan, partyRoomWindow, roomSpawn, SHOJI_ORIGIN } from '../rooms/which-shoji/layout.js';
+import { createShojiPlan, partyRoomWindow, SHOJI_ORIGIN } from '../rooms/which-shoji/layout.js';
+
+import { createShojiSpatialMap } from '../rooms/which-shoji/spatial.js';
+function spatialWorld(run) {
+  const map = createShojiSpatialMap(run.plan);
+  return { ...map, roomAt: map.locate, contains: p => map.locate(p) >= 0 };
+}
 
 test('AI reads visible clues and numbered exit for every room without using key slots', () => {
   for (const seed of [0, 1, 19, 987]) {
@@ -18,19 +24,20 @@ test('AI reads visible clues and numbered exit for every room without using key 
 test('AI enters by placement, waits in reception and searches each reachable chest', () => {
   const run = createShojiRun(123, 0);
   const body = { id: 'ai', position: { x: 0, z: 0 }, heading: Math.PI };
-  const people = [{ id: 'local', position: roomSpawn(0), yaw: Math.PI }];
+  const spatial = spatialWorld(run);
+  const people = [{ id: 'local', position: spatial.spawn(0), yaw: Math.PI }];
   let joined, action;
-  const world = { colliders: () => [], lowClearance: () => false, isHidden: () => false, chests: [], charms: [], lamps: [], doors: [] };
+  const world = { ...spatial, colliders: () => [], lowClearance: () => false, isHidden: () => false, chests: [], charms: [], lamps: [], doors: [] };
   const adapter = createShojiCompanion({ session: () => run, world, paused: () => false, join: id => { joined = id; }, leave() {},
     partyId: id => id, reachable: () => true, act: (id, kind, room, index) => { action = { kind, room, index }; return run.search(room, index, id); } });
   assert.equal(adapter.update(body, 'follow', .1, { auto: true, people }).place, true);
   assert.equal(joined, body.id);
-  body.position = roomSpawn(0);
+  body.position = spatial.spawn(0);
   adapter.update(body, 'follow', .1, { auto: true, people });
   assert.equal(action, undefined);
   run.select(0, shojiDoorChoice(run.plan[0], 0));
-  body.position = roomSpawn(1);
-  people[0].position = roomSpawn(1);
+  body.position = spatial.spawn(1);
+  people[0].position = spatial.spawn(1);
   world.chests = [0, 1, 2].map(slot => ({ room: 1, slot, target: { x: body.position.x + slot * .2, z: body.position.z } }));
   adapter.update(body, 'follow', .1, { auto: true, people });
   assert.deepEqual(action, { kind: 'search', room: 1, index: 0 });
@@ -38,8 +45,8 @@ test('AI enters by placement, waits in reception and searches each reachable che
     adapter.update(body, 'search', .1, { auto: false, people });
     assert.equal(action.index, 1);
   }
-  assert.equal(inShoji(body.position), true);
-  assert.equal(inShoji({ x: SHOJI_ORIGIN.x, z: 100 }), false);
+  assert.equal(world.contains(body.position), true);
+  assert.equal(world.contains({ x: SHOJI_ORIGIN.x, z: 100 }), false);
   run.eliminate(body.id, 'chase', 1);
   assert.equal(adapter.update(body, 'follow', .1, { people }).visible, false);
   run.revive(body.id);
@@ -58,15 +65,16 @@ test('an AI amulet protects the whole exposure, not just one frame', () => {
     for (let i = 0; i < plan.order.length; i++) run.select(room, shojiDoorChoice(plan, i));
   }
   // Exercise the same exposure across multiple frames using a deterministic fixture.
-  const position = roomSpawn(13);
+  const spatial = spatialWorld(run);
+  const position = spatial.spawn(13);
   const encounter = { room: 13, kind: 'procession', phase: 'passing', time: 1, duration: 2.6, pass: 0 };
   const fixture = { encounter, failureFor: id => run.failureFor(id), eliminate: (...args) => run.eliminate(...args) };
   const motion = new Map();
-  for (let frame = 0; frame < 10; frame++) updateShojiParty(fixture, [{ id: 'ai', position }], motion, .1, () => false);
+  for (let frame = 0; frame < 10; frame++) updateShojiParty(fixture, [{ id: 'ai', position }], motion, .1, () => false, spatial);
   assert.equal(run.wards, 1);
   assert.equal(run.failureFor('ai'), null);
   encounter.pass = 1;
-  updateShojiParty(fixture, [{ id: 'ai', position }], motion, .1, () => false);
+  updateShojiParty(fixture, [{ id: 'ai', position }], motion, .1, () => false, spatial);
   assert.equal(run.failureFor('ai').reason, 'procession');
 });
 
@@ -78,9 +86,10 @@ test('room windows retain separated party members without generating intervening
 
 test('MetAI shares Shoji fear, gaze and recovery for nearby threats and wrong doors', () => {
   const run = createShojiRun(123, 3);
-  const body = { id: 'ai', position: roomSpawn(3), heading: Math.PI };
-  const people = [{ id: 'local', position: roomSpawn(3), yaw: Math.PI }];
-  const world = { colliders: () => [], lowClearance: () => false, isHidden: () => false,
+  const spatial = spatialWorld(run);
+  const body = { id: 'ai', position: spatial.spawn(3), heading: Math.PI };
+  const people = [{ id: 'local', position: spatial.spawn(3), yaw: Math.PI }];
+  const world = { ...spatial, colliders: () => [], lowClearance: () => false, isHidden: () => false,
     chests: [], charms: [], lamps: [], doors: [], shelters: [] };
   const adapter = createShojiCompanion({ session: () => run, world, paused: () => false, join() {}, leave() {},
     partyId: id => id, reachable: () => false, act: () => false });
@@ -97,9 +106,9 @@ test('MetAI shares Shoji fear, gaze and recovery for nearby threats and wrong do
   assert.equal(disabled.hotelGaze, 0);
   run.tick(100, { room: 3, cooperative: true });
   assert.equal(next().action.hotelFear, 1);
-  body.position = roomSpawn(0);
+  body.position = spatial.spawn(0);
   assert.equal(next().action.hotelFear, 0);
-  body.position = roomSpawn(3);
+  body.position = spatial.spawn(3);
   run.tick(100, { room: 3, cooperative: true });
   assert.equal(next().action.hotelFear, 0);
   world.doors.push({ room: 3, timeout: 1 });

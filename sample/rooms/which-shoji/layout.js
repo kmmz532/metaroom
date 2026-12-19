@@ -23,7 +23,8 @@ export const CHAPTERS = Object.freeze([
   chapter('sealed', 0xe49d82, 3.9, 'mask', 3.3, ['store', 'old', 'gallery', 'hall', 'corridor', 'guest'])
 ]);
 export const chapterAt = index => CHAPTERS[Math.max(0, Math.min(CHAPTERS.length - 1, Math.floor(index / 20)))];
-const mazeRoom = index => [16, 28, 38, 58, 68, 88].includes(index);
+const mazeRooms = new Set([5, 16, 28, 38, 58, 68, 88]);
+const mazeRoom = index => mazeRooms.has(index);
 const roomType = index => index === 0 ? 'reception' : mazeRoom(index) ? 'maze' :
   chapterAt(index).types[(index - 1) % chapterAt(index).types.length];
 const puzzleRule = index => index >= 80 ? (index % 3 !== 2 ? 'missing' : 'match') :
@@ -43,16 +44,19 @@ function gameplayFor(seed, index) {
   // Frequent crest puzzles, with guaranteed introductions to the new sequence rooms.
   const sequenceIntro = [12, 26, 42, 62, 82, 94].includes(index);
   const mode = safe || chase || mazeRoom(index) ? 'passage' : index === 1 || index === 99 ? 'key' :
-    index === 2 || sequenceIntro ? 'puzzle' : roll < .29 ? 'passage' : roll < .54 ? 'key' : 'puzzle';
+    index === 2 || sequenceIntro ? 'puzzle' : roll < .50 ? 'passage' : roll < .74 ? 'key' : 'puzzle';
   let threat = null;
   if (chase) threat = 'chase';
   else if (index === 3) threat = 'procession';
   else if (index === 99) threat = 'echo';
-  else if (!safe && index > 3 && (index % 10 === 3 || index % 10 === 7)) {
+  else if (!safe && index > 3 && !mazeRoom(index) &&
+      (index % 10 === 3 || index % 10 === 7 ? gameplayRoll(seed, index, 211) < .65 : gameplayRoll(seed, index, 211) < .12)) {
     const roll = gameplayRoll(seed, index, 119);
     threat = index >= 20 && roll < .32 ? 'echo' : roll < .65 ? 'listener' : 'procession';
   }
-  return { mode, threat, loot: mode === 'passage' && !threat && !safe && !chase && gameplayRoll(seed, index, 57) < .22, amulet: safe && !chase && index % 20 === 10, keySlot: Math.floor(gameplayRoll(seed, index, 41) * 3) };
+  // Harmless unease breaks the association between a flickering lantern and a guaranteed attack.
+  const unease = index > 3 && !safe && !threat && !mazeRoom(index) && mode === 'passage' && gameplayRoll(seed, index, 229) < .18;
+  return { mode, threat, unease, loot: mode === 'passage' && !threat && !safe && !chase && gameplayRoll(seed, index, 57) < .22, amulet: safe && !chase && index % 20 === 10, keySlot: Math.floor(gameplayRoll(seed, index, 41) * 3) };
 }
 export const CHECKPOINTS = Object.freeze(Array.from({ length: 9 }, (_, i) => 11 + i * 10));
 export const roomNumber = index => String(index + 1).padStart(3, '0');
@@ -164,10 +168,9 @@ export function pursuitScreens(plan) {
 
 // Keep puzzle numbering independent from physical placement.
 export function createShojiRoomChain(plan) {
-  const turns = new Set([16, 28, 38, 58, 68, 88]);
   return placeRoomChain(Array.from({ length: plan.length + 1 }, (_, index) => ({
     centre: roomCentre(index), width: ROOM_WIDTH, depth: ROOM_DEPTH,
     entryX: 0, exitX: plan[index] ? doorPositions(plan[index])[plan[index].crests.indexOf(plan[index].clue)] : 0,
-    mirror: plan[index]?.clueSide ?? 1, turn: turns.has(index), chaseTurn: index === 52
+    mirror: plan[index]?.clueSide ?? 1, turn: mazeRoom(index)
   })), { origin: { x: SHOJI_ORIGIN.x, z: SHOJI_ORIGIN.z + ROOM_DEPTH / 2 } });
 }

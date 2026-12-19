@@ -1,11 +1,7 @@
 import { fearAction, fearLevel } from '../night-hotel/api/fear-state.js';
-import { ROOM_COUNT, ROOM_DEPTH, SHOJI_AREA, SHOJI_BOUNDS, SHOJI_ORIGIN, roomAt, roomSpawn } from '../../rooms/which-shoji/layout.js';
+import { ROOM_COUNT, SHOJI_AREA } from '../../rooms/which-shoji/layout.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-export const shojiRoomAt = position => roomAt(position.z - SHOJI_ORIGIN.z);
-export const inShoji = p => p && p.x >= SHOJI_BOUNDS.minX && p.x <= SHOJI_BOUNDS.maxX &&
-  p.z >= SHOJI_BOUNDS.minZ && p.z <= SHOJI_BOUNDS.maxZ;
-
 // Translate a Shoji encounter to the shared horror presentation phases.
 // Nearby companions hear a warning, but distant party members stay calm.
 export function shojiHorrorPhase(run, down = false) {
@@ -31,6 +27,7 @@ export function shojiDoorChoice(plan, step) {
 }
 
 export function createShojiCompanion({ session, world, paused, join, leave, partyId, act, reachable }) {
+  const { roomAt: locate, contains, spawn } = world;
   let previousRun, bodyRecord, down = false, crouched = false, allowLow = false, busy = false, hiding = null;
   const closest = (items, at, room, filter = () => true) => items.filter(item => item.room === room && filter(item))
     .sort((a, b) => distance(a.target, at) - distance(b.target, at))[0];
@@ -41,12 +38,9 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
     calm: () => Boolean(session() && !session().encounter),
     world: () => {
       const at = bodyRecord?.position;
-      // Do not allocate a path grid for the full 720m long corridor.
-      const centre = inShoji(at) && !down ? at.z : roomSpawn(session()?.next ?? 0).z;
-      return { boxes: () => world.colliders(allowLow), bounds: {
-        ...SHOJI_BOUNDS, minZ: Math.max(SHOJI_BOUNDS.minZ, centre - ROOM_DEPTH * 2),
-        maxZ: Math.min(SHOJI_BOUNDS.maxZ, centre + ROOM_DEPTH * 2)
-      } };
+      // Only nearby connected rooms are needed by the pathfinder.
+      const index = contains(at) && !down ? locate(at) : Math.min(ROOM_COUNT, session()?.next ?? 0);
+      return { boxes: () => world.colliders(allowLow), bounds: world.nearBounds(index) };
     },
     leave(id) { leave(id); reset(); },
     progress(id) {
@@ -55,7 +49,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       const room = run.next;
       return { room, phase: run.complete ? 'complete' : run.encounter?.phase ?? 'safe',
         danger: Boolean(run.encounter), terminal: Boolean(run.failure || run.complete), down: Boolean(run.failureFor(id)), busy,
-        hidden: Boolean(bodyRecord && world.isHidden(shojiRoomAt(bodyRecord.position), bodyRecord.position)),
+        hidden: Boolean(bodyRecord && world.isHidden(locate(bodyRecord.position), bodyRecord.position)),
         ready: !run.isBlackout(room) && (run.plan[room]?.mode !== 'key' || run.hasKey(room)) };
     },
     situation() {
@@ -70,9 +64,9 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
     },
     update(body, order, _dt, { auto = false, people = [] } = {}) {
       const run = session(), at = body.position;
-      const room = shojiRoomAt(at);
-      const startled = world.doors.some(door => door.room === room && door.timeout > 0);
-      const level = inShoji(at) ? fearLevel(shojiFearPhase(run, room, Boolean(run?.failureFor(body.id)), startled)) : 0;
+      const room = locate(at);
+      const startled = world.doors.some(door => door.room === room && door.timeout > 0) || Boolean(run?.plan[room]?.unease && run.isDimmed(room));
+      const level = contains(at) ? fearLevel(shojiFearPhase(run, room, Boolean(run?.failureFor(body.id)), startled)) : 0;
       const base = {
         order, say: [], action: { area: SHOJI_AREA, ...fearAction(level) },
         // Respect the same expression preference as the hotel companion.
@@ -85,11 +79,11 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       bodyRecord = body;
       join(body.id);
       if (run.failureFor(body.id)) { down = true; hiding = null; return { ...base, visible: false }; }
-      const friend = people.find(p => inShoji(p.position) && !run.failureFor(partyId(p.id)));
-      if (entering || down || !inShoji(at)) {
-        const anchor = down ? roomSpawn(run.checkpoint) : friend?.position ?? roomSpawn(run.next);
+      const friend = people.find(p => contains(p.position) && !run.failureFor(partyId(p.id)));
+      if (entering || down || !contains(at)) {
+        const anchor = down ? spawn(run.checkpoint) : friend?.position ?? spawn(run.next);
         down = false; hiding = null;
-        return { ...base, place: true, friend: { id: friend?.id, position: anchor, yaw: friend?.yaw ?? Math.PI } };
+        return { ...base, place: true, friend: { id: friend?.id, position: anchor, yaw: friend?.yaw ?? world.yaw(Math.min(ROOM_COUNT, run.next)) ?? Math.PI } };
       }
       const e = run.encounter;
       const solo = !friend;
@@ -125,9 +119,12 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       if (order === 'wait' && !chase && !solo) return intent({});
       const advancing = chase || solo || order === 'open' || order === 'search' || auto;
       if (!advancing || (room === 0 && run.next === 0 && order !== 'open' && !solo)) {
-        return friend ? go(friend.position, { reach: 1.7, run: false }) : intent({});
+        if (!friend) return intent({});
+        const friendRoom = locate(friend.position);
+        const goal = friendRoom > room + 1 ? spawn(room + 1) : friendRoom < room - 1 ? spawn(room - 1) : friend.position;
+        return go(goal, { reach: friendRoom === room ? 1.7 : .35, run: false });
       }
-      if (room < run.next) return go(roomSpawn(room + 1), { run: chase, crouch: crouched });
+      if (room < run.next) return go(spawn(room + 1), { run: chase, crouch: crouched });
       if (room >= ROOM_COUNT) {
         if (solo && run.ready) run.finish();
         return intent({});

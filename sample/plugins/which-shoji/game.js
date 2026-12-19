@@ -38,6 +38,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     visited.add(room);
     if (checkpoints.includes(room + 1)) checkpoint = room;
     if (plan[room].threat) startEncounter(room, plan[room].threat);
+    else if (plan[room].unease) dimmed.set(room, 3.2);
   }
   function fail(reason) {
     if (inventory.includes('charm')) {
