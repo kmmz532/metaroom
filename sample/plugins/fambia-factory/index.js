@@ -6,7 +6,8 @@ const REGISTRIES = [
   'fambia-conveyor',
   'fambia-power',
   'fambia-storage',
-  'fambia-logistics'
+  'fambia-logistics',
+  'fambia-factory'
 ];
 
 export default function fambiaFactory() {
