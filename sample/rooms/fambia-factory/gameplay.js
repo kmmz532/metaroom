@@ -1,4 +1,15 @@
 import * as THREE from 'three';
+import {
+  collectIngot,
+  collectPlate,
+  createFactoryState,
+  deliverOreToFurnace,
+  loadOreOntoConveyor,
+  mineOre,
+  startPressing,
+  startSmelting,
+  tickFactoryMachines
+} from './state.js';
 
 const box = (parent, material, x, y, z, w, h, d, bevel = 0) => {
   const geometry = bevel
@@ -24,9 +35,8 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
   const oreVein = material(0xc78b4b, { metalness: 0.35, roughness: 0.45 });
   const glow = material(0xff9b38, { emissive: 0xff5b12, emissiveIntensity: 1.5 });
   const colliders = [];
-  const inventory = { 'raw-ore': 0, 'metal-ingot': 0, 'metal-plate': 0 };
-  const furnace = { remaining: 0, output: 0, buffer: 0 };
-  const press = { remaining: 0, output: 0 };
+  const state = createFactoryState();
+  const { inventory, furnace, press } = state;
   const at = (x, z) => ({ x: origin.x + x, z: origin.z + z });
   const addCollider = (x, z, w, d, topY) => colliders.push({
     minX: origin.x + x - w / 2, maxX: origin.x + x + w / 2,
@@ -141,7 +151,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
   interact('fambia-ore-outcrop', at(4, 5.15), () => ({
     name: t('sample.factory.ore'), verb: t('sample.factory.mine'),
     run: () => {
-      inventory['raw-ore']++;
+      mineOre(state);
       notify('mined');
       renderBoard();
     }
@@ -151,8 +161,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
     verb: beltCargo.length >= 4 ? t('sample.factory.beltFull') :
       inventory['raw-ore'] > 0 ? t('sample.factory.loadBelt') : t('sample.factory.needOre'),
     run: () => {
-      if (inventory['raw-ore'] > 0 && beltCargo.length < 4) {
-        inventory['raw-ore']--;
+      if (loadOreOntoConveyor(state, beltCargo.length)) {
         const cargo = new THREE.Group();
         const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25, 0), beltCargo.length % 2 ? beltCargoMaterial : beltCargoVein);
         rock.position.y = 0.22;
@@ -175,12 +184,9 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
       furnace.buffer >= 2 ? t('sample.factory.startSmelt') : t('sample.factory.needOre'),
     run: () => {
       if (furnace.output > 0) {
-        inventory['metal-ingot'] += furnace.output;
-        furnace.output = 0;
+        collectIngot(state);
         notify('collectedIngot');
-      } else if (furnace.remaining <= 0 && furnace.buffer >= 2) {
-        furnace.buffer -= 2;
-        furnace.remaining = 3;
+      } else if (startSmelting(state)) {
         notify('smelting');
       } else if (furnace.remaining <= 0) notify('needOre');
       renderBoard();
@@ -193,12 +199,9 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
       inventory['metal-ingot'] >= 1 ? t('sample.factory.startPress') : t('sample.factory.needIngot'),
     run: () => {
       if (press.output > 0) {
-        inventory['metal-plate'] += press.output;
-        press.output = 0;
+        collectPlate(state);
         notify('collectedPlate');
-      } else if (press.remaining <= 0 && inventory['metal-ingot'] >= 1) {
-        inventory['metal-ingot']--;
-        press.remaining = 2;
+      } else if (startPressing(state)) {
         notify('pressing');
       } else if (press.remaining <= 0) notify('needIngot');
       renderBoard();
@@ -216,23 +219,23 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
       if (cargo.progress >= 5.3) {
         beltGroup.remove(cargo.group);
         beltCargo.splice(i, 1);
-        furnace.buffer++;
+        deliverOreToFurnace(state);
         notify('oreDelivered');
         changed = true;
       }
     }
+    const completed = tickFactoryMachines(state, dt);
+    if (completed.ingotReady) notify('ingotReady');
+    if (completed.plateReady) notify('plateReady');
     if (furnace.remaining > 0) {
-      furnace.remaining = Math.max(0, furnace.remaining - dt);
       furnaceFire.material.emissiveIntensity = 1.1 + Math.sin(performance.now() / 120) * 0.35;
-      if (furnace.remaining === 0) { furnace.output++; notify('ingotReady'); }
       changed = true;
     } else furnaceFire.material.emissiveIntensity = 0.25;
     if (press.remaining > 0) {
-      press.remaining = Math.max(0, press.remaining - dt);
       ram.position.y = 1.1 + Math.sin((2 - press.remaining) * Math.PI * 2) * 0.16;
-      if (press.remaining === 0) { press.output++; ram.position.y = 1.48; notify('plateReady'); }
       changed = true;
     } else ram.position.y = 1.48;
+    if (completed.ingotReady || completed.plateReady) changed = true;
     if (changed) renderBoard();
   });
 
