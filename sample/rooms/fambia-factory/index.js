@@ -44,5 +44,12 @@ export function createFambiaFactoryRoom(root) {
   const colliders = [];
   const spawn = { x: FAMBIA_FACTORY_ORIGIN.x, z: FAMBIA_FACTORY_ORIGIN.z + 5, yaw: Math.PI };
 
-  return { group, colliders, supports: [], spawn, bounds: FAMBIA_FACTORY_BOUNDS };
+  const floorSupport = {
+    minX: FAMBIA_FACTORY_BOUNDS.minX,
+    maxX: FAMBIA_FACTORY_BOUNDS.maxX,
+    minZ: FAMBIA_FACTORY_BOUNDS.minZ,
+    maxZ: FAMBIA_FACTORY_BOUNDS.maxZ,
+    topY: 0
+  };
+  return { group, colliders, supports: [floorSupport], spawn, bounds: FAMBIA_FACTORY_BOUNDS };
 }
