@@ -30,11 +30,16 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
         context.emit?.('chat:send', message);
         onSend?.(message);
       };
+      const renderMessage = (parent, text) => {
+        if (!context.hooks?.applyFilters('chat:render', false, parent, text)) {
+          parent.append(parent.ownerDocument.createTextNode(text));
+        }
+      };
       const overlay = createChatOverlay({
-        config: merged.overlay, t: translate, onSend: send, parent, toolbar,
+        config: merged.overlay, t: translate, onSend: send, parent, toolbar, renderMessage,
         suggestions: (text) => context.hooks?.applyFilters('chat:suggestions', [], text) ?? []
       });
-      const bubbles = createChatBubbles({ config: merged.bubble, parent });
+      const bubbles = createChatBubbles({ config: merged.bubble, parent, renderMessage });
       const namePreference = 'chat-show-names';
       let showNames = loadPref(namePreference, true, undefined, { share: namePreference });
       bubbles.showNames(showNames);

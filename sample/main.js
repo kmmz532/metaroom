@@ -18,6 +18,7 @@ import { bindFileDrop, bindFileInputs } from 'metaroom/ui/file-drop.js';
 import aiCompanion, { lang as aiCompanionLang } from './plugins/ai-companion/index.js';
 import avatarCustomize, { lang as avatarCustomizeLang } from 'metaroom/plugins/avatar-customize';
 import chat, { lang as chatLang } from 'metaroom/plugins/chat';
+import chatMarkdown from 'metaroom/plugins/chat-markdown';
 import command from 'metaroom/plugins/command';
 import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
 import emoteCustomize, { lang as emoteCustomizeLang } from 'metaroom/plugins/emote-customize';
@@ -302,6 +303,7 @@ host.use(shaderStyles({ prefPrefix: 'sample:' }));
 
 // ---- チャット（chat プラグインの画面。送受信はマルチプレイが行う） ----
 host.use(command());
+host.use(chatMarkdown());
 host.use(chat({ t, toolbar: document.querySelector('.toolbar') }));
 const chatUi = host.plugins.get('chat');
 // ---- マルチプレイ（multiplayer プラグイン。パネルとボタンはプラグインが作り、プレイヤーとチャットにもつなぐ） ----

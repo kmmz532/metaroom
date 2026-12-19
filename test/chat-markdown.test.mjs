@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appendChatMarkdown } from '../src/plugins/chat/chat-markdown.js';
+import { appendChatMarkdown } from '../src/plugins/chat-markdown/render.js';
 
 function render(text) {
   const doc = {
