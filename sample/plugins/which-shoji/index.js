@@ -15,6 +15,8 @@ import { chapterAt, CREST_LABELS, kanjiNumber, daijiNumber, ENTRY, EXIT, ROOM_CO
 import { GARDEN } from '../../rooms/garden/layout.js';
 import { RYOKAN_SITE } from '../../rooms/garden/ryokan-site.js';
 
+// Rooms that still say where to go; later ones show a task only when there is one.
+const INTRO_ROOMS = 3;
 const GATE = { x: GARDEN.x + RYOKAN_SITE.x, z: GARDEN.z + RYOKAN_SITE.entranceZ };
 const RETURN = { x: GATE.x, z: GARDEN.z + RYOKAN_SITE.returnZ };
 const checkpointsFor = difficulty => createCheckpointStore('metaroom.which-shoji.checkpoints.v1' + (difficulty === 'hard' ? '.hard' : ''), shojiCheckpoints(difficulty));
@@ -513,7 +515,7 @@ export default function whichShoji() {
         const plan = run.plan[room];
         const objective = !plan ? t('sample.shoji.exit') : run.isBlackout(room) ? t('sample.shoji.objective.blackout') :
           plan.mode === 'puzzle' ? t('sample.shoji.rule.' + plan.rule, { count: kanjiNumber(run.sequenceStep(room)), total: kanjiNumber(plan.order.length) }) :
-          plan.mode === 'key' && !run.hasKey(room) ? t('sample.shoji.objective.key') : t('sample.shoji.objective.passage');
+          plan.mode === 'key' && !run.hasKey(room) ? t('sample.shoji.objective.key') : room < INTRO_ROOMS ? t('sample.shoji.objective.passage') : '';
         const detail = localFailure() ? t('sample.shoji.failed') : e ?
           t('sample.shoji.encounter.' + e.kind + '.' + e.phase, { time: Math.ceil(e.duration - e.time) }) +
           (e.kind === 'chase' && world.lowClearance(pos, 1.35) ? ' · ' + t('sample.shoji.crouch') : '') : objective;
