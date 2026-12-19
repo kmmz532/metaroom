@@ -2,6 +2,7 @@
 // - 届いた発言は一定時間表示し、徐々に消す
 // - open() で入力欄を開き、Enter で送信、Esc で閉じる。開いている間は過去の発言も表示する
 // - 送信した文字列は onSend に渡す。送受信そのものはこの画面の外で行う
+import { appendChatMarkdown } from './chat-markdown.js';
 import { createElement as el } from '../../util.js';
 
 export function createChatOverlay({ config, t, onSend, suggestions = () => [], parent = document.body, toolbar }) {
@@ -68,7 +69,8 @@ export function createChatOverlay({ config, t, onSend, suggestions = () => [], p
     const atBottom = !isOpen || log.scrollHeight - log.scrollTop - log.clientHeight <= 24;
     const line = el('li', `chat-overlay-line is-${kind}`);
     if (name) line.append(el('span', 'chat-overlay-name', { textContent: name }));
-    line.append(document.createTextNode(text));
+    if (kind === 'chat' || kind === 'self') appendChatMarkdown(line, text);
+    else line.append(document.createTextNode(text));
     log.append(line);
     while (log.children.length > config.maxLines) log.firstElementChild.remove();
     if (atBottom) log.scrollTop = log.scrollHeight;

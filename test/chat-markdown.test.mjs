@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { appendChatMarkdown } from '../src/plugins/chat/chat-markdown.js';
+
+function render(text) {
+  const doc = {
+    createTextNode: (text) => text,
+    createElement: (tag) => ({ tag, children: [], append(node) { this.children.push(node); } })
+  };
+  const root = { ownerDocument: doc, children: [], append(node) { this.children.push(node); } };
+  appendChatMarkdown(root, text);
+  return root.children;
+}
+test('inline chat formatting', () => {
+  const nodes = render('**bold** *italic* ~~strike~~ `code` ***both***');
+  assert.deepEqual(nodes.filter(n => typeof n !== 'string').map(n => n.tag), ['strong', 'em', 's', 'code', 'strong']);
+  assert.equal(nodes[8].children[0].tag, 'em');
+});
+test('HTML stays literal even inside formatting', () => {
+  assert.deepEqual(render('<img src=x onerror=alert(1)>'), ['<img src=x onerror=alert(1)>']);
+  assert.equal(render('**<script>**')[0].textContent, '<script>');
+});
+test('unclosed markers and escaped markers stay literal', () => {
+  assert.deepEqual(render('**unfinished'), ['**unfinished']);
+  assert.equal(render('\\*literal').join(''), '*literal');
+});

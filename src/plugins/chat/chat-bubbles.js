@@ -1,5 +1,6 @@
 // アバターの頭上に表示名と、発言中だけ吹き出しを重ねる。
 // 3D の位置を毎フレーム画面の座標へ変換し、HTML の要素を重ねる
+import { appendChatMarkdown } from './chat-markdown.js';
 import * as THREE from 'three';
 
 export function createChatBubbles({ config, parent = document.body }) {
@@ -28,7 +29,8 @@ export function createChatBubbles({ config, parent = document.body }) {
 
   const show = (key, text, getPosition) => {
     const entry = entryFor(key, getPosition);
-    entry.bubble.textContent = text;
+    entry.bubble.replaceChildren();
+    appendChatMarkdown(entry.bubble, text);
     entry.bubble.classList.remove('is-fading');
     entry.until = performance.now() + Math.min(config.maxMs, config.baseMs + text.length * config.perCharMs);
   };
