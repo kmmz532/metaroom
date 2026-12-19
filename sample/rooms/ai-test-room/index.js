@@ -94,6 +94,72 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       }
     } : null
   });
+  // A little indoor nursery: visitors can plant, water and harvest a flower.
+  const nurseryX = 4.4, nurseryZ = -12;
+  const terracotta = material(0xb46a48);
+  const soil = material(0x48372b);
+  const leaf = material(0x477d39);
+  const petal = material(0xf2b65c);
+  box(nurseryX, 0.35, nurseryZ, 1.5, 0.7, 1.1, wood);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.22, 0.38, 16), terracotta);
+  pot.position.set(x + nurseryX, 0.89, z + nurseryZ);
+  group.add(pot);
+  const earth = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.035, 16), soil);
+  earth.position.set(x + nurseryX, 1.07, z + nurseryZ);
+  group.add(earth);
+  const plant = new THREE.Group();
+  plant.position.set(x + nurseryX, 1.08, z + nurseryZ);
+  group.add(plant);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.65, 8), leaf);
+  stem.position.y = 0.325;
+  plant.add(stem);
+  for (const side of [-1, 1]) {
+    const blade = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), leaf);
+    blade.scale.set(1.3, 0.28, 0.65);
+    blade.position.set(side * 0.13, 0.24 + (side + 1) * 0.09, 0);
+    blade.rotation.z = side * 0.45;
+    plant.add(blade);
+  }
+  const flower = new THREE.Group();
+  flower.position.y = 0.65;
+  plant.add(flower);
+  for (let i = 0; i < 5; i++) {
+    const angle = i * Math.PI * 2 / 5;
+    const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), petal);
+    bloom.position.set(Math.cos(angle) * 0.12, 0, Math.sin(angle) * 0.12);
+    bloom.scale.y = 0.55;
+    flower.add(bloom);
+  }
+  const center = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), soil);
+  flower.add(center);
+  let growth = 0, watered = false;
+  const updatePlant = () => {
+    plant.visible = growth > 0;
+    plant.scale.setScalar(0.18 + growth * 0.82);
+    flower.visible = growth >= 1;
+  };
+  updatePlant();
+  const nurseryTarget = { x: x + nurseryX - 1.1, z: z + nurseryZ };
+  host.registries.register('interactable', 'ai-test-nursery', {
+    action: () => host.plugins.get('portal')?.area() === AI_TEST_AREA ? {
+      target: nurseryTarget, reach: 0.8,
+      name: 'Flower nursery (' + (growth === 0 ? 'Empty' : growth >= 1 ? 'Blooming' : watered ? 'Growing' : 'Seedling') + ')',
+      verb: growth === 0 ? 'Plant seed' : growth >= 1 ? 'Harvest flower' : watered ? 'Growing…' : 'Water plant',
+      run: () => {
+        if (growth === 0) growth = 0.05;
+        else if (growth >= 1) { growth = 0; watered = false; }
+        else watered = true;
+        updatePlant();
+      }
+    } : null
+  });
+  hooks.on('frame', dt => {
+    if (!group.visible || !watered || growth >= 1) return;
+    growth = Math.min(1, growth + dt / 12);
+    updatePlant();
+  });
+  colliders.push({ minX: x + nurseryX - 0.75, maxX: x + nurseryX + 0.75,
+    minZ: z + nurseryZ - 0.55, maxZ: z + nurseryZ + 0.55, topY: 0.7 });
   // Partition walls leave a 3.6 m opening between the original room and annex.
   for (const side of [-1, 1]) colliders.push({
     minX: x + (side < 0 ? -6 : 1.8), maxX: x + (side < 0 ? -1.8 : 6),
