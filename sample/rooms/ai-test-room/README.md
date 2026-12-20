@@ -1,6 +1,6 @@
 # AIテストルーム
 
-AIエージェント向け: [新規作成ガイド](../../docs/ai-test-room/NEW-OBJECT.md) / [既存展示一覧](../../docs/ai-test-room/EXISTING-OBJECTS.md)
+[新規展示ガイド](../../docs/ai-test-room/NEW-OBJECT.md) / [既存展示一覧](../../docs/ai-test-room/EXISTING-OBJECTS.md)
 
 8室の展示を独立したモジュールで管理する。入口の `index.js` は部屋・共通ヘルパー・展示の登録順・ポータルを担当する。
 
@@ -18,6 +18,7 @@ AIエージェント向け: [新規作成ガイド](../../docs/ai-test-room/NEW-
 | reaction-table.js | 反応拡散のテーブル、波紋、音（部屋E、作成: Claude Haiku 5.5） |
 | flock-lantern.js | 群れて動く吊り灯籠（部屋H、作成: Claude Haiku 5.5） |
 | peg-drop.js | ピンボード形式の番制ゲーム。対戦とAIに対応（部屋H、作成: Claude Haiku 5.5） |
+| modular-sandbox.js | モジュラー・サンドボックス（部屋D、作成: plamo-3.1-prime） |
 | texture-utils.js | 展示で共有する描画テクスチャ（木目、星空、フェルト） |
 | gallery-signs.js | 星のアトラス、案内板、作者名札 |
 
