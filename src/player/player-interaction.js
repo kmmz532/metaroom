@@ -92,11 +92,14 @@ export function createPlayerInteraction(
     const effectiveDistance = distanceTo(action.target) - margin;
     if (action.approach !== false && effectiveDistance >= limit && !sitState.active) {
       const customTarget = action.approachTarget !== undefined && action.approachTarget !== null;
+      const requestedStop = Number(action.approachStopDistance);
       const state = {
         action,
-        stopDistance: customTarget
-          ? Math.max(0.05, action.approachStopDistance ?? 0.2)
-          : Math.max(0.12, limit + margin - 0.08),
+        stopDistance: Number.isFinite(requestedStop)
+          ? Math.max(0.05, requestedStop)
+          : customTarget
+            ? 0.2
+            : Math.max(0.12, limit + margin - 0.08),
         stalled: 0,
         elapsed: 0,
         lastRemaining: Infinity
