@@ -47,12 +47,16 @@ function recipeFor(state, id) { return state.recipes[id]; }
 function machineAccepts(machine, recipeId) { return Boolean(machine && (machine.accepts ?? []).includes(recipeId)); }
 export function getMachineRecipeStatus(state, machineId, recipeId, { fromInventory = false } = {}) {
   const machine = state.machines[machineId], recipe = recipeFor(state, recipeId);
-  if (!machine || !recipe || !machineAccepts(machine, recipeId)) return null;
+  if (!machine || !recipe || !machineAccepts(machine, recipeId) ||
+      !Number.isFinite(recipe.duration) || recipe.duration <= 0 ||
+      !recipe.inputs?.length || !recipe.outputs?.length) return null;
   const required = new Map();
-  for (const input of recipe.inputs ?? []) {
-    if (!Number.isInteger(input.amount) || input.amount <= 0) return null;
+  for (const input of recipe.inputs) {
+    if (!Number.isInteger(input.amount) || input.amount <= 0 || !(input.item in state.inventory)) return null;
     required.set(input.item, (required.get(input.item) ?? 0) + input.amount);
   }
+  if (recipe.outputs.some(output => !Number.isInteger(output.amount) || output.amount <= 0 ||
+      !(output.item in state.inventory))) return null;
   const missingInputs = [];
   for (const [item, amount] of required) {
     const available = (machine.inputs[item] ?? 0) + (fromInventory ? state.inventory[item] ?? 0 : 0);
