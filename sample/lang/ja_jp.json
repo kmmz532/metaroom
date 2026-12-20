@@ -1,4 +1,9 @@
 {
+  "sample.menu.locations": "場所",
+  "sample.location.garden": "庭園",
+  "sample.location.lobby": "ロビー",
+  "sample.location.hotel": "ナイトホテル（001号室）",
+  "sample.location.unavailable": "今は場所を移動できない。立ってから試してね。",
   "sample.world.clubroom": "電研部室",
   "sample.help.group.move": "移動・姿勢",
   "sample.help.group.action": "行動",
