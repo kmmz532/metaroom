@@ -128,6 +128,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   let reaction = null, reactionTime = 0, reactionEmote = null, reactionEmoteTime = 0;
   let players = ['local'], scores = { local: 0 }, streaks = { local: 0 };
   let struck = [], results = { local: [] }, winner = null;
+  let aiTurnRound = -1, aiTurnElapsed = 0;
   const threshold = () => Math.max(0.34 - round * 0.018, 0.17);
   const speed = () => (1.55 + round * 0.24) * (round % 2 ? -1 : 1);
   const fever = () => round === 4 || round === rounds - 1;
@@ -507,17 +508,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true,
     paused: () => false,
     update: (body, order, dt, { people = [] } = {}) => {
-      if (state === 'playing') {
-        joinAI(AI_ID);
-        if (currentTurn() === AI_ID) {
-          const bias = Math.sin((round + 1) * 2.17) * 1.04;
-          const desired = targetAngle + thresholdFor(AI_ID) * bias;
-          const direction = Math.sign(speed()) || 1;
-          const travel = ((desired - angle) * direction % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-          if (travel <= Math.abs(speed()) * Math.max(0, dt) + 0.012)
-            judge(AI_ID, angle);
-        }
-      }
+      if (state === 'playing') joinAI(AI_ID);
       const action = {};
       if (ai()?.isFaceEnabled?.() !== false && reactionTime > 0 && reaction)
         action.expression = reaction;
@@ -630,12 +621,22 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     // the comet frame update run on different parts of the frame lifecycle.
     if (state === 'playing' && isHost() && currentTurn() === AI_ID &&
       group.visible && ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true) {
+      if (aiTurnRound !== round) {
+        aiTurnRound = round;
+        aiTurnElapsed = 0;
+      }
+      aiTurnElapsed += dt;
       const bias = Math.sin((round + 1) * 2.17) * 1.04;
       const desired = targetAngle + thresholdFor(AI_ID) * bias;
-      const direction = Math.sign(currentSpeed) || 1;
-      const travel = ((desired - previousAngle) * direction % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-      if (travel <= Math.abs(currentSpeed) * Math.max(0, dt) + 0.012)
+      const difference = Math.abs(Math.atan2(
+        Math.sin(angle - desired), Math.cos(angle - desired)));
+      // Circular distance works in either orbit direction and across 0/2π.
+      const window = Math.max(Math.abs(currentSpeed) * Math.max(0, dt) * 1.5, 0.035);
+      if (aiTurnElapsed >= 0.25 && difference <= window)
         judge(AI_ID, angle);
+    } else if (currentTurn() !== AI_ID) {
+      aiTurnRound = -1;
+      aiTurnElapsed = 0;
     }
     if (flash > 0) {
       flash -= dt;
