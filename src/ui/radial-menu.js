@@ -94,7 +94,7 @@ export function createRadialMenu({
     const formatted = typeof range.format === 'function' ? range.format(value) : String(value);
     highlight.style.display = 'block';
     highlight.style.setProperty('--range-progress', `${progress * 100}%`);
-    center.textContent = `${formatted}\\n${level.label}`;
+    center.textContent = `${formatted}\n${level.label}`;
     center.title = t('metaroom.menu.back');
     center.setAttribute('aria-label', `${level.label}: ${formatted}. ${t('metaroom.menu.back')}`);
   }
@@ -177,7 +177,7 @@ export function createRadialMenu({
       })
     );
     const backLabel = t(radial.path.length > 1 ? 'metaroom.menu.back' : 'metaroom.menu.close');
-    center.textContent = page ? `${backLabel}\\n${page}` : backLabel;
+    center.textContent = page ? `${backLabel}\n${page}` : backLabel;
     center.title = page ? `${level.label} ${page}` : level.label;
     setHover(-1);
   }
@@ -253,7 +253,7 @@ export function createRadialMenu({
   // 項目の上でなくても、選んでいる方向の項目をクリックで決定する
   menu.addEventListener('mousedown', (e) => {
     if (isRangeLevel()) {
-      e.preventDefault();
+      if (!e.target.closest('.radial-center')) e.preventDefault();
       return;
     }
     if (e.button !== 0 || e.target.closest('.radial-item, .radial-center')) return;
