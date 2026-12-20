@@ -119,7 +119,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks }) {
     for (let i = 0; i < count; i++) {
       const chip = addMesh(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 24), mat, dx, 0.24 + i * 0.075, dz);
       chip.rotation.z = (i % 2) * 0.025;
-      torus(dx, 0.24 + i * 0.075 + 0.036, dz, 0.145, 0.012, cream, 0);
+      torus(dx, 0.24 + i * 0.075 + 0.036, dz, 0.145, 0.012, cream);
     }
   };
   makeChipStack(-21.1, -15.4, 5, rubyGlow);
@@ -172,7 +172,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks }) {
   box(-18, 0.82, -17.5, 6.2, 0.38, 3.7, gold);
   box(-18, 1.035, -17.5, 5.8, 0.12, 3.35, felt);
   const rouletteWheel = addMesh(new THREE.CylinderGeometry(1.08, 1.08, 0.16, 48), dark, -18, 1.18, -17.5);
-  const rouletteRing = torus(-18, 1.275, -17.5, 0.95, 0.12, gold, 0);
+  const rouletteRing = torus(-18, 1.275, -17.5, 0.95, 0.12, gold);
   const pocketColors = [rubyGlow, dark, felt];
   for (let i = 0; i < 37; i++) {
     const a = i / 37 * Math.PI * 2;
@@ -200,7 +200,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks }) {
   // Blackjack table with a proper dealer/player comparison and natural 21 bonus.
   box(-11, 0.82, -17.5, 5.4, 0.38, 3.4, gold);
   box(-11, 1.035, -17.5, 5.0, 0.12, 3.05, felt);
-  torus(-11, 1.105, -17.5, 1.05, 0.018, paleGold, 0);
+  torus(-11, 1.105, -17.5, 1.05, 0.018, paleGold);
   const cardMat = new THREE.MeshStandardMaterial({ color: 0xfff6df, roughness: 0.65 });
   const drawCard = (dx, dz, value, suit, index) => {
     const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 180;
