@@ -195,6 +195,27 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     box(dx, 0.145, -24.8, 1.98, 0.025, 1.28, gold);
   }
 
+  // Floor finishes distinguish the gaming tables while staying perfectly flush
+  // with the circulation route (these are visual surfaces, not collision slabs).
+  const rouletteRug = addMesh(new THREE.PlaneGeometry(7.05, 4.48),
+    new THREE.MeshStandardMaterial({ color: 0x173c35, roughness: 0.94 }), -18, 0.022, -17.5);
+  rouletteRug.rotation.x = -Math.PI / 2;
+  const blackjackRug = addMesh(new THREE.PlaneGeometry(6.15, 4.2),
+    new THREE.MeshStandardMaterial({ color: 0x34202c, roughness: 0.96 }), -11, 0.021, -17.5);
+  blackjackRug.rotation.x = -Math.PI / 2;
+
+  // A narrow carpet runner links the entrance to the cashier without crossing
+  // the table approach lanes. Its brass border is flush with the floor.
+  const entryRunner = addMesh(new THREE.PlaneGeometry(5.0, 1.65),
+    new THREE.MeshStandardMaterial({ color: 0x581c34, roughness: 0.98 }), -10.05, 0.024, -21.4);
+  entryRunner.rotation.x = -Math.PI / 2;
+  for (const side of [-1, 1]) {
+    box(-10.05, 0.03, -21.4 + side * 0.82, 5.0, 0.018, 0.035, paleGold);
+  }
+  for (const side of [-1, 1]) {
+    box(-10.05 + side * 2.48, 0.03, -21.4, 0.035, 0.018, 1.65, paleGold);
+  }
+
   // Decorative chip stacks beside each table.
   const makeChipStack = (dx, dz, count, mat) => {
     for (let i = 0; i < count; i++) {
@@ -653,6 +674,33 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   decorKit.box(-8.2, 1.26, -21.4, 1.98, 0.035, 1.10, shoji.gold);
   decorKit.box(-8.2, 1.52, -21.4, 1.52, 0.34, 0.12, dark);
   decorKit.box(-8.2, 1.52, -21.31, 1.28, 0.22, 0.035, neon);
+
+  // A readable exchange sign sits above the cashier, framed like a hotel directory.
+  decorKit.box(-7.62, 2.20, -21.4, 0.12, 0.92, 1.72, shoji.lacquer);
+  decorKit.box(-7.54, 2.20, -21.4, 0.06, 0.78, 1.58, shoji.hinoki);
+  const cashierCanvas = document.createElement('canvas');
+  cashierCanvas.width = 512; cashierCanvas.height = 256;
+  const cashierCtx = cashierCanvas.getContext('2d');
+  cashierCtx.fillStyle = '#2a1722'; cashierCtx.fillRect(0, 0, 512, 256);
+  cashierCtx.strokeStyle = '#d6ad65'; cashierCtx.lineWidth = 9; cashierCtx.strokeRect(12, 12, 488, 232);
+  cashierCtx.textAlign = 'center'; cashierCtx.fillStyle = '#ffe6a5';
+  cashierCtx.font = 'bold 66px sans-serif'; cashierCtx.fillText('両替・案内', 256, 112);
+  cashierCtx.fillStyle = '#e7c98e'; cashierCtx.font = '30px sans-serif';
+  cashierCtx.fillText('CHIP EXCHANGE', 256, 174);
+  const cashierTexture = new THREE.CanvasTexture(cashierCanvas);
+  cashierTexture.colorSpace = THREE.SRGBColorSpace;
+  const cashierFace = addMesh(new THREE.PlaneGeometry(1.48, 0.72),
+    new THREE.MeshBasicMaterial({ map: cashierTexture, side: THREE.DoubleSide }),
+    -7.49, 2.20, -21.4, Math.PI / 2);
+
+  // Warm wall lanterns mark the porte-cochere entrance without narrowing it.
+  for (const dz of [-20.55, -15.45]) {
+    box(-6.27, 2.42, dz, 0.20, 0.42, 0.20, gold);
+    box(-6.14, 2.42, dz, 0.10, 0.27, 0.12, neon);
+  }
+  // A small brass floor medallion makes the threshold legible from the promenade.
+  torus(-6.35, 0.035, -18, 0.82, 0.035, paleGold);
+  torus(-6.35, 0.038, -18, 0.62, 0.018, gold);
 
   // A short lounge-settle gesture plays only for the six VIP sofa seats in this room.
   hooks.on('player:seated', seat => {
