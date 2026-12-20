@@ -211,7 +211,8 @@ export function createRadialMenu({
   function choose(i) {
     const item = radial.items[i];
     if (!item || item.disabled) return;
-    if (isRadialRange(item.range)) {
+    if (item.range) {
+      if (!isRadialRange(item.range)) return;
       radial.path.push({ label: item.label, radialRange: item.range });
       render();
       return;
