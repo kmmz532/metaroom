@@ -22,6 +22,7 @@ import { acknowledge, CHUNK_SIZE, createChunkReceiver, sendChunks } from '@metar
 import { readCustomValue } from '../../avatar/avatar-customize.js';
 import { setAvatarBounds } from '../../avatar/avatar-lod.js';
 import { createOverheadAnchor } from '../../avatar/overhead-anchor.js';
+import { clampAvatarHeightScale } from '../../avatar/avatar-height.js';
 import {
   matchSharePreference,
   readSharePreference,
@@ -199,7 +200,9 @@ export function createAvatarExchange({
       mode: localAvatar?.mode || 'local',
       source: localAvatar?.source || null,
       model: avatar.modelId ?? null,
-      custom: customValue()
+      custom: customValue(),
+      // カスタムアバターは転送時点の倍率を基準にし、その後の変更は状態同期で反映する。
+      heightScale: avatar.modelId ? 1 : (localAvatar?.heightScale ?? avatar.heightScale)
     });
   }
   const customValue = () => (avatar.modelId && avatar.customization?.value) || null;
@@ -294,7 +297,7 @@ export function createAvatarExchange({
           );
         });
         if (!valid()) return;
-        localAvatar = { ...a, mode: choice.mode, source };
+        localAvatar = { ...a, mode: choice.mode, source, heightScale: avatar.heightScale };
         announceAvatar();
         avatarProgress(t('multiplayer.share.model', { size: (a.bytes.byteLength / 1048576).toFixed(1) }));
       } catch (error) {
@@ -465,6 +468,12 @@ export function createAvatarExchange({
       return;
     }
     prepareRemoteAvatar(ref, { createController });
+    // 受信したモデルの倍率を基準値として保持する。カスタムモデルは転送時点の倍率がGLBに含まれる。
+    ref.heightScaleBase = ref.localSource ? avatar.heightScale : clampAvatarHeightScale(offer?.heightScale, 1);
+    ref.appliedHeightScale = ref.heightScaleBase;
+    ref.baseHeight = ref.height;
+    ref.baseHipY = Number.isFinite(ref.rig?.hipY) ? ref.rig.hipY : ref.height * 0.5;
+    ref.baseScale = ref.root.scale.clone();
     ref.overhead = createOverheadAnchor(ref.root, ref.rig, ref.height);
     setAvatarBounds(ref);
     const actor = ref.actor || ref.root;
@@ -519,7 +528,8 @@ export function createAvatarExchange({
           model,
           custom: model ? m.custom : null,
           mode: m.mode,
-          source: typeof m.source === 'string' && m.source.length <= 12000 ? m.source : null
+          source: typeof m.source === 'string' && m.source.length <= 12000 ? m.source : null,
+          heightScale: clampAvatarHeightScale(m.heightScale, 1)
         });
         requestAvatar(m.id);
       }
@@ -702,8 +712,25 @@ export function createAvatarExchange({
     const r = remotes.get(id);
     if (r) r.mesh.visible = true;
   }
+  function setHeightScale(id, value) {
+    const ref = refs.get(id);
+    if (!ref) return false;
+    const scale = clampAvatarHeightScale(value, ref.appliedHeightScale ?? 1);
+    if (Math.abs(scale - (ref.appliedHeightScale ?? 1)) < 0.001) return false;
+    const relative = scale / (ref.heightScaleBase || 1);
+    ref.root.scale.copy(ref.baseScale).multiplyScalar(relative);
+    ref.root.updateMatrixWorld(true);
+    ref.height = ref.baseHeight * relative;
+    if (ref.rig && Number.isFinite(ref.baseHipY)) ref.rig.hipY = ref.baseHipY * relative;
+    if (ref.controller) ref.controller.height = ref.height;
+    ref.overhead = createOverheadAnchor(ref.root, ref.rig, ref.height);
+    setAvatarBounds(ref);
+    ref.appliedHeightScale = scale;
+    return true;
+  }
   return {
     refs,
+    setHeightScale,
     update,
     reset,
     reject,
