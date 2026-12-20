@@ -7,6 +7,12 @@ on:
       - 'docs/**'
       - README.md
       - AGENTS.md
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - README.md
+      - AGENTS.md
   workflow_dispatch:
 permissions:
   actions: read
@@ -103,6 +109,7 @@ jobs:
   # アップロードの直後は成果物が見つからないことがあるため、公開は別のジョブで行う
   # 公開に進んだものは、新しい push が来ても最後まで続ける
   deploy:
+    if: github.event_name == 'push'
     needs: build
     concurrency:
       group: pages-deploy
