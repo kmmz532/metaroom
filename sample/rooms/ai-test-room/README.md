@@ -1,5 +1,7 @@
 # AIテストルーム
 
+AIエージェント向けの開発ガイドとAPIリファレンス: [sample/docs/ai-test-room](../../docs/ai-test-room/README.md)
+
 8室の展示を独立したモジュールで管理する。入口の `index.js` は部屋・共通ヘルパー・展示の登録順・ポータルを担当する。
 
 | ファイル | 担当 |
