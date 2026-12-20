@@ -146,7 +146,6 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
 
 
   let chips = 100;
-  let status = 'ようこそ — 初期チップ 100枚';
   let boardMesh;
   let lastResult = '—';
   const updateBoard = () => {
@@ -276,10 +275,9 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
       name: 'スロット ' + (i + 1) + '号機', verb: '回す ・ 10枚',
       run: () => {
         const slot = slotReels[i];
-        if (chips < 10) { status = 'チップが足りません — 受付で交換してください'; updateBoard(); return; }
+        if (chips < 10) { updateBoard(); return; }
         if (!tryStartCasinoSlotSpin(slot)) {
-          status = '回転中です。止まるまでお待ちください';
-          updateBoard();
+                    updateBoard();
           return;
         }
         chips -= 10;
@@ -287,7 +285,6 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
         const payout = roll.every(v => v === 0) ? 150 : roll.every(v => v === roll[0]) ? 90 :
           (roll[0] === roll[1] || roll[1] === roll[2] || roll[0] === roll[2]) ? 25 : 0;
         chips += payout;
-        status = payout ? '大当たり！ +' + payout + '枚' : '結果：' + roll.map(v => symbols[v]).join('  ') + ' — もう一度挑戦';
         slot.spinTargets = roll.map((symbolIndex, reelIndex) => ({
           from: slot.reels[reelIndex].rotation.x,
           to: slotStopRotation(symbolIndex, slot.reels[reelIndex].rotation.x, 3 + reelIndex, symbols.length)
@@ -342,7 +339,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     target: { x: x - 18, z: z - 15.0 }, reach: 2.1, name: 'ルーレット',
     verb: '偶数に賭ける ・ 10枚',
     run: () => {
-      if (chips < 10) { status = 'チップが足りません'; updateBoard(); return; }
+      if (chips < 10) { updateBoard(); return; }
       chips -= 10;
       const n = Math.floor(Math.random() * 37);
       const win = n !== 0 && n % 2 === 0 ? 20 : 0;
@@ -359,7 +356,6 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
         ]
       });
       addRouletteBetChip(chipTarget);
-      status = 'ルーレット ' + n + (win ? ' — 的中！ +20枚' : ' — はずれ');
       rouletteAngle += Math.PI * 8; ballAngle += Math.PI * 12;
       updateBoard();
     }
@@ -398,7 +394,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     target: { x: x - 11, z: z - 15.0 }, reach: 2.1, name: 'ブラックジャック 21',
     verb: 'カードを配る ・ 10枚',
     run: () => {
-      if (chips < 10) { status = 'チップが足りません'; updateBoard(); return; }
+      if (chips < 10) { updateBoard(); return; }
       chips -= 10;
       handCards.forEach(card => { group.remove(card); card.geometry.dispose(); card.material.map?.dispose(); card.material.dispose(); });
       handCards = [];
@@ -423,7 +419,6 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
         ]
       });
       dealer.deal();
-      status = 'あなた ' + p + '  /  ディーラー ' + d + (p === 21 && d !== 21 ? ' — ブラックジャック +25枚' : payout ? ' — 勝ち +' + payout + '枚' : p === d ? ' — 引き分け' : ' — ディーラーの勝ち');
       updateBoard();
     }
   }));
@@ -437,7 +432,6 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     verb: 'あいさつする',
     run: () => {
       dealer.greet();
-      status = '黄金ホールへようこそ';
       updateBoard();
     }
   }));
