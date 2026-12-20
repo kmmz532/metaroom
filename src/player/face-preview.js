@@ -1,8 +1,11 @@
-// 1人称視点でも自分の顔を確認できる、小さなセルフィービュー。
-// メインの描画後に同じ WebGLRenderer の一部領域へ別カメラで描画する。
-// Webカメラや追加の WebGL コンテキストは使わない。
+// 自分の顔をHUDの右上へ直接表示するFace Mirror。
+// アバター以外を一時的に隠し、同じWebGLRendererの一部領域へ透明背景で描画する。
+// Webカメラ・追加のWebGLコンテキスト・装飾用DOMは使わない。
 import * as THREE from 'three';
 import { loadPref, savePref } from '../prefs.js';
+
+const PREVIEW_SIZE = 152;
+const PREVIEW_MARGIN = 16;
 
 export function createFacePreview({
   renderer,
@@ -17,24 +20,6 @@ export function createFacePreview({
   const state = {
     enabled: loadPref(prefKey, false, (value) => typeof value === 'boolean')
   };
-  const element = document.createElement('div');
-  element.setAttribute('aria-label', 'Self view');
-  Object.assign(element.style, {
-    display: 'none',
-    position: 'fixed',
-    top: '16px',
-    right: '16px',
-    width: '152px',
-    height: '152px',
-    boxSizing: 'border-box',
-    border: '2px solid rgba(255,255,255,.9)',
-    borderRadius: '14px',
-    background: 'rgba(15,23,42,.18)',
-    boxShadow: '0 3px 16px rgba(0,0,0,.35)',
-    pointerEvents: 'none',
-    zIndex: '30'
-  });
-  document.body.appendChild(element);
 
   const camera = new THREE.PerspectiveCamera(36, 1, 0.01, 5);
   const size = new THREE.Vector2();
@@ -90,21 +75,14 @@ export function createFacePreview({
   }
 
   function draw() {
-    if (!state.enabled || !avatar.root) {
-      element.style.display = 'none';
-      return;
-    }
-    element.style.display = 'block';
-    const canvas = renderer.domElement;
-    const rect = canvas.getBoundingClientRect();
+    if (!state.enabled || !avatar.root) return;
+    const rect = renderer.domElement.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
 
-    const width = Math.min(152, rect.width * 0.32);
+    const width = Math.min(PREVIEW_SIZE, rect.width * 0.32);
     const heightPx = width;
-    element.style.width = `${width}px`;
-    element.style.height = `${heightPx}px`;
-    const left = Math.max(0, rect.right - width - 16);
-    const top = Math.max(0, rect.top + 16);
+    const left = Math.max(0, rect.right - width - PREVIEW_MARGIN);
+    const top = Math.max(0, rect.top + PREVIEW_MARGIN);
     const x = left - rect.left;
     const y = rect.height - (top - rect.top) - heightPx;
     if (y < 0) return;
@@ -122,11 +100,17 @@ export function createFacePreview({
     const wasScissorTest = renderer.getScissorTest();
     const previousTarget = renderer.getRenderTarget();
     const previousAutoClear = renderer.autoClear;
+    const previousBackground = scene.background;
+    const previousClearColor = renderer.getClearColor(new THREE.Color());
+    const previousClearAlpha = renderer.getClearAlpha();
 
     if (!isolateAvatar()) return;
     try {
       avatar.root.visible = true;
       updateCamera();
+      // Face Mirrorは背景なし。透明領域にアバターだけを合成する。
+      scene.background = null;
+      renderer.setClearColor(previousClearColor, 0);
       renderer.setRenderTarget(null);
       renderer.setScissorTest(true);
       renderer.setViewport(px, py, pw, ph);
@@ -135,6 +119,8 @@ export function createFacePreview({
       render(camera);
     } finally {
       restoreVisibility();
+      scene.background = previousBackground;
+      renderer.setClearColor(previousClearColor, previousClearAlpha);
       renderer.setRenderTarget(previousTarget);
       renderer.setViewport(viewport);
       renderer.setScissor(scissor);
@@ -146,12 +132,11 @@ export function createFacePreview({
   function toggle() {
     state.enabled = !state.enabled;
     savePref(prefKey, state.enabled);
-    if (!state.enabled) element.style.display = 'none';
     return state.enabled;
   }
 
   function dispose() {
-    element.remove();
+    state.enabled = false;
   }
 
   return { state, toggle, render: draw, dispose };
