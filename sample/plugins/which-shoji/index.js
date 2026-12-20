@@ -5,7 +5,7 @@ import { shojiLighting, shojiVibration } from '../../rooms/which-shoji/lighting.
 import { closetMotionFrame, fabricMotionFrame, fabricPose } from './shelter-motion.js';
 import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
-import { createShojiRun, shojiCheckpoints } from './game.js';
+import { createShojiRun, shojiCheckpoints, LANTERN_SECONDS } from './game.js';
 import { createShojiCompanion, shojiHorrorPhase, shojiFearPhase } from './companion-game.js';
 import { updateShojiParty } from './party.js';
 import { ledgerView, shojiResultView } from './views.js';
@@ -94,13 +94,16 @@ export default function whichShoji() {
       const guideText = document.createElement('p'); guideText.setAttribute('aria-live', 'polite'); guide.append(guideText);
       const instruction = createHorrorInstruction(progressRule, guide);
       const progressItems = document.createElement('div'); progressItems.className = 'night-hotel-inventory';
-      const lanternControl = document.createElement('button');
-      lanternControl.type = 'button'; lanternControl.className = 'which-shoji-lantern-control'; lanternControl.hidden = true;
       // The key of the room is shown first, in front of the items that can be used or discarded.
       const keyShown = () => run.hasKey(currentRoom()) && run.next === currentRoom();
       const itemAction = (kind, apply) => slot => {
         if (!active() || !run || localFailure() || run.complete) return;
-        const index = slot - Number(keyShown());
+        const offset = slot - Number(keyShown());
+        if (run.lanternFor(inventoryId()) && offset === 0) {
+          if (kind === 'use') toggleLantern();
+          return;
+        }
+        const index = offset - Number(Boolean(run.lanternFor(inventoryId())));
         if (index < 0) return;
         if (kind === 'use' && run.inventoryFor(inventoryId())[index] === 'lantern' && occupiedShelter()) {
           showToast(t('sample.shoji.lanternSheltered')); return;
@@ -129,7 +132,7 @@ export default function whichShoji() {
       const gameHud = document.createElement('section');
       gameHud.className = 'night-hotel-hud which-shoji-hud'; gameHud.hidden = true;
       const vignette = document.createElement('div'); vignette.className = 'night-hotel-vignette';
-      gameHud.append(vignette, curtain, progress, objectivePanel, guide, progressItems, lanternControl); document.body.append(gameHud);
+      gameHud.append(vignette, curtain, progress, objectivePanel, guide, progressItems); document.body.append(gameHud);
       const touchUi = createHotelTouchUi({ hud: gameHud, app: context.app, hooks, player, t });
       let touchActive = false, lastUnease = -1, rattleClock = 0, shakeClock = 0;
       const ledger = createSurfaceView({ camera, modal: context.app.modal, hooks, id: 'which-shoji-ledger',
@@ -634,10 +637,14 @@ export default function whichShoji() {
         if (run && !localFailure()) send('act', { kind, room, index, seed: run.seed, start: run.start });
         return true;
       }
-      lanternControl.addEventListener('click', () => {
-        if (!active() || !run || localFailure() || run.complete || !run.lanternFor(inventoryId())) return;
+      function toggleLantern() {
+        if (!active() || !run || localFailure() || run.complete || occupiedShelter() || hiding || pending || context.app.modal.isOpen() || !run.lanternFor(inventoryId())) return;
         if (requestAction('lantern', currentRoom())) return;
         if (run.toggleLantern('local')) publish();
+      }
+      hooks.guard('input:keydown', event => {
+        if (event.code !== 'KeyF' || !active() || !run || event.repeat || event.ctrlKey || event.altKey || event.metaKey || context.app.modal.isOpen() || context.app.menu.state.open || context.app.dialog.isDialogOpen() || event.target.closest?.('input, textarea')) return true;
+        event.preventDefault(); toggleLantern(); return false;
       });
       function hostAct(id, data, actor = null) {
         if (!run || run.failure || run.failureFor(id) || !data || data.seed !== run.seed || data.start !== run.start || !Number.isInteger(data.room) || !Number.isInteger(data.index)) return;
@@ -755,7 +762,7 @@ export default function whichShoji() {
         gameHud.hidden = !playing;
         if (!playing || !localFailure() || spectating()) renderFailureFrame(gameHud, curtain, null);
         progress.hidden = !playing;
-        if (!playing) { heldLantern.visible = false; for (const model of remoteLanterns.values()) model.visible = false; lanternControl.hidden = true; curtain.hidden = true; if (ledger.active()) ledger.close({ instant: true }); return; }
+        if (!playing) { heldLantern.visible = false; for (const model of remoteLanterns.values()) model.visible = false; curtain.hidden = true; if (ledger.active()) ledger.close({ instant: true }); return; }
         if (run.next !== 0 && ledger.active()) ledger.close({ instant: true });
         const room = currentRoom(), pos = player.group.position;
         const speed = previousPosition ? Math.hypot(pos.x - previousPosition.x, pos.y - previousPosition.y, pos.z - previousPosition.z) / Math.max(.001, dt) : 0;
@@ -920,12 +927,10 @@ export default function whichShoji() {
         const hint = !spectating() && localCovered && !urgent ? t('sample.shoji.shelterExit') : detail;
         instruction([hint, !spectating() && !urgent && lantern > 0 ? t('sample.shoji.lanternTime', { time: Math.ceil(lantern) }) : ''].filter(Boolean).join(' · '), urgent || spectating(), urgent);
         const lanternSeconds = run.lanternFor(inventoryId());
-        lanternControl.hidden = !lanternSeconds || spectating() || Boolean(localFailure());
-        lanternControl.disabled = !lanternSeconds || Boolean(run.complete);
-        lanternControl.textContent = run.lanternHeld(inventoryId()) ? t('sample.shoji.lanternStow') : t('sample.shoji.lanternDraw');
         const items = run.inventoryFor(inventoryId()).map(code => ({ id: code, label: t('sample.shoji.' + code), image: images[code] }));
+        if (lanternSeconds > 0) items.unshift({ id: 'active-lantern', label: t('sample.shoji.lantern'), image: images.lantern, charge: 100 * lanternSeconds / LANTERN_SECONDS });
         if (keyShown()) items.unshift({ id: 'key', label: t('sample.shoji.keyCarried'), image: images.key });
-        slots.nodes.forEach((_, i) => slots.set(i, items[i] ?? null, { disabled: Boolean(localFailure() || run.complete) }));
+        slots.nodes.forEach((_, i) => slots.set(i, items[i] ?? null, { active: items[i]?.id === 'active-lantern' && run.lanternHeld(inventoryId()), disabled: Boolean(localFailure() || run.complete) }));
         staminaMeter.update(stamina, run.difficulty === 'hard' && !localFailure() && !run.complete);
         if (!localFailure() && room !== lastSaved && room <= run.next && shojiCheckpoints(run.difficulty).includes(room + 1)) {
           lastSaved = room;
