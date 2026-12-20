@@ -128,7 +128,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   const startGame = (versusGame) => {
     versus = versusGame;
     players = versus ? [...new Set([selfId(), ...mp().members()])] : ['local'];
-    if (group.visible && ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true && ai()?.participant?.())
+    if (group.visible && ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true)
       players.push(AI_ID);
     scores = Object.fromEntries(players.map(id => [id, 0]));
     streaks = Object.fromEntries(players.map(id => [id, 0]));
@@ -310,7 +310,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   // MetAI joins through the same ai-game contract used by the other sample games.
   host.registries.register('ai-game', 'ai-test-meteor', {
     active: () => (state === 'playing' || reactionTime > 0) && group.visible && isHost() &&
-      ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true && Boolean(ai()?.participant?.()),
+      ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true,
     paused: () => false,
     update: (body, order, dt, { people = [] } = {}) => {
       if (state === 'playing') {
