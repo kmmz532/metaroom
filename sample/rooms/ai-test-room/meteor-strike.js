@@ -281,7 +281,8 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   const startGame = (versusGame) => {
     versus = versusGame;
     players = versus ? [...new Set([selfId(), ...mp().members()])] : ['local'];
-    if (group.visible && ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true)
+    // Reserve the AI seat before the first turn; visibility only controls its in-world update.
+    if (ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true)
       players.push(AI_ID);
     scores = Object.fromEntries(players.map(id => [id, 0]));
     streaks = Object.fromEntries(players.map(id => [id, 0]));
