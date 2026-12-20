@@ -26,7 +26,19 @@ v2 で検討する WorldObject / Entity / Component Runtime / ObjectGroup / Loca
 
 論理状態の正本を表示用 Object3D に置かない。描画を停止・再生成しても、ワールド状態を復元できる形を目指す。
 
-## 4. 抽象化を増やす条件
+## 4. オブジェクト指向を基本に、必要な方式を組み合わせる
+
+MetaRoomはオブジェクト指向を避けることを目標にしない。World、Room、Entity、Avatar、Door、Chairなど、ドメイン上の概念と対応するクラスを基本的な表現方法とし、状態と振る舞いを近くに置くことで理解・変更しやすくする。
+
+ただし、全てを継承階層やクラスに押し込まない。静的な定義、単純な値、ネットワーク契約、多数のオブジェクトを横断する処理などは、データ構造や専用処理の方が適切な場合がある。
+
+- 継承は安定した「種類」の共通責務に使う。
+- Component / Capability は、複数の型で組み合わせる独立した機能が必要な場合に限る。
+- System的な横断処理は、Entityごとに分散させるより明快・効率的な場合に使う。
+- ECS全面採用や巨大なクラス階層を先に決めない。
+- 性能は設計スタイルの名前ではなく、実体化数・更新対象数・メモリ・割り当て・描画・同期負荷を測って判断する。
+
+## 5. 抽象化を増やす条件
 
 通常のクラス・関数・データ構造で十分なら、それを使う。抽象化そのものを目的にしない。
 
@@ -40,16 +52,28 @@ v2 で検討する WorldObject / Entity / Component Runtime / ObjectGroup / Loca
 
 小さなフラグやメソッドを全て Component にしない。Component ごとに Interface を一つずつ作らない。差し替えのない単一実装に、将来の可能性だけを理由として Interface を導入しない。
 
-## 5. データ契約を言語非依存にする
+## 6. データ契約を言語非依存にする
 
 RemoteWorldServer と異なる言語のクライアントが共有するデータに、JavaScript クラス、TypeScript Interface、Three.js Object3D を持ち込まない。
 
 ID、型 ID、Schema Version、Transform、Command、Event、Snapshot など、通信・保存が必要なものを明示的なデータ契約として定義する。内部実装のクラス設計とネットワーク schema は別物である。
 
-## 6. 拡張性と複雑さのバランス
+## 7. 意味的な状態を優先して同期する
+
+送受信側に共通の定義がある場合、毎フレームの低水準データを送るより、意味的な状態・イベントを送ることを優先する。
+
+例えば共通のエモートを再生する場合は、ボーン角度の連続送信ではなく、Emote ID、Version、開始時刻、必要なパラメータを送信し、受信側がローカルで再生する。受信側が同じ定義を持たない場合は、共通表現への置換、アセット取得、必要なパーツ状態の送信などを検討する。
+
+状態の確定者（Authority）と、状態をどの表現で配信するかは別の問題である。P2P、ホスト型、Remote Runtimeで同じ考え方を利用できる。詳細は [replication-and-presentation.md](replication-and-presentation.md) を参照。
+
+## 8. 拡張性と複雑さのバランス
 
 - 最初から ECS、マイクロサービス、イベントソーシングを全面採用しない。
 - 一つの機能を選び、状態所有者と変更経路を明確にしてから境界を抽出する。
-- 現行 Registry / Hooks / Shared States / Character / Spatial Query / P2P を活かせるか検討する。
+- 現行 Registry / Hooks / Shared States / Character / Spatial Query / Simulation Clock / P2P を活かせるか検討する。
+- Pluginは公開APIを第一選択とし、必要に応じてRuntime Extensionを用意する。
+- Mixin-likeな内部処理への介入は高度な候補とし、互換性・競合・権限のリスクを管理する。
 - 互換性のない破壊的変更は、移行手順と影響範囲を明示する。
-- 性能は抽象化の数ではなく、ロード数、実体化数、更新対象数、描画・同期負荷で評価する。
+- 現行実装の変更容易性と、外部Plugin APIの安定性を分けて考える。
+
+詳細は [extensions.md](extensions.md) を参照。
