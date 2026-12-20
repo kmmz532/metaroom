@@ -199,6 +199,22 @@ MVPでは、次の縦切りが成立することを目指す。実装タスク�
 - [ ] ログ・Trace・Performance計測の共通形式を整える
 - [ ] Core / Plugin / Assetのエラーを利用者が理解できる形で表示する
 
+## 9.1 独立Library / Package
+
+- [x] 既存の @metaroom/p2p / @metaroom/avatar を独立Library候補として棚卸しする
+- [x] Library / Plugin / Plugin Pack / Applicationの責務を区別する
+- [ ] P2Pの公開API・Transport / Media境界・Authority前提を文書化する
+- [ ] P2PをPeerJS以外のTransport Adapterで動かす適合テストを用意する
+- [ ] P2PのNode / Browser / Worker対応範囲と環境依存APIを整理する
+- [ ] Avatarの公開API・Three.js依存・VRM Optional化の方針を決める
+- [ ] Avatarの共有メタデータ・GLB形式・Version・入力上限を文書化する
+- [ ] AvatarのContext / Logger / Progress等をインスタンス単位で注入できるか検証する
+- [ ] 両Packageのexportsを公開Entry Point中心に整理する
+- [ ] 型定義・JSDoc・READMEサンプルを整備する
+- [ ] MetaRoom以外の最小デモアプリで両Libraryの導入・利用・破棄を検証する
+- [ ] npm等への公開方法、SemVer、CHANGELOG、CI、ライセンス管理を決める
+- [ ] 新規Library化の判断基準と保守責任を定義する
+
 ## 10. Security / Moderation / Operations
 
 - [ ] Plugin・Asset・World Packageの信頼境界を定義する
