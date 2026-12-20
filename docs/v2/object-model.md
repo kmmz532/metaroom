@@ -146,6 +146,14 @@ AvatarEntityの論理状態と、クライアント上のモデル・ボーン�
 
 受信側に同じ定義やRigがない場合は、共通表現への置き換え、アセット取得、または必要なボーン・表情状態の送信をフォールバック候補とする。詳細は [replication-and-presentation.md](replication-and-presentation.md) を参照。
 
+### Avatar RuntimeとFormat Loaderの責務境界
+
+AvatarEntityの共通識別・同期契約と、Avatarのファイル形式を解析するLoaderは別の責務とする。Avatar管理UIやアバターライブラリも、Avatar Runtimeそのものとは分ける。
+
+VRM / MMD / FBX / glTF等のFormat Loaderは、将来PluginがProviderとして登録できる形を検討する。Core側にはProvider登録・解決と、ロード済みモデルを共通Avatar Runtimeへ渡す最低限の契約を置く。LoaderがないClientでもParticipantやAvatarEntityの識別・基本同期は維持し、必要ならPlaceholderで表現する。
+
+現行実装ではAvatar Loader / Controllerは `src/avatar/` にあり、`src/player/player.js` から直接利用される。VRM / MMD Loaderも現時点ではPluginではない。現行Pluginの `src/plugins/avatar-customize/` は標準AvatarのカスタマイズUIであり、Format Loaderとは異なる。詳細と移行案は [core-boundaries.md](core-boundaries.md) を参照。
+
 ## 11. 検証すべき性質
 
 - Transform 合成とネスト階層の復元
