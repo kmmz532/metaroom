@@ -119,7 +119,7 @@ export function installNetworkCampus({ x, z, group, box, material, colliders }) 
   // Two broad stone routes leave the gallery, branch to the network lab, and continue to the casino.
   box(-8.4, 0.018, -30, 3.0, 0.036, 36, inset);
   box(-19.0, 0.018, -18, 23.0, 0.036, 3.4, inset);
-  box(-6.8, 0.018, -42.5, 3.2, 0.036, 3.2, inset);
+  box(-6.8, 0.018, -46, 3.2, 0.036, 3.2, inset);
   box(-5.2, 0.018, -53, 3.0, 0.036, 19, inset);
   // Narrow brass inlays make the two routes legible from above and at walking height.
   box(-8.4, 0.041, -30, 0.055, 0.012, 35.6, brass);
