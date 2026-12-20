@@ -354,7 +354,6 @@ export default function whichShoji() {
         if (id === 'which-shoji-entrance') {
           if (authority()) startRun(seed());
           else { run = null; states.reset(); silence = 0; send('join', {}); }
-          showToast(t('sample.shoji.guide'));
         }
         if (id === 'which-shoji-exit' && run?.finish()) { sound.stop(); sound.play('success', .6); openResult(); }
         if (id === 'which-shoji-back') run = null;
