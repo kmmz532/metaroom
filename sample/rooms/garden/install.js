@@ -15,6 +15,7 @@ import { createGarden } from './index.js';
 import { GARDEN, GARDEN_BOUNDS, PLACES, surfaceAt } from './layout.js';
 import { FOUNTAIN, PEN_TRAY_Y, PLAY, STAGE, rackHeight } from './features.js';
 import { createFountainSound } from './fountain-sound.js';
+import { APPLE_COUNT, APPLE_EAT_ACTION_ID, createAppleBasket, createAppleEatingAction } from './apple-basket.js';
 import { drawGardenMap } from './map.js';
 
 export const GARDEN_AREA = 'garden';
@@ -141,7 +142,9 @@ export function installGarden(app, group) {
   host.use(memberBoard({ draw: garden.updateMembers, visible: inGarden }));
 
   // Plugins that share state are installed after multiplayer, by the caller.
-  function installPlay() {
+  function installPlay({ player } = {}) {
+    if (!player?.playEmote) throw new Error('Garden play requires the local player');
+
     host.use(mirror({ prefPrefix: 'sample:' }));
     const reflector = host.plugins.get('mirror').create({ width: 8, height: 2.8, frame: 0x505b61 });
     reflector.position.set(GARDEN.x + 18.05, 0.1, GARDEN.z);
@@ -149,6 +152,54 @@ export function installGarden(app, group) {
     group.add(reflector);
     const placed = { group, area: GARDEN_AREA, bounds: GARDEN_BOUNDS };
     const { penTable: pen, rack } = PLAY;
+
+    // Share one basket count across the room. The basket sits on an existing mirror-lounge table.
+    const basket = createAppleBasket(group, at(15.5, -2.35, 0.4));
+    host.shared.define('garden.apple-basket', {
+      read: () => basket.remaining,
+      apply: value => basket.setRemaining(value),
+      validate: value => Number.isInteger(value) && value >= 0 && value <= APPLE_COUNT
+    });
+    host.registries.register('avatar-action', APPLE_EAT_ACTION_ID, () => createAppleEatingAction());
+    let eating = false;
+    let eatingTime = 0;
+    hooks.on('player:update', dt => {
+      if (!eating) return;
+      eatingTime += Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
+      if (eatingTime >= 1.8) eating = false;
+    });
+    host.registries.register('interactable', 'garden-apple-basket', {
+      action: () => {
+        if (!inGarden() || host.plugins.get('portal')?.area() !== GARDEN_AREA) return null;
+        if (basket.remaining === 0) {
+          return {
+            target: basket.root.position,
+            name: t('sample.garden.appleBasket'),
+            verb: t('sample.garden.refillApples'),
+            reach: 1.6,
+            run: () => {
+              if (eating || basket.remaining !== 0) return;
+              basket.setRemaining(APPLE_COUNT);
+              showToast?.(t('sample.garden.applesRefilled'));
+            }
+          };
+        }
+        if (eating) return null;
+        return {
+          target: basket.root.position,
+          name: t('sample.garden.appleBasket'),
+          verb: t('sample.garden.eatApple'),
+          reach: 1.6,
+          run: () => {
+            if (eating || basket.remaining < 1) return;
+            basket.setRemaining(basket.remaining - 1);
+            eating = true;
+            eatingTime = 0;
+            player.playEmote(APPLE_EAT_ACTION_ID, createAppleEatingAction(player), {});
+          }
+        };
+      }
+    });
     host.use(spatialPen({ ...placed, spawn: at(pen.x, pen.z, PEN_TRAY_Y + PEN_RADIUS) }));
     host.use(spatialPen({ ...placed, key: 'garden-pen-2', spawn: at(pen.x + 0.35, pen.z, PEN_TRAY_Y + PEN_RADIUS), initialColor: 1 }));
     host.use(spatialPen({ ...placed, key: 'garden-pen-3', spawn: at(pen.x - 0.35, pen.z, PEN_TRAY_Y + PEN_RADIUS), initialColor: 2 }));
