@@ -114,6 +114,47 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
   };
 }
 
+// Each avatar's eating action definition is resolved every frame, so keep its held prop by hand bone.
+const heldApples = new WeakMap();
+function getHeldApple(hand) {
+  let apple = heldApples.get(hand);
+  if (apple) return apple;
+  apple = new THREE.Group();
+  apple.name = 'garden-held-apple';
+  apple.position.set(0, 0.035, 0.075);
+  apple.rotation.set(-0.18, 0, -0.12);
+  apple.scale.setScalar(0.62);
+  const skin = new THREE.MeshStandardMaterial({ color: 0xd52d2b, roughness: 0.38 });
+  const stem = new THREE.MeshStandardMaterial({ color: 0x604024, roughness: 0.9 });
+  const leaf = new THREE.MeshStandardMaterial({ color: 0x477c37, roughness: 0.75 });
+  const flesh = new THREE.MeshStandardMaterial({ color: 0xf5d99a, roughness: 0.78 });
+  const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.105, 18, 14), skin);
+  fruit.scale.set(1, 1.06, 0.94);
+  apple.add(fruit);
+  const stemMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.007, 0.035, 6), stem);
+  stemMesh.position.y = 0.105;
+  apple.add(stemMesh);
+  const leafMesh = new THREE.Mesh(new THREE.SphereGeometry(0.028, 9, 7), leaf);
+  leafMesh.position.set(0.025, 0.105, 0.012);
+  leafMesh.scale.set(1.4, 0.35, 0.65);
+  leafMesh.rotation.z = -0.35;
+  apple.add(leafMesh);
+  const bite = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), flesh);
+  bite.position.set(0, 0.025, 0.085);
+  bite.scale.set(1, 0.82, 0.35);
+  bite.visible = false;
+  apple.add(bite);
+  apple.traverse(object => {
+    if (object.isMesh) {
+      object.castShadow = true;
+      object.receiveShadow = true;
+    }
+  });
+  hand.add(apple);
+  heldApples.set(hand, { root: apple, fruit, bite });
+  return heldApples.get(hand);
+}
+
 // Reusable hand-to-mouth motion. The same definition is used by local, remote and AI avatars.
 export function createAppleEatingAction(player = null) {
   const shoulder = new THREE.Vector3();
@@ -128,46 +169,7 @@ export function createAppleEatingAction(player = null) {
   const headRotation = new THREE.Quaternion();
   const mouthOffset = new THREE.Vector3(0, -0.065, 0.105);
   const smooth = (value, from, to) => THREE.MathUtils.smoothstep(value, from, to);
-  let heldApple = null;
-  let appleFruit = null;
-  let biteMark = null;
 
-  function createHeldApple(hand) {
-    if (heldApple?.parent === hand) return;
-    heldApple?.removeFromParent();
-    heldApple = new THREE.Group();
-    heldApple.name = 'garden-held-apple';
-    heldApple.position.set(0, 0.035, 0.075);
-    heldApple.rotation.set(-0.18, 0, -0.12);
-    heldApple.scale.setScalar(0.62);
-    const skin = new THREE.MeshStandardMaterial({ color: 0xd52d2b, roughness: 0.38 });
-    const stem = new THREE.MeshStandardMaterial({ color: 0x604024, roughness: 0.9 });
-    const leaf = new THREE.MeshStandardMaterial({ color: 0x477c37, roughness: 0.75 });
-    const flesh = new THREE.MeshStandardMaterial({ color: 0xf5d99a, roughness: 0.78 });
-    appleFruit = new THREE.Mesh(new THREE.SphereGeometry(0.105, 18, 14), skin);
-    appleFruit.scale.set(1, 1.06, 0.94);
-    heldApple.add(appleFruit);
-    const stemMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.007, 0.035, 6), stem);
-    stemMesh.position.y = 0.105;
-    heldApple.add(stemMesh);
-    const leafMesh = new THREE.Mesh(new THREE.SphereGeometry(0.028, 9, 7), leaf);
-    leafMesh.position.set(0.025, 0.105, 0.012);
-    leafMesh.scale.set(1.4, 0.35, 0.65);
-    leafMesh.rotation.z = -0.35;
-    heldApple.add(leafMesh);
-    biteMark = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), flesh);
-    biteMark.position.set(0, 0.025, 0.085);
-    biteMark.scale.set(1, 0.82, 0.35);
-    biteMark.visible = false;
-    heldApple.add(biteMark);
-    heldApple.traverse(object => {
-      if (object.isMesh) {
-        object.castShadow = true;
-        object.receiveShadow = true;
-      }
-    });
-    hand.add(heldApple);
-  }
 
   return {
     duration: 2.25,
@@ -184,11 +186,11 @@ export function createAppleEatingAction(player = null) {
       const actor = context?.actor ?? player?.group;
       const hand = rig?.rightHand?.bone ?? rig?.rightHand;
       if (hand?.isObject3D) {
-        createHeldApple(hand);
-        const bite = smooth(time, 0.48, 0.68);
-        appleFruit.scale.set(1 - bite * 0.16, 1.06 - bite * 0.12, 0.94 - bite * 0.18);
-        biteMark.visible = time >= 0.62 && time < 2.08;
-        heldApple.visible = time < 2.08;
+        const { root, fruit, bite } = getHeldApple(hand);
+        const biteProgress = smooth(time, 0.48, 0.68);
+        fruit.scale.set(1 - biteProgress * 0.16, 1.06 - biteProgress * 0.12, 0.94 - biteProgress * 0.18);
+        bite.visible = time >= 0.62 && time < 2.08;
+        root.visible = time < 2.08;
       }
       if (!rig?.head?.bone || !rig.rightUpperArm?.bone || !rig.rightLowerArm?.bone || !rig.rightHand || !actor)
         return {};
