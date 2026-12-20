@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 import { pegBoardTexture } from './texture-utils.js';
+import { aiRoomBounds, registerAiGame } from './ai-game-presence.js';
 
 // Peg Drop: a turn-based game on a standing pegboard. Each turn, the player on turn picks a drop
 // point with Aim and presses Drop. The marble bounces through the pegs into one of seven slots, and
@@ -23,6 +24,8 @@ const MAX_TICKS = 240 * 12;
 const ROUNDS = 5;
 const AI_ID = 'ai-companion';
 const AI_DELAY = 1.2;
+// The AI must stand at the board for its turn. If it does not come within this time, the match ends.
+const AI_GIVE_UP = 20;
 const SLOTS = [0, 1, 2, 0, 2, 1, 0];
 const SLOT_NOTES = [196, 246.94, 293.66, 392, 293.66, 246.94, 196];
 const DROP_POINTS = [-0.6, -0.3, 0, 0.3, 0.6];
@@ -106,7 +109,7 @@ function simulateSlot(aimIndex, seed) {
 
 const clampAim = value => (Number.isInteger(value) && value >= 0 && value < DROP_POINTS.length ? value : 2);
 
-export function installPegDrop({ host, x, z, group, box, material, wood, exhibit, hooks }) {
+export function installPegDrop({ host, x, z, group, box, material, wood, exhibit, hooks, partitions, colliders }) {
   const spot = roomPoint('H', -3.2, -4.6);
   const bx = x + spot.x, bz = z + spot.z;
 
@@ -214,6 +217,7 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
   const flashes = SLOTS.map(() => 0);
   let tickAccumulator = 0;
   let aiWait = 0;
+  let aiAbsent = 0;
 
   const currentId = () => (match && match.seq < match.total ? match.players[match.seq % match.players.length] : null);
 
@@ -344,6 +348,14 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
     commitDrop(AI_ID, best);
   };
 
+  // Ends the match early, for example when the AI never came to the board. Guests follow the host.
+  const endMatch = () => {
+    if (!match || match.seq >= match.total) return;
+    match.seq = match.total;
+    drawScore();
+    if (connected()) hooks.emit('multiplayer:send', 'peg-drop:end', {});
+  };
+
   const landed = m => {
     if (match && m.matchId === match.id) {
       const slot = slotOf(m.u);
@@ -370,6 +382,10 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
         startMatch(data.players, data.seed >>> 0);
       if (name === 'peg-drop:drop' && match && data?.seq === match.seq)
         applyDrop(data.id, clampAim(data.aim));
+      if (name === 'peg-drop:end' && match) {
+        match.seq = match.total;
+        drawScore();
+      }
     }
   });
 
@@ -390,15 +406,22 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
     }
     for (const m of marbles) m.mesh.position.set(bx + m.u, BASE_Y + m.v, bz + 0.05);
 
-    // The AI takes its turn on the host after a short pause.
+    // The AI takes its turn on the host once it is standing at the board.
     if (match && match.seq < match.total && isHost() && currentId() === AI_ID) {
-      aiWait += dt;
+      if (aiPresence.present()) {
+        aiWait += dt;
+        aiAbsent = 0;
+      } else {
+        aiAbsent += dt;
+        if (aiAbsent >= AI_GIVE_UP) endMatch();
+      }
       if (aiWait >= AI_DELAY) {
         aiWait = 0;
         aiDrop();
       }
     } else {
       aiWait = 0;
+      aiAbsent = 0;
     }
 
     const myTurn = currentId() === selfId();
@@ -411,6 +434,16 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
 
   marker.position.set(bx + DROP_POINTS[aim], BASE_Y + H + 0.03, bz + 0.05);
   drawScore();
+
+  // The companion (in auto mode) walks to the front of the board and stands there for its turns.
+  const aiPresence = registerAiGame(host, 'ai-test-peg-drop', {
+    active: () => group.visible && isHost() && aiActive() && !!match && match.seq < match.total && match.players.includes(AI_ID),
+    goal: { x: bx, z: bz + 1.1 },
+    face: { x: bx, z: bz },
+    order: () => (currentId() === AI_ID ? 'follow' : 'wait'),
+    bounds: aiRoomBounds(x, z),
+    boxes: () => [...partitions, ...colliders],
+  });
 
   // ---- Controls -------------------------------------------------------------
   for (const dx of [-0.35, 0.35]) box(spot.x + dx, 0.4, spot.z + 0.85, 0.3, 0.8, 0.3, wood);
