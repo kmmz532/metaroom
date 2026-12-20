@@ -1,6 +1,7 @@
 // 参加者から届いた状態（位置・姿勢・動作）の検証。想定外の値は既定値に置き換えるか、範囲に収める。
 // DOM と three.js に依存しない
 import { validateBlinkClock } from '@metaroom/avatar/avatar-expression.js';
+import { clampAvatarHeightScale } from '../avatar/avatar-height.js';
 import { POSITION_LIMIT, COMPACT_POSITION_LIMIT } from './state-codec.js';
 
 // 受け付ける位置の範囲の既定。通信形式で送れる範囲と同じにする
@@ -62,6 +63,7 @@ export function cleanAction(action, { isSharedEmote = () => false,positionLimit=
     blend: numberIn(action.blend, 0, 1),
     floor: action.floor === true,
     tuck: numberIn(action.tuck, 0, 1),
+    avatarScale: clampAvatarHeightScale(action.avatarScale, 1),
     blink: action.blink !== false,
     blinkClock: validateBlinkClock(action.blinkClock),
     expression: typeof action.expression === 'string' ? action.expression.slice(0, 64) : null,
