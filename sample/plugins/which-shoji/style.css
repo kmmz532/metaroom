@@ -138,3 +138,16 @@ body.which-shoji-active {
 .which-shoji-hud[data-covered='true'][data-cover-kind='closet'] .night-hotel-vignette {
   background: radial-gradient(ellipse at center, transparent 8%, #0c0806a6 48%, #040302f5 80%);
 }
+
+
+/* A lantern can be put away without losing its remaining burn time. */
+.which-shoji-lantern-control {
+  display: block; margin: 8px auto 0; padding: 7px 16px; min-height: 38px;
+  color: #f3e6cd; background: #2b1512e8; border: 1px solid #8c4a38;
+  border-radius: 3px; font: 600 13px var(--mincho); letter-spacing: .06em;
+  box-shadow: inset 0 1px #ffffff18, 0 2px 5px #0005;
+}
+.which-shoji-lantern-control:hover:not(:disabled) { border-color: #d98a6c; background: #46221b; }
+.which-shoji-lantern-control:focus-visible { outline: 2px solid #d7c49a; outline-offset: 2px; }
+.which-shoji-lantern-control:disabled { opacity: .5; }
+.which-shoji-lantern-control[hidden] { display: none; }
