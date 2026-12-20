@@ -8,6 +8,7 @@ import {
 import { createControllerFactory } from '../../avatar/avatar-controller.js';
 import { clampHeldAim } from '../../avatar/held.js';
 import { trackedHandsMessage } from '../../avatar/pose.js';
+import { clampAvatarHeightScale } from '../../avatar/avatar-height.js';
 
 export function playerOptions(player) {
   return {
@@ -24,7 +25,8 @@ export function playerOptions(player) {
         look: Object.values(player.sharedLook()),
         hands: trackedHandsMessage(player.trackedHands),
         // カメラで追跡した表情と、カスタマイズした表情
-        face: getLocalExpressionInput().face
+        face: getLocalExpressionInput().face,
+        avatarScale: player.avatar.heightScale
       }
     })
   };
@@ -47,9 +49,11 @@ export function connectPlayer({ hooks }, player, multiplayer) {
     const { heldRight, heldAim, manualArm } = player.poseContext?.() ?? {};
     return heldRight > 0 ? { ...action, heldAim: clampHeldAim(heldAim).map((v) => Math.round(v * 100) / 100), ...(manualArm ? { manualArm: true } : {}) } : action;
   });
-  hooks.filter('multiplayer:receive-action', (action, raw) =>
-    raw.heldAim === undefined ? action : { ...action, heldAim: clampHeldAim(raw.heldAim), ...(raw.manualArm === true ? { manualArm: true } : {}) }
-  );
+  hooks.filter('multiplayer:receive-action', (action, raw) => ({
+    ...action,
+    avatarScale: clampAvatarHeightScale(raw.avatarScale, 1),
+    ...(raw.heldAim === undefined ? {} : { heldAim: clampHeldAim(raw.heldAim), ...(raw.manualArm === true ? { manualArm: true } : {}) })
+  }));
   hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldAim: action?.heldAim, ...(action?.manualArm === true ? { manualArm: true, heldRight: 1 } : {}) }));
   hooks.guard(
     'multiplayer:remote-visible',
