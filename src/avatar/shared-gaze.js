@@ -1,5 +1,6 @@
 import { VRMLookAtBoneApplier, VRMExpression, VRMExpressionMorphTargetBind, VRMLookAtExpressionApplier, VRMLookAtRangeMap } from '@pixiv/three-vrm';
 import { annotateSharedVrm } from '@metaroom/avatar/avatar-shared-rig.js';
+import './face-effects.js';
 
 const DIRECTIONS=['lookLeft','lookRight','lookUp','lookDown'];
 const RANGES=['rangeMapHorizontalInner','rangeMapHorizontalOuter','rangeMapVerticalDown','rangeMapVerticalUp'];

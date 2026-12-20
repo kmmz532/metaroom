@@ -25,6 +25,7 @@ import {
   recordHipHeight
 } from '@metaroom/avatar/avatar-convert.js';
 import { collectExpressions } from '@metaroom/avatar/avatar-expression-state.js';
+import './face-effects.js';
 import { extractAvatarFiles } from '@metaroom/avatar/avatar-files.js';
 import {
   applyBlendShapeDefaults,
