@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createShojiMaterials } from '../which-shoji/materials.js';
 import { createGardenMaterials, masonryMaterial } from '../garden/materials.js';
-import { createKit, lamp, shrub, flowerBed, panelBack } from '../garden/kit.js';
+import { createKit, lamp, shrub, flowerBed } from '../garden/kit.js';
 import { sofa } from '../garden/furniture.js';
 
 export function installCasino({ x, z, group, box, material, exhibit, hooks }) {
@@ -280,10 +280,18 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks }) {
   // backdrop for the lounge; each framed panel is a shared, existing asset.
   for (let i = 0; i < 4; i++) {
     const px = -24 + i * 4;
-    const py = 1.62, pz = -10.25;
-    decorKit.box(px, py, pz, 3.82, 2.48, 0.18, shoji.lacquer);
-    panelBack(decorKit, { sheet: shoji.screen, frame: shoji.hinoki },
-      px, py, pz, { yaw: 0, width: 3.62, height: 2.28, depth: 0.18, stud: 0.9 });
+    const py = 1.62, pz = -10.25, width = 3.62, height = 2.28;
+    // The art panel faces the gaming floor (+Z); timber rails sit on its front.
+    decorKit.mesh(new THREE.PlaneGeometry(width, height), shoji.screen, px, py, pz + 0.105);
+    for (const side of [-1, 1]) {
+      decorKit.box(px + side * (width / 2), py, pz + 0.13, 0.105, height + 0.12, 0.14, shoji.hinoki);
+    }
+    for (const side of [-1, 1]) {
+      decorKit.box(px, py + side * (height / 2), pz + 0.13, width + 0.10, 0.105, 0.14, shoji.hinoki);
+    }
+    for (let mullion = 1; mullion <= 3; mullion++) {
+      decorKit.box(px - width / 2 + mullion * width / 4, py, pz + 0.14, 0.035, height - 0.12, 0.12, shoji.wood);
+    }
     decorKit.box(px, 0.16, pz, 3.95, 0.22, 0.36, shoji.lacquer);
     decorKit.box(px, 2.92, pz, 3.94, 0.10, 0.24, shoji.gold);
   }
