@@ -154,6 +154,36 @@ test('portable lanterns consume one item, expire, and synchronize independently 
   assert.equal(run.lanternFor('peer'), 0);
 });
 
+test('a stowed lantern pauses its remaining burn time and synchronizes', () => {
+  const run = createShojiRun(1, 0);
+  assert.equal(run.applySnapshot({ ...run.snapshot(), inventory: ['lantern'] }), true);
+  assert.equal(run.useItem(0, () => false), true);
+  assert.equal(run.lanternHeld(), true);
+  run.tick(5, { room: 0 });
+  const remaining = run.lanternFor();
+  assert.equal(remaining, LANTERN_SECONDS - 5);
+  assert.equal(run.toggleLantern(), true);
+  assert.equal(run.lanternHeld(), false);
+  run.tick(12, { room: 0 });
+  assert.equal(run.lanternFor(), remaining);
+  const mirror = createShojiRun(1, 0);
+  assert.equal(mirror.applySnapshot(run.snapshot()), true);
+  assert.equal(mirror.lanternHeld(), false);
+  assert.equal(mirror.lanternFor(), remaining);
+  assert.equal(mirror.toggleLantern(), true);
+  assert.equal(mirror.lanternHeld(), true);
+  mirror.tick(2, { room: 0 });
+  assert.equal(mirror.lanternFor(), remaining - 2);
+});
+
+test('blackout does not prevent opening a shoji door', () => {
+  const run = createShojiRun(1, 0);
+  assert.equal(run.applySnapshot({ ...run.snapshot(), blackouts: [0] }), true);
+  assert.equal(run.isBlackout(0), true);
+  assert.equal(run.canOpen(0), true);
+  assert.equal(run.select(0, 0), 'correct');
+});
+
 test('lanterns can be collected from optional supply rooms; old snapshots remain valid', () => {
   let fixture;
   for (let seed = 0; seed < 20 && !fixture; seed++) {
