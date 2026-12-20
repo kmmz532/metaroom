@@ -190,6 +190,10 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   const earth = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.035, 16), soil);
   earth.position.set(x + nurseryX, 1.07, z + nurseryZ);
   group.add(earth);
+  const potRim = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.022, 8, 32), terracotta);
+  potRim.rotation.x = -Math.PI / 2;
+  potRim.position.set(x + nurseryX, 1.08, z + nurseryZ);
+  group.add(potRim);
   const plant = new THREE.Group();
   plant.position.set(x + nurseryX, 1.08, z + nurseryZ);
   group.add(plant);
