@@ -116,6 +116,8 @@
   "sample.shoji.lanternActive": "すでに提灯が灯っている。",
   "sample.shoji.lanternSheltered": "提灯は隠れ場所の外で点灯しよう。",
   "sample.shoji.lanternTime": "提灯 残り{time}秒",
+  "sample.shoji.lanternStow": "提灯をしまう",
+  "sample.shoji.lanternDraw": "提灯を手に持つ",
   "sample.shoji.failed": "探索失敗",
   "sample.shoji.cleared": "旅館から脱出",
   "sample.shoji.retry": "{room}号室から再挑戦",
