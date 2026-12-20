@@ -90,6 +90,29 @@ Three.js の Scene / Object3D は現在のワールド構築と表示の中心�
 
 `createSimulationClock()` は setTimeout ベースで約 33 ms 間隔の tick を提供し、描画フレームとは別に処理を進められる。ただし、これが現時点でワールド全体の Entity/System を更新する汎用 Simulation Runtime になっているわけではない。
 
+## 入力と対応デバイス
+
+プレイヤー入力は Keyboard / Mouse だけでなく、タッチ操作にも対応する。
+
+- タッチ用バーチャルスティックで移動し、タッチボタンでジャンプ・着席・しゃがみ・伏せを操作する。
+- 2本指のピンチ操作で視点をズームする。
+- `src/input/gamepad.js` は Gamepad API の標準配置を読み取り、`gamepad` プラグインが操作へ接続する。
+- `vr` プラグインは WebXR の VR 入力を扱う。
+
+タッチ入力の実装は `src/input/touch.js` と `src/player/player.js` にある。サンプルの操作UIは `sample/index.html` と `sample/style.css` で提供する。したがって、MetaRoomはPC専用ではなく、タッチ端末向けの入力経路も持つ。ただし、端末ごとの描画性能やブラウザー互換性まで一律に保証するものではない。
+
+## 描画・Simulationと負荷調整
+
+描画と非描画処理は別の仕組みで制御する。
+
+- `src/render-pacing.js` は操作・カメラの変化に応じて描画頻度を調整する。静止時は30 fps、長時間静止時は15 fpsを目安とする。
+- `src/render-quality.js` はフレーム間隔を見て、`auto` 設定時に描画解像度を段階的に調整する。
+- `src/simulation-clock.js` は `requestAnimationFrame` に依存しない定期Tickを提供する。バックグラウンドでは間隔を延ばし、復帰時に長時間分の処理をまとめて再生しない。
+- `src/world/area-warmup.js` はAreaの構築・素材ロード・シェーダー準備を段階的に進め、移動時の急な負荷を抑える。
+- `src/redraw-budget.js` は反射など追加描画の実行頻度を、実測コストに応じて制限する。
+
+これらは負荷を抑えるための個別機構であり、非表示Area内の全オブジェクトを時間ベースでSimulationする汎用World Runtimeが完成していることを意味しない。
+
 ## 将来の設計文書
 
 - [world-runtime.md](world-runtime.md)：Local / Remote の実行境界、P2P の位置付け、プロトコルと移行方針。
