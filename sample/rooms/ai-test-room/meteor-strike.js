@@ -397,7 +397,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   };
   const applyState = (data) => {
     if (!data || !Array.isArray(data.players) || !data.scores) return;
-    const previousResults = (results[selfId()] ?? []).filter(Boolean).length;
+    const previousResults = (results[selfId()] ?? []).filter(value => value !== undefined && value !== null).length;
     const previousScore = scores[selfId()] ?? 0;
     versus = true;
     state = data.state;
@@ -414,11 +414,12 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     const drift = Math.abs(Math.atan2(Math.sin(data.angle - angle), Math.cos(data.angle - angle)));
     if (drift > 0.35) angle = data.angle;
     const ownResults = results[selfId()] ?? [];
-    if (ownResults.filter(Boolean).length > previousResults) {
+    if (ownResults.filter(value => value !== undefined && value !== null).length > previousResults) {
       const latest = ownResults[ownResults.length - 1];
       feedback = { kind: latest === 'perfect' ? 'perfect' : latest === true ? 'hit'
         : latest === 'graze' ? 'graze' : 'miss',
-        points: (scores[selfId()] ?? 0) - previousScore, fever: fever() };
+        points: (scores[selfId()] ?? 0) - previousScore,
+        fever: ownResults.length === 5 || ownResults.length === rounds };
       if (latest) spawnBurst(angle,
         latest === 'perfect' ? 0xffd166 : latest === true ? 0x9be7a8 : 0xfb923c, 1.1);
       paintLamps();
@@ -600,7 +601,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       drawTarget();
       drawRanking();
     }
-    if (state === 'playing' && players.includes(AI_ID) &&
+    if (state === 'playing' && (!versus || isHost()) && players.includes(AI_ID) &&
       (!group.visible || ai()?.isEnabled?.() !== true || ai()?.isAuto?.() !== true)) leaveAI(AI_ID);
     // Keep the host's match clock running even outside the gallery.
     if (!group.visible && !(versus && connected() && isHost() && state === 'playing')) return;
@@ -641,7 +642,8 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     }
     if (state === 'playing' && isHost() && ((versus && connected()) || players.includes(AI_ID))) {
       // Departed guests must not hold up the remaining players.
-      const active = new Set([selfId(), ...mp().members()]);
+      const active = new Set([selfId(), ...(versus ? mp()?.members?.() ?? [] : [])]);
+      if (players.includes(AI_ID)) active.add(AI_ID);
       const remaining = players.filter(id => active.has(id));
       if (remaining.length !== players.length) {
         players = remaining;
