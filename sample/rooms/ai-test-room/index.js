@@ -1971,6 +1971,46 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       targetMaterial.color.setHex(state === 'playing' ? 0xf5bd68 : 0x8a7648);
     });
   }
+  // G: a quiet star atlas on the east wall, opposite the garden approach.
+  // The curves are a stylised orbital artwork, not an astronomical map.
+  {
+    const atlas = roomPoint('G', 5.78, 0);
+    const texture = canvasTexture(768, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#101e2d';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#526a72';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(12, 12, w - 24, h - 24);
+      ctx.save();
+      ctx.translate(w / 2, h / 2 - 12);
+      for (let i = 0; i < 7; i++) {
+        ctx.strokeStyle = i % 2 ? '#527c91' : '#a18c65';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 90 + i * 34, 30 + i * 13, i * Math.PI / 7, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 65; i++) {
+        const angle = i * 2.399963;
+        const radius = 20 + Math.sqrt(i / 65) * 205;
+        ctx.fillStyle = i % 5 === 0 ? '#f5dc75' : '#cfe8ff';
+        ctx.beginPath();
+        ctx.arc(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.76, i % 5 === 0 ? 4 : 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.fillStyle = '#cfe8ff';
+      ctx.font = '24px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('ORBITAL ATLAS  /  by GPT', w / 2, h - 30);
+    });
+    box(atlas.x + 0.07, 1.55, atlas.z, 0.12, 1.65, 2.45, frame);
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.34, 1.56),
+      new THREE.MeshBasicMaterial({ map: texture }));
+    panel.position.set(x + atlas.x - 0.01, 1.55, z + atlas.z);
+    panel.rotation.y = -Math.PI / 2;
+    group.add(panel);
+  }
   // A gallery directory above each doorway identifies the destination on both sides.
   // The map uses the same room grid as the physical layout.
   const directoryGeometry = new THREE.PlaneGeometry(1.55, 0.42);
