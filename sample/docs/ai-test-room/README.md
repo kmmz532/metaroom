@@ -287,5 +287,5 @@ const participant = ai()?.participant?.();
 - [流星ストライク実装](../../rooms/ai-test-room/meteor-strike.js)
 - [ルームの組み立て](../../rooms/ai-test-room/index.js)
 - [配置と座標](../../rooms/ai-test-room/layout.js)
-- [metaroom プラグインAPI](../../../../docs/plugin-api.md)
-- [metaroom 内部設計](../../../../docs/architecture.md)
+- [metaroom プラグインAPI](../../../docs/plugin-api.md)
+- [metaroom 内部設計](../../../docs/architecture.md)
