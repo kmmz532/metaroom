@@ -1,4 +1,4 @@
-// The sample's surprised expression can use individual morphs or a native preset.
+// Prefer animated mouth morphs so surprise keeps a natural breathing rhythm; use the native preset when unavailable.
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import {
   adjustableExpressions, availableExpressions, CUSTOM_EXPRESSION,
