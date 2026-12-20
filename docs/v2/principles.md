@@ -81,3 +81,16 @@ ID、型 ID、Schema Version、Transform、Command、Event、Snapshot など、�
 - 現行実装の変更容易性と、外部Plugin APIの安定性を分けて考える。
 
 詳細は [extensions.md](extensions.md) を参照。
+
+
+## 9. Coreを最小限に保ち、機能はPluginへ
+
+MetaRoomに必要な機能であることと、Coreに実装すべき機能であることを区別する。CoreはWorld Runtime、論理状態、Command / Authority、Protocol、Plugin Host、Asset / Resource Lifecycle等の共通基盤に集中し、ソーシャル、管理UI、アバター管理、更新管理、バックアップ等は原則としてPluginや外部サービスで提供できるようにする。
+
+- CoreはWorldを実行し、Pluginを安全に接続するための最低限を担う。
+- Pluginが提供するAPIを他Pluginが明示的な依存関係を通じて利用できるようにする。
+- Plugin Packは複数Pluginの配布・導入・更新・削除の単位であり、実行単位とは区別する。
+- Directory、認証、配布、永続化、Relay等の外部サービスを必須にせず、独自運営・ローカル運用を可能にする。
+- Plugin停止・削除時にも、Coreや他Plugin、保存データを不必要に破壊しない。
+
+CoreとPluginの責務一覧、現行実装との照合は [core-boundaries.md](core-boundaries.md) を参照。
