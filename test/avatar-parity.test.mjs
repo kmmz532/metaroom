@@ -131,6 +131,38 @@ test('spring synchronization detects translation, rotation and model changes', (
   assert.equal(controller.prepareSpringFrame(f.actor, {}), true);
 });
 
+test('positional face metadata is not invoked as a facial animation callback', () => {
+  const f = figure();
+  let facePoseCalls = 0;
+  const controller = new AvatarController({
+    ...f,
+    resolveEmote: id => id === 'look-at-point'
+      ? { duration: 2, face: { x: 3, z: 4 }, facePose: () => { facePoseCalls++; } }
+      : null
+  });
+  const pose = [0, 0, 0, 0, 0, 0, 0, 0];
+  assert.doesNotThrow(() => controller.update(1 / 60, {
+    pose,
+    action: { id: 'look-at-point', t: 0.2 }
+  }));
+  assert.equal(facePoseCalls, 1, 'only the dedicated facePose callback is executed');
+});
+
+test('an emote with positional face metadata and no facial callback remains valid', () => {
+  const f = figure();
+  const controller = new AvatarController({
+    ...f,
+    resolveEmote: id => id === 'look-at-point'
+      ? { duration: 2, face: { x: -2, z: 5 } }
+      : null
+  });
+  const pose = [0, 0, 0, 0, 0, 0, 0, 0];
+  assert.doesNotThrow(() => controller.update(1 / 60, {
+    pose,
+    action: { id: 'look-at-point', t: 0.2 }
+  }));
+});
+
 test('hand IK ignores non-finite targets and degenerate arm transforms', () => {
   const f = figure();
   const upper = f.rig.rightUpperArm.bone;
