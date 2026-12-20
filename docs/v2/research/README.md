@@ -19,14 +19,13 @@ MetaRoom v2の設計判断に使う外部資料・論文・実装事例の調査
 - [Determinism and Procedural Simulation](determinism-and-procedural-simulation.md)：Seed、PRNG、決定論、Lockstep、Replay。
 - [Physics and Character Control](physics-and-character-control.md)：Roblox分散物理、Unreal Networked Physics、Rapier、固定Timestep、Sleep。
 - [Object Model and Mod Extension](object-model-and-mod-extension.md)：OOP、Component、Fabric Mixin、Paper Plugin。
-- [World Streaming and Content](world-streaming-and-content.md)：Streaming、アセット配信、ロード範囲。
 - [Source Catalog](source-catalog.md)：分野別の公式資料、RFC、論文、技術記事の台帳。
 
 ### 追加した調査
-- [Plugin and Extension Architectures](plugin-and-extension-architectures.md)：PukiWikiの標準Plugin、Paper Plugin、Minecraft Mod、ライフサイクル、依存関係、権限。
-- [World Streaming and Networking](world-streaming-and-networking.md)：Roblox Streaming、VRChatのState/Event/Ownership、Server Authorityと予測。
+- [Plugin and Extension Architectures](plugin-and-extension-architectures.md)：PukiWikiの標準Plugin、Paper Plugin、Minecraft Modなど、拡張モデル全体の比較。
+- [World Streaming and Networking](world-streaming-and-networking.md)：Roblox Streaming、Interest Management、Content Lifecycle、VRChatのState/Event/Ownership、Server Authorityと予測。
 - [Resource-Adaptive Runtime](resource-adaptive-runtime.md)：CPU・メモリ・GPU・帯域のトレードオフ、キャッシュ、圧縮、ストリーミング。
-- [Plugin API Interoperability](plugin-api-interoperability.md)：Provider / Consumer、前提Plugin、API Registry、依存関係、バージョニング。
+- [Plugin API Interoperability](plugin-api-interoperability.md)：Provider / Consumer、API Registry、依存関係、バージョニング。拡張モデル全体ではなくAPI連携に特化。
 - [World Networks and Portals](world-networks-and-portals.md)：BungeeCord / VelocityのProxyと、独立ドメイン間のWorld Portal・接続引き継ぎの比較。
 
 ## 調査計画
