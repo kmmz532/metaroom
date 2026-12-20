@@ -124,8 +124,10 @@ MVP後は、時間ベース評価による非アクティブSimulationの削減�
 - [ ] 所有権・経済・勝敗など信頼性が必要な状態の確定方法を定義
 
 ## 5. Networking / Replication
+
 - [ ] 単一Host方式を負荷比較のBaselineとして定義
 - [ ] Area Sub-Host方式で扱うSession / Area / Participant / Entityの境界を整理
+- [ ] 現行 `@metaroom/p2p` のStar Sessionで複数Areaを構成できるか、複数Sessionの接続が必要かを検証
 - [ ] Root Hostが管理する情報とSub-Hostが確定するStateを分ける
 - [ ] Area間移動・越境Command・相互作用の引き渡しを検証
 - [ ] Sub-Host切断時のSnapshot引継ぎ・Epoch更新・再割当てを検証
@@ -170,6 +172,7 @@ MVP後は、時間ベース評価による非アクティブSimulationの削減�
 - [ ] Avatar Management UIを独立Pluginとして設計
 
 ## 8. Physics / Spatial
+
 - [ ] 描画範囲・ロード範囲・Simulation範囲・同期範囲を別々に整理
 - [ ] 対象を常時Simulation / Sleep / 時間ベース評価 / Event-drivenに分類
 - [ ] 最終更新時刻と経過時間から状態を再評価する仕組みを試作
