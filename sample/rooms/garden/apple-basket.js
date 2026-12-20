@@ -3,6 +3,7 @@ import * as THREE from 'three';
 export const APPLE_COUNT = 3;
 export const APPLE_EAT_ACTION_ID = 'garden-eat-apple';
 export const APPLE_PICKUP_ACTION_ID = 'garden-pickup-apple';
+export const APPLE_RETURN_ACTION_ID = 'garden-return-apple';
 
 export function clampAppleCount(value) {
   return Number.isInteger(value) ? Math.max(0, Math.min(APPLE_COUNT, value)) : APPLE_COUNT;
@@ -314,7 +315,7 @@ export function setHeldAppleVisible(player, visible) {
   return true;
 }
 
-export function createApplePickupAction(player = null, basketPosition = null) {
+export function createApplePickupAction(player = null, basketPosition = null, reverse = false) {
   const target = new THREE.Vector3();
   const shoulder = new THREE.Vector3();
   const forward = new THREE.Vector3();
@@ -335,7 +336,7 @@ export function createApplePickupAction(player = null, basketPosition = null) {
       const rig = context?.rig ?? (player?.avatar?.bones || player?.avatar?.defaultParts);
       const actor = context?.actor ?? player?.group;
       const hand = rig?.rightHand?.bone ?? rig?.rightHand;
-      if (hand?.isObject3D) getHeldApple(hand).root.visible = time >= 0.48;
+      if (hand?.isObject3D) getHeldApple(hand).root.visible = reverse ? time < 0.96 : time >= 0.48;
       if (!pickup || !rig?.rightUpperArm?.bone || !actor) return {};
       actor.updateWorldMatrix(true, true);
       actor.getWorldQuaternion(rotation);
@@ -343,7 +344,7 @@ export function createApplePickupAction(player = null, basketPosition = null) {
       right.set(1, 0, 0).applyQuaternion(rotation).normalize();
       rig.rightUpperArm.bone.getWorldPosition(shoulder);
       rest.copy(shoulder).addScaledVector(forward, 0.2).addScaledVector(right, 0.06);
-      target.copy(pickup).lerp(rest, smooth(time, 0.28, 0.96));
+      target.copy(reverse ? rest : pickup).lerp(reverse ? pickup : rest, smooth(time, 0.28, 0.96));
       return {
         rightTarget: target,
         rightBend: forward.clone().add(new THREE.Vector3(0, -1, 0)).normalize(),
