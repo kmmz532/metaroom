@@ -8,7 +8,9 @@ import {
   createAppleEatingAction,
   createApplePickupAction,
   createAppleHoldingAction,
-  createAppleBasketAiGame
+  createAppleBasketAiGame,
+  resolveAppleFaceLandmark,
+  resolveAppleHandLandmark
 } from '../rooms/garden/apple-basket.js';
 
 test('the basket starts with three apples and hides one each time it is consumed', () => {
@@ -36,6 +38,34 @@ test('apple count is kept within the three-item range', () => {
   assert.equal(clampAppleCount(1), 1);
   assert.equal(clampAppleCount(99), 3);
   assert.equal(clampAppleCount(1.5), 3);
+});
+
+test('apple face and hand landmarks scale with each avatar rig', () => {
+  const makeRig = (headY, neckY, elbowY, wristY) => {
+    const actor = new THREE.Group();
+    const neck = new THREE.Bone();
+    neck.position.y = neckY;
+    const head = new THREE.Bone();
+    head.position.y = headY;
+    const elbow = new THREE.Bone();
+    elbow.position.set(0.2, elbowY, 0);
+    const wrist = new THREE.Bone();
+    wrist.position.set(0.25, wristY, 0.08);
+    actor.add(neck, head, elbow, wrist);
+    actor.updateMatrixWorld(true);
+    return { actor, rig: { neck: { bone: neck }, head: { bone: head }, rightLowerArm: { bone: elbow }, rightHand: wrist } };
+  };
+  const small = makeRig(1.35, 1.25, 0.85, 0.72);
+  const tall = makeRig(1.85, 1.68, 1.15, 0.92);
+  const smallMouth = resolveAppleFaceLandmark(small.rig, small.actor, 1.4);
+  const tallMouth = resolveAppleFaceLandmark(tall.rig, tall.actor, 1.9);
+  const smallHand = resolveAppleHandLandmark(small.rig);
+  const tallHand = resolveAppleHandLandmark(tall.rig);
+
+  assert.ok(smallMouth && tallMouth);
+  assert.ok(tallMouth.y > smallMouth.y, 'mouth landmark follows the model head height');
+  assert.ok(tallHand.offset > smallHand.offset, 'held prop offset follows forearm length');
+  assert.ok(smallMouth.distanceTo(small.rig.head.bone.getWorldPosition(new THREE.Vector3())) > 0);
 });
 
 test('the eating action raises the right hand from the chest to the mouth', () => {
