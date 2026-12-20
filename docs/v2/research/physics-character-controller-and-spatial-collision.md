@@ -110,6 +110,14 @@ MetaRoomへの応用候補：
 - Object単位の所有権をそのままMetaRoomへ導入すると、異なるAuthorityの物体同士が衝突した場合の整合性問題が生じる。
 - クライアント所有を採用する場合、移動範囲・速度・衝突・操作結果等の検証方針が必要。
 
+### 追加確認：Assembly・Sleep・固定Timestep
+
+[Roblox Physics](https://create.roblox.com/docs/physics) は、接続されたPart群のAssembly、Constraints、Collision Filtering、Adaptive Timestepping、Sleepを扱う。MetaRoomでは、物理的に接続されたObjectをどの単位で更新・所有するか、静止物体をいつSimulationから外すか、接触対象をどのように絞るかの比較材料になる。RobloxのAssemblyやNetwork Ownershipをそのまま採用するのではなく、ObjectGroupと物理的な接続単位の違いを検証する。
+
+[Rapier Integration Parameters](https://rapier.rs/docs/user_guides/javascript/integration_parameters/) は、Simulationを固定時間刻みで進める設定を提供する。描画FrameとSimulation Tickを分け、固定dtで更新し、描画側は必要に応じて補間する構成を検証する。処理落ち時のcatch-up上限、時間の遅れ、Substep数も計測対象とする。
+
+[Unreal Networked Physics Overview](https://dev.epicgames.com/documentation/en-us/unreal-engine/networked-physics-overview) は、ネットワーク越しの物理相互作用やClient予測・Server側の補正を考える資料として参照する。Authorityの詳細は [networking-and-authority.md](networking-and-authority.md) も参照。
+
 ## 5. Collision Detectionの基礎研究・文献
 
 資料：
