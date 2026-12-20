@@ -2,9 +2,14 @@ import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 import { pegBoardTexture } from './texture-utils.js';
 
-// Peg Drop: a game on a standing pegboard. Visitors choose a drop point with Aim, then Drop
-// releases a marble that bounces through the pegs into one of seven slots. Each drop costs one coin
-// and the slot pays its value back. With no coins left and nothing in play, Drop refills the purse.
+// Peg Drop: a turn-based game on a standing pegboard. Each turn, the player on turn picks a drop
+// point with Aim and presses Drop. The marble bounces through the pegs into one of seven slots, and
+// the slot's value is added to that player's score. Players with a multiplayer room share turns with
+// the host's seed; the AI (when enabled) takes its turns on the host.
+//
+// Sync model: the host owns the turn order and the seed. Every client runs the same fixed-step
+// physics from the same seed, so each marble lands in the same slot everywhere.
+
 const W = 1.6;
 const H = 1.8;
 const BASE_Y = 0.3;
@@ -13,31 +18,109 @@ const PEG_R = 0.035;
 const MARBLE_R = 0.05;
 const GRAVITY = 5.5;
 const RESTITUTION = 0.4;
-const SUB_STEPS = 4;
-const MAX_IN_PLAY = 3;
-const START_COINS = 10;
+const TICK = 1 / 240;
+const MAX_TICKS = 240 * 12;
+const ROUNDS = 5;
+const AI_ID = 'ai-companion';
+const AI_DELAY = 1.2;
 const SLOTS = [0, 1, 2, 0, 2, 1, 0];
 const SLOT_NOTES = [196, 246.94, 293.66, 392, 293.66, 246.94, 196];
 const DROP_POINTS = [-0.6, -0.3, 0, 0.3, 0.6];
+const SLOT_W = W / SLOTS.length;
+const slotU = i => -W / 2 + (i + 0.5) * SLOT_W;
+const slotOf = u => Math.min(SLOTS.length - 1, Math.max(0, Math.floor((u + W / 2) / SLOT_W)));
 
-export function installPegDrop({ x, z, group, box, material, wood, exhibit, hooks }) {
-  const spot = roomPoint('H', -3.2, -4.6);
-  const bx = x + spot.x, bz = z + spot.z;
-  const slotW = W / SLOTS.length;
-  const slotU = i => -W / 2 + (i + 0.5) * slotW;
-
-  // Pegs in alternating rows: seven in even rows, six in odd rows.
+// Pegs in alternating rows: seven in even rows, six in odd rows.
+const PEGS = (() => {
   const pegs = [];
   const rowGap = (H - 0.2 - SLOT_H - 0.15) / 7;
   for (let r = 0; r < 7; r++) {
     const v = H - 0.2 - r * rowGap;
     const even = r % 2 === 0;
-    for (let k = 0; k < (even ? 7 : 6); k++) {
-      pegs.push({ u: (even ? k - 3 : k - 2.5) * 0.22, v });
+    for (let k = 0; k < (even ? 7 : 6); k++) pegs.push({ u: (even ? k - 3 : k - 2.5) * 0.22, v });
+  }
+  return pegs;
+})();
+
+// Small seeded generator (mulberry32), so the same seed always gives the same bounces.
+function seededRandom(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function createMarble(aimIndex, seed) {
+  const rand = seededRandom(seed);
+  return { u: DROP_POINTS[aimIndex], v: H - 0.02, vu: (rand() - 0.5) * 0.08, vy: 0, ticks: 0, rand };
+}
+
+// One fixed physics tick. Returns true once the marble has landed.
+function stepMarble(m) {
+  m.vy -= GRAVITY * TICK;
+  m.u += m.vu * TICK;
+  m.v += m.vy * TICK;
+  if (m.u < -W / 2 + MARBLE_R) {
+    m.u = -W / 2 + MARBLE_R;
+    m.vu = Math.abs(m.vu) * 0.5;
+  } else if (m.u > W / 2 - MARBLE_R) {
+    m.u = W / 2 - MARBLE_R;
+    m.vu = -Math.abs(m.vu) * 0.5;
+  }
+  const minD = PEG_R + MARBLE_R;
+  for (const p of PEGS) {
+    const dx = m.u - p.u, dy = m.v - p.v;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= minD * minD || d2 < 1e-9) continue;
+    const d = Math.sqrt(d2);
+    const nx = dx / d, ny = dy / d;
+    m.u = p.u + nx * minD;
+    m.v = p.v + ny * minD;
+    const vn = m.vu * nx + m.vy * ny;
+    if (vn < 0) {
+      m.vu -= (1 + RESTITUTION) * vn * nx;
+      m.vy -= (1 + RESTITUTION) * vn * ny;
+      m.vu += (m.rand() - 0.5) * 0.3;
+      m.vy *= 0.92;
     }
   }
+  m.ticks++;
+  if (m.v <= SLOT_H + MARBLE_R) {
+    m.v = SLOT_H + MARBLE_R;
+    return true;
+  }
+  return m.ticks >= MAX_TICKS;
+}
 
-  // Board face: felt with painted slot values, framed in wood.
+// The seed for one drop in a match, so every drop has its own bounces.
+const dropSeed = (matchSeed, seq) => (matchSeed ^ Math.imul(seq + 1, 0x9e3779b1)) >>> 0;
+
+function simulateSlot(aimIndex, seed) {
+  const m = createMarble(aimIndex, seed);
+  while (!stepMarble(m));
+  return slotOf(m.u);
+}
+
+const clampAim = value => (Number.isInteger(value) && value >= 0 && value < DROP_POINTS.length ? value : 2);
+
+export function installPegDrop({ host, x, z, group, box, material, wood, exhibit, hooks }) {
+  const spot = roomPoint('H', -3.2, -4.6);
+  const bx = x + spot.x, bz = z + spot.z;
+
+  const mp = () => host.plugins.get('multiplayer');
+  const ai = () => host.plugins.get('ai-companion');
+  const connected = () => mp()?.isConnected?.() === true;
+  const isHost = () => !connected() || mp().isHost();
+  const selfId = () => (connected() ? (mp()?.selfId?.() ?? 'local') : 'local');
+  const aiActive = () => ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true;
+  const label = id => (id === selfId() ? 'You'
+    : id === AI_ID ? ai()?.participant?.()?.name ?? 'MetAI'
+      : mp()?.memberLabel?.(id) ?? id);
+
+  // ---- Board ----------------------------------------------------------------
   const face = new THREE.Mesh(
     new THREE.PlaneGeometry(W, H),
     new THREE.MeshStandardMaterial({
@@ -52,35 +135,38 @@ export function installPegDrop({ x, z, group, box, material, wood, exhibit, hook
   box(spot.x, BASE_Y + H + 0.03, spot.z - 0.02, W + 0.12, 0.06, 0.06, wood);
   box(spot.x, BASE_Y - 0.03, spot.z - 0.02, W + 0.12, 0.06, 0.08, wood);
 
-  // Brass pegs, one instanced mesh.
   const pegGeo = new THREE.CylinderGeometry(PEG_R, PEG_R, 0.05, 10);
   pegGeo.rotateX(Math.PI / 2);
   const pegMesh = new THREE.InstancedMesh(
     pegGeo,
     new THREE.MeshStandardMaterial({ color: 0xd8c27a, metalness: 0.8, roughness: 0.3 }),
-    pegs.length
+    PEGS.length
   );
   const dummy = new THREE.Object3D();
-  pegs.forEach((p, i) => {
+  PEGS.forEach((p, i) => {
     dummy.position.set(bx + p.u, BASE_Y + p.v, bz + 0.025);
     dummy.updateMatrix();
     pegMesh.setMatrixAt(i, dummy.matrix);
   });
   group.add(pegMesh);
 
-  // Slot dividers and the glow strip at the bottom of each slot, which flashes on landing.
   for (let i = 0; i <= SLOTS.length; i++) {
-    box(spot.x - W / 2 + i * slotW, BASE_Y + SLOT_H / 2, spot.z + 0.02, 0.012, SLOT_H, 0.05, material(0x8a7340));
+    box(spot.x - W / 2 + i * SLOT_W, BASE_Y + SLOT_H / 2, spot.z + 0.02, 0.012, SLOT_H, 0.05, material(0x8a7340));
   }
   const slotLights = SLOTS.map((_, i) => {
     const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(slotW - 0.03, 0.03, 0.03),
+      new THREE.BoxGeometry(SLOT_W - 0.03, 0.03, 0.03),
       new THREE.MeshStandardMaterial({ color: 0x335544, emissive: 0x66ffaa, emissiveIntensity: 0 })
     );
     mesh.position.set(bx + slotU(i), BASE_Y + 0.02, bz + 0.04);
     group.add(mesh);
     return mesh;
   });
+
+  // Drop-point marker: a glowing bead above the board. Green on your turn, grey otherwise.
+  const markerMat = new THREE.MeshBasicMaterial({ color: 0x888888 });
+  const marker = new THREE.Mesh(new THREE.SphereGeometry(MARBLE_R * 0.8, 12, 8), markerMat);
+  group.add(marker);
 
   // Scoreboard above the board.
   const scoreCanvas = document.createElement('canvas');
@@ -95,20 +181,25 @@ export function installPegDrop({ x, z, group, box, material, wood, exhibit, hook
   scoreboard.position.set(bx, BASE_Y + H + 0.26, bz + 0.01);
   group.add(scoreboard);
 
-  let coins = START_COINS;
-  let best = START_COINS;
+  // ---- Match state ----------------------------------------------------------
+  let match = null;      // { id, players, seed, seq, total, scores }
+  let matchCounter = 0;
   let aim = 2;
-  let last = null;
+  let lastResult = null; // { id, slot, value }
   const marbles = [];
   const flashes = SLOTS.map(() => 0);
+  let tickAccumulator = 0;
+  let aiWait = 0;
 
-  // Drop-point marker: a small glowing bead above the board that moves with Aim.
-  const marker = new THREE.Mesh(
-    new THREE.SphereGeometry(MARBLE_R * 0.8, 12, 8),
-    new THREE.MeshBasicMaterial({ color: 0xffe2a0 })
-  );
-  marker.position.set(bx + DROP_POINTS[aim], BASE_Y + H + 0.03, bz + 0.05);
-  group.add(marker);
+  const currentId = () => (match && match.seq < match.total ? match.players[match.seq % match.players.length] : null);
+
+  const statusText = () => {
+    if (!match) return 'Press Drop to start';
+    if (match.seq < match.total) return currentId() === selfId() ? 'Your turn' : `${label(currentId())}'s turn`;
+    const top = Math.max(...match.players.map(id => match.scores[id]));
+    const winners = match.players.filter(id => match.scores[id] === top);
+    return winners.length === 1 ? `Game over: ${label(winners[0])} wins` : 'Game over: draw';
+  };
 
   const drawScore = () => {
     sctx.fillStyle = 'rgba(20, 24, 32, 0.92)';
@@ -118,19 +209,22 @@ export function installPegDrop({ x, z, group, box, material, wood, exhibit, hook
     sctx.strokeRect(8, 8, 496, 144);
     sctx.textAlign = 'center';
     sctx.fillStyle = '#ffffff';
-    sctx.font = 'bold 40px sans-serif';
-    sctx.fillText(`Coins ${coins}   Best ${best}`, 256, 62);
+    sctx.font = 'bold 34px sans-serif';
+    sctx.fillText(statusText(), 256, 50);
     sctx.fillStyle = '#7fe0b0';
-    sctx.font = '26px sans-serif';
-    const lastText = last ? `Last: slot ${last.slot + 1} (+${last.value})` : 'Aim, then Drop';
-    sctx.fillText(`Aim ${aim + 1}   ${lastText}`, 256, 104);
+    sctx.font = '24px sans-serif';
+    const scoreLine = match ? match.players.map(id => `${label(id)} ${match.scores[id]}`).join('   ') : '';
+    sctx.fillText(scoreLine, 256, 92);
     sctx.fillStyle = '#9fb3c8';
     sctx.font = '20px sans-serif';
-    sctx.fillText('Peg Drop · by Claude Haiku 5.5', 256, 142);
+    const turnLine = match ? `Turn ${Math.min(match.seq + 1, match.total)}/${match.total}  ·  ` : '';
+    const resultLine = lastResult ? `Last: ${label(lastResult.id)} slot ${lastResult.slot + 1} (+${lastResult.value})` : `Aim ${aim + 1}`;
+    sctx.fillText(turnLine + resultLine, 256, 124);
+    sctx.fillText('Peg Drop · by Claude Haiku 5.5', 256, 150);
     scoreTexture.needsUpdate = true;
   };
 
-  // Sound: a short bell whose pitch depends on the slot.
+  // ---- Sound and visuals ----------------------------------------------------
   let audio = null;
   const bell = freq => {
     audio ??= new AudioContext();
@@ -146,98 +240,152 @@ export function installPegDrop({ x, z, group, box, material, wood, exhibit, hook
     o.start(t);
     o.stop(t + 1);
   };
-
   const marbleGeo = new THREE.SphereGeometry(MARBLE_R, 16, 12);
   const marbleMat = new THREE.MeshStandardMaterial({ color: 0xe85d75, roughness: 0.2, metalness: 0.1 });
 
-  const drop = () => {
-    if (coins === 0) {
-      if (marbles.length === 0) {
-        coins = START_COINS;
-        last = null;
-        drawScore();
-        bell(523.25);
-      }
-      return;
-    }
-    if (marbles.length >= MAX_IN_PLAY) return;
-    coins -= 1;
-    const mesh = new THREE.Mesh(marbleGeo, marbleMat);
-    group.add(mesh);
-    marbles.push({ u: DROP_POINTS[aim], v: H - 0.02, vu: (Math.random() - 0.5) * 0.08, vy: 0, age: 0, mesh });
+  // ---- Turn flow ------------------------------------------------------------
+  const startMatch = (players, seed) => {
+    matchCounter++;
+    match = {
+      id: matchCounter,
+      players,
+      seed,
+      seq: 0,
+      total: players.length * ROUNDS,
+      scores: Object.fromEntries(players.map(id => [id, 0])),
+    };
+    lastResult = null;
     drawScore();
   };
 
-  // One physics substep: gravity, walls, and bounces off pegs. Returns true when the marble lands.
-  const advance = (m, h) => {
-    m.vy -= GRAVITY * h;
-    m.u += m.vu * h;
-    m.v += m.vy * h;
-    if (m.u < -W / 2 + MARBLE_R) {
-      m.u = -W / 2 + MARBLE_R;
-      m.vu = Math.abs(m.vu) * 0.5;
-    } else if (m.u > W / 2 - MARBLE_R) {
-      m.u = W / 2 - MARBLE_R;
-      m.vu = -Math.abs(m.vu) * 0.5;
+  // Host only: begin a new match and tell the other players the seed and order.
+  const hostStart = () => {
+    if (match && match.seq < match.total) return;
+    const players = [...new Set([selfId(), ...(connected() ? mp().members() : [])])];
+    if (aiActive()) players.push(AI_ID);
+    const seed = (Math.random() * 0xffffffff) >>> 0;
+    startMatch(players, seed);
+    if (connected()) hooks.emit('multiplayer:send', 'peg-drop:start', { players, seed });
+  };
+
+  // Applies one drop on every client. The turn advances here, so the next player can drop
+  // while this marble is still falling.
+  const applyDrop = (id, aimIndex) => {
+    const seq = match.seq;
+    match.seq++;
+    const m = createMarble(aimIndex, dropSeed(match.seed, seq));
+    m.id = id;
+    m.matchId = match.id;
+    m.mesh = new THREE.Mesh(marbleGeo, marbleMat);
+    group.add(m.mesh);
+    marbles.push(m);
+    drawScore();
+  };
+
+  // Host only: accept a drop for the player on turn, and send it to everyone.
+  const commitDrop = (id, aimIndex) => {
+    if (!match || currentId() !== id) return;
+    const seq = match.seq;
+    applyDrop(id, aimIndex);
+    if (connected()) hooks.emit('multiplayer:send', 'peg-drop:drop', { id, aim: aimIndex, seq });
+  };
+
+  // Human press: the host acts directly, and a guest asks the host.
+  const requestDrop = () => {
+    if (!match || match.seq >= match.total) {
+      if (isHost()) hostStart();
+      else hooks.emit('multiplayer:send', 'peg-drop:request-start', {});
+      return;
     }
-    const minD = PEG_R + MARBLE_R;
-    for (const p of pegs) {
-      const dx = m.u - p.u, dy = m.v - p.v;
-      const d2 = dx * dx + dy * dy;
-      if (d2 >= minD * minD || d2 < 1e-9) continue;
-      const d = Math.sqrt(d2);
-      const nx = dx / d, ny = dy / d;
-      m.u = p.u + nx * minD;
-      m.v = p.v + ny * minD;
-      const vn = m.vu * nx + m.vy * ny;
-      if (vn < 0) {
-        m.vu -= (1 + RESTITUTION) * vn * nx;
-        m.vy -= (1 + RESTITUTION) * vn * ny;
-        m.vu += (Math.random() - 0.5) * 0.3;
-        m.vy *= 0.92;
+    if (currentId() !== selfId()) return;
+    if (isHost()) commitDrop(selfId(), aim);
+    else hooks.emit('multiplayer:send', 'peg-drop:request-drop', { aim, seq: match.seq });
+  };
+
+  // The AI previews each drop point with the same seed and takes the best slot.
+  // Ties go to the centre drop point.
+  const aiDrop = () => {
+    const seed = dropSeed(match.seed, match.seq);
+    let best = 2, bestValue = -1;
+    DROP_POINTS.forEach((_, i) => {
+      const value = SLOTS[simulateSlot(i, seed)];
+      if (value > bestValue || (value === bestValue && Math.abs(i - 2) < Math.abs(best - 2))) {
+        best = i;
+        bestValue = value;
       }
-    }
-    return m.v <= SLOT_H + MARBLE_R || m.age > 12;
+    });
+    commitDrop(AI_ID, best);
   };
 
   const landed = m => {
-    const slot = Math.min(SLOTS.length - 1, Math.max(0, Math.floor((m.u + W / 2) / slotW)));
-    const value = SLOTS[slot];
-    coins += value;
-    best = Math.max(best, coins);
-    last = { slot, value };
-    flashes[slot] = 1;
-    bell(SLOT_NOTES[slot]);
+    if (match && m.matchId === match.id) {
+      const slot = slotOf(m.u);
+      const value = SLOTS[slot];
+      match.scores[m.id] += value;
+      lastResult = { id: m.id, slot, value };
+      flashes[slot] = 1;
+      bell(SLOT_NOTES[slot]);
+    }
     group.remove(m.mesh);
+    drawScore();
   };
 
+  // ---- Network --------------------------------------------------------------
+  hooks.on('multiplayer:event', (name, data, { id }) => {
+    if (!connected()) return;
+    if (isHost()) {
+      if (!mp().members().includes(id)) return;
+      if (name === 'peg-drop:request-start') hostStart();
+      if (name === 'peg-drop:request-drop' && match && data?.seq === match.seq && currentId() === id)
+        commitDrop(id, clampAim(data.aim));
+    } else if (id === mp().hostId()) {
+      if (name === 'peg-drop:start' && Array.isArray(data?.players) && Number.isFinite(data?.seed))
+        startMatch(data.players, data.seed >>> 0);
+      if (name === 'peg-drop:drop' && match && data?.seq === match.seq)
+        applyDrop(data.id, clampAim(data.aim));
+    }
+  });
+
+  // ---- Frame ----------------------------------------------------------------
   hooks.on('frame', dt => {
     if (!group.visible) return;
-    const step = Math.min(dt, 0.05);
-    const h = step / SUB_STEPS;
-    let changed = false;
-    for (let i = marbles.length - 1; i >= 0; i--) {
-      const m = marbles[i];
-      m.age += step;
-      let done = false;
-      for (let s = 0; s < SUB_STEPS && !done; s++) done = advance(m, h);
-      if (done) {
-        landed(m);
-        marbles.splice(i, 1);
-        changed = true;
-      } else {
-        m.mesh.position.set(bx + m.u, BASE_Y + m.v, bz + 0.05);
+    // Physics runs in fixed ticks, so every client lands marbles in the same slot.
+    tickAccumulator += Math.min(dt, 0.1);
+    while (tickAccumulator >= TICK) {
+      tickAccumulator -= TICK;
+      for (let i = marbles.length - 1; i >= 0; i--) {
+        const m = marbles[i];
+        if (stepMarble(m)) {
+          landed(m);
+          marbles.splice(i, 1);
+        }
       }
     }
-    if (changed) drawScore();
+    for (const m of marbles) m.mesh.position.set(bx + m.u, BASE_Y + m.v, bz + 0.05);
+
+    // The AI takes its turn on the host after a short pause.
+    if (match && match.seq < match.total && isHost() && currentId() === AI_ID) {
+      aiWait += dt;
+      if (aiWait >= AI_DELAY) {
+        aiWait = 0;
+        aiDrop();
+      }
+    } else {
+      aiWait = 0;
+    }
+
+    const myTurn = currentId() === selfId();
+    markerMat.color.setHex(myTurn ? 0x7fe0b0 : 0x888888);
     flashes.forEach((f, i) => {
-      flashes[i] = Math.max(0, f - step * 1.5);
+      flashes[i] = Math.max(0, f - dt * 1.5);
       slotLights[i].material.emissiveIntensity = flashes[i] * 2.5;
     });
   });
+
+  marker.position.set(bx + DROP_POINTS[aim], BASE_Y + H + 0.03, bz + 0.05);
   drawScore();
 
-  // Controls on pedestals in front of the board.
+  // ---- Controls -------------------------------------------------------------
   for (const dx of [-0.35, 0.35]) box(spot.x + dx, 0.4, spot.z + 0.85, 0.3, 0.8, 0.3, wood);
   exhibit('ai-test-peg-drop-aim', () => ({
     target: { x: bx - 0.35, z: bz + 0.85 },
@@ -250,11 +398,14 @@ export function installPegDrop({ x, z, group, box, material, wood, exhibit, hook
       drawScore();
     },
   }));
-  exhibit('ai-test-peg-drop-drop', () => ({
-    target: { x: bx + 0.35, z: bz + 0.85 },
-    reach: 0.9,
-    name: 'Peg Drop',
-    verb: coins === 0 && marbles.length === 0 ? 'Refill' : 'Drop',
-    run: drop,
-  }));
+  exhibit('ai-test-peg-drop-drop', () => {
+    const idle = !match || match.seq >= match.total;
+    return {
+      target: { x: bx + 0.35, z: bz + 0.85 },
+      reach: 0.9,
+      name: 'Peg Drop',
+      verb: idle ? 'Start' : currentId() === selfId() ? 'Drop' : 'Wait',
+      run: requestDrop,
+    };
+  });
 }
