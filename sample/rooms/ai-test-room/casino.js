@@ -74,12 +74,8 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     box(dx, 3.52, -18, 0.18, 0.14, 16, gold);
   }
 
-  // Entrance marquee and illuminated sign.
-  box(-18, 3.05, -26.65, 9.5, 0.72, 0.18, gold);
-  box(-18, 3.05, -26.52, 9.1, 0.5, 0.08, dark);
-  light(-18, 3.05, -26.43, 8.7, 0.05, 0.04, neon);
-  // The live board below is the only marquee texture. A second overlapping
-  // canvas previously drew the GOLDEN HALL title twice.
+  // Keep the north wall quiet; the entrance identity belongs at the actual
+  // promenade-facing doorway, not on a second oversized marquee.
 
 
   // Reuse the exact six-arm brass-and-glass chandelier from the hotel lobby.
@@ -135,18 +131,18 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     box(-6.45, 0.18, dz, 0.46, 0.28, 0.46, gold);
   }
   const entrySignCanvas = document.createElement('canvas');
-  entrySignCanvas.width = 768; entrySignCanvas.height = 192;
+  entrySignCanvas.width = 512; entrySignCanvas.height = 128;
   const entryCtx = entrySignCanvas.getContext('2d');
-  entryCtx.fillStyle = '#211827'; entryCtx.fillRect(0, 0, 768, 192);
-  entryCtx.strokeStyle = '#d6ad65'; entryCtx.lineWidth = 8; entryCtx.strokeRect(12, 12, 744, 168);
-  entryCtx.textAlign = 'center'; entryCtx.fillStyle = '#ffe6a5';
-  entryCtx.font = 'bold 66px Georgia'; entryCtx.fillText('黄金ホール', 384, 86);
-  entryCtx.fillStyle = '#e7c98e'; entryCtx.font = 'bold 30px sans-serif';
-  entryCtx.fillText('ホテル ・ カジノ', 384, 139);
+  entryCtx.clearRect(0, 0, 512, 128);
+  entryCtx.textAlign = 'center';
+  entryCtx.textBaseline = 'middle';
+  entryCtx.fillStyle = '#f1dfb9';
+  entryCtx.font = 'bold 64px Georgia';
+  entryCtx.fillText('黄金ホール', 256, 64);
   const entrySignTexture = new THREE.CanvasTexture(entrySignCanvas);
   entrySignTexture.colorSpace = THREE.SRGBColorSpace;
-  addMesh(new THREE.PlaneGeometry(4.65, 1.16),
-    new THREE.MeshBasicMaterial({ map: entrySignTexture, side: THREE.DoubleSide }), -7.17, 3.02, -18, Math.PI / 2);
+  addMesh(new THREE.PlaneGeometry(3.25, 0.82),
+    new THREE.MeshBasicMaterial({ map: entrySignTexture, transparent: true, side: THREE.DoubleSide }), -7.17, 3.02, -18, Math.PI / 2);
 
 
   let chips = 100;
@@ -160,12 +156,10 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     g.addColorStop(0, '#11131e'); g.addColorStop(0.5, '#272035'); g.addColorStop(1, '#11131e');
     c.fillStyle = g; c.fillRect(0, 0, 1024, 320);
     c.strokeStyle = '#d6ad65'; c.lineWidth = 9; c.strokeRect(16, 16, 992, 288);
-    c.textAlign = 'center'; c.fillStyle = '#ffe6a5'; c.font = 'bold 82px Georgia';
-    c.fillText('黄金ホール', 512, 100);
-    c.fillStyle = '#e7c98e'; c.font = 'bold 32px sans-serif';
-    c.fillText('カジノ  •  ホテル  •  ラウンジ', 512, 148);
-    c.fillStyle = '#fff4d8'; c.font = 'bold 48px sans-serif'; c.fillText('✦  チップ ' + chips + '枚  ✦', 512, 218);
-    c.fillStyle = '#e7c98e'; c.font = '28px sans-serif'; c.fillText(status, 512, 276);
+    c.textAlign = 'center'; c.fillStyle = '#f1dfb9'; c.font = 'bold 82px Georgia';
+    c.fillText('黄金ホール', 512, 112);
+    c.fillStyle = '#fff4d8'; c.font = 'bold 48px sans-serif';
+    c.fillText('チップ ' + chips + '枚', 512, 226);
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
     if (boardMesh) {
       boardMesh.material.map?.dispose(); boardMesh.material.map = texture; boardMesh.material.needsUpdate = true;
@@ -639,13 +633,8 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   decorKit.box(-7.54, 3.08, -22.0, 0.15, 0.10, 1.36, shoji.lacquer);
   decorKit.box(-7.54, 0.92, -22.0, 0.15, 0.10, 1.36, shoji.lacquer);
 
-  // Indigo noren curtains soften the wide entrance from gallery B.
-  for (const dz of [-19.55, -18.55, -17.55, -16.55]) {
-    const curtain = decorKit.mesh(new THREE.PlaneGeometry(0.92, 0.92), shoji.noren, -7.12, 2.72, dz);
-    curtain.rotation.y = -Math.PI / 2;
-    decorKit.box(-7.10, 3.23, dz, 0.10, 0.10, 0.98, shoji.hinoki);
-  }
-  decorKit.box(-7.18, 3.34, -18.05, 0.16, 0.12, 4.55, shoji.gold);
+  // The entrance stays completely open: no noren, hanging rails or crossbar
+  // across the visitor's sightline. The slim side posts frame the threshold.
 
   // Garden-style flower beds, shrubs and Japanese lanterns frame the lounge.
   flowerBed(decorKit, garden, -27.35, -10.15, { width: 2.35, depth: 0.78, columns: 3, rows: 1 });
@@ -696,10 +685,10 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   const cashierCtx = cashierCanvas.getContext('2d');
   cashierCtx.fillStyle = '#2a1722'; cashierCtx.fillRect(0, 0, 512, 256);
   cashierCtx.strokeStyle = '#d6ad65'; cashierCtx.lineWidth = 9; cashierCtx.strokeRect(12, 12, 488, 232);
-  cashierCtx.textAlign = 'center'; cashierCtx.fillStyle = '#ffe6a5';
-  cashierCtx.font = 'bold 66px sans-serif'; cashierCtx.fillText('両替・案内', 256, 112);
-  cashierCtx.fillStyle = '#e7c98e'; cashierCtx.font = '30px sans-serif';
-  cashierCtx.fillText('CHIP EXCHANGE', 256, 174);
+  cashierCtx.textAlign = 'center'; cashierCtx.textBaseline = 'middle';
+  cashierCtx.fillStyle = '#f1dfb9';
+  cashierCtx.font = 'bold 76px sans-serif';
+  cashierCtx.fillText('両替', 256, 128);
   const cashierTexture = new THREE.CanvasTexture(cashierCanvas);
   cashierTexture.colorSpace = THREE.SRGBColorSpace;
   addMesh(new THREE.PlaneGeometry(1.48, 0.72),
