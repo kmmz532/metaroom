@@ -99,7 +99,7 @@ test('casino mezzanine has a continuous walkable stair and an elevated floor', (
   assert.ok(Math.abs(stairs.at(-1).topY - CASINO_UPPER_FLOOR_Y) < 1e-9);
   for (let i = 1; i < stairs.length; i++) {
     assert.ok(stairs[i].topY > stairs[i - 1].topY);
-    assert.ok(Math.abs(stairs[i].maxZ - stairs[i - 1].minZ) < 1e-9);
+    assert.ok(stairs[i].maxZ - stairs[i - 1].minZ >= 0.35, 'adjacent invisible supports overlap by at least 35 cm');
   }
   assert.ok(stairs.every(step => Math.abs(step.maxX - step.minX - 2.4) < 1e-9));
 });
