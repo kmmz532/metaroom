@@ -252,32 +252,56 @@ const handIk = {
 };
 // 上腕と前腕の長さを保ったまま、手首を target（世界座標）へ近づける。bendHint は肘を曲げる向き
 export function reachHand(upper, lower, hand, target, weight, bendHint) {
+  if (!upper?.isObject3D || !lower?.isObject3D || !hand?.isObject3D ||
+      !target?.isVector3 || !Number.isFinite(weight) || weight <= 0 ||
+      ![target.x, target.y, target.z].every(Number.isFinite)) return false;
   const { shoulder, elbow, wrist, axis, bend, direction } = handIk;
+  if (![upper, lower, hand].every(object => {
+    for (let node = object; node; node = node.parent) {
+      if (![node.position.x, node.position.y, node.position.z,
+        node.quaternion.x, node.quaternion.y, node.quaternion.z, node.quaternion.w,
+        node.scale.x, node.scale.y, node.scale.z].every(Number.isFinite)) return false;
+    }
+    return true;
+  })) return false;
   upper.getWorldPosition(shoulder);
   lower.getWorldPosition(elbow);
   hand.getWorldPosition(wrist);
+  if (![shoulder, elbow, wrist].every(point => [point.x, point.y, point.z].every(Number.isFinite))) return false;
   const arm = shoulder.distanceTo(elbow);
   const forearm = elbow.distanceTo(wrist);
   axis.copy(target).sub(shoulder);
-  if (arm < 1e-5 || forearm < 1e-5 || axis.lengthSq() < 1e-10) return;
-  const reach = THREE.MathUtils.clamp(axis.length(), Math.abs(arm - forearm) + 1e-6, arm + forearm - 1e-6);
+  const distance = axis.length();
+  if (![arm, forearm, distance].every(Number.isFinite) || arm < 1e-5 || forearm < 1e-5 || distance < 1e-5) return false;
+  const minReach = Math.abs(arm - forearm) + 1e-6;
+  const maxReach = Math.max(minReach, arm + forearm - 1e-6);
+  const reach = THREE.MathUtils.clamp(distance, minReach, maxReach);
+  if (!Number.isFinite(reach) || reach < 1e-8) return false;
   axis.normalize();
-  if (bendHint) bend.copy(bendHint);
+  if (bendHint?.isVector3) bend.copy(bendHint);
+  else if (Array.isArray(bendHint)) bend.set(...bendHint);
   else bend.copy(elbow).sub(shoulder);
+  if (![bend.x, bend.y, bend.z].every(Number.isFinite)) return false;
   bend.addScaledVector(axis, -bend.dot(axis));
   if (bend.lengthSq() < 1e-8) {
     if (Math.abs(axis.y) < 0.95) bend.set(0, -1, 0);
     else bend.set(1, 0, 0);
     bend.addScaledVector(axis, -bend.dot(axis));
   }
-  // 上腕と前腕の長さを保つ三角形から、肘の位置を求める
+  if (bend.lengthSq() < 1e-10) return false;
+  // 上腕と前腕の長さを保ったまま、肘の位置を求める。
   const along = (arm * arm - forearm * forearm + reach * reach) / (2 * reach);
   const offset = Math.sqrt(Math.max(0, arm * arm - along * along));
+  if (![along, offset].every(Number.isFinite)) return false;
   direction.copy(axis).multiplyScalar(along).addScaledVector(bend.normalize(), offset);
+  if (![direction.x, direction.y, direction.z].every(Number.isFinite)) return false;
   aimBoneWorld(upper, lower, direction, weight);
   lower.getWorldPosition(elbow);
+  if (![elbow.x, elbow.y, elbow.z].every(Number.isFinite)) return false;
   direction.copy(shoulder).addScaledVector(axis, reach).sub(elbow);
+  if (![direction.x, direction.y, direction.z].every(Number.isFinite) || direction.lengthSq() < 1e-10) return false;
   aimBoneWorld(lower, hand, direction, weight);
+  return true;
 }
 
 // 前腕をねじり、手のひらを指定した向き（アバター基準）へ近づける
