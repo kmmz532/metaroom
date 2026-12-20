@@ -193,7 +193,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     else publish();
   };
   const judge = (id, atAngle) => {
-    if (state !== 'playing' || !players.includes(id) || struck.includes(id)) return;
+    if (state !== 'playing' || !players.includes(id) || struck.includes(id) || currentTurn() !== id) return;
     const difference = Math.abs(Math.atan2(
       Math.sin(atAngle - targetAngle), Math.cos(atAngle - targetAngle)));
     const hit = difference <= threshold();
@@ -213,6 +213,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       reactionEmoteTime = 0;
     }
     struck.push(id);
+    roundTime = 0;
     if (id === selfId()) {
       cometMaterial.color.setHex(perfect ? 0xffd166 : hit ? 0x9be7a8 : 0xff8a8a);
       flash = 0.45;
@@ -258,11 +259,17 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   const label = (id) => id === 'draw' ? text('meteor.draw')
     : id === AI_ID ? ai()?.participant?.()?.name ?? text('meteor.metai')
       : mp()?.memberLabel?.(id) ?? id;
+  // Players take turns in their match order. A player who has struck is skipped.
+  const currentTurn = () => players.find(id => !struck.includes(id)) ?? null;
+  const turnName = () => {
+    const id = currentTurn();
+    return id === selfId() ? 'あなたのターン' : id ? `${label(id)}のターン` : '';
+  };
   const drawRanking = () => {
     const rows = state === 'idle' ? [] : [...players]
       .sort((a, b) => (scores[b] ?? 0) - (scores[a] ?? 0) || label(a).localeCompare(label(b)))
       .slice(0, 5);
-    const signature = [state, ...rows.flatMap(id => [id, scores[id] ?? 0])].join('|');
+    const signature = [state, state === 'playing' ? currentTurn() : '', ...rows.flatMap(id => [id, scores[id] ?? 0])].join('|');
     if (signature === rankingSignature) return;
     rankingSignature = signature;
     const ctx = rankingContext;
@@ -293,7 +300,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       ctx.fillStyle = '#edf6fa';
       ctx.font = 'bold 27px sans-serif';
       const playerName = id === 'local' ? text('meteor.you') : label(id);
-      ctx.fillText(playerName, 118, y - 4, 340);
+      ctx.fillText(`${state === 'playing' && currentTurn() === id ? '▶ ' : ''}${playerName}`, 118, y - 4, 340);
       ctx.fillStyle = '#9be7f2';
       ctx.font = 'bold 30px sans-serif';
       ctx.textAlign = 'right';
@@ -315,12 +322,14 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     update: (body, order, dt, { people = [] } = {}) => {
       if (state === 'playing') {
         joinAI(AI_ID);
-        const bias = Math.sin((round + 1) * 2.17) * 1.04;
-        const desired = targetAngle + threshold() * bias;
-        const direction = Math.sign(speed()) || 1;
-        const travel = ((desired - angle) * direction % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-        if (!struck.includes(AI_ID) && travel <= Math.abs(speed()) * Math.max(0, dt) + 0.012)
-          judge(AI_ID, angle);
+        if (currentTurn() === AI_ID) {
+          const bias = Math.sin((round + 1) * 2.17) * 1.04;
+          const desired = targetAngle + threshold() * bias;
+          const direction = Math.sign(speed()) || 1;
+          const travel = ((desired - angle) * direction % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          if (travel <= Math.abs(speed()) * Math.max(0, dt) + 0.012)
+            judge(AI_ID, angle);
+        }
       }
       const action = {};
       if (ai()?.isFaceEnabled?.() !== false && reactionTime > 0 && reaction)
@@ -334,7 +343,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
         reach: 0.55,
         face: { x: x + game.x, z: z + game.z },
         friend: people[0],
-        order: 'wait',
+        order: currentTurn() === AI_ID ? 'follow' : 'wait',
         action
       };
     },
@@ -348,10 +357,10 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     target: { x: x + game.x, z: z + game.z + 1.45 }, reach: 0.75,
     name: state === 'playing'
       ? (versus || players.includes(AI_ID))
-        ? text('meteor.versus', {
+        ? `${text('meteor.versus', {
           round: round + 1, score: scores[selfId()] ?? 0,
           leader: label(leader()), leaderScore: scores[leader()] ?? 0
-        })
+        })} · ${turnName()}`
         : text('meteor.playing', {
           round: round + 1, score: scores.local, streak: streaks.local
         })
@@ -364,11 +373,14 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
         : connected()
           ? text('meteor.versusIdle', { players: mp().members().length + 1 })
           : text('meteor.idle', { best }),
-    verb: text(state === 'playing' ? 'meteor.strike'
-      : connected() ? 'meteor.startVersus'
-        : state === 'finished' ? 'meteor.again' : 'meteor.start'),
+    verb: state === 'playing' && currentTurn() !== selfId()
+      ? (currentTurn() === AI_ID ? 'MetAIのターン' : `${label(currentTurn())}のターン`)
+      : text(state === 'playing' ? 'meteor.strike'
+        : connected() ? 'meteor.startVersus'
+          : state === 'finished' ? 'meteor.again' : 'meteor.start'),
     run: () => {
       if (state === 'playing') {
+        if (currentTurn() !== selfId()) return;
         if (versus && connected() && !isHost()) {
           if (!struck.includes(selfId())) {
             struck.push(selfId());
@@ -432,17 +444,18 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
         publishClock = 0;
         publish();
       }
-      // Two full laps without striking counts as a miss, so a round
-      // never waits forever on one player.
+      // Each turn gets up to two comet laps. A missed turn passes to the next player.
       if (roundTime > Math.PI * 4 / Math.abs(speed())) {
-        for (const id of players) {
-          if (!struck.includes(id)) {
-            streaks[id] = 0;
-            results[id][round] = false;
-            struck.push(id);
-          }
+        const id = currentTurn();
+        if (id) {
+          streaks[id] = 0;
+          results[id][round] = false;
+          struck.push(id);
         }
-        advance();
+        roundTime = 0;
+        drawRanking();
+        if (struck.length >= players.length) advance();
+        else publish();
       }
     }
     if (!group.visible) return;
