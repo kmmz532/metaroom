@@ -327,6 +327,20 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     }
   }));
 
+  // A separate greeting spot at the blackjack table lets visitors meet the
+  // dealer without starting a hand. The dealer's wave is a real animated rig.
+  exhibit('ai-casino-dealer-greeting', () => ({
+    target: { x: x - 8.05, z: z - 15.0 },
+    reach: 1.65,
+    name: 'Golden Hall Dealer',
+    verb: 'GREET',
+    run: () => {
+      dealer.greet();
+      status = 'WELCOME TO GOLDEN HALL';
+      updateBoard();
+    }
+  }));
+
   // Reuse the garden, hotel and shoji material libraries rather than inventing
   // a separate visual language for every object in the casino.
   const shoji = createShojiMaterials();
