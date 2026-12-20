@@ -60,6 +60,7 @@ const DEFAULTS = {
   blend: (v) => !v,
   floor: (v) => !v,
   tuck: (v) => !v,
+  avatarScale: (v) => Math.abs((Number.isFinite(v) ? v : 1) - 1) < 1e-6,
   blink: (v) => v !== false,
   blinkClock: isEmpty,
   expression: isEmpty,
