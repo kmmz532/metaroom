@@ -7,22 +7,119 @@ export function installWeatherDome({ x, z, group, box, material, canvasTexture, 
   // change the tree and ground with them, and the wind can be raised or the
   // precipitation held still for a closer look.
   const dome = roomPoint('C', 3.6, -3.6);
+  // Painted seasonal textures: each season gets its own sky, ground and
+  // foliage, so switching weather repaints the whole terrarium instead of
+  // just tinting flat colours.
+  const speckleTexture = (stops, speckles, count = 420) =>
+    canvasTexture(256, 256, (ctx, w, h) => {
+      const gradient = ctx.createLinearGradient(0, 0, w, h);
+      stops.forEach(([at, color]) => gradient.addColorStop(at, color));
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < count; i++) {
+        ctx.fillStyle = speckles[i % speckles.length];
+        ctx.beginPath();
+        ctx.ellipse((i * 149 + 31) % w, (i * 211 + 17) % h,
+          2 + i % 5, 1.5 + i % 3, i * 0.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  const skyTexture = (stops, sun, sunY, hill, cloud) =>
+    canvasTexture(512, 256, (ctx, w, h) => {
+      const gradient = ctx.createLinearGradient(0, 0, 0, h);
+      stops.forEach(([at, color]) => gradient.addColorStop(at, color));
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
+      const glow = ctx.createRadialGradient(w * 0.72, h * sunY, 4, w * 0.72, h * sunY, 90);
+      glow.addColorStop(0, sun);
+      glow.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = sun;
+      ctx.beginPath();
+      ctx.arc(w * 0.72, h * sunY, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = cloud;
+      for (let i = 0; i < 7; i++) {
+        const cx = (i * 173 + 40) % w, cy = 34 + (i * 47) % 70;
+        for (const [dx, dy, r] of [[0, 0, 26], [24, 4, 19], [-25, 5, 17]]) {
+          ctx.beginPath();
+          ctx.arc(cx + dx, cy + dy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = hill;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      for (let i = 0; i <= 8; i++) {
+        ctx.lineTo(w * i / 8, h * (0.78 + Math.sin(i * 1.7) * 0.07));
+      }
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+    });
+  const seasonArt = [
+    { sky: skyTexture([[0, '#8fd0f2'], [0.55, '#f9d7e8'], [1, '#fff3d9']],
+        '#fff2b8', 0.3, '#7fae6a', 'rgba(255,255,255,0.85)'),
+      ground: speckleTexture([[0, '#a8d58a'], [1, '#6fae5e']],
+        ['rgba(246,184,208,0.9)', 'rgba(255,255,255,0.8)', 'rgba(255,224,130,0.8)']),
+      foliage: speckleTexture([[0, '#f7b8d0'], [1, '#e87fa8']],
+        ['rgba(255,240,246,0.95)', 'rgba(255,217,232,0.9)', 'rgba(214,90,140,0.55)'], 520) },
+    { sky: skyTexture([[0, '#5d7d99'], [0.6, '#93b4c4'], [1, '#c4d8d2']],
+        '#e8f2f2', 0.22, '#46684a', 'rgba(70,90,110,0.75)'),
+      ground: speckleTexture([[0, '#6f9a63'], [1, '#46684a']],
+        ['rgba(143,211,255,0.55)', 'rgba(220,242,255,0.5)', 'rgba(47,90,60,0.6)']),
+      foliage: speckleTexture([[0, '#57a85c'], [1, '#2f7a3d']],
+        ['rgba(143,208,122,0.9)', 'rgba(214,242,176,0.75)', 'rgba(31,84,44,0.6)'], 520) },
+    { sky: skyTexture([[0, '#7a5a9e'], [0.5, '#e88a5a'], [1, '#ffd9a0']],
+        '#ffb35c', 0.52, '#8a4a34', 'rgba(255,214,190,0.7)'),
+      ground: speckleTexture([[0, '#b98d54'], [1, '#8a6238']],
+        ['rgba(224,138,60,0.95)', 'rgba(185,79,42,0.9)', 'rgba(245,189,104,0.9)']),
+      foliage: speckleTexture([[0, '#e08a3c'], [1, '#b94f2a']],
+        ['rgba(245,189,104,0.95)', 'rgba(138,59,46,0.6)', 'rgba(255,150,80,0.9)'], 520) },
+    { sky: skyTexture([[0, '#a8c8e8'], [0.6, '#dceef8'], [1, '#ffffff']],
+        '#ffffff', 0.26, '#c8dce8', 'rgba(255,255,255,0.9)'),
+      ground: speckleTexture([[0, '#ffffff'], [1, '#d7e8f2']],
+        ['rgba(255,255,255,0.95)', 'rgba(168,200,232,0.65)', 'rgba(220,240,255,0.9)']),
+      foliage: speckleTexture([[0, '#eef6f2'], [1, '#bcd8d2']],
+        ['rgba(255,255,255,0.95)', 'rgba(140,180,170,0.55)', 'rgba(220,240,235,0.9)'], 520) }
+  ];
   box(dome.x, 0.36, dome.z, 2.6, 0.72, 2.6, wood);
   colliders.push({ minX: x + dome.x - 1.3, maxX: x + dome.x + 1.3,
     minZ: z + dome.z - 1.3, maxZ: z + dome.z + 1.3, topY: 0.8 });
-  const groundMaterial = material(0x7fae6a);
+  const groundMaterial = new THREE.MeshStandardMaterial({
+    map: seasonArt[0].ground, roughness: 0.9 });
   const ground = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.08, 32),
     groundMaterial);
   ground.position.set(x + dome.x, 0.76, z + dome.z);
   group.add(ground);
   const pond = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.025, 24),
-    new THREE.MeshStandardMaterial({ color: 0x3b82a6, roughness: 0.25 }));
+    new THREE.MeshStandardMaterial({
+      roughness: 0.15,
+      map: canvasTexture(256, 256, (ctx, w, h) => {
+        const gradient = ctx.createRadialGradient(w / 2, h / 2, 8, w / 2, h / 2, w / 2);
+        gradient.addColorStop(0, '#9fe0f2');
+        gradient.addColorStop(0.55, '#3b9ac6');
+        gradient.addColorStop(1, '#1d5f86');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 2.5;
+        for (let i = 0; i < 9; i++) {
+          ctx.beginPath();
+          ctx.ellipse(w / 2 + (i % 3 - 1) * 34, h / 2 + (i % 4 - 1.5) * 26,
+            12 + i * 7, 4 + i * 2.2, 0.2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      })
+    }));
   pond.position.set(x + dome.x + 0.48, 0.81, z + dome.z + 0.42);
   group.add(pond);
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.09, 0.78, 10), wood);
   trunk.position.set(x + dome.x - 0.18, 1.16, z + dome.z - 0.12);
   group.add(trunk);
-  const foliageMaterial = material(0xf2a7c3);
+  const foliageMaterial = new THREE.MeshStandardMaterial({
+    map: seasonArt[0].foliage, roughness: 0.85 });
   const foliage = new THREE.Group();
   foliage.position.set(x + dome.x - 0.18, 1.52, z + dome.z - 0.12);
   group.add(foliage);
@@ -47,7 +144,24 @@ export function installWeatherDome({ x, z, group, box, material, canvasTexture, 
     }));
   glass.position.set(x + dome.x, 0.8, z + dome.z);
   group.add(glass);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.03, 8, 48), trim);
+  // A curved painted sky behind the tree, repainted with each season.
+  const skyMaterial = new THREE.MeshBasicMaterial({
+    map: seasonArt[0].sky, side: THREE.DoubleSide });
+  const sky = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.02, 1.02, 1.02, 32, 1, true, Math.PI / 2, Math.PI),
+    skyMaterial);
+  sky.position.set(x + dome.x, 1.31, z + dome.z);
+  group.add(sky);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.03, 8, 48),
+    new THREE.MeshBasicMaterial({
+      map: canvasTexture(256, 16, (ctx, w, h) => {
+        const gradient = ctx.createLinearGradient(0, 0, w, 0);
+        for (const [at, color] of [[0, '#38bdf8'], [0.3, '#a78bfa'], [0.55, '#f6b8d0'],
+          [0.8, '#f5bd68'], [1, '#38bdf8']]) gradient.addColorStop(at, color);
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, w, h);
+      })
+    }));
   rim.position.copy(glass.position);
   rim.rotation.x = Math.PI / 2;
   group.add(rim);
@@ -64,14 +178,10 @@ export function installWeatherDome({ x, z, group, box, material, canvasTexture, 
       return rainbowMaterial;
     });
   const weathers = [
-    { particle: 0xf6b8d0, size: 0.045, fall: 0.18, sway: 0.3,
-      foliage: 0xf2a7c3, ground: 0x7fae6a },
-    { particle: 0x8fd3ff, size: 0.03, fall: 0.95, sway: 0.05,
-      foliage: 0x4e9a51, ground: 0x5d7d5a },
-    { particle: 0xe08a3c, size: 0.05, fall: 0.28, sway: 0.4,
-      foliage: 0xd97742, ground: 0x9a7b4f },
-    { particle: 0xffffff, size: 0.04, fall: 0.22, sway: 0.2,
-      foliage: 0xdfe9e4, ground: 0xe8f0f2 }
+    { particle: 0xf6b8d0, size: 0.055, fall: 0.18, sway: 0.3 },
+    { particle: 0x8fd3ff, size: 0.04, fall: 0.95, sway: 0.05 },
+    { particle: 0xe08a3c, size: 0.06, fall: 0.28, sway: 0.4 },
+    { particle: 0xffffff, size: 0.05, fall: 0.22, sway: 0.2 }
   ];
   let weather = 0, wind = 0, precipitating = true, weatherTime = 0;
   const winds = [0, 0.18, 0.45];
@@ -92,7 +202,15 @@ export function installWeatherDome({ x, z, group, box, material, canvasTexture, 
     new THREE.BufferAttribute(particlePositions, 3));
   const particleMaterial = new THREE.PointsMaterial({
     color: weathers[0].particle, size: weathers[0].size,
-    transparent: true, opacity: 0.9, depthWrite: false
+    transparent: true, opacity: 0.95, depthWrite: false,
+    map: canvasTexture(64, 64, (ctx, w, h) => {
+      const gradient = ctx.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2);
+      gradient.addColorStop(0, 'rgba(255,255,255,1)');
+      gradient.addColorStop(0.55, 'rgba(255,255,255,0.75)');
+      gradient.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
+    })
   });
   const particles = new THREE.Points(particleGeometry, particleMaterial);
   particles.position.set(x + dome.x, 0.82, z + dome.z);
@@ -103,8 +221,9 @@ export function installWeatherDome({ x, z, group, box, material, canvasTexture, 
     const current = weathers[weather];
     particleMaterial.color.setHex(current.particle);
     particleMaterial.size = current.size;
-    foliageMaterial.color.setHex(current.foliage);
-    groundMaterial.color.setHex(current.ground);
+    foliageMaterial.map = seasonArt[weather].foliage;
+    groundMaterial.map = seasonArt[weather].ground;
+    skyMaterial.map = seasonArt[weather].sky;
     weatherButton.color.setHex(current.particle);
   };
   updateWeather();

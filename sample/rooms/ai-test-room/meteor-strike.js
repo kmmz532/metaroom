@@ -31,10 +31,77 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   let rankingSignature = '';
   box(game.x, 1.5, game.z, 2.7, 2.35, 0.14, wall);
   box(game.x, 1.5, game.z + 0.09, 2.5, 2.15, 0.04, material(0x14202e));
+  // A painted nebula board behind the ring: milky way, coloured clouds
+  // and a ringed planet rising over a dark horizon.
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.15),
+    new THREE.MeshBasicMaterial({
+      map: canvasTexture(640, 550, (ctx, w, h) => {
+        const gradient = ctx.createLinearGradient(0, 0, w, h);
+        gradient.addColorStop(0, '#0b1030');
+        gradient.addColorStop(0.5, '#16224e');
+        gradient.addColorStop(1, '#0a2a3e');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, w, h);
+        for (const [cx, cy, r, color] of [
+          [0.22, 0.3, 210, 'rgba(124,58,237,0.5)'], [0.78, 0.24, 190, 'rgba(14,165,183,0.45)'],
+          [0.62, 0.62, 230, 'rgba(219,39,119,0.32)'], [0.3, 0.78, 180, 'rgba(245,158,11,0.28)']
+        ]) {
+          const nebula = ctx.createRadialGradient(w * cx, h * cy, 4, w * cx, h * cy, r);
+          nebula.addColorStop(0, color);
+          nebula.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = nebula;
+          ctx.fillRect(0, 0, w, h);
+        }
+        for (let i = 0; i < 340; i++) {
+          const band = i < 200;
+          const sx = band ? (i * 37 % w) : (i * 149 + 23) % w;
+          const sy = band
+            ? h * 0.82 - sx * 0.62 + ((i * 53) % 90 - 45)
+            : (i * 211 + 11) % h;
+          ctx.fillStyle = `rgba(255,255,255,${0.35 + (i % 6) * 0.11})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, i % 17 === 0 ? 2.4 : 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const planet = ctx.createRadialGradient(w * 0.82, h * 0.86, 6, w * 0.86, h * 0.92, 120);
+        planet.addColorStop(0, '#f9d7a8');
+        planet.addColorStop(0.55, '#e88a5a');
+        planet.addColorStop(1, '#7a3b5e');
+        ctx.fillStyle = planet;
+        ctx.beginPath();
+        ctx.arc(w * 0.86, h * 0.94, 92, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(249,215,168,0.8)';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.ellipse(w * 0.86, h * 0.94, 142, 30, -0.32, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#070d1f';
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (let i = 0; i <= 10; i++) {
+          ctx.lineTo(w * i / 10, h * (0.93 + Math.sin(i * 2.1) * 0.025));
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+      })
+    }));
+  board.position.set(x + game.x, 1.5, z + game.z + 0.115);
+  group.add(board);
   box(game.x, 0.32, game.z + 0.45, 2.2, 0.64, 0.8, wood);
   colliders.push({ minX: x + game.x - 1.35, maxX: x + game.x + 1.35,
     minZ: z + game.z - 0.1, maxZ: z + game.z + 0.85, topY: 2.68 });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(ringRadius, 0.025, 8, 72), trim);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(ringRadius, 0.025, 8, 72),
+    new THREE.MeshBasicMaterial({
+      map: canvasTexture(512, 16, (ctx, w, h) => {
+        const gradient = ctx.createLinearGradient(0, 0, w, 0);
+        for (const [at, color] of [[0, '#38bdf8'], [0.25, '#a78bfa'], [0.5, '#f472b6'],
+          [0.75, '#f5bd68'], [1, '#38bdf8']]) gradient.addColorStop(at, color);
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, w, h);
+      })
+    }));
   ring.position.set(x + game.x, boardY, z + game.z + 0.14);
   group.add(ring);
   for (let i = 0; i < 24; i++) {
@@ -42,7 +109,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       new THREE.MeshBasicMaterial({ color: 0xcfe8ff }));
     const starAngle = i * 2.399, radius = 0.25 + (i * 37 % 100) / 100 * 0.85;
     star.position.set(x + game.x + Math.cos(starAngle) * radius,
-      boardY + Math.sin(starAngle) * radius * 0.82, z + game.z + 0.12);
+      boardY + Math.sin(starAngle) * radius * 0.82, z + game.z + 0.13);
     group.add(star);
   }
   const mp = () => host.plugins.get('multiplayer');
@@ -90,11 +157,25 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   const cometMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const comet = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 12), cometMaterial);
   group.add(comet);
+  const cometGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    map: canvasTexture(128, 128, (ctx, w, h) => {
+      const gradient = ctx.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2);
+      gradient.addColorStop(0, 'rgba(255,255,255,0.95)');
+      gradient.addColorStop(0.35, 'rgba(125,211,252,0.55)');
+      gradient.addColorStop(1, 'rgba(167,139,250,0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
+    })
+  }));
+  cometGlow.scale.setScalar(0.52);
+  group.add(cometGlow);
   const trail = [];
   for (let i = 0; i < 6; i++) {
     const ghost = new THREE.Mesh(new THREE.SphereGeometry(0.06 - i * 0.008, 10, 8),
       new THREE.MeshBasicMaterial({
-        color: 0x75d9e8, transparent: true, opacity: 0.55 - i * 0.08, depthWrite: false
+        color: [0x7dd3fc, 0x818cf8, 0xa78bfa, 0xe879f9, 0xf472b6, 0xfb923c][i],
+        transparent: true, opacity: 0.6 - i * 0.08, depthWrite: false
       }));
     group.add(ghost);
     trail.push(ghost);
@@ -462,6 +543,9 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     comet.position.set(x + game.x + Math.cos(angle) * ringRadius,
       boardY + Math.sin(angle) * ringRadius, z + game.z + 0.18);
     comet.scale.setScalar(1 + Math.max(flash, 0) * 0.9);
+    cometGlow.position.copy(comet.position);
+    cometGlow.material.color.copy(cometMaterial.color);
+    cometGlow.scale.setScalar(0.52 + Math.max(flash, 0) * 0.7);
     trail.forEach((ghost, i) => {
       const behind = angle - Math.sign(currentSpeed) * (i + 1) * 0.09;
       ghost.position.set(x + game.x + Math.cos(behind) * ringRadius,
