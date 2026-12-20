@@ -4,6 +4,8 @@
 // { id, minX, maxX, minZ, maxZ, topY } または
 // { id, contains(position), heightAt(position) }
 //
+import * as THREE from 'three';
+
 // 既存の world.supports() の { minX, maxX, minZ, maxZ, topY } もそのまま利用できる。
 // surfaces が未定義の場合は supports を床面として扱う。
 const EPSILON = 1e-6;
@@ -35,6 +37,8 @@ export function createSpatialQuery({
     return declared.length ? [...legacy, ...declared] : legacy;
   }
 
+  const targetPosition = new THREE.Vector3();
+
   function getSurfaceAt(position, {
     maxRise = maxStepHeight,
     maxDrop = Infinity,
@@ -49,7 +53,7 @@ export function createSpatialQuery({
       if (y === null || y > position.y + maxRise + EPSILON || y < position.y - maxDrop - EPSILON) continue;
       if (preferredId !== null && surface.id === preferredId) return { surface, id: surface.id ?? null, y };
       if (y > bestY) {
-        best = { surface, id: surface.id ?? null, y };
+        best = { surface, id: surface.id ?? null, levelId: surface.levelId ?? null, y };
         bestY = y;
       }
     }
@@ -72,7 +76,8 @@ export function createSpatialQuery({
     const left = getSurfaceAt(a, { maxRise, maxDrop });
     const right = getSurfaceAt(b, { maxRise, maxDrop });
     if (!left || !right) return false;
-    if (left.id !== null && right.id !== null) return left.id === right.id;
+    if (left.id !== null && right.id !== null) return left.id === right.id ||
+      (left.levelId !== null && right.levelId !== null && left.levelId === right.levelId);
     return left.surface === right.surface || Math.abs(left.y - right.y) <= verticalTolerance;
   }
 
@@ -83,7 +88,7 @@ export function createSpatialQuery({
   } = {}) {
     const origin = actor?.position;
     const point = target?.getWorldPosition
-      ? target.getWorldPosition({ x: 0, y: 0, z: 0 })
+      ? target.getWorldPosition(targetPosition)
       : target?.position ?? target;
     if (!origin || !point || ![point.x, point.y, point.z].every(Number.isFinite)) return false;
     if (Math.hypot(point.x - origin.x, point.z - origin.z) > horizontalRange) return false;
@@ -116,8 +121,10 @@ export function createSpatialQuery({
     const current = getSurfaceAt(origin, { maxRise: 0.12, maxDrop: 0.35 });
     const target = getSurfaceAt(targetFloorPoint, { maxRise: 0.12, maxDrop: 0.12 });
     // 床面メタデータがある場合は面の同一性を優先。旧形式の部屋では高さ差で互換判定する。
+    if (current && seat.surfaceId !== undefined && seat.surfaceId !== null) return current.id === seat.surfaceId;
     if (current && target) {
-      if (current.id !== null && target.id !== null) return current.id === target.id;
+      if (current.id !== null && target.id !== null) return current.id === target.id ||
+        (current.levelId !== null && target.levelId !== null && current.levelId === target.levelId);
       return current.surface === target.surface || Math.abs(current.y - target.y) <= 0.12;
     }
     return Math.abs((current?.y ?? origin.y) - seatFloorY) <= 0.12;
