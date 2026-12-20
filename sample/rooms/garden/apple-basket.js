@@ -128,6 +128,46 @@ export function createAppleEatingAction(player = null) {
   const headRotation = new THREE.Quaternion();
   const mouthOffset = new THREE.Vector3(0, -0.065, 0.105);
   const smooth = (value, from, to) => THREE.MathUtils.smoothstep(value, from, to);
+  let heldApple = null;
+  let appleFruit = null;
+  let biteMark = null;
+
+  function createHeldApple(hand) {
+    if (heldApple?.parent === hand) return;
+    heldApple?.removeFromParent();
+    heldApple = new THREE.Group();
+    heldApple.name = 'garden-held-apple';
+    heldApple.position.set(0, 0.035, 0.075);
+    heldApple.rotation.set(-0.18, 0, -0.12);
+    heldApple.scale.setScalar(0.62);
+    const skin = new THREE.MeshStandardMaterial({ color: 0xd52d2b, roughness: 0.38 });
+    const stem = new THREE.MeshStandardMaterial({ color: 0x604024, roughness: 0.9 });
+    const leaf = new THREE.MeshStandardMaterial({ color: 0x477c37, roughness: 0.75 });
+    const flesh = new THREE.MeshStandardMaterial({ color: 0xf5d99a, roughness: 0.78 });
+    appleFruit = new THREE.Mesh(new THREE.SphereGeometry(0.105, 18, 14), skin);
+    appleFruit.scale.set(1, 1.06, 0.94);
+    heldApple.add(appleFruit);
+    const stemMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.007, 0.035, 6), stem);
+    stemMesh.position.y = 0.105;
+    heldApple.add(stemMesh);
+    const leafMesh = new THREE.Mesh(new THREE.SphereGeometry(0.028, 9, 7), leaf);
+    leafMesh.position.set(0.025, 0.105, 0.012);
+    leafMesh.scale.set(1.4, 0.35, 0.65);
+    leafMesh.rotation.z = -0.35;
+    heldApple.add(leafMesh);
+    biteMark = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), flesh);
+    biteMark.position.set(0, 0.025, 0.085);
+    biteMark.scale.set(1, 0.82, 0.35);
+    biteMark.visible = false;
+    heldApple.add(biteMark);
+    heldApple.traverse(object => {
+      if (object.isMesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
+    });
+    hand.add(heldApple);
+  }
 
   return {
     duration: 2.25,
@@ -142,6 +182,14 @@ export function createAppleEatingAction(player = null) {
     aim(time, context = null) {
       const rig = context?.rig ?? (player?.avatar?.bones || player?.avatar?.defaultParts);
       const actor = context?.actor ?? player?.group;
+      const hand = rig?.rightHand?.bone ?? rig?.rightHand;
+      if (hand?.isObject3D) {
+        createHeldApple(hand);
+        const bite = smooth(time, 0.48, 0.68);
+        appleFruit.scale.set(1 - bite * 0.16, 1.06 - bite * 0.12, 0.94 - bite * 0.18);
+        biteMark.visible = time >= 0.62 && time < 2.08;
+        heldApple.visible = time < 2.08;
+      }
       if (!rig?.head?.bone || !rig.rightUpperArm?.bone || !rig.rightLowerArm?.bone || !rig.rightHand || !actor)
         return {};
 
@@ -154,7 +202,6 @@ export function createAppleEatingAction(player = null) {
       mouth.copy(headPosition).add(mouthOffset.clone().applyQuaternion(headRotation));
       rig.rightUpperArm.bone.getWorldPosition(shoulder);
 
-      // Lift the apple from the chest, pause for a bite, then lower the hand naturally.
       rest.copy(shoulder).addScaledVector(forward, 0.2).addScaledVector(right, 0.06);
       target.copy(mouth).addScaledVector(forward, 0.045).addScaledVector(right, 0.085);
       const raise = smooth(time, 0.12, 0.62);
@@ -162,7 +209,6 @@ export function createAppleEatingAction(player = null) {
       target.lerp(rest, 1 - raise);
       target.lerp(rest, lower);
 
-      // A small bite followed by several subtle chewing motions.
       const bite = smooth(time, 0.48, 0.57) * (1 - smooth(time, 0.66, 0.76));
       const chew = smooth(time, 0.72, 0.9) * (1 - smooth(time, 1.72, 1.94));
       target.addScaledVector(forward, (-0.025 * bite + Math.sin(time * 15) * 0.012) * Math.max(bite, chew));
