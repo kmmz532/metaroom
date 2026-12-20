@@ -143,6 +143,12 @@ test('spring runtime skips an avatar tree containing non-finite transforms', () 
   assert.equal(controller.updateSpringRuntime(1 / 60, f.actor, manager, () => updates++), false);
   assert.equal(updates, 0, 'invalid transforms must not reach the spring runtime');
   assert.equal(resets, 0, 'invalid transforms must not trigger a spring reset');
+
+  const clean = figure();
+  const recovery = new AvatarController(clean);
+  const bone = clean.rig.head.bone;
+  assert.equal(recovery.updateSpringRuntime(1 / 60, clean.actor, manager, () => { bone.position.x = Number.NaN; }), false);
+  assert.ok(Number.isFinite(bone.position.x), 'invalid transforms produced by a runtime update are recovered before rendering');
 });
 
 test('native VRM update limits long frame steps and resets only on discontinuity', () => {
