@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_AREA, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
-import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
+import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
 const context2d = () => new Proxy({}, {
@@ -115,10 +115,10 @@ test('casino table collision footprints match the refined compact tables', () =>
   const boxes = createCasinoCollisionBoxes({ x: 80, z: -75 });
   const roulette = boxes.find(box => box.id === 'casino-roulette-table');
   const blackjack = boxes.find(box => box.id === 'casino-blackjack-table');
-  assert.equal(roulette.maxX - roulette.minX, 5.0);
-  assert.equal(roulette.maxZ - roulette.minZ, 3.25);
-  assert.equal(blackjack.maxX - blackjack.minX, 4.7);
-  assert.equal(blackjack.maxZ - blackjack.minZ, 3.0);
+  assert.ok(Math.abs((roulette.maxX - roulette.minX) - 5.0) < 1e-9);
+  assert.ok(Math.abs((roulette.maxZ - roulette.minZ) - 3.25) < 1e-9);
+  assert.ok(Math.abs((blackjack.maxX - blackjack.minX) - 4.7) < 1e-9);
+  assert.ok(Math.abs((blackjack.maxZ - blackjack.minZ) - 3.0) < 1e-9);
 });
 
 test('a slot cabinet accepts only one spin until its reels stop', () => {
