@@ -41,10 +41,11 @@ export function installFlockLantern({ x, z, group, box, material, wood, exhibit,
   group.add(plate);
 
   // Hanging frame: a ring with three cords to a ceiling hook.
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(RADIUS + 0.12, 0.02, 8, 64),
-    new THREE.MeshStandardMaterial({ color: 0xd9b26f, roughness: 0.4, metalness: 0.6 })
-  );
+  // The brass ring glows while the flock is gathering or scattering.
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: 0xd9b26f, roughness: 0.4, metalness: 0.6, emissive: 0xffb060, emissiveIntensity: 0.1,
+  });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(RADIUS + 0.12, 0.02, 8, 64), ringMat);
   ring.position.set(cx, CENTER_Y, cz);
   ring.rotation.x = Math.PI / 2;
   group.add(ring);
@@ -115,6 +116,8 @@ export function installFlockLantern({ x, z, group, box, material, wood, exhibit,
 
   const update = dt => {
     modeTime += dt;
+    const glowTarget = mode === 'free' ? 0.1 : 0.9;
+    ringMat.emissiveIntensity += (glowTarget - ringMat.emissiveIntensity) * Math.min(1, dt * 4);
     const pull = mode === 'gather' ? 1.2 : mode === 'scatter' ? -1.6 : 0.25;
     for (let i = 0; i < COUNT; i++) {
       const p = pos[i], v = vel[i];

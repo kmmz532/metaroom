@@ -102,6 +102,14 @@ export function installPegDrop({ x, z, group, box, material, wood, exhibit, hook
   const marbles = [];
   const flashes = SLOTS.map(() => 0);
 
+  // Drop-point marker: a small glowing bead above the board that moves with Aim.
+  const marker = new THREE.Mesh(
+    new THREE.SphereGeometry(MARBLE_R * 0.8, 12, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffe2a0 })
+  );
+  marker.position.set(bx + DROP_POINTS[aim], BASE_Y + H + 0.03, bz + 0.05);
+  group.add(marker);
+
   const drawScore = () => {
     sctx.fillStyle = 'rgba(20, 24, 32, 0.92)';
     sctx.fillRect(0, 0, 512, 160);
@@ -238,6 +246,7 @@ export function installPegDrop({ x, z, group, box, material, wood, exhibit, hook
     verb: 'Aim',
     run: () => {
       aim = (aim + 1) % DROP_POINTS.length;
+      marker.position.x = bx + DROP_POINTS[aim];
       drawScore();
     },
   }));

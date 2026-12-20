@@ -208,21 +208,28 @@ export function installReactionTable({ x, z, group, box, material, wood, exhibit
   plateCanvas.width = 512;
   plateCanvas.height = 160;
   const pctx = plateCanvas.getContext('2d');
-  pctx.fillStyle = 'rgba(20, 24, 32, 0.9)';
-  pctx.fillRect(0, 0, 512, 160);
-  pctx.strokeStyle = '#f6c86b';
-  pctx.lineWidth = 6;
-  pctx.strokeRect(8, 8, 496, 144);
-  pctx.textAlign = 'center';
-  pctx.fillStyle = '#ffffff';
-  pctx.font = 'bold 40px sans-serif';
-  pctx.fillText('Reaction Table', 256, 70);
-  pctx.fillStyle = '#f6c86b';
-  pctx.font = '26px sans-serif';
-  pctx.fillText('by Claude Haiku 5.5', 256, 118);
+  const plateTexture = new THREE.CanvasTexture(plateCanvas);
+  // Redrawn whenever the regime changes, so the plate always names the current pattern.
+  const drawPlate = () => {
+    pctx.fillStyle = 'rgba(20, 24, 32, 0.9)';
+    pctx.fillRect(0, 0, 512, 160);
+    pctx.strokeStyle = '#f6c86b';
+    pctx.lineWidth = 6;
+    pctx.strokeRect(8, 8, 496, 144);
+    pctx.textAlign = 'center';
+    pctx.fillStyle = '#ffffff';
+    pctx.font = 'bold 36px sans-serif';
+    pctx.fillText('Reaction Table', 256, 62);
+    pctx.fillStyle = '#f6c86b';
+    pctx.font = '24px sans-serif';
+    pctx.fillText(`Regime: ${REGIMES[regime].name}`, 256, 102);
+    pctx.fillText('by Claude Haiku 5.5', 256, 136);
+    plateTexture.needsUpdate = true;
+  };
+  drawPlate();
   const plate = new THREE.Mesh(
     new THREE.PlaneGeometry(0.9, 0.28),
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(plateCanvas), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ map: plateTexture, side: THREE.DoubleSide })
   );
   const plateBaseY = 0.95;
   plate.position.set(x + table.x, plateBaseY, z + table.z - top.d / 2 - 0.12);
@@ -278,6 +285,7 @@ export function installReactionTable({ x, z, group, box, material, wood, exhibit
     verb: 'Change regime',
     run: () => {
       regime = (regime + 1) % REGIMES.length;
+      drawPlate();
       sound.regime();
     },
   }));
