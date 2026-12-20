@@ -9,6 +9,8 @@
   "sample.location.unavailable": "You can't travel right now. Stand up and try again.",
   "sample.garden.appleBasket": "Apple basket",
   "sample.garden.eatApple": "Eat an apple",
+  "sample.garden.pickupApple": "Pick up an apple",
+  "sample.garden.returnApple": "Put the apple back",
   "sample.garden.refillApples": "Refill apples",
   "sample.garden.applesRefilled": "The basket has been refilled with three apples.",
   "sample.world.clubroom": "Denken clubroom",
