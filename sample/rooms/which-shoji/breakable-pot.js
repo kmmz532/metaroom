@@ -3,32 +3,39 @@ import { potMotionFrame, POT_IMPACT, POT_READY } from './pot-motion.js';
 import { SHOJI_ITEMS } from './items.js';
 
 // Thick, glazed pottery with a visibly open neck and ceramic wall thickness.
-const profile = [[.065,-.16],[.095,-.145],[.124,-.08],[.136,.012],[.115,.092],[.063,.127],[.062,.16],[.049,.16],[.05,.119],[.094,.076],[.116,.012],[.105,-.076],[.082,-.126],[.035,-.134],[0,-.134]];
+const sealedProfile = [[.065,-.16],[.095,-.145],[.124,-.08],[.136,.012],[.115,.092],[.063,.127],[.062,.16],[.049,.16],[.05,.119],[.094,.076],[.116,.012],[.105,-.076],[.082,-.126],[.035,-.134],[0,-.134]];
 const vectors = points => points.map(([x,y]) => new THREE.Vector2(x,y));
-export function createBreakablePot(materials, x, y, z, impactX, impactZ) {
+export function createBreakablePot(materials, x, y, z, impactX, impactZ, displayProfile = null) {
+  const halfHeight = displayProfile ? Math.max(...displayProfile.map(([, height]) => height)) / 2 : .16;
+  const profile = displayProfile ? displayProfile.map(([r, h]) => [r, h - halfHeight]) : sealedProfile;
+  const material = displayProfile ? materials.glaze : materials.celadon;
+  const gripRadius = displayProfile ? .18 : .11;
+  const impactHeight = displayProfile ? .19 : .09;
   const root = new THREE.Group(), lid = new THREE.Group(), drop = new THREE.Group();
-  const start = [x, y + .16, z], impact = [impactX, .025, impactZ];
+  const start = [x, y + halfHeight, z], impact = [impactX, .025, impactZ];
   lid.userData.moving = true;
   lid.position.fromArray(start); drop.position.fromArray(impact); root.add(lid, drop);
-  lid.add(new THREE.Mesh(new THREE.LatheGeometry(vectors(profile), 28), materials.celadon));
-  const seal = new THREE.Mesh(new THREE.CylinderGeometry(.066, .062, .018, 16), materials.linen);
-  seal.position.y = .166; lid.add(seal);
-  // Two thin glazed bands make the destructible jar distinct from floor storage jars.
-  for (const [r, height] of [[.133,.02],[.104,-.114]]) {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(r,.004,5,28), materials.wood);
-    band.rotation.x = Math.PI / 2; band.position.y = height; lid.add(band);
+  lid.add(new THREE.Mesh(new THREE.LatheGeometry(vectors(profile), 28), material));
+  if (!displayProfile) {
+    const seal = new THREE.Mesh(new THREE.CylinderGeometry(.066, .062, .018, 16), materials.linen);
+    seal.position.y = .166; lid.add(seal);
+    // Two thin glazed bands make the destructible jar distinct from floor storage jars.
+    for (const [r, height] of [[.133,.02],[.104,-.114]]) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(r,.004,5,28), materials.wood);
+      band.rotation.x = Math.PI / 2; band.position.y = height; lid.add(band);
+    }
   }
   const shards = [];
   for (let i = 0; i < 11; i++) {
     const a = i * Math.PI * 2 / 11;
-    const mesh = new THREE.Mesh(new THREE.LatheGeometry(vectors(profile.slice(i % 2 ? 0 : 2, i % 2 ? 7 : 10)), 4, a, .48), materials.celadon);
+    const mesh = new THREE.Mesh(new THREE.LatheGeometry(vectors(profile.slice(i % 2 ? 0 : 2, i % 2 ? 7 : 10)), 4, a, .48), material);
     mesh.userData.moving = true; mesh.visible = false; root.add(mesh); shards.push(mesh);
   }
-  return { root, lid, drop, shards, start, impact, wasBroken: undefined, elapsed: 0 };
+  return { root, lid, drop, shards, start, impact, wasBroken: undefined, elapsed: 0, gripRadius, impactHeight };
 }
 
 export function potParams(chest) {
-  return { start: chest.lid.getWorldPosition(new THREE.Vector3()).toArray(), impact: chest.pot.drop.getWorldPosition(new THREE.Vector3()).toArray() };
+  return { start: chest.lid.getWorldPosition(new THREE.Vector3()).toArray(), impact: chest.pot.drop.getWorldPosition(new THREE.Vector3()).toArray(), gripRadius: chest.pot.gripRadius, impactHeight: chest.pot.impactHeight };
 }
 
 export function updateBreakablePot(chest, run, dt, reduced) {
@@ -40,7 +47,7 @@ export function updateBreakablePot(chest, run, dt, reduced) {
   else pot.elapsed = Math.min(POT_READY + .5, pot.elapsed + Math.max(0, dt));
   pot.justImpacted = broken && pot.wasBroken !== undefined && previous < POT_IMPACT && pot.elapsed >= POT_IMPACT;
   pot.wasBroken = broken;
-  const frame = potMotionFrame(pot.start, pot.impact, pot.elapsed);
+  const frame = potMotionFrame(pot.start, pot.impact, pot.elapsed, pot.impactHeight);
   pot.lid.visible = !broken || !frame.shattered;
   pot.lid.position.fromArray(frame.position); pot.lid.rotation.x = frame.tilt;
   const fragmentTime = Math.max(0, pot.elapsed - POT_IMPACT);

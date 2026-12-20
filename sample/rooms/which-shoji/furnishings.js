@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { bevelledBox, cushionGeometry, turnedGeometry } from 'metaroom/shapes.js';
 import { ROOM_WIDTH } from './layout.js';
+import { DISPLAY_POT_PROFILE } from './display-pot.js';
 
 const HALF = ROOM_WIDTH / 2;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -20,7 +21,7 @@ const TURNED = {
   kettle: [[0, 0], [.095, 0], [.125, .028], [.162, .100], [.158, .150], [.110, .190], [.074, .200], [.074, .208], [.050, .220], [.014, .228], [.012, .240], [.019, .252], [0, .262]],
   trivet: [[0, 0], [.150, 0], [.170, .030], [.160, .038], [.110, .030], [0, .030]],
   slender: [[0, 0], [.062, 0], [.066, .010], [.092, .110], [.088, .190], [.040, .285], [.030, .350], [.046, .392], [.038, .392], [.022, .350], [0, .330]],
-  jar: [[0, 0], [.115, 0], [.124, .016], [.205, .200], [.212, .290], [.160, .400], [.110, .430], [.108, .462], [.128, .480], [.112, .480], [.090, .440], [0, .420]],
+  jar: DISPLAY_POT_PROFILE,
   basin: [[0, 0], [.060, 0], [.064, .016], [.180, .070], [.196, .100], [.188, .100], [.160, .070], [0, .052]],
   plate: [[0, 0], [.090, 0], [.094, .010], [.215, .042], [.213, .048], [.092, .020], [0, .018]],
   burner: [[0, 0], [.030, 0], [.048, .020], [.050, .045], [.036, .062], [.032, .062], [.028, .046], [0, .044]],
@@ -33,7 +34,7 @@ const TURNED = {
   lanternRoof: [[0, 0], [.130, 0], [.270, -.015], [.275, .015], [.150, .100], [.050, .150], [.034, .170], [.052, .200], [.040, .240], [0, .275]]
 };
 
-export function createFurnishings({ box, shape, obstacle, registerFurnitureShelter, registerSearchSurface, materials: m }) {
+export function createFurnishings({ box, shape, obstacle, registerFurnitureShelter, registerSearchSurface, registerDisplayPot, materials: m }) {
   function put(parent, geometry, material, x, y, z, turn = null) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
@@ -295,10 +296,14 @@ export function createFurnishings({ box, shape, obstacle, registerFurnitureShelt
         for (const y of [.16, .64]) box(parent, m.gold, face - side * .002, y, z, .006, .010, .75);
         for (const end of [-1, 1]) box(parent, m.gold, face - side * .002, .40, z + end * .37, .006, .49, .010);
         obstacle(x, z, .92, 1.04, .85);
-        registerSearchSurface?.({ x: x - side * .28, y: .85, z: z - .35, targetX: x - side * .88, targetZ: z - .35 });
+        const displayJar = side < 0 && offset < 0;
+        if (!displayJar || !registerDisplayPot) registerSearchSurface?.({ x: x - side * .28, y: .85, z: z - .35, targetX: x - side * .88, targetZ: z - .35 });
         block(parent, m.dark, x, .862, z, .50, .024, .56);
         card(parent, m.paper, x - side * .36, .853, z + .34, .13, .17, [-Math.PI / 2, 0, 0]);
-        if (side < 0 && offset < 0) turned(parent, 'jar', m.glaze, x, .874, z);
+        if (displayJar) {
+          if (registerDisplayPot) registerDisplayPot({ x, y: .874, z, targetX: x - side * .79, targetZ: z });
+          else turned(parent, 'jar', m.glaze, x, .874, z);
+        }
         else if (side < 0) {
           turned(parent, 'basin', m.celadon, x, .874, z);
           flowers(parent, x, .98, z, 1);

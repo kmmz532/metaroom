@@ -1,16 +1,20 @@
-import { createShojiPlan, ROOM_COUNT, CHECKPOINTS } from '../../rooms/which-shoji/layout.js';
+import { createShojiPlan, ROOM_COUNT, CHECKPOINTS, HARD_CHECKPOINTS, canBlackoutRoom } from '../../rooms/which-shoji/layout.js';
+import { createShojiSpatialMap } from '../../rooms/which-shoji/spatial.js';
+import { DISPLAY_POT_SLOT, hasDisplayPot } from '../../rooms/which-shoji/display-pot.js';
 import { HORROR_DIFFICULTIES, horrorTiming, wrongDoorPenalty } from '../night-hotel/api/difficulty.js';
 
 const PASSING = 2.6;
 export const LANTERN_SECONDS = 35;
 const ITEMS = ['charm', 'herb', 'talisman', 'lantern'];
-const HARD_CHECKPOINTS = Object.freeze([21, 51, 81]);
 export const shojiCheckpoints = difficulty => difficulty === 'hard' ? HARD_CHECKPOINTS : CHECKPOINTS;
 export const encounterTimes = Object.freeze({ warning: horrorTiming.classic.warning, passing: PASSING, gap: horrorTiming.classic.repeatWarning, chase: 12 });
 
 // The run owns gameplay decisions. Meshes and controls only reflect its state.
 export function createShojiRun(seed, start = 0, difficulty = 'classic', random = Math.random) {
   const plan = createShojiPlan(seed);
+  let annexes;
+  const displayPot = (room, index) => index === DISPLAY_POT_SLOT && plan[room]?.name === 'gallery' &&
+    hasDisplayPot(plan[room], (annexes ??= createShojiSpatialMap(plan).annexes)[room]);
   difficulty = HORROR_DIFFICULTIES.includes(difficulty) ? difficulty : 'classic';
   const hard = difficulty === 'hard', timing = horrorTiming[difficulty], checkpoints = shojiCheckpoints(difficulty);
   start = Number.isInteger(start) && start >= 0 && start < ROOM_COUNT ? start : 0;
@@ -26,7 +30,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   };
   let wards = 0, penalty = null, firstDoor = null;
   const visited = new Set(), searched = new Map(), openedContainers = new Map(), keyRooms = new Set(), wrongs = new Map(), cursed = new Set();
-  const brokenPots = new Set(), charmsTaken = new Set(), blackouts = new Set(), dimmed = new Map();
+  const brokenPots = new Set(), brokenDisplayPots = new Set(), charmsTaken = new Set(), blackouts = new Set(), dimmed = new Map();
   const startEncounter = (room, kind) => {
     still = 0;
     encounter = { room, kind, phase: 'warning', time: 0, pass: 0, duration: kind === 'chase' ? 2.5 : timing.warning };
@@ -36,6 +40,10 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     encounter = { ...encounter, phase: name, duration, pass, time: 0 };
   };
   function searchItem(room, index) {
+    if (displayPot(room, index)) {
+      const roll = ((seed >>> 0) + room + 1) % 4;
+      return roll === 0 ? 'talisman' : roll === 1 ? 'lantern' : hard && room % 2 === 0 ? 'herb' : 'charm';
+    }
     if (!plan[room] || plan[room].keySlot !== index) return 'empty';
     if (!plan[room].loot) return plan[room].mode === 'key' ? 'key' : 'empty';
     const roll = ((seed >>> 0) + room) % 4;
@@ -137,8 +145,8 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       penalty = wrongDoorPenalty(random());
       if (penalty === 'eliminated' && !(cooperative ? eliminate(id, 'wrong-door', room) : fail('wrong-door'))) penalty = 'warded';
       if (penalty === 'blackout') {
-        if (encounter?.kind === 'chase') penalty = 'delay';
-        else blackouts.add(room);
+        if (canBlackoutRoom(plan[room], room)) blackouts.add(room);
+        else penalty = 'delay';
       }
     } else if (count >= 2 && !encounter && !protectedRoom && !cursed.has(room)) {
       cursed.add(room); startEncounter(room, 'listener');
@@ -148,7 +156,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   return {
     seed: seed >>> 0, plan, start, difficulty,
     snapshot() {
-      return { seed: seed >>> 0, start, difficulty, next, firstDoor, mistakes, complete, failure, encounter: encounter && { ...encounter }, step, survived, keys, elapsed, checkpoint, inventory: inventory.slice(), bags: [...bags].map(([id, items]) => [id, items.slice()]), eliminated: [...eliminated], lanterns: [...lanterns], stowedLanterns: [...stowedLanterns], wards, penalty, visited: [...visited], searched: [...searched].map(([room, slots]) => [room, [...slots]]), openedContainers: [...openedContainers].map(([room, slots]) => [room, [...slots]]), keyRooms: [...keyRooms], charmsTaken: [...charmsTaken], brokenPots: [...brokenPots], blackouts: [...blackouts], dimmed: [...dimmed], cooldown, still, wrongs: [...wrongs], cursed: [...cursed] };
+      return { seed: seed >>> 0, start, difficulty, next, firstDoor, mistakes, complete, failure, encounter: encounter && { ...encounter }, step, survived, keys, elapsed, checkpoint, inventory: inventory.slice(), bags: [...bags].map(([id, items]) => [id, items.slice()]), eliminated: [...eliminated], lanterns: [...lanterns], stowedLanterns: [...stowedLanterns], wards, penalty, visited: [...visited], searched: [...searched].map(([room, slots]) => [room, [...slots]]), openedContainers: [...openedContainers].map(([room, slots]) => [room, [...slots]]), keyRooms: [...keyRooms], charmsTaken: [...charmsTaken], brokenPots: [...brokenPots], brokenDisplayPots: [...brokenDisplayPots], blackouts: [...blackouts], dimmed: [...dimmed], cooldown, still, wrongs: [...wrongs], cursed: [...cursed] };
     },
     applySnapshot(state) {
       if (!state || state.seed !== (seed >>> 0) || state.start !== start || state.difficulty !== difficulty || !Number.isInteger(state.next) || state.next < start || state.next > ROOM_COUNT) return false;
@@ -159,6 +167,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
             (plan[pair[0]]?.mode !== 'key' && !plan[pair[0]]?.loot) || !Array.isArray(pair[1]) ||
             pair[1].some(slot => !Number.isInteger(slot) || slot < 0 || slot > 2)))) return false;
       if (state.brokenPots !== undefined && (!Array.isArray(state.brokenPots) || state.brokenPots.some(room => !Number.isInteger(room) || !plan[room]?.loot))) return false;
+      if (state.brokenDisplayPots !== undefined && (!Array.isArray(state.brokenDisplayPots) || state.brokenDisplayPots.some(room => !Number.isInteger(room) || !displayPot(room, DISPLAY_POT_SLOT)))) return false;
       if (state.bags !== undefined && (!Array.isArray(state.bags) || state.bags.some(pair => !Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || !Array.isArray(pair[1]) || pair[1].length > 4 || pair[1].some(item => !ITEMS.includes(item))))) return false;
       if (state.eliminated !== undefined && (!Array.isArray(state.eliminated) || state.eliminated.some(pair => !Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || !pair[1] || !Number.isInteger(pair[1].room) || typeof pair[1].reason !== 'string'))) return false;
       if (state.lanterns !== undefined && (!Array.isArray(state.lanterns) ||
@@ -181,7 +190,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       for (const id of state.stowedLanterns ?? []) stowedLanterns.add(id);
       bags.clear();
       for (const [id, items] of state.bags ?? []) bags.set(id, items.slice());
-      for (const [target, values] of [[visited,state.visited],[keyRooms,state.keyRooms],[charmsTaken,state.charmsTaken],[brokenPots,state.brokenPots ?? []],[blackouts,state.blackouts],[cursed,state.cursed]]) { target.clear(); for (const value of values) target.add(value); }
+      for (const [target, values] of [[visited,state.visited],[keyRooms,state.keyRooms],[charmsTaken,state.charmsTaken],[brokenPots,state.brokenPots ?? []],[brokenDisplayPots,state.brokenDisplayPots ?? []],[blackouts,state.blackouts],[cursed,state.cursed]]) { target.clear(); for (const value of values) target.add(value); }
       for (const [target, values] of [[searched,state.searched.map(([room,slots]) => [room,new Set(slots)])],[openedContainers,(state.openedContainers ?? []).map(([room,slots]) => [room,new Set(slots)])],[dimmed,state.dimmed],[wrongs,state.wrongs]]) { target.clear(); for (const [key,value] of values) target.set(key,value); }
       return true;
     },
@@ -243,7 +252,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     hasKey(room) { return keyRooms.has(room); },
     // Only loose supplies are visually exposed. Hidden keys remain secret until searched.
     visibleSupply(room, index) {
-      return plan[room]?.loot && plan[room].keySlot === index && !searched.get(room)?.has(index) ? searchItem(room, index) : null;
+      return (displayPot(room, index) ? brokenDisplayPots.has(room) : plan[room]?.loot && plan[room].keySlot === index) && !searched.get(room)?.has(index) ? searchItem(room, index) : null;
     },
     // An opened container is shared separately from the collected contents.
     // A previously collected slot also counts as open for older snapshots.
@@ -268,25 +277,28 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       }
       return 'opened';
     },
-    potBroken(room, index) { return plan[room]?.keySlot === index && brokenPots.has(room); },
+    potBroken(room, index) { return displayPot(room, index) ? brokenDisplayPots.has(room) : plan[room]?.keySlot === index && brokenPots.has(room); },
     breakPot(room, index, id = 'local') {
-      if (eliminated.has(id) || failure || complete || room !== next || !plan[room]?.loot ||
-          plan[room].keySlot !== index || searched.get(room)?.has(index) || brokenPots.has(room)) return false;
+      const display = displayPot(room, index);
+      const broken = display ? brokenDisplayPots : brokenPots;
+      if (eliminated.has(id) || failure || complete || room !== next || (!display && (!plan[room]?.loot || plan[room].keySlot !== index)) ||
+          searched.get(room)?.has(index) || broken.has(room)) return false;
       visit(room);
       if (encounter) return false;
-      brokenPots.add(room);
+      broken.add(room);
       return true;
     },
     searched(room, index) { return searched.get(room)?.has(index) ?? false; },
     search(room, index, id = 'local', requireOpen = false) {
       const inventory = bagFor(id);
-      if (eliminated.has(id) || failure || complete || room !== next || (plan[room]?.mode !== 'key' && !plan[room]?.loot) ||
-          !Number.isInteger(index) || index < 0 || index > 2 || requireOpen && !openedContainers.get(room)?.has(index)) return null;
+      const display = displayPot(room, index);
+      if (eliminated.has(id) || failure || complete || room !== next || (display ? !brokenDisplayPots.has(room) :
+          (plan[room]?.mode !== 'key' && !plan[room]?.loot) || !Number.isInteger(index) || index < 0 || index > 2) || requireOpen && !openedContainers.get(room)?.has(index)) return null;
       visit(room);
       if (encounter) return null;
       if (!searched.has(room)) searched.set(room, new Set());
       if (searched.get(room).has(index)) return null;
-      if (plan[room].loot && plan[room].keySlot === index && inventory.length >= 4) return 'full';
+      if ((display || plan[room].loot && plan[room].keySlot === index) && inventory.length >= 4) return 'full';
       searched.get(room).add(index);
       const item = searchItem(room, index);
       if (item === 'empty') return item;

@@ -110,7 +110,8 @@ test('fabric shelters lower the body before crossing the furniture and reverse o
 });
 
 import { potMotionFrame, POT_CONTACT, POT_RELEASE, POT_IMPACT } from '../rooms/which-shoji/pot-motion.js';
-import { potThrowAction } from '../plugins/which-shoji/pot-motion.js';
+import { packAction, cleanAction } from '../../src/multiplayer/remote-action.js';
+import { potThrowAction, sendPotAction, receivePotAction } from '../plugins/which-shoji/pot-motion.js';
 test('sealed pot motion contacts, lifts, releases, falls, and finishes without a discontinuity', () => {
   const start = [2,.6,1], impact = [1,.025,1];
   assert.deepEqual(potMotionFrame(start, impact, POT_CONTACT).position, start);
@@ -123,4 +124,19 @@ test('sealed pot motion contacts, lifts, releases, falls, and finishes without a
   const action = potThrowAction({start,impact});
   assert.ok(action.aim(.5).rightTarget.isVector3);
   assert.equal(potThrowAction({start,impact:[99,0,0]}), null);
+});
+
+test('multiplayer pottery motion survives the generic emote codec and rejects invalid world coordinates', () => {
+  const params = { start: [2, 1.12, 120], impact: [1.21, .025, 120], gripRadius: .18, impactHeight: .19 };
+  const raw = { id: 'shoji-pot-throw', params };
+  const packed = sendPotAction(packAction(raw), raw);
+  assert.equal(packed.params.start, undefined);
+  const decoded = receivePotAction(cleanAction(packed, { isSharedEmote: () => true }), packed);
+  assert.deepEqual(decoded.params, params);
+  assert.ok(potThrowAction(decoded.params).aim(.6).rightTarget.isVector3);
+  assert.equal(receivePotAction(decoded, { shojiPot: { ...params, start: [2, 20, 120] } }).params, null);
+  assert.equal(receivePotAction(decoded, { shojiPot: { ...params, impact: [2, 0, 9999] } }).params, null);
+  const other = { id: 'wave', params: { low: .2 } };
+  assert.equal(sendPotAction(other, raw), other);
+  assert.equal(receivePotAction(other, packed), other);
 });

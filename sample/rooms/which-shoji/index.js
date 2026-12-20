@@ -4,10 +4,12 @@ import { surfaceUV } from '../surfaces.js';
 import { createChaseCreature } from '../night-hotel/chase-creature.js';
 import { isSharedItemResource } from '../night-hotel/items.js';
 import { chaseLowPass, lowPassOverlap, interpolateChaseRoute } from '../night-hotel/chase-layout.js';
+import { clearApproach } from '../../plugins/night-hotel/api/interaction-assist.js';
 import { createShojiSpatialMap, shojiChestLayout } from './spatial.js';
 import { searchLayout } from './search-layout.js';
 import { updateContainerContents } from './container-contents.js';
 import { createBreakablePot, updateBreakablePot } from './breakable-pot.js';
+import { DISPLAY_POT_SLOT, DISPLAY_POT_PROFILE } from './display-pot.js';
 import { updateShojiDoor, shojiDoorPassable } from './door-state.js';
 import { shojiShelterLayout, futonShelter, tableShelter, requiresCover, shojiShelterContains } from './shelter-layout.js';
 import { charmModel, SHOJI_ITEMS } from './items.js';
@@ -15,7 +17,7 @@ import { createEntrance, slideEase } from './entrance.js';
 import { createFurnishings } from './furnishings.js';
 import { shojiLighting, shojiVibration } from './lighting.js';
 import { createShojiMaterials, makeSign, makePresenceMaterial } from './materials.js';
-import { presencePlace, CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumber, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_ORIGIN, correctDoor, partitionSpans, roomCentre, roomKanji, roomNumber, roomWindow, partyRoomWindow, threshold, pursuitScreens, surfaceAt } from './layout.js';
+import { presencePlace, CHAPTERS, chapterAt, CREST_LABELS, doorPositions, doorWidth, kanjiNumber, ROOM_DEPTH, ROOM_WIDTH, ROOMS, SHOJI_ORIGIN, correctDoor, partitionSpans, roomCentre, roomKanji, roomNumber, roomWindow, partyRoomWindow, threshold, pursuitScreens, surfaceAt, canBlackoutRoom } from './layout.js';
 
 const HEIGHT = 2.75;
 const HALF = ROOM_WIDTH / 2;
@@ -42,7 +44,7 @@ export function createWhichShoji(group) {
   // Boxes of the same size and surface share a geometry. A room merges them once it is complete.
   const geometries = new Map();
   let m, furnishings;
-  const furnitureShelters = [], searchSurfaces = [];
+  const furnitureShelters = [], searchSurfaces = [], displayPots = [];
   function shape(name, material, make) {
     const key = name + ',' + material.userData.surface?.kind;
     if (!geometries.has(key)) {
@@ -147,7 +149,7 @@ export function createWhichShoji(group) {
     return pivot;
   }
   function room(index) {
-    furnitureShelters.length = searchSurfaces.length = 0;
+    furnitureShelters.length = searchSurfaces.length = displayPots.length = 0;
     const placement = map.rooms[index], bend = placement.bend || 0, annex = map.annexes[index];
     const centre = roomCentre(index), type = ROOMS[index]?.name ?? 'exit', theme = chapterAt(index), plan = currentPlan[index];
     const solidStart = solid.length, supportStart = supports.length, doorStart = doors.length, chestStart = chests.length, shelterStart = shelters.length, lampStart = lamps.length, charmStart = charms.length;
@@ -374,11 +376,20 @@ export function createWhichShoji(group) {
         solid.push(collider(0, z, ROOM_WIDTH, low.depth, { crouchPass: true }));
       }
     }
+    // Keep the original large gallery jar and pedestal; only the ceramic
+    // itself and its fragments are dynamic. Its target is also reserved.
+    for (const entry of displayPots) {
+      const { x, y, z, targetX, targetZ } = entry;
+      const pot = createBreakablePot(m, x, y, z, targetX, targetZ, DISPLAY_POT_PROFILE);
+      keep.add(pot.root);
+      chests.push({ room: index, slot: DISPLAY_POT_SLOT, kind: 'breakablePot', lid: pot.lid, pot, z,
+        target: { x: SHOJI_ORIGIN.x + targetX, z: SHOJI_ORIGIN.z + targetZ } });
+    }
     if (plan?.mode === 'key' || plan?.loot) {
       const blocked = solid.slice(solidStart).map(b => ({ minX: b.minX - SHOJI_ORIGIN.x, maxX: b.maxX - SHOJI_ORIGIN.x,
         minZ: b.minZ - SHOJI_ORIGIN.z - centre, maxZ: b.maxZ - SHOJI_ORIGIN.z - centre }));
       // Reserve existing furniture entrances so a search box never blocks hiding.
-      const reserved = [];
+      const reserved = displayPots.map(p => ({ minX: p.targetX - .32, maxX: p.targetX + .32, minZ: p.targetZ - centre - .32, maxZ: p.targetZ - centre + .32 }));
       for (const { kind, x, z } of furnitureShelters) {
         const spot = (kind === 'futon' ? futonShelter : tableShelter)(x, z - centre);
         reserved.push({ minX: spot.targetX - .28, maxX: spot.targetX + .28, minZ: spot.targetZ - .28, maxZ: spot.targetZ + .28 });
@@ -521,36 +532,47 @@ export function createWhichShoji(group) {
           bounds: collider(x, centre + z, 1.28, kind === 'closet' ? .50 : .76) });
       }
     }
-    if (plan?.mode === 'puzzle' && index > 2) {
-      // Place the switch after shelters have been generated. Prefer its usual
-      // wall position, but move it to another clear wall segment if a closet
-      // or another hiding place would cover it.
-      const candidates = [1, -1].flatMap(side => [2.58, -2.58].map(offset => {
-        const x = side * ((annex?.side === side || bend === side ? OPEN_WALL : WINDOW_WALL) - .08);
-        const z = centre + offset;
-        const blocked = shelters.some(shelter => shelter.room === index &&
-          SHOJI_ORIGIN.x + x > shelter.bounds.minX - .38 &&
-          SHOJI_ORIGIN.x + x < shelter.bounds.maxX + .38 &&
-          SHOJI_ORIGIN.z + z > shelter.bounds.minZ - .38 &&
-          SHOJI_ORIGIN.z + z < shelter.bounds.maxZ + .38);
-        return { side, x, z, blocked };
+    if (canBlackoutRoom(plan, index)) {
+      // Blackouts are possible on wrong numbered doors, not only puzzles.
+      // Place a switch only where a person and the AI can actually approach.
+      const obstacles = solid.slice(solidStart);
+      const worldPoint = (x, z) => ({ x: SHOJI_ORIGIN.x + x, z: SHOJI_ORIGIN.z + z });
+      const clear = p => clearApproach(p, p, obstacles, .32);
+      const candidates = [1, -1].flatMap(side => [2.58, -2.58, 2.95, -2.95, .95, -.95, 1.65, -1.65, .4, -.4].map(offset => {
+        const x = side * ((annex?.side === side || bend === side ? OPEN_WALL : WINDOW_WALL) - .08), z = centre + offset;
+        const target = worldPoint(x - side * .65, z);
+        const face = worldPoint(x - side * .12, z);
+        const wallX = SHOJI_ORIGIN.x + side * (annex?.side === side || bend === side ? HALF : HALF + .06);
+        const wallZ = SHOJI_ORIGIN.z + z;
+        const behind = cutaways.find(({ area, maxY }) => maxY > 2 && area.minX <= wallX && area.maxX >= wallX &&
+          area.minZ <= wallZ - .2 && area.maxZ >= wallZ + .2 && area.maxX - area.minX < .35)?.full;
+        return behind && clear(target) && clearApproach(target, face, obstacles, .05) ? { side, x, z, target, behind } : null;
       }));
-      const chosen = candidates.find(candidate => !candidate.blocked) ?? candidates
-        .map(candidate => ({ ...candidate, clearance: Math.min(...shelters.filter(shelter => shelter.room === index)
-          .map(shelter => Math.hypot(
-            Math.max(shelter.bounds.minX - (SHOJI_ORIGIN.x + candidate.x), 0, SHOJI_ORIGIN.x + candidate.x - shelter.bounds.maxX),
-            Math.max(shelter.bounds.minZ - (SHOJI_ORIGIN.z + candidate.z), 0, SHOJI_ORIGIN.z + candidate.z - shelter.bounds.maxZ)
-          )), Infinity) }))
-        .sort((a, b) => b.clearance - a.clearance)[0];
-      const { side, x, z } = chosen;
-      const worldX = SHOJI_ORIGIN.x + x, worldZ = SHOJI_ORIGIN.z + z;
-      const wallX = SHOJI_ORIGIN.x + side * (HALF + .06);
-      const behind = cutaways.find(({ area }) => area.minX <= wallX && area.maxX >= wallX &&
-        area.minZ <= worldZ && area.maxZ >= worldZ)?.full ?? part;
-      box(behind, m.wood, x, 1.1, z, .16, .43, .31);
-      const indicator = box(behind, m.bronze, x - side * .10, 1.1, z, .05, .13, .13);
-      sign(behind, '灯', x - side * .10, 1.49, z, .24, .30, side === 1 ? -Math.PI / 2 : Math.PI / 2);
-      lamps.push({ room: index, indicator, target: { x: worldX, z: worldZ } });
+      let chosen = candidates.find(Boolean);
+      if (!chosen) {
+        // A freestanding switch on a wooden post is the fallback in dense
+        // rooms. Keep both its footprint and the approach on open floor.
+        for (const z of [centre + 2.5, centre - 2.5, centre, centre + 1, centre - 1]) {
+          for (const x of [-1.6, 1.6, -2.4, 2.4, -.8, .8, 0]) {
+            const side = x > 0 ? 1 : -1, target = worldPoint(x - side * .55, z);
+            if (!clear(worldPoint(x, z)) || !clear(target)) continue;
+            chosen = { side, x, z, target, behind: keep, post: true };
+            break;
+          }
+          if (chosen) break;
+        }
+      }
+      if (!chosen) throw new Error('No accessible Which Shoji lamp switch for room ' + index);
+      const { side, x, z, target, behind, post } = chosen;
+      const fixture = new THREE.Group(); behind.add(fixture);
+      if (post) {
+        box(behind, m.wood, x, .55, z, .15, 1.1, .15);
+        obstacle(x, z, .15, .15, 1.1);
+      }
+      box(fixture, m.wood, x, 1.1, z, .16, .43, .31);
+      const indicator = box(fixture, m.bronze, x - side * .10, 1.1, z, .05, .13, .13);
+      sign(fixture, '灯', x - side * .10, 1.49, z, .24, .30, side === 1 ? -Math.PI / 2 : Math.PI / 2);
+      lamps.push({ room: index, fixture, indicator, target });
     }
     if (plan) {
       // Display hints only in puzzle rooms; conventional doors have the next room's number.
@@ -638,12 +660,12 @@ export function createWhichShoji(group) {
     if (index === 0 && terminal) Object.assign(terminal.target, map.canonical(index, terminal.target));
     freezeStatic([root]);
     mergeStaticMeshes([root], new Set([roof, keep, ...keep.children, ...cutaways.flatMap(c => c.low ? [c.full, c.low] : [c.full]), ...rearCaps,
-      ...lamps.slice(lampStart).map(lamp => lamp.indicator), ...doors.slice(doorStart).flatMap(d => [d.marker, d.blocker, d.back, d.seal, d.shadow])]));
+      ...lamps.slice(lampStart).flatMap(lamp => [lamp.fixture, lamp.indicator]), ...doors.slice(doorStart).flatMap(d => [d.marker, d.blocker, d.back, d.seal, d.shadow])]));
     rooms.set(index, { root, group: root, roof, bulb, lanterns, cutaways, cameraObstacles, rearCaps, solid: solid.slice(solidStart), supports: supports.slice(supportStart), doors: doors.slice(doorStart), chests: chests.slice(chestStart), shelters: shelters.slice(shelterStart), lamps: lamps.slice(lampStart), charms: charms.slice(charmStart) });
   }
   function* build() {
     m = createShojiMaterials();
-    furnishings = createFurnishings({ box, shape, obstacle, registerFurnitureShelter: spot => furnitureShelters.push(spot), registerSearchSurface: spot => searchSurfaces.push(spot), materials: m });
+    furnishings = createFurnishings({ box, shape, obstacle, registerFurnitureShelter: spot => furnitureShelters.push(spot), registerSearchSurface: spot => searchSurfaces.push(spot), registerDisplayPot: spot => displayPots.push(spot), materials: m });
     for (const [crest, label] of Object.entries(CREST_LABELS)) crestMaterials.set(crest, makeSign(label));
     for (const theme of CHAPTERS) {
       if (!presenceMaterials.has(theme.presence)) presenceMaterials.set(theme.presence, makePresenceMaterial(theme.presence));
@@ -792,7 +814,10 @@ export function createWhichShoji(group) {
         door.leaf.position.z = door.base - door.travel * open + rattle;
       }
     }
-    for (const lamp of lamps) lamp.indicator.visible = !run?.isBlackout(lamp.room);
+    for (const lamp of lamps) {
+      lamp.fixture.visible = run?.difficulty === 'hard';
+      lamp.indicator.visible = !run?.isBlackout(lamp.room);
+    }
     for (const charm of charms) charm.object.visible = !run?.charmTaken(charm.room);
     for (const chest of chests) {
       const opened = run?.containerOpened(chest.room, chest.slot);

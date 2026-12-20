@@ -58,6 +58,8 @@ function gameplayFor(seed, index) {
   const unease = index > 3 && !safe && !threat && !mazeRoom(index) && mode === 'passage' && gameplayRoll(seed, index, 229) < .18;
   return { mode, threat, unease, loot: mode !== 'key' && !threat && !safe && !chase && !mazeRoom(index) && (index === 2 || gameplayRoll(seed, index, 57) < .72), amulet: safe && !chase && index % 20 === 10, keySlot: Math.floor(gameplayRoll(seed, index, 41) * 3) };
 }
+export const HARD_CHECKPOINTS = Object.freeze([21, 51, 81]);
+export const canBlackoutRoom = (plan, index) => Boolean(plan && index > 2 && !HARD_CHECKPOINTS.includes(index + 1) && plan.threat !== 'chase');
 export const CHECKPOINTS = Object.freeze(Array.from({ length: 9 }, (_, i) => 11 + i * 10));
 export const roomNumber = index => String(index + 1).padStart(3, '0');
 const digits = '零壱弐参肆伍陸漆捌玖';

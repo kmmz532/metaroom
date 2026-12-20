@@ -12,9 +12,10 @@ import { ledgerView, shojiResultView } from './views.js';
 import { createDoorCamera, keepCameraOutsideFurniture, updateCutaway } from '../../rooms/night-hotel/cutaway.js';
 import { playReach } from '../night-hotel/animation.js';
 import { motionDelay } from '../night-hotel/interaction-motion.js';
-import { potThrowAction } from './pot-motion.js';
+import { potThrowAction, sendPotAction, receivePotAction } from './pot-motion.js';
 import { POT_READY } from '../../rooms/which-shoji/pot-motion.js';
 import { potParams } from '../../rooms/which-shoji/breakable-pot.js';
+import { DISPLAY_POT_SLOT } from '../../rooms/which-shoji/display-pot.js';
 import { isContainer, searchInteraction, searchNode } from '../../rooms/which-shoji/container-contents.js';
 import { createPassage } from './passage.js';
 import { threatWarningSound } from '../night-hotel/api/sound.js';
@@ -401,7 +402,7 @@ export default function whichShoji() {
           if (!chest) return null;
           const action = searchInteraction(run, chest);
           if (action === 'break') {
-            return { target: chest.target, name: t('sample.shoji.breakablePot'), verb: t('sample.shoji.smash'), reach: 1.25, run: () => {
+            return { target: chest.target, name: t(chest.slot === DISPLAY_POT_SLOT ? 'sample.shoji.displayPot' : 'sample.shoji.breakablePot'), verb: t('sample.shoji.smash'), reach: 1.25, run: () => {
               if (pending || !active() || !run || localFailure() || currentRoom() !== room || !reachable(chest.target)) return;
               const startThrow = () => {
                 if (!run || localFailure() || currentRoom() !== room || !world.chests.includes(chest) ||
@@ -552,6 +553,8 @@ export default function whichShoji() {
       hooks.filter('player:pose-context', pose => active() ? { ...pose, ...fearPose(fear()), ...fabricPose(hiding?.fabricFrame) } : pose);
       hooks.filter('multiplayer:action', action => active()
         ? { ...action, shojiCovered: Boolean(occupiedShelter()), shojiLanternHeld: Boolean(run?.lanternHeld(inventoryId())), shojiClosetOpen: hiding?.closetFrame?.open, shojiFabric: hiding?.fabricFrame, ...fearAction(fear(), player.controller.eyes.time) } : action);
+      hooks.filter('multiplayer:send-action', sendPotAction);
+      hooks.filter('multiplayer:receive-action', receivePotAction);
       const cleanFabric = frame => frame && ['travel', 'bend', 'prone', 'recline', 'open', 'settled'].every(key => Number.isFinite(frame[key]))
         ? Object.fromEntries(['travel', 'bend', 'prone', 'recline', 'open', 'settled'].map(key => [key, THREE.MathUtils.clamp(frame[key], 0, 1)])) : undefined;
       hooks.filter('multiplayer:receive-action', (action, raw) => ({ ...action, shojiCovered: raw.shojiCovered === true, shojiLanternHeld: raw.shojiLanternHeld === true, shojiFabric: cleanFabric(raw.shojiFabric), shojiClosetOpen: typeof raw.shojiClosetOpen === 'number' && Number.isFinite(raw.shojiClosetOpen) ? THREE.MathUtils.clamp(raw.shojiClosetOpen, 0, 1) : undefined }));

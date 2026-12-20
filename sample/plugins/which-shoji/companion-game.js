@@ -1,3 +1,4 @@
+import { DISPLAY_POT_SLOT } from '../../rooms/which-shoji/display-pot.js';
 import { potParams } from '../../rooms/which-shoji/breakable-pot.js';
 import { searchInteraction, searchNode } from '../../rooms/which-shoji/container-contents.js';
 import { reachParams } from '../night-hotel/animation.js';
@@ -445,10 +446,10 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       for (const chest of world.chests) {
         if (chest.room === room && see(chest.target)) discovered.add(`${room}:${chest.slot}`);
       }
-      const wantsSupplies = (hard || plan.loot) && !chase && bag.length < 4 && (order === 'search' || ((auto || solo) && !bag.includes('charm')));
+      const wantsSupplies = (hard || plan.loot || world.chests.some(c => c.room === room && c.slot === DISPLAY_POT_SLOT)) && !chase && bag.length < 4 && (order === 'search' || ((auto || solo) && !bag.includes('charm')));
       const needsKey = plan.mode === 'key' && !run.hasKey(room);
       if (needsKey || wantsSupplies) {
-        const chest = closest(world.chests, at, room, c => !run.searched(room, c.slot) && (!hard || discovered.has(`${room}:${c.slot}`) && available(taskKey(searchInteraction(run, c), c.slot))));
+        const chest = closest(world.chests, at, room, c => (!needsKey || c.slot !== DISPLAY_POT_SLOT) && !run.searched(room, c.slot) && (!hard || discovered.has(`${room}:${c.slot}`) && available(taskKey(searchInteraction(run, c), c.slot))));
         if (chest) {
           const action = searchInteraction(run, chest);
           return action ? perform(action, chest, chest.slot) : intent({ busy: true, face: chest.target });

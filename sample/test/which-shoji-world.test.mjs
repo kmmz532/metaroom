@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createShojiRun } from '../plugins/which-shoji/game.js';
 import { createWhichShoji } from '../rooms/which-shoji/index.js';
+import { DISPLAY_POT_SLOT, hasDisplayPot } from '../rooms/which-shoji/display-pot.js';
+import { searchInteraction } from '../rooms/which-shoji/container-contents.js';
+import { clearApproach } from '../plugins/night-hotel/api/interaction-assist.js';
+import { findPath } from '../plugins/ai-companion/path.js';
+import { canBlackoutRoom } from '../rooms/which-shoji/layout.js';
 import { createShojiSpatialMap } from '../rooms/which-shoji/spatial.js';
 import { updateCutaway } from '../rooms/night-hotel/cutaway.js';
 import { keyModel, isSharedItemResource } from '../rooms/night-hotel/items.js';
@@ -324,6 +329,62 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     assert.ok(world.chests.every(c => c.room !== branchRoom));
     world.update(.016, camera, branchRoom, false, null, [branchRoom + 5]);
     assert.deepEqual(world.chests.filter(c => c.room === branchRoom).map(c => c.target), chests.map(c => c.target));
+    // The existing large gallery vase (not the small sealed supply jar) is
+    // still on its .874m pedestal, can be reached, and drops real supplies.
+    const gallery = plan.findIndex((p, i) => hasDisplayPot(p, spatial.annexes[i]) && !p.threat);
+    assert.ok(gallery >= 0);
+    const galleryRun = createShojiRun(73, gallery, 'hard');
+    world.reset(plan, gallery);
+    const galleryCamera = { position: { ...world.spawn(gallery), y: 1.5 } };
+    world.update(.016, galleryCamera, gallery, false, galleryRun);
+    const exhibit = world.chests.find(c => c.room === gallery && c.slot === DISPLAY_POT_SLOT);
+    assert.ok(exhibit);
+    const intact = new THREE.Box3().setFromObject(exhibit.lid);
+    assert.ok(Math.abs(intact.min.y - .874) < .001);
+    assert.ok(Math.abs(intact.max.y - 1.354) < .001);
+    assert.ok(!blocked(exhibit.target, .25));
+    assert.ok(findPath(world.spawn(gallery), exhibit.target, { bounds: world.nearBounds(gallery), boxes: world.colliders(),
+      done: p => Math.hypot(p.x - exhibit.target.x, p.z - exhibit.target.z) <= .4 && clearApproach(p, exhibit.target, world.colliders()) }));
+    assert.equal(searchInteraction(galleryRun, exhibit), 'break');
+    assert.equal(galleryRun.breakPot(gallery, DISPLAY_POT_SLOT), true);
+    assert.equal(searchInteraction(galleryRun, exhibit), null);
+    const replay = createShojiRun(73, gallery, 'hard');
+    world.update(.016, galleryCamera, gallery, false, replay);
+    assert.ok(replay.breakPot(gallery, DISPLAY_POT_SLOT));
+    world.update(1.8, galleryCamera, gallery, false, replay);
+    assert.ok(!exhibit.lid.visible && exhibit.pot.shards.every(shard => shard.visible));
+    assert.ok(exhibit.potReady && exhibit.loose.visible);
+    assert.equal(searchInteraction(replay, exhibit), 'search');
+    const galleryMirror = createShojiRun(73, gallery, 'hard');
+    assert.ok(galleryMirror.applySnapshot(replay.snapshot()));
+    world.reset(plan, gallery);
+    world.update(.016, galleryCamera, gallery, false, galleryMirror);
+    const exhibitRestored = world.chests.find(c => c.room === gallery && c.slot === DISPLAY_POT_SLOT);
+    assert.ok(exhibitRestored.potReady && exhibitRestored.loose.visible && !exhibitRestored.lid.visible);
+    assert.equal(exhibitRestored.pot.justImpacted, false);
+    assert.ok(galleryMirror.search(gallery, DISPLAY_POT_SLOT, 'peer'));
+    world.update(.016, galleryCamera, gallery, false, galleryMirror);
+    assert.equal(exhibitRestored.loose.visible, false);
+    // Wrong-door blackouts occur in numbered passages and key rooms too.
+    for (const mode of ['passage', 'key', 'puzzle']) {
+      const number = plan.findIndex((p, i) => p.mode === mode && !p.threat && canBlackoutRoom(p, i));
+      assert.ok(number >= 0);
+      const dark = createShojiRun(73, number, 'hard', () => .99);
+      const p = plan[number];
+      world.reset(plan, number);
+      const at = { position: { ...world.spawn(number), y: 1.5 } };
+      const wrong = p.crests.findIndex(c => !p.order.includes(c));
+      assert.ok(wrong >= 0);
+      assert.equal(dark.select(number, wrong), 'wrong');
+      assert.ok(dark.isBlackout(number));
+      world.update(.016, at, number, false, dark);
+      const lamp = world.lamps.find(l => l.room === number);
+      assert.ok(lamp?.fixture.visible);
+      assert.ok(!blocked(lamp.target, .25));
+      assert.ok(findPath(world.spawn(number), lamp.target, { bounds: world.nearBounds(number), boxes: world.colliders(),
+        done: p => Math.hypot(p.x - lamp.target.x, p.z - lamp.target.z) <= 1.25 && clearApproach(p, lamp.target, world.colliders()) }));
+      assert.ok(dark.restoreLight(number));
+    }
     // The reveal temporarily borrows the hotel's shared key model. Neither
     // collecting it nor dropping its streamed room may dispose its cache.
     const keyRoom = plan.findIndex(room => room.mode === 'key' && !room.threat);

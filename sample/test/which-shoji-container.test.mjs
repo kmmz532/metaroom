@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { updateContainerContents, searchInteraction, searchNode } from '../rooms/which-shoji/container-contents.js';
+import { DISPLAY_POT_SLOT, hasDisplayPot } from '../rooms/which-shoji/display-pot.js';
+import { createShojiSpatialMap } from '../rooms/which-shoji/spatial.js';
 import { createShojiRun } from '../plugins/which-shoji/game.js';
 
 test('each furniture interior fits the five real item models and retains their pickup anchors', () => {
@@ -54,4 +56,31 @@ test('the interaction policy disallows pickup while opening, after collection, o
   assert.equal(searchInteraction(potRun, pot), null);
   pot.potReady = true;
   assert.equal(searchInteraction(potRun, pot), 'search');
+});
+
+
+test('display jars have a guaranteed independent reward, preserve a full bag and reject phantom slots', () => {
+  const probe = createShojiRun(73), spatial = createShojiSpatialMap(probe.plan);
+  const room = probe.plan.findIndex((p, i) => hasDisplayPot(p, spatial.annexes[i]) && !p.threat && !p.loot);
+  assert.ok(room >= 0);
+  const run = createShojiRun(73, room, 'hard');
+  const slot = DISPLAY_POT_SLOT;
+  assert.equal(run.visibleSupply(room, slot), null);
+  assert.equal(run.search(room, slot), null);
+  assert.equal(run.openContainer(room, slot), null);
+  assert.ok(run.breakPot(room, slot));
+  assert.equal(run.breakPot(room, slot), false);
+  const item = run.visibleSupply(room, slot);
+  assert.ok(['charm', 'herb', 'talisman', 'lantern'].includes(item));
+  assert.ok(run.applySnapshot({ ...run.snapshot(), bags: [['peer', ['charm', 'herb', 'talisman', 'lantern']]] }));
+  assert.equal(run.search(room, slot, 'peer'), 'full');
+  assert.equal(run.visibleSupply(room, slot), item);
+  assert.ok(run.discardItem(0, 'peer'));
+  assert.equal(run.search(room, slot, 'peer'), item);
+  assert.equal(run.search(room, slot, 'local'), null);
+  assert.equal(run.hasKey(room), false);
+  const phantom = probe.plan.findIndex((p, i) => !hasDisplayPot(p, spatial.annexes[i]));
+  const invalid = createShojiRun(73, phantom);
+  assert.equal(invalid.breakPot(phantom, slot), false);
+  assert.equal(invalid.applySnapshot({ ...invalid.snapshot(), brokenDisplayPots: [phantom] }), false);
 });
