@@ -221,6 +221,7 @@ export function createAvatarLoader({
     if (!root) return;
     root.scale.copy(state.baseScale).multiplyScalar(state.heightScale);
     root.updateMatrixWorld(true);
+    state.vrm?.springBoneManager?.reset?.();
     state.height = scaledAvatarHeight(state.baseHeight, state.heightScale);
     if (state.bones && Number.isFinite(state.baseHipY)) state.bones.hipY = state.baseHipY * state.heightScale;
     state.overhead = createOverheadAnchor(root, state.bones, state.height);
