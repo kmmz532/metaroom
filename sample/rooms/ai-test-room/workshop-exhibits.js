@@ -184,6 +184,17 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
     const indicator = box(table.x, 0.8, table.z - 0.53, 1.8, 0.12, 0.15, material(0x718096));
     let sequence = [], entered = 0, elapsed = 0, phase = 'idle';
     const maxSequence = 12;
+    let best = 0;
+    const bestFaces = Array.from({ length: maxSequence + 1 }, (_, score) =>
+      new THREE.MeshBasicMaterial({ map: canvasTexture(256, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#20313b'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 48px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('BEST ' + score, w / 2, h / 2);
+      }) }));
+    const bestSign = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.4), bestFaces[0]);
+    bestSign.position.set(x + table.x, 1.14, z + table.z - 0.53);
+    group.add(bestSign);
     // Physical progress markers remain readable without relying on tile colours.
     const markers = Array.from({ length: maxSequence }, (_, i) =>
       box(table.x + (i - 5.5) * 0.14, 0.89, table.z - 0.53, 0.09, 0.045, 0.09, material(0x34465b)));
@@ -249,11 +260,12 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       }
       if (phase !== 'show') return;
       elapsed += dt;
-      const step = Math.floor(elapsed / 0.8);
+      const interval = Math.max(0.48, 0.8 - (sequence.length - 3) * 0.035);
+      const step = Math.floor(elapsed / interval);
       if (step >= sequence.length) {
         phase = 'input'; elapsed = 0; paint(-1);
         indicator.material.color.setHex(0x75d9e8);
-      } else paint(elapsed % 0.8 < 0.5 ? sequence[step] : -1);
+      } else paint(elapsed % interval < interval * 0.625 ? sequence[step] : -1);
     });
     for (let i = 0; i < tiles.length; i++) {
       exhibit('ai-test-memory-' + i, () => ({
@@ -277,6 +289,10 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
           elapsed = 0;
           if (entered === sequence.length) {
             phase = 'won'; indicator.material.color.setHex(0x76c98b); paint(-1);
+            if (sequence.length > best) {
+              best = sequence.length;
+              bestSign.material = bestFaces[best];
+            }
           }
         }
       }));
