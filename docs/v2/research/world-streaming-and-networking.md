@@ -76,26 +76,15 @@ Interest Managementは「見えないObjectを削除する」ことと同義で�
 
 ## Content Lifecycle
 
-1. Discover：Package / Assetの存在を知る。
-2. Download：必要データを取得する。
-3. Verify：Hash、署名、Version、依存関係を確認する。
-4. Load：データやAssetをメモリへロードする。
-5. Instantiate：論理Objectや表示Objectを生成する。
-6. Simulate：必要な状態だけ更新する。
-7. Render：表示する。
-8. Unload / Dispose：不要なリソースを解放する。
-
-これらを一つのRoom Load処理にまとめない。
+Package / AssetのDiscover、Download、Verify、Load、Instantiate、Simulate、Render、Unloadは [content-and-distribution.md](../content-and-distribution.md) を参照。
 
 未解決：空間分割単位、Prefetch距離とメモリ予算、Package Cache、オフライン利用、署名・信頼、異なるClientロード範囲でのAuthority、非表示Objectの論理状態維持。
 
-## MetaRoom向け暫定仮説
+## 検証に残す論点
 
-- 表示のためのStreamingと、論理状態の同期・保存を分離する。
-- Static World Dataは必要な領域だけロードし、原則として常時毎フレーム同期しない。
-- 共有状態はSnapshot / Delta / Event等の適切な表現を選ぶ。
-- 遅れて参加したClientが再構成できる状態と、一度きりのEventを区別する。
-- Authority移譲、切断、再接続、途中参加を通常系として設計する。
-- 同期方式はデータの意味・頻度・重要度・復元要件から決める。
+- 表示用Streamingと論理Stateの保存・同期境界。
+- Room / Regionのロード範囲とInterest Management。
+- Static Dataの取得・キャッシュと、共有StateのSnapshot / Delta / Event。
+- Late Join、切断、再接続、Authority移譲時の復元。
 
 関連：[../architecture.md](../architecture.md)、[../replication-and-presentation.md](../replication-and-presentation.md)、[../content-and-distribution.md](../content-and-distribution.md)。
