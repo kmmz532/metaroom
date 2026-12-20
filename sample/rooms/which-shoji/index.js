@@ -38,7 +38,7 @@ export function createWhichShoji(group) {
   let currentPlan = ROOMS, runStart = 0, openedThrough = 0, firstDoor = null, windowKey = '', windowRooms = [];
   let map = createShojiSpatialMap(ROOMS);
   const bounds = { ...map.bounds }, exitAnchor = { ...map.exitAnchor };
-  let portableLight = null, vibrationClock = 0;
+  let portableLight = null, vibrationClock = 0, lightPoolRoom = null;
   let terminal = null, entrance = null, apparition = null, chaser = null, blankMarker = null, sealMarker = null;
   const crestMaterials = new Map(), presenceMaterials = new Map(), lanternMaterials = new Map();
   // Boxes of the same size and surface share a geometry. A room merges them once it is complete.
@@ -925,9 +925,12 @@ export function createWhichShoji(group) {
       light.color.setHex(theme.color);
       const { scale } = shojiLighting(run, index, reduced);
       const strength = index === 0 ? 5.6 : theme.intensity;
-      light.intensity = THREE.MathUtils.damp(light.intensity,
-        index < 0 || index > ROOMS.length ? 0 : strength * scale, 8, dt);
+      const target = index < 0 || index >= ROOMS.length ? 0 : strength * scale;
+      // The three lights are reassigned to neighbouring rooms as the player
+      // moves. Do not carry the previous room's fade into the new assignment.
+      light.intensity = lightPoolRoom === room ? THREE.MathUtils.damp(light.intensity, target, 8, dt) : target;
     });
+    lightPoolRoom = room;
     for (const door of doors) {
       const accepted = passed(door), confirmed = Boolean(run?.isSelected(door.room, door.index));
       const preview = updateShojiDoor(door, accepted, confirmed, dt);
