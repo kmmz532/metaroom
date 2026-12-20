@@ -124,7 +124,7 @@ export function installNetworkLab({ x, z, group, box, material, exhibit, hooks, 
   const serverLed = new THREE.MeshStandardMaterial({
     color: 0x26343b, emissive: 0x06110e, emissiveIntensity: 0.2
   });
-  const serverLedMesh = addMesh(new THREE.SphereGeometry(0.055, 10, 8),
+  addMesh(new THREE.SphereGeometry(0.055, 10, 8),
     serverLed, -46.64, 1.35, -18.48);
   box(-46.68, 1.18, -19.55, 0.07, 0.24, 0.45, gold);
   // Switch chassis and four individual RJ45 ports.
