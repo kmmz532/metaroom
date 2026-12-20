@@ -52,9 +52,16 @@ export function findConveyorPath(layout, start, goal) {
   }
   return path.reverse();
 }
+function isMachinePort(machine, port) {
+  return machine.cells.some(cell => Math.abs(cell.x - port.x) + Math.abs(cell.z - port.z) === 1);
+}
+
 export function connectFactoryConveyor(layout, id, from, to) {
   if (!id || layout.conveyors.some(route => route.id === id) || !layout.machines[from.machine] ||
       !layout.machines[to.machine] || from.machine === to.machine || !validCell(from.port) || !validCell(to.port)) return false;
+  // A port belongs to the machine only when it touches one of its footprint cells.
+  if (!isMachinePort(layout.machines[from.machine], from.port) ||
+      !isMachinePort(layout.machines[to.machine], to.port)) return false;
   const path = findConveyorPath(layout, from.port, to.port);
   if (!path) return false;
   const route = { id, from: JSON.parse(JSON.stringify(from)), to: JSON.parse(JSON.stringify(to)), path };
