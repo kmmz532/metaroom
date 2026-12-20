@@ -190,7 +190,7 @@ export function installNetworkLab({ x, z, group, box, material, exhibit, hooks, 
   refreshStatus();
 
   // A 19-inch rack with a server and a four-port Layer 2 switch.
-  box(-47.55, 1.95, -17.8, 1.85, 3.82, 4.35, dark);
+  box(-47.55, 1.95, -17.8, 1.45, 3.82, 4.35, dark);
   box(-47.55, 3.91, -17.8, 2.05, 0.16, 4.48, metal);
   box(-47.55, 0.12, -17.8, 2.05, 0.24, 4.48, metal);
   // Front uprights and perforated vertical rails frame the 19-inch equipment face.
