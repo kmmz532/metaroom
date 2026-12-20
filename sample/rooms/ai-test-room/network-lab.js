@@ -38,23 +38,19 @@ function createHeldNetworkCable(hand) {
   }
   const cableCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0.005, -0.108),
-    new THREE.Vector3(0, 0.085, -0.135),
-    new THREE.Vector3(0.12, 0.19, -0.17),
-    new THREE.Vector3(0.18, 0.34, -0.20),
-    new THREE.Vector3(0.15, 0.49, -0.23),
-    new THREE.Vector3(0.015, 0.545, -0.245),
-    new THREE.Vector3(-0.13, 0.48, -0.225),
-    new THREE.Vector3(-0.18, 0.34, -0.195),
-    new THREE.Vector3(-0.12, 0.20, -0.16),
-    new THREE.Vector3(0, 0.14, -0.125)
+    new THREE.Vector3(0.045, -0.025, -0.15),
+    new THREE.Vector3(0.055, -0.12, -0.19),
+    new THREE.Vector3(0.015, -0.20, -0.17),
+    new THREE.Vector3(-0.035, -0.16, -0.13),
+    new THREE.Vector3(0, -0.08, -0.11)
   ]);
-  add(new THREE.TubeGeometry(cableCurve, 56, 0.016, 9, false), wire, 0, 0, 0);
+  const looseLead = add(new THREE.TubeGeometry(cableCurve, 32, 0.014, 8, false), wire, 0, 0, 0);
 
   // A small rubber strain-relief sleeve makes the cable-to-plug junction readable.
   add(new THREE.CylinderGeometry(0.027, 0.032, 0.07, 10), boot, 0, 0.018, -0.12)
     .rotation.x = Math.PI / 2;
   hand.add(root);
-  held = { root };
+  held = { root, looseLead, anchor: null };
   heldNetworkCables.set(hand, held);
   return held;
 }
@@ -92,9 +88,49 @@ function positionHeldNetworkCable(hand, rig) {
 
   const { root } = createHeldNetworkCable(hand);
   const basis = new THREE.Matrix4().makeBasis(localSide, localPalmDown, localFinger);
-  root.position.copy(localFinger).multiplyScalar(0.045);
+  root.position.copy(localFinger).multiplyScalar(0.035);
   root.quaternion.setFromRotationMatrix(basis);
   return true;
+}
+
+function setHeldNetworkCableAnchor(player, anchor) {
+  const rig = player?.avatar?.bones || player?.avatar?.defaultParts;
+  const hand = rig?.rightHand?.bone ?? rig?.rightHand;
+  if (!hand?.isObject3D) return false;
+  const held = createHeldNetworkCable(hand);
+  held.anchor = anchor?.isVector3 ? anchor.clone() : null;
+  return true;
+}
+
+function updateHeldNetworkCable(player) {
+  const rig = player?.avatar?.bones || player?.avatar?.defaultParts;
+  const hand = rig?.rightHand?.bone ?? rig?.rightHand;
+  if (!hand?.isObject3D) return;
+  const held = heldNetworkCables.get(hand);
+  if (!held?.root.visible || !held.looseLead) return;
+  const { looseLead, anchor, root } = held;
+  if (!anchor) {
+    looseLead.visible = true;
+    return;
+  }
+  hand.updateWorldMatrix(true, false);
+  root.updateWorldMatrix(true, false);
+  const localAnchor = root.worldToLocal(anchor.clone());
+  const start = new THREE.Vector3(0, 0.005, -0.108);
+  const delta = localAnchor.clone().sub(start);
+  const distance = delta.length();
+  const sag = Math.min(0.48, distance * 0.12);
+  const down = new THREE.Vector3(0, -1, 0)
+    .applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()).invert());
+  const curve = new THREE.CatmullRomCurve3([
+    start,
+    start.clone().lerp(localAnchor, 0.28).addScaledVector(down, sag * 0.45),
+    start.clone().lerp(localAnchor, 0.62).addScaledVector(down, sag),
+    localAnchor
+  ]);
+  const previous = looseLead.geometry;
+  looseLead.geometry = new THREE.TubeGeometry(curve, Math.max(24, Math.ceil(distance * 28)), 0.014, 8, false);
+  previous.dispose();
 }
 
 function setHeldNetworkCableVisible(player, visible) {
@@ -538,6 +574,7 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   const connected = endpoint => link && (link.a === endpoint || link.b === endpoint);
   const connect = (a, b) => {
     clearCableVisuals();
+    setHeldNetworkCableAnchor(localPlayer, null);
     const start = a.position.clone().add(new THREE.Vector3(0.16, 0, 0));
     const end = b.position.clone().add(new THREE.Vector3(0.16, 0, 0));
     const middle = start.clone().add(end).multiplyScalar(0.5);
@@ -601,11 +638,13 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
         }
         if (!firstEnd) {
           firstEnd = endpoint;
+          setHeldNetworkCableAnchor(localPlayer, endpoint.position);
           setStatus(text('network.status.firstEnd', { device: endpoint.label }));
           return;
         }
         if (firstEnd.kind === endpoint.kind) {
           firstEnd = endpoint;
+          setHeldNetworkCableAnchor(localPlayer, endpoint.position);
           setStatus(text('network.status.chooseOther'));
           return;
         }
@@ -630,6 +669,7 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
       } else if (cableTaken) {
         cableTaken = false;
         firstEnd = null;
+        setHeldNetworkCableAnchor(localPlayer, null);
         cableCoil.visible = true;
         releaseNetworkCable(localPlayer);
         setStatus(text('network.status.ready'));
@@ -660,6 +700,7 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
       endpoint.led.emissive.setHex(active ? 0x37d38a : selected ? 0xb88436 : 0x06110e);
       endpoint.led.emissiveIntensity = active ? 0.9 + Math.sin(elapsed * 4.5) * 0.18 : selected ? 0.8 : 0.16;
     }
+    if (cableTaken && firstEnd) updateHeldNetworkCable(localPlayer);
     if (link) {
       for (const pulse of cableVisuals.filter(mesh => mesh.userData.progress !== undefined)) {
         pulse.position.copy(link.curve.getPointAt((pulse.userData.progress + elapsed * 0.24) % 1));
