@@ -25,7 +25,7 @@ export function registerAiGame(host, id, { active, goal, face, order = () => 'wa
     active,
     paused: () => false,
     update: (body, _companionOrder, _dt, { people = [] } = {}) => {
-      const p = body?.record?.position;
+      const p = body?.position ?? body?.record?.position;
       arrived = !!p && Math.hypot(p.x - goal.x, p.z - goal.z) <= ARRIVE_DISTANCE;
       lastSeen = clock();
       return { goal, reach, face, friend: people[0], order: order(), action: {} };
