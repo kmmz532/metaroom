@@ -176,6 +176,25 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   };
   updateBoard();
 
+  // Distinct floor zones quietly organise the gaming floor.
+  // Thin inlays define circulation without creating raised trip hazards.
+  for (const [dx, dz, width, depth] of [
+    [-25, -24.8, 2.35, 1.92],
+    [-18, -17.5, 6.75, 4.25],
+    [-11, -17.5, 5.95, 3.95]
+  ]) {
+    box(dx, 0.012, dz - depth / 2, width, 0.018, 0.045, gold);
+    box(dx, 0.012, dz + depth / 2, width, 0.018, 0.045, gold);
+    box(dx - width / 2, 0.012, dz, 0.045, 0.018, depth, gold);
+    box(dx + width / 2, 0.012, dz, 0.045, 0.018, depth, gold);
+  }
+  // Slot row plinths visually anchor the machines and conceal no walkable space.
+  for (let i = 0; i < 4; i++) {
+    const dx = -25 + i * 4.5;
+    box(dx, 0.075, -24.8, 2.08, 0.12, 1.38, burgundy);
+    box(dx, 0.145, -24.8, 1.98, 0.025, 1.28, gold);
+  }
+
   // Decorative chip stacks beside each table.
   const makeChipStack = (dx, dz, count, mat) => {
     for (let i = 0; i < count; i++) {
@@ -503,6 +522,50 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     }
     sofa(upperKit, garden, dx, -22.62, { faceYaw: 0 });
   }
+  // Each VIP seating bay gets a tailored rug, a low brass-inlaid table and
+  // paired wall sconces. The pieces are aligned to the sofa centres, not scattered.
+  for (const dx of [-25, -16]) {
+    const rug = upperKit.mesh(new THREE.PlaneGeometry(4.15, 3.18), shoji.tatami, dx, 0.018, -22.62);
+    rug.rotation.x = -Math.PI / 2;
+    for (const side of [-1, 1]) {
+      upperKit.box(dx + side * 2.04, 0.035, -22.62, 0.045, 0.035, 3.12, shoji.gold);
+      upperKit.box(dx, 0.035, -22.62 + side * 1.55, 4.08, 0.035, 0.045, shoji.gold);
+    }
+
+    // Low cocktail table: timber apron, stone top, brass feet and a small centre inlay.
+    upperKit.box(dx, 0.39, -21.28, 1.62, 0.12, 0.72, shoji.wood);
+    upperKit.box(dx, 0.48, -21.28, 1.72, 0.075, 0.80, hotelStone);
+    upperKit.box(dx, 0.522, -21.28, 1.48, 0.012, 0.56, shoji.lacquer);
+    upperKit.box(dx, 0.531, -21.28, 0.92, 0.008, 0.018, shoji.gold);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      upperKit.box(dx + sx * 0.68, 0.205, -21.28 + sz * 0.27,
+        0.055, 0.37, 0.055, shoji.gold);
+    }
+    upperKit.solid(dx, -21.28, 1.72, 0.82, { height: 0.56 });
+
+    // A small ceramic vase gives the table a focal point without blocking sightlines.
+    upperKit.mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.19, 12),
+      shoji.ceramic, dx, 0.66, -21.28);
+    upperKit.mesh(new THREE.SphereGeometry(0.055, 10, 8),
+      shoji.gold, dx, 0.78, -21.28);
+  }
+
+  // Recessed wall panels and warm sconces make the VIP room read as a finished interior.
+  for (const dx of [-25, -16]) {
+    upperKit.box(dx, 2.05, -26.78, 3.65, 2.55, 0.08, shoji.lacquer);
+    upperKit.box(dx, 2.05, -26.72, 3.42, 2.32, 0.035, shoji.hinoki);
+    upperKit.box(dx, 2.05, -26.69, 3.18, 2.08, 0.025, burgundy);
+    for (const side of [-1, 1]) {
+      upperKit.box(dx + side * 1.72, 2.05, -26.62, 0.055, 2.42, 0.055, shoji.gold);
+    }
+    upperKit.box(dx, 0.83, -26.62, 3.5, 0.06, 0.06, shoji.gold);
+    upperKit.box(dx, 3.27, -26.62, 3.5, 0.06, 0.06, shoji.gold);
+  }
+  for (const dx of [-27.7, -22.3, -18.7, -13.3]) {
+    upperKit.box(dx, 2.12, -26.56, 0.12, 0.56, 0.14, shoji.gold);
+    upperKit.box(dx, 2.12, -26.46, 0.20, 0.34, 0.08, neon);
+  }
+
   // garden/furniture.js registers three sit positions per sofa in decorKit.seats.
   // Forward them to installAiTestRoom(), whose returned seat list is consumed by
   // createPlayer's normal seating interaction for this area.
