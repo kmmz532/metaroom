@@ -185,7 +185,6 @@
   "hotel.terminal.slotsLead": "Resume from a checkpoint you have reached. Progress is saved automatically.",
   "hotel.terminal.historyLead": "Select a run for details.",
   "hotel.terminal.historyEmpty": "No runs recorded yet. Your result appears here after you escape or are caught.",
-  "hotel.guide.goal": "Escape through room 050. Open the numbered door to move on.",
   "hotel.guide.learnHiding": "Something appears from the next room on. Try the closet here first.",
   "hotel.guide.firstPresence": "Something is coming. Hide in a closet while you can.",
   "hotel.guide.firstWarning": "It is here! Hide in a closet!",
