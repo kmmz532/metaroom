@@ -189,8 +189,10 @@ export class AvatarController {
     // Apply action-specific facial motion last: both the expression controller and the
     // shared/VRM runtime may write morph targets during their update steps above.
     const facialAction = context?.emote;
-    if (facialAction?.def?.face && Number.isFinite(facialAction.t))
-      facialAction.def.face(facialAction.t, context);
+    // "face" is existing positional metadata ({ x, z }) used to turn toward a target.
+    // Action-specific facial animation has its own function field to avoid that collision.
+    if (typeof facialAction?.def?.facePose === 'function' && Number.isFinite(facialAction.t))
+      facialAction.def.facePose(facialAction.t, context);
     // スキンと揺れものを反映した後に測る
     this.floorLift = context?.root && context.prone ? keepAboveFloor(context.root, context.actor) : 0;
   }
