@@ -6,6 +6,7 @@ import {
   clampAppleCount,
   createAppleBasket,
   createAppleEatingAction,
+  createApplePickupAction,
   createAppleBasketAiGame
 } from '../rooms/garden/apple-basket.js';
 
@@ -74,6 +75,34 @@ test('the eating action raises the right hand from the chest to the mouth', () =
   assert.ok(lateTarget.distanceTo(earlyTarget) < eatingTarget.distanceTo(earlyTarget));
   assert.equal(heldApple.visible, false);
   assert.equal(action.showHands, true);
+});
+
+
+test('pickup and return actions animate the hand between the basket and a holding pose', () => {
+  const actor = new THREE.Group();
+  const head = new THREE.Bone();
+  head.position.y = 1.5;
+  const upper = new THREE.Bone();
+  upper.position.set(0.2, 1.2, 0);
+  const lower = new THREE.Bone();
+  lower.position.set(0.3, 0.9, 0.05);
+  const hand = new THREE.Bone();
+  hand.position.set(0.3, 0.7, 0.1);
+  actor.add(head, upper, lower, hand);
+  actor.updateMatrixWorld(true);
+  const rig = { head: { bone: head }, rightUpperArm: { bone: upper }, rightLowerArm: { bone: lower }, rightHand: hand };
+  const basketPosition = new THREE.Vector3(1, 0.4, 2);
+  const pickup = createApplePickupAction(null, basketPosition);
+  const pickPose = pickup.aim(0.3, { rig, actor, prone: 0 });
+  const heldPose = pickup.aim(0.9, { rig, actor, prone: 0 });
+  assert.equal(pickup.duration, 1.05);
+  assert.ok(pickPose.rightTarget.distanceTo(basketPosition) < heldPose.rightTarget.distanceTo(basketPosition));
+  assert.ok(hand.children.some(child => child.name === 'garden-held-apple' && child.visible));
+
+  const returning = createApplePickupAction(null, basketPosition, true);
+  const returnStart = returning.aim(0.3, { rig, actor, prone: 0 });
+  const returnEnd = returning.aim(0.9, { rig, actor, prone: 0 });
+  assert.ok(returnEnd.rightTarget.distanceTo(basketPosition) < returnStart.rightTarget.distanceTo(basketPosition));
 });
 
 test('MetAI walks to the basket, eats one apple and observes a cooldown', () => {
