@@ -803,17 +803,17 @@ export default function whichShoji() {
         }
         world.update(dt, camera, cameraRoom, reducedMotion.matches, run, occupiedRooms, concealed, lightSources, closetTransitions);
         for (const chest of world.chests) if (chest.pot?.justImpacted) sound.play('shoji-pot-smash', .75, undefined, chest.target);
-        const vibration = shojiVibration(run.encounter, room);
+        const vibration = shojiVibration(run.encounter, cameraRoom);
         rattleClock = Math.max(0, rattleClock - step);
         if (vibration > .28 && rattleClock === 0) {
-          const at = world.doors.find(door => door.room === room)?.target ?? world.spawn(room);
-          sound.play('shelf-rattle', .25 + .25 * vibration, stage.hear(at));
+          const at = world.doors.find(door => door.room === cameraRoom)?.target ?? world.spawn(cameraRoom);
+          sound.play('shelf-rattle', .25 + .25 * vibration, undefined, at);
           rattleClock = .85;
         }
         const e = run.encounter;
-        if (run.plan[room]?.unease && run.isDimmed(room) && lastUnease !== room) {
-          lastUnease = room;
-          sound.play('distant-creak-2', .35, undefined, world.spawn(room));
+        if (run.plan[cameraRoom]?.unease && run.isDimmed(cameraRoom) && lastUnease !== cameraRoom) {
+          lastUnease = cameraRoom;
+          sound.play('distant-creak-2', .35, undefined, world.spawn(cameraRoom));
         }
         const phase = horrorPhase(), level = fear();
         fearExpression.set(level > 0, level, visualFearPhase());
