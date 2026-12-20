@@ -4,7 +4,7 @@ import { roomPoint } from './layout.js';
 export function createGalleryCredits({ x, z, group, wood, canvasTexture }) {
   // A little wooden nameplate for exhibits Muse built in this room, so
   // visitors can tell whose work they are looking at.
-  const nameplate = (() => {
+  const nameplate = (dx, y, dz, rotationY = 0, label = 'Muse 作') => {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 160;
@@ -14,7 +14,7 @@ export function createGalleryCredits({ x, z, group, wood, canvasTexture }) {
     ctx.strokeStyle = '#79583e';
     ctx.lineWidth = 10;
     ctx.strokeRect(8, 8, 496, 144);
-    // A tiny globe, after Muse's avatar.
+    // A small orbital mark that also suits the astronomy exhibits.
     ctx.strokeStyle = '#1d6f8e';
     ctx.lineWidth = 6;
     ctx.beginPath();
@@ -31,24 +31,30 @@ export function createGalleryCredits({ x, z, group, wood, canvasTexture }) {
     ctx.stroke();
     ctx.fillStyle = '#3d2c1e';
     ctx.textAlign = 'left';
-    ctx.font = 'bold 64px sans-serif';
-    ctx.fillText('Muse 作', 160, 104);
+    ctx.textBaseline = 'middle';
+    const lines = String(label).split('\n').filter(Boolean).slice(0, 2);
+    if (lines.length > 1) {
+      ctx.font = 'bold 32px sans-serif';
+      ctx.fillText(lines[0], 160, 62, 330);
+      ctx.fillText(lines[1], 160, 116, 330);
+    } else {
+      ctx.font = 'bold 58px sans-serif';
+      ctx.fillText(lines[0] || 'Muse 作', 160, 88, 330);
+    }
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
     const face = new THREE.MeshBasicMaterial({ map: texture });
-    return (dx, y, dz, rotationY = 0) => {
-      const plaque = new THREE.Group();
-      const backing = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.26, 0.04), wood);
-      plaque.add(backing);
-      const front = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.23), face);
-      front.position.z = 0.025;
-      plaque.add(front);
-      plaque.position.set(x + dx, y, z + dz);
-      plaque.rotation.y = rotationY;
-      group.add(plaque);
-    };
-  })();
+    const plaque = new THREE.Group();
+    const backing = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.26, 0.04), wood);
+    plaque.add(backing);
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.23), face);
+    front.position.z = 0.025;
+    plaque.add(front);
+    plaque.position.set(x + dx, y, z + dz);
+    plaque.rotation.y = rotationY;
+    group.add(plaque);
+  };
   // Shared GPT credit material; each plaque is placed on its exhibit or nearby wall.
   const gptCredit = new THREE.MeshBasicMaterial({
     map: canvasTexture(384, 128, (ctx, w, h) => {
