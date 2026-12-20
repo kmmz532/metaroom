@@ -5,7 +5,7 @@ import { createKit, lamp, shrub, flowerBed } from '../garden/kit.js';
 import { sofa } from '../garden/furniture.js';
 import { createCasinoAnimations, createCasinoDealer } from './casino-animation.js';
 import { createHotelChandelier } from '../hotel-chandelier.js';
-import { CASINO_UPPER_FLOOR_Y, CASINO_STAIR_RISE, CASINO_STAIR_TREAD, CASINO_STAIR_STEPS, createCasinoCollisionBoxes, createCasinoVerticalSupports, slotStopRotation } from './casino-layout.js';
+import { CASINO_UPPER_FLOOR_Y, CASINO_STAIR_RISE, CASINO_STAIR_TREAD, CASINO_STAIR_STEPS, createCasinoCollisionBoxes, createCasinoVerticalSupports, slotStopRotation, tryStartCasinoSlotSpin } from './casino-layout.js';
 
 const smooth = (value, from, to) => THREE.MathUtils.smoothstep(value, from, to);
 
@@ -241,16 +241,19 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
       target: { x: x + dx, z: z - 23.30 }, reach: 1.5,
       name: 'スロット ' + (i + 1) + '号機', verb: '回す ・ 10枚',
       run: () => {
+        const slot = slotReels[i];
         if (chips < 10) { status = 'チップが足りません — 受付で交換してください'; updateBoard(); return; }
+        if (!tryStartCasinoSlotSpin(slot)) {
+          status = '回転中です。止まるまでお待ちください';
+          updateBoard();
+          return;
+        }
         chips -= 10;
         const roll = Array.from({ length: 3 }, () => Math.floor(Math.random() * 7));
         const payout = roll.every(v => v === 0) ? 150 : roll.every(v => v === roll[0]) ? 90 :
           (roll[0] === roll[1] || roll[1] === roll[2] || roll[0] === roll[2]) ? 25 : 0;
         chips += payout;
         status = payout ? '大当たり！ +' + payout + '枚' : '結果：' + roll.map(v => symbols[v]).join('  ') + ' — もう一度挑戦';
-        const slot = slotReels[i];
-        slot.spinning = 2.25;
-        slot.spinElapsed = 0;
         slot.spinTargets = roll.map((symbolIndex, reelIndex) => ({
           from: slot.reels[reelIndex].rotation.x,
           to: slotStopRotation(symbolIndex, slot.reels[reelIndex].rotation.x, 3 + reelIndex, symbols.length)

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_AREA, AI_TEST_BOUNDS, installAiTestRoom } from '../rooms/ai-test-room/index.js';
-import { CASINO_STAIR_STEPS, CASINO_UPPER_FLOOR_Y, createCasinoVerticalSupports } from '../rooms/ai-test-room/casino-layout.js';
+import { CASINO_STAIR_STEPS, CASINO_UPPER_FLOOR_Y, createCasinoVerticalSupports, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
 const context2d = () => new Proxy({}, {
@@ -102,4 +102,17 @@ test('casino mezzanine has a continuous walkable stair and an elevated floor', (
     assert.ok(Math.abs(stairs[i].maxZ - stairs[i - 1].minZ) < 1e-9);
   }
   assert.ok(stairs.every(step => Math.abs(step.maxX - step.minX - 2.4) < 1e-9));
+});
+
+
+test('a slot cabinet accepts only one spin until its reels stop', () => {
+  const slot = { spinning: 0, spinElapsed: 9, spinTargets: ['first result'] };
+  assert.equal(tryStartCasinoSlotSpin(slot), true);
+  assert.equal(slot.spinning, 2.25);
+  assert.equal(slot.spinElapsed, 0);
+  const originalTargets = slot.spinTargets;
+  assert.equal(tryStartCasinoSlotSpin(slot), false);
+  assert.equal(slot.spinTargets, originalTargets);
+  slot.spinning = 0;
+  assert.equal(tryStartCasinoSlotSpin(slot), true);
 });

@@ -41,6 +41,15 @@ export function createCasinoVerticalSupports({ x = 0, z = 0 } = {}) {
   return [floor, ...stairs];
 }
 
+// Atomically reserve a slot cabinet for one spin so repeated interaction
+// events cannot charge a second wager or overwrite the active reel targets.
+export function tryStartCasinoSlotSpin(slot, duration = 2.25) {
+  if (!slot || slot.spinning > 0) return false;
+  slot.spinning = duration;
+  slot.spinElapsed = 0;
+  return true;
+}
+
 // World-space obstacle boxes. Height makes furniture solid without making it walkable.
 export function createCasinoCollisionBoxes({ x = 0, z = 0 } = {}) {
   const rect = (id, dx, dz, width, depth, height) => ({
