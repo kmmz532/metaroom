@@ -1734,8 +1734,14 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     const threshold = () => Math.max(0.34 - round * 0.018, 0.17);
     const speed = () => (1.55 + round * 0.24) * (round % 2 ? -1 : 1);
     const targetMaterial = new THREE.MeshBasicMaterial({ color: 0xf5bd68 });
+    const perfectMaterial = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
     let targetArc = null, perfectArc = null;
+    let drawnTargetAngle = null, drawnThreshold = null;
     const drawTarget = () => {
+      const width = threshold();
+      if (drawnTargetAngle === targetAngle && drawnThreshold === width) return;
+      drawnTargetAngle = targetAngle;
+      drawnThreshold = width;
       if (targetArc) {
         group.remove(targetArc);
         targetArc.geometry.dispose();
@@ -1750,7 +1756,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       // The bright core of the arc is the perfect zone, worth a bonus.
       perfectArc = new THREE.Mesh(
         new THREE.TorusGeometry(ringRadius, 0.075, 8, 16, threshold() * 0.7),
-        new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+        perfectMaterial);
       perfectArc.position.copy(ring.position);
       perfectArc.rotation.z = targetAngle - threshold() * 0.35;
       group.add(perfectArc);
