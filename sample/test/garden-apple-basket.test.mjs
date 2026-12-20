@@ -5,6 +5,7 @@ import {
   APPLE_COUNT,
   clampAppleCount,
   createAppleBasket,
+  createAppleBasketInventory,
   createAppleEatingAction,
   createApplePickupAction,
   createAppleHoldingAction,
@@ -31,6 +32,27 @@ test('the basket starts with three apples and hides one each time it is consumed
   assert.deepEqual(basket.apples.map(apple => apple.visible), [true, true, true]);
   basket.dispose();
   assert.equal(parent.children.length, 0);
+});
+
+test('picking up removes one basket apple, eating does not remove a second', () => {
+  const parent = new THREE.Group();
+  const basket = createAppleBasket(parent);
+  const inventory = createAppleBasketInventory(basket);
+
+  assert.equal(inventory.pickup(), true);
+  assert.equal(basket.remaining, 2);
+  assert.equal(inventory.holding, true);
+  assert.equal(inventory.eat(), true);
+  assert.equal(basket.remaining, 2, 'eating a held apple must not change basket inventory');
+  assert.equal(inventory.holding, false);
+  assert.equal(inventory.eat(), false, 'an empty hand cannot consume another apple');
+
+  assert.equal(inventory.pickup(), true);
+  assert.equal(basket.remaining, 1);
+  assert.equal(inventory.returnToBasket(), true);
+  assert.equal(basket.remaining, 2);
+  assert.equal(inventory.returnToBasket(), false, 'the same apple cannot be returned twice');
+  basket.dispose();
 });
 
 test('apple count is kept within the three-item range', () => {
