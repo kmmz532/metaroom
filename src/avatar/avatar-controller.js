@@ -183,6 +183,7 @@ export class AvatarController {
           blinkClock: extrapolateBlinkClock(action.blinkClock, actionAge)
         };
     this.expression.update(dt, input);
+    if (!hasFiniteTransformTree(this.actor)) sanitizeTransformTree(this.actor);
     if (this.local) this.updateLocalModel(dt, context ?? this.local.context());
     else this.updateSharedModel(dt, action, actionAge);
     // Apply action-specific facial motion last: both the expression controller and the
