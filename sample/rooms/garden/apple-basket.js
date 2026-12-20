@@ -420,7 +420,7 @@ export function createAppleEatingAction(player = null) {
     actor.traverse(node => {
       if (!node.isMesh || !node.morphTargetDictionary || !node.morphTargetInfluences) return;
       for (const [name, index] of Object.entries(node.morphTargetDictionary)) {
-        if (!/(jaw.?open|mouth.?open|viseme.?aa|mouth.?a|^aa$)/i.test(name)) continue;
+        if (!/(jaw.?open|mouth.?open|viseme.?a|mouth.?a|^aa?$)/i.test(name)) continue;
         if (!mouthWeights.has(node)) mouthWeights.set(node, new Map());
         const values = mouthWeights.get(node);
         if (!values.has(index)) values.set(index, node.morphTargetInfluences[index] || 0);
