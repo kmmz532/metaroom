@@ -177,6 +177,29 @@ test('the eating action raises the right hand from the chest to the mouth', () =
 });
 
 
+test('apple eating skips degenerate actor rotations instead of producing invalid targets', () => {
+  const actor = new THREE.Group();
+  const head = new THREE.Bone();
+  head.position.y = 1.5;
+  const upper = new THREE.Bone();
+  upper.position.set(0.2, 1.2, 0);
+  const lower = new THREE.Bone();
+  lower.position.set(0.3, 0.9, 0.05);
+  const hand = new THREE.Bone();
+  hand.position.set(0.3, 0.7, 0.1);
+  actor.add(head, upper, lower, hand);
+  actor.quaternion.set(0, 0, 0, 0);
+  actor.updateMatrixWorld(true);
+  const action = createAppleEatingAction();
+  const pose = action.aim(0.9, {
+    actor,
+    rig: { head: { bone: head }, rightUpperArm: { bone: upper }, rightLowerArm: { bone: lower }, rightHand: hand },
+    height: 1.6
+  });
+  assert.deepEqual(pose, {}, 'a degenerate avatar rotation must not reach hand IK');
+  assert.ok([upper.quaternion.x, upper.quaternion.y, upper.quaternion.z, upper.quaternion.w].every(Number.isFinite));
+});
+
 test('the held apple remains in a raised grip pose after pickup', () => {
   const actor = new THREE.Group();
   const upper = new THREE.Bone();
