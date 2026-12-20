@@ -301,13 +301,13 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
       handCards = [];
       dealingCards.length = 0;
       const draw = () => 1 + Math.floor(Math.random() * 13);
-      const player = [draw(), draw()], dealer = [draw(), draw()];
-      const p = scoreHand(player), d = scoreHand(dealer);
+      const player = [draw(), draw()], dealerHand = [draw(), draw()];
+      const p = scoreHand(player), d = scoreHand(dealerHand);
       const payout = p === 21 && d !== 21 ? 25 : p > d && p <= 21 ? 20 : p === d ? 10 : 0;
       chips += payout;
       const names = n => n === 1 ? 'A' : n === 11 ? 'J' : n === 12 ? 'Q' : n === 13 ? 'K' : String(n);
       player.forEach((n, i) => handCards.push(drawCard(-12.1, -16.25, names(n), ['♠','♥','♦','♣'][i], i, 'player')));
-      dealer.forEach((n, i) => handCards.push(drawCard(-9.9, -18.1, names(n), ['♣','♦'][i], i, 'dealer')));
+      dealerHand.forEach((n, i) => handCards.push(drawCard(-9.9, -18.1, names(n), ['♣','♦'][i], i, 'dealer')));
       const receiveTarget = new THREE.Vector3(x - 11.85, 1.16, z - 16.25);
       casinoAnimations.play('blackjackReceive', {
         duration: 1.15, releaseAt: 0.84, lean: 6,
