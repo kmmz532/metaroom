@@ -37,20 +37,19 @@ import { createSharedGaze, gazeSampleTime } from './shared-gaze.js';
 function hasFiniteTransformTree(root) {
   if (!root?.isObject3D) return false;
   let valid = true;
-  root.traverse(object => {
-    if (!valid) return;
+  const finiteObject = object => {
     const finite = value => Number.isFinite(value);
-    if (![object.position.x, object.position.y, object.position.z,
+    return [object.position.x, object.position.y, object.position.z,
       object.quaternion.x, object.quaternion.y, object.quaternion.z, object.quaternion.w,
-      object.scale.x, object.scale.y, object.scale.z].every(finite)) {
-      valid = false;
-      return;
-    }
-    if (object.matrixAutoUpdate === false && !object.matrix.elements.every(finite)) {
-      valid = false;
-      return;
-    }
-    if (object.morphTargetInfluences && !object.morphTargetInfluences.every(finite)) valid = false;
+      object.scale.x, object.scale.y, object.scale.z].every(finite) &&
+      (object.matrixAutoUpdate !== false || object.matrix.elements.every(finite)) &&
+      (!object.morphTargetInfluences || object.morphTargetInfluences.every(finite));
+  };
+  for (let object = root; object; object = object.parent) {
+    if (!finiteObject(object)) return false;
+  }
+  root.traverse(object => {
+    if (valid && !finiteObject(object)) valid = false;
   });
   return valid;
 }
@@ -177,6 +176,7 @@ export class AvatarController {
 
   // 自分のアバター。VRM が持つ視線・表情・揺れものの処理に任せる
   updateLocalModel(dt, { root, actor, rig, anxiousGaze: gaze, firstPersonSwing }) {
+    if (!hasFiniteTransformTree(actor)) return;
     const vrm = this.local.vrm?.() ?? null;
     const nativeGaze = this.eyes.updateVrm(dt, vrm, gaze);
     // 1人称で腕を振るときは、カメラを置いて腕の向きを決めた後に player.js が更新する
