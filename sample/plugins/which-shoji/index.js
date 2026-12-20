@@ -569,8 +569,9 @@ export default function whichShoji() {
         ? Math.max(rate, 60) : rate);
       hooks.guard('view:avatar', () => !spectating() && !occupiedShelter());
       hooks.guard('view:arms', () => !spectating() && !occupiedShelter());
+      const orbitHead = new THREE.Vector3();
       hooks.filter('view:override', overridden => {
-        if (overridden) return true;
+        if (overridden || !active() || player.view.isBodyFraming()) return overridden;
         const shelter = occupiedShelter();
         if (shelter && player.firstPerson() && !player.photo.state.active) {
           const { x, z } = player.group.position;
@@ -580,10 +581,18 @@ export default function whichShoji() {
           camera.lookAt(x + Math.sin(yaw) * Math.cos(pitch), height + Math.sin(pitch), z + Math.cos(yaw) * Math.cos(pitch));
           return true;
         }
-        if (!spectating()) return false;
-        const target = spectatorTarget();
-        if (!target) return overridden;
-        spectator.follow(target);
+        if (spectating()) {
+          const target = spectatorTarget();
+          if (!target) return overridden;
+          spectator.follow(target);
+          return true;
+        }
+        if (player.photo.state.active || ledger.active() || player.view.state.mode !== 3) return overridden;
+        const height = player.avatar.height * (1 - .7 * player.movement.state.proneBlend);
+        orbitHead.copy(player.group.position);
+        orbitHead.y += height * .88;
+        // Match Night Hotel: orbit outside the room, then cut away obstructing geometry.
+        player.view.update({ head: orbitHead, baseY: player.group.position.y, height, clamp: pos => { pos.y = Math.max(.18, pos.y); } });
         return true;
       });
       const roomCamera = createRoomCamera(), doorCamera = createDoorCamera();
