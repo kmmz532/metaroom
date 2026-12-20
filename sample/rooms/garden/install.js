@@ -15,7 +15,7 @@ import { createGarden } from './index.js';
 import { GARDEN, GARDEN_BOUNDS, PLACES, surfaceAt } from './layout.js';
 import { FOUNTAIN, PEN_TRAY_Y, PLAY, STAGE, rackHeight } from './features.js';
 import { createFountainSound } from './fountain-sound.js';
-import { APPLE_COUNT, APPLE_EAT_ACTION_ID, createAppleBasket, createAppleEatingAction } from './apple-basket.js';
+import { APPLE_COUNT, APPLE_EAT_ACTION_ID, createAppleBasket, createAppleEatingAction, createAppleBasketAiGame } from './apple-basket.js';
 import { drawGardenMap } from './map.js';
 
 export const GARDEN_AREA = 'garden';
@@ -161,6 +161,13 @@ export function installGarden(app, group) {
       validate: value => Number.isInteger(value) && value >= 0 && value <= APPLE_COUNT
     });
     host.registries.register('avatar-action', APPLE_EAT_ACTION_ID, () => createAppleEatingAction());
+    const appleSnack = createAppleBasketAiGame({
+      ai: () => host.plugins.get('ai-companion'),
+      basket,
+      area: () => host.plugins.get('portal')?.area(),
+      world: () => ({ boxes: () => player.areas.colliders(), bounds: player.areas.bounds() })
+    });
+    host.registries.register('ai-game', 'garden-apple-snack', appleSnack);
     let eating = false;
     let eatingTime = 0;
     hooks.on('player:update', dt => {
