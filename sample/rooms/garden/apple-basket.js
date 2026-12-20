@@ -596,9 +596,14 @@ export function createAppleEatingAction(player = null) {
       mouth.copy(face);
       actor.updateWorldMatrix(true, true);
       actor.getWorldQuaternion(actorRotation);
-      if (!isFiniteQuaternion(actorRotation)) return {};
-      forward.set(0, 0, 1).applyQuaternion(actorRotation).normalize();
-      right.set(1, 0, 0).applyQuaternion(actorRotation).normalize();
+      // A quaternion with finite components can still be invalid when its length is zero.
+      if (!isFiniteQuaternion(actorRotation) || actorRotation.lengthSq() < 1e-8) return {};
+      actorRotation.normalize();
+      forward.set(0, 0, 1).applyQuaternion(actorRotation);
+      right.set(1, 0, 0).applyQuaternion(actorRotation);
+      if (forward.lengthSq() < 1e-8 || right.lengthSq() < 1e-8) return {};
+      forward.normalize();
+      right.normalize();
       rig.rightUpperArm.bone.getWorldPosition(shoulder);
       if (!isFiniteVector3(shoulder)) return {};
       const handLandmark = resolveAppleHandLandmark(rig);
@@ -621,8 +626,9 @@ export function createAppleEatingAction(player = null) {
       target.addScaledVector(forward, -height * (0.015 * bite + 0.004 * Math.max(0, chewBeat) * chew));
       target.y += height * 0.0035 * chewBeat * chew;
 
-      bend.copy(forward).multiplyScalar(0.35).addScaledVector(right, 0.7).add(new THREE.Vector3(0, -1, 0)).normalize();
-      if (!isFiniteVector3(target) || !isFiniteVector3(bend)) return {};
+      bend.copy(forward).multiplyScalar(0.35).addScaledVector(right, 0.7).add(new THREE.Vector3(0, -1, 0));
+      if (!isFiniteVector3(target) || !isFiniteVector3(bend) || bend.lengthSq() < 1e-8) return {};
+      bend.normalize();
       const weight = smooth(time, 0.04, 0.24) * (1 - smooth(time, 2.02, 2.25));
       return { rightTarget: target, rightBend: bend, rightPalm: [0, -1, 0.18], weight };
     }
