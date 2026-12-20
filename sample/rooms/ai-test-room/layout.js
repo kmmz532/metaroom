@@ -25,10 +25,19 @@ export function buildLayout({ x, z, box, material }) {
     const centerZ = -12 * row;
     box(0, -0.1, centerZ, 12, 0.2, 12, roomFloors[row]);
     box(12, -0.1, centerZ, 12, 0.2, 12, eastFloors[row]);
-    for (const edgeX of [-6.05, 18.05]) {
-      box(edgeX, 1.5, centerZ, 0.1, 3, 12, wall);
-      box(edgeX < 0 ? -5.96 : 17.96, 0.12, centerZ, 0.08, 0.24, 12, trim);
+    if (row === 1) {
+      // West doorway connects room B to the new casino wing.
+      for (const side of [-1, 1]) {
+        const dz = centerZ + side * 3.9;
+        box(-6.05, 1.5, dz, 0.1, 3, 4.2, wall);
+        box(-5.96, 0.12, dz, 0.08, 0.24, 4.2, trim);
+      }
+    } else {
+      box(-6.05, 1.5, centerZ, 0.1, 3, 12, wall);
+      box(-5.96, 0.12, centerZ, 0.08, 0.24, 12, trim);
     }
+    box(18.05, 1.5, centerZ, 0.1, 3, 12, wall);
+    box(17.96, 0.12, centerZ, 0.08, 0.24, 12, trim);
     // Offset the east-west openings away from existing wall exhibits and furniture.
     const openingZ = centerZ + (row < 2 ? 3.8 : 0);
     const low = centerZ - 6, high = centerZ + 6;
