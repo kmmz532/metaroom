@@ -3,7 +3,7 @@ import test from 'node:test';
 import { dampSpeed } from '../src/util.js';
 import * as THREE from 'three';
 import { AvatarController } from '../src/avatar/avatar-controller.js';
-import { createTrackedHands, followBlend, createGait, applyBodyPose, reachHand } from '../src/avatar/pose.js';
+import { createTrackedHands, followBlend, createGait, applyBodyPose, reachHand, rotateBoneWorld } from '../src/avatar/pose.js';
 
 // 棒と箱だけの人形。同じものを自分用と相手用に作り、同じ入力で同じ姿勢になるかを確かめる
 function figure() {
@@ -146,6 +146,17 @@ test('hand IK ignores non-finite targets and degenerate arm transforms', () => {
   upper.position.x = Number.NaN;
   assert.equal(reachHand(upper, lower, hand, validTarget, 1, new THREE.Vector3(0, -1, 0)), false);
   assert.ok(Number.isFinite(lower.quaternion.x));
+});
+
+test('bone IK rejects singular parent matrices without writing invalid quaternions', () => {
+  const f = figure();
+  const upper = f.rig.rightUpperArm.bone;
+  const before = upper.quaternion.clone();
+  upper.parent.scale.set(0, 1, 1);
+  const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.5);
+  assert.equal(rotateBoneWorld(upper, rotation), false);
+  assert.ok(upper.quaternion.equals(before));
+  assert.ok([upper.quaternion.x, upper.quaternion.y, upper.quaternion.z, upper.quaternion.w].every(Number.isFinite));
 });
 
 test('spring runtime skips an avatar tree containing non-finite transforms', () => {
