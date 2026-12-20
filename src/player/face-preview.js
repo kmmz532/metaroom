@@ -1,5 +1,5 @@
 // 自分の顔をHUDの右上へ直接表示するFace Mirror。
-// アバター以外を一時的に隠し、同じWebGLRendererの一部領域へ透明背景で描画する。
+// アバター以外を一時的に隠し、先に描いたワールドを残したまま同じWebGLRendererへ重ねて描画する。
 // Webカメラ・追加のWebGLコンテキスト・装飾用DOMは使わない。
 import * as THREE from 'three';
 import { loadPref, savePref } from '../prefs.js';
@@ -110,26 +110,23 @@ export function createFacePreview({
     const previousTarget = renderer.getRenderTarget();
     const previousAutoClear = renderer.autoClear;
     const previousBackground = scene.background;
-    const previousClearColor = renderer.getClearColor(new THREE.Color());
-    const previousClearAlpha = renderer.getClearAlpha();
 
     if (!isolateAvatar()) return;
     try {
       avatar.root.visible = true;
       updateCamera();
-      // Face Mirrorは背景なし。透明領域にアバターだけを合成する。
+      // ワールドの色は残し、深度だけ消してアバターを重ねる。
       scene.background = null;
-      renderer.setClearColor(previousClearColor, 0);
       renderer.setRenderTarget(null);
       renderer.setScissorTest(true);
       renderer.setViewport(px, py, pw, ph);
       renderer.setScissor(px, py, pw, ph);
-      renderer.autoClear = true;
+      renderer.autoClear = false;
+      renderer.clearDepth();
       render(camera);
     } finally {
       restoreVisibility();
       scene.background = previousBackground;
-      renderer.setClearColor(previousClearColor, previousClearAlpha);
       renderer.setRenderTarget(previousTarget);
       renderer.setViewport(viewport);
       renderer.setScissor(scissor);
