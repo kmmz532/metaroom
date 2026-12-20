@@ -170,13 +170,13 @@ Plugin Packは複数Pluginをまとめて発見・配布・導入・更新・削
 - Pack単位で導入・更新・削除を支援する。
 - Coreに含めない公式提供機能を、任意の追加パッケージとして配布できる。
 
-### 10.2 MetaRoom ExtraPack（仮称）
+### 10.2 公式Plugin Pack
 
-MetaRoom公式が提供する、Core標準には含めない任意のPlugin群を **MetaRoom ExtraPack** のような形で配布する案がある。
+MetaRoom公式が提供する、Core標準には含めない任意のPlugin群を公式Plugin Packとして配布する案がある。Packの製品名・ブランド名は未定であり、「ExtraPack」は正式名称として扱わない。
 
 例えばアバター管理機能をExtraPackに含めることは考えられる。ただし、これは例であり、アバター管理を必ずExtraPackにするという決定ではない。公式Plugin、標準Plugin、ExtraPackのどこに置くかは、Core依存性・利用者層・容量・更新頻度・必要性を比較して決める。
 
-ExtraPackはCoreと別に導入・更新・削除できることを基本とする。MetaRoom公式が提供することと、Core標準であることを同義にしない。
+公式Plugin PackはCoreと別に導入・更新・削除できることを基本とする。MetaRoom公式が提供することと、Core標準であることを同義にしない。
 
 ### 10.3 Pack Manifestの候補
 
@@ -210,7 +210,7 @@ Pluginが無効化・削除されても、Pluginが作成したユーザーデ�
 ### 10.6 未決定事項
 
 - Plugin GroupとPlugin Packを同一概念にするか、UI分類と配布単位に分けるか。
-- ExtraPackの配布場所、署名、更新チャネル。
+- 公式Plugin Packの配布場所、署名、更新チャネル。
 - Pack内PluginのVersion固定か範囲指定か。
 - Packの一部だけ導入・更新・削除する操作。
 - 複数Packが同じPluginの異なるVersionを要求した場合の解決。
