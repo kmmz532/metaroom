@@ -231,9 +231,9 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   rackMesh(new THREE.SphereGeometry(0.055, 10, 8), serverLed, -46.64, 1.35, -18.48);
   rackBox(-46.68, 1.18, -19.55, 0.07, 0.24, 0.45, brass);
   for (let i = 0; i < 8; i++) {
-    rackBox(-46.63, 1.18, -19.42 + i * 0.105, 0.025, 0.025, 0.055, steel);
+    rackBox(-46.74, 1.18, -19.42 + i * 0.105, 0.025, 0.025, 0.055, steel);
   }
-  for (const dz of [-19.28, -18.92]) rackBox(-46.63, 1.18, dz, 0.025, 0.12, 0.22, blackSteel);
+  for (const dz of [-19.28, -18.92]) rackBox(-46.74, 1.18, dz, 0.025, 0.12, 0.22, blackSteel);
 
   // L2 switch and four distinct RJ45 ports. The socket openings are not buried inside the chassis.
   rackBox(-47.35, 2.55, -16.8, 1.12, 0.56, 1.9, switchMat);
@@ -249,7 +249,7 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     rackMesh(new THREE.SphereGeometry(0.045, 8, 6), led, -46.63, 2.68, pz - 0.19);
     switchLeds.push(led);
     // Small brass port number below each socket.
-    rackBox(-46.62, 2.40, pz, 0.026, 0.045, 0.18, brass);
+    rackBox(-46.74, 2.40, pz, 0.026, 0.045, 0.18, brass);
   }
 
   const rackPlate = (width, height, label, sub, dx, y, dz) => sign(width, height, ctx => {
@@ -261,9 +261,9 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     ctx.font = 'bold 34px sans-serif';
     ctx.fillText(sub, 512, 242);
   }, dx + rackShift, y, dz, Math.PI / 2);
-  rackPlate(1.8, 0.46, 'SERVER  /  サーバー', 'ETH0  •  LAN PORT', -46.60, 1.88, -18.8);
-  rackPlate(2.0, 0.38, 'L2 SWITCH', '4 × RJ45 PORTS', -46.60, 3.08, -16.8);
-  rackPlate(2.6, 0.62, 'RACK 01', 'NETWORK EQUIPMENT', -46.60, 3.54, -17.8);
+  rackPlate(1.8, 0.46, 'SERVER  /  サーバー', 'ETH0  •  LAN PORT', -46.70, 1.88, -18.8);
+  rackPlate(2.0, 0.38, 'L2 SWITCH', '4 × RJ45 PORTS', -46.70, 3.08, -16.8);
+  rackPlate(2.6, 0.62, 'RACK 01', 'NETWORK EQUIPMENT', -46.70, 3.54, -17.8);
 
   // Cable-preparation island: independent drawer pedestals, wood worktop and a clear front edge.
   for (const dx of [-38.18, -34.82]) {
