@@ -97,7 +97,7 @@ export function createPlayer(
     menu = true,
     // キー・Esc・右クリック・タッチのボタン・照準の処理を行うか（false で行わない）。{ crosshair, touchButtons }
     input: inputOptions = {},
-    // 近くの操作の案内と実行（false で行わない）。{ button, standButton, reach, seatedReach, seats }
+    // 操作の案内・実行・自動接近（false で行わない）。{ button, standButton, reach, seatedReach, approachRange, seats }
     interaction: interactionOptions = {},
     joystick: joystickElements = {
       base: document.getElementById('joystick-base'),
@@ -552,7 +552,7 @@ export function createPlayer(
     interactionOptions === false
       ? null
       : createPlayerInteraction(
-          { host, hooks, t, bindings, group, sitState, sitting, seats, isBlocked, camera },
+          { host, hooks, t, bindings, group, sitState, sitting, seats, isBlocked, camera, view, firstPerson, secondPerson: () => view.state.mode === VIEW.SECOND },
           interactionOptions
         );
 
@@ -637,7 +637,7 @@ export function createPlayer(
   // アバターの姿勢を更新する。moving は歩いているかどうか
   let poseError = null;
   function updatePose(dt, moving) {
-    interaction?.update();
+    interaction?.update(dt);
     character.animate(dt, moving);
     try {
       character.render({ controller }, dt);
