@@ -1,7 +1,7 @@
 // アバターの身長倍率。モデル本来の高さに対する倍率として扱い、モデルを変えても設定を引き継ぐ。
 export const MIN_AVATAR_HEIGHT_SCALE = 0.6;
 export const MAX_AVATAR_HEIGHT_SCALE = 1.5;
-export const AVATAR_HEIGHT_SCALE_STEP = 0.05;
+export const AVATAR_HEIGHT_SCALE_STEP = 0.001;
 
 export function clampAvatarHeightScale(value, fallback = 1) {
   const number = Number(value);
