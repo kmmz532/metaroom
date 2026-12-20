@@ -5,7 +5,7 @@ import { createKit, lamp, shrub, flowerBed } from '../garden/kit.js';
 import { sofa } from '../garden/furniture.js';
 import { createCasinoAnimations, createCasinoDealer } from './casino-animation.js';
 import { createHotelChandelier } from '../hotel-chandelier.js';
-import { CASINO_UPPER_FLOOR_Y, CASINO_STAIR_RISE, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_START_Z, CASINO_STAIR_STEPS, createCasinoCollisionBoxes, createCasinoVerticalSupports, slotStopRotation, tryStartCasinoSlotSpin } from './casino-layout.js';
+import { CASINO_UPPER_FLOOR_Y, CASINO_STAIR_RISE, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_START_Z, CASINO_STAIR_STEPS, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, slotStopRotation, tryStartCasinoSlotSpin } from './casino-layout.js';
 
 const smooth = (value, from, to) => THREE.MathUtils.smoothstep(value, from, to);
 
@@ -593,12 +593,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   // createPlayer's normal seating interaction for this area.
   seats.push(...upperKit.seats.map(seat => ({ ...seat, seatY: seat.seatY + CASINO_UPPER_FLOOR_Y })));
   // Forward the furniture kit's world-space sofa, planter and lantern bounds.
-  colliders.push(...decorKit.colliders, ...upperKit.colliders.map(c => ({
-    ...c,
-    ...(c.minY === undefined ? {} : { minY: c.minY + CASINO_UPPER_FLOOR_Y }),
-    ...(c.topY === undefined ? {} : { topY: c.topY + CASINO_UPPER_FLOOR_Y }),
-    ...(c.height === undefined ? {} : { height: c.height + CASINO_UPPER_FLOOR_Y })
-  })));
+  colliders.push(...decorKit.colliders, ...upperKit.colliders.map(c => liftCasinoCollider(c)));
 
   // Gold-leaf pine byobu screens from the shoji room form an ornamental
   // backdrop for the lounge; each framed panel is a shared, existing asset.
