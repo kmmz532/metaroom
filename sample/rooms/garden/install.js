@@ -170,7 +170,7 @@ export function installGarden(app, group) {
     });
     host.registries.register('interactable', 'garden-apple-basket', {
       action: () => {
-        if (!inGarden() || host.plugins.get('portal')?.area() !== GARDEN_AREA) return null;
+        if (!inGarden() || host.plugins.get('portal')?.area() !== GARDEN_AREA || eating) return null;
         if (basket.remaining === 0) {
           return {
             target: basket.root.position,
@@ -184,7 +184,6 @@ export function installGarden(app, group) {
             }
           };
         }
-        if (eating) return null;
         return {
           target: basket.root.position,
           name: t('sample.garden.appleBasket'),
