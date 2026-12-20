@@ -1351,6 +1351,28 @@ body:not(.touch-ui) #help-card .help-touch {
     #000 calc(var(--radial-center) / 2 + 5px)
   );
 }
+/* 数値項目を開いたときは、円周の進捗を値としてドラッグで調整する */
+#radial-menu.is-range-mode .radial-highlight {
+  display: block;
+  background: conic-gradient(
+    from 0deg,
+    rgba(37, 99, 235, 0.88) 0 var(--range-progress, 0%),
+    rgba(148, 163, 184, 0.24) var(--range-progress, 0%) 100%
+  );
+}
+#radial-menu.is-range-mode .radial-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  font-size: 17px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+#radial-menu.is-range-mode .radial-cursor {
+  display: none;
+}
 .radial-item {
   position: absolute;
   z-index: 2;
