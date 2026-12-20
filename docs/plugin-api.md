@@ -654,3 +654,58 @@ chat 自身は `chat:input` フィルター（文字列を変換し、null で�
 `import chatMarkdown from 'metaroom/plugins/chat-markdown'` と `host.use(chatMarkdown())` で有効化する。チャットログと吹き出しの発言だけを装飾する。対応記法は `**bold**`、`*italic*`、`***both***`、`~~strike~~`、インラインコード。HTML・画像・リンクは解釈しない。通信する文字列は変更しない。
 
 独自の装飾プラグインは `context.hooks.filter('chat:render', (handled, parent, text) => ...)` を利用できる。handled が true なら既存の描画を維持し、処理した場合だけ true を返す。未処理の場合は chat がテキストノードを追加する。信頼できない発言を innerHTML に代入しないこと。
+
+
+## 現行プラグイン一覧
+
+以下は `src/plugins/` にあるプラグイン。利用時は各プラグインの `index.js` を参照する。個別の設定項目や戻り値をすべてこの文書に重複して記載するのではなく、共通APIと代表的な接続方法をここで説明する。
+
+| プラグイン | 役割 |
+| --- | --- |
+| `achievements` | 実績の解除・保存と通知表示 |
+| `audio` | 効果音、環境音、足音、字幕 |
+| `avatar-customize` | 標準アバターの色・衣装・部位表示のカスタマイズ |
+| `ball` | 物理的に転がし、蹴り、持ち運べるボール |
+| `chat` | チャット入力・表示・吹き出し |
+| `chat-markdown` | チャット本文のMarkdown表示 |
+| `command` | スラッシュコマンドと組み込み操作 |
+| `daylight` | 時刻に応じた昼夜・太陽光の変化 |
+| `debug` | 開発・デバッグ用の表示や操作 |
+| `emote-customize` | エモートの編集 |
+| `emotes` | 設定から有効化した標準エモートの登録 |
+| `expression-customize` | 表情の調整とプリセット |
+| `gamepad` | Gamepad API によるコントローラー入力 |
+| `mirror` | アバターなどを映す鏡 |
+| `monitor` | screen と連携するモニター設定・URL・画面共有の管理。画面表示そのものは `screen` が担当する |
+| `multiplayer` | P2P参加者、アバター・状態同期、共有状態、ロック |
+| `object-move` | 対象オブジェクトの配置変更・持ち運びと位置共有 |
+| `paint` | キャンバスへの描画。設定によりPNG画像を共有 |
+| `portal` | Area間の出入口、移動、エリア切り替え |
+| `screen` | 物体表面への映像・HTML要素・URLの表示 |
+| `spatial-pen` | 3D空間へのペン描画。multiplayer があれば描画状態を共有 |
+| `shaders` | マテリアル・画面効果などのシェーダー登録と編集 |
+| `video-player` | screen 上での動画再生と再生状態の共有 |
+| `vr` | WebXRによるVR表示・入力 |
+| `water` | 水面表現 |
+| `world-link` | 別URLのMetaRoomワールドへの移動と一部状態の引き継ぎ |
+
+`vfx` は上記のような登録型プラグインではなく、呼び出し側が Quarks を渡して使うパーティクル描画ヘルパー（`src/plugins/vfx/index.js`）。
+
+### Area間の移動（portal）
+
+`portal` は `area` 登録先に登録したAreaを出入口で接続する。出入口は歩いて通過する形式と、`teleport: true` で即時移動する形式を選べる。`prepare` / `finish` でドアの開閉などの演出を差し込める。APIの実装は `src/plugins/portal/index.js`。
+
+### 物体表面の画面（screen / monitor）
+
+`screen` は `object-trait` の `screen` を持つ物体に表示面を作る。映像はVideoTextureとして貼り付け、HTML要素は3D画面に射影して表示する。`monitor` はその上位の設定・URL・画面共有を扱う。YouTube等の動画URLの再生制御は `video-player` が担当する。これらは役割が分かれているため、画面を表示するだけなら `screen`、モニター機能を組み合わせる場合は `monitor` と `video-player` も確認する。
+
+### その他のワールド機能
+
+- `object-move` は指定したオブジェクトの移動・配置を行い、共有状態とロックを利用して参加者間で位置を同期する。
+- `paint` は2Dキャンバスへの描画を提供する。`sharedKey` を指定した場合はPNGデータURLを共有する。
+- `spatial-pen` は3D空間に線を描く。Areaと範囲を指定し、multiplayer が利用可能なら描画やペンの所持状態を共有する。
+- `ball` はArea内のボール挙動を扱い、multiplayer / audio は任意で連携する。
+- `achievements` は解除済みIDを保存し、初回解除時に通知する。
+- `emotes` は設定ファイルで有効にしたエモートを `emote` 登録先へ登録する。
+
+各プラグインの依存関係（`requires` / `optional`）と設定の既定値は、実装側を正とする。ここに記載した一覧は現在のソース構成を示すもので、すべてがサンプルで常時有効になっていることを意味しない。
