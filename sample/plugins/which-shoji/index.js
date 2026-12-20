@@ -642,9 +642,11 @@ export default function whichShoji() {
         if (requestAction('lantern', currentRoom())) return;
         if (run.toggleLantern('local')) publish();
       }
-      hooks.guard('input:keydown', event => {
-        if (event.code !== 'KeyF' || !active() || !run || event.repeat || event.ctrlKey || event.altKey || event.metaKey || context.app.modal.isOpen() || context.app.menu.state.open || context.app.dialog.isDialogOpen() || event.target.closest?.('input, textarea')) return true;
-        event.preventDefault(); toggleLantern(); return false;
+      // Reuse the hotel light command, including its configurable key binding.
+      hooks.filter('input:command', (allowed, id) => {
+        if (!allowed || id !== 'hotelFlashlight' || !active()) return allowed;
+        toggleLantern();
+        return false;
       });
       function hostAct(id, data, actor = null) {
         if (!run || run.failure || run.failureFor(id) || !data || data.seed !== run.seed || data.start !== run.start || !Number.isInteger(data.room) || !Number.isInteger(data.index)) return;
