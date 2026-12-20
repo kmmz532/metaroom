@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { createShojiMaterials } from '../which-shoji/materials.js';
+import { createGardenMaterials, masonryMaterial } from '../garden/materials.js';
+import { createKit, lamp, shrub, flowerBed, panelBack } from '../garden/kit.js';
+import { sofa } from '../garden/furniture.js';
 
 export function installCasino({ x, z, group, box, material, exhibit, hooks }) {
   const gold = material(0xc99a43), paleGold = material(0xf2d58a);
@@ -238,17 +242,92 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks }) {
     }
   }));
 
-  // Lounge seating, side tables and a small cashier podium (decorative).
-  for (const dx of [-26, -10]) {
-    box(dx, 0.42, -12.1, 2.0, 0.75, 0.9, burgundy);
-    box(dx, 0.83, -12.1, 2.05, 0.12, 0.95, gold);
-    for (const side of [-1, 1]) {
-      box(dx + side * 0.82, 0.28, -12.1, 0.12, 0.55, 0.75, gold);
-    }
+  // Reuse the garden, hotel and shoji material libraries rather than inventing
+  // a separate visual language for every object in the casino.
+  const shoji = createShojiMaterials();
+  const garden = createGardenMaterials({ loadTextures: false });
+  const decorRoot = new THREE.Group();
+  decorRoot.position.set(x, 0, z);
+  group.add(decorRoot);
+  const decorKit = createKit(decorRoot, { x: 0, z: 0 }, garden);
+
+  // Hotel-style masonry plinths and wall details use the same procedural brick
+  // and stone maps as the garden hotel's exterior.
+  const hotelBrick = masonryMaterial('brick', 0x6b3448);
+  const hotelStone = masonryMaterial('stone', 0xc9bda8);
+  for (const dz of [-25.8, -21.8, -14.2, -10.2]) {
+    decorKit.box(-28.82, 0.34, dz, 0.22, 0.68, 0.72, hotelStone);
+    decorKit.box(-7.18, 0.34, dz, 0.22, 0.68, 0.72, hotelStone);
+    decorKit.box(-28.82, 1.7, dz, 0.14, 2.4, 0.36, hotelBrick);
+    decorKit.box(-7.18, 1.7, dz, 0.14, 2.4, 0.36, hotelBrick);
   }
-  box(-8.2, 0.62, -21.4, 1.8, 1.2, 1.0, dark);
-  box(-8.2, 1.25, -21.4, 2.0, 0.12, 1.2, gold);
-  box(-8.2, 1.4, -21.4, 1.4, 0.18, 0.08, neon);
+
+  // Tatami insets and the garden hotel's upholstered timber sofas make a quiet
+  // Japanese-style VIP lounge behind the gaming floor.
+  for (const dx of [-25, -11]) {
+    const tatami = decorKit.mesh(new THREE.PlaneGeometry(3.6, 2.8), shoji.tatami, dx, 0.012, -12.35);
+    tatami.rotation.x = -Math.PI / 2;
+    for (const side of [-1, 1]) {
+      decorKit.box(dx + side * 1.82, 0.035, -12.35, 0.055, 0.07, 2.86, shoji.lacquer);
+    }
+    for (const side of [-1, 1]) {
+      decorKit.box(dx, 0.035, -12.35 + side * 1.42, 3.68, 0.07, 0.055, shoji.lacquer);
+    }
+    sofa(decorKit, garden, dx, -12.1, { faceYaw: 0 });
+  }
+
+  // Gold-leaf pine byobu screens from the shoji room form an ornamental
+  // backdrop for the lounge; each framed panel is a shared, existing asset.
+  for (let i = 0; i < 4; i++) {
+    const px = -24 + i * 4;
+    const py = 1.62, pz = -10.25;
+    decorKit.box(px, py, pz, 3.82, 2.48, 0.18, shoji.lacquer);
+    panelBack(decorKit, { sheet: shoji.screen, frame: shoji.hinoki },
+      px, py, pz, { yaw: 0, width: 3.62, height: 2.28, depth: 0.18, stud: 0.9 });
+    decorKit.box(px, 0.16, pz, 3.95, 0.22, 0.36, shoji.lacquer);
+    decorKit.box(px, 2.92, pz, 3.94, 0.10, 0.24, shoji.gold);
+  }
+
+  // A framed hanging scroll reuses the shoji room's ink landscape texture.
+  decorKit.box(-7.72, 2.0, -22.0, 0.12, 2.2, 1.25, shoji.hinoki);
+  const scroll = decorKit.mesh(new THREE.PlaneGeometry(0.96, 1.98), shoji.landscape, -7.64, 2.0, -22.0);
+  scroll.rotation.y = -Math.PI / 2;
+  decorKit.box(-7.54, 3.08, -22.0, 0.15, 0.10, 1.36, shoji.lacquer);
+  decorKit.box(-7.54, 0.92, -22.0, 0.15, 0.10, 1.36, shoji.lacquer);
+
+  // Indigo noren curtains soften the wide entrance from gallery B.
+  for (const dz of [-19.55, -18.55, -17.55, -16.55]) {
+    const curtain = decorKit.mesh(new THREE.PlaneGeometry(0.92, 0.92), shoji.noren, -7.12, 2.72, dz);
+    curtain.rotation.y = -Math.PI / 2;
+    decorKit.box(-7.10, 3.23, dz, 0.10, 0.10, 0.98, shoji.hinoki);
+  }
+  decorKit.box(-7.18, 3.34, -18.05, 0.16, 0.12, 4.55, shoji.gold);
+
+  // Garden-style flower beds, shrubs and Japanese lanterns frame the lounge.
+  flowerBed(decorKit, garden, -27.35, -10.15, { width: 2.35, depth: 0.78, columns: 3, rows: 1 });
+  flowerBed(decorKit, garden, -8.65, -10.15, { width: 2.35, depth: 0.78, columns: 3, rows: 1 });
+  shrub(decorKit, garden, -27.1, -15.1, 2);
+  shrub(decorKit, garden, -8.9, -15.1, 1);
+  lamp(decorKit, garden, -27.15, -13.45);
+  lamp(decorKit, garden, -8.85, -13.45);
+
+  // A quiet dry-garden vignette borrows the raked-gravel sheet and moss palette.
+  const gravel = decorKit.mesh(new THREE.PlaneGeometry(2.1, 3.2), shoji.gravel, -27.55, 0.018, -20.2);
+  gravel.rotation.x = -Math.PI / 2;
+  decorKit.box(-27.55, 0.11, -18.58, 2.18, 0.20, 0.12, hotelStone);
+  decorKit.box(-27.55, 0.11, -21.82, 2.18, 0.20, 0.12, hotelStone);
+  for (const [dx, dz, scale] of [[-27.8, -19.3, 0.42], [-27.2, -20.6, 0.56], [-27.65, -21.1, 0.28]]) {
+    const stone = decorKit.mesh(new THREE.IcosahedronGeometry(scale, 1), garden.stone, dx, scale * 0.48, dz);
+    stone.scale.y = 0.55;
+    decorKit.mesh(new THREE.SphereGeometry(scale * 0.22, 8, 6), garden.moss, dx, scale * 0.65, dz);
+  }
+
+  // A low, detailed cashier podium combines hinoki, lacquer and brass.
+  decorKit.box(-8.2, 0.58, -21.4, 2.0, 1.12, 1.15, shoji.lacquer);
+  decorKit.box(-8.2, 1.18, -21.4, 2.18, 0.12, 1.28, shoji.hinoki);
+  decorKit.box(-8.2, 1.26, -21.4, 1.98, 0.035, 1.10, shoji.gold);
+  decorKit.box(-8.2, 1.52, -21.4, 1.52, 0.34, 0.12, dark);
+  decorKit.box(-8.2, 1.52, -21.31, 1.28, 0.22, 0.035, neon);
 
   // Ambient motion: spinning roulette, orbiting ball, slot reels and marquee sparkle.
   let elapsed = 0;
