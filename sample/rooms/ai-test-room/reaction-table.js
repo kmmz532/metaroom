@@ -5,6 +5,11 @@ import { woodTexture } from './texture-utils.js';
 // Reaction Table: a Gray-Scott reaction-diffusion field painted onto a small table top.
 // Visitors drop ink to seed a new pattern, or switch the feed/kill regime to change how it grows.
 // The simulation, ripples and sound only run while room E is visible.
+//
+// Multiplayer: ink drops and regime changes are sent to everyone and applied on each client.
+// The host also sends a full snapshot of the field every few seconds, so the clients' patterns
+// stay close even though each client's simulation runs on its own clock.
+// The AI (when enabled) drops ink and changes the regime on the host.
 const SIZE = 96;
 const STEPS_PER_FRAME = 6;
 const DIFFUSION_A = 1.0;
@@ -26,6 +31,8 @@ const LUT = Array.from({ length: 256 }, (_, i) => {
 // Pentatonic notes, so any combination of chirps stays consonant.
 const NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
 const RIPPLE_LIFE = 1.6;
+const SNAPSHOT_EVERY = 15;
+const AI_ACT_EVERY = [7, 11];
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -86,7 +93,14 @@ function createSound() {
   };
 }
 
-export function installReactionTable({ x, z, group, box, material, wood, exhibit, hooks }) {
+export function installReactionTable({ host, x, z, group, box, material, wood, exhibit, hooks }) {
+  const mp = () => host.plugins.get('multiplayer');
+  const ai = () => host.plugins.get('ai-companion');
+  const connected = () => mp()?.isConnected?.() === true;
+  const isHost = () => !connected() || mp().isHost();
+  const aiActive = () => ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true;
+  const fromPeer = id => connected() && (id === mp().hostId() || mp().members().includes(id));
+
   // Table sits in the west part of room E, away from the stage in the corner.
   const table = roomPoint('E', -1.5, -1.5);
   const top = { w: 2.2, d: 1.4, y: 0.88 };
@@ -172,6 +186,27 @@ export function installReactionTable({ x, z, group, box, material, wood, exhibit
     spread = sum / (SIZE * SIZE);
   };
 
+  // Snapshot: both fields, one byte per cell each, base64 encoded.
+  const encodeField = () => {
+    const bytes = new Uint8Array(SIZE * SIZE * 2);
+    for (let i = 0; i < SIZE * SIZE; i++) {
+      bytes[i] = Math.round(a[i] * 255);
+      bytes[i + SIZE * SIZE] = Math.round(b[i] * 255);
+    }
+    let binary = '';
+    for (let k = 0; k < bytes.length; k += 8192) binary += String.fromCharCode(...bytes.subarray(k, k + 8192));
+    return btoa(binary);
+  };
+  const applyField = encoded => {
+    const binary = atob(encoded);
+    if (binary.length !== SIZE * SIZE * 2) return;
+    for (let i = 0; i < SIZE * SIZE; i++) {
+      a[i] = binary.charCodeAt(i) / 255;
+      b[i] = binary.charCodeAt(i + SIZE * SIZE) / 255;
+    }
+    paint();
+  };
+
   // Ripples: a ring expands from the drop point and fades out. They are drawn on top of the surface.
   const ripples = [];
   const surfaceW = top.w - 0.2, surfaceD = top.d - 0.2;
@@ -252,18 +287,87 @@ export function installReactionTable({ x, z, group, box, material, wood, exhibit
   group.add(surfaceMesh);
 
   const sound = createSound();
-  let time = 0;
+
+  // ---- Actions (run locally, then sent to everyone) -----------------------
+  const dropInk = (cx, cy, announce = true) => {
+    seed(cx, cy, 4);
+    spawnRipple(cx, cy);
+    sound.ink();
+    if (announce && connected()) hooks.emit('multiplayer:send', 'reaction-table:ink', { cx, cy });
+  };
+  const setRegime = (next, announce = true) => {
+    regime = next;
+    drawPlate();
+    sound.regime();
+    if (announce && connected()) hooks.emit('multiplayer:send', 'reaction-table:regime', { regime: next });
+  };
+  const sendSnapshot = () => {
+    if (connected() && isHost()) hooks.emit('multiplayer:send', 'reaction-table:snapshot', { field: encodeField(), regime });
+  };
+
+  // ---- Frame ----------------------------------------------------------------
+  let snapshotClock = 0;
+  let aiClock = 0;
+  let aiNext = 9;
+  let wasVisible = false;
   hooks.on('frame', dt => {
     sound.update(group.visible, spread);
-    if (!group.visible) return;
-    time += dt;
+    const visible = group.visible;
+    // Guests ask the host for a snapshot whenever the room is entered.
+    if (visible && !wasVisible && connected() && !isHost())
+      hooks.emit('multiplayer:send', 'reaction-table:request-sync', {});
+    wasVisible = visible;
+    if (!visible) return;
     for (let i = 0; i < STEPS_PER_FRAME; i++) step();
     paint();
     updateRipples(dt);
     // The nameplate bobs very slightly, as if the table were breathing.
-    plate.position.y = plateBaseY + Math.sin(time * 1.4) * 0.006;
+    plate.position.y = plateBaseY + Math.sin(performance.now() / 1000 * 1.4) * 0.006;
+
+    if (connected() && isHost()) {
+      snapshotClock += dt;
+      if (snapshotClock >= SNAPSHOT_EVERY) {
+        snapshotClock = 0;
+        sendSnapshot();
+      }
+    }
+    if (isHost() && aiActive()) {
+      aiClock += dt;
+      if (aiClock >= aiNext) {
+        aiClock = 0;
+        aiNext = AI_ACT_EVERY[0] + Math.random() * (AI_ACT_EVERY[1] - AI_ACT_EVERY[0]);
+        if (Math.random() < 0.7) {
+          const { cx, cy } = randomSpot();
+          dropInk(cx, cy);
+        } else {
+          setRegime((regime + 1) % REGIMES.length);
+        }
+      }
+    }
   });
   paint();
+
+  // ---- Network --------------------------------------------------------------
+  hooks.on('multiplayer:event', (name, data, { id }) => {
+    if (!connected()) return;
+    if (name === 'reaction-table:request-sync') {
+      if (isHost() && mp().members().includes(id)) sendSnapshot();
+      return;
+    }
+    if (!fromPeer(id)) return;
+    if (name === 'reaction-table:ink' && Number.isInteger(data?.cx) && Number.isInteger(data?.cy))
+      dropInk(data.cx, data.cy, false);
+    if (name === 'reaction-table:regime' && Number.isInteger(data?.regime) && data.regime >= 0 && data.regime < REGIMES.length)
+      setRegime(data.regime, false);
+    if (name === 'reaction-table:snapshot' && id === mp().hostId() && !isHost() && typeof data?.field === 'string') {
+      applyField(data.field);
+      // Snapshots set the regime silently, so a sync does not play the regime chime.
+      if (Number.isInteger(data.regime) && data.regime >= 0 && data.regime < REGIMES.length) {
+        regime = data.regime;
+        drawPlate();
+      }
+    }
+  });
 
   // Two operable points on either side of the table: one drops ink, the other changes the regime.
   exhibit('ai-test-reaction-table-ink', () => ({
@@ -273,9 +377,7 @@ export function installReactionTable({ x, z, group, box, material, wood, exhibit
     verb: 'Drop ink',
     run: () => {
       const { cx, cy } = randomSpot();
-      seed(cx, cy, 4);
-      spawnRipple(cx, cy);
-      sound.ink();
+      dropInk(cx, cy);
     },
   }));
   exhibit('ai-test-reaction-table-regime', () => ({
@@ -283,10 +385,6 @@ export function installReactionTable({ x, z, group, box, material, wood, exhibit
     reach: 0.9,
     name: 'Reaction Table: ' + REGIMES[regime].name,
     verb: 'Change regime',
-    run: () => {
-      regime = (regime + 1) % REGIMES.length;
-      drawPlate();
-      sound.regime();
-    },
+    run: () => setRegime((regime + 1) % REGIMES.length),
   }));
 }
