@@ -32,6 +32,29 @@ import {
 import { AnxiousEyes, gazeAngles, gazeStrength } from './anxious-eyes.js';
 import { createSharedGaze, gazeSampleTime } from './shared-gaze.js';
 
+// Invalid transforms can reach the renderer through imported avatars or runtime animation.
+// Validate the complete rig before asking Three.js to compose world matrices.
+function hasFiniteTransformTree(root) {
+  if (!root?.isObject3D) return false;
+  let valid = true;
+  root.traverse(object => {
+    if (!valid) return;
+    const finite = value => Number.isFinite(value);
+    if (![object.position.x, object.position.y, object.position.z,
+      object.quaternion.x, object.quaternion.y, object.quaternion.z, object.quaternion.w,
+      object.scale.x, object.scale.y, object.scale.z].every(finite)) {
+      valid = false;
+      return;
+    }
+    if (object.matrixAutoUpdate === false && !object.matrix.elements.every(finite)) {
+      valid = false;
+      return;
+    }
+    if (object.morphTargetInfluences && !object.morphTargetInfluences.every(finite)) valid = false;
+  });
+  return valid;
+}
+
 // ほかの参加者・AIのアバターの AvatarController を作る関数を返す。エモートの定義と姿勢の付け方は、自分のもの（createPlayer の戻り値）を使う
 export const createControllerFactory = ({ resolveEmote, applyPose, remotePoseContext }) =>
   ({ root, actor, rig, height, humanoid }) =>
@@ -169,12 +192,20 @@ export class AvatarController {
   }
 
   updateSpringRuntime(dt, actor, manager, update, model = manager) {
+    if (!Number.isFinite(dt) || !hasFiniteTransformTree(actor)) return false;
     if (this.prepareSpringFrame(actor, model)) manager?.reset?.();
     update(Math.min(Math.max(dt, 0), 0.05));
+    return hasFiniteTransformTree(actor);
   }
 
   prepareSpringFrame(actor, model) {
+    if (!hasFiniteTransformTree(actor)) return false;
     actor.updateWorldMatrix(true, true);
+    let finiteWorld = true;
+    actor.traverse(object => {
+      if (!object.matrixWorld.elements.every(Number.isFinite)) finiteWorld = false;
+    });
+    if (!finiteWorld) return false;
     const position = actor.getWorldPosition(this.springProbe || actor.position.clone());
     const rotation = actor.getWorldQuaternion(this.rotationProbe || actor.quaternion.clone());
     const reset = this.springModel !== model || !this.springPosition ||
@@ -190,7 +221,8 @@ export class AvatarController {
 
   // 相手のアバター。共有用のモデルから作り直した視線・表情・揺れものを更新する
   updateSharedModel(dt, action, actionAge) {
-    this.humanoid?.update();
+    if (hasFiniteTransformTree(this.actor)) this.humanoid?.update();
+    if (!hasFiniteTransformTree(this.actor)) return;
     const reduced=reducedMotion.matches;
     const strength=gazeStrength(action.hotelGaze??action.hotelFear??0,reduced);
     this.gazeTime=strength>0?(gazeSampleTime(action.hotelGazeTime,actionAge)??this.gazeTime+Math.max(0,Math.min(dt,.1))):0;
