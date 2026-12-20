@@ -86,6 +86,8 @@
   "sample.shoji.chest": "収納箱",
   "sample.shoji.basket": "籠",
   "sample.shoji.jar": "壺",
+  "sample.shoji.breakablePot": "封じ壺",
+  "sample.shoji.smash": "持ち上げて投げる",
   "sample.shoji.surface": "置かれた物資",
   "sample.shoji.stand": "文机",
   "sample.shoji.liftCover": "めくる",

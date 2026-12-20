@@ -6,6 +6,7 @@ import { isSharedItemResource } from '../night-hotel/items.js';
 import { chaseLowPass, lowPassOverlap, interpolateChaseRoute } from '../night-hotel/chase-layout.js';
 import { createShojiSpatialMap, shojiChestLayout } from './spatial.js';
 import { searchLayout } from './search-layout.js';
+import { createBreakablePot, updateBreakablePot } from './breakable-pot.js';
 import { updateShojiDoor, shojiDoorPassable } from './door-state.js';
 import { shojiShelterLayout, futonShelter, tableShelter, requiresCover, shojiShelterContains } from './shelter-layout.js';
 import { charmModel, SHOJI_ITEMS } from './items.js';
@@ -397,7 +398,11 @@ export function createWhichShoji(group) {
         const { x } = entry, z = centre + entry.z;
         if (entry.surface) {
           const target = { x: SHOJI_ORIGIN.x + entry.targetX, z: SHOJI_ORIGIN.z + centre + entry.targetZ };
-          if (plan.loot) {
+          if (plan.loot && index > 2 && (index % 3 === 1 || index % 7 === 0) && entry.y <= .9) {
+            const pot = createBreakablePot(m, x, entry.y, z, entry.targetX, centre + entry.targetZ + (index % 2 ? .23 : -.23));
+            keep.add(pot.root);
+            chests.push({ room: index, slot, kind: 'breakablePot', lid: pot.lid, pot, z, target });
+          } else if (plan.loot) {
             const lid = moving(new THREE.Group());
             lid.position.set(x, entry.y, z); keep.add(lid);
             chests.push({ room: index, slot, kind: 'surface', lid, z, target });
@@ -769,6 +774,10 @@ export function createWhichShoji(group) {
     for (const charm of charms) charm.object.visible = !run?.charmTaken(charm.room);
     for (const chest of chests) {
       const opened = run?.searched(chest.room, chest.slot);
+      if (chest.kind === 'breakablePot') {
+        updateBreakablePot(chest, run, dt, reduced);
+        continue;
+      }
       if (chest.kind === 'surface') {
         const kind = run?.visibleSupply(chest.room, chest.slot);
         if (kind && !chest.loose) {

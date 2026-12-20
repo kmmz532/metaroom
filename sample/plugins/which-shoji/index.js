@@ -12,6 +12,9 @@ import { ledgerView, shojiResultView } from './views.js';
 import { createDoorCamera, keepCameraOutsideFurniture, updateCutaway } from '../../rooms/night-hotel/cutaway.js';
 import { playReach } from '../night-hotel/animation.js';
 import { motionDelay } from '../night-hotel/interaction-motion.js';
+import { potThrowAction } from './pot-motion.js';
+import { POT_READY } from '../../rooms/which-shoji/pot-motion.js';
+import { potParams } from '../../rooms/which-shoji/breakable-pot.js';
 import { createPassage } from './passage.js';
 import { threatWarningSound } from '../night-hotel/api/sound.js';
 import { slideUrl } from './sound.js';
@@ -55,12 +58,13 @@ export default function whichShoji() {
       const sound = createHotelSound(context.plugin('audio'), {
         reception: 'ryokan-reception',
         recordings: { 'loop-ryokan-reception': new URL('./assets/loop-ryokan-reception.mp3', import.meta.url).href,
-          'shoji-slide': slideUrl(), ...Object.fromEntries(['chest', 'basket', 'jar', 'stand'].map(kind => [`shoji-search-${kind}`, slideUrl(kind)])) }
+          'shoji-slide': slideUrl(), 'shoji-pot-smash': slideUrl('smash'), ...Object.fromEntries(['chest', 'basket', 'jar', 'stand'].map(kind => [`shoji-search-${kind}`, slideUrl(kind)])) }
       });
       const playSound = (kind, gain) => sound.play(({ key: 'pickup', empty: 'door-impact', failure: 'fail' })[kind] || kind, gain);
       const group = new THREE.Group();
       group.visible = false; scene.add(group);
       const world = createWhichShoji(group);
+      context.register('avatar-action', 'shoji-pot-throw', potThrowAction);
       const atmosphere = createHorrorAtmosphere(scene, { background: new THREE.Color(0x0c0908), fog: new THREE.FogExp2(0x0c0908, .075), ambient: .22 });
       const stamina = createStamina();
       const stage = createStageActor(player);
@@ -225,6 +229,11 @@ export default function whichShoji() {
         if (!pending) return;
         const current = pending;
         if (!active() || run !== current.run || localFailure()) { pending = null; return; }
+        if (current.walk) {
+          if (run.encounter || !stage.approachClear(player.group.position, current.walk)) { pending = null; return; }
+          if (stage.walkTo(current.walk, dt, 1.65)) { pending = null; current.act(); }
+          return;
+        }
         current.time -= dt;
         if (current.time <= 0) { pending = null; current.act(); }
       }
@@ -304,7 +313,7 @@ export default function whichShoji() {
           return true;
         }
       });
-      hooks.filter('player:walking', walking => walking || passage.walking() || Boolean(hiding?.closetFrame?.walking));
+      hooks.filter('player:walking', walking => walking || passage.walking() || Boolean(hiding?.closetFrame?.walking || pending?.walk));
       hooks.guard('action:find', () => !active() || !pending && !hiding);
       hooks.filter('render:rate', rate => outer()?.moving() || active() && (pending || hiding || world.entrance()?.moving() || world.doorsMoving()) ? Math.max(rate, 60) : rate);
       const inward = portal.add({
@@ -381,11 +390,32 @@ export default function whichShoji() {
         action() {
           const room = currentRoom();
           if (!active() || !run || localFailure() || run.encounter || run.next !== room) return null;
-          const chest = world.chests.filter(c => c.room === room && !run.searched(room, c.slot) && reachable(c.target))
+          const chest = world.chests.filter(c => c.room === room && !run.searched(room, c.slot) && reachable(c.target) && (c.kind !== 'breakablePot' || !run.potBroken(room, c.slot) || c.potReady))
             .sort((a, b) => Math.hypot(a.target.x - player.group.position.x, a.target.z - player.group.position.z) - Math.hypot(b.target.x - player.group.position.x, b.target.z - player.group.position.z))[0];
           if (!chest) return null;
-          return { target: chest.target, name: t('sample.shoji.' + (chest.kind ?? 'chest')), verb: t(chest.kind === 'surface' ? 'sample.shoji.take' : chest.kind === 'stand' ? 'sample.shoji.liftCover' : 'sample.shoji.search'), reach: 1.25, run: () => reachFor(chest.lid, chest.kind === 'surface' ? 'pickup' : 'reach', () => {
-            if (!active() || !run || currentRoom() !== room || !world.chests.includes(chest) || !reachable(chest.target)) return;
+          const pot = chest.kind === 'breakablePot', loose = chest.kind === 'surface' || pot && chest.potReady;
+          if (pot && !run.potBroken(room, chest.slot)) {
+            return { target: chest.target, name: t('sample.shoji.breakablePot'), verb: t('sample.shoji.smash'), reach: 1.25, run: () => {
+              if (pending || !active() || !run || localFailure() || currentRoom() !== room || !reachable(chest.target)) return;
+              const startThrow = () => {
+                if (!run || localFailure() || currentRoom() !== room || !world.chests.includes(chest) ||
+                    run.potBroken(room, chest.slot) || !reachable(chest.target)) return;
+                const params = potParams(chest);
+                if (!requestAction('break', room, chest.slot) && !run.breakPot(room, chest.slot)) return;
+                if (!reducedMotion.matches) {
+                  player.playEmote('shoji-pot-throw', potThrowAction(params), params);
+                  pending = { time: POT_READY, act: () => {}, run };
+                }
+              };
+              player.sitting.reset(); player.movement.resetPosture();
+              if (Math.hypot(player.group.position.x - chest.target.x, player.group.position.z - chest.target.z) > .25 &&
+                  stage.approachClear(player.group.position, chest.target)) {
+                pending = { walk: chest.target, act: startThrow, run };
+              } else startThrow();
+            } };
+          }
+          return { target: chest.target, name: t('sample.shoji.' + (loose ? 'surface' : chest.kind ?? 'chest')), verb: t(loose ? 'sample.shoji.take' : chest.kind === 'stand' ? 'sample.shoji.liftCover' : 'sample.shoji.search'), reach: 1.25, run: () => reachFor(pot ? chest.pot.drop : chest.lid, loose ? 'pickup' : 'reach', () => {
+            if (!active() || !run || currentRoom() !== room || !world.chests.includes(chest) || !reachable(chest.target) || pot && !chest.potReady) return;
             if (requestAction('search', room, chest.slot)) return;
             const result = run.search(room, chest.slot);
             if (result === 'full') { showToast(t('sample.shoji.full')); return; }
@@ -577,7 +607,7 @@ export default function whichShoji() {
         const remote = actor ?? remotes.find(p => p.id === id && p.action?.area === SHOJI_AREA);
         if (!remote?.position) return;
         const { kind, room, index } = data;
-        if (!['discard', 'use', 'door', 'search', 'charm', 'lamp'].includes(kind) || index < 0) return;
+        if (!['discard', 'use', 'door', 'search', 'break', 'charm', 'lamp'].includes(kind) || index < 0) return;
         if (world.roomAt(remote.position) !== room) return;
         if (kind === 'discard' || kind === 'use') {
           const item = run.inventoryFor(id)[index];
@@ -591,8 +621,8 @@ export default function whichShoji() {
           return changed;
         }
         if (room !== run.next) return;
-        const targets = { door: world.doors, search: world.chests, charm: world.charms, lamp: world.lamps };
-        const target = targets[kind]?.find(o => o.room === room && (kind === 'door' ? o.index === index : kind === 'search' ? o.slot === index : true));
+        const targets = { door: world.doors, search: world.chests, break: world.chests, charm: world.charms, lamp: world.lamps };
+        const target = targets[kind]?.find(o => o.room === room && (kind === 'door' ? o.index === index : (kind === 'search' || kind === 'break') ? o.slot === index : true));
         if (!target || !shortApproach(remote.position, target.target, 1.65) || !clearApproach(remote.position, target.target, world.colliders())) return;
         let changed;
         if (kind === 'door') {
@@ -605,7 +635,10 @@ export default function whichShoji() {
           if (result === 'wrong') target.timeout = chapterAt(room).wrongSeconds;
           else if (result === 'seal') target.confirmed = true;
           else world.markProgress(run.next, run.firstDoor);
+        } else if (kind === 'break') {
+          changed = target.kind === 'breakablePot' && run.breakPot(room, index, id);
         } else if (kind === 'search') {
+          if (target.kind === 'breakablePot' && !target.potReady) return false;
           const result = run.search(room, index, id); changed = Boolean(result && result !== 'full');
         }
         else if (kind === 'charm') changed = run.collectCharm(room, id);
@@ -729,7 +762,7 @@ export default function whichShoji() {
         // Newly streamed rooms establish a baseline without replaying old sounds.
         for (const chest of world.chests) {
           const opened = run.searched(chest.room, chest.slot);
-          if (opened && chest.soundOpened === false && chest.kind !== 'surface') {
+          if (opened && chest.soundOpened === false && chest.kind !== 'surface' && chest.kind !== 'breakablePot') {
             sound.play(`shoji-search-${chest.kind ?? 'chest'}`, .45, undefined, chest.target);
           }
           chest.soundOpened = opened;
@@ -752,6 +785,7 @@ export default function whichShoji() {
           if (spot && !closetTransitions.some(item => item.shelter === spot)) closetTransitions.push({ shelter: spot, open: THREE.MathUtils.clamp(peer.action.shojiClosetOpen, 0, 1) });
         }
         world.update(dt, camera, cameraRoom, reducedMotion.matches, run, occupiedRooms, concealed, lightSources, closetTransitions);
+        for (const chest of world.chests) if (chest.pot?.justImpacted) sound.play('shoji-pot-smash', .75, undefined, chest.target);
         const vibration = shojiVibration(run.encounter, room);
         rattleClock = Math.max(0, rattleClock - step);
         if (vibration > .28 && rattleClock === 0) {

@@ -108,3 +108,19 @@ test('fabric shelters lower the body before crossing the furniture and reverse o
     assert.equal(fabricMotionFrame(kind, 0, false, true).done, true);
   }
 });
+
+import { potMotionFrame, POT_CONTACT, POT_RELEASE, POT_IMPACT } from '../rooms/which-shoji/pot-motion.js';
+import { potThrowAction } from '../plugins/which-shoji/pot-motion.js';
+test('sealed pot motion contacts, lifts, releases, falls, and finishes without a discontinuity', () => {
+  const start = [2,.6,1], impact = [1,.025,1];
+  assert.deepEqual(potMotionFrame(start, impact, POT_CONTACT).position, start);
+  const beforeRelease = potMotionFrame(start, impact, POT_RELEASE - .00001);
+  const release = potMotionFrame(start, impact, POT_RELEASE);
+  assert.ok(release.position[1] > start[1]);
+  assert.ok(Math.hypot(...release.position.map((v,i) => v - beforeRelease.position[i])) < .001);
+  assert.equal(potMotionFrame(start, impact, POT_IMPACT - .01).shattered, false);
+  assert.equal(potMotionFrame(start, impact, POT_IMPACT).shattered, true);
+  const action = potThrowAction({start,impact});
+  assert.ok(action.aim(.5).rightTarget.isVector3);
+  assert.equal(potThrowAction({start,impact:[99,0,0]}), null);
+});

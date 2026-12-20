@@ -18,7 +18,12 @@ export function slideUrl(kind = 'slide') {
       .22 * Math.sin(2 * Math.PI * 415 * stop) * Math.exp(-stop / .018) + .3 * low * Math.exp(-stop / .012));
     const envelope = Math.sin(Math.PI * Math.min(1, t / .45)) ** 2 * Number(t < .45);
     const tap = (frequency, decay) => Math.sin(2 * Math.PI * frequency * t) * Math.exp(-t / decay) * Math.min(1, t / .003);
-    const sample = kind === 'jar' ? .35 * tap(830, .09) + .18 * tap(1240, .05) + .15 * low * envelope :
+    const ceramic = (offset, f, decay) => {
+      const age = t - offset;
+      return age < 0 ? 0 : Math.min(1, age / .0015) * Math.exp(-age / decay) * (Math.sin(2 * Math.PI * f * age) * .35 + (white - low) * .65);
+    };
+    const sample = kind === 'smash' ? .8 * ceramic(0, 2100, .035) + .36 * ceramic(.045, 3400, .045) + .23 * ceramic(.13, 2700, .06) + .17 * ceramic(.26, 1750, .035) :
+      kind === 'jar' ? .35 * tap(830, .09) + .18 * tap(1240, .05) + .15 * low * envelope :
       kind === 'basket' ? .55 * (white - low) * envelope * (.7 + .3 * Math.sin(t * 160)) :
       kind === 'stand' ? .3 * (white - lower) * envelope :
       kind === 'chest' ? .4 * tap(150, .045) + .2 * tap(330, .025) + .4 * (low - lower) * envelope :

@@ -26,7 +26,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   };
   let wards = 0, penalty = null, firstDoor = null;
   const visited = new Set(), searched = new Map(), keyRooms = new Set(), wrongs = new Map(), cursed = new Set();
-  const charmsTaken = new Set(), blackouts = new Set(), dimmed = new Map();
+  const brokenPots = new Set(), charmsTaken = new Set(), blackouts = new Set(), dimmed = new Map();
   const startEncounter = (room, kind) => {
     still = 0;
     encounter = { room, kind, phase: 'warning', time: 0, pass: 0, duration: kind === 'chase' ? 2.5 : timing.warning };
@@ -147,12 +147,13 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   return {
     seed: seed >>> 0, plan, start, difficulty,
     snapshot() {
-      return { seed: seed >>> 0, start, difficulty, next, firstDoor, mistakes, complete, failure, encounter: encounter && { ...encounter }, step, survived, keys, elapsed, checkpoint, inventory: inventory.slice(), bags: [...bags].map(([id, items]) => [id, items.slice()]), eliminated: [...eliminated], lanterns: [...lanterns], wards, penalty, visited: [...visited], searched: [...searched].map(([room, slots]) => [room, [...slots]]), keyRooms: [...keyRooms], charmsTaken: [...charmsTaken], blackouts: [...blackouts], dimmed: [...dimmed], cooldown, still, wrongs: [...wrongs], cursed: [...cursed] };
+      return { seed: seed >>> 0, start, difficulty, next, firstDoor, mistakes, complete, failure, encounter: encounter && { ...encounter }, step, survived, keys, elapsed, checkpoint, inventory: inventory.slice(), bags: [...bags].map(([id, items]) => [id, items.slice()]), eliminated: [...eliminated], lanterns: [...lanterns], wards, penalty, visited: [...visited], searched: [...searched].map(([room, slots]) => [room, [...slots]]), keyRooms: [...keyRooms], charmsTaken: [...charmsTaken], brokenPots: [...brokenPots], blackouts: [...blackouts], dimmed: [...dimmed], cooldown, still, wrongs: [...wrongs], cursed: [...cursed] };
     },
     applySnapshot(state) {
       if (!state || state.seed !== (seed >>> 0) || state.start !== start || state.difficulty !== difficulty || !Number.isInteger(state.next) || state.next < start || state.next > ROOM_COUNT) return false;
       const arrays = ['inventory', 'visited', 'searched', 'keyRooms', 'charmsTaken', 'blackouts', 'dimmed', 'wrongs', 'cursed'];
       if (arrays.some(key => !Array.isArray(state[key])) || state.inventory.length > 4 || state.inventory.some(item => !ITEMS.includes(item))) return false;
+      if (state.brokenPots !== undefined && (!Array.isArray(state.brokenPots) || state.brokenPots.some(room => !Number.isInteger(room) || !plan[room]?.loot))) return false;
       if (state.bags !== undefined && (!Array.isArray(state.bags) || state.bags.some(pair => !Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || !Array.isArray(pair[1]) || pair[1].length > 4 || pair[1].some(item => !ITEMS.includes(item))))) return false;
       if (state.eliminated !== undefined && (!Array.isArray(state.eliminated) || state.eliminated.some(pair => !Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || !pair[1] || !Number.isInteger(pair[1].room) || typeof pair[1].reason !== 'string'))) return false;
       if (state.lanterns !== undefined && (!Array.isArray(state.lanterns) ||
@@ -171,7 +172,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       for (const [id, seconds] of state.lanterns ?? []) lanterns.set(id, seconds);
       bags.clear();
       for (const [id, items] of state.bags ?? []) bags.set(id, items.slice());
-      for (const [target, values] of [[visited,state.visited],[keyRooms,state.keyRooms],[charmsTaken,state.charmsTaken],[blackouts,state.blackouts],[cursed,state.cursed]]) { target.clear(); for (const value of values) target.add(value); }
+      for (const [target, values] of [[visited,state.visited],[keyRooms,state.keyRooms],[charmsTaken,state.charmsTaken],[brokenPots,state.brokenPots ?? []],[blackouts,state.blackouts],[cursed,state.cursed]]) { target.clear(); for (const value of values) target.add(value); }
       for (const [target, values] of [[searched,state.searched.map(([room,slots]) => [room,new Set(slots)])],[dimmed,state.dimmed],[wrongs,state.wrongs]]) { target.clear(); for (const [key,value] of values) target.set(key,value); }
       return true;
     },
@@ -231,6 +232,15 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     },
     discoveredItem(room, index) {
       return searched.get(room)?.has(index) ? searchItem(room, index) : null;
+    },
+    potBroken(room, index) { return plan[room]?.keySlot === index && brokenPots.has(room); },
+    breakPot(room, index, id = 'local') {
+      if (eliminated.has(id) || failure || complete || room !== next || !plan[room]?.loot ||
+          plan[room].keySlot !== index || searched.get(room)?.has(index) || brokenPots.has(room)) return false;
+      visit(room);
+      if (encounter) return false;
+      brokenPots.add(room);
+      return true;
     },
     searched(room, index) { return searched.get(room)?.has(index) ?? false; },
     search(room, index, id = 'local') {

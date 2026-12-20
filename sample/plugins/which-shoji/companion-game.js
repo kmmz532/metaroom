@@ -1,3 +1,5 @@
+import { potParams } from '../../rooms/which-shoji/breakable-pot.js';
+import { POT_READY } from '../../rooms/which-shoji/pot-motion.js';
 import { createStamina } from '../night-hotel/api/stamina.js';
 import { requiresCover, shojiShelterContains } from '../../rooms/which-shoji/shelter-layout.js';
 import { fearAction, fearLevel } from '../night-hotel/api/fear-state.js';
@@ -115,7 +117,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       const level = contains(at) ? fearLevel(shojiFearPhase(fearRun, room, Boolean(run?.failureFor(body.id)), startled)) : 0;
       if (gesture && (gesture.time -= dt) <= 0) gesture = null;
       const base = {
-        order, say: [], action: { area: SHOJI_AREA, ...fearAction(level), ...(gesture && { id: 'hotel-reach', params: gesture.params }) },
+        order, say: [], action: { area: SHOJI_AREA, ...fearAction(level), ...(gesture && { id: gesture.id ?? 'hotel-reach', params: gesture.params }) },
         // Respect the same expression preference as the hotel companion.
         present: (shown, { expressive }) => { if (!expressive) Object.assign(shown, fearAction(0)); }
       };
@@ -227,14 +229,15 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       const perform = (kind, target, index = 0) => {
         if (!target) return intent({});
         busy = true;
-        if (reachable(at, target.target, kind === 'door' ? 1.45 : 1.25)) {
+        if (reachable(at, target.target, kind === 'door' ? 1.45 : kind === 'break' ? .4 : 1.25)) {
           const mistakes = run.mistakes;
           const done = act(body.id, kind, room, index, body);
           if (hard && kind === 'door' && run.mistakes > mistakes && run.penalty === 'fright') stamina.fright();
-          if (done) gesture = { time: 1.1, params: { position: [target.target.x, kind === 'search' ? .4 : 1, target.target.z], mode: kind === 'charm' ? 'pickup' : 'reach', prop: '' } };
+          if (done) gesture = kind === 'break' ? { id: 'shoji-pot-throw', time: POT_READY, params: potParams(target) } :
+            { time: 1.1, params: { position: [target.target.x, kind === 'search' ? .4 : 1, target.target.z], mode: kind === 'charm' || target.potReady || target.kind === 'surface' ? 'pickup' : 'reach', prop: '' } };
           return intent({ busy: true, face: target.target, order: done && order === 'open' && run.next !== room ? 'follow' : order });
         }
-        return go(target.target, { busy: true, accept: p => reachable(p, target.target, kind === 'door' ? 1.45 : 1.25) });
+        return go(target.target, { busy: true, accept: p => reachable(p, target.target, kind === 'door' ? 1.45 : kind === 'break' ? .4 : 1.25) });
       };
       const shelterKey = spot => `${spot.room}:${spot.target.x}:${spot.target.z}`;
       const see = target => canSee(run, body, target);
@@ -367,7 +370,13 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       const needsKey = plan.mode === 'key' && !run.hasKey(room);
       if (needsKey || wantsSupplies) {
         const chest = closest(world.chests, at, room, c => !run.searched(room, c.slot) && (!hard || discovered.has(`${room}:${c.slot}`)));
-        if (chest) return perform('search', chest, chest.slot);
+        if (chest) {
+          if (chest.kind === 'breakablePot') {
+            if (!run.potBroken(room, chest.slot)) return perform('break', chest, chest.slot);
+            if (!chest.potReady) return intent({ busy: true, face: chest.target });
+          }
+          return perform('search', chest, chest.slot);
+        }
         if (needsKey) {
           // Explore the room rather than targeting an unseen container.
           if (hard) return explore();

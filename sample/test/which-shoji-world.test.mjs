@@ -93,6 +93,52 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     assert.equal(supplyRun.search(2, supply.slot), 'charm');
     world.update(.016, supplyCamera, 2, false, supplyRun);
     assert.equal(supply.loose.visible, false);
+    // Sealed jars only occupy guaranteed supply slots. The actual object is
+    // lifted, thrown and shattered before a second interaction can collect it.
+    let potChest, potRoom;
+    for (let i = 4; i < 100 && !potChest; i++) {
+      if (!plan[i].loot || i % 3 !== 1 && i % 7 !== 0) continue;
+      world.reset(plan, i);
+      potChest = world.chests.find(c => c.room === i && c.kind === 'breakablePot');
+      if (potChest) potRoom = i;
+    }
+    assert.ok(potChest);
+    const potRun = createShojiRun(73, potRoom);
+    const potCamera = { position: { ...world.spawn(potRoom), y: 1.5 } };
+    world.update(.016, potCamera, potRoom, false, potRun);
+    const initialY = potChest.lid.position.y;
+    assert.equal(potChest.loose, undefined);
+    assert.equal(potRun.breakPot(potRoom, (potChest.slot + 1) % 3), false);
+    assert.equal(potRun.breakPot(potRoom, potChest.slot), true);
+    assert.equal(potRun.breakPot(potRoom, potChest.slot), false);
+    world.update(.2, potCamera, potRoom, false, potRun);
+    assert.equal(potChest.lid.position.y, initialY);
+    world.update(.6, potCamera, potRoom, false, potRun);
+    assert.ok(potChest.lid.position.y > initialY);
+    world.update(.76, potCamera, potRoom, false, potRun);
+    assert.equal(potChest.lid.visible, false);
+    assert.ok(potChest.pot.shards.every(shard => shard.visible));
+    assert.equal(potChest.pot.justImpacted, true);
+    assert.equal(potChest.potReady, false);
+    world.update(.3, potCamera, potRoom, false, potRun);
+    assert.ok(potChest.potReady && potChest.loose.visible);
+    assert.equal(potChest.pot.justImpacted, false);
+    assert.deepEqual(potRun.inventory, []);
+    const mirror = createShojiRun(73, potRoom);
+    assert.ok(mirror.applySnapshot(potRun.snapshot()));
+    assert.ok(mirror.potBroken(potRoom, potChest.slot));
+    const item = potRun.visibleSupply(potRoom, potChest.slot);
+    assert.notEqual(item, 'empty');
+    assert.equal(potRun.search(potRoom, potChest.slot), item);
+    world.update(.016, potCamera, potRoom, false, potRun);
+    assert.equal(potChest.loose.visible, false);
+    assert.equal(potRun.search(potRoom, potChest.slot), null);
+    // Reloaded rooms reconstruct the shards and item without replaying break audio.
+    world.reset(plan, potRoom);
+    world.update(.016, potCamera, potRoom, false, mirror);
+    const restored = world.chests.find(c => c.room === potRoom && c.kind === 'breakablePot');
+    assert.ok(restored.potReady && restored.loose.visible);
+    assert.equal(restored.pot.justImpacted, false);
     world.reset(plan);
     // A missing-crest room shows both wrong crests, one scroll on each wall.
     world.update(.016, camera, 3);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 
-export function installMeteorStrike({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, wall, trim, colliders, host, nameplate }) {
+export function installMeteorStrike({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, wall, trim, colliders, partitions, host, nameplate }) {
   // B: a meteor timing game in the north-west corner. One button starts a
   // ten-round game and strikes each round: stop the comet inside the golden
   // arc to score, with accuracy points, a streak bonus, a shrinking target
