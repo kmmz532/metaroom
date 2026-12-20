@@ -535,7 +535,7 @@ export default function whichShoji() {
       hooks.on('multiplayer:remotes', list => { remotes = list; });
       const spectatorTarget = () => partyPeers().find(peer => peer.position && !run?.failureFor(partyId(peer.id)));
       const spectating = () => active() && Boolean(localFailure() && !run?.failure && !run?.complete && spectatorTarget());
-      const horrorPhase = () => shojiHorrorPhase(run, Boolean(localFailure()));
+      const horrorPhase = () => shojiHorrorPhase(run, Boolean(localFailure() && !spectating()));
       const visualFearPhase = () => {
         if (!active() || !run || spectating()) return 'safe';
         const room = currentRoom();
@@ -819,11 +819,11 @@ export default function whichShoji() {
         fearExpression.set(level > 0, level, visualFearPhase());
         fearExpression.update(step);
         // The music follows the run, not the player: opening a door moves it on.
-        sound.update(step, { phase, room: run.next + 1, hidden, chaseTime: e?.time }, name => sound.play(name, .22));
-        gameHud.dataset.phase = spectating() ? 'spectating' : localFailure() ? 'failed' : e?.phase === 'gap' ? 'rebound' : e?.kind === 'chase' && e.phase === 'warning' ? 'chase-intro' : e?.phase || 'playing';
-        gameHud.dataset.hidden = String(hidden);
-        gameHud.dataset.covered = String(localCovered && player.firstPerson());
-        gameHud.dataset.coverKind = occupiedShelter()?.kind ?? '';
+        sound.update(step, { phase, room: run.next + 1, hidden: spectating() ? Boolean(spectatorTarget()?.action?.shojiCovered) : hidden, chaseTime: e?.time }, name => sound.play(name, .22));
+        gameHud.dataset.phase = localFailure() && !spectating() ? 'failed' : e?.phase === 'gap' ? 'rebound' : e?.kind === 'chase' && e.phase === 'warning' ? 'chase-intro' : e?.phase || 'playing';
+        gameHud.dataset.hidden = String(spectating() ? Boolean(spectatorTarget()?.action?.shojiCovered) : hidden);
+        gameHud.dataset.covered = String(!spectating() && localCovered && player.firstPerson());
+        gameHud.dataset.coverKind = spectating() ? '' : occupiedShelter()?.kind ?? '';
         // A chase spans multiple rooms; its opening cue belongs to the encounter, not each door.
         const cue = e?.kind === 'chase' && e.phase === 'chase' ? 'chase' : e ? e.room + ':' + e.phase + ':' + e.pass : '';
         if (cue !== lastCue) {
