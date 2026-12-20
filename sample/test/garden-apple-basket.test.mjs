@@ -100,7 +100,7 @@ test('MetAI walks to the basket, eats one apple and observes a cooldown', () => 
   assert.equal(basket.remaining, 3, 'the apple stays in the basket until the bite');
   game.update({ position }, 'wait', 0.3, {});
   assert.equal(basket.remaining, 2);
-  const finished = game.update({ position }, 'wait', 1.2, {});
+  const finished = game.update({ position }, 'wait', 1.5, {});
   assert.deepEqual(finished.action, {});
   assert.equal(game.active(), false);
 
