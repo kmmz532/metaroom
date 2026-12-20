@@ -738,7 +738,7 @@ export default function whichShoji() {
         gameHud.hidden = !playing;
         if (!playing || !localFailure() || spectating()) renderFailureFrame(gameHud, curtain, null);
         progress.hidden = !playing;
-        if (!playing) { curtain.hidden = true; if (ledger.active()) ledger.close({ instant: true }); return; }
+        if (!playing) { heldLantern.visible = false; for (const model of remoteLanterns.values()) model.visible = false; lanternControl.hidden = true; curtain.hidden = true; if (ledger.active()) ledger.close({ instant: true }); return; }
         if (run.next !== 0 && ledger.active()) ledger.close({ instant: true });
         const room = currentRoom(), pos = player.group.position;
         const speed = previousPosition ? Math.hypot(pos.x - previousPosition.x, pos.y - previousPosition.y, pos.z - previousPosition.z) / Math.max(.001, dt) : 0;
