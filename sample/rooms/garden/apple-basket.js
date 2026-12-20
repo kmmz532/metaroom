@@ -1,0 +1,175 @@
+import * as THREE from 'three';
+
+export const APPLE_COUNT = 3;
+export const APPLE_EAT_ACTION_ID = 'garden-eat-apple';
+
+export function clampAppleCount(value) {
+  return Number.isInteger(value) ? Math.max(0, Math.min(APPLE_COUNT, value)) : APPLE_COUNT;
+}
+
+// A small woven basket with three separately removable apples.
+export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.35 }) {
+  const root = new THREE.Group();
+  root.position.set(position.x, position.y, position.z);
+  parent.add(root);
+
+  const wicker = new THREE.MeshStandardMaterial({ color: 0xa66b35, roughness: 0.88 });
+  const wickerLight = new THREE.MeshStandardMaterial({ color: 0xc18a4e, roughness: 0.82 });
+  const baseMaterial = new THREE.MeshStandardMaterial({ color: 0x704321, roughness: 0.9 });
+  const appleMaterials = [
+    new THREE.MeshStandardMaterial({ color: 0xc92f2b, roughness: 0.34 }),
+    new THREE.MeshStandardMaterial({ color: 0xe04a2f, roughness: 0.34 }),
+    new THREE.MeshStandardMaterial({ color: 0xb91f2b, roughness: 0.34 })
+  ];
+  const stemMaterial = new THREE.MeshStandardMaterial({ color: 0x5d3b22, roughness: 0.9 });
+  const leafMaterial = new THREE.MeshStandardMaterial({ color: 0x477c37, roughness: 0.7 });
+
+  const addMesh = (geometry, material, x, y, z, target = root) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    target.add(mesh);
+    return mesh;
+  };
+
+  // Open, slightly flared basket body.
+  const bodyGeometry = new THREE.LatheGeometry([
+    new THREE.Vector2(0.19, 0.015),
+    new THREE.Vector2(0.235, 0.035),
+    new THREE.Vector2(0.265, 0.12),
+    new THREE.Vector2(0.305, 0.215),
+    new THREE.Vector2(0.31, 0.24)
+  ], 36);
+  addMesh(bodyGeometry, wicker, 0, 0, 0);
+  addMesh(new THREE.CylinderGeometry(0.205, 0.205, 0.035, 32), baseMaterial, 0, 0.025, 0);
+
+  // Woven bands and upright ribs.
+  for (const [radius, y, thickness] of [[0.25, 0.09, 0.008], [0.28, 0.16, 0.008], [0.31, 0.235, 0.012]]) {
+    const band = addMesh(new THREE.TorusGeometry(radius, thickness, 7, 40), wickerLight, 0, y, 0);
+    band.rotation.x = Math.PI / 2;
+  }
+  const ribGeometry = new THREE.CylinderGeometry(0.009, 0.011, 0.19, 6);
+  for (let i = 0; i < 14; i++) {
+    const angle = (i / 14) * Math.PI * 2;
+    const radius = 0.267;
+    addMesh(ribGeometry, i % 2 ? wickerLight : wicker,
+      Math.cos(angle) * radius, 0.13, Math.sin(angle) * radius);
+  }
+
+  // A rounded handle behind the fruit.
+  const handleCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.27, 0.18, -0.19),
+    new THREE.Vector3(-0.25, 0.4, -0.19),
+    new THREE.Vector3(-0.13, 0.57, -0.19),
+    new THREE.Vector3(0, 0.61, -0.19),
+    new THREE.Vector3(0.13, 0.57, -0.19),
+    new THREE.Vector3(0.25, 0.4, -0.19),
+    new THREE.Vector3(0.27, 0.18, -0.19)
+  ]);
+  addMesh(new THREE.TubeGeometry(handleCurve, 36, 0.014, 7, false), wickerLight, 0, 0, 0);
+
+  const apples = [];
+  const appleGeometry = new THREE.SphereGeometry(0.12, 18, 14);
+  const stemGeometry = new THREE.CylinderGeometry(0.006, 0.008, 0.045, 6);
+  const leafGeometry = new THREE.SphereGeometry(0.035, 10, 7);
+  const appleSpots = [
+    { x: -0.13, z: 0.045, y: 0.235 },
+    { x: 0.13, z: 0.045, y: 0.235 },
+    { x: 0, z: -0.105, y: 0.245 }
+  ];
+  appleSpots.forEach((spot, index) => {
+    const apple = new THREE.Group();
+    apple.position.set(spot.x, spot.y, spot.z);
+    root.add(apple);
+    const fruit = addMesh(appleGeometry, appleMaterials[index], 0, 0.075, 0, apple);
+    fruit.scale.set(1, 1.05, 0.94);
+    addMesh(stemGeometry, stemMaterial, 0, 0.19, 0, apple);
+    const leaf = addMesh(leafGeometry, leafMaterial, 0.026, 0.19, 0.018, apple);
+    leaf.scale.set(1.4, 0.35, 0.65);
+    leaf.rotation.z = -0.35;
+    apples.push(apple);
+  });
+
+  let remaining = APPLE_COUNT;
+  function setRemaining(value) {
+    remaining = clampAppleCount(value);
+    apples.forEach((apple, index) => { apple.visible = index < remaining; });
+    return remaining;
+  }
+
+  return {
+    root,
+    apples,
+    setRemaining,
+    get remaining() { return remaining; },
+    dispose() {
+      root.removeFromParent();
+      for (const child of root.children) {
+        child.traverse(object => {
+          if (object.geometry) object.geometry.dispose();
+        });
+      }
+      for (const material of [wicker, wickerLight, baseMaterial, ...appleMaterials, stemMaterial, leafMaterial])
+        material.dispose();
+    }
+  };
+}
+
+// Reusable hand-to-mouth motion. The player uses its local rig; remote players
+// use the rig and actor supplied by AvatarController.
+export function createAppleEatingAction(player = null) {
+  const shoulder = new THREE.Vector3();
+  const headPosition = new THREE.Vector3();
+  const mouth = new THREE.Vector3();
+  const target = new THREE.Vector3();
+  const rest = new THREE.Vector3();
+  const forward = new THREE.Vector3();
+  const right = new THREE.Vector3();
+  const bend = new THREE.Vector3();
+  const actorRotation = new THREE.Quaternion();
+  const headRotation = new THREE.Quaternion();
+  const mouthOffset = new THREE.Vector3(0, -0.065, 0.105);
+  const smooth = (value, from, to) => THREE.MathUtils.smoothstep(value, from, to);
+
+  return {
+    duration: 1.8,
+    blendTime: 0.16,
+    showHands: true,
+    grip: (time) => 0.9 * smooth(time, 0.16, 0.42) * (1 - smooth(time, 1.52, 1.78)),
+    body: (time) => ({ lean: 2 + Math.sin(time * 10) * 1.1 }),
+    aim(time, context = null) {
+      const rig = context?.rig ?? (player?.avatar?.bones || player?.avatar?.defaultParts);
+      const actor = context?.actor ?? player?.group;
+      if (!rig?.head?.bone || !rig.rightUpperArm?.bone || !rig.rightLowerArm?.bone || !rig.rightHand || !actor)
+        return {};
+
+      actor.updateWorldMatrix(true, true);
+      actor.getWorldQuaternion(actorRotation);
+      forward.set(0, 0, 1).applyQuaternion(actorRotation).normalize();
+      right.set(1, 0, 0).applyQuaternion(actorRotation).normalize();
+      rig.head.bone.getWorldPosition(headPosition);
+      rig.head.bone.getWorldQuaternion(headRotation);
+      mouth.copy(headPosition).add(mouthOffset.clone().applyQuaternion(headRotation));
+      rig.rightUpperArm.bone.getWorldPosition(shoulder);
+
+      // Lift the apple from chest height to the mouth, with a subtle chewing motion.
+      rest.copy(shoulder).addScaledVector(forward, 0.2).addScaledVector(right, 0.06);
+      target.copy(mouth).addScaledVector(forward, 0.045).addScaledVector(right, 0.085);
+      const raise = smooth(time, 0.12, 0.58);
+      target.lerp(rest, 1 - raise);
+      const chew = smooth(time, 0.58, 0.82) * (1 - smooth(time, 1.42, 1.75));
+      target.addScaledVector(forward, Math.sin(time * 13) * 0.012 * chew);
+      target.y += Math.sin(time * 17) * 0.008 * chew;
+
+      bend.copy(forward).multiplyScalar(0.35).addScaledVector(right, 0.7).add(new THREE.Vector3(0, -1, 0)).normalize();
+      const weight = smooth(time, 0.04, 0.24) * (1 - smooth(time, 1.58, 1.8));
+      return {
+        rightTarget: target,
+        rightBend: bend,
+        rightPalm: [0, -1, 0.18],
+        weight
+      };
+    }
+  };
+}
