@@ -25,7 +25,7 @@ export const AI_TEST_BOUNDS = {
   minZ: AI_TEST_ORIGIN.z - 42, maxZ: AI_TEST_ORIGIN.z + 6
 };
 
-export function installAiTestRoom(app, gardenGroup, auto = true) {
+export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = null) {
   const { host, scene, hooks, t } = app;
   const text = (key, values) => t('sample.aiTest.' + key, values);
   // An exhibit the visitor can operate. describe() returns the target, reach, name, verb and run.
@@ -83,7 +83,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   const colliders = [];
   const seats = [];
   const { credit, nameplate } = createGalleryCredits({ x, z, group, wood, canvasTexture });
-  const context = { x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, trim, wood, frame, colliders, partitions, seats, host, credit, nameplate };
+  const context = { x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, trim, wood, frame, colliders, partitions, seats, host, localPlayer, credit, nameplate };
   const { sculpture, display } = installCommonExhibits(context);
   installScienceExhibits({ ...context, sculpture, display });
   installWorkshopExhibits(context);
