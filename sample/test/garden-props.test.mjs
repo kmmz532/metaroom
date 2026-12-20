@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { GARDEN_PATHS, centerline } from '../rooms/garden/layout.js';
 import { pavingGeometry, rackHeight } from '../rooms/garden/features.js';
-import { createKit, bench, panelPosts } from '../rooms/garden/kit.js';
+import { createKit, bench, panelPosts, shrub } from '../rooms/garden/kit.js';
 import { createFountainSound, fountainLevel } from '../rooms/garden/fountain-sound.js';
 
 const mat = new THREE.MeshBasicMaterial();
-const materials = { wood: mat, metal: mat };
+const materials = { wood: mat, metal: mat, leaves: [mat, mat, mat] };
 const kitAt = () => createKit(new THREE.Group(), { x: 0, z: 0 }, materials);
 
 test('every path is paved with faces that look up, along its whole length', () => {
@@ -21,6 +21,13 @@ test('every path is paved with faces that look up, along its whole length', () =
       assert.ok(ray.intersectObject(mesh).length, `${path.id} is missing at ${x},${z}`);
     }
   }
+});
+
+test('decorative shrubs do not add collision bounds', () => {
+  const kit = kitAt();
+  shrub(kit, materials, 2, -3, 4);
+  assert.ok(kit.group.children.length > 0);
+  assert.deepEqual(kit.colliders, []);
 });
 
 test('bench back slats are carried by uprights that reach the seat frame', () => {
