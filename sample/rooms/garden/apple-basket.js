@@ -511,6 +511,16 @@ export function createAppleEatingAction(player = null) {
     duration: 2.25,
     blendTime: 0.16,
     showHands: true,
+    // Apply after AvatarController's normal expression update, otherwise idle/joy expressions overwrite chewing.
+    face(time, context = null) {
+      const firstBite = 0.82 * smooth(time, 0.48, 0.55) * (1 - smooth(time, 0.68, 0.78));
+      const chewEnvelope = smooth(time, 0.82, 0.98) * (1 - smooth(time, 1.72, 1.94));
+      const chewBeat = Math.sin((time - 0.88) * Math.PI * 2 * 2.7);
+      const chewOpen = 0.12 + 0.28 * Math.max(0, chewBeat) + 0.08 * Math.max(0, -chewBeat);
+      const swallow = 0.2 * smooth(time, 1.72, 1.86) * (1 - smooth(time, 1.9, 2.02));
+      const mouthOpen = Math.max(firstBite, chewOpen * chewEnvelope, swallow);
+      setAppleChewPose(context?.actor ?? player?.group, mouthOpen, player, mouthBaselines);
+    },
     grip: time => 0.92 * smooth(time, 0.2, 0.48) * (1 - smooth(time, 1.82, 2.16)),
     body: time => {
       const lift = smooth(time, 0.12, 0.62) * (1 - smooth(time, 1.82, 2.2));
@@ -543,8 +553,6 @@ export function createAppleEatingAction(player = null) {
       const chewOpen = 0.12 + 0.28 * Math.max(0, chewBeat) + 0.08 * Math.max(0, -chewBeat);
       const swallow = 0.2 * smooth(time, 1.72, 1.86) * (1 - smooth(time, 1.9, 2.02));
       const mouthOpen = Math.max(firstBite, chewOpen * chewEnvelope, swallow);
-      setAppleChewPose(actor, mouthOpen, player, mouthBaselines);
-
       actor.updateWorldMatrix(true, true);
       actor.getWorldQuaternion(actorRotation);
       forward.set(0, 0, 1).applyQuaternion(actorRotation).normalize();
@@ -569,7 +577,6 @@ export function createAppleEatingAction(player = null) {
 
       bend.copy(forward).multiplyScalar(0.35).addScaledVector(right, 0.7).add(new THREE.Vector3(0, -1, 0)).normalize();
       const weight = smooth(time, 0.04, 0.24) * (1 - smooth(time, 2.02, 2.25));
-      if (time >= 2.25) setAppleChewPose(actor, 0, player, mouthBaselines);
       return { rightTarget: target, rightBend: bend, rightPalm: [0, -1, 0.18], weight };
     }
   };
