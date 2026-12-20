@@ -64,4 +64,4 @@ VelocityはBackendへプレイヤー情報を転送する方式として、Moder
 - Portal経由の悪意あるURL、Redirect、DNS Rebinding対策。
 - World移動中のセッション維持と再接続。
 
-関連：[../world-navigation.md](../world-navigation.md)、[../runtime.md](../runtime.md)、[../distribution-and-authority.md](../distribution-and-authority.md)。
+関連：[../world-navigation.md](../world-navigation.md)、[../architecture.md](../architecture.md)。
