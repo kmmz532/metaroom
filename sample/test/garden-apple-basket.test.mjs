@@ -7,6 +7,7 @@ import {
   createAppleBasket,
   createAppleEatingAction,
   createApplePickupAction,
+  createAppleHoldingAction,
   createAppleBasketAiGame
 } from '../rooms/garden/apple-basket.js';
 
@@ -77,6 +78,22 @@ test('the eating action raises the right hand from the chest to the mouth', () =
   assert.equal(action.showHands, true);
 });
 
+
+test('the held apple remains in a raised grip pose after pickup', () => {
+  const actor = new THREE.Group();
+  const upper = new THREE.Bone();
+  upper.position.set(0.2, 1.2, 0);
+  const hand = new THREE.Bone();
+  hand.position.set(0.3, 0.7, 0.1);
+  actor.add(upper, hand);
+  actor.updateMatrixWorld(true);
+  const rig = { rightUpperArm: { bone: upper }, rightHand: hand };
+  const hold = createAppleHoldingAction();
+  const pose = hold.aim(0.5, { rig, actor, prone: 0 });
+  assert.equal(hold.duration, 86400);
+  assert.ok(pose.rightTarget.y > hand.getWorldPosition(new THREE.Vector3()).y);
+  assert.equal(hand.children.find(child => child.name === 'garden-held-apple')?.visible, true);
+});
 
 test('pickup and return actions animate the hand between the basket and a holding pose', () => {
   const actor = new THREE.Group();
