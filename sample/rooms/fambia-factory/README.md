@@ -18,7 +18,7 @@ Fambia Factory is an evolving factory/automation playground inside the MetaRoom 
 4. Start the furnace with two buffered ore; collect the ingot when complete.
 5. Start the press with one ingot; collect the plate when complete.
 
-Recipe inputs, outputs and durations come from the item/recipe/machine registries. Machine buffers are item-specific; a recipe starts only when every input is available, then all outputs are produced together. The starter machines are placed on a grid, and the visible conveyor follows a path routed around occupied machine cells. The layout module already supports placement/removal and route calculation, but there is not yet an in-world machine placement editor. Inventory and machine state are currently local in-memory state. They are not persistent and are not synchronized between participants.
+Recipe inputs, outputs and durations come from the item/recipe/machine registries. Machine buffers are item-specific; `getMachineRecipeStatus()` reports each missing ingredient and whether a recipe can start without changing state. A recipe starts only when every input is available, then all outputs are produced together. The starter machines are placed on a grid, and the visible conveyor follows a path routed around occupied machine cells. The layout module already supports placement/removal and route calculation, but there is not yet an in-world machine placement editor. Inventory and machine state are currently local in-memory state. They are not persistent and are not synchronized between participants.
 
 ## Working on this feature
 
