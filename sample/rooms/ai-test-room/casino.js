@@ -41,16 +41,13 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   // Architectural shell and the dramatic red-carpet entrance.
   box(-18, -0.1, -18, 22, 0.2, 18, dark);
   box(-18, 3.9, -18, 22, 0.25, 18, dark);
-  box(-29, 1.9, -23.4, 0.3, 3.8, 7.2, burgundy);
-  box(-29, 1.9, -12.6, 0.3, 3.8, 7.2, burgundy);
-  // A new doorway links the casino directly to the network lab on its west side.
-  for (const dz of [-19.8, -16.2]) box(-28.82, 1.9, dz, 0.22, 3.8, 0.22, paleGold);
-  box(-28.82, 3.78, -18, 0.24, 0.16, 3.85, gold);
-  box(-29.5, 0.055, -18, 0.9, 0.11, 3.6, gold);
+  // A continuous west wall keeps Golden Hall independent from the network building.
+  box(-29, 1.9, -18, 0.3, 3.8, 18, burgundy);
   box(-18, 1.9, -27, 22, 3.8, 0.3, burgundy);
   box(-18, 1.9, -9, 22, 3.8, 0.3, burgundy);
-  box(-7, 1.9, -24.8, 0.3, 3.8, 4.4, burgundy);
-  box(-7, 1.9, -11.2, 0.3, 3.8, 4.4, burgundy);
+  // A five-metre main entrance faces the new west-wing promenade.
+  box(-7, 1.9, -23.75, 0.3, 3.8, 6.5, burgundy);
+  box(-7, 1.9, -12.25, 0.3, 3.8, 6.5, burgundy);
   box(-18, 0.015, -18, 5.2, 0.035, 15, burgundy);
   box(-18, 0.04, -18, 4.5, 0.035, 14.2, gold);
   box(-18, 0.065, -18, 4.15, 0.035, 13.8, burgundy);
@@ -58,11 +55,9 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
 
   // Art-deco wall pilasters, crown moulding and ceiling coffers.
   for (const dz of [-25.7, -22, -18, -14, -10.3]) {
-    if (dz !== -18) {
-      box(-28.78, 1.85, dz, 0.12, 3.45, 0.22, paleGold);
-      box(-28.68, 0.28, dz, 0.28, 0.18, 0.5, gold);
-    }
+    box(-28.78, 1.85, dz, 0.12, 3.45, 0.22, paleGold);
     box(-7.22, 1.85, dz, 0.12, 3.45, 0.22, paleGold);
+    box(-28.68, 0.28, dz, 0.28, 0.18, 0.5, gold);
     box(-7.32, 0.28, dz, 0.28, 0.18, 0.5, gold);
   }
   for (const dz of [-26.65, -9.35]) {
