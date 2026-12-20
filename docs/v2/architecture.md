@@ -168,6 +168,8 @@ Root Hostは個々のEntityの高頻度更新を全て受け取る代わりに�
 
 Sub-Hostに分割しても、Session全体の計算量や通信量が自動的に減るわけではない。Root Hostの負荷、Sub-Host間通信、Areaの偏りを含め、単一Host方式と同じシナリオで比較する。Areaは描画範囲と同じ単位に固定せず、参加者・状態・相互作用の分割に適した単位を検討する。
 
+現行の `@metaroom/p2p` はStar Sessionを基本にしている。複数Areaに対応するには、AreaごとにStar Sessionを構成するのか、複数SessionをRoot Hostが束ねるのか、別のPeer接続形態が必要かを調べる。既存APIだけで階層構成を実現できるとは仮定しない。
+
 この方式は採用決定ではない。最初は単一Host方式を比較基準として維持し、複数Area・複数Sub-Hostの小規模実験で効果と複雑さを測る。
 
 ## 信頼と障害
