@@ -546,13 +546,6 @@ export function createAppleEatingAction(player = null) {
       const face = resolveAppleFaceLandmark(rig, actor, height);
       if (!face) return {};
       mouth.copy(face);
-      const firstBite = 0.82 * smooth(time, 0.48, 0.55) * (1 - smooth(time, 0.68, 0.78));
-      const chewEnvelope = smooth(time, 0.82, 0.98) * (1 - smooth(time, 1.72, 1.94));
-      // Chewing is deliberately asymmetric: quick close, softer release, with a small pause between bites.
-      const chewBeat = Math.sin((time - 0.88) * Math.PI * 2 * 2.7);
-      const chewOpen = 0.12 + 0.28 * Math.max(0, chewBeat) + 0.08 * Math.max(0, -chewBeat);
-      const swallow = 0.2 * smooth(time, 1.72, 1.86) * (1 - smooth(time, 1.9, 2.02));
-      const mouthOpen = Math.max(firstBite, chewOpen * chewEnvelope, swallow);
       actor.updateWorldMatrix(true, true);
       actor.getWorldQuaternion(actorRotation);
       forward.set(0, 0, 1).applyQuaternion(actorRotation).normalize();
