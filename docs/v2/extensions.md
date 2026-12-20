@@ -2,11 +2,64 @@
 
 ## 1. 目的
 
-MetaRoom Core は必要最小限の標準機能と拡張ポイントを提供し、端末固有の操作UIや特殊なワークフローまで公式機能として抱え込まない。第三者が Plugin を通じて機能を追加できることを目指す。
+MetaRoom Core は、起動・Plugin管理・ライフサイクル・最低限の権限境界・拡張機構の土台を提供する。一方、個別機能のAPIをすべてCoreが独占する必要はない。
+
+Plugin自身が他Plugin向けのAPIを公開し、別Pluginがそれを依存先として利用できる構造を目指す。これはMinecraftにおける前提Modや共通API Modの考え方に近い。Core標準APIとPlugin提供APIを共存させる。端末固有の操作UIや特殊なワークフローまで公式機能として抱え込まず、第三者がPluginを通じて機能を追加できることを目指す。
 
 拡張方式は、通常のAPIから内部処理への介入まで段階を設ける。ただし、全てを初期実装する方針ではない。
 
-## 2. 拡張の段階
+## 2. Coreに残す最小基盤
+
+Coreが提供する責務の候補：
+- アプリケーションとRuntimeの起動・終了
+- Pluginの発見、Manifest読込、依存関係解決、ロード順序管理
+- Plugin lifecycle（initialize / enable / disable / dispose等）
+- Pluginの有効化・無効化と失敗診断
+- API登録・公開・参照のための仕組み
+- Pluginが宣言した権限の確認・実行時チェックの土台
+- Core APIとPlugin APIの互換性情報
+- Plugin間の循環依存検出
+- Hook、Event、Registry等の既存拡張機構との接続
+
+これはCoreが全てのAPIを実装するという意味ではない。CoreはAPIを提供・発見・接続する仕組みを持ち、実際の機能APIはCoreまたはPluginのどちらからでも提供できる。
+
+## 3. PluginがAPIを提供するモデル
+
+### 3.1 Provider Plugin / Consumer Plugin
+
+- **Provider Plugin**：他Pluginが利用できるAPIやサービスを公開するPlugin。
+- **Consumer Plugin**：Provider Pluginが公開するAPIに依存して機能するPlugin。
+- **Core API**：全RuntimeやPluginで共通に必要な最低限の契約をCoreが提供するAPI。
+
+例：Avatar Library Pluginが検索・ライブラリAPIを提供し、Avatar UI Pluginがそれを使って選択画面を提供する。Inventory PluginのAPIをShop PluginやTrading Pluginが利用する。Voice PluginのAPIをProximity Voice UI Pluginが利用する。
+
+Providerを無効化・削除した場合、必須依存のConsumerは有効化できないか、明示的に機能停止する。任意依存の場合は代替動作・機能縮退・非表示などをConsumerが定義できるようにする。
+
+### 3.2 JavaScriptでの存在確認
+
+JavaScriptでは関数やプロパティの存在を調べられる。関数かどうかは `typeof api.someMethod === "function"` のように確認できる。プロパティの存在には `in` または `Reflect.has()`、自分自身が持つプロパティかの確認には `Object.hasOwn()` を使える。
+
+ただし、存在確認はAPI連携の契約そのものではない。API Version、引数・戻り値、非同期性、エラー、権限、実行Runtime、ライフサイクルを定義する必要がある。単にグローバル変数が存在するかを調べる方式を標準のPlugin連携にしない。
+
+### 3.3 Plugin間のAPI参照方式
+
+実装候補を比較する：
+1. **Plugin API Registry / Service Registry**：Providerが名前空間付きAPIを登録し、Consumerが取得する。Providerの有効状態、Version、権限を確認しやすく、動的な有効化・無効化にも対応しやすい。
+2. **Manifestで依存宣言し、Plugin Namespaceから参照**：依存先が明示され、ロード順序を決めやすい。ConsumerからはProviderの公開APIを直接呼び出す自然な利用感にできる。
+3. **ES Module / Package import**：ビルド時・配布時の依存解決に適する。実行時の追加・削除や複数Runtime間の共有には別の仕組みが必要。
+
+これらは排他的とは限らない。Manifestで依存を宣言し、RuntimeではRegistryまたはNamespaceを通じて公開APIを利用する構成も考えられる。最終方式は未決定。
+
+### 3.4 依存関係の種類
+
+- **Required**：存在しなければPluginを有効化できない。
+- **Optional**：存在すれば連携するが、なくても基本機能は動作する。
+- **Version Range**：必要なAPI Version範囲を宣言する。
+- **Runtime Scope**：Client、LocalWorldServer、RemoteWorldServer、Authorityなど、APIが提供される実行場所を宣言する。
+
+循環依存は原則として許可せず、ロード前に検出する。依存先の停止時にConsumerへ通知し、保持済み参照を無効化する方法も必要。
+
+## 4. 拡張の段階
 
 ### 2.1 Public Plugin API
 
@@ -45,7 +98,7 @@ Minecraft Mixin のように、通常の公開APIでは変更できない既存�
 
 これは採用済みAPIではなく、実現方式も未決定。Javaのバイトコード変換をそのまま移植する前提にはしない。JavaScript / TypeScript の実行環境、ビルド方式、最適化、Remote Runtimeとの互換性を調査して選ぶ。
 
-## 3. 安定性と競合
+## 5. 安定性と競合
 
 Mixin-like方式は内部実装への依存が強く、Core更新で壊れやすい。以下を設計要件候補とする。
 
@@ -59,16 +112,18 @@ Mixin-like方式は内部実装への依存が強く、Core更新で壊れやす
 
 Patch Pointの公開は、Core内部の全メソッドを永続的なAPIにすることを意味しない。互換性レベルを分ける。
 
-## 4. 権限と実行場所
+## 6. 権限と実行場所
 
 Plugin Manifest は、実行対象（Client / Local Runtime / Remote Runtime / Authority）、必要権限、依存関係、対応バージョンを宣言する方向で検討する。
 
 - Client Plugin が表示や入力を変更できても、共有状態の確定権限を自動的に得るわけではない。
+- APIを提供するPluginの権限が、APIを利用するConsumerへ暗黙に引き継がれないようにする。
+- Provider APIは、呼び出し元Pluginの権限・実行場所・利用可能な操作を検証できる必要がある。
 - Authority側で実行する拡張は、該当Authorityの運営者が許可する必要がある。
 - クライアントから届くCommandは、Runtime側で権限と妥当性を検証する。
 - 任意コードを実行する場合のSandbox、ネットワーク・保存アクセス制限、署名、ユーザー同意は別途定義する。
 
-## 5. 設計方針
+## 7. 設計方針
 
 - Public Plugin APIを第一選択とする。
 - 安定した拡張ポイントが不足する場合は、Runtime Extensionを追加できるか検討する。
@@ -76,7 +131,7 @@ Plugin Manifest は、実行対象（Client / Local Runtime / Remote Runtime / A
 - すべての拡張段階を別々の巨大なInterface群にしない。実際に必要な契約だけを定義する。
 - 拡張のためにCoreの内部構造を過度に固定しない。
 
-## 6. 未決定事項
+## 8. 未決定事項
 
 - Plugin APIの形式とバージョニング
 - Patch Pointの宣言・適用方法
@@ -85,3 +140,17 @@ Plugin Manifest は、実行対象（Client / Local Runtime / Remote Runtime / A
 - Sandboxingと権限モデル
 - Remote Runtimeにおける拡張コードの配布・検証
 - Pluginの停止・障害隔離・性能上限
+
+
+## 9. アバター管理のPlugin化
+
+アバターの検索、一覧、コレクション、インポート、アップロード、選択UI、ユーザー向け管理画面はPluginとして提供する方向を基本とする。
+
+一方で、アバターをワールド内に表示・同期するための共通契約まで管理Pluginに閉じ込めると、アバター管理Pluginを外したときに既存AvatarEntityを扱えなくなる可能性がある。次を分けて検討する：
+
+- **Core / Runtime側の共通契約候補**：AvatarEntityの識別、基本メタデータ、Rig・表現形式の識別、表示Runtimeへ渡す最小契約。
+- **Avatar Management Plugin**：アバターの検索、保存、コレクション、インポート、選択、管理UI。
+- **Avatar Provider Plugin**：外部アバター配布元や個人ライブラリとの接続。
+- **Avatar Renderer / Rig Plugin**：特殊Rig、独自形式、追加表現の対応。
+
+これらを最初から別々のPluginに分割する必要はない。責務の違いを記録し、実際に交換・追加したい単位が明確になってから分割する。管理Pluginを削除しても、既存AvatarEntityや保存済みデータを不用意に消さない。
