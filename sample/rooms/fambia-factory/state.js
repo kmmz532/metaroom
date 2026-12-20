@@ -45,6 +45,26 @@ export function createFactoryState(definitions = DEFAULT_DEFINITIONS) {
 
 function recipeFor(state, id) { return state.recipes[id]; }
 function machineAccepts(machine, recipeId) { return Boolean(machine && (machine.accepts ?? []).includes(recipeId)); }
+export function getMachineRecipeStatus(state, machineId, recipeId, { fromInventory = false } = {}) {
+  const machine = state.machines[machineId], recipe = recipeFor(state, recipeId);
+  if (!machine || !recipe || !machineAccepts(machine, recipeId)) return null;
+  const required = new Map();
+  for (const input of recipe.inputs ?? []) {
+    if (!Number.isInteger(input.amount) || input.amount <= 0) return null;
+    required.set(input.item, (required.get(input.item) ?? 0) + input.amount);
+  }
+  const missingInputs = [];
+  for (const [item, amount] of required) {
+    const available = (machine.inputs[item] ?? 0) + (fromInventory ? state.inventory[item] ?? 0 : 0);
+    if (available < amount) missingInputs.push({ item, amount: amount - available });
+  }
+  const hasOutput = Object.values(machine.outputs).some(amount => amount > 0);
+  const running = machine.remaining > 0;
+  return {
+    machineId, recipeId, running, hasOutput, missingInputs,
+    canStart: !running && !hasOutput && missingInputs.length === 0
+  };
+}
 export function addMachineInput(state, machineId, item, amount = 1) {
   const machine = state.machines[machineId];
   if (!machine || !Number.isInteger(amount) || amount <= 0) return false;
