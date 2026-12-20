@@ -154,3 +154,65 @@ Plugin Manifest は、実行対象（Client / Local Runtime / Remote Runtime / A
 - **Avatar Renderer / Rig Plugin**：特殊Rig、独自形式、追加表現の対応。
 
 これらを最初から別々のPluginに分割する必要はない。責務の違いを記録し、実際に交換・追加したい単位が明確になってから分割する。管理Pluginを削除しても、既存AvatarEntityや保存済みデータを不用意に消さない。
+
+
+## 10. Plugin Group / Plugin Pack
+
+個々のPluginに加えて、複数Pluginをひとまとまりとして扱う **Plugin Group / Plugin Pack** の概念を設ける方向で検討する。
+
+Plugin Packは複数Pluginをまとめて発見・配布・導入・更新・削除するための配布・管理単位であり、PluginそのものやRuntime上の実行単位とは区別する。
+
+### 10.1 目的
+
+- 関連するPluginをまとめて利用者に提供する。
+- 公式・コミュニティ・個人がPluginの組み合わせを配布できる。
+- 依存Plugin、推奨Plugin、任意Pluginをまとめて案内する。
+- Pack単位で導入・更新・削除を支援する。
+- Coreに含めない公式提供機能を、任意の追加パッケージとして配布できる。
+
+### 10.2 MetaRoom ExtraPack（仮称）
+
+MetaRoom公式が提供する、Core標準には含めない任意のPlugin群を **MetaRoom ExtraPack** のような形で配布する案がある。
+
+例えばアバター管理機能をExtraPackに含めることは考えられる。ただし、これは例であり、アバター管理を必ずExtraPackにするという決定ではない。公式Plugin、標準Plugin、ExtraPackのどこに置くかは、Core依存性・利用者層・容量・更新頻度・必要性を比較して決める。
+
+ExtraPackはCoreと別に導入・更新・削除できることを基本とする。MetaRoom公式が提供することと、Core標準であることを同義にしない。
+
+### 10.3 Pack Manifestの候補
+
+Pack Manifestに含める情報の候補：
+- Pack ID、表示名、説明、発行者、Version
+- 対応Core Version / API Version
+- 含まれるPluginのIDとVersion条件
+- 必須・任意・推奨の区別
+- Plugin間依存関係と導入順序
+- 対応Runtime（Client / LocalWorldServer / RemoteWorldServer / Authority）
+- 必要権限と外部接続先の概要
+- ライセンス、署名、ハッシュ、配布元
+- Pack更新時の互換性・移行情報
+
+PackにPlugin本体を必ず同梱する必要はない。Plugin IDとVersionを列挙し、各Plugin Packageを別々に取得する方式も候補とする。これにより複数Packで同じPluginを共有し、重複ダウンロードを避けられる。
+
+### 10.4 Plugin PackとPlugin依存関係の違い
+
+- **Plugin dependency**：あるPluginが動作するために必要な別Pluginとの関係。
+- **Plugin Pack**：利用者が複数Pluginをまとめて導入・管理するための配布単位。
+- **Plugin Group**：UI上の分類やコレクションを指す場合もあるため、Packと同義にするかは未決定。
+
+Packに含まれていることだけでPlugin間のAPI依存が成立するわけではない。依存関係は各PluginのManifestに明示する。Packから一つのPluginだけを外した場合に依存が壊れるかを検証し、必要な警告を出す。
+
+### 10.5 Packの削除・更新
+
+Packを削除するとき、Pack経由で導入されたPluginでも、別Packや個別導入から参照されているものを勝手に削除しない。導入元・依存元を追跡し、共有Pluginの参照数や利用状況を確認してから削除する。
+
+Pluginが無効化・削除されても、Pluginが作成したユーザーデータやWorldデータを自動削除しない。データの所有者、Export方法、再導入時の復元方法を定義する。
+
+### 10.6 未決定事項
+
+- Plugin GroupとPlugin Packを同一概念にするか、UI分類と配布単位に分けるか。
+- ExtraPackの配布場所、署名、更新チャネル。
+- Pack内PluginのVersion固定か範囲指定か。
+- Packの一部だけ導入・更新・削除する操作。
+- 複数Packが同じPluginの異なるVersionを要求した場合の解決。
+- Packのロールバック、更新失敗時の復旧。
+- 公式Packと第三者Packの信頼表示。
