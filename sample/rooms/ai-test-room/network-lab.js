@@ -220,17 +220,9 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     rackBox(-46.56, 1.98, dz, 0.12, 3.56, 0.12, steel);
     for (let i = 0; i < 13; i++) rackBox(-46.48, 0.48 + i * 0.25, dz, 0.035, 0.055, 0.055, brass);
   }
-  rackBox(-46.52, 3.34, -17.8, 0.10, 0.10, 4.0, accent);
-  // Side ventilation, rack-unit marks and cable-management rings.
+  // Recessed service vents and unit marks stay on the rack's rear panel, clear of device faces.
   for (let i = 0; i < 14; i++) {
     rackBox(-47.55, 0.56 + i * 0.22, -20.0, 1.05, 0.025, 0.018, steel);
-  }
-  for (const dz of [-20.18, -15.42]) {
-    for (let i = 0; i < 5; i++) {
-      const loop = rackMesh(new THREE.TorusGeometry(0.14, 0.025, 8, 24), brass,
-        -46.95, 1.65 + i * 0.31, dz);
-      loop.rotation.y = Math.PI / 2;
-    }
   }
 
   // Server, with a visible front fascia, drive bays, cooling slots and ETH0.
@@ -342,7 +334,7 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   });
   colliders.push({
     minX: x + deskFootprint.minX, maxX: x + deskFootprint.maxX,
-    minZ: z + deskFootprint.minZ, maxZ: z + deskFootprint.maxZ, topY: 0.98
+    minZ: z + deskFootprint.minZ, maxZ: z + deskFootprint.maxZ, topY: 0.91
   });
 
   // Interaction ports are positioned at the actual front face of each device.
@@ -457,8 +449,8 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
       text('network.switch.port', { port: i + 1 }));
   });
   exhibit('ai-network-cable', () => ({
-    target: { x: x - 36.5, z: z - 22.2 },
-    reach: 1.45,
+    target: { x: x - 36.5, z: z - 20.85 },
+    reach: 1.85,
     name: text('network.cable.name'),
     verb: link ? text('network.cable.unplug') :
       cableTaken ? text('network.cable.putBack') : text('network.cable.pick'),
