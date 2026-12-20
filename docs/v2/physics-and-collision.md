@@ -206,4 +206,4 @@ ObjectGroup の親子 Transform と物理 Body の Transform を混同しない�
 
 静的Colliderは共有ワールドデータから各Runtimeで再構築できるようにし、通常は毎tick同期しない。停止したDynamic BodyはSleepさせ、必要に応じてシミュレーション対象から外す。
 
-Authorityの移譲、参加者切断、状態復旧、物理シミュレーションの再開点、予測補正、改ざん検証も実験対象とする。詳細は [distribution-and-authority.md](distribution-and-authority.md) を参照。
+Authorityの移譲、参加者切断、状態復旧、物理シミュレーションの再開点、予測補正、改ざん検証も実験対象とする。詳細は [architecture.md](architecture.md) を参照。
