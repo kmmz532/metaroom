@@ -1,22 +1,57 @@
-# metaroom
-Webブラウザで動く3Dの部屋を作るためのライブラリ。
-アバターで部屋を歩き回り、ほかの参加者と同じ部屋に入れる。
+# MetaRoom
 
-部屋の形状は「ワールド」、部屋の中の仕掛け（オブジェクト移動、ブラウザを表示するオブジェクト、チャット、エモートなど）は「プラグイン」として、利用する側が渡す。構成は [docs/architecture.md](docs/architecture.md) を参照。
+Webブラウザー上で動く3Dワールドを構築するためのライブラリ。ワールドやAreaを組み立て、プレイヤー・オブジェクト・プラグインを組み合わせて、用途に応じた仮想空間を作れる。
+
+現在の実装はThree.jsを基盤としたWeb向けランタイム。複数のAreaをPortalで接続し、プラグインで機能を追加する。マルチプレイにはP2P通信を利用でき、参加者間の状態共有やロックにも対応する。
+
+MetaRoomが目指す方向や将来の設計案は [v2設計資料](docs/v2/README.md) を参照。設計資料にある機能がすべて現行実装済みという意味ではない。現在のコードの構成は [アーキテクチャ](docs/architecture.md)、拡張方法は [プラグインAPI](docs/plugin-api.md) に記載している。
+
+## 主な機能
+
+- **ワールド構築** — Object・Room・Areaを登録し、PortalでArea間を接続
+- **プレイヤー** — アバター表示、移動、着席、姿勢、エモート、視点切り替え、写真モード
+- **入力** — キーボード・マウス、タッチ操作、ゲームコントローラー、WebXR
+- **アバター** — VRM・GLB・FBX・PMXなどの読み込みと、表情・衣装などのカスタマイズ
+- **マルチプレイ** — P2P接続、アバター・動作の同期、共有状態、共有ロック、画面共有
+- **拡張** — Plugin API、Hook、Registry、Object Traitによる機能追加
+- **ワールド間接続** — World Linkによる別のMetaRoomワールドへの移動
+- **描画負荷の調整** — 描画頻度・解像度の自動調整、Areaの事前準備
+
+利用できる機能や組み合わせは、読み込むプラグインとワールド側の構成によって異なる。
 
 ## サンプル
-`sample/` に、metaroom の部品だけで作ったサンプルの部屋を置いている。歩行（キーボード・タッチ操作）、アバターの読み込み（VRM・PMX・FBX・GLB・ZIP・unitypackage）、エモート、着席、視点の切り替え、写真モード、Webカメラによる表情の追跡、マルチプレイとチャット、設定画面、AIの仲間 MetAI（ミーティ、[`sample/plugins/ai-companion`](sample/plugins/ai-companion/README.md)、既定はオフ）を含む。GitHub Pages で配信している（https://kmmz.jp/metaroom/）。
+
+[サンプルワールドを開く](https://kmmz.jp/metaroom/)
+
+`sample/` に、ライブラリの機能を組み合わせた複数の部屋・展示・ゲームを収録している。歩行やアバターの読み込み、マルチプレイ、チャット、画面表示、AIの仲間 MetAI（[AI Companion](sample/plugins/ai-companion/README.md)、既定はオフ）などを試せる。
+
+サンプル内の探索ホラーゲーム [Night Hotel](sample/rooms/night-hotel/README.md) はロビーの HOTEL 扉から遊べる。
 
 ```sh
-npm run sample        # 開発用のサーバーで開く
-npm run sample:build  # dist-sample/ に書き出す
+npm install
+npm run sample        # 開発用サーバーで起動
+npm run sample:build  # dist-sample/ にビルド
 ```
 
 プラグインの実装例として `sample/plugins/lamp` を収録している（通常のサンプルでは読み込まない）。
 
-サンプル内の探索ホラーゲーム [Night Hotel](sample/rooms/night-hotel/README.md) はロビーの HOTEL 扉から遊べる。
+## 開発資料
 
-標準アバターは `sample/avatars/` に置いている（CC0 1.0）。VRM を追加すると自動で選択肢に加わる。表示名と身長は `avatars.json` で指定する。
+- [開発資料一覧](docs/README.md)
+- [アーキテクチャ](docs/architecture.md) — 現行実装の構成と責務
+- [プラグインAPI](docs/plugin-api.md) — Plugin Host、Hook、Registry、各プラグイン
+- [MetaRoom v2 設計資料](docs/v2/README.md) — 将来のRuntime・Object Model・拡張・配布の設計
+- [現在地](docs/HANDOFF.md) — 作業状況と次の作業
+
+```sh
+npm run check       # lint とテスト
+npm run test:watch  # テストを監視して再実行
+node --test sample/test/night-hotel.test.mjs  # 個別テスト
+```
+
+## 標準アバター
+
+標準アバターは `sample/avatars/` に置いている（CC0 1.0）。VRMを追加すると自動で選択肢に加わる。表示名と身長は `avatars.json` で指定する。
 
 | ファイル | 名前 |
 | --- | --- |
@@ -25,19 +60,10 @@ npm run sample:build  # dist-sample/ に書き出す
 | `kernel.vrm` | カーネル |
 | `shell.vrm` | シェル |
 
-## 開発
-開発方針・調査・現在地は [開発資料](docs/README.md) を参照。
-
-```sh
-npm install
-npm run check       # lint とテストをまとめて実行する（push の前に実行する）
-npm run test:watch  # 変更に関係するテストだけを再実行する
-node --test sample/test/night-hotel.test.mjs  # 1ファイルだけ実行する
-```
-
 ## 効果音
-audio プラグインの既定の足音（`src/plugins/audio/assets/`）は、Freesound の CC0 素材から切り出し、長さと音量を調整したもの。UI 用のクリック音（`click`）は生成した音。
 
-| 音 | Freesound の素材 |
+audioプラグインの既定の足音（`src/plugins/audio/assets/`）は、FreesoundのCC0素材から切り出し、長さと音量を調整したもの。UI用のクリック音（`click`）は生成した音。
+
+| 音 | Freesoundの素材 |
 | --- | --- |
 | 足音（`footstep-1`〜`footstep-3`） | [Walking on Tile Floor.wav](https://freesound.org/people/Flem0527/sounds/630020/)（Flem0527） |
