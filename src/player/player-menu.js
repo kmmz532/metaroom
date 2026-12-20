@@ -128,7 +128,7 @@ export function registerPlayerMenu({
           label: label('heightDecrease'),
           icon: 'minus',
           disabled: avatar.heightScale <= 0.6,
-          run: () => avatar.setHeightScale(avatar.heightScale - 0.05)
+          run: () => avatar.setHeightScale(avatar.heightScale - 0.05 / avatar.baseHeight)
         },
         {
           label: label('heightReset'),
@@ -140,7 +140,7 @@ export function registerPlayerMenu({
           label: label('heightIncrease'),
           icon: 'plus',
           disabled: avatar.heightScale >= 1.5,
-          run: () => avatar.setHeightScale(avatar.heightScale + 0.05)
+          run: () => avatar.setHeightScale(avatar.heightScale + 0.05 / avatar.baseHeight)
         }
       ]
     },
