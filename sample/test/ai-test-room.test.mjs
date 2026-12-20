@@ -111,6 +111,16 @@ test('casino mezzanine has a continuous walkable stair and an elevated floor', (
 });
 
 
+test('casino table collision footprints match the refined compact tables', () => {
+  const boxes = createCasinoCollisionBoxes({ x: 80, z: -75 });
+  const roulette = boxes.find(box => box.id === 'casino-roulette-table');
+  const blackjack = boxes.find(box => box.id === 'casino-blackjack-table');
+  assert.equal(roulette.maxX - roulette.minX, 5.0);
+  assert.equal(roulette.maxZ - roulette.minZ, 3.25);
+  assert.equal(blackjack.maxX - blackjack.minX, 4.7);
+  assert.equal(blackjack.maxZ - blackjack.minZ, 3.0);
+});
+
 test('a slot cabinet accepts only one spin until its reels stop', () => {
   const slot = { spinning: 0, spinElapsed: 9, spinTargets: ['first result'] };
   assert.equal(tryStartCasinoSlotSpin(slot), true);
