@@ -116,6 +116,10 @@ export function installNetworkCampus({ x, z, group, box, material, colliders }) 
   gateSign.rotation.y = Math.PI / 2;
   group.add(gateSign);
 
+  // The threshold pad bridges the gallery's west doorway to the new site paving.
+  box(-7.0, 0.018, -12, 2.4, 0.036, 3.6, inset);
+  box(-7.0, 0.042, -12, 0.06, 0.012, 3.2, brass);
+
   // Two broad stone routes leave the gallery, branch to the network lab, and continue to the casino.
   box(-8.4, 0.018, -30, 3.0, 0.036, 36, inset);
   box(-19.0, 0.018, -18, 23.0, 0.036, 3.4, inset);
