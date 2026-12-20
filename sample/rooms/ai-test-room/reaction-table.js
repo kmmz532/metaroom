@@ -359,7 +359,8 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
       return;
     }
     if (!fromPeer(id)) return;
-    if (name === 'reaction-table:ink' && Number.isInteger(data?.cx) && Number.isInteger(data?.cy))
+    if (name === 'reaction-table:ink' && Number.isInteger(data?.cx) && Number.isInteger(data?.cy) &&
+        data.cx >= 0 && data.cx < SIZE && data.cy >= 0 && data.cy < SIZE)
       dropInk(data.cx, data.cy, false);
     if (name === 'reaction-table:regime' && Number.isInteger(data?.regime) && data.regime >= 0 && data.regime < REGIMES.length)
       setRegime(data.regime, false);
@@ -382,6 +383,31 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     bounds: aiRoomBounds(x, z),
     boxes: () => [...partitions, ...colliders],
   });
+
+  // The west and east edges offer deliberate, repeatable ink placement.
+  // Keep the original random drop and regime controls on the north/south edges.
+  for (const side of [-1, 1]) {
+    for (const lane of [-1, 1]) {
+      const cx = side < 0 ? SIZE / 4 : SIZE * 3 / 4;
+      const cy = lane < 0 ? SIZE / 4 : SIZE * 3 / 4;
+      const label = (lane < 0 ? 'North' : 'South') + (side < 0 ? 'west' : 'east');
+      const marker = new THREE.Mesh(
+        new THREE.RingGeometry(0.035, 0.055, 24),
+        new THREE.MeshBasicMaterial({ color: 0xf6c86b, depthWrite: false })
+      );
+      marker.rotation.x = -Math.PI / 2;
+      marker.position.set(x + table.x + (cx / SIZE - 0.5) * surfaceW,
+        top.y + 0.055, z + table.z + (cy / SIZE - 0.5) * surfaceD);
+      group.add(marker);
+      exhibit('ai-test-reaction-table-ink-' + label.toLowerCase(), () => ({
+        target: { x: x + table.x + side * 1.35, z: z + table.z + lane * 0.48 },
+        reach: 0.65,
+        name: 'Reaction Table: ' + label,
+        verb: 'Drop ink here',
+        run: () => dropInk(cx, cy),
+      }));
+    }
+  }
 
   // Two operable points on either side of the table: one drops ink, the other changes the regime.
   exhibit('ai-test-reaction-table-ink', () => ({
