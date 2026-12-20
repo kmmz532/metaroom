@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { proceduralTexture } from 'metaroom/procedural-texture.js';
 import { surface } from '../surfaces.js';
-import { createEntrance } from '../which-shoji/entrance.js';
+import { createEntrance, ENTRANCE_THRESHOLD_DEPTH } from '../which-shoji/entrance.js';
 import { makeSign } from '../which-shoji/materials.js';
 import { foliage } from './kit.js';
 import { material } from './materials.js';
-import { RYOKAN_SITE } from './ryokan-site.js';
+import { RYOKAN_SITE, RYOKAN_PORCH_STEP } from './ryokan-site.js';
 
 // Rows of round and flat clay tiles. One repeat covers a square metre.
 const tileMaterial = () => material(0x59636b, { roughness: 0.55, side: THREE.DoubleSide, map: proceduralTexture({
@@ -164,7 +164,9 @@ export function createRyokanExterior(kit, m) {
 
   // The porch: round posts under an undulating gable.
   b(0, 0.07, front + 0.95, 5.7, 0.14, 1.7, stone);
-  b(0, 0.18, front + 0.45, 3.2, 0.1, 0.7, stone);
+  // Start the raised step exactly where the entrance threshold ends.
+  b(0, RYOKAN_PORCH_STEP.y, front + ENTRANCE_THRESHOLD_DEPTH + RYOKAN_PORCH_STEP.depth / 2,
+    RYOKAN_PORCH_STEP.width, RYOKAN_PORCH_STEP.height, RYOKAN_PORCH_STEP.depth, stone);
   for (const dx of [-2.12, 2.12]) {
     put(kit.cylinder(0.11, 0.12, 2.66, 16), wood, dx, 1.46, front + 1.5);
     put(kit.cylinder(0.2, 0.24, 0.14, 16), stone, dx, 0.2, front + 1.5);
