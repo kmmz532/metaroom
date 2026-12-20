@@ -447,7 +447,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     handrail.rotation.x = stairSlope;
     for (let i = 0; i <= CASINO_STAIR_STEPS; i += 3) {
       const zOffset = i * CASINO_STAIR_TREAD;
-      const y = i * CASINO_STAIR_RISE + 0.48;
+      const y = (i + 1) * CASINO_STAIR_RISE + 0.48;
       box(railX, y, CASINO_STAIR_START_Z - zOffset,
         0.075, 0.96, 0.075, paleGold);
     }
@@ -457,9 +457,23 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     CASINO_STAIR_WIDTH + 0.28, 0.07, 0.78, gold);
   box(stairX, CASINO_UPPER_FLOOR_Y + 0.078, -19.55,
     CASINO_STAIR_WIDTH + 0.12, 0.018, 0.62, dark);
-  // Guard rails along the upper floor's south edge, leaving the stair opening clear.
-  box(-16.3, 4.48, -19.15, 17.0, 1.16, 0.16, paleGold);
-  box(-27.95, 4.48, -19.15, 0.7, 1.16, 0.16, paleGold);
+  // The mezzanine balustrade uses a real rail-and-baluster rhythm, not a solid slab.
+  const balconyRail = (startX, endX) => {
+    const length = endX - startX;
+    const centreX = (startX + endX) / 2;
+    box(centreX, 4.02, -19.15, length, 0.075, 0.12, dark);
+    box(centreX, 4.94, -19.15, length, 0.12, 0.16, paleGold);
+    for (let px = startX + 0.12; px <= endX - 0.12; px += 0.72) {
+      box(px, 4.48, -19.15, 0.055, 0.88, 0.07, paleGold);
+    }
+    for (const px of [startX, endX]) {
+      box(px, 4.48, -19.15, 0.12, 1.08, 0.18, gold);
+      box(px, 3.96, -19.15, 0.22, 0.12, 0.26, paleGold);
+    }
+  };
+  // Leave a 2.8 m opening aligned with the stair and landing.
+  balconyRail(-24.8, -7.8);
+  balconyRail(-28.3, -27.6);
   colliders.push(
     { id: 'casino-mezzanine-guard-east', minX: x - 24.8, maxX: x - 7.8, minZ: z - 19.23, maxZ: z - 19.07, height: 5.06 },
     { id: 'casino-mezzanine-guard-west', minX: x - 28.3, maxX: x - 27.6, minZ: z - 19.23, maxZ: z - 19.07, height: 5.06 }
