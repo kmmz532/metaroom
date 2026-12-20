@@ -11,6 +11,8 @@ test('身長倍率を安全な範囲に収める', () => {
   assert.equal(clampAvatarHeightScale(0.1), MIN_AVATAR_HEIGHT_SCALE);
   assert.equal(clampAvatarHeightScale(2), MAX_AVATAR_HEIGHT_SCALE);
   assert.equal(clampAvatarHeightScale(Number.NaN), 1);
+  assert.equal(clampAvatarHeightScale(null), 1);
+  assert.equal(clampAvatarHeightScale('1.2'), 1);
   assert.equal(clampAvatarHeightScale(1.2376), 1.238);
 });
 
