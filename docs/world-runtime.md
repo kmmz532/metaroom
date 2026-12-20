@@ -150,3 +150,23 @@ Component Type ID を wire format に含める設計は、Component Runtime と�
 - 認証、永続化、再接続、サーバー発見
 - Client / Server Plugin の API と信頼境界
 - 外部サーバーの適合試験と protocol versioning
+
+
+## ObjectGroup と RoomGroup の境界（設計候補）
+
+ワールド内の建築物や家具セットを一まとまりとして扱うため、ObjectGroup を検討する。これは既に定義している RoomGroup とは別概念である。
+
+- **RoomGroup**：複数 Room をまとめるワールド側の編成単位。
+- **ObjectGroup**：Room 内の Object / ObjectGroup をまとめるコンテンツ階層。建物、階、家具セットなど。
+- **Room**：ワールド上のエリア／実行単位として検討中の概念。
+- **Area / Level / Surface**：移動・衝突・支持面など空間問い合わせのための概念。ObjectGroup の階層とは独立。
+
+ObjectGroup は入れ子にできる。親 Group の Transform を子へ適用しつつ、子 Object は個別 ID と個別状態を維持する。親子関係は循環させず、Object / Group は一つの親だけを持つ。複数箇所で定義を再利用する仕組みは Group の多重所属ではなく Prefab / Package 参照として検討する。
+
+Group 全体の移動・回転・複製と、子 Object 単体の移動・削除・別 Group への移動を両立させる。親を変更する Reparent 操作では、ワールド Transform を維持するかローカル Transform を維持するかを明示する。Group の削除と、子を残して親だけを解除する Ungroup は別操作とする。
+
+ObjectGroup は通常 Entity ではなく、編集・構造・Transform の単位とする。ゲームプレイ上の独立状態、権限、ライフサイクルを持つ場合だけ Entity 化の必要性を検討する。論理階層を Three.js Group の実体や JavaScript クラスとして通信・保存しない。言語非依存の ID、親子関係、Transform、version 付きデータとして表現し、Client Runtime が描画階層へ変換する。
+
+初期方針では ObjectGroup の子孫は同一 Room 内とし、Room をまたぐ Group は作らない。RoomGroup と ObjectGroup を統合しない。Prefab / Assembly は再利用テンプレートとして別概念にし、Group を作るだけで Prefab 扱いにはしない。
+
+この構造が毎フレームの独立処理を増やさないようにする。静的な親子関係はロード時に解決し、必要な変更だけを同期する。ネスト数・子数・循環・孤立 ID などの検証も必要になる。
