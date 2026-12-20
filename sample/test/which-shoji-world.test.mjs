@@ -101,6 +101,32 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     world.update(1, camera, 3, true, null, [], []);
     assert.equal(closet.closetDoor.occupied, false);
     assert.equal(closet.closetDoor.leaf.position.z, original);
+    // The actual fusuma opens while the visitor is still outside; entering the
+    // reserved space is not required to trigger the first movement.
+    world.update(.1, camera, 3, false, null, [], [], [], [{ shelter: closet, open: 1 }]);
+    assert.equal(closet.closetDoor.occupied, false);
+    assert.ok(Math.abs(closet.closetDoor.leaf.position.z - original + closet.closetDoor.travel) < 1e-6);
+    world.update(.1, camera, 3, false, null, [], [{ ...closet.position, y: 0 }], [], [{ shelter: closet, open: 0 }]);
+    world.update(.1, camera, 3, false, null, [], [{ ...closet.position, y: 0 }]);
+    assert.equal(closet.closetDoor.leaf.position.z, original);
+    // A passing threat changes physical lamp emission and room light, and
+    // makes nearby lanterns/shoji move (without baking their transforms).
+    const roomRecord = world.cutawayRooms().find(record => record.shelters.includes(closet));
+    const safeCamera = { position: { ...world.spawn(3), y: 1.5 } };
+    world.update(1, safeCamera, 3);
+    const lights = scene.children.filter(node => node.isPointLight && node.name !== 'which-shoji-portable-light');
+    const safeIntensity = lights[1].intensity;
+    assert.ok(safeIntensity > 0);
+    const danger = createShojiRun(73, 3);
+    danger.visit(3); danger.tick(7, { room: 3, cooperative: true });
+    assert.equal(danger.encounter.phase, 'passing');
+    danger.tick(1.3, { room: 3, cooperative: true });
+    world.update(1, safeCamera, 3, false, danger);
+    assert.ok(lights[1].intensity < safeIntensity * .1);
+    assert.ok(roomRecord.bulb.emissiveIntensity < .04);
+    assert.ok(roomRecord.lanterns.some(lamp => Math.abs(lamp.rotation.x) + Math.abs(lamp.rotation.z) > .001));
+    world.update(.1, safeCamera, 3, true, danger);
+    assert.ok(roomRecord.lanterns.every(lamp => lamp.rotation.x === 0 && lamp.rotation.z === 0));
     const portableLight = scene.getObjectByName('which-shoji-portable-light');
     assert.ok(portableLight);
     world.update(.1, camera, 3, true, null, [], [], [{ position: world.spawn(3), seconds: 12 }]);

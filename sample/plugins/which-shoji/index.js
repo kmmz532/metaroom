@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { clearApproach, shortApproach, createCheckpointStore, failureFrame, renderFailureFrame, createHorrorInstruction, createStamina, createStaminaMeter, createInventorySlots, registerSlotKeys, createStateChannel, createHotelSound, createHotelTouchUi, createStageActor, createRoomCamera, createSpectatorView, createFearExpression, fearLevel, fearPose, fearAction, playExhaustion, HORROR_DIFFICULTIES } from '../night-hotel/api/index.js';
+import { createHorrorAtmosphere } from '../night-hotel/api/atmosphere.js';
+import { shojiLighting, shojiVibration } from '../../rooms/which-shoji/lighting.js';
+import { closetMotionFrame } from './shelter-motion.js';
 import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { createShojiRun, shojiCheckpoints } from './game.js';
@@ -58,6 +61,7 @@ export default function whichShoji() {
       const group = new THREE.Group();
       group.visible = false; scene.add(group);
       const world = createWhichShoji(group);
+      const atmosphere = createHorrorAtmosphere(scene, { background: new THREE.Color(0x0c0908), fog: new THREE.FogExp2(0x0c0908, .075), ambient: .22 });
       const stamina = createStamina();
       const stage = createStageActor(player);
       const spectator = createSpectatorView(player);
@@ -113,7 +117,7 @@ export default function whichShoji() {
       const vignette = document.createElement('div'); vignette.className = 'night-hotel-vignette';
       gameHud.append(vignette, curtain, progress, objectivePanel, guide, progressItems); document.body.append(gameHud);
       const touchUi = createHotelTouchUi({ hud: gameHud, app: context.app, hooks, player, t });
-      let touchActive = false, lastUnease = -1;
+      let touchActive = false, lastUnease = -1, rattleClock = 0, shakeClock = 0;
       const ledger = createSurfaceView({ camera, modal: context.app.modal, hooks, id: 'which-shoji-ledger',
         label: t('sample.shoji.ledger'), closeLabel: t('metaroom.dialog.close'), className: 'hotel-monitor which-shoji-ledger' });
       const currentRoom = () => Math.max(0, world.roomAt(player.group.position));
@@ -122,7 +126,7 @@ export default function whichShoji() {
         coveredShelter = hiding = pending = null;
         run = createShojiRun(value, start, difficulty); lastSaved = -1; previousPosition = null; lastCue = ''; failureClock = 0; resultShown = false;
         curtain.hidden = true;
-        remoteMotion.clear(); lastUnease = -1;
+        remoteMotion.clear(); lastUnease = -1; rattleClock = shakeClock = 0;
         world.reset(run.plan, start);
       }
       function placePlayer(index) {
@@ -205,13 +209,14 @@ export default function whichShoji() {
         const spot = occupiedShelter();
         if (!spot) return;
         coveredShelter = null;
-        if (spot.kind === 'futon' && !reducedMotion.matches) {
+        if (spot.kind === 'closet') {
+          hiding = { run, exit: spot };
+        } else if (spot.kind === 'futon' && !reducedMotion.matches) {
           hiding = { run, exit: spot, yaw: player.group.rotation.y, entry: 0 };
         } else {
           stage.place(spot.target, player.group.rotation.y);
           if (spot.kind === 'futon' && player.movement.isProne()) player.movement.leaveProne();
         }
-        if (spot.kind === 'closet') sound.play('shoji-slide', .45, undefined, spot.target);
       }
       function reachFor(node, mode, act) {
         if (pending) return;
@@ -226,17 +231,46 @@ export default function whichShoji() {
         current.time -= dt;
         if (current.time <= 0) { pending = null; current.act(); }
       }
-      // Walks round the end of the folding screen instead of appearing behind it.
+      // Explicit scripted traversal keeps the closet collider solid for
+      // everyone else. Only the action owner may cross the opening.
+      function updateCloset(motion, spot, entering, dt) {
+        const yaw = Math.atan2(spot.target.x - spot.position.x, spot.target.z - spot.position.z);
+        const actor = player.group;
+        if (motion.elapsed === undefined) {
+          motion.elapsed = 0;
+          sound.play('shoji-slide', .55, stage.hear(spot.target), spot.target);
+          if (entering) playReach(player, spot.closetDoor.handle);
+          actor.rotation.y = entering ? yaw + Math.PI : yaw;
+          if (player.firstPerson()) player.view.setYaw(actor.rotation.y);
+        }
+        motion.elapsed += dt;
+        const frame = motion.closetFrame = closetMotionFrame(motion.elapsed, entering, reducedMotion.matches);
+        actor.position.set(THREE.MathUtils.lerp(spot.target.x, spot.position.x, frame.travel), 0,
+          THREE.MathUtils.lerp(spot.target.z, spot.position.z, frame.travel));
+        if (frame.walking) player.gait.advance(dt, 1.8);
+        if (frame.done) {
+          actor.rotation.y = yaw;
+          if (entering) {
+            if (player.firstPerson()) player.view.setYaw(yaw);
+            coveredShelter = { run, shelter: spot };
+          }
+          sound.play('shoji-slide', .38, stage.hear(spot.target), spot.target);
+          hiding = null;
+        }
+        return frame.walking;
+      }
+      // Walk round the end of the folding screen instead of appearing behind it.
       context.register('movement', 'which-shoji-hide', {
         active: () => Boolean(hiding || occupiedShelter()),
         update(dt) {
           if (occupiedShelter()) return false;
-          if (!active() || run !== hiding.run || localFailure()) { hiding = null; return false; }
+          if (!hiding || !active() || run !== hiding.run || localFailure()) { hiding = null; return false; }
+          if (hiding.exit?.kind === 'closet') return updateCloset(hiding, hiding.exit, false, dt);
           if (hiding.exit) {
             const spot = hiding.exit;
             hiding.entry = Math.min(1, hiding.entry + dt / .65);
             const t = THREE.MathUtils.smoothstep(hiding.entry, 0, 1);
-            stage.place({ x: THREE.MathUtils.lerp(spot.position.x, spot.target.x, t), z: THREE.MathUtils.lerp(spot.position.z, spot.target.z, t) }, hiding.yaw);
+            player.group.position.set(THREE.MathUtils.lerp(spot.position.x, spot.target.x, t), 0, THREE.MathUtils.lerp(spot.position.z, spot.target.z, t));
             if (hiding.entry >= 1) {
               player.movement.leaveProne();
               hiding = null;
@@ -244,30 +278,35 @@ export default function whichShoji() {
             return true;
           }
           if (hiding.path.length && stage.walkTo(hiding.path[0], dt, 2.6)) hiding.path.shift();
+          if (!hiding.path.length && hiding.cover?.kind === 'closet') {
+            const spot = hiding.cover;
+            if (!world.shelters.includes(spot) || !shelterAvailable(spot)) { hiding = null; return false; }
+            return updateCloset(hiding, spot, true, dt);
+          }
           if (!hiding.path.length && hiding.cover?.kind === 'futon' && !reducedMotion.matches) {
             const spot = hiding.cover;
             if (!world.shelters.includes(spot) || !shelterAvailable(spot)) { hiding = null; return false; }
             if (hiding.entry === undefined && !player.movement.isProne()) player.movement.toggleProne();
             hiding.entry = Math.min(1, (hiding.entry ?? 0) + dt / .65);
             const t = THREE.MathUtils.smoothstep(hiding.entry, 0, 1);
-            stage.place({ x: THREE.MathUtils.lerp(spot.target.x, spot.position.x, t), z: THREE.MathUtils.lerp(spot.target.z, spot.position.z, t) }, world.yaw(spot.room));
+            player.group.position.set(THREE.MathUtils.lerp(spot.target.x, spot.position.x, t), 0, THREE.MathUtils.lerp(spot.target.z, spot.position.z, t));
             if (hiding.entry < 1) return true;
           }
           if (!hiding.path.length) {
             if (hiding.cover && world.shelters.includes(hiding.cover) && shelterAvailable(hiding.cover)) {
               const shelter = hiding.cover;
-              stage.place(shelter.position, world.yaw(shelter.room));
+              if (shelter.kind !== 'futon') stage.place(shelter.position, world.yaw(shelter.room));
+              else player.group.position.set(shelter.position.x, 0, shelter.position.z);
               coveredShelter = { run, shelter };
-              if (shelter.kind === 'closet') sound.play('shoji-slide', .45, undefined, shelter.target);
             }
             hiding = null;
           }
           return true;
         }
       });
-      hooks.filter('player:walking', walking => walking || passage.walking());
+      hooks.filter('player:walking', walking => walking || passage.walking() || Boolean(hiding?.closetFrame?.walking));
       hooks.guard('action:find', () => !active() || !pending && !hiding);
-      hooks.filter('render:rate', rate => outer()?.moving() || active() && (pending || world.entrance()?.moving() || world.doorsMoving()) ? Math.max(rate, 60) : rate);
+      hooks.filter('render:rate', rate => outer()?.moving() || active() && (pending || hiding || world.entrance()?.moving() || world.doorsMoving()) ? Math.max(rate, 60) : rate);
       const inward = portal.add({
         id: 'which-shoji-entrance', areas: ['garden', SHOJI_AREA], anchor: GATE,
         reach: 1.3, teleport: true, name: 'Which Shoji', verb: () => t('sample.shoji.enter'),
@@ -309,7 +348,7 @@ export default function whichShoji() {
       hooks.guard('player:stand-from-prone', () => !active() || !world.lowClearance(player.group.position));
       hooks.guard('player:stand', () => !active() || !world.lowClearance(player.group.position));
       for (const name of ['player:posture', 'player:sit', 'player:lie-down', 'player:swing']) hooks.guard(name, () => !active() || !localFailure() && !occupiedShelter());
-      hooks.guard('player:height', () => !occupiedShelter());
+      hooks.guard('player:height', () => !occupiedShelter() && hiding?.cover?.kind !== 'closet' && hiding?.exit?.kind !== 'closet');
       const reachable = (target, reach = 1.25) => !occupiedShelter() && shortApproach(player.group.position, target, reach) &&
         clearApproach(player.group.position, target, world.colliders());
       context.register('interactable', 'which-shoji-lamp', {
@@ -438,8 +477,9 @@ export default function whichShoji() {
       };
       function shelterAvailable(spot, id) {
         return !requiresCover(spot) || (occupiedShelter() !== spot &&
-          !partyPeers().some(peer => peer.id !== id && peer.action?.shojiCovered === true &&
-            !run?.failureFor(partyId(peer.id)) && world.coveredShelterAt(spot.room, peer.position) === spot));
+          (!id || hiding?.cover !== spot && hiding?.exit !== spot) &&
+          !partyPeers().some(peer => peer.id !== id && !run?.failureFor(partyId(peer.id)) && (peer.action?.shojiCovered === true && world.coveredShelterAt(spot.room, peer.position) === spot ||
+            spot.kind === 'closet' && Number.isFinite(peer.action?.shojiClosetOpen) && peer.position && Math.hypot(peer.position.x - spot.position.x, peer.position.z - spot.position.z) < 1.6)));
       }
       if (companion) context.register('ai-game', SHOJI_AREA, createShojiCompanion({
         session: () => active() && authority() ? run : null,
@@ -465,8 +505,8 @@ export default function whichShoji() {
       const fear = () => fearLevel(visualFearPhase());
       hooks.filter('player:pose-context', pose => active() ? { ...pose, ...fearPose(fear()) } : pose);
       hooks.filter('multiplayer:action', action => active()
-        ? { ...action, shojiCovered: Boolean(occupiedShelter()), ...fearAction(fear(), player.controller.eyes.time) } : action);
-      hooks.filter('multiplayer:receive-action', (action, raw) => ({ ...action, shojiCovered: raw.shojiCovered === true }));
+        ? { ...action, shojiCovered: Boolean(occupiedShelter()), shojiClosetOpen: hiding?.closetFrame?.open, ...fearAction(fear(), player.controller.eyes.time) } : action);
+      hooks.filter('multiplayer:receive-action', (action, raw) => ({ ...action, shojiCovered: raw.shojiCovered === true, shojiClosetOpen: typeof raw.shojiClosetOpen === 'number' && Number.isFinite(raw.shojiClosetOpen) ? THREE.MathUtils.clamp(raw.shojiClosetOpen, 0, 1) : undefined }));
       hooks.guard('multiplayer:remote-visible', peer => peer.action?.area !== SHOJI_AREA || !peer.action.shojiCovered ||
         !world.coveredShelterAt(world.roomAt(peer.position), peer.position));
       hooks.filter('player:remote-pose-context', (pose, action) => action.area === SHOJI_AREA
@@ -494,7 +534,19 @@ export default function whichShoji() {
       });
       const roomCamera = createRoomCamera(), doorCamera = createDoorCamera();
       let cameraDt = 0;
-      hooks.on('player:before-update', dt => { cameraDt = dt; });
+      hooks.on('player:before-update', dt => { cameraDt = dt; shakeClock += Math.min(.1, dt); });
+      // A small render-only roll adds nearby physical impact without changing
+      // the saved view or aim. No camera shake in reduced motion, photos or XR.
+      const originalRotation = new THREE.Quaternion();
+      hooks.filter('render:frame', (draw, renderCamera) => () => {
+        if (!active() || !run || reducedMotion.matches || ledger.active() || context.app.modal.isOpen() ||
+            player.photo.state.active || context.renderer.xr?.isPresenting || spectating() || localFailure()) return draw();
+        const strength = shojiVibration(run.encounter, currentRoom());
+        if (!strength || !renderCamera?.quaternion) return draw();
+        originalRotation.copy(renderCamera.quaternion);
+        renderCamera.rotateZ(Math.sin(shakeClock * 23) * .012 * strength);
+        try { return draw(); } finally { renderCamera.quaternion.copy(originalRotation); }
+      });
       hooks.on('player:render', () => {
         if (!active()) { roomCamera.reset(); doorCamera.reset(); return; }
         const watched = spectating() ? spectatorTarget() : null;
@@ -602,7 +654,8 @@ export default function whichShoji() {
       });
       hooks.on('frame', dt => {
         outer()?.update(dt); world.entrance()?.update(dt); updateReach(dt);
-        if (!active()) { disconnectedGuest = false; aiId = null; remoteMotion.clear(); }
+        if (!active()) { disconnectedGuest = false; aiId = null; remoteMotion.clear(); atmosphere.leave(); }
+        else atmosphere.enter();
         if (mp.selfId() && !mp.isHost()) lastGuestId = mp.selfId();
         if (active() && !authority() && mp.selfId()) {
           silence += Math.min(.25, Math.max(0, dt));
@@ -659,6 +712,8 @@ export default function whichShoji() {
           if (syncClock >= .25) { syncClock = 0; publish(); }
         }
         const cameraRoom = spectating() ? Math.max(0, world.roomAt(spectatorTarget().position)) : room;
+        const { ambient } = shojiLighting(run, cameraRoom, reducedMotion.matches);
+        atmosphere.setAmbient(ambient);
         const occupiedRooms = peers.filter(peer => peer.position && !run.failureFor(partyId(peer.id))).map(peer => world.roomAt(peer.position));
         const concealed = members.filter(peer => peer.position && peer.action?.shojiCovered === true && !run.failureFor(partyId(peer.id))).map(peer => peer.position);
         // Begin lifting the quilt while the local avatar is still entering.
@@ -678,7 +733,22 @@ export default function whichShoji() {
           }
           chest.soundOpened = opened;
         }
-        world.update(dt, camera, cameraRoom, reducedMotion.matches, run, occupiedRooms, concealed, lightSources);
+        const closetTransitions = [];
+        if (hiding?.closetFrame && !localFailure()) closetTransitions.push({ shelter: hiding.cover ?? hiding.exit, open: hiding.closetFrame.open });
+        for (const peer of peers) {
+          if (!peer.position || !Number.isFinite(peer.action?.shojiClosetOpen) || run.failureFor(partyId(peer.id))) continue;
+          const spot = world.shelters.find(s => s.kind === 'closet' && s.room === world.roomAt(peer.position) &&
+            Math.hypot(s.position.x - peer.position.x, s.position.z - peer.position.z) < 1.6);
+          if (spot && !closetTransitions.some(item => item.shelter === spot)) closetTransitions.push({ shelter: spot, open: THREE.MathUtils.clamp(peer.action.shojiClosetOpen, 0, 1) });
+        }
+        world.update(dt, camera, cameraRoom, reducedMotion.matches, run, occupiedRooms, concealed, lightSources, closetTransitions);
+        const vibration = shojiVibration(run.encounter, room);
+        rattleClock = Math.max(0, rattleClock - step);
+        if (vibration > .28 && rattleClock === 0) {
+          const at = world.doors.find(door => door.room === room)?.target ?? world.spawn(room);
+          sound.play('shelf-rattle', .25 + .25 * vibration, stage.hear(at));
+          rattleClock = .85;
+        }
         const e = run.encounter;
         if (run.plan[room]?.unease && run.isDimmed(room) && lastUnease !== room) {
           lastUnease = room;
@@ -689,9 +759,10 @@ export default function whichShoji() {
         fearExpression.update(step);
         // The music follows the run, not the player: opening a door moves it on.
         sound.update(step, { phase, room: run.next + 1, hidden, chaseTime: e?.time }, name => sound.play(name, .22));
-        gameHud.dataset.phase = localFailure() ? 'failed' : e?.phase || 'playing';
+        gameHud.dataset.phase = localFailure() ? 'failed' : e?.phase === 'gap' ? 'rebound' : e?.kind === 'chase' && e.phase === 'warning' ? 'chase-intro' : e?.phase || 'playing';
         gameHud.dataset.hidden = String(hidden);
         gameHud.dataset.covered = String(localCovered && player.firstPerson());
+        gameHud.dataset.coverKind = occupiedShelter()?.kind ?? '';
         // A chase spans multiple rooms; its opening cue belongs to the encounter, not each door.
         const cue = e?.kind === 'chase' && e.phase === 'chase' ? 'chase' : e ? e.room + ':' + e.phase + ':' + e.pass : '';
         if (cue !== lastCue) {
@@ -737,6 +808,7 @@ export default function whichShoji() {
       });
       context.onDispose(() => {
         if (touchActive) touchUi.leave();
+        atmosphere.leave();
         document.body.classList.remove('which-shoji-active');
         fearExpression.set(false);
         slots.dispose();
@@ -746,4 +818,3 @@ export default function whichShoji() {
     }
   };
 }
-

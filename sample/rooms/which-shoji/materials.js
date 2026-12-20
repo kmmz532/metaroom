@@ -97,7 +97,7 @@ export function createShojiMaterials() {
     tatami: material(0xffffff, { map: tatami }), screen: material(0xffffff, { map: screen, roughness: .7, side: THREE.DoubleSide }),
     wood: made(0x6b4731, 'wood'), dark: made(0x2c211b, 'wood'), lacquer: made(0x3a1a15, 'wood', { roughness: .38 }),
     ceiling: made(0x8c6b48, 'wood'), plaster: made(0xb3a07a, 'earth'),
-    paper: made(0xe6dcc2, 'washi', { emissive: 0x6b5836, emissiveIntensity: .35 }),
+    paper: made(0xe6dcc2, 'washi'),
     linen: made(0xd9d1bb, 'cloth'), cushion: made(0x7a3030, 'cloth'), bronze: made(0xaa8854, 'brass', { roughness: .5, metalness: .4 }),
     light: material(0xf7ce8e, { emissive: 0xf6a953, emissiveIntensity: .5 }),
     black: material(0x14181a), ink: made(0x2f3831, 'concrete', { roughness: .5 }),
@@ -109,7 +109,7 @@ export function createShojiMaterials() {
     celadon: material(0x86a08c, { roughness: .22 }), porcelain: material(0xe4e0d4, { roughness: .22 }),
     glaze: made(0x5f3a22, 'earth', { roughness: .25 }), indigo: material(0x2b3f63, { roughness: .28 }),
     indigoCloth: made(0x2f405c, 'cloth'), noren: made(0x2c3d5c, 'cloth', { side: THREE.DoubleSide }),
-    outdoors: material(0x8fa08a, { emissive: 0x5d6f5a, emissiveIntensity: .5 }), quilt: made(0x6d2b33, 'cloth'), petal: material(0xa83434, { roughness: .6 }),
+    outdoors: material(0x8fa08a, { emissive: 0x5d6f5a, emissiveIntensity: .025 }), quilt: made(0x6d2b33, 'cloth'), petal: material(0xa83434, { roughness: .6 }),
     brocade: made(0x4d5a41, 'cloth'), landscape: material(0xffffff, { map: landscape }), gravel: material(0xffffff, { map: gravel })
   };
 }
@@ -145,7 +145,7 @@ export function makeSign(text, { wood = false, background = wood ? '#dcb987' : '
   ctx.fillText(text, width / 2, height * (ruby ? .60 : .5), width - 30);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshBasicMaterial({ map, color: 0xcfc6b4, side: THREE.DoubleSide });
+  return new THREE.MeshStandardMaterial({ map, color: 0xcfc6b4, roughness: .9, side: THREE.DoubleSide });
 }
 
 /** Original apparitions revealed through an incorrectly opened shoji. */

@@ -131,7 +131,10 @@ body.which-shoji-active {
   --control-font: "Yu Mincho", YuMincho, "Hiragino Mincho ProN", "Noto Serif JP", "Noto Serif CJK JP", serif;
 }
 
-/* From inside the bedding only a little light reaches the visitor. */
+/* The paper doors and bedding create different restricted views. */
 .which-shoji-hud[data-covered='true'] .night-hotel-vignette {
   background: radial-gradient(ellipse at 50% 44%, #170c07b3 3%, #150c08f2 24%, #090605 66%);
+}
+.which-shoji-hud[data-covered='true'][data-cover-kind='closet'] .night-hotel-vignette {
+  background: radial-gradient(ellipse at center, transparent 8%, #0c0806a6 48%, #040302f5 80%);
 }

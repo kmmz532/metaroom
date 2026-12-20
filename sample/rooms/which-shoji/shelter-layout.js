@@ -11,11 +11,12 @@ export function shojiShelterLayout(blocked, firstSide = -1, closets = false) {
       const route = { minX: Math.min(x, targetX) - .25, maxX: Math.max(x, targetX) + .25, minZ: z - .25, maxZ: z + .25 };
       if (!clear(wall) || !clear(route)) continue;
       // A real closet reserves the whole enclosure, not just the screen.
+      const closetZ = screenZ + .84;
       const closet = side > 0 && closets && screenZ <= 2.32 && clear({
         minX: x - width / 2 - .05, maxX: x + width / 2 + .05,
         minZ: screenZ - .10, maxZ: screenZ + 1.12
-      });
-      result.push({ side, x, z, targetX, screenZ, width, kind: side < 0 ? 'screen' : closet ? 'closet' : 'alcove' });
+      }) && clear({ ...route, minZ: closetZ - .25, maxZ: closetZ + .25 });
+      result.push({ side, x, z: closet ? closetZ : z, targetX, screenZ, width, kind: side < 0 ? 'screen' : closet ? 'closet' : 'alcove' });
       break;
     }
   }

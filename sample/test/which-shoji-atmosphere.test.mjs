@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHorrorAtmosphere } from '../plugins/night-hotel/api/atmosphere.js';
+import { shojiLighting, shojiVibration } from '../rooms/which-shoji/lighting.js';
+import { closetMotionFrame, CLOSET_SECONDS } from '../plugins/which-shoji/shelter-motion.js';
+
+test('horror atmosphere suppresses outdoor light and restores it across overlapping stage transitions', () => {
+  const hemisphere = { isHemisphereLight: true, intensity: 1.2 };
+  const ceiling = { isDirectionalLight: true, intensity: .5, userData: { shadowIntensity: 1 } };
+  const scene = { children: [hemisphere, ceiling], background: 'garden', fog: null };
+  const hotel = createHorrorAtmosphere(scene, { background: 'hotel', fog: 'hotel-fog' });
+  const ryokan = createHorrorAtmosphere(scene, { background: 'ryokan', fog: 'ryokan-fog', ambient: .22 });
+  hotel.enter();
+  assert.equal(hemisphere.intensity, .32);
+  assert.equal(ceiling.intensity, 0);
+  assert.equal(ceiling.userData.shadowIntensity, 0);
+  ryokan.enter();
+  assert.equal(hemisphere.intensity, .22);
+  hotel.leave();
+  assert.equal(scene.background, 'ryokan');
+  ryokan.setAmbient(.035);
+  assert.equal(hemisphere.intensity, .035);
+  ryokan.leave();
+  assert.equal(hemisphere.intensity, 1.2);
+  assert.equal(ceiling.intensity, .5);
+  assert.equal(ceiling.userData.shadowIntensity, 1);
+  assert.equal(scene.background, 'garden');
+  assert.equal(scene.fog, null);
+  ryokan.enter();
+  hotel.enter();
+  ryokan.leave();
+  assert.equal(scene.background, 'hotel');
+  hotel.leave();
+  assert.equal(scene.background, 'garden');
+});
+
+test('passing threat extinguishes nearby fixtures and fill, blackout and reduced motion remain dark', () => {
+  const run = { isBlackout: () => false, isDimmed: () => false, encounter: null };
+  assert.ok(shojiLighting(run, 3).ambient < .32);
+  assert.equal(shojiLighting(run, 0).ambient, .32);
+  run.encounter = { room: 4, from: 3, kind: 'procession', phase: 'passing', time: 1.3, duration: 2.6 };
+  for (const reduced of [true, false]) {
+    assert.equal(shojiLighting(run, 3, reduced).scale, .07);
+    assert.ok(shojiLighting(run, 3, reduced).ambient < .05);
+    assert.ok(shojiLighting(run, 5, reduced).scale < .25);
+    assert.equal(shojiLighting(run, 7, reduced).scale, 1);
+  }
+  run.encounter.phase = 'warning';
+  assert.ok(shojiLighting(run, 4, true).scale < .5);
+  run.encounter.time = 2;
+  assert.ok(shojiLighting(run, 4, true).scale < .5);
+  run.encounter.phase = 'gap';
+  assert.equal(shojiLighting(run, 4).scale, .2);
+  run.encounter = null;
+  run.isBlackout = i => i === 3;
+  assert.equal(shojiLighting(run, 3).scale, .08);
+  assert.ok(shojiLighting(run, 3).ambient < .05);
+});
+
+test('vibration follows the apparition as it reaches each room and respects reduced motion', () => {
+  const e = { room: 5, from: 3, kind: 'procession', phase: 'passing', time: .4, duration: 3 };
+  assert.ok(shojiVibration(e, 3) > shojiVibration(e, 5));
+  e.time = 2.5;
+  assert.ok(shojiVibration(e, 5) > shojiVibration(e, 3));
+  assert.equal(shojiVibration(e, 5, true), 0);
+  assert.equal(shojiVibration(e, 10), 0);
+});
+
+test('closet entry and exit open fully before movement, then close only after crossing', () => {
+  for (const entering of [true, false]) {
+    const start = entering ? 0 : 1, end = 1 - start;
+    assert.equal(closetMotionFrame(0, entering).travel, start);
+    const opening = closetMotionFrame(.15, entering);
+    assert.ok(opening.open > 0 && opening.open < 1);
+    assert.equal(opening.travel, start);
+    const crossing = closetMotionFrame(.6, entering);
+    assert.equal(crossing.open, 1);
+    assert.ok(crossing.travel > 0 && crossing.travel < 1);
+    assert.ok(crossing.walking);
+    const closing = closetMotionFrame(1.1, entering);
+    assert.equal(closing.travel, end);
+    assert.ok(closing.open > 0 && closing.open < 1);
+    assert.equal(closetMotionFrame(CLOSET_SECONDS, entering).done, true);
+    assert.deepEqual(closetMotionFrame(0, entering, true), { open: 0, travel: end, walking: false, done: true });
+  }
+});

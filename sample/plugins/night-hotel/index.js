@@ -1,3 +1,4 @@
+import { createHorrorAtmosphere } from './api/atmosphere.js';
 import { perceivedPhase, junctionBacktrack } from './game.js';
 import { createStamina, createStaminaMeter, createStateChannel, registerSlotKeys, createHostWatch, failureFrame, assistProgress, clearApproach, directAssist, shortApproach, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, anxiousGaze, playExhaustion, ease } from './api/index.js';
 import { beamAim, createEquipment, mergeEquipmentPose } from './item-draw.js';
@@ -113,8 +114,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let areaKey = '';
       let areaRooms = [];
       const hotelLights = createHotelLights(scene);
-      let savedBackground = null;
-      let savedFog = null;
       let lastPhase = '';
       let lastMasks = new Map();
       let lastSideMasks = new Map();
@@ -145,10 +144,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const motionSamples=new Map();
       // The lobby's ceiling light must not reach the hotel: it would pour in whenever the camera
       // leaves the room and the roof or a wall is cut away.
-      const ceilingLights = scene.children.filter((node) => node.isDirectionalLight).map((node) => [node, node.userData.shadowIntensity]);
-      const hemispheres = scene.children.filter((node) => node.isHemisphereLight).map((node) => [node, node.intensity]);
       const background = new THREE.Color(0x100c0b);
       const fog = new THREE.FogExp2(0x100c0b, 0.065);
+      const atmosphere = createHorrorAtmosphere(scene, { background, fog });
       const flashlight = new THREE.SpotLight(0xfff0cd, 22, 12, 0.38, 0.7, 1.7);
       flashlight.visible = false;
       scene.add(flashlight, flashlight.target);
@@ -602,13 +600,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (savedView) return;
         savedView = true;
         context.frame.hideTopBar();
-        savedBackground = scene.background;
-        savedFog = scene.fog;
         if (player.photo.state.active) player.photo.toggle();
-        for (const [lamp] of hemispheres) lamp.intensity = 0.32;
-        for (const [lamp] of ceilingLights) lamp.userData.shadowIntensity = 0;
-        scene.background = background;
-        scene.fog = fog;
+        atmosphere.enter();
         hud.hidden = false;
         remoteBeams.show();
         touchUi.enter();
@@ -617,10 +610,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         receptionTerminal.close({instant:true});
         restorePeekLook();
         if (savedView) {
-          for (const [lamp, intensity] of hemispheres) lamp.intensity = intensity;
-          for (const [lamp, intensity] of ceilingLights) lamp.userData.shadowIntensity = intensity;
-          scene.background = savedBackground;
-          scene.fog = savedFog;
+          atmosphere.leave();
           savedView = false;
         }
         if(context.dialog.isDialogOpen('night-hotel-result'))context.dialog.closeDialog();
