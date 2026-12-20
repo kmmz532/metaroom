@@ -30,6 +30,16 @@ export function radialPages(count, size = PAGE_SIZE) {
   return pages;
 }
 
+// 数値を範囲内に収め、step の刻みに揃える。無効な範囲なら null を返す。
+export function normalizeRadialRangeValue(value, range = {}) {
+  const { min, max } = range;
+  const step = range.step ?? (max - min) / 100;
+  if (![min, max, step].every(Number.isFinite) || max <= min || step <= 0) return null;
+  const bounded = Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
+  const snapped = min + Math.round((bounded - min) / step) * step;
+  return Math.min(max, Math.max(min, Number(snapped.toPrecision(12))));
+}
+
 export function createRadialMenu({
   root,
   canOpen = () => true,
@@ -39,7 +49,7 @@ export function createRadialMenu({
   t = (key) => key,
   parent = document.body
 }) {
-  const radial = { open: false, relock: false, path: [], items: [], hover: -1, cursor: { x: 0, y: 0 } };
+  const radial = { open: false, relock: false, path: [], items: [], hover: -1, cursor: { x: 0, y: 0 }, rangePointerId: null };
   const menu = el('div', '', { id: 'radial-menu', inert: true });
   const highlight = el('div', 'radial-highlight');
   const itemsEl = el('div', 'radial-items');
@@ -64,6 +74,52 @@ export function createRadialMenu({
   }
 
   const currentLevel = () => radial.path[radial.path.length - 1];
+  const isRangeLevel = (level = currentLevel()) => Boolean(level?.radialRange);
+  const isRadialRange = (range) =>
+    range &&
+    Number.isFinite(range.min) &&
+    Number.isFinite(range.max) &&
+    normalizeRadialRangeValue(range.min, range) !== null &&
+    typeof range.value === 'function' &&
+    typeof range.onChange === 'function';
+
+  function readRangeValue(range) {
+    return normalizeRadialRangeValue(range.value(), range) ?? range.min;
+  }
+
+  function updateRangeDisplay(level) {
+    const { radialRange: range } = level;
+    const value = readRangeValue(range);
+    const progress = (value - range.min) / (range.max - range.min);
+    const formatted = typeof range.format === 'function' ? range.format(value) : String(value);
+    highlight.style.display = 'block';
+    highlight.style.setProperty('--range-progress', `${progress * 100}%`);
+    center.textContent = `${formatted}\\n${level.label}`;
+    center.title = t('metaroom.menu.back');
+    center.setAttribute('aria-label', `${level.label}: ${formatted}. ${t('metaroom.menu.back')}`);
+  }
+
+  function setRangeValue(level, value) {
+    const { radialRange: range } = level;
+    const next = normalizeRadialRangeValue(value, range);
+    if (next === null || Math.abs(next - readRangeValue(range)) < 1e-9) return;
+    range.onChange(next);
+    updateRangeDisplay(level);
+  }
+
+  function rangeValueAtPointer(event, level) {
+    const rect = itemsEl.getBoundingClientRect();
+    const x = event.clientX - (rect.left + rect.width / 2);
+    const y = event.clientY - (rect.top + rect.height / 2);
+    const distance = Math.hypot(x, y);
+    const centerRect = center.getBoundingClientRect();
+    const innerRadius = Math.max(centerRect.width, centerRect.height) / 2 + 8;
+    const outerRadius = Math.min(rect.width, rect.height) / 2 + 8;
+    if (distance < innerRadius || distance > outerRadius) return null;
+    const turn = (Math.atan2(x, -y) / (Math.PI * 2) + 1) % 1;
+    const { min, max } = level.radialRange;
+    return min + turn * (max - min);
+  }
 
   function setHover(i) {
     radial.hover = i;
@@ -80,10 +136,21 @@ export function createRadialMenu({
     cancelHold();
     const level = currentLevel();
     radial.cursor = { x: 0, y: 0 };
+    radial.rangePointerId = null;
     cursor.style.transform = 'translate(-50%, -50%)';
+    radial.hover = -1;
+    if (isRangeLevel(level)) {
+      radial.items = [];
+      itemsEl.replaceChildren();
+      menu.classList.add('is-range-mode');
+      updateRangeDisplay(level);
+      return;
+    }
+    menu.classList.remove('is-range-mode');
+    highlight.style.removeProperty('--range-progress');
+    center.removeAttribute('aria-label');
     const { items, page } = pageItems(level);
     radial.items = items;
-    radial.hover = -1;
     const span = 360 / items.length;
     itemsEl.replaceChildren(
       ...items.map((item, i) => {
@@ -110,7 +177,7 @@ export function createRadialMenu({
       })
     );
     const backLabel = t(radial.path.length > 1 ? 'metaroom.menu.back' : 'metaroom.menu.close');
-    center.textContent = page ? `${backLabel}\n${page}` : backLabel;
+    center.textContent = page ? `${backLabel}\\n${page}` : backLabel;
     center.title = page ? `${level.label} ${page}` : level.label;
     setHover(-1);
   }
@@ -127,6 +194,7 @@ export function createRadialMenu({
   }
   function close(relock = true) {
     cancelHold();
+    radial.rangePointerId = null;
     radial.open = false;
     menu.inert = true;
     menu.classList.remove('is-open');
@@ -143,6 +211,11 @@ export function createRadialMenu({
   function choose(i) {
     const item = radial.items[i];
     if (!item || item.disabled) return;
+    if (isRadialRange(item.range)) {
+      radial.path.push({ label: item.label, radialRange: item.range });
+      render();
+      return;
+    }
     if (item.children || item.page) {
       radial.path.push(item.page || item);
       render();
@@ -154,6 +227,13 @@ export function createRadialMenu({
 
   // メニューの中心からのマウスの方向で、選ぶ項目を決める
   function moveCursor(e) {
+    if (isRangeLevel()) {
+      if (radial.rangePointerId === e.pointerId) {
+        const value = rangeValueAtPointer(e, currentLevel());
+        if (value !== null) setRangeValue(currentLevel(), value);
+      }
+      return;
+    }
     if (e.pointerType !== 'mouse') return;
     const rect = itemsEl.getBoundingClientRect();
     radial.cursor.x = e.clientX - (rect.left + rect.width / 2);
@@ -172,6 +252,10 @@ export function createRadialMenu({
 
   // 項目の上でなくても、選んでいる方向の項目をクリックで決定する
   menu.addEventListener('mousedown', (e) => {
+    if (isRangeLevel()) {
+      e.preventDefault();
+      return;
+    }
     if (e.button !== 0 || e.target.closest('.radial-item, .radial-center')) return;
     e.preventDefault();
     if (radial.hover >= 0) choose(radial.hover);
@@ -185,13 +269,63 @@ export function createRadialMenu({
     e.stopPropagation();
     back();
   });
+  menu.addEventListener('pointerdown', (e) => {
+    if (!isRangeLevel() || e.button !== 0) return;
+    const value = rangeValueAtPointer(e, currentLevel());
+    if (value === null) return;
+    radial.rangePointerId = e.pointerId;
+    try {
+      menu.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Pointer capture is unavailable in some embedded browsers.
+    }
+    setRangeValue(currentLevel(), value);
+    e.preventDefault();
+  });
+  const finishRangeDrag = (e) => {
+    if (radial.rangePointerId !== e.pointerId) return;
+    const pointerId = radial.rangePointerId;
+    radial.rangePointerId = null;
+    try {
+      if (menu.hasPointerCapture?.(pointerId)) menu.releasePointerCapture(pointerId);
+    } catch {
+      // The pointer may already have been released by the browser.
+    }
+  };
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) menu.addEventListener(type, finishRangeDrag);
   for (const type of ['pointerdown', 'touchstart']) menu.addEventListener(type, (e) => e.stopPropagation());
 
-  // 開いている間は、数字キーで項目を選び、Backspace で戻る（ほかの数字キーの操作より先に処理する）
+  // 開いている間は数字キーで項目を選ぶ。数値調整中は矢印キーで値を変えられる。
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.repeat || !radial.open || isMovementKey(e.code)) return;
+      if (!radial.open) return;
+      if (isRangeLevel()) {
+        if (e.code === 'Backspace') {
+          e.stopImmediatePropagation();
+          back();
+          return;
+        }
+        const range = currentLevel().radialRange;
+        const current = readRangeValue(range);
+        const step = range.step ?? (range.max - range.min) / 100;
+        const amount = step * (e.shiftKey ? 10 : 1);
+        const next = {
+          ArrowLeft: current - amount,
+          ArrowDown: current - amount,
+          ArrowRight: current + amount,
+          ArrowUp: current + amount,
+          Home: range.min,
+          End: range.max
+        }[e.code];
+        if (next !== undefined) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          setRangeValue(currentLevel(), next);
+        }
+        return;
+      }
+      if (e.repeat || isMovementKey(e.code)) return;
       if (e.code === 'Backspace') {
         e.stopImmediatePropagation();
         back();
