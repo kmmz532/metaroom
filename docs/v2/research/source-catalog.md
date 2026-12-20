@@ -43,6 +43,18 @@
 - [Rapier Integration Parameters](https://rapier.rs/docs/user_guides/c/integration_parameters/) — 固定dt。
 - [Gaffer On Games: Deterministic Lockstep](https://gafferongames.com/post/deterministic_lockstep/) — Input同期と決定性の課題。
 
+## PukiWiki
+- [PukiWiki Repository / README](https://github.com/pukiwiki/pukiwiki) — 70超の標準添付Plugin、Block / Inline / Action型の説明。
+
+## Roblox Streaming / Resource Adaptation
+- [Instance Streaming](https://create.roblox.com/docs/workspace/streaming) — Region / Instanceの動的ロード・アンロード。
+- [Improve Performance](https://create.roblox.com/docs/performance-optimization/improve) — Streaming、メモリ使用量、Asset管理。
+- [Introducing SLIM](https://about.roblox.com/newsroom/2025/12/introducing-roblox-slim-scalable-lightweight-interactive-models) — 端末資源・帯域に応じたAsset品質とStreamingの考え方。
+
+## Memory / Compression Research
+- [Dual-Density: Trading Cycles for Memory in the Buffer Pool](https://www.vldb.org/pvldb/vol20/p748-laspias.pdf) — CPUサイクルと実効メモリ容量のトレードオフ。
+- [A Unified Compressed Memory Hierarchy](https://doi.org/10.1109/HPCA.2005.4) — 圧縮を用いたメモリ階層の研究。
+
 ## 次に調査したい資料
 - Gaffer On GamesのState Synchronization / Snapshot Interpolation / Client-side Prediction連載。
 - Valve Source Multiplayer Networking。
