@@ -494,6 +494,12 @@ export function resolveAppleHandLandmark(rig) {
     const rotation = wrist.getWorldQuaternion(new THREE.Quaternion());
     if (!isFiniteQuaternion(rotation)) return null;
     direction.set(0, 0, 1).applyQuaternion(rotation);
+    const elbow = rig?.rightLowerArm?.bone ?? rig?.rightLowerArm;
+    if (elbow?.isObject3D && hasFiniteTransformChain(elbow)) {
+      const elbowPosition = elbow.getWorldPosition(new THREE.Vector3());
+      const forearmLength = elbowPosition.distanceTo(wristPosition);
+      if (Number.isFinite(forearmLength)) offset = THREE.MathUtils.clamp(forearmLength * 0.06, 0.025, 0.055);
+    }
   }
   if (!isFiniteVector3(direction) || direction.lengthSq() < 1e-8 || !Number.isFinite(offset)) return null;
   direction.normalize();
