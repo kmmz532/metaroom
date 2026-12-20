@@ -20,7 +20,7 @@
 //          書き換えのフック action:select（選んだ操作, 届く操作の一覧）で、選んだ操作を差し替えられる
 const FACING_PENALTY = 1.5;
 
-export function createActionFinder({ registries, distanceTo, reach = 1, accept = () => true, facing, hooks }) {
+export function createActionFinder({ registries, distanceTo, reach = 1, approachRange = 4.5, accept = () => true, facing, hooks }) {
   const reachOf = () => (typeof reach === 'function' ? reach() : reach);
   // 届く操作を [登録, 操作, 距離] の組で返す（stage: first は距離によらない）。
   // 毎フレーム呼ぶため、使えるかの判定（フックを含む）より先に、距離で絞る
@@ -39,7 +39,10 @@ export function createActionFinder({ registries, distanceTo, reach = 1, accept =
             if (distance > limit) continue;
           } else {
             distance -= action.margin ?? 0;
-            if (distance >= limit) continue;
+            // 手の届く距離ならそのまま実行し、それより遠くても approachRange 内なら候補にする。
+            // approach: false は、離れた位置から自動接近しない操作。
+            const approachLimit = action.approachRange ?? approachRange;
+            if (distance >= limit && (action.approach === false || distance >= approachLimit)) continue;
           }
         }
         if (action.available?.() === false || !accept(action)) continue;
