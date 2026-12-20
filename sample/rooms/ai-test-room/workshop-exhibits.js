@@ -70,6 +70,31 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
     reach: 0.3, name: text('mosaic', { tile: mosaicCursor + 1 }), verb: '↻ 90°',
     run: rotateMosaic
   }));
+  // A mirror operation lets visitors explore symmetry without repainting.
+  box(mosaic.x - 1.02, 0.79, mosaic.z, 0.24, 0.14, 0.24, material(0x75d9e8));
+  const mirrorSign = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22),
+    new THREE.MeshBasicMaterial({ map: canvasTexture(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#34465b'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 84px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('↔', w / 2, h / 2);
+    }) }));
+  mirrorSign.rotation.x = -Math.PI / 2;
+  mirrorSign.position.set(x + mosaic.x - 1.02, 0.865, z + mosaic.z);
+  group.add(mirrorSign);
+  exhibit('ai-test-mosaic-mirror', () => ({
+    target: { x: x + mosaic.x - 1.65, z: z + mosaic.z },
+    reach: 0.35, name: text('mosaic', { tile: mosaicCursor + 1 }), verb: '↔',
+    run: () => {
+      for (let row = 0; row < 3; row++) {
+        const left = row * 3, right = left + 2;
+        [mosaicStates[left], mosaicStates[right]] = [mosaicStates[right], mosaicStates[left]];
+      }
+      mosaicTiles.forEach((tile, i) => tile.material.color.setHex(mosaicColors[mosaicStates[i]]));
+      mosaicCursor = Math.floor(mosaicCursor / 3) * 3 + 2 - mosaicCursor % 3;
+      moveMosaicCursor();
+    }
+  }));
   // G: a small indoor stone garden. The rake cycles parallel, crosswise and fan patterns.
   {
     const garden = roomPoint('G', 3.5, -3.5);
