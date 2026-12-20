@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { roomPoint } from './layout.js';
+import { ROOMS, ROOM_SIZE, roomPoint } from './layout.js';
 
 export function createGalleryCredits({ x, z, group, wood, canvasTexture }) {
   // A little wooden nameplate for exhibits Muse built in this room, so
@@ -135,15 +135,17 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture }) 
         ctx.textBaseline = 'middle';
         ctx.fillText(id, 28, h / 2);
         ctx.font = '26px sans-serif';
-        ctx.fillText('GALLERY', 105, h / 2);
-        for (let i = 0; i < 8; i++) {
-          const px = 390 + Math.floor(i / 4) * 76;
-          const py = 12 + (i % 4) * 37;
-          ctx.fillStyle = 'ABCDEFGH'[i] === id ? '#eac77b' : '#526a72';
+        ctx.fillText('TO GALLERY', 105, h / 2);
+        ctx.font = 'bold 20px sans-serif';
+        ctx.fillText('N ↑', 320, 24);
+        for (const [roomId, room] of Object.entries(ROOMS)) {
+          const px = 390 + (room.x / ROOM_SIZE) * 76;
+          const py = 12 + (3 + room.z / ROOM_SIZE) * 37;
+          ctx.fillStyle = roomId === id ? '#eac77b' : '#526a72';
           ctx.fillRect(px, py, 68, 31);
-          ctx.fillStyle = 'ABCDEFGH'[i] === id ? '#172932' : '#f0f7f7';
+          ctx.fillStyle = roomId === id ? '#172932' : '#f0f7f7';
           ctx.font = 'bold 22px sans-serif';
-          ctx.fillText('ABCDEFGH'[i], px + 25, py + 16);
+          ctx.fillText(roomId, px + 25, py + 16);
         }
       });
       directoryMaterials.set(id, new THREE.MeshBasicMaterial({ map: texture }));
