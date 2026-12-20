@@ -426,5 +426,6 @@
   "sample.aiTest.network.status.chooseOther": "Choose a port on the other device.",
   "sample.aiTest.network.status.link": "LINK UP: The server and switch are connected!",
   "sample.aiTest.network.status.unplugged": "LAN cable unplugged.",
-  "sample.aiTest.network.status.already": "Already connected. Unplug the cable before trying again."
+  "sample.aiTest.network.status.already": "Already connected. Unplug the cable before trying again.",
+  "sample.aiTest.network.status.handBusy": "Put away the item you are holding before picking up the LAN cable."
 }
