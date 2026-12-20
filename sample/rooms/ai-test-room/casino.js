@@ -56,8 +56,11 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   // Art-deco wall pilasters, crown moulding and ceiling coffers.
   for (const dz of [-25.7, -22, -18, -14, -10.3]) {
     box(-28.78, 1.85, dz, 0.12, 3.45, 0.22, paleGold);
-    box(-7.22, 1.85, dz, 0.12, 3.45, 0.22, paleGold);
     box(-28.68, 0.28, dz, 0.28, 0.18, 0.5, gold);
+  }
+  // Keep the eastern pilasters off the entrance opening; the last two mark its jambs.
+  for (const dz of [-25.7, -20.5, -15.5, -10.3]) {
+    box(-7.22, 1.85, dz, 0.12, 3.45, 0.22, paleGold);
     box(-7.32, 0.28, dz, 0.28, 0.18, 0.5, gold);
   }
   for (const dz of [-26.65, -9.35]) {
