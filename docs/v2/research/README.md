@@ -28,6 +28,10 @@ MetaRoom v2の設計判断に使う外部資料・論文・実装事例の調査
 - [Resource-Adaptive Runtime](resource-adaptive-runtime.md)：CPU・メモリ・GPU・帯域のトレードオフ、キャッシュ、圧縮、ストリーミング。
 - [Plugin API Interoperability](plugin-api-interoperability.md)：Provider / Consumer、前提Plugin、API Registry、依存関係、バージョニング。
 
+## 調査計画
+
+- [Research Roadmap](research-roadmap.md)：PukiWiki / WordPress / Minecraft、Roblox / VRChat / Cluster、Unity / Unreal / Godot、分散システム論文、資源適応、日本語実践記事の調査計画。
+
 ## MetaRoomへの暫定的な観点
 1. 永続State、瞬間Event、高頻度Transient State、ローカル生成可能な演出を同じ同期方式にしない。
 2. AuthorityとTransportを分ける。P2Pだから分散Authority、Serverだから全状態を一元管理、と短絡しない。
