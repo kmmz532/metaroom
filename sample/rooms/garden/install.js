@@ -15,7 +15,7 @@ import { createGarden } from './index.js';
 import { GARDEN, GARDEN_BOUNDS, PLACES, surfaceAt } from './layout.js';
 import { FOUNTAIN, PEN_TRAY_Y, PLAY, STAGE, rackHeight } from './features.js';
 import { createFountainSound } from './fountain-sound.js';
-import { APPLE_COUNT, APPLE_EAT_ACTION_ID, APPLE_PICKUP_ACTION_ID, createAppleBasket, createAppleEatingAction, createApplePickupAction, setHeldAppleVisible, createAppleBasketAiGame } from './apple-basket.js';
+import { APPLE_COUNT, APPLE_EAT_ACTION_ID, APPLE_PICKUP_ACTION_ID, APPLE_RETURN_ACTION_ID, createAppleBasket, createAppleEatingAction, createApplePickupAction, setHeldAppleVisible, createAppleBasketAiGame } from './apple-basket.js';
 import { drawGardenMap } from './map.js';
 
 export const GARDEN_AREA = 'garden';
@@ -162,6 +162,7 @@ export function installGarden(app, group) {
     });
     host.registries.register('avatar-action', APPLE_EAT_ACTION_ID, () => createAppleEatingAction());
     host.registries.register('avatar-action', APPLE_PICKUP_ACTION_ID, () => createApplePickupAction(null, basket.root.position));
+    host.registries.register('avatar-action', APPLE_RETURN_ACTION_ID, () => createApplePickupAction(null, basket.root.position, true));
     const appleSnack = createAppleBasketAiGame({
       ai: () => host.plugins.get('ai-companion'),
       basket,
@@ -212,18 +213,33 @@ export function installGarden(app, group) {
           };
         }
         if (holdingApple) {
-          return {
-            target: basket.root.position,
-            name: t('sample.garden.appleBasket'),
-            verb: 'りんごをカゴに戻す',
-            reach: 1.6,
-            run: () => {
-              if (!holdingApple || returning || eating || picking) return;
-              returning = true;
-              eatingTime = 0;
-              player.playEmote(APPLE_PICKUP_ACTION_ID, createApplePickupAction(player, basket.root.position, true), {});
+          return [
+            {
+              target: basket.root.position,
+              name: t('sample.garden.appleBasket'),
+              verb: 'りんごをカゴに戻す',
+              reach: 1.6,
+              run: () => {
+                if (!holdingApple || returning || eating || picking) return;
+                returning = true;
+                eatingTime = 0;
+                player.playEmote(APPLE_RETURN_ACTION_ID, createApplePickupAction(player, basket.root.position, true), {});
+              }
+            },
+            {
+              target: player.group.position,
+              name: '手に持ったりんご',
+              verb: 'りんごを食べる',
+              reach: 1.6,
+              run: () => {
+                if (!holdingApple || returning || eating || picking) return;
+                eating = true;
+                eatingTime = 0;
+                appleConsumed = false;
+                player.playEmote(APPLE_EAT_ACTION_ID, createAppleEatingAction(player), {});
+              }
             }
-          };
+          ];
         }
         if (basket.remaining < 1) return null;
         return {
