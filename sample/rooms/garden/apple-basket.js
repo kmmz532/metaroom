@@ -104,12 +104,10 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
     setRemaining,
     get remaining() { return remaining; },
     dispose() {
+      const geometries = new Set();
+      root.traverse(object => { if (object.geometry) geometries.add(object.geometry); });
       root.removeFromParent();
-      for (const child of root.children) {
-        child.traverse(object => {
-          if (object.geometry) object.geometry.dispose();
-        });
-      }
+      for (const geometry of geometries) geometry.dispose();
       for (const material of [wicker, wickerLight, baseMaterial, ...appleMaterials, stemMaterial, leafMaterial])
         material.dispose();
     }
