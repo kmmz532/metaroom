@@ -391,7 +391,12 @@ export function createMetaroom({
       timer.update(time);
       // 間引いている間の間隔は、GPU の負荷の判断に使わない
       quality.update(rate < RATES.active ? null : time);
-      const dt = Math.min(timer.getDelta(), Math.max(maxDelta, 1.5 / rate));
+      const rawDelta = timer.getDelta();
+      const deltaLimit = Number.isFinite(rate) && rate > 0 ? Math.max(maxDelta, 1.5 / rate) : maxDelta;
+      // A bad clock sample must never propagate NaN/Infinity into frame hooks or Three.js transforms.
+      const dt = Number.isFinite(rawDelta) && rawDelta >= 0 && Number.isFinite(deltaLimit) && deltaLimit > 0
+        ? Math.min(rawDelta, deltaLimit)
+        : 0;
       // update の戻り値: true は描画済み。{ camera, rendered } は使ったカメラと、描画済みかどうか
       const result = update(dt);
       const view = result?.camera ?? camera;
