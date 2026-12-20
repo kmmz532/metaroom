@@ -16,6 +16,7 @@ import { createAvatarLoader } from '../avatar/avatar-loader.js';
 import { updateBrowOverlays } from '../avatar/brow-overlay.js';
 import { createFaceTracking } from '../avatar/face-tracking.js';
 import { createFirstPersonArms } from '../avatar/first-person.js';
+import { createFacePreview } from './face-preview.js';
 import { AVATAR_ACTION_IDS, createAvatarActions } from '../avatar/actions.js';
 import { AvatarController } from '../avatar/avatar-controller.js';
 import {
@@ -556,6 +557,18 @@ export function createPlayer(
   // メニューを閉じたら視点のポインターロックを戻し、移動のキーはメニューの数字キーの処理から除く
   hooks.on('menu:relock', () => void look.requestLock());
   hooks.filter('menu:movement-key', (moving, code) => moving || keyboard.isMovementKey(code));
+  const facePreview = createFacePreview({
+    renderer,
+    scene,
+    actor: group,
+    avatar,
+    rig,
+    height: () => avatar.height,
+    firstPerson,
+    render,
+    prefKey: pref('face-preview')
+  });
+
   if (menu)
     registerPlayerMenu({
       host,
@@ -564,6 +577,7 @@ export function createPlayer(
       movement,
       view,
       photo,
+      facePreview,
       emote,
       emotes,
       playEmote,
@@ -759,6 +773,7 @@ export function createPlayer(
     updateBrows();
     areaWarmup.update(dt);
     render(renderCamera);
+    facePreview.render();
     return { camera: renderCamera, rendered: true };
   }
 
@@ -777,6 +792,7 @@ export function createPlayer(
     sitState,
     sitting,
     photo,
+    facePreview,
     faceTracking,
     emote,
     gait,
