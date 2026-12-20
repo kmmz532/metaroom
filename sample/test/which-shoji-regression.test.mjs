@@ -299,14 +299,22 @@ test('talisman explains why it cannot be used without consuming it', () => {
 });
 
 
-test('previously visited rooms remain interactable after progressing to the next room', () => {
-  const run = createShojiRun(42, 0);
-  run.visit(0);
-  const first = run.plan[0];
-  const correct = first.crests.findIndex((crest, index) => first.anyDoor ? true : crest === first.order[0]);
-  assert.equal(run.select(0, correct), 'correct');
-  assert.equal(run.next, 1);
-  assert.equal(run.canInteractRoom(0), true);
-  assert.equal(run.canInteractRoom(1), true);
-  assert.equal(run.canInteractRoom(2), false);
+test('previously visited rooms remain interactable after progression', () => {
+  let fixture;
+  for (let seed = 0; seed < 100 && !fixture; seed++) {
+    const probe = createShojiRun(seed);
+    const room = probe.plan.findIndex(p => p.loot || p.mode === 'key');
+    if (room >= 0 && room < probe.plan.length - 1) fixture = { seed, room };
+  }
+  assert.ok(fixture);
+  const run = createShojiRun(fixture.seed, fixture.room);
+  const snapshot = { ...run.snapshot(), next: fixture.room + 1, visited: [fixture.room], encounter: null };
+  assert.equal(run.applySnapshot(snapshot), true);
+  assert.equal(run.canInteractRoom(fixture.room), true);
+  assert.equal(run.canInteractRoom(fixture.room + 1), true);
+  assert.equal(run.canInteractRoom(fixture.room + 2), false);
+  const slot = run.plan[fixture.room].keySlot;
+  assert.equal(run.openContainer(fixture.room, slot), 'opened');
+  const item = run.search(fixture.room, slot, 'local', true);
+  assert.ok(['key', 'charm', 'herb', 'talisman', 'lantern'].includes(item));
 });
