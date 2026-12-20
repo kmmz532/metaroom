@@ -10,6 +10,10 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   // host runs the rounds, everyone strikes once per round, and the highest
   // score after ten rounds wins. Guests send their strike angle to the host,
   // who judges it and broadcasts the scoreboard.
+  // Rounds 5 and 10 are fever rounds worth double points, the target starts
+  // drifting and the comet pulses in speed from round 3, a near miss still
+  // grazes for a few points without breaking the streak, and a player who
+  // falls far behind in versus gets a wider target to come back with.
   const game = roomPoint('B', -3.6, -4.35);
   const boardY = 1.62, ringRadius = 0.78, rounds = 10;
   // A session-only leaderboard sits beside the game, facing the room.
@@ -119,20 +123,34 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   const selfId = () => versus ? (mp()?.selfId?.() ?? 'local') : 'local';
   const isHost = () => !connected() || mp().isHost();
   let state = 'idle', versus = false, round = 0, best = 0;
-  let angle = 0, targetAngle = Math.PI / 2, flash = 0, roundTime = 0, publishClock = 0;
+  let angle = 0, targetAngle = Math.PI / 2, baseTargetAngle = Math.PI / 2;
+  let flash = 0, roundTime = 0, publishClock = 0, matchTime = 0, feedback = null;
   let reaction = null, reactionTime = 0, reactionEmote = null, reactionEmoteTime = 0;
   let players = ['local'], scores = { local: 0 }, streaks = { local: 0 };
   let struck = [], results = { local: [] }, winner = null;
   const threshold = () => Math.max(0.34 - round * 0.018, 0.17);
   const speed = () => (1.55 + round * 0.24) * (round % 2 ? -1 : 1);
+  const fever = () => round === 4 || round === rounds - 1;
+  // Comeback help: in a multi-player match, a player trailing the leader by
+  // a wide margin from round 6 aims at a wider arc.
+  const thresholdFor = (id) => {
+    if (players.length < 2 || round < 5) return threshold();
+    const top = Math.max(...players.map(player => scores[player] ?? 0));
+    return top - (scores[id] ?? 0) >= 150 ? threshold() * 1.45 : threshold();
+  };
   const targetMaterial = new THREE.MeshBasicMaterial({ color: 0xf5bd68 });
   const perfectMaterial = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
   let targetArc = null, perfectArc = null;
-  let drawnTargetAngle = null, drawnThreshold = null;
+  let drawnThreshold = null;
   const drawTarget = () => {
-    const width = threshold();
-    if (drawnTargetAngle === targetAngle && drawnThreshold === width) return;
-    drawnTargetAngle = targetAngle;
+    const turn = players.find(id => !struck.includes(id)) ?? 'local';
+    const width = thresholdFor(turn);
+    if (targetArc && drawnThreshold === width) {
+      // The arc only drifted: rotate it instead of rebuilding geometry.
+      targetArc.rotation.z = targetAngle - width;
+      perfectArc.rotation.z = targetAngle - width * 0.35;
+      return;
+    }
     drawnThreshold = width;
     if (targetArc) {
       group.remove(targetArc);
@@ -141,16 +159,16 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       perfectArc.geometry.dispose();
     }
     targetArc = new THREE.Mesh(
-      new THREE.TorusGeometry(ringRadius, 0.055, 8, 24, threshold() * 2), targetMaterial);
+      new THREE.TorusGeometry(ringRadius, 0.055, 8, 24, width * 2), targetMaterial);
     targetArc.position.copy(ring.position);
-    targetArc.rotation.z = targetAngle - threshold();
+    targetArc.rotation.z = targetAngle - width;
     group.add(targetArc);
     // The bright core of the arc is the perfect zone, worth a bonus.
     perfectArc = new THREE.Mesh(
-      new THREE.TorusGeometry(ringRadius, 0.075, 8, 16, threshold() * 0.7),
+      new THREE.TorusGeometry(ringRadius, 0.075, 8, 16, width * 0.7),
       perfectMaterial);
     perfectArc.position.copy(ring.position);
-    perfectArc.rotation.z = targetAngle - threshold() * 0.35;
+    perfectArc.rotation.z = targetAngle - width * 0.35;
     group.add(perfectArc);
   };
   drawTarget();
@@ -180,6 +198,57 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     group.add(ghost);
     trail.push(ghost);
   }
+  const feverSign = new THREE.Sprite(new THREE.SpriteMaterial({
+    transparent: true, depthWrite: false,
+    map: canvasTexture(512, 128, (ctx, w, h) => {
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 76px sans-serif';
+      ctx.shadowColor = '#f472b6';
+      ctx.shadowBlur = 26;
+      ctx.fillStyle = '#ffd166';
+      ctx.fillText('FEVER ×2', w / 2, h / 2 + 28);
+    })
+  }));
+  feverSign.scale.set(1.5, 0.375, 1);
+  feverSign.position.set(x + game.x, 2.92, z + game.z + 0.2);
+  feverSign.visible = false;
+  group.add(feverSign);
+  // A short spark burst where a strike lands.
+  const burstCount = 48;
+  const burstPositions = new Float32Array(burstCount * 3);
+  const burstVelocities = new Float32Array(burstCount * 3);
+  const burstGeometry = new THREE.BufferGeometry();
+  burstGeometry.setAttribute('position', new THREE.BufferAttribute(burstPositions, 3));
+  const burstMaterial = new THREE.PointsMaterial({
+    color: 0xffd166, size: 0.045, transparent: true, opacity: 0, depthWrite: false,
+    map: canvasTexture(64, 64, (ctx, w, h) => {
+      const gradient = ctx.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2);
+      gradient.addColorStop(0, 'rgba(255,255,255,1)');
+      gradient.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
+    })
+  });
+  const burst = new THREE.Points(burstGeometry, burstMaterial);
+  burst.frustumCulled = false;
+  group.add(burst);
+  let burstLife = 0;
+  const spawnBurst = (atAngle, color, power) => {
+    const originX = x + game.x + Math.cos(atAngle) * ringRadius;
+    const originY = boardY + Math.sin(atAngle) * ringRadius;
+    for (let i = 0; i < burstCount; i++) {
+      burstPositions[i * 3] = originX;
+      burstPositions[i * 3 + 1] = originY;
+      burstPositions[i * 3 + 2] = z + game.z + 0.22;
+      const direction = i * 2.399, velocity = power * (0.35 + (i * 37 % 100) / 100);
+      burstVelocities[i * 3] = Math.cos(direction) * velocity;
+      burstVelocities[i * 3 + 1] = Math.sin(direction) * velocity;
+      burstVelocities[i * 3 + 2] = ((i * 53 % 100) / 100 - 0.5) * 0.4;
+    }
+    burstGeometry.attributes.position.needsUpdate = true;
+    burstMaterial.color.setHex(color);
+    burstLife = 0.7;
+  };
   const lampMaterials = [];
   for (let i = 0; i < rounds; i++) {
     const lampMaterial = new THREE.MeshBasicMaterial({ color: 0x3a4a56 });
@@ -194,16 +263,19 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     const own = results[selfId()] ?? [];
     lampMaterials.forEach((lamp, i) => lamp.color.setHex(
       own[i] === 'perfect' ? 0xffd166
-        : own[i] === true ? 0x76c98b : own[i] === false ? 0xe15a5a : 0x3a4a56));
+        : own[i] === true ? 0x76c98b
+          : own[i] === 'graze' ? 0xfb923c : own[i] === false ? 0xe15a5a : 0x3a4a56));
   };
   const newTarget = () => {
-    targetAngle = (round * 2.399 + 1.1) % (Math.PI * 2);
+    baseTargetAngle = (round * 2.399 + 1.1) % (Math.PI * 2);
+    targetAngle = baseTargetAngle;
     drawTarget();
   };
   const publish = () => {
     if (!versus || !connected() || !isHost()) return;
     hooks.emit('multiplayer:send', 'ai-test-meteor:state', {
-      state, round, targetAngle, angle, players, scores, streaks, struck, results, winner
+      state, round, targetAngle, baseTargetAngle, matchTime, angle,
+      players, scores, streaks, struck, results, winner
     });
   };
   const startGame = (versusGame) => {
@@ -221,6 +293,8 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     state = 'playing';
     round = 0;
     roundTime = 0;
+    matchTime = 0;
+    feedback = null;
     publishClock = 0;
     angle = -Math.PI / 2;
     paintLamps();
@@ -277,16 +351,30 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     if (state !== 'playing' || !players.includes(id) || struck.includes(id) || currentTurn() !== id) return;
     const difference = Math.abs(Math.atan2(
       Math.sin(atAngle - targetAngle), Math.cos(atAngle - targetAngle)));
-    const hit = difference <= threshold();
-    const perfect = difference <= threshold() * 0.35;
+    const width = thresholdFor(id);
+    const hit = difference <= width;
+    const perfect = difference <= width * 0.35;
+    // A near miss grazes: a few points, and the streak survives.
+    const graze = !hit && difference <= width * 1.6;
+    let points = 0;
     if (hit) {
       streaks[id] += 1;
-      scores[id] += Math.round(100 * (1 - difference / threshold())) +
+      points = Math.round(100 * (1 - difference / width)) +
         (streaks[id] - 1) * 15 + (perfect ? 50 : 0);
+    } else if (graze) {
+      points = 10;
     } else {
       streaks[id] = 0;
     }
-    results[id][round] = perfect ? 'perfect' : hit;
+    if (fever()) points *= 2;
+    scores[id] += points;
+    results[id][round] = perfect ? 'perfect' : hit ? true : graze ? 'graze' : false;
+    if (id === selfId())
+      feedback = { kind: perfect ? 'perfect' : hit ? 'hit' : graze ? 'graze' : 'miss',
+        points, fever: fever() };
+    if (hit || graze)
+      spawnBurst(atAngle, perfect ? 0xffd166 : hit ? 0x9be7a8 : 0xfb923c,
+        perfect ? 1.5 : hit ? 1.1 : 0.7);
     if (id === AI_ID) {
       reaction = hit ? 'joy' : 'sad';
       reactionTime = 1.1;
@@ -296,7 +384,8 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     struck.push(id);
     roundTime = 0;
     if (id === selfId()) {
-      cometMaterial.color.setHex(perfect ? 0xffd166 : hit ? 0x9be7a8 : 0xff8a8a);
+      cometMaterial.color.setHex(
+        perfect ? 0xffd166 : hit ? 0x9be7a8 : graze ? 0xfb923c : 0xff8a8a);
       flash = 0.45;
       paintLamps();
     }
@@ -306,10 +395,14 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   };
   const applyState = (data) => {
     if (!data || !Array.isArray(data.players) || !data.scores) return;
+    const previousResults = (results[selfId()] ?? []).filter(Boolean).length;
+    const previousScore = scores[selfId()] ?? 0;
     versus = true;
     state = data.state;
     round = data.round;
     targetAngle = data.targetAngle;
+    baseTargetAngle = data.baseTargetAngle ?? data.targetAngle;
+    if (Number.isFinite(data.matchTime)) matchTime = data.matchTime;
     players = data.players;
     scores = data.scores;
     streaks = data.streaks ?? {};
@@ -318,6 +411,16 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     winner = data.winner ?? null;
     const drift = Math.abs(Math.atan2(Math.sin(data.angle - angle), Math.cos(data.angle - angle)));
     if (drift > 0.35) angle = data.angle;
+    const ownResults = results[selfId()] ?? [];
+    if (ownResults.filter(Boolean).length > previousResults) {
+      const latest = ownResults[ownResults.length - 1];
+      feedback = { kind: latest === 'perfect' ? 'perfect' : latest === true ? 'hit'
+        : latest === 'graze' ? 'graze' : 'miss',
+        points: (scores[selfId()] ?? 0) - previousScore, fever: fever() };
+      if (latest) spawnBurst(angle,
+        latest === 'perfect' ? 0xffd166 : latest === true ? 0x9be7a8 : 0xfb923c, 1.1);
+      paintLamps();
+    }
     if (state === 'finished') best = Math.max(best, scores[selfId()] ?? 0);
     buttonMaterial.color.setHex(state === 'playing' ? 0xf5bd68 : 0x75d9e8);
     drawTarget();
@@ -350,7 +453,8 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     const rows = state === 'idle' ? [] : [...players]
       .sort((a, b) => (scores[b] ?? 0) - (scores[a] ?? 0) || label(a).localeCompare(label(b)))
       .slice(0, 5);
-    const signature = [state, state === 'playing' ? currentTurn() : '', ...rows.flatMap(id => [id, scores[id] ?? 0])].join('|');
+    const signature = [state, state === 'playing' ? currentTurn() : '',
+      ...rows.flatMap(id => [id, scores[id] ?? 0, streaks[id] ?? 0])].join('|');
     if (signature === rankingSignature) return;
     rankingSignature = signature;
     const ctx = rankingContext;
@@ -381,7 +485,8 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       ctx.fillStyle = '#edf6fa';
       ctx.font = 'bold 27px sans-serif';
       const playerName = id === 'local' ? text('meteor.you') : label(id);
-      ctx.fillText(`${state === 'playing' && currentTurn() === id ? '▶ ' : ''}${playerName}`, 118, y - 4, 340);
+      ctx.fillText(`${state === 'playing' && currentTurn() === id ? '▶ ' : ''}${playerName}` +
+        `${(streaks[id] ?? 0) >= 2 ? ` 🔥${streaks[id]}` : ''}`, 118, y - 4, 340);
       ctx.fillStyle = '#9be7f2';
       ctx.font = 'bold 30px sans-serif';
       ctx.textAlign = 'right';
@@ -405,7 +510,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
         joinAI(AI_ID);
         if (currentTurn() === AI_ID) {
           const bias = Math.sin((round + 1) * 2.17) * 1.04;
-          const desired = targetAngle + threshold() * bias;
+          const desired = targetAngle + thresholdFor(AI_ID) * bias;
           const direction = Math.sign(speed()) || 1;
           const travel = ((desired - angle) * direction % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
           if (travel <= Math.abs(speed()) * Math.max(0, dt) + 0.012)
@@ -434,9 +539,16 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     }),
     leave: leaveAI
   });
+  const feedbackText = () => {
+    const parts = [];
+    if (state === 'playing' && fever()) parts.push('FEVER×2');
+    if (feedback) parts.push(text('meteor.feedback.' + feedback.kind,
+      { points: feedback.points }));
+    return parts.length ? ' · ' + parts.join(' · ') : '';
+  };
   exhibit('ai-test-meteor-strike', () => ({
     target: { x: x + game.x, z: z + game.z + 1.45 }, reach: 0.75,
-    name: state === 'playing'
+    name: (state === 'playing'
       ? (versus || players.includes(AI_ID))
         ? `${text('meteor.versus', {
           round: round + 1, score: scores[selfId()] ?? 0,
@@ -453,7 +565,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
           : text('meteor.finished', { score: scores.local, best })
         : connected()
           ? text('meteor.versusIdle', { players: mp().members().length + 1 })
-          : text('meteor.idle', { best }),
+          : text('meteor.idle', { best })) + feedbackText(),
     verb: state === 'playing' && currentTurn() !== selfId()
       ? (currentTurn() === AI_ID ? 'MetAIのターン' : `${label(currentTurn())}のターン`)
       : text(state === 'playing' ? 'meteor.strike'
@@ -500,7 +612,16 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       (!group.visible || ai()?.isEnabled?.() !== true || ai()?.isAuto?.() !== true)) leaveAI(AI_ID);
     // Keep the host's match clock running even outside the gallery.
     if (!group.visible && !(versus && connected() && isHost() && state === 'playing')) return;
-    const currentSpeed = state === 'playing' ? speed() : 0.45;
+    if (state === 'playing') {
+      matchTime += dt;
+      // From round 3 the target drifts back and forth, wider each phase.
+      const drift = round < 2 ? 0 : round < 6 ? 0.18 : 0.3;
+      targetAngle = baseTargetAngle + Math.sin(matchTime * 0.7) * drift;
+      if (group.visible) drawTarget();
+    }
+    // From round 3 the comet also pulses faster and slower as it orbits.
+    const currentSpeed = state === 'playing'
+      ? speed() * (round >= 2 ? 1 + 0.3 * Math.sin(matchTime * 1.3) : 1) : 0.45;
     angle += dt * currentSpeed;
     if (flash > 0) {
       flash -= dt;
@@ -545,13 +666,36 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     comet.scale.setScalar(1 + Math.max(flash, 0) * 0.9);
     cometGlow.position.copy(comet.position);
     cometGlow.material.color.copy(cometMaterial.color);
-    cometGlow.scale.setScalar(0.52 + Math.max(flash, 0) * 0.7);
+    const turnStreak = streaks[currentTurn()] ?? 0;
+    cometGlow.scale.setScalar(0.52 + Math.max(flash, 0) * 0.7 +
+      Math.min(turnStreak, 5) * 0.06);
     trail.forEach((ghost, i) => {
       const behind = angle - Math.sign(currentSpeed) * (i + 1) * 0.09;
       ghost.position.set(x + game.x + Math.cos(behind) * ringRadius,
         boardY + Math.sin(behind) * ringRadius, z + game.z + 0.16);
     });
-    targetMaterial.color.setHex(state === 'playing' ? 0xf5bd68 : 0x8a7648);
+    feverSign.visible = state === 'playing' && fever();
+    if (feverSign.visible) {
+      const feverPulse = 1 + Math.sin(matchTime * 6) * 0.06;
+      feverSign.scale.set(1.5 * feverPulse, 0.375 * feverPulse, 1);
+    }
+    if (state === 'playing' && fever())
+      targetMaterial.color.setHSL(0.92, 0.85, 0.58 + Math.sin(matchTime * 8) * 0.14);
+    else
+      targetMaterial.color.setHex(state === 'playing' ? 0xf5bd68 : 0x8a7648);
+    if (burstLife > 0) {
+      burstLife -= dt;
+      for (let i = 0; i < burstCount; i++) {
+        burstPositions[i * 3] += burstVelocities[i * 3] * dt;
+        burstPositions[i * 3 + 1] += burstVelocities[i * 3 + 1] * dt;
+        burstPositions[i * 3 + 2] += burstVelocities[i * 3 + 2] * dt;
+        burstVelocities[i * 3 + 1] -= 1.6 * dt;
+      }
+      burstGeometry.attributes.position.needsUpdate = true;
+      burstMaterial.opacity = Math.max(burstLife, 0) / 0.7;
+    } else if (burstMaterial.opacity) {
+      burstMaterial.opacity = 0;
+    }
   });
   nameplate(game.x, 0.34, game.z + 0.87);
 }
