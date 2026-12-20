@@ -120,6 +120,30 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       sequence = Array.from({ length: 3 }, () => Math.floor(Math.random() * 3));
       show();
     };
+    // Replay the current challenge without discarding progress in difficulty.
+    // The separate control also gives visitors a way to recover from a missed cue.
+    box(table.x, 0.79, table.z + 0.48, 0.32, 0.12, 0.18, material(0x75d9e8));
+    const replaySign = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.16),
+      new THREE.MeshBasicMaterial({ map: canvasTexture(256, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#20313b'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 80px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('↻', w / 2, h / 2);
+      }) }));
+    replaySign.rotation.x = -Math.PI / 2;
+    replaySign.position.set(x + table.x, 0.86, z + table.z + 0.48);
+    group.add(replaySign);
+    exhibit('ai-test-memory-replay', () => ({
+      target: { x: x + table.x, z: z + table.z + 1.75 },
+      reach: 0.35,
+      name: text('memory.' + phase, { entered, count: sequence.length }),
+      verb: '↻',
+      run: () => {
+        if (sequence.length === 0) reset();
+        else show();
+        paint(-1);
+      }
+    }));
     // Keep each tile identifiable even when the sequence is not flashing.
     let paintedTile = null;
     const paint = active => {
