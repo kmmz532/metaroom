@@ -273,6 +273,7 @@ export function installFlockLantern({ host, x, z, group, box, material, wood, ex
   // The companion (in auto mode) walks to the front of the lantern and stands there.
   const aiPresence = registerAiGame(host, 'ai-test-flock-lantern', {
     active: () => group.visible && isHost() && aiActive() && playerNear(localPlayer, { x: cx, z: cz }),
+    order: () => 'follow',
     goal: { x: cx, z: cz + 1.6 },
     face: { x: cx, z: cz },
     bounds: aiRoomBounds(x, z),
