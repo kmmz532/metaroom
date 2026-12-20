@@ -15,7 +15,7 @@ import { createGarden } from './index.js';
 import { GARDEN, GARDEN_BOUNDS, PLACES, surfaceAt } from './layout.js';
 import { FOUNTAIN, PEN_TRAY_Y, PLAY, STAGE, rackHeight } from './features.js';
 import { createFountainSound } from './fountain-sound.js';
-import { APPLE_COUNT, APPLE_EAT_ACTION_ID, APPLE_PICKUP_ACTION_ID, APPLE_RETURN_ACTION_ID, createAppleBasket, createAppleEatingAction, createApplePickupAction, setHeldAppleVisible, createAppleBasketAiGame } from './apple-basket.js';
+import { APPLE_COUNT, APPLE_EAT_ACTION_ID, APPLE_PICKUP_ACTION_ID, APPLE_RETURN_ACTION_ID, APPLE_HOLD_ACTION_ID, createAppleBasket, createAppleEatingAction, createApplePickupAction, createAppleHoldingAction, setHeldAppleVisible, createAppleBasketAiGame } from './apple-basket.js';
 import { drawGardenMap } from './map.js';
 
 export const GARDEN_AREA = 'garden';
@@ -163,6 +163,7 @@ export function installGarden(app, group) {
     host.registries.register('avatar-action', APPLE_EAT_ACTION_ID, () => createAppleEatingAction());
     host.registries.register('avatar-action', APPLE_PICKUP_ACTION_ID, () => createApplePickupAction(null, basket.root.position));
     host.registries.register('avatar-action', APPLE_RETURN_ACTION_ID, () => createApplePickupAction(null, basket.root.position, true));
+    host.registries.register('avatar-action', APPLE_HOLD_ACTION_ID, () => createAppleHoldingAction());
     const appleSnack = createAppleBasketAiGame({
       ai: () => host.plugins.get('ai-companion'),
       basket,
@@ -187,7 +188,11 @@ export function installGarden(app, group) {
         basket.setRemaining(basket.remaining - 1);
         appleConsumed = true;
       }
-      if (picking && eatingTime >= 1.05) { picking = false; holdingApple = true; }
+      if (picking && eatingTime >= 1.05) {
+        picking = false;
+        holdingApple = true;
+        player.playEmote(APPLE_HOLD_ACTION_ID, createAppleHoldingAction(player), {});
+      }
       if (returning && eatingTime >= 1.05) {
         returning = false;
         holdingApple = false;
