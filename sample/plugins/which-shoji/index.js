@@ -409,7 +409,7 @@ export default function whichShoji() {
               if (pending || !active() || !run || localFailure() || currentRoom() !== room || !reachable(chest.target, 1.25, false)) return;
               const startThrow = () => {
                 if (!run || localFailure() || currentRoom() !== room || !world.chests.includes(chest) ||
-                    run.potBroken(room, chest.slot) || !reachable(chest.target)) return;
+                    run.potBroken(room, chest.slot) || !reachable(chest.target, 1.25, false)) return;
                 const params = potParams(chest);
                 if (!requestAction('break', room, chest.slot) && !run.breakPot(room, chest.slot)) return;
                 if (!reducedMotion.matches) {
@@ -428,7 +428,7 @@ export default function whichShoji() {
           const item = pickup ? (isContainer(chest) ? run.revealedItem(room, chest.slot) : run.visibleSupply(room, chest.slot)) : null;
           const name = item ? item === 'key' ? 'keyCarried' : item : chest.kind ?? 'chest';
           return { target: chest.target, name: t('sample.shoji.' + name), verb: t(pickup ? 'sample.shoji.take' : chest.kind === 'stand' ? 'sample.shoji.liftCover' : 'sample.shoji.openContainer'), reach: 1.25, run: () => reachFor(searchNode(chest, action), pickup ? 'pickup' : 'reach', () => {
-            if (!active() || !run || currentRoom() !== room || !world.chests.includes(chest) || !reachable(chest.target) || searchInteraction(run, chest) !== action) return;
+            if (!active() || !run || currentRoom() !== room || !world.chests.includes(chest) || !reachable(chest.target, 1.25, false) || searchInteraction(run, chest) !== action) return;
             if (requestAction(action, room, chest.slot)) return;
             if (action === 'openContainer') {
               const result = run.openContainer(room, chest.slot);
