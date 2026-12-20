@@ -271,7 +271,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       return openedContainers.get(room)?.has(index) && !searched.get(room)?.has(index) ? searchItem(room, index) : null;
     },
     openContainer(room, index, id = 'local') {
-      if (eliminated.has(id) || failure || complete || room !== next ||
+      if (eliminated.has(id) || failure || complete || !canInteractRoom(room) ||
           (plan[room]?.mode !== 'key' && !plan[room]?.loot) || !Number.isInteger(index) || index < 0 || index > 2 ||
           openedContainers.get(room)?.has(index) || searched.get(room)?.has(index)) return null;
       visit(room);
