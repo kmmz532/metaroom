@@ -6,6 +6,31 @@ export const APPLE_PICKUP_ACTION_ID = 'garden-pickup-apple';
 export const APPLE_RETURN_ACTION_ID = 'garden-return-apple';
 export const APPLE_HOLD_ACTION_ID = 'garden-hold-apple';
 
+export function createAppleBasketInventory(basket) {
+  let held = false;
+  return {
+    pickup() {
+      if (held || basket.remaining < 1) return false;
+      basket.setRemaining(basket.remaining - 1);
+      held = true;
+      return true;
+    },
+    eat() {
+      if (!held) return false;
+      held = false;
+      // Pickup already removed this fruit from the basket. Eating only clears the held item.
+      return true;
+    },
+    returnToBasket() {
+      if (!held) return false;
+      held = false;
+      basket.setRemaining(basket.remaining + 1);
+      return true;
+    },
+    get holding() { return held; }
+  };
+}
+
 export function clampAppleCount(value) {
   return Number.isInteger(value) ? Math.max(0, Math.min(APPLE_COUNT, value)) : APPLE_COUNT;
 }
@@ -181,15 +206,17 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
   const stemGeometry = new THREE.CylinderGeometry(0.005, 0.008, 0.05, 7);
   const leafGeometry = new THREE.SphereGeometry(0.034, 12, 8);
   const veinGeometry = new THREE.CylinderGeometry(0.0018, 0.0018, 0.047, 5);
+  // A loose, overlapping cluster: vary spacing, height, tilt and scale rather than using a grid.
   const appleSpots = [
-    { x: -0.13, z: 0.045, y: 0.09, rotation: -0.22 },
-    { x: 0.13, z: 0.045, y: 0.09, rotation: 0.2 },
-    { x: 0, z: -0.105, y: 0.10, rotation: -0.08 }
+    { x: -0.092, z: 0.052, y: 0.108, rotation: -0.48, tiltX: -0.13, tiltZ: 0.18, scale: 1.02 },
+    { x: 0.104, z: 0.018, y: 0.116, rotation: 0.31, tiltX: 0.19, tiltZ: -0.12, scale: 0.94 },
+    { x: -0.018, z: -0.112, y: 0.105, rotation: 0.76, tiltX: -0.08, tiltZ: -0.2, scale: 0.98 }
   ];
   appleSpots.forEach((spot, index) => {
     const apple = new THREE.Group();
     apple.position.set(spot.x, spot.y, spot.z);
-    apple.rotation.y = spot.rotation;
+    apple.rotation.set(spot.tiltX, spot.rotation, spot.tiltZ);
+    apple.scale.setScalar(spot.scale);
     root.add(apple);
     const geometry = new THREE.SphereGeometry(0.12, 28, 20);
     const positions = geometry.attributes.position;
