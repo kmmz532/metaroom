@@ -1,6 +1,164 @@
 import * as THREE from 'three';
 import { surface, surfaceUV } from '../surfaces.js';
 
+const NETWORK_CABLE_ITEM_ID = 'network-lan-cable';
+const NETWORK_CABLE_EMOTE_ID = 'network-hold-lan-cable';
+const heldNetworkCables = new WeakMap();
+
+function createHeldNetworkCable(hand) {
+  let held = heldNetworkCables.get(hand);
+  if (held) return held;
+
+  const root = new THREE.Group();
+  root.name = 'ai-network-held-lan-cable';
+  root.visible = false;
+
+  const wire = new THREE.MeshStandardMaterial({ color: 0x2385bd, roughness: 0.62 });
+  const boot = new THREE.MeshStandardMaterial({ color: 0x26343c, roughness: 0.78 });
+  const plug = new THREE.MeshStandardMaterial({ color: 0xd3dedb, metalness: 0.12, roughness: 0.28 });
+  const contacts = new THREE.MeshStandardMaterial({ color: 0xc79b53, metalness: 0.58, roughness: 0.34 });
+  const latch = new THREE.MeshStandardMaterial({ color: 0xe7ece5, metalness: 0.18, roughness: 0.32 });
+
+  const add = (geometry, material, px, py, pz) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(px, py, pz);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    root.add(mesh);
+    return mesh;
+  };
+
+  // A real RJ45-style plug is pinched between the fingers; the lead hangs below the palm.
+  add(new THREE.BoxGeometry(0.066, 0.056, 0.078), boot, 0, 0, -0.075);
+  add(new THREE.BoxGeometry(0.061, 0.047, 0.115), plug, 0, -0.002, 0.012);
+  add(new THREE.BoxGeometry(0.027, 0.009, 0.061), latch, 0, 0.027, 0.018);
+  for (let i = 0; i < 8; i++) {
+    add(new THREE.BoxGeometry(0.0042, 0.003, 0.022), contacts,
+      -0.025 + i * 0.0071, -0.026, 0.061);
+  }
+  const cableCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.005, -0.108),
+    new THREE.Vector3(0, 0.085, -0.135),
+    new THREE.Vector3(0.12, 0.19, -0.17),
+    new THREE.Vector3(0.18, 0.34, -0.20),
+    new THREE.Vector3(0.15, 0.49, -0.23),
+    new THREE.Vector3(0.015, 0.545, -0.245),
+    new THREE.Vector3(-0.13, 0.48, -0.225),
+    new THREE.Vector3(-0.18, 0.34, -0.195),
+    new THREE.Vector3(-0.12, 0.20, -0.16),
+    new THREE.Vector3(0, 0.14, -0.125)
+  ]);
+  add(new THREE.TubeGeometry(cableCurve, 56, 0.016, 9, false), wire, 0, 0, 0);
+
+  // A small rubber strain-relief sleeve makes the cable-to-plug junction readable.
+  add(new THREE.CylinderGeometry(0.027, 0.032, 0.07, 10), boot, 0, 0.018, -0.12)
+    .rotation.x = Math.PI / 2;
+  hand.add(root);
+  held = { root };
+  heldNetworkCables.set(hand, held);
+  return held;
+}
+
+function positionHeldNetworkCable(hand, rig) {
+  if (!hand?.isObject3D) return false;
+  hand.updateWorldMatrix(true, false);
+  const handRotation = hand.getWorldQuaternion(new THREE.Quaternion());
+  if (![handRotation.x, handRotation.y, handRotation.z, handRotation.w].every(Number.isFinite) ||
+      handRotation.lengthSq() < 1e-8) return false;
+
+  const wrist = hand.getWorldPosition(new THREE.Vector3());
+  const fingerBases = (rig?.rightFingers ?? [])
+    .filter(finger => finger?.segment === 0 && finger.bone?.isObject3D)
+    .map(finger => finger.bone.getWorldPosition(new THREE.Vector3()))
+    .filter(point => [point.x, point.y, point.z].every(Number.isFinite));
+  const fingerDirection = new THREE.Vector3();
+  if (fingerBases.length) {
+    for (const point of fingerBases) fingerDirection.add(point);
+    fingerDirection.divideScalar(fingerBases.length).sub(wrist);
+  } else {
+    fingerDirection.set(0, 0, 1).applyQuaternion(handRotation);
+  }
+  if (fingerDirection.lengthSq() < 1e-8) return false;
+  fingerDirection.normalize();
+
+  const inverse = handRotation.clone().invert();
+  const localFinger = fingerDirection.applyQuaternion(inverse).normalize();
+  const localDown = new THREE.Vector3(0, -1, 0).applyQuaternion(inverse);
+  localDown.addScaledVector(localFinger, -localDown.dot(localFinger));
+  if (localDown.lengthSq() < 1e-8) localDown.set(0, 1, 0);
+  localDown.normalize();
+  const localSide = localDown.clone().cross(localFinger).normalize();
+  const localPalmDown = localFinger.clone().cross(localSide).normalize();
+
+  const { root } = createHeldNetworkCable(hand);
+  const basis = new THREE.Matrix4().makeBasis(localSide, localPalmDown, localFinger);
+  root.position.copy(localFinger).multiplyScalar(0.045);
+  root.quaternion.setFromRotationMatrix(basis);
+  return true;
+}
+
+function setHeldNetworkCableVisible(player, visible) {
+  const rig = player?.avatar?.bones || player?.avatar?.defaultParts;
+  const hand = rig?.rightHand?.bone ?? rig?.rightHand;
+  if (!hand?.isObject3D) return false;
+  const { root } = createHeldNetworkCable(hand);
+  if (visible) positionHeldNetworkCable(hand, rig);
+  root.visible = Boolean(visible);
+  return true;
+}
+
+function createNetworkCableHoldingAction(player) {
+  const shoulder = new THREE.Vector3();
+  const target = new THREE.Vector3();
+  const forward = new THREE.Vector3();
+  const right = new THREE.Vector3();
+  const actorRotation = new THREE.Quaternion();
+  return {
+    duration: 86400,
+    blendTime: 0.18,
+    showHands: true,
+    grip: () => 0.98,
+    aim(_time, context = null) {
+      const rig = context?.rig ?? (player?.avatar?.bones || player?.avatar?.defaultParts);
+      const actor = context?.actor ?? player?.group;
+      const hand = rig?.rightHand?.bone ?? rig?.rightHand;
+      if (hand?.isObject3D) {
+        const { root } = createHeldNetworkCable(hand);
+        positionHeldNetworkCable(hand, rig);
+        root.visible = true;
+      }
+      const upperArm = rig?.rightUpperArm?.bone ?? rig?.rightUpperArm;
+      if (!upperArm?.isObject3D || !actor?.isObject3D) return {};
+      actor.updateWorldMatrix(true, true);
+      actor.getWorldQuaternion(actorRotation);
+      if (![actorRotation.x, actorRotation.y, actorRotation.z, actorRotation.w].every(Number.isFinite) ||
+          actorRotation.lengthSq() < 1e-8) return {};
+      actorRotation.normalize();
+      forward.set(0, 0, 1).applyQuaternion(actorRotation).normalize();
+      right.set(1, 0, 0).applyQuaternion(actorRotation).normalize();
+      upperArm.getWorldPosition(shoulder);
+      const height = Number.isFinite(context?.height) && context.height > 0
+        ? context.height : (player?.avatar?.height ?? 1.6);
+      target.copy(shoulder)
+        .addScaledVector(forward, height * 0.125)
+        .addScaledVector(right, height * 0.105);
+      target.y -= height * 0.075;
+      return {
+        rightTarget: target,
+        rightBend: forward.clone().add(new THREE.Vector3(0, -1, 0)).normalize(),
+        rightPalm: [0, -1, 0.18],
+        weight: 1
+      };
+    }
+  };
+}
+
+function releaseNetworkCable(player) {
+  setHeldNetworkCableVisible(player, false);
+  player?.handItems?.release?.(NETWORK_CABLE_ITEM_ID);
+  if (player?.emote?.id === NETWORK_CABLE_EMOTE_ID) player.playEmote?.(null, null);
+}
+
 export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders }) {
   // Architectural palette: warm plaster, mineral floor, timber worktop and painted steel.
   const finish = (color, kind, options = {}) => surface(new THREE.MeshStandardMaterial({
@@ -46,6 +204,64 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   box(-30, 2, -23.4, 0.3, 4, 7.2, wall);
   box(-30, 2, -12.6, 0.3, 4, 7.2, wall);
   box(-41, 3.98, -18, 21.8, 0.12, 17.8, ceiling);
+
+  // Entrance architecture: aluminium portal, open sliding-glass leaves, transom and a weather canopy.
+  const entranceSteel = finish(0x46565d, 'steel', { metalness: 0.32, roughness: 0.48 });
+  const entranceDark = finish(0x26343a, 'steel', { metalness: 0.22, roughness: 0.62 });
+  const entranceGlass = new THREE.MeshStandardMaterial({
+    color: 0xb8d1d2, metalness: 0.08, roughness: 0.2,
+    transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide
+  });
+  for (const dz of [-19.82, -16.18]) {
+    box(-29.82, 1.94, dz, 0.18, 3.88, 0.18, entranceSteel);
+    box(-29.69, 1.96, dz, 0.045, 3.55, 0.045, brass);
+  }
+  box(-29.82, 3.86, -18, 0.18, 0.2, 3.82, entranceSteel);
+  box(-29.82, 0.085, -18, 0.42, 0.17, 3.62, entranceDark);
+  box(-29.79, 3.56, -18, 0.07, 0.38, 3.45, entranceGlass);
+  for (const dz of [-19.55, -18.93, -17.07, -16.45]) {
+    box(-29.72, 1.78, dz, 0.065, 2.92, 0.055, entranceSteel);
+  }
+  for (const dz of [-19.24, -16.76]) {
+    box(-29.75, 1.76, dz, 0.045, 2.78, 0.56, entranceGlass);
+    box(-29.70, 1.76, dz - 0.29, 0.07, 2.92, 0.055, entranceSteel);
+    box(-29.70, 1.76, dz + 0.29, 0.07, 2.92, 0.055, entranceSteel);
+    box(-29.70, 3.20, dz, 0.07, 0.07, 0.62, entranceSteel);
+    box(-29.70, 0.32, dz, 0.07, 0.07, 0.62, entranceSteel);
+  }
+  // The glass leaves are parked to the sides, leaving a clear 1.9 m passage.
+  for (const dz of [-19.24, -16.76]) {
+    colliders.push({
+      minX: x - 29.80, maxX: x - 29.66,
+      minZ: z + dz - 0.28, maxZ: z + dz + 0.28, topY: 3.15
+    });
+  }
+  // Canopy posts stand outside the marked walking lane, not in the doorway.
+  box(-28.72, 3.62, -18, 2.35, 0.18, 4.72, entranceDark);
+  box(-28.72, 3.49, -18, 2.10, 0.05, 4.48, deskWood);
+  box(-27.58, 3.14, -18, 0.16, 0.72, 4.82, entranceSteel);
+  for (const dz of [-20.20, -15.80]) {
+    box(-27.62, 1.72, dz, 0.14, 3.44, 0.14, entranceSteel);
+    box(-28.10, 3.22, dz, 1.0, 0.10, 0.10, entranceSteel);
+    colliders.push({
+      minX: x - 27.72, maxX: x - 27.52,
+      minZ: z + dz - 0.1, maxZ: z + dz + 0.1, topY: 3.5
+    });
+  }
+  box(-28.65, 0.052, -18, 2.35, 0.10, 3.45, wallPanel);
+  box(-28.65, 0.108, -18, 2.18, 0.018, 3.28, brass);
+  // Automatic-door sensor and compact warm downlights under the canopy.
+  box(-29.59, 3.28, -18, 0.16, 0.12, 0.42, entranceDark);
+  const entranceLights = [];
+  for (const dz of [-19.25, -16.75]) {
+    const fixture = addMesh(new THREE.BoxGeometry(0.36, 0.035, 0.22),
+      new THREE.MeshBasicMaterial({ color: 0xffe6bd }), -28.45, 3.49, dz);
+    fixture.material.toneMapped = false;
+    const light = new THREE.PointLight(0xffe6c8, 9, 5, 2);
+    light.position.set(x - 28.45, 3.22, z + dz);
+    group.add(light);
+    entranceLights.push(light);
+  }
 
   // Continuous wall base, panel joints and corner protection.
   for (const dz of [-26.78, -9.22]) {
@@ -188,19 +404,19 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     ctx.fillText('SERVER  •  L2 SWITCH', 512, 260);
   }, -45.2, 2.62, -26.68);
 
-  // Entrance marker faces visitors approaching from the west-wing courtyard.
-  sign(3.7, 1.16, ctx => {
+  // Entrance identifier is fixed to the outer canopy fascia and faces arriving visitors.
+  sign(3.45, 0.62, ctx => {
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#a7d8d8';
-    ctx.font = 'bold 38px sans-serif';
+    ctx.fillStyle = '#b9d7d5';
+    ctx.font = 'bold 34px sans-serif';
     ctx.fillText('PRACTICAL TRAINING FACILITY', 512, 78);
     ctx.fillStyle = '#f4f1e8';
-    ctx.font = 'bold 74px sans-serif';
-    ctx.fillText('ネットワーク実習室', 512, 174);
+    ctx.font = 'bold 68px sans-serif';
+    ctx.fillText('ネットワーク実習室', 512, 172);
     ctx.fillStyle = '#d7b777';
-    ctx.font = 'bold 34px sans-serif';
+    ctx.font = 'bold 30px sans-serif';
     ctx.fillText('NETWORK LAB  /  MISSION 01', 512, 252);
-  }, -30.23, 3.0, -22.0, Math.PI / 2);
+  }, -27.46, 3.14, -18, Math.PI / 2);
 
   // 19-inch rack: mounted close to the west wall, with its equipment face looking into the room.
   const rackShift = -2.5;
@@ -399,6 +615,7 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     cableTaken = false;
     firstEnd = null;
     cableCoil.visible = false;
+    releaseNetworkCable(localPlayer);
     setStatus(text('network.status.link'));
   };
   const disconnect = () => {
@@ -407,6 +624,7 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     cableTaken = false;
     firstEnd = null;
     cableCoil.visible = true;
+    releaseNetworkCable(localPlayer);
     setStatus(text('network.status.unplugged'));
   };
   const registerPort = (id, endpoint, portName) => {
@@ -456,9 +674,19 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
         cableTaken = false;
         firstEnd = null;
         cableCoil.visible = true;
+        releaseNetworkCable(localPlayer);
         setStatus(text('network.status.ready'));
       } else {
+        if (localPlayer?.handItems?.claim && !localPlayer.handItems.claim(NETWORK_CABLE_ITEM_ID)) {
+          setStatus(text('network.status.handBusy'));
+          return;
+        }
         cableTaken = true;
+        cableCoil.visible = false;
+        if (localPlayer?.playEmote) {
+          localPlayer.playEmote(NETWORK_CABLE_EMOTE_ID, createNetworkCableHoldingAction(localPlayer), {});
+          setHeldNetworkCableVisible(localPlayer, true);
+        }
         setStatus(text('network.status.cableTaken'));
       }
     }
