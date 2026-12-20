@@ -212,28 +212,43 @@ const boneTmp = {
   local: new THREE.Matrix4()
 };
 export function rotateBoneWorld(bone, q) {
+  if (!bone?.isObject3D || !bone.parent?.isObject3D || !q ||
+      ![q.x, q.y, q.z, q.w].every(Number.isFinite) ||
+      ![bone.quaternion.x, bone.quaternion.y, bone.quaternion.z, bone.quaternion.w].every(Number.isFinite) ||
+      q.lengthSq() < 1e-8) return false;
   bone.parent.updateWorldMatrix(true, false);
+  if (!bone.parent.matrixWorld.elements.every(Number.isFinite)) return false;
   boneTmp.p.copy(bone.parent.matrixWorld).setPosition(0, 0, 0);
+  const determinant = boneTmp.p.determinant();
+  if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-10) return false;
   boneTmp.pInv.copy(boneTmp.p).invert();
-  boneTmp.m.makeRotationFromQuaternion(q);
+  boneTmp.m.makeRotationFromQuaternion(q.clone().normalize());
   // 親の座標系での回転 = 親⁻¹ × q × 親。これを今のローカル回転に掛ける
   boneTmp.local.makeRotationFromQuaternion(bone.quaternion);
   boneTmp.local.premultiply(boneTmp.p).premultiply(boneTmp.m).premultiply(boneTmp.pInv);
-  bone.quaternion.setFromRotationMatrix(boneTmp.local).normalize();
+  if (!boneTmp.local.elements.every(Number.isFinite)) return false;
+  const next = new THREE.Quaternion().setFromRotationMatrix(boneTmp.local).normalize();
+  if (![next.x, next.y, next.z, next.w].every(Number.isFinite)) return false;
+  bone.quaternion.copy(next);
   // 子孫の行列は、getWorldPosition などで読むときと描画の前に計算されるため、ここでは更新しない（髪の揺れものなどで数が多い）
   bone.updateWorldMatrix(false, false);
+  return true;
 }
 // bone から child への向きを、世界座標の direction へ近づける。weight は 0〜1（0 なら今の姿勢のまま）
 export function aimBoneWorld(bone, child, direction, weight) {
-  if (!bone || !child || weight <= 0) return;
+  if (!bone?.isObject3D || !child?.isObject3D || !direction?.isVector3 ||
+      !Number.isFinite(weight) || weight <= 0 ||
+      ![direction.x, direction.y, direction.z].every(Number.isFinite) || direction.lengthSq() < 1e-10) return false;
   bone.getWorldPosition(aimTmp.from);
   child.getWorldPosition(aimTmp.to);
+  if (![aimTmp.from.x, aimTmp.from.y, aimTmp.from.z, aimTmp.to.x, aimTmp.to.y, aimTmp.to.z].every(Number.isFinite)) return false;
   const current = aimTmp.to.sub(aimTmp.from);
-  if (current.lengthSq() < 1e-10 || direction.lengthSq() < 1e-10) return;
+  if (current.lengthSq() < 1e-10) return false;
   current.normalize();
-  aimTmp.q.setFromUnitVectors(current, direction.normalize());
-  aimTmp.q.slerp(IDENTITY_QUAT, 1 - weight);
-  rotateBoneWorld(bone, aimTmp.q);
+  aimTmp.q.setFromUnitVectors(current, direction.clone().normalize());
+  aimTmp.q.slerp(IDENTITY_QUAT, 1 - THREE.MathUtils.clamp(weight, 0, 1));
+  if (![aimTmp.q.x, aimTmp.q.y, aimTmp.q.z, aimTmp.q.w].every(Number.isFinite)) return false;
+  return rotateBoneWorld(bone, aimTmp.q);
 }
 // dir はアバター基準の向き（[x, y, z]）
 export function aimBone(bone, child, dir, weight, actor) {
