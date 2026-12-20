@@ -942,13 +942,40 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     // Each scene has a different choreography, so changing scenery also
     // changes the miniature performance rather than just its palette.
     let stageTime = 0;
+    // A second control lets visitors direct the performance without changing scenery.
+    const tempos = [1, 0, 0.35, 2];
+    let tempoIndex = 0;
+    const tempoLamp = new THREE.MeshBasicMaterial({ color: 0x76c98b });
+    box(stage.x + 0.95, 0.42, stage.z + 1.12, 0.32, 0.2, 0.04, tempoLamp);
+    const tempoLabels = ['1×', 'Ⅱ', '0.35×', '2×'];
+    const tempoFaces = tempoLabels.map(label => new THREE.MeshBasicMaterial({
+      map: canvasTexture(256, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#20313b'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 64px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(label, w / 2, h / 2);
+      })
+    }));
+    const tempoSign = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), tempoFaces[0]);
+    tempoSign.position.set(x + stage.x + 0.95, 0.42, z + stage.z + 1.145);
+    group.add(tempoSign);
+    exhibit('ai-test-theatre-tempo', () => ({
+      target: { x: x + stage.x + 1.15, z: z + stage.z + 1.55 }, reach: 0.45,
+      name: `${text('theatre', { scene: text('theatre.' + (sceneIndex + 1)) })} · ${tempoLabels[tempoIndex]}`,
+      verb: `→ ${tempoLabels[(tempoIndex + 1) % tempos.length]}`,
+      run: () => {
+        tempoIndex = (tempoIndex + 1) % tempos.length;
+        tempoSign.material = tempoFaces[tempoIndex];
+        tempoLamp.color.setHex([0x76c98b, 0xe57373, 0x75d9e8, 0xf5bd68][tempoIndex]);
+      }
+    }));
     hooks.on('frame', dt => {
-      if (!group.visible) return;
-      stageTime = (stageTime + dt) % (Math.PI * 20);
+      if (!group.visible || tempos[tempoIndex] === 0) return;
+      stageTime = (stageTime + dt * tempos[tempoIndex]) % (Math.PI * 20);
       props[sceneIndex].children.forEach((prop, i) => {
         const phase = stageTime + i * Math.PI * 2 / 3;
-        prop.position.z = -0.15 + Math.sin(phase) * 0.22;
-        prop.rotation.y = Math.sin(phase * 0.5) * 0.45;
+        prop.position.z = -0.15 + Math.sin(phase) * [0.22, 0.12, 0.30][sceneIndex];
+        prop.rotation.y = Math.sin(phase * 0.5) * [0.45, 0.8, 0.25][sceneIndex];
         prop.rotation.z = sceneIndex === 0 ? Math.sin(phase) * 0.12 : 0;
       });
     });
