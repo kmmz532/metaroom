@@ -1,139 +1,96 @@
 # Research Roadmap
 
-この文書は、MetaRoom v2の設計判断に役立つ外部調査の優先テーマを管理する。資料を集めること自体を目的にせず、各テーマについて比較表・採用候補・採用しない理由・検証項目を作る。
+MetaRoom v2の設計判断に必要な外部調査のテーマを管理する。資料の収集数ではなく、比較・応用候補・制約・実験案を整理し、設計判断につなげる。
 
-## 1. Wiki / CMS / Plugin Ecosystem
+## 調査テーマ
 
-対象：
-- PukiWiki：標準Plugin、Action / Inline / Block、CoreとPluginの境界。
-- WordPress：Plugin API、Hook / Filter、管理画面、互換性、Plugin依存。
-- Minecraft：Fabric / NeoForge Mod、Paper Plugin、前提Mod、Mixin、Data Pack。
+### 1. Plugin / Mod Ecosystem
 
-確認すること：
-- Coreに残す最低限の機能。
-- 標準機能をPluginとして提供する際の起動・管理・復旧手段。
-- Plugin間API、依存関係、Version、循環依存。
-- Hookと直接API呼び出しの使い分け。
-- Pluginの無効化・削除・更新時にデータをどう扱うか。
+対象：PukiWiki、WordPress、Minecraft Fabric / NeoForge、Paper。
 
-## 2. Social 3D / User-Created Worlds
+- Coreに残す最小機能と標準Pluginの境界
+- Plugin Lifecycle、依存、Version、循環依存、API Provider / Consumer
+- Hook / Filterと直接APIの使い分け
+- Plugin停止・削除・更新時のデータ保持と復旧
+- Modpack / Plugin PackのManifest、共有依存、Version解決
 
-対象：
-- Roblox
-- VRChat
-- Cluster
-- Minecraft
+### 2. World / Avatar / UGC
 
-確認すること：
-- Avatar、World、Item、UGCの管理と配布。
-- ワールド制作・編集・公開の流れ。
-- アバターの選択・保存・外部インポート。
-- Object / Entityモデル、Ownership、Authority、Replication。
-- Streaming、LOD、Asset配信、途中参加、ユーザー体験。
+対象：Minecraft、Roblox、VRChat、Cluster。
 
-MetaRoomでは、アバター管理をPlugin化する方針を検討する。ただしAvatarEntityの共通契約や表示Runtimeまで管理Pluginに閉じ込めるべきかは別途比較する。
+- World / Entity / Item / Avatarのモデルと保存・配布
+- 制作、編集、公開、共有の流れ
+- Avatar Format、外部Import、管理UI
+- Ownership、Authority、Replication、Late Join
+- Streaming、LOD、Asset配信とメモリ管理
 
-## 3. Plugin Packs / Distribution Channels
+### 3. Game Engine Architecture
 
-対象：
-- Minecraft Modpack / Plugin bundle
-- PukiWiki標準Pluginと追加Plugin
-- WordPress Plugin collections / distributions
-- OS package managerの依存解決・共有依存管理
+対象：Unity、Unreal Engine、Godot。
 
-確認すること：
-- 複数Pluginを一括導入・更新・削除するManifest。
-- Packと個々のPlugin依存関係の違い。
-- 同一Pluginを複数Packが参照する場合のVersion競合。
-- 公式Plugin Packなど任意配布Plugin群とCore標準の境界。
-- Pack削除時の共有依存・ユーザーデータ保護。
+- Scene / World / Entity / Actor / Nodeの設計
+- OOP、Component、ECS、Data-Oriented Designの適用範囲
+- Module / Plugin / PackageのLifecycleと依存管理
+- Physics、Character Controller、Animation、Replicationの境界
+- EditorとRuntimeの分離
 
-## 4. Game Engine Architecture
+各エンジンの用語ではなく、責務・データフロー・制約を比較する。
 
-対象：
-- Unity
-- Unreal Engine
-- Godot
+### 4. Distributed Systems / Networking
+
+対象分野：P2P、分散Simulation、Interest Management、Replication、Client Prediction、Rollback / Replay、CRDT、分散Lock、Lease、Failure Detection、Authority移譲、WebRTC、WebTransport、QUIC。
 
 確認すること：
-- Scene / World / Entity / Actor / Nodeのモデル。
-- OOP、Component、ECS、Data-Oriented Designの適用範囲。
-- Plugin / Module / Packageのロード・依存・Version管理。
-- Physics、Character Controller、Animation、Replicationの境界。
-- Editor機能とRuntime機能の分離。
+- 状態ごとの確定者と操作権限
+- 同時編集、競合、切断、再接続、障害復旧
+- Snapshot / Delta / Event / Seed同期の使い分け
+- Authority移譲時のEpoch、Snapshot、Lease
+- 異なる言語・Runtime間のProtocolと再現性
 
-各エンジンの用語をそのまま採用せず、実際の責務・データフロー・制約を比較する。
+### 5. Physics / Character / Animation
 
-## 5. Distributed Systems / Networking Research
-
-対象分野：
-- P2P・分散シミュレーション
-- Interest Management / Area of Interest
-- Entity State Replication / Snapshot Interpolation
-- Client-side Prediction / Rollback / Replay
-- CRDT、分散ロック、Lease、Failure Detection
-- Authority移譲、障害復旧、再接続、永続化
-- WebRTC、WebTransport、QUIC、Data Channel
+対象分野：Minecraft Voxel Shape、Unity Character Controller、Unreal Character Movement、Godot CharacterBody、Rapier、Collision Detection（GJK / EPA / BVH / CCD）、Rig / Animation Sync。
 
 確認すること：
-- どの状態を誰が確定するか。
-- 同時編集・競合・切断時にどう収束するか。
-- 全状態同期と意味的イベント・Seed同期の使い分け。
-- Authorityを移譲する際に必要な世代番号・Snapshot・Lease。
-- 異なる言語・Runtime間で再現性を保つデータ契約。
+- 3D移動、接地、階段、坂、移動床
+- Character ControllerとRigid Bodyの役割
+- 静的Colliderと動的物体の構成
+- 物理状態のAuthorityと同期
+- 共通Animation、Seeded Motion、カスタムRigの同期
 
-## 6. Resource-Adaptive Runtime / Performance
+### 6. Resource-Adaptive Runtime
 
-対象分野：
-- Cache、圧縮、再計算、遅延ロード
-- CPU / RAM / GPU Memory / Storage / Network Bandwidthの予算管理
-- Asset Streaming、LOD、Texture品質
-- Worker、WASM、SharedArrayBuffer等の実行モデル
-- GC、メモリ断片化、キャッシュ無効化
-- 低性能端末と高性能端末での品質適応
+対象分野：Cache、圧縮、再計算、Lazy Load、Asset Streaming、LOD、CPU / RAM / GPU Memory / Storage / Network Budget、Worker / WASM、GC。
 
-CPUが不足しメモリに余裕がある場合、CPUが余裕でメモリが不足する場合、両方に余裕がある場合を分けて測定する。圧縮・キャッシュ・再計算の選択は固定ルールではなく、実測値に基づいて決める。
+CPU・メモリ・GPU・帯域のどれが制約かを分け、キャッシュ・圧縮・再計算・先読みのコストを実測する。
 
-## 7. 日本語の実践知・失敗事例
+### 7. Developer Tools / Distribution
 
-対象：
-- Qiita
-- Zenn
-- 個人技術ブログ
-- 登壇資料・カンファレンス資料
-- GitHub Issue / Discussion
+対象：Minecraft Modpack、OS Package Manager、World Editor、Plugin Manager、Asset Catalog、Launcher。
 
-調査対象例：
-- Three.jsの大規模シーン・メモリ管理・描画最適化
-- WebSocket / WebRTC / P2P同期の実装と障害事例
-- Minecraft Mod / Pluginの依存関係や競合
-- Unity / Unreal / Godotの設計・移行事例
-- ブラウザー上の物理演算・アバター・アニメーション
-- キャッシュ、Streaming、LOD、低スペック端末対応
+- Plugin / Assetの発見、取得、検証、更新、Rollback
+- World EditorとRuntimeの分離
+- Manifest、署名、Hash、License、Dependency
+- 公式CatalogやLauncherが停止した場合の代替配布
+- 独立Libraryの公開、Versioning、CI、保守
 
-QiitaやZenn等は実装者の経験・失敗例を見つけるために活用する。重要な仕様・性能上の主張は公式資料、論文、ソースコード、再現実験で裏付ける。
+### 8. 日本語の実践知・失敗事例
 
-## 調査ノートの共通テンプレート
+対象：Qiita、Zenn、個人技術ブログ、登壇資料、GitHub Issue / Discussion。
 
-各テーマの調査結果には、可能な限り次を記録する：
+Three.jsの大規模シーン、WebSocket / WebRTC / P2P同期、Minecraft Mod競合、Unity / Unreal / Godotの移行、ブラウザー物理演算、Avatar、Streaming、低性能端末対応などを調べる。実装者の経験・失敗例の発見に使い、重要な仕様や性能の主張は公式資料・論文・ソースコード・再現実験で裏付ける。
 
-1. 対象製品・論文・記事とVersion / 公開日 / 参照日。
-2. 一次資料URLと補助資料URL。
-3. 実際に確認できた仕様・実装事実。
-4. その設計が解決する問題。
-5. MetaRoomへ応用できそうな点。
-6. そのまま採用しない方がよい点・制約。
-7. Core / Plugin / Runtime / Transport / Contentのどこに関係するか。
-8. 未検証事項と再現実験。
-9. docs/v2のどの仕様判断に影響するか。
+## 調査ノートの記録
+
+各調査では必要に応じて、対象とVersion、出典・公開日、確認できた仕様、解決する問題、MetaRoomへの応用候補、制約、未検証事項、再現実験、関連する設計文書を記録する。小さな資料メモに同じテンプレートを強制しない。
 
 ## 優先順位
 
-1. Plugin API・依存関係・Coreと標準Pluginの境界。
-2. Avatar / World / Objectの共通モデルと管理Pluginの境界。
-3. Authority・Replication・P2P・途中参加・移譲。
-4. Physics・Character Controller・Animation。
-5. Streaming・Asset配信・Resource Budget。
-7. Editor / Package / Modding / UGCの制作体験。
+1. Plugin API・依存関係・Coreと標準Pluginの境界
+2. World / Object / Avatarの共通モデル
+3. Authority・Replication・P2P・途中参加・移譲
+4. 3D Physics・Character Controller・Animation
+5. Streaming・Asset配信・Resource Budget
+6. Editor・Package・Modding・UGCの制作体験
 
-調査結果は自動的に仕様へ昇格させない。必ず現行コード、MetaRoomの理念、実装コストと照らし合わせて判断する。
+調査結果は自動的に仕様へ昇格させず、現行コード、MetaRoomのビジョン、実装コスト、実験結果と照らして判断する。
