@@ -41,7 +41,8 @@ function createSound() {
   let ctx = null, master = null, drone = [];
   const ensure = () => {
     if (ctx) return ctx;
-    ctx = new AudioContext();
+    if (typeof globalThis.AudioContext !== 'function') return null;
+    ctx = new globalThis.AudioContext();
     master = ctx.createGain();
     master.gain.value = 0;
     master.connect(ctx.destination);
@@ -59,6 +60,7 @@ function createSound() {
   };
   const tone = (freq, delay = 0, length = 0.45) => {
     const c = ensure();
+    if (!c) return;
     const t = c.currentTime + delay;
     const osc = c.createOscillator();
     const gain = c.createGain();
