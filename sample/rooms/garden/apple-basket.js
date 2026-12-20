@@ -317,7 +317,16 @@ function getHeldApple(hand) {
 }
 
 
-export function setHeldAppleVisible(player, visible) {
+export function positionHeldApple(hand, rig) {
+  const landmark = resolveAppleHandLandmark(rig);
+  if (!landmark) return;
+  const inverseHandRotation = hand.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const localOffset = landmark.direction.multiplyScalar(landmark.offset).applyQuaternion(inverseHandRotation);
+  const apple = getHeldApple(hand).root;
+  apple.position.copy(localOffset);
+}
+
+function setHeldAppleVisible(player, visible) {
   const rig = player?.avatar?.bones || player?.avatar?.defaultParts;
   const hand = rig?.rightHand?.bone ?? rig?.rightHand;
   if (!hand?.isObject3D) return false;
@@ -340,7 +349,7 @@ export function createAppleHoldingAction(player = null) {
       const rig = context?.rig ?? (player?.avatar?.bones || player?.avatar?.defaultParts);
       const actor = context?.actor ?? player?.group;
       const hand = rig?.rightHand?.bone ?? rig?.rightHand;
-      if (hand?.isObject3D) getHeldApple(hand).root.visible = true;
+      if (hand?.isObject3D) { getHeldApple(hand).root.visible = true; positionHeldApple(hand, rig); }
       if (!rig?.rightUpperArm?.bone || !actor) return {};
       actor.updateWorldMatrix(true, true);
       actor.getWorldQuaternion(rotation);
@@ -375,7 +384,7 @@ export function createApplePickupAction(player = null, basketPosition = null, re
       const rig = context?.rig ?? (player?.avatar?.bones || player?.avatar?.defaultParts);
       const actor = context?.actor ?? player?.group;
       const hand = rig?.rightHand?.bone ?? rig?.rightHand;
-      if (hand?.isObject3D) getHeldApple(hand).root.visible = reverse ? time < 0.96 : time >= 0.48;
+      if (hand?.isObject3D) { getHeldApple(hand).root.visible = reverse ? time < 0.96 : time >= 0.48; positionHeldApple(hand, rig); }
       if (!pickup || !rig?.rightUpperArm?.bone || !actor) return {};
       actor.updateWorldMatrix(true, true);
       actor.getWorldQuaternion(rotation);
@@ -482,6 +491,7 @@ export function createAppleEatingAction(player = null) {
       const hand = rig?.rightHand?.bone ?? rig?.rightHand;
       if (hand?.isObject3D) {
         const { root, fruit, bite } = getHeldApple(hand);
+        positionHeldApple(hand, rig);
         const biteProgress = smooth(time, 0.48, 0.68);
         fruit.scale.set(1 - biteProgress * 0.16, 1.06 - biteProgress * 0.12, 0.94 - biteProgress * 0.18);
         bite.visible = time >= 0.62 && time < 2.08;
