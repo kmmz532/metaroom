@@ -170,9 +170,14 @@ export function installGarden(app, group) {
     host.registries.register('ai-game', 'garden-apple-snack', appleSnack);
     let eating = false;
     let eatingTime = 0;
+    let appleConsumed = false;
     hooks.on('player:update', dt => {
       if (!eating) return;
       eatingTime += Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
+      if (!appleConsumed && eatingTime >= 0.62) {
+        basket.setRemaining(basket.remaining - 1);
+        appleConsumed = true;
+      }
       if (eatingTime >= 2.25) eating = false;
     });
     host.registries.register('interactable', 'garden-apple-basket', {
@@ -198,9 +203,9 @@ export function installGarden(app, group) {
           reach: 1.6,
           run: () => {
             if (eating || basket.remaining < 1) return;
-            basket.setRemaining(basket.remaining - 1);
             eating = true;
             eatingTime = 0;
+            appleConsumed = false;
             player.playEmote(APPLE_EAT_ACTION_ID, createAppleEatingAction(player), {});
           }
         };
