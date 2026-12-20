@@ -399,8 +399,8 @@ export function createWhichShoji(group) {
         const { x } = entry, z = centre + entry.z;
         if (entry.surface) {
           const target = { x: SHOJI_ORIGIN.x + entry.targetX, z: SHOJI_ORIGIN.z + centre + entry.targetZ };
-          if (plan.loot && index > 2 && (index % 3 === 1 || index % 7 === 0) && entry.y <= .9) {
-            const pot = createBreakablePot(m, x, entry.y, z, entry.targetX, centre + entry.targetZ + (index % 2 ? .23 : -.23));
+          if (plan.loot && slot === plan.keySlot && index > 2 && (index % 3 === 1 || index % 7 === 0) && entry.y <= .9) {
+            const pot = createBreakablePot(m, x, entry.y, z, entry.targetX, centre + entry.targetZ);
             keep.add(pot.root);
             chests.push({ room: index, slot, kind: 'breakablePot', lid: pot.lid, pot, z, target });
           } else if (plan.loot) {
