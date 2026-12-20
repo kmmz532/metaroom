@@ -376,6 +376,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
   // The companion (in auto mode) walks to the south side of the table and stands there.
   const aiPresence = registerAiGame(host, 'ai-test-reaction-table', {
     active: () => group.visible && isHost() && aiActive() && playerNear(localPlayer, { x: x + table.x, z: z + table.z }),
+    order: () => 'follow',
     goal: { x: x + table.x, z: z + table.z + 1.7 },
     face: { x: x + table.x, z: z + table.z },
     bounds: aiRoomBounds(x, z),
