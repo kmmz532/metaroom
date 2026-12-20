@@ -37,12 +37,6 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     if (mat.userData.surface) surfaceUV(geometry, mat);
     return addMesh(geometry, mat, dx, y, dz, ry);
   };
-  const plane = (dx, y, dz, w, h, mat, ry = 0) => {
-    const geometry = new THREE.PlaneGeometry(w, h);
-    if (mat.userData.surface) surfaceUV(geometry, mat);
-    return addMesh(geometry, mat, dx, y, dz, ry);
-  };
-
   // Room shell. The main entrance remains open on the east side.
   box(-41, -0.1, -18, 22, 0.2, 18, floor);
   box(-41, 0.014, -18, 21.3, 0.025, 17.3, floor);
