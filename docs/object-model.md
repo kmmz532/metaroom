@@ -4,7 +4,7 @@
 
 この文書は、現在のコードを踏まえて将来のオブジェクトモデルを検討するための設計文書である。ここに示すクラス階層や Component は **設計候補であり、現在の main に実装済みではない**。
 
-現在の全体構成は [architecture.md](architecture.md)、将来の実行環境とサーバー境界は [world-runtime.md](world-runtime.md) を参照。
+現在の全体構成は [architecture.md](architecture.md)、将来の実行環境とサーバー境界は [world-runtime.md](world-runtime.md)、Git 履歴に基づく具体的な設計レビューは [design-review-and-history.md](design-review-and-history.md) を参照。
 
 ## 1. 現在のコードで確認できること
 
