@@ -34,6 +34,26 @@ import { createSharedGaze, gazeSampleTime } from './shared-gaze.js';
 
 // Invalid transforms can reach the renderer through imported avatars or runtime animation.
 // Validate the complete rig before asking Three.js to compose world matrices.
+function sanitizeTransformTree(root) {
+  if (!root?.isObject3D) return;
+  const objects = new Set();
+  for (let object = root; object; object = object.parent) objects.add(object);
+  root.traverse(object => objects.add(object));
+  for (const object of objects) {
+    if (!Number.isFinite(object.position.x)) object.position.x = 0;
+    if (!Number.isFinite(object.position.y)) object.position.y = 0;
+    if (!Number.isFinite(object.position.z)) object.position.z = 0;
+    if (![object.quaternion.x, object.quaternion.y, object.quaternion.z, object.quaternion.w].every(Number.isFinite)) object.quaternion.identity();
+    if (!Number.isFinite(object.scale.x)) object.scale.x = 1;
+    if (!Number.isFinite(object.scale.y)) object.scale.y = 1;
+    if (!Number.isFinite(object.scale.z)) object.scale.z = 1;
+    if (object.matrixAutoUpdate === false && !object.matrix.elements.every(Number.isFinite)) object.matrix.identity();
+    if (object.morphTargetInfluences)
+      for (let i = 0; i < object.morphTargetInfluences.length; i++)
+        if (!Number.isFinite(object.morphTargetInfluences[i])) object.morphTargetInfluences[i] = 0;
+  }
+  root.updateWorldMatrix(true, true);
+}
 function hasFiniteTransformTree(root) {
   if (!root?.isObject3D) return false;
   let valid = true;
@@ -197,7 +217,12 @@ export class AvatarController {
     if (reset === null) return false;
     if (reset) manager?.reset?.();
     update(Math.min(Math.max(dt, 0), 0.05));
-    return hasFiniteTransformTree(actor);
+    if (!hasFiniteTransformTree(actor)) {
+      sanitizeTransformTree(actor);
+      manager?.reset?.();
+      return false;
+    }
+    return true;
   }
 
   prepareSpringFrame(actor, model) {
