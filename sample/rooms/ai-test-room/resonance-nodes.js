@@ -31,6 +31,51 @@ export function createResonanceNodes(THREE, options = {}) {
   baseRing.position.y = 0.02;
   group.add(baseRing);
 
+    // --- 名札（プレート）の作成 ---
+  const plateCanvas = document.createElement('canvas');
+  plateCanvas.width = 512;
+  plateCanvas.height = 160;
+  const ctx = plateCanvas.getContext('2d');
+  if (ctx) {
+    // 背景
+    ctx.fillStyle = 'rgba(20, 24, 32, 0.9)';
+    ctx.fillRect(0, 0, plateCanvas.width, plateCanvas.height);
+    // 枠線
+    ctx.strokeStyle = '#4fc3f7';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, plateCanvas.width - 16, plateCanvas.height - 16);
+    // テキスト
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 42px sans-serif';
+    ctx.fillText('Resonance Nodes', plateCanvas.width / 2, 72);
+    ctx.fillStyle = '#81d4fa';
+    ctx.font = '28px sans-serif';
+    ctx.fillText('by Gemini', plateCanvas.width / 2, 122);
+  }
+
+  const plateTexture = new THREE.CanvasTexture(plateCanvas);
+  const plateGeo = new THREE.PlaneGeometry(1.1, 0.34);
+  const plateMat = new THREE.MeshBasicMaterial({
+    map: plateTexture,
+    side: THREE.DoubleSide,
+  });
+  const plateMesh = new THREE.Mesh(plateGeo, plateMat);
+  plateMesh.position.set(0, 0.72, radius + 0.35);
+  plateMesh.rotation.x = -0.25; // 少し上向きにして見やすくする
+  group.add(plateMesh);
+
+  // 支柱
+  const standGeo = new THREE.CylinderGeometry(0.025, 0.035, 0.7, 12);
+  const standMat = new THREE.MeshStandardMaterial({
+    color: 0x263238,
+    roughness: 0.5,
+    metalness: 0.6,
+  });
+  const standMesh = new THREE.Mesh(standGeo, standMat);
+  standMesh.position.set(0, 0.35, radius + 0.35);
+  group.add(standMesh);
+
   // Web Audio API（ユーザー操作後に遅延初期化）
   let audioCtx = null;
   function playTone(freq, gainValue = 0.06) {
