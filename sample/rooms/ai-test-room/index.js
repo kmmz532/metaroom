@@ -17,6 +17,7 @@ import { installModularSandbox } from './modular-sandbox.js';
 import { installTidalOrrery } from './tidal-orrery.js';
 import { installCasino } from './casino.js';
 import { installNetworkLab } from './network-lab.js';
+import { installNetworkCampus } from './network-campus.js';
 import { createGalleryCredits, installGallerySigns } from './gallery-signs.js';
 
 export const AI_TEST_AREA = 'ai-test-room';
@@ -24,8 +25,8 @@ export const AI_TEST_ORIGIN = { x: 80, z: -40 };
 const GATE = GATE_SITES['ai-test'], OUTSIDE = sitePoint(GATE, 0, 1.2);
 export const AI_TEST_GATE = { x: GARDEN.x + GATE.x, z: GARDEN.z + GATE.z };
 export const AI_TEST_BOUNDS = {
-  minX: AI_TEST_ORIGIN.x - 55, maxX: AI_TEST_ORIGIN.x + 18,
-  minZ: AI_TEST_ORIGIN.z - 42, maxZ: AI_TEST_ORIGIN.z + 6
+  minX: AI_TEST_ORIGIN.x - 56, maxX: AI_TEST_ORIGIN.x + 18,
+  minZ: AI_TEST_ORIGIN.z - 70, maxZ: AI_TEST_ORIGIN.z + 6
 };
 
 export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = null) {
@@ -99,8 +100,21 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installPegDrop(context);
   installModularSandbox(context);
   installTidalOrrery(context);
-  installCasino(context);
+  installNetworkCampus(context);
+  const casinoShift = -35;
+  const casinoContext = {
+    ...context,
+    z: z + casinoShift,
+    box: (dx, y, dz, w, h, d, mat) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x + dx, y, z + casinoShift + dz);
+      mesh.receiveShadow = true;
+      group.add(mesh);
+      return mesh;
+    }
+  };
   installNetworkLab(context);
+  installCasino(casinoContext);
   installGallerySigns(context);
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
