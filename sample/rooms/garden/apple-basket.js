@@ -79,7 +79,7 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
         Math.sin(angle) * (radius + wave)
       ));
     }
-    const strand = addMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 144, 0.006, 5, true),
+    addMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 144, 0.006, 5, true),
       row % 2 ? wickerLight : wickerDark, 0, 0, 0);
   }
   // A wrapped rim and a pair of sturdy handle mounts.
