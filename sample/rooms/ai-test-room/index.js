@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildLayout, roomPoint } from './layout.js';
 import { GATE_SITES, sitePoint } from '../garden/gate-sites.js';
 import { GARDEN } from '../garden/layout.js';
+import { createResonanceNodes } from './resonance-nodes.js';
 
 export const AI_TEST_AREA = 'ai-test-room';
 export const AI_TEST_ORIGIN = { x: 80, z: -40 };
@@ -23,6 +24,26 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   group.visible = false;
   scene.add(group);
   const { x, z } = AI_TEST_ORIGIN;
+
+  // Logic & Gravity Sandbox: a standalone instrument in the open centre of room G.
+  // Keep it inside this room group so it follows the gallery's visibility lifecycle.
+  const resonance = createResonanceNodes(THREE, {
+    position: { x: x + 9.4, y: 0, z: z - 24 },
+    radius: 2.1,
+  });
+  group.add(resonance.group);
+  for (const { index, target } of resonance.getInteractionPoints()) {
+    exhibit('ai-test-resonance-node-' + index, () => ({
+      target,
+      reach: 1.25,
+      name: 'Resonance Node ' + (index + 1),
+      verb: 'Resonate',
+      run: () => resonance.triggerNode(index),
+    }));
+  }
+  hooks.on('frame', dt => {
+    if (group.visible) resonance.update(dt);
+  });
   const material = color => new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
   const wall = material(0x263746), trim = material(0x8ab8c1);
   const box = (dx, y, dz, w, h, d, mat) => {
