@@ -40,6 +40,14 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
   const discovered = new Set(), knownShelters = new Set(), knownClues = new Map(), knownDoors = new Map(), knownExits = new Map(), knownLamps = new Set(), knownCharms = new Set();
   const closest = (items, at, room, filter = () => true) => items.filter(item => item.room === room && filter(item))
     .sort((a, b) => distance(a.target, at) - distance(b.target, at))[0];
+  const canSee = (run, body, target) => {
+    if (!target || !body || !contains(body.position)) return false;
+    if (run.difficulty !== 'hard') return true;
+    const at = body.position, room = locate(at);
+    const dx = target.x - at.x, dz = target.z - at.z, range = Math.hypot(dx, dz);
+    const limit = (run.isDimmed(room) || run.isBlackout(room)) && !run.lanternFor(body.id) ? 1.8 : 4.5;
+    return range <= limit && (range < .65 || Math.sin(body.heading) * dx + Math.cos(body.heading) * dz >= range * .35) && reachable(at, target, limit);
+  };
   // Warning sounds are audible nearby; moving apparitions also have a physical location.
   const perceive = (run, body) => {
     const e = run?.encounter;
@@ -49,17 +57,19 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
     if (['warning', 'gap'].includes(e.phase) && Math.abs(e.room - room) <= 1) return e;
     const target = world.threatPosition?.();
     if (!target) return e.kind === 'listener' && e.room === room ? e : null;
-    const dx = target.x - at.x, dz = target.z - at.z, range = Math.hypot(dx, dz);
-    const limit = (run.isDimmed(room) || run.isBlackout(room)) && !run.lanternFor(body.id) ? 1.8 : 4.5;
-    const visible = range <= limit && (range < .65 || Math.sin(body.heading) * dx + Math.cos(body.heading) * dz >= range * .35) && reachable(at, target, limit);
-    const audible = range <= 3 && reachable(at, target, 3);
+    const visible = canSee(run, body, target);
+    const audible = distance(at, target) <= 3 && reachable(at, target, 3);
     return visible || audible ? e : null;
   };
+  // Keep conversation and action availability on the same sensory information
+  // as movement. A remembered encounter does not expose its new phase or timer.
+  const perceivedThreat = run => run?.difficulty !== 'hard' ? run?.encounter :
+    previousRun === run && !down ? perceive(run, bodyRecord) ?? threatMemory : null;
   const reset = () => { threatMemory = null; threatAge = 0; exploration = null; stamina.reset(); sprinting = false; discovered.clear(); knownShelters.clear(); knownClues.clear(); knownDoors.clear(); knownExits.clear(); knownLamps.clear(); knownCharms.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
   return {
     active() { const on = Boolean(session()); if (!on) reset(); return on; },
     paused,
-    calm: () => Boolean(session() && !session().encounter),
+    calm: () => { const run = session(); return Boolean(run && !perceivedThreat(run)); },
     world: () => {
       const at = bodyRecord?.position;
       // Only nearby connected rooms are needed by the pathfinder.
@@ -71,28 +81,35 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       const run = session();
       if (!run) return null;
       const room = run.next;
-      return { room, phase: run.complete ? 'complete' : run.encounter?.phase ?? 'safe',
-        danger: Boolean(run.encounter), terminal: Boolean(run.failure || run.complete), down: Boolean(run.failureFor(id)), busy,
+      const encounter = perceivedThreat(run);
+      return { room, phase: run.complete ? 'complete' : encounter?.phase ?? 'safe',
+        danger: Boolean(encounter), terminal: Boolean(run.failure || run.complete), down: Boolean(run.failureFor(id)), busy,
         hidden: Boolean(bodyRecord && world.isHidden(locate(bodyRecord.position), bodyRecord.position, bodyRecord.action?.shojiCovered === true)),
         ready: !run.isBlackout(room) && (run.plan[room]?.mode !== 'key' || run.hasKey(room)) };
     },
     situation() {
       const run = session();
       if (!run) return [];
+      const hard = run.difficulty === 'hard';
+      if (hard && (previousRun !== run || !bodyRecord || !contains(bodyRecord.position))) return [];
+      const room = hard ? locate(bodyRecord.position) : run.next;
       const facts = [['sample.shoji.objective.passage']];
-      if (run.isBlackout(run.next)) facts[0] = ['sample.shoji.objective.blackout'];
-      else if (run.plan[run.next]?.mode === 'key' && !run.hasKey(run.next)) facts[0] = ['sample.shoji.objective.key'];
-      const encounter = run.encounter;
-      const audible = perceive(run, bodyRecord);
-      if (audible) facts.push(['sample.shoji.encounter.' + encounter.kind + '.' + encounter.phase,
-        run.difficulty === 'hard' ? {} : { time: Math.ceil(encounter.duration - encounter.time) }]);
-      return [['hotel.ai.room', { number: Math.min(ROOM_COUNT, run.next + 1), count: ROOM_COUNT }], ...facts];
+      if (run.isBlackout(room)) facts[0] = ['sample.shoji.objective.blackout'];
+      else if (run.plan[room]?.mode === 'key' && !run.hasKey(room)) facts[0] = ['sample.shoji.objective.key'];
+      const encounter = perceivedThreat(run);
+      if (encounter) facts.push(['sample.shoji.encounter.' + encounter.kind + '.' + encounter.phase,
+        hard ? { time: '?' } : { time: Math.ceil(encounter.duration - encounter.time) }]);
+      return [['hotel.ai.room', { number: Math.min(ROOM_COUNT, room + 1), count: ROOM_COUNT }], ...facts];
     },
     update(body, order, dt, { auto = false, people = [] } = {}) {
       const run = session(), at = body.position;
       const room = locate(at);
-      const startled = world.doors.some(door => door.room === room && door.timeout > 0) || Boolean(run?.plan[room]?.unease && run.isDimmed(room));
-      const level = contains(at) ? fearLevel(shojiFearPhase(run, room, Boolean(run?.failureFor(body.id)), startled)) : 0;
+      const hard = run?.difficulty === 'hard';
+      const sensed = perceive(run, body);
+      const observed = sensed ?? (hard && previousRun === run && !down ? threatMemory : null);
+      const startled = world.doors.some(door => door.room === room && door.timeout > 0 && (!hard || canSee(run, body, door.target))) || Boolean(run?.isDimmed(room) && (hard || run.plan[room]?.unease));
+      const fearRun = hard ? { encounter: observed, failure: run.failure, complete: run.complete } : run;
+      const level = contains(at) ? fearLevel(shojiFearPhase(fearRun, room, Boolean(run?.failureFor(body.id)), startled)) : 0;
       if (gesture && (gesture.time -= dt) <= 0) gesture = null;
       const base = {
         order, say: [], action: { area: SHOJI_AREA, ...fearAction(level), ...(gesture && { id: 'hotel-reach', params: gesture.params }) },
@@ -113,11 +130,11 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       const friend = people.find(p => contains(p.position) && !run.failureFor(partyId(p.id)));
       if (entering || down || !contains(at)) {
         const anchor = down ? spawn(run.checkpoint) : friend?.position ?? spawn(run.next);
+        if (down) { stamina.reset(); sprinting = false; exploration = null; }
         down = false; hiding = null;
         return { ...base, place: true, friend: { id: friend?.id, position: anchor, yaw: friend?.yaw ?? world.yaw(Math.min(ROOM_COUNT, run.next)) ?? Math.PI } };
       }
       // Nearby warnings are audible; distant encounters must not drive decisions.
-      const sensed = perceive(run, body);
       if (sensed) {
         threatMemory = { kind: sensed.kind, phase: sensed.phase, room: sensed.room };
         threatAge = 0;
@@ -141,8 +158,20 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
             motion.action = { ...motion.action, ...stamina.action };
           }
         }
+        busy = Boolean(motion.busy);
         return motion;
       };
+      // Inventory use is allowed while the player is exhausted. Use only an
+      // actual herb in the AI's own bag and apply the shared recovery amount.
+      if (hard && stamina.value <= 60) {
+        const slot = run.inventoryFor(body.id).indexOf('herb');
+        if (slot >= 0 && act(body.id, 'use', room, slot, body)) {
+          stamina.recover(40);
+          return intent({ busy: true, ...(requiresCover(hiding) && shojiShelterContains(hiding, room, at, true) && {
+            action: { ...base.action, shojiCovered: true, concealed: true }
+          }) });
+        }
+      }
       // Exhaustion blocks interactions as well as movement until recovery.
       if (run.difficulty === 'hard' && stamina.exhausted) {
         busy = true;
@@ -151,8 +180,8 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         }) });
       }
       const go = (goal, patch = {}) => intent({ goal, reach: .35, ...patch });
-      const explore = () => {
-        if (exploration?.room !== room || exploration.low !== allowLow) {
+      const explore = (once = false) => {
+        if (exploration?.room !== room || exploration.low !== allowLow || exploration.once !== once) {
           const bounds = world.nearBounds(room), origin = spawn(room);
           const points = [], obstacles = world.colliders(allowLow);
           const clear = p => !obstacles.some(b => p.x > b.minX - .3 && p.x < b.maxX + .3 && p.z > b.minZ - .3 && p.z < b.maxZ + .3);
@@ -163,12 +192,13 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
               if (locate(p) === room && clear(p)) points.push(p);
             }
           }
-          exploration = { room, low: allowLow, points, visited: new Set(), blocked: new Map(), target: null, best: Infinity, stalled: 0, scan: 0, time: 0 };
+          exploration = { room, low: allowLow, once, points, visited: new Set(), blocked: new Map(), target: null, best: Infinity, stalled: 0, scan: 0, time: 0 };
         }
         const s = exploration;
         s.time += dt;
         if (!s.target) {
           let candidates = s.points.filter(p => !s.visited.has(p) && (s.blocked.get(p) ?? 0) <= s.time);
+          if (!candidates.length && once) { exploration = null; return intent({ order: 'follow', busy: false }); }
           if (!candidates.length && s.visited.size) {
             s.visited.clear();
             candidates = s.points.filter(p => (s.blocked.get(p) ?? 0) <= s.time);
@@ -188,43 +218,38 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         }
         if (d < s.best - .1) { s.best = d; s.stalled = 0; }
         else s.stalled += dt;
-        if (s.stalled >= (e?.kind === 'chase' ? 2 : 8)) { s.blocked.set(s.target, s.time + 20); s.target = null; return intent({ busy: true }); }
+        if (s.stalled >= (e?.kind === 'chase' ? 2 : 8)) { s.blocked.set(s.target, once ? Infinity : s.time + 20); s.target = null; return intent({ busy: true }); }
         return go(s.target, { busy: true, reach: .3, run: e?.kind === 'chase', crouch: crouched });
       };
       const perform = (kind, target, index = 0) => {
         if (!target) return intent({});
         busy = true;
         if (reachable(at, target.target, kind === 'door' ? 1.45 : 1.25)) {
+          const mistakes = run.mistakes;
           const done = act(body.id, kind, room, index, body);
+          if (hard && kind === 'door' && run.mistakes > mistakes && run.penalty === 'fright') stamina.fright();
           if (done) gesture = { time: 1.1, params: { position: [target.target.x, kind === 'search' ? .4 : 1, target.target.z], mode: kind === 'charm' ? 'pickup' : 'reach', prop: '' } };
           return intent({ busy: true, face: target.target, order: done && order === 'open' && run.next !== room ? 'follow' : order });
         }
         return go(target.target, { busy: true, accept: p => reachable(p, target.target, kind === 'door' ? 1.45 : 1.25) });
       };
       const shelterKey = spot => `${spot.room}:${spot.target.x}:${spot.target.z}`;
-      const hardShelters = run.difficulty === 'hard';
-      const canSee = target => {
-        if (!hardShelters) return true;
-        const dx = target.x - at.x, dz = target.z - at.z;
-        const range = Math.hypot(dx, dz);
-        const limit = (run.isDimmed(room) || run.isBlackout(room)) && !run.lanternFor(body.id) ? 1.8 : 4.5;
-        return range <= limit && (range < .65 || Math.sin(body.heading) * dx + Math.cos(body.heading) * dz >= range * .35) && reachable(at, target, limit);
-      };
+      const see = target => canSee(run, body, target);
       for (const spot of world.shelters ?? []) {
         if (spot.room !== room) continue;
-        if (canSee(spot.target)) knownShelters.add(shelterKey(spot));
+        if (see(spot.target)) knownShelters.add(shelterKey(spot));
       }
       for (const clue of world.clueTargets?.(room) ?? []) {
-        if (canSee(clue.target)) knownClues.set(`${room}:${clue.slot}`, clue.crest);
+        if (see(clue.target)) knownClues.set(`${room}:${clue.slot}`, clue.crest);
       }
       for (const door of world.doors) {
-        if (door.room === room && door.target && canSee(door.target)) {
+        if (door.room === room && door.target && see(door.target)) {
           knownDoors.set(`${room}:${door.index}`, door.crest);
           if (world.exitSign?.(door)) knownExits.set(room, door.index);
         }
       }
-      for (const lamp of world.lamps ?? []) if (lamp.room === room && canSee(lamp.target)) knownLamps.add(room);
-      for (const charm of world.charms ?? []) if (charm.room === room && canSee(charm.target)) knownCharms.add(room);
+      for (const lamp of world.lamps ?? []) if (lamp.room === room && see(lamp.target)) knownLamps.add(room);
+      for (const charm of world.charms ?? []) if (charm.room === room && see(charm.target)) knownCharms.add(room);
       const needShelter = (e && e.kind !== 'chase' && room <= e.room) || order === 'hide';
       // When a companion has entered covered furniture, keep its logical body in the
       // shelter while hiding the rendered avatar. Explicitly leave before pathfinding.
@@ -247,12 +272,12 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         if (world.isHidden(room, at)) { hiding = null; return intent({ busy: true }); }
         if (hiding && !shelterAvailable(hiding, body.id)) hiding = null;
         const shelter = hiding?.room === room ? hiding :
-          closest(world.shelters, at, room, spot => shelterAvailable(spot, body.id) && (!hardShelters || knownShelters.has(shelterKey(spot))));
+          closest(world.shelters, at, room, spot => shelterAvailable(spot, body.id) && (!hard || knownShelters.has(shelterKey(spot))));
         if (!shelter && e?.room === room && e.kind !== 'chase') {
           const slot = run.inventoryFor(body.id).indexOf('talisman');
           if (slot >= 0 && act(body.id, 'use', room, slot, body)) return intent({ busy: true });
         }
-        if (!shelter) return hardShelters ? explore() : e && room < e.room ? go(spawn(room + 1), { run: true, busy: true }) : intent({ busy: true });
+        if (!shelter) return hard ? explore() : e && room < e.room ? go(spawn(room + 1), { run: true, busy: true }) : intent({ busy: true });
         busy = true;
         if (hiding === shelter || reachable(at, shelter.target, .45)) {
           hiding = shelter;
@@ -282,7 +307,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         return follow();
       }
       if (room < run.next) {
-        if (!hardShelters) return go(spawn(room + 1), { run: chase, crouch: crouched });
+        if (!hard) return go(spawn(room + 1), { run: chase, crouch: crouched });
         // Cross an observed open doorway using its physical threshold and approach side.
         const exit = closest(world.doors, at, room, d => d.open && d.amount >= .9 &&
           knownDoors.has(`${room}:${d.index}`) && d.collision && !d.blocker?.visible);
@@ -304,27 +329,27 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         const slot = run.inventoryFor(body.id).indexOf('lantern');
         if (slot >= 0 && act(body.id, 'use', room, slot, body)) return intent({ busy: true });
       }
-      if (run.isBlackout(room)) return hardShelters && !knownLamps.has(room) ? explore() : perform('lamp', closest(world.lamps, at, room));
-      if (!e && plan.amulet && !run.charmTaken(room) && !run.inventoryFor(body.id).includes('charm') &&
+      if (run.isBlackout(room)) return hard && !knownLamps.has(room) ? explore() : perform('lamp', closest(world.lamps, at, room));
+      if (!e && (hard ? knownCharms.has(room) : plan.amulet) && !run.charmTaken(room) && !run.inventoryFor(body.id).includes('charm') &&
           run.inventoryFor(body.id).length < 4) {
-        const charm = closest(world.charms, at, room, () => !hardShelters || knownCharms.has(room));
+        const charm = closest(world.charms, at, room, () => !hard || knownCharms.has(room));
         if (charm) return perform('charm', charm);
       }
       const bag = run.inventoryFor(body.id);
-      const hard = run.difficulty === 'hard';
-      const visibleChest = chest => canSee(chest.target);
       for (const chest of world.chests) {
-        if (chest.room === room && visibleChest(chest)) discovered.add(`${room}:${chest.slot}`);
+        if (chest.room === room && see(chest.target)) discovered.add(`${room}:${chest.slot}`);
       }
-      const wantsSupplies = plan.loot && bag.length < 4 && (order === 'search' || ((auto || solo) && !bag.includes('charm')));
-      if ((plan.mode === 'key' && !run.hasKey(room)) || wantsSupplies) {
+      const wantsSupplies = (hard || plan.loot) && !chase && bag.length < 4 && (order === 'search' || ((auto || solo) && !bag.includes('charm')));
+      const needsKey = plan.mode === 'key' && !run.hasKey(room);
+      if (needsKey || wantsSupplies) {
         const chest = closest(world.chests, at, room, c => !run.searched(room, c.slot) && (!hard || discovered.has(`${room}:${c.slot}`)));
         if (chest) return perform('search', chest, chest.slot);
-        if (plan.mode === 'key') {
+        if (needsKey) {
           // Explore the room rather than targeting an unseen container.
           if (hard) return explore();
           return intent({});
         }
+        if (hard && order === 'search') return explore(true);
       }
       if (order === 'search' && !chase) return intent({ order: 'follow' });
       if (!chase && !solo && order !== 'open' && helpTime < HELP_DELAY) return follow();
@@ -347,4 +372,3 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
     }
   };
 }
-
