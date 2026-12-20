@@ -1,4 +1,9 @@
 {
+  "sample.menu.locations": "Places",
+  "sample.location.garden": "Garden",
+  "sample.location.lobby": "Lobby",
+  "sample.location.hotel": "Night Hotel (Room 001)",
+  "sample.location.unavailable": "You can't travel right now. Stand up and try again.",
   "sample.world.clubroom": "Denken clubroom",
   "sample.help.group.move": "Movement",
   "sample.help.group.action": "Actions",
