@@ -581,8 +581,9 @@ export default function whichShoji() {
       const originalRotation = new THREE.Quaternion();
       hooks.filter('render:frame', (draw, renderCamera) => () => {
         if (!active() || !run || reducedMotion.matches || ledger.active() || context.app.modal.isOpen() ||
-            player.photo.state.active || context.renderer.xr?.isPresenting || spectating() || localFailure()) return draw();
-        const strength = shojiVibration(run.encounter, currentRoom());
+            player.photo.state.active || context.renderer.xr?.isPresenting || (localFailure() && !spectating())) return draw();
+        const watched = spectating() ? spectatorTarget() : null;
+        const strength = shojiVibration(run.encounter, watched ? world.roomAt(watched.position) : currentRoom());
         if (!strength || !renderCamera?.quaternion) return draw();
         originalRotation.copy(renderCamera.quaternion);
         renderCamera.rotateZ(Math.sin(shakeClock * 23) * .012 * strength);
@@ -596,7 +597,7 @@ export default function whichShoji() {
         const height = watched ? watched.avatarHeight ?? player.avatar.height : player.avatar.height * (1 - .7 * player.movement.state.proneBlend);
         const head = { x: at.x, y: at.y + height * .88, z: at.z };
         // From behind, walls and the ceiling are cut away as in the hotel; the view from the front stays in the room.
-        const cut = !ledger.active() && mode === 3, rooms = world.cutawayRooms();
+        const cut = !ledger.active() && (mode === 3 || Boolean(watched)), rooms = world.cutawayRooms();
         let pulling = false;
         if (cut && !photo) {
           pulling = doorCamera.update(rooms, camera.position, head, cameraDt);
