@@ -4,7 +4,7 @@
 
 この文書は将来の設計目標と移行方針を記す。**ここに書かれた LocalWorldServer、RemoteWorldServer、共通 Command API、言語非依存の Entity Runtime は、現在の main に実装済みという意味ではない。**
 
-現在の構成は [architecture.md](architecture.md)、オブジェクト分類と抽象化の判断基準は [object-model.md](object-model.md) を参照する。
+現在の構成は [architecture.md](architecture.md)、オブジェクト分類と抽象化の判断基準は [object-model.md](object-model.md)、状態の所有者・空間境界・Git 履歴に基づく改善点は [design-review-and-history.md](design-review-and-history.md) を参照する。
 
 ## 目的
 
