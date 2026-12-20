@@ -193,19 +193,21 @@ export class AvatarController {
 
   updateSpringRuntime(dt, actor, manager, update, model = manager) {
     if (!Number.isFinite(dt) || !hasFiniteTransformTree(actor)) return false;
-    if (this.prepareSpringFrame(actor, model)) manager?.reset?.();
+    const reset = this.prepareSpringFrame(actor, model);
+    if (reset === null) return false;
+    if (reset) manager?.reset?.();
     update(Math.min(Math.max(dt, 0), 0.05));
     return hasFiniteTransformTree(actor);
   }
 
   prepareSpringFrame(actor, model) {
-    if (!hasFiniteTransformTree(actor)) return false;
+    if (!hasFiniteTransformTree(actor)) return null;
     actor.updateWorldMatrix(true, true);
     let finiteWorld = true;
     actor.traverse(object => {
       if (!object.matrixWorld.elements.every(Number.isFinite)) finiteWorld = false;
     });
-    if (!finiteWorld) return false;
+    if (!finiteWorld) return null;
     const position = actor.getWorldPosition(this.springProbe || actor.position.clone());
     const rotation = actor.getWorldQuaternion(this.rotationProbe || actor.quaternion.clone());
     const reset = this.springModel !== model || !this.springPosition ||
