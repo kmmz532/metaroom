@@ -1933,7 +1933,13 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         hotelLights.dispose();
         sound.dispose();
       });
-      return { leave, restart };
+      function visitFirstRoom() {
+        if (inHotel()) return true;
+        if (portal.isUsing() || actor.position.y !== 0 || player.sitState.active || player.movement.isProne()) return false;
+        startSession();
+        return requested;
+      }
+      return { leave, restart, visitFirstRoom, isInside: inHotel };
     }
   };
 }
