@@ -55,6 +55,14 @@
 - [Dual-Density: Trading Cycles for Memory in the Buffer Pool](https://www.vldb.org/pvldb/vol20/p748-laspias.pdf) — CPUサイクルと実効メモリ容量のトレードオフ。
 - [A Unified Compressed Memory Hierarchy](https://doi.org/10.1109/HPCA.2005.4) — 圧縮を用いたメモリ階層の研究。
 
+## Plugin API Interoperability / JavaScript
+- [Paper: How plugins work](https://docs.papermc.io/paper/dev/how-do-plugins-work/) — Plugin lifecycleと依存関係。
+- [Paper: Paper plugins](https://docs.papermc.io/paper/dev/getting-started/paper-plugins/) — Provider / Consumerに近いPlugin依存宣言。
+- [Paper: Plugin reference](https://docs.papermc.io/paper/reference/paper-plugins/) — Plugin間連携と循環依存。
+- [MDN: typeof](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/typeof) — 値の型・関数判定。
+- [MDN: Object.hasOwn](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/hasOwn) — 自身が持つプロパティの確認。
+- [MDN: Reflect.has](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Reflect/has) — in演算子相当のプロパティ確認。
+
 ## 次に調査したい資料
 - Gaffer On GamesのState Synchronization / Snapshot Interpolation / Client-side Prediction連載。
 - Valve Source Multiplayer Networking。
