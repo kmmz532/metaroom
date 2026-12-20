@@ -12,6 +12,8 @@ MetaRoom v2の設計判断に使う外部資料・論文・実装事例の調査
 - Researchは根拠候補、docs/v2直下はMetaRoomとしての判断・仕様。調査結果を自動的に仕様へ昇格させない。
 
 ## 調査テーマ
+
+### 既存の調査
 - [Networking and Authority](networking-and-authority.md)：Roblox Network Ownership、VRChat Object Ownership、Authority、予測、移譲。
 - [Replication and Sync](replication-and-sync.md)：StateとEvent、Reliable/Unreliable、同期頻度、Interest Management。
 - [Determinism and Procedural Simulation](determinism-and-procedural-simulation.md)：Seed、PRNG、決定論、Lockstep、Replay。
@@ -20,6 +22,11 @@ MetaRoom v2の設計判断に使う外部資料・論文・実装事例の調査
 - [World Streaming and Content](world-streaming-and-content.md)：Streaming、アセット配信、ロード範囲。
 - [Source Catalog](source-catalog.md)：分野別の公式資料、RFC、論文、技術記事の台帳。
 
+### 追加した調査
+- [Plugin and Extension Architectures](plugin-and-extension-architectures.md)：PukiWikiの標準Plugin、Paper Plugin、Minecraft Mod、ライフサイクル、依存関係、権限。
+- [World Streaming and Networking](world-streaming-and-networking.md)：Roblox Streaming、VRChatのState/Event/Ownership、Server Authorityと予測。
+- [Resource-Adaptive Runtime](resource-adaptive-runtime.md)：CPU・メモリ・GPU・帯域のトレードオフ、キャッシュ、圧縮、ストリーミング。
+
 ## MetaRoomへの暫定的な観点
 1. 永続State、瞬間Event、高頻度Transient State、ローカル生成可能な演出を同じ同期方式にしない。
 2. AuthorityとTransportを分ける。P2Pだから分散Authority、Serverだから全状態を一元管理、と短絡しない。
@@ -27,5 +34,6 @@ MetaRoom v2の設計判断に使う外部資料・論文・実装事例の調査
 4. Object指向を否定しない。ドメインの理解しやすさにはクラスを使い、横断処理や高密度データでは別表現も検討する。
 5. 拡張の強さと危険性をセットで見る。Mixinのような内部介入は強力だが、互換性・競合・デバッグ・セキュリティのコストを伴う。
 6. 全員に全Objectを同じ頻度で送る前提を置かない。
+7. CPU・メモリ・GPU・帯域のどれが制約かを計測し、キャッシュ・圧縮・再計算・Streamingを選ぶ。
 
 新しい資料はURLだけでなく「要点」「MetaRoomへの応用」「採用しない可能性」「検証項目」を記録する。
