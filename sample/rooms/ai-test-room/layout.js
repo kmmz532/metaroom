@@ -77,5 +77,13 @@ export function buildLayout({ x, z, box, material }) {
     box(6, 2.91, edgeZ, 23.76, 0.18, 0.12, ceilingBand);
     box(6, 2.83, edgeZ + (edgeZ > 0 ? -0.07 : 0.07), 23.76, 0.035, 0.025, lightStrip);
   }
+  // Recessed-looking wall panels give each gallery a distinct colour landmark.
+  // Keep the accents above exhibits and entirely inside the perimeter.
+  for (let row = 0; row < 4; row++) {
+    const centerZ = -ROOM_SIZE * row;
+    for (const [edgeX, accent] of [[-5.93, roomFloors[row]], [17.93, eastFloors[row]]]) {
+      box(edgeX, 2.62, centerZ, 0.04, 0.22, 2.4, accent);
+    }
+  }
   return partitions;
 }
