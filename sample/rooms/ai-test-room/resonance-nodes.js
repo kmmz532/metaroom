@@ -243,6 +243,15 @@ export function createResonanceNodes(THREE, options = {}) {
     group,
     update,
     triggerNode,
+    getInteractionPoints() {
+      return nodes.map((node, index) => ({
+        index,
+        target: {
+          x: group.position.x + node.mesh.position.x,
+          z: group.position.z + node.mesh.position.z,
+        },
+      }));
+    },
     dispose() {
       baseGeo.dispose();
       baseMat.dispose();
