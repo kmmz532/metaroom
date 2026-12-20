@@ -219,9 +219,6 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   box(-29.82, 3.86, -18, 0.18, 0.2, 3.82, entranceSteel);
   box(-29.82, 0.085, -18, 0.42, 0.17, 3.62, entranceDark);
   box(-29.79, 3.56, -18, 0.07, 0.38, 3.45, entranceGlass);
-  for (const dz of [-19.55, -18.93, -17.07, -16.45]) {
-    box(-29.72, 1.78, dz, 0.065, 2.92, 0.055, entranceSteel);
-  }
   for (const dz of [-19.24, -16.76]) {
     box(-29.75, 1.76, dz, 0.045, 2.78, 0.56, entranceGlass);
     box(-29.70, 1.76, dz - 0.29, 0.07, 2.92, 0.055, entranceSteel);
@@ -252,7 +249,6 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   box(-28.65, 0.108, -18, 2.18, 0.018, 3.28, brass);
   // Automatic-door sensor and compact warm downlights under the canopy.
   box(-29.59, 3.28, -18, 0.16, 0.12, 0.42, entranceDark);
-  const entranceLights = [];
   for (const dz of [-19.25, -16.75]) {
     const fixture = addMesh(new THREE.BoxGeometry(0.36, 0.035, 0.22),
       new THREE.MeshBasicMaterial({ color: 0xffe6bd }), -28.45, 3.49, dz);
@@ -260,7 +256,6 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     const light = new THREE.PointLight(0xffe6c8, 9, 5, 2);
     light.position.set(x - 28.45, 3.22, z + dz);
     group.add(light);
-    entranceLights.push(light);
   }
 
   // Continuous wall base, panel joints and corner protection.
