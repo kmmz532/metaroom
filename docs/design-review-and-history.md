@@ -312,3 +312,66 @@ World / Asset Package は、一意な ID、バージョン、種別、サイズ�
 - Room / Area のロード範囲と Entity のシミュレーション範囲。
 
 まず Core とコンテンツの分離、マニフェスト、オンデマンド取得、ユーザー管理ライブラリを原則とし、配布方式やランチャーは後から選べるようにする。
+
+
+## 11. オブジェクトのグループ化とネスト
+
+### 解決したいユースケース
+
+建物、階、部屋の内装、家具セット、装置一式など、複数の Object を一つのまとまりとして扱う。Group 全体を移動・回転・複製しながら、子 Object は個別に選択・移動・削除できるようにする。さらに、建物の中に階、階の中に家具セットという入れ子構造を許す。
+
+### RoomGroup との違い
+
+名前が似ているため、概念を明確に分ける。
+
+- RoomGroup は複数 Room をまとめるワールド構成上の単位。
+- ObjectGroup は一つの Room 内の Object / ObjectGroup をまとめる編集・Transform 上の単位。
+
+RoomGroup を ObjectGroup の派生型にしたり、両方を一つの万能 Group に統合したりしない。対象の階層とライフサイクルが異なる。
+
+### 推奨する階層モデル
+
+```text
+Room
+└── ObjectGroup: Building
+    ├── StaticObject: Foundation
+    ├── ObjectGroup: FirstFloor
+    │   ├── StaticObject: Floor
+    │   └── ObjectGroup: Furniture
+    │       ├── EntityObject: Table
+    │       └── EntityObject: Chair
+    └── ObjectGroup: SecondFloor
+        ├── StaticObject: Floor
+        └── EntityObject: Stair
+```
+
+Group は Group を子に持てる。Object と Group は一つの親だけを持ち、循環参照を禁止する。個々の Object ID は Group に吸収せず維持する。
+
+### 操作と意味
+
+- Group Transform は子孫へ適用する。
+- 子 Object は Group から独立して選択・編集・削除できる。
+- Reparent では Keep World Transform / Keep Local Transform を明示する。
+- Delete Group（子孫も削除）と Ungroup（子を残して Group のみ解除）は別操作。
+- Clone は Group と配下 Object に新しい ID を割り当て、内部参照を再マッピングする。
+- Group の複製と Prefab の再利用は別機能にする。
+- ObjectGroup の子孫は初期方針として同じ Room に所属させ、Room をまたぐ Group は作らない。
+
+### 実行時とデータモデルへの影響
+
+ObjectGroup は通常、Entity ではなく階層・編集・Transform のデータである。ゲームプレイ上の独立した状態・権限・ライフサイクルが必要な場合にだけ Entity 化を検討する。
+
+Group の存在だけで毎フレーム処理を増やさない。静的階層はロード時に解決し、必要な Transform 変更や同期だけを処理する。保存データは Three.js Group ではなく、Group ID、Parent ID、Transform、子参照などの言語非依存データとする。
+
+### 追加するテスト候補
+
+- ネストした Group の Transform 合成が正しい。
+- Keep World / Keep Local の Reparent が期待どおりになる。
+- 親子循環、複数親、存在しない親 ID を拒否する。
+- Group clone で全 ID が再発行され、内部参照が正しく付け替わる。
+- Ungroup で子 Object のワールド Transform と個別 ID が維持される。
+- Group 削除・子の部分削除・別 Group への移動がデータ整合性を保つ。
+- 保存・ロード後にネスト構造と Transform が復元される。
+- Room をまたぐ Group を不正データとして検出する。
+
+この機能は Object Model と World Runtime の両方に関係するため、具体的な編集 API や UI は別途ユースケースを確認してから決める。
