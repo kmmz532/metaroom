@@ -3,10 +3,10 @@ import * as THREE from 'three';
 const TAU = Math.PI * 2;
 
 export const CASINO_UPPER_FLOOR_Y = 3.9;
-export const CASINO_STAIR_STEPS = 22;
+export const CASINO_STAIR_STEPS = 33;
 export const CASINO_STAIR_TREAD = 0.30;
 export const CASINO_STAIR_WIDTH = 1.8;
-export const CASINO_STAIR_START_Z = -12.85;
+export const CASINO_STAIR_START_Z = -9.55;
 export const CASINO_STAIR_OVERLAP = 0.08;
 export const CASINO_STAIR_RISE = CASINO_UPPER_FLOOR_Y / CASINO_STAIR_STEPS;
 
