@@ -62,3 +62,20 @@ World Runtime は Three.js Scene / Object3D / Vector3 / DOM に依存しない�
 - Plugin / Script の実行場所と権限
 - 永続化方式とバックアップ
 - 認証・認可・所有権の標準
+
+
+## 9. 軽量・分散型の実行とAuthority
+
+RemoteWorldServer に全ワールドの全シミュレーションを集中させることは前提にしない。LocalWorldServer、P2P参加者、必要に応じたRemoteWorldServerや軽量サービスが、機能・オブジェクト・領域ごとに責務を分担できる方向を検討する。
+
+- 静的ワールドデータは原則として各クライアントがロードし、常時同期・シミュレーションしない。
+- クライアントで即時反応や予測を行い、共有状態の確定は対象のAuthorityが担う。
+- Authority はワールド全体だけでなく、Object / Room / Region / Feature 単位に分けられる可能性がある。
+- P2Pは通信方式であり、Authorityの配置とは別に決める。
+- Coordinator / Relay は接続・中継のための軽量サービスであり、必ずしもゲーム状態をシミュレーションしない。
+- Authorityを持つ参加者の離脱、権限移譲、古い更新の拒否、Snapshot復元を設計する。
+- クライアントAuthorityを許容するデータと、信頼できるRemote Authorityを必要とするデータを区別する。
+
+Object単位のAuthorityだけでは、複数物体が衝突する物理シミュレーションの一貫性を保証できない。相互作用する物体群を同じAuthorityに置くか、Region単位で管理するかなどを検証する。
+
+詳細な設計方針・候補・未決定事項は [distribution-and-authority.md](distribution-and-authority.md) を参照。
