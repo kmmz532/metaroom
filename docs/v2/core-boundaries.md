@@ -140,15 +140,11 @@ Loaderはファイルを解析するだけでなく、巨大ファイル・不�
 - 他の参加者が使うAvatar形式に対応していないClientでも、Participant自体の同期を壊さない。
 - Pluginを外した後も、AvatarEntityの識別情報や保存済み参照は維持する。
 
-## 8. Pluginの障害・削除・更新からCoreを守る
+## 8. Pluginの障害・削除・更新
 
-- Pluginの停止・例外がWorld Runtime全体を停止させないようにする。
-- Pluginの依存先が停止・更新された場合にAPI参照を無効化し、明示的なエラーを返す。
-- PluginのLoad / Unloadはリソース・Hook・Listener・UI・Registry登録を追跡して後始末する。
-- Pluginが作成したデータはPlugin本体と別に管理し、削除時に勝手に消さない。
-- 更新前Snapshot、Migration、失敗時Rollbackを可能にする契約を検討する。
-- PluginのCapabilityを必要最小限にし、ネットワーク・ストレージ・World変更等を明示する。
-- 署名や発行者表示だけで安全と判断せず、実行権限と信頼境界を分ける。
+CoreはPluginの停止・例外・依存先消失がWorld Runtime全体へ波及しないための最低限のライフサイクル管理と診断機構を提供する。PluginのLoad / Unload、API参照の失効、Capability、リソース解放、更新時のMigration / Rollbackなどの拡張機構は [extensions.md](extensions.md) を正本とする。
+
+データについては、Plugin本体の削除・停止とPluginが作成したWorld / User Dataの削除を連動させない。データの所有者とExport・再導入時の復元方法を別途定義する。
 
 ## 9. 現行実装との関係
 
