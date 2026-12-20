@@ -212,3 +212,118 @@ JavaScript のクラス、TypeScript Interface、Three.js Object3D をネット�
 - Component を導入する実例が本当にあるか。既存 trait を一括で Component 化しない。
 
 これらを確認するまでは、クラス階層、Component API、Interface 群を確定しない。
+
+
+## 11. Object Group とネストした階層
+
+### 目的
+
+複数の Object を一つのまとまりとして編集・移動・複製・保存できる仕組みを検討する。建物、階、部屋の内装、家具セット、機械一式などを表現する。
+
+これは単なる一覧上のフォルダではない。必要に応じて親子 Transform を持ち、子の Object は個別の ID と状態を保ちながら、親 Group の操作に追従できる構造を目指す。
+
+### ObjectGroup と RoomGroup は別の概念
+
+名前が似ていても、同じ型や同じ階層に統合しない。
+
+| 概念 | まとめる対象 | 主な目的 |
+| --- | --- | --- |
+| RoomGroup | 複数の Room | ワールド／エリアの編成、移動先や運営単位の整理 |
+| ObjectGroup | 一つの Room 内などにある複数の Object / Group | 建築物・家具セット等の編集、Transform、複製、保存 |
+
+RoomGroup はワールド空間の構成に関わる。一方 ObjectGroup は Room 内のコンテンツ構造である。ObjectGroup を使って Room を束ねる設計にはしない。
+
+### ネストのモデル
+
+候補となる階層：
+
+```text
+Room
+└── ObjectGroup: Casino
+    ├── StaticObject: Foundation
+    ├── ObjectGroup: FirstFloor
+    │   ├── StaticObject: Floor
+    │   ├── ObjectGroup: Entrance
+    │   │   ├── StaticObject: DoorFrame
+    │   │   └── EntityObject: Door
+    │   └── ObjectGroup: Furniture
+    │       ├── EntityObject: Table
+    │       └── EntityObject: Chair
+    └── ObjectGroup: SecondFloor
+        ├── StaticObject: Floor
+        └── EntityObject: Stair
+```
+
+Group は Group を子に持てる。Object は原則として一つの親（Room または ObjectGroup）を持ち、親子関係に循環を作らない。複数 Group から同じ Object を所有する多重親子構造は採用しない。複数箇所で同じ定義を使いたい場合は、Prefab / Asset Definition の参照として別に扱う。
+
+### Group の責務
+
+ObjectGroup に持たせる候補：
+
+- 安定した Group ID
+- 親 ID と子の順序／所属情報
+- Group のローカル Transform
+- 名前や編集用メタデータ
+- 必要に応じてロック、選択、可視性など編集状態
+
+Group 自体を Entity と同一視しない。Group は通常、独立したゲームプレイ個体ではなく、編集・構造・Transform の単位である。ゲーム内で独立した状態やルール、同期・所有権を持つ必要が生じた場合に限り、その責務を Entity 側へ持たせる。
+
+### Transform の扱い
+
+親 Group の Transform は子のローカル Transform に適用される。子の位置をワールド座標で保存するか親相対で保存するかは、内部表現を一つに統一する。親変更時に見た目の位置が不意に変わらないよう、Reparent 操作には次のどちらかを明示する。
+
+- **Keep World Transform**：ワールド上の見た目の位置・回転・スケールを維持し、新しい親に対するローカル Transform を再計算する。
+- **Keep Local Transform**：ローカル Transform を維持し、新しい親の下でワールド Transform が変わる。
+
+初期の編集 UX では Keep World Transform を標準にするのが自然だが、仕様として明示する。非一様スケールと回転の組み合わせなど、行列分解で扱いにくいケースも制約を定義する。
+
+論理 Group の Transform は Three.js Group をそのまま保存したものにしない。論理データからクライアント側の描画階層を構築する。
+
+### 必要な操作
+
+- Group 全体の移動・回転・拡縮
+- 子 Object 単体の編集
+- Group / 子の複製
+- Group 内の一部 Object の削除
+- Object / Subgroup の別 Group への移動
+- Group の解除（子を残して Group だけをなくす）
+- Group 単位の保存・ロード
+- ネストした Group の展開・折りたたみ、選択
+- Group のロックや編集権限（共同編集が必要になった段階）
+
+削除と解除は区別する。Group の削除は通常、子も削除する破壊的操作になり得るため、子を残す「Ungroup」と別操作にする。削除時の確認や Undo も検討する。
+
+### ID と複製
+
+Group にまとめても、子 Object の ID を Group ID に置き換えない。個々の Object は個別の ID を維持する。複製時は複製した Group とその配下の Object に新しい ID を割り当て、内部参照（例：接続先、Seat、Door controller）がある場合は複製内の参照先へ再マッピングする。外部 Entity への参照を複製後も共有するかは参照種別ごとに決める。
+
+### 保存・ロードと Prefab の違い
+
+ObjectGroup は実際に配置されたインスタンスの階層・Transform・子の所属を保存する単位になり得る。一方 Prefab / Assembly は、再利用する構成の定義である。
+
+- Group：ワールド内の配置と編集階層。
+- Prefab：再利用可能な構成テンプレート。
+- Instance：Prefab から生成された配置。元定義とのリンクを保つか、独立編集を許すかは別途設計する。
+
+Group を作っただけで自動的に Prefab になるわけではない。まず Group の編集・保存を設計し、Prefab は再利用・更新の実例が出た時点で追加する。
+
+### 空間・Room との境界
+
+初期設計では ObjectGroup の子孫は同一 Room に属することを基本とする。複数 Room をまたぐ Group は、RoomGroup と責務が混ざるため扱わない。Room 間で共通構成を再利用したい場合は Prefab / Package の参照を検討する。
+
+Area / Surface / Level は空間問い合わせや歩行可能領域を表す概念であり、ObjectGroup の入れ子階層と同一視しない。建物 Group が複数階を含む場合でも、階層 Group がそのまま Level ID になるわけではない。
+
+### 実行時負荷
+
+Group は構造を表すだけで、Group 数・ネスト数に比例して毎フレーム独立処理を増やさない。静的な階層はロード時に解決し、描画用 Transform 階層へ変換できる。編集・同期で必要な Group 更新だけを扱う。深すぎるネスト、巨大な子リスト、循環参照、破損した親 ID を検証する。
+
+### 未決定事項
+
+- Group の Transform に Scale を含めるか。非一様 Scale を許可するか。
+- 可視性・ロック・編集権限を Group から子へ継承するか。
+- 親 Group の移動をサーバー権威状態として同期するか、編集ツール内の操作に限定するか。
+- Group 自体を永続 ID として保存するか、純粋な編集メタデータとして扱うか。
+- Prefab の参照・上書き・更新・切り離しのモデル。
+- Group のネスト深度や子数に上限を設けるか。
+
+これらは編集・共同編集・保存の実例を確認して決める。最初から Group を Entity / Component に組み込まない。
