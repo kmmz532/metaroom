@@ -370,9 +370,38 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
         prop.rotation.z = sceneIndex === 0 ? Math.sin(phase) * 0.12 : 0;
       });
     });
+    // Lighting is a separate artistic choice and never changes the room lighting.
+    const lighting = [
+      { label: '☀', tint: 0xffffff, glow: 0 },
+      { label: '◐', tint: 0xffc080, glow: 0.16 },
+      { label: '☾', tint: 0x789de8, glow: 0.12 }
+    ];
+    let lightingIndex = 0;
+    const lightingLamp = new THREE.MeshBasicMaterial({ color: lighting[0].tint });
+    box(stage.x - 0.95, 0.42, stage.z + 1.12, 0.32, 0.2, 0.04, lightingLamp);
+    const applyLighting = () => {
+      const { tint, glow } = lighting[lightingIndex];
+      const apply = (mesh, color) => {
+        mesh.material.color.setHex(color).multiply(new THREE.Color(tint));
+        mesh.material.emissive.setHex(tint);
+        mesh.material.emissiveIntensity = glow;
+      };
+      apply(ground, scenes[sceneIndex].ground);
+      apply(backdrop, scenes[sceneIndex].sky);
+      props[sceneIndex].children.forEach(prop => apply(prop, scenes[sceneIndex].prop));
+      lightingLamp.color.setHex(tint);
+    };
+    exhibit('ai-test-theatre-lighting', () => ({
+      target: { x: x + stage.x - 1.15, z: z + stage.z + 1.55 }, reach: 0.4,
+      name: text('theatre', { scene: text('theatre.' + (sceneIndex + 1)) }) + ' · ' + lighting[lightingIndex].label,
+      verb: '→ ' + lighting[(lightingIndex + 1) % lighting.length].label,
+      run: () => {
+        lightingIndex = (lightingIndex + 1) % lighting.length;
+        applyLighting();
+      }
+    }));
     const updateStage = () => {
-      ground.material.color.setHex(scenes[sceneIndex].ground);
-      backdrop.material.color.setHex(scenes[sceneIndex].sky);
+      applyLighting();
       stageTime = 0;
       props.forEach((set, i) => {
         set.visible = i === sceneIndex;
