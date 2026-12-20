@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 import { starSkyTexture } from './texture-utils.js';
-import { aiRoomBounds, registerAiGame } from './ai-game-presence.js';
+import { aiRoomBounds, playerNear, registerAiGame } from './ai-game-presence.js';
 
 // Flock Lantern: a hanging cloud of small glowing birds that steer by three simple rules
 // (separation, alignment, cohesion) and are pulled toward or pushed away from an attractor.
@@ -19,7 +19,7 @@ const NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 987.77];
 const STATE_EVERY = 0.125;
 const AI_ACT_EVERY = [6, 10];
 
-export function installFlockLantern({ host, x, z, group, box, material, wood, exhibit, hooks, partitions, colliders }) {
+export function installFlockLantern({ host, x, z, group, box, material, wood, exhibit, hooks, partitions, colliders, localPlayer }) {
   const mp = () => host.plugins.get('multiplayer');
   const ai = () => host.plugins.get('ai-companion');
   const connected = () => mp()?.isConnected?.() === true;
@@ -272,7 +272,7 @@ export function installFlockLantern({ host, x, z, group, box, material, wood, ex
 
   // The companion (in auto mode) walks to the front of the lantern and stands there.
   const aiPresence = registerAiGame(host, 'ai-test-flock-lantern', {
-    active: () => group.visible && isHost() && aiActive(),
+    active: () => group.visible && isHost() && aiActive() && playerNear(localPlayer, { x: cx, z: cz }),
     goal: { x: cx, z: cz + 1.6 },
     face: { x: cx, z: cz },
     bounds: aiRoomBounds(x, z),
