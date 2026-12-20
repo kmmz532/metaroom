@@ -8,7 +8,7 @@ import { createLobby } from './rooms/lobby/index.js';
 import { GARDEN, HOTEL_SITE } from './rooms/garden/index.js';
 import { installGarden } from './rooms/garden/install.js';
 import { GATE_SITES } from './rooms/garden/gate-sites.js';
-import { installAiTestRoom } from './rooms/ai-test-room/index.js';
+import { installAiTestRoom, AI_TEST_AREA } from './rooms/ai-test-room/index.js';
 import { createFambiaFactoryRoom, FAMBIA_FACTORY_AREA, FAMBIA_FACTORY_BOUNDS, FAMBIA_FACTORY_ORIGIN } from './rooms/fambia-factory/index.js';
 import fambiaFactory from './plugins/fambia-factory/index.js';
 import en_us from './lang/en_us.json';
@@ -191,9 +191,10 @@ const SPAWN = new THREE.Vector3(0, 0, 2);
 const avatarName = document.getElementById('avatar-name-label');
 const resetAvatar = document.getElementById('btn-reset-avatar');
 const clothButton = document.getElementById('btn-cloth');
+let aiTestSeats = [];
 const areaSeats = () => {
   const area = host.plugins.get('portal')?.area() ?? 'room';
-  return area === 'garden' ? garden.seats : area === 'room' ? seats : [];
+  return area === 'garden' ? garden.seats : area === AI_TEST_AREA ? aiTestSeats : area === 'room' ? seats : [];
 };
 hooks.filter('floor:surface', (surface, { x, z }) =>
   (host.plugins.get('portal')?.area() ?? 'room') === 'room' ? surfaceAt(x, z) : surface
@@ -322,7 +323,7 @@ const mp = host.plugins.get('multiplayer');
 const balls = () => ['ball', 'garden-ball-2'].map((id) => host.plugins.get(id)).filter(Boolean);
 host.use(aiCompanion({ avatars, seats: areaSeats, balls }));
 // Register AI-test-room game adapters after ai-companion defines its ai-game registry.
-installAiTestRoom(app, gardenGroup, () => autoPortal);
+aiTestSeats = installAiTestRoom(app, gardenGroup, () => autoPortal);
 garden.installPlay();
 host.use(nightHotel({
   roomGroup,
