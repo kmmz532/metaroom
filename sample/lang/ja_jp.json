@@ -426,5 +426,6 @@
   "sample.aiTest.network.status.chooseOther": "反対側の機器を選ぼう。",
   "sample.aiTest.network.status.link": "LINK UP：サーバーとスイッチが接続された！",
   "sample.aiTest.network.status.unplugged": "LANケーブルを取り外した。",
-  "sample.aiTest.network.status.already": "すでに接続されている。ケーブルを外してからやり直そう。"
+  "sample.aiTest.network.status.already": "すでに接続されている。ケーブルを外してからやり直そう。",
+  "sample.aiTest.network.status.handBusy": "ほかの持ち物を手放してからLANケーブルを取ってね。"
 }
