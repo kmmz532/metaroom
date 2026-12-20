@@ -27,6 +27,10 @@ test('AI fear uses the same worried brows and trembling mouth as the player',()=
  assert.deepEqual(fearFace(parts,1,.4),{expression:undefined,face:weights});
  assert.deepEqual(fearFace(new Set([...parts,'surprised']),1,0),{expression:'surprised',face:{}});
  assert.deepEqual(fearFace(new Set(['surprised']),1,0),{expression:'surprised',face:{}});
+ const animated=fearFace(new Set(['surprised','mouthOpen']),1,0);
+ const inhale=fearFace(new Set(['surprised','mouthOpen']),1,.3125);
+ assert.equal(animated.expression,undefined);
+ assert.notEqual(animated.face.mouthOpen,inhale.face.mouthOpen);
  assert.deepEqual(fearFace(parts,0,0),{});
  const face=createFearFace(),calm=parts=>parts.eyeWide;
  const startled=calm(face.update(parts,1,.1).face);
