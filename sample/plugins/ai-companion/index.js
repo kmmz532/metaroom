@@ -239,8 +239,10 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
           renderer: context.renderer,
           models,
           // ゲームが、動作（action）に合う表情 { expression, face } を返す
-          expressionFor: (action, targets, dt) => hooks.applyFilters('ai-companion:expression',
-            fearFace.update(targets, action.hotelFear ?? 0, dt, { reduced: reducedMotion.matches }), action, { targets, dt }),
+          expressionFor: (action, targets, dt) => hooks.applyFilters('ai-companion:expression', {
+            ...fearFace.update(targets, action.hotelFear ?? 0, dt, { reduced: reducedMotion.matches }),
+            ...(action.expression ? { expression: action.expression } : {})
+          }, action, { targets, dt }),
           onStep(run, side) {
             if (!made.isVisible()) return;
             const d = Math.hypot(made.record.position.x - player.group.position.x, made.record.position.z - player.group.position.z);
@@ -942,7 +944,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
         if(done){trickFailed=done.endsWith('Blocked');if(selfTrick)selfTrick=false;else say(t(`aiCompanion.trick.${done}`),trickFailed?'sad':'joy');}
         moodTime = Math.max(0, moodTime - dt);
         intent.expressive = face;
-        if (face) intent.action = { ...intent.action, expression: moodTime ? mood : undefined };
+        if (face) intent.action = { ...intent.action, expression: intent.action?.expression ?? (moodTime ? mood : undefined) };
         const friend = intent.friend ?? near[0];
         const reacting = attentionTime > 0 && (game?.calm?.() ?? true) && !intent.fixed && !intent.busy
           ? near.find(p => p.id === attention && Math.hypot(p.position.x - body.record.position.x, p.position.z - body.record.position.z) < 8) : null;
@@ -1026,6 +1028,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
         participant: () => present() && body?.isVisible() ? { id: ID, name: displayName() } : guest?.body.isVisible() ? { id: ID, name: guest.name || t('aiCompanion.name') } : null,
         isEnabled: () => enabled,
         isAuto: () => lobby === 'auto',
+        isFaceEnabled: () => face,
         setEnabled
       };
     }
