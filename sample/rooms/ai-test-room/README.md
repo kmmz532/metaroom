@@ -15,6 +15,8 @@
 | resonance-nodes.js | Logic & Gravity Sandbox |
 | reaction-table.js | 反応拡散のテーブル、波紋、音（部屋E、作成: Claude Haiku 5.5） |
 | flock-lantern.js | 群れて動く吊り灯籠（部屋H、作成: Claude Haiku 5.5） |
+| peg-drop.js | ピンボード形式のゲーム（部屋H、作成: Claude Haiku 5.5） |
+| texture-utils.js | 展示で共有する描画テクスチャ（木目、星空、フェルト） |
 | gallery-signs.js | 星のアトラス、案内板、作者名札 |
 
 新しい展示は専用モジュールの installer として実装し、`index.js` で呼び出す。共通コンテキストの必要な項目だけを引数で受け取る。座標は `roomPoint` によるローカル座標と原点を使用し、操作IDは一意にする。展示の状態は各 installer のクロージャに閉じ込め、フレーム更新には表示状態の確認を入れる（対戦同期などは必要に応じて別扱い）。

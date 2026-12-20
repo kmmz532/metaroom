@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
+import { starSkyTexture } from './texture-utils.js';
 
 // Flock Lantern: a hanging cloud of small glowing birds that steer by three simple rules
 // (separation, alignment, cohesion) and are pulled toward or pushed away from an attractor.
@@ -59,9 +60,23 @@ export function installFlockLantern({ x, z, group, box, material, wood, exhibit,
   // Birds: one instanced mesh, each bird a small cone pointing along its velocity.
   const birdGeo = new THREE.ConeGeometry(0.025, 0.1, 5);
   birdGeo.rotateX(Math.PI / 2);
-  const birdMat = new THREE.MeshBasicMaterial({ color: 0xffe2a0 });
+  const birdMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const birds = new THREE.InstancedMesh(birdGeo, birdMat, COUNT);
+  // Each bird gets a warm tint from a small palette, so the flock reads as separate creatures.
+  const tints = [0xffe2a0, 0xffb38a, 0xa8e6ff, 0xd7b8ff];
+  for (let i = 0; i < COUNT; i++) birds.setColorAt(i, new THREE.Color(tints[i % tints.length]));
   group.add(birds);
+
+  // Translucent star-sky shade around the birds, so they glow inside a lantern.
+  const shade = new THREE.Mesh(
+    new THREE.SphereGeometry(RADIUS, 32, 20),
+    new THREE.MeshStandardMaterial({
+      map: starSkyTexture(), transparent: true, opacity: 0.3, side: THREE.DoubleSide,
+      depthWrite: false, emissive: 0x1a2a4a, emissiveIntensity: 0.6,
+    })
+  );
+  shade.position.set(cx, CENTER_Y, cz);
+  group.add(shade);
 
   const pos = [], vel = [];
   for (let i = 0; i < COUNT; i++) {

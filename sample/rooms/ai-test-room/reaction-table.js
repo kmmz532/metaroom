@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
+import { woodTexture } from './texture-utils.js';
 
 // Reaction Table: a Gray-Scott reaction-diffusion field painted onto a small table top.
 // Visitors drop ink to seed a new pattern, or switch the feed/kill regime to change how it grows.
@@ -89,7 +90,8 @@ export function installReactionTable({ x, z, group, box, material, wood, exhibit
   // Table sits in the west part of room E, away from the stage in the corner.
   const table = roomPoint('E', -1.5, -1.5);
   const top = { w: 2.2, d: 1.4, y: 0.88 };
-  box(table.x, top.y, table.z, top.w, 0.08, top.d, wood);
+  const topMat = new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.6 });
+  box(table.x, top.y, table.z, top.w, 0.08, top.d, topMat);
   for (const dx of [-0.95, 0.95]) {
     for (const dz of [-0.55, 0.55]) box(table.x + dx, 0.44, table.z + dz, 0.1, 0.88, 0.1, wood);
   }
@@ -226,6 +228,15 @@ export function installReactionTable({ x, z, group, box, material, wood, exhibit
   plate.position.set(x + table.x, plateBaseY, z + table.z - top.d / 2 - 0.12);
   plate.rotation.x = -0.25;
   group.add(plate);
+
+  // Brass inlay frames the painted surface.
+  const brass = new THREE.Mesh(
+    new THREE.PlaneGeometry(surfaceW + 0.07, surfaceD + 0.07),
+    new THREE.MeshStandardMaterial({ color: 0xc9a04a, metalness: 0.7, roughness: 0.35 })
+  );
+  brass.rotation.x = -Math.PI / 2;
+  brass.position.set(x + table.x, top.y + 0.042, z + table.z);
+  group.add(brass);
 
   // Lay the painted surface flat on the table top.
   const surfaceMesh = new THREE.Mesh(new THREE.PlaneGeometry(surfaceW, surfaceD), new THREE.MeshBasicMaterial({ map: texture }));
