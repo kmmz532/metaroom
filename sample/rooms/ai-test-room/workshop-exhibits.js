@@ -94,6 +94,35 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       rock.position.set(x + garden.x + dx, 0.34 + scale * 0.35, z + garden.z + dz);
       group.add(rock);
     }
+    // Visitors compose a second layer of sand ripples, one stone at a time.
+    const ripples = [[-0.65, -0.5, 0.35], [0.5, 0.45, 0.24], [0.7, -0.65, 0.18]].map(([dx, dz, scale]) => {
+      const rings = new THREE.Group();
+      rings.position.set(x + garden.x + dx, 0.365, z + garden.z + dz);
+      group.add(rings);
+      for (let i = 0; i < 3; i++) {
+        const radius = scale + 0.08 + i * 0.075;
+        const ring = new THREE.Mesh(new THREE.RingGeometry(radius - 0.012, radius, 48), groove);
+        ring.rotation.x = -Math.PI / 2;
+        ring.visible = false;
+        rings.add(ring);
+      }
+      return rings;
+    });
+    const rippleCounts = [0, 0, 0];
+    ripples.forEach((rings, i) => {
+      const offset = (i - 1) * 0.95;
+      const marker = box(garden.x + offset, 0.36, garden.z + 1.43, 0.24, 0.08, 0.1, material(0x666b70));
+      exhibit('ai-test-stone-ripple-' + i, () => ({
+        target: { x: x + garden.x + offset, z: z + garden.z + 2.45 },
+        reach: 0.4, name: text('stoneGarden') + ' · ' + (i + 1),
+        verb: '◎ ' + rippleCounts[i] + '/3',
+        run: () => {
+          rippleCounts[i] = (rippleCounts[i] + 1) % 4;
+          rings.children.forEach((ring, j) => { ring.visible = j < rippleCounts[i]; });
+          marker.material.color.setHex(rippleCounts[i] ? 0xcbb99a : 0x666b70);
+        }
+      }));
+    });
     let direction = 0;
     exhibit('ai-test-stone-garden', () => ({
       target: { x: x + garden.x, z: z + garden.z + 1.9 }, reach: 0.75,
