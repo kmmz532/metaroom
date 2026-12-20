@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 
 export const ENTRANCE_OPENING_X = .72;
+export const ENTRANCE_THRESHOLD_DEPTH = .30;
 const SLIDE_SECONDS = .8;
 export const slideEase = t => 1 - (1 - Math.max(0, Math.min(1, t))) ** 2;
 
@@ -22,7 +23,7 @@ export function createEntrance(parent, { box, mesh, wood, paper, pale, cloth, be
   parent.add(root);
   // What shows through the open door.
   box(root, beyond, 0, 1.28, .004, 2.84, 2.1, .008);
-  box(root, wood, 0, .20, .15, 2.84, .06, .30);
+  box(root, wood, 0, .20, ENTRANCE_THRESHOLD_DEPTH / 2, 2.84, .06, ENTRANCE_THRESHOLD_DEPTH);
   for (const side of [-1, 1]) box(root, wood, side * 1.5, 1.4, .15, .17, 2.5, .30);
   box(root, wood, 0, 2.44, .17, 3.2, .16, .34);
 
