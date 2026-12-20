@@ -12,14 +12,17 @@ v2 は一度に全てを書き換える計画ではない。現行コードと�
 
 | 文書 | 内容 |
 | --- | --- |
-| [principles.md](principles.md) | v2 の目的、設計原則、抽象化の判断基準 |
+| [principles.md](principles.md) | v2 の目的、オブジェクト指向を基本とする設計原則、抽象化の判断基準 |
 | [architecture.md](architecture.md) | Client Runtime / World Runtime / 配布物の全体構成 |
 | [world-model.md](world-model.md) | World、Room、RoomGroup、SubRoom、Area、Level、Surface |
 | [object-model.md](object-model.md) | Object、Entity、AvatarEntity、ObjectGroup、ネスト、Prefab |
 | [runtime.md](runtime.md) | LocalWorldServer、RemoteWorldServer、Command、Event、同期 |
 | [distribution-and-authority.md](distribution-and-authority.md) | 軽量・分散型Runtime、Authority、P2P、拡張モデル |
+| [extensions.md](extensions.md) | Public Plugin API、Runtime Extension、Mixin-like Patching |
+| [replication-and-presentation.md](replication-and-presentation.md) | 意味的な状態同期、エモート・アニメーション、ボーン情報のフォールバック |
 | [content-and-distribution.md](content-and-distribution.md) | World / Asset / Plugin Package、アバターライブラリ、分散運営 |
 | [migration.md](migration.md) | 現行実装からの段階的な移行、検証項目 |
+| [physics-and-collision.md](physics-and-collision.md) | 独自衝突・物理エンジン・ハイブリッド方式の比較 |
 
 ## 現行実装を調べるための資料
 
@@ -44,12 +47,14 @@ v2 は一度に全てを書き換える計画ではない。現行コードと�
 1. ブラウザーだけで動く LocalWorldServer を成立させ、外部バックエンドを必須にしない。
 2. 将来の RemoteWorldServer は Go など特定言語に閉じず、公開されたデータ契約で実装可能にする。
 3. P2P は廃止せず、データの性質に応じてサーバー方式と併用する。
-4. 論理ワールド状態を Three.js、DOM、JavaScript クラスから分離する。
+4. 論理ワールド状態を Three.js、DOM、JavaScriptクラスのインスタンスから分離する。一方、内部のドメインモデルではオブジェクト指向を基本的な表現方法として使う。
 5. ObjectGroup はネスト可能にし、建物・階・家具セットを一まとまりとして編集できるようにする。
 6. RoomGroup と ObjectGroup は対象と責務が異なるため統合しない。
-7. Interface / Component / System を先回りして大量に作らない。
+7. Interface / Component / System を先回りして大量に作らず、クラスを含む通常の設計を基本に必要な抽象化だけを選ぶ。
 8. Core とコンテンツを分離し、必要なアセットだけ取得・ロードする。
-9. 現行機能を一括置換せず、既存 API の Adapter などを使って段階的に移行する。
+9. 意味的な状態を優先して同期し、共通のエモートやアニメーションはID・開始時刻等で再現する。必要な場合のみボーン等の低水準データを送る。
+10. Pluginは公開APIを基本とし、Runtime ExtensionやMixin-like Patchingは必要性・互換性・権限を検証して導入する。
+11. 現行機能を一括置換せず、既存 API の Adapter などを使って段階的に移行する。
 
 ## まだ確定していない大きな論点
 
@@ -60,6 +65,8 @@ v2 は一度に全てを書き換える計画ではない。現行コードと�
 - P2P と WorldServer の権威・所有権の分担
 - 外部 Package / Plugin の信頼、署名、権限モデル
 - 保存形式、互換性、バージョニング
+- PluginのMixin-like Patching方式と互換性保証
+- エモート・アニメーションID、Rig互換性、ボーン状態のフォールバック形式
 
 これらは実際のユースケースと現行コードの調査に基づいて決める。
 
