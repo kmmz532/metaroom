@@ -21,8 +21,10 @@ export function aiRoomBounds(x, z) {
 export function registerAiGame(host, id, { active, goal, face, order = () => 'wait', reach = 0.6, boxes, bounds, leave }) {
   let arrived = false;
   let lastSeen = -Infinity;
+  const present = () => arrived && clock() - lastSeen < PRESENT_WINDOW;
   host.registries.register('ai-game', id, {
     active,
+    present,
     paused: () => false,
     update: (body, _companionOrder, _dt, { people = [] } = {}) => {
       const p = body?.position ?? body?.record?.position;
@@ -33,5 +35,5 @@ export function registerAiGame(host, id, { active, goal, face, order = () => 'wa
     world: () => ({ boxes, bounds }),
     leave: leave ?? (() => {}),
   });
-  return { present: () => arrived && clock() - lastSeen < PRESENT_WINDOW };
+  return { present };
 }
