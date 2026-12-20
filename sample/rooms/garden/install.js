@@ -24,7 +24,7 @@ const VIEW_DISTANCE = 72;
 const at = (x, z, y) => (y === undefined ? { x: GARDEN.x + x, z: GARDEN.z + z } : { x: GARDEN.x + x, y, z: GARDEN.z + z });
 
 export function installGarden(app, group) {
-  const { host, hooks, dialog, showToast } = app;
+  const { host, hooks, dialog, showToast, t } = app;
   if (!host.plugins.has('water')) host.use(water({ prefPrefix: 'sample:' }));
   const garden = createGarden(group, { createWater: host.plugins.get('water').create });
   // Hidden until the area system shows it, so lobby frames skip garden work.
