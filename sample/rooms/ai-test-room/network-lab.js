@@ -104,9 +104,11 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   // The aisle has its own finish and stays clear between both work areas.
   box(-42.3, 0.022, -18, 4.3, 0.044, 15.2, floor);
   // Subtle, warm inlays trace a single route from the rack to the workbench.
-  box(-44.95, 0.057, -18, 5.8, 0.018, 0.045, brass);
+  // The first section sits on the rack mat; the remaining sections sit on the lower aisle surface.
+  box(-47.0, 0.093, -18, 4.3, 0.018, 0.045, brass);
+  box(-43.65, 0.057, -18, 2.5, 0.018, 0.045, brass);
   box(-42.05, 0.057, -19.85, 0.045, 0.018, 3.7, brass);
-  box(-40.55, 0.057, -21.68, 3.0, 0.018, 0.045, brass);
+  box(-40.925, 0.057, -21.68, 2.25, 0.018, 0.045, brass);
   for (const dx of [-46.6, -44.5, -42.4]) {
     const marker = addMesh(new THREE.ConeGeometry(0.11, 0.24, 3), brass, dx, 0.09, -18.0);
     marker.rotation.z = -Math.PI / 2;
@@ -282,7 +284,7 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   // A replaceable CAT6 patch lead sits on a dark anti-static work mat.
   box(-36.5, 0.915, -23.35, 1.85, 0.025, 1.25, rubber);
   const cableCoil = new THREE.Group();
-  cableCoil.position.set(x - 36.5, 0.96, z - 23.35);
+  cableCoil.position.set(x - 36.5, 0.972, z - 22.8);
   cableCoil.scale.set(1.18, 1, 1.18);
   group.add(cableCoil);
   const coilMat = new THREE.MeshStandardMaterial({ color: 0x237eae, roughness: 0.58 });
