@@ -9,12 +9,13 @@ function rendererMock() {
   const scissor = new THREE.Vector4(4, 5, 700, 500);
   let clearAlpha = 0.75;
   let scissorTest = false;
+  let depthClearCount = 0;
   let target = { name: 'previous-target' };
   return {
     domElement: {
       getBoundingClientRect: () => ({ left: 100, top: 50, right: 900, bottom: 650, width: 800, height: 600 })
     },
-    autoClear: false,
+    autoClear: true,
     getSize: value => value.set(800, 600),
     getViewport: value => value.copy(viewport),
     getScissor: value => value.copy(scissor),
@@ -23,6 +24,8 @@ function rendererMock() {
     getClearColor: value => value.copy(clearColor),
     getClearAlpha: () => clearAlpha,
     setClearColor: (color, alpha) => { clearColor.copy(color); clearAlpha = alpha; },
+    clearDepth: () => { depthClearCount++; },
+    getDepthClearCount: () => depthClearCount,
     setRenderTarget: value => { target = value; },
     setScissorTest: value => { scissorTest = value; },
     setViewport: (...values) => viewport.set(...(values.length === 1 ? values[0].toArray() : values)),
@@ -47,7 +50,7 @@ test('face mirror is off by default and can be toggled', () => {
   assert.equal(preview.state.enabled, false);
 });
 
-test('face mirror draws only the avatar with a transparent background and restores the main scene', () => {
+test('face mirror overlays the avatar on the existing world and restores the main scene', () => {
   const renderer = rendererMock();
   const scene = new THREE.Scene();
   const background = new THREE.Color(0x203040);
@@ -69,7 +72,8 @@ test('face mirror draws only the avatar with a transparent background and restor
     render() {
       rendered = true;
       assert.equal(scene.background, null);
-      assert.equal(renderer.getClearAlpha(), 0);
+      assert.equal(renderer.autoClear, false);
+      assert.equal(renderer.getClearAlpha(), 0.75);
       assert.equal(avatarRoot.visible, true);
       assert.equal(world.visible, false);
       assert.equal(light.visible, true);
@@ -81,7 +85,9 @@ test('face mirror draws only the avatar with a transparent background and restor
 
   assert.equal(rendered, true);
   assert.equal(scene.background, background);
+  assert.equal(renderer.autoClear, true);
   assert.equal(renderer.getClearAlpha(), 0.75);
+  assert.equal(renderer.getDepthClearCount(), 1);
   assert.deepEqual(renderer.currentClearColor().getHex(), 0x345678);
   assert.equal(world.visible, true);
   assert.equal(worldObject.visible, true);
