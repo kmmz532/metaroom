@@ -1,112 +1,126 @@
 # v2 全体アーキテクチャ
 
-## 1. 概要
+## 目的
 
-v2 は、クライアント表示とワールドの論理実行を分け、ローカルとリモートで同じ意味のワールド操作を扱える構成を目指す。
+Clientの表示・入力と、Worldの論理状態・ルールを分離する。ブラウザー内で完結するLocal実行を基本にしつつ、必要なWorldはP2P参加者や独立したRemote Serverへ処理を委ねられる構成を目指す。
+
+これは論理的な責務分割であり、最初から別プロセス・別パッケージ・マイクロサービスに分ける指示ではない。
+
+## 構成
 
 ```text
-MetaRoom Client
+MetaRoom
 ├── Client Runtime
-│   ├── Renderer / Three.js
-│   ├── Input / Camera / UI
+│   ├── Rendering / Three.js
+│   ├── Input / Camera / UI / Audio
 │   ├── Avatar Presentation
 │   └── Content Loader
-│
-├── World Runtime 接続
-│   ├── LocalWorldServer（ブラウザー内）
-│   └── RemoteWorldServer（別プロセス）
-│
+├── World Runtime
+│   ├── World / Room / Entity State
+│   ├── Command Validation / Simulation
+│   └── Snapshot / Event
 ├── Transport
-│   ├── Direct Calls（Local）
+│   ├── Local Direct Calls
 │   ├── P2P
 │   └── Network Protocol
-│
 └── Content
-    ├── World Packages
-    ├── Asset Packages
-    ├── Avatar Library
-    └── Plugin Packages
+    ├── World / Asset / Avatar Packages
+    └── Plugin Packages / Plugin Packs
 ```
 
-これは論理的な責務分割であり、最初から別プロセス・別パッケージに分けるという意味ではない。
+## Client Runtime
 
-## 2. Client Runtime
-
-クライアント側の責務：
-
-- Three.js による描画と表示用 Object の生成・破棄
+- Three.js等による表示モデルの生成・更新・破棄
 - 入力、カメラ、UI、音声
 - アバターのモデル・アニメーション・表情の表示
-- ユーザー操作を World Runtime の要求へ変換
-- Snapshot / Delta / Event を受け取り表示へ反映
+- ユーザー操作をWorld Runtimeへの要求に変換
+- Snapshot / Delta / Eventを受け取り表示へ反映
 - アセット取得、デコード、キャッシュ、リソース解放
 
-Client Runtime は、ゲームルールの最終確定者である必要はない。ローカル実行時は LocalWorldServer と同一プロセスで動作する。
+Clientは即時反応や予測を行ってよいが、共有状態の最終確定者であるとは限らない。
 
-## 3. World Runtime
+## World Runtime
 
-ワールドの論理的な正本を保持する。
+Worldの論理的な正本とルールを扱う。
 
-- World / Room の論理構造
-- Object / Entity の状態とライフサイクル
-- ObjectGroup の親子関係と論理 Transform
-- 操作要求の検証と適用
+- World / Roomの構造とライフサイクル
+- Object / Entityの識別・状態・所属・親子関係
+- ObjectGroupの論理階層とTransform
+- 共有操作の検証・適用
 - 必要なシミュレーション
-- Event、Snapshot / Delta
-- 永続化に必要な状態
+- Snapshot、Event、永続化対象の状態
 
-内部のドメインモデルは、World / Room / Entity / Avatar / Doorなどの概念に対応するクラスを基本候補とする。状態と振る舞いをまとめることで理解しやすくする一方、横断的な処理や大量データは専用のデータ構造・処理機構を使ってよい。
+内部のドメインモデルは通常のクラスを使ってよい。World RuntimeはThree.js Scene / Object3D、DOM、ブラウザーAPIに依存しない。保存・通信データもJavaScriptクラスのインスタンスに依存させず、異なる言語で扱えるSchemaを使う。
 
-World Runtime は Three.js Scene、Object3D、Vector3、DOM に依存しない。JavaScriptのクラス設計を保存・通信プロトコルへ漏らさず、異なる言語のRuntimeでも扱えるデータ契約を使う。
-
-## 4. Local と Remote
+## Local と Remote
 
 ### LocalWorldServer
 
-ブラウザーや将来のデスクトップアプリ内で動く World Runtime の実装名。
+ブラウザーや将来のデスクトップアプリ内で動くWorld Runtime。
 
-- 同一プロセス内は直接関数呼び出しを使う。
-- ローカルのためだけに HTTP / WebSocket を挟まない。
-- Remote と同じ意味の Command / Event / Snapshot 契約を使う。
+- 外部バックエンドなしでWorldを実行できる。
+- 同一プロセス内は直接関数呼び出しを使い、ローカルのためだけにHTTP / WebSocketを挟まない。
+- Remoteと同じ意味のCommand / Event / Snapshot契約を扱う。
 
 ### RemoteWorldServer
 
-クライアントと別プロセスで動く World Runtime。
+Clientとは別プロセスで動くWorld Runtime。
 
-- 公開 protocol / schema に従う独立実装を許容する。
-- 公式実装は Go を候補にできるが、protocol を Go 専用にしない。
-- 認証、権限、永続化、再接続、互換性を別途定義する。
+- 公開Protocol / Schemaに従えば第三者が独自実装できる。
+- 公式実装はGo等を候補にできるが、Protocolを特定言語に限定しない。
+- 認証、権限、永続化、再接続、互換性は別途定義する。
 
-## 5. P2P の位置付け
+## 状態変更の流れ
 
-P2P は廃止しない。通信経路と権威モデルは別の問題として扱う。
+共有状態を変更する操作では、必要に応じて次の流れを使う。
 
-データごとに次を決める。
+1. Client等がCommand（変更要求）を送る。
+2. Runtime / Authorityが送信元、対象、権限、前提条件、状態Version等を検証する。
+3. 成功した変更をStateへ適用する。
+4. 確定した出来事をEventとして通知し、必要なSnapshot / Deltaを配信する。
+5. Client Presentationが論理状態を表示へ反映する。
 
-- 誰が状態を生成するか
-- 誰が妥当性を検証するか
-- 誰が最終状態を確定するか
-- 誰に配信するか
-- どの頻度・精度で同期するか
+Commandは要求、Eventは確定後の出来事、Stateは現在の論理状態、Snapshotはある時点の状態、Deltaはその差分を表す。全てのUI操作をCommand化することや、全状態をイベントソーシングにすることは前提にしない。
 
-アバターの高頻度な姿勢データと、家具の位置・所有権・ロックでは必要な整合性が異なる。全てを同じ同期方式に押し込まない。
+## Transport と Authority
 
-## 6. 現行実装からの境界
+Transportはデータを運ぶ経路、Authorityは特定の状態・操作の最終結果を確定する主体であり、別の概念として扱う。
 
-現在の ObjectType / ObjectTrait、Character、Plugin Host、Shared States、Spatial Query、Simulation Clock、P2P を捨てる前提にしない。各機能の状態所有者と更新経路を調べ、Client Adapter または World Runtime Adapter を介して段階的に接続する。
+- P2Pを使っていても、参加者が一部状態のAuthorityを持つことがある。
+- Remote Serverを使っていても、描画や予測はClientで行える。
+- Owner（操作・管理主体）とAuthority（最終確定者）は必ずしも同じではない。
+- Coordinatorは発見・接続交渉等、Relayは通信中継を担う。どちらも必ずしもWorld状態を確定しない。
 
-現在の room / area は将来の World / Room / Area と名前が似ていても、意味が一致するとは限らない。互換性や移行を確認せずに名称だけを置き換えない。
+Authorityの単位はSession / Room / Region / Object / Feature / Persistence等が候補だが、細分化を最初から前提にしない。各状態について要求者・検証者・確定者・配信先を明確にする。相互作用する物理オブジェクトは、別々のAuthorityに分けると結果が一致しない可能性があるため、同じシミュレーション担当範囲にまとめる方法等を検証する。
 
-## 7. 軽量・分散型の運用方針
+## 軽量・分散運用
 
-World Runtime は論理的な役割であり、常に中央の専用サーバーで稼働することを意味しない。ブラウザー内の LocalWorldServer を基本に、必要な機能だけをP2P参加者や任意のRemoteWorldServerへ分担できる構成を検討する。
+- 静的な建物・壁・床・装飾はWorldデータから各Clientがロードし、通常は毎Tick同期・シミュレーションしない。
+- 停止中の動的Objectは可能な範囲でSleep / 非アクティブ化する。
+- 入力・表示・ローカル予測はClientで処理し、共有状態の確定が必要な操作だけAuthorityへ要求する。
+- 物理演算の対象と範囲を限定する。
+- 永続化、不正対策、多数参加者等が必要な場合にRemote Serverや外部サービスを選択できる。
+- 論理的な責務を先に定義し、運用上の必要性が出るまでマイクロサービス化しない。
 
-静的ワールドの常時シミュレーションを避け、動的状態・共有状態・高信頼性が必要な状態だけを適切なAuthorityで処理する。CoordinatorやRelayなどの軽量サービスと、ゲーム状態を実際に確定するRemoteWorldServerは区別する。
+## 信頼と障害
 
-Authorityはワールド全体に固定せず、Object / Room / Region / Featureなどの単位を候補として検討する。ただし、相互作用する物理オブジェクトのように一貫したシミュレーションが必要な範囲は同じAuthorityにまとめる必要があるかもしれない。
+Client Authorityは軽量・低遅延だが、改変されたClientの結果を無条件に信用できない。位置・演出等の影響が限定的な状態と、所有権・経済・勝敗等の信頼性が必要な状態を区別し、後者には信頼できるAuthorityや検証を用意する。署名は送信元確認に役立つが、計算結果の正しさまでは保証しない。
 
-## 8. 拡張と表現同期
+分散Authorityでは、担当者の切断・クラッシュ、最後の確定Snapshot / Version、権限移譲、古い更新の拒否、移譲中のCommandを扱う必要がある。全ての機能に高度な移譲機構を初期実装するのではなく、対象ユースケースから検証する。
 
-Client / Runtimeの拡張は、まず安定したPublic Plugin APIを使う。スマートフォン外部コントローラーやタブレット管理画面などの端末固有機能はPluginで実装し、Coreは入力・UI・Command連携に必要な拡張ポイントを提供する。Runtime ExtensionやMixin-like Patchingは高度な候補として別途互換性・権限を定義する。
+## 現行実装からの移行
 
-アバター表現の同期では、共通定義があるエモート・アニメーションはID、Version、開始時刻、パラメータ等の意味的な状態を優先して送る。ボーン等の低水準状態は、共通定義がない場合などに限定してフォールバック候補とする。詳細は [extensions.md](extensions.md) と [replication-and-presentation.md](replication-and-presentation.md) を参照。
+現行のObjectType / ObjectTrait、Character、Plugin Host、Shared States、Spatial Query、Simulation Clock、P2Pを捨てる前提にしない。状態所有者と更新経路を調べ、小さな機能を選び、Adapterとテストを通じてClient表示とWorld Runtimeを接続する。
+
+現行のroom / areaは将来のWorld / Room / Areaと名前が似ていても意味が同一とは限らない。名称だけを置き換えず、対応関係と移行条件を確認する。
+
+## 未決定事項
+
+- Commandの冪等性、順序逆転、競合時の扱い
+- Eventの順序・保持期間、Snapshot / Deltaの範囲と圧縮
+- Authorityの粒度、移譲、切断時の復旧
+- P2Pトポロジー、Coordinator / Relayの必要性
+- Client予測と確定状態の補正
+- クライアントAuthorityを許容する状態と信頼できるAuthorityを必要とする状態
+- Remote Runtimeの認証・認可・永続化
+- Plugin / Scriptの実行場所、権限、障害隔離
