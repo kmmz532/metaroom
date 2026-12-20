@@ -33,8 +33,10 @@ export function createCasinoVerticalSupports({ x = 0, z = 0 } = {}) {
     return {
       id: 'casino-stair-' + i,
       minX: x - 27.5, maxX: x - 25.1,
-      minZ: z + centreZ - CASINO_STAIR_TREAD / 2,
-      maxZ: z + centreZ + CASINO_STAIR_TREAD / 2,
+      // Extend invisible support beyond each visible tread. Adjacent supports
+      // overlap so a fast frame-to-frame move cannot pass through a zero-width seam.
+      minZ: z + centreZ - CASINO_STAIR_TREAD / 2 - 0.18,
+      maxZ: z + centreZ + CASINO_STAIR_TREAD / 2 + 0.18,
       minY: i * CASINO_STAIR_RISE, topY, height: topY
     };
   });
