@@ -125,8 +125,9 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture }) 
   // The map uses the same room grid as the physical layout.
   const directoryGeometry = new THREE.PlaneGeometry(1.55, 0.42);
   const directoryMaterials = new Map();
-  const directory = (id, dx, dz, yaw) => {
-    if (!directoryMaterials.has(id)) {
+  const directory = (id, from, dx, dz, yaw) => {
+    const key = `${from}-${id}`;
+    if (!directoryMaterials.has(key)) {
       const texture = canvasTexture(620, 168, (ctx, w, h) => {
         ctx.fillStyle = '#172932';
         ctx.fillRect(0, 0, w, h);
@@ -135,36 +136,38 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture }) 
         ctx.textBaseline = 'middle';
         ctx.fillText(id, 28, h / 2);
         ctx.font = '26px sans-serif';
-        ctx.fillText('TO GALLERY', 105, h / 2);
+        ctx.fillText('TO GALLERY', 105, 65);
+        ctx.font = '20px sans-serif';
+        ctx.fillText('FROM ' + from, 105, 105);
         ctx.font = 'bold 20px sans-serif';
         ctx.fillText('N ↑', 320, 24);
         for (const [roomId, room] of Object.entries(ROOMS)) {
           const px = 390 + (room.x / ROOM_SIZE) * 76;
           const py = 12 + (3 + room.z / ROOM_SIZE) * 37;
-          ctx.fillStyle = roomId === id ? '#eac77b' : '#526a72';
+          ctx.fillStyle = roomId === id ? '#eac77b' : roomId === from ? '#8ab8c1' : '#526a72';
           ctx.fillRect(px, py, 68, 31);
-          ctx.fillStyle = roomId === id ? '#172932' : '#f0f7f7';
+          ctx.fillStyle = roomId === id || roomId === from ? '#172932' : '#f0f7f7';
           ctx.font = 'bold 22px sans-serif';
           ctx.fillText(roomId, px + 25, py + 16);
         }
       });
-      directoryMaterials.set(id, new THREE.MeshBasicMaterial({ map: texture }));
+      directoryMaterials.set(key, new THREE.MeshBasicMaterial({ map: texture }));
     }
-    const sign = new THREE.Mesh(directoryGeometry, directoryMaterials.get(id));
+    const sign = new THREE.Mesh(directoryGeometry, directoryMaterials.get(key));
     sign.position.set(x + dx, 2.76, z + dz);
     sign.rotation.y = yaw;
     group.add(sign);
   };
   for (let row = 0; row < 4; row++) {
     const openingZ = -12 * row + (row < 2 ? 3.8 : 0);
-    directory('EFGH'[row], 5.85, openingZ, -Math.PI / 2);
-    directory('ABCD'[row], 6.15, openingZ, Math.PI / 2);
+    directory('EFGH'[row], 'ABCD'[row], 5.85, openingZ, -Math.PI / 2);
+    directory('ABCD'[row], 'EFGH'[row], 6.15, openingZ, Math.PI / 2);
   }
   for (let row = 0; row < 3; row++) {
     const boundaryZ = -6 - row * 12;
     for (const [centerX, ids] of [[0, 'ABCD'], [12, 'EFGH']]) {
-      directory(ids[row + 1], centerX, boundaryZ + 0.15, 0);
-      directory(ids[row], centerX, boundaryZ - 0.15, Math.PI);
+      directory(ids[row + 1], ids[row], centerX, boundaryZ + 0.15, 0);
+      directory(ids[row], ids[row + 1], centerX, boundaryZ - 0.15, Math.PI);
     }
   }
 }
