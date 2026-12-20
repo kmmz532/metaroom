@@ -19,7 +19,7 @@ v2 は一度に全てを書き換える計画ではない。現行コードと�
 | [runtime.md](runtime.md) | LocalWorldServer、RemoteWorldServer、Command、Event、同期 |
 | [distribution-and-authority.md](distribution-and-authority.md) | 軽量・分散型Runtime、Authority、P2P、拡張モデル |
 | [extensions.md](extensions.md) | Public Plugin API、Runtime Extension、Mixin-like Patching |
-| [replication-and-presentation.md](replication-and-presentation.md) | 意味的な状態同期、エモート・アニメーション、ボーン情報のフォールバック |
+| [replication-and-presentation.md](replication-and-presentation.md) | 意味的・決定的な状態同期、Seedによる動作生成、カスタムアニメーションのパーツ同期 |
 | [content-and-distribution.md](content-and-distribution.md) | World / Asset / Plugin Package、アバターライブラリ、分散運営 |
 | [migration.md](migration.md) | 現行実装からの段階的な移行、検証項目 |
 | [physics-and-collision.md](physics-and-collision.md) | 独自衝突・物理エンジン・ハイブリッド方式の比較 |
@@ -52,7 +52,7 @@ v2 は一度に全てを書き換える計画ではない。現行コードと�
 6. RoomGroup と ObjectGroup は対象と責務が異なるため統合しない。
 7. Interface / Component / System を先回りして大量に作らず、クラスを含む通常の設計を基本に必要な抽象化だけを選ぶ。
 8. Core とコンテンツを分離し、必要なアセットだけ取得・ロードする。
-9. 意味的な状態を優先して同期し、共通のエモートやアニメーションはID・開始時刻等で再現する。必要な場合のみボーン等の低水準データを送る。
+9. 共通アニメーションは意味的なID等で同期し、まばたき等はSeedから各Clientで生成することを検討する。カスタムアニメーションでは必要なボーン等のパーツ状態を同期する。
 10. Pluginは公開APIを基本とし、Runtime ExtensionやMixin-like Patchingは必要性・互換性・権限を検証して導入する。
 11. 現行機能を一括置換せず、既存 API の Adapter などを使って段階的に移行する。
 
@@ -66,7 +66,8 @@ v2 は一度に全てを書き換える計画ではない。現行コードと�
 - 外部 Package / Plugin の信頼、署名、権限モデル
 - 保存形式、互換性、バージョニング
 - PluginのMixin-like Patching方式と互換性保証
-- エモート・アニメーションID、Rig互換性、ボーン状態のフォールバック形式
+- エモート・アニメーションID、Rig互換性、ボーン同期形式
+- 標準PRNG、Seed形式、異なるRuntime間の再現性、途中参加時の生成状態復元
 
 これらは実際のユースケースと現行コードの調査に基づいて決める。
 
