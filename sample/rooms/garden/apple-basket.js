@@ -275,6 +275,14 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
 const heldApples = new WeakMap();
 const isFiniteVector3 = value => value && Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z);
 const isFiniteQuaternion = value => value && Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z) && Number.isFinite(value.w);
+function hasFiniteTransformChain(object) {
+  if (!object?.isObject3D) return false;
+  for (let node = object; node; node = node.parent) {
+    if (!isFiniteVector3(node.position) || !isFiniteQuaternion(node.quaternion) || !isFiniteVector3(node.scale)) return false;
+    if (node.matrixAutoUpdate === false && !node.matrix.elements.every(Number.isFinite)) return false;
+  }
+  return true;
+}
 function getHeldApple(hand) {
   let apple = heldApples.get(hand);
   if (apple) return apple;
@@ -349,6 +357,8 @@ function getHeldApple(hand) {
 export function positionHeldApple(hand, rig) {
   const landmark = resolveAppleHandLandmark(rig);
   if (!landmark) return;
+  if (!hasFiniteTransformChain(hand)) return;
+  hand.updateWorldMatrix(true, false);
   const handRotation = hand.getWorldQuaternion(new THREE.Quaternion());
   if (!isFiniteQuaternion(handRotation)) return;
   const inverseHandRotation = handRotation.invert();
@@ -382,7 +392,7 @@ export function createAppleHoldingAction(player = null) {
       const actor = context?.actor ?? player?.group;
       const hand = rig?.rightHand?.bone ?? rig?.rightHand;
       if (hand?.isObject3D) { getHeldApple(hand).root.visible = true; positionHeldApple(hand, rig); }
-      if (!rig?.rightUpperArm?.bone || !actor) return {};
+      if (!rig?.rightUpperArm?.bone || !actor || !hasFiniteTransformChain(actor) || !hasFiniteTransformChain(rig.rightUpperArm.bone)) return {};
       actor.updateWorldMatrix(true, true);
       actor.getWorldQuaternion(rotation);
       if (!isFiniteQuaternion(rotation)) return {};
@@ -412,14 +422,14 @@ export function createApplePickupAction(player = null, basketPosition = null, re
     blendTime: 0.16,
     showHands: true,
     grip: time => 0.92 * smooth(time, 0.18, 0.5),
-    body: time => ({ lean: 1.2 + 3.2 * smooth(time, 0.12, 0.4) * (1 - smooth(time, 0.48, 0.92)) }),
+    body: time => Number.isFinite(time) ? ({ lean: 1.2 + 3.2 * smooth(time, 0.12, 0.4) * (1 - smooth(time, 0.48, 0.92)) }) : {},
     aim(time, context = null) {
       if (!Number.isFinite(time)) return {};
       const rig = context?.rig ?? (player?.avatar?.bones || player?.avatar?.defaultParts);
       const actor = context?.actor ?? player?.group;
       const hand = rig?.rightHand?.bone ?? rig?.rightHand;
       if (hand?.isObject3D) { getHeldApple(hand).root.visible = reverse ? time < 0.96 : time >= 0.48; positionHeldApple(hand, rig); }
-      if (!pickup || !rig?.rightUpperArm?.bone || !actor) return {};
+      if (!pickup || !rig?.rightUpperArm?.bone || !actor || !hasFiniteTransformChain(actor) || !hasFiniteTransformChain(rig.rightUpperArm.bone)) return {};
       actor.updateWorldMatrix(true, true);
       actor.getWorldQuaternion(rotation);
       forward.set(0, 0, 1).applyQuaternion(rotation).normalize();
@@ -443,14 +453,14 @@ export function createApplePickupAction(player = null, basketPosition = null, re
 // Resolve face and hand landmarks from each avatar's own rig instead of assuming one model scale.
 export function resolveAppleFaceLandmark(rig, actor, height = 1.6) {
   const head = rig?.head?.bone ?? rig?.head;
-  if (!head?.isObject3D || !actor?.isObject3D) return null;
+  if (!head?.isObject3D || !actor?.isObject3D || !hasFiniteTransformChain(actor) || !hasFiniteTransformChain(head)) return null;
   actor.updateWorldMatrix(true, true);
   head.updateWorldMatrix(true, false);
   const headPosition = head.getWorldPosition(new THREE.Vector3());
   const headRotation = head.getWorldQuaternion(new THREE.Quaternion());
   if (!isFiniteVector3(headPosition) || !isFiniteQuaternion(headRotation)) return null;
   const neck = rig?.neck?.bone ?? rig?.neck;
-  const neckPosition = neck?.isObject3D ? neck.getWorldPosition(new THREE.Vector3()) : null;
+  const neckPosition = neck?.isObject3D && hasFiniteTransformChain(neck) ? neck.getWorldPosition(new THREE.Vector3()) : null;
   const neckHeadLength = neckPosition && isFiniteVector3(neckPosition) ? headPosition.distanceTo(neckPosition) : 0;
   const modelHeight = Number.isFinite(height) && height > 0 ? height : 1.6;
   // Head-to-neck distance is model-specific; use avatar height only when the rig has no neck.
@@ -463,7 +473,7 @@ export function resolveAppleFaceLandmark(rig, actor, height = 1.6) {
 export function resolveAppleHandLandmark(rig) {
   const elbow = rig?.rightLowerArm?.bone ?? rig?.rightLowerArm;
   const wrist = rig?.rightHand?.bone ?? rig?.rightHand;
-  if (!elbow?.isObject3D || !wrist?.isObject3D) return null;
+  if (!elbow?.isObject3D || !wrist?.isObject3D || !hasFiniteTransformChain(elbow) || !hasFiniteTransformChain(wrist)) return null;
   const elbowPosition = elbow.getWorldPosition(new THREE.Vector3());
   const wristPosition = wrist.getWorldPosition(new THREE.Vector3());
   if (!isFiniteVector3(elbowPosition) || !isFiniteVector3(wristPosition)) return null;
@@ -539,6 +549,7 @@ export function createAppleEatingAction(player = null) {
     },
     grip: time => 0.92 * smooth(time, 0.2, 0.48) * (1 - smooth(time, 1.82, 2.16)),
     body: time => {
+      if (!Number.isFinite(time)) return {};
       const lift = smooth(time, 0.12, 0.62) * (1 - smooth(time, 1.82, 2.2));
       const chew = smooth(time, 0.82, 0.98) * (1 - smooth(time, 1.72, 1.94));
       const chewBeat = Math.sin((time - 0.88) * Math.PI * 2 * 2.7);
@@ -557,7 +568,7 @@ export function createAppleEatingAction(player = null) {
         bite.visible = time >= 0.62 && time < 2.08;
         root.visible = time < 2.08;
       }
-      if (!actor || !rig?.head || !rig?.rightUpperArm?.bone || !rig?.rightLowerArm || !hand?.isObject3D) return {};
+      if (!actor || !rig?.head || !rig?.rightUpperArm?.bone || !rig?.rightLowerArm || !hand?.isObject3D || !hasFiniteTransformChain(actor) || !hasFiniteTransformChain(rig.rightUpperArm.bone)) return {};
 
       const rawHeight = context?.height ?? player?.avatar?.height ?? 1.6;
       const height = Number.isFinite(rawHeight) && rawHeight > 0 ? rawHeight : 1.6;
