@@ -106,7 +106,8 @@ test('casino mezzanine has a continuous walkable stair and an elevated floor', (
   }
   assert.ok(stairs.every(step => Math.abs(step.maxX - step.minX - CASINO_STAIR_WIDTH) < 1e-9));
   assert.ok(stairs.every(step => Math.abs((step.maxZ - step.minZ) - (CASINO_STAIR_TREAD + 0.16)) < 1e-9));
-  assert.ok(CASINO_STAIR_STEPS <= 24, 'the staircase should use a human-scale riser count');
+  assert.ok(CASINO_STAIR_RISE <= 0.12, 'each riser must stay within the movement system walking step height');
+  assert.equal(CASINO_STAIR_STEPS, 33, 'the 3.9 m mezzanine should use 33 walkable risers');
 });
 
 
