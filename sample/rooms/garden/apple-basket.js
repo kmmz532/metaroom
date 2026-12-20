@@ -274,7 +274,7 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
 // Each avatar's eating action definition is resolved every frame, so keep its held prop by hand bone.
 const heldApples = new WeakMap();
 const isFiniteVector3 = value => value && Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z);
-const isFiniteQuaternion = value => value && Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z) && Number.isFinite(value.w);
+const isFiniteQuaternion = value => value && Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z) && Number.isFinite(value.w) && Number.isFinite(value.lengthSq()) && value.lengthSq() > 1e-8;
 function hasFiniteTransformChain(object) {
   if (!object?.isObject3D) return false;
   for (let node = object; node; node = node.parent) {
