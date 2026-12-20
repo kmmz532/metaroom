@@ -30,6 +30,10 @@ v2 は一度に全てを書き換える計画ではない。現行コードと�
 | [migration.md](migration.md) | 現行実装からの段階的な移行、検証項目 |
 | [physics-and-collision.md](physics-and-collision.md) | 独自衝突・物理エンジン・ハイブリッド方式の比較 |
 
+## タスク・MVP
+
+- [task.md](task.md)：v2全体の暫定タスクリスト、MVP候補・完了条件・後回しにする機能。
+
 ## Research Library
 
 外部エンジン・プラットフォーム・論文・RFC・技術記事を比較し、MetaRoomへの応用と採用しない理由を検討する調査資料は [research/README.md](research/README.md) に集約する。Researchは仕様そのものではなく、設計判断の根拠候補として扱う。
