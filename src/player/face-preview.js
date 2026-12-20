@@ -27,6 +27,7 @@ export function createFacePreview({
   const scissor = new THREE.Vector4();
   const face = new THREE.Vector3();
   const forward = new THREE.Vector3();
+  const actorForward = new THREE.Vector3();
   const cameraPosition = new THREE.Vector3();
   const visibility = [];
   const keep = new Set();
@@ -41,7 +42,15 @@ export function createFacePreview({
       face.copy(actor.position);
       face.y += height() * 0.9;
     }
-    actor.getWorldDirection(forward).normalize();
+    actor.getWorldDirection(actorForward).normalize();
+    if (faceBone?.isObject3D) {
+      // 頭の向きも反映する。1人称の上下視線や、アバター固有の首の角度に追従する。
+      faceBone.getWorldDirection(forward).normalize();
+      if (forward.dot(actorForward) < 0) forward.negate();
+      if (forward.lengthSq() < 0.5) forward.copy(actorForward);
+    } else {
+      forward.copy(actorForward);
+    }
     cameraPosition.copy(face).addScaledVector(forward, 0.62);
     cameraPosition.y += 0.025;
     camera.position.copy(cameraPosition);
