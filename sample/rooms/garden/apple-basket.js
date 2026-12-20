@@ -182,17 +182,37 @@ function getHeldApple(hand) {
   const stem = new THREE.MeshStandardMaterial({ color: 0x604024, roughness: 0.9 });
   const leaf = new THREE.MeshStandardMaterial({ color: 0x477c37, roughness: 0.75 });
   const flesh = new THREE.MeshStandardMaterial({ color: 0xf5d99a, roughness: 0.78 });
-  const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.105, 18, 14), skin);
+  const fruitGeometry = new THREE.SphereGeometry(0.105, 24, 18);
+  const fruitPositions = fruitGeometry.attributes.position;
+  for (let vertex = 0; vertex < fruitPositions.count; vertex++) {
+    const x = fruitPositions.getX(vertex), y = fruitPositions.getY(vertex), z = fruitPositions.getZ(vertex);
+    const angle = Math.atan2(z, x);
+    const lobe = 1 + 0.035 * Math.cos(angle * 5);
+    const waist = 1 - 0.1 * Math.pow(Math.abs(y), 5);
+    fruitPositions.setXYZ(vertex, x * lobe * waist, y * (1 - Math.pow(Math.max(0, y), 12) * 0.14), z * lobe * waist);
+  }
+  fruitGeometry.computeVertexNormals();
+  const fruit = new THREE.Mesh(fruitGeometry, skin);
   fruit.scale.set(1, 1.06, 0.94);
   apple.add(fruit);
   const stemMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.007, 0.035, 6), stem);
   stemMesh.position.y = 0.105;
   apple.add(stemMesh);
-  const leafMesh = new THREE.Mesh(new THREE.SphereGeometry(0.028, 9, 7), leaf);
+  const leafMesh = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 8), leaf);
   leafMesh.position.set(0.025, 0.105, 0.012);
-  leafMesh.scale.set(1.4, 0.35, 0.65);
+  leafMesh.scale.set(1.55, 0.3, 0.62);
   leafMesh.rotation.z = -0.35;
   apple.add(leafMesh);
+  const leafVein = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.038, 5),
+    new THREE.MeshStandardMaterial({ color: 0x9bb85a, roughness: 0.82 }));
+  leafVein.position.set(0.025, 0.106, 0.014);
+  leafVein.rotation.z = -0.35;
+  apple.add(leafVein);
+  const blush = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10),
+    new THREE.MeshStandardMaterial({ color: 0xf5a05c, roughness: 0.48 }));
+  blush.position.set(0.045, 0.015, 0.075);
+  blush.scale.set(1, 0.55, 0.2);
+  apple.add(blush);
   const bite = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), flesh);
   bite.position.set(0, 0.025, 0.085);
   bite.scale.set(1, 0.82, 0.35);
