@@ -21,7 +21,7 @@ import { threatWarningSound } from '../night-hotel/api/sound.js';
 import { slideUrl } from './sound.js';
 import { ENTRANCE_OPENING_X } from '../../rooms/which-shoji/entrance.js';
 import { createItemThumbnails } from '../../rooms/night-hotel/items.js';
-import { SHOJI_ITEMS } from '../../rooms/which-shoji/items.js';
+import { SHOJI_ITEMS, lanternModel } from '../../rooms/which-shoji/items.js';
 import '../night-hotel/style.css';
 import './style.css';
 import { createWhichShoji } from '../../rooms/which-shoji/index.js';
@@ -64,6 +64,9 @@ export default function whichShoji() {
       const playSound = (kind, gain) => sound.play(({ key: 'pickup', empty: 'door-impact', failure: 'fail' })[kind] || kind, gain);
       const group = new THREE.Group();
       group.visible = false; scene.add(group);
+      const heldLantern = lanternModel(); heldLantern.visible = false; scene.add(heldLantern);
+      const remoteLanterns = new Map();
+      const lanternHand = new THREE.Vector3();
       const world = createWhichShoji(group);
       context.register('avatar-action', 'shoji-pot-throw', potThrowAction);
       const atmosphere = createHorrorAtmosphere(scene, { background: new THREE.Color(0x0c0908), fog: new THREE.FogExp2(0x0c0908, .075), ambient: .22 });
@@ -90,6 +93,8 @@ export default function whichShoji() {
       const guideText = document.createElement('p'); guideText.setAttribute('aria-live', 'polite'); guide.append(guideText);
       const instruction = createHorrorInstruction(progressRule, guide);
       const progressItems = document.createElement('div'); progressItems.className = 'night-hotel-inventory';
+      const lanternControl = document.createElement('button');
+      lanternControl.type = 'button'; lanternControl.className = 'which-shoji-lantern-control'; lanternControl.hidden = true;
       // The key of the room is shown first, in front of the items that can be used or discarded.
       const keyShown = () => run.hasKey(currentRoom()) && run.next === currentRoom();
       const itemAction = (kind, apply) => slot => {
@@ -120,7 +125,7 @@ export default function whichShoji() {
       const gameHud = document.createElement('section');
       gameHud.className = 'night-hotel-hud which-shoji-hud'; gameHud.hidden = true;
       const vignette = document.createElement('div'); vignette.className = 'night-hotel-vignette';
-      gameHud.append(vignette, curtain, progress, objectivePanel, guide, progressItems); document.body.append(gameHud);
+      gameHud.append(vignette, curtain, progress, objectivePanel, guide, progressItems, lanternControl); document.body.append(gameHud);
       const touchUi = createHotelTouchUi({ hud: gameHud, app: context.app, hooks, player, t });
       let touchActive = false, lastUnease = -1, rattleClock = 0, shakeClock = 0;
       const ledger = createSurfaceView({ camera, modal: context.app.modal, hooks, id: 'which-shoji-ledger',
@@ -546,10 +551,10 @@ export default function whichShoji() {
       const fear = () => fearLevel(visualFearPhase());
       hooks.filter('player:pose-context', pose => active() ? { ...pose, ...fearPose(fear()), ...fabricPose(hiding?.fabricFrame) } : pose);
       hooks.filter('multiplayer:action', action => active()
-        ? { ...action, shojiCovered: Boolean(occupiedShelter()), shojiClosetOpen: hiding?.closetFrame?.open, shojiFabric: hiding?.fabricFrame, ...fearAction(fear(), player.controller.eyes.time) } : action);
+        ? { ...action, shojiCovered: Boolean(occupiedShelter()), shojiLanternHeld: Boolean(run?.lanternHeld(inventoryId())), shojiClosetOpen: hiding?.closetFrame?.open, shojiFabric: hiding?.fabricFrame, ...fearAction(fear(), player.controller.eyes.time) } : action);
       const cleanFabric = frame => frame && ['travel', 'bend', 'prone', 'recline', 'open', 'settled'].every(key => Number.isFinite(frame[key]))
         ? Object.fromEntries(['travel', 'bend', 'prone', 'recline', 'open', 'settled'].map(key => [key, THREE.MathUtils.clamp(frame[key], 0, 1)])) : undefined;
-      hooks.filter('multiplayer:receive-action', (action, raw) => ({ ...action, shojiCovered: raw.shojiCovered === true, shojiFabric: cleanFabric(raw.shojiFabric), shojiClosetOpen: typeof raw.shojiClosetOpen === 'number' && Number.isFinite(raw.shojiClosetOpen) ? THREE.MathUtils.clamp(raw.shojiClosetOpen, 0, 1) : undefined }));
+      hooks.filter('multiplayer:receive-action', (action, raw) => ({ ...action, shojiCovered: raw.shojiCovered === true, shojiLanternHeld: raw.shojiLanternHeld === true, shojiFabric: cleanFabric(raw.shojiFabric), shojiClosetOpen: typeof raw.shojiClosetOpen === 'number' && Number.isFinite(raw.shojiClosetOpen) ? THREE.MathUtils.clamp(raw.shojiClosetOpen, 0, 1) : undefined }));
       hooks.guard('multiplayer:remote-visible', peer => peer.action?.area !== SHOJI_AREA || !peer.action.shojiCovered ||
         !world.coveredShelterAt(world.roomAt(peer.position), peer.position));
       hooks.filter('player:remote-pose-context', (pose, action) => action.area === SHOJI_AREA
@@ -731,7 +736,7 @@ export default function whichShoji() {
         const hidden = world.isHidden(room, pos, localCovered);
         const step = Math.min(.1, Math.max(0, dt));
         const peers = partyPeers();
-        const members = [...peers, { id: inventoryId(), position: pos, action: { shojiCovered: localCovered } }];
+        const members = [...peers, { id: inventoryId(), position: pos, action: { shojiCovered: localCovered, shojiLanternHeld: Boolean(run.lanternHeld(inventoryId())) } }];
         const cooperative = peers.length > 0;
         if (authority() && cooperative) updateShojiParty(run, members, remoteMotion, step, world.isHidden, world);
         const previousCheckpoint = run.checkpoint;
@@ -770,7 +775,7 @@ export default function whichShoji() {
         const lightSources = members.flatMap(peer => {
           if (!peer.position || world.roomAt(peer.position) !== cameraRoom || peer.action?.shojiCovered || run.failureFor(partyId(peer.id))) return [];
           const seconds = run.lanternFor(partyId(peer.id));
-          return seconds > 0 ? [{ position: peer.position, seconds }] : [];
+          return peer.action?.shojiLanternHeld && seconds > 0 ? [{ position: peer.position, seconds }] : [];
         }).sort((a, b) => Math.hypot(a.position.x - camera.position.x, a.position.z - camera.position.z) -
           Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z));
         // All clients observe the same authoritative search transition, including AI searches.
