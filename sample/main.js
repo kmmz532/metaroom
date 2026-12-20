@@ -255,8 +255,6 @@ host.use(
   })
 );
 
-installAiTestRoom(app, gardenGroup, () => autoPortal);
-
 // ---- ほかのワールドへのポータル（world-link プラグイン） ----
 // 部室のワールドへつなぐ。spawn に world-gate を付けて開かれたときは、庭のこのポータルの前に着く
 const WORLD_GATE = { x: GARDEN.x + GATE_SITES.clubroom.x, z: GARDEN.z + GATE_SITES.clubroom.z };
@@ -323,6 +321,8 @@ const mp = host.plugins.get('multiplayer');
 // AIの仲間。設定画面で有効にするまで、姿・メニュー・会話モデルは用意しない
 const balls = () => ['ball', 'garden-ball-2'].map((id) => host.plugins.get(id)).filter(Boolean);
 host.use(aiCompanion({ avatars, seats: areaSeats, balls }));
+// Register AI-test-room game adapters after ai-companion defines its ai-game registry.
+installAiTestRoom(app, gardenGroup, () => autoPortal);
 garden.installPlay();
 host.use(nightHotel({
   roomGroup,
