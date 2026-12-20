@@ -120,29 +120,24 @@ export function registerPlayerMenu({
   ]);
   host.menu.add('avatar', () => [
     {
-      label: `${label('height')} (${Math.round(avatar.height * 100)}cm)`,
+      label: label('height'),
       icon: 'ruler-vertical',
       order: 5,
-      children: () => [
-        {
-          label: label('heightDecrease'),
-          icon: 'minus',
-          disabled: avatar.heightScale - 0.05 / avatar.baseHeight < 0.6 - 0.0005,
-          run: () => avatar.setHeightScale(avatar.heightScale - 0.05 / avatar.baseHeight)
-        },
-        {
-          label: label('heightReset'),
-          icon: 'rotate-left',
-          active: Math.abs(avatar.heightScale - 1) < 0.001,
-          run: () => avatar.setHeightScale(1)
-        },
-        {
-          label: label('heightIncrease'),
-          icon: 'plus',
-          disabled: avatar.heightScale + 0.05 / avatar.baseHeight > 1.5 + 0.0005,
-          run: () => avatar.setHeightScale(avatar.heightScale + 0.05 / avatar.baseHeight)
-        }
-      ]
+      range: {
+        min: 0.6,
+        max: 1.5,
+        step: 0.001,
+        value: () => avatar.heightScale,
+        format: (value) => `${Math.round(avatar.baseHeight * value * 100)} cm`,
+        onChange: (value) => avatar.setHeightScale(value)
+      }
+    },
+    {
+      label: label('heightReset'),
+      icon: 'rotate-left',
+      order: 6,
+      active: Math.abs(avatar.heightScale - 1) < 0.001,
+      run: () => avatar.setHeightScale(1)
     },
     {
       label: label('avatarSelect'),
