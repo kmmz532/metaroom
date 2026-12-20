@@ -12,12 +12,21 @@ MetaRoom の物理・衝突は、歩行、建築、家具配置、インタラ�
 
 - **Collision**：形状同士の重なり、接触、通過可能性を問い合わせること。
 - **Collision Resolution**：めり込みの解消や移動結果の補正。
-- **Character Controller**：アバターの歩行、段差、坂、床面、ジャンプなどキャラクター特有の移動を扱う。
-- **Physics Simulation**：質量、速度、重力、摩擦、反発、拘束などに基づいて動的物体の運動を計算する。
-- **Spatial Query**：床面、支持面、レイ、形状スイープ、近傍など空間情報を問い合わせる。
+- **Character Controller**：プレイヤー入力から希望移動量を作り、衝突結果を考慮してアバターの歩行、段差、坂、接地、ジャンプを制御する。
+- **Physics Simulation**：質量、速度、重力、摩擦、反発、拘束などを使い、ボールや動く家具などの運動と相互作用を計算する。
+- **Spatial Query**：床面、支持面、Raycast、Shape Cast、Overlap、近傍などを問い合わせる。
 - **Placement Validation**：家具などの配置・移動要求が許可されるか検証する。
 
-Character ControllerとPlacement Validationは、物理エンジンとは独立して要件と方式を選定する。
+### 具体例
+
+| 操作・対象 | 主な担当 |
+| --- | --- |
+| プレイヤーが階段を歩いて上る | Character Controllerが移動を制御し、Spatial Query / Collisionで接地・障害物を調べる |
+| ボールを投げる | Physics Simulationが重力、速度、衝突、反発を計算する |
+| 机を床に配置する | Placement Validationが床・壁・他Objectとの干渉を調べる |
+| 動くボールにプレイヤーが触れる | Character ControllerとPhysics Simulationの接触規則を接続する |
+
+Character Controllerは「入力に応じてキャラクターをどう動かすか」、Physics Simulationは「力や接触によって物体がどう動くか」を担当する。両者はSpatial Queryや衝突情報を共有でき、同じPhysics Engineを利用する構成もある。物理エンジンを採用する場合も、プレイヤーの操作感や階段・坂のルールは別途設計・検証する。
 
 ## 3. 比較する方式
 
