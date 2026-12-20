@@ -126,6 +126,25 @@ test('factory machines occupy grid cells and conveyors route around them', () =>
   assert.equal(layout.conveyors.length, 0);
 });
 
+
+test('conveyor ports must touch the footprint of their connected machines', () => {
+  const layout = createFactoryLayout();
+  placeFactoryMachine(layout, 'furnace', 'furnace', { x: 0, z: 0 }, { width: 2, depth: 2 });
+  placeFactoryMachine(layout, 'press', 'press', { x: 5, z: 0 });
+
+  assert.equal(connectFactoryConveyor(layout, 'remote-source',
+    { machine: 'furnace', port: { x: 3, z: 0 } },
+    { machine: 'press', port: { x: 4, z: 0 } }), false);
+  assert.equal(connectFactoryConveyor(layout, 'remote-destination',
+    { machine: 'furnace', port: { x: 1, z: 0 } },
+    { machine: 'press', port: { x: 2, z: 0 } }), false);
+  assert.equal(layout.conveyors.length, 0);
+
+  assert.ok(connectFactoryConveyor(layout, 'valid-route',
+    { machine: 'furnace', port: { x: 1, z: 0 } },
+    { machine: 'press', port: { x: 4, z: 0 } }));
+});
+
 test('legacy counters reflect the same buffer and collected outputs as the generic recipe', () => {
   const state = createFactoryState();
   state.furnace.buffer = 2;
