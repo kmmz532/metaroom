@@ -8,20 +8,9 @@ Plugin自身が他Plugin向けのAPIを公開し、別Pluginがそれを依存�
 
 拡張方式は、通常のAPIから内部処理への介入まで段階を設ける。ただし、全てを初期実装する方針ではない。
 
-## 2. Coreに残す最小基盤
+## 2. Coreとの境界
 
-Coreが提供する責務の候補：
-- アプリケーションとRuntimeの起動・終了
-- Pluginの発見、Manifest読込、依存関係解決、ロード順序管理
-- Plugin lifecycle（initialize / enable / disable / dispose等）
-- Pluginの有効化・無効化と失敗診断
-- API登録・公開・参照のための仕組み
-- Pluginが宣言した権限の確認・実行時チェックの土台
-- Core APIとPlugin APIの互換性情報
-- Plugin間の循環依存検出
-- Hook、Event、Registry等の既存拡張機構との接続
-
-これはCoreが全てのAPIを実装するという意味ではない。CoreはAPIを提供・発見・接続する仕組みを持ち、実際の機能APIはCoreまたはPluginのどちらからでも提供できる。
+Coreに必要な基盤とPlugin / 外部サービスへ任せる機能の分類は [core-boundaries.md](core-boundaries.md) を正本とする。この文書ではPluginの依存・API提供・拡張方式に焦点を当てる。
 
 ## 3. PluginがAPIを提供するモデル
 
@@ -142,19 +131,9 @@ Plugin Manifest は、実行対象（Client / Local Runtime / Remote Runtime / A
 - Pluginの停止・障害隔離・性能上限
 
 
-## 9. アバター管理のPlugin化
+## 9. Avatar関連Plugin
 
-アバターの検索、一覧、コレクション、インポート、アップロード、選択UI、ユーザー向け管理画面はPluginとして提供する方向を基本とする。
-
-一方で、アバターをワールド内に表示・同期するための共通契約まで管理Pluginに閉じ込めると、アバター管理Pluginを外したときに既存AvatarEntityを扱えなくなる可能性がある。次を分けて検討する：
-
-- **Core / Runtime側の共通契約候補**：AvatarEntityの識別、基本メタデータ、Rig・表現形式の識別、表示Runtimeへ渡す最小契約。
-- **Avatar Management Plugin**：アバターの検索、保存、コレクション、インポート、選択、管理UI。
-- **Avatar Provider Plugin**：外部アバター配布元や個人ライブラリとの接続。
-- **Avatar Renderer / Rig Plugin**：特殊Rig、独自形式、追加表現の対応。
-
-これらを最初から別々のPluginに分割する必要はない。責務の違いを記録し、実際に交換・追加したい単位が明確になってから分割する。管理Pluginを削除しても、既存AvatarEntityや保存済みデータを不用意に消さない。
-
+AvatarEntityの共通契約、Avatar Runtime、Format Provider、管理UIの配置は [core-boundaries.md](core-boundaries.md) を参照する。この文書ではAvatar専用のAPI契約を重複定義しない。
 
 ## 10. Plugin Group / Plugin Pack
 
