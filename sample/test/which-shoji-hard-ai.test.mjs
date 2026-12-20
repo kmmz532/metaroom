@@ -293,3 +293,106 @@ test('hard AI keeps its current container approach when another chest becomes cl
   f.body.position = { x: p.x + 1.6, z: p.z + .2 };
   assert.equal(f.update('search').goal, first.target);
 });
+
+test('hard AI begins an urgent shelter survey at its current position when 004 warns', () => {
+  const run = createShojiRun(73, 3, 'hard');
+  const f = fixture(run);
+  f.update('open');
+  run.visit(3);
+  const motion = f.update('open', .1);
+  assert.equal(motion.goal, undefined);
+  assert.equal(motion.turn, .4);
+  // No hidden target may be used until it is actually recognized.
+  assert.equal(motion.fixed, undefined);
+});
+
+test('hard AI recognizes a visible screen face even when its entrance is occluded', () => {
+  const run = createShojiRun(73, 3, 'hard');
+  const f = fixture(run), p = f.body.position;
+  const target = { x: p.x + 1.5, z: p.z + 1 };
+  const face = { x: p.x, z: p.z + 1 };
+  f.world.shelters.push({ room: 3, kind: 'screen', target, sight: [face], position: target });
+  f.setVisible((_from, to) => to === face);
+  f.setReachable((from, to, reach) => Math.hypot(from.x - to.x, from.z - to.z) <= reach);
+  f.update('open');
+  run.visit(3);
+  const motion = f.update('open');
+  assert.equal(motion.goal, target);
+  assert.equal(motion.run, true);
+});
+
+test('hard AI left in shelterless 003 crosses an observed open shoji when 004 warns', () => {
+  const run = createShojiRun(73, 3, 'hard');
+  const f = fixture(run, 2), p = f.body.position;
+  f.people[0].position = f.world.spawn(3);
+  f.world.doors.push({ room: 2, index: 0, open: true, amount: 1, target: { x: p.x, z: p.z + 1 },
+    collision: { minX: p.x - .5, maxX: p.x + .5, minZ: p.z + 1.9, maxZ: p.z + 2.1 } });
+  f.update('open');
+  run.visit(3);
+  const motion = f.update('open');
+  assert.ok(motion.goal);
+  assert.ok(motion.goal.z > p.z + 2);
+  assert.equal(motion.run, true);
+});
+
+test('hard AI entering 004 can find and enter actual cover before the first procession', async () => {
+  const { createWhichShoji } = await import('../rooms/which-shoji/index.js');
+  const { Group } = await import('three');
+  const { clearApproach, shortApproach } = await import('../plugins/night-hotel/api/interaction-assist.js');
+  const { findPath } = await import('../plugins/ai-companion/path.js');
+  const previous = globalThis.document;
+  globalThis.document = { createElement() {
+    const canvas = { width: 0, height: 0 };
+    const context = new Proxy({}, { get: (target, key) => key === 'createRadialGradient' ? () => ({ addColorStop() {} }) :
+      ['getImageData', 'createImageData'].includes(key) ? () => ({ data: new Uint8ClampedArray(canvas.width * canvas.height * 4) }) : target[key] ?? (() => {}) });
+    canvas.getContext = () => context;
+    return canvas;
+  } };
+  const world = createWhichShoji(new Group());
+  try {
+    for (const seed of [1, 73, 123]) {
+      const run = createShojiRun(seed, 3, 'hard');
+      world.reset(run.plan, 3);
+      for (const _step of world.build()) { /* prepare geometry */ }
+      const body = { id: 'ai', position: world.spawn(3), heading: world.yaw(3) };
+      const approach = (from, to, reach) => shortApproach(from, to, reach) && clearApproach(from, to, world.colliders());
+      const visible = (from, to, range) => shortApproach(from, to, range) && clearApproach(from, to, world.colliders(), 0);
+      const ai = createShojiCompanion({ session: () => run, world, paused: () => false, join() {}, leave() {}, partyId: id => id,
+        reachable: approach, visible, act: () => false });
+      ai.update(body, 'open', .1, { people: [] });
+      run.visit(3);
+      const dt = .1;
+      let hidden = false;
+      for (let frame = 0; frame < 50; frame++) {
+        world.update(dt, { position: { ...body.position, y: 1.5 } }, 3, false, run, [3]);
+        const motion = ai.update(body, 'open', dt, { people: [] });
+        body.heading += motion.turn ?? 0;
+        body.blocked = false;
+        if (motion.goal) {
+          const { goal, reach = .35, accept } = motion, geo = ai.world();
+          const path = findPath(body.position, goal, { bounds: geo.bounds, boxes: geo.boxes(), done: p =>
+            Math.hypot(p.x - goal.x, p.z - goal.z) <= reach && (!accept || accept(p)) });
+          body.blocked = !path;
+          if (path?.length > 1) {
+            const next = path[1], dx = next.x - body.position.x, dz = next.z - body.position.z;
+            const length = Math.hypot(dx, dz), step = Math.min(length, (motion.moveSpeed ?? 1.6) * dt);
+            body.heading = Math.atan2(dx, dz);
+            body.position = { x: body.position.x + dx / length * step, z: body.position.z + dz / length * step };
+          }
+        } else if (motion.fixed) {
+          const { x, z, yaw } = motion.fixed, dx = x - body.position.x, dz = z - body.position.z;
+          const d = Math.hypot(dx, dz), fraction = d ? Math.min(1, 1.6 * dt / d) : 0;
+          body.position = { x: body.position.x + dx * fraction, z: body.position.z + dz * fraction };
+          body.heading = yaw;
+        }
+        hidden = world.isHidden(3, body.position, motion.action.shojiCovered === true);
+        if (hidden) break;
+        run.tick(dt, { room: 3, cooperative: true });
+      }
+      assert.ok(hidden, 'seed ' + seed);
+    }
+  } finally {
+    world.dispose();
+    globalThis.document = previous;
+  }
+});

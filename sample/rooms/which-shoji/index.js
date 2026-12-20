@@ -65,6 +65,12 @@ export function createWhichShoji(group) {
     return { minX: SHOJI_ORIGIN.x + x - w / 2, maxX: SHOJI_ORIGIN.x + x + w / 2,
       minZ: SHOJI_ORIGIN.z + z - d / 2, maxZ: SHOJI_ORIGIN.z + z + d / 2, ...extent };
   }
+  function shelterSight(b) {
+    if (!b) return [];
+    const x = (b.minX + b.maxX) / 2, z = (b.minZ + b.maxZ) / 2;
+    return [{ x, z: b.minZ - .025 }, { x, z: b.maxZ + .025 },
+      { x: b.minX - .025, z }, { x: b.maxX + .025, z }];
+  }
   function obstacle(x, z, w, d, height) {
     const b = collider(x, z, w, d, { topY: height });
     solid.push(b); supports.push(b);
@@ -479,7 +485,10 @@ export function createWhichShoji(group) {
         if (clear) {
           if (quilt) keep.add(moving(quilt));
           if (flap) keep.add(moving(flap));
-          shelters.push({ room: index, kind: spot.kind, target, quilt, flap,
+          const footprint = solid.slice(solidStart).find(b =>
+            Math.abs((b.minX + b.maxX) / 2 - SHOJI_ORIGIN.x - x) < .001 &&
+            Math.abs((b.minZ + b.maxZ) / 2 - SHOJI_ORIGIN.z - z) < .001);
+          shelters.push({ room: index, kind: spot.kind, target, quilt, flap, sight: shelterSight(footprint),
             position: { x: SHOJI_ORIGIN.x + x, z: SHOJI_ORIGIN.z + z },
             bounds: collider(x, z, spot.maxX - spot.minX, spot.maxZ - spot.minZ) });
         }
@@ -527,7 +536,8 @@ export function createWhichShoji(group) {
         }
         if (kind !== 'closet') solid.push(collider(x, front, width, .15));
         sign(part, '隠', x, kind === 'screen' ? 2.11 : 2.40, front + .055, .34, .36);
-        shelters.push({ room: index, kind, closetDoor, target: { x: SHOJI_ORIGIN.x + targetX, z: SHOJI_ORIGIN.z + centre + z },
+        const sight = shelterSight(solid.at(-1));
+        shelters.push({ room: index, kind, closetDoor, sight, target: { x: SHOJI_ORIGIN.x + targetX, z: SHOJI_ORIGIN.z + centre + z },
           position: { x: SHOJI_ORIGIN.x + x, z: SHOJI_ORIGIN.z + centre + z },
           bounds: collider(x, centre + z, 1.28, kind === 'closet' ? .50 : .76) });
       }
@@ -654,6 +664,7 @@ export function createWhichShoji(group) {
     for (const item of [...doors.slice(doorStart), ...chests.slice(chestStart), ...shelters.slice(shelterStart), ...lamps.slice(lampStart), ...charms.slice(charmStart)]) {
       Object.assign(item.target, map.canonical(index, item.target));
       if (item.position) Object.assign(item.position, map.canonical(index, item.position));
+      if (item.sight) item.sight = item.sight.map(p => map.canonical(index, p));
       if (item.bounds) transform(item.bounds);
       if (item.collision) transform(item.collision);
     }
