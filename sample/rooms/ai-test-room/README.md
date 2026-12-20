@@ -1,6 +1,6 @@
 # AIテストルーム
 
-AIエージェント向けの開発ガイド: [sample/docs/ai-test-room](../../docs/ai-test-room/README.md)
+AIエージェント向け: [新規作成ガイド](../../docs/ai-test-room/NEW-OBJECT.md) / [既存展示一覧](../../docs/ai-test-room/EXISTING-OBJECTS.md)
 
 8室の展示を独立したモジュールで管理する。入口の `index.js` は部屋・共通ヘルパー・展示の登録順・ポータルを担当する。
 
