@@ -291,7 +291,8 @@ function getHeldApple(hand) {
   // Keep the fruit centered in the palm instead of dangling beyond the wrist.
   apple.position.set(0, 0.018, 0.018);
   apple.rotation.set(-0.08, 0, -0.08);
-  apple.scale.setScalar(0.84);
+  // A compact fruit leaves the palm and curled fingers visible around the grip.
+  apple.scale.setScalar(0.68);
   const heldFruitPixels = new Uint8Array(64 * 64 * 4);
   for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
     const i = (y * 64 + x) * 4;
@@ -484,7 +485,7 @@ export function resolveAppleHandLandmark(rig) {
   // The prop sits beyond the wrist, toward the fingers. This offset scales with the avatar's forearm.
   if (!Number.isFinite(forearmLength) || !isFiniteVector3(direction)) return null;
   // Move the fruit beyond the palm: the hand should touch its rear surface, not sit inside it.
-  return { direction, offset: THREE.MathUtils.clamp(forearmLength * 0.62, 0.085, 0.16) };
+  return { direction, offset: THREE.MathUtils.clamp(forearmLength * 0.4, 0.045, 0.1) };
 }
 
 function setAppleChewPose(actor, openAmount, player, baselines) {
