@@ -228,3 +228,33 @@ test('003 always offers a deterministic early supply even though it is a crest p
     assert.equal(run.visibleSupply(2, slot), null);
   }
 });
+
+
+test('opening a container exposes one real item without awarding it, even with a full bag', () => {
+  const run = createShojiRun(42, 2);
+  const slot = run.plan[2].keySlot;
+  const empty = (slot + 1) % 3;
+  assert.equal(run.revealedItem(2, slot), null);
+  assert.equal(run.search(2, slot, 'local', true), null);
+  assert.equal(run.openContainer(2, empty, 'alice'), 'empty');
+  assert.equal(run.containerOpened(2, empty), true);
+  assert.equal(run.searched(2, empty), true);
+  assert.equal(run.revealedItem(2, empty), null);
+  assert.equal(run.openContainer(2, slot, 'alice'), 'opened');
+  assert.equal(run.openContainer(2, slot, 'bob'), null);
+  assert.deepEqual(run.inventoryFor('alice'), []);
+  const item = run.revealedItem(2, slot);
+  assert.ok(['charm', 'herb', 'talisman', 'lantern'].includes(item));
+  const snapshot = run.snapshot();
+  const mirror = createShojiRun(42, 2);
+  assert.equal(mirror.applySnapshot({...snapshot, openedContainers: [[2,[3]]]}), false);
+  assert.equal(mirror.applySnapshot({...snapshot, bags: [['bob', ['charm','herb','herb','charm']]]}), true);
+  assert.equal(mirror.revealedItem(2, slot), item);
+  assert.equal(mirror.search(2, slot, 'bob', true), 'full');
+  assert.equal(mirror.revealedItem(2, slot), item);
+  assert.equal(mirror.discardItem(0, 'bob'), true);
+  assert.equal(mirror.search(2, slot, 'bob', true), item);
+  assert.equal(mirror.revealedItem(2, slot), null);
+  assert.equal(mirror.search(2, slot, 'alice', true), null);
+  assert.equal(mirror.containerOpened(2, slot), true);
+});

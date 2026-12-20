@@ -6,6 +6,7 @@ import { isSharedItemResource } from '../night-hotel/items.js';
 import { chaseLowPass, lowPassOverlap, interpolateChaseRoute } from '../night-hotel/chase-layout.js';
 import { createShojiSpatialMap, shojiChestLayout } from './spatial.js';
 import { searchLayout } from './search-layout.js';
+import { updateContainerContents } from './container-contents.js';
 import { createBreakablePot, updateBreakablePot } from './breakable-pot.js';
 import { updateShojiDoor, shojiDoorPassable } from './door-state.js';
 import { shojiShelterLayout, futonShelter, tableShelter, requiresCover, shojiShelterContains } from './shelter-layout.js';
@@ -773,7 +774,7 @@ export function createWhichShoji(group) {
     for (const lamp of lamps) lamp.indicator.visible = !run?.isBlackout(lamp.room);
     for (const charm of charms) charm.object.visible = !run?.charmTaken(charm.room);
     for (const chest of chests) {
-      const opened = run?.searched(chest.room, chest.slot);
+      const opened = run?.containerOpened(chest.room, chest.slot);
       if (chest.kind === 'breakablePot') {
         updateBreakablePot(chest, run, dt, reduced);
         continue;
@@ -794,54 +795,14 @@ export function createWhichShoji(group) {
         if (chest.loose) chest.loose.visible = Boolean(kind);
         continue;
       }
-      const progress = chest.progress = reduced ? Number(Boolean(opened)) : THREE.MathUtils.clamp(
-        (chest.progress ?? 0) + (opened ? 1 : -1) * dt / .8, 0, 1);
+      // A newly streamed, already opened box is restored instantly. Only a
+      // live opening plays the animation; the contents persist until picked up.
+      const progress = chest.progress = reduced || chest.progress === undefined ? Number(Boolean(opened)) : THREE.MathUtils.clamp(
+        chest.progress + (opened ? 1 : -1) * dt / .8, 0, 1);
       const eased = THREE.MathUtils.smoothstep(progress, 0, 1);
-      // Search awards the item immediately; show a short reveal only on a new search.
-      // Never expose unopened contents through the scene or AI observation.
-      if (opened && chest.wasOpened === false && !reduced && run) {
-        const kind = run.discoveredItem(chest.room, chest.slot);
-        if (kind && kind !== 'empty') {
-          const factory = SHOJI_ITEMS.find(([id]) => id === kind)?.[1];
-          if (factory) {
-            chest.reveal = factory();
-            chest.reveal.scale.setScalar(.55);
-            chest.reveal.rotation.x = kind === 'lantern' ? 0 : -Math.PI / 2;
-            chest.reveal.visible = false;
-            chest.reveal.position.set(chest.lid.position.x, .12, chest.z);
-            chest.lid.parent.add(chest.reveal);
-            chest.revealTime = 0;
-          }
-        }
-      }
-      chest.wasOpened = Boolean(opened);
-      if (chest.reveal) {
-        chest.revealTime += dt;
-        const removable = chest.kind === 'jar' || chest.kind === 'basket';
-        const delay = removable ? .57 : .36;
-        const t = THREE.MathUtils.clamp((chest.revealTime - delay) / .75, 0, 1);
-        const lift = THREE.MathUtils.smoothstep(t, .12, .72);
-        const collect = THREE.MathUtils.smoothstep(t, .65, 1);
-        const base = chest.kind === 'stand' ? (chest.baseY ?? .49) + .03 : chest.kind === 'jar' ? .31 : .19;
-        chest.reveal.visible = !reduced && opened && chest.revealTime >= delay && t < 1;
-        chest.reveal.position.y = base + .42 * lift;
-        chest.reveal.position.z = chest.z + .16 * collect;
-        chest.reveal.scale.setScalar(.55 * (1 - collect));
-        if (t >= 1 || !opened || reduced) {
-          chest.reveal.removeFromParent();
-          const resources = new Set();
-          chest.reveal.traverse(node => {
-            if (node.geometry && !isSharedItemResource(node.geometry)) resources.add(node.geometry);
-            for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
-              if (material && !isSharedItemResource(material)) resources.add(material);
-            }
-          });
-          for (const resource of resources) resource.dispose();
-          chest.reveal = null;
-        }
-      }
+      updateContainerContents(chest, run?.revealedItem(chest.room, chest.slot), progress);
       if (chest.kind === 'stand') {
-        chest.lid.position.z = chest.z - .12 * eased;
+        chest.lid.position.z = chest.z - .19 * eased;
         chest.lid.position.y = (chest.baseY ?? .49) + .06 * Math.sin(Math.PI * eased);
         chest.lid.rotation.x = -.65 * eased;
         continue;

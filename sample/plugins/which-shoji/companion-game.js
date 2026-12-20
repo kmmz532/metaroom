@@ -1,4 +1,6 @@
 import { potParams } from '../../rooms/which-shoji/breakable-pot.js';
+import { searchInteraction, searchNode } from '../../rooms/which-shoji/container-contents.js';
+import { reachParams } from '../night-hotel/animation.js';
 import { POT_READY } from '../../rooms/which-shoji/pot-motion.js';
 import { createStamina } from '../night-hotel/api/stamina.js';
 import { requiresCover, shojiShelterContains } from '../../rooms/which-shoji/shelter-layout.js';
@@ -115,7 +117,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       const startled = world.doors.some(door => door.room === room && door.timeout > 0 && (!hard || canSee(run, body, door.target))) || Boolean(run?.isDimmed(room) && (hard || run.plan[room]?.unease));
       const fearRun = hard ? { encounter: observed, failure: run.failure, complete: run.complete } : run;
       const level = contains(at) ? fearLevel(shojiFearPhase(fearRun, room, Boolean(run?.failureFor(body.id)), startled)) : 0;
-      if (gesture && (gesture.time -= dt) <= 0) gesture = null;
+      if (gesture && ((gesture.time -= dt) <= 0 || previousRun !== run || gesture.room !== room || observed && gesture.hold)) gesture = null;
       const base = {
         order, say: [], action: { area: SHOJI_AREA, ...fearAction(level), ...(gesture && { id: gesture.id ?? 'hotel-reach', params: gesture.params }) },
         // Respect the same expression preference as the hotel companion.
@@ -233,8 +235,14 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
           const mistakes = run.mistakes;
           const done = act(body.id, kind, room, index, body);
           if (hard && kind === 'door' && run.mistakes > mistakes && run.penalty === 'fright') stamina.fright();
-          if (done) gesture = kind === 'break' ? { id: 'shoji-pot-throw', time: POT_READY, params: potParams(target) } :
-            { time: 1.1, params: { position: [target.target.x, kind === 'search' ? .4 : 1, target.target.z], mode: kind === 'charm' || target.potReady || target.kind === 'surface' ? 'pickup' : 'reach', prop: '' } };
+          if (done) {
+            const searching = kind === 'openContainer' || kind === 'search';
+            const mode = kind === 'search' || kind === 'charm' ? 'pickup' : 'reach';
+            const node = searching ? searchNode(target, kind) : null;
+            gesture = kind === 'break' ? { id: 'shoji-pot-throw', time: POT_READY, room, hold: true, params: potParams(target) } :
+              { time: 1.1, room, hold: searching, params: node ? reachParams(node, mode) :
+                { position: [target.target.x, searching ? .4 : 1, target.target.z], mode, prop: '' } };
+          }
           return intent({ busy: true, face: target.target, order: done && order === 'open' && run.next !== room ? 'follow' : order });
         }
         return go(target.target, { busy: true, accept: p => reachable(p, target.target, kind === 'door' ? 1.45 : kind === 'break' ? .4 : 1.25) });
@@ -351,6 +359,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         return intent({});
       }
       if (room !== run.next) return intent({});
+      if (!chase && gesture?.hold) return intent({ busy: true });
       const plan = run.plan[room];
       if (!e && (run.isBlackout(room) || run.isDimmed(room)) && !run.lanternFor(body.id)) {
         const slot = run.inventoryFor(body.id).indexOf('lantern');
@@ -371,11 +380,8 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       if (needsKey || wantsSupplies) {
         const chest = closest(world.chests, at, room, c => !run.searched(room, c.slot) && (!hard || discovered.has(`${room}:${c.slot}`)));
         if (chest) {
-          if (chest.kind === 'breakablePot') {
-            if (!run.potBroken(room, chest.slot)) return perform('break', chest, chest.slot);
-            if (!chest.potReady) return intent({ busy: true, face: chest.target });
-          }
-          return perform('search', chest, chest.slot);
+          const action = searchInteraction(run, chest);
+          return action ? perform(action, chest, chest.slot) : intent({ busy: true, face: chest.target });
         }
         if (needsKey) {
           // Explore the room rather than targeting an unseen container.

@@ -29,7 +29,15 @@ test('AI enters by placement, waits in reception and searches each reachable che
   let joined, action;
   const world = { ...spatial, colliders: () => [], lowClearance: () => false, isHidden: () => false, chests: [], charms: [], lamps: [], doors: [] };
   const adapter = createShojiCompanion({ session: () => run, world, paused: () => false, join: id => { joined = id; }, leave() {},
-    partyId: id => id, reachable: () => true, act: (id, kind, room, index) => { action = { kind, room, index }; return run.search(room, index, id); } });
+    partyId: id => id, reachable: () => true, act: (id, kind, room, index) => {
+      action = { kind, room, index };
+      if (kind === 'openContainer') {
+        const result = run.openContainer(room, index, id);
+        world.chests[index].contentsReady = result === 'opened';
+        return result;
+      }
+      return run.search(room, index, id, true);
+    } });
   assert.equal(adapter.update(body, 'follow', .1, { auto: true, people }).place, true);
   assert.equal(joined, body.id);
   body.position = spatial.spawn(0);
@@ -40,11 +48,11 @@ test('AI enters by placement, waits in reception and searches each reachable che
   people[0].position = spatial.spawn(1);
   world.chests = [0, 1, 2].map(slot => ({ room: 1, slot, target: { x: body.position.x + slot * .2, z: body.position.z } }));
   adapter.update(body, 'follow', .1, { auto: true, people });
-  assert.deepEqual(action, { kind: 'search', room: 1, index: 0 });
-  if (!run.hasKey(1)) {
-    adapter.update(body, 'search', .1, { auto: false, people });
-    assert.equal(action.index, 1);
-  }
+  assert.deepEqual(action, { kind: 'openContainer', room: 1, index: 0 });
+  assert.equal(run.hasKey(1), false);
+  for (let i = 0; i < 6 && !run.hasKey(1); i++) adapter.update(body, 'search', 1.2, { auto: false, people });
+  assert.equal(run.hasKey(1), true);
+  assert.deepEqual(action, { kind: 'search', room: 1, index: run.plan[1].keySlot });
   assert.equal(world.contains(body.position), true);
   assert.equal(world.contains({ x: SHOJI_ORIGIN.x, z: 100 }), false);
   run.eliminate(body.id, 'chase', 1);
@@ -149,18 +157,28 @@ test('AI explores optional side-room chests before advancing when asked to searc
   const actions = [];
   const adapter = createShojiCompanion({ session: () => run, world, paused: () => false,
     join() {}, leave() {}, partyId: id => id, reachable: (a, b, reach) => Math.hypot(a.x - b.x, a.z - b.z) < reach,
-    act: (id, kind, index, slot) => { actions.push(slot); return run.search(index, slot, id); } });
+    act: (id, kind, index, slot) => {
+      actions.push({ kind, slot });
+      if (kind === 'openContainer') {
+        const result = run.openContainer(index, slot, id);
+        chests[slot].contentsReady = result === 'opened';
+        return result;
+      }
+      return run.search(index, slot, id, true);
+    } });
   const update = () => adapter.update(body, 'search', .1, { people });
   assert.equal(update().place, true);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 100; i++) {
     const motion = update();
     if (motion.order === 'follow') break;
     assert.ok(chests.some(c => c.target === motion.goal) || actions.length > 0);
-    if (motion.goal) { body.position = motion.goal; update(); }
+    if (motion.goal) body.position = motion.goal;
   }
   assert.ok(run.inventoryFor(body.id).includes('charm'));
   assert.equal(run.next, room);
-  assert.equal(new Set(actions).size, actions.length);
+  assert.equal(new Set(actions.map(({ kind, slot }) => kind + ':' + slot)).size, actions.length);
+  assert.ok(actions.some(a => a.kind === 'openContainer' && a.slot === plan[room].keySlot));
+  assert.ok(actions.some(a => a.kind === 'search' && a.slot === plan[room].keySlot));
 });
 
 test('hard pursuit chooses a visible numbered sign rather than the hidden correct flag', () => {

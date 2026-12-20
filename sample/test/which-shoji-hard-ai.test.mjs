@@ -65,7 +65,11 @@ test('hard explicit search explores until a previously unseen chest is actually 
   const chest = { room, slot: run.plan[room].keySlot, target: { x: f.body.position.x, z: f.body.position.z - .8 } };
   f.world.chests.push(chest);
   const actions = [];
-  f.setAct((id, kind, room, slot) => { actions.push(kind); return run.search(room, slot, id); });
+  f.setAct((id, kind, room, slot) => {
+    actions.push(kind);
+    if (kind === 'openContainer') return run.openContainer(room, slot, id);
+    return run.search(room, slot, id, true);
+  });
   f.update('search');
   const scanning = f.update('search');
   assert.equal(scanning.order, 'search');
@@ -74,7 +78,13 @@ test('hard explicit search explores until a previously unseen chest is actually 
   assert.deepEqual(actions, []);
   f.body.heading = Math.PI;
   f.update('search');
-  assert.deepEqual(actions, ['search']);
+  assert.deepEqual(actions, ['openContainer']);
+  assert.equal(run.inventoryFor('ai').length, 0);
+  f.update('search', 1.2);
+  assert.deepEqual(actions, ['openContainer']);
+  chest.contentsReady = true;
+  f.update('search');
+  assert.deepEqual(actions, ['openContainer', 'search']);
   assert.equal(run.inventoryFor('ai').length, 1);
 });
 
