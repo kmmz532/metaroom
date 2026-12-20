@@ -64,16 +64,16 @@ test('every exhibit can be operated and has its text in both languages', () => {
     assert.ok(casinoTarget.z > AI_TEST_BOUNDS.minZ);
     assert.ok(labTarget.x > AI_TEST_BOUNDS.minX);
     assert.ok(gallery.colliders().some(collider => collider.minX < 30 && collider.maxX < 30));
-    // The glass side panels are solid, but the central automatic-door aperture stays walkable.
+    // The entrance has no door leaves or low wall panels across its 3.6 m opening.
     const doorwayX = AI_TEST_ORIGIN.x - 29.75;
-    const doorwayZ = AI_TEST_ORIGIN.z - 18;
     const containsDoorPoint = (collider, pointX, pointZ) =>
       pointX >= collider.minX && pointX <= collider.maxX &&
       pointZ >= collider.minZ && pointZ <= collider.maxZ && (collider.topY ?? 0) > 1.6;
-    assert.ok(gallery.colliders().some(collider =>
-      containsDoorPoint(collider, doorwayX, AI_TEST_ORIGIN.z - 19.24)));
-    assert.ok(!gallery.colliders().some(collider =>
-      containsDoorPoint(collider, doorwayX, doorwayZ)));
+    for (const dz of [-19.25, -18, -16.75]) {
+      assert.ok(!gallery.colliders().some(collider =>
+        containsDoorPoint(collider, doorwayX, AI_TEST_ORIGIN.z + dz)),
+      'the doorway must stay clear from jamb to jamb');
+    }
     // The cable interaction point must be outside the table's collision footprint.
     const cableTarget = exhibits.get('ai-network-cable').action().target;
     assert.ok(cableTarget.z > AI_TEST_ORIGIN.z - 22.1);
