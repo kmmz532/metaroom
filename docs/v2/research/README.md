@@ -18,6 +18,7 @@ MetaRoom v2の設計判断に使う外部資料・論文・実装事例の調査
 - [Replication and Sync](replication-and-sync.md)：StateとEvent、Reliable/Unreliable、同期頻度、Interest Management。
 - [Determinism and Procedural Simulation](determinism-and-procedural-simulation.md)：Seed、PRNG、決定論、Lockstep、Replay。
 - [Physics and Character Control](physics-and-character-control.md)：Roblox分散物理、Unreal Networked Physics、Rapier、固定Timestep、Sleep。
+- [Physics Character Controller and Spatial Collision](physics-character-controller-and-spatial-collision.md)：Minecraft Voxel Shape、Unity Character Controller、Rapier Kinematic Controller、Collision Detection文献、分散物理との接続。
 - [Object Model and Mod Extension](object-model-and-mod-extension.md)：OOP、Component、Fabric Mixin、Paper Plugin。
 - [Source Catalog](source-catalog.md)：分野別の公式資料、RFC、論文、技術記事の台帳。
 
