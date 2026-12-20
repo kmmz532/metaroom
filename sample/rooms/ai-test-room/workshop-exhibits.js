@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 
-export function installWorkshopExhibits({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, frame, colliders, credit }) {
+export function installWorkshopExhibits({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, frame, colliders, seats, credit }) {
   // H: a visitor-composed mosaic, tucked into the north-east corner.
   // Keep both central doorways and their approach paths clear.
   const mosaic = roomPoint('H', 3.4, -3.4);
@@ -309,6 +309,13 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
     }
     colliders.push({ minX: x + alcove.x - 0.45, maxX: x + alcove.x + 0.375,
       minZ: z + alcove.z - 1.4, maxZ: z + alcove.z + 1.4, topY: 0.54 });
+    // Three independent seats along the bench. Visitors approach from its open east side.
+    for (const dz of [-0.85, 0, 0.85]) {
+      seats.push({
+        x: x + alcove.x + 0.05, wz: z + alcove.z + dz,
+        seatY: 0.54, faceYaw: Math.PI / 2, approachYaw: Math.PI / 2, kind: 'bench'
+      });
+    }
     for (const dz of [-1.5, 1.5]) {
       colliders.push({ minX: x + alcove.x - 0.71, maxX: x + alcove.x - 0.59,
         minZ: z + alcove.z + dz - 0.06, maxZ: z + alcove.z + dz + 0.06, topY: 2.5 });
