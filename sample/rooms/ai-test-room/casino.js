@@ -114,7 +114,6 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks }) {
   updateBoard();
 
   // Decorative chip stacks beside each table.
-  const chipMats = [rubyGlow, neon, felt, paleGold];
   const makeChipStack = (dx, dz, count, mat) => {
     for (let i = 0; i < count; i++) {
       const chip = addMesh(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 24), mat, dx, 0.24 + i * 0.075, dz);
@@ -201,7 +200,6 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks }) {
   box(-11, 0.82, -17.5, 5.4, 0.38, 3.4, gold);
   box(-11, 1.035, -17.5, 5.0, 0.12, 3.05, felt);
   torus(-11, 1.105, -17.5, 1.05, 0.018, paleGold);
-  const cardMat = new THREE.MeshStandardMaterial({ color: 0xfff6df, roughness: 0.65 });
   const drawCard = (dx, dz, value, suit, index) => {
     const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 180;
     const c = canvas.getContext('2d'); c.fillStyle = '#fff8e8'; c.fillRect(0, 0, 128, 180);
