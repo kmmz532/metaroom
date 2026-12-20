@@ -33,7 +33,22 @@
 
 MetaRoomでは、アバター管理をPlugin化する方針を検討する。ただしAvatarEntityの共通契約や表示Runtimeまで管理Pluginに閉じ込めるべきかは別途比較する。
 
-## 3. Game Engine Architecture
+## 3. Plugin Packs / Distribution Channels
+
+対象：
+- Minecraft Modpack / Plugin bundle
+- PukiWiki標準Pluginと追加Plugin
+- WordPress Plugin collections / distributions
+- OS package managerの依存解決・共有依存管理
+
+確認すること：
+- 複数Pluginを一括導入・更新・削除するManifest。
+- Packと個々のPlugin依存関係の違い。
+- 同一Pluginを複数Packが参照する場合のVersion競合。
+- 公式の任意追加Pack（MetaRoom ExtraPack等）とCore標準の境界。
+- Pack削除時の共有依存・ユーザーデータ保護。
+
+## 4. Game Engine Architecture
 
 対象：
 - Unity
@@ -49,7 +64,7 @@ MetaRoomでは、アバター管理をPlugin化する方針を検討する。た
 
 各エンジンの用語をそのまま採用せず、実際の責務・データフロー・制約を比較する。
 
-## 4. Distributed Systems / Networking Research
+## 5. Distributed Systems / Networking Research
 
 対象分野：
 - P2P・分散シミュレーション
@@ -67,7 +82,7 @@ MetaRoomでは、アバター管理をPlugin化する方針を検討する。た
 - Authorityを移譲する際に必要な世代番号・Snapshot・Lease。
 - 異なる言語・Runtime間で再現性を保つデータ契約。
 
-## 5. Resource-Adaptive Runtime / Performance
+## 6. Resource-Adaptive Runtime / Performance
 
 対象分野：
 - Cache、圧縮、再計算、遅延ロード
@@ -79,7 +94,7 @@ MetaRoomでは、アバター管理をPlugin化する方針を検討する。た
 
 CPUが不足しメモリに余裕がある場合、CPUが余裕でメモリが不足する場合、両方に余裕がある場合を分けて測定する。圧縮・キャッシュ・再計算の選択は固定ルールではなく、実測値に基づいて決める。
 
-## 6. 日本語の実践知・失敗事例
+## 7. 日本語の実践知・失敗事例
 
 対象：
 - Qiita
@@ -119,6 +134,6 @@ QiitaやZenn等は実装者の経験・失敗例を見つけるために活用�
 3. Authority・Replication・P2P・途中参加・移譲。
 4. Physics・Character Controller・Animation。
 5. Streaming・Asset配信・Resource Budget。
-6. Editor / Package / Modding / UGCの制作体験。
+7. Editor / Package / Modding / UGCの制作体験。
 
 調査結果は自動的に仕様へ昇格させない。必ず現行コード、MetaRoomの理念、実装コストと照らし合わせて判断する。
