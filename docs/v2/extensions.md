@@ -1,197 +1,143 @@
-# Plugin / Runtime Extension モデル
+# Plugin / Runtime Extension
 
-## 1. 目的
+## 1. 基本方針
 
-MetaRoom Core は、起動・Plugin管理・ライフサイクル・最低限の権限境界・拡張機構の土台を提供する。一方、個別機能のAPIをすべてCoreが独占する必要はない。
+CoreはPluginのロード、Lifecycle、依存解決、権限境界、公開APIの基盤を提供する。個別機能のAPIはCoreだけでなく、Plugin自身も提供できる。
 
-Plugin自身が他Plugin向けのAPIを公開し、別Pluginがそれを依存先として利用できる構造を目指す。これはMinecraftにおける前提Modや共通API Modの考え方に近い。Core標準APIとPlugin提供APIを共存させる。端末固有の操作UIや特殊なワークフローまで公式機能として抱え込まず、第三者がPluginを通じて機能を追加できることを目指す。
+拡張は **Public Plugin API → Runtime Extension → Mixin-like Patching** の順に検討する。通常は安定した公開APIを使い、内部処理への介入は必要性が確認できた場合に限る。
 
-拡張方式は、通常のAPIから内部処理への介入まで段階を設ける。ただし、全てを初期実装する方針ではない。
+CoreとPluginの責務分担は [core-boundaries.md](core-boundaries.md) を参照。
 
-## 2. Coreとの境界
+## 2. Plugin間API
 
-Coreに必要な基盤とPlugin / 外部サービスへ任せる機能の分類は [core-boundaries.md](core-boundaries.md) を正本とする。この文書ではPluginの依存・API提供・拡張方式に焦点を当てる。
+### Provider / Consumer
 
-## 3. PluginがAPIを提供するモデル
+- **Provider Plugin**：他Pluginが利用するAPIやサービスを公開する。
+- **Consumer Plugin**：ProviderのAPIに依存して機能する。
+- **Core API**：全Runtime・Pluginに必要な最低限の共通契約。
 
-### 3.1 Provider Plugin / Consumer Plugin
+例：Avatar Library ProviderをAvatar UI Consumerが利用する。Inventory ProviderをShop Pluginが利用する。Voice ProviderをProximity Voice UIが利用する。
 
-- **Provider Plugin**：他Pluginが利用できるAPIやサービスを公開するPlugin。
-- **Consumer Plugin**：Provider Pluginが公開するAPIに依存して機能するPlugin。
-- **Core API**：全RuntimeやPluginで共通に必要な最低限の契約をCoreが提供するAPI。
+Providerを停止した場合、Required依存のConsumerは有効化を停止する。Optional依存は代替動作や機能縮退をConsumerが定義する。
 
-例：Avatar Library Pluginが検索・ライブラリAPIを提供し、Avatar UI Pluginがそれを使って選択画面を提供する。Inventory PluginのAPIをShop PluginやTrading Pluginが利用する。Voice PluginのAPIをProximity Voice UI Pluginが利用する。
+### 依存宣言
 
-Providerを無効化・削除した場合、必須依存のConsumerは有効化できないか、明示的に機能停止する。任意依存の場合は代替動作・機能縮退・非表示などをConsumerが定義できるようにする。
+Plugin Manifestで次を宣言する。
 
-### 3.2 JavaScriptでの存在確認
+- Required / Optional依存
+- API Version Range
+- Runtime Scope（Client、LocalWorldServer、RemoteWorldServer、Authority等）
+- 必要Capability・権限
 
-JavaScriptでは関数やプロパティの存在を調べられる。関数かどうかは `typeof api.someMethod === "function"` のように確認できる。プロパティの存在には `in` または `Reflect.has()`、自分自身が持つプロパティかの確認には `Object.hasOwn()` を使える。
+循環依存はロード前に検出する。Provider停止時の通知と、Consumerが保持するAPI参照の失効も扱う。
 
-ただし、存在確認はAPI連携の契約そのものではない。API Version、引数・戻り値、非同期性、エラー、権限、実行Runtime、ライフサイクルを定義する必要がある。単にグローバル変数が存在するかを調べる方式を標準のPlugin連携にしない。
+### API参照方式
 
-### 3.3 Plugin間のAPI参照方式
+| 方式 | 特徴 |
+| --- | --- |
+| API Registry | Providerが名前空間付きAPIを登録し、ConsumerがRuntimeで取得 |
+| Plugin Namespace | Manifestで依存先を宣言し、公開Namespaceから直接利用 |
+| ES Module / Package | 開発時・配布時の依存解決、型定義、静的解析に適する |
 
-実装候補を比較する：
-1. **Plugin API Registry / Service Registry**：Providerが名前空間付きAPIを登録し、Consumerが取得する。Providerの有効状態、Version、権限を確認しやすく、動的な有効化・無効化にも対応しやすい。
-2. **Manifestで依存宣言し、Plugin Namespaceから参照**：依存先が明示され、ロード順序を決めやすい。ConsumerからはProviderの公開APIを直接呼び出す自然な利用感にできる。
-3. **ES Module / Package import**：ビルド時・配布時の依存解決に適する。実行時の追加・削除や複数Runtime間の共有には別の仕組みが必要。
+Manifestで依存関係を宣言し、Registry / NamespaceからAPIを取得する構成や、型定義をPackageで共有する構成を比較する。最終方式は未決定。
 
-これらは排他的とは限らない。Manifestで依存を宣言し、RuntimeではRegistryまたはNamespaceを通じて公開APIを利用する構成も考えられる。最終方式は未決定。
+JavaScriptの `typeof`、`in`、`Reflect.has()`、`Object.hasOwn()` は任意機能の存在確認に使える。正式なPlugin連携ではAPI Version、引数・戻り値、非同期性、エラー、権限、Runtime、Lifecycleを契約として定義する。
 
-### 3.4 依存関係の種類
+## 3. 拡張方式
 
-- **Required**：存在しなければPluginを有効化できない。
-- **Optional**：存在すれば連携するが、なくても基本機能は動作する。
-- **Version Range**：必要なAPI Version範囲を宣言する。
-- **Runtime Scope**：Client、LocalWorldServer、RemoteWorldServer、Authorityなど、APIが提供される実行場所を宣言する。
+### Public Plugin API
 
-循環依存は原則として許可せず、ロード前に検出する。依存先の停止時にConsumerへ通知し、保持済み参照を無効化する方法も必要。
+最初に利用する安定した拡張API。
 
-## 4. 拡張の段階
+- 入力ソース・入力イベントの登録
+- 独自UI、メニュー、操作パネル
+- Object型、操作、Commandの登録
+- 公開Eventの購読
+- Plugin Lifecycleとリソース解放
 
-### 2.1 Public Plugin API
+スマートフォン外部コントローラーやタブレット用管理UIなどは、このAPIを使うPluginの実装例とする。
 
-通常の拡張で最初に使う安定した公開API。
+### Runtime Extension
 
-例：
-- 入力ソースの登録と入力イベントの取得
-- 独自UI、メニュー、操作パネルの追加
-- 独自Object型、操作、Commandの登録
-- 公開イベントの購読
-- Pluginのロード・アンロードとリソース解放
+World Runtimeの明示した処理境界へ処理を追加する方式。
 
-スマートフォンを外部コントローラーにする機能や、タブレット用ワールド管理画面は Plugin の実装例であり、MetaRoom Core の標準機能として必須にしない。Core は入力・UI・Command連携などの必要最小限の拡張ポイントを提供する。
+- 移動・Simulationの前後
+- Entityの生成・破棄
+- Commandの検証・適用前後
+- Collision / Spatial Queryの追加ルール
+- Snapshot / Eventの変換や追加メタデータ
 
-### 2.2 Runtime Extension
+実行場所を宣言し、Client内の拡張とAuthority側の拡張を区別する。
 
-World Runtime の明示された拡張ポイントへ処理を追加する高度な方式。
+### Mixin-like Patching
 
-候補：
-- 移動・シミュレーション処理の前後
-- Entity の生成・破棄
-- Command の検証・適用前後
-- 衝突・Spatial Query の追加ルール
-- Snapshot / Event の変換や追加メタデータ
+Minecraft Mixinのように、既存処理へ前後処理・条件付き変更・置き換えを行う高度な拡張方式。Web / JavaScript / Goでは実行環境やビルド方式が異なるため、具体的な実現方法は未決定。
 
-Runtime Extension は実行場所を宣言する。Clientだけで動く拡張と、LocalWorldServer / RemoteWorldServer / P2P Authority側でも実行される拡張を混同しない。
+Patchingを許可する場合は次を定義する。
 
-### 2.3 Mixin-like Patching
+- 安定したPatch Point IDと対象Version
+- 前提条件と適用可否の診断
+- 複数Patchの優先順位・適用順・競合解決
+- Plugin停止時の解除
+- 互換性レベルと失敗時の扱い
 
-Minecraft Mixin のように、通常の公開APIでは変更できない既存処理へ限定的に介入する方式は、上級者向けの候補とする。
+内部処理の全てを安定APIとして公開する必要はない。Patch対象は限定し、通常APIで実現できる機能はそちらを優先する。
 
-想定する介入：
-- 対象処理の前後への処理挿入
-- 条件付きの処理変更
-- 特定処理の置き換え
+## 4. 権限・実行環境
 
-これは採用済みAPIではなく、実現方式も未決定。Javaのバイトコード変換をそのまま移植する前提にはしない。JavaScript / TypeScript の実行環境、ビルド方式、最適化、Remote Runtimeとの互換性を調査して選ぶ。
+Manifestで実行場所、必要権限、依存関係、対応Versionを宣言する。
 
-## 5. 安定性と競合
+- Client Pluginが表示・入力を変更できても、共有状態の確定権限は得ない。
+- Providerの権限をConsumerへ暗黙に引き継がない。
+- Provider APIは呼び出し元の権限とRuntime Scopeを検証する。
+- Authority側の拡張は、そのAuthorityを運営する主体が許可する。
+- ClientからのCommandはRuntime側で権限・妥当性を検証する。
+- 任意コードにはSandbox、Network / Storage Access制限、署名、ユーザー同意、Resource Limitを検討する。
 
-Mixin-like方式は内部実装への依存が強く、Core更新で壊れやすい。以下を設計要件候補とする。
+## 5. Plugin Lifecycleと互換性
 
-- ファイル名や関数名だけでなく、安定した Patch Point ID を対象にする。
-- 対象Coreバージョン、Patch Pointバージョン、前提条件を宣言する。
-- 適用できないパッチは黙って無視せず、理由を診断可能にする。
-- 同じ対象を変更する複数Pluginの優先順位・競合・適用順を定義する。
-- 適用前に競合を検出し、循環依存や順序の不定を防ぐ。
-- Plugin停止時に登録・購読・変更を安全に解除できるようにする。
-- 安定した公開APIで実現できる処理は、内部パッチに依存させない。
+PluginのLifecycleは、発見、依存解決、ロード、初期化、有効化、無効化、破棄を扱う。停止時にはHook、Listener、UI、Task、API参照、リソースを解放する。
 
-Patch Pointの公開は、Core内部の全メソッドを永続的なAPIにすることを意味しない。互換性レベルを分ける。
+Plugin APIのVersionとPlugin本体のVersionは分けて管理する。Provider停止、依存Version不一致、ロード失敗、更新・Migration・Rollbackを診断できるようにする。
 
-## 6. 権限と実行場所
+## 6. Plugin Pack
 
-Plugin Manifest は、実行対象（Client / Local Runtime / Remote Runtime / Authority）、必要権限、依存関係、対応バージョンを宣言する方向で検討する。
+**Plugin Packは複数Pluginの発見・配布・導入・更新・削除をまとめる単位**とする。Pluginの実行単位やPlugin間API依存とは別の概念。
 
-- Client Plugin が表示や入力を変更できても、共有状態の確定権限を自動的に得るわけではない。
-- APIを提供するPluginの権限が、APIを利用するConsumerへ暗黙に引き継がれないようにする。
-- Provider APIは、呼び出し元Pluginの権限・実行場所・利用可能な操作を検証できる必要がある。
-- Authority側で実行する拡張は、該当Authorityの運営者が許可する必要がある。
-- クライアントから届くCommandは、Runtime側で権限と妥当性を検証する。
-- 任意コードを実行する場合のSandbox、ネットワーク・保存アクセス制限、署名、ユーザー同意は別途定義する。
+### Manifest
 
-## 7. 設計方針
+Pack Manifestに含める候補：
 
-- Public Plugin APIを第一選択とする。
-- 安定した拡張ポイントが不足する場合は、Runtime Extensionを追加できるか検討する。
-- Mixin-like Patchingは最後の手段として扱い、互換性リスクを明示する。
-- すべての拡張段階を別々の巨大なInterface群にしない。実際に必要な契約だけを定義する。
-- 拡張のためにCoreの内部構造を過度に固定しない。
+- Pack ID、名前、発行者、Version
+- 対応Core / API Version
+- Plugin IDとVersion条件
+- Required / Optional / Recommendedの区別
+- Runtime Scopeと必要権限
+- ライセンス、署名、Hash、配布元
+- 更新・互換性・Migration情報
 
-## 8. 未決定事項
+Plugin本体をPackに同梱せず、IDとVersionを参照して個別取得する方式も可能とする。複数Packで同じPluginを共有できるようにする。
 
-- Plugin APIの形式とバージョニング
-- Patch Pointの宣言・適用方法
-- パッチ順序、競合解決、依存関係
-- 実行時パッチとビルド時変換の比較
-- Sandboxingと権限モデル
-- Remote Runtimeにおける拡張コードの配布・検証
-- Pluginの停止・障害隔離・性能上限
+### Plugin dependencyとの違い
 
+- **Plugin dependency**：Pluginが動作するために必要な別Pluginとの関係。
+- **Plugin Pack**：利用者がPlugin群をまとめて管理するための配布単位。
+- **Plugin Group**：UI上の分類・コレクションを指す可能性があり、Packと同一概念にするかは未決定。
 
-## 9. Avatar関連Plugin
+Packに含まれることだけではAPI依存は成立しない。各PluginのManifestに依存を宣言する。
 
-AvatarEntityの共通契約、Avatar Runtime、Format Provider、管理UIの配置は [core-boundaries.md](core-boundaries.md) を参照する。この文書ではAvatar専用のAPI契約を重複定義しない。
+Pack削除時は、他Packや個別導入から参照されているPluginを削除しない。Pluginの削除・停止によってWorld / User Dataも自動削除しない。
 
-## 10. Plugin Group / Plugin Pack
+公式Plugin PackはCoreとは独立して提供できる任意の配布物とする。名称やブランドは未定で、「ExtraPack」は正式名称として扱わない。
 
-個々のPluginに加えて、複数Pluginをひとまとまりとして扱う **Plugin Group / Plugin Pack** の概念を設ける方向で検討する。
+## 7. 未決定事項
 
-Plugin Packは複数Pluginをまとめて発見・配布・導入・更新・削除するための配布・管理単位であり、PluginそのものやRuntime上の実行単位とは区別する。
-
-### 10.1 目的
-
-- 関連するPluginをまとめて利用者に提供する。
-- 公式・コミュニティ・個人がPluginの組み合わせを配布できる。
-- 依存Plugin、推奨Plugin、任意Pluginをまとめて案内する。
-- Pack単位で導入・更新・削除を支援する。
-- Coreに含めない公式提供機能を、任意の追加パッケージとして配布できる。
-
-### 10.2 公式Plugin Pack
-
-MetaRoom公式が提供する、Core標準には含めない任意のPlugin群を公式Plugin Packとして配布する案がある。Packの製品名・ブランド名は未定であり、「ExtraPack」は正式名称として扱わない。
-
-例えばアバター管理機能を公式Plugin Packに含めることは考えられる。ただし、これは例であり、アバター管理を必ず公式Plugin Packにするという決定ではない。Core依存性・利用者層・容量・更新頻度・必要性を比較して、個別Pluginとして配布するか、Packにまとめるかを決める。
-
-公式Plugin PackはCoreと別に導入・更新・削除できることを基本とする。MetaRoom公式が提供することと、Core標準であることを同義にしない。
-
-### 10.3 Pack Manifestの候補
-
-Pack Manifestに含める情報の候補：
-- Pack ID、表示名、説明、発行者、Version
-- 対応Core Version / API Version
-- 含まれるPluginのIDとVersion条件
-- 必須・任意・推奨の区別
-- Plugin間依存関係と導入順序
-- 対応Runtime（Client / LocalWorldServer / RemoteWorldServer / Authority）
-- 必要権限と外部接続先の概要
-- ライセンス、署名、ハッシュ、配布元
-- Pack更新時の互換性・移行情報
-
-PackにPlugin本体を必ず同梱する必要はない。Plugin IDとVersionを列挙し、各Plugin Packageを別々に取得する方式も候補とする。これにより複数Packで同じPluginを共有し、重複ダウンロードを避けられる。
-
-### 10.4 Plugin PackとPlugin依存関係の違い
-
-- **Plugin dependency**：あるPluginが動作するために必要な別Pluginとの関係。
-- **Plugin Pack**：利用者が複数Pluginをまとめて導入・管理するための配布単位。
-- **Plugin Group**：UI上の分類やコレクションを指す場合もあるため、Packと同義にするかは未決定。
-
-Packに含まれていることだけでPlugin間のAPI依存が成立するわけではない。依存関係は各PluginのManifestに明示する。Packから一つのPluginだけを外した場合に依存が壊れるかを検証し、必要な警告を出す。
-
-### 10.5 Packの削除・更新
-
-Packを削除するとき、Pack経由で導入されたPluginでも、別Packや個別導入から参照されているものを勝手に削除しない。導入元・依存元を追跡し、共有Pluginの参照数や利用状況を確認してから削除する。
-
-Pluginが無効化・削除されても、Pluginが作成したユーザーデータやWorldデータを自動削除しない。データの所有者、Export方法、再導入時の復元方法を定義する。
-
-### 10.6 未決定事項
-
-- Plugin GroupとPlugin Packを同一概念にするか、UI分類と配布単位に分けるか。
-- 公式Plugin Packの配布場所、署名、更新チャネル。
-- Pack内PluginのVersion固定か範囲指定か。
-- Packの一部だけ導入・更新・削除する操作。
-- 複数Packが同じPluginの異なるVersionを要求した場合の解決。
-- Packのロールバック、更新失敗時の復旧。
-- 公式Packと第三者Packの信頼表示。
+- Plugin APIの公開形式とVersion管理
+- Registry / Namespace / ES Moduleの組み合わせ
+- Provider停止時のConsumer停止・縮退動作
+- Runtime Extensionの具体的な拡張ポイント
+- Patch Point、適用順、競合解決、互換性
+- Sandbox、Capability、Resource Limit
+- PackとPlugin Groupの用語・責務
+- Pack内Version解決、部分更新、Rollback
+- Plugin更新時のMigrationと失敗時の復旧
