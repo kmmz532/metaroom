@@ -555,7 +555,7 @@ export function createAppleEatingAction(player = null) {
     blendTime: 0.16,
     showHands: true,
     // Apply after AvatarController's normal expression update, otherwise idle/joy expressions overwrite chewing.
-    face(time, context = null) {
+    facePose(time, context = null) {
       if (!Number.isFinite(time)) return;
       const firstBite = 0.82 * smooth(time, 0.48, 0.55) * (1 - smooth(time, 0.68, 0.78));
       const chewEnvelope = smooth(time, 0.82, 0.98) * (1 - smooth(time, 1.72, 1.94));
