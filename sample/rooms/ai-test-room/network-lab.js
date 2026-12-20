@@ -78,7 +78,6 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
       const diffuser = addMesh(new THREE.BoxGeometry(2.38, 0.035, 0.66),
         new THREE.MeshBasicMaterial({ color: 0xf5f1df }), dx, 3.805, dz);
       diffuser.material.toneMapped = false;
-      box(dx, 3.77, dz, 2.42, 0.018, 0.70, accent);
     }
   }
   const ambient = new THREE.HemisphereLight(0xfff7e9, 0x697780, 0.48);
@@ -263,7 +262,7 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   }, dx + rackShift, y, dz, Math.PI / 2);
   rackPlate(1.8, 0.46, 'SERVER  /  サーバー', 'ETH0  •  LAN PORT', -46.70, 1.88, -18.8);
   rackPlate(2.0, 0.38, 'L2 SWITCH', '4 × RJ45 PORTS', -46.70, 3.08, -16.8);
-  rackPlate(2.6, 0.62, 'RACK 01', 'NETWORK EQUIPMENT', -46.70, 3.54, -17.8);
+  rackPlate(2.6, 0.38, 'RACK 01', 'NETWORK EQUIPMENT', -46.70, 3.63, -17.8);
 
   // Cable-preparation island: independent drawer pedestals, wood worktop and a clear front edge.
   for (const dx of [-38.18, -34.82]) {
