@@ -327,7 +327,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks }) {
   for (const [dx, dz, scale] of [[-27.8, -19.3, 0.42], [-27.2, -20.6, 0.56], [-27.65, -21.1, 0.28]]) {
     const stone = decorKit.mesh(new THREE.IcosahedronGeometry(scale, 1), garden.stone, dx, scale * 0.48, dz);
     stone.scale.y = 0.55;
-    decorKit.mesh(new THREE.SphereGeometry(scale * 0.22, 8, 6), garden.moss, dx, scale * 0.65, dz);
+    decorKit.mesh(new THREE.SphereGeometry(scale * 0.22, 8, 6), shoji.moss, dx, scale * 0.65, dz);
   }
 
   // A low, detailed cashier podium combines hinoki, lacquer and brass.
