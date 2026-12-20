@@ -11,28 +11,24 @@ v2 は一度に全てを書き換える計画ではない。現行コードと�
 ## 上位方針
 
 - [vision.md](vision.md)：ビジョン、分散型・モジュール型・軽量型の三本柱、資源適応、設計判断チェックリスト。
-- [principles.md](principles.md)：ドメインモデル、OOP、抽象化、状態・同期・拡張の設計原則。
 
 ## 設計資料
 
 | 文書 | 内容 |
 | --- | --- |
-| [architecture.md](architecture.md) | Client Runtime / World Runtime / 配布物の全体構成 |
+| [architecture.md](architecture.md) | Client / World Runtime、Command、Authority、P2P、Local / Remoteの全体構成 |
 | [world-model.md](world-model.md) | World、Room、RoomGroup、SubRoom、Area、Level、Surface |
 | [object-model.md](object-model.md) | Object、Entity、AvatarEntity、ObjectGroup、ネスト、Prefab |
-| [runtime.md](runtime.md) | LocalWorldServer、RemoteWorldServer、Command、Event、同期 |
-| [distribution-and-authority.md](distribution-and-authority.md) | 軽量・分散型Runtime、Authority、P2P、拡張モデル |
 | [extensions.md](extensions.md) | Public Plugin API、Plugin間API、Plugin Pack、Runtime Extension、Mixin-like Patching |
 | [core-boundaries.md](core-boundaries.md) | Coreに必要な基盤、Plugin / Plugin Pack / 外部サービスとの責務境界、Avatar LoaderのPlugin化 |
 | [world-navigation.md](world-navigation.md) | 異なるドメイン・運営者のWorld間を移動するPortal、接続引き継ぎ、ネットワーク連携 |
 | [replication-and-presentation.md](replication-and-presentation.md) | 意味的・決定的な状態同期、Seedによる動作生成、カスタムアニメーションのパーツ同期 |
 | [content-and-distribution.md](content-and-distribution.md) | World / Asset / Plugin Package、アバターライブラリ、分散運営 |
-| [migration.md](migration.md) | 現行実装からの段階的な移行、検証項目 |
 | [physics-and-collision.md](physics-and-collision.md) | 独自衝突・物理エンジン・ハイブリッド方式の比較 |
 
 ## タスク・MVP
 
-- [task.md](task.md)：v2全体の暫定タスクリスト、MVP候補・完了条件・後回しにする機能。
+- [task.md](task.md)：調査・設計・実装タスク、移行順序、MVP候補・完了条件。
 
 ## Research Library
 
