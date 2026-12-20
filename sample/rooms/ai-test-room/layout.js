@@ -85,5 +85,15 @@ export function buildLayout({ x, z, box, material }) {
       box(edgeX, 2.62, centerZ, 0.04, 0.22, 2.4, accent);
     }
   }
+  // Inlaid floor routes connect the north-south gallery openings. The
+  // strips stop before the room centres, leaving exhibits visually distinct.
+  const route = material(0x91a6a8);
+  for (const centerX of [0, 12]) {
+    for (const boundaryZ of [-6, -18, -30]) {
+      for (const side of [-1, 1]) {
+        box(centerX, 0.002, boundaryZ + side * 1.55, 0.075, 0.004, 2.4, route);
+      }
+    }
+  }
   return partitions;
 }
