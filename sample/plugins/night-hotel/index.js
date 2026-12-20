@@ -1,6 +1,6 @@
 import { createHorrorAtmosphere } from './api/atmosphere.js';
 import { perceivedPhase, junctionBacktrack } from './game.js';
-import { createStamina, createStaminaMeter, createStateChannel, registerSlotKeys, createHostWatch, failureFrame, assistProgress, clearApproach, directAssist, shortApproach, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, anxiousGaze, playExhaustion, ease } from './api/index.js';
+import { createStamina, EXHAUSTION_ACTION, createStaminaMeter, createStateChannel, registerSlotKeys, createHostWatch, failureFrame, assistProgress, clearApproach, directAssist, shortApproach, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, anxiousGaze, playExhaustion, ease } from './api/index.js';
 import { beamAim, createEquipment, mergeEquipmentPose } from './item-draw.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from '../../rooms/night-hotel/world-map.js';
@@ -1584,6 +1584,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if (pending.time <= 0) { const next = pending.run; pending = null; next(); }
         }
         gate.pivot.rotation.y = THREE.MathUtils.damp(gate.pivot.rotation.y, travel?.door === gate && travel.phase !== 'approach' ? Math.PI / 2 : 0, 6, dt);
+        fearExpression.setBreathing(inHotel() && player.emote.id === EXHAUSTION_ACTION);
         if (!inHotel()) return;
         const s = run && authority() ? run.state : snapshot;
         fearExpression.update(dt);
@@ -1911,6 +1912,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
       });
       context.onDispose(() => {
+        fearExpression.setBreathing(false);
+        fearExpression.set(false);
         returnLobby();
         receptionTerminal.dispose();
         hud.remove();
