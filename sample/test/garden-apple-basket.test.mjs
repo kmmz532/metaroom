@@ -58,13 +58,14 @@ test('the eating action raises the right hand from the chest to the mouth', () =
   const action = createAppleEatingAction();
   const earlyTarget = action.aim(0, { rig, actor, prone: 0 }).rightTarget.clone();
   const eating = action.aim(0.9, { rig, actor, prone: 0 });
+  const eatingTarget = eating.rightTarget.clone();
   const headPosition = head.getWorldPosition(new THREE.Vector3());
 
   assert.ok(eating.weight > 0);
   assert.ok(eating.rightTarget.distanceTo(headPosition) < earlyTarget.distanceTo(headPosition));
   assert.ok(action.duration >= 2);
   const lateTarget = action.aim(2.2, { rig, actor, prone: 0 }).rightTarget;
-  assert.ok(lateTarget.distanceTo(earlyTarget) < eating.rightTarget.distanceTo(earlyTarget));
+  assert.ok(lateTarget.distanceTo(earlyTarget) < eatingTarget.distanceTo(earlyTarget));
   assert.equal(action.showHands, true);
 });
 
