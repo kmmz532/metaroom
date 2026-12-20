@@ -71,4 +71,4 @@ RobloxのServer Authority説明では、サーバーが物理・ゲームプレ�
 - Authority移譲、切断、再接続、途中参加を通常系として設計する。
 - 同期方式はデータの意味・頻度・重要度・復元要件から決める。
 
-関連：[../distribution-and-authority.md](../distribution-and-authority.md)、[../replication-and-presentation.md](../replication-and-presentation.md)、[../content-and-distribution.md](../content-and-distribution.md)。
+関連：[../architecture.md](../architecture.md)、[../replication-and-presentation.md](../replication-and-presentation.md)、[../content-and-distribution.md](../content-and-distribution.md)。
