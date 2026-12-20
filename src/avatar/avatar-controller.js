@@ -141,13 +141,13 @@ export class AvatarController {
           blinkClock: extrapolateBlinkClock(action.blinkClock, actionAge)
         };
     this.expression.update(dt, input);
-    // Action-specific facial motion must run after the shared expression controller.
-    // Otherwise its per-frame idle/emote update immediately overwrites the action's mouth pose.
+    if (this.local) this.updateLocalModel(dt, context ?? this.local.context());
+    else this.updateSharedModel(dt, action, actionAge);
+    // Apply action-specific facial motion last: both the expression controller and the
+    // shared/VRM runtime may write morph targets during their update steps above.
     const facialAction = context?.emote;
     if (facialAction?.def?.face && Number.isFinite(facialAction.t))
       facialAction.def.face(facialAction.t, context);
-    if (this.local) this.updateLocalModel(dt, context ?? this.local.context());
-    else this.updateSharedModel(dt, action, actionAge);
     // スキンと揺れものを反映した後に測る
     this.floorLift = context?.root && context.prone ? keepAboveFloor(context.root, context.actor) : 0;
   }
