@@ -15,7 +15,7 @@ import { createGarden } from './index.js';
 import { GARDEN, GARDEN_BOUNDS, PLACES, surfaceAt } from './layout.js';
 import { FOUNTAIN, PEN_TRAY_Y, PLAY, STAGE, rackHeight } from './features.js';
 import { createFountainSound } from './fountain-sound.js';
-import { APPLE_COUNT, APPLE_EAT_ACTION_ID, createAppleBasket, createAppleEatingAction, createAppleBasketAiGame } from './apple-basket.js';
+import { APPLE_COUNT, APPLE_EAT_ACTION_ID, APPLE_PICKUP_ACTION_ID, createAppleBasket, createAppleEatingAction, createApplePickupAction, setHeldAppleVisible, createAppleBasketAiGame } from './apple-basket.js';
 import { drawGardenMap } from './map.js';
 
 export const GARDEN_AREA = 'garden';
@@ -161,6 +161,7 @@ export function installGarden(app, group) {
       validate: value => Number.isInteger(value) && value >= 0 && value <= APPLE_COUNT
     });
     host.registries.register('avatar-action', APPLE_EAT_ACTION_ID, () => createAppleEatingAction());
+    host.registries.register('avatar-action', APPLE_PICKUP_ACTION_ID, () => createApplePickupAction(null, basket.root.position));
     const appleSnack = createAppleBasketAiGame({
       ai: () => host.plugins.get('ai-companion'),
       basket,
@@ -169,44 +170,73 @@ export function installGarden(app, group) {
     });
     host.registries.register('ai-game', 'garden-apple-snack', appleSnack);
     let eating = false;
+    let picking = false;
+    let returning = false;
+    let holdingApple = false;
     let eatingTime = 0;
     let appleConsumed = false;
     hooks.on('player:update', dt => {
-      if (!eating) return;
+      if (!eating && !picking && !returning) return;
       eatingTime += Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
-      if (!appleConsumed && eatingTime >= 0.62) {
+      if (eating && !appleConsumed && eatingTime >= 0.62) {
         basket.setRemaining(basket.remaining - 1);
         appleConsumed = true;
       }
-      if (eatingTime >= 2.25) eating = false;
+      if (picking && !appleConsumed && eatingTime >= 0.55) {
+        basket.setRemaining(basket.remaining - 1);
+        appleConsumed = true;
+      }
+      if (picking && eatingTime >= 1.05) { picking = false; holdingApple = true; }
+      if (returning && eatingTime >= 1.05) {
+        returning = false;
+        holdingApple = false;
+        setHeldAppleVisible(player, false);
+        basket.setRemaining(basket.remaining + 1);
+      }
+      if (eating && eatingTime >= 2.25) { eating = false; holdingApple = false; setHeldAppleVisible(player, false); }
     });
     host.registries.register('interactable', 'garden-apple-basket', {
       action: () => {
-        if (!inGarden() || host.plugins.get('portal')?.area() !== GARDEN_AREA || eating) return null;
-        if (basket.remaining === 0) {
+        if (!inGarden() || host.plugins.get('portal')?.area() !== GARDEN_AREA || eating || picking || returning) return null;
+        if (basket.remaining === 0 && !holdingApple) {
           return {
             target: basket.root.position,
             name: t('sample.garden.appleBasket'),
             verb: t('sample.garden.refillApples'),
             reach: 1.6,
             run: () => {
-              if (eating || basket.remaining !== 0) return;
+              if (eating || picking || returning || basket.remaining !== 0 || holdingApple) return;
               basket.setRemaining(APPLE_COUNT);
               showToast?.(t('sample.garden.applesRefilled'));
             }
           };
         }
+        if (holdingApple) {
+          return {
+            target: basket.root.position,
+            name: t('sample.garden.appleBasket'),
+            verb: 'りんごをカゴに戻す',
+            reach: 1.6,
+            run: () => {
+              if (!holdingApple || returning || eating || picking) return;
+              returning = true;
+              eatingTime = 0;
+              player.playEmote(APPLE_PICKUP_ACTION_ID, createApplePickupAction(player, basket.root.position, true), {});
+            }
+          };
+        }
+        if (basket.remaining < 1) return null;
         return {
           target: basket.root.position,
           name: t('sample.garden.appleBasket'),
-          verb: t('sample.garden.eatApple'),
+          verb: 'りんごを手に取る',
           reach: 1.6,
           run: () => {
-            if (eating || basket.remaining < 1) return;
-            eating = true;
+            if (holdingApple || eating || picking || returning || basket.remaining < 1) return;
+            picking = true;
             eatingTime = 0;
             appleConsumed = false;
-            player.playEmote(APPLE_EAT_ACTION_ID, createAppleEatingAction(player), {});
+            player.playEmote(APPLE_PICKUP_ACTION_ID, createApplePickupAction(player, basket.root.position), {});
           }
         };
       }
