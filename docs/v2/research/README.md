@@ -27,6 +27,7 @@ MetaRoom v2の設計判断に使う外部資料・論文・実装事例の調査
 - [World Streaming and Networking](world-streaming-and-networking.md)：Roblox Streaming、VRChatのState/Event/Ownership、Server Authorityと予測。
 - [Resource-Adaptive Runtime](resource-adaptive-runtime.md)：CPU・メモリ・GPU・帯域のトレードオフ、キャッシュ、圧縮、ストリーミング。
 - [Plugin API Interoperability](plugin-api-interoperability.md)：Provider / Consumer、前提Plugin、API Registry、依存関係、バージョニング。
+- [World Networks and Portals](world-networks-and-portals.md)：BungeeCord / VelocityのProxyと、独立ドメイン間のWorld Portal・接続引き継ぎの比較。
 
 ## 調査計画
 
