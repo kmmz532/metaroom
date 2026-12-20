@@ -535,10 +535,17 @@ export function createWhichShoji(group) {
           SHOJI_ORIGIN.z + z < shelter.bounds.maxZ + .38);
         return { side, x, z, blocked };
       }));
-      const chosen = candidates.find(candidate => !candidate.blocked) ?? candidates[0];
+      const chosen = candidates.find(candidate => !candidate.blocked) ?? candidates
+        .map(candidate => ({ ...candidate, clearance: Math.min(...shelters.filter(shelter => shelter.room === index)
+          .map(shelter => Math.hypot(
+            Math.max(shelter.bounds.minX - (SHOJI_ORIGIN.x + candidate.x), 0, SHOJI_ORIGIN.x + candidate.x - shelter.bounds.maxX),
+            Math.max(shelter.bounds.minZ - (SHOJI_ORIGIN.z + candidate.z), 0, SHOJI_ORIGIN.z + candidate.z - shelter.bounds.maxZ)
+          )), Infinity) }))
+        .sort((a, b) => b.clearance - a.clearance)[0];
       const { side, x, z } = chosen;
       const worldX = SHOJI_ORIGIN.x + x, worldZ = SHOJI_ORIGIN.z + z;
-      const behind = cutaways.find(({ area }) => area.minX <= worldX && area.maxX >= worldX &&
+      const wallX = SHOJI_ORIGIN.x + side * (HALF + .06);
+      const behind = cutaways.find(({ area }) => area.minX <= wallX && area.maxX >= wallX &&
         area.minZ <= worldZ && area.maxZ >= worldZ)?.full ?? part;
       box(behind, m.wood, x, 1.1, z, .16, .43, .31);
       const indicator = box(behind, m.bronze, x - side * .10, 1.1, z, .05, .13, .13);
