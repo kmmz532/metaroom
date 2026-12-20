@@ -53,6 +53,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   const isHost = () => !connected() || mp().isHost();
   let state = 'idle', versus = false, round = 0, best = 0;
   let angle = 0, targetAngle = Math.PI / 2, flash = 0, roundTime = 0, publishClock = 0;
+  let reaction = null, reactionTime = 0, reactionEmote = null, reactionEmoteTime = 0;
   let players = ['local'], scores = { local: 0 }, streaks = { local: 0 };
   let struck = [], results = { local: [] }, winner = null;
   const threshold = () => Math.max(0.34 - round * 0.018, 0.17);
@@ -134,6 +135,8 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     results = Object.fromEntries(players.map(id => [id, []]));
     struck = [];
     winner = null;
+    reaction = reactionEmote = null;
+    reactionTime = reactionEmoteTime = 0;
     state = 'playing';
     round = 0;
     roundTime = 0;
@@ -155,6 +158,12 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       const leaders = players.filter(id => scores[id] === top);
       winner = leaders.length === 1 ? leaders[0] : 'draw';
       best = Math.max(best, scores[selfId()] ?? 0);
+      if (players.includes(AI_ID)) {
+        reaction = winner === AI_ID ? 'joy' : winner === 'draw' ? 'surprised' : 'sad';
+        reactionEmote = winner === AI_ID ? 'cheer' : 'clap';
+        reactionTime = 3.2;
+        reactionEmoteTime = 1.35;
+      }
       buttonMaterial.color.setHex(0x75d9e8);
     } else {
       newTarget();
@@ -197,6 +206,12 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       streaks[id] = 0;
     }
     results[id][round] = perfect ? 'perfect' : hit;
+    if (id === AI_ID) {
+      reaction = hit ? 'joy' : 'sad';
+      reactionTime = 1.1;
+      reactionEmote = null;
+      reactionEmoteTime = 0;
+    }
     struck.push(id);
     if (id === selfId()) {
       cometMaterial.color.setHex(perfect ? 0xffd166 : hit ? 0x9be7a8 : 0xff8a8a);
@@ -294,23 +309,33 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   drawRanking();
   // MetAI joins through the same ai-game contract used by the other sample games.
   host.registries.register('ai-game', 'ai-test-meteor', {
-    active: () => state === 'playing' && group.visible && isHost() &&
+    active: () => (state === 'playing' || reactionTime > 0) && group.visible && isHost() &&
       ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true && Boolean(ai()?.participant?.()),
     paused: () => false,
     update: (body, order, dt, { people = [] } = {}) => {
-      joinAI(AI_ID);
-      const bias = Math.sin((round + 1) * 2.17) * 1.04;
-      const desired = targetAngle + threshold() * bias;
-      const direction = Math.sign(speed()) || 1;
-      const travel = ((desired - angle) * direction % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-      if (!struck.includes(AI_ID) && travel <= Math.abs(speed()) * Math.max(0, dt) + 0.012)
-        judge(AI_ID, angle);
+      if (state === 'playing') {
+        joinAI(AI_ID);
+        const bias = Math.sin((round + 1) * 2.17) * 1.04;
+        const desired = targetAngle + threshold() * bias;
+        const direction = Math.sign(speed()) || 1;
+        const travel = ((desired - angle) * direction % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        if (!struck.includes(AI_ID) && travel <= Math.abs(speed()) * Math.max(0, dt) + 0.012)
+          judge(AI_ID, angle);
+      }
+      const action = {};
+      if (ai()?.isFaceEnabled?.() !== false && reactionTime > 0 && reaction)
+        action.expression = reaction;
+      if (reactionEmote && reactionEmoteTime > 0) action.id = reactionEmote;
+      reactionTime = Math.max(0, reactionTime - dt);
+      reactionEmoteTime = Math.max(0, reactionEmoteTime - dt);
+      if (!reactionEmoteTime) reactionEmote = null;
       return {
         goal: { x: x + game.x, z: z + game.z + 1.55 },
         reach: 0.55,
         face: { x: x + game.x, z: z + game.z },
         friend: people[0],
-        order: 'wait'
+        order: 'wait',
+        action
       };
     },
     world: () => ({
