@@ -5,7 +5,7 @@ import { createKit, lamp, shrub, flowerBed } from '../garden/kit.js';
 import { sofa } from '../garden/furniture.js';
 import { createCasinoAnimations, createCasinoDealer } from './casino-animation.js';
 import { createHotelChandelier } from '../hotel-chandelier.js';
-import { CASINO_UPPER_FLOOR_Y, CASINO_STAIR_RISE, CASINO_STAIR_TREAD, CASINO_STAIR_STEPS, createCasinoCollisionBoxes, createCasinoVerticalSupports, slotStopRotation, tryStartCasinoSlotSpin } from './casino-layout.js';
+import { CASINO_UPPER_FLOOR_Y, CASINO_STAIR_RISE, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_START_Z, CASINO_STAIR_STEPS, createCasinoCollisionBoxes, createCasinoVerticalSupports, slotStopRotation, tryStartCasinoSlotSpin } from './casino-layout.js';
 
 const smooth = (value, from, to) => THREE.MathUtils.smoothstep(value, from, to);
 
@@ -421,23 +421,42 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   group.add(upperDecorRoot);
   const upperKit = createKit(upperDecorRoot, { x, z }, garden);
   colliders.push(...createCasinoCollisionBoxes({ x, z }), ...createCasinoVerticalSupports({ x, z }));
-  // 39 shallow 10 cm risers make a genuine, continuous staircase.
+  // A compact, comfortable stair replaces the oversized 39-step ramp.
+  // Each tread has a dark timber riser, brass nosing and a continuous stringer.
+  const stairX = -26.2;
+  const railLength = CASINO_STAIR_STEPS * CASINO_STAIR_TREAD;
   for (let i = 0; i < CASINO_STAIR_STEPS; i++) {
-    const centreZ = -9.8 - (i + 0.5) * CASINO_STAIR_TREAD;
+    const centreZ = CASINO_STAIR_START_Z - (i + 0.5) * CASINO_STAIR_TREAD;
     const topY = (i + 1) * CASINO_STAIR_RISE;
-    box(-26.3, topY - CASINO_STAIR_RISE / 2, centreZ,
-      2.4, CASINO_STAIR_RISE, CASINO_STAIR_TREAD + 0.025, i % 2 ? gold : paleGold);
-    if (i % 3 === 0) {
-      for (const side of [-1, 1]) box(-26.3 + side * 1.28, topY + 0.52, centreZ,
-        0.075, 1.04, 0.075, paleGold);
+    const treadDepth = CASINO_STAIR_TREAD + 0.025;
+    box(stairX, topY - CASINO_STAIR_RISE / 2, centreZ,
+      CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, treadDepth, i % 2 ? gold : paleGold);
+    box(stairX, topY - CASINO_STAIR_RISE + 0.012, centreZ,
+      CASINO_STAIR_WIDTH - 0.08, 0.024, treadDepth + 0.015, dark);
+    box(stairX, topY - 0.012, centreZ + CASINO_STAIR_TREAD / 2 - 0.018,
+      CASINO_STAIR_WIDTH - 0.06, 0.035, 0.045, paleGold);
+  }
+  const stairSlope = Math.atan(CASINO_UPPER_FLOOR_Y / railLength);
+  for (const side of [-1, 1]) {
+    const railX = stairX + side * (CASINO_STAIR_WIDTH / 2 - 0.06);
+    const stringer = addMesh(new THREE.BoxGeometry(0.16, 0.34, railLength + 0.12), dark,
+      railX, 1.70, CASINO_STAIR_START_Z - railLength / 2);
+    stringer.rotation.x = stairSlope;
+    const handrail = addMesh(new THREE.BoxGeometry(0.12, 0.12, railLength + 0.18), paleGold,
+      railX, CASINO_UPPER_FLOOR_Y / 2 + 0.96, CASINO_STAIR_START_Z - railLength / 2);
+    handrail.rotation.x = stairSlope;
+    for (let i = 0; i <= CASINO_STAIR_STEPS; i += 3) {
+      const zOffset = i * CASINO_STAIR_TREAD;
+      const y = i * CASINO_STAIR_RISE + 0.48;
+      box(railX, y, CASINO_STAIR_START_Z - zOffset,
+        0.075, 0.96, 0.075, paleGold);
     }
   }
-  const railLength = CASINO_STAIR_STEPS * CASINO_STAIR_TREAD;
-  for (const side of [-1, 1]) {
-    const rail = addMesh(new THREE.BoxGeometry(0.11, 0.11, railLength), paleGold,
-      -26.3 + side * 1.28, 2.52, -9.8 - railLength / 2);
-    rail.rotation.x = Math.atan(CASINO_UPPER_FLOOR_Y / railLength);
-  }
+  // A framed landing makes the transition to the VIP floor deliberate.
+  box(stairX, CASINO_UPPER_FLOOR_Y + 0.035, -19.55,
+    CASINO_STAIR_WIDTH + 0.28, 0.07, 0.78, gold);
+  box(stairX, CASINO_UPPER_FLOOR_Y + 0.078, -19.55,
+    CASINO_STAIR_WIDTH + 0.12, 0.018, 0.62, dark);
   // Guard rails along the upper floor's south edge, leaving the stair opening clear.
   box(-16.3, 4.48, -19.15, 17.0, 1.16, 0.16, paleGold);
   box(-27.95, 4.48, -19.15, 0.7, 1.16, 0.16, paleGold);
