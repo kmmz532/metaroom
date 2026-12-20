@@ -99,7 +99,7 @@ MetaRoomではLocalWorldServerがブラウザー内で動く可能性がある�
 
 - Core必須の基盤：Plugin HostやPlugin lifecycle等。これは `core/` 側。
 - Core同梱の標準Plugin：基本配布に含めることを選んだ機能。
-- MetaRoom ExtraPack：公式提供だがCoreには含めない任意機能。
+- 公式Plugin Pack：公式提供だがCoreには含めない任意Plugin群。
 - Community / Sample Plugin：利用者・制作者が別途導入するもの。
 - 実験・開発用Plugin：本番配布の前提にしないもの。
 
@@ -136,7 +136,7 @@ Plugin Pack構想と整合させ、個別Pluginの移動先は一括で決めな
 優先順位：
 
 1. `src/` 直下26ファイルの責務と配置先。
-2. `src/plugins/` 134ファイルのCore / Standard / ExtraPack / Sample分類。
+2. `src/plugins/` 134ファイルのCore基盤 / 標準Plugin / Plugin Pack候補 / Sample分類。
 3. `src/player/player.js` の入力、移動、着席、視点、Avatar連携の境界。
 4. `src/avatar/avatar-loader.js` の形式解析、データ変換、Runtime、表示の境界。
 5. `src/multiplayer/` と `src/plugins/multiplayer/` のProtocol / Transport / Plugin責務。
