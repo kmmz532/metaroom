@@ -134,5 +134,12 @@ export function buildLayout({ x, z, box, material }) {
       box(6 + side * 1.55, 0.002, openingZ, 2.4, 0.004, 0.075, route);
     }
   }
+  // Match the west-wing threshold to the gallery's internal door frames.
+  box(-6.05, 2.85, -12, 0.28, 0.3, 3.6, lintel);
+  for (const side of [-1, 1]) {
+    box(-6.05, 1.35, -12 + side * 1.86, 0.14, 2.7, 0.12, lintel);
+  }
+  // The campus pad starts at X=-5.8; stop the gallery inlay short of it.
+  box(-4.4, 0.002, -12, 2.4, 0.004, 0.075, route);
   return partitions;
 }
