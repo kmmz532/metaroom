@@ -27,7 +27,7 @@ export function installNetworkLab({ x, z, group, box, material, exhibit, hooks, 
   box(-52, 2, cz, 0.3, 4, 18, wall);
   box(cx, 2, -27, 22, 4, 0.3, wall);
   box(cx, 2, -9, 22, 4, 0.3, wall);
-  // The east wall has a 3.6 m opening aligned with a new doorway in the casino.
+  // The east wall has a wide opening facing the west-wing courtyard.
   box(-30, 2, -23.4, 0.3, 4, 7.2, wall);
   box(-30, 2, -12.6, 0.3, 4, 7.2, wall);
   for (const dz of [-19.8, -16.2]) {
@@ -74,8 +74,8 @@ export function installNetworkLab({ x, z, group, box, material, exhibit, hooks, 
   box(-41.55, 0.035, -18.0, 4.55, 0.018, 0.16, floorEdge);
   for (const dx of [-43.1, -41.7, -40.3]) {
     const arrow = addMesh(new THREE.ConeGeometry(0.18, 0.42, 3),
-      floorEdge, dx, 0.07, -18.0, -Math.PI / 2);
-    arrow.rotation.z = Math.PI / 2;
+      floorEdge, dx, 0.18, -18.0);
+    arrow.rotation.z = -Math.PI / 2;
   }
 
   // Station identifiers: raised enamel signs, readable before approaching each object.
@@ -98,7 +98,7 @@ export function installNetworkLab({ x, z, group, box, material, exhibit, hooks, 
     ctx.font = 'bold 46px sans-serif'; ctx.fillText('01  /  CABLE STATION', 512, 92);
     ctx.fillStyle = '#f5f8f8'; ctx.font = 'bold 68px sans-serif';
     ctx.fillText('LANケーブル準備', 512, 204);
-  }, -36.5, 2.8, -26.72);
+  }, -36.5, 2.72, -9.23, Math.PI);
   makeSign(2.9, 0.82, ctx => {
     ctx.textAlign = 'center'; ctx.fillStyle = '#80e4ed';
     ctx.font = 'bold 46px sans-serif'; ctx.fillText('02  /  RACK ZONE', 512, 88);
@@ -137,10 +137,13 @@ export function installNetworkLab({ x, z, group, box, material, exhibit, hooks, 
   signCtx.textAlign = 'center';
   signCtx.fillStyle = '#e7fbff';
   signCtx.font = 'bold 112px sans-serif';
-  signCtx.fillText('NETWORK LAB', 512, 145);
+  signCtx.fillText('NETWORK LAB', 512, 118);
+  signCtx.fillStyle = '#f4fbfa';
+  signCtx.font = 'bold 58px sans-serif';
+  signCtx.fillText('ネットワーク実習室', 512, 196);
   signCtx.fillStyle = '#83dce6';
-  signCtx.font = 'bold 42px sans-serif';
-  signCtx.fillText('MISSION 01  /  PHYSICAL LINK', 512, 230);
+  signCtx.font = 'bold 34px sans-serif';
+  signCtx.fillText('MISSION 01  /  LAN物理接続', 512, 260);
   const signTexture = new THREE.CanvasTexture(signCanvas);
   signTexture.colorSpace = THREE.SRGBColorSpace;
   addMesh(new THREE.PlaneGeometry(3.5, 1.1),
