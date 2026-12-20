@@ -10,6 +10,7 @@
 //     waypoint(from, position, destination): 省略可。次に向かう位置 { x, z }（既定は destination）。
 //       開口部へ斜めに寄るなど、まっすぐ歩けない場合に指定する
 //     canUse(): 省略可。そのときに使えるか
+//     approachRange: 操作を案内する距離（既定 4.5 m）
 //     prepare(dt, info): 省略可。通る前の動き（向きを変える・ドアを開けるなど）。終わったら true を返す
 //     finish(dt, info): 省略可。通った後の動き（ドアを閉めるなど）。終わったら true を返す
 //     teleport: true にすると、歩かずに destination へすぐ移る（離れた場所へつなぐポータルなど）
@@ -225,6 +226,11 @@ export default function portal({ actions = true, ...options }) {
               reach: near.reach ?? 0.62,
               approach: true,
               approachRange,
+              approachTarget: () => {
+                const current = anchorOf(near);
+                return current.clone?.() ?? current;
+              },
+              approachStopDistance: Math.max(0.12, (near.reach ?? 0.62) - 0.08),
               verb: call(near.verb) ?? context.t('worldLink.verb'),
               name: call(near.name) ?? near.id,
               run: () => api.use(near.id)
