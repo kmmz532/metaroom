@@ -13,9 +13,14 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
   root.position.set(position.x, position.y, position.z);
   parent.add(root);
 
-  const wicker = new THREE.MeshStandardMaterial({ color: 0xa66b35, roughness: 0.88 });
-  const wickerLight = new THREE.MeshStandardMaterial({ color: 0xc18a4e, roughness: 0.82 });
+  const wicker = new THREE.MeshStandardMaterial({ color: 0x98602f, roughness: 0.92 });
+  const wickerLight = new THREE.MeshStandardMaterial({ color: 0xc18a4e, roughness: 0.84 });
+  const wickerDark = new THREE.MeshStandardMaterial({ color: 0x754522, roughness: 0.94 });
   const baseMaterial = new THREE.MeshStandardMaterial({ color: 0x704321, roughness: 0.9 });
+  const liningMaterial = new THREE.MeshStandardMaterial({ color: 0xe6c98e, roughness: 1 });
+  const appleBlush = new THREE.MeshStandardMaterial({ color: 0xf5a05c, roughness: 0.48 });
+  const appleCalx = new THREE.MeshStandardMaterial({ color: 0x6b4a2d, roughness: 0.9 });
+  const leafVeinMaterial = new THREE.MeshStandardMaterial({ color: 0x9bb85a, roughness: 0.82 });
   const appleMaterials = [
     new THREE.MeshStandardMaterial({ color: 0xc92f2b, roughness: 0.34 }),
     new THREE.MeshStandardMaterial({ color: 0xe04a2f, roughness: 0.34 }),
@@ -43,6 +48,8 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
   ], 36);
   addMesh(bodyGeometry, wicker, 0, 0, 0);
   addMesh(new THREE.CylinderGeometry(0.205, 0.205, 0.035, 32), baseMaterial, 0, 0.025, 0);
+  const lining = addMesh(new THREE.CircleGeometry(0.205, 36), liningMaterial, 0, 0.047, 0);
+  lining.rotation.x = -Math.PI / 2;
 
   // Woven bands and upright ribs.
   for (const [radius, y, thickness] of [[0.25, 0.09, 0.008], [0.28, 0.16, 0.008], [0.31, 0.235, 0.012]]) {
@@ -50,11 +57,37 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
     band.rotation.x = Math.PI / 2;
   }
   const ribGeometry = new THREE.CylinderGeometry(0.009, 0.011, 0.19, 6);
-  for (let i = 0; i < 14; i++) {
-    const angle = (i / 14) * Math.PI * 2;
+  for (let i = 0; i < 18; i++) {
+    const angle = (i / 18) * Math.PI * 2;
     const radius = 0.267;
-    addMesh(ribGeometry, i % 2 ? wickerLight : wicker,
+    const rib = addMesh(ribGeometry, i % 2 ? wickerLight : wicker,
       Math.cos(angle) * radius, 0.13, Math.sin(angle) * radius);
+    rib.rotation.z = Math.cos(angle) * 0.08;
+    rib.rotation.x = Math.sin(angle) * 0.08;
+  }
+  // Fine interlaced horizontal strands make the basket read as woven, not molded.
+  for (let row = 0; row < 7; row++) {
+    const y = 0.065 + row * 0.027;
+    const radius = 0.232 + row * 0.011;
+    const points = [];
+    for (let step = 0; step <= 144; step++) {
+      const angle = step / 144 * Math.PI * 2;
+      const wave = Math.sin(angle * 9 + row * Math.PI) * 0.006;
+      points.push(new THREE.Vector3(
+        Math.cos(angle) * (radius + wave),
+        y + Math.sin(angle * 9 + row * Math.PI) * 0.006,
+        Math.sin(angle) * (radius + wave)
+      ));
+    }
+    const strand = addMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 144, 0.006, 5, true),
+      row % 2 ? wickerLight : wickerDark, 0, 0, 0);
+  }
+  // A wrapped rim and a pair of sturdy handle mounts.
+  const rim = addMesh(new THREE.TorusGeometry(0.309, 0.018, 9, 48), wickerLight, 0, 0.235, 0);
+  rim.rotation.x = Math.PI / 2;
+  for (const x of [-0.255, 0.255]) {
+    const mount = addMesh(new THREE.SphereGeometry(0.027, 10, 8), wickerDark, x, 0.22, -0.19);
+    mount.scale.set(0.8, 1.2, 0.7);
   }
 
   // A rounded handle behind the fruit.
@@ -70,24 +103,45 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
   addMesh(new THREE.TubeGeometry(handleCurve, 36, 0.014, 7, false), wickerLight, 0, 0, 0);
 
   const apples = [];
-  const appleGeometry = new THREE.SphereGeometry(0.12, 18, 14);
-  const stemGeometry = new THREE.CylinderGeometry(0.006, 0.008, 0.045, 6);
-  const leafGeometry = new THREE.SphereGeometry(0.035, 10, 7);
+  const stemGeometry = new THREE.CylinderGeometry(0.005, 0.008, 0.05, 7);
+  const leafGeometry = new THREE.SphereGeometry(0.034, 12, 8);
+  const veinGeometry = new THREE.CylinderGeometry(0.0018, 0.0018, 0.047, 5);
   const appleSpots = [
-    { x: -0.13, z: 0.045, y: 0.235 },
-    { x: 0.13, z: 0.045, y: 0.235 },
-    { x: 0, z: -0.105, y: 0.245 }
+    { x: -0.13, z: 0.045, y: 0.235, rotation: -0.22 },
+    { x: 0.13, z: 0.045, y: 0.235, rotation: 0.2 },
+    { x: 0, z: -0.105, y: 0.245, rotation: -0.08 }
   ];
   appleSpots.forEach((spot, index) => {
     const apple = new THREE.Group();
     apple.position.set(spot.x, spot.y, spot.z);
+    apple.rotation.y = spot.rotation;
     root.add(apple);
-    const fruit = addMesh(appleGeometry, appleMaterials[index], 0, 0.075, 0, apple);
-    fruit.scale.set(1, 1.05, 0.94);
-    addMesh(stemGeometry, stemMaterial, 0, 0.19, 0, apple);
-    const leaf = addMesh(leafGeometry, leafMaterial, 0.026, 0.19, 0.018, apple);
-    leaf.scale.set(1.4, 0.35, 0.65);
-    leaf.rotation.z = -0.35;
+    const geometry = new THREE.SphereGeometry(0.12, 28, 20);
+    const positions = geometry.attributes.position;
+    for (let vertex = 0; vertex < positions.count; vertex++) {
+      const x = positions.getX(vertex), y = positions.getY(vertex), z = positions.getZ(vertex);
+      const angle = Math.atan2(z, x);
+      const lobe = 1 + 0.035 * Math.cos(angle * 5);
+      const waist = 1 - 0.11 * Math.pow(Math.abs(y), 5);
+      const dimple = Math.pow(Math.max(0, y), 12) * 0.16;
+      positions.setXYZ(vertex, x * lobe * waist, y * (1 - dimple), z * lobe * waist);
+    }
+    geometry.computeVertexNormals();
+    const fruit = addMesh(geometry, appleMaterials[index], 0, 0.075, 0, apple);
+    fruit.scale.set(1, 1.08, 0.96);
+    // A soft warm blush and tiny calyx details give each fruit a less toy-like finish.
+    const blush = addMesh(new THREE.SphereGeometry(0.047, 12, 10), appleBlush, 0.058, 0.045, 0.074, apple);
+    blush.scale.set(1, 0.55, 0.22);
+    const stem = addMesh(stemGeometry, stemMaterial, 0, 0.188, 0, apple);
+    stem.rotation.z = index % 2 ? -0.18 : 0.16;
+    const leaf = addMesh(leafGeometry, leafMaterial, 0.032, 0.195, 0.018, apple);
+    leaf.scale.set(1.45, 0.3, 0.62);
+    leaf.rotation.z = -0.38;
+    const vein = addMesh(veinGeometry, leafVeinMaterial, 0.032, 0.196, 0.018, apple);
+    vein.scale.y = 0.72;
+    vein.rotation.z = -0.38;
+    const calyx = addMesh(new THREE.SphereGeometry(0.012, 8, 6), appleCalx, 0, -0.04, 0, apple);
+    calyx.scale.set(1, 0.35, 1);
     apples.push(apple);
   });
 
@@ -108,7 +162,7 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
       root.traverse(object => { if (object.geometry) geometries.add(object.geometry); });
       root.removeFromParent();
       for (const geometry of geometries) geometry.dispose();
-      for (const material of [wicker, wickerLight, baseMaterial, ...appleMaterials, stemMaterial, leafMaterial])
+      for (const material of [wicker, wickerLight, wickerDark, baseMaterial, liningMaterial, appleBlush, appleCalx, leafVeinMaterial, ...appleMaterials, stemMaterial, leafMaterial])
         material.dispose();
     }
   };
@@ -273,7 +327,6 @@ export function createAppleBasketAiGame({
     update(body, _order, dt, { people = [] } = {}) {
       if (state === 'idle' && distance(body.position, target) <= reach) {
         if (basket.remaining > 0) {
-          basket.setRemaining(basket.remaining - 1);
           state = 'eating';
           elapsed = 0;
           consumed = false;
