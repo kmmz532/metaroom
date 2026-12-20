@@ -22,7 +22,8 @@ v2 は一度に全てを書き換える計画ではない。現行コードと�
 | [object-model.md](object-model.md) | Object、Entity、AvatarEntity、ObjectGroup、ネスト、Prefab |
 | [runtime.md](runtime.md) | LocalWorldServer、RemoteWorldServer、Command、Event、同期 |
 | [distribution-and-authority.md](distribution-and-authority.md) | 軽量・分散型Runtime、Authority、P2P、拡張モデル |
-| [extensions.md](extensions.md) | Public Plugin API、Runtime Extension、Mixin-like Patching |
+| [extensions.md](extensions.md) | Public Plugin API、Plugin間API、Plugin Pack、Runtime Extension、Mixin-like Patching |
+| [world-navigation.md](world-navigation.md) | 異なるドメイン・運営者のWorld間を移動するPortal、接続引き継ぎ、ネットワーク連携 |
 | [replication-and-presentation.md](replication-and-presentation.md) | 意味的・決定的な状態同期、Seedによる動作生成、カスタムアニメーションのパーツ同期 |
 | [content-and-distribution.md](content-and-distribution.md) | World / Asset / Plugin Package、アバターライブラリ、分散運営 |
 | [migration.md](migration.md) | 現行実装からの段階的な移行、検証項目 |
