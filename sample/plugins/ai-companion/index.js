@@ -1025,6 +1025,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
         actor: () => (present() ? (body.isVisible() ? body.record : null) : guest?.body.isVisible() ? guest.body.record : null),
         participant: () => present() && body?.isVisible() ? { id: ID, name: displayName() } : guest?.body.isVisible() ? { id: ID, name: guest.name || t('aiCompanion.name') } : null,
         isEnabled: () => enabled,
+        isAuto: () => lobby === 'auto',
         setEnabled
       };
     }
