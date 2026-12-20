@@ -191,6 +191,7 @@ setup(context) {
 | `plugin:ready` | 通知 | プラグインの `id` |
 | `plugin:unload` | 通知 | プラグインの `id` |
 | `registry:<type>` | 通知 | `{ action, id, value }` |
+| `avatar:change` | 通知 | `{ name, isDefault, hasClothVariants }`。表示するアバターが変わったとき |
 | `avatar:custom` | 書き換え | カスタマイズの設定（`null`）と標準アバターの `id`。標準アバターを表示するときに反映する設定を返す |
 | `avatar:customize` | 通知 | 標準アバターの `id` とカスタマイズの設定。設定が変わったとき |
 | `chat:render` | 書き換え | 描画済みフラグ（初期値 `false`）、描画先 DOM 要素、発言文字列。描画した場合は `true` を返す |

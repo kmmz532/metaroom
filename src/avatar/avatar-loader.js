@@ -168,6 +168,8 @@ export function createAvatarLoader({
   const choice = () => (sources.has(state.root) && state.root !== defaultRoot ? 'custom' : selected);
   const sources = new WeakMap();
   let customDefinition = null;
+  // 設定の保存先。次のアバターを読み込む間は、選んだ id（selected）が表示中のアバターと異なる
+  let customId = '';
   // 表示中の標準のモデルが対応していなければ null
   const currentCustomization = () => (customDefinition && state.root === defaultRoot ? customization : null);
   const customization = {
@@ -179,7 +181,7 @@ export function createAvatarLoader({
     },
     set(value) {
       const done = state.customizer.set(value);
-      onCustomize(selected, state.customizer.value);
+      onCustomize(customId, state.customizer.value);
       return done;
     }
   };
@@ -373,6 +375,7 @@ export function createAvatarLoader({
       // カスタマイズの設定は、標準のモデルだけに反映する。読み込んだファイルでは標準の見た目にする
       state.customizer = createCustomizer(definition, model);
       customDefinition = definition;
+      customId = selected;
       if (loadingDefault) await state.customizer.set(customValue(selected));
     }
     // VRM でない場合は自然な A ポーズを適用する

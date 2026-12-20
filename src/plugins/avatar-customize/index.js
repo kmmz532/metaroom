@@ -25,7 +25,21 @@ export default function avatarCustomize({ player: { avatar, view }, storageKey =
       // 標準アバターを使っていなくても、引き継ぎの対象として登録する
       saved();
       const rotate = (dx, dy) => hooks.emit('look:rotate', { dx, dy });
-      const open = () => openCustomizeDialog({ dialog, t, avatar, view, rotate });
+      let edited = null; // 開いている画面が対象とするアバターの定義
+      const open = () => {
+        if (!openCustomizeDialog({ dialog, t, avatar, view, rotate })) return false;
+        edited = avatar.customization.definition;
+        dialog.onDialogClose(() => {
+          edited = null;
+        });
+        return true;
+      };
+      // 読み込みの完了などで別のアバターに変わったときは、新しいアバターを対象に開き直す
+      hooks.on('avatar:change', () => {
+        if (!edited || avatar.customization?.definition === edited) return;
+        dialog.closeDialog();
+        open();
+      });
       hooks.filter('avatar:custom', (value, id) => saved()[id] ?? value);
       hooks.on('avatar:customize', (id, value) => savePref(storageKey, { ...saved(), [id]: value }));
       // すでに表示しているアバターにも反映する

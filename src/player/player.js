@@ -177,7 +177,11 @@ export function createPlayer(
       )();
       return shadows;
     },
-    ...avatarOptions
+    ...avatarOptions,
+    onChange: (state) => {
+      avatarOptions.onChange?.(state);
+      hooks.emit('avatar:change', state);
+    }
   });
 
   // ---- キー入力 ----
