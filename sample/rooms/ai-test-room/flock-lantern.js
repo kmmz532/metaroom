@@ -5,14 +5,26 @@ import { starSkyTexture } from './texture-utils.js';
 // Flock Lantern: a hanging cloud of small glowing birds that steer by three simple rules
 // (separation, alignment, cohesion) and are pulled toward or pushed away from an attractor.
 // Visitors can gather the flock toward the lantern, or scatter it. Motion only runs while room H is visible.
+//
+// Multiplayer: the host runs the flock and sends the bird positions about eight times a second.
+// Other clients follow those positions. A gather or scatter request from any client goes to the host.
+// The AI (when enabled) gathers or scatters the flock on the host.
 const COUNT = 90;
 const RADIUS = 0.95;
 const CENTER_Y = 1.75;
 const MAX_SPEED = 1.4;
 const MIN_SPEED = 0.5;
 const NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 987.77];
+const STATE_EVERY = 0.125;
+const AI_ACT_EVERY = [6, 10];
 
-export function installFlockLantern({ x, z, group, box, material, wood, exhibit, hooks }) {
+export function installFlockLantern({ host, x, z, group, box, material, wood, exhibit, hooks }) {
+  const mp = () => host.plugins.get('multiplayer');
+  const ai = () => host.plugins.get('ai-companion');
+  const connected = () => mp()?.isConnected?.() === true;
+  const isHost = () => !connected() || mp().isHost();
+  const aiActive = () => ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true;
+
   const spot = roomPoint('H', -2.5, 1.5);
   const cx = x + spot.x, cz = z + spot.z;
 
@@ -40,7 +52,6 @@ export function installFlockLantern({ x, z, group, box, material, wood, exhibit,
   plate.position.set(cx, 0.95, cz + 1.25);
   group.add(plate);
 
-  // Hanging frame: a ring with three cords to a ceiling hook.
   // The brass ring glows while the flock is gathering or scattering.
   const ringMat = new THREE.MeshStandardMaterial({
     color: 0xd9b26f, roughness: 0.4, metalness: 0.6, emissive: 0xffb060, emissiveIntensity: 0.1,
@@ -78,15 +89,17 @@ export function installFlockLantern({ x, z, group, box, material, wood, exhibit,
   shade.position.set(cx, CENTER_Y, cz);
   group.add(shade);
 
-  const pos = [], vel = [];
+  const pos = [], vel = [], target = [];
   for (let i = 0; i < COUNT; i++) {
     const r = Math.random() * RADIUS * 0.8;
     const theta = Math.random() * Math.PI * 2, phi = Math.acos(2 * Math.random() - 1);
-    pos.push(new THREE.Vector3(
+    const p = new THREE.Vector3(
       cx + r * Math.sin(phi) * Math.cos(theta),
       CENTER_Y + r * Math.cos(phi),
       cz + r * Math.sin(phi) * Math.sin(theta)
-    ));
+    );
+    pos.push(p);
+    target.push(p.clone());
     vel.push(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.8));
   }
 
@@ -110,14 +123,33 @@ export function installFlockLantern({ x, z, group, box, material, wood, exhibit,
     o.stop(t + 1.25);
   };
 
+  const broadcastState = () => {
+    if (!connected() || !isHost()) return;
+    const p = [];
+    for (const v of pos) p.push(Math.round(v.x * 100) / 100, Math.round(v.y * 100) / 100, Math.round(v.z * 100) / 100);
+    hooks.emit('multiplayer:send', 'flock:state', { mode, p });
+  };
+  // Changes the mode. On a guest the request goes to the host, which then sends the new state to everyone.
+  const setMode = (next, announce = true) => {
+    if (next === mode) {
+      modeTime = 0;
+      return;
+    }
+    mode = next;
+    modeTime = 0;
+    if (next !== 'free') chime();
+    if (!announce) return;
+    if (isHost()) broadcastState();
+    else if (connected()) hooks.emit('multiplayer:send', 'flock:request', { mode: next });
+  };
+
   const dummy = new THREE.Object3D();
   const tmp = new THREE.Vector3();
   const centre = new THREE.Vector3(cx, CENTER_Y, cz);
 
-  const update = dt => {
+  // Host (and solo play): run the flock.
+  const simulate = dt => {
     modeTime += dt;
-    const glowTarget = mode === 'free' ? 0.1 : 0.9;
-    ringMat.emissiveIntensity += (glowTarget - ringMat.emissiveIntensity) * Math.min(1, dt * 4);
     const pull = mode === 'gather' ? 1.2 : mode === 'scatter' ? -1.6 : 0.25;
     for (let i = 0; i < COUNT; i++) {
       const p = pos[i], v = vel[i];
@@ -155,46 +187,98 @@ export function installFlockLantern({ x, z, group, box, material, wood, exhibit,
       if (speed > MAX_SPEED) v.multiplyScalar(MAX_SPEED / speed);
       else if (speed < MIN_SPEED) v.multiplyScalar(MIN_SPEED / Math.max(speed, 1e-6));
       p.addScaledVector(v, dt);
-
-      dummy.position.copy(p);
-      dummy.lookAt(p.clone().add(v));
-      dummy.updateMatrix();
-      birds.setMatrixAt(i, dummy.matrix);
     }
-    birds.instanceMatrix.needsUpdate = true;
     if (mode !== 'free' && modeTime > 2.5) {
       mode = 'free';
       modeTime = 0;
     }
   };
 
+  // Guests: move each bird toward the position the host last sent.
+  const follow = dt => {
+    const k = Math.min(1, dt * 10);
+    for (let i = 0; i < COUNT; i++) {
+      pos[i].lerp(target[i], k);
+      vel[i].lerp(tmp.subVectors(target[i], pos[i]).multiplyScalar(8), k);
+    }
+  };
+
+  const render = () => {
+    for (let i = 0; i < COUNT; i++) {
+      const p = pos[i];
+      dummy.position.copy(p);
+      dummy.lookAt(p.clone().add(vel[i]));
+      dummy.updateMatrix();
+      birds.setMatrixAt(i, dummy.matrix);
+    }
+    birds.instanceMatrix.needsUpdate = true;
+  };
+
+  const applyState = data => {
+    if (!Array.isArray(data?.p) || data.p.length !== COUNT * 3) return;
+    for (let i = 0; i < COUNT; i++) {
+      const o = i * 3;
+      target[i].set(data.p[o], data.p[o + 1], data.p[o + 2]);
+    }
+    setMode(data.mode === 'gather' || data.mode === 'scatter' ? data.mode : 'free', false);
+  };
+
+  let stateClock = 0;
+  let aiClock = 0;
+  let aiNext = 8;
   hooks.on('frame', dt => {
     if (!group.visible) return;
-    update(Math.min(dt, 0.05));
+    const step = Math.min(dt, 0.05);
+    if (connected() && !isHost()) {
+      follow(step);
+    } else {
+      simulate(step);
+      if (connected()) {
+        stateClock += step;
+        if (stateClock >= STATE_EVERY) {
+          stateClock = 0;
+          broadcastState();
+        }
+      }
+      if (aiActive()) {
+        aiClock += step;
+        if (aiClock >= aiNext) {
+          aiClock = 0;
+          aiNext = AI_ACT_EVERY[0] + Math.random() * (AI_ACT_EVERY[1] - AI_ACT_EVERY[0]);
+          setMode(Math.random() < 0.5 ? 'gather' : 'scatter');
+        }
+      }
+    }
+    render();
+    ringMat.emissiveIntensity += ((mode === 'free' ? 0.1 : 0.9) - ringMat.emissiveIntensity) * Math.min(1, step * 4);
   });
   // Start the flock at a varied scatter so the first visit already looks alive.
-  update(0.016);
+  simulate(0.016);
+  render();
+
+  // ---- Network --------------------------------------------------------------
+  hooks.on('multiplayer:event', (name, data, { id }) => {
+    if (!connected()) return;
+    if (isHost()) {
+      if (name === 'flock:request' && mp().members().includes(id) && (data?.mode === 'gather' || data?.mode === 'scatter'))
+        setMode(data.mode, true);
+    } else if (id === mp().hostId() && name === 'flock:state') {
+      applyState(data);
+    }
+  });
 
   exhibit('ai-test-flock-lantern-gather', () => ({
     target: { x: cx - 1.2, z: cz },
     reach: 0.9,
     name: 'Flock Lantern',
     verb: 'Gather',
-    run: () => {
-      mode = 'gather';
-      modeTime = 0;
-      chime();
-    },
+    run: () => setMode('gather'),
   }));
   exhibit('ai-test-flock-lantern-scatter', () => ({
     target: { x: cx + 1.2, z: cz },
     reach: 0.9,
     name: 'Flock Lantern',
     verb: 'Scatter',
-    run: () => {
-      mode = 'scatter';
-      modeTime = 0;
-      chime();
-    },
+    run: () => setMode('scatter'),
   }));
 }
