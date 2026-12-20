@@ -179,14 +179,14 @@ export function installNetworkCampus({ x, z, group, box, material, colliders }) 
   const kit = createKit(decorRoot, { x, z }, garden);
   flowerBed(kit, garden, -44, -5.6, { width: 13, depth: 1.2, columns: 7, rows: 1 });
   flowerBed(kit, garden, -46, -66.1, { width: 13, depth: 1.15, columns: 7, rows: 1, offset: 2 });
-  flowerBed(kit, garden, -5.5, -65.2, { width: 1.0, depth: 7.6, columns: 1, rows: 3, offset: 1 });
+  flowerBed(kit, garden, -21, -65.2, { width: 12, depth: 1.15, columns: 7, rows: 1, offset: 1 });
   for (const [dx, dz, variant] of [
     [-53.2, -12, 0], [-53.2, -25, 1], [-53.2, -47, 2],
     [-39, -5.5, 1], [-27, -66.0, 2], [-16, -66.0, 0]
   ]) shrub(kit, garden, dx, dz, variant);
   for (const [dx, dz] of [
     [-53.3, -5.5], [-53.3, -36], [-53.3, -65],
-    [-40, -66], [-4.8, -45.5], [-4.8, -61]
+    [-40, -66]
   ]) lamp(kit, garden, dx, dz);
   colliders.push(...kit.colliders);
 
