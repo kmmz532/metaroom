@@ -181,6 +181,30 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
   scoreboard.position.set(bx, BASE_Y + H + 0.26, bz + 0.01);
   group.add(scoreboard);
 
+  // Nameplate beside the board, credited to the model that wrote this exhibit.
+  const plateCanvas = document.createElement('canvas');
+  plateCanvas.width = 512;
+  plateCanvas.height = 160;
+  const pctx = plateCanvas.getContext('2d');
+  pctx.fillStyle = 'rgba(20, 24, 32, 0.9)';
+  pctx.fillRect(0, 0, 512, 160);
+  pctx.strokeStyle = '#7fe0b0';
+  pctx.lineWidth = 6;
+  pctx.strokeRect(8, 8, 496, 144);
+  pctx.textAlign = 'center';
+  pctx.fillStyle = '#ffffff';
+  pctx.font = 'bold 36px sans-serif';
+  pctx.fillText('Peg Drop', 256, 64);
+  pctx.fillStyle = '#7fe0b0';
+  pctx.font = '24px sans-serif';
+  pctx.fillText('by Claude Haiku 5.5', 256, 116);
+  const plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.6, 0.19),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(plateCanvas), side: THREE.DoubleSide })
+  );
+  plate.position.set(bx - W / 2 - 0.42, 0.95, bz + 0.02);
+  group.add(plate);
+
   // ---- Match state ----------------------------------------------------------
   let match = null;      // { id, players, seed, seq, total, scores }
   let matchCounter = 0;
@@ -216,11 +240,10 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
     const scoreLine = match ? match.players.map(id => `${label(id)} ${match.scores[id]}`).join('   ') : '';
     sctx.fillText(scoreLine, 256, 92);
     sctx.fillStyle = '#9fb3c8';
-    sctx.font = '20px sans-serif';
-    const turnLine = match ? `Turn ${Math.min(match.seq + 1, match.total)}/${match.total}  ·  ` : '';
-    const resultLine = lastResult ? `Last: ${label(lastResult.id)} slot ${lastResult.slot + 1} (+${lastResult.value})` : `Aim ${aim + 1}`;
-    sctx.fillText(turnLine + resultLine, 256, 124);
-    sctx.fillText('Peg Drop · by Claude Haiku 5.5', 256, 150);
+    sctx.font = '22px sans-serif';
+    const turnLine = match ? `Turn ${Math.min(match.seq + 1, match.total)}/${match.total}` : `Aim ${aim + 1}`;
+    const resultLine = lastResult ? `Last: slot ${lastResult.slot + 1} (+${lastResult.value})` : '';
+    sctx.fillText(resultLine ? `${turnLine}  ·  ${resultLine}` : turnLine, 256, 128);
     scoreTexture.needsUpdate = true;
   };
 
@@ -243,6 +266,8 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
   };
   const marbleGeo = new THREE.SphereGeometry(MARBLE_R, 16, 12);
   const marbleMat = new THREE.MeshStandardMaterial({ color: 0xe85d75, roughness: 0.2, metalness: 0.1 });
+  // AI marbles are violet, so a visitor can see the AI is the one dropping.
+  const aiMarbleMat = new THREE.MeshStandardMaterial({ color: 0xb58cff, roughness: 0.2, metalness: 0.1, emissive: 0x3a1f66 });
 
   // ---- Turn flow ------------------------------------------------------------
   const startMatch = (players, seed) => {
@@ -263,7 +288,8 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
   const hostStart = () => {
     if (match && match.seq < match.total) return;
     const players = [...new Set([selfId(), ...(connected() ? mp().members() : [])])];
-    if (aiActive()) players.push(AI_ID);
+    // The AI only takes a seat while this room is visible, which is the same rule the AI's turns follow.
+    if (aiActive() && group.visible) players.push(AI_ID);
     const seed = (Math.random() * 0xffffffff) >>> 0;
     startMatch(players, seed);
     if (connected()) hooks.emit('multiplayer:send', 'peg-drop:start', { players, seed });
@@ -277,7 +303,7 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
     const m = createMarble(aimIndex, dropSeed(match.seed, seq));
     m.id = id;
     m.matchId = match.id;
-    m.mesh = new THREE.Mesh(marbleGeo, marbleMat);
+    m.mesh = new THREE.Mesh(marbleGeo, id === AI_ID ? aiMarbleMat : marbleMat);
     group.add(m.mesh);
     marbles.push(m);
     drawScore();
@@ -376,7 +402,7 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
     }
 
     const myTurn = currentId() === selfId();
-    markerMat.color.setHex(myTurn ? 0x7fe0b0 : 0x888888);
+    markerMat.color.setHex(myTurn ? 0x7fe0b0 : currentId() === AI_ID ? 0xb58cff : 0x888888);
     flashes.forEach((f, i) => {
       flashes[i] = Math.max(0, f - dt * 1.5);
       slotLights[i].material.emissiveIntensity = flashes[i] * 2.5;
