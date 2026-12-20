@@ -407,5 +407,24 @@
   "sample.factory.loadBelt": "鉱石をベルトに載せる",
   "sample.factory.beltFull": "ベルトが満杯",
   "sample.factory.beltLoaded": "鉱石を搬送ベルトに載せた。",
-  "sample.factory.oreDelivered": "鉱石が溶鉱炉の前に届いた。"
-}
+  "sample.factory.oreDelivered": "鉱石が溶鉱炉の前に届いた。",
+  "sample.aiTest.network.room": "ネットワーク実習室",
+  "sample.aiTest.network.cable.name": "LANケーブル",
+  "sample.aiTest.network.cable.pick": "ケーブルを手に取る",
+  "sample.aiTest.network.cable.putBack": "ケーブルを戻す",
+  "sample.aiTest.network.cable.unplug": "接続を外してケーブルを戻す",
+  "sample.aiTest.network.server.name": "サーバー",
+  "sample.aiTest.network.server.port": "サーバー LANポート（ETH0）",
+  "sample.aiTest.network.switch.name": "L2スイッチ",
+  "sample.aiTest.network.switch.port": "スイッチ ポート {port}",
+  "sample.aiTest.network.port.connect": "このポートに挿す",
+  "sample.aiTest.network.port.linked": "接続済み",
+  "sample.aiTest.network.status.ready": "LANケーブルを手に取り、サーバーとスイッチを接続しよう。",
+  "sample.aiTest.network.status.cableTaken": "ケーブルを持った。最初のポートを選ぼう。",
+  "sample.aiTest.network.status.takeCable": "先にLANケーブルを手に取ろう。",
+  "sample.aiTest.network.status.firstEnd": "{device} に挿した。反対側の機器のポートを選ぼう。",
+  "sample.aiTest.network.status.chooseOther": "反対側の機器を選ぼう。",
+  "sample.aiTest.network.status.link": "LINK UP：サーバーとスイッチが接続された！",
+  "sample.aiTest.network.status.unplugged": "LANケーブルを取り外した。",
+  "sample.aiTest.network.status.already": "すでに接続されている。ケーブルを外してからやり直そう。"
+}\n
