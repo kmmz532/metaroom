@@ -720,6 +720,7 @@ export function createAvatarExchange({
     const relative = scale / (ref.heightScaleBase || 1);
     ref.root.scale.copy(ref.baseScale).multiplyScalar(relative);
     ref.root.updateMatrixWorld(true);
+    ref.controller?.springs?.reset?.();
     ref.height = ref.baseHeight * relative;
     if (ref.rig && Number.isFinite(ref.baseHipY)) ref.rig.hipY = ref.baseHipY * relative;
     if (ref.controller) ref.controller.height = ref.height;
