@@ -1,17 +1,28 @@
 import * as THREE from 'three';
+import { surface, surfaceUV } from '../surfaces.js';
 
-export function installNetworkLab({ x, z, group, box, material, exhibit, hooks, text, colliders }) {
-  const cx = -41, cz = -18;
-  const wall = material(0x253747), inner = material(0x354b5c);
-  const trim = material(0x53c9d8), dark = material(0x101c29);
-  const floor = material(0x46535d), metal = material(0x687987);
-  const floorZone = material(0x263b47), floorEdge = material(0xc99a43);
-  const deskWood = material(0x72543e), panelMat = material(0x1b2b38);
-  const rubber = material(0x17232c);
-  const serverMat = material(0x263747), switchMat = material(0x304d62);
-  const socketMat = material(0x101820);
-  const gold = material(0xd4a45e);
-  const brass = gold;
+export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders }) {
+  // Architectural palette: warm plaster, mineral floor, timber worktop and painted steel.
+  const finish = (color, kind, options = {}) => surface(new THREE.MeshStandardMaterial({
+    color, roughness: 0.88, ...options
+  }), kind);
+  const wall = finish(0xd9d9d1, 'plaster');
+  const wallPanel = finish(0xb5bfbd, 'panel');
+  const featurePanel = finish(0x263946, 'panel', { roughness: 0.72, metalness: 0.12 });
+  const ceiling = finish(0xe1e3de, 'ceiling');
+  const floor = finish(0xa8afb0, 'concrete');
+  const rubber = finish(0x394750, 'velvet');
+  const steel = finish(0x66737a, 'steel', { metalness: 0.28, roughness: 0.62 });
+  const blackSteel = finish(0x202a31, 'steel', { metalness: 0.24, roughness: 0.7 });
+  const deskWood = finish(0x98734d, 'wood', { roughness: 0.82 });
+  const brass = finish(0xb58a4c, 'brass', { metalness: 0.42, roughness: 0.48 });
+  const socket = finish(0x111a20, 'velvet');
+  const serverMat = finish(0x283641, 'panel', { metalness: 0.18, roughness: 0.66 });
+  const switchMat = finish(0x354752, 'panel', { metalness: 0.2, roughness: 0.58 });
+  const lightFrame = finish(0x6b7779, 'steel', { metalness: 0.18, roughness: 0.5 });
+  const tileLine = finish(0x65757a, 'steel', { metalness: 0.08, roughness: 0.84 });
+  const accent = finish(0x3f8290, 'panel', { metalness: 0.12, roughness: 0.58 });
+
   const addMesh = (geometry, mat, dx, y, dz, ry = 0) => {
     const mesh = new THREE.Mesh(geometry, mat);
     mesh.position.set(x + dx, y, z + dz);
@@ -21,166 +32,146 @@ export function installNetworkLab({ x, z, group, box, material, exhibit, hooks, 
     group.add(mesh);
     return mesh;
   };
+  const box = (dx, y, dz, w, h, d, mat, ry = 0) => {
+    const geometry = new THREE.BoxGeometry(w, h, d);
+    if (mat.userData.surface) surfaceUV(geometry, mat);
+    return addMesh(geometry, mat, dx, y, dz, ry);
+  };
+  const plane = (dx, y, dz, w, h, mat, ry = 0) => {
+    const geometry = new THREE.PlaneGeometry(w, h);
+    if (mat.userData.surface) surfaceUV(geometry, mat);
+    return addMesh(geometry, mat, dx, y, dz, ry);
+  };
 
-  // A compact industrial room directly west of the casino.
-  box(cx, -0.1, cz, 22, 0.2, 18, floor);
-  box(cx, 0.015, cz, 18.8, 0.025, 15.1, inner);
-  box(-52, 2, cz, 0.3, 4, 18, wall);
-  box(cx, 2, -27, 22, 4, 0.3, wall);
-  box(cx, 2, -9, 22, 4, 0.3, wall);
-  // The east wall has a wide opening facing the west-wing courtyard.
+  // Room shell. The main entrance remains open on the east side.
+  box(-41, -0.1, -18, 22, 0.2, 18, floor);
+  box(-41, 0.014, -18, 21.3, 0.025, 17.3, floor);
+  box(-52, 2, -18, 0.3, 4, 18, wall);
+  box(-41, 2, -27, 22, 4, 0.3, wall);
+  box(-41, 2, -9, 22, 4, 0.3, wall);
   box(-30, 2, -23.4, 0.3, 4, 7.2, wall);
   box(-30, 2, -12.6, 0.3, 4, 7.2, wall);
-  for (const dz of [-19.8, -16.2]) {
-    box(-30, 1.95, dz, 0.38, 3.9, 0.22, trim);
-    box(-30.04, 0.16, dz, 0.52, 0.24, 0.34, gold);
-  }
-  box(-30, 3.88, -18, 0.42, 0.2, 3.9, gold);
-  box(-29.5, 0.055, -18, 1.0, 0.11, 3.6, trim);
-  // Finished interior: layered wall wainscoting, acoustic ceiling and a clear entrance frame.
-  box(cx, 3.98, cz, 21.8, 0.16, 17.8, dark);
-  for (const dz of [-26.62, -9.38]) {
-    box(cx, 0.38, dz, 21.2, 0.72, 0.12, inner);
-    box(cx, 0.79, dz, 21.2, 0.07, 0.16, trim);
-    box(cx, 3.68, dz, 21.2, 0.16, 0.12, dark);
-    box(cx, 3.54, dz, 21.2, 0.045, 0.08, trim);
-  }
-  for (const dx of [-51.82, -30.18]) {
-    box(dx, 0.38, cz, 0.12, 0.72, 17.1, inner);
-    box(dx, 0.79, cz, 0.16, 0.07, 17.1, trim);
-    box(dx, 3.68, cz, 0.12, 0.16, 17.1, dark);
-  }
-  // Ceiling coffers and ventilation panels give the room a finished technical-facility look.
-  for (const dx of [-49.5, -45.5, -41.5, -37.5, -33.5]) {
-    box(dx, 3.88, -18, 2.8, 0.045, 0.32, panelMat);
-    box(dx, 3.875, -18, 2.2, 0.018, 0.08, trim);
-  }
-  box(-32.8, 3.86, -18, 1.8, 0.06, 2.4, panelMat);
-  for (let i = 0; i < 7; i++) box(-32.8, 3.82, -18.9 + i * 0.3, 1.5, 0.025, 0.045, metal);
+  box(-41, 3.98, -18, 21.8, 0.12, 17.8, ceiling);
 
-  // Two clearly separated work zones with yellow safety borders and a marked service aisle.
-  box(-46.7, 0.022, -18, 6.0, 0.044, 7.1, rubber);
-  box(-46.7, 0.048, -18, 5.72, 0.018, 6.82, floorZone);
-  box(-46.7, 0.061, -21.35, 5.72, 0.025, 0.055, floorEdge);
-  box(-46.7, 0.061, -14.65, 5.72, 0.025, 0.055, floorEdge);
-  box(-49.42, 0.061, -18, 0.055, 0.025, 6.7, floorEdge);
-  box(-43.98, 0.061, -18, 0.055, 0.025, 6.7, floorEdge);
-  box(-36.5, 0.022, -22.65, 6.2, 0.044, 5.0, rubber);
-  box(-36.5, 0.048, -22.65, 5.92, 0.018, 4.72, floorZone);
-  box(-36.5, 0.061, -25.0, 5.92, 0.025, 0.055, floorEdge);
-  box(-36.5, 0.061, -20.3, 5.92, 0.025, 0.055, floorEdge);
-  box(-39.42, 0.061, -22.65, 0.055, 0.025, 4.65, floorEdge);
-  box(-33.58, 0.061, -22.65, 0.055, 0.025, 4.65, floorEdge);
-  // A yellow floor cable-route stripe connects the cable station to the equipment rack.
-  box(-41.55, 0.035, -18.0, 4.55, 0.018, 0.16, floorEdge);
-  for (const dx of [-43.1, -41.7, -40.3]) {
-    const arrow = addMesh(new THREE.ConeGeometry(0.18, 0.42, 3),
-      floorEdge, dx, 0.18, -18.0);
-    arrow.rotation.z = -Math.PI / 2;
+  // Continuous wall base, panel joints and corner protection.
+  for (const dz of [-26.78, -9.22]) {
+    box(-41, 0.42, dz, 21.15, 0.78, 0.11, wallPanel);
+    box(-41, 0.84, dz, 21.15, 0.055, 0.14, accent);
+    box(-41, 3.58, dz, 21.15, 0.12, 0.12, wallPanel);
+    box(-41, 3.48, dz, 21.15, 0.025, 0.07, brass);
+  }
+  box(-51.78, 0.42, -18, 0.12, 0.78, 17.15, wallPanel);
+  box(-51.78, 0.84, -18, 0.14, 0.055, 17.15, accent);
+  box(-30.22, 0.42, -18, 0.12, 0.78, 17.15, wallPanel);
+  box(-30.22, 0.84, -18, 0.14, 0.055, 17.15, accent);
+  for (const dx of [-51.6, -30.4]) {
+    box(dx, 1.95, -26.72, 0.14, 3.65, 0.16, steel);
+    box(dx, 1.95, -9.28, 0.14, 3.65, 0.16, steel);
   }
 
-  // Station identifiers: raised enamel signs, readable before approaching each object.
-  const makeSign = (width, height, draw, dx, y, dz, rotation = 0) => {
+  // A darker, acoustically panelled backing makes the equipment rack the focal point.
+  box(-51.74, 1.98, -17.8, 0.13, 3.25, 8.2, featurePanel);
+  for (const dz of [-21.7, -19.75, -17.8, -15.85, -13.9]) {
+    box(-51.64, 1.98, dz, 0.08, 3.1, 0.035, steel);
+  }
+  box(-51.63, 3.63, -17.8, 0.09, 0.08, 8.25, brass);
+  box(-51.63, 0.34, -17.8, 0.09, 0.08, 8.25, brass);
+
+  // Ceiling grid and diffusers: six evenly spaced fixtures, not decorative neon strips.
+  for (const dx of [-47.3, -41.0, -34.7]) {
+    for (const dz of [-22.2, -13.8]) {
+      box(dx, 3.86, dz, 2.55, 0.08, 0.82, lightFrame);
+      const diffuser = addMesh(new THREE.BoxGeometry(2.38, 0.035, 0.66),
+        new THREE.MeshBasicMaterial({ color: 0xf5f1df }), dx, 3.805, dz);
+      diffuser.material.toneMapped = false;
+      box(dx, 3.77, dz, 2.42, 0.018, 0.70, accent);
+    }
+  }
+  const ambient = new THREE.HemisphereLight(0xfff7e9, 0x697780, 0.48);
+  group.add(ambient);
+  const rackLight = new THREE.PointLight(0xffe8c5, 24, 12, 2);
+  rackLight.position.set(x - 48.1, 3.35, z - 18.0);
+  group.add(rackLight);
+  const deskLight = new THREE.PointLight(0xffedcf, 28, 13, 2);
+  deskLight.position.set(x - 36.5, 3.25, z - 22.8);
+  group.add(deskLight);
+
+  // Practical floor plan: a marked rack bay, cable-preparation bay and an unobstructed aisle.
+  box(-48.2, 0.035, -18, 6.8, 0.07, 7.7, rubber);
+  box(-48.2, 0.075, -18, 6.55, 0.018, 7.45, featurePanel);
+  box(-36.5, 0.035, -22.8, 6.6, 0.07, 5.4, rubber);
+  box(-36.5, 0.075, -22.8, 6.35, 0.018, 5.15, wallPanel);
+  // The aisle has its own finish and stays clear between both work areas.
+  box(-42.3, 0.022, -18, 4.3, 0.044, 15.2, floor);
+  // Subtle, warm inlays trace a single route from the rack to the workbench.
+  box(-44.95, 0.057, -18, 5.8, 0.018, 0.045, brass);
+  box(-42.05, 0.057, -19.85, 0.045, 0.018, 3.7, brass);
+  box(-40.55, 0.057, -21.68, 3.0, 0.018, 0.045, brass);
+  for (const dx of [-46.6, -44.5, -42.4]) {
+    const marker = addMesh(new THREE.ConeGeometry(0.11, 0.24, 3), brass, dx, 0.09, -18.0);
+    marker.rotation.z = -Math.PI / 2;
+  }
+  // Fine expansion joints keep the remaining floor from reading as one empty slab.
+  for (const dx of [-39.5, -33.5]) {
+    box(dx, 0.030, -15.6, 0.018, 0.008, 1.1, tileLine);
+    box(dx, 0.030, -12.2, 0.018, 0.008, 1.1, tileLine);
+  }
+  for (const dz of [-24.8, -11.2]) {
+    box(-31.8, 0.030, dz, 1.1, 0.008, 0.018, tileLine);
+    box(-35.2, 0.030, dz, 1.1, 0.008, 0.018, tileLine);
+  }
+
+  // A reusable enamel sign. Canvas text stays crisp at room scale.
+  const sign = (width, height, draw, dx, y, dz, rotation = 0) => {
     const canvas = document.createElement('canvas');
-    canvas.width = 1024; canvas.height = 320;
+    canvas.width = 1024;
+    canvas.height = 320;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#122430'; ctx.fillRect(0, 0, 1024, 320);
-    ctx.strokeStyle = '#70dbe4'; ctx.lineWidth = 12; ctx.strokeRect(15, 15, 994, 290);
+    ctx.fillStyle = '#172833';
+    ctx.fillRect(0, 0, 1024, 320);
+    ctx.strokeStyle = '#b58a4c';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(15, 15, 994, 290);
     draw(ctx);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    const mesh = addMesh(new THREE.PlaneGeometry(width, height),
+    texture.anisotropy = 4;
+    return addMesh(new THREE.PlaneGeometry(width, height),
       new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }),
       dx, y, dz, rotation);
-    return mesh;
   };
-  makeSign(3.25, 1.0, ctx => {
-    ctx.textAlign = 'center'; ctx.fillStyle = '#80e4ed';
-    ctx.font = 'bold 46px sans-serif'; ctx.fillText('01  /  CABLE STATION', 512, 92);
-    ctx.fillStyle = '#f5f8f8'; ctx.font = 'bold 68px sans-serif';
-    ctx.fillText('LANケーブル準備', 512, 204);
-  }, -36.5, 2.72, -9.23, Math.PI);
-  makeSign(2.9, 0.82, ctx => {
-    ctx.textAlign = 'center'; ctx.fillStyle = '#80e4ed';
-    ctx.font = 'bold 46px sans-serif'; ctx.fillText('02  /  RACK ZONE', 512, 88);
-    ctx.fillStyle = '#f5f8f8'; ctx.font = 'bold 61px sans-serif';
-    ctx.fillText('サーバー・スイッチ', 512, 202);
-  }, -46.7, 3.55, -15.6, Math.PI / 2);
 
-  // Wall ribs, illuminated floor guides and suspended light bars.
-  for (const dz of [-25.4, -22.6, -13.4, -10.6]) {
-    box(-51.78, 1.95, dz, 0.12, 3.55, 0.18, trim);
-  }
-  for (const dx of [-49.5, -44, -38.5, -33]) {
-    box(dx, 0.03, -26.78, 0.08, 0.035, 0.28, trim);
-    box(dx, 0.03, -9.22, 0.08, 0.035, 0.28, trim);
-  }
-  for (const dx of [-48, -43.5, -39, -34.5]) {
-    box(dx, 3.62, -18, 3.25, 0.08, 0.18, dark);
-    const lamp = addMesh(new THREE.BoxGeometry(2.85, 0.055, 0.62),
-      new THREE.MeshBasicMaterial({ color: 0xc8fbff }), dx, 3.56, -18);
-    lamp.material.toneMapped = false;
-  }
-
-  // Door-facing sign: visible from the casino as well as from the passage.
-  const signCanvas = document.createElement('canvas');
-  signCanvas.width = 1024;
-  signCanvas.height = 320;
-  const signCtx = signCanvas.getContext('2d');
-  const signGradient = signCtx.createLinearGradient(0, 0, 1024, 320);
-  signGradient.addColorStop(0, '#142433');
-  signGradient.addColorStop(1, '#24536a');
-  signCtx.fillStyle = signGradient;
-  signCtx.fillRect(0, 0, 1024, 320);
-  signCtx.strokeStyle = '#68dce8';
-  signCtx.lineWidth = 12;
-  signCtx.strokeRect(18, 18, 988, 284);
-  signCtx.textAlign = 'center';
-  signCtx.fillStyle = '#e7fbff';
-  signCtx.font = 'bold 112px sans-serif';
-  signCtx.fillText('NETWORK LAB', 512, 118);
-  signCtx.fillStyle = '#f4fbfa';
-  signCtx.font = 'bold 58px sans-serif';
-  signCtx.fillText('ネットワーク実習室', 512, 196);
-  signCtx.fillStyle = '#83dce6';
-  signCtx.font = 'bold 34px sans-serif';
-  signCtx.fillText('MISSION 01  /  LAN物理接続', 512, 260);
-  const signTexture = new THREE.CanvasTexture(signCanvas);
-  signTexture.colorSpace = THREE.SRGBColorSpace;
-  addMesh(new THREE.PlaneGeometry(3.5, 1.1),
-    new THREE.MeshBasicMaterial({ map: signTexture, side: THREE.DoubleSide }),
-    -30.23, 3.02, -22.0, Math.PI / 2);
-
-  // Status screen on the back wall, refreshed whenever the player changes a connection.
+  // Main status and instruction board above the cable station.
   const statusCanvas = document.createElement('canvas');
   statusCanvas.width = 1536;
   statusCanvas.height = 512;
   const statusCtx = statusCanvas.getContext('2d');
   const statusTexture = new THREE.CanvasTexture(statusCanvas);
   statusTexture.colorSpace = THREE.SRGBColorSpace;
-  const statusScreen = addMesh(new THREE.PlaneGeometry(4.8, 1.58),
+  statusTexture.anisotropy = 4;
+  const statusScreen = addMesh(new THREE.PlaneGeometry(4.9, 1.62),
     new THREE.MeshBasicMaterial({ map: statusTexture, side: THREE.DoubleSide }),
-    -38.2, 2.62, -26.68);
+    -38.2, 2.64, -26.68);
   let statusMessage = text('network.status.ready');
   const refreshStatus = () => {
-    statusCtx.fillStyle = '#0b1722';
+    statusCtx.fillStyle = '#14232d';
     statusCtx.fillRect(0, 0, 1536, 512);
-    statusCtx.strokeStyle = '#4fc6d6';
+    statusCtx.strokeStyle = '#78aeb4';
     statusCtx.lineWidth = 12;
     statusCtx.strokeRect(20, 20, 1496, 472);
     statusCtx.textAlign = 'left';
-    statusCtx.fillStyle = '#80e4ed';
+    statusCtx.fillStyle = '#9ad6d7';
     statusCtx.font = 'bold 58px sans-serif';
-    statusCtx.fillText('NETWORK LAB  /  MISSION 01', 74, 104);
-    statusCtx.fillStyle = '#f3f7f8';
+    statusCtx.fillText('NETWORK TRAINING LAB  /  実習案内', 74, 102);
+    statusCtx.fillStyle = '#f4f1e8';
     statusCtx.font = 'bold 66px sans-serif';
-    statusCtx.fillText(statusMessage, 74, 238, 1370);
-    statusCtx.fillStyle = '#86a7b5';
-    statusCtx.font = 'bold 42px sans-serif';
-    statusCtx.fillText('LANケーブル → サーバー ETH0 → L2スイッチ PORT 1〜4', 74, 342, 1380);
+    statusCtx.fillText(statusMessage, 74, 230, 1370);
     statusCtx.fillStyle = '#d7b777';
+    statusCtx.font = 'bold 42px sans-serif';
+    statusCtx.fillText('LANケーブル → サーバー ETH0 → L2スイッチ PORT 1〜4', 74, 337, 1380);
+    statusCtx.fillStyle = '#c2d0cf';
     statusCtx.font = '36px sans-serif';
-    statusCtx.fillText('ケーブルを手に取る  /  片側を挿す  /  反対側を挿す', 74, 430, 1380);
+    statusCtx.fillText('ケーブルを取る  /  片側を挿す  /  反対側を挿す', 74, 425, 1380);
     statusTexture.needsUpdate = true;
   };
   const setStatus = message => {
@@ -189,137 +180,174 @@ export function installNetworkLab({ x, z, group, box, material, exhibit, hooks, 
   };
   refreshStatus();
 
-  // A 19-inch rack with a server and a four-port Layer 2 switch.
-  box(-47.55, 1.95, -17.8, 1.45, 3.82, 4.35, dark);
-  box(-47.55, 3.91, -17.8, 2.05, 0.16, 4.48, metal);
-  box(-47.55, 0.12, -17.8, 2.05, 0.24, 4.48, metal);
-  // Front uprights and perforated vertical rails frame the 19-inch equipment face.
+  sign(3.0, 0.92, ctx => {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#9ad6d7';
+    ctx.font = 'bold 42px sans-serif';
+    ctx.fillText('EQUIPMENT BAY  /  01', 512, 100);
+    ctx.fillStyle = '#f4f1e8';
+    ctx.font = 'bold 60px sans-serif';
+    ctx.fillText('機器ラック', 512, 198);
+    ctx.fillStyle = '#d7b777';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.fillText('SERVER  •  L2 SWITCH', 512, 260);
+  }, -45.2, 2.62, -26.68);
+
+  // Entrance marker faces visitors approaching from the west-wing courtyard.
+  sign(3.7, 1.16, ctx => {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#a7d8d8';
+    ctx.font = 'bold 38px sans-serif';
+    ctx.fillText('PRACTICAL TRAINING FACILITY', 512, 78);
+    ctx.fillStyle = '#f4f1e8';
+    ctx.font = 'bold 74px sans-serif';
+    ctx.fillText('ネットワーク実習室', 512, 174);
+    ctx.fillStyle = '#d7b777';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillText('NETWORK LAB  /  MISSION 01', 512, 252);
+  }, -30.23, 3.0, -22.0, Math.PI / 2);
+
+  // 19-inch rack: mounted close to the west wall, with its equipment face looking into the room.
+  const rackShift = -2.5;
+  const rackBox = (dx, y, dz, w, h, d, mat) => box(dx + rackShift, y, dz, w, h, d, mat);
+  const rackMesh = (geometry, mat, dx, y, dz, ry = 0) =>
+    addMesh(geometry, mat, dx + rackShift, y, dz, ry);
+  rackBox(-47.55, 1.95, -17.8, 1.45, 3.82, 4.35, blackSteel);
+  rackBox(-47.55, 3.91, -17.8, 1.72, 0.16, 4.48, steel);
+  rackBox(-47.55, 0.12, -17.8, 1.72, 0.24, 4.48, steel);
+  // One pair of front uprights only. The previous duplicate rails overlapped each other.
   for (const dz of [-19.92, -15.68]) {
-    box(-46.56, 1.98, dz, 0.12, 3.56, 0.12, metal);
-    for (let i = 0; i < 13; i++) box(-46.48, 0.48 + i * 0.25, dz, 0.035, 0.055, 0.055, brass);
+    rackBox(-46.56, 1.98, dz, 0.12, 3.56, 0.12, steel);
+    for (let i = 0; i < 13; i++) rackBox(-46.48, 0.48 + i * 0.25, dz, 0.035, 0.055, 0.055, brass);
   }
-  box(-46.52, 3.34, -17.8, 0.10, 0.10, 4.0, trim);
-  for (const dz of [-19.84, -15.76]) {
-    box(-46.72, 1.95, dz, 0.16, 3.55, 0.16, metal);
+  rackBox(-46.52, 3.34, -17.8, 0.10, 0.10, 4.0, accent);
+  // Side ventilation, rack-unit marks and cable-management rings.
+  for (let i = 0; i < 14; i++) {
+    rackBox(-47.55, 0.56 + i * 0.22, -20.0, 1.05, 0.025, 0.018, steel);
   }
-  for (const y of [0.42, 1.55, 2.05, 2.84, 3.45]) {
-    box(-46.71, y, -17.8, 0.15, 0.075, 4.0, trim);
+  for (const dz of [-19.55, -16.05]) {
+    for (let i = 0; i < 5; i++) {
+      const loop = rackMesh(new THREE.TorusGeometry(0.14, 0.025, 8, 24), brass,
+        -46.95, 1.65 + i * 0.31, dz);
+      loop.rotation.y = Math.PI / 2;
+    }
   }
-  // Server chassis and its front-facing ETH0 socket.
-  box(-47.35, 1.18, -18.8, 1.12, 0.68, 1.9, serverMat);
-  box(-46.77, 1.18, -18.8, 0.045, 0.48, 1.72, dark);
-  box(-46.72, 1.18, -18.8, 0.06, 0.18, 0.25, socketMat);
+
+  // Server, with a visible front fascia, drive bays, cooling slots and ETH0.
+  rackBox(-47.35, 1.18, -18.8, 1.12, 0.68, 1.9, serverMat);
+  rackBox(-46.77, 1.18, -18.8, 0.045, 0.48, 1.72, blackSteel);
+  rackBox(-46.72, 1.18, -18.8, 0.06, 0.18, 0.25, socket);
   const serverLed = new THREE.MeshStandardMaterial({
-    color: 0x26343b, emissive: 0x06110e, emissiveIntensity: 0.2
+    color: 0x34443e, emissive: 0x06110e, emissiveIntensity: 0.18
   });
-  addMesh(new THREE.SphereGeometry(0.055, 10, 8),
-    serverLed, -46.64, 1.35, -18.48);
-  box(-46.68, 1.18, -19.55, 0.07, 0.24, 0.45, gold);
-  // Switch chassis and four individual RJ45 ports.
-  box(-47.35, 2.55, -16.8, 1.12, 0.56, 1.9, switchMat);
-  box(-46.77, 2.55, -16.8, 0.045, 0.4, 1.72, dark);
+  rackMesh(new THREE.SphereGeometry(0.055, 10, 8), serverLed, -46.64, 1.35, -18.48);
+  rackBox(-46.68, 1.18, -19.55, 0.07, 0.24, 0.45, brass);
+  for (let i = 0; i < 8; i++) {
+    rackBox(-46.63, 1.18, -19.42 + i * 0.105, 0.025, 0.025, 0.055, steel);
+  }
+  for (const dz of [-19.28, -18.92]) rackBox(-46.63, 1.18, dz, 0.025, 0.12, 0.22, blackSteel);
+
+  // L2 switch and four distinct RJ45 ports. The socket openings are not buried inside the chassis.
+  rackBox(-47.35, 2.55, -16.8, 1.12, 0.56, 1.9, switchMat);
+  rackBox(-46.77, 2.55, -16.8, 0.045, 0.4, 1.72, blackSteel);
   const switchLeds = [];
   const switchPortZ = [-17.55, -17.1, -16.65, -16.2];
   for (let i = 0; i < switchPortZ.length; i++) {
     const pz = switchPortZ[i];
-    box(-46.72, 2.55, pz, 0.06, 0.18, 0.25, socketMat);
+    rackBox(-46.72, 2.55, pz, 0.06, 0.18, 0.25, socket);
     const led = new THREE.MeshStandardMaterial({
-      color: 0x26343b, emissive: 0x06110e, emissiveIntensity: 0.2
+      color: 0x34443e, emissive: 0x06110e, emissiveIntensity: 0.18
     });
-    addMesh(new THREE.SphereGeometry(0.045, 8, 6), led,
-      -46.63, 2.68, pz - 0.19);
+    rackMesh(new THREE.SphereGeometry(0.045, 8, 6), led, -46.63, 2.68, pz - 0.19);
     switchLeds.push(led);
+    // Small brass port number below each socket.
+    rackBox(-46.62, 2.40, pz, 0.026, 0.045, 0.18, brass);
   }
-  const rackNameCanvas = document.createElement('canvas');
-  rackNameCanvas.width = 768; rackNameCanvas.height = 192;
-  const rackNameCtx = rackNameCanvas.getContext('2d');
-  rackNameCtx.fillStyle = '#111e28'; rackNameCtx.fillRect(0, 0, 768, 192);
-  rackNameCtx.strokeStyle = '#d4a45e'; rackNameCtx.lineWidth = 10; rackNameCtx.strokeRect(10, 10, 748, 172);
-  rackNameCtx.fillStyle = '#f5f4e9'; rackNameCtx.font = 'bold 58px sans-serif'; rackNameCtx.textAlign = 'center';
-  rackNameCtx.fillText('NETWORK RACK 01', 384, 82);
-  rackNameCtx.fillStyle = '#7de0e8'; rackNameCtx.font = 'bold 42px sans-serif';
-  rackNameCtx.fillText('機器ラック', 384, 146);
-  const rackNameTexture = new THREE.CanvasTexture(rackNameCanvas);
-  rackNameTexture.colorSpace = THREE.SRGBColorSpace;
-  addMesh(new THREE.PlaneGeometry(2.6, 0.66),
-    new THREE.MeshBasicMaterial({ map: rackNameTexture, side: THREE.DoubleSide }),
-    -46.43, 3.5, -17.8, Math.PI / 2);
 
-  const serverPlateCanvas = document.createElement('canvas');
-  serverPlateCanvas.width = 512;
-  serverPlateCanvas.height = 128;
-  const serverPlateCtx = serverPlateCanvas.getContext('2d');
-  serverPlateCtx.fillStyle = '#162838';
-  serverPlateCtx.fillRect(0, 0, 512, 128);
-  serverPlateCtx.fillStyle = '#d7f5f8';
-  serverPlateCtx.font = 'bold 50px sans-serif';
-  serverPlateCtx.textAlign = 'center';
-  serverPlateCtx.fillText('サーバー  /  ETH0', 256, 82);
-  const serverPlateTexture = new THREE.CanvasTexture(serverPlateCanvas);
-  serverPlateTexture.colorSpace = THREE.SRGBColorSpace;
-  addMesh(new THREE.PlaneGeometry(1.55, 0.38),
-    new THREE.MeshBasicMaterial({ map: serverPlateTexture, side: THREE.DoubleSide }),
-    -46.6, 1.7, -18.8, Math.PI / 2);
-  const switchPlateCanvas = document.createElement('canvas');
-  switchPlateCanvas.width = 512;
-  switchPlateCanvas.height = 128;
-  const switchPlateCtx = switchPlateCanvas.getContext('2d');
-  switchPlateCtx.fillStyle = '#162838';
-  switchPlateCtx.fillRect(0, 0, 512, 128);
-  switchPlateCtx.fillStyle = '#d7f5f8';
-  switchPlateCtx.font = 'bold 58px sans-serif';
-  switchPlateCtx.textAlign = 'center';
-  switchPlateCtx.fillText('L2スイッチ  /  4 PORTS', 256, 82);
-  const switchPlateTexture = new THREE.CanvasTexture(switchPlateCanvas);
-  switchPlateTexture.colorSpace = THREE.SRGBColorSpace;
-  addMesh(new THREE.PlaneGeometry(1.75, 0.38),
-    new THREE.MeshBasicMaterial({ map: switchPlateTexture, side: THREE.DoubleSide }),
-    -46.6, 2.95, -16.8, Math.PI / 2);
+  const rackPlate = (width, height, label, sub, dx, y, dz) => sign(width, height, ctx => {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f4f1e8';
+    ctx.font = 'bold 54px sans-serif';
+    ctx.fillText(label, 512, 122);
+    ctx.fillStyle = '#9ad6d7';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillText(sub, 512, 242);
+  }, dx + rackShift, y, dz, Math.PI / 2);
+  rackPlate(1.8, 0.52, 'SERVER  /  サーバー', 'ETH0  •  LAN PORT', -46.60, 1.70, -18.8);
+  rackPlate(2.0, 0.56, 'L2 SWITCH', '4 × RJ45 PORTS', -46.60, 2.98, -16.8);
+  rackPlate(2.6, 0.62, 'RACK 01', 'NETWORK EQUIPMENT', -46.60, 3.54, -17.8);
 
-  // A proper cable-preparation island: timber top on two compact drawer pedestals.
+  // Cable-preparation island: independent drawer pedestals, wood worktop and a clear front edge.
   for (const dx of [-38.18, -34.82]) {
-    box(dx, 0.39, -23.35, 0.92, 0.72, 1.78, metal);
-    box(dx, 0.51, -22.43, 0.70, 0.25, 0.045, panelMat);
+    box(dx, 0.39, -23.35, 0.92, 0.72, 1.78, steel);
+    box(dx, 0.51, -22.43, 0.70, 0.25, 0.045, featurePanel);
     box(dx, 0.54, -22.395, 0.25, 0.035, 0.025, brass);
-    box(dx, 0.16, -23.35, 1.00, 0.16, 1.88, dark);
+    box(dx, 0.16, -23.35, 1.00, 0.16, 1.88, blackSteel);
   }
-  box(-36.5, 0.72, -23.35, 3.0, 0.12, 0.10, dark);
+  box(-36.5, 0.72, -23.35, 3.0, 0.12, 0.10, blackSteel);
   box(-36.5, 0.82, -23.35, 5.15, 0.12, 2.48, deskWood);
-  box(-36.5, 0.89, -23.35, 4.98, 0.035, 2.32, gold);
+  box(-36.5, 0.89, -23.35, 4.98, 0.035, 2.32, brass);
+  // A replaceable CAT6 patch lead sits on a dark anti-static work mat.
+  box(-36.5, 0.915, -23.35, 1.85, 0.025, 1.25, rubber);
   const cableCoil = new THREE.Group();
   cableCoil.position.set(x - 36.5, 0.96, z - 23.35);
-  cableCoil.scale.set(1.22, 1, 1.22);
+  cableCoil.scale.set(1.18, 1, 1.18);
   group.add(cableCoil);
-  for (const [radius, tube] of [[0.34, 0.045], [0.25, 0.04], [0.16, 0.035]]) {
-    const loop = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 8, 36),
-      new THREE.MeshStandardMaterial({ color: 0xe0a33c, roughness: 0.55 }));
+  const coilMat = new THREE.MeshStandardMaterial({ color: 0x237eae, roughness: 0.58 });
+  for (const [radius, tube] of [[0.34, 0.043], [0.25, 0.039], [0.16, 0.034]]) {
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 8, 36), coilMat);
     loop.rotation.x = Math.PI / 2;
     cableCoil.add(loop);
   }
-  const cablePlugMat = new THREE.MeshStandardMaterial({ color: 0xd8dce0, metalness: 0.25, roughness: 0.35 });
+  const plugMat = new THREE.MeshStandardMaterial({ color: 0xd6d8d3, metalness: 0.18, roughness: 0.38 });
   for (const side of [-1, 1]) {
-    const plug = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.12), cablePlugMat);
-    plug.position.set(side * 0.43, 0.02, 0);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.13, 0.16),
+      new THREE.MeshStandardMaterial({ color: 0x1c2932, roughness: 0.72 }));
+    boot.position.set(side * 0.42, 0.02, 0);
+    cableCoil.add(boot);
+    const plug = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.11, 0.12), plugMat);
+    plug.position.set(side * 0.50, 0.02, 0);
     cableCoil.add(plug);
   }
-  const cableTagCanvas = document.createElement('canvas');
-  cableTagCanvas.width = 512; cableTagCanvas.height = 160;
-  const cableTagCtx = cableTagCanvas.getContext('2d');
-  cableTagCtx.fillStyle = '#162a35'; cableTagCtx.fillRect(0, 0, 512, 160);
-  cableTagCtx.strokeStyle = '#d7b777'; cableTagCtx.lineWidth = 8; cableTagCtx.strokeRect(8, 8, 496, 144);
-  cableTagCtx.fillStyle = '#f4e5c4'; cableTagCtx.textAlign = 'center';
-  cableTagCtx.font = 'bold 48px sans-serif'; cableTagCtx.fillText('CAT6  /  LAN PATCH', 256, 66);
-  cableTagCtx.fillStyle = '#85e2e9'; cableTagCtx.font = 'bold 38px sans-serif'; cableTagCtx.fillText('ケーブルを取る', 256, 122);
-  const cableTagTexture = new THREE.CanvasTexture(cableTagCanvas);
-  cableTagTexture.colorSpace = THREE.SRGBColorSpace;
-  addMesh(new THREE.PlaneGeometry(2.0, 0.62),
-    new THREE.MeshBasicMaterial({ map: cableTagTexture, side: THREE.DoubleSide }),
-    -36.5, 0.91, -22.08);
 
+  sign(2.1, 0.66, ctx => {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f4f1e8';
+    ctx.font = 'bold 46px sans-serif';
+    ctx.fillText('CAT6  /  LAN PATCH', 512, 86);
+    ctx.fillStyle = '#9ad6d7';
+    ctx.font = 'bold 40px sans-serif';
+    ctx.fillText('ケーブル準備台', 512, 246);
+  }, -36.5, 0.94, -22.08);
+
+  // Keep the equipment and cable work areas physically separate. A regression guard catches
+  // future coordinate edits that accidentally put the two workstations into each other.
+  const overlaps = (a, b) =>
+    a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
+  const rackFootprint = { minX: -51.25, maxX: -49.0, minZ: -20.1, maxZ: -15.5 };
+  const deskFootprint = { minX: -39.1, maxX: -33.9, minZ: -24.6, maxZ: -22.1 };
+  const aisleFootprint = { minX: -44.4, maxX: -40.0, minZ: -25.6, maxZ: -10.4 };
+  if (overlaps(rackFootprint, deskFootprint) || overlaps(rackFootprint, aisleFootprint) || overlaps(deskFootprint, aisleFootprint)) {
+    throw new Error('Network lab work zones overlap');
+  }
+
+  // Collision footprints match the visible equipment, not the old smaller proxy boxes.
+  colliders.push({
+    minX: x + rackFootprint.minX, maxX: x + rackFootprint.maxX,
+    minZ: z + rackFootprint.minZ, maxZ: z + rackFootprint.maxZ, topY: 3.8
+  });
+  colliders.push({
+    minX: x + deskFootprint.minX, maxX: x + deskFootprint.maxX,
+    minZ: z + deskFootprint.minZ, maxZ: z + deskFootprint.maxZ, topY: 0.98
+  });
+
+  // Interaction ports are positioned at the actual front face of each device.
   let cableTaken = false;
   let firstEnd = null;
   let link = null;
   let cableVisuals = [];
+  const cableAssembly = new THREE.Group();
+  group.add(cableAssembly);
   const clearCableVisuals = () => {
     for (const visual of cableVisuals) {
       cableAssembly.remove(visual);
@@ -329,53 +357,56 @@ export function installNetworkLab({ x, z, group, box, material, exhibit, hooks, 
     }
     cableVisuals = [];
   };
-  const cableAssembly = new THREE.Group();
-  group.add(cableAssembly);
-  const endpoints = [];
-  const serverPortPosition = new THREE.Vector3(x - 46.72, 1.18, z - 18.8);
-  const serverEndpoint = {
-    kind: 'server', position: serverPortPosition,
-    led: serverLed, label: text('network.server.name')
-  };
-  endpoints.push(serverEndpoint);
-  const switchEndpoints = switchPortZ.map((pz, i) => {
-    const endpoint = {
-      kind: 'switch', port: i + 1,
-      position: new THREE.Vector3(x - 46.72, 2.55, z + pz),
-      led: switchLeds[i], label: text('network.switch.name')
-    };
-    endpoints.push(endpoint);
-    return endpoint;
+  const serverLed = new THREE.MeshStandardMaterial({
+    color: 0x34443e, emissive: 0x06110e, emissiveIntensity: 0.18
   });
+  // Reuse the server LED material created at the front of the server.
+  const serverFrontLed = group.children.find(object =>
+    object.isMesh && object.material === serverLed
+  );
+  const serverEndpoint = {
+    kind: 'server',
+    position: new THREE.Vector3(x - 49.22, 1.18, z - 18.8),
+    led: serverLed,
+    label: text('network.server.name')
+  };
+  const switchEndpoints = switchPortZ.map((pz, i) => ({
+    kind: 'switch',
+    port: i + 1,
+    position: new THREE.Vector3(x - 49.22, 2.55, z + pz),
+    led: switchLeds[i],
+    label: text('network.switch.name')
+  }));
+  const endpoints = [serverEndpoint, ...switchEndpoints];
   const connected = endpoint => link && (link.a === endpoint || link.b === endpoint);
   const connect = (a, b) => {
     clearCableVisuals();
-    const start = a.position.clone().add(new THREE.Vector3(0.14, 0, 0));
-    const end = b.position.clone().add(new THREE.Vector3(0.14, 0, 0));
-    const mid = start.clone().add(end).multiplyScalar(0.5);
-    mid.y = Math.min(start.y, end.y) - 0.32;
+    const start = a.position.clone().add(new THREE.Vector3(0.16, 0, 0));
+    const end = b.position.clone().add(new THREE.Vector3(0.16, 0, 0));
+    const middle = start.clone().add(end).multiplyScalar(0.5);
+    middle.y = Math.min(start.y, end.y) - 0.28;
     const curve = new THREE.CatmullRomCurve3([
       start,
-      new THREE.Vector3(start.x, mid.y, start.z),
-      mid,
-      new THREE.Vector3(end.x, mid.y, end.z),
+      new THREE.Vector3(start.x, middle.y, start.z),
+      middle,
+      new THREE.Vector3(end.x, middle.y, end.z),
       end
     ]);
     const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.035, 8, false),
-      new THREE.MeshStandardMaterial({ color: 0xe0a33c, roughness: 0.42, metalness: 0.08 }));
+      new THREE.MeshStandardMaterial({ color: 0x237eae, roughness: 0.58 }));
     cableAssembly.add(tube);
     cableVisuals.push(tube);
-    const plugMaterial = new THREE.MeshStandardMaterial({ color: 0xcbd3d8, metalness: 0.25, roughness: 0.4 });
+    const connectorMat = new THREE.MeshStandardMaterial({ color: 0xd6d8d3, metalness: 0.18, roughness: 0.38 });
     for (const point of [start, end]) {
-      const plug = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.13), plugMaterial);
+      const plug = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.13), connectorMat);
       plug.position.copy(point);
-      plug.position.x += 0.07;
+      plug.position.x += 0.08;
       cableAssembly.add(plug);
       cableVisuals.push(plug);
     }
-    const pulseMaterial = new THREE.MeshBasicMaterial({ color: 0x8fffe0 });
+    const pulseMat = new THREE.MeshBasicMaterial({ color: 0x9ce3bc });
     for (let i = 0; i < 3; i++) {
-      const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), pulseMaterial);
+      const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), pulseMat);
       pulse.userData.progress = i / 3;
       cableAssembly.add(pulse);
       cableVisuals.push(pulse);
@@ -449,15 +480,6 @@ export function installNetworkLab({ x, z, group, box, material, exhibit, hooks, 
     }
   }));
 
-  colliders.push({
-    minX: x - 48.5, maxX: x - 46.6,
-    minZ: z - 20.1, maxZ: z - 15.5, topY: 3.8
-  });
-  colliders.push({
-    minX: x - 38.2, maxX: x - 34.8,
-    minZ: z - 24.5, maxZ: z - 22.2, topY: 0.86
-  });
-
   let elapsed = 0;
   hooks.on('frame', dt => {
     if (!group.visible) return;
@@ -465,15 +487,15 @@ export function installNetworkLab({ x, z, group, box, material, exhibit, hooks, 
     for (const endpoint of endpoints) {
       const active = !!connected(endpoint);
       const selected = cableTaken && firstEnd === endpoint;
-      endpoint.led.color.setHex(active ? 0x48d69a : selected ? 0xf4bd68 : 0x26343b);
-      endpoint.led.emissive.setHex(active ? 0x39ff9e : selected ? 0xd58a21 : 0x06110e);
-      endpoint.led.emissiveIntensity = active ? 0.85 + Math.sin(elapsed * 5) * 0.22 : selected ? 0.9 : 0.15;
+      endpoint.led.color.setHex(active ? 0x48a77d : selected ? 0xc99c54 : 0x34443e);
+      endpoint.led.emissive.setHex(active ? 0x37d38a : selected ? 0xb88436 : 0x06110e);
+      endpoint.led.emissiveIntensity = active ? 0.9 + Math.sin(elapsed * 4.5) * 0.18 : selected ? 0.8 : 0.16;
     }
     if (link) {
       for (const pulse of cableVisuals.filter(mesh => mesh.userData.progress !== undefined)) {
         pulse.position.copy(link.curve.getPointAt((pulse.userData.progress + elapsed * 0.24) % 1));
       }
     }
-    statusScreen.position.y = 2.62 + Math.sin(elapsed * 0.8) * 0.012;
+    statusScreen.position.y = 2.64 + Math.sin(elapsed * 0.7) * 0.008;
   });
 }
