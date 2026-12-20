@@ -77,7 +77,7 @@ export function createPortals({
     let best = null;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const portal of portals) {
-      if (!canApproach(portal.id)) continue;
+      if (call(portal.auto) || !canApproach(portal.id)) continue;
       const distance = distanceTo(portal);
       if (distance <= maxDistance && distance < bestDistance) {
         bestDistance = distance;
@@ -219,8 +219,9 @@ export default function portal({ actions = true, ...options }) {
           action: () => {
             const near = api.approachable(approachRange);
             if (!near) return null;
+            const target = anchorOf(near);
             return {
-              target: anchorOf(near),
+              target: target.clone?.() ?? target,
               reach: near.reach ?? 0.62,
               approach: true,
               approachRange,
