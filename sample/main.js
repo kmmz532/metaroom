@@ -8,7 +8,7 @@ import { createLobby } from './rooms/lobby/index.js';
 import { GARDEN, HOTEL_SITE } from './rooms/garden/index.js';
 import { installGarden } from './rooms/garden/install.js';
 import { GATE_SITES } from './rooms/garden/gate-sites.js';
-import { installAiTestRoom, AI_TEST_AREA } from './rooms/ai-test-room/index.js';
+import { installAiTestRoom, AI_TEST_AREA, AI_TEST_ORIGIN } from './rooms/ai-test-room/index.js';
 import { createFambiaFactoryRoom, FAMBIA_FACTORY_AREA, FAMBIA_FACTORY_BOUNDS, FAMBIA_FACTORY_ORIGIN } from './rooms/fambia-factory/index.js';
 import fambiaFactory from './plugins/fambia-factory/index.js';
 import en_us from './lang/en_us.json';
@@ -372,6 +372,8 @@ hooks.filter('menu:items', (items) => items.map((item) => item.icon !== 'video' 
   children: () => [
     { label: t('sample.location.garden'), icon: 'trees', active: portalApi.area() === 'garden', run: () => travelTo('garden', garden.spawnPoint('stage')) },
     { label: t('sample.location.lobby'), icon: 'door-open', active: portalApi.area() === 'room', run: () => travelTo('room', SPAWN, 0) },
+    { label: t('sample.location.aiTest'), icon: 'flask-conical', active: portalApi.area() === AI_TEST_AREA, run: () => travelTo(AI_TEST_AREA, { x: AI_TEST_ORIGIN.x, z: AI_TEST_ORIGIN.z + 3.8 }, Math.PI) },
+    { label: t('sample.location.factory'), icon: 'factory', active: portalApi.area() === FAMBIA_FACTORY_AREA, run: () => travelTo(FAMBIA_FACTORY_AREA, { x: FAMBIA_FACTORY_ORIGIN.x, z: FAMBIA_FACTORY_ORIGIN.z + 5 }, Math.PI) },
     { label: t('sample.location.hotel'), icon: 'moon', active: portalApi.area() === 'night-hotel', run: () => {
       if (!host.plugins.get('night-hotel').visitFirstRoom()) showToast(t('sample.location.unavailable'));
     } }
