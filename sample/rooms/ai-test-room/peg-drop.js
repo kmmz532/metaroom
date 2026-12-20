@@ -227,7 +227,8 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
   // ---- Sound and visuals ----------------------------------------------------
   let audio = null;
   const bell = freq => {
-    audio ??= new AudioContext();
+    if (typeof globalThis.AudioContext !== 'function') return;
+    audio ??= new globalThis.AudioContext();
     const t = audio.currentTime;
     const o = audio.createOscillator();
     const g = audio.createGain();
