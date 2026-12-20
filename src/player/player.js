@@ -161,6 +161,7 @@ export function createPlayer(
     t,
     showToast,
     choiceKey: pref('default-avatar'),
+    heightScaleKey: pref('avatar-height-scale'),
     // 標準アバターのカスタマイズは、プラグイン（avatar-customize）がフックで設定を渡し、変更を保存する
     customValue: (id) => hooks.applyFilters('avatar:custom', null, id),
     onCustomize: (id, value) => hooks.emit('avatar:customize', id, value),
@@ -365,18 +366,19 @@ export function createPlayer(
     const apply = poseOptions.apply ?? applyBodyPose;
     apply(phase, walk, run, sprint, sit, dt, { ...context, shownHands: context.local ? shownHands : null });
   }
-  // 首の向き。1人称・伏せているときは動かさない。pose.lookAt() が位置を返せばそこを見る（調べている物など）。
-  // なければ Webカメラで追跡した向きか、カメラの方を見る。全力で走るほど前を向く
+  // 首の向き。1人称では共有する視線角度をそのまま自分の頭にも反映する。
+  // これで右上のFace Mirrorと、ほかの参加者から見える頭の向きを一致させる。
   function lookTarget() {
     const bones = avatar.bones;
     if (!bones?.head) return { yaw: 0, pitch: 0 };
-    const still = firstPerson() || movement.state.proneBlend > 0;
+    if (firstPerson()) return sharedLook();
+    if (movement.state.proneBlend > 0) return { yaw: 0, pitch: 0 };
     const point = poseOptions.lookAt?.() ?? null;
-    const target = still ? null : point ? point : display.headLook && !emote.id ? camera.position : null;
+    const target = point || (display.headLook && !emote.id ? camera.position : null);
     let look = { yaw: 0, pitch: 0 };
-    if (tracked.head && !firstPerson() && movement.state.proneBlend <= 0 && !point && !emote.id)
+    if (tracked.head && !point && !emote.id)
       look = clampHeadLook(tracked.head.yaw, tracked.head.pitch);
-    else if (emote.id === 'swing' && !firstPerson()) look = { ...actions.swingFacing };
+    else if (emote.id === 'swing') look = { ...actions.swingFacing };
     else if (target) look = headLookToward(bones, group, target);
     const focus = emote.id === 'swing' ? 1 : 1 - gait.state.sprint * gait.state.walk;
     return { yaw: look.yaw * focus, pitch: look.pitch * focus };
@@ -685,11 +687,24 @@ export function createPlayer(
     playerInput?.updateViewButton();
     playerInput?.updateTouchButtons();
     if (avatar.root) avatar.root.visible = !firstPerson() && !viewOptions.hideAvatar?.() && hooks.check('view:avatar');
-    const crouchDrop = avatar.root ? Math.min(0, avatar.root.position.y - floorLift) : 0;
-    const prone = THREE.MathUtils.smoothstep(movement.state.proneBlend, 0, 1);
-    const eyeY = THREE.MathUtils.lerp(avatar.height * 0.9 + crouchDrop, 0.26, prone) + floorLift;
-    // 1人称で伏せるときは、目を頭の位置（腰より前）へ送る
-    const headForward = firstPerson() ? (avatar.height * 0.9 - hipY()) * prone : 0;
+    // 視点の高さは固定の「身長×0.9」ではなく、実際の頭ボーンから求める。
+    // しゃがみ・ジャンプ・着席・うつ伏せ・身長変更・アバター固有の頭の位置に追従する。
+    const face = partPosition('face');
+    let eyeY;
+    if (face) {
+      eye.copy(face);
+      eyeY = eye.y - group.position.y;
+    } else {
+      const crouchDrop = avatar.root ? Math.min(0, avatar.root.position.y - floorLift) : 0;
+      const prone = THREE.MathUtils.smoothstep(movement.state.proneBlend, 0, 1);
+      eyeY = THREE.MathUtils.lerp(avatar.height * 0.9 + crouchDrop, 0.26, prone) + floorLift;
+      const headForward = firstPerson() ? (avatar.height * 0.9 - hipY()) * prone : 0;
+      eye.set(
+        group.position.x + Math.sin(group.rotation.y) * headForward,
+        group.position.y + eyeY,
+        group.position.z + Math.cos(group.rotation.y) * headForward
+      );
+    }
     if (photo.state.active) {
       const base = group.position.y + eyeY;
       // photo.maxHeight: カメラを上げられる高さ（m）。省略すると天井の 0.2 m 下
@@ -701,11 +716,9 @@ export function createPlayer(
         top - base
       );
     }
-    eye.set(
-      group.position.x + photo.state.shift.x + Math.sin(group.rotation.y) * headForward,
-      group.position.y + eyeY + photo.state.lift,
-      group.position.z + photo.state.shift.z + Math.cos(group.rotation.y) * headForward
-    );
+    eye.x += photo.state.shift.x;
+    eye.y += photo.state.lift;
+    eye.z += photo.state.shift.z;
     // フック view:override（書き換え）: プラグインがカメラを置いたときは true を返す（モニターの前へ寄せるなど）
     if (viewOptions.override?.(dt) || hooks.applyFilters('view:override', false, dt)) return;
     // 1人称で拾う物などを見る動作の間は、視線をそちらへ寄せる
