@@ -614,11 +614,8 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     // From round 3 the comet also pulses faster and slower as it orbits.
     const currentSpeed = state === 'playing'
       ? speed() * (round >= 2 ? 1 + 0.3 * Math.sin(matchTime * 1.3) : 1) : 0.45;
-    const previousAngle = angle;
     angle += dt * currentSpeed;
-    // Keep the AI turn driven by the game clock as well as the companion
-    // adapter. This avoids a missed strike when the companion update and
-    // the comet frame update run on different parts of the frame lifecycle.
+    // The game clock owns AI strikes so they do not depend on companion update timing.
     if (state === 'playing' && isHost() && currentTurn() === AI_ID &&
       group.visible && ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true) {
       if (aiTurnRound !== round) {
