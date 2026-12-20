@@ -129,17 +129,7 @@ URLだけで全てを決めず、World IDとEndpointを分ける。ドメイン�
 - World間移動とWorld間データ共有は別の機能として扱う。
 - 悪意あるPortal、偽装World、類似ドメイン、接続先の急な変更をユーザーに分かる形で示す。
 
-## 9. MetaRoomの方針候補
-
-- 各Worldは異なるドメイン・運営者の下で独立して存在できる。
-- PortalによるWorld間移動をCoreの基本体験として検討する。
-- 直接接続を基本候補とし、Gateway / Proxyは任意のネットワーク機能とする。
-- World移動はRuntimeのAuthorityを引き継ぐことではない。
-- World Endpoint、World ID、認証、Portal、Gateway、Directoryを別概念として扱う。
-- 一つの巨大な中央World Networkを必須にしない。
-- 既存sampleのPortal実装を調査し、v2の遷移モデルへ段階的に接続する。
-
-## 10. 未決定事項
+## 9. 未決定事項
 
 - Portalの接続UXと接続中の表示。
 - 接続先World Manifest / Discovery形式。
