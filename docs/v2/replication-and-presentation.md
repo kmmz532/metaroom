@@ -143,21 +143,7 @@ JavaScriptの `Math.random()` のように実装間で系列が保証されな�
 
 「誰が状態を確定するか」と「どのデータ表現で送るか」は別の設計事項である。Seedを共有すること自体は、送信者にAuthorityを与えない。
 
-## 9. 対象の例
-
-| 対象 | 同期方式の候補 |
-| --- | --- |
-| 共通エモート | Emote ID、Version、開始時刻、パラメータ |
-| 共通アニメーション | Animation ID、Version、再生位置 |
-| まばたき | AvatarごとのSeed、Generator Version、開始時刻・設定 |
-| 呼吸・待機中の微動 | Seedと動作定義、または高水準の状態 |
-| 表情 | Expression ID、少数の表情パラメータ、またはSeedによる生成 |
-| 移動 | 位置・速度・姿勢など必要な状態 |
-| IK | ターゲットや制約の高水準データ。必要に応じて詳細値 |
-| カスタムアニメーション | 必要なボーンTransform、表情値、IKターゲット等 |
-| ゲームルール上の乱数 | Authorityが確定した結果。必要ならSeedと結果を配信 |
-
-## 10. 計測項目
+## 9. 計測項目
 
 方式を決める際は、少なくとも次を比較する。
 
@@ -170,7 +156,7 @@ JavaScriptの `Math.random()` のように実装間で系列が保証されな�
 - パケットロス・遅延・順序逆転・途中参加時の挙動
 - P2P、ホスト型、Remote Runtimeでの整合性
 
-## 11. 未決定事項
+## 10. 未決定事項
 
 - Emote / Animation / Expression / Generatorの標準ID体系
 - Rig ProfileとSkeleton互換性の定義
