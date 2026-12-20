@@ -284,7 +284,8 @@ test('hard mode shares the hotel probabilities, timings and independent checkpoi
     if (penalty === 'eliminated') assert.equal(game.failure.reason, 'wrong-door');
     if (penalty === 'blackout') {
       assert.equal(game.isBlackout(12), true);
-      game.tick(2.3, { room: 12 });
+      // Isolate blackout behavior from any encounter that visiting this seeded room starts.
+      assert.equal(game.applySnapshot({ ...game.snapshot(), encounter: null, cooldown: 0 }), true);
       assert.equal(game.canOpen(12), true);
       assert.equal(game.restoreLight(12), true);
       assert.equal(game.isBlackout(12), false);
