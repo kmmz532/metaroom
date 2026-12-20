@@ -16,14 +16,19 @@ test('アバターのメニューで、標準・レガシー・読み込みを�
   const calls = [];
   const avatar = {
     choice: 'a',
+    height: 1.56,
+    heightScale: 1,
+    baseHeight: 1.56,
+    setHeightScale() {},
     defaultIds: ['a', 'b'],
     defaultName: (id) => `名前${id}`,
     availableParts: () => [],
     reset: (id) => calls.push(id),
     pickFiles: () => calls.push('load')
   };
-  const [select, ...rest] = avatarMenu(avatar);
-  assert.equal(rest.length, 0); // パーツのないアバターでは、パーツ表示を出さない
+  const items = avatarMenu(avatar);
+  const select = items.find((item) => item.label === 'avatarSelect');
+  assert.equal(items.some((item) => item.label === 'parts'), false); // パーツのないアバターでは、パーツ表示を出さない
   const choices = select.children();
   assert.deepEqual(
     choices.map((c) => [c.label, c.active]),
@@ -41,11 +46,17 @@ test('アバターのメニューで、標準・レガシー・読み込みを�
 test('標準のモデルがないときはレガシーを分けず、パーツがあればパーツ表示を出す', () => {
   const avatar = {
     choice: 'custom',
+    height: 1.56,
+    heightScale: 1,
+    baseHeight: 1.56,
+    setHeightScale() {},
     defaultIds: [],
     defaultName: () => '標準',
     availableParts: () => [{ index: 0, label: '帽子', visible: true }]
   };
-  const [select, parts] = avatarMenu(avatar);
+  const items = avatarMenu(avatar);
+  const select = items.find((item) => item.label === 'avatarSelect');
+  const parts = items.find((item) => item.label === 'parts');
   assert.deepEqual(
     select.children().map((c) => c.label),
     ['標準', 'avatarLoad']
