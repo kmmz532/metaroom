@@ -22,6 +22,7 @@ MetaRoom v2の設計判断に使う外部資料・論文・実装事例の調査
 - [Source Catalog](source-catalog.md)：分野別の公式資料、RFC、論文、技術記事の台帳。
 
 ### 追加した調査
+- [Reusable Libraries and Package Design](reusable-libraries-and-packaging.md)：既存の独立Package、Node.js exports、npm依存関係、SemVer、公開・保守。
 - [Plugin and Extension Architectures](plugin-and-extension-architectures.md)：PukiWikiの標準Plugin、Paper Plugin、Minecraft Modなど、拡張モデル全体の比較。
 - [World Streaming and Networking](world-streaming-and-networking.md)：Roblox Streaming、Interest Management、Content Lifecycle、VRChatのState/Event/Ownership、Server Authorityと予測。
 - [Resource-Adaptive Runtime](resource-adaptive-runtime.md)：CPU・メモリ・GPU・帯域のトレードオフ、キャッシュ、圧縮、ストリーミング。
