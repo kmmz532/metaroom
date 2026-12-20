@@ -2,7 +2,7 @@
 
 ## 調査目的
 
-PukiWikiのように標準機能の多くをPluginとして提供し、Minecraft ModのようにPlugin / Mod自身が他の拡張向けAPIを提供できる構成を調査する。Coreが全てのAPIを実装するのではなく、Coreは起動・依存解決・ライフサイクル・権限・API発見の共通基盤を提供し、個別領域のAPIはPluginも提供できる構造を検討する。
+Plugin自身が他の拡張向けAPIを提供し、Consumerが依存関係を通じて利用する方式を調査する。標準Plugin群の構成やLoader全体の比較は [plugin-and-extension-architectures.md](plugin-and-extension-architectures.md) を参照する。
 
 ## Paper Plugin：依存PluginとAPI共有
 
@@ -25,22 +25,6 @@ PaperのPluginはエントリーポイントとライフサイクルを持ち、
 - Java ClassLoaderやPaper固有のPlugin LoaderをMetaRoomに移植しない。
 - Plugin間のクラスパス共有と、ブラウザー上のJavaScript PluginのAPI共有は同じ問題ではない。
 - Pluginが同一プロセスで実行される場合、API呼び出しの存在だけでセキュリティ境界が成立するわけではない。
-
-## PukiWiki：標準Plugin群による機能構成
-
-資料：
-- https://github.com/pukiwiki/pukiwiki
-
-PukiWikiは70を超える標準添付Pluginを持ち、ブロック型、インライン型、アクション型など用途に応じた呼び出し形式を説明している。ページ閲覧や編集に関係する処理もPluginとして提供される例がある。
-
-**MetaRoomへの応用候補**
-- 標準機能の多くを公式Pluginとして配布し、ユーザーが必要に応じて有効化・無効化できるようにする。
-- CoreはPluginを動かす土台に集中する。
-- Pluginの提供APIを別Pluginが利用することで、機能を組み合わせる。
-
-**注意点**
-- 3D Runtimeにはワールド状態・同期・権限・描画など、Wikiとは異なる共通契約が必要。
-- 起動・障害復旧・Plugin管理のための最低限のUIやコマンドはCoreに残す必要があるか検討する。
 
 ## JavaScriptでAPIの存在を調べる
 
