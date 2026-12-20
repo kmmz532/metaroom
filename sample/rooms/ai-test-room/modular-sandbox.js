@@ -217,7 +217,7 @@ export function installModularSandbox({ x, z, group, box, material, canvasTextur
     new THREE.MeshBasicMaterial({ map: plaqueTexture }));
   face.position.z = 0.035;
   plaque.add(face);
-  plaque.position.set(cx, 1.13, cz + 1.56);
+  plaque.position.set(cx, 1.55, cz + 1.56);
   group.add(plaque);
 
   hooks.on('frame', dt => {
