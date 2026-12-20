@@ -62,7 +62,7 @@ World Runtime は Three.js Scene / Object3D / Vector3 / DOM に依存しない�
 - Plugin / Script の実行場所と権限
 - 永続化方式とバックアップ
 - 認証・認可・所有権の標準
-
+- 意味的なアニメーション状態と低水準パーツ状態の同期フォーマット
 
 ## 9. 軽量・分散型の実行とAuthority
 
@@ -78,4 +78,14 @@ RemoteWorldServer に全ワールドの全シミュレーションを集中さ�
 
 Object単位のAuthorityだけでは、複数物体が衝突する物理シミュレーションの一貫性を保証できない。相互作用する物体群を同じAuthorityに置くか、Region単位で管理するかなどを検証する。
 
-詳細な設計方針・候補・未決定事項は [distribution-and-authority.md](distribution-and-authority.md) を参照。
+## 10. 意味的な状態同期
+
+共通の表現定義を送受信側が持つ場合は、低水準の姿勢データを連続送信するより、意味的な状態・イベントを送ることを優先する。
+
+例えばアバターのエモートは、Emote ID、Version、開始時刻、必要なパラメータを送信し、各Clientがローカルのアニメーション定義から再生する。受信側に同じ定義がない場合は、共通表現への置き換え、アセット取得、または必要なボーン等のパーツ状態を送る方式をフォールバック候補とする。
+
+この表現方式はP2P、ホスト型、RemoteWorldServerのいずれでも利用できる。誰が状態を確定するか（Authority）と、状態をどの形式で配信するかは別々に決める。表示のための予測・補間は、確定した論理状態と区別する。
+
+任意のJavaScript関数やコードを通信して実行することを標準方式にしない。言語非依存のID、Version、時刻、パラメータ、宣言的な動作定義を優先する。
+
+詳細は [replication-and-presentation.md](replication-and-presentation.md) を参照。
