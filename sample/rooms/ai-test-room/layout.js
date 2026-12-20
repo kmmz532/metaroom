@@ -95,8 +95,13 @@ export function buildLayout({ x, z, box, material }) {
   const ceilingBand = material(0x526a72);
   const lightStrip = material(0xb4d4d8);
   for (const edgeX of [-5.94, 17.94]) {
-    box(edgeX, 2.91, -18, 0.12, 0.18, 48, ceilingBand);
-    box(edgeX + (edgeX < 0 ? 0.07 : -0.07), 2.83, -18, 0.025, 0.035, 48, lightStrip);
+    // The west wall has a 3.6 m opening to the campus promenade.
+    const spans = edgeX < 0 ? [[-42, -13.8], [-10.2, 6]] : [[-42, 6]];
+    for (const [from, to] of spans) {
+      const center = (from + to) / 2;
+      box(edgeX, 2.91, center, 0.12, 0.18, to - from, ceilingBand);
+      box(edgeX + (edgeX < 0 ? 0.07 : -0.07), 2.83, center, 0.025, 0.035, to - from, lightStrip);
+    }
   }
   for (const edgeZ of [5.94, -41.94]) {
     box(6, 2.91, edgeZ, 23.76, 0.18, 0.12, ceilingBand);
@@ -107,6 +112,7 @@ export function buildLayout({ x, z, box, material }) {
   for (let row = 0; row < 4; row++) {
     const centerZ = -ROOM_SIZE * row;
     for (const [edgeX, accent] of [[-5.93, roomFloors[row]], [17.93, eastFloors[row]]]) {
+      if (row === 1 && edgeX < 0) continue;
       box(edgeX, 2.62, centerZ, 0.04, 0.22, 2.4, accent);
     }
   }
