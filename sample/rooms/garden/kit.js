@@ -124,7 +124,6 @@ export function tree(kit, m, x, z, { height = 2.5, crown = 1.3, leaves = 0, lean
 export function shrub(kit, m, x, z, variant = 0) {
   foliage(kit, m, x, 0.4, z, 0.55, { leaves: variant, squash: 0.9, variant: variant % 3 });
   foliage(kit, m, x + 0.26, 0.28, z + 0.2, 0.36, { leaves: variant + 1, cards: 18, variant: 1 });
-  kit.round(x, z, 0.52, { height: 0.85 });
 }
 
 export function lamp(kit, m, x, z) {
