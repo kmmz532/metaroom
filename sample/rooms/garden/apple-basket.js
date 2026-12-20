@@ -463,29 +463,34 @@ export function resolveAppleHandLandmark(rig) {
   return { direction, offset: THREE.MathUtils.clamp(forearmLength * 0.38, 0.035, 0.11) };
 }
 
-function setAppleMouthOpen(actor, amount, player, baselines) {
+function setAppleChewPose(actor, openAmount, player, baselines) {
+  const openPattern = /(jaw.?open|mouth.?open|viseme.?a|viseme.?aa|mouth.?a|fcl.?mth.?a|^aa?$)/i;
+  const roundPattern = /(viseme.?o|viseme.?u|mouth.?o|fcl.?mth.?o)/i;
+  const closePattern = /(mouth.?close|jaw.?close|fcl.?mth.?close)/i;
   if (actor?.traverse) actor.traverse(node => {
     if (!node.isMesh || !node.morphTargetDictionary || !node.morphTargetInfluences) return;
     for (const [name, index] of Object.entries(node.morphTargetDictionary)) {
-      if (!/(jaw.?open|mouth.?open|viseme.?a|viseme.?aa|mouth.?a|fcl.?mth.?a|^aa?$)/i.test(name)) continue;
+      const kind = openPattern.test(name) ? 'open' : roundPattern.test(name) ? 'round' : closePattern.test(name) ? 'close' : null;
+      if (!kind) continue;
       if (!baselines.has(node)) baselines.set(node, new Map());
       const values = baselines.get(node);
       if (!values.has(index)) values.set(index, node.morphTargetInfluences[index] || 0);
-      node.morphTargetInfluences[index] = amount > 0
-        ? Math.max(values.get(index), amount)
-        : values.get(index);
+      const base = values.get(index);
+      const amount = kind === 'open' ? openAmount : kind === 'round' ? openAmount * 0.16 : (1 - openAmount) * 0.12;
+      node.morphTargetInfluences[index] = Math.max(0, base * (1 - Math.min(1, openAmount)) + amount);
     }
   });
-  // VRM uses preset expressions rather than mesh morph names.
   const manager = player?.avatar?.vrm?.expressionManager;
   if (manager?.setValue) {
     if (!baselines.has(manager)) baselines.set(manager, new Map());
     const values = baselines.get(manager);
-    for (const name of ['aa', 'oh']) {
+    for (const [name, factor] of [['aa', 1], ['oh', 0.18], ['blink', 0]]) {
+      if (name === 'blink') continue;
       const expression = manager.getExpression?.(name);
       if (!expression) continue;
       if (!values.has(name)) values.set(name, Number(expression.weight) || 0);
-      manager.setValue(name, amount > 0 ? Math.max(values.get(name), amount * (name === 'aa' ? 1 : 0.25)) : values.get(name));
+      const base = values.get(name);
+      manager.setValue(name, Math.max(0, base * (1 - openAmount) + openAmount * factor));
     }
   }
 }
@@ -509,8 +514,9 @@ export function createAppleEatingAction(player = null) {
     grip: time => 0.92 * smooth(time, 0.2, 0.48) * (1 - smooth(time, 1.82, 2.16)),
     body: time => {
       const lift = smooth(time, 0.12, 0.62) * (1 - smooth(time, 1.82, 2.2));
-      const chew = smooth(time, 0.72, 0.9) * (1 - smooth(time, 1.72, 1.94));
-      return { lean: 1.5 + lift * 3 + Math.sin(time * 15) * 1.1 * chew };
+      const chew = smooth(time, 0.82, 0.98) * (1 - smooth(time, 1.72, 1.94));
+      const chewBeat = Math.sin((time - 0.88) * Math.PI * 2 * 2.7);
+      return { lean: 1.5 + lift * 3 + chewBeat * 0.55 * chew };
     },
     aim(time, context = null) {
       const rig = context?.rig ?? (player?.avatar?.bones || player?.avatar?.defaultParts);
@@ -530,10 +536,14 @@ export function createAppleEatingAction(player = null) {
       const face = resolveAppleFaceLandmark(rig, actor, height);
       if (!face) return {};
       mouth.copy(face);
-      const mouthOpen = smooth(time, 0.48, 0.58) * (1 - smooth(time, 0.76, 0.9));
-      const chewMouth = (0.25 + 0.35 * (0.5 + 0.5 * Math.sin(time * 13))) *
-        smooth(time, 0.82, 0.94) * (1 - smooth(time, 1.72, 1.94));
-      setAppleMouthOpen(actor, Math.max(mouthOpen * 0.9, chewMouth), player, mouthBaselines);
+      const firstBite = 0.82 * smooth(time, 0.48, 0.55) * (1 - smooth(time, 0.68, 0.78));
+      const chewEnvelope = smooth(time, 0.82, 0.98) * (1 - smooth(time, 1.72, 1.94));
+      // Chewing is deliberately asymmetric: quick close, softer release, with a small pause between bites.
+      const chewBeat = Math.sin((time - 0.88) * Math.PI * 2 * 2.7);
+      const chewOpen = 0.12 + 0.28 * Math.max(0, chewBeat) + 0.08 * Math.max(0, -chewBeat);
+      const swallow = 0.2 * smooth(time, 1.72, 1.86) * (1 - smooth(time, 1.9, 2.02));
+      const mouthOpen = Math.max(firstBite, chewOpen * chewEnvelope, swallow);
+      setAppleChewPose(actor, mouthOpen, player, mouthBaselines);
 
       actor.updateWorldMatrix(true, true);
       actor.getWorldQuaternion(actorRotation);
@@ -552,13 +562,14 @@ export function createAppleEatingAction(player = null) {
       target.lerp(rest, lower);
 
       const bite = smooth(time, 0.48, 0.57) * (1 - smooth(time, 0.66, 0.76));
-      const chew = smooth(time, 0.72, 0.9) * (1 - smooth(time, 1.72, 1.94));
-      target.addScaledVector(forward, (-height * 0.015 * bite + Math.sin(time * 15) * height * 0.007) * Math.max(bite, chew));
-      target.y += Math.sin(time * 18) * height * 0.005 * chew;
+      const chew = smooth(time, 0.82, 0.98) * (1 - smooth(time, 1.72, 1.94));
+      const chewBeat = Math.sin((time - 0.88) * Math.PI * 2 * 2.7);
+      target.addScaledVector(forward, -height * (0.015 * bite + 0.004 * Math.max(0, chewBeat) * chew));
+      target.y += height * 0.0035 * chewBeat * chew;
 
       bend.copy(forward).multiplyScalar(0.35).addScaledVector(right, 0.7).add(new THREE.Vector3(0, -1, 0)).normalize();
       const weight = smooth(time, 0.04, 0.24) * (1 - smooth(time, 2.02, 2.25));
-      if (time >= 2.25) setAppleMouthOpen(actor, 0, player, mouthBaselines);
+      if (time >= 2.25) setAppleChewPose(actor, 0, player, mouthBaselines);
       return { rightTarget: target, rightBend: bend, rightPalm: [0, -1, 0.18], weight };
     }
   };
