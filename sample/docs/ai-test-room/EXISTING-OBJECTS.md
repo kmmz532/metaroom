@@ -27,6 +27,7 @@
 | `flock-lantern.js` | 群れて動く吊り灯籠 |
 | `peg-drop.js` | ピンボード形式のゲーム |
 | `modular-sandbox.js` | ブロックごとの操作で直接選択し、ラベル付き操作でグリッド移動・回転・色変更・初期化できる組み立て台（作成: plamo-3.1-prime） |
+| `network-lab.js` | カジノ西隣のネットワーク実習室。LANケーブル、L2スイッチ、サーバーをつなぐ初回ミッション |
 
 ## 再利用を検討できる仕組み
 
@@ -43,4 +44,3 @@
 - [展示ディレクトリ](../../rooms/ai-test-room/)
 - [MetAIプラグイン](../../plugins/ai-companion/)
 - [AIテストルーム開発ガイド](NEW-OBJECT.md)
-\n| network-lab.js | カジノ西隣のネットワーク実習室（LANケーブル、L2スイッチ、サーバー） |\n
