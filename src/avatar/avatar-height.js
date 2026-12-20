@@ -4,8 +4,7 @@ export const MAX_AVATAR_HEIGHT_SCALE = 1.5;
 export const AVATAR_HEIGHT_SCALE_STEP = 0.001;
 
 export function clampAvatarHeightScale(value, fallback = 1) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return fallback;
+  const number = Number.isFinite(value) ? value : (Number.isFinite(fallback) ? fallback : 1);
   const rounded = Math.round(number / AVATAR_HEIGHT_SCALE_STEP) * AVATAR_HEIGHT_SCALE_STEP;
   return Math.min(MAX_AVATAR_HEIGHT_SCALE, Math.max(MIN_AVATAR_HEIGHT_SCALE, rounded));
 }
