@@ -12,6 +12,23 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   // who judges it and broadcasts the scoreboard.
   const game = roomPoint('B', -3.6, -4.35);
   const boardY = 1.62, ringRadius = 0.78, rounds = 10;
+  // A session-only leaderboard sits beside the game, facing the room.
+  const rankingX = game.x - 1.95;
+  box(rankingX, 1.58, game.z + 0.1, 0.95, 1.55, 0.1, wall);
+  box(rankingX, 1.58, game.z + 0.17, 0.89, 1.49, 0.035, material(0x101d2b));
+  const rankingTexture = canvasTexture(512, 768, (ctx, w, h) => {
+    ctx.fillStyle = '#101d2b';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#75d9e8';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(10, 10, w - 20, h - 20);
+  });
+  const rankingFace = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.43),
+    new THREE.MeshBasicMaterial({ map: rankingTexture }));
+  rankingFace.position.set(x + rankingX, 1.58, z + game.z + 0.195);
+  group.add(rankingFace);
+  const rankingContext = rankingTexture.image.getContext('2d');
+  let rankingSignature = '';
   box(game.x, 1.5, game.z, 2.7, 2.35, 0.14, wall);
   box(game.x, 1.5, game.z + 0.09, 2.5, 2.15, 0.04, material(0x14202e));
   box(game.x, 0.32, game.z + 0.45, 2.2, 0.64, 0.8, wood);
@@ -119,6 +136,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     publishClock = 0;
     angle = -Math.PI / 2;
     paintLamps();
+    drawRanking();
     buttonMaterial.color.setHex(0xf5bd68);
     newTarget();
     publish();
@@ -138,6 +156,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       newTarget();
     }
     paintLamps();
+    drawRanking();
     publish();
   };
   const judge = (id, atAngle) => {
@@ -160,6 +179,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       flash = 0.45;
       paintLamps();
     }
+    drawRanking();
     if (struck.length >= players.length) advance();
     else publish();
   };
@@ -181,6 +201,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     buttonMaterial.color.setHex(state === 'playing' ? 0xf5bd68 : 0x75d9e8);
     drawTarget();
     paintLamps();
+    drawRanking();
   };
   hooks.on('multiplayer:event', (name, data, { id }) => {
     if (!connected()) return;
@@ -197,6 +218,55 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     (scores[id] ?? 0) > (scores[top] ?? 0) ? id : top, players[0]);
   const label = (id) => id === 'draw' ? text('meteor.draw')
     : mp()?.memberLabel?.(id) ?? id;
+  const drawRanking = () => {
+    const rows = state === 'idle' ? [] : [...players]
+      .sort((a, b) => (scores[b] ?? 0) - (scores[a] ?? 0) || label(a).localeCompare(label(b)))
+      .slice(0, 5);
+    const signature = [state, ...rows.flatMap(id => [id, scores[id] ?? 0])].join('|');
+    if (signature === rankingSignature) return;
+    rankingSignature = signature;
+    const ctx = rankingContext;
+    ctx.clearRect(0, 0, 512, 768);
+    ctx.fillStyle = '#101d2b';
+    ctx.fillRect(0, 0, 512, 768);
+    ctx.strokeStyle = '#75d9e8';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(10, 10, 492, 748);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#9be7f2';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillText(text('meteor.rankingTitle'), 256, 70, 450);
+    ctx.strokeStyle = '#426477';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(38, 98); ctx.lineTo(474, 98); ctx.stroke();
+    if (!rows.length) {
+      ctx.fillStyle = '#9aafbd';
+      ctx.font = '26px sans-serif';
+      ctx.fillText(text('meteor.rankingEmpty'), 256, 390, 420);
+    }
+    rows.forEach((id, index) => {
+      const y = 166 + index * 112;
+      ctx.fillStyle = index === 0 ? '#ffd166' : index === 1 ? '#d7e2e8' : index === 2 ? '#d99a70' : '#7894a5';
+      ctx.font = 'bold 38px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(String(index + 1).padStart(2, '0'), 38, y, 70);
+      ctx.fillStyle = '#edf6fa';
+      ctx.font = 'bold 27px sans-serif';
+      const playerName = id === 'local' ? text('meteor.you') : label(id);
+      ctx.fillText(playerName, 118, y - 4, 340);
+      ctx.fillStyle = '#9be7f2';
+      ctx.font = 'bold 30px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(String(scores[id] ?? 0), 470, y + 36, 330);
+      if (index < rows.length - 1) {
+        ctx.strokeStyle = '#263e50';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(36, y + 57); ctx.lineTo(476, y + 57); ctx.stroke();
+      }
+    });
+    rankingTexture.needsUpdate = true;
+  };
+  drawRanking();
   exhibit('ai-test-meteor-strike', () => ({
     target: { x: x + game.x, z: z + game.z + 1.45 }, reach: 0.75,
     name: state === 'playing'
@@ -254,6 +324,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       buttonMaterial.color.setHex(0x76c98b);
       paintLamps();
       drawTarget();
+      drawRanking();
     }
     // Keep the host's match clock running even outside the gallery.
     if (!group.visible && !(versus && connected() && isHost() && state === 'playing')) return;
