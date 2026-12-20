@@ -173,7 +173,7 @@ export function installGarden(app, group) {
     hooks.on('player:update', dt => {
       if (!eating) return;
       eatingTime += Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
-      if (eatingTime >= 1.8) eating = false;
+      if (eatingTime >= 2.25) eating = false;
     });
     host.registries.register('interactable', 'garden-apple-basket', {
       action: () => {
