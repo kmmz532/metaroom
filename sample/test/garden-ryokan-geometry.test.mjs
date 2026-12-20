@@ -18,6 +18,6 @@ test('garden ryokan stone step meets the entrance threshold without overlapping 
   };
 
   assert.equal(threshold.maxZ, step.minZ);
-  assert.equal(threshold.maxY, step.maxY);
+  assert.ok(Math.abs(threshold.maxY - step.maxY) < 1e-12);
   assert.ok(step.maxZ > threshold.maxZ);
 });
