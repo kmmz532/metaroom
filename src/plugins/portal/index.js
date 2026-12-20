@@ -189,6 +189,8 @@ export function createPortals({
     canApproach,
     nearby,
     approachable,
+    anchorPosition: anchorOf,
+    approachRange,
     use,
     distanceTo: (id) => distanceTo(byId.get(id))
   };
@@ -218,16 +220,16 @@ export default function portal({ actions = true, ...options }) {
         context.register('interactable', 'portal', {
           stage: 'first',
           action: () => {
-            const near = api.approachable(approachRange);
+            const near = api.approachable(api.approachRange);
             if (!near) return null;
-            const target = anchorOf(near);
+            const target = api.anchorPosition(near);
             return {
               target: target.clone?.() ?? target,
               reach: near.reach ?? 0.62,
               approach: true,
               approachRange,
               approachTarget: () => {
-                const current = anchorOf(near);
+                const current = api.anchorPosition(near);
                 return current.clone?.() ?? current;
               },
               approachStopDistance: Math.max(0.12, (near.reach ?? 0.62) - 0.08),
