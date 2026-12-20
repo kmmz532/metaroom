@@ -395,9 +395,67 @@ export function createApplePickupAction(player = null, basketPosition = null, re
 }
 
 // Reusable hand-to-mouth motion. The same definition is used by local, remote and AI avatars.
+// Resolve face and hand landmarks from each avatar's own rig instead of assuming one model scale.
+export function resolveAppleFaceLandmark(rig, actor, height = 1.6) {
+  const head = rig?.head?.bone ?? rig?.head;
+  if (!head?.isObject3D || !actor?.isObject3D) return null;
+  actor.updateWorldMatrix(true, true);
+  head.updateWorldMatrix(true, false);
+  const headPosition = head.getWorldPosition(new THREE.Vector3());
+  const headRotation = head.getWorldQuaternion(new THREE.Quaternion());
+  const neck = rig?.neck?.bone ?? rig?.neck;
+  const neckPosition = neck?.isObject3D ? neck.getWorldPosition(new THREE.Vector3()) : null;
+  const neckHeadLength = neckPosition ? headPosition.distanceTo(neckPosition) : 0;
+  const modelHeight = Number.isFinite(height) && height > 0 ? height : 1.6;
+  // Head-to-neck distance is model-specific; use avatar height only when the rig has no neck.
+  const headUnit = THREE.MathUtils.clamp(neckHeadLength || modelHeight * 0.12, modelHeight * 0.065, modelHeight * 0.19);
+  const localMouth = new THREE.Vector3(0, -headUnit * 0.34, headUnit * 0.62);
+  return localMouth.applyQuaternion(headRotation).add(headPosition);
+}
+
+export function resolveAppleHandLandmark(rig) {
+  const elbow = rig?.rightLowerArm?.bone ?? rig?.rightLowerArm;
+  const wrist = rig?.rightHand?.bone ?? rig?.rightHand;
+  if (!elbow?.isObject3D || !wrist?.isObject3D) return null;
+  const elbowPosition = elbow.getWorldPosition(new THREE.Vector3());
+  const wristPosition = wrist.getWorldPosition(new THREE.Vector3());
+  const direction = wristPosition.sub(elbowPosition);
+  const forearmLength = direction.length();
+  if (forearmLength < 1e-4) return null;
+  direction.normalize();
+  // The prop sits beyond the wrist, toward the fingers. This offset scales with the avatar's forearm.
+  return { direction, offset: THREE.MathUtils.clamp(forearmLength * 0.38, 0.035, 0.11) };
+}
+
+function setAppleMouthOpen(actor, amount, player, baselines) {
+  if (actor?.traverse) actor.traverse(node => {
+    if (!node.isMesh || !node.morphTargetDictionary || !node.morphTargetInfluences) return;
+    for (const [name, index] of Object.entries(node.morphTargetDictionary)) {
+      if (!/(jaw.?open|mouth.?open|viseme.?a|viseme.?aa|mouth.?a|fcl.?mth.?a|^aa?$)/i.test(name)) continue;
+      if (!baselines.has(node)) baselines.set(node, new Map());
+      const values = baselines.get(node);
+      if (!values.has(index)) values.set(index, node.morphTargetInfluences[index] || 0);
+      node.morphTargetInfluences[index] = amount > 0
+        ? Math.max(values.get(index), amount)
+        : values.get(index);
+    }
+  });
+  // VRM uses preset expressions rather than mesh morph names.
+  const manager = player?.avatar?.vrm?.expressionManager;
+  if (manager?.setValue) {
+    if (!baselines.has(manager)) baselines.set(manager, new Map());
+    const values = baselines.get(manager);
+    for (const name of ['aa', 'oh']) {
+      const expression = manager.getExpression?.(name);
+      if (!expression) continue;
+      if (!values.has(name)) values.set(name, Number(expression.weight) || 0);
+      manager.setValue(name, amount > 0 ? Math.max(values.get(name), amount * (name === 'aa' ? 1 : 0.25)) : values.get(name));
+    }
+  }
+}
+
 export function createAppleEatingAction(player = null) {
   const shoulder = new THREE.Vector3();
-  const headPosition = new THREE.Vector3();
   const mouth = new THREE.Vector3();
   const target = new THREE.Vector3();
   const rest = new THREE.Vector3();
@@ -405,23 +463,8 @@ export function createAppleEatingAction(player = null) {
   const right = new THREE.Vector3();
   const bend = new THREE.Vector3();
   const actorRotation = new THREE.Quaternion();
-  const mouthOffset = new THREE.Vector3(0, -0.085, 0.14);
-  const mouthWeights = new WeakMap();
-  const setMouthOpen = (actor, amount) => {
-    if (!actor) return;
-    actor.traverse(node => {
-      if (!node.isMesh || !node.morphTargetDictionary || !node.morphTargetInfluences) return;
-      for (const [name, index] of Object.entries(node.morphTargetDictionary)) {
-        if (!/(jaw.?open|mouth.?open|viseme.?a|mouth.?a|^aa?$)/i.test(name)) continue;
-        if (!mouthWeights.has(node)) mouthWeights.set(node, new Map());
-        const values = mouthWeights.get(node);
-        if (!values.has(index)) values.set(index, node.morphTargetInfluences[index] || 0);
-        node.morphTargetInfluences[index] = amount > 0 ? Math.max(values.get(index), amount) : values.get(index);
-      }
-    });
-  };
+  const mouthBaselines = new WeakMap();
   const smooth = (value, from, to) => THREE.MathUtils.smoothstep(value, from, to);
-
 
   return {
     duration: 2.25,
@@ -444,23 +487,28 @@ export function createAppleEatingAction(player = null) {
         bite.visible = time >= 0.62 && time < 2.08;
         root.visible = time < 2.08;
       }
-      if (!rig?.head?.bone || !rig.rightUpperArm?.bone || !rig.rightLowerArm?.bone || !rig.rightHand || !actor)
-        return {};
+      if (!actor || !rig?.head || !rig?.rightUpperArm?.bone || !rig?.rightLowerArm || !hand?.isObject3D) return {};
+
+      const height = context?.height ?? player?.avatar?.height ?? 1.6;
+      const face = resolveAppleFaceLandmark(rig, actor, height);
+      if (!face) return {};
+      mouth.copy(face);
+      const mouthOpen = smooth(time, 0.48, 0.58) * (1 - smooth(time, 0.76, 0.9));
+      const chewMouth = (0.25 + 0.35 * (0.5 + 0.5 * Math.sin(time * 13))) *
+        smooth(time, 0.82, 0.94) * (1 - smooth(time, 1.72, 1.94));
+      setAppleMouthOpen(actor, Math.max(mouthOpen * 0.9, chewMouth), player, mouthBaselines);
 
       actor.updateWorldMatrix(true, true);
       actor.getWorldQuaternion(actorRotation);
       forward.set(0, 0, 1).applyQuaternion(actorRotation).normalize();
       right.set(1, 0, 0).applyQuaternion(actorRotation).normalize();
-      rig.head.bone.getWorldPosition(headPosition);
-      mouth.copy(headPosition).add(mouthOffset).addScaledVector(forward, 0.04);
-      const mouthOpen = smooth(time, 0.48, 0.58) * (1 - smooth(time, 0.76, 0.9));
-      const chewMouth = (0.25 + 0.35 * (0.5 + 0.5 * Math.sin(time * 13))) * smooth(time, 0.82, 0.94) * (1 - smooth(time, 1.72, 1.94));
-      setMouthOpen(actor, Math.max(mouthOpen * 0.9, chewMouth));
       rig.rightUpperArm.bone.getWorldPosition(shoulder);
-
-      rest.copy(shoulder).addScaledVector(forward, 0.2).addScaledVector(right, 0.06);
-      // The hand target is the wrist; the apple sits just ahead of the palm.
-      target.copy(mouth).addScaledVector(forward, -0.015).addScaledVector(right, 0.035);
+      const handLandmark = resolveAppleHandLandmark(rig);
+      if (!handLandmark) return {};
+      // rightTarget is the wrist. Compensate for the model-specific wrist-to-palm/fingers offset,
+      // so the center of the attached apple, not the wrist, arrives at the mouth.
+      rest.copy(shoulder).addScaledVector(forward, height * 0.12).addScaledVector(right, height * 0.035);
+      target.copy(mouth).addScaledVector(handLandmark.direction, -handLandmark.offset);
       const raise = smooth(time, 0.12, 0.62);
       const lower = smooth(time, 1.82, 2.2);
       target.lerp(rest, 1 - raise);
@@ -468,18 +516,13 @@ export function createAppleEatingAction(player = null) {
 
       const bite = smooth(time, 0.48, 0.57) * (1 - smooth(time, 0.66, 0.76));
       const chew = smooth(time, 0.72, 0.9) * (1 - smooth(time, 1.72, 1.94));
-      target.addScaledVector(forward, (-0.025 * bite + Math.sin(time * 15) * 0.012) * Math.max(bite, chew));
-      target.y += Math.sin(time * 18) * 0.009 * chew;
+      target.addScaledVector(forward, (-height * 0.015 * bite + Math.sin(time * 15) * height * 0.007) * Math.max(bite, chew));
+      target.y += Math.sin(time * 18) * height * 0.005 * chew;
 
       bend.copy(forward).multiplyScalar(0.35).addScaledVector(right, 0.7).add(new THREE.Vector3(0, -1, 0)).normalize();
       const weight = smooth(time, 0.04, 0.24) * (1 - smooth(time, 2.02, 2.25));
-      if (time >= 2.25) setMouthOpen(actor, 0);
-      return {
-        rightTarget: target,
-        rightBend: bend,
-        rightPalm: [0, -1, 0.18],
-        weight
-      };
+      if (time >= 2.25) setAppleMouthOpen(actor, 0, player, mouthBaselines);
+      return { rightTarget: target, rightBend: bend, rightPalm: [0, -1, 0.18], weight };
     }
   };
 }
