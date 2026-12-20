@@ -36,6 +36,13 @@ test('every exhibit can be operated and has its text in both languages', () => {
     assert.equal(gallery.colliders(), gallery.supports());
     assert.ok(gallery.colliders().length > 20);
     assert.deepEqual(portals.map(portal => portal.id), ['to-ai-test-room', 'ai-test-room-to-garden']);
+    // The network lab and casino occupy distinct footprints in the west-wing campus.
+    const labTarget = exhibits.get('ai-network-server-port').action().target;
+    const casinoTarget = exhibits.get('ai-casino-slot-0').action().target;
+    assert.ok(casinoTarget.z < labTarget.z - 25);
+    assert.ok(casinoTarget.z > AI_TEST_BOUNDS.minZ);
+    assert.ok(labTarget.x > AI_TEST_BOUNDS.minX);
+    assert.ok(gallery.colliders().some(collider => collider.minX < 30 && collider.maxX < 30));
     // The first network-lab mission is a real two-ended cable connection.
     exhibits.get('ai-network-cable').action().run();
     exhibits.get('ai-network-server-port').action().run();
