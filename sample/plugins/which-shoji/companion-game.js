@@ -112,7 +112,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       return { room, phase: run.complete ? 'complete' : encounter?.phase ?? 'safe',
         danger: Boolean(encounter), terminal: Boolean(run.failure || run.complete), down: Boolean(run.failureFor(id)), busy,
         hidden: Boolean(bodyRecord && world.isHidden(locate(bodyRecord.position), bodyRecord.position, bodyRecord.action?.shojiCovered === true)),
-        ready: !run.isBlackout(room) && (run.plan[room]?.mode !== 'key' || run.hasKey(room)) };
+        ready: run.plan[room]?.mode !== 'key' || run.hasKey(room) };
     },
     situation() {
       const run = session();
