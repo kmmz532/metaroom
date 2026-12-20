@@ -368,8 +368,8 @@ export default function whichShoji() {
       hooks.guard('player:stand', () => !active() || !world.lowClearance(player.group.position));
       for (const name of ['player:posture', 'player:sit', 'player:lie-down', 'player:swing']) hooks.guard(name, () => !active() || !localFailure() && !occupiedShelter());
       hooks.guard('player:height', () => !occupiedShelter() && hiding?.cover?.kind !== 'closet' && hiding?.exit?.kind !== 'closet');
-      const reachable = (target, reach = 1.25) => !occupiedShelter() && shortApproach(player.group.position, target, reach) &&
-        clearApproach(player.group.position, target, world.colliders());
+      const reachable = (target, reach = 1.25, lineOfSight = true) => !occupiedShelter() && shortApproach(player.group.position, target, reach) &&
+        (!lineOfSight || clearApproach(player.group.position, target, world.colliders()));
       context.register('interactable', 'which-shoji-lamp', {
         action() {
           const room = currentRoom();
@@ -386,7 +386,7 @@ export default function whichShoji() {
       context.register('interactable', 'which-shoji-charm', {
         action() {
           const room = currentRoom();
-          if (!active() || !run || localFailure() || run.encounter || run.inventoryFor(inventoryId()).includes('charm') || run.charmTaken(room) || run.next !== room) return null;
+          if (!active() || !run || localFailure() || run.encounter || run.inventoryFor(inventoryId()).includes('charm') || run.charmTaken(room) || !run.canInteractRoom(room)) return null;
           const charm = world.charms.find(c => c.room === room && reachable(c.target));
           if (!charm) return null;
           return { target: charm.target, name: t('sample.shoji.charm'), verb: t('sample.shoji.take'), reach: 1.25, run: () => reachFor(charm.object, 'pickup', () => {
@@ -399,14 +399,14 @@ export default function whichShoji() {
       context.register('interactable', 'which-shoji-chest', {
         action() {
           const room = currentRoom();
-          if (!active() || !run || localFailure() || run.encounter || run.next !== room) return null;
-          const chest = world.chests.filter(c => c.room === room && searchInteraction(run, c) && reachable(c.target))
+          if (!active() || !run || localFailure() || run.encounter || !run.canInteractRoom(room)) return null;
+          const chest = world.chests.filter(c => c.room === room && searchInteraction(run, c) && reachable(c.target, 1.25, false))
             .sort((a, b) => Math.hypot(a.target.x - player.group.position.x, a.target.z - player.group.position.z) - Math.hypot(b.target.x - player.group.position.x, b.target.z - player.group.position.z))[0];
           if (!chest) return null;
           const action = searchInteraction(run, chest);
           if (action === 'break') {
             return { target: chest.target, name: t(chest.slot === DISPLAY_POT_SLOT ? 'sample.shoji.displayPot' : 'sample.shoji.breakablePot'), verb: t('sample.shoji.smash'), reach: 1.25, run: () => {
-              if (pending || !active() || !run || localFailure() || currentRoom() !== room || !reachable(chest.target)) return;
+              if (pending || !active() || !run || localFailure() || currentRoom() !== room || !reachable(chest.target, 1.25, false)) return;
               const startThrow = () => {
                 if (!run || localFailure() || currentRoom() !== room || !world.chests.includes(chest) ||
                     run.potBroken(room, chest.slot) || !reachable(chest.target)) return;
@@ -663,7 +663,8 @@ export default function whichShoji() {
           }
           return changed;
         }
-        if (room !== run.next) return;
+        if (!run.canInteractRoom(room)) return;
+        if (kind === 'door' && room !== run.next) return;
         const targets = { door: world.doors, search: world.chests, openContainer: world.chests, break: world.chests, charm: world.charms, lamp: world.lamps };
         const target = targets[kind]?.find(o => o.room === room && (kind === 'door' ? o.index === index : (['search', 'openContainer', 'break'].includes(kind)) ? o.slot === index : true));
         if (!target || !shortApproach(remote.position, target.target, 1.65) || !clearApproach(remote.position, target.target, world.colliders())) return;
