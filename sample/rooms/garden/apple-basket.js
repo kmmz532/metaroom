@@ -273,6 +273,8 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
 
 // Each avatar's eating action definition is resolved every frame, so keep its held prop by hand bone.
 const heldApples = new WeakMap();
+const isFiniteVector3 = value => value && Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z);
+const isFiniteQuaternion = value => value && Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z) && Number.isFinite(value.w);
 function getHeldApple(hand) {
   let apple = heldApples.get(hand);
   if (apple) return apple;
@@ -347,8 +349,11 @@ function getHeldApple(hand) {
 export function positionHeldApple(hand, rig) {
   const landmark = resolveAppleHandLandmark(rig);
   if (!landmark) return;
-  const inverseHandRotation = hand.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const handRotation = hand.getWorldQuaternion(new THREE.Quaternion());
+  if (!isFiniteQuaternion(handRotation)) return;
+  const inverseHandRotation = handRotation.invert();
   const localOffset = landmark.direction.multiplyScalar(landmark.offset).applyQuaternion(inverseHandRotation);
+  if (!isFiniteVector3(localOffset)) return;
   const apple = getHeldApple(hand).root;
   apple.position.copy(localOffset);
 }
@@ -439,14 +444,16 @@ export function resolveAppleFaceLandmark(rig, actor, height = 1.6) {
   head.updateWorldMatrix(true, false);
   const headPosition = head.getWorldPosition(new THREE.Vector3());
   const headRotation = head.getWorldQuaternion(new THREE.Quaternion());
+  if (!isFiniteVector3(headPosition) || !isFiniteQuaternion(headRotation)) return null;
   const neck = rig?.neck?.bone ?? rig?.neck;
   const neckPosition = neck?.isObject3D ? neck.getWorldPosition(new THREE.Vector3()) : null;
-  const neckHeadLength = neckPosition ? headPosition.distanceTo(neckPosition) : 0;
+  const neckHeadLength = neckPosition && isFiniteVector3(neckPosition) ? headPosition.distanceTo(neckPosition) : 0;
   const modelHeight = Number.isFinite(height) && height > 0 ? height : 1.6;
   // Head-to-neck distance is model-specific; use avatar height only when the rig has no neck.
   const headUnit = THREE.MathUtils.clamp(neckHeadLength || modelHeight * 0.12, modelHeight * 0.065, modelHeight * 0.19);
   const localMouth = new THREE.Vector3(0, -headUnit * 0.34, headUnit * 0.62);
-  return localMouth.applyQuaternion(headRotation).add(headPosition);
+  const mouth = localMouth.applyQuaternion(headRotation).add(headPosition);
+  return isFiniteVector3(mouth) ? mouth : null;
 }
 
 export function resolveAppleHandLandmark(rig) {
@@ -455,12 +462,15 @@ export function resolveAppleHandLandmark(rig) {
   if (!elbow?.isObject3D || !wrist?.isObject3D) return null;
   const elbowPosition = elbow.getWorldPosition(new THREE.Vector3());
   const wristPosition = wrist.getWorldPosition(new THREE.Vector3());
+  if (!isFiniteVector3(elbowPosition) || !isFiniteVector3(wristPosition)) return null;
   const direction = wristPosition.sub(elbowPosition);
   const forearmLength = direction.length();
-  if (forearmLength < 1e-4) return null;
+  if (!Number.isFinite(forearmLength) || forearmLength < 1e-4) return null;
   direction.normalize();
   // The prop sits beyond the wrist, toward the fingers. This offset scales with the avatar's forearm.
-  return { direction, offset: THREE.MathUtils.clamp(forearmLength * 0.38, 0.035, 0.11) };
+  if (!Number.isFinite(forearmLength) || !isFiniteVector3(direction)) return null;
+  // Move the fruit beyond the palm: the hand should touch its rear surface, not sit inside it.
+  return { direction, offset: THREE.MathUtils.clamp(forearmLength * 0.62, 0.085, 0.16) };
 }
 
 function setAppleChewPose(actor, openAmount, player, baselines) {
@@ -529,6 +539,7 @@ export function createAppleEatingAction(player = null) {
       return { lean: 1.5 + lift * 3 + chewBeat * 0.55 * chew };
     },
     aim(time, context = null) {
+      if (!Number.isFinite(time)) return {};
       const rig = context?.rig ?? (player?.avatar?.bones || player?.avatar?.defaultParts);
       const actor = context?.actor ?? player?.group;
       const hand = rig?.rightHand?.bone ?? rig?.rightHand;
@@ -542,7 +553,8 @@ export function createAppleEatingAction(player = null) {
       }
       if (!actor || !rig?.head || !rig?.rightUpperArm?.bone || !rig?.rightLowerArm || !hand?.isObject3D) return {};
 
-      const height = context?.height ?? player?.avatar?.height ?? 1.6;
+      const rawHeight = context?.height ?? player?.avatar?.height ?? 1.6;
+      const height = Number.isFinite(rawHeight) && rawHeight > 0 ? rawHeight : 1.6;
       const face = resolveAppleFaceLandmark(rig, actor, height);
       if (!face) return {};
       mouth.copy(face);
@@ -556,7 +568,10 @@ export function createAppleEatingAction(player = null) {
       // rightTarget is the wrist. Compensate for the model-specific wrist-to-palm/fingers offset,
       // so the center of the attached apple, not the wrist, arrives at the mouth.
       rest.copy(shoulder).addScaledVector(forward, height * 0.12).addScaledVector(right, height * 0.035);
-      target.copy(mouth).addScaledVector(handLandmark.direction, -handLandmark.offset);
+      // Keep the apple's center in front of the mouth. Targeting the mouth itself made the fruit sink into the face.
+      target.copy(mouth)
+        .addScaledVector(forward, height * 0.075)
+        .addScaledVector(handLandmark.direction, -handLandmark.offset);
       const raise = smooth(time, 0.12, 0.62);
       const lower = smooth(time, 1.82, 2.2);
       target.lerp(rest, 1 - raise);
@@ -569,6 +584,7 @@ export function createAppleEatingAction(player = null) {
       target.y += height * 0.0035 * chewBeat * chew;
 
       bend.copy(forward).multiplyScalar(0.35).addScaledVector(right, 0.7).add(new THREE.Vector3(0, -1, 0)).normalize();
+      if (!isFiniteVector3(target) || !isFiniteVector3(bend)) return {};
       const weight = smooth(time, 0.04, 0.24) * (1 - smooth(time, 2.02, 2.25));
       return { rightTarget: target, rightBend: bend, rightPalm: [0, -1, 0.18], weight };
     }
