@@ -13,18 +13,27 @@ export function createPlayerInteraction(
   const standElement = document.getElementById(standButton);
   const pointA = new THREE.Vector3();
   const pointB = new THREE.Vector3();
+  const finitePoint = (point) =>
+    point && Number.isFinite(point.x) && Number.isFinite(point.y) && Number.isFinite(point.z);
+  const finitePlayerPosition = () => finitePoint(group.position);
   const positionOf = (target, out) => {
     if (typeof target === 'function') target = target();
     if (!target) return null;
-    if (typeof target.getWorldPosition === 'function') return target.getWorldPosition(out);
+    if (typeof target.getWorldPosition === 'function') {
+      const point = target.getWorldPosition(out) ?? out;
+      return finitePoint(point) ? point : null;
+    }
     const p = target.position ?? target;
+    if (!p || typeof p !== 'object') return null;
     const z = p.wz ?? p.z;
     if (!Number.isFinite(p.x) || !Number.isFinite(z)) return null;
     return out.set(p.x, Number.isFinite(p.y) ? p.y : 0, z);
   };
   const distanceTo = (target) => {
     const p = positionOf(target, pointA);
-    return p ? Math.hypot(p.x - group.position.x, p.z - group.position.z) : Infinity;
+    if (!p || !finitePlayerPosition()) return Infinity;
+    const distance = Math.hypot(p.x - group.position.x, p.z - group.position.z);
+    return Number.isFinite(distance) ? distance : Infinity;
   };
   const icon = () =>
     bindings.interact ? keyCapIcon(keyLabel(bindings.interact)) : mouseRightIcon(t('metaroom.player.rightClick'));
@@ -35,8 +44,10 @@ export function createPlayerInteraction(
     const p = positionOf(target, pointB);
     if (!p) return 1;
     camera.getWorldDirection(look);
+    if (!finitePlayerPosition()) return 1;
     const dx = p.x - group.position.x, dz = p.z - group.position.z;
     const a = Math.hypot(look.x, look.z), b = Math.hypot(dx, dz);
+    if (![look.x, look.z, a, b].every(Number.isFinite)) return 1;
     return a < 1e-6 || b < 1e-6 ? 1 : (look.x * dx + look.z * dz) / (a * b);
   };
   const activeReach = () => (sitState.active ? seatedReach : reach);
@@ -66,12 +77,15 @@ export function createPlayerInteraction(
   };
   const remaining = (state, out) => {
     const p = approachPosition(state, out);
-    return p ? Math.hypot(p.x - group.position.x, p.z - group.position.z) - state.stopDistance : Infinity;
+    if (!p || !finitePlayerPosition()) return Infinity;
+    const distance = Math.hypot(p.x - group.position.x, p.z - group.position.z);
+    return Number.isFinite(distance) ? distance - state.stopDistance : Infinity;
   };
   function faceTarget(target) {
     const p = positionOf(target, pointB);
-    if (!p) return;
+    if (!p || !finitePlayerPosition()) return;
     const yaw = Math.atan2(p.x - group.position.x, p.z - group.position.z);
+    if (!Number.isFinite(yaw)) return;
     group.rotation.y = yaw;
     if (firstPerson?.()) view?.setYaw?.(yaw);
   }
@@ -130,10 +144,18 @@ export function createPlayerInteraction(
       approaching = null;
       return move;
     }
+    if (!finitePlayerPosition()) {
+      approaching = null;
+      return move;
+    }
     const dx = p.x - group.position.x, dz = p.z - group.position.z;
     const distance = Math.hypot(dx, dz);
-    if (distance <= approaching.stopDistance) return { forward: 0, right: 0 };
     const yaw = view?.state?.yaw ?? group.rotation.y;
+    if (!Number.isFinite(distance) || distance < 1e-8 || !Number.isFinite(yaw)) {
+      approaching = null;
+      return move;
+    }
+    if (distance <= approaching.stopDistance) return { forward: 0, right: 0 };
     const sign = secondPerson?.() ? -1 : 1;
     return {
       forward: ((dx * Math.sin(yaw) + dz * Math.cos(yaw)) / distance) * sign,
