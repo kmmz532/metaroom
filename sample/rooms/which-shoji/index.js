@@ -726,7 +726,7 @@ export function createWhichShoji(group) {
     if (apparition) apparition.visible = false;
     if (chaser) chaser.visible = false;
     if (portableLight) portableLight.intensity = 0;
-    vibrationClock = 0;
+    vibrationClock = 0; lightPoolRoom = null;
   }
   function markProgress(next, chosen = null) {
     openedThrough = next; firstDoor = chosen;
