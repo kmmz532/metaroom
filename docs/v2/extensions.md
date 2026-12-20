@@ -124,7 +124,9 @@ Plugin本体をPackに同梱せず、IDとVersionを参照して個別取得す�
 - **Plugin Pack**：利用者がPlugin群をまとめて管理するための配布単位。
 - **Plugin Group**：UI上の分類・コレクションを指す可能性があり、Packと同一概念にするかは未決定。
 
-Packに含まれることだけではAPI依存は成立しない。各PluginのManifestに依存を宣言する。
+例えば、Avatar PackにAvatar Library ProviderとAvatar Selection UIが含まれる場合、Selection UIがLibrary APIをRequired dependencyとして宣言する。Packは両方を一括導入するためのまとまりであり、API依存はSelection UIとProviderの間にある。別のPackが同じProviderを利用することもできる。
+
+つまり、Plugin dependencyは「動作時に何を必要とするか」、Plugin Packは「利用者へ何をまとめて配布するか」を表す。Packに含まれていることだけではAPI依存は成立しない。各PluginのManifestに依存を宣言する。
 
 Pack削除時は、他Packや個別導入から参照されているPluginを削除しない。Pluginの削除・停止によってWorld / User Dataも自動削除しない。
 
