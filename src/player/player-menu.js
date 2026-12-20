@@ -132,7 +132,7 @@ export function registerPlayerMenu({
         },
         {
           label: label('heightReset'),
-          icon: 'rotate-ccw',
+          icon: 'rotate-left',
           active: Math.abs(avatar.heightScale - 1) < 0.001,
           run: () => avatar.setHeightScale(1)
         },
