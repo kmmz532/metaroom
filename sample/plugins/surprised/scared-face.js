@@ -13,7 +13,7 @@ export function fearWeights(parts,strength,time=0,{reduced=false,waiting=false,i
 // Prefer the model-authored expression. Fall back to individual morphs.
 export function fearFace(parts,strength,time,options={}){
  if(!(strength>0))return {};
- if(parts.has('surprised'))return {expression:'surprised',face:{}};
+ if(parts.has('surprised')&&!parts.has('mouthOpen'))return {expression:'surprised',face:{}};
  const face=fearWeights(parts,Math.min(1,strength),time,options);
  return Object.keys(face).length?{expression:undefined,face}:{};
 }
