@@ -4,6 +4,7 @@ export const APPLE_COUNT = 3;
 export const APPLE_EAT_ACTION_ID = 'garden-eat-apple';
 export const APPLE_PICKUP_ACTION_ID = 'garden-pickup-apple';
 export const APPLE_RETURN_ACTION_ID = 'garden-return-apple';
+export const APPLE_HOLD_ACTION_ID = 'garden-hold-apple';
 
 export function clampAppleCount(value) {
   return Number.isInteger(value) ? Math.max(0, Math.min(APPLE_COUNT, value)) : APPLE_COUNT;
@@ -196,10 +197,11 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
     for (let vertex = 0; vertex < positions.count; vertex++) {
       const x = positions.getX(vertex), y = positions.getY(vertex), z = positions.getZ(vertex);
       const angle = Math.atan2(z, x);
-      const lobe = 1 + 0.035 * Math.cos(angle * 5);
-      const waist = 1 - 0.11 * Math.pow(Math.abs(y), 5);
-      const dimple = Math.pow(Math.max(0, y), 12) * 0.16;
-      positions.setXYZ(vertex, x * lobe * waist, y * (1 - dimple), z * lobe * waist);
+      const lobe = 1 + 0.055 * Math.cos(angle * 5);
+      const shoulder = 1 + 0.13 * Math.exp(-Math.pow((y - 0.28) / 0.34, 2));
+      const taper = 1 - 0.2 * Math.pow(Math.max(0, -y), 2.2);
+      const dimple = 0.22 * Math.pow(Math.max(0, y - 0.72) / 0.28, 2);
+      positions.setXYZ(vertex, x * lobe * shoulder * taper, y - dimple, z * lobe * shoulder * taper);
     }
     geometry.computeVertexNormals();
     const fruit = addMesh(geometry, appleMaterials[index], 0, 0.075, 0, apple);
@@ -252,9 +254,10 @@ function getHeldApple(hand) {
   if (apple) return apple;
   apple = new THREE.Group();
   apple.name = 'garden-held-apple';
-  apple.position.set(0, 0.035, 0.075);
-  apple.rotation.set(-0.18, 0, -0.12);
-  apple.scale.setScalar(0.62);
+  // Keep the fruit centered in the palm instead of dangling beyond the wrist.
+  apple.position.set(0, 0.018, 0.018);
+  apple.rotation.set(-0.08, 0, -0.08);
+  apple.scale.setScalar(0.84);
   const heldFruitPixels = new Uint8Array(64 * 64 * 4);
   for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
     const i = (y * 64 + x) * 4;
@@ -277,9 +280,11 @@ function getHeldApple(hand) {
   for (let vertex = 0; vertex < fruitPositions.count; vertex++) {
     const x = fruitPositions.getX(vertex), y = fruitPositions.getY(vertex), z = fruitPositions.getZ(vertex);
     const angle = Math.atan2(z, x);
-    const lobe = 1 + 0.035 * Math.cos(angle * 5);
-    const waist = 1 - 0.1 * Math.pow(Math.abs(y), 5);
-    fruitPositions.setXYZ(vertex, x * lobe * waist, y * (1 - Math.pow(Math.max(0, y), 12) * 0.14), z * lobe * waist);
+    const lobe = 1 + 0.055 * Math.cos(angle * 5);
+    const shoulder = 1 + 0.13 * Math.exp(-Math.pow((y - 0.28) / 0.34, 2));
+    const taper = 1 - 0.2 * Math.pow(Math.max(0, -y), 2.2);
+    const dimple = 0.22 * Math.pow(Math.max(0, y - 0.72) / 0.28, 2);
+    fruitPositions.setXYZ(vertex, x * lobe * shoulder * taper, y - dimple, z * lobe * shoulder * taper);
   }
   fruitGeometry.computeVertexNormals();
   const fruit = new THREE.Mesh(fruitGeometry, skin);
@@ -326,6 +331,35 @@ export function setHeldAppleVisible(player, visible) {
   if (!hand?.isObject3D) return false;
   getHeldApple(hand).root.visible = Boolean(visible);
   return true;
+}
+
+export function createAppleHoldingAction(player = null) {
+  const target = new THREE.Vector3();
+  const shoulder = new THREE.Vector3();
+  const forward = new THREE.Vector3();
+  const right = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  return {
+    duration: 86400,
+    blendTime: 0.18,
+    showHands: true,
+    grip: () => 0.9,
+    aim(_time, context = null) {
+      const rig = context?.rig ?? (player?.avatar?.bones || player?.avatar?.defaultParts);
+      const actor = context?.actor ?? player?.group;
+      const hand = rig?.rightHand?.bone ?? rig?.rightHand;
+      if (hand?.isObject3D) getHeldApple(hand).root.visible = true;
+      if (!rig?.rightUpperArm?.bone || !actor) return {};
+      actor.updateWorldMatrix(true, true);
+      actor.getWorldQuaternion(rotation);
+      forward.set(0, 0, 1).applyQuaternion(rotation).normalize();
+      right.set(1, 0, 0).applyQuaternion(rotation).normalize();
+      rig.rightUpperArm.bone.getWorldPosition(shoulder);
+      target.copy(shoulder).addScaledVector(forward, 0.2).addScaledVector(right, 0.17);
+      target.y -= 0.12;
+      return { rightTarget: target, rightBend: forward.clone().add(new THREE.Vector3(0, -1, 0)).normalize(), rightPalm: [0, -1, 0.18], weight: 1 };
+    }
+  };
 }
 
 export function createApplePickupAction(player = null, basketPosition = null, reverse = false) {
@@ -379,8 +413,21 @@ export function createAppleEatingAction(player = null) {
   const right = new THREE.Vector3();
   const bend = new THREE.Vector3();
   const actorRotation = new THREE.Quaternion();
-  const headRotation = new THREE.Quaternion();
-  const mouthOffset = new THREE.Vector3(0, -0.065, 0.105);
+  const mouthOffset = new THREE.Vector3(0, -0.085, 0.14);
+  const mouthWeights = new WeakMap();
+  const setMouthOpen = (actor, amount) => {
+    if (!actor) return;
+    actor.traverse(node => {
+      if (!node.isMesh || !node.morphTargetDictionary || !node.morphTargetInfluences) return;
+      for (const [name, index] of Object.entries(node.morphTargetDictionary)) {
+        if (!/(jaw.?open|mouth.?open|viseme.?aa|mouth.?a|^aa$)/i.test(name)) continue;
+        if (!mouthWeights.has(node)) mouthWeights.set(node, new Map());
+        const values = mouthWeights.get(node);
+        if (!values.has(index)) values.set(index, node.morphTargetInfluences[index] || 0);
+        node.morphTargetInfluences[index] = amount > 0 ? Math.max(values.get(index), amount) : values.get(index);
+      }
+    });
+  };
   const smooth = (value, from, to) => THREE.MathUtils.smoothstep(value, from, to);
 
 
@@ -413,12 +460,15 @@ export function createAppleEatingAction(player = null) {
       forward.set(0, 0, 1).applyQuaternion(actorRotation).normalize();
       right.set(1, 0, 0).applyQuaternion(actorRotation).normalize();
       rig.head.bone.getWorldPosition(headPosition);
-      rig.head.bone.getWorldQuaternion(headRotation);
-      mouth.copy(headPosition).add(mouthOffset.clone().applyQuaternion(headRotation));
+      mouth.copy(headPosition).add(mouthOffset).addScaledVector(forward, 0.04);
+      const mouthOpen = smooth(time, 0.48, 0.58) * (1 - smooth(time, 0.76, 0.9));
+      const chewMouth = (0.25 + 0.35 * (0.5 + 0.5 * Math.sin(time * 13))) * smooth(time, 0.82, 0.94) * (1 - smooth(time, 1.72, 1.94));
+      setMouthOpen(actor, Math.max(mouthOpen * 0.9, chewMouth));
       rig.rightUpperArm.bone.getWorldPosition(shoulder);
 
       rest.copy(shoulder).addScaledVector(forward, 0.2).addScaledVector(right, 0.06);
-      target.copy(mouth).addScaledVector(forward, 0.045).addScaledVector(right, 0.085);
+      // The hand target is the wrist; the apple sits just ahead of the palm.
+      target.copy(mouth).addScaledVector(forward, -0.015).addScaledVector(right, 0.035);
       const raise = smooth(time, 0.12, 0.62);
       const lower = smooth(time, 1.82, 2.2);
       target.lerp(rest, 1 - raise);
@@ -431,6 +481,7 @@ export function createAppleEatingAction(player = null) {
 
       bend.copy(forward).multiplyScalar(0.35).addScaledVector(right, 0.7).add(new THREE.Vector3(0, -1, 0)).normalize();
       const weight = smooth(time, 0.04, 0.24) * (1 - smooth(time, 2.02, 2.25));
+      if (time >= 2.25) setMouthOpen(actor, 0);
       return {
         rightTarget: target,
         rightBend: bend,
