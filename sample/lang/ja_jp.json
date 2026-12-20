@@ -427,4 +427,4 @@
   "sample.aiTest.network.status.link": "LINK UP：サーバーとスイッチが接続された！",
   "sample.aiTest.network.status.unplugged": "LANケーブルを取り外した。",
   "sample.aiTest.network.status.already": "すでに接続されている。ケーブルを外してからやり直そう。"
-}\n
+}
