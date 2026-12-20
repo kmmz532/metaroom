@@ -15,7 +15,7 @@ import { installFlockLantern } from './flock-lantern.js';
 import { installPegDrop } from './peg-drop.js';
 import { installModularSandbox } from './modular-sandbox.js';
 import { installTidalOrrery } from './tidal-orrery.js';
-import { installCasino } from './casino.js';
+import { installCasino } from './casino.js';\nimport { installNetworkLab } from './network-lab.js';
 import { createGalleryCredits, installGallerySigns } from './gallery-signs.js';
 
 export const AI_TEST_AREA = 'ai-test-room';
@@ -23,7 +23,7 @@ export const AI_TEST_ORIGIN = { x: 80, z: -40 };
 const GATE = GATE_SITES['ai-test'], OUTSIDE = sitePoint(GATE, 0, 1.2);
 export const AI_TEST_GATE = { x: GARDEN.x + GATE.x, z: GARDEN.z + GATE.z };
 export const AI_TEST_BOUNDS = {
-  minX: AI_TEST_ORIGIN.x - 30, maxX: AI_TEST_ORIGIN.x + 18,
+  minX: AI_TEST_ORIGIN.x - 55, maxX: AI_TEST_ORIGIN.x + 18,
   minZ: AI_TEST_ORIGIN.z - 42, maxZ: AI_TEST_ORIGIN.z + 6
 };
 
@@ -98,7 +98,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installPegDrop(context);
   installModularSandbox(context);
   installTidalOrrery(context);
-  installCasino(context);
+  installCasino(context);\n  installNetworkLab(context);
   installGallerySigns(context);
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
