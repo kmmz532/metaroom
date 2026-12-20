@@ -174,7 +174,7 @@ Plugin Packは複数Pluginをまとめて発見・配布・導入・更新・削
 
 MetaRoom公式が提供する、Core標準には含めない任意のPlugin群を公式Plugin Packとして配布する案がある。Packの製品名・ブランド名は未定であり、「ExtraPack」は正式名称として扱わない。
 
-例えばアバター管理機能をExtraPackに含めることは考えられる。ただし、これは例であり、アバター管理を必ずExtraPackにするという決定ではない。公式Plugin、標準Plugin、ExtraPackのどこに置くかは、Core依存性・利用者層・容量・更新頻度・必要性を比較して決める。
+例えばアバター管理機能を公式Plugin Packに含めることは考えられる。ただし、これは例であり、アバター管理を必ず公式Plugin Packにするという決定ではない。Core依存性・利用者層・容量・更新頻度・必要性を比較して、個別Pluginとして配布するか、Packにまとめるかを決める。
 
 公式Plugin PackはCoreと別に導入・更新・削除できることを基本とする。MetaRoom公式が提供することと、Core標準であることを同義にしない。
 
