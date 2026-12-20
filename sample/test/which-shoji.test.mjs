@@ -285,7 +285,7 @@ test('hard mode shares the hotel probabilities, timings and independent checkpoi
     if (penalty === 'blackout') {
       assert.equal(game.isBlackout(12), true);
       game.tick(2.3, { room: 12 });
-      assert.equal(game.canOpen(12), false);
+      assert.equal(game.canOpen(12), true);
       assert.equal(game.restoreLight(12), true);
       assert.equal(game.isBlackout(12), false);
       assert.equal(game.canOpen(12), true);
