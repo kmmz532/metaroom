@@ -85,15 +85,7 @@ MVPは、3D空間の基礎、ブラウザー内Local Runtime、最小限のP2P�
 
 ### MVP後のスケール・最適化実験
 
-これらは重要な設計候補だが、MVPの成立条件には含めず、基本構成との比較実験として進める。
-
-- [ ] 描画範囲外・非アクティブ対象を、常時Tick / Sleep / 時間ベース評価 / Event-drivenに分類する
-- [ ] クールダウンや装飾軌道など、経過時間から再計算できる対象を試作
-- [ ] Simulationを継続しなければならない相互作用対象との違いを検証
-- [ ] AreaごとにPeer Sub-Hostを割り当てる小規模P2P実験
-- [ ] Root HostがSub-Host単位の管理に切り替わる構成を試作
-- [ ] 単一Host方式とArea Sub-Host方式のCPU・帯域・遅延・参加人数を比較
-- [ ] Sub-Host切断、Area間移動、越境操作、Authority移譲を検証
+MVP後は、時間ベース評価による非アクティブSimulationの削減（[Physics / Spatial](#8-physics--spatial)）と、Area Sub-Hostによる階層型P2P（[Networking / Replication](#5-networking--replication)）を比較実験する。どちらもMVPの成立条件には含めず、単純な基準構成に対する効果を測ってから採用を判断する。
 
 ### MVP後に回す機能
 
