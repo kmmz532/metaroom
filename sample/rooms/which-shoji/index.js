@@ -347,16 +347,6 @@ export function createWhichShoji(group) {
       // Keep the lateral corridor clear instead of putting furniture across the opening.
       furnishings.lowTable(part, -annex.side * 2.65, centre - 1.15);
     } else furnishings.kinds[type]?.(part, centre, plan);
-    if (plan?.mode === 'puzzle' && index > 2) {
-      // Wall-mounted lamp switch. It remains reachable even when the room is dark.
-      const x = (annex?.side === 1 || bend === 1 ? OPEN_WALL : WINDOW_WALL) - .08, z = centre + 2.58;
-      const behind = cutaways.find(({ area }) => area.minX < SHOJI_ORIGIN.x + HALF + .10 && area.maxX > SHOJI_ORIGIN.x + HALF - .10 &&
-        area.maxX - area.minX < .3 && area.minZ < SHOJI_ORIGIN.z + z && area.maxZ > SHOJI_ORIGIN.z + z)?.full ?? part;
-      box(behind, m.wood, x, 1.1, z, .16, .43, .31);
-      const indicator = box(behind, m.bronze, x - .10, 1.1, z, .05, .13, .13);
-      sign(behind, '灯', x - .10, 1.49, z, .24, .30, -Math.PI / 2);
-      lamps.push({ room: index, indicator, target: { x: SHOJI_ORIGIN.x + 3.23, z: SHOJI_ORIGIN.z + z } });
-    }
     if (plan?.amulet) {
       const x = 1.42, z = centre + 2.60;
       box(part, m.lacquer, x, .37, z, .64, .74, .54);
@@ -530,6 +520,30 @@ export function createWhichShoji(group) {
           position: { x: SHOJI_ORIGIN.x + x, z: SHOJI_ORIGIN.z + centre + z },
           bounds: collider(x, centre + z, 1.28, kind === 'closet' ? .50 : .76) });
       }
+    }
+    if (plan?.mode === 'puzzle' && index > 2) {
+      // Place the switch after shelters have been generated. Prefer its usual
+      // wall position, but move it to another clear wall segment if a closet
+      // or another hiding place would cover it.
+      const candidates = [1, -1].flatMap(side => [2.58, -2.58].map(offset => {
+        const x = side * ((annex?.side === side || bend === side ? OPEN_WALL : WINDOW_WALL) - .08);
+        const z = centre + offset;
+        const blocked = shelters.some(shelter => shelter.room === index &&
+          SHOJI_ORIGIN.x + x > shelter.bounds.minX - .38 &&
+          SHOJI_ORIGIN.x + x < shelter.bounds.maxX + .38 &&
+          SHOJI_ORIGIN.z + z > shelter.bounds.minZ - .38 &&
+          SHOJI_ORIGIN.z + z < shelter.bounds.maxZ + .38);
+        return { side, x, z, blocked };
+      }));
+      const chosen = candidates.find(candidate => !candidate.blocked) ?? candidates[0];
+      const { side, x, z } = chosen;
+      const worldX = SHOJI_ORIGIN.x + x, worldZ = SHOJI_ORIGIN.z + z;
+      const behind = cutaways.find(({ area }) => area.minX <= worldX && area.maxX >= worldX &&
+        area.minZ <= worldZ && area.maxZ >= worldZ)?.full ?? part;
+      box(behind, m.wood, x, 1.1, z, .16, .43, .31);
+      const indicator = box(behind, m.bronze, x - side * .10, 1.1, z, .05, .13, .13);
+      sign(behind, '灯', x - side * .10, 1.49, z, .24, .30, side === 1 ? -Math.PI / 2 : Math.PI / 2);
+      lamps.push({ room: index, indicator, target: { x: worldX, z: worldZ } });
     }
     if (plan) {
       // Display hints only in puzzle rooms; conventional doors have the next room's number.
