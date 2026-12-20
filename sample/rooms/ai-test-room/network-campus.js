@@ -1,0 +1,198 @@
+import * as THREE from 'three';
+import { createGardenMaterials } from '../garden/materials.js';
+import { createKit, flowerBed, lamp, shrub } from '../garden/kit.js';
+
+const rectHole = (minX, minZ, maxX, maxZ) => {
+  const hole = new THREE.Path();
+  hole.moveTo(minX, minZ);
+  hole.lineTo(minX, maxZ);
+  hole.lineTo(maxX, maxZ);
+  hole.lineTo(maxX, minZ);
+  hole.closePath();
+  return hole;
+};
+
+export function installNetworkCampus({ x, z, group, box, material, colliders }) {
+  const paving = material(0x7a8582);
+  const inset = material(0x485b5a);
+  const border = material(0x263c43);
+  const brass = material(0xc9a45f);
+  const dark = material(0x172630);
+  const water = new THREE.MeshStandardMaterial({
+    color: 0x438a9a, metalness: 0.22, roughness: 0.2,
+    emissive: 0x123944, emissiveIntensity: 0.32
+  });
+
+  // One deliberately planned L-shaped site, with separate footprints for both buildings.
+  // The north-west footprint is the network lab; the south-east footprint is the casino.
+  const site = new THREE.Shape();
+  site.moveTo(-55, -69);
+  site.lineTo(-3.5, -69);
+  site.lineTo(-3.5, -42);
+  site.lineTo(-6.2, -42);
+  site.lineTo(-6.2, -3);
+  site.lineTo(-55, -3);
+  site.closePath();
+  site.holes.push(rectHole(-52.25, -27.25, -29.75, -8.75));
+  site.holes.push(rectHole(-29.25, -62.25, -6.75, -43.75));
+  const siteGeometry = new THREE.ShapeGeometry(site, 1);
+  siteGeometry.rotateX(-Math.PI / 2);
+  const siteMesh = new THREE.Mesh(siteGeometry, paving);
+  siteMesh.position.set(x, -0.012, z);
+  siteMesh.receiveShadow = true;
+  group.add(siteMesh);
+
+  // A dark stone border makes the property read as one coherent campus rather than loose props.
+  box(-55, 0.16, -36, 0.34, 0.32, 66, border);
+  box(-29.25, 0.16, -69, 51.5, 0.32, 0.34, border);
+  box(-30.6, 0.16, -3, 48.8, 0.32, 0.34, border);
+  box(-3.5, 0.16, -63.5, 0.34, 0.32, 11, border);
+  box(-3.5, 0.16, -44.75, 0.34, 0.32, 5.5, border);
+
+  // Collision walls follow the visible border. The east side remains open at the casino approach.
+  const solid = (minX, minZ, maxX, maxZ, topY = 1.2) => colliders.push({
+    minX: x + minX, maxX: x + maxX,
+    minZ: z + minZ, maxZ: z + maxZ, topY
+  });
+  solid(-55.18, -69.18, -54.82, -2.82);
+  solid(-55.15, -69.18, -3.35, -68.82);
+  solid(-55.05, -3.18, -6.15, -2.82);
+  solid(-3.68, -69.0, -3.32, -58.0);
+  solid(-3.68, -47.5, -3.32, -42.0);
+
+  // Building walls are separate from the campus paving and keep both entrances unobstructed.
+  // Network lab: its east-facing door is the gap from Z -19.8 to -16.2.
+  solid(-52.16, -27.0, -51.84, -9.0, 4);
+  solid(-52.0, -27.16, -30.0, -26.84, 4);
+  solid(-52.0, -9.16, -30.0, -8.84, 4);
+  solid(-30.16, -27.0, -29.84, -19.8, 4);
+  solid(-30.16, -16.2, -29.84, -9.0, 4);
+
+  // Casino: shifted 35 m south; its five-metre east entrance opens onto the promenade.
+  solid(-29.16, -62.0, -28.84, -44.0, 4);
+  solid(-29.0, -62.16, -7.0, -61.84, 4);
+  solid(-29.0, -44.16, -7.0, -43.84, 4);
+  solid(-7.16, -62.0, -6.84, -55.5, 4);
+  solid(-7.16, -50.5, -6.84, -44.0, 4);
+
+  // The west entrance aligns with the existing gallery B doorway.
+  const gateMat = material(0x40565a);
+  for (const dz of [-14.7, -9.3]) {
+    box(-6.75, 1.75, dz, 0.48, 3.5, 0.48, gateMat);
+    box(-6.75, 0.2, dz, 0.82, 0.4, 0.82, brass);
+  }
+  box(-6.75, 3.5, -12, 0.5, 0.42, 5.8, brass);
+  box(-6.75, 3.18, -12, 0.54, 0.12, 5.45, dark);
+
+  // Gate sign: WEST WING / the two destinations are both inside this site.
+  const gateCanvas = document.createElement('canvas');
+  gateCanvas.width = 1024;
+  gateCanvas.height = 320;
+  const gateCtx = gateCanvas.getContext('2d');
+  const gateGradient = gateCtx.createLinearGradient(0, 0, 1024, 320);
+  gateGradient.addColorStop(0, '#132a32');
+  gateGradient.addColorStop(1, '#49615d');
+  gateCtx.fillStyle = gateGradient;
+  gateCtx.fillRect(0, 0, 1024, 320);
+  gateCtx.strokeStyle = '#d7b777';
+  gateCtx.lineWidth = 12;
+  gateCtx.strokeRect(18, 18, 988, 284);
+  gateCtx.textAlign = 'center';
+  gateCtx.fillStyle = '#f5e8c9';
+  gateCtx.font = 'bold 112px Georgia';
+  gateCtx.fillText('WEST WING', 512, 140);
+  gateCtx.fillStyle = '#a9d6d0';
+  gateCtx.font = 'bold 38px sans-serif';
+  gateCtx.fillText('CASINO  •  NETWORK LAB', 512, 226);
+  const gateTexture = new THREE.CanvasTexture(gateCanvas);
+  gateTexture.colorSpace = THREE.SRGBColorSpace;
+  const gateSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.8, 1.28),
+    new THREE.MeshBasicMaterial({ map: gateTexture, side: THREE.DoubleSide })
+  );
+  gateSign.position.set(x - 6.47, 3.5, z - 12);
+  gateSign.rotation.y = Math.PI / 2;
+  group.add(gateSign);
+
+  // Two broad stone routes leave the gallery, branch to the network lab, and continue to the casino.
+  box(-8.4, 0.018, -30, 3.0, 0.036, 36, inset);
+  box(-19.0, 0.018, -18, 23.0, 0.036, 3.4, inset);
+  box(-6.8, 0.018, -42.5, 3.2, 0.036, 3.2, inset);
+  box(-5.2, 0.018, -53, 3.0, 0.036, 19, inset);
+  // Narrow brass inlays make the two routes legible from above and at walking height.
+  box(-8.4, 0.041, -30, 0.055, 0.012, 35.6, brass);
+  box(-19.0, 0.041, -18, 22.6, 0.012, 0.055, brass);
+  box(-5.2, 0.041, -53, 0.055, 0.012, 18.6, brass);
+
+  // A formal central court separates the two buildings and gives the site a memorable centre.
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(3.55, 3.8, 0.28, 12), dark);
+  plinth.position.set(x - 21.5, 0.14, z - 38.0);
+  plinth.castShadow = true;
+  plinth.receiveShadow = true;
+  group.add(plinth);
+  const waterMesh = new THREE.Mesh(new THREE.CylinderGeometry(3.18, 3.25, 0.06, 12), water);
+  waterMesh.position.set(x - 21.5, 0.31, z - 38.0);
+  group.add(waterMesh);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.09, 8, 48), brass);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.set(x - 21.5, 0.34, z - 38.0);
+  group.add(rim);
+  solid(-25.3, -41.8, -17.7, -34.2, 0.28);
+
+  // A two-sided directory faces the open court; building positions are now intentionally spaced.
+  const directoryCanvas = document.createElement('canvas');
+  directoryCanvas.width = 768;
+  directoryCanvas.height = 384;
+  const directoryCtx = directoryCanvas.getContext('2d');
+  directoryCtx.fillStyle = '#172630';
+  directoryCtx.fillRect(0, 0, 768, 384);
+  directoryCtx.strokeStyle = '#d3b276';
+  directoryCtx.lineWidth = 10;
+  directoryCtx.strokeRect(12, 12, 744, 360);
+  directoryCtx.textAlign = 'center';
+  directoryCtx.fillStyle = '#f3e8cf';
+  directoryCtx.font = 'bold 58px sans-serif';
+  directoryCtx.fillText('WEST WING', 384, 88);
+  directoryCtx.fillStyle = '#9ee2dc';
+  directoryCtx.font = 'bold 42px sans-serif';
+  directoryCtx.fillText('NETWORK LAB  ←', 384, 190);
+  directoryCtx.fillStyle = '#f2c67b';
+  directoryCtx.fillText('GOLDEN HALL  ↓', 384, 284);
+  const directoryTexture = new THREE.CanvasTexture(directoryCanvas);
+  directoryTexture.colorSpace = THREE.SRGBColorSpace;
+  const directory = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.8, 1.9),
+    new THREE.MeshBasicMaterial({ map: directoryTexture, side: THREE.DoubleSide })
+  );
+  directory.position.set(x - 11.0, 2.05, z - 29.3);
+  group.add(directory);
+  box(-11.0, 1.02, -29.3, 0.22, 2.04, 0.22, dark);
+  box(-11.0, 0.12, -29.3, 0.8, 0.24, 0.8, brass);
+
+  // Reuse the garden's masonry planters, shrubs and lanterns to soften the campus edges.
+  const garden = createGardenMaterials({ loadTextures: false });
+  const decorRoot = new THREE.Group();
+  decorRoot.position.set(x, 0, z);
+  group.add(decorRoot);
+  const kit = createKit(decorRoot, { x, z }, garden);
+  flowerBed(kit, garden, -44, -5.6, { width: 13, depth: 1.2, columns: 7, rows: 1 });
+  flowerBed(kit, garden, -46, -66.1, { width: 13, depth: 1.15, columns: 7, rows: 1, offset: 2 });
+  flowerBed(kit, garden, -5.5, -65.2, { width: 1.0, depth: 7.6, columns: 1, rows: 3, offset: 1 });
+  for (const [dx, dz, variant] of [
+    [-53.2, -12, 0], [-53.2, -25, 1], [-53.2, -47, 2],
+    [-39, -5.5, 1], [-27, -66.0, 2], [-16, -66.0, 0]
+  ]) shrub(kit, garden, dx, dz, variant);
+  for (const [dx, dz] of [
+    [-53.3, -5.5], [-53.3, -36], [-53.3, -65],
+    [-40, -66], [-4.8, -45.5], [-4.8, -61]
+  ]) lamp(kit, garden, dx, dz);
+  colliders.push(...kit.colliders);
+
+  // Fine floor joints describe the site as a finished public courtyard.
+  for (const dz of [-8, -24, -45, -66]) {
+    box(-31, 0.006, dz, 0.035, 0.012, 1.8, brass);
+  }
+  for (const dx of [-50, -38, -26, -14]) {
+    box(dx, 0.006, -37.5, 1.8, 0.012, 0.035, brass);
+  }
+}
