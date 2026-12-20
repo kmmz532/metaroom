@@ -20,6 +20,26 @@ test('every exhibit can be operated and has its text in both languages', () => {
     let gallery;
     let area = AI_TEST_AREA;
     const localPlayer = { group: new THREE.Group() };
+    const upperArm = new THREE.Bone();
+    const lowerArm = new THREE.Bone();
+    const rightHand = new THREE.Bone();
+    upperArm.position.set(0.16, 1.14, 0.02);
+    lowerArm.position.set(0.02, -0.24, 0.04);
+    rightHand.position.set(0.02, -0.22, 0.04);
+    upperArm.add(lowerArm);
+    lowerArm.add(rightHand);
+    localPlayer.group.add(upperArm);
+    localPlayer.avatar = {
+      height: 1.6,
+      bones: { rightUpperArm: { bone: upperArm }, rightLowerArm: { bone: lowerArm }, rightHand, rightFingers: [] }
+    };
+    localPlayer.handItems = {
+      held: null,
+      current() { return this.held; },
+      claim(id) { if (this.held && this.held !== id) return false; this.held = id; return true; },
+      release(id) { if (this.held === id) this.held = null; }
+    };
+    localPlayer.playEmote = (id, def) => { localPlayer.emote = { id, def }; };
     const plugins = {
       portal: { area: () => area, add: entry => portals.push(entry) },
       'portal-gate': { create: () => new THREE.Group() },
@@ -44,13 +64,36 @@ test('every exhibit can be operated and has its text in both languages', () => {
     assert.ok(casinoTarget.z > AI_TEST_BOUNDS.minZ);
     assert.ok(labTarget.x > AI_TEST_BOUNDS.minX);
     assert.ok(gallery.colliders().some(collider => collider.minX < 30 && collider.maxX < 30));
+    // The glass side panels are solid, but the central automatic-door aperture stays walkable.
+    const doorwayX = AI_TEST_ORIGIN.x - 29.75;
+    const doorwayZ = AI_TEST_ORIGIN.z - 18;
+    const containsDoorPoint = (collider, pointX, pointZ) =>
+      pointX >= collider.minX && pointX <= collider.maxX &&
+      pointZ >= collider.minZ && pointZ <= collider.maxZ && (collider.topY ?? 0) > 1.6;
+    assert.ok(gallery.colliders().some(collider =>
+      containsDoorPoint(collider, doorwayX, AI_TEST_ORIGIN.z - 19.24)));
+    assert.ok(!gallery.colliders().some(collider =>
+      containsDoorPoint(collider, doorwayX, doorwayZ)));
     // The cable interaction point must be outside the table's collision footprint.
     const cableTarget = exhibits.get('ai-network-cable').action().target;
     assert.ok(cableTarget.z > AI_TEST_ORIGIN.z - 22.1);
-    // The first network-lab mission is a real two-ended cable connection.
+    // Picking up the patch lead plays a grip pose and attaches a visible RJ45 cable prop to the right hand.
     exhibits.get('ai-network-cable').action().run();
+    assert.equal(localPlayer.emote.id, 'network-hold-lan-cable');
+    assert.equal(localPlayer.handItems.current(), 'network-lan-cable');
+    assert.equal(localPlayer.emote.def.showHands, true);
+    assert.ok(localPlayer.emote.def.grip(0) > 0.9);
+    localPlayer.emote.def.aim(0, {
+      actor: localPlayer.group, rig: localPlayer.avatar.bones, height: localPlayer.avatar.height
+    });
+    const heldCable = rightHand.children.find(child => child.name === 'ai-network-held-lan-cable');
+    assert.ok(heldCable?.visible);
+    assert.ok(heldCable.children.some(child => child.geometry?.type === 'TubeGeometry'));
     exhibits.get('ai-network-server-port').action().run();
     exhibits.get('ai-network-switch-port-1').action().run();
+    assert.equal(heldCable.visible, false);
+    assert.equal(localPlayer.handItems.current(), null);
+    assert.equal(localPlayer.emote.id, null);
     assert.equal(exhibits.get('ai-network-server-port').action().name, 'sample.aiTest.network.status.link');
     assert.equal(exhibits.get('ai-network-switch-port-1').action().name, 'sample.aiTest.network.status.link');
     // Advance the actual visible gallery; hidden-room frame guards must not
