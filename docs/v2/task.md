@@ -61,24 +61,18 @@ MetaRoom v2のMVPは、ソーシャル機能や大規模なコンテンツ配布
 5. 特定の中央サービスや専用の高性能サーバーを必須にしない。
 6. 後から別言語のRemoteWorldServerを実装できるデータ契約を設計できる。
 
-### 1.2 MVPに含める候補
+### 1.2 MVPの対象範囲（案）
 
-- [ ] ブラウザー内で起動するLocalWorldServer
-- [ ] World / Room / Areaの最小データモデル
-- [ ] Entityの識別、生成、更新、削除
-- [ ] StaticObjectと状態変化するEntityの基本的な区別
-- [ ] State / Command / Validation / Eventの最小経路
-- [ ] 最小限のAuthorityモデル（まずはSessionまたは対象操作単位の単純な方式）
-- [ ] Three.js表示層を論理状態から更新するAdapter
-- [ ] 最小の移動・衝突・床面判定
-- [ ] Snapshotの作成・復元
-- [ ] 既存P2Pを利用した2つ以上のClient間のSession参加と基本同期
-- [ ] Plugin Hostの最小ライフサイクル（登録・依存確認・起動・停止・後始末）
-- [ ] PluginがCommandまたはイベントを通じてWorldへ機能追加するサンプル
-- [ ] 最低限のParticipant / AvatarEntity表現
-- [ ] 未対応Avatar形式でも参加者同期を壊さないPlaceholder
-- [ ] ログ・エラー・基本的なRuntime診断
-- [ ] 最小の回帰テストと再現可能なテストWorld
+MVPでは、次の縦切りが成立することを目指す。実装タスクは後続の各領域に置き、ここでは同じ項目を二重にチェック管理しない。
+
+- **Local World**：ブラウザー内のLocalWorldServer、最小World / Room / Area、Entityの生成・更新・削除。
+- **状態と表示**：State / Command / Validation / Event、最小Authority、論理状態からThree.js表示を更新するAdapter。
+- **空間**：3D移動・衝突・床面判定の最小実装。詳細は [Physics / Spatial](#7-physics--spatial)。
+- **保存と復元**：Snapshotの作成・復元。
+- **複数Client**：既存P2Pを利用した2つ以上のClientのSession参加と基本同期。
+- **Plugin**：Plugin Hostの最小Lifecycleと、CommandまたはEventでWorldへ機能追加するサンプル。
+- **参加者表現**：Participant / AvatarEntityの最小表現と、未対応形式用Placeholder。
+- **品質確認**：ログ・基本診断、回帰テスト、再現可能なテストWorld。
 
 ### 1.3 MVPの完了条件（案）
 
