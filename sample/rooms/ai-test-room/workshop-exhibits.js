@@ -40,9 +40,36 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       material(id === 'paint' ? 0xf4bd68 : 0x70d6c5));
     exhibit('ai-test-mosaic-' + id, () => ({
       target: { x: x + mosaic.x + offset, z: z + mosaic.z + 1.65 },
-      reach: 0.6, name: text('mosaic', { tile: mosaicCursor + 1 }), verb: text(verb), run
+      reach: 0.32, name: text('mosaic', { tile: mosaicCursor + 1 }), verb: text(verb), run
     }));
   }
+  // Transform the visitor's own composition without losing its colours.
+  const rotateMosaic = () => {
+    const previous = mosaicStates.slice();
+    for (let i = 0; i < 9; i++) {
+      const row = Math.floor(i / 3), col = i % 3;
+      mosaicStates[col * 3 + 2 - row] = previous[i];
+    }
+    mosaicTiles.forEach((tile, i) => tile.material.color.setHex(mosaicColors[mosaicStates[i]]));
+    mosaicCursor = (mosaicCursor % 3) * 3 + 2 - Math.floor(mosaicCursor / 3);
+    moveMosaicCursor();
+  };
+  box(mosaic.x, 0.79, mosaic.z + 1.02, 0.24, 0.14, 0.24, material(0xc3a6ed));
+  const rotateSign = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22),
+    new THREE.MeshBasicMaterial({ map: canvasTexture(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#34465b'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 96px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('↻', w / 2, h / 2);
+    }) }));
+  rotateSign.rotation.x = -Math.PI / 2;
+  rotateSign.position.set(x + mosaic.x, 0.865, z + mosaic.z + 1.02);
+  group.add(rotateSign);
+  exhibit('ai-test-mosaic-rotate', () => ({
+    target: { x: x + mosaic.x, z: z + mosaic.z + 1.65 },
+    reach: 0.3, name: text('mosaic', { tile: mosaicCursor + 1 }), verb: '↻ 90°',
+    run: rotateMosaic
+  }));
   // G: a small indoor stone garden. The rake cycles parallel, crosswise and fan patterns.
   {
     const garden = roomPoint('G', 3.5, -3.5);
