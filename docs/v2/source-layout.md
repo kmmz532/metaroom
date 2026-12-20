@@ -2,7 +2,7 @@
 
 ## 1. 目的と現状
 
-`src/` の責務をドメイン別に整理し、Client、World Runtime、Network、Plugin、Platformの境界を明確にする。Minecraft Java Edition / Paperのドメイン別パッケージ構成を参考にする。
+`src/` の責務をドメイン別に整理し、Client、World Runtime、Network、Plugin、Platformの境界を明確にする。Minecraft Java Edition / Paperのように、World、Entity、Network、Clientなどのドメインごとに実装を整理する。
 
 2026-12-20時点のmainブランチ：
 - `src/` は243ファイル。
@@ -17,7 +17,7 @@ Plugin Hostと個々のPlugin実装は分ける。現在のPlugin全てをCore�
 
 ## 2. 参考にする構成原則
 
-Minecraft / Paperからは、ドメイン（World、Entity、Network、Client、Server）ごとに実装を分ける考え方を参考にする。
+ドメイン単位で責務をまとめ、ClientとRuntimeの依存方向を明確にする。
 
 - World処理はWorld、Entity処理はEntity、通信はNetworkへ配置する。
 - 描画・入力と状態確定・Simulationを区別する。
