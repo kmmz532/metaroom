@@ -702,6 +702,9 @@ export function createAvatarLoader({
     get heightScale() {
       return state.heightScale;
     },
+    get baseHeight() {
+      return state.baseHeight;
+    },
     setHeightScale,
     get overhead() {
       return state.overhead;
