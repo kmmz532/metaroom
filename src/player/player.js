@@ -35,6 +35,7 @@ import { createKeyboardLock, createLookInput, createTouchUi } from '../input/loo
 import { createJoystick } from '../input/touch.js';
 import { loadPref, savePref } from '../prefs.js';
 import { createCharacter } from './character.js';
+import { createSpatialQuery } from './spatial.js';
 import { createPhotoMode } from './photo.js';
 import { bindPlayerInput, showCrouchButton, showProneButton } from './player-input.js';
 import { createPlayerInteraction } from './player-interaction.js';
@@ -415,8 +416,14 @@ export function createPlayer(
   // 床の種類（足音を変える）は、フック floor:surface（書き換え）で部屋が答える
   const emitFootstep = (run, side) =>
     hooks.emit('player:footstep', run, side, hooks.applyFilters('floor:surface', null, group.position));
+  const spatial = createSpatialQuery({
+    actor: group,
+    surfaces: () => hooks.applyFilters('player:surfaces', [...(world?.surfaces?.() ?? []), ...areas.supports()]),
+    supports: () => hooks.applyFilters('player:supports', [...(world?.supports?.() ?? []), ...areas.supports()])
+  });
   const characterMovement = {
     radius,
+    spatial,
     world: {
       ceiling: ceilingAt,
       clampToArea: (pos, r) => (areas.clamp(pos, r), true),
@@ -457,6 +464,7 @@ export function createPlayer(
   const hipY = () => rigHipY(avatar.bones || avatar.defaultParts, avatar.height);
   const characterSitting = {
     seats,
+    spatial,
     showToast,
     t,
     ...sittingOptions,
@@ -558,7 +566,7 @@ export function createPlayer(
     interactionOptions === false
       ? null
       : createPlayerInteraction(
-          { host, hooks, t, bindings, group, sitState, sitting, seats, isBlocked, camera, view, firstPerson, secondPerson: () => view.state.mode === VIEW.SECOND },
+          { host, hooks, t, bindings, group, sitState, sitting, seats, spatial, isBlocked, camera, view, firstPerson, secondPerson: () => view.state.mode === VIEW.SECOND },
           interactionOptions
         );
 

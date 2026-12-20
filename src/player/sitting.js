@@ -43,6 +43,7 @@ export function createSitting({
   hipY = () => 0.8,
   walkSpeed = 1.6,
   movement,
+  spatial = null,
   canSit = () => true,
   canStand = () => true,
   isSeatOccupied = () => false,
@@ -61,6 +62,7 @@ export function createSitting({
       // Seats on another storey must not be offered just because their XZ
       // coordinates overlap. seatY is the world-space cushion height; a
       // seated avatar's feet are normally 0.2–0.8 m below it.
+      if (spatial && !spatial.canReachSeat(seat, { horizontalRange: SIT_RANGE })) continue;
       const seatRise = seat.seatY - actor.position.y;
       if (seatRise < 0.15 || seatRise > 1.1) continue;
       const d = Math.hypot(seat.x - actor.position.x, seat.wz - actor.position.z);
@@ -86,34 +88,36 @@ export function createSitting({
   // 床に座る。その場で、今の向きのまま腰を下ろす
   function sitOnFloor({ faceYaw = actor.rotation.y, back = 0.08 } = {}) {
     // 空中では座らない（着地までジャンプの処理が高さを動かすため）
-    if (movement.jumping() || !canSit(null) || actor.position.y > 0) return null;
+    const floorY = movement.getSupportHeight?.(actor.position, 0.12) ?? spatial?.getCurrentSurface()?.y ?? 0;
+    if (movement.jumping() || !canSit(null) || Math.abs(actor.position.y - floorY) > 0.12) return null;
     const fromProne = movement.isProne();
     if (fromProne) movement.leaveProne();
     Object.assign(sitState, { active: true, phase: fromProne ? 'lower' : 'turn', t: 0 });
     sitState.seat = { floor: true, faceYaw, hasMonitor: false };
-    sitState.front.set(actor.position.x, 0, actor.position.z);
+    sitState.front.set(actor.position.x, floorY, actor.position.z);
     // 脚を前へ伸ばすため、お尻はその場より少しだけ後ろに着く
     const seatBack = fromProne ? 0 : back;
     sitState.seatPos.set(
       actor.position.x - Math.sin(faceYaw) * seatBack,
-      floorSitHipHeight() - hipY(),
+      floorY + floorSitHipHeight() - hipY(),
       actor.position.z - Math.cos(faceYaw) * seatBack
     );
-    movement.resolveCollisions(sitState.seatPos);
+    movement.resolveCollisions(sitState.seatPos, floorY);
     return sitState.seat;
   }
   function sitDown(seat) {
     if (movement.jumping() || movement.isProne() ||
-      seat.seatY - actor.position.y < 0.15 || seat.seatY - actor.position.y > 1.1 || !canSit(seat)) return;
+      seat.seatY - actor.position.y < 0.15 || seat.seatY - actor.position.y > 1.1 ||
+      (spatial && !spatial.canReachSeat(seat, { horizontalRange: SIT_RANGE })) || !canSit(seat)) return;
     if (isSeatOccupied(seat)) {
       showToast(t('metaroom.sit.occupied'));
       return;
     }
     Object.assign(sitState, { active: true, phase: 'approach', seat });
     const front = seatFront(seat);
-    sitState.front.set(front.x, 0, front.z);
+    sitState.front.set(front.x, actor.position.y, front.z);
     // 机の下に入り込まないよう、振り向く位置は当たり判定の外に置く
-    movement.resolveCollisions(sitState.front);
+    movement.resolveCollisions(sitState.front, actor.position.y);
     // 股関節を座面中心より少し背もたれ寄りに置き、太ももの厚み分だけ浮かせる
     const back = seat.frontEdgeDistance === undefined ? 0.05 : -Math.max(0, seat.frontEdgeDistance - Math.max(0.04, hipY() * 0.28));
     sitState.seatPos.set(
@@ -152,7 +156,7 @@ export function createSitting({
     const down = THREE.MathUtils.smootherstep(k, 0.15, 1);
     actor.position.x = THREE.MathUtils.lerp(sitState.front.x, sitState.seatPos.x, back);
     actor.position.z = THREE.MathUtils.lerp(sitState.front.z, sitState.seatPos.z, back);
-    actor.position.y = THREE.MathUtils.lerp(0, sitState.seatPos.y, down);
+    actor.position.y = THREE.MathUtils.lerp(sitState.front.y, sitState.seatPos.y, down);
     sitState.blend = THREE.MathUtils.smootherstep(k, 0, 0.85);
   }
   // 座る・立つ動作を進める。歩いて椅子へ向かっている間は true を返す（歩行ポーズに使う）
@@ -202,7 +206,7 @@ export function createSitting({
         sitState.t = Math.min(1, sitState.t + dt / RISE_DURATION);
         placeOnSitCurve(1 - sitState.t);
         if (sitState.t >= 1) {
-          actor.position.set(sitState.front.x, 0, sitState.front.z);
+          actor.position.copy(sitState.front);
           sitState.blend = 0;
           cancel();
         }

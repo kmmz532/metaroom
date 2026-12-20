@@ -69,7 +69,8 @@ export function createCharacter({
       jumping: () => movement.jump.active,
       isProne: () => movement.isProne(),
       leaveProne: () => movement.leaveProne(),
-      resolveCollisions: (pos) => movement.resolveCollisions(pos),
+      resolveCollisions: (pos, footY) => movement.resolveCollisions(pos, footY),
+      getSupportHeight: (pos, step) => movement.getSupportHeight(pos, step),
       advanceGait: (dt, speed) => gait.advance(dt, speed)
     },
     ...sittingOptions

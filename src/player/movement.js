@@ -155,6 +155,7 @@ export function createMovement(ctx) {
   }
 
   function supportHeight(pos, step = 0) {
+    if (ctx.spatial) return ctx.spatial.getSupportHeight(pos, step);
     let top = 0;
     for (const c of world.supports()) {
       if (c.topY <= pos.y + step + 1e-6 && coversXZ(pos, c, c.topY <= STEP_HEIGHT ? STEP_REACH : 0)) top = Math.max(top, c.topY);
@@ -242,14 +243,14 @@ export function createMovement(ctx) {
   function scootOnFloor(dt, moveLen) {
     tmpMove.divideScalar(Math.max(moveLen, 1));
     sitState.seatPos.addScaledVector(tmpMove, SCOOT_SPEED * Math.min(moveLen, 1) * dt);
-    resolveCollisions(sitState.seatPos, 0, null, false, true);
+    resolveCollisions(sitState.seatPos, sitState.front.y, null, false, true);
     player.position.x = sitState.seatPos.x;
     player.position.z = sitState.seatPos.z;
     // 進む方へ体を向ける（1人称はカメラの向き）。立つときはその場で立ち上がる
     const yaw = view.firstPerson() ? view.yaw() : Math.atan2(tmpMove.x, tmpMove.z);
     player.rotation.y = dampHeading(player.rotation.y, yaw, dt, 6);
     sitState.seat.faceYaw = player.rotation.y;
-    sitState.front.set(sitState.seatPos.x, 0, sitState.seatPos.z);
+    sitState.front.set(sitState.seatPos.x, player.position.y, sitState.seatPos.z);
   }
 
   function crawl(dt, moveLen) {
@@ -316,6 +317,7 @@ export function createMovement(ctx) {
     WALK_SPEED,
     setSpeedLevel,
     resolveCollisions,
+    getSupportHeight: (pos = player.position, step = STEP_HEIGHT) => supportHeight(pos, step),
     isProne,
     leaveProne,
     resetPosture,

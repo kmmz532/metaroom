@@ -6,7 +6,7 @@ import { createActions } from '../interaction/actions.js';
 import { keyCapIcon, mouseRightIcon, renderActionPrompt } from '../ui/action-prompt.js';
 
 export function createPlayerInteraction(
-  { host, hooks, t, bindings, group, sitState, sitting, seats, isBlocked, camera, view, firstPerson, secondPerson },
+  { host, hooks, t, bindings, group, sitState, sitting, seats, spatial = null, isBlocked, camera, view, firstPerson, secondPerson },
   { button = 'btn-action', standButton = 'btn-sit-sub', reach = 1.5, seatedReach = 0.9, approachRange = 4.5, seats: seatActions = true } = {}
 ) {
   const buttonElement = document.getElementById(button);
@@ -183,8 +183,8 @@ export function createPlayerInteraction(
           verb: t('metaroom.player.menu.sit'),
           name: seat.label ?? '',
           available: () => {
-            const seatRise = seat.seatY - group.position.y;
-            return seatRise >= 0.15 && seatRise <= 1.1 && hooks.check('player:sit', seat);
+            return (!spatial || spatial.canReachSeat(seat, { horizontalRange: 1.5 })) &&
+              hooks.check('player:sit', seat);
           },
           run: () => sitting.sitDown(seat)
         }))
