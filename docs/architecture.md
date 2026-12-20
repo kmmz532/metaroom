@@ -1,236 +1,98 @@
-# metaroom の設計
+# metaroom のアーキテクチャ
 
-metaroom は、ブラウザーで動く3Dの部屋（アバターで歩き回り、ほかの参加者と同じ部屋に入れる空間）を作るための土台である。電研部室ウォークスルー（clubroom-walkthrough）から、部室に固有でない部分を切り出して作る。
+## この文書の読み方
 
-## 構成
+この文書は **現在の実装** を説明する。将来の World Runtime 構想は [world-runtime.md](world-runtime.md)、オブジェクトの分類と抽象化の判断基準は [object-model.md](object-model.md) を参照。
 
-今後の World Runtime、LocalWorldServer、外部サーバー、言語非依存プロトコルの設計方針は [world-runtime.md](world-runtime.md) を参照。
+現在のコードに、まだ存在しない `WorldObject` / `Entity` / `Component` / `LocalWorldServer` などの概念を実装済みであるかのように当てはめない。これらは段階的な設計候補である。
 
-部屋そのもの（形状・当たり判定・座席）は「ワールド」として、部屋の中の仕掛け（家具の移動、ブラウザーを表示するモニターなど）は「プラグイン」として、利用する側が metaroom に渡す。metaroom 本体は、どの部屋でも共通する処理だけを持つ。
+## プロジェクトの構成
 
+metaroom は Three.js を使ったブラウザー向けの 3D 空間基盤である。現在はクライアント側の描画・プレイヤー制御・プラグイン機構と、PeerJS による P2P マルチプレイを中心に構成されている。
+
+```text
+利用アプリケーション
+├── ワールド定義（Three.js の表示物、衝突形状、座席、エリア）
+├── プラグインの選択と設定
+└── metaroom
+    ├── コア（アプリ、描画、入力、プレイヤー、UI、登録機構）
+    ├── @metaroom/avatar（アバター形式の読み込み・変換）
+    └── @metaroom/p2p（P2P 接続、状態同期、ロック）
 ```
-アプリ（例: clubroom-walkthrough）
-├─ ワールド定義（部屋の形状・当たり判定・座席・出現位置）
-├─ プラグインの指定（metaroom プラグイン＋アプリ独自のプラグイン）
-└─ metaroom
-    ├─ コア（シーン・プレイヤー・視点・入力・UI・プラグイン登録）
-    ├─ @metaroom/avatar（アバターの読み込み）
-    └─ @metaroom/p2p（参加者どうしの接続と同期）
-```
 
-## パッケージ
+`@metaroom/avatar` と `@metaroom/p2p` は、metaroom コアから独立して利用できるパッケージとして扱う。
 
-| パッケージ | リポジトリ | 内容 | 依存 |
-| --- | --- | --- | --- |
-| `metaroom` | metaroom | コア。シーン、プレイヤー（移動・視点・着席・姿勢）、入力とキー設定、UI（アクションメニュー・設定画面・ダイアログ・トースト）、設定の保存、プラグインの登録。metaroom プラグイン（`plugins/`） | three、@metaroom/avatar、@metaroom/p2p |
-| `@metaroom/avatar` | metaroom-avatar | VRM・PMX・FBX・GLB・ZIP・unitypackage の読み込み、材質の変換、ボーンの判定、表情 | three、@pixiv/three-vrm |
-| `@metaroom/p2p` | metaroom-p2p | PeerJS によるルームの作成と参加、通信形式、共有状態の同期、ロック、送信回数の制限 | peerjs |
+## 現在の主要な責務
 
-`@metaroom/avatar` と `@metaroom/p2p` は metaroom がなくても使えるようにする。たとえば `@metaroom/avatar` は、three.js のシーンにアバターを読み込むだけの用途にも使用できる。そのため、これらのパッケージは metaroom のコアを import しない。
-
-npm のスコープ（`@metaroom`）は、公開の前に取得する。取得できない場合は名前を変更する。
-
-## コアのモジュール
-
-| モジュール | 内容 |
-| --- | --- |
-| `player/player.js` | プレイヤーの各部品の組み立てと、毎フレームの更新 |
-| `shader-readiness.js` | 表示する物のシェーダーが揃うまで描画を待つ処理と、シェーダーの作成の共通部分 |
-| `ui/waiting-notice.js` | 描画の準備を待つ間の「読み込み中」の表示 |
-| `world/area-build.js` | エリアの中身の分割した組み立て |
-| `world/area-warmup.js` | 未表示のエリアのシェーダーとテクスチャの先行準備 |
-| `performance-monitor.js` | エリア・プラグインごとの処理時間と描画量の計測（`?debug=1` のときだけ） |
-| `hitch-log.js` | 描画が停止したフレームの記録 |
-| `offscreen-image.js` | 場面を画面外で描いて画像にする処理 |
-| `player/player-input.js` | キー・右クリック・ピンチ・画面のボタンと操作の接続 |
-| `player/player-interaction.js` | 近くの操作の選択と案内の表示 |
-| `player/player-menu.js`・`player/player-settings.js` | アクションメニューと設定画面の標準の項目 |
-| `player/character.js` | 自分のプレイヤー・ほかの参加者・AIの仲間に共通の1人分の状態と更新。入力（操作・AIの移動・受信した状態）と出力（描画・送信）だけを差し替える |
-| `player/movement.js` | 歩行・走行・ジャンプ・しゃがみ・うつ伏せと当たり判定 |
-| `player/view-camera.js` | 一人称・二人称・三人称の視点と、ズーム・視野角 |
-| `player/sitting.js` | 椅子や床に座る処理と、ほかの参加者が座っている席の判定 |
-| `player/photo.js` | 写真モード（カメラの移動と撮影） |
-| `avatar/avatar-loader.js` | アバターの読み込み・保存・復元、衣装とパーツの切り替え（@metaroom/avatar を使用する） |
-| `avatar/pose.js` | 歩行・着席・エモートの姿勢、頭の向き、手の追跡 |
-| `avatar/avatar-controller.js` | アバター1体の姿勢・表情・位置の更新 |
-| `avatar/first-person.js` | 一人称視点で自分の腕を表示する処理 |
-| `avatar/face-tracking.js` | Webカメラによる表情・頭・手の追跡 |
-| `avatar/avatar-lod.js` | ほかの参加者のアバターの更新間隔と、画面外の描画の省略 |
-| `multiplayer/playback.js` | 受信した状態を送信時刻の間隔どおりに少し遅らせて再生する処理 |
-| `multiplayer/` | 状態の通信形式と送信の判定、ほかの参加者の足音、アバター共有の設定 |
-| `render-quality.js` | 描画の解像度（画質）と、負荷に応じた自動調整 |
-| `audio.js` | 効果音と足音 |
-| `static-batch.js` | 動かないメッシュをマテリアルごとにまとめる処理。素材に `userData.bakeColor = true` を付けると、色の異なる単色の素材も1つにまとめる（後から色を変更しない素材に限る）。 |
-| `input/`・`ui/` | キー設定・タッチ操作、アクションメニュー・設定画面・ダイアログ・トースト |
-
-## 負荷の軽減
-
-| 対象 | 方法 | 参考文献 |
+| 領域 | 現在の実装 | 主な責務 |
 | --- | --- | --- |
-| 状態の送信 | 前回送信した値との差がしきい値を超えた場合にのみ送信する。変化がない間は毎秒2回とする。既定値と同じ項目は省略する | Kenny et al., ISSC 2006 |
-| 参加者のアバターの更新 | 画面に写る大きさの2乗に反比例する間隔で更新する。画面外では毎秒4回とする。位置と向きは毎フレーム更新する | de Heras Ciechomski et al., VSMM 2005 |
-| 参加者のアバターの描画 | 体を覆う球が画面外にある場合は描画しない | — |
-| 描画の解像度 | 画質が「自動」の場合、フレームの間隔の中央値が 20 ms を超えると解像度を下げ、負荷が下がると戻す。最低まで下げても改善しない場合は元に戻す | — |
-| FBX・MMDの読み込み処理 | 該当する形式のファイルを開くときに取得する | — |
+| アプリケーション | `src/app.js` | Three.js Scene/Renderer、UI、設定、プラグインホスト、描画ループ |
+| プラグイン基盤 | `src/plugins.js` | Registry、Hooks、共有状態、プラグインの登録・解除 |
+| ワールド内の物 | `src/world/objects.js` | ObjectType から Three.js Object を生成し、配置・撤去・trait 適用 |
+| エリア | `src/world/areas.js` | 現在エリアの範囲、衝突・支持面の取得、表示対象の切り替え |
+| プレイヤー | `src/player/player.js` | ローカルプレイヤーの入力、移動、視点、着席、描画などの組み立て |
+| キャラクター共通処理 | `src/player/character.js` | ローカル・リモート・AI に共通する移動、着席、姿勢、エモート、状態再生 |
+| 移動 | `src/player/movement.js` | 歩行、走行、ジャンプ、姿勢、空間クエリとの連携 |
+| 着席 | `src/player/sitting.js` | 座席探索、着席・立ち上がりの状態遷移 |
+| 近くの操作 | `src/player/player-interaction.js` / `src/interaction/actions.js` | interactable 登録から操作候補を選び、実行 |
+| マルチプレイ | `src/plugins/multiplayer/multiplayer.js` | P2P セッション、参加者、アバター状態、共有状態、ロック |
+| シミュレーション時計 | `src/simulation-clock.js` | 描画ループとは別に定期処理を進めるための時計 |
 
-プラグインがフック `multiplayer:action` で加える項目は、値が変わるたびに送信される。経過時間など受信側で求められる値は、毎回変わる形で加えない。
+## 現在の Object / Room / Area モデル
 
-## サーバー（設計段階）
+現在の `src/world/objects.js` は、クラス階層としての `WorldObject` や `Entity` を管理していない。
 
-P2P のほかに、サーバーを経由して接続する方式も用意する。P2P は残し、部屋ごとにどちらの方式で接続するかを選べるようにする。サーバーは Go で実装し、同じソースから次の2つを作る。
+現状は主に次の登録データと生成処理で構成される。
 
-- コマンドラインで動くサーバー（`metaroom-server`）。部室のPCや常設のサーバーで起動する。
-- WASM 版。ブラウザーのタブなど、Go の実行環境がない場所でサーバーを動かすために使う。
+- `object-type`：`create(params, def)` で Three.js の Object3D を生成する型。
+- `object-trait`：生成された Object3D に性質を適用する処理。
+- `object`：配置する物の ID と型、位置、回転、パラメーター、trait の値を持つ定義。
+- `room`：オブジェクト定義とエリア定義をまとめ、`loadRoom()` で登録する単位。
+- `area`：歩行可能範囲、衝突・支持面、表示グループ、ロード準備などを持つエリア定義。
 
-リポジトリは `metaroom-server` とする。
+現在の標準 trait は `seat`、`movable`、`collider`。椅子のように `seat` と `movable` を同時に持つ物もある。プラグインは `object-trait` を追加できる。
 
-### 役割
+この trait は、将来検討している Entity Component と同一ではない。現状の trait は、生成済みの Three.js オブジェクトに対して登録処理を適用し、座席一覧・可動物 Map・衝突形状などの既存システムへ接続する仕組みである。状態の所有、更新順序、保存形式を備えた汎用 Component Runtime ではない。
 
-現在の P2P では、ルームを作成した参加者（ホスト）が次の処理を担っている。サーバー方式では、これをサーバーが担う。
+また、現在の `Room` は `defineRoom()` で作られるコンテンツ登録単位であり、Minecraft の Dimension のような独立したシミュレーション空間として実装されているわけではない。`Area` は歩行範囲や表示・ロードの切り替えを担う。ユーザーが構想している将来の `Room`（独立したワールドエリア）や `RoomGroup`、`SubRoom` と、現在の `room` / `area` は区別する。
 
-- 参加者の受け付けと、参加・退出の通知
-- 共有状態（家具の位置、ドアの開閉など）の保持と配信
-- ロック（家具を持つなど、同時に1人しか操作できない処理）の管理
-- 送信回数の制限
+## プレイヤーとキャラクター
 
-アバターの姿勢や音声など、参加者どうしで直接送れば足りるものは、サーバーで中継するか P2P で送るかを選べるようにする。
+現在の `createCharacter()` は、ローカルプレイヤー、リモート参加者、AI の仲間で共通する「1人分のキャラクター処理」を生成する関数である。Three.js の Actor を受け取り、移動・着席・姿勢・歩行・エモート・受信状態の再生をまとめる。
 
-### クライアント側の構成
+これは将来の `AvatarEntity` クラスではない。現状はアバターの論理的な個体モデルと描画モデルが完全に分離された Entity Runtime ではなく、プレイヤー制御・Three.js 表現・通信状態が近い層で連携している。
 
-`@metaroom/p2p` のうち、通信路に依存しない部分（`StateSync`、`SharedLocks`、通信形式）は、サーバー方式でもそのまま使う。通信路は次の形のオブジェクトとして差し替えられるようにする。
+## プラグイン基盤
 
-```js
-const transport = {
-  connect(roomId) {}, // ルームに参加する
-  send(message, { to } = {}) {}, // to を省略すると全員に送る
-  onMessage(handler) {}, // handler(message, from)
-  onPeer(handler) {}, // 参加・退出の通知 handler({ id, joined })
-  isHost() {}, // サーバー方式では常に false（ホストの役割はサーバーが担う）
-  close() {}
-};
-```
+`src/plugins.js` は、汎用的な登録先、Hooks、共有状態、プラグインのライフサイクルを提供する。
 
-P2P 用には PeerJS を使う `createPeerTransport()` を、サーバー用には WebSocket を使う `createServerTransport(url)` を用意する。
+- Registry：ID 付きの値を登録・取得・解除する。
+- Hooks：通知（on/emit）、値の変換（filter/applyFilters）、実行可否の判定（guard/check）。
+- Shared States：`read` / `apply` / `validate` などを持つ共有状態の定義。
+- Plugin Host：`setup(context)` を実行し、登録したフックや項目を unload 時に解除する。
 
-### 通信形式
+現在の Plugin Context は `scene`、`camera`、`player`、UI などクライアント機能と結び付いている。将来の Server Plugin や Shared Module の境界はまだ実装されていない。詳細は [plugin-api.md](plugin-api.md)。
 
-メッセージの形式は P2P とサーバーで共通にし、Go 側でも同じ形式を扱えるよう、JSON の形式を `docs/protocol.md` に定義する。サーバーは、内容を解釈する必要のあるメッセージ（共有状態とロック）だけを処理し、それ以外は中継する。
+## 現在のマルチプレイ
 
-### 決めること
+現在の multiplayer プラグインは `@metaroom/p2p` の Star Session を利用するホスト中継型の構成である。
 
-- 認証（誰でも入れるルームと、招待コードが必要なルーム）
-- サーバーを再起動したときに共有状態を保存するか
-- WASM 版を動かす場所と、ほかの参加者からの接続方法
+- 参加者の位置・向き・姿勢・動作は状態データとして送られ、ホストが中継する。
+- 参加者のアバターは別途交換・共有する。
+- プラグインが定義した共有状態は `StateSync` で同期する。
+- `SharedLocks` と共有状態の検証を使い、家具などの同時操作を調整する。
 
-## ワールド
+ただし、現在のホストは汎用的なワールドシミュレーション全体を権威的に実行しているわけではない。家具の移動などは各プラグインが状態を定義し、ホスト側の検証・ロックを利用する。アバターの移動・姿勢はキャラクター状態の送受信・再生として扱われる。機能ごとに状態の所有者と確定者が異なるため、今後の World Runtime 設計ではこの実態を踏まえて責任を整理する。
 
-ワールドは、部屋の形状と、プレイヤーが動ける範囲を metaroom に渡すオブジェクトである。
+## 描画とシミュレーション
 
-```js
-const world = {
-  root, // THREE.Object3D。シーンに追加する
-  spawn: { x, z, yaw }, // 出現位置
-  // プレイヤーの位置を、動ける範囲に収める（壁・廊下・隣の部屋など）
-  constrain(position, radius) {},
-  colliders: [], // 当たり判定の箱 { minX, maxX, minZ, maxZ, top }
-  cameraSurfaces: [], // 3人称のカメラがめり込まないようにする面
-  ceilingHeight(position) {},
-  seats: [], // 座れる場所
-  update(dt) {} // 毎フレームの処理（扇風機の回転など）
-};
-```
+Three.js の Scene / Object3D は現在のワールド構築と表示の中心にある。`static-batch.js` など、描画効率を目的とした仕組みもある。
 
-## プラグイン
+`createSimulationClock()` は setTimeout ベースで約 33 ms 間隔の tick を提供し、描画フレームとは別に処理を進められる。ただし、これが現時点でワールド全体の Entity/System を更新する汎用 Simulation Runtime になっているわけではない。
 
-プラグインは `id` と `setup(context)` を持つオブジェクトである。`setup` の中で、context を通して metaroom の機能に処理を登録する。ほかのプラグインの API は `context.plugin(id)` で使用する。必須の場合は `requires`、任意の場合は `optional` に id を書く。ほかのプラグインのモジュールを import してもよい。
+## 将来の設計文書
 
-```js
-export default {
-  id: 'lamp',
-  setup(context) {
-    context.on('frame', (dt) => {});
-    context.register('interactable', 'lamp', { action: () => null }); // 近くで実行できる操作（右クリック）
-    context.menu.add('tools', { label: 'ランプ', icon: 'lightbulb', run() {} });
-    context.settings.addSection({ id: 'lamp', label: 'ランプ', items: [] });
-    context.colliders.add(() => []); // 当たり判定を追加する
-    context.blockers.add('movement', () => false); // 移動などを止める条件
-    context.shared.define('lamp', { read() {}, apply(value) {}, validate(value) {} });
-  }
-};
-```
+- [world-runtime.md](world-runtime.md)：Local / Remote の実行境界、P2P の位置付け、プロトコルと移行方針。
+- [object-model.md](object-model.md)：WorldObject / Entity の分類候補、Interface・Component の導入基準。
 
-context の主な項目は次のとおり。
-
-| 項目 | 内容 |
-| --- | --- |
-| `on(event, listener)` | `frame`（毎フレーム）などの通知を受け取る |
-| `scene`・`camera`・`player` | three.js のシーン、カメラ、プレイヤーのオブジェクト |
-| `register('interactable', …)` | 近くで実行できる操作（調べる・座る・持つなど）を登録する |
-| `menu` | アクションメニューに項目を追加する |
-| `settings` | 設定画面に項目を追加する |
-| `dialog` | 共通のダイアログを開く |
-| `colliders` | 当たり判定を追加する（持ち運べる家具など） |
-| `blockers` | 移動・姿勢の変更・ダイアログを止める条件を登録する |
-| `shared` | マルチプレイで共有する状態を定義する |
-| `prefs` | 設定をブラウザーに保存する |
-
-## metaroom プラグイン
-
-コアに必須ではないが、多くの部屋で使える機能は「metaroom プラグイン」として提供する。コアはプラグインがなくても、部屋を歩き回り、ほかの参加者と同じ部屋に入れる状態で動く。利用する側は、使うプラグインを選んで渡す。
-
-```js
-import { createMetaroom } from 'metaroom';
-import objectMove from 'metaroom/plugins/object-move';
-import monitor from 'metaroom/plugins/monitor';
-
-createMetaroom({ container, world, plugins: [objectMove({ objects }), monitor({ sites })] });
-```
-
-| プラグイン | 内容 |
-| --- | --- |
-| `object-move` | 物を持ち運ぶ・数値で配置する |
-| `screen` | 物に付けた画面（性質 `screen`）に、画面共有などの映像や URL のページを映す。URL は参加者と共有できる |
-| `monitor` | モニターの設定と URL の扱い（画面の操作は利用する側にある） |
-| `multiplayer` | ルームの作成と参加、参加者の表示、アバター共有、共有状態とロック、マルチプレイのパネル |
-| `paint` | 物に貼った絵を描いて編集する（ホワイトボードなど） |
-| `photo` | 写真モード |
-| `face-tracking` | Webカメラによる顔と手の追跡 |
-| `chat` | チャットと吹き出し |
-| `emotes` | エモート（手を振るなど） |
-| `avatar-customize` | 標準アバターの色・着せ替え・部位の表示の変更 |
-| `expression-customize` | 表情の調節 |
-| `emote-customize` | エモートの作成とプリセットの登録 |
-| `shaders` | 見た目の切り替え（影、画面全体の効果、入力した GLSL） |
-| `mirror` | 周りの物とアバターを映す鏡。設定画面の「画質」に鏡の画質を加える |
-| `world-link` | ほかのサーバー（別の URL の metaroom）へ移る出入口。設定と標準アバターを引き継げる |
-| `portal` | エリアの管理と、出入口を通って別のエリアへ移る動き（ドアの開け閉めは利用する側が行う） |
-
-プラグインは metaroom リポジトリの `src/plugins/` に置き、`metaroom/plugins/<名前>` で読み込めるようにする。
-
-冷蔵庫や扇風機など、部室に固有の仕掛けは clubroom-walkthrough 側のプラグインとして残す。
-
-利用する側のリポジトリは、次のように配置する。
-
-```text
-plugins/<id>/     そのアプリに固有のプラグイン（構成は metaroom のプラグインと同じ）
-config/<id>.json  プラグインの設定の上書き
-```
-
-プラグインの context・登録先・フックの一覧は [plugin-api.md](plugin-api.md) に記載する。
-
-### 設定と言語ファイル
-
-プラグインは次の構成とする。
-
-```text
-src/plugins/<id>/
-  index.js
-  config.json      既定の設定
-  lang/
-    ja_jp.json
-    en_us.json
-```
-
-利用する側は、既定の設定を上書きする値を `config/<id>.json` に置く。プラグインに渡す設定は、`config.json` に `config/<id>.json` を重ねたものとする。
-
-言語ファイルは、キーと文字列を対応させた平坦なJSONとする。キーは `<id>.<項目>` の形式にする（例: `chat.send`）。コアの文字列は `metaroom.` で始め、コアの `src/lang/` に置く。表示する言語は `navigator.language` から選択し、該当するファイルがなければ `ja_jp` を使用する。
+将来構想と現状実装を混同せず、既存機能を壊さない段階的な移行を前提とする。
