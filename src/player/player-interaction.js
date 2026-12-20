@@ -6,43 +6,141 @@ import { createActions } from '../interaction/actions.js';
 import { keyCapIcon, mouseRightIcon, renderActionPrompt } from '../ui/action-prompt.js';
 
 export function createPlayerInteraction(
-  { host, hooks, t, bindings, group, sitState, sitting, seats, isBlocked, camera },
-  { button = 'btn-action', standButton = 'btn-sit-sub', reach = 1.5, seatedReach = 0.9, seats: seatActions = true } = {}
+  { host, hooks, t, bindings, group, sitState, sitting, seats, isBlocked, camera, view, firstPerson, secondPerson },
+  { button = 'btn-action', standButton = 'btn-sit-sub', reach = 1.5, seatedReach = 0.9, approachRange = 4.5, seats: seatActions = true } = {}
 ) {
   const buttonElement = document.getElementById(button);
   const standElement = document.getElementById(standButton);
-  const distanceTo = (target) => Math.hypot(target.x - group.position.x, (target.wz ?? target.z) - group.position.z);
+  const pointA = new THREE.Vector3();
+  const pointB = new THREE.Vector3();
+  const positionOf = (target, out) => {
+    if (typeof target === 'function') target = target();
+    if (!target) return null;
+    if (typeof target.getWorldPosition === 'function') return target.getWorldPosition(out);
+    const p = target.position ?? target;
+    const z = p.wz ?? p.z;
+    if (!Number.isFinite(p.x) || !Number.isFinite(z)) return null;
+    return out.set(p.x, Number.isFinite(p.y) ? p.y : 0, z);
+  };
+  const distanceTo = (target) => {
+    const p = positionOf(target, pointA);
+    return p ? Math.hypot(p.x - group.position.x, p.z - group.position.z) : Infinity;
+  };
   const icon = () =>
     bindings.interact ? keyCapIcon(keyLabel(bindings.interact)) : mouseRightIcon(t('metaroom.player.rightClick'));
   // カメラの向き（水平）と、プレイヤーから target への向きがなす角の余弦
   const look = new THREE.Vector3();
   const facing = (target) => {
     if (!camera) return 1;
+    const p = positionOf(target, pointB);
+    if (!p) return 1;
     camera.getWorldDirection(look);
-    const dx = target.x - group.position.x,
-      dz = (target.wz ?? target.z) - group.position.z;
-    const a = Math.hypot(look.x, look.z),
-      b = Math.hypot(dx, dz);
+    const dx = p.x - group.position.x, dz = p.z - group.position.z;
+    const a = Math.hypot(look.x, look.z), b = Math.hypot(dx, dz);
     return a < 1e-6 || b < 1e-6 ? 1 : (look.x * dx + look.z * dz) / (a * b);
   };
+  const activeReach = () => (sitState.active ? seatedReach : reach);
+  const canAct = () => !isBlocked() && (!sitState.active || sitState.phase === 'seated') && hooks.check('action:enabled');
   const finder = createActions({
     facing,
     registries: host.registries,
     hooks,
     distanceTo,
-    reach: () => (sitState.active ? seatedReach : reach),
+    reach: activeReach,
+    approachRange,
     accept: (action) => (!sitState.active || action.seatedOk) && hooks.applyFilters('action:accept', true, action),
     // 椅子へ歩いている間・座る途中・立つ途中は、操作を選ばない
-    canAct: () => !isBlocked() && (!sitState.active || sitState.phase === 'seated') && hooks.check('action:enabled'),
+    canAct,
     onChange(action) {
       if (!buttonElement) return;
       if (action) renderActionPrompt(buttonElement, icon(), action.verb, action.name);
       buttonElement.classList.toggle('hidden', !action);
     }
   });
-  buttonElement?.addEventListener('click', () => finder.run());
+
+  let approaching = null;
+  const approachPosition = (state, out) => {
+    let target = state.action.approachTarget;
+    if (typeof target === 'function') target = target(group.position, state.action);
+    return positionOf(target ?? state.action.target, out);
+  };
+  const remaining = (state, out) => {
+    const p = approachPosition(state, out);
+    return p ? Math.hypot(p.x - group.position.x, p.z - group.position.z) - state.stopDistance : Infinity;
+  };
+  function faceTarget(target) {
+    const p = positionOf(target, pointB);
+    if (!p) return;
+    const yaw = Math.atan2(p.x - group.position.x, p.z - group.position.z);
+    group.rotation.y = yaw;
+    if (firstPerson?.()) view?.setYaw?.(yaw);
+  }
+  function execute(action) {
+    faceTarget(action.target);
+    action.run();
+  }
+  function run() {
+    if (!canAct()) return null;
+    if (approaching) {
+      approaching = null;
+      return null;
+    }
+    const action = finder.find();
+    if (!action) return null;
+    const margin = action.margin ?? 0;
+    const limit = action.reach ?? activeReach();
+    const effectiveDistance = distanceTo(action.target) - margin;
+    if (action.approach !== false && effectiveDistance >= limit && !sitState.active) {
+      const customTarget = action.approachTarget !== undefined && action.approachTarget !== null;
+      const state = {
+        action,
+        stopDistance: customTarget
+          ? Math.max(0.05, action.approachStopDistance ?? 0.2)
+          : Math.max(0.12, limit + margin - 0.08),
+        stalled: 0,
+        elapsed: 0,
+        lastRemaining: Infinity
+      };
+      state.lastRemaining = remaining(state, pointB);
+      if (Number.isFinite(state.lastRemaining) && state.lastRemaining > 0.02) {
+        approaching = state;
+        return action;
+      }
+    }
+    execute(action);
+    return action;
+  }
+
+  // 自動接近中も通常の移動・当たり判定を使う。手動入力が入ったら自動接近を解除する。
+  hooks.filter('input:move', (move) => {
+    if (!approaching) return move;
+    if (Math.abs(move.forward ?? 0) > 0.12 || Math.abs(move.right ?? 0) > 0.12) {
+      approaching = null;
+      return move;
+    }
+    if (!canAct() || sitState.active) {
+      approaching = null;
+      return move;
+    }
+    const p = approachPosition(approaching, pointA);
+    if (!p) {
+      approaching = null;
+      return move;
+    }
+    const dx = p.x - group.position.x, dz = p.z - group.position.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance <= approaching.stopDistance) return { forward: 0, right: 0 };
+    const yaw = view?.state?.yaw ?? group.rotation.y;
+    const sign = secondPerson?.() ? -1 : 1;
+    return {
+      forward: ((dx * Math.sin(yaw) + dz * Math.cos(yaw)) / distance) * sign,
+      right: ((-dx * Math.cos(yaw) + dz * Math.sin(yaw)) / distance) * sign
+    };
+  });
+
+  buttonElement?.addEventListener('click', run);
   if (!host.registries.of('command').has('interact'))
-    host.registries.register('command', 'interact', () => finder.run());
+    host.registries.register('command', 'interact', run);
   // 座っている間は「立つ」のボタンを出す
   const showStandKey = () =>
     standElement &&
@@ -66,8 +164,31 @@ export function createPlayerInteraction(
   return {
     ...finder,
     distanceTo,
-    update() {
+    run,
+    cancelApproach() { approaching = null; },
+    isApproaching: () => approaching !== null,
+    update(dt = 1 / 60) {
       const action = finder.update();
+      const state = approaching;
+      if (state) {
+        if (!canAct() || isBlocked() || sitState.active) {
+          approaching = null;
+        } else {
+          const left = remaining(state, pointB);
+          if (left <= 0.02) {
+            approaching = null;
+            if (state.action.available?.() !== false && hooks.check('action:find') &&
+                hooks.applyFilters('action:accept', true, state.action)) execute(state.action);
+          } else {
+            state.elapsed += Math.max(0, dt);
+            if (left < state.lastRemaining - 0.004) state.stalled = 0;
+            else state.stalled += Math.max(0, dt);
+            state.lastRemaining = left;
+            // 進めない・対象が遠すぎる場合に、同じ方向へ押し続けない。
+            if (state.stalled > 1.2 || state.elapsed > 15) approaching = null;
+          }
+        }
+      }
       const showStand = sitState.phase === 'seated' && !isBlocked() && hooks.check('player:stand');
       if (standElement && standElement.classList.contains('hidden') === showStand)
         standElement.classList.toggle('hidden', !showStand);
