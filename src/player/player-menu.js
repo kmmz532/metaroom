@@ -28,6 +28,7 @@ export function registerPlayerMenu({
   movement,
   view,
   photo,
+  facePreview,
   emote,
   emotes,
   playEmote,
@@ -158,6 +159,13 @@ export function registerPlayerMenu({
   ]);
   // メニューからはその場の床に座る
   host.menu.add('tools', () => [
+    {
+      label: label('facePreview'),
+      icon: 'scan-face',
+      order: 20,
+      active: facePreview.state.enabled,
+      run: () => facePreview.toggle()
+    },
     {
       label: label(sitState.active ? 'stand' : 'sit'),
       icon: 'chair',
