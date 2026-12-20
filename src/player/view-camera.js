@@ -212,7 +212,7 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
       const horizontal = distance * Math.cos(state.pitch);
       tmpCam.set(
         head.x + Math.sin(state.yaw) * horizontal,
-        THREE.MathUtils.clamp(head.y + distance * Math.sin(state.pitch), 0.1, ceiling - 0.2),
+        THREE.MathUtils.clamp(head.y + distance * Math.sin(state.pitch), 0.1, (typeof ceiling === 'function' ? ceiling(actor.position) : ceiling) - 0.2),
         head.z + Math.cos(state.yaw) * horizontal
       );
       clamp(tmpCam);

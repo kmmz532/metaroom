@@ -2,6 +2,11 @@ import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
 
+export const CASINO_UPPER_FLOOR_Y = 3.9;
+export const CASINO_STAIR_STEPS = 39;
+export const CASINO_STAIR_TREAD = 0.24;
+export const CASINO_STAIR_RISE = CASINO_UPPER_FLOOR_Y / CASINO_STAIR_STEPS;
+
 // Bring a selected symbol to the front while preserving several full turns.
 export function slotStopRotation(symbolIndex, currentRotation = 0, extraTurns = 3, symbolCount = 7) {
   if (!Number.isInteger(symbolIndex) || symbolIndex < 0 || symbolIndex >= symbolCount || symbolCount < 2) {
@@ -10,6 +15,30 @@ export function slotStopRotation(symbolIndex, currentRotation = 0, extraTurns = 
   const step = TAU / symbolCount;
   const remainder = THREE.MathUtils.euclideanModulo(symbolIndex * step - currentRotation, TAU);
   return currentRotation + Math.max(1, Math.floor(extraTurns)) * TAU + remainder;
+}
+
+// World-space supports for the walkable upper VIP floor and its shallow stair.
+export function createCasinoVerticalSupports({ x = 0, z = 0 } = {}) {
+  const floor = {
+    id: 'casino-upper-floor',
+    minX: x - 28.65, maxX: x - 7.35,
+    minZ: z - 26.45, maxZ: z - 19.15,
+    minY: CASINO_UPPER_FLOOR_Y - 0.18,
+    topY: CASINO_UPPER_FLOOR_Y,
+    height: CASINO_UPPER_FLOOR_Y
+  };
+  const stairs = Array.from({ length: CASINO_STAIR_STEPS }, (_, i) => {
+    const centreZ = -9.8 - (i + 0.5) * CASINO_STAIR_TREAD;
+    const topY = (i + 1) * CASINO_STAIR_RISE;
+    return {
+      id: 'casino-stair-' + i,
+      minX: x - 27.5, maxX: x - 25.1,
+      minZ: z + centreZ - CASINO_STAIR_TREAD / 2,
+      maxZ: z + centreZ + CASINO_STAIR_TREAD / 2,
+      minY: i * CASINO_STAIR_RISE, topY, height: topY
+    };
+  });
+  return [floor, ...stairs];
 }
 
 // World-space obstacle boxes. Height makes furniture solid without making it walkable.

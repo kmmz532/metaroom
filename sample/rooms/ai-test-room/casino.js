@@ -5,7 +5,7 @@ import { createKit, lamp, shrub, flowerBed } from '../garden/kit.js';
 import { sofa } from '../garden/furniture.js';
 import { createCasinoAnimations, createCasinoDealer } from './casino-animation.js';
 import { createHotelChandelier } from '../hotel-chandelier.js';
-import { createCasinoCollisionBoxes, slotStopRotation } from './casino-layout.js';
+import { CASINO_UPPER_FLOOR_Y, CASINO_STAIR_RISE, CASINO_STAIR_TREAD, CASINO_STAIR_STEPS, createCasinoCollisionBoxes, createCasinoVerticalSupports, slotStopRotation } from './casino-layout.js';
 
 const smooth = (value, from, to) => THREE.MathUtils.smoothstep(value, from, to);
 
@@ -42,7 +42,8 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
 
   // Architectural shell and the dramatic red-carpet entrance.
   box(-18, -0.1, -18, 22, 0.2, 18, dark);
-  box(-18, 3.9, -18, 22, 0.25, 18, dark);
+  // Walkable VIP mezzanine above the north side; the gaming floor remains an open atrium.
+  box(-18, CASINO_UPPER_FLOOR_Y - 0.08, -22.8, 21.7, 0.16, 7.3, dark);
   // A continuous west wall keeps Golden Hall independent from the network building.
   box(-29, 1.9, -18, 0.3, 3.8, 18, burgundy);
   box(-18, 1.9, -27, 22, 3.8, 0.3, burgundy);
@@ -139,9 +140,9 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   entryCtx.fillStyle = '#211827'; entryCtx.fillRect(0, 0, 768, 192);
   entryCtx.strokeStyle = '#d6ad65'; entryCtx.lineWidth = 8; entryCtx.strokeRect(12, 12, 744, 168);
   entryCtx.textAlign = 'center'; entryCtx.fillStyle = '#ffe6a5';
-  entryCtx.font = 'bold 66px Georgia'; entryCtx.fillText('GOLDEN HALL', 384, 86);
+  entryCtx.font = 'bold 66px Georgia'; entryCtx.fillText('黄金ホール', 384, 86);
   entryCtx.fillStyle = '#e7c98e'; entryCtx.font = 'bold 30px sans-serif';
-  entryCtx.fillText('HOTEL  •  CASINO', 384, 139);
+  entryCtx.fillText('ホテル ・ カジノ', 384, 139);
   const entrySignTexture = new THREE.CanvasTexture(entrySignCanvas);
   entrySignTexture.colorSpace = THREE.SRGBColorSpace;
   addMesh(new THREE.PlaneGeometry(4.65, 1.16),
@@ -149,7 +150,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
 
 
   let chips = 100;
-  let status = 'WELCOME — 100 STARTING CHIPS';
+  let status = 'ようこそ — 初期チップ 100枚';
   let boardMesh;
   let lastResult = '—';
   const updateBoard = () => {
@@ -160,10 +161,10 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     c.fillStyle = g; c.fillRect(0, 0, 1024, 320);
     c.strokeStyle = '#d6ad65'; c.lineWidth = 9; c.strokeRect(16, 16, 992, 288);
     c.textAlign = 'center'; c.fillStyle = '#ffe6a5'; c.font = 'bold 82px Georgia';
-    c.fillText('GOLDEN HALL', 512, 100);
+    c.fillText('黄金ホール', 512, 100);
     c.fillStyle = '#e7c98e'; c.font = 'bold 32px sans-serif';
-    c.fillText('CASINO  •  HOTEL  •  LOUNGE', 512, 148);
-    c.fillStyle = '#fff4d8'; c.font = 'bold 48px sans-serif'; c.fillText('✦  ' + chips + ' CHIPS  ✦', 512, 218);
+    c.fillText('カジノ  •  ホテル  •  ラウンジ', 512, 148);
+    c.fillStyle = '#fff4d8'; c.font = 'bold 48px sans-serif'; c.fillText('✦  チップ ' + chips + '枚  ✦', 512, 218);
     c.fillStyle = '#e7c98e'; c.font = '28px sans-serif'; c.fillText(status, 512, 276);
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
     if (boardMesh) {
@@ -238,15 +239,15 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
       phase: i * 0.7, spinning: 0, spinElapsed: 0, spinTargets: [], dx, index: i });
     exhibit('ai-casino-slot-' + i, () => ({
       target: { x: x + dx, z: z - 23.30 }, reach: 1.5,
-      name: 'Golden Slot ' + (i + 1), verb: 'SPIN • 10 CHIPS',
+      name: 'スロット ' + (i + 1) + '号機', verb: '回す ・ 10枚',
       run: () => {
-        if (chips < 10) { status = 'NOT ENOUGH CHIPS — VISIT THE CASH DESK'; updateBoard(); return; }
+        if (chips < 10) { status = 'チップが足りません — 受付で交換してください'; updateBoard(); return; }
         chips -= 10;
         const roll = Array.from({ length: 3 }, () => Math.floor(Math.random() * 7));
         const payout = roll.every(v => v === 0) ? 150 : roll.every(v => v === roll[0]) ? 90 :
           (roll[0] === roll[1] || roll[1] === roll[2] || roll[0] === roll[2]) ? 25 : 0;
         chips += payout;
-        status = payout ? 'SLOT JACKPOT!  +' + payout + ' CHIPS' : 'SLOTS: ' + roll.map(v => symbols[v]).join('  ') + '  — TRY AGAIN';
+        status = payout ? '大当たり！ +' + payout + '枚' : '結果：' + roll.map(v => symbols[v]).join('  ') + ' — もう一度挑戦';
         const slot = slotReels[i];
         slot.spinning = 2.25;
         slot.spinElapsed = 0;
@@ -302,9 +303,9 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   box(-18, 1.16, -15.15, 2.7, 0.08, 0.5, gold);
   exhibit('ai-casino-roulette', () => ({
     target: { x: x - 18, z: z - 15.0 }, reach: 2.1, name: 'European Roulette',
-    verb: 'BET EVEN • 10 CHIPS',
+    verb: '偶数に賭ける ・ 10枚',
     run: () => {
-      if (chips < 10) { status = 'NOT ENOUGH CHIPS'; updateBoard(); return; }
+      if (chips < 10) { status = 'チップが足りません'; updateBoard(); return; }
       chips -= 10;
       const n = Math.floor(Math.random() * 37);
       const win = n !== 0 && n % 2 === 0 ? 20 : 0;
@@ -321,7 +322,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
         ]
       });
       addRouletteBetChip(chipTarget);
-      status = 'ROULETTE ' + n + (win ? ' — EVEN!  +20 CHIPS' : ' — HOUSE WINS');
+      status = 'ルーレット ' + n + (win ? ' — 的中！ +20枚' : ' — はずれ');
       rouletteAngle += Math.PI * 8; ballAngle += Math.PI * 12;
       updateBoard();
     }
@@ -357,10 +358,10 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     return total;
   };
   exhibit('ai-casino-blackjack', () => ({
-    target: { x: x - 11, z: z - 15.0 }, reach: 2.1, name: 'Blackjack 21',
-    verb: 'DEAL • 10 CHIPS',
+    target: { x: x - 11, z: z - 15.0 }, reach: 2.1, name: 'ブラックジャック 21',
+    verb: 'カードを配る ・ 10枚',
     run: () => {
-      if (chips < 10) { status = 'NOT ENOUGH CHIPS'; updateBoard(); return; }
+      if (chips < 10) { status = 'チップが足りません'; updateBoard(); return; }
       chips -= 10;
       handCards.forEach(card => { group.remove(card); card.geometry.dispose(); card.material.map?.dispose(); card.material.dispose(); });
       handCards = [];
@@ -385,7 +386,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
         ]
       });
       dealer.deal();
-      status = 'YOU ' + p + '  /  DEALER ' + d + (p === 21 && d !== 21 ? ' — BLACKJACK +25' : payout ? ' — WIN +' + payout : p === d ? ' — PUSH' : ' — DEALER WINS');
+      status = 'あなた ' + p + '  /  ディーラー ' + d + (p === 21 && d !== 21 ? ' — ブラックジャック +25枚' : payout ? ' — 勝ち +' + payout + '枚' : p === d ? ' — 引き分け' : ' — ディーラーの勝ち');
       updateBoard();
     }
   }));
@@ -395,11 +396,11 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   exhibit('ai-casino-dealer-greeting', () => ({
     target: { x: x - 7.45, z: z - 19.35 },
     reach: 1.45,
-    name: 'Golden Hall Dealer',
-    verb: 'GREET',
+    name: '黄金ホールのディーラー',
+    verb: 'あいさつする',
     run: () => {
       dealer.greet();
-      status = 'WELCOME TO GOLDEN HALL';
+      status = '黄金ホールへようこそ';
       updateBoard();
     }
   }));
@@ -412,7 +413,35 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   decorRoot.position.set(x, 0, z);
   group.add(decorRoot);
   const decorKit = createKit(decorRoot, { x, z }, garden);
-  colliders.push(...createCasinoCollisionBoxes({ x, z }));
+  const upperDecorRoot = new THREE.Group();
+  upperDecorRoot.position.set(x, CASINO_UPPER_FLOOR_Y, z);
+  group.add(upperDecorRoot);
+  const upperKit = createKit(upperDecorRoot, { x, z }, garden);
+  colliders.push(...createCasinoCollisionBoxes({ x, z }), ...createCasinoVerticalSupports({ x, z }));
+  // 39 shallow 10 cm risers make a genuine, continuous staircase.
+  for (let i = 0; i < CASINO_STAIR_STEPS; i++) {
+    const centreZ = -9.8 - (i + 0.5) * CASINO_STAIR_TREAD;
+    const topY = (i + 1) * CASINO_STAIR_RISE;
+    box(-26.3, topY - CASINO_STAIR_RISE / 2, centreZ,
+      2.4, CASINO_STAIR_RISE, CASINO_STAIR_TREAD + 0.025, i % 2 ? gold : paleGold);
+    if (i % 3 === 0) {
+      for (const side of [-1, 1]) box(-26.3 + side * 1.28, topY + 0.52, centreZ,
+        0.075, 1.04, 0.075, paleGold);
+    }
+  }
+  const railLength = CASINO_STAIR_STEPS * CASINO_STAIR_TREAD;
+  for (const side of [-1, 1]) {
+    const rail = addMesh(new THREE.BoxGeometry(0.11, 0.11, railLength), paleGold,
+      -26.3 + side * 1.28, 2.52, -9.8 - railLength / 2);
+    rail.rotation.x = Math.atan(CASINO_UPPER_FLOOR_Y / railLength);
+  }
+  // Guard rails along the upper floor's south edge, leaving the stair opening clear.
+  box(-16.3, 4.48, -19.15, 17.0, 1.16, 0.16, paleGold);
+  box(-27.95, 4.48, -19.15, 0.7, 1.16, 0.16, paleGold);
+  colliders.push(
+    { id: 'casino-mezzanine-guard-east', minX: x - 24.8, maxX: x - 7.8, minZ: z - 19.23, maxZ: z - 19.07, height: 5.06 },
+    { id: 'casino-mezzanine-guard-west', minX: x - 28.3, maxX: x - 27.6, minZ: z - 19.23, maxZ: z - 19.07, height: 5.06 }
+  );
 
   // Hotel-style masonry plinths and wall details use the same procedural brick
   // and stone maps as the garden hotel's exterior.
@@ -427,23 +456,28 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
 
   // Tatami insets and the garden hotel's upholstered timber sofas make a quiet
   // Japanese-style VIP lounge behind the gaming floor.
-  for (const dx of [-25, -11]) {
-    const tatami = decorKit.mesh(new THREE.PlaneGeometry(3.6, 2.8), shoji.tatami, dx, 0.012, -12.35);
+  for (const dx of [-25, -16]) {
+    const tatami = upperKit.mesh(new THREE.PlaneGeometry(3.6, 2.8), shoji.tatami, dx, 0.012, -22.9);
     tatami.rotation.x = -Math.PI / 2;
     for (const side of [-1, 1]) {
-      decorKit.box(dx + side * 1.82, 0.035, -12.35, 0.055, 0.07, 2.86, shoji.lacquer);
+      upperKit.box(dx + side * 1.82, 0.035, -22.9, 0.055, 0.07, 2.86, shoji.lacquer);
     }
     for (const side of [-1, 1]) {
-      decorKit.box(dx, 0.035, -12.35 + side * 1.42, 3.68, 0.07, 0.055, shoji.lacquer);
+      upperKit.box(dx, 0.035, -22.9 + side * 1.42, 3.68, 0.07, 0.055, shoji.lacquer);
     }
-    sofa(decorKit, garden, dx, -12.1, { faceYaw: 0 });
+    sofa(upperKit, garden, dx, -22.62, { faceYaw: 0 });
   }
   // garden/furniture.js registers three sit positions per sofa in decorKit.seats.
   // Forward them to installAiTestRoom(), whose returned seat list is consumed by
   // createPlayer's normal seating interaction for this area.
-  seats.push(...decorKit.seats);
+  seats.push(...upperKit.seats.map(seat => ({ ...seat, seatY: seat.seatY + CASINO_UPPER_FLOOR_Y })));
   // Forward the furniture kit's world-space sofa, planter and lantern bounds.
-  colliders.push(...decorKit.colliders);
+  colliders.push(...decorKit.colliders, ...upperKit.colliders.map(c => ({
+    ...c,
+    ...(c.minY === undefined ? {} : { minY: c.minY + CASINO_UPPER_FLOOR_Y }),
+    ...(c.topY === undefined ? {} : { topY: c.topY + CASINO_UPPER_FLOOR_Y }),
+    ...(c.height === undefined ? {} : { height: c.height + CASINO_UPPER_FLOOR_Y })
+  })));
 
   // Gold-leaf pine byobu screens from the shoji room form an ornamental
   // backdrop for the lounge; each framed panel is a shared, existing asset.
@@ -510,7 +544,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   hooks.on('player:seated', seat => {
     if (host?.plugins?.get('portal')?.area() !== 'ai-test-room' || seat?.kind !== 'sofa') return;
     const localX = seat.x - x, localZ = seat.wz - z;
-    const vip = [-25, -11].some(center => Math.abs(localX - center) < 1.3) && Math.abs(localZ + 12) < 0.65;
+    const vip = [-25, -16].some(center => Math.abs(localX - center) < 1.3) && Math.abs(localZ + 22.52) < 0.65 && seat.seatY > CASINO_UPPER_FLOOR_Y;
     if (vip) casinoAnimations.play('loungeSettle');
   });
 

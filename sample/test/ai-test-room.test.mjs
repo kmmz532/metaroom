@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_AREA, AI_TEST_BOUNDS, installAiTestRoom } from '../rooms/ai-test-room/index.js';
+import { CASINO_STAIR_STEPS, CASINO_UPPER_FLOOR_Y, createCasinoVerticalSupports } from '../rooms/ai-test-room/casino-layout.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
 const context2d = () => new Proxy({}, {
@@ -85,4 +86,20 @@ test('every exhibit can be operated and has its text in both languages', () => {
     area = 'garden';
     assert.ok([...exhibits.values()].every(({ action }) => action() === null));
   } finally { globalThis.document = old; }
+});
+
+
+test('casino mezzanine has a continuous walkable stair and an elevated floor', () => {
+  const supports = createCasinoVerticalSupports({ x: 80, z: -75 });
+  assert.equal(supports.length, CASINO_STAIR_STEPS + 1);
+  assert.equal(supports[0].topY, CASINO_UPPER_FLOOR_Y);
+  assert.ok(supports[0].minY > 0, 'upper floor has a physical underside');
+  const stairs = supports.slice(1);
+  assert.ok(Math.abs(stairs[0].topY - CASINO_UPPER_FLOOR_Y / CASINO_STAIR_STEPS) < 1e-9);
+  assert.ok(Math.abs(stairs.at(-1).topY - CASINO_UPPER_FLOOR_Y) < 1e-9);
+  for (let i = 1; i < stairs.length; i++) {
+    assert.ok(stairs[i].topY > stairs[i - 1].topY);
+    assert.ok(Math.abs(stairs[i].maxZ - stairs[i - 1].minZ) < 1e-9);
+  }
+  assert.ok(stairs.every(step => Math.abs(step.maxX - step.minX - 2.4) < 1e-9));
 });

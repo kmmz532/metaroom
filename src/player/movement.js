@@ -75,6 +75,8 @@ export function createMovement(ctx) {
     for (const c of colliders ?? world.colliders()) {
       if (crawling && c.pronePass) continue;
       if (seated && c.seatedPass && ctx.avatarHeight() * 0.70 <= c.clearance) continue;
+      // Elevated floors must not block an actor who fits entirely underneath.
+      if (c.minY !== undefined && footY + ctx.avatarHeight() <= c.minY + 1e-6) continue;
       if (footY + (c.topY === undefined ? 0 : step) >= (c.topY ?? c.height ?? Infinity) - 1e-6) continue;
       resolveBoxXZ(pos, c, r);
     }
@@ -215,7 +217,8 @@ export function createMovement(ctx) {
     jump.t += dt;
     const nextY = pos.y + jump.vy * dt - 0.5 * GRAVITY * dt * dt;
     jump.vy -= GRAVITY * dt;
-    const ceilingY = Math.max(floorY, world.ceiling - ctx.avatarHeight() - 0.05);
+    const ceiling = typeof world.ceiling === 'function' ? world.ceiling(pos) : world.ceiling;
+    const ceilingY = Math.max(floorY, ceiling - ctx.avatarHeight() - 0.05);
     if (nextY > ceilingY && jump.vy > 0) {
       pos.y = ceilingY;
       jump.vy = 0;

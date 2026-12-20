@@ -116,7 +116,14 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installNetworkLab(context);
   installCasino(casinoContext);
   installGallerySigns(context);
-  host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
+  host.registries.register('area', AI_TEST_AREA, {
+    group, bounds: AI_TEST_BOUNDS,
+    colliders: () => colliders, supports: () => colliders,
+    ceilingAt: pos => {
+      const underMezzanine = pos.z < z - 19.15 && pos.z > z - 26.45;
+      return pos.y >= 3.72 || !underMezzanine ? 6.15 : 3.72;
+    }
+  });
   const gateApi = host.plugins.get('portal-gate');
   const portal = host.plugins.get('portal');
   const note = t('sample.portal.to');

@@ -237,7 +237,8 @@ export function createPlayer(
     : null;
 
   // ---- 視点 ----
-  const view = createViewCamera({ camera, actor: group, ceiling, firstPersonFovKey: pref('first-person-fov') });
+  const ceilingAt = (pos) => areas.current()?.ceilingAt?.(pos) ?? ceiling;
+  const view = createViewCamera({ camera, actor: group, ceiling: ceilingAt, firstPersonFovKey: pref('first-person-fov') });
   const firstPerson = () => view.state.mode === VIEW.FIRST;
   addEventListener('resize', () => view.updateFov());
   // dx は右、dy は下へ向ける量（ラジアン）
@@ -413,7 +414,7 @@ export function createPlayer(
   const characterMovement = {
     radius,
     world: {
-      ceiling,
+      ceiling: ceilingAt,
       clampToArea: (pos, r) => (areas.clamp(pos, r), true),
       ...world,
       colliders: () => hooks.applyFilters('player:colliders', [...(world?.colliders?.() ?? []), ...areas.colliders()]),
@@ -668,7 +669,7 @@ export function createPlayer(
       const b = areas.cameraBounds(cameraDt);
       pos.x = THREE.MathUtils.clamp(pos.x, b.minX, b.maxX);
       pos.z = THREE.MathUtils.clamp(pos.z, b.minZ, b.maxZ);
-      pos.y = THREE.MathUtils.clamp(pos.y, 0.1, ceiling - 0.1);
+      pos.y = THREE.MathUtils.clamp(pos.y, 0.1, ceilingAt(group.position) - 0.1);
       return;
     }
     const b = bounds();
