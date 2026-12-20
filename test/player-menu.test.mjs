@@ -12,6 +12,32 @@ function avatarMenu(avatar) {
     .children();
 }
 
+test('身長は汎用の円形レンジ項目で調整し、リセット項目も残す', () => {
+  const calls = [];
+  const avatar = {
+    height: 1.56,
+    heightScale: 1,
+    baseHeight: 1.56,
+    setHeightScale: (value) => calls.push(value),
+    defaultIds: [],
+    defaultName: () => '標準',
+    availableParts: () => []
+  };
+  const items = avatarMenu(avatar);
+  const height = items.find((item) => item.range);
+  const reset = items.find((item) => item.label === 'heightReset');
+
+  assert.equal(height.label, 'height');
+  assert.equal(height.range.min, 0.6);
+  assert.equal(height.range.max, 1.5);
+  assert.equal(height.range.step, 0.001);
+  assert.equal(height.range.value(), 1);
+  assert.equal(height.range.format(1.2), '187 cm');
+  height.range.onChange(1.2);
+  reset.run();
+  assert.deepEqual(calls, [1.2, 1]);
+});
+
 test('アバターのメニューで、標準・レガシー・読み込みを切り替える', () => {
   const calls = [];
   const avatar = {
