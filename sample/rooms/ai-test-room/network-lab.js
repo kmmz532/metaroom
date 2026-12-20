@@ -11,6 +11,7 @@ export function installNetworkLab({ x, z, group, box, material, exhibit, hooks, 
   const serverMat = material(0x263747), switchMat = material(0x304d62);
   const socketMat = material(0x101820);
   const gold = material(0xd4a45e);
+  const brass = gold;
   const addMesh = (geometry, mat, dx, y, dz, ry = 0) => {
     const mesh = new THREE.Mesh(geometry, mat);
     mesh.position.set(x + dx, y, z + dz);
