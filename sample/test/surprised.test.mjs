@@ -4,12 +4,13 @@ import surprised,{surpriseMode,surpriseWeights} from '../plugins/surprised/index
 import {collectExpressions,getActiveExpression,getLocalExpressionInput,setCustomExpression} from '@metaroom/avatar/avatar-expression-state.js';
 import {createPluginHost} from '../../src/plugins.js';
 
-test('surprise prefers native preset and falls back to individual morphs',()=>{
+test('surprise prefers animated mouth morphs, then a native preset or individual morphs',()=>{
  const parts=new Set(['eyeWide','browUp','mouthO','mouthFrown']);
- assert.equal(surpriseMode(parts,true),'native');
+ assert.equal(surpriseMode(parts,true),'custom');
  assert.equal(surpriseMode(parts,false),'custom');
- assert.equal(surpriseMode(new Set(['mouthOpen']),true),'native');
+ assert.equal(surpriseMode(new Set(['mouthOpen']),true),'custom');
  assert.equal(surpriseMode(new Set(['mouthOpen']),false),'custom');
+ assert.equal(surpriseMode(new Set(),true),'native');
  assert.equal(surpriseMode(new Set(),false),null);
  assert.equal(surpriseMode(new Set(['browSad']),false),'custom');
  const a=surpriseWeights(parts,0,true),b=surpriseWeights(parts,.13,true);
