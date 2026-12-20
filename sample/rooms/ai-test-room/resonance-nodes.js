@@ -1,0 +1,211 @@
+/**
+ * Logic & Resonance Nodes
+ * プレイヤーやAIが近づく／触れると記憶してループを奏でる、
+ * 独立型のインタラクティブ・サウンド＆ライト装置。
+ */
+export function createResonanceNodes(THREE, options = {}) {
+  const {
+    position = { x: 6.5, y: 0, z: -6.5 },
+    radius = 2.4,
+    nodeCount = 7,
+  } = options;
+
+  const group = new THREE.Group();
+  group.name = 'ai-test-room:resonance-nodes';
+  group.position.set(position.x, position.y, position.z);
+
+  // ペンタトニック（ヨナ抜き）音階で不協和音にならないようにする
+  const frequencies = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33];
+  const colors = [0x4fc3f7, 0x4dd0e1, 0x4db6ac, 0x81c784, 0xdce775, 0xffb74d, 0xf06292];
+
+  // 台座（控えめな円形リング）
+  const baseGeo = new THREE.RingGeometry(radius - 0.12, radius + 0.08, 48);
+  baseGeo.rotateX(-Math.PI / 2);
+  const baseMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.18,
+    side: THREE.DoubleSide,
+  });
+  const baseRing = new THREE.Mesh(baseGeo, baseMat);
+  baseRing.position.y = 0.02;
+  group.add(baseRing);
+
+  // Web Audio API（ユーザー操作後に遅延初期化）
+  let audioCtx = null;
+  function playTone(freq, gainValue = 0.06) {
+    try {
+      if (!audioCtx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        audioCtx = new AudioCtx();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(gainValue, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 1.15);
+    } catch {
+      // 音声がブロックされている環境では視覚効果のみで続行
+    }
+  }
+
+  const nodes = [];
+  const ripples = [];
+  const nodeGeo = new THREE.OctahedronGeometry(0.24, 0);
+  const rippleGeo = new THREE.RingGeometry(0.22, 0.3, 24);
+  rippleGeo.rotateX(-Math.PI / 2);
+
+  for (let i = 0; i < nodeCount; i++) {
+    const angle = (i / nodeCount) * Math.PI * 2;
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius;
+
+    const mat = new THREE.MeshStandardMaterial({
+      color: colors[i % colors.length],
+      emissive: colors[i % colors.length],
+      emissiveIntensity: 0.25,
+      roughness: 0.25,
+      metalness: 0.4,
+    });
+
+    const mesh = new THREE.Mesh(nodeGeo, mat);
+    mesh.position.set(x, 1.35, z);
+    mesh.userData.resonanceIndex = i;
+    group.add(mesh);
+
+    nodes.push({
+      mesh,
+      baseY: 1.35,
+      phase: i * 0.9,
+      freq: frequencies[i % frequencies.length],
+      color: colors[i % colors.length],
+      energy: 0,
+      memory: 0, // 触れられた履歴（自動でループ再生される）
+      cooldown: 0,
+    });
+  }
+
+  function triggerNode(index, fromMemory = false) {
+    const node = nodes[index];
+    if (!node || node.cooldown > 0) return;
+
+    node.energy = 1.0;
+    node.cooldown = fromMemory ? 0.3 : 0.45;
+    if (!fromMemory) {
+      node.memory = 1.0;
+    }
+
+    playTone(node.freq, fromMemory ? 0.035 : 0.065);
+
+    // 波紋エフェクト
+    const rMat = new THREE.MeshBasicMaterial({
+      color: node.color,
+      transparent: true,
+      opacity: 0.7,
+      side: THREE.DoubleSide,
+    });
+    const rMesh = new THREE.Mesh(rippleGeo, rMat);
+    rMesh.position.set(node.mesh.position.x, node.mesh.position.y, node.mesh.position.z);
+    group.add(rMesh);
+    ripples.push({ mesh: rMesh, life: 0, maxLife: 0.9 });
+  }
+
+  let clockTime = 0;
+  let stepTimer = 0;
+  let currentStep = 0;
+  const worldPos = new THREE.Vector3();
+
+  /**
+   * 毎フレーム呼び出す更新関数
+   * @param {number} dt 経過時間（秒）
+   * @param {THREE.Vector3[]} actorPositions プレイヤーやAIのワールド座標配列
+   */
+  function update(dt, actorPositions = []) {
+    const clampedDt = Math.min(dt, 0.05);
+    clockTime += clampedDt;
+    stepTimer += clampedDt;
+
+    // ノードごとのアニメーションと接近判定
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      if (node.cooldown > 0) node.cooldown -= clampedDt;
+      if (node.energy > 0) node.energy = Math.max(0, node.energy - clampedDt * 1.4);
+      if (node.memory > 0) node.memory = Math.max(0, node.memory - clampedDt * 0.06);
+
+      node.mesh.position.y = node.baseY + Math.sin(clockTime * 1.8 + node.phase) * 0.14 + node.energy * 0.28;
+      node.mesh.rotation.y += clampedDt * (0.6 + node.energy * 3.0);
+      node.mesh.rotation.x = Math.sin(clockTime * 0.9 + node.phase) * 0.25;
+
+      const scale = 1.0 + node.energy * 0.45 + node.memory * 0.12;
+      node.mesh.scale.setScalar(scale);
+      node.mesh.material.emissiveIntensity = 0.2 + node.energy * 1.6 + node.memory * 0.4;
+
+      // プレイヤー・AIの接近でトリガー
+      if (actorPositions.length > 0 && node.cooldown <= 0) {
+        node.mesh.getWorldPosition(worldPos);
+        for (const pos of actorPositions) {
+          if (!pos) continue;
+          const dx = pos.x - worldPos.x;
+          const dz = pos.z - worldPos.z;
+          if (dx * dx + dz * dz < 1.15 * 1.15) {
+            triggerNode(i, false);
+            break;
+          }
+        }
+      }
+    }
+
+    // 記憶されたノードだけを0.45秒間隔で自動ループ再生
+    if (stepTimer >= 0.45) {
+      stepTimer = 0;
+      const node = nodes[currentStep];
+      if (node && node.memory > 0.15) {
+        triggerNode(currentStep, true);
+      }
+      currentStep = (currentStep + 1) % nodes.length;
+    }
+
+    // 波紋の拡大・フェードアウト
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const r = ripples[i];
+      r.life += clampedDt;
+      const t = r.life / r.maxLife;
+      if (t >= 1) {
+        group.remove(r.mesh);
+        r.mesh.material.dispose();
+        ripples.splice(i, 1);
+      } else {
+        const s = 1 + t * 3.2;
+        r.mesh.scale.set(s, s, s);
+        r.mesh.material.opacity = (1 - t) * 0.65;
+      }
+    }
+  }
+
+  return {
+    group,
+    update,
+    triggerNode,
+    dispose() {
+      baseGeo.dispose();
+      baseMat.dispose();
+      nodeGeo.dispose();
+      rippleGeo.dispose();
+      for (const n of nodes) n.mesh.material.dispose();
+      for (const r of ripples) r.mesh.material.dispose();
+      if (audioCtx) audioCtx.close().catch(() => {});
+    },
+  };
+}
