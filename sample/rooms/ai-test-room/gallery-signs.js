@@ -158,6 +158,28 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture }) 
     sign.rotation.y = yaw;
     group.add(sign);
   };
+  // The campus entrance is not part of the eight-room grid. Label both
+  // faces explicitly rather than pretending it is another gallery cell.
+  const wingSign = (heading, detail, dx, yaw) => {
+    const texture = canvasTexture(620, 168, (ctx, w, h) => {
+      ctx.fillStyle = '#172932';
+      ctx.fillRect(0, 0, w, h);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#eac77b';
+      ctx.font = 'bold 48px sans-serif';
+      ctx.fillText(heading, w / 2, 58);
+      ctx.fillStyle = '#d5e9e9';
+      ctx.font = '28px sans-serif';
+      ctx.fillText(detail, w / 2, 116);
+    });
+    const sign = new THREE.Mesh(directoryGeometry, new THREE.MeshBasicMaterial({ map: texture }));
+    sign.position.set(x + dx, 2.76, z - 12);
+    sign.rotation.y = yaw;
+    group.add(sign);
+  };
+  wingSign('WEST WING', 'CASINO / NETWORK LAB', -5.90, Math.PI / 2);
+  wingSign('GALLERY B', 'GALLERIES A–H / GARDEN EXIT VIA A', -6.20, -Math.PI / 2);
   for (let row = 0; row < 4; row++) {
     const openingZ = -12 * row + (row < 2 ? 3.8 : 0);
     directory('EFGH'[row], 'ABCD'[row], 5.85, openingZ, -Math.PI / 2);
