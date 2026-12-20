@@ -17,7 +17,7 @@ MetaRoom の物理・衝突は、歩行、建築、家具配置、インタラ�
 - **Spatial Query**：床面、支持面、レイ、形状スイープ、近傍など空間情報を問い合わせる。
 - **Placement Validation**：家具などの配置・移動要求が許可されるか検証する。
 
-これらは関連するが同じ機能ではない。物理エンジンを導入しても、Character Controller や配置検証が自動的に適切になるとは限らない。
+Character ControllerとPlacement Validationは、物理エンジンとは独立して要件と方式を選定する。
 
 ## 3. 比較する方式
 
