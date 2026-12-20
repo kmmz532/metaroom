@@ -84,3 +84,27 @@ test('closet entry and exit open fully before movement, then close only after cr
     assert.deepEqual(closetMotionFrame(0, entering, true), { open: 0, travel: end, walking: false, done: true });
   }
 });
+
+test('fabric shelters lower the body before crossing the furniture and reverse on exit', async () => {
+  const { fabricMotionFrame, FABRIC_SECONDS } = await import('../plugins/which-shoji/shelter-motion.js');
+  for (const kind of ['futon', 'table']) {
+    const start = fabricMotionFrame(kind, 0, true);
+    assert.equal(start.travel, 0);
+    const lowering = fabricMotionFrame(kind, FABRIC_SECONDS * .23, true);
+    assert.equal(lowering.travel, 0);
+    assert.ok(lowering.bend > .5);
+    const middle = fabricMotionFrame(kind, FABRIC_SECONDS * .52, true);
+    assert.ok(middle.open > .9 && middle.travel > 0 && middle.travel < 1);
+    const end = fabricMotionFrame(kind, FABRIC_SECONDS, true);
+    assert.equal(end.travel, 1);
+    assert.equal(end.open, 0);
+    assert.equal(end.settled, 1);
+    assert.equal(kind === 'futon' ? end.recline : end.prone, 1);
+    for (const key of ['travel', 'bend', 'prone', 'recline', 'open', 'settled']) {
+      assert.ok(Math.abs(fabricMotionFrame(kind, FABRIC_SECONDS * .3, true)[key] -
+        fabricMotionFrame(kind, FABRIC_SECONDS * .7, false)[key]) < 1e-8);
+    }
+    assert.equal(fabricMotionFrame(kind, FABRIC_SECONDS, false).travel, 0);
+    assert.equal(fabricMotionFrame(kind, 0, false, true).done, true);
+  }
+});

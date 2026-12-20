@@ -25,7 +25,7 @@ export function createShojiSpatialMap(plan) {
       minZ: Math.min(a.z, b.z), maxZ: Math.max(a.z, b.z) };
   };
   for (const [index, p] of plan.entries()) {
-    if (index < 4 || p.threat || rooms[index].bend || (p.mode !== 'key' && !p.loot)) continue;
+    if (index < 4 || p.threat || p.name === 'bath' || rooms[index].bend || (p.mode !== 'key' && !p.loot)) continue;
     for (const side of [p.clueSide, -p.clueSide]) {
       const inner = ROOM_WIDTH / 2, width = 3.8, depth = 5.0, opening = 1.8;
       const bounds = localBox(index, Math.min(side * inner, side * (inner + width)),

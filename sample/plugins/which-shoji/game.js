@@ -225,6 +225,10 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       inventory.splice(index, 1); return true;
     },
     hasKey(room) { return keyRooms.has(room); },
+    // Only loose supplies are visually exposed. Hidden keys remain secret until searched.
+    visibleSupply(room, index) {
+      return plan[room]?.loot && plan[room].keySlot === index && !searched.get(room)?.has(index) ? searchItem(room, index) : null;
+    },
     discoveredItem(room, index) {
       return searched.get(room)?.has(index) ? searchItem(room, index) : null;
     },

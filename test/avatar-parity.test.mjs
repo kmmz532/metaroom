@@ -3,7 +3,7 @@ import test from 'node:test';
 import { dampSpeed } from '../src/util.js';
 import * as THREE from 'three';
 import { AvatarController } from '../src/avatar/avatar-controller.js';
-import { createTrackedHands, followBlend, createGait } from '../src/avatar/pose.js';
+import { createTrackedHands, followBlend, createGait, applyBodyPose } from '../src/avatar/pose.js';
 
 // 棒と箱だけの人形。同じものを自分用と相手用に作り、同じ入力で同じ姿勢になるかを確かめる
 function figure() {
@@ -190,4 +190,22 @@ test('a fully raised pen wrist remains stable through the walking cycle and wris
     controller.update(1 / 60, { pose: [0, 0, 0, 0, 1, 0, 0, i * Math.PI / 10] });
     assert.ok(f.rig.rightHand.getWorldPosition(new THREE.Vector3()).distanceTo(initial) < 0.025);
   }
+});
+
+test('scripted recline pivots around the hips without moving the collision actor', () => {
+  const f = figure();
+  const context = { ...f, hipY: .8, restHeight: .24 };
+  f.actor.position.set(2, 0, 3);
+  const render = recline => applyBodyPose(0, 0, 0, 0, 0, .016, { ...context, recline });
+  render(0);
+  assert.equal(f.root.rotation.x, 0);
+  render(.5);
+  assert.ok(f.root.rotation.x < -.4 && f.root.rotation.x > -1.4);
+  render(1);
+  assert.ok(f.root.rotation.x < -1.5);
+  assert.ok(Math.abs(f.rig.hips.bone.getWorldPosition(new THREE.Vector3()).y - .24) < .001);
+  assert.deepEqual(f.actor.position.toArray(), [2, 0, 3]);
+  render(0);
+  assert.equal(f.root.rotation.x, 0);
+  assert.ok(Math.abs(f.root.position.y) < .001);
 });

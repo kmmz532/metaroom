@@ -79,6 +79,21 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
       for (const door of world.doors) assert.equal(door.correct, plan[door.room].crests[door.index] === plan[door.room].clue || door.room === 0);
     }
     assert.ok(world.terminal());
+    // 003 supplies are actually drawn on existing dining tables.
+    const supplyRun = createShojiRun(73, 2);
+    world.reset(plan, 2);
+    const supplyCamera = { position: { ...world.spawn(2), y: 1.5 } };
+    world.update(.016, supplyCamera, 2, false, supplyRun);
+    const supply = world.chests.find(c => c.room === 2 && c.slot === plan[2].keySlot);
+    assert.equal(supply.kind, 'surface');
+    assert.ok(supply.loose?.visible);
+    assert.ok(supply.lid.getWorldPosition(new THREE.Vector3()).y > .35);
+    assert.equal(world.colliders().some(b => supply.target.x > b.minX - .24 && supply.target.x < b.maxX + .24 &&
+      supply.target.z > b.minZ - .24 && supply.target.z < b.maxZ + .24), false);
+    assert.equal(supplyRun.search(2, supply.slot), 'charm');
+    world.update(.016, supplyCamera, 2, false, supplyRun);
+    assert.equal(supply.loose.visible, false);
+    world.reset(plan);
     // A missing-crest room shows both wrong crests, one scroll on each wall.
     world.update(.016, camera, 3);
     const hidingSpots = world.shelters.filter(s => s.room === 3);
@@ -94,6 +109,14 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
       if (explicit) assert.ok(world.colliders().some(b => spot.position.x > b.minX && spot.position.x < b.maxX &&
         spot.position.z > b.minZ && spot.position.z < b.maxZ));
     }
+    const table = hidingSpots.find(s => s.kind === 'table');
+    assert.ok(table.flap);
+    const tableClothHeight = table.flap.position.y;
+    world.update(.1, camera, 3, false, null, [], [], [], [{ shelter: table, open: 1, settled: 0 }]);
+    assert.ok(table.flap.position.y > tableClothHeight + .1);
+    assert.ok(table.flap.scale.y < .2);
+    world.update(.1, camera, 3, false, null, [], [], [], [{ shelter: table, open: 0, settled: 1 }]);
+    assert.equal(table.flap.scale.y, 1);
     const closet = hidingSpots.find(s => s.kind === 'closet');
     const original = closet.closetDoor.leaf.position.z;
     world.update(.1, camera, 3, false, null, [], [{ ...closet.position, y: 0 }]);
@@ -145,6 +168,10 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     world.update(.016, camera, 11);
     const futon = world.shelters.find(s => s.room === 11 && s.kind === 'futon');
     assert.ok(futon);
+    world.update(.1, camera, 11, false, null, [], [], [], [{ shelter: futon, open: 1, settled: 0 }]);
+    assert.ok(futon.quilt.position.y > .3);
+    world.update(.1, camera, 11, false, null, [], [], [], [{ shelter: futon, open: 0, settled: 1 }]);
+    assert.equal(futon.quilt.scale.y, 2.5);
     assert.equal(world.isHidden(11, { ...futon.position, y: 0 }), false);
     assert.equal(world.isHidden(11, { ...futon.position, y: 0 }, true), true);
     assert.equal(world.isHidden(11, { ...futon.target, y: 0 }, true), false);

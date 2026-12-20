@@ -1,6 +1,8 @@
 import { createStamina } from '../night-hotel/api/stamina.js';
 import { requiresCover, shojiShelterContains } from '../../rooms/which-shoji/shelter-layout.js';
 import { fearAction, fearLevel } from '../night-hotel/api/fear-state.js';
+import { closetMotionFrame, fabricMotionFrame } from './shelter-motion.js';
+import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { ROOM_COUNT, SHOJI_AREA } from '../../rooms/which-shoji/layout.js';
 
 // Without an order, seconds given to the people to open the next door themselves.
@@ -35,6 +37,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
   const { roomAt: locate, contains, spawn } = world;
   let previousRun, bodyRecord, down = false, crouched = false, allowLow = false, busy = false, hiding = null, gesture = null, helpRoom = -1, helpTime = 0;
   const stamina = createStamina();
+  let shelterMotion = null;
   let exploration = null, threatMemory = null, threatAge = 0;
   let sprinting = false;
   const discovered = new Set(), knownShelters = new Set(), knownClues = new Map(), knownDoors = new Map(), knownExits = new Map(), knownLamps = new Set(), knownCharms = new Set();
@@ -65,7 +68,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
   // as movement. A remembered encounter does not expose its new phase or timer.
   const perceivedThreat = run => run?.difficulty !== 'hard' ? run?.encounter :
     previousRun === run && !down ? perceive(run, bodyRecord) ?? threatMemory : null;
-  const reset = () => { threatMemory = null; threatAge = 0; exploration = null; stamina.reset(); sprinting = false; discovered.clear(); knownShelters.clear(); knownClues.clear(); knownDoors.clear(); knownExits.clear(); knownLamps.clear(); knownCharms.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = null; helpRoom = -1; helpTime = 0; };
+  const reset = () => { threatMemory = null; threatAge = 0; exploration = null; stamina.reset(); sprinting = false; discovered.clear(); knownShelters.clear(); knownClues.clear(); knownDoors.clear(); knownExits.clear(); knownLamps.clear(); knownCharms.clear(); previousRun = null; bodyRecord = null; down = crouched = allowLow = busy = false; hiding = gesture = shelterMotion = null; helpRoom = -1; helpTime = 0; };
   return {
     active() { const on = Boolean(session()); if (!on) reset(); return on; },
     paused,
@@ -126,12 +129,12 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       previousRun = run;
       bodyRecord = body;
       join(body.id);
-      if (run.failureFor(body.id)) { threatMemory = null; threatAge = 0; down = true; hiding = null; return { ...base, visible: false }; }
+      if (run.failureFor(body.id)) { threatMemory = null; threatAge = 0; down = true; hiding = shelterMotion = null; return { ...base, visible: false }; }
       const friend = people.find(p => contains(p.position) && !run.failureFor(partyId(p.id)));
       if (entering || down || !contains(at)) {
         const anchor = down ? spawn(run.checkpoint) : friend?.position ?? spawn(run.next);
         if (down) { stamina.reset(); sprinting = false; exploration = null; }
-        down = false; hiding = null;
+        down = false; hiding = shelterMotion = null;
         return { ...base, place: true, friend: { id: friend?.id, position: anchor, yaw: friend?.yaw ?? world.yaw(Math.min(ROOM_COUNT, run.next)) ?? Math.PI } };
       }
       // Nearby warnings are audible; distant encounters must not drive decisions.
@@ -167,7 +170,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         const slot = run.inventoryFor(body.id).indexOf('herb');
         if (slot >= 0 && act(body.id, 'use', room, slot, body)) {
           stamina.recover(40);
-          return intent({ busy: true, ...(requiresCover(hiding) && shojiShelterContains(hiding, room, at, true) && {
+          return intent({ busy: true, ...(!shelterMotion && requiresCover(hiding) && shojiShelterContains(hiding, room, at, true) && {
             action: { ...base.action, shojiCovered: true, concealed: true }
           }) });
         }
@@ -175,7 +178,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       // Exhaustion blocks interactions as well as movement until recovery.
       if (run.difficulty === 'hard' && stamina.exhausted) {
         busy = true;
-        return intent({ busy: true, ...(requiresCover(hiding) && shojiShelterContains(hiding, room, at, true) && {
+        return intent({ busy: true, ...(!shelterMotion && requiresCover(hiding) && shojiShelterContains(hiding, room, at, true) && {
           action: { ...base.action, shojiCovered: true, concealed: true }
         }) });
       }
@@ -251,15 +254,32 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       for (const lamp of world.lamps ?? []) if (lamp.room === room && see(lamp.target)) knownLamps.add(room);
       for (const charm of world.charms ?? []) if (charm.room === room && see(charm.target)) knownCharms.add(room);
       const needShelter = (e && e.kind !== 'chase' && room <= e.room) || order === 'hide';
-      // When a companion has entered covered furniture, keep its logical body in the
-      // shelter while hiding the rendered avatar. Explicitly leave before pathfinding.
+      // Play the same cover timeline for the AI. Only the settled pose is
+      // concealed, and exiting reverses the movement before pathfinding.
+      const animateShelter = () => {
+        const motion = shelterMotion, spot = motion.spot;
+        motion.elapsed += dt;
+        const closet = spot.kind === 'closet';
+        const frame = closet ? closetMotionFrame(motion.elapsed, motion.entering, reducedMotion.matches) :
+          fabricMotionFrame(spot.kind, motion.elapsed, motion.entering, reducedMotion.matches);
+        const yaw = spot.kind === 'futon' ? world.yaw(spot.room) :
+          Math.atan2(spot.position.x - spot.target.x, spot.position.z - spot.target.z) + (closet && !motion.entering ? Math.PI : 0);
+        const fixed = { x: spot.target.x + (spot.position.x - spot.target.x) * frame.travel,
+          z: spot.target.z + (spot.position.z - spot.target.z) * frame.travel, yaw };
+        const arrived = frame.done && distance(at, fixed) < .12;
+        if (arrived) {
+          shelterMotion = null;
+          if (!motion.entering) hiding = null;
+        }
+        return intent({ busy: true, fixed, action: { ...base.action,
+          ...(closet ? { shojiClosetOpen: frame.open } : { shojiFabric: frame }),
+          ...(arrived && motion.entering ? { shojiCovered: true, concealed: true } : {}) } });
+      };
+      if (shelterMotion) return animateShelter();
       const covered = requiresCover(hiding) && shojiShelterContains(hiding, room, at, true);
       if (requiresCover(hiding) && !needShelter) {
-        if (distance(at, hiding.target) > .12) {
-          busy = true;
-          return intent({ fixed: { ...hiding.target, yaw: body.heading }, busy: true });
-        }
-        hiding = null;
+        shelterMotion = { spot: hiding, entering: false, elapsed: 0 };
+        return animateShelter();
       }
       if (needShelter) {
         if (covered) {
@@ -281,6 +301,10 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         busy = true;
         if (hiding === shelter || reachable(at, shelter.target, .45)) {
           hiding = shelter;
+          if (requiresCover(shelter)) {
+            shelterMotion = { spot: shelter, entering: true, elapsed: 0 };
+            return animateShelter();
+          }
           return intent({ fixed: { ...shelter.position, yaw: body.heading }, busy: true });
         }
         return go(shelter.target, { busy: true, run: true, reach: .3, accept: p => reachable(p, shelter.target, .45) });

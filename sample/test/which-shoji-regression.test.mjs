@@ -103,9 +103,15 @@ test('MetAI enters and leaves a futon without standing on the mattress', () => {
   const update = () => ai.update(body, 'follow', .1, { people });
   assert.equal(update().place, true);
   run.visit(3);
-  assert.deepEqual(update().fixed, { ...shelter.position, yaw: 0 });
-  body.position = shelter.position;
-  const hidden = update();
+  const initial = update();
+  assert.notEqual(initial.action.shojiCovered, true);
+  assert.equal(initial.fixed.x, shelter.target.x);
+  let hidden;
+  for (let i = 0; i < 30; i++) {
+    hidden = update();
+    if (hidden.fixed) body.position = hidden.fixed;
+    if (hidden.action.shojiCovered) break;
+  }
   assert.equal(hidden.action.shojiCovered, true);
   assert.equal(hidden.action.concealed, true);
   body.action = hidden.action;
@@ -113,9 +119,14 @@ test('MetAI enters and leaves a futon without standing on the mattress', () => {
   run.tick(7, { room: 3, cooperative: true });
   run.tick(2.6, { room: 3, cooperative: true });
   const leaving = update();
-  assert.deepEqual(leaving.fixed, { ...shelter.target, yaw: 0 });
+  assert.equal(leaving.fixed.x, shelter.position.x);
   assert.notEqual(leaving.action.concealed, true);
-  body.position = shelter.target;
+  for (let i = 0; i < 30; i++) {
+    const frame = update();
+    if (!frame.fixed) break;
+    body.position = frame.fixed;
+  }
+  assert.ok(Math.abs(body.position.x - shelter.target.x) < .01);
   assert.equal(update().fixed, undefined);
 });
 
@@ -180,11 +191,40 @@ test('MetAI uses the same explicit covered state under a table and inside a clos
     run.visit(3);
     assert.equal(update().fixed, undefined);
     available = true;
-    assert.deepEqual(update().fixed, { ...shelter.position, yaw: 0 });
-    body.position = shelter.position;
-    assert.equal(update().action.shojiCovered, true);
+    const initial = update();
+    assert.equal(initial.fixed.x, shelter.target.x);
+    assert.notEqual(initial.action.shojiCovered, true);
+    let hidden;
+    for (let i = 0; i < 30; i++) {
+      hidden = update();
+      if (hidden.fixed) body.position = hidden.fixed;
+      if (hidden.action.shojiCovered) break;
+    }
+    assert.equal(hidden.action.shojiCovered, true);
     run.tick(7, { room: 3, cooperative: true });
     run.tick(2.6, { room: 3, cooperative: true });
-    assert.deepEqual(update().fixed, { ...shelter.target, yaw: 0 });
+    const leaving = update();
+    assert.equal(leaving.fixed.x, shelter.position.x);
+    for (let i = 0; i < 30; i++) {
+      const frame = update();
+      if (!frame.fixed) break;
+      body.position = frame.fixed;
+    }
+    assert.ok(Math.abs(body.position.x - shelter.target.x) < .01);
+  }
+});
+
+test('003 always offers a deterministic early supply even though it is a crest puzzle', () => {
+  for (let seed = 0; seed < 100; seed++) {
+    const run = createShojiRun(seed, 2);
+    const room = run.plan[2], slot = room.keySlot;
+    assert.equal(room.mode, 'puzzle');
+    assert.ok(room.loot);
+    const item = run.visibleSupply(2, slot);
+    assert.ok(['charm', 'herb', 'talisman', 'lantern'].includes(item));
+    assert.equal(run.visibleSupply(2, (slot + 1) % 3), null);
+    assert.equal(run.visibleSupply(1, run.plan[1].keySlot), null);
+    assert.equal(run.search(2, slot), item);
+    assert.equal(run.visibleSupply(2, slot), null);
   }
 });

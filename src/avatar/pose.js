@@ -482,8 +482,12 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   const tuckHip = 55 * DEG * tuck;
   const tuckKnee = 80 * DEG * tuck;
   const proneAmt = THREE.MathUtils.smoothstep(prone, 0, 1);
+  // Optional scripted resting pose, e.g. lying on bedding. The actor's
+  // collision origin is unchanged; the visual body pivots around its hips.
+  const recline = THREE.MathUtils.smoothstep(context.recline || 0, 0, 1);
+  const restMix = (normal, degrees) => THREE.MathUtils.lerp(normal, degrees * DEG, recline);
   const crawlSwing = Math.sin(phase) * walkAmt;
-  const proneMix = (normal, degrees) => THREE.MathUtils.lerp(normal, degrees * DEG, proneAmt);
+  const proneMix = (normal, degrees, resting = 0) => restMix(THREE.MathUtils.lerp(normal, degrees * DEG, proneAmt), resting);
   setJoint(rig.leftUpperLeg, proneMix(-(mix(l.hip, sit.hip) + crouchHip + tuckHip), 4 * crawlSwing));
   setJoint(rig.rightUpperLeg, proneMix(-THREE.MathUtils.lerp(mix(r.hip, sit.hip) + crouchHip + tuckHip * 0.8, crouchHip + kick.hip, kickAmt), -4 * crawlSwing));
   setJoint(
@@ -534,25 +538,26 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   // 背骨と胸のボーンに分けて背中を丸め、体全体は少しだけ傾ける。ボーンがなければ体全体を傾ける
   const runLean = THREE.MathUtils.lerp(5, 20, sprintAmt) * DEG * runAmt * walkAmt * (1 - sitAmt);
   // 床に座ったときは、手を膝に置くように上体を少し前へ傾ける
-  const lean = (runLean + (sit.lean || 0) * sitAmt + body.lean) * (1 - proneAmt);
+  const lean = (runLean + (sit.lean || 0) * sitAmt + body.lean) * (1 - proneAmt) * (1 - recline);
   const spineShare = rig.chest ? 0.45 : 0.8;
   // 背骨は脚と回転の向きが逆で、正の回転で前へ曲がる
   if (rig.spine) setJoint(rig.spine, lean * spineShare);
   if (rig.chest) setJoint(rig.chest, lean * 0.35);
   if (rig.torsoPivot) rig.torsoPivot.rotation.set(lean, 0, 0);
   const standingTilt = rig.spine ? runLean * 0.2 : runLean * 0.8;
-  const tilt = proneMix(standingTilt, 88);
+  const tilt = proneMix(standingTilt, 88, -88);
   root.rotation.x = tilt;
   // 腰を支点にして体を倒し、頭と足を前後に伸ばす
   const proneHipY = 0.18 - actor.position.y;
-  root.position.y =
-    THREE.MathUtils.lerp(hipY * Math.cos(standingTilt) + standingY, proneHipY, proneAmt) - hipY * Math.cos(tilt);
+  const restingHipY = (context.restHeight ?? .18) - actor.position.y;
+  const groundHipY = THREE.MathUtils.lerp(hipY * Math.cos(standingTilt) + standingY, proneHipY, proneAmt);
+  root.position.y = THREE.MathUtils.lerp(groundHipY, restingHipY, recline) - hipY * Math.cos(tilt);
   root.position.x = 0;
-  root.position.z = hipY * (Math.sin(standingTilt) * (1 - proneAmt) - Math.sin(tilt));
+  root.position.z = hipY * (Math.sin(standingTilt) * (1 - proneAmt) * (1 - recline) - Math.sin(tilt));
   // 関節ごとの回転で指定したエモート。歩いているときと座っているときは、脚を動かさない
-  if (!proneAmt) applyJointPose(rig, root, emote, hipY, (1 - walkAmt) * (1 - sitAmt));
+  if (!proneAmt && !recline) applyJointPose(rig, root, emote, hipY, (1 - walkAmt) * (1 - sitAmt));
   // エモートの腕は、上体の傾きなどを反映したあとの姿勢から向きを合わせる
-  if ((!proneAmt || emote?.def?.allowProne) && !context.firstPersonSwing)
+  if ((!proneAmt || emote?.def?.allowProne) && !recline && !context.firstPersonSwing)
     applyEmoteAim(rig, emote, actor, !context.local, context.shownHands);
   if (carryPose) {
     const heading = actor.rotation.y;
@@ -657,7 +662,8 @@ export function applyAvatarHeadLook(rig, actor, root, yaw, pitch, prone = 0) {
 export function updateAvatarHeadLook(state, target, dt, context) {
   state.yaw = THREE.MathUtils.damp(state.yaw, target.yaw, 8, dt);
   state.pitch = THREE.MathUtils.damp(state.pitch, target.pitch, 8, dt);
-  applyAvatarHeadLook(context.rig, context.actor, context.root, state.yaw, state.pitch, context.prone);
+  const rest = 1 - (context.recline || 0);
+  applyAvatarHeadLook(context.rig, context.actor, context.root, state.yaw * rest, state.pitch * rest, context.prone);
   if (!context.prone && context.rig) applyHeadPose(context.rig, context.root, context.emote);
 }
 

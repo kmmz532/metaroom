@@ -33,7 +33,7 @@ const TURNED = {
   lanternRoof: [[0, 0], [.130, 0], [.270, -.015], [.275, .015], [.150, .100], [.050, .150], [.034, .170], [.052, .200], [.040, .240], [0, .275]]
 };
 
-export function createFurnishings({ box, shape, obstacle, registerFurnitureShelter, materials: m }) {
+export function createFurnishings({ box, shape, obstacle, registerFurnitureShelter, registerSearchSurface, materials: m }) {
   function put(parent, geometry, material, x, y, z, turn = null) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
@@ -147,13 +147,18 @@ export function createFurnishings({ box, shape, obstacle, registerFurnitureShelt
     if (sheltered) {
       // A low kotatsu-style cloth covers the legs, leaving a believable
       // enclosed space beneath the tabletop. It adds no collision footprint.
+      let flap;
       for (const side of [-1, 1]) {
         pad(parent, m.quilt, x, .185, z + side * .375, 1.24, .34, .05, { radius: .025, crown: .012 });
-        pad(parent, m.quilt, x + side * .61, .185, z, .05, .34, .74, { radius: .025, crown: .012 });
+        const cloth = pad(parent, m.quilt, x + side * .61, .185, z, .05, .34, .74, { radius: .025, crown: .012 });
+        if (side === -Math.sign(x)) flap = cloth;
       }
-      registerFurnitureShelter?.({ kind: 'table', x, z });
+      registerFurnitureShelter?.({ kind: 'table', x, z, flap });
     }
     const top = .413;
+    // Leave the inner corner of the existing tabletop free for a small item.
+    registerSearchSurface?.({ x: x - Math.sign(x) * .46, y: top, z: z + .25,
+      targetX: x - Math.sign(x) * 1.04, targetZ: z + .25 });
     for (const side of [-1, 1]) {
       pad(parent, m.cushion, x, .045, z + side * .80, .52, .08, .52, { radius: .035, crown: .022 });
       // The tuft that holds the filling in place.
@@ -277,6 +282,7 @@ export function createFurnishings({ box, shape, obstacle, registerFurnitureShelt
         box(parent, m.cushion, -3.43, .384, at, 1.07, .010, .74);
         for (const side of [-1, 1]) box(parent, m.cushion, -3.43 + side * .532, .30, at, .010, .17, .74);
         obstacle(-3.43, at, 1.05, 1.18, .39);
+        registerSearchSurface?.({ x: -3.14, y: .39, z: at, targetX: -2.57, targetZ: at });
       }
     },
     gallery(parent, centre) {
@@ -289,6 +295,7 @@ export function createFurnishings({ box, shape, obstacle, registerFurnitureShelt
         for (const y of [.16, .64]) box(parent, m.gold, face - side * .002, y, z, .006, .010, .75);
         for (const end of [-1, 1]) box(parent, m.gold, face - side * .002, .40, z + end * .37, .006, .49, .010);
         obstacle(x, z, .92, 1.04, .85);
+        registerSearchSurface?.({ x: x - side * .28, y: .85, z: z - .35, targetX: x - side * .88, targetZ: z - .35 });
         block(parent, m.dark, x, .862, z, .50, .024, .56);
         card(parent, m.paper, x - side * .36, .853, z + .34, .13, .17, [-Math.PI / 2, 0, 0]);
         if (side < 0 && offset < 0) turned(parent, 'jar', m.glaze, x, .874, z);
@@ -345,6 +352,7 @@ export function createFurnishings({ box, shape, obstacle, registerFurnitureShelt
       const cx = 3.37, cz = centre + .4;
       drawers(parent, cx, cz, .86, 1.53, 1.46, 5, -1, 2);
       obstacle(cx, cz, .9, 1.52, 1.56);
+      registerSearchSurface?.({ x: cx - .26, y: 1.56, z: cz + .13, targetX: cx - .88, targetZ: cz + .13 });
       for (const [offset, turn] of [[-.50, -1.4], [-.32, -1.7], [-.16, -1.2], [.42, -1.9]]) {
         const doll = new THREE.Group();
         doll.position.set(cx - .20, 1.56, cz + offset); doll.rotation.y = turn; parent.add(doll);
@@ -389,6 +397,7 @@ export function createFurnishings({ box, shape, obstacle, registerFurnitureShelt
         box(parent, m.hinoki, -3.15, .15, z, .030, .06, .20);
         pail(parent, -3.62, .044, z + .10);
         obstacle(-3.15, z, .55, .55, .36);
+        registerSearchSurface?.({ x: -3.15, y: .36, z, targetX: -2.47, targetZ: z });
         rod(parent, m.bronze, [-4.08, .70, z], [-3.92, .70, z], .018, 10);
         rod(parent, m.bronze, [-3.92, .70, z], [-3.89, .61, z], .015, 10);
         rod(parent, m.bronze, [-4.00, .70, z], [-4.00, .77, z], .010);
