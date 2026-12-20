@@ -42,3 +42,20 @@ test('chase intro and running phase share a starting coordinate, including a rot
   assert.ok(Math.hypot(end.x-exit.x,end.z-exit.z)<1e-6);
  }
 });
+
+test('ryokan pursuer unfolds without walking in place, then resumes the shared gait',()=>{
+ const creature=createChaseCreature({noh:true}),bounds=new THREE.Box3();
+ creature.userData.animate(.1,{intro:0,warning:true});
+ const low=bounds.setFromObject(creature).max.y;
+ creature.userData.animate(2,{intro:0,warning:true});
+ assert.equal(bounds.setFromObject(creature).max.y,low);
+ creature.userData.animate(2,{intro:1,warning:true});
+ const tall=bounds.setFromObject(creature).max.y;
+ assert.ok(tall>low+.1);
+ creature.userData.animate(0,{intro:1});
+ assert.ok(Math.abs(bounds.setFromObject(creature).max.y-tall)<1e-6);
+ creature.userData.animate(.5);
+ assert.notEqual(bounds.setFromObject(creature).max.y,tall);
+ creature.userData.animate(.5,{crouch:1});
+ assert.ok(bounds.setFromObject(creature).max.y<tall*.75);
+});

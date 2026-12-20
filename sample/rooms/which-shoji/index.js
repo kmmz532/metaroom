@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 import { surfaceUV } from '../surfaces.js';
 import { createChaseCreature } from '../night-hotel/chase-creature.js';
+import { isSharedItemResource } from '../night-hotel/items.js';
 import { chaseLowPass, lowPassOverlap, interpolateChaseRoute } from '../night-hotel/chase-layout.js';
 import { createShojiSpatialMap, shojiChestLayout } from './spatial.js';
 import { updateShojiDoor, shojiDoorPassable } from './door-state.js';
@@ -590,6 +591,7 @@ export function createWhichShoji(group) {
     blankMarker = makeSign('', { wood: true });
     sealMarker = makeSign('済', { background: '#9c3427', color: '#fbeeda' });
     apparition = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.4), presenceMaterials.get('mask'));
+    apparition.name = 'which-shoji-passing';
     apparition.visible = false; group.add(apparition);
     // A fixed-size pool avoids adding a point light for every new guest room.
     for (let i = 0; i < 3; i++) {
@@ -651,10 +653,11 @@ export function createWhichShoji(group) {
     const shared = new Set([...geometries.values(), ...Object.values(m), ...crestMaterials.values(), ...presenceMaterials.values(), ...lanternMaterials.values(), blankMarker, sealMarker]);
     const resources = new Set();
     record.root.traverse(node => {
-      if (node.geometry && !shared.has(node.geometry)) resources.add(node.geometry);
-      if (node.material && !shared.has(node.material)) {
-        resources.add(node.material);
-        if (node.material.map) resources.add(node.material.map);
+      if (node.geometry && !shared.has(node.geometry) && !isSharedItemResource(node.geometry)) resources.add(node.geometry);
+      for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+        if (!material || shared.has(material) || isSharedItemResource(material)) continue;
+        resources.add(material);
+        if (material.map) resources.add(material.map);
       }
     });
     record.root.removeFromParent();
@@ -761,8 +764,10 @@ export function createWhichShoji(group) {
           chest.reveal.removeFromParent();
           const resources = new Set();
           chest.reveal.traverse(node => {
-            if (node.geometry) resources.add(node.geometry);
-            if (node.material) resources.add(node.material);
+            if (node.geometry && !isSharedItemResource(node.geometry)) resources.add(node.geometry);
+            for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+              if (material && !isSharedItemResource(material)) resources.add(material);
+            }
           });
           for (const resource of resources) resource.dispose();
           chest.reveal = null;
@@ -796,7 +801,7 @@ export function createWhichShoji(group) {
         apparition.material = presenceMaterials.get(encounter.kind === 'listener' ? 'hands' : 'figure');
         const at = map.point(place, 0, ROOM_DEPTH * (.5 - distance));
         apparition.position.set(at.x - SHOJI_ORIGIN.x, 1.23, at.z - SHOJI_ORIGIN.z);
-        apparition.rotation.y = Math.atan2(camera.position.x - SHOJI_ORIGIN.x, camera.position.z - SHOJI_ORIGIN.z - apparition.position.z);
+        apparition.rotation.y = Math.atan2(camera.position.x - at.x, camera.position.z - at.z);
         const phase = THREE.MathUtils.clamp(encounter.time / Math.max(.001, encounter.duration), 0, 1);
         const emerge = reduced ? 1 : THREE.MathUtils.smoothstep(phase, 0, .12);
         const vanish = reduced ? 1 : 1 - THREE.MathUtils.smoothstep(phase, .86, 1);
@@ -828,11 +833,12 @@ export function createWhichShoji(group) {
         const x = route.x, yaw = Math.PI - route.yaw;
         const low = chaseLowPass(index + 1 - 20);
         const crouch = low ? Math.max(0, 1 - Math.abs(z - low.z) / 1.15) : 0;
-        const intro = encounter.phase === 'warning' ? encounter.time / encounter.duration : 1;
+        const warning = encounter.phase === 'warning';
+        const intro = warning && !reduced ? THREE.MathUtils.smoothstep(encounter.time / encounter.duration, 0, 1) : 1;
         const at = map.point(index, x, z);
         chaser.position.set(at.x - SHOJI_ORIGIN.x, reduced ? 0 : -1.1 * (1 - intro), at.z - SHOJI_ORIGIN.z);
         chaser.rotation.y = yaw + map.rooms[index].quarter * Math.PI / 2;
-        chaser.userData.animate(reduced ? 0 : encounter.time, { crouch, intro });
+        chaser.userData.animate(reduced ? 0 : encounter.time, { crouch, intro, warning: warning && !reduced });
       }
     }
     lightPool.forEach((light, i) => {
@@ -874,9 +880,12 @@ export function createWhichShoji(group) {
     const resources = new Set([...geometries.values(), ...Object.values(m ?? {}), ...crestMaterials.values(), ...presenceMaterials.values(), ...lanternMaterials.values(), blankMarker, sealMarker]);
     for (const material of [...crestMaterials.values(), ...presenceMaterials.values(), blankMarker, sealMarker]) if (material?.map) resources.add(material.map);
     group.traverse(node => {
-      if (node.geometry) resources.add(node.geometry);
-      if (node.material) resources.add(node.material);
-      if (node.material?.map && !Object.values(m ?? {}).some(made => made.map === node.material.map)) resources.add(node.material.map);
+      if (node.geometry && !isSharedItemResource(node.geometry)) resources.add(node.geometry);
+      for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+        if (!material || isSharedItemResource(material)) continue;
+        resources.add(material);
+        if (material.map && !Object.values(m ?? {}).some(made => made.map === material.map)) resources.add(material.map);
+      }
       if (node.isLight) resources.add(node);
     });
     group.removeFromParent();

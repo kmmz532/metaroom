@@ -5,6 +5,7 @@ import { createShojiRun } from '../plugins/which-shoji/game.js';
 import { createWhichShoji } from '../rooms/which-shoji/index.js';
 import { createShojiSpatialMap } from '../rooms/which-shoji/spatial.js';
 import { updateCutaway } from '../rooms/night-hotel/cutaway.js';
+import { keyModel, isSharedItemResource } from '../rooms/night-hotel/items.js';
 import { chapterAt, createShojiPlan, doorPositions, roomCentre } from '../rooms/which-shoji/layout.js';
 
 test('the streamed world keeps a bounded door set including on checkpoint resume and backward travel', () => {
@@ -125,6 +126,12 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     assert.ok(lights[1].intensity < safeIntensity * .1);
     assert.ok(roomRecord.bulb.emissiveIntensity < .04);
     assert.ok(roomRecord.lanterns.some(lamp => Math.abs(lamp.rotation.x) + Math.abs(lamp.rotation.z) > .001));
+    const passing = scene.getObjectByName('which-shoji-passing');
+    assert.ok(passing.visible);
+    const passingAt = passing.getWorldPosition(new THREE.Vector3());
+    const sideCamera = { position: { x: passingAt.x + 2, y: 1.5, z: passingAt.z + 1 } };
+    world.update(0, sideCamera, 3, false, danger);
+    assert.ok(Math.abs(passing.rotation.y - Math.atan2(2, 1)) < 1e-6);
     world.update(.1, safeCamera, 3, true, danger);
     assert.ok(roomRecord.lanterns.every(lamp => lamp.rotation.x === 0 && lamp.rotation.z === 0));
     const portableLight = scene.getObjectByName('which-shoji-portable-light');
@@ -244,6 +251,43 @@ test('the streamed world keeps a bounded door set including on checkpoint resume
     assert.ok(world.chests.every(c => c.room !== branchRoom));
     world.update(.016, camera, branchRoom, false, null, [branchRoom + 5]);
     assert.deepEqual(world.chests.filter(c => c.room === branchRoom).map(c => c.target), chests.map(c => c.target));
+    // The reveal temporarily borrows the hotel's shared key model. Neither
+    // collecting it nor dropping its streamed room may dispose its cache.
+    const keyRoom = plan.findIndex(room => room.mode === 'key' && !room.threat);
+    assert.ok(keyRoom >= 0);
+    const sharedKey = new Set();
+    keyModel().traverse(node => {
+      if (node.geometry) sharedKey.add(node.geometry);
+      for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+        if (material) sharedKey.add(material);
+      }
+    });
+    assert.ok(sharedKey.size > 0 && [...sharedKey].every(isSharedItemResource));
+    let sharedDisposals = 0;
+    const onDispose = () => { sharedDisposals++; };
+    for (const resource of sharedKey) resource.addEventListener('dispose', onDispose);
+    const revealKey = () => {
+      world.reset(plan, keyRoom);
+      const run = createShojiRun(73, keyRoom);
+      const keyCamera = { position: { ...world.spawn(keyRoom), y: 1.5 } };
+      const chest = world.chests.find(c => c.room === keyRoom && c.slot === plan[keyRoom].keySlot);
+      world.update(.016, keyCamera, keyRoom, false, run);
+      assert.equal(chest.reveal, undefined);
+      assert.equal(run.search(keyRoom, chest.slot), 'key');
+      world.update(.1, keyCamera, keyRoom, false, run);
+      assert.ok(chest.reveal);
+      return { run, chest, keyCamera };
+    };
+    try {
+      const { run, chest, keyCamera } = revealKey();
+      world.update(2, keyCamera, keyRoom, false, run);
+      assert.equal(chest.reveal, null);
+      revealKey();
+      world.reset(plan, 90);
+      assert.equal(sharedDisposals, 0);
+    } finally {
+      for (const resource of sharedKey) resource.removeEventListener('dispose', onDispose);
+    }
     world.reset(plan, 90);
     world.update(.016, camera, 90);
     assert.equal(world.terminal(), null);
