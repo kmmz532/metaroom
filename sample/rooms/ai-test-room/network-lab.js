@@ -691,6 +691,8 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
 
   let elapsed = 0;
   hooks.on('frame', dt => {
+    // A held cable must keep following the avatar even while its room is hidden.
+    if (cableTaken && firstEnd) updateHeldNetworkCable(localPlayer);
     if (!group.visible) return;
     elapsed += dt;
     for (const endpoint of endpoints) {
@@ -700,7 +702,6 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
       endpoint.led.emissive.setHex(active ? 0x37d38a : selected ? 0xb88436 : 0x06110e);
       endpoint.led.emissiveIntensity = active ? 0.9 + Math.sin(elapsed * 4.5) * 0.18 : selected ? 0.8 : 0.16;
     }
-    if (cableTaken && firstEnd) updateHeldNetworkCable(localPlayer);
     if (link) {
       for (const pulse of cableVisuals.filter(mesh => mesh.userData.progress !== undefined)) {
         pulse.position.copy(link.curve.getPointAt((pulse.userData.progress + elapsed * 0.24) % 1));
