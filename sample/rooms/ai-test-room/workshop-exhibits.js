@@ -1,0 +1,301 @@
+import * as THREE from 'three';
+import { roomPoint } from './layout.js';
+
+export function installWorkshopExhibits({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, frame, colliders, credit }) {
+  // H: a visitor-composed mosaic, tucked into the north-east corner.
+  // Keep both central doorways and their approach paths clear.
+  const mosaic = roomPoint('H', 3.4, -3.4);
+  const mosaicColors = [0x34465b, 0xf4bd68, 0x70d6c5, 0xc3a6ed];
+  const mosaicTiles = [];
+  const mosaicStates = Array(9).fill(0);
+  box(mosaic.x, 0.36, mosaic.z, 2.4, 0.72, 2.4, wood);
+  colliders.push({ minX: x + mosaic.x - 1.2, maxX: x + mosaic.x + 1.2,
+    minZ: z + mosaic.z - 1.2, maxZ: z + mosaic.z + 1.2, topY: 0.8 });
+  for (let i = 0; i < 9; i++) {
+    const dx = (i % 3 - 1) * 0.7, dz = (Math.floor(i / 3) - 1) * 0.7;
+    mosaicTiles.push(box(mosaic.x + dx, 0.76, mosaic.z + dz, 0.64, 0.08, 0.64,
+      material(mosaicColors[0])));
+  }
+  let mosaicCursor = 0;
+  const cursor = new THREE.Mesh(new THREE.BoxGeometry(0.67, 0.025, 0.67),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true }));
+  group.add(cursor);
+  const moveMosaicCursor = () => {
+    cursor.position.copy(mosaicTiles[mosaicCursor].position);
+    cursor.position.y = 0.82;
+  };
+  moveMosaicCursor();
+  for (const [id, offset, verb, run] of [
+    ['paint', -0.65, 'mosaic.paint', () => {
+      const i = mosaicCursor;
+      mosaicStates[i] = (mosaicStates[i] + 1) % mosaicColors.length;
+      mosaicTiles[i].material.color.setHex(mosaicColors[mosaicStates[i]]);
+    }],
+    ['next', 0.65, 'mosaic.next', () => {
+      mosaicCursor = (mosaicCursor + 1) % mosaicTiles.length;
+      moveMosaicCursor();
+    }]
+  ]) {
+    box(mosaic.x + offset, 0.79, mosaic.z + 1.02, 0.24, 0.14, 0.24,
+      material(id === 'paint' ? 0xf4bd68 : 0x70d6c5));
+    exhibit('ai-test-mosaic-' + id, () => ({
+      target: { x: x + mosaic.x + offset, z: z + mosaic.z + 1.65 },
+      reach: 0.6, name: text('mosaic', { tile: mosaicCursor + 1 }), verb: text(verb), run
+    }));
+  }
+  // G: a small indoor stone garden. The rake cycles parallel, crosswise and fan patterns.
+  {
+    const garden = roomPoint('G', 3.5, -3.5);
+    const sand = material(0xcbb99a);
+    const stone = material(0x666b70);
+    const groove = material(0x9c896d);
+    box(garden.x, 0.15, garden.z, 3, 0.3, 3, wood);
+    box(garden.x, 0.32, garden.z, 2.8, 0.04, 2.8, sand);
+    colliders.push({ minX: x + garden.x - 1.5, maxX: x + garden.x + 1.5,
+      minZ: z + garden.z - 1.5, maxZ: z + garden.z + 1.5, topY: 0.34 });
+    const patterns = new THREE.Group();
+    patterns.position.set(x + garden.x, 0.35, z + garden.z);
+    group.add(patterns);
+    for (let i = -5; i <= 5; i++) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.012, 0.025), groove);
+      line.position.z = i * 0.23;
+      patterns.add(line);
+    }
+    for (const [dx, dz, scale] of [[-0.65, -0.5, 0.35], [0.5, 0.45, 0.24], [0.7, -0.65, 0.18]]) {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(scale, 0), stone);
+      rock.scale.y = 0.65;
+      rock.position.set(x + garden.x + dx, 0.34 + scale * 0.35, z + garden.z + dz);
+      group.add(rock);
+    }
+    let direction = 0;
+    exhibit('ai-test-stone-garden', () => ({
+      target: { x: x + garden.x, z: z + garden.z + 1.9 }, reach: 0.75,
+      name: text('stoneGarden'), verb: text('stoneGarden.verb'),
+      run: () => {
+        direction = (direction + 1) % 3;
+        patterns.rotation.y = direction === 1 ? Math.PI / 2 : 0;
+        patterns.children.forEach((line, i) => {
+          line.rotation.y = direction === 2 ? (i - 5) * 0.045 : 0;
+          line.scale.x = direction === 2 ? 0.86 : 1;
+        });
+      }
+    }));
+  }
+  // F: a small memory game on a tabletop, away from both door axes.
+  {
+    const table = roomPoint('F', 3.5, -3.5);
+    box(table.x, 0.36, table.z, 2.6, 0.72, 1.4, wood);
+    colliders.push({ minX: x + table.x - 1.3, maxX: x + table.x + 1.3,
+      minZ: z + table.z - 0.7, maxZ: z + table.z + 0.7, topY: 0.8 });
+    const colors = [0xe8a65b, 0x6ac5bb, 0xb49ce8];
+    const tiles = colors.map((color, i) => box(table.x + (i - 1) * 0.75,
+      0.79, table.z, 0.58, 0.14, 0.58, material(color)));
+    // Distinct raised shapes identify the three buttons without colour vision.
+    const symbolMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const memorySymbols = tiles.map((tile, i) => {
+      const symbol = new THREE.Mesh(new THREE.RingGeometry(0.085, 0.12, [3, 4, 32][i]), symbolMaterial);
+      symbol.rotation.x = -Math.PI / 2;
+      symbol.position.copy(tile.position);
+      symbol.position.y += 0.075;
+      group.add(symbol);
+      return symbol;
+    });
+    const indicator = box(table.x, 0.8, table.z - 0.53, 1.8, 0.12, 0.15, material(0x718096));
+    let sequence = [], entered = 0, elapsed = 0, phase = 'idle';
+    const maxSequence = 12;
+    // Physical progress markers remain readable without relying on tile colours.
+    const markers = Array.from({ length: maxSequence }, (_, i) =>
+      box(table.x + (i - 5.5) * 0.14, 0.89, table.z - 0.53, 0.09, 0.045, 0.09, material(0x34465b)));
+    const updateMarkers = () => markers.forEach((marker, i) => {
+      marker.visible = i < sequence.length;
+      marker.material.color.setHex(i < entered ? 0x76c98b : 0x34465b);
+    });
+    updateMarkers();
+    const show = () => {
+      phase = 'show'; elapsed = 0; entered = 0;
+      updateMarkers();
+      indicator.material.color.setHex(0xf4bd68);
+    };
+    const reset = () => {
+      sequence = Array.from({ length: 3 }, () => Math.floor(Math.random() * 3));
+      show();
+    };
+    // Keep each tile identifiable even when the sequence is not flashing.
+    let paintedTile = null;
+    const paint = active => {
+      if (paintedTile === active) return;
+      paintedTile = active;
+      tiles.forEach((tile, i) => {
+        tile.material.color.setHex(colors[i]).multiplyScalar(i === active ? 1 : 0.32);
+        tile.material.emissive.setHex(colors[i]);
+        tile.material.emissiveIntensity = i === active ? 0.45 : 0;
+        // Raise the active tile as a second cue independent of colour.
+        tile.position.y = i === active ? 0.91 : 0.79;
+        memorySymbols[i].position.y = tile.position.y + 0.075;
+      });
+    };
+    paint(-1);
+    hooks.on('frame', dt => {
+      if (!group.visible) return;
+      if (phase === 'input') {
+        elapsed += dt;
+        if (elapsed >= 0.18) paint(-1);
+        return;
+      }
+      if (phase !== 'show') return;
+      elapsed += dt;
+      const step = Math.floor(elapsed / 0.8);
+      if (step >= sequence.length) {
+        phase = 'input'; elapsed = 0; paint(-1);
+        indicator.material.color.setHex(0x75d9e8);
+      } else paint(elapsed % 0.8 < 0.5 ? sequence[step] : -1);
+    });
+    for (let i = 0; i < tiles.length; i++) {
+      exhibit('ai-test-memory-' + i, () => ({
+        target: { x: x + table.x + (i - 1) * 0.75, z: z + table.z + 1.05 },
+        reach: 0.48,
+        name: text('memory.' + phase, { entered, count: sequence.length }),
+        verb: text(phase === 'input' ? 'memory.color.' + (i + 1) : phase === 'show' ? 'memory.watch' : 'memory.start'),
+        run: () => {
+          if (phase === 'show') return;
+          if (phase === 'won' && sequence.length < maxSequence) {
+            sequence.push(Math.floor(Math.random() * tiles.length));
+            show(); return;
+          }
+          if (phase !== 'input') { reset(); return; }
+          if (sequence[entered] !== i) {
+            phase = 'lost'; indicator.material.color.setHex(0xe57373); paint(-1); return;
+          }
+          entered++;
+          updateMarkers();
+          paint(i);
+          elapsed = 0;
+          if (entered === sequence.length) {
+            phase = 'won'; indicator.material.color.setHex(0x76c98b); paint(-1);
+          }
+        }
+      }));
+    }
+  }
+  // E: a miniature theatre with three interchangeable stage scenes.
+  // West-east doorway is on the south side; keep the stage in the north-east corner.
+  {
+    const stage = roomPoint('E', 3.4, -3.4);
+    const scenes = [
+      { sky: 0x233653, ground: 0x41634e, prop: 0x99b8ce },
+      { sky: 0xd68c65, ground: 0xc8a36c, prop: 0xffd79a },
+      { sky: 0x164e63, ground: 0x287c83, prop: 0x85ded2 }
+    ];
+    box(stage.x, 0.28, stage.z, 2.8, 0.56, 2.2, wood);
+    const ground = box(stage.x, 0.59, stage.z, 2.5, 0.06, 1.9, material(scenes[0].ground));
+    const backdrop = box(stage.x, 1.38, stage.z - 0.96, 2.6, 1.6, 0.12, material(scenes[0].sky));
+    const props = scenes.map((_, i) => {
+      const set = new THREE.Group();
+      set.position.set(x + stage.x, 0.62, z + stage.z);
+      group.add(set);
+      for (let j = 0; j < 3; j++) {
+        const geometry = i === 0 ? new THREE.ConeGeometry(0.22, 0.7, 8) :
+          i === 1 ? new THREE.ConeGeometry(0.3, 0.48, 4) :
+            new THREE.BoxGeometry(0.28, 0.4 + j * 0.16, 0.28);
+        const prop = new THREE.Mesh(geometry, material(scenes[i].prop));
+        prop.position.set((j - 1) * 0.68, i === 0 ? 0.35 : i === 1 ? 0.24 : (0.4 + j * 0.16) / 2, -0.15);
+        set.add(prop);
+      }
+      return set;
+    });
+    let sceneIndex = 0;
+    // Each scene has a different choreography, so changing scenery also
+    // changes the miniature performance rather than just its palette.
+    let stageTime = 0;
+    // A second control lets visitors direct the performance without changing scenery.
+    const tempos = [1, 0, 0.35, 2];
+    let tempoIndex = 0;
+    const tempoLamp = new THREE.MeshBasicMaterial({ color: 0x76c98b });
+    box(stage.x + 0.95, 0.42, stage.z + 1.12, 0.32, 0.2, 0.04, tempoLamp);
+    const tempoLabels = ['1×', 'Ⅱ', '0.35×', '2×'];
+    const tempoFaces = tempoLabels.map(label => new THREE.MeshBasicMaterial({
+      map: canvasTexture(256, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#20313b'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 64px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(label, w / 2, h / 2);
+      })
+    }));
+    const tempoSign = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), tempoFaces[0]);
+    tempoSign.position.set(x + stage.x + 0.95, 0.42, z + stage.z + 1.145);
+    group.add(tempoSign);
+    exhibit('ai-test-theatre-tempo', () => ({
+      target: { x: x + stage.x + 1.15, z: z + stage.z + 1.55 }, reach: 0.45,
+      name: `${text('theatre', { scene: text('theatre.' + (sceneIndex + 1)) })} · ${tempoLabels[tempoIndex]}`,
+      verb: `→ ${tempoLabels[(tempoIndex + 1) % tempos.length]}`,
+      run: () => {
+        tempoIndex = (tempoIndex + 1) % tempos.length;
+        tempoSign.material = tempoFaces[tempoIndex];
+        tempoLamp.color.setHex([0x76c98b, 0xe57373, 0x75d9e8, 0xf5bd68][tempoIndex]);
+      }
+    }));
+    hooks.on('frame', dt => {
+      if (!group.visible || tempos[tempoIndex] === 0) return;
+      stageTime = (stageTime + dt * tempos[tempoIndex]) % (Math.PI * 20);
+      props[sceneIndex].children.forEach((prop, i) => {
+        const phase = stageTime + i * Math.PI * 2 / 3;
+        prop.position.z = -0.15 + Math.sin(phase) * [0.22, 0.12, 0.30][sceneIndex];
+        prop.rotation.y = Math.sin(phase * 0.5) * [0.45, 0.8, 0.25][sceneIndex];
+        prop.rotation.z = sceneIndex === 0 ? Math.sin(phase) * 0.12 : 0;
+      });
+    });
+    const updateStage = () => {
+      ground.material.color.setHex(scenes[sceneIndex].ground);
+      backdrop.material.color.setHex(scenes[sceneIndex].sky);
+      stageTime = 0;
+      props.forEach((set, i) => {
+        set.visible = i === sceneIndex;
+        set.children.forEach(prop => { prop.position.z = -0.15; prop.rotation.set(0, 0, 0); });
+      });
+    };
+    updateStage();
+    colliders.push({ minX: x + stage.x - 1.4, maxX: x + stage.x + 1.4,
+      minZ: z + stage.z - 1.1, maxZ: z + stage.z + 1.1, topY: 2.18 });
+    exhibit('ai-test-mini-theatre', () => ({
+      target: { x: x + stage.x, z: z + stage.z + 1.55 }, reach: 0.7,
+      name: text('theatre', { scene: text('theatre.' + (sceneIndex + 1)) }), verb: text('theatre.verb'),
+      run: () => { sceneIndex = (sceneIndex + 1) % scenes.length; updateStage(); }
+    }));
+  }
+  // C: a sheltered rest alcove, with a bench and a timber canopy.
+  // The west wall is solid; leave the north/south doorway approaches open.
+  {
+    const alcove = roomPoint('C', -4.5, 0);
+    const cushion = material(0x647f76);
+    const canopy = material(0xbda47d);
+    box(alcove.x, 0.22, alcove.z, 0.75, 0.44, 2.8, wood);
+    box(alcove.x, 0.49, alcove.z, 0.75, 0.1, 2.7, cushion);
+    box(alcove.x - 0.39, 0.8, alcove.z, 0.12, 0.7, 2.8, wood);
+    for (const dz of [-1.5, 1.5]) {
+      box(alcove.x - 0.65, 1.25, alcove.z + dz, 0.12, 2.5, 0.12, wood);
+    }
+    box(alcove.x - 0.15, 2.55, alcove.z, 1.7, 0.12, 3.2, canopy);
+    for (const dz of [-1.2, -0.6, 0, 0.6, 1.2]) {
+      box(alcove.x - 0.15, 2.45, alcove.z + dz, 1.65, 0.08, 0.1, wood);
+    }
+    colliders.push({ minX: x + alcove.x - 0.45, maxX: x + alcove.x + 0.375,
+      minZ: z + alcove.z - 1.4, maxZ: z + alcove.z + 1.4, topY: 0.54 });
+    for (const dz of [-1.5, 1.5]) {
+      colliders.push({ minX: x + alcove.x - 0.71, maxX: x + alcove.x - 0.59,
+        minZ: z + alcove.z + dz - 0.06, maxZ: z + alcove.z + dz + 0.06, topY: 2.5 });
+    }
+  }
+  for (const [id, dx, dz, y, front] of [
+    ['H', 3.4, -3.4, 0.45, 1.21],
+    ['G', 3.5, -3.5, 0.15, 1.51],
+    ['F', 3.5, -3.5, 0.45, 0.71],
+    ['E', 3.4, -3.4, 0.35, 1.11]
+  ]) {
+    const point = roomPoint(id, dx, dz);
+    credit(point.x, y, point.z + front);
+  }
+  {
+    const alcove = roomPoint('C', -4.5, 0);
+    credit(alcove.x - 0.15, 2.55, alcove.z + 1.61);
+  }
+}

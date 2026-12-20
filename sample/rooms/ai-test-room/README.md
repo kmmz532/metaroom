@@ -1,0 +1,20 @@
+# AIテストルーム
+
+8室の展示を独立したモジュールで管理する。入口の `index.js` は部屋・共通ヘルパー・展示の登録順・ポータルを担当する。
+
+| ファイル | 担当 |
+| --- | --- |
+| layout.js | 8室の配置、開口部、壁の衝突判定 |
+| common-exhibits.js | 日記、読書灯、植物、中央彫刻、作業台 |
+| science-exhibits.js | 光学、振り子、定常波、ハーモノグラフ、モアレ、磁場、透視、離散運動、セルオートマトン |
+| workshop-exhibits.js | モザイク、石庭、記憶ゲーム、劇場、休憩所 |
+| globe-browser.js | 地球儀ブラウザ |
+| weather-dome.js | 天気ドーム |
+| dream-aquarium.js | 夢の水槽 |
+| meteor-strike.js | 流星ストライク（対戦同期を含む） |
+| resonance-nodes.js | Logic & Gravity Sandbox |
+| gallery-signs.js | 星のアトラス、案内板、作者名札 |
+
+新しい展示は専用モジュールの installer として実装し、`index.js` で呼び出す。共通コンテキストの必要な項目だけを引数で受け取る。座標は `roomPoint` によるローカル座標と原点を使用し、操作IDは一意にする。展示の状態は各 installer のクロージャに閉じ込め、フレーム更新には表示状態の確認を入れる（対戦同期などは必要に応じて別扱い）。
+
+テスト: `node --test sample/test/ai-test-room.test.mjs`（展示の操作・表示中のフレーム更新・日英翻訳・入口と登録の回帰）。
