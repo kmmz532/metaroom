@@ -197,10 +197,10 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
 
   // Floor finishes distinguish the gaming tables while staying perfectly flush
   // with the circulation route (these are visual surfaces, not collision slabs).
-  const rouletteRug = addMesh(new THREE.PlaneGeometry(7.05, 4.48),
+  const rouletteRug = addMesh(new THREE.PlaneGeometry(5.8, 3.9),
     new THREE.MeshStandardMaterial({ color: 0x173c35, roughness: 0.94 }), -18, 0.022, -17.5);
   rouletteRug.rotation.x = -Math.PI / 2;
-  const blackjackRug = addMesh(new THREE.PlaneGeometry(6.15, 4.2),
+  const blackjackRug = addMesh(new THREE.PlaneGeometry(5.4, 3.7),
     new THREE.MeshStandardMaterial({ color: 0x34202c, roughness: 0.96 }), -11, 0.021, -17.5);
   blackjackRug.rotation.x = -Math.PI / 2;
 
@@ -317,8 +317,8 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   }
 
   // Oval roulette table with numbered pockets, a moving ball and a clear bet rule.
-  box(-18, 0.82, -17.5, 6.2, 0.38, 3.7, gold);
-  box(-18, 1.035, -17.5, 5.8, 0.12, 3.35, felt);
+  box(-18, 0.82, -17.5, 5.0, 0.38, 3.25, gold);
+  box(-18, 1.035, -17.5, 4.7, 0.12, 2.9, felt);
   const rouletteWheel = addMesh(new THREE.CylinderGeometry(1.08, 1.08, 0.16, 48), dark, -18, 1.18, -17.5);
   const rouletteRing = torus(-18, 1.275, -17.5, 0.95, 0.12, gold);
   const pocketColors = [rubyGlow, dark, felt];
@@ -372,8 +372,8 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   }));
 
   // Blackjack table with a proper dealer/player comparison and natural 21 bonus.
-  box(-11, 0.82, -17.5, 5.4, 0.38, 3.4, gold);
-  box(-11, 1.035, -17.5, 5.0, 0.12, 3.05, felt);
+  box(-11, 0.82, -17.5, 4.7, 0.38, 3.0, gold);
+  box(-11, 1.035, -17.5, 4.3, 0.12, 2.65, felt);
   torus(-11, 1.105, -17.5, 1.05, 0.018, paleGold);
   const dealingCards = [];
   const drawCard = (dx, dz, value, suit, index, hand) => {
@@ -485,7 +485,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     const handrail = addMesh(new THREE.BoxGeometry(0.12, 0.12, railLength + 0.18), paleGold,
       railX, CASINO_UPPER_FLOOR_Y / 2 + 0.96, CASINO_STAIR_START_Z - railLength / 2);
     handrail.rotation.x = stairSlope;
-    for (let i = 0; i <= CASINO_STAIR_STEPS; i += 3) {
+    for (let i = 0; i <= CASINO_STAIR_STEPS; i += 2) {
       const zOffset = i * CASINO_STAIR_TREAD;
       const y = (i + 1) * CASINO_STAIR_RISE + 0.48;
       box(railX, y, CASINO_STAIR_START_Z - zOffset,
@@ -523,6 +523,19 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   // and stone maps as the garden hotel's exterior.
   const hotelBrick = masonryMaterial('brick', 0x6b3448);
   const hotelStone = masonryMaterial('stone', 0xc9bda8);
+
+  // Warm coffered soffit breaks up the large dark underside visible from the
+  // gaming floor. Shallow inlays stay above the 3.72 m camera clearance.
+  for (const dx of [-26, -22, -18, -14, -10]) {
+    for (const dz of [-24.45, -21.15]) {
+      decorKit.box(dx, 3.695, dz, 3.28, 0.035, 2.42, shoji.wood);
+      for (const side of [-1, 1]) {
+        decorKit.box(dx + side * 1.57, 3.672, dz, 0.045, 0.018, 2.28, shoji.gold);
+        decorKit.box(dx, 3.672, dz + side * 1.14, 3.18, 0.018, 0.045, shoji.gold);
+      }
+      decorKit.box(dx, 3.668, dz, 0.06, 0.018, 0.06, paleGold);
+    }
+  }
   for (const dz of [-25.8, -21.8, -14.2, -10.2]) {
     decorKit.box(-28.82, 0.34, dz, 0.22, 0.68, 0.72, hotelStone);
     decorKit.box(-7.18, 0.34, dz, 0.22, 0.68, 0.72, hotelStone);
