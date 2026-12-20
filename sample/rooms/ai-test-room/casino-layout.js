@@ -10,6 +10,15 @@ export const CASINO_STAIR_START_Z = -9.55;
 export const CASINO_STAIR_OVERLAP = 0.08;
 export const CASINO_STAIR_RISE = CASINO_UPPER_FLOOR_Y / CASINO_STAIR_STEPS;
 
+// Move a mezzanine furniture collider into world height. Colliders without an
+// explicit lower bound start at the upper floor, never extend down to level one.
+export function liftCasinoCollider(collider, floorY = CASINO_UPPER_FLOOR_Y) {
+  const lifted = { ...collider, minY: (collider.minY ?? 0) + floorY };
+  if (collider.topY !== undefined) lifted.topY = collider.topY + floorY;
+  if (collider.height !== undefined) lifted.height = collider.height + floorY;
+  return lifted;
+}
+
 // Bring a selected symbol to the front while preserving several full turns.
 export function slotStopRotation(symbolIndex, currentRotation = 0, extraTurns = 3, symbolCount = 7) {
   if (!Number.isInteger(symbolIndex) || symbolIndex < 0 || symbolIndex >= symbolCount || symbolCount < 2) {
