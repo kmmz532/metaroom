@@ -14,6 +14,7 @@ import { installReactionTable } from './reaction-table.js';
 import { installFlockLantern } from './flock-lantern.js';
 import { installPegDrop } from './peg-drop.js';
 import { installModularSandbox } from './modular-sandbox.js';
+import { installTidalOrrery } from './tidal-orrery.js';
 import { createGalleryCredits, installGallerySigns } from './gallery-signs.js';
 
 export const AI_TEST_AREA = 'ai-test-room';
@@ -95,6 +96,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installFlockLantern(context);
   installPegDrop(context);
   installModularSandbox(context);
+  installTidalOrrery(context);
   installGallerySigns(context);
   host.registries.register('area', AI_TEST_AREA, { group, bounds: AI_TEST_BOUNDS, colliders: () => colliders, supports: () => colliders });
   const gateApi = host.plugins.get('portal-gate');
