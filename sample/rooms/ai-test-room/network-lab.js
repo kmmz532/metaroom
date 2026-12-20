@@ -70,12 +70,12 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   }
 
   // A darker, acoustically panelled backing makes the equipment rack the focal point.
-  box(-51.74, 1.98, -17.8, 0.13, 3.25, 8.2, featurePanel);
+  box(-51.74, 2.28, -17.8, 0.13, 2.58, 8.2, featurePanel);
   for (const dz of [-21.7, -19.75, -17.8, -15.85, -13.9]) {
-    box(-51.64, 1.98, dz, 0.08, 3.1, 0.035, steel);
+    box(-51.64, 2.28, dz, 0.08, 2.45, 0.035, steel);
   }
   box(-51.63, 3.63, -17.8, 0.09, 0.08, 8.25, brass);
-  box(-51.63, 0.34, -17.8, 0.09, 0.08, 8.25, brass);
+  box(-51.63, 0.93, -17.8, 0.09, 0.08, 8.25, brass);
 
   // Ceiling grid and diffusers: six evenly spaced fixtures, not decorative neon strips.
   for (const dx of [-47.3, -41.0, -34.7]) {
@@ -328,7 +328,7 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   // future coordinate edits that accidentally put the two workstations into each other.
   const overlaps = (a, b) =>
     a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
-  const rackFootprint = { minX: -51.25, maxX: -49.0, minZ: -20.1, maxZ: -15.5 };
+  const rackFootprint = { minX: -50.95, maxX: -49.0, minZ: -20.1, maxZ: -15.5 };
   const deskFootprint = { minX: -39.1, maxX: -33.9, minZ: -24.6, maxZ: -22.1 };
   const aisleFootprint = { minX: -44.4, maxX: -40.0, minZ: -25.6, maxZ: -10.4 };
   if (overlaps(rackFootprint, deskFootprint) || overlaps(rackFootprint, aisleFootprint) || overlaps(deskFootprint, aisleFootprint)) {
