@@ -90,6 +90,13 @@ test('every exhibit can be operated and has its text in both languages', () => {
     assert.ok(heldCable?.visible);
     assert.ok(heldCable.children.some(child => child.geometry?.type === 'TubeGeometry'));
     exhibits.get('ai-network-server-port').action().run();
+    assert.equal(heldCable.visible, true, 'the avatar keeps holding the free connector after the first end is plugged');
+    assert.equal(localPlayer.handItems.current(), 'network-lan-cable');
+    const hangingLead = heldCable.children.find(child => child.geometry?.type === 'TubeGeometry');
+    assert.ok(hangingLead?.visible, 'a live cable segment must run from the plugged port to the hand');
+    for (const frame of frames) frame(0.1);
+    assert.ok(hangingLead.geometry.parameters.path.getLength() > 0.5,
+      'the held cable segment must span the distance to the first port');
     exhibits.get('ai-network-switch-port-1').action().run();
     assert.equal(heldCable.visible, false);
     assert.equal(localPlayer.handItems.current(), null);
