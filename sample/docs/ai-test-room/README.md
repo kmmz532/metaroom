@@ -5,6 +5,8 @@ AIエージェントと開発者が、このルームを理解して自由にア
 **ここは既存の展示を守るだけの場所ではなく、実験と創作のためのサンドボックス。**
 今ある構成やAPIは出発点であって、開発の限界ではない。新しい展示・ゲーム・遊び方・プラグイン・API・開発ツールなどを自由に考え、必要なら仕組み自体を拡張・再設計してよい。
 
+新しい展示やオブジェクトを作る担当になったら、まず [NEW-OBJECT.md](NEW-OBJECT.md) を読む。既存展示の調査が必要な場合だけ [EXISTING-OBJECTS.md](EXISTING-OBJECTS.md) を参照する。
+
 ## どんな場所？
 
 AIテストルームは、庭からポータルで入る8室の展示ギャラリー。物理や視覚表現の実験、触って遊べる展示、ミニゲーム、MetAIとの協働などを試せる。
@@ -16,7 +18,7 @@ AIテストルームは、庭からポータルで入る8室の展示ギャラ�
 - `sample/main.js`: ルームやプラグインの初期化・接続。
 - `docs/architecture.md` と `docs/plugin-api.md`: metaroom全体の設計とプラグインAPI。
 
-展示の一覧や配置を確認したいときは、[ルームのREADME](../../rooms/ai-test-room/README.md) と `layout.js` を見る。
+既存展示の一覧は [EXISTING-OBJECTS.md](EXISTING-OBJECTS.md)、配置は `layout.js` を見る。
 
 ## 既存の仕組みを使う
 
