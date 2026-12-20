@@ -49,12 +49,11 @@ export function installFlockLantern({ x, z, group, box, material, wood, exhibit,
   ring.rotation.x = Math.PI / 2;
   group.add(ring);
   const cordMat = material(0x2a2a2a);
-  for (let i = 0; i < 3; i++) {
-    const angle = (i / 3) * Math.PI * 2;
-    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1.1, 6), cordMat);
-    cord.position.set(cx + Math.cos(angle) * RADIUS * 0.7, CENTER_Y + 0.95, cz + Math.sin(angle) * RADIUS * 0.7);
-    group.add(cord);
-  }
+  // One cord from the top of the ring up to the ceiling hook (hook top sits at y 2.97).
+  const cordTop = CENTER_Y + RADIUS + 0.12;
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 6), cordMat);
+  cord.position.set(cx, cordTop + 0.07, cz);
+  group.add(cord);
   box(spot.x, 2.97, spot.z, 0.2, 0.06, 0.2, wood);
 
   // Birds: one instanced mesh, each bird a small cone pointing along its velocity.
