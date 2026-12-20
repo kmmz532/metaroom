@@ -11,7 +11,7 @@ import { createElement as el } from '../../util.js';
 import { createPresetEditor } from '../../ui/presets.js';
 import { createSlider, openBesideAvatar } from '../../ui/side-dialog.js';
 
-const GROUPS = ['eyes', 'brows', 'mouth', 'whole'];
+const GROUPS = ['eyes', 'brows', 'mouth', 'complexion', 'accents', 'whole'];
 
 // store: プリセットの保存先（ui/presets.js の createPresetStore）/ draft: 選んでいるプリセット { id, name }
 export function openExpressionDialog({ dialog, t, view, rotate, save, store, draft, showToast }) {
