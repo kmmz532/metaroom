@@ -17,6 +17,7 @@ export const fearPose = (level, reduced = reducedMotion.matches) => ({
 export function createFearExpression() {
   let previous = null, previousWeights = null, active = null;
   let scared = false, strength = 0, shownPhase = '', clock = 0, parts = null, face = null;
+  let breathing = false, breathClock = 0, breathPrevious = null, breathWeights = null, lastBreathMouth = null;
   return {
     set(on, intensity = 1, phase = '') {
       if (on === scared && (!on || (strength === intensity && phase === shownPhase))) return;
@@ -43,12 +44,41 @@ export function createFearExpression() {
         active = parts = face = null;
       }
     },
+    setBreathing(on) {
+      if (on === breathing) return;
+      breathing = on;
+      breathClock = 0;
+      if (on) {
+        const available = new Set(adjustableExpressions().map(({ id }) => id));
+        if (!available.has('mouthOpen')) { breathing = false; return; }
+        breathPrevious = getActiveExpression();
+        breathWeights = getCustomExpression();
+        lastBreathMouth = 0.12;
+        setCustomExpression({ ...breathWeights, mouthOpen: lastBreathMouth });
+        setExpression(CUSTOM_EXPRESSION);
+      } else {
+        const current = getCustomExpression();
+        if (getActiveExpression() === CUSTOM_EXPRESSION && current.mouthOpen === lastBreathMouth) {
+          setCustomExpression(breathWeights ?? {});
+          if (breathPrevious && breathPrevious !== CUSTOM_EXPRESSION) setExpression(breathPrevious);
+        }
+        breathPrevious = breathWeights = lastBreathMouth = null;
+      }
+    },
     update(dt) {
-      if (!scared || active !== CUSTOM_EXPRESSION || getActiveExpression() !== CUSTOM_EXPRESSION || !parts) return;
-      clock += dt;
-      if (clock < 0.04) return;
-      setCustomExpression(face.update(parts, strength, clock, { reduced: reducedMotion.matches }).face);
-      clock = 0;
+      if (scared && active === CUSTOM_EXPRESSION && getActiveExpression() === CUSTOM_EXPRESSION && parts) {
+        clock += dt;
+        if (clock >= 0.04) {
+          setCustomExpression(face.update(parts, strength, clock, { reduced: reducedMotion.matches }).face);
+          clock = 0;
+        }
+      }
+      if (breathing && getActiveExpression() === CUSTOM_EXPRESSION) {
+        breathClock += Math.max(0, Number.isFinite(dt) ? dt : 0);
+        const pulse = 0.12 + 0.48 * (0.5 - 0.5 * Math.cos(breathClock * Math.PI * 2 / 1.25));
+        lastBreathMouth = pulse;
+        setCustomExpression({ ...getCustomExpression(), mouthOpen: pulse });
+      }
     }
   };
 }
