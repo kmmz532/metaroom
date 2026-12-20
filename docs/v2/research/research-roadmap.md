@@ -45,7 +45,7 @@ MetaRoomでは、アバター管理をPlugin化する方針を検討する。た
 - 複数Pluginを一括導入・更新・削除するManifest。
 - Packと個々のPlugin依存関係の違い。
 - 同一Pluginを複数Packが参照する場合のVersion競合。
-- 公式の任意追加Pack（MetaRoom ExtraPack等）とCore標準の境界。
+- 公式Plugin Packなど任意配布Plugin群とCore標準の境界。
 - Pack削除時の共有依存・ユーザーデータ保護。
 
 ## 4. Game Engine Architecture
