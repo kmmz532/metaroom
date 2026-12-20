@@ -5,6 +5,8 @@ import { createKit, lamp, shrub, flowerBed } from '../garden/kit.js';
 import { sofa } from '../garden/furniture.js';
 import { createCasinoAnimations, createCasinoDealer } from './casino-animation.js';
 
+const smooth = (value, from, to) => THREE.MathUtils.smoothstep(value, from, to);
+
 export function installCasino({ x, z, group, box, material, exhibit, hooks, seats = [], host, localPlayer }) {
   const casinoAnimations = createCasinoAnimations({
     register: (id, definition) => host?.registries.register('avatar-action', id, definition),
@@ -299,6 +301,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
       chips -= 10;
       handCards.forEach(card => { group.remove(card); card.geometry.dispose(); card.material.map?.dispose(); card.material.dispose(); });
       handCards = [];
+      dealingCards.length = 0;
       const draw = () => 1 + Math.floor(Math.random() * 13);
       const player = [draw(), draw()], dealer = [draw(), draw()];
       const p = scoreHand(player), d = scoreHand(dealer);
@@ -450,12 +453,14 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
       record.mesh.position.y += Math.sin(progress * Math.PI) * 0.18;
       if (record.elapsed >= record.duration) record.from.copy(record.to);
     }
-    for (const record of dealingCards) {
+    for (let i = dealingCards.length - 1; i >= 0; i--) {
+      const record = dealingCards[i];
       record.elapsed = Math.min(record.duration, record.elapsed + dt);
       const progress = smooth(record.elapsed / record.duration, 0, 1);
       record.mesh.position.copy(record.from).lerp(record.to, progress);
       record.mesh.rotation.x = -0.34 * (1 - progress);
       record.mesh.rotation.z = Math.sin(progress * Math.PI) * 0.08;
+      if (record.elapsed >= record.duration) dealingCards.splice(i, 1);
     }
     slotReels.forEach((slot, i) => {
       if (slot.leverPull > 0) {
