@@ -43,3 +43,4 @@
 - [展示ディレクトリ](../../rooms/ai-test-room/)
 - [MetAIプラグイン](../../plugins/ai-companion/)
 - [AIテストルーム開発ガイド](NEW-OBJECT.md)
+\n| network-lab.js | カジノ西隣のネットワーク実習室（LANケーブル、L2スイッチ、サーバー） |\n
