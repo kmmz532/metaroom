@@ -3,7 +3,7 @@ import test from 'node:test';
 import { dampSpeed } from '../src/util.js';
 import * as THREE from 'three';
 import { AvatarController } from '../src/avatar/avatar-controller.js';
-import { createTrackedHands, followBlend, createGait, applyBodyPose } from '../src/avatar/pose.js';
+import { createTrackedHands, followBlend, createGait, applyBodyPose, reachHand } from '../src/avatar/pose.js';
 
 // 棒と箱だけの人形。同じものを自分用と相手用に作り、同じ入力で同じ姿勢になるかを確かめる
 function figure() {
@@ -129,6 +129,23 @@ test('spring synchronization detects translation, rotation and model changes', (
   f.actor.position.x += 2;
   assert.equal(controller.prepareSpringFrame(f.actor, model), true);
   assert.equal(controller.prepareSpringFrame(f.actor, {}), true);
+});
+
+test('hand IK ignores non-finite targets and degenerate arm transforms', () => {
+  const f = figure();
+  const upper = f.rig.rightUpperArm.bone;
+  const lower = f.rig.rightLowerArm.bone;
+  const hand = f.rig.rightHand;
+  const before = [upper.quaternion.clone(), lower.quaternion.clone()];
+  const invalidTarget = new THREE.Vector3(Number.NaN, 0, 0);
+  assert.equal(reachHand(upper, lower, hand, invalidTarget, 1, new THREE.Vector3(0, -1, 0)), false);
+  assert.ok(upper.quaternion.equals(before[0]));
+  assert.ok(lower.quaternion.equals(before[1]));
+
+  const validTarget = new THREE.Vector3(0.4, 0.8, 0.3);
+  upper.position.x = Number.NaN;
+  assert.equal(reachHand(upper, lower, hand, validTarget, 1, new THREE.Vector3(0, -1, 0)), false);
+  assert.ok(Number.isFinite(lower.quaternion.x));
 });
 
 test('spring runtime skips an avatar tree containing non-finite transforms', () => {
