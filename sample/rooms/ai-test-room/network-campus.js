@@ -4,10 +4,12 @@ import { createKit, flowerBed, lamp, shrub } from '../garden/kit.js';
 
 const rectHole = (minX, minZ, maxX, maxZ) => {
   const hole = new THREE.Path();
-  hole.moveTo(minX, minZ);
-  hole.lineTo(minX, maxZ);
-  hole.lineTo(maxX, maxZ);
-  hole.lineTo(maxX, minZ);
+  // ShapeGeometry's XY plane is rotated -90° around X, so store -Z here
+  // to keep the resulting world-space Z coordinates aligned with the buildings.
+  hole.moveTo(minX, -minZ);
+  hole.lineTo(minX, -maxZ);
+  hole.lineTo(maxX, -maxZ);
+  hole.lineTo(maxX, -minZ);
   hole.closePath();
   return hole;
 };
@@ -26,12 +28,12 @@ export function installNetworkCampus({ x, z, group, box, material, colliders }) 
   // One deliberately planned L-shaped site, with separate footprints for both buildings.
   // The north-west footprint is the network lab; the south-east footprint is the casino.
   const site = new THREE.Shape();
-  site.moveTo(-55, -69);
-  site.lineTo(-3.5, -69);
-  site.lineTo(-3.5, -42);
-  site.lineTo(-6.2, -42);
-  site.lineTo(-6.2, -3);
-  site.lineTo(-55, -3);
+  site.moveTo(-55, 69);
+  site.lineTo(-3.5, 69);
+  site.lineTo(-3.5, 42);
+  site.lineTo(-6.2, 42);
+  site.lineTo(-6.2, 3);
+  site.lineTo(-55, 3);
   site.closePath();
   site.holes.push(rectHole(-52.25, -27.25, -29.75, -8.75));
   site.holes.push(rectHole(-29.25, -62.25, -6.75, -43.75));
