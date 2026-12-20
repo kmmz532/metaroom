@@ -26,14 +26,16 @@ MetaRoom v2の設計判断に使う外部資料・論文・実装事例の調査
 - [Plugin and Extension Architectures](plugin-and-extension-architectures.md)：PukiWikiの標準Plugin、Paper Plugin、Minecraft Mod、ライフサイクル、依存関係、権限。
 - [World Streaming and Networking](world-streaming-and-networking.md)：Roblox Streaming、VRChatのState/Event/Ownership、Server Authorityと予測。
 - [Resource-Adaptive Runtime](resource-adaptive-runtime.md)：CPU・メモリ・GPU・帯域のトレードオフ、キャッシュ、圧縮、ストリーミング。
+- [Plugin API Interoperability](plugin-api-interoperability.md)：Provider / Consumer、前提Plugin、API Registry、依存関係、バージョニング。
 
 ## MetaRoomへの暫定的な観点
 1. 永続State、瞬間Event、高頻度Transient State、ローカル生成可能な演出を同じ同期方式にしない。
 2. AuthorityとTransportを分ける。P2Pだから分散Authority、Serverだから全状態を一元管理、と短絡しない。
 3. 再現可能なら条件を共有する。共通定義・Seed・開始時刻・Versionで再現できるか検討する。
 4. Object指向を否定しない。ドメインの理解しやすさにはクラスを使い、横断処理や高密度データでは別表現も検討する。
-5. 拡張の強さと危険性をセットで見る。Mixinのような内部介入は強力だが、互換性・競合・デバッグ・セキュリティのコストを伴う。
-6. 全員に全Objectを同じ頻度で送る前提を置かない。
-7. CPU・メモリ・GPU・帯域のどれが制約かを計測し、キャッシュ・圧縮・再計算・Streamingを選ぶ。
+5. PluginはCoreだけでなく、Plugin自身がAPIを提供するエコシステムを検討する。
+6. 拡張の強さと危険性をセットで見る。Mixinのような内部介入は強力だが、互換性・競合・デバッグ・セキュリティのコストを伴う。
+7. 全員に全Objectを同じ頻度で送る前提を置かない。
+8. CPU・メモリ・GPU・帯域のどれが制約かを計測し、キャッシュ・圧縮・再計算・Streamingを選ぶ。
 
 新しい資料はURLだけでなく「要点」「MetaRoomへの応用」「採用しない可能性」「検証項目」を記録する。
