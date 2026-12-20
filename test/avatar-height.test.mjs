@@ -18,7 +18,7 @@ test('身長倍率を安全な範囲に収める', () => {
 
 test('身長はモデルの基準身長に対する倍率で求める', () => {
   assert.equal(scaledAvatarHeight(1.56, 1), 1.56);
-  assert.equal(scaledAvatarHeight(1.56, 1.25), 1.95);
+  assert.ok(Math.abs(scaledAvatarHeight(1.56, 1.25) - 1.95) < 1e-9);
 });
 
 test('身長メニューの1段階はモデルの元の身長に関係なく約5cm', () => {
