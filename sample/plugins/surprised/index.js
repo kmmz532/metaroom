@@ -16,7 +16,7 @@ export function surpriseWeights(parts, time=0, reduced=false) {
 }
 export function surpriseMode(parts, native) {
   const eyes=parts.has('eyeWide'), mouth=parts.has('mouthO')||parts.has('mouthOpen');
-  return native?'native':eyes||mouth||parts.has('browUp')||parts.has('browSad')?'custom':null;
+  return mouth?'custom':native?'native':eyes||parts.has('browUp')||parts.has('browSad')?'custom':null;
 }
 
 export default function surprised({ player }) {
