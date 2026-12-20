@@ -237,7 +237,11 @@ export function createPlayer(
     : null;
 
   // ---- 視点 ----
-  const ceilingAt = (pos) => areas.current()?.ceilingAt?.(pos) ?? ceiling;
+  const ceilingAt = (pos) => {
+    const areaCeiling = areas.current()?.ceilingAt?.(pos);
+    if (areaCeiling !== undefined) return areaCeiling;
+    return typeof world?.ceiling === 'function' ? world.ceiling(pos) : (world?.ceiling ?? ceiling);
+  };
   const view = createViewCamera({ camera, actor: group, ceiling: ceilingAt, firstPersonFovKey: pref('first-person-fov') });
   const firstPerson = () => view.state.mode === VIEW.FIRST;
   addEventListener('resize', () => view.updateFov());
@@ -417,6 +421,7 @@ export function createPlayer(
       ceiling: ceilingAt,
       clampToArea: (pos, r) => (areas.clamp(pos, r), true),
       ...world,
+      ceiling: ceilingAt,
       colliders: () => hooks.applyFilters('player:colliders', [...(world?.colliders?.() ?? []), ...areas.colliders()]),
       supports: () => hooks.applyFilters('player:supports', [...(world?.supports?.() ?? []), ...areas.supports()])
     },

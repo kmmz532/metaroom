@@ -302,7 +302,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   };
   box(-18, 1.16, -15.15, 2.7, 0.08, 0.5, gold);
   exhibit('ai-casino-roulette', () => ({
-    target: { x: x - 18, z: z - 15.0 }, reach: 2.1, name: 'European Roulette',
+    target: { x: x - 18, z: z - 15.0 }, reach: 2.1, name: 'ルーレット',
     verb: '偶数に賭ける ・ 10枚',
     run: () => {
       if (chips < 10) { status = 'チップが足りません'; updateBoard(); return; }
