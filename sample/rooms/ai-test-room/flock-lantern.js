@@ -108,7 +108,8 @@ export function installFlockLantern({ host, x, z, group, box, material, wood, ex
   let modeTime = 0;
   let audio = null;
   const chime = () => {
-    audio ??= new AudioContext();
+    if (typeof globalThis.AudioContext !== 'function') return;
+    audio ??= new globalThis.AudioContext();
     const t = audio.currentTime;
     const note = NOTES[Math.floor(Math.random() * NOTES.length)];
     const o = audio.createOscillator();
