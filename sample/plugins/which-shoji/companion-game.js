@@ -432,7 +432,10 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         const slot = run.inventoryFor(body.id).indexOf('lantern');
         if (slot >= 0 && act(body.id, 'use', room, slot, body)) return intent({ busy: true });
       }
-      if (run.isBlackout(room)) return hard && !knownLamps.has(room) ? explore() : perform('lamp', closest(world.lamps, at, room));
+      if (run.isBlackout(room) && knownLamps.has(room)) {
+        const lamp = closest(world.lamps, at, room);
+        if (lamp && reachable(at, lamp.target, 1.25)) return perform('lamp', lamp);
+      }
       if (!e && (hard ? knownCharms.has(room) : plan.amulet) && !run.charmTaken(room) && !run.inventoryFor(body.id).includes('charm') &&
           run.inventoryFor(body.id).length < 4) {
         const charm = closest(world.charms, at, room, () => !hard || knownCharms.has(room) && available(taskKey('charm')));
