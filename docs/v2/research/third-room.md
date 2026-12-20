@@ -5,6 +5,11 @@
 
 [Third Room](https://thirdroom.io/) は、Matrixを基盤とするオープンな3D仮想世界プラットフォーム。glTF 2.0による3Dコンテンツと、Web Scene Graph（WebSG）によるScript拡張を提供する。
 
+## 対応端末
+
+- **スマートフォン：非対応**。2026-12-21にユーザーがスマートフォンから実際にアクセスして確認。ページは開けたが、操作できず利用できなかった。
+- PCでの利用を前提としており、スマートフォンのタッチ操作には対応していない。
+
 ## 主な拡張機能
 
 - **WebSG**：JavaScript / WebAssemblyからScene Graphを操作するAPI。Node、Component、Resource、UI、Physics等を扱える。
