@@ -1,5 +1,5 @@
 {
-  "hotel.name": "ナイトホテル",
+  "hotel.name": "Night Hotel",
   "hotel.open": "扉を開ける",
   "hotel.unlock": "鍵で開ける",
   "hotel.chooseDoor": "{number}番の扉を選べ。",
@@ -185,7 +185,6 @@
   "hotel.terminal.slotsLead": "到達した中間地点から再開できる。到達すると自動で保存される。",
   "hotel.terminal.historyLead": "記録を選ぶと詳細を表示する。",
   "hotel.terminal.historyEmpty": "まだプレイ記録はない。脱出するか捕まると、結果がここに残る。",
-  "hotel.guide.goal": "目的は050号室からの脱出。番号の付いた扉を開けて進もう。",
   "hotel.guide.learnHiding": "次の部屋から怪異が現れる。クローゼットの入り方を確かめておこう。",
   "hotel.guide.firstPresence": "何かが近づいている。今のうちにクローゼットに隠れよう。",
   "hotel.guide.firstWarning": "怪異が来る！ クローゼットに隠れろ！",
