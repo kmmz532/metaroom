@@ -134,7 +134,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       }
       ctx.stroke();
     }));
-  const diaryFace = new THREE.MeshBasicMaterial({ map: diaryIllustrations[0] });
+  const diaryFace = new THREE.MeshStandardMaterial({ map: diaryIllustrations[0], roughness: 0.95 });
   const diarySpread = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.35), diaryFace);
   diarySpread.rotation.x = -Math.PI / 2;
   diarySpread.position.set(x + diaryX, 0.85, z + diaryZ);
