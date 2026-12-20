@@ -13,6 +13,7 @@
 | Asset Package | モデル、テクスチャ、音声など |
 | Avatar Package | アバターのモデル、メタデータ、表現設定 |
 | Plugin Package | 拡張機能、対応 Runtime、必要権限 |
+| Plugin Pack | 複数Pluginの構成・Version条件・依存情報をまとめた配布単位 |
 | Server Runtime / Package | 運営者が選択する実行環境やワールド固有ルール |
 
 必ず別サーバーや別リポジトリに分けるという意味ではない。重要なのは Core 更新とコンテンツ更新を独立させられること。
