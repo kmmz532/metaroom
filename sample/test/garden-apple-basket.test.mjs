@@ -94,7 +94,7 @@ test('MetAI walks to the basket, eats one apple and observes a cooldown', () => 
 
   assert.equal(game.active(), true);
   const first = game.update({ position }, 'follow', 0.1, {});
-  assert.equal(basket.remaining, 2);
+  assert.equal(basket.remaining, 3, 'the apple stays in the basket until the bite');
   assert.equal(first.action.id, 'garden-eat-apple');
   game.update({ position }, 'wait', 0.4, {});
   assert.equal(basket.remaining, 3, 'the apple stays in the basket until the bite');
