@@ -373,7 +373,7 @@ export default function whichShoji() {
       context.register('interactable', 'which-shoji-lamp', {
         action() {
           const room = currentRoom();
-          if (!active() || !run || localFailure() || run.encounter || !run.isBlackout(room) || run.next !== room) return null;
+          if (!active() || !run || localFailure() || run.encounter || !run.isBlackout(room) || !run.canInteractRoom(room)) return null;
           const lamp = world.lamps.find(l => l.room === room && reachable(l.target));
           if (!lamp) return null;
           return { target: lamp.target, name: t('sample.shoji.lamp'), verb: t('sample.shoji.restore'), reach: 1.25, run: () => reachFor(lamp.indicator, 'reach', () => {
@@ -387,10 +387,10 @@ export default function whichShoji() {
         action() {
           const room = currentRoom();
           if (!active() || !run || localFailure() || run.encounter || run.inventoryFor(inventoryId()).includes('charm') || run.charmTaken(room) || !run.canInteractRoom(room)) return null;
-          const charm = world.charms.find(c => c.room === room && reachable(c.target));
+          const charm = world.charms.find(c => c.room === room && reachable(c.target, 1.25, false));
           if (!charm) return null;
           return { target: charm.target, name: t('sample.shoji.charm'), verb: t('sample.shoji.take'), reach: 1.25, run: () => reachFor(charm.object, 'pickup', () => {
-            if (active() && run && currentRoom() === room && world.charms.includes(charm) && reachable(charm.target) && !requestAction('charm', room) && run.collectCharm(room)) {
+            if (active() && run && currentRoom() === room && world.charms.includes(charm) && reachable(charm.target, 1.25, false) && !requestAction('charm', room) && run.collectCharm(room)) {
               playSound('key'); showToast(t('sample.shoji.charmTaken'));
             }
           }) };
@@ -667,7 +667,8 @@ export default function whichShoji() {
         if (kind === 'door' && room !== run.next) return;
         const targets = { door: world.doors, search: world.chests, openContainer: world.chests, break: world.chests, charm: world.charms, lamp: world.lamps };
         const target = targets[kind]?.find(o => o.room === room && (kind === 'door' ? o.index === index : (['search', 'openContainer', 'break'].includes(kind)) ? o.slot === index : true));
-        if (!target || !shortApproach(remote.position, target.target, 1.65) || !clearApproach(remote.position, target.target, world.colliders())) return;
+        if (!target || !shortApproach(remote.position, target.target, 1.65) ||
+            kind === 'door' && !clearApproach(remote.position, target.target, world.colliders())) return;
         let changed;
         if (kind === 'door') {
           if (target.open) return;
