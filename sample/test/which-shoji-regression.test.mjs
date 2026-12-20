@@ -297,3 +297,16 @@ test('talisman explains why it cannot be used without consuming it', () => {
   assert.equal(run.useItem(0, () => false), false);
   assert.deepEqual(run.inventory, ['talisman']);
 });
+
+
+test('previously visited rooms remain interactable after progressing to the next room', () => {
+  const run = createShojiRun(42, 0);
+  run.visit(0);
+  const first = run.plan[0];
+  const correct = first.crests.findIndex((crest, index) => first.anyDoor ? true : crest === first.order[0]);
+  assert.equal(run.select(0, correct), 'correct');
+  assert.equal(run.next, 1);
+  assert.equal(run.canInteractRoom(0), true);
+  assert.equal(run.canInteractRoom(1), true);
+  assert.equal(run.canInteractRoom(2), false);
+});
