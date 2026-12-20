@@ -161,7 +161,7 @@ export function registerPlayerMenu({
   host.menu.add('tools', () => [
     {
       label: label('facePreview'),
-      icon: 'scan-face',
+      icon: 'face-smile',
       order: 20,
       active: facePreview.state.enabled,
       run: () => facePreview.toggle()
