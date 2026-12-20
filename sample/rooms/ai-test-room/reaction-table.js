@@ -1,0 +1,273 @@
+import * as THREE from 'three';
+import { roomPoint } from './layout.js';
+
+// Reaction Table: a Gray-Scott reaction-diffusion field painted onto a small table top.
+// Visitors drop ink to seed a new pattern, or switch the feed/kill regime to change how it grows.
+// The simulation, ripples and sound only run while room E is visible.
+const SIZE = 96;
+const STEPS_PER_FRAME = 6;
+const DIFFUSION_A = 1.0;
+const DIFFUSION_B = 0.5;
+const REGIMES = [
+  { name: 'Spots', feed: 0.0367, kill: 0.0649 },
+  { name: 'Coral', feed: 0.0545, kill: 0.062 },
+  { name: 'Maze', feed: 0.029, kill: 0.057 },
+  { name: 'Waves', feed: 0.014, kill: 0.054 },
+];
+// Deep navy -> teal -> amber, sampled into a 256-entry lookup table.
+const PALETTE = [[0x0b, 0x1d, 0x2e], [0x1f, 0x7a, 0x8c], [0xf6, 0xc8, 0x6b]];
+const LUT = Array.from({ length: 256 }, (_, i) => {
+  const t = i / 255 * (PALETTE.length - 1);
+  const k = Math.min(Math.floor(t), PALETTE.length - 2);
+  const f = t - k;
+  return PALETTE[k].map((c, j) => Math.round(c + (PALETTE[k + 1][j] - c) * f));
+});
+// Pentatonic notes, so any combination of chirps stays consonant.
+const NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
+const RIPPLE_LIFE = 1.6;
+
+const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+// Sound is created on the first interaction, because browsers only allow audio after a user gesture.
+function createSound() {
+  let ctx = null, master = null, drone = [];
+  const ensure = () => {
+    if (ctx) return ctx;
+    ctx = new AudioContext();
+    master = ctx.createGain();
+    master.gain.value = 0;
+    master.connect(ctx.destination);
+    drone = [110, 165].map((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = i === 0 ? 'sine' : 'triangle';
+      osc.frequency.value = freq;
+      gain.gain.value = i === 0 ? 0.05 : 0.02;
+      osc.connect(gain).connect(master);
+      osc.start();
+      return osc;
+    });
+    return ctx;
+  };
+  const tone = (freq, delay = 0, length = 0.45) => {
+    const c = ensure();
+    const t = c.currentTime + delay;
+    const osc = c.createOscillator();
+    const gain = c.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.5, t + length * 0.6);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+    osc.connect(gain).connect(master);
+    osc.start(t);
+    osc.stop(t + length + 0.05);
+  };
+  return {
+    // Ink drop: one chirp, with a quieter echo a fifth above.
+    ink: () => {
+      const note = NOTES[Math.floor(Math.random() * NOTES.length)];
+      tone(note);
+      tone(note * 1.5, 0.12, 0.6);
+    },
+    // Regime change: a short rising arpeggio.
+    regime: () => {
+      [0, 0.09, 0.18, 0.27].forEach((step, i) => tone(NOTES[i + 1], step, 0.5));
+    },
+    // Called every frame: fades the drone in while visible and pitches it by how much ink is spread.
+    update(visible, spread) {
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      master.gain.setTargetAtTime(visible ? 0.5 : 0, now, 0.4);
+      drone.forEach((osc, i) => osc.frequency.setTargetAtTime((i === 0 ? 110 : 165) * (1 + spread * 0.08), now, 0.5));
+    },
+  };
+}
+
+export function installReactionTable({ x, z, group, box, material, wood, exhibit, hooks }) {
+  // Table sits in the west part of room E, away from the stage in the corner.
+  const table = roomPoint('E', -1.5, -1.5);
+  const top = { w: 2.2, d: 1.4, y: 0.88 };
+  box(table.x, top.y, table.z, top.w, 0.08, top.d, wood);
+  for (const dx of [-0.95, 0.95]) {
+    for (const dz of [-0.55, 0.55]) box(table.x + dx, 0.44, table.z + dz, 0.1, 0.88, 0.1, wood);
+  }
+  const rim = material(0x3b2a1d);
+  box(table.x, top.y - 0.06, table.z, top.w + 0.08, 0.04, top.d + 0.08, rim);
+
+  // The painted surface: one texel per simulation cell, scaled up with linear filtering.
+  const canvas = document.createElement('canvas');
+  canvas.width = SIZE;
+  canvas.height = SIZE;
+  const ctx = canvas.getContext('2d');
+  const image = ctx.createImageData(SIZE, SIZE);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+
+  // Simulation state (double-buffered).
+  let a = new Float32Array(SIZE * SIZE).fill(1);
+  let b = new Float32Array(SIZE * SIZE);
+  let nextA = new Float32Array(SIZE * SIZE);
+  let nextB = new Float32Array(SIZE * SIZE);
+  let regime = 0;
+  let spread = 0;
+
+  const seed = (cx, cy, radius) => {
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        if (dx * dx + dy * dy > radius * radius) continue;
+        const i = ((cy + dy + SIZE) % SIZE) * SIZE + ((cx + dx + SIZE) % SIZE);
+        a[i] = 0.5;
+        b[i] = 0.25 + Math.random() * 0.25;
+      }
+    }
+  };
+  const randomSpot = () => ({ cx: Math.floor(Math.random() * SIZE), cy: Math.floor(Math.random() * SIZE) });
+  for (let i = 0; i < 3; i++) {
+    const { cx, cy } = randomSpot();
+    seed(cx, cy, 3 + Math.floor(Math.random() * 3));
+  }
+
+  const step = () => {
+    const { feed, kill } = REGIMES[regime];
+    for (let y = 0; y < SIZE; y++) {
+      const ym = ((y - 1 + SIZE) % SIZE) * SIZE;
+      const yp = ((y + 1) % SIZE) * SIZE;
+      const row = y * SIZE;
+      for (let col = 0; col < SIZE; col++) {
+        const xm = (col - 1 + SIZE) % SIZE;
+        const xp = (col + 1) % SIZE;
+        const i = row + col;
+        const av = a[i], bv = b[i];
+        const lapA = a[ym + col] + a[yp + col] + a[row + xm] + a[row + xp] - 4 * av;
+        const lapB = b[ym + col] + b[yp + col] + b[row + xm] + b[row + xp] - 4 * bv;
+        const reaction = av * bv * bv;
+        nextA[i] = clamp01(av + DIFFUSION_A * lapA - reaction + feed * (1 - av));
+        nextB[i] = clamp01(bv + DIFFUSION_B * lapB + reaction - (kill + feed) * bv);
+      }
+    }
+    [a, nextA] = [nextA, a];
+    [b, nextB] = [nextB, b];
+  };
+
+  const paint = () => {
+    const data = image.data;
+    let sum = 0;
+    for (let i = 0; i < SIZE * SIZE; i++) {
+      const v = b[i];
+      sum += v;
+      const [r, g, bl] = LUT[Math.min(255, Math.floor(clamp01(v * 2.2) * 255))];
+      const p = i * 4;
+      data[p] = r;
+      data[p + 1] = g;
+      data[p + 2] = bl;
+      data[p + 3] = 255;
+    }
+    ctx.putImageData(image, 0, 0);
+    texture.needsUpdate = true;
+    spread = sum / (SIZE * SIZE);
+  };
+
+  // Ripples: a ring expands from the drop point and fades out. They are drawn on top of the surface.
+  const ripples = [];
+  const surfaceW = top.w - 0.2, surfaceD = top.d - 0.2;
+  const spawnRipple = (cx, cy) => {
+    const mesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.85, 1, 40),
+      new THREE.MeshBasicMaterial({ color: 0xf6c86b, transparent: true, opacity: 0.9, depthWrite: false })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x + table.x + (cx / SIZE - 0.5) * surfaceW, top.y + 0.06, z + table.z + (cy / SIZE - 0.5) * surfaceD);
+    mesh.scale.setScalar(0.01);
+    group.add(mesh);
+    ripples.push({ mesh, age: 0 });
+  };
+  const updateRipples = dt => {
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const r = ripples[i];
+      r.age += dt;
+      const t = r.age / RIPPLE_LIFE;
+      if (t >= 1) {
+        group.remove(r.mesh);
+        r.mesh.geometry.dispose();
+        r.mesh.material.dispose();
+        ripples.splice(i, 1);
+        continue;
+      }
+      r.mesh.scale.setScalar(0.05 + t * 0.4);
+      r.mesh.material.opacity = 0.9 * (1 - t);
+    }
+  };
+
+  // Nameplate on the north edge, credited to the model that wrote this exhibit.
+  const plateCanvas = document.createElement('canvas');
+  plateCanvas.width = 512;
+  plateCanvas.height = 160;
+  const pctx = plateCanvas.getContext('2d');
+  pctx.fillStyle = 'rgba(20, 24, 32, 0.9)';
+  pctx.fillRect(0, 0, 512, 160);
+  pctx.strokeStyle = '#f6c86b';
+  pctx.lineWidth = 6;
+  pctx.strokeRect(8, 8, 496, 144);
+  pctx.textAlign = 'center';
+  pctx.fillStyle = '#ffffff';
+  pctx.font = 'bold 40px sans-serif';
+  pctx.fillText('Reaction Table', 256, 70);
+  pctx.fillStyle = '#f6c86b';
+  pctx.font = '26px sans-serif';
+  pctx.fillText('by Claude Haiku 5.5', 256, 118);
+  const plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.9, 0.28),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(plateCanvas), side: THREE.DoubleSide })
+  );
+  const plateBaseY = 0.95;
+  plate.position.set(x + table.x, plateBaseY, z + table.z - top.d / 2 - 0.12);
+  plate.rotation.x = -0.25;
+  group.add(plate);
+
+  // Lay the painted surface flat on the table top.
+  const surfaceMesh = new THREE.Mesh(new THREE.PlaneGeometry(surfaceW, surfaceD), new THREE.MeshBasicMaterial({ map: texture }));
+  surfaceMesh.rotation.x = -Math.PI / 2;
+  surfaceMesh.position.set(x + table.x, top.y + 0.045, z + table.z);
+  group.add(surfaceMesh);
+
+  const sound = createSound();
+  let time = 0;
+  hooks.on('frame', dt => {
+    sound.update(group.visible, spread);
+    if (!group.visible) return;
+    time += dt;
+    for (let i = 0; i < STEPS_PER_FRAME; i++) step();
+    paint();
+    updateRipples(dt);
+    // The nameplate bobs very slightly, as if the table were breathing.
+    plate.position.y = plateBaseY + Math.sin(time * 1.4) * 0.006;
+  });
+  paint();
+
+  // Two operable points on either side of the table: one drops ink, the other changes the regime.
+  exhibit('ai-test-reaction-table-ink', () => ({
+    target: { x: x + table.x, z: z + table.z - 1.1 },
+    reach: 0.9,
+    name: 'Reaction Table',
+    verb: 'Drop ink',
+    run: () => {
+      const { cx, cy } = randomSpot();
+      seed(cx, cy, 4);
+      spawnRipple(cx, cy);
+      sound.ink();
+    },
+  }));
+  exhibit('ai-test-reaction-table-regime', () => ({
+    target: { x: x + table.x, z: z + table.z + 1.1 },
+    reach: 0.9,
+    name: 'Reaction Table: ' + REGIMES[regime].name,
+    verb: 'Change regime',
+    run: () => {
+      regime = (regime + 1) % REGIMES.length;
+      sound.regime();
+    },
+  }));
+}
