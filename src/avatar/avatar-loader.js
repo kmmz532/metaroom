@@ -43,6 +43,7 @@ import {
 import { useFloatJoints } from '@metaroom/avatar/avatar-joints.js';
 import { carriedFrom, carryLater, carryValue } from '../carry.js';
 import { loadPref, savePref } from '../prefs.js';
+import { clampAvatarHeightScale, scaledAvatarHeight } from './avatar-height.js';
 import { createLoadingPanel, createStopwatch, nextFrame } from '../ui/loading-panel.js';
 import { bindFileInputs } from '../ui/file-drop.js';
 import { createCustomizer } from './avatar-customize.js';
@@ -97,6 +98,7 @@ export function createAvatarLoader({
   fflate,
   defaultModels = [],
   choiceKey = 'default-avatar',
+  heightScaleKey = 'avatar-height-scale',
   customValue = () => null,
   onCustomize = () => {},
   onChange = () => {},
@@ -114,6 +116,10 @@ export function createAvatarLoader({
     bones: null,
     browOverlays: [],
     height: AVATAR_HEIGHT,
+    heightScale: clampAvatarHeightScale(loadPref(heightScaleKey, 1, (value) => Number.isFinite(value))),
+    baseHeight: AVATAR_HEIGHT,
+    baseHipY: null,
+    baseScale: new THREE.Vector3(1, 1, 1),
     defaultParts: null,
     customizer: null,
     name: ''
@@ -211,12 +217,33 @@ export function createAvatarLoader({
       hasClothVariants: !state.vrm && clothTargets.length > 0
     });
 
+  function applyHeightScale(root = state.root) {
+    if (!root) return;
+    root.scale.copy(state.baseScale).multiplyScalar(state.heightScale);
+    root.updateMatrixWorld(true);
+    state.height = scaledAvatarHeight(state.baseHeight, state.heightScale);
+    if (state.bones && Number.isFinite(state.baseHipY)) state.bones.hipY = state.baseHipY * state.heightScale;
+    state.overhead = createOverheadAnchor(root, state.bones, state.height);
+  }
+
+  function setHeightScale(value) {
+    const next = clampAvatarHeightScale(value, state.heightScale);
+    if (next === state.heightScale) return state.height;
+    state.heightScale = next;
+    savePref(heightScaleKey, next);
+    applyHeightScale();
+    return state.height;
+  }
+
   function showDefault() {
     const { root, parts: defaultParts } = createDefaultAvatar();
     state.defaultParts = defaultParts;
     state.root = root;
-    state.height = AVATAR_HEIGHT;
+    state.baseHeight = AVATAR_HEIGHT;
+    state.baseHipY = null;
+    state.baseScale.copy(root.scale);
     state.name = defaultName();
+    applyHeightScale(root);
     parent.add(root);
   }
 
@@ -245,6 +272,9 @@ export function createAvatarLoader({
     textures.release();
     state.bones = null;
     state.overhead = null;
+    state.baseHeight = AVATAR_HEIGHT;
+    state.baseHipY = null;
+    state.baseScale.set(1, 1, 1);
     state.browOverlays = [];
     parts = [];
     texturePool = [];
@@ -382,12 +412,15 @@ export function createAvatarLoader({
     state.bones = setupNaturalPoseAndBones(model, vrm);
     const height = (loadingDefault && defaultModel()?.height) || AVATAR_HEIGHT;
     fitAvatar(wrapper, model, height);
-    state.overhead = createOverheadAnchor(wrapper, state.bones, height);
+    recordHipHeight(state.bones);
+    state.baseHeight = height;
+    state.baseHipY = state.bones?.hipY ?? height * 0.5;
+    state.baseScale.copy(wrapper.scale);
+    applyHeightScale(wrapper);
     // 描画の準備を待つ間も揺れものが動くため、共有に使う初期姿勢は、待つ前に記録する。
     // 後で記録すると、揺れて乱れた髪の形が、ほかの参加者の画面で基準になる
     captureSharedRestPose(wrapper);
     stabilizeVrmSprings(vrm);
-    recordHipHeight(state.bones);
     sw.lap('材質・ボーン・大きさ');
 
     loadingUI.set('upload', 0, fileName);
@@ -400,7 +433,7 @@ export function createAvatarLoader({
     collectExpressions(wrapper, vrm, fileName);
     parts = definition && loadingDefault ? [] : collectAvatarParts(model, pendingPartSettings);
     pendingPartSettings = null;
-    state.height = height;
+    state.height = scaledAvatarHeight(height, state.heightScale);
     state.name = loadingDefault ? defaultName() : fileName;
     debugLog('loaded', {
       file: fileName,
@@ -666,6 +699,10 @@ export function createAvatarLoader({
     get height() {
       return state.height;
     },
+    get heightScale() {
+      return state.heightScale;
+    },
+    setHeightScale,
     get overhead() {
       return state.overhead;
     },
