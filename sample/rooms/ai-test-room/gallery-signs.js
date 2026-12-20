@@ -135,7 +135,7 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture }) 
           const py = 12 + (i % 4) * 37;
           ctx.fillStyle = 'ABCDEFGH'[i] === id ? '#eac77b' : '#526a72';
           ctx.fillRect(px, py, 68, 31);
-          ctx.fillStyle = '#172932';
+          ctx.fillStyle = 'ABCDEFGH'[i] === id ? '#172932' : '#f0f7f7';
           ctx.font = 'bold 22px sans-serif';
           ctx.fillText('ABCDEFGH'[i], px + 25, py + 16);
         }
