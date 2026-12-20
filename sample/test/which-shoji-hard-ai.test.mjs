@@ -12,10 +12,10 @@ function fixture(run, room = run.next) {
   const world = { ...spatial, roomAt: spatial.locate, contains: p => spatial.locate(p) >= 0,
     colliders: () => [], lowClearance: () => false, isHidden: () => false,
     chests: [], charms: [], lamps: [], doors: [], shelters: [] };
-  let reachable = () => true, act = () => false;
+  let reachable = () => true, visible = (...args) => reachable(...args), act = () => false;
   const ai = createShojiCompanion({ session: () => run, world, paused: () => false, join() {}, leave() {},
-    partyId: id => id, reachable: (...args) => reachable(...args), act: (...args) => act(...args) });
-  return { ai, body, people, world, setReachable: fn => { reachable = fn; }, setAct: fn => { act = fn; },
+    partyId: id => id, reachable: (...args) => reachable(...args), visible: (...args) => visible(...args), act: (...args) => act(...args) });
+  return { ai, body, people, world, setReachable: fn => { reachable = fn; }, setAct: fn => { act = fn; }, setVisible: fn => { visible = fn; },
     update: (order = 'wait', dt = .1) => ai.update(body, order, dt, { people }) };
 }
 
@@ -73,7 +73,7 @@ test('hard explicit search explores until a previously unseen chest is actually 
   f.update('search');
   const scanning = f.update('search');
   assert.equal(scanning.order, 'search');
-  assert.ok(scanning.goal || scanning.face);
+  assert.ok(scanning.goal || scanning.turn);
   assert.equal(f.ai.progress('ai').busy, true);
   assert.deepEqual(actions, []);
   f.body.heading = Math.PI;
@@ -132,4 +132,127 @@ test('hard AI wrong-door fright applies exhaustion and can recover with its own 
   assert.equal(recovery.action.id, 'hotel-exhaustion');
   f.update('open');
   assert.deepEqual(actions, ['door', 'use']);
+});
+
+
+test('hard AI retries another observed container when its first approach is blocked', () => {
+  const run = createShojiRun(123, 1, 'hard');
+  const f = fixture(run);
+  const p = f.body.position;
+  const first = { room: 1, slot: 0, target: { x: p.x, z: p.z + 1 } };
+  const second = { room: 1, slot: 1, target: { x: p.x, z: p.z + 2 } };
+  f.world.chests.push(first, second);
+  f.setVisible(() => true);
+  f.setReachable(() => false);
+  f.update('search');
+  assert.deepEqual(f.update('search').goal, first.target);
+  f.body.blocked = true;
+  let motion;
+  for (let i = 0; i < 8; i++) {
+    motion = f.update('search', .5);
+    if (motion.goal === second.target) break;
+  }
+  assert.equal(motion.goal, second.target);
+});
+
+test('hard AI does not repeatedly send a rejected interaction every frame', () => {
+  const run = createShojiRun(123, 1, 'hard');
+  const f = fixture(run), p = f.body.position;
+  f.world.chests.push({ room: 1, slot: 0, target: { x: p.x, z: p.z + .3 } });
+  let attempts = 0;
+  f.setAct(() => { attempts++; return false; });
+  f.update('search');
+  for (let i = 0; i < 20; i++) f.update('search', .1);
+  assert.equal(attempts, 1);
+});
+
+// Use the real walls/furniture and shared A* pathfinder, rather than making
+// every goal reachable or teleporting directly onto a clue.
+test('hard AI can solve a real wall-mounted clue and walk through the opened shoji', async () => {
+  const { createWhichShoji } = await import('../rooms/which-shoji/index.js');
+  const { Group } = await import('three');
+  const { clearApproach, shortApproach } = await import('../plugins/night-hotel/api/interaction-assist.js');
+  const { findPath } = await import('../plugins/ai-companion/path.js');
+  const previous = globalThis.document;
+  globalThis.document = { createElement() {
+    const canvas = { width: 0, height: 0 };
+    const context = new Proxy({}, { get: (target, key) => key === 'createRadialGradient' ? () => ({ addColorStop() {} }) :
+      ['getImageData', 'createImageData'].includes(key) ? () => ({ data: new Uint8ClampedArray(canvas.width * canvas.height * 4) }) : target[key] ?? (() => {}) });
+    canvas.getContext = () => context;
+    return canvas;
+  } };
+  const world = createWhichShoji(new Group());
+  try {
+    const run = createShojiRun(73, 2, 'hard');
+    world.reset(run.plan, 2);
+    for (const _step of world.build()) { /* prepare materials and initial rooms */ }
+    const body = { id: 'ai', position: world.spawn(2), heading: world.yaw(2) };
+    const approach = (from, to, reach) => shortApproach(from, to, reach) && clearApproach(from, to, world.colliders());
+    const visible = (from, to, range) => shortApproach(from, to, range) && clearApproach(from, to, world.colliders(), 0);
+    let order = 'open';
+    const ai = createShojiCompanion({ session: () => run, world, paused: () => false, join() {}, leave() {}, partyId: id => id,
+      reachable: approach, visible, act(id, kind, room, index) {
+        if (kind !== 'door') return false;
+        const result = run.select(room, index, id, true);
+        if (result === 'correct') world.markProgress(run.next, run.firstDoor);
+        return Boolean(result);
+      } });
+    const people = [{ id: 'local', position: world.spawn(2), yaw: body.heading }];
+    const dt = .2;
+    for (let frame = 0; frame < 450; frame++) {
+      const room = world.roomAt(body.position);
+      world.update(dt, { position: { ...body.position, y: 1.5 } }, room, false, run, [room]);
+      const motion = ai.update(body, order, dt, { people });
+      if (motion.order === 'follow' && run.next === 3) order = 'open';
+      if (motion.turn) body.heading += motion.turn;
+      if (motion.face) body.heading = Math.atan2(motion.face.x - body.position.x, motion.face.z - body.position.z);
+      body.blocked = false;
+      if (motion.goal) {
+        const { goal, reach = .35, accept } = motion;
+        const geometry = ai.world();
+        const path = findPath(body.position, goal, { bounds: geometry.bounds, boxes: geometry.boxes(), done: p =>
+          Math.hypot(p.x - goal.x, p.z - goal.z) <= reach && (!accept || accept(p)) });
+        body.blocked = !path;
+        if (path?.length > 1) {
+          const next = path[1], dx = next.x - body.position.x, dz = next.z - body.position.z;
+          const length = Math.hypot(dx, dz), step = Math.min(length, (motion.moveSpeed ?? 1.6) * dt);
+          body.heading = Math.atan2(dx, dz);
+          body.position = { x: body.position.x + dx / length * step, z: body.position.z + dz / length * step };
+        }
+      }
+      if (world.roomAt(body.position) === 3) break;
+    }
+    assert.equal(run.mistakes, 0);
+    assert.equal(run.next, 3);
+    assert.equal(world.roomAt(body.position), 3);
+  } finally {
+    world.dispose();
+    globalThis.document = previous;
+  }
+});
+
+
+test('hard AI crouches through a chase at the same speed as the player', () => {
+  const run = createShojiRun(73, 50, 'hard');
+  const f = fixture(run);
+  const p = f.body.position;
+  f.world.lowClearance = () => true;
+  f.world.doors.push({ room: 50, index: 0, target: { x: p.x, z: p.z + 3 } });
+  f.world.exitSign = () => true;
+  run.visit(50);
+  f.update('open');
+  const motion = f.update('open');
+  assert.ok(motion.goal);
+  assert.equal(motion.crouch, true);
+  assert.equal(motion.moveSpeed, 2.35);
+  assert.equal(motion.rescue, false);
+});
+
+
+test('placement uses the destination room bounds rather than the previous body location', () => {
+  const run = createShojiRun(123, 20, 'hard');
+  const f = fixture(run, 0);
+  f.people[0].position = f.world.spawn(20);
+  assert.equal(f.update().place, true);
+  assert.deepEqual(f.ai.world().bounds, f.world.nearBounds(20));
 });

@@ -529,6 +529,8 @@ export default function whichShoji() {
         partyId,
         shelterAvailable,
         reachable: (position, target, reach) => shortApproach(position, target, reach) && clearApproach(position, target, world.colliders()),
+        // A wall-mounted clue can be seen even though a body cannot walk to it.
+        visible: (position, target, range) => shortApproach(position, target, range) && clearApproach(position, target, world.colliders(), 0),
         act: (id, kind, room, index, actor) => hostAct(id, { kind, room, index, seed: run.seed, start: run.start }, actor)
       }));
       const localFailure = () => run?.failureFor(inventoryId()) ?? run?.failure;
