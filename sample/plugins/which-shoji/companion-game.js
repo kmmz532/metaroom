@@ -16,6 +16,8 @@ import { ROOM_COUNT, SHOJI_AREA } from '../../rooms/which-shoji/layout.js';
 const HELP_DELAY = 10;
 const RETRY_SECONDS = 5;
 const BLOCKED_SECONDS = 1.5;
+const SURVEY_RETRY_SECONDS = 12;
+const SURVEY_ANGLE = 4 * Math.PI / 3; // Three overlapping 120° views cover the room.
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // Translate a Shoji encounter to the shared horror presentation phases.
@@ -228,39 +230,54 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
           for (let x = Math.ceil(bounds.minX); x < bounds.maxX; x += 1.5) {
             for (let z = Math.ceil(bounds.minZ); z < bounds.maxZ; z += 1.5) {
               const p = { x, z };
-              if (locate(p) === room && clear(p)) points.push(p);
+              if (locate(p) === room && clear(p) && points.every(q => distance(p, q) >= .9)) points.push(p);
             }
           }
-          exploration = { room, low: allowLow, once, points, visited: new Set(), blocked: new Map(), target: null, best: Infinity, stalled: 0, scan: 0, time: 0 };
+          exploration = { room, low: allowLow, once, points, visited: new Set(), blocked: new Map(), target: null, best: Infinity, stalled: 0, scan: 0, retryAt: 0, lastSurvey: null, direction: 1 };
         }
         const s = exploration;
-        s.time += dt;
         if (!s.target) {
-          let candidates = s.points.filter(p => !s.visited.has(p) && (s.blocked.get(p) ?? 0) <= s.time);
+          let candidates = s.points.filter(p => !s.visited.has(p) && (s.blocked.get(p) ?? 0) <= clock);
           if (!candidates.length && once) { exploration = null; return intent({ order: 'follow', busy: false }); }
           if (!candidates.length && s.visited.size) {
+            // Do not immediately repeat a sweep, especially when only the
+            // current position is reachable. Retry after light/doors may change.
+            if (!s.retryAt) s.retryAt = clock + SURVEY_RETRY_SECONDS;
+            if (clock < s.retryAt) return intent({ busy: true });
+            const retry = s.points.filter(p => (s.blocked.get(p) ?? 0) <= clock);
+            if (!retry.length) return intent({ busy: true });
             s.visited.clear();
-            candidates = s.points.filter(p => (s.blocked.get(p) ?? 0) <= s.time);
+            s.retryAt = 0;
+            const elsewhere = retry.filter(p => !s.lastSurvey || distance(p, s.lastSurvey) >= .9);
+            candidates = elsewhere.length ? elsewhere : retry;
           }
           // Prefer nearby unobstructed exploration points before routing around furniture.
           const score = p => distance(p, at) + (reachable(at, p, 4.5) ? 0 : 4);
           s.target = candidates.map(p => ({ p, score: score(p) })).sort((a, b) => a.score - b.score)[0]?.p;
           s.best = Infinity; s.stalled = 0; s.scan = 0;
+          if (s.target) s.retryAt = 0;
         }
         if (!s.target) return intent({ busy: true });
         const d = distance(at, s.target);
         if (d < .45) {
-          const seconds = e?.kind === 'chase' ? 1 : 4;
-          const turn = Math.min(dt, Math.max(0, seconds - s.scan)) * 2 * Math.PI / seconds;
-          s.scan += dt;
-          if (s.scan >= seconds) { s.visited.add(s.target); s.target = null; }
-          // A full relative turn reliably covers the field of view; face
-          // targets were damped/ignored by the shared movement controller.
-          return intent({ busy: true, turn });
+          // The current field of view already covers over 120°. A 240°
+          // sweep sees the rest without a full spin, then move on or wait.
+          const rate = e?.kind === 'chase' ? 4 : 1.6;
+          const turn = Math.min(dt * rate, Math.max(0, SURVEY_ANGLE - s.scan));
+          s.scan += turn;
+          const direction = s.direction;
+          if (s.scan >= SURVEY_ANGLE - 1e-6) {
+            s.visited.add(s.target);
+            s.lastSurvey = s.target;
+            s.target = null;
+            s.direction = -direction;
+          }
+          return intent({ busy: true, turn: turn * direction });
         }
+        s.scan = 0;
         if (d < s.best - .1) { s.best = d; s.stalled = 0; }
         else s.stalled += dt;
-        if (body.blocked && s.stalled >= BLOCKED_SECONDS || s.stalled >= (e?.kind === 'chase' ? 2 : 8)) { s.blocked.set(s.target, once ? Infinity : s.time + 20); s.target = null; return intent({ busy: true }); }
+        if (body.blocked && s.stalled >= BLOCKED_SECONDS || s.stalled >= (e?.kind === 'chase' ? 2 : 8)) { s.blocked.set(s.target, once ? Infinity : clock + 20); s.target = null; return intent({ busy: true }); }
         return go(s.target, { busy: true, reach: .3, run: e?.kind === 'chase', crouch: crouched });
       };
       const taskKey = (kind, index = 0) => `${room}:${kind}:${index}`;
@@ -449,7 +466,13 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       const wantsSupplies = (hard || plan.loot || world.chests.some(c => c.room === room && c.slot === DISPLAY_POT_SLOT)) && !chase && bag.length < 4 && (order === 'search' || ((auto || solo) && !bag.includes('charm')));
       const needsKey = plan.mode === 'key' && !run.hasKey(room);
       if (needsKey || wantsSupplies) {
-        const chest = closest(world.chests, at, room, c => (!needsKey || c.slot !== DISPLAY_POT_SLOT) && !run.searched(room, c.slot) && (!hard || discovered.has(`${room}:${c.slot}`) && available(taskKey(searchInteraction(run, c), c.slot))));
+        const eligible = c => (!needsKey || c.slot !== DISPLAY_POT_SLOT) && !run.searched(room, c.slot) &&
+          (!hard || discovered.has(`${room}:${c.slot}`) && available(taskKey(searchInteraction(run, c), c.slot)));
+        // Retain a reachable task while walking around furniture. A nearer
+        // chest on the other side of a wall must not reverse the route.
+        const committed = hard && task && world.chests.find(c => c.room === room && eligible(c) &&
+          task.key === taskKey(searchInteraction(run, c), c.slot));
+        const chest = committed || closest(world.chests, at, room, eligible);
         if (chest) {
           const action = searchInteraction(run, chest);
           return action ? perform(action, chest, chest.slot) : intent({ busy: true, face: chest.target });

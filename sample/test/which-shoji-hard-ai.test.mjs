@@ -256,3 +256,40 @@ test('placement uses the destination room bounds rather than the previous body l
   assert.equal(f.update().place, true);
   assert.deepEqual(f.ai.world().bounds, f.world.nearBounds(20));
 });
+
+test('hard AI does not continuously spin when the only survey point has no visible exit', () => {
+  const run = createShojiRun(123, 1, 'hard');
+  const f = fixture(run), p = f.body.position;
+  f.world.nearBounds = () => ({ minX: p.x + .1, maxX: p.x + .2, minZ: p.z + .1, maxZ: p.z + .2 });
+  f.update('open');
+  let rotated = 0;
+  for (let i = 0; i < 100; i++) {
+    const motion = f.update('open', .1);
+    assert.ok(!motion.goal);
+    f.body.heading += motion.turn ?? 0;
+    rotated += Math.abs(motion.turn ?? 0);
+  }
+  assert.ok(Math.abs(rotated - 4 * Math.PI / 3) < 1e-6);
+  // A changed room may warrant a new survey, but only after a pause.
+  let next = 0;
+  for (let i = 0; i < 80; i++) {
+    const motion = f.update('open', .1);
+    f.body.heading += motion.turn ?? 0;
+    next += motion.turn ?? 0;
+  }
+  assert.ok(next < -1);
+});
+
+test('hard AI keeps its current container approach when another chest becomes closer', () => {
+  const run = createShojiRun(123, 1, 'hard');
+  const f = fixture(run), p = f.body.position;
+  const first = { room: 1, slot: 0, target: { x: p.x, z: p.z + 1 } };
+  const second = { room: 1, slot: 1, target: { x: p.x + 2, z: p.z + 1 } };
+  f.world.chests.push(first, second);
+  f.setVisible(() => true);
+  f.setReachable(() => false);
+  f.update('search');
+  assert.equal(f.update('search').goal, first.target);
+  f.body.position = { x: p.x + 1.6, z: p.z + .2 };
+  assert.equal(f.update('search').goal, first.target);
+});
