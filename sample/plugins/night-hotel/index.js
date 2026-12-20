@@ -1,3 +1,4 @@
+import { GLOW_COLOR, GLOW_RANGE, addGlowTime, glowIntensity } from './api/glowstick.js';
 import { createHorrorAtmosphere } from './api/atmosphere.js';
 import { perceivedPhase, junctionBacktrack } from './game.js';
 import { createStamina, EXHAUSTION_ACTION, createStaminaMeter, createStateChannel, registerSlotKeys, createHostWatch, failureFrame, assistProgress, clearApproach, directAssist, shortApproach, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, anxiousGaze, playExhaustion, ease } from './api/index.js';
@@ -105,7 +106,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let localCloset = null;
       let glowTime = 0;
       const glowCollected = new Set();
-      const glowLight = new THREE.PointLight(0x76c996, 0, 2.4, 2);
+      const glowLight = new THREE.PointLight(GLOW_COLOR, 0, GLOW_RANGE, 2);
       glowLight.visible = false;
       scene.add(glowLight);
       let savedView = false;
@@ -307,7 +308,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       // Only the host knows the outcome of a search or a purchase, so it tells the member.
       function receiveFind({ coins, bandage, bought }) {
         if (bought === 'battery') battery = Math.min(100, battery + 45);
-        if (bought === 'glowstick') glowTime = Math.min(120, glowTime + 65);
+        if (bought === 'glowstick') glowTime = addGlowTime(glowTime);
         const cue = bought === 'glowstick' ? 'glow-stick' : 'pickup';
         sound.play(cue, 0.6);
         context.showToast(bought ? t('hotel.shop.bought', { item: t('hotel.' + bought) }) : bandage ? t('hotel.foundBandage') : t('hotel.foundCoins', { count: coins }));
@@ -1210,7 +1211,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         flashlightOn=selectedCode==='F'&&battery>0;
         if(equipment.held==='F'&&selectedCode!=='F')sound.play('switch',.35);
       }
-      function toggleLight(){const n=inventoryOf(snapshot??{party:[]},self()).indexOf('F');if(n>=0)selectSlot(n);}
+      function toggleLight(){if(!inHotel()){hooks.emit('hotel:light-command');return;}const n=inventoryOf(snapshot??{party:[]},self()).indexOf('F');if(n>=0)selectSlot(n);}
       // 1〜5は、ホテルの中だけ持ち物の選択に使う（外では視点の切り替えなど、部屋のキーのまま）。
       // キー割り当てに登録すると、重なったほかの操作のキーが別のキーへ移ってしまう
       for(let n=0;n<5;n++)context.register('command','hotelSlot'+(n+1),()=>selectSlot(n));
@@ -1358,7 +1359,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if(room.chest&&!chestOpen(s,number))actions.push(action(room.lootTarget,'open',t('hotel.chest'),()=>act('chest'),1.35));
           if (lootAccessible(s,room.plan,number) && (room.plan.lootDrawer<0||canTakeLoot) && Object.hasOwn(ITEM_CODES,room.plan.loot) && !lockpickTaken(s,number) && !bag.includes({lighter:'L',watch:'W'}[room.plan.loot])) actions.push(action(room.lootTarget,'take',t('hotel.'+room.plan.loot),()=>!canCarry(bag,room.plan.loot)?context.showToast(t('hotel.inventoryFull')):act(room.plan.loot),1.35));
           if (room.plan.loot === 'glowstick' && canTakeLoot) actions.push(action(room.lootTarget, 'take', t('hotel.glowstick'), () => {if(!pickupReachable(room,actor.position,room.lootTarget,s)){context.showToast(t('hotel.approachBlocked'));return;}localPickup(room.loot,()=>{
-            glowCollected.add(number); glowTime = Math.min(120, glowTime + 65); sound.play('glow-stick', 0.7);
+            glowCollected.add(number); glowTime = addGlowTime(glowTime); sound.play('glow-stick', 0.7);
           });}, 1.35));
           if (number === s.room && (s.phase === 'safe' || difficultyOf(s) === 'hard' && s.phase === 'rebound') && Boolean(room.plan.keyPlace) && !s.key && lockpickCount(s,self()) > 0) {
             actions.push(action(room.exit, 'pickLock', t('hotel.lockpick'), () => act('pick-lock'), 1.45));
@@ -1759,7 +1760,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
 
         glowLight.visible = true;
         glowLight.position.set(actor.position.x, actor.position.y + 0.8, actor.position.z);
-        glowLight.intensity = glowTime > 0 && !localHidden && s.phase !== 'failed' ? 0.65 * Math.min(1, glowTime / 8) : 0;
+        glowLight.intensity = glowTime > 0 && !localHidden && s.phase !== 'failed' ? glowIntensity(glowTime) : 0;
         flashlight.visible = true;
         flashlight.intensity = beamOn() ? 24 * Math.min(1, battery / 12) : 0;
         if (hud.dataset.phase !== s.phase) hud.dataset.phase = s.phase;

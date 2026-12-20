@@ -318,3 +318,45 @@ test('previously visited rooms remain interactable after progression', () => {
   const item = run.search(fixture.room, slot, 'local', true);
   assert.ok(['key', 'charm', 'herb', 'talisman', 'lantern'].includes(item));
 });
+
+test('chemical light activates on pickup with a full bag, extends and expires per participant', () => {
+  const seed = 42, room = 4;
+  const run = createShojiRun(seed, room), slot = run.plan[room].keySlot;
+  const full = ['charm', 'herb', 'herb', 'lantern'];
+  assert.equal(run.applySnapshot({ ...run.snapshot(), bags: [['peer', full]], glowsticks: [['peer', 60]] }), true);
+  assert.equal(run.openContainer(room, slot, 'peer'), 'opened');
+  assert.equal(run.revealedItem(room, slot), 'glowstick');
+  assert.equal(run.search(room, slot, 'peer', true), 'glowstick');
+  assert.equal(run.glowFor('peer'), 120);
+  assert.equal(run.glowFor(), 0);
+  assert.deepEqual(run.inventoryFor('peer'), full);
+  assert.equal(run.search(room, slot, 'peer', true), null);
+  run.tick(5, { room, hidden: true });
+  assert.equal(run.glowFor('peer'), 115);
+  const guest = createShojiRun(seed, room);
+  assert.equal(guest.applySnapshot(run.snapshot()), true);
+  assert.equal(guest.glowFor('peer'), 115);
+  assert.equal(guest.applySnapshot({ ...run.snapshot(), glowsticks: [['peer', 121]] }), false);
+  guest.tick(115, { room });
+  assert.equal(guest.glowFor('peer'), 0);
+  assert.equal(run.glowFor('peer'), 115);
+  assert.equal(run.eliminate('peer', 'procession'), false); // the charm absorbs the first hit
+  assert.equal(run.eliminate('peer', 'procession'), true);
+  assert.equal(run.glowFor('peer'), 0);
+  assert.equal(run.revive('peer'), true);
+  assert.equal(run.glowFor('peer'), 0);
+  const { glowsticks, ...old } = run.snapshot();
+  assert.deepEqual(glowsticks, []);
+  assert.equal(guest.applySnapshot(old), true);
+});
+
+test('the shared light command can ignite an unused lantern and then stow it', () => {
+  const run = createShojiRun(1);
+  assert.equal(run.toggleLantern(), false);
+  assert.equal(run.applySnapshot({ ...run.snapshot(), inventory: ['lantern'] }), true);
+  assert.equal(run.toggleLantern(), true);
+  assert.equal(run.lanternHeld(), true);
+  assert.equal(run.lanternFor(), LANTERN_SECONDS);
+  assert.equal(run.toggleLantern(), true);
+  assert.equal(run.lanternHeld(), false);
+});

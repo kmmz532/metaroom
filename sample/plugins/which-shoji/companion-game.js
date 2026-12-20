@@ -75,7 +75,8 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
     if (run.difficulty !== 'hard') return true;
     const at = body.position, room = locate(at);
     const dx = target.x - at.x, dz = target.z - at.z, range = Math.hypot(dx, dz);
-    const limit = (run.isDimmed(room) || run.isBlackout(room)) && !run.lanternFor(body.id) ? 1.8 : 4.5;
+    const dark = run.isDimmed(room) || run.isBlackout(room);
+    const limit = !dark || run.lanternHeld(body.id) ? 4.5 : run.glowFor(body.id) > 0 ? 2.4 : 1.8;
     return range <= limit && (range < .65 || Math.sin(body.heading) * dx + Math.cos(body.heading) * dz >= range * .35) && visible(at, target, limit);
   };
   // Warning sounds are audible nearby; moving apparitions also have a physical location.
@@ -464,7 +465,8 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       if (room !== run.next) return intent({});
       if (!chase && gesture?.hold) return intent({ busy: true });
       const plan = run.plan[room];
-      if (!e && (run.isBlackout(room) || run.isDimmed(room)) && !run.lanternFor(body.id)) {
+      if (!e && (run.isBlackout(room) || run.isDimmed(room)) && !run.lanternHeld(body.id) && !run.glowFor(body.id)) {
+        if (run.lanternFor(body.id) && act(body.id, 'lantern', room, 0, body)) return intent({ busy: true });
         const slot = run.inventoryFor(body.id).indexOf('lantern');
         if (slot >= 0 && act(body.id, 'use', room, slot, body)) return intent({ busy: true });
       }
@@ -473,7 +475,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         if (lamp && reachable(at, lamp.target, 1.25)) return perform('lamp', lamp);
       }
       if (!e && (hard ? knownCharms.has(room) : plan.amulet) && !run.charmTaken(room) && !run.inventoryFor(body.id).includes('charm') &&
-          run.inventoryFor(body.id).length < 4) {
+          run.inventoryFor(body.id).length + Number(Boolean(run.lanternFor(body.id))) < 4) {
         const charm = closest(world.charms, at, room, () => !hard || knownCharms.has(room) && available(taskKey('charm')));
         if (charm) return perform('charm', charm);
       }
@@ -481,7 +483,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       for (const chest of world.chests) {
         if (chest.room === room && see(chest.target)) discovered.add(`${room}:${chest.slot}`);
       }
-      const wantsSupplies = (hard || plan.loot || world.chests.some(c => c.room === room && c.slot === DISPLAY_POT_SLOT)) && !chase && bag.length < 4 && (order === 'search' || ((auto || solo) && !bag.includes('charm')));
+      const wantsSupplies = (hard || plan.loot || world.chests.some(c => c.room === room && c.slot === DISPLAY_POT_SLOT)) && !chase && bag.length + Number(Boolean(run.lanternFor(body.id))) < 4 && (order === 'search' || ((auto || solo) && !bag.includes('charm')));
       const needsKey = plan.mode === 'key' && !run.hasKey(room);
       if (needsKey || wantsSupplies) {
         const eligible = c => (!needsKey || c.slot !== DISPLAY_POT_SLOT) && !run.searched(room, c.slot) &&

@@ -39,7 +39,7 @@ export function updateContainerContents(chest, kind, progress) {
     const model = factory(), spec = dimensions[chest.kind ?? 'chest'];
     // Keys already lie flat in their shared model. Paper and fabric items lie
     // on their broad side; lanterns remain upright.
-    if (kind !== 'key' && kind !== 'lantern') model.rotation.x = -Math.PI / 2;
+    if (!['key', 'lantern', 'glowstick'].includes(kind)) model.rotation.x = -Math.PI / 2;
     model.rotation.y = .22 * (chest.slot - 1);
     const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
     model.scale.setScalar(Math.min(.95, spec.width / Math.max(.001, size.x), spec.depth / Math.max(.001, size.z), spec.height / Math.max(.001, size.y)));

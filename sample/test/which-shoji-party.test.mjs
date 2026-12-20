@@ -174,7 +174,8 @@ test('AI explores optional side-room chests before advancing when asked to searc
     assert.ok(chests.some(c => c.target === motion.goal) || actions.length > 0);
     if (motion.goal) body.position = motion.goal;
   }
-  assert.ok(run.inventoryFor(body.id).includes('charm'));
+  assert.equal(run.glowFor(body.id), 65);
+  assert.deepEqual(run.inventoryFor(body.id), []);
   assert.equal(run.next, room);
   assert.equal(new Set(actions.map(({ kind, slot }) => kind + ':' + slot)).size, actions.length);
   assert.ok(actions.some(a => a.kind === 'openContainer' && a.slot === plan[room].keySlot));

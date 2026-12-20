@@ -1,3 +1,4 @@
+import { GLOW_COLOR, GLOW_RANGE, glowIntensity } from '../night-hotel/api/glowstick.js';
 import * as THREE from 'three';
 import { clearApproach, shortApproach, createCheckpointStore, failureFrame, renderFailureFrame, createHorrorInstruction, createStamina, EXHAUSTION_ACTION, createStaminaMeter, createInventorySlots, registerSlotKeys, createStateChannel, createHotelSound, createHotelTouchUi, createStageActor, createRoomCamera, createSpectatorView, createFearExpression, fearLevel, fearPose, fearAction, playExhaustion, HORROR_DIFFICULTIES } from '../night-hotel/api/index.js';
 import { createHorrorAtmosphere } from '../night-hotel/api/atmosphere.js';
@@ -66,6 +67,8 @@ export default function whichShoji() {
       const group = new THREE.Group();
       group.visible = false; scene.add(group);
       const heldLantern = lanternModel(); heldLantern.visible = false; scene.add(heldLantern);
+      const glowLight = new THREE.PointLight(GLOW_COLOR, 0, GLOW_RANGE, 2);
+      glowLight.visible = false; scene.add(glowLight);
       const remoteLanterns = new Map();
       const lanternHand = new THREE.Vector3();
       const world = createWhichShoji(group);
@@ -127,12 +130,15 @@ export default function whichShoji() {
         onDiscard: itemAction('discard', index => run.discardItem(index))
       });
       registerSlotKeys({ hooks, app: context.app, enabled: () => active() && Boolean(run) && !localFailure(), press: useItem });
+      const effects = document.createElement('div'); effects.className = 'night-hotel-status';
+      const glowEffect = document.createElement('div'); glowEffect.dataset.effect = ''; glowEffect.hidden = true;
+      effects.append(glowEffect);
       const staminaMeter = createStaminaMeter(progressItems, t('sample.shoji.stamina'));
       progress.append(progressNumber);
       const gameHud = document.createElement('section');
       gameHud.className = 'night-hotel-hud which-shoji-hud'; gameHud.hidden = true;
       const vignette = document.createElement('div'); vignette.className = 'night-hotel-vignette';
-      gameHud.append(vignette, curtain, progress, objectivePanel, guide, progressItems); document.body.append(gameHud);
+      gameHud.append(vignette, curtain, progress, objectivePanel, guide, progressItems, effects); document.body.append(gameHud);
       const touchUi = createHotelTouchUi({ hud: gameHud, app: context.app, hooks, player, t });
       let touchActive = false, lastUnease = -1, rattleClock = 0, shakeClock = 0;
       const ledger = createSurfaceView({ camera, modal: context.app.modal, hooks, id: 'which-shoji-ledger',
@@ -430,7 +436,7 @@ export default function whichShoji() {
           const pickup = action === 'search';
           const item = pickup ? (isContainer(chest) ? run.revealedItem(room, chest.slot) : run.visibleSupply(room, chest.slot)) : null;
           const name = item ? item === 'key' ? 'keyCarried' : item : chest.kind ?? 'chest';
-          return { target: chest.target, name: t('sample.shoji.' + name), verb: t(pickup ? 'sample.shoji.take' : chest.kind === 'stand' ? 'sample.shoji.liftCover' : 'sample.shoji.openContainer'), reach: 1.25, run: () => reachFor(searchNode(chest, action), pickup ? 'pickup' : 'reach', () => {
+          return { target: chest.target, name: t(name === 'glowstick' ? 'hotel.glowstick' : 'sample.shoji.' + name), verb: t(pickup ? 'sample.shoji.take' : chest.kind === 'stand' ? 'sample.shoji.liftCover' : 'sample.shoji.openContainer'), reach: 1.25, run: () => reachFor(searchNode(chest, action), pickup ? 'pickup' : 'reach', () => {
             if (!active() || !run || currentRoom() !== room || !world.chests.includes(chest) || !reachable(chest.target, 1.25, false) || searchInteraction(run, chest) !== action) return;
             if (requestAction(action, room, chest.slot)) return;
             if (action === 'openContainer') {
@@ -440,7 +446,7 @@ export default function whichShoji() {
             }
             const result = run.search(room, chest.slot, 'local', isContainer(chest));
             if (result === 'full') { showToast(t('sample.shoji.full')); return; }
-            if (result) { showToast(t('sample.shoji.' + ({ charm: 'charmTaken', herb: 'herbFound', talisman: 'talismanFound', lantern: 'lanternFound', key: 'keyFound' }[result] ?? 'empty'))); }
+            if (result) { showToast(t('sample.shoji.' + ({ charm: 'charmTaken', herb: 'herbFound', talisman: 'talismanFound', lantern: 'lanternFound', glowstick: 'glowstickFound', key: 'keyFound' }[result] ?? 'empty'))); }
           }) };
         }
       });
@@ -638,16 +644,12 @@ export default function whichShoji() {
         return true;
       }
       function toggleLantern() {
-        if (!active() || !run || localFailure() || run.complete || occupiedShelter() || hiding || pending || context.app.modal.isOpen() || !run.lanternFor(inventoryId())) return;
+        if (!active() || !run || localFailure() || run.complete || occupiedShelter() || hiding || pending || context.app.modal.isOpen()) return;
         if (requestAction('lantern', currentRoom())) return;
-        if (run.toggleLantern('local')) publish();
+        if (run.toggleLantern('local')) { playSound('switch', .35); publish(); }
       }
-      // Reuse the hotel light command, including its configurable key binding.
-      hooks.filter('input:command', (allowed, id) => {
-        if (!allowed || id !== 'hotelFlashlight' || !active()) return allowed;
-        toggleLantern();
-        return false;
-      });
+      // The shared configurable command dispatches here only outside Night Hotel.
+      hooks.on('hotel:light-command', toggleLantern);
       function hostAct(id, data, actor = null) {
         if (!run || run.failure || run.failureFor(id) || !data || data.seed !== run.seed || data.start !== run.start || !Number.isInteger(data.room) || !Number.isInteger(data.index)) return;
         const remote = actor ?? remotes.find(p => p.id === id && p.action?.area === SHOJI_AREA);
@@ -656,7 +658,7 @@ export default function whichShoji() {
         if (!['discard', 'use', 'door', 'search', 'openContainer', 'break', 'charm', 'lamp', 'lantern'].includes(kind) || index < 0) return;
         if (world.roomAt(remote.position) !== room) return;
         if (kind === 'lantern') {
-          if (!run.lanternFor(id)) return false;
+          if (remote.action?.shojiCovered && world.coveredShelterAt(room, remote.position)) return false;
           const changed = run.toggleLantern(id);
           if (changed && mp.selfId()) publish();
           return changed;
@@ -696,6 +698,7 @@ export default function whichShoji() {
           else {
             const result = run.search(room, index, id, isContainer(target));
             changed = Boolean(result && result !== 'full');
+            if (result === 'glowstick' && mp.members().includes(id)) send('glowstick', { to: id, seed: run.seed, start: run.start });
           }
         }
         else if (kind === 'charm') changed = run.collectCharm(room, id);
@@ -710,6 +713,9 @@ export default function whichShoji() {
           if (name === 'which-shoji:act' && mp.members().includes(id)) hostAct(id, data);
           if (name === 'which-shoji:join' && mp.members().includes(id) && run) publish();
           return;
+        }
+        if (id === mp.hostId() && name === 'which-shoji:glowstick' && data?.to === mp.selfId() && run && data.seed === run.seed && data.start === run.start) {
+          if (!localFailure()) showToast(t('sample.shoji.glowstickFound')); return;
         }
         if (id === mp.hostId() && name === 'which-shoji:lantern' && data?.to === mp.selfId() && run && data.seed === run.seed && data.start === run.start) {
           if (!localFailure()) { playSound('key'); showToast(t('sample.shoji.lanternUsed')); } return;
@@ -764,7 +770,7 @@ export default function whichShoji() {
         gameHud.hidden = !playing;
         if (!playing || !localFailure() || spectating()) renderFailureFrame(gameHud, curtain, null);
         progress.hidden = !playing;
-        if (!playing) { heldLantern.visible = false; for (const model of remoteLanterns.values()) model.visible = false; curtain.hidden = true; if (ledger.active()) ledger.close({ instant: true }); return; }
+        if (!playing) { glowLight.visible = false; heldLantern.visible = false; for (const model of remoteLanterns.values()) model.visible = false; curtain.hidden = true; if (ledger.active()) ledger.close({ instant: true }); return; }
         if (run.next !== 0 && ledger.active()) ledger.close({ instant: true });
         const room = currentRoom(), pos = player.group.position;
         const speed = previousPosition ? Math.hypot(pos.x - previousPosition.x, pos.y - previousPosition.y, pos.z - previousPosition.z) / Math.max(.001, dt) : 0;
@@ -815,6 +821,16 @@ export default function whichShoji() {
           return seconds > 0 ? [{ position: peer.position, seconds }] : [];
         }).sort((a, b) => Math.hypot(a.position.x - camera.position.x, a.position.z - camera.position.z) -
           Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z));
+        const glowSource = members.filter(peer => peer.position && world.roomAt(peer.position) === cameraRoom &&
+          !peer.action?.shojiCovered && run.glowFor(partyId(peer.id)) > 0)
+          .sort((a, b) => Math.hypot(a.position.x - camera.position.x, a.position.z - camera.position.z) -
+            Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z))[0];
+        glowLight.visible = Boolean(glowSource);
+        if (glowSource) {
+          const { x, y, z } = glowSource.position;
+          glowLight.position.set(x, y + .8, z);
+          glowLight.intensity = glowIntensity(run.glowFor(partyId(glowSource.id)));
+        }
         // All clients observe the same authoritative search transition, including AI searches.
         // Newly streamed rooms establish a baseline without replaying old sounds.
         for (const chest of world.chests) {
@@ -825,9 +841,10 @@ export default function whichShoji() {
           chest.soundOpened = opened;
           const taken = run.searched(chest.room, chest.slot);
           if (taken && chest.soundTaken === false && (chest.contents?.visible || chest.loose?.visible)) {
-            sound.play('pickup', .55, undefined, chest.target);
+            sound.play(chest.soundItem === 'glowstick' ? 'glow-stick' : 'pickup', .55, undefined, chest.target);
           }
           chest.soundTaken = taken;
+          chest.soundItem = isContainer(chest) ? run.revealedItem(chest.room, chest.slot) : run.visibleSupply(chest.room, chest.slot);
         }
         const closetTransitions = [];
         if (hiding?.fabricFrame && !localFailure()) closetTransitions.push({ shelter: hiding.cover ?? hiding.exit, ...hiding.fabricFrame });
@@ -928,6 +945,10 @@ export default function whichShoji() {
         const lantern = run.lanternFor(inventoryId());
         const hint = !spectating() && localCovered && !urgent ? t('sample.shoji.shelterExit') : detail;
         instruction([hint, !spectating() && !urgent && lantern > 0 ? t('sample.shoji.lanternTime', { time: Math.ceil(lantern) }) : ''].filter(Boolean).join(' · '), urgent || spectating(), urgent);
+        const glowSeconds = run.glowFor(inventoryId());
+        glowEffect.hidden = !glowSeconds || spectating();
+        const glowLabel = glowSeconds ? t('sample.shoji.glowstickTime', { time: Math.ceil(glowSeconds) }) : '';
+        if (glowEffect.textContent !== glowLabel) glowEffect.textContent = glowLabel;
         const lanternSeconds = run.lanternFor(inventoryId());
         const items = run.inventoryFor(inventoryId()).map(code => ({ id: code, label: t('sample.shoji.' + code), image: images[code] }));
         if (lanternSeconds > 0) items.unshift({ id: 'active-lantern', label: t('sample.shoji.lantern'), image: images.lantern, charge: 100 * lanternSeconds / LANTERN_SECONDS });
@@ -952,6 +973,7 @@ export default function whichShoji() {
           model.traverse(node => { node.geometry?.dispose(); if (Array.isArray(node.material)) node.material.forEach(material => material.dispose()); else node.material?.dispose(); });
           model.removeFromParent();
         };
+        glowLight.removeFromParent(); glowLight.dispose();
         disposeLantern(heldLantern);
         for (const model of remoteLanterns.values()) disposeLantern(model);
         remoteLanterns.clear();

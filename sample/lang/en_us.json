@@ -122,6 +122,8 @@
   "sample.shoji.talisman.other-room": "There is no apparition in this room.",
   "sample.shoji.talisman.unavailable": "The paper ward cannot be used right now.",
   "sample.shoji.lantern": "Paper lantern",
+  "sample.shoji.glowstickFound": "You picked up a glow stick. It lights your surroundings for 65 seconds.",
+  "sample.shoji.glowstickTime": "Glow stick: {time}s left",
   "sample.shoji.lanternFound": "You found a lantern. Lighting it provides 35 seconds of light.",
   "sample.shoji.lanternUsed": "The lantern is lit.",
   "sample.shoji.lanternActive": "A lantern is already lit.",

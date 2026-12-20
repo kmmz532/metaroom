@@ -66,7 +66,7 @@ export function updateBreakablePot(chest, run, dt, reduced) {
     if (factory) {
       chest.loose = factory(); pot.drop.add(chest.loose);
       chest.loose.scale.setScalar(.85);
-      chest.loose.rotation.x = supply === 'lantern' ? 0 : -Math.PI / 2;
+      chest.loose.rotation.x = ['lantern', 'glowstick'].includes(supply) ? 0 : -Math.PI / 2;
       const bounds = new THREE.Box3().setFromObject(chest.loose);
       chest.loose.position.y = pot.drop.getWorldPosition(new THREE.Vector3()).y - bounds.min.y + .012;
     }

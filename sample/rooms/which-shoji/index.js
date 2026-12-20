@@ -843,7 +843,7 @@ export function createWhichShoji(group) {
           if (factory) {
             chest.loose = factory(); chest.lid.add(chest.loose);
             chest.loose.scale.setScalar(.85);
-            chest.loose.rotation.x = kind === 'lantern' ? 0 : -Math.PI / 2;
+            chest.loose.rotation.x = ['lantern', 'glowstick'].includes(kind) ? 0 : -Math.PI / 2;
             const bounds = new THREE.Box3().setFromObject(chest.loose);
             const origin = chest.lid.getWorldPosition(new THREE.Vector3());
             chest.loose.position.y = origin.y - bounds.min.y + .004;

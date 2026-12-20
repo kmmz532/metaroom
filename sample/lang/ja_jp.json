@@ -122,6 +122,8 @@
   "sample.shoji.talisman.other-room": "この部屋には怪異がいない。",
   "sample.shoji.talisman.unavailable": "今はお札を使えない。",
   "sample.shoji.lantern": "提灯",
+  "sample.shoji.glowstickFound": "ケミカルライトを拾った。65秒間、周囲を照らす。",
+  "sample.shoji.glowstickTime": "ケミカルライト 残り{time}秒",
   "sample.shoji.lanternFound": "提灯を見つけた。火を灯すと35秒間照らせる。",
   "sample.shoji.lanternUsed": "提灯に火を灯した。",
   "sample.shoji.lanternActive": "すでに提灯が灯っている。",

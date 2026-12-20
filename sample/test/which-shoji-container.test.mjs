@@ -6,14 +6,14 @@ import { DISPLAY_POT_SLOT, hasDisplayPot } from '../rooms/which-shoji/display-po
 import { createShojiSpatialMap } from '../rooms/which-shoji/spatial.js';
 import { createShojiRun } from '../plugins/which-shoji/game.js';
 
-test('each furniture interior fits the five real item models and retains their pickup anchors', () => {
+test('each furniture interior fits the six real item models and retains their pickup anchors', () => {
   const cases = [
     { kind: 'chest', base: .071, width: .40, depth: .34, height: .19 },
     { kind: 'basket', base: .071, width: .27, depth: .27, height: .18 },
     { kind: 'jar', base: .066, width: .18, depth: .18, height: .20 },
     { kind: 'stand', base: .49 - .023, width: .25, depth: .20, height: .14 }
   ];
-  for (const spec of cases) for (const item of ['key','charm','herb','talisman','lantern']) {
+  for (const spec of cases) for (const item of ['key','charm','herb','talisman','lantern','glowstick']) {
     const parent = new THREE.Group();
     const lid = new THREE.Group();
     parent.add(lid);

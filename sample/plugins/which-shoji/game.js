@@ -1,3 +1,4 @@
+import { GLOW_MAX_SECONDS, addGlowTime } from '../night-hotel/api/glowstick.js';
 import { createShojiPlan, ROOM_COUNT, CHECKPOINTS, HARD_CHECKPOINTS, canBlackoutRoom } from '../../rooms/which-shoji/layout.js';
 import { createShojiSpatialMap } from '../../rooms/which-shoji/spatial.js';
 import { DISPLAY_POT_SLOT, hasDisplayPot } from '../../rooms/which-shoji/display-pot.js';
@@ -22,7 +23,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   let survived = 0, keys = 0, elapsed = 0, still = 0, cooldown = 0, checkpoint = start;
   const inventory = [];
   const bags = new Map();
-  const eliminated = new Map(), lanterns = new Map(), stowedLanterns = new Set();
+  const eliminated = new Map(), lanterns = new Map(), stowedLanterns = new Set(), glowsticks = new Map();
   const bagFor = id => {
     if (id === 'local') return inventory;
     if (!bags.has(id)) bags.set(id, []);
@@ -42,12 +43,12 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   function searchItem(room, index) {
     if (displayPot(room, index)) {
       const roll = ((seed >>> 0) + room + 1) % 4;
-      return roll === 0 ? 'talisman' : roll === 1 ? 'lantern' : hard && room % 2 === 0 ? 'herb' : 'charm';
+      return roll === 0 ? 'talisman' : roll === 1 ? 'lantern' : hard && room % 2 === 0 ? 'herb' : room >= 3 && ((seed >>> 0) + room + index) % 8 >= 4 ? 'glowstick' : 'charm';
     }
     if (!plan[room] || plan[room].keySlot !== index) return 'empty';
     if (!plan[room].loot) return plan[room].mode === 'key' ? 'key' : 'empty';
     const roll = ((seed >>> 0) + room) % 4;
-    return roll === 0 ? 'talisman' : roll === 1 ? 'lantern' : hard && room % 2 === 0 ? 'herb' : 'charm';
+    return roll === 0 ? 'talisman' : roll === 1 ? 'lantern' : hard && room % 2 === 0 ? 'herb' : room >= 3 && ((seed >>> 0) + room + index) % 8 >= 4 ? 'glowstick' : 'charm';
   }
   function visit(room) {
     if (failure || complete || room !== next || !plan[room] || visited.has(room) || encounter) return;
@@ -61,7 +62,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       inventory.splice(inventory.indexOf('charm'), 1); wards++; encounter = null;
       return false;
     }
-    lanterns.delete('local'); stowedLanterns.delete('local');
+    lanterns.delete('local'); stowedLanterns.delete('local'); glowsticks.delete('local');
     failure = Object.freeze({ room: encounter?.room ?? next, reason });
     encounter = null;
     return true;
@@ -72,7 +73,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       const ward = bag.indexOf('charm');
       if (ward >= 0) { bag.splice(ward, 1); wards++; return false; }
       eliminated.set(id, { room, reason });
-      lanterns.delete(id); stowedLanterns.delete(id);
+      lanterns.delete(id); stowedLanterns.delete(id); glowsticks.delete(id);
       return true;
   }
   function passes(e) {
@@ -86,6 +87,9 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     for (const [id, remaining] of lanterns) {
       if (stowedLanterns.has(id)) continue;
       if (remaining <= dt) { lanterns.delete(id); stowedLanterns.delete(id); } else lanterns.set(id, remaining - dt);
+    }
+    for (const [id, remaining] of glowsticks) {
+      if (remaining <= dt) glowsticks.delete(id); else glowsticks.set(id, remaining - dt);
     }
     for (const [index, remaining] of dimmed) {
       if (remaining <= dt) dimmed.delete(index); else dimmed.set(index, remaining - dt);
@@ -157,7 +161,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   return {
     seed: seed >>> 0, plan, start, difficulty,
     snapshot() {
-      return { seed: seed >>> 0, start, difficulty, next, firstDoor, mistakes, complete, failure, encounter: encounter && { ...encounter }, step, survived, keys, elapsed, checkpoint, inventory: inventory.slice(), bags: [...bags].map(([id, items]) => [id, items.slice()]), eliminated: [...eliminated], lanterns: [...lanterns], stowedLanterns: [...stowedLanterns], wards, penalty, visited: [...visited], searched: [...searched].map(([room, slots]) => [room, [...slots]]), openedContainers: [...openedContainers].map(([room, slots]) => [room, [...slots]]), keyRooms: [...keyRooms], charmsTaken: [...charmsTaken], brokenPots: [...brokenPots], brokenDisplayPots: [...brokenDisplayPots], blackouts: [...blackouts], dimmed: [...dimmed], cooldown, still, wrongs: [...wrongs], cursed: [...cursed] };
+      return { seed: seed >>> 0, start, difficulty, next, firstDoor, mistakes, complete, failure, encounter: encounter && { ...encounter }, step, survived, keys, elapsed, checkpoint, inventory: inventory.slice(), bags: [...bags].map(([id, items]) => [id, items.slice()]), eliminated: [...eliminated], lanterns: [...lanterns], stowedLanterns: [...stowedLanterns], glowsticks: [...glowsticks], wards, penalty, visited: [...visited], searched: [...searched].map(([room, slots]) => [room, [...slots]]), openedContainers: [...openedContainers].map(([room, slots]) => [room, [...slots]]), keyRooms: [...keyRooms], charmsTaken: [...charmsTaken], brokenPots: [...brokenPots], brokenDisplayPots: [...brokenDisplayPots], blackouts: [...blackouts], dimmed: [...dimmed], cooldown, still, wrongs: [...wrongs], cursed: [...cursed] };
     },
     applySnapshot(state) {
       if (!state || state.seed !== (seed >>> 0) || state.start !== start || state.difficulty !== difficulty || !Number.isInteger(state.next) || state.next < start || state.next > ROOM_COUNT) return false;
@@ -176,6 +180,9 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
             !Number.isFinite(pair[1]) || pair[1] <= 0 || pair[1] > LANTERN_SECONDS))) return false;
       if (state.stowedLanterns !== undefined && (!Array.isArray(state.stowedLanterns) ||
           state.stowedLanterns.some(id => typeof id !== 'string' || !state.lanterns?.some(pair => pair[0] === id)))) return false;
+      if (state.glowsticks !== undefined && (!Array.isArray(state.glowsticks) ||
+          state.glowsticks.some(pair => !Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' ||
+            !Number.isFinite(pair[1]) || pair[1] <= 0 || pair[1] > GLOW_MAX_SECONDS))) return false;
       const numbers = ['mistakes', 'step', 'survived', 'keys', 'elapsed', 'checkpoint', 'wards', 'cooldown', 'still'];
       if (numbers.some(key => !Number.isFinite(state[key]) || state[key] < 0)) return false;
       if (['searched', 'dimmed', 'wrongs'].some(key => state[key].some(pair => !Array.isArray(pair) || pair.length !== 2)) || state.searched.some(pair => !Array.isArray(pair[1]))) return false;
@@ -189,6 +196,8 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       for (const [id, seconds] of state.lanterns ?? []) lanterns.set(id, seconds);
       stowedLanterns.clear();
       for (const id of state.stowedLanterns ?? []) stowedLanterns.add(id);
+      glowsticks.clear();
+      for (const [id, seconds] of state.glowsticks ?? []) glowsticks.set(id, seconds);
       bags.clear();
       for (const [id, items] of state.bags ?? []) bags.set(id, items.slice());
       for (const [target, values] of [[visited,state.visited],[keyRooms,state.keyRooms],[charmsTaken,state.charmsTaken],[brokenPots,state.brokenPots ?? []],[brokenDisplayPots,state.brokenDisplayPots ?? []],[blackouts,state.blackouts],[cursed,state.cursed]]) { target.clear(); for (const value of values) target.add(value); }
@@ -218,10 +227,12 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     eliminate,
     revive(id) { return eliminated.delete(id); },
     failParty(reason = 'chase') { failure = Object.freeze({ room: encounter?.room ?? next, reason }); encounter = null; },
+    glowFor(id = 'local') { return failure || complete || eliminated.has(id) ? 0 : glowsticks.get(id) ?? 0; },
     lanternFor(id = 'local') { return failure || complete || eliminated.has(id) ? 0 : lanterns.get(id) ?? 0; },
     lanternHeld(id = 'local') { return !failure && !complete && !eliminated.has(id) && lanterns.has(id) && !stowedLanterns.has(id); },
     toggleLantern(id = 'local') {
-      if (failure || complete || eliminated.has(id) || !lanterns.has(id)) return false;
+      if (failure || complete || eliminated.has(id)) return false;
+      if (!lanterns.has(id)) return this.useItem(bagFor(id).indexOf('lantern'), () => false, id);
       if (stowedLanterns.has(id)) stowedLanterns.delete(id); else stowedLanterns.add(id);
       return true;
     },
@@ -306,9 +317,10 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       if (encounter) return null;
       if (!searched.has(room)) searched.set(room, new Set());
       if (searched.get(room).has(index)) return null;
-      if ((display || plan[room].loot && plan[room].keySlot === index) && inventory.length + Number(lanterns.has(id)) >= 4) return 'full';
-      searched.get(room).add(index);
       const item = searchItem(room, index);
+      if (item !== 'glowstick' && (display || plan[room].loot && plan[room].keySlot === index) && inventory.length + Number(lanterns.has(id)) >= 4) return 'full';
+      searched.get(room).add(index);
+      if (item === 'glowstick') { glowsticks.set(id, addGlowTime(glowsticks.get(id) ?? 0)); return item; }
       if (item === 'empty') return item;
       if (item !== 'key') {
         inventory.push(item); return item;

@@ -1,6 +1,6 @@
 // The things a visitor carries in the ryokan. The same models are placed in the rooms and drawn in the HUD.
 import * as THREE from 'three';
-import { keyModel } from '../night-hotel/items.js';
+import { keyModel, glowStickModel } from '../night-hotel/items.js';
 
 const matte = (color, options) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
 
@@ -92,4 +92,4 @@ export function lanternModel() {
   return model;
 }
 
-export const SHOJI_ITEMS = [['key', keyModel], ['charm', charmModel], ['herb', herbModel], ['talisman', talismanModel], ['lantern', lanternModel]];
+export const SHOJI_ITEMS = [['key', keyModel], ['charm', charmModel], ['herb', herbModel], ['talisman', talismanModel], ['lantern', lanternModel], ['glowstick', glowStickModel]];
