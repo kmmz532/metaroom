@@ -128,6 +128,27 @@ test('factory machines occupy grid cells and conveyors route around them', () =>
 });
 
 
+
+test('new conveyor routes avoid crossing existing conveyor segments', () => {
+  const layout = createFactoryLayout();
+  placeFactoryMachine(layout, 'source-a', 'loader', { x: 0, z: 0 });
+  placeFactoryMachine(layout, 'target-a', 'furnace', { x: 4, z: 0 });
+  placeFactoryMachine(layout, 'source-b', 'loader', { x: 0, z: 4 });
+  placeFactoryMachine(layout, 'target-b', 'furnace', { x: 4, z: 4 });
+
+  const first = connectFactoryConveyor(layout, 'route-a',
+    { machine: 'source-a', port: { x: 1, z: 0 } },
+    { machine: 'target-a', port: { x: 3, z: 0 } });
+  assert.ok(first);
+
+  const second = connectFactoryConveyor(layout, 'route-b',
+    { machine: 'source-b', port: { x: 1, z: 4 } },
+    { machine: 'target-b', port: { x: 3, z: 4 } });
+  assert.ok(second);
+  const firstCells = new Set(first.path.map(cell => `${cell.x},${cell.z}`));
+  assert.ok(second.path.every(cell => !firstCells.has(`${cell.x},${cell.z}`)));
+});
+
 test('conveyor ports must touch the footprint of their connected machines', () => {
   const layout = createFactoryLayout();
   placeFactoryMachine(layout, 'furnace', 'furnace', { x: 0, z: 0 }, { width: 2, depth: 2 });
