@@ -39,7 +39,7 @@ export function installModularSandbox({ x, z, group, box, material, canvasTextur
   gridGeometry.setAttribute('position', new THREE.Float32BufferAttribute(gridPoints, 3));
   gridLines.add(new THREE.LineSegments(gridGeometry, gridMaterial));
 
-  // Eight independent modules. Each module can be selected, moved and recoloured.
+  // Eight independently selectable modules.
   const pieces = [];
   const initial = [
     [-2, -1], [-1, -1], [0, -1], [1, -1],
@@ -64,16 +64,24 @@ export function installModularSandbox({ x, z, group, box, material, canvasTextur
     pieces.push({ group: piece, body, stud, gx: initial[i][0], gz: initial[i][1], color: i % materials.length });
   }
 
+  let selected = 0;
   const selection = new THREE.Mesh(
-    new THREE.BoxGeometry(0.54, 0.48, 0.54),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true })
+    new THREE.BoxGeometry(0.55, 0.5, 0.55),
+    new THREE.MeshBasicMaterial({ color: 0xffdf70, wireframe: true })
   );
   group.add(selection);
-  let selected = 0;
+  const marker = new THREE.Mesh(
+    new THREE.ConeGeometry(0.09, 0.2, 4),
+    new THREE.MeshBasicMaterial({ color: 0xffdf70 })
+  );
+  marker.rotation.x = Math.PI;
+  group.add(marker);
+
   const updateSelection = () => {
     const piece = pieces[selected];
     selection.position.copy(piece.group.position);
     selection.position.y += 0.2;
+    marker.position.set(piece.group.position.x, piece.group.position.y + 0.57, piece.group.position.z);
   };
   const occupied = (gx, gz, current) =>
     pieces.some((piece, index) => index !== current && piece.gx === gx && piece.gz === gz);
@@ -88,29 +96,49 @@ export function installModularSandbox({ x, z, group, box, material, canvasTextur
     piece.group.position.z = cz + gz * grid;
     updateSelection();
   };
-  const selectNext = () => {
-    selected = (selected + 1) % pieces.length;
+  const selectPiece = index => {
+    selected = index;
     updateSelection();
   };
   updateSelection();
 
-  // Compact control strip at the front of the workbench.
+  // A short instruction is printed on the front of the workbench.
+  const instructionTexture = canvasTexture(1024, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#20313b';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#75d9e8';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 43px sans-serif';
+    ctx.fillText('SELECT: interact with a block   ·   EDIT: use the labelled controls', w / 2, h / 2);
+  });
+  const instructionBacking = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.3, 0.06), frame);
+  instructionBacking.position.set(cx, 0.48, cz + 1.49);
+  group.add(instructionBacking);
+  const instruction = new THREE.Mesh(new THREE.PlaneGeometry(3.48, 0.24),
+    new THREE.MeshBasicMaterial({ map: instructionTexture }));
+  instruction.position.set(cx, 0.48, cz + 1.525);
+  group.add(instruction);
+
+  // Larger, labelled controls. Their spacing makes each action easy to approach.
   const controls = [
-    ['select', -1.4, 'Select', selectNext],
-    ['left', -1.0, '←', () => move(-1, 0)],
-    ['right', -0.6, '→', () => move(1, 0)],
-    ['back', -0.2, '↑', () => move(0, -1)],
-    ['forward', 0.2, '↓', () => move(0, 1)],
-    ['rotate', 0.6, 'Rotate', () => {
+    ['left', -1.5, 'LEFT', () => move(-1, 0)],
+    ['right', -1.0, 'RIGHT', () => move(1, 0)],
+    ['back', -0.5, 'BACK', () => move(0, -1)],
+    ['front', 0, 'FRONT', () => move(0, 1)],
+    ['rotate', 0.5, 'TURN', () => {
       pieces[selected].group.rotation.y += Math.PI / 2;
     }],
-    ['color', 1.0, 'Color', () => {
+    ['color', 1.0, 'COLOR', () => {
       const piece = pieces[selected];
       piece.color = (piece.color + 1) % materials.length;
       piece.body.material = materials[piece.color];
       piece.stud.material = materials[piece.color];
     }],
-    ['reset', 1.4, 'Reset', () => {
+    ['reset', 1.5, 'RESET', () => {
       pieces.forEach((piece, i) => {
         piece.gx = initial[i][0];
         piece.gz = initial[i][1];
@@ -125,10 +153,28 @@ export function installModularSandbox({ x, z, group, box, material, canvasTextur
     }]
   ];
   for (const [id, dx, label, run] of controls) {
-    const buttonMaterial = material(id === 'reset' ? 0xe58c91 : id === 'select' ? 0xf2b45f : 0x75d9e8);
-    const button = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.09, 20), buttonMaterial);
-    button.position.set(cx + dx, tableY + 0.125, cz + 1.27);
+    const buttonMaterial = material(id === 'reset' ? 0xe58c91 : 0x75d9e8);
+    const button = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.1, 20), buttonMaterial);
+    button.position.set(cx + dx, tableY + 0.13, cz + 1.02);
     group.add(button);
+
+    const labelTexture = canvasTexture(256, 96, (ctx, w, h) => {
+      ctx.fillStyle = '#20313b';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#75d9e8';
+      ctx.lineWidth = 7;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 43px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, w / 2, h / 2);
+    });
+    const labelPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.43, 0.16),
+      new THREE.MeshBasicMaterial({ map: labelTexture }));
+    labelPlate.position.set(cx + dx, tableY + 0.23, cz + 1.34);
+    group.add(labelPlate);
+
     exhibit('ai-test-modular-sandbox-' + id, () => ({
       target: { x: cx + dx, z: cz + 1.75 },
       reach: 0.85,
@@ -137,6 +183,17 @@ export function installModularSandbox({ x, z, group, box, material, canvasTextur
       run
     }));
   }
+
+  // Interact with the front edge of a module to select it directly.
+  pieces.forEach((piece, index) => {
+    exhibit('ai-test-modular-sandbox-module-' + (index + 1), () => ({
+      target: { x: piece.group.position.x, z: piece.group.position.z + 0.25 },
+      reach: 2.1,
+      name: 'Module ' + (index + 1),
+      verb: selected === index ? 'Selected' : 'Select',
+      run: () => selectPiece(index)
+    }));
+  });
 
   // Creator plaque
   const plaqueTexture = canvasTexture(768, 192, (ctx, w, h) => {
@@ -166,5 +223,6 @@ export function installModularSandbox({ x, z, group, box, material, canvasTextur
   hooks.on('frame', dt => {
     if (!group.visible) return;
     selection.rotation.y += dt * 0.45;
+    marker.position.y = pieces[selected].group.position.y + 0.57 + Math.sin(performance.now() * 0.003) * 0.025;
   });
 }
