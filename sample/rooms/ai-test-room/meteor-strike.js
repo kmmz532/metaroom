@@ -46,6 +46,8 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     group.add(star);
   }
   const mp = () => host.plugins.get('multiplayer');
+  const ai = () => host.plugins.get('ai-companion');
+  const AI_ID = 'ai-companion';
   const connected = () => mp()?.isConnected?.() === true;
   const selfId = () => versus ? (mp()?.selfId?.() ?? 'local') : 'local';
   const isHost = () => !connected() || mp().isHost();
@@ -159,6 +161,26 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     drawRanking();
     publish();
   };
+  const joinAI = id => {
+    if (state !== 'playing' || players.includes(id)) return;
+    players.push(id);
+    scores[id] = 0;
+    streaks[id] = 0;
+    results[id] = [];
+    drawRanking();
+    publish();
+  };
+  const leaveAI = id => {
+    if (!players.includes(id)) return;
+    players = players.filter(player => player !== id);
+    struck = struck.filter(player => player !== id);
+    delete scores[id];
+    delete streaks[id];
+    delete results[id];
+    drawRanking();
+    if (state === 'playing' && struck.length >= players.length) advance();
+    else publish();
+  };
   const judge = (id, atAngle) => {
     if (state !== 'playing' || !players.includes(id) || struck.includes(id)) return;
     const difference = Math.abs(Math.atan2(
@@ -217,7 +239,8 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   const leader = () => players.reduce((top, id) =>
     (scores[id] ?? 0) > (scores[top] ?? 0) ? id : top, players[0]);
   const label = (id) => id === 'draw' ? text('meteor.draw')
-    : mp()?.memberLabel?.(id) ?? id;
+    : id === AI_ID ? ai()?.participant?.()?.name ?? text('meteor.metai')
+      : mp()?.memberLabel?.(id) ?? id;
   const drawRanking = () => {
     const rows = state === 'idle' ? [] : [...players]
       .sort((a, b) => (scores[b] ?? 0) - (scores[a] ?? 0) || label(a).localeCompare(label(b)))
@@ -267,10 +290,37 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     rankingTexture.needsUpdate = true;
   };
   drawRanking();
+  // MetAI joins through the same ai-game contract used by the other sample games.
+  host.registries.register('ai-game', 'ai-test-meteor', {
+    active: () => state === 'playing' && group.visible && isHost() &&
+      ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true && Boolean(ai()?.participant?.()),
+    paused: () => false,
+    update: (body, order, dt, { people = [] } = {}) => {
+      joinAI(AI_ID);
+      const bias = Math.sin((round + 1) * 2.17) * 1.04;
+      const desired = targetAngle + threshold() * bias;
+      const direction = Math.sign(speed()) || 1;
+      const travel = ((desired - angle) * direction % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      if (!struck.includes(AI_ID) && travel <= Math.abs(speed()) * Math.max(0, dt) + 0.012)
+        judge(AI_ID, angle);
+      return {
+        goal: { x: x + game.x, z: z + game.z + 1.55 },
+        reach: 0.55,
+        face: { x: x + game.x, z: z + game.z },
+        friend: people[0],
+        order: 'wait'
+      };
+    },
+    world: () => ({
+      boxes: () => [...partitions, ...colliders],
+      bounds: { minX: x - 6, maxX: x + 18, minZ: z - 42, maxZ: z + 6 }
+    }),
+    leave: leaveAI
+  });
   exhibit('ai-test-meteor-strike', () => ({
     target: { x: x + game.x, z: z + game.z + 1.45 }, reach: 0.75,
     name: state === 'playing'
-      ? versus
+      ? (versus || players.includes(AI_ID))
         ? text('meteor.versus', {
           round: round + 1, score: scores[selfId()] ?? 0,
           leader: label(leader()), leaderScore: scores[leader()] ?? 0
@@ -279,7 +329,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
           round: round + 1, score: scores.local, streak: streaks.local
         })
       : state === 'finished'
-        ? versus
+        ? (versus || players.includes(AI_ID))
           ? text('meteor.versusFinished', {
             score: scores[selfId()] ?? 0, winner: label(winner)
           })
@@ -326,6 +376,8 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       drawTarget();
       drawRanking();
     }
+    if (players.includes(AI_ID) && (!group.visible || ai()?.isEnabled?.() !== true || ai()?.isAuto?.() !== true))
+      leaveAI(AI_ID);
     // Keep the host's match clock running even outside the gallery.
     if (!group.visible && !(versus && connected() && isHost() && state === 'playing')) return;
     const currentSpeed = state === 'playing' ? speed() : 0.45;
@@ -334,7 +386,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       flash -= dt;
       if (flash <= 0) cometMaterial.color.setHex(0xffffff);
     }
-    if (state === 'playing' && versus && connected() && isHost()) {
+    if (state === 'playing' && isHost() && ((versus && connected()) || players.includes(AI_ID))) {
       // Departed guests must not hold up the remaining players.
       const active = new Set([selfId(), ...mp().members()]);
       const remaining = players.filter(id => active.has(id));
