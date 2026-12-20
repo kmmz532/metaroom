@@ -2025,9 +2025,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
         ctx.textBaseline = 'middle';
         ctx.fillText(id, 28, h / 2);
         ctx.font = '26px sans-serif';
-        ctx.fillText('GALLERY', 105, h / 2 - 17);
-        ctx.font = '20px sans-serif';
-        ctx.fillText('by GPT', 105, h / 2 + 22);
+        ctx.fillText('GALLERY', 105, h / 2);
         for (let i = 0; i < 8; i++) {
           const px = 390 + Math.floor(i / 4) * 76;
           const py = 12 + (i % 4) * 37;
