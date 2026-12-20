@@ -227,7 +227,7 @@ export default function portal({ actions = true, ...options }) {
               target: target.clone?.() ?? target,
               reach: near.reach ?? 0.62,
               approach: true,
-              approachRange,
+              approachRange: api.approachRange,
               approachTarget: () => {
                 const current = api.anchorPosition(near);
                 return current.clone?.() ?? current;
