@@ -3,8 +3,14 @@ import { createShojiMaterials } from '../which-shoji/materials.js';
 import { createGardenMaterials, masonryMaterial } from '../garden/materials.js';
 import { createKit, lamp, shrub, flowerBed } from '../garden/kit.js';
 import { sofa } from '../garden/furniture.js';
+import { createCasinoAnimations, createCasinoDealer } from './casino-animation.js';
 
-export function installCasino({ x, z, group, box, material, exhibit, hooks, seats = [] }) {
+export function installCasino({ x, z, group, box, material, exhibit, hooks, seats = [], host, localPlayer }) {
+  const casinoAnimations = createCasinoAnimations({
+    register: (id, definition) => host?.registries.register('avatar-action', id, definition),
+    player: localPlayer
+  });
+  const dealer = createCasinoDealer(group, { x, z });
   const gold = material(0xc99a43), paleGold = material(0xf2d58a);
   const dark = material(0x151522), burgundy = material(0x681d36);
   const felt = material(0x075b46), cream = material(0xf4e4c5);
@@ -158,9 +164,18 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
       face.position.set((r - 1) * 0.42, 0, 0.035); reelGroup.add(face);
     }
     const crown = addMesh(new THREE.OctahedronGeometry(0.23, 0), neon, dx, 2.68, -24.15);
+    const leverPivot = new THREE.Group();
+    leverPivot.position.set(x + dx + 0.82, 1.68, z - 24.28);
+    group.add(leverPivot);
+    const leverShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.42, 10), paleGold);
+    leverShaft.position.y = -0.17;
+    leverPivot.add(leverShaft);
+    const leverKnob = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), rubyGlow);
+    leverKnob.position.y = -0.39;
+    leverPivot.add(leverKnob);
     box(dx, 0.35, -24.02, 1.4, 0.36, 0.6, gold);
     light(dx, 0.56, -23.7, 0.7, 0.04, 0.05, rubyGlow);
-    slotReels.push({ reelGroup, crown, phase: i * 0.7, spinning: 0, dx, index: i });
+    slotReels.push({ reelGroup, crown, leverPivot, leverKnob, leverPull: 0, phase: i * 0.7, spinning: 0, dx, index: i });
     exhibit('ai-casino-slot-' + i, () => ({
       target: { x: x + dx, z: z - 23.7 }, reach: 1.8,
       name: 'Golden Slot ' + (i + 1), verb: 'SPIN • 10 CHIPS',
@@ -172,7 +187,21 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
           (roll[0] === roll[1] || roll[1] === roll[2] || roll[0] === roll[2]) ? 25 : 0;
         chips += payout;
         status = payout ? 'SLOT JACKPOT!  +' + payout + ' CHIPS' : 'SLOTS: ' + roll.map(v => symbols[v]).join('  ') + '  — TRY AGAIN';
-        slotReels[i].spinning = 1.4;
+        const slot = slotReels[i];
+        slot.spinning = 1.4;
+        slot.leverPivot.updateMatrixWorld(true);
+        const leverTarget = slot.leverKnob.getWorldPosition(new THREE.Vector3());
+        casinoAnimations.play('slotPull', {
+          duration: 1.15, releaseAt: 0.7, lean: 8,
+          face: { x: leverTarget.x, z: leverTarget.z },
+          path: [
+            [0, [leverTarget.x - 0.08, leverTarget.y + 0.26, leverTarget.z + 0.18]],
+            [0.25, leverTarget.toArray()],
+            [0.62, [leverTarget.x, leverTarget.y - 0.30, leverTarget.z + 0.02]],
+            [1, [leverTarget.x - 0.06, leverTarget.y + 0.22, leverTarget.z + 0.18]]
+          ]
+        });
+        slot.leverPull = 0.62;
         updateBoard();
       }
     }));
@@ -191,6 +220,20 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   }
   const ball = addMesh(new THREE.SphereGeometry(0.09, 12, 10), cream, -18 + 0.85, 1.38, -17.5);
   let rouletteAngle = 0, ballAngle = 0;
+  const rouletteBetChips = [];
+  const addRouletteBetChip = (point) => {
+    const from = new THREE.Vector3(x - 17.2, 1.55, z - 15.45);
+    const to = point.clone();
+    const chip = addMesh(new THREE.CylinderGeometry(0.13, 0.13, 0.045, 20), paleGold,
+      from.x - x, from.y, from.z - z);
+    chip.rotation.y = Math.random() * Math.PI;
+    rouletteBetChips.push({ mesh: chip, from, to, elapsed: 0, duration: 0.52 });
+    if (rouletteBetChips.length > 14) {
+      const oldest = rouletteBetChips.shift();
+      group.remove(oldest.mesh);
+      oldest.mesh.geometry.dispose();
+    }
+  };
   box(-18, 1.16, -15.15, 2.7, 0.08, 0.5, gold);
   exhibit('ai-casino-roulette', () => ({
     target: { x: x - 18, z: z - 15.0 }, reach: 2.1, name: 'European Roulette',
@@ -201,6 +244,18 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
       const n = Math.floor(Math.random() * 37);
       const win = n !== 0 && n % 2 === 0 ? 20 : 0;
       chips += win; lastResult = String(n);
+      const chipTarget = new THREE.Vector3(x - 17.2, 1.18, z - 16.25);
+      casinoAnimations.play('rouletteBet', {
+        duration: 1.05, releaseAt: 0.58, lean: 9,
+        face: { x: chipTarget.x, z: chipTarget.z },
+        path: [
+          [0, [chipTarget.x - 0.08, chipTarget.y + 0.42, chipTarget.z + 0.62]],
+          [0.38, [chipTarget.x, chipTarget.y + 0.10, chipTarget.z + 0.06]],
+          [0.68, chipTarget.toArray()],
+          [1, [chipTarget.x + 0.08, chipTarget.y + 0.34, chipTarget.z + 0.5]]
+        ]
+      });
+      addRouletteBetChip(chipTarget);
       status = 'ROULETTE ' + n + (win ? ' — EVEN!  +20 CHIPS' : ' — HOUSE WINS');
       rouletteAngle += Math.PI * 8; ballAngle += Math.PI * 12;
       updateBoard();
@@ -211,14 +266,22 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   box(-11, 0.82, -17.5, 5.4, 0.38, 3.4, gold);
   box(-11, 1.035, -17.5, 5.0, 0.12, 3.05, felt);
   torus(-11, 1.105, -17.5, 1.05, 0.018, paleGold);
-  const drawCard = (dx, dz, value, suit, index) => {
+  const dealingCards = [];
+  const drawCard = (dx, dz, value, suit, index, hand) => {
     const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 180;
     const c = canvas.getContext('2d'); c.fillStyle = '#fff8e8'; c.fillRect(0, 0, 128, 180);
     c.strokeStyle = '#b89b67'; c.lineWidth = 5; c.strokeRect(4, 4, 120, 172);
     c.fillStyle = suit === '♥' || suit === '♦' ? '#a51f3c' : '#20202a';
     c.font = 'bold 45px Georgia'; c.fillText(value, 12, 50); c.font = '58px Georgia'; c.fillText(suit, 36, 122);
     const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace;
-    return addMesh(new THREE.PlaneGeometry(0.42, 0.62), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }), dx + index * 0.48, 1.13, dz, -0.08);
+    const target = new THREE.Vector3(x + dx + index * 0.48, 1.13, z + dz);
+    const start = new THREE.Vector3(x - 11 + (hand === 'player' ? -0.25 : 0.25) + index * 0.07,
+      1.66, z - 19.42 - index * 0.055);
+    const card = addMesh(new THREE.PlaneGeometry(0.42, 0.62),
+      new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }),
+      start.x - x, start.y, start.z - z, -0.08);
+    dealingCards.push({ mesh: card, from: start, to: target, elapsed: 0, duration: 0.56 + index * 0.08 });
+    return card;
   };
   let handCards = [];
   const cardValue = n => n === 1 ? 11 : Math.min(n, 10);
@@ -242,8 +305,20 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
       const payout = p === 21 && d !== 21 ? 25 : p > d && p <= 21 ? 20 : p === d ? 10 : 0;
       chips += payout;
       const names = n => n === 1 ? 'A' : n === 11 ? 'J' : n === 12 ? 'Q' : n === 13 ? 'K' : String(n);
-      player.forEach((n, i) => handCards.push(drawCard(-12.1, -17.25, names(n), ['♠','♥','♦','♣'][i], i)));
-      dealer.forEach((n, i) => handCards.push(drawCard(-9.9, -18.1, names(n), ['♣','♦'][i], i)));
+      player.forEach((n, i) => handCards.push(drawCard(-12.1, -16.25, names(n), ['♠','♥','♦','♣'][i], i, 'player')));
+      dealer.forEach((n, i) => handCards.push(drawCard(-9.9, -18.1, names(n), ['♣','♦'][i], i, 'dealer')));
+      const receiveTarget = new THREE.Vector3(x - 11.85, 1.16, z - 16.25);
+      casinoAnimations.play('blackjackReceive', {
+        duration: 1.15, releaseAt: 0.84, lean: 6,
+        face: { x: receiveTarget.x, z: receiveTarget.z },
+        path: [
+          [0, [receiveTarget.x + 0.06, receiveTarget.y + 0.38, receiveTarget.z + 0.54]],
+          [0.34, [receiveTarget.x, receiveTarget.y + 0.08, receiveTarget.z + 0.12]],
+          [0.64, receiveTarget.toArray()],
+          [1, [receiveTarget.x + 0.04, receiveTarget.y + 0.30, receiveTarget.z + 0.48]]
+        ]
+      });
+      dealer.deal();
       status = 'YOU ' + p + '  /  DEALER ' + d + (p === 21 && d !== 21 ? ' — BLACKJACK +25' : payout ? ' — WIN +' + payout : p === d ? ' — PUSH' : ' — DEALER WINS');
       updateBoard();
     }
@@ -348,7 +423,15 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   decorKit.box(-8.2, 1.52, -21.4, 1.52, 0.34, 0.12, dark);
   decorKit.box(-8.2, 1.52, -21.31, 1.28, 0.22, 0.035, neon);
 
-  // Ambient motion: spinning roulette, orbiting ball, slot reels and marquee sparkle.
+  // A short lounge-settle gesture plays only for the six VIP sofa seats in this room.
+  hooks.on('player:seated', seat => {
+    if (host?.plugins?.get('portal')?.area() !== 'ai-test-room' || seat?.kind !== 'sofa') return;
+    const localX = seat.x - x, localZ = seat.wz - z;
+    const vip = [-25, -11].some(center => Math.abs(localX - center) < 1.3) && Math.abs(localZ + 12) < 0.65;
+    if (vip) casinoAnimations.play('loungeSettle');
+  });
+
+  // Ambient motion: spinning roulette, orbiting ball, slot reels, cards and dealer.
   let elapsed = 0;
   hooks.on('frame', dt => {
     if (!group.visible) return;
@@ -358,7 +441,30 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     rouletteWheel.rotation.y = rouletteAngle;
     rouletteRing.rotation.z = rouletteAngle * 0.45;
     ball.position.set(x - 18 + Math.cos(ballAngle) * 0.86, 1.39 + Math.sin(elapsed * 3) * 0.025, z - 17.5 + Math.sin(ballAngle) * 0.86);
+    dealer.update(dt, elapsed);
+    for (let i = rouletteBetChips.length - 1; i >= 0; i--) {
+      const record = rouletteBetChips[i];
+      record.elapsed = Math.min(record.duration, record.elapsed + dt);
+      const progress = smooth(record.elapsed / record.duration, 0, 1);
+      record.mesh.position.copy(record.from).lerp(record.to, progress);
+      record.mesh.position.y += Math.sin(progress * Math.PI) * 0.18;
+      if (record.elapsed >= record.duration) record.from.copy(record.to);
+    }
+    for (const record of dealingCards) {
+      record.elapsed = Math.min(record.duration, record.elapsed + dt);
+      const progress = smooth(record.elapsed / record.duration, 0, 1);
+      record.mesh.position.copy(record.from).lerp(record.to, progress);
+      record.mesh.rotation.x = -0.34 * (1 - progress);
+      record.mesh.rotation.z = Math.sin(progress * Math.PI) * 0.08;
+    }
     slotReels.forEach((slot, i) => {
+      if (slot.leverPull > 0) {
+        slot.leverPull = Math.max(0, slot.leverPull - dt);
+        const pull = 1 - slot.leverPull / 0.62;
+        slot.leverPivot.rotation.z = -0.12 + Math.sin(pull * Math.PI) * 0.72;
+      } else {
+        slot.leverPivot.rotation.z = THREE.MathUtils.damp(slot.leverPivot.rotation.z, -0.12, 10, dt);
+      }
       if (slot.spinning > 0) {
         slot.spinning = Math.max(0, slot.spinning - dt);
         slot.reelGroup.rotation.y += dt * 16;
