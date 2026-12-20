@@ -622,7 +622,20 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     // From round 3 the comet also pulses faster and slower as it orbits.
     const currentSpeed = state === 'playing'
       ? speed() * (round >= 2 ? 1 + 0.3 * Math.sin(matchTime * 1.3) : 1) : 0.45;
+    const previousAngle = angle;
     angle += dt * currentSpeed;
+    // Keep the AI turn driven by the game clock as well as the companion
+    // adapter. This avoids a missed strike when the companion update and
+    // the comet frame update run on different parts of the frame lifecycle.
+    if (state === 'playing' && isHost() && currentTurn() === AI_ID &&
+      group.visible && ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true) {
+      const bias = Math.sin((round + 1) * 2.17) * 1.04;
+      const desired = targetAngle + thresholdFor(AI_ID) * bias;
+      const direction = Math.sign(currentSpeed) || 1;
+      const travel = ((desired - previousAngle) * direction % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      if (travel <= Math.abs(currentSpeed) * Math.max(0, dt) + 0.012)
+        judge(AI_ID, angle);
+    }
     if (flash > 0) {
       flash -= dt;
       if (flash <= 0) cometMaterial.color.setHex(0xffffff);
