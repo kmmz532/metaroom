@@ -702,7 +702,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   cashierCtx.fillText('CHIP EXCHANGE', 256, 174);
   const cashierTexture = new THREE.CanvasTexture(cashierCanvas);
   cashierTexture.colorSpace = THREE.SRGBColorSpace;
-  const cashierFace = addMesh(new THREE.PlaneGeometry(1.48, 0.72),
+  addMesh(new THREE.PlaneGeometry(1.48, 0.72),
     new THREE.MeshBasicMaterial({ map: cashierTexture, side: THREE.DoubleSide }),
     -7.49, 2.20, -21.4, Math.PI / 2);
 
