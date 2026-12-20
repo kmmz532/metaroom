@@ -255,7 +255,20 @@ function getHeldApple(hand) {
   apple.position.set(0, 0.035, 0.075);
   apple.rotation.set(-0.18, 0, -0.12);
   apple.scale.setScalar(0.62);
-  const skin = new THREE.MeshStandardMaterial({ color: 0xd52d2b, roughness: 0.38 });
+  const heldFruitPixels = new Uint8Array(64 * 64 * 4);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const i = (y * 64 + x) * 4;
+    const speckle = Math.sin(x * 13.7 + y * 8.3) > 0.985 ? 18 : 0;
+    const warmth = Math.max(0, Math.sin(x * 0.12 + y * 0.06)) * 12;
+    heldFruitPixels[i] = 194 + warmth - speckle;
+    heldFruitPixels[i + 1] = 42 + warmth * 0.55 + speckle * 0.25;
+    heldFruitPixels[i + 2] = 36 + warmth * 0.3;
+    heldFruitPixels[i + 3] = 255;
+  }
+  const heldFruitTexture = new THREE.DataTexture(heldFruitPixels, 64, 64, THREE.RGBAFormat);
+  heldFruitTexture.colorSpace = THREE.SRGBColorSpace;
+  heldFruitTexture.needsUpdate = true;
+  const skin = new THREE.MeshStandardMaterial({ color: 0xffffff, map: heldFruitTexture, roughness: 0.38 });
   const stem = new THREE.MeshStandardMaterial({ color: 0x604024, roughness: 0.9 });
   const leaf = new THREE.MeshStandardMaterial({ color: 0x477c37, roughness: 0.75 });
   const flesh = new THREE.MeshStandardMaterial({ color: 0xf5d99a, roughness: 0.78 });
