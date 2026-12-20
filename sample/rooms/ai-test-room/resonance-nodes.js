@@ -248,6 +248,12 @@ export function createResonanceNodes(THREE, options = {}) {
       baseMat.dispose();
       nodeGeo.dispose();
       rippleGeo.dispose();
+      plateTexture.dispose();
+      plateGeo.dispose();
+      plateMat.dispose();
+      standGeo.dispose();
+      standMat.dispose();
+
       for (const n of nodes) n.mesh.material.dispose();
       for (const r of ripples) r.mesh.material.dispose();
       if (audioCtx) audioCtx.close().catch(() => {});
