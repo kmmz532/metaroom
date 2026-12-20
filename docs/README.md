@@ -1,5 +1,7 @@
 # 開発資料
 
+- [MetaRoom v2 設計資料](v2/README.md) — 次世代アーキテクチャ、Object / World Model、Runtime、コンテンツ配布、移行計画。
+
 - [内部設計](architecture.md) / [プラグインAPI](plugin-api.md) — 現行ライブラリの責務と契約。
 - [開発ナレッジ](knowledge/README.md) — 必要時に参照する汎用手順。
 - [現在地](HANDOFF.md) — 検証・次の作業。
