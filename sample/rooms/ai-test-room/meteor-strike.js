@@ -127,6 +127,8 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   const startGame = (versusGame) => {
     versus = versusGame;
     players = versus ? [...new Set([selfId(), ...mp().members()])] : ['local'];
+    if (group.visible && ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true && ai()?.participant?.())
+      players.push(AI_ID);
     scores = Object.fromEntries(players.map(id => [id, 0]));
     streaks = Object.fromEntries(players.map(id => [id, 0]));
     results = Object.fromEntries(players.map(id => [id, []]));
