@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 import { starSkyTexture } from './texture-utils.js';
+import { aiRoomBounds, registerAiGame } from './ai-game-presence.js';
 
 // Flock Lantern: a hanging cloud of small glowing birds that steer by three simple rules
 // (separation, alignment, cohesion) and are pulled toward or pushed away from an attractor.
@@ -18,7 +19,7 @@ const NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 987.77];
 const STATE_EVERY = 0.125;
 const AI_ACT_EVERY = [6, 10];
 
-export function installFlockLantern({ host, x, z, group, box, material, wood, exhibit, hooks }) {
+export function installFlockLantern({ host, x, z, group, box, material, wood, exhibit, hooks, partitions, colliders }) {
   const mp = () => host.plugins.get('multiplayer');
   const ai = () => host.plugins.get('ai-companion');
   const connected = () => mp()?.isConnected?.() === true;
@@ -108,7 +109,8 @@ export function installFlockLantern({ host, x, z, group, box, material, wood, ex
   let modeTime = 0;
   let audio = null;
   const chime = () => {
-    audio ??= new AudioContext();
+    if (typeof globalThis.AudioContext !== 'function') return;
+    audio ??= new globalThis.AudioContext();
     const t = audio.currentTime;
     const note = NOTES[Math.floor(Math.random() * NOTES.length)];
     const o = audio.createOscillator();
@@ -240,7 +242,8 @@ export function installFlockLantern({ host, x, z, group, box, material, wood, ex
           broadcastState();
         }
       }
-      if (aiActive()) {
+      // The AI only gathers or scatters the flock while it is standing by the lantern.
+      if (aiActive() && aiPresence.present()) {
         aiClock += step;
         if (aiClock >= aiNext) {
           aiClock = 0;
@@ -265,6 +268,15 @@ export function installFlockLantern({ host, x, z, group, box, material, wood, ex
     } else if (id === mp().hostId() && name === 'flock:state') {
       applyState(data);
     }
+  });
+
+  // The companion (in auto mode) walks to the front of the lantern and stands there.
+  const aiPresence = registerAiGame(host, 'ai-test-flock-lantern', {
+    active: () => group.visible && isHost() && aiActive(),
+    goal: { x: cx, z: cz + 1.6 },
+    face: { x: cx, z: cz },
+    bounds: aiRoomBounds(x, z),
+    boxes: () => [...partitions, ...colliders],
   });
 
   exhibit('ai-test-flock-lantern-gather', () => ({

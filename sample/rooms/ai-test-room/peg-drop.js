@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 import { pegBoardTexture } from './texture-utils.js';
+import { aiRoomBounds, registerAiGame } from './ai-game-presence.js';
 
 // Peg Drop: a turn-based game on a standing pegboard. Each turn, the player on turn picks a drop
 // point with Aim and presses Drop. The marble bounces through the pegs into one of seven slots, and
@@ -23,6 +24,8 @@ const MAX_TICKS = 240 * 12;
 const ROUNDS = 5;
 const AI_ID = 'ai-companion';
 const AI_DELAY = 1.2;
+// The AI must stand at the board for its turn. If it does not come within this time, the match ends.
+const AI_GIVE_UP = 20;
 const SLOTS = [0, 1, 2, 0, 2, 1, 0];
 const SLOT_NOTES = [196, 246.94, 293.66, 392, 293.66, 246.94, 196];
 const DROP_POINTS = [-0.6, -0.3, 0, 0.3, 0.6];
@@ -106,7 +109,7 @@ function simulateSlot(aimIndex, seed) {
 
 const clampAim = value => (Number.isInteger(value) && value >= 0 && value < DROP_POINTS.length ? value : 2);
 
-export function installPegDrop({ host, x, z, group, box, material, wood, exhibit, hooks }) {
+export function installPegDrop({ host, x, z, group, box, material, wood, exhibit, hooks, partitions, colliders }) {
   const spot = roomPoint('H', -3.2, -4.6);
   const bx = x + spot.x, bz = z + spot.z;
 
@@ -181,6 +184,30 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
   scoreboard.position.set(bx, BASE_Y + H + 0.26, bz + 0.01);
   group.add(scoreboard);
 
+  // Nameplate beside the board, credited to the model that wrote this exhibit.
+  const plateCanvas = document.createElement('canvas');
+  plateCanvas.width = 512;
+  plateCanvas.height = 160;
+  const pctx = plateCanvas.getContext('2d');
+  pctx.fillStyle = 'rgba(20, 24, 32, 0.9)';
+  pctx.fillRect(0, 0, 512, 160);
+  pctx.strokeStyle = '#7fe0b0';
+  pctx.lineWidth = 6;
+  pctx.strokeRect(8, 8, 496, 144);
+  pctx.textAlign = 'center';
+  pctx.fillStyle = '#ffffff';
+  pctx.font = 'bold 36px sans-serif';
+  pctx.fillText('Peg Drop', 256, 64);
+  pctx.fillStyle = '#7fe0b0';
+  pctx.font = '24px sans-serif';
+  pctx.fillText('by Claude Haiku 5.5', 256, 116);
+  const plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.6, 0.19),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(plateCanvas), side: THREE.DoubleSide })
+  );
+  plate.position.set(bx - W / 2 - 0.42, 0.95, bz + 0.02);
+  group.add(plate);
+
   // ---- Match state ----------------------------------------------------------
   let match = null;      // { id, players, seed, seq, total, scores }
   let matchCounter = 0;
@@ -190,6 +217,7 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
   const flashes = SLOTS.map(() => 0);
   let tickAccumulator = 0;
   let aiWait = 0;
+  let aiAbsent = 0;
 
   const currentId = () => (match && match.seq < match.total ? match.players[match.seq % match.players.length] : null);
 
@@ -216,18 +244,18 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
     const scoreLine = match ? match.players.map(id => `${label(id)} ${match.scores[id]}`).join('   ') : '';
     sctx.fillText(scoreLine, 256, 92);
     sctx.fillStyle = '#9fb3c8';
-    sctx.font = '20px sans-serif';
-    const turnLine = match ? `Turn ${Math.min(match.seq + 1, match.total)}/${match.total}  ·  ` : '';
-    const resultLine = lastResult ? `Last: ${label(lastResult.id)} slot ${lastResult.slot + 1} (+${lastResult.value})` : `Aim ${aim + 1}`;
-    sctx.fillText(turnLine + resultLine, 256, 124);
-    sctx.fillText('Peg Drop · by Claude Haiku 5.5', 256, 150);
+    sctx.font = '22px sans-serif';
+    const turnLine = match ? `Turn ${Math.min(match.seq + 1, match.total)}/${match.total}` : `Aim ${aim + 1}`;
+    const resultLine = lastResult ? `Last: slot ${lastResult.slot + 1} (+${lastResult.value})` : '';
+    sctx.fillText(resultLine ? `${turnLine}  ·  ${resultLine}` : turnLine, 256, 128);
     scoreTexture.needsUpdate = true;
   };
 
   // ---- Sound and visuals ----------------------------------------------------
   let audio = null;
   const bell = freq => {
-    audio ??= new AudioContext();
+    if (typeof globalThis.AudioContext !== 'function') return;
+    audio ??= new globalThis.AudioContext();
     const t = audio.currentTime;
     const o = audio.createOscillator();
     const g = audio.createGain();
@@ -242,6 +270,8 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
   };
   const marbleGeo = new THREE.SphereGeometry(MARBLE_R, 16, 12);
   const marbleMat = new THREE.MeshStandardMaterial({ color: 0xe85d75, roughness: 0.2, metalness: 0.1 });
+  // AI marbles are violet, so a visitor can see the AI is the one dropping.
+  const aiMarbleMat = new THREE.MeshStandardMaterial({ color: 0xb58cff, roughness: 0.2, metalness: 0.1, emissive: 0x3a1f66 });
 
   // ---- Turn flow ------------------------------------------------------------
   const startMatch = (players, seed) => {
@@ -262,7 +292,8 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
   const hostStart = () => {
     if (match && match.seq < match.total) return;
     const players = [...new Set([selfId(), ...(connected() ? mp().members() : [])])];
-    if (aiActive()) players.push(AI_ID);
+    // The AI only takes a seat while this room is visible, which is the same rule the AI's turns follow.
+    if (aiActive() && group.visible) players.push(AI_ID);
     const seed = (Math.random() * 0xffffffff) >>> 0;
     startMatch(players, seed);
     if (connected()) hooks.emit('multiplayer:send', 'peg-drop:start', { players, seed });
@@ -276,7 +307,7 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
     const m = createMarble(aimIndex, dropSeed(match.seed, seq));
     m.id = id;
     m.matchId = match.id;
-    m.mesh = new THREE.Mesh(marbleGeo, marbleMat);
+    m.mesh = new THREE.Mesh(marbleGeo, id === AI_ID ? aiMarbleMat : marbleMat);
     group.add(m.mesh);
     marbles.push(m);
     drawScore();
@@ -317,6 +348,14 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
     commitDrop(AI_ID, best);
   };
 
+  // Ends the match early, for example when the AI never came to the board. Guests follow the host.
+  const endMatch = () => {
+    if (!match || match.seq >= match.total) return;
+    match.seq = match.total;
+    drawScore();
+    if (connected()) hooks.emit('multiplayer:send', 'peg-drop:end', {});
+  };
+
   const landed = m => {
     if (match && m.matchId === match.id) {
       const slot = slotOf(m.u);
@@ -343,6 +382,10 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
         startMatch(data.players, data.seed >>> 0);
       if (name === 'peg-drop:drop' && match && data?.seq === match.seq)
         applyDrop(data.id, clampAim(data.aim));
+      if (name === 'peg-drop:end' && match) {
+        match.seq = match.total;
+        drawScore();
+      }
     }
   });
 
@@ -363,19 +406,26 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
     }
     for (const m of marbles) m.mesh.position.set(bx + m.u, BASE_Y + m.v, bz + 0.05);
 
-    // The AI takes its turn on the host after a short pause.
+    // The AI takes its turn on the host once it is standing at the board.
     if (match && match.seq < match.total && isHost() && currentId() === AI_ID) {
-      aiWait += dt;
+      if (aiPresence.present()) {
+        aiWait += dt;
+        aiAbsent = 0;
+      } else {
+        aiAbsent += dt;
+        if (aiAbsent >= AI_GIVE_UP) endMatch();
+      }
       if (aiWait >= AI_DELAY) {
         aiWait = 0;
         aiDrop();
       }
     } else {
       aiWait = 0;
+      aiAbsent = 0;
     }
 
     const myTurn = currentId() === selfId();
-    markerMat.color.setHex(myTurn ? 0x7fe0b0 : 0x888888);
+    markerMat.color.setHex(myTurn ? 0x7fe0b0 : currentId() === AI_ID ? 0xb58cff : 0x888888);
     flashes.forEach((f, i) => {
       flashes[i] = Math.max(0, f - dt * 1.5);
       slotLights[i].material.emissiveIntensity = flashes[i] * 2.5;
@@ -384,6 +434,16 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
 
   marker.position.set(bx + DROP_POINTS[aim], BASE_Y + H + 0.03, bz + 0.05);
   drawScore();
+
+  // The companion (in auto mode) walks to the front of the board and stands there for its turns.
+  const aiPresence = registerAiGame(host, 'ai-test-peg-drop', {
+    active: () => group.visible && isHost() && aiActive() && !!match && match.seq < match.total && match.players.includes(AI_ID),
+    goal: { x: bx, z: bz + 1.1 },
+    face: { x: bx, z: bz },
+    order: () => (currentId() === AI_ID ? 'follow' : 'wait'),
+    bounds: aiRoomBounds(x, z),
+    boxes: () => [...partitions, ...colliders],
+  });
 
   // ---- Controls -------------------------------------------------------------
   for (const dx of [-0.35, 0.35]) box(spot.x + dx, 0.4, spot.z + 0.85, 0.3, 0.8, 0.3, wood);

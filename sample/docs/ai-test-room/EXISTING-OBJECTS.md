@@ -26,6 +26,7 @@
 | `reaction-table.js` | 反応拡散テーブル、波紋、音 |
 | `flock-lantern.js` | 群れて動く吊り灯籠 |
 | `peg-drop.js` | ピンボード形式のゲーム |
+| `modular-sandbox.js` | 8個のモジュールを選択・移動・回転・色変更できる組み立て台（作成: plamo-3.1-prime） |
 
 ## 再利用を検討できる仕組み
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 import { woodTexture } from './texture-utils.js';
+import { aiRoomBounds, registerAiGame } from './ai-game-presence.js';
 
 // Reaction Table: a Gray-Scott reaction-diffusion field painted onto a small table top.
 // Visitors drop ink to seed a new pattern, or switch the feed/kill regime to change how it grows.
@@ -41,7 +42,8 @@ function createSound() {
   let ctx = null, master = null, drone = [];
   const ensure = () => {
     if (ctx) return ctx;
-    ctx = new AudioContext();
+    if (typeof globalThis.AudioContext !== 'function') return null;
+    ctx = new globalThis.AudioContext();
     master = ctx.createGain();
     master.gain.value = 0;
     master.connect(ctx.destination);
@@ -59,6 +61,7 @@ function createSound() {
   };
   const tone = (freq, delay = 0, length = 0.45) => {
     const c = ensure();
+    if (!c) return;
     const t = c.currentTime + delay;
     const osc = c.createOscillator();
     const gain = c.createGain();
@@ -93,7 +96,7 @@ function createSound() {
   };
 }
 
-export function installReactionTable({ host, x, z, group, box, material, wood, exhibit, hooks }) {
+export function installReactionTable({ host, x, z, group, box, material, wood, exhibit, hooks, partitions, colliders }) {
   const mp = () => host.plugins.get('multiplayer');
   const ai = () => host.plugins.get('ai-companion');
   const connected = () => mp()?.isConnected?.() === true;
@@ -331,7 +334,8 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
         sendSnapshot();
       }
     }
-    if (isHost() && aiActive()) {
+    // The AI only acts while it is standing at the table.
+    if (isHost() && aiActive() && aiPresence.present()) {
       aiClock += dt;
       if (aiClock >= aiNext) {
         aiClock = 0;
@@ -367,6 +371,15 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
         drawPlate();
       }
     }
+  });
+
+  // The companion (in auto mode) walks to the south side of the table and stands there.
+  const aiPresence = registerAiGame(host, 'ai-test-reaction-table', {
+    active: () => group.visible && isHost() && aiActive(),
+    goal: { x: x + table.x, z: z + table.z + 1.7 },
+    face: { x: x + table.x, z: z + table.z },
+    bounds: aiRoomBounds(x, z),
+    boxes: () => [...partitions, ...colliders],
   });
 
   // Two operable points on either side of the table: one drops ink, the other changes the regime.

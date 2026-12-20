@@ -13,7 +13,8 @@ import {
   tickFactoryMachines,
   addMachineInput,
   startMachineRecipe,
-  collectMachineOutputs
+  collectMachineOutputs,
+  getMachineRecipeStatus
 } from '../rooms/fambia-factory/state.js';
 import {
   createFactoryLayout,
@@ -176,4 +177,28 @@ test('a failed recipe never consumes partial or repeated ingredients', () => {
   assert.equal(startPressing(state), true);
   assert.equal(state.press.buffer, 0);
   assert.equal(state.inventory.ingot, 0);
+});
+
+test('recipe status explains every missing ingredient without consuming anything', () => {
+  const state = createFactoryState({
+    items: [{ id: 'copper' }, { id: 'polymer' }, { id: 'wire' }],
+    recipes: [{ id: 'assemble-wire', inputs: [{ item: 'copper', amount: 2 }, { item: 'polymer', amount: 3 }],
+      outputs: [{ item: 'wire', amount: 1 }], duration: 4 }],
+    machines: [{ id: 'assembler', accepts: ['assemble-wire'] }]
+  });
+  assert.deepEqual(getMachineRecipeStatus(state, 'assembler', 'assemble-wire'), {
+    machineId: 'assembler', recipeId: 'assemble-wire', running: false, hasOutput: false,
+    missingInputs: [{ item: 'copper', amount: 2 }, { item: 'polymer', amount: 3 }], canStart: false
+  });
+  addMachineInput(state, 'assembler', 'copper', 1);
+  state.inventory.polymer = 2;
+  const status = getMachineRecipeStatus(state, 'assembler', 'assemble-wire', { fromInventory: true });
+  assert.deepEqual(status.missingInputs, [{ item: 'copper', amount: 1 }, { item: 'polymer', amount: 1 }]);
+  assert.equal(state.machines.assembler.inputs.copper, 1);
+  assert.equal(state.inventory.polymer, 2);
+  addMachineInput(state, 'assembler', 'copper', 1);
+  state.inventory.polymer = 3;
+  assert.equal(getMachineRecipeStatus(state, 'assembler', 'assemble-wire', { fromInventory: true }).canStart, true);
+  assert.equal(startMachineRecipe(state, 'assembler', 'assemble-wire', { fromInventory: true }), true);
+  assert.equal(getMachineRecipeStatus(state, 'assembler', 'assemble-wire').running, true);
 });
