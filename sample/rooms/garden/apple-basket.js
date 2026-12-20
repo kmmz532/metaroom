@@ -353,7 +353,7 @@ export function positionHeldApple(hand, rig) {
   apple.position.copy(localOffset);
 }
 
-function setHeldAppleVisible(player, visible) {
+export function setHeldAppleVisible(player, visible) {
   const rig = player?.avatar?.bones || player?.avatar?.defaultParts;
   const hand = rig?.rightHand?.bone ?? rig?.rightHand;
   if (!hand?.isObject3D) return false;
