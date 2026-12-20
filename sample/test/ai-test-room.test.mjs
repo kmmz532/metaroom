@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_AREA, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
-import { CASINO_STAIR_STEPS, CASINO_UPPER_FLOOR_Y, createCasinoVerticalSupports, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
+import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_UPPER_FLOOR_Y, createCasinoVerticalSupports, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
 const context2d = () => new Proxy({}, {
@@ -102,9 +102,11 @@ test('casino mezzanine has a continuous walkable stair and an elevated floor', (
   assert.ok(Math.abs(stairs.at(-1).topY - CASINO_UPPER_FLOOR_Y) < 1e-9);
   for (let i = 1; i < stairs.length; i++) {
     assert.ok(stairs[i].topY > stairs[i - 1].topY);
-    assert.ok(stairs[i].maxZ - stairs[i - 1].minZ >= 0.35, 'adjacent invisible supports overlap by at least 35 cm');
+    assert.ok(stairs[i].maxZ - stairs[i - 1].minZ >= 2 * 0.08 - 1e-9, 'adjacent supports overlap');
   }
-  assert.ok(stairs.every(step => Math.abs(step.maxX - step.minX - 2.4) < 1e-9));
+  assert.ok(stairs.every(step => Math.abs(step.maxX - step.minX - CASINO_STAIR_WIDTH) < 1e-9));
+  assert.ok(stairs.every(step => Math.abs((step.maxZ - step.minZ) - (CASINO_STAIR_TREAD + 0.16)) < 1e-9));
+  assert.ok(CASINO_STAIR_STEPS <= 24, 'the staircase should use a human-scale riser count');
 });
 
 

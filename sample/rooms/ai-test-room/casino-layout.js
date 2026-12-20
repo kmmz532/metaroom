@@ -3,8 +3,11 @@ import * as THREE from 'three';
 const TAU = Math.PI * 2;
 
 export const CASINO_UPPER_FLOOR_Y = 3.9;
-export const CASINO_STAIR_STEPS = 39;
-export const CASINO_STAIR_TREAD = 0.24;
+export const CASINO_STAIR_STEPS = 22;
+export const CASINO_STAIR_TREAD = 0.30;
+export const CASINO_STAIR_WIDTH = 1.8;
+export const CASINO_STAIR_START_Z = -12.85;
+export const CASINO_STAIR_OVERLAP = 0.08;
 export const CASINO_STAIR_RISE = CASINO_UPPER_FLOOR_Y / CASINO_STAIR_STEPS;
 
 // Bring a selected symbol to the front while preserving several full turns.
@@ -28,15 +31,15 @@ export function createCasinoVerticalSupports({ x = 0, z = 0 } = {}) {
     height: CASINO_UPPER_FLOOR_Y
   };
   const stairs = Array.from({ length: CASINO_STAIR_STEPS }, (_, i) => {
-    const centreZ = -9.8 - (i + 0.5) * CASINO_STAIR_TREAD;
+    const centreZ = CASINO_STAIR_START_Z - (i + 0.5) * CASINO_STAIR_TREAD;
     const topY = (i + 1) * CASINO_STAIR_RISE;
     return {
       id: 'casino-stair-' + i,
-      minX: x - 27.5, maxX: x - 25.1,
-      // Extend invisible support beyond each visible tread. Adjacent supports
-      // overlap so a fast frame-to-frame move cannot pass through a zero-width seam.
-      minZ: z + centreZ - CASINO_STAIR_TREAD / 2 - 0.18,
-      maxZ: z + centreZ + CASINO_STAIR_TREAD / 2 + 0.18,
+      minX: x - 26.2 - CASINO_STAIR_WIDTH / 2, maxX: x - 26.2 + CASINO_STAIR_WIDTH / 2,
+      // The support volumes overlap slightly in Z so movement cannot fall
+      // through a seam, while the step rise remains within the movement step height.
+      minZ: z + centreZ - CASINO_STAIR_TREAD / 2 - CASINO_STAIR_OVERLAP,
+      maxZ: z + centreZ + CASINO_STAIR_TREAD / 2 + CASINO_STAIR_OVERLAP,
       minY: i * CASINO_STAIR_RISE, topY, height: topY
     };
   });
