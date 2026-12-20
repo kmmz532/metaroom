@@ -1783,7 +1783,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (searchId !== searchRoom) { searchRoom = searchId; searchClock = 0; }
         if (!s.key && room.plan.keyPlace && number === s.room && !context.app.modal.isOpen() && !localHidden && !bedCovered && s.phase==='safe') searchClock += dt;
         const guidance = guidanceFor(message, { number, front: s.room, hidden: localHidden || bedCovered, keyPlace: room.plan.keyPlace, hasKey: Boolean(s.key), hard: difficultyOf(s) === 'hard' });
-        let text = t(`hotel.${guidance ?? message}`);
+        let text = number === 1 && message === 'next' ? '' : t(`hotel.${guidance ?? message}`);
         const chaseLocal=message==='chaseRun'&&room.lowPass?worldToLocal(room.layout,actor.position):null;
         const needsCrouch=Boolean(chaseLocal&&chaseLocal.z<=room.lowPass.z+room.lowPass.depth/2+3.5&&chaseLocal.z>room.lowPass.z-room.lowPass.depth/2-.3);
         const hard = difficultyOf(s) === 'hard';
