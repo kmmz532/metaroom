@@ -81,7 +81,7 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 | `on(name, fn)`・`emit(name, ...args)` | `hooks.on`・`hooks.emit` と同じ |
 | `onDispose(fn)` | プラグインを外すときに呼ぶ処理を追加する |
 | `use(plugin, options)` | ほかのプラグインを登録する。metaroom のプラグインに、このプラグインの設定を渡して使うときなどに使用する。登録したプラグインは、このプラグインを外すときに一緒に外す |
-| `menu.add(group, item)` | アクションメニューに項目を追加する。最上位は `root`。項目の `menu` に別のグループ名を指定すると、そのグループの項目を子の階層に並べる。`order`（既定 50）の順に並ぶ。関数を登録すると、開くたびに呼んで項目を得る |
+| `menu.add(group, item)` | アクションメニューに項目を追加する。最上位は `root`。項目の `menu` に別のグループ名を指定すると、そのグループの項目を子の階層に並べる。`order`（既定 50）の順に並ぶ。関数を登録すると、開くたびに呼んで項目を得る。`range: { min, max, step?, value(), onChange(value), format?(value) }` を指定すると、選択後に円周のドラッグで数値を調整できる。`value()` は現在値を返し、`onChange` は範囲内に丸めて刻みに揃えた値を受け取る。矢印キー・Home・Endでも操作できる |
 | `colliders.add(fn)` | 当たり判定を返す関数を追加する |
 | `blockers.add(kind, condition)` | 移動やダイアログを止める条件を追加する |
 | `shared.define(key, { read, apply, validate })` | マルチプレイで共有する状態を定義する |
@@ -584,7 +584,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | `createSurfaceCamera({ camera, hooks, barHeight, onSettle, onClosed })` | `createSurfaceView` のカメラの部分（`metaroom/ui/surface-camera.js`）。面に重ねる要素を自前で用意する場合に使用する（clubroomのモニターなど）。`rect()` は面が画面に占める長方形（px）を返す |
 | `createDialog({ t, hooks })` | 共通のダイアログ。一度に1つだけ開く |
 | `lang` | コアの言語ファイル（`metaroom.*`）。翻訳の関数に追加して使う |
-| `createRadialMenu({ root, canOpen, onOpen, onClose })` | 円形のアクションメニュー。項目の `hold()` で長押し時の別アクションを登録できる（短押しは `run()`）。項目の階層を渡す。9個以上の項目はページに分ける |
+| `createRadialMenu({ root, canOpen, onOpen, onClose })` | 円形のアクションメニュー。項目の `hold()` で長押し時の別アクションを登録できる（短押しは `run()`）。`range` 項目は円周の進捗表示とドラッグ操作で連続値を調整できる。項目の階層を渡す。9個以上の項目はページに分ける |
 | `createToast(element)` | 短いお知らせを一定時間表示する関数を返す |
 | `createKeyboardInput({bindings, canPress, sprintTapActions})` | 押下中のキー、移動キーの二度押しによる走行、修飾キーの左右を扱う |
 | `createJoystick(base, knob)` | タッチ用のバーチャルスティック。`vector` に -1〜1 の傾きを保持する。外周まで倒すと `sprint` が true になり、少し中央に戻すと解除する。指の離脱・キャンセル、ページ非表示で解除する。`{ blocked }` を渡した場合は `sync()` で操作禁止・非表示を確認して解除する。 `reset()` で明示解除、`dispose()` でイベントを解除する |
