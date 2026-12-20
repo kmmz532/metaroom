@@ -8,11 +8,15 @@ MetaRoom を、ブラウザー単体でも動作し、将来は個人・コミ�
 
 v2 は一度に全てを書き換える計画ではない。現行コードと既存ユーザーの体験を維持し、設計・データ契約・境界を先に明確にしてから、実例単位で移行する。
 
+## 上位方針
+
+- [vision.md](vision.md)：ビジョン、分散型・モジュール型・軽量型の三本柱、資源適応、設計判断チェックリスト。
+- [principles.md](principles.md)：ドメインモデル、OOP、抽象化、状態・同期・拡張の設計原則。
+
 ## 設計資料
 
 | 文書 | 内容 |
 | --- | --- |
-| [principles.md](principles.md) | v2 の目的、オブジェクト指向を基本とする設計原則、抽象化の判断基準 |
 | [architecture.md](architecture.md) | Client Runtime / World Runtime / 配布物の全体構成 |
 | [world-model.md](world-model.md) | World、Room、RoomGroup、SubRoom、Area、Level、Surface |
 | [object-model.md](object-model.md) | Object、Entity、AvatarEntity、ObjectGroup、ネスト、Prefab |
@@ -26,7 +30,7 @@ v2 は一度に全てを書き換える計画ではない。現行コードと�
 
 ## Research Library
 
-外部エンジン・プラットフォーム・論文・RFC・技術記事を比較し、MetaRoomへの応用と採用しない理由を検討する調査資料を [research/README.md](research/README.md) に集約する。Researchは仕様そのものではなく、設計判断の根拠候補として扱う。
+外部エンジン・プラットフォーム・論文・RFC・技術記事を比較し、MetaRoomへの応用と採用しない理由を検討する調査資料は [research/README.md](research/README.md) に集約する。Researchは仕様そのものではなく、設計判断の根拠候補として扱う。
 
 ## 現行実装を調べるための資料
 
