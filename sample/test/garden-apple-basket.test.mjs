@@ -87,6 +87,7 @@ test('apple face and hand landmarks scale with each avatar rig', () => {
   assert.ok(smallMouth && tallMouth);
   assert.ok(tallMouth.y > smallMouth.y, 'mouth landmark follows the model head height');
   assert.ok(tallHand.offset > smallHand.offset, 'held prop offset follows forearm length');
+  assert.ok(smallHand.offset < 0.1 && tallHand.offset < 0.1, 'apple stays close to the palm instead of extending far past the wrist');
 
   const broken = makeRig(1.5, 1.4, 0.9, 0.7);
   broken.rig.rightHand.position.x = Number.NaN;
@@ -164,6 +165,7 @@ test('the held apple remains in a raised grip pose after pickup', () => {
   assert.equal(hold.duration, 86400);
   assert.ok(pose.rightTarget.y > hand.getWorldPosition(new THREE.Vector3()).y);
   assert.equal(hand.children.find(child => child.name === 'garden-held-apple')?.visible, true);
+  assert.equal(hand.children.find(child => child.name === 'garden-held-apple')?.scale.x, 0.68, 'held apple is compact enough to leave the grip visible');
 });
 
 test('pickup and return actions animate the hand between the basket and a holding pose', () => {
