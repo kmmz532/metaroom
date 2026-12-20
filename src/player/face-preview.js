@@ -11,7 +11,6 @@ export function createFacePreview({
   avatar,
   rig,
   height,
-  firstPerson,
   render,
   prefKey = 'face-preview'
 }) {
@@ -91,7 +90,7 @@ export function createFacePreview({
   }
 
   function draw() {
-    if (!state.enabled || !firstPerson() || !avatar.root) {
+    if (!state.enabled || !avatar.root) {
       element.style.display = 'none';
       return;
     }
