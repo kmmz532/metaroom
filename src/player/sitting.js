@@ -58,6 +58,11 @@ export function createSitting({
     let bestD = SIT_RANGE;
     occupiedNoticeShown = false;
     for (const seat of seats()) {
+      // Seats on another storey must not be offered just because their XZ
+      // coordinates overlap. seatY is the world-space cushion height; a
+      // seated avatar's feet are normally 0.2–0.8 m below it.
+      const seatRise = seat.seatY - actor.position.y;
+      if (seatRise < 0.15 || seatRise > 1.1) continue;
       const d = Math.hypot(seat.x - actor.position.x, seat.wz - actor.position.z);
       if (d >= bestD) continue;
       if (isSeatOccupied(seat)) {
@@ -98,7 +103,8 @@ export function createSitting({
     return sitState.seat;
   }
   function sitDown(seat) {
-    if (movement.jumping() || movement.isProne() || actor.position.y > 0 || !canSit(seat)) return;
+    if (movement.jumping() || movement.isProne() ||
+      seat.seatY - actor.position.y < 0.15 || seat.seatY - actor.position.y > 1.1 || !canSit(seat)) return;
     if (isSeatOccupied(seat)) {
       showToast(t('metaroom.sit.occupied'));
       return;
