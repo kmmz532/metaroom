@@ -70,6 +70,25 @@ MetaRoomへの示唆：
 - まだAPIが固まっていない0.xでは破壊的変更があり得ることを明示し、利用者と本体の依存Commitを固定して検証する。
 - 公開後の同一Versionの内容を差し替えず、修正版は新Versionとして出す。
 
+### 実例：Avatar Packageの責務分割
+
+npm上の `@blcklab/anyo-avatar` は、Avatar Domain / Contracts / Renderer Integrationを中心Packageに置き、ViewerやVue Adapterを別Packageとして扱う構成を説明している。
+
+- https://www.npmjs.com/package/@blcklab/anyo-avatar
+
+MetaRoomへの示唆：
+- Avatarの共通契約・Rig・表情等と、Viewer UI / Camera / Framework Adapterは別の責務。
+- ただしMetaRoomの現在の `@metaroom/avatar` はThree.js前提なので、同じ分割をそのまま採用するのではなく、実際の依存関係を追って判断する。
+
+### 実例：P2P PackageのRuntime境界
+
+- [@p2play-js/p2p-game](https://www.npmjs.com/package/@p2play-js/p2p-game) はBrowserのWebRTC / DOMを前提とすることを明記し、Runtime範囲を利用者に伝えている。
+- [p2p-netcat-core](https://www.npmjs.com/package/p2p-netcat-core) はBrowser Worker等で共有するCoreと、Go CLI側の共通Wire Formatを分ける例。
+
+MetaRoomへの示唆：
+- 「P2Pライブラリ」とだけ説明せず、Browser専用か、Nodeでも動くか、Worker対応か、Wire Formatを他言語で実装できるかを明記する。
+- 将来Go製Serverと接続するなら、JavaScriptの関数やオブジェクトを通信契約にせず、言語非依存のMessage Schemaを独立して定義する。
+
 ## 4. 設計判断の候補
 
 1. LibraryはMetaRoom Plugin APIに依存しない。
