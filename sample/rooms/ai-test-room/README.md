@@ -17,7 +17,7 @@ AIエージェント向け: [新規作成ガイド](../../docs/ai-test-room/NEW-
 | resonance-nodes.js | Logic & Gravity Sandbox |
 | reaction-table.js | 反応拡散のテーブル、波紋、音（部屋E、作成: Claude Haiku 5.5） |
 | flock-lantern.js | 群れて動く吊り灯籠（部屋H、作成: Claude Haiku 5.5） |
-| peg-drop.js | ピンボード形式のゲーム（部屋H、作成: Claude Haiku 5.5） |
+| peg-drop.js | ピンボード形式の番制ゲーム。対戦とAIに対応（部屋H、作成: Claude Haiku 5.5） |
 | texture-utils.js | 展示で共有する描画テクスチャ（木目、星空、フェルト） |
 | gallery-signs.js | 星のアトラス、案内板、作者名札 |
 
