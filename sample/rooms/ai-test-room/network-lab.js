@@ -205,56 +205,37 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   box(-30, 2, -12.6, 0.3, 4, 7.2, wall);
   box(-41, 3.98, -18, 21.8, 0.12, 17.8, ceiling);
 
-  // Entrance architecture: aluminium portal, open sliding-glass leaves, transom and a weather canopy.
-  const entranceSteel = finish(0x46565d, 'steel', { metalness: 0.32, roughness: 0.48 });
-  const entranceDark = finish(0x26343a, 'steel', { metalness: 0.22, roughness: 0.62 });
-  const entranceGlass = new THREE.MeshStandardMaterial({
-    color: 0xb8d1d2, metalness: 0.08, roughness: 0.2,
-    transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide
-  });
+  // Open portal entrance: only slim side jambs and a light canopy frame the passage.
+  const entranceSteel = finish(0x66747a, 'steel', { metalness: 0.26, roughness: 0.54 });
+  const entranceDark = finish(0x34434a, 'steel', { metalness: 0.16, roughness: 0.68 });
   for (const dz of [-19.82, -16.18]) {
-    box(-29.82, 1.94, dz, 0.18, 3.88, 0.18, entranceSteel);
-    box(-29.69, 1.96, dz, 0.045, 3.55, 0.045, brass);
+    box(-29.82, 1.94, dz, 0.14, 3.88, 0.14, entranceSteel);
+    box(-29.72, 1.96, dz, 0.025, 3.45, 0.025, brass);
   }
-  box(-29.82, 3.86, -18, 0.18, 0.2, 3.82, entranceSteel);
-  box(-29.82, 0.085, -18, 0.42, 0.17, 3.62, entranceDark);
-  box(-29.79, 3.56, -18, 0.07, 0.38, 3.45, entranceGlass);
-  for (const dz of [-19.24, -16.76]) {
-    box(-29.75, 1.76, dz, 0.045, 2.78, 0.56, entranceGlass);
-    box(-29.70, 1.76, dz - 0.29, 0.07, 2.92, 0.055, entranceSteel);
-    box(-29.70, 1.76, dz + 0.29, 0.07, 2.92, 0.055, entranceSteel);
-    box(-29.70, 3.20, dz, 0.07, 0.07, 0.62, entranceSteel);
-    box(-29.70, 0.32, dz, 0.07, 0.07, 0.62, entranceSteel);
-  }
-  // The glass leaves are parked to the sides, leaving a clear 1.9 m passage.
-  for (const dz of [-19.24, -16.76]) {
+  box(-29.82, 3.86, -18, 0.14, 0.16, 3.82, entranceSteel);
+
+  // There are deliberately no door leaves or glass across the opening.
+  // The 3.6 m structural opening remains visually and physically unobstructed.
+  // Slim canopy: enough to identify the entrance, without a heavy gate-like fascia.
+  box(-28.68, 3.58, -18, 1.78, 0.13, 4.34, entranceDark);
+  box(-28.68, 3.50, -18, 1.55, 0.035, 4.12, deskWood);
+  box(-27.78, 3.28, -18, 0.12, 0.48, 4.32, entranceSteel);
+  for (const dz of [-20.08, -15.92]) {
+    box(-27.78, 1.72, dz, 0.12, 3.44, 0.12, entranceSteel);
+    box(-28.20, 3.19, dz, 0.84, 0.08, 0.08, entranceSteel);
     colliders.push({
-      minX: x - 29.80, maxX: x - 29.66,
-      minZ: z + dz - 0.28, maxZ: z + dz + 0.28, topY: 3.15
+      minX: x - 27.86, maxX: x - 27.70,
+      minZ: z + dz - 0.08, maxZ: z + dz + 0.08, topY: 3.5
     });
   }
-  // Canopy posts stand outside the marked walking lane, not in the doorway.
-  box(-28.72, 3.62, -18, 2.35, 0.18, 4.72, entranceDark);
-  box(-28.72, 3.49, -18, 2.10, 0.05, 4.48, deskWood);
-  box(-27.58, 3.14, -18, 0.16, 0.72, 4.82, entranceSteel);
-  for (const dz of [-20.20, -15.80]) {
-    box(-27.62, 1.72, dz, 0.14, 3.44, 0.14, entranceSteel);
-    box(-28.10, 3.22, dz, 1.0, 0.10, 0.10, entranceSteel);
-    colliders.push({
-      minX: x - 27.72, maxX: x - 27.52,
-      minZ: z + dz - 0.1, maxZ: z + dz + 0.1, topY: 3.5
-    });
-  }
-  box(-28.65, 0.052, -18, 2.35, 0.10, 3.45, wallPanel);
-  box(-28.65, 0.108, -18, 2.18, 0.018, 3.28, brass);
-  // Automatic-door sensor and compact warm downlights under the canopy.
-  box(-29.59, 3.28, -18, 0.16, 0.12, 0.42, entranceDark);
-  for (const dz of [-19.25, -16.75]) {
-    const fixture = addMesh(new THREE.BoxGeometry(0.36, 0.035, 0.22),
-      new THREE.MeshBasicMaterial({ color: 0xffe6bd }), -28.45, 3.49, dz);
+  // A flush threshold line marks the change of floor finish; it is not a raised step.
+  box(-29.72, 0.016, -18, 0.045, 0.024, 3.18, brass);
+  for (const dz of [-19.2, -16.8]) {
+    const fixture = addMesh(new THREE.BoxGeometry(0.22, 0.025, 0.12),
+      new THREE.MeshBasicMaterial({ color: 0xffedcf }), -28.42, 3.42, dz);
     fixture.material.toneMapped = false;
-    const light = new THREE.PointLight(0xffe6c8, 9, 5, 2);
-    light.position.set(x - 28.45, 3.22, z + dz);
+    const light = new THREE.PointLight(0xffe6c8, 5, 3.5, 2);
+    light.position.set(x - 28.42, 3.24, z + dz);
     group.add(light);
   }
 
@@ -267,8 +248,11 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   }
   box(-51.78, 0.42, -18, 0.12, 0.78, 17.15, wallPanel);
   box(-51.78, 0.84, -18, 0.14, 0.055, 17.15, accent);
-  box(-30.22, 0.42, -18, 0.12, 0.78, 17.15, wallPanel);
-  box(-30.22, 0.84, -18, 0.14, 0.055, 17.15, accent);
+  // The lower wall panels stop at both jambs; nothing bridges the doorway at ankle height.
+  for (const [center, depth] of [[-23.19, 6.57], [-12.81, 6.77]]) {
+    box(-30.22, 0.42, center, 0.12, 0.78, depth, wallPanel);
+    box(-30.22, 0.84, center, 0.14, 0.055, depth, accent);
+  }
   for (const dx of [-51.6, -30.4]) {
     box(dx, 1.95, -26.72, 0.14, 3.65, 0.16, steel);
     box(dx, 1.95, -9.28, 0.14, 3.65, 0.16, steel);
@@ -355,29 +339,27 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   const statusTexture = new THREE.CanvasTexture(statusCanvas);
   statusTexture.colorSpace = THREE.SRGBColorSpace;
   statusTexture.anisotropy = 4;
-  const statusScreen = addMesh(new THREE.PlaneGeometry(4.9, 1.62),
+  const statusScreen = addMesh(new THREE.PlaneGeometry(4.4, 1.0),
     new THREE.MeshBasicMaterial({ map: statusTexture, side: THREE.DoubleSide }),
-    -38.2, 2.64, -26.68);
+    -38.2, 2.46, -26.68);
   let statusMessage = text('network.status.ready');
   const refreshStatus = () => {
-    statusCtx.fillStyle = '#14232d';
+    statusCtx.fillStyle = '#182a33';
     statusCtx.fillRect(0, 0, 1536, 512);
-    statusCtx.strokeStyle = '#78aeb4';
-    statusCtx.lineWidth = 12;
-    statusCtx.strokeRect(20, 20, 1496, 472);
+    statusCtx.strokeStyle = '#82918f';
+    statusCtx.lineWidth = 8;
+    statusCtx.strokeRect(12, 12, 1512, 488);
     statusCtx.textAlign = 'left';
-    statusCtx.fillStyle = '#9ad6d7';
-    statusCtx.font = 'bold 58px sans-serif';
-    statusCtx.fillText('NETWORK TRAINING LAB  /  実習案内', 74, 102);
     statusCtx.fillStyle = '#f4f1e8';
-    statusCtx.font = 'bold 66px sans-serif';
-    statusCtx.fillText(statusMessage, 74, 230, 1370);
+    statusCtx.font = 'bold 82px sans-serif';
+    statusCtx.fillText(statusMessage, 70, 220, 1380);
+    statusCtx.fillStyle = '#a9c4c0';
+    statusCtx.font = 'bold 48px sans-serif';
+    statusCtx.fillText('SERVER', 74, 360);
     statusCtx.fillStyle = '#d7b777';
-    statusCtx.font = 'bold 42px sans-serif';
-    statusCtx.fillText('LANケーブル → サーバー ETH0 → L2スイッチ PORT 1〜4', 74, 337, 1380);
-    statusCtx.fillStyle = '#c2d0cf';
-    statusCtx.font = '36px sans-serif';
-    statusCtx.fillText('ケーブルを取る  /  片側を挿す  /  反対側を挿す', 74, 425, 1380);
+    statusCtx.fillText('→', 670, 360);
+    statusCtx.fillStyle = '#a9c4c0';
+    statusCtx.fillText('SWITCH', 850, 360);
     statusTexture.needsUpdate = true;
   };
   const setStatus = message => {
@@ -386,32 +368,13 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   };
   refreshStatus();
 
-  sign(3.0, 0.92, ctx => {
+  // One short sign is enough; the architecture should explain the entrance.
+  sign(3.2, 0.34, ctx => {
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#9ad6d7';
-    ctx.font = 'bold 42px sans-serif';
-    ctx.fillText('EQUIPMENT BAY  /  01', 512, 100);
     ctx.fillStyle = '#f4f1e8';
-    ctx.font = 'bold 60px sans-serif';
-    ctx.fillText('機器ラック', 512, 198);
-    ctx.fillStyle = '#d7b777';
-    ctx.font = 'bold 30px sans-serif';
-    ctx.fillText('SERVER  •  L2 SWITCH', 512, 260);
-  }, -45.2, 2.62, -26.68);
-
-  // Entrance identifier is fixed to the outer canopy fascia and faces arriving visitors.
-  sign(3.45, 0.62, ctx => {
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#b9d7d5';
-    ctx.font = 'bold 34px sans-serif';
-    ctx.fillText('PRACTICAL TRAINING FACILITY', 512, 78);
-    ctx.fillStyle = '#f4f1e8';
-    ctx.font = 'bold 68px sans-serif';
-    ctx.fillText('ネットワーク実習室', 512, 172);
-    ctx.fillStyle = '#d7b777';
-    ctx.font = 'bold 30px sans-serif';
-    ctx.fillText('NETWORK LAB  /  MISSION 01', 512, 252);
-  }, -27.46, 3.14, -18, Math.PI / 2);
+    ctx.font = 'bold 74px sans-serif';
+    ctx.fillText('ネットワーク実習室', 512, 202);
+  }, -27.70, 3.28, -18, Math.PI / 2);
 
   // 19-inch rack: mounted close to the west wall, with its equipment face looking into the room.
   const rackShift = -2.5;
@@ -471,9 +434,8 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     ctx.font = 'bold 34px sans-serif';
     ctx.fillText(sub, 512, 242);
   }, dx + rackShift, y, dz, Math.PI / 2);
-  rackPlate(1.8, 0.46, 'SERVER  /  サーバー', 'ETH0  •  LAN PORT', -46.70, 1.88, -18.8);
-  rackPlate(2.0, 0.38, 'L2 SWITCH', '4 × RJ45 PORTS', -46.70, 3.08, -16.8);
-  rackPlate(2.6, 0.38, 'RACK 01', 'NETWORK EQUIPMENT', -46.70, 3.63, -17.8);
+  rackPlate(1.8, 0.42, 'サーバー', 'ETH0', -46.70, 1.88, -18.8);
+  rackPlate(2.0, 0.38, 'L2スイッチ', '4ポート', -46.70, 3.08, -16.8);
 
   // Cable-preparation island: independent drawer pedestals, wood worktop and a clear front edge.
   for (const dx of [-38.18, -34.82]) {
@@ -703,6 +665,6 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
         pulse.position.copy(link.curve.getPointAt((pulse.userData.progress + elapsed * 0.24) % 1));
       }
     }
-    statusScreen.position.y = 2.64 + Math.sin(elapsed * 0.7) * 0.008;
+    statusScreen.position.y = 2.46 + Math.sin(elapsed * 0.7) * 0.008;
   });
 }
