@@ -4,7 +4,7 @@
 //   { target, margin?, reach?, verb, name?, run, available?, opensUi?, approach?, approachRange?, approachTarget?, approachStopDistance? }
 //   target: 位置（x と z、x と wz、position、getWorldPosition() を持つ物）
 //   margin: 物の大きさの分だけ距離を縮める値 / reach: 届く距離（省略すると既定の届く距離）
-//   approach: false なら自動接近しない / approachRange: 自動接近を始める最大距離（既定 4.5 m）
+//   approach: false なら自動接近しない / approachRange: 自動接近を始める最大距離（プレイヤー操作の既定 4.5 m）
 //   approachTarget: 近づく立ち位置（位置または (playerPosition, action) => 位置）。省略すると target
 //   approachStopDistance: approachTarget から止まる距離（既定 0.2 m）
 // stage は判定の順番を表す。
@@ -75,8 +75,13 @@ export function createActionFinder({ registries, distanceTo, reach = 1, approach
 
 // action() が毎回新しい物を返しても、対象の位置と文言が同じなら同じ操作とみなす
 // （位置を毎回作り直す登録でも、案内を毎フレーム描き直さないため）
-const samePlace = (a, b) =>
-  a === b || Boolean(a && b && a.x === b.x && (a.wz ?? a.z) === (b.wz ?? b.z));
+const samePlace = (a, b) => {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const pa = a.position ?? a, pb = b.position ?? b;
+  const az = pa.wz ?? pa.z, bz = pb.wz ?? pb.z;
+  return Number.isFinite(pa.x) && Number.isFinite(az) && pa.x === pb.x && az === bz;
+};
 const sameAction = (a, b) =>
   a === b || Boolean(a && b && samePlace(a.target, b.target) && a.verb === b.verb && a.name === b.name);
 
