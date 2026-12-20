@@ -619,13 +619,24 @@ export default function whichShoji() {
         if (run && !localFailure()) send('act', { kind, room, index, seed: run.seed, start: run.start });
         return true;
       }
+      lanternControl.addEventListener('click', () => {
+        if (!active() || !run || localFailure() || run.complete || !run.lanternFor(inventoryId())) return;
+        if (requestAction('lantern', currentRoom())) return;
+        if (run.toggleLantern('local')) publish();
+      });
       function hostAct(id, data, actor = null) {
         if (!run || run.failure || run.failureFor(id) || !data || data.seed !== run.seed || data.start !== run.start || !Number.isInteger(data.room) || !Number.isInteger(data.index)) return;
         const remote = actor ?? remotes.find(p => p.id === id && p.action?.area === SHOJI_AREA);
         if (!remote?.position) return;
         const { kind, room, index } = data;
-        if (!['discard', 'use', 'door', 'search', 'openContainer', 'break', 'charm', 'lamp'].includes(kind) || index < 0) return;
+        if (!['discard', 'use', 'door', 'search', 'openContainer', 'break', 'charm', 'lamp', 'lantern'].includes(kind) || index < 0) return;
         if (world.roomAt(remote.position) !== room) return;
+        if (kind === 'lantern') {
+          if (!run.lanternFor(id)) return false;
+          const changed = run.toggleLantern(id);
+          if (changed && mp.selfId()) publish();
+          return changed;
+        }
         if (kind === 'discard' || kind === 'use') {
           const item = run.inventoryFor(id)[index];
           if (kind === 'use' && item === 'lantern' && remote.action?.shojiCovered &&
@@ -773,9 +784,9 @@ export default function whichShoji() {
         const concealed = members.filter(peer => peer.position && peer.action?.shojiCovered === true && !run.failureFor(partyId(peer.id))).map(peer => peer.position);
 
         const lightSources = members.flatMap(peer => {
-          if (!peer.position || world.roomAt(peer.position) !== cameraRoom || peer.action?.shojiCovered || run.failureFor(partyId(peer.id))) return [];
+          if (!peer.position || world.roomAt(peer.position) !== cameraRoom || peer.action?.shojiCovered || !peer.action?.shojiLanternHeld || run.failureFor(partyId(peer.id))) return [];
           const seconds = run.lanternFor(partyId(peer.id));
-          return peer.action?.shojiLanternHeld && seconds > 0 ? [{ position: peer.position, seconds }] : [];
+          return seconds > 0 ? [{ position: peer.position, seconds }] : [];
         }).sort((a, b) => Math.hypot(a.position.x - camera.position.x, a.position.z - camera.position.z) -
           Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z));
         // All clients observe the same authoritative search transition, including AI searches.
@@ -809,6 +820,30 @@ export default function whichShoji() {
             Math.hypot(s.position.x - peer.position.x, s.position.z - peer.position.z) < 1.6);
           if (spot && !closetTransitions.some(item => item.shelter === spot)) closetTransitions.push({ shelter: spot, open: THREE.MathUtils.clamp(peer.action.shojiClosetOpen, 0, 1) });
         }
+        const heldHere = run.lanternHeld(inventoryId()) && !localCovered && !localFailure();
+        heldLantern.visible = heldHere;
+        if (heldHere) {
+          const hand = player.poseContext().rig?.rightHand;
+          const yaw = player.firstPerson() ? player.view.state.yaw : player.group.rotation.y;
+          if (hand?.isObject3D) hand.getWorldPosition(lanternHand);
+          else lanternHand.set(pos.x - Math.cos(yaw) * .24 + Math.sin(yaw) * .42, pos.y + 1.05, pos.z + Math.sin(yaw) * .24 + Math.cos(yaw) * .42);
+          heldLantern.position.copy(lanternHand); heldLantern.rotation.set(0, yaw, 0);
+        }
+        const seenLanterns = new Set();
+        for (const peer of peers) {
+          const held = peer.action?.shojiLanternHeld && !peer.action?.shojiCovered && !run.failureFor(partyId(peer.id));
+          if (!held || !peer.position) continue;
+          seenLanterns.add(peer.id);
+          let model = remoteLanterns.get(peer.id);
+          if (!model) { model = lanternModel(); scene.add(model); remoteLanterns.set(peer.id, model); }
+          const yaw = peer.heading ?? 0;
+          if (peer.rightHand?.isObject3D) peer.rightHand.getWorldPosition(lanternHand);
+          else lanternHand.set(peer.position.x - Math.cos(yaw) * .24 + Math.sin(yaw) * .42,
+            peer.position.y + (peer.avatarHeight ?? 1.7) * .65,
+            peer.position.z + Math.sin(yaw) * .24 + Math.cos(yaw) * .42);
+          model.position.copy(lanternHand); model.rotation.set(0, yaw, 0); model.visible = true;
+        }
+        for (const [id, model] of remoteLanterns) if (!seenLanterns.has(id)) model.visible = false;
         world.update(dt, camera, cameraRoom, reducedMotion.matches, run, occupiedRooms, concealed, lightSources, closetTransitions);
         for (const chest of world.chests) if (chest.pot?.justImpacted) sound.play('shoji-pot-smash', .75, undefined, chest.target);
         const vibration = shojiVibration(run.encounter, cameraRoom);
@@ -867,6 +902,10 @@ export default function whichShoji() {
         const lantern = run.lanternFor(inventoryId());
         const hint = !spectating() && localCovered && !urgent ? t('sample.shoji.shelterExit') : detail;
         instruction([hint, !spectating() && !urgent && lantern > 0 ? t('sample.shoji.lanternTime', { time: Math.ceil(lantern) }) : ''].filter(Boolean).join(' · '), urgent || spectating(), urgent);
+        const lanternSeconds = run.lanternFor(inventoryId());
+        lanternControl.hidden = !lanternSeconds || spectating() || Boolean(localFailure());
+        lanternControl.disabled = !lanternSeconds || Boolean(run.complete);
+        lanternControl.textContent = run.lanternHeld(inventoryId()) ? t('sample.shoji.lanternStow') : t('sample.shoji.lanternDraw');
         const items = run.inventoryFor(inventoryId()).map(code => ({ id: code, label: t('sample.shoji.' + code), image: images[code] }));
         if (keyShown()) items.unshift({ id: 'key', label: t('sample.shoji.keyCarried'), image: images.key });
         slots.nodes.forEach((_, i) => slots.set(i, items[i] ?? null, { disabled: Boolean(localFailure() || run.complete) }));
@@ -884,6 +923,13 @@ export default function whichShoji() {
         slots.dispose();
         inward(); back(); finish();
         sound.dispose(); ledger.dispose(); gameHud.remove(); world.dispose();
+        const disposeLantern = model => {
+          model.traverse(node => { node.geometry?.dispose(); if (Array.isArray(node.material)) node.material.forEach(material => material.dispose()); else node.material?.dispose(); });
+          model.removeFromParent();
+        };
+        disposeLantern(heldLantern);
+        for (const model of remoteLanterns.values()) disposeLantern(model);
+        remoteLanterns.clear();
       });
     }
   };
