@@ -5,3 +5,94 @@
 この文書は **現在の実装** を説明する。将来の World Runtime 構想は [world-runtime.md](world-runtime.md)、オブジェクトの分類と抽象化の判断基準は [object-model.md](object-model.md)、状態の所有者・空間境界・Git 履歴に基づく改善点は [design-review-and-history.md](design-review-and-history.md) を参照。
 
 現在のコードに、まだ存在しない `WorldObject` / `Entity` / `Component` / `LocalWorldServer` などの概念を実装済みであるかのように当てはめない。これらは段階的な設計候補である。
+
+## プロジェクトの構成
+
+metaroom は Three.js を使ったブラウザー向けの 3D 空間基盤である。現在はクライアント側の描画・プレイヤー制御・プラグイン機構と、PeerJS による P2P マルチプレイを中心に構成されている。
+
+```text
+利用アプリケーション
+├── ワールド定義（Three.js の表示物、衝突形状、座席、エリア）
+├── プラグインの選択と設定
+└── metaroom
+    ├── コア（アプリ、描画、入力、プレイヤー、UI、登録機構）
+    ├── @metaroom/avatar（アバター形式の読み込み・変換）
+    └── @metaroom/p2p（P2P 接続、状態同期、ロック）
+```
+
+`@metaroom/avatar` と `@metaroom/p2p` は、metaroom コアから独立して利用できるパッケージとして扱う。
+
+## 現在の主要な責務
+
+| 領域 | 現在の実装 | 主な責務 |
+| --- | --- | --- |
+| アプリケーション | `src/app.js` | Three.js Scene/Renderer、UI、設定、プラグインホスト、描画ループ |
+| プラグイン基盤 | `src/plugins.js` | Registry、Hooks、共有状態、プラグインの登録・解除 |
+| ワールド内の物 | `src/world/objects.js` | ObjectType から Three.js Object を生成し、配置・撤去・trait 適用 |
+| エリア | `src/world/areas.js` | 現在エリアの範囲、衝突・支持面の取得、表示対象の切り替え |
+| プレイヤー | `src/player/player.js` | ローカルプレイヤーの入力、移動、視点、着席、描画などの組み立て |
+| キャラクター共通処理 | `src/player/character.js` | ローカル・リモート・AI に共通する移動、着席、姿勢、エモート、状態再生 |
+| 移動 | `src/player/movement.js` | 歩行、走行、ジャンプ、姿勢、空間クエリとの連携 |
+| 着席 | `src/player/sitting.js` | 座席探索、着席・立ち上がりの状態遷移 |
+| 近くの操作 | `src/player/player-interaction.js` / `src/interaction/actions.js` | interactable 登録から操作候補を選び、実行 |
+| マルチプレイ | `src/plugins/multiplayer/multiplayer.js` | P2P セッション、参加者、アバター状態、共有状態、ロック |
+| シミュレーション時計 | `src/simulation-clock.js` | 描画ループとは別に定期処理を進めるための時計 |
+
+## 現在の Object / Room / Area モデル
+
+現在の `src/world/objects.js` は、クラス階層としての `WorldObject` や `Entity` を管理していない。
+
+現状は主に次の登録データと生成処理で構成される。
+
+- `object-type`：`create(params, def)` で Three.js の Object3D を生成する型。
+- `object-trait`：生成された Object3D に性質を適用する処理。
+- `object`：配置する物の ID と型、位置、回転、パラメーター、trait の値を持つ定義。
+- `room`：オブジェクト定義とエリア定義をまとめ、`loadRoom()` で登録する単位。
+- `area`：歩行可能範囲、衝突・支持面、表示グループ、ロード準備などを持つエリア定義。
+
+現在の標準 trait は `seat`、`movable`、`collider`。椅子のように `seat` と `movable` を同時に持つ物もある。プラグインは `object-trait` を追加できる。
+
+この trait は、将来検討している Entity Component と同一ではない。現状の trait は、生成済みの Three.js オブジェクトに対して登録処理を適用し、座席一覧・可動物 Map・衝突形状などの既存システムへ接続する仕組みである。状態の所有、更新順序、保存形式を備えた汎用 Component Runtime ではない。
+
+また、現在の `Room` は `defineRoom()` で作られるコンテンツ登録単位であり、Minecraft の Dimension のような独立したシミュレーション空間として実装されているわけではない。`Area` は歩行範囲や表示・ロードの切り替えを担う。ユーザーが構想している将来の `Room`（独立したワールドエリア）や `RoomGroup`、`SubRoom` と、現在の `room` / `area` は区別する。
+
+## プレイヤーとキャラクター
+
+現在の `createCharacter()` は、ローカルプレイヤー、リモート参加者、AI の仲間で共通する「1人分のキャラクター処理」を生成する関数である。Three.js の Actor を受け取り、移動・着席・姿勢・歩行・エモート・受信状態の再生をまとめる。
+
+これは将来の `AvatarEntity` クラスではない。現状はアバターの論理的な個体モデルと描画モデルが完全に分離された Entity Runtime ではなく、プレイヤー制御・Three.js 表現・通信状態が近い層で連携している。
+
+## プラグイン基盤
+
+`src/plugins.js` は、汎用的な登録先、Hooks、共有状態、プラグインのライフサイクルを提供する。
+
+- Registry：ID 付きの値を登録・取得・解除する。
+- Hooks：通知（on/emit）、値の変換（filter/applyFilters）、実行可否の判定（guard/check）。
+- Shared States：`read` / `apply` / `validate` などを持つ共有状態の定義。
+- Plugin Host：`setup(context)` を実行し、登録したフックや項目を unload 時に解除する。
+
+現在の Plugin Context は `scene`、`camera`、`player`、UI などクライアント機能と結び付いている。将来の Server Plugin や Shared Module の境界はまだ実装されていない。詳細は [plugin-api.md](plugin-api.md)。
+
+## 現在のマルチプレイ
+
+現在の multiplayer プラグインは `@metaroom/p2p` の Star Session を利用するホスト中継型の構成である。
+
+- 参加者の位置・向き・姿勢・動作は状態データとして送られ、ホストが中継する。
+- 参加者のアバターは別途交換・共有する。
+- プラグインが定義した共有状態は `StateSync` で同期する。
+- `SharedLocks` と共有状態の検証を使い、家具などの同時操作を調整する。
+
+ただし、現在のホストは汎用的なワールドシミュレーション全体を権威的に実行しているわけではない。家具の移動などは各プラグインが状態を定義し、ホスト側の検証・ロックを利用する。アバターの移動・姿勢はキャラクター状態の送受信・再生として扱われる。機能ごとに状態の所有者と確定者が異なるため、今後の World Runtime 設計ではこの実態を踏まえて責任を整理する。
+
+## 描画とシミュレーション
+
+Three.js の Scene / Object3D は現在のワールド構築と表示の中心にある。`static-batch.js` など、描画効率を目的とした仕組みもある。
+
+`createSimulationClock()` は setTimeout ベースで約 33 ms 間隔の tick を提供し、描画フレームとは別に処理を進められる。ただし、これが現時点でワールド全体の Entity/System を更新する汎用 Simulation Runtime になっているわけではない。
+
+## 将来の設計文書
+
+- [world-runtime.md](world-runtime.md)：Local / Remote の実行境界、P2P の位置付け、プロトコルと移行方針。
+- [object-model.md](object-model.md)：WorldObject / Entity の分類候補、Interface・Component の導入基準。
+
+将来構想と現状実装を混同せず、既存機能を壊さない段階的な移行を前提とする。
