@@ -545,7 +545,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
 
     // A small ceramic vase gives the table a focal point without blocking sightlines.
     upperKit.mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.19, 12),
-      shoji.ceramic, dx, 0.66, -21.28);
+      shoji.porcelain, dx, 0.66, -21.28);
     upperKit.mesh(new THREE.SphereGeometry(0.055, 10, 8),
       shoji.gold, dx, 0.78, -21.28);
   }
@@ -620,6 +620,21 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   shrub(decorKit, garden, -8.9, -15.1, 1);
   lamp(decorKit, garden, -27.15, -13.45);
   lamp(decorKit, garden, -8.85, -13.45);
+
+  // A smaller hotel chandelier gives the VIP mezzanine its own warm focal point.
+  createHotelChandelier(group, {
+    x: x - 18, y: 5.18, z: z - 23.0, ceiling: 6.28, scale: 0.72,
+    metalMaterial: paleGold, shadeMaterial: neon
+  });
+
+  // The mezzanine columns terminate in layered capitals and plinths, tying
+  // the balcony structure into the same Art-Deco language as the entrance.
+  for (const [dx, dz] of [[-28.1, -25.9], [-8.0, -25.9], [-28.1, -20.0], [-8.0, -20.0]]) {
+    upperKit.box(dx, 1.88, dz, 0.42, 3.72, 0.42, shoji.lacquer);
+    upperKit.box(dx, 3.66, dz, 0.62, 0.16, 0.62, shoji.gold);
+    upperKit.box(dx, 0.16, dz, 0.62, 0.22, 0.62, shoji.gold);
+    upperKit.box(dx, 3.79, dz, 0.50, 0.08, 0.50, paleGold);
+  }
 
   // A quiet dry-garden vignette borrows the raked-gravel sheet and moss palette.
   const gravel = decorKit.mesh(new THREE.PlaneGeometry(2.1, 3.2), shoji.gravel, -27.55, 0.018, -20.2);
