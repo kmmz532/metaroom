@@ -159,7 +159,7 @@ function releaseNetworkCable(player) {
   if (player?.emote?.id === NETWORK_CABLE_EMOTE_ID) player.playEmote?.(null, null);
 }
 
-export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders }) {
+export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders, localPlayer = null }) {
   // Architectural palette: warm plaster, mineral floor, timber worktop and painted steel.
   const finish = (color, kind, options = {}) => surface(new THREE.MeshStandardMaterial({
     color, roughness: 0.88, ...options
