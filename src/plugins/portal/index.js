@@ -37,6 +37,7 @@ export function createPortals({
   canUse: canUseAll = () => true,
   advanceGait = () => {},
   speed = 1.6,
+  approachRange = 4.5,
   hooks
 }) {
   let area = initialArea;
@@ -53,7 +54,7 @@ export function createPortals({
   }
   const otherArea = (portal, from) => (portal.areas[0] === from ? portal.areas[1] : portal.areas[0]);
 
-  function canUse(id) {
+  function canApproach(id) {
     const portal = byId.get(id);
     return Boolean(
       portal &&
@@ -64,9 +65,26 @@ export function createPortals({
         !posture.isSitting?.() &&
         player.position.y === 0 &&
         canUseAll() &&
-        (portal.canUse?.() ?? true) &&
-        distanceTo(portal) <= (portal.reach ?? 0.62)
+        (portal.canUse?.() ?? true)
     );
+  }
+  function canUse(id) {
+    const portal = byId.get(id);
+    return Boolean(canApproach(id) && distanceTo(portal) <= (portal.reach ?? 0.62));
+  }
+  // その場で使える出入口だけでなく、自動接近すれば使える出入口も選ぶ。
+  function approachable(maxDistance = approachRange) {
+    let best = null;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const portal of portals) {
+      if (!canApproach(portal.id)) continue;
+      const distance = distanceTo(portal);
+      if (distance <= maxDistance && distance < bestDistance) {
+        bestDistance = distance;
+        best = portal;
+      }
+    }
+    return best;
   }
   // 使える出入口のうち、最も近いもの
   function nearby() {
@@ -167,7 +185,9 @@ export function createPortals({
     current: () => active,
     list: () => [...portals],
     canUse,
+    canApproach,
     nearby,
+    approachable,
     use,
     distanceTo: (id) => distanceTo(byId.get(id))
   };
@@ -197,10 +217,13 @@ export default function portal({ actions = true, ...options }) {
         context.register('interactable', 'portal', {
           stage: 'first',
           action: () => {
-            const near = api.nearby();
+            const near = api.approachable(approachRange);
             if (!near) return null;
             return {
-              target: near.anchor,
+              target: anchorOf(near),
+              reach: near.reach ?? 0.62,
+              approach: true,
+              approachRange,
               verb: call(near.verb) ?? context.t('worldLink.verb'),
               name: call(near.name) ?? near.id,
               run: () => api.use(near.id)
