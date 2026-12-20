@@ -48,11 +48,13 @@ test('every exhibit can be operated and has its text in both languages', () => {
     localPlayer.group.position.set(90.5, 0, -41.5);
     assert.equal(reaction.active(), true);
     assert.equal(flock.active(), false);
-    assert.equal(reaction.update({ record: { position: new THREE.Vector3(90.5, 0, -39.8) } }, 'auto', 1 / 60).order, 'follow');
+    assert.equal(reaction.update({ position: new THREE.Vector3(90.5, 0, -39.8) }, 'auto', 1 / 60).order, 'follow');
+    assert.equal(reaction.present(), true);
     localPlayer.group.position.set(89.5, 0, -74.5);
     assert.equal(reaction.active(), false);
     assert.equal(flock.active(), true);
-    assert.equal(flock.update({ record: { position: new THREE.Vector3(89.5, 0, -72.9) } }, 'auto', 1 / 60).order, 'follow');
+    assert.equal(flock.update({ position: new THREE.Vector3(89.5, 0, -72.9) }, 'auto', 1 / 60).order, 'follow');
+    assert.equal(flock.present(), true);
     localPlayer.group.position.set(0, 0, 0);
     for (const [id, { action }] of exhibits) {
       for (let i = 0; i < 6; i++) {
