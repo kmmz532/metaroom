@@ -229,6 +229,12 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       if (eliminated.has(id) || failure || complete || encounter || room !== next || !plan[room]?.amulet || inventory.length >= 4 || charmsTaken.has(room)) return false;
       inventory.push('charm'); charmsTaken.add(room); return true;
     },
+    talismanUnavailableReason(room = next) {
+      if (!encounter) return 'no-encounter';
+      if (encounter.kind === 'chase') return 'chase';
+      if (encounter.room !== room) return 'other-room';
+      return null;
+    },
     useItem(index, recover, id = 'local', room = next) {
       const inventory = bagFor(id), item = inventory[index];
       if (eliminated.has(id) || failure || complete) return false;
@@ -236,7 +242,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
         if (!recover(40)) return false;
       } else if (item === 'talisman') {
         // An active defense, not a spare life. It does not stop the pursuer.
-        if (!encounter || encounter.kind === 'chase' || encounter.room !== room) return false;
+        if (this.talismanUnavailableReason(room)) return false;
         finishEncounter();
       } else if (item === 'lantern') {
         if (lanterns.has(id)) return false;
