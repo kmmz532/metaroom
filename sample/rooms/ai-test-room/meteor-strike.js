@@ -376,8 +376,8 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       drawTarget();
       drawRanking();
     }
-    if (players.includes(AI_ID) && (!group.visible || ai()?.isEnabled?.() !== true || ai()?.isAuto?.() !== true))
-      leaveAI(AI_ID);
+    if (state === 'playing' && players.includes(AI_ID) &&
+      (!group.visible || ai()?.isEnabled?.() !== true || ai()?.isAuto?.() !== true)) leaveAI(AI_ID);
     // Keep the host's match clock running even outside the gallery.
     if (!group.visible && !(versus && connected() && isHost() && state === 'playing')) return;
     const currentSpeed = state === 'playing' ? speed() : 0.45;
