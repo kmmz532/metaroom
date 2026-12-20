@@ -225,7 +225,7 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   for (let i = 0; i < 14; i++) {
     rackBox(-47.55, 0.56 + i * 0.22, -20.0, 1.05, 0.025, 0.018, steel);
   }
-  for (const dz of [-19.55, -16.05]) {
+  for (const dz of [-20.18, -15.42]) {
     for (let i = 0; i < 5; i++) {
       const loop = rackMesh(new THREE.TorusGeometry(0.14, 0.025, 8, 24), brass,
         -46.95, 1.65 + i * 0.31, dz);
@@ -273,8 +273,8 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     ctx.font = 'bold 34px sans-serif';
     ctx.fillText(sub, 512, 242);
   }, dx + rackShift, y, dz, Math.PI / 2);
-  rackPlate(1.8, 0.52, 'SERVER  /  サーバー', 'ETH0  •  LAN PORT', -46.60, 1.70, -18.8);
-  rackPlate(2.0, 0.56, 'L2 SWITCH', '4 × RJ45 PORTS', -46.60, 2.98, -16.8);
+  rackPlate(1.8, 0.46, 'SERVER  /  サーバー', 'ETH0  •  LAN PORT', -46.60, 1.88, -18.8);
+  rackPlate(2.0, 0.38, 'L2 SWITCH', '4 × RJ45 PORTS', -46.60, 3.08, -16.8);
   rackPlate(2.6, 0.62, 'RACK 01', 'NETWORK EQUIPMENT', -46.60, 3.54, -17.8);
 
   // Cable-preparation island: independent drawer pedestals, wood worktop and a clear front edge.
@@ -310,7 +310,11 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     cableCoil.add(plug);
   }
 
-  sign(2.1, 0.66, ctx => {
+  // A small angled counter sign has a real foot and two supports; it is not floating above the desk.
+  box(-36.5, 0.94, -22.16, 2.25, 0.06, 0.18, blackSteel);
+  box(-37.35, 1.12, -22.16, 0.07, 0.34, 0.07, steel);
+  box(-35.65, 1.12, -22.16, 0.07, 0.34, 0.07, steel);
+  sign(2.1, 0.62, ctx => {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#f4f1e8';
     ctx.font = 'bold 46px sans-serif';
@@ -318,7 +322,7 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     ctx.fillStyle = '#9ad6d7';
     ctx.font = 'bold 40px sans-serif';
     ctx.fillText('ケーブル準備台', 512, 246);
-  }, -36.5, 0.94, -22.08);
+  }, -36.5, 1.12, -22.16);
 
   // Keep the equipment and cable work areas physically separate. A regression guard catches
   // future coordinate edits that accidentally put the two workstations into each other.
@@ -357,13 +361,6 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     }
     cableVisuals = [];
   };
-  const serverLed = new THREE.MeshStandardMaterial({
-    color: 0x34443e, emissive: 0x06110e, emissiveIntensity: 0.18
-  });
-  // Reuse the server LED material created at the front of the server.
-  const serverFrontLed = group.children.find(object =>
-    object.isMesh && object.material === serverLed
-  );
   const serverEndpoint = {
     kind: 'server',
     position: new THREE.Vector3(x - 49.22, 1.18, z - 18.8),
