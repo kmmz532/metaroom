@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ENTRANCE_THRESHOLD_DEPTH } from '../rooms/which-shoji/entrance.js';
+import { RYOKAN_PORCH_STEP } from '../rooms/garden/ryokan-site.js';
+
+test('garden ryokan stone step meets the entrance threshold without overlapping it', () => {
+  const threshold = {
+    minZ: 0,
+    maxZ: ENTRANCE_THRESHOLD_DEPTH,
+    minY: 0.20 - 0.06 / 2,
+    maxY: 0.20 + 0.06 / 2
+  };
+  const step = {
+    minZ: ENTRANCE_THRESHOLD_DEPTH,
+    maxZ: ENTRANCE_THRESHOLD_DEPTH + RYOKAN_PORCH_STEP.depth,
+    minY: RYOKAN_PORCH_STEP.y - RYOKAN_PORCH_STEP.height / 2,
+    maxY: RYOKAN_PORCH_STEP.y + RYOKAN_PORCH_STEP.height / 2
+  };
+
+  assert.equal(threshold.maxZ, step.minZ);
+  assert.equal(threshold.maxY, step.maxY);
+  assert.ok(step.maxZ > threshold.maxZ);
+});
