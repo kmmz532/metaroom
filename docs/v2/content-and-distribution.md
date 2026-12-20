@@ -8,10 +8,11 @@
 
 | Package | 内容 |
 | --- | --- |
-| MetaRoom Core | 描画、入力、UI、Runtime、通信、ローダー |
+| MetaRoom Core | World Runtime、共通Asset Lifecycle、描画・入力基盤、Plugin Host等。特定形式のLoaderを全て内蔵するとは限らない |
 | World Package | ワールド定義、Object / Group 構成、ルール、依存アセット |
 | Asset Package | モデル、テクスチャ、音声など |
 | Avatar Package | アバターのモデル、メタデータ、表現設定 |
+| Avatar Format Provider | VRM / MMD / FBX / glTF等の形式別Loader・変換処理。Plugin / Plugin Packとして提供する候補 |
 | Plugin Package | 拡張機能、対応 Runtime、必要権限 |
 | Plugin Pack | 複数Pluginの構成・Version条件・依存情報をまとめた配布単位 |
 | Server Runtime / Package | 運営者が選択する実行環境やワールド固有ルール |
@@ -19,6 +20,9 @@
 必ず別サーバーや別リポジトリに分けるという意味ではない。重要なのは Core 更新とコンテンツ更新を独立させられること。
 
 ## 3. アバターライブラリ
+
+Avatarの共通Runtime・AvatarEntityの識別契約と、Avatar Management UI、Format Loaderは別の責務として扱う。VRM / MMD等の形式対応は必要な利用者だけが追加できるFormat Provider Pluginとする案を検討する。詳細は [core-boundaries.md](core-boundaries.md) を参照。
+
 
 アバターを Core の avatars/ に無制限に同梱しない。
 
