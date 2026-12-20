@@ -120,9 +120,10 @@ test('the eating action raises the right hand from the chest to the mouth', () =
   const headPosition = head.getWorldPosition(new THREE.Vector3());
 
   assert.ok(eating.weight > 0);
+  action.face(0.9, { actor });
   assert.ok(face.morphTargetInfluences[0] > 0, 'mouth morph opens for the bite');
   const firstChewAmount = face.morphTargetInfluences[0];
-  action.aim(1.08, { rig, actor, prone: 0 });
+  action.face(1.08, { actor });
   const nextChewAmount = face.morphTargetInfluences[0];
   assert.notEqual(nextChewAmount, firstChewAmount, 'mouth morph changes with the chewing rhythm');
   assert.ok(eating.rightTarget.distanceTo(headPosition) < earlyTarget.distanceTo(headPosition));
@@ -134,6 +135,7 @@ test('the eating action raises the right hand from the chest to the mouth', () =
   assert.ok(biteMark?.visible);
   assert.ok(fruit.scale.x < 1);
   const lateTarget = action.aim(2.2, { rig, actor, prone: 0 }).rightTarget;
+  action.face(2.2, { actor });
   assert.ok(lateTarget.distanceTo(earlyTarget) < eatingTarget.distanceTo(earlyTarget));
   assert.equal(heldApple.visible, false);
   assert.equal(face.morphTargetInfluences[0], 0, 'mouth morph returns to its original value');
