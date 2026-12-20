@@ -59,9 +59,10 @@ test('reset sends the next state', () => {
 test('compactAction drops only core fields that hold their default', () => {
   const action = {
     steps: 0, id: null, t: 0, floor: false, tuck: 0, blink: true, look: [0, 0], face: {}, hidden: [], params: null,
-    carry: null, area: 'room'
+    avatarScale: 1, carry: null, area: 'room'
   };
   assert.deepEqual(compactAction(action), { steps: 0, carry: null, area: 'room' });
   assert.deepEqual(compactAction({ blink: false, look: [0, 0.1], hidden: [2] }), { blink: false, look: [0, 0.1], hidden: [2] });
+  assert.deepEqual(compactAction({ avatarScale: 1.25 }), { avatarScale: 1.25 });
   assert.equal(compactAction(null), null);
 });
