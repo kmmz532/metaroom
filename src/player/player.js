@@ -54,6 +54,7 @@ const KEYBINDS = {
   right: ['KeyD', 'right', 'move'],
   sprint: ['Shift', 'sprint', 'move'],
   sneak: ['KeyC', 'sneak', 'move'],
+  crouch: ['Control', 'crouch', 'move'],
   jump: ['Space', 'jump', 'move'],
   sit: ['KeyX', 'sit', 'posture'],
   prone: ['KeyZ', 'prone', 'posture'],
