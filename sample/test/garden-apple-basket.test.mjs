@@ -5,7 +5,8 @@ import {
   APPLE_COUNT,
   clampAppleCount,
   createAppleBasket,
-  createAppleEatingAction
+  createAppleEatingAction,
+  createAppleBasketAiGame
 } from '../rooms/garden/apple-basket.js';
 
 test('the basket starts with three apples and hides one each time it is consumed', () => {
@@ -61,6 +62,45 @@ test('the eating action raises the right hand from the chest to the mouth', () =
 
   assert.ok(eating.weight > 0);
   assert.ok(eating.rightTarget.distanceTo(headPosition) < earlyTarget.distanceTo(headPosition));
-  assert.ok(action.duration >= 1.5);
+  assert.ok(action.duration >= 2);
+  const lateTarget = action.aim(2.2, { rig, actor, prone: 0 }).rightTarget;
+  assert.ok(lateTarget.distanceTo(earlyTarget) < eating.rightTarget.distanceTo(earlyTarget));
   assert.equal(action.showHands, true);
+});
+
+test('MetAI walks to the basket, eats one apple and observes a cooldown', () => {
+  const parent = new THREE.Group();
+  const basket = createAppleBasket(parent);
+  const position = basket.root.position.clone();
+  const actor = { position };
+  const companion = { actor: () => actor, isAuto: () => true };
+  let area = 'garden';
+  let time = 0;
+  const game = createAppleBasketAiGame({
+    ai: () => companion,
+    basket,
+    area: () => area,
+    world: () => ({ boxes: () => [], bounds: { minX: -30, maxX: 30, minZ: -60, maxZ: 10 } }),
+    now: () => time
+  });
+
+  assert.equal(game.active(), true);
+  const first = game.update({ position }, 'follow', 0.1, {});
+  assert.equal(basket.remaining, 2);
+  assert.equal(first.action.id, 'garden-eat-apple');
+  game.update({ position }, 'wait', 1, {});
+  const finished = game.update({ position }, 'wait', 1.2, {});
+  assert.deepEqual(finished.action, {});
+  assert.equal(game.active(), false);
+
+  time += 1000;
+  assert.equal(game.active(), false);
+  time += 45000;
+  assert.equal(game.active(), true);
+
+  companion.isAuto = () => false;
+  assert.equal(game.active(), false);
+  area = 'lobby';
+  assert.equal(game.active(), false);
+  basket.dispose();
 });
