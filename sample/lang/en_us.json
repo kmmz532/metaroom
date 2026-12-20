@@ -116,6 +116,8 @@
   "sample.shoji.lanternActive": "A lantern is already lit.",
   "sample.shoji.lanternSheltered": "Light the lantern after leaving the hiding place.",
   "sample.shoji.lanternTime": "Lantern: {time}s left",
+  "sample.shoji.lanternStow": "Stow lantern",
+  "sample.shoji.lanternDraw": "Hold lantern",
   "sample.shoji.failed": "Run failed",
   "sample.shoji.cleared": "Escaped the inn",
   "sample.shoji.retry": "Retry from room {room}",
