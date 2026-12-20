@@ -116,6 +116,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     state = 'playing';
     round = 0;
     roundTime = 0;
+    publishClock = 0;
     angle = -Math.PI / 2;
     paintLamps();
     buttonMaterial.color.setHex(0xf5bd68);
@@ -263,6 +264,18 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       if (flash <= 0) cometMaterial.color.setHex(0xffffff);
     }
     if (state === 'playing' && versus && connected() && isHost()) {
+      // Departed guests must not hold up the remaining players.
+      const active = new Set([selfId(), ...mp().members()]);
+      const remaining = players.filter(id => active.has(id));
+      if (remaining.length !== players.length) {
+        players = remaining;
+        struck = struck.filter(id => active.has(id));
+        if (struck.length >= players.length) {
+          advance();
+          return;
+        }
+        publish();
+      }
       roundTime += dt;
       publishClock += dt;
       if (publishClock >= 0.25) {
