@@ -64,8 +64,15 @@ test('the eating action raises the right hand from the chest to the mouth', () =
   assert.ok(eating.weight > 0);
   assert.ok(eating.rightTarget.distanceTo(headPosition) < earlyTarget.distanceTo(headPosition));
   assert.ok(action.duration >= 2);
+  const heldApple = hand.children.find(child => child.name === 'garden-held-apple');
+  assert.ok(heldApple?.visible);
+  const fruit = heldApple.children[0];
+  const biteMark = heldApple.children.find(child => child.geometry?.type === 'SphereGeometry' && child !== fruit && child.position.z > 0.05);
+  assert.ok(biteMark?.visible);
+  assert.ok(fruit.scale.x < 1);
   const lateTarget = action.aim(2.2, { rig, actor, prone: 0 }).rightTarget;
   assert.ok(lateTarget.distanceTo(earlyTarget) < eatingTarget.distanceTo(earlyTarget));
+  assert.equal(heldApple.visible, false);
   assert.equal(action.showHands, true);
 });
 
@@ -89,7 +96,10 @@ test('MetAI walks to the basket, eats one apple and observes a cooldown', () => 
   const first = game.update({ position }, 'follow', 0.1, {});
   assert.equal(basket.remaining, 2);
   assert.equal(first.action.id, 'garden-eat-apple');
-  game.update({ position }, 'wait', 1, {});
+  game.update({ position }, 'wait', 0.4, {});
+  assert.equal(basket.remaining, 3, 'the apple stays in the basket until the bite');
+  game.update({ position }, 'wait', 0.3, {});
+  assert.equal(basket.remaining, 2);
   const finished = game.update({ position }, 'wait', 1.2, {});
   assert.deepEqual(finished.action, {});
   assert.equal(game.active(), false);
