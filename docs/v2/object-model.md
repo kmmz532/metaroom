@@ -1,66 +1,70 @@
-# v2 Object Model
+# World / Object Model
 
-## 1. 目的
+## 1. Worldの構造
 
-ワールドに配置される物の分類、個体状態、階層構造、編集・再利用の方法を定義する。表示用 Three.js Object と、保存・同期する論理データを分ける。
+Worldは一つの仮想空間を識別する単位とする。内部の空間構成は次の概念を候補とし、各概念の責務を分けて定義する。
 
-## 2. オブジェクト指向を基本にする方針
+| 概念 | 責務 | 状態 |
+| --- | --- | --- |
+| World | World ID、設定、ルート構造 | 方針 |
+| RoomGroup | 複数Roomの編成 | 方針 |
+| Room | コンテンツ、入退場、保存・ロード境界 | 候補 |
+| SubRoom | Room内の区画・子空間 | 未決定 |
+| Area | 移動・衝突・表示・ロード範囲 | 現行実装あり（意味は要整理） |
+| Level | 階層・高さ帯の識別 | 候補 |
+| Surface | 床面・支持面の識別 | 現行コードに関連概念あり |
 
-MetaRoom v2 は、オブジェクト指向を避けることを目標にしない。World、Room、Entity、Avatar、Door、Chair など、ドメイン上の概念を対応するクラスとして表現することを基本候補とする。状態と振る舞いがまとまっている方が理解・探索・変更しやすい領域では、通常のクラスとメソッドを積極的に使う。
+Roomは建物内の部屋に限定しない。独立した座標系・シミュレーション・永続化を持つかはRoomの責務として今後決める。RoomGroupは複数Roomの編成単位であり、空間的な親子関係を必須としない。
 
-一方、全てをクラス階層に押し込むこともしない。横断的な処理、静的データ、大量の単純な状態、ネットワーク契約などは、専用のデータ構造や処理機構の方が適切な場合がある。
+SubRoomは必要性が未確定の概念である。編集上の区画ならAreaとの違いを定義し、独立したロード・権限・参加者・Simulation境界が必要ならRoomとの役割を比較する。
 
-- 継承は「何の種類か」を表す安定した共通責務に使う。
-- Entityの状態遷移や操作は、意味が明確ならEntityのメソッドとして表現できる。
-- 複数の型に同じ機能を組み合わせる必要がある場合に限り、Component / Capabilityを検討する。
-- 多数のEntityを横断して処理する方が効率的・明快な場合は、Runtime側の専用処理を使う。
-- 単なるデータ保持に十分なものを、無理に振る舞いを持つクラスにしない。
+### 空間問い合わせ
 
-ECSを全面採用することも、全てを巨大な継承階層にすることも前提にしない。性能は「オブジェクト指向かどうか」だけでは決まらない。実体化数、更新対象数、メモリ配置、割り当て頻度、描画・同期負荷を測定して判断する。
+移動、着席、操作、衝突では共通のSpatial Queryを利用する方向とする。
 
-## 3. クラスと実行環境の分離
+- 同じXZ座標にある上下階のSurfaceを区別する。
+- Surface / Levelの識別と、表示用Groupの階層を分ける。
+- Areaは空間問い合わせ・ロード範囲、ObjectGroupは編集用の親子関係を表す。
+- 見た目の階層から歩行可能性や衝突範囲を推測しない。
 
-内部実装ではクラスを使ってよいが、保存・ネットワーク上の契約をJavaScript / TypeScriptのクラスインスタンスに依存させない。
+現行の `defineRoom()` が登録するroomはコンテンツ登録単位であり、将来のWorld Roomと同一とは限らない。現行areaも歩行範囲、衝突・支持面、表示・ロード準備を扱う。既存API名を新概念にそのまま割り当てず、移行時に対応関係を確認する。
 
-例えば `Door.open()` のようなドメイン操作を提供しても、その内部から Three.js の Object3D を直接変更したり、DOMやブラウザーAPIを呼び出したりしない。共有状態の変更はRuntimeの検証・Authorityの境界を通す。
+## 2. ドメインモデルとオブジェクト指向
 
-- Domain Object：状態とドメイン上の振る舞いを表現する。
-- World / Room：所属、検索、ライフサイクルなどを管理する。
-- World Runtime：Command検証、状態確定、シミュレーションを担う。
-- Client Presentation：論理状態をThree.js等の表示へ変換する。
-- Protocol：ID、型ID、Schema Version、Transform、Command、Event、Snapshot等の言語非依存データを定義する。
+World、Room、Entity、Avatar、Door、Chairなどは、責務と振る舞いがまとまる範囲で通常のクラスとして表現する。全てを深い継承階層やECSへ統一しない。
 
-これにより、LocalWorldServerとRemoteWorldServerが異なる言語で実装されても、同じワールドデータと操作の意味を扱えるようにする。
+- 継承：安定した「種類」と共通責務を表す場合。
+- Component / Capability：複数型で独立した状態・設定・ライフサイクルを共有する場合。
+- 横断処理：Collision、Spatial Query、描画更新、Replicationなど、複数Entityを処理する場合はRuntime側へまとめる。
+- 単純なデータ：振る舞いを持たせる必要がなければデータ構造として扱う。
 
-## 4. Object の分類候補
+内部実装のクラスと、保存・通信に使うデータ契約を分ける。ProtocolはID、型ID、Schema Version、Transform、Command、Event、Snapshotなどを言語非依存で定義する。
 
-```text
+## 3. Objectの分類
+
+~~~text
 WorldObject
 ├── StaticObject
 └── Entity
     ├── EntityObject
     └── AvatarEntity
-```
+~~~
 
-- **WorldObject**：ワールド内の物の共通基底候補。ID、型、所属など本当に共通する情報だけを持つ。
-- **StaticObject**：固定レイアウトの一部で、個体 Entity として独立管理する必要がない物。
-- **Entity**：個別 ID、状態、生成・破棄、操作やシミュレーションを独立管理する価値がある存在。
-- **EntityObject**：家具、アイテム、装置など Avatar 以外の Entity。
-- **AvatarEntity**：プレイヤーや NPC のキャラクター Entity。
+- **WorldObject**：ID、型、所属など、共通する情報を持つ基底候補。
+- **StaticObject**：固定レイアウトの一部で、個体Entityとして管理する必要がない物。
+- **Entity**：個別ID、状態、生成・破棄、操作、Simulationを独立管理する存在。
+- **EntityObject**：家具、アイテム、装置などAvatar以外のEntity。
+- **AvatarEntity**：プレイヤーやNPCのキャラクターEntity。
 
-動くかどうかだけで Static / Entity を分けない。固定ドアでも独立状態・同期・権限が必要なら Entity の候補になる。最終境界は状態の所有者、保存、同期、ライフサイクルから決める。
+Static / Entityは動くかどうかだけで分けない。固定ドアでも、独立した状態・同期・権限が必要ならEntityの候補になる。
 
-## 5. オブジェクトの振る舞いと横断処理
+共有状態を変更する操作は、必要に応じてCommandを発行し、RuntimeまたはAuthorityが検証・確定する。Entityメソッドが表示や共有状態を直接書き換えることを前提にしない。
 
-例として Door は開閉状態と開閉操作を持つクラスとして表現できる。Avatarは移動・姿勢・エモート等のドメイン上の状態と操作を持てる。ただし、操作が共有状態を変更する場合、メソッド呼び出しが即座に確定状態を書き換えるとは限らない。Commandを発行し、RuntimeまたはAuthorityが検証・確定する構成も許容する。
+## 4. ObjectGroup
 
-Collision、Spatial Query、描画更新、ネットワーク配信のように多数のオブジェクトを横断する処理は、個々のEntityの毎フレームメソッドに分散させず、Runtimeや専用の処理機構にまとめることができる。
+ObjectGroupは、建物、階、内装、家具セット、機械などをまとめる、ネスト可能な編集・Transform単位である。
 
-## 6. ObjectGroup（ネスト可能なグループ）
-
-ObjectGroup は、建物、階、内装、家具セット、機械一式など、複数 Object を一まとまりとして扱うための階層・編集・Transform の単位である。
-
-```text
+~~~text
 Room
 └── Casino (ObjectGroup)
     ├── Foundation (StaticObject)
@@ -73,88 +77,65 @@ Room
     └── SecondFloor (ObjectGroup)
         ├── Floor (StaticObject)
         └── Stair (EntityObject)
-```
+~~~
 
-Group は Group を子に持てる。Object / Group は原則として一つの親を持ち、親子循環を禁止する。複数親から同じ Object を所有する構造にはしない。個々の Object ID は Group に吸収せず維持する。
+GroupはGroupを子に持てる。Object / Groupは原則として一つの親を持ち、親子循環を禁止する。各Object IDはGroupに吸収せず維持する。初期方針では子孫を同一Room内に置く。
 
-### Group の責務
+### データと操作
 
-候補となるデータ：
+Groupのデータ候補はGroup ID、Parent ID、子の順序、ローカルTransform、編集用メタデータ。
 
-- Group ID
-- Parent ID
-- 子の順序と所属
-- ローカル Transform
-- 名前など編集用メタデータ
-
-Group は通常 Entity ではない。ゲームプレイ上の独立状態、権限、ライフサイクルを持つ必要が確認された場合だけ Entity 化を検討する。内部実装をクラスにするか、単純なデータモデルにするかは、必要な振る舞いと編集操作に基づいて決める。
-
-### 必要な操作
-
-- Group 全体の移動・回転・拡縮
-- 子 Object の個別選択・移動・削除
+必要な操作：
+- Group全体の移動・回転・拡縮
+- 子Objectの個別選択・移動・削除
 - Group / 子孫の複製
-- Object / Subgroup の別 Group への移動
-- Group 削除と Ungroup（子を残して親だけ解除）
-- Group 単位の保存・ロード
+- Object / Subgroupの別Groupへの移動
+- 子を残して親を解除するUngroup
+- Group単位の保存・ロード
 
-### Reparent と Transform
+### Reparent
 
-親変更では Keep World Transform と Keep Local Transform を区別する。
+親変更ではTransformの扱いを指定する。
 
-- **Keep World Transform**：ワールド上の位置・回転・スケールを保ち、新しい親相対の Transform を再計算。
-- **Keep Local Transform**：ローカル値を保ち、新しい親の下でワールド Transform を変化させる。
+- **Keep World Transform**：ワールド上の位置・回転・スケールを維持し、新しい親相対の値を再計算する。
+- **Keep Local Transform**：ローカル値を維持し、新しい親の下でワールドTransformを変える。
 
-編集操作では Keep World Transform を標準候補とする。非一様 Scale と回転の組み合わせなど、行列分解上の制約は別途定義する。
+編集時はKeep World Transformを標準候補とする。非一様Scaleと回転の組み合わせなど、行列分解の制約は別途定義する。
 
-### 削除と複製
+### Clone / Delete
 
-Delete Group（子孫も削除）と Ungroup は別操作。複製時は複製 Group と子孫 Object に新 ID を割り当てる。内部参照（接続先、Seat、Controller 等）は複製内の対象へ再マッピングし、外部参照は参照種別ごとに共有するか判断する。
+Delete Group（子孫も削除）とUngroupは別操作。複製時はGroupと子孫Objectに新IDを割り当てる。内部参照（接続先、Seat、Controller等）は複製内の対象へ再マッピングし、外部参照は参照種別ごとに扱いを決める。
 
-### RoomGroup との違い
+Groupは通常Entityではない。独立したゲーム状態、権限、ライフサイクルを持つ必要が生じた場合にEntity化を検討する。
 
-- RoomGroup：複数 Room をまとめるワールド構成上の単位。
-- ObjectGroup：一つの Room 内の Object / ObjectGroup をまとめる編集・Transform 単位。
+## 5. Prefab / Assembly
 
-両者は対象とライフサイクルが異なるため、統合しない。初期方針では ObjectGroup の子孫は同一 Room 内に置く。
-
-## 7. Prefab / Assembly
-
-Group と Prefab は別概念とする。
-
-- **ObjectGroup**：配置済みオブジェクトの階層と編集単位。
+- **ObjectGroup**：配置済みObjectの階層と編集単位。
 - **Prefab / Assembly**：再利用する構成テンプレート。
-- **Instance**：Prefab から生成された配置物。
+- **Instance**：Prefabから生成された配置物。
 
-Prefab の元定義とのリンク、部分上書き、更新、独立化は未決定。まず ObjectGroup の編集・保存を成立させ、再利用の必要が確認されてから Prefab を設計する。
+Prefab元定義とのリンク、部分上書き、更新、独立化は未決定。まずObjectGroupの編集・保存を成立させ、再利用の具体的な要件が確認できてから設計する。
 
-## 8. Component / System
+## 6. Component / System
 
-Component は複数の型で再利用され、独立した状態・設定・ライフサイクルを持つまとまりに限る。単一フラグや小さな関数を Component 化しない。
+Componentは複数型で再利用され、独立した状態・設定・ライフサイクルを持つ機能に使う。Systemは複数Object / Entityを横断する処理に使う。単一フラグや小さな関数をComponent化しない。
 
-System は複数 Object / Entity を横断する処理に使う。ObjectGroup があるからといって Group 自体を System / Component にしない。
+## 7. 表示・Avatar
 
-## 9. 描画階層との分離
+論理的なObjectGroupやEntityをThree.js Group / Object3Dそのものとして保存・通信しない。Client Runtimeが論理データから表示階層を構築する。静的階層はロード時に解決し、変更されたTransformを必要な範囲で反映する。
 
-論理 Group を Three.js Group そのものとして保存・通信しない。論理データ（ID、親子関係、Transform）から Client Runtime が表示階層を構築する。
+AvatarEntityはEntityの一種として識別・所属・基本状態を持つ。モデル、Rig、アニメーション、表情はClient側のAvatar Runtimeが扱う。同期方式は [replication-and-presentation.md](replication-and-presentation.md)、共通RuntimeとFormat Providerの境界は [core-boundaries.md](core-boundaries.md) を参照。
 
-Group の存在だけで毎フレーム独立処理を増やさない。静的階層はロード時に解決し、変更された Transform だけを必要に応じて反映する。
+## 8. 検証項目
 
-## 10. AvatarEntity
-
-AvatarEntityはEntityの一種として識別・所属・基本状態を持つ。モデル、Rig、アニメーション、表情などの表示表現はClient側のAvatar Runtimeが扱い、ファイル形式のLoaderや管理UIとは分離する。
-
-共通アニメーション、Seedによる生成、カスタムアニメーションのパーツ同期は [replication-and-presentation.md](replication-and-presentation.md) を参照。Avatar RuntimeとFormat Provider、Placeholder、VRM / MMD等のPlugin化方針は [core-boundaries.md](core-boundaries.md) を参照する。
-
-## 11. 検証すべき性質
-
-- Transform 合成とネスト階層の復元
-- Keep World / Keep Local の Reparent
-- 循環、複数親、存在しない Parent ID の拒否
-- Clone 時の ID 再発行と内部参照の再マッピング
-- Ungroup 後の ID / World Transform 維持
-- 部分削除・移動・Group 削除の整合性
+- World / Room / Areaの保存・ロード境界
+- 同じXZ座標にある上下階のSurface検索
+- Transform合成とネスト階層の復元
+- Keep World / Keep LocalのReparent
+- 循環、複数親、存在しないParent IDの拒否
+- Clone時のID再発行と内部参照の再マッピング
+- Ungroup後のID / World Transform維持
+- 部分削除・移動・Group削除の整合性
 - 保存・ロード後の階層復元
-- Room をまたぐ Group の検出
-- Local / Remote Runtime間でのデータ契約の互換性
-- 意味的なアニメーション同期とボーン状態フォールバック
+- RoomをまたぐGroupの検出
+- Local / Remote Runtime間のデータ契約互換性
