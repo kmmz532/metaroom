@@ -96,6 +96,32 @@ test('apple face and hand landmarks scale with each avatar rig', () => {
   assert.ok(smallMouth.distanceTo(small.rig.head.bone.getWorldPosition(new THREE.Vector3())) > 0);
 });
 
+test('held apple placement follows the finger direction instead of the forearm', () => {
+  const actor = new THREE.Group();
+  const elbow = new THREE.Bone();
+  const hand = new THREE.Bone();
+  elbow.position.set(0, 0.4, 0);
+  hand.position.set(0, 0.2, 0);
+  const index = new THREE.Bone();
+  const middle = new THREE.Bone();
+  index.position.set(0.08, 0, 0);
+  middle.position.set(0.06, 0.01, 0);
+  hand.add(index, middle);
+  actor.add(elbow, hand);
+  actor.updateMatrixWorld(true);
+  const landmark = resolveAppleHandLandmark({
+    rightLowerArm: { bone: elbow },
+    rightHand: hand,
+    rightFingers: [
+      { finger: 'index', segment: 0, bone: index },
+      { finger: 'middle', segment: 0, bone: middle }
+    ]
+  });
+  assert.ok(landmark);
+  assert.ok(landmark.direction.x > 0.9, 'apple is offset toward the fingers');
+  assert.ok(landmark.offset >= 0.025 && landmark.offset <= 0.055);
+});
+
 test('the eating action raises the right hand from the chest to the mouth', () => {
   const actor = new THREE.Group();
   const head = new THREE.Bone();
@@ -166,6 +192,7 @@ test('the held apple remains in a raised grip pose after pickup', () => {
   assert.ok(pose.rightTarget.y > hand.getWorldPosition(new THREE.Vector3()).y);
   assert.equal(hand.children.find(child => child.name === 'garden-held-apple')?.visible, true);
   assert.equal(hand.children.find(child => child.name === 'garden-held-apple')?.scale.x, 0.68, 'held apple is compact enough to leave the grip visible');
+  assert.ok(hand.children.find(child => child.name === 'garden-held-apple')?.position.length() < 0.06, 'apple center stays close to the palm');
 });
 
 test('pickup and return actions animate the hand between the basket and a holding pose', () => {
