@@ -182,7 +182,10 @@ export function createPlayerInteraction(
           margin: 0.1,
           verb: t('metaroom.player.menu.sit'),
           name: seat.label ?? '',
-          available: () => group.position.y <= 0 && hooks.check('player:sit', seat),
+          available: () => {
+            const seatRise = seat.seatY - group.position.y;
+            return seatRise >= 0.15 && seatRise <= 1.1 && hooks.check('player:sit', seat);
+          },
           run: () => sitting.sitDown(seat)
         }))
     });
