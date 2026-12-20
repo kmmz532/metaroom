@@ -116,7 +116,8 @@ export function createCasinoAnimations({ register, player } = {}) {
 // meshes so it works with the sample's existing renderer and needs no new asset.
 export function createCasinoDealer(parent, origin) {
   const root = new THREE.Group();
-  root.position.set(origin.x - 11, 0, origin.z - 19.65);
+  // Stand beside the blackjack table, next to the open entrance aisle.
+  root.position.set(origin.x - 8.05, 0, origin.z - 19.35);
   parent.add(root);
 
   const jacket = new THREE.MeshStandardMaterial({ color: 0x172033, roughness: 0.82 });

@@ -4,10 +4,12 @@ import { createGardenMaterials, masonryMaterial } from '../garden/materials.js';
 import { createKit, lamp, shrub, flowerBed } from '../garden/kit.js';
 import { sofa } from '../garden/furniture.js';
 import { createCasinoAnimations, createCasinoDealer } from './casino-animation.js';
+import { createHotelChandelier } from '../hotel-chandelier.js';
+import { createCasinoCollisionBoxes, slotStopRotation } from './casino-layout.js';
 
 const smooth = (value, from, to) => THREE.MathUtils.smoothstep(value, from, to);
 
-export function installCasino({ x, z, group, box, material, exhibit, hooks, seats = [], host, localPlayer }) {
+export function installCasino({ x, z, group, box, material, exhibit, hooks, seats = [], colliders = [], host, localPlayer }) {
   const casinoAnimations = createCasinoAnimations({
     register: (id, definition) => host?.registries.register('avatar-action', id, definition),
     player: localPlayer
@@ -75,57 +77,100 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   box(-18, 3.05, -26.65, 9.5, 0.72, 0.18, gold);
   box(-18, 3.05, -26.52, 9.1, 0.5, 0.08, dark);
   light(-18, 3.05, -26.43, 8.7, 0.05, 0.04, neon);
-  const signCanvas = document.createElement('canvas');
-  signCanvas.width = 1024; signCanvas.height = 256;
-  const sc = signCanvas.getContext('2d');
-  const grad = sc.createLinearGradient(0, 0, 1024, 256);
-  grad.addColorStop(0, '#7c183d'); grad.addColorStop(0.5, '#221526'); grad.addColorStop(1, '#8a5522');
-  sc.fillStyle = grad; sc.fillRect(0, 0, 1024, 256);
-  sc.textAlign = 'center'; sc.shadowColor = '#ffc86b'; sc.shadowBlur = 22;
-  sc.fillStyle = '#ffe6a5'; sc.font = 'bold 90px Georgia';
-  sc.fillText('GOLDEN HALL', 512, 115);
-  sc.font = 'bold 34px Georgia'; sc.fillText('★  CASINO  ★', 512, 190);
-  const signTexture = new THREE.CanvasTexture(signCanvas);
-  signTexture.colorSpace = THREE.SRGBColorSpace;
-  addMesh(new THREE.PlaneGeometry(8.8, 2.2), new THREE.MeshBasicMaterial({ map: signTexture, side: THREE.DoubleSide }), -18, 3.05, -26.39, 0);
+  // The live board below is the only marquee texture. A second overlapping
+  // canvas previously drew the GOLDEN HALL title twice.
 
-  // Grand chandelier, layered rings and crystal drops.
-  for (const [r, y, tube] of [[1.65, 3.55, 0.07], [1.25, 3.25, 0.055], [0.78, 3.02, 0.045]]) {
-    torus(-18, y, -18, r, tube, paleGold);
+
+  // Reuse the exact six-arm brass-and-glass chandelier from the hotel lobby.
+  createHotelChandelier(group, {
+    x: x - 18, y: 3.0, z: z - 18, ceiling: 3.82, scale: 1.55,
+    metalMaterial: paleGold, shadeMaterial: neon
+  });
+
+  // Two-storey Golden Hall exterior. The upper level is a visual shell for now:
+  // this sample still uses a shared 2.8 m camera ceiling across all areas.
+  const upperBurgundy = material(0x421a30);
+  const upperGlass = new THREE.MeshStandardMaterial({
+    color: 0x526b79, emissive: 0x1c3447, emissiveIntensity: 0.45,
+    metalness: 0.24, roughness: 0.22
+  });
+  box(-18, 5.12, -27, 22, 2.25, 0.3, upperBurgundy);
+  box(-18, 5.12, -9, 22, 2.25, 0.3, upperBurgundy);
+  box(-29, 5.12, -18, 0.3, 2.25, 18, upperBurgundy);
+  box(-7, 5.12, -18, 0.3, 2.25, 18, upperBurgundy);
+  const frontWindow = (cx, wallZ, outside) => {
+    const faceZ = wallZ + outside * 0.18;
+    box(cx, 5.14, faceZ, 2.75, 1.28, 0.055, upperGlass);
+    for (const side of [-1, 1]) {
+      box(cx + side * 1.42, 5.14, faceZ + outside * 0.045, 0.11, 1.48, 0.10, paleGold);
+      box(cx, 5.14 + side * 0.69, faceZ + outside * 0.045, 2.95, 0.10, 0.10, paleGold);
+    }
+    box(cx, 5.14, faceZ + outside * 0.05, 0.045, 1.28, 0.10, gold);
+  };
+  const sideWindow = (cz, wallX, outside) => {
+    const faceX = wallX + outside * 0.18;
+    box(faceX, 5.14, cz, 0.055, 1.28, 2.75, upperGlass);
+    for (const side of [-1, 1]) {
+      box(faceX + outside * 0.045, 5.14, cz + side * 1.42, 0.10, 1.48, 0.11, paleGold);
+      box(faceX + outside * 0.045, 5.14 + side * 0.69, cz, 0.10, 0.10, 2.95, paleGold);
+    }
+    box(faceX + outside * 0.05, 5.14, cz, 0.10, 1.28, 0.045, gold);
+  };
+  for (const cx of [-25, -18, -11]) {
+    frontWindow(cx, -27, -1);
+    frontWindow(cx, -9, 1);
   }
-  const chandelierCore = addMesh(new THREE.CylinderGeometry(0.25, 0.55, 0.55, 12), neon, -18, 3.15, -18);
-  for (let i = 0; i < 12; i++) {
-    const a = i / 12 * Math.PI * 2;
-    const dx = -18 + Math.cos(a) * 1.48, dz = -18 + Math.sin(a) * 1.48;
-    addMesh(new THREE.SphereGeometry(0.12, 10, 8), neon, dx - x, 3.35, dz - z);
-    addMesh(new THREE.ConeGeometry(0.07, 0.42, 6), paleGold, dx - x, 3.03, dz - z);
+  for (const cz of [-24, -18, -12]) {
+    sideWindow(cz, -29, -1);
+    sideWindow(cz, -7, 1);
   }
-  for (const dx of [-25, -18, -11]) for (const dz of [-23, -18, -13]) {
-    light(dx, 3.72, dz, 0.65, 0.05, 0.65);
+  // Roof cornice and an entrance porte-cochere give the exterior a hotel scale.
+  box(-18, 6.30, -18, 22.8, 0.24, 18.8, gold);
+  box(-18, 6.44, -18, 22.35, 0.08, 18.35, dark);
+  box(-6.45, 3.40, -18, 1.25, 0.18, 5.55, gold);
+  box(-6.45, 3.51, -18, 1.16, 0.055, 5.42, dark);
+  for (const dz of [-20.55, -15.45]) {
+    box(-6.45, 1.86, dz, 0.24, 3.72, 0.24, paleGold);
+    box(-6.45, 0.18, dz, 0.46, 0.28, 0.46, gold);
   }
+  const entrySignCanvas = document.createElement('canvas');
+  entrySignCanvas.width = 768; entrySignCanvas.height = 192;
+  const entryCtx = entrySignCanvas.getContext('2d');
+  entryCtx.fillStyle = '#211827'; entryCtx.fillRect(0, 0, 768, 192);
+  entryCtx.strokeStyle = '#d6ad65'; entryCtx.lineWidth = 8; entryCtx.strokeRect(12, 12, 744, 168);
+  entryCtx.textAlign = 'center'; entryCtx.fillStyle = '#ffe6a5';
+  entryCtx.font = 'bold 66px Georgia'; entryCtx.fillText('GOLDEN HALL', 384, 86);
+  entryCtx.fillStyle = '#e7c98e'; entryCtx.font = 'bold 30px sans-serif';
+  entryCtx.fillText('HOTEL  •  CASINO', 384, 139);
+  const entrySignTexture = new THREE.CanvasTexture(entrySignCanvas);
+  entrySignTexture.colorSpace = THREE.SRGBColorSpace;
+  addMesh(new THREE.PlaneGeometry(4.65, 1.16),
+    new THREE.MeshBasicMaterial({ map: entrySignTexture, side: THREE.DoubleSide }), -7.17, 3.02, -18, Math.PI / 2);
+
 
   let chips = 100;
   let status = 'WELCOME — 100 STARTING CHIPS';
   let boardMesh;
   let lastResult = '—';
   const updateBoard = () => {
-    const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 360;
+    const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 320;
     const c = canvas.getContext('2d');
-    const g = c.createLinearGradient(0, 0, 1024, 360);
+    const g = c.createLinearGradient(0, 0, 1024, 320);
     g.addColorStop(0, '#11131e'); g.addColorStop(0.5, '#272035'); g.addColorStop(1, '#11131e');
-    c.fillStyle = g; c.fillRect(0, 0, 1024, 360);
-    c.strokeStyle = '#d6ad65'; c.lineWidth = 8; c.strokeRect(14, 14, 996, 332);
-    c.textAlign = 'center'; c.fillStyle = '#f8d990'; c.font = 'bold 54px Georgia';
-    c.fillText('GOLDEN HALL  •  PLAYER LOUNGE', 512, 85);
-    c.fillStyle = '#fff4d8'; c.font = 'bold 48px sans-serif'; c.fillText('✦  ' + chips + ' CHIPS  ✦', 512, 170);
-    c.fillStyle = '#e7c98e'; c.font = '30px sans-serif'; c.fillText(status, 512, 245);
-    c.fillStyle = '#aaa0b5'; c.font = '22px sans-serif'; c.fillText('SLOTS  •  ROULETTE  •  BLACKJACK', 512, 305);
+    c.fillStyle = g; c.fillRect(0, 0, 1024, 320);
+    c.strokeStyle = '#d6ad65'; c.lineWidth = 9; c.strokeRect(16, 16, 992, 288);
+    c.textAlign = 'center'; c.fillStyle = '#ffe6a5'; c.font = 'bold 82px Georgia';
+    c.fillText('GOLDEN HALL', 512, 100);
+    c.fillStyle = '#e7c98e'; c.font = 'bold 32px sans-serif';
+    c.fillText('CASINO  •  HOTEL  •  LOUNGE', 512, 148);
+    c.fillStyle = '#fff4d8'; c.font = 'bold 48px sans-serif'; c.fillText('✦  ' + chips + ' CHIPS  ✦', 512, 218);
+    c.fillStyle = '#e7c98e'; c.font = '28px sans-serif'; c.fillText(status, 512, 276);
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
     if (boardMesh) {
       boardMesh.material.map?.dispose(); boardMesh.material.map = texture; boardMesh.material.needsUpdate = true;
     } else {
-      boardMesh = addMesh(new THREE.PlaneGeometry(8.4, 2.95),
-        new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }), -18, 2.35, -26.39);
+      boardMesh = addMesh(new THREE.PlaneGeometry(8.8, 1.72),
+        new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }), -18, 2.90, -26.39);
     }
   };
   updateBoard();
@@ -142,7 +187,8 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   makeChipStack(-14.7, -15.4, 4, neon);
   makeChipStack(-13.1, -19.5, 6, felt);
 
-  // Four slot cabinets with animated reel windows and jackpot crowns.
+  // Four slot cabinets with three independent vertical drums. Each drum
+  // carries seven symbols around its circumference, like a real vertical reel.
   const slotReels = [];
   const symbols = ['7', '★', '♦', '♠', '♥', '◆', '7'];
   for (let i = 0; i < 4; i++) {
@@ -151,17 +197,30 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     box(dx, 2.22, -24.12, 1.52, 0.1, 0.14, gold);
     box(dx, 1.58, -24.13, 1.48, 1.0, 0.1, gold);
     box(dx, 1.58, -24.055, 1.32, 0.84, 0.06, felt);
-    const reelGroup = new THREE.Group();
-    reelGroup.position.set(x + dx, 1.58, z - 24.015);
-    group.add(reelGroup);
-    for (let r = 0; r < 3; r++) {
-      const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#f8edcf'; ctx.fillRect(0, 0, 128, 128);
-      ctx.fillStyle = '#8b173b'; ctx.font = 'bold 90px Georgia'; ctx.textAlign = 'center'; ctx.fillText(symbols[(i + r) % symbols.length], 64, 98);
-      const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace;
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.64), new THREE.MeshBasicMaterial({ map: tex }));
-      face.position.set((r - 1) * 0.42, 0, 0.035); reelGroup.add(face);
+    const reelHousing = new THREE.Group();
+    reelHousing.position.set(x + dx, 1.58, z - 24.31);
+    group.add(reelHousing);
+    const reels = [];
+    for (let columnIndex = 0; columnIndex < 3; columnIndex++) {
+      const reel = new THREE.Group();
+      reel.position.x = (columnIndex - 1) * 0.42;
+      reelHousing.add(reel);
+      for (let symbolIndex = 0; symbolIndex < symbols.length; symbolIndex++) {
+        const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#f8edcf'; ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = '#8b173b'; ctx.font = 'bold 88px Georgia';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(symbols[symbolIndex], 64, 66);
+        const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+        const face = new THREE.Mesh(new THREE.PlaneGeometry(0.39, 0.305),
+          new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
+        const angle = symbolIndex * Math.PI * 2 / symbols.length;
+        face.position.set(0, Math.sin(angle) * 0.34, Math.cos(angle) * 0.34);
+        face.rotation.x = -angle;
+        reel.add(face);
+      }
+      reels.push(reel);
     }
     const crown = addMesh(new THREE.OctahedronGeometry(0.23, 0), neon, dx, 2.68, -24.15);
     const leverPivot = new THREE.Group();
@@ -175,9 +234,10 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     leverPivot.add(leverKnob);
     box(dx, 0.35, -24.02, 1.4, 0.36, 0.6, gold);
     light(dx, 0.56, -23.7, 0.7, 0.04, 0.05, rubyGlow);
-    slotReels.push({ reelGroup, crown, leverPivot, leverKnob, leverPull: 0, phase: i * 0.7, spinning: 0, dx, index: i });
+    slotReels.push({ reelHousing, reels, crown, leverPivot, leverKnob, leverPull: 0,
+      phase: i * 0.7, spinning: 0, spinElapsed: 0, spinTargets: [], dx, index: i });
     exhibit('ai-casino-slot-' + i, () => ({
-      target: { x: x + dx, z: z - 23.7 }, reach: 1.8,
+      target: { x: x + dx, z: z - 23.30 }, reach: 1.5,
       name: 'Golden Slot ' + (i + 1), verb: 'SPIN • 10 CHIPS',
       run: () => {
         if (chips < 10) { status = 'NOT ENOUGH CHIPS — VISIT THE CASH DESK'; updateBoard(); return; }
@@ -188,7 +248,12 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
         chips += payout;
         status = payout ? 'SLOT JACKPOT!  +' + payout + ' CHIPS' : 'SLOTS: ' + roll.map(v => symbols[v]).join('  ') + '  — TRY AGAIN';
         const slot = slotReels[i];
-        slot.spinning = 1.4;
+        slot.spinning = 2.25;
+        slot.spinElapsed = 0;
+        slot.spinTargets = roll.map((symbolIndex, reelIndex) => ({
+          from: slot.reels[reelIndex].rotation.x,
+          to: slotStopRotation(symbolIndex, slot.reels[reelIndex].rotation.x, 3 + reelIndex, symbols.length)
+        }));
         slot.leverPivot.updateMatrixWorld(true);
         const leverTarget = slot.leverKnob.getWorldPosition(new THREE.Vector3());
         casinoAnimations.play('slotPull', {
@@ -275,8 +340,8 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
     c.font = 'bold 45px Georgia'; c.fillText(value, 12, 50); c.font = '58px Georgia'; c.fillText(suit, 36, 122);
     const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace;
     const target = new THREE.Vector3(x + dx + index * 0.48, 1.13, z + dz);
-    const start = new THREE.Vector3(x - 11 + (hand === 'player' ? -0.25 : 0.25) + index * 0.07,
-      1.66, z - 19.42 - index * 0.055);
+    const start = new THREE.Vector3(x - 8.16 + (hand === 'player' ? -0.20 : 0.18) + index * 0.07,
+      1.66, z - 19.08 - index * 0.055);
     const card = addMesh(new THREE.PlaneGeometry(0.42, 0.62),
       new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }),
       start.x - x, start.y, start.z - z, -0.08);
@@ -328,8 +393,8 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   // A separate greeting spot at the blackjack table lets visitors meet the
   // dealer without starting a hand. The dealer's wave is a real animated rig.
   exhibit('ai-casino-dealer-greeting', () => ({
-    target: { x: x - 8.05, z: z - 15.0 },
-    reach: 1.65,
+    target: { x: x - 7.45, z: z - 19.35 },
+    reach: 1.45,
     name: 'Golden Hall Dealer',
     verb: 'GREET',
     run: () => {
@@ -347,6 +412,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   decorRoot.position.set(x, 0, z);
   group.add(decorRoot);
   const decorKit = createKit(decorRoot, { x, z }, garden);
+  colliders.push(...createCasinoCollisionBoxes({ x, z }));
 
   // Hotel-style masonry plinths and wall details use the same procedural brick
   // and stone maps as the garden hotel's exterior.
@@ -376,6 +442,8 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
   // Forward them to installAiTestRoom(), whose returned seat list is consumed by
   // createPlayer's normal seating interaction for this area.
   seats.push(...decorKit.seats);
+  // Forward the furniture kit's world-space sofa, planter and lantern bounds.
+  colliders.push(...decorKit.colliders);
 
   // Gold-leaf pine byobu screens from the shoji room form an ornamental
   // backdrop for the lounge; each framed panel is a shared, existing asset.
@@ -483,15 +551,18 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks, seat
         slot.leverPivot.rotation.z = THREE.MathUtils.damp(slot.leverPivot.rotation.z, -0.12, 10, dt);
       }
       if (slot.spinning > 0) {
-        slot.spinning = Math.max(0, slot.spinning - dt);
-        slot.reelGroup.rotation.y += dt * 16;
-      } else {
-        slot.reelGroup.rotation.y = Math.sin(elapsed * 1.3 + slot.phase) * 0.035;
+        slot.spinElapsed = Math.min(2.25, slot.spinElapsed + dt);
+        const progress = slot.spinElapsed / 2.25;
+        const eased = 1 - Math.pow(1 - progress, 3);
+        slot.reels.forEach((reel, reelIndex) => {
+          const target = slot.spinTargets[reelIndex];
+          if (target) reel.rotation.x = THREE.MathUtils.lerp(target.from, target.to, eased);
+        });
+        slot.spinning = Math.max(0, 2.25 - slot.spinElapsed);
       }
       slot.crown.rotation.y += dt * (0.8 + i * 0.12);
       slot.crown.position.y = 2.68 + Math.sin(elapsed * 2 + slot.phase) * 0.07;
     });
-    chandelierCore.rotation.y += dt * 0.25;
     neon.emissiveIntensity = 1.35 + Math.sin(elapsed * 2.2) * 0.18;
     rubyGlow.emissiveIntensity = 1.0 + Math.sin(elapsed * 3.1) * 0.25;
   });

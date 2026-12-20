@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 import { HOTEL_ENTRANCE } from './doorway.js';
 import { DOOR_OPENING, wallSpans } from '../doorway.js';
+import { createHotelChandelier } from '../hotel-chandelier.js';
 
 function canvasTexture(paint, repeat = 1) {
   const canvas = document.createElement('canvas');
@@ -154,21 +155,9 @@ export function createLobby(room, half, ceiling) {
     }
   }) });
   box(0, 0.012, 0, 2.45, 0.018, 6.8, rug);
-  // Chandelier: a ceiling rose, a stem, and a ring of arms carrying glass shades.
-  rod(0, ceiling - 0.02, 0, 0.2, 0.16, 0.04, bronze, 32);
-  rod(0, ceiling - 0.2, 0, 0.022, 0.022, 0.34, bronze);
-  add(new THREE.SphereGeometry(0.075, 20, 14), 0, 2.42, 0, bronze, 2.5);
-  add(new THREE.TorusGeometry(0.52, 0.018, 10, 48), 0, 2.42, 0, bronze, 2.5).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 6; i++) {
-    const angle = (i / 6) * Math.PI * 2, x = Math.cos(angle), z = Math.sin(angle);
-    const arm = rod(x * 0.27, 2.42, z * 0.27, 0.012, 0.012, 0.5, bronze, 8);
-    arm.rotation.set(0, -angle, Math.PI / 2);
-    rod(x * 0.52, 2.45, z * 0.52, 0.05, 0.025, 0.05, bronze);
-    rod(x * 0.52, 2.54, z * 0.52, 0.085, 0.05, 0.14, lamp, 20);
-  }
-  const centreLight = new THREE.PointLight(0xffddaf, 13, 12, 2);
-  centreLight.position.set(0, 2.18, 0);
-  group.add(centreLight);
+  // Shared fixture used by both the hotel lobby and Golden Hall.
+  createHotelChandelier(group, { x: 0, y: 2.42, z: 0, ceiling, scale: 1,
+    metalMaterial: bronze, shadeMaterial: lamp });
   // Reception counter and a seat, at the original sample interaction coordinates.
   box(1.50, 0.40, -1.50, 1.65, 0.80, 0.78, walnut, true, true);
   soft(1.50, 0.83, -1.50, 1.78, 0.06, 0.9, dark, 0.02);

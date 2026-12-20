@@ -1,0 +1,41 @@
+import * as THREE from 'three';
+
+const TAU = Math.PI * 2;
+
+// Bring a selected symbol to the front while preserving several full turns.
+export function slotStopRotation(symbolIndex, currentRotation = 0, extraTurns = 3, symbolCount = 7) {
+  if (!Number.isInteger(symbolIndex) || symbolIndex < 0 || symbolIndex >= symbolCount || symbolCount < 2) {
+    throw new RangeError('Invalid slot symbol index');
+  }
+  const step = TAU / symbolCount;
+  const remainder = THREE.MathUtils.euclideanModulo(symbolIndex * step - currentRotation, TAU);
+  return currentRotation + Math.max(1, Math.floor(extraTurns)) * TAU + remainder;
+}
+
+// World-space obstacle boxes. Height makes furniture solid without making it walkable.
+export function createCasinoCollisionBoxes({ x = 0, z = 0 } = {}) {
+  const rect = (id, dx, dz, width, depth, height) => ({
+    id, minX: x + dx - width / 2, maxX: x + dx + width / 2,
+    minZ: z + dz - depth / 2, maxZ: z + dz + depth / 2, height
+  });
+  const boxes = [
+    rect('casino-west-wall', -29, -18, 0.3, 18, 3.8),
+    rect('casino-north-wall', -18, -27, 22, 0.3, 3.8),
+    rect('casino-south-wall', -18, -9, 22, 0.3, 3.8),
+    rect('casino-east-wall-north', -7, -23.75, 0.3, 6.5, 3.8),
+    rect('casino-east-wall-south', -7, -12.25, 0.3, 6.5, 3.8),
+    rect('casino-portico-post-north', -6.45, -20.55, 0.24, 0.24, 3.72),
+    rect('casino-portico-post-south', -6.45, -15.45, 0.24, 0.24, 3.72),
+    rect('casino-roulette-table', -18, -17.5, 6.2, 3.7, 1.33),
+    rect('casino-blackjack-table', -11, -17.5, 5.4, 3.4, 1.18),
+    rect('casino-dealer', -8.05, -19.35, 0.62, 0.54, 2.4),
+    rect('casino-cashier-counter', -8.2, -21.4, 2.18, 1.28, 1.35),
+    rect('casino-chip-stack-1', -21.1, -15.4, 0.42, 0.42, 0.85),
+    rect('casino-chip-stack-2', -14.7, -15.4, 0.42, 0.42, 0.78),
+    rect('casino-chip-stack-3', -13.1, -19.5, 0.42, 0.42, 0.92)
+  ];
+  for (let i = 0; i < 4; i++) {
+    boxes.push(rect('casino-slot-' + i, -25 + i * 4.5, -24.55, 1.9, 1.66, 2.3));
+  }
+  return boxes;
+}
