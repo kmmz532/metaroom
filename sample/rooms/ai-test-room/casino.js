@@ -4,7 +4,7 @@ import { createGardenMaterials, masonryMaterial } from '../garden/materials.js';
 import { createKit, lamp, shrub, flowerBed } from '../garden/kit.js';
 import { sofa } from '../garden/furniture.js';
 
-export function installCasino({ x, z, group, box, material, exhibit, hooks }) {
+export function installCasino({ x, z, group, box, material, exhibit, hooks, seats = [] }) {
   const gold = material(0xc99a43), paleGold = material(0xf2d58a);
   const dark = material(0x151522), burgundy = material(0x681d36);
   const felt = material(0x075b46), cream = material(0xf4e4c5);
@@ -249,7 +249,7 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks }) {
   const decorRoot = new THREE.Group();
   decorRoot.position.set(x, 0, z);
   group.add(decorRoot);
-  const decorKit = createKit(decorRoot, { x: 0, z: 0 }, garden);
+  const decorKit = createKit(decorRoot, { x, z }, garden);
 
   // Hotel-style masonry plinths and wall details use the same procedural brick
   // and stone maps as the garden hotel's exterior.
@@ -275,6 +275,10 @@ export function installCasino({ x, z, group, box, material, exhibit, hooks }) {
     }
     sofa(decorKit, garden, dx, -12.1, { faceYaw: 0 });
   }
+  // garden/furniture.js registers three sit positions per sofa in decorKit.seats.
+  // Forward them to installAiTestRoom(), whose returned seat list is consumed by
+  // createPlayer's normal seating interaction for this area.
+  seats.push(...decorKit.seats);
 
   // Gold-leaf pine byobu screens from the shoji room form an ornamental
   // backdrop for the lounge; each framed panel is a shared, existing asset.
