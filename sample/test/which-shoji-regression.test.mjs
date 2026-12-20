@@ -288,3 +288,12 @@ test('opening a container exposes one real item without awarding it, even with a
   assert.equal(mirror.search(2, slot, 'alice', true), null);
   assert.equal(mirror.containerOpened(2, slot), true);
 });
+
+
+test('talisman explains why it cannot be used without consuming it', () => {
+  const run = createShojiRun(1, 0);
+  assert.equal(run.applySnapshot({ ...run.snapshot(), inventory: ['talisman'] }), true);
+  assert.equal(run.talismanUnavailableReason(0), 'no-encounter');
+  assert.equal(run.useItem(0, () => false), false);
+  assert.deepEqual(run.inventory, ['talisman']);
+});
