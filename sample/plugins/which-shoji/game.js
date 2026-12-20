@@ -126,6 +126,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       else finishEncounter();
     }
   }
+  const canInteractRoom = room => Number.isInteger(room) && (room === next || visited.has(room));
   function canOpen(room) {
     return !failure && !complete && room === next && cooldown <= 0 &&
       (!encounter || encounter.kind === 'chase' && encounter.phase === 'chase');
@@ -205,10 +206,11 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     get charm() { return inventory.includes('charm'); }, get wards() { return wards; },
     sequenceStep(room) { return room === next ? step : 0; },
     isSelected, visit, tick, canOpen,
+    canInteractRoom,
     isDimmed(room) { return dimmed.has(room); },
     isBlackout(room) { return blackouts.has(room); },
     restoreLight(room) {
-      if (failure || complete || (encounter && encounter.kind !== 'chase') || room !== next || !blackouts.has(room)) return false;
+      if (failure || complete || (encounter && encounter.kind !== 'chase') || !canInteractRoom(room) || !blackouts.has(room)) return false;
       blackouts.delete(room); dimmed.delete(room); return true;
     },
     charmTaken(room) { return charmsTaken.has(room); },
@@ -226,7 +228,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     inventoryFor(id = 'local') { return bagFor(id).slice(); },
     collectCharm(room, id = 'local') {
       const inventory = bagFor(id);
-      if (eliminated.has(id) || failure || complete || encounter || room !== next || !plan[room]?.amulet || inventory.length >= 4 || charmsTaken.has(room)) return false;
+      if (eliminated.has(id) || failure || complete || encounter || !canInteractRoom(room) || !plan[room]?.amulet || inventory.length >= 4 || charmsTaken.has(room)) return false;
       inventory.push('charm'); charmsTaken.add(room); return true;
     },
     talismanUnavailableReason(room = next) {
@@ -287,7 +289,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     breakPot(room, index, id = 'local') {
       const display = displayPot(room, index);
       const broken = display ? brokenDisplayPots : brokenPots;
-      if (eliminated.has(id) || failure || complete || room !== next || (!display && (!plan[room]?.loot || plan[room].keySlot !== index)) ||
+      if (eliminated.has(id) || failure || complete || !canInteractRoom(room) || (!display && (!plan[room]?.loot || plan[room].keySlot !== index)) ||
           searched.get(room)?.has(index) || broken.has(room)) return false;
       visit(room);
       if (encounter) return false;
@@ -298,7 +300,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     search(room, index, id = 'local', requireOpen = false) {
       const inventory = bagFor(id);
       const display = displayPot(room, index);
-      if (eliminated.has(id) || failure || complete || room !== next || (display ? !brokenDisplayPots.has(room) :
+      if (eliminated.has(id) || failure || complete || !canInteractRoom(room) || (display ? !brokenDisplayPots.has(room) :
           (plan[room]?.mode !== 'key' && !plan[room]?.loot) || !Number.isInteger(index) || index < 0 || index > 2) || requireOpen && !openedContainers.get(room)?.has(index)) return null;
       visit(room);
       if (encounter) return null;
