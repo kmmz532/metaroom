@@ -820,7 +820,7 @@ export default function whichShoji() {
         fearExpression.update(step);
         // The music follows the run, not the player: opening a door moves it on.
         sound.update(step, { phase, room: run.next + 1, hidden, chaseTime: e?.time }, name => sound.play(name, .22));
-        gameHud.dataset.phase = localFailure() ? 'failed' : e?.phase === 'gap' ? 'rebound' : e?.kind === 'chase' && e.phase === 'warning' ? 'chase-intro' : e?.phase || 'playing';
+        gameHud.dataset.phase = spectating() ? 'spectating' : localFailure() ? 'failed' : e?.phase === 'gap' ? 'rebound' : e?.kind === 'chase' && e.phase === 'warning' ? 'chase-intro' : e?.phase || 'playing';
         gameHud.dataset.hidden = String(hidden);
         gameHud.dataset.covered = String(localCovered && player.firstPerson());
         gameHud.dataset.coverKind = occupiedShelter()?.kind ?? '';
@@ -841,23 +841,24 @@ export default function whichShoji() {
         }
         if (run.complete && !resultShown) resultShown = openResult();
         drawItems();
-        const label = roomKanji(Math.min(room, ROOM_COUNT - 1));
+        const displayRoom = spectating() ? cameraRoom : room;
+        const label = roomKanji(Math.min(displayRoom, ROOM_COUNT - 1));
         if (roomName.textContent !== label) {
           roomName.textContent = label;
-          progressNumber.setAttribute('aria-label', roomNumber(Math.min(room, ROOM_COUNT - 1)) + ' / ' + ROOM_COUNT);
+          progressNumber.setAttribute('aria-label', roomNumber(Math.min(displayRoom, ROOM_COUNT - 1)) + ' / ' + ROOM_COUNT);
         }
         const plan = run.plan[room];
         const objective = !plan ? t('sample.shoji.exit') : run.isBlackout(room) ? t('sample.shoji.objective.blackout') :
           plan.mode === 'puzzle' ? t('sample.shoji.rule.' + plan.rule, { count: kanjiNumber(run.sequenceStep(room)), total: kanjiNumber(plan.order.length) }) :
           plan.mode === 'key' && !run.hasKey(room) ? t('sample.shoji.objective.key') : room < INTRO_ROOMS ? t('sample.shoji.objective.passage') : '';
-        const detail = localFailure() ? t('sample.shoji.failed') : e ?
+        const detail = spectating() ? t('hotel.spectating') : localFailure() ? t('sample.shoji.failed') : e ?
           t('sample.shoji.encounter.' + e.kind + '.' + e.phase, { time: Math.ceil(e.duration - e.time) }) +
           (e.kind === 'chase' && world.lowClearance(pos, 1.35) ? ' · ' + t('sample.shoji.crouch') : '') : objective;
-        progress.classList.toggle('danger', Boolean(e || localFailure()));
-        const urgent = Boolean(e || localFailure());
+        progress.classList.toggle('danger', !spectating() && Boolean(e || localFailure()));
+        const urgent = !spectating() && Boolean(e || localFailure());
         const lantern = run.lanternFor(inventoryId());
-        const hint = localCovered && !urgent ? t('sample.shoji.shelterExit') : detail;
-        instruction([hint, !urgent && lantern > 0 ? t('sample.shoji.lanternTime', { time: Math.ceil(lantern) }) : ''].filter(Boolean).join(' · '), urgent, urgent);
+        const hint = !spectating() && localCovered && !urgent ? t('sample.shoji.shelterExit') : detail;
+        instruction([hint, !spectating() && !urgent && lantern > 0 ? t('sample.shoji.lanternTime', { time: Math.ceil(lantern) }) : ''].filter(Boolean).join(' · '), urgent || spectating(), urgent);
         const items = run.inventoryFor(inventoryId()).map(code => ({ id: code, label: t('sample.shoji.' + code), image: images[code] }));
         if (keyShown()) items.unshift({ id: 'key', label: t('sample.shoji.keyCarried'), image: images.key });
         slots.nodes.forEach((_, i) => slots.set(i, items[i] ?? null, { disabled: Boolean(localFailure() || run.complete) }));
