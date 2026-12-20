@@ -114,4 +114,4 @@ Robloxは必要なWorkspace領域を段階的にロード・アンロードす�
 - Pluginの有効・無効と、Plugin内の高負荷機能の有効・無効を分ける可能性を検討する。
 - CPU節約、メモリ節約、帯域節約のどれを優先するかは、端末とワールドの利用状況に応じて変えられるようにする。
 
-関連：[../vision.md](../vision.md)、[../content-and-distribution.md](../content-and-distribution.md)、[../migration.md](../migration.md)。
+関連：[../vision.md](../vision.md)、[../content-and-distribution.md](../content-and-distribution.md)。
