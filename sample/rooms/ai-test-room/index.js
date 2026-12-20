@@ -1725,7 +1725,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     }
     const mp = () => host.plugins.get('multiplayer');
     const connected = () => mp()?.isConnected?.() === true;
-    const selfId = () => mp()?.selfId?.() ?? 'local';
+    const selfId = () => versus ? (mp()?.selfId?.() ?? 'local') : 'local';
     const isHost = () => !connected() || mp().isHost();
     let state = 'idle', versus = false, round = 0, best = 0;
     let angle = 0, targetAngle = Math.PI / 2, flash = 0, roundTime = 0, publishClock = 0;
@@ -1802,7 +1802,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
     };
     const startGame = (versusGame) => {
       versus = versusGame;
-      players = versus ? [selfId(), ...mp().members()] : ['local'];
+      players = versus ? [...new Set([selfId(), ...mp().members()])] : ['local'];
       scores = Object.fromEntries(players.map(id => [id, 0]));
       streaks = Object.fromEntries(players.map(id => [id, 0]));
       results = Object.fromEntries(players.map(id => [id, []]));
@@ -1933,7 +1933,24 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
       }
     }));
     hooks.on('frame', dt => {
-      if (!group.visible) return;
+      // A disconnected match must not block the next local game.
+      if (versus && !connected()) {
+        versus = false;
+        state = 'idle';
+        players = ['local'];
+        scores = { local: 0 };
+        streaks = { local: 0 };
+        results = { local: [] };
+        struck = [];
+        winner = null;
+        round = 0;
+        roundTime = 0;
+        buttonMaterial.color.setHex(0x76c98b);
+        paintLamps();
+        drawTarget();
+      }
+      // Keep the host's match clock running even outside the gallery.
+      if (!group.visible && !(versus && connected() && isHost() && state === 'playing')) return;
       const currentSpeed = state === 'playing' ? speed() : 0.45;
       angle += dt * currentSpeed;
       if (flash > 0) {
@@ -1960,6 +1977,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
           advance();
         }
       }
+      if (!group.visible) return;
       comet.position.set(x + game.x + Math.cos(angle) * ringRadius,
         boardY + Math.sin(angle) * ringRadius, z + game.z + 0.18);
       comet.scale.setScalar(1 + Math.max(flash, 0) * 0.9);
