@@ -95,5 +95,13 @@ export function buildLayout({ x, z, box, material }) {
       }
     }
   }
+  // Continue the floor routes through the east-west links, including the
+  // offset openings in the first two rows. Leave a gap at the raised sill.
+  for (let row = 0; row < 4; row++) {
+    const openingZ = -ROOM_SIZE * row + (row < 2 ? 3.8 : 0);
+    for (const side of [-1, 1]) {
+      box(6 + side * 1.55, 0.002, openingZ, 2.4, 0.004, 0.075, route);
+    }
+  }
   return partitions;
 }
