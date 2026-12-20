@@ -1,0 +1,31 @@
+# MetaRoom v2 Research Library
+
+MetaRoom v2の設計判断に使う外部資料・論文・実装事例の調査ライブラリ。ここは仕様書ではなく、比較・批判・応用のための調査ノートである。
+
+## 読み方
+各調査では、出典が実際に述べていること、設計上の示唆、MetaRoomへの応用候補、そのまま採用しない理由、未検証事項を分ける。公開ドキュメントから非公開の内部実装を断定しない。
+
+- 一次資料優先：公式ドキュメント、RFC、論文、ソースコード、開発者による技術解説。
+- 二次資料も収集：Qiita、Zenn、個人ブログ、講演資料、フォーラムは実践知の発見に使い、可能なら一次資料で裏取りする。
+- 採用を急がない：他製品の設計をそのままコピーしない。
+- 時点を記録：仕様・制限値は変更される。参照日と対象Versionを確認する。
+- Researchは根拠候補、docs/v2直下はMetaRoomとしての判断・仕様。調査結果を自動的に仕様へ昇格させない。
+
+## 調査テーマ
+- [Networking and Authority](networking-and-authority.md)：Roblox Network Ownership、VRChat Object Ownership、Authority、予測、移譲。
+- [Replication and Sync](replication-and-sync.md)：StateとEvent、Reliable/Unreliable、同期頻度、Interest Management。
+- [Determinism and Procedural Simulation](determinism-and-procedural-simulation.md)：Seed、PRNG、決定論、Lockstep、Replay。
+- [Physics and Character Control](physics-and-character-control.md)：Roblox分散物理、Unreal Networked Physics、Rapier、固定Timestep、Sleep。
+- [Object Model and Mod Extension](object-model-and-mod-extension.md)：OOP、Component、Fabric Mixin、Paper Plugin。
+- [World Streaming and Content](world-streaming-and-content.md)：Streaming、アセット配信、ロード範囲。
+- [Source Catalog](source-catalog.md)：分野別の公式資料、RFC、論文、技術記事の台帳。
+
+## MetaRoomへの暫定的な観点
+1. 永続State、瞬間Event、高頻度Transient State、ローカル生成可能な演出を同じ同期方式にしない。
+2. AuthorityとTransportを分ける。P2Pだから分散Authority、Serverだから全状態を一元管理、と短絡しない。
+3. 再現可能なら条件を共有する。共通定義・Seed・開始時刻・Versionで再現できるか検討する。
+4. Object指向を否定しない。ドメインの理解しやすさにはクラスを使い、横断処理や高密度データでは別表現も検討する。
+5. 拡張の強さと危険性をセットで見る。Mixinのような内部介入は強力だが、互換性・競合・デバッグ・セキュリティのコストを伴う。
+6. 全員に全Objectを同じ頻度で送る前提を置かない。
+
+新しい資料はURLだけでなく「要点」「MetaRoomへの応用」「採用しない可能性」「検証項目」を記録する。
