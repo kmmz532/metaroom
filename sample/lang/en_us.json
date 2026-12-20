@@ -292,6 +292,7 @@
   "sample.aiTest.meteor.versus": "Meteor versus (Round {round}/10, You {score}, Leader {leader} {leaderScore})",
   "sample.aiTest.meteor.versusFinished": "Meteor versus (Finished! You {score}, Winner {winner})",
   "sample.aiTest.meteor.draw": "Draw",
+  "sample.aiTest.meteor.metai": "MetAI",
   "sample.aiTest.meteor.rankingTitle": "SESSION RANKING",
   "sample.aiTest.meteor.rankingEmpty": "Waiting for a match",
   "sample.aiTest.meteor.you": "You",
