@@ -35,13 +35,15 @@ export function findConveyorPath(layout, start, goal) {
   if (!layout?.occupied || !validCell(start) || !validCell(goal) ||
       layout.occupied[keyOf(start)] || layout.occupied[keyOf(goal)]) return null;
   const startKey = keyOf(start), goalKey = keyOf(goal), queue = [{ ...start }], previous = new Map([[startKey, null]]);
+  const routedCells = new Set((layout.conveyors ?? []).flatMap(route => route.path ?? [])
+    .filter(cell => keyOf(cell) !== startKey && keyOf(cell) !== goalKey).map(keyOf));
   const directions = [{ x: 1, z: 0 }, { x: 0, z: 1 }, { x: -1, z: 0 }, { x: 0, z: -1 }];
   for (let head = 0; head < queue.length; head++) {
     const cell = queue[head], key = keyOf(cell);
     if (key === goalKey) break;
     for (const direction of directions) {
       const next = { x: cell.x + direction.x, z: cell.z + direction.z }, nextKey = keyOf(next);
-      if (!validCell(next) || previous.has(nextKey) || layout.occupied[nextKey]) continue;
+      if (!validCell(next) || previous.has(nextKey) || layout.occupied[nextKey] || routedCells.has(nextKey)) continue;
       previous.set(nextKey, key);
       queue.push(next);
     }
