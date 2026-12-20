@@ -795,6 +795,7 @@ export function createMultiplayer({
         for (const [index, node] of ref.partNodes) node.visible = !hidden.has(index);
       }
       r.character.place(ref);
+      avatars.setHeightScale(id, a.avatarScale ?? 1);
       try {
         // 遠くにいる・画面の外にいる参加者は、姿勢の更新を間引く
         const step = lod.due(ref, dt, {
