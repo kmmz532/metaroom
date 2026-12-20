@@ -18,7 +18,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   let survived = 0, keys = 0, elapsed = 0, still = 0, cooldown = 0, checkpoint = start;
   const inventory = [];
   const bags = new Map();
-  const eliminated = new Map(), lanterns = new Map();
+  const eliminated = new Map(), lanterns = new Map(), stowedLanterns = new Set();
   const bagFor = id => {
     if (id === 'local') return inventory;
     if (!bags.has(id)) bags.set(id, []);
@@ -53,7 +53,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       inventory.splice(inventory.indexOf('charm'), 1); wards++; encounter = null;
       return false;
     }
-    lanterns.delete('local');
+    lanterns.delete('local'); stowedLanterns.delete('local');
     failure = Object.freeze({ room: encounter?.room ?? next, reason });
     encounter = null;
     return true;
@@ -64,7 +64,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       const ward = bag.indexOf('charm');
       if (ward >= 0) { bag.splice(ward, 1); wards++; return false; }
       eliminated.set(id, { room, reason });
-      lanterns.delete(id);
+      lanterns.delete(id); stowedLanterns.delete(id);
       return true;
   }
   function passes(e) {
@@ -76,7 +76,8 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     if (failure || complete || !Number.isFinite(dt) || dt <= 0) return;
     elapsed += dt; cooldown = Math.max(0, cooldown - dt);
     for (const [id, remaining] of lanterns) {
-      if (remaining <= dt) lanterns.delete(id); else lanterns.set(id, remaining - dt);
+      if (stowedLanterns.has(id)) continue;
+      if (remaining <= dt) { lanterns.delete(id); stowedLanterns.delete(id); } else lanterns.set(id, remaining - dt);
     }
     for (const [index, remaining] of dimmed) {
       if (remaining <= dt) dimmed.delete(index); else dimmed.set(index, remaining - dt);
@@ -118,7 +119,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     }
   }
   function canOpen(room) {
-    return !failure && !complete && room === next && cooldown <= 0 && !blackouts.has(room) &&
+    return !failure && !complete && room === next && cooldown <= 0 &&
       (!encounter || encounter.kind === 'chase' && encounter.phase === 'chase');
   }
   function isSelected(room, door) {
@@ -147,7 +148,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
   return {
     seed: seed >>> 0, plan, start, difficulty,
     snapshot() {
-      return { seed: seed >>> 0, start, difficulty, next, firstDoor, mistakes, complete, failure, encounter: encounter && { ...encounter }, step, survived, keys, elapsed, checkpoint, inventory: inventory.slice(), bags: [...bags].map(([id, items]) => [id, items.slice()]), eliminated: [...eliminated], lanterns: [...lanterns], wards, penalty, visited: [...visited], searched: [...searched].map(([room, slots]) => [room, [...slots]]), openedContainers: [...openedContainers].map(([room, slots]) => [room, [...slots]]), keyRooms: [...keyRooms], charmsTaken: [...charmsTaken], brokenPots: [...brokenPots], blackouts: [...blackouts], dimmed: [...dimmed], cooldown, still, wrongs: [...wrongs], cursed: [...cursed] };
+      return { seed: seed >>> 0, start, difficulty, next, firstDoor, mistakes, complete, failure, encounter: encounter && { ...encounter }, step, survived, keys, elapsed, checkpoint, inventory: inventory.slice(), bags: [...bags].map(([id, items]) => [id, items.slice()]), eliminated: [...eliminated], lanterns: [...lanterns], stowedLanterns: [...stowedLanterns], wards, penalty, visited: [...visited], searched: [...searched].map(([room, slots]) => [room, [...slots]]), openedContainers: [...openedContainers].map(([room, slots]) => [room, [...slots]]), keyRooms: [...keyRooms], charmsTaken: [...charmsTaken], brokenPots: [...brokenPots], blackouts: [...blackouts], dimmed: [...dimmed], cooldown, still, wrongs: [...wrongs], cursed: [...cursed] };
     },
     applySnapshot(state) {
       if (!state || state.seed !== (seed >>> 0) || state.start !== start || state.difficulty !== difficulty || !Number.isInteger(state.next) || state.next < start || state.next > ROOM_COUNT) return false;
@@ -163,6 +164,8 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       if (state.lanterns !== undefined && (!Array.isArray(state.lanterns) ||
           state.lanterns.some(pair => !Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' ||
             !Number.isFinite(pair[1]) || pair[1] <= 0 || pair[1] > LANTERN_SECONDS))) return false;
+      if (state.stowedLanterns !== undefined && (!Array.isArray(state.stowedLanterns) ||
+          state.stowedLanterns.some(id => typeof id !== 'string' || !state.lanterns?.some(pair => pair[0] === id)))) return false;
       const numbers = ['mistakes', 'step', 'survived', 'keys', 'elapsed', 'checkpoint', 'wards', 'cooldown', 'still'];
       if (numbers.some(key => !Number.isFinite(state[key]) || state[key] < 0)) return false;
       if (['searched', 'dimmed', 'wrongs'].some(key => state[key].some(pair => !Array.isArray(pair) || pair.length !== 2)) || state.searched.some(pair => !Array.isArray(pair[1]))) return false;
@@ -174,6 +177,8 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       for (const [id, cause] of state.eliminated ?? []) eliminated.set(id, { ...cause });
       lanterns.clear();
       for (const [id, seconds] of state.lanterns ?? []) lanterns.set(id, seconds);
+      stowedLanterns.clear();
+      for (const id of state.stowedLanterns ?? []) stowedLanterns.add(id);
       bags.clear();
       for (const [id, items] of state.bags ?? []) bags.set(id, items.slice());
       for (const [target, values] of [[visited,state.visited],[keyRooms,state.keyRooms],[charmsTaken,state.charmsTaken],[brokenPots,state.brokenPots ?? []],[blackouts,state.blackouts],[cursed,state.cursed]]) { target.clear(); for (const value of values) target.add(value); }
@@ -203,6 +208,12 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     revive(id) { return eliminated.delete(id); },
     failParty(reason = 'chase') { failure = Object.freeze({ room: encounter?.room ?? next, reason }); encounter = null; },
     lanternFor(id = 'local') { return failure || complete || eliminated.has(id) ? 0 : lanterns.get(id) ?? 0; },
+    lanternHeld(id = 'local') { return !failure && !complete && !eliminated.has(id) && lanterns.has(id) && !stowedLanterns.has(id); },
+    toggleLantern(id = 'local') {
+      if (failure || complete || eliminated.has(id) || !lanterns.has(id)) return false;
+      if (stowedLanterns.has(id)) stowedLanterns.delete(id); else stowedLanterns.add(id);
+      return true;
+    },
     inventoryFor(id = 'local') { return bagFor(id).slice(); },
     collectCharm(room, id = 'local') {
       const inventory = bagFor(id);
@@ -220,7 +231,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
         finishEncounter();
       } else if (item === 'lantern') {
         if (lanterns.has(id)) return false;
-        lanterns.set(id, LANTERN_SECONDS);
+        lanterns.set(id, LANTERN_SECONDS); stowedLanterns.delete(id);
       } else return false;
       inventory.splice(index, 1); return true;
     },
