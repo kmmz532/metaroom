@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_AREA, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
+import { interactionDistance } from '../../src/player/player-interaction.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
@@ -10,6 +11,17 @@ const context2d = () => new Proxy({}, {
   get: (_, key) => (key === 'createRadialGradient' || key === 'createLinearGradient' ? () => ({ addColorStop() {} })
     : key === 'getImageData' || key === 'createImageData' ? () => ({ data: new Uint8ClampedArray(512 * 512 * 4) }) : () => {}),
   set: () => true
+});
+
+test('interaction reach is isolated by floor height', () => {
+  const groundPlayer = { x: 0, y: 0, z: 0 };
+  const upperSeat = { x: 0.5, y: CASINO_UPPER_FLOOR_Y + 0.54, z: 0 };
+  const upperPlayer = { x: 0, y: CASINO_UPPER_FLOOR_Y, z: 0 };
+  const groundSlot = { x: 0.5, y: 0, z: 0 };
+  assert.equal(interactionDistance(groundPlayer, upperSeat), Infinity);
+  assert.equal(interactionDistance(upperPlayer, groundSlot), Infinity);
+  assert.equal(interactionDistance(upperPlayer, upperSeat), 0.5);
+  assert.equal(interactionDistance(groundPlayer, { x: 0.5, y: 1.2, z: 0 }), 0.5);
 });
 
 test('every exhibit can be operated and has its text in both languages', () => {
