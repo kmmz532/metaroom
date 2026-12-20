@@ -51,16 +51,32 @@ for (const name of ['kernel', 'pixel', 'shell', 'voxel']) {
     assert.ok(available.has('browSad'));
     const copy = root.clone();
     annotateSharedGaze(root, copy, { root, vrm });
+    // 照れと青ざめは普段は透明で、表情の強さに応じて見える。同じモデルのほかの参加者には影響しない
+    const opacities = (model) => {
+      const found = {};
+      model.traverse((o) => { if (o.isMesh && ['blush', 'pale'].includes(o.material.name)) found[o.material.name] = o.material.opacity; });
+      return found;
+    };
+    const other = root.clone();
+    annotateSharedGaze(root, other, { root, vrm });
+    createSharedExpressions(other);
+    assert.deepEqual(opacities(root), { blush: 0, pale: 0 });
     const shared = createSharedExpressions(copy);
     for (const id of ['blush', 'pale', 'sweat']) {
       assert.ok(available.has(id));
       assert.equal(shared.targets.get(id), id);
       shared.expressionManager.setValue(id, 1);
       shared.expressionManager.update();
-      const effect = shared.expressionManager.getExpression(id);
-      assert.ok(effect.binds.length);
-      assert.ok(effect.binds.every(({ primitives, index }) => primitives.every((mesh) => mesh.morphTargetInfluences[index] === 1)));
+      const morphs = shared.expressionManager.getExpression(id).binds.filter((bind) => bind.primitives);
+      assert.ok(morphs.length);
+      assert.ok(morphs.every(({ primitives, index }) => primitives.every((mesh) => mesh.morphTargetInfluences[index] === 1)));
     }
+    assert.deepEqual(opacities(copy), { blush: 1, pale: 1 });
+    assert.deepEqual(opacities(other), { blush: 0, pale: 0 });
+    assert.deepEqual(opacities(root), { blush: 0, pale: 0 });
+    vrm.expressionManager.setValue('blush', 0.5);
+    vrm.expressionManager.update();
+    assert.deepEqual(opacities(root), { blush: 0.5, pale: 0 });
     collectExpressions(null, null);
   });
 }
