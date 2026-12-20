@@ -26,6 +26,7 @@ MetaRoom v2の将来設計をまとめる場所。ここに記載した内容は
 | [replication-and-presentation.md](replication-and-presentation.md) | State同期、アニメーション、Seed、パーツ状態 |
 | [world-navigation.md](world-navigation.md) | Portal、World間接続、Gateway、Federation |
 | [source-layout.md](source-layout.md) | `src/` の責務別構成と段階的な移行案 |
+| [libraries.md](libraries.md) | MetaRoom外でも利用できる独立Libraryの設計・既存Packageの棚卸し |
 
 ## タスク・MVP
 
