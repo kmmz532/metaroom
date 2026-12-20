@@ -131,6 +131,20 @@ test('spring synchronization detects translation, rotation and model changes', (
   assert.equal(controller.prepareSpringFrame(f.actor, {}), true);
 });
 
+test('spring runtime skips an avatar tree containing non-finite transforms', () => {
+  const f = figure();
+  const controller = new AvatarController(f);
+  const mesh = f.root.children[0].children[0];
+  mesh.position.x = Number.NaN;
+  let updates = 0;
+  let resets = 0;
+  const manager = { reset: () => resets++ };
+  assert.equal(controller.prepareSpringFrame(f.actor, {}), null);
+  assert.equal(controller.updateSpringRuntime(1 / 60, f.actor, manager, () => updates++), false);
+  assert.equal(updates, 0, 'invalid transforms must not reach the spring runtime');
+  assert.equal(resets, 0, 'invalid transforms must not trigger a spring reset');
+});
+
 test('native VRM update limits long frame steps and resets only on discontinuity', () => {
   const f = figure();
   const controller = new AvatarController(f);
