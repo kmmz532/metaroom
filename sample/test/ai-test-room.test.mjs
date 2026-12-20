@@ -15,18 +15,21 @@ test('every exhibit can be operated and has its text in both languages', () => {
   const old = globalThis.document;
   globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: context2d }) };
   try {
-    const exhibits = new Map(), frames = [], keys = new Set(), portals = [];
+    const exhibits = new Map(), aiGames = new Map(), frames = [], keys = new Set(), portals = [];
     let gallery;
     let area = AI_TEST_AREA;
+    const localPlayer = { group: new THREE.Group() };
     const plugins = {
       portal: { area: () => area, add: entry => portals.push(entry) },
-      'portal-gate': { create: () => new THREE.Group() }
+      'portal-gate': { create: () => new THREE.Group() },
+      'ai-companion': { isEnabled: () => true, isAuto: () => true },
+      multiplayer: { isConnected: () => false }
     };
     installAiTestRoom({
       scene: new THREE.Scene(), t: (key) => { keys.add(key); return key; },
       hooks: { on: (name, run) => { if (name === 'frame') frames.push(run); } },
-      host: { plugins: { get: (id) => plugins[id] }, registries: { register: (kind, id, entry) => { if (kind === 'interactable') { assert.ok(!exhibits.has(id), id); exhibits.set(id, entry); } else if (kind === 'area' && id === AI_TEST_AREA) gallery = entry; } } }
-    }, new THREE.Group());
+      host: { plugins: { get: (id) => plugins[id] }, registries: { register: (kind, id, entry) => { if (kind === 'interactable') { assert.ok(!exhibits.has(id), id); exhibits.set(id, entry); } else if (kind === 'ai-game') aiGames.set(id, entry); else if (kind === 'area' && id === AI_TEST_AREA) gallery = entry; } } }
+    }, new THREE.Group(), true, localPlayer);
     assert.ok(exhibits.size >= 20);
     assert.equal(gallery.group.visible, false);
     assert.deepEqual(gallery.bounds, AI_TEST_BOUNDS);
@@ -36,6 +39,19 @@ test('every exhibit can be operated and has its text in both languages', () => {
     // Advance the actual visible gallery; hidden-room frame guards must not
     // mask missing references or broken animation bindings after extraction.
     gallery.group.visible = true;
+    const reaction = aiGames.get('ai-test-reaction-table');
+    const flock = aiGames.get('ai-test-flock-lantern');
+    assert.ok(reaction && flock);
+    assert.equal(reaction.active(), false);
+    assert.equal(flock.active(), false);
+    // Only the exhibit the visitor approaches may take over the companion.
+    localPlayer.group.position.set(90.5, 0, -41.5);
+    assert.equal(reaction.active(), true);
+    assert.equal(flock.active(), false);
+    localPlayer.group.position.set(89.5, 0, -74.5);
+    assert.equal(reaction.active(), false);
+    assert.equal(flock.active(), true);
+    localPlayer.group.position.set(0, 0, 0);
     for (const [id, { action }] of exhibits) {
       for (let i = 0; i < 6; i++) {
         const { target, name, verb, run } = action();
