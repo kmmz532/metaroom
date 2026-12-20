@@ -9,6 +9,8 @@
   "sample.location.unavailable": "今は場所を移動できない。立ってから試してね。",
   "sample.garden.appleBasket": "りんごのカゴ",
   "sample.garden.eatApple": "りんごを食べる",
+  "sample.garden.pickupApple": "りんごを手に取る",
+  "sample.garden.returnApple": "りんごをカゴに戻す",
   "sample.garden.refillApples": "りんごを補充する",
   "sample.garden.applesRefilled": "りんごを3個補充した。",
   "sample.world.clubroom": "電研部室",
