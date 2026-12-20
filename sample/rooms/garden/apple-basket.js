@@ -385,6 +385,7 @@ export function createAppleHoldingAction(player = null) {
       if (!rig?.rightUpperArm?.bone || !actor) return {};
       actor.updateWorldMatrix(true, true);
       actor.getWorldQuaternion(rotation);
+      if (!isFiniteQuaternion(rotation)) return {};
       forward.set(0, 0, 1).applyQuaternion(rotation).normalize();
       right.set(1, 0, 0).applyQuaternion(rotation).normalize();
       rig.rightUpperArm.bone.getWorldPosition(shoulder);
@@ -413,6 +414,7 @@ export function createApplePickupAction(player = null, basketPosition = null, re
     grip: time => 0.92 * smooth(time, 0.18, 0.5),
     body: time => ({ lean: 1.2 + 3.2 * smooth(time, 0.12, 0.4) * (1 - smooth(time, 0.48, 0.92)) }),
     aim(time, context = null) {
+      if (!Number.isFinite(time)) return {};
       const rig = context?.rig ?? (player?.avatar?.bones || player?.avatar?.defaultParts);
       const actor = context?.actor ?? player?.group;
       const hand = rig?.rightHand?.bone ?? rig?.rightHand;
@@ -423,8 +425,10 @@ export function createApplePickupAction(player = null, basketPosition = null, re
       forward.set(0, 0, 1).applyQuaternion(rotation).normalize();
       right.set(1, 0, 0).applyQuaternion(rotation).normalize();
       rig.rightUpperArm.bone.getWorldPosition(shoulder);
+      if (!isFiniteVector3(shoulder)) return {};
       rest.copy(shoulder).addScaledVector(forward, 0.2).addScaledVector(right, 0.06);
       target.copy(reverse ? rest : pickup).lerp(reverse ? pickup : rest, smooth(time, 0.28, 0.96));
+      if (!isFiniteVector3(target)) return {};
       return {
         rightTarget: target,
         rightBend: forward.clone().add(new THREE.Vector3(0, -1, 0)).normalize(),
@@ -523,12 +527,14 @@ export function createAppleEatingAction(player = null) {
     showHands: true,
     // Apply after AvatarController's normal expression update, otherwise idle/joy expressions overwrite chewing.
     face(time, context = null) {
+      if (!Number.isFinite(time)) return;
       const firstBite = 0.82 * smooth(time, 0.48, 0.55) * (1 - smooth(time, 0.68, 0.78));
       const chewEnvelope = smooth(time, 0.82, 0.98) * (1 - smooth(time, 1.72, 1.94));
       const chewBeat = Math.sin((time - 0.88) * Math.PI * 2 * 2.7);
       const chewOpen = 0.12 + 0.28 * Math.max(0, chewBeat) + 0.08 * Math.max(0, -chewBeat);
       const swallow = 0.2 * smooth(time, 1.72, 1.86) * (1 - smooth(time, 1.9, 2.02));
       const mouthOpen = Math.max(firstBite, chewOpen * chewEnvelope, swallow);
+      if (!Number.isFinite(mouthOpen)) return;
       setAppleChewPose(context?.actor ?? player?.group, mouthOpen, player, mouthBaselines);
     },
     grip: time => 0.92 * smooth(time, 0.2, 0.48) * (1 - smooth(time, 1.82, 2.16)),
@@ -560,9 +566,11 @@ export function createAppleEatingAction(player = null) {
       mouth.copy(face);
       actor.updateWorldMatrix(true, true);
       actor.getWorldQuaternion(actorRotation);
+      if (!isFiniteQuaternion(actorRotation)) return {};
       forward.set(0, 0, 1).applyQuaternion(actorRotation).normalize();
       right.set(1, 0, 0).applyQuaternion(actorRotation).normalize();
       rig.rightUpperArm.bone.getWorldPosition(shoulder);
+      if (!isFiniteVector3(shoulder)) return {};
       const handLandmark = resolveAppleHandLandmark(rig);
       if (!handLandmark) return {};
       // rightTarget is the wrist. Compensate for the model-specific wrist-to-palm/fingers offset,
