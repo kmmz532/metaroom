@@ -113,7 +113,10 @@ export default function whichShoji() {
           sound.play('pickup', .5);
           if (item === 'talisman') showToast(t('sample.shoji.talismanUsed'));
           if (item === 'lantern') showToast(t('sample.shoji.lanternUsed'));
-        } else if (item === 'talisman') showToast(t('sample.shoji.talismanUnavailable'));
+        } else if (item === 'talisman') {
+          const reason = run.talismanUnavailableReason(currentRoom());
+          showToast(t('sample.shoji.talisman.' + (reason ?? 'unavailable')));
+        }
         else if (item === 'lantern') showToast(t('sample.shoji.lanternActive'));
       });
       const slots = createInventorySlots({
