@@ -228,7 +228,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     inventoryFor(id = 'local') { return bagFor(id).slice(); },
     collectCharm(room, id = 'local') {
       const inventory = bagFor(id);
-      if (eliminated.has(id) || failure || complete || encounter || !canInteractRoom(room) || !plan[room]?.amulet || inventory.length >= 4 || charmsTaken.has(room)) return false;
+      if (eliminated.has(id) || failure || complete || encounter || !canInteractRoom(room) || !plan[room]?.amulet || inventory.length + Number(lanterns.has(id)) >= 4 || charmsTaken.has(room)) return false;
       inventory.push('charm'); charmsTaken.add(room); return true;
     },
     talismanUnavailableReason(room = next) {
@@ -306,7 +306,7 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
       if (encounter) return null;
       if (!searched.has(room)) searched.set(room, new Set());
       if (searched.get(room).has(index)) return null;
-      if ((display || plan[room].loot && plan[room].keySlot === index) && inventory.length >= 4) return 'full';
+      if ((display || plan[room].loot && plan[room].keySlot === index) && inventory.length + Number(lanterns.has(id)) >= 4) return 'full';
       searched.get(room).add(index);
       const item = searchItem(room, index);
       if (item === 'empty') return item;
