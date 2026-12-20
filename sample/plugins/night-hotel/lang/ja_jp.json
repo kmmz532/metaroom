@@ -185,6 +185,7 @@
   "hotel.terminal.slotsLead": "到達した中間地点から再開できる。到達すると自動で保存される。",
   "hotel.terminal.historyLead": "記録を選ぶと詳細を表示する。",
   "hotel.terminal.historyEmpty": "まだプレイ記録はない。脱出するか捕まると、結果がここに残る。",
+  "hotel.guide.goal": "番号の付いた扉を開けて、次の部屋へ進もう。",
   "hotel.guide.learnHiding": "次の部屋から怪異が現れる。クローゼットの入り方を確かめておこう。",
   "hotel.guide.firstPresence": "何かが近づいている。今のうちにクローゼットに隠れよう。",
   "hotel.guide.firstWarning": "怪異が来る！ クローゼットに隠れろ！",
