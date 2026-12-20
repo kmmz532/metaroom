@@ -407,5 +407,24 @@
   "sample.factory.loadBelt": "Load ore onto belt",
   "sample.factory.beltFull": "Conveyor is full",
   "sample.factory.beltLoaded": "Loaded ore onto the conveyor.",
-  "sample.factory.oreDelivered": "Ore arrived at the furnace."
-}
+  "sample.factory.oreDelivered": "Ore arrived at the furnace.",
+  "sample.aiTest.network.room": "Network Lab",
+  "sample.aiTest.network.cable.name": "LAN cable",
+  "sample.aiTest.network.cable.pick": "Pick up the cable",
+  "sample.aiTest.network.cable.putBack": "Put the cable back",
+  "sample.aiTest.network.cable.unplug": "Unplug and return the cable",
+  "sample.aiTest.network.server.name": "Server",
+  "sample.aiTest.network.server.port": "Server LAN port (ETH0)",
+  "sample.aiTest.network.switch.name": "L2 switch",
+  "sample.aiTest.network.switch.port": "Switch port {port}",
+  "sample.aiTest.network.port.connect": "Plug into this port",
+  "sample.aiTest.network.port.linked": "Connected",
+  "sample.aiTest.network.status.ready": "Pick up the LAN cable, then connect the server to the switch.",
+  "sample.aiTest.network.status.cableTaken": "Cable picked up. Choose the first port.",
+  "sample.aiTest.network.status.takeCable": "Pick up the LAN cable first.",
+  "sample.aiTest.network.status.firstEnd": "Plugged into {device}. Choose a port on the other device.",
+  "sample.aiTest.network.status.chooseOther": "Choose a port on the other device.",
+  "sample.aiTest.network.status.link": "LINK UP: The server and switch are connected!",
+  "sample.aiTest.network.status.unplugged": "LAN cable unplugged.",
+  "sample.aiTest.network.status.already": "Already connected. Unplug the cable before trying again."
+}\n
