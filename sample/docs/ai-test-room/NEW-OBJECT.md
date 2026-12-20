@@ -1,38 +1,80 @@
-# NEW-OBJECT — 新しい展示・オブジェクトを作る
+# NEW-OBJECT — AIテストルームで新しいものを作る
 
-この資料は、AIエージェントが AIテストルームに**新しいものを発想し、実装する**ためのガイド。既存展示の一覧を覚えることより、新しい体験を作ることを優先する。
+> **このファイルだけをAIエージェントに渡せば、新しい展示・オブジェクトの企画と実装を始められることを目指したガイド。**
+> GitHubやリポジトリを直接読めないAI（PLaMoなど）にも、そのまま渡して使える。既存展示の一覧や他の資料を読むことは、新規作成の必須条件ではない。
 
-## まず大事なこと
+## 1. まず、自由に考えていい
 
-- 既存展示の焼き直しに限定しない。新しい発想・遊び・シミュレーション・インタラクションを自由に提案してよい。
-- 既存の構成やAPIは参考例であり、制約ではない。足りなければヘルパー・API・プラグイン・共有機能などを新しく作ってよい。
-- `sample/rooms/ai-test-room/` の中だけで完結させる必要もない。`sample/plugins/` や metaroom 本体まで、実現に必要な場所を拡張してよい。
-- 最初から大規模な設計にせず、小さく作って試し、面白さを確かめながら改善してよい。
-- 既存展示との重複確認が必要なときだけ [EXISTING-OBJECTS.md](EXISTING-OBJECTS.md) を見る。新規作成のたびに全展示を読む必要はない。
+AIテストルームは、新しい体験を発想・試作するための場所。既存展示の焼き直しに限定せず、自由にアイデアを出して実装してよい。
 
-## 最初に見るファイル
+- 新しい展示、ゲーム、シミュレーション、道具、空間、インタラクションを考えてよい。
+- 既存のAPIや構成は出発点であって制約ではない。不足するなら新しいヘルパー・API・登録先を作ってよい。
+- `sample/rooms/ai-test-room/` だけで完結させる必要はない。`sample/plugins/` や metaroom 本体、UI、通信、共有状態、アバター機能なども必要に応じて拡張してよい。
+- 既存の設計を守ること自体を目的にしない。よりよい方法があれば整理・置き換え・再設計してよい。
+- 最初から大規模な仕様書を作らず、小さく実装して体験を確かめながら育ててよい。
+- 既存展示との重複確認や機能再利用が必要な場合だけ、別資料 `EXISTING-OBJECTS.md` を参照する。新規作成時に読む必要はない。
 
-まずは次の範囲を確認すれば、実装に着手できる。
+大切なのは、今ある機能にアイデアを押し込むことではなく、作りたい体験に合う仕組みを考えること。
 
-| ファイル | 確認すること |
+## 2. ルームの基本情報
+
+AIテストルームは、庭のポータルから入る8室の展示ギャラリー。
+
+- エリアID: `ai-test-room`
+- ワールド原点: `{ x: 80, z: -40 }`
+- 8室は A〜H。西側が A〜D、東側が E〜H。
+- 各室は約12m四方。行ごとにZ座標が `0, -12, -24, -36`、東側の列はX座標が `12`。
+- `roomPoint(id, dx, dz)` は部屋中心からのローカル座標を返す。ワールド座標が必要なら原点 `{x:80,z:-40}` を加える。
+
+現在の主な実装場所:
+
+- `sample/rooms/ai-test-room/`: ルームと展示の実装。
+- `sample/plugins/ai-companion/`: AIの仲間「MetAI」の実装。
+- `sample/main.js`: アプリ、プラグイン、ルームの初期化。
+
+ただし、これらを読むことを前提にしなくても基本的な展示は作れる。下記のAPIと例を出発点にしてよい。
+
+## 3. 展示を追加する基本方法
+
+現在のルームは、展示を独立したJavaScriptファイルに分け、`installXxx(context)` という関数で組み立てる方式。
+
+新しい展示を作る場合の基本手順:
+
+1. `sample/rooms/ai-test-room/my-exhibit.js` を作る。
+2. `installMyExhibit(context)` を実装する。
+3. `sample/rooms/ai-test-room/index.js` で関数を import し、他の展示と同じように呼び出す。
+4. 必要なら日本語・英語の翻訳を追加する。
+
+### 展示 installer に渡される context
+
+現在のルームが渡している値は次のとおり。
+
+| 名前 | 内容 |
 | --- | --- |
-| `sample/rooms/ai-test-room/index.js` | ルームの組み立て、展示 installer の登録方法、共通 context |
-| `sample/rooms/ai-test-room/layout.js` | 8室の配置と `roomPoint()` |
-| `sample/docs/ai-test-room/README.md` | 全体方針と自由な拡張の考え方 |
-| `docs/plugin-api.md` | metaroom のプラグインAPI |
-| `sample/main.js` | プラグイン初期化順など、ルーム外との接続が必要な場合 |
+| `x, z` | ギャラリーのワールド原点（現在は80, -40） |
+| `group` | 展示を格納する THREE.Group。通常は非表示のとき `group.visible === false` |
+| `box(dx, y, dz, w, h, d, mat)` | 原点を加算した位置にBoxGeometryのメッシュを作り、groupへ追加して返す |
+| `material(color)` | MeshStandardMaterialを作る |
+| `canvasTexture(width, height, paint)` | canvasを描画してTHREE.CanvasTextureを作る |
+| `exhibit(id, describe)` | プレイヤーが近くで使える操作を登録する |
+| `hooks` | metaroomのフック。毎フレーム更新などに使う |
+| `text(key, values)` | `sample.aiTest.*` の翻訳を取得する |
+| `wall, trim, wood, frame` | 共有マテリアル |
+| `colliders` | プレイヤーの通行・衝突判定を追加する配列 |
+| `partitions` | 既存の壁・間仕切りの衝突判定 |
+| `seats` | AIやプレイヤーが利用できる座席定義を追加する配列 |
+| `host` | プラグインホスト。登録先や他プラグインを利用する |
+| `credit, nameplate` | ギャラリーのクレジット表示関連 |
 
-必要なときだけ、関連する展示やプラグインの実装を追加で読む。API名や挙動は推測せず、定義元と呼び出し側で確認する。
+必要な値だけを受け取ればよい。新しい共通機能が必要ならcontextへ追加してもよい。その場合は呼び出し側も合わせて変更する。
 
-## 新しい展示を作る基本形
-
-今のルームでは、展示を独立したファイルに分け、`installXxx(context)` 形式で登録する方法が使われている。これは便利な既定パターンであり、より適した構成があれば変更してよい。
-
-例:
+### 最小サンプル
 
 ```js
 // sample/rooms/ai-test-room/my-exhibit.js
-export function installMyExhibit({ x, z, group, box, material, exhibit, hooks, text }) {
+export function installMyExhibit({
+  x, z, group, box, material, exhibit, hooks, text
+}) {
   const object = box(1, 0.5, -2, 1, 1, 1, material(0x66aacc));
 
   exhibit('ai-test-my-exhibit', () => ({
@@ -47,45 +89,171 @@ export function installMyExhibit({ x, z, group, box, material, exhibit, hooks, t
 
   hooks.on('frame', dt => {
     if (!group.visible) return;
-    // 必要なアニメーションやシミュレーション
+    // アニメーションやシミュレーションをここで更新する
   });
 }
 ```
 
-実際に使える context は `index.js` の生成箇所を正とする。現在は原点 `x, z`、THREE.Group、`box()`、`material()`、`canvasTexture()`、`exhibit()`、`hooks`、`text()`、`colliders`、`seats`、`host` などを渡している。
+この例は開始用の形にすぎない。展示の性質に合わせて、クラス・複数モジュール・独自のUI・別の描画方式などを自由に選んでよい。
 
-追加した installer は `index.js` から import して呼び出す。操作IDは一意にする。画面に文字を出す場合は、必要に応じて `sample/lang/ja_jp.json` と `sample/lang/en_us.json` に翻訳を追加する。
+## 4. 操作・座標・衝突・更新
 
-## 作るときのポイント
+### プレイヤーが操作できるもの
 
-- **座標:** `layout.js` の `roomPoint(room, dx, dz)` を使うと室内の配置を考えやすい。メッシュのワールド座標にはギャラリー原点を反映する。
-- **操作:** プレイヤーが触るものは `exhibit()` など、現在の interactable API に接続する。表示名・操作名・実行処理を分ける。
-- **衝突:** 通路や出入口をふさがない。通行を妨げる物は `colliders` に反映する。
-- **更新:** `hooks.on('frame', dt => {})` で毎フレーム処理できる。通常は非表示中の不要な更新を止める。
-- **状態:** 展示固有の状態は、必要に応じて installer のスコープに閉じ込める。複数人で共有するなら、誰が状態を確定するかも設計する。
-- **後始末:** リスナー、タイマー、テクスチャ、ジオメトリなど、作成したリソースの寿命を確認する。既存コードの破棄方法をそのままコピーするのではなく、実際の登録・破棄契約を確認する。
+`exhibit(id, describe)` は、ルーム内の `interactable` 登録先を使うヘルパー。操作可能な定義を返す関数を登録する。
 
-## MetAIやマルチプレイも自由に拡張してよい
+```js
+exhibit('ai-test-device-button', () => ({
+  target: { x: x + 2, z: z - 3 },
+  reach: 1.2,
+  name: 'Device',
+  verb: 'Activate',
+  run: () => activateDevice()
+}));
+```
 
-展示をAIと遊べるようにしたり、AIに操作させたり、プレイヤー同士で共同制作したりしてよい。現在の MetAI は `sample/plugins/ai-companion/` にあり、ゲーム連携の例として `meteor-strike.js` がある。
+- `target`: 操作対象の位置。通常は `{ x, z }`。
+- `reach`: 操作できる距離。
+- `name`: 対象名。
+- `verb`: 操作ボタンに表示する動詞。
+- `run`: 実際の操作処理。
+- `available`: 任意。現在操作可能かを返す関数。
+- `opensUi`: 任意。UIを開く操作であることを示す。
 
-既存の `ai-game`、`ai-action`、`multiplayer:send` などを使う場合は、まず現在の実装と利用側を確認する。既存APIで実現できなければ、新しい契約や仕組みを提案・実装してよい。AIからゲーム状態やアバター位置を直接書き換えるのではなく、ゲーム側の判定や MetAI の intent など、適切な責務を通す。
+操作IDは一意にする。状態によって操作内容が変わるなら、`describe` の中で現在の状態を見て返す内容を変える。
 
-## 進め方と成果の渡し方
+### 座標
 
-1. アイデアを具体的な体験に落とし、必要な実装場所を決める。
-2. 最小限の実装を作る。必要なら既存構成・APIも拡張する。
-3. 登録、翻訳、当たり判定、同期など関連箇所をつなぐ。
-4. 変更内容に応じて確認する。実行していないテストや動作確認は、実施済みと報告しない。
-5. 何を作ったか、どのファイルを変えたか、未確認事項を簡潔に伝える。
+`box()` の `dx, dz` はギャラリー原点からの相対位置。メッシュの高さ `y` はワールドの高さ。ルーム内の部屋配置を使う場合は、A〜Hの各室の中心を基準に位置を決め、ギャラリー原点を加算する。
 
-GitHubを直接編集できるAIは、最新の `main` を確認して実装・コミットする。直接編集やコミットができないAI（PLaMoなど）は、作業を止めず、**新規ファイルなら全文、既存ファイルなら原則 unified diff** をユーザーへ渡す。対象パス、変更理由、適用方法も添え、実際には行っていないコミットをしたとは言わない。
+### 衝突と座席
 
-## 関連資料
+通行を妨げる物体を作った場合は、適切な当たり判定を `colliders` に追加する。既存の通路・ポータル・展示へのアクセスを塞がないようにする。
 
-- [AIテストルーム全体の開発方針](README.md)
-- [既存展示・仕組みの一覧（必要な場合のみ）](EXISTING-OBJECTS.md)
-- [ルームの構成とテスト](../../rooms/ai-test-room/README.md)
-- [MetAIの説明](../../plugins/ai-companion/README.md)
-- [metaroom プラグインAPI](../../../docs/plugin-api.md)
-- [metaroom の設計](../../../docs/architecture.md)
+座れる家具を作る場合は、座席情報を `seats` に追加する。座席情報の形は既存の座席登録箇所に合わせる。独自の座り方や物理挙動が必要なら、新しい仕組みを設計してよい。
+
+### フレーム更新
+
+`hooks.on('frame', dt => {})` で毎フレーム更新できる。通常の展示は非表示中の不要な描画・シミュレーション処理を止める。
+
+```js
+hooks.on('frame', dt => {
+  if (!group.visible) return;
+  elapsed += dt;
+  object.rotation.y += dt;
+});
+```
+
+リスナー、タイマー、テクスチャ、ジオメトリなどを作った場合は、寿命と後始末も考える。登録・破棄の正確な方法が不明な場合は、推測でAPIを作らず、既存の呼び出し方を確認するか必要なAPIを新設する。
+
+## 5. プラグイン・APIを拡張する
+
+展示の中だけでは実現しにくい機能は、プラグインとして切り出したり、metaroom本体のAPIを拡張したりしてよい。
+
+プラグインの `setup(context)` では、主に次の機能を利用できる。
+
+| API | 用途 |
+| --- | --- |
+| `context.register(type, id, value)` | 登録先へ機能を登録。解除関数を返す |
+| `context.registry(type)` | 登録済み機能を取得（`get/has/entries/values`） |
+| `context.defineRegistry(type, { validate })` | 新しい登録先を定義 |
+| `context.plugin(id, { optional })` | 他プラグインのAPIを取得 |
+| `context.hooks` / `context.on(name, fn)` | イベント・フックを利用 |
+| `context.onDispose(fn)` | プラグイン解除時の後始末を登録 |
+| `context.use(plugin, options)` | 別プラグインを組み込む |
+| `context.shared.define(key, { read, apply, validate })` | マルチプレイで共有する状態を定義 |
+| `context.colliders.add(fn)` | 当たり判定を追加 |
+| `context.menu.add(group, item)` | アクションメニューに項目を追加 |
+
+コアの登録先には、`interactable`、`area`、`command`、`keybind`、`emote`、`movement` などがある。新しい登録先を作ることもできる。
+
+アプリ側のプラグインホストは `host.registries.register(type, id, value)`、`host.plugins.get(id)` などを提供する。ルームの `exhibit()` は、内部で `interactable` を登録している。
+
+## 6. MetAIと連携する
+
+MetAIは `sample/plugins/ai-companion/` に実装されているAIコンパニオン。AIに展示を見せたり、ゲームに参加させたり、プレイヤーと一緒に操作させたりしてよい。
+
+MetAIプラグインが提供するAPI:
+
+| API | 内容 |
+| --- | --- |
+| `host.plugins.get('ai-companion')` | MetAIのAPIを取得 |
+| `actor()` | AIの状態レコード。存在・表示していなければnull |
+| `participant()` | `{ id, name }` またはnull |
+| `isEnabled()` | AIが有効か |
+| `isAuto()` | 行動モードが「おまかせ」か |
+| `isFaceEnabled()` | 表情機能が有効か |
+| `setEnabled(value)` | AIの有効・無効を変更 |
+
+取得例:
+
+```js
+const ai = () => host.plugins.get('ai-companion');
+const enabled = ai()?.isEnabled?.() === true;
+const automatic = ai()?.isAuto?.() === true;
+const participant = ai()?.participant?.() ?? null;
+```
+
+### AIゲーム連携
+
+MetAIは `ai-game` という登録先に登録されたゲームアダプターを利用できる。現在のサンプルではAI Companionプラグインの初期化時にこの登録先が定義される。アダプターを登録する処理は、MetAIプラグインの初期化後に行う。
+
+```js
+host.registries.register('ai-game', 'my-game', {
+  active: () => isGameRunning(),
+  paused: () => false,
+  update: (body, order, dt, { auto, people = [] } = {}) => ({
+    goal: { x: 0, z: 0 },
+    reach: 0.6,
+    face: { x: 0, z: 0 },
+    order: 'follow',
+    action: {}
+  }),
+  world: () => ({
+    boxes: () => colliders,
+    bounds: { minX: -10, maxX: 10, minZ: -10, maxZ: 10 }
+  }),
+  leave: id => removeParticipant(id)
+});
+```
+
+- `active()`: このゲームがMetAIの担当ゲームか。
+- `paused()`: 一時停止中か。
+- `update(body, order, dt, context)`: AIの移動・向き・動作を intent として返す。
+- `world()`: AIが移動するときに使う障害物と移動範囲。
+- `leave(id)`: AIがゲームを離れるときの後始末。
+- 任意で `calm()`、`situation()` などを追加できる。詳細は現在のMetAI実装に合わせて拡張する。
+
+`update` の `body` はThree.jsのアバターオブジェクトではなく、AIの状態レコード。AIの位置や姿勢を直接書き換えず、`goal`、`face`、`action` などのintentを返す。MetAI側の通常の移動・衝突処理を通して行動させる。
+
+ターン制ゲームなら、ゲーム側で参加者・現在ターン・判定・スコアを管理する。人間とAIを同じ判定関数に通し、AIの行動タイミングはゲーム本体のフレーム処理で管理すると、AIの移動更新周期に依存しにくい。マルチプレイではホストが状態を確定して配信し、ゲストは受信状態を反映する。
+
+## 7. 実装の進め方
+
+1. 面白い体験を考え、最小限の実装に落とす。
+2. どこに実装するか決める。展示ファイルだけでなく、必要ならプラグインや共通APIを新設する。
+3. ルームへ登録し、操作・衝突・翻訳・AI連携・マルチプレイなど必要な部分をつなぐ。
+4. 変更内容に応じて確認する。実行していないテストや動作確認を済んだことにしない。
+5. 作ったもの、変更ファイル、未確認事項を簡潔に報告する。
+
+### GitHubを直接編集できるAI
+
+最新の `main` を確認し、実装・必要な資料更新を行う。現在のリポジトリ運用に合わせて直接反映してよい。
+
+### 直接編集・コミットできないAI（PLaMoなど）
+
+作業を止めず、ユーザーが適用できる成果物を返す。
+
+- 新規ファイルは、保存先パスを明記してファイル全文を出す。
+- 既存ファイルの変更は、原則としてunified diffを出す。適用が難しい場合は変更後の全文を出す。
+- 複数ファイルにまたがる場合は、ファイルごとに分けてすべて提示する。
+- 変更理由と適用方法を添える。
+- コードを省略記号で省略しない。実際にコミットしていないのにコミット済みと言わない。
+
+## 8. 既存展示を調べたいときだけ
+
+既存展示の一覧、再利用できる仕組み、サンプル実装を知りたい場合は `EXISTING-OBJECTS.md` を参照する。新規作成の必須資料ではない。
+
+---
+
+**このガイドは発想を制限する仕様書ではない。AIと人間が一緒に、今までなかった展示や体験を作るための出発点である。**
