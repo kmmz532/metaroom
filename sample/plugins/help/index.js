@@ -11,6 +11,7 @@ const KEYS = [
       ['run', ['sprint']],
       ['jump', ['jump']],
       ['crouch', ['sneak']],
+      ['crouchToggle', ['crouch']],
       ['sit', ['sit']],
       ['prone', ['prone']]
     ]
