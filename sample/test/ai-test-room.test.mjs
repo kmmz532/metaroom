@@ -35,7 +35,7 @@ test('every exhibit can be operated and has its text in both languages', () => {
     assert.deepEqual(gallery.bounds, AI_TEST_BOUNDS);
     assert.equal(gallery.colliders(), gallery.supports());
     assert.ok(gallery.colliders().length > 20);
-    assert.deepEqual(portals.map(portal => portal.id), ['to-ai-test-room', 'ai-test-room-to-garden']);
+    assert.deepEqual(portals.map(portal => portal.id), ['to-ai-test-room', 'ai-test-room-to-garden']);\n    // The first network-lab mission is a real two-ended cable connection.\n    exhibits.get('ai-network-cable').action().run();\n    exhibits.get('ai-network-server-port').action().run();\n    exhibits.get('ai-network-switch-port-1').action().run();\n    assert.equal(exhibits.get('ai-network-server-port').action().name, 'sample.aiTest.network.status.link');\n    assert.equal(exhibits.get('ai-network-switch-port-1').action().name, 'sample.aiTest.network.status.link');
     // Advance the actual visible gallery; hidden-room frame guards must not
     // mask missing references or broken animation bindings after extraction.
     gallery.group.visible = true;
