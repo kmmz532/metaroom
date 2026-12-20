@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import help from './plugins/help/index.js';
 import { createLobby } from './rooms/lobby/index.js';
 import { GARDEN, HOTEL_SITE } from './rooms/garden/index.js';
+import { RYOKAN_SITE } from './rooms/garden/ryokan-site.js';
 import { installGarden } from './rooms/garden/install.js';
 import { GATE_SITES } from './rooms/garden/gate-sites.js';
 import { installAiTestRoom, AI_TEST_AREA, AI_TEST_ORIGIN } from './rooms/ai-test-room/index.js';
@@ -38,6 +39,7 @@ import shaderStyles from 'metaroom/plugins/shaders';
 import worldLink, { lang as worldLinkLang } from 'metaroom/plugins/world-link';
 import nightHotel, { lang as hotelLang } from './plugins/night-hotel/index.js';
 import whichShoji from './plugins/which-shoji/index.js';
+import { SHOJI_AREA } from './rooms/which-shoji/layout.js';
 
 // ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ・キー操作・設定画面。metaroom の createMetaroom） ----
 const app = createMetaroom({
@@ -354,6 +356,7 @@ document.getElementById('btn-settings').addEventListener('click', () => settings
 hooks.guard('menu:open', () => !roomDialog.open && !chatUi.overlay.isOpen());
 // 視点切り替えは右下の専用ボタンに集約し、メニューには場所移動を置く。
 const portalApi = host.plugins.get('portal');
+const SHOJI_GATE = { x: GARDEN.x + RYOKAN_SITE.x, z: GARDEN.z + RYOKAN_SITE.z };
 function travelTo(area, point, yaw = point.yaw ?? 0) {
   if (portalApi.isUsing() || player.position.y !== 0 || sitState.active || movement.isProne()) {
     showToast(t('sample.location.unavailable'));
@@ -364,6 +367,18 @@ function travelTo(area, point, yaw = point.yaw ?? 0) {
   player.position.set(point.x, 0, point.z);
   player.rotation.y = yaw;
   me.view.setYaw(yaw);
+}
+
+function visitWhichShoji() {
+  if (portalApi.area() === SHOJI_AREA) return;
+  if (portalApi.isUsing() || player.position.y !== 0 || sitState.active || movement.isProne()) {
+    showToast(t('sample.location.unavailable'));
+    return;
+  }
+  host.plugins.get('night-hotel').leave();
+  portalApi.setArea('garden');
+  player.position.set(SHOJI_GATE.x, 0, SHOJI_GATE.z);
+  if (!portalApi.use('which-shoji-entrance')) showToast(t('sample.location.unavailable'));
 }
 hooks.filter('menu:items', (items) => items.map((item) => item.icon !== 'video' ? item : ({
   ...item,
@@ -376,6 +391,10 @@ hooks.filter('menu:items', (items) => items.map((item) => item.icon !== 'video' 
     { label: t('sample.location.factory'), icon: 'factory', active: portalApi.area() === FAMBIA_FACTORY_AREA, run: () => travelTo(FAMBIA_FACTORY_AREA, { x: FAMBIA_FACTORY_ORIGIN.x, z: FAMBIA_FACTORY_ORIGIN.z + 5 }, Math.PI) },
     { label: t('sample.location.hotel'), icon: 'moon', active: portalApi.area() === 'night-hotel', run: () => {
       if (!host.plugins.get('night-hotel').visitFirstRoom()) showToast(t('sample.location.unavailable'));
+    } },
+    { label: t('sample.location.shoji'), icon: 'door-open', active: portalApi.area() === SHOJI_AREA, run: visitWhichShoji },
+    { label: t('sample.world.clubroom'), icon: 'globe', run: () => {
+      if (!host.plugins.get('world-link').use('clubroom')) showToast(t('sample.location.unavailable'));
     } }
   ]
 })));
