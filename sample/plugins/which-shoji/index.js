@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clearApproach, shortApproach, createCheckpointStore, failureFrame, renderFailureFrame, createHorrorInstruction, createStamina, createStaminaMeter, createInventorySlots, registerSlotKeys, createStateChannel, createHotelSound, createHotelTouchUi, createStageActor, createRoomCamera, createSpectatorView, createFearExpression, fearLevel, fearPose, fearAction, playExhaustion, HORROR_DIFFICULTIES } from '../night-hotel/api/index.js';
+import { clearApproach, shortApproach, createCheckpointStore, failureFrame, renderFailureFrame, createHorrorInstruction, createStamina, EXHAUSTION_ACTION, createStaminaMeter, createInventorySlots, registerSlotKeys, createStateChannel, createHotelSound, createHotelTouchUi, createStageActor, createRoomCamera, createSpectatorView, createFearExpression, fearLevel, fearPose, fearAction, playExhaustion, HORROR_DIFFICULTIES } from '../night-hotel/api/index.js';
 import { createHorrorAtmosphere } from '../night-hotel/api/atmosphere.js';
 import { shojiLighting, shojiVibration } from '../../rooms/which-shoji/lighting.js';
 import { closetMotionFrame, fabricMotionFrame, fabricPose } from './shelter-motion.js';
@@ -728,7 +728,7 @@ export default function whichShoji() {
           if (silence >= 2) { silence = 0; send('join', {}); }
         }
         const playing = active() && Boolean(run);
-        if (playing) context.frame.hideTopBar();
+        fearExpression.setBreathing(playing && player.emote.id === EXHAUSTION_ACTION);
         if (playing !== touchActive) {
           touchActive = playing;
           document.body.classList.toggle('which-shoji-active', playing);
@@ -919,6 +919,7 @@ export default function whichShoji() {
         if (touchActive) touchUi.leave();
         atmosphere.leave();
         document.body.classList.remove('which-shoji-active');
+        fearExpression.setBreathing(false);
         fearExpression.set(false);
         slots.dispose();
         inward(); back(); finish();
