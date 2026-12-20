@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_AREA, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
-import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
+import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
 const context2d = () => new Proxy({}, {
@@ -160,6 +160,15 @@ test('casino mezzanine has a continuous walkable stair and an elevated floor', (
   assert.equal(CASINO_STAIR_STEPS, 33, 'the 3.9 m mezzanine should use 33 walkable risers');
 });
 
+
+test('mezzanine furniture colliders are vertically isolated from the ground floor', () => {
+  const table = liftCasinoCollider({ height: 0.56 });
+  assert.equal(table.minY, CASINO_UPPER_FLOOR_Y);
+  assert.equal(table.height, CASINO_UPPER_FLOOR_Y + 0.56);
+  const sofaSeat = liftCasinoCollider({ minY: 0.45, topY: 0.54 });
+  assert.equal(sofaSeat.minY, CASINO_UPPER_FLOOR_Y + 0.45);
+  assert.equal(sofaSeat.topY, CASINO_UPPER_FLOOR_Y + 0.54);
+});
 
 test('casino promenade entrance stays open and unobstructed', () => {
   const boxes = createCasinoCollisionBoxes({ x: 80, z: -75 });
