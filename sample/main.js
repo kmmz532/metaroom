@@ -352,7 +352,31 @@ document.getElementById('btn-settings').addEventListener('click', () => settings
 // ---- アクションメニュー（R） ----
 // 部屋のパネルやチャットを開いている間は開かない
 hooks.guard('menu:open', () => !roomDialog.open && !chatUi.overlay.isOpen());
-// 表情・エモート・速度・視点・アバター・座るは createPlayer が加える。ここではサンプルの項目を加える
+// 視点切り替えは右下の専用ボタンに集約し、メニューには場所移動を置く。
+const portalApi = host.plugins.get('portal');
+function travelTo(area, point, yaw = point.yaw ?? 0) {
+  if (portalApi.isUsing() || player.position.y !== 0 || sitState.active || movement.isProne()) {
+    showToast(t('sample.location.unavailable'));
+    return;
+  }
+  host.plugins.get('night-hotel').leave();
+  portalApi.setArea(area);
+  player.position.set(point.x, 0, point.z);
+  player.rotation.y = yaw;
+  me.view.setYaw(yaw);
+}
+hooks.filter('menu:items', (items) => items.map((item) => item.icon !== 'video' ? item : ({
+  ...item,
+  label: t('sample.menu.locations'),
+  icon: 'map',
+  children: () => [
+    { label: t('sample.location.garden'), icon: 'trees', active: portalApi.area() === 'garden', run: () => travelTo('garden', garden.spawnPoint('stage')) },
+    { label: t('sample.location.lobby'), icon: 'door-open', active: portalApi.area() === 'room', run: () => travelTo('room', SPAWN, 0) },
+    { label: t('sample.location.hotel'), icon: 'moon', active: portalApi.area() === 'night-hotel', run: () => {
+      if (!host.plugins.get('night-hotel').visitFirstRoom()) showToast(t('sample.location.unavailable'));
+    } }
+  ]
+})));
 host.menu.add('tools', () => [
   { label: t('sample.update.check'), icon: 'arrows-rotate', order: 31, visible: () => Boolean(samplePwa) && host.plugins.get('portal').area()!=='night-hotel', run: async () => {
     try {const status=await samplePwa.update();if(status==='current')showToast(t('sample.update.current'));}
