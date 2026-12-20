@@ -31,35 +31,69 @@
 
 ## 2. MVP
 
-### 目的
+MVPは、3D空間の基礎、ブラウザー内Local Runtime、最小限のP2P共有を段階的に成立させる。最初から分散Sub-Hostや高度なPlugin Pack、中央サービスまで実装しない。
 
-ブラウザー内のLocal Runtimeを核に、論理World状態と表示を分離し、Pluginと複数Client接続を含む最小のWorldを動かす。大規模なソーシャル機能や中央カタログの完成はMVPの目的にしない。
+### MVP 0：3D空間の基礎検証
 
-### 対象範囲
+目的：複数階の建築物を、ジャンプに頼らず自然に移動・操作できる空間基盤を確認する。
 
-- LocalWorldServer：ブラウザー内でWorldを起動し、Entityを生成・更新・削除できる。
-- State / Command：変更要求、検証、確定、Eventの基本経路。
-- Presentation：論理状態からThree.js表示を生成・更新できる。
-- Spatial：3D移動、衝突、床面判定の最小構成。
-- Persistence：Snapshotの作成・復元。
-- Multiplayer：既存P2Pで2つ以上のClientがSessionに参加し、基本状態を同期する。
-- Plugin：最小Lifecycleと、Command / Eventを通してWorldへ機能追加するサンプル。
-- Avatar：Participant / AvatarEntityの最小表現と未対応形式用Placeholder。
-- Diagnostics：ログ、回帰テスト、再現可能なテストWorld。
+- [ ] 2階建て、階段、踊り場、吹き抜け、上下階が重なる床を含む検証Worldを用意
+- [ ] 歩行、階段昇降、坂、段差、ジャンプ、落下、接地、天井衝突を検証
+- [ ] Avatarの見た目と移動用Colliderを分離
+- [ ] 独自Collision、物理エンジン、Hybridの比較基準を作る
+- [ ] 階段・上下階・着席・狭い通路の回帰テストを整備
+- [ ] 移動・衝突・Spatial Queryの性能基準値を記録
 
-### 完了条件
+完了条件：代表的な2階建てWorldで、床・階段・上下階・接地・衝突の判定が一貫し、再現テストで確認できる。
 
-- [ ] 外部World ServerなしでブラウザーからWorldを起動できる。
-- [ ] Entityを生成・移動・削除し、Snapshotから復元できる。
-- [ ] Three.js Object3Dを再生成しても論理World状態を復元できる。
-- [ ] 2つ以上のClientでParticipantと対象Entityの状態が整合する。
-- [ ] Commandの重複送信・順序逆転に対する扱いが定義されている。
-- [ ] Authorityを持たないClientの不正な変更要求を拒否できる。
-- [ ] Pluginを追加・停止してもCore Runtimeが継続する。
-- [ ] Plugin停止時にHook、Listener、UI等を解放する。
-- [ ] Avatar Format Providerがない場合もWorldへ参加できる。
-- [ ] 主要操作・同期・復元の自動テストがある。
-- [ ] 初期化時間、CPU、メモリ、通信量の基準値を計測できる。
+### MVP 1：Local World Runtime
+
+目的：ブラウザーだけでWorldを実行し、論理状態とThree.js表示を分離する。
+
+- [ ] LocalWorldServerでWorld / Room / Entityを生成・更新・削除
+- [ ] State / Command / Validation / Eventの最小経路を実装
+- [ ] 論理World状態からClient Presentationを生成・更新
+- [ ] Three.js Object3Dを再生成しても論理状態から復元
+- [ ] Snapshotの保存・ロード
+- [ ] Pluginの最小LifecycleとCommand / Event連携サンプル
+- [ ] Participant / AvatarEntityの最小表現とPlaceholder
+
+完了条件：外部World ServerなしでWorldを起動し、Entityを操作・保存・復元できる。表示Objectを再生成しても論理状態を維持できる。
+
+### MVP 2：基本P2Pマルチプレイヤー
+
+目的：既存P2Pを使い、複数Clientが一つのSessionへ参加して共有状態を扱えるようにする。
+
+- [ ] 2つ以上のClientが同じSessionへ参加
+- [ ] Participantと対象Entityの基本状態を同期
+- [ ] Commandの送信元・権限・対象・Versionを検証
+- [ ] 重複送信・順序逆転・切断・再接続の基本動作を定義
+- [ ] 単一Host方式を基準構成として実装・計測
+- [ ] 途中参加者がSnapshotから現在状態を再構成
+- [ ] Host切断時の復旧方針と制約を明記
+
+完了条件：複数Clientで状態が整合し、主要操作・同期・Snapshot復元を自動テストできる。Host方式の負荷と制約を計測できる。
+
+### MVP共通の品質条件
+
+- [ ] Pluginを追加・停止してもCore Runtimeが継続する
+- [ ] Plugin停止時にHook、Listener、UI、Task等を解放
+- [ ] 未対応Avatar形式でもWorldへ参加可能
+- [ ] 主要な操作・同期・復元の自動テストを用意
+- [ ] 起動時間、CPU、メモリ、通信量の基準値を記録
+- [ ] 対応ブラウザー・端末・参加人数・性能目標を決定
+
+### MVP後のスケール・最適化実験
+
+これらは重要な設計候補だが、MVPの成立条件には含めず、基本構成との比較実験として進める。
+
+- [ ] 描画範囲外・非アクティブ対象を、常時Tick / Sleep / 時間ベース評価 / Event-drivenに分類する
+- [ ] クールダウンや装飾軌道など、経過時間から再計算できる対象を試作
+- [ ] Simulationを継続しなければならない相互作用対象との違いを検証
+- [ ] AreaごとにPeer Sub-Hostを割り当てる小規模P2P実験
+- [ ] Root HostがSub-Host単位の管理に切り替わる構成を試作
+- [ ] 単一Host方式とArea Sub-Host方式のCPU・帯域・遅延・参加人数を比較
+- [ ] Sub-Host切断、Area間移動、越境操作、Authority移譲を検証
 
 ### MVP後に回す機能
 
@@ -98,6 +132,12 @@
 - [ ] 所有権・経済・勝敗など信頼性が必要な状態の確定方法を定義
 
 ## 5. Networking / Replication
+- [ ] 単一Host方式を負荷比較のBaselineとして定義
+- [ ] Area Sub-Host方式で扱うSession / Area / Participant / Entityの境界を整理
+- [ ] Root Hostが管理する情報とSub-Hostが確定するStateを分ける
+- [ ] Area間移動・越境Command・相互作用の引き渡しを検証
+- [ ] Sub-Host切断時のSnapshot引継ぎ・Epoch更新・再割当てを検証
+- [ ] Sub-Host方式の追加通信・Root Host負荷・Peerごとの負荷偏りを計測
 
 - [ ] TransportとReplication Protocolを分離
 - [ ] 言語非依存のID、Schema、数値、時刻表現を定義
@@ -138,6 +178,11 @@
 - [ ] Avatar Management UIを独立Pluginとして設計
 
 ## 8. Physics / Spatial
+- [ ] 描画範囲・ロード範囲・Simulation範囲・同期範囲を別々に整理
+- [ ] 対象を常時Simulation / Sleep / 時間ベース評価 / Event-drivenに分類
+- [ ] 最終更新時刻と経過時間から状態を再評価する仕組みを試作
+- [ ] Session停止中・全員退出中のWorld Clockの扱いを決定
+- [ ] 非アクティブ中の相互作用・衝突・ゲームイベントがある場合の扱いを検証
 
 - [ ] 現行Collision / Spatial Queryの責務と性能を計測
 - [ ] 独自方式・物理エンジン・Hybrid方式を同じSceneで比較
