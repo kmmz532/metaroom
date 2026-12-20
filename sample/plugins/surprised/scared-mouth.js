@@ -2,7 +2,7 @@
 // 付属のアバターは素の顔が少し微笑んでいて、口の重みの合計が1のときだけ笑みが消える。そのため、合計を常に1にする
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-// open: 口の開き（0〜1）/ time: 秒 / tremble: 震えの強さ（0〜1）/ has(id): アバターがその部品を持つか
+// open: 口の開き（0〜1）/ time: 秒 / tremble: 呼吸と震えの強さ（0〜1）/ has(id): アバターがその部品を持つか
 export function scaredMouth({ open, time = 0, tremble = 1, has = () => true }) {
   const breathing = Math.sin(time * Math.PI * 2 / 1.25) * 0.16 * tremble;
   const wobble = (Math.sin(time * 19) * 0.6 + Math.sin(time * 31 + 1) * 0.4) * 0.12 * tremble;
