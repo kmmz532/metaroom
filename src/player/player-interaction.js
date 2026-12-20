@@ -5,6 +5,15 @@ import { keyLabel } from '../input/key-bindings.js';
 import { createActions } from '../interaction/actions.js';
 import { keyCapIcon, mouseRightIcon, renderActionPrompt } from '../ui/action-prompt.js';
 
+// Interactions are local to a floor. Keep horizontal reach for ordinary objects,
+// but reject targets on another storey before they can be selected or approached.
+export function interactionDistance(player, target, maxVerticalDistance = 1.75) {
+  if (!player || !target ||
+      ![player.x, player.y, player.z, target.x, target.y, target.z].every(Number.isFinite)) return Infinity;
+  if (Math.abs(target.y - player.y) > maxVerticalDistance) return Infinity;
+  return Math.hypot(target.x - player.x, target.z - player.z);
+}
+
 export function createPlayerInteraction(
   { host, hooks, t, bindings, group, sitState, sitting, seats, spatial = null, isBlocked, camera, view, firstPerson, secondPerson },
   { button = 'btn-action', standButton = 'btn-sit-sub', reach = 1.5, seatedReach = 0.9, approachRange = 4.5, seats: seatActions = true } = {}
@@ -32,8 +41,7 @@ export function createPlayerInteraction(
   const distanceTo = (target) => {
     const p = positionOf(target, pointA);
     if (!p || !finitePlayerPosition()) return Infinity;
-    const distance = Math.hypot(p.x - group.position.x, p.z - group.position.z);
-    return Number.isFinite(distance) ? distance : Infinity;
+    return interactionDistance(group.position, p);
   };
   const icon = () =>
     bindings.interact ? keyCapIcon(keyLabel(bindings.interact)) : mouseRightIcon(t('metaroom.player.rightClick'));
