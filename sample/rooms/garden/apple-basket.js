@@ -114,8 +114,7 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
   };
 }
 
-// Reusable hand-to-mouth motion. The player uses its local rig; remote players
-// use the rig and actor supplied by AvatarController.
+// Reusable hand-to-mouth motion. The same definition is used by local, remote and AI avatars.
 export function createAppleEatingAction(player = null) {
   const shoulder = new THREE.Vector3();
   const headPosition = new THREE.Vector3();
@@ -131,11 +130,15 @@ export function createAppleEatingAction(player = null) {
   const smooth = (value, from, to) => THREE.MathUtils.smoothstep(value, from, to);
 
   return {
-    duration: 1.8,
+    duration: 2.25,
     blendTime: 0.16,
     showHands: true,
-    grip: (time) => 0.9 * smooth(time, 0.16, 0.42) * (1 - smooth(time, 1.52, 1.78)),
-    body: (time) => ({ lean: 2 + Math.sin(time * 10) * 1.1 }),
+    grip: time => 0.92 * smooth(time, 0.2, 0.48) * (1 - smooth(time, 1.82, 2.16)),
+    body: time => {
+      const lift = smooth(time, 0.12, 0.62) * (1 - smooth(time, 1.82, 2.2));
+      const chew = smooth(time, 0.72, 0.9) * (1 - smooth(time, 1.72, 1.94));
+      return { lean: 1.5 + lift * 3 + Math.sin(time * 15) * 1.1 * chew };
+    },
     aim(time, context = null) {
       const rig = context?.rig ?? (player?.avatar?.bones || player?.avatar?.defaultParts);
       const actor = context?.actor ?? player?.group;
@@ -151,23 +154,99 @@ export function createAppleEatingAction(player = null) {
       mouth.copy(headPosition).add(mouthOffset.clone().applyQuaternion(headRotation));
       rig.rightUpperArm.bone.getWorldPosition(shoulder);
 
-      // Lift the apple from chest height to the mouth, with a subtle chewing motion.
+      // Lift the apple from the chest, pause for a bite, then lower the hand naturally.
       rest.copy(shoulder).addScaledVector(forward, 0.2).addScaledVector(right, 0.06);
       target.copy(mouth).addScaledVector(forward, 0.045).addScaledVector(right, 0.085);
-      const raise = smooth(time, 0.12, 0.58);
+      const raise = smooth(time, 0.12, 0.62);
+      const lower = smooth(time, 1.82, 2.2);
       target.lerp(rest, 1 - raise);
-      const chew = smooth(time, 0.58, 0.82) * (1 - smooth(time, 1.42, 1.75));
-      target.addScaledVector(forward, Math.sin(time * 13) * 0.012 * chew);
-      target.y += Math.sin(time * 17) * 0.008 * chew;
+      target.lerp(rest, lower);
+
+      // A small bite followed by several subtle chewing motions.
+      const bite = smooth(time, 0.48, 0.57) * (1 - smooth(time, 0.66, 0.76));
+      const chew = smooth(time, 0.72, 0.9) * (1 - smooth(time, 1.72, 1.94));
+      target.addScaledVector(forward, (-0.025 * bite + Math.sin(time * 15) * 0.012) * Math.max(bite, chew));
+      target.y += Math.sin(time * 18) * 0.009 * chew;
 
       bend.copy(forward).multiplyScalar(0.35).addScaledVector(right, 0.7).add(new THREE.Vector3(0, -1, 0)).normalize();
-      const weight = smooth(time, 0.04, 0.24) * (1 - smooth(time, 1.58, 1.8));
+      const weight = smooth(time, 0.04, 0.24) * (1 - smooth(time, 2.02, 2.25));
       return {
         rightTarget: target,
         rightBend: bend,
         rightPalm: [0, -1, 0.18],
         weight
       };
+    }
+  };
+}
+
+// A small ambient AI activity. MetAI visits the basket only while in auto mode,
+// eats one apple, then returns to its normal garden behavior for a while.
+export function createAppleBasketAiGame({
+  ai,
+  basket,
+  area,
+  world,
+  now = () => performance.now(),
+  radius = 7,
+  reach = 0.9,
+  duration = 2.25,
+  cooldown = 45000
+}) {
+  let state = 'idle';
+  let elapsed = 0;
+  let cooldownUntil = 0;
+  const target = { x: basket.root.position.x, z: basket.root.position.z };
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const rest = () => {
+    state = 'cooldown';
+    elapsed = 0;
+    cooldownUntil = now() + cooldown;
+  };
+
+  return {
+    active() {
+      const companion = ai?.();
+      const actor = companion?.actor?.();
+      if (!actor || area?.() !== 'garden') {
+        if (state === 'eating') rest();
+        return false;
+      }
+      if (state === 'eating') return true;
+      if (companion.isAuto?.() !== true) return false;
+      if (state === 'cooldown') {
+        if (now() < cooldownUntil) return false;
+        state = 'idle';
+      }
+      return basket.remaining > 0 && distance(actor.position, target) <= radius;
+    },
+    paused: () => false,
+    update(body, _order, dt, { people = [] } = {}) {
+      if (state === 'idle' && distance(body.position, target) <= reach) {
+        if (basket.remaining > 0) {
+          basket.setRemaining(basket.remaining - 1);
+          state = 'eating';
+          elapsed = 0;
+        } else rest();
+      }
+      if (state === 'eating') {
+        elapsed += Math.max(0, Number.isFinite(dt) ? dt : 0);
+        const finished = elapsed >= duration;
+        if (finished) rest();
+        return {
+          goal: target,
+          reach,
+          face: target,
+          friend: people[0],
+          order: 'wait',
+          action: finished ? {} : { id: APPLE_EAT_ACTION_ID, expression: 'joy' }
+        };
+      }
+      return { goal: target, reach, face: target, friend: people[0], order: 'wait', action: {} };
+    },
+    world,
+    leave() {
+      if (state === 'eating') rest();
     }
   };
 }
