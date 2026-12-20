@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
-import { AI_TEST_AREA, AI_TEST_BOUNDS, installAiTestRoom } from '../rooms/ai-test-room/index.js';
+import { AI_TEST_AREA, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
 import { CASINO_STAIR_STEPS, CASINO_UPPER_FLOOR_Y, createCasinoVerticalSupports, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
@@ -44,6 +44,9 @@ test('every exhibit can be operated and has its text in both languages', () => {
     assert.ok(casinoTarget.z > AI_TEST_BOUNDS.minZ);
     assert.ok(labTarget.x > AI_TEST_BOUNDS.minX);
     assert.ok(gallery.colliders().some(collider => collider.minX < 30 && collider.maxX < 30));
+    // The cable interaction point must be outside the table's collision footprint.
+    const cableTarget = exhibits.get('ai-network-cable').action().target;
+    assert.ok(cableTarget.z > AI_TEST_ORIGIN.z - 22.1);
     // The first network-lab mission is a real two-ended cable connection.
     exhibits.get('ai-network-cable').action().run();
     exhibits.get('ai-network-server-port').action().run();
