@@ -57,6 +57,10 @@ test('the eating action raises the right hand from the chest to the mouth', () =
     rightLowerArm: { bone: lower },
     rightHand: hand
   };
+  const face = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshBasicMaterial());
+  face.morphTargetDictionary = { A: 0 };
+  face.morphTargetInfluences = [0];
+  actor.add(face);
   const action = createAppleEatingAction();
   const earlyTarget = action.aim(0, { rig, actor, prone: 0 }).rightTarget.clone();
   const eating = action.aim(0.9, { rig, actor, prone: 0 });
@@ -64,6 +68,7 @@ test('the eating action raises the right hand from the chest to the mouth', () =
   const headPosition = head.getWorldPosition(new THREE.Vector3());
 
   assert.ok(eating.weight > 0);
+  assert.ok(face.morphTargetInfluences[0] > 0, 'VRM A mouth morph opens for the bite');
   assert.ok(eating.rightTarget.distanceTo(headPosition) < earlyTarget.distanceTo(headPosition));
   assert.ok(action.duration >= 2);
   const heldApple = hand.children.find(child => child.name === 'garden-held-apple');
@@ -75,6 +80,7 @@ test('the eating action raises the right hand from the chest to the mouth', () =
   const lateTarget = action.aim(2.2, { rig, actor, prone: 0 }).rightTarget;
   assert.ok(lateTarget.distanceTo(earlyTarget) < eatingTarget.distanceTo(earlyTarget));
   assert.equal(heldApple.visible, false);
+  assert.equal(face.morphTargetInfluences[0], 0, 'mouth morph returns to its original value');
   assert.equal(action.showHands, true);
 });
 
