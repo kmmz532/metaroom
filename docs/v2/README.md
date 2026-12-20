@@ -17,6 +17,7 @@ v2 は一度に全てを書き換える計画ではない。現行コードと�
 | [world-model.md](world-model.md) | World、Room、RoomGroup、SubRoom、Area、Level、Surface |
 | [object-model.md](object-model.md) | Object、Entity、AvatarEntity、ObjectGroup、ネスト、Prefab |
 | [runtime.md](runtime.md) | LocalWorldServer、RemoteWorldServer、Command、Event、同期 |
+| [distribution-and-authority.md](distribution-and-authority.md) | 軽量・分散型Runtime、Authority、P2P、拡張モデル |
 | [content-and-distribution.md](content-and-distribution.md) | World / Asset / Plugin Package、アバターライブラリ、分散運営 |
 | [migration.md](migration.md) | 現行実装からの段階的な移行、検証項目 |
 
