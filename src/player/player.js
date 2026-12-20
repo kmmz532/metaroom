@@ -564,7 +564,6 @@ export function createPlayer(
     avatar,
     rig,
     height: () => avatar.height,
-    firstPerson,
     render,
     prefKey: pref('face-preview')
   });
