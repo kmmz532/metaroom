@@ -784,7 +784,7 @@ export default function whichShoji() {
         const concealed = members.filter(peer => peer.position && peer.action?.shojiCovered === true && !run.failureFor(partyId(peer.id))).map(peer => peer.position);
 
         const lightSources = members.flatMap(peer => {
-          if (!peer.position || world.roomAt(peer.position) !== cameraRoom || peer.action?.shojiCovered || !peer.action?.shojiLanternHeld || run.failureFor(partyId(peer.id))) return [];
+          if (!peer.position || world.roomAt(peer.position) !== cameraRoom || peer.action?.shojiCovered || !run.lanternHeld(partyId(peer.id)) || run.failureFor(partyId(peer.id))) return [];
           const seconds = run.lanternFor(partyId(peer.id));
           return seconds > 0 ? [{ position: peer.position, seconds }] : [];
         }).sort((a, b) => Math.hypot(a.position.x - camera.position.x, a.position.z - camera.position.z) -
@@ -831,7 +831,7 @@ export default function whichShoji() {
         }
         const seenLanterns = new Set();
         for (const peer of peers) {
-          const held = peer.action?.shojiLanternHeld && !peer.action?.shojiCovered && !run.failureFor(partyId(peer.id));
+          const held = run.lanternHeld(partyId(peer.id)) && !peer.action?.shojiCovered && !run.failureFor(partyId(peer.id));
           if (!held || !peer.position) continue;
           seenLanterns.add(peer.id);
           let model = remoteLanterns.get(peer.id);
