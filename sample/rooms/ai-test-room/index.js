@@ -77,8 +77,9 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
 
   const wood = material(0x79583e), frame = material(0x182b38);
   const colliders = [];
+  const seats = [];
   const { credit, nameplate } = createGalleryCredits({ x, z, group, wood, canvasTexture });
-  const context = { x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, trim, wood, frame, colliders, partitions, host, credit, nameplate };
+  const context = { x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, trim, wood, frame, colliders, partitions, seats, host, credit, nameplate };
   const { sculpture, display } = installCommonExhibits(context);
   installScienceExhibits({ ...context, sculpture, display });
   installWorkshopExhibits(context);
@@ -105,4 +106,5 @@ export function installAiTestRoom(app, gardenGroup, auto = true) {
   portal.add({ id: 'ai-test-room-to-garden', areas: [AI_TEST_AREA, 'garden'], anchor: exit,
     reach: 0.5, auto, teleport: true, name: t('sample.portal.garden'),
     destination: () => ({ x: GARDEN.x + OUTSIDE.x, z: GARDEN.z + OUTSIDE.z }), facing: () => GATE.yaw });
+  return seats;
 }
