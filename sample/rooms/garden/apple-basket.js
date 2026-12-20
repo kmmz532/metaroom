@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 export const APPLE_COUNT = 3;
 export const APPLE_EAT_ACTION_ID = 'garden-eat-apple';
+export const APPLE_PICKUP_ACTION_ID = 'garden-pickup-apple';
 
 export function clampAppleCount(value) {
   return Number.isInteger(value) ? Math.max(0, Math.min(APPLE_COUNT, value)) : APPLE_COUNT;
@@ -14,9 +15,39 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
   root.scale.setScalar(0.82);
   parent.add(root);
 
-  const wicker = new THREE.MeshStandardMaterial({ color: 0x98602f, roughness: 0.92 });
-  const wickerLight = new THREE.MeshStandardMaterial({ color: 0xc18a4e, roughness: 0.84 });
-  const wickerDark = new THREE.MeshStandardMaterial({ color: 0x754522, roughness: 0.94 });
+
+  // Fine procedural fiber grain, repeated across the wicker without image downloads.
+  const wickerData = new Uint8Array(64 * 64 * 4);
+  const fruitData = new Uint8Array(128 * 128 * 4);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const i = (y * 64 + x) * 4;
+    const grain = Math.sin(x * 0.72 + Math.sin(y * 0.21) * 2) * 10 + Math.cos(y * 0.63) * 7;
+    wickerData[i] = 150 + grain;
+    wickerData[i + 1] = 94 + grain * 0.68;
+    wickerData[i + 2] = 48 + grain * 0.38;
+    wickerData[i + 3] = 255;
+  }
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
+    const i = (y * 128 + x) * 4;
+    const spot = Math.sin(x * 17.13 + y * 9.71) > 0.985 ? 18 : 0;
+    const blush = Math.max(0, Math.sin(x * 0.055 + y * 0.027)) * 12;
+    fruitData[i] = 190 + blush - spot;
+    fruitData[i + 1] = 38 + blush * 0.55 + spot * 0.3;
+    fruitData[i + 2] = 34 + blush * 0.35;
+    fruitData[i + 3] = 255;
+  }
+  const wickerTexture = new THREE.DataTexture(wickerData, 64, 64, THREE.RGBAFormat);
+  wickerTexture.wrapS = wickerTexture.wrapT = THREE.RepeatWrapping;
+  wickerTexture.repeat.set(2, 2);
+  wickerTexture.colorSpace = THREE.SRGBColorSpace;
+  wickerTexture.needsUpdate = true;
+  const fruitTexture = new THREE.DataTexture(fruitData, 128, 128, THREE.RGBAFormat);
+  fruitTexture.colorSpace = THREE.SRGBColorSpace;
+  fruitTexture.needsUpdate = true;
+
+  const wicker = new THREE.MeshStandardMaterial({ color: 0xffffff, map: wickerTexture, roughness: 0.94 });
+  const wickerLight = new THREE.MeshStandardMaterial({ color: 0xc18a4e, map: wickerTexture, roughness: 0.84 });
+  const wickerDark = new THREE.MeshStandardMaterial({ color: 0x754522, map: wickerTexture, roughness: 0.94 });
   const baseMaterial = new THREE.MeshStandardMaterial({ color: 0x704321, roughness: 0.9 });
   const liningMaterial = new THREE.MeshStandardMaterial({ color: 0xe6c98e, roughness: 1, side: THREE.DoubleSide });
   const liningFoldMaterial = new THREE.MeshStandardMaterial({ color: 0xd6b878, roughness: 0.98 });
@@ -24,9 +55,9 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
   const appleCalx = new THREE.MeshStandardMaterial({ color: 0x6b4a2d, roughness: 0.9 });
   const leafVeinMaterial = new THREE.MeshStandardMaterial({ color: 0x9bb85a, roughness: 0.82 });
   const appleMaterials = [
-    new THREE.MeshStandardMaterial({ color: 0xc92f2b, roughness: 0.34 }),
-    new THREE.MeshStandardMaterial({ color: 0xe04a2f, roughness: 0.34 }),
-    new THREE.MeshStandardMaterial({ color: 0xb91f2b, roughness: 0.34 })
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: fruitTexture, roughness: 0.38 }),
+    new THREE.MeshStandardMaterial({ color: 0xffb58e, map: fruitTexture, roughness: 0.38 }),
+    new THREE.MeshStandardMaterial({ color: 0xe88a86, map: fruitTexture, roughness: 0.38 })
   ];
   const stemMaterial = new THREE.MeshStandardMaterial({ color: 0x5d3b22, roughness: 0.9 });
   const leafMaterial = new THREE.MeshStandardMaterial({ color: 0x477c37, roughness: 0.7 });
@@ -207,6 +238,8 @@ export function createAppleBasket(parent, position = { x: 15.5, y: 0.4, z: -42.3
       for (const geometry of geometries) geometry.dispose();
       for (const material of [wicker, wickerLight, wickerDark, baseMaterial, liningMaterial, liningFoldMaterial, appleBlush, appleCalx, leafVeinMaterial, ...appleMaterials, stemMaterial, leafMaterial])
         material.dispose();
+      wickerTexture.dispose();
+      fruitTexture.dispose();
     }
   };
 }
@@ -270,6 +303,55 @@ function getHeldApple(hand) {
   hand.add(apple);
   heldApples.set(hand, { root: apple, fruit, bite });
   return heldApples.get(hand);
+}
+
+
+export function setHeldAppleVisible(player, visible) {
+  const rig = player?.avatar?.bones || player?.avatar?.defaultParts;
+  const hand = rig?.rightHand?.bone ?? rig?.rightHand;
+  if (!hand?.isObject3D) return false;
+  getHeldApple(hand).root.visible = Boolean(visible);
+  return true;
+}
+
+export function createApplePickupAction(player = null, basketPosition = null) {
+  const target = new THREE.Vector3();
+  const shoulder = new THREE.Vector3();
+  const forward = new THREE.Vector3();
+  const right = new THREE.Vector3();
+  const rest = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const pickup = basketPosition
+    ? new THREE.Vector3(basketPosition.x, basketPosition.y + 0.2, basketPosition.z)
+    : null;
+  const smooth = (value, from, to) => THREE.MathUtils.smoothstep(value, from, to);
+  return {
+    duration: 1.05,
+    blendTime: 0.16,
+    showHands: true,
+    grip: time => 0.92 * smooth(time, 0.18, 0.5),
+    body: time => ({ lean: 1.2 + 3.2 * smooth(time, 0.12, 0.4) * (1 - smooth(time, 0.48, 0.92)) }),
+    aim(time, context = null) {
+      const rig = context?.rig ?? (player?.avatar?.bones || player?.avatar?.defaultParts);
+      const actor = context?.actor ?? player?.group;
+      const hand = rig?.rightHand?.bone ?? rig?.rightHand;
+      if (hand?.isObject3D) getHeldApple(hand).root.visible = time >= 0.48;
+      if (!pickup || !rig?.rightUpperArm?.bone || !actor) return {};
+      actor.updateWorldMatrix(true, true);
+      actor.getWorldQuaternion(rotation);
+      forward.set(0, 0, 1).applyQuaternion(rotation).normalize();
+      right.set(1, 0, 0).applyQuaternion(rotation).normalize();
+      rig.rightUpperArm.bone.getWorldPosition(shoulder);
+      rest.copy(shoulder).addScaledVector(forward, 0.2).addScaledVector(right, 0.06);
+      target.copy(pickup).lerp(rest, smooth(time, 0.28, 0.96));
+      return {
+        rightTarget: target,
+        rightBend: forward.clone().add(new THREE.Vector3(0, -1, 0)).normalize(),
+        rightPalm: [0, -1, 0.18],
+        weight: smooth(time, 0.04, 0.2)
+      };
+    }
+  };
 }
 
 // Reusable hand-to-mouth motion. The same definition is used by local, remote and AI avatars.
