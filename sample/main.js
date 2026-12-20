@@ -371,14 +371,20 @@ function travelTo(area, point, yaw = point.yaw ?? 0) {
 
 function visitWhichShoji() {
   if (portalApi.area() === SHOJI_AREA) return;
-  if (portalApi.isUsing() || player.position.y !== 0 || sitState.active || movement.isProne()) {
+  if (portalApi.isUsing()) {
     showToast(t('sample.location.unavailable'));
     return;
   }
+  // Menu travel is an explicit relocation, not a physical doorway traversal.
+  // Leave the hotel first so its private room state and camera are restored,
+  // then place the player at the shoji entrance in the garden area.
   host.plugins.get('night-hotel').leave();
   portalApi.setArea('garden');
   player.position.set(SHOJI_GATE.x, 0, SHOJI_GATE.z);
-  if (!portalApi.use('which-shoji-entrance')) showToast(t('sample.location.unavailable'));
+  player.rotation.y = Math.PI;
+  me.view.setYaw(Math.PI);
+  portalApi.setArea(SHOJI_AREA);
+  player.position.set(SHOJI_GATE.x, 0, SHOJI_GATE.z);
 }
 hooks.filter('menu:items', (items) => items.map((item) => item.icon !== 'video' ? item : ({
   ...item,
