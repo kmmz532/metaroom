@@ -94,3 +94,14 @@ P2P は廃止しない。通信経路と権威モデルは別の問題として�
 現在の ObjectType / ObjectTrait、Character、Plugin Host、Shared States、Spatial Query、Simulation Clock、P2P を捨てる前提にしない。各機能の状態所有者と更新経路を調べ、Client Adapter または World Runtime Adapter を介して段階的に接続する。
 
 現在の room / area は将来の World / Room / Area と名前が似ていても、意味が一致するとは限らない。互換性や移行を確認せずに名称だけを置き換えない。
+
+
+## 7. 軽量・分散型の運用方針
+
+World Runtime は論理的な役割であり、常に中央の専用サーバーで稼働することを意味しない。ブラウザー内の LocalWorldServer を基本に、必要な機能だけをP2P参加者や任意のRemoteWorldServerへ分担できる構成を検討する。
+
+静的ワールドの常時シミュレーションを避け、動的状態・共有状態・高信頼性が必要な状態だけを適切なAuthorityで処理する。CoordinatorやRelayなどの軽量サービスと、ゲーム状態を実際に確定するRemoteWorldServerは区別する。
+
+Authorityはワールド全体に固定せず、Object / Room / Region / Featureなどの単位を候補として検討する。ただし、相互作用する物理オブジェクトのように一貫したシミュレーションが必要な範囲は同じAuthorityにまとめる必要があるかもしれない。
+
+詳細は [distribution-and-authority.md](distribution-and-authority.md) を参照。
