@@ -87,6 +87,11 @@ test('apple face and hand landmarks scale with each avatar rig', () => {
   assert.ok(smallMouth && tallMouth);
   assert.ok(tallMouth.y > smallMouth.y, 'mouth landmark follows the model head height');
   assert.ok(tallHand.offset > smallHand.offset, 'held prop offset follows forearm length');
+
+  const broken = makeRig(1.5, 1.4, 0.9, 0.7);
+  broken.rig.rightHand.position.x = Number.NaN;
+  broken.actor.updateMatrixWorld(true);
+  assert.equal(resolveAppleHandLandmark(broken.rig), null, 'invalid bone coordinates are rejected');
   assert.ok(smallMouth.distanceTo(small.rig.head.bone.getWorldPosition(new THREE.Vector3())) > 0);
 });
 
@@ -127,6 +132,8 @@ test('the eating action raises the right hand from the chest to the mouth', () =
   const nextChewAmount = face.morphTargetInfluences[0];
   assert.notEqual(nextChewAmount, firstChewAmount, 'mouth morph changes with the chewing rhythm');
   assert.ok(eating.rightTarget.distanceTo(headPosition) < earlyTarget.distanceTo(headPosition));
+  assert.ok(eating.rightTarget.z > 0, 'wrist stays forward of the mouth so the apple is not centered inside the face');
+  assert.ok([eating.rightTarget.x, eating.rightTarget.y, eating.rightTarget.z].every(Number.isFinite));
   assert.ok(action.duration >= 2);
   const heldApple = hand.children.find(child => child.name === 'garden-held-apple');
   assert.ok(heldApple?.visible);
