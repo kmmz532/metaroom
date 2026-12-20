@@ -88,7 +88,10 @@ Transportはデータを運ぶ経路、Authorityは特定の状態・操作の�
 
 - P2Pを使っていても、参加者が一部状態のAuthorityを持つことがある。
 - Remote Serverを使っていても、描画や予測はClientで行える。
-- Owner（操作・管理主体）とAuthority（最終確定者）は必ずしも同じではない。
+- **Owner**：Objectやデータを所有・管理する主体。設定、利用、編集を行う権利の管理に関係する。
+- **Authority**：特定のStateやCommandの結果を最終確定する実行主体。
+
+例えば、ユーザーAが椅子のOwnerでも、共有World内で椅子を移動できるか・その位置を確定するかはArea Sub-HostがAuthorityとして検証できる。Ownerは操作要求を出せる主体、Authorityは要求を検証して確定Stateを書き込む主体として分ける。OwnerであることだけでAuthority権限を得るわけではない。
 - Coordinatorは発見・接続交渉等、Relayは通信中継を担う。どちらも必ずしもWorld状態を確定しない。
 
 Authorityの単位はSession / Room / Region / Object / Feature / Persistence等が候補だが、細分化を最初から前提にしない。各状態について要求者・検証者・確定者・配信先を明確にする。相互作用する物理オブジェクトは、別々のAuthorityに分けると結果が一致しない可能性があるため、同じシミュレーション担当範囲にまとめる方法等を検証する。
