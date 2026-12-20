@@ -433,7 +433,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 
 | 項目 | 内容 |
 |---|---|
-| `zones` | 色を変えられる部分 `{ id, color, label }` の配列。`color` は標準の色（`#rrggbb`） |
+| `zones` | 色を変えられる部分 `{ id, color, label, nodes }` の配列。`color` は標準の色（`#rrggbb`）、`nodes` はその色を使うノードの名前。画面には、`nodes` のいずれかを表示している部分だけを出す。`nodes` を省略した部分は常に出す |
 | `masks` | 材質の名前ごとの塗り分け `{ view, zones }`。`view` は PNG 画像の bufferView の番号、`zones` は含まれる部分の `id`。画素の R は部分の番号（1 から。0 は対象外）、G は混ざる部分の番号、B は混ざる割合 |
 | `choices` | 1つを選ぶ項目 `{ id, value, label, options }` の配列。`value` は標準の選択肢、`options` の要素は `{ id, label, nodes, covers, morphs }` とし、選ばれた選択肢の `nodes` だけを表示して `morphs`（名前と重み）を適用する。`covers` は、`nodes` を表示している間だけ隠すメッシュとする（省略可） |
 | `toggles` | 外せる部位 `{ id, nodes, covers, label }` の配列。`covers` は、着けている間だけ隠すメッシュとする（省略可）。メニューの「パーツ表示」にも表示する |

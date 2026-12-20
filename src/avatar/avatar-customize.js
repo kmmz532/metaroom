@@ -52,6 +52,36 @@ export function readCustomization(parser) {
   return { zones: source.zones, choices: source.choices ?? [], toggles: source.toggles ?? [], layers };
 }
 
+// 設定 value のときに、選択肢と部位の表示が決めるメッシュの表示状態（名前 → 表示するか）。含まれないメッシュは常に表示する。
+// メッシュは、選択肢に選ばれ、属する部位をすべて着けていて、覆う部位を着けていないときに表示する
+export function visibleNodes(definition, { choices, hidden }) {
+  const visible = new Map();
+  const need = (name, condition) => visible.set(name, condition && (visible.get(name) ?? true));
+  const worn = [];
+  for (const choice of definition.choices) {
+    const selected = choice.options.find((o) => o.id === (choices[choice.id] ?? choice.value));
+    for (const option of choice.options) for (const name of option.nodes ?? []) need(name, option === selected);
+    if (selected) worn.push(selected);
+  }
+  for (const { id, nodes, covers = [] } of definition.toggles) {
+    const off = hidden.includes(id);
+    for (const name of nodes) need(name, !off);
+    for (const name of covers) need(name, off);
+  }
+  // 選択肢の covers は、外した部位（toggles）を反映した後の表示で決める
+  for (const { nodes = [], covers = [] } of worn) {
+    const shown = nodes.some((name) => visible.get(name));
+    for (const name of covers) need(name, !shown);
+  }
+  return visible;
+}
+
+// 着けている物に使われている色の部分。nodes（その色を使うメッシュ）のない部分は、常に含める
+export function wornZones(definition, value) {
+  const visible = visibleNodes(definition, value);
+  return definition.zones.filter(({ nodes }) => !nodes || nodes.some((name) => visible.get(name) ?? true));
+}
+
 const rgb = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 const luminance = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
 
@@ -142,33 +172,16 @@ export function createCustomizer(definition, root, { shared = false } = {}) {
   let running = null;
   let disposed = false;
 
-  function applyShape({ choices, hidden }) {
-    // メッシュは、選択肢に選ばれ、属する部位をすべて着けていて、覆う部位を着けていないときに表示する
-    const visible = new Map();
-    const need = (name, condition) => visible.set(name, condition && (visible.get(name) ?? true));
-    const selections = definition.choices.map((choice) => ({
-      choice,
-      selected: choice.options.find((o) => o.id === (choices[choice.id] ?? choice.value))
-    }));
-    for (const { choice, selected } of selections) {
-      for (const option of choice.options) for (const name of option.nodes ?? []) need(name, option === selected);
+  function applyShape(next) {
+    for (const choice of definition.choices) {
+      const selected = choice.options.find((o) => o.id === (next.choices[choice.id] ?? choice.value));
       for (const [name, weight] of Object.entries(selected?.morphs ?? {}))
         root.traverse((mesh) => {
           const index = mesh.morphTargetDictionary?.[name];
           if (index !== undefined) mesh.morphTargetInfluences[index] = weight;
         });
     }
-    for (const { id, nodes: names, covers = [] } of definition.toggles) {
-      const off = hidden.includes(id);
-      for (const name of names) need(name, !off);
-      for (const name of covers) need(name, off);
-    }
-    // 選択肢の covers は、外した部位（toggles）を反映した後の表示で決める
-    for (const { selected } of selections) {
-      const worn = selected?.nodes?.some((name) => visible.get(name)) ?? false;
-      for (const name of selected?.covers ?? []) need(name, !worn);
-    }
-    for (const [name, value] of visible) {
+    for (const [name, value] of visibleNodes(definition, next)) {
       const node = findNode(name);
       if (node) node.visible = value;
     }

@@ -5,7 +5,8 @@ import {
   cleanCustomValue,
   createCustomizer,
   readCustomValue,
-  recolorPixels
+  recolorPixels,
+  wornZones
 } from '../src/avatar/avatar-customize.js';
 import { hexToHsv, hsvToHex } from '../src/plugins/avatar-customize/color-wheel.js';
 
@@ -49,6 +50,22 @@ test('定義にない項目・標準と同じ値・不正な値を除く', () =>
     assert.deepEqual(cleanCustomValue(definition, broken), standard);
   }
   assert.equal(readCustomValue({ hidden: ['x'.repeat(3000)] }), null);
+});
+
+test('着けている物に使われている色だけを選び出す', () => {
+  const zones = [
+    { id: 'plain' },
+    { id: 'long', nodes: ['Long Part'] },
+    { id: 'short', nodes: ['Short Part'] },
+    { id: 'legs', nodes: ['Long Part', 'Short Part'] },
+    { id: 'hips', nodes: ['Hips'] },
+    { id: 'body', nodes: ['Body'] }
+  ];
+  const ids = (value) =>
+    wornZones({ ...definition, zones }, { colors: {}, choices: {}, hidden: [], ...value }).map(({ id }) => id);
+  assert.deepEqual(ids({}), ['plain', 'long', 'legs', 'hips', 'body']);
+  assert.deepEqual(ids({ choices: { legs: 'short' } }), ['plain', 'short', 'legs', 'body']);
+  assert.deepEqual(ids({ hidden: ['lower'] }), ['plain', 'hips', 'body']);
 });
 
 test('選択に合わせて、メッシュの表示とモーフを切り替える', () => {

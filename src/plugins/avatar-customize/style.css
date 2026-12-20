@@ -20,6 +20,9 @@
   line-height: 1.2;
   text-align: left;
 }
+.avatar-customize-zones button[hidden] {
+  display: none;
+}
 .avatar-customize-zones button:hover {
   background: rgba(255, 255, 255, 0.08);
 }

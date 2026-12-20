@@ -1,6 +1,7 @@
 // 標準アバターのカスタマイズの画面。画面の端に開き、アバターを正面から見ながら変更する。
 // 背景のドラッグで視点を回せる。変更はその場で反映・保存する
 import { createColorWheel } from './color-wheel.js';
+import { wornZones } from '../../avatar/avatar-customize.js';
 import { createElement as el } from '../../util.js';
 import { openBesideAvatar } from '../../ui/side-dialog.js';
 
@@ -14,6 +15,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   const outfit = el('div', 'side-dialog-panel');
   const colors = el('div', 'side-dialog-panel');
   const refreshers = [];
+  let selected = definition.zones[0];
   const refresh = () => {
     for (const update of refreshers) update();
   };
@@ -33,6 +35,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     button.addEventListener('click', run);
     refreshers.push(() => button.setAttribute('aria-pressed', String(pressed())));
     group.append(button);
+    return button;
   }
   function addRow(heading) {
     const row = el('div', 'side-dialog-row');
@@ -53,6 +56,12 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
         () =>
           change((value) => {
             value.choices[choice.id] = option.id;
+            // 「色」では、選んだ服の色から調整できるようにする
+            const used = definition.zones.filter(({ nodes }) => nodes?.some((name) => option.nodes?.includes(name)));
+            // ほかの服や靴下と共通の色より、この種類の服だけの色を優先する
+            const group = choice.options.flatMap(({ nodes = [] }) => nodes);
+            const zone = used.find(({ nodes }) => nodes.every((name) => group.includes(name))) ?? used[0];
+            if (zone) selected = zone;
           }),
         () => (customization.value.choices[choice.id] ?? choice.value) === option.id
       );
@@ -73,7 +82,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   }
 
   // ---- 色 ----
-  let selected = definition.zones[0];
+  // 着けている物の色だけを並べる。着けていない物の色は、選んでも見た目が変わらない
   const colorOf = (zone) => customization.value.colors[zone.id] ?? zone.color;
   const wheel = createColorWheel({
     labels: { hue: text('hue'), tone: text('tone'), code: text('code') },
@@ -83,19 +92,27 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
       })
   });
   const zones = el('div', 'avatar-customize-zones');
+  let worn = [];
+  let edited = null;
+  refreshers.push(() => {
+    worn = wornZones(definition, customization.value);
+    if (!worn.includes(selected)) selected = worn[0] ?? definition.zones[0];
+    if (edited !== selected) wheel.set(colorOf(selected));
+    edited = selected;
+  });
   for (const zone of definition.zones) {
     const chip = el('span', 'avatar-customize-chip');
-    addButton(
+    const button = addButton(
       zones,
       [chip, label('zone', zone)],
       () => {
         selected = zone;
-        wheel.set(colorOf(zone));
         refresh();
       },
       () => zone === selected
     );
     refreshers.push(() => {
+      button.hidden = !worn.includes(zone);
       chip.style.background = colorOf(zone);
     });
   }
@@ -143,7 +160,6 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     });
   }
   body.append(tabs, colors, outfit, resetAll);
-  wheel.set(colorOf(selected));
   refresh();
 
   const title=t('avatarCustomize.title', { name: avatar.name });
