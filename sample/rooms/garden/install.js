@@ -217,7 +217,7 @@ export function installGarden(app, group) {
             {
               target: basket.root.position,
               name: t('sample.garden.appleBasket'),
-              verb: 'りんごをカゴに戻す',
+              verb: t('sample.garden.returnApple'),
               reach: 1.6,
               run: () => {
                 if (!holdingApple || returning || eating || picking) return;
@@ -229,7 +229,7 @@ export function installGarden(app, group) {
             {
               target: player.group.position,
               name: '手に持ったりんご',
-              verb: 'りんごを食べる',
+              verb: t('sample.garden.eatApple'),
               reach: 1.6,
               run: () => {
                 if (!holdingApple || returning || eating || picking) return;
@@ -245,7 +245,7 @@ export function installGarden(app, group) {
         return {
           target: basket.root.position,
           name: t('sample.garden.appleBasket'),
-          verb: 'りんごを手に取る',
+          verb: t('sample.garden.pickupApple'),
           reach: 1.6,
           run: () => {
             if (holdingApple || eating || picking || returning || basket.remaining < 1) return;
