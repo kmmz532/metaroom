@@ -7,7 +7,7 @@ export function installNetworkLab({ x, z, group, box, material, exhibit, hooks, 
   const floor = material(0x46535d), metal = material(0x687987);
   const floorZone = material(0x263b47), floorEdge = material(0xc99a43);
   const deskWood = material(0x72543e), panelMat = material(0x1b2b38);
-  const rubber = material(0x17232c), lightTrim = material(0x9beaf0);
+  const rubber = material(0x17232c);
   const serverMat = material(0x263747), switchMat = material(0x304d62);
   const socketMat = material(0x101820);
   const gold = material(0xd4a45e);
@@ -275,18 +275,16 @@ export function installNetworkLab({ x, z, group, box, material, exhibit, hooks, 
     new THREE.MeshBasicMaterial({ map: switchPlateTexture, side: THREE.DoubleSide }),
     -46.6, 2.95, -16.8, Math.PI / 2);
 
-  // A proper cable-preparation island: timber top, steel frame, drawers and labelled front.
-  box(-36.5, 0.39, -23.35, 4.95, 0.78, 2.32, metal);
+  // A proper cable-preparation island: timber top on two compact drawer pedestals.
+  for (const dx of [-38.18, -34.82]) {
+    box(dx, 0.39, -23.35, 0.92, 0.72, 1.78, metal);
+    box(dx, 0.51, -22.43, 0.70, 0.25, 0.045, panelMat);
+    box(dx, 0.54, -22.395, 0.25, 0.035, 0.025, brass);
+    box(dx, 0.16, -23.35, 1.00, 0.16, 1.88, dark);
+  }
+  box(-36.5, 0.72, -23.35, 3.0, 0.12, 0.10, dark);
   box(-36.5, 0.82, -23.35, 5.15, 0.12, 2.48, deskWood);
   box(-36.5, 0.89, -23.35, 4.98, 0.035, 2.32, gold);
-  for (const dx of [-38.65, -34.35]) {
-    for (const dz of [-24.28, -22.42]) {
-      box(dx, 0.40, dz, 0.14, 0.78, 0.14, dark);
-    }
-    box(dx, 0.55, -22.12, 1.35, 0.25, 0.08, panelMat);
-    box(dx, 0.55, -22.06, 0.55, 0.04, 0.025, brass);
-  }
-  box(-36.5, 0.30, -22.1, 2.6, 0.13, 0.08, dark);
   const cableCoil = new THREE.Group();
   cableCoil.position.set(x - 36.5, 0.96, z - 23.35);
   cableCoil.scale.set(1.22, 1, 1.22);
