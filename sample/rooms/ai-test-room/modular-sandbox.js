@@ -47,7 +47,7 @@ export function installModularSandbox({ x, z, group, box, material, canvasTextur
   ];
   for (let i = 0; i < initial.length; i++) {
     const piece = new THREE.Group();
-    piece.position.set(cx + initial[i][0] * grid, tableY + 0.18, cz + initial[i][1] * grid);
+    piece.position.set(cx + initial[i][0] * grid, tableY + 0.08, cz + initial[i][1] * grid);
     group.add(piece);
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.46), materials[i % materials.length]);
     body.position.y = 0.17;
@@ -114,7 +114,7 @@ export function installModularSandbox({ x, z, group, box, material, canvasTextur
       pieces.forEach((piece, i) => {
         piece.gx = initial[i][0];
         piece.gz = initial[i][1];
-        piece.group.position.set(cx + piece.gx * grid, tableY + 0.18, cz + piece.gz * grid);
+        piece.group.position.set(cx + piece.gx * grid, tableY + 0.08, cz + piece.gz * grid);
         piece.group.rotation.set(0, 0, 0);
         piece.color = i % materials.length;
         piece.body.material = materials[piece.color];
@@ -127,7 +127,7 @@ export function installModularSandbox({ x, z, group, box, material, canvasTextur
   for (const [id, dx, label, run] of controls) {
     const buttonMaterial = material(id === 'reset' ? 0xe58c91 : id === 'select' ? 0xf2b45f : 0x75d9e8);
     const button = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.09, 20), buttonMaterial);
-    button.position.set(cx + dx, tableY + 0.18, cz + 1.27);
+    button.position.set(cx + dx, tableY + 0.125, cz + 1.27);
     group.add(button);
     exhibit('ai-test-modular-sandbox-' + id, () => ({
       target: { x: cx + dx, z: cz + 1.75 },
