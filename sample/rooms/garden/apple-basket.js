@@ -472,20 +472,32 @@ export function resolveAppleFaceLandmark(rig, actor, height = 1.6) {
 }
 
 export function resolveAppleHandLandmark(rig) {
-  const elbow = rig?.rightLowerArm?.bone ?? rig?.rightLowerArm;
   const wrist = rig?.rightHand?.bone ?? rig?.rightHand;
-  if (!elbow?.isObject3D || !wrist?.isObject3D || !hasFiniteTransformChain(elbow) || !hasFiniteTransformChain(wrist)) return null;
-  const elbowPosition = elbow.getWorldPosition(new THREE.Vector3());
+  if (!wrist?.isObject3D || !hasFiniteTransformChain(wrist)) return null;
+  wrist.updateWorldMatrix(true, false);
   const wristPosition = wrist.getWorldPosition(new THREE.Vector3());
-  if (!isFiniteVector3(elbowPosition) || !isFiniteVector3(wristPosition)) return null;
-  const direction = wristPosition.sub(elbowPosition);
-  const forearmLength = direction.length();
-  if (!Number.isFinite(forearmLength) || forearmLength < 1e-4) return null;
+  if (!isFiniteVector3(wristPosition)) return null;
+
+  // Aim from the wrist toward the bases of the fingers, not along the forearm.
+  // The forearm axis points back into the arm and made the fruit look detached from the grip.
+  const fingerBases = (rig?.rightFingers ?? [])
+    .filter(finger => finger?.segment === 0 && finger.bone?.isObject3D && hasFiniteTransformChain(finger.bone))
+    .map(finger => finger.bone.getWorldPosition(new THREE.Vector3()))
+    .filter(isFiniteVector3);
+  const direction = new THREE.Vector3();
+  let offset = 0.04;
+  if (fingerBases.length) {
+    for (const position of fingerBases) direction.add(position);
+    direction.multiplyScalar(1 / fingerBases.length).sub(wristPosition);
+    offset = THREE.MathUtils.clamp(direction.length() * 0.72, 0.025, 0.055);
+  } else {
+    const rotation = wrist.getWorldQuaternion(new THREE.Quaternion());
+    if (!isFiniteQuaternion(rotation)) return null;
+    direction.set(0, 0, 1).applyQuaternion(rotation);
+  }
+  if (!isFiniteVector3(direction) || direction.lengthSq() < 1e-8 || !Number.isFinite(offset)) return null;
   direction.normalize();
-  // The prop sits beyond the wrist, toward the fingers. This offset scales with the avatar's forearm.
-  if (!Number.isFinite(forearmLength) || !isFiniteVector3(direction)) return null;
-  // Move the fruit beyond the palm: the hand should touch its rear surface, not sit inside it.
-  return { direction, offset: THREE.MathUtils.clamp(forearmLength * 0.4, 0.045, 0.1) };
+  return { direction, offset };
 }
 
 function setAppleChewPose(actor, openAmount, player, baselines) {
