@@ -241,6 +241,7 @@ export function createAppleBasketAiGame({
 }) {
   let state = 'idle';
   let elapsed = 0;
+  let consumed = false;
   let cooldownUntil = 0;
   const target = { x: basket.root.position.x, z: basket.root.position.z };
   const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -273,10 +274,15 @@ export function createAppleBasketAiGame({
           basket.setRemaining(basket.remaining - 1);
           state = 'eating';
           elapsed = 0;
+          consumed = false;
         } else rest();
       }
       if (state === 'eating') {
         elapsed += Math.max(0, Number.isFinite(dt) ? dt : 0);
+        if (!consumed && elapsed >= 0.62) {
+          basket.setRemaining(basket.remaining - 1);
+          consumed = true;
+        }
         const finished = elapsed >= duration;
         if (finished) rest();
         return {
