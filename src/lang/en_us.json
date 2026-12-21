@@ -149,6 +149,8 @@
   "metaroom.settings.distance.far": "Far",
   "metaroom.settings.distance.max": "Maximum",
   "metaroom.settings.frameRate": "Max frame rate",
+  "metaroom.settings.disableIdle": "Disable idle",
+  "metaroom.settings.disableIdleNote": "Keep rendering when there is no input. Useful for benchmarking and development.",
   "metaroom.settings.frameRate.auto": "Auto",
   "metaroom.settings.frameRate.30": "30 fps",
   "metaroom.settings.frameRate.60": "60 fps",
