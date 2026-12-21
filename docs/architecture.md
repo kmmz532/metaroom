@@ -99,7 +99,7 @@ Three.js の Scene / Object3D は現在のワールド構築と表示の中心�
 - `src/input/gamepad.js` は Gamepad API の標準配置を読み取り、`gamepad` プラグインが操作へ接続する。
 - `vr` プラグインは WebXR の VR 入力を扱う。
 
-タッチ入力の実装は `src/input/touch.js` と `src/player/player.js` にある。サンプルの操作UIは `sample/index.html` と `sample/style.css` で提供する。したがって、MetaRoomはPC専用ではなく、タッチ端末向けの入力経路も持つ。ただし、端末ごとの描画性能やブラウザー互換性まで一律に保証するものではない。
+タッチ入力の実装は `src/input/touch.js` と `src/player/player.js` にある。サンプルの操作UIは `sample/index.html` と `sample/style.css` で提供する。したがって、MetaroomはPC専用ではなく、タッチ端末向けの入力経路も持つ。ただし、端末ごとの描画性能やブラウザー互換性まで一律に保証するものではない。
 
 ## 描画・Simulationと負荷調整
 
