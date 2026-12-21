@@ -30,6 +30,7 @@ import { createCanvasTextureRecovery } from './canvas-texture.js';
 import { createAssets } from './assets.js';
 import { createShaders } from './shaders.js';
 import { createRenderPacer, RATES } from './render-pacing.js';
+import { createRenderScheduler } from './render-scheduler.js';
 import { createSimulationClock } from './simulation-clock.js';
 import { loadPref, savePref } from './prefs.js';
 import './reduced-motion.js';
@@ -380,6 +381,12 @@ export function createMetaroom({
   // ---- 毎フレーム ----
   const timer = new Timer();
   const pacer = createRenderPacer();
+  const renderScheduler = createRenderScheduler();
+  const invalidate = () => {
+    renderScheduler.invalidate();
+    pacer.touch(performance.now());
+  };
+  const keepRendering = (reason) => renderScheduler.keepRendering(reason);
   const simulation = createSimulationClock((dt, info) => hooks.emit('simulation:tick', dt, info));
   const textureRecovery = createCanvasTextureRecovery(scene);
   let contextLost = false;
@@ -407,7 +414,7 @@ export function createMetaroom({
     resumePresentation();
   });
   for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'touchmove', 'resize'])
-    addEventListener(event, () => pacer.touch(performance.now()), { capture: true, passive: true });
+    addEventListener(event, invalidate, { capture: true, passive: true });
   function start(update = () => {}) {
     simulation.start();
     renderer.setAnimationLoop((time) => {
@@ -415,10 +422,16 @@ export function createMetaroom({
       let rate = Infinity;
       if (!renderer.xr.isPresenting) {
         if (frameRate.value === 'auto' && quality.state.quality !== 'high')
-          rate = hooks.applyFilters('render:rate', pacer.rate(time, { paused: modal.isOpen(), idleDisabled: renderIdle.value }));
+          rate = hooks.applyFilters('render:rate', pacer.rate(time, {
+            paused: modal.isOpen(),
+            idleDisabled: renderIdle.value || renderScheduler.activeLeaseCount > 0
+          }));
         else if (frameRate.value !== 'unlimited' && frameRate.value !== 'auto') {
           const cap = Number(frameRate.value);
-          rate = Math.min(cap, hooks.applyFilters('render:rate', pacer.rate(time, { paused: modal.isOpen() })));
+          rate = Math.min(cap, hooks.applyFilters('render:rate', pacer.rate(time, {
+            paused: modal.isOpen(),
+            idleDisabled: renderIdle.value || renderScheduler.activeLeaseCount > 0
+          })));
         }
         if (rate < Infinity && !pacer.due(time, rate)) return;
       }
@@ -427,6 +440,7 @@ export function createMetaroom({
       hitchLog.measure(debugActive && monitor ? () => monitor.frame(run, { paced }) : run, { paced });
     });
     function step(time, rate) {
+      renderScheduler.consume();
       textureRecovery.update();
       timer.update(time);
       // 間引いている間の間隔は、GPU の負荷の判断に使わない
@@ -479,6 +493,9 @@ export function createMetaroom({
     renderDistance,
     frameRate,
     brightness,
+    renderScheduler,
+    invalidate,
+    keepRendering,
     assets,
     shaders,
     controls,
