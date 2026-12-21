@@ -135,6 +135,61 @@ Occlusion Cullingは、カメラから見て遮蔽物の後ろに完全に隠れ
 
 最初から全Objectを対象にせず、静的な室内・大きな遮蔽物などに範囲を限定して検証する。動く扉、透明物、鏡、遮蔽物自身の描画、カメラが遮蔽物に近い場合などを考慮し、誤って見えるObjectを消さないことを優先する。GPU Queryは結果取得の同期待ちが発生すると逆効果になり得るため、実機でCPU/GPU時間と描画数を比較する。
 
+### 3.3 Room / Portal構造を利用したOcclusion Cullingの適性
+
+現行コードを確認した結果、**MetaroomではRoom / Area / Portalを利用した段階的な可視性判定が有力**。ただし、現在のPortal APIだけで完全なOcclusion Cullingを実現できるわけではない。
+
+#### 既存構造で利用できる情報
+
+- `src/world/areas.js`: AreaごとにThree.js Groupを持てる。既定では現在のAreaと移動先Areaだけを表示し、それ以外を非表示にする。
+- `src/plugins/portal/index.js`: Portalが接続するAreaを `areas: [areaA, areaB]` で保持する。APIから `list()` で接続一覧を取得できる。
+- Portal APIは現在地、移動先、Portalの位置（anchor）を扱える。Player側のArea Warmupもこの接続情報から隣接Areaを優先している。
+- `docs/plugin-api.md` のArea契約では、Areaは部屋・廊下などの歩ける空間として定義される。
+
+したがって、Areaをノード、Portalを接続辺とするグラフは既に存在する。隣接Areaを知るために別のWorld Graphを一から導入する必要はない。
+
+#### 現状の不足
+
+- Portalの `areas` は接続先を示すが、視覚的に通り抜けられる開口部の形状・幅・高さを表す契約ではない。
+- `anchor` は操作・移動の基準位置であり、可視判定用のPortal Aperture（開口面）ではない。
+- 現在のArea Visibilityは現在地と移動先の切り替えであり、カメラからPortalが見えるか、Portal越しにどのAreaが見えるかを判定していない。
+- Portal Gateの景色表示はTextureによる案内表示であり、接続先Sceneを実際にPortal越しへ描画する仕組みではない。
+- Areaの `bounds` は移動・カメラ範囲の矩形であり、壁面や遮蔽物の正確な形状を表すものではない。
+
+このため、Portalグラフだけで「見えていないArea」を消すと、壁越しに見えるはずのAreaや、開いた扉の先を誤って消す可能性がある。
+
+#### 推奨方式：Area-level Portal Visibilityから始める
+
+最初のPrototypeでは、Mesh単位のGPU Occlusion Queryではなく、Area単位のCPU可視性判定を検討する。
+
+1. Areaをノード、Portalを接続辺として扱う。既存の `portal.list()` を利用する。
+2. Portalに可視判定用の開口面（位置・向き・幅・高さ、または明示的な境界形状）を追加できるようにする。移動用anchorとは責務を分ける。
+3. カメラから見えるPortalだけを候補にする。カメラ背面、視錐台外、距離外のPortalを先に除外する。
+4. 見えているPortalから接続先Areaへ探索を進める。探索深度・距離・Area数に上限を設ける。
+5. 可視と判定されたAreaのGroupだけを表示する。現在Areaは常に表示し、移動中の行き先Areaも遷移を壊さないよう表示を保証する。
+6. 不明なPortal形状、開閉状態が不明、動的な開口部などは「見える可能性あり」として保守的に扱う。誤って消すより余分に描画する方を優先する。
+
+この方式はArea単位の粗いカリングであり、同じArea内で壁の裏に隠れている家具やAvatarまでは除外しない。Area内の細かな遮蔽判定は別段階とする。
+
+#### 実装時に必要な契約
+
+- Portalの開口形状は、移動用 `anchor` とは別の任意情報とする。従来Portalは形状未指定でも動作し、未指定時はカリング対象にせず安全側へ倒す。
+- ドアなど開閉するPortalは、開口状態が変わったときに可視性キャッシュを無効化する。状態を取得できない間は開いているものとして扱う。
+- Area Visibilityの既存Hook `area:visible` との優先順位・合成規則を確認する。Pluginが明示的に表示させたAreaをOcclusion Cullingが勝手に隠さないようにする。
+- Portalを持たないArea、屋外、巨大な一室、透明・半透明の壁、鏡、窓、遠景は別扱いにする。Portal GraphだけをWorld全体へ強制しない。
+- 現在Area・移動先Area・カメラが境界をまたぐ遷移中は保守的に表示する。可視性の更新が遅れても一瞬消えないよう、ヒステリシスまたは短い猶予を設ける。
+- 可視性判定は描画可否だけを制御し、Simulation・Network・ゲーム進行を止めない。
+
+#### 段階的な検証計画
+
+1. **計測のみ**：Portalグラフから可視候補Areaを求め、実際の `group.visible` は変更せず、候補数・探索時間・現在表示との差を記録する。
+2. **固定開口のPrototype**：静的なドア開口を持つ小さな室内Sceneで、Area-level visibilityを有効にする。
+3. **動的開口**：開閉扉、移動中、カメラがPortal面に近い場合を試験する。
+4. **実機比較**：Draw Calls、Triangles、CPU時間、GPU時間、フレームのHitchを比較する。モバイル端末を含める。
+5. **限定採用**：誤カリングがなく、負荷削減が測定できたRoomだけで有効にする。
+
+**結論：既存のArea / Portal構造を活用する価値は高い。ただし、最初に作るべきものは汎用Occlusion Cullingではなく、開口形状を持つPortalを使った保守的なArea-level Visibility判定である。** 既存のArea Visibilityを置き換えず、計測モードから追加するのが安全。
+
 ### 3.3 Three.jsだけでは提供されない、またはアプリ側の責務になるもの
 
 - **Occlusion Culling**: 上記のとおり、汎用の自動遮蔽カリングは提供されない。Portal/Roomグラフ、CPUの簡易遮蔽、GPU Query/Hi-Z等の方式を選び、誤って見える物を消さない仕組みが必要。
