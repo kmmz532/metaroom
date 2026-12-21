@@ -78,10 +78,16 @@ mainで操作選択の直接操作優先を実装し、Movementの旧支持面�
 
 Surface/Collisionのchecksumは一致。Actionのchecksumは8571から7154へ変化し、定点Probeでは壁越しスイッチのみが非表示になった。未変更の処理にも大きな測定差があるため、性能改善とは判定しない。Collider/Action数の増加に対する処理量の比較と実Frame計測が必要。
 
+## V2-05 — 論理StateとCommandのLocal proof
+
+基準扉で `WorldRuntime` と型固有の `device-state.js` を導入し、表示側の `open` 変数を削除した。Pluginのboard/switch/door操作はCommandを発行し、既存SharedStatesのboolean更新も同じCommandへ接続する。論理StateとVersion、検証、確定EventはThree.js/DOMなしでテストできる。表示を破棄し、表示がない状態でCommandを実行して再構築すると、扉の可視性とColliderの有無が論理Stateに一致する。基準箱の移動や既存ゲームの個別Stateは未移行。
+
+前後の直接toggleを同じNode環境で比較した（1万操作×7回、2回Warmup、前後を交互に計測。描画フレーム・GPU・ネットワークなし）。中央値は旧 `setOpen(!isOpen())` が0.029μs、新しいCommand + 検証 + Event + 同じ表示反映が0.736μs（両者のchecksum 5000）。両者の契約は異なるため、純粋な高速化比較ではない。実行コストは増えたが、局所的なCommandの測定のみであり実機の負荷は未評価。再現用の `v2:baseline` にdoorCommandの計測を追加した。
+
 ## 次の設計比較
 
 1. V2-03: 床・Collider・操作Shapeの真の境界を確認。基準階段の上り下りは解消したが、固定ステップ/支持面・上り可能性の共通判定、異なる段形状やrampの比較を行い、手すり・落下・壁通過を回帰検証する。
-2. V2-03: 壁越し操作の基本回帰は合格。操作対象とCollider/操作面の所有関係、到達可能なApproach Pose、対象の移動・破棄・差し替えを検証する。
+2. V2-03: 壁越し操作の基本回帰、管理済みObjectと登録解除の寿命確認は合格。到達可能なApproach Pose、未管理対象の移動・差し替えを別途検証する。
 3. V2-02: 遠方ActionのArea/Spatial絞り込みを、直接走査と同じ位置・対象・結果checksumで比較する。採用前に動的な対象・登録解除・優先順位・例外的な遠隔操作の正しさと更新コストを測る。
 4. 実機と実ブラウザー計測（現在の実行環境はChromium本体がなく起動できない）、PWAとネットワークを分けて実施。新規コンテキストの制作者実験、トークン/読込量の測定も未実施。
 

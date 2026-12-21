@@ -83,6 +83,17 @@ Clientとは別プロセスで動くWorld Runtime。
 
 Commandは要求、Eventは確定後の出来事、Stateは現在の論理状態、Snapshotはある時点の状態、Deltaはその差分を表す。全てのUI操作をCommand化することや、全状態をイベントソーシングにすることは前提にしない。
 
+### V2-05のLocal proof（初期実装）
+
+`src/world/world-runtime.js` の `WorldRuntime` が、World ID、Object ID / Type ID、個体ごとのVersionと不変のStateを所有する。Three.js・DOM・Plugin Host・Transportには依存しない。各型のルールは登録時にState validatorとCommand handlerを渡す。基準Worldの扉については `experiments/v2-baseline/device-state.js` が型固有のルールを定義し、Coreに扉固有の条件を追加しない。
+
+- `registerObject({ id, typeId, initialState, validate, commands })`：初期Stateを検証して独立した個体を登録。ルール定義と保存・通信対象のデータを分ける。
+- `read(id)`：凍結された `{ id, typeId, version, state }` を返す。直接変更はできない。
+- `execute({ worldId, objectId, type, expectedVersion, payload })`：対象、Command、Version、payload、変更後Stateを検証。成功時にStateとVersionを確定してEventを通知する。拒否は言語非依存のcodeを返し、State/Versionを変更しない。同じStateを返す明示的なno-opはVersionを進めない。
+- `subscribe(listener)`：確定後のEvent（World ID、Command type、ObjectのState/Version）を購読する。解除関数を返す。通知の失敗では確定済みStateを戻さず、失敗数を実行結果に含める。Command中の再入実行は拒否する。
+
+基準扉はPluginの個別値やMeshのvisibleを正本とせず、World Runtimeの値から表示・Colliderを再構築する。既存SharedStatesのboolean入口もCommandに接続した。ただしこれはローカルの入口であり、送信元・権限・共有順序・重複防止を実装するV2-08の代わりではない。Runtimeの動的オブジェクト破棄、Snapshot形式・復元、永続化、他の型と既存Plugin全体への移行は未実装。現時点のデータ上限はローカル試作の値であり外部入力の信頼境界ではない。
+
 ## Transport と Authority
 
 Transportはデータを運ぶ経路、Authorityは特定の状態・操作の最終結果を確定する主体であり、別の概念として扱う。

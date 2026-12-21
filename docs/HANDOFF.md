@@ -5,7 +5,7 @@
 ## v2
 
 - [実装状況](v2/current-state.md)：現行にある機能と将来の設計、未検証の区別。
-- [MVP](v2/mvp.md) / [TASK](v2/task.md)：受入条件と優先キュー。現行版を `v1` に保存し、mainでv2移行を開始。[基準World・計測](v2/baseline.md) の階段・直接操作・壁越し操作の回帰は合格。論理Objectの所有関係・接近経路・寿命、実ブラウザー/実機・制作コストの測定が残る。
+- [MVP](v2/mvp.md) / [TASK](v2/task.md)：受入条件と優先キュー。現行版を `v1` に保存し、mainでv2移行中。[基準World・計測](v2/baseline.md) の階段・直接操作・壁越し操作の回帰は合格。V2-05のLocal proofは基準扉で論理State・Command・確定Eventと表示再構築を検証した。次は別World再利用、V2-06 Snapshot/保存、V2-08 共有、実ブラウザー/実機・制作コスト。
 - [設計・開発コスト・性能](v2/maintainability.md)：Git履歴の証拠、軽量化と開発容易性の比較方法。
 
 ## 現行の未解決・検証事項

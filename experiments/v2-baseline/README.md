@@ -22,4 +22,6 @@ Append `?debug` to the local URL for the existing performance monitor and `windo
 
 This page is not an installed PWA; run real installed-PWA and multi-device P2P tests separately. SharedStates is registered and can be exercised locally, but the fixture does not load the multiplayer plugin yet.
 
+The door now uses the renderer-independent `WorldRuntime` and rules in `device-state.js`. The existing UI and SharedStates issue commands to the same state; rendering projects the committed state. Run `node --test test/world-runtime.test.mjs test/v2-baseline.test.mjs` to verify command success/rejection, revision conflicts, and rebuilding the display from the same in-memory runtime. Persistent snapshots and authoritative P2P are not implemented by this fixture.
+
 See [baseline findings](../../docs/v2/baseline.md) for recorded measurements, known failing acceptance cases, and the next investigation.

@@ -2,6 +2,7 @@ import { performance } from 'node:perf_hooks';
 import { arch, cpus, platform, release } from 'node:os';
 import { climbBaselineStairs, createHeadlessBaseline } from './headless.js';
 import { FIXTURE_VERSION, PROBES } from './world.js';
+import { commandDoor } from './device-state.js';
 
 const SEED = 20261221;
 const OPERATIONS = 10000;
@@ -53,7 +54,12 @@ const result = {
   operations: {
     surface: measure(() => spatial.getCurrentSurface()?.y ?? 0),
     action: measure(() => interaction.find() ? 1 : 0),
-    collision: measure(() => { movement.resolveCollisions(actor.position, actor.position.y); return actor.position.x; })
+    collision: measure(() => { movement.resolveCollisions(actor.position, actor.position.y); return actor.position.x; }),
+    doorCommand: measure(() => {
+      const result = commandDoor(world.runtime, 'toggle');
+      if (!result.ok) throw new Error(`Door command failed: ${result.code}`);
+      return Number(result.object.state.open);
+    })
   },
   extraDistantActions: { 100: actionScale(100), 500: actionScale(500) },
   stairs: { finalPosition: climbBaselineStairs(createHeadlessBaseline()), expectedY: 3 },

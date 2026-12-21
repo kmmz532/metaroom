@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { climbBaselineStairs, createHeadlessBaseline } from '../experiments/v2-baseline/headless.js';
-import { PROBES, SPAWNS } from '../experiments/v2-baseline/world.js';
+import { createBaselineWorld, PROBES, SPAWNS } from '../experiments/v2-baseline/world.js';
+import { commandDoor, createBaselineRuntime, DOOR_ID } from '../experiments/v2-baseline/device-state.js';
 
 test('baseline picks the correct floor and seat with overlapping XZ', () => {
   const { actor, spatial, interaction, world } = createHeadlessBaseline();
@@ -55,14 +56,50 @@ test('baseline shared state validates type, applies presentation/collision and u
   assert.equal(shared.validate('true'), false);
   assert.equal(shared.validate(true), true);
   shared.apply(true);
+  assert.equal(world.runtime.read(DOOR_ID).version, 1);
   assert.equal(shared.read(), true);
   assert.equal(world.door.mesh.visible, false);
   shared.apply(false);
+  assert.equal(world.runtime.read(DOOR_ID).version, 2);
   assert.equal(world.door.mesh.visible, true);
   assert.equal(world.areas.annex.colliders.includes(world.door.data), true);
   assert.ok(host.unload('baseline-device'));
   assert.equal(host.shared.get('baseline:door-open'), undefined);
   assert.equal(host.registries.of('interactable').has('baseline-board'), false);
+  assert.equal(world.runtime.read(DOOR_ID).version, 2);
+});
+
+test('door presentation can be disposed and rebuilt from the same logical state', () => {
+  const runtime = createBaselineRuntime();
+  const first = createBaselineWorld(undefined, runtime);
+  assert.equal(first.door.mesh.visible, true);
+  first.disposePresentation();
+  assert.equal(first.scene.children.length, 0);
+  assert.equal(commandDoor(runtime, 'toggle').ok, true);
+  assert.equal(first.door.mesh.visible, true);
+  const next = createBaselineWorld(undefined, runtime);
+  assert.equal(next.door.mesh.visible, false);
+  assert.equal(next.areas.annex.colliders.includes(next.door.data), false);
+  assert.equal(next.runtime.read(DOOR_ID).version, 1);
+  commandDoor(runtime, 'toggle');
+  assert.equal(next.door.mesh.visible, true);
+  assert.equal(next.areas.annex.colliders.includes(next.door.data), true);
+  next.disposePresentation();
+});
+
+test('disposing presentation retires its operations but does not remove logical state', () => {
+  const { actor, interaction, world, host } = createHeadlessBaseline();
+  actor.position.set(...PROBES.switchFront);
+  const action = interaction.find();
+  assert.equal(action.name, 'Switch');
+  world.disposePresentation();
+  assert.equal(action.available(), false);
+  assert.equal(host.registries.of('interactable').get('baseline-switch').action(), null);
+  assert.equal(world.runtime.read(DOOR_ID).version, 0);
+  assert.equal(commandDoor(world.runtime, 'toggle').ok, true);
+  assert.equal(world.runtime.read(DOOR_ID).state.open, true);
+  assert.equal(host.unload('baseline-device'), true);
+  assert.equal(world.runtime.read(DOOR_ID).version, 1);
 });
 
 test('baseline movement permits a clear passage below the deck and blocks the partition', () => {

@@ -6,12 +6,12 @@
 
 | 領域 | 現行でできること（ソース） | 部分実装・未実装のv2課題 |
 | --- | --- | --- |
-| 実行・World | `src/app.js`、`src/world/{objects,areas}.js`：ブラウザーでSceneを組み立て、Room/Object/Areaを登録、エリアをロード | Three.js・DOM非依存の論理World Runtime、ID・座標・状態の統一契約とLocal/Remote実行境界は未完成 |
+| 実行・World | `src/app.js`、`src/world/{objects,areas}.js`：Scene/Room/Object/Area。移行後の `world-object.js` は個体識別・寿命、`world-runtime.js` はThree.js・DOM非依存の初期論理Runtime | 既存World全体のID・座標・状態・寿命の統一契約とLocal/Remote実行境界は未完成 |
 | Plugin | `src/plugins.js`：登録、Hook/Filter/Guard、依存順、setup、Unload・取り消し | 名前とpayload、実行Scope、Provider契約、資源追跡・例外隔離・非信頼コードの扱いが部分的。Pack管理は将来 |
 | 空間・移動 | `src/player/{character,movement,spatial,sitting}.js` と移行後の `src/physics/{collision,collider-query}.js`：歩行・衝突・階段・着席・Surface Query・線分問い合わせ、人とAIで共有するCharacter | 共通の論理Collider/Transform正本、異なる形状・床・到達性の適合試験、物理方式の比較実測 |
 | 操作 | `src/interaction/{actions,geometry,interaction-reach}.js` と `src/player/player-interaction.js`：代表点・明示Shape・距離・自動接近、各種操作登録。移行後は基本遮蔽を候補・接近・実行で確認 | 全対象共通の操作面、形状の所有関係、経路・寿命・Authority再検証は未完成。Shapeは一部対象に導入済み |
 | 遷移 | `src/plugins/portal/`、`sample/main.js`、Which Shoji入口：歩入/操作Portal、場所選択、個別の入退場初期化 | Named Destination・準備/確定/取消・安全復旧の共通契約は未完成。直接World間Handoff/Federationは別課題 |
-| 状態・同期 | `src/plugins.js` のSharedStates、`src/plugins/multiplayer/` のStateSync/SharedLocks、ホテル等の個別State | 一般のWorld/EntityのCommand・検証・Snapshot・状態Version・所有者/Authorityを統一するRuntimeは未実装 |
+| 状態・同期 | SharedStates、StateSync/SharedLocks、ゲームの個別State。V2-05の `WorldRuntime` で基準扉のState/Version・Command検証・確定Eventを実証 | 他の個別Stateの移行、Snapshot、送信元/権限/Authority、通信競合・再接続の統一契約は未完成 |
 | 保存 | `src/prefs.js`、既存機能ごとの保存、ゲームSnapshot | World定義と実行状態の共通永続化、Version移行・保存形式のExport/Import・破損復旧は未完成 |
 | P2P | `@metaroom/p2p` とmultiplayer Plugin：接続・参加者・アバター・機能ごとの状態同期/ロック | 単一Hostでのv2 Command適合、状態の復元、Host終了方針、通信劣化時の比較実測が必要。Remote Runtime、Sub-Hostは未実装 |
 | Avatar | `src/avatar/`：複数形式ロード、Pose/表情、デフォルトAvatar、個別共有 | Format Providerと論理Avatar/Colliderの境界、入力上限・Placeholder・共通異常処理の整理。全形式の完全互換は未確立 |
