@@ -39,6 +39,7 @@ v2の設計方針・候補・タスクを管理する。個別仕様の正本は
 | [interaction.md](interaction.md) | 操作領域、候補選択、自動接近、再検証 |
 | [presentation-lifecycle.md](presentation-lifecycle.md) | PWA復帰、描画資源の所有・再生成・予算 |
 | [rendering.md](rendering.md) | オンデマンド描画、継続活動、部分更新の検討 |
+| [rendering-optimizations.md](rendering-optimizations.md) | 現行の軽量化実装、Three.js標準機能、未実装候補の棚卸し |
 | [replication-and-presentation.md](replication-and-presentation.md) | State同期、アニメーション、Seed、パーツ状態 |
 | [world-navigation.md](world-navigation.md) | Portal、World間接続、Gateway、Federation |
 | [source-layout.md](source-layout.md) | `src/` の責務別構成と移行案 |
