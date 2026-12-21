@@ -10,7 +10,7 @@ CoreはWorldを実行し、Pluginを接続するための共通基盤を担う�
 
 | 領域 | Coreの責務 | 現行実装 |
 | --- | --- | --- |
-| Lifecycle | Application / World / Pluginの起動・停止・破棄 | app.js、Plugin Host等に分散 |
+| Lifecycle | Application / World / Pluginの起動・停止・破棄 | Client Applicationの `app.stop()` / `app.dispose()` とPlugin Host / Playerの破棄経路を追加。World Runtime全体のLifecycleは未統一 |
 | World Runtime | World / Room / Entityの状態とライフサイクル | Object / Area / Simulation Clock等が存在。統一Runtimeは未完成 |
 | Domain Model | Entity ID、型、所属、基本状態 | ObjectType / ObjectTrait中心。v2モデルは設計段階 |
 | State / WorldAction | 変更要求、検証、確定、Event、Snapshot | Interaction、SharedLocks、StateSync等が部分的に存在 |
