@@ -30,6 +30,7 @@ v2の設計方針・候補・タスクを管理する。個別仕様の正本は
 | [object-model.md](object-model.md) | World / Room / Area、Object、Entity、ObjectGroup、Prefab |
 | [core-boundaries.md](core-boundaries.md) | Core・Plugin・外部サービスの責務、Avatar Runtimeの配置 |
 | [extensions.md](extensions.md) | Plugin API、依存関係、Runtime Extension、Plugin Pack |
+| [compatibility.md](compatibility.md) | v2以降の安定API、Version、互換性・移行・適合試験 |
 | [ui-architecture.md](ui-architecture.md) | Platform / World / Contextual UI、HUD、標準UIのPlugin置換 |
 | [content-and-distribution.md](content-and-distribution.md) | World / Asset / Avatar / Plugin Package、配布とロード |
 | [libraries.md](libraries.md) | MetaRoom外でも使える独立Library |

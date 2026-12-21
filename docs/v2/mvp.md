@@ -41,7 +41,7 @@ Local proofは先に完成させるが、MVPをLocalだけで打ち切るかど�
 | A5 保存 | World定義と実行Snapshotを区別し、小さなSnapshotを保存・再読込（エクスポート/インポートを含む）。異なるVersionや壊れたデータは明示的に拒否し、元データを保持。 |
 | A6 共有 | 2つの独立したClientで操作・競合・拒否・重複を確認。新規/再参加者がSnapshotから現在状態を復元。Hostが離脱したら状態を誤確定せず通知・終了し、保存済み状態から再開可能。 |
 | A7 描画・入力復帰 | バックグラウンド・画面ロック・強制Context Lossの後に静的/動的文字、装置の状態、入力が正常。操作中やロード中の中断でも古いTaskやタッチ入力が残らない。通信は描画の可視性から独立。 |
-| A8 拡張 | 必要なPluginだけロード。参照先の欠落・setup失敗・停止時に制御可能なエラーを報告し、登録/UI/Taskを解放。機能停止とユーザーデータ削除を分ける。 |
+| A8 拡張 | 必要なPluginだけロード。参照先の欠落・setup失敗・停止時に制御可能なエラーを報告し、登録/UI/Taskを解放。機能停止とユーザーデータ削除を分ける。API・依存Versionの非対応を起動前に診断する（[互換性](compatibility.md)）。 |
 | A9 制作・運営 | 新規Worldを公開入口から作成・実行・共有する手順が再現可能。生成AIを必須にしない。サンプルの内部や非公開APIを調べなくても装置・操作を追加できる。 |
 | A10 信頼境界 | 許可されない操作、存在しないIDや未知Version、巨大/不正な入力、取得失敗に検証・上限・エラー経路がある。初期MVPは信頼できるローカルPluginに限定し、未知の外部コードを自動実行しない。 |
 
@@ -57,8 +57,8 @@ Local proofは先に完成させるが、MVPをLocalだけで打ち切るかど�
 
 ## MVPに含めないもの
 
-新しいRemote Server実装、複数Authority、Host自動移譲、分散Portal Federation、完全なWorld Editor/Marketplace、全Avatar形式、フル物理、VR/XR、ソーシャル基盤、Pluginの任意コードsandboxや動的Pack管理、AIモデル・自然言語生成、全既存Sampleのv2化。
+新しいRemote Server実装、複数Authority、Host自動移譲、分散Portal Federation、完全なWorld Editor/Marketplace、全Avatar形式、フル物理、VR/XR、ソーシャル基盤、Pluginの任意コードsandboxや動的Pack管理、AIモデル・自然言語生成、全既存Sampleのv2化、将来の全major互換・旧Runtime同梱。
 
-これは**v2 MVPで新規完成を要求しない**という意味であり、現行機能を削除・禁止する方針ではない。移行中は既存APIとSampleを維持する。高度な機能が不可欠と分かった場合は受入シナリオと費用を見直す。
+これは**v2 MVPで新規完成を要求しない**という意味であり、現行機能を削除・禁止する方針ではない。v2への移行は意図的なAPI互換破壊を許容し、既存Sample/機能の移行状況とデータへの影響を記録する。v2以降の互換性は [compatibility.md](compatibility.md) の方針に従う。高度な機能が不可欠と分かった場合は受入シナリオと費用を見直す。
 
 実装順・依存関係は [task.md](task.md) を参照。

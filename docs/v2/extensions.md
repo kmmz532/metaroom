@@ -100,7 +100,7 @@ Manifestで実行場所、必要権限、依存関係、対応Versionを宣言�
 
 PluginのLifecycleは、発見、依存解決、ロード、初期化、有効化、無効化、破棄を扱う。停止時にはHook、Listener、UI、Task、API参照、リソースを解放する。
 
-Plugin APIのVersionとPlugin本体のVersionは分けて管理する。Provider停止、依存Version不一致、ロード失敗、更新・Migration・Rollbackを診断できるようにする。
+Plugin APIのVersionとPlugin本体のVersionは分けて管理する。Provider停止、依存Version不一致、ロード失敗、更新・Migration・Rollbackを診断できるようにする。安定性区分、Versionの意味、互換Adapter、対応範囲とデータ移行の方針は [compatibility.md](compatibility.md) を正本とする。
 
 ## 6. Plugin Pack
 

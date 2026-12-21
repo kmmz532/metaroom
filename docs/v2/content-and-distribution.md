@@ -17,7 +17,7 @@
 | Plugin Pack | 複数Pluginの構成・Version条件・依存情報をまとめた配布単位 |
 | Server Runtime / Package | 運営者が選択する実行環境やワールド固有ルール |
 
-Coreとコンテンツは、同一の配布先を使う場合も更新単位を独立して管理できるようにする。
+Coreとコンテンツは、同一の配布先を使う場合も更新単位を独立して管理できるようにする。Package/API/Data/ProtocolのVersionの区別と互換性方針は [compatibility.md](compatibility.md) を参照。
 
 ## 3. アバターライブラリ
 
