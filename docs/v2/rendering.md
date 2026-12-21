@@ -1,6 +1,6 @@
 # Rendering — オンデマンド描画と部分更新
 
-**状態: Scheduler単体の初期実装済み・既存描画ループへの接続前。** `src/render-scheduler.js` は描画要求と継続描画Leaseを管理する純粋な状態管理部品として実装済み。アプリのAnimation Loopはまだ従来どおり継続し、オンデマンド停止は有効化していない。
+**状態: Schedulerを既存ペーサーへ段階接続済み・オンデマンド停止は未有効。** `app.invalidate()` / Plugin contextの `invalidate()` と、`keepRendering(reason)` Leaseを追加した。invalidateは操作直後の描画頻度へ戻し、Lease中はアイドル間引きを抑止する。既存Animation Loopはまだ継続し、完全静止時に停止するオンデマンド化は未実装。
 
 ## 目的
 
@@ -64,6 +64,12 @@ release();
 継続理由は解放関数を返すLease方式を候補とする。二重解放に安全で、Plugin unload時にも解放できるようにする。理由文字列はデバッグ表示用であり、正しさの判定には使わない。Leaseの解放漏れを調べられる診断を用意する。
 
 API名・配置・引数は未確定。個々のObjectに汎用ComponentやInterfaceを一律追加しない。実際に必要なRuntime/Plugin consumerを確認してから契約を決める。
+
+### 現在の接続範囲
+
+- `app.invalidate()` / Plugin contextの `invalidate()` は描画要求を記録し、Render Pacerのアイドル時計をリセットする。複数回の要求はScheduler内で統合される。
+- `keepRendering(reason)` はLeaseを取得し、Leaseが1つ以上ある間はRender Pacerのアイドル間引きを無効にする。Plugin contextから取得したLeaseはunload時に解放する。
+- これは移行用の互換段階であり、まだAnimation Loopを停止しない。`needsFrame` を使った一回描画・停止中の再起動は次の段階で導入する。現状のLeaseはフレームレート設定やXR、ブラウザーの制約を上書きしない。
 
 ## 処理の分離
 
