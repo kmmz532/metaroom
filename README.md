@@ -1,10 +1,10 @@
-# MetaRoom
+# Metaroom
 
 Webブラウザー上で動く3Dワールドを構築するためのライブラリ。ワールドやAreaを組み立て、プレイヤー・オブジェクト・プラグインを組み合わせて、用途に応じた仮想空間を作れる。
 
 現在の実装はThree.jsを基盤としたWeb向けランタイム。複数のAreaをPortalで接続し、プラグインで機能を追加する。マルチプレイにはP2P通信を利用でき、参加者間の状態共有やロックにも対応する。
 
-MetaRoomが目指す方向や将来の設計案は [v2設計資料](docs/v2/README.md) を参照。設計資料にある機能がすべて現行実装済みという意味ではない。現在のコードの構成は [アーキテクチャ](docs/architecture.md)、拡張方法は [プラグインAPI](docs/plugin-api.md) に記載している。
+Metaroomが目指す方向や将来の設計案は [v2設計資料](docs/v2/README.md) を参照。設計資料にある機能がすべて現行実装済みという意味ではない。現在のコードの構成は [アーキテクチャ](docs/architecture.md)、拡張方法は [プラグインAPI](docs/plugin-api.md) に記載している。
 
 ## 主な機能
 
@@ -14,7 +14,7 @@ MetaRoomが目指す方向や将来の設計案は [v2設計資料](docs/v2/READ
 - **アバター** — VRM・GLB・FBX・PMXなどの読み込みと、表情・衣装などのカスタマイズ
 - **マルチプレイ** — P2P接続、アバター・動作の同期、共有状態、共有ロック、画面共有
 - **拡張** — Plugin API、Hook、Registry、Object Traitによる機能追加
-- **ワールド間接続** — World Linkによる別のMetaRoomワールドへの移動
+- **ワールド間接続** — World Linkによる別のMetaroomワールドへの移動
 - **描画負荷の調整** — 描画頻度・解像度の自動調整、Areaの事前準備
 
 利用できる機能や組み合わせは、読み込むプラグインとワールド側の構成によって異なる。
@@ -40,7 +40,7 @@ npm run sample:build  # dist-sample/ にビルド
 - [開発資料一覧](docs/README.md)
 - [アーキテクチャ](docs/architecture.md) — 現行実装の構成と責務
 - [プラグインAPI](docs/plugin-api.md) — Plugin Host、Hook、Registry、各プラグイン
-- [MetaRoom v2 設計資料](docs/v2/README.md) — 将来のRuntime・Object Model・拡張・配布の設計
+- [Metaroom v2 設計資料](docs/v2/README.md) — 将来のRuntime・Object Model・拡張・配布の設計
 - [現在地](docs/HANDOFF.md) — 作業状況と次の作業
 
 ```sh
