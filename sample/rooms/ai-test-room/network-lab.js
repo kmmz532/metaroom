@@ -320,8 +320,8 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
         ctx.fillRect(0, 0, w, h);
         const nodes = [
           [0.08, 0.55, '#7dd3fc', 'SERVER'], [0.3, 0.3, '#5eead4', 'SWITCH'],
-          [0.3, 0.78, '#f2d58a', 'NAS'], [0.52, 0.5, '#f472b6', 'ROUTER'],
-          [0.74, 0.28, '#a78bfa', 'WIFI'], [0.74, 0.74, '#9ce3bc', 'PC'],
+          [0.3, 0.78, '#f2d58a', 'SERVER'], [0.52, 0.5, '#f472b6', 'SWITCH'],
+          [0.74, 0.28, '#a78bfa', 'CUSTOMER'], [0.74, 0.74, '#9ce3bc', 'PC'],
           [0.93, 0.5, '#ffd166', 'CLOUD']
         ];
         ctx.strokeStyle = 'rgba(125,211,252,0.65)';
@@ -447,7 +447,19 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       dx, y, dz, rotation);
   };
 
-  const missions = { connect: false, speed: false, packet: 0, firewall: 0 };
+  // Data-center loop: customers pay while enough servers reach them through
+  // a switch; earnings buy more hardware, which serves bigger customers.
+  const dc = {
+    funds: 350, xp: 0, servers: 2, switches: 1,
+    customer: 0, progress: 0, flowing: false, congested: false
+  };
+  const customers = [
+    { app: 'Webサイト', req: 1, rate: 6, duration: 25, bonus: 120 },
+    { app: '動画配信', req: 2, rate: 11, duration: 30, bonus: 220 },
+    { app: 'オンラインゲーム', req: 3, rate: 17, duration: 35, bonus: 360 },
+    { app: 'AI推論', req: 4, rate: 26, duration: 40, bonus: 600 }
+  ];
+  const currentCustomer = () => customers[Math.min(dc.customer, customers.length - 1)];
   // Main status and instruction board above the cable station.
   const statusCanvas = document.createElement('canvas');
   statusCanvas.width = 1536;
@@ -474,24 +486,29 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     statusCtx.font = 'bold 48px sans-serif';
     statusCtx.fillText('SERVER', 74, 360);
     statusCtx.fillStyle = '#d7b777';
-    statusCtx.fillText('→', 670, 360);
+    statusCtx.fillText('→', 560, 360);
     statusCtx.fillStyle = '#a9c4c0';
-    statusCtx.fillText('SWITCH', 850, 360);
+    statusCtx.fillText('SWITCH', 640, 360);
+    statusCtx.fillStyle = '#d7b777';
+    statusCtx.fillText('→', 1010, 360);
+    statusCtx.fillStyle = '#a9c4c0';
+    statusCtx.fillText('顧客', 1090, 360);
     // A little traffic graph: lively bars while a link is up, flat otherwise.
-    const linked = statusMessage.includes('LINK') || statusMessage.includes('Mbps');
+    const linked = dc.flowing;
     for (let i = 0; i < 24; i++) {
       const height = linked ? 24 + ((i * 37 + statusMessage.length * 13) % 70) : 6;
       statusCtx.fillStyle = linked ? '#37d38a' : '#3d525c';
-      statusCtx.fillRect(1120 + i * 15, 400 - height, 9, height);
+      statusCtx.fillRect(1240 + i * 11, 400 - height, 7, height);
     }
     statusCtx.fillStyle = '#8fb8b2';
     statusCtx.font = 'bold 38px sans-serif';
     statusCtx.textAlign = 'left';
-    const mark = done => done ? '✓' : '□';
+    const customer = currentCustomer();
     statusCtx.fillText(
-      mark(missions.connect) + ' 接続  ' + mark(missions.speed) + ' 900Mbps  ' +
-      mark(missions.packet >= 3) + ' 配達' + Math.min(missions.packet, 3) + '/3  ' +
-      mark(missions.firewall >= 5) + ' FW' + Math.min(missions.firewall, 5) + '/5',
+      '資金 ' + Math.floor(dc.funds) + '円  顧客 ' + customer.app +
+      '（サーバー' + customer.req + '台）' +
+      (dc.flowing ? ' 稼働中 ' + Math.floor(dc.progress / customer.duration * 100) + '%' : ' 未接続') +
+      (dc.congested ? ' 混雑!' : ''),
       70, 462);
     statusTexture.needsUpdate = true;
   };
@@ -570,31 +587,90 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   rackPlate(1.8, 0.42, 'サーバー', 'ETH0', -46.70, 1.88, -18.8);
   rackPlate(2.0, 0.38, 'L2スイッチ', '4ポート', -46.70, 3.08, -16.8);
 
-  // NAS under the switch and a router above the server, so the rack holds a
-  // small home-lab topology instead of two lonely boxes.
-  rackBox(-47.35, 1.18, -16.8, 1.12, 0.68, 1.9, serverMat);
-  rackBox(-46.77, 1.18, -16.8, 0.045, 0.48, 1.72, blackSteel);
-  rackBox(-46.72, 1.18, -16.8, 0.06, 0.18, 0.25, socket);
-  const nasLed = new THREE.MeshStandardMaterial({
-    color: 0x34443e, emissive: 0x06110e, emissiveIntensity: 0.18
+  // Stacked server units (left column) and a second switch (right column).
+  // Units beyond the starting set are ghost outlines until purchased.
+  const serverUnitYs = [1.18, 1.76, 2.34, 2.92];
+  const serverLeds = [serverLed];
+  const serverUnitGroups = [null];
+  const ghostMat = new THREE.MeshStandardMaterial({
+    color: 0x7dd3fc, transparent: true, opacity: 0.16, roughness: 0.4,
+    emissive: 0x1d5f8a, emissiveIntensity: 0.35, depthWrite: false
   });
-  rackMesh(new THREE.SphereGeometry(0.055, 10, 8), nasLed, -46.64, 1.35, -16.48);
-  for (const dz of [-17.35, -17.05]) rackBox(-46.74, 1.18, dz, 0.025, 0.34, 0.2, steel);
-  rackBox(-47.35, 2.55, -18.8, 1.12, 0.56, 1.9, switchMat);
-  rackBox(-46.77, 2.55, -18.8, 0.045, 0.4, 1.72, blackSteel);
-  rackBox(-46.72, 2.55, -18.8, 0.06, 0.18, 0.25, socket);
-  const routerLed = new THREE.MeshStandardMaterial({
-    color: 0x34443e, emissive: 0x06110e, emissiveIntensity: 0.18
-  });
-  rackMesh(new THREE.SphereGeometry(0.055, 10, 8), routerLed, -46.64, 2.68, -18.48);
-  for (const dz of [-19.45, -18.15]) {
-    const antenna = rackMesh(new THREE.CylinderGeometry(0.018, 0.026, 0.62, 8),
-      blackSteel, -47.1, 3.12, dz);
-    antenna.rotation.z = dz < -19 ? 0.22 : -0.22;
-    rackMesh(new THREE.SphereGeometry(0.035, 8, 6), brass, -47.1 + (dz < -19 ? -0.07 : 0.07), 3.44, dz);
+  const buildServerUnit = (index, y) => {
+    const unitGroup = new THREE.Group();
+    unitGroup.position.set(x - 49.85, y, z - 18.8);
+    group.add(unitGroup);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.5, 1.9), serverMat);
+    body.castShadow = true; body.receiveShadow = true;
+    unitGroup.add(body);
+    const face = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.38, 1.72), blackSteel);
+    face.position.x = 0.58;
+    unitGroup.add(face);
+    const port = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.25), socket);
+    port.position.x = 0.63;
+    unitGroup.add(port);
+    const led = new THREE.MeshStandardMaterial({
+      color: 0x34443e, emissive: 0x06110e, emissiveIntensity: 0.18
+    });
+    const ledMesh = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), led);
+    ledMesh.position.set(0.66, 0.14, 0.32);
+    unitGroup.add(ledMesh);
+    for (const dz of [-0.55, -0.25]) {
+      const bay = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.3, 0.2), steel);
+      bay.position.set(0.61, 0, dz);
+      unitGroup.add(bay);
+    }
+    const ghost = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.5, 1.9), ghostMat);
+    ghost.position.copy(unitGroup.position);
+    group.add(ghost);
+    serverLeds[index] = led;
+    serverUnitGroups[index] = { unitGroup, ghost };
+  };
+  for (let i = 1; i < 4; i++) buildServerUnit(i, serverUnitYs[i]);
+  const refreshHardware = () => {
+    for (let i = 1; i < 4; i++) {
+      const owned = i < dc.servers;
+      serverUnitGroups[i].unitGroup.visible = owned;
+      serverUnitGroups[i].ghost.visible = !owned;
+    }
+    if (switchBGroup) {
+      switchBGroup.unitGroup.visible = dc.switches >= 2;
+      switchBGroup.ghost.visible = dc.switches < 2;
+    }
+  };
+  // Second switch under the first, ghosted until purchased.
+  let switchBGroup = null;
+  const switchBLeds = [];
+  {
+    const unitGroup = new THREE.Group();
+    unitGroup.position.set(x - 49.85, 1.72, z - 16.8);
+    group.add(unitGroup);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.56, 1.9), switchMat);
+    body.castShadow = true; body.receiveShadow = true;
+    unitGroup.add(body);
+    const face = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.4, 1.72), blackSteel);
+    face.position.x = 0.58;
+    unitGroup.add(face);
+    switchPortZ.forEach(pz => {
+      const port = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.25), socket);
+      port.position.set(0.63, 0, pz + 16.8);
+      unitGroup.add(port);
+      const led = new THREE.MeshStandardMaterial({
+        color: 0x34443e, emissive: 0x06110e, emissiveIntensity: 0.18
+      });
+      const ledMesh = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), led);
+      ledMesh.position.set(0.66, 0.13, pz + 16.8 - 0.19);
+      unitGroup.add(ledMesh);
+      switchBLeds.push(led);
+    });
+    const ghost = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.56, 1.9), ghostMat);
+    ghost.position.copy(unitGroup.position);
+    group.add(ghost);
+    switchBGroup = { unitGroup, ghost };
   }
-  rackPlate(1.6, 0.36, 'NAS', 'ETH0', -46.70, 1.72, -16.8);
-  rackPlate(1.8, 0.36, 'ルーター', 'WAN', -46.70, 3.02, -18.8);
+  rackPlate(1.8, 0.36, 'サーバー群', '最大4台', -46.70, 3.28, -18.8);
+  refreshHardware();
+
   // Patch panel and UPS fill the rack's remaining rails.
   rackBox(-47.35, 3.42, -17.8, 1.12, 0.3, 3.6, blackSteel);
   for (let i = 0; i < 12; i++) {
@@ -661,6 +737,36 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     ctx.fillText('ケーブル準備台', 512, 246);
   }, -36.5, 1.12, -22.16);
 
+  // Customer uplink panel on the east wall: three app ports with app colours.
+  box(-30.42, 1.72, -12.6, 0.22, 1.7, 2.3, featurePanel);
+  box(-30.28, 2.62, -12.6, 0.1, 0.1, 2.4, brass);
+  const customerApps = [
+    { app: 'Webサイト', color: 0x7dd3fc },
+    { app: '動画配信', color: 0xf472b6 },
+    { app: 'AI推論', color: 0xffd166 }
+  ];
+  const customerLeds = [];
+  customerApps.forEach((entry, i) => {
+    const pz = -13.35 + i * 0.75;
+    box(-30.28, 1.72, pz, 0.08, 0.3, 0.34, socket);
+    const led = new THREE.MeshStandardMaterial({
+      color: 0x34443e, emissive: 0x06110e, emissiveIntensity: 0.18
+    });
+    addMesh(new THREE.SphereGeometry(0.055, 10, 8), led, -30.2, 2.02, pz);
+    customerLeds.push(led);
+    const dot = addMesh(new THREE.SphereGeometry(0.07, 12, 10),
+      new THREE.MeshStandardMaterial({
+        color: entry.color, emissive: entry.color, emissiveIntensity: 0.55, roughness: 0.3
+      }), -30.2, 1.38, pz);
+    dot.castShadow = false;
+  });
+  sign(2.0, 0.4, ctx => {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f4f1e8';
+    ctx.font = 'bold 52px sans-serif';
+    ctx.fillText('顧客アップリンク', 512, 190);
+  }, -30.24, 2.95, -12.6, -Math.PI / 2);
+
   // Keep the equipment and cable work areas physically separate. A regression guard catches
   // future coordinate edits that accidentally put the two workstations into each other.
   const overlaps = (a, b) =>
@@ -683,11 +789,12 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   });
 
   // Interaction ports are positioned at the actual front face of each device.
-  // Three cables, three devices: the job is finished only when the server,
-  // NAS and router are all linked through the switch.
+  // Cable pool and endpoints: servers and customers only talk through a
+  // switch, exactly like the real thing.
   let cableTaken = false;
   let firstEnd = null;
   const links = [];
+  const cablePool = 10;
   const cableColors = [
     { name: '青', hex: 0x237eae }, { name: '赤', hex: 0xc22a3c },
     { name: '黄', hex: 0xe8b00c }, { name: '緑', hex: 0x1d9a5e }
@@ -695,70 +802,100 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   let cableColor = 0;
   const cableAssembly = new THREE.Group();
   group.add(cableAssembly);
-  const serverEndpoint = {
-    kind: 'server',
-    position: new THREE.Vector3(x - 49.22, 1.18, z - 18.8),
-    led: serverLed,
-    label: text('network.server.name')
-  };
-  const switchEndpoints = switchPortZ.map((pz, i) => ({
-    kind: 'switch',
-    port: i + 1,
-    position: new THREE.Vector3(x - 49.22, 2.55, z + pz),
-    led: switchLeds[i],
-    label: text('network.switch.name')
+  const serverEndpoints = serverUnitYs.map((y, i) => ({
+    kind: 'server', index: i,
+    position: new THREE.Vector3(x - 49.22, y, z - 18.8),
+    dir: new THREE.Vector3(1, 0, 0),
+    led: serverLeds[i],
+    broken: false,
+    owned: () => i < dc.servers,
+    label: text('network.dc.serverUnit', { n: i + 1 })
   }));
-  const nasEndpoint = {
-    kind: 'nas',
-    position: new THREE.Vector3(x - 49.22, 1.18, z - 16.8),
-    led: nasLed,
-    label: text('network.nas.name')
-  };
-  const routerEndpoint = {
-    kind: 'router',
-    position: new THREE.Vector3(x - 49.22, 2.55, z - 18.8),
-    led: routerLed,
-    label: text('network.router.name')
-  };
-  const endpoints = [serverEndpoint, nasEndpoint, routerEndpoint, ...switchEndpoints];
-  const deviceEndpoints = [serverEndpoint, nasEndpoint, routerEndpoint];
+  const switchEndpoints = [
+    ...switchPortZ.map((pz, i) => ({
+      kind: 'switch', switchId: 0, port: i + 1,
+      position: new THREE.Vector3(x - 49.22, 2.55, z + pz),
+      dir: new THREE.Vector3(1, 0, 0),
+      led: switchLeds[i],
+      owned: () => true,
+      label: text('network.dc.switchUnit', { n: 1 })
+    })),
+    ...switchPortZ.map((pz, i) => ({
+      kind: 'switch', switchId: 1, port: i + 1,
+      position: new THREE.Vector3(x - 49.22, 1.72, z + pz),
+      dir: new THREE.Vector3(1, 0, 0),
+      led: switchBLeds[i],
+      owned: () => dc.switches >= 2,
+      label: text('network.dc.switchUnit', { n: 2 })
+    }))
+  ];
+  const customerEndpoints = customerApps.map((entry, i) => ({
+    kind: 'customer', index: i, app: entry.app,
+    position: new THREE.Vector3(x - 30.2, 1.72, z - 13.35 + i * 0.75),
+    dir: new THREE.Vector3(-1, 0, 0),
+    led: customerLeds[i],
+    owned: () => true,
+    label: entry.app
+  }));
+  const endpoints = [...serverEndpoints, ...switchEndpoints, ...customerEndpoints];
   const linkFor = endpoint => links.find(link => link.a === endpoint || link.b === endpoint);
   const connected = endpoint => !!linkFor(endpoint);
-  const devicesOnline = () => deviceEndpoints.filter(connected).length;
+  const serversOnSwitch = switchId => links.filter(link => {
+    const server = link.a.kind === 'server' ? link.a : link.b.kind === 'server' ? link.b : null;
+    const sw = link.a.kind === 'switch' ? link.a : link.b.kind === 'switch' ? link.b : null;
+    return server && sw && sw.switchId === switchId && !server.broken;
+  }).length;
+  const contractState = () => {
+    const customer = currentCustomer();
+    const endpoint = customerEndpoints.find(ep => ep.app === customer.app) ??
+      customerEndpoints[customerEndpoints.length - 1];
+    const link = linkFor(endpoint);
+    if (!link) return { flowing: false, congested: false, online: 0 };
+    const sw = link.a.kind === 'switch' ? link.a : link.b;
+    const online = serversOnSwitch(sw.switchId);
+    return {
+      flowing: online >= customer.req,
+      congested: online > 2,
+      online
+    };
+  };
   const refreshCoil = () => {
-    cableCoil.visible = !cableTaken && links.length < deviceEndpoints.length;
+    cableCoil.visible = !cableTaken && links.length < cablePool;
   };
   const connect = (a, b) => {
     setHeldNetworkCableAnchor(localPlayer, null);
-    const start = a.position.clone().add(new THREE.Vector3(0.16, 0, 0));
-    const end = b.position.clone().add(new THREE.Vector3(0.16, 0, 0));
+    const start = a.position.clone().addScaledVector(a.dir, 0.16);
+    const end = b.position.clone().addScaledVector(b.dir, 0.16);
+    const distance = start.distanceTo(end);
     const middle = start.clone().add(end).multiplyScalar(0.5);
-    // Each cable sags a little differently so parallel runs stay readable.
-    middle.y = Math.min(start.y, end.y) - 0.22 - links.length * 0.09;
+    middle.y = Math.max(0.35, Math.min(start.y, end.y) - 0.2 - distance * 0.05);
     const curve = new THREE.CatmullRomCurve3([
       start,
-      new THREE.Vector3(start.x + 0.12, middle.y, start.z),
+      start.clone().addScaledVector(a.dir, 0.35).setY(middle.y + 0.25),
       middle,
-      new THREE.Vector3(end.x + 0.12, middle.y, end.z),
+      end.clone().addScaledVector(b.dir, 0.35).setY(middle.y + 0.25),
       end
     ]);
     const visuals = [];
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.035, 8, false),
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.035, 8, false),
       new THREE.MeshStandardMaterial({ color: cableColors[cableColor].hex, roughness: 0.58 }));
     cableAssembly.add(tube);
     visuals.push(tube);
     const connectorMat = new THREE.MeshStandardMaterial({ color: 0xd6d8d3, metalness: 0.18, roughness: 0.38 });
-    for (const point of [start, end]) {
+    for (const [point, dir] of [[start, a.dir], [end, b.dir]]) {
       const plug = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.13), connectorMat);
-      plug.position.copy(point);
-      plug.position.x += 0.08;
+      plug.position.copy(point).addScaledVector(dir, 0.06);
       cableAssembly.add(plug);
       visuals.push(plug);
     }
-    const pulseMat = new THREE.MeshBasicMaterial({ color: 0x9ce3bc });
-    for (let i = 0; i < 3; i++) {
-      const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), pulseMat);
-      pulse.userData.progress = i / 3;
+    // Packet balls: coloured by the customer whose traffic this link carries.
+    const customer = [a, b].find(ep => ep.kind === 'customer');
+    const pulseColor = customer ? customerApps[customer.index].color : 0x9ce3bc;
+    const pulseMat = new THREE.MeshBasicMaterial({ color: pulseColor });
+    const pulseCount = Math.max(3, Math.min(9, Math.round(distance * 0.7)));
+    for (let i = 0; i < pulseCount; i++) {
+      const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), pulseMat);
+      pulse.userData.progress = i / pulseCount;
       cableAssembly.add(pulse);
       visuals.push(pulse);
     }
@@ -767,14 +904,12 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     firstEnd = null;
     releaseNetworkCable(localPlayer);
     refreshCoil();
-    const online = devicesOnline();
-    missions.connect = online === deviceEndpoints.length;
-    if (missions.connect) {
-      setStatus(text('network.status.complete'));
-    } else {
-      setStatus(text('network.status.linkProgress',
-        { a: a.label, b: b.label, count: online, total: deviceEndpoints.length }));
-    }
+    const state = contractState();
+    dc.flowing = state.flowing;
+    dc.congested = state.congested;
+    setStatus(state.flowing
+      ? text('network.dc.flowing', { app: currentCustomer().app })
+      : text('network.status.link', { a: a.label, b: b.label }));
   };
   const disconnectLink = link => {
     for (const visual of link.visuals) {
@@ -784,22 +919,48 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       else visual.material?.dispose();
     }
     links.splice(links.indexOf(link), 1);
-    missions.connect = devicesOnline() === deviceEndpoints.length;
     refreshCoil();
-    setStatus(text('network.status.unpluggedCount',
-      { count: devicesOnline(), total: deviceEndpoints.length }));
+    const state = contractState();
+    dc.flowing = state.flowing;
+    dc.congested = state.congested;
+    setStatus(text('network.status.unplugged'));
+  };
+  const validPair = (a, b) => {
+    const kinds = [a.kind, b.kind].sort().join('-');
+    return kinds === 'server-switch' || kinds === 'customer-switch';
   };
   const registerPort = (id, endpoint, portName) => {
     exhibit(id, () => {
       const existing = linkFor(endpoint);
       return {
-        target: { x: endpoint.position.x + 1.25, z: endpoint.position.z },
+        target: {
+          x: endpoint.position.x + endpoint.dir.x * 1.25,
+          z: endpoint.position.z
+        },
         reach: 1.65,
-        name: existing
-          ? text('network.status.link', { a: existing.a.label, b: existing.b.label })
-          : portName,
-        verb: existing ? text('network.port.unplug') : text('network.port.connect'),
+        name: !endpoint.owned() ? text('network.dc.notInstalled', { device: endpoint.label })
+          : endpoint.broken ? text('network.dc.broken', { device: endpoint.label })
+            : existing
+              ? text('network.status.link', { a: existing.a.label, b: existing.b.label })
+              : portName,
+        verb: !endpoint.owned() ? text('network.dc.buyHint')
+          : endpoint.broken ? text('network.dc.repair')
+            : existing ? text('network.port.unplug') : text('network.port.connect'),
         run: () => {
+          if (!endpoint.owned()) {
+            setStatus(text('network.dc.notInstalled', { device: endpoint.label }));
+            return;
+          }
+          if (endpoint.broken) {
+            if (dc.funds < 40) {
+              setStatus(text('network.dc.noFunds'));
+              return;
+            }
+            dc.funds -= 40;
+            endpoint.broken = false;
+            setStatus(text('network.dc.repaired', { device: endpoint.label }));
+            return;
+          }
           if (existing) {
             disconnectLink(existing);
             return;
@@ -814,8 +975,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
             setStatus(text('network.status.firstEnd', { device: endpoint.label }));
             return;
           }
-          if (firstEnd === endpoint ||
-              (firstEnd.kind === 'switch') === (endpoint.kind === 'switch')) {
+          if (!validPair(firstEnd, endpoint)) {
             firstEnd = endpoint;
             setHeldNetworkCableAnchor(localPlayer, endpoint.position);
             setStatus(text('network.status.chooseOther'));
@@ -826,21 +986,25 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       };
     });
   };
-  registerPort('ai-network-server-port', serverEndpoint, text('network.server.port'));
-  registerPort('ai-network-nas-port', nasEndpoint, text('network.nas.port'));
-  registerPort('ai-network-router-port', routerEndpoint, text('network.router.port'));
-  switchEndpoints.forEach((endpoint, i) => {
-    registerPort('ai-network-switch-port-' + (i + 1), endpoint,
-      text('network.switch.port', { port: i + 1 }));
+  serverEndpoints.forEach((endpoint, i) => {
+    registerPort(i === 0 ? 'ai-network-server-port' : 'ai-network-server-' + (i + 1), endpoint,
+      text('network.dc.serverPort', { n: i + 1 }));
+  });
+  switchEndpoints.forEach(endpoint => {
+    registerPort(endpoint.switchId === 0 ? 'ai-network-switch-port-' + endpoint.port
+      : 'ai-network-switch2-port-' + endpoint.port,
+      endpoint, text('network.dc.switchPort', { n: endpoint.switchId + 1, port: endpoint.port }));
+  });
+  customerEndpoints.forEach((endpoint, i) => {
+    registerPort('ai-network-customer-' + (i + 1), endpoint,
+      text('network.dc.customerPort', { app: endpoint.label }));
   });
   exhibit('ai-network-cable', () => ({
     target: { x: x - 36.5, z: z - 20.85 },
     reach: 1.85,
     name: text('network.cable.nameCount',
-      { count: deviceEndpoints.length - links.length - (cableTaken ? 1 : 0) }),
-    verb: cableTaken ? text('network.cable.putBack')
-      : links.length >= deviceEndpoints.length ? text('network.cable.unplug')
-        : text('network.cable.pick'),
+      { count: cablePool - links.length - (cableTaken ? 1 : 0) }),
+    verb: cableTaken ? text('network.cable.putBack') : text('network.cable.pick'),
     run: () => {
       if (cableTaken) {
         cableTaken = false;
@@ -849,8 +1013,8 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
         releaseNetworkCable(localPlayer);
         refreshCoil();
         setStatus(text('network.status.ready'));
-      } else if (links.length >= deviceEndpoints.length) {
-        disconnectLink(links[links.length - 1]);
+      } else if (links.length >= cablePool) {
+        setStatus(text('network.dc.noCables'));
       } else {
         if (localPlayer?.handItems?.claim && !localPlayer.handItems.claim(NETWORK_CABLE_ITEM_ID)) {
           setStatus(text('network.status.handBusy'));
@@ -866,9 +1030,43 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       }
     }
   }));
+  exhibit('ai-network-buy-server', () => ({
+    target: { x: x - 34.2, z: z - 20.85 }, reach: 1.8,
+    name: text('network.dc.shop'),
+    verb: dc.servers >= 4 ? text('network.dc.serversFull')
+      : text('network.dc.buyServer', { price: 150, funds: Math.floor(dc.funds) }),
+    run: () => {
+      if (dc.servers >= 4) return;
+      if (dc.funds < 150) {
+        setStatus(text('network.dc.noFunds'));
+        return;
+      }
+      dc.funds -= 150;
+      dc.servers++;
+      refreshHardware();
+      setStatus(text('network.dc.boughtServer', { n: dc.servers }));
+    }
+  }));
+  exhibit('ai-network-buy-switch', () => ({
+    target: { x: x - 38.8, z: z - 20.85 }, reach: 1.8,
+    name: text('network.dc.shop'),
+    verb: dc.switches >= 2 ? text('network.dc.switchesFull')
+      : text('network.dc.buySwitch', { price: 200, funds: Math.floor(dc.funds) }),
+    run: () => {
+      if (dc.switches >= 2) return;
+      if (dc.funds < 200) {
+        setStatus(text('network.dc.noFunds'));
+        return;
+      }
+      dc.funds -= 200;
+      dc.switches++;
+      refreshHardware();
+      setStatus(text('network.dc.boughtSwitch'));
+    }
+  }));
 
   exhibit('ai-network-cable-color', () => ({
-    target: { x: x - 38.8, z: z - 20.85 }, reach: 1.8,
+    target: { x: x - 36.5, z: z - 25.6 }, reach: 1.8,
     name: text('network.cableColor.name'),
     verb: text('network.cableColor.verb', { color: cableColors[cableColor].name }),
     run: () => {
@@ -877,238 +1075,72 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       setStatus(text('network.status.cableColor', { color: cableColors[cableColor].name }));
     }
   }));
-  let speedTest = 0;
-  exhibit('ai-network-ping', () => ({
-    target: { x: x - 34.2, z: z - 20.85 }, reach: 1.8,
-    name: text('network.ping.name'),
-    verb: links.length ? text('network.ping.verb') : text('network.ping.noLink'),
-    run: () => {
-      if (!links.length) {
-        setStatus(text('network.status.pingNoLink'));
-        return;
-      }
-      speedTest = 2.2;
-      setStatus(text('network.status.pingRunning'));
-    }
-  }));
-  // Packet delivery: an orb of light runs along the mural nodes; deliver it
-  // when it reaches the highlighted destination.
-  const packetNodes = [
-    { label: 'SERVER', dx: -45.6, color: 0x7dd3fc },
-    { label: 'SWITCH', dx: -43.1, color: 0x5eead4 },
-    { label: 'ROUTER', dx: -40.6, color: 0xf472b6 },
-    { label: 'CLOUD', dx: -38.1, color: 0xffd166 }
-  ];
-  for (const node of packetNodes) {
-    const orb = addMesh(new THREE.SphereGeometry(0.14, 14, 10),
-      new THREE.MeshStandardMaterial({
-        color: node.color, emissive: node.color, emissiveIntensity: 0.7, roughness: 0.3
-      }), node.dx, 1.55, -9.55);
-    orb.castShadow = false;
-  }
-  box(-41.85, 1.55, -9.62, 8.2, 0.035, 0.035, brass);
-  const packetOrb = addMesh(new THREE.SphereGeometry(0.11, 14, 10),
-    new THREE.MeshBasicMaterial({ color: 0xffffff }), -45.6, 1.55, -9.45);
-  packetOrb.castShadow = false;
-  const packetGlow = addMesh(new THREE.SphereGeometry(0.2, 14, 10),
-    new THREE.MeshBasicMaterial({
-      color: 0x9ce3bc, transparent: true, opacity: 0.35,
-      blending: THREE.AdditiveBlending, depthWrite: false
-    }), -45.6, 1.55, -9.45);
-  packetGlow.castShadow = false;
-  const targetRing = addMesh(new THREE.TorusGeometry(0.26, 0.025, 8, 40),
-    new THREE.MeshBasicMaterial({ color: 0xffd166 }), -43.1, 1.55, -9.5);
-  targetRing.castShadow = false;
-  let packetTarget = 1;
-  let packetScore = 0;
-  let packetStreak = 0;
-  exhibit('ai-network-packet', () => ({
-    target: { x: x - 41.85, z: z - 11.1 }, reach: 2.0,
-    name: text('network.packet.name', { score: packetScore }),
-    verb: text('network.packet.verb', { node: packetNodes[packetTarget].label }),
-    run: () => {
-      const nearest = packetNodes.reduce((best, node, i) =>
-        Math.abs(packetOrb.position.x - (x + node.dx)) <
-        Math.abs(packetOrb.position.x - (x + packetNodes[best].dx)) ? i : best, 0);
-      if (nearest === packetTarget) {
-        packetScore++;
-        packetStreak++;
-        missions.packet = packetScore;
-        let next = Math.floor(Math.random() * packetNodes.length);
-        if (next === packetTarget) next = (next + 1) % packetNodes.length;
-        packetTarget = next;
-        setStatus(text('network.status.packetHit',
-          { score: packetScore, streak: packetStreak }));
-      } else {
-        packetStreak = 0;
-        setStatus(text('network.status.packetMiss',
-          { node: packetNodes[packetTarget].label }));
-      }
-    }
-  }));
-  // Wifi rings ripple out of the router antennas.
-  const wifiRings = [];
-  for (let i = 0; i < 3; i++) {
-    const ring = addMesh(new THREE.TorusGeometry(0.3, 0.016, 6, 40),
-      new THREE.MeshBasicMaterial({
-        color: 0x7dd3fc, transparent: true, opacity: 0.5, depthWrite: false
-      }), -49.6, 3.5, -18.8);
-    ring.rotation.x = Math.PI / 2;
-    ring.castShadow = false;
-    wifiRings.push(ring);
-  }
-  // Firewall gate across the aisle: red packets must be blocked at the
-  // barrier, green ones let through.
-  for (const dx of [-44.1, -40.5]) {
-    box(dx, 1.5, -13.2, 0.18, 3.0, 0.18, blackSteel);
-    box(dx, 3.06, -13.2, 0.3, 0.12, 0.3, brass);
-  }
-  box(-42.3, 3.0, -13.2, 3.8, 0.14, 0.14, blackSteel);
-  const firewallBarrier = addMesh(new THREE.PlaneGeometry(3.6, 2.7),
-    new THREE.MeshBasicMaterial({
-      color: 0xf472b6, transparent: true, opacity: 0.13,
-      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-    }), -42.3, 1.55, -13.2);
-  firewallBarrier.castShadow = false;
-  const firewallSign = sign(2.2, 0.42, ctx => {
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffd7e8';
-    ctx.font = 'bold 64px sans-serif';
-    ctx.fillText('FIREWALL', 512, 196);
-  }, -42.3, 3.35, -13.2);
-  firewallSign.castShadow = false;
-  const firewallOrbs = [];
-  for (let i = 0; i < 6; i++) {
-    const orb = addMesh(new THREE.SphereGeometry(0.13, 14, 10),
-      new THREE.MeshBasicMaterial({ color: 0x9ce3bc }), -42.3, 1.55, -10);
-    orb.castShadow = false;
-    firewallOrbs.push({ mesh: orb, z: -10 - i * 2.3, speed: 1.15, hostile: false, lane: 0 });
-  }
-  const respawnOrb = orb => {
-    orb.z = -24.5 - Math.random() * 2;
-    orb.hostile = Math.random() < 0.45;
-    orb.lane = (Math.random() - 0.5) * 2.4;
-    orb.speed = 1.05 + Math.min(missions.firewall, 10) * 0.07 + Math.random() * 0.25;
-    orb.mesh.material.color.setHex(orb.hostile ? 0xff4d5e : 0x9ce3bc);
-  };
-  firewallOrbs.forEach((orb, i) => {
-    respawnOrb(orb);
-    orb.z = -10.5 - i * 2.4;
-  });
-  let firewallScore = 0;
-  let firewallBreaches = 0;
-  exhibit('ai-network-firewall', () => ({
-    target: { x: x - 40.2, z: z - 13.2 }, reach: 2.0,
-    name: text('network.firewall.name', { score: firewallScore }),
-    verb: text('network.firewall.verb'),
-    run: () => {
-      const atGate = firewallOrbs
-        .filter(orb => Math.abs(orb.z + 13.2) < 0.85)
-        .sort((a, b) => Math.abs(a.z + 13.2) - Math.abs(b.z + 13.2))[0];
-      if (!atGate) {
-        setStatus(text('network.status.firewallWait'));
-        return;
-      }
-      if (atGate.hostile) {
-        firewallScore++;
-        missions.firewall = firewallScore;
-        setStatus(text('network.status.firewallBlocked', { score: firewallScore }));
-      } else {
-        setStatus(text('network.status.firewallFriendly'));
-      }
-      respawnOrb(atGate);
-    }
-  }));
-
-  // Cooling fans on top of the rack, with a temperature readout.
-  const fans = [];
-  for (const dz of [-19.3, -16.3]) {
-    const ring = addMesh(new THREE.TorusGeometry(0.34, 0.035, 8, 36), steel, -50.05, 4.06, dz);
-    ring.rotation.x = Math.PI / 2;
-    const blades = new THREE.Group();
-    blades.position.set(x - 50.05, 4.06, z + dz);
-    group.add(blades);
-    for (let i = 0; i < 5; i++) {
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.015, 0.13), accent);
-      blade.rotation.y = i / 5 * Math.PI * 2;
-      blade.position.set(Math.cos(i / 5 * Math.PI * 2) * 0.14, 0,
-        -Math.sin(i / 5 * Math.PI * 2) * 0.14);
-      blades.add(blade);
-    }
-    fans.push(blades);
-  }
-  let cooling = true;
-  exhibit('ai-network-cooling', () => ({
-    target: { x: x - 47.2, z: z - 20.7 }, reach: 1.8,
-    name: text('network.cooling.name'),
-    verb: cooling ? text('network.cooling.on') : text('network.cooling.off'),
-    run: () => {
-      cooling = !cooling;
-      setStatus(text(cooling ? 'network.status.coolingOn' : 'network.status.coolingOff'));
-    }
-  }));
   nameplate?.(-30.35, 1.35, -15.2, Math.PI / 2, 'Muse 改装');
 
   let elapsed = 0;
+  let contractTick = 0;
+  let failureTimer = 55;
   hooks.on('frame', dt => {
     // A held cable must keep following the avatar even while its room is hidden.
     if (cableTaken && firstEnd) updateHeldNetworkCable(localPlayer);
     if (!group.visible) return;
     elapsed += dt;
     for (const endpoint of endpoints) {
-      const active = !!connected(endpoint);
+      const active = connected(endpoint) && endpoint.owned() && !endpoint.broken;
       const selected = cableTaken && firstEnd === endpoint;
-      endpoint.led.color.setHex(active ? 0x48a77d : selected ? 0xc99c54 : 0x34443e);
-      endpoint.led.emissive.setHex(active ? 0x37d38a : selected ? 0xb88436 : 0x06110e);
-      endpoint.led.emissiveIntensity = active ? 0.9 + Math.sin(elapsed * 4.5) * 0.18 : selected ? 0.8 : 0.16;
-    }
-    if (speedTest > 0) {
-      speedTest -= dt;
-      if (speedTest <= 0) {
-        const mbps = 680 + links.length * 95 + Math.floor(Math.random() * 90);
-        const latency = 1 + Math.floor(Math.random() * 3);
-        if (mbps >= 900) missions.speed = true;
-        setStatus(text('network.status.pingResult', { mbps, latency }));
+      if (endpoint.broken) {
+        endpoint.led.color.setHex(0x7a2430);
+        endpoint.led.emissive.setHex(0xff2a3c);
+        endpoint.led.emissiveIntensity = 0.7 + Math.sin(elapsed * 7) * 0.5;
+      } else {
+        endpoint.led.color.setHex(active ? 0x48a77d : selected ? 0xc99c54 : 0x34443e);
+        endpoint.led.emissive.setHex(active ? 0x37d38a : selected ? 0xb88436 : 0x06110e);
+        endpoint.led.emissiveIntensity = active ? 0.9 + Math.sin(elapsed * 4.5) * 0.18 : selected ? 0.8 : 0.16;
       }
     }
-    const flow = elapsed * (speedTest > 0 ? 1.6 : 0.24);
+    // Packet balls flow faster on links that carry the current contract.
+    const flow = elapsed * (dc.flowing ? 0.55 : 0.16) * (dc.congested ? 0.55 : 1);
     for (const link of links) {
       for (const pulse of link.visuals.filter(mesh => mesh.userData.progress !== undefined)) {
         pulse.position.copy(link.curve.getPointAt((pulse.userData.progress + flow) % 1));
-        pulse.scale.setScalar(speedTest > 0 ? 1.8 : 1);
+      }
+    }
+    // Contract economy: pay while flowing, bonus on completion, then a
+    // bigger customer arrives.
+    contractTick += dt;
+    if (contractTick >= 0.5) {
+      const step = contractTick;
+      contractTick = 0;
+      const state = contractState();
+      dc.flowing = state.flowing;
+      dc.congested = state.congested;
+      if (state.flowing) {
+        const customer = currentCustomer();
+        dc.funds += customer.rate * (state.congested ? 0.55 : 1) * step;
+        dc.progress += step;
+        if (dc.progress >= customer.duration) {
+          dc.funds += customer.bonus;
+          dc.xp += customer.req * 10;
+          dc.progress = 0;
+          dc.customer++;
+          setStatus(text('network.dc.contractDone',
+            { app: customer.app, bonus: customer.bonus, next: currentCustomer().app }));
+        } else {
+          refreshStatus();
+        }
+      }
+    }
+    // Hardware ages: occasionally a working server breaks and needs repair.
+    failureTimer -= dt;
+    if (failureTimer <= 0) {
+      failureTimer = 50 + Math.random() * 30;
+      const working = serverEndpoints.filter(ep => ep.owned() && !ep.broken && connected(ep));
+      if (working.length > 1) {
+        const victim = working[Math.floor(Math.random() * working.length)];
+        victim.broken = true;
+        setStatus(text('network.dc.broke', { device: victim.label }));
       }
     }
     statusScreen.position.y = 2.46 + Math.sin(elapsed * 0.7) * 0.008;
-    const packetSpeed = 0.16 + Math.min(packetScore, 8) * 0.018;
-    const packetPhase = (elapsed * packetSpeed) % 2;
-    const packetT = packetPhase < 1 ? packetPhase : 2 - packetPhase;
-    const packetX = THREE.MathUtils.lerp(packetNodes[0].dx, packetNodes[3].dx, packetT);
-    packetOrb.position.set(x + packetX, 1.55 + Math.sin(elapsed * 5) * 0.05, z - 9.45);
-    packetGlow.position.copy(packetOrb.position);
-    packetGlow.scale.setScalar(1 + Math.sin(elapsed * 6) * 0.18);
-    targetRing.position.x = x + packetNodes[packetTarget].dx;
-    targetRing.scale.setScalar(1 + Math.sin(elapsed * 4.5) * 0.16);
-    firewallBarrier.material.opacity = 0.11 + Math.sin(elapsed * 3.2) * 0.045;
-    for (const orb of firewallOrbs) {
-      orb.z += dt * orb.speed;
-      if (orb.z > -9.6) {
-        if (orb.hostile) {
-          firewallBreaches++;
-          setStatus(text('network.status.firewallBreach', { count: firewallBreaches }));
-        }
-        respawnOrb(orb);
-      }
-      orb.mesh.position.set(x - 42.3 + orb.lane,
-        1.55 + Math.sin(elapsed * 4 + orb.lane * 3) * 0.16, z + orb.z);
-    }
-    fans.forEach((fan, i) => {
-      fan.rotation.y += dt * (cooling ? 9 + i * 1.5 : 0.6);
-    });
-    wifiRings.forEach((ring, i) => {
-      const phase = (elapsed * 0.45 + i / 3) % 1;
-      ring.scale.setScalar(0.5 + phase * 2.6);
-      ring.position.y = 3.5 + phase * 0.5;
-      ring.material.opacity = 0.5 * (1 - phase);
-    });
   });
 }
