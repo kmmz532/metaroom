@@ -287,6 +287,12 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
         if (p.z > bounds.maxZ - radius) { p.z = bounds.maxZ - radius; hit(0, 0, -1, h); }
         if (p.y <= radius) { p.y = radius; hit(0, 1, 0, h); }
       }
+      function needsFrame() {
+        if (held || owns || busy || kick || kickPhase || throwPhase || throwTime > 0) return true;
+        if (!active() || stored) return false;
+        if (!allowed()) return Boolean(received && mesh.position.distanceTo(remoteTarget) > 0.01);
+        return velocity.lengthSq() > 0.0025 || mesh.position.y > radius + 0.01;
+      }
       context.hooks.on('frame', dt => {
         if (throwPhase) { throwPhase += dt / throwDuration; if (throwPhase >= 1) throwPhase = 0; }
         if (kickPhase) { kickPhase += dt / kickDuration; if (kickPhase >= 1) { kickPhase = 0; kick = null; } }
@@ -360,7 +366,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
           busy = true;
           void release().finally(() => { busy = false; });
         }
-      });
+      }, { active: needsFrame });
       context.onDispose(() => {
         hands.release(id);
         if (owns) mp.locks.release(key);
