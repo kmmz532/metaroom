@@ -149,7 +149,6 @@ test('recursive traversal stops at the configured depth and avoids cycles', () =
     portals: [
       { id: 'a-b', areas: ['a', 'b'], aperture: apertureAt(0, 0, -4) },
       { id: 'b-c', areas: ['b', 'c'], aperture: apertureAt(0, 0, -8) },
-      { id: 'c-a', areas: ['c', 'a'], aperture: apertureAt(0, 0, -12) },
       { id: 'c-d', areas: ['c', 'd'], aperture: apertureAt(0, 0, -12) }
     ]
   });
@@ -172,4 +171,21 @@ test('a child portal in front of the parent opening is not visible through it', 
 
   assert.deepEqual(result.candidateAreaIds, ['room-1']);
   assert.deepEqual(result.outsideFrustumPortalIds, ['room-1-to-room-2']);
+});
+
+test('recursive traversal terminates on cyclic Area graphs', () => {
+  const result = measurePortalApertureCandidates({
+    camera: cameraAtOrigin(),
+    currentAreaId: 'a',
+    maxDepth: 4,
+    portals: [
+      { id: 'a-b', areas: ['a', 'b'], aperture: apertureAt(0, 0, -4) },
+      { id: 'b-c', areas: ['b', 'c'], aperture: apertureAt(0, 0, -8) },
+      { id: 'c-a', areas: ['c', 'a'], aperture: apertureAt(0, 0, -12) }
+    ]
+  });
+
+  assert.deepEqual(result.candidateAreaIds, ['b', 'c']);
+  assert.equal(result.truncated, false);
+  assert.ok(result.pathsVisited <= 4);
 });
