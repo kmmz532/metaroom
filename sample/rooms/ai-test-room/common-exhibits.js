@@ -51,7 +51,15 @@ export function installCommonExhibits({ x, z, group, box, material, canvasTextur
       }
       ctx.stroke();
     }));
+  // A standing facsimile lets visitors read the tiny book without crouching.
+  // It shares the page texture and state with the physical diary.
   const diaryFace = new THREE.MeshStandardMaterial({ map: diaryIllustrations[0], roughness: 0.95 });
+  const readingPanel = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.56), diaryFace);
+  readingPanel.rotation.y = Math.PI / 2;
+  readingPanel.position.set(x + diaryX - 0.68, 1.47, z + diaryZ);
+  group.add(readingPanel);
+  box(diaryX - 0.71, 1.47, diaryZ, 0.045, 0.62, 1.18, frame);
+  box(diaryX - 0.71, 1.02, diaryZ, 0.06, 0.34, 0.06, frame);
   const diarySpread = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.35), diaryFace);
   diarySpread.rotation.x = -Math.PI / 2;
   diarySpread.position.set(x + diaryX, 0.85, z + diaryZ);
