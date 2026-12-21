@@ -80,8 +80,8 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 | `hooks` | フック（後述） |
 | `on(name, fn, options?)`・`emit(name, ...args)` | `hooks.on`・`hooks.emit` と同じ。通知の options は `priority`・`once`・`active`（同期関数）を指定できる |
 | `onDispose(fn)` | プラグインを外すときに呼ぶ処理を追加する |
-| `invalidate()` | 画面に変更があったことを知らせ、描画ペーサーを操作直後の頻度へ戻す。複数回の要求はまとめられる |
-| `keepRendering(reason)` | アニメーションなどが続く間、描画ペーサーをアクティブ頻度に保つ。解放関数を返し、Plugin unload時には自動で解放する |
+| `invalidate()` | 画面に変更があったことを知らせ、停止中のAnimation Loopを起こして次の描画を要求する。重複要求はまとめられる |
+| `keepRendering(reason)` | アニメーションなどが続く間、Animation Loopを継続するLeaseを取得する。解放関数を返し、Plugin unload時には自動で解放する |
 | `scheduleAt(time, reason)` | `performance.now()` 基準の時刻に1回だけ描画を要求する。取消関数を返し、Plugin unload時には自動で取り消す |
 | `scheduleIn(delay, reason)` | 指定したミリ秒後に1回だけ描画を要求する。単調時計を使い、取消関数を返す |
 | `use(plugin, options)` | ほかのプラグインを登録する。metaroom のプラグインに、このプラグインの設定を渡して使うときなどに使用する。登録したプラグインは、このプラグインを外すときに一緒に外す |
@@ -103,7 +103,7 @@ context.hooks.on('frame', update, {
 });
 ```
 
-- `active()` が真の間は次の描画フレームを継続する。
+- `active()` が真の間はAnimation Loopを継続する。
 - 偽になると、ほかに描画要求や継続描画LeaseがなければAnimation Loopを停止できる。
 - `active` を省略した既存Hookは、互換性のため常に活動中とみなす。既存Pluginの更新処理を突然止めないための保護である。
 - 判定関数は副作用のない同期関数にする。例外が起きた場合も安全側に倒し、描画を継続する。
