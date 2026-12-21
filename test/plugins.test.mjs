@@ -58,6 +58,31 @@ test('invalid activity predicates are rejected and predicate errors fail safe', 
   assert.equal(host.hooks.needsContinuous('frame'), true);
 });
 
+test('continuous hook diagnostics identify the owning plugin and legacy listeners', () => {
+  const host = createPluginHost();
+  let active = false;
+  host.use({
+    id: 'lobby-animation',
+    setup(context) {
+      context.on('frame', () => {}, { active: () => active });
+    }
+  });
+  assert.deepEqual(host.hooks.continuousListeners('frame'), []);
+  active = true;
+  assert.deepEqual(host.hooks.continuousListeners('frame'), [
+    { owner: 'lobby-animation', legacy: false }
+  ]);
+  host.hooks.on('frame', () => {});
+  assert.deepEqual(host.hooks.continuousListeners('frame'), [
+    { owner: 'lobby-animation', legacy: false },
+    { owner: 'core', legacy: true }
+  ]);
+  host.unload('lobby-animation');
+  assert.deepEqual(host.hooks.continuousListeners('frame'), [
+    { owner: 'core', legacy: true }
+  ]);
+});
+
 test('render activity leases are released when their plugin unloads', () => {
   const active = new Set();
   let nextId = 0;
