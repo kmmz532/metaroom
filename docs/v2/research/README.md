@@ -27,6 +27,7 @@ MetaRoom v2の設計判断に使う論文、公式資料、実装事例、技術
 | Resource Adaptation | [resource-adaptive-runtime.md](resource-adaptive-runtime.md) | CPU・メモリ・GPU・帯域、キャッシュ・圧縮 |
 | World Networks | [world-networks-and-portals.md](world-networks-and-portals.md) | BungeeCord / Velocity、Direct Handoff、Gateway、Federation |\n| Existing Platforms | [third-room.md](third-room.md) | Third Room、WebSG、glTF、Matrix、Script拡張、独立Clientとの比較 |
 | UI / HUD | [ui-and-hud-architectures.md](ui-and-hud-architectures.md) | Roblox CoreGui / ProximityPrompt、Adaptive Design、VRChat Menus |
+| Minecraft Java / Naming | [minecraft-java-and-yarn-naming.md](minecraft-java-and-yarn-naming.md) | Block / BlockState / BlockEntityの設計観点、Fabric Yarnの命名規則・可読性 |
 
 ## 参照資料・調査計画
 
