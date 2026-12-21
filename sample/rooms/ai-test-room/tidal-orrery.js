@@ -176,8 +176,10 @@ export function installTidalOrrery({ x, z, group, material, exhibit, hooks, text
     run: () => { rippleLife = 1; },
   }));
 
+  const orreryPosition = { x: x + center.x, z: z + center.z };
+  const orreryActive = () => group.visible && isNearby(orreryPosition);
   hooks.on('frame', (dt) => {
-    if (!group.visible) return;
+    if (!orreryActive()) return;
     const step = Math.min(Math.max(dt, 0), 0.05);
     elapsed += step;
     const current = mode();
@@ -200,5 +202,5 @@ export function installTidalOrrery({ x, z, group, material, exhibit, hooks, text
     rippleLife = Math.max(0, rippleLife - step * 0.72);
     ripple.scale.setScalar(0.15 + 0.85 * (1 - rippleLife));
     ripple.material.opacity = rippleLife * 0.72;
-  }, { active: () => group.visible });
+  }, { active: orreryActive });
 }
