@@ -21,7 +21,8 @@ import {
   placeFactoryMachine,
   removeFactoryMachine,
   findConveyorPath,
-  connectFactoryConveyor
+  connectFactoryConveyor,
+  getFactoryMachineAt
 } from '../rooms/fambia-factory/layout.js';
 
 test('ore can be mined and loaded onto a conveyor up to its capacity', () => {
@@ -222,4 +223,17 @@ test('recipe status explains every missing ingredient without consuming anything
   assert.equal(getMachineRecipeStatus(state, 'assembler', 'assemble-wire', { fromInventory: true }).canStart, true);
   assert.equal(startMachineRecipe(state, 'assembler', 'assemble-wire', { fromInventory: true }), true);
   assert.equal(getMachineRecipeStatus(state, 'assembler', 'assemble-wire').running, true);
+});
+
+
+test('grid cell lookup resolves every occupied cell to its machine', () => {
+  const layout = createFactoryLayout();
+  const machine = placeFactoryMachine(layout, 'assembler', 'assembler', { x: 3, z: 2 }, { width: 2, depth: 2 });
+  assert.ok(machine);
+  assert.deepEqual(getFactoryMachineAt(layout, { x: 2, z: 1 }), {
+    machine, cell: { x: 2, z: 1 }
+  });
+  assert.equal(getFactoryMachineAt(layout, { x: 0, z: 0 }), null);
+  assert.equal(getFactoryMachineAt(layout, { x: 65, z: 0 }), null);
+  assert.equal(getFactoryMachineAt(null, { x: 0, z: 0 }), null);
 });
