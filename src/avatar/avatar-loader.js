@@ -393,11 +393,13 @@ export function createAvatarLoader({
       await show(wrapper, model, fileName, { imageEntries, vrm, unityMaterials, meshMaterials, definition, sw });
       if (disposed) {
         parent.remove(wrapper);
+        textures.release();
         return false;
       }
     } catch (error) {
       if (disposed) {
         parent.remove(wrapper);
+        textures.release();
         return false;
       }
       // 前のアバターは片付けているため、標準アバターを表示する
@@ -485,16 +487,25 @@ export function createAvatarLoader({
     const mountBefore = mountCount;
     const sw = stopwatch('読み込み');
     const prepared = await prepareAvatarFiles(fileEntries, { textures, loadingUI, t, sw, debugLog });
-    if (disposed) return false;
+    if (disposed) {
+      textures.release();
+      return false;
+    }
     if (!prepared) { showToast(t('metaroom.avatar.noModel')); return; }
     const { target, manager, urlByName, unityModel, blendShapeDefaults, common } = prepared;
     pendingBlendShapeDefaults = blendShapeDefaults;
 
     try {
       const { model, ...metadata } = await parseAvatarModel({target, manager, urlByName, textures, unityModel, blendShapeDefaults: pendingBlendShapeDefaults, loadingUI, nextFrame});
-      if (disposed) return false;
+      if (disposed) {
+        textures.release();
+        return false;
+      }
       await mount(model, target.name, { ...common, ...metadata });
-      if (disposed) return false;
+      if (disposed) {
+        textures.release();
+        return false;
+      }
     } catch (err) {
       console.error(err);
       showToast(t('metaroom.avatar.error'));
@@ -535,6 +546,7 @@ export function createAvatarLoader({
     loadingUI.show();
     loadingUI.set('extract', 0, t('metaroom.avatar.files', { count: files.length }));
     await nextFrame();
+    if (disposed) return;
     try {
       const entries = await extractAvatarFiles(files, {
         fflate,
