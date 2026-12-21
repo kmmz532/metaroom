@@ -29,6 +29,7 @@
 - 時刻に依存する見た目の更新には共通の `scheduleAt(time, reason)` / `scheduleIn(delay, reason)` を使う。まばたきは最初の利用例で、既存の決定的サンプラーを唯一の正本として次の開始時刻に予約し、ローカル/Remoteとも同じSchedulerから1回描画を起こす。動き始めた後は必要な間だけ既存のPresentation Leaseを保持する。
 - `src/player/player.js` の更新は移動・姿勢・カメラなどをまとめている。移動・ジャンプ・着席遷移・姿勢Blendの変化・写真モードのカメラ移動・手持ちAim入力が続く間は `local-player-movement` Leaseを保持し、落ち着いた最終更新で解放する。停止中の入力はイベントから再開する。
 - Core / Sampleの既知のフレームHookには `active()` 判定を追加した。例: Ballは物理・保持・遠隔追従中、Portal Gateは表示中、GardenやAI Test Roomの展示は該当Area表示中、Video Playerは表示中の再生中だけ継続する。
+- `sample/rooms/ai-test-room/shared-exhibits.js` の共有接続・Endpoint監視は `frame` ではなく `simulation:tick` で行い、通信状態のポーリングだけでAnimation Loopが継続しないようにする。
 - `render:frame` は鏡、画面全体のShader、準備中の描画抑止などを包む。通常描画と別経路の描画（撮影、RenderTarget、Shader warmup等）を調査せずに止めてはならない。
 
 ## Visibility / Cullingの現状
@@ -94,7 +95,7 @@ APIの配置はアプリ/Plugin contextに限定する。個々のObjectに汎�
 - `keepRendering(reason)` はLeaseを取得し、Leaseが1つ以上ある間はLoopを継続する。Plugin contextから取得したLeaseはunload時に解放する。
 - `scheduleAt(time, reason)` / `scheduleIn(delay, reason)` は単調時計（`performance.now()`）に基づく一回限りの描画要求を予約し、取消関数を返す。期限到来時にSchedulerが `invalidate()` を行う。Plugin contextからの予約はunload時に自動取消され、発火済み予約の管理エントリは次の登録時に掃除する。
 - MultiplayerのRemote補間・Avatar Presentationは受信時にinvalidateし、補間または時間依存の見た目が変化している間だけLeaseを保持する。Plugin unload時にもLeaseを解放する。
-- `src/render-loop.js` は要求・Lease・活動中Hookを調べ、不要ならAnimation Loopを停止する。`invalidate()` / 時刻指定予約 / Lease取得は停止中のLoopを再開する。タブ表示復帰、WebGL Context復帰、XR session開始/終了も再評価する。Simulation ClockとNetwork更新は引き続き描画Loopから独立する。XR中はXR側のAnimation Loopを維持する。 `app.rendering` はLoopの稼働状態、単発描画要求、継続Leaseと予約描画の理由を読み取り専用で公開し、Debugパネルにも表示する。
+- `src/render-loop.js` は要求・Lease・活動中Hookを調べ、不要ならAnimation Loopを停止する。`invalidate()` / 時刻指定予約 / Lease取得は停止中のLoopを再開する。タブ表示復帰、WebGL Context復帰、XR session開始/終了も再評価する。Simulation ClockとNetwork更新は引き続き描画Loopから独立する。XR中はXR側のAnimation Loopを維持する。 `app.rendering` はLoopの稼働状態、単発描画要求、継続Leaseと予約描画の理由に加え、継続中のHookカテゴリ（`activeHooks`）を読み取り専用で公開し、Debugパネルにも表示する。
 
 ## 処理の分離
 
