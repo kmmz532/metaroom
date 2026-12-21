@@ -24,7 +24,7 @@ jobs:
   build:
     concurrency:
       group: pages-build
-      cancel-in-progress: true
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
