@@ -81,12 +81,13 @@ export function createGalleryCredits({ x, z, group, wood, canvasTexture }) {
   return { nameplate, credit };
 }
 
-export function installGallerySigns({ x, z, group, box, frame, canvasTexture }) {
+export function installGallerySigns({ x, z, group, box, frame, canvasTexture, exhibit }) {
   // G: a quiet star atlas on the east wall, opposite the garden approach.
   // The curves are a stylised orbital artwork, not an astronomical map.
   {
     const atlas = roomPoint('G', 5.78, 0);
-    const texture = canvasTexture(768, 512, (ctx, w, h) => {
+    const atlasModes = ['ORBITAL ATLAS', 'POLAR BLOOM', 'WAVE FIELD'];
+    const textures = atlasModes.map((mode, variant) => canvasTexture(768, 512, (ctx, w, h) => {
       ctx.fillStyle = '#101e2d';
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = '#526a72';
@@ -98,12 +99,12 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture }) 
         ctx.strokeStyle = i % 2 ? '#527c91' : '#a18c65';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.ellipse(0, 0, 90 + i * 34, 30 + i * 13, i * Math.PI / 7, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 90 + i * 34, 30 + i * 13, i * Math.PI / 7 + variant * 0.4, 0, Math.PI * 2);
         ctx.stroke();
       }
       for (let i = 0; i < 65; i++) {
         const angle = i * 2.399963;
-        const radius = 20 + Math.sqrt(i / 65) * 205;
+        const radius = 20 + Math.sqrt(i / 65) * 205 * (variant === 1 ? 0.65 + 0.35 * Math.cos(angle * 5) : variant === 2 ? 0.8 + 0.2 * Math.sin(i * 0.7) : 1);
         ctx.fillStyle = i % 5 === 0 ? '#f5dc75' : '#cfe8ff';
         ctx.beginPath();
         ctx.arc(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.76, i % 5 === 0 ? 4 : 2, 0, Math.PI * 2);
@@ -113,14 +114,25 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture }) 
       ctx.fillStyle = '#cfe8ff';
       ctx.font = '24px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('ORBITAL ATLAS  /  by GPT', w / 2, h - 30);
-    });
+      ctx.fillText(mode + '  /  by GPT', w / 2, h - 30);
+    }));
     box(atlas.x + 0.07, 1.55, atlas.z, 0.12, 1.65, 2.45, frame);
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.34, 1.56),
-      new THREE.MeshBasicMaterial({ map: texture }));
+      new THREE.MeshBasicMaterial({ map: textures[0] }));
     panel.position.set(x + atlas.x - 0.01, 1.55, z + atlas.z);
     panel.rotation.y = -Math.PI / 2;
     group.add(panel);
+    let modeIndex = 0;
+    exhibit('ai-test-orbital-atlas', () => ({
+      target: panel,
+      reach: 2,
+      name: atlasModes[modeIndex],
+      verb: 'Change pattern',
+      run: () => {
+        modeIndex = (modeIndex + 1) % textures.length;
+        panel.material.map = textures[modeIndex];
+      }
+    }));
   }
   // A gallery directory above each doorway identifies the destination on both sides.
   // The map uses the same room grid as the physical layout.
