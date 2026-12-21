@@ -136,7 +136,8 @@ export default function debug({ log: sharedLog = null } = {}) {
         const s = monitor.latest();
         if (!s) return;
         const leaseReasons = rendering?.activeReasons?.join(', ') || 'none';
-        live.textContent = `${s.fps} fps${s.paced ? ' (idle)' : ''} / loop ${rendering?.running ? 'running' : 'stopped'} / leases ${leaseReasons} / max ${s.frameMax} ms / cpu ${s.cpu} ms / render ${s.render} ms / gpu ${s.gpu ?? '-'} ms / ${s.calls} calls / ${Math.round(s.triangles / 1000)}k tris / ${s.heapMB ?? '-'} MB`;
+        const hookReasons = rendering?.activeHooks?.join(', ') || 'none';
+        live.textContent = `${s.fps} fps${s.paced ? ' (idle)' : ''} / loop ${rendering?.running ? 'running' : 'stopped'} / leases ${leaseReasons} / hooks ${hookReasons} / max ${s.frameMax} ms / cpu ${s.cpu} ms / render ${s.render} ms / gpu ${s.gpu ?? '-'} ms / ${s.calls} calls / ${Math.round(s.triangles / 1000)}k tris / ${s.heapMB ?? '-'} MB`;
         log.refresh();
       }, { active: () => enabled });
       return api;
