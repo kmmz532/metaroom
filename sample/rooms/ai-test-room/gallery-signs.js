@@ -140,6 +140,10 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture }) 
         ctx.fillText('TO GALLERY', 105, 65);
         ctx.font = '20px sans-serif';
         ctx.fillText('FROM ' + from, 105, 105);
+        ctx.fillStyle = '#a9e2c0';
+        ctx.font = 'bold 18px sans-serif';
+        ctx.fillText('GARDEN EXIT VIA A', 105, 140, 205);
+        ctx.fillStyle = '#d5e9e9';
         ctx.font = 'bold 20px sans-serif';
         ctx.fillText('N ↑', 320, 24);
         // Explain the map colours directly on every doorway sign.
@@ -161,6 +165,12 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture }) 
           ctx.fillStyle = roomId === id || roomId === from ? '#172932' : '#f0f7f7';
           ctx.font = 'bold 22px sans-serif';
           ctx.fillText(roomId, px + 25, py + 16);
+          if (roomId === 'A') {
+            ctx.fillStyle = '#a9e2c0';
+            ctx.fillRect(px + 49, py + 8, 12, 15);
+            ctx.fillStyle = '#172932';
+            ctx.fillRect(px + 52, py + 11, 6, 12);
+          }
         }
       });
       directoryMaterials.set(key, new THREE.MeshBasicMaterial({ map: texture }));
