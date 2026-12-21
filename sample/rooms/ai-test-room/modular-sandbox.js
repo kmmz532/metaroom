@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 
-export function installModularSandbox({ x, z, group, box, material, canvasTexture, exhibit, hooks, colliders, wood, frame }) {
+export function installModularSandbox({ x, z, group, box, material, canvasTexture, exhibit, hooks, colliders, wood, frame, isNearby = () => true }) {
   const room = roomPoint('D');
   const cx = x + room.x;
   const cz = z + room.z;
