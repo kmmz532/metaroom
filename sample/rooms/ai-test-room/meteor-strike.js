@@ -710,6 +710,6 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     } else if (burstMaterial.opacity) {
       burstMaterial.opacity = 0;
     }
-  });
+  }, { active: () => group.visible || (versus && (!connected() || (isHost() && state === 'playing'))) });
   nameplate(game.x, 0.34, game.z + 0.87);
 }
