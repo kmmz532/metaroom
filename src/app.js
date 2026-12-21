@@ -473,7 +473,10 @@ export function createMetaroom({
     scene,
     camera,
     renderer,
-    controls
+    controls,
+    renderScheduler,
+    invalidate,
+    keepRendering
   });
 
   const metaroom = {
