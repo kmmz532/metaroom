@@ -384,7 +384,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
         }
       }
     }
-  });
+  }, { active: () => group.visible || wasVisible });
   paint();
 
   // ---- Network --------------------------------------------------------------
