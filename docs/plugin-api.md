@@ -39,6 +39,7 @@ host.hooks.emit('frame', dt, camera);
 | `use(plugin, options)` | プラグインを登録する。`requires` が揃っていなければ例外とする |
 | `ready()` | 非同期の `setup` がすべて終わるまで待つ |
 | `unload(id)` | プラグインを外す。ほかのプラグインに `requires` されていれば例外とする |
+| `dispose()` | Host全体を終了し、依存元からPluginをUnloadした後、残るHook購読を破棄する。以後のPlugin登録はできない |
 | `plugins` | `id` → `setup` の戻り値 |
 | `hooks` | フック（後述） |
 | `registries` | 登録先（後述）。`of(type)` で一覧を引く |
