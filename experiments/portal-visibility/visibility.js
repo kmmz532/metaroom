@@ -56,6 +56,10 @@ export function apertureIntersectsFrustum(camera, aperture) {
   if (!geometry.boundingBox) geometry.computeBoundingBox();
   const bounds = geometry.boundingBox;
   if (!bounds || bounds.isEmpty()) return null;
+  const width = bounds.max.x - bounds.min.x;
+  const height = bounds.max.y - bounds.min.y;
+  const depth = bounds.max.z - bounds.min.z;
+  if (width <= 1e-8 || height <= 1e-8 || depth > 1e-8) return null;
 
   camera.updateMatrixWorld(true);
   aperture.updateWorldMatrix(true, false);
@@ -90,7 +94,7 @@ export function measurePortalApertureCandidates({
   now = () => globalThis.performance?.now?.() ?? Date.now()
 } = {}) {
   const startedAt = now();
-  const knownAreas = areaIds ? new Set(areaIds) : null;
+  const knownAreas = Array.isArray(areaIds) ? new Set(areaIds) : null;
   const candidateAreaIds = new Set();
   const frustumPortalIds = [];
   const outsideFrustumPortalIds = [];
