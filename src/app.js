@@ -590,14 +590,6 @@ export function createMetaroom({
       };
       simulation.stop();
       renderLoop.stop();
-      const xrSession = renderer.xr.getSession?.();
-      if (xrSession) {
-        try {
-          xrSession.end()?.catch((error) => console.warn('XR session end failed', error));
-        } catch (error) {
-          failures.push(error);
-        }
-      }
       // Close transient UI while Plugin callbacks are still available.
       attempt(() => menu.dispose?.());
       attempt(() => dialog.closeDialog());
@@ -608,6 +600,14 @@ export function createMetaroom({
       attempt(() => host.dispose?.());
       // Player owns its input devices, Avatar resources and local scene group.
       attempt(() => services.player?.dispose?.());
+      const xrSession = renderer.xr.getSession?.();
+      if (xrSession) {
+        try {
+          xrSession.end()?.catch((error) => console.warn('XR session end failed', error));
+        } catch (error) {
+          failures.push(error);
+        }
+      }
       attempt(() => showToast.dispose?.());
       attempt(() => waitingNotice.dispose?.());
       renderScheduler.dispose();
