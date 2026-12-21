@@ -34,6 +34,30 @@ test('プラグインの setup に context を渡し、戻り値を保持する'
   assert.deepEqual(host.plugins.get('sample'), { value: 1 });
 });
 
+
+test('legacy per-frame listeners preserve continuous updates unless they opt into an activity predicate', () => {
+  const host = createPluginHost();
+  let active = false;
+  const offLegacy = host.hooks.on('frame', () => {});
+  const offConditional = host.hooks.on('frame', () => {}, { active: () => active });
+  assert.equal(host.hooks.needsContinuous('frame'), true, 'legacy listeners fail safe');
+  offLegacy();
+  assert.equal(host.hooks.needsContinuous('frame'), false);
+  active = true;
+  assert.equal(host.hooks.needsContinuous('frame'), true);
+  active = false;
+  assert.equal(host.hooks.needsContinuous('frame'), false);
+  offConditional();
+  assert.equal(host.hooks.needsContinuous('frame'), false);
+});
+
+test('invalid activity predicates are rejected and predicate errors fail safe', () => {
+  const host = createPluginHost();
+  assert.throws(() => host.hooks.on('frame', () => {}, { active: true }), TypeError);
+  host.hooks.on('frame', () => {}, { active: () => { throw new Error('broken predicate'); } });
+  assert.equal(host.hooks.needsContinuous('frame'), true);
+});
+
 test('render activity leases are released when their plugin unloads', () => {
   const active = new Set();
   let nextId = 0;
