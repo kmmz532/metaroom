@@ -13,7 +13,7 @@ CoreはWorldを実行し、Pluginを接続するための共通基盤を担う�
 | Lifecycle | Application / World / Pluginの起動・停止・破棄 | app.js、Plugin Host等に分散 |
 | World Runtime | World / Room / Entityの状態とライフサイクル | Object / Area / Simulation Clock等が存在。統一Runtimeは未完成 |
 | Domain Model | Entity ID、型、所属、基本状態 | ObjectType / ObjectTrait中心。v2モデルは設計段階 |
-| State / Command | 変更要求、検証、確定、Event、Snapshot | Interaction、SharedLocks、StateSync等が部分的に存在 |
+| State / WorldAction | 変更要求、検証、確定、Event、Snapshot | Interaction、SharedLocks、StateSync等が部分的に存在 |
 | Authority | 状態・操作の確定者と権限確認 | P2Pに部分的な所有・ロックが存在 |
 | Protocol / Replication | 言語非依存Schema、状態同期 | P2P同期は存在。Remote共通契約は未完成 |
 | Plugin Host | Pluginの発見、依存解決、ロード、停止、後始末 | Registry / Hooks / Shared States等が存在 |
@@ -38,7 +38,7 @@ Coreの内部実装はドメインごとに分割し、公開APIは複数のRunt
 | Update Manager | 更新確認、適用、Rollback UI | 互換性確認、依存解決、Load / Unload |
 | Avatar Management | 一覧、検索、コレクション、Import、選択 | AvatarEntity共通契約、Avatar Runtime |
 | Chat / Voice / Events | テキスト・音声・イベント・通知 | Participant、Session、権限、Transport |
-| Administration | 管理UI、コマンド、監査表示 | Command、Permission、Diagnostics |
+| Administration | 管理UI、コマンド、監査表示 | WorldAction、Permission、Diagnostics |
 | Creator Tools | World編集、公開、プレビュー | Worldデータの読込・検証・保存 |
 
 Pluginは独自UIを持ち、Coreの公開APIからRuntimeへ接続できる。チャットやボイス等を全Worldの必須機能にはしない。
