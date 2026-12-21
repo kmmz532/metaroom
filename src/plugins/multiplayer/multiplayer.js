@@ -806,15 +806,14 @@ export function createMultiplayer({
       avatars.setHeightScale(id, a.avatarScale ?? 1);
       try {
         // 遠くにいる・画面の外にいる参加者は、姿勢の更新を間引く
-        const step = r.presentationDirty
-          ? dt
-          : lod.due(ref, dt, {
-              position: actor.position,
-              height: ref.height ?? avatar.height,
-              visible: actor.visible
-            });
+        const step = lod.due(ref, dt, {
+          position: actor.position,
+          height: ref.height ?? avatar.height,
+          visible: actor.visible,
+          force: r.presentationDirty && actor.visible
+        });
         if (step > 0) {
-          r.presentationDirty = false;
+          if (actor.visible) r.presentationDirty = false;
           r.presentationActive = r.character.render(ref, step, a);
         }
         if (!actor.visible) r.presentationActive = false;
