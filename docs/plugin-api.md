@@ -78,7 +78,7 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 | `defineRegistry(type, { validate })` | 登録先の種類を追加する。ほかのプラグインが登録できるようになる |
 | `plugin(id, { optional })` | ほかのプラグインの API を取得する。読み込まれていなければ例外とする。`optional: true` なら `undefined` を返す |
 | `hooks` | フック（後述） |
-| `on(name, fn)`・`emit(name, ...args)` | `hooks.on`・`hooks.emit` と同じ |
+| `on(name, fn, options?)`・`emit(name, ...args)` | `hooks.on`・`hooks.emit` と同じ。通知の options は `priority`・`once`・`active`（同期関数）を指定できる |
 | `onDispose(fn)` | プラグインを外すときに呼ぶ処理を追加する |
 | `invalidate()` | 画面に変更があったことを知らせ、描画ペーサーを操作直後の頻度へ戻す。複数回の要求はまとめられる |
 | `keepRendering(reason)` | アニメーションなどが続く間、描画ペーサーをアクティブ頻度に保つ。解放関数を返し、Plugin unload時には自動で解放する |
@@ -92,6 +92,22 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 | `settings.addSection(section)` | 設定画面に節を追加する。`order`（既定 50）の順に並ぶ |
 | `player` | createPlayer の戻り値。createPlayer を呼ぶ前は `undefined` のため、setup の中ではなく、毎フレームの処理などで参照する |
 | そのほか | `t`・`assets`・`shaders`・`dialog`・`modal`・`showToast`・`frame`・`scene`・`camera`・`renderer`・`controls`・`app`。アプリは createMetaroom の戻り値の `provide(name, value)` で項目を追加できる |
+
+### フレーム更新Hookとオンデマンド描画
+
+`frame`・`player:before-update`・`player:update`・`player:render` などのフレーム単位Hookは、必要に応じて同期的な `active()` 判定を登録できる。
+
+```js
+context.hooks.on('frame', update, {
+  active: () => animationIsRunning
+});
+```
+
+- `active()` が真の間は次の描画フレームを継続する。
+- 偽になると、ほかに描画要求や継続描画LeaseがなければAnimation Loopを停止できる。
+- `active` を省略した既存Hookは、互換性のため常に活動中とみなす。既存Pluginの更新処理を突然止めないための保護である。
+- 判定関数は副作用のない同期関数にする。例外が起きた場合も安全側に倒し、描画を継続する。
+- 長いアニメーションや補間は `keepRendering(reason)` のLeaseを使い、単発の状態変更は `invalidate()` を使う。
 
 ## 登録先
 
