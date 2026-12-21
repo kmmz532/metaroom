@@ -10,7 +10,7 @@ const round = (value, digits = 1) => (value === null || value === undefined ? nu
 export function statistics(values) {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
-  const at = (ratio) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * ratio))];
+  const at = (ratio) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * ratio) - 1))];
   return { avg: round(values.reduce((a, b) => a + b, 0) / values.length, 2), p50: round(at(0.5), 2), p95: round(at(0.95), 2), max: round(sorted.at(-1), 1) };
 }
 
