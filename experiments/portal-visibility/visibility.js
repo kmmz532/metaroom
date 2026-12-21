@@ -153,7 +153,6 @@ export function measurePortalApertureCandidates({
   const outsideFrustumPortalIds = new Set();
   const unknownAperturePortalIds = new Set();
   const invalidPortalIds = new Set();
-  const visitedPaths = new Set();
   const basePlanes = camera?.isCamera ? cameraFrustum(camera).planes : null;
   const cameraPosition = camera?.isCamera
     ? camera.getWorldPosition(new THREE.Vector3())
@@ -211,15 +210,11 @@ export function measurePortalApertureCandidates({
 
       const nextPath = new Set(pathAreas);
       nextPath.add(destinationId);
-      const pathKey = [...nextPath].join('\u0000');
-      if (visitedPaths.has(pathKey)) continue;
-      visitedPaths.add(pathKey);
       visit(destinationId, nextPlanes, nextPath, depth + 1);
     }
   };
 
   if (currentAreaId != null) {
-    candidateAreaIds.add(currentAreaId);
     visit(currentAreaId, basePlanes ?? [], new Set([currentAreaId]), 0);
   }
 
