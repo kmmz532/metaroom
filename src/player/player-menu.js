@@ -39,7 +39,8 @@ export function registerPlayerMenu({
   toggleFullscreen
 }) {
   const label = (key) => t(`metaroom.player.menu.${key}`);
-  host.menu.add('root', () => [
+  const disposers = [];
+  disposers.push(host.menu.add('root', () => [
     {
       label: label('expression'),
       icon: 'face-smile',
@@ -118,7 +119,8 @@ export function registerPlayerMenu({
     // プラグインは host.menu.add('avatar', ...)・host.menu.add('tools', ...) で「アバター」「ツール」に項目を加える
     { label: label('tools'), icon: 'toolbox', order: 60, menu: 'tools' }
   ]);
-  host.menu.add('avatar', () => [
+  ]));
+  disposers.push(host.menu.add('avatar', () => [
     {
       label: label('height'),
       icon: 'ruler-vertical',
@@ -178,7 +180,8 @@ export function registerPlayerMenu({
       : [])
   ]);
   // メニューからはその場の床に座る
-  host.menu.add('tools', () => [
+  ]));
+  disposers.push(host.menu.add('tools', () => [
     {
       label: label('facePreview'),
       icon: 'face-smile',
@@ -199,5 +202,8 @@ export function registerPlayerMenu({
       dialog: true,
       run: toggleFullscreen
     }
-  ]);
+  ]));
+  return () => {
+    for (const dispose of disposers.splice(0).reverse()) dispose();
+  };
 }
