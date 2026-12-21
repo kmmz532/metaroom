@@ -988,7 +988,7 @@ export function createPlayer(
       };
       attempt(stopPresentationActivity);
       attempt(() => photo.dispose?.());
-      attempt(() => faceTracking.stop?.());
+      attempt(() => faceTracking.dispose?.());
       attempt(() => disposePlayerMenu?.());
       attempt(() => disposePlayerSettings?.());
       for (const off of hookDisposers.splice(0).reverse()) attempt(off);
