@@ -68,14 +68,18 @@ export function resetLights(renderer, scene, camera) {
 }
 
 // 作り始めたシェーダーの完了を待ち、少しずつ使える状態にする。1回の処理が長引かないよう、フレームを空けながら進める
-export async function settlePrograms(renderer, programs, nextFrame, timeout = 8000) {
+export async function settlePrograms(renderer, programs, nextFrame, timeout = 8000, signal = null) {
   const until = performance.now() + timeout;
-  while (performance.now() < until && programs.some((program) => !program.isReady())) await nextFrame();
+  while (!signal?.aborted && performance.now() < until && programs.some((program) => !program.isReady())) await nextFrame();
+  if (signal?.aborted) return false;
   for (const program of programs) {
+    if (signal?.aborted) return false;
     if (!renderer.info.programs.includes(program)) continue;
     const start = performance.now();
     program.getUniforms();
     program.getAttributes();
     if (performance.now() - start > 2) await nextFrame();
+    if (signal?.aborted) return false;
   }
+  return true;
 }
