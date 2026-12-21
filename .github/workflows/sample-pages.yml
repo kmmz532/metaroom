@@ -23,8 +23,8 @@ jobs:
   # main のビルドは直列化し、公開直前にも最新コミットかどうかを再確認する
   build:
     concurrency:
-      group: pages-build
-      cancel-in-progress: false
+      group: pages-build-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
