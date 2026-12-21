@@ -392,6 +392,7 @@ export function createMetaroom({
   let contextLost = false;
   function resumePresentation() {
     simulation.wake();
+    renderScheduler.invalidate();
     timer.reset();
     quality.update(null);
     pacer.touch(performance.now());
