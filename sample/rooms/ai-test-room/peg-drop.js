@@ -431,7 +431,7 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
       flashes[i] = Math.max(0, f - dt * 1.5);
       slotLights[i].material.emissiveIntensity = flashes[i] * 2.5;
     });
-  });
+  }, { active: () => group.visible && (marbles.length > 0 || flashes.some(Boolean) || Boolean(match && match.seq < match.total && isHost() && currentId() === AI_ID)) });
 
   marker.position.set(bx + DROP_POINTS[aim], BASE_Y + H + 0.03, bz + 0.05);
   drawScore();
