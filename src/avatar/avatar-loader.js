@@ -836,6 +836,8 @@ export function createAvatarLoader({
       if (disposed) return false;
       disposed = true;
       loading = loadingDefault = false;
+      pendingPartSettings = null;
+      pendingBlendShapeDefaults = null;
       for (const controller of prepareControllers) controller.abort();
       prepareControllers.clear();
       picker?.remove();
