@@ -10,6 +10,7 @@
 import { createDebugLog, createDebugPanel, DEBUG_ENABLED, debugButton, pickObject } from '../../debug.js';
 import { savePref } from '../../prefs.js';
 import { sceneStatistics } from '../../performance-monitor.js';
+import { measurePortalAreaCandidates } from '../../world/area-visibility-diagnostics.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 
@@ -58,11 +59,39 @@ export default function debug({ log: sharedLog = null } = {}) {
           ...top.map((entry) => `${entry.name}: ${entry.meshes} meshes, ${entry.triangles} tris`)
         ].join('\n');
       };
+      const portalAreaVisibility = () => {
+        const portal = context.plugin('portal', { optional: true });
+        const registries = context.app.host?.registries;
+        if (!portal || !registries?.has('area')) return null;
+        const currentId = portal.area();
+        return measurePortalAreaCandidates({
+          areas: registries.of('area').entries(),
+          portals: portal.list(),
+          currentId,
+          nextId: portal.current()?.to ?? currentId
+        });
+      };
+      const portalAreaLine = () => {
+        const result = portalAreaVisibility();
+        if (!result) return '[portal-area-candidates] unavailable';
+        return [
+          `[portal-area-candidates] ${result.candidateCount} candidates / ${result.visibleCount} visible`,
+          `depth ${result.maxDepth}, ${result.searchMs.toFixed(3)} ms`,
+          `candidate-not-visible ${result.candidateNotVisibleCount}`,
+          `visible-outside-candidates ${result.visibleOutsideCandidatesCount}`,
+          result.truncated ? 'truncated' : null
+        ].filter(Boolean).join(' / ');
+      };
       const gpu = `gpu: ${gpuName(renderer)}`;
-      const report = () => [gpu, monitor.report({ recent: 120 }), sceneLines()].join('\n');
-      // 表示中の文は毎秒作り直すため、シーンの内訳はコピーと保存のときだけ調べる
-      log.sections.push(({ live }) => (live ? [gpu, monitor.report()].join('\n') : report()));
-      log.details.push(() => ({ gpu, performance: monitor.data(), scene: sceneStatistics(scene, 50) }));
+      const report = () => [gpu, monitor.report({ recent: 120 }), portalAreaLine(), sceneLines()].join('\n');
+      // 表示中の文は毎秒作り直す。Portal候補の探索は計測のみで、group.visible は変更しない。
+      log.sections.push(({ live }) => (live ? [gpu, monitor.report(), portalAreaLine()].join('\n') : report()));
+      log.details.push(() => ({
+        gpu,
+        performance: monitor.data(),
+        scene: sceneStatistics(scene, 50),
+        portalAreaVisibility: portalAreaVisibility()
+      }));
       const api = { log, get enabled() { return enabled; }, report, data: () => log.data(), reset: monitor.reset };
       globalThis.metaroomDebug = api;
 
