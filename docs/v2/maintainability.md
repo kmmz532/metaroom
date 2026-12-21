@@ -1,6 +1,6 @@
 # 開発容易性・保守性・性能の設計
 
-**方針と検証仮説**。設計の最適性はコード量や抽象化の多さではなく、利用体験・変更容易性・実行時の計測で評価する。手順の一般論は [knowledge/efficiency.md](../knowledge/efficiency.md) に置き、本書ではMetaRoom固有の問題と比較を扱う。
+**方針と検証仮説**。設計の最適性はコード量や抽象化の多さではなく、利用体験・変更容易性・実行時の計測で評価する。手順の一般論は [knowledge/efficiency.md](../knowledge/efficiency.md) に置き、本書ではMetaroom固有の問題と比較を扱う。
 
 ## 1. Git履歴から分かること
 
