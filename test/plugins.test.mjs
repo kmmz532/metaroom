@@ -34,6 +34,31 @@ test('プラグインの setup に context を渡し、戻り値を保持する'
   assert.deepEqual(host.plugins.get('sample'), { value: 1 });
 });
 
+test('render activity leases are released when their plugin unloads', () => {
+  const active = new Set();
+  let nextId = 0;
+  const invalidations = [];
+  const host = createPluginHost({
+    invalidate: () => invalidations.push('render'),
+    keepRendering(reason) {
+      const id = ++nextId;
+      active.add(id);
+      return () => active.delete(id);
+    }
+  });
+  host.use({
+    id: 'animated',
+    setup(context) {
+      context.invalidate();
+      context.keepRendering('test-animation');
+    }
+  });
+  assert.deepEqual(invalidations, ['render']);
+  assert.equal(active.size, 1);
+  host.unload('animated');
+  assert.equal(active.size, 0);
+});
+
 test('同じ id のプラグインは登録できない', () => {
   const host = createPluginHost();
   host.use({ id: 'a', setup() {} });
