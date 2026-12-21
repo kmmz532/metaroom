@@ -14,6 +14,9 @@ outputs:
   page_url:
     description: URL returned by the successful official deploy action
     value: ${{ steps.first.outputs.page_url || steps.second.outputs.page_url || steps.third.outputs.page_url }}
+  proceeded:
+    description: Whether this revision passed the latest-revision preflight
+    value: ${{ steps.check.outputs.proceed }}
 runs:
   using: composite
   steps:
