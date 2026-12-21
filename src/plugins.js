@@ -259,7 +259,7 @@ export function createPluginHost(services = {}) {
       (...args) => {
         const off = fn(...args);
         if (typeof off === 'function') {
-          if (records.get(id) !== record) {
+          if (record.unloading || records.get(id) !== record) {
             off();
             return off;
           }
@@ -304,7 +304,7 @@ export function createPluginHost(services = {}) {
         throw new Error(`プラグイン ${other} は読み込まれていません`);
       },
       onDispose: (fn) => {
-        if (records.get(id) !== record) {
+        if (record.unloading || records.get(id) !== record) {
           fn();
           return false;
         }
@@ -314,7 +314,7 @@ export function createPluginHost(services = {}) {
       // ほかのプラグインを登録する（metaroom のプラグインに、このプラグインの設定を渡して使うときなど）
       // 登録したプラグインは、このプラグインを外すときに一緒に外す
       use: (plugin, options) => {
-        if (records.get(id) !== record) return host;
+        if (record.unloading || records.get(id) !== record) return host;
         host.use(plugin, options);
         disposers.push(() => host.unload(plugin.id));
         return host;
@@ -343,7 +343,7 @@ export function createPluginHost(services = {}) {
       if (!ok || problems.length)
         throw new Error(`プラグイン ${id} の Manifest が適合しません: ${problems.join('・')}`);
     }
-    const record = { requires, disposers: [], manifest: plugin.manifest ?? null };
+    const record = { requires, disposers: [], manifest: plugin.manifest ?? null, unloading: false };
     records.set(id, record);
     // プラグインの言語ファイル（lang）は、登録するときに追加する
     if (plugin.lang) services.addLang?.(plugin.lang);
@@ -395,13 +395,15 @@ export function createPluginHost(services = {}) {
     if (!records.has(id)) return false;
     const dependents = [...records].filter(([, record]) => record.requires.includes(id)).map(([other]) => other);
     if (dependents.length) throw new Error(`${dependents.join('・')} が ${id} を必要としています`);
+    const record = records.get(id);
+    record.unloading = true;
     const failures = [];
     try {
       hooks.emit('plugin:unload', id);
     } catch (error) {
       failures.push(error);
     }
-    const failure = runDisposers(records.get(id).disposers);
+    const failure = runDisposers(record.disposers);
     if (failure) failures.push(failure.error);
     records.delete(id);
     host.plugins.delete(id);
