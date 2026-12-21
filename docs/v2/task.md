@@ -43,7 +43,9 @@
 
 描画設定には「アイドルをオフにする」を追加する。既定はオフ（アイドルあり）。有効時は操作停止後の30/15 fpsへの自動低下を行わず、通常の描画頻度を維持する。ユーザーが指定した最大フレームレート、ブラウザーのバックグラウンド制限、端末スリープは上書きしない。シミュレーション時計・ネットワーク処理の継続可否とは独立させる。
 
-| V2-12 / 着手可 | オンデマンドレンダリング。描画要求・継続活動・完全アイドルを分け、静止時にAnimation LoopとPresentation updateを停止する。既存frame Hook/Player/Remote/Animation consumerを移行し、Network/Simulationから独立させる。 | [Rendering](rendering.md)、V2-02。停止・再開・Plugin unload・XR・撮影・Context復帰の回帰試験と、CPU/GPU/Wakeupの実機比較。部分更新は別Prototypeとして効果を測定。 |\n\n## 3. 後続バックログ（優先順位未確定）
+| V2-12 / 実施中 | オンデマンドレンダリングの基盤。invalidateの重複統合、継続描画Lease、診断用reason一覧を持つScheduler単体を実装。既存frame Hook/Player/Remote/Animation consumerを棚卸しし、移行先を分類する。現行Animation Loopは互換性のためまだ停止しない。 | [Rendering](rendering.md)、V2-02。Scheduler単体テスト、consumer移行、停止・再開・Plugin unload・XR・撮影・Context復帰の回帰試験。部分更新は別Prototypeとして効果を測定。 |
+
+## 3. 後続バックログ（優先順位未確定）
 
 MVPに必要な項目は上のキューへ昇格させる。重複したチェックリストを増やさず、詳細は担当設計文書へ置く。
 
