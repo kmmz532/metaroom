@@ -76,7 +76,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    paint(canvas.getContext('2d'), width, height);
+    paint(canvas.getContext('2d', { willReadFrequently: true }), width, height);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;

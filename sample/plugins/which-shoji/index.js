@@ -18,6 +18,7 @@ import { POT_READY } from '../../rooms/which-shoji/pot-motion.js';
 import { potParams } from '../../rooms/which-shoji/breakable-pot.js';
 import { DISPLAY_POT_SLOT } from '../../rooms/which-shoji/display-pot.js';
 import { isContainer, searchInteraction, searchNode } from '../../rooms/which-shoji/container-contents.js';
+import { visitShojiReception } from './entry.js';
 import { createPassage } from './passage.js';
 import { threatWarningSound } from '../night-hotel/api/sound.js';
 import { slideUrl } from './sound.js';
@@ -152,6 +153,20 @@ export default function whichShoji() {
         remoteMotion.clear(); lastUnease = -1; rattleClock = shakeClock = 0;
         world.reset(run.plan, start);
       }
+      // Both the garden doorway and location-menu travel initialise the same reception.
+      function enterReception() {
+        disconnectedGuest = false;
+        if (authority()) startRun(seed());
+        else {
+          run = null; coveredShelter = hiding = pending = null;
+          states.reset(); silence = 0;
+          world.reset();
+          send('join', {});
+        }
+      }
+      function visitFirstRoom() {
+        return visitShojiReception({ portal, player, enterReception, placeReception: () => placePlayer(0) });
+      }
       function placePlayer(index) {
         stage.place(world.spawn(index), world.yaw(index));
         previousPosition = null;
@@ -166,6 +181,8 @@ export default function whichShoji() {
         if (!active() || portal.isUsing()) return;
         if (context.dialog.isDialogOpen('which-shoji-result')) context.dialog.closeDialog();
         ledger.close({ instant: true }); run = null; curtain.hidden = true;
+        coveredShelter = hiding = pending = null;
+        sound.stop(); atmosphere.leave();
         portal.setArea('garden'); stage.place(RETURN, 0);
       }
       function openResult() {
@@ -351,10 +368,7 @@ export default function whichShoji() {
       const finish = leave('which-shoji-exit', world.exitAnchor,
         () => Boolean(run?.ready));
       hooks.on('portal:enter', ({ id }) => {
-        if (id === 'which-shoji-entrance') {
-          if (authority()) startRun(seed());
-          else { run = null; states.reset(); silence = 0; send('join', {}); }
-        }
+        if (id === 'which-shoji-entrance') enterReception();
         if (id === 'which-shoji-exit' && run?.finish()) { sound.stop(); sound.play('success', .6); openResult(); }
         if (id === 'which-shoji-back') run = null;
       });
@@ -977,6 +991,7 @@ export default function whichShoji() {
         for (const model of remoteLanterns.values()) disposeLantern(model);
         remoteLanterns.clear();
       });
+      return { visitFirstRoom, leave: leaveNow };
     }
   };
 }

@@ -27,6 +27,10 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
 
   const screen = stageScreen(kit);
   const boardTexture = whiteboard(kit);
+  // Cache the real whiteboard face bounds before batching static geometry.
+  group.updateWorldMatrix(true, true);
+  const { min, max } = new THREE.Box3().setFromObject(group.getObjectByName('garden-whiteboard'));
+  const boardBounds = { minX: min.x, maxX: max.x, minY: min.y, maxY: max.y, minZ: min.z, maxZ: max.z };
   const supports = [];
   const surfaces = [m.grass, m.stone, m.wood, m.tuft];
   for (const mat of surfaces) mat.userData.dayColor = mat.color.clone();
@@ -89,5 +93,5 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
     prepare();
     updateFountain?.(dt);
   }
-  return { group, build, prepare, mapBoard: () => group.getObjectByName('garden-map'), colliders: kit.colliders, details: kit.details, supports, seats: kit.seats, update, applyDaylight, boardTexture, screen, updateMembers: rows => drawMembers?.(rows) };
+  return { group, build, prepare, mapBoard: () => group.getObjectByName('garden-map'), colliders: kit.colliders, details: kit.details, supports, seats: kit.seats, update, applyDaylight, boardTexture, boardBounds, screen, updateMembers: rows => drawMembers?.(rows) };
 }

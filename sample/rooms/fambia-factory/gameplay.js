@@ -135,7 +135,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
   const canvas = document.createElement('canvas');
   canvas.width = 640;
   canvas.height = 320;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const board = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8), new THREE.MeshBasicMaterial({ map: texture }));

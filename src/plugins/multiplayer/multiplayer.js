@@ -373,6 +373,7 @@ export function createMultiplayer({
         .map(([id, r]) => ({
           target: r.mesh.position,
           reach: 1.2,
+          approach: false,
           verb: t('multiplayer.member.settings'),
           name: memberLabel(id),
           opensUi: true,

@@ -69,3 +69,12 @@ test('通っている途中で取り除いた出入口は、通り終えた後�
   assert.deepEqual(portals.list().map((p) => p.id), ['door']);
   assert.equal(portals.canUse('gate'), false);
 });
+
+test('portal approach defaults to 2.5m and uses an explicit per-portal range', () => {
+  const short = setup();
+  short.player.position.z = -3;
+  assert.equal(short.portals.approachable(), null);
+  const long = setup({ approachRange: 4 });
+  long.player.position.z = -3;
+  assert.equal(long.portals.approachable().id, 'door');
+});

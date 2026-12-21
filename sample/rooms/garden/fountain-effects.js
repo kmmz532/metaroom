@@ -19,7 +19,7 @@ export function createFountainEffects(group, fountainX, fountainZ, createWater) 
   group.add(splashes);
   const mistCanvas = document.createElement('canvas');
   mistCanvas.width = mistCanvas.height = 64;
-  const mistContext = mistCanvas.getContext('2d');
+  const mistContext = mistCanvas.getContext('2d', { willReadFrequently: true });
   const gradient = mistContext.createRadialGradient(32, 32, 0, 32, 32, 32);
   gradient.addColorStop(0, 'rgba(255,255,255,0.6)');
   gradient.addColorStop(.45, 'rgba(255,255,255,0.22)');

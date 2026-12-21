@@ -1,3 +1,4 @@
+import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import * as THREE from 'three';
 import { HOTEL_SITE } from './hotel-site.js';
 
@@ -138,12 +139,12 @@ export function createHotelExterior(kit, m) {
   b(0,3.52,1.3,5.35,.2,3.45,roof);
   const canvas=document.createElement('canvas');
   canvas.width=1024; canvas.height=192;
-  const ctx=canvas.getContext('2d');
+  const ctx=canvas.getContext('2d', { willReadFrequently: true });
   ctx.fillStyle='#293337';ctx.fillRect(0,0,1024,192);
   ctx.strokeStyle='#c9ad79';ctx.lineWidth=8;ctx.strokeRect(12,12,1000,168);
   ctx.fillStyle='#e8d3a7';ctx.font='bold 88px serif';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillText('NIGHT HOTEL',512,98);
-  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+  const map=staticCanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
   mesh(new THREE.PlaneGeometry(4.6,.86),new THREE.MeshBasicMaterial({map}),x,3.9,z+1.51);
   // The forecourt is paved with the paths (layout.js).
   for(const side of [-1,1]){

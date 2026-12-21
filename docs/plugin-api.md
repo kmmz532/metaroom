@@ -150,7 +150,7 @@ createPlayer は、今いるエリアの範囲にプレイヤーとカメラを�
 
 物を置いたときと片付けたときに、フック `object:place`（`{ id, def, object }`）と `object:remove`（`{ id }`）を通知する。
 
-`interactable` には `{ action(), stage? }` を登録する。`action()` は、そのときに行える操作（`{ target, margin?, reach?, verb, name?, run, available?, opensUi?, approach?, approachRange?, approachTarget?, approachStopDistance? }`）を返し、なければ `null` を返す。複数の操作を出す場合は配列を返す。`target` は位置、または `position`・`getWorldPosition()` を持つオブジェクト、`margin` は物の大きさの分だけ距離を縮める値、`reach` は届く距離（省略すると既定の距離）とする。`approach` を `false` にすると自動接近しない。`approachRange` は自動接近を始める最大距離（既定 4.5 m）、`approachTarget` は実際に近づく立ち位置（位置または `(playerPosition, action) => position`）、`approachStopDistance` はその位置から止まる距離（既定 0.2 m）とする。指定がなければ `target` の届く距離まで近づく。自動接近はプレイヤーの通常移動と当たり判定を使い、手動入力・操作不能・一定時間進めない場合は中止する。直線方向の接近なので、壁や家具で経路が塞がれた場合は経路探索で迂回せず中止する。`stage` は判定の順番を表す。
+`interactable` には `{ action(), stage? }` を登録する。`action()` は、そのときに行える操作（`{ target, interactionBounds?, margin?, reach?, verb, name?, run, available?, opensUi?, approach?, approachRange?, approachTarget?, approachStopDistance? }`）を返し、なければ `null` を返す。複数の操作を出す場合は配列を返す。`target` は位置、または `position`・`getWorldPosition()` を持つオブジェクト、`interactionBounds` は任意のワールド座標の Collider 形式（1個・配列・それらを返す関数）で、指定時は最も近い操作面を距離・向き・接近に使う。上下範囲がない形状には target の高さを使う。`margin` は従来の補正値（通常は形状と重複させない）、`reach` は届く距離（省略すると既定の距離）とする。`approach` を `false` にすると自動接近しない。`approachRange` は自動接近を始める最大距離（既定 2.5 m）、`approachTarget` は実際に近づく立ち位置（位置または `(playerPosition, action) => position`）、`approachStopDistance` はその位置から止まる距離（既定 0.2 m）とする。指定がなければ `target` の届く距離まで近づく。自動接近はプレイヤーの通常移動と当たり判定を使い、手動入力・操作不能・一定時間進めない場合は中止する。直線方向の接近なので、壁や家具で経路が塞がれた場合は経路探索で迂回せず中止する。`stage` は判定の順番を表す。
 
 | stage | 判定 |
 |---|---|
@@ -543,7 +543,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | `commands` | `false` のとき、操作（`command`・`keybind`）を登録しない。`{ sit: fn }` のようにオブジェクトを渡すと、同じ ID の操作を差し替える（`null` で登録しない） |
 | `settings` | `false` のとき、設定画面に「表示」「アバター」を加えない |
 | `input` | `false` のとき、キー・Esc・右クリック・タッチのボタン（`btn-touch-jump`・`btn-touch-sit`・`btn-touch-prone`・`btn-touch-crouch`）・照準を扱わない。`{ crosshair: false, touchButtons: { id: 要素の ID } }` で変えられる（要素の ID に `null` を渡すとそのボタンを扱わない）。`viewButton`（既定 `btn-view`）の要素は、押すと視点を切り替え、今の視点を表示する。`photoButton`（既定 `btn-photo`）の要素は、押すと写真モードを切り替える。2本指のピンチでズームし、クリックで腕を振る |
-| `interaction` | `false` のとき、近くの操作を扱わない。既定では、登録先 `interactable` から届く距離（`reach`。既定 1.5 m。座っている間は `seatedReach`）の操作を選んで `button`（既定 `btn-action`）に案内し、操作 `interact` で実行する。`approachRange`（既定 4.5 m）以内なら、届かない操作も案内し、実行するとアバターが対象へ自動接近してから操作する。移動入力を行うと接近を中止する。座っている間は `seatedOk` の操作だけを選び、`standButton`（既定 `btn-sit-sub`）に「立つ」を出す。`seats` の椅子に座る操作も登録する（`seats: false` で登録しない） |
+| `interaction` | `false` のとき、近くの操作を扱わない。既定では、登録先 `interactable` から届く距離（`reach`。既定 1.5 m。座っている間は `seatedReach`）の操作を選んで `button`（既定 `btn-action`）に案内し、操作 `interact` で実行する。`approachRange`（既定 2.5 m）以内なら、届かない操作も案内し、実行するとアバターが対象へ自動接近してから操作する。移動入力を行うと接近を中止する。座っている間は `seatedOk` の操作だけを選び、`standButton`（既定 `btn-sit-sub`）に「立つ」を出す。`seats` の椅子に座る操作も登録する（`seats: false` で登録しない） |
 | `menu` | `false` のとき、アクションメニューに標準の項目を加えない。標準の項目は「表情」「エモート」「速度」「視点」「アバター」「ツール」（グループ `tools`。「座る」を含む）とする。「アバター」では、標準アバター（`avatar.defaultModels` に指定したモデル `{ id, name, url, height }` の配列。`name` は省略できる）、レガシーアバター（箱を組み合わせたもの）、ファイルの読み込みと、パーツの表示を選ぶ。プラグインはグループ `avatar`・`tools` に項目を加えられる |
 | `avatar`・`movement`・`sitting`・`view`・`look`・`keyboard`・`photo`・`faceTracking` | 各部品のオプションの上書き |
 | `view` | 上記に加え、`hideAvatar()`（アバターを隠す間は `true`）・`override(dt)`（`true` を返すとカメラを置かない）・`showArms()`（`false` の間は1人称の腕を重ねない） |
@@ -579,7 +579,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | `createMovement(context)` | プレイヤーの移動・姿勢・当たり判定。部屋の範囲や当たり判定、入力は引数で渡す（`src/player/movement.js` の先頭に一覧がある） |
 | `renderToCanvas(renderer, scene, camera, { width, height })` | 場面を画面外で描き、背景が透明な canvas を Promise で返す（`metaroom/offscreen-image.js`）。持ち物の画像などに使用する。レンダラーを追加で作成せず、シェーダーの完成を待つ間も画面の描画を止めない。`renderToImageUrl` は同じ引数で、PNG画像のURLを返す |
 | `createRedrawBudget({ share, longest })` | 映り込みなど、1フレームの中で場面を再度描く処理の頻度を調整する（`metaroom/redraw-budget.js`）。`run(draw, minimum)` は、描画にかかった時間（CPU）の割合が `share`（既定0.12）に収まるよう間隔を空けて `draw` を呼び、呼んだ場合に `true` を返す。間隔の上限は `longest`（既定 250 ms） |
-| `createActions({ registries, distanceTo, reach, approachRange, accept, hooks, canAct, onChange })` | 登録先 `interactable` から操作を選ぶ。`approachRange` を指定すると、届く距離より遠い操作もその範囲内なら候補にする（既定 0。プレイヤー操作では 4.5 m）。`update()` を毎フレーム呼び、選んだ操作が変わると `onChange` を呼ぶ。`run()` で実行する。`accept(action)` で候補を絞る |
+| `createActions({ registries, distanceTo, reach, approachRange, accept, hooks, canAct, onChange })` | 登録先 `interactable` から操作を選ぶ。`approachRange` を指定すると、届く距離より遠い操作もその範囲内なら候補にする（既定 0。プレイヤー操作では 2.5 m）。`update()` を毎フレーム呼び、選んだ操作が変わると `onChange` を呼ぶ。`run()` で実行する。`accept(action)` で候補を絞る |
 | `createSurfaceView({ camera, modal, hooks, id, label, closeLabel, className })` | 3Dの面（モニター・看板など）の正面へカメラを寄せ、面に重ねたHTMLを操作する画面（`metaroom/ui/surface-view.js`）。`open({ object, center, size }, element)` で開く。面は `object` のローカル座標で+Zを向くものとする。`close({ instant })` で元の視点へ戻る。動きを減らす設定では移動を省く。開いている間は `body` に `surface-view-open` を付ける |
 | `createSurfaceCamera({ camera, hooks, barHeight, onSettle, onClosed })` | `createSurfaceView` のカメラの部分（`metaroom/ui/surface-camera.js`）。面に重ねる要素を自前で用意する場合に使用する（clubroomのモニターなど）。`rect()` は面が画面に占める長方形（px）を返す |
 | `createDialog({ t, hooks })` | 共通のダイアログ。一度に1つだけ開く |

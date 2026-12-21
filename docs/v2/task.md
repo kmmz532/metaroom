@@ -43,6 +43,7 @@ MVPは、3D空間の基礎、ブラウザー内Local Runtime、最小限のP2P�
 - [ ] 独自Collision、物理エンジン、Hybridの比較基準を作る
 - [ ] 階段・上下階・着席・狭い通路の回帰テストを整備
 - [ ] 移動・衝突・Spatial Queryの性能基準値を記録
+- [ ] 形状別の操作領域、直接操作と自動接近の選択・遮蔽・再検証を試作（[Interaction](interaction.md)）
 
 完了条件：代表的な2階建てWorldで、床・階段・上下階・接地・衝突の判定が一貫し、再現テストで確認できる。
 
@@ -54,6 +55,8 @@ MVPは、3D空間の基礎、ブラウザー内Local Runtime、最小限のP2P�
 - [ ] State / Command / Validation / Eventの最小経路を実装
 - [ ] 論理World状態からClient Presentationを生成・更新
 - [ ] Three.js Object3Dを再生成しても論理状態から復元
+- [ ] PWA復帰、WebGL/Canvas2D復元、可視優先の描画資源再生成を計測（[Presentation Lifecycle](presentation-lifecycle.md)）
+- [ ] Portal・場所メニュー・再スポーンを共通の遷移要求へ統合し、到着座標と初期Stateの整合を検証（[World Navigation](world-navigation.md)）
 - [ ] Snapshotの保存・ロード
 - [ ] Pluginの最小LifecycleとCommand / Event連携サンプル
 - [ ] Participant / AvatarEntityの最小表現とPlaceholder

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { restoreCanvasDrawing } from 'metaroom/canvas-texture.js';
 import { seededRandom } from 'metaroom/procedural-texture.js';
 import { bevelledBox } from 'metaroom/shapes.js';
 import { surfaceUV } from '../surfaces.js';
@@ -242,7 +243,7 @@ export function board(kit, m, x, z, { yaw = 0, width = 3, height = 2, pixels = 2
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * pixels);
   canvas.height = Math.round(height * pixels);
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -252,6 +253,7 @@ export function board(kit, m, x, z, { yaw = 0, width = 3, height = 2, pixels = 2
     texture.needsUpdate = true;
   };
   redraw();
+  restoreCanvasDrawing(texture, redraw);
   const y = 0.55 + height / 2;
   const sin = Math.sin(yaw), cos = Math.cos(yaw);
   kit.box(x, y, z, width + 0.2, height + 0.2, 0.15, m.wood).rotation.y = yaw;

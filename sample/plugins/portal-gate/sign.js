@@ -1,3 +1,4 @@
+import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 // ポータルの上に掲げる看板。行き先の名前を両面に描く
 import * as THREE from 'three';
 
@@ -7,7 +8,7 @@ function paint(canvas, { name, note, color }) {
   canvas.width = Math.round(WIDTH * PIXELS);
   canvas.height = Math.round(HEIGHT * PIXELS);
   const { width, height } = canvas;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.fillStyle = '#16202b';
   ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = color;
@@ -42,7 +43,7 @@ export function createSign({ bottom, mounts, color, ...text }) {
   }
   const canvas = document.createElement('canvas');
   paint(canvas, { ...text, color: `#${new THREE.Color(color).getHexString()}` });
-  const map = new THREE.CanvasTexture(canvas);
+  const map = staticCanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   const face = new THREE.PlaneGeometry(WIDTH, HEIGHT), material = new THREE.MeshBasicMaterial({ map });

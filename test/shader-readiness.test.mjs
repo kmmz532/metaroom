@@ -159,3 +159,14 @@ test('records heavy frames with what was created in them', () => {
   run(9500, 5);
   assert.equal(log.entries().length, 2);
 });
+
+test('context restoration restarts readiness for the same area', () => {
+  const { state, frame, readiness } = setup();
+  state.ready = true;
+  assert.equal(frame(), true);
+  readiness.invalidate();
+  state.ready = false;
+  assert.equal(frame(), false);
+  state.ready = true;
+  assert.equal(frame(), true);
+});

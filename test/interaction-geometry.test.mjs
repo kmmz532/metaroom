@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import { createHooks, createRegistries } from '../src/plugins.js';
+import { closestInteractionPoint } from '../src/interaction/geometry.js';
+import { createPlayerInteraction } from '../src/player/player-interaction.js';
+
+const box = { minX: 2, maxX: 6, minZ: -1, maxZ: 1, minY: 0, height: 1 };
+test('interaction point follows the closest collider surface, not its origin', () => {
+  const point = new THREE.Vector3();
+  const player = new THREE.Vector3(1, 0, .8);
+  assert.deepEqual(closestInteractionPoint(player, box, point).toArray(), [2, 0, .8]);
+  const cylinder = { minX: -2, maxX: 2, minZ: -2, maxZ: 2, round: true, inner: 1 };
+  assert.deepEqual(closestInteractionPoint(new THREE.Vector3(0, 0, 0), cylinder, point).toArray(), [1, 0, 0]);
+  const high = { ...box, minY: 3, height: 4 };
+  assert.equal(closestInteractionPoint(player, high, point), null);
+  assert.deepEqual(closestInteractionPoint(player, [high, box], point).toArray(), [2, 0, .8]);
+});
+
+function setup(action) {
+  const old = globalThis.document;
+  globalThis.document = { getElementById: () => null };
+  try {
+    const hooks = createHooks(), registries = createRegistries(hooks);
+    const group = new THREE.Group();
+    registries.register('interactable', 'test', { action: () => action });
+    const interaction = createPlayerInteraction({ host: { registries }, hooks, t: key => key, bindings: {},
+      group, sitState: {}, seats: () => [], isBlocked: () => false });
+    return { interaction, group, hooks };
+  } finally { globalThis.document = old; }
+}
+
+test('default approach is shorter; personal settings remain direct reach only', () => {
+  const action = { target: { x: 4, z: 0 }, reach: 1.2, verb: 'settings', run() {} };
+  const { interaction } = setup(action);
+  assert.equal(interaction.find(), null);
+  action.target.x = 2;
+  assert.equal(interaction.find(), action);
+  action.approach = false;
+  assert.equal(interaction.find(), null);
+  action.target.x = 1.2;
+  assert.equal(interaction.find(), action);
+  action.target.x = 4;
+  action.approach = true;
+  action.approachRange = 5;
+  assert.equal(interaction.find(), action);
+});
+
+test('a wide object can be used along its edge and cannot be used outside its reach', () => {
+  let used = 0;
+  const action = { target: { x: 4, z: 0 }, interactionBounds: box, reach: 1.25, run: () => used++ };
+  const { group, interaction } = setup(action);
+  group.position.set(1, 0, .8);
+  assert.equal(interaction.run(), action);
+  assert.equal(used, 1);
+  group.position.x = 0;
+  assert.equal(interaction.run(), action);
+  assert.equal(interaction.isApproaching(), true);
+  group.position.x = .9;
+  interaction.update();
+  assert.equal(used, 2);
+});
+
+test('auto approach cannot execute after the target moves away or a portal changes area', () => {
+  let used = 0;
+  const action = { target: { x: 2, z: 0 }, approachTarget: { x: 1, z: 0 }, reach: 1.25, run: () => used++ };
+  const { group, interaction, hooks } = setup(action);
+  interaction.run();
+  group.position.x = 1;
+  action.target.x = 4;
+  interaction.update();
+  assert.equal(used, 0);
+  group.position.x = 0; action.target.x = 2;
+  interaction.run();
+  hooks.emit('portal:enter', {});
+  assert.equal(interaction.isApproaching(), false);
+});

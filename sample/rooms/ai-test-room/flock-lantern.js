@@ -1,3 +1,4 @@
+import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 import { starSkyTexture } from './texture-utils.js';
@@ -33,7 +34,7 @@ export function installFlockLantern({ host, x, z, group, box, material, wood, ex
   const plateCanvas = document.createElement('canvas');
   plateCanvas.width = 512;
   plateCanvas.height = 160;
-  const pctx = plateCanvas.getContext('2d');
+  const pctx = plateCanvas.getContext('2d', { willReadFrequently: true });
   pctx.fillStyle = 'rgba(20, 24, 32, 0.9)';
   pctx.fillRect(0, 0, 512, 160);
   pctx.strokeStyle = '#ffe2a0';
@@ -48,7 +49,7 @@ export function installFlockLantern({ host, x, z, group, box, material, wood, ex
   pctx.fillText('by Claude Haiku 5.5', 256, 118);
   const plate = new THREE.Mesh(
     new THREE.PlaneGeometry(0.9, 0.28),
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(plateCanvas), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ map: staticCanvasTexture(plateCanvas), side: THREE.DoubleSide })
   );
   plate.position.set(cx, 0.95, cz + 1.25);
   group.add(plate);

@@ -68,6 +68,7 @@ export function installGarden(app, group) {
   }));
   // Fixed targets: the action prompt treats an unchanged target as the same action.
   const boardTarget = at(PLAY.board.x + 0.6, PLAY.board.z);
+
   const screenTarget = at(STAGE.x, STAGE.z);
   const mapTarget = at(-4.4, 16.5);
   const mapView = createSurfaceView({
@@ -119,10 +120,10 @@ export function installGarden(app, group) {
         label: 'Garden: Map', dialog: true, run: openMap
       },
       {
-        target: boardTarget,
+        target: boardTarget, interactionBounds: garden.boardBounds,
         name: 'ホワイトボード',
         verb: '描く',
-        reach: 2.4,
+        reach: 1.25,
         label: 'Garden: Whiteboard',
         dialog: true,
         run: () => host.plugins.get('garden-paint').open()

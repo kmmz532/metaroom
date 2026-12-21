@@ -119,7 +119,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
   const canvas = document.createElement('canvas');
   canvas.width = SIZE;
   canvas.height = SIZE;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const image = ctx.createImageData(SIZE, SIZE);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -245,7 +245,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
   const plateCanvas = document.createElement('canvas');
   plateCanvas.width = 512;
   plateCanvas.height = 160;
-  const pctx = plateCanvas.getContext('2d');
+  const pctx = plateCanvas.getContext('2d', { willReadFrequently: true });
   const plateTexture = new THREE.CanvasTexture(plateCanvas);
   // Redrawn whenever the regime changes, so the plate always names the current pattern.
   const drawPlate = () => {

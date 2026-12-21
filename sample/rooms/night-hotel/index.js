@@ -41,7 +41,7 @@ function applyArtTexture(map,url,ink=null,mirror=1){
  let disposed=false;map.addEventListener('dispose',()=>{disposed=true;});
  const draw=()=>{
   if(disposed)return;
-  const ctx=map.image.getContext('2d'),w=map.image.width,h=map.image.height;
+  const ctx=map.image.getContext('2d', { willReadFrequently: true }),w=map.image.width,h=map.image.height;
   ctx.save();ctx.globalAlpha=1;ctx.imageSmoothingEnabled=!ink;
   if(mirror===-1){ctx.translate(w,0);ctx.scale(-1,1);}
   ctx.drawImage(img,0,0,w,h);
@@ -355,7 +355,7 @@ function plaque(parent, text, x, y, z, width = 0.52, mirror = 1) {
   map.addEventListener('dispose',()=>{disposed=true;});
   document.fonts?.load('600 64px "Night Hotel Display"',text).then(()=>{
     if(disposed)return;
-    paint(map.image.getContext('2d'));
+    paint(map.image.getContext('2d', { willReadFrequently: true }));
     map.needsUpdate=true;
   }).catch(()=>{});
   return box(parent, new THREE.MeshBasicMaterial({ map }), x, y, z, width, width * 0.48, 0.025);
@@ -1085,7 +1085,7 @@ function* buildHotelRoomSteps(group, palette, number, plan, layout) {
       };
       const monitor=texture(ctx=>paintTerminal(ctx,'classic'));
       let displayed='classic';
-      terminalDisplay=mode=>{if(mode===displayed)return;displayed=mode;paintTerminal(monitor.image.getContext('2d'),mode);monitor.needsUpdate=true;};
+      terminalDisplay=mode=>{if(mode===displayed)return;displayed=mode;paintTerminal(monitor.image.getContext('2d', { willReadFrequently: true }),mode);monitor.needsUpdate=true;};
       box(group,new THREE.MeshBasicMaterial({map:orientTextTexture(monitor,plan.mirror)}),-2.15,1.54,-2.033,.56,.35,.01);
       box(group,new THREE.MeshBasicMaterial({color:0xc4a371}),-1.86,1.32,-2.057,.025,.018,.015);
       for(let i=0;i<5;i++)box(group,bezel,-2.15+(i-2)*.047,1.77,-2.23,.018,.006,.13);

@@ -149,3 +149,14 @@ URLだけで全てを決めず、World IDとEndpointを分ける。ドメイン�
 - [Velocity Player Information Forwarding](https://docs.papermc.io/velocity/player-information-forwarding/) — ProxyからBackendへプレイヤー情報を安全に転送する際の方式と注意点。
 - [Velocity Security](https://docs.papermc.io/velocity/security/) — Backendを直接公開しないこと、Proxy forwardingとFirewall等の防御。
 - [Velocity Server Compatibility](https://docs.papermc.io/velocity/server-compatibility/) — ProxyとBackendの互換性、Proxy chainingの制約。
+
+## ローカルエリア間の遷移（方針）
+
+現行のWhich Shojiでは、庭園の入口は `portal:enter` でゲームを初期化し、場所メニューはエリアIDのみを変更して庭園側の座標を設定していた。座標系と初期化の経路が分離しているため、ロビーに入れず暗い空間が表示された。
+
+v2では物理Portal、場所メニュー、再スポーン、招待等を同じ遷移要求に統合する。要求は `Destination { worldId, areaId, spawnId }` を指定し、座標・向き・初期状態は到着側が解決する。Doorのアニメーションやロード表示は要求方法に応じたPresentationとし、論理的な入退室の状態遷移・検証は共通にする。
+
+- 遷移先の存在、参加条件、Spawnの床・衝突・空間範囲、必要なStateを検証する。
+- 遷移中は重複要求を防ぎ、元エリアの操作・姿勢・ゲームセッション・描画プロファイルを終了または保留する。
+- 遷移先の準備後に現在AreaとSpawn/Stateを整合した状態で確定する。失敗時は元の安全な位置・参加状態を維持するか、明示的な復旧先を返す。
+- 同じDestinationを異なるUIから選んでも同じ初期状態・参加規則になることを、自動テストで確認する。マルチ参加・途中離脱・再挑戦・不正なSpawnも対象とする。

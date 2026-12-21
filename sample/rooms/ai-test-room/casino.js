@@ -1,3 +1,4 @@
+import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import * as THREE from 'three';
 import { createShojiMaterials } from '../which-shoji/materials.js';
 import { createGardenMaterials, masonryMaterial } from '../garden/materials.js';
@@ -224,14 +225,14 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   }
   const entrySignCanvas = document.createElement('canvas');
   entrySignCanvas.width = 512; entrySignCanvas.height = 128;
-  const entryCtx = entrySignCanvas.getContext('2d');
+  const entryCtx = entrySignCanvas.getContext('2d', { willReadFrequently: true });
   entryCtx.clearRect(0, 0, 512, 128);
   entryCtx.textAlign = 'center';
   entryCtx.textBaseline = 'middle';
   entryCtx.fillStyle = '#f1dfb9';
   entryCtx.font = 'bold 64px Georgia';
   entryCtx.fillText('黄金ホール', 256, 64);
-  const entrySignTexture = new THREE.CanvasTexture(entrySignCanvas);
+  const entrySignTexture = staticCanvasTexture(entrySignCanvas);
   entrySignTexture.colorSpace = THREE.SRGBColorSpace;
   addMesh(new THREE.PlaneGeometry(3.25, 0.82),
     new THREE.MeshBasicMaterial({ map: entrySignTexture, transparent: true, side: THREE.DoubleSide }), -7.17, 3.02, -18, Math.PI / 2);
@@ -247,7 +248,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   let lastResult = '—';
   const updateBoard = () => {
     const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 320;
-    const c = canvas.getContext('2d');
+    const c = canvas.getContext('2d', { willReadFrequently: true });
     const g = c.createLinearGradient(0, 0, 1024, 320);
     g.addColorStop(0, '#11131e'); g.addColorStop(0.5, '#272035'); g.addColorStop(1, '#11131e');
     c.fillStyle = g; c.fillRect(0, 0, 1024, 320);
@@ -389,7 +390,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
       reelHousing.add(reel);
       for (let symbolIndex = 0; symbolIndex < symbols.length; symbolIndex++) {
         const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
         const faceGradient = ctx.createLinearGradient(0, 0, 0, 128);
         faceGradient.addColorStop(0, '#fffaf0');
         faceGradient.addColorStop(0.5, '#f8edcf');
@@ -552,7 +553,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   const rouletteHistory = [];
   const historyCanvas = document.createElement('canvas');
   historyCanvas.width = 640; historyCanvas.height = 96;
-  const historyCtx = historyCanvas.getContext('2d');
+  const historyCtx = historyCanvas.getContext('2d', { willReadFrequently: true });
   const historyTexture = new THREE.CanvasTexture(historyCanvas);
   historyTexture.colorSpace = THREE.SRGBColorSpace;
   const drawRouletteHistory = () => {
@@ -686,7 +687,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   const dealingCards = [];
   const drawCard = (dx, dz, value, suit, index, hand, faceDown = false) => {
     const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 180;
-    const c = canvas.getContext('2d');
+    const c = canvas.getContext('2d', { willReadFrequently: true });
     if (faceDown) {
       const back = c.createLinearGradient(0, 0, 128, 180);
       back.addColorStop(0, '#8b173b'); back.addColorStop(1, '#4a1428');
@@ -1097,7 +1098,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   decorKit.box(-7.54, 2.20, -21.4, 0.06, 0.78, 1.58, shoji.hinoki);
   const cashierCanvas = document.createElement('canvas');
   cashierCanvas.width = 512; cashierCanvas.height = 256;
-  const cashierCtx = cashierCanvas.getContext('2d');
+  const cashierCtx = cashierCanvas.getContext('2d', { willReadFrequently: true });
   cashierCtx.fillStyle = '#2a1722'; cashierCtx.fillRect(0, 0, 512, 256);
   cashierCtx.strokeStyle = '#d6ad65'; cashierCtx.lineWidth = 9; cashierCtx.strokeRect(12, 12, 488, 232);
   cashierCtx.textAlign = 'center'; cashierCtx.textBaseline = 'middle';

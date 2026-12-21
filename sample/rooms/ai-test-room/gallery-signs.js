@@ -1,3 +1,4 @@
+import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import * as THREE from 'three';
 import { ROOMS, ROOM_SIZE, roomPoint } from './layout.js';
 
@@ -8,7 +9,7 @@ export function createGalleryCredits({ x, z, group, wood, canvasTexture }) {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 160;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#f7ecd2';
     ctx.fillRect(0, 0, 512, 160);
     ctx.strokeStyle = '#79583e';
@@ -41,7 +42,7 @@ export function createGalleryCredits({ x, z, group, wood, canvasTexture }) {
       ctx.font = 'bold 58px sans-serif';
       ctx.fillText(lines[0] || 'Muse 作', 160, 88, 330);
     }
-    const texture = new THREE.CanvasTexture(canvas);
+    const texture = staticCanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
     const face = new THREE.MeshBasicMaterial({ map: texture });

@@ -158,6 +158,12 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
       armed = true;
     },
     waiting: () => steps !== null,
+    invalidate() {
+      steps = null;
+      checked = null;
+      shadows?.dispose();
+      shadows = null;
+    },
     // フック render:frame に渡す。描く関数を包む
     wrap(draw, camera) {
       if (!armed || background) return draw;

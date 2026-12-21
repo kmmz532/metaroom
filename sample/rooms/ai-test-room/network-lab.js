@@ -432,7 +432,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     const canvas = document.createElement('canvas');
     canvas.width = 1024;
     canvas.height = 320;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#172833';
     ctx.fillRect(0, 0, 1024, 320);
     ctx.strokeStyle = '#b58a4c';
@@ -465,7 +465,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   const statusCanvas = document.createElement('canvas');
   statusCanvas.width = 1536;
   statusCanvas.height = 512;
-  const statusCtx = statusCanvas.getContext('2d');
+  const statusCtx = statusCanvas.getContext('2d', { willReadFrequently: true });
   const statusTexture = new THREE.CanvasTexture(statusCanvas);
   statusTexture.colorSpace = THREE.SRGBColorSpace;
   statusTexture.anisotropy = 4;
@@ -904,7 +904,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   const terminalTexture = new THREE.CanvasTexture(terminalScreen);
   terminalTexture.colorSpace = THREE.SRGBColorSpace;
   const drawTerminal = () => {
-    const ctx = terminalScreen.getContext('2d');
+    const ctx = terminalScreen.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#0b2436'; ctx.fillRect(0, 0, 640, 480);
     ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 8;
     ctx.strokeRect(10, 10, 620, 460);
@@ -942,7 +942,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   const boxLabelTexture = new THREE.CanvasTexture(boxLabelCanvas);
   boxLabelTexture.colorSpace = THREE.SRGBColorSpace;
   const drawBoxLabel = () => {
-    const ctx = boxLabelCanvas.getContext('2d');
+    const ctx = boxLabelCanvas.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#b98a56'; ctx.fillRect(0, 0, 256, 256);
     ctx.fillStyle = '#a67c4a'; ctx.fillRect(112, 0, 32, 256);
     ctx.fillStyle = '#fff7e6'; ctx.fillRect(38, 78, 180, 100);

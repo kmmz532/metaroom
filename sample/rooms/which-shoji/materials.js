@@ -1,3 +1,4 @@
+import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import * as THREE from 'three';
 import { proceduralTexture } from 'metaroom/procedural-texture.js';
 import { surface } from '../surfaces.js';
@@ -120,7 +121,7 @@ export function makeSign(text, { wood = false, background = wood ? '#dcb987' : '
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, width, height);
   for (let i = 0; i < 46; i++) {
@@ -143,7 +144,7 @@ export function makeSign(text, { wood = false, background = wood ? '#dcb987' : '
     ctx.font = 'bold ' + Math.round(height * .56) + 'px ' + MINCHO;
   }
   ctx.fillText(text, width / 2, height * (ruby ? .60 : .5), width - 30);
-  const map = new THREE.CanvasTexture(canvas);
+  const map = staticCanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshStandardMaterial({ map, color: 0xcfc6b4, roughness: .9, side: THREE.DoubleSide });
 }
@@ -152,7 +153,7 @@ export function makeSign(text, { wood = false, background = wood ? '#dcb987' : '
 export function makePresenceMaterial(kind = 'figure') {
   const canvas = document.createElement('canvas');
   canvas.width = 128; canvas.height = 256;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.fillStyle = '#05080b';
   if (kind === 'hands') {
     // Two reaching ink-stained hands, at deliberately uneven heights.
@@ -190,7 +191,7 @@ export function makePresenceMaterial(kind = 'figure') {
       ctx.beginPath(); ctx.ellipse(64, 63, 3, 5, 0, 0, Math.PI * 2); ctx.fill();
     }
   }
-  const map = new THREE.CanvasTexture(canvas);
+  const map = staticCanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide });
 }

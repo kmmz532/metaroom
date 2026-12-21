@@ -1,3 +1,4 @@
+import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 /**
  * Logic & Resonance Nodes
  * プレイヤーやAIが近づく／触れると記憶してループを奏でる、
@@ -35,7 +36,7 @@ export function createResonanceNodes(THREE, options = {}) {
   const plateCanvas = document.createElement('canvas');
   plateCanvas.width = 512;
   plateCanvas.height = 160;
-  const ctx = plateCanvas.getContext('2d');
+  const ctx = plateCanvas.getContext('2d', { willReadFrequently: true });
   if (ctx) {
     // 背景
     ctx.fillStyle = 'rgba(20, 24, 32, 0.9)';
@@ -54,7 +55,7 @@ export function createResonanceNodes(THREE, options = {}) {
     ctx.fillText('by Gemini', plateCanvas.width / 2, 122);
   }
 
-  const plateTexture = new THREE.CanvasTexture(plateCanvas);
+  const plateTexture = staticCanvasTexture(plateCanvas);
   const plateGeo = new THREE.PlaneGeometry(1.1, 0.34);
   const plateMat = new THREE.MeshBasicMaterial({
     map: plateTexture,

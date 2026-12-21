@@ -6,7 +6,8 @@ import portalGate from '../plugins/portal-gate/index.js';
 function setup(t, options) {
   const saved = { document: globalThis.document, Path2D: globalThis.Path2D };
   const written = [], requests = [];
-  const ctx = new Proxy({ measureText: (text) => ({ width: text.length * 60 }), fillText: (text) => written.push(text) },
+  const ctx = new Proxy({ measureText: (text) => ({ width: text.length * 60 }), fillText: (text) => written.push(text),
+    getImageData: (_x, _y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }) },
     { get: (target, key) => target[key] ?? (() => {}), set: () => true });
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
   globalThis.Path2D = class {};

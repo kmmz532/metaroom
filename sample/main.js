@@ -6,7 +6,6 @@ import * as THREE from 'three';
 import help from './plugins/help/index.js';
 import { createLobby } from './rooms/lobby/index.js';
 import { GARDEN, HOTEL_SITE } from './rooms/garden/index.js';
-import { RYOKAN_SITE } from './rooms/garden/ryokan-site.js';
 import { installGarden } from './rooms/garden/install.js';
 import { GATE_SITES } from './rooms/garden/gate-sites.js';
 import { installAiTestRoom, AI_TEST_AREA, AI_TEST_ORIGIN } from './rooms/ai-test-room/index.js';
@@ -356,35 +355,32 @@ document.getElementById('btn-settings').addEventListener('click', () => settings
 hooks.guard('menu:open', () => !roomDialog.open && !chatUi.overlay.isOpen());
 // 視点切り替えは右下の専用ボタンに集約し、メニューには場所移動を置く。
 const portalApi = host.plugins.get('portal');
-const SHOJI_GATE = { x: GARDEN.x + RYOKAN_SITE.x, z: GARDEN.z + RYOKAN_SITE.z };
+const canTravel = () => !portalApi.isUsing() && player.position.y === 0 &&
+  !movement.jump.active && !sitState.active && !movement.isProne();
+function leaveStages() {
+  me.interaction?.cancelApproach();
+  host.plugins.get('night-hotel').leave();
+  host.plugins.get(SHOJI_AREA).leave();
+}
 function travelTo(area, point, yaw = point.yaw ?? 0) {
-  if (portalApi.isUsing() || player.position.y !== 0 || sitState.active || movement.isProne()) {
+  if (!canTravel()) {
     showToast(t('sample.location.unavailable'));
     return;
   }
-  host.plugins.get('night-hotel').leave();
+  leaveStages();
   portalApi.setArea(area);
   player.position.set(point.x, 0, point.z);
   player.rotation.y = yaw;
   me.view.setYaw(yaw);
 }
-
-function visitWhichShoji() {
-  if (portalApi.area() === SHOJI_AREA) return;
-  if (portalApi.isUsing()) {
+function visitHorror(area) {
+  if (portalApi.area() === area) return;
+  if (!canTravel()) {
     showToast(t('sample.location.unavailable'));
     return;
   }
-  // Menu travel is an explicit relocation, not a physical doorway traversal.
-  // Leave the hotel first so its private room state and camera are restored,
-  // then place the player at the shoji entrance in the garden area.
-  host.plugins.get('night-hotel').leave();
-  portalApi.setArea('garden');
-  player.position.set(SHOJI_GATE.x, 0, SHOJI_GATE.z);
-  player.rotation.y = Math.PI;
-  me.view.setYaw(Math.PI);
-  portalApi.setArea(SHOJI_AREA);
-  player.position.set(SHOJI_GATE.x, 0, SHOJI_GATE.z);
+  leaveStages();
+  if (!host.plugins.get(area).visitFirstRoom()) showToast(t('sample.location.unavailable'));
 }
 hooks.filter('menu:items', (items) => items.map((item) => item.icon !== 'video' ? item : ({
   ...item,
@@ -395,10 +391,8 @@ hooks.filter('menu:items', (items) => items.map((item) => item.icon !== 'video' 
     { label: t('sample.location.lobby'), icon: 'door-open', active: portalApi.area() === 'room', run: () => travelTo('room', SPAWN, 0) },
     { label: t('sample.location.aiTest'), icon: 'flask-conical', active: portalApi.area() === AI_TEST_AREA, run: () => travelTo(AI_TEST_AREA, { x: AI_TEST_ORIGIN.x, z: AI_TEST_ORIGIN.z + 3.8 }, Math.PI) },
     { label: t('sample.location.factory'), icon: 'factory', active: portalApi.area() === FAMBIA_FACTORY_AREA, run: () => travelTo(FAMBIA_FACTORY_AREA, { x: FAMBIA_FACTORY_ORIGIN.x, z: FAMBIA_FACTORY_ORIGIN.z + 5 }, Math.PI) },
-    { label: t('sample.location.hotel'), icon: 'moon', active: portalApi.area() === 'night-hotel', run: () => {
-      if (!host.plugins.get('night-hotel').visitFirstRoom()) showToast(t('sample.location.unavailable'));
-    } },
-    { label: t('sample.location.shoji'), icon: 'door-open', active: portalApi.area() === SHOJI_AREA, run: visitWhichShoji },
+    { label: t('sample.location.hotel'), icon: 'moon', active: portalApi.area() === 'night-hotel', run: () => visitHorror('night-hotel') },
+    { label: t('sample.location.shoji'), icon: 'door-open', active: portalApi.area() === SHOJI_AREA, run: () => visitHorror(SHOJI_AREA) },
     { label: t('sample.world.clubroom'), icon: 'globe', run: () => {
       if (!host.plugins.get('world-link').use('clubroom')) showToast(t('sample.location.unavailable'));
     } }
@@ -420,7 +414,7 @@ host.menu.add('tools', () => [
   { label: t('sample.menu.respawn'), icon: 'house', order: 30, run: () => {
     const portalApi = host.plugins.get('portal');
     if (portalApi.isUsing()) return;
-    host.plugins.get('night-hotel').leave();
+    leaveStages();
     portalApi.setArea('room');
     player.position.copy(SPAWN);
   } }

@@ -1,10 +1,10 @@
 // 近くで実行できる操作（アクション）を1つ選ぶ。DOM と three.js に依存しない
 // 操作は登録先 interactable に { action(), stage? } で登録する。action() はそのときの操作を返す。
 // 1つの登録で複数の操作を出す場合は配列を返してもよい。操作の形は次のとおり。
-//   { target, margin?, reach?, verb, name?, run, available?, opensUi?, approach?, approachRange?, approachTarget?, approachStopDistance? }
+//   { target, interactionBounds?, margin?, reach?, verb, name?, run, available?, opensUi?, approach?, approachRange?, approachTarget?, approachStopDistance? }
 //   target: 位置（x と z、x と wz、position、getWorldPosition() を持つ物）
 //   margin: 物の大きさの分だけ距離を縮める値 / reach: 届く距離（省略すると既定の届く距離）
-//   approach: false なら自動接近しない / approachRange: 自動接近を始める最大距離（プレイヤー操作の既定 4.5 m）
+//   approach: false なら自動接近しない / approachRange: 自動接近を始める最大距離（プレイヤー操作の既定 2.5 m）
 //   approachTarget: 近づく立ち位置（位置または (playerPosition, action) => 位置）。省略すると target
 //   approachStopDistance: approachTarget から止まる距離（既定 0.2 m）
 // stage は判定の順番を表す。
@@ -15,7 +15,7 @@
 //
 // options
 //   registries: プラグインのホストの registries
-//   distanceTo(target): プレイヤーから target までの距離
+//   distanceTo(target, action): プレイヤーから target までの距離
 //   reach: 既定の届く距離。関数でもよい（座っている間は短くするなど）
 //   accept(action): 候補にするかを返す（省略可）。座っている間に使えない操作を除くなど
 //   facing(target): 省略可。向いている方向と target の方向がなす角の余弦（-1〜1）。距離が同じくらいなら、向いている方の操作を選ぶ
@@ -37,7 +37,8 @@ export function createActionFinder({ registries, distanceTo, reach = 1, approach
         let distance = 0;
         if (entry.stage !== 'first') {
           const limit = action.reach ?? defaultReach;
-          distance = distanceTo(action.target);
+          distance = distanceTo(action.target, action);
+          if (!Number.isFinite(distance)) continue;
           if (entry.stage === 'override') {
             if (distance > limit) continue;
           } else {
@@ -45,7 +46,7 @@ export function createActionFinder({ registries, distanceTo, reach = 1, approach
             // 手の届く距離ならそのまま実行し、それより遠くても approachRange 内なら候補にする。
             // approach: false は、離れた位置から自動接近しない操作。
             const approachLimit = action.approachRange ?? approachRange;
-            if (distance >= limit && (action.approach === false || distance >= approachLimit)) continue;
+            if (distance > limit && (action.approach === false || distance > approachLimit)) continue;
           }
         }
         if (action.available?.() === false || !accept(action)) continue;
@@ -64,7 +65,7 @@ export function createActionFinder({ registries, distanceTo, reach = 1, approach
       // 真後ろの物は、FACING_PENALTY（m）だけ遠くにあるものとして比べる
       const ordinary = list.filter(([entry]) => entry.stage !== 'fallback');
       for (const [, action, distance] of ordinary.length ? ordinary : list) {
-        const score = facing ? distance + ((1 - facing(action.target)) / 2) * FACING_PENALTY : distance;
+        const score = facing ? distance + ((1 - facing(action.target, action)) / 2) * FACING_PENALTY : distance;
         if (score < nearest) [best, nearest] = [action, score];
       }
     }

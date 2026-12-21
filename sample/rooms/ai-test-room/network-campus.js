@@ -1,3 +1,4 @@
+import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import * as THREE from 'three';
 import { createGardenMaterials } from '../garden/materials.js';
 import { bench, createKit, flowerBed, lamp, shrub } from '../garden/kit.js';
@@ -111,7 +112,7 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   const gateCanvas = document.createElement('canvas');
   gateCanvas.width = 1024;
   gateCanvas.height = 320;
-  const gateCtx = gateCanvas.getContext('2d');
+  const gateCtx = gateCanvas.getContext('2d', { willReadFrequently: true });
   const gateGradient = gateCtx.createLinearGradient(0, 0, 1024, 320);
   gateGradient.addColorStop(0, '#132a32');
   gateGradient.addColorStop(1, '#49615d');
@@ -127,7 +128,7 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   gateCtx.fillStyle = '#a9d6d0';
   gateCtx.font = 'bold 38px sans-serif';
   gateCtx.fillText('CASINO  •  NETWORK LAB', 512, 226);
-  const gateTexture = new THREE.CanvasTexture(gateCanvas);
+  const gateTexture = staticCanvasTexture(gateCanvas);
   gateTexture.colorSpace = THREE.SRGBColorSpace;
   const gateSign = new THREE.Mesh(
     new THREE.PlaneGeometry(4.8, 1.28),
@@ -241,7 +242,7 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   const directoryCanvas = document.createElement('canvas');
   directoryCanvas.width = 768;
   directoryCanvas.height = 384;
-  const directoryCtx = directoryCanvas.getContext('2d');
+  const directoryCtx = directoryCanvas.getContext('2d', { willReadFrequently: true });
   directoryCtx.fillStyle = '#172630';
   directoryCtx.fillRect(0, 0, 768, 384);
   directoryCtx.strokeStyle = '#d3b276';
@@ -256,7 +257,7 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   directoryCtx.fillText('NETWORK LAB  ←', 384, 190);
   directoryCtx.fillStyle = '#f2c67b';
   directoryCtx.fillText('GOLDEN HALL  ↓', 384, 284);
-  const directoryTexture = new THREE.CanvasTexture(directoryCanvas);
+  const directoryTexture = staticCanvasTexture(directoryCanvas);
   directoryTexture.colorSpace = THREE.SRGBColorSpace;
   const directory = new THREE.Mesh(
     new THREE.PlaneGeometry(3.8, 1.9),

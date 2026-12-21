@@ -8,7 +8,7 @@ import { createHotelChandelier } from '../hotel-chandelier.js';
 function canvasTexture(paint, repeat = 1) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
-  paint(canvas.getContext('2d'));
+  paint(canvas.getContext('2d', { willReadFrequently: true }));
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;

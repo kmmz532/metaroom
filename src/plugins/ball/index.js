@@ -25,7 +25,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
       const canvas = document.createElement('canvas');
       canvas.width = 512;
       canvas.height = 256;
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.fillStyle = color;
       ctx.fillRect(0, 0, 512, 256);
       ctx.strokeStyle = '#513b30';

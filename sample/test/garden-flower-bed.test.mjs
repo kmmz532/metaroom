@@ -19,6 +19,7 @@ function canvasStub(t) {
   const noop = () => {};
   const context = new Proxy({
     measureText: text => ({ width: text.length * 12 }),
+    getImageData: (_x, _y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
     createRadialGradient: () => ({ addColorStop: noop })
   }, { get: (target, key) => target[key] ?? noop });
   globalThis.document = { createElement: () => ({ getContext: () => context }) };

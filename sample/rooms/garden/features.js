@@ -1,3 +1,4 @@
+import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import * as THREE from 'three';
 import { seededRandom } from 'metaroom/procedural-texture.js';
 import { GARDEN, GARDEN_PATHS, PLACES, centerline, pathContains } from './layout.js';
@@ -242,7 +243,7 @@ export function stageScreen(kit) {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 576;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.fillStyle = '#101010';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.textAlign = 'center';
@@ -253,7 +254,7 @@ export function stageScreen(kit) {
   ctx.fillStyle = '#b0b0b0';
   ctx.font = '26px sans-serif';
   ctx.fillText('近づいて「ディスプレイを開く」を選択', canvas.width / 2, canvas.height / 2 + 30);
-  const idle = new THREE.CanvasTexture(canvas);
+  const idle = staticCanvasTexture(canvas);
   idle.colorSpace = THREE.SRGBColorSpace;
   const screen = kit.mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: idle }), x - 0.04, y, z);
   screen.rotation.y = -Math.PI / 2;

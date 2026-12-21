@@ -26,6 +26,7 @@ import { createTranslator, localeFromLanguage } from './i18n.js';
 import { createControls, updateKeyHints } from './input/controls.js';
 import { lang as coreLang } from './lang/index.js';
 import { createPluginHost } from './plugins.js';
+import { createCanvasTextureRecovery } from './canvas-texture.js';
 import { createAssets } from './assets.js';
 import { createShaders } from './shaders.js';
 import { createRenderPacer, RATES } from './render-pacing.js';
@@ -362,17 +363,37 @@ export function createMetaroom({
   const timer = new Timer();
   const pacer = createRenderPacer();
   const simulation = createSimulationClock((dt, info) => hooks.emit('simulation:tick', dt, info));
-  document.addEventListener('visibilitychange', () => {
+  const textureRecovery = createCanvasTextureRecovery(scene);
+  let contextLost = false;
+  function resumePresentation() {
     simulation.wake();
+    timer.reset();
+    quality.update(null);
+    pacer.touch(performance.now());
     hitchLog.skip();
     monitor?.skip();
+    textureRecovery.request();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) resumePresentation();
+    else simulation.wake();
   });
-  addEventListener('pageshow', event => { if(event.persisted)simulation.wake(); });
+  addEventListener('pageshow', event => { if (event.persisted) resumePresentation(); });
+  renderer.domElement.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    contextLost = true;
+  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    contextLost = false;
+    readiness.invalidate();
+    resumePresentation();
+  });
   for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'touchmove', 'resize'])
     addEventListener(event, () => pacer.touch(performance.now()), { capture: true, passive: true });
   function start(update = () => {}) {
     simulation.start();
     renderer.setAnimationLoop((time) => {
+      if (contextLost || (document.hidden && !renderer.xr.isPresenting)) return;
       let rate = Infinity;
       if (!renderer.xr.isPresenting) {
         if (frameRate.value === 'auto' && quality.state.quality !== 'high')
@@ -388,6 +409,7 @@ export function createMetaroom({
       hitchLog.measure(debugActive && monitor ? () => monitor.frame(run, { paced }) : run, { paced });
     });
     function step(time, rate) {
+      textureRecovery.update();
       timer.update(time);
       // 間引いている間の間隔は、GPU の負荷の判断に使わない
       quality.update(rate < RATES.active ? null : time);

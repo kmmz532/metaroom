@@ -14,7 +14,7 @@ MetaRoom の物理・衝突は、歩行、建築、家具配置、インタラ�
 - **Collision Resolution**：めり込みの解消や移動結果の補正。
 - **Character Controller**：プレイヤー入力から希望移動量を作り、衝突結果を考慮してアバターの歩行、段差、坂、接地、ジャンプを制御する。
 - **Physics Simulation**：質量、速度、重力、摩擦、反発、拘束などを使い、ボールや動く家具などの運動と相互作用を計算する。
-- **Spatial Query**：床面、支持面、Raycast、Shape Cast、Overlap、近傍などを問い合わせる。
+- **Spatial Query**：床面、支持面、Raycast、Shape Cast、Overlap、最短距離・最近接点、近傍などを問い合わせる。操作領域との接続は [interaction.md](interaction.md) を参照。
 - **Placement Validation**：家具などの配置・移動要求が許可されるか検証する。
 
 ### 具体例

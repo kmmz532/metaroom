@@ -10,7 +10,7 @@
 //     waypoint(from, position, destination): 省略可。次に向かう位置 { x, z }（既定は destination）。
 //       開口部へ斜めに寄るなど、まっすぐ歩けない場合に指定する
 //     canUse(): 省略可。そのときに使えるか
-//     approachRange: 操作を案内する距離（既定 4.5 m）
+//     approachRange: 操作を案内する距離（既定 2.5 m）
 //     prepare(dt, info): 省略可。通る前の動き（向きを変える・ドアを開けるなど）。終わったら true を返す
 //     finish(dt, info): 省略可。通った後の動き（ドアを閉めるなど）。終わったら true を返す
 //     teleport: true にすると、歩かずに destination へすぐ移る（離れた場所へつなぐポータルなど）
@@ -38,7 +38,7 @@ export function createPortals({
   canUse: canUseAll = () => true,
   advanceGait = () => {},
   speed = 1.6,
-  approachRange = 4.5,
+  approachRange = 2.5,
   hooks
 }) {
   let area = initialArea;
@@ -74,13 +74,14 @@ export function createPortals({
     return Boolean(canApproach(id) && distanceTo(portal) <= (portal.reach ?? 0.62));
   }
   // その場で使える出入口だけでなく、自動接近すれば使える出入口も選ぶ。
-  function approachable(maxDistance = approachRange) {
+  function approachable(maxDistance) {
     let best = null;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const portal of portals) {
       if (call(portal.auto) || !canApproach(portal.id)) continue;
       const distance = distanceTo(portal);
-      if (distance <= maxDistance && distance < bestDistance) {
+      const limit = Math.max(portal.reach ?? 0.62, maxDistance ?? portal.approachRange ?? approachRange);
+      if (distance <= limit && distance < bestDistance) {
         bestDistance = distance;
         best = portal;
       }
@@ -220,14 +221,15 @@ export default function portal({ actions = true, ...options }) {
         context.register('interactable', 'portal', {
           stage: 'first',
           action: () => {
-            const near = api.approachable(api.approachRange);
+            const near = api.approachable();
             if (!near) return null;
             const target = api.anchorPosition(near);
             return {
               target: target.clone?.() ?? target,
               reach: near.reach ?? 0.62,
               approach: true,
-              approachRange: api.approachRange,
+              approachRange: near.approachRange ?? api.approachRange,
+              available: () => api.canApproach(near.id),
               approachTarget: () => {
                 const current = api.anchorPosition(near);
                 return current.clone?.() ?? current;

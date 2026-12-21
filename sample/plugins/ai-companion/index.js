@@ -302,10 +302,11 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
       context.register('interactable', 'ai-companion', {
         stage: 'fallback',
         action: () =>
-          body?.isVisible()
+          body?.isVisible() && (body.record.action.area ?? null) === (player.areas.currentId() ?? null) &&
+            !body.record.action.concealed
             ? {
                 target: body.record.position,
-                reach: 1.2,
+                reach: 1.2, approach: false,
                 verb: t('aiCompanion.settings.open'),
                 name: displayName(),
                 opensUi: true,

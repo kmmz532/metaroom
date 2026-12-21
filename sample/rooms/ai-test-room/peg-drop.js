@@ -1,3 +1,4 @@
+import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 import { pegBoardTexture } from './texture-utils.js';
@@ -175,7 +176,7 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
   const scoreCanvas = document.createElement('canvas');
   scoreCanvas.width = 512;
   scoreCanvas.height = 160;
-  const sctx = scoreCanvas.getContext('2d');
+  const sctx = scoreCanvas.getContext('2d', { willReadFrequently: true });
   const scoreTexture = new THREE.CanvasTexture(scoreCanvas);
   const scoreboard = new THREE.Mesh(
     new THREE.PlaneGeometry(0.9, 0.28),
@@ -188,7 +189,7 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
   const plateCanvas = document.createElement('canvas');
   plateCanvas.width = 512;
   plateCanvas.height = 160;
-  const pctx = plateCanvas.getContext('2d');
+  const pctx = plateCanvas.getContext('2d', { willReadFrequently: true });
   pctx.fillStyle = 'rgba(20, 24, 32, 0.9)';
   pctx.fillRect(0, 0, 512, 160);
   pctx.strokeStyle = '#7fe0b0';
@@ -203,7 +204,7 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
   pctx.fillText('by Claude Haiku 5.5', 256, 116);
   const plate = new THREE.Mesh(
     new THREE.PlaneGeometry(0.6, 0.19),
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(plateCanvas), side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ map: staticCanvasTexture(plateCanvas), side: THREE.DoubleSide })
   );
   plate.position.set(bx - W / 2 - 0.42, 0.95, bz + 0.02);
   group.add(plate);
