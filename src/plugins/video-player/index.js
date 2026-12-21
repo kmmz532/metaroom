@@ -522,7 +522,10 @@ export default function videoPlayer() {
         return state ? !state.paused : Boolean(screens.get(id)?.element);
       });
       let lastSync = 0;
-      context.on('frame', () => {
+      // Lifecycle cleanup and shared-media synchronization do not need rendered
+      // frames. Keep them on the simulation clock so hidden screens are cleaned
+      // up even when visible playback is no longer keeping the Animation Loop awake.
+      context.hooks.on('simulation:tick', () => {
         const now = Date.now();
         if (operating && (!operating.wrapper.isConnected || !isShown(screens.get(operating.id)?.mesh))) exitOperation();
         for (const id of playing) if (!isShown(screens.get(id)?.mesh)) { stopLocal(id); sources.delete(id); }
@@ -534,7 +537,9 @@ export default function videoPlayer() {
           lastSync = now;
           for (const [id, follower] of followers) if (operating?.id !== id && !videos.get(id)?.controls) follower.sync();
         }
-      }, { active: hasVisiblePlayback });
+      });
+      // A visible playing screen needs a rendered frame to refresh its video texture.
+      context.on('frame', () => {}, { active: hasVisiblePlayback });
       context.onDispose(() => {
         exitOperation();
         window.removeEventListener('keydown', escapeOperation);
