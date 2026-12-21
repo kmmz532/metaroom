@@ -66,3 +66,10 @@ test('host diagnostics list plugins, manifests and registration counts', () => {
   assert.deepEqual(rows[1].requires, ['plain']);
   assert.ok(rows[1].registrations >= 1);
 });
+
+test('collider height audit reports unspecified heights without blocking registration', () => {
+  const host = createPluginHost({});
+  host.colliders.add({ id: 'wall', fullHeight: true });
+  host.colliders.add({ id: 'guard' });
+  assert.deepEqual(host.colliderHeightAudit(), { total: 2, unspecified: 1, ids: ['guard'] });
+});

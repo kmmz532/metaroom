@@ -3,6 +3,7 @@
 
 import { orderPlugins } from './plugin-order.js';
 import { checkManifest } from './plugin-manifest.js';
+import { auditColliderHeights } from './world/placement.js';
 
 // 登録した項目の一覧。add は登録を取り消す関数を返す
 export function createRegistry() {
@@ -398,6 +399,10 @@ export function createPluginHost(services = {}) {
     apiRange: record.manifest?.requires?.metaroomApi ?? null,
     registrations: record.disposers.length
   }));
+
+  // 高さ無指定の当たり判定の監査（physics-and-collision.md）。
+  // 強制の前に実数を出すための診断で、登録自体は止めない。
+  host.colliderHeightAudit = () => auditColliderHeights(host.colliders.list());
 
   // 非同期の setup がすべて終わるまで待つ
   host.ready = () => Promise.all(pending).then(() => host);
