@@ -146,6 +146,8 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     }
   };
   const randomSpot = () => ({ cx: Math.floor(Math.random() * SIZE), cy: Math.floor(Math.random() * SIZE) });
+  // Mirror the ink across the centre to create a bilateral composition.
+  const mirrorSpot = (cx, cy) => ({ cx: SIZE - 1 - cx, cy });
   for (let i = 0; i < 3; i++) {
     const { cx, cy } = randomSpot();
     seed(cx, cy, 3 + Math.floor(Math.random() * 3));
@@ -417,6 +419,20 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
       }));
     }
   }
+
+  // A separate composition tool uses the existing networked ink action twice.
+  exhibit('ai-test-reaction-table-mirror', () => ({
+    target: { x: x + table.x - 1.35, z: z + table.z },
+    reach: 0.4,
+    name: 'Reaction Table: Mirror',
+    verb: 'Drop mirrored ink',
+    run: () => {
+      const { cx, cy } = randomSpot();
+      const mirror = mirrorSpot(cx, cy);
+      dropInk(cx, cy);
+      dropInk(mirror.cx, mirror.cy);
+    },
+  }));
 
   // Two operable points on either side of the table: one drops ink, the other changes the regime.
   exhibit('ai-test-reaction-table-ink', () => ({
