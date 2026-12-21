@@ -1,7 +1,7 @@
 // 標準アバターのカスタマイズの画面。画面の端に開き、アバターを正面から見ながら変更する。
 // 背景のドラッグで視点を回せる。変更はその場で反映・保存する
 import { createColorWheel } from './color-wheel.js';
-import { wornZones } from '../../avatar/avatar-customize.js';
+import { wornZones } from './model.js';
 import { createElement as el } from '../../util.js';
 import { openBesideAvatar } from '../../ui/side-dialog.js';
 
@@ -161,20 +161,21 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   }
   const actions = el('div', 'side-dialog-choices');
   actions.append(resetAll);
-  if (customization.exportSource) {
+  const exportSource = () => customization.sourceFiles.find(({ name }) => /\.vrm$/i.test(name))?.blob;
+  if (exportSource()) {
     const save = el('button', 'btn', { type: 'button', textContent: text('export') });
     const status = el('div');
     status.setAttribute('role', 'status');
     save.addEventListener('click', async () => {
       if (avatar.customization?.definition !== definition) return;
-      const source = customization.exportSource;
+      const source = exportSource();
       if (!source) return;
       const value = customization.value;
       const name = avatar.name.replace(/[\\/:*?"<>|]/g, '_').trim() || 'avatar';
       save.disabled = true;
       status.textContent = text('exportBusy');
       try {
-        const { exportCustomizedVrm } = await import('../../avatar/avatar-vrm-export.js');
+        const { exportCustomizedVrm } = await import('./vrm-export.js');
         const file = await exportCustomizedVrm(await source.arrayBuffer(), value);
         const link = el('a', '', { href: URL.createObjectURL(file), download: `${name}.vrm` });
         link.click();

@@ -1,4 +1,4 @@
-import { cleanCustomValue, customizationMorphs, customizationPalette, recolorPixels, visibleNodes } from './avatar-customize.js';
+import { cleanCustomValue, customizationMorphs, customizationPalette, recolorPixels, visibleNodes } from './model.js';
 
 const GLB = 0x46546c67;
 const JSON_CHUNK = 0x4e4f534a;

@@ -5,7 +5,7 @@ import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import sharp from 'sharp';
 import { Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { exportCustomizedVrm } from '../../src/avatar/avatar-vrm-export.js';
+import { exportCustomizedVrm } from '../../src/plugins/avatar-customize/vrm-export.js';
 
 const documentOf = (bytes) => {
   const view = new DataView(bytes);

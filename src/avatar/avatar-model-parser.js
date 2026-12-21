@@ -2,7 +2,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { isExpressionMorph } from '@metaroom/avatar/avatar-expression-state.js';
 import { hideInactiveObjects } from '@metaroom/avatar/avatar-unity.js';
-import { readCustomization } from './avatar-customize.js';
 
 // Parse a model independently of player state, UI and persistence.
 export async function parseAvatarModel({target, manager, urlByName, textures, unityModel, blendShapeDefaults, loadingUI, nextFrame}) {
@@ -22,7 +21,7 @@ export async function parseAvatarModel({target, manager, urlByName, textures, un
     }
     const vrm = gltf.userData.vrm || null;
     if (vrm) VRMUtils.rotateVRM0(vrm);
-    return { model: vrm ? vrm.scene : gltf.scene, vrm, definition: readCustomization(gltf.parser) };
+    return { model: vrm ? vrm.scene : gltf.scene, vrm, parser: gltf.parser };
   } else if (ext === 'fbx') {
     // FBX と MMD の読み込み処理は大きいため、使うときだけ取得する。FBXLoader はシェイプキーの生成を省ける改変版
     const { FBXLoader } = await import('@metaroom/avatar/vendor/FBXLoader.js');

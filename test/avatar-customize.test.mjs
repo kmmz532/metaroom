@@ -7,7 +7,7 @@ import {
   readCustomValue,
   recolorPixels,
   wornZones
-} from '../src/avatar/avatar-customize.js';
+} from '../src/plugins/avatar-customize/model.js';
 import { hexToHsv, hsvToHex } from '../src/plugins/avatar-customize/color-wheel.js';
 
 const definition = {

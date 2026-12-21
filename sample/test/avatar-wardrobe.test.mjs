@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { createSharedExpressions } from '@metaroom/avatar/avatar-vrm-runtime.js';
 import { adjustableExpressions, collectExpressions } from '@metaroom/avatar/avatar-expression-state.js';
-import { createCustomizer, readCustomization } from '../../src/avatar/avatar-customize.js';
+import { createCustomizer, readCustomization } from '../../src/plugins/avatar-customize/model.js';
 import { annotateSharedGaze } from '../../src/avatar/shared-gaze.js';
 
 for (const name of ['kernel', 'pixel', 'shell', 'voxel']) {
