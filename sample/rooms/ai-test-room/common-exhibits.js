@@ -24,9 +24,17 @@ export function installCommonExhibits({ x, z, group, box, material, canvasTextur
       ctx.fillStyle = '#604c35';
       ctx.font = 'bold 30px serif';
       ctx.fillText(String(page + 1).padStart(2, '0'), 28, 48);
-      for (let line = 0; line < 7; line++) {
-        ctx.fillRect(28, 72 + line * 22, 150 + ((line * 37 + page * 53) % 65), 3);
-      }
+      const entries = [
+        ['DAY 01', 'The ridge is silent.', 'I followed the river', 'until the snow began.', 'A light below the pass', 'looks like shelter.'],
+        ['DAY 02', 'My compass turns', 'toward the valley.', 'The stars disagree.', 'I marked the bearing', 'before dawn.'],
+        ['DAY 03', 'Found an empty cabin.', 'Someone left a lamp.', 'I will keep it lit', 'for the next traveler.', 'Leave this book here.']
+      ];
+      ctx.font = 'bold 17px serif';
+      ctx.fillText(entries[page][0], 28, 75);
+      ctx.font = '16px serif';
+      entries[page].slice(1).forEach((line, i) => {
+        ctx.fillText(line, 28, 101 + i * 22);
+      });
       ctx.strokeStyle = '#604c35';
       ctx.lineWidth = 5;
       ctx.beginPath();
