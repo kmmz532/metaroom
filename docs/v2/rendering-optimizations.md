@@ -190,6 +190,21 @@ Occlusion Cullingは、カメラから見て遮蔽物の後ろに完全に隠れ
 
 **結論：既存のArea / Portal構造を活用する価値は高い。ただし、最初に作るべきものは汎用Occlusion Cullingではなく、開口形状を持つPortalを使った保守的なArea-level Visibility判定である。** 既存のArea Visibilityを置き換えず、計測モードから追加するのが安全。
 
+#### 計測専用モードの実装状況
+
+最初の計測段階を実装した。`src/world/area-visibility-diagnostics.js` がPortal接続を深さ2まで探索し、最大64 Areaで打ち切る候補計算を行う。現在Areaと移動先Areaを探索の起点とし、登録済みAreaだけを対象にする。
+
+`?debug=1` のデバッグレポート／JSON詳細に、次の値を出す。
+
+- Portal接続から得た候補Area数と候補ID
+- 現在 `group.visible === true` のArea数とID
+- 候補だが現在非表示のArea、および候補外なのに表示中のArea
+- 探索時間、Portal数、探索上限に達したか
+
+この処理は診断時にだけ実行し、Areaの表示状態やSceneを変更しない。既存の `area:visible` Hookにも介入しない。候補はPortalの接続グラフだけから求めるため、開口部が見えるか、扉が開いているか、壁に遮られているかは判定しない。したがって、候補数をそのまま「実際に見えるArea数」や「削減可能な描画数」と解釈してはならない。
+
+この段階では計測ロジックの単体テストまで。実際のRoomでの数値確認と、開口形状を使う次段階のPrototypeは未実施。
+
 ### 3.3 Three.jsだけでは提供されない、またはアプリ側の責務になるもの
 
 - **Occlusion Culling**: 上記のとおり、汎用の自動遮蔽カリングは提供されない。Portal/Roomグラフ、CPUの簡易遮蔽、GPU Query/Hi-Z等の方式を選び、誤って見える物を消さない仕組みが必要。
