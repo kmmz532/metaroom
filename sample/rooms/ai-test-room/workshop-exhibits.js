@@ -266,7 +266,7 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
         phase = 'input'; elapsed = 0; paint(-1);
         indicator.material.color.setHex(0x75d9e8);
       } else paint(elapsed % interval < interval * 0.625 ? sequence[step] : -1);
-    });
+    }, { active: () => group.visible });
     for (let i = 0; i < tiles.length; i++) {
       exhibit('ai-test-memory-' + i, () => ({
         target: { x: x + table.x + (i - 1) * 0.75, z: z + table.z + 1.05 },
@@ -369,7 +369,7 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
         prop.rotation.y = Math.sin(phase * 0.5) * [0.45, 0.8, 0.25][sceneIndex];
         prop.rotation.z = sceneIndex === 0 ? Math.sin(phase) * 0.12 : 0;
       });
-    });
+    }, { active: () => group.visible && tempos[tempoIndex] !== 0 });
     // Lighting is a separate artistic choice and never changes the room lighting.
     const lighting = [
       { label: '☀', tint: 0xffffff, glow: 0 },
