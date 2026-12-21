@@ -59,7 +59,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   }
   hooks.on('frame', dt => {
     if (group.visible) resonance.update(dt);
-  });
+  }, { active: () => group.visible });
   const material = color => new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
   const wall = material(0x263746), trim = material(0x8ab8c1);
   const box = (dx, y, dz, w, h, d, mat) => {
