@@ -159,5 +159,24 @@ export function buildLayout({ x, z, box, material }) {
       }
     }
   }
+  // Gallery identity plaques: repeated geometric motifs identify each room
+  // independently of floor colour. Mounted high on the outer wall, away
+  // from doorways and exhibit interaction targets.
+  const plaque = material(0x182b38);
+  const glyph = material(0xc4dce0);
+  for (let row = 0; row < 4; row++) {
+    for (const column of [0, 1]) {
+      if (column === 0 && row === 1) continue;
+      const edgeX = column === 0 ? -5.88 : 17.88;
+      const centerZ = -ROOM_SIZE * row + 3.6;
+      box(edgeX, 2.62, centerZ, 0.06, 0.42, 0.72, plaque);
+      const faceX = edgeX + (column === 0 ? 0.035 : -0.035);
+      for (let bit = 0; bit < 3; bit++) {
+        const filled = ((row + column * 4) & (1 << bit)) !== 0;
+        box(faceX, 2.62, centerZ + (bit - 1) * 0.19,
+          0.012, filled ? 0.25 : 0.08, 0.10, glyph);
+      }
+    }
+  }
   return partitions;
 }
