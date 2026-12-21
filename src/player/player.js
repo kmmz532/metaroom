@@ -854,11 +854,33 @@ export function createPlayer(
     hooks.emit('player:before-update', dt);
     heldAim.update(dt);
     const move = readMove();
+    const blendBefore = [
+      movement.state.crouchBlend,
+      movement.state.deepCrouchBlend,
+      movement.state.proneBlend,
+      sitState.blend
+    ];
     const moving = hooks.applyFilters('player:walking', step(dt, move), dt);
+    const blendTransition = blendBefore.some((value, index) =>
+      Math.abs(value - [
+        movement.state.crouchBlend,
+        movement.state.deepCrouchBlend,
+        movement.state.proneBlend,
+        sitState.blend
+      ][index]) > 1e-4
+    );
+    const photoCameraMoving = photo.state.active && !photo.state.movesAvatar &&
+      (keyboard.bindingHeld('jump') || keyboard.bindingHeld('sneak'));
+    const heldAimMoving = ['heldUp', 'heldDown', 'heldLeft', 'heldRight', 'heldTiltLeft', 'heldTiltRight']
+      .some((id) => keyboard.bindingHeld(id));
     const movementActive = Boolean(
       moving ||
       movement.jump.active ||
+      sitState.active && sitState.phase !== 'seated' ||
+      blendTransition ||
       portal()?.current() ||
+      photoCameraMoving ||
+      heldAimMoving ||
       (movesCamera() && (Math.abs(move.forward) > 0.01 || Math.abs(move.right) > 0.01))
     );
     if (movementActive && !releaseMovementRendering)
