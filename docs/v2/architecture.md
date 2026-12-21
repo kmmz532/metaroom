@@ -17,7 +17,7 @@ MetaRoom
 │   └── Content Loader
 ├── World Runtime
 │   ├── World / Room / Entity State
-│   ├── Command Validation / Simulation
+│   ├── WorldAction Validation / Simulation
 │   └── Snapshot / Event
 ├── Transport
 │   ├── Local Direct Calls
@@ -61,7 +61,7 @@ Worldの論理的な正本とルールを扱う。
 
 - 外部バックエンドなしでWorldを実行できる。
 - 同一プロセス内は直接関数呼び出しを使い、ローカルのためだけにHTTP / WebSocketを挟まない。
-- Remoteと同じ意味のCommand / Event / Snapshot契約を扱う。
+- Remoteと同じ意味のWorldAction / Event / Snapshot契約を扱う。
 
 ### RemoteWorldServer
 
@@ -75,24 +75,24 @@ Clientとは別プロセスで動くWorld Runtime。
 
 共有状態を変更する操作では、必要に応じて次の流れを使う。
 
-1. Client等がCommand（変更要求）を送る。
+1. Client等がWorldAction（変更要求）を送る。
 2. Runtime / Authorityが送信元、対象、権限、前提条件、状態Version等を検証する。
 3. 成功した変更をStateへ適用する。
 4. 確定した出来事をEventとして通知し、必要なSnapshot / Deltaを配信する。
 5. Client Presentationが論理状態を表示へ反映する。
 
-Commandは要求、Eventは確定後の出来事、Stateは現在の論理状態、Snapshotはある時点の状態、Deltaはその差分を表す。全てのUI操作をCommand化することや、全状態をイベントソーシングにすることは前提にしない。
+WorldActionは要求、Eventは確定後の出来事、Stateは現在の論理状態、Snapshotはある時点の状態、Deltaはその差分を表す。全てのUI操作をWorldAction化することや、全状態をイベントソーシングにすることは前提にしない。
 
 ### V2-05のLocal proof（初期実装）
 
-`src/world/world-runtime.js` の `WorldRuntime` が、World ID、Object ID / Type ID、個体ごとのVersionと不変のStateを所有する。Three.js・DOM・Plugin Host・Transportには依存しない。各型のルールは登録時にState validatorとCommand handlerを渡す。基準Worldの扉については `experiments/v2-baseline/device-state.js` が型固有のルールを定義し、Coreに扉固有の条件を追加しない。
+`src/world/world-runtime.js` の `WorldRuntime` が、World ID、Object ID / Type ID、個体ごとのVersionと不変のStateを所有する。Three.js・DOM・Plugin Host・Transportには依存しない。各型のルールは登録時にState validatorとWorldAction handlerを渡す。基準Worldの扉については `experiments/v2-baseline/device-state.js` が型固有のルールを定義し、Coreに扉固有の条件を追加しない。
 
 - `registerObject({ id, typeId, initialState, validate, commands })`：初期Stateを検証して独立した個体を登録。ルール定義と保存・通信対象のデータを分ける。
 - `read(id)`：凍結された `{ id, typeId, version, state }` を返す。直接変更はできない。
-- `execute({ worldId, objectId, type, expectedVersion, payload })`：対象、Command、Version、payload、変更後Stateを検証。成功時にStateとVersionを確定してEventを通知する。拒否は言語非依存のcodeを返し、State/Versionを変更しない。同じStateを返す明示的なno-opはVersionを進めない。
-- `subscribe(listener)`：確定後のEvent（World ID、Command type、ObjectのState/Version）を購読する。解除関数を返す。通知の失敗では確定済みStateを戻さず、失敗数を実行結果に含める。Command中の再入実行は拒否する。
+- `perform({ worldId, objectId, actionType, expectedVersion, payload })`：対象、WorldAction、Version、payload、変更後Stateを検証。成功時にStateとVersionを確定してEventを通知する。拒否は言語非依存のcodeを返し、State/Versionを変更しない。同じStateを返す明示的なno-opはVersionを進めない。
+- `subscribe(listener)`：確定後のEvent（World ID、WorldAction type、ObjectのState/Version）を購読する。解除関数を返す。通知の失敗では確定済みStateを戻さず、失敗数を実行結果に含める。WorldAction中の再入実行は拒否する。
 
-基準扉はPluginの個別値やMeshのvisibleを正本とせず、World Runtimeの値から表示・Colliderを再構築する。既存SharedStatesのboolean入口もCommandに接続した。ただしこれはローカルの入口であり、送信元・権限・共有順序・重複防止を実装するV2-08の代わりではない。Runtimeの動的オブジェクト破棄、Snapshot形式・復元、永続化、他の型と既存Plugin全体への移行は未実装。現時点のデータ上限はローカル試作の値であり外部入力の信頼境界ではない。
+基準扉はPluginの個別値やMeshのvisibleを正本とせず、World Runtimeの値から表示・Colliderを再構築する。既存SharedStatesのboolean入口もWorldActionに接続した。ただしこれはローカルの入口であり、送信元・権限・共有順序・重複防止を実装するV2-08の代わりではない。Runtimeの動的オブジェクト破棄、Snapshot形式・復元、永続化、他の型と既存Plugin全体への移行は未実装。現時点のデータ上限はローカル試作の値であり外部入力の信頼境界ではない。
 
 ## Transport と Authority
 
@@ -101,7 +101,7 @@ Transportはデータを運ぶ経路、Authorityは特定の状態・操作の�
 - P2Pを使っていても、参加者が一部状態のAuthorityを持つことがある。
 - Remote Serverを使っていても、描画や予測はClientで行える。
 - **Owner**：Objectやデータを所有・管理する主体。設定、利用、編集を行う権利の管理に関係する。
-- **Authority**：特定のStateやCommandの結果を最終確定する実行主体。
+- **Authority**：特定のStateやWorldActionの結果を最終確定する実行主体。
 
 例えば、ユーザーAが椅子のOwnerでも、共有World内で椅子を移動できるか・その位置を確定するかはArea Sub-HostがAuthorityとして検証できる。Ownerは操作要求を出せる主体、Authorityは要求を検証して確定Stateを書き込む主体として分ける。OwnerであることだけでAuthority権限を得るわけではない。
 - Coordinatorは発見・接続交渉等、Relayは通信中継を担う。どちらも必ずしもWorld状態を確定しない。
@@ -151,8 +151,8 @@ World / Session全体を一人のHostが管理する代わりに、Room / Area�
 ### 役割の案
 
 - **Root Host / Coordinator**：Sub-Host一覧、Areaと参加者の対応、Area間移動、Session全体の最低限の調整を扱う。
-- **Area Sub-Host**：担当Area内の参加者、Entity、共有State、Command検証、局所Simulationを担当する。
-- **Participant Client**：表示、入力、ローカル予測を行い、担当Sub-HostへCommandを送る。
+- **Area Sub-Host**：担当Area内の参加者、Entity、共有State、WorldAction検証、局所Simulationを担当する。
+- **Participant Client**：表示、入力、ローカル予測を行い、担当Sub-HostへWorldActionを送る。
 - **Remote Service（任意）**：Sub-Host不在時の引受け、永続化、信頼性が必要な処理などを提供する。
 
 Root Hostは個々のEntityの高頻度更新を全て受け取る代わりに、Area単位のSub-Hostと参加者・接続・Area間イベントを管理する。各Sub-Hostは担当範囲の状態を保持し、Root Hostや他Sub-Hostとは必要な要約・移動・連携情報を交換する。
@@ -188,7 +188,7 @@ Sub-Hostに分割しても、Session全体の計算量や通信量が自動的�
 
 Client Authorityは軽量・低遅延だが、改変されたClientの結果を無条件に信用できない。位置・演出等の影響が限定的な状態と、所有権・経済・勝敗等の信頼性が必要な状態を区別し、後者には信頼できるAuthorityや検証を用意する。署名は送信元確認に役立つが、計算結果の正しさまでは保証しない。
 
-分散Authorityでは、担当者の切断・クラッシュ、最後の確定Snapshot / Version、権限移譲、古い更新の拒否、移譲中のCommandを扱う必要がある。全ての機能に高度な移譲機構を初期実装するのではなく、対象ユースケースから検証する。
+分散Authorityでは、担当者の切断・クラッシュ、最後の確定Snapshot / Version、権限移譲、古い更新の拒否、移譲中のWorldActionを扱う必要がある。全ての機能に高度な移譲機構を初期実装するのではなく、対象ユースケースから検証する。
 
 ## 現行実装からの移行
 
@@ -198,7 +198,7 @@ Client Authorityは軽量・低遅延だが、改変されたClientの結果を�
 
 ## 未決定事項
 
-- Commandの冪等性、順序逆転、競合時の扱い
+- WorldActionの冪等性、順序逆転、競合時の扱い
 - Eventの順序・保持期間、Snapshot / Deltaの範囲と圧縮
 - Authorityの粒度、移譲、切断時の復旧
 - P2Pトポロジー、Coordinator / Relayの必要性
