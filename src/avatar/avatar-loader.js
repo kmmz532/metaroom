@@ -187,6 +187,9 @@ export function createAvatarLoader({
     get value() {
       return state.customizer.value;
     },
+    get exportSource() {
+      return sources.get(state.root)?.entries.find(({ name }) => /\.vrm$/i.test(name))?.blob ?? null;
+    },
     set(value) {
       const done = state.customizer.set(value);
       onCustomize(customId, state.customizer.value);

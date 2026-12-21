@@ -1,4 +1,7 @@
 {
+  "avatarCustomize.export": "Save VRM",
+  "avatarCustomize.exportBusy": "Exporting VRM…",
+  "avatarCustomize.exportFailed": "Could not export the VRM.",
   "avatarCustomize.menu": "Customize",
   "avatarCustomize.title": "Customize ({name})",
   "avatarCustomize.parts": "Visible parts",

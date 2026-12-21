@@ -85,6 +85,19 @@ export function wornZones(definition, value) {
 const rgb = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 const luminance = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
 
+export function customizationPalette(zones, colors, previous = {}) {
+  const base = [[0, 0, 0], ...zones.map(({ color }) => rgb(color))];
+  const target = [[0, 0, 0], ...zones.map(({ id }, i) => (colors[id] ? rgb(colors[id]) : base[i + 1]))];
+  const changed = [false, ...zones.map(({ id }) => colors[id] !== previous[id])];
+  return { base, target, changed };
+}
+
+export function customizationMorphs(definition, choices) {
+  return Object.assign({}, ...definition.choices.map(({ id, value, options }) =>
+    options.find((option) => option.id === (choices[id] ?? value))?.morphs
+  ));
+}
+
 // 標準の色 base の絵を、色 target で塗り直す。元の画素の明るさを陰影として使い、
 // 元の色味は、標準の色に近い色を選んだときだけ残す。base・target は部分の番号ごとの [r, g, b]（0 番は対象外）。
 // changed が true の部分を含む画素だけを書き換える
@@ -158,7 +171,6 @@ const layerName = (material) => (material?.name || '').replace(/ \(Outline\)$/, 
 // root（アバターのモデル）に設定を適用する。
 // shared: ほかの表示と材質を共有しているとき true とし、色を変えるときに材質を複製する
 export function createCustomizer(definition, root, { shared = false } = {}) {
-  const standard = definition.zones.map((zone) => rgb(zone.color));
   const nodes = new Map();
   root.traverse((node) => {
     if (node.name && !nodes.has(node.name)) nodes.set(node.name, node);
@@ -173,14 +185,11 @@ export function createCustomizer(definition, root, { shared = false } = {}) {
   let disposed = false;
 
   function applyShape(next) {
-    for (const choice of definition.choices) {
-      const selected = choice.options.find((o) => o.id === (next.choices[choice.id] ?? choice.value));
-      for (const [name, weight] of Object.entries(selected?.morphs ?? {}))
-        root.traverse((mesh) => {
-          const index = mesh.morphTargetDictionary?.[name];
-          if (index !== undefined) mesh.morphTargetInfluences[index] = weight;
-        });
-    }
+    for (const [name, weight] of Object.entries(customizationMorphs(definition, next.choices)))
+      root.traverse((mesh) => {
+        const index = mesh.morphTargetDictionary?.[name];
+        if (index !== undefined) mesh.morphTargetInfluences[index] = weight;
+      });
     for (const [name, value] of visibleNodes(definition, next)) {
       const node = findNode(name);
       if (node) node.visible = value;
@@ -246,9 +255,7 @@ export function createCustomizer(definition, root, { shared = false } = {}) {
       layer.texture = original.clone();
       layer.texture.source = new THREE.Source(layer.data);
     }
-    const base = [[0, 0, 0], ...standard];
-    const target = [[0, 0, 0], ...definition.zones.map(({ id }, i) => (colors[id] ? rgb(colors[id]) : standard[i]))];
-    const changed = [false, ...definition.zones.map(({ id }) => colors[id] !== layer.colors[id])];
+    const { base, target, changed } = customizationPalette(definition.zones, colors, layer.colors);
     recolorPixels(layer.data.data, pixels, mask, base, target, changed);
     layer.texture.needsUpdate = true;
     layer.colors = { ...colors };

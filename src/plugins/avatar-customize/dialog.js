@@ -159,7 +159,37 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
       panel.hidden = shown !== panel;
     });
   }
-  body.append(tabs, colors, outfit, resetAll);
+  const actions = el('div', 'side-dialog-choices');
+  actions.append(resetAll);
+  if (customization.exportSource) {
+    const save = el('button', 'btn', { type: 'button', textContent: text('export') });
+    const status = el('div');
+    status.setAttribute('role', 'status');
+    save.addEventListener('click', async () => {
+      if (avatar.customization?.definition !== definition) return;
+      const source = customization.exportSource;
+      if (!source) return;
+      const value = customization.value;
+      const name = avatar.name.replace(/[\\/:*?"<>|]/g, '_').trim() || 'avatar';
+      save.disabled = true;
+      status.textContent = text('exportBusy');
+      try {
+        const { exportCustomizedVrm } = await import('../../avatar/avatar-vrm-export.js');
+        const file = await exportCustomizedVrm(await source.arrayBuffer(), value);
+        const link = el('a', '', { href: URL.createObjectURL(file), download: `${name}.vrm` });
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+        status.textContent = '';
+      } catch (error) {
+        console.warn('VRM export failed', error);
+        status.textContent = text('exportFailed');
+      } finally {
+        save.disabled = false;
+      }
+    });
+    actions.append(save, status);
+  }
+  body.append(tabs, colors, outfit, actions);
   refresh();
 
   const title=t('avatarCustomize.title', { name: avatar.name });
