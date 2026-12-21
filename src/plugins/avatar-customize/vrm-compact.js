@@ -52,7 +52,22 @@ export function compactVrm(model, readView) {
   compact(model, 'meshes', meshRefs);
 
   const primitives = model.meshes.flatMap(({ primitives }) => primitives);
-  const materials = compact(model, 'materials', refs(primitives, 'material'));
+  const materialRefs = refs(primitives, 'material');
+  const usedMaterials = new Set(primitives.map(({ material }) => material));
+  if (vrm1?.firstPerson?.meshAnnotations)
+    vrm1.firstPerson.meshAnnotations = vrm1.firstPerson.meshAnnotations.filter(({ node }) => model.nodes[node]?.mesh !== undefined);
+  for (const group of [
+    ...Object.values(vrm1?.expressions?.preset ?? {}), ...Object.values(vrm1?.expressions?.custom ?? {})
+  ]) {
+    if (group.morphTargetBinds)
+      group.morphTargetBinds = group.morphTargetBinds.filter(({ node }) => model.nodes[node]?.mesh !== undefined);
+    for (const key of ['materialColorBinds', 'textureTransformBinds']) {
+      if (!group[key]) continue;
+      group[key] = group[key].filter(({ material }) => usedMaterials.has(material));
+      materialRefs.push(...refs(group[key], 'material'));
+    }
+  }
+  const materials = compact(model, 'materials', materialRefs);
   if (vrm?.materialProperties) {
     vrm.materialProperties = vrm.materialProperties.filter((_, index) => materials?.has(index));
     const names = new Set(model.materials.map(({ name }) => name));
@@ -82,8 +97,15 @@ export function compactVrm(model, readView) {
     for (const attributes of [primitive.attributes, ...(primitive.targets ?? [])])
       accessors.push(...Object.keys(attributes).map((key) => [attributes, key]));
   }
-  for (const { samplers } of model.animations ?? []) {
-    accessors.push(...refs(samplers, 'input'), ...refs(samplers, 'output'));
+  if (model.animations) {
+    for (const animation of model.animations) {
+      animation.channels = animation.channels.filter(({ target }) =>
+        target.path !== 'weights' || model.nodes[target.node]?.mesh !== undefined
+      );
+      compact(animation, 'samplers', refs(animation.channels, 'sampler'));
+      accessors.push(...refs(animation.samplers, 'input'), ...refs(animation.samplers, 'output'));
+    }
+    model.animations = model.animations.filter(({ channels }) => channels.length);
   }
   compact(model, 'accessors', accessors);
   const views = compact(model, 'bufferViews', [
@@ -101,6 +123,9 @@ export function compactVrm(model, readView) {
     const pad = (4 - data.byteLength % 4) % 4;
     if (pad) chunks.push(new Uint8Array(pad));
     length += data.byteLength + pad;
+  }
+  for (const key of ['animations', 'materials', 'textures', 'samplers', 'images']) {
+    if (model[key]?.length === 0) delete model[key];
   }
   return { chunks, length };
 }
