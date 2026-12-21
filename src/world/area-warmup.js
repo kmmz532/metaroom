@@ -23,6 +23,7 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, ne
   const done = new Set();
   let clock = 0;
   let running = null;
+  let disposed = false;
 
   // エリアだけを表示した状態で draw を呼ぶ（ライトの数もシェーダーの一部のため）
   function showing(id, preview, draw) {
@@ -137,6 +138,7 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, ne
 
   // 毎フレーム、描画の直前に呼ぶ（フックで画面に描かれた物を、続く描画で上書きするため）
   function update(dt) {
+    if (disposed) return;
     const current = currentId();
     done.add(current);
     // 画面に出す物の準備と重ねない
@@ -171,5 +173,20 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, ne
     if (!next) return;
     running = { id: next[0], steps: warm(...next) };
   }
-  return { update };
+  function dispose() {
+    if (disposed) return false;
+    disposed = true;
+    if (running) {
+      try {
+        running.steps.return();
+      } catch (error) {
+        console.warn('Area warm-up disposal failed', error);
+      }
+      running = null;
+    }
+    done.clear();
+    return true;
+  }
+
+  return { update, dispose };
 }
