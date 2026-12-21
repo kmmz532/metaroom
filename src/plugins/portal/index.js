@@ -215,7 +215,7 @@ export default function portal({ actions = true, ...options }) {
           if (!inside.has(portal.id) && api.canUse(portal.id)) api.use(portal.id);
         }
         inside = now;
-      });
+      }, { active: () => Boolean(api.current()) });
       // 出入口の操作は、ほかの操作より先に判定する（stage: first）
       if (actions)
         context.register('interactable', 'portal', {
