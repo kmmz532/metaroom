@@ -224,5 +224,5 @@ export function installModularSandbox({ x, z, group, box, material, canvasTextur
     if (!group.visible) return;
     selection.rotation.y += dt * 0.45;
     marker.position.y = pieces[selected].group.position.y + 0.57 + Math.sin(performance.now() * 0.003) * 0.025;
-  });
+  }, { active: () => group.visible });
 }
