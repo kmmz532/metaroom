@@ -81,7 +81,7 @@ export function createGalleryCredits({ x, z, group, wood, canvasTexture }) {
   return { nameplate, credit };
 }
 
-export function installGallerySigns({ x, z, group, box, frame, canvasTexture, exhibit }) {
+export function installGallerySigns({ x, z, group, box, frame, canvasTexture, exhibit, text }) {
   // G: a quiet star atlas on the east wall, opposite the garden approach.
   // The curves are a stylised orbital artwork, not an astronomical map.
   {
@@ -124,10 +124,10 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
     group.add(panel);
     let modeIndex = 0;
     exhibit('ai-test-orbital-atlas', () => ({
-      target: panel,
+      target: panel.position,
       reach: 2,
-      name: atlasModes[modeIndex],
-      verb: 'Change pattern',
+      name: text('orbitalAtlas.' + (modeIndex + 1)),
+      verb: text('orbitalAtlas.verb'),
       run: () => {
         modeIndex = (modeIndex + 1) % textures.length;
         panel.material.map = textures[modeIndex];
