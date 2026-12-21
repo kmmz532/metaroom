@@ -50,13 +50,15 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, ne
   // Promise の完了を、フレームごとに確かめながら待つ
   function* settled(id, load) {
     let result;
+    let failure = null;
     let ready = false;
     Promise.resolve()
       .then(load)
       .then((value) => (result = value))
-      .catch((error) => console.warn('Area preparation failed', id, error))
+      .catch((error) => (failure = error))
       .then(() => (ready = true));
     while (!ready) yield;
+    if (failure) throw failure;
     return result;
   }
 
@@ -140,10 +142,23 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, ne
     // 画面に出す物の準備と重ねない
     if (busy()) return;
     if (running) {
+      // 先に入ったエリアの準備は要らない。中断したエリアは完了扱いにせず、
+      // 後で再び近隣候補になったときに準備できるようにする。
+      if (running.id === current) {
+        try {
+          running.steps.return();
+        } catch (error) {
+          console.warn('Area warm-up cancellation failed', error);
+        }
+        running = null;
+        return;
+      }
+      const active = running;
       try {
-        // 先に入ったエリアの準備は要らない
-        if (running.id === current) running.steps.return();
-        if (running.steps.next().done) running = null;
+        if (active.steps.next().done) {
+          done.add(active.id);
+          running = null;
+        }
       } catch (error) {
         running = null;
         console.warn('Area warm-up failed', error);
@@ -154,7 +169,6 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, ne
     if (clock < START_SECONDS) return;
     const next = nextArea(current);
     if (!next) return;
-    done.add(next[0]);
     running = { id: next[0], steps: warm(...next) };
   }
   return { update };
