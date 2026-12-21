@@ -165,12 +165,14 @@ export function createMetaroom({
       savePref('frame-rate', v);
     }
   };
-  // アイドル時の描画間引きを無効にする。明示的な最大フレームレート設定は引き続き尊重する。
-  const renderIdle = {
-    value: loadPref('disable-render-idle', false, (v) => typeof v === 'boolean'),
+  // オンデマンド描画は既定で有効。旧ベンチマーク設定は新設定が未保存の場合だけ移行元として読む。
+  const legacyRenderIdle = loadPref('disable-render-idle', false, (v) => typeof v === 'boolean');
+  const onDemandRendering = {
+    value: loadPref('on-demand-rendering', !legacyRenderIdle, (v) => typeof v === 'boolean'),
     set(v) {
       this.value = Boolean(v);
-      savePref('disable-render-idle', this.value);
+      savePref('on-demand-rendering', this.value);
+      renderLoop?.wake();
     }
   };
   // 画面の明るさ。描画した画像に CSS のフィルターを掛ける
@@ -307,10 +309,10 @@ export function createMetaroom({
         },
         {
           type: 'toggle',
-          label: t('metaroom.settings.disableIdle'),
-          note: t('metaroom.settings.disableIdleNote'),
-          value: () => renderIdle.value,
-          set: (v) => renderIdle.set(v)
+          label: t('metaroom.settings.onDemandRendering'),
+          note: t('metaroom.settings.onDemandRenderingNote'),
+          value: () => onDemandRendering.value,
+          set: (v) => onDemandRendering.set(v)
         },
         {
           type: 'range',
@@ -475,13 +477,13 @@ export function createMetaroom({
       if (frameRate.value === 'auto' && quality.state.quality !== 'high')
         rate = hooks.applyFilters('render:rate', pacer.rate(time, {
           paused: modal.isOpen(),
-          idleDisabled: renderIdle.value || renderScheduler.activeLeaseCount > 0
+          idleDisabled: !onDemandRendering.value || renderScheduler.activeLeaseCount > 0
         }));
       else if (frameRate.value !== 'unlimited' && frameRate.value !== 'auto') {
         const cap = Number(frameRate.value);
         rate = Math.min(cap, hooks.applyFilters('render:rate', pacer.rate(time, {
           paused: modal.isOpen(),
-          idleDisabled: renderIdle.value || renderScheduler.activeLeaseCount > 0
+          idleDisabled: !onDemandRendering.value || renderScheduler.activeLeaseCount > 0
         })));
       }
       if (rate < Infinity && !pacer.due(time, rate)) return;
@@ -493,7 +495,7 @@ export function createMetaroom({
 
   function shouldContinueRendering() {
     return renderScheduler.needsFrame ||
-      renderIdle.value ||
+      !onDemandRendering.value ||
       renderer.xr.isPresenting ||
       hooks.needsContinuous('frame') ||
       hooks.needsContinuous('player:before-update') ||
