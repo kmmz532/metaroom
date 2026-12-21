@@ -120,3 +120,11 @@ Pack削除時は、他Packや個別導入から参照されているPluginを削
 - Pack内Version解決、部分更新、Rollback
 - Plugin更新時のMigrationと失敗時の復旧
 - UI Provider API、UI ID / Slot / Region、Full Shell Replacementの契約
+
+### Groupに統一する（2026-12-22 方針）
+
+まとまりを表す概念はGroupに統一する。Objectのまとまりも、
+Roomのまとまりも、PluginのまとまりもGroupであり、対象が違うだけ。
+Plugin Pack / Plugin Group / RoomGroup / ObjectGroupという別名は
+持たない。配布単位としての性質は、PluginのGroupが持つ属性
+（配布・更新の単位であること）として表す。
