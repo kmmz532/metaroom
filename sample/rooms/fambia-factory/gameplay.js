@@ -4,6 +4,7 @@ import {
   collectIngot,
   collectPlate,
   createFactoryState,
+  getMachineRecipeStatus,
   deliverOreToFurnace,
   loadOreOntoConveyor,
   mineOre,
@@ -199,11 +200,14 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
       renderBoard();
     }
   }));
-  interact('fambia-furnace', at(10, 5.15), () => ({
+  interact('fambia-furnace', at(10, 5.15), () => {
+    const status = getMachineRecipeStatus(state, 'furnace', 'smelt-ore');
+    const missing = status?.missingInputs.map(input => `${input.item} ×${input.amount}`).join(', ');
+    return {
     name: t('sample.factory.furnace'),
     verb: furnace.output ? t('sample.factory.collectIngot') :
       furnace.remaining > 0 ? t('sample.factory.working') :
-      furnace.buffer >= 2 ? t('sample.factory.startSmelt') : t('sample.factory.needOre'),
+      status?.canStart ? t('sample.factory.startSmelt') : missing || t('sample.factory.needOre'),
     run: () => {
       if (furnace.output > 0) {
         collectIngot(state);
@@ -213,12 +217,16 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
       } else if (furnace.remaining <= 0) notify('needOre');
       renderBoard();
     }
-  }));
-  interact('fambia-press', at(16, 5.15), () => ({
+  };
+  });
+  interact('fambia-press', at(16, 5.15), () => {
+    const status = getMachineRecipeStatus(state, 'press', 'press-plate', { fromInventory: true });
+    const missing = status?.missingInputs.map(input => `${input.item} ×${input.amount}`).join(', ');
+    return {
     name: t('sample.factory.press'),
     verb: press.output ? t('sample.factory.collectPlate') :
       press.remaining > 0 ? t('sample.factory.working') :
-      inventory['metal-ingot'] >= 1 ? t('sample.factory.startPress') : t('sample.factory.needIngot'),
+      status?.canStart ? t('sample.factory.startPress') : missing || t('sample.factory.needIngot'),
     run: () => {
       if (press.output > 0) {
         collectPlate(state);
@@ -228,7 +236,8 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
       } else if (press.remaining <= 0) notify('needIngot');
       renderBoard();
     }
-  }));
+  };
+  });
 
   hooks.on('frame', dt => {
     if (!active()) return;
