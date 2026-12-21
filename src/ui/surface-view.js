@@ -98,7 +98,7 @@ export function createSurfaceView({ camera, modal, hooks, id, label, closeLabel,
     close();
     return false;
   });
-  hooks.on('player:render', placeFrame);
+  hooks.on('player:render', placeFrame, { active });
   return {
     active,
     open,
