@@ -16,9 +16,10 @@ const COMPILE_PROGRAMS = 1; // 1フレームで作り始めるシェーダーは
 const STEP_MS = 2; // 起動中の描画を優先し、1フレームの準備時間を短くする
 
 // options
-//   areas: 登録先 area / currentId(): 今いるエリア / busy(): エリアを移る途中など、準備を休むときか
-//   wrap(draw): 実際の描画と同じフックで包んだ関数を返す（影などのライトの設定もシェーダーの一部のため）
-export function createAreaWarmup({ renderer, scene, camera, areas, currentId, busy = () => false, wrap = (draw) => draw }) {
+//   areas: 登録先 area / currentId(): 今いるエリア
+//   neighbors(id): 近隣エリア ID（null/undefined なら登録順、空配列なら先読み対象なし）
+//   busy(): エリアを移る途中など、準備を休むときか / wrap(draw): 実際の描画と同じフックで包む
+export function createAreaWarmup({ renderer, scene, camera, areas, currentId, neighbors = null, busy = () => false, wrap = (draw) => draw }) {
   const done = new Set();
   let clock = 0;
   let running = null;
@@ -113,6 +114,25 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
     }
   }
 
+  // 近隣の候補がある場合はその順を優先する。接続情報がない環境では従来の登録順を保つ。
+  function nextArea(current) {
+    const available = new Map(
+      areas.entries().filter(([id, area]) => (area.group || area.preview) && !done.has(id))
+    );
+    let nearby;
+    try {
+      nearby = neighbors?.(current);
+    } catch (error) {
+      console.warn('Area priority lookup failed', error);
+      return null;
+    }
+    if (nearby == null) return available.entries().next().value ?? null;
+    for (const id of nearby) {
+      if (available.has(id)) return [id, available.get(id)];
+    }
+    return null;
+  }
+
   // 毎フレーム、描画の直前に呼ぶ（フックで画面に描かれた物を、続く描画で上書きするため）
   function update(dt) {
     const current = currentId();
@@ -132,7 +152,7 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, bu
     }
     clock += dt;
     if (clock < START_SECONDS) return;
-    const next = areas.entries().find(([id, area]) => (area.group || area.preview) && !done.has(id));
+    const next = nextArea(current);
     if (!next) return;
     done.add(next[0]);
     running = { id: next[0], steps: warm(...next) };

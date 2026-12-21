@@ -148,6 +148,19 @@ export function createPlayer(
     camera,
     areas: host.registries.of('area'),
     currentId: areas.currentId,
+    // ポータルがある場合は、現在地から直接つながるエリアを入口の近い順に準備する。
+    // ポータル機能がない環境では null を返し、従来の登録順を維持する。
+    neighbors: (id) => {
+      const api = portal();
+      if (!api) return null;
+      const linked = api
+        .list()
+        .filter(({ areas: connected }) => connected?.includes(id))
+        .map((entry) => ({ area: entry.areas.find((other) => other !== id), distance: api.distanceTo(entry.id) }))
+        .filter(({ area }) => area != null)
+        .sort((a, b) => a.distance - b.distance);
+      return [...new Set(linked.map(({ area }) => area))];
+    },
     busy: () =>
       Boolean(portal()?.current()) ||
       app.isPreparing() ||

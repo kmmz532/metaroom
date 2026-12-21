@@ -5,7 +5,7 @@ import { createAreaWarmup } from '../src/world/area-warmup.js';
 
 const box = () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
 
-function setup(extra, { busy = () => false } = {}) {
+function setup(extra, { busy = () => false, neighbors } = {}) {
   const scene = new THREE.Scene();
   const lobby = new THREE.Group();
   lobby.add(box());
@@ -25,7 +25,7 @@ function setup(extra, { busy = () => false } = {}) {
     }
   };
   const state = { current: 'lobby' };
-  const warmup = createAreaWarmup({ renderer, scene, camera: null, areas: { entries: () => areas }, currentId: () => state.current, busy });
+  const warmup = createAreaWarmup({ renderer, scene, camera: null, areas: { entries: () => areas }, currentId: () => state.current, neighbors, busy });
   const run = async (frames) => {
     for (let i = 0; i < frames; i++) {
       warmup.update(0.5);
@@ -51,6 +51,58 @@ test('waits for startup work to finish before warming hidden areas', async () =>
   busy = false;
   await run(30);
   assert.ok(compiled.length > 0);
+});
+
+test('warms connected areas in nearby order and skips unrelated areas', async () => {
+  const remote = new THREE.Group();
+  const garden = new THREE.Group();
+  const hall = new THREE.Group();
+  remote.visible = garden.visible = hall.visible = false;
+  remote.add(box());
+  garden.add(box());
+  hall.add(box());
+  const { compiled, run } = setup((scene) => {
+    scene.add(remote, garden, hall);
+    return [
+      ['remote', { group: remote }],
+      ['garden', { group: garden }],
+      ['hall', { group: hall }]
+    ];
+  }, { neighbors: () => ['hall', 'garden'] });
+
+  await run(60);
+
+  assert.equal(compiled[0]?.object, hall.children[0]);
+  assert.ok(compiled.some(({ object }) => object === garden.children[0]));
+  assert.equal(compiled.some(({ object }) => object === remote.children[0]), false);
+});
+
+test('reselects nearby areas after the player changes areas', async () => {
+  const garden = new THREE.Group();
+  const hall = new THREE.Group();
+  const remote = new THREE.Group();
+  garden.visible = hall.visible = remote.visible = false;
+  garden.add(box());
+  hall.add(box());
+  remote.add(box());
+  const connected = { lobby: ['hall'], hall: ['garden'], garden: ['hall'] };
+  const { compiled, state, run } = setup((scene) => {
+    scene.add(garden, hall, remote);
+    return [
+      ['garden', { group: garden }],
+      ['hall', { group: hall }],
+      ['remote', { group: remote }]
+    ];
+  }, { neighbors: (id) => connected[id] ?? [] });
+
+  await run(40);
+  assert.ok(compiled.some(({ object }) => object === hall.children[0]));
+
+  state.current = 'hall';
+  await run(40);
+
+  assert.ok(compiled.some(({ object }) => object === garden.children[0]));
+  assert.equal(compiled.some(({ object }) => object === remote.children[0]), false);
 });
 
 test('pauses an active warm-up while the app is busy and resumes afterward', async () => {
