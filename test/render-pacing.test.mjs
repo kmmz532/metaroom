@@ -35,3 +35,13 @@ test('input or camera motion restores the full rate', () => {
   pacer.touch(75000);
   assert.equal(pacer.rate(75001), RATES.active);
 });
+
+
+test('disabling idle keeps the active rate while preserving explicit frame caps', () => {
+  const pacer = createRenderPacer();
+  const matrix = new Array(16).fill(0);
+  pacer.watch(matrix, 0);
+  assert.equal(pacer.rate(70000), RATES.resting);
+  assert.equal(pacer.rate(70000, { idleDisabled: true }), RATES.active);
+  assert.equal(pacer.rate(70000, { paused: true, idleDisabled: true }), RATES.active);
+});
