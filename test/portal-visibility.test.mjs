@@ -158,3 +158,18 @@ test('recursive traversal stops at the configured depth and avoids cycles', () =
   assert.equal(result.pathsVisited, 2);
   assert.equal(result.truncated, true);
 });
+
+test('a child portal in front of the parent opening is not visible through it', () => {
+  const result = measurePortalApertureCandidates({
+    camera: cameraAtOrigin(),
+    currentAreaId: 'main',
+    areaIds: ['main', 'room-1', 'room-2'],
+    portals: [
+      { id: 'main-to-room-1', areas: ['main', 'room-1'], aperture: apertureAt(0, 0, -5) },
+      { id: 'room-1-to-room-2', areas: ['room-1', 'room-2'], aperture: apertureAt(0, 0, -4) }
+    ]
+  });
+
+  assert.deepEqual(result.candidateAreaIds, ['room-1']);
+  assert.deepEqual(result.outsideFrustumPortalIds, ['room-1-to-room-2']);
+});
