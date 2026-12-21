@@ -432,17 +432,10 @@ export function createPlayer(
     applyPose,
     local: { context: poseContext, lookTarget, look: headLook, vrm: () => avatar.vrm }
   });
-  let releaseBlinkRendering = null;
+  let releasePresentationRendering = null;
   let cancelBlinkWakeup = null;
   let blinkWakeupAt = null;
   function updateBlinkActivity() {
-    if (controller.isAutoBlinking()) {
-      if (!releaseBlinkRendering) releaseBlinkRendering = app.keepRendering?.('local-auto-blink') ?? null;
-    } else if (releaseBlinkRendering) {
-      releaseBlinkRendering();
-      releaseBlinkRendering = null;
-    }
-
     const delay = controller.nextAutoBlinkIn();
     const deadline = delay === null ? null : performance.now() + delay;
     if (deadline === null) {
@@ -455,12 +448,12 @@ export function createPlayer(
       blinkWakeupAt = deadline;
     }
   }
-  function stopBlinkActivity() {
+  function stopPresentationActivity() {
     cancelBlinkWakeup?.();
     cancelBlinkWakeup = null;
     blinkWakeupAt = null;
-    releaseBlinkRendering?.();
-    releaseBlinkRendering = null;
+    releasePresentationRendering?.();
+    releasePresentationRendering = null;
   }
   // 伏せたときに体が床に埋まらないよう持ち上げた量（m）
   let floorLift = 0;
@@ -715,10 +708,18 @@ export function createPlayer(
     interaction?.update(dt);
     character.animate(dt, moving);
     try {
-      character.render({ controller }, dt);
+      const active = character.render({ controller }, dt);
+      if (active && !releasePresentationRendering)
+        releasePresentationRendering = app.keepRendering?.('local-presentation') ?? null;
+      else if (!active && releasePresentationRendering) {
+        releasePresentationRendering();
+        releasePresentationRendering = null;
+      }
       floorLift = controller.floorLift;
       poseError = null;
     } catch (error) {
+      releasePresentationRendering?.();
+      releasePresentationRendering = null;
       const message = String(error?.message || error);
       if (poseError !== message) console.error('Local avatar update failed', error);
       poseError = message;
@@ -919,7 +920,7 @@ export function createPlayer(
     updateBrows,
     render,
     update,
-    stopBlinkActivity
+    stopPresentationActivity
   };
   // プラグインの context から context.player で使えるようにする
   app.provide?.('player', api);
