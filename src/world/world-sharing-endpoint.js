@@ -27,6 +27,7 @@ export function createWorldSharingEndpoint({
 }) {
   if (typeof send !== 'function') throw new Error('world sharing endpoint requires send(name, data)');
   let requestCounter = 0;
+  let closed = null; // refusal code once the session has ended
   const pending = new Map(); // requestId -> resolve
 
   const host = isHost ? createWorldHost(runtime, {
@@ -45,6 +46,18 @@ export function createWorldSharingEndpoint({
 
   return {
     get isHost() { return isHost; },
+    get closed() { return closed; },
+
+    // End the session (host left, transport gone). Pending requests are
+    // settled with the code instead of hanging; later requests refuse.
+    // No automatic host transfer: rejoining starts a new session.
+    close(code = 'session-ended') {
+      if (closed) return;
+      closed = code;
+      for (const [requestId, resolve] of pending)
+        resolve({ kind: 'world-action-response', requestId, ok: false, code });
+      pending.clear();
+    },
     get sequence() { return isHost ? host.sequence : replica.sequence; },
 
     // Guest: ask the host for a snapshot. Host: no-op.
@@ -55,6 +68,8 @@ export function createWorldSharingEndpoint({
     // Returns a promise for the host response. Retrying with the same
     // requestId is safe: the host replays instead of re-applying.
     requestAction(action, requestId = selfId + '-' + (++requestCounter)) {
+      if (closed) return Promise.resolve(
+        { kind: 'world-action-response', requestId, ok: false, code: closed });
       const envelope = { kind: 'world-action-request', requestId, action };
       if (isHost) return Promise.resolve(host.request(selfId, envelope));
       return new Promise(resolve => {
@@ -64,6 +79,7 @@ export function createWorldSharingEndpoint({
     },
 
     handleMessage(name, data, meta = {}) {
+      if (closed) return;
       if (isHost) {
         if (name === WORLD_SHARING_MESSAGES.join) {
           send(WORLD_SHARING_MESSAGES.snapshot, { to: meta.id, ...host.joinSnapshot() });

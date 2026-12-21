@@ -56,6 +56,7 @@ test('p2p sharing joins on connection and converges through multiplayer hooks', 
   });
   const mpFor = (selfId, isHost) => () => ({
     isConnected: () => true, isHost: () => isHost, selfId: () => selfId,
+    hostId: () => 'host-peer',
     members: () => ['host-peer', 'guest-peer']
   });
   const hostRuntime = createBaselineRuntime();
@@ -74,4 +75,46 @@ test('p2p sharing joins on connection and converges through multiplayer hooks', 
   const response = await guest.toggleDoor();
   assert.equal(response.ok, true);
   assert.deepEqual(guestRuntime.read(DOOR_ID), hostRuntime.read(DOOR_ID));
+});
+
+test('host departure ends the guest session instead of hanging or diverging', async () => {
+  const sides = [{ handlers: [] }, { handlers: [] }];
+  const hooksFor = index => ({
+    on: (name, handler) => sides[index].handlers.push([name, handler]),
+    emit: (name, eventName, data) => {
+      if (name !== 'multiplayer:send') return;
+      const from = index === 0 ? 'host-peer' : 'guest-peer';
+      for (const [hook, handler] of sides[1 - index].handlers)
+        if (hook === 'multiplayer:event')
+          handler(eventName, JSON.parse(JSON.stringify(data)), { id: from });
+    }
+  });
+  let guestConnected = true;
+  const host = createBaselineP2pSharing({
+    runtime: createBaselineRuntime(), hooks: hooksFor(0),
+    multiplayer: () => ({
+      isConnected: () => true, isHost: () => true, selfId: () => 'host-peer',
+      hostId: () => 'host-peer', members: () => ['host-peer', 'guest-peer']
+    })
+  });
+  host.poll();
+  let sessionEnded = false;
+  const guest = createBaselineP2pSharing({
+    runtime: createBaselineRuntime(), hooks: hooksFor(1),
+    multiplayer: () => ({
+      isConnected: () => guestConnected, isHost: () => false,
+      selfId: () => 'guest-peer', hostId: () => guestConnected ? 'host-peer' : null,
+      members: () => ['host-peer', 'guest-peer']
+    }),
+    onSessionEnd: () => { sessionEnded = true; }
+  });
+  guest.poll();
+  assert.equal((await guest.toggleDoor()).ok, true);
+
+  guestConnected = false; // host closed the tab / transport dropped
+  guest.poll();
+  assert.equal(sessionEnded, true);
+  const refused = await guest.toggleDoor();
+  assert.equal(refused.ok, false);
+  assert.equal(refused.code, 'host-left');
 });

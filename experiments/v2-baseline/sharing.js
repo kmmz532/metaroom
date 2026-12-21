@@ -45,11 +45,23 @@ export function createBaselineSharing({ runtime, role, channel, selfId }) {
 // known once the session connects, so the endpoint is created lazily on
 // first connection; a guest then late-joins from the host snapshot.
 // Both sides start from a fresh runtime in this mode (see main.js).
-export function createBaselineP2pSharing({ runtime, hooks, multiplayer }) {
+export function createBaselineP2pSharing({ runtime, hooks, multiplayer, onSessionEnd = () => {} }) {
   let endpoint = null;
+  let sessionHostId = null;
   function ensureEndpoint() {
     const mp = multiplayer();
-    if (endpoint || !mp?.isConnected() || !mp.selfId()) return endpoint;
+    if (endpoint) {
+      // Host departure or transport loss ends the session: settle pending
+      // requests, refuse new ones, and tell the page. No host transfer.
+      if (!endpoint.closed && (!mp?.isConnected() ||
+          (!endpoint.isHost && mp.hostId() !== sessionHostId))) {
+        endpoint.close('host-left');
+        onSessionEnd();
+      }
+      return endpoint;
+    }
+    if (!mp?.isConnected() || !mp.selfId()) return endpoint;
+    sessionHostId = mp.hostId();
     const selfId = mp.selfId();
     endpoint = createWorldSharingEndpoint({
       runtime,

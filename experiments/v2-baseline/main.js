@@ -59,7 +59,8 @@ async function start() {
     }));
     p2pSharing = createBaselineP2pSharing({
       runtime, hooks: host.hooks,
-      multiplayer: () => host.plugins.get('multiplayer')
+      multiplayer: () => host.plugins.get('multiplayer'),
+      onSessionEnd: () => app.showToast('Host left. The shared session has ended; reload to rejoin.')
     });
     setInterval(() => p2pSharing.poll(), 500);
   }

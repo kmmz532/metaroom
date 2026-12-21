@@ -151,7 +151,7 @@ JavaScriptの `Math.random()` のように実装間で系列が保証されな�
 - HostだけがWorldActionを確定し、確定ごとに連番を振ってEventを配信する。GuestはSnapshotで途中参加し、連番順にEventを適用する。
 - 要求は `requestId` で重複排除する。再送は同じ応答の再生となり、二重適用しない。応答が届かない場合の再試行は同じ `requestId` を使う。
 - 連番の欠落を検出したらGuestは黙って進めず、Snapshotを再要求する。既に状態を適用済みのReplicaは初期化専用の復元を使えないため、呼び出し側がReplicaを作り直してSnapshotを適用する（`onResyncNeeded`）。
-- Host離脱時は自動移譲しない。Sessionを終了として通知し、保存済みSnapshotから再開できる状態を保つ（MVP方針）。離脱検出と通知の接続は未実装。
+- Host離脱時は自動移譲しない。Sessionを終了として通知し、保存済みSnapshotから再開できる状態を保つ（MVP方針）。endpointは `close('host-left')` で未応答要求を確定させ、以後の要求を拒否する。基準WorldのP2P接続では切断・Host変更を検出してSession終了を通知する。実機での離脱確認は未検証。
 
 ## 9. 計測項目
 
