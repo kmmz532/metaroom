@@ -937,6 +937,21 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       color: 0x164e63, emissive: 0x0e7490, emissiveIntensity: 0.7
     }), -32.4, 0.04, -18.7);
   deliveryPad.castShadow = false;
+  // The buy action needs a visible button of its own: the terminal screen
+  // only cycles the selected item, so an invisible second target beside it
+  // read as "where do I actually buy this?".
+  addMesh(new THREE.BoxGeometry(0.45, 0.95, 0.45), blackSteel, -32.55, 0.48, -19.55);
+  const buyButton = addMesh(new THREE.CylinderGeometry(0.16, 0.16, 0.1, 24),
+    new THREE.MeshStandardMaterial({
+      color: 0x16a34a, emissive: 0x22c55e, emissiveIntensity: 0.9
+    }), -32.82, 1.02, -19.55);
+  buyButton.rotation.z = Math.PI / 2;
+  sign(0.72, 0.3, ctx => {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f4f1e8';
+    ctx.font = 'bold 150px sans-serif';
+    ctx.fillText('購入', 512, 215);
+  }, -32.84, 1.42, -19.55, -Math.PI / 2);
   const boxLabelCanvas = document.createElement('canvas');
   boxLabelCanvas.width = 256; boxLabelCanvas.height = 256;
   const boxLabelTexture = new THREE.CanvasTexture(boxLabelCanvas);
@@ -1147,14 +1162,6 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     refreshCoil();
     const state = contractState();
     dc.flowing = state.flowing;
-    if (dc.boxCarried && localPlayer?.group) {
-      const yaw = localPlayer.group.rotation.y;
-      cardboard.position.set(
-        localPlayer.group.position.x + Math.sin(yaw) * 0.62,
-        0.92,
-        localPlayer.group.position.z + Math.cos(yaw) * 0.62);
-      cardboard.rotation.y = yaw;
-    }
     dc.congested = state.congested;
     setStatus(state.flowing
       ? text('network.dc.flowing', { app: currentCustomer().app })
@@ -1353,6 +1360,10 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     };
   });
   exhibit('ai-network-box', () => ({
+    // No prompt for an empty delivery pad, and while carried the box sits
+    // right in front of the player, so a put-down prompt would always win
+    // the nearest-target race against the grid cell being installed into.
+    available: () => Boolean(dc.boxItem) && !dc.boxCarried,
     target: { x: cardboard.position.x, z: cardboard.position.z }, reach: 1.9,
     name: dc.boxItem
       ? text('network.dc.boxName',
@@ -1496,6 +1507,16 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   hooks.on('frame', dt => {
     // A held cable must keep following the avatar even while its room is hidden.
     if (cableTaken && firstEnd) updateHeldNetworkCable(localPlayer);
+    // A carried cardboard box follows the avatar the same way; without this
+    // it stayed on the delivery pad while the install state travelled.
+    if (dc.boxCarried && localPlayer?.group) {
+      const yaw = localPlayer.group.rotation.y;
+      cardboard.position.set(
+        localPlayer.group.position.x + Math.sin(yaw) * 0.62,
+        0.92,
+        localPlayer.group.position.z + Math.cos(yaw) * 0.62);
+      cardboard.rotation.y = yaw;
+    }
     if (!group.visible) return;
     elapsed += dt;
     for (const endpoint of endpoints) {

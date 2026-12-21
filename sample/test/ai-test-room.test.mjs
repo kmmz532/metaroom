@@ -152,6 +152,25 @@ test('every exhibit can be operated and has its text in both languages', () => {
     assert.equal(flock.update({ position: new THREE.Vector3(89.5, 0, -72.9) }, 'auto', 1 / 60).order, 'follow');
     assert.equal(flock.present(), true);
     localPlayer.group.position.set(0, 0, 0);
+    // Purchase flow: buy at the terminal, the cardboard box arrives, and
+    // while carried it must follow the avatar instead of staying on the
+    // delivery pad. Its own prompt also steps aside while carried so the
+    // grid cell's install prompt can win.
+    assert.equal(exhibits.get('ai-network-box').action().available(), false);
+    exhibits.get('ai-network-buy').action().run();
+    assert.equal(exhibits.get('ai-network-box').action().available(), true);
+    exhibits.get('ai-network-box').action().run();
+    assert.equal(exhibits.get('ai-network-box').action().available(), false);
+    localPlayer.group.position.set(AI_TEST_ORIGIN.x - 38, 0, AI_TEST_ORIGIN.z - 13);
+    localPlayer.group.rotation.y = 0;
+    for (const frame of frames) frame(0.1);
+    const carriedTarget = exhibits.get('ai-network-box').action().target;
+    assert.ok(Math.abs(carriedTarget.x - (AI_TEST_ORIGIN.x - 38)) < 0.01);
+    assert.ok(Math.abs(carriedTarget.z - (AI_TEST_ORIGIN.z - 13 + 0.62)) < 0.01);
+    exhibits.get('ai-network-grid-0').action().run();
+    // Keep the avatar inside the gallery bounds: a carried box follows it,
+    // and every exhibit target is asserted to stay in bounds below.
+    localPlayer.group.position.set(AI_TEST_ORIGIN.x, 0, AI_TEST_ORIGIN.z);
     for (const [id, { action }] of exhibits) {
       for (let i = 0; i < 6; i++) {
         const { target, name, verb, run } = action();
