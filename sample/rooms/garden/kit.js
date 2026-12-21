@@ -49,7 +49,7 @@ export function createKit(group, origin, materials) {
     }
     mesh(plane, mat, x, y, z).rotation.x = -Math.PI / 2;
   }
-  // Shapes follow the visible object: boxes and upright cylinders (see metaroom/player/collision.js).
+  // Shapes follow the visible object: boxes and upright cylinders (see metaroom/physics/collision.js).
   // extent: { topY, height, minY }; topY marks a surface visitors can stand on.
   const footprint = (x, z, w, d, extent) => ({
     minX: origin.x + x - w / 2,

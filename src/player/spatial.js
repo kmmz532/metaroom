@@ -5,7 +5,7 @@
 // { id, contains(position), heightAt(position) }
 //
 import * as THREE from 'three';
-import { coversXZ } from './collision.js';
+import { coversXZ } from '../physics/collision.js';
 
 // 既存の world.supports() の { minX, maxX, minZ, maxZ, topY } もそのまま利用できる。
 // surfaces が未定義の場合は supports を床面として扱う。

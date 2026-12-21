@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import ball from '../src/plugins/ball/index.js';
 import { createActionFinder } from '../src/interaction/actions.js';
 import { KICK_CONTACT, kickPose, kickReach } from '../src/avatar/pose.js';
-import { overlapsBoxXZ, resolveBoxXZ, resolveSphere } from '../src/player/collision.js';
+import { overlapsBoxXZ, resolveBoxXZ, resolveSphere } from '../src/physics/collision.js';
 
 const post = { minX: -0.2, maxX: 0.2, minZ: -0.2, maxZ: 0.2, round: true, height: 1 };
 

@@ -1,6 +1,6 @@
 import { clearLine, findPath, isFree } from './path.js';
 import { seatFront } from 'metaroom/player/sitting.js';
-import { withinBoundsXZ } from 'metaroom/player/collision.js';
+import { withinBoundsXZ } from 'metaroom/physics/collision.js';
 
 const dist = (p, s) => Math.hypot(p.x - s.x, p.z - s.wz);
 const NEARBY = 12;

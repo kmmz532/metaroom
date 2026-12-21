@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { coversXZ, overlapsBoxXZ, resolveBoxXZ, resolveSphere, withinBoundsXZ } from '../src/player/collision.js';
+import { coversXZ, overlapsBoxXZ, resolveBoxXZ, resolveSphere, withinBoundsXZ } from '../src/physics/collision.js';
 import { createMovement } from '../src/player/movement.js';
 import { createSitState, createSitting } from '../src/player/sitting.js';
 import { createHooks } from '../src/plugins.js';

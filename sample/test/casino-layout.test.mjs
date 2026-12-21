@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Vector3 } from 'three';
-import { overlapsBoxXZ, resolveBoxXZ } from '../../src/player/collision.js';
+import { overlapsBoxXZ, resolveBoxXZ } from '../../src/physics/collision.js';
 import { createCasinoCollisionBoxes, slotStopRotation } from '../rooms/ai-test-room/casino-layout.js';
 
 const origin = { x: 80, z: -75 };

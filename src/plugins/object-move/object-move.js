@@ -25,7 +25,7 @@
 import * as THREE from 'three';
 import { isBackdrop } from '../../ui/dialog.js';
 import { wrapAngle } from '../../util.js';
-import { coversXZ, overlapsBoxXZ } from '../../player/collision.js';
+import { coversXZ, overlapsBoxXZ } from '../../physics/collision.js';
 
 export function createObjectMover({
   objects,

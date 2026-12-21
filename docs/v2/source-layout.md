@@ -68,6 +68,8 @@ src/
 
 `shared/` は分類先が決まらないコードの置き場にしない。小規模な機能をフォルダーや抽象層へ過度に分割しない。
 
+移行済み: 汎用のCollider形状・接触解決は `src/physics/collision.js` に配置する。Player、AI、ボール、家具移動などから直接利用し、Player固有の移動制御は `src/player/movement.js` に残す。旧配置向けの転送ファイルは追加せず、同じリポジトリ内の呼び出し元を移行した。
+
 ## 4. Client / Runtime / Server
 
 - **Client**：入力、表示、UI、ローカル予測。

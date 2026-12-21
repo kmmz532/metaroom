@@ -1,5 +1,5 @@
 // 当たり判定の箱（{ minX, maxX, minZ, maxZ }）を避ける経路を、格子の上の A* で求める
-import { overlapsBoxXZ as inside, withinBoundsXZ } from 'metaroom/player/collision.js';
+import { overlapsBoxXZ as inside, withinBoundsXZ } from 'metaroom/physics/collision.js';
 const CLEARANCE = 0.22; // 箱から離れる距離（m）
 const START_SHARE = 0.3; // 出発点の近くで、離れる距離を狭める割合
 export const START_CLEARANCE = CLEARANCE * START_SHARE;

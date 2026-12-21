@@ -17,7 +17,7 @@
 //   advanceGait(dt, speed) / playFootstep(volume, side) / showToast(text) / t(key, values)
 //   hooks: フック（player:speed） / controllers: movement の登録先（移動を引き受ける動き）
 import * as THREE from 'three';
-import { resolveBoxXZ } from './collision.js';
+import { resolveBoxXZ } from '../physics/collision.js';
 import { createSpatialQuery } from './spatial.js';
 import { wrapAngle, dampHeading } from '../util.js';
 

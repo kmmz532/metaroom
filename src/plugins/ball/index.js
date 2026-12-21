@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { clampHeldAim, heldDirection } from '../../avatar/held.js';
 import { KICK_CONTACT, kickReach } from '../../avatar/pose.js';
-import { resolveSphere } from '../../player/collision.js';
+import { resolveSphere } from '../../physics/collision.js';
 import { dampHeading, wrapAngle } from '../../util.js';
 
 const worlds = new WeakMap();
 
 // storage: where the ball is kept, { x, y?, z } (y is the height of its underside). It returns there when put back.
-// colliders(): shapes the ball bounces off (player/collision.js); ones without a height are endless walls.
+// colliders(): shapes the ball bounces off (physics/collision.js); ones without a height are endless walls.
 export default function ball({ group, area, storage, bounds, colliders = () => [], radius = 0.23, id = 'ball', label = 'ボール', bounceSound = 'audio/ball-bounce', restitution = 0.65, friction = 2, color = '#f5b65d' }) {
   return {
     id,
