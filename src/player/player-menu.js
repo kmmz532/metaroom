@@ -118,7 +118,6 @@ export function registerPlayerMenu({
     },
     // プラグインは host.menu.add('avatar', ...)・host.menu.add('tools', ...) で「アバター」「ツール」に項目を加える
     { label: label('tools'), icon: 'toolbox', order: 60, menu: 'tools' }
-  ]);
   ]));
   disposers.push(host.menu.add('avatar', () => [
     {
