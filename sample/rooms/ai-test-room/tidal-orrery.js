@@ -13,7 +13,7 @@ const ORBITS = [
   { radius: 1.08, tilt: [-0.68, 0.9, 0.18], speed: 0.34, color: 0xc4a8ff },
 ];
 
-export function installTidalOrrery({ x, z, group, material, exhibit, hooks, text, colliders, nameplate, shared }) {
+export function installTidalOrrery({ x, z, group, material, exhibit, hooks, text, colliders, nameplate, shared, isNearby = () => true }) {
   // A室の東寄り。中央彫刻・壁面展示・通路から距離を取った配置。
   const site = roomPoint('A', 3.0, -1.6);
   const cx = x + site.x;
