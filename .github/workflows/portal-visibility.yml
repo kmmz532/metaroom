@@ -1,0 +1,38 @@
+name: Verify Portal Visibility Experiment
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'experiments/portal-visibility/**'
+      - 'test/portal-visibility.test.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/portal-visibility.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'experiments/portal-visibility/**'
+      - 'test/portal-visibility.test.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/portal-visibility.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Test aperture visibility measurement
+        run: node --test test/portal-visibility.test.mjs
+      - name: Build isolated fixture
+        run: npx vite build experiments/portal-visibility --outDir "$RUNNER_TEMP/portal-visibility"
