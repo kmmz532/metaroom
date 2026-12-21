@@ -38,7 +38,7 @@ World、Room、Entity、Avatar、Door、Chairなどは、責務と振る舞い�
 - 横断処理：Collision、Spatial Query、描画更新、Replicationなど、複数Entityを処理する場合はRuntime側へまとめる。
 - 単純なデータ：振る舞いを持たせる必要がなければデータ構造として扱う。
 
-内部実装のクラスと、保存・通信に使うデータ契約を分ける。ProtocolはID、型ID、Schema Version、Transform、Command、Event、Snapshotなどを言語非依存で定義する。
+内部実装のクラスと、保存・通信に使うデータ契約を分ける。ProtocolはID、型ID、Schema Version、Transform、WorldAction、Event、Snapshotなどを言語非依存で定義する。
 
 ## 3. Objectの分類
 
@@ -60,7 +60,7 @@ Static / Entityは動くかどうかだけで分けない。固定ドアでも�
 
 **初期実装**: `src/world/world-object.js` の `WorldObject` は配置個体のID、型IDと生成・有効・破棄を表す。既存 `createObjects` の配置レコードが個体を保持し、標準TraitのCollider・座席・可動物を `instance.bind(resource)` で同じ個体に結び付ける。これは同一プロセス内の資源所属であり、ユーザー所有権、ネットワークの世代ID、保存用状態ではない。描画物・Traitの正本化はV2-05以降の検証対象とする。現段階でStaticObject/Entity等の継承階層は導入しない。
 
-共有状態を変更する操作は、必要に応じてCommandを発行し、RuntimeまたはAuthorityが検証・確定する。Entityメソッドが表示や共有状態を直接書き換えることを前提にしない。
+共有状態を変更する操作は、必要に応じてWorldActionを発行し、RuntimeまたはAuthorityが検証・確定する。Entityメソッドが表示や共有状態を直接書き換えることを前提にしない。
 
 ## 4. ObjectGroup
 
