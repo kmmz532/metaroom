@@ -28,6 +28,8 @@
 - [ ] `src/multiplayer/` と `src/plugins/multiplayer/` の境界を調査
 - [ ] import依存グラフ・循環依存・公開パスを調査
 - [ ] `sample/` のCore Sample / Demo World / Gameを分類し、Hotelの独立性を検討
+- [ ] 現行UIをPlatform UI / World UI / Contextual UIに分類し、所有者・登録経路・入力処理を棚卸し
+- [ ] 現行Pluginから標準UIを非表示・追加・置換できる範囲と制約を調査
 
 ## 2. MVP
 
@@ -159,6 +161,9 @@ MVP後は、時間ベース評価による非アクティブSimulationの削減�
 - [ ] Plugin本体とPluginが保存するデータのLifecycleを分離
 - [ ] Plugin更新・Migration・Rollbackを定義
 - [ ] 既存PluginをCore基盤 / 標準Plugin / Pack候補 / Sample・実験に分類
+- [ ] UI Provider API、標準UIのAdd / Hide / Replace、Full Shell Replacementの契約を定義
+- [ ] 現行Pluginで標準UIを段階的に置換する小さな実証を作る
+- [ ] UI Provider競合、Unload、ロード失敗時の復帰をテスト
 
 ## 7. Avatar / Asset
 
