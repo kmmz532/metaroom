@@ -141,6 +141,9 @@ export function installCommonExhibits({ x, z, group, box, material, canvasTextur
   }
   const center = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), soil);
   flower.add(center);
+  // A harvest leaves a seed for the next visitor; successive blooms vary in colour.
+  const bloomColors = [0xf2b65c, 0xd88ebc, 0x9ac7ed, 0xf1e2a4];
+  let generation = 0;
   let growth = 0, watered = false;
   const plantState = () => (growth === 0 ? 'empty' : growth >= 1 ? 'blooming' : watered ? 'growing' : 'seedling');
   const updatePlant = () => {
@@ -161,7 +164,12 @@ export function installCommonExhibits({ x, z, group, box, material, canvasTextur
     verb: text('nursery.' + plantState() + '.verb'),
     run: () => {
       if (growth === 0) growth = 0.05;
-      else if (growth >= 1) { growth = 0; watered = false; }
+      else if (growth >= 1) {
+        growth = 0;
+        watered = false;
+        generation = (generation + 1) % bloomColors.length;
+        petal.color.setHex(bloomColors[generation]);
+      }
       else watered = true;
       updatePlant();
     }
