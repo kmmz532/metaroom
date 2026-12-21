@@ -20,6 +20,8 @@
 - `src/app.js` は `renderer.setAnimationLoop()` を継続し、`createRenderPacer()` の `due()` がfalseのときだけフレーム処理をreturnする。30/15 FPSへの低下はループ自体の停止ではない。
 - 描画対象フレームでは `update(dt)`、`frame` Hook、`render:frame` を同じ経路で実行する。このため単純に描画ループを止めると、プレイヤー更新や既存Pluginのアニメーションも止まる。
 - `src/simulation-clock.js` は描画とは別のタイマーで `simulation:tick` を発火する。Multiplayer PluginはこのHookでネットワーク更新を行う。
+- Multiplayerの受信状態は `multiplayer:state-received` でPresentationへ通知し、`invalidate()` で次の描画を要求する。Remoteの再生バッファに補間対象が残る間だけ `remote-interpolation` Leaseを保持し、補間が終わると解放する。Network更新は引き続き `simulation:tick` で独立している。
+- この段階でLeaseが扱うのは位置・向き・姿勢の受信補間まで。Remote Avatarの継続エモート、まばたき、アニメーション素材など、補間バッファが空でも時間経過するPresentation consumerは別途棚卸しが必要であり、オンデマンド停止を有効化する前に移行する。
 - `src/player/player.js` の更新は移動・姿勢・カメラなどをまとめている。描画停止と同時に無条件で止めてよい処理ではない。
 - 既存Pluginには `frame` Hookで時間経過やアニメーションを進めるものがある。例: ball、portal-gate、garden、Which Shojiなど。
 - `render:frame` は鏡、画面全体のShader、準備中の描画抑止などを包む。通常描画と別経路の描画（撮影、RenderTarget、Shader warmup等）を調査せずに止めてはならない。
@@ -69,6 +71,7 @@ APIの配置はアプリ/Plugin contextに限定する。個々のObjectに汎�
 
 - `app.invalidate()` / Plugin contextの `invalidate()` は描画要求を記録し、Render Pacerのアイドル時計をリセットする。複数回の要求はScheduler内で統合される。
 - `keepRendering(reason)` はLeaseを取得し、Leaseが1つ以上ある間はRender Pacerのアイドル間引きを無効にする。Plugin contextから取得したLeaseはunload時に解放する。
+- MultiplayerのRemote補間は受信時にinvalidateし、補間中だけLeaseを保持する。Plugin unload時にもLeaseを解放する。
 - これは移行用の互換段階であり、まだAnimation Loopを停止しない。`needsFrame` を使った一回描画・停止中の再起動は次の段階で導入する。現状のLeaseはフレームレート設定やXR、ブラウザーの制約を上書きしない。
 
 ## 処理の分離
