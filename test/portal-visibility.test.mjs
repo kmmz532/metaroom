@@ -76,3 +76,20 @@ test('non-planar aperture metadata is unknown rather than treated as outside', (
   assert.deepEqual(result.candidateAreaIds, ['destination']);
   assert.deepEqual(result.unknownAperturePortalIds, ['malformed-aperture']);
 });
+
+test('aperture transform inherited from an Area Group is included', () => {
+  const group = new THREE.Group();
+  group.position.set(0, 0, -5);
+  const aperture = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial());
+  group.add(aperture);
+  assert.equal(apertureIntersectsFrustum(cameraAtOrigin(), aperture), true);
+});
+
+test('missing camera is an unknown candidate rather than a false negative', () => {
+  const result = measurePortalApertureCandidates({
+    currentAreaId: 'current',
+    portals: [{ id: 'to-destination', areas: ['current', 'destination'] }]
+  });
+  assert.deepEqual(result.candidateAreaIds, ['destination']);
+  assert.deepEqual(result.unknownAperturePortalIds, ['to-destination']);
+});
