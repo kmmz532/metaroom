@@ -361,3 +361,23 @@ test('local avatar motion tracking attaches when the avatar model is loaded late
   assert.equal(controller.update(1 / 60), true);
   assert.equal(controller.update(1 / 60), false);
 });
+
+test('local presentation activity includes MToon UV animation on the loaded model', () => {
+  const actor = new THREE.Group();
+  const root = new THREE.Group();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+  mesh.material.uvAnimationScrollXSpeedFactor = 0.1;
+  root.add(mesh);
+  actor.add(root);
+  const controller = new AvatarController({
+    local: {
+      context: () => ({ root, actor, rig: null, anxiousGaze: 0 }),
+      lookTarget: () => ({ yaw: 0, pitch: 0 }),
+      look: { yaw: 0, pitch: 0 },
+      vrm: () => null
+    }
+  });
+  assert.equal(controller.update(1 / 60), true);
+  mesh.material.uvAnimationScrollXSpeedFactor = 0;
+  assert.equal(controller.update(1 / 60), false);
+});
