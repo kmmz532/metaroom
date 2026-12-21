@@ -117,7 +117,7 @@ function makeAperture(id, x, z = -6.04, areaId = 'main') {
   const outlineMaterial = new THREE.LineBasicMaterial({ color: 0x64748b, depthTest: true });
   const outline = new THREE.LineSegments(outlineGeometry, outlineMaterial);
   outline.position.copy(aperture.position);
-  outline.position.z += z < -10 ? -0.22 : 0.22;
+  outline.position.z += 0.22;
   areaGroups.get(areaId).add(outline);
   return { aperture, outline, outlineMaterial };
 }
