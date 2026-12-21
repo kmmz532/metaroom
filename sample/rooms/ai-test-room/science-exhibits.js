@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export function installScienceExhibits({ x, z, group, box, material, exhibit, hooks, text, frame, trim, display, sculpture, colliders, credit }) {
+export function installScienceExhibits({ x, z, group, box, material, exhibit, hooks, text, frame, trim, display, sculpture, colliders, credit, shared }) {
   // A passive diffraction wall: overlapping coloured shadows suggest an optical bench.
   // All pieces are fixed against the north wall, outside the circulation area.
   const spectrum = [0x627cff, 0x60caff, 0x6de4b2, 0xf5dc75, 0xf49b69, 0xe47ab8];
@@ -22,16 +22,17 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   // Visitors can reshape the optical artwork independently of the resonance mode.
   let opticalMode = 0;
   const opticalTarget = { x, z: z - 40.65 };
+  const applyOptics = mode => {
+    opticalMode = mode;
+    diffraction.children.forEach((pane, i) => {
+      const offset = i - 2.5;
+      pane.position.x = offset * [0.68, 0.32, 0.48][opticalMode];
+      pane.rotation.z = offset * [0.13, -0.22, 0.36][opticalMode];
+    });
+  };
   exhibit('ai-test-optics', () => ({
     target: opticalTarget, reach: 1.4, name: text('optics', { mode: text('optics.' + (opticalMode + 1)) }), verb: text('optics.verb'),
-    run: () => {
-      opticalMode = (opticalMode + 1) % 3;
-      diffraction.children.forEach((pane, i) => {
-        const offset = i - 2.5;
-        pane.position.x = offset * [0.68, 0.32, 0.48][opticalMode];
-        pane.rotation.z = offset * [0.13, -0.22, 0.36][opticalMode];
-      });
-    }
+    run: () => shared ? shared.cycle('science', 'optics') : applyOptics((opticalMode + 1) % 3)
   }));
   // A kinetic pendulum exhibit uses a small-angle model, not a physics engine.
   // Its wall-side footprint leaves the central aisle and exit clear.
@@ -279,7 +280,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     target: { x: x + fieldX, z: z - 4.65 }, reach: 1.1,
     name: text(fieldReversed ? 'field.opposed' : 'field.aligned'),
     verb: text('field.verb'),
-    run: () => { fieldReversed = !fieldReversed; updateField(); }
+    run: () => shared ? shared.toggle('science', 'fieldReversed') : (fieldReversed = !fieldReversed, updateField())
   }));
   // A perspective relief demonstrates how a projection changes with viewing angle.
   // The shallow north-west panel leaves the floor and workstations unchanged.
@@ -307,13 +308,14 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   relief.add(new THREE.LineSegments(reliefGeometry, new THREE.LineBasicMaterial({ color: 0xf5dc75 })));
   const reliefAngles = [0, 25, -25];
   let reliefMode = 0;
+  const applyRelief = mode => {
+    reliefMode = mode;
+    relief.rotation.y = reliefAngles[reliefMode] * Math.PI / 180;
+  };
   exhibit('ai-test-perspective-relief', () => ({
     target: { x: x + reliefX, z: z - 4.65 }, reach: 1.1,
     name: text('relief', { angle: reliefAngles[reliefMode] }), verb: text('relief.verb'),
-    run: () => {
-      reliefMode = (reliefMode + 1) % reliefAngles.length;
-      relief.rotation.y = reliefAngles[reliefMode] * Math.PI / 180;
-    }
+    run: () => shared ? shared.cycle('science', 'relief') : applyRelief((reliefMode + 1) % reliefAngles.length)
   }));
   // A phase portrait turns the existing harmonograph into a visitor-controlled
   // drawing: freeze the motion and advance its phase in deliberate steps.
@@ -322,14 +324,21 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   const phaseLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
   box(-5.84, 1.25, phaseControlZ, 0.12, 0.38, 0.48, frame);
   box(-5.75, 1.25, phaseControlZ, 0.06, 0.22, 0.32, phaseLamp);
+  const applyDrawingHeld = held => {
+    drawingHeld = held;
+    phaseLamp.color.setHex(drawingHeld ? 0xf5bd68 : 0x75d9e8);
+  };
+  shared?.bind('science', state => {
+    applyOptics(state.optics);
+    fieldReversed = state.fieldReversed; updateField();
+    applyRelief(state.relief);
+    applyDrawingHeld(state.drawingHeld);
+  });
   exhibit('ai-test-drawing-hold', () => ({
     target: { x: x - 4.65, z: z + phaseControlZ }, reach: 0.65,
     name: text(drawingHeld ? 'drawing.held' : 'drawing.moving'),
     verb: text(drawingHeld ? 'drawing.resume' : 'drawing.hold'),
-    run: () => {
-      drawingHeld = !drawingHeld;
-      phaseLamp.color.setHex(drawingHeld ? 0xf5bd68 : 0x75d9e8);
-    }
+    run: () => shared ? shared.toggle('science', 'drawingHeld') : applyDrawingHeld(!drawingHeld)
   }));
   // A discrete-time motion sculpture: equally spaced samples of a rotating
   // wheel can appear to move forwards, stand still, or move backwards.

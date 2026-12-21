@@ -11,14 +11,16 @@ export const SHARED_EXHIBITS = {
   aquarium: { theme: 0, current: 0, feeding: false },
   'globe-browser': { season: 0, city: 0, spinning: true },
   'tidal-orrery': { mode: 0, forward: true },
-  'reading-lamp': { on: true }
+  'reading-lamp': { on: true },
+  science: { optics: 0, fieldReversed: false, relief: 0, drawingHeld: false }
 };
 const RANGES = {
   'weather-dome': { weather: 4, wind: 3 },
   aquarium: { theme: 4, current: 3 },
   'globe-browser': { season: 3, city: 4 },
   'tidal-orrery': { mode: 3 },
-  'reading-lamp': {}
+  'reading-lamp': {},
+  science: { optics: 3, relief: 3 }
 };
 
 function createRuntime() {
