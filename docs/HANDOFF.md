@@ -1,3 +1,5 @@
+2026-12-21: V2-08の単一Host共有層を実装（Muse）。`src/world/world-sharing.js` にtransport非依存のHost（member判定、requestIdによる重複排除、連番Event配信、途中参加用Snapshot）とReplica（Snapshot復元、連番適用、gap検出）を追加し、基準Worldの扉でNodeテスト9件合格。実P2P・実2 Client・離脱再接続は未検証。
+
 2026-12-21: 段ボール運搬の追従バグを修正（Muse）。持った段ボールの見た目が配送パッドに残る問題（追従が毎フレームでなく接続時にしか動かなかった）、購入ボタンの見た目追加、運搬中の設置プロンプト優先を直し、回帰テストを追加。
 
 # 現在地
