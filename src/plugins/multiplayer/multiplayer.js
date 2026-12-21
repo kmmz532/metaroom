@@ -37,7 +37,6 @@
 // 共有状態の spec に lock: true を指定すると、ロックを持っている参加者だけが書き換えられる。
 // accept(value) を指定すると、ホストから届いた値は validate の代わりにこれで確かめる
 import { getLocalBlinkClock } from '@metaroom/avatar/avatar-expression.js';
-import { createBlinkWakeup } from '../../avatar/blink-schedule.js';
 import { applyClothVariants } from '@metaroom/avatar/avatar-remote.js';
 import { createSequenceFilter } from '@metaroom/p2p/links.js';
 import { createMemberList } from '@metaroom/p2p/members.js';
