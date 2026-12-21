@@ -33,9 +33,24 @@ export function playerOptions(player) {
 }
 
 // プレイヤーの座席・エリア・毎フレームの更新とつなぐ
-export function connectPlayer({ hooks }, player, multiplayer) {
+export function connectPlayer(context, player, multiplayer) {
+  const { hooks } = context;
   const { areas } = player;
-  hooks.on('player:update', (dt) => multiplayer.update(dt));
+  let releaseRemoteRendering = null;
+  hooks.on('multiplayer:state-received', () => context.invalidate?.());
+  hooks.on('player:update', (dt) => {
+    const interpolating = multiplayer.update(dt);
+    if (interpolating && !releaseRemoteRendering)
+      releaseRemoteRendering = context.keepRendering?.('remote-interpolation') ?? null;
+    else if (!interpolating && releaseRemoteRendering) {
+      releaseRemoteRendering();
+      releaseRemoteRendering = null;
+    }
+  });
+  context.onDispose(() => {
+    releaseRemoteRendering?.();
+    releaseRemoteRendering = null;
+  });
   // ほかの参加者が座っている椅子には座らない
   hooks.filter('player:seat-occupied', (taken, seat) => taken || multiplayer.isSeatOccupied(seat));
   // いるエリアを送り、表示していないエリアにいる参加者は隠す
