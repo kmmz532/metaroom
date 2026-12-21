@@ -22,7 +22,8 @@ export function registerPlayerSettings({
   inputModes
 }) {
   uiScale.apply();
-  host.settings.add({
+  const disposers = [];
+  disposers.push(host.settings.add({
     id: 'view',
     order,
     label: t('metaroom.player.settings.view'),
@@ -86,7 +87,8 @@ export function registerPlayerSettings({
       }
     ]
   });
-  host.settings.add({
+  }));
+  disposers.push(host.settings.add({
     id: 'avatar',
     order: order + 1,
     label: t('metaroom.player.settings.avatar'),
@@ -119,7 +121,8 @@ export function registerPlayerSettings({
       }
     ]
   });
-  host.settings.add({
+  }));
+  disposers.push(host.settings.add({
     id: 'controls',
     order: 35,
     label: t('metaroom.player.settings.controls'),
@@ -149,5 +152,8 @@ export function registerPlayerSettings({
         set: (mode) => inputModes.setMode(name, mode)
       }))
     ]
-  });
+  }));
+  return () => {
+    for (const dispose of disposers.splice(0).reverse()) dispose();
+  };
 }
