@@ -45,6 +45,37 @@ function bakePositions(model, mesh, choices, readView, append) {
       const position = primitive.targets?.[index]?.POSITION;
       if (position !== undefined) floatPositions(model, position, readView, output, weight);
     }
+    // Bake normal/tangent deltas too, or shading stays on the old shape.
+    for (const attribute of ['NORMAL', 'TANGENT']) {
+      const base = primitive.attributes[attribute];
+      if (base === undefined) continue;
+      const components = attribute === 'TANGENT' ? 4 : 3;
+      const values = new Float32Array(accessor.count * components);
+      const read = (index, weight) => {
+        const acc = model.accessors[index];
+        const view = readView(acc.bufferView);
+        const data = new DataView(view.buffer, view.byteOffset, view.byteLength);
+        const stride = model.bufferViews[acc.bufferView].byteStride || components * 4;
+        for (let vertex = 0; vertex < acc.count; vertex++)
+          for (let axis = 0; axis < components; axis++)
+            values[vertex * components + axis] +=
+              data.getFloat32((acc.byteOffset ?? 0) + vertex * stride + axis * 4, true) * weight;
+      };
+      read(base, 1);
+      for (const [index, weight] of choices) {
+        const delta = primitive.targets?.[index]?.[attribute];
+        if (delta !== undefined) read(delta, weight);
+      }
+      for (let vertex = 0; vertex < accessor.count; vertex++) {
+        const length = Math.hypot(values[vertex * components], values[vertex * components + 1],
+          values[vertex * components + 2]) || 1;
+        for (let axis = 0; axis < 3; axis++) values[vertex * components + axis] /= length;
+      }
+      primitive.attributes[attribute] = model.accessors.length;
+      model.accessors.push({ componentType: 5126, count: accessor.count,
+        type: components === 4 ? 'VEC4' : 'VEC3',
+        bufferView: append(new Uint8Array(values.buffer), 34962) });
+    }
     const min = [Infinity, Infinity, Infinity];
     const max = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < output.length; i++) {
@@ -75,10 +106,20 @@ export function applyShape(model, definition, value, readView, append) {
     channels.filter(({ target }) => target.path === 'weights').map(({ target }) => model.nodes[target.node]?.mesh)
   ));
   const nodesByMesh = new Map();
+  // Hidden nodes hide their whole subtree, or child decorations survive.
+  const hidden = new Set();
+  const hideSubtree = (index) => {
+    if (hidden.has(index)) return;
+    hidden.add(index);
+    for (const child of model.nodes[index].children ?? []) hideSubtree(child);
+  };
+  model.nodes.forEach((node, index) => {
+    if (visible.get(node.name) === false) hideSubtree(index);
+  });
   // Leave node indices intact for the humanoid, springs and collider references.
-  for (const node of model.nodes) {
+  for (const [index, node] of model.nodes.entries()) {
     if (node.mesh === undefined) continue;
-    if (visible.get(node.name) === false) {
+    if (hidden.has(index)) {
       delete node.mesh;
       delete node.skin;
       delete node.weights;
@@ -101,7 +142,11 @@ export function applyShape(model, definition, value, readView, append) {
       for (const [index, name] of names.entries()) {
         if (!Object.hasOwn(morphs, name) || !morphs[name] || bound.get(meshIndex)?.has(index)) continue;
         if (mesh.primitives.every((p) => Object.entries(p.targets?.[index] ?? {})
-          .every(([attribute, accessor]) => attribute === 'POSITION' && isFloatVec3(accessor))))
+          .every(([attribute, accessor]) =>
+            ['POSITION', 'NORMAL', 'TANGENT'].includes(attribute) &&
+            (attribute === 'TANGENT'
+              ? model.accessors[accessor]?.componentType === 5126 && model.accessors[accessor]?.type === 'VEC4'
+              : isFloatVec3(accessor)))))
           baked.set(index, morphs[name]);
       }
     }
@@ -112,4 +157,5 @@ export function applyShape(model, definition, value, readView, append) {
     mesh.weights = weights(mesh.weights);
     for (const node of nodes) node.weights = weights(node.weights ?? mesh.weights);
   }
+  return hidden;
 }

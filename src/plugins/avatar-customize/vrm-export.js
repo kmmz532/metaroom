@@ -45,7 +45,8 @@ function packVrm(model, chunks, length) {
 }
 
 function useFloatUvs(model, binary, append) {
-  const indices = new Set(model.meshes.flatMap(({ primitives }) => primitives.map(({ attributes }) => attributes.TEXCOORD_0)));
+  const indices = new Set(model.meshes.flatMap(({ primitives }) => primitives.flatMap(({ attributes }) =>
+    Object.entries(attributes).filter(([name]) => name.startsWith('TEXCOORD_')).map(([, index]) => index))));
   for (const index of indices) {
     const accessor = model.accessors[index];
     if (!accessor?.normalized || ![5121, 5123].includes(accessor.componentType)) continue;
@@ -73,21 +74,20 @@ function useFloatUvs(model, binary, append) {
 
 async function bakePng(image, mask, recolor) {
   const maskImage = await createImageBitmap(mask, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const sourceImage = await createImageBitmap(image);
   const canvas = document.createElement('canvas');
-  canvas.width = maskImage.width;
-  canvas.height = maskImage.height;
+  // Bake at the larger resolution so a small mask does not blur the texture.
+  canvas.width = Math.max(maskImage.width, sourceImage.width);
+  canvas.height = Math.max(maskImage.height, sourceImage.height);
   try {
     const context = canvas.getContext('2d', { willReadFrequently: true });
     const { width, height } = canvas;
-    context.drawImage(maskImage, 0, 0);
+    context.imageSmoothingEnabled = false;
+    context.drawImage(maskImage, 0, 0, width, height);
     const maskPixels = context.getImageData(0, 0, width, height).data;
     context.clearRect(0, 0, width, height);
-    const source = await createImageBitmap(image);
-    try {
-      context.drawImage(source, 0, 0, width, height);
-    } finally {
-      source.close();
-    }
+    context.imageSmoothingEnabled = true;
+    context.drawImage(sourceImage, 0, 0, width, height);
     const pixels = context.getImageData(0, 0, width, height);
     recolor(pixels.data, maskPixels);
     context.putImageData(pixels, 0, 0);
@@ -96,6 +96,7 @@ async function bakePng(image, mask, recolor) {
     ));
   } finally {
     maskImage.close();
+    sourceImage.close();
   }
 }
 
@@ -113,7 +114,6 @@ async function bakeColors(model, binary, definition, colors, append, encodeTextu
     if (!worn.has(index) || !layer?.zones.some((zone) => colors[zone])) continue;
     const legacy = model.extensions.VRM?.materialProperties?.[index]?.textureProperties;
     const baseColor = material.pbrMetallicRoughness?.baseColorTexture;
-    const shade = material.extensions?.VRMC_materials_mtoon?.shadeMultiplyTexture;
     const original = model.textures[legacy?._MainTex ?? baseColor?.index];
     if (!original) continue;
     const image = model.images[original.source];
@@ -123,12 +123,17 @@ async function bakeColors(model, binary, definition, colors, append, encodeTextu
     model.images.push({ name: image.name, mimeType: 'image/png', bufferView: append(new Uint8Array(await png.arrayBuffer())) });
     const texture = model.textures.length;
     model.textures.push({ sampler: original.sampler, source });
-    if (baseColor) baseColor.index = texture;
-    if (shade) shade.index = texture;
-    if (legacy) {
-      legacy._MainTex = texture;
-      if (legacy._ShadeTexture !== undefined) legacy._ShadeTexture = texture;
-    }
+    // Replace every slot that pointed at the original texture (outline,
+    // matcap, rim, ...), or they keep the old colour.
+    const originalIndex = legacy?._MainTex ?? baseColor?.index;
+    const walk = (value) => {
+      if (!value || typeof value !== 'object') return;
+      if (value.index === originalIndex) value.index = texture;
+      for (const child of Object.values(value)) walk(child);
+    };
+    walk(material);
+    if (legacy) for (const key of Object.keys(legacy))
+      if (legacy[key] === originalIndex) legacy[key] = texture;
   }
 }
 
@@ -151,10 +156,10 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
     length += data.byteLength + pad;
     return index;
   }
-  applyShape(model, definition, settings, (index) => views[index], append);
+  const hidden = applyShape(model, definition, settings, (index) => views[index], append);
   useFloatUvs(model, binary, append);
   await bakeColors(model, binary, definition, settings.colors, append, encodeTexture);
   delete model.extras.customize;
-  const compact = compactVrm(model, (index) => views[index]);
+  const compact = compactVrm(model, (index) => views[index], hidden);
   return packVrm(model, compact?.chunks ?? chunks, compact?.length ?? length);
 }

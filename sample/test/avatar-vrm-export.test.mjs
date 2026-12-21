@@ -6,6 +6,8 @@ import sharp from 'sharp';
 import { Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { exportCustomizedVrm } from '../../src/plugins/avatar-customize/vrm-export.js';
+import { applyShape } from '../../src/plugins/avatar-customize/vrm-shape.js';
+import { compactVrm } from '../../src/plugins/avatar-customize/vrm-compact.js';
 
 const documentOf = (bytes) => {
   const view = new DataView(bytes);
@@ -99,4 +101,60 @@ test('default outfit export removes the unused wardrobe material and texture', a
   assert.ok(!model.materials.some(({ name }) => name === 'wardrobe'));
   assert.ok(!model.images.some(({ name }) => name === 'wardrobe'));
   assert.ok(output.byteLength < file.byteLength);
+});
+
+test('hidden wardrobe hides its subtree and dangling springs are dropped', () => {
+  const model = {
+    extensionsUsed: ['VRM'],
+    extensions: { VRM: { secondaryAnimation: {
+      boneGroups: [{ root: 1 }, { root: 3 }],
+      colliderGroups: [{ colliders: [{ node: 2 }, { node: 3 }] }]
+    } } },
+    nodes: [
+      { name: 'Root', children: [1, 3] },
+      { name: 'Kimono', mesh: 0, children: [2] },
+      { name: 'KimonoCharm', mesh: 1 },
+      { name: 'Body', mesh: 2 }
+    ],
+    meshes: [{ primitives: [{}] }, { primitives: [{}] }, { primitives: [{}] }]
+  };
+  const definition = { choices: [], toggles: [{ id: 'kimono', nodes: ['Kimono'] }] };
+  const hidden = applyShape(model, definition, { choices: {}, hidden: ['kimono'] }, () => new Uint8Array(), () => 0);
+  assert.equal(model.nodes[1].mesh, undefined);
+  assert.equal(model.nodes[2].mesh, undefined, 'child decoration is removed too');
+  assert.equal(model.nodes[3].mesh, 2);
+  compactVrm(model, () => new Uint8Array(), hidden);
+  const secondary = model.extensions.VRM.secondaryAnimation;
+  assert.deepEqual(secondary.boneGroups, [{ root: 3 }]);
+  assert.deepEqual(secondary.colliderGroups, [{ colliders: [{ node: 3 }] }]);
+  assert.equal(model.meshes.length, 1);
+});
+
+test('morph bake also bakes normals', () => {
+  const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+  const normals = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  const deltaP = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  const deltaN = new Float32Array([1, 0, 0, 1, 0, 0, 1, 0, 0]);
+  const views = [positions, normals, deltaP, deltaN].map((a) => new Uint8Array(a.buffer));
+  const accessor = (bufferView) => ({ bufferView, componentType: 5126, count: 3, type: 'VEC3' });
+  const model = {
+    extensions: {},
+    nodes: [{ name: 'Face', mesh: 0 }],
+    meshes: [{ extras: { targetNames: ['narrow'] }, primitives: [{
+      attributes: { POSITION: 0, NORMAL: 1 },
+      targets: [{ POSITION: 2, NORMAL: 3 }]
+    }] }],
+    accessors: [accessor(0), accessor(1), accessor(2), accessor(3)],
+    bufferViews: views.map((view) => ({ byteLength: view.byteLength }))
+  };
+  const definition = { choices: [{ id: 'eyes', value: 'normal', options: [
+    { id: 'normal', nodes: [] }, { id: 'narrow', nodes: [], morphs: { narrow: 1 } }
+  ] }], toggles: [] };
+  const appended = [];
+  applyShape(model, definition, { choices: { eyes: 'narrow' }, hidden: [] },
+    (index) => views[index], (data) => { appended.push(data); return views.length + appended.length - 1; });
+  const primitive = model.meshes[0].primitives[0];
+  const bakedNormal = new Float32Array(appended[1].buffer);
+  assert.ok(Math.abs(bakedNormal[0] - Math.SQRT1_2) < 1e-6, 'normal delta is baked and normalized');
+  assert.notEqual(primitive.attributes.NORMAL, 1);
 });

@@ -1,7 +1,11 @@
 const supportedExtensions = new Set([
   'VRM', 'VRMC_vrm', 'VRMC_materials_mtoon', 'VRMC_springBone', 'VRMC_node_constraint',
   'VRMC_materials_hdr_emissiveMultiplier', 'KHR_materials_unlit', 'KHR_texture_transform',
-  'KHR_mesh_quantization', 'KHR_texture_basisu', 'EXT_texture_webp'
+  'KHR_mesh_quantization', 'KHR_texture_basisu', 'EXT_texture_webp',
+  'KHR_materials_specular', 'KHR_materials_ior', 'KHR_materials_transmission',
+  'KHR_materials_volume', 'KHR_materials_clearcoat', 'KHR_materials_sheen',
+  'KHR_materials_iridescence', 'KHR_materials_anisotropy', 'KHR_materials_emissive_strength',
+  'KHR_materials_dispersion', 'KHR_materials_diffuse_transmission', 'EXT_mesh_gpu_instancing'
 ]);
 
 function compact(model, name, references) {
@@ -22,21 +26,41 @@ function compact(model, name, references) {
 const refs = (objects, key) => (objects ?? []).map((object) => [object, key]);
 
 function materialTextures(material) {
-  const pbr = material.pbrMetallicRoughness;
-  const mtoon = material.extensions?.VRMC_materials_mtoon;
-  return refs([
-    pbr?.baseColorTexture, pbr?.metallicRoughnessTexture, material.normalTexture,
-    material.occlusionTexture, material.emissiveTexture, mtoon?.shadeMultiplyTexture,
-    mtoon?.shadingShiftTexture, mtoon?.matcapTexture, mtoon?.rimMultiplyTexture,
-    mtoon?.outlineWidthMultiplyTexture, mtoon?.uvAnimationMaskTexture
-  ], 'index');
+  const found = [];
+  const walk = (value) => {
+    if (!value || typeof value !== 'object') return;
+    if (Number.isInteger(value.index) && Object.keys(value).every((key) =>
+      ['index', 'texCoord', 'extensions', 'extras'].includes(key))) found.push(value);
+    for (const child of Object.values(value)) walk(child);
+  };
+  walk(material);
+  return refs(found, 'index');
 }
 
 // Preserve VRM node indices for bones and colliders. Compact the tables referenced by the remaining meshes.
-export function compactVrm(model, readView) {
+export function compactVrm(model, readView, hidden = new Set()) {
   if (model.extensionsUsed?.some((extension) => !supportedExtensions.has(extension))) return null;
   const vrm = model.extensions.VRM;
   const vrm1 = model.extensions.VRMC_vrm;
+  // Springs/colliders anchored on removed wardrobe would dangle.
+  const secondary = vrm?.secondaryAnimation;
+  if (secondary) {
+    if (secondary.boneGroups)
+      secondary.boneGroups = secondary.boneGroups.filter(({ root }) => !hidden.has(root));
+    if (secondary.colliderGroups) {
+      secondary.colliderGroups = secondary.colliderGroups
+        .map((group) => ({ ...group, colliders: (group.colliders ?? []).filter(({ node }) => !hidden.has(node)) }))
+        .filter((group) => group.colliders.length);
+    }
+  }
+  const springBone = model.extensions.VRMC_springBone;
+  if (springBone) {
+    if (springBone.springs)
+      springBone.springs = springBone.springs.filter((spring) =>
+        !(spring.joints ?? []).some(({ node }) => hidden.has(node)));
+    if (springBone.colliders)
+      springBone.colliders = springBone.colliders.filter(({ node }) => !hidden.has(node));
+  }
   const meshRefs = refs(model.nodes, 'mesh');
   const worn = new Set(meshRefs.map(([node]) => node.mesh));
   if (vrm?.firstPerson?.meshAnnotations) {
