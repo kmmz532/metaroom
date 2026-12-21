@@ -85,6 +85,7 @@ test('counts only visible objects in the scene breakdown', () => {
   assert.equal(stats.lights, 1);
   assert.deepEqual(stats.top, [{ name: 'desk', meshes: 2, triangles: 24 }]);
   assert.equal(statistics([]), null);
+  assert.equal(statistics(Array.from({ length: 20 }, (_, i) => i + 1)).p95, 19);
 });
 
 test('adds sections and details to the debug log', (t) => {
