@@ -333,6 +333,13 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     drawPlate();
     if (announce && connected()) hooks.emit('multiplayer:send', 'reaction-table:pause', { paused });
   };
+  // Advance a fixed interval without resuming the continuous simulation.
+  const advancePaused = (announce = true) => {
+    if (!paused) return;
+    for (let i = 0; i < MAX_FRAME_STEPS; i++) step();
+    paint();
+    if (announce && connected()) hooks.emit('multiplayer:send', 'reaction-table:advance', {});
+  };
   const sendSnapshot = () => {
     if (connected() && isHost()) hooks.emit('multiplayer:send', 'reaction-table:snapshot', { field: encodeField(), regime, paused });
   };
@@ -396,6 +403,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     }
     if (!fromPeer(id)) return;
     if (name === 'reaction-table:pause' && typeof data?.paused === 'boolean') setPaused(data.paused, false);
+    if (name === 'reaction-table:advance') advancePaused(false);
     if (name === 'reaction-table:reset') resetComposition(false);
     if (name === 'reaction-table:ink' && Number.isInteger(data?.cx) && Number.isInteger(data?.cy) &&
         data.cx >= 0 && data.cx < SIZE && data.cy >= 0 && data.cy < SIZE)
@@ -478,6 +486,15 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     verb: paused ? 'Resume growth' : 'Pause growth',
     run: () => setPaused(!paused),
   }));
+
+  // Only expose manual advancement while growth is paused.
+  exhibit('ai-test-reaction-table-advance', () => paused ? ({
+    target: { x: x + table.x + 1.05, z: z + table.z + 2.5 },
+    reach: 0.4,
+    name: 'Reaction Table: Time step',
+    verb: 'Advance growth',
+    run: () => advancePaused(),
+  }) : null);
 
   // Two operable points on either side of the table: one drops ink, the other changes the regime.
   exhibit('ai-test-reaction-table-ink', () => ({
