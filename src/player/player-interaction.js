@@ -12,6 +12,14 @@ export function createPlayerInteraction(
 ) {
   const buttonElement = document.getElementById(button);
   const standElement = document.getElementById(standButton);
+  const listeners = [];
+  const hookDisposers = [];
+  const registrationDisposers = [];
+  let disposed = false;
+  const listen = (target, type, handler, options) => {
+    target?.addEventListener(type, handler, options);
+    if (target) listeners.push(() => target.removeEventListener(type, handler, options));
+  };
   const pointA = new THREE.Vector3();
   const pointB = new THREE.Vector3();
   const reachQuery = new InteractionReach({ position: () => group.position, reachHeight, colliders });
@@ -122,7 +130,7 @@ export function createPlayerInteraction(
   }
 
   // 自動接近中も通常の移動・当たり判定を使う。手動入力が入ったら自動接近を解除する。
-  hooks.filter('input:move', (move) => {
+  hookDisposers.push(hooks.filter('input:move', (move) => {
     if (!approaching) return move;
     if (Math.abs(move.forward ?? 0) > 0.12 || Math.abs(move.right ?? 0) > 0.12) {
       approaching = null;
@@ -154,22 +162,22 @@ export function createPlayerInteraction(
       forward: ((dx * Math.sin(yaw) + dz * Math.cos(yaw)) / distance) * sign,
       right: ((-dx * Math.cos(yaw) + dz * Math.sin(yaw)) / distance) * sign
     };
-  });
+  }));
 
-  hooks.on('portal:enter', () => { approaching = null; });
-  buttonElement?.addEventListener('click', run);
+  hookDisposers.push(hooks.on('portal:enter', () => { approaching = null; }));
+  listen(buttonElement, 'click', run);
   if (!host.registries.of('command').has('interact'))
-    host.registries.register('command', 'interact', run);
+    registrationDisposers.push(host.registries.register('command', 'interact', run));
   // 座っている間は「立つ」のボタンを出す
   const showStandKey = () =>
     standElement &&
     renderActionPrompt(standElement, keyCapIcon(keyLabel(bindings.sit)), t('metaroom.player.menu.stand'));
   showStandKey();
-  hooks.on('keys:change', showStandKey);
-  standElement?.addEventListener('click', () => sitState.active && sitting.standUp());
+  hookDisposers.push(hooks.on('keys:change', showStandKey));
+  listen(standElement, 'click', () => sitState.active && sitting.standUp());
   // 椅子（seats）に座る操作
   if (seatActions)
-    host.registries.register('interactable', 'seats', {
+    registrationDisposers.push(host.registries.register('interactable', 'seats', {
       action: () =>
         seats().map((seat) => ({
           target: seat,
@@ -182,14 +190,15 @@ export function createPlayerInteraction(
           },
           run: () => sitting.sitDown(seat)
         }))
-    });
+    }));
   return {
     ...finder,
     distanceTo,
-    run,
+    run: (...args) => disposed ? null : run(...args),
     cancelApproach() { approaching = null; },
     isApproaching: () => approaching !== null,
     update(dt = 1 / 60) {
+      if (disposed) return null;
       const action = finder.update();
       const state = approaching;
       if (state) {
@@ -215,6 +224,20 @@ export function createPlayerInteraction(
       if (standElement && standElement.classList.contains('hidden') === showStand)
         standElement.classList.toggle('hidden', !showStand);
       return action;
+    },
+    dispose() {
+      if (disposed) return false;
+      disposed = true;
+      approaching = null;
+      const failures = [];
+      const attempt = (fn) => { try { fn(); } catch (error) { failures.push(error); } };
+      for (const remove of listeners.splice(0).reverse()) attempt(remove);
+      for (const off of hookDisposers.splice(0).reverse()) attempt(off);
+      for (const off of registrationDisposers.splice(0).reverse()) attempt(off);
+      buttonElement?.classList.add('hidden');
+      standElement?.classList.add('hidden');
+      if (failures.length) throw new AggregateError(failures, 'Player interaction disposal was incomplete');
+      return true;
     }
   };
 }
