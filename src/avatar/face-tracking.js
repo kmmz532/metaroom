@@ -287,5 +287,10 @@ export function createFaceTracking({
     void startFaceTracking();
   }
 
-  return { toggle: toggleFaceTracking, stop: stopFaceTracking, enabled: () => faceTrackingEnabled };
+  function dispose() {
+    stopFaceTracking();
+    panel.remove();
+  }
+
+  return { toggle: toggleFaceTracking, stop: stopFaceTracking, dispose, enabled: () => faceTrackingEnabled };
 }
