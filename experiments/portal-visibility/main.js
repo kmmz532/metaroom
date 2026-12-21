@@ -78,7 +78,13 @@ function addDestinationRoom(id, x, material, markerMaterial) {
   addBox(group, [6, 0.2, 10], [x, -0.1, centerZ], materials.floor);
   addBox(group, [0.2, 3, 10], [x - 3, 1.5, centerZ], material);
   addBox(group, [0.2, 3, 10], [x + 3, 1.5, centerZ], material);
-  addBox(group, [6, 3, 0.2], [x, 1.5, -16], material);
+  if (id === 'west') {
+    addBox(group, [2.1, 2.3, 0.2], [x - 1.95, 1.15, -16], material);
+    addBox(group, [2.1, 2.3, 0.2], [x + 1.95, 1.15, -16], material);
+    addBox(group, [1.8, 0.7, 0.2], [x, 2.65, -16], material);
+  } else {
+    addBox(group, [6, 3, 0.2], [x, 1.5, -16], material);
+  }
   addBox(group, [1.1, 1.5, 0.8], [x, 0.75, -9.1], markerMaterial);
   addBox(group, [0.12, 2.3, 0.12], [x - 1.35, 1.15, -15.75], materials.trim);
 }
@@ -87,30 +93,42 @@ addMainRoom();
 addDestinationRoom('west', -3, materials.west, materials.markerWest);
 addDestinationRoom('east', 3, materials.east, materials.markerEast);
 
-function makeAperture(id, x) {
+const innerGroup = new THREE.Group();
+innerGroup.name = 'Area:west-inner';
+areaGroups.set('west-inner', innerGroup);
+scene.add(innerGroup);
+addBox(innerGroup, [5.6, 0.2, 8], [-3, -0.1, -20], materials.floor);
+addBox(innerGroup, [0.2, 3, 8], [-5.8, 1.5, -20], materials.west);
+addBox(innerGroup, [0.2, 3, 8], [-0.2, 1.5, -20], materials.west);
+addBox(innerGroup, [5.6, 3, 0.2], [-3, 1.5, -24], materials.west);
+addBox(innerGroup, [1.2, 1.6, 0.8], [-3, 0.8, -20], materials.markerWest);
+
+function makeAperture(id, x, z = -6.04, areaId = 'main') {
   const aperture = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2.3),
     new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })
   );
   aperture.name = `Aperture:${id}`;
-  aperture.position.set(x, 1.15, -6.04);
+  aperture.position.set(x, 1.15, z);
   aperture.visible = false;
-  areaGroups.get('main').add(aperture);
+  areaGroups.get(areaId).add(aperture);
 
   const outlineGeometry = new THREE.EdgesGeometry(new THREE.PlaneGeometry(2.08, 2.38));
   const outlineMaterial = new THREE.LineBasicMaterial({ color: 0x64748b, depthTest: true });
   const outline = new THREE.LineSegments(outlineGeometry, outlineMaterial);
   outline.position.copy(aperture.position);
-  outline.position.z += 0.22;
-  areaGroups.get('main').add(outline);
+  outline.position.z += z < -10 ? -0.22 : 0.22;
+  areaGroups.get(areaId).add(outline);
   return { aperture, outline, outlineMaterial };
 }
 
 const westOpening = makeAperture('to-west', -3);
 const eastOpening = makeAperture('to-east', 3);
+const innerOpening = makeAperture('to-west-inner', -3, -16.04, 'west');
 const portals = [
   { id: 'to-west', areas: ['main', 'west'], ...westOpening },
-  { id: 'to-east', areas: ['main', 'east'], ...eastOpening }
+  { id: 'to-east', areas: ['main', 'east'], ...eastOpening },
+  { id: 'to-west-inner', areas: ['west', 'west-inner'], ...innerOpening }
 ];
 const areaIds = [...areaGroups.keys()];
 
@@ -151,6 +169,8 @@ function frame() {
     `Outside frustum: ${result.outsideFrustumPortalIds.join(', ') || '(none)'}`,
     `Unknown aperture: ${result.unknownApertureCount}`,
     `Invalid definitions: ${result.invalidPortalCount}`,
+    `Portal traversals: ${result.pathsVisited}`,
+    `Traversal limit reached: ${result.truncated ? 'yes' : 'no'}`,
     `Measurement: ${result.searchMs.toFixed(3)} ms`,
     '',
     '※ 候補Areaも含め、すべてのArea Groupは常に表示しています。'
