@@ -86,9 +86,14 @@ function apertureClipPlanes(cameraPosition, polygon) {
   if (polygon.length < 3) return null;
   const center = polygon.reduce((sum, point) => sum.add(point), new THREE.Vector3()).multiplyScalar(1 / polygon.length);
   const planes = [];
-  const apertureNormal = new THREE.Vector3()
-    .subVectors(polygon[1], polygon[0])
-    .cross(new THREE.Vector3().subVectors(polygon[2], polygon[0]));
+  const apertureNormal = new THREE.Vector3();
+  for (let i = 1; i < polygon.length - 1; i++) {
+    apertureNormal.crossVectors(
+      new THREE.Vector3().subVectors(polygon[i], polygon[0]),
+      new THREE.Vector3().subVectors(polygon[i + 1], polygon[0])
+    );
+    if (apertureNormal.lengthSq() > CLIP_EPSILON * CLIP_EPSILON) break;
+  }
   if (apertureNormal.lengthSq() <= CLIP_EPSILON * CLIP_EPSILON) return null;
   apertureNormal.normalize();
   if (apertureNormal.dot(new THREE.Vector3().subVectors(center, cameraPosition)) < 0) apertureNormal.negate();
