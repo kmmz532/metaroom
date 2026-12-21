@@ -580,7 +580,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | 関数 | 内容 |
 |---|---|
 | `update(dt)` | 移動・ポーズ・カメラ・描画を行い、`true` を返す。 `app.start((dt) => player.update(dt))` で使用する |
-| `dispose()` | 入力・予約・Presentation Lease・Avatar資源を解放し、PlayerのScene Groupを外す。アプリ終了時は `app.dispose()` から呼ばれる |
+| `dispose()` | 入力・写真モード・顔追跡・近接操作・メニュー/設定登録・予約・Presentation Lease・Avatar資源を解放し、進行中のAvatar準備を終了させてPlayerのScene Groupを外す。アプリ終了時は `app.dispose()` から呼ばれる |
 | `updateFirstPersonPose(dt)` | 1人称で腕を振るときの腕の向きを、カメラを置いた後に決める |
 | `updateBrows()` | 透け眉の表示を更新する |
 | `playEmote(id, def, params)`・`startSwing()` | エモートや動作（腕を振る `swing`・拾う `pickup`・調べる `inspect`）を始める |
