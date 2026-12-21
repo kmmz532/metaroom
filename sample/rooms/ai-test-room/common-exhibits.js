@@ -48,13 +48,16 @@ export function installCommonExhibits({ x, z, group, box, material, canvasTextur
   diarySpread.rotation.x = -Math.PI / 2;
   diarySpread.position.set(x + diaryX, 0.85, z + diaryZ);
   group.add(diarySpread);
+  const applyDiaryPage = page => {
+    diaryPage = page;
+    diaryFace.map = diaryIllustrations[diaryPage];
+  };
+  shared?.bind('diary', state => applyDiaryPage(state.page));
   exhibit('ai-test-explorer-diary', () => ({
     target: { x: x + diaryX + 0.95, z: z + diaryZ }, reach: 0.85,
     name: text('diary.' + (diaryPage + 1)), verb: text('diary.turn'),
-    run: () => {
-      diaryPage = (diaryPage + 1) % diaryPages;
-      diaryFace.map = diaryIllustrations[diaryPage];
-    }
+    run: () => shared ? shared.cycle('diary', 'page')
+      : applyDiaryPage((diaryPage + 1) % diaryPages)
   }));
   // A central sculpture leaves the entrance and circulation routes clear.
   box(0, 0.35, 0, 1.4, 0.7, 1.4, wall);

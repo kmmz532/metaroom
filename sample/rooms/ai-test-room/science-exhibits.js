@@ -76,6 +76,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     name: text('pendulumPhase', { mode: text('pendulumPhase.' + (pendulumMode + 1)) }),
     verb: text('pendulumPhase.verb'),
     run: () => {
+      if (shared) { shared.toggle('science', 'pendulumPhase'); return; }
       pendulumMode = 1 - pendulumMode;
       pendulumLamp.color.setHex(pendulumMode ? 0xf5bd68 : 0x75d9e8);
       releasePendulums();
@@ -139,6 +140,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     target: { x: x + waveX, z: z + 4.6 }, reach: 1.2,
     name: text('wave', { harmonic }), verb: text('wave.verb'),
     run: () => {
+      if (shared) { shared.cycle('science', 'harmonic'); return; }
       harmonic = harmonic % 3 + 1;
       mode = harmonic - 1;
       waveTime = 0;
@@ -159,6 +161,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     target: { x: x + observationX, z: z + 4.6 }, reach: 0.9,
     name: text(wavePaused ? 'waveView.frozen' : 'waveView.running'), verb: text(wavePaused ? 'waveView.resume' : 'waveView.freeze'),
     run: () => {
+      if (shared) { shared.toggle('science', 'wavePaused'); return; }
       wavePaused = !wavePaused;
       observationLamp.color.setHex(wavePaused ? 0xf5bd68 : 0x75d9e8);
     }
@@ -200,6 +203,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
         updateDrawing();
         return;
       }
+      if (shared) { shared.cycle('science', 'harmonograph'); return; }
       drawingMode = (drawingMode + 1) % ratios.length;
       drawingPhase = 0;
       updateDrawing();
@@ -236,6 +240,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     target: { x: x + 4.65, z: z + 1.2 }, reach: 1.1,
     name: text('moire', { angle: gratingAngles[gratingMode] }), verb: text('moire.verb'),
     run: () => {
+      if (shared) { shared.cycle('science', 'moire'); return; }
       gratingMode = (gratingMode + 1) % gratingAngles.length;
       rotatingGrating.rotation.x = gratingAngles[gratingMode] * Math.PI / 180;
     }
@@ -375,6 +380,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     target: { x: x + 16.65, z: z + aliasZ }, reach: 0.85,
     name: text('wheel', { mode: text('wheel.' + (aliasMode + 1)) }), verb: text('wheel.verb'),
     run: () => {
+      if (shared) { shared.cycle('science', 'alias'); return; }
       aliasMode = (aliasMode + 1) % aliasSteps.length;
       aliasTime = 0;
       aliasAngle = 0;
@@ -435,6 +441,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     name: text('tapestry', { rule: tapestryRules[tapestryMode] }),
     verb: text('tapestry.verb'),
     run: () => {
+      if (shared) { shared.cycle('science', 'tapestry'); return; }
       tapestryMode = (tapestryMode + 1) % tapestryRules.length;
       updateTapestry();
     }
@@ -464,6 +471,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   exhibit('ai-test-resonance', () => ({
     target, reach: 1.5, name: text('resonance', { harmonic }), verb: text('resonance.verb'),
     run: () => {
+      if (shared) { shared.cycle('science', 'harmonic'); return; }
       mode = (mode + 1) % modes.length;
       harmonic = mode + 1;
       waveTime = 0;
@@ -478,6 +486,48 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     orbit.rotation.y += dt * (0.25 + mode * 0.35);
     orbit.rotation.x += dt * 0.12;
   }, { active: () => group.visible });
+  // Remaining simple science state, applied only when it actually changes so
+  // unrelated shared updates do not restart animations.
+  shared?.bind('science', state => {
+    const phase = state.pendulumPhase ? 1 : 0;
+    if (pendulumMode !== phase) {
+      pendulumMode = phase;
+      pendulumLamp.color.setHex(pendulumMode ? 0xf5bd68 : 0x75d9e8);
+      releasePendulums();
+    }
+    if (mode !== state.harmonic) {
+      mode = state.harmonic;
+      harmonic = mode + 1;
+      waveTime = 0;
+      updateWave();
+      updateWaveNodes();
+      applyResonance();
+    }
+    if (wavePaused !== state.wavePaused) {
+      wavePaused = state.wavePaused;
+      observationLamp.color.setHex(wavePaused ? 0xf5bd68 : 0x75d9e8);
+    }
+    if (drawingMode !== state.harmonograph) {
+      drawingMode = state.harmonograph;
+      drawingPhase = 0;
+      updateDrawing();
+    }
+    if (gratingMode !== state.moire) {
+      gratingMode = state.moire;
+      rotatingGrating.rotation.x = gratingAngles[gratingMode] * Math.PI / 180;
+    }
+    if (aliasMode !== state.alias) {
+      aliasMode = state.alias;
+      aliasTime = 0;
+      aliasAngle = 0;
+      aliasWheel.rotation.x = 0;
+      aliasReference.rotation.x = 0;
+    }
+    if (tapestryMode !== state.tapestry) {
+      tapestryMode = state.tapestry;
+      updateTapestry();
+    }
+  });
   credit(0, 0.82, -41.78);
   credit(pendulumX, 2.76, pendulumZ + 0.07);
   credit(waveX, 0.78, waveZ - 0.09, Math.PI);
