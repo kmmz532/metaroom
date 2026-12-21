@@ -2,7 +2,7 @@
 import 'metaroom/ui/style.css';
 import './style.css';
 import { createPlayer, createMetaroom } from 'metaroom';
-import { createDestinationRegistry, createTransition } from 'metaroom/world';
+import { createSampleNavigation } from './navigation.js';
 import * as THREE from 'three';
 import help from './plugins/help/index.js';
 import { createLobby } from './rooms/lobby/index.js';
@@ -363,38 +363,26 @@ function leaveStages() {
   host.plugins.get('night-hotel').leave();
   host.plugins.get(SHOJI_AREA).leave();
 }
-// Place menu and respawn issue the same Destination request (V2-04);
-// arrival position/facing are resolved by the registry, and a failed or
-// duplicate request keeps the current safe location.
-const destinations = createDestinationRegistry();
-const registerDestination = (area, point, yaw = point.yaw ?? 0) =>
-  destinations.register({ worldId: 'sample', areaId: area, spawnId: 'entrance' },
-    () => ({ position: [point.x, 0, point.z], yaw }));
-registerDestination('garden', garden.spawnPoint('stage'));
-registerDestination('room', SPAWN, 0);
-registerDestination(AI_TEST_AREA, { x: AI_TEST_ORIGIN.x, z: AI_TEST_ORIGIN.z + 3.8 }, Math.PI);
-registerDestination(FAMBIA_FACTORY_AREA,
-  { x: FAMBIA_FACTORY_ORIGIN.x, z: FAMBIA_FACTORY_ORIGIN.z + 5 }, Math.PI);
-const transition = createTransition({
-  registry: destinations,
-  current: { worldId: 'sample', areaId: 'room', spawnId: 'entrance' },
+const { travelTo } = createSampleNavigation({
+  places: {
+    garden: { point: garden.spawnPoint('stage') },
+    room: { point: SPAWN, yaw: 0 },
+    [AI_TEST_AREA]: { point: { x: AI_TEST_ORIGIN.x, z: AI_TEST_ORIGIN.z + 3.8 }, yaw: Math.PI },
+    [FAMBIA_FACTORY_AREA]: {
+      point: { x: FAMBIA_FACTORY_ORIGIN.x, z: FAMBIA_FACTORY_ORIGIN.z + 5 }, yaw: Math.PI }
+  },
+  currentArea: 'room',
+  canTravel,
+  isUsing: () => portalApi.isUsing(),
   apply: ({ destination, arrival }) => {
     leaveStages();
     portalApi.setArea(destination.areaId);
     player.position.set(...arrival.position);
     player.rotation.y = arrival.yaw;
     me.view.setYaw(arrival.yaw);
-  }
+  },
+  onUnavailable: () => showToast(t('sample.location.unavailable'))
 });
-async function travelTo(area, { force = false } = {}) {
-  if ((!force && !canTravel()) || portalApi.isUsing() || transition.inProgress()) {
-    showToast(t('sample.location.unavailable'));
-    return;
-  }
-  const result = await transition.request(
-    { worldId: 'sample', areaId: area, spawnId: 'entrance' });
-  if (!result.ok) showToast(t('sample.location.unavailable'));
-}
 function visitHorror(area) {
   if (portalApi.area() === area) return;
   if (!canTravel()) {
