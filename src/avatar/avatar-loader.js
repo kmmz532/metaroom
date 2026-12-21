@@ -133,6 +133,7 @@ export function createAvatarLoader({
   let mountCount = 0; // 表示に成功したアバターの数（保管の判定に使う）
   let loading = false;
   let loadingDefault = false;
+  let disposed = false;
   let defaultRoot = null; // 標準のモデルを表示しているときの root
   // 使う標準アバター（モデルの id、または legacy）。分からない値は、先頭のモデルにする
   const validChoice = (id) =>
@@ -295,6 +296,7 @@ export function createAvatarLoader({
   // シーンに入れた root を見えない状態にし、シェーダーのコンパイルとテクスチャ転送を済ませて、表示した瞬間の引っかかりを防ぐ。
   // 見えるようにするのは呼び出し側が行う。参加者のアバターにも使う
   async function prepare(root, lap = () => {}) {
+    if (disposed) return false;
     root.visible = false;
     useFloatJoints(root);
     const temporaries = [];
@@ -307,11 +309,14 @@ export function createAvatarLoader({
         for (let at = 0; at < samples.length; at += COMPILE_OBJECTS) {
           temporaries.push(compile(samples.slice(at, at + COMPILE_OBJECTS), at === 0 ? root : null));
           await nextStep();
+          if (disposed) return false;
         }
         const added = renderer.info.programs.filter((program) => !known.has(program));
         if (!added.length) break;
         await settlePrograms(renderer, added, nextStep);
+        if (disposed) return false;
       }
+      if (disposed) return false;
       lap('シェーダーのコンパイル');
       // まとめて送ると描画が止まるため、1枚ずつフレームを空けて送る
       const uploads = new Set();
@@ -319,28 +324,41 @@ export function createAvatarLoader({
         for (const m of materialsOf(obj)) for (const v of texturesOf(m)) uploads.add(v);
       });
       for (const texture of uploads) {
+        if (disposed) return false;
         renderer.initTexture(texture);
         await nextStep();
+        if (disposed) return false;
       }
       lap('テクスチャの GPU 転送');
     } finally {
       // 表示した後に影を描くまで、影のシェーダーを残す
-      setTimeout(() => {
+      if (disposed) {
         for (const temporary of temporaries) temporary?.dispose?.();
-      }, 5000);
+      } else {
+        setTimeout(() => {
+          for (const temporary of temporaries) temporary?.dispose?.();
+        }, 5000);
+      }
     }
   }
 
   async function preupload(wrapper, sw) {
+    if (disposed) return false;
     try {
       await waitForTextures(wrapper);
+      if (disposed) return false;
       sw.lap('テクスチャのデコード待ち');
       parent.add(wrapper);
       await prepare(wrapper, (name) => sw.lap(name));
     } catch (e) {
-      console.warn(e);
+      if (!disposed) console.warn(e);
+    }
+    if (disposed) {
+      parent.remove(wrapper);
+      return false;
     }
     wrapper.visible = true;
+    return true;
   }
 
   async function mount(
@@ -348,12 +366,15 @@ export function createAvatarLoader({
     fileName,
     { imageEntries = [], vrm = null, unityMaterials, meshMaterials, texturesSettled, definition = null }
   ) {
+    if (disposed) return false;
     const sw = stopwatch('表示の準備');
     loadingUI.set('setup', 0, fileName);
     await nextFrame();
+    if (disposed) return false;
     // モデル内のテクスチャ参照が読み込まれるのを待つ（最大1.5秒）。失敗した参照も完了として扱う
     const timeout = new Promise((resolve) => setTimeout(resolve, 1500));
     await Promise.race([texturesSettled ? texturesSettled() : waitForTextures(model), timeout]);
+    if (disposed) return false;
     sw.lap('モデル内のテクスチャの読み込み待ち');
     // VRM は表情をモーフで動かすため対象外
     if (!vrm) {
@@ -370,6 +391,10 @@ export function createAvatarLoader({
     wrapper.add(model);
     try {
       await show(wrapper, model, fileName, { imageEntries, vrm, unityMaterials, meshMaterials, definition, sw });
+      if (disposed) {
+        parent.remove(wrapper);
+        return false;
+      }
     } catch (error) {
       // 前のアバターは片付けているため、標準アバターを表示する
       parent.remove(wrapper);
@@ -382,6 +407,7 @@ export function createAvatarLoader({
     mountCount++;
     if (!loadingDefault) showToast(t('metaroom.avatar.loaded', { name: fileName }));
     sw.end();
+    return true;
   }
 
   // 読み込んだモデル（wrapper の子の model）の材質・ボーン・大きさを整えて表示する
@@ -402,12 +428,14 @@ export function createAvatarLoader({
     for (const { source, overlay } of browQueue) source.parent.add(overlay);
     state.browOverlays = browQueue.map((q) => q.overlay);
     debugLog('browOverlay', { meshes: state.browOverlays.map((o) => o.name) });
+    if (disposed) return false;
     if (definition) {
       // カスタマイズの設定は、標準のモデルだけに反映する。読み込んだファイルでは標準の見た目にする
       state.customizer = createCustomizer(definition, model);
       customDefinition = definition;
       customId = selected;
       if (loadingDefault) await state.customizer.set(customValue(selected));
+      if (disposed) return false;
     }
     // VRM でない場合は自然な A ポーズを適用する
     state.bones = setupNaturalPoseAndBones(model, vrm);
@@ -426,7 +454,9 @@ export function createAvatarLoader({
 
     loadingUI.set('upload', 0, fileName);
     await nextFrame();
+    if (disposed) return false;
     await preupload(wrapper, sw);
+    if (disposed) return false;
     loadingUI.set('upload', 1, fileName);
 
     state.root = wrapper;
@@ -445,18 +475,22 @@ export function createAvatarLoader({
 
   // 展開済みのファイル一覧からアバターを組み立てる（保管したアバターの復元でも使う）
   async function loadEntries(fileEntries, restoring = false) {
+    if (disposed) return false;
     // ここから作る URL は新しいアバター用。前のアバター分は表示を差し替えた後に解放する
     textures.retire();
     const mountBefore = mountCount;
     const sw = stopwatch('読み込み');
     const prepared = await prepareAvatarFiles(fileEntries, { textures, loadingUI, t, sw, debugLog });
+    if (disposed) return false;
     if (!prepared) { showToast(t('metaroom.avatar.noModel')); return; }
     const { target, manager, urlByName, unityModel, blendShapeDefaults, common } = prepared;
     pendingBlendShapeDefaults = blendShapeDefaults;
 
     try {
       const { model, ...metadata } = await parseAvatarModel({target, manager, urlByName, textures, unityModel, blendShapeDefaults: pendingBlendShapeDefaults, loadingUI, nextFrame});
+      if (disposed) return false;
       await mount(model, target.name, { ...common, ...metadata });
+      if (disposed) return false;
     } catch (err) {
       console.error(err);
       showToast(t('metaroom.avatar.error'));
@@ -473,6 +507,7 @@ export function createAvatarLoader({
   // ファイルの選択画面を開き、選んだファイルを読み込む（クリックなどの操作の中で呼ぶ）
   let picker = null;
   function pickFiles() {
+    if (disposed) return;
     if (!picker) {
       picker = document.createElement('input');
       picker.type = 'file';
@@ -485,6 +520,7 @@ export function createAvatarLoader({
 
   // 選択・ドロップされたファイルから読み込む
   async function loadFiles(fileList) {
+    if (disposed) return;
     const files = Array.from(fileList || []);
     if (files.length === 0) return;
     if (loading) {
@@ -498,8 +534,9 @@ export function createAvatarLoader({
     try {
       const entries = await extractAvatarFiles(files, {
         fflate,
-        onProgress: (ratio, text) => loadingUI.set('extract', ratio, text)
+        onProgress: (ratio, text) => { if (!disposed) loadingUI.set('extract', ratio, text); }
       });
+      if (disposed) return;
       await loadEntries(entries);
     } catch (error) {
       console.error('Avatar archive extraction failed', error);
@@ -512,13 +549,16 @@ export function createAvatarLoader({
 
   // 標準のモデルを読み込んで表示する
   async function loadDefault() {
+    if (disposed) return;
     const model = defaultModel();
     if (!model || loading) return;
     loading = loadingDefault = true;
     try {
       const response = await fetch(model.url);
+      if (disposed) return;
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const blob = await response.blob();
+      if (disposed) return;
       const name = 'default.vrm';
       await loadEntries([{ path: name, name, guid: '', blob }], true);
     } catch (e) {
@@ -531,15 +571,17 @@ export function createAvatarLoader({
 
   // 引き継いだ標準アバターのファイルを読み込む。表示できたら true
   async function loadCarried() {
-    if (!carriedUrl || loading) return false;
+    if (disposed || !carriedUrl || loading) return false;
     loading = true;
     loadingUI.show();
     loadingUI.set('extract', 0, '');
     let blob;
     try {
       const response = await fetch(carriedUrl, { credentials: 'omit' });
+      if (disposed) return false;
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       blob = await response.blob();
+      if (disposed) return false;
     } catch (e) {
       console.warn('引き継いだアバターの取得に失敗しました', e);
       loadingUI.hide();
@@ -554,16 +596,19 @@ export function createAvatarLoader({
 
   // 保管したアバターを復元する。なければ標準のモデルを表示する（レガシーアバターを選んでいるときを除く）
   async function restore() {
-    if (await loadCarriedFiles()) return;
+    if (disposed) return;
+    if (await loadCarriedFiles() || disposed) return;
     if (carriedChoice) avatarSession?.clear();
-    else if (!(await loadCarried())) await restoreSession();
-    if (sources.has(state.root)) return;
+    else if (!(await loadCarried()) && !disposed) await restoreSession();
+    if (disposed || sources.has(state.root)) return;
     if (defaultModel()) await loadDefault();
     else notify();
   }
   // 元のタブから受け取ったファイルのアバターを読み込む。表示できたら true
   async function loadCarriedFiles() {
+    if (disposed) return false;
     const value = await carriedFiles;
+    if (disposed) return false;
     const entries = validEntries(value?.entries);
     if (!entries || loading) return false;
     pendingPartSettings = Array.isArray(value.parts) ? value.parts : [];
@@ -571,6 +616,7 @@ export function createAvatarLoader({
     loadingUI.show();
     loadingUI.set('images', 0, t('metaroom.avatar.restoring'));
     await nextFrame();
+    if (disposed) return false;
     try {
       await loadEntries(entries);
     } catch (e) {
@@ -583,15 +629,16 @@ export function createAvatarLoader({
     return sources.has(state.root) && state.root !== defaultRoot;
   }
   async function restoreSession() {
-    if (!avatarSession) return;
+    if (disposed || !avatarSession) return;
     try {
       const saved = await avatarSession.load();
-      if (!saved || loading) return;
+      if (disposed || !saved || loading) return;
       pendingPartSettings = saved.parts;
       loading = true;
       loadingUI.show();
       loadingUI.set('images', 0, t('metaroom.avatar.restoring'));
       await nextFrame();
+      if (disposed) return;
       try {
         await loadEntries(saved.entries, true);
       } finally {
@@ -606,6 +653,7 @@ export function createAvatarLoader({
 
   // 標準アバターに切り替える。id は標準のモデルの id、または legacy。省略すると、最後に選んだ標準アバターに戻す
   function reset(id = selected) {
+    if (disposed) return false;
     if (loading) {
       showToast(t('metaroom.avatar.busy'));
       return false;
@@ -750,7 +798,15 @@ export function createAvatarLoader({
     clothVariantIndices: () => clothTargets.map((c) => c.index),
     // マルチプレイで送るアバターの複製に、表示中のアバターの情報を書き込む
     prepare,
-    dispose: clear,
+    dispose() {
+      if (disposed) return false;
+      disposed = true;
+      loading = loadingDefault = false;
+      picker?.remove();
+      loadingUI.dispose?.();
+      clear();
+      return true;
+    },
     annotateShared: (source, target) =>
       annotateSharedGaze(source, target, { root: state.root, vrm: state.vrm, rig: state.bones || state.defaultParts })
   };
