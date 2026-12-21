@@ -979,6 +979,7 @@ export function createPlayer(
     render,
     update,
     stopPresentationActivity,
+    stopAreaWarmup: () => areaWarmup.dispose(),
     dispose() {
       if (disposed) return false;
       disposed = true;
