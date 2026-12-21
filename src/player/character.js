@@ -155,7 +155,7 @@ export function createCharacter({
       const side = nextRemoteFootstep(footsteps, action?.steps, time);
       if (side !== null) onStep(pose?.[5] ?? 0, side);
     }
-    return now.from !== now.to;
+    return current.from !== current.to;
   }
 
   // ---- 出力 ----
