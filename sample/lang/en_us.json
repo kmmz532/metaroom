@@ -424,8 +424,21 @@
   "sample.aiTest.network.status.takeCable": "Pick up the LAN cable first.",
   "sample.aiTest.network.status.firstEnd": "Plugged into {device}. Choose a port on the other device.",
   "sample.aiTest.network.status.chooseOther": "Choose a port on the other device.",
-  "sample.aiTest.network.status.link": "LINK UP: The server and switch are connected!",
+  "sample.aiTest.network.status.link": "LINK UP: {a} and {b} are connected!",
   "sample.aiTest.network.status.unplugged": "LAN cable unplugged.",
   "sample.aiTest.network.status.already": "Already connected. Unplug the cable before trying again.",
-  "sample.aiTest.network.status.handBusy": "Put away the item you are holding before picking up the LAN cable."
+  "sample.aiTest.network.status.handBusy": "Put away the item you are holding before picking up the LAN cable.",
+  "sample.aiTest.network.nas.name": "NAS",
+  "sample.aiTest.network.nas.port": "NAS LAN port",
+  "sample.aiTest.network.router.name": "Router",
+  "sample.aiTest.network.router.port": "Router WAN port",
+  "sample.aiTest.network.cableColor.name": "LAN cable colour",
+  "sample.aiTest.network.cableColor.verb": "Change colour ・ now {color}",
+  "sample.aiTest.network.ping.name": "Link test",
+  "sample.aiTest.network.ping.verb": "Measure speed",
+  "sample.aiTest.network.ping.noLink": "Connect first, then measure",
+  "sample.aiTest.network.status.cableColor": "Cable is now {color}.",
+  "sample.aiTest.network.status.pingNoLink": "Connect a device to the switch first.",
+  "sample.aiTest.network.status.pingRunning": "Measuring… packets are flowing.",
+  "sample.aiTest.network.status.pingResult": "LINK {mbps} Mbps ・ {latency} ms"
 }

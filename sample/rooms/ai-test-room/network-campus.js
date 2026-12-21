@@ -14,8 +14,7 @@ const rectHole = (minX, minZ, maxX, maxZ) => {
   return hole;
 };
 
-export function installNetworkCampus({ x, z, group, box, material, colliders }) {
-  const paving = material(0x7a8582);
+export function installNetworkCampus({ x, z, group, box, material, canvasTexture, hooks, colliders, nameplate }) {
   const inset = material(0x485b5a);
   const border = material(0x263c43);
   const brass = material(0xc9a45f);
@@ -39,7 +38,29 @@ export function installNetworkCampus({ x, z, group, box, material, colliders }) 
   site.holes.push(rectHole(-29.25, -62.25, -6.75, -43.75));
   const siteGeometry = new THREE.ShapeGeometry(site, 1);
   siteGeometry.rotateX(-Math.PI / 2);
-  const siteMesh = new THREE.Mesh(siteGeometry, paving);
+  const pavingTexture = canvasTexture(256, 256, (ctx, w, h) => {
+    const gradient = ctx.createLinearGradient(0, 0, w, h);
+    gradient.addColorStop(0, '#7a8582');
+    gradient.addColorStop(0.5, '#8b9691');
+    gradient.addColorStop(1, '#6d7a76');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(38,60,67,0.55)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(2, 2, w - 4, h - 4);
+    ctx.beginPath();
+    ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
+    ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2);
+    ctx.stroke();
+    for (let i = 0; i < 260; i++) {
+      ctx.fillStyle = i % 3 ? 'rgba(255,255,255,0.08)' : 'rgba(20,34,40,0.12)';
+      ctx.fillRect((i * 149) % w, (i * 211) % h, 2.5, 2.5);
+    }
+  });
+  pavingTexture.wrapS = pavingTexture.wrapT = THREE.RepeatWrapping;
+  pavingTexture.repeat.set(0.22, 0.22);
+  const siteMesh = new THREE.Mesh(siteGeometry,
+    new THREE.MeshStandardMaterial({ map: pavingTexture, roughness: 0.9 }));
   siteMesh.position.set(x, -0.012, z);
   siteMesh.receiveShadow = true;
   group.add(siteMesh);
@@ -130,6 +151,24 @@ export function installNetworkCampus({ x, z, group, box, material, colliders }) 
   box(-19.0, 0.041, -18, 22.6, 0.012, 0.055, brass);
   box(-5.2, 0.041, -53, 0.055, 0.012, 18.6, brass);
 
+  // Glowing guide strips run beside the brass inlays, like lit network paths.
+  const guideGlow = new THREE.MeshStandardMaterial({
+    color: 0x9ee2dc, emissive: 0x2a9db8, emissiveIntensity: 1.1, roughness: 0.4
+  });
+  box(-8.02, 0.045, -30, 0.05, 0.014, 35.6, guideGlow);
+  box(-19.0, 0.045, -17.62, 22.6, 0.014, 0.05, guideGlow);
+  box(-4.82, 0.045, -53, 0.05, 0.014, 18.6, guideGlow);
+  const bollardTop = new THREE.MeshStandardMaterial({
+    color: 0xfff2c4, emissive: 0xffb52e, emissiveIntensity: 1.4, roughness: 0.4
+  });
+  for (const [dx, dz] of [
+    [-9.7, -22], [-9.7, -32], [-9.7, -42], [-14, -16.2], [-24, -16.2],
+    [-6.5, -48], [-6.5, -58]
+  ]) {
+    box(dx, 0.32, dz, 0.16, 0.64, 0.16, dark);
+    box(dx, 0.68, dz, 0.2, 0.09, 0.2, bollardTop);
+  }
+
   // A formal central court separates the two buildings and gives the site a memorable centre.
   const plinth = new THREE.Mesh(new THREE.CylinderGeometry(3.55, 3.8, 0.28, 12), dark);
   plinth.position.set(x - 21.5, 0.14, z - 38.0);
@@ -144,6 +183,59 @@ export function installNetworkCampus({ x, z, group, box, material, colliders }) 
   rim.position.set(x - 21.5, 0.34, z - 38.0);
   group.add(rim);
   solid(-25.3, -41.8, -17.7, -34.2, 0.28);
+  // The court centrepiece is a network node: a glowing orb in orbiting rings
+  // above the fountain, with ripples spreading across the water.
+  const nodePillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.5, 12), dark);
+  nodePillar.position.set(x - 21.5, 1.05, z - 38.0);
+  nodePillar.castShadow = true;
+  group.add(nodePillar);
+  const nodeOrb = new THREE.Mesh(new THREE.SphereGeometry(0.52, 24, 18),
+    new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc, emissive: 0x1d7ab0, emissiveIntensity: 0.9,
+      transparent: true, opacity: 0.92, roughness: 0.25
+    }));
+  nodeOrb.position.set(x - 21.5, 2.25, z - 38.0);
+  group.add(nodeOrb);
+  const nodeRings = [];
+  for (const [radius, color] of [[0.85, 0x5eead4], [1.05, 0xf2d58a], [1.25, 0xf472b6]]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.028, 8, 64),
+      new THREE.MeshStandardMaterial({
+        color, emissive: color, emissiveIntensity: 0.85, roughness: 0.35
+      }));
+    ring.position.copy(nodeOrb.position);
+    group.add(ring);
+    nodeRings.push(ring);
+  }
+  const ripples = [];
+  for (let i = 0; i < 3; i++) {
+    const ripple = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.018, 6, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0x9ee2dc, transparent: true, opacity: 0.6, depthWrite: false
+      }));
+    ripple.rotation.x = Math.PI / 2;
+    ripple.position.set(x - 21.5, 0.36, z - 38.0);
+    group.add(ripple);
+    ripples.push(ripple);
+  }
+  let campusElapsed = 0;
+  hooks?.on('frame', dt => {
+    if (!group.visible) return;
+    campusElapsed += dt;
+    nodeOrb.position.y = 2.25 + Math.sin(campusElapsed * 1.1) * 0.09;
+    nodeOrb.material.emissiveIntensity = 0.85 + Math.sin(campusElapsed * 2.2) * 0.2;
+    nodeRings.forEach((ring, i) => {
+      ring.position.y = nodeOrb.position.y;
+      ring.rotation.x = campusElapsed * (0.5 + i * 0.22);
+      ring.rotation.y = campusElapsed * (0.35 + i * 0.18);
+    });
+    ripples.forEach((ripple, i) => {
+      const phase = (campusElapsed * 0.28 + i / 3) % 1;
+      ripple.scale.setScalar(0.6 + phase * 4.2);
+      ripple.material.opacity = 0.55 * (1 - phase);
+    });
+    guideGlow.emissiveIntensity = 1.0 + Math.sin(campusElapsed * 2.4) * 0.3;
+  });
+  nameplate?.(-6.35, 1.25, -9.3, Math.PI / 2, 'Muse 改装');
 
   // A two-sided directory faces the open court; building positions are now intentionally spaced.
   const directoryCanvas = document.createElement('canvas');

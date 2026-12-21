@@ -424,8 +424,21 @@
   "sample.aiTest.network.status.takeCable": "先にLANケーブルを手に取ろう。",
   "sample.aiTest.network.status.firstEnd": "{device} に挿した。反対側の機器のポートを選ぼう。",
   "sample.aiTest.network.status.chooseOther": "反対側の機器を選ぼう。",
-  "sample.aiTest.network.status.link": "LINK UP：サーバーとスイッチが接続された！",
+  "sample.aiTest.network.status.link": "LINK UP：{a} と {b} が接続された！",
   "sample.aiTest.network.status.unplugged": "LANケーブルを取り外した。",
   "sample.aiTest.network.status.already": "すでに接続されている。ケーブルを外してからやり直そう。",
-  "sample.aiTest.network.status.handBusy": "ほかの持ち物を手放してからLANケーブルを取ってね。"
+  "sample.aiTest.network.status.handBusy": "ほかの持ち物を手放してからLANケーブルを取ってね。",
+  "sample.aiTest.network.nas.name": "NAS",
+  "sample.aiTest.network.nas.port": "NAS LANポート",
+  "sample.aiTest.network.router.name": "ルーター",
+  "sample.aiTest.network.router.port": "ルーター WANポート",
+  "sample.aiTest.network.cableColor.name": "LANケーブルの色",
+  "sample.aiTest.network.cableColor.verb": "色を変える ・ 現在 {color}",
+  "sample.aiTest.network.ping.name": "回線テスト",
+  "sample.aiTest.network.ping.verb": "速度を測る",
+  "sample.aiTest.network.ping.noLink": "接続してから測れる",
+  "sample.aiTest.network.status.cableColor": "ケーブルは{color}色にした。",
+  "sample.aiTest.network.status.pingNoLink": "先に機器とスイッチを接続しよう。",
+  "sample.aiTest.network.status.pingRunning": "測定中… パケットが流れている。",
+  "sample.aiTest.network.status.pingResult": "LINK {mbps} Mbps ・ 遅延 {latency} ms"
 }

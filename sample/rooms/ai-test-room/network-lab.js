@@ -195,7 +195,7 @@ function releaseNetworkCable(player) {
   if (player?.emote?.id === NETWORK_CABLE_EMOTE_ID) player.playEmote?.(null, null);
 }
 
-export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders, localPlayer = null }) {
+export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, text, colliders, localPlayer = null, nameplate }) {
   // Architectural palette: warm plaster, mineral floor, timber worktop and painted steel.
   const finish = (color, kind, options = {}) => surface(new THREE.MeshStandardMaterial({
     color, roughness: 0.88, ...options
@@ -274,6 +274,86 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     light.position.set(x - 28.42, 3.24, z + dz);
     group.add(light);
   }
+
+  // Painted circuit traces underfoot and a glowing topology mural, so the
+  // room reads as a network space rather than a plain office.
+  const circuitFloor = addMesh(new THREE.PlaneGeometry(21.3, 17.3),
+    new THREE.MeshStandardMaterial({
+      roughness: 0.8,
+      map: canvasTexture(1024, 832, (ctx, w, h) => {
+        const gradient = ctx.createLinearGradient(0, 0, w, h);
+        gradient.addColorStop(0, '#8d9a9c');
+        gradient.addColorStop(0.5, '#a8afb0');
+        gradient.addColorStop(1, '#7e8b8d');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(23,90,110,0.5)';
+        ctx.lineWidth = 3;
+        for (let i = 0; i < 46; i++) {
+          const sx = (i * 173 + 40) % w, sy = (i * 211 + 30) % h;
+          const mx = sx + ((i * 37) % 5 - 2) * 56;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(mx, sy);
+          ctx.lineTo(mx, sy + ((i * 53) % 5 - 2) * 56);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(181,138,76,0.85)';
+          ctx.beginPath();
+          ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(63,130,144,0.8)';
+          ctx.beginPath();
+          ctx.arc(mx, sy + ((i * 53) % 5 - 2) * 56, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      })
+    }), -41, 0.03, -18);
+  circuitFloor.rotation.x = -Math.PI / 2;
+  const mural = addMesh(new THREE.PlaneGeometry(10.5, 2.5),
+    new THREE.MeshBasicMaterial({
+      map: canvasTexture(1024, 256, (ctx, w, h) => {
+        const gradient = ctx.createLinearGradient(0, 0, w, h);
+        gradient.addColorStop(0, '#0e2233');
+        gradient.addColorStop(0.55, '#14324a');
+        gradient.addColorStop(1, '#0a2a3a');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, w, h);
+        const nodes = [
+          [0.08, 0.55, '#7dd3fc', 'SERVER'], [0.3, 0.3, '#5eead4', 'SWITCH'],
+          [0.3, 0.78, '#f2d58a', 'NAS'], [0.52, 0.5, '#f472b6', 'ROUTER'],
+          [0.74, 0.28, '#a78bfa', 'WIFI'], [0.74, 0.74, '#9ce3bc', 'PC'],
+          [0.93, 0.5, '#ffd166', 'CLOUD']
+        ];
+        ctx.strokeStyle = 'rgba(125,211,252,0.65)';
+        ctx.lineWidth = 3;
+        for (const [a, b] of [[0, 1], [2, 1], [1, 3], [3, 4], [3, 5], [3, 6], [4, 6]]) {
+          ctx.beginPath();
+          ctx.moveTo(nodes[a][0] * w, nodes[a][1] * h);
+          ctx.lineTo(nodes[b][0] * w, nodes[b][1] * h);
+          ctx.stroke();
+        }
+        for (const [nx, ny, color, label] of nodes) {
+          const glow = ctx.createRadialGradient(nx * w, ny * h, 2, nx * w, ny * h, 34);
+          glow.addColorStop(0, color);
+          glow.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = glow;
+          ctx.fillRect(nx * w - 34, ny * h - 34, 68, 68);
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(nx * w, ny * h, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#e8f4f8';
+          ctx.font = 'bold 21px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(label, nx * w, ny * h + 38);
+        }
+        ctx.fillStyle = 'rgba(232,244,248,0.9)';
+        ctx.font = 'bold 26px Georgia';
+        ctx.textAlign = 'left';
+        ctx.fillText('NETWORK TOPOLOGY', 26, 40);
+      })
+    }), -41, 2.35, -9.17, Math.PI);
+  mural.castShadow = false;
 
   // Continuous wall base, panel joints and corner protection.
   for (const dz of [-26.78, -9.22]) {
@@ -396,6 +476,13 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     statusCtx.fillText('→', 670, 360);
     statusCtx.fillStyle = '#a9c4c0';
     statusCtx.fillText('SWITCH', 850, 360);
+    // A little traffic graph: lively bars while a link is up, flat otherwise.
+    const linked = statusMessage.includes('LINK') || statusMessage.includes('Mbps');
+    for (let i = 0; i < 24; i++) {
+      const height = linked ? 24 + ((i * 37 + statusMessage.length * 13) % 70) : 6;
+      statusCtx.fillStyle = linked ? '#37d38a' : '#3d525c';
+      statusCtx.fillRect(1120 + i * 15, 400 - height, 9, height);
+    }
     statusTexture.needsUpdate = true;
   };
   const setStatus = message => {
@@ -473,6 +560,50 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   rackPlate(1.8, 0.42, 'サーバー', 'ETH0', -46.70, 1.88, -18.8);
   rackPlate(2.0, 0.38, 'L2スイッチ', '4ポート', -46.70, 3.08, -16.8);
 
+  // NAS under the switch and a router above the server, so the rack holds a
+  // small home-lab topology instead of two lonely boxes.
+  rackBox(-47.35, 1.18, -16.8, 1.12, 0.68, 1.9, serverMat);
+  rackBox(-46.77, 1.18, -16.8, 0.045, 0.48, 1.72, blackSteel);
+  rackBox(-46.72, 1.18, -16.8, 0.06, 0.18, 0.25, socket);
+  const nasLed = new THREE.MeshStandardMaterial({
+    color: 0x34443e, emissive: 0x06110e, emissiveIntensity: 0.18
+  });
+  rackMesh(new THREE.SphereGeometry(0.055, 10, 8), nasLed, -46.64, 1.35, -16.48);
+  for (const dz of [-17.35, -17.05]) rackBox(-46.74, 1.18, dz, 0.025, 0.34, 0.2, steel);
+  rackBox(-47.35, 2.55, -18.8, 1.12, 0.56, 1.9, switchMat);
+  rackBox(-46.77, 2.55, -18.8, 0.045, 0.4, 1.72, blackSteel);
+  rackBox(-46.72, 2.55, -18.8, 0.06, 0.18, 0.25, socket);
+  const routerLed = new THREE.MeshStandardMaterial({
+    color: 0x34443e, emissive: 0x06110e, emissiveIntensity: 0.18
+  });
+  rackMesh(new THREE.SphereGeometry(0.055, 10, 8), routerLed, -46.64, 2.68, -18.48);
+  for (const dz of [-19.45, -18.15]) {
+    const antenna = rackMesh(new THREE.CylinderGeometry(0.018, 0.026, 0.62, 8),
+      blackSteel, -47.1, 3.12, dz);
+    antenna.rotation.z = dz < -19 ? 0.22 : -0.22;
+    rackMesh(new THREE.SphereGeometry(0.035, 8, 6), brass, -47.1 + (dz < -19 ? -0.07 : 0.07), 3.44, dz);
+  }
+  rackPlate(1.6, 0.36, 'NAS', 'ETH0', -46.70, 1.72, -16.8);
+  rackPlate(1.8, 0.36, 'ルーター', 'WAN', -46.70, 3.02, -18.8);
+  // Patch panel and UPS fill the rack's remaining rails.
+  rackBox(-47.35, 3.42, -17.8, 1.12, 0.3, 3.6, blackSteel);
+  for (let i = 0; i < 12; i++) {
+    rackBox(-46.74, 3.42, -19.35 + i * 0.28, 0.05, 0.13, 0.17, socket);
+  }
+  rackBox(-47.35, 0.52, -17.8, 1.12, 0.42, 3.6, serverMat);
+  const upsDisplay = rackMesh(new THREE.PlaneGeometry(0.85, 0.24),
+    new THREE.MeshBasicMaterial({
+      map: canvasTexture(256, 72, (ctx, w, h) => {
+        ctx.fillStyle = '#0a1f16';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#37d38a';
+        ctx.font = 'bold 40px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('UPS 100%', w / 2, 50);
+      })
+    }), -46.76, 0.52, -17.8, Math.PI / 2);
+  upsDisplay.castShadow = false;
+
   // Cable-preparation island: independent drawer pedestals, wood worktop and a clear front edge.
   for (const dx of [-38.18, -34.82]) {
     box(dx, 0.39, -23.35, 0.92, 0.72, 1.78, steel);
@@ -545,6 +676,11 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
   let cableTaken = false;
   let firstEnd = null;
   let link = null;
+  const cableColors = [
+    { name: '青', hex: 0x237eae }, { name: '赤', hex: 0xc22a3c },
+    { name: '黄', hex: 0xe8b00c }, { name: '緑', hex: 0x1d9a5e }
+  ];
+  let cableColor = 0;
   let cableVisuals = [];
   const cableAssembly = new THREE.Group();
   group.add(cableAssembly);
@@ -570,7 +706,19 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     led: switchLeds[i],
     label: text('network.switch.name')
   }));
-  const endpoints = [serverEndpoint, ...switchEndpoints];
+  const nasEndpoint = {
+    kind: 'nas',
+    position: new THREE.Vector3(x - 49.22, 1.18, z - 16.8),
+    led: nasLed,
+    label: text('network.nas.name')
+  };
+  const routerEndpoint = {
+    kind: 'router',
+    position: new THREE.Vector3(x - 49.22, 2.55, z - 18.8),
+    led: routerLed,
+    label: text('network.router.name')
+  };
+  const endpoints = [serverEndpoint, nasEndpoint, routerEndpoint, ...switchEndpoints];
   const connected = endpoint => link && (link.a === endpoint || link.b === endpoint);
   const connect = (a, b) => {
     clearCableVisuals();
@@ -587,7 +735,7 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
       end
     ]);
     const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.035, 8, false),
-      new THREE.MeshStandardMaterial({ color: 0x237eae, roughness: 0.58 }));
+      new THREE.MeshStandardMaterial({ color: cableColors[cableColor].hex, roughness: 0.58 }));
     cableAssembly.add(tube);
     cableVisuals.push(tube);
     const connectorMat = new THREE.MeshStandardMaterial({ color: 0xd6d8d3, metalness: 0.18, roughness: 0.38 });
@@ -610,7 +758,7 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     firstEnd = null;
     cableCoil.visible = false;
     releaseNetworkCable(localPlayer);
-    setStatus(text('network.status.link'));
+    setStatus(text('network.status.link', { a: a.label, b: b.label }));
   };
   const disconnect = () => {
     clearCableVisuals();
@@ -642,7 +790,7 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
           setStatus(text('network.status.firstEnd', { device: endpoint.label }));
           return;
         }
-        if (firstEnd.kind === endpoint.kind) {
+        if ((firstEnd.kind === 'switch') === (endpoint.kind === 'switch')) {
           firstEnd = endpoint;
           setHeldNetworkCableAnchor(localPlayer, endpoint.position);
           setStatus(text('network.status.chooseOther'));
@@ -653,6 +801,8 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     }));
   };
   registerPort('ai-network-server-port', serverEndpoint, text('network.server.port'));
+  registerPort('ai-network-nas-port', nasEndpoint, text('network.nas.port'));
+  registerPort('ai-network-router-port', routerEndpoint, text('network.router.port'));
   switchEndpoints.forEach((endpoint, i) => {
     registerPort('ai-network-switch-port-' + (i + 1), endpoint,
       text('network.switch.port', { port: i + 1 }));
@@ -689,6 +839,32 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
     }
   }));
 
+  exhibit('ai-network-cable-color', () => ({
+    target: { x: x - 38.8, z: z - 20.85 }, reach: 1.8,
+    name: text('network.cableColor.name'),
+    verb: text('network.cableColor.verb', { color: cableColors[cableColor].name }),
+    run: () => {
+      cableColor = (cableColor + 1) % cableColors.length;
+      coilMat.color.setHex(cableColors[cableColor].hex);
+      setStatus(text('network.status.cableColor', { color: cableColors[cableColor].name }));
+    }
+  }));
+  let speedTest = 0;
+  exhibit('ai-network-ping', () => ({
+    target: { x: x - 34.2, z: z - 20.85 }, reach: 1.8,
+    name: text('network.ping.name'),
+    verb: link ? text('network.ping.verb') : text('network.ping.noLink'),
+    run: () => {
+      if (!link) {
+        setStatus(text('network.status.pingNoLink'));
+        return;
+      }
+      speedTest = 2.2;
+      setStatus(text('network.status.pingRunning'));
+    }
+  }));
+  nameplate?.(-30.35, 1.35, -15.2, Math.PI / 2, 'Muse 改装');
+
   let elapsed = 0;
   hooks.on('frame', dt => {
     // A held cable must keep following the avatar even while its room is hidden.
@@ -702,9 +878,19 @@ export function installNetworkLab({ x, z, group, exhibit, hooks, text, colliders
       endpoint.led.emissive.setHex(active ? 0x37d38a : selected ? 0xb88436 : 0x06110e);
       endpoint.led.emissiveIntensity = active ? 0.9 + Math.sin(elapsed * 4.5) * 0.18 : selected ? 0.8 : 0.16;
     }
+    if (speedTest > 0) {
+      speedTest -= dt;
+      if (speedTest <= 0) {
+        const mbps = 820 + Math.floor(Math.random() * 170);
+        const latency = 1 + Math.floor(Math.random() * 3);
+        setStatus(text('network.status.pingResult', { mbps, latency }));
+      }
+    }
     if (link) {
+      const flow = elapsed * (speedTest > 0 ? 1.6 : 0.24);
       for (const pulse of cableVisuals.filter(mesh => mesh.userData.progress !== undefined)) {
-        pulse.position.copy(link.curve.getPointAt((pulse.userData.progress + elapsed * 0.24) % 1));
+        pulse.position.copy(link.curve.getPointAt((pulse.userData.progress + flow) % 1));
+        pulse.scale.setScalar(speedTest > 0 ? 1.8 : 1);
       }
     }
     statusScreen.position.y = 2.46 + Math.sin(elapsed * 0.7) * 0.008;
