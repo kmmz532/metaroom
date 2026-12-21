@@ -1,6 +1,6 @@
 # v2 baseline fixture
 
-An isolated comparison world using the **current** MetaRoom APIs, not a second engine. It is not part of the public Sample build or PWA. Keep the same layout and probes when comparing implementations; intentionally version changed scenarios.
+An isolated comparison world using the **current** Metaroom APIs, not a second engine. It is not part of the public Sample build or PWA. Keep the same layout and probes when comparing implementations; intentionally version changed scenarios.
 
 ## Run
 
