@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createActionFinder } from '../src/interaction/actions.js';
+import { createRegistries } from '../src/plugins.js';
 
-const registries = (actions) => ({ of: () => new Map([['a', { action: () => actions }]]) });
+const registered = (entries) => {
+  const registries = createRegistries();
+  for (const [id, entry] of entries) registries.register('interactable', id, entry);
+  return registries;
+};
+const registries = (actions) => registered([['a', { action: () => actions }]]);
 
 test('a slightly farther action in front wins over a nearer one behind', () => {
   const front = { target: { x: 0, z: 1 }, verb: 'front', run() {} };
@@ -44,7 +50,7 @@ test('a directly reachable fallback wins over a distant ordinary action', () => 
     ['fallback', { stage: 'fallback', action: () => direct }]
   ]);
   const finder = createActionFinder({
-    registries: { of: () => entries },
+    registries: registered(entries),
     reach: 1.2,
     approachRange: 2.5,
     distanceTo: (target) => Math.hypot(target.x, target.z)
@@ -63,7 +69,7 @@ test('ordinary direct actions retain priority over direct fallback actions', () 
     ['ordinary', { action: () => direct }]
   ]);
   const finder = createActionFinder({
-    registries: { of: () => entries },
+    registries: registered(entries),
     reach: 1.2,
     approachRange: 2.5,
     distanceTo: (target) => Math.hypot(target.x, target.z)

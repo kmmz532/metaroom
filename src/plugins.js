@@ -23,15 +23,20 @@ export function createKeyedRegistry({ validate } = {}) {
       if (typeof id !== 'string' || !id) throw new Error('登録には ID が必要です');
       if (items.has(id)) throw new Error(`${id} はすでに登録されています`);
       validate?.(value, id);
-      items.set(id, value);
+      // Identity belongs to the registration, not the registered value.
+      const registration = Object.freeze({ id, value });
+      items.set(id, registration);
       return () => {
-        if (items.get(id) === value) items.delete(id);
+        if (items.get(id) !== registration) return false;
+        return items.delete(id);
       };
     },
-    get: (id) => items.get(id),
+    get: (id) => items.get(id)?.value,
+    registration: (id) => items.get(id),
+    registrations: () => [...items.values()],
     has: (id) => items.has(id),
-    entries: () => [...items.entries()],
-    values: () => [...items.values()]
+    entries: () => Array.from(items, ([id, registration]) => [id, registration.value]),
+    values: () => Array.from(items.values(), registration => registration.value)
   };
 }
 
@@ -156,8 +161,11 @@ export function createRegistries(hooks = createHooks()) {
   const api = {
     define(type, options) {
       if (types.has(type)) throw new Error(`登録先 ${type} はすでにあります`);
-      types.set(type, createKeyedRegistry(options));
-      return () => types.delete(type);
+      const registry = createKeyedRegistry(options);
+      types.set(type, registry);
+      return () => {
+        if (types.get(type) === registry) types.delete(type);
+      };
     },
     of(type) {
       const registry = types.get(type);
@@ -167,17 +175,19 @@ export function createRegistries(hooks = createHooks()) {
     has: (type) => types.has(type),
     types: () => [...types.keys()],
     register(type, id, value) {
-      const unregister = api.of(type).register(id, value);
+      const registry = api.of(type);
+      const unregister = registry.register(id, value);
+      const registration = registry.registration(id);
       // 通知を受けた処理（物を置くなど）が失敗したら、登録も取り消す
       try {
-        hooks.emit(`registry:${type}`, { action: 'add', id, value });
+        hooks.emit(`registry:${type}`, { action: 'add', id, value, registration });
       } catch (error) {
         unregister();
         throw error;
       }
       return () => {
-        unregister();
-        hooks.emit(`registry:${type}`, { action: 'remove', id, value });
+        if (unregister() && types.get(type) === registry)
+          hooks.emit(`registry:${type}`, { action: 'remove', id, value, registration });
       };
     }
   };

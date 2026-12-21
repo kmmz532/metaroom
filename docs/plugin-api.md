@@ -136,7 +136,7 @@ createPlayer は、今いるエリアの範囲にプレイヤーとカメラを�
 | type | 登録するもの |
 |---|---|
 | `object-type` | 物の種類（`{ create(params, def), traits? }`）。`create` は three.js のオブジェクトを返す。`traits` はその種類に既定で付ける性質。コアは見た目のない目印 `marker` を用意する（位置と性質だけを持つ物に使う） |
-| `object-trait` | 性質の処理（`{ apply({ id, def, value, object, objects, label }) }`）。取り消す関数を返してもよい |
+| `object-trait` | 性質の処理（`{ apply({ id, instance, def, value, object, objects, label }) }`）。取り消す関数を返してもよい |
 | `object` | 置いた物（`{ type, position, rotation, params?, label?, <性質>: 値 }`）。`position` は `[x, z]` か `[x, y, z]`、`rotation` は度 |
 | `room` | 部屋（`defineRoom({ id, requires, objects, areas })`）。`loadRoom(room, { parent })` で物を置き、`areas` のエリアを `area` に登録する。`parent` を指定すると、その部屋の物をそのグループに入れる |
 
@@ -148,9 +148,9 @@ createPlayer は、今いるエリアの範囲にプレイヤーとカメラを�
 | `movable` | `{ radius, gripHeight, gripWidth, lift, top?, size? }` | 持ち運べる。`top`（上面の高さ）を指定すると上に乗れる。`size` は当たり判定の `[幅, 奥行き]`。`movable`（Map）に入り、object-move プラグインの `objects` に渡す |
 | `collider` | `true` か `{ top, box }` | 通れない。物の大きさの箱を `colliders` に入れる。`top: true` で上に乗れる。`box: [minX, maxX, minZ, maxZ]` を指定すると、見た目の大きさではなく物のローカル座標のその範囲を使う |
 
-物を置いたときと片付けたときに、フック `object:place`（`{ id, def, object }`）と `object:remove`（`{ id }`）を通知する。
+物を置いたときと片付けたときに、フック `object:place`（`{ id, instance, def, object }`）と `object:remove`（`{ id, instance }`）を通知する。`objects.instance(id)` は配置個体の `WorldObject` を返す。`instance.active` は配置済み・未破棄を表し、`instance.bind(resource)` でCollider・操作対象などを同じ個体に関連付けられる。`WorldObject.of(resource)` で参照を取得できる。これはローカル実行時の識別であり保存/通信データではない。
 
-`interactable` には `{ action(), stage? }` を登録する。`action()` は、そのときに行える操作（`{ target, interactionBounds?, margin?, reach?, verb, name?, run, available?, opensUi?, approach?, approachRange?, approachTarget?, approachStopDistance?, occlusion? }`）を返し、なければ `null` を返す。複数の操作を出す場合は配列を返す。`target` は位置、または `position`・`getWorldPosition()` を持つオブジェクト、`interactionBounds` は任意のワールド座標の Collider 形式（1個・配列・それらを返す関数）で、指定時は最も近い操作面を距離・向き・接近に使う。上下範囲がない形状には target の高さを使う。操作候補と実行時に、プレイヤーの身体から操作点まで論理Colliderによる遮蔽を確認する。`interactionBounds` のない点がCollider内部にある場合は終端の内部区間を許容する（対象物との所有関係の検証はv2で今後行う）。意図的な非物理操作では `occlusion: false` を指定できる。これは距離・利用条件・Authorityの認可を無効にしない。`margin` は従来の補正値（通常は形状と重複させない）、`reach` は届く距離（省略すると既定の距離）とする。`approach` を `false` にすると自動接近しない。`approachRange` は自動接近を始める最大距離（既定 2.5 m）、`approachTarget` は実際に近づく立ち位置（位置または `(playerPosition, action) => position`）、`approachStopDistance` はその位置から止まる距離（既定 0.2 m）とする。指定がなければ `target` の届く距離まで近づく。自動接近はプレイヤーの通常移動と当たり判定を使い、手動入力・操作不能・一定時間進めない場合は中止する。直線方向の接近なので、壁や家具で経路が塞がれた場合は経路探索で迂回せず中止する。`stage` は判定の順番を表す。
+`interactable` には `{ action(), stage? }` を登録する。`action()` は、そのときに行える操作（`{ target, interactionBounds?, margin?, reach?, verb, name?, run, available?, opensUi?, approach?, approachRange?, approachTarget?, approachStopDistance?, occlusion?, worldObject? }`）を返し、なければ `null` を返す。複数の操作を出す場合は配列を返す。`target` は位置、または `position`・`getWorldPosition()` を持つオブジェクト、`interactionBounds` は任意のワールド座標の Collider 形式（1個・配列・それらを返す関数）で、指定時は最も近い操作面を距離・向き・接近に使う。上下範囲がない形状には target の高さを使う。操作候補と実行時に、プレイヤーの身体から操作点まで論理Colliderによる遮蔽を確認する。`interactionBounds` のない点がCollider内部にある場合は終端の内部区間を許容する。管理済みObjectでは対象とColliderの `WorldObject` が一致する場合に限り、未管理同士では従来の許容を残す。座標・関数アンカーでは `worldObject` で対象個体を明示できる。破棄済み個体と解除済みの登録への自動接近は取り消す。意図的な非物理操作では `occlusion: false` を指定できる。これは距離・利用条件・Authorityの認可を無効にしない。`margin` は従来の補正値（通常は形状と重複させない）、`reach` は届く距離（省略すると既定の距離）とする。`approach` を `false` にすると自動接近しない。`approachRange` は自動接近を始める最大距離（既定 2.5 m）、`approachTarget` は実際に近づく立ち位置（位置または `(playerPosition, action) => position`）、`approachStopDistance` はその位置から止まる距離（既定 0.2 m）とする。指定がなければ `target` の届く距離まで近づく。自動接近はプレイヤーの通常移動と当たり判定を使い、手動入力・操作不能・一定時間進めない場合は中止する。直線方向の接近なので、壁や家具で経路が塞がれた場合は経路探索で迂回せず中止する。`stage` は判定の順番を表す。
 
 | stage | 判定 |
 |---|---|

@@ -2,6 +2,24 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createBlockers, createPluginHost, loadPlugins } from '../src/plugins.js';
 
+test('a stale unregister function never removes a new registration of the same value', () => {
+  const host = createPluginHost();
+  const value = {};
+  const events = [];
+  host.hooks.on('registry:interactable', event => events.push(event.action));
+  const registry = host.registries.of('interactable');
+  const off = host.registries.register('interactable', 'item', value);
+  const first = registry.registration('item');
+  off();
+  const offNext = host.registries.register('interactable', 'item', value);
+  assert.notEqual(registry.registration('item'), first);
+  off();
+  assert.equal(registry.get('item'), value);
+  assert.deepEqual(events, ['add', 'remove', 'add']);
+  offNext();
+  assert.deepEqual(events, ['add', 'remove', 'add', 'remove']);
+});
+
 test('プラグインの setup に context を渡し、戻り値を保持する', () => {
   const host = createPluginHost({ scene: 'scene' });
   let received;

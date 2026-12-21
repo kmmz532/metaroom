@@ -48,6 +48,7 @@ export { menuItems, menuRoot, settingSections } from './ui/menu-tree.js';
 export { createActionFinder, createActions } from './interaction/actions.js';
 export { keyCapIcon, mouseRightIcon, renderActionPrompt } from './ui/action-prompt.js';
 export { createObjects, defineRoom } from './world/objects.js';
+export { WorldObject } from './world/world-object.js';
 export { createAreas } from './world/areas.js';
 export { createShaders } from './shaders.js';
 export { createElement, wrapAngle } from './util.js';

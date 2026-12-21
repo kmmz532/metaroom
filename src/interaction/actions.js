@@ -28,9 +28,10 @@ export function createActionFinder({ registries, distanceTo, reach = 1, approach
   const reachOf = () => (typeof reach === 'function' ? reach() : reach);
   // 直接操作・自動接近の候補を [登録, 操作, 距離] の組で返す（stage: first は距離によらない）。
   // 毎フレーム呼ぶため、使えるかの判定（フックを含む）より先に、距離で絞る
-  function candidates(defaultReach) {
+  function candidates(defaultReach, registry) {
     const list = [];
-    for (const entry of registries.of('interactable').values()) {
+    for (const registration of registry.registrations()) {
+      const { id, value: entry } = registration;
       const result = entry.action?.();
       for (const action of Array.isArray(result) ? result : [result]) {
         if (!action) continue;
@@ -50,41 +51,46 @@ export function createActionFinder({ registries, distanceTo, reach = 1, approach
           }
         }
         if (action.available?.() === false || !accept(action)) continue;
-        list.push([entry, action, distance]);
+        list.push({ id, registration, entry, action, distance });
       }
     }
     return list;
   }
-  function find() {
+  function findSelection() {
     if (hooks && !hooks.check('action:find')) return null;
     const defaultReach = reachOf();
-    const list = candidates(defaultReach);
-    const staged = (stage) => list.find(([entry]) => entry.stage === stage)?.[1];
+    const registry = registries.of('interactable');
+    const list = candidates(defaultReach, registry);
+    const staged = (stage) => list.find(({ entry }) => entry.stage === stage);
     let best = staged('first') ?? staged('override') ?? null;
     if (!best) {
       let bestRank = Infinity;
       let nearest = Number.POSITIVE_INFINITY;
       // Direct ordinary → direct fallback → approach ordinary → approach fallback.
       // Facing only ranks candidates in the same group; it cannot promote a distant action.
-      for (const [entry, action, distance] of list) {
+      for (const candidate of list) {
+        const { entry, action, distance } = candidate;
         const direct = distance <= (action.reach ?? defaultReach);
         const rank = (direct ? 0 : 2) + (entry.stage === 'fallback' ? 1 : 0);
         if (rank > bestRank) continue;
         const score = facing ? distance + ((1 - facing(action.target, action)) / 2) * FACING_PENALTY : distance;
         if (rank < bestRank || score < nearest) {
-          best = action;
+          best = candidate;
           bestRank = rank;
           nearest = score;
         }
       }
     }
-    const selected = hooks ? hooks.applyFilters('action:select', best, list) : best;
+    const preferred = best?.action ?? null;
+    const selected = hooks ? hooks.applyFilters('action:select', preferred, list.map(({ entry, action, distance }) => [entry, action, distance])) : preferred;
     // A replacement action still has to satisfy the same eligibility checks.
-    return !selected || selected === best || (selected.available?.() !== false && accept(selected))
-      ? selected
-      : null;
+    if (!selected || (selected !== preferred && (selected.available?.() === false || !accept(selected)))) return null;
+    const source = list.find(candidate => candidate.action === selected) ?? best;
+    const isCurrent = () => !source || (registries.has('interactable') &&
+      registries.of('interactable') === registry && registry.registration(source.id) === source.registration);
+    return isCurrent() ? { action: selected, registered: Boolean(source), isCurrent } : null;
   }
-  return { find };
+  return { find: () => findSelection()?.action ?? null, findSelection };
 }
 
 // action() が毎回新しい物を返しても、対象の位置と文言が同じなら同じ操作とみなす
@@ -106,6 +112,7 @@ export function createActions({ canAct = () => true, onChange, ...options }) {
   let current = null;
   return {
     find: finder.find,
+    findSelection: finder.findSelection,
     get current() {
       return current;
     },

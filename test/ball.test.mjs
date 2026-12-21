@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import ball from '../src/plugins/ball/index.js';
 import { createActionFinder } from '../src/interaction/actions.js';
+import { createRegistries } from '../src/plugins.js';
 import { KICK_CONTACT, kickPose, kickReach } from '../src/avatar/pose.js';
 import { overlapsBoxXZ, resolveBoxXZ, resolveSphere } from '../src/physics/collision.js';
 
@@ -119,9 +120,10 @@ for (const [name, x, z, yaw] of [['ahead', 0, 1.4, 0], ['far away', 0.5, 2.8, 0]
 
 test('the prompt offers the kick from 0.9 m to 3 m and the pick-up closer in', t => {
   const b = setup(t, [], { x: 0, z: 0 });
-  const entries = [b.items.ball];
+  const registries = createRegistries();
+  registries.register('interactable', 'ball', b.items.ball);
   const finder = createActionFinder({
-    registries: { of: () => new Map(entries.entries()) },
+    registries,
     distanceTo: p => Math.hypot(p.x - b.actor.position.x, p.z - b.actor.position.z),
     reach: 1.5
   });

@@ -125,7 +125,8 @@ export class ColliderQuery {
         // Point anchors may sit inside a piece of furniture. Only the final
         // solid interval containing that anchor is excused, not a rim or wall
         // encountered earlier along the same ray.
-        if (allowTargetInterior && end === 1 && interior(to, box)) continue;
+        if (end === 1 && interior(to, box) &&
+            (typeof allowTargetInterior === 'function' ? allowTargetInterior(box) : allowTargetInterior)) continue;
         return box;
       }
     }

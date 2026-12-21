@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { closestInteractionPoint } from './geometry.js';
 import { ColliderQuery } from '../physics/collider-query.js';
+import { WorldObject } from '../world/world-object.js';
 
 export const finitePoint = (point) =>
   Number.isFinite(point?.x) && Number.isFinite(point?.y) && Number.isFinite(point?.z);
@@ -55,6 +56,8 @@ export class InteractionReach {
   }
 
   hasClearReach(action) {
+    const instance = action.worldObject ?? WorldObject.of(action.target);
+    if (instance && !instance.active) return false;
     if (action.occlusion === false) return true;
     const target = this.point(action.target, action, this.#point);
     const actor = this.#position();
@@ -64,6 +67,10 @@ export class InteractionReach {
     if (!finitePoint(this.#origin)) return false;
     // Implicit point anchors may be inside their furniture. Explicit bounds
     // describe a reachable surface and require an unobstructed segment.
-    return !this.#query.findOccluder(this.#origin, target, { allowTargetInterior: action.interactionBounds == null });
+    return !this.#query.findOccluder(this.#origin, target, {
+      allowTargetInterior: action.interactionBounds == null
+        ? collider => WorldObject.of(collider) === instance
+        : false
+    });
   }
 }

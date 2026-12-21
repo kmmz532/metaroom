@@ -15,6 +15,7 @@
 // 「調べる」「画面を映す」などの性質は、プラグインが object-trait に登録して追加する
 import * as THREE from 'three';
 import { runDisposers } from '../plugins.js';
+import { WorldObject } from './world-object.js';
 
 const DEG = Math.PI / 180;
 const CORE_TRAITS = ['seat', 'movable', 'collider'];
@@ -29,7 +30,7 @@ export function createObjects(host, { parent }) {
   const { registries } = host;
   for (const type of ['object-type', 'object-trait', 'object', 'room'])
     if (!registries.has(type)) registries.define(type);
-  const placed = new Map(); // id → { def, object, disposers }
+  const placed = new Map(); // id → { instance, def, object, disposers }
   const parents = new Map(); // id → 置く先（loadRoom の parent。なければ createObjects の parent）
   const seats = [];
   const movable = new Map();
@@ -59,41 +60,46 @@ export function createObjects(host, { parent }) {
     });
   }
 
-  function place(id, def) {
+  function place(id, def, registration = null) {
     if (placed.has(id)) throw new Error(`物 ${id} はすでに置かれています`);
     const type = registries.of('object-type').get(def.type);
     if (!type) throw new Error(`物の種類 ${def.type} はありません`);
     const object = type.create(def.params ?? {}, def);
+    const instance = new WorldObject(id, def.type);
+    instance.bind(object);
     const [x, a, b] = def.position ?? [0, 0];
     if (b === undefined) object.position.set(x, 0, a);
     else object.position.set(x, a, b);
     object.rotation.y = (def.rotation ?? 0) * DEG;
     object.name ||= id;
-    filterMaterials(id, def, object);
-    (parents.get(id) ?? parent).add(object);
-    object.updateMatrixWorld(true);
-    const record = { def, object, disposers: [] };
+    const record = { instance, def, object, registration, disposers: [] };
     placed.set(id, record);
     const traits = traitsOf(type, def);
     // 座席を先に作る（持ち運べる椅子は、座席と一緒に動かすため）
     const order = Object.keys(traits).sort((p, q) => (p === 'seat' ? -1 : q === 'seat' ? 1 : 0));
     try {
+      filterMaterials(id, def, object);
+      (parents.get(id) ?? parent).add(object);
+      object.updateMatrixWorld(true);
       for (const name of order) {
         const trait = registries.of('object-trait').get(name);
         if (!trait) throw new Error(`性質 ${name} はありません（物 ${id}）`);
-        const off = trait.apply({ id, def, value: traits[name], object, objects: api, label: def.label ?? id });
+        const off = trait.apply({ id, instance, def, value: traits[name], object, objects: api, label: def.label ?? id });
         if (typeof off === 'function') record.disposers.push(off);
       }
+      instance.activate();
+      host.hooks.emit('object:place', { id, instance, def, object });
     } catch (error) {
       // 途中まで付けた性質と物を片付ける
       discard(id, record);
       throw error;
     }
-    host.hooks.emit('object:place', { id, def, object });
     return object;
   }
 
   function discard(id, record) {
+    // Invalidate the identity before callbacks can observe partially removed resources.
+    if (!record.instance.dispose()) return null;
     const failure = runDisposers(record.disposers);
     record.object.removeFromParent();
     placed.delete(id);
@@ -102,15 +108,18 @@ export function createObjects(host, { parent }) {
 
   function remove(id) {
     const record = placed.get(id);
-    if (!record) return false;
+    if (!record || !record.instance.active) return false;
     const failure = discard(id, record);
-    host.hooks.emit('object:remove', { id });
+    host.hooks.emit('object:remove', { id, instance: record.instance });
     if (failure) throw failure.error;
     return true;
   }
 
   // 置いた物（object の登録）を、登録と取り消しに合わせて置く・片付ける
-  host.hooks.on('registry:object', ({ action, id, value }) => (action === 'add' ? place(id, value) : remove(id)));
+  host.hooks.on('registry:object', ({ action, id, value, registration }) => {
+    if (action === 'add') place(id, value, registration);
+    else if (placed.get(id)?.registration === registration) remove(id);
+  });
 
   const listItem = (list, item) => {
     list.push(item);
@@ -122,10 +131,10 @@ export function createObjects(host, { parent }) {
 
   const coreTraits = {
     seat: {
-      apply({ id, value, object, label }) {
+      apply({ id, instance, value, object, label }) {
         const { height, face = 0, approach, ...rest } = value === true ? {} : value;
         object.getWorldPosition(worldPos);
-        const seat = {
+        const seat = instance.bind({
           ...rest,
           id,
           label: rest.label ?? label,
@@ -135,13 +144,13 @@ export function createObjects(host, { parent }) {
           seatY: height ?? 0.45,
           faceYaw: object.rotation.y + face * DEG,
           ...(approach === undefined ? {} : { approachYaw: object.rotation.y + approach * DEG })
-        };
+        });
         placed.get(id).seat = seat;
         return listItem(seats, seat);
       }
     },
     movable: {
-      apply({ id, value, object, label }) {
+      apply({ id, instance, value, object, label }) {
         const seat = placed.get(id).seat ?? null;
         object.getWorldPosition(worldPos);
         const {
@@ -152,11 +161,11 @@ export function createObjects(host, { parent }) {
           top,
           size
         } = value === true ? {} : value;
-        movable.set(id, {
+        movable.set(id, instance.bind({
           id,
           group: object,
           seat,
-          target: seat ?? { x: worldPos.x, z: worldPos.z, wz: worldPos.z },
+          target: seat ?? instance.bind({ x: worldPos.x, z: worldPos.z, wz: worldPos.z }),
           label,
           radius,
           gripHeight,
@@ -165,12 +174,12 @@ export function createObjects(host, { parent }) {
           top,
           size,
           initial: [object.position.x, object.position.z, object.rotation.y]
-        });
+        }));
         return () => movable.delete(id);
       }
     },
     collider: {
-      apply({ value, object }) {
+      apply({ instance, value, object }) {
         const options = value === true ? {} : value;
         // box: [minX, maxX, minZ, maxZ] を指定すると、見た目ではなく物のローカル座標の範囲を使う（取っ手などを除く）
         if (options.box) {
@@ -186,7 +195,7 @@ export function createObjects(host, { parent }) {
           ])
             box.expandByPoint(object.localToWorld(worldPos.set(x, top, z)));
         } else box.setFromObject(object);
-        const collider = { minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z };
+        const collider = instance.bind({ minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z });
         if (options.top === true) collider.topY = box.max.y;
         else if (Number.isFinite(options.top)) collider.topY = options.top;
         return listItem(colliders, collider);
@@ -229,6 +238,7 @@ export function createObjects(host, { parent }) {
     remove,
     loadRoom,
     get: (id) => placed.get(id)?.object,
+    instance: (id) => placed.get(id)?.instance,
     definition: (id) => placed.get(id)?.def,
     ids: () => [...placed.keys()],
     // 座れる場所の配列（player/sitting に渡す）・持ち運べる物の Map（object-move に渡す）・当たり判定の配列

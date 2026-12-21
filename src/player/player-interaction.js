@@ -86,18 +86,21 @@ export function createPlayerInteraction(
       approaching = null;
       return null;
     }
-    const action = finder.find();
-    if (!action || !eligible(action)) return null;
+    const selection = finder.findSelection();
+    const action = selection?.action;
+    if (!action || !eligible(action) || !selection.isCurrent()) return null;
     const margin = action.margin ?? 0;
     const limit = action.reach ?? activeReach();
     const effectiveDistance = distanceTo(action.target, action) - margin;
     if (!Number.isFinite(effectiveDistance)) return null;
     if (action.approach !== false && effectiveDistance > limit && !sitState.active) {
+      if (!selection.registered) return null;
       if (effectiveDistance > (action.approachRange ?? approachRange)) return null;
       const customTarget = action.approachTarget !== undefined && action.approachTarget !== null;
       const requestedStop = Number(action.approachStopDistance);
       const state = {
         action,
+        selection,
         stopDistance: Number.isFinite(requestedStop)
           ? Math.max(0.05, requestedStop)
           : customTarget
@@ -125,7 +128,7 @@ export function createPlayerInteraction(
       approaching = null;
       return move;
     }
-    if (!canAct() || sitState.active || !eligible(approaching.action)) {
+    if (!canAct() || sitState.active || !eligible(approaching.action) || !approaching.selection.isCurrent()) {
       approaching = null;
       return move;
     }
@@ -190,14 +193,14 @@ export function createPlayerInteraction(
       const action = finder.update();
       const state = approaching;
       if (state) {
-        if (!canAct() || sitState.active || !eligible(state.action)) {
+        if (!canAct() || sitState.active || !eligible(state.action) || !state.selection.isCurrent()) {
           approaching = null;
         } else {
           const left = remaining(state, pointB);
           if (left <= 0.02) {
             approaching = null;
             const distance = distanceTo(state.action.target, state.action) - (state.action.margin ?? 0);
-            if (distance <= (state.action.reach ?? activeReach())) execute(state.action);
+            if (distance <= (state.action.reach ?? activeReach()) && state.selection.isCurrent()) execute(state.action);
           } else {
             state.elapsed += Math.max(0, dt);
             if (left < state.lastRemaining - 0.004) state.stalled = 0;

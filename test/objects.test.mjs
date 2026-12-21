@@ -3,6 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { createPluginHost } from '../src/plugins.js';
 import { createObjects, defineRoom } from '../src/world/objects.js';
+import { WorldObject } from '../src/world/world-object.js';
 
 const setup = () => {
   const host = createPluginHost();
@@ -22,6 +23,68 @@ const setup = () => {
   host.registries.register('object-type', 'desk', { create: box(1, 0.7, 0.6) });
   return { host, parent, objects };
 };
+
+test('object identity connects its resources and is invalidated before disposal', () => {
+  const { host, objects, parent } = setup();
+  let observed;
+  host.registries.register('object-trait', 'observe', {
+    apply({ instance }) { return () => { observed = instance.active; }; }
+  });
+  const def = { type: 'chair', collider: true, observe: true };
+  const off = host.registries.register('object', 'chair', def);
+  const object = objects.get('chair');
+  const instance = objects.instance('chair');
+  const collider = objects.colliders[0];
+  assert.equal(instance.active, true);
+  assert.equal(instance.id, 'chair');
+  assert.equal(instance.typeId, 'chair');
+  for (const resource of [object, collider, objects.seats[0], objects.movable.get('chair'), objects.movable.get('chair').target])
+    assert.equal(WorldObject.of(resource), instance);
+  assert.equal(WorldObject.of({ ...collider }), instance);
+  assert.equal(Object.keys(collider).includes('worldObject'), false);
+  assert.equal(WorldObject.of(JSON.parse(JSON.stringify(collider))), undefined);
+  off();
+  assert.equal(observed, false);
+  assert.equal(instance.disposed, true);
+  assert.equal(parent.children.length, 0);
+  assert.equal(objects.colliders.length, 0);
+  const next = host.registries.register('object', 'chair', def);
+  assert.notEqual(objects.instance('chair'), instance);
+  assert.equal(objects.instance('chair').active, true);
+  off();
+  assert.equal(objects.ids().length, 1);
+  next();
+});
+
+test('an old registry disposer cannot remove a directly placed replacement', () => {
+  const { host, objects } = setup();
+  const off = host.registries.register('object', 'seat', { type: 'chair' });
+  const first = objects.instance('seat');
+  objects.remove('seat');
+  objects.place('seat', { type: 'chair' });
+  const next = objects.instance('seat');
+  off();
+  assert.equal(first.disposed, true);
+  assert.equal(objects.instance('seat'), next);
+  assert.equal(next.active, true);
+});
+
+test('a failing placement notification invalidates the instance and removes all resources', () => {
+  const { host, objects, parent } = setup();
+  let instance;
+  host.hooks.on('object:place', event => {
+    instance = event.instance;
+    throw new Error('Placement notification failed');
+  });
+  assert.throws(() => host.registries.register('object', 'chair', { type: 'chair', collider: true }), /Placement notification failed/);
+  assert.equal(instance.disposed, true);
+  assert.equal(host.registries.of('object').has('chair'), false);
+  assert.deepEqual(objects.ids(), []);
+  assert.equal(parent.children.length, 0);
+  assert.equal(objects.seats.length, 0);
+  assert.equal(objects.colliders.length, 0);
+  assert.equal(objects.movable.size, 0);
+});
 
 test('種類の既定の性質で、座席と持ち運べる物を作る', () => {
   const { host, objects, parent } = setup();

@@ -5,6 +5,7 @@ import { createHooks, createRegistries } from '../src/plugins.js';
 import { closestInteractionPoint } from '../src/interaction/geometry.js';
 import { InteractionReach } from '../src/interaction/interaction-reach.js';
 import { createPlayerInteraction } from '../src/player/player-interaction.js';
+import { WorldObject } from '../src/world/world-object.js';
 
 const box = { minX: 2, maxX: 6, minZ: -1, maxZ: 1, minY: 0, height: 1 };
 
@@ -38,10 +39,11 @@ function setup(action, { colliders = () => [], stage } = {}) {
   try {
     const hooks = createHooks(), registries = createRegistries(hooks);
     const group = new THREE.Group();
-    registries.register('interactable', 'test', { stage, action: () => action });
+    const entry = { stage, action: () => action };
+    const off = registries.register('interactable', 'test', entry);
     const interaction = createPlayerInteraction({ host: { registries }, hooks, t: key => key, bindings: {},
       group, sitState: {}, seats: () => [], colliders, isBlocked: () => false });
-    return { interaction, group, hooks };
+    return { interaction, group, hooks, registries, off, entry };
   } finally { globalThis.document = old; }
 }
 
@@ -59,6 +61,41 @@ test('default approach is shorter; personal settings remain direct reach only', 
   action.approach = true;
   action.approachRange = 5;
   assert.equal(interaction.find(), action);
+});
+
+test('approach cannot execute an action from an earlier registration', () => {
+  let calls = 0;
+  const action = { target: { x: 2, z: 0 }, reach: 1.2, run: () => calls++ };
+  const { interaction, group, registries, off, entry } = setup(action);
+  assert.equal(interaction.run(), action);
+  off();
+  registries.register('interactable', 'test', entry);
+  group.position.x = 1;
+  interaction.update();
+  assert.equal(interaction.isApproaching(), false);
+  assert.equal(calls, 0);
+  assert.equal(interaction.run(), action);
+  assert.equal(calls, 1);
+});
+
+test('a managed target can ignore only its own final collider interval and not another object', () => {
+  const object = new WorldObject('device', 'marker');
+  const wall = new WorldObject('wall', 'wall');
+  const shape = { minX: .7, maxX: 1.3, minZ: -1, maxZ: 1, minY: 0, height: 2 };
+  const own = object.bind({ ...shape });
+  const other = wall.bind({ ...shape });
+  const action = { target: object.bind({ x: 1, y: 1, z: 0 }), run() {} };
+  const blockers = [own];
+  object.activate(); wall.activate();
+  const { interaction } = setup(action, { colliders: () => blockers });
+  assert.equal(interaction.find(), action);
+  blockers.push(other);
+  assert.equal(interaction.find(), null);
+  blockers.pop();
+  assert.equal(interaction.find(), action);
+  object.dispose();
+  action.occlusion = false;
+  assert.equal(interaction.find(), null);
 });
 
 test('a wide object can be used along its edge and cannot be used outside its reach', () => {
