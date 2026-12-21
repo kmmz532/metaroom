@@ -1576,5 +1576,5 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       }
     }
     statusScreen.position.y = 2.46 + Math.sin(elapsed * 0.7) * 0.008;
-  });
+  }, { active: () => group.visible || cableTaken || Boolean(dc.boxCarried) });
 }
