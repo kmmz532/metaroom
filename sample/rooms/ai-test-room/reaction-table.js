@@ -306,6 +306,18 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     sound.ink();
     if (announce && connected()) hooks.emit('multiplayer:send', 'reaction-table:ink', { cx, cy });
   };
+  // Start a fresh symmetric composition rather than mirroring only new ink.
+  const resetComposition = (announce = true) => {
+    a.fill(1);
+    b.fill(0);
+    for (const { cx, cy } of [{ cx: 24, cy: 32 }, { cx: 32, cy: 64 }]) {
+      seed(cx, cy, 4, 0.375);
+      const mirror = mirrorSpot(cx, cy);
+      seed(mirror.cx, mirror.cy, 4, 0.375);
+    }
+    paint();
+    if (announce && connected()) hooks.emit('multiplayer:send', 'reaction-table:reset', {});
+  };
   const setRegime = (next, announce = true) => {
     regime = next;
     drawPlate();
@@ -374,6 +386,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
       return;
     }
     if (!fromPeer(id)) return;
+    if (name === 'reaction-table:reset') resetComposition(false);
     if (name === 'reaction-table:ink' && Number.isInteger(data?.cx) && Number.isInteger(data?.cy) &&
         data.cx >= 0 && data.cx < SIZE && data.cy >= 0 && data.cy < SIZE)
       dropInk(data.cx, data.cy, false);
@@ -436,6 +449,14 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
       dropInk(cx, cy);
       dropInk(mirror.cx, mirror.cy);
     },
+  }));
+
+  exhibit('ai-test-reaction-table-reset', () => ({
+    target: { x: x + table.x + 1.35, z: z + table.z },
+    reach: 0.4,
+    name: 'Reaction Table: New symmetric canvas',
+    verb: 'Reset pattern',
+    run: () => resetComposition(),
   }));
 
   // Two operable points on either side of the table: one drops ink, the other changes the regime.
