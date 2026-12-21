@@ -388,6 +388,20 @@ export function createPluginHost(services = {}) {
     return true;
   };
 
+  // アプリ終了時は依存元から先に外し、各Pluginの登録・Lease・予約を解放する。
+  host.dispose = () => {
+    const failures = [];
+    for (const id of [...records.keys()].reverse()) {
+      try {
+        host.unload(id);
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length) throw new AggregateError(failures, 'One or more plugins failed to unload');
+    return true;
+  };
+
   return host;
 }
 
