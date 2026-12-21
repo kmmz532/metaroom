@@ -305,6 +305,11 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   box(-25.0, 0.041, -32.5, 7.6, 0.012, 0.055, brass);
   box(-29.0, 0.018, -33.35, 2.4, 0.036, 1.7, inset);
 
+  // A direct pedestrian link from the lab approach to the garden closes the
+  // walking loop. Its ends meet the existing paths without coplanar overlap.
+  box(-27, 0.018, -25.5, 2.4, 0.036, 11.6, inset);
+  box(-27, 0.041, -25.5, 0.055, 0.012, 11.2, brass);
+
   // Fine floor joints describe the site as a finished public courtyard.
   for (const dz of [-8, -24, -45, -66]) {
     box(-31, 0.006, dz, 0.035, 0.012, 1.8, brass);
