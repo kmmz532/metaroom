@@ -6,6 +6,41 @@
 
 現在の構成は [architecture.md](architecture.md)、オブジェクト分類と抽象化の判断基準は [object-model.md](object-model.md)、状態の所有者・空間境界・Git 履歴に基づく改善点は [design-review-and-history.md](design-review-and-history.md) を参照する。
 
+## 現在使える公開入口（WorldRuntime）
+
+論理World層はThree.js・DOMに依存せず、Nodeでも使える。公開入口は `metaroom/world`（内部ファイルパスを直接importしない）。リポジトリ外のプロジェクトからは、現時点ではこのリポジトリをcloneして `npm link` / workspace参照で使う（npm公開は未定）。
+
+```js
+import { WorldRuntime } from 'metaroom/world';
+
+const runtime = new WorldRuntime('my-world'); // 第2引数 { definitionVersion } は省略可
+runtime.registerObject({
+  id: 'counter', typeId: 'counter',
+  initialState: { count: 0 },
+  validate: state => Number.isInteger(state.count) && state.count >= 0 && state.count <= 10,
+  actions: {
+    increment: {
+      validate: payload => payload === null,
+      apply: state => state.count >= 10 ? state : { count: state.count + 1 }
+    }
+  }
+});
+const result = runtime.applyAction({
+  worldId: runtime.id, objectId: 'counter', actionType: 'increment',
+  expectedVersion: runtime.read('counter').version, payload: null
+});
+// result: { ok: true, changed: true, event } / 上限no-opは { ok: true, changed: false }
+// 拒否は { ok: false, code }。code例: version-conflict, unknown-object,
+// unknown-world-action, invalid-payload, invalid-state, world-mismatch
+runtime.subscribe(event => { /* 確定Eventだけが届く */ });
+const snapshot = runtime.createSnapshot();
+```
+
+- `validate(state)` はbooleanを返す。例外方式ではない。
+- action handlerは `{ validate(payload), apply(state, payload) }`。payload検証はhandler、State検証はRuntimeが担う。
+- 上限到達など「変えない」場合は同じStateを返すとno-op（`changed: false`、version不変）。拒否したい場合はpayload検証で落とすか、そもそも操作候補を出さない。
+- 共有（Host権限）は同じ入口から `createWorldHost` / `createWorldReplica` / `createWorldSharingEndpoint` を使う。
+
 ## 目的
 
 Metaroom は、ブラウザーだけで利用できることを維持する。そのうえで、将来は利用者が Go、Rust、JavaScript など任意の言語で独自のワールドサーバーを実装・公開できる基盤を目指す。
