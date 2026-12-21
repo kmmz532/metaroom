@@ -135,13 +135,13 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
   let regime = 0;
   let spread = 0;
 
-  const seed = (cx, cy, radius) => {
+  const seed = (cx, cy, radius, strength = null) => {
     for (let dy = -radius; dy <= radius; dy++) {
       for (let dx = -radius; dx <= radius; dx++) {
         if (dx * dx + dy * dy > radius * radius) continue;
         const i = ((cy + dy + SIZE) % SIZE) * SIZE + ((cx + dx + SIZE) % SIZE);
         a[i] = 0.5;
-        b[i] = 0.25 + Math.random() * 0.25;
+        b[i] = strength ?? (0.25 + Math.random() * 0.25);
       }
     }
   };
@@ -205,13 +205,16 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     return btoa(binary);
   };
   const applyField = encoded => {
-    const binary = atob(encoded);
-    if (binary.length !== SIZE * SIZE * 2) return;
+    if (encoded.length !== Math.ceil(SIZE * SIZE * 2 / 3) * 4) return false;
+    let binary;
+    try { binary = atob(encoded); } catch { return false; }
+    if (binary.length !== SIZE * SIZE * 2) return false;
     for (let i = 0; i < SIZE * SIZE; i++) {
       a[i] = binary.charCodeAt(i) / 255;
       b[i] = binary.charCodeAt(i + SIZE * SIZE) / 255;
     }
     paint();
+    return true;
   };
 
   // Ripples: a ring expands from the drop point and fades out. They are drawn on top of the surface.
@@ -297,7 +300,8 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
 
   // ---- Actions (run locally, then sent to everyone) -----------------------
   const dropInk = (cx, cy, announce = true) => {
-    seed(cx, cy, 4);
+    // Identical stamps preserve bilateral symmetry and reduce peer divergence.
+    seed(cx, cy, 4, 0.375);
     spawnRipple(cx, cy);
     sound.ink();
     if (announce && connected()) hooks.emit('multiplayer:send', 'reaction-table:ink', { cx, cy });
@@ -376,7 +380,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     if (name === 'reaction-table:regime' && Number.isInteger(data?.regime) && data.regime >= 0 && data.regime < REGIMES.length)
       setRegime(data.regime, false);
     if (name === 'reaction-table:snapshot' && id === mp().hostId() && !isHost() && typeof data?.field === 'string') {
-      applyField(data.field);
+      if (!applyField(data.field)) return;
       // Snapshots set the regime silently, so a sync does not play the regime chime.
       if (Number.isInteger(data.regime) && data.regime >= 0 && data.regime < REGIMES.length) {
         regime = data.regime;
