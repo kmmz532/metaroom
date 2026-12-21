@@ -141,5 +141,13 @@ export function buildLayout({ x, z, box, material }) {
   }
   // The campus pad starts at X=-5.8; stop the gallery inlay short of it.
   box(-4.4, 0.002, -12, 2.4, 0.004, 0.075, route);
+  // A flush, room-coloured lintel marker makes each destination recognizable
+  // from the adjoining gallery, without introducing obstacles or frame work.
+  for (let row = 0; row < 4; row++) {
+    const openingZ = -ROOM_SIZE * row + (row < 2 ? 3.8 : 0);
+    for (const [side, accent] of [[-1, eastFloors[row]], [1, roomFloors[row]]]) {
+      box(6 + side * 0.145, 2.85, openingZ, 0.012, 0.12, 2.6, accent);
+    }
+  }
   return partitions;
 }
