@@ -28,6 +28,7 @@ export function createPhotoMode({
   parent = document.body
 }) {
   const state = { active: false, lift: 0, shift: new THREE.Vector3(), movesAvatar: false };
+  let disposed = false;
   const bar = el('div', 'center-x', { id: 'photo-bar' });
   const shutter = el('button', 'is-primary', { type: 'button', textContent: t('metaroom.photo.shutter') });
   const exit = el('button', '', { type: 'button' });
@@ -56,7 +57,7 @@ export function createPhotoMode({
   for (const type of ['pointerdown', 'touchstart']) bar.addEventListener(type, (e) => e.stopPropagation());
 
   function toggle() {
-    if (!state.active && !canStart()) return;
+    if (disposed || (!state.active && !canStart())) return false;
     state.active = !state.active;
     state.lift = 0;
     state.shift.set(0, 0, 0);
@@ -65,6 +66,7 @@ export function createPhotoMode({
     document.body.classList.toggle('photo-mode', state.active);
     bar.style.display = state.active ? 'flex' : 'none';
     onChange(state);
+    return state.active;
   }
   // 移動キーの入力（前後・左右）で、アバターを置いたままカメラを水平に動かす
   function move(forward, right, dt) {
@@ -87,9 +89,10 @@ export function createPhotoMode({
     state.lift = THREE.MathUtils.clamp(state.lift + dir * PHOTO_LIFT_SPEED * dt, min, max);
   }
   function take() {
+    if (disposed) return;
     render();
     canvas.toBlob((blob) => {
-      if (!blob) return;
+      if (!blob || disposed) return;
       const d = new Date();
       const pad = (n) => String(n).padStart(2, '0');
       const a = document.createElement('a');
@@ -102,5 +105,19 @@ export function createPhotoMode({
   }
   shutter.addEventListener('click', take);
   exit.addEventListener('click', toggle);
-  return { state, toggle, toggleMoveTarget, move, lift, take };
+  function dispose() {
+    if (disposed) return false;
+    disposed = true;
+    const wasActive = state.active;
+    state.active = false;
+    state.lift = 0;
+    state.shift.set(0, 0, 0);
+    state.movesAvatar = false;
+    document.body.classList.remove('photo-mode');
+    bar.remove();
+    if (wasActive) onChange(state);
+    return true;
+  }
+
+  return { state, toggle, toggleMoveTarget, move, lift, take, dispose };
 }
