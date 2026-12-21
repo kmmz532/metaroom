@@ -255,7 +255,7 @@ export function installFlockLantern({ host, x, z, group, box, material, wood, ex
     }
     render();
     ringMat.emissiveIntensity += ((mode === 'free' ? 0.1 : 0.9) - ringMat.emissiveIntensity) * Math.min(1, step * 4);
-  });
+  }, { active: () => group.visible });
   // Start the flock at a varied scatter so the first visit already looks alive.
   simulate(0.016);
   render();
