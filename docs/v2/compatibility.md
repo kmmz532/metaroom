@@ -51,13 +51,13 @@ v2では公開入口を限定し、内部アクセスは明示的な非保証区
 - [Go 1 compatibility](https://go.dev/doc/go1compat): 公開仕様の互換性と、未定義の挙動・不具合の修正を区別する。
 - [Software Engineering at Google, Ch. 1](https://abseil.io/resources/swe-book/html/ch01.html), Hyrum's Law: 文書上の保証外でも利用者が観測した挙動に依存し得る。広く使う契約の変更には実際の利用例・適合試験を重視する。
 
-いずれもMetaRoomで特定の抽象層の追加や性能向上を実証する資料ではない。実際の設計比較は [maintainability.md](maintainability.md) を参照。
+いずれもMetaroomで特定の抽象層の追加や性能向上を実証する資料ではない。実際の設計比較は [maintainability.md](maintainability.md) を参照。
 
 ## 2. Versionを混同しない
 
 | Version | 意味 |
 | --- | --- |
-| Core release | MetaRoom本体の配布・実装Version |
+| Core release | Metaroom本体の配布・実装Version |
 | Platform API version | Room/Pluginが利用するCoreと標準付属Pluginの公開契約。Coreとは必ずしも同じ番号にしない。 |
 | Package version | World / Plugin自身のリリース |
 | Data schema version | World定義、保存Snapshot、個別Pluginの永続データの形式 |
