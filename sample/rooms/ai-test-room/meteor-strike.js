@@ -583,6 +583,9 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       }
     }
   }));
+  const gamePosition = { x: x + game.x, z: z + game.z };
+  const meteorActive = () => group.visible && (state === 'playing' || isNearby(gamePosition)) ||
+    (versus && (!connected() || (isHost() && state === 'playing')));
   hooks.on('frame', dt => {
     // A disconnected match must not block the next local game.
     if (versus && !connected()) {
@@ -710,6 +713,6 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     } else if (burstMaterial.opacity) {
       burstMaterial.opacity = 0;
     }
-  }, { active: () => group.visible || (versus && (!connected() || (isHost() && state === 'playing'))) });
+  }, { active: meteorActive });
   nameplate(game.x, 0.34, game.z + 0.87);
 }
