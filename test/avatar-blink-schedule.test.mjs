@@ -20,8 +20,8 @@ test('when already blinking, schedules the next blink after the current blink se
   assert.equal(isAutoBlinking(during), true);
   const following = nextAutoBlinkIn(during);
   assert.ok(following > 100);
-  assert.equal(sampleAutoBlink(during[0], during[1] + following), 0);
-  assert.ok(sampleAutoBlink(during[0], during[1] + following + 2) >= 0);
+  assert.equal(sampleAutoBlink(during[0], during[1] + following - 2), 0);
+  assert.ok(sampleAutoBlink(during[0], during[1] + following) > 0);
 });
 
 test('invalid clocks do not schedule a blink', () => {
