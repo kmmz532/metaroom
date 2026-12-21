@@ -248,15 +248,21 @@ export function createPluginHost(services = {}) {
   };
   const records = new Map(); // プラグインの id → { requires, disposers }
   const pending = [];
+  let disposed = false;
 
   const createContext = (id) => {
-    const { disposers } = records.get(id);
+    const record = records.get(id);
+    const { disposers } = record;
     // 登録を取り消す関数を記録し、プラグインを外すときにまとめて呼ぶ
     const track =
       (fn) =>
       (...args) => {
         const off = fn(...args);
         if (typeof off === 'function') {
+          if (records.get(id) !== record) {
+            off();
+            return off;
+          }
           for (let i = disposers.length - 1; i >= 0; i--)
             if (disposers[i].active === false) disposers.splice(i, 1);
           disposers.push(off);
@@ -297,10 +303,18 @@ export function createPluginHost(services = {}) {
         if (optional) return undefined;
         throw new Error(`プラグイン ${other} は読み込まれていません`);
       },
-      onDispose: (fn) => disposers.push(fn),
+      onDispose: (fn) => {
+        if (records.get(id) !== record) {
+          fn();
+          return false;
+        }
+        disposers.push(fn);
+        return true;
+      },
       // ほかのプラグインを登録する（metaroom のプラグインに、このプラグインの設定を渡して使うときなど）
       // 登録したプラグインは、このプラグインを外すときに一緒に外す
       use: (plugin, options) => {
+        if (records.get(id) !== record) return host;
         host.use(plugin, options);
         disposers.push(() => host.unload(plugin.id));
         return host;
@@ -316,6 +330,7 @@ export function createPluginHost(services = {}) {
 
   // プラグインを登録する。同じ id は2回登録できない。requires のプラグインは先に登録しておく
   host.use = (plugin, options = {}) => {
+    if (disposed) throw new Error('Cannot register a plugin on a disposed host');
     if (!plugin?.id || typeof plugin.setup !== 'function') throw new Error('プラグインには id と setup が必要です');
     const { id, requires = [] } = plugin;
     if (host.plugins.has(id)) throw new Error(`プラグイン ${id} はすでに登録されています`);
@@ -390,6 +405,8 @@ export function createPluginHost(services = {}) {
 
   // アプリ終了時は依存元から先に外し、各Pluginの登録・Lease・予約を解放する。
   host.dispose = () => {
+    if (disposed) return false;
+    disposed = true;
     const failures = [];
     for (const id of [...records.keys()].reverse()) {
       try {
