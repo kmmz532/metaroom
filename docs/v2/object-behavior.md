@@ -1,6 +1,6 @@
 # Object Behavior
 
-> Status: Design direction for MetaRoom v2. This document describes intended architecture and illustrative API shapes; it does not define an implemented or stable public API.
+> Status: Design direction for Metaroom v2. This document describes intended architecture and illustrative API shapes; it does not define an implemented or stable public API.
 
 ## Goal
 
@@ -14,7 +14,7 @@ A developer inspecting an object definition should be able to understand, withou
 - which conditions enable or prevent that interaction;
 - how the object responds to relevant lifecycle or state events.
 
-MetaRoom should take inspiration from Minecraft's block behavior model: a block type can define behavior such as use handling and selection shape, while the game engine provides the shared execution environment.
+Metaroom should take inspiration from Minecraft's block behavior model: a block type can define behavior such as use handling and selection shape, while the game engine provides the shared execution environment.
 
 The goal is not to copy Minecraft's API or class hierarchy. The useful principle is to keep object-specific behavior close to the object definition and keep generic execution in the runtime.
 
@@ -33,7 +33,7 @@ This avoids two extremes:
 
 An object definition may describe both declarative properties and behavior.
 
-For example, the following is an illustrative design sketch, not a current MetaRoom API:
+For example, the following is an illustrative design sketch, not a current Metaroom API:
 
 ```js
 const switchType = {
@@ -159,7 +159,7 @@ These details should be designed together with the World Runtime and networking/
 
 Keeping behavior on an object does not require every object to become a large class, nor does it require every capability to become a component or interface.
 
-A class-based definition can make available behavior discoverable through methods and inheritance. A plain object or registration-based definition can provide similar locality with less ceremony. MetaRoom should choose the simplest representation that fits the actual runtime and extension model.
+A class-based definition can make available behavior discoverable through methods and inheritance. A plain object or registration-based definition can provide similar locality with less ceremony. Metaroom should choose the simplest representation that fits the actual runtime and extension model.
 
 The design should avoid:
 
@@ -218,7 +218,7 @@ const switchType: Interactable = {
 };
 ```
 
-These are TypeScript design sketches, not finalized MetaRoom APIs. The important distinction is that the interface defines the contract, while the object definition owns the object-specific implementation.
+These are TypeScript design sketches, not finalized Metaroom APIs. The important distinction is that the interface defines the contract, while the object definition owns the object-specific implementation.
 
 An interface is especially justified when:
 
@@ -258,7 +258,7 @@ A useful rule is: **create an abstraction when there is a real shared contract a
 
 ### Keep the abstraction reversible
 
-The initial design should avoid locking MetaRoom into a broad class hierarchy or a large set of mandatory interfaces. Start with the smallest representation that supports the current use cases. Extract shared contracts when repeated implementations and their consumers make the boundary clear.
+The initial design should avoid locking Metaroom into a broad class hierarchy or a large set of mandatory interfaces. Start with the smallest representation that supports the current use cases. Extract shared contracts when repeated implementations and their consumers make the boundary clear.
 
 This is not a ban on interfaces or components. It is a requirement that each abstraction have a clear purpose, owner, and consumer.
 
@@ -278,6 +278,6 @@ These questions should be resolved through the object model and runtime design, 
 
 ## Design summary
 
-MetaRoom should make object-specific behavior discoverable where the object is defined. A semantic interaction such as `onInteract` should be independent of mouse, touch, keyboard, VR, or AI input. The World Runtime should provide the common detection, validation, authority, state, lifecycle, and synchronization machinery.
+Metaroom should make object-specific behavior discoverable where the object is defined. A semantic interaction such as `onInteract` should be independent of mouse, touch, keyboard, VR, or AI input. The World Runtime should provide the common detection, validation, authority, state, lifecycle, and synchronization machinery.
 
 **Object definitions describe what an object is and how it behaves; the runtime determines how that behavior is safely executed.**
