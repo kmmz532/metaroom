@@ -122,6 +122,7 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
         gpu: round(statistics(second.gpu)?.avg),
         calls: second.calls,
         triangles: second.triangles,
+        renderScopes: second.renderScopes,
         programs: info.programs?.length ?? 0,
         textures: info.memory.textures,
         geometries: info.memory.geometries,
@@ -203,7 +204,7 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
           const outer = stack.at(-1);
           if (outer) outer.child += spent;
           const own = spent - item.child;
-          const entry = plugins.get(id) ?? { total: 0, maxCall: 0, frames: [] };
+          const entry = plugins.get(id) ?? { total: 0, maxCall: 0, frames: Array(frames).fill(0) };
           entry.total += own;
           entry.maxCall = Math.max(entry.maxCall, own);
           if (activePluginTimes) activePluginTimes.set(id, (activePluginTimes.get(id) ?? 0) + own);
@@ -239,12 +240,12 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
     report({ recent = 20 } = {}) {
       const data = monitor.data();
       const cell = (s) => (s ? `${s.avg}/${s.p95}/${s.max}` : '-');
-      const lines = ['[perf] avg/p95/max  ms', 'place | frames(paced) | interval | cpu | render | gpu | calls | ktris'];
+      const lines = ['[perf] avg/p95/max  ms', 'place | frames(paced) | interval | cpu | render | gpu | calls | ktris | scopes'];
       for (const [name, p] of Object.entries(data.places)) {
         const tris = p.triangles && `${Math.round(p.triangles.avg / 1000)}/${Math.round(p.triangles.max / 1000)}`;
-        lines.push([name, `${p.frames}(${p.paced})`, cell(p.interval), cell(p.cpu), cell(p.render), cell(p.gpu), p.calls ? `${Math.round(p.calls.avg)}/${p.calls.max}` : '-', tris || '-'].join(' | '));
+        lines.push([name, `${p.frames}(${p.paced})`, cell(p.interval), cell(p.cpu), cell(p.render), cell(p.gpu), p.calls ? `${Math.round(p.calls.avg)}/${p.calls.max}` : '-', tris || '-', cell(p.renderScopes)].join(' | '));
       }
-      lines.push('[plugins] ms/frame (max)', data.plugins.slice(0, 15).map((p) => `${p.id} ${p.perFrame} (${p.p95}/${p.max}; ${p.maxCall})`).join(', ') || '-');
+      lines.push('[plugins] ms/frame (p95/max; callMax)', data.plugins.slice(0, 15).map((p) => `${p.id} ${p.perFrame} (${p.p95}/${p.max}; ${p.maxCall})`).join(', ') || '-');
       lines.push(`[hitches] ${data.hitches.length}: at gap work +programs +textures`);
       for (const h of data.hitches.slice(-20)) lines.push([h.at, h.gap, h.work, h.programs, h.textures].join(' '));
       if (recent && data.seconds.length) {
