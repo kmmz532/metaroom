@@ -406,6 +406,7 @@ export function createMetaroom({
   const textureRecovery = createCanvasTextureRecovery(scene);
   let contextLost = false;
   function resumePresentation() {
+    if (disposed) return;
     simulation.wake();
     renderScheduler.invalidate();
     timer.reset();
@@ -589,6 +590,14 @@ export function createMetaroom({
       };
       simulation.stop();
       renderLoop.stop();
+      const xrSession = renderer.xr.getSession?.();
+      if (xrSession) {
+        try {
+          xrSession.end()?.catch((error) => console.warn('XR session end failed', error));
+        } catch (error) {
+          failures.push(error);
+        }
+      }
       // Close transient UI while Plugin callbacks are still available.
       attempt(() => menu.dispose?.());
       attempt(() => dialog.closeDialog());
