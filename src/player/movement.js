@@ -57,9 +57,11 @@ export function createMovement(ctx) {
   const WALK_SPEED = SPEEDS[2];
 
   function setSpeedLevel(i) {
-    if (!hooks.applyFilters('player:speed-selection-enabled', true)) return;
+    if (!Number.isInteger(i) || i < 0 || i >= SPEED_LEVELS.length) return false;
+    if (!hooks.applyFilters('player:speed-selection-enabled', true)) return false;
     state.speedLevel = i;
     ctx.showToast(t('metaroom.speed.changed', { label: SPEED_LEVELS[i].label }));
+    return true;
   }
   // 走るキー（または二度押し）で加速し、しゃがむ間は遅くする。プラグインはフック player:speed で変えられる
   function currentMoveSpeed(dt = 0) {
