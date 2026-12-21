@@ -33,6 +33,20 @@ test('updates become less frequent with distance and outside the view', () => {
   assert.ok(behind >= 3 && behind <= 5, `${behind}`);
   assert.equal(updates(new THREE.Vector3(0, 0, -3), { visible: false }), behind);
 });
+test('a newly received action can force an update without breaking LOD timing', () => {
+  const lod = createAvatarLod(camera);
+  const ref = {};
+  const options = { position: new THREE.Vector3(0, 0, -25), height: 1.6 };
+  lod.begin();
+  assert.ok(lod.due(ref, 1 / 60, options) > 0);
+  lod.begin();
+  assert.equal(lod.due(ref, 1 / 60, options), 0);
+  lod.begin();
+  assert.ok(lod.due(ref, 1 / 60, { ...options, force: true }) > 0);
+  lod.begin();
+  assert.equal(lod.due(ref, 1 / 60, options), 0, 'forced updates consume accumulated LOD time');
+});
+
 test('the interval grows with the square of the distance', () => {
   assert.equal(updateInterval(0.4), 0);
   assert.ok(Math.abs(updateInterval(0.1749999) / updateInterval(0.3499999) - 4) < 1e-3);
