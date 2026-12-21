@@ -1,0 +1,25 @@
+# v2 baseline fixture
+
+An isolated comparison world using the **current** MetaRoom APIs, not a second engine. It is not part of the public Sample build or PWA. Keep the same layout and probes when comparing implementations; intentionally version changed scenarios.
+
+## Run
+
+From the repository root after npm install:
+
+```sh
+npm run v2:baseline              # headless CPU microbenchmarks + observations
+node --test test/v2-baseline.test.mjs
+npm run v2:baseline:serve       # open the local URL printed by Vite
+npm run v2:baseline:build       # standalone dist-v2-baseline/
+```
+
+Browser: WASD/touch joystick, E/right click, X to sit, V to change view; toolbar lab/annex for menu-style travel. Toggle the board or small switch in the lab to open the annex door. The crate action shifts the mesh and collider together (fixture-specific movement, not the generic object-move plugin). The two seats deliberately overlap in XZ. Try the stairs, the board edge, and the switch from the opposite side of the partition. Portal and toolbar point to the same named destination data but exercise separate current entry paths. The box avatar avoids model downloads.
+
+Append `?debug` to the local URL for the existing performance monitor and `window.baseline`:
+- `baseline.performance()`, `baseline.rendererInfo()`, `baseline.resetPerformance()`
+- `baseline.visit('annex')`, `baseline.probes`, `baseline.player.group.position` for reproducible manual checks.
+- For deliberate WebGL restoration, acquire `baseline.app.renderer.getContext().getExtension('WEBGL_lose_context')`, call `loseContext()` and later `restoreContext()` if supported. Inspect static portal labels and dynamic board before/after; recording an actual screen is separate from a CPU observation.
+
+This page is not an installed PWA; run real installed-PWA and multi-device P2P tests separately. SharedStates is registered and can be exercised locally, but the fixture does not load the multiplayer plugin yet.
+
+See [baseline findings](../../docs/v2/baseline.md) for recorded measurements, known failing acceptance cases, and the next investigation.

@@ -1,0 +1,56 @@
+# v2 Baseline 1 — 現行APIによる基準World
+
+2026-12-21、[直前のmain](https://github.com/kmmz532/metaroom/commit/aaabfd3de06ec285466d9d3023b7a8b136a37f5a) の実装を基準にし、座席の高さ変換のみ修正した状態で計測した。結果は比較用の初回記録であり、v2 MVP完了や実機性能の保証ではない。
+
+## 再現
+
+[experiments/v2-baseline](../../experiments/v2-baseline/README.md) に通常Sampleから独立したWorldを置いた。43 Collider・32 Surface・上下階で同じXZの2座席（lab）、30段の階段、別Area、静的Portalラベル、動的看板、小型スイッチ、可動箱、開閉扉を含む。定位置のProbeとSeed付きの測定順序を使用する。外部アセット・AI推論・P2P通信は不要。
+
+`npm run v2:baseline`（Node）、`npm run v2:baseline:serve`（ブラウザー）、`node --test test/v2-baseline.test.mjs`（回帰）。詳細は上の起動手順。生成物や計測ログの全量をGit管理しない。
+
+## 現行の受入結果
+
+| ID | 今回確認したこと | 次に必要なこと |
+| --- | --- | --- |
+| A1 | 同じXZの上下階の床・座席を識別、デッキ下の通路が塞がれず、壁衝突と低天井のジャンプ制限をNodeで確認。座席は高さのバグを修正後に合格。 | 連続した狭い階段は通常歩行で登れないことを再現。上り下りや実際のアニメーション未確認。 |
+| A2 | 大型板の端から選択・実行、遠い位置での非表示、箱の表示/Collider更新を確認。 | 壁越しのスイッチを選べる。遮蔽・到達性・操作条件の設計比較が必要。 |
+| A3 | 現行Portalで往復、移動中の重複拒否、Area表示切替、Spawn向きの確認。 | ブラウザーのToolbar経路とPortal、ロード失敗・取消・遷移の原子性は未検証。 |
+| A4/A5 | 既存SharedStatesでboolean検証・適用・表示/衝突更新。 | Scene依存のまま。論理Command、独立の状態所有、Snapshot保存は未実装。 |
+| A6 | 共有State登録を確認。 | 実通信、競合・順序・再接続は未検証。 |
+| A7 | 静的CPU画素/動的Canvasラベルをブラウザーfixtureに用意。ビルド成功。 | WebGL Context Loss、実際の復帰・タッチ・端末PWA検証は未実施。 |
+| A8/A9/A10 | Plugin停止で共有StateとAction登録が解除され、単純な不正型を拒否する。公開入口からfixtureを起動する例を作成。 | 第三者制作試験、仕様互換、未知ID/Version・上限、全資源解放は未検証。 |
+
+初回の回帰は6成功・2TODO（階段・壁越し）。TODOは未合格であり、テストは期待する挙動を実際に実行して失敗を記録する。現行の問題をテストとして残し、修正後はTODO指定を解除する。
+
+### 現行の境界（fixtureに関係するもの）
+
+- World定義とCollider: `experiments/v2-baseline/world.js` → `src/world/areas.js` → Spatial/Movement。表示とCollider形状の同期はfixture側の責任。
+- 操作: Plugin Hostの `interactable` → `src/player/player-interaction.js` → `actions.js` / `geometry.js` → run()/Shape・Player位置。座席候補はSpatial Queryも利用する。
+- **座席高さの不一致**: 座席が持つ `seatY` を候補距離計算が読まず、`y` が無いと0扱い。共通座標読取が `seatY` を尊重するよう変更した。別の座席表現を追加するのでなく、同じ契約を利用する。
+- 動く装置: Plugin内の共有値 → SharedStates read/apply/validate → door mesh/collider更新。論理状態を表示なしにできる新しい契約はまだない。
+- Portal: `src/plugins/portal/index.js` が移動・Area正本を持つ一方、MenuはsetAreaと座標を直接更新する。共通Destinationの候補は [world-navigation.md](world-navigation.md)。
+
+## 初回計測
+
+Node v24.24.0 / Linux x64 / Intel Xeon Platinum 8573C（共有環境、ほぼ同時に全テストを実行したため負荷変動あり）。Seed 20261221、10,000 Queryを2回Warmup後、7回測定。位置セットとchecksum加算も含む。単位は1処理あたりのμs。GPU/レンダー・ブラウザー・実ネットワークは測っていない。
+
+| Query | 中央値 | min–max |
+| --- | ---: | ---: |
+| Surface | 0.405 | 0.372–0.663 |
+| Action | 3.743 | 3.260–4.010 |
+| Collision | 1.298 | 1.121–1.638 |
+| Action + 遠方100登録 | 11.085 | 10.415–11.636 |
+| Action + 遠方500登録 | 46.531 | 43.298–52.509 |
+
+遠方登録はSceneに追加せず、既存Registryに返すActionだけ追加して走査コストを分離する。選択結果checksumは各場合で8,571と一致。選択器は全登録のaction()を呼ぶため、無関係な登録が増えても走査する。大規模WorldではSpatial/Areaで絞る余地があるが、この小さい値だけで性能律速・特定方式の優位性は断定しない。登録の更新負荷/メモリ・実Frameで比較する。
+
+独立fixtureのVite既定構成では初期JS約1,067kB（gzip約312kB）、CSS約36kB。ボックスアバターであってもCoreと既存Avatar Loaderの静的依存が残る。これはローカルの生成物サイズであり実際の転送量・初期ロード時間ではない。現在のSampleビルドは別設定でチャンク分割しているため直接比較しない。
+
+## 次の設計比較
+
+1. V2-03: 床・Collider・操作Shapeの真の境界を確認。階段は「足が上れる段」と「水平衝突体」の問い合わせが分かれ、高さ更新前に次のColliderが半径で衝突する。固定ステップ/支持面・上り可能性の共通判定、段形状やrampの比較を行い、手すり・落下・壁通過を回帰検証する。
+2. V2-03: 壁越し操作。視点・手元・操作面への遮蔽Queryと到達可能なApproach Poseを分け、操作ごとに適用する。距離だけを短くして隠さない。
+3. V2-02: 遠方ActionのArea/Spatial絞り込みを、直接走査と同じ位置・対象・結果checksumで比較する。採用前に動的な対象・登録解除・優先順位・例外的な遠隔操作の正しさと更新コストを測る。
+4. 実機と実ブラウザー計測（現在の実行環境はChromium本体がなく起動できない）、PWAとネットワークを分けて実施。新規コンテキストの制作者実験、トークン/読込量の測定も未実施。
+
+失敗を隠さず、基準Worldの期待を変更して改善を見せかけない。仕様の変更が必要ならfixture Versionを更新し、新旧を比較できるようにする。

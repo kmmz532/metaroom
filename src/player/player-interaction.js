@@ -37,7 +37,9 @@ export function createPlayerInteraction(
     if (!p || typeof p !== 'object') return null;
     const z = p.wz ?? p.z;
     if (!Number.isFinite(p.x) || !Number.isFinite(z)) return null;
-    return out.set(p.x, Number.isFinite(p.y) ? p.y : 0, z);
+    // Seats describe their world-space height as seatY rather than y.
+    const y = Number.isFinite(p.y) ? p.y : Number.isFinite(p.seatY) ? p.seatY : 0;
+    return out.set(p.x, y, z);
   };
   const actionPoint = (target, action, out) => {
     if (action?.interactionBounds == null) return positionOf(target, out);

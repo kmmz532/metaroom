@@ -14,6 +14,9 @@
   ],
   "scripts": {
     "test": "node --test --test-reporter=./scripts/failure-only-reporter.mjs test/*.test.mjs sample/test/*.test.mjs",
+    "v2:baseline": "node experiments/v2-baseline/benchmark.mjs",
+    "v2:baseline:serve": "vite experiments/v2-baseline",
+    "v2:baseline:build": "vite build experiments/v2-baseline --outDir ../../dist-v2-baseline --emptyOutDir",
     "test:watch": "node --test --watch test/*.test.mjs sample/test/*.test.mjs",
     "check": "npm run lint && npm test",
     "lint": "biome lint .",
