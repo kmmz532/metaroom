@@ -619,7 +619,7 @@ export default function whichShoji() {
       });
       const roomCamera = createRoomCamera(), doorCamera = createDoorCamera();
       let cameraDt = 0;
-      hooks.on('player:before-update', dt => { cameraDt = dt; shakeClock += Math.min(.1, dt); });
+      hooks.on('player:before-update', dt => { cameraDt = dt; shakeClock += Math.min(.1, dt); }, { active });
       // A small render-only roll adds nearby physical impact without changing
       // the saved view or aim. No camera shake in reduced motion, photos or XR.
       const originalRotation = new THREE.Quaternion();
@@ -650,7 +650,7 @@ export default function whichShoji() {
         updateCutaway(rooms, camera.position, at, height, cut, pulling);
         if (mode === 2 && !watched && !photo && !ledger.active()) roomCamera.update(camera.position, head, { ...world.roomBounds(currentRoom(), at), maxY: 2.55 }, cameraDt);
         else roomCamera.reset();
-      });
+      }, { active });
       function requestAction(kind, room, index = 0) {
         if (authority()) return false;
         if (run && !localFailure()) send('act', { kind, room, index, seed: run.seed, start: run.start });
@@ -972,7 +972,7 @@ export default function whichShoji() {
           lastSaved = room;
           try { if (checkpointsFor(run.difficulty).save(window.localStorage, room + 1, run.seed)) showToast(t('sample.shoji.saved')); } catch { /* Storage may be unavailable. */ }
         }
-      });
+      }, { active });
       context.onDispose(() => {
         if (touchActive) touchUi.leave();
         atmosphere.leave();
