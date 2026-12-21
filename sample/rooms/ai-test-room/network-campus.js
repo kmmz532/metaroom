@@ -298,11 +298,9 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
 
   // A dedicated garden approach branches from the main promenade to the
   // fountain's north edge. Stop before the basin collider, leaving its rim clear.
-  box(-15.45, 0.018, -32.5, 11.1, 0.036, 2.4, inset);
-  box(-15.45, 0.041, -32.5, 10.7, 0.012, 0.055, brass);
-  // Continue around the north side toward the seating pocket.
-  box(-25.0, 0.018, -32.5, 8.0, 0.036, 2.4, inset);
-  box(-25.0, 0.041, -32.5, 7.6, 0.012, 0.055, brass);
+  box(-19.45, 0.018, -32.5, 19.1, 0.036, 2.4, inset);
+  box(-19.45, 0.041, -32.5, 18.7, 0.012, 0.055, brass);
+  // A single continuous strip avoids overlapping coplanar paving at the court approach.
   box(-29.0, 0.018, -33.35, 2.4, 0.036, 1.7, inset);
 
   // A direct pedestrian link from the lab approach to the garden closes the
