@@ -59,7 +59,7 @@ test('continuous leases keep frames active after one-shot requests are consumed'
   assert.equal(scheduler.needsFrame, true);
   assert.equal(scheduler.activeLeaseCount, 2);
   assert.deepEqual(scheduler.activeReasons, ['avatar-animation', 'remote-interpolation']);
-  assert.equal(scheduler.consume(), false);
+  assert.equal(scheduler.consume(), true, 'acquiring a lease requests its first frame');
   assert.equal(scheduler.needsFrame, true);
   assert.equal(releaseAnimation(), true);
   assert.equal(releaseAnimation(), false);
