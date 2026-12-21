@@ -1,13 +1,7 @@
 import * as THREE from 'three';
 
-const CLIP_PLANES = [
-  point => point.w + point.x,
-  point => point.w - point.x,
-  point => point.w + point.y,
-  point => point.w - point.y,
-  point => point.w + point.z,
-  point => point.w - point.z
-];
+const CLIP_EPSILON = 1e-8;
+const AREA_EPSILON = 1e-10;
 
 function clipPolygon(polygon, distance) {
   if (!polygon.length) return [];
@@ -17,13 +11,13 @@ function clipPolygon(polygon, distance) {
 
   for (const current of polygon) {
     const currentDistance = distance(current);
-    const previousInside = previousDistance >= 0;
-    const currentInside = currentDistance >= 0;
+    const previousInside = previousDistance >= -CLIP_EPSILON;
+    const currentInside = currentDistance >= -CLIP_EPSILON;
 
     if (previousInside !== currentInside) {
       const denominator = previousDistance - currentDistance;
       const amount = Math.abs(denominator) > Number.EPSILON ? previousDistance / denominator : 0;
-      result.push(new THREE.Vector4().lerpVectors(previous, current, amount));
+      result.push(previous.clone().lerp(current, THREE.MathUtils.clamp(amount, 0, 1)));
     }
     if (currentInside) result.push(current.clone());
 
@@ -33,118 +27,216 @@ function clipPolygon(polygon, distance) {
   return result;
 }
 
-function projectedArea(polygon) {
+function clipAgainstPlanes(polygon, planes) {
+  let clipped = polygon;
+  for (const plane of planes) {
+    clipped = clipPolygon(clipped, point => plane.distanceToPoint(point));
+    if (clipped.length < 3) return [];
+  }
+  return clipped;
+}
+
+function polygonArea(polygon) {
   if (polygon.length < 3) return 0;
-  let area = 0;
+  const origin = polygon[0];
+  const area = new THREE.Vector3();
+  for (let i = 1; i < polygon.length - 1; i++) {
+    const a = new THREE.Vector3().subVectors(polygon[i], origin);
+    const b = new THREE.Vector3().subVectors(polygon[i + 1], origin);
+    area.add(new THREE.Vector3().crossVectors(a, b));
+  }
+  return area.length() * 0.5;
+}
+
+function apertureVertices(aperture) {
+  if (!aperture?.isMesh || !aperture.geometry) return null;
+  const geometry = aperture.geometry;
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  const bounds = geometry.boundingBox;
+  if (!bounds || bounds.isEmpty()) return null;
+
+  const values = [
+    bounds.min.x, bounds.min.y, bounds.min.z,
+    bounds.max.x, bounds.max.y, bounds.max.z
+  ];
+  if (!values.every(Number.isFinite)) return null;
+
+  const width = bounds.max.x - bounds.min.x;
+  const height = bounds.max.y - bounds.min.y;
+  const depth = bounds.max.z - bounds.min.z;
+  if (width <= CLIP_EPSILON || height <= CLIP_EPSILON || depth > CLIP_EPSILON) return null;
+
+  aperture.updateWorldMatrix(true, false);
+  const z = (bounds.min.z + bounds.max.z) * 0.5;
+  return [
+    new THREE.Vector3(bounds.min.x, bounds.min.y, z),
+    new THREE.Vector3(bounds.max.x, bounds.min.y, z),
+    new THREE.Vector3(bounds.max.x, bounds.max.y, z),
+    new THREE.Vector3(bounds.min.x, bounds.max.y, z)
+  ].map(point => point.applyMatrix4(aperture.matrixWorld));
+}
+
+function cameraFrustum(camera) {
+  camera.updateMatrixWorld(true);
+  const projectionView = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  return new THREE.Frustum().setFromProjectionMatrix(projectionView);
+}
+
+function apertureClipPlanes(cameraPosition, polygon) {
+  if (polygon.length < 3) return null;
+  const center = polygon.reduce((sum, point) => sum.add(point), new THREE.Vector3()).multiplyScalar(1 / polygon.length);
+  const planes = [];
+
   for (let i = 0; i < polygon.length; i++) {
     const a = polygon[i];
     const b = polygon[(i + 1) % polygon.length];
-    if (Math.abs(a.w) < 1e-8 || Math.abs(b.w) < 1e-8) return Infinity;
-    area += (a.x / a.w) * (b.y / b.w) - (b.x / b.w) * (a.y / a.w);
+    const normal = new THREE.Vector3().subVectors(a, cameraPosition)
+      .cross(new THREE.Vector3().subVectors(b, cameraPosition));
+    if (normal.lengthSq() <= CLIP_EPSILON * CLIP_EPSILON) return null;
+
+    const plane = new THREE.Plane().setFromCoplanarPoints(cameraPosition, a, b);
+    if (!Number.isFinite(plane.normal.lengthSq()) || plane.normal.lengthSq() <= CLIP_EPSILON) return null;
+    if (plane.distanceToPoint(center) < 0) plane.negate();
+    planes.push(plane);
   }
-  return Math.abs(area) * 0.5;
+  return planes;
+}
+
+/**
+ * Clips a rectangular aperture against a world-space view volume.
+ * A null result means the aperture metadata or camera is not safe to classify.
+ */
+export function clipApertureToView(camera, aperture, planes = null) {
+  if (!camera?.isCamera) return null;
+  const vertices = apertureVertices(aperture);
+  if (!vertices) return null;
+  camera.updateMatrixWorld(true);
+  const viewPlanes = planes ?? cameraFrustum(camera).planes;
+  const clipped = clipAgainstPlanes(vertices, viewPlanes);
+  if (clipped.length < 3 || polygonArea(clipped) <= AREA_EPSILON) return [];
+  return clipped;
 }
 
 /**
  * Tests whether a rectangular aperture overlaps the camera clip volume.
  * This is a frustum test only: it does not test walls or other occluders.
- * The aperture mesh must use a local XY PlaneGeometry and remain planar.
  */
 export function apertureIntersectsFrustum(camera, aperture) {
-  if (!camera?.isCamera || !aperture?.isMesh || !aperture.geometry) return null;
-  const geometry = aperture.geometry;
-  if (!geometry.boundingBox) geometry.computeBoundingBox();
-  const bounds = geometry.boundingBox;
-  if (!bounds || bounds.isEmpty()) return null;
-  const width = bounds.max.x - bounds.min.x;
-  const height = bounds.max.y - bounds.min.y;
-  const depth = bounds.max.z - bounds.min.z;
-  if (
-    ![bounds.min.x, bounds.min.y, bounds.min.z, bounds.max.x, bounds.max.y, bounds.max.z].every(Number.isFinite) ||
-    width <= 1e-8 ||
-    height <= 1e-8 ||
-    depth > 1e-8
-  ) return null;
-
-  camera.updateMatrixWorld(true);
-  aperture.updateWorldMatrix(true, false);
-  const projectionView = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  const localToClip = new THREE.Matrix4().multiplyMatrices(projectionView, aperture.matrixWorld);
-  const z = (bounds.min.z + bounds.max.z) * 0.5;
-  let polygon = [
-    new THREE.Vector4(bounds.min.x, bounds.min.y, z, 1),
-    new THREE.Vector4(bounds.max.x, bounds.min.y, z, 1),
-    new THREE.Vector4(bounds.max.x, bounds.max.y, z, 1),
-    new THREE.Vector4(bounds.min.x, bounds.max.y, z, 1)
-  ].map(point => point.applyMatrix4(localToClip));
-
-  if (polygon.some(point => !Number.isFinite(point.x + point.y + point.z + point.w))) return null;
-  for (const distance of CLIP_PLANES) polygon = clipPolygon(polygon, distance);
-  return projectedArea(polygon) > 0;
+  const clipped = clipApertureToView(camera, aperture);
+  return clipped === null ? null : clipped.length >= 3;
 }
 
 /**
- * Measures directly connected Areas whose Portal aperture intersects the
- * current camera frustum. This intentionally does not recurse through portals:
- * doing so correctly requires clipping the view volume at each aperture.
+ * Recursively measures Areas visible through connected rectangular apertures.
+ * Each child view volume is clipped by the camera frustum and every ancestor
+ * aperture cone. This is still not an occlusion test: opaque scene geometry,
+ * doors, transparent surfaces and other blockers are not considered.
  *
- * Missing/invalid aperture metadata is included conservatively as an unknown
- * candidate. No scene visibility or simulation state is modified.
+ * Unknown apertures are conservatively included and traversed without adding
+ * a clipping cone. Limits bound work; no scene visibility is modified.
  */
 export function measurePortalApertureCandidates({
   camera,
   portals = [],
   currentAreaId,
   areaIds = null,
+  maxDepth = 3,
+  maxAreas = 64,
+  maxPaths = 256,
   now = () => globalThis.performance?.now?.() ?? Date.now()
 } = {}) {
   const startedAt = now();
+  const validPortals = Array.isArray(portals) ? portals : [];
   const knownAreas = Array.isArray(areaIds) ? new Set(areaIds) : null;
   const candidateAreaIds = new Set();
-  const frustumPortalIds = [];
-  const outsideFrustumPortalIds = [];
-  const unknownAperturePortalIds = [];
-  const invalidPortalIds = [];
+  const frustumPortalIds = new Set();
+  const outsideFrustumPortalIds = new Set();
+  const unknownAperturePortalIds = new Set();
+  const invalidPortalIds = new Set();
+  const visitedPaths = new Set();
+  const basePlanes = camera?.isCamera ? cameraFrustum(camera).planes : null;
+  const cameraPosition = camera?.isCamera
+    ? camera.getWorldPosition(new THREE.Vector3())
+    : null;
+  let pathsVisited = 0;
+  let truncated = false;
 
-  for (const portal of Array.isArray(portals) ? portals : []) {
-    const id = portal?.id ?? '(unnamed)';
-    const connected = portal?.areas;
-    if (!Array.isArray(connected) || connected.length !== 2 || connected[0] === connected[1]) {
-      invalidPortalIds.push(id);
-      continue;
-    }
-    if (!connected.includes(currentAreaId)) continue;
-
-    const destinationId = connected[0] === currentAreaId ? connected[1] : connected[0];
-    if (knownAreas && !knownAreas.has(destinationId)) {
-      invalidPortalIds.push(id);
-      continue;
+  const visit = (areaId, viewPlanes, pathAreas, depth) => {
+    if (depth >= maxDepth || candidateAreaIds.size >= maxAreas || pathsVisited >= maxPaths) {
+      if (depth >= maxDepth || candidateAreaIds.size >= maxAreas || pathsVisited >= maxPaths) truncated = true;
+      return;
     }
 
-    const intersects = apertureIntersectsFrustum(camera, portal.aperture);
-    if (intersects === null) {
-      unknownAperturePortalIds.push(id);
+    for (const portal of validPortals) {
+      const id = String(portal?.id ?? '(unnamed)');
+      const connected = portal?.areas;
+      if (!Array.isArray(connected) || connected.length !== 2 || connected[0] === connected[1]) {
+        invalidPortalIds.add(id);
+        continue;
+      }
+      if (!connected.includes(areaId)) continue;
+
+      const destinationId = connected[0] === areaId ? connected[1] : connected[0];
+      if (pathAreas.has(destinationId)) continue;
+      if (knownAreas && !knownAreas.has(destinationId)) {
+        invalidPortalIds.add(id);
+        continue;
+      }
+
+      const clipped = camera && basePlanes
+        ? clipApertureToView(camera, portal.aperture, viewPlanes)
+        : null;
+      if (clipped !== null && clipped.length === 0) {
+        outsideFrustumPortalIds.add(id);
+        continue;
+      }
+
+      if (candidateAreaIds.size >= maxAreas || pathsVisited >= maxPaths) {
+        truncated = true;
+        return;
+      }
+
+      pathsVisited++;
       candidateAreaIds.add(destinationId);
-    } else if (intersects) {
-      frustumPortalIds.push(id);
-      candidateAreaIds.add(destinationId);
-    } else {
-      outsideFrustumPortalIds.push(id);
+
+      let nextPlanes = viewPlanes;
+      if (clipped === null) {
+        unknownAperturePortalIds.add(id);
+      } else {
+        frustumPortalIds.add(id);
+        const conePlanes = apertureClipPlanes(cameraPosition, clipped);
+        if (conePlanes) nextPlanes = [...viewPlanes, ...conePlanes];
+        else unknownAperturePortalIds.add(id);
+      }
+
+      const nextPath = new Set(pathAreas);
+      nextPath.add(destinationId);
+      const pathKey = [...nextPath].join('\u0000');
+      if (visitedPaths.has(pathKey)) continue;
+      visitedPaths.add(pathKey);
+      visit(destinationId, nextPlanes, nextPath, depth + 1);
     }
+  };
+
+  if (currentAreaId != null) {
+    candidateAreaIds.add(currentAreaId);
+    visit(currentAreaId, basePlanes ?? [], new Set([currentAreaId]), 0);
   }
 
   return {
     currentAreaId,
     candidateAreaIds: [...candidateAreaIds],
     candidateAreaCount: candidateAreaIds.size,
-    frustumPortalIds,
-    frustumPortalCount: frustumPortalIds.length,
-    outsideFrustumPortalIds,
-    outsideFrustumPortalCount: outsideFrustumPortalIds.length,
-    unknownAperturePortalIds,
-    unknownApertureCount: unknownAperturePortalIds.length,
-    invalidPortalIds,
-    invalidPortalCount: invalidPortalIds.length,
+    frustumPortalIds: [...frustumPortalIds],
+    frustumPortalCount: frustumPortalIds.size,
+    outsideFrustumPortalIds: [...outsideFrustumPortalIds],
+    outsideFrustumPortalCount: outsideFrustumPortalIds.size,
+    unknownAperturePortalIds: [...unknownAperturePortalIds],
+    unknownApertureCount: unknownAperturePortalIds.size,
+    invalidPortalIds: [...invalidPortalIds],
+    invalidPortalCount: invalidPortalIds.size,
+    pathsVisited,
+    truncated,
     searchMs: Math.max(0, now() - startedAt)
   };
 }
