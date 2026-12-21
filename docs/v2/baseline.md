@@ -15,7 +15,7 @@
 | A1 | 同じXZの上下階の床・座席を識別、デッキ下の通路が塞がれず、壁衝突と低天井のジャンプ制限をNodeで確認。座席は高さのバグを修正後に合格。 | 連続した狭い階段は通常歩行で登れないことを再現。上り下りや実際のアニメーション未確認。 |
 | A2 | 大型板の端から選択・実行、遠い位置での非表示、箱の表示/Collider更新を確認。 | 壁越しのスイッチを選べる。遮蔽・到達性・操作条件の設計比較が必要。 |
 | A3 | 現行Portalで往復、移動中の重複拒否、Area表示切替、Spawn向きの確認。 | ブラウザーのToolbar経路とPortal、ロード失敗・取消・遷移の原子性は未検証。 |
-| A4/A5 | 既存SharedStatesでboolean検証・適用・表示/衝突更新。 | Scene依存のまま。論理Command、独立の状態所有、Snapshot保存は未実装。 |
+| A4/A5 | 既存SharedStatesでboolean検証・適用・表示/衝突更新。 | Scene依存のまま。論理WorldAction、独立の状態所有、Snapshot保存は未実装。 |
 | A6 | 共有State登録を確認。 | 実通信、競合・順序・再接続は未検証。 |
 | A7 | 静的CPU画素/動的Canvasラベルをブラウザーfixtureに用意。ビルド成功。 | WebGL Context Loss、実際の復帰・タッチ・端末PWA検証は未実施。 |
 | A8/A9/A10 | Plugin停止で共有StateとAction登録が解除され、単純な不正型を拒否する。公開入口からfixtureを起動する例を作成。 | 第三者制作試験、仕様互換、未知ID/Version・上限、全資源解放は未検証。 |
@@ -78,11 +78,11 @@ mainで操作選択の直接操作優先を実装し、Movementの旧支持面�
 
 Surface/Collisionのchecksumは一致。Actionのchecksumは8571から7154へ変化し、定点Probeでは壁越しスイッチのみが非表示になった。未変更の処理にも大きな測定差があるため、性能改善とは判定しない。Collider/Action数の増加に対する処理量の比較と実Frame計測が必要。
 
-## V2-05 — 論理StateとCommandのLocal proof
+## V2-05 — 論理StateとWorldActionのLocal proof
 
-基準扉で `WorldRuntime` と型固有の `device-state.js` を導入し、表示側の `open` 変数を削除した。Pluginのboard/switch/door操作はCommandを発行し、既存SharedStatesのboolean更新も同じCommandへ接続する。論理StateとVersion、検証、確定EventはThree.js/DOMなしでテストできる。表示を破棄し、表示がない状態でCommandを実行して再構築すると、扉の可視性とColliderの有無が論理Stateに一致する。基準箱の移動や既存ゲームの個別Stateは未移行。
+基準扉で `WorldRuntime` と型固有の `device-state.js` を導入し、表示側の `open` 変数を削除した。Pluginのboard/switch/door操作はWorldActionを発行し、既存SharedStatesのboolean更新も同じWorldActionへ接続する。論理StateとVersion、検証、確定EventはThree.js/DOMなしでテストできる。表示を破棄し、表示がない状態でWorldActionを実行して再構築すると、扉の可視性とColliderの有無が論理Stateに一致する。基準箱の移動や既存ゲームの個別Stateは未移行。
 
-前後の直接toggleを同じNode環境で比較した（1万操作×7回、2回Warmup、前後を交互に計測。描画フレーム・GPU・ネットワークなし）。中央値は旧 `setOpen(!isOpen())` が0.029μs、新しいCommand + 検証 + Event + 同じ表示反映が0.736μs（両者のchecksum 5000）。両者の契約は異なるため、純粋な高速化比較ではない。実行コストは増えたが、局所的なCommandの測定のみであり実機の負荷は未評価。再現用の `v2:baseline` にdoorCommandの計測を追加した。
+前後の直接toggleを同じNode環境で比較した（1万操作×7回、2回Warmup、前後を交互に計測。描画フレーム・GPU・ネットワークなし）。中央値は旧 `setOpen(!isOpen())` が0.029μs、新しいWorldAction + 検証 + Event + 同じ表示反映が0.736μs（両者のchecksum 5000）。両者の契約は異なるため、純粋な高速化比較ではない。実行コストは増えたが、局所的なWorldActionの測定のみであり実機の負荷は未評価。再現用の `v2:baseline` にdoorActionの計測（旧名称doorCommand）を追加した。
 
 ## 次の設計比較
 
@@ -92,3 +92,9 @@ Surface/Collisionのchecksumは一致。Actionのchecksumは8571から7154へ変
 4. 実機と実ブラウザー計測（現在の実行環境はChromium本体がなく起動できない）、PWAとネットワークを分けて実施。新規コンテキストの制作者実験、トークン/読込量の測定も未実施。
 
 失敗を隠さず、基準Worldの期待を変更して改善を見せかけない。仕様の変更が必要ならfixture Versionを更新し、新旧を比較できるようにする。
+
+## V2-06 — Snapshotの保存と復元
+
+- 基準扉のSaveでIndexedDBに確定状態を保存し、次回起動時に表示生成より前に読み込む。ExportはJSONファイルを生成する。Importは新規Runtimeで検証し、置換確認後に保存・再起動する。
+- Nodeの別World・基準扉でJSON往復、版の保持、全件検証、破損/非互換の拒否、再構築を確認。保存層はトランザクションのテストダブルで確認した。
+- 実ブラウザーでの受入: 扉を開いてSave→再読み込み→扉の表示・Collider・Versionを確認。Export→扉変更→Import→再起動を確認。破損JSON・異なる定義版をImportして既存保存が保持されること、2タブで古い保存版の上書きが拒否されることを確認する。実ブラウザーは未検証。

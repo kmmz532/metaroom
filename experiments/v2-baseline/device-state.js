@@ -12,7 +12,7 @@ export function createBaselineRuntime() {
     initialState: { open: false },
     validate: state => state !== null && typeof state === 'object' &&
       Object.keys(state).length === 1 && typeof state.open === 'boolean',
-    commands: {
+    actions: {
       toggle: {
         validate: payload => payload === null,
         apply: state => ({ open: !state.open })
@@ -26,8 +26,8 @@ export function createBaselineRuntime() {
   return runtime;
 }
 
-export function commandDoor(runtime, type, payload = null) {
-  return runtime.execute({
+export function applyDoorAction(runtime, type, payload = null) {
+  return runtime.applyAction({
     worldId: runtime.id,
     objectId: DOOR_ID,
     type,

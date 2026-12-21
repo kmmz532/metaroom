@@ -1,6 +1,6 @@
 // Stable geometry for both the browser and headless regression/benchmark runs.
 import * as THREE from 'three';
-import { commandDoor, createBaselineRuntime, DOOR_ID } from './device-state.js';
+import { applyDoorAction, createBaselineRuntime, DOOR_ID } from './device-state.js';
 
 export const FIXTURE_VERSION = 1;
 export const AREAS = {
@@ -150,10 +150,10 @@ export function baselineDevice(world, activeArea, onChange = () => {}) {
       notify(runtime.read(DOOR_ID));
       context.shared.define('baseline:door-open', {
         read: world.isOpen,
-        apply: value => commandDoor(runtime, 'set-open', value),
+        apply: value => applyDoorAction(runtime, 'set-open', value),
         validate: value => typeof value === 'boolean'
       });
-      const change = () => commandDoor(runtime, 'toggle');
+      const change = () => applyDoorAction(runtime, 'toggle');
       const action = (id, area, get) => {
         const available = () => world.presentationActive() && activeArea() === area;
         return context.register('interactable', id, {

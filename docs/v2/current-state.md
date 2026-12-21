@@ -11,9 +11,9 @@
 | 空間・移動 | `src/player/{character,movement,spatial,sitting}.js` と移行後の `src/physics/{collision,collider-query}.js`：歩行・衝突・階段・着席・Surface Query・線分問い合わせ、人とAIで共有するCharacter | 共通の論理Collider/Transform正本、異なる形状・床・到達性の適合試験、物理方式の比較実測 |
 | 操作 | `src/interaction/{actions,geometry,interaction-reach}.js` と `src/player/player-interaction.js`：代表点・明示Shape・距離・自動接近、各種操作登録。移行後は基本遮蔽を候補・接近・実行で確認 | 全対象共通の操作面、形状の所有関係、経路・寿命・Authority再検証は未完成。Shapeは一部対象に導入済み |
 | 遷移 | `src/plugins/portal/`、`sample/main.js`、Which Shoji入口：歩入/操作Portal、場所選択、個別の入退場初期化 | Named Destination・準備/確定/取消・安全復旧の共通契約は未完成。直接World間Handoff/Federationは別課題 |
-| 状態・同期 | SharedStates、StateSync/SharedLocks、ゲームの個別State。V2-05の `WorldRuntime` で基準扉のState/Version・Command検証・確定Eventを実証 | 他の個別Stateの移行、Snapshot、送信元/権限/Authority、通信競合・再接続の統一契約は未完成 |
-| 保存 | `src/prefs.js`、既存機能ごとの保存、ゲームSnapshot | World定義と実行状態の共通永続化、Version移行・保存形式のExport/Import・破損復旧は未完成 |
-| P2P | `@metaroom/p2p` とmultiplayer Plugin：接続・参加者・アバター・機能ごとの状態同期/ロック | 単一Hostでのv2 Command適合、状態の復元、Host終了方針、通信劣化時の比較実測が必要。Remote Runtime、Sub-Hostは未実装 |
+| 状態・同期 | SharedStates、StateSync/SharedLocks、ゲームの個別State。V2-05の `WorldRuntime` で基準扉のState/Version・WorldAction検証・確定Eventを実証 | 他の個別Stateの移行、動的ObjectのSnapshot、送信元/権限/Authority、通信競合・再接続の統一契約は未完成 |
+| 保存 | `src/prefs.js`、既存機能ごとの保存、ゲームSnapshot、V2-06の固定Object集合用 `world-snapshot.js` とIndexedDB Store | 基準WorldにSave/Export/Importを実装。実ブラウザー・複数タブ、動的Object、Version移行・破損復旧は未検証・未実装 |
+| P2P | `@metaroom/p2p` とmultiplayer Plugin：接続・参加者・アバター・機能ごとの状態同期/ロック | 単一Hostでのv2 WorldAction適合、状態の復元、Host終了方針、通信劣化時の比較実測が必要。Remote Runtime、Sub-Hostは未実装 |
 | Avatar | `src/avatar/`：複数形式ロード、Pose/表情、デフォルトAvatar、個別共有 | Format Providerと論理Avatar/Colliderの境界、入力上限・Placeholder・共通異常処理の整理。全形式の完全互換は未確立 |
 | UI・入力 | `src/ui/`、`src/input/`、ゲームPlugin：共通メニュー・Prompt・画面・タッチ/キーボード等 | UI Host/Provider、所有者、置換/解除、Focus/タッチキャンセル、World/Platform境界の統一は未完成 |
 | Presentation | `src/app.js`、`src/canvas-texture.js`、shader-readiness等：描画・品質調整・起動/エリア準備、復帰補修 | GPU資源世代・CPUソース・論理State・Scopeの契約、Canvas/WebGL復元時の実機計測、一律の資源予算は未完成 |

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { climbBaselineStairs, createHeadlessBaseline } from '../experiments/v2-baseline/headless.js';
 import { createBaselineWorld, PROBES, SPAWNS } from '../experiments/v2-baseline/world.js';
-import { commandDoor, createBaselineRuntime, DOOR_ID } from '../experiments/v2-baseline/device-state.js';
+import { applyDoorAction, createBaselineRuntime, DOOR_ID } from '../experiments/v2-baseline/device-state.js';
 
 test('baseline picks the correct floor and seat with overlapping XZ', () => {
   const { actor, spatial, interaction, world } = createHeadlessBaseline();
@@ -75,13 +75,13 @@ test('door presentation can be disposed and rebuilt from the same logical state'
   assert.equal(first.door.mesh.visible, true);
   first.disposePresentation();
   assert.equal(first.scene.children.length, 0);
-  assert.equal(commandDoor(runtime, 'toggle').ok, true);
+  assert.equal(applyDoorAction(runtime, 'toggle').ok, true);
   assert.equal(first.door.mesh.visible, true);
   const next = createBaselineWorld(undefined, runtime);
   assert.equal(next.door.mesh.visible, false);
   assert.equal(next.areas.annex.colliders.includes(next.door.data), false);
   assert.equal(next.runtime.read(DOOR_ID).version, 1);
-  commandDoor(runtime, 'toggle');
+  applyDoorAction(runtime, 'toggle');
   assert.equal(next.door.mesh.visible, true);
   assert.equal(next.areas.annex.colliders.includes(next.door.data), true);
   next.disposePresentation();
@@ -96,7 +96,7 @@ test('disposing presentation retires its operations but does not remove logical 
   assert.equal(action.available(), false);
   assert.equal(host.registries.of('interactable').get('baseline-switch').action(), null);
   assert.equal(world.runtime.read(DOOR_ID).version, 0);
-  assert.equal(commandDoor(world.runtime, 'toggle').ok, true);
+  assert.equal(applyDoorAction(world.runtime, 'toggle').ok, true);
   assert.equal(world.runtime.read(DOOR_ID).state.open, true);
   assert.equal(host.unload('baseline-device'), true);
   assert.equal(world.runtime.read(DOOR_ID).version, 1);

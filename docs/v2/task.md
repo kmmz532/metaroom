@@ -30,15 +30,15 @@
 | V2-02 / 実施中 | 現行基準と開発コストを測る。依存/Hook/StateカタログはWorld→装置→UI/同期の縦経路に絞る。 | V2-01のシナリオ、[評価方法](maintainability.md)。関連source/exports/Hook登録、正本、実行負荷と取得量を記録。未計測は明示。 |
 | V2-03 / 実施中 | 操作候補の直接操作優先・支持面問い合わせの一本化・基本遮蔽を実装。基準階段・壁越し操作はNodeで合格。PC/タッチからの操作候補、Shape・Reach・自動接近・到着検証を小物/大型/上下階に統一。Collider/Spawn/Approach Poseの診断表示・配置チェックを試作。 | V2-01、A1/A2。現行テストに同条件の回帰追加、範囲と方式の計測。必要なら物理方式を比較。 |
 | V2-04 / 着手可 | Portal/メニュー/再スポーン共通の局所Destination、遷移状態・取消・失敗復帰。 | V2-01、A3。[World Navigation](world-navigation.md)。既存Garden/Which Shojiの動作を維持。 |
-| V2-05 / 検証待ち・優先 | 基準扉の論理State、安定ID、WorldAction・Validation・Eventと表示/Colliderの投影を実装。既存SharedStates入口を接続。 | V2-02、A4。Three.js/DOMなしのテスト、成功/拒否、表示破棄からの復元はNodeで合格。別Worldへの再利用、移行費用、実ブラウザー、既存Stateの置換範囲を検証。 |
-| V2-06 / 待機 | 同じStateのVersion付きSnapshot、保存/Export/Import、破損・非互換の拒否。移行を試す場合は旧データを保持する。 | V2-05、A5/A11。データを失わず、表示の再生成・再起動で復元。 |
+| V2-05 / 検証待ち・優先 | 基準扉の論理State、安定ID、WorldAction・Validation・Eventと表示/Colliderの投影を実装。既存SharedStates入口を接続。 | V2-02、A4。Three.js/DOMなしのテスト、成功/拒否、表示破棄からの復元はNodeで合格。別World（独立したcounterルール）でもNodeで再利用を確認。移行費用、実ブラウザー、既存Stateの置換範囲を検証。 |
+| V2-06 / 検証待ち | 固定Object集合のVersion付きSnapshot、IndexedDB保存と保存版の競合拒否、基準WorldのSave/Export/Importを実装。 | V2-05、A5/A11。NodeでJSON往復・一括復元・破損/非互換拒否・表示再構築・保存契約を確認。実際のIndexedDB・ブラウザー再起動・複数タブ・Import UIは未検証。 |
 | V2-07 / 着手可 | 復帰・寿命の契約を小さく実証。PWA文字黒化ログ/実機再現、GPU/Canvas資源と入力の復帰、Task取消。 | V2-01、A7/A11。[Presentation Lifecycle](presentation-lifecycle.md)。強制Context Loss・実機反復・残留メモリ/停止時間を記録。 |
 | V2-08 / 待機 | 単一Hostの最小共有WorldAction。既存P2Pを使い、送信元/対象/Version・重複/競合、途中参加Snapshot、離脱と復旧。 | V2-05/06、A6/A10。模擬通信と実2 Client、負荷・拒否理由と一致を確認。 |
 | V2-09 / 着手可 | Plugin/Action契約の見える化、最小Manifest・Platform API Version適合検査、Core/標準付属Plugin公開APIの安定性区分、最小Plugin例、診断、登録と購読のScope。 | V2-02と並行。A8/A9/A11、[Extensions](extensions.md)・[Compatibility](compatibility.md)・[UI](ui-architecture.md)。不一致はコード実行前に検査し、停止失敗時も他のScopeとデータを壊さない。 |
 | V2-10 / 待機 | 第三者向け小Worldテンプレート・再利用Plugin。独立した作成・実行・共有。将来の適合試験用に公開APIのみを利用するリリースfixtureを固定し、Core/標準付属Pluginの内部変更後も修正なしで動くか検証。 | V2-03〜09の必要部分、A9。新規コンテキストから公開入口のみを用いて追加でき、現行との読込量/成功/手戻りを比較。 |
 | V2-11 / 待機 | MVP受入・配布レビュー（対応環境、性能、互換、失敗、権限、データ、文書）。 | A1–A11の証拠、実機・実通信・制作者試験、基準値を確定。未確認を明示、重大問題を解決するまで完了にしない。 |
 
-**次の具体作業**: V2-05のLocal proofを別Worldで再利用し、同じStateをV2-06のVersion付きSnapshot・保存/復元、V2-08の共有WorldActionへ接続する。実ブラウザーで表示・Colliderが確定状態と一致することも検証する。V2-03の残る接近経路・未管理対象の識別は別途検証し、Worldの正本・変更・保存・共有を優先する。全既存Pluginの移行や実機・制作コストは未検証。
+**次の具体作業**: V2-05/06のLocal proofと保存・Export/Importを実ブラウザーで確認し、同じWorldAction/SnapshotをV2-08の共有へ接続する。実ブラウザーで表示・Colliderが確定状態と一致することも検証する。V2-03の残る接近経路・未管理対象の識別は別途検証し、Worldの正本・変更・保存・共有を優先する。全既存Pluginの移行や実機・制作コストは未検証。
 
 
 描画設定には「アイドルをオフにする」を追加する。既定はオフ（アイドルあり）。有効時は操作停止後の30/15 fpsへの自動低下を行わず、通常の描画頻度を維持する。ユーザーが指定した最大フレームレート、ブラウザーのバックグラウンド制限、端末スリープは上書きしない。シミュレーション時計・ネットワーク処理の継続可否とは独立させる。

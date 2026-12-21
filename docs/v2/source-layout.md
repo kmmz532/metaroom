@@ -38,7 +38,7 @@ src/
 ├── player/               # プレイヤー制御と操作主体
 ├── avatar/               # Avatarデータ、Rig、Pose、Animation Runtime
 ├── physics/              # Collision、Character Controller、Physics Adapter
-├── simulation/           # Tick、Command適用、Simulation
+├── simulation/           # Tick、WorldAction適用、Simulation
 ├── network/              # Protocol、Replication、Session、Transport
 ├── client/
 │   ├── rendering/         # Three.js、Shader、描画最適化
@@ -70,13 +70,13 @@ src/
 
 移行済み: 汎用のCollider形状・接触解決は `src/physics/collision.js` に配置する。Player、AI、ボール、家具移動などから直接利用し、Player固有の移動制御は `src/player/movement.js` に残す。旧配置向けの転送ファイルは追加せず、同じリポジトリ内の呼び出し元を移行した。
 
-線分問い合わせは同じディレクトリの `ColliderQuery`、操作点・距離・遮蔽条件は `src/interaction/interaction-reach.js` の `InteractionReach` が担当する。Actor・UI・入力の所有者は従来のPlayer側に残す。配置個体のIDと寿命・資源所属は `src/world/world-object.js` が扱い、表示生成・Trait適用は `src/world/objects.js` に残す。V2-05の `src/world/world-runtime.js` は論理State・Command・Version・Eventを所有する。扉固有ルールは基準Worldの `device-state.js` に置き、表示は `world.js` でStateから構築する。
+線分問い合わせは同じディレクトリの `ColliderQuery`、操作点・距離・遮蔽条件は `src/interaction/interaction-reach.js` の `InteractionReach` が担当する。Actor・UI・入力の所有者は従来のPlayer側に残す。配置個体のIDと寿命・資源所属は `src/world/world-object.js` が扱い、表示生成・Trait適用は `src/world/objects.js` に残す。V2-05の `src/world/world-runtime.js` は論理State・WorldAction・Version・Eventを所有する。純粋なデータ検証・Snapshot形式は `src/world/world-data.js`・`world-snapshot.js`、IndexedDBの保存実装は `src/platform/world-snapshot-store.js` に分離する。扉固有ルールは基準Worldの `device-state.js` に置き、表示は `world.js` でStateから構築する。
 
 ## 4. Client / Runtime / Server
 
 - **Client**：入力、表示、UI、ローカル予測。
 - **World Runtime**：Worldの状態とルールを進める実行環境。ブラウザー内にも配置できる。
-- **Authority**：特定の状態・Commandの最終確定者。
+- **Authority**：特定の状態・WorldActionの最終確定者。
 - **RemoteWorldServer**：World Runtimeを別プロセス・別マシンで実行する構成。
 
 LocalWorldServerがブラウザー内で動くため、`server/` を「別マシン上のコード」という意味だけで使わない。Runtime共通処理は `world/`・`simulation/` に配置し、Browser固有処理を `client/`・`platform/` に分ける。Go製ServerをJavaScriptの `src/server/` に含めるかは別途判断する。
