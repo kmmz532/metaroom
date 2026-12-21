@@ -494,14 +494,14 @@ export function createMetaroom({
     hitchLog.measure(debugActive && monitor ? () => monitor.frame(run, { paced }) : run, { paced });
   }
 
+  const continuousHookNames = ['frame', 'player:before-update', 'player:update', 'player:render'];
+  const activeContinuousHooks = () =>
+    continuousHookNames.filter(name => hooks.needsContinuous(name));
   function shouldContinueRendering() {
     return renderScheduler.needsFrame ||
       !onDemandRendering.value ||
       renderer.xr.isPresenting ||
-      hooks.needsContinuous('frame') ||
-      hooks.needsContinuous('player:before-update') ||
-      hooks.needsContinuous('player:update') ||
-      hooks.needsContinuous('player:render');
+      activeContinuousHooks().length > 0;
   }
 
   renderLoop = createRenderLoop({
@@ -557,7 +557,8 @@ export function createMetaroom({
       get running() { return renderLoop?.running ?? false; },
       get requested() { return renderScheduler.requested; },
       get activeReasons() { return renderScheduler.activeReasons; },
-      get scheduledReasons() { return renderScheduler.scheduledReasons; }
+      get scheduledReasons() { return renderScheduler.scheduledReasons; },
+      get activeHooks() { return activeContinuousHooks(); }
     },
     invalidate,
     keepRendering,
