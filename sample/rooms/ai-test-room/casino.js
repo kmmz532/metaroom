@@ -239,6 +239,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
 
   let chips = 100;
   let jackpot = 300;
+  let slotBet = 10;
   let boardMesh;
   let lastResult = '—';
   const updateBoard = () => {
@@ -417,22 +418,23 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
       reach: false, winFlash: 0, dx, index: i });
     exhibit('ai-casino-slot-' + i, () => ({
       target: { x: x + dx, z: z - 23.30 }, reach: 1.5,
-      name: theme.name + 'スロット ' + (i + 1) + '号機', verb: '回す ・ 10枚',
+      name: theme.name + 'スロット ' + (i + 1) + '号機', verb: '回す ・ ' + slotBet + '枚',
       run: () => {
         const slot = slotReels[i];
-        if (chips < 10) { updateBoard(); return; }
+        if (chips < slotBet) { updateBoard(); return; }
         if (!tryStartCasinoSlotSpin(slot, 3.1)) {
                     updateBoard();
           return;
         }
-        chips -= 10;
-        jackpot += 2;
+        chips -= slotBet;
+        jackpot += slotBet / 5;
         const roll = Array.from({ length: 3 }, () => Math.floor(Math.random() * 7));
         const isJackpot = roll.every(v => v === 0);
+        const scale = slotBet / 10;
         const payout = isJackpot ? jackpot
-          : roll.every(v => v === roll[0]) ? 120
-            : (roll[0] === roll[1] || roll[1] === roll[2] || roll[0] === roll[2]) ? 20
-              : roll.includes(0) ? 5 : 0;
+          : roll.every(v => v === roll[0]) ? 120 * scale
+            : (roll[0] === roll[1] || roll[1] === roll[2] || roll[0] === roll[2]) ? 20 * scale
+              : roll.includes(0) ? 5 * scale : 0;
         if (isJackpot) jackpot = 300;
         chips += payout;
         // A reach: the first two reels match, so the third teases longer.
@@ -463,6 +465,17 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
       }
     }));
   }
+
+  exhibit('ai-casino-slot-bet', () => ({
+    target: { x: x - 18.25, z: z - 23.30 }, reach: 1.6,
+    name: 'スロットのベット',
+    verb: 'ベット変更 ・ 現在 ' + slotBet + '枚',
+    run: () => {
+      slotBet = slotBet === 10 ? 30 : slotBet === 30 ? 50 : 10;
+      lastResult = 'ベット ' + slotBet + '枚';
+      updateBoard();
+    }
+  }));
 
   // Oval roulette table with numbered pockets, a moving ball and a clear bet rule.
   box(-18, 0.82, -17.5, 5.0, 0.38, 3.25, gold);
@@ -505,6 +518,18 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   }
   const ball = addMesh(new THREE.SphereGeometry(0.09, 12, 10), cream, -18 + 0.85, 1.38, -17.5);
   let rouletteAngle = 0, ballAngle = 0;
+  let ballSpin = null;
+  const redNumbers = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+  const rouletteBets = [
+    { label: '偶数', pay: 2, test: n => n !== 0 && n % 2 === 0 },
+    { label: '奇数', pay: 2, test: n => n % 2 === 1 },
+    { label: '赤', pay: 2, test: n => redNumbers.has(n) },
+    { label: '黒', pay: 2, test: n => n !== 0 && !redNumbers.has(n) },
+    { label: '前半 1-18', pay: 2, test: n => n >= 1 && n <= 18 },
+    { label: '後半 19-36', pay: 2, test: n => n >= 19 },
+    { label: '緑の0', pay: 36, test: n => n === 0 }
+  ];
+  let rouletteBet = 0;
   const rouletteBetChips = [];
   const addRouletteBetChip = (point) => {
     const from = new THREE.Vector3(x - 17.2, 1.55, z - 15.45);
@@ -520,15 +545,27 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
     }
   };
   box(-18, 1.16, -15.15, 2.7, 0.08, 0.5, gold);
+  exhibit('ai-casino-roulette-bet', () => ({
+    target: { x: x - 15.6, z: z - 15.0 }, reach: 1.8,
+    name: 'ルーレットの賭け方',
+    verb: '賭け方変更 ・ 現在 ' + rouletteBets[rouletteBet].label,
+    run: () => {
+      rouletteBet = (rouletteBet + 1) % rouletteBets.length;
+      lastResult = '賭け方 ' + rouletteBets[rouletteBet].label;
+      updateBoard();
+    }
+  }));
   exhibit('ai-casino-roulette', () => ({
     target: { x: x - 18, z: z - 15.0 }, reach: 2.1, name: 'ルーレット',
-    verb: '偶数に賭ける ・ 10枚',
+    verb: rouletteBets[rouletteBet].label + 'に賭ける ・ 10枚',
     run: () => {
       if (chips < 10) { updateBoard(); return; }
       chips -= 10;
       const n = Math.floor(Math.random() * 37);
-      const win = n !== 0 && n % 2 === 0 ? 20 : 0;
-      chips += win; lastResult = String(n);
+      const bet = rouletteBets[rouletteBet];
+      const win = bet.test(n) ? 10 * bet.pay : 0;
+      chips += win;
+      lastResult = 'ルーレット ' + n + (win ? ' 的中 +' + win : '');
       const chipTarget = new THREE.Vector3(x - 17.2, 1.18, z - 16.25);
       casinoAnimations.play('rouletteBet', {
         duration: 1.05, releaseAt: 0.58, lean: 9,
@@ -541,7 +578,12 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
         ]
       });
       addRouletteBetChip(chipTarget);
-      rouletteAngle += Math.PI * 8; ballAngle += Math.PI * 12;
+      // The ball spirals in and settles on the pocket that was drawn.
+      const pocketAngle = n / 37 * Math.PI * 2;
+      const travel = Math.PI * 10 +
+        ((pocketAngle - ballAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      ballSpin = { from: ballAngle, to: ballAngle + travel, elapsed: 0, duration: 2.6 };
+      rouletteAngle += Math.PI * 8;
       updateBoard();
     }
   }));
@@ -584,12 +626,22 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   blackjackFelt.rotation.x = -Math.PI / 2;
   torus(-11, 1.105, -17.5, 1.05, 0.018, paleGold);
   const dealingCards = [];
-  const drawCard = (dx, dz, value, suit, index, hand) => {
+  const drawCard = (dx, dz, value, suit, index, hand, faceDown = false) => {
     const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 180;
-    const c = canvas.getContext('2d'); c.fillStyle = '#fff8e8'; c.fillRect(0, 0, 128, 180);
-    c.strokeStyle = '#b89b67'; c.lineWidth = 5; c.strokeRect(4, 4, 120, 172);
-    c.fillStyle = suit === '♥' || suit === '♦' ? '#a51f3c' : '#20202a';
-    c.font = 'bold 45px Georgia'; c.fillText(value, 12, 50); c.font = '58px Georgia'; c.fillText(suit, 36, 122);
+    const c = canvas.getContext('2d');
+    if (faceDown) {
+      const back = c.createLinearGradient(0, 0, 128, 180);
+      back.addColorStop(0, '#8b173b'); back.addColorStop(1, '#4a1428');
+      c.fillStyle = back; c.fillRect(0, 0, 128, 180);
+      c.strokeStyle = '#d6ad65'; c.lineWidth = 5; c.strokeRect(6, 6, 116, 168);
+      c.fillStyle = '#f2d58a'; c.font = '52px Georgia';
+      c.textAlign = 'center'; c.fillText('★', 64, 112);
+    } else {
+      c.fillStyle = '#fff8e8'; c.fillRect(0, 0, 128, 180);
+      c.strokeStyle = '#b89b67'; c.lineWidth = 5; c.strokeRect(4, 4, 120, 172);
+      c.fillStyle = suit === '♥' || suit === '♦' ? '#a51f3c' : '#20202a';
+      c.font = 'bold 45px Georgia'; c.fillText(value, 12, 50); c.font = '58px Georgia'; c.fillText(suit, 36, 122);
+    }
     const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace;
     const target = new THREE.Vector3(x + dx + index * 0.48, 1.13, z + dz);
     const start = new THREE.Vector3(x - 8.16 + (hand === 'player' ? -0.20 : 0.18) + index * 0.07,
@@ -601,30 +653,79 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
     return card;
   };
   let handCards = [];
+  let blackjack = null;
   const cardValue = n => n === 1 ? 11 : Math.min(n, 10);
   const scoreHand = hand => {
-    let total = hand.reduce((s, n) => s + cardValue(n), 0);
+    let total = hand.reduce((sum, n) => sum + cardValue(n), 0);
     let aces = hand.filter(n => n === 1).length;
     while (total > 21 && aces--) total -= 10;
     return total;
   };
+  const cardName = n => n === 1 ? 'A' : n === 11 ? 'J' : n === 12 ? 'Q' : n === 13 ? 'K' : String(n);
+  const suits = ['♠', '♥', '♦', '♣'];
+  const showCard = (hand, index) => {
+    const isPlayer = hand === 'player';
+    const value = isPlayer ? blackjack.player[index] : blackjack.dealer[index];
+    const mesh = drawCard(isPlayer ? -12.1 : -9.9, isPlayer ? -16.25 : -18.1,
+      cardName(value), suits[(index + (isPlayer ? 0 : 2)) % 4], index, hand,
+      !isPlayer && index === 1 && blackjack.phase === 'player');
+    handCards.push(mesh);
+    return mesh;
+  };
+  const settleBlackjack = () => {
+    blackjack.phase = 'done';
+    // Reveal the hole card, then the dealer draws to 17.
+    const hole = handCards[3];
+    if (hole) {
+      group.remove(hole);
+      hole.geometry.dispose(); hole.material.map?.dispose(); hole.material.dispose();
+      handCards.splice(3, 1);
+    }
+    showCard('dealer', 1);
+    while (scoreHand(blackjack.dealer) < 17) {
+      blackjack.dealer.push(1 + Math.floor(Math.random() * 13));
+      showCard('dealer', blackjack.dealer.length - 1);
+    }
+    const p = scoreHand(blackjack.player), d = scoreHand(blackjack.dealer);
+    const natural = blackjack.player.length === 2 && p === 21;
+    const payout = p > 21 ? 0
+      : natural && d !== 21 ? 25
+        : d > 21 || p > d ? 20 : p === d ? 10 : 0;
+    chips += payout;
+    lastResult = 'BJ 自分' + p + ' 対 ' + d + (payout ? ' +' + payout : ' 負け');
+    dealer.deal();
+    updateBoard();
+  };
   exhibit('ai-casino-blackjack', () => ({
-    target: { x: x - 11, z: z - 15.0 }, reach: 2.1, name: 'ブラックジャック 21',
-    verb: 'カードを配る ・ 10枚',
+    target: { x: x - 11, z: z - 15.0 }, reach: 2.1,
+    name: blackjack?.phase === 'player'
+      ? 'ブラックジャック（自分 ' + scoreHand(blackjack.player) +
+        ' / ディーラー ' + cardValue(blackjack.dealer[0]) + '）'
+      : 'ブラックジャック 21',
+    verb: blackjack?.phase === 'player' ? 'ヒット（もう1枚）' : 'カードを配る ・ 10枚',
     run: () => {
+      if (blackjack?.phase === 'player') {
+        blackjack.player.push(1 + Math.floor(Math.random() * 13));
+        showCard('player', blackjack.player.length - 1);
+        dealer.deal();
+        if (scoreHand(blackjack.player) >= 21) settleBlackjack();
+        else {
+          lastResult = 'BJ 自分 ' + scoreHand(blackjack.player);
+          updateBoard();
+        }
+        return;
+      }
       if (chips < 10) { updateBoard(); return; }
       chips -= 10;
       handCards.forEach(card => { group.remove(card); card.geometry.dispose(); card.material.map?.dispose(); card.material.dispose(); });
       handCards = [];
       dealingCards.length = 0;
       const draw = () => 1 + Math.floor(Math.random() * 13);
-      const player = [draw(), draw()], dealerHand = [draw(), draw()];
-      const p = scoreHand(player), d = scoreHand(dealerHand);
-      const payout = p === 21 && d !== 21 ? 25 : p > d && p <= 21 ? 20 : p === d ? 10 : 0;
-      chips += payout;
-      const names = n => n === 1 ? 'A' : n === 11 ? 'J' : n === 12 ? 'Q' : n === 13 ? 'K' : String(n);
-      player.forEach((n, i) => handCards.push(drawCard(-12.1, -16.25, names(n), ['♠','♥','♦','♣'][i], i, 'player')));
-      dealerHand.forEach((n, i) => handCards.push(drawCard(-9.9, -18.1, names(n), ['♣','♦'][i], i, 'dealer')));
+      blackjack = { player: [draw(), draw()], dealer: [draw(), draw()], phase: 'player' };
+      showCard('player', 0);
+      showCard('dealer', 0);
+      showCard('player', 1);
+      showCard('dealer', 1);
       const receiveTarget = new THREE.Vector3(x - 11.85, 1.16, z - 16.25);
       casinoAnimations.play('blackjackReceive', {
         duration: 1.15, releaseAt: 0.84, lean: 6,
@@ -637,7 +738,20 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
         ]
       });
       dealer.deal();
-      updateBoard();
+      if (scoreHand(blackjack.player) === 21) settleBlackjack();
+      else {
+        lastResult = 'BJ 自分 ' + scoreHand(blackjack.player);
+        updateBoard();
+      }
+    }
+  }));
+  exhibit('ai-casino-blackjack-stand', () => ({
+    target: { x: x - 9.4, z: z - 15.0 }, reach: 1.8,
+    name: 'ブラックジャック スタンド',
+    verb: blackjack?.phase === 'player' ? 'スタンド（勝負）' : '配ってから使える',
+    run: () => {
+      if (blackjack?.phase === 'player') settleBlackjack();
+      else updateBoard();
     }
   }));
 
@@ -935,6 +1049,79 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
     if (vip) casinoAnimations.play('loungeSettle');
   });
 
+  // Patterned red carpet over the plain runner boxes.
+  const carpet = addMesh(new THREE.PlaneGeometry(4.15, 13.8),
+    new THREE.MeshStandardMaterial({
+      roughness: 0.98,
+      map: canvasTexture(256, 832, (ctx, w, h) => {
+        const gradient = ctx.createLinearGradient(0, 0, w, 0);
+        gradient.addColorStop(0, '#581c34');
+        gradient.addColorStop(0.5, '#7a2440');
+        gradient.addColorStop(1, '#581c34');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#d6ad65';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(14, 14, w - 28, h - 28);
+        ctx.strokeStyle = 'rgba(242,213,138,0.6)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(30, 30, w - 60, h - 60);
+        ctx.fillStyle = 'rgba(242,213,138,0.75)';
+        for (let i = 0; i < 12; i++) {
+          const cy = 70 + i * 64;
+          ctx.save();
+          ctx.translate(w / 2, cy);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillRect(-13, -13, 26, 26);
+          ctx.restore();
+          ctx.beginPath();
+          ctx.arc(52, cy, 5, 0, Math.PI * 2);
+          ctx.arc(w - 52, cy, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      })
+    }), -18, 0.09, -18);
+  carpet.rotation.x = -Math.PI / 2;
+  // Soft light beams falling from the chandelier into the atrium.
+  const beamMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffd58a, transparent: true, opacity: 0.045,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+  });
+  for (const [radius, height, opacity] of [[2.6, 2.9, 0.04], [1.7, 2.9, 0.055], [0.9, 2.9, 0.07]]) {
+    const beam = addMesh(new THREE.ConeGeometry(radius, height, 40, 1, true),
+      beamMaterial.clone(), -18, 1.55, -18);
+    beam.material.opacity = opacity;
+    beam.castShadow = false;
+    beam.receiveShadow = false;
+  }
+  // Gold dust drifting in the hall light.
+  const dustCount = 220;
+  const dustPositions = new Float32Array(dustCount * 3);
+  for (let i = 0; i < dustCount; i++) {
+    dustPositions[i * 3] = x - 27 + (i * 173 % 190) / 10;
+    dustPositions[i * 3 + 1] = 0.4 + (i * 97 % 300) / 100;
+    dustPositions[i * 3 + 2] = z - 25.5 + (i * 211 % 150) / 10;
+  }
+  const dustGeometry = new THREE.BufferGeometry();
+  dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+  const dust = new THREE.Points(dustGeometry, new THREE.PointsMaterial({
+    color: 0xf2d58a, size: 0.035, transparent: true, opacity: 0.5,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  dust.frustumCulled = false;
+  group.add(dust);
+  // Chasing marquee bulbs framing the entrance opening.
+  for (let i = 0; i < 17; i++) {
+    addMesh(new THREE.SphereGeometry(0.045, 8, 6), bulbMaterials[i % 2],
+      -6.82, 3.66, -20.4 + i * 0.3);
+  }
+  for (const sideZ of [-20.55, -15.45]) {
+    for (let i = 0; i < 9; i++) {
+      addMesh(new THREE.SphereGeometry(0.045, 8, 6), bulbMaterials[(i + 1) % 2],
+        -6.82, 3.4 - i * 0.36, sideZ);
+    }
+  }
+
   // Coins fountain out of a winning slot's tray.
   const coinCount = 60;
   const coinPositions = new Float32Array(coinCount * 3);
@@ -967,7 +1154,15 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
     if (!group.visible) return;
     elapsed += dt;
     rouletteAngle += dt * 1.1;
-    ballAngle -= dt * 2.4;
+    if (ballSpin) {
+      ballSpin.elapsed = Math.min(ballSpin.duration, ballSpin.elapsed + dt);
+      const progress = ballSpin.elapsed / ballSpin.duration;
+      const eased = 1 - Math.pow(1 - progress, 3);
+      ballAngle = THREE.MathUtils.lerp(ballSpin.from, ballSpin.to, eased);
+      if (ballSpin.elapsed >= ballSpin.duration) ballSpin = null;
+    } else {
+      ballAngle -= dt * 0.6;
+    }
     rouletteWheel.rotation.y = rouletteAngle;
     rouletteRing.rotation.z = rouletteAngle * 0.45;
     ball.position.set(x - 18 + Math.cos(ballAngle) * 0.86, 1.39 + Math.sin(elapsed * 3) * 0.025, z - 17.5 + Math.sin(ballAngle) * 0.86);
@@ -1034,6 +1229,8 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
     } else if (coinMaterial.opacity) {
       coinMaterial.opacity = 0;
     }
+    dust.position.y = Math.sin(elapsed * 0.35) * 0.12;
+    dust.rotation.y = Math.sin(elapsed * 0.05) * 0.02;
     neon.emissiveIntensity = 1.35 + Math.sin(elapsed * 2.2) * 0.18;
     rubyGlow.emissiveIntensity = 1.0 + Math.sin(elapsed * 3.1) * 0.25;
   });
