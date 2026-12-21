@@ -117,7 +117,9 @@ export default function debug({ log: sharedLog = null } = {}) {
         )
       ];
       let clock = 0;
-      context.on('frame', (dt) => {
+      // The panel is DOM UI. Refresh it on the simulation clock without
+      // forcing the WebGL Animation Loop to stay alive.
+      context.on('simulation:tick', (dt) => {
         if (!enabled) return;
         if (!panel) {
           const bars = context
