@@ -288,8 +288,11 @@ export function createFaceTracking({
   }
 
   function dispose() {
-    stopFaceTracking();
-    panel.remove();
+    try {
+      stopFaceTracking();
+    } finally {
+      panel.remove();
+    }
   }
 
   return { toggle: toggleFaceTracking, stop: stopFaceTracking, dispose, enabled: () => faceTrackingEnabled };
