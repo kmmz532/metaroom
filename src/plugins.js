@@ -443,15 +443,12 @@ export function loadPlugins(host, modules, { config = {}, addLang } = {}) {
   }
   const useAll = (items) => {
     for (const { plugin, lang } of items) {
-      if (lang && addLang) addLang(lang);
       if (!host.plugins.has(plugin.id)) {
         // The Vite module and its default plugin often expose the same language table.
-        // Register the module table once, while preserving host.use's direct-plugin behavior.
-        if (plugin.lang === lang) {
-          const { lang: _lang, ...withoutLang } = plugin;
-          host.use(withoutLang);
-        } else host.use(plugin);
-      }
+        // Let host.use register that shared table once.
+        if (lang && addLang && plugin.lang !== lang) addLang(lang);
+        host.use(plugin);
+      } else if (lang && addLang) addLang(lang);
     }
     return items.map((entry) => entry.plugin.id);
   };
