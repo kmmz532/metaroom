@@ -220,9 +220,11 @@ export function installModularSandbox({ x, z, group, box, material, canvasTextur
   plaque.position.set(cx, 1.55, cz + 1.56);
   group.add(plaque);
 
+  const sandboxPosition = { x: cx, z: cz };
+  const sandboxActive = () => group.visible && isNearby(sandboxPosition);
   hooks.on('frame', dt => {
-    if (!group.visible) return;
+    if (!sandboxActive()) return;
     selection.rotation.y += dt * 0.45;
     marker.position.y = pieces[selected].group.position.y + 0.57 + Math.sin(performance.now() * 0.003) * 0.025;
-  }, { active: () => group.visible });
+  }, { active: sandboxActive });
 }
