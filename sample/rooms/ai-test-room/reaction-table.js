@@ -12,7 +12,9 @@ import { aiRoomBounds, playerNear, registerAiGame } from './ai-game-presence.js'
 // stay close even though each client's simulation runs on its own clock.
 // The AI (when enabled) drops ink and changes the regime on the host.
 const SIZE = 96;
-const STEPS_PER_FRAME = 6;
+const STEPS_PER_SECOND = 360;
+const STEP_DT = 0.2;
+const MAX_FRAME_STEPS = 24;
 const DIFFUSION_A = 1.0;
 const DIFFUSION_B = 0.5;
 const REGIMES = [
@@ -163,8 +165,8 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
         const lapA = a[ym + col] + a[yp + col] + a[row + xm] + a[row + xp] - 4 * av;
         const lapB = b[ym + col] + b[yp + col] + b[row + xm] + b[row + xp] - 4 * bv;
         const reaction = av * bv * bv;
-        nextA[i] = clamp01(av + DIFFUSION_A * lapA - reaction + feed * (1 - av));
-        nextB[i] = clamp01(bv + DIFFUSION_B * lapB + reaction - (kill + feed) * bv);
+        nextA[i] = clamp01(av + STEP_DT * (DIFFUSION_A * lapA - reaction + feed * (1 - av)));
+        nextB[i] = clamp01(bv + STEP_DT * (DIFFUSION_B * lapB + reaction - (kill + feed) * bv));
       }
     }
     [a, nextA] = [nextA, a];
@@ -309,6 +311,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
   };
 
   // ---- Frame ----------------------------------------------------------------
+  let stepBudget = 0;
   let snapshotClock = 0;
   let aiClock = 0;
   let aiNext = 9;
@@ -320,9 +323,15 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     if (visible && !wasVisible && connected() && !isHost())
       hooks.emit('multiplayer:send', 'reaction-table:request-sync', {});
     wasVisible = visible;
-    if (!visible) return;
-    for (let i = 0; i < STEPS_PER_FRAME; i++) step();
-    paint();
+    if (!visible) {
+      stepBudget = 0;
+      return;
+    }
+    stepBudget = Math.min(MAX_FRAME_STEPS, stepBudget + Math.max(0, dt) * STEPS_PER_SECOND);
+    const steps = Math.floor(stepBudget);
+    stepBudget -= steps;
+    for (let i = 0; i < steps; i++) step();
+    if (steps > 0) paint();
     updateRipples(dt);
     // The nameplate bobs very slightly, as if the table were breathing.
     plate.position.y = plateBaseY + Math.sin(performance.now() / 1000 * 1.4) * 0.006;
