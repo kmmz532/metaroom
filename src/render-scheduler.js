@@ -1,53 +1,87 @@
-// Tracks one-shot render requests and explicitly active presentation work.
-// It does not schedule frames itself; the app owns the browser/XR render loop.
-export function createRenderScheduler() {
+// Tracks one-shot render requests, timed wakeups, and explicitly active presentation work.
+// The app owns the browser/XR loop; scheduled deadlines only request a frame.
+export function createRenderScheduler({
+  onInvalidate = () => {},
+  now = () => performance.now(),
+  schedule = (fn, delay) => setTimeout(fn, delay),
+  cancel = (id) => clearTimeout(id)
+} = {}) {
   let requested = false;
   let nextLeaseId = 0;
   const leases = new Map();
+  const scheduled = new Map();
+
+  function invalidate() {
+    const changed = !requested;
+    requested = true;
+    onInvalidate();
+    return changed;
+  }
+
+  function scheduleAt(time, reason = 'scheduled-render') {
+    if (!Number.isFinite(time)) throw new TypeError('Render deadline must be a finite monotonic timestamp');
+    const entry = { reason: String(reason), active: true, timer: null };
+    const release = () => {
+      if (!entry.active) return false;
+      entry.active = false;
+      if (entry.timer !== null) cancel(entry.timer);
+      scheduled.delete(entry);
+      return true;
+    };
+    Object.defineProperty(release, 'active', { get: () => entry.active });
+    scheduled.set(entry, entry.reason);
+    entry.timer = schedule(() => {
+      if (!entry.active) return;
+      entry.active = false;
+      scheduled.delete(entry);
+      invalidate();
+    }, Math.max(0, time - now()));
+    return release;
+  }
+
+  function scheduleIn(delay, reason = 'scheduled-render') {
+    if (!Number.isFinite(delay)) throw new TypeError('Render delay must be finite');
+    return scheduleAt(now() + Math.max(0, delay), reason);
+  }
 
   return {
-    // Multiple changes before the next frame collapse into one request.
-    invalidate() {
-      const changed = !requested;
-      requested = true;
-      return changed;
-    },
-
-    // Keep presentation updates running until the returned release function is called.
-    // Releasing twice is harmless, which makes cleanup paths easier to compose.
+    invalidate,
     keepRendering(reason = 'unspecified') {
       const id = ++nextLeaseId;
       leases.set(id, String(reason));
-      let released = false;
-      return () => {
-        if (released) return false;
-        released = true;
+      let active = true;
+      const release = () => {
+        if (!active) return false;
+        active = false;
         return leases.delete(id);
       };
+      Object.defineProperty(release, 'active', { get: () => active });
+      return release;
     },
-
-    // Consume only the one-shot request. Active leases remain active.
+    scheduleAt,
+    scheduleIn,
     consume() {
       const wasRequested = requested;
       requested = false;
       return wasRequested;
     },
-
     get needsFrame() {
       return requested || leases.size > 0;
     },
-
-    // A copy for diagnostics; callers cannot mutate scheduler state.
     get activeReasons() {
       return [...leases.values()];
     },
-
+    get scheduledReasons() {
+      return [...scheduled.values()];
+    },
     get requested() {
       return requested;
     },
-
     get activeLeaseCount() {
       return leases.size;
+    },
+    get activeScheduledCount() {
+      return scheduled.size;
     }
   };
 }
