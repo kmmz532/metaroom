@@ -193,7 +193,9 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
         cargo.add(rock);
         cargo.position.set(conveyorPath[0].x, 0.48, conveyorPath[0].z);
         beltGroup.add(cargo);
-        beltCargo.push({ group: cargo, progress: 0 });
+        // Keep queued ore separated instead of spawning every item at the same belt position.
+        const progress = beltCargo.length ? Math.min(...beltCargo.map(item => item.progress)) - 0.8 : 0;
+        beltCargo.push({ group: cargo, progress });
         notify('beltLoaded');
         invalidate();
       } else if (beltCargo.length >= 4) notify('beltFull');
@@ -249,8 +251,9 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
     for (let i = beltCargo.length - 1; i >= 0; i--) {
       const cargo = beltCargo[i];
       cargo.progress += dt * 1.45;
-      const segment = Math.min(Math.floor(cargo.progress), conveyorPath.length - 1);
-      const fraction = Math.min(1, cargo.progress - segment);
+      const segment = Math.max(0, Math.min(Math.floor(cargo.progress), conveyorPath.length - 2));
+      // Negative progress extends the first belt segment back toward the loader.
+      const fraction = cargo.progress < 0 ? cargo.progress : Math.min(1, cargo.progress - segment);
       const from = conveyorPath[segment];
       const to = conveyorPath[Math.min(segment + 1, conveyorPath.length - 1)];
       cargo.group.position.set(
