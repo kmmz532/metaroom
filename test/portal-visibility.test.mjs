@@ -63,3 +63,16 @@ test('only direct portals from current Area are measured; unknown apertures rema
   assert.deepEqual(result.invalidPortalIds, ['missing-area', 'bad']);
   assert.equal(result.searchMs, 0.5);
 });
+
+test('non-planar aperture metadata is unknown rather than treated as outside', () => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 0.2), new THREE.MeshBasicMaterial());
+  mesh.position.set(0, 0, -5);
+  assert.equal(apertureIntersectsFrustum(cameraAtOrigin(), mesh), null);
+  const result = measurePortalApertureCandidates({
+    camera: cameraAtOrigin(),
+    currentAreaId: 'current',
+    portals: [{ id: 'malformed-aperture', areas: ['current', 'destination'], aperture: mesh }]
+  });
+  assert.deepEqual(result.candidateAreaIds, ['destination']);
+  assert.deepEqual(result.unknownAperturePortalIds, ['malformed-aperture']);
+});
