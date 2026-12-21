@@ -434,10 +434,8 @@ export function createPlayer(
     local: { context: poseContext, lookTarget, look: headLook, vrm: () => avatar.vrm }
   });
   let releaseBlinkRendering = null;
-  const blinkWakeup = createBlinkWakeup({
-    readDelays: () => [controller.nextAutoBlinkIn()],
-    invalidate: () => app.invalidate?.()
-  });
+  let cancelBlinkWakeup = null;
+  let blinkWakeupAt = null;
   function updateBlinkActivity() {
     if (controller.isAutoBlinking()) {
       if (!releaseBlinkRendering) releaseBlinkRendering = app.keepRendering?.('local-auto-blink') ?? null;
@@ -445,10 +443,23 @@ export function createPlayer(
       releaseBlinkRendering();
       releaseBlinkRendering = null;
     }
-    blinkWakeup.update();
+
+    const delay = controller.nextAutoBlinkIn();
+    const deadline = delay === null ? null : performance.now() + delay;
+    if (deadline === null) {
+      cancelBlinkWakeup?.();
+      cancelBlinkWakeup = null;
+      blinkWakeupAt = null;
+    } else if (!cancelBlinkWakeup || Math.abs(deadline - blinkWakeupAt) > 24) {
+      cancelBlinkWakeup?.();
+      cancelBlinkWakeup = app.scheduleAt?.(deadline, 'local-auto-blink') ?? null;
+      blinkWakeupAt = deadline;
+    }
   }
   function stopBlinkActivity() {
-    blinkWakeup.pause();
+    cancelBlinkWakeup?.();
+    cancelBlinkWakeup = null;
+    blinkWakeupAt = null;
     releaseBlinkRendering?.();
     releaseBlinkRendering = null;
   }
