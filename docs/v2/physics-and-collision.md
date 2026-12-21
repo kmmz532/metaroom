@@ -287,11 +287,7 @@ type AvatarCollisionProfile = {
   飛行・泳ぎ = capsule のまま stepHeight/slope を無効化する項目を
   別途検討（移動側の話なのでここでは決めない）。
 
-# 配置検査の形（ドラフト）
-
-`docs/v2/physics-and-collision.md` に足す前提の案。まだコミットしていない。
-
-## 配置検査（Placement Validation）の形
+## 配置検査（Placement Validation）の形（2026-12-21 方針）
 
 当たり判定の形・高さ必須・アバタープロファイルで「判定そのものの
 不整合」は減る。残るのは「置き方の不整合」——カジノでローテーブルが
