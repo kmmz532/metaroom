@@ -26,3 +26,26 @@ test('manifest check reports every problem before code runs', () => {
   assert.equal(checkManifest(null).ok, false);
   assert.equal(checkManifest({ id: 'a.b', version: '0.1.0' }).ok, true);
 });
+
+import { createPluginHost } from '../src/plugins.js';
+
+test('host checks a plugin manifest before running setup', () => {
+  const host = createPluginHost();
+  let ran = false;
+  const incompatible = {
+    id: 'example.counter', requires: [],
+    manifest: { id: 'example.counter', version: '1.0.0', requires: { metaroomApi: '^3.0.0' } },
+    setup: () => { ran = true; }
+  };
+  assert.throws(() => host.use(incompatible), /api-version-mismatch/);
+  assert.equal(ran, false); // setup never ran
+  assert.equal(host.plugins.has('example.counter'), false);
+
+  const compatible = {
+    id: 'example.counter', requires: [],
+    manifest: { id: 'example.counter', version: '1.0.0', requires: { metaroomApi: '^2.0.0' } },
+    setup: () => ({ count: () => 0 })
+  };
+  host.use(compatible);
+  assert.equal(host.plugins.get('example.counter').count(), 0);
+});

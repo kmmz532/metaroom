@@ -2,6 +2,7 @@
 // DOM や three.js に依存しない部分だけをここに置く。API の一覧は docs/plugin-api.md を参照
 
 import { orderPlugins } from './plugin-order.js';
+import { checkManifest } from './plugin-manifest.js';
 
 // 登録した項目の一覧。add は登録を取り消す関数を返す
 export function createRegistry() {
@@ -320,6 +321,13 @@ export function createPluginHost(services = {}) {
     if (host.plugins.has(id)) throw new Error(`プラグイン ${id} はすでに登録されています`);
     const missing = requires.filter((other) => !host.plugins.has(other));
     if (missing.length) throw new Error(`プラグイン ${id} には ${missing.join('・')} が必要です`);
+    // Manifest があるプラグインは、setup を実行する前に適合を検査する（V2-09）
+    if (plugin.manifest) {
+      const { ok, problems } = checkManifest(plugin.manifest, { pluginIds: [...host.plugins.keys()] });
+      if (plugin.manifest.id !== id) problems.push('manifest-id-mismatch');
+      if (!ok || problems.length)
+        throw new Error(`プラグイン ${id} の Manifest が適合しません: ${problems.join('・')}`);
+    }
     const record = { requires, disposers: [] };
     records.set(id, record);
     // プラグインの言語ファイル（lang）は、登録するときに追加する
