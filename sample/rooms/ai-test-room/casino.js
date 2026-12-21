@@ -1595,7 +1595,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
     dust.rotation.y = Math.sin(elapsed * 0.05) * 0.02;
     neon.emissiveIntensity = 1.35 + Math.sin(elapsed * 2.2) * 0.18;
     rubyGlow.emissiveIntensity = 1.0 + Math.sin(elapsed * 3.1) * 0.25;
-  });
+  }, { active: () => group.visible });
 
   return { getChips: () => chips, getLastResult: () => lastResult };
 }
