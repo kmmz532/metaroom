@@ -318,7 +318,12 @@ test('取り消しの処理が失敗しても、残りを取り消す', () => {
       });
     }
   });
-  assert.throws(() => host.unload('a'), /dispose failed/);
+  assert.throws(
+    () => host.unload('a'),
+    (error) =>
+      error instanceof AggregateError &&
+      error.errors.some((cause) => cause instanceof Error && cause.message === 'dispose failed')
+  );
   assert.equal(host.registries.of('command').has('run'), false);
   assert.equal(host.plugins.has('a'), false);
 });
