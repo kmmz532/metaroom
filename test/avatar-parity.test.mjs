@@ -342,3 +342,22 @@ test('remote avatar exposes its next auto-blink deadline through the shared samp
   assert.equal(controller.nextAutoBlinkIn(), null);
   assert.equal(controller.isAutoBlinking(), false);
 });
+
+test('local avatar motion tracking attaches when the avatar model is loaded later', () => {
+  const actor = new THREE.Group();
+  const root = new THREE.Group();
+  const bone = new THREE.Bone();
+  actor.add(root);
+  root.add(bone);
+  const local = {
+    context: () => ({ root, actor, rig: null, anxiousGaze: 0 }),
+    lookTarget: () => ({ yaw: 0, pitch: 0 }),
+    look: { yaw: 0, pitch: 0 },
+    vrm: () => null
+  };
+  const controller = new AvatarController({ local });
+  assert.equal(controller.update(1 / 60), false);
+  bone.rotation.x = 0.2;
+  assert.equal(controller.update(1 / 60), true);
+  assert.equal(controller.update(1 / 60), false);
+});
