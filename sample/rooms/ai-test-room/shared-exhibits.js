@@ -106,7 +106,8 @@ export function createSharedExhibits({ hooks, multiplayer }) {
   hooks.on('multiplayer:event', (name, data, meta) => {
     if (name.startsWith('world:')) { endpoint?.handleMessage(name, data, meta); notifyAll(); }
   });
-  hooks.on('frame', () => poll());
+  // Session and endpoint polling is simulation work, not a reason to render.
+  hooks.on('simulation:tick', () => poll());
 
   const act = (objectId, actionType, field) => {
     poll();
