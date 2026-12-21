@@ -236,7 +236,11 @@ export function createPluginHost(services = {}) {
       (fn) =>
       (...args) => {
         const off = fn(...args);
-        if (typeof off === 'function') disposers.push(off);
+        if (typeof off === 'function') {
+          for (let i = disposers.length - 1; i >= 0; i--)
+            if (disposers[i].active === false) disposers.splice(i, 1);
+          disposers.push(off);
+        }
         return off;
       };
     // 計測するとき（?debug）は、フックの処理をプラグインごとに測る。render:frame は描く関数を包むだけのため除く
@@ -249,6 +253,8 @@ export function createPluginHost(services = {}) {
       // automatically released when the plugin is unloaded.
       ...(typeof services.keepRendering === 'function' ? { keepRendering: track(services.keepRendering) } : {}),
       ...(typeof services.invalidate === 'function' ? { invalidate: services.invalidate } : {}),
+      ...(typeof services.scheduleAt === 'function' ? { scheduleAt: track(services.scheduleAt) } : {}),
+      ...(typeof services.scheduleIn === 'function' ? { scheduleIn: track(services.scheduleIn) } : {}),
       hooks: {
         on: track(timed(hooks.on)),
         emit: hooks.emit,
