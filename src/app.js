@@ -593,6 +593,8 @@ export function createMetaroom({
       attempt(() => menu.dispose?.());
       attempt(() => dialog.closeDialog());
       attempt(() => host.dispose?.());
+      attempt(() => showToast.dispose?.());
+      attempt(() => waitingNotice.dispose?.());
       renderScheduler.dispose();
       for (const remove of lifecycleListeners.splice(0).reverse()) attempt(remove);
       attempt(() => frame.dispose?.());
