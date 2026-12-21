@@ -17,7 +17,8 @@
 //   advanceGait(dt, speed) / playFootstep(volume, side) / showToast(text) / t(key, values)
 //   hooks: フック（player:speed） / controllers: movement の登録先（移動を引き受ける動き）
 import * as THREE from 'three';
-import { coversXZ, resolveBoxXZ } from './collision.js';
+import { resolveBoxXZ } from './collision.js';
+import { createSpatialQuery } from './spatial.js';
 import { wrapAngle, dampHeading } from '../util.js';
 
 // 移動速度（m/s）。メニューの「速度」で選ぶ
@@ -35,6 +36,7 @@ export const JUMP_SECONDS = (2 * JUMP_SPEED) / GRAVITY; // 平らな床で跳ん
 
 export function createMovement(ctx) {
   const { player, radius, world, view, input, sitting, hooks, controllers, t } = ctx;
+  const spatial = ctx.spatial ?? createSpatialQuery({ actor: player, supports: () => world.supports() });
   const sitState = sitting.state;
   const tmpForward = new THREE.Vector3();
   const tmpRight = new THREE.Vector3();
@@ -155,12 +157,9 @@ export function createMovement(ctx) {
   }
 
   function supportHeight(pos, step = 0) {
-    if (ctx.spatial) return ctx.spatial.getSupportHeight(pos, step);
-    let top = 0;
-    for (const c of world.supports()) {
-      if (c.topY <= pos.y + step + 1e-6 && coversXZ(pos, c, c.topY <= STEP_HEIGHT ? STEP_REACH : 0)) top = Math.max(top, c.topY);
-    }
-    return top;
+    // A foot can contact the next tread before the actor's centre passes its edge.
+    // Keep ordinary floor/seat queries exact, and do not expand airborne contacts.
+    return spatial.getSupportHeight(pos, step, step > 0 ? Math.min(radius, STEP_REACH) : 0);
   }
 
   function startJump() {

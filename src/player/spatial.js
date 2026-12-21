@@ -5,17 +5,26 @@
 // { id, contains(position), heightAt(position) }
 //
 import * as THREE from 'three';
+import { coversXZ } from './collision.js';
 
 // 既存の world.supports() の { minX, maxX, minZ, maxZ, topY } もそのまま利用できる。
 // surfaces が未定義の場合は supports を床面として扱う。
 const EPSILON = 1e-6;
 
-function containsXZ(position, surface) {
+function containsXZ(position, surface, contactRadius = 0) {
   if (typeof surface.contains === 'function') return Boolean(surface.contains(position));
-  return Number.isFinite(surface.minX) && Number.isFinite(surface.maxX) &&
-    Number.isFinite(surface.minZ) && Number.isFinite(surface.maxZ) &&
-    position.x >= surface.minX - EPSILON && position.x <= surface.maxX + EPSILON &&
-    position.z >= surface.minZ - EPSILON && position.z <= surface.maxZ + EPSILON;
+  if (!Number.isFinite(surface.minX) || !Number.isFinite(surface.maxX) ||
+      !Number.isFinite(surface.minZ) || !Number.isFinite(surface.maxZ)) return false;
+  const reach = typeof surface.heightAt === 'function' ? 0 : contactRadius;
+  if (surface.round) return coversXZ(position, surface, reach + EPSILON);
+  if (reach === 0) {
+    return position.x >= surface.minX - EPSILON && position.x <= surface.maxX + EPSILON &&
+      position.z >= surface.minZ - EPSILON && position.z <= surface.maxZ + EPSILON;
+  }
+  const dx = Math.max(surface.minX - position.x, 0, position.x - surface.maxX);
+  const dz = Math.max(surface.minZ - position.z, 0, position.z - surface.maxZ);
+  const limit = reach + EPSILON;
+  return dx * dx + dz * dz <= limit * limit;
 }
 
 function heightAt(position, surface) {
@@ -42,13 +51,15 @@ export function createSpatialQuery({
   function getSurfaceAt(position, {
     maxRise = maxStepHeight,
     maxDrop = Infinity,
+    contactRadius = 0,
     preferredId = null
   } = {}) {
     if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y) || !Number.isFinite(position.z)) return null;
+    const contact = Number.isFinite(contactRadius) ? Math.max(0, contactRadius) : 0;
     let best = null;
     let bestY = -Infinity;
     for (const surface of allSurfaces()) {
-      if (!surface || !containsXZ(position, surface)) continue;
+      if (!surface || !containsXZ(position, surface, contact)) continue;
       const y = heightAt(position, surface);
       if (y === null || y > position.y + maxRise + EPSILON || y < position.y - maxDrop - EPSILON) continue;
       if (preferredId !== null && surface.id === preferredId) return { surface, id: surface.id ?? null, y };
@@ -64,8 +75,8 @@ export function createSpatialQuery({
     return getSurfaceAt(actor?.position, options);
   }
 
-  function getSupportHeight(position, maxRise = maxStepHeight) {
-    return getSurfaceAt(position, { maxRise })?.y ?? 0;
+  function getSupportHeight(position, maxRise = maxStepHeight, contactRadius = 0) {
+    return getSurfaceAt(position, { maxRise, contactRadius })?.y ?? 0;
   }
 
   function isSameSurface(a, b, {

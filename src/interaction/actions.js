@@ -8,9 +8,9 @@
 //   approachTarget: 近づく立ち位置（位置または (playerPosition, action) => 位置）。省略すると target
 //   approachStopDistance: approachTarget から止まる距離（既定 0.2 m）
 // stage は判定の順番を表す。
-//   省略: 届く距離の中で最も近いものを選ぶ。同じ距離なら先に登録したもの
+//   省略: 直接届く操作を自動接近より優先し、同じ区分では距離・視線で選ぶ
 //   first: ほかの操作より先に判定し、あればそれを選ぶ
-//   fallback: ほかに届く操作がないときだけ選ぶ
+//   fallback: 同じ直接操作/自動接近の区分に通常操作がなければ選ぶ
 //   override: reach の距離にいれば、近くのほかの物より優先する
 //
 // options
@@ -25,11 +25,10 @@ const FACING_PENALTY = 1.5;
 
 export function createActionFinder({ registries, distanceTo, reach = 1, approachRange = 0, accept = () => true, facing, hooks }) {
   const reachOf = () => (typeof reach === 'function' ? reach() : reach);
-  // 届く操作を [登録, 操作, 距離] の組で返す（stage: first は距離によらない）。
+  // 直接操作・自動接近の候補を [登録, 操作, 距離] の組で返す（stage: first は距離によらない）。
   // 毎フレーム呼ぶため、使えるかの判定（フックを含む）より先に、距離で絞る
-  function candidates() {
+  function candidates(defaultReach) {
     const list = [];
-    const defaultReach = reachOf();
     for (const entry of registries.of('interactable').values()) {
       const result = entry.action?.();
       for (const action of Array.isArray(result) ? result : [result]) {
@@ -57,16 +56,25 @@ export function createActionFinder({ registries, distanceTo, reach = 1, approach
   }
   function find() {
     if (hooks && !hooks.check('action:find')) return null;
-    const list = candidates();
+    const defaultReach = reachOf();
+    const list = candidates(defaultReach);
     const staged = (stage) => list.find(([entry]) => entry.stage === stage)?.[1];
     let best = staged('first') ?? staged('override') ?? null;
     if (!best) {
+      let bestRank = Infinity;
       let nearest = Number.POSITIVE_INFINITY;
-      // 真後ろの物は、FACING_PENALTY（m）だけ遠くにあるものとして比べる
-      const ordinary = list.filter(([entry]) => entry.stage !== 'fallback');
-      for (const [, action, distance] of ordinary.length ? ordinary : list) {
+      // Direct ordinary → direct fallback → approach ordinary → approach fallback.
+      // Facing only ranks candidates in the same group; it cannot promote a distant action.
+      for (const [entry, action, distance] of list) {
+        const direct = distance <= (action.reach ?? defaultReach);
+        const rank = (direct ? 0 : 2) + (entry.stage === 'fallback' ? 1 : 0);
+        if (rank > bestRank) continue;
         const score = facing ? distance + ((1 - facing(action.target, action)) / 2) * FACING_PENALTY : distance;
-        if (score < nearest) [best, nearest] = [action, score];
+        if (rank < bestRank || score < nearest) {
+          best = action;
+          bestRank = rank;
+          nearest = score;
+        }
       }
     }
     return hooks ? hooks.applyFilters('action:select', best, list) : best;

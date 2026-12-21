@@ -91,7 +91,15 @@ test('baseline current A2 gap: a wall should hide the action on the opposite sid
   assert.equal(interaction.find()?.name, undefined);
 });
 
-test('baseline current A1 gap: a normal walk should reach the upper floor via stairs', { todo: 'narrow successive stair colliders block the character radius' }, () => {
-  const [, y] = climbBaselineStairs(createHeadlessBaseline());
+test('baseline normal walking reaches the upper floor and returns by the stairs', () => {
+  const baseline = createHeadlessBaseline();
+  const [, y] = climbBaselineStairs(baseline);
   assert.ok(y >= 2.95);
+  assert.equal(baseline.spatial.getCurrentSurface()?.id, 'lab-deck');
+  for (let tick = 0; tick < 550; tick++) {
+    baseline.movement.updateCrouchJump(1 / 60);
+    baseline.movement.updatePlayerMovement(1 / 60, { forward: 1, right: 0, speed: 1 });
+  }
+  assert.ok(Math.abs(baseline.actor.position.y) < 1e-6);
+  assert.equal(baseline.spatial.getCurrentSurface()?.id, 'lab-floor');
 });

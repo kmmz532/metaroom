@@ -27,6 +27,8 @@ Object / Entityが持つ論理形状からSpatial Query用の形状を生成す�
 4. 自動接近を選んだ場合、形状の内部ではなく到達可能なApproach Poseに通常のCharacter Controllerで移動する。対象の移動・破棄、エリア変更、手動操作、中断で取り消す。
 5. 到着時に対象のID・Version、距離、遮蔽、条件を再検証する。共有状態を変更する操作はAuthorityでも検証し、見えているという理由だけで許可しない。
 
+候補の順位は `src/interaction/actions.js` で直接操作（通常、fallback）、自動接近（通常、fallback）を区別する。同じ区分内で距離・向きを比較する。明示的な `first` / `override` は従来の優先規則を維持する。この順位付けは実装済み（`test/actions-facing.test.mjs`）だが、遮蔽・到達姿勢・対象の寿命の統一は未完了。
+
 ### 操作別の調整
 
 - NPC・参加者の設定、手元の操作：直接操作のみが基本。
