@@ -12,13 +12,21 @@ const RESYNC = 500; // これよりずれたら、少しずつ直さずにすぐ
 const SLEW = 0.2; // ずれを直すときに、再生の速さを変える割合
 const MAX_GAP = 250; // これより長い間隔は、止まっていて送られなかったものとみなす
 
-export function createPlayback() {
+export function createPlayback({ now = () => performance.now() } = {}) {
   let clock = 0; // 受け取る側の時計
+  let lastNow = now();
+
+  function syncClock(time = now()) {
+    if (!Number.isFinite(time)) return;
+    if (Number.isFinite(lastNow)) clock += Math.max(0, time - lastNow);
+    lastNow = time;
+  }
   let play = null; // 再生している位置（送り手の時計）
   let buffer = [];
   let arrivals = []; // { clock, offset: 受け取る側と送り手の時計の差, gap: 前の状態との間隔 }
 
   function push(state) {
+    syncClock();
     const last = buffer.at(-1);
     if (last && state.time <= last.time) {
       // 順序の前後は捨てる。大きく戻ったときは、送り手の時計が変わったものとしてやり直す
@@ -37,9 +45,7 @@ export function createPlayback() {
     const needed = Math.max(...arrivals.map((a) => a.offset - offset + a.gap));
     return clock - offset - Math.max(MIN_DELAY, Math.min(MAX_DELAY, needed));
   }
-  function advance(dt) {
-    const ms = Math.max(0, dt) * 1000;
-    clock += ms;
+  function present() {
     if (!buffer.length) return null;
     const goal = target();
     const first = play === null;
@@ -58,5 +64,14 @@ export function createPlayback() {
     const span = to.time - from.time;
     return { from, to, mix: span ? Math.max(0, Math.min(1, (play - from.time) / span)) : 0, age: Math.max(0, (play === end ? goal : play) - from.time) / 1000, advanced };
   }
-  return { push, advance };
+  function advance(dt) {
+    clock += Math.max(0, Number.isFinite(dt) ? dt : 0) * 1000;
+    lastNow = now();
+    return present();
+  }
+  function advanceTo(time = now()) {
+    syncClock(time);
+    return present();
+  }
+  return { push, advance, advanceTo };
 }
