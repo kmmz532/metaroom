@@ -124,7 +124,9 @@ function createMotionTracker(root, animatedMaterials = []) {
   };
 
   sample(false);
-  return () => sample(true);
+  const track = () => sample(true);
+  track.hasAnimatedUv = () => hasAnimatedUv(materials);
+  return track;
 }
 
 function hasAnimatedUv(materials) {
@@ -317,7 +319,7 @@ export class AvatarController {
     );
     const gazeActive =
       !this.local && gazeStrength(action.hotelGaze ?? action.hotelFear ?? 0, reducedMotion.matches) > 0;
-    return this.trackMotion() || emoteActive || gazeActive || hasAnimatedUv(this.animatedMaterials);
+    return this.trackMotion() || emoteActive || gazeActive || this.trackMotion.hasAnimatedUv();
   }
 
   // 自分のアバター。VRM が持つ視線・表情・揺れものの処理に任せる
