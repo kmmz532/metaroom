@@ -43,7 +43,18 @@ async function start() {
     seats: () => world.areas[host.plugins.get('portal')?.area() ?? 'lab'].seats
   });
   player.view.setYaw(SPAWNS.lab.yaw);
-  host.use(portal({ area: 'lab', player: { group: player.group }, portals: portalDefinitions(),
+  // Portal, place menu and respawn share one Destination registry (V2-04).
+  const navigation = createBaselineNavigation({
+    worldId: world.runtime.id, spawns: SPAWNS, currentArea: 'lab',
+    apply: ({ destination, arrival }) => {
+      player.interaction.cancelApproach();
+      portals.setArea(destination.areaId);
+      player.group.position.set(...arrival.position);
+      player.group.rotation.y = arrival.yaw;
+      player.view.setYaw(arrival.yaw);
+    }
+  });
+  host.use(portal({ area: 'lab', player: { group: player.group }, portals: portalDefinitions(navigation),
     view: { setYaw: yaw => player.view.setYaw(yaw) },
     posture: { isSitting: () => player.sitState.active, isJumping: () => player.movement.jump.active,
       isProne: () => player.movement.isProne() }
@@ -108,18 +119,6 @@ async function start() {
         return result;
       } : null }));
 
-  // Place menu and respawn go through the shared Destination contract;
-  // arrival position/facing are resolved by the destination registry.
-  const navigation = createBaselineNavigation({
-    worldId: world.runtime.id, spawns: SPAWNS, currentArea: 'lab',
-    apply: ({ destination, arrival }) => {
-      player.interaction.cancelApproach();
-      portals.setArea(destination.areaId);
-      player.group.position.set(...arrival.position);
-      player.group.rotation.y = arrival.yaw;
-      player.view.setYaw(arrival.yaw);
-    }
-  });
   function visit(id) {
     if (portals.isUsing() || navigation.inProgress() || player.sitState.active ||
         player.movement.jump.active || player.movement.isProne() ||

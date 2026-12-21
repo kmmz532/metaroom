@@ -128,10 +128,21 @@ export const PORTALS = [
   { id: 'to-lab', from: 'annex', to: 'lab', position: { x: 18, y: 0, z: -3.3 } }
 ];
 
-export function portalDefinitions() {
+// Portal walk-through resolves its arrival through the same Destination
+// registry as the place menu when one is provided (V2-04).
+export function portalDefinitions(navigation = null) {
   return PORTALS.map(({ id, from, to, position }) => ({
     id, areas: [from, to], anchor: position, reach: .6, name: to, verb: 'Enter',
-    teleport: true, destination: () => SPAWNS[to], facing: () => SPAWNS[to].yaw
+    teleport: true,
+    destination: () => {
+      const resolved = navigation?.arrival(to);
+      if (resolved?.ok) {
+        const [x, , z] = resolved.arrival.position;
+        return { x, z };
+      }
+      return SPAWNS[to];
+    },
+    facing: () => navigation?.arrival(to)?.arrival?.yaw ?? SPAWNS[to].yaw
   }));
 }
 

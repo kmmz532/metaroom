@@ -14,6 +14,8 @@ export function createBaselineNavigation({ worldId, spawns, currentArea, apply }
     apply
   });
   return {
+    registry,
+    arrival: areaId => registry.resolveSync({ worldId, areaId, spawnId: 'entrance' }),
     visit: areaId => transition.request({ worldId, areaId, spawnId: 'entrance' }),
     current: transition.current,
     inProgress: transition.inProgress

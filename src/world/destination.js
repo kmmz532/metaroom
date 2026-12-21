@@ -25,6 +25,16 @@ export function createDestinationRegistry() {
     },
     has: destination => destinations.has(destinationKey(destination)),
     list: () => [...destinations.values()].map(entry => ({ ...entry.destination })),
+    // Synchronous arrival for callers that cannot await (portal walk-through).
+    resolveSync(destination) {
+      const entry = destinations.get(destinationKey(destination));
+      if (!entry) return { ok: false, code: 'unknown-destination' };
+      const arrival = entry.resolve({ ...entry.destination });
+      if (!arrival || typeof arrival !== 'object' || arrival instanceof Promise) {
+        return { ok: false, code: 'invalid-arrival' };
+      }
+      return { ok: true, destination: { ...entry.destination }, arrival };
+    },
     async resolve(destination) {
       const entry = destinations.get(destinationKey(destination));
       if (!entry) return { ok: false, code: 'unknown-destination' };
