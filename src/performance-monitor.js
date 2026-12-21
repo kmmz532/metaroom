@@ -86,6 +86,8 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
   let plugins = new Map();
   let seconds = [];
   let stack = []; // 計測中の処理。中で呼んだ分の時間を引く
+  let activePluginTimes = null;
+  let renderScopes = 0;
   let frames = 0;
   let last = null;
   let renderMs = 0;
@@ -96,7 +98,7 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
     if (list.length > FRAMES) list.shift();
   };
   const here = (name) => {
-    if (!places.has(name)) places.set(name, { frames: 0, paced: 0, interval: [], cpu: [], render: [], gpu: [], calls: [], triangles: [] });
+    if (!places.has(name)) places.set(name, { frames: 0, paced: 0, interval: [], cpu: [], render: [], gpu: [], calls: [], triangles: [], renderScopes: [] });
     return places.get(name);
   };
   const gpu = createGpuTimer(renderer.getContext?.(), (ms, target) => {
@@ -128,7 +130,7 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
       });
       if (seconds.length > SECONDS) seconds.shift();
     }
-    second = { start: time, name, paced: 0, interval: [], cpu: [], render: [], gpu: [], calls: 0, triangles: 0 };
+    second = { start: time, name, paced: 0, interval: [], cpu: [], render: [], gpu: [], calls: 0, triangles: 0, renderScopes: 0 };
   }
 
   const monitor = {
@@ -139,6 +141,8 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
       closeSecond(start, name);
       info.reset();
       renderMs = 0;
+      renderScopes = 0;
+      activePluginTimes = new Map();
       stack = [];
       gpu.begin(target);
       try {
@@ -160,10 +164,17 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
         push(target.render, renderMs);
         push(target.calls, info.render.calls);
         push(target.triangles, info.render.triangles);
+        push(target.renderScopes, renderScopes);
+        for (const [id, entry] of plugins) {
+          entry.frames.push(activePluginTimes.get(id) ?? 0);
+          if (entry.frames.length > FRAMES) entry.frames.shift();
+        }
+        activePluginTimes = null;
         second.cpu.push(cpu);
         second.render.push(renderMs);
         second.calls = Math.max(second.calls, info.render.calls);
         second.triangles = Math.max(second.triangles, info.render.triangles);
+        second.renderScopes += renderScopes;
       }
     },
     skip() {
@@ -171,6 +182,7 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
       second = null;
     },
     render(draw) {
+      renderScopes++;
       const start = now();
       try {
         return draw();
@@ -191,9 +203,10 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
           const outer = stack.at(-1);
           if (outer) outer.child += spent;
           const own = spent - item.child;
-          const entry = plugins.get(id) ?? { total: 0, max: 0 };
+          const entry = plugins.get(id) ?? { total: 0, maxCall: 0, frames: [] };
           entry.total += own;
-          entry.max = Math.max(entry.max, own);
+          entry.maxCall = Math.max(entry.maxCall, own);
+          if (activePluginTimes) activePluginTimes.set(id, (activePluginTimes.get(id) ?? 0) + own);
           plugins.set(id, entry);
         }
       },
@@ -206,12 +219,18 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
           {
             frames: p.frames,
             paced: p.paced,
-            ...Object.fromEntries(['interval', 'cpu', 'render', 'gpu', 'calls', 'triangles'].map((key) => [key, statistics(p[key])]))
+            ...Object.fromEntries(['interval', 'cpu', 'render', 'gpu', 'calls', 'triangles', 'renderScopes'].map((key) => [key, statistics(p[key])]))
           }
         ])
       ),
       plugins: [...plugins]
-        .map(([id, { total, max }]) => ({ id, perFrame: round(total / Math.max(1, frames), 3), max: round(max) }))
+        .map(([id, entry]) => ({
+          id,
+          perFrame: round(entry.total / Math.max(1, frames), 3),
+          p95: statistics(entry.frames)?.p95 ?? 0,
+          max: statistics(entry.frames)?.max ?? 0,
+          maxCall: round(entry.maxCall)
+        }))
         .sort((a, b) => b.perFrame - a.perFrame),
       hitches: hitches(),
       seconds: [...seconds]
@@ -225,7 +244,7 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
         const tris = p.triangles && `${Math.round(p.triangles.avg / 1000)}/${Math.round(p.triangles.max / 1000)}`;
         lines.push([name, `${p.frames}(${p.paced})`, cell(p.interval), cell(p.cpu), cell(p.render), cell(p.gpu), p.calls ? `${Math.round(p.calls.avg)}/${p.calls.max}` : '-', tris || '-'].join(' | '));
       }
-      lines.push('[plugins] ms/frame (max)', data.plugins.slice(0, 15).map((p) => `${p.id} ${p.perFrame} (${p.max})`).join(', ') || '-');
+      lines.push('[plugins] ms/frame (max)', data.plugins.slice(0, 15).map((p) => `${p.id} ${p.perFrame} (${p.p95}/${p.max}; ${p.maxCall})`).join(', ') || '-');
       lines.push(`[hitches] ${data.hitches.length}: at gap work +programs +textures`);
       for (const h of data.hitches.slice(-20)) lines.push([h.at, h.gap, h.work, h.programs, h.textures].join(' '));
       if (recent && data.seconds.length) {
