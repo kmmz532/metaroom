@@ -186,6 +186,7 @@ export class AvatarController {
     this.expressionTargets = local ? null : this.sharedExpressions?.targets || collectMorphTargets(root);
     this.expression = local ? null : createExpressionController(this.expressionTargets, this.sharedExpressions);
     this.animatedMaterials = [...animatedMaterials];
+    this.motionRoot = root;
     this.trackMotion = createMotionTracker(root, this.animatedMaterials);
     this.lastAction = null;
     this.lastActionAge = 0;
@@ -259,7 +260,14 @@ export class AvatarController {
       this.lastAction = action;
       this.lastActionAge = Math.max(0, Number.isFinite(actionAge) ? actionAge : 0);
     }
-    const context = pose ? this.getPoseContext(action, pose, actionAge) : null;
+    const context = this.local ? this.local.context() : pose ? this.getPoseContext(action, pose, actionAge) : null;
+    // The local avatar model can be loaded or replaced after the Player is created.
+    // Rebuild the motion snapshot when that root changes so local emotes and expressions
+    // participate in the same activity contract as remote avatars.
+    if (context?.root && context.root !== this.motionRoot) {
+      this.motionRoot = context.root;
+      this.trackMotion = createMotionTracker(context.root, this.animatedMaterials);
+    }
     if (pose) {
       const [sit, , , , walk, run, sprint, phase] = pose;
       if (context.rig) {
