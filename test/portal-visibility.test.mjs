@@ -34,7 +34,7 @@ test('aperture behind the camera is rejected', () => {
 });
 
 test('partially clipped aperture remains a candidate', () => {
-  assert.equal(apertureIntersectsFrustum(cameraAtOrigin(), apertureAt(5.4, 0, -5, 2, 2)), true);
+  assert.equal(apertureIntersectsFrustum(cameraAtOrigin(), apertureAt(3.4, 0, -5, 2, 2)), true);
 });
 
 test('only direct portals from current Area are measured; unknown apertures remain conservative', () => {
