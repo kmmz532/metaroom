@@ -5,6 +5,7 @@ import { restoreCanvasDrawing, staticCanvasTexture } from 'metaroom/canvas-textu
 import portal from 'metaroom/plugins/portal';
 import { BaselineSnapshots } from './snapshot-controls.js';
 import { createBaselineWorld, registerBaselineAreas, baselineDevice, portalDefinitions, PORTALS, SPAWNS, PROBES } from './world.js';
+import { createBaselineNavigation } from './navigation.js';
 import { createBaselineSharing, createBaselineP2pSharing } from './sharing.js';
 import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
 import { createBaselineRuntime } from './device-state.js';
@@ -107,17 +108,23 @@ async function start() {
         return result;
       } : null }));
 
-  // Deliberately exercise the separate current menu route; no new navigation
-  // abstraction here. Both routes use the same destination definitions.
+  // Place menu and respawn go through the shared Destination contract;
+  // arrival position/facing are resolved by the destination registry.
+  const navigation = createBaselineNavigation({
+    worldId: world.runtime.id, spawns: SPAWNS, currentArea: 'lab',
+    apply: ({ destination, arrival }) => {
+      player.interaction.cancelApproach();
+      portals.setArea(destination.areaId);
+      player.group.position.set(...arrival.position);
+      player.group.rotation.y = arrival.yaw;
+      player.view.setYaw(arrival.yaw);
+    }
+  });
   function visit(id) {
-    if (portals.isUsing() || player.sitState.active || player.movement.jump.active ||
-        player.movement.isProne() || player.group.position.y !== 0) return false;
-    const { x, z, yaw } = SPAWNS[id];
-    player.interaction.cancelApproach();
-    portals.setArea(id);
-    player.group.position.set(x, 0, z);
-    player.group.rotation.y = yaw;
-    player.view.setYaw(yaw);
+    if (portals.isUsing() || navigation.inProgress() || player.sitState.active ||
+        player.movement.jump.active || player.movement.isProne() ||
+        player.group.position.y !== 0) return false;
+    navigation.visit(id);
     return true;
   }
   for (const id of Object.keys(SPAWNS))

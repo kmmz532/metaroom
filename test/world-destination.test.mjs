@@ -45,3 +45,19 @@ test('duplicate requests and cancel cannot double-teleport', async () => {
   assert.deepEqual(transition.current(), lobby);
   assert.equal((await transition.request(annex)).ok, true);
 });
+
+test('baseline menu navigation resolves through the destination registry', async () => {
+  const { createBaselineNavigation } = await import('../experiments/v2-baseline/navigation.js');
+  const applied = [];
+  const navigation = createBaselineNavigation({
+    worldId: 'v2-baseline',
+    spawns: { lab: { x: 0, z: 4, yaw: 0 }, annex: { x: 18, z: 0, yaw: 3 } },
+    currentArea: 'lab',
+    apply: resolved => applied.push(resolved)
+  });
+  assert.equal((await navigation.visit('annex')).ok, true);
+  assert.deepEqual(applied[0].arrival, { position: [18, 0, 0], yaw: 3 });
+  assert.equal(navigation.current().areaId, 'annex');
+  assert.equal((await navigation.visit('nowhere')).code, 'unknown-destination');
+  assert.equal(navigation.current().areaId, 'annex');
+});
