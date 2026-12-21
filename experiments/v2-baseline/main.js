@@ -101,7 +101,11 @@ async function start() {
   }
   host.use(baselineDevice(world, portals.area,
     (open, count) => updateBoard((open ? 'OPEN' : 'CLOSED') + ' · ' + count),
-    { requestToggle: sharing ? () => sharing.toggleDoor() : p2pSharing ? () => p2pSharing.toggleDoor() : null }));
+    { requestToggle: sharing ? () => sharing.toggleDoor() : p2pSharing ? async () => {
+        const result = await p2pSharing.toggleDoor();
+        app.showToast('toggle: ' + (result?.ok ? 'ok' : result?.code ?? 'unknown'));
+        return result;
+      } : null }));
 
   // Deliberately exercise the separate current menu route; no new navigation
   // abstraction here. Both routes use the same destination definitions.
