@@ -41,7 +41,13 @@ export function installGarden(app, group) {
     active: inGarden
   }), { active: inGarden });
 
-  host.registries.register('area', GARDEN_AREA, { group, build: garden.build, prepare: garden.prepare, bounds: GARDEN_BOUNDS, viewDistance: VIEW_DISTANCE, colliders: () => garden.colliders, supports: () => garden.supports });
+  host.registries.register('area', GARDEN_AREA, {
+    group, build: garden.build, prepare: garden.prepare,
+    bounds: GARDEN_BOUNDS, viewDistance: VIEW_DISTANCE,
+    // Garden is open air: do not inherit the sample lobby's 2.8 m ceiling.
+    ceilingAt: () => Infinity,
+    colliders: () => garden.colliders, supports: () => garden.supports
+  });
 
   if (!host.plugins.has('daylight')) host.use(daylight());
   const sun = host.plugins.get('daylight');
