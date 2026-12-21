@@ -4,7 +4,7 @@
 // これを自動（auto）とし、設定（top-bar）で常に表示（always）・非表示（hidden）にもできる。常に表示するときは、バーの下端の位置を CSS 変数 --top-bar-inset に入れる
 //
 //   const frame = createFrame({ title, help, parent, autoHide })
-//     title: アプリ名 / help: 操作ガイドの中身（Node・HTML の文字列・関数 (card) => void）
+//     title: アプリ名 / help: 操作ガイドの中身（Node・プレーンテキスト・関数 (card) => void）
 //     autoHide(): 省略可。false を返す間は上部のバーを出さない（ポインターロック中など）
 //   frame.suppressTopBar({ allowHover: true }): タッチ端末のみ抑止する。既定では全端末を抑止。解除関数を返す。
 //   frame.addButton({ area, id, label, icon, className, shortcut, shortcutLabel, onClick })
@@ -34,7 +34,7 @@ export function createFrame({ title = '', help = null, barLabel = '', parent = d
   toast.setAttribute('aria-live', 'polite');
   const helpCard = el('div', { id: 'help-card', className: 'glass-panel hidden' });
   if (typeof help === 'function') help(helpCard);
-  else if (typeof help === 'string') helpCard.innerHTML = help;
+  else if (typeof help === 'string') helpCard.textContent = help;
   else if (help) helpCard.append(help);
   const handle = el('button', { type: 'button', id: 'top-bar-handle' }, [
     el('i', { className: 'icon fa-solid fa-chevron-down', ariaHidden: 'true' })
