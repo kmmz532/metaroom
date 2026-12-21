@@ -111,7 +111,7 @@ export default function gamepad({
         const { look, connected } = input.poll();
         if (!connected || !allowMove()) return;
         if (look.x || look.y) context.emit('look:rotate', { dx: look.x * lookSpeed * dt, dy: look.y * lookSpeed * dt });
-      });
+      }, { active: () => Boolean(releaseGamepadRendering) });
       context.hooks.filter('input:move', (move) => {
         if (!input.state.connected || !allowMove()) return move;
         return { forward: move.forward - input.state.move.y, right: move.right + input.state.move.x };
