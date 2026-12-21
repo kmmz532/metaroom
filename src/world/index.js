@@ -3,3 +3,4 @@
 export { WorldRuntime } from './world-runtime.js';
 export { createWorldHost, createWorldReplica } from './world-sharing.js';
 export { createWorldSharingEndpoint, WORLD_SHARING_MESSAGES } from './world-sharing-endpoint.js';
+export { createDestinationRegistry, createTransition, destinationKey } from './destination.js';
