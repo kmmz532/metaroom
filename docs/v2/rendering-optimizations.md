@@ -17,7 +17,7 @@
 
 | 技術 | Metaroomの現状 | Three.js側 | 判断 |
 | --- | --- | --- | --- |
-| オンデマンドレンダリング | Scheduler / invalidate / Leaseを接続中。Animation Loop自体の停止は未完了 | 描画API・Animation Loopは提供。オンデマンド化はアプリ側の責務 | [rendering.md](rendering.md)を正本とする |
+| オンデマンドレンダリング | Scheduler / invalidate / Leaseを接続。継続理由がないIdle時はAnimation Loopを停止し、invalidate / Leaseで再開 | 描画API・Animation Loopは提供。オンデマンド化はアプリ側の責務 | 実装済み。停止・再開の実機計測とPWA復帰はV2-07 / V2-12で継続 |
 | フレーム間引き | 実装済み。Render Pacerで描画頻度を調整 | アプリ側の制御 | 現状維持・実機計測 |
 | 動的解像度 | 実装済み。フレーム間隔に応じてPixel Ratioを段階調整 | `WebGLRenderer.setPixelRatio()` | 実装済み |
 | Frustum Culling | Three.js標準の仕組みを利用。Avatar用Boundsも設定 | `Object3D.frustumCulled` 等 | 標準機能を利用 |
@@ -44,7 +44,9 @@
 
 - `src/render-quality.js`: `auto` 品質でフレーム間隔を観測し、Pixel Ratioを段階的に下げる。一定時間余裕が続けば徐々に戻す。最低解像度でも改善しない場合はGPU以外が原因とみなし、解像度を戻す。
 - `src/app.js`: Render Pacerでフレームを間引く。FPS設定、品質、アイドル時の設定を尊重する。
-- `src/render-scheduler.js` と `docs/v2/rendering.md`: invalidate要求と継続描画Leaseを管理する。現段階では既存Animation Loopを完全停止するオンデマンド化とは区別する。
+- `src/render-scheduler.js`: invalidate要求・時刻指定予約・継続描画Leaseを管理する。
+- `src/render-loop.js`: 継続理由がなくなったら `WebGLRenderer.setAnimationLoop(null)` でAnimation Loopを停止し、Schedulerの要求で再開する。
+- `app.stop()` は一時停止、`app.dispose()` は予約・Leaseを含む最終破棄。詳細は [rendering.md](rendering.md) と [presentation-lifecycle.md](presentation-lifecycle.md)。
 
 ### 2.2 Avatar Update LOD と Frustum Culling
 
@@ -82,7 +84,7 @@
 ### 2.5 エリア構築・Warmup
 
 - `src/world/area-build.js`: Areaの `build()` ジェネレーターを時間予算内で進める。
-- `src/world/area-warmup.js`: 表示中エリアの負荷を優先しつつ、別エリアの構築・素材準備・Shader準備を少しずつ進める。Shader生成数と1ステップの時間に上限を設ける。
+- `src/world/area-warmup.js`: 表示中エリアの負荷を優先しつつ、別エリアの構築・素材準備・Shader準備を少しずつ進める。Shader生成数と1ステップの時間に上限を設け、準備失敗は完了扱いにせず再試行可能にする。
 - 現在地の近隣Areaを優先できる `neighbors()` を持つ。
 
 これは**段階的Area構築と描画準備**であり、汎用の距離ベースAsset Streaming、メモリ上限管理、Texture mip streamingが完成しているという意味ではない。
