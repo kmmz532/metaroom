@@ -29,7 +29,7 @@
 - `AvatarController.update()` はボーン/Transform、Morph Weight、Material opacityの実際の変化を前回フレームと比較し、揺れもの・表情のフェードなどが落ち着くまで活動中と判断する。再生中のエモート、不安時の視線、速度が設定されたMToon UVアニメーションも明示的な継続理由に含める。Avatar LODが更新を間引く間は最後の活動状態を保持し、非表示になったAvatarはLeaseを持たない。
 - 時刻に依存する見た目の更新には共通の `scheduleAt(time, reason)` / `scheduleIn(delay, reason)` を使う。まばたきは最初の利用例で、既存の決定的サンプラーを唯一の正本として次の開始時刻に予約し、ローカル/Remoteとも同じSchedulerから1回描画を起こす。動き始めた後は必要な間だけ既存のPresentation Leaseを保持する。
 - `src/player/player.js` の更新は移動・姿勢・カメラなどをまとめている。移動・ジャンプ・着席遷移・姿勢Blendの変化・写真モードのカメラ移動・手持ちAim入力が続く間は `local-player-movement` Leaseを保持し、落ち着いた最終更新で解放する。停止中の入力はイベントから再開する。
-- Core / Sampleの既知のフレームHookには `active()` 判定を追加した。例: Ballは物理・保持・遠隔追従中、Portal Gateは表示中、GardenやAI Test Roomの展示は該当Area表示中、Video Playerは表示中の再生中だけ継続する。
+- Core / Sampleの既知のフレームHookには `active()` 判定を追加した。例: Ballは物理・保持・遠隔追従中、Portal Gateは表示中、GardenやAI Test Roomの展示は該当Area表示中、Video Playerは表示中の再生中だけ描画を継続する。Video Playerの非表示画面の後始末・共有状態同期・Follower同期は `simulation:tick` に分離し、これらの管理処理だけで描画を継続させない。
 - `sample/rooms/ai-test-room/shared-exhibits.js` の共有接続・Endpoint監視は `frame` ではなく `simulation:tick` で行い、通信状態のポーリングだけでAnimation Loopが継続しないようにする。受信イベント・操作結果を反映した後は `invalidate()` で必要な1フレームだけ再開する。
 - `render:frame` は鏡、画面全体のShader、準備中の描画抑止などを包む。通常描画と別経路の描画（撮影、RenderTarget、Shader warmup等）を調査せずに止めてはならない。
 
