@@ -109,9 +109,35 @@
 
 Three.jsの標準機能を優先し、Metaroom独自コードは標準機能だけでは足りない制御・ライフサイクル・安全性に限定する。
 
-### 3.2 Three.jsだけでは提供されない、またはアプリ側の責務になるもの
+### 3.2 既存の可視性判定と Occlusion Culling の違い
 
-- **Occlusion Culling**: 壁・建物の裏に隠れたMeshを自動で判定して描画対象から外す汎用機能はない。Portal/Roomグラフ、CPUの簡易遮蔽、GPU Query/Hi-Z等の方式を選び、誤って見える物を消さない仕組みが必要。
+現行Metaroomには複数の可視性・更新制御があるが、これらは「壁の向こうに隠れているか」を判定するものではない。
+
+| 処理 | 実際に判定・制御していること | 遮蔽物による不可視判定か |
+| --- | --- | --- |
+| Frustum Culling | カメラの視錐台（画角）の外にあるMeshを描画対象から外す | いいえ |
+| Avatar LOD | Avatarの画面占有率・視錐台・距離等に応じて姿勢や表情などの更新頻度を下げる | いいえ |
+| Avatar Bounds | Avatar全体を覆うBoundsを設定し、Frustum Cullingが適切に働くようにする | いいえ |
+| Area Visibility | 現在のAreaと移動先以外のAreaを非表示にする | いいえ。Area状態による表示制御 |
+| **Occlusion Culling** | **壁・床・建物などの遮蔽物の裏に隠れたObjectを判定し、描画を省く** | **はい** |
+
+特に `src/avatar/avatar-lod.js` は、Frustum判定と距離・画面上の大きさに応じたAvatar更新間隔の調整を行う。Avatar BoundsもFrustum CullingのためのBoundsであり、遮蔽物による不可視判定は行わない。
+
+したがって、現在のFrustum CullingやAvatar LODがあることを理由に、Occlusion Cullingも実装済みとは扱わない。両者は解決する問題が異なる。
+
+#### Occlusion Cullingの導入候補
+
+Occlusion Cullingは、カメラから見て遮蔽物の後ろに完全に隠れているObjectの描画を省く最適化である。Three.jsには一般的なScene向けOcclusion Cullingを自動で行う機能はないため、Metaroom側で方式を選ぶ必要がある。
+
+- 室内Room/Portal構造を使った可視Room判定
+- 静的な遮蔽物を利用するCPU側の簡易判定
+- GPU Occlusion QueryやHi-Zによる判定
+
+最初から全Objectを対象にせず、静的な室内・大きな遮蔽物などに範囲を限定して検証する。動く扉、透明物、鏡、遮蔽物自身の描画、カメラが遮蔽物に近い場合などを考慮し、誤って見えるObjectを消さないことを優先する。GPU Queryは結果取得の同期待ちが発生すると逆効果になり得るため、実機でCPU/GPU時間と描画数を比較する。
+
+### 3.3 Three.jsだけでは提供されない、またはアプリ側の責務になるもの
+
+- **Occlusion Culling**: 上記のとおり、汎用の自動遮蔽カリングは提供されない。Portal/Roomグラフ、CPUの簡易遮蔽、GPU Query/Hi-Z等の方式を選び、誤って見える物を消さない仕組みが必要。
 - **Texture Atlasの生成・管理**: Atlas画像・UV再配置・Material統合・更新を行うAsset Pipelineは別途必要。
 - **Light Baking Pipeline**: LightmapをMaterialに使うことと、シーンの光を事前計算してLightmapを作ることは別。ベイクツール・再ベイク条件・動的ライトとの合成が必要。
 - **World Streaming**: どのArea/Assetをいつロード・解放するか、優先度、キャンセル、キャッシュ、メモリ予算はMetaroom側の責務。
