@@ -48,7 +48,7 @@ GitHub上の登録箇所を検索し、少なくとも次の利用を確認し�
 - **idle**: 描画要求も継続活動もない。Animation Loopを停止し、次の要求を待つ。
 - **force continuous**: 開発・ベンチマーク用。通常のアイドル停止を無効にする。ユーザー指定FPSやXRなど別の制約は別途尊重する。
 
-アプリ側の公開API名・配置・引数は未確定。現時点では `src/render-scheduler.js` に次の内部プリミティブを実装した。
+内部状態管理は `src/render-scheduler.js` に置き、利用側には `app.invalidate()` / `app.keepRendering(reason)` と Plugin context の同名APIを公開する。
 
 ```js
 const scheduler = createRenderScheduler();
@@ -59,11 +59,11 @@ const release = scheduler.keepRendering('avatar-animation');
 release();
 ```
 
-`consume()` は1回分の要求だけを消費し、Leaseが残っていれば `needsFrame` はtrueのままになる。`activeReasons` と `activeLeaseCount` は診断用。単体テストは `test/render-scheduler.test.mjs` に置く。この段階では `app` / Plugin contextへ公開せず、描画ループも制御しない。
+`consume()` は1回分の要求だけを消費し、Leaseが残っていれば `needsFrame` はtrueのままになる。`activeReasons` と `activeLeaseCount` は診断用。単体テストは `test/render-scheduler.test.mjs` に置く。Schedulerの状態はアプリとPlugin contextから利用できる。描画ループ自体の停止・再起動はまだ制御しない。
 
-継続理由は解放関数を返すLease方式を候補とする。二重解放に安全で、Plugin unload時にも解放できるようにする。理由文字列はデバッグ表示用であり、正しさの判定には使わない。Leaseの解放漏れを調べられる診断を用意する。
+継続理由は解放関数を返すLease方式とする。二重解放に安全で、Plugin contextから取得したLeaseはPlugin unload時に解放する。理由文字列はデバッグ表示用であり、正しさの判定には使わない。Leaseの解放漏れを調べられる診断を用意する。
 
-API名・配置・引数は未確定。個々のObjectに汎用ComponentやInterfaceを一律追加しない。実際に必要なRuntime/Plugin consumerを確認してから契約を決める。
+APIの配置はアプリ/Plugin contextに限定する。個々のObjectに汎用ComponentやInterfaceを一律追加しない。実際に必要なRuntime/Plugin consumerを確認してから契約を決める。
 
 ### 現在の接続範囲
 
