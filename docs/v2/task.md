@@ -37,7 +37,7 @@
 | V2-09 / 着手可 | Plugin/Action契約の見える化、最小Manifest・Platform API Version適合検査、Core/標準付属Plugin公開APIの安定性区分、最小Plugin例、診断、登録と購読のScope。 | V2-02と並行。A8/A9/A11、[Extensions](extensions.md)・[Compatibility](compatibility.md)・[UI](ui-architecture.md)。不一致はコード実行前に検査し、停止失敗時も他のScopeとデータを壊さない。 |
 | V2-10 / 待機 | 第三者向け小Worldテンプレート・再利用Plugin。独立した作成・実行・共有。将来の適合試験用に公開APIのみを利用するリリースfixtureを固定し、Core/標準付属Pluginの内部変更後も修正なしで動くか検証。 | V2-03〜09の必要部分、A9。新規コンテキストから公開入口のみを用いて追加でき、現行との読込量/成功/手戻りを比較。 |
 | V2-11 / 待機 | MVP受入・配布レビュー（対応環境、性能、互換、失敗、権限、データ、文書）。 | A1–A11の証拠、実機・実通信・制作者試験、基準値を確定。未確認を明示、重大問題を解決するまで完了にしない。 |
-| V2-12 / 実施中 | Scheduler/Lease接続に加え、Remote Avatarの時間依存Presentation、LODを崩さない受信直後の評価、自動まばたきの次回境界タイマーを実装。Player側はローカルまばたき中だけLeaseを保持する。Remote Playbackは壁時計ベースの進行を選択でき、通常の手動dt経路は維持。Animation Loop自体はまだ停止しない。 | [Rendering](rendering.md)、V2-02。残るframe/Player/Plugin consumer移行、停止・再開・Plugin unload・XR・撮影・Context復帰の回帰試験。部分更新は別Prototypeとして効果を測定。 |
+| V2-12 / 実施中 | Schedulerに汎用の `scheduleAt(time)` / `scheduleIn(delay)` を追加し、app/Plugin contextへ公開。Plugin unload時の予約取消も接続。まばたきはその最初の利用例。Remote Avatarの時間依存Presentation、LODを崩さない受信直後の評価、壁時計ベースPlaybackも実装。Animation Loop自体はまだ停止しない。 | [Rendering](rendering.md)、V2-02。残るframe/Player/Plugin consumer移行、停止・再開・Plugin unload・XR・撮影・Context復帰の回帰試験。一般Scene ObjectのOcclusion Cullingは未実装で別途評価。部分更新も別Prototypeとして効果を測定。 |
 
 **次の具体作業**: V2-05/06の基準WorldはNodeとHeadless Chromeで合格。次は同じWorldAction/SnapshotをV2-08の単一Host共有に接続し、送信元・Authority・要求ID・順序・再接続を検証する。V2-03の残る接近経路・未管理対象の識別は別途検証し、Worldの正本・変更・保存・共有を優先する。全既存Pluginの移行や実機・制作コストは未検証。
 
