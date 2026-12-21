@@ -978,22 +978,27 @@ export function createPlayer(
     dispose() {
       if (disposed) return false;
       disposed = true;
-      stopPresentationActivity();
-      areaWarmup.dispose?.();
-      playerInput?.dispose?.();
-      joystick?.dispose?.();
-      keyboard.dispose?.();
-      look.dispose?.();
-      touchUi.dispose?.();
-      keyboardLock.dispose?.();
-      faceTracking.dispose?.();
-      interaction?.dispose?.();
-      facePreview.dispose?.();
-      avatar.dispose?.();
-      for (const remove of lifecycleListeners.splice(0).reverse()) remove();
-      crosshair?.remove();
-      group.removeFromParent();
-      app.provide?.('player', null);
+      const failures = [];
+      const attempt = (fn) => {
+        try { fn(); } catch (error) { failures.push(error); }
+      };
+      attempt(stopPresentationActivity);
+      attempt(() => areaWarmup.dispose?.());
+      attempt(() => playerInput?.dispose?.());
+      attempt(() => joystick?.dispose?.());
+      attempt(() => keyboard.dispose?.());
+      attempt(() => look.dispose?.());
+      attempt(() => touchUi.dispose?.());
+      attempt(() => keyboardLock.dispose?.());
+      attempt(() => faceTracking.dispose?.());
+      attempt(() => interaction?.dispose?.());
+      attempt(() => facePreview.dispose?.());
+      attempt(() => avatar.dispose?.());
+      for (const remove of lifecycleListeners.splice(0).reverse()) attempt(remove);
+      attempt(() => crosshair?.remove());
+      attempt(() => group.removeFromParent());
+      attempt(() => app.provide?.('player', null));
+      if (failures.length) throw new AggregateError(failures, 'Player disposal was incomplete');
       return true;
     }
   };
