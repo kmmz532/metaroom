@@ -444,7 +444,10 @@ export default function screen(options = {}) {
         }
         return drawn ? result : draw();
       });
-      context.on('frame', api.update);
+      // Project DOM-backed screens before the main render; keep the legacy
+      // post-frame callback for custom app loops that do not use createPlayer.
+      context.on('player:render', api.update, { active: () => false });
+      context.on('frame', api.update, { active: () => false });
       return api;
     }
   };
