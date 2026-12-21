@@ -1,33 +1,35 @@
 # Portal Aperture Visibility Experiment
 
-This is an isolated Three.js fixture for measuring whether a **real rectangular opening** overlaps the camera frustum.
+This isolated Three.js fixture measures whether rectangular room openings overlap the camera frustum and whether further openings are visible through ancestor openings.
 
 ## Run
 
 From the repository root:
 
 ```sh
-npm install
-npx vite experiments/portal-visibility
+npm run portal:visibility
 ```
 
-Open the local URL printed by Vite. Drag to rotate the camera and use the wheel to zoom. The two destination Areas are placed behind actual openings in the back wall.
+Drag to rotate the camera and use the wheel to zoom. The fixture contains a main room, two first-level destination rooms, and a nested room behind a second real opening in the west room.
 
 ## Scope and safety
 
-- Measures direct Portal apertures connected to the fixed current Area (`main`) only.
-- Uses homogeneous clip-space polygon clipping against the camera's six clip planes.
-- Does not test occlusion by walls, doors, furniture, or other geometry.
-- Does not recursively traverse through a visible aperture. Correct recursive traversal needs a view frustum clipped by each parent aperture; an ordinary camera frustum would create false positives.
+- Traverses Portal links from the fixed current Area (`main`) up to a bounded depth.
+- Clips each candidate opening against the camera frustum, every ancestor opening's side planes, and the ancestor opening plane.
+- Keeps separate clipping volumes for different traversal paths; reaching the same Area through another opening must not reuse an unrelated path's view volume.
+- Reports unknown aperture metadata conservatively and traverses it without adding a new clipping cone.
+- Does not test occlusion by opaque walls, doors, furniture, transparent surfaces, or other scene geometry.
 - Does not hide or change any Area Group. All Areas remain rendered at all times.
-- Missing/invalid aperture metadata is reported separately and treated as a conservative candidate by the measurement helper.
+- This is a measurement prototype, not a production Occlusion Culling implementation.
 
-The outline color is only a diagnostic overlay: green means the aperture polygon overlaps the camera clip volume, and grey means it does not.
+The outline color is diagnostic only: green means the opening overlaps the inherited view volume; grey means it does not. The overlay does not affect Area visibility.
 
 ## Automated tests
 
 ```sh
 node --test test/portal-visibility.test.mjs
 ```
+
+Tests cover single and nested openings, partial frustum overlap, parent-aperture clipping, unknown/malformed apertures, cycles, and traversal limits. A dedicated GitHub Actions workflow also runs these tests and builds the fixture.
 
 This experiment is not wired into the application runtime and does not change the existing Portal or Area APIs.
