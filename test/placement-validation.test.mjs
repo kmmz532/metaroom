@@ -28,3 +28,14 @@ test('spawn overlap, waiver rules and tight clearance', () => {
     [{ id: 'side', min: [0.5, 3.9, 0.4], max: [1.2, 4.3, 1.2] }]);
   assert.equal(oneFree[0].severity, 'warning');
 });
+
+test('collider height audit counts unspecified heights', async () => {
+  const { auditColliderHeights } = await import('../src/world/placement.js');
+  const result = auditColliderHeights([
+    { id: 'wall', fullHeight: true },
+    { id: 'table', topY: 0.8 },
+    { id: 'guard' },
+    { minX: 0 }
+  ]);
+  assert.deepEqual(result, { total: 4, unspecified: 2, ids: ['guard', null] });
+});

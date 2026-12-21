@@ -49,3 +49,17 @@ export function checkPlacement(requirements, colliders, { radius = 0.35, height 
   }
   return issues;
 }
+
+// Audit existing colliders for unspecified height (the casino guard
+// accident: omitted minY/height defaults to endless). Report only;
+// enforcement is staged after the count is known.
+export function auditColliderHeights(colliders) {
+  const unspecified = colliders.filter(collider =>
+    collider.minY === undefined && collider.height === undefined &&
+    collider.topY === undefined && collider.fullHeight !== true);
+  return {
+    total: colliders.length,
+    unspecified: unspecified.length,
+    ids: unspecified.map(collider => collider.id ?? null)
+  };
+}
