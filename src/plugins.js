@@ -245,6 +245,10 @@ export function createPluginHost(services = {}) {
     // services は後から追加されることがある（createPlayer の player など）ため、コピーせずに参照する
     return Object.assign(Object.create(services), {
       id,
+      // Rendering activity is owned by the host. A plugin's continuous lease is
+      // automatically released when the plugin is unloaded.
+      ...(typeof services.keepRendering === 'function' ? { keepRendering: track(services.keepRendering) } : {}),
+      ...(typeof services.invalidate === 'function' ? { invalidate: services.invalidate } : {}),
       hooks: {
         on: track(timed(hooks.on)),
         emit: hooks.emit,
