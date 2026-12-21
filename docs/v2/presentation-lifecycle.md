@@ -12,7 +12,7 @@
 
 - `app.stop()` は一時停止。Simulation ClockとRender Loopを停止するが、UI・Plugin・入力・Schedulerの予約は保持し、`app.start()` で再開できる。
 - `app.dispose()` は最終終了。二重呼び出しを無害化し、Simulation / Render Loopを停止した後、Radial MenuとDialogを閉じ、Pluginを先にUnloadして依存処理を止めた後、Player、Render Scheduler、Frame UI、Dialog要素、Rendererの順に解放する。
-- Playerの破棄はArea WarmupのGeneratorを中断し、入力・Pointer Lock・Pinch・Joystick・Keyboard Lock・Avatar Loaderの資源を解放する。
+- Playerの破棄はArea WarmupのGeneratorを中断し、入力・Pointer Lock・Pinch・Joystick・Keyboard Lock・写真モード・顔追跡・近接操作を解放する。Avatar Loaderは進行中の準備/読み込みの継続を抑止し、読み込みUIとAvatar資源を解放する。
 - Plugin Hostの破棄は依存元から順にUnloadし、登録・Lease・予約を解放する。非同期setup完了後に遅れて登録された解除可能な処理も、Pluginが既にUnload済みなら直ちに解除する。
 - Render Schedulerの破棄は予約Timer・Lease・単発描画要求をすべて破棄する。通常の `stop()` ではこれらを保持する。
 
