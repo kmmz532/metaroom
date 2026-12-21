@@ -48,7 +48,8 @@ export function createCharacter({
   resolveEmote = () => null,
   onStep = noop,
   movement: movementOptions = {},
-  sitting: sittingOptions = {}
+  sitting: sittingOptions = {},
+  now = () => performance.now()
 } = {}) {
   const gait = createGait({ onStep });
   const emote = createEmoteState();
@@ -119,7 +120,9 @@ export function createCharacter({
   // ---- 入力: 通信 ----
   let received = null; // 最後に届いた状態 { position, heading, pose, action, at, time }
   let shown = null; // 表示している状態 { pose, action, age }。届いたものより少し遅れる
-  const playback = createPlayback();
+  let shownAt = now();
+  let realtimeFollow = false;
+  const playback = createPlayback({ now });
   const footsteps = {};
   function receive({ p, pose, action, time = performance.now() }, at = performance.now()) {
     const first = !received;
@@ -136,17 +139,19 @@ export function createCharacter({
     actor.rotation.y = from.heading + wrapAngle(to.heading - from.heading) * k;
     const pose = from.pose && to.pose ? from.pose.map((v, i) => (i === 7 ? v + phaseStep(v, to.pose[7]) * k : v + (to.pose[i] - v) * k)) : from.pose;
     shown = { pose, action: from.action, age };
+    shownAt = now();
   }
   // 歩行の位相は進む方へ変える。半周を超えて進んだ分を、逆向きの動きにしない
   function phaseStep(from, to) {
     const step = wrapAngle(to - from);
     return step < -0.1 ? step + Math.PI * 2 : step;
   }
-  function follow(dt) {
-    const now = playback.advance(dt);
-    if (!now) return;
-    show(now.from, now.to, now.mix, now.age);
-    for (const { action, pose, time } of now.advanced) {
+  function follow(dt, realtime = false) {
+    realtimeFollow = realtime;
+    const current = realtime ? playback.advanceTo() : playback.advance(dt);
+    if (!current) return;
+    show(current.from, current.to, current.mix, current.age);
+    for (const { action, pose, time } of current.advanced) {
       const side = nextRemoteFootstep(footsteps, action?.steps, time);
       if (side !== null) onStep(pose?.[5] ?? 0, side);
     }
@@ -173,7 +178,8 @@ export function createCharacter({
     };
   }
   // action() の時刻からの経過（秒）。届いた動作は、次に届くまで時間だけを進める
-  const actionAge = () => shown?.age ?? 0;
+  const actionAge = () =>
+    shown ? shown.age + (realtimeFollow ? Math.max(0, now() - shownAt) / 1000 : 0) : 0;
   function place(ref) {
     const target = ref.actor || ref.root;
     target.position.copy(actor.position);
