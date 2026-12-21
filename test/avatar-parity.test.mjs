@@ -328,3 +328,17 @@ test('remote presentation remains active for MToon UV animation only when a spee
   assert.equal(animated.update(1 / 60), true);
   assert.equal(still.update(1 / 60), false);
 });
+
+test('remote avatar exposes its next auto-blink deadline through the shared sampler', () => {
+  const root = new THREE.Group();
+  const controller = new AvatarController({ root, actor: root });
+  controller.expressionTargets = new Map([['blink', 'blink']]);
+  controller.lastAction = { blink: true, blinkClock: [1234, 0] };
+  controller.lastActionAge = 0;
+  const delay = controller.nextAutoBlinkIn();
+  assert.ok(delay > 0 && delay < 8500, String(delay));
+  assert.equal(controller.nextAutoBlinkIn(), delay, 'the cached deadline does not drift');
+  controller.lastAction.blink = false;
+  assert.equal(controller.nextAutoBlinkIn(), null);
+  assert.equal(controller.isAutoBlinking(), false);
+});
