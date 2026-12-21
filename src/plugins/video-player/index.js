@@ -86,6 +86,7 @@ export default function videoPlayer() {
           video.remove();
         }
         if (playing.delete(id)) screens.clear(id);
+        context.invalidate?.();
       }
 
       async function requestStop(id) {
@@ -170,6 +171,7 @@ export default function videoPlayer() {
           if (!shared) video.play().catch(failed);
         }
         if (follower) followers.set(id, follower);
+        context.invalidate?.();
         return true;
       }
 
@@ -510,6 +512,15 @@ export default function videoPlayer() {
         } else clearInterval(timer);
       }
 
+      const hasVisiblePlayback = () => [...playing].some(id => {
+        if (!isShown(screens.get(id)?.mesh)) return false;
+        const video = videos.get(id);
+        if (video) return !video.paused;
+        const state = sharedState(id);
+        // Third-party iframe playback has no native paused state; keep it
+        // rendering while its screen is visible rather than risk freezing it.
+        return state ? !state.paused : Boolean(screens.get(id)?.element);
+      });
       let lastSync = 0;
       context.on('frame', () => {
         const now = Date.now();
@@ -523,7 +534,7 @@ export default function videoPlayer() {
           lastSync = now;
           for (const [id, follower] of followers) if (operating?.id !== id && !videos.get(id)?.controls) follower.sync();
         }
-      });
+      }, { active: hasVisiblePlayback });
       context.onDispose(() => {
         exitOperation();
         window.removeEventListener('keydown', escapeOperation);
