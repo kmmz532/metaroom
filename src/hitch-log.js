@@ -1,8 +1,8 @@
 // 画面が引っかかったフレームの記録。再発に気づき、原因を絞り込むために使う。
 // app.hitches() で一覧を返し、フック frame:hitch（通知）で知らせる。?debug を付けるとコンソールにも出す。
-//   { at, gap, work, programs, textures }
+//   { at, gap, work, programs, textures, error? }
 //   at: 時刻（ms）/ gap: 前のフレームからの間隔 / work: そのフレームの処理時間
-//   programs・textures: 間に増えたシェーダーとテクスチャの数（0 でなければ、表示の直前に作っていることが原因の候補）
+//   programs・textures: 間に増えたシェーダーとテクスチャの数 / error: フレーム内で起きた例外（記録後に再送出）
 const WORK_MS = 50;
 const GAP_MS = 100;
 const LIMIT = 100;
