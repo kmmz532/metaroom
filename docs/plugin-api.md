@@ -476,6 +476,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | 上部の行 | 直近1秒のfps（描画を間引いている間は `idle`）、最長のフレーム間隔、CPU・描画・GPUの時間、描画呼び出し、三角形、JavaScriptのメモリー |
 | `[perf]` | エリアごとの平均・95パーセンタイル・最大。`interval` は間引いていないフレームの間隔、`cpu` は1フレームの処理全体、`render` はそのうちの描画の命令、`gpu` はGPUの処理時間、`calls`・`ktris` は鏡・水面・影を含む1フレームの合計、`scopes` は `render:frame` の計測ラッパーを通った回数 |
 | `[plugins]` | プラグインごとの1フレームあたりの平均・p95・最大。ほかのプラグインを呼び出した分は除く。`callMax` は単発Hook計測の最大値 |
+| `[longtasks]` | PerformanceObserver対応環境で検出した50 ms以上のLong Taskの開始時刻と継続時間。詳細計測中のみ記録する |
 | `[hitches]` | 停止したフレームの記録（`frame:hitch` と同じ） |
 | `[seconds]` | 1秒ごとの値（CSV） |
 | `[scene]` | 見えている物の数と、三角形の多い順の内訳。コピー・保存のときだけ調べる |
