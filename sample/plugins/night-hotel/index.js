@@ -1811,10 +1811,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         retry.hidden = !(s.phase==='failed'&&readyResult&&authority()&&!context.app.modal.isOpen());
         resultButton.hidden = !readyResult;
         if(readyResult&&!resultShown&&!context.app.modal.isOpen()&&!travel) resultShown=openResult();
-      });
+      }, { active: () => inHotel() || Boolean(pending) || Boolean(travel) });
       const doorCamera=createDoorCamera();
       let cameraDt=0;
-      hooks.on('player:before-update',(dt)=>{cameraDt=dt;});
+      hooks.on('player:before-update',(dt)=>{cameraDt=dt;}, { active: () => inHotel() || Boolean(travel) });
       hooks.on('player:render', () => {
         if (!inHotel()) { doorCamera.reset(); return; }
         // Only the local third-person camera uses cutaway walls. Geometry and
@@ -1911,7 +1911,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if (!remotes.some((remote) => remote.id === id)) { prop.dispose(); remoteLights.delete(id); }
           else prop.hide();
         }
-      });
+      }, { active: () => inHotel() || Boolean(travel) });
       context.onDispose(() => {
         fearExpression.setBreathing(false);
         fearExpression.set(false);
