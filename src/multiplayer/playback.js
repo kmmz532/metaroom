@@ -22,6 +22,7 @@ export function createPlayback({ now = () => performance.now() } = {}) {
     lastNow = time;
   }
   let play = null; // 再生している位置（送り手の時計）
+  let lastPresentedClock = 0;
   let buffer = [];
   let arrivals = []; // { clock, offset: 受け取る側と送り手の時計の差, gap: 前の状態との間隔 }
 
@@ -46,6 +47,8 @@ export function createPlayback({ now = () => performance.now() } = {}) {
     return clock - offset - Math.max(MIN_DELAY, Math.min(MAX_DELAY, needed));
   }
   function present() {
+    const ms = Math.max(0, clock - lastPresentedClock);
+    lastPresentedClock = clock;
     if (!buffer.length) return null;
     const goal = target();
     const first = play === null;
