@@ -440,5 +440,9 @@
   "sample.aiTest.network.status.cableColor": "Cable is now {color}.",
   "sample.aiTest.network.status.pingNoLink": "Connect a device to the switch first.",
   "sample.aiTest.network.status.pingRunning": "Measuring… packets are flowing.",
-  "sample.aiTest.network.status.pingResult": "LINK {mbps} Mbps ・ {latency} ms"
+  "sample.aiTest.network.status.pingResult": "LINK {mbps} Mbps ・ {latency} ms",
+  "sample.aiTest.network.packet.name": "Packet delivery ({score} delivered)",
+  "sample.aiTest.network.packet.verb": "Deliver at {node}",
+  "sample.aiTest.network.status.packetHit": "Delivered! {score} total ・ streak {streak}",
+  "sample.aiTest.network.status.packetMiss": "The destination is {node}. Time it again."
 }

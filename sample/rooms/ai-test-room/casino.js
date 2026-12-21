@@ -240,6 +240,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   let chips = 100;
   let jackpot = 300;
   let slotBet = 10;
+  let freeSpins = 0;
   let boardMesh;
   let lastResult = '—';
   const updateBoard = () => {
@@ -418,16 +419,19 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
       reach: false, winFlash: 0, dx, index: i });
     exhibit('ai-casino-slot-' + i, () => ({
       target: { x: x + dx, z: z - 23.30 }, reach: 1.5,
-      name: theme.name + 'スロット ' + (i + 1) + '号機', verb: '回す ・ ' + slotBet + '枚',
+      name: theme.name + 'スロット ' + (i + 1) + '号機',
+      verb: freeSpins > 0 ? 'FREE回転 ・ 残り' + freeSpins + '回' : '回す ・ ' + slotBet + '枚',
       run: () => {
         const slot = slotReels[i];
-        if (chips < slotBet) { updateBoard(); return; }
+        const cost = freeSpins > 0 ? 0 : slotBet;
+        if (chips < cost) { updateBoard(); return; }
         if (!tryStartCasinoSlotSpin(slot, 3.1)) {
                     updateBoard();
           return;
         }
-        chips -= slotBet;
-        jackpot += slotBet / 5;
+        if (cost === 0) freeSpins--;
+        chips -= cost;
+        jackpot += cost / 5;
         const roll = Array.from({ length: 3 }, () => Math.floor(Math.random() * 7));
         const isJackpot = roll.every(v => v === 0);
         const scale = slotBet / 10;
@@ -442,8 +446,11 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
         slot.reelDelays = [0, 0.25, slot.reach ? 1.35 : 0.5];
         slot.winFlash = payout > 0 ? 1.6 : 0;
         const shown = roll.map(v => symbols[v]).join(' ');
+        // Three stars award a round of free spins on any machine.
+        if (roll.every(v => v === 1)) freeSpins += 5;
         lastResult = isJackpot ? shown + ' ジャックポット！ +' + payout
-          : payout > 0 ? shown + ' +' + payout : shown;
+          : roll.every(v => v === 1) ? shown + ' FREE回転 +5回！'
+            : payout > 0 ? shown + ' +' + payout : shown;
         slot.spinTargets = roll.map((symbolIndex, reelIndex) => ({
           from: slot.reels[reelIndex].rotation.x,
           to: slotStopRotation(symbolIndex, slot.reels[reelIndex].rotation.x, 3 + reelIndex, symbols.length)
@@ -530,6 +537,43 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
     { label: '緑の0', pay: 36, test: n => n === 0 }
   ];
   let rouletteBet = 0;
+  const rouletteHistory = [];
+  const historyCanvas = document.createElement('canvas');
+  historyCanvas.width = 640; historyCanvas.height = 96;
+  const historyCtx = historyCanvas.getContext('2d');
+  const historyTexture = new THREE.CanvasTexture(historyCanvas);
+  historyTexture.colorSpace = THREE.SRGBColorSpace;
+  const drawRouletteHistory = () => {
+    historyCtx.fillStyle = '#172630';
+    historyCtx.fillRect(0, 0, 640, 96);
+    historyCtx.strokeStyle = '#d6ad65';
+    historyCtx.lineWidth = 4;
+    historyCtx.strokeRect(4, 4, 632, 88);
+    historyCtx.fillStyle = '#f4e4c5';
+    historyCtx.font = 'bold 30px sans-serif';
+    historyCtx.textAlign = 'left';
+    historyCtx.fillText('履歴', 22, 62);
+    rouletteHistory.slice(-8).forEach((n, i) => {
+      const cx = 130 + i * 62;
+      historyCtx.fillStyle = n === 0 ? '#0d7a58' : redNumbers.has(n) ? '#b51f3c' : '#20202a';
+      historyCtx.beginPath();
+      historyCtx.arc(cx, 48, 26, 0, Math.PI * 2);
+      historyCtx.fill();
+      historyCtx.strokeStyle = '#f4e4c5';
+      historyCtx.lineWidth = 2;
+      historyCtx.stroke();
+      historyCtx.fillStyle = '#fff8e8';
+      historyCtx.font = 'bold 26px sans-serif';
+      historyCtx.textAlign = 'center';
+      historyCtx.fillText(String(n), cx, 58);
+    });
+    historyTexture.needsUpdate = true;
+  };
+  drawRouletteHistory();
+  const historyBoard = addMesh(new THREE.PlaneGeometry(2.6, 0.39),
+    new THREE.MeshBasicMaterial({ map: historyTexture }), -18, 2.05, -19.75);
+  historyBoard.castShadow = false;
+  box(-18, 1.62, -19.82, 0.08, 0.55, 0.08, gold);
   const rouletteBetChips = [];
   const addRouletteBetChip = (point) => {
     const from = new THREE.Vector3(x - 17.2, 1.55, z - 15.45);
@@ -565,6 +609,8 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
       const bet = rouletteBets[rouletteBet];
       const win = bet.test(n) ? 10 * bet.pay : 0;
       chips += win;
+      rouletteHistory.push(n);
+      drawRouletteHistory();
       lastResult = 'ルーレット ' + n + (win ? ' 的中 +' + win : '');
       const chipTarget = new THREE.Vector3(x - 17.2, 1.18, z - 16.25);
       casinoAnimations.play('rouletteBet', {
@@ -688,9 +734,10 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
     }
     const p = scoreHand(blackjack.player), d = scoreHand(blackjack.dealer);
     const natural = blackjack.player.length === 2 && p === 21;
+    const stake = blackjack.doubled ? 2 : 1;
     const payout = p > 21 ? 0
       : natural && d !== 21 ? 25
-        : d > 21 || p > d ? 20 : p === d ? 10 : 0;
+        : d > 21 || p > d ? 20 * stake : p === d ? 10 * stake : 0;
     chips += payout;
     lastResult = 'BJ 自分' + p + ' 対 ' + d + (payout ? ' +' + payout : ' 負け');
     dealer.deal();
@@ -752,6 +799,24 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
     run: () => {
       if (blackjack?.phase === 'player') settleBlackjack();
       else updateBoard();
+    }
+  }));
+
+  exhibit('ai-casino-blackjack-double', () => ({
+    target: { x: x - 12.6, z: z - 15.0 }, reach: 1.8,
+    name: 'ブラックジャック ダブルダウン',
+    verb: blackjack?.phase === 'player' && blackjack.player.length === 2
+      ? 'ダブルダウン ・ +10枚で1枚だけ' : '最初の2枚で使える',
+    run: () => {
+      if (blackjack?.phase !== 'player' || blackjack.player.length !== 2 || chips < 10) {
+        updateBoard();
+        return;
+      }
+      chips -= 10;
+      blackjack.doubled = true;
+      blackjack.player.push(1 + Math.floor(Math.random() * 13));
+      showCard('player', blackjack.player.length - 1);
+      settleBlackjack();
     }
   }));
 
@@ -1025,6 +1090,119 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   torus(-6.35, 0.035, -18, 0.82, 0.035, paleGold);
   torus(-6.35, 0.038, -18, 0.62, 0.018, gold);
 
+  // A prize wheel on the west wall: ten chips a spin, up to 100 back.
+  const wheelPrizes = [0, 20, 0, 50, 10, 0, 100, 20, 0, 30, 10, 0];
+  const wheelColors = ['#263c43', '#0d7a58', '#263c43', '#7a2440', '#1d5f8a',
+    '#263c43', '#b8860b', '#0d7a58', '#263c43', '#5b3a8a', '#1d5f8a', '#263c43'];
+  box(-28.35, 0.75, -12, 0.5, 1.5, 0.5, dark);
+  box(-28.35, 0.12, -12, 0.9, 0.24, 0.9, gold);
+  const wheel = addMesh(new THREE.CircleGeometry(1.12, 48),
+    new THREE.MeshBasicMaterial({
+      map: canvasTexture(512, 512, (ctx, w, h) => {
+        const cx = w / 2, cy = h / 2, radius = w / 2 - 6;
+        const seg = Math.PI * 2 / wheelPrizes.length;
+        wheelPrizes.forEach((prize, i) => {
+          ctx.fillStyle = wheelColors[i];
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, radius, -Math.PI / 2 + (i - 0.5) * seg, -Math.PI / 2 + (i + 0.5) * seg);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#d6ad65';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(i * seg);
+          ctx.fillStyle = prize === 100 ? '#ffd166' : '#fff8e8';
+          ctx.font = 'bold 40px Georgia';
+          ctx.textAlign = 'center';
+          ctx.fillText(prize ? String(prize) : '×', 0, -radius + 58);
+          ctx.restore();
+        });
+        ctx.fillStyle = '#d6ad65';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 44, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#4a2c14';
+        ctx.font = 'bold 34px Georgia';
+        ctx.textAlign = 'center';
+        ctx.fillText('★', cx, cy + 12);
+      })
+    }), -28.05, 2.05, -12, Math.PI / 2);
+  wheel.castShadow = false;
+  const wheelRim = addMesh(new THREE.TorusGeometry(1.14, 0.045, 10, 64), gold, -28.05, 2.05, -12);
+  wheelRim.rotation.y = Math.PI / 2;
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * Math.PI * 2;
+    addMesh(new THREE.SphereGeometry(0.04, 8, 6), bulbMaterials[i % 2],
+      -27.98, 2.05 + Math.sin(a) * 1.26, -12 + Math.cos(a) * 1.26);
+  }
+  const pointer = addMesh(new THREE.ConeGeometry(0.09, 0.26, 4), rubyGlow, -27.95, 3.32, -12);
+  pointer.rotation.x = Math.PI;
+  let wheelSpin = null;
+  let wheelAngle = 0;
+  exhibit('ai-casino-wheel', () => ({
+    target: { x: x - 26.6, z: z - 12 }, reach: 1.9,
+    name: 'ラッキーホイール',
+    verb: wheelSpin ? '回転中…' : '回す ・ 10枚（最大100）',
+    run: () => {
+      if (wheelSpin || chips < 10) { updateBoard(); return; }
+      chips -= 10;
+      const index = Math.floor(Math.random() * wheelPrizes.length);
+      const seg = Math.PI * 2 / wheelPrizes.length;
+      const target = wheelAngle + Math.PI * 10 - index * seg -
+        ((wheelAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      wheelSpin = { from: wheelAngle, to: target, elapsed: 0, duration: 3.6, prize: wheelPrizes[index] };
+      lastResult = 'ホイール回転中…';
+      updateBoard();
+    }
+  }));
+
+  // Confetti cannon by the entrance, purely for celebration.
+  box(-8.6, 0.45, -14.2, 0.42, 0.9, 0.42, dark);
+  const cannonBarrel = addMesh(new THREE.CylinderGeometry(0.13, 0.17, 0.7, 14), gold, -8.6, 1.12, -14.2);
+  cannonBarrel.rotation.z = -0.5;
+  const confettiCount = 220;
+  const confettiPositions = new Float32Array(confettiCount * 3);
+  const confettiColors = new Float32Array(confettiCount * 3);
+  const confettiVelocity = new Float32Array(confettiCount * 3);
+  const confettiPalette = [[1, 0.35, 0.5], [1, 0.82, 0.4], [0.37, 0.83, 0.75],
+    [0.49, 0.83, 0.99], [0.65, 0.55, 0.98], [0.62, 0.89, 0.73]];
+  for (let i = 0; i < confettiCount; i++) {
+    confettiPositions[i * 3 + 1] = -5;
+    const color = confettiPalette[i % confettiPalette.length];
+    confettiColors.set(color, i * 3);
+  }
+  const confettiGeometry = new THREE.BufferGeometry();
+  confettiGeometry.setAttribute('position', new THREE.BufferAttribute(confettiPositions, 3));
+  confettiGeometry.setAttribute('color', new THREE.BufferAttribute(confettiColors, 3));
+  const confetti = new THREE.Points(confettiGeometry, new THREE.PointsMaterial({
+    size: 0.07, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false
+  }));
+  confetti.frustumCulled = false;
+  group.add(confetti);
+  let confettiLife = 0;
+  exhibit('ai-casino-confetti', () => ({
+    target: { x: x - 8.6, z: z - 13.0 }, reach: 1.7,
+    name: '紙吹雪キャノン',
+    verb: '撃つ（無料）',
+    run: () => {
+      confettiLife = 3.2;
+      for (let i = 0; i < confettiCount; i++) {
+        confettiPositions[i * 3] = x - 8.45;
+        confettiPositions[i * 3 + 1] = 1.35;
+        confettiPositions[i * 3 + 2] = z - 14.2;
+        confettiVelocity[i * 3] = 0.8 + Math.random() * 2.2;
+        confettiVelocity[i * 3 + 1] = 2.6 + Math.random() * 2.4;
+        confettiVelocity[i * 3 + 2] = (Math.random() - 0.5) * 2.6;
+      }
+      confettiGeometry.attributes.position.needsUpdate = true;
+      lastResult = '紙吹雪！';
+      updateBoard();
+    }
+  }));
+
   exhibit('ai-casino-cashier', () => ({
     target: { x: x - 9.6, z: z - 21.4 }, reach: 1.6,
     name: '両替カウンター',
@@ -1228,6 +1406,34 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
       coinMaterial.opacity = Math.max(coinLife, 0) / 1.1;
     } else if (coinMaterial.opacity) {
       coinMaterial.opacity = 0;
+    }
+    if (wheelSpin) {
+      wheelSpin.elapsed = Math.min(wheelSpin.duration, wheelSpin.elapsed + dt);
+      const progress = wheelSpin.elapsed / wheelSpin.duration;
+      const eased = 1 - Math.pow(1 - progress, 4);
+      wheelAngle = THREE.MathUtils.lerp(wheelSpin.from, wheelSpin.to, eased);
+      if (wheelSpin.elapsed >= wheelSpin.duration) {
+        chips += wheelSpin.prize;
+        lastResult = wheelSpin.prize ? 'ホイール +' + wheelSpin.prize : 'ホイール はずれ';
+        wheelSpin = null;
+        updateBoard();
+      }
+    }
+    wheel.rotation.z = wheelAngle;
+    if (confettiLife > 0) {
+      confettiLife -= dt;
+      for (let i = 0; i < confettiCount; i++) {
+        confettiVelocity[i * 3 + 1] -= dt * 2.1;
+        confettiVelocity[i * 3] *= 1 - dt * 0.7;
+        confettiVelocity[i * 3 + 2] *= 1 - dt * 0.7;
+        confettiPositions[i * 3] += confettiVelocity[i * 3] * dt +
+          Math.sin(elapsed * 6 + i) * dt * 0.35;
+        confettiPositions[i * 3 + 1] += confettiVelocity[i * 3 + 1] * dt;
+        confettiPositions[i * 3 + 2] += confettiVelocity[i * 3 + 2] * dt;
+        if (confettiPositions[i * 3 + 1] < 0.05) confettiPositions[i * 3 + 1] = 0.05;
+      }
+      confettiGeometry.attributes.position.needsUpdate = true;
+      confetti.material.opacity = Math.min(0.95, confettiLife);
     }
     dust.position.y = Math.sin(elapsed * 0.35) * 0.12;
     dust.rotation.y = Math.sin(elapsed * 0.05) * 0.02;

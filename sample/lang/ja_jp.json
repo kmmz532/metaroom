@@ -440,5 +440,9 @@
   "sample.aiTest.network.status.cableColor": "ケーブルは{color}色にした。",
   "sample.aiTest.network.status.pingNoLink": "先に機器とスイッチを接続しよう。",
   "sample.aiTest.network.status.pingRunning": "測定中… パケットが流れている。",
-  "sample.aiTest.network.status.pingResult": "LINK {mbps} Mbps ・ 遅延 {latency} ms"
+  "sample.aiTest.network.status.pingResult": "LINK {mbps} Mbps ・ 遅延 {latency} ms",
+  "sample.aiTest.network.packet.name": "パケット配達（{score}回成功）",
+  "sample.aiTest.network.packet.verb": "{node} で配達する",
+  "sample.aiTest.network.status.packetHit": "配達成功！ {score}回 ・ {streak}連続",
+  "sample.aiTest.network.status.packetMiss": "宛先は {node} だよ。タイミングを合わせよう。"
 }

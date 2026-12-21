@@ -447,6 +447,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       dx, y, dz, rotation);
   };
 
+  const missions = { connect: false, speed: false, packet: 0 };
   // Main status and instruction board above the cable station.
   const statusCanvas = document.createElement('canvas');
   statusCanvas.width = 1536;
@@ -483,6 +484,14 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       statusCtx.fillStyle = linked ? '#37d38a' : '#3d525c';
       statusCtx.fillRect(1120 + i * 15, 400 - height, 9, height);
     }
+    statusCtx.fillStyle = '#8fb8b2';
+    statusCtx.font = 'bold 38px sans-serif';
+    statusCtx.textAlign = 'left';
+    const mark = done => done ? '✓' : '□';
+    statusCtx.fillText(
+      mark(missions.connect) + ' 接続  ' + mark(missions.speed) + ' 900Mbps  ' +
+      mark(missions.packet >= 3) + ' パケット配達 ' + Math.min(missions.packet, 3) + '/3',
+      70, 462);
     statusTexture.needsUpdate = true;
   };
   const setStatus = message => {
@@ -754,6 +763,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       cableVisuals.push(pulse);
     }
     link = { a, b, curve };
+    missions.connect = true;
     cableTaken = false;
     firstEnd = null;
     cableCoil.visible = false;
@@ -863,6 +873,72 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       setStatus(text('network.status.pingRunning'));
     }
   }));
+  // Packet delivery: an orb of light runs along the mural nodes; deliver it
+  // when it reaches the highlighted destination.
+  const packetNodes = [
+    { label: 'SERVER', dx: -45.6, color: 0x7dd3fc },
+    { label: 'SWITCH', dx: -43.1, color: 0x5eead4 },
+    { label: 'ROUTER', dx: -40.6, color: 0xf472b6 },
+    { label: 'CLOUD', dx: -38.1, color: 0xffd166 }
+  ];
+  for (const node of packetNodes) {
+    const orb = addMesh(new THREE.SphereGeometry(0.14, 14, 10),
+      new THREE.MeshStandardMaterial({
+        color: node.color, emissive: node.color, emissiveIntensity: 0.7, roughness: 0.3
+      }), node.dx, 1.55, -9.55);
+    orb.castShadow = false;
+  }
+  box(-41.85, 1.55, -9.62, 8.2, 0.035, 0.035, brass);
+  const packetOrb = addMesh(new THREE.SphereGeometry(0.11, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffffff }), -45.6, 1.55, -9.45);
+  packetOrb.castShadow = false;
+  const packetGlow = addMesh(new THREE.SphereGeometry(0.2, 14, 10),
+    new THREE.MeshBasicMaterial({
+      color: 0x9ce3bc, transparent: true, opacity: 0.35,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    }), -45.6, 1.55, -9.45);
+  packetGlow.castShadow = false;
+  const targetRing = addMesh(new THREE.TorusGeometry(0.26, 0.025, 8, 40),
+    new THREE.MeshBasicMaterial({ color: 0xffd166 }), -43.1, 1.55, -9.5);
+  targetRing.castShadow = false;
+  let packetTarget = 1;
+  let packetScore = 0;
+  let packetStreak = 0;
+  exhibit('ai-network-packet', () => ({
+    target: { x: x - 41.85, z: z - 11.1 }, reach: 2.0,
+    name: text('network.packet.name', { score: packetScore }),
+    verb: text('network.packet.verb', { node: packetNodes[packetTarget].label }),
+    run: () => {
+      const nearest = packetNodes.reduce((best, node, i) =>
+        Math.abs(packetOrb.position.x - (x + node.dx)) <
+        Math.abs(packetOrb.position.x - (x + packetNodes[best].dx)) ? i : best, 0);
+      if (nearest === packetTarget) {
+        packetScore++;
+        packetStreak++;
+        missions.packet = packetScore;
+        let next = Math.floor(Math.random() * packetNodes.length);
+        if (next === packetTarget) next = (next + 1) % packetNodes.length;
+        packetTarget = next;
+        setStatus(text('network.status.packetHit',
+          { score: packetScore, streak: packetStreak }));
+      } else {
+        packetStreak = 0;
+        setStatus(text('network.status.packetMiss',
+          { node: packetNodes[packetTarget].label }));
+      }
+    }
+  }));
+  // Wifi rings ripple out of the router antennas.
+  const wifiRings = [];
+  for (let i = 0; i < 3; i++) {
+    const ring = addMesh(new THREE.TorusGeometry(0.3, 0.016, 6, 40),
+      new THREE.MeshBasicMaterial({
+        color: 0x7dd3fc, transparent: true, opacity: 0.5, depthWrite: false
+      }), -49.6, 3.5, -18.8);
+    ring.rotation.x = Math.PI / 2;
+    ring.castShadow = false;
+    wifiRings.push(ring);
+  }
   nameplate?.(-30.35, 1.35, -15.2, Math.PI / 2, 'Muse 改装');
 
   let elapsed = 0;
@@ -883,6 +959,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       if (speedTest <= 0) {
         const mbps = 820 + Math.floor(Math.random() * 170);
         const latency = 1 + Math.floor(Math.random() * 3);
+        if (mbps >= 900) missions.speed = true;
         setStatus(text('network.status.pingResult', { mbps, latency }));
       }
     }
@@ -894,5 +971,20 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       }
     }
     statusScreen.position.y = 2.46 + Math.sin(elapsed * 0.7) * 0.008;
+    const packetSpeed = 0.16 + Math.min(packetScore, 8) * 0.018;
+    const packetPhase = (elapsed * packetSpeed) % 2;
+    const packetT = packetPhase < 1 ? packetPhase : 2 - packetPhase;
+    const packetX = THREE.MathUtils.lerp(packetNodes[0].dx, packetNodes[3].dx, packetT);
+    packetOrb.position.set(x + packetX, 1.55 + Math.sin(elapsed * 5) * 0.05, z - 9.45);
+    packetGlow.position.copy(packetOrb.position);
+    packetGlow.scale.setScalar(1 + Math.sin(elapsed * 6) * 0.18);
+    targetRing.position.x = x + packetNodes[packetTarget].dx;
+    targetRing.scale.setScalar(1 + Math.sin(elapsed * 4.5) * 0.16);
+    wifiRings.forEach((ring, i) => {
+      const phase = (elapsed * 0.45 + i / 3) % 1;
+      ring.scale.setScalar(0.5 + phase * 2.6);
+      ring.position.y = 3.5 + phase * 0.5;
+      ring.material.opacity = 0.5 * (1 - phase);
+    });
   });
 }
