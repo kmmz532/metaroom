@@ -96,7 +96,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
       pendulumRunning = false;
       for (const { pivot } of pendulums) pivot.rotation.x = 0;
     }
-  });
+  }, { active: () => group.visible && pendulumRunning });
   // A wall-mounted standing-wave exhibit compares the first three harmonics.
   const waveX = 4.4, waveZ = 5.78;
   box(waveX, 1.65, waveZ, 2.5, 1.45, 0.12, frame);
@@ -166,7 +166,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     if (!group.visible || wavePaused) return;
     waveTime = (waveTime + dt) % Math.PI;
     updateWave();
-  });
+  }, { active: () => group.visible && !wavePaused });
   // A mechanical drawing exhibit traces two perpendicular oscillations.
   // Mounted on the west wall, it does not occupy the walking surface.
   const drawingZ = 0;
@@ -208,7 +208,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     if (!group.visible || drawingHeld) return;
     drawingPhase = (drawingPhase + dt * 0.35) % (Math.PI * 2);
     updateDrawing();
-  });
+  }, { active: () => group.visible && !drawingHeld });
   // A moire artwork lets visitors rotate one grating against another.
   // Both layers are mounted on the east wall, clear of the workstations.
   box(5.84, 1.65, 1.2, 0.12, 1.8, 2.1, frame);
@@ -382,7 +382,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     aliasTime -= steps * 0.18;
     aliasAngle = (aliasAngle + steps * aliasSteps[aliasMode]) % (Math.PI * 2);
     aliasWheel.rotation.x = aliasAngle;
-  });
+  }, { active: () => group.visible });
   // A cellular automaton tapestry grows a pattern from a single seed.
   // The south-west wall is clear of the entrance and central circulation.
   const tapestryX = -4.35, tapestryZ = 5.78;
@@ -468,7 +468,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     if (!group.visible) return;
     orbit.rotation.y += dt * (0.25 + mode * 0.35);
     orbit.rotation.x += dt * 0.12;
-  });
+  }, { active: () => group.visible });
   credit(0, 0.82, -41.78);
   credit(pendulumX, 2.76, pendulumZ + 0.07);
   credit(waveX, 0.78, waveZ - 0.09, Math.PI);
