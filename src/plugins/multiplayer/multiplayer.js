@@ -806,11 +806,12 @@ export function createMultiplayer({
       avatars.setHeightScale(id, a.avatarScale ?? 1);
       try {
         // 遠くにいる・画面の外にいる参加者は、姿勢の更新を間引く
+        const blinkActive = ref.controller?.isAutoBlinking?.(r.character.actionAge()) === true;
         const step = lod.due(ref, dt, {
           position: actor.position,
           height: ref.height ?? avatar.height,
           visible: actor.visible,
-          force: r.presentationDirty && actor.visible
+          force: (r.presentationDirty || blinkActive) && actor.visible
         });
         if (step > 0) {
           if (actor.visible) r.presentationDirty = false;
