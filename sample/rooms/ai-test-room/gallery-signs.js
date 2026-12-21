@@ -165,7 +165,9 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
         ctx.font = '16px sans-serif';
         for (const [label, color, py] of [
           ['HERE', '#8ab8c1', 65],
-          ['TO', '#eac77b', 105]
+          ['TO', '#eac77b', 105],
+          ['EXIT', '#a9e2c0', 132],
+          ['WEST', '#d9b9f2', 153]
         ]) {
           ctx.fillStyle = color;
           ctx.fillRect(320, py - 8, 14, 16);
@@ -189,8 +191,8 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
           ctx.fillStyle = roomId === id || roomId === from ? '#172932' : '#f0f7f7';
           ctx.font = 'bold 22px sans-serif';
           ctx.textAlign = 'center';
-        ctx.fillText(roomId, px + 34, py + 16);
-        ctx.textAlign = 'left';
+          ctx.fillText(roomId, px + 34, py + 16);
+          ctx.textAlign = 'left';
           if (roomId === 'B') {
             ctx.fillStyle = '#d9b9f2';
             ctx.beginPath();
