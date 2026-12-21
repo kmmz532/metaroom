@@ -118,6 +118,58 @@ Three.jsの標準機能を優先し、Metaroom独自コードは標準機能だ�
 - **Workerへの仕事の分割**: Worker APIはブラウザー機能。Scene Objectをそのまま安全に共有できるわけではないため、データ形式・所有権・キャンセル・転送コストを設計する。
 - **オンデマンド実行**: Three.jsのRendererは描画を実行する。何をもって描画が必要と判断し、Loopを止めて再開するかはアプリ側の責務。
 
+## 3.3 Static Batching と BatchedMesh の置き換え評価
+
+現行コードを呼び出し元・テストまで追った結果、**一括置き換えはしない。現行Static Batchingを基本として維持し、BatchedMeshは別用途で比較する**のが妥当。
+
+#### 現行Static Batchingの実際
+
+`src/static-batch.js` は、単に同じGeometryをInstancingしているわけではない。
+
+1. `freezeStatic()` で静的Objectの行列自動更新を止める。
+2. Plugin/Roomモジュールのexportから参照されるObject3Dを収集し、外部から使われるObjectを結合対象から除外する。
+3. 参照Groupや動くGroupを境界（scope）にする。動くGroupの中は、そのGroup内で独立して結合する。
+4. 静的MeshをMaterial・Shadow設定・Geometry attribute構成などでbucket分けする。
+5. 各Geometryをscope座標系へ変換してから結合し、元Meshを親から外す。
+6. `userData.bakeColor` が付いた対象Materialは色を頂点カラーへ焼き込み、異なる単色Materialも同一Batchへまとめる。
+
+このため、現行実装は**静的なMeshを実際に一つのBufferGeometryへ統合する方式**。変換後は個々のMeshのTransformや表示を独立して変更できないので、参照Object・動くObject・表示切替対象などを慎重に除外している。
+
+利用箇所はGarden、Lobby、Which Shoji。テストは色の焼き込み、Shader拡張Materialの除外、動くGroup内での結合を確認している（`test/static-batch.test.mjs`）。
+
+#### BatchedMeshとの違い
+
+| 観点 | 現行Static Batching | THREE.BatchedMesh |
+| --- | --- | --- |
+| Geometry | BufferGeometryを実際に結合 | 複数GeometryをBatch内に保持 |
+| Transform | 頂点をscope座標へ変換して焼き込む | GeometryごとのTransformを保持・更新 |
+| 同一MaterialのDraw Call | 結合Meshとして描画 | Multi-draw対応時にまとめて描画 |
+| 個別表示・Transform | 結合後は不可 | 個別Geometry単位の操作が可能 |
+| Geometryの再利用 | 結合時にGeometryを複製・統合 | 同じBatch内でGeometryを登録・管理 |
+| 異なるMaterial | bucketを分ける。BakeColor対象は色を頂点へ焼ける | 基本的にBatchごとにMaterialが必要 |
+| 管理コスト | 事前結合処理と参照除外 | Geometry ID、行列、可視状態、容量管理 |
+| 主な適性 | 完全に静的な建築・家具 | 同じMaterialで異なるGeometryをまとめ、個別操作も残したい対象 |
+
+BatchedMeshは、個別Geometryの変換や表示切替を残したまま描画をまとめたい場合に有力。一方、完全に静的なものでは、現行方式のように頂点を一つのGeometryへ結合した方が単純で、Multi-draw機能への依存もない。
+
+また、BatchedMeshを使っても、Materialの違いを越えて自由に一つのBatchにできるわけではない。現行の `bakeColor` のような色の統合をそのまま置き換えられるとも限らない。
+
+#### Metaroomコードで確認できたこと
+
+- `src/shader-warmup.js` は `mesh.isBatchedMesh` をShaderキーに含めており、BatchedMeshが存在する場合の影Shader準備を考慮している。
+- ただし、これはBatchedMeshを実際に生成・利用している証拠ではない。現行の利用箇所は検索範囲で確認できなかった。
+- `src/static-batch.js` の結合処理は、個別Objectの参照・操作・アニメーションを守るための独自ルールを含む。BatchedMeshへ変更する場合、単純なAPI置換ではなく、これらの契約を再設計する必要がある。
+
+#### 推奨する次の検証
+
+1. 現行Static BatchingをBaselineとして、同じRoom・同じカメラ・同じ端末で測る。
+2. 静的でないが同一Materialを共有する小物群など、個別表示・Transformを残したい候補を一つ選ぶ。
+3. その候補だけBatchedMeshにした実験ブランチを作り、Draw Calls、CPUフレーム時間、GPU時間、メモリ、初回構築時間を比較する。
+4. Multi-draw対応の有無が異なる端末・Browserでも比較する。
+5. 効果が明確な用途だけ採用し、現行Static Batchingは残す。
+
+現時点の判断は、**Static Batchingの置き換えではなく、BatchedMeshの適用対象を追加できるかを小さく実験する**こと。
+
 ## 4. 未実装・追加調査候補
 
 優先度は現時点の仮評価であり、採用決定ではない。
