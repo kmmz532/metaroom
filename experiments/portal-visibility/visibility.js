@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const CLIP_EPSILON = 1e-8;
-const AREA_EPSILON = 1e-10;
+const AREA_EPSILON = 0;
 
 function clipPolygon(polygon, distance) {
   if (!polygon.length) return [];
