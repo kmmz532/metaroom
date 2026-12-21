@@ -254,20 +254,29 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   directoryCtx.font = 'bold 58px sans-serif';
   directoryCtx.fillText('WEST WING', 384, 88);
   directoryCtx.fillStyle = '#9ee2dc';
-  directoryCtx.font = 'bold 42px sans-serif';
-  directoryCtx.fillText('NETWORK LAB  ←', 384, 190);
+  directoryCtx.font = 'bold 34px sans-serif';
+  directoryCtx.fillText('NETWORK LAB  /  NORTH', 384, 190);
   directoryCtx.fillStyle = '#f2c67b';
-  directoryCtx.fillText('GOLDEN HALL  ↓', 384, 284);
+  directoryCtx.fillText('GOLDEN HALL  /  SOUTH', 384, 284);
   const directoryTexture = staticCanvasTexture(directoryCanvas);
   directoryTexture.colorSpace = THREE.SRGBColorSpace;
   const directory = new THREE.Mesh(
     new THREE.PlaneGeometry(3.8, 1.9),
     new THREE.MeshBasicMaterial({ map: directoryTexture, side: THREE.DoubleSide })
   );
-  directory.position.set(x - 11.0, 2.05, z - 29.3);
+  // Keep the directory outside the promenade and garden approach, between the two routes.
+  directory.position.set(x - 13.0, 2.05, z - 29.3);
   group.add(directory);
-  box(-11.0, 1.02, -29.3, 0.22, 2.04, 0.22, dark);
-  box(-11.0, 0.12, -29.3, 0.8, 0.24, 0.8, brass);
+  const directoryBack = new THREE.Mesh(directory.geometry, directory.material);
+  directory.material.side = THREE.FrontSide;
+  directoryBack.position.copy(directory.position);
+  directoryBack.rotation.y = Math.PI;
+  directoryBack.position.z -= 0.02;
+  group.add(directoryBack);
+  box(-13.0, 1.02, -29.3, 0.22, 2.04, 0.22, dark);
+  box(-13.0, 0.12, -29.3, 0.8, 0.24, 0.8, brass);
+  solid(-13.4, -29.7, -12.6, -28.9, 0.24);
+  solid(-13.11, -29.41, -12.89, -29.19, 3.0);
 
   // Reuse the garden's masonry planters, shrubs and lanterns to soften the campus edges.
   const garden = createGardenMaterials({ loadTextures: false });
