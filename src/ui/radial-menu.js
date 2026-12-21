@@ -51,6 +51,7 @@ export function createRadialMenu({
 }) {
   const radial = { open: false, relock: false, path: [], items: [], hover: -1, cursor: { x: 0, y: 0 }, rangePointerId: null };
   const menu = el('div', '', { id: 'radial-menu', inert: true });
+  let disposed = false;
   const highlight = el('div', 'radial-highlight');
   const itemsEl = el('div', 'radial-items');
   const center = el('button', 'radial-center');
@@ -297,9 +298,7 @@ export function createRadialMenu({
   for (const type of ['pointerdown', 'touchstart']) menu.addEventListener(type, (e) => e.stopPropagation());
 
   // 開いている間は数字キーで項目を選ぶ。数値調整中は矢印キーで値を変えられる。
-  window.addEventListener(
-    'keydown',
-    (e) => {
+  const onKeyDown = (e) => {
       if (!radial.open) return;
       if (isRangeLevel()) {
         if (e.code === 'Backspace') {
@@ -336,9 +335,24 @@ export function createRadialMenu({
       if (!match) return;
       e.stopImmediatePropagation();
       choose(Number(match[1]) - 1);
-    },
-    true
-  );
+  };
+  window.addEventListener('keydown', onKeyDown, true);
 
-  return { state: radial, element: menu, open, close, toggle, back, moveCursor };
+  return {
+    state: radial,
+    element: menu,
+    open,
+    close,
+    toggle,
+    back,
+    moveCursor,
+    dispose() {
+      if (disposed) return false;
+      disposed = true;
+      close();
+      window.removeEventListener('keydown', onKeyDown, true);
+      menu.remove();
+      return true;
+    }
+  };
 }
