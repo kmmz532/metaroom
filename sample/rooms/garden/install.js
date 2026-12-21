@@ -30,7 +30,7 @@ export function installGarden(app, group) {
   // Hidden until the area system shows it, so lobby frames skip garden work.
   group.visible = false;
   const inGarden = () => group.visible;
-  hooks.on('frame', garden.update);
+  hooks.on('frame', garden.update, { active: inGarden });
   hooks.filter('floor:surface', (surface, { x, y, z }) =>
     inGarden() ? surfaceAt(x - GARDEN.x, z - GARDEN.z, y) : surface);
   hooks.on('frame', createFountainSound({
@@ -39,7 +39,7 @@ export function installGarden(app, group) {
     audio: () => host.plugins.get('audio'),
     camera: app.camera,
     active: inGarden
-  }));
+  }), { active: inGarden });
 
   host.registries.register('area', GARDEN_AREA, { group, build: garden.build, prepare: garden.prepare, bounds: GARDEN_BOUNDS, viewDistance: VIEW_DISTANCE, colliders: () => garden.colliders, supports: () => garden.supports });
 
