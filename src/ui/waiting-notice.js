@@ -9,6 +9,7 @@ export function createWaitingNotice({ label, parent = document.body, now = () =>
   let el = null;
   let since = null;
   let shownAt = null;
+  let disposed = false;
 
   function create() {
     const node = document.createElement('div');
@@ -22,9 +23,10 @@ export function createWaitingNotice({ label, parent = document.body, now = () =>
     return node;
   }
   return {
-    visible: () => shownAt !== null,
+    visible: () => !disposed && shownAt !== null,
     // 毎フレーム呼ぶ。waiting: 待っているか
     update(waiting) {
+      if (disposed) return;
       const time = now();
       if (waiting) since ??= time;
       else since = null;
@@ -36,6 +38,15 @@ export function createWaitingNotice({ label, parent = document.body, now = () =>
         el.style.display = 'none';
         shownAt = null;
       }
+    },
+    dispose() {
+      if (disposed) return false;
+      disposed = true;
+      el?.remove();
+      el = null;
+      since = null;
+      shownAt = null;
+      return true;
     }
   };
 }
