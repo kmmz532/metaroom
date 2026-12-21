@@ -1,6 +1,6 @@
 # Rendering — オンデマンド描画と部分更新
 
-**状態: 方針採用・実装前の調査中。** この文書は描画方式の移行方針を定める。ここに記載したAPI例は候補であり、実装済み・安定APIではない。
+**状態: Scheduler単体の初期実装済み・既存描画ループへの接続前。** `src/render-scheduler.js` は描画要求と継続描画Leaseを管理する純粋な状態管理部品として実装済み。アプリのAnimation Loopはまだ従来どおり継続し、オンデマンド停止は有効化していない。
 
 ## 目的
 
@@ -24,6 +24,21 @@
 - 既存Pluginには `frame` Hookで時間経過やアニメーションを進めるものがある。例: ball、portal-gate、garden、Which Shojiなど。
 - `render:frame` は鏡、画面全体のShader、準備中の描画抑止などを包む。通常描画と別経路の描画（撮影、RenderTarget、Shader warmup等）を調査せずに止めてはならない。
 
+## Frame consumerの初期棚卸し
+
+GitHub上の登録箇所を検索し、少なくとも次の利用を確認した。これは移行対象の初期リストであり、動的登録や別名Hook、直接Animation Loopを含む完全な保証ではない。移行前に再検索して差分を確認する。
+
+| 区分 | 確認したconsumer | 初期判断 |
+| --- | --- | --- |
+| Core Plugin | `ball`、`daylight`、`gamepad`、`screen`、`video-player`、`vr`、`debug` | 機能ごとにSimulation/Network・Presentation・UIを分ける。VRはXRのAnimation Loopを維持する。 |
+| Sample Plugin / Room | `portal-gate`、`Which Shoji`、`member-board`、`ai-companion`、Garden、Fambia Factory、AI Test Roomの各展示/ゲーム | 非表示Areaで処理を止めるだけでは不十分。表示中の動作・ゲーム進行・音声/ネットワークを個別に分類する。 |
+| Player関連Hook | `player:update`、`player:before-update`、`player:render` | Player本体のupdateを一括停止しない。カメラ/姿勢/補間/描画前処理の境界を分ける。 |
+| 描画Pipeline | `render:frame` filters、鏡・Shader・Screen | 画面描画だけでなくRenderTarget等の独立描画もあるため、通常Frameの停止条件と分離する。 |
+
+また、Core内にも独立した `requestAnimationFrame` 利用がある。確認例は `src/ui/radial-hold.js`、`src/ui/side-dialog.js`、`src/avatar/face-tracking.js`、`src/offscreen-image.js`、`src/ui/loading-panel.js`、`src/debug.js`。これらはアプリの `renderer.setAnimationLoop` を止めても別に動くため、用途を調べず一律に置き換えない。
+
+特に `frame` Hookには表示用Animationだけでなくゲーム内Clockや物体挙動も混ざっている。単純にHook全体を停止するのではなく、各consumerの更新責務と停止条件を分ける必要がある。
+
 ## 基本モデル
 
 描画のスケジューラーは「描画要求」と「継続描画の理由」を管理する。
@@ -33,15 +48,18 @@
 - **idle**: 描画要求も継続活動もない。Animation Loopを停止し、次の要求を待つ。
 - **force continuous**: 開発・ベンチマーク用。通常のアイドル停止を無効にする。ユーザー指定FPSやXRなど別の制約は別途尊重する。
 
-API候補（最終形は既存コードの移行結果を見て決める）:
+アプリ側の公開API名・配置・引数は未確定。現時点では `src/render-scheduler.js` に次の内部プリミティブを実装した。
 
 ```js
-app.invalidate(); // 次の描画を1回要求
+const scheduler = createRenderScheduler();
+scheduler.invalidate(); // 1回分の描画要求。連続要求はまとめる
 
-const release = app.keepRendering('avatar-animation');
-// アニメーション終了時に解放する
+const release = scheduler.keepRendering('avatar-animation');
+// アニメーション終了・キャンセル・Plugin unload時に解放
 release();
 ```
+
+`consume()` は1回分の要求だけを消費し、Leaseが残っていれば `needsFrame` はtrueのままになる。`activeReasons` と `activeLeaseCount` は診断用。単体テストは `test/render-scheduler.test.mjs` に置く。この段階では `app` / Plugin contextへ公開せず、描画ループも制御しない。
 
 継続理由は解放関数を返すLease方式を候補とする。二重解放に安全で、Plugin unload時にも解放できるようにする。理由文字列はデバッグ表示用であり、正しさの判定には使わない。Leaseの解放漏れを調べられる診断を用意する。
 
