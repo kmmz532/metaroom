@@ -16,12 +16,13 @@ for (const name of ['kernel', 'pixel', 'shell', 'voxel'])
     assert.ok(masks.hair.zones.includes('earFluff'));
     const { data, info } = await sharp(view(masks.hair.view)).raw().toBuffer({ resolveWithObject: true });
     const ears = json.meshes.find((mesh) => mesh.name === 'Ears').primitives[0];
-    const { bufferView, count } = json.accessors[ears.attributes.TEXCOORD_0];
+    const { bufferView, count, componentType } = json.accessors[ears.attributes.TEXCOORD_0];
+    assert.equal(componentType, 5126, 'UVs must use float32 for UniVRM compatibility');
     const uv = view(bufferView);
     const counts = {};
     for (let i = 0; i < count; i++) {
-      const x = Math.floor((uv.readUInt16LE(i * 4) / 65535) * info.width);
-      const y = Math.floor((uv.readUInt16LE(i * 4 + 2) / 65535) * info.height);
+      const x = Math.floor(uv.readFloatLE(i * 8) * info.width);
+      const y = Math.floor(uv.readFloatLE(i * 8 + 4) * info.height);
       const pixel = (y * info.width + x) * info.channels;
       const zone = zones[data[pixel] - 1]?.id;
       counts[zone] = (counts[zone] ?? 0) + 1;
