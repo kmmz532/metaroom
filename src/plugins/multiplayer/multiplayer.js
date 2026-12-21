@@ -552,6 +552,7 @@ export function createMultiplayer({
       setRemoteName(id, relay.nameOf(id));
     }
     r.character.receive(state);
+    hooks.emit('multiplayer:state-received', id);
     avatars.requestMissing(id);
   }
   let stateSequence = 0;
@@ -733,9 +734,10 @@ export function createMultiplayer({
   }
   function updateMultiplayer(dt) {
     if (!independentNetwork) updateNetwork(dt);
+    let interpolating = false;
     for (const r of remotes.values()) {
       const { actor } = r.character;
-      r.character.follow(dt);
+      interpolating = r.character.follow(dt) || interpolating;
       r.mesh.position.copy(actor.position);
       r.mesh.position.y += PLACEHOLDER_HEIGHT;
       r.mesh.rotation.y = actor.rotation.y;
@@ -819,6 +821,7 @@ export function createMultiplayer({
         avatars.reject(id);
       }
     }
+    return interpolating;
   }
   function sendLocalState(dt, force=false) {
     offerElapsed += dt;
