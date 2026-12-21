@@ -690,7 +690,7 @@ chat 自身は `chat:input` フィルター（文字列を変換し、null で�
 | `video-player` | screen 上での動画再生と再生状態の共有 |
 | `vr` | WebXRによるVR表示・入力 |
 | `water` | 水面表現 |
-| `world-link` | 別URLのMetaRoomワールドへの移動と一部状態の引き継ぎ |
+| `world-link` | 別URLのMetaroomワールドへの移動と一部状態の引き継ぎ |
 
 `vfx` は上記のような登録型プラグインではなく、呼び出し側が Quarks を渡して使うパーティクル描画ヘルパー（`src/plugins/vfx/index.js`）。
 
