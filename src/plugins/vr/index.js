@@ -61,7 +61,7 @@ export default function vr({
         const { position, yaw } = follow();
         rig.position.copy(position);
         rig.rotation.y = yaw;
-      });
+      }, { active: () => api.isPresenting() });
       context.hooks.filter('input:move', (value) =>
         api.isPresenting() ? { forward: value.forward - move.y, right: value.right + move.x } : value
       );
