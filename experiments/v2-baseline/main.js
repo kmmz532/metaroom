@@ -38,7 +38,7 @@ async function start() {
 
   // Labels cover the two reported resource types: immutable pixel source and
   // dynamic Canvas with redraw callback. Neither requires external assets.
-  function label(parent, text, width, height, x, y, z, dynamic = false) {
+  function label(parent, text, width, height, x, y, z, dynamic = false, name = '') {
     const canvas = document.createElement('canvas');
     canvas.width = 512; canvas.height = 128;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -56,12 +56,13 @@ async function start() {
     const texture = dynamic ? restoreCanvasDrawing(new THREE.CanvasTexture(canvas), paint) : staticCanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
+    mesh.name = name;
     mesh.position.set(x, y, z);
     mesh.rotation.y = Math.PI;
     parent.add(mesh);
     return next => { value = next; paint(); texture.needsUpdate = true; };
   }
-  const updateBoard = label(world.areas.lab.group, 'CLOSED · 0', 3.9, .98, -2.4, 1.1, 5.14, true);
+  const updateBoard = label(world.areas.lab.group, 'CLOSED · 0', 3.9, .98, -2.4, 1.1, 5.14, true, 'baseline-door-state-label');
   for (const { from, to, position } of PORTALS) {
     const mesh = new THREE.Mesh(new THREE.TorusGeometry(.72, .06, 8, 32), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
     mesh.position.set(position.x, 1, position.z);

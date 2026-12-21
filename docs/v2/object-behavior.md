@@ -182,8 +182,9 @@ The boundary between replaceable behavior and non-bypassable runtime responsibil
 ## Relationship to other v2 documents
 
 - `object-model.md`: object identity, structure, ownership, and object definitions.
-- `runtime.md`: interaction execution, lifecycle, scheduling, and runtime responsibilities.
-- `architecture.md`: system boundaries and the relationship between Core and Runtime.
+- [`architecture.md`](architecture.md): World Runtime, WorldAction execution, authority and system boundaries.
+- [`interaction.md`](interaction.md): interaction selection and execution.
+- [`presentation-lifecycle.md`](presentation-lifecycle.md) / [`rendering.md`](rendering.md): presentation lifecycle and scheduling.
 - `extensions.md`: plugin-provided behavior and replacement of standard functionality.
 - `physics-and-collision.md`: collider and spatial-query design.
 

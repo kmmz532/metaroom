@@ -3,6 +3,7 @@ import { immutableData, validId } from './world-data.js';
 import { normalizeWorldSnapshot, WORLD_SNAPSHOT_SCHEMA_VERSION } from './world-snapshot.js';
 
 const refused = code => ({ ok: false, code });
+const WORLD_ACTION_FIELDS = Object.freeze(['worldId', 'objectId', 'actionType', 'expectedVersion', 'payload']);
 
 // Owns the authoritative in-process state of registered logical objects.
 // No rendering, input, transport, storage or application-level access policy.
@@ -34,10 +35,10 @@ export class WorldRuntime {
       if (validate(state) !== true) throw new Error('Invalid initial object state');
     } finally { this.#executing = false; }
     const handlers = new Map();
-    for (const [type, handler] of Object.entries(actions ?? {})) {
-      if (!validId(type) || typeof handler?.validate !== 'function' || typeof handler?.apply !== 'function')
+    for (const [actionType, handler] of Object.entries(actions ?? {})) {
+      if (!validId(actionType) || typeof handler?.validate !== 'function' || typeof handler?.apply !== 'function')
         throw new Error('Invalid WorldAction definition');
-      handlers.set(type, Object.freeze({ validate: handler.validate, apply: handler.apply }));
+      handlers.set(actionType, Object.freeze({ validate: handler.validate, apply: handler.apply }));
     }
     const instance = new WorldObject(id, typeId);
     const current = Object.freeze({ id, typeId, version: 0, state });
@@ -105,20 +106,21 @@ export class WorldRuntime {
       try {
         const prototype = Object.getPrototypeOf(worldAction);
         if (prototype !== Object.prototype && prototype !== null) return refused('invalid-world-action');
-        fields = ['worldId', 'objectId', 'type', 'expectedVersion', 'payload'].map(key => {
+        if (Reflect.ownKeys(worldAction).length !== WORLD_ACTION_FIELDS.length) return refused('invalid-world-action');
+        fields = WORLD_ACTION_FIELDS.map(key => {
           const descriptor = Object.getOwnPropertyDescriptor(worldAction, key);
           if (!descriptor?.enumerable || !Object.hasOwn(descriptor, 'value')) throw new Error('Invalid WorldAction field');
           return descriptor.value;
         });
       } catch { return refused('invalid-world-action'); }
-      const [worldId, objectId, type, expectedVersion, input] = fields;
-      if (worldId !== this.id || !validId(objectId) || !validId(type) ||
+      const [worldId, objectId, actionType, expectedVersion, input] = fields;
+      if (worldId !== this.id || !validId(objectId) || !validId(actionType) ||
           !Number.isSafeInteger(expectedVersion) || expectedVersion < 0) return refused('invalid-world-action');
       const record = this.#records.get(objectId);
       if (!record || !record.instance.active) return refused('unknown-object');
       const previous = record.current;
       if (expectedVersion !== previous.version) return refused('version-conflict');
-      const handler = record.handlers.get(type);
+      const handler = record.handlers.get(actionType);
       if (!handler) return refused('unknown-world-action');
       let payload;
       try { payload = immutableData(input); }
@@ -135,7 +137,7 @@ export class WorldRuntime {
       }
       if (previous.version === Number.MAX_SAFE_INTEGER) return refused('version-exhausted');
       const current = Object.freeze({ ...previous, version: previous.version + 1, state: next });
-      const event = Object.freeze({ worldId: this.id, type: 'object-state-changed', actionType: type, object: current });
+      const event = Object.freeze({ worldId: this.id, eventType: 'object-state-changed', actionType, object: current });
       record.current = current;
       // Commit precedes notification. One failing observer must not prevent
       // other observers from receiving the committed event.

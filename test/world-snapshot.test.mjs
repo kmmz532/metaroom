@@ -20,7 +20,7 @@ function counterWorld(id = 'counter-world', definitionVersion = 1) {
   return world;
 }
 function increment(world, objectId) {
-  return world.applyAction({ worldId: world.id, objectId, type: 'increment', expectedVersion: world.read(objectId).version, payload: null });
+  return world.applyAction({ worldId: world.id, objectId, actionType: 'increment', expectedVersion: world.read(objectId).version, payload: null });
 }
 
 test('new World restores the same immutable state and versions through a JSON round trip', () => {

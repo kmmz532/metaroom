@@ -26,11 +26,11 @@ export function createBaselineRuntime() {
   return runtime;
 }
 
-export function applyDoorAction(runtime, type, payload = null) {
+export function applyDoorAction(runtime, actionType, payload = null) {
   return runtime.applyAction({
     worldId: runtime.id,
     objectId: DOOR_ID,
-    type,
+    actionType,
     expectedVersion: runtime.read(DOOR_ID).version,
     payload
   });

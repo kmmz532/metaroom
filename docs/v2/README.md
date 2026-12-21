@@ -28,6 +28,7 @@ v2の設計方針・候補・タスクを管理する。個別仕様の正本は
 | [vision.md](vision.md) | ビジョン、原則、判断基準 |
 | [architecture.md](architecture.md) | Client / World Runtime、Local / Remote、State、WorldAction、Authority |
 | [object-model.md](object-model.md) | World / Room / Area、Object、Entity、ObjectGroup、Prefab |
+| [object-behavior.md](object-behavior.md) | Object固有の振る舞い、操作Callback、抽象化の判断 |
 | [core-boundaries.md](core-boundaries.md) | Core・Plugin・外部サービスの責務、Avatar Runtimeの配置 |
 | [extensions.md](extensions.md) | Plugin API、依存関係、Runtime Extension、Plugin Pack |
 | [compatibility.md](compatibility.md) | v2以降の安定API、Version、互換性・移行・適合試験 |
@@ -36,7 +37,8 @@ v2の設計方針・候補・タスクを管理する。個別仕様の正本は
 | [libraries.md](libraries.md) | MetaRoom外でも使える独立Library |
 | [physics-and-collision.md](physics-and-collision.md) | 3D移動、衝突、Character Controller、物理方式 |
 | [interaction.md](interaction.md) | 操作領域、候補選択、自動接近、再検証 |
-| [presentation-lifecycle.md](presentation-lifecycle.md) | PWA復帰、描画資源の所有・再生成・予算 |\n| [rendering.md](rendering.md) | オンデマンド描画、継続活動、部分更新の検討 |
+| [presentation-lifecycle.md](presentation-lifecycle.md) | PWA復帰、描画資源の所有・再生成・予算 |
+| [rendering.md](rendering.md) | オンデマンド描画、継続活動、部分更新の検討 |
 | [replication-and-presentation.md](replication-and-presentation.md) | State同期、アニメーション、Seed、パーツ状態 |
 | [world-navigation.md](world-navigation.md) | Portal、World間接続、Gateway、Federation |
 | [source-layout.md](source-layout.md) | `src/` の責務別構成と移行案 |

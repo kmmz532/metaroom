@@ -1,6 +1,6 @@
 # Current State — 実装済み・部分実装・未実装
 
-調査基準: 2026-12-21、mainの `a79b7c06`（[直前の実装変更](https://github.com/kmmz532/metaroom/commit/a79b7c06e1c78fe401ab3332309104837ea67c98)）。以後の状況はソース・CIを再確認する。ここは機能カタログ全体ではなく、v2の意思決定に必要な基盤の差分を示す。
+調査基準: 2026-12-21、mainの `2749554b`（[監査開始時のソース](https://github.com/kmmz532/metaroom/commit/2749554bcb583836ed019a31ed9ac90c509200fd)）と今回のWorldAction契約整理。以後の状況はソース・CIを再確認する。ここは機能カタログ全体ではなく、v2の意思決定に必要な基盤の差分を示す。
 
 **実装あり**は現行の機能が存在するという意味。v2契約の完成、全Sampleへの適用、実機検証を意味しない。実装・検証状態は独立して記録する。
 
@@ -12,7 +12,7 @@
 | 操作 | `src/interaction/{actions,geometry,interaction-reach}.js` と `src/player/player-interaction.js`：代表点・明示Shape・距離・自動接近、各種操作登録。移行後は基本遮蔽を候補・接近・実行で確認 | 全対象共通の操作面、形状の所有関係、経路・寿命・Authority再検証は未完成。Shapeは一部対象に導入済み |
 | 遷移 | `src/plugins/portal/`、`sample/main.js`、Which Shoji入口：歩入/操作Portal、場所選択、個別の入退場初期化 | Named Destination・準備/確定/取消・安全復旧の共通契約は未完成。直接World間Handoff/Federationは別課題 |
 | 状態・同期 | SharedStates、StateSync/SharedLocks、ゲームの個別State。V2-05の `WorldRuntime` で基準扉のState/Version・WorldAction検証・確定Eventを実証 | 他の個別Stateの移行、動的ObjectのSnapshot、送信元/権限/Authority、通信競合・再接続の統一契約は未完成 |
-| 保存 | `src/prefs.js`、既存機能ごとの保存、ゲームSnapshot、V2-06の固定Object集合用 `world-snapshot.js` とIndexedDB Store | 基準WorldにSave/Export/Importを実装。実ブラウザー・複数タブ、動的Object、Version移行・破損復旧は未検証・未実装 |
+| 保存 | `src/prefs.js`、既存機能ごとの保存、ゲームSnapshot、V2-06の固定Object集合用 `world-snapshot.js` とIndexedDB Store | 基準WorldにSave/Export/Importを実装。専用Chrome CIで再読み込み・複数タブ・Importを検証予定。動的Object、Version移行・破損復旧は未検証・未実装 |
 | P2P | `@metaroom/p2p` とmultiplayer Plugin：接続・参加者・アバター・機能ごとの状態同期/ロック | 単一Hostでのv2 WorldAction適合、状態の復元、Host終了方針、通信劣化時の比較実測が必要。Remote Runtime、Sub-Hostは未実装 |
 | Avatar | `src/avatar/`：複数形式ロード、Pose/表情、デフォルトAvatar、個別共有 | Format Providerと論理Avatar/Colliderの境界、入力上限・Placeholder・共通異常処理の整理。全形式の完全互換は未確立 |
 | UI・入力 | `src/ui/`、`src/input/`、ゲームPlugin：共通メニュー・Prompt・画面・タッチ/キーボード等 | UI Host/Provider、所有者、置換/解除、Focus/タッチキャンセル、World/Platform境界の統一は未完成 |
@@ -24,7 +24,7 @@
 
 ## 検証の現状
 
-- 直前の修正はNode回帰テスト・Lint・Viteビルド、GitHub Actions [50708466025](https://github.com/kmmz532/metaroom/actions/runs/50708466025) の成功を確認。
+- V2-06の実装コミット `8967498` はNode回帰テスト・Lint・Sampleビルド・GitHub Actions [50747510942](https://github.com/kmmz532/metaroom/actions/runs/50747510942) の成功を確認。これは監査開始時HEAD全体や実ブラウザー試験の合格を示すものではない。
 - PWA文字黒化の根本原因の再現と解消はAndroid/iOS実機で未確認。描画再転送の補修を原因確定とみなさない。
 - 既存のP2Pやブラウザー試験の記録は存在するが、この基準時点の全操作・実機・ネットワーク障害を網羅した試験ではない。
 - 起動・描画・生成等の過去計測はあるが、v2基準Worldの比較値、メモリ上限、通信予算、制作時トークン・手戻りの統一測定はない。

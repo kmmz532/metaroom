@@ -4,7 +4,7 @@ import { WorldRuntime } from '../src/world/world-runtime.js';
 import { applyDoorAction, createBaselineRuntime, DOOR_ID } from '../experiments/v2-baseline/device-state.js';
 
 const action = (runtime, overrides = {}) => ({
-  worldId: runtime.id, objectId: DOOR_ID, type: 'toggle', expectedVersion: 0, payload: null, ...overrides
+  worldId: runtime.id, objectId: DOOR_ID, actionType: 'toggle', expectedVersion: 0, payload: null, ...overrides
 });
 
 test('the logical device changes and publishes committed state with no renderer or plugin host', () => {
@@ -22,7 +22,7 @@ test('the logical device changes and publishes committed state with no renderer 
   assert.deepEqual(runtime.read(DOOR_ID), { id: DOOR_ID, typeId: 'door', version: 1, state: { open: true } });
   assert.equal(events.length, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(events[0])), {
-    worldId: runtime.id, type: 'object-state-changed', actionType: 'toggle', object: runtime.read(DOOR_ID)
+    worldId: runtime.id, eventType: 'object-state-changed', actionType: 'toggle', object: runtime.read(DOOR_ID)
   });
   assert.throws(() => { runtime.read(DOOR_ID).state.open = false; }, TypeError);
   off();
@@ -38,9 +38,9 @@ test('unknown objects and actions, invalid payloads and stale revisions cannot c
     [{ worldId: 'other' }, 'invalid-world-action'],
     [{ objectId: 'missing' }, 'unknown-object'],
     [{ expectedVersion: -1 }, 'invalid-world-action'],
-    [{ type: 'unknown' }, 'unknown-world-action'],
-    [{ type: 'set-open', payload: 'true' }, 'invalid-payload'],
-    [{ type: 'set-open', payload: undefined }, 'invalid-payload']
+    [{ actionType: 'unknown' }, 'unknown-world-action'],
+    [{ actionType: 'set-open', payload: 'true' }, 'invalid-payload'],
+    [{ actionType: 'set-open', payload: undefined }, 'invalid-payload']
   ]) {
     assert.deepEqual(runtime.applyAction(action(runtime, overrides)), { ok: false, code });
   }
@@ -68,7 +68,7 @@ test('runtime registration and reducer outputs isolate nested data and refuse in
   });
   initial.settings.level = 5;
   assert.equal(runtime.read('device').state.settings.level, 1);
-  const execute = type => runtime.applyAction({ worldId: runtime.id, objectId: 'device', type, expectedVersion: 0, payload: null });
+  const execute = actionType => runtime.applyAction({ worldId: runtime.id, objectId: 'device', actionType, expectedVersion: 0, payload: null });
   assert.deepEqual(execute('invalid'), { ok: false, code: 'invalid-state' });
   assert.deepEqual(execute('throws'), { ok: false, code: 'world-action-failed' });
   assert.deepEqual(execute('mutate'), { ok: false, code: 'world-action-failed' });
@@ -98,4 +98,26 @@ test('WorldAction envelope accessors are rejected without invoking them', () => 
   Object.defineProperty(input, 'payload', { enumerable: true, get() { assert.fail('Accessor invoked'); } });
   assert.deepEqual(runtime.applyAction(input), { ok: false, code: 'invalid-world-action' });
   assert.equal(runtime.read(DOOR_ID).version, 0);
+});
+
+test('WorldAction and committed Event have distinct exact JSON contracts', () => {
+  const runtime = createBaselineRuntime();
+  const request = action(runtime);
+  const { actionType, ...legacy } = request;
+  for (const invalid of [
+    { ...legacy, type: actionType },
+    { ...request, type: actionType },
+    { ...request, senderId: 'untrusted' },
+    { ...legacy, [Symbol('actionType')]: actionType }
+  ]) {
+    assert.deepEqual(runtime.applyAction(invalid), { ok: false, code: 'invalid-world-action' });
+    assert.equal(runtime.read(DOOR_ID).version, 0);
+  }
+  const { event } = runtime.applyAction(JSON.parse(JSON.stringify(request)));
+  assert.deepEqual(Object.keys(event).sort(), ['actionType', 'eventType', 'object', 'worldId']);
+  assert.equal(event.actionType, request.actionType);
+  assert.equal(event.object.id, request.objectId);
+  assert.equal(event.object.version, request.expectedVersion + 1);
+  assert.deepEqual(runtime.applyAction(event), { ok: false, code: 'invalid-world-action' });
+  assert.equal(runtime.read(DOOR_ID).version, 1);
 });

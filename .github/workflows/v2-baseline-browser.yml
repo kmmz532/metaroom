@@ -1,0 +1,48 @@
+name: Verify v2 World snapshot in Chrome
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/world/**'
+      - 'src/platform/world-snapshot-store.js'
+      - 'experiments/v2-baseline/**'
+      - 'scripts/verify-world-snapshot-browser.mjs'
+      - '.github/workflows/v2-baseline-browser.yml'
+      - 'package.json'
+      - 'package-lock.json'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/world/**'
+      - 'src/platform/world-snapshot-store.js'
+      - 'experiments/v2-baseline/**'
+      - 'scripts/verify-world-snapshot-browser.mjs'
+      - '.github/workflows/v2-baseline-browser.yml'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run v2:baseline:build
+      - name: Prepare browser test tooling
+        run: |
+          google-chrome --version
+          npm install --prefix "$RUNNER_TEMP/metaroom-browser" --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+      - name: Verify WorldAction and snapshot lifecycle
+        run: |
+          export METAROOM_PLAYWRIGHT_MODULE="$RUNNER_TEMP/metaroom-browser/node_modules/playwright/index.mjs"
+          node scripts/verify-world-snapshot-browser.mjs

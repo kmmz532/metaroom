@@ -96,8 +96,24 @@ WorldActionは要求、Eventは確定後の出来事、Stateは現在の論理�
 
 - `registerObject({ id, typeId, initialState, validate, actions })`：初期Stateを検証して独立した個体を登録。ルール定義と保存・通信対象のデータを分ける。
 - `read(id)`：凍結された `{ id, typeId, version, state }` を返す。直接変更はできない。
-- `applyAction({ worldId, objectId, type, expectedVersion, payload })`：`type` はWorldActionの種類を表し、対象、Version、payload、変更後Stateを検証する。成功時にStateとVersionを確定してEventを通知する。拒否は言語非依存のcodeを返し、State/Versionを変更しない。同じStateを返す明示的なno-opはVersionを進めない。
-- `subscribe(listener)`：確定後のEvent（World ID、WorldAction type、ObjectのState/Version）を購読する。解除関数を返す。通知の失敗では確定済みStateを戻さず、失敗数を実行結果に含める。WorldAction中の再入実行は拒否する。
+- `applyAction({ worldId, objectId, actionType, expectedVersion, payload })`：`actionType` はWorldActionの種類を表し、対象、Version、payload、変更後Stateを検証する。成功時にStateとVersionを確定してEventを通知する。拒否は言語非依存のcodeを返し、State/Versionを変更しない。同じStateを返す明示的なno-opはVersionを進めない。
+- `subscribe(listener)`：確定後のEvent（下記のJSON契約）を購読する。解除関数を返す。通知の失敗では確定済みStateを戻さず、失敗数を実行結果に含める。WorldAction中の再入実行は拒否する。
+
+#### WorldAction / EventのJSON契約
+
+Local proofの公開契約を以下に固定する。DTOはJSONデータであり、型ごとのルールや描画資源を含めない。
+
+```js
+// WorldAction: request
+{ worldId, objectId, actionType, expectedVersion, payload }
+// WorldEvent: committed change
+{ worldId, eventType: 'object-state-changed', actionType, object: { id, typeId, version, state } }
+```
+
+- `actionType` は要求と確定Eventで同じ意味を持つ。Eventの種類は `eventType`、Objectの型は `typeId` と区別する。旧proofの `type` は受理しない。
+- WorldActionの5フィールドは必須で、追加フィールドも拒否する。payloadのない操作は `null` とする。IDと版はRuntimeで検証する。
+- 拒否は `{ ok: false, code }`、no-opは `{ ok: true, changed: false, object }`、確定変更は `{ ok: true, changed: true, object, event, notificationErrors }`。no-op・拒否ではEventを発行しない。通知失敗数はローカル実行結果であり、確定Eventの一部ではない。
+- V2-08ではこの論理契約を維持し、Protocol上の要求ID、接続から確認した送信元、Authority世代、配信順序等を別の通信エンベロープとして検証する。要求DTOへの自己申告の追加で権限を与えない。EventはWorldActionとして再実行しない。通信形式・Version・再送の規則はV2-08で実証する。
 
 基準扉はPluginの個別値やMeshのvisibleを正本とせず、World Runtimeの値から表示・Colliderを再構築する。既存SharedStatesのboolean入口もWorldActionに接続した。ただしこれはローカルの入口であり、送信元・権限・共有順序・重複防止を実装するV2-08の代わりではない。Runtimeの動的オブジェクト破棄、既存Plugin全体への移行は未実装。現時点のデータ上限はローカル試作の値であり、通信相手の認証・権限検証の代わりではない。
 

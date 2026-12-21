@@ -22,6 +22,20 @@ Append `?debug` to the local URL for the existing performance monitor and `windo
 
 This page is not an installed PWA; run real installed-PWA and multi-device P2P tests separately. SharedStates is registered and can be exercised locally, but the fixture does not load the multiplayer plugin yet.
 
-The door now uses the renderer-independent `WorldRuntime` and rules in `device-state.js`. The existing UI and SharedStates issue WorldActions to the same state; rendering projects the committed state. Run `node --test test/world-runtime.test.mjs test/v2-baseline.test.mjs` to verify WorldAction success/rejection, revision conflicts, and rebuilding the display from the same in-memory runtime. The Save button stores a versioned snapshot in IndexedDB; reload restores the door before presentation starts. Export downloads a JSON snapshot; Import validates it in a fresh runtime, then requests confirmation before replacing the save and reloading. Corrupt or incompatible saved data disables writes instead of overwriting the record. Run `node --test test/world-snapshot*.test.mjs` for the snapshot and storage-contract tests. Real IndexedDB, multi-tab behavior and import/export UI still require browser verification. Authoritative P2P is not implemented.
+The door now uses the renderer-independent `WorldRuntime` and rules in `device-state.js`. The existing UI and SharedStates issue WorldActions to the same state; rendering projects the committed state. Run `node --test test/world-runtime.test.mjs test/v2-baseline.test.mjs` to verify WorldAction success/rejection, revision conflicts, and rebuilding the display from the same in-memory runtime. The Save button stores a versioned snapshot in IndexedDB; reload restores the door before presentation starts. Export downloads a JSON snapshot; Import validates it in a fresh runtime, then requests confirmation before replacing the save and reloading. Corrupt or incompatible saved data disables writes instead of overwriting the record. Run `node --test test/world-snapshot*.test.mjs` for the snapshot and storage-contract tests. Authoritative P2P is not implemented.
+
+## Browser acceptance test
+
+The separate `Verify v2 World snapshot in Chrome` GitHub Actions workflow runs `scripts/verify-world-snapshot-browser.mjs` against the production fixture build. It exercises actual IndexedDB, file download/selection, confirm/cancel, reload, independent tabs, the Canvas label and door collider. Browser tooling is installed outside the repository in CI, not shipped as an engine dependency.
+
+For a local run with Google Chrome installed:
+
+```sh
+npm install --no-save --package-lock=false playwright@1.62.1
+npm run v2:baseline:build
+node scripts/verify-world-snapshot-browser.mjs
+```
+
+Use `METAROOM_CHROME_PATH` for a non-default Chromium executable or `METAROOM_PLAYWRIGHT_MODULE` for an external Playwright installation. This is desktop headless Chrome with software WebGL; it is not a mobile, GPU-performance or real-device test.
 
 See [baseline findings](../../docs/v2/baseline.md) for recorded measurements, known failing acceptance cases, and the next investigation.

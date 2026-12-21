@@ -88,6 +88,7 @@ export class BaselineSnapshots {
     const { frame } = this.#app;
     const input = document.createElement('input');
     input.type = 'file';
+    input.id = 'baseline-snapshot-file';
     input.accept = '.json,application/json';
     input.hidden = true;
     document.body.append(input);
@@ -96,8 +97,8 @@ export class BaselineSnapshots {
       input.value = '';
       if (file) void this.#run(() => this.#import(file));
     });
-    frame.addButton({ area: 'toolbarEnd', label: 'Save', onClick: () => this.#run(() => this.#save(runtime.createSnapshot())) });
-    frame.addButton({ area: 'toolbarEnd', label: 'Export', onClick: () => this.#run(() => this.#export(runtime)) });
-    frame.addButton({ area: 'toolbarEnd', label: 'Import', onClick: () => { if (!this.#busy) input.click(); } });
+    frame.addButton({ area: 'toolbarEnd', id: 'baseline-snapshot-save', label: 'Save', onClick: () => this.#run(() => this.#save(runtime.createSnapshot())) });
+    frame.addButton({ area: 'toolbarEnd', id: 'baseline-snapshot-export', label: 'Export', onClick: () => this.#run(() => this.#export(runtime)) });
+    frame.addButton({ area: 'toolbarEnd', id: 'baseline-snapshot-import', label: 'Import', onClick: () => { if (!this.#busy) input.click(); } });
   }
 }
