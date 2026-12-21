@@ -44,7 +44,7 @@ test('daylight follows the simulation clock and invalidates only when lighting c
 
   hour = 18;
   handlers.get('simulation:tick')(1);
-  assert.equal(api.state().night, 1);
+  assert.ok(Math.abs(api.state().night - 0.5) < 1e-9);
   assert.equal(changes.length, 2);
   assert.equal(invalidations, 2);
 });
