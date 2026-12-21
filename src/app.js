@@ -601,9 +601,12 @@ export function createMetaroom({
       // Close transient UI while Plugin callbacks are still available.
       attempt(() => menu.dispose?.());
       attempt(() => dialog.closeDialog());
-      // Unload Plugins before Player resources: multiplayer and other consumers may still use Player APIs.
+      // Stop Player-owned background work before its Area / Plugin dependencies are unloaded.
+      attempt(() => services.player?.stopPresentationActivity?.());
+      attempt(() => services.player?.stopAreaWarmup?.());
+      // Unload Plugins before the remaining Player resources: multiplayer and other consumers may still use Player APIs.
       attempt(() => host.dispose?.());
-      // Player owns its input devices, presentation leases and local scene group.
+      // Player owns its input devices, Avatar resources and local scene group.
       attempt(() => services.player?.dispose?.());
       attempt(() => showToast.dispose?.());
       attempt(() => waitingNotice.dispose?.());
