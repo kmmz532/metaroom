@@ -22,10 +22,24 @@
 - `src/simulation-clock.js` は描画とは別のタイマーで `simulation:tick` を発火する。Multiplayer PluginはこのHookでネットワーク更新を行う。
 - Multiplayerの受信状態は `multiplayer:state-received` でPresentationへ通知し、`invalidate()` で次の描画を要求する。Remoteの再生バッファに補間対象が残る間に加え、Avatarの時間依存更新が続く間は `remote-presentation` Leaseを保持し、活動が止まると解放する。Network更新は引き続き `simulation:tick` で独立している。RemoteのPresentation時計は描画dtではなく単調時計でも進められるため、停止後の起床時にエモート/まばたきの時刻が遅れない。
 - `AvatarController.update()` はボーン/Transform、Morph Weight、Material opacityの実際の変化を前回フレームと比較し、揺れもの・表情のフェードなどが落ち着くまで活動中と判断する。再生中のエモート、不安時の視線、速度が設定されたMToon UVアニメーションも明示的な継続理由に含める。Avatar LODが更新を間引く間は最後の活動状態を保持し、非表示になったAvatarはLeaseを持たない。
-- 自動まばたきは既存の決定的サンプラーを唯一の正本として、次の「0から表示状態になる時刻」を求める。ローカルAvatarはPlayerが継続描画Leaseを取得し、次のまばたき時刻にワンショットでinvalidateする。Remote Avatarは可視Avatarのうち最も近い時刻にワンショットでinvalidateし、モーフの変化が続く間は既存のPresentation Leaseで描画する。タイマーはPlugin unloadで破棄される。
+- 時刻に依存する見た目の更新には共通の `scheduleAt(time, reason)` / `scheduleIn(delay, reason)` を使う。まばたきは最初の利用例で、既存の決定的サンプラーを唯一の正本として次の開始時刻に予約し、ローカル/Remoteとも同じSchedulerから1回描画を起こす。動き始めた後は必要な間だけ既存のPresentation Leaseを保持する。
 - `src/player/player.js` の更新は移動・姿勢・カメラなどをまとめている。描画停止と同時に無条件で止めてよい処理ではない。
 - 既存Pluginには `frame` Hookで時間経過やアニメーションを進めるものがある。例: ball、portal-gate、garden、Which Shojiなど。
 - `render:frame` は鏡、画面全体のShader、準備中の描画抑止などを包む。通常描画と別経路の描画（撮影、RenderTarget、Shader warmup等）を調査せずに止めてはならない。
+
+## Visibility / Cullingの現状
+
+現在の実装には、次の可視性最適化がある。
+
+- **Frustum Culling**: Three.jsの通常の視錐台カリングに加え、`src/avatar/avatar-lod.js` がRemote AvatarのBounds SphereをカメラFrustumと判定する。画角外のアバターは姿勢更新を毎秒4回まで下げ、SkinnedMeshにはBoundsを設定して通常描画時のFrustum Cullingを有効にする。
+- **Distance / Avatar LOD**: 画面上の大きさと距離に応じて、遠いRemote AvatarのPose・表情・揺れものの更新頻度を下げる。これはオブジェクト自体が遮蔽物の後ろにあるかを調べるものではない。
+- **Area Visibility**: `src/world/areas.js` が現在のAreaと移動先Area以外のGroupを既定で非表示にする。これはワールドをArea単位で切り替える仕組みである。
+- **Screen専用の遮蔽マスク**: `src/plugins/screen/index.js` と `src/plugins/screen/visibility.js` はFramebufferを低解像度で読み、3D Screenの前にある不透明物でHTML/iframeの表示領域をクリップする。これはScreenの見た目を正しく重ねるための処理であり、一般のScene Meshを描画スキップするものではない。
+
+**一般的なScene Object向けOcclusion Cullingは未実装。** 壁や大きなオブジェクトに完全に隠れているMeshを判定して、Draw Callや描画処理そのものを省く仕組みはまだない。Frustum Culling・Distance LOD・Area Visibility・Screenの遮蔽マスクを、汎用Occlusion Cullingとして扱わない。
+
+今後導入する場合も、まずArea/Portalなど構造が分かっている単位のCPU側可視性判定を候補にし、必要なSceneだけで比較する。GPU Occlusion QueryやFramebuffer readbackは非同期遅延・同期コスト・モバイルGPU差を測定してから判断する。オンデマンドレンダリングとは別の最適化として評価する。
+
 
 ## Frame consumerの初期棚卸し
 
@@ -72,8 +86,9 @@ APIの配置はアプリ/Plugin contextに限定する。個々のObjectに汎�
 
 - `app.invalidate()` / Plugin contextの `invalidate()` は描画要求を記録し、Render Pacerのアイドル時計をリセットする。複数回の要求はScheduler内で統合される。
 - `keepRendering(reason)` はLeaseを取得し、Leaseが1つ以上ある間はRender Pacerのアイドル間引きを無効にする。Plugin contextから取得したLeaseはunload時に解放する。
+- `scheduleAt(time, reason)` / `scheduleIn(delay, reason)` は単調時計（`performance.now()`）に基づく一回限りの描画要求を予約し、取消関数を返す。期限到来時にSchedulerが `invalidate()` を行う。Plugin contextからの予約はunload時に自動取消され、発火済み予約の管理エントリは次の登録時に掃除する。
 - MultiplayerのRemote補間・Avatar Presentationは受信時にinvalidateし、補間または時間依存の見た目が変化している間だけLeaseを保持する。Plugin unload時にもLeaseを解放する。
-- これは移行用の互換段階であり、まだAnimation Loopを停止しない。`needsFrame` を使った一回描画・停止中の再起動は次の段階で導入する。現状のLeaseはフレームレート設定やXR、ブラウザーの制約を上書きしない。
+- これは移行用の互換段階であり、まだAnimation Loopを停止しない。`needsFrame` を使った一回描画・停止中の再起動は次の段階で導入する。現状のLease/予約はフレームレート設定やXR、ブラウザーの制約を上書きしない。
 
 ## 処理の分離
 
@@ -160,10 +175,10 @@ Simulation/NetworkのタイマーがブラウザーやOSにより遅延・停止
 
 これらは実装パターンの参考であり、MetaRoomのPlugin/Playerライフサイクルにそのまま適用できることを意味しない。
 
-### 自動まばたきのワンショット起床
+### 共通の時刻指定Wakeup
 
-`src/avatar/blink-schedule.js` は `sampleAutoBlink()` を再利用し、次にまばたきが0から正になる境界だけを探す。サンプラーの乱数・周期・閉じる/開くカーブは複製しない。境界探索結果はAvatarController内で絶対時刻としてキャッシュするため、60fpsの更新中に毎フレーム探索し直さない。
+`src/render-scheduler.js` が `scheduleAt(time, reason)` / `scheduleIn(delay, reason)` を提供する。時刻は `performance.now()` と同じ単調時計を使い、予約時に取消関数を返す。期限到来時は一度だけ `invalidate()` する。Plugin context経由の予約はPlugin unload時に自動取消する。発火済みの解除ハンドルは次の登録時に管理リストから除くため、定期予約でも終了済みの登録が蓄積しない。
 
-ローカルAvatarはPlayer側で次の境界にタイマーを設定し、まばたき中だけ `local-auto-blink` Leaseを持つ。Remote Avatarは表示中の共有モデルのうち最も近い境界にタイマーを設定し、起床後にMorph Weightの変化が確認されたときだけ `remote-presentation` Leaseへ移る。タイマーは期限を毎フレーム後ろへずらさず、Plugin unload時に解除する。
+まばたきはこの共通機構の最初の利用例である。`src/avatar/blink-schedule.js` は既存の `sampleAutoBlink()` を再利用して次の開始時刻を求め、乱数・周期・閉じる/開くカーブを二重実装しない。AvatarControllerは開始時刻をキャッシュし、ローカルAvatarは `app.scheduleAt()`、Remote AvatarはPlugin contextの `scheduleAt()` を使う。まばたき中だけ通常の継続Leaseへ切り替える。
 
-Remote Characterは通常のAI/手動シミュレーションとの互換性を保つため、従来の `follow(dt)` を維持する。Multiplayerだけが `follow(dt, true)` を使い、実時間の経過に追従する。これにより、描画が止まっている間もRemoteの補間/動作時刻を進められる。
+Remote Characterは通常のAI/手動シミュレーションとの互換性を保つため、従来の `follow(dt)` を維持する。Multiplayerだけが `follow(dt, true)` を使い、実時間の経過に追従する。これにより、描画フレームが止まっている間もRemoteの補間/動作時刻を進められる。
