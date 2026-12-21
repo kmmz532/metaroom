@@ -22,9 +22,13 @@ camera.position.set(0, 2.2, 4.5);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 1.2, -6);
 controls.enableDamping = true;
-controls.minDistance = 2;
-controls.maxDistance = 28;
-controls.maxPolarAngle = Math.PI * 0.49;
+controls.minDistance = 4;
+controls.maxDistance = 11.5;
+controls.minAzimuthAngle = -0.45;
+controls.maxAzimuthAngle = 0.45;
+controls.minPolarAngle = 0.65;
+controls.maxPolarAngle = 2.5;
+controls.enablePan = false;
 controls.update();
 
 const materials = {
@@ -97,7 +101,7 @@ function makeAperture(id, x) {
   const outlineMaterial = new THREE.LineBasicMaterial({ color: 0x64748b, depthTest: true });
   const outline = new THREE.LineSegments(outlineGeometry, outlineMaterial);
   outline.position.copy(aperture.position);
-  outline.position.z += 0.025;
+  outline.position.z += 0.22;
   areaGroups.get('main').add(outline);
   return { aperture, outline, outlineMaterial };
 }
