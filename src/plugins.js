@@ -70,8 +70,11 @@ export function createHooks() {
   };
   const items = (kind, name) => kinds[kind].get(name)?.snapshot() || [];
   const activityErrors = new WeakSet();
+  let disposed = false;
+  const noop = () => false;
   return {
     on(name, fn, { priority = 0, once = false, active } = {}) {
+      if (disposed) return noop;
       if (active !== undefined && typeof active !== 'function')
         throw new TypeError('Hook activity predicate must be a function');
       let off = null;
@@ -85,11 +88,13 @@ export function createHooks() {
       return off;
     },
     emit(name, ...args) {
+      if (disposed) return;
       for (const { fn } of items('on', name)) fn(...args);
     },
     // A missing predicate is a legacy listener and must keep the loop alive.
     // Predicate errors also fail safe so a bug cannot freeze a live feature.
     needsContinuous(name) {
+      if (disposed) return false;
       return items('on', name).some(({ active }) => {
         if (typeof active !== 'function') return true;
         try {
@@ -103,14 +108,21 @@ export function createHooks() {
         }
       });
     },
-    filter: (name, fn, { priority = 0 } = {}) => listOf('filter', name).add(fn, priority),
+    filter: (name, fn, { priority = 0 } = {}) => disposed ? noop : listOf('filter', name).add(fn, priority),
     applyFilters(name, value, ...args) {
+      if (disposed) return value;
       let result = value;
       for (const { fn } of items('filter', name)) result = fn(result, ...args);
       return result;
     },
-    guard: (name, fn, { priority = 0 } = {}) => listOf('guard', name).add(fn, priority),
-    check: (name, ...args) => items('guard', name).every(({ fn }) => fn(...args) !== false)
+    guard: (name, fn, { priority = 0 } = {}) => disposed ? noop : listOf('guard', name).add(fn, priority),
+    check: (name, ...args) => disposed || items('guard', name).every(({ fn }) => fn(...args) !== false),
+    dispose() {
+      if (disposed) return false;
+      disposed = true;
+      for (const kind of Object.values(kinds)) kind.clear();
+      return true;
+    }
   };
 }
 
@@ -423,6 +435,7 @@ export function createPluginHost(services = {}) {
         failures.push(error);
       }
     }
+    hooks.dispose();
     if (failures.length) throw new AggregateError(failures, 'One or more plugins failed to unload');
     return true;
   };
