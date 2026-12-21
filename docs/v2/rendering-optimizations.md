@@ -17,7 +17,7 @@
 
 | 技術 | Metaroomの現状 | Three.js側 | 判断 |
 | --- | --- | --- | --- |
-| オンデマンドレンダリング | Scheduler / invalidate / Leaseを接続。継続理由がないIdle時はAnimation Loopを停止し、invalidate / Leaseで再開 | 描画API・Animation Loopは提供。オンデマンド化はアプリ側の責務 | 実装済み。停止・再開の実機計測とPWA復帰はV2-07 / V2-12で継続 |
+| オンデマンドレンダリング | Scheduler / invalidate / Leaseを接続。既定オンでIdle時はAnimation Loopを停止。映像設定でOFFにすると連続描画 | 描画API・Animation Loopは提供。オンデマンド化はアプリ側の責務 | 実装済み。停止・再開の実機計測とPWA復帰はV2-07 / V2-12で継続 |
 | フレーム間引き | 実装済み。Render Pacerで描画頻度を調整 | アプリ側の制御 | 現状維持・実機計測 |
 | 動的解像度 | 実装済み。フレーム間隔に応じてPixel Ratioを段階調整 | `WebGLRenderer.setPixelRatio()` | 実装済み |
 | Frustum Culling | Three.js標準の仕組みを利用。Avatar用Boundsも設定 | `Object3D.frustumCulled` 等 | 標準機能を利用 |
