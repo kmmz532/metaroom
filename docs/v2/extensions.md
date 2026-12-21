@@ -6,7 +6,7 @@ CoreはPluginのロード、Lifecycle、依存解決、権限境界、公開API�
 
 拡張は **Public Plugin API → Runtime Extension → Mixin-like Patching** の順に検討する。通常は安定した公開APIを使い、内部処理への介入は必要性が確認できた場合に限る。
 
-CoreとPluginの責務分担は [core-boundaries.md](core-boundaries.md) を参照。
+CoreとPluginの責務分担は [core-boundaries.md](core-boundaries.md) を参照。UIの分類・標準UI置換契約は [ui-architecture.md](ui-architecture.md) を参照。
 
 ## 2. Plugin間API
 
@@ -54,6 +54,8 @@ JavaScriptの `typeof`、`in`、`Reflect.has()`、`Object.hasOwn()` は任意機
 - Object型、操作、Commandの登録
 - 公開Eventの購読
 - Plugin Lifecycleとリソース解放
+
+標準UIの追加・非表示・置換もPublic Plugin APIの対象とする。標準UIは置換可能なDefault UI Providerとして扱い、Pluginは宣言したUI ID / Slot / RegionをAdd / Hide / Replaceできる。Platform UI全体を独自Shellへ置き換えるFull Shell Replacementも設計対象とする。Providerの競合、権限、Unload、失敗時の復帰は [ui-architecture.md](ui-architecture.md) 를正本とする。
 
 スマートフォン外部コントローラーやタブレット用管理UIなどは、このAPIを使うPluginの実装例とする。
 
@@ -143,3 +145,4 @@ Pack削除時は、他Packや個別導入から参照されているPluginを削
 - PackとPlugin Groupの用語・責務
 - Pack内Version解決、部分更新、Rollback
 - Plugin更新時のMigrationと失敗時の復旧
+- UI Provider API、UI ID / Slot / Region、Full Shell Replacementの契約
