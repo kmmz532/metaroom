@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 
-export function installGlobeBrowser({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, frame, trim, display, colliders, nameplate, shared }) {
+export function installGlobeBrowser({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, frame, trim, display, colliders, nameplate, shared, isNearby = () => true }) {
   // D: a globe inside a browser window, mounted on the solid west wall.
   // The doorway to H and the spectrum wall stay clear. Visitors can change
   // the season, move a city marker around the graticule, or hold the spin.
