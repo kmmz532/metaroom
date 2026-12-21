@@ -307,3 +307,22 @@ BatchedMeshは、個別Geometryの変換や表示切替を残したまま描画�
 - [Three.js GLTFLoader](https://threejs.org/docs/#examples/en/loaders/GLTFLoader)
 
 Three.jsのオンラインAPI資料は現行版の内容を含む。Metaroomは現在 `^0.168.0` を指定しているため、現行版にあるAPIをそのまま使えると判断せず、r168の実装・型定義・Addonを確認すること。
+
+
+### 3.4 実際のSample Portalを使った適用可否の確認
+
+SampleのPortal実装も確認した。sample/plugins/portal-gate/index.js は、楕円状のSurfaceに行き先の景色Textureを表示する演出であり、接続先AreaのSceneを開口部越しに描画するものではない。したがって、Gateの幅・高さ・向きをそのまま「接続先Areaが見える開口部」として扱うのは誤りになる。
+
+また、sample/main.js のPortal定義は areas と移動用 anchor を持つが、視覚的な開口面・開口状態・遮蔽物との関係は定義していない。Portal Gateは現在のArea Group内に配置され、別AreaのGroupをGate越しに描画する機能はない。
+
+この確認により、Sampleの既存Portalへ aperture 情報を付けてそのまま可視Area探索に使う案は採用しない。見た目上のGateを通して別Areaが見えると誤認し、誤カリングにつながるためである。
+
+#### 次の実験の進め方
+
+- 既存SampleのPortal Gateは移動案内・演出として維持し、Occlusion Cullingの入力には使わない。
+- apertureを実際に持つ小さな室内Fixtureを別途用意する。壁に実際の開口を設け、隣室が開口越しに見える構成とする。
+- Fixtureでは最初に固定開口だけを扱い、カメラ位置・向き・Projectionから開口の視認候補を計算する。開口越しのAreaを「候補」とするだけで、壁やドアの状態を根拠に描画を止めない。
+- 開閉扉、カメラが開口面に接近した場合、開口が画面外の場合、複数Portalを連続して見る場合をテストする。
+- 計測値と実際の描画結果が一致することを確認できてから、限定的なArea Visibility Prototypeを検討する。
+
+現段階では、既存Sampleに対するカリング実装は行わない。次のコード作業は、専用Fixtureと可視Portal候補の計測に限定する。
