@@ -444,5 +444,16 @@
   "sample.aiTest.network.packet.name": "Packet delivery ({score} delivered)",
   "sample.aiTest.network.packet.verb": "Deliver at {node}",
   "sample.aiTest.network.status.packetHit": "Delivered! {score} total ・ streak {streak}",
-  "sample.aiTest.network.status.packetMiss": "The destination is {node}. Time it again."
+  "sample.aiTest.network.status.packetMiss": "The destination is {node}. Time it again.",
+  "sample.aiTest.network.firewall.name": "Firewall ({score} blocked)",
+  "sample.aiTest.network.firewall.verb": "Block the red packet",
+  "sample.aiTest.network.cooling.name": "Rack cooling fans",
+  "sample.aiTest.network.cooling.on": "Running ・ stop",
+  "sample.aiTest.network.cooling.off": "Stopped ・ start",
+  "sample.aiTest.network.status.firewallWait": "Wait for a packet at the gate.",
+  "sample.aiTest.network.status.firewallBlocked": "Blocked! {score} total",
+  "sample.aiTest.network.status.firewallFriendly": "That was friendly traffic… let it through.",
+  "sample.aiTest.network.status.firewallBreach": "Breached! {count} total",
+  "sample.aiTest.network.status.coolingOn": "Cooling fans on. Rack at 24°C.",
+  "sample.aiTest.network.status.coolingOff": "Cooling fans off. Rack temperature rising…"
 }

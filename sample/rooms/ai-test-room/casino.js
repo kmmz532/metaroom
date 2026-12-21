@@ -241,6 +241,8 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   let jackpot = 300;
   let slotBet = 10;
   let freeSpins = 0;
+  let tableBet = 10;
+  let bigWinTimer = 0;
   let boardMesh;
   let lastResult = '—';
   const updateBoard = () => {
@@ -445,6 +447,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
         slot.reach = roll[0] === roll[1] && roll[2] !== roll[0];
         slot.reelDelays = [0, 0.25, slot.reach ? 1.35 : 0.5];
         slot.winFlash = payout > 0 ? 1.6 : 0;
+        if (payout >= 100) bigWinTimer = 2.6;
         const shown = roll.map(v => symbols[v]).join(' ');
         // Three stars award a round of free spins on any machine.
         if (roll.every(v => v === 1)) freeSpins += 5;
@@ -601,13 +604,13 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   }));
   exhibit('ai-casino-roulette', () => ({
     target: { x: x - 18, z: z - 15.0 }, reach: 2.1, name: 'ルーレット',
-    verb: rouletteBets[rouletteBet].label + 'に賭ける ・ 10枚',
+    verb: rouletteBets[rouletteBet].label + 'に賭ける ・ ' + tableBet + '枚',
     run: () => {
-      if (chips < 10) { updateBoard(); return; }
-      chips -= 10;
+      if (chips < tableBet) { updateBoard(); return; }
+      chips -= tableBet;
       const n = Math.floor(Math.random() * 37);
       const bet = rouletteBets[rouletteBet];
-      const win = bet.test(n) ? 10 * bet.pay : 0;
+      const win = bet.test(n) ? tableBet * bet.pay : 0;
       chips += win;
       rouletteHistory.push(n);
       drawRouletteHistory();
@@ -735,9 +738,11 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
     const p = scoreHand(blackjack.player), d = scoreHand(blackjack.dealer);
     const natural = blackjack.player.length === 2 && p === 21;
     const stake = blackjack.doubled ? 2 : 1;
+    const bet = blackjack.bet ?? 10;
     const payout = p > 21 ? 0
-      : natural && d !== 21 ? 25
-        : d > 21 || p > d ? 20 * stake : p === d ? 10 * stake : 0;
+      : natural && d !== 21 ? Math.floor(bet * 2.5)
+        : d > 21 || p > d ? bet * 2 * stake : p === d ? bet * stake : 0;
+    if (payout >= 100) bigWinTimer = 2.6;
     chips += payout;
     lastResult = 'BJ 自分' + p + ' 対 ' + d + (payout ? ' +' + payout : ' 負け');
     dealer.deal();
@@ -749,7 +754,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
       ? 'ブラックジャック（自分 ' + scoreHand(blackjack.player) +
         ' / ディーラー ' + cardValue(blackjack.dealer[0]) + '）'
       : 'ブラックジャック 21',
-    verb: blackjack?.phase === 'player' ? 'ヒット（もう1枚）' : 'カードを配る ・ 10枚',
+    verb: blackjack?.phase === 'player' ? 'ヒット（もう1枚）' : 'カードを配る ・ ' + tableBet + '枚',
     run: () => {
       if (blackjack?.phase === 'player') {
         blackjack.player.push(1 + Math.floor(Math.random() * 13));
@@ -762,13 +767,13 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
         }
         return;
       }
-      if (chips < 10) { updateBoard(); return; }
-      chips -= 10;
+      if (chips < tableBet) { updateBoard(); return; }
+      chips -= tableBet;
       handCards.forEach(card => { group.remove(card); card.geometry.dispose(); card.material.map?.dispose(); card.material.dispose(); });
       handCards = [];
       dealingCards.length = 0;
       const draw = () => 1 + Math.floor(Math.random() * 13);
-      blackjack = { player: [draw(), draw()], dealer: [draw(), draw()], phase: 'player' };
+      blackjack = { player: [draw(), draw()], dealer: [draw(), draw()], phase: 'player', bet: tableBet };
       showCard('player', 0);
       showCard('dealer', 0);
       showCard('player', 1);
@@ -806,17 +811,29 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
     target: { x: x - 12.6, z: z - 15.0 }, reach: 1.8,
     name: 'ブラックジャック ダブルダウン',
     verb: blackjack?.phase === 'player' && blackjack.player.length === 2
-      ? 'ダブルダウン ・ +10枚で1枚だけ' : '最初の2枚で使える',
+      ? 'ダブルダウン ・ +' + (blackjack.bet ?? 10) + '枚で1枚だけ' : '最初の2枚で使える',
     run: () => {
-      if (blackjack?.phase !== 'player' || blackjack.player.length !== 2 || chips < 10) {
+      if (blackjack?.phase !== 'player' || blackjack.player.length !== 2 ||
+          chips < (blackjack.bet ?? 10)) {
         updateBoard();
         return;
       }
-      chips -= 10;
+      chips -= blackjack.bet ?? 10;
       blackjack.doubled = true;
       blackjack.player.push(1 + Math.floor(Math.random() * 13));
       showCard('player', blackjack.player.length - 1);
       settleBlackjack();
+    }
+  }));
+
+  exhibit('ai-casino-table-bet', () => ({
+    target: { x: x - 20.8, z: z - 15.0 }, reach: 1.8,
+    name: 'テーブルのベット',
+    verb: 'ベット変更 ・ 現在 ' + tableBet + '枚',
+    run: () => {
+      tableBet = tableBet === 10 ? 20 : tableBet === 20 ? 50 : 10;
+      lastResult = 'テーブルベット ' + tableBet + '枚';
+      updateBoard();
     }
   }));
 
@@ -1089,6 +1106,95 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   // A small brass floor medallion makes the threshold legible from the promenade.
   torus(-6.35, 0.035, -18, 0.82, 0.035, paleGold);
   torus(-6.35, 0.038, -18, 0.62, 0.018, gold);
+
+  // BIG WIN banner flashes over the slot row on a large payout.
+  const bigWinBanner = addMesh(new THREE.PlaneGeometry(3.6, 0.85),
+    new THREE.MeshBasicMaterial({
+      transparent: true, opacity: 0, depthWrite: false,
+      map: canvasTexture(640, 152, (ctx, w, h) => {
+        const gradient = ctx.createLinearGradient(0, 0, w, 0);
+        gradient.addColorStop(0, '#7a2440');
+        gradient.addColorStop(0.5, '#b51f3c');
+        gradient.addColorStop(1, '#7a2440');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(8, 8, w - 16, h - 16);
+        ctx.fillStyle = '#ffd166';
+        ctx.font = 'bold 84px Georgia';
+        ctx.textAlign = 'center';
+        ctx.fillText('★ BIG WIN ★', w / 2, 108);
+      })
+    }), -18.25, 3.25, -24.55);
+  bigWinBanner.castShadow = false;
+
+  // Dice table: 7 or 11 wins double, a pair pays triple.
+  box(-24.5, 0.8, -13.5, 2.6, 0.36, 1.9, gold);
+  const diceFelt = addMesh(new THREE.PlaneGeometry(2.4, 1.7),
+    new THREE.MeshStandardMaterial({
+      roughness: 0.95,
+      map: canvasTexture(384, 272, (ctx, w, h) => {
+        ctx.fillStyle = '#5b1f3a';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(14, 14, w - 28, h - 28);
+        ctx.fillStyle = '#f4e4c5';
+        ctx.font = 'bold 44px Georgia';
+        ctx.textAlign = 'center';
+        ctx.fillText('DICE', w / 2, 66);
+        ctx.font = 'bold 30px sans-serif';
+        ctx.fillStyle = '#ffd166';
+        ctx.fillText('7・11 で2倍 / ゾロ目3倍', w / 2, h - 34);
+      })
+    }), -24.5, 0.99, -13.5);
+  diceFelt.rotation.x = -Math.PI / 2;
+  const pipTexture = value => canvasTexture(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#fff8e8';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#b89b67';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
+    const spots = {
+      1: [[0.5, 0.5]], 2: [[0.28, 0.28], [0.72, 0.72]],
+      3: [[0.25, 0.25], [0.5, 0.5], [0.75, 0.75]],
+      4: [[0.28, 0.28], [0.72, 0.28], [0.28, 0.72], [0.72, 0.72]],
+      5: [[0.25, 0.25], [0.75, 0.25], [0.5, 0.5], [0.25, 0.75], [0.75, 0.75]],
+      6: [[0.28, 0.22], [0.72, 0.22], [0.28, 0.5], [0.72, 0.5], [0.28, 0.78], [0.72, 0.78]]
+    }[value];
+    ctx.fillStyle = value === 1 ? '#b51f3c' : '#20202a';
+    for (const [px, py] of spots) {
+      ctx.beginPath();
+      ctx.arc(px * w, py * h, value === 1 ? 17 : 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+  const dice = [];
+  for (let i = 0; i < 2; i++) {
+    const die = addMesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), cream,
+      -24.85 + i * 0.7, 1.16, -13.5);
+    const top = addMesh(new THREE.PlaneGeometry(0.33, 0.33),
+      new THREE.MeshBasicMaterial({ map: pipTexture(i + 3) }),
+      -24.85 + i * 0.7, 1.335, -13.5);
+    top.rotation.x = -Math.PI / 2;
+    top.castShadow = false;
+    dice.push({ die, top, phase: i * 1.7 });
+  }
+  let diceRoll = null;
+  exhibit('ai-casino-dice', () => ({
+    target: { x: x - 24.5, z: z - 11.9 }, reach: 1.8,
+    name: 'ダイス',
+    verb: diceRoll ? '転がり中…' : '振る ・ 10枚（7・11で2倍）',
+    run: () => {
+      if (diceRoll || chips < 10) { updateBoard(); return; }
+      chips -= 10;
+      const values = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)];
+      diceRoll = { elapsed: 0, duration: 1.15, values };
+      lastResult = 'ダイス転がり中…';
+      updateBoard();
+    }
+  }));
 
   // A prize wheel on the west wall: ten chips a spin, up to 100 back.
   const wheelPrizes = [0, 20, 0, 50, 10, 0, 100, 20, 0, 30, 10, 0];
@@ -1434,6 +1540,43 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
       }
       confettiGeometry.attributes.position.needsUpdate = true;
       confetti.material.opacity = Math.min(0.95, confettiLife);
+    }
+    if (bigWinTimer > 0) {
+      bigWinTimer -= dt;
+      bigWinBanner.material.opacity = Math.min(1, bigWinTimer) *
+        (0.72 + Math.sin(elapsed * 10) * 0.28);
+      const scale = 1 + Math.sin(elapsed * 7) * 0.05;
+      bigWinBanner.scale.set(scale, scale, 1);
+    } else {
+      bigWinBanner.material.opacity = 0;
+    }
+    if (diceRoll) {
+      diceRoll.elapsed += dt;
+      const progress = Math.min(1, diceRoll.elapsed / diceRoll.duration);
+      dice.forEach(({ die, top, phase }, i) => {
+        const bounce = Math.sin(progress * Math.PI) * 0.55;
+        die.position.y = 1.16 + bounce;
+        die.rotation.x = progress * (7 + phase);
+        die.rotation.z = progress * (5 + phase * 2);
+        top.position.y = 1.335 + bounce;
+        top.visible = progress > 0.92;
+        if (progress >= 1) {
+          die.rotation.set(0, phase, 0);
+          top.material.map?.dispose();
+          top.material.map = pipTexture(diceRoll.values[i]);
+          top.material.needsUpdate = true;
+        }
+      });
+      if (progress >= 1) {
+        const [a, b] = diceRoll.values;
+        const payout = a === b ? 30 : (a + b === 7 || a + b === 11) ? 20 : 0;
+        chips += payout;
+        if (payout >= 30) bigWinTimer = 1.6;
+        lastResult = 'ダイス ' + a + ' + ' + b + ' = ' + (a + b) +
+          (payout ? ' +' + payout : '');
+        diceRoll = null;
+        updateBoard();
+      }
     }
     dust.position.y = Math.sin(elapsed * 0.35) * 0.12;
     dust.rotation.y = Math.sin(elapsed * 0.05) * 0.02;

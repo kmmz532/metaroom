@@ -444,5 +444,16 @@
   "sample.aiTest.network.packet.name": "パケット配達（{score}回成功）",
   "sample.aiTest.network.packet.verb": "{node} で配達する",
   "sample.aiTest.network.status.packetHit": "配達成功！ {score}回 ・ {streak}連続",
-  "sample.aiTest.network.status.packetMiss": "宛先は {node} だよ。タイミングを合わせよう。"
+  "sample.aiTest.network.status.packetMiss": "宛先は {node} だよ。タイミングを合わせよう。",
+  "sample.aiTest.network.firewall.name": "ファイアウォール（{score}回ブロック）",
+  "sample.aiTest.network.firewall.verb": "赤いパケットをブロック",
+  "sample.aiTest.network.cooling.name": "ラック冷却ファン",
+  "sample.aiTest.network.cooling.on": "稼働中 ・ 止める",
+  "sample.aiTest.network.cooling.off": "停止中 ・ 回す",
+  "sample.aiTest.network.status.firewallWait": "ゲートにパケットが来るのを待とう。",
+  "sample.aiTest.network.status.firewallBlocked": "ブロック成功！ {score}回",
+  "sample.aiTest.network.status.firewallFriendly": "それは正常な通信だった…通してあげよう。",
+  "sample.aiTest.network.status.firewallBreach": "侵入された！ 累計 {count}回",
+  "sample.aiTest.network.status.coolingOn": "冷却ファン稼働中。ラック温度 24℃。",
+  "sample.aiTest.network.status.coolingOff": "冷却ファン停止。ラック温度が上がっていく…"
 }

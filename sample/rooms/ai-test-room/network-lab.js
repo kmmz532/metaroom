@@ -447,7 +447,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       dx, y, dz, rotation);
   };
 
-  const missions = { connect: false, speed: false, packet: 0 };
+  const missions = { connect: false, speed: false, packet: 0, firewall: 0 };
   // Main status and instruction board above the cable station.
   const statusCanvas = document.createElement('canvas');
   statusCanvas.width = 1536;
@@ -490,7 +490,8 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     const mark = done => done ? '✓' : '□';
     statusCtx.fillText(
       mark(missions.connect) + ' 接続  ' + mark(missions.speed) + ' 900Mbps  ' +
-      mark(missions.packet >= 3) + ' パケット配達 ' + Math.min(missions.packet, 3) + '/3',
+      mark(missions.packet >= 3) + ' 配達' + Math.min(missions.packet, 3) + '/3  ' +
+      mark(missions.firewall >= 5) + ' FW' + Math.min(missions.firewall, 5) + '/5',
       70, 462);
     statusTexture.needsUpdate = true;
   };
@@ -939,6 +940,96 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     ring.castShadow = false;
     wifiRings.push(ring);
   }
+  // Firewall gate across the aisle: red packets must be blocked at the
+  // barrier, green ones let through.
+  for (const dx of [-44.1, -40.5]) {
+    box(dx, 1.5, -13.2, 0.18, 3.0, 0.18, blackSteel);
+    box(dx, 3.06, -13.2, 0.3, 0.12, 0.3, brass);
+  }
+  box(-42.3, 3.0, -13.2, 3.8, 0.14, 0.14, blackSteel);
+  const firewallBarrier = addMesh(new THREE.PlaneGeometry(3.6, 2.7),
+    new THREE.MeshBasicMaterial({
+      color: 0xf472b6, transparent: true, opacity: 0.13,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    }), -42.3, 1.55, -13.2);
+  firewallBarrier.castShadow = false;
+  const firewallSign = sign(2.2, 0.42, ctx => {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffd7e8';
+    ctx.font = 'bold 64px sans-serif';
+    ctx.fillText('FIREWALL', 512, 196);
+  }, -42.3, 3.35, -13.2);
+  firewallSign.castShadow = false;
+  const firewallOrbs = [];
+  for (let i = 0; i < 6; i++) {
+    const orb = addMesh(new THREE.SphereGeometry(0.13, 14, 10),
+      new THREE.MeshBasicMaterial({ color: 0x9ce3bc }), -42.3, 1.55, -10);
+    orb.castShadow = false;
+    firewallOrbs.push({ mesh: orb, z: -10 - i * 2.3, speed: 1.15, hostile: false, lane: 0 });
+  }
+  const respawnOrb = orb => {
+    orb.z = -24.5 - Math.random() * 2;
+    orb.hostile = Math.random() < 0.45;
+    orb.lane = (Math.random() - 0.5) * 2.4;
+    orb.speed = 1.05 + Math.min(missions.firewall, 10) * 0.07 + Math.random() * 0.25;
+    orb.mesh.material.color.setHex(orb.hostile ? 0xff4d5e : 0x9ce3bc);
+  };
+  firewallOrbs.forEach((orb, i) => {
+    respawnOrb(orb);
+    orb.z = -10.5 - i * 2.4;
+  });
+  let firewallScore = 0;
+  let firewallBreaches = 0;
+  exhibit('ai-network-firewall', () => ({
+    target: { x: x - 40.2, z: z - 13.2 }, reach: 2.0,
+    name: text('network.firewall.name', { score: firewallScore }),
+    verb: text('network.firewall.verb'),
+    run: () => {
+      const atGate = firewallOrbs
+        .filter(orb => Math.abs(orb.z + 13.2) < 0.85)
+        .sort((a, b) => Math.abs(a.z + 13.2) - Math.abs(b.z + 13.2))[0];
+      if (!atGate) {
+        setStatus(text('network.status.firewallWait'));
+        return;
+      }
+      if (atGate.hostile) {
+        firewallScore++;
+        missions.firewall = firewallScore;
+        setStatus(text('network.status.firewallBlocked', { score: firewallScore }));
+      } else {
+        setStatus(text('network.status.firewallFriendly'));
+      }
+      respawnOrb(atGate);
+    }
+  }));
+
+  // Cooling fans on top of the rack, with a temperature readout.
+  const fans = [];
+  for (const dz of [-19.3, -16.3]) {
+    const ring = addMesh(new THREE.TorusGeometry(0.34, 0.035, 8, 36), steel, -50.05, 4.06, dz);
+    ring.rotation.x = Math.PI / 2;
+    const blades = new THREE.Group();
+    blades.position.set(x - 50.05, 4.06, z + dz);
+    group.add(blades);
+    for (let i = 0; i < 5; i++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.015, 0.13), accent);
+      blade.rotation.y = i / 5 * Math.PI * 2;
+      blade.position.set(Math.cos(i / 5 * Math.PI * 2) * 0.14, 0,
+        -Math.sin(i / 5 * Math.PI * 2) * 0.14);
+      blades.add(blade);
+    }
+    fans.push(blades);
+  }
+  let cooling = true;
+  exhibit('ai-network-cooling', () => ({
+    target: { x: x - 47.2, z: z - 20.7 }, reach: 1.8,
+    name: text('network.cooling.name'),
+    verb: cooling ? text('network.cooling.on') : text('network.cooling.off'),
+    run: () => {
+      cooling = !cooling;
+      setStatus(text(cooling ? 'network.status.coolingOn' : 'network.status.coolingOff'));
+    }
+  }));
   nameplate?.(-30.35, 1.35, -15.2, Math.PI / 2, 'Muse 改装');
 
   let elapsed = 0;
@@ -980,6 +1071,22 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     packetGlow.scale.setScalar(1 + Math.sin(elapsed * 6) * 0.18);
     targetRing.position.x = x + packetNodes[packetTarget].dx;
     targetRing.scale.setScalar(1 + Math.sin(elapsed * 4.5) * 0.16);
+    firewallBarrier.material.opacity = 0.11 + Math.sin(elapsed * 3.2) * 0.045;
+    for (const orb of firewallOrbs) {
+      orb.z += dt * orb.speed;
+      if (orb.z > -9.6) {
+        if (orb.hostile) {
+          firewallBreaches++;
+          setStatus(text('network.status.firewallBreach', { count: firewallBreaches }));
+        }
+        respawnOrb(orb);
+      }
+      orb.mesh.position.set(x - 42.3 + orb.lane,
+        1.55 + Math.sin(elapsed * 4 + orb.lane * 3) * 0.16, z + orb.z);
+    }
+    fans.forEach((fan, i) => {
+      fan.rotation.y += dt * (cooling ? 9 + i * 1.5 : 0.6);
+    });
     wifiRings.forEach((ring, i) => {
       const phase = (elapsed * 0.45 + i / 3) % 1;
       ring.scale.setScalar(0.5 + phase * 2.6);
