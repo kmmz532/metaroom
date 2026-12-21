@@ -11,6 +11,15 @@ v2の設計方針・候補・タスクを管理する。個別仕様の正本は
 
 このディレクトリは将来設計の資料であり、明記がない限り実装済み機能を示さない。
 
+## 最短の参照経路
+
+- [現行とv2の差分](current-state.md)：何ができ、何が未実装・未検証か。
+- [MVP](mvp.md)：誰に何を提供するか、範囲と受入条件（候補）。
+- [TASK](task.md)：依存関係、優先キュー、次の実作業。
+- [開発容易性・保守性・性能](maintainability.md)：Git履歴から見える複雑化、改善仮説と比較方法。
+
+実装前に関連する担当仕様だけを開く。設計候補を実装済みと扱わない。
+
 ## 設計文書
 
 | 文書 | 担当範囲 |
@@ -29,7 +38,6 @@ v2の設計方針・候補・タスクを管理する。個別仕様の正本は
 | [replication-and-presentation.md](replication-and-presentation.md) | State同期、アニメーション、Seed、パーツ状態 |
 | [world-navigation.md](world-navigation.md) | Portal、World間接続、Gateway、Federation |
 | [source-layout.md](source-layout.md) | `src/` の責務別構成と移行案 |
-| [task.md](task.md) | 調査・設計・実装タスク、MVP、完了条件 |
 
 ## Research
 

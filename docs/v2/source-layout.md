@@ -91,9 +91,9 @@ LocalWorldServerがブラウザー内で動くため、`server/` を「別マシ
 
 ## 6. 移行方針
 
-各段階でTest、Lint、Buildを実行する。ファイル移動だけの変更とロジック変更は分ける。
+各実装段階でTest、Lint、Buildを実行する。ファイル移動だけの変更とロジック変更は分ける。以下は責務別の移行候補であり、実行順は [task.md](task.md) を正本とする。まず小さな垂直スライスで変更範囲・依存・性能を比較する。
 
-1. **Inventory**：ファイル責務、依存方向、公開Export、テストを一覧化。
+1. **Inventory**：選んだ機能のファイル責務、依存方向、公開Export、テスト、Hookの動的依存と状態正本を調べる。全体の一覧化は必要性に応じて行う。
 2. **Boundary**：Core / Client / Runtime / Plugin / Platformの境界を決める。
 3. **Low-risk move**：i18n、PWA、描画補助など依存が少ない領域から移動。
 4. **Core extraction**：Plugin HostとPlugin実装を分離。

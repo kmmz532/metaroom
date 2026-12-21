@@ -1,0 +1,33 @@
+# Current State — 実装済み・部分実装・未実装
+
+調査基準: 2026-12-21、mainの `a79b7c06`（[直前の実装変更](https://github.com/kmmz532/metaroom/commit/a79b7c06e1c78fe401ab3332309104837ea67c98)）。以後の状況はソース・CIを再確認する。ここは機能カタログ全体ではなく、v2の意思決定に必要な基盤の差分を示す。
+
+**実装あり**は現行の機能が存在するという意味。v2契約の完成、全Sampleへの適用、実機検証を意味しない。実装・検証状態は独立して記録する。
+
+| 領域 | 現行でできること（ソース） | 部分実装・未実装のv2課題 |
+| --- | --- | --- |
+| 実行・World | `src/app.js`、`src/world/{objects,areas}.js`：ブラウザーでSceneを組み立て、Room/Object/Areaを登録、エリアをロード | Three.js・DOM非依存の論理World Runtime、ID・座標・状態の統一契約とLocal/Remote実行境界は未完成 |
+| Plugin | `src/plugins.js`：登録、Hook/Filter/Guard、依存順、setup、Unload・取り消し | 名前とpayload、実行Scope、Provider契約、資源追跡・例外隔離・非信頼コードの扱いが部分的。Pack管理は将来 |
+| 空間・移動 | `src/player/{character,movement,collision,spatial,sitting}.js`：歩行・衝突・階段・着席・Surface Query、人とAIで共有するCharacter | 共通の論理Collider/Transform正本、異なる形状・床・到達性の適合試験、物理方式の比較実測 |
+| 操作 | `src/interaction/{actions,geometry}.js` と `src/player/player-interaction.js`：代表点・明示Shape・距離・自動接近、各種操作登録 | 全対象共通の操作面、遮蔽、経路、キャンセルとAuthority再検証は未完成。Shapeは一部対象に導入済み |
+| 遷移 | `src/plugins/portal/`、`sample/main.js`、Which Shoji入口：歩入/操作Portal、場所選択、個別の入退場初期化 | Named Destination・準備/確定/取消・安全復旧の共通契約は未完成。直接World間Handoff/Federationは別課題 |
+| 状態・同期 | `src/plugins.js` のSharedStates、`src/plugins/multiplayer/` のStateSync/SharedLocks、ホテル等の個別State | 一般のWorld/EntityのCommand・検証・Snapshot・状態Version・所有者/Authorityを統一するRuntimeは未実装 |
+| 保存 | `src/prefs.js`、既存機能ごとの保存、ゲームSnapshot | World定義と実行状態の共通永続化、Version移行・保存形式のExport/Import・破損復旧は未完成 |
+| P2P | `@metaroom/p2p` とmultiplayer Plugin：接続・参加者・アバター・機能ごとの状態同期/ロック | 単一Hostでのv2 Command適合、状態の復元、Host終了方針、通信劣化時の比較実測が必要。Remote Runtime、Sub-Hostは未実装 |
+| Avatar | `src/avatar/`：複数形式ロード、Pose/表情、デフォルトAvatar、個別共有 | Format Providerと論理Avatar/Colliderの境界、入力上限・Placeholder・共通異常処理の整理。全形式の完全互換は未確立 |
+| UI・入力 | `src/ui/`、`src/input/`、ゲームPlugin：共通メニュー・Prompt・画面・タッチ/キーボード等 | UI Host/Provider、所有者、置換/解除、Focus/タッチキャンセル、World/Platform境界の統一は未完成 |
+| Presentation | `src/app.js`、`src/canvas-texture.js`、shader-readiness等：描画・品質調整・起動/エリア準備、復帰補修 | GPU資源世代・CPUソース・論理State・Scopeの契約、Canvas/WebGL復元時の実機計測、一律の資源予算は未完成 |
+| コンテンツ/制作 | npm exports、World/Pluginのサンプル、既存Asset Loader、独立p2p/avatar Library | 安定した小さい公開API、第三者の最小World/Pluginテンプレート、検証ツール、Package Manifest・互換性契約 |
+| AI | sampleのMetAI、共通Characterやゲーム別ロジック | AIは実行時機能として任意。制作支援向け機械可読API・World Inspector、外部AIに依存しない制作試験は未完成 |
+
+参照: [現行API](../plugin-api.md)、[現行Runtime](../world-runtime.md)、[実装設計レビュー](../design-review-and-history.md)。これらは現行の証拠であり、採用するv2方式ではない。
+
+## 検証の現状
+
+- 直前の修正はNode回帰テスト・Lint・Viteビルド、GitHub Actions [50708466025](https://github.com/kmmz532/metaroom/actions/runs/50708466025) の成功を確認。
+- PWA文字黒化の根本原因の再現と解消はAndroid/iOS実機で未確認。描画再転送の補修を原因確定とみなさない。
+- 既存のP2Pやブラウザー試験の記録は存在するが、この基準時点の全操作・実機・ネットワーク障害を網羅した試験ではない。
+- 起動・描画・生成等の過去計測はあるが、v2基準Worldの比較値、メモリ上限、通信予算、制作時トークン・手戻りの統一測定はない。
+- [MVP](mvp.md) のシナリオはまだ合格判定していない。実装を再利用することと、受入条件を満たしていることは別。
+
+次の実行可能な作業は [task.md](task.md) の優先キューに置く。日々の変更履歴を表に追加せず、境界または判定が変わったときだけ更新する。
