@@ -23,6 +23,11 @@ export function createLookInput({
   onPrimaryEnd = () => {},
   onLockChange = () => {}
 }) {
+  const listeners = [];
+  const listen = (target, type, handler, options) => {
+    target.addEventListener(type, handler, options);
+    listeners.push(() => target.removeEventListener(type, handler, options));
+  };
   const state = {
     sensitivity: loadPref('look-sensitivity', 1, (v) => v >= 0.2 && v <= 3, { share: 'look-sensitivity' }),
     invertY: loadPref('invert-look-y', false, undefined, { share: 'invert-look-y' })
@@ -56,8 +61,8 @@ export function createLookInput({
     }
   }
   const locked = () => document.pointerLockElement === canvas;
-  document.addEventListener('pointerlockerror', () => hideCursor(true));
-  canvas.addEventListener('pointerdown', (e) => {
+  listen(document, 'pointerlockerror', () => hideCursor(true));
+  listen(canvas, 'pointerdown', (e) => {
     if (blocked() || pointer !== null || e.button !== 0) return;
     pointer = e.pointerId;
     last = { x: e.clientX, y: e.clientY };
@@ -65,7 +70,7 @@ export function createLookInput({
     primary = !e.altKey && onPrimaryStart(e) === true;
     if (!locked()) canvas.setPointerCapture(e.pointerId);
   });
-  canvas.addEventListener('pointerup', (e) => {
+  listen(canvas, 'pointerup', (e) => {
     if (e.pointerId !== pointer) return;
     pointer = null;
     if (primary) { endPrimary(); return; }
@@ -77,14 +82,14 @@ export function createLookInput({
     if (!locked()) void requestLock();
     onClick(e);
   });
-  document.addEventListener('pointerlockchange', () => {
+  listen(document, 'pointerlockchange', () => {
     if (locked() && blocked()) document.exitPointerLock();
     endPrimary();
     pointer = null;
     hideCursor(false);
     onLockChange(locked() && !blocked());
   });
-  addEventListener('pointermove', (e) => {
+  listen(globalThis, 'pointermove', (e) => {
     if (blocked()) {
       endPrimary();
       pointer = null;
@@ -98,10 +103,10 @@ export function createLookInput({
     last = { x: e.clientX, y: e.clientY };
   });
   for (const type of ['pointercancel', 'lostpointercapture'])
-    canvas.addEventListener(type, (e) => {
+    listen(canvas, type, (e) => {
       if (e.pointerId === pointer) { endPrimary(); pointer = null; }
     });
-  addEventListener('blur', () => {
+  listen(globalThis, 'blur', () => {
     endPrimary();
     pointer = null;
     hideCursor(false);
@@ -114,6 +119,17 @@ export function createLookInput({
     hideCursor,
     // ピンチの終わりなど、ドラッグをやめさせるとき
     cancel: () => { endPrimary(); pointer = null; },
+    dispose() {
+      const id = pointer;
+      endPrimary();
+      pointer = null;
+      if (id !== null) {
+        try { if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id); } catch { /* Pointer already ended. */ }
+      }
+      if (locked()) document.exitPointerLock();
+      hideCursor(false);
+      for (const remove of listeners.splice(0).reverse()) remove();
+    },
     setSensitivity(value) {
       state.sensitivity = value;
       savePref('look-sensitivity', value);
@@ -131,16 +147,21 @@ export const TOUCH_UI_MODES = ['auto', 'on', 'off'];
 export function createTouchUi() {
   const hasTouch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
   document.body.classList.toggle('has-touch', hasTouch);
+  const listeners = [];
+  const listen = (target, type, handler, options) => {
+    target.addEventListener(type, handler, options);
+    listeners.push(() => target.removeEventListener(type, handler, options));
+  };
   const state = { mode: loadPref('touch-ui', 'auto', (v) => TOUCH_UI_MODES.includes(v), { share: 'touch-ui' }), lastTouch: hasTouch };
   const update = () =>
     document.body.classList.toggle('touch-ui', state.mode === 'on' || (state.mode === 'auto' && state.lastTouch));
   update();
-  addEventListener('keydown', (e) => {
+  listen(globalThis, 'keydown', (e) => {
     if (!e.isTrusted || !state.lastTouch || e.isComposing || e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
     state.lastTouch = false;
     update();
   });
-  addEventListener(
+  listen(globalThis,
     'pointerdown',
     (e) => {
       if (e.pointerType !== 'touch' && e.pointerType !== 'mouse') return;
@@ -155,9 +176,14 @@ export function createTouchUi() {
     state,
     hasTouch,
     setMode(mode) {
+      if (!TOUCH_UI_MODES.includes(mode)) return;
       state.mode = mode;
       savePref('touch-ui', mode);
       update();
+    },
+    dispose() {
+      for (const remove of listeners.splice(0).reverse()) remove();
+      document.body.classList.remove('touch-ui', 'has-touch');
     }
   };
 }
@@ -166,11 +192,12 @@ export function createTouchUi() {
 // 戻り値は 'locked'・'released'・'unsupported'・'failed' のいずれか
 export function createKeyboardLock() {
   const state = { locked: false };
-  document.addEventListener('fullscreenchange', () => {
+  const onFullscreenChange = () => {
     if (!state.locked || document.fullscreenElement === document.documentElement) return;
     state.locked = false;
     navigator.keyboard?.unlock?.();
-  });
+  };
+  document.addEventListener('fullscreenchange', onFullscreenChange);
   async function toggle(codes) {
     const keyboard = navigator.keyboard;
     try {
@@ -187,5 +214,13 @@ export function createKeyboardLock() {
       return 'failed';
     }
   }
-  return { state, toggle };
+  return {
+    state,
+    toggle,
+    dispose() {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      if (state.locked) navigator.keyboard?.unlock?.();
+      state.locked = false;
+    }
+  };
 }
