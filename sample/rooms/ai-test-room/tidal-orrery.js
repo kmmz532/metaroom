@@ -176,7 +176,7 @@ export function installTidalOrrery({ x, z, group, material, exhibit, hooks, text
     run: () => { rippleLife = 1; },
   }));
 
-  const orreryPosition = { x: x + center.x, z: z + center.z };
+  const orreryPosition = { x: cx, z: cz };
   const orreryActive = () => group.visible && isNearby(orreryPosition);
   hooks.on('frame', (dt) => {
     if (!orreryActive()) return;
