@@ -20,7 +20,7 @@ export default function memberBoard({ draw, visible = () => true }) {
         if (key === last) return;
         last = key;
         draw(rows);
-      });
+      }, { active: () => false });
     }
   };
 }
