@@ -156,6 +156,14 @@ export function createMetaroom({
       savePref('frame-rate', v);
     }
   };
+  // アイドル時の描画間引きを無効にする。明示的な最大フレームレート設定は引き続き尊重する。
+  const renderIdle = {
+    value: loadPref('disable-render-idle', false, (v) => typeof v === 'boolean'),
+    set(v) {
+      this.value = Boolean(v);
+      savePref('disable-render-idle', this.value);
+    }
+  };
   // 画面の明るさ。描画した画像に CSS のフィルターを掛ける
   const brightness = {
     value: loadPref('brightness', 1, (v) => Number.isFinite(v) && v >= 0.5 && v <= 1.8, { share: 'brightness' }),
@@ -289,6 +297,13 @@ export function createMetaroom({
           set: (v) => frameRate.set(v)
         },
         {
+          type: 'toggle',
+          label: t('metaroom.settings.disableIdle'),
+          note: t('metaroom.settings.disableIdleNote'),
+          value: () => renderIdle.value,
+          set: (v) => renderIdle.set(v)
+        },
+        {
           type: 'range',
           label: t('metaroom.settings.brightness'),
           min: 0.5,
@@ -400,7 +415,7 @@ export function createMetaroom({
       let rate = Infinity;
       if (!renderer.xr.isPresenting) {
         if (frameRate.value === 'auto' && quality.state.quality !== 'high')
-          rate = hooks.applyFilters('render:rate', pacer.rate(time, { paused: modal.isOpen() }));
+          rate = hooks.applyFilters('render:rate', pacer.rate(time, { paused: modal.isOpen(), idleDisabled: renderIdle.value }));
         else if (frameRate.value !== 'unlimited' && frameRate.value !== 'auto') {
           const cap = Number(frameRate.value);
           rate = Math.min(cap, hooks.applyFilters('render:rate', pacer.rate(time, { paused: modal.isOpen() })));
