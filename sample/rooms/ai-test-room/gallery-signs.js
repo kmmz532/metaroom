@@ -188,7 +188,9 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
           ctx.fillRect(px, py, 68, 31);
           ctx.fillStyle = roomId === id || roomId === from ? '#172932' : '#f0f7f7';
           ctx.font = 'bold 22px sans-serif';
-          ctx.fillText(roomId, px + 25, py + 16);
+          ctx.textAlign = 'center';
+        ctx.fillText(roomId, px + 34, py + 16);
+        ctx.textAlign = 'left';
           if (roomId === 'B') {
             ctx.fillStyle = '#d9b9f2';
             ctx.beginPath();
