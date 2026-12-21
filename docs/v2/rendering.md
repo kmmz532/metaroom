@@ -32,10 +32,10 @@ GitHub上の登録箇所を検索し、少なくとも次の利用を確認し�
 | --- | --- | --- |
 | Core Plugin | `ball`、`daylight`、`gamepad`、`screen`、`video-player`、`vr`、`debug` | 機能ごとにSimulation/Network・Presentation・UIを分ける。VRはXRのAnimation Loopを維持する。 |
 | Sample Plugin / Room | `portal-gate`、`Which Shoji`、`member-board`、`ai-companion`、Garden、Fambia Factory、AI Test Roomの各展示/ゲーム | 非表示Areaで処理を止めるだけでは不十分。表示中の動作・ゲーム進行・音声/ネットワークを個別に分類する。 |
-| Player関連Hook | `player:update`、`player:before-update`、`player:render` | Player本体のupdateを一括停止しない。カメラ/姿勢/補間/描画前処理の境界を分ける。 |
+| Player関連Hook | `player:update`、`player:before-update`、`player:render` | Player本体のupdateを一括停止しない。`src/plugins/multiplayer/local-player.js` は `player:update` から `multiplayer.update(dt)` を呼び、`ai-companion` やGardenの動作も同Hookを使う。カメラ/姿勢/補間/描画前処理と、送信・ゲーム進行を分ける。 |
 | 描画Pipeline | `render:frame` filters、鏡・Shader・Screen | 画面描画だけでなくRenderTarget等の独立描画もあるため、通常Frameの停止条件と分離する。 |
 
-また、Core内にも独立した `requestAnimationFrame` 利用がある。確認例は `src/ui/radial-hold.js`、`src/ui/side-dialog.js`、`src/avatar/face-tracking.js`、`src/offscreen-image.js`、`src/ui/loading-panel.js`、`src/debug.js`。これらはアプリの `renderer.setAnimationLoop` を止めても別に動くため、用途を調べず一律に置き換えない。
+また、Core内にも独立した `requestAnimationFrame` 利用がある。確認例は `src/ui/radial-hold.js`、`src/ui/side-dialog.js`、`src/avatar/face-tracking.js`、`src/offscreen-image.js`、`src/ui/loading-panel.js`、`src/debug.js`。Sample側にも `sample/plugins/night-hotel/index.js` の独自アニメーションループがある。これらはアプリの `renderer.setAnimationLoop` を止めても別に動くため、用途を調べず一律に置き換えない。
 
 特に `frame` Hookには表示用Animationだけでなくゲーム内Clockや物体挙動も混ざっている。単純にHook全体を停止するのではなく、各consumerの更新責務と停止条件を分ける必要がある。
 
