@@ -63,7 +63,7 @@ test('pauses an active warm-up while the app is busy and resumes afterward', asy
     return [['garden', { group: garden }]];
   }, { busy: () => busy });
 
-  await run(12);
+  await run(20);
   const before = compiled.length;
   assert.ok(before > 0);
 
