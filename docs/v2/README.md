@@ -1,4 +1,4 @@
-# MetaRoom v2 設計資料
+# Metaroom v2 設計資料
 
 v2の設計方針・候補・タスクを管理する。個別仕様の正本は担当文書とし、同じ説明を複数箇所に書かない。
 
@@ -34,7 +34,7 @@ v2の設計方針・候補・タスクを管理する。個別仕様の正本は
 | [compatibility.md](compatibility.md) | v2以降の安定API、Version、互換性・移行・適合試験 |
 | [ui-architecture.md](ui-architecture.md) | Platform / World / Contextual UI、HUD、標準UIのPlugin置換 |
 | [content-and-distribution.md](content-and-distribution.md) | World / Asset / Avatar / Plugin Package、配布とロード |
-| [libraries.md](libraries.md) | MetaRoom外でも使える独立Library |
+| [libraries.md](libraries.md) | Metaroom外でも使える独立Library |
 | [physics-and-collision.md](physics-and-collision.md) | 3D移動、衝突、Character Controller、物理方式 |
 | [interaction.md](interaction.md) | 操作領域、候補選択、自動接近、再検証 |
 | [presentation-lifecycle.md](presentation-lifecycle.md) | PWA復帰、描画資源の所有・再生成・予算 |
@@ -45,7 +45,7 @@ v2の設計方針・候補・タスクを管理する。個別仕様の正本は
 
 ## Research
 
-論文、公式資料、実装事例、技術記事は [research/README.md](research/README.md) から参照する。Researchは判断材料であり、MetaRoomの仕様そのものではない。
+論文、公式資料、実装事例、技術記事は [research/README.md](research/README.md) から参照する。Researchは判断材料であり、Metaroomの仕様そのものではない。
 
 ## 現行実装の記録
 
