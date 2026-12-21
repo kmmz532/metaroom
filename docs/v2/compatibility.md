@@ -16,6 +16,8 @@
 | Experimental | 試作中のAPI・Hook・Provider。変更・削除を許容し、安定APIとの差を公開する。 |
 | Internal | Coreの実装、内部Hook、内部ファイル、私的State。参照できる場合も互換性を保証しない。高度なPatchingも原則この扱い。 |
 
+現行の割り当て（候補、V2-09）: Stable候補は `createMetaroom` / `createPlayer`、WorldRuntime・WorldAction・Snapshot、共有endpoint、Manifest検査。Experimentalは基準Worldの共有接続（`?share=*`）と診断API。Internalは `src/` 配下の個別モジュール直接import（package exportsの `./*`）で、互換性を保証しない。
+
 Stableの候補はRoom / Object登録、IDによる状態参照、WorldAction / Interaction、Portal Destination、基本Event、登録解除、必要な表示・UI Providerの入口。契約を先に小さく実証し、便利そうな内部関数をすべて安定化しない。APIの名前を維持しても挙動が変われば実質的に破壊となる（例: 操作距離の基準、座標系、Event順、非同期化）。ただし不正操作・データ損失・脆弱性を生む動作まで維持しない。
 
 ### 現行との違い

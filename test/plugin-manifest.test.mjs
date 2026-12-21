@@ -49,3 +49,20 @@ test('host checks a plugin manifest before running setup', () => {
   host.use(compatible);
   assert.equal(host.plugins.get('example.counter').count(), 0);
 });
+
+test('host diagnostics list plugins, manifests and registration counts', () => {
+  const host = createPluginHost();
+  host.use({ id: 'plain', requires: [], setup: () => ({}) });
+  host.use({
+    id: 'example.counter', requires: ['plain'],
+    manifest: { id: 'example.counter', version: '1.0.0', requires: { metaroomApi: '^2.0.0' } },
+    setup: (context) => { context.hooks.on('frame', () => {}); return {}; }
+  });
+  const rows = host.diagnostics();
+  assert.deepEqual(rows.map(row => row.id), ['plain', 'example.counter']);
+  assert.equal(rows[0].manifestVersion, null);
+  assert.equal(rows[1].manifestVersion, '1.0.0');
+  assert.equal(rows[1].apiRange, '^2.0.0');
+  assert.deepEqual(rows[1].requires, ['plain']);
+  assert.ok(rows[1].registrations >= 1);
+});

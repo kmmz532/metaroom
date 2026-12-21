@@ -328,7 +328,7 @@ export function createPluginHost(services = {}) {
       if (!ok || problems.length)
         throw new Error(`プラグイン ${id} の Manifest が適合しません: ${problems.join('・')}`);
     }
-    const record = { requires, disposers: [] };
+    const record = { requires, disposers: [], manifest: plugin.manifest ?? null };
     records.set(id, record);
     // プラグインの言語ファイル（lang）は、登録するときに追加する
     if (plugin.lang) services.addLang?.(plugin.lang);
@@ -362,6 +362,15 @@ export function createPluginHost(services = {}) {
     } else ready(result);
     return host;
   };
+
+  // 登録済みプラグインの診断（V2-09）。Manifest の有無と要求範囲を見える化する
+  host.diagnostics = () => [...records].map(([id, record]) => ({
+    id,
+    requires: [...record.requires],
+    manifestVersion: record.manifest?.version ?? null,
+    apiRange: record.manifest?.requires?.metaroomApi ?? null,
+    registrations: record.disposers.length
+  }));
 
   // 非同期の setup がすべて終わるまで待つ
   host.ready = () => Promise.all(pending).then(() => host);
