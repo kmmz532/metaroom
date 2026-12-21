@@ -23,7 +23,7 @@
 
 - `src/app.js` は `createRenderLoop()` を通じて `renderer.setAnimationLoop()` を制御する。`createRenderPacer()` は稼働中のフレームレート調整を担当し、`createRenderLoop()` は完全な停止・再開を担当する。
 - 描画対象フレームでは `update(dt)`、`frame` Hook、`render:frame` を実行する。`frame`・`player:before-update`・`player:update`・`player:render` のHookは `active()` で継続要否を明示できる。省略された旧Hookは安全のため継続扱いとなる。
-- `src/simulation-clock.js` は描画とは別のタイマーで `simulation:tick` を発火する。Multiplayer PluginはこのHookでネットワーク更新を行う。
+- `src/simulation-clock.js` は描画とは別のタイマーで `simulation:tick` を発火する。Multiplayer Pluginのネットワーク更新に加え、Gamepad Pluginの入力ポーリングもこのHookで行う。ゲームパッドが接続されているだけでは描画Leaseを保持せず、スティック入力がある間だけ `gamepad-input` Leaseで描画を継続する。
 - Multiplayerの受信状態は `multiplayer:state-received` でPresentationへ通知し、`invalidate()` で次の描画を要求する。Remoteの再生バッファに補間対象が残る間に加え、Avatarの時間依存更新が続く間は `remote-presentation` Leaseを保持し、活動が止まると解放する。Network更新は引き続き `simulation:tick` で独立している。RemoteのPresentation時計は描画dtではなく単調時計でも進められるため、停止後の起床時にエモート/まばたきの時刻が遅れない。
 - `AvatarController.update()` はボーン/Transform、Morph Weight、Material opacityの実際の変化を前回フレームと比較し、揺れもの・表情のフェードなどが落ち着くまで活動中と判断する。再生中のエモート、不安時の視線、速度が設定されたMToon UVアニメーションも明示的な継続理由に含める。Avatar LODが更新を間引く間は最後の活動状態を保持し、非表示になったAvatarはLeaseを持たない。
 - 時刻に依存する見た目の更新には共通の `scheduleAt(time, reason)` / `scheduleIn(delay, reason)` を使う。まばたきは最初の利用例で、既存の決定的サンプラーを唯一の正本として次の開始時刻に予約し、ローカル/Remoteとも同じSchedulerから1回描画を起こす。動き始めた後は必要な間だけ既存のPresentation Leaseを保持する。
