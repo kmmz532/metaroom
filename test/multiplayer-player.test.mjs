@@ -55,6 +55,43 @@ test('いるエリアを送り、表示していないエリアの参加者を�
   assert.equal(hooks.applyFilters('player:seat-occupied', false, 'free'), false);
 });
 
+test('Remote補間の間だけ描画Leaseを保持し、停止・破棄で解放する', () => {
+  const hooks = createHooks();
+  const disposers = [];
+  const active = new Set();
+  const invalidations = [];
+  let nextLease = 0;
+  let interpolating = true;
+  const context = {
+    hooks,
+    invalidate: () => invalidations.push('render'),
+    keepRendering(reason) {
+      const id = ++nextLease;
+      active.add(id);
+      assert.equal(reason, 'remote-interpolation');
+      return () => active.delete(id);
+    },
+    onDispose(fn) { disposers.push(fn); }
+  };
+  connectPlayer(context, fakePlayer(), {
+    update: () => interpolating,
+    isSeatOccupied: () => false
+  });
+  hooks.emit('multiplayer:state-received', 'remote');
+  assert.deepEqual(invalidations, ['render']);
+  hooks.emit('player:update', 1 / 60);
+  hooks.emit('player:update', 1 / 60);
+  assert.equal(active.size, 1);
+  interpolating = false;
+  hooks.emit('player:update', 1 / 60);
+  assert.equal(active.size, 0);
+  interpolating = true;
+  hooks.emit('player:update', 1 / 60);
+  assert.equal(active.size, 1);
+  disposers.forEach((dispose) => dispose());
+  assert.equal(active.size, 0);
+});
+
 test('manual arm control is sent and restored without a held item', () => {
   const hooks = createHooks();
   const player = fakePlayer();
