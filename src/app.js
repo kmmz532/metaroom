@@ -349,7 +349,7 @@ export function createMetaroom({
   });
   // 影などの効果の内側、鏡の描画の外側で待つ
   hooks.filter('render:frame', readiness.wrap, { priority: -50 });
-  hooks.on('player:render', readiness.arm, { priority: 100 });
+  hooks.on('player:render', readiness.arm, { priority: 100, active: () => readiness.waiting() });
   const waitingNotice = createWaitingNotice({ label: t('metaroom.preparing') });
   const hitchLog = createHitchLog({
     info: renderer.info,
