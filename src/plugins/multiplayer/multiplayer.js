@@ -37,6 +37,7 @@
 // 共有状態の spec に lock: true を指定すると、ロックを持っている参加者だけが書き換えられる。
 // accept(value) を指定すると、ホストから届いた値は validate の代わりにこれで確かめる
 import { getLocalBlinkClock } from '@metaroom/avatar/avatar-expression.js';
+import { createBlinkWakeup } from '../../avatar/blink-schedule.js';
 import { applyClothVariants } from '@metaroom/avatar/avatar-remote.js';
 import { createSequenceFilter } from '@metaroom/p2p/links.js';
 import { createMemberList } from '@metaroom/p2p/members.js';
@@ -741,7 +742,7 @@ export function createMultiplayer({
     let presentationActive = false;
     for (const r of remotes.values()) {
       const { actor } = r.character;
-      interpolating = r.character.follow(dt) || interpolating;
+      interpolating = r.character.follow(dt, true) || interpolating;
       r.mesh.position.copy(actor.position);
       r.mesh.position.y += PLACEHOLDER_HEIGHT;
       r.mesh.rotation.y = actor.rotation.y;
@@ -905,6 +906,17 @@ export function createMultiplayer({
     button.remove();
   }
 
+  function nextAutoBlinkIn() {
+    let next = Infinity;
+    for (const [id, ref] of avatars.refs) {
+      const remote = remotes.get(id);
+      if (!remote?.shown || !(ref.actor || ref.root).visible) continue;
+      const delay = ref.controller?.nextAutoBlinkIn?.(remote.character.actionAge());
+      if (Number.isFinite(delay) && delay >= 0) next = Math.min(next, delay);
+    }
+    return next < Infinity ? next : null;
+  }
+
   // Gameplay uses received positions, not camera-dependent interpolation.
   function remoteStates(){
     return Array.from(remotes,([id,r])=>describeRemote(id,r.character.received()));
@@ -926,6 +938,7 @@ export function createMultiplayer({
     update: updateMultiplayer,
     updateNetwork,
     remoteStates,
+    nextAutoBlinkIn,
     locks: sharedLocks,
     flush: flushSharedState,
     isConnected,
