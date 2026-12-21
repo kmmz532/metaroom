@@ -564,22 +564,22 @@ export function createPlayer(
 
   // ---- Webカメラの顔・手の追跡 ----
   const faceTracking = createFaceTracking({
-    t,
-    showToast,
+    ...faceTrackingOptions,
+    t: faceTrackingOptions.t ?? t,
+    showToast: faceTrackingOptions.showToast ?? showToast,
     onExpressions: (weights) => {
-      setFaceTrackingWeights(weights);
+      (faceTrackingOptions.onExpressions ?? setFaceTrackingWeights)(weights);
       app.invalidate();
     },
     onHeadPose: (pose) => {
-      tracked.head = pose;
+      (faceTrackingOptions.onHeadPose ?? ((value) => { tracked.head = value; }))(pose);
       app.invalidate();
     },
     onHands: (hands) => {
-      setTrackedHands(trackedHands, hands);
+      (faceTrackingOptions.onHands ?? ((value) => setTrackedHands(trackedHands, value)))(hands);
       app.invalidate();
     },
-    mirrored: () => view.state.mode === VIEW.THIRD,
-    ...faceTrackingOptions
+    mirrored: faceTrackingOptions.mirrored ?? (() => view.state.mode === VIEW.THIRD)
   });
 
   // 写真モードで、移動・上下のキーがカメラを動かすか（キー photoAvatar を押している間は本人を動かす）
