@@ -542,6 +542,12 @@ export function createMetaroom({
     frameRate,
     brightness,
     renderScheduler,
+    rendering: {
+      get running() { return renderLoop?.running ?? false; },
+      get requested() { return renderScheduler.requested; },
+      get activeReasons() { return renderScheduler.activeReasons; },
+      get scheduledReasons() { return renderScheduler.scheduledReasons; }
+    },
     invalidate,
     keepRendering,
     scheduleAt,
