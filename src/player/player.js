@@ -566,9 +566,18 @@ export function createPlayer(
   const faceTracking = createFaceTracking({
     t,
     showToast,
-    onExpressions: setFaceTrackingWeights,
-    onHeadPose: (pose) => (tracked.head = pose),
-    onHands: (hands) => setTrackedHands(trackedHands, hands),
+    onExpressions: (weights) => {
+      setFaceTrackingWeights(weights);
+      app.invalidate();
+    },
+    onHeadPose: (pose) => {
+      tracked.head = pose;
+      app.invalidate();
+    },
+    onHands: (hands) => {
+      setTrackedHands(trackedHands, hands);
+      app.invalidate();
+    },
     mirrored: () => view.state.mode === VIEW.THIRD,
     ...faceTrackingOptions
   });
