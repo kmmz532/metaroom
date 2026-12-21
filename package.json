@@ -25,7 +25,8 @@
     "sample:build": "vite build --config sample/vite.config.js",
     "sample:assets": "node sample/fetch-garden-assets.mjs",
     "portal:views": "node scripts/portal-views.mjs",
-    "presample:build": "npm run sample:assets"
+    "presample:build": "npm run sample:assets",
+    "portal:visibility": "vite experiments/portal-visibility"
   },
   "peerDependencies": {
     "@metaroom/avatar": "*",
