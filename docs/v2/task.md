@@ -43,7 +43,7 @@
 
 描画設定には「アイドルをオフにする」を追加する。既定はオフ（アイドルあり）。有効時は操作停止後の30/15 fpsへの自動低下を行わず、通常の描画頻度を維持する。ユーザーが指定した最大フレームレート、ブラウザーのバックグラウンド制限、端末スリープは上書きしない。シミュレーション時計・ネットワーク処理の継続可否とは独立させる。
 
-| V2-12 / 実施中 | Schedulerを既存ペーサーへ段階接続。`invalidate()` とPlugin unloadで自動解放される `keepRendering(reason)` をapp/Plugin contextへ追加し、入力後の描画頻度復帰とLease中のアイドル間引き抑止を実装。既存frame Hook/Player/Remote/Animation consumerの移行を継続。Animation Loop自体は互換性のためまだ停止しない。 | [Rendering](rendering.md)、V2-02。Scheduler/Plugin lifecycleの単体テスト、consumer移行、停止・再開・Plugin unload・XR・撮影・Context復帰の回帰試験。部分更新は別Prototypeとして効果を測定。 |
+| V2-12 / 実施中 | Schedulerを既存ペーサーへ段階接続。`invalidate()` とPlugin unloadで自動解放される `keepRendering(reason)` をapp/Plugin contextへ追加。DaylightをSimulation clockへ移し、状態変化時だけinvalidate。Gamepadは接続中だけLeaseを保持し、接続/切断イベントで再評価する。Animation Loop自体は互換性のためまだ停止しない。 | [Rendering](rendering.md)、V2-02。Scheduler/Plugin lifecycle/Daylightの単体テスト、残りのconsumer移行、停止・再開・Plugin unload・XR・撮影・Context復帰の回帰試験。部分更新は別Prototypeとして効果を測定。 |
 
 ## 3. 後続バックログ（優先順位未確定）
 
