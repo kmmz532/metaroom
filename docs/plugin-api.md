@@ -104,6 +104,7 @@ context.hooks.on('frame', update, {
 ```
 
 - `active()` が真の間はAnimation Loopを継続する。
+- この判定はHook callbackの呼び出しをスキップしない。ほかの理由でフレームが描画される場合は、従来どおり登録したcallbackを呼ぶ。
 - 偽になると、ほかに描画要求や継続描画LeaseがなければAnimation Loopを停止できる。
 - `active` を省略した既存Hookは、互換性のため常に活動中とみなす。既存Pluginの更新処理を突然止めないための保護である。
 - 判定関数は副作用のない同期関数にする。例外が起きた場合も安全側に倒し、描画を継続する。
