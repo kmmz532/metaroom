@@ -87,12 +87,12 @@
       log.value = reportText();
       try {
         await navigator.clipboard.writeText(log.value);
-        status.textContent = 'Copied / コピーした';
+        status.textContent = 'Copied / コピーしました';
       } catch {
         log.focus(); log.select();
         let copied = false;
         try { copied = document.execCommand('copy'); } catch {}
-        status.textContent = copied ? 'Copied / コピーした' : '選択したログを手動でコピーしてください。';
+        status.textContent = copied ? 'Copied / コピーしました' : '選択したログを手動でコピーしてください。';
       }
     });
     const recover = shadow.querySelector('#recover');

@@ -6,7 +6,7 @@
   "sample.location.factory": "Fambia Factory",
   "sample.location.hotel": "Night Hotel",
   "sample.location.shoji": "Which Shoji",
-  "sample.location.unavailable": "You can't travel right now. Stand up and try again.",
+  "sample.location.unavailable": "Travel is currently unavailable. Check your posture and movement state.",
   "sample.garden.appleBasket": "Apple basket",
   "sample.garden.eatApple": "Eat an apple",
   "sample.garden.pickupApple": "Pick up an apple",

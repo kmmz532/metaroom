@@ -24,17 +24,17 @@
 
 | ID / 状態 | 作業・成果 | 依存 / 完了条件 |
 | --- | --- | --- |
-| V2-01 / 検証待ち | 基準Worldと評価シナリオを作成。2階、別Area、操作Shape、静的/動的表示、共有装置、Seed。既存デバッグ・テストを再利用。 | A1–A10の再現に使える小さなfixtureと起動手順。現行コードで可否・未測定を記録。 |
+| V2-01 / 検証待ち | 基準Worldと評価シナリオを作成。2階、別Area、操作Shape、静的/動的表示、共有装置、Seed。既存デバッグ・テストを再利用。 | A1–A11の再現に使える小さなfixtureと起動手順。現行コードで可否・未測定を記録。 |
 | V2-02 / 実施中 | 現行基準と開発コストを測る。依存/Hook/StateカタログはWorld→装置→UI/同期の縦経路に絞る。 | V2-01のシナリオ、[評価方法](maintainability.md)。関連source/exports/Hook登録、正本、実行負荷と取得量を記録。未計測は明示。 |
 | V2-03 / 着手可 | 既存Spatial Queryを検証。PC/タッチからの操作候補、Shape・Reach・自動接近・遮蔽・到着検証を小物/大型/上下階に統一。Collider/Spawn/Approach Poseの診断表示・配置チェックを試作。 | V2-01、A1/A2。現行テストに同条件の回帰追加、範囲と方式の計測。必要なら物理方式を比較。 |
 | V2-04 / 着手可 | Portal/メニュー/再スポーン共通の局所Destination、遷移状態・取消・失敗復帰。 | V2-01、A3。[World Navigation](world-navigation.md)。既存Garden/Which Shojiの動作を維持。 |
 | V2-05 / 待機 | 装置または可動物一つの論理State、安定ID、Command・Validation・Event・表示Adapter。既存Hooks/SharedStatesと接続。 | V2-02、A4。Three.js/DOMなしのテスト、成功/拒否、表示破棄からの復元。移行費用と実行コストを現行と比較。 |
-| V2-06 / 待機 | 同じStateのVersion付きSnapshot、保存/Export/Import、破損・非互換の拒否。移行を試す場合は旧データを保持する。 | V2-05、A5。データを失わず、表示の再生成・再起動で復元。 |
-| V2-07 / 着手可 | 復帰・寿命の契約を小さく実証。PWA文字黒化ログ/実機再現、GPU/Canvas資源と入力の復帰、Task取消。 | V2-01、A7。[Presentation Lifecycle](presentation-lifecycle.md)。強制Context Loss・実機反復・残留メモリ/停止時間を記録。 |
+| V2-06 / 待機 | 同じStateのVersion付きSnapshot、保存/Export/Import、破損・非互換の拒否。移行を試す場合は旧データを保持する。 | V2-05、A5/A11。データを失わず、表示の再生成・再起動で復元。 |
+| V2-07 / 着手可 | 復帰・寿命の契約を小さく実証。PWA文字黒化ログ/実機再現、GPU/Canvas資源と入力の復帰、Task取消。 | V2-01、A7/A11。[Presentation Lifecycle](presentation-lifecycle.md)。強制Context Loss・実機反復・残留メモリ/停止時間を記録。 |
 | V2-08 / 待機 | 単一Hostの最小共有Command。既存P2Pを使い、送信元/対象/Version・重複/競合、途中参加Snapshot、離脱と復旧。 | V2-05/06、A6/A10。模擬通信と実2 Client、負荷・拒否理由と一致を確認。 |
-| V2-09 / 着手可 | Plugin/Action契約の見える化、最小Manifest・Platform API Version適合検査、Core/標準付属Plugin公開APIの安定性区分、最小Plugin例、診断、登録と購読のScope。 | V2-02と並行。A8/A9、[Extensions](extensions.md)・[Compatibility](compatibility.md)・[UI](ui-architecture.md)。不一致はコード実行前に検査し、停止失敗時も他のScopeとデータを壊さない。 |
+| V2-09 / 着手可 | Plugin/Action契約の見える化、最小Manifest・Platform API Version適合検査、Core/標準付属Plugin公開APIの安定性区分、最小Plugin例、診断、登録と購読のScope。 | V2-02と並行。A8/A9/A11、[Extensions](extensions.md)・[Compatibility](compatibility.md)・[UI](ui-architecture.md)。不一致はコード実行前に検査し、停止失敗時も他のScopeとデータを壊さない。 |
 | V2-10 / 待機 | 第三者向け小Worldテンプレート・再利用Plugin。独立した作成・実行・共有。将来の適合試験用に公開APIのみを利用するリリースfixtureを固定し、Core/標準付属Pluginの内部変更後も修正なしで動くか検証。 | V2-03〜09の必要部分、A9。新規コンテキストから公開入口のみを用いて追加でき、現行との読込量/成功/手戻りを比較。 |
-| V2-11 / 待機 | MVP受入・配布レビュー（対応環境、性能、互換、失敗、権限、データ、文書）。 | A1–A10の証拠、実機・実通信・制作者試験、基準値を確定。未確認を明示、重大問題を解決するまで完了にしない。 |
+| V2-11 / 待機 | MVP受入・配布レビュー（対応環境、性能、互換、失敗、権限、データ、文書）。 | A1–A11の証拠、実機・実通信・制作者試験、基準値を確定。未確認を明示、重大問題を解決するまで完了にしない。 |
 
 **次の具体作業**: [基準Worldと初回計測](baseline.md) を追加済み。V2-03の階段・壁越し操作の再現に基づく設計比較と、V2-02の計測拡張を優先する。実ブラウザー・実機・AI制作コストは未検証。大規模なソース移動や新しい汎用Frameworkの追加は、縦スライスの比較結果を見て判断する。
 

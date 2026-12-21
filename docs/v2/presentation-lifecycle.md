@@ -30,11 +30,14 @@
 
 GPU資源とCPUソースの寿命を個別管理し、参照の共有、メモリ圧迫、エリア切替、Pluginのdisposeを考慮する。PWAの視認性イベント、Canvas2D復元、WebGL復元をClient Presentationの一箇所に集約する。
 
+音声・動画も表示と独立したLifecycleを持つ。Area/Session変更時のBGM・効果音・Media・字幕を停止/引継ぎする規則、ブラウザーの自動再生制限とAudioContextの中断・復帰、ユーザーの音量/ミュート、再接続・重複再生を扱う。再生不可でも論理状態やゲーム進行を壊さず、重要な音響情報には必要に応じて視覚的な代替を持たせる。
+
 ## 検証条件
 
 - 静的看板、動的スコア、描画済みホワイトボード、隠れたエリアを含むWorldを準備する。
 - Android/iOS PWA、通常タブ、WebGLの強制Context Loss、Canvas2Dの復元と複数回のバックグラウンド復帰を比較する。
 - 画素・スクリーンショットで文字と動的状態の復元を確認する。論理状態、同期、カメラ、入力に副作用がないことを確認する。
+- 音声の再開・停止、字幕、ミュートの維持、Area往復で音源が残留・重複しないことを確認する。
 - 復帰後の最初の有効フレームまでの時間、最大フレーム時間、転送したTexture数・バイト、CPU/GPUメモリを計測する。
 
 描画品質と資源予算の調査は [research/resource-adaptive-runtime.md](research/resource-adaptive-runtime.md) を参照。

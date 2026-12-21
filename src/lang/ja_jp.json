@@ -23,7 +23,7 @@
   "metaroom.keys.change": "{label}のキーを変更",
   "metaroom.keys.reset": "初期設定に戻す",
   "metaroom.avatar.default": "デフォルト{id}",
-  "metaroom.avatar.loaded": "{name} を読み込みました！",
+  "metaroom.avatar.loaded": "{name} を読み込みました",
   "metaroom.avatar.reset": "アバターを{name}に切り替えました",
   "metaroom.avatar.part.tie": "ネクタイ",
   "metaroom.avatar.part.clipFace": "髪飾り（顔）",
