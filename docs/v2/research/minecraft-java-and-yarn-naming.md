@@ -1,6 +1,6 @@
 # Minecraft Java Edition / Fabric Yarn: Object Design and Naming
 
-> Status: Research note. This is reference material for MetaRoom v2, not a decision to reproduce Minecraft's implementation or public API.
+> Status: Research note. This is reference material for Metaroom v2, not a decision to reproduce Minecraft's implementation or public API.
 >
 > Scope: Minecraft Java Edition, with Fabric Yarn as a source for readable code organization and naming conventions. Reviewed on 2026-12-21.
 
@@ -8,7 +8,7 @@
 
 Minecraft Java Edition is a useful reference for separating shared type definitions from per-world-instance state and optional per-instance data. Fabric Yarn is also a useful reference for naming: its names and conventions make a large, unfamiliar codebase easier to navigate and understand.
 
-MetaRoom should study both aspects independently:
+Metaroom should study both aspects independently:
 
 - **Architecture:** how Block, BlockState, BlockEntity, World, and chunk storage divide responsibilities.
 - **Naming and readability:** how types, methods, fields, parameters, and packages communicate intent consistently.
@@ -17,7 +17,7 @@ The goal is to learn from the design discipline, not to copy Minecraft's class h
 
 ## Yarn naming conventions worth adopting
 
-Fabric Yarn's CONVENTIONS.md documents concrete rules that are useful beyond Minecraft. The following are candidates for MetaRoom's own coding conventions.
+Fabric Yarn's CONVENTIONS.md documents concrete rules that are useful beyond Minecraft. The following are candidates for Metaroom's own coding conventions.
 
 ### Casing and grammatical form
 
@@ -56,7 +56,7 @@ Prefer names that read naturally as a condition:
 - visible
 - hasAuthority only when the has phrasing is genuinely the clearest expression
 
-Yarn generally avoids unnecessary is / has prefixes for boolean fields and variables (colored, not isColored). MetaRoom can use the same preference while allowing established or clearer domain wording where appropriate.
+Yarn generally avoids unnecessary is / has prefixes for boolean fields and variables (colored, not isColored). Metaroom can use the same preference while allowing established or clearer domain wording where appropriate.
 
 For boolean getter methods, use the project's chosen getter convention consistently; Yarn's conventions distinguish boolean getters using is.
 
@@ -70,7 +70,7 @@ Use singular package names, following Java conventions, where applicable. Avoid 
 
 ## Architectural concepts to investigate alongside naming
 
-| Minecraft Java concept | What to investigate for MetaRoom |
+| Minecraft Java concept | What to investigate for Metaroom |
 | --- | --- |
 | Block | Shared type definition and type-specific behavior |
 | BlockState | Compact, immutable or controlled per-placement state |
@@ -79,17 +79,17 @@ Use singular package names, following Java conventions, where applicable. Avoid 
 | Block callbacks | Semantic lifecycle and interaction hooks |
 | Tick and scheduled updates | Work scheduling, update frequency, and avoiding unnecessary per-object work |
 
-These are research correspondences, not proposed final MetaRoom type names. MetaRoom is a general 3D world rather than a voxel game, so its object and spatial models may need different boundaries.
+These are research correspondences, not proposed final Metaroom type names. Metaroom is a general 3D world rather than a voxel game, so its object and spatial models may need different boundaries.
 
 ## Important version and project context
 
 Yarn is a community-maintained set of human-readable mappings for Minecraft's previously obfuscated code. It was especially important to Fabric mod development for releases through 1.21.11. Fabric announced in October 2025 that it would stop maintaining Yarn in its former role as Minecraft moved toward unobfuscated releases; existing-version Yarn contributions continue to be possible. For newer releases, Fabric recommends official Mojang mappings.
 
-This does not reduce the value of Yarn's historical naming conventions as a code-quality reference. It does mean that MetaRoom should cite the relevant Yarn version and treat Yarn as a source of naming principles and historical Java Edition implementation research, not assume it remains the default mapping choice for all future Minecraft versions.
+This does not reduce the value of Yarn's historical naming conventions as a code-quality reference. It does mean that Metaroom should cite the relevant Yarn version and treat Yarn as a source of naming principles and historical Java Edition implementation research, not assume it remains the default mapping choice for all future Minecraft versions.
 
-## MetaRoom application: candidate conventions
+## Metaroom application: candidate conventions
 
-The following are candidate rules to consolidate into MetaRoom's project-wide style guide:
+The following are candidate rules to consolidate into Metaroom's project-wide style guide:
 
 1. Use descriptive, domain-oriented names and natural word order.
 2. Use noun phrases for types and values; use verb phrases for operations.
@@ -102,7 +102,7 @@ The following are candidate rules to consolidate into MetaRoom's project-wide st
 9. Review names in context, including overrides and call sites.
 10. Prefer clarity over enforcing a naming rule mechanically when a domain-specific exception is genuinely clearer.
 
-These are candidates for project-wide adoption; they should be checked against the existing MetaRoom codebase before being made mandatory.
+These are candidates for project-wide adoption; they should be checked against the existing Metaroom codebase before being made mandatory.
 
 ## Sources
 
@@ -112,7 +112,7 @@ These are candidates for project-wide adoption; they should be checked against t
 - Fabric announcement on removing obfuscation and Yarn's future: https://fabricmc.net/2025/10/31/obfuscation.html
 - Fabric Wiki (Japanese) mappings guide: https://wiki.fabricmc.net/ja:tutorial:mappings
 
-## Related MetaRoom documents
+## Related Metaroom documents
 
 - ../object-model.md
 - ../object-behavior.md
