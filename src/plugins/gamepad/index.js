@@ -81,14 +81,15 @@ export default function gamepad({
       const input = createGamepadInput({
         bindings: loadGamepadBindings(bindings, saved),
         onPress: (id) => {
-          if (allowPress(id)) runCommand(context.registry('command'), id);
+          if (allowPress(id)) {
+            runCommand(context.registry('command'), id);
+            context.invalidate?.();
+          }
         },
         onConnect: (connected, pad) => {
           context.emit('gamepad:connect', { connected, pad });
           if (defaults) context.showToast?.(t(connected ? 'gamepad.connected' : 'gamepad.disconnected'));
-          if (connected && !releaseGamepadRendering)
-            releaseGamepadRendering = context.keepRendering?.('gamepad-input') ?? null;
-          else if (!connected && releaseGamepadRendering) {
+          if (!connected && releaseGamepadRendering) {
             releaseGamepadRendering();
             releaseGamepadRendering = null;
           }
@@ -107,11 +108,22 @@ export default function gamepad({
         releaseGamepadRendering?.();
         releaseGamepadRendering = null;
       });
-      context.on('frame', (dt) => {
-        const { look, connected } = input.poll();
+      // Poll controllers on the independent simulation clock. A connected but
+      // untouched controller must not keep the renderer's Animation Loop alive.
+      context.hooks.on('simulation:tick', (dt) => {
+        const { connected, move, look } = input.poll();
+        const moving = connected && allowMove() &&
+          (move.x !== 0 || move.y !== 0 || look.x !== 0 || look.y !== 0);
+        if (moving && !releaseGamepadRendering)
+          releaseGamepadRendering = context.keepRendering?.('gamepad-input') ?? null;
+        else if (!moving && releaseGamepadRendering) {
+          releaseGamepadRendering();
+          releaseGamepadRendering = null;
+        }
         if (!connected || !allowMove()) return;
-        if (look.x || look.y) context.emit('look:rotate', { dx: look.x * lookSpeed * dt, dy: look.y * lookSpeed * dt });
-      }, { active: () => Boolean(releaseGamepadRendering) });
+        if (look.x || look.y)
+          context.emit('look:rotate', { dx: look.x * lookSpeed * dt, dy: look.y * lookSpeed * dt });
+      });
       context.hooks.filter('input:move', (move) => {
         if (!input.state.connected || !allowMove()) return move;
         return { forward: move.forward - input.state.move.y, right: move.right + input.state.move.x };
