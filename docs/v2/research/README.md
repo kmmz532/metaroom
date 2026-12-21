@@ -26,6 +26,7 @@ MetaRoom v2の設計判断に使う論文、公式資料、実装事例、技術
 | Streaming / Networking | [world-streaming-and-networking.md](world-streaming-and-networking.md) | Roblox Streaming、同期範囲、Content Lifecycle |
 | Resource Adaptation | [resource-adaptive-runtime.md](resource-adaptive-runtime.md) | CPU・メモリ・GPU・帯域、キャッシュ・圧縮 |
 | World Networks | [world-networks-and-portals.md](world-networks-and-portals.md) | BungeeCord / Velocity、Direct Handoff、Gateway、Federation |\n| Existing Platforms | [third-room.md](third-room.md) | Third Room、WebSG、glTF、Matrix、Script拡張、独立Clientとの比較 |
+| UI / HUD | [ui-and-hud-architectures.md](ui-and-hud-architectures.md) | Roblox CoreGui / ProximityPrompt、Adaptive Design、VRChat Menus |
 
 ## 参照資料・調査計画
 
