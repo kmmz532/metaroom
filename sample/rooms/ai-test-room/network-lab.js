@@ -450,14 +450,15 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   // Data-center loop: customers pay while enough servers reach them through
   // a switch; earnings buy more hardware, which serves bigger customers.
   const dc = {
-    funds: 350, xp: 0, servers: 2, switches: 1,
-    customer: 0, progress: 0, flowing: false, congested: false
+    funds: 500, xp: 0, servers: 2, switches: 1,
+    customer: 0, progress: 0, flowing: false, congested: false,
+    mode: 'rack', nextIp: 12
   };
   const customers = [
-    { app: 'Webサイト', req: 1, rate: 6, duration: 25, bonus: 120 },
-    { app: '動画配信', req: 2, rate: 11, duration: 30, bonus: 220 },
-    { app: 'オンラインゲーム', req: 3, rate: 17, duration: 35, bonus: 360 },
-    { app: 'AI推論', req: 4, rate: 26, duration: 40, bonus: 600 }
+    { app: 'Webサイト', req: 1, rate: 6, duration: 25, bonus: 120, color: 0x7dd3fc },
+    { app: '動画配信', req: 2, rate: 11, duration: 30, bonus: 220, color: 0xf472b6 },
+    { app: 'オンラインゲーム', req: 3, rate: 17, duration: 35, bonus: 360, color: 0x5eead4 },
+    { app: 'AI推論', req: 4, rate: 26, duration: 40, bonus: 600, color: 0xffd166 }
   ];
   const currentCustomer = () => customers[Math.min(dc.customer, customers.length - 1)];
   // Main status and instruction board above the cable station.
@@ -631,11 +632,11 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     for (let i = 1; i < 4; i++) {
       const owned = i < dc.servers;
       serverUnitGroups[i].unitGroup.visible = owned;
-      serverUnitGroups[i].ghost.visible = !owned;
+      serverUnitGroups[i].ghost.visible = false;
     }
     if (switchBGroup) {
       switchBGroup.unitGroup.visible = dc.switches >= 2;
-      switchBGroup.ghost.visible = dc.switches < 2;
+      switchBGroup.ghost.visible = false;
     }
   };
   // Second switch under the first, ghosted until purchased.
@@ -740,14 +741,10 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   // Customer uplink panel on the east wall: three app ports with app colours.
   box(-30.42, 1.72, -12.6, 0.22, 1.7, 2.3, featurePanel);
   box(-30.28, 2.62, -12.6, 0.1, 0.1, 2.4, brass);
-  const customerApps = [
-    { app: 'Webサイト', color: 0x7dd3fc },
-    { app: '動画配信', color: 0xf472b6 },
-    { app: 'AI推論', color: 0xffd166 }
-  ];
+  const customerApps = [{ app: 'ゲートウェイ', color: 0x9ce3bc }];
   const customerLeds = [];
   customerApps.forEach((entry, i) => {
-    const pz = -13.35 + i * 0.75;
+    const pz = -12.6 + i * 0.75;
     box(-30.28, 1.72, pz, 0.08, 0.3, 0.34, socket);
     const led = new THREE.MeshStandardMaterial({
       color: 0x34443e, emissive: 0x06110e, emissiveIntensity: 0.18
@@ -764,8 +761,91 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#f4f1e8';
     ctx.font = 'bold 52px sans-serif';
-    ctx.fillText('顧客アップリンク', 512, 190);
+    ctx.fillText('ゲートウェイ', 512, 190);
   }, -30.24, 2.95, -12.6, -Math.PI / 2);
+
+  // Placement grid: six floor cells where racks can be installed, then
+  // filled with server and switch units.
+  const gridCells = [];
+  const gridServerYs = [0.65, 1.15, 1.65, 2.15];
+  const gridSwitchYs = [2.68, 3.12];
+  for (const dz of [-14.9, -11.4]) {
+    for (const dx of [-41, -37.5, -34]) {
+      const pad = addMesh(new THREE.PlaneGeometry(3.1, 3.1),
+        new THREE.MeshStandardMaterial({
+          color: 0x2a9db8, transparent: true, opacity: 0.14,
+          emissive: 0x1d5f8a, emissiveIntensity: 0.4, depthWrite: false
+        }), dx, 0.045, dz);
+      pad.rotation.x = -Math.PI / 2;
+      pad.castShadow = false;
+      const frame = new THREE.Group();
+      frame.position.set(x + dx, 0, z + dz);
+      frame.visible = false;
+      group.add(frame);
+      for (const [px, pz] of [[-0.56, -0.95], [0.56, -0.95], [-0.56, 0.95], [0.56, 0.95]]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 3.4, 0.09), blackSteel);
+        post.position.set(px, 1.7, pz);
+        post.castShadow = true;
+        frame.add(post);
+      }
+      for (const py of [0.08, 3.38]) {
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.1, 2.05), steel);
+        shelf.position.y = py;
+        frame.add(shelf);
+      }
+      const buildUnit = (y, isSwitch) => {
+        const unit = new THREE.Group();
+        unit.position.set(x + dx, y, z + dz);
+        unit.visible = false;
+        group.add(unit);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.12, isSwitch ? 0.36 : 0.42, 1.9),
+          isSwitch ? switchMat : serverMat);
+        body.castShadow = true; body.receiveShadow = true;
+        unit.add(body);
+        const face = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.3, 1.72), blackSteel);
+        face.position.x = 0.58;
+        unit.add(face);
+        const led = new THREE.MeshStandardMaterial({
+          color: 0x34443e, emissive: 0x06110e, emissiveIntensity: 0.18
+        });
+        const portCount = isSwitch ? 4 : 1;
+        for (let p = 0; p < portCount; p++) {
+          const pz = isSwitch ? -0.66 + p * 0.44 : 0;
+          const port = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.24), socket);
+          port.position.set(0.63, 0, pz);
+          unit.add(port);
+          const ledMesh = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), led);
+          ledMesh.position.set(0.66, 0.11, pz - 0.16);
+          unit.add(ledMesh);
+        }
+        return { unit, led };
+      };
+      const collider = {
+        minX: x + dx, maxX: x + dx, minZ: z + dz, maxZ: z + dz, topY: 3.4
+      };
+      colliders.push(collider);
+      gridCells.push({
+        dx, dz, rack: false, servers: 0, switches: 0, frame, pad, collider,
+        serverUnits: gridServerYs.map(y => buildUnit(y, false)),
+        switchUnits: gridSwitchYs.map(y => buildUnit(y, true))
+      });
+    }
+  }
+  const refreshCell = cell => {
+    cell.frame.visible = cell.rack;
+    cell.pad.material.opacity = cell.rack ? 0.05 : 0.14;
+    cell.serverUnits.forEach((entry, i) => { entry.unit.visible = i < cell.servers; });
+    cell.switchUnits.forEach((entry, i) => { entry.unit.visible = i < cell.switches; });
+    if (cell.rack) {
+      cell.collider.minX = x + cell.dx - 0.65;
+      cell.collider.maxX = x + cell.dx + 0.65;
+      cell.collider.minZ = z + cell.dz - 1.05;
+      cell.collider.maxZ = z + cell.dz + 1.05;
+    } else {
+      cell.collider.minX = cell.collider.maxX = x + cell.dx;
+      cell.collider.minZ = cell.collider.maxZ = z + cell.dz;
+    }
+  };
 
   // Keep the equipment and cable work areas physically separate. A regression guard catches
   // future coordinate edits that accidentally put the two workstations into each other.
@@ -794,7 +874,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   let cableTaken = false;
   let firstEnd = null;
   const links = [];
-  const cablePool = 10;
+  const cablePool = 18;
   const cableColors = [
     { name: '青', hex: 0x237eae }, { name: '赤', hex: 0xc22a3c },
     { name: '黄', hex: 0xe8b00c }, { name: '緑', hex: 0x1d9a5e }
@@ -808,6 +888,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     dir: new THREE.Vector3(1, 0, 0),
     led: serverLeds[i],
     broken: false,
+    ip: 10 + i,
     owned: () => i < dc.servers,
     label: text('network.dc.serverUnit', { n: i + 1 })
   }));
@@ -830,33 +911,80 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     }))
   ];
   const customerEndpoints = customerApps.map((entry, i) => ({
-    kind: 'customer', index: i, app: entry.app,
-    position: new THREE.Vector3(x - 30.2, 1.72, z - 13.35 + i * 0.75),
+    kind: 'gateway', index: i, app: entry.app,
+    position: new THREE.Vector3(x - 30.2, 1.72, z - 12.6 + i * 0.75),
     dir: new THREE.Vector3(-1, 0, 0),
     led: customerLeds[i],
     owned: () => true,
-    label: entry.app
+    label: text('network.dc.gateway')
   }));
-  const endpoints = [...serverEndpoints, ...switchEndpoints, ...customerEndpoints];
+  const gridServerEndpoints = [];
+  const gridSwitchEndpoints = [];
+  gridCells.forEach((cell, cellIndex) => {
+    cell.serverUnits.forEach((entry, i) => {
+      gridServerEndpoints.push({
+        kind: 'server', index: i, cell, cellIndex,
+        position: new THREE.Vector3(x + cell.dx + 0.66, gridServerYs[i], z + cell.dz),
+        dir: new THREE.Vector3(1, 0, 0),
+        led: entry.led,
+        broken: false,
+        ip: null,
+        owned: () => cell.rack && i < cell.servers,
+        label: text('network.dc.gridServer', { cell: cellIndex + 1, n: i + 1 })
+      });
+    });
+    cell.switchUnits.forEach((entry, i) => {
+      for (let p = 0; p < 4; p++) {
+        gridSwitchEndpoints.push({
+          kind: 'switch', switchId: 'grid-' + cellIndex + '-' + i, port: p + 1,
+          cell, cellIndex, unitIndex: i,
+          position: new THREE.Vector3(x + cell.dx + 0.66, gridSwitchYs[i],
+            z + cell.dz - 0.66 + p * 0.44),
+          dir: new THREE.Vector3(1, 0, 0),
+          led: entry.led,
+          owned: () => cell.rack && i < cell.switches,
+          label: text('network.dc.gridSwitch', { cell: cellIndex + 1, n: i + 1 })
+        });
+      }
+    });
+  });
+  const allServerEndpoints = [...serverEndpoints, ...gridServerEndpoints];
+  const endpoints = [...allServerEndpoints, ...switchEndpoints,
+    ...gridSwitchEndpoints, ...customerEndpoints];
+  const ipConflict = endpoint => endpoint.kind === 'server' && endpoint.ip !== null &&
+    allServerEndpoints.some(other => other !== endpoint && other.owned() &&
+      !other.broken && other.ip === endpoint.ip);
   const linkFor = endpoint => links.find(link => link.a === endpoint || link.b === endpoint);
   const connected = endpoint => !!linkFor(endpoint);
-  const serversOnSwitch = switchId => links.filter(link => {
-    const server = link.a.kind === 'server' ? link.a : link.b.kind === 'server' ? link.b : null;
-    const sw = link.a.kind === 'switch' ? link.a : link.b.kind === 'switch' ? link.b : null;
-    return server && sw && sw.switchId === switchId && !server.broken;
-  }).length;
   const contractState = () => {
     const customer = currentCustomer();
-    const endpoint = customerEndpoints.find(ep => ep.app === customer.app) ??
-      customerEndpoints[customerEndpoints.length - 1];
-    const link = linkFor(endpoint);
-    if (!link) return { flowing: false, congested: false, online: 0 };
-    const sw = link.a.kind === 'switch' ? link.a : link.b;
-    const online = serversOnSwitch(sw.switchId);
+    const gateway = customerEndpoints[0];
+    const reachable = new Set([gateway]);
+    const queue = [gateway];
+    while (queue.length) {
+      const current = queue.shift();
+      for (const link of links) {
+        const other = link.a === current ? link.b : link.b === current ? link.a : null;
+        if (other && !reachable.has(other)) {
+          reachable.add(other);
+          queue.push(other);
+        }
+      }
+    }
+    const onlineServers = allServerEndpoints.filter(ep =>
+      reachable.has(ep) && ep.owned() && !ep.broken && !ipConflict(ep));
+    const switchLoads = new Map();
+    for (const link of links) {
+      const server = link.a.kind === 'server' ? link.a : link.b.kind === 'server' ? link.b : null;
+      const sw = link.a.kind === 'switch' ? link.a : link.b.kind === 'switch' ? link.b : null;
+      if (server && sw && reachable.has(server)) {
+        switchLoads.set(sw.switchId, (switchLoads.get(sw.switchId) ?? 0) + 1);
+      }
+    }
     return {
-      flowing: online >= customer.req,
-      congested: online > 2,
-      online
+      flowing: onlineServers.length >= customer.req,
+      congested: [...switchLoads.values()].some(load => load > 2),
+      online: onlineServers.length
     };
   };
   const refreshCoil = () => {
@@ -889,8 +1017,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       visuals.push(plug);
     }
     // Packet balls: coloured by the customer whose traffic this link carries.
-    const customer = [a, b].find(ep => ep.kind === 'customer');
-    const pulseColor = customer ? customerApps[customer.index].color : 0x9ce3bc;
+    const pulseColor = currentCustomer().color;
     const pulseMat = new THREE.MeshBasicMaterial({ color: pulseColor });
     const pulseCount = Math.max(3, Math.min(9, Math.round(distance * 0.7)));
     for (let i = 0; i < pulseCount; i++) {
@@ -927,7 +1054,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   };
   const validPair = (a, b) => {
     const kinds = [a.kind, b.kind].sort().join('-');
-    return kinds === 'server-switch' || kinds === 'customer-switch';
+    return kinds === 'server-switch' || kinds === 'gateway-switch' || kinds === 'switch-switch';
   };
   const registerPort = (id, endpoint, portName) => {
     exhibit(id, () => {
@@ -938,20 +1065,36 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
           z: endpoint.position.z
         },
         reach: 1.65,
-        name: !endpoint.owned() ? text('network.dc.notInstalled', { device: endpoint.label })
-          : endpoint.broken ? text('network.dc.broken', { device: endpoint.label })
-            : existing
-              ? text('network.status.link', { a: existing.a.label, b: existing.b.label })
-              : portName,
-        verb: !endpoint.owned() ? text('network.dc.buyHint')
+        name: existing
+          ? text('network.status.link', { a: existing.a.label, b: existing.b.label })
+          : endpoint.kind === 'server' && endpoint.owned()
+            ? endpoint.label + ' 192.168.1.' + endpoint.ip +
+              (ipConflict(endpoint) ? ' ' + text('network.dc.ipConflict') : '')
+            : !endpoint.owned() ? text('network.dc.notInstalled', { device: endpoint.label })
+              : endpoint.broken ? text('network.dc.broken', { device: endpoint.label })
+                : portName,
+        verb: dc.mode === 'ip' && endpoint.kind === 'server' && endpoint.owned()
+          ? text('network.dc.ipChange')
+          : !endpoint.owned() ? text('network.dc.buyHint')
           : endpoint.broken ? text('network.dc.repair')
             : existing ? text('network.port.unplug') : text('network.port.connect'),
         run: () => {
+          if (dc.mode === 'ip' && endpoint.kind === 'server' && endpoint.owned()) {
+            endpoint.ip = endpoint.ip >= 29 ? 10 : endpoint.ip + 1;
+            setStatus(ipConflict(endpoint)
+              ? text('network.dc.ipConflictStatus', { ip: endpoint.ip })
+              : text('network.dc.ipSet', { device: endpoint.label, ip: endpoint.ip }));
+            return;
+          }
           if (!endpoint.owned()) {
             setStatus(text('network.dc.notInstalled', { device: endpoint.label }));
             return;
           }
-          if (endpoint.broken) {
+          if (endpoint.kind === 'server' && endpoint.owned() && ipConflict(endpoint)) {
+        endpoint.led.color.setHex(0x8a6a2a);
+        endpoint.led.emissive.setHex(0xffb52e);
+        endpoint.led.emissiveIntensity = 0.7 + Math.sin(elapsed * 6) * 0.4;
+      } else if (endpoint.broken) {
             if (dc.funds < 40) {
               setStatus(text('network.dc.noFunds'));
               return;
@@ -996,8 +1139,16 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       endpoint, text('network.dc.switchPort', { n: endpoint.switchId + 1, port: endpoint.port }));
   });
   customerEndpoints.forEach((endpoint, i) => {
-    registerPort('ai-network-customer-' + (i + 1), endpoint,
-      text('network.dc.customerPort', { app: endpoint.label }));
+    registerPort('ai-network-gateway', endpoint, text('network.dc.gatewayPort'));
+  });
+  gridServerEndpoints.forEach(endpoint => {
+    registerPort('ai-network-grid-' + endpoint.cellIndex + '-server-' + (endpoint.index + 1),
+      endpoint, endpoint.label);
+  });
+  gridSwitchEndpoints.forEach(endpoint => {
+    registerPort('ai-network-grid-' + endpoint.cellIndex + '-switch-' +
+      (endpoint.unitIndex + 1) + '-port-' + endpoint.port,
+      endpoint, text('network.dc.switchPort', { n: endpoint.unitIndex + 1, port: endpoint.port }));
   });
   exhibit('ai-network-cable', () => ({
     target: { x: x - 36.5, z: z - 20.85 },
@@ -1030,40 +1181,109 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       }
     }
   }));
-  exhibit('ai-network-buy-server', () => ({
+  const placementModes = [
+    { id: 'rack', label: text('network.dc.modeRack') },
+    { id: 'server', label: text('network.dc.modeServer') },
+    { id: 'switch', label: text('network.dc.modeSwitch') },
+    { id: 'ip', label: text('network.dc.modeIp') },
+    { id: 'remove', label: text('network.dc.modeRemove') }
+  ];
+  exhibit('ai-network-mode', () => ({
     target: { x: x - 34.2, z: z - 20.85 }, reach: 1.8,
-    name: text('network.dc.shop'),
-    verb: dc.servers >= 4 ? text('network.dc.serversFull')
-      : text('network.dc.buyServer', { price: 150, funds: Math.floor(dc.funds) }),
+    name: text('network.dc.modeName'),
+    verb: text('network.dc.modeVerb',
+      { mode: placementModes.find(mode => mode.id === dc.mode).label }),
     run: () => {
-      if (dc.servers >= 4) return;
-      if (dc.funds < 150) {
-        setStatus(text('network.dc.noFunds'));
-        return;
-      }
-      dc.funds -= 150;
-      dc.servers++;
-      refreshHardware();
-      setStatus(text('network.dc.boughtServer', { n: dc.servers }));
+      const index = placementModes.findIndex(mode => mode.id === dc.mode);
+      dc.mode = placementModes[(index + 1) % placementModes.length].id;
+      setStatus(text('network.dc.modeSet',
+        { mode: placementModes.find(mode => mode.id === dc.mode).label }));
     }
   }));
-  exhibit('ai-network-buy-switch', () => ({
-    target: { x: x - 38.8, z: z - 20.85 }, reach: 1.8,
-    name: text('network.dc.shop'),
-    verb: dc.switches >= 2 ? text('network.dc.switchesFull')
-      : text('network.dc.buySwitch', { price: 200, funds: Math.floor(dc.funds) }),
-    run: () => {
-      if (dc.switches >= 2) return;
-      if (dc.funds < 200) {
-        setStatus(text('network.dc.noFunds'));
-        return;
-      }
-      dc.funds -= 200;
-      dc.switches++;
-      refreshHardware();
-      setStatus(text('network.dc.boughtSwitch'));
+  const removeUnitLinks = endpoint => {
+    for (const link of [...links]) {
+      if (link.a === endpoint || link.b === endpoint) disconnectLink(link);
     }
-  }));
+  };
+  gridCells.forEach((cell, cellIndex) => {
+    exhibit('ai-network-grid-' + cellIndex, () => ({
+      target: { x: x + cell.dx + 1.85, z: z + cell.dz },
+      reach: 1.9,
+      name: text('network.dc.cellName', {
+        cell: cellIndex + 1,
+        state: cell.rack
+          ? text('network.dc.cellState', { servers: cell.servers, switches: cell.switches })
+          : text('network.dc.cellEmpty')
+      }),
+      verb: text('network.dc.cellVerb',
+        { mode: placementModes.find(mode => mode.id === dc.mode).label }),
+      run: () => {
+        const spend = price => {
+          if (dc.funds < price) {
+            setStatus(text('network.dc.noFunds'));
+            return false;
+          }
+          dc.funds -= price;
+          return true;
+        };
+        if (dc.mode === 'rack') {
+          if (cell.rack) {
+            setStatus(text('network.dc.cellOccupied'));
+          } else if (spend(100)) {
+            cell.rack = true;
+            refreshCell(cell);
+            setStatus(text('network.dc.rackPlaced', { cell: cellIndex + 1 }));
+          }
+        } else if (dc.mode === 'server' || dc.mode === 'switch') {
+          const isServer = dc.mode === 'server';
+          const count = isServer ? cell.servers : cell.switches;
+          const max = isServer ? 4 : 2;
+          if (!cell.rack) {
+            setStatus(text('network.dc.needRack'));
+          } else if (count >= max) {
+            setStatus(text('network.dc.cellFull'));
+          } else if (spend(isServer ? 150 : 200)) {
+            if (isServer) {
+              cell.servers++;
+              const endpoint = gridServerEndpoints.find(ep =>
+                ep.cell === cell && ep.index === cell.servers - 1);
+              endpoint.ip = dc.nextIp++;
+              endpoint.broken = false;
+              setStatus(text('network.dc.serverPlaced',
+                { cell: cellIndex + 1, ip: endpoint.ip }));
+            } else {
+              cell.switches++;
+              setStatus(text('network.dc.switchPlaced', { cell: cellIndex + 1 }));
+            }
+            refreshCell(cell);
+          }
+        } else if (dc.mode === 'remove') {
+          if (cell.servers > 0) {
+            const endpoint = gridServerEndpoints.find(ep =>
+              ep.cell === cell && ep.index === cell.servers - 1);
+            removeUnitLinks(endpoint);
+            cell.servers--;
+            dc.funds += 75;
+            setStatus(text('network.dc.removed', { funds: Math.floor(dc.funds) }));
+          } else if (cell.switches > 0) {
+            gridSwitchEndpoints
+              .filter(ep => ep.cell === cell && ep.unitIndex === cell.switches - 1)
+              .forEach(removeUnitLinks);
+            cell.switches--;
+            dc.funds += 100;
+            setStatus(text('network.dc.removed', { funds: Math.floor(dc.funds) }));
+          } else if (cell.rack) {
+            cell.rack = false;
+            dc.funds += 50;
+            setStatus(text('network.dc.removed', { funds: Math.floor(dc.funds) }));
+          }
+          refreshCell(cell);
+        } else {
+          setStatus(text('network.dc.ipHint'));
+        }
+      }
+    }));
+  });
 
   exhibit('ai-network-cable-color', () => ({
     target: { x: x - 36.5, z: z - 25.6 }, reach: 1.8,
@@ -1134,7 +1354,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     failureTimer -= dt;
     if (failureTimer <= 0) {
       failureTimer = 50 + Math.random() * 30;
-      const working = serverEndpoints.filter(ep => ep.owned() && !ep.broken && connected(ep));
+      const working = allServerEndpoints.filter(ep => ep.owned() && !ep.broken && connected(ep));
       if (working.length > 1) {
         const victim = working[Math.floor(Math.random() * working.length)];
         victim.broken = true;
