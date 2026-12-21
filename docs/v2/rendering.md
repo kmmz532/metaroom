@@ -86,6 +86,8 @@ release();
 
 APIの配置はアプリ/Plugin contextに限定する。個々のObjectに汎用ComponentやInterfaceを一律追加しない。実際に必要なRuntime/Plugin consumerを確認してから契約を決める。
 
+アプリ終了時の `app.dispose()` はSchedulerの全予約Timer・Lease・単発要求を破棄する。`app.stop()` は一時停止であり、予約とLeaseを保持して `app.start()` から再開できる。Plugin unload時はPlugin contextが所有するLease・予約を個別に解放する。
+
 ### 現在の接続範囲
 
 - `app.invalidate()` / Plugin contextの `invalidate()` は描画要求を記録し、Render Pacerのアイドル時計をリセットして、停止中のLoopを起こす。複数回の要求はScheduler内で統合される。
