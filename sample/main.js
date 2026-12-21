@@ -2,6 +2,7 @@
 import 'metaroom/ui/style.css';
 import './style.css';
 import { createPlayer, createMetaroom } from 'metaroom';
+import { createDestinationRegistry, createTransition } from 'metaroom/world';
 import * as THREE from 'three';
 import help from './plugins/help/index.js';
 import { createLobby } from './rooms/lobby/index.js';
@@ -362,16 +363,37 @@ function leaveStages() {
   host.plugins.get('night-hotel').leave();
   host.plugins.get(SHOJI_AREA).leave();
 }
-function travelTo(area, point, yaw = point.yaw ?? 0) {
-  if (!canTravel()) {
+// Place menu and respawn issue the same Destination request (V2-04);
+// arrival position/facing are resolved by the registry, and a failed or
+// duplicate request keeps the current safe location.
+const destinations = createDestinationRegistry();
+const registerDestination = (area, point, yaw = point.yaw ?? 0) =>
+  destinations.register({ worldId: 'sample', areaId: area, spawnId: 'entrance' },
+    () => ({ position: [point.x, 0, point.z], yaw }));
+registerDestination('garden', garden.spawnPoint('stage'));
+registerDestination('room', SPAWN, 0);
+registerDestination(AI_TEST_AREA, { x: AI_TEST_ORIGIN.x, z: AI_TEST_ORIGIN.z + 3.8 }, Math.PI);
+registerDestination(FAMBIA_FACTORY_AREA,
+  { x: FAMBIA_FACTORY_ORIGIN.x, z: FAMBIA_FACTORY_ORIGIN.z + 5 }, Math.PI);
+const transition = createTransition({
+  registry: destinations,
+  current: { worldId: 'sample', areaId: 'room', spawnId: 'entrance' },
+  apply: ({ destination, arrival }) => {
+    leaveStages();
+    portalApi.setArea(destination.areaId);
+    player.position.set(...arrival.position);
+    player.rotation.y = arrival.yaw;
+    me.view.setYaw(arrival.yaw);
+  }
+});
+async function travelTo(area, { force = false } = {}) {
+  if ((!force && !canTravel()) || portalApi.isUsing() || transition.inProgress()) {
     showToast(t('sample.location.unavailable'));
     return;
   }
-  leaveStages();
-  portalApi.setArea(area);
-  player.position.set(point.x, 0, point.z);
-  player.rotation.y = yaw;
-  me.view.setYaw(yaw);
+  const result = await transition.request(
+    { worldId: 'sample', areaId: area, spawnId: 'entrance' });
+  if (!result.ok) showToast(t('sample.location.unavailable'));
 }
 function visitHorror(area) {
   if (portalApi.area() === area) return;
@@ -387,10 +409,10 @@ hooks.filter('menu:items', (items) => items.map((item) => item.icon !== 'video' 
   label: t('sample.menu.locations'),
   icon: 'map',
   children: () => [
-    { label: t('sample.location.garden'), icon: 'trees', active: portalApi.area() === 'garden', run: () => travelTo('garden', garden.spawnPoint('stage')) },
-    { label: t('sample.location.lobby'), icon: 'door-open', active: portalApi.area() === 'room', run: () => travelTo('room', SPAWN, 0) },
-    { label: t('sample.location.aiTest'), icon: 'flask-conical', active: portalApi.area() === AI_TEST_AREA, run: () => travelTo(AI_TEST_AREA, { x: AI_TEST_ORIGIN.x, z: AI_TEST_ORIGIN.z + 3.8 }, Math.PI) },
-    { label: t('sample.location.factory'), icon: 'factory', active: portalApi.area() === FAMBIA_FACTORY_AREA, run: () => travelTo(FAMBIA_FACTORY_AREA, { x: FAMBIA_FACTORY_ORIGIN.x, z: FAMBIA_FACTORY_ORIGIN.z + 5 }, Math.PI) },
+    { label: t('sample.location.garden'), icon: 'trees', active: portalApi.area() === 'garden', run: () => travelTo('garden') },
+    { label: t('sample.location.lobby'), icon: 'door-open', active: portalApi.area() === 'room', run: () => travelTo('room', { force: true }) },
+    { label: t('sample.location.aiTest'), icon: 'flask-conical', active: portalApi.area() === AI_TEST_AREA, run: () => travelTo(AI_TEST_AREA) },
+    { label: t('sample.location.factory'), icon: 'factory', active: portalApi.area() === FAMBIA_FACTORY_AREA, run: () => travelTo(FAMBIA_FACTORY_AREA) },
     { label: t('sample.location.hotel'), icon: 'moon', active: portalApi.area() === 'night-hotel', run: () => visitHorror('night-hotel') },
     { label: t('sample.location.shoji'), icon: 'door-open', active: portalApi.area() === SHOJI_AREA, run: () => visitHorror(SHOJI_AREA) },
     { label: t('sample.world.clubroom'), icon: 'globe', run: () => {
@@ -411,13 +433,7 @@ host.menu.add('tools', () => [
     visible: () => avatar.hasSource(avatar.root),
     run: () => avatar.reset()
   },
-  { label: t('sample.menu.respawn'), icon: 'house', order: 30, run: () => {
-    const portalApi = host.plugins.get('portal');
-    if (portalApi.isUsing()) return;
-    leaveStages();
-    portalApi.setArea('room');
-    player.position.copy(SPAWN);
-  } }
+  { label: t('sample.menu.respawn'), icon: 'house', order: 30, run: () => travelTo('room') }
 ]);
 // 右下のバーのメニューのボタンは createMetaroom、視点と写真のボタンは createPlayer が扱う
 // キー操作は createPlayer が行う。部屋のパネルやチャットを開いている間は渡さず、Enter でチャットを開く
