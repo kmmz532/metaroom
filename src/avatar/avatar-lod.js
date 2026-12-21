@@ -36,7 +36,7 @@ export function createAvatarLod(camera) {
       eye.setFromMatrixPosition(camera.matrixWorld);
     },
     // このフレームで更新するなら、前回の更新からの経過時間（秒）を返す。更新しないなら 0 を返す
-    due(ref, dt, { position, height, visible = true }) {
+    due(ref, dt, { position, height, visible = true, force = false }) {
       let state = states.get(ref);
       if (!state) states.set(ref, (state = { elapsed: 0, seen: false }));
       state.elapsed += dt;
@@ -52,7 +52,7 @@ export function createAvatarLod(camera) {
       const size = (height * camera.projectionMatrix.elements[5]) / (2 * distance);
       const interval = seen ? updateInterval(size) : HIDDEN_INTERVAL;
       // フレームの時間の揺れで1フレーム余分に待たないよう、わずかに早めに更新する
-      if (!appeared && state.elapsed < interval - 0.002) return 0;
+      if (!appeared && !force && state.elapsed < interval - 0.002) return 0;
       const elapsed = state.elapsed;
       state.elapsed = 0;
       return elapsed;
