@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 
-export function installDreamAquarium({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, trim, colliders, nameplate, shared }) {
+export function installDreamAquarium({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, trim, colliders, nameplate, shared, isNearby = () => true }) {
   // B: a dream aquarium in the north-east corner, beside the nursery.
   // A school of procedural fish circles the tank with jellyfish, bubbles
   // and swaying seaweed; visitors can recolor the whole tank, raise the
