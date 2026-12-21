@@ -43,9 +43,9 @@ test('プラグインはボタンで command を呼び、スティックを移�
     let jumped = 0;
     host.registries.register('command', 'jump', () => jumped++);
     host.use(gamepad());
-    host.hooks.emit('frame', 0.016);
+    host.hooks.emit('simulation:tick', 0.016);
     current = pad([0.5, -1, 0, 0], [0]);
-    host.hooks.emit('frame', 0.016);
+    host.hooks.emit('simulation:tick', 0.016);
     assert.equal(jumped, 1);
     const move = host.hooks.applyFilters('input:move', { forward: 0, right: 0 });
     assert.ok(move.forward > 0.85 && move.right > 0.4);
