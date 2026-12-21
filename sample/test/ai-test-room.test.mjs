@@ -58,7 +58,7 @@ test('every exhibit can be operated and has its text in both languages', () => {
       'ai-companion': { isEnabled: () => true, isAuto: () => true },
       multiplayer: { isConnected: () => false }
     };
-    installAiTestRoom({
+    const roomSeats = installAiTestRoom({
       scene: new THREE.Scene(), t: (key) => { keys.add(key); return key; },
       hooks: { on: (name, run) => { if (name === 'frame') frames.push(run); } },
       host: { plugins: { get: (id) => plugins[id] }, registries: { register: (kind, id, entry) => { if (kind === 'interactable') { assert.ok(!exhibits.has(id), id); exhibits.set(id, entry); } else if (kind === 'ai-game') aiGames.set(id, entry); else if (kind === 'area' && id === AI_TEST_AREA) gallery = entry; } } }
@@ -76,6 +76,23 @@ test('every exhibit can be operated and has its text in both languages', () => {
     assert.ok(casinoTarget.z > AI_TEST_BOUNDS.minZ);
     assert.ok(labTarget.x > AI_TEST_BOUNDS.minX);
     assert.ok(gallery.colliders().some(collider => collider.minX < 30 && collider.maxX < 30));
+    // VIP sofa seats must be reachable: a standing point in front of each
+    // seat (within sitting range) cannot be inside a mezzanine collider,
+    // and mezzanine furniture/guards must not block the ground floor.
+    const sofaSeats = roomSeats.filter(seat => seat.kind === 'sofa');
+    assert.equal(sofaSeats.length, 6);
+    for (const seat of sofaSeats) {
+      const standZ = seat.wz + 0.82;
+      assert.ok(!gallery.colliders().some(collider =>
+        seat.x >= collider.minX && seat.x <= collider.maxX &&
+        standZ >= collider.minZ && standZ <= collider.maxZ &&
+        (collider.minY ?? -Infinity) <= CASINO_UPPER_FLOOR_Y &&
+        (collider.height ?? collider.topY ?? Infinity) > CASINO_UPPER_FLOOR_Y + 0.5),
+      'sofa seat approach must be clear');
+    }
+    for (const guard of gallery.colliders().filter(c => c.id?.startsWith('casino-mezzanine-guard'))) {
+      assert.equal(guard.minY, CASINO_UPPER_FLOOR_Y);
+    }
     // The entrance has no door leaves or low wall panels across its 3.6 m opening.
     const doorwayX = AI_TEST_ORIGIN.x - 29.75;
     const containsDoorPoint = (collider, pointX, pointZ) =>

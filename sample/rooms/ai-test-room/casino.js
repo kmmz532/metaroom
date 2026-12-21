@@ -929,8 +929,8 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   balconyRail(-24.8, -7.8);
   balconyRail(-28.3, -27.6);
   colliders.push(
-    { id: 'casino-mezzanine-guard-east', minX: x - 24.8, maxX: x - 7.8, minZ: z - 19.23, maxZ: z - 19.07, height: 5.06 },
-    { id: 'casino-mezzanine-guard-west', minX: x - 28.3, maxX: x - 27.6, minZ: z - 19.23, maxZ: z - 19.07, height: 5.06 }
+    { id: 'casino-mezzanine-guard-east', minX: x - 24.8, maxX: x - 7.8, minZ: z - 19.23, maxZ: z - 19.07, minY: CASINO_UPPER_FLOOR_Y, height: 5.06 },
+    { id: 'casino-mezzanine-guard-west', minX: x - 28.3, maxX: x - 27.6, minZ: z - 19.23, maxZ: z - 19.07, minY: CASINO_UPPER_FLOOR_Y, height: 5.06 }
   );
 
   // Hotel-style masonry plinths and wall details use the same procedural brick
@@ -981,21 +981,21 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
     }
 
     // Low cocktail table: timber apron, stone top, brass feet and a small centre inlay.
-    upperKit.box(dx, 0.39, -21.28, 1.62, 0.12, 0.72, shoji.wood);
-    upperKit.box(dx, 0.48, -21.28, 1.72, 0.075, 0.80, hotelStone);
-    upperKit.box(dx, 0.522, -21.28, 1.48, 0.012, 0.56, shoji.lacquer);
-    upperKit.box(dx, 0.531, -21.28, 0.92, 0.008, 0.018, shoji.gold);
+    upperKit.box(dx, 0.39, -20.55, 1.62, 0.12, 0.72, shoji.wood);
+    upperKit.box(dx, 0.48, -20.55, 1.72, 0.075, 0.80, hotelStone);
+    upperKit.box(dx, 0.522, -20.55, 1.48, 0.012, 0.56, shoji.lacquer);
+    upperKit.box(dx, 0.531, -20.55, 0.92, 0.008, 0.018, shoji.gold);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      upperKit.box(dx + sx * 0.68, 0.205, -21.28 + sz * 0.27,
+      upperKit.box(dx + sx * 0.68, 0.205, -20.55 + sz * 0.27,
         0.055, 0.37, 0.055, shoji.gold);
     }
-    upperKit.solid(dx, -21.28, 1.72, 0.82, { height: 0.56 });
+    upperKit.solid(dx, -20.55, 1.72, 0.82, { height: 0.56 });
 
     // A small ceramic vase gives the table a focal point without blocking sightlines.
     upperKit.mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.19, 12),
-      shoji.porcelain, dx, 0.66, -21.28);
+      shoji.porcelain, dx, 0.66, -20.55);
     upperKit.mesh(new THREE.SphereGeometry(0.055, 10, 8),
-      shoji.gold, dx, 0.78, -21.28);
+      shoji.gold, dx, 0.78, -20.55);
   }
 
   // Recessed wall panels and warm sconces make the VIP room read as a finished interior.
