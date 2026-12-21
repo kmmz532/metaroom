@@ -349,7 +349,8 @@ export function createRadialMenu({
     dispose() {
       if (disposed) return false;
       disposed = true;
-      close();
+      let failure = null;
+      try { close(); } catch (error) { failure = error; }
       if (radial.rangePointerId !== null) {
         const pointerId = radial.rangePointerId;
         radial.rangePointerId = null;
@@ -359,6 +360,7 @@ export function createRadialMenu({
       }
       window.removeEventListener('keydown', onKeyDown, true);
       menu.remove();
+      if (failure) throw failure;
       return true;
     }
   };
