@@ -328,10 +328,11 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       // Update the grip before solving the arm and attach the pen before rendering.
       // The generic frame hook runs after player.update has already rendered.
       let frameDt = 0;
+      const needsFrame = () => equipped || drawing || pressed || holdBlend > 0.001 || remotePose;
       context.hooks.on('player:before-update', (dt) => {
         frameDt = dt;
         holdBlend = THREE.MathUtils.lerp(holdBlend, active() && equipped ? 1 : 0, 1 - Math.exp(-12 * dt));
-      });
+      }, { active: needsFrame });
       context.hooks.on('player:render', (camera) => {
         const dt = frameDt;
         cursor.visible = false;
@@ -416,7 +417,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
         strokes = [...strokes.slice(0, -1), next];
         current = next;
         rebuild();
-      });
+      }, { active: needsFrame });
       context.onDispose(() => { hands.release(key); cursor.removeFromParent(); cursor.geometry.dispose(); cursor.material.dispose(); strokes = []; rebuild(); root.removeFromParent(); model.dispose(); if (owns) for (const chunkKey of lockedChunks.splice(0)) mp.locks.release(chunkKey); if (equipped && mp?.isConnected()) mp.locks.release(possessionKey); });
       return { stop };
     }
