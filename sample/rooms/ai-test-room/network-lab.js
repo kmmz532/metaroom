@@ -838,9 +838,6 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       });
     }
   }
-  gridCells[0].rack = true;
-  gridCells[0].servers = 1;
-  gridCells[0].switches = 1;
   const refreshCell = cell => {
     cell.frame.visible = cell.rack;
     cell.pad.material.opacity = cell.rack ? 0.12 : 0.3;
@@ -858,6 +855,28 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   };
 
   gridCells.forEach(refreshCell);
+  const gridFloor = addMesh(new THREE.PlaneGeometry(10.5, 7),
+    new THREE.MeshBasicMaterial({
+      map: canvasTexture(1050, 700, (ctx, w, h) => {
+        ctx.fillStyle = '#0a1e2e'; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(56,189,248,0.28)'; ctx.lineWidth = 2;
+        for (let gx = 0; gx <= w; gx += 50) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+        }
+        for (let gz = 0; gz <= h; gz += 50) {
+          ctx.beginPath(); ctx.moveTo(0, gz); ctx.lineTo(w, gz); ctx.stroke();
+        }
+        ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 10;
+        for (let i = 0; i <= 3; i++) {
+          ctx.beginPath(); ctx.moveTo(i * w / 3, 0); ctx.lineTo(i * w / 3, h); ctx.stroke();
+        }
+        for (let i = 0; i <= 2; i++) {
+          ctx.beginPath(); ctx.moveTo(0, i * h / 2); ctx.lineTo(w, i * h / 2); ctx.stroke();
+        }
+      })
+    }), -37.5, 0.04, -13.15);
+  gridFloor.rotation.x = -Math.PI / 2;
+  gridFloor.castShadow = false;
   const gridSign = addMesh(new THREE.PlaneGeometry(4.6, 1.05),
     new THREE.MeshBasicMaterial({
       map: canvasTexture(1024, 234, (ctx, w, h) => {
@@ -868,7 +887,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
         ctx.font = 'bold 92px sans-serif';
         ctx.fillText('配置グリッド', w / 2, 118);
         ctx.font = '52px sans-serif'; ctx.fillStyle = '#e0f2fe';
-        ctx.fillText('ラックを置いてサーバー・スイッチを入れよう', w / 2, 192);
+        ctx.fillText('作業台で購入モード切替 → セルを選んで設置', w / 2, 192);
       })
     }), -37.5, 2.5, -9.32);
   gridSign.rotation.y = Math.PI;
@@ -974,8 +993,6 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       }
     });
   });
-  const starterServer = gridServerEndpoints.find(ep => ep.cellIndex === 0 && ep.index === 0);
-  if (starterServer) starterServer.ip = dc.nextIp++;
   const allServerEndpoints = [...serverEndpoints, ...gridServerEndpoints];
   const endpoints = [...allServerEndpoints, ...switchEndpoints,
     ...gridSwitchEndpoints, ...customerEndpoints];

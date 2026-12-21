@@ -487,7 +487,7 @@
   "sample.aiTest.network.dc.gatewayPort": "ゲートウェイ WANポート",
   "sample.aiTest.network.dc.gridServer": "ラック{cell} サーバー{n}",
   "sample.aiTest.network.dc.gridSwitch": "ラック{cell} スイッチ{n}",
-  "sample.aiTest.network.dc.modeName": "配置モード",
+  "sample.aiTest.network.dc.modeName": "配置・購入モード（作業台）",
   "sample.aiTest.network.dc.modeVerb": "モード切替 ・ 現在 {mode}",
   "sample.aiTest.network.dc.modeSet": "配置モード：{mode}。グリッドのセルを選ぼう。",
   "sample.aiTest.network.dc.modeRack": "ラック設置 100円",

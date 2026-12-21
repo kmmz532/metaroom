@@ -487,7 +487,7 @@
   "sample.aiTest.network.dc.gatewayPort": "Gateway WAN port",
   "sample.aiTest.network.dc.gridServer": "Rack {cell} server {n}",
   "sample.aiTest.network.dc.gridSwitch": "Rack {cell} switch {n}",
-  "sample.aiTest.network.dc.modeName": "Placement mode",
+  "sample.aiTest.network.dc.modeName": "Placement / purchase mode (workbench)",
   "sample.aiTest.network.dc.modeVerb": "Switch mode ・ now {mode}",
   "sample.aiTest.network.dc.modeSet": "Placement mode: {mode}. Choose a grid cell.",
   "sample.aiTest.network.dc.modeRack": "Place rack 100",
