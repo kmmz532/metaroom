@@ -1,5 +1,6 @@
 // createPlayer の戻り値から、createMultiplayer に渡す既定の options（アバター・送る姿勢と動作・参加者の動かし方）を作る
 import { getLocalBlinkClock } from '@metaroom/avatar/avatar-expression.js';
+import { createBlinkWakeup } from '../../avatar/blink-schedule.js';
 import {
   getActiveExpression,
   getAutoBlinkEnabled,
@@ -37,6 +38,10 @@ export function connectPlayer(context, player, multiplayer) {
   const { hooks } = context;
   const { areas } = player;
   let releaseRemoteRendering = null;
+  const blinkWakeup = createBlinkWakeup({
+    readDelays: () => [multiplayer.nextAutoBlinkIn?.()],
+    invalidate: () => context.invalidate?.()
+  });
   hooks.on('multiplayer:state-received', () => context.invalidate?.());
   hooks.on('player:update', (dt) => {
     const interpolating = multiplayer.update(dt);
@@ -46,8 +51,11 @@ export function connectPlayer(context, player, multiplayer) {
       releaseRemoteRendering();
       releaseRemoteRendering = null;
     }
+    blinkWakeup.update();
   });
+  blinkWakeup.update();
   context.onDispose?.(() => {
+    blinkWakeup.dispose();
     releaseRemoteRendering?.();
     releaseRemoteRendering = null;
   });
