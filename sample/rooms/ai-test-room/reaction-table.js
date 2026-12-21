@@ -506,6 +506,22 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     }
   }
 
+  // A deterministic four-way stamp lets visitors compose a radial motif together.
+  exhibit('ai-test-reaction-table-rosette', () => ({
+    target: { x: x + table.x + 2.1, z: z + table.z + 2.5 },
+    reach: 0.4,
+    name: 'Reaction Table: Rosette',
+    verb: 'Stamp fourfold ink',
+    run: () => {
+      const offset = 12 + Math.floor(Math.random() * 18);
+      const lo = SIZE / 2 - offset;
+      const hi = SIZE - 1 - lo;
+      for (const cx of [lo, hi]) {
+        for (const cy of [lo, hi]) dropInk(cx, cy);
+      }
+    },
+  }));
+
   // A separate composition tool uses the existing networked ink action twice.
   exhibit('ai-test-reaction-table-mirror', () => ({
     target: { x: x + table.x - 1.35, z: z + table.z },
