@@ -350,7 +350,15 @@ export function createRadialMenu({
       if (disposed) return false;
       disposed = true;
       let failure = null;
-      try { close(false); } catch (error) { failure = error; }
+      try {
+        if (radial.open) close(false);
+        else {
+          cancelHold();
+          radial.rangePointerId = null;
+          radial.relock = false;
+          document.body.classList.remove('radial-open');
+        }
+      } catch (error) { failure = error; }
       if (radial.rangePointerId !== null) {
         const pointerId = radial.rangePointerId;
         radial.rangePointerId = null;
