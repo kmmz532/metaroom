@@ -180,7 +180,7 @@ export function createCharacter({
     target.rotation.y = actor.rotation.y;
   }
   function render(ref, dt, shownAction = action() ?? {}) {
-    ref.controller.update(dt, { pose: pose(), action: shownAction, actionAge: actionAge() });
+    return ref.controller.update(dt, { pose: pose(), action: shownAction, actionAge: actionAge() });
   }
 
   return {
