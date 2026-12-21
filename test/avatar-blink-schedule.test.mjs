@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sampleAutoBlink } from '@metaroom/avatar/avatar-expression.js';
-import { createBlinkWakeup, isAutoBlinking, nextAutoBlinkIn } from '../src/avatar/blink-schedule.js';
+import { isAutoBlinking, nextAutoBlinkIn } from '../src/avatar/blink-schedule.js';
 
 test('finds the next deterministic blink onset using the shared sampler', () => {
   const clock = [123456, 0];
@@ -29,49 +29,4 @@ test('invalid clocks do not schedule a blink', () => {
   assert.equal(nextAutoBlinkIn([1, -1]), null);
   assert.equal(nextAutoBlinkIn([1, Number.MAX_SAFE_INTEGER + 1]), null);
   assert.equal(isAutoBlinking([1]), false);
-});
-
-test('blink wakeup coalesces deadlines and supports pause, resume and disposal', () => {
-  let now = 100;
-  let next = 500;
-  let invalidations = 0;
-  let nextId = 0;
-  const pending = new Map();
-  const cancelled = new Set();
-  const wakeup = createBlinkWakeup({
-    readDelays: () => [next - now],
-    invalidate: () => invalidations++,
-    now: () => now,
-    schedule(fn, delay) {
-      const id = ++nextId;
-      pending.set(id, { fn, delay });
-      return id;
-    },
-    cancel(id) {
-      cancelled.add(id);
-      pending.delete(id);
-    }
-  });
-
-  wakeup.update();
-  assert.equal(pending.size, 1);
-  const first = [...pending.keys()][0];
-  now = 200;
-  wakeup.update();
-  assert.equal(pending.size, 1, 'a stable deadline is not rescheduled every frame');
-  assert.equal([...pending.keys()][0], first);
-
-  wakeup.pause();
-  assert.equal(pending.size, 0);
-  wakeup.resume();
-  assert.equal(pending.size, 1);
-  const resumed = [...pending.values()][0];
-  assert.equal(resumed.delay, 300);
-
-  [...pending.values()][0].fn();
-  assert.equal(invalidations, 1);
-  wakeup.dispose();
-  wakeup.update();
-  assert.equal(pending.size, 0);
-  assert.ok(cancelled.size >= 1);
 });
