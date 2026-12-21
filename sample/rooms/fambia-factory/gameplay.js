@@ -276,7 +276,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
     } else ram.position.y = 1.48;
     if (completed.ingotReady || completed.plateReady) changed = true;
     if (changed) renderBoard();
-  });
+  }, { active });
 
   return colliders;
 }
