@@ -296,6 +296,15 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   colliders.push(...kit.colliders);
   seats.push(...kit.seats);
 
+  // A dedicated garden approach branches from the main promenade to the
+  // fountain's north edge. Stop before the basin collider, leaving its rim clear.
+  box(-15.45, 0.018, -32.5, 11.1, 0.036, 2.4, inset);
+  box(-15.45, 0.041, -32.5, 10.7, 0.012, 0.055, brass);
+  // Continue around the north side toward the seating pocket.
+  box(-25.0, 0.018, -32.5, 8.0, 0.036, 2.4, inset);
+  box(-25.0, 0.041, -32.5, 7.6, 0.012, 0.055, brass);
+  box(-29.0, 0.018, -33.35, 2.4, 0.036, 1.7, inset);
+
   // Fine floor joints describe the site as a finished public courtyard.
   for (const dz of [-8, -24, -45, -66]) {
     box(-31, 0.006, dz, 0.035, 0.012, 1.8, brass);
