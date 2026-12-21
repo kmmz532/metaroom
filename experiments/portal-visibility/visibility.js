@@ -173,8 +173,13 @@ export function measurePortalApertureCandidates({
   let truncated = false;
 
   const visit = (areaId, viewPlanes, pathAreas, depth) => {
-    if (depth >= maxDepth || candidateAreaIds.size >= maxAreas || pathsVisited >= maxPaths) {
-      if (depth >= maxDepth || candidateAreaIds.size >= maxAreas || pathsVisited >= maxPaths) truncated = true;
+    if (depth >= maxDepth) {
+      truncated ||= validPortals.some(portal => {
+        const connected = portal?.areas;
+        if (!Array.isArray(connected) || connected.length !== 2 || !connected.includes(areaId)) return false;
+        const destinationId = connected[0] === areaId ? connected[1] : connected[0];
+        return !pathAreas.has(destinationId) && (!knownAreas || knownAreas.has(destinationId));
+      });
       return;
     }
 
