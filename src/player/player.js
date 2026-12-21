@@ -433,6 +433,7 @@ export function createPlayer(
     local: { context: poseContext, lookTarget, look: headLook, vrm: () => avatar.vrm }
   });
   let releasePresentationRendering = null;
+  let releaseMovementRendering = null;
   let cancelBlinkWakeup = null;
   let blinkWakeupAt = null;
   function updateBlinkActivity() {
@@ -454,6 +455,8 @@ export function createPlayer(
     blinkWakeupAt = null;
     releasePresentationRendering?.();
     releasePresentationRendering = null;
+    releaseMovementRendering?.();
+    releaseMovementRendering = null;
   }
   // 伏せたときに体が床に埋まらないよう持ち上げた量（m）
   let floorLift = 0;
@@ -850,7 +853,20 @@ export function createPlayer(
   function update(dt) {
     hooks.emit('player:before-update', dt);
     heldAim.update(dt);
-    const moving = hooks.applyFilters('player:walking', step(dt), dt);
+    const move = readMove();
+    const moving = hooks.applyFilters('player:walking', step(dt, move), dt);
+    const movementActive = Boolean(
+      moving ||
+      movement.jump.active ||
+      portal()?.current() ||
+      (movesCamera() && (Math.abs(move.forward) > 0.01 || Math.abs(move.right) > 0.01))
+    );
+    if (movementActive && !releaseMovementRendering)
+      releaseMovementRendering = app.keepRendering?.('local-player-movement') ?? null;
+    else if (!movementActive && releaseMovementRendering) {
+      releaseMovementRendering();
+      releaseMovementRendering = null;
+    }
     hooks.emit('player:update', dt, moving);
     updatePose(dt, moving);
     updateBlinkActivity();
