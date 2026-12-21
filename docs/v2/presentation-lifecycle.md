@@ -8,6 +8,16 @@
 
 現行の補修として、静的看板のCPU画素保持、動的CanvasのCPU側描画、再描画可能な掲示板のCanvas2D復元、復帰時の重複を除いた分割再転送、WebGL復元時の描画準備の再開を導入した。端末で計測して必要な経路に絞る。
 
+## Client / Player の停止と破棄（現行実装）
+
+- `app.stop()` は一時停止。Simulation ClockとRender Loopを停止するが、UI・Plugin・入力・Schedulerの予約は保持し、`app.start()` で再開できる。
+- `app.dispose()` は最終終了。二重呼び出しを無害化し、Simulation / Render Loopを停止した後、Player、Radial Menu、Plugin、Render Scheduler、Frame UI、Dialog、Rendererの順に解放する。
+- Playerの破棄はArea WarmupのGeneratorを中断し、入力・Pointer Lock・Pinch・Joystick・Keyboard Lock・Avatar Loaderの資源を解放する。
+- Plugin Hostの破棄は依存元から順にUnloadし、登録・Lease・予約を解放する。非同期setup完了後に遅れて登録された解除可能な処理も、Pluginが既にUnload済みなら直ちに解除する。
+- Render Schedulerの破棄は予約Timer・Lease・単発描画要求をすべて破棄する。通常の `stop()` ではこれらを保持する。
+
+これはClient側の終了経路を追加した段階であり、すべてのPluginがGPU/CPU資源を正しく `onDispose` で解放することや、PWA復帰時の資源再生成が実機で確認済みという意味ではない。V2-07の実機検証・資源予算・復帰経路は継続課題とする。
+
 ## リソースモデル（方針）
 
 描画結果を論理状態の正本にしない。
