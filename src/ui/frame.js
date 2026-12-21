@@ -46,6 +46,12 @@ export function createFrame({ title = '', help = null, barLabel = '', parent = d
   parent.prepend(topArea, actionButtons, viewBar);
 
   const areas = { toolbar, toolbarEnd, view: viewBar, action: actionButtons };
+  const listeners = [];
+  const listen = (target, type, handler, options) => {
+    target.addEventListener(type, handler, options);
+    listeners.push(() => target.removeEventListener(type, handler, options));
+  };
+  let disposed = false;
   function addButton({ area = 'toolbar', id, label = '', icon, className, shortcut, shortcutLabel, onClick } = {}) {
     const button = el('button', { type: 'button' });
     if (id) button.id = id;
@@ -120,31 +126,32 @@ export function createFrame({ title = '', help = null, barLabel = '', parent = d
     const hover = e.clientY <= HOVER_EDGE || topBar.matches(':hover') || e.composedPath?.().includes(topBar);
     setTopBar(!document.pointerLockElement && autoHide() !== false && hover);
   }
-  window.addEventListener('pointermove', onMouse, { capture: true, passive: true });
-  window.addEventListener('pointerover', onMouse, { capture: true, passive: true });
-  window.addEventListener('pointerout', (e) => {
+  listen(window, 'pointermove', onMouse, { capture: true, passive: true });
+  listen(window, 'pointerover', onMouse, { capture: true, passive: true });
+  listen(window, 'pointerout', (e) => {
     if (e.pointerType === 'mouse' && !e.relatedTarget) {
       cancelHide();
       setTopBar(false);
     }
   }, { capture: true, passive: true });
-  window.addEventListener('blur', () => { cancelHide(); setTopBar(false); });
+  listen(window, 'blur', () => { cancelHide(); setTopBar(false); });
   // Escape releases the mouse in the 3D view. Briefly reveal the toolbar
   // even if the browser restores the cursor at the center of the viewport.
   let wasLocked = Boolean(document.pointerLockElement);
-  document.addEventListener('pointerlockchange', () => {
+  listen(document, 'pointerlockchange', () => {
     const locked = Boolean(document.pointerLockElement);
     cancelHide();
     if (locked) setTopBar(false);
     else if (wasLocked && autoHide() !== false && mode === 'auto' && !fullySuppressed()) showTemporarily();
     wasLocked = locked;
   });
-  handle.addEventListener('click', showForTouch);
+  listen(handle, 'click', showForTouch);
   // バーを操作している間は隠さない
-  topBar.addEventListener('pointerdown', (e) => {
+  listen(topBar, 'pointerdown', (e) => {
     if (e.pointerType !== 'mouse') showForTouch();
   });
-  new ResizeObserver(updateInset).observe(topBar);
+  const resizeObserver = new ResizeObserver(updateInset);
+  resizeObserver.observe(topBar);
   updateMode();
   // タッチ端末では、バーがあることが分かるよう、開いた直後だけ出す
   if (!matchMedia('(hover: hover) and (pointer: fine)').matches) showForTouch();
@@ -164,9 +171,24 @@ export function createFrame({ title = '', help = null, barLabel = '', parent = d
     suppressTopBar,
     topBarMode: () => mode,
     setTopBarMode(value) {
+      if (disposed || !TOP_BAR_MODES.includes(value)) return;
       mode = value;
       savePref('top-bar', value);
       updateMode();
+    },
+    dispose() {
+      if (disposed) return false;
+      disposed = true;
+      cancelHide();
+      resizeObserver.disconnect();
+      for (const remove of listeners.splice(0).reverse()) remove();
+      setTopBar(false);
+      document.body.classList.remove('top-bar-off', 'top-bar-pinned', 'top-bar-visible');
+      document.body.style.removeProperty('--top-bar-inset');
+      topArea.remove();
+      actionButtons.remove();
+      viewBar.remove();
+      return true;
     }
   };
 }
