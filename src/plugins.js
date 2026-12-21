@@ -73,8 +73,25 @@ export function createHooks() {
   const activityErrors = new WeakSet();
   let disposed = false;
   const noop = () => false;
+  const continuousListeners = (name) => {
+    if (disposed) return [];
+    return items('on', name).flatMap(({ active, owner }) => {
+      if (typeof active !== 'function')
+        return [{ owner: owner || 'core', legacy: true }];
+      try {
+        return active() !== false ? [{ owner: owner || 'core', legacy: false }] : [];
+      } catch (error) {
+        if (!activityErrors.has(active)) {
+          activityErrors.add(active);
+          console.error(`Hook activity predicate failed for "${name}"`, error);
+        }
+        // Fail safe: a broken predicate must not freeze a live feature.
+        return [{ owner: owner || 'core', legacy: false, error: true }];
+      }
+    });
+  };
   return {
-    on(name, fn, { priority = 0, once = false, active } = {}) {
+    on(name, fn, { priority = 0, once = false, active, owner = null } = {}) {
       if (disposed) return noop;
       if (active !== undefined && typeof active !== 'function')
         throw new TypeError('Hook activity predicate must be a function');
@@ -85,7 +102,7 @@ export function createHooks() {
             return fn(...args);
           }
         : fn;
-      off = listOf('on', name).add(handler, priority, { active });
+      off = listOf('on', name).add(handler, priority, { active, owner });
       return off;
     },
     emit(name, ...args) {
@@ -93,21 +110,10 @@ export function createHooks() {
       for (const { fn } of items('on', name)) fn(...args);
     },
     // A missing predicate is a legacy listener and must keep the loop alive.
-    // Predicate errors also fail safe so a bug cannot freeze a live feature.
+    // Expose the owner so diagnostics can identify the plugin blocking idle.
+    continuousListeners,
     needsContinuous(name) {
-      if (disposed) return false;
-      return items('on', name).some(({ active }) => {
-        if (typeof active !== 'function') return true;
-        try {
-          return active() !== false;
-        } catch (error) {
-          if (!activityErrors.has(active)) {
-            activityErrors.add(active);
-            console.error(`Hook activity predicate failed for "${name}"`, error);
-          }
-          return true;
-        }
-      });
+      return continuousListeners(name).length > 0;
     },
     filter: (name, fn, { priority = 0 } = {}) => disposed ? noop : listOf('filter', name).add(fn, priority),
     applyFilters(name, value, ...args) {
@@ -284,7 +290,10 @@ export function createPluginHost(services = {}) {
       };
     // 計測するとき（?debug）は、フックの処理をプラグインごとに測る。render:frame は描く関数を包むだけのため除く
     const timed = (add) => (name, fn, options) =>
-      add(name, services.measure && name !== 'render:frame' ? services.measure(id, fn) : fn, options);
+      add(name, services.measure && name !== 'render:frame' ? services.measure(id, fn) : fn, {
+        ...options,
+        owner: id
+      });
     // services は後から追加されることがある（createPlayer の player など）ため、コピーせずに参照する
     return Object.assign(Object.create(services), {
       id,
