@@ -255,6 +255,6 @@ export function installGlobeBrowser({ x, z, group, box, material, canvasTexture,
       spin.rotation.y += dt * 0.45;
       clouds.rotation.y += dt * 0.58;
     }
-  });
+  }, { active: () => group.visible });
   nameplate(-5.76, 0.52, roomPoint('D').z, Math.PI / 2);
 }
