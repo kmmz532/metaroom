@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export function installScienceExhibits({ x, z, group, box, material, exhibit, hooks, text, frame, trim, display, sculpture, colliders, credit, shared }) {
+export function installScienceExhibits({ x, z, group, box, material, exhibit, hooks, text, frame, trim, display, sculpture, colliders, credit, shared, isNearby = () => true }) {
   // A passive diffraction wall: overlapping coloured shadows suggest an optical bench.
   // All pieces are fixed against the north wall, outside the circulation area.
   const spectrum = [0x627cff, 0x60caff, 0x6de4b2, 0xf5dc75, 0xf49b69, 0xe47ab8];
@@ -166,11 +166,13 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
       observationLamp.color.setHex(wavePaused ? 0xf5bd68 : 0x75d9e8);
     }
   }));
+  const wavePosition = { x: x + waveX, z: z + waveZ };
+  const waveActive = () => group.visible && !wavePaused && isNearby(wavePosition);
   hooks.on('frame', dt => {
-    if (!group.visible || wavePaused) return;
+    if (!waveActive()) return;
     waveTime = (waveTime + dt) % Math.PI;
     updateWave();
-  }, { active: () => group.visible && !wavePaused });
+  }, { active: waveActive });
   // A mechanical drawing exhibit traces two perpendicular oscillations.
   // Mounted on the west wall, it does not occupy the walking surface.
   const drawingZ = 0;
@@ -209,11 +211,13 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
       updateDrawing();
     }
   }));
+  const drawingPosition = { x: x - 5.75, z: z + drawingZ };
+  const drawingActive = () => group.visible && !drawingHeld && isNearby(drawingPosition);
   hooks.on('frame', dt => {
-    if (!group.visible || drawingHeld) return;
+    if (!drawingActive()) return;
     drawingPhase = (drawingPhase + dt * 0.35) % (Math.PI * 2);
     updateDrawing();
-  }, { active: () => group.visible && !drawingHeld });
+  }, { active: drawingActive });
   // A moire artwork lets visitors rotate one grating against another.
   // Both layers are mounted on the east wall, clear of the workstations.
   box(5.84, 1.65, 1.2, 0.12, 1.8, 2.1, frame);
@@ -388,8 +392,10 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
       aliasReference.rotation.x = 0;
     }
   }));
+  const aliasPosition = { x: x + aliasX, z: z + aliasZ };
+  const aliasActive = () => group.visible && isNearby(aliasPosition);
   hooks.on('frame', dt => {
-    if (!group.visible) return;
+    if (!aliasActive()) return;
     aliasReference.rotation.x = (aliasReference.rotation.x + dt * aliasSteps[aliasMode] / 0.18) % (Math.PI * 2);
     aliasTime += dt;
     const steps = Math.floor(aliasTime / 0.18);
@@ -397,7 +403,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     aliasTime -= steps * 0.18;
     aliasAngle = (aliasAngle + steps * aliasSteps[aliasMode]) % (Math.PI * 2);
     aliasWheel.rotation.x = aliasAngle;
-  }, { active: () => group.visible });
+  }, { active: aliasActive });
   // A cellular automaton tapestry grows a pattern from a single seed.
   // The south-west wall is clear of the entrance and central circulation.
   const tapestryX = -4.35, tapestryZ = 5.78;
@@ -481,11 +487,13 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     }
   }));
   applyResonance();
+  const orbitPosition = { x: sculpture.position.x, z: sculpture.position.z };
+  const orbitActive = () => group.visible && isNearby(orbitPosition);
   hooks.on('frame', dt => {
-    if (!group.visible) return;
+    if (!orbitActive()) return;
     orbit.rotation.y += dt * (0.25 + mode * 0.35);
     orbit.rotation.x += dt * 0.12;
-  }, { active: () => group.visible });
+  }, { active: orbitActive });
   // Remaining simple science state, applied only when it actually changes so
   // unrelated shared updates do not restart animations.
   shared?.bind('science', state => {
