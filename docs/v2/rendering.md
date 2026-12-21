@@ -51,8 +51,8 @@ GitHub上の登録箇所を検索し、既知の実行時consumerに活動判定
 
 | 区分 | 確認したconsumer | 初期判断 |
 | --- | --- | --- |
-| Core Plugin | `ball`、`daylight`、`gamepad`、`screen`、`video-player`、`vr`、`debug` | Ballは活動中だけ、Gamepadは接続中だけLeaseを保持。Screenは描画要求があったフレームで位置を更新。Video Playerは表示中の再生時だけ継続。VRはXR中だけ継続。Debug表示はパネル有効時だけ更新。Daylightは `simulation:tick` で進める。 |
-| Sample Plugin / Room | `portal-gate`、`Which Shoji`、`member-board`、`ai-companion`、Garden、Fambia Factory、AI Test Room | Area可視性や再生・遷移・ゲーム状態に応じて継続判定を追加。非表示中も必要なAI・ホストゲーム時計・運搬物更新はSimulationや明示条件で継続する。 |
+| Core Plugin | `ball`、`daylight`、`gamepad`、`screen`、`video-player`、`vr`、`debug` | Ballは活動中だけ、Gamepadは接続中だけLeaseを保持。Screenは描画要求があったフレームで位置を更新。Video Playerは表示中の再生時だけ継続。VRはXR中だけ継続。Debug表示は `simulation:tick` でDOMだけ更新し、Loopを維持しない。Daylightも `simulation:tick` で進める。 |
+| Sample Plugin / Room | `portal-gate`、`Which Shoji`、`member-board`、`ai-companion`、Garden、Fambia Factory、AI Test Room | Member Boardは `simulation:tick` でDOM表示だけを更新。Area可視性や再生・遷移・ゲーム状態に応じて継続判定を追加。非表示中も必要なAI・ホストゲーム時計・運搬物更新はSimulationや明示条件で継続する。AI Test Roomの常時アニメーション展示は、表示中は意図的にLoopを継続する。 |
 | Player関連Hook | `player:update`、`player:before-update`、`player:render` | ローカル移動・姿勢遷移はPlayer側Leaseで保護。Remote補間は専用Lease。AI Companionは表示中だけ描画Hookで更新し、画面外の必要な状態進行は `simulation:tick` へ分離。 |
 | 描画Pipeline | `render:frame` filters、鏡・Shader・Screen | 画面描画だけでなくRenderTarget等の独立描画もあるため、通常Frameの停止条件と分離する。 |
 
