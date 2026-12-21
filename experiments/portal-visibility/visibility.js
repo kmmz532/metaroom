@@ -178,7 +178,10 @@ export function measurePortalApertureCandidates({
         const connected = portal?.areas;
         if (!Array.isArray(connected) || connected.length !== 2 || !connected.includes(areaId)) return false;
         const destinationId = connected[0] === areaId ? connected[1] : connected[0];
-        return !pathAreas.has(destinationId) && (!knownAreas || knownAreas.has(destinationId));
+        if (pathAreas.has(destinationId) || (knownAreas && !knownAreas.has(destinationId))) return false;
+        if (!camera || !basePlanes) return true;
+        const clipped = clipApertureToView(camera, portal.aperture, viewPlanes);
+        return clipped === null || clipped.length > 0;
       });
       return;
     }
