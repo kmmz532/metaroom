@@ -134,6 +134,7 @@ export function createAvatarLoader({
   let loading = false;
   let loadingDefault = false;
   let disposed = false;
+  const prepareControllers = new Set();
   let defaultRoot = null; // 標準のモデルを表示しているときの root
   // 使う標準アバター（モデルの id、または legacy）。分からない値は、先頭のモデルにする
   const validChoice = (id) =>
@@ -291,15 +292,31 @@ export function createAvatarLoader({
     );
 
   // 隠れたタブでは描画のフレームが来ないため、一定の時間でも先へ進む
-  const nextStep = () => Promise.race([nextFrame(), new Promise((resolve) => setTimeout(resolve, 250))]);
+  const nextStep = (signal = null) => new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, 250);
+    nextFrame().then(finish, finish);
+    if (signal?.aborted) finish();
+    else signal?.addEventListener('abort', finish, { once: true });
+  });
 
   // シーンに入れた root を見えない状態にし、シェーダーのコンパイルとテクスチャ転送を済ませて、表示した瞬間の引っかかりを防ぐ。
   // 見えるようにするのは呼び出し側が行う。参加者のアバターにも使う
   async function prepare(root, lap = () => {}) {
     if (disposed) return false;
+    const controller = new AbortController();
+    prepareControllers.add(controller);
+    const { signal } = controller;
+    const temporaries = [];
     root.visible = false;
     useFloatJoints(root);
-    const temporaries = [];
     try {
       // 待つ間にエリアを移るとライトの数が変わり、別のシェーダーが要る。増えなくなるまで繰り返す
       for (let i = 0; i < 3; i++) {
@@ -308,13 +325,13 @@ export function createAvatarLoader({
         const samples = shaderSamples(root, () => false);
         for (let at = 0; at < samples.length; at += COMPILE_OBJECTS) {
           temporaries.push(compile(samples.slice(at, at + COMPILE_OBJECTS), at === 0 ? root : null));
-          await nextStep();
-          if (disposed) return false;
+          await nextStep(signal);
+          if (disposed || signal.aborted) return false;
         }
         const added = renderer.info.programs.filter((program) => !known.has(program));
         if (!added.length) break;
-        await settlePrograms(renderer, added, nextStep);
-        if (disposed) return false;
+        await settlePrograms(renderer, added, () => nextStep(signal), 8000, signal);
+        if (disposed || signal.aborted) return false;
       }
       if (disposed) return false;
       lap('シェーダーのコンパイル');
@@ -326,13 +343,14 @@ export function createAvatarLoader({
       for (const texture of uploads) {
         if (disposed) return false;
         renderer.initTexture(texture);
-        await nextStep();
-        if (disposed) return false;
+        await nextStep(signal);
+        if (disposed || signal.aborted) return false;
       }
       lap('テクスチャの GPU 転送');
     } finally {
+      prepareControllers.delete(controller);
       // 表示した後に影を描くまで、影のシェーダーを残す
-      if (disposed) {
+      if (disposed || signal.aborted) {
         for (const temporary of temporaries) temporary?.dispose?.();
       } else {
         setTimeout(() => {
@@ -818,6 +836,8 @@ export function createAvatarLoader({
       if (disposed) return false;
       disposed = true;
       loading = loadingDefault = false;
+      for (const controller of prepareControllers) controller.abort();
+      prepareControllers.clear();
       picker?.remove();
       loadingUI.dispose?.();
       clear();
