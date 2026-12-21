@@ -97,4 +97,4 @@ Surface/Collisionのchecksumは一致。Actionのchecksumは8571から7154へ変
 
 - 基準扉のSaveでIndexedDBに確定状態を保存し、次回起動時に表示生成より前に読み込む。ExportはJSONファイルを生成する。Importは新規Runtimeで検証し、置換確認後に保存・再起動する。
 - Nodeの別World・基準扉でJSON往復、版の保持、全件検証、破損/非互換の拒否、再構築を確認。保存層はトランザクションのテストダブルで確認した。
-- 実ブラウザーでの受入: 扉を開いてSave→再読み込み→扉の表示・Collider・Versionを確認。Export→扉変更→Import→再起動を確認。破損JSON・異なる定義版をImportして既存保存が保持されること、2タブで古い保存版の上書きが拒否されることを確認する。専用の `Verify v2 World snapshot in Chrome` CIでこれらを自動検証する（[実行手順](../../experiments/v2-baseline/README.md)）。合格結果の確認までは未検証。Headless Chromeのソフトウェア描画と実機・GPUの検証は区別する。
+- 実ブラウザーでの受入: 扉を開いてSave→再読み込み→扉の表示・Collider・Versionを確認。Export→扉変更→Import→再起動を確認。破損JSON・異なる定義版をImportして既存保存が保持されること、2タブで古い保存版の上書きが拒否されることを確認する。専用の `Verify v2 World snapshot in Chrome` CIでこれらを自動検証する（[実行手順](../../experiments/v2-baseline/README.md)）。コミット `35648bcc` の [Chrome CI 50749078945](https://github.com/kmmz532/metaroom/actions/runs/50749078945) で合格。Canvasラベルの再構築、Importの取消、破損保存の上書き防止も確認した。Headless Chromeのソフトウェア描画と実機・GPUの検証は区別する。
