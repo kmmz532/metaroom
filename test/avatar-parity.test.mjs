@@ -289,3 +289,42 @@ test('scripted recline pivots around the hips without moving the collision actor
   assert.equal(f.root.rotation.x, 0);
   assert.ok(Math.abs(f.root.position.y) < .001);
 });
+
+test('remote presentation reports active emotes only until their duration ends', () => {
+  const root = new THREE.Group();
+  const controller = new AvatarController({
+    root,
+    actor: root,
+    resolveEmote: id => id === 'wave' ? { duration: 1 } : null
+  });
+  const pose = [0, 0, 0, 0, 0, 0, 0, 0];
+  assert.equal(controller.update(1 / 60, { pose, action: { id: 'wave', t: 0 }, actionAge: 0.5 }), true);
+  assert.equal(controller.update(1 / 60, { pose, action: { id: 'wave', t: 0 }, actionAge: 1.1 }), false);
+});
+
+test('remote presentation detects morph changes and releases after they settle', () => {
+  const root = new THREE.Group();
+  const mesh = new THREE.Mesh();
+  mesh.morphTargetInfluences = [0];
+  root.add(mesh);
+  const controller = new AvatarController({ root, actor: root });
+  assert.equal(controller.update(1 / 60), false);
+  mesh.morphTargetInfluences[0] = 0.4;
+  assert.equal(controller.update(1 / 60), true);
+  assert.equal(controller.update(1 / 60), false);
+});
+
+test('remote presentation remains active for MToon UV animation only when a speed is configured', () => {
+  const root = new THREE.Group();
+  const animated = new AvatarController({
+    root,
+    actor: root,
+    animatedMaterials: [{ uvAnimationScrollXSpeedFactor: 0.1 }]
+  });
+  const still = new AvatarController({
+    root: new THREE.Group(),
+    animatedMaterials: [{ uvAnimationScrollXSpeedFactor: 0 }]
+  });
+  assert.equal(animated.update(1 / 60), true);
+  assert.equal(still.update(1 / 60), false);
+});
