@@ -35,7 +35,9 @@ test('プラグインはボタンで command を呼び、スティックを移�
   let current = pad([0.5, -1, 0, 0]);
   globalThis.navigator ??= {};
   const original = Object.getOwnPropertyDescriptor(globalThis.navigator, 'getGamepads');
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   Object.defineProperty(globalThis.navigator, 'getGamepads', { value: () => [current], configurable: true });
+  globalThis.window = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
   try {
     const host = createPluginHost();
     let jumped = 0;
@@ -50,6 +52,8 @@ test('プラグインはボタンで command を呼び、スティックを移�
   } finally {
     if (original) Object.defineProperty(globalThis.navigator, 'getGamepads', original);
     else delete globalThis.navigator.getGamepads;
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+    else delete globalThis.window;
   }
 });
 
