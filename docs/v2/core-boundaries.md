@@ -22,7 +22,7 @@ CoreはWorldを実行し、Pluginを接続するための共通基盤を担う�
 | Asset Runtime | Asset参照、ロード、キャッシュ、解放 | Loader等が各所に存在。共通契約は未整理 |
 | Serialization | Schema Version、検証、データ移行 | 個別保存処理あり。World形式・Migrationは未決定 |
 | Resource / Diagnostics | 資源計測、解放、ログ、診断、障害管理 | 一部実装あり。共通管理は未完成 |
-| Client Base | 描画・入力・音声などClient基盤 | Three.js、Input、UI等が存在 |
+| Client Base | 描画・入力・音声、UI Host / Provider接続などClient基盤 | Three.js、Input、UI等が存在。UIの完全置換契約は設計段階 |
 
 Coreの内部実装はドメインごとに分割し、公開APIは複数のRuntime・Pluginが共有する安定した契約に絞る。詳細な実行構成は [architecture.md](architecture.md)、Plugin APIは [extensions.md](extensions.md) を参照。
 
