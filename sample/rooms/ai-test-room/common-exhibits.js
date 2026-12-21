@@ -157,7 +157,7 @@ export function installCommonExhibits({ x, z, group, box, material, canvasTextur
     if (!group.visible || !watered || growth >= 1) return;
     growth = Math.min(1, growth + dt / 12);
     updatePlant();
-  });
+  }, { active: () => group.visible && watered && growth < 1 });
   colliders.push({ minX: x + nurseryX - 0.75, maxX: x + nurseryX + 0.75,
     minZ: z + nurseryZ - 0.55, maxZ: z + nurseryZ + 0.55, topY: 0.7 });
   colliders.push(...partitions);
