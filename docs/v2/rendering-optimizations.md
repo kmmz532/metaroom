@@ -25,7 +25,7 @@
 | Mesh LOD | 汎用World Object向けの距離別モデル切替は未確認 | `THREE.LOD` | 必要なアセットから検討 |
 | GPU Instancing | Gardenの草花・噴水等で利用 | `THREE.InstancedMesh` | 実装済み・適用範囲は限定 |
 | Static Batching | 静的Meshの結合を独自実装 | BufferGeometryUtils等のAddon | 実装済み |
-| BatchedMesh | Metaroomでの利用は未確認 | Three.js本体に存在する版がある | r168でのAPI・効果を確認してから |
+| BatchedMesh | Metaroomでの利用は未確認 | Three.js本体に存在（r168にも含まれる） | Static Batchingとの比較候補 |
 | Occlusion Culling | 描画用の遮蔽カリングは未確認 | 一般的な自動Occlusion Cullingは提供されない | 独自方式が必要。優先度は計測後 |
 | Progressive Area Build | エリア構築を時間予算で分割 | アプリ側の責務 | 実装済み |
 | Area Warmup | 近隣エリア等のShader/Texture準備を少しずつ実行 | `compileAsync` 等の補助APIはあるが、優先度・段階制御はアプリ側 | 実装済み |
