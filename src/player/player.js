@@ -18,6 +18,7 @@ import { createFaceTracking } from '../avatar/face-tracking.js';
 import { createFirstPersonArms } from '../avatar/first-person.js';
 import { createFacePreview } from './face-preview.js';
 import { AVATAR_ACTION_IDS, createAvatarActions } from '../avatar/actions.js';
+import { createBlinkWakeup } from '../avatar/blink-schedule.js';
 import { AvatarController } from '../avatar/avatar-controller.js';
 import {
   applyBodyPose,
@@ -432,6 +433,25 @@ export function createPlayer(
     applyPose,
     local: { context: poseContext, lookTarget, look: headLook, vrm: () => avatar.vrm }
   });
+  let releaseBlinkRendering = null;
+  const blinkWakeup = createBlinkWakeup({
+    readDelays: () => [controller.nextAutoBlinkIn()],
+    invalidate: () => app.invalidate?.()
+  });
+  function updateBlinkActivity() {
+    if (controller.isAutoBlinking()) {
+      if (!releaseBlinkRendering) releaseBlinkRendering = app.keepRendering?.('local-auto-blink') ?? null;
+    } else if (releaseBlinkRendering) {
+      releaseBlinkRendering();
+      releaseBlinkRendering = null;
+    }
+    blinkWakeup.update();
+  }
+  function stopBlinkActivity() {
+    blinkWakeup.pause();
+    releaseBlinkRendering?.();
+    releaseBlinkRendering = null;
+  }
   // 伏せたときに体が床に埋まらないよう持ち上げた量（m）
   let floorLift = 0;
 
@@ -822,6 +842,7 @@ export function createPlayer(
     const moving = hooks.applyFilters('player:walking', step(dt), dt);
     hooks.emit('player:update', dt, moving);
     updatePose(dt, moving);
+    updateBlinkActivity();
     if (hooks.check('camera:update')) updateCamera(dt);
     updateFirstPersonPose(dt);
     const renderCamera = hooks.applyFilters('render:camera', camera);
@@ -887,7 +908,8 @@ export function createPlayer(
     updateCamera,
     updateBrows,
     render,
-    update
+    update,
+    stopBlinkActivity
   };
   // プラグインの context から context.player で使えるようにする
   app.provide?.('player', api);
