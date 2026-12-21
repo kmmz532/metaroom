@@ -65,8 +65,8 @@ test('charges time to the plugin that spent it, not to the caller', () => {
   });
   monitor.frame(() => host.hooks.emit('tick'));
   assert.deepEqual(monitor.data().plugins, [
-    { id: 'inner', perFrame: 5, max: 5 },
-    { id: 'outer', perFrame: 2, max: 2 }
+    { id: 'inner', perFrame: 5, p95: 5, max: 5, maxCall: 5 },
+    { id: 'outer', perFrame: 2, p95: 2, max: 2, maxCall: 2 }
   ]);
 });
 
