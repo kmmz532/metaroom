@@ -750,6 +750,7 @@ export function createAvatarLoader({
     clothVariantIndices: () => clothTargets.map((c) => c.index),
     // マルチプレイで送るアバターの複製に、表示中のアバターの情報を書き込む
     prepare,
+    dispose: clear,
     annotateShared: (source, target) =>
       annotateSharedGaze(source, target, { root: state.root, vrm: state.vrm, rig: state.bones || state.defaultParts })
   };
