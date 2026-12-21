@@ -773,11 +773,18 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     for (const dx of [-41, -37.5, -34]) {
       const pad = addMesh(new THREE.PlaneGeometry(3.1, 3.1),
         new THREE.MeshStandardMaterial({
-          color: 0x2a9db8, transparent: true, opacity: 0.14,
-          emissive: 0x1d5f8a, emissiveIntensity: 0.4, depthWrite: false
-        }), dx, 0.045, dz);
+          color: 0x2a9db8, transparent: true, opacity: 0.3,
+          emissive: 0x1d8ab8, emissiveIntensity: 0.85, depthWrite: false
+        }), dx, 0.06, dz);
       pad.rotation.x = -Math.PI / 2;
       pad.castShadow = false;
+      const borderMat = new THREE.MeshStandardMaterial({
+        color: 0x67e8f9, emissive: 0x22d3ee, emissiveIntensity: 1.6
+      });
+      for (const [bx, bz, bw, bd] of [[0, -1.55, 3.16, 0.07], [0, 1.55, 3.16, 0.07],
+        [-1.55, 0, 0.07, 3.16], [1.55, 0, 0.07, 3.16]]) {
+        addMesh(new THREE.BoxGeometry(bw, 0.05, bd), borderMat, dx + bx, 0.07, dz + bz);
+      }
       const frame = new THREE.Group();
       frame.position.set(x + dx, 0, z + dz);
       frame.visible = false;
@@ -831,9 +838,12 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       });
     }
   }
+  gridCells[0].rack = true;
+  gridCells[0].servers = 1;
+  gridCells[0].switches = 1;
   const refreshCell = cell => {
     cell.frame.visible = cell.rack;
-    cell.pad.material.opacity = cell.rack ? 0.05 : 0.14;
+    cell.pad.material.opacity = cell.rack ? 0.12 : 0.3;
     cell.serverUnits.forEach((entry, i) => { entry.unit.visible = i < cell.servers; });
     cell.switchUnits.forEach((entry, i) => { entry.unit.visible = i < cell.switches; });
     if (cell.rack) {
@@ -846,6 +856,22 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       cell.collider.minZ = cell.collider.maxZ = z + cell.dz;
     }
   };
+
+  gridCells.forEach(refreshCell);
+  const gridSign = addMesh(new THREE.PlaneGeometry(4.6, 1.05),
+    new THREE.MeshBasicMaterial({
+      map: canvasTexture(1024, 234, (ctx, w, h) => {
+        ctx.fillStyle = '#0b2436'; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 10;
+        ctx.strokeRect(14, 14, w - 28, h - 28);
+        ctx.fillStyle = '#a5f3fc'; ctx.textAlign = 'center';
+        ctx.font = 'bold 92px sans-serif';
+        ctx.fillText('配置グリッド', w / 2, 118);
+        ctx.font = '52px sans-serif'; ctx.fillStyle = '#e0f2fe';
+        ctx.fillText('ラックを置いてサーバー・スイッチを入れよう', w / 2, 192);
+      })
+    }), -37.5, 2.5, -9.32);
+  gridSign.rotation.y = Math.PI;
 
   // Keep the equipment and cable work areas physically separate. A regression guard catches
   // future coordinate edits that accidentally put the two workstations into each other.
@@ -948,6 +974,8 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       }
     });
   });
+  const starterServer = gridServerEndpoints.find(ep => ep.cellIndex === 0 && ep.index === 0);
+  if (starterServer) starterServer.ip = dc.nextIp++;
   const allServerEndpoints = [...serverEndpoints, ...gridServerEndpoints];
   const endpoints = [...allServerEndpoints, ...switchEndpoints,
     ...gridSwitchEndpoints, ...customerEndpoints];
