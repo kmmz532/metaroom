@@ -121,6 +121,7 @@ const resizeObserver = new ResizeObserver(resize);
 resizeObserver.observe(mount);
 resize();
 
+let lastStatsAt = 0;
 function frame() {
   controls.update();
   const result = measurePortalApertureCandidates({
@@ -136,6 +137,9 @@ function frame() {
   }
 
   renderer.render(scene, camera);
+  const now = performance.now();
+  if (now - lastStatsAt < 120) return;
+  lastStatsAt = now;
   stats.textContent = [
     `Current Area: ${result.currentAreaId}`,
     `Aperture frustum candidates: ${result.frustumPortalCount}`,
