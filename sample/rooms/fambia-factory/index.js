@@ -43,7 +43,7 @@ export function createFambiaFactoryRoom(root, app) {
   // The initial footprint is intentionally simple; machines and props are
   // added by the room and its companion plugin as the world evolves.
   const colliders = [];
-  const gameplayColliders = installFambiaFactoryGameplay({ group, host: app.host, hooks: app.hooks, showToast: app.showToast, t: app.t, origin: FAMBIA_FACTORY_ORIGIN });
+  const gameplayColliders = installFambiaFactoryGameplay({ group, host: app.host, hooks: app.hooks, showToast: app.showToast, t: app.t, origin: FAMBIA_FACTORY_ORIGIN, invalidate: app.invalidate });
   colliders.push(...gameplayColliders);
   const spawn = { x: FAMBIA_FACTORY_ORIGIN.x, z: FAMBIA_FACTORY_ORIGIN.z + 5, yaw: Math.PI };
 
