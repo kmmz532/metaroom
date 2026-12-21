@@ -6,6 +6,14 @@ Webブラウザー上で動く3Dワールドを構築するためのライブラ
 
 Metaroomが目指す方向や将来の設計案は [v2設計資料](docs/v2/README.md) を参照。設計資料にある機能がすべて現行実装済みという意味ではない。現在のコードの構成は [アーキテクチャ](docs/architecture.md)、拡張方法は [プラグインAPI](docs/plugin-api.md) に記載している。
 
+## 制作者の入口
+
+装置を1つ作るところから始める場合:
+
+1. [examples/minimal-world](examples/minimal-world/README.md) — 公開入口 `metaroom/world` だけを使う最小例（コピーして開始）
+2. [World Runtime](docs/world-runtime.md) の「現在使える公開入口」 — 最小実行例・handler形状・拒否code
+3. [プラグインAPI](docs/plugin-api.md) — Plugin Host・Hook・Registry
+
 ## 主な機能
 
 - **ワールド構築** — Object・Room・Areaを登録し、PortalでArea間を接続
