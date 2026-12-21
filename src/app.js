@@ -31,6 +31,7 @@ import { createAssets } from './assets.js';
 import { createShaders } from './shaders.js';
 import { createRenderPacer, RATES } from './render-pacing.js';
 import { createRenderScheduler } from './render-scheduler.js';
+import { createRenderLoop } from './render-loop.js';
 import { createSimulationClock } from './simulation-clock.js';
 import { loadPref, savePref } from './prefs.js';
 import './reduced-motion.js';
@@ -381,7 +382,13 @@ export function createMetaroom({
   // ---- 毎フレーム ----
   const timer = new Timer();
   const pacer = createRenderPacer();
-  const renderScheduler = createRenderScheduler({ onInvalidate: () => pacer.touch(performance.now()) });
+  let renderLoop = null;
+  const renderScheduler = createRenderScheduler({
+    onInvalidate: () => {
+      pacer.touch(performance.now());
+      renderLoop?.wake();
+    }
+  });
   const invalidate = () => renderScheduler.invalidate();
   const keepRendering = (reason) => renderScheduler.keepRendering(reason);
   const scheduleAt = (time, reason) => renderScheduler.scheduleAt(time, reason);
@@ -401,68 +408,104 @@ export function createMetaroom({
   }
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) resumePresentation();
-    else simulation.wake();
+    else {
+      simulation.wake();
+      renderLoop?.sleep();
+    }
   });
   addEventListener('pageshow', event => { if (event.persisted) resumePresentation(); });
   renderer.domElement.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     contextLost = true;
+    renderLoop?.sleep();
   });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
     contextLost = false;
     readiness.invalidate();
     resumePresentation();
   });
-  for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'touchmove', 'resize'])
+  for (const event of [
+    'pointerdown', 'pointermove', 'pointerup', 'mousemove', 'wheel',
+    'keydown', 'keyup', 'touchstart', 'touchmove', 'touchend', 'touchcancel',
+    'resize', 'gamepadconnected', 'gamepaddisconnected'
+  ])
     addEventListener(event, invalidate, { capture: true, passive: true });
-  function start(update = () => {}) {
-    simulation.start();
-    renderer.setAnimationLoop((time) => {
-      if (contextLost || (document.hidden && !renderer.xr.isPresenting)) return;
-      let rate = Infinity;
-      if (!renderer.xr.isPresenting) {
-        if (frameRate.value === 'auto' && quality.state.quality !== 'high')
-          rate = hooks.applyFilters('render:rate', pacer.rate(time, {
-            paused: modal.isOpen(),
-            idleDisabled: renderIdle.value || renderScheduler.activeLeaseCount > 0
-          }));
-        else if (frameRate.value !== 'unlimited' && frameRate.value !== 'auto') {
-          const cap = Number(frameRate.value);
-          rate = Math.min(cap, hooks.applyFilters('render:rate', pacer.rate(time, {
-            paused: modal.isOpen(),
-            idleDisabled: renderIdle.value || renderScheduler.activeLeaseCount > 0
-          })));
-        }
-        if (rate < Infinity && !pacer.due(time, rate)) return;
-      }
-      const paced = rate < RATES.active;
-      const run = () => step(time, rate);
-      hitchLog.measure(debugActive && monitor ? () => monitor.frame(run, { paced }) : run, { paced });
-    });
-    function step(time, rate) {
-      renderScheduler.consume();
-      textureRecovery.update();
-      timer.update(time);
-      // 間引いている間の間隔は、GPU の負荷の判断に使わない
-      quality.update(rate < RATES.active ? null : time);
-      const rawDelta = timer.getDelta();
-      const deltaLimit = Number.isFinite(rate) && rate > 0 ? Math.max(maxDelta, 1.5 / rate) : maxDelta;
-      // A bad clock sample must never propagate NaN/Infinity into frame hooks or Three.js transforms.
-      const dt = Number.isFinite(rawDelta) && rawDelta >= 0 && Number.isFinite(deltaLimit) && deltaLimit > 0
-        ? Math.min(rawDelta, deltaLimit)
-        : 0;
-      // update の戻り値: true は描画済み。{ camera, rendered } は使ったカメラと、描画済みかどうか
-      const result = update(dt);
-      const view = result?.camera ?? camera;
-      pacer.watch(view.matrixWorld.elements, time);
-      const rendered = result === true || result?.rendered === true;
-      hooks.emit('frame', dt, view);
-      if (!rendered) {
-        readiness.arm();
-        hooks.applyFilters('render:frame', () => renderer.render(scene, view), view)();
-      }
-      waitingNotice.update(readiness.waiting());
+  addEventListener('blur', invalidate);
+  let renderUpdate = () => {};
+
+  function step(time, rate) {
+    renderScheduler.consume();
+    textureRecovery.update();
+    timer.update(time);
+    // 間引いている間の間隔は、GPU の負荷の判断に使わない
+    quality.update(rate < RATES.active ? null : time);
+    const rawDelta = timer.getDelta();
+    const deltaLimit = Number.isFinite(rate) && rate > 0 ? Math.max(maxDelta, 1.5 / rate) : maxDelta;
+    // A bad clock sample must never propagate NaN/Infinity into frame hooks or Three.js transforms.
+    const dt = Number.isFinite(rawDelta) && rawDelta >= 0 && Number.isFinite(deltaLimit) && deltaLimit > 0
+      ? Math.min(rawDelta, deltaLimit)
+      : 0;
+    // update の戻り値: true は描画済み。{ camera, rendered } は使ったカメラと、描画済みかどうか
+    const result = renderUpdate(dt);
+    const view = result?.camera ?? camera;
+    pacer.watch(view.matrixWorld.elements, time);
+    const rendered = result === true || result?.rendered === true;
+    hooks.emit('frame', dt, view);
+    if (!rendered) {
+      readiness.arm();
+      hooks.applyFilters('render:frame', () => renderer.render(scene, view), view)();
     }
+    waitingNotice.update(readiness.waiting());
+  }
+
+  function onRenderFrame(time) {
+    if (contextLost || (document.hidden && !renderer.xr.isPresenting)) {
+      renderLoop.sleep();
+      return;
+    }
+    let rate = Infinity;
+    if (!renderer.xr.isPresenting) {
+      if (frameRate.value === 'auto' && quality.state.quality !== 'high')
+        rate = hooks.applyFilters('render:rate', pacer.rate(time, {
+          paused: modal.isOpen(),
+          idleDisabled: renderIdle.value || renderScheduler.activeLeaseCount > 0
+        }));
+      else if (frameRate.value !== 'unlimited' && frameRate.value !== 'auto') {
+        const cap = Number(frameRate.value);
+        rate = Math.min(cap, hooks.applyFilters('render:rate', pacer.rate(time, {
+          paused: modal.isOpen(),
+          idleDisabled: renderIdle.value || renderScheduler.activeLeaseCount > 0
+        })));
+      }
+      if (rate < Infinity && !pacer.due(time, rate)) return;
+    }
+    const paced = rate < RATES.active;
+    const run = () => step(time, rate);
+    hitchLog.measure(debugActive && monitor ? () => monitor.frame(run, { paced }) : run, { paced });
+  }
+
+  function shouldContinueRendering() {
+    return renderScheduler.needsFrame ||
+      renderIdle.value ||
+      renderer.xr.isPresenting ||
+      hooks.needsContinuous('frame') ||
+      hooks.needsContinuous('player:before-update') ||
+      hooks.needsContinuous('player:update') ||
+      hooks.needsContinuous('player:render');
+  }
+
+  renderLoop = createRenderLoop({
+    setAnimationLoop: (callback) => renderer.setAnimationLoop(callback),
+    onFrame: onRenderFrame,
+    shouldContinue: shouldContinueRendering
+  });
+  renderer.xr.addEventListener('sessionstart', () => renderLoop?.wake());
+  renderer.xr.addEventListener('sessionend', resumePresentation);
+
+  function start(update = () => {}) {
+    renderUpdate = update;
+    simulation.start();
+    renderLoop.start();
   }
 
   Object.assign(services, {
@@ -515,7 +558,7 @@ export function createMetaroom({
     // シェーダーなどが揃うのを待って、前の画面のままにしているか
     isPreparing: readiness.waiting,
     start,
-    stop(){simulation.stop();renderer.setAnimationLoop(null);},
+    stop(){simulation.stop();renderLoop.stop();},
     // プラグインの context に機能を追加する（createPlayer が player を渡すなど）。この後に使うプラグインから見える
     provide: (name, value) => {
       services[name] = value;
