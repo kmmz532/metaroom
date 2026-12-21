@@ -31,6 +31,7 @@ import {
 } from './pose.js';
 import { AnxiousEyes, gazeAngles, gazeStrength } from './anxious-eyes.js';
 import { createSharedGaze, gazeSampleTime } from './shared-gaze.js';
+import { isAutoBlinking, nextAutoBlinkIn } from './blink-schedule.js';
 
 // Invalid transforms can reach the renderer through imported avatars or runtime animation.
 // Validate the complete rig before asking Three.js to compose world matrices.
@@ -186,6 +187,46 @@ export class AvatarController {
     this.expression = local ? null : createExpressionController(this.expressionTargets, this.sharedExpressions);
     this.animatedMaterials = [...animatedMaterials];
     this.trackMotion = createMotionTracker(root, this.animatedMaterials);
+    this.lastAction = null;
+    this.lastActionAge = 0;
+    this.blinkSchedule = { seed: null, at: null, lastTime: -Infinity };
+  }
+
+  blinkClock(actionAge = this.lastActionAge) {
+    if (this.local) {
+      const input = getLocalExpressionInput();
+      return input.blink ? { clock: getLocalBlinkClock(), age: 0 } : null;
+    }
+    if (!this.lastAction || this.lastAction.blink === false || !this.lastAction.blinkClock)
+      return null;
+    return { clock: this.lastAction.blinkClock, age: Math.max(0, Number.isFinite(actionAge) ? actionAge : 0) };
+  }
+
+  isAutoBlinking(actionAge = this.lastActionAge) {
+    const input = this.blinkClock(actionAge);
+    return Boolean(input && this.expressionTargets?.has('blink') && isAutoBlinking(input.clock, input.age));
+  }
+
+  nextAutoBlinkIn(actionAge = this.lastActionAge) {
+    const input = this.blinkClock(actionAge);
+    if (!input || !this.expressionTargets?.has('blink')) {
+      this.blinkSchedule = { seed: null, at: null, lastTime: -Infinity };
+      return null;
+    }
+    const sampleTime = input.clock[1] + input.age * 1000;
+    const schedule = this.blinkSchedule;
+    if (
+      schedule.seed !== input.clock[0] ||
+      !Number.isFinite(schedule.at) ||
+      sampleTime >= schedule.at ||
+      sampleTime < schedule.lastTime - 1000
+    ) {
+      const delay = nextAutoBlinkIn(input.clock, input.age);
+      schedule.seed = input.clock[0];
+      schedule.at = delay === null ? null : sampleTime + delay;
+    }
+    schedule.lastTime = sampleTime;
+    return Number.isFinite(schedule.at) ? Math.max(0, schedule.at - sampleTime) : null;
   }
 
   getPoseContext(action, pose, actionAge) {
@@ -214,6 +255,10 @@ export class AvatarController {
   }
 
   update(dt, { pose, action = {}, actionAge = 0 } = {}) {
+    if (!this.local) {
+      this.lastAction = action;
+      this.lastActionAge = Math.max(0, Number.isFinite(actionAge) ? actionAge : 0);
+    }
     const context = pose ? this.getPoseContext(action, pose, actionAge) : null;
     if (pose) {
       const [sit, , , , walk, run, sprint, phase] = pose;
