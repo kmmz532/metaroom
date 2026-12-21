@@ -5,15 +5,27 @@ import { restoreCanvasDrawing, staticCanvasTexture } from 'metaroom/canvas-textu
 import portal from 'metaroom/plugins/portal';
 import { BaselineSnapshots } from './snapshot-controls.js';
 import { createBaselineWorld, registerBaselineAreas, baselineDevice, portalDefinitions, PORTALS, SPAWNS, PROBES } from './world.js';
+import { createBaselineSharing } from './sharing.js';
+import { createBaselineRuntime } from './device-state.js';
 
 async function start() {
   const app = createMetaroom({ title: 'MetaRoom v2 baseline', background: 0x94a3b8,
     help: 'WASD / touch joystick: move. E / right click: interact. X: sit. V: change view.' });
   const { scene, host, frame } = app;
   const snapshots = new BaselineSnapshots(app);
-  const runtime = await snapshots.load();
+  const shareRole = new URLSearchParams(location.search).get('share');
+  // A guest replica must start unrestored so the host snapshot can land;
+  // the host keeps the saved-snapshot behaviour.
+  const runtime = shareRole === 'guest' ? createBaselineRuntime() : await snapshots.load();
+  const sharing = shareRole === 'host' || shareRole === 'guest'
+    ? createBaselineSharing({
+        runtime, role: shareRole,
+        channel: new BroadcastChannel('metaroom-v2-baseline-sharing'),
+        selfId: shareRole + '-' + Math.random().toString(36).slice(2, 10)
+      })
+    : null;
   const world = createBaselineWorld(scene, runtime);
-  snapshots.addControls(runtime);
+  if (shareRole !== 'guest') snapshots.addControls(runtime);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 2));
   registerBaselineAreas(host, world);
   host.registries.register('keybind', 'interact', { key: 'KeyE', label: 'Interact', group: 'Controls' });
@@ -69,7 +81,9 @@ async function start() {
     world.areas[from].group.add(mesh);
     label(world.areas[from].group, 'TO ' + to.toUpperCase(), 1.8, .45, position.x, 2.1, position.z);
   }
-  host.use(baselineDevice(world, portals.area, (open, count) => updateBoard((open ? 'OPEN' : 'CLOSED') + ' · ' + count)));
+  host.use(baselineDevice(world, portals.area,
+    (open, count) => updateBoard((open ? 'OPEN' : 'CLOSED') + ' · ' + count),
+    { requestToggle: sharing ? () => sharing.toggleDoor() : null }));
 
   // Deliberately exercise the separate current menu route; no new navigation
   // abstraction here. Both routes use the same destination definitions.

@@ -136,7 +136,7 @@ export function portalDefinitions() {
 }
 
 // Existing Plugin Host and SharedStates are entry points to the logical state.
-export function baselineDevice(world, activeArea, onChange = () => {}) {
+export function baselineDevice(world, activeArea, onChange = () => {}, { requestToggle = null } = {}) {
   return {
     id: 'baseline-device',
     setup(context) {
@@ -153,7 +153,7 @@ export function baselineDevice(world, activeArea, onChange = () => {}) {
         apply: value => applyDoorAction(runtime, 'set-open', value),
         validate: value => typeof value === 'boolean'
       });
-      const change = () => applyDoorAction(runtime, 'toggle');
+      const change = () => requestToggle ? requestToggle() : applyDoorAction(runtime, 'toggle');
       const action = (id, area, get) => {
         const available = () => world.presentationActive() && activeArea() === area;
         return context.register('interactable', id, {
