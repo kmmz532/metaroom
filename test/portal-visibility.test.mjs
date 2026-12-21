@@ -59,7 +59,7 @@ test('connected portals are measured and unknown apertures remain conservative',
   assert.deepEqual(result.frustumPortalIds, ['front']);
   assert.deepEqual(result.outsideFrustumPortalIds, ['side']);
   assert.deepEqual(result.unknownAperturePortalIds, ['unknown']);
-  assert.deepEqual(result.invalidPortalIds, ['missing-area', 'bad']);
+  assert.deepEqual(result.invalidPortalIds, ['bad', 'missing-area']);
   assert.equal(result.searchMs, 0.5);
 });
 
