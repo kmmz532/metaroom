@@ -138,7 +138,10 @@ export function applyShape(model, definition, value, readView, append) {
     };
     // Bake unbound position-only choices into the rest mesh. Some importers discard initial weights.
     const baked = new Map();
-    if (!animated.has(meshIndex) && mesh.primitives.every((p) => isFloatVec3(p.attributes.POSITION))) {
+    const compressed = mesh.primitives.some((p) =>
+      p.extensions?.KHR_draco_mesh_compression || p.extensions?.EXT_meshopt_compression);
+    if (!animated.has(meshIndex) && !compressed &&
+        mesh.primitives.every((p) => isFloatVec3(p.attributes.POSITION))) {
       for (const [index, name] of names.entries()) {
         if (!Object.hasOwn(morphs, name) || !morphs[name] || bound.get(meshIndex)?.has(index)) continue;
         if (mesh.primitives.every((p) => Object.entries(p.targets?.[index] ?? {})
@@ -158,6 +161,23 @@ export function applyShape(model, definition, value, readView, append) {
     );
     mesh.weights = weights(mesh.weights);
     for (const node of nodes) node.weights = weights(node.weights ?? mesh.weights);
+    if (baked.size) {
+      // Drop baked targets so their data does not linger or reapply.
+      const keep = names.map((_, i) => i).filter((i) => !baked.has(i));
+      const remap = new Map(keep.map((old, next) => [old, next]));
+      for (const primitive of mesh.primitives)
+        if (primitive.targets) primitive.targets = keep.map((i) => primitive.targets[i]);
+      mesh.extras.targetNames = keep.map((i) => names[i]);
+      mesh.weights = keep.map((i) => mesh.weights[i]);
+      for (const node of nodes) node.weights = keep.map((i) => node.weights[i]);
+      for (const group of model.extensions.VRM?.blendShapeMaster?.blendShapeGroups ?? [])
+        for (const bind of group.binds ?? [])
+          if (bind.mesh === meshIndex && remap.has(bind.index)) bind.index = remap.get(bind.index);
+      for (const group of [...Object.values(expressions?.preset ?? {}), ...Object.values(expressions?.custom ?? {})])
+        for (const bind of group.morphTargetBinds ?? [])
+          if (model.nodes[bind.node]?.mesh === meshIndex && remap.has(bind.index))
+            bind.index = remap.get(bind.index);
+    }
   }
   return hidden;
 }

@@ -45,7 +45,7 @@ test('customized Voxel VRM bakes colors, shapes and wardrobe and reloads with it
   assert.ok(Number.isInteger(meshAt('Hakama Pants')));
   const face = model.nodes.find((node) => node.name === 'Face');
   const targets = model.meshes[face.mesh].extras.targetNames;
-  assert.equal(face.weights[targets.indexOf('eyes_narrower')], 0);
+  assert.ok(!targets.includes('eyes_narrower'), 'baked morph target is removed');
   assert.equal(face.weights[targets.indexOf('eyes_sharp')], 0);
   const hair = model.materials.find((material) => material.name === 'hair');
   const baked = hair.pbrMetallicRoughness.baseColorTexture.index;

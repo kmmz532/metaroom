@@ -74,7 +74,7 @@ function useFloatUvs(model, binary, append) {
 
 async function bakePng(image, mask, recolor) {
   const maskImage = await createImageBitmap(mask, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-  const sourceImage = await createImageBitmap(image);
+  const sourceImage = await createImageBitmap(image, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const canvas = document.createElement('canvas');
   // Bake at the larger resolution so a small mask does not blur the texture.
   canvas.width = Math.max(maskImage.width, sourceImage.width);
@@ -117,6 +117,8 @@ async function bakeColors(model, binary, definition, colors, append, encodeTextu
     const original = model.textures[legacy?._MainTex ?? baseColor?.index];
     if (!original) continue;
     const image = model.images[original.source];
+    if (image.mimeType === 'image/ktx2')
+      throw new Error('KTX2 textures cannot be recoloured for VRM export');
     const png = await encodeTexture(readImage(image.bufferView, image.mimeType), readImage(layer.view, 'image/png'),
       (pixels, mask) => recolorPixels(pixels, pixels.slice(), mask, base, target, changed));
     const source = model.images.length;
@@ -160,6 +162,11 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
   useFloatUvs(model, binary, append);
   await bakeColors(model, binary, definition, settings.colors, append, encodeTexture);
   delete model.extras.customize;
+  // The thumbnail shows the original outfit; drop it when anything changed.
+  if (Object.keys(settings.colors).length || Object.keys(settings.choices).length || settings.hidden.length) {
+    if (model.extensions.VRM?.meta) delete model.extensions.VRM.meta.texture;
+    if (model.extensions.VRMC_vrm?.meta) delete model.extensions.VRMC_vrm.meta.thumbnailImage;
+  }
   const compact = compactVrm(model, (index) => views[index], hidden);
   return packVrm(model, compact?.chunks ?? chunks, compact?.length ?? length);
 }

@@ -53,6 +53,13 @@ export function compactVrm(model, readView, hidden = new Set()) {
         .filter((group) => group.colliders.length);
     }
   }
+  // Node constraints anchored on removed wardrobe would dangle too.
+  for (const [index, node] of model.nodes.entries()) {
+    const constraint = node.extensions?.VRMC_node_constraint?.constraint;
+    if (!constraint) continue;
+    const source = constraint.roll?.source ?? constraint.aim?.source ?? constraint.rotation?.source;
+    if (hidden.has(index) || hidden.has(source)) delete node.extensions.VRMC_node_constraint;
+  }
   const springBone = model.extensions.VRMC_springBone;
   if (springBone) {
     if (springBone.springs)
