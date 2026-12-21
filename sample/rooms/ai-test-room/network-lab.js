@@ -452,7 +452,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   const dc = {
     funds: 500, xp: 0, servers: 2, switches: 1,
     customer: 0, progress: 0, flowing: false, congested: false,
-    mode: 'rack', nextIp: 12
+    mode: 'none', nextIp: 12, shopItem: 'rack', boxItem: null, boxCarried: false
   };
   const customers = [
     { app: 'Webサイト', req: 1, rate: 6, duration: 25, bonus: 120, color: 0x7dd3fc },
@@ -887,10 +887,79 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
         ctx.font = 'bold 92px sans-serif';
         ctx.fillText('配置グリッド', w / 2, 118);
         ctx.font = '52px sans-serif'; ctx.fillStyle = '#e0f2fe';
-        ctx.fillText('作業台で購入モード切替 → セルを選んで設置', w / 2, 192);
+        ctx.fillText('購入端末で買って段ボールを運んで設置', w / 2, 192);
       })
     }), -37.5, 2.5, -9.32);
   gridSign.rotation.y = Math.PI;
+
+  // Purchase terminal by the workbench: buy equipment, it arrives as a
+  // cardboard box on the delivery pad, carry it to a grid cell to install.
+  const shopItems = [
+    { id: 'rack', price: 100, label: text('network.dc.shopRack') },
+    { id: 'server', price: 150, label: text('network.dc.shopServer') },
+    { id: 'switch', price: 200, label: text('network.dc.shopSwitch') }
+  ];
+  const terminalScreen = document.createElement('canvas');
+  terminalScreen.width = 640; terminalScreen.height = 480;
+  const terminalTexture = new THREE.CanvasTexture(terminalScreen);
+  terminalTexture.colorSpace = THREE.SRGBColorSpace;
+  const drawTerminal = () => {
+    const ctx = terminalScreen.getContext('2d');
+    ctx.fillStyle = '#0b2436'; ctx.fillRect(0, 0, 640, 480);
+    ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 8;
+    ctx.strokeRect(10, 10, 620, 460);
+    ctx.fillStyle = '#a5f3fc'; ctx.textAlign = 'center';
+    ctx.font = 'bold 64px sans-serif';
+    ctx.fillText(text('network.dc.terminalTitle'), 320, 92);
+    ctx.font = '44px sans-serif';
+    shopItems.forEach((item, i) => {
+      const y = 180 + i * 82;
+      if (item.id === dc.shopItem) {
+        ctx.fillStyle = 'rgba(34,211,238,0.35)';
+        ctx.fillRect(60, y - 52, 520, 68);
+      }
+      ctx.fillStyle = item.id === dc.shopItem ? '#ffffff' : '#bae6fd';
+      ctx.fillText(item.label + '  ' + item.price + text('network.dc.yen'), 320, y);
+    });
+    ctx.fillStyle = '#fde68a'; ctx.font = 'bold 48px sans-serif';
+    ctx.fillText(text('network.dc.funds', { funds: Math.floor(dc.funds) }), 320, 448);
+    terminalTexture.needsUpdate = true;
+  };
+  drawTerminal();
+  addMesh(new THREE.BoxGeometry(0.55, 1.05, 1.15), blackSteel, -32.4, 0.53, -20.6);
+  const terminalPanel = addMesh(new THREE.PlaneGeometry(1.05, 0.8),
+    new THREE.MeshBasicMaterial({ map: terminalTexture }), -32.66, 1.55, -20.6);
+  terminalPanel.rotation.y = -Math.PI / 2;
+  terminalPanel.rotation.x = 0;
+  addMesh(new THREE.BoxGeometry(0.08, 0.95, 1.2), steel, -32.6, 1.55, -20.6);
+  const deliveryPad = addMesh(new THREE.CylinderGeometry(0.85, 0.85, 0.07, 28),
+    new THREE.MeshStandardMaterial({
+      color: 0x164e63, emissive: 0x0e7490, emissiveIntensity: 0.7
+    }), -32.4, 0.04, -18.7);
+  deliveryPad.castShadow = false;
+  const boxLabelCanvas = document.createElement('canvas');
+  boxLabelCanvas.width = 256; boxLabelCanvas.height = 256;
+  const boxLabelTexture = new THREE.CanvasTexture(boxLabelCanvas);
+  boxLabelTexture.colorSpace = THREE.SRGBColorSpace;
+  const drawBoxLabel = () => {
+    const ctx = boxLabelCanvas.getContext('2d');
+    ctx.fillStyle = '#b98a56'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#a67c4a'; ctx.fillRect(112, 0, 32, 256);
+    ctx.fillStyle = '#fff7e6'; ctx.fillRect(38, 78, 180, 100);
+    ctx.fillStyle = '#5b3a1e'; ctx.textAlign = 'center';
+    ctx.font = 'bold 44px sans-serif';
+    const item = shopItems.find(entry => entry.id === dc.boxItem);
+    ctx.fillText(item ? item.label : '', 128, 140);
+    boxLabelTexture.needsUpdate = true;
+  };
+  const cardboard = new THREE.Group();
+  cardboard.visible = false;
+  group.add(cardboard);
+  const cardboardMesh = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.58, 0.72),
+    new THREE.MeshStandardMaterial({ map: boxLabelTexture, roughness: 0.9 }));
+  cardboardMesh.castShadow = true;
+  cardboard.add(cardboardMesh);
+  cardboard.position.set(x - 32.4, 0.37, z - 18.7);
 
   // Keep the equipment and cable work areas physically separate. A regression guard catches
   // future coordinate edits that accidentally put the two workstations into each other.
@@ -1078,6 +1147,14 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     refreshCoil();
     const state = contractState();
     dc.flowing = state.flowing;
+    if (dc.boxCarried && localPlayer?.group) {
+      const yaw = localPlayer.group.rotation.y;
+      cardboard.position.set(
+        localPlayer.group.position.x + Math.sin(yaw) * 0.62,
+        0.92,
+        localPlayer.group.position.z + Math.cos(yaw) * 0.62);
+      cardboard.rotation.y = yaw;
+    }
     dc.congested = state.congested;
     setStatus(state.flowing
       ? text('network.dc.flowing', { app: currentCustomer().app })
@@ -1212,6 +1289,11 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       } else if (links.length >= cablePool) {
         setStatus(text('network.dc.noCables'));
       } else {
+        if (dc.boxCarried) {
+          dc.boxCarried = false;
+          cardboard.position.y = 0.37;
+          localPlayer?.handItems?.release?.('network-box');
+        }
         if (localPlayer?.handItems?.claim && !localPlayer.handItems.claim(NETWORK_CABLE_ITEM_ID)) {
           setStatus(text('network.status.handBusy'));
           return;
@@ -1227,12 +1309,73 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     }
   }));
   const placementModes = [
-    { id: 'rack', label: text('network.dc.modeRack') },
-    { id: 'server', label: text('network.dc.modeServer') },
-    { id: 'switch', label: text('network.dc.modeSwitch') },
+    { id: 'none', label: text('network.dc.modeNone') },
     { id: 'ip', label: text('network.dc.modeIp') },
     { id: 'remove', label: text('network.dc.modeRemove') }
   ];
+  exhibit('ai-network-terminal', () => ({
+    target: { x: x - 33.1, z: z - 20.6 }, reach: 1.9,
+    name: text('network.dc.terminalTitle'),
+    verb: text('network.dc.terminalSelect',
+      { item: shopItems.find(item => item.id === dc.shopItem).label }),
+    run: () => {
+      const index = shopItems.findIndex(item => item.id === dc.shopItem);
+      dc.shopItem = shopItems[(index + 1) % shopItems.length].id;
+      drawTerminal();
+      const item = shopItems.find(entry => entry.id === dc.shopItem);
+      setStatus(text('network.dc.terminalSelected',
+        { item: item.label, price: item.price }));
+    }
+  }));
+  exhibit('ai-network-buy', () => {
+    const item = shopItems.find(entry => entry.id === dc.shopItem);
+    return {
+      target: { x: x - 33.1, z: z - 19.55 }, reach: 1.9,
+      name: text('network.dc.buyName'),
+      verb: text('network.dc.buyVerb', { item: item.label, price: item.price }),
+      run: () => {
+        if (dc.boxItem) {
+          setStatus(text('network.dc.boxWaiting'));
+        } else if (dc.funds < item.price) {
+          setStatus(text('network.dc.noFunds'));
+        } else {
+          dc.funds -= item.price;
+          dc.boxItem = item.id;
+          dc.boxCarried = false;
+          cardboard.position.set(x - 32.4, 0.37, z - 18.7);
+          cardboard.rotation.y = 0;
+          cardboard.visible = true;
+          drawBoxLabel();
+          drawTerminal();
+          setStatus(text('network.dc.boughtBox', { item: item.label }));
+        }
+      }
+    };
+  });
+  exhibit('ai-network-box', () => ({
+    target: { x: cardboard.position.x, z: cardboard.position.z }, reach: 1.9,
+    name: dc.boxItem
+      ? text('network.dc.boxName',
+        { item: shopItems.find(item => item.id === dc.boxItem).label })
+      : text('network.dc.boxEmpty'),
+    verb: dc.boxCarried ? text('network.dc.boxPutDown') : text('network.dc.boxPickUp'),
+    run: () => {
+      if (!dc.boxItem) {
+        setStatus(text('network.dc.boxHint'));
+      } else if (dc.boxCarried) {
+        dc.boxCarried = false;
+        cardboard.position.y = 0.37;
+        localPlayer?.handItems?.release?.('network-box');
+        setStatus(text('network.dc.boxPutDownStatus'));
+      } else if (localPlayer?.handItems?.claim &&
+        !localPlayer.handItems.claim('network-box')) {
+        setStatus(text('network.status.handBusy'));
+      } else {
+        dc.boxCarried = true;
+        setStatus(text('network.dc.boxCarriedStatus'));
+      }
+    }
+  }));
   exhibit('ai-network-mode', () => ({
     target: { x: x - 34.2, z: z - 20.85 }, reach: 1.8,
     name: text('network.dc.modeName'),
@@ -1260,49 +1403,53 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
           ? text('network.dc.cellState', { servers: cell.servers, switches: cell.switches })
           : text('network.dc.cellEmpty')
       }),
-      verb: text('network.dc.cellVerb',
-        { mode: placementModes.find(mode => mode.id === dc.mode).label }),
+      verb: dc.boxCarried
+        ? text('network.dc.cellInstall',
+          { item: shopItems.find(item => item.id === dc.boxItem)?.label ?? '' })
+        : text('network.dc.cellVerb',
+          { mode: placementModes.find(mode => mode.id === dc.mode).label }),
       run: () => {
-        const spend = price => {
-          if (dc.funds < price) {
-            setStatus(text('network.dc.noFunds'));
-            return false;
-          }
-          dc.funds -= price;
-          return true;
-        };
-        if (dc.mode === 'rack') {
-          if (cell.rack) {
-            setStatus(text('network.dc.cellOccupied'));
-          } else if (spend(100)) {
-            cell.rack = true;
+        if (dc.boxCarried && dc.boxItem) {
+          const item = dc.boxItem;
+          const finishInstall = status => {
+            dc.boxItem = null;
+            dc.boxCarried = false;
+            cardboard.visible = false;
+            localPlayer?.handItems?.release?.('network-box');
             refreshCell(cell);
-            setStatus(text('network.dc.rackPlaced', { cell: cellIndex + 1 }));
-          }
-        } else if (dc.mode === 'server' || dc.mode === 'switch') {
-          const isServer = dc.mode === 'server';
-          const count = isServer ? cell.servers : cell.switches;
-          const max = isServer ? 4 : 2;
-          if (!cell.rack) {
+            drawTerminal();
+            setStatus(status);
+          };
+          if (item === 'rack') {
+            if (cell.rack) {
+              setStatus(text('network.dc.cellOccupied'));
+            } else {
+              cell.rack = true;
+              finishInstall(text('network.dc.rackPlaced', { cell: cellIndex + 1 }));
+            }
+          } else if (!cell.rack) {
             setStatus(text('network.dc.needRack'));
-          } else if (count >= max) {
-            setStatus(text('network.dc.cellFull'));
-          } else if (spend(isServer ? 150 : 200)) {
-            if (isServer) {
+          } else if (item === 'server') {
+            if (cell.servers >= 4) {
+              setStatus(text('network.dc.cellFull'));
+            } else {
               cell.servers++;
               const endpoint = gridServerEndpoints.find(ep =>
                 ep.cell === cell && ep.index === cell.servers - 1);
               endpoint.ip = dc.nextIp++;
               endpoint.broken = false;
-              setStatus(text('network.dc.serverPlaced',
+              finishInstall(text('network.dc.serverPlaced',
                 { cell: cellIndex + 1, ip: endpoint.ip }));
-            } else {
-              cell.switches++;
-              setStatus(text('network.dc.switchPlaced', { cell: cellIndex + 1 }));
             }
-            refreshCell(cell);
+          } else if (cell.switches >= 2) {
+            setStatus(text('network.dc.cellFull'));
+          } else {
+            cell.switches++;
+            finishInstall(text('network.dc.switchPlaced', { cell: cellIndex + 1 }));
           }
-        } else if (dc.mode === 'remove') {
+          return;
+        }
+        if (dc.mode === 'remove') {
           if (cell.servers > 0) {
             const endpoint = gridServerEndpoints.find(ep =>
               ep.cell === cell && ep.index === cell.servers - 1);
@@ -1323,8 +1470,9 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
             setStatus(text('network.dc.removed', { funds: Math.floor(dc.funds) }));
           }
           refreshCell(cell);
+          drawTerminal();
         } else {
-          setStatus(text('network.dc.ipHint'));
+          setStatus(text('network.dc.cellHint'));
         }
       }
     }));
