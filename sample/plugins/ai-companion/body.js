@@ -26,10 +26,11 @@ const RADIUS = START_CLEARANCE * 0.9;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const turn = (from, to) => wrapAngle(to - from);
 
-export function createBody({ id, scene, camera, player, renderer, models, onStep, expressionFor = () => ({}) }) {
+export function createBody({ id, scene, camera, player, renderer, models, appearance, onStep, expressionFor = () => ({}) }) {
   const textures = createAvatarTextures({ anisotropy: () => renderer.capabilities.getMaxAnisotropy() });
   const avatars = createDefaultAvatars({
     models,
+    appearance,
     prepare: () => ({ textures, anisotropy: renderer.capabilities.getMaxAnisotropy() })
   });
   let steering = null; // 今のフレームの { intent, boxes, bounds }

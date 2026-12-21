@@ -386,7 +386,7 @@ export function createAvatarLoader({
   async function mount(
     model,
     fileName,
-    { imageEntries = [], vrm = null, unityMaterials, meshMaterials, texturesSettled, definition = null }
+    { imageEntries = [], vrm = null, unityMaterials, meshMaterials, texturesSettled, parser }
   ) {
     if (disposed) return false;
     const sw = stopwatch('表示の準備');
@@ -412,7 +412,7 @@ export function createAvatarLoader({
     const wrapper = new THREE.Group();
     wrapper.add(model);
     try {
-      await show(wrapper, model, fileName, { imageEntries, vrm, unityMaterials, meshMaterials, definition, sw });
+      await show(wrapper, model, fileName, { imageEntries, vrm, unityMaterials, meshMaterials, parser, sw });
       if (disposed) {
         parent.remove(wrapper);
         textures.release();
@@ -460,6 +460,7 @@ export function createAvatarLoader({
     if (parser) {
       appearanceTarget = { parser, model };
       await attachAppearance(loadingDefault);
+      if (!loadingDefault) appearanceTarget = null;
       if (disposed) return false;
     }
     // VRM でない場合は自然な A ポーズを適用する

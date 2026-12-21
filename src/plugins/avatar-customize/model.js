@@ -52,7 +52,7 @@ export function readCustomization(parser) {
   return { zones: source.zones, choices: source.choices ?? [], toggles: source.toggles ?? [], layers };
 }
 
-export function createAppearanceProvider() {
+export function createAppearanceProvider(invalidate) {
   const definitions = new WeakMap();
   const definitionFor = (parser) => {
     if (!definitions.has(parser)) definitions.set(parser, readCustomization(parser));
@@ -62,7 +62,7 @@ export function createAppearanceProvider() {
     supports: (parser) => Boolean(definitionFor(parser)),
     create(parser, model, options) {
       const definition = definitionFor(parser);
-      return definition && Object.assign(createCustomizer(definition, model, options), { definition });
+      return definition && Object.assign(createCustomizer(definition, model, { ...options, invalidate }), { definition });
     },
     readValue: readCustomValue
   };
@@ -186,7 +186,7 @@ const layerName = (material) => (material?.name || '').replace(/ \(Outline\)$/, 
 
 // root（アバターのモデル）に設定を適用する。
 // shared: ほかの表示と材質を共有しているとき true とし、色を変えるときに材質を複製する
-export function createCustomizer(definition, root, { shared = false } = {}) {
+export function createCustomizer(definition, root, { shared = false, invalidate = () => {} } = {}) {
   const nodes = new Map();
   root.traverse((node) => {
     if (node.name && !nodes.has(node.name)) nodes.set(node.name, node);
@@ -286,6 +286,8 @@ export function createCustomizer(definition, root, { shared = false } = {}) {
         await paintLayer(name, source, next.colors);
       }
       shown = next;
+      // Texture decoding can finish after the input frame has been rendered.
+      if (!disposed) invalidate();
     }
   }
 
@@ -298,6 +300,7 @@ export function createCustomizer(definition, root, { shared = false } = {}) {
     set(next) {
       value = cleanCustomValue(definition, next);
       applyShape(value);
+      invalidate();
       running ??= paint()
         .catch((error) => {
           shown = value;

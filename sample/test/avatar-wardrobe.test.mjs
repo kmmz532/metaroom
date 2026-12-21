@@ -6,8 +6,40 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { createSharedExpressions } from '@metaroom/avatar/avatar-vrm-runtime.js';
 import { adjustableExpressions, collectExpressions } from '@metaroom/avatar/avatar-expression-state.js';
-import { createCustomizer, readCustomization } from '../../src/plugins/avatar-customize/model.js';
+import { createAppearanceProvider, createCustomizer, readCustomization } from '../../src/plugins/avatar-customize/model.js';
+import { createDefaultAvatars } from '../../src/avatar/default-avatars.js';
 import { annotateSharedGaze } from '../../src/avatar/shared-gaze.js';
+
+test('the standard avatar pool applies customization only through a registered appearance provider', async () => {
+  const bytes = await readFile(new URL('../avatars/voxel.vrm', import.meta.url));
+  const loader = new GLTFLoader();
+  loader.register(() => ({ name: 'testTexture', loadTexture: async () => new Texture() }));
+  loader.register((parser) => new VRMLoaderPlugin(parser));
+  let provider;
+  const pool = createDefaultAvatars({
+    models: [{ id: 'voxel', url: '' }],
+    prepare: () => ({ imageEntries: [], clothTargets: [], textures: {}, anisotropy: 1 }),
+    appearance: () => provider,
+    load: async () => {
+      const { parser, userData } = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '');
+      return { parser, vrm: userData.vrm };
+    }
+  });
+  const plain = await pool.acquire('voxel');
+  assert.equal(plain.customization, null);
+  plain.release();
+
+  provider = createAppearanceProvider();
+  const ref = await pool.acquire('voxel');
+  try {
+    assert.equal(ref.root.getObjectByName('Kimono').visible, false);
+    await ref.customize({ choices: { top: 'kimono' } });
+    assert.equal(ref.root.getObjectByName('Kimono').visible, true);
+    assert.equal(ref.root.getObjectByName('Jacket').visible, false);
+  } finally {
+    ref.release();
+  }
+});
 
 for (const name of ['kernel', 'pixel', 'shell', 'voxel']) {
   test(`${name}: wardrobe choices and face effects survive the default VRM loader`, async () => {

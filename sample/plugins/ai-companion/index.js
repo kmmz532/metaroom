@@ -29,7 +29,6 @@ import { buildMessages, examples, TOOL_SPECS } from './tool-specs.js';
 import { createBallPlay } from './ball-play.js';
 import { createStyle, DEFAULT_STYLE, ROAM_RADIUS, STYLES } from './style.js';
 import { openCustomizeDialog } from 'metaroom/plugins/avatar-customize/dialog.js';
-import { readCustomValue } from 'metaroom/avatar/avatar-customize.js';
 import { chooseSeat, nearbySeats, readSeatOrder, sequenceRequest } from './seating.js';
 import { answersChoice, buildConversationMessages, choiceOptions, wantsAction, worldQuestion } from './conversation.js';
 import en_us from './lang/en_us.json';
@@ -60,6 +59,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
     requires: ['chat', 'multiplayer'],
     setup(context) {
       const { t, hooks, player, showToast } = context;
+      const appearance = () => hooks.applyFilters('avatar:appearance', null);
+      const readCustomValue = (value) => appearance()?.readValue(value) ?? null;
       const chat = context.plugin('chat');
       const mp = context.plugin('multiplayer');
       context.defineRegistry('ai-game');
@@ -238,6 +239,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
           player,
           renderer: context.renderer,
           models,
+          appearance,
           // ゲームが、動作（action）に合う表情 { expression, face } を返す
           expressionFor: (action, targets, dt) => hooks.applyFilters('ai-companion:expression', {
             ...fearFace.update(targets, action.hotelFear ?? 0, dt, { reduced: reducedMotion.matches }),

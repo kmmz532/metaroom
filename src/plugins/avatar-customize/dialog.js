@@ -161,7 +161,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   }
   const actions = el('div', 'side-dialog-choices');
   actions.append(resetAll);
-  const exportSource = () => customization.sourceFiles.find(({ name }) => /\.vrm$/i.test(name))?.blob;
+  const exportSource = () => customization.sourceFiles?.find(({ name }) => /\.vrm$/i.test(name))?.blob;
   if (exportSource()) {
     const save = el('button', 'btn', { type: 'button', textContent: text('export') });
     const status = el('div');

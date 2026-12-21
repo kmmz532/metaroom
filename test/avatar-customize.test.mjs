@@ -104,6 +104,59 @@ test('標準の色では元の画素を保ち、変えた部分だけを陰影�
   assert.deepEqual([...output.slice(8)], [...pixels.slice(8)]);
 });
 
+test('服装を変えた後の塗り直しが終わった時点で再描画を要求する', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const startMask = Promise.withResolvers();
+  const globals = {
+    createImageBitmap: async () => {
+      await startMask.promise;
+      return { width: 1, height: 1, data: new Uint8ClampedArray([2, 0, 0, 255]), close() {} };
+    },
+    document: {
+      createElement() {
+        let source;
+        return { getContext: () => ({
+          drawImage: (image) => { source = image; },
+          getImageData: () => ({ data: source.data })
+        }) };
+      }
+    },
+    ImageData: class {
+      constructor(data, width, height) {
+        Object.assign(this, { data, width, height });
+      }
+    }
+  };
+  for (const [key, value] of Object.entries(globals)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, key, original);
+      else delete globalThis[key];
+    });
+  }
+  const map = new THREE.Texture({ data: new Uint8ClampedArray([255, 255, 255, 255]) });
+  const material = new THREE.MeshBasicMaterial({ map, name: 'wardrobe' });
+  const root = new THREE.Group();
+  const long = new THREE.Mesh(new THREE.BufferGeometry(), material);
+  const short = new THREE.Mesh(new THREE.BufferGeometry(), material);
+  long.name = 'Long_Part';
+  short.name = 'Short_Part';
+  root.add(long, short);
+  const frames = [];
+  const customizer = createCustomizer({
+    ...definition,
+    layers: new Map([['wardrobe', { zones: ['coat'], mask: async () => new Uint8Array() }]])
+  }, root, { invalidate: () => frames.push({ short: short.visible, color: [...material.map.image.data] }) });
+  t.after(() => customizer.dispose());
+  customizer.set({ colors: { coat: '#ff0000' } });
+  const finished = customizer.set({ choices: { legs: 'short' }, colors: { coat: '#336699' } });
+  assert.deepEqual(frames.at(-1), { short: true, color: [255, 255, 255, 255] });
+  startMask.resolve();
+  await finished;
+  assert.deepEqual(frames.at(-1), { short: true, color: [51, 102, 153, 255] });
+});
+
 test('色環の色は、カラーコードと相互に変換できる', () => {
   for (const hex of ['#000000', '#ffffff', '#ff0000', '#3c9a5f', '#276fd8', '#fabec4'])
     assert.equal(hsvToHex(hexToHsv(hex)), hex);
