@@ -9,7 +9,8 @@ export default function memberBoard({ draw, visible = () => true }) {
     optional: ['multiplayer', 'ai-companion'],
     setup(context) {
       let last = '';
-      context.on('frame', () => {
+      // This only updates a DOM/signboard view; it does not require a WebGL frame.
+      context.on('simulation:tick', () => {
         if (!visible()) return;
         const mp = context.plugin('multiplayer', { optional: true });
         const ai = context.plugin('ai-companion', { optional: true })?.participant();
