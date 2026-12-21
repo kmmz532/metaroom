@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 
-export function installWorkshopExhibits({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, frame, colliders, seats, credit }) {
+export function installWorkshopExhibits({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, frame, colliders, seats, credit, shared }) {
   // H: a visitor-composed mosaic, tucked into the north-east corner.
   // Keep both central doorways and their approach paths clear.
   const mosaic = roomPoint('H', 3.4, -3.4);
@@ -134,32 +134,43 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       return rings;
     });
     const rippleCounts = [0, 0, 0];
+    const rippleMarkers = [];
+    const applyRipple = (i, count) => {
+      rippleCounts[i] = count;
+      ripples[i].children.forEach((ring, j) => { ring.visible = j < count; });
+      rippleMarkers[i]?.material.color.setHex(count ? 0xcbb99a : 0x666b70);
+    };
     ripples.forEach((rings, i) => {
       const offset = (i - 1) * 0.95;
-      const marker = box(garden.x + offset, 0.36, garden.z + 1.43, 0.24, 0.08, 0.1, material(0x666b70));
+      rippleMarkers[i] = box(garden.x + offset, 0.36, garden.z + 1.43, 0.24, 0.08, 0.1, material(0x666b70));
       exhibit('ai-test-stone-ripple-' + i, () => ({
         target: { x: x + garden.x + offset, z: z + garden.z + 2.45 },
         reach: 0.4, name: text('stoneGarden') + ' · ' + (i + 1),
         verb: '◎ ' + rippleCounts[i] + '/3',
-        run: () => {
-          rippleCounts[i] = (rippleCounts[i] + 1) % 4;
-          rings.children.forEach((ring, j) => { ring.visible = j < rippleCounts[i]; });
-          marker.material.color.setHex(rippleCounts[i] ? 0xcbb99a : 0x666b70);
-        }
+        run: () => shared ? shared.cycle('workshop', 'ripple' + i)
+          : applyRipple(i, (rippleCounts[i] + 1) % 4)
       }));
     });
     let direction = 0;
+    const applyGarden = next => {
+      direction = next;
+      patterns.rotation.y = direction === 1 ? Math.PI / 2 : 0;
+      patterns.children.forEach((line, i) => {
+        line.rotation.y = direction === 2 ? (i - 5) * 0.045 : 0;
+        line.scale.x = direction === 2 ? 0.86 : 1;
+      });
+    };
+    // Theatre state lives in a later block; its bind is registered there.
+    // This bind covers only the stone garden fields.
+    shared?.bind('workshop', state => {
+      applyGarden(state.garden);
+      for (let i = 0; i < 3; i++) applyRipple(i, state['ripple' + i]);
+    });
     exhibit('ai-test-stone-garden', () => ({
       target: { x: x + garden.x, z: z + garden.z + 1.9 }, reach: 0.75,
       name: text('stoneGarden'), verb: text('stoneGarden.verb'),
-      run: () => {
-        direction = (direction + 1) % 3;
-        patterns.rotation.y = direction === 1 ? Math.PI / 2 : 0;
-        patterns.children.forEach((line, i) => {
-          line.rotation.y = direction === 2 ? (i - 5) * 0.045 : 0;
-          line.scale.x = direction === 2 ? 0.86 : 1;
-        });
-      }
+      run: () => shared ? shared.cycle('workshop', 'garden')
+        : applyGarden((direction + 1) % 3)
     }));
   }
   // F: a small memory game on a tabletop, away from both door axes.
@@ -350,15 +361,16 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
     const tempoSign = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), tempoFaces[0]);
     tempoSign.position.set(x + stage.x + 0.95, 0.42, z + stage.z + 1.145);
     group.add(tempoSign);
+    const applyTempo = next => {
+      tempoIndex = next;
+      tempoSign.material = tempoFaces[tempoIndex];
+      tempoLamp.color.setHex([0x76c98b, 0xe57373, 0x75d9e8, 0xf5bd68][tempoIndex]);
+    };
     exhibit('ai-test-theatre-tempo', () => ({
       target: { x: x + stage.x + 1.15, z: z + stage.z + 1.55 }, reach: 0.45,
       name: `${text('theatre', { scene: text('theatre.' + (sceneIndex + 1)) })} · ${tempoLabels[tempoIndex]}`,
       verb: `→ ${tempoLabels[(tempoIndex + 1) % tempos.length]}`,
-      run: () => {
-        tempoIndex = (tempoIndex + 1) % tempos.length;
-        tempoSign.material = tempoFaces[tempoIndex];
-        tempoLamp.color.setHex([0x76c98b, 0xe57373, 0x75d9e8, 0xf5bd68][tempoIndex]);
-      }
+      run: () => shared ? shared.cycle('workshop', 'tempo') : applyTempo((tempoIndex + 1) % tempos.length)
     }));
     hooks.on('frame', dt => {
       if (!group.visible || tempos[tempoIndex] === 0) return;
@@ -395,10 +407,8 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       target: { x: x + stage.x - 1.15, z: z + stage.z + 1.55 }, reach: 0.4,
       name: text('theatre', { scene: text('theatre.' + (sceneIndex + 1)) }) + ' · ' + lighting[lightingIndex].label,
       verb: '→ ' + lighting[(lightingIndex + 1) % lighting.length].label,
-      run: () => {
-        lightingIndex = (lightingIndex + 1) % lighting.length;
-        applyLighting();
-      }
+      run: () => shared ? shared.cycle('workshop', 'lighting')
+        : (lightingIndex = (lightingIndex + 1) % lighting.length, applyLighting())
     }));
     const updateStage = () => {
       applyLighting();
@@ -409,12 +419,18 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       });
     };
     updateStage();
+    shared?.bind('workshop', state => {
+      applyTempo(state.tempo);
+      if (state.scene !== sceneIndex) { sceneIndex = state.scene; updateStage(); }
+      if (state.lighting !== lightingIndex) { lightingIndex = state.lighting; applyLighting(); }
+    });
     colliders.push({ minX: x + stage.x - 1.4, maxX: x + stage.x + 1.4,
       minZ: z + stage.z - 1.1, maxZ: z + stage.z + 1.1, topY: 2.18 });
     exhibit('ai-test-mini-theatre', () => ({
       target: { x: x + stage.x, z: z + stage.z + 1.55 }, reach: 0.7,
       name: text('theatre', { scene: text('theatre.' + (sceneIndex + 1)) }), verb: text('theatre.verb'),
-      run: () => { sceneIndex = (sceneIndex + 1) % scenes.length; updateStage(); }
+      run: () => shared ? shared.cycle('workshop', 'scene')
+        : (sceneIndex = (sceneIndex + 1) % scenes.length, updateStage())
     }));
   }
   // C: a sheltered rest alcove, with a bench and a timber canopy.

@@ -12,7 +12,7 @@
 | workshop-exhibits.js | モザイク、石庭、記憶ゲーム、劇場、休憩所 |
 | globe-browser.js | 地球儀ブラウザ |
 | weather-dome.js | 天気ドーム |
-| shared-exhibits.js | 天気ドーム・水族館・地球儀の共有状態（Host権限のWorldAction同期。展示側はbindとcycle/toggleだけ） |
+| shared-exhibits.js | 単純な切り替え展示（天気・水族館・地球儀・潮汐・読書灯・科学・石庭・劇場）の共有状態（Host権限のWorldAction同期。展示側はbindとcycle/toggleだけ） |
 | dream-aquarium.js | 夢の水槽 |
 | meteor-strike.js | 流星ストライク（対戦同期を含む） |
 | resonance-nodes.js | Logic & Gravity Sandbox |
@@ -31,4 +31,4 @@
 
 ## 共有状態の境界
 
-単純な切り替え状態（cycle/toggleで表せる展示）は `shared-exhibits.js` のHost権限同期に寄せる。カジノ・ネットワーク・対戦ゲームなど複雑な状態は各自の同期を持ち、この境界を明記した上で混在を許容する。展示を触るとき、単純系はshared方式へ寄せる。
+単純な切り替え状態（cycle/toggleで表せる展示）は `shared-exhibits.js` のHost権限同期に寄せる。カジノ・ネットワーク・対戦ゲームなど複雑な状態は各自の同期を持ち、この境界を明記した上で混在を許容する。展示を触るとき、単純系はshared方式へ寄せる。モザイク（盤面変換）と記憶ゲーム（進行状態）も複雑系として各自の状態に残す。

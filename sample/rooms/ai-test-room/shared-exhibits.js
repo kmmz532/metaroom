@@ -12,7 +12,8 @@ export const SHARED_EXHIBITS = {
   'globe-browser': { season: 0, city: 0, spinning: true },
   'tidal-orrery': { mode: 0, forward: true },
   'reading-lamp': { on: true },
-  science: { optics: 0, fieldReversed: false, relief: 0, drawingHeld: false }
+  science: { optics: 0, fieldReversed: false, relief: 0, drawingHeld: false },
+  workshop: { garden: 0, ripple0: 0, ripple1: 0, ripple2: 0, scene: 0, tempo: 0, lighting: 0 }
 };
 const RANGES = {
   'weather-dome': { weather: 4, wind: 3 },
@@ -20,7 +21,8 @@ const RANGES = {
   'globe-browser': { season: 3, city: 4 },
   'tidal-orrery': { mode: 3 },
   'reading-lamp': {},
-  science: { optics: 3, relief: 3 }
+  science: { optics: 3, relief: 3 },
+  workshop: { garden: 3, ripple0: 4, ripple1: 4, ripple2: 4, scene: 3, tempo: 4, lighting: 3 }
 };
 
 function createRuntime() {

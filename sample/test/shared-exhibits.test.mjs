@@ -36,6 +36,12 @@ test('shared exhibits converge through host authority, late join included', asyn
   assert.equal(guest.state('weather-dome').weather, 2);
   assert.equal(guest.state('aquarium').feeding, true);
 
+  await guest.cycle('workshop', 'scene');
+  await guest.cycle('workshop', 'ripple1');
+  assert.equal(host.state('workshop').scene, 1);
+  assert.equal(host.state('workshop').ripple1, 1);
+  assert.deepEqual(guest.state('workshop'), host.state('workshop'));
+
   await guest.cycle('globe-browser', 'season');
   assert.equal(host.state('globe-browser').season, 1);
   assert.deepEqual(guest.state('globe-browser'), host.state('globe-browser'));
