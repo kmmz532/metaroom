@@ -12,28 +12,38 @@ export function bindPlayerInput(
 ) {
   const { t, hooks, dialog, controls } = app;
   const { bindings } = controls;
+  const listeners = [];
+  const hookDisposers = [];
+  let disposed = false;
+  const listen = (target, type, handler, options) => {
+    target.addEventListener(type, handler, options);
+    listeners.push(() => target.removeEventListener(type, handler, options));
+  };
 
   // 写真モードのボタン
-  if (photoButton) document.getElementById(photoButton)?.addEventListener('click', () => photo.toggle());
+  if (photoButton) {
+    const button = document.getElementById(photoButton);
+    if (button) listen(button, 'click', () => photo.toggle());
+  }
   // 視点のボタン。押すと視点を切り替え、今の視点を表示する（updateCamera で更新する）
   const viewButtonElement = viewButton ? document.getElementById(viewButton) : null;
-  viewButtonElement?.addEventListener('click', () => view.cycle());
+  if (viewButtonElement) listen(viewButtonElement, 'click', () => view.cycle());
   // Esc はフック escape（書き換え）で、手前に開いているものを1つだけ閉じる。閉じたら true を返す
-  hooks.filter('escape', (done) => done || (app.menu.state.open && (app.menu.back(), true)), { priority: 20 });
-  hooks.filter('escape', (done) => done || (photo.state.active && (photo.toggle(), true)), { priority: 50 });
+  hookDisposers.push(hooks.filter('escape', (done) => done || (app.menu.state.open && (app.menu.back(), true)), { priority: 20 }));
+  hookDisposers.push(hooks.filter('escape', (done) => done || (photo.state.active && (photo.toggle(), true)), { priority: 50 }));
   // メニューを開いている間に使える操作。写真モードの間も、ほかの操作はそのまま使える。フック input:command（書き換え）で変えられる
-  hooks.filter('input:command', (ok, id) => {
+  hookDisposers.push(hooks.filter('input:command', (ok, id) => {
     // 画面を開いている間は部屋の操作をしない（Esc は閉じるために受け付ける）
     if (!ok || app.modal.isOpen()) return false;
     if (app.menu.state.open) return MENU_COMMANDS.includes(id);
     return true;
-  });
+  }));
   // 写真モードで Alt を離したときに、ブラウザーのメニューへ移らないようにする
   for (const type of ['keydown', 'keyup'])
-    addEventListener(type, (e) => {
+    listen(globalThis, type, (e) => {
       if (e.key === 'Alt' && photo.state.active) e.preventDefault();
     });
-  addEventListener('keydown', (e) => {
+  listen(globalThis, 'keydown', (e) => {
     // プラグインはフック input:keydown（判定）でキーを先に受け取れる。false を返すとここでは扱わない
     if (!hooks.check('input:keydown', e)) return;
     // ダイアログを開いている間は、そのダイアログと同じ ID の操作のキーで閉じる（インベントリのキーなど）
@@ -63,12 +73,12 @@ export function bindPlayerInput(
     onEnd: () => look.cancel(),
     blocked: () => app.modal.isOpen() || app.menu.state.open
   });
-  addEventListener('blur', pinch.reset);
-  document.addEventListener('visibilitychange', () => {
+  listen(globalThis, 'blur', pinch.reset);
+  listen(document, 'visibilitychange', () => {
     if (document.hidden) pinch.reset();
   });
   const isRoomClick = (e) => e.target === canvas || document.pointerLockElement === canvas;
-  bindRoomRightClick(globalThis, {
+  const unbindRoomRightClick = bindRoomRightClick(globalThis, {
     isRoomClick,
     canInteract: (e) => !app.modal.isOpen() && !app.menu.state.open && hooks.check('input:interact-click', e),
     interact: () => controls.run('interact')
@@ -85,7 +95,10 @@ export function bindPlayerInput(
   const press = { sit: () => sitting.toggle() };
   for (const [id, elementId] of Object.entries(buttons))
     if (elementId)
-      document.getElementById(elementId)?.addEventListener('click', () => (press[id] ? press[id]() : controls.run(id)));
+      (() => {
+        const button = document.getElementById(elementId);
+        if (button) listen(button, 'click', () => (press[id] ? press[id]() : controls.run(id)));
+      })();
 
   // 今できない操作のボタンを薄く表示する（aria-disabled）。押すと、できない理由を表示する
   const proneButton = document.getElementById('btn-touch-prone');
@@ -109,6 +122,15 @@ export function bindPlayerInput(
       viewButtonElement.textContent = t('metaroom.player.viewButton', {
         mode: t(`metaroom.player.view.${shownViewMode}`)
       });
+    },
+    dispose() {
+      if (disposed) return false;
+      disposed = true;
+      pinch.dispose();
+      unbindRoomRightClick();
+      for (const remove of listeners.splice(0).reverse()) remove();
+      for (const off of hookDisposers.splice(0).reverse()) off();
+      return true;
     }
   };
 }
@@ -130,16 +152,25 @@ export function showProneButton(active, t) {
 // dispatches contextmenu. Remember the originating gesture, not its new target.
 export function bindRoomRightClick(target, { isRoomClick, canInteract, interact }) {
   let consumed = false;
-  target.addEventListener('pointerdown', (e) => {
+  const listeners = [];
+  const listen = (type, handler) => {
+    target.addEventListener(type, handler, true);
+    listeners.push(() => target.removeEventListener(type, handler, true));
+  };
+  listen('pointerdown', (e) => {
     consumed = e.button === 2 && isRoomClick(e);
     if (!consumed) return;
     e.preventDefault();
     if (canInteract(e)) interact();
   }, true);
-  target.addEventListener('contextmenu', (e) => {
+  listen('contextmenu', (e) => {
     if (consumed || isRoomClick(e)) e.preventDefault();
     consumed = false;
   }, true);
-  target.addEventListener('keydown', () => { consumed = false; }, true);
-  target.addEventListener('pointercancel', () => { consumed = false; }, true);
+  listen('keydown', () => { consumed = false; });
+  listen('pointercancel', () => { consumed = false; });
+  return () => {
+    for (const remove of listeners.splice(0).reverse()) remove();
+    consumed = false;
+  };
 }
