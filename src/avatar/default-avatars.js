@@ -15,7 +15,6 @@ import { stabilizeVrmSprings } from '@metaroom/avatar/avatar-springs.js';
 import { borrowLocalAvatar } from '@metaroom/avatar/avatar-share.js';
 import { collectMorphTargets } from '@metaroom/avatar/avatar-expression-state.js';
 import { annotateSharedGaze } from './shared-gaze.js';
-import { createCustomizer, readCustomization } from './avatar-customize.js';
 import { prepareAvatarFiles } from './avatar-file-preparation.js';
 import { parseAvatarModel } from './avatar-model-parser.js';
 import { applyBlendShapeDefaults, pruneMorphTargets } from '@metaroom/avatar/avatar-mesh.js';
@@ -34,7 +33,7 @@ async function loadVrm(url) {
   loader.register((parser) => new VRMLoaderPlugin(parser));
   const { parser, userData } = await loader.loadAsync(url);
   if (!userData.vrm) throw new Error('VRM ではありません');
-  return { vrm: userData.vrm, definition: readCustomization(parser) };
+  return { vrm: userData.vrm, parser };
 }
 
 // 読み込み・複製・準備を続けて行うと描画が止まるため、間で描画に譲る
@@ -42,16 +41,16 @@ const pause = () => new Promise((resolve) => setTimeout(resolve));
 
 // models: [{ id, url, height }]、prepare(): 材質の変換に渡す { textures, anisotropy }。
 // 読み込んだモデルは保持し、参加者ごとに骨だけを複製する
-export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
+export function createDefaultAvatars({ models, prepare, load = loadVrm, appearance = () => null }) {
   const templates = new Map();
 
   async function createTemplate({ url, entries, height = AVATAR_HEIGHT }, options = prepare()) {
-    let model, vrm, definition, root, common = {};
+    let model, vrm, parser, root, common = {};
     try {
       if (entries) {
         const prepared = await prepareAvatarFiles(entries, options);
         if (!prepared) throw new Error('No supported avatar model');
-        ({ model, vrm, definition } = await parseAvatarModel({
+        ({ model, vrm, parser } = await parseAvatarModel({
           ...prepared, textures: options.textures, loadingUI: { set() {} }, nextFrame: pause
         }));
         common = prepared.common;
@@ -61,7 +60,7 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
           pruneMorphTargets(model);
         }
       } else {
-        ({ vrm, definition } = await load(url));
+        ({ vrm, parser } = await load(url));
         VRMUtils.rotateVRM0(vrm);
         model = vrm.scene;
       }
@@ -78,11 +77,10 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
         vrmInstance: vrm
       });
       for (const { source, overlay } of overlays) source.parent.add(overlay);
-      if (definition && !entries) createCustomizer(definition, model); // 標準の見た目にする
       const rig = setupNaturalPoseAndBones(model, vrm);
       fitAvatar(root, model, height);
       if (vrm) stabilizeVrmSprings(vrm);
-      return { root, vrm, rig, definition, parts: definition ? [] : collectAvatarParts(model) };
+      return { root, vrm, rig, parser, parts: collectAvatarParts(model) };
     } catch (error) {
       if (root || model) VRMUtils.deepDispose(root ?? model);
       throw error;
@@ -106,17 +104,19 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
       }
       target.userData.sharedExpressionSchema = 1;
     }
-    template.parts.forEach((part, index) => {
-      const node = targets[sources.indexOf(part.target)];
-      if (node) node.userData.sharedPart = index;
-    });
+    if (!template.parser || !appearance()?.supports(template.parser)) {
+      template.parts.forEach((part, index) => {
+        const node = targets[sources.indexOf(part.target)];
+        if (node) node.userData.sharedPart = index;
+      });
+    }
   }
 
   function instantiate(template, disposeTemplate = () => {}) {
     const borrowed = borrowLocalAvatar(template.root, (source, target) => annotateTemplate(source, target, template));
     let customizer;
     try {
-      customizer = template.definition && createCustomizer(template.definition, borrowed.root, { shared: true });
+      customizer = template.parser && appearance()?.create(template.parser, borrowed.root, { shared: true });
     } catch (error) {
       borrowed.release();
       throw error;
@@ -124,7 +124,11 @@ export function createDefaultAvatars({ models, prepare, load = loadVrm }) {
     let released = false;
     return {
       root: borrowed.root,
-      customization: customizer ? { definition: template.definition, get value() { return customizer.value; }, set: value => customizer.set(value) } : null,
+      customization: customizer ? {
+        definition: customizer.definition,
+        get value() { return customizer.value; },
+        set: value => customizer.set(value)
+      } : null,
       customize: async value => customizer?.set(value),
       release() {
         if (released) return;

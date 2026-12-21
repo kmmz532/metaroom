@@ -46,7 +46,6 @@ import { loadPref, savePref } from '../prefs.js';
 import { clampAvatarHeightScale, scaledAvatarHeight } from './avatar-height.js';
 import { createLoadingPanel, createStopwatch, nextFrame } from '../ui/loading-panel.js';
 import { bindFileInputs } from '../ui/file-drop.js';
-import { createCustomizer } from './avatar-customize.js';
 import { createAvatarSession } from './avatar-session.js';
 import { createDefaultAvatars, fitAvatar } from './default-avatars.js';
 import { parseAvatarModel } from './avatar-model-parser.js';
@@ -101,6 +100,7 @@ export function createAvatarLoader({
   heightScaleKey = 'avatar-height-scale',
   customValue = () => null,
   onCustomize = () => {},
+  appearance = () => null,
   onChange = () => {},
   // 読み込んだモデルのシェーダーを、表示する前に作り始める。objects は今回の対象、root は最初の回だけ渡すモデルの全体。{ dispose } を返すと、表示の少し後に呼ぶ
   compile = (objects) => {
@@ -175,20 +175,20 @@ export function createAvatarLoader({
   // 表示中のアバター: custom（読み込んだもの）・legacy・標準のモデルの id
   const choice = () => (sources.has(state.root) && state.root !== defaultRoot ? 'custom' : selected);
   const sources = new WeakMap();
-  let customDefinition = null;
+  let appearanceTarget = null;
   // 設定の保存先。次のアバターを読み込む間は、選んだ id（selected）が表示中のアバターと異なる
   let customId = '';
   // 表示中の標準のモデルが対応していなければ null
-  const currentCustomization = () => (customDefinition && state.root === defaultRoot ? customization : null);
+  const currentCustomization = () => (state.customizer && state.root === defaultRoot ? customization : null);
   const customization = {
     get definition() {
-      return customDefinition;
+      return state.customizer.definition;
     },
     get value() {
       return state.customizer.value;
     },
-    get exportSource() {
-      return sources.get(state.root)?.entries.find(({ name }) => /\.vrm$/i.test(name))?.blob ?? null;
+    get sourceFiles() {
+      return sources.get(state.root)?.entries ?? [];
     },
     set(value) {
       const done = state.customizer.set(value);
@@ -203,6 +203,7 @@ export function createAvatarLoader({
   });
   const defaultAvatars = createDefaultAvatars({
     models: defaultModels,
+    appearance,
     prepare: () => ({ textures, anisotropy: renderer.capabilities.getMaxAnisotropy() })
   });
   const avatarSession = session ? createAvatarSession(session) : null;
@@ -257,7 +258,7 @@ export function createAvatarLoader({
     collectExpressions(null, null);
     state.customizer?.dispose();
     state.customizer = null;
-    customDefinition = null;
+    appearanceTarget = null;
     if (state.vrm) {
       VRMUtils.deepDispose(state.vrm.scene);
       state.vrm = null;
@@ -439,7 +440,7 @@ export function createAvatarLoader({
 
   // 読み込んだモデル（wrapper の子の model）の材質・ボーン・大きさを整えて表示する
   async function show(wrapper, model, fileName, options) {
-    const { imageEntries, vrm, unityMaterials, meshMaterials, definition, sw } = options;
+    const { imageEntries, vrm, unityMaterials, meshMaterials, parser, sw } = options;
     const browQueue = prepareAvatarMeshes(model, {
       imageEntries,
       vrmInstance: vrm,
@@ -456,12 +457,9 @@ export function createAvatarLoader({
     state.browOverlays = browQueue.map((q) => q.overlay);
     debugLog('browOverlay', { meshes: state.browOverlays.map((o) => o.name) });
     if (disposed) return false;
-    if (definition) {
-      // カスタマイズの設定は、標準のモデルだけに反映する。読み込んだファイルでは標準の見た目にする
-      state.customizer = createCustomizer(definition, model);
-      customDefinition = definition;
-      customId = selected;
-      if (loadingDefault) await state.customizer.set(customValue(selected));
+    if (parser) {
+      appearanceTarget = { parser, model };
+      await attachAppearance(loadingDefault);
       if (disposed) return false;
     }
     // VRM でない場合は自然な A ポーズを適用する
@@ -489,7 +487,7 @@ export function createAvatarLoader({
     state.root = wrapper;
     parent.add(wrapper);
     collectExpressions(wrapper, vrm, fileName);
-    parts = definition && loadingDefault ? [] : collectAvatarParts(model, pendingPartSettings);
+    parts = state.customizer && loadingDefault ? [] : collectAvatarParts(model, pendingPartSettings);
     pendingPartSettings = null;
     state.height = scaledAvatarHeight(height, state.heightScale);
     state.name = loadingDefault ? defaultName() : fileName;
@@ -498,6 +496,16 @@ export function createAvatarLoader({
       texturePool: texturePool.map((im) => im.name),
       clothTargets: clothTargets.map((c) => ({ material: c.mat.name, variants: c.variants.map((v) => v.name) }))
     });
+  }
+
+  function attachAppearance(isDefault) {
+    if (!appearanceTarget || state.customizer) return;
+    const { parser, model } = appearanceTarget;
+    state.customizer = appearance()?.create(parser, model) ?? null;
+    if (!state.customizer || !isDefault) return;
+    customId = selected;
+    parts = [];
+    return state.customizer.set(customValue(customId));
   }
 
   // 展開済みのファイル一覧からアバターを組み立てる（保管したアバターの復元でも使う）
@@ -814,6 +822,8 @@ export function createAvatarLoader({
     get customization() {
       return currentCustomization();
     },
+    refreshAppearance: () => attachAppearance(Boolean(defaultRoot && state.root === defaultRoot)),
+    readAppearanceValue: (value) => appearance()?.readValue(value) ?? null,
     // マルチプレイで、ほかの参加者が使用している標準のモデルを用意する
     defaultAvatars,
     isLoading: () => loading,

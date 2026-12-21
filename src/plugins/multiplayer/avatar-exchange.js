@@ -19,7 +19,6 @@ import {
   encryptAvatar
 } from '@metaroom/avatar/avatar-share.js';
 import { acknowledge, CHUNK_SIZE, createChunkReceiver, sendChunks } from '@metaroom/p2p/chunk-transfer.js';
-import { readCustomValue } from '../../avatar/avatar-customize.js';
 import { setAvatarBounds } from '../../avatar/avatar-lod.js';
 import { createOverheadAnchor } from '../../avatar/overhead-anchor.js';
 import { clampAvatarHeightScale } from '../../avatar/avatar-height.js';
@@ -504,7 +503,7 @@ export function createAvatarExchange({
     if (m.type === 'avatar-offer') {
       if (!members.has(m.id)) return;
       if (m.hash !== null && (!/^[a-f0-9]{64}$/.test(m.hash) || !['public', 'private'].includes(m.mode))) return;
-      m.custom = readCustomValue(m.custom);
+      m.custom = avatar.readAppearanceValue?.(m.custom) ?? null;
       if (session.isHost) broadcast(m, c.peer);
       // 標準アバターは、ハッシュの代わりに id で区別する
       const model = typeof m.model === 'string' && avatar.defaultAvatars?.has(m.model) ? m.model : null;

@@ -52,6 +52,22 @@ export function readCustomization(parser) {
   return { zones: source.zones, choices: source.choices ?? [], toggles: source.toggles ?? [], layers };
 }
 
+export function createAppearanceProvider() {
+  const definitions = new WeakMap();
+  const definitionFor = (parser) => {
+    if (!definitions.has(parser)) definitions.set(parser, readCustomization(parser));
+    return definitions.get(parser);
+  };
+  return {
+    supports: (parser) => Boolean(definitionFor(parser)),
+    create(parser, model, options) {
+      const definition = definitionFor(parser);
+      return definition && Object.assign(createCustomizer(definition, model, options), { definition });
+    },
+    readValue: readCustomValue
+  };
+}
+
 // 設定 value のときに、選択肢と部位の表示が決めるメッシュの表示状態（名前 → 表示するか）。含まれないメッシュは常に表示する。
 // メッシュは、選択肢に選ばれ、属する部位をすべて着けていて、覆う部位を着けていないときに表示する
 export function visibleNodes(definition, { choices, hidden }) {

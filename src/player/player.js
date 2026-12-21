@@ -200,6 +200,7 @@ export function createPlayer(
     choiceKey: pref('default-avatar'),
     heightScaleKey: pref('avatar-height-scale'),
     // 標準アバターのカスタマイズは、プラグイン（avatar-customize）がフックで設定を渡し、変更を保存する
+    appearance: () => hooks.applyFilters('avatar:appearance', null),
     customValue: (id) => hooks.applyFilters('avatar:custom', null, id),
     onCustomize: (id, value) => hooks.emit('avatar:customize', id, value),
     // 影や画面全体の効果が変えるライトの設定もシェーダーの一部のため、実際の描画と同じフックを通して準備する

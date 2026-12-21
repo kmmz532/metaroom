@@ -214,6 +214,7 @@ setup(context) {
 | `plugin:unload` | 通知 | プラグインの `id` |
 | `registry:<type>` | 通知 | `{ action, id, value }` |
 | `avatar:change` | 通知 | `{ name, isDefault, hasClothVariants }`。表示するアバターが変わったとき |
+| `avatar:appearance` | 書き換え | ローダーが使う外見処理（既定 `null`）。プラグインは `supports(parser)`、`create(parser, model, options)`、`readValue(value)` を登録できる。 |
 | `avatar:custom` | 書き換え | カスタマイズの設定（`null`）と標準アバターの `id`。標準アバターを表示するときに反映する設定を返す |
 | `avatar:customize` | 通知 | 標準アバターの `id` とカスタマイズの設定。設定が変わったとき |
 | `chat:render` | 書き換え | 描画済みフラグ（初期値 `false`）、描画先 DOM 要素、発言文字列。描画した場合は `true` を返す |
@@ -453,6 +454,8 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 `avatar-customize` は、アクションメニューの「アバター」に「カスタマイズ」を加え、標準アバターの色・着せ替え・部位の表示を変更する画面を開く。`player` に `createPlayer` の戻り値を渡す。設定は標準アバターの `id` ごとに `storageKey`（既定 `avatar-custom`）へ保存し、マルチプレイの参加者の画面にも反映する。戻り値の API は `open()` とする。
 
 標準アバターの元ファイルが単体の VRM の場合は「VRMを保存」から現在の見た目を書き出せる。色はテクスチャに焼き込み、服装・部位の表示・目の形を保存する。VRM のボーン・表情・揺れ物・ライセンス情報は保持する。
+
+`extras.customize` の定義、カスタマイズの適用、VRM の書き出しはこのプラグインが担当する。モデルの既定の服装もこの定義で切り替えるため、対応モデルを使うワールドではアバターを復元する前にプラグインを登録する。
 
 対応するモデルは、GLB の `extras.customize` に次の定義を持つ。定義のないモデルでは項目を表示しない。`label` は省略でき、省略すると `id` に応じた文言を表示する。
 
