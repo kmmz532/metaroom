@@ -2,7 +2,7 @@
 
 ## 1. 目的
 
-MetaRoom向けに開発したコードを、他のWebアプリ、ゲーム、ツールでも使える独立Libraryとして育てる。MetaRoomは最初の利用先・実証環境の一つであり、唯一の利用先ではない。
+Metaroom向けに開発したコードを、他のWebアプリ、ゲーム、ツールでも使える独立Libraryとして育てる。Metaroomは最初の利用先・実証環境の一つであり、唯一の利用先ではない。
 
 ## 2. Library / Plugin / Pack
 
@@ -13,11 +13,11 @@ MetaRoom向けに開発したコードを、他のWebアプリ、ゲーム、ツ
 | Plugin Pack | 複数Pluginをまとめて配布・導入・更新・削除 |
 | Application | UI、ユーザー体験、アプリ固有の状態・運用を組み立てる |
 
-LibraryをMetaRoom Pluginから利用してよいが、Library自体はMetaRoom Plugin APIに依存させない。必要なAdapterはApplication側または別Packageに置く。
+LibraryをMetaroom Pluginから利用してよいが、Library自体はMetaroom Plugin APIに依存させない。必要なAdapterはApplication側または別Packageに置く。
 
 ## 3. 設計原則
 
-- MetaRoom固有の内部パス、グローバル状態、起動順序、設定ファイルを必須にしない。
+- Metaroom固有の内部パス、グローバル状態、起動順序、設定ファイルを必須にしない。
 - 外部依存、対応Runtime、Browser API等の環境要件を明示する。
 - 通信、Storage、Logger、Clock、乱数、進捗通知など環境依存の機能は、可能な範囲で注入可能にする。
 - 必要な機能だけをImportでき、不要な依存・ロードを避けられる構成にする。
@@ -33,7 +33,7 @@ LibraryをMetaRoom Pluginから利用してよいが、Library自体はMetaRoom 
 | [@metaroom/p2p](https://github.com/kmmz532/metaroom-p2p) | Star Session、PeerJS Adapter、StateSync、SharedLocks、Chunk Transfer、Screen Share等 | Transport / Mediaの契約、Authority前提、PeerJS以外のAdapter適合性、Node / Browser / Worker対応 |
 | [@metaroom/avatar](https://github.com/kmmz532/metaroom-avatar) | Three.js向けAvatar処理、Archive、Rig、Bone、Material、Expression、Spring、GLB変換等 | Three.js依存の範囲、VRM Optional化、共有Context、形式ごとのProvider分離、安全な入力制限 |
 
-両Repositoryは現状Version 0.1.0、MIT、ES Moduleを採用し、MetaRoom本体はGitHubの特定Commitを参照している。現在の公開API・依存・テストの詳細監査は [research/reusable-libraries-and-packaging.md](research/reusable-libraries-and-packaging.md) を参照。
+両Repositoryは現状Version 0.1.0、MIT、ES Moduleを採用し、Metaroom本体はGitHubの特定Commitを参照している。現在の公開API・依存・テストの詳細監査は [research/reusable-libraries-and-packaging.md](research/reusable-libraries-and-packaging.md) を参照。
 
 ## 5. 公開・保守
 
@@ -48,7 +48,7 @@ LibraryをMetaRoom Pluginから利用してよいが、Library自体はMetaRoom 
 
 ## 6. 新規Library化の判断
 
-独立した利用者・用途があり、入力・出力・Lifecycleを定義でき、MetaRoom固有依存を除去またはAdapterへ隔離でき、独立テストと保守を行う価値がある場合にPackage化を検討する。
+独立した利用者・用途があり、入力・出力・Lifecycleを定義でき、Metaroom固有依存を除去またはAdapterへ隔離でき、独立テストと保守を行う価値がある場合にPackage化を検討する。
 
 Repository数を増やすこと自体は目的にしない。アプリ内の短いHelperや密結合コードは、独立した契約と利用価値ができてから分離する。
 
@@ -60,4 +60,4 @@ Repository数を増やすこと自体は目的にしない。アプリ内の短�
 - P2PのTransport / Media / Authority境界
 - AvatarのFormat Provider / Renderer Adapter分割
 - Browser / Node / Workerのサポート範囲
-- MetaRoom外のデモアプリでの導入・利用・破棄テスト
+- Metaroom外のデモアプリでの導入・利用・破棄テスト
