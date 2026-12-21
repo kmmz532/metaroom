@@ -2,10 +2,24 @@
 // 隠すときは element に hidden クラスを付ける（見た目は利用する側の CSS で決める）
 export function createToast(element) {
   let timer = null;
-  return function showToast(message, duration = 3500) {
+  let disposed = false;
+  function showToast(message, duration = 3500) {
+    if (disposed) return;
     element.textContent = message;
     element.classList.remove('hidden');
     clearTimeout(timer);
-    timer = setTimeout(() => element.classList.add('hidden'), duration);
+    timer = setTimeout(() => {
+      timer = null;
+      if (!disposed) element.classList.add('hidden');
+    }, duration);
+  }
+  showToast.dispose = () => {
+    if (disposed) return false;
+    disposed = true;
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    element.classList.add('hidden');
+    return true;
   };
+  return showToast;
 }
