@@ -70,13 +70,13 @@ function addMainRoom() {
 
 function addDestinationRoom(id, x, material, markerMaterial) {
   const group = areaGroups.get(id);
-  const centerZ = -12;
-  addBox(group, [6, 0.2, 6], [x, -0.1, centerZ], materials.floor);
-  addBox(group, [0.2, 3, 6], [x - 3, 1.5, centerZ], material);
-  addBox(group, [0.2, 3, 6], [x + 3, 1.5, centerZ], material);
-  addBox(group, [6, 3, 0.2], [x, 1.5, -15], material);
-  addBox(group, [1.1, 1.5, 0.8], [x, 0.75, -11.1], markerMaterial);
-  addBox(group, [0.12, 2.3, 0.12], [x - 1.35, 1.15, -14.75], materials.trim);
+  const centerZ = -11;
+  addBox(group, [6, 0.2, 10], [x, -0.1, centerZ], materials.floor);
+  addBox(group, [0.2, 3, 10], [x - 3, 1.5, centerZ], material);
+  addBox(group, [0.2, 3, 10], [x + 3, 1.5, centerZ], material);
+  addBox(group, [6, 3, 0.2], [x, 1.5, -16], material);
+  addBox(group, [1.1, 1.5, 0.8], [x, 0.75, -9.1], markerMaterial);
+  addBox(group, [0.12, 2.3, 0.12], [x - 1.35, 1.15, -15.75], materials.trim);
 }
 
 addMainRoom();
