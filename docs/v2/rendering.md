@@ -54,11 +54,11 @@ GitHub上の登録箇所を検索し、既知の実行時consumerに活動判定
 | 区分 | 確認したconsumer | 初期判断 |
 | --- | --- | --- |
 | Core Plugin | `ball`、`daylight`、`gamepad`、`screen`、`video-player`、`vr`、`debug` | Ballは活動中だけ、Gamepadは接続中だけLeaseを保持。Screenは描画要求があったフレームで位置を更新。Video Playerは表示中の再生時だけ継続。VRはXR中だけ継続。Debug表示は `simulation:tick` でDOMだけ更新し、Loopを維持しない。Daylightも `simulation:tick` で進める。 |
-| Sample Plugin / Room | `portal-gate`、`Which Shoji`、`member-board`、`ai-companion`、Garden、Fambia Factory、AI Test Room | Member Boardは `simulation:tick` でDOM表示だけを更新。Area可視性や再生・遷移・ゲーム状態に応じて継続判定を追加。非表示中も必要なAI・ホストゲーム時計・運搬物更新はSimulationや明示条件で継続する。AI Test Roomの常時アニメーション展示は、表示中は意図的にLoopを継続する。 |
+| Sample Plugin / Room | `portal-gate`、`Which Shoji`、`member-board`、`ai-companion`、Garden、Fambia Factory、AI Test Room | Member Boardは `simulation:tick` でDOM表示だけを更新。Area可視性や再生・遷移・ゲーム状態に応じて継続判定を追加。非表示中も必要なAI・ホストゲーム時計・運搬物更新はSimulationや明示条件で継続する。AI Test Roomは展示ごとに活動条件を分け、振り子・Peg Dropの玉/フラッシュは動作中だけ継続する。一方、天候ドームの風で揺れる植栽、科学展示の波形/ハーモノグラフ/軌道/エイリアシング、Meteor Strikeの周回彗星、Network Labのネットワーク状態表示は、展示自体が常時動く設計のため表示中は継続する。共有状態の監視は `simulation:tick` に分離済み。 |
 | Player関連Hook | `player:update`、`player:before-update`、`player:render` | ローカル移動・姿勢遷移はPlayer側Leaseで保護。Remote補間は専用Lease。AI Companionは表示中だけ描画Hookで更新し、画面外の必要な状態進行は `simulation:tick` へ分離。 |
 | 描画Pipeline | `render:frame` filters、鏡・Shader・Screen | 画面描画だけでなくRenderTarget等の独立描画もあるため、通常Frameの停止条件と分離する。 |
 
-また、Core内にも独立した `requestAnimationFrame` 利用がある。確認例は `src/ui/radial-hold.js`、`src/ui/side-dialog.js`、`src/avatar/face-tracking.js`、`src/offscreen-image.js`、`src/ui/loading-panel.js`、`src/debug.js`。Sample側にも `sample/plugins/night-hotel/index.js` の独自アニメーションループがある。これらはアプリの `renderer.setAnimationLoop` を止めても別に動くため、用途を調べず一律に置き換えない。
+AI Test Roomの追加棚卸しでは、静的な操作パネルや操作で形状/色だけが変わる展示はイベント反映後の `invalidate()` で足り、独立した常時Frame Hookを必要としないことを確認した。振り子は減衰して停止するまで、Peg Dropは玉・フラッシュ・AIの手番待ちがある間だけ継続する。対して天候ドームの植栽、科学展示の波形/ハーモノグラフ/軌道/サンプリング車輪、Meteor Strikeの待機中も周回する彗星、Network LabのLED/パケット/契約シミュレーションは、現在は常時動く展示表現または展示内シミュレーションとして実装されている。これらを単純に止めると展示の意味やゲーム進行が変わるため、今回の棚卸しでは停止条件を追加していない。静止時にLoopを止めたい場合は、各展示に「一時停止」または「訪問者が近くにいる間だけ動く」仕様を別途定義してから変更する。\n\nまた、Core内にも独立した `requestAnimationFrame` 利用がある。確認例は `src/ui/radial-hold.js`、`src/ui/side-dialog.js`、`src/avatar/face-tracking.js`、`src/offscreen-image.js`、`src/ui/loading-panel.js`、`src/debug.js`。Sample側にも `sample/plugins/night-hotel/index.js` の独自アニメーションループがある。これらはアプリの `renderer.setAnimationLoop` を止めても別に動くため、用途を調べず一律に置き換えない。
 
 特に `frame` Hookには表示用Animationだけでなくゲーム内Clockや物体挙動も混ざる。活動判定は描画継続の可否だけを決め、Hook自体の実行は従来どおり描画フレーム内で行う。Simulation/Networkを描画停止で止めないこと、未指定Hookを安全側に扱うことを互換条件とする。
 
