@@ -246,8 +246,8 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
         lines.push([name, `${p.frames}(${p.paced})`, cell(p.interval), cell(p.cpu), cell(p.render), cell(p.gpu), p.calls ? `${Math.round(p.calls.avg)}/${p.calls.max}` : '-', tris || '-', cell(p.renderScopes)].join(' | '));
       }
       lines.push('[plugins] ms/frame (p95/max; callMax)', data.plugins.slice(0, 15).map((p) => `${p.id} ${p.perFrame} (${p.p95}/${p.max}; ${p.maxCall})`).join(', ') || '-');
-      lines.push(`[hitches] ${data.hitches.length}: at gap work +programs +textures`);
-      for (const h of data.hitches.slice(-20)) lines.push([h.at, h.gap, h.work, h.programs, h.textures].join(' '));
+      lines.push(`[hitches] ${data.hitches.length}: at gap work +programs +textures +error`);
+      for (const h of data.hitches.slice(-20)) lines.push([h.at, h.gap, h.work, h.programs, h.textures, h.error ? `${h.error.name}: ${h.error.message}` : '-'].join(' '));
       if (recent && data.seconds.length) {
         const keys = Object.keys(data.seconds[0]);
         lines.push('[seconds]', keys.join(','), ...data.seconds.slice(-recent).map((row) => keys.map((key) => row[key] ?? '').join(',')));
