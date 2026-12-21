@@ -1,6 +1,5 @@
 // createPlayer の戻り値から、createMultiplayer に渡す既定の options（アバター・送る姿勢と動作・参加者の動かし方）を作る
 import { getLocalBlinkClock } from '@metaroom/avatar/avatar-expression.js';
-import { createBlinkWakeup } from '../../avatar/blink-schedule.js';
 import {
   getActiveExpression,
   getAutoBlinkEnabled,
@@ -38,11 +37,25 @@ export function connectPlayer(context, player, multiplayer) {
   const { hooks } = context;
   const { areas } = player;
   let releaseRemoteRendering = null;
-  const blinkWakeup = createBlinkWakeup({
-    readDelays: () => [multiplayer.nextAutoBlinkIn?.()],
-    invalidate: () => context.invalidate?.()
+  let cancelRemoteBlinkWakeup = null;
+  let remoteBlinkWakeupAt = null;
+  function updateRemoteBlinkWakeup() {
+    const delay = multiplayer.nextAutoBlinkIn?.();
+    const deadline = Number.isFinite(delay) && delay >= 0 ? performance.now() + delay : null;
+    if (deadline === null) {
+      cancelRemoteBlinkWakeup?.();
+      cancelRemoteBlinkWakeup = null;
+      remoteBlinkWakeupAt = null;
+    } else if (!cancelRemoteBlinkWakeup || Math.abs(deadline - remoteBlinkWakeupAt) > 24) {
+      cancelRemoteBlinkWakeup?.();
+      cancelRemoteBlinkWakeup = context.scheduleAt?.(deadline, 'remote-auto-blink') ?? null;
+      remoteBlinkWakeupAt = deadline;
+    }
+  }
+  hooks.on('multiplayer:state-received', () => {
+    context.invalidate?.();
+    updateRemoteBlinkWakeup();
   });
-  hooks.on('multiplayer:state-received', () => context.invalidate?.());
   hooks.on('player:update', (dt) => {
     const interpolating = multiplayer.update(dt);
     if (interpolating && !releaseRemoteRendering)
@@ -51,11 +64,13 @@ export function connectPlayer(context, player, multiplayer) {
       releaseRemoteRendering();
       releaseRemoteRendering = null;
     }
-    blinkWakeup.update();
+    updateRemoteBlinkWakeup();
   });
-  blinkWakeup.update();
+  updateRemoteBlinkWakeup();
   context.onDispose?.(() => {
-    blinkWakeup.dispose();
+    cancelRemoteBlinkWakeup?.();
+    cancelRemoteBlinkWakeup = null;
+    remoteBlinkWakeupAt = null;
     releaseRemoteRendering?.();
     releaseRemoteRendering = null;
   });
