@@ -16,7 +16,7 @@
 | P2P | `@metaroom/p2p` とmultiplayer Plugin：接続・参加者・アバター・機能ごとの状態同期/ロック | 単一Hostでのv2 WorldAction適合、状態の復元、Host終了方針、通信劣化時の比較実測が必要。Remote Runtime、Sub-Hostは未実装 |
 | Avatar | `src/avatar/`：複数形式ロード、Pose/表情、デフォルトAvatar、個別共有 | Format Providerと論理Avatar/Colliderの境界、入力上限・Placeholder・共通異常処理の整理。全形式の完全互換は未確立 |
 | UI・入力 | `src/ui/`、`src/input/`、ゲームPlugin：共通メニュー・Prompt・画面・タッチ/キーボード等 | UI Host/Provider、所有者、置換/解除、Focus/タッチキャンセル、World/Platform境界の統一は未完成 |
-| Presentation | `src/app.js`、`src/canvas-texture.js`、shader-readiness等：描画・品質調整・起動/エリア準備、復帰補修 | GPU資源世代・CPUソース・論理State・Scopeの契約、Canvas/WebGL復元時の実機計測、一律の資源予算は未完成 |
+| Presentation | `src/app.js`、`src/canvas-texture.js`、shader-readiness等：描画・品質調整・起動/エリア準備、復帰補修。Client / Player / Plugin / Scheduler / UIの `dispose()` 経路を追加 | GPU資源世代・CPUソース・論理State・Scopeの契約、Canvas/WebGL復元時の実機計測、一律の資源予算、全Pluginの資源解放適合は未完成 |
 | コンテンツ/制作 | npm exports、World/Pluginのサンプル、既存Asset Loader、独立p2p/avatar Library | 安定した小さい公開API、第三者の最小World/Pluginテンプレート、検証ツール、Package Manifest・互換性契約（[方針案](compatibility.md)）、固定リリースfixture、共通のVersion適合検査は未実装 |
 | AI | sampleのMetAI、共通Characterやゲーム別ロジック | AIは実行時機能として任意。制作支援向け機械可読API・World Inspector、外部AIに依存しない制作試験は未完成 |
 
