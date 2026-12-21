@@ -321,3 +321,31 @@ test('context.use で登録したプラグインは、親を外すか親の setu
   );
   assert.ok(!host.plugins.has('b-inner') && !host.registries.of('command').has('b-open'));
 });
+
+test('scheduled render callbacks are released when their plugin unloads', () => {
+  let active = true;
+  let capturedReason = null;
+  const cancel = () => {
+    if (!active) return false;
+    active = false;
+    return true;
+  };
+  Object.defineProperty(cancel, 'active', { get: () => active });
+  const host = createPluginHost({
+    scheduleAt(time, reason) {
+      assert.equal(time, 1234);
+      capturedReason = reason;
+      return cancel;
+    }
+  });
+  host.use({
+    id: 'delayed-ui',
+    setup(context) {
+      context.scheduleAt(1234, 'delayed-ui-update');
+    }
+  });
+  assert.equal(capturedReason, 'delayed-ui-update');
+  assert.equal(active, true);
+  host.unload('delayed-ui');
+  assert.equal(active, false);
+});
