@@ -93,3 +93,69 @@ test('missing camera is an unknown candidate rather than a false negative', () =
   assert.deepEqual(result.candidateAreaIds, ['destination']);
   assert.deepEqual(result.unknownAperturePortalIds, ['to-destination']);
 });
+
+test('recursive traversal rejects a child aperture outside its parent aperture cone', () => {
+  const result = measurePortalApertureCandidates({
+    camera: cameraAtOrigin(),
+    currentAreaId: 'main',
+    areaIds: ['main', 'room-1', 'room-2'],
+    portals: [
+      { id: 'main-to-room-1', areas: ['main', 'room-1'], aperture: apertureAt(0, 0, -5) },
+      { id: 'room-1-to-room-2', areas: ['room-1', 'room-2'], aperture: apertureAt(4, 0, -10) }
+    ]
+  });
+
+  assert.deepEqual(result.candidateAreaIds, ['room-1']);
+  assert.deepEqual(result.frustumPortalIds, ['main-to-room-1']);
+  assert.deepEqual(result.outsideFrustumPortalIds, ['room-1-to-room-2']);
+});
+
+test('recursive traversal includes a child aperture visible through its parent opening', () => {
+  const result = measurePortalApertureCandidates({
+    camera: cameraAtOrigin(),
+    currentAreaId: 'main',
+    areaIds: ['main', 'room-1', 'room-2'],
+    portals: [
+      { id: 'main-to-room-1', areas: ['main', 'room-1'], aperture: apertureAt(0, 0, -5) },
+      { id: 'room-1-to-room-2', areas: ['room-1', 'room-2'], aperture: apertureAt(0, 0, -10) }
+    ]
+  });
+
+  assert.deepEqual(result.candidateAreaIds, ['room-1', 'room-2']);
+  assert.deepEqual(result.frustumPortalIds, ['main-to-room-1', 'room-1-to-room-2']);
+  assert.equal(result.pathsVisited, 2);
+});
+
+test('unknown parent apertures stay conservative during recursive traversal', () => {
+  const result = measurePortalApertureCandidates({
+    camera: cameraAtOrigin(),
+    currentAreaId: 'main',
+    areaIds: ['main', 'room-1', 'room-2'],
+    portals: [
+      { id: 'unknown-parent', areas: ['main', 'room-1'] },
+      { id: 'child', areas: ['room-1', 'room-2'], aperture: apertureAt(0, 0, -10) }
+    ]
+  });
+
+  assert.deepEqual(result.candidateAreaIds, ['room-1', 'room-2']);
+  assert.deepEqual(result.unknownAperturePortalIds, ['unknown-parent']);
+  assert.deepEqual(result.frustumPortalIds, ['child']);
+});
+
+test('recursive traversal stops at the configured depth and avoids cycles', () => {
+  const result = measurePortalApertureCandidates({
+    camera: cameraAtOrigin(),
+    currentAreaId: 'a',
+    maxDepth: 2,
+    portals: [
+      { id: 'a-b', areas: ['a', 'b'], aperture: apertureAt(0, 0, -4) },
+      { id: 'b-c', areas: ['b', 'c'], aperture: apertureAt(0, 0, -8) },
+      { id: 'c-a', areas: ['c', 'a'], aperture: apertureAt(0, 0, -12) },
+      { id: 'c-d', areas: ['c', 'd'], aperture: apertureAt(0, 0, -12) }
+    ]
+  });
+
+  assert.deepEqual(result.candidateAreaIds, ['b', 'c']);
+  assert.equal(result.pathsVisited, 2);
+  assert.equal(result.truncated, true);
+});
