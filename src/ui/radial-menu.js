@@ -350,7 +350,7 @@ export function createRadialMenu({
       if (disposed) return false;
       disposed = true;
       let failure = null;
-      try { close(); } catch (error) { failure = error; }
+      try { close(false); } catch (error) { failure = error; }
       if (radial.rangePointerId !== null) {
         const pointerId = radial.rangePointerId;
         radial.rangePointerId = null;
