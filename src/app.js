@@ -497,6 +497,12 @@ export function createMetaroom({
   const continuousHookNames = ['frame', 'player:before-update', 'player:update', 'player:render'];
   const activeContinuousHooks = () =>
     continuousHookNames.filter(name => hooks.needsContinuous(name));
+  const activeContinuousHookDetails = () =>
+    continuousHookNames.flatMap(name =>
+      hooks.continuousListeners(name).map(({ owner, legacy, error }) => ({
+        name, owner, legacy, error: Boolean(error)
+      }))
+    );
   function shouldContinueRendering() {
     return renderScheduler.needsFrame ||
       !onDemandRendering.value ||
@@ -558,7 +564,8 @@ export function createMetaroom({
       get requested() { return renderScheduler.requested; },
       get activeReasons() { return renderScheduler.activeReasons; },
       get scheduledReasons() { return renderScheduler.scheduledReasons; },
-      get activeHooks() { return activeContinuousHooks(); }
+      get activeHooks() { return activeContinuousHooks(); },
+      get activeHookDetails() { return activeContinuousHookDetails(); }
     },
     invalidate,
     keepRendering,
