@@ -1,12 +1,10 @@
 # Rendering — オンデマンド描画と部分更新
 
-**状態: Animation Loopの停止・再開を実装し、既存Hookを安全側の互換規則で段階移行中。** `src/render-loop.js` が `renderer.setAnimationLoop()` の開始・停止・再開を管理する。描画要求・継続Lease・活動中Hookがなくなると次のフレーム後にループを停止し、`invalidate()`・Lease取得・入力・復帰イベントで再開する。`active` を指定していない旧Hookは互換性のため活動中とみなし、全利用箇所の移行が終わるまでは停止効果が限定される。
+**状態: オンデマンド停止・再開を実装し、既知のCore / SampleフレームHookに活動判定を追加済み。** `src/render-loop.js` が `renderer.setAnimationLoop()` の開始・停止・再開を管理し、描画要求・継続Lease・活動中Hookがなくなると次のフレーム後に停止する。`active` 未指定の新しいHookは安全側に倒して常時活動扱いとなるため、追加Pluginにも互換性を保つ一方、未移行Hookが停止を妨げる。実機での省電力・再開経路の検証は継続する。
 
 ## 設定画面との関係
 
-設定画面の **「映像」→「アイドルをオフにする」** は、`disable-render-idle` に保存されるベンチマーク・開発向け設定であり、操作がないときも既存の描画ペーサーによる間引きを無効にする。これは「オンデマンド描画を有効にする」設定ではない。
-
-現在はオンデマンド停止を実装した段階で、通常動作では静止時にAnimation Loopを停止する。設定の「映像」→「アイドルをオフにする」（`disable-render-idle`）はベンチマーク向けの常時描画上書きとして残し、オンデマンド停止そのもののON/OFF設定とは区別する。旧Hookの未移行箇所が残る間は、そのHookがループ停止を妨げる。
+設定画面の **「映像」→「アイドルをオフにする」** は、`disable-render-idle` に保存されるベンチマーク用の強制連続描画設定である。オンにするとアイドル中もAnimation Loopを止めず、通常のオンデマンド停止を上書きする。オフが通常動作であり、オンデマンド描画そのもののON/OFF設定ではない。ページ非表示中やWebGL Context喪失中は、この設定にかかわらずLoopを停止する。
 
 ## 目的
 
@@ -29,8 +27,8 @@
 - Multiplayerの受信状態は `multiplayer:state-received` でPresentationへ通知し、`invalidate()` で次の描画を要求する。Remoteの再生バッファに補間対象が残る間に加え、Avatarの時間依存更新が続く間は `remote-presentation` Leaseを保持し、活動が止まると解放する。Network更新は引き続き `simulation:tick` で独立している。RemoteのPresentation時計は描画dtではなく単調時計でも進められるため、停止後の起床時にエモート/まばたきの時刻が遅れない。
 - `AvatarController.update()` はボーン/Transform、Morph Weight、Material opacityの実際の変化を前回フレームと比較し、揺れもの・表情のフェードなどが落ち着くまで活動中と判断する。再生中のエモート、不安時の視線、速度が設定されたMToon UVアニメーションも明示的な継続理由に含める。Avatar LODが更新を間引く間は最後の活動状態を保持し、非表示になったAvatarはLeaseを持たない。
 - 時刻に依存する見た目の更新には共通の `scheduleAt(time, reason)` / `scheduleIn(delay, reason)` を使う。まばたきは最初の利用例で、既存の決定的サンプラーを唯一の正本として次の開始時刻に予約し、ローカル/Remoteとも同じSchedulerから1回描画を起こす。動き始めた後は必要な間だけ既存のPresentation Leaseを保持する。
-- `src/player/player.js` の更新は移動・姿勢・カメラなどをまとめている。移動・ジャンプ中は `local-player-movement` Leaseを保持し、入力終了後の最終更新でLeaseを解放する。停止中の入力はイベントから再開する。
-- 既存Pluginには `frame` Hookで時間経過やアニメーションを進めるものがある。例: ball、portal-gate、garden、Which Shojiなど。
+- `src/player/player.js` の更新は移動・姿勢・カメラなどをまとめている。移動・ジャンプ・着席遷移・姿勢Blendの変化・写真モードのカメラ移動・手持ちAim入力が続く間は `local-player-movement` Leaseを保持し、落ち着いた最終更新で解放する。停止中の入力はイベントから再開する。
+- Core / Sampleの既知のフレームHookには `active()` 判定を追加した。例: Ballは物理・保持・遠隔追従中、Portal Gateは表示中、GardenやAI Test Roomの展示は該当Area表示中、Video Playerは表示中の再生中だけ継続する。
 - `render:frame` は鏡、画面全体のShader、準備中の描画抑止などを包む。通常描画と別経路の描画（撮影、RenderTarget、Shader warmup等）を調査せずに止めてはならない。
 
 ## Visibility / Cullingの現状
@@ -49,18 +47,18 @@
 
 ## Frame consumerの初期棚卸し
 
-GitHub上の登録箇所を検索し、少なくとも次の利用を確認した。これは移行対象の初期リストであり、動的登録や別名Hook、直接Animation Loopを含む完全な保証ではない。移行前に再検索して差分を確認する。
+GitHub上の登録箇所を検索し、既知の実行時consumerに活動判定を追加した。これは現時点の棚卸しであり、動的登録・外部Plugin・将来追加されるHookを含む完全な保証ではない。未指定Hookは互換性のため継続扱いにする。
 
 | 区分 | 確認したconsumer | 初期判断 |
 | --- | --- | --- |
-| Core Plugin | `ball`、`daylight`、`gamepad`、`screen`、`video-player`、`vr`、`debug` | `daylight` は `simulation:tick` へ移行済みで、状態が変わったときだけinvalidateする。`gamepad` は接続中だけ継続描画Leaseを保持し、接続/切断イベントで再評価する。ほかは機能ごとにSimulation/Network・Presentation・UIを分ける。VRはXRのAnimation Loopを維持する。 |
-| Sample Plugin / Room | `portal-gate`、`Which Shoji`、`member-board`、`ai-companion`、Garden、Fambia Factory、AI Test Roomの各展示/ゲーム | 非表示Areaで処理を止めるだけでは不十分。表示中の動作・ゲーム進行・音声/ネットワークを個別に分類する。 |
-| Player関連Hook | `player:update`、`player:before-update`、`player:render` | Player本体のupdateを一括停止しない。`src/plugins/multiplayer/local-player.js` は `player:update` から `multiplayer.update(dt)` を呼び、`ai-companion` やGardenの動作も同Hookを使う。カメラ/姿勢/補間/描画前処理と、送信・ゲーム進行を分ける。 |
+| Core Plugin | `ball`、`daylight`、`gamepad`、`screen`、`video-player`、`vr`、`debug` | Ballは活動中だけ、Gamepadは接続中だけLeaseを保持。Screenは描画要求があったフレームで位置を更新。Video Playerは表示中の再生時だけ継続。VRはXR中だけ継続。Debug表示はパネル有効時だけ更新。Daylightは `simulation:tick` で進める。 |
+| Sample Plugin / Room | `portal-gate`、`Which Shoji`、`member-board`、`ai-companion`、Garden、Fambia Factory、AI Test Room | Area可視性や再生・遷移・ゲーム状態に応じて継続判定を追加。非表示中も必要なAI・ホストゲーム時計・運搬物更新はSimulationや明示条件で継続する。 |
+| Player関連Hook | `player:update`、`player:before-update`、`player:render` | ローカル移動・姿勢遷移はPlayer側Leaseで保護。Remote補間は専用Lease。AI Companionは表示中だけ描画Hookで更新し、画面外の必要な状態進行は `simulation:tick` へ分離。 |
 | 描画Pipeline | `render:frame` filters、鏡・Shader・Screen | 画面描画だけでなくRenderTarget等の独立描画もあるため、通常Frameの停止条件と分離する。 |
 
 また、Core内にも独立した `requestAnimationFrame` 利用がある。確認例は `src/ui/radial-hold.js`、`src/ui/side-dialog.js`、`src/avatar/face-tracking.js`、`src/offscreen-image.js`、`src/ui/loading-panel.js`、`src/debug.js`。Sample側にも `sample/plugins/night-hotel/index.js` の独自アニメーションループがある。これらはアプリの `renderer.setAnimationLoop` を止めても別に動くため、用途を調べず一律に置き換えない。
 
-特に `frame` Hookには表示用Animationだけでなくゲーム内Clockや物体挙動も混ざっている。単純にHook全体を停止するのではなく、各consumerの更新責務と停止条件を分ける必要がある。
+特に `frame` Hookには表示用Animationだけでなくゲーム内Clockや物体挙動も混ざる。活動判定は描画継続の可否だけを決め、Hook自体の実行は従来どおり描画フレーム内で行う。Simulation/Networkを描画停止で止めないこと、未指定Hookを安全側に扱うことを互換条件とする。
 
 ## 基本モデル
 
@@ -82,7 +80,7 @@ const release = scheduler.keepRendering('avatar-animation');
 release();
 ```
 
-`consume()` は1回分の要求だけを消費し、Leaseが残っていれば `needsFrame` はtrueのままになる。`activeReasons` と `activeLeaseCount` は診断用。単体テストは `test/render-scheduler.test.mjs` に置く。Schedulerの状態はアプリとPlugin contextから利用できる。描画ループ自体の停止・再起動はまだ制御しない。
+`consume()` は1回分の要求だけを消費し、Leaseが残っていれば `needsFrame` はtrueのままになる。`src/render-loop.js` はLoop開始・停止・再開だけを担当し、Schedulerとは責務を分ける。単体テストは `test/render-scheduler.test.mjs` と `test/render-loop.test.mjs` に置く。
 
 継続理由は解放関数を返すLease方式とする。二重解放に安全で、Plugin contextから取得したLeaseはPlugin unload時に解放する。理由文字列はデバッグ表示用であり、正しさの判定には使わない。Leaseの解放漏れを調べられる診断を用意する。
 
@@ -90,8 +88,8 @@ APIの配置はアプリ/Plugin contextに限定する。個々のObjectに汎�
 
 ### 現在の接続範囲
 
-- `app.invalidate()` / Plugin contextの `invalidate()` は描画要求を記録し、Render Pacerのアイドル時計をリセットする。複数回の要求はScheduler内で統合される。
-- `keepRendering(reason)` はLeaseを取得し、Leaseが1つ以上ある間はRender Pacerのアイドル間引きを無効にする。Plugin contextから取得したLeaseはunload時に解放する。
+- `app.invalidate()` / Plugin contextの `invalidate()` は描画要求を記録し、Render Pacerのアイドル時計をリセットして、停止中のLoopを起こす。複数回の要求はScheduler内で統合される。
+- `keepRendering(reason)` はLeaseを取得し、Leaseが1つ以上ある間はLoopを継続する。Plugin contextから取得したLeaseはunload時に解放する。
 - `scheduleAt(time, reason)` / `scheduleIn(delay, reason)` は単調時計（`performance.now()`）に基づく一回限りの描画要求を予約し、取消関数を返す。期限到来時にSchedulerが `invalidate()` を行う。Plugin contextからの予約はunload時に自動取消され、発火済み予約の管理エントリは次の登録時に掃除する。
 - MultiplayerのRemote補間・Avatar Presentationは受信時にinvalidateし、補間または時間依存の見た目が変化している間だけLeaseを保持する。Plugin unload時にもLeaseを解放する。
 - `src/render-loop.js` は要求・Lease・活動中Hookを調べ、不要ならAnimation Loopを停止する。`invalidate()` / 時刻指定予約 / Lease取得は停止中のLoopを再開する。タブ表示復帰、WebGL Context復帰、XR session開始/終了も再評価する。Simulation ClockとNetwork更新は引き続き描画Loopから独立する。XR中はXR側のAnimation Loopを維持する。
@@ -111,13 +109,13 @@ Simulation/NetworkのタイマーがブラウザーやOSにより遅延・停止
 
 ## 移行方針
 
-既存の `frame` Hookをいきなり停止しない。Hook consumerを分類し、次のいずれかへ移す。
+既知の実行時Hookには活動判定を追加した。今後のPluginも含め、フレームHookは次のいずれかの方法で停止条件を明示する。
 
 1. Simulation/Networkの更新なら `simulation:tick` 等へ移す。
 2. 状態変更時だけ必要ならイベントから `invalidate` する。
 3. 毎フレーム進行するアニメーションなら、開始時に継続描画Leaseを取得し、終了・キャンセル・Plugin unload時に解放する。
 4. プレイヤー移動・カメラ補間・Remote補間などは、停止条件と再開条件を明示する。
-5. 毎フレーム実行が本当に必要な既存拡張は、移行期間中の互換経路として扱い、暗黙に永久稼働させない。
+5. 毎フレーム実行が本当に必要な拡張は `active: () => true` またはLeaseを明示する。旧形式で `active` を省略したHookは、互換経路として常時活動扱いになる。
 
 すべての既存consumerと別描画経路を確認するまで、オンデマンド停止を既定に切り替えない。移行中は従来の連続描画モードを保持し、機能単位で比較できるようにする。
 
