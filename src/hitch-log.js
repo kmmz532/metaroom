@@ -17,18 +17,32 @@ export function createHitchLog({ info, onHitch = () => {}, now = () => performan
     // 1フレームの処理を measure で包む。paced は、描画を意図して間引いているか（間隔を判断に使わない）
     measure(frame, { paced = false } = {}) {
       const start = now();
-      frame();
+      let failure = null;
+      try {
+        frame();
+      } catch (error) {
+        failure = error;
+      }
       const end = now();
       const gap = last === null ? 0 : start - last;
       last = start;
       const count = info.programs?.length ?? 0;
-      const entry = { at: Math.round(start), gap: Math.round(gap), work: Math.round(end - start), programs: count - programs, textures: info.memory.textures - textures };
+      const entry = {
+        at: Math.round(start),
+        gap: Math.round(gap),
+        work: Math.round(end - start),
+        programs: count - programs,
+        textures: info.memory.textures - textures,
+        ...(failure ? { error: { name: failure.name || 'Error', message: String(failure.message ?? failure) } } : {})
+      };
       programs = count;
       textures = info.memory.textures;
-      if (entry.work < WORK_MS && (paced || gap < GAP_MS)) return;
-      entries.push(entry);
-      if (entries.length > LIMIT) entries.shift();
-      onHitch(entry);
+      if (failure || entry.work >= WORK_MS || (!paced && gap >= GAP_MS)) {
+        entries.push(entry);
+        if (entries.length > LIMIT) entries.shift();
+        onHitch(entry);
+      }
+      if (failure) throw failure;
     },
     // 隠れたタブから戻ったときなど、間隔を引っかかりと数えない
     skip() {
