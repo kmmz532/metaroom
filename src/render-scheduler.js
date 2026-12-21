@@ -7,11 +7,13 @@ export function createRenderScheduler({
   cancel = (id) => clearTimeout(id)
 } = {}) {
   let requested = false;
+  let disposed = false;
   let nextLeaseId = 0;
   const leases = new Map();
   const scheduled = new Map();
 
   function invalidate() {
+    if (disposed) return false;
     const changed = !requested;
     requested = true;
     onInvalidate();
@@ -19,6 +21,11 @@ export function createRenderScheduler({
   }
 
   function scheduleAt(time, reason = 'scheduled-render') {
+    if (disposed) {
+      const release = () => false;
+      Object.defineProperty(release, 'active', { value: false });
+      return release;
+    }
     if (!Number.isFinite(time)) throw new TypeError('Render deadline must be a finite monotonic timestamp');
     const entry = { reason: String(reason), active: true, timer: null };
     const release = () => {
@@ -31,7 +38,7 @@ export function createRenderScheduler({
     Object.defineProperty(release, 'active', { get: () => entry.active });
     scheduled.set(entry, entry.reason);
     entry.timer = schedule(() => {
-      if (!entry.active) return;
+      if (!entry.active || disposed) return;
       entry.active = false;
       scheduled.delete(entry);
       invalidate();
@@ -47,6 +54,11 @@ export function createRenderScheduler({
   return {
     invalidate,
     keepRendering(reason = 'unspecified') {
+      if (disposed) {
+        const release = () => false;
+        Object.defineProperty(release, 'active', { value: false });
+        return release;
+      }
       const id = ++nextLeaseId;
       leases.set(id, String(reason));
       // A newly acquired lease must wake a stopped renderer before it can continue.
@@ -63,12 +75,26 @@ export function createRenderScheduler({
     scheduleAt,
     scheduleIn,
     consume() {
+      if (disposed) return false;
       const wasRequested = requested;
       requested = false;
       return wasRequested;
     },
+    dispose() {
+      if (disposed) return false;
+      disposed = true;
+      for (const entry of scheduled.keys()) {
+        entry.active = false;
+        if (entry.timer !== null) cancel(entry.timer);
+      }
+      scheduled.clear();
+      leases.clear();
+      requested = false;
+      return true;
+    },
+    get disposed() { return disposed; },
     get needsFrame() {
-      return requested || leases.size > 0;
+      return !disposed && (requested || leases.size > 0);
     },
     get activeReasons() {
       return [...leases.values()];
