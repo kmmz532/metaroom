@@ -273,10 +273,10 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
     report({ recent = 20 } = {}) {
       const data = monitor.data();
       const cell = (s) => (s ? `${s.avg}/${s.p95}/${s.max}` : '-');
-      const lines = ['[perf] avg/p95/max  ms', 'place | frames(paced) | interval | cpu | render | gpu | calls | ktris | scopes'];
+      const lines = ['[perf] avg/p95/max  ms', 'place | frames(paced) | interval | cpu | render | gpu | calls | ktris | renderScopes(avg/max)'];
       for (const [name, p] of Object.entries(data.places)) {
         const tris = p.triangles && `${Math.round(p.triangles.avg / 1000)}/${Math.round(p.triangles.max / 1000)}`;
-        lines.push([name, `${p.frames}(${p.paced})`, cell(p.interval), cell(p.cpu), cell(p.render), cell(p.gpu), p.calls ? `${Math.round(p.calls.avg)}/${p.calls.max}` : '-', tris || '-', cell(p.renderScopes)].join(' | '));
+        lines.push([name, `${p.frames}(${p.paced})`, cell(p.interval), cell(p.cpu), cell(p.render), cell(p.gpu), p.calls ? `${Math.round(p.calls.avg)}/${p.calls.max}` : '-', tris || '-', p.renderScopes ? `${p.renderScopes.avg}/${p.renderScopes.max}` : '-'].join(' | '));
       }
       lines.push(`[longtasks] ${data.longTasks.status} ${data.longTasks.entries.length}`);
       for (const task of data.longTasks.entries.slice(-10)) lines.push(`  ${task.at} ${task.duration}ms`);
