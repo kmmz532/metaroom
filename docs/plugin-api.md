@@ -150,7 +150,7 @@ createPlayer は、今いるエリアの範囲にプレイヤーとカメラを�
 
 物を置いたときと片付けたときに、フック `object:place`（`{ id, def, object }`）と `object:remove`（`{ id }`）を通知する。
 
-`interactable` には `{ action(), stage? }` を登録する。`action()` は、そのときに行える操作（`{ target, interactionBounds?, margin?, reach?, verb, name?, run, available?, opensUi?, approach?, approachRange?, approachTarget?, approachStopDistance? }`）を返し、なければ `null` を返す。複数の操作を出す場合は配列を返す。`target` は位置、または `position`・`getWorldPosition()` を持つオブジェクト、`interactionBounds` は任意のワールド座標の Collider 形式（1個・配列・それらを返す関数）で、指定時は最も近い操作面を距離・向き・接近に使う。上下範囲がない形状には target の高さを使う。`margin` は従来の補正値（通常は形状と重複させない）、`reach` は届く距離（省略すると既定の距離）とする。`approach` を `false` にすると自動接近しない。`approachRange` は自動接近を始める最大距離（既定 2.5 m）、`approachTarget` は実際に近づく立ち位置（位置または `(playerPosition, action) => position`）、`approachStopDistance` はその位置から止まる距離（既定 0.2 m）とする。指定がなければ `target` の届く距離まで近づく。自動接近はプレイヤーの通常移動と当たり判定を使い、手動入力・操作不能・一定時間進めない場合は中止する。直線方向の接近なので、壁や家具で経路が塞がれた場合は経路探索で迂回せず中止する。`stage` は判定の順番を表す。
+`interactable` には `{ action(), stage? }` を登録する。`action()` は、そのときに行える操作（`{ target, interactionBounds?, margin?, reach?, verb, name?, run, available?, opensUi?, approach?, approachRange?, approachTarget?, approachStopDistance?, occlusion? }`）を返し、なければ `null` を返す。複数の操作を出す場合は配列を返す。`target` は位置、または `position`・`getWorldPosition()` を持つオブジェクト、`interactionBounds` は任意のワールド座標の Collider 形式（1個・配列・それらを返す関数）で、指定時は最も近い操作面を距離・向き・接近に使う。上下範囲がない形状には target の高さを使う。操作候補と実行時に、プレイヤーの身体から操作点まで論理Colliderによる遮蔽を確認する。`interactionBounds` のない点がCollider内部にある場合は終端の内部区間を許容する（対象物との所有関係の検証はv2で今後行う）。意図的な非物理操作では `occlusion: false` を指定できる。これは距離・利用条件・Authorityの認可を無効にしない。`margin` は従来の補正値（通常は形状と重複させない）、`reach` は届く距離（省略すると既定の距離）とする。`approach` を `false` にすると自動接近しない。`approachRange` は自動接近を始める最大距離（既定 2.5 m）、`approachTarget` は実際に近づく立ち位置（位置または `(playerPosition, action) => position`）、`approachStopDistance` はその位置から止まる距離（既定 0.2 m）とする。指定がなければ `target` の届く距離まで近づく。自動接近はプレイヤーの通常移動と当たり判定を使い、手動入力・操作不能・一定時間進めない場合は中止する。直線方向の接近なので、壁や家具で経路が塞がれた場合は経路探索で迂回せず中止する。`stage` は判定の順番を表す。
 
 | stage | 判定 |
 |---|---|
@@ -227,7 +227,7 @@ setup(context) {
 | `player:posture` | 判定 | なし。`false` を返すと、しゃがむ・ジャンプなど姿勢を変えない |
 | `player:lie-down` | 判定 | なし。`false` を返すとうつ伏せにならない |
 | `player:stand-from-prone` | 判定 | なし。`false` を返すと、ジャンプのキーでうつ伏せから起きない |
-| `player:colliders` | 書き換え | 当たり判定の配列 `{ minX, maxX, minZ, maxZ, topY?, round?, inner?, height?, minY? }`。`round: true` は範囲に内接する円柱、`inner` はその中央に開いた穴の半径、`topY` は乗れる高さ（0.12 m以下の段差は歩いたまま上り下りする）、`height` と `minY` は投げた物に対する上端と下端とする（`height` を省略すると `topY`、それもなければ上に限りがない壁） |
+| `player:colliders` | 書き換え | 当たり判定の配列 `{ minX, maxX, minZ, maxZ, topY?, round?, inner?, height?, minY?, blocksInteraction? }`。`round: true` は範囲に内接する円柱、`inner` はその中央に開いた穴の半径、`topY` は乗れる高さ（0.12 m以下の段差は歩いたまま上り下りする）、`height` と `minY` は投げた物に対する上端と下端とする（`height` を省略すると `topY`、それもなければ上に限りがない壁）。`blocksInteraction: false` は移動衝突を維持したまま操作の遮蔽から外す |
 | `player:supports` | 書き換え | 乗れる箱（`topY` を持つもの）の配列 |
 | `player:pose-context` | 書き換え | 自分のアバターの姿勢に渡す状態（`heldRight`・`penGrip`・`tremor` など）。`heldAim` は物を持つ腕の向き `[左右, 上下, 傾き]`（ラジアン）で、利用者がキーで変えた値が入る。ほかの参加者へは自動で送信する |
 | `player:remote-pose-context` | 書き換え | 参加者のアバターの姿勢に渡す状態と、受け取った動作 `action`。`player:pose-context` で加えた項目は、ここでも `action` から加える |

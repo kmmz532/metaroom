@@ -85,10 +85,16 @@ test('baseline jump under deck is capped by ceiling', () => {
   assert.equal(actor.position.y, 0);
 });
 
-test('baseline current A2 gap: a wall should hide the action on the opposite side', { todo: 'current action selection does not check occlusion' }, () => {
-  const { actor, interaction } = createHeadlessBaseline();
+test('baseline wall hides the action on the opposite side but the switch remains usable from the front', () => {
+  const { actor, interaction, world } = createHeadlessBaseline();
   actor.position.set(...PROBES.switchBehindWall);
   assert.equal(interaction.find()?.name, undefined);
+  assert.equal(interaction.run(), null);
+  assert.equal(world.isOpen(), false);
+  actor.position.set(...PROBES.switchFront);
+  assert.equal(interaction.find()?.name, 'Switch');
+  assert.equal(interaction.run()?.name, 'Switch');
+  assert.equal(world.isOpen(), true);
 });
 
 test('baseline normal walking reaches the upper floor and returns by the stairs', () => {

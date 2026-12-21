@@ -70,6 +70,8 @@ src/
 
 移行済み: 汎用のCollider形状・接触解決は `src/physics/collision.js` に配置する。Player、AI、ボール、家具移動などから直接利用し、Player固有の移動制御は `src/player/movement.js` に残す。旧配置向けの転送ファイルは追加せず、同じリポジトリ内の呼び出し元を移行した。
 
+線分問い合わせは同じディレクトリの `ColliderQuery`、操作点・距離・遮蔽条件は `src/interaction/interaction-reach.js` の `InteractionReach` が担当する。Actor・UI・入力の所有者は従来のPlayer側に残し、計算と操作制御を分離している。将来の論理Object登録・寿命管理は別の責務として実装する。
+
 ## 4. Client / Runtime / Server
 
 - **Client**：入力、表示、UI、ローカル予測。

@@ -27,7 +27,15 @@ Object / Entityが持つ論理形状からSpatial Query用の形状を生成す�
 4. 自動接近を選んだ場合、形状の内部ではなく到達可能なApproach Poseに通常のCharacter Controllerで移動する。対象の移動・破棄、エリア変更、手動操作、中断で取り消す。
 5. 到着時に対象のID・Version、距離、遮蔽、条件を再検証する。共有状態を変更する操作はAuthorityでも検証し、見えているという理由だけで許可しない。
 
-候補の順位は `src/interaction/actions.js` で直接操作（通常、fallback）、自動接近（通常、fallback）を区別する。同じ区分内で距離・向きを比較する。明示的な `first` / `override` は従来の優先規則を維持する。この順位付けは実装済み（`test/actions-facing.test.mjs`）だが、遮蔽・到達姿勢・対象の寿命の統一は未完了。
+候補の順位は `src/interaction/actions.js` で直接操作（通常、fallback）、自動接近（通常、fallback）を区別する。同じ区分内で距離・向きを比較する。明示的な `first` / `override` は従来の優先規則を維持する。この順位付けは実装済み（`test/actions-facing.test.mjs`）。
+
+### 実装済みの境界
+
+- `physics/ColliderQuery`（`src/physics/collider-query.js`）：現在の論理Colliderへ線分問い合わせを行う。矩形・円柱・中空円柱・厚みのない面を扱い、描画やキャラクターに依存しない。
+- `interaction/InteractionReach`（`src/interaction/interaction-reach.js`）：Actorの位置、操作点・形状、身体の高さを用いた距離と遮蔽条件。プレイヤーUI・入力・移動開始は `player/player-interaction.js` に残す。
+- 候補選択、接近中、実行直前で遮蔽を確認する。点アンカーがColliderの内部にある場合のみ終端区間を許容する。明示的な操作形状では面までの線分を確認する。意図的な非物理操作には `occlusion: false`、移動衝突のみのColliderには `blocksInteraction: false` を指定できる。
+
+この方式は現在のCollider契約を使う初期実装である。点アンカーとColliderの所有者を識別しないため、同じCollider内部の点や裏面の操作制約を完全には表現できない。高さは姿勢による近似であり、手の可動範囲ではない。到達可能なApproach Pose、対象ID・Version・寿命、Authority検証、実機の操作感は未完了。
 
 ### 操作別の調整
 

@@ -3,9 +3,24 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { createHooks, createRegistries } from '../src/plugins.js';
 import { closestInteractionPoint } from '../src/interaction/geometry.js';
+import { InteractionReach } from '../src/interaction/interaction-reach.js';
 import { createPlayerInteraction } from '../src/player/player-interaction.js';
 
 const box = { minX: 2, maxX: 6, minZ: -1, maxZ: 1, minY: 0, height: 1 };
+
+test('reach geometry is usable without a player or UI and follows actor posture', () => {
+  const position = { x: 0, y: 0, z: 0 };
+  const obstruction = { minX: .4, maxX: .6, minZ: -1, maxZ: 1, minY: 0, height: .6 };
+  const action = { target: { x: 1, y: 1, z: 0 } };
+  let height = 1;
+  const reach = new InteractionReach({ position: () => position, reachHeight: () => height, colliders: () => [obstruction] });
+  assert.equal(reach.distanceTo(action.target, action), 1);
+  assert.equal(reach.hasClearReach(action), true);
+  height = .1;
+  assert.equal(reach.hasClearReach(action), false);
+  position.y = 3;
+  assert.equal(reach.distanceTo(action.target, action), Infinity);
+});
 test('interaction point follows the closest collider surface, not its origin', () => {
   const point = new THREE.Vector3();
   const player = new THREE.Vector3(1, 0, .8);
@@ -17,15 +32,15 @@ test('interaction point follows the closest collider surface, not its origin', (
   assert.deepEqual(closestInteractionPoint(player, [high, box], point).toArray(), [2, 0, .8]);
 });
 
-function setup(action) {
+function setup(action, { colliders = () => [], stage } = {}) {
   const old = globalThis.document;
   globalThis.document = { getElementById: () => null };
   try {
     const hooks = createHooks(), registries = createRegistries(hooks);
     const group = new THREE.Group();
-    registries.register('interactable', 'test', { action: () => action });
+    registries.register('interactable', 'test', { stage, action: () => action });
     const interaction = createPlayerInteraction({ host: { registries }, hooks, t: key => key, bindings: {},
-      group, sitState: {}, seats: () => [], isBlocked: () => false });
+      group, sitState: {}, seats: () => [], colliders, isBlocked: () => false });
     return { interaction, group, hooks };
   } finally { globalThis.document = old; }
 }
@@ -74,4 +89,36 @@ test('auto approach cannot execute after the target moves away or a portal chang
   interaction.run();
   hooks.emit('portal:enter', {});
   assert.equal(interaction.isApproaching(), false);
+});
+
+test('a moving obstruction cancels approach before the action can run', () => {
+  const blockers = [];
+  let used = 0;
+  const action = { target: { x: 2.2, y: 1, z: 0 }, approachTarget: { x: 1, z: 0 }, reach: 1.25, run: () => used++ };
+  const { group, interaction } = setup(action, { colliders: () => blockers });
+  assert.equal(interaction.run(), action);
+  assert.equal(interaction.isApproaching(), true);
+  blockers.push({ minX: 1.2, maxX: 1.4, minZ: -1, maxZ: 1, minY: 0, height: 2 });
+  group.position.x = 1;
+  interaction.update();
+  assert.equal(interaction.isApproaching(), false);
+  assert.equal(used, 0);
+  blockers.length = 0;
+  assert.equal(interaction.run(), action);
+  assert.equal(used, 1);
+});
+
+test('first stage and a selection filter cannot bypass occlusion', () => {
+  const wall = { minX: .4, maxX: .6, minZ: -1, maxZ: 1, minY: 0, height: 2 };
+  let used = 0;
+  const action = { target: { x: 1, y: 1, z: 0 }, run: () => used++ };
+  const { hooks, interaction } = setup(action, { stage: 'first', colliders: () => [wall] });
+  assert.equal(interaction.find(), null);
+  hooks.filter('action:select', () => action);
+  assert.equal(interaction.find(), null);
+  assert.equal(interaction.run(), null);
+  assert.equal(used, 0);
+  action.occlusion = false;
+  assert.equal(interaction.run(), action);
+  assert.equal(used, 1);
 });

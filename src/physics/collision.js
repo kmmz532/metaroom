@@ -6,12 +6,15 @@
 //   topY: the height an actor can stand on
 //   height: the physical top, for objects that can fly over (defaults to topY; omitted means endless)
 //   minY: the physical bottom, for objects that can pass below (defaults to endless)
-const circleOf = (box) => ({
+//   blocksInteraction: false excludes the collider from interaction occlusion, not movement
+export const circleOf = (box) => ({
   x: (box.minX + box.maxX) / 2,
   z: (box.minZ + box.maxZ) / 2,
   r: (box.maxX - box.minX) / 2,
   inner: box.inner ?? 0
 });
+export const colliderBottom = (box) => box.minY ?? -Infinity;
+export const colliderTop = (box) => box.height ?? box.topY ?? Infinity;
 // Distance from the centre, and whether the open middle is the nearer way out of the rim.
 function rimSide(pos, c) {
   const distance = Math.hypot(pos.x - c.x, pos.z - c.z);
@@ -67,8 +70,8 @@ export function resolveBoxXZ(pos, box, radius) {
 // Returns the contact normal { x, y, z }, or null when they do not touch.
 export function resolveSphere(pos, radius, box) {
   if (!overlapsBoxXZ(pos, box, radius)) return null;
-  const bottom = box.minY ?? -Infinity;
-  const top = box.height ?? box.topY ?? Infinity;
+  const bottom = colliderBottom(box);
+  const top = colliderTop(box);
   if (pos.y - radius >= top || pos.y + radius <= bottom) return null;
   let x, z, sideX, sideZ, sideDepth;
   if (box.round) {

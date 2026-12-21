@@ -1,64 +1,29 @@
 // 近くの操作（調べる・座るなど）。登録先 interactable から近くの操作を選び、案内のボタンに出す。
 // 操作 interact（右クリック・キー）で実行する。座っている間は、座ったまま使える操作（seatedOk）だけを、短い届く距離で選ぶ
 import * as THREE from 'three';
-import { closestInteractionPoint } from '../interaction/geometry.js';
+import { InteractionReach, finitePoint, positionOf } from '../interaction/interaction-reach.js';
 import { keyLabel } from '../input/key-bindings.js';
 import { createActions } from '../interaction/actions.js';
 import { keyCapIcon, mouseRightIcon, renderActionPrompt } from '../ui/action-prompt.js';
 
-// Interactions are local to a floor. Keep horizontal reach for ordinary objects,
-// but reject targets on another storey before they can be selected or approached.
-export function interactionDistance(player, target, maxVerticalDistance = 1.75) {
-  if (!player || !target ||
-      ![player.x, player.y, player.z, target.x, target.y, target.z].every(Number.isFinite)) return Infinity;
-  if (Math.abs(target.y - player.y) > maxVerticalDistance) return Infinity;
-  return Math.hypot(target.x - player.x, target.z - player.z);
-}
-
 export function createPlayerInteraction(
-  { host, hooks, t, bindings, group, sitState, sitting, seats, spatial = null, isBlocked, camera, view, firstPerson, secondPerson },
+  { host, hooks, t, bindings, group, sitState, sitting, seats, spatial = null, colliders = () => [], reachHeight = () => 1, isBlocked, camera, view, firstPerson, secondPerson },
   { button = 'btn-action', standButton = 'btn-sit-sub', reach = 1.5, seatedReach = 0.9, approachRange = 2.5, seats: seatActions = true } = {}
 ) {
   const buttonElement = document.getElementById(button);
   const standElement = document.getElementById(standButton);
   const pointA = new THREE.Vector3();
   const pointB = new THREE.Vector3();
-  const finitePoint = (point) =>
-    point && Number.isFinite(point.x) && Number.isFinite(point.y) && Number.isFinite(point.z);
+  const reachQuery = new InteractionReach({ position: () => group.position, reachHeight, colliders });
   const finitePlayerPosition = () => finitePoint(group.position);
-  const positionOf = (target, out) => {
-    if (typeof target === 'function') target = target();
-    if (!target) return null;
-    if (typeof target.getWorldPosition === 'function') {
-      const point = target.getWorldPosition(out) ?? out;
-      return finitePoint(point) ? point : null;
-    }
-    const p = target.position ?? target;
-    if (!p || typeof p !== 'object') return null;
-    const z = p.wz ?? p.z;
-    if (!Number.isFinite(p.x) || !Number.isFinite(z)) return null;
-    // Seats describe their world-space height as seatY rather than y.
-    const y = Number.isFinite(p.y) ? p.y : Number.isFinite(p.seatY) ? p.seatY : 0;
-    return out.set(p.x, y, z);
-  };
-  const actionPoint = (target, action, out) => {
-    if (action?.interactionBounds == null) return positionOf(target, out);
-    const bounds = typeof action.interactionBounds === 'function' ? action.interactionBounds() : action.interactionBounds;
-    const anchor = positionOf(target, out);
-    return closestInteractionPoint(group.position, bounds, out, anchor?.y ?? 0);
-  };
-  const distanceTo = (target, action) => {
-    const p = actionPoint(target, action, pointA);
-    if (!p || !finitePlayerPosition()) return Infinity;
-    return interactionDistance(group.position, p);
-  };
+  const distanceTo = (target, action) => reachQuery.distanceTo(target, action);
   const icon = () =>
     bindings.interact ? keyCapIcon(keyLabel(bindings.interact)) : mouseRightIcon(t('metaroom.player.rightClick'));
   // カメラの向き（水平）と、プレイヤーから target への向きがなす角の余弦
   const look = new THREE.Vector3();
   const facing = (target, action) => {
     if (!camera) return 1;
-    const p = actionPoint(target, action, pointB);
+    const p = reachQuery.point(target, action, pointB);
     if (!p) return 1;
     camera.getWorldDirection(look);
     if (!finitePlayerPosition()) return 1;
@@ -69,6 +34,10 @@ export function createPlayerInteraction(
   };
   const activeReach = () => (sitState.active ? seatedReach : reach);
   const canAct = () => !isBlocked() && (!sitState.active || sitState.phase === 'seated') && hooks.check('action:enabled');
+  const acceptAction = (action) =>
+    (!sitState.active || action.seatedOk) && hooks.applyFilters('action:accept', true, action) && reachQuery.hasClearReach(action);
+  const eligible = (action) =>
+    action.available?.() !== false && hooks.check('action:find') && acceptAction(action);
   const finder = createActions({
     facing,
     registries: host.registries,
@@ -76,7 +45,7 @@ export function createPlayerInteraction(
     distanceTo,
     reach: activeReach,
     approachRange,
-    accept: (action) => (!sitState.active || action.seatedOk) && hooks.applyFilters('action:accept', true, action),
+    accept: acceptAction,
     // 椅子へ歩いている間・座る途中・立つ途中は、操作を選ばない
     canAct,
     onChange(action) {
@@ -90,7 +59,7 @@ export function createPlayerInteraction(
   const approachPosition = (state, out) => {
     let target = state.action.approachTarget;
     if (typeof target === 'function') target = target(group.position, state.action);
-    return target == null ? actionPoint(state.action.target, state.action, out) : positionOf(target, out);
+    return target == null ? reachQuery.point(state.action.target, state.action, out) : positionOf(target, out);
   };
   const remaining = (state, out) => {
     const p = approachPosition(state, out);
@@ -99,7 +68,7 @@ export function createPlayerInteraction(
     return Number.isFinite(distance) ? distance - state.stopDistance : Infinity;
   };
   function faceTarget(action) {
-    const p = actionPoint(action.target, action, pointB);
+    const p = reachQuery.point(action.target, action, pointB);
     if (!p || !finitePlayerPosition()) return;
     if (Math.hypot(p.x - group.position.x, p.z - group.position.z) < 1e-6) return;
     const yaw = Math.atan2(p.x - group.position.x, p.z - group.position.z);
@@ -118,11 +87,13 @@ export function createPlayerInteraction(
       return null;
     }
     const action = finder.find();
-    if (!action) return null;
+    if (!action || !eligible(action)) return null;
     const margin = action.margin ?? 0;
     const limit = action.reach ?? activeReach();
     const effectiveDistance = distanceTo(action.target, action) - margin;
+    if (!Number.isFinite(effectiveDistance)) return null;
     if (action.approach !== false && effectiveDistance > limit && !sitState.active) {
+      if (effectiveDistance > (action.approachRange ?? approachRange)) return null;
       const customTarget = action.approachTarget !== undefined && action.approachTarget !== null;
       const requestedStop = Number(action.approachStopDistance);
       const state = {
@@ -154,7 +125,7 @@ export function createPlayerInteraction(
       approaching = null;
       return move;
     }
-    if (!canAct() || sitState.active || approaching.action.available?.() === false) {
+    if (!canAct() || sitState.active || !eligible(approaching.action)) {
       approaching = null;
       return move;
     }
@@ -219,16 +190,14 @@ export function createPlayerInteraction(
       const action = finder.update();
       const state = approaching;
       if (state) {
-        if (!canAct() || isBlocked() || sitState.active) {
+        if (!canAct() || sitState.active || !eligible(state.action)) {
           approaching = null;
         } else {
           const left = remaining(state, pointB);
           if (left <= 0.02) {
             approaching = null;
             const distance = distanceTo(state.action.target, state.action) - (state.action.margin ?? 0);
-            if (distance <= (state.action.reach ?? activeReach()) &&
-                state.action.available?.() !== false && hooks.check('action:find') &&
-                hooks.applyFilters('action:accept', true, state.action)) execute(state.action);
+            if (distance <= (state.action.reach ?? activeReach())) execute(state.action);
           } else {
             state.elapsed += Math.max(0, dt);
             if (left < state.lastRemaining - 0.004) state.stalled = 0;

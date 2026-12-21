@@ -38,7 +38,7 @@ export function createHeadlessBaseline() {
   try {
     globalThis.document = { getElementById: () => null };
     interaction = createPlayerInteraction({ host, hooks, t: key => key, bindings: {}, group: actor,
-      sitState, sitting, seats: () => world.areas[portals.area()].seats, spatial, isBlocked: () => false });
+      sitState, sitting, seats: () => world.areas[portals.area()].seats, spatial, colliders: areas.colliders, isBlocked: () => false });
   } finally {
     if (old === undefined) delete globalThis.document;
     else globalThis.document = old;
