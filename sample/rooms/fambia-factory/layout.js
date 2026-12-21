@@ -73,3 +73,10 @@ export function connectFactoryConveyor(layout, id, from, to) {
   layout.conveyors.push(route);
   return route;
 }
+// Resolve a grid cell to its occupying machine. Useful for hover/selection tools.
+export function getFactoryMachineAt(layout, cell) {
+  if (!layout?.machines || !layout?.occupied || !validCell(cell)) return null;
+  const machineId = layout.occupied[keyOf(cell)];
+  const machine = machineId ? layout.machines[machineId] : null;
+  return machine ? { machine, cell: { x: cell.x, z: cell.z } } : null;
+}
