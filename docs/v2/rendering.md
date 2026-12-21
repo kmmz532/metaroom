@@ -1,6 +1,6 @@
 # Rendering — オンデマンド描画と部分更新
 
-**状態: オンデマンド停止・再開を実装し、既知のCore / SampleフレームHookに活動判定を追加済み。** `src/render-loop.js` が `renderer.setAnimationLoop()` の開始・停止・再開を管理し、描画要求・継続Lease・活動中Hookがなくなると次のフレーム後に停止する。`active` 未指定の新しいHookは安全側に倒して常時活動扱いとなるため、追加Pluginにも互換性を保つ一方、未移行Hookが停止を妨げる。実機での省電力・再開経路の検証は継続する。
+**状態: Animation Loopの停止・再開を実装済み。** `src/render-loop.js` が `renderer.setAnimationLoop()` の開始・停止・再開を管理し、描画要求・継続Lease・活動中Hookがなくなると次のフレーム後に停止する。`active` 未指定の旧Hookは互換性のため常時活動扱いとなる。Sampleの共有展示ポーリングは `simulation:tick` へ分離済み。表示中のPortal Gate、噴水、展示物など実際に動く環境アニメーションはLoopを継続する。Debug表示の `hooks` 欄で、継続理由となっているHookカテゴリを確認できる。実機での静止停止・再開・省電力検証は継続する。
 
 ## 設定画面との関係
 
