@@ -359,7 +359,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
         if (!active) inferenceStart = null;
         inferenceBadge.hidden = !inferenceDisplay;
         if (!inferenceBadge.hidden) inferenceSummary.textContent = `${displayName()} · ${brain.model().label} · ${active ? `${t('aiCompanion.debug.inferring')} ${((performance.now()-inferenceStart)/1000).toFixed(1)} s` : brain.status()} · LLM ${acceptedCount}/${decisionCount} · ${lastDecision}`;
-      });
+      }, { active: () => inferenceDisplay });
       hooks.filter('settings:debug', items => [...items, {type:'toggle',label:t('aiCompanion.debug.inferenceDisplay'),value:()=>inferenceDisplay,set:value=>savePref(pref('inferenceDisplay'),(inferenceDisplay=value))}]);
       context.settings.addSection({
         id: 'ai-companion',
