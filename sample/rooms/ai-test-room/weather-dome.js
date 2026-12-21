@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 
-export function installWeatherDome({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, trim, colliders, nameplate, shared }) {
+export function installWeatherDome({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, trim, colliders, nameplate, shared, isNearby = () => true }) {
   // C: a weather dome in the north-east corner, opposite the rest alcove.
   // Four seasons share one terrarium: falling petals, rain, leaves or snow
   // change the tree and ground with them, and the wind can be raised or the
@@ -252,8 +252,10 @@ export function installWeatherDome({ x, z, group, box, material, canvasTexture, 
       reach: 0.6, name: name(), verb: verb(), run
     }));
   }
+  const domePosition = { x: x + dome.x, z: z + dome.z };
+  const weatherActive = () => group.visible && isNearby(domePosition);
   hooks.on('frame', dt => {
-    if (!group.visible) return;
+    if (!weatherActive()) return;
     weatherTime += dt;
     foliage.rotation.z = Math.sin(weatherTime * 1.3) * 0.025 * (1 + wind * 2);
     const rainbowTarget = weather === 1 && precipitating ? 0.72 : 0;
@@ -270,6 +272,6 @@ export function installWeatherDome({ x, z, group, box, material, canvasTexture, 
       if (particlePositions[i * 3 + 1] < 0.02) scatter(i, true);
     }
     particleGeometry.attributes.position.needsUpdate = true;
-  }, { active: () => group.visible });
+  }, { active: weatherActive });
   nameplate(dome.x, 0.4, dome.z + 1.32);
 }
