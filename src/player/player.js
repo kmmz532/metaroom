@@ -120,6 +120,10 @@ export function createPlayer(
   const { t, scene, camera, renderer, host, hooks, showToast, controls } = app;
   const pref = (key) => prefPrefix + key;
   const lifecycleListeners = [];
+  const hookDisposers = [];
+  const registrationDisposers = [];
+  let disposePlayerMenu = null;
+  let disposePlayerSettings = null;
   const listen = (target, type, handler, options) => {
     target.addEventListener(type, handler, options);
     lifecycleListeners.push(() => target.removeEventListener(type, handler, options));
@@ -226,19 +230,19 @@ export function createPlayer(
       if (host.registries.of('keybind').has(id) || keys[id] === null) continue;
       // keys[id] はキーの文字列か { key, label, group }（省略した値は既定のまま）
       const custom = typeof keys[id] === 'string' ? { key: keys[id] } : (keys[id] ?? {});
-      host.registries.register('keybind', id, {
+      registrationDisposers.push(host.registries.register('keybind', id, {
         key: key,
         label: t(`metaroom.player.keys.${label}`),
         group: t(`metaroom.player.keys.group.${keyGroup}`),
         ...custom
-      });
+      }));
     }
   }
   // keys に既定にない ID を { key, label, group } で渡すと、そのキー操作も登録する（crouch など、既定でキーのない操作）
   if (commands)
     for (const [id, value] of Object.entries(keys))
       if (!(id in KEYBINDS) && value?.key && !host.registries.of('keybind').has(id))
-        host.registries.register('keybind', id, { group: t('metaroom.keys.group.other'), ...value });
+        registrationDisposers.push(host.registries.register('keybind', id, { group: t('metaroom.keys.group.other'), ...value }));
   const { bindings } = controls;
   // 2回押しで走るキーは、1人称では前だけ、ほかの視点ではどの方向でもよい（体が進む向きへ回るため）。
   // 走るキー（Ctrl など）は、写真モード以外ではブラウザーの既定の動作を止める
@@ -250,7 +254,7 @@ export function createPlayer(
     ...keyboardOptions
   });
   // ダイアログを開くと keyup が届かず、押したままの扱いになるため、すべて離した扱いにする
-  hooks.on('dialog:open', () => keyboard.releaseKeys());
+  hookDisposers.push(hooks.on('dialog:open', () => keyboard.releaseKeys()));
   let heldHintShown = false;
   const heldAim = createHeldAim({
     current: handItems.current,
@@ -314,7 +318,7 @@ export function createPlayer(
       : null;
   const touchUi = createTouchUi();
   listen(renderer.domElement, 'wheel', (e) => view.zoom(Math.exp(e.deltaY * 0.0012)), { passive: true });
-  hooks.on('look:rotate', ({ dx, dy }) => rotateView(dx, dy));
+  hookDisposers.push(hooks.on('look:rotate', ({ dx, dy }) => rotateView(dx, dy)));
   // 透け眉（前髪越しに眉毛を見せる）と、1人称の腕の表示
   const display = {
     brow: loadPref(pref('brow-overlay'), false, undefined, { share: 'brow-overlay' }),
@@ -590,7 +594,7 @@ export function createPlayer(
 
   // 写真モードで、移動・上下のキーがカメラを動かすか（キー photoAvatar を押している間は本人を動かす）
   const movesCamera = () => photo.state.active && !photo.state.movesAvatar && !keyboard.bindingHeld('photoAvatar');
-  hooks.filter('input:command', (ok, id) => ok && !(id === 'jump' && movesCamera()));
+  hookDisposers.push(hooks.filter('input:command', (ok, id) => ok && !(id === 'jump' && movesCamera())));
 
   // ---- 操作（command） ----
   const COMMANDS = {
@@ -610,7 +614,7 @@ export function createPlayer(
   if (commands) {
     const overrides = typeof commands === 'object' ? commands : {};
     for (const [id, run] of Object.entries({ ...COMMANDS, ...overrides })) {
-      if (run && !host.registries.of('command').has(id)) host.registries.register('command', id, run);
+      if (run && !host.registries.of('command').has(id)) registrationDisposers.push(host.registries.register('command', id, run));
     }
   }
 
@@ -644,8 +648,8 @@ export function createPlayer(
 
   // ---- アクションメニュー ----
   // メニューを閉じたら視点のポインターロックを戻し、移動のキーはメニューの数字キーの処理から除く
-  hooks.on('menu:relock', () => void look.requestLock());
-  hooks.filter('menu:movement-key', (moving, code) => moving || keyboard.isMovementKey(code));
+  hookDisposers.push(hooks.on('menu:relock', () => void look.requestLock()));
+  hookDisposers.push(hooks.filter('menu:movement-key', (moving, code) => moving || keyboard.isMovementKey(code)));
   const facePreview = createFacePreview({
     renderer,
     scene,
@@ -658,7 +662,7 @@ export function createPlayer(
   });
 
   if (menu)
-    registerPlayerMenu({
+    disposePlayerMenu = registerPlayerMenu({
       host,
       t,
       avatar,
@@ -685,7 +689,7 @@ export function createPlayer(
 
   // ---- 設定画面 ----
   if (settings)
-    registerPlayerSettings({
+    disposePlayerSettings = registerPlayerSettings({
       host,
       t,
       order: settingsOrder,
@@ -983,6 +987,10 @@ export function createPlayer(
         try { fn(); } catch (error) { failures.push(error); }
       };
       attempt(stopPresentationActivity);
+      attempt(() => disposePlayerMenu?.());
+      attempt(() => disposePlayerSettings?.());
+      for (const off of hookDisposers.splice(0).reverse()) attempt(off);
+      for (const off of registrationDisposers.splice(0).reverse()) attempt(off);
       attempt(() => areaWarmup.dispose?.());
       attempt(() => playerInput?.dispose?.());
       attempt(() => joystick?.dispose?.());
