@@ -28,9 +28,9 @@ WebSGはThird Room専用に閉じたAPIではなく、他の3Dアプリケーシ
 
 そのため、自分でサーバーを運営せずに利用することはできるが、通常のマルチユーザー利用が完全にサーバー不要というわけではない。
 
-## MetaRoomとの関係
+## Metaroomとの関係
 
-| 観点 | Third Room | MetaRoom v2の方向 |
+| 観点 | Third Room | Metaroom v2の方向 |
 | --- | --- | --- |
 | World内拡張 | WebSG（JS / WASM） | Script / Plugin |
 | 3D形式 | glTF 2.0 | World / Asset形式を検討 |
@@ -39,7 +39,7 @@ WebSGはThird Room専用に閉じたAPIではなく、他の3Dアプリケーシ
 | 拡張単位 | Scene・Script中心 | Core / Plugin / Plugin Pack / Library |
 | 実行形態 | Matrixを利用するネットワーク構成 | Local単独実行から開始する構成 |
 
-## MetaRoomで参考にする点
+## Metaroomで参考にする点
 
 - **WebSG**：Scene操作API、Component、Query、Lifecycle Hookの設計。
 - **glTF拡張**：標準形式を維持しながらRuntime固有情報を追加する方法。
