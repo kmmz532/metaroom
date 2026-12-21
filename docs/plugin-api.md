@@ -80,6 +80,8 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 | `hooks` | フック（後述） |
 | `on(name, fn)`・`emit(name, ...args)` | `hooks.on`・`hooks.emit` と同じ |
 | `onDispose(fn)` | プラグインを外すときに呼ぶ処理を追加する |
+| `invalidate()` | 画面に変更があったことを知らせ、描画ペーサーを操作直後の頻度へ戻す。複数回の要求はまとめられる |
+| `keepRendering(reason)` | アニメーションなどが続く間、描画ペーサーをアクティブ頻度に保つ。解放関数を返し、Plugin unload時には自動で解放する |
 | `use(plugin, options)` | ほかのプラグインを登録する。metaroom のプラグインに、このプラグインの設定を渡して使うときなどに使用する。登録したプラグインは、このプラグインを外すときに一緒に外す |
 | `menu.add(group, item)` | アクションメニューに項目を追加する。最上位は `root`。項目の `menu` に別のグループ名を指定すると、そのグループの項目を子の階層に並べる。`order`（既定 50）の順に並ぶ。関数を登録すると、開くたびに呼んで項目を得る。`range: { min, max, step?, value(), onChange(value), format?(value) }` を指定すると、選択後に円周のドラッグで数値を調整できる。`value()` は現在値を返し、`onChange` は範囲内に丸めて刻みに揃えた値を受け取る。矢印キー・Home・Endでも操作できる |
 | `colliders.add(fn)` | 当たり判定を返す関数を追加する |
