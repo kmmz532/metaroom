@@ -88,6 +88,11 @@ export function createLoadingPanel({ stages, names, log = () => {}, parent = doc
       label.textContent = `${names[stage]}（${Math.round(done * 100)}%）`;
       detail.textContent = text;
       bar.style.width = `${done * 100}%`;
+    },
+    dispose() {
+      el.remove();
+      currentStage = null;
+      timings = {};
     }
   };
 }
