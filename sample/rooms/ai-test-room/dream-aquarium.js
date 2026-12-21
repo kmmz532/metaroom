@@ -302,6 +302,6 @@ export function installDreamAquarium({ x, z, group, box, material, canvasTexture
       }
       foodGeometry.attributes.position.needsUpdate = true;
     }
-  });
+  }, { active: () => group.visible });
   nameplate(tank.x, 0.4, tank.z + 0.87);
 }
