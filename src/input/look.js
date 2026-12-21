@@ -36,6 +36,7 @@ export function createLookInput({
   const prefersDrag = navigator.maxTouchPoints > 1 && /iPad|Mac/i.test(navigator.platform);
   let pointer = null;
   let primary = false;
+  let disposed = false;
   function endPrimary() {
     if (!primary) return;
     primary = false;
@@ -53,12 +54,14 @@ export function createLookInput({
     document.body.classList.toggle('look-cursor-hidden', hidden);
   }
   async function requestLock() {
+    if (disposed) return;
     if (prefersDrag || !canvas.requestPointerLock) return hideCursor(true);
     try {
       await canvas.requestPointerLock();
     } catch {
       hideCursor(true);
     }
+    if (disposed && locked()) document.exitPointerLock();
   }
   const locked = () => document.pointerLockElement === canvas;
   listen(document, 'pointerlockerror', () => hideCursor(true));
@@ -120,6 +123,8 @@ export function createLookInput({
     // ピンチの終わりなど、ドラッグをやめさせるとき
     cancel: () => { endPrimary(); pointer = null; },
     dispose() {
+      if (disposed) return false;
+      disposed = true;
       const id = pointer;
       endPrimary();
       pointer = null;
@@ -129,6 +134,7 @@ export function createLookInput({
       if (locked()) document.exitPointerLock();
       hideCursor(false);
       for (const remove of listeners.splice(0).reverse()) remove();
+      return true;
     },
     setSensitivity(value) {
       state.sensitivity = value;
