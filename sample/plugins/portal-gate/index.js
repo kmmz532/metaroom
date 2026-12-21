@@ -44,7 +44,7 @@ export default function portalGate({ showView = true } = {}) {
           const mounts = [-0.18, 0.18].map((x) => [x, centre + (height / 2) * Math.sqrt(1 - (x / (width / 2)) ** 2)]);
           group.add(createSign({ bottom: centre + height / 2 + 0.14, mounts, color, ...sign }));
         }
-        const gate = { uniforms: material.uniforms, url: view ? context.assets.url(view) : null, state: 'idle' };
+        const gate = { uniforms: material.uniforms, url: view ? context.assets.url(view) : null, state: 'idle', object: group };
         // The picture is fetched the first time the gate is drawn.
         surface.onBeforeRender = () => {
           if (!showView || !gate.url || gate.state !== 'idle') return;
@@ -58,6 +58,10 @@ export default function portalGate({ showView = true } = {}) {
         gates.push(gate);
         return group;
       }
+      const visibleInTree = (object) => {
+        for (let node = object; node; node = node.parent) if (!node.visible) return false;
+        return true;
+      };
       context.hooks.on('frame', (dt) => {
         for (const { uniforms, state } of gates) {
           uniforms.time.value += dt;
@@ -65,7 +69,7 @@ export default function portalGate({ showView = true } = {}) {
           const step = dt / FADE_SECONDS;
           uniforms.viewAmount.value += THREE.MathUtils.clamp(target - uniforms.viewAmount.value, -step, step);
         }
-      });
+      }, { active: () => gates.some(({ object }) => visibleInTree(object)) });
       return { create, showsView: () => showView, setShowView: (on) => { showView = Boolean(on); } };
     }
   };
