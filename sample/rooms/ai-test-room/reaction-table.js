@@ -351,9 +351,35 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
   };
 
   // A host-local creative checkpoint preserves full simulation precision.
+  // Display the saved composition beside the live field without changing simulation state.
+  const checkpointCanvas = document.createElement('canvas');
+  checkpointCanvas.width = SIZE;
+  checkpointCanvas.height = SIZE;
+  const checkpointCtx = checkpointCanvas.getContext('2d');
+  const checkpointImage = checkpointCtx.createImageData(SIZE, SIZE);
+  const checkpointTexture = new THREE.CanvasTexture(checkpointCanvas);
+  checkpointTexture.colorSpace = THREE.SRGBColorSpace;
+  const checkpointPreview = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.36, 0.36),
+    new THREE.MeshBasicMaterial({ map: checkpointTexture, side: THREE.DoubleSide })
+  );
+  checkpointPreview.position.set(x + table.x + 0.72, 1.04, z + table.z - top.d / 2 - 0.12);
+  checkpointPreview.visible = false;
+  group.add(checkpointPreview);
+  const paintCheckpoint = () => {
+    for (let i = 0; i < checkpoint.b.length; i++) {
+      const rgb = LUT[Math.floor(clamp01(checkpoint.b[i] * 2.2) * 255)];
+      checkpointImage.data.set(rgb, i * 4);
+      checkpointImage.data[i * 4 + 3] = 255;
+    }
+    checkpointCtx.putImageData(checkpointImage, 0, 0);
+    checkpointTexture.needsUpdate = true;
+    checkpointPreview.visible = true;
+  };
   const saveCheckpoint = () => {
     if (!isHost() || !paused) return;
     checkpoint = { a: a.slice(), b: b.slice(), regime };
+    paintCheckpoint();
     drawPlate();
   };
   const restoreCheckpoint = () => {
@@ -390,6 +416,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     for (let i = 0; i < steps; i++) step();
     if (steps > 0) paint();
     updateRipples(dt);
+    checkpointPreview.visible = Boolean(checkpoint && isHost());
     // The nameplate bobs very slightly, as if the table were breathing.
     plate.position.y = plateBaseY + Math.sin(performance.now() / 1000 * 1.4) * 0.006;
 
