@@ -179,6 +179,6 @@ Simulation/NetworkのタイマーがブラウザーやOSにより遅延・停止
 
 `src/render-scheduler.js` が `scheduleAt(time, reason)` / `scheduleIn(delay, reason)` を提供する。時刻は `performance.now()` と同じ単調時計を使い、予約時に取消関数を返す。期限到来時は一度だけ `invalidate()` する。Plugin context経由の予約はPlugin unload時に自動取消する。発火済みの解除ハンドルは次の登録時に管理リストから除くため、定期予約でも終了済みの登録が蓄積しない。
 
-まばたきはこの共通機構の最初の利用例である。`src/avatar/blink-schedule.js` は既存の `sampleAutoBlink()` を再利用して次の開始時刻を求め、乱数・周期・閉じる/開くカーブを二重実装しない。AvatarControllerは開始時刻をキャッシュし、ローカルAvatarは `app.scheduleAt()`、Remote AvatarはPlugin contextの `scheduleAt()` を使う。まばたき中だけ通常の継続Leaseへ切り替える。
+まばたきはこの共通機構の最初の利用例である。`src/avatar/blink-schedule.js` は既存の `sampleAutoBlink()` を再利用して次の開始時刻を求め、乱数・周期・閉じる/開くカーブを二重実装しない。AvatarControllerは開始時刻をキャッシュし、ローカルAvatarは `app.scheduleAt()`、Remote AvatarはPlugin contextの `scheduleAt()` を使う。まばたきが始まった後は、Morph/Transformの変化を共通の活動判定で検出し、ローカルは `local-presentation`、Remoteは `remote-presentation` Leaseを必要な間だけ保持する。ローカルのMToon UVアニメーションもモデル側のMaterialから検出する。
 
 Remote Characterは通常のAI/手動シミュレーションとの互換性を保つため、従来の `follow(dt)` を維持する。Multiplayerだけが `follow(dt, true)` を使い、実時間の経過に追従する。これにより、描画フレームが止まっている間もRemoteの補間/動作時刻を進められる。
