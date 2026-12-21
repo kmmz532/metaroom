@@ -25,7 +25,7 @@ const box = (parent, material, x, y, z, w, h, d, bevel = 0) => {
   return mesh;
 };
 
-export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t, origin }) {
+export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t, origin, invalidate = () => {} }) {
   const portal = () => host.plugins.get('portal');
   const active = () => portal()?.area() === 'fambia-factory';
   const material = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.72, ...options });
@@ -195,6 +195,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
         beltGroup.add(cargo);
         beltCargo.push({ group: cargo, progress: 0 });
         notify('beltLoaded');
+        invalidate();
       } else if (beltCargo.length >= 4) notify('beltFull');
       else notify('needOre');
       renderBoard();
@@ -216,6 +217,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
         notify('smelting');
       } else if (furnace.remaining <= 0) notify('needOre');
       renderBoard();
+      invalidate();
     }
   };
   });
@@ -235,6 +237,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
         notify('pressing');
       } else if (press.remaining <= 0) notify('needIngot');
       renderBoard();
+      invalidate();
     }
   };
   });
@@ -242,7 +245,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
   hooks.on('frame', dt => {
     if (!active()) return;
     let changed = false;
-    for (const roller of rollers) roller.rotation.z += dt * 5;
+    if (beltCargo.length) for (const roller of rollers) roller.rotation.z += dt * 5;
     for (let i = beltCargo.length - 1; i >= 0; i--) {
       const cargo = beltCargo[i];
       cargo.progress += dt * 1.45;
@@ -276,7 +279,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
     } else ram.position.y = 1.48;
     if (completed.ingotReady || completed.plateReady) changed = true;
     if (changed) renderBoard();
-  }, { active });
+  }, { active: () => active() && (beltCargo.length > 0 || furnace.remaining > 0 || press.remaining > 0) });
 
   return colliders;
 }
