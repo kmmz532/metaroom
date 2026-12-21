@@ -135,6 +135,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
   let regime = 0;
   let spread = 0;
   let paused = false;
+  let checkpoint = null;
 
   const seed = (cx, cy, radius, strength = null) => {
     for (let dy = -radius; dy <= radius; dy++) {
@@ -270,6 +271,11 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     pctx.font = '24px sans-serif';
     pctx.fillText(`${REGIMES[regime].name} · ${paused ? 'Paused' : 'Growing'}`, 256, 102);
     pctx.fillText('by Claude Haiku 5.5', 256, 136);
+    if (checkpoint && isHost()) {
+      pctx.font = '16px sans-serif';
+      pctx.textAlign = 'right';
+      pctx.fillText('Saved', 490, 30);
+    }
     plateTexture.needsUpdate = true;
   };
   drawPlate();
@@ -342,6 +348,23 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
   };
   const sendSnapshot = () => {
     if (connected() && isHost()) hooks.emit('multiplayer:send', 'reaction-table:snapshot', { field: encodeField(), regime, paused });
+  };
+
+  // A host-local creative checkpoint preserves full simulation precision.
+  const saveCheckpoint = () => {
+    if (!isHost() || !paused) return;
+    checkpoint = { a: a.slice(), b: b.slice(), regime };
+    drawPlate();
+  };
+  const restoreCheckpoint = () => {
+    if (!isHost() || !paused || !checkpoint) return;
+    a.set(checkpoint.a);
+    b.set(checkpoint.b);
+    regime = checkpoint.regime;
+    stepBudget = 0;
+    paint();
+    drawPlate();
+    sendSnapshot();
   };
 
   // ---- Frame ----------------------------------------------------------------
@@ -494,6 +517,22 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     name: 'Reaction Table: Time step',
     verb: 'Advance growth',
     run: () => advancePaused(),
+  }) : null);
+
+  // A single checkpoint can be revisited repeatedly while experimenting.
+  exhibit('ai-test-reaction-table-save', () => paused && isHost() ? ({
+    target: { x: x + table.x - 1.05, z: z + table.z + 2.5 },
+    reach: 0.4,
+    name: 'Reaction Table: Checkpoint',
+    verb: checkpoint ? 'Replace saved pattern' : 'Save pattern',
+    run: saveCheckpoint,
+  }) : null);
+  exhibit('ai-test-reaction-table-restore', () => paused && isHost() && checkpoint ? ({
+    target: { x: x + table.x - 2.1, z: z + table.z + 2.5 },
+    reach: 0.4,
+    name: 'Reaction Table: Checkpoint',
+    verb: 'Restore saved pattern',
+    run: restoreCheckpoint,
   }) : null);
 
   // Two operable points on either side of the table: one drops ink, the other changes the regime.
