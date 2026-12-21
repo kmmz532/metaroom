@@ -735,6 +735,7 @@ export function createMultiplayer({
   function updateMultiplayer(dt) {
     if (!independentNetwork) updateNetwork(dt);
     let interpolating = false;
+    let presentationActive = false;
     for (const r of remotes.values()) {
       const { actor } = r.character;
       interpolating = r.character.follow(dt) || interpolating;
@@ -780,6 +781,7 @@ export function createMultiplayer({
     }
     const updatedMaterials = new Set();
     lod.begin();
+    for (const [id, r] of remotes) if (!avatars.refs.has(id)) r.presentationActive = false;
     for (const [id, ref] of avatars.refs) {
       const r = remotes.get(id);
       if (!r) continue;
@@ -806,8 +808,9 @@ export function createMultiplayer({
           height: ref.height ?? avatar.height,
           visible: actor.visible
         });
-        if (step > 0)
-          r.character.render(ref, step, a);
+        if (step > 0) r.presentationActive = r.character.render(ref, step, a);
+        if (!actor.visible) r.presentationActive = false;
+        if (actor.visible && r.presentationActive) presentationActive = true;
         if (!ref.localSource)
           for (const material of ref.animatedMaterials || []) {
             if (!updatedMaterials.has(material)) {
@@ -816,12 +819,13 @@ export function createMultiplayer({
             }
           }
       } catch (error) {
+        r.presentationActive = false;
         console.warn('Remote avatar update failed', error);
         // 同じアバターを受け取り直しても失敗するため、別のアバターが届くまで求めない
         avatars.reject(id);
       }
     }
-    return interpolating;
+    return interpolating || presentationActive;
   }
   function sendLocalState(dt, force=false) {
     offerElapsed += dt;
