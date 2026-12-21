@@ -2,7 +2,7 @@
 // アクションメニュー・毎フレームの処理をまとめて作る。部屋・物・プラグインはアプリが登録する。
 //
 //   const app = createMetaroom({ title, help, locales, lang, container, renderer, background, menu })
-//     title: 上部のバーのアプリ名 / help: 操作ガイドの中身（createFrame の help）
+//     title: 上部のバーのアプリ名 / help: 操作ガイド（文字列はテキスト。書式付きは Node または関数）
 //     locales: 使う言語（既定 ['ja_jp', 'en_us']）/ lang: 追加する文字列の表の配列（{ ja_jp: {...}, en_us: {...} }）
 //     container: 描画先の要素（既定 #canvas-container か body）
 //     renderer: WebGLRenderer の追加の設定 / background: 背景色
