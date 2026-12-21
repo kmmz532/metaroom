@@ -683,26 +683,18 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   });
 
   // Interaction ports are positioned at the actual front face of each device.
+  // Three cables, three devices: the job is finished only when the server,
+  // NAS and router are all linked through the switch.
   let cableTaken = false;
   let firstEnd = null;
-  let link = null;
+  const links = [];
   const cableColors = [
     { name: '青', hex: 0x237eae }, { name: '赤', hex: 0xc22a3c },
     { name: '黄', hex: 0xe8b00c }, { name: '緑', hex: 0x1d9a5e }
   ];
   let cableColor = 0;
-  let cableVisuals = [];
   const cableAssembly = new THREE.Group();
   group.add(cableAssembly);
-  const clearCableVisuals = () => {
-    for (const visual of cableVisuals) {
-      cableAssembly.remove(visual);
-      visual.geometry?.dispose();
-      if (Array.isArray(visual.material)) visual.material.forEach(mat => mat.dispose());
-      else visual.material?.dispose();
-    }
-    cableVisuals = [];
-  };
   const serverEndpoint = {
     kind: 'server',
     position: new THREE.Vector3(x - 49.22, 1.18, z - 18.8),
@@ -729,87 +721,110 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     label: text('network.router.name')
   };
   const endpoints = [serverEndpoint, nasEndpoint, routerEndpoint, ...switchEndpoints];
-  const connected = endpoint => link && (link.a === endpoint || link.b === endpoint);
+  const deviceEndpoints = [serverEndpoint, nasEndpoint, routerEndpoint];
+  const linkFor = endpoint => links.find(link => link.a === endpoint || link.b === endpoint);
+  const connected = endpoint => !!linkFor(endpoint);
+  const devicesOnline = () => deviceEndpoints.filter(connected).length;
+  const refreshCoil = () => {
+    cableCoil.visible = !cableTaken && links.length < deviceEndpoints.length;
+  };
   const connect = (a, b) => {
-    clearCableVisuals();
     setHeldNetworkCableAnchor(localPlayer, null);
     const start = a.position.clone().add(new THREE.Vector3(0.16, 0, 0));
     const end = b.position.clone().add(new THREE.Vector3(0.16, 0, 0));
     const middle = start.clone().add(end).multiplyScalar(0.5);
-    middle.y = Math.min(start.y, end.y) - 0.28;
+    // Each cable sags a little differently so parallel runs stay readable.
+    middle.y = Math.min(start.y, end.y) - 0.22 - links.length * 0.09;
     const curve = new THREE.CatmullRomCurve3([
       start,
-      new THREE.Vector3(start.x, middle.y, start.z),
+      new THREE.Vector3(start.x + 0.12, middle.y, start.z),
       middle,
-      new THREE.Vector3(end.x, middle.y, end.z),
+      new THREE.Vector3(end.x + 0.12, middle.y, end.z),
       end
     ]);
+    const visuals = [];
     const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.035, 8, false),
       new THREE.MeshStandardMaterial({ color: cableColors[cableColor].hex, roughness: 0.58 }));
     cableAssembly.add(tube);
-    cableVisuals.push(tube);
+    visuals.push(tube);
     const connectorMat = new THREE.MeshStandardMaterial({ color: 0xd6d8d3, metalness: 0.18, roughness: 0.38 });
     for (const point of [start, end]) {
       const plug = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.13), connectorMat);
       plug.position.copy(point);
       plug.position.x += 0.08;
       cableAssembly.add(plug);
-      cableVisuals.push(plug);
+      visuals.push(plug);
     }
     const pulseMat = new THREE.MeshBasicMaterial({ color: 0x9ce3bc });
     for (let i = 0; i < 3; i++) {
       const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), pulseMat);
       pulse.userData.progress = i / 3;
       cableAssembly.add(pulse);
-      cableVisuals.push(pulse);
+      visuals.push(pulse);
     }
-    link = { a, b, curve };
-    missions.connect = true;
+    links.push({ a, b, curve, visuals });
     cableTaken = false;
     firstEnd = null;
-    cableCoil.visible = false;
     releaseNetworkCable(localPlayer);
-    setStatus(text('network.status.link', { a: a.label, b: b.label }));
+    refreshCoil();
+    const online = devicesOnline();
+    missions.connect = online === deviceEndpoints.length;
+    if (missions.connect) {
+      setStatus(text('network.status.complete'));
+    } else {
+      setStatus(text('network.status.linkProgress',
+        { a: a.label, b: b.label, count: online, total: deviceEndpoints.length }));
+    }
   };
-  const disconnect = () => {
-    clearCableVisuals();
-    link = null;
-    cableTaken = false;
-    firstEnd = null;
-    cableCoil.visible = true;
-    releaseNetworkCable(localPlayer);
-    setStatus(text('network.status.unplugged'));
+  const disconnectLink = link => {
+    for (const visual of link.visuals) {
+      cableAssembly.remove(visual);
+      visual.geometry?.dispose();
+      if (Array.isArray(visual.material)) visual.material.forEach(mat => mat.dispose());
+      else visual.material?.dispose();
+    }
+    links.splice(links.indexOf(link), 1);
+    missions.connect = devicesOnline() === deviceEndpoints.length;
+    refreshCoil();
+    setStatus(text('network.status.unpluggedCount',
+      { count: devicesOnline(), total: deviceEndpoints.length }));
   };
   const registerPort = (id, endpoint, portName) => {
-    exhibit(id, () => ({
-      target: { x: endpoint.position.x + 1.25, z: endpoint.position.z },
-      reach: 1.65,
-      name: connected(endpoint) ? text('network.status.link') : portName,
-      verb: connected(endpoint) ? text('network.port.linked') : text('network.port.connect'),
-      run: () => {
-        if (link) {
-          setStatus(text('network.status.already'));
-          return;
+    exhibit(id, () => {
+      const existing = linkFor(endpoint);
+      return {
+        target: { x: endpoint.position.x + 1.25, z: endpoint.position.z },
+        reach: 1.65,
+        name: existing
+          ? text('network.status.link', { a: existing.a.label, b: existing.b.label })
+          : portName,
+        verb: existing ? text('network.port.unplug') : text('network.port.connect'),
+        run: () => {
+          if (existing) {
+            disconnectLink(existing);
+            return;
+          }
+          if (!cableTaken) {
+            setStatus(text('network.status.takeCable'));
+            return;
+          }
+          if (!firstEnd) {
+            firstEnd = endpoint;
+            setHeldNetworkCableAnchor(localPlayer, endpoint.position);
+            setStatus(text('network.status.firstEnd', { device: endpoint.label }));
+            return;
+          }
+          if (firstEnd === endpoint ||
+              (firstEnd.kind === 'switch') === (endpoint.kind === 'switch')) {
+            firstEnd = endpoint;
+            setHeldNetworkCableAnchor(localPlayer, endpoint.position);
+            setStatus(text('network.status.chooseOther'));
+            return;
+          }
+          connect(firstEnd, endpoint);
         }
-        if (!cableTaken) {
-          setStatus(text('network.status.takeCable'));
-          return;
-        }
-        if (!firstEnd) {
-          firstEnd = endpoint;
-          setHeldNetworkCableAnchor(localPlayer, endpoint.position);
-          setStatus(text('network.status.firstEnd', { device: endpoint.label }));
-          return;
-        }
-        if ((firstEnd.kind === 'switch') === (endpoint.kind === 'switch')) {
-          firstEnd = endpoint;
-          setHeldNetworkCableAnchor(localPlayer, endpoint.position);
-          setStatus(text('network.status.chooseOther'));
-          return;
-        }
-        connect(firstEnd, endpoint);
-      }
-    }));
+      };
+    });
   };
   registerPort('ai-network-server-port', serverEndpoint, text('network.server.port'));
   registerPort('ai-network-nas-port', nasEndpoint, text('network.nas.port'));
@@ -821,26 +836,28 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   exhibit('ai-network-cable', () => ({
     target: { x: x - 36.5, z: z - 20.85 },
     reach: 1.85,
-    name: text('network.cable.name'),
-    verb: link ? text('network.cable.unplug') :
-      cableTaken ? text('network.cable.putBack') : text('network.cable.pick'),
+    name: text('network.cable.nameCount',
+      { count: deviceEndpoints.length - links.length - (cableTaken ? 1 : 0) }),
+    verb: cableTaken ? text('network.cable.putBack')
+      : links.length >= deviceEndpoints.length ? text('network.cable.unplug')
+        : text('network.cable.pick'),
     run: () => {
-      if (link) {
-        disconnect();
-      } else if (cableTaken) {
+      if (cableTaken) {
         cableTaken = false;
         firstEnd = null;
         setHeldNetworkCableAnchor(localPlayer, null);
-        cableCoil.visible = true;
         releaseNetworkCable(localPlayer);
+        refreshCoil();
         setStatus(text('network.status.ready'));
+      } else if (links.length >= deviceEndpoints.length) {
+        disconnectLink(links[links.length - 1]);
       } else {
         if (localPlayer?.handItems?.claim && !localPlayer.handItems.claim(NETWORK_CABLE_ITEM_ID)) {
           setStatus(text('network.status.handBusy'));
           return;
         }
         cableTaken = true;
-        cableCoil.visible = false;
+        refreshCoil();
         if (localPlayer?.playEmote) {
           localPlayer.playEmote(NETWORK_CABLE_EMOTE_ID, createNetworkCableHoldingAction(localPlayer), {});
           setHeldNetworkCableVisible(localPlayer, true);
@@ -864,9 +881,9 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   exhibit('ai-network-ping', () => ({
     target: { x: x - 34.2, z: z - 20.85 }, reach: 1.8,
     name: text('network.ping.name'),
-    verb: link ? text('network.ping.verb') : text('network.ping.noLink'),
+    verb: links.length ? text('network.ping.verb') : text('network.ping.noLink'),
     run: () => {
-      if (!link) {
+      if (!links.length) {
         setStatus(text('network.status.pingNoLink'));
         return;
       }
@@ -1048,15 +1065,15 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     if (speedTest > 0) {
       speedTest -= dt;
       if (speedTest <= 0) {
-        const mbps = 820 + Math.floor(Math.random() * 170);
+        const mbps = 680 + links.length * 95 + Math.floor(Math.random() * 90);
         const latency = 1 + Math.floor(Math.random() * 3);
         if (mbps >= 900) missions.speed = true;
         setStatus(text('network.status.pingResult', { mbps, latency }));
       }
     }
-    if (link) {
-      const flow = elapsed * (speedTest > 0 ? 1.6 : 0.24);
-      for (const pulse of cableVisuals.filter(mesh => mesh.userData.progress !== undefined)) {
+    const flow = elapsed * (speedTest > 0 ? 1.6 : 0.24);
+    for (const link of links) {
+      for (const pulse of link.visuals.filter(mesh => mesh.userData.progress !== undefined)) {
         pulse.position.copy(link.curve.getPointAt((pulse.userData.progress + flow) % 1));
         pulse.scale.setScalar(speedTest > 0 ? 1.8 : 1);
       }

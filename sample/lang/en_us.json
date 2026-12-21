@@ -419,14 +419,14 @@
   "sample.aiTest.network.switch.port": "Switch port {port}",
   "sample.aiTest.network.port.connect": "Plug into this port",
   "sample.aiTest.network.port.linked": "Connected",
-  "sample.aiTest.network.status.ready": "Pick up the LAN cable, then connect the server to the switch.",
+  "sample.aiTest.network.status.ready": "Use three cables to connect the server, NAS and router through the switch.",
   "sample.aiTest.network.status.cableTaken": "Cable picked up. Choose the first port.",
   "sample.aiTest.network.status.takeCable": "Pick up the LAN cable first.",
   "sample.aiTest.network.status.firstEnd": "Plugged into {device}. Choose a port on the other device.",
   "sample.aiTest.network.status.chooseOther": "Choose a port on the other device.",
   "sample.aiTest.network.status.link": "LINK UP: {a} and {b} are connected!",
   "sample.aiTest.network.status.unplugged": "LAN cable unplugged.",
-  "sample.aiTest.network.status.already": "Already connected. Unplug the cable before trying again.",
+  "sample.aiTest.network.status.already": "Choose a connected port to unplug that cable.",
   "sample.aiTest.network.status.handBusy": "Put away the item you are holding before picking up the LAN cable.",
   "sample.aiTest.network.nas.name": "NAS",
   "sample.aiTest.network.nas.port": "NAS LAN port",
@@ -455,5 +455,10 @@
   "sample.aiTest.network.status.firewallFriendly": "That was friendly traffic… let it through.",
   "sample.aiTest.network.status.firewallBreach": "Breached! {count} total",
   "sample.aiTest.network.status.coolingOn": "Cooling fans on. Rack at 24°C.",
-  "sample.aiTest.network.status.coolingOff": "Cooling fans off. Rack temperature rising…"
+  "sample.aiTest.network.status.coolingOff": "Cooling fans off. Rack temperature rising…",
+  "sample.aiTest.network.cable.nameCount": "LAN cable ({count} left)",
+  "sample.aiTest.network.port.unplug": "Unplug this cable",
+  "sample.aiTest.network.status.linkProgress": "LINK UP: {a} and {b} ({count}/{total} online)",
+  "sample.aiTest.network.status.complete": "LINK UP: everything online — network complete!",
+  "sample.aiTest.network.status.unpluggedCount": "Cable unplugged ({count}/{total} online)."
 }

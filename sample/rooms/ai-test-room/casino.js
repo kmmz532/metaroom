@@ -252,12 +252,18 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
     g.addColorStop(0, '#11131e'); g.addColorStop(0.5, '#272035'); g.addColorStop(1, '#11131e');
     c.fillStyle = g; c.fillRect(0, 0, 1024, 320);
     c.strokeStyle = '#d6ad65'; c.lineWidth = 9; c.strokeRect(16, 16, 992, 288);
-    c.textAlign = 'center'; c.fillStyle = '#f1dfb9'; c.font = 'bold 82px Georgia';
-    c.fillText('黄金ホール', 512, 112);
-    c.fillStyle = '#ffd166'; c.font = 'bold 44px sans-serif';
-    c.fillText('ジャックポット ' + jackpot + '枚', 512, 188);
-    c.fillStyle = '#fff4d8'; c.font = 'bold 42px sans-serif';
-    c.fillText('チップ ' + chips + '枚' + (lastResult !== '—' ? '　' + lastResult : ''), 512, 252);
+    c.textAlign = 'center'; c.fillStyle = '#f1dfb9'; c.font = 'bold 76px Georgia';
+    c.fillText('黄金ホール', 512, 98);
+    c.fillStyle = '#ffd166'; c.font = 'bold 42px sans-serif';
+    c.fillText('ジャックポット ' + jackpot + '枚', 512, 162);
+    c.fillStyle = '#fff4d8'; c.font = 'bold 40px sans-serif';
+    c.fillText('チップ ' + chips + '枚' + (lastResult !== '—' ? '　' + lastResult : ''), 512, 220);
+    const rank = chips >= 1000 ? ['VIP', null]
+      : chips >= 500 ? ['ゴールド', 1000]
+        : chips >= 200 ? ['シルバー', 500] : ['ブロンズ', 200];
+    c.fillStyle = '#9ee2dc'; c.font = 'bold 34px sans-serif';
+    c.fillText('会員ランク ' + rank[0] +
+      (rank[1] ? '（あと' + (rank[1] - chips) + '枚で昇格）' : ' ★最高位'), 512, 278);
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
     if (boardMesh) {
       boardMesh.material.map?.dispose(); boardMesh.material.map = texture; boardMesh.material.needsUpdate = true;
@@ -437,9 +443,12 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
         const roll = Array.from({ length: 3 }, () => Math.floor(Math.random() * 7));
         const isJackpot = roll.every(v => v === 0);
         const scale = slotBet / 10;
+        const pairSymbol = roll[0] === roll[1] ? roll[0]
+          : roll[1] === roll[2] ? roll[1] : roll[0] === roll[2] ? roll[0] : -1;
+        const themeBonus = pairSymbol === i && !roll.every(v => v === roll[0]);
         const payout = isJackpot ? jackpot
           : roll.every(v => v === roll[0]) ? 120 * scale
-            : (roll[0] === roll[1] || roll[1] === roll[2] || roll[0] === roll[2]) ? 20 * scale
+            : pairSymbol >= 0 ? (themeBonus ? 40 : 20) * scale
               : roll.includes(0) ? 5 * scale : 0;
         if (isJackpot) jackpot = 300;
         chips += payout;
@@ -453,7 +462,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
         if (roll.every(v => v === 1)) freeSpins += 5;
         lastResult = isJackpot ? shown + ' ジャックポット！ +' + payout
           : roll.every(v => v === 1) ? shown + ' FREE回転 +5回！'
-            : payout > 0 ? shown + ' +' + payout : shown;
+            : payout > 0 ? shown + ' +' + payout + (themeBonus ? ' テーマボーナス' : '') : shown;
         slot.spinTargets = roll.map((symbolIndex, reelIndex) => ({
           from: slot.reels[reelIndex].rotation.x,
           to: slotStopRotation(symbolIndex, slot.reels[reelIndex].rotation.x, 3 + reelIndex, symbols.length)
@@ -752,7 +761,10 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
     target: { x: x - 11, z: z - 15.0 }, reach: 2.1,
     name: blackjack?.phase === 'player'
       ? 'ブラックジャック（自分 ' + scoreHand(blackjack.player) +
-        ' / ディーラー ' + cardValue(blackjack.dealer[0]) + '）'
+        ' / ディーラー ' + cardValue(blackjack.dealer[0]) + ' ・ ヒント：' +
+        (scoreHand(blackjack.player) <= 11 ? 'ヒット'
+          : scoreHand(blackjack.player) >= 17 ? 'スタンド'
+            : cardValue(blackjack.dealer[0]) >= 7 ? 'ヒット' : 'スタンド') + '）'
       : 'ブラックジャック 21',
     verb: blackjack?.phase === 'player' ? 'ヒット（もう1枚）' : 'カードを配る ・ ' + tableBet + '枚',
     run: () => {

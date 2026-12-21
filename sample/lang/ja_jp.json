@@ -419,14 +419,14 @@
   "sample.aiTest.network.switch.port": "スイッチ ポート {port}",
   "sample.aiTest.network.port.connect": "このポートに挿す",
   "sample.aiTest.network.port.linked": "接続済み",
-  "sample.aiTest.network.status.ready": "LANケーブルを手に取り、サーバーとスイッチを接続しよう。",
+  "sample.aiTest.network.status.ready": "ケーブル3本でサーバー・NAS・ルーターを全部スイッチにつなごう。",
   "sample.aiTest.network.status.cableTaken": "ケーブルを持った。最初のポートを選ぼう。",
   "sample.aiTest.network.status.takeCable": "先にLANケーブルを手に取ろう。",
   "sample.aiTest.network.status.firstEnd": "{device} に挿した。反対側の機器のポートを選ぼう。",
   "sample.aiTest.network.status.chooseOther": "反対側の機器を選ぼう。",
   "sample.aiTest.network.status.link": "LINK UP：{a} と {b} が接続された！",
   "sample.aiTest.network.status.unplugged": "LANケーブルを取り外した。",
-  "sample.aiTest.network.status.already": "すでに接続されている。ケーブルを外してからやり直そう。",
+  "sample.aiTest.network.status.already": "接続済みポートを選ぶと、そのケーブルを外せる。",
   "sample.aiTest.network.status.handBusy": "ほかの持ち物を手放してからLANケーブルを取ってね。",
   "sample.aiTest.network.nas.name": "NAS",
   "sample.aiTest.network.nas.port": "NAS LANポート",
@@ -455,5 +455,10 @@
   "sample.aiTest.network.status.firewallFriendly": "それは正常な通信だった…通してあげよう。",
   "sample.aiTest.network.status.firewallBreach": "侵入された！ 累計 {count}回",
   "sample.aiTest.network.status.coolingOn": "冷却ファン稼働中。ラック温度 24℃。",
-  "sample.aiTest.network.status.coolingOff": "冷却ファン停止。ラック温度が上がっていく…"
+  "sample.aiTest.network.status.coolingOff": "冷却ファン停止。ラック温度が上がっていく…",
+  "sample.aiTest.network.cable.nameCount": "LANケーブル（残り{count}本）",
+  "sample.aiTest.network.port.unplug": "このケーブルを外す",
+  "sample.aiTest.network.status.linkProgress": "LINK UP：{a} と {b}（{count}/{total}台オンライン）",
+  "sample.aiTest.network.status.complete": "LINK UP：全機器オンライン！ネットワーク完成🎉",
+  "sample.aiTest.network.status.unpluggedCount": "ケーブルを外した（{count}/{total}台オンライン）。"
 }
