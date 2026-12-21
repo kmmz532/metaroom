@@ -13,7 +13,7 @@
 - `app.stop()` は一時停止。Simulation ClockとRender Loopを停止するが、UI・Plugin・入力・Schedulerの予約は保持し、`app.start()` で再開できる。
 - `app.dispose()` は最終終了。二重呼び出しを無害化し、Simulation / Render Loopを停止してActive XR Sessionの終了を要求した後、Radial MenuとDialogを閉じ、Playerの継続活動LeaseとArea Warmupを先に停止する。次にPluginをUnloadして依存処理を止め、その後Player、Render Scheduler、Frame UI、Dialog要素、Rendererを解放する。XR Sessionの終了自体は非同期。
 - Playerの破棄はArea WarmupのGeneratorを中断し、入力・Pointer Lock・Pinch・Joystick・Keyboard Lock・写真モード・顔追跡・近接操作を解放する。Avatar Loaderは進行中の準備/読み込みの継続を抑止し、読み込みUIとAvatar資源を解放する。
-- Plugin Hostの破棄は依存元から順にUnloadし、登録・Lease・予約を解放する。非同期setup完了後に遅れて登録された解除可能な処理も、Pluginが既にUnload済みなら直ちに解除する。
+- Plugin Hostの破棄は依存元から順にUnloadし、登録・Hook購読・Lease・予約を解放する。Unload中や非同期setup完了後に遅れて登録された解除可能な処理も、Pluginが既に終了中/Unload済みなら直ちに解除する。
 - Render Schedulerの破棄は予約Timer・Lease・単発描画要求をすべて破棄する。通常の `stop()` ではこれらを保持する。
 
 これはClient側の終了経路を追加した段階であり、すべてのPluginがGPU/CPU資源を正しく `onDispose` で解放することや、PWA復帰時の資源再生成が実機で確認済みという意味ではない。V2-07の実機検証・資源予算・復帰経路は継続課題とする。
