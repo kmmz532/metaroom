@@ -87,7 +87,7 @@ LocalWorldServerがブラウザー内で動くため、`server/` を「別マシ
 - **Community / Sample Plugin**：利用者・制作者が別途導入するもの。
 - **実験用Plugin**：本番配布を前提としないもの。
 
-個々のPluginをどこへ移すかは一括決定しない。現行 `package.json` の `exports` にある `./plugins/*` 等の公開Import Pathを確認し、必要なら互換Entry Pointと段階的な非推奨化を用意する。
+個々のPluginをどこへ移すかは一括決定しない。現行 `package.json` の `exports` にある `./plugins/*` 等を確認し、v2では公開入口から内部配置への依存を減らす。互換Entry Pointを増やすより公開入口自体を維持し、内部移動をそこに閉じ込める（[互換性方針](compatibility.md)）。
 
 ## 6. 移行方針
 

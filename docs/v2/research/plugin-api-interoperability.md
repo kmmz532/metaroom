@@ -1,5 +1,7 @@
 # Plugin API Interoperability Research
 
+**比較資料（採用方針ではない）**。現行の直接関数呼出とPlugin依存宣言を基本とする。以下のRegistryや個別API Versionの案は必要性が実証されるまで採用しない。Core・標準付属Pluginの互換性については [compatibility.md](../compatibility.md)、一般Plugin間の方針は [extensions.md](../extensions.md) を正本とする。
+
 ## 調査目的
 
 Plugin自身が他の拡張向けAPIを提供し、Consumerが依存関係を通じて利用する方式を調査する。標準Plugin群の構成やLoader全体の比較は [plugin-and-extension-architectures.md](plugin-and-extension-architectures.md) を参照する。
@@ -40,7 +42,7 @@ JavaScriptには、関数やプロパティの存在・型を調べる標準機�
 - Object.hasOwn(api, "methodName")：自身が直接持つプロパティか調べる。
 - Reflect.has(api, "methodName")：in演算子と同様の確認を関数形式で行う。
 
-ただし、これらはAPIの互換性・依存関係・権限・実行場所を保証しない。存在確認は任意機能の検出などに使えるが、正式なPlugin連携ではManifest、API Version、契約、権限検証を別途定義する必要がある。
+ただし、これらはAPIの互換性・依存関係・権限・実行場所を保証しない。存在確認は任意機能の検出などに使えるが、独立した配布や権限境界などで必要になる場合はManifest、Version、契約、権限検証を別途検討する。
 
 ## MetaRoomで比較するAPI連携方式
 
@@ -86,7 +88,7 @@ Consumerが依存ProviderをManifestで宣言し、ロード後にProviderの公
 
 これらは排他的とは限らない。Manifestで依存関係を宣言し、API契約・型定義はPackageとして配布し、RuntimeではRegistryまたはNamespaceから取得するハイブリッドも候補となる。
 
-## 推奨する検討モデル（未確定）
+## 以前の検討モデル（比較資料・非採用）
 
 - CoreはPlugin Loader、依存解決、ライフサイクル、権限確認、API登録・発見の最小機構を持つ。
 - Core APIは全Pluginに必要な低レベル共通契約に絞る。

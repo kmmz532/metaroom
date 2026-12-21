@@ -72,10 +72,10 @@ Full Shell Replacementでは、メニュー、ナビゲーション、共通HUD�
 
 ### Provider契約
 
-UI Provider / Consumerの考え方をPlugin APIへ追加する。
+UI領域を置き換える場合の契約を定める。一般Plugin間の関数呼出にRegistryやProxyを追加する趣旨ではない。
 
 - 標準UIも置換可能なDefault UI Providerとして扱う。
-- Pluginは提供するUI領域・機能ID、対象UI API Version、必要Capability、対応入力方式を宣言する。
+- Pluginは提供するUI領域・機能ID、必要Capability、対応入力方式を宣言する。
 - 置換対象とする標準UI IDを明示し、無関係なUIを暗黙に隠さない。
 - 同じ置換対象を複数Pluginが提供した場合の優先順位・競合解決を定義する。暗黙のロード順依存にはしない。
 - Provider停止・ロード失敗時の復帰先を定義する。Default Providerへ戻すか、機能を利用不可として診断するかは置換範囲と必須性に応じて扱う。

@@ -12,9 +12,9 @@
 | --- | --- | --- |
 | MVPの共有範囲 | Local proof先行、MVPは2参加者のP2Pまで | Visionの運営/共有、本物の通信・障害試験 |
 | 物理 | 現行Collision/Spatialを基準に必要な部分を交換 | 階段・複数階・Collider・形状Queryの正しさと計測 |
-| 論理モデル | IDと小さなState/Command契約を一機能で実証 | 既存SharedStates/ObjectTraitからの互換Adapter、複雑さ・実行コスト |
+| 論理モデル | IDと小さなState/Command契約を一機能で実証 | 既存SharedStates/ObjectTraitからの移行範囲、直接接続、複雑さ・実行コスト |
 | 保存 | 小さなVersion付きSnapshotから。World全体の汎用保存は後 | A4/A5/A6の保存・復元試験 |
-| 将来の互換性 | v2移行時の破壊は許容。v2以降は小さなStable API、明示Version、境界Adapterを基本とし内部は非保証 | [互換性方針](compatibility.md)、固定Room/Plugin fixture、データ移行の実証 |
+| 将来の互換性 | v2移行時の破壊は許容。Core/デフォルト付属PluginのStable APIを中心に変更を局所化、互換Adapterは例外。一般Plugin間は現行の直接連携を基本 | [互換性方針](compatibility.md)、固定Room/Plugin fixture、データ移行の実証 |
 | Plugin・Avatar | 信頼する起動時Pluginを基準、停止処理を保証。Avatarは既存デフォルトとPlaceholder | Providerの必要性、資源解放、公開入口 |
 | 対応端末・性能 | PC・Android/iOSを候補に実測、数値目標は比較後確定 | 実機・回線・画質・キャッシュ・資源計測と利用体験 |
 
@@ -32,8 +32,8 @@
 | V2-06 / 待機 | 同じStateのVersion付きSnapshot、保存/Export/Import、破損・非互換の拒否。移行を試す場合は旧データを保持する。 | V2-05、A5。データを失わず、表示の再生成・再起動で復元。 |
 | V2-07 / 着手可 | 復帰・寿命の契約を小さく実証。PWA文字黒化ログ/実機再現、GPU/Canvas資源と入力の復帰、Task取消。 | V2-01、A7。[Presentation Lifecycle](presentation-lifecycle.md)。強制Context Loss・実機反復・残留メモリ/停止時間を記録。 |
 | V2-08 / 待機 | 単一Hostの最小共有Command。既存P2Pを使い、送信元/対象/Version・重複/競合、途中参加Snapshot、離脱と復旧。 | V2-05/06、A6/A10。模擬通信と実2 Client、負荷・拒否理由と一致を確認。 |
-| V2-09 / 着手可 | Plugin/Action契約の見える化、最小Manifest・API Version適合検査、公開APIの安定性区分、最小Plugin例、診断、登録と購読のScope。 | V2-02と並行。A8/A9、[Extensions](extensions.md)・[Compatibility](compatibility.md)・[UI](ui-architecture.md)。不一致はコード実行前に検査し、停止失敗時も他のScopeとデータを壊さない。 |
-| V2-10 / 待機 | 第三者向け小Worldテンプレート・再利用Plugin。独立した作成・実行・共有。将来の適合試験用に公開APIのみを利用するリリースfixtureを固定。 | V2-03〜09の必要部分、A9。新規コンテキストから公開入口のみを用いて追加でき、現行との読込量/成功/手戻りを比較。 |
+| V2-09 / 着手可 | Plugin/Action契約の見える化、最小Manifest・Platform API Version適合検査、Core/標準付属Plugin公開APIの安定性区分、最小Plugin例、診断、登録と購読のScope。 | V2-02と並行。A8/A9、[Extensions](extensions.md)・[Compatibility](compatibility.md)・[UI](ui-architecture.md)。不一致はコード実行前に検査し、停止失敗時も他のScopeとデータを壊さない。 |
+| V2-10 / 待機 | 第三者向け小Worldテンプレート・再利用Plugin。独立した作成・実行・共有。将来の適合試験用に公開APIのみを利用するリリースfixtureを固定し、Core/標準付属Pluginの内部変更後も修正なしで動くか検証。 | V2-03〜09の必要部分、A9。新規コンテキストから公開入口のみを用いて追加でき、現行との読込量/成功/手戻りを比較。 |
 | V2-11 / 待機 | MVP受入・配布レビュー（対応環境、性能、互換、失敗、権限、データ、文書）。 | A1–A10の証拠、実機・実通信・制作者試験、基準値を確定。未確認を明示、重大問題を解決するまで完了にしない。 |
 
 **次の具体作業**: [基準Worldと初回計測](baseline.md) を追加済み。V2-03の階段・壁越し操作の再現に基づく設計比較と、V2-02の計測拡張を優先する。実ブラウザー・実機・AI制作コストは未検証。大規模なソース移動や新しい汎用Frameworkの追加は、縦スライスの比較結果を見て判断する。
@@ -47,7 +47,7 @@ MVPに必要な項目は上のキューへ昇格させる。重複したチェ�
 | [World/Object](object-model.md) | 全種類のEntity/型/所属/親子を整理、ObjectGroupのTransform・Reparent・Clone・Delete、Prefab、既存ObjectType/Traitの移行。 |
 | [Architecture](architecture.md) / [Replication](replication-and-presentation.md) | Protocol/Transport適合、型・数値・時刻・Seed、順序/再送・Authority移譲、予測/補正、アニメーション/表情/IK、Remote Runtimeの認証・永続化。単一Hostを基準にSub-Host/Interest管理を比較。 |
 | [Physics](physics-and-collision.md) / [Interaction](interaction.md) | Collider生成・更新・破棄、全形状/斜面/複合物・階を検証、Physics Engine/Hybridの比較、Sleep・時間評価・Event-driven、Area越え相互作用とWorld Clock。 |
-| [Extensions](extensions.md) / [Core境界](core-boundaries.md) | Plugin全体の用途・権限・配布区分、Manifest/Version/Provider/Consumer・循環依存、隔離・CPU/RAM上限、動的追加/Pack・依存解決、Migration/rollback、Pluginデータと削除。 |
+| [Extensions](extensions.md) / [Core境界](core-boundaries.md) | Plugin全体の用途・権限・配布区分、配布時のManifest/Version、依存・循環、実証されたProvider差替え要件、隔離・CPU/RAM上限、動的追加/Pack・依存解決、Migration/rollback、Pluginデータと削除。 |
 | [UI](ui-architecture.md) | Platform/World/Contextual UIの棚卸し、UI Provider Add/Hide/Replace、競合・停止/異常復帰、Full Shell置換、安全な退出・フォーカス・設定。 |
 | [Content](content-and-distribution.md) / [Libraries](libraries.md) | 形式/Provider、共通Rig/表情、巨大/不正Asset、キャッシュ・取得元/Hash/License、VRM/MMD/glTF等の責務、独立p2p/avatarのAPI・対応環境・Packaging・例・SemVer・外部Demo。 |
 | [Navigation](world-navigation.md) | 独立WorldのEndpoint/ManifestとDirect Handoff、戻り先・ユーザー同意、認証・公開/参加制御、Federation/Gateway/Relay。 |

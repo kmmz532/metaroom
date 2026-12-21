@@ -17,14 +17,14 @@ CoreはWorldを実行し、Pluginを接続するための共通基盤を担う�
 | Authority | 状態・操作の確定者と権限確認 | P2Pに部分的な所有・ロックが存在 |
 | Protocol / Replication | 言語非依存Schema、状態同期 | P2P同期は存在。Remote共通契約は未完成 |
 | Plugin Host | Pluginの発見、依存解決、ロード、停止、後始末 | Registry / Hooks / Shared States等が存在 |
-| Extension API | Core APIとPlugin提供API、Version、Capability | 現行Context / Hooks等。Provider / Consumerは設計段階 |
+| Extension API | Core・標準付属Pluginの公開API、必要な参照とCapability | 現行Context / Hooks / Plugin参照等。安定契約は未整理 |
 | Physics / Spatial | Spatial Query、Character Controller、物理Runtimeとの接続 | Spatial Query、床・衝突実装が存在 |
 | Asset Runtime | Asset参照、ロード、キャッシュ、解放 | Loader等が各所に存在。共通契約は未整理 |
 | Serialization | Schema Version、検証、データ移行 | 個別保存処理あり。World形式・Migrationは未決定 |
 | Resource / Diagnostics | 資源計測、解放、ログ、診断、障害管理 | 一部実装あり。共通管理は未完成 |
 | Client Base | 描画・入力・音声、UI Host / Provider接続などClient基盤 | Three.js、Input、UI等が存在。UIの完全置換契約は設計段階 |
 
-Coreの内部実装はドメインごとに分割し、公開APIは複数のRuntime・Pluginが共有する安定した契約に絞る。詳細な実行構成は [architecture.md](architecture.md)、Plugin APIは [extensions.md](extensions.md) を参照。
+Coreの内部実装はドメインごとに分割し、公開APIは複数のRuntime・Pluginが共有する安定した契約に絞る。デフォルト付属Pluginにも同じ公開契約の方針を適用するが、一般Plugin同士の関数連携を新たな基盤で包む必要はない（[互換性](compatibility.md)）。詳細な実行構成は [architecture.md](architecture.md)、Plugin APIは [extensions.md](extensions.md) を参照。
 
 ## 3. Pluginに任せる機能
 

@@ -10,38 +10,13 @@ CoreとPluginの責務分担は [core-boundaries.md](core-boundaries.md) を参�
 
 ## 2. Plugin間API
 
-### Provider / Consumer
+他Pluginが公開する関数・オブジェクトをそのまま利用する。Provider / Consumerは依存関係を説明する役割名であり、新しい型・通信層・登録方式を必須にするものではない。
 
-- **Provider Plugin**：他Pluginが利用するAPIやサービスを公開する。
-- **Consumer Plugin**：ProviderのAPIに依存して機能する。
-- **Core API**：全Runtime・Pluginに必要な最低限の共通契約。
-
-例：Avatar Library ProviderをAvatar UI Consumerが利用する。Inventory ProviderをShop Pluginが利用する。Voice ProviderをProximity Voice UIが利用する。
-
-Providerを停止した場合、Required依存のConsumerは有効化を停止する。Optional依存は代替動作や機能縮退をConsumerが定義する。
-
-### 依存宣言
-
-Plugin Manifestで次を宣言する。
-
-- Required / Optional依存
-- API Version Range
-- Runtime Scope（Client、LocalWorldServer、RemoteWorldServer、Authority等）
-- 必要Capability・権限
-
-循環依存はロード前に検出する。Provider停止時の通知と、Consumerが保持するAPI参照の失効も扱う。
-
-### API参照方式
-
-| 方式 | 特徴 |
-| --- | --- |
-| API Registry | Providerが名前空間付きAPIを登録し、ConsumerがRuntimeで取得 |
-| Plugin Namespace | Manifestで依存先を宣言し、公開Namespaceから直接利用 |
-| ES Module / Package | 開発時・配布時の依存解決、型定義、静的解析に適する |
-
-Manifestで依存関係を宣言し、Registry / NamespaceからAPIを取得する構成や、型定義をPackageで共有する構成を比較する。最終方式は未決定。
-
-JavaScriptの `typeof`、`in`、`Reflect.has()`、`Object.hasOwn()` は任意機能の存在確認に使える。正式なPlugin連携ではAPI Version、引数・戻り値、非同期性、エラー、権限、Runtime、Lifecycleを契約として定義する。
+- 同じPackage内の機能共有はES Moduleの直接importを使う。
+- 起動時に組み合わせるPluginは現行の `requires` / `optional` と `context.plugin(id)` を基本にする。依存順・循環・欠落・停止時の参照と資源解放に問題があれば改善する。
+- 任意機能は通常の存在確認（例: `typeof`）と必要な縮退動作で十分な場合が多い。
+- Coreとデフォルト付属Pluginの外部公開APIは [compatibility.md](compatibility.md) に従う。一般Plugin間のAPI Version Registry、呼出Proxy、Interface交渉を基盤の標準要件にしない。個々の開発者は必要に応じて自分の公開契約を設計できる。
+- 別Runtime間、権限境界、独立配布・差替えに固有の問題が確認された場合に限り、それを解決する仕組みを追加する。単なる関数呼出に別の仕組みを導入しない。
 
 ## 3. 拡張方式
 
@@ -100,7 +75,7 @@ Manifestで実行場所、必要権限、依存関係、対応Versionを宣言�
 
 PluginのLifecycleは、発見、依存解決、ロード、初期化、有効化、無効化、破棄を扱う。停止時にはHook、Listener、UI、Task、API参照、リソースを解放する。
 
-Plugin APIのVersionとPlugin本体のVersionは分けて管理する。Provider停止、依存Version不一致、ロード失敗、更新・Migration・Rollbackを診断できるようにする。安定性区分、Versionの意味、互換Adapter、対応範囲とデータ移行の方針は [compatibility.md](compatibility.md) を正本とする。
+Platform APIのVersionとPlugin本体のVersionは区別する。依存先の欠落・停止、Platform APIの非対応、ロード失敗を診断できるようにする。互換性の対象・安定性区分・データ移行は [compatibility.md](compatibility.md) を正本とする。一般Plugin間の関数接続に追加のVersion管理を強制しない。
 
 ## 6. Plugin Pack
 
@@ -136,8 +111,7 @@ Pack削除時は、他Packや個別導入から参照されているPluginを削
 
 ## 7. 未決定事項
 
-- Plugin APIの公開形式とVersion管理
-- Registry / Namespace / ES Moduleの組み合わせ
+- Core / デフォルト付属Pluginの公開契約とPlatform API Version
 - Provider停止時のConsumer停止・縮退動作
 - Runtime Extensionの具体的な拡張ポイント
 - Patch Point、適用順、競合解決、互換性
