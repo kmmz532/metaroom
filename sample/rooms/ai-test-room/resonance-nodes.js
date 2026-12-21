@@ -140,6 +140,7 @@ export function createResonanceNodes(THREE, options = {}) {
       energy: 0,
       memory: 0, // 触れられた履歴（自動でループ再生される）
       cooldown: 0,
+      occupied: false,
     });
   }
 
@@ -199,18 +200,18 @@ export function createResonanceNodes(THREE, options = {}) {
       node.mesh.material.emissiveIntensity = 0.2 + node.energy * 1.6 + node.memory * 0.4;
 
       // プレイヤー・AIの接近でトリガー
-      if (actorPositions.length > 0 && node.cooldown <= 0) {
-        node.mesh.getWorldPosition(worldPos);
-        for (const pos of actorPositions) {
-          if (!pos) continue;
-          const dx = pos.x - worldPos.x;
-          const dz = pos.z - worldPos.z;
-          if (dx * dx + dz * dz < 1.15 * 1.15) {
-            triggerNode(i, false);
-            break;
-          }
-        }
+      node.mesh.getWorldPosition(worldPos);
+      const proximityRadius = node.occupied ? 1.3 : 1.15;
+      const occupied = actorPositions.some(pos => {
+        if (!pos) return false;
+        const dx = pos.x - worldPos.x;
+        const dz = pos.z - worldPos.z;
+        return dx * dx + dz * dz < proximityRadius * proximityRadius;
+      });
+      if (occupied && !node.occupied && node.cooldown <= 0) {
+        triggerNode(i, false);
       }
+      node.occupied = occupied;
     }
 
     // 記憶されたノードだけを0.45秒間隔で自動ループ再生
