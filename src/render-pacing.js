@@ -27,7 +27,8 @@ export function createRenderPacer() {
       }
       if (change > STILL) activeAt = Math.max(activeAt, time);
     },
-    rate(time, { paused = false } = {}) {
+    rate(time, { paused = false, idleDisabled = false } = {}) {
+      if (idleDisabled) return RATES.active;
       const still = time - activeAt;
       if (still > REST_AFTER) return RATES.resting;
       return still > (paused ? PAUSED_IDLE_AFTER : IDLE_AFTER) ? RATES.idle : RATES.active;
