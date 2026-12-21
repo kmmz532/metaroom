@@ -254,8 +254,10 @@ export function installDreamAquarium({ x, z, group, box, material, canvasTexture
     }));
   }
   const desired = new THREE.Vector3(), ahead = new THREE.Vector3();
+  const aquariumPosition = { x: x + tank.x, z: z + tank.z };
+  const aquariumActive = () => group.visible && isNearby(aquariumPosition);
   hooks.on('frame', dt => {
-    if (!group.visible) return;
+    if (!aquariumActive()) return;
     tankTime += dt;
     const direction = current === 2 ? -1 : 1;
     for (const [i, entry] of fish.entries()) {
@@ -306,6 +308,6 @@ export function installDreamAquarium({ x, z, group, box, material, canvasTexture
       }
       foodGeometry.attributes.position.needsUpdate = true;
     }
-  }, { active: () => group.visible });
+  }, { active: aquariumActive });
   nameplate(tank.x, 0.4, tank.z + 0.87);
 }
