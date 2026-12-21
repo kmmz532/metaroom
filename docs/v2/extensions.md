@@ -123,8 +123,7 @@ Pack削除時は、他Packや個別導入から参照されているPluginを削
 
 ### Groupに統一する（2026-12-22 方針）
 
-まとまりを表す概念はGroupに統一する。Objectのまとまりも、
-Roomのまとまりも、PluginのまとまりもGroupであり、対象が違うだけ。
-Plugin Pack / Plugin Group / RoomGroup / ObjectGroupという別名は
-持たない。配布単位としての性質は、PluginのGroupが持つ属性
+まとまりを表す概念はGroup1つに統一する。名前は対象＋Groupで、
+ObjectGroup / RoomGroup / PluginGroupとなる。Plugin Packという
+別概念は持たず、配布単位としての性質はPluginGroupが持つ属性
 （配布・更新の単位であること）として表す。
