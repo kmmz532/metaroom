@@ -134,6 +134,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
   let nextB = new Float32Array(SIZE * SIZE);
   let regime = 0;
   let spread = 0;
+  let paused = false;
 
   const seed = (cx, cy, radius, strength = null) => {
     for (let dy = -radius; dy <= radius; dy++) {
@@ -267,7 +268,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     pctx.fillText('Reaction Table', 256, 62);
     pctx.fillStyle = '#f6c86b';
     pctx.font = '24px sans-serif';
-    pctx.fillText(`Regime: ${REGIMES[regime].name}`, 256, 102);
+    pctx.fillText(`${REGIMES[regime].name} · ${paused ? 'Paused' : 'Growing'}`, 256, 102);
     pctx.fillText('by Claude Haiku 5.5', 256, 136);
     plateTexture.needsUpdate = true;
   };
@@ -302,6 +303,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
   const dropInk = (cx, cy, announce = true) => {
     // Identical stamps preserve bilateral symmetry and reduce peer divergence.
     seed(cx, cy, 4, 0.375);
+    if (paused) paint();
     spawnRipple(cx, cy);
     sound.ink();
     if (announce && connected()) hooks.emit('multiplayer:send', 'reaction-table:ink', { cx, cy });
@@ -324,8 +326,15 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     sound.regime();
     if (announce && connected()) hooks.emit('multiplayer:send', 'reaction-table:regime', { regime: next });
   };
+  const setPaused = (value, announce = true) => {
+    paused = value;
+    stepBudget = 0;
+    aiClock = 0;
+    drawPlate();
+    if (announce && connected()) hooks.emit('multiplayer:send', 'reaction-table:pause', { paused });
+  };
   const sendSnapshot = () => {
-    if (connected() && isHost()) hooks.emit('multiplayer:send', 'reaction-table:snapshot', { field: encodeField(), regime });
+    if (connected() && isHost()) hooks.emit('multiplayer:send', 'reaction-table:snapshot', { field: encodeField(), regime, paused });
   };
 
   // ---- Frame ----------------------------------------------------------------
@@ -345,7 +354,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
       stepBudget = 0;
       return;
     }
-    stepBudget = Math.min(MAX_FRAME_STEPS, stepBudget + Math.max(0, dt) * STEPS_PER_SECOND);
+    stepBudget = Math.min(MAX_FRAME_STEPS, stepBudget + (paused ? 0 : Math.max(0, dt) * STEPS_PER_SECOND));
     const steps = Math.floor(stepBudget);
     stepBudget -= steps;
     for (let i = 0; i < steps; i++) step();
@@ -362,7 +371,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
       }
     }
     // The AI only acts while it is standing at the table.
-    if (isHost() && aiActive() && aiPresence.present()) {
+    if (!paused && isHost() && aiActive() && aiPresence.present()) {
       aiClock += dt;
       if (aiClock >= aiNext) {
         aiClock = 0;
@@ -386,6 +395,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
       return;
     }
     if (!fromPeer(id)) return;
+    if (name === 'reaction-table:pause' && typeof data?.paused === 'boolean') setPaused(data.paused, false);
     if (name === 'reaction-table:reset') resetComposition(false);
     if (name === 'reaction-table:ink' && Number.isInteger(data?.cx) && Number.isInteger(data?.cy) &&
         data.cx >= 0 && data.cx < SIZE && data.cy >= 0 && data.cy < SIZE)
@@ -394,6 +404,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
       setRegime(data.regime, false);
     if (name === 'reaction-table:snapshot' && id === mp().hostId() && !isHost() && typeof data?.field === 'string') {
       if (!applyField(data.field)) return;
+      if (typeof data.paused === 'boolean') setPaused(data.paused, false);
       // Snapshots set the regime silently, so a sync does not play the regime chime.
       if (Number.isInteger(data.regime) && data.regime >= 0 && data.regime < REGIMES.length) {
         regime = data.regime;
@@ -457,6 +468,15 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     name: 'Reaction Table: New symmetric canvas',
     verb: 'Reset pattern',
     run: () => resetComposition(),
+  }));
+
+  // A separate control at the south edge freezes growth without blocking ink placement.
+  exhibit('ai-test-reaction-table-pause', () => ({
+    target: { x: x + table.x, z: z + table.z + 2.5 },
+    reach: 0.4,
+    name: 'Reaction Table: Growth',
+    verb: paused ? 'Resume growth' : 'Pause growth',
+    run: () => setPaused(!paused),
   }));
 
   // Two operable points on either side of the table: one drops ink, the other changes the regime.
