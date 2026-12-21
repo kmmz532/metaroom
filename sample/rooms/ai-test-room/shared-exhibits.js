@@ -57,7 +57,7 @@ function createRuntime() {
   return runtime;
 }
 
-export function createSharedExhibits({ hooks, multiplayer }) {
+export function createSharedExhibits({ hooks, multiplayer, invalidate = () => {} }) {
   let runtime = createRuntime();
   let endpoint = null;
   let sessionHostId = null;
@@ -69,7 +69,10 @@ export function createSharedExhibits({ hooks, multiplayer }) {
   // No runtime subscription: subscribing closes snapshot restore, which a
   // guest needs for the join snapshot. Notify bindings after each act and
   // each incoming sharing message instead.
-  const notifyAll = () => { for (const id of Object.keys(SHARED_EXHIBITS)) notify(id); };
+  const notifyAll = () => {
+    for (const id of Object.keys(SHARED_EXHIBITS)) notify(id);
+    invalidate();
+  };
 
   function poll() {
     const mp = multiplayer?.();
