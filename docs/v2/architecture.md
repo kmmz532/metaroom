@@ -32,6 +32,7 @@ MetaRoom
 
 - Three.js等による表示モデルの生成・更新・破棄
 - 入力、カメラ、UI、音声
+- UI Providerの登録・選択とPlatform / World / Contextual UIの表示基盤（詳細は [ui-architecture.md](ui-architecture.md)）
 - アバターのモデル・アニメーション・表情の表示
 - ユーザー操作をWorld Runtimeへの要求に変換
 - Snapshot / Delta / Eventを受け取り表示へ反映
