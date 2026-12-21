@@ -381,12 +381,11 @@ export function createMetaroom({
   // ---- 毎フレーム ----
   const timer = new Timer();
   const pacer = createRenderPacer();
-  const renderScheduler = createRenderScheduler();
-  const invalidate = () => {
-    renderScheduler.invalidate();
-    pacer.touch(performance.now());
-  };
+  const renderScheduler = createRenderScheduler({ onInvalidate: () => pacer.touch(performance.now()) });
+  const invalidate = () => renderScheduler.invalidate();
   const keepRendering = (reason) => renderScheduler.keepRendering(reason);
+  const scheduleAt = (time, reason) => renderScheduler.scheduleAt(time, reason);
+  const scheduleIn = (delay, reason) => renderScheduler.scheduleIn(delay, reason);
   const simulation = createSimulationClock((dt, info) => hooks.emit('simulation:tick', dt, info));
   const textureRecovery = createCanvasTextureRecovery(scene);
   let contextLost = false;
@@ -477,7 +476,9 @@ export function createMetaroom({
     controls,
     renderScheduler,
     invalidate,
-    keepRendering
+    keepRendering,
+    scheduleAt,
+    scheduleIn
   });
 
   const metaroom = {
@@ -500,6 +501,8 @@ export function createMetaroom({
     renderScheduler,
     invalidate,
     keepRendering,
+    scheduleAt,
+    scheduleIn,
     assets,
     shaders,
     controls,
