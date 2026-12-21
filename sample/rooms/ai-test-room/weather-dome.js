@@ -266,6 +266,6 @@ export function installWeatherDome({ x, z, group, box, material, canvasTexture, 
       if (particlePositions[i * 3 + 1] < 0.02) scatter(i, true);
     }
     particleGeometry.attributes.position.needsUpdate = true;
-  });
+  }, { active: () => group.visible });
   nameplate(dome.x, 0.4, dome.z + 1.32);
 }
