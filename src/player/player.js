@@ -987,6 +987,8 @@ export function createPlayer(
         try { fn(); } catch (error) { failures.push(error); }
       };
       attempt(stopPresentationActivity);
+      attempt(() => photo.dispose?.());
+      attempt(() => faceTracking.stop?.());
       attempt(() => disposePlayerMenu?.());
       attempt(() => disposePlayerSettings?.());
       for (const off of hookDisposers.splice(0).reverse()) attempt(off);
@@ -998,7 +1000,6 @@ export function createPlayer(
       attempt(() => look.dispose?.());
       attempt(() => touchUi.dispose?.());
       attempt(() => keyboardLock.dispose?.());
-      attempt(() => faceTracking.dispose?.());
       attempt(() => interaction?.dispose?.());
       attempt(() => facePreview.dispose?.());
       attempt(() => avatar.dispose?.());
