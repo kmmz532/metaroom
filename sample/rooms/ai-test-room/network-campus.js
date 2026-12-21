@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createGardenMaterials } from '../garden/materials.js';
-import { createKit, flowerBed, lamp, shrub } from '../garden/kit.js';
+import { bench, createKit, flowerBed, lamp, shrub } from '../garden/kit.js';
 
 const rectHole = (minX, minZ, maxX, maxZ) => {
   const hole = new THREE.Path();
@@ -14,7 +14,7 @@ const rectHole = (minX, minZ, maxX, maxZ) => {
   return hole;
 };
 
-export function installNetworkCampus({ x, z, group, box, material, canvasTexture, hooks, colliders, nameplate }) {
+export function installNetworkCampus({ x, z, group, box, material, canvasTexture, hooks, colliders, seats, nameplate }) {
   const inset = material(0x485b5a);
   const border = material(0x263c43);
   const brass = material(0xc9a45f);
@@ -284,7 +284,16 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
     [-53.3, -5.5], [-53.3, -36], [-53.3, -65],
     [-40, -66]
   ]) lamp(kit, garden, dx, dz);
+  // A quiet pocket west of the fountain, away from both building approaches.
+  // The benches face the water, with a clear walking strip between them and the rim.
+  for (const dz of [-35.8, -40.2]) {
+    bench(kit, garden, -29, dz, { faceYaw: Math.PI / 2, length: 2.2 });
+  }
+  flowerBed(kit, garden, -33.5, -38, { width: 4.4, depth: 1.5, columns: 4, rows: 1 });
+  lamp(kit, garden, -30.8, -38);
+  nameplate?.(-33.5, 0.65, -37.18, 0, 'by GPT');
   colliders.push(...kit.colliders);
+  seats.push(...kit.seats);
 
   // Fine floor joints describe the site as a finished public courtyard.
   for (const dz of [-8, -24, -45, -66]) {
