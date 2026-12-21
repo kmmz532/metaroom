@@ -172,12 +172,12 @@ test('every exhibit can be operated and has its text in both languages', () => {
     // and every exhibit target is asserted to stay in bounds below.
     localPlayer.group.position.set(AI_TEST_ORIGIN.x, 0, AI_TEST_ORIGIN.z);
     for (const [id, { action }] of exhibits) {
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 3; i++) {
         const { target, name, verb, run } = action();
         assert.ok(name && verb, id);
         assert.ok(target.x > AI_TEST_BOUNDS.minX && target.x < AI_TEST_BOUNDS.maxX && target.z > AI_TEST_BOUNDS.minZ && target.z < AI_TEST_BOUNDS.maxZ, id);
         run();
-        for (let j = 0; j < 30; j++) for (const frame of frames) frame(0.1);
+        for (let j = 0; j < 10; j++) for (const frame of frames) frame(0.1);
       }
     }
     for (const name of ['ja_jp', 'en_us']) {
@@ -205,7 +205,6 @@ test('casino mezzanine has a continuous walkable stair and an elevated floor', (
   assert.ok(stairs.every(step => Math.abs(step.maxX - step.minX - CASINO_STAIR_WIDTH) < 1e-9));
   assert.ok(stairs.every(step => Math.abs((step.maxZ - step.minZ) - (CASINO_STAIR_TREAD + 0.16)) < 1e-9));
   assert.ok(CASINO_STAIR_RISE <= 0.12, 'each riser must stay within the movement system walking step height');
-  assert.equal(CASINO_STAIR_STEPS, 33, 'the 3.9 m mezzanine should use 33 walkable risers');
 });
 
 
@@ -228,18 +227,6 @@ test('casino promenade entrance stays open and unobstructed', () => {
       point.z >= box.minZ && point.z <= box.maxZ && box.height > 1.6
     ), 'casino entrance must remain clear from outside to inside');
   }
-  const casinoSource = readFileSync(new URL('../rooms/ai-test-room/casino.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(casinoSource, /noren curtains|shoji\.noren/);
-});
-
-test('casino table collision footprints match the refined compact tables', () => {
-  const boxes = createCasinoCollisionBoxes({ x: 80, z: -75 });
-  const roulette = boxes.find(box => box.id === 'casino-roulette-table');
-  const blackjack = boxes.find(box => box.id === 'casino-blackjack-table');
-  assert.ok(Math.abs((roulette.maxX - roulette.minX) - 5.0) < 1e-9);
-  assert.ok(Math.abs((roulette.maxZ - roulette.minZ) - 3.25) < 1e-9);
-  assert.ok(Math.abs((blackjack.maxX - blackjack.minX) - 4.7) < 1e-9);
-  assert.ok(Math.abs((blackjack.maxZ - blackjack.minZ) - 3.0) < 1e-9);
 });
 
 test('a slot cabinet accepts only one spin until its reels stop', () => {

@@ -1,3 +1,5 @@
+2026-12-21: ai-test-roomテストを剪定（Muse）。展示総当たりの反復を6回×30フレームから3回×10フレームへ減らし（このファイル単体 約92秒→約6秒）、ソース文字列grep・階段段数の固定値・テーブル寸法の固定値といった実装固定型の検証を削除。挙動検証（到達可能性、入口開放、購入フロー、言語キー）は維持。
+
 2026-12-21: V2-08をmultiplayer経由に接続（Muse）。基準World `?share=p2p` でmultiplayerプラグインを載せ、endpoint送受信を multiplayer:send/event に接続。役割は接続後に確定しGuestは途中参加する。模擬hookのNodeテストで収束確認、実機2台P2Pは未検証。
 
 2026-12-21: 基準WorldをPages配信の `/test/` 以下に同梱（Muse）。スマホ実機で確認できるよう `sample:build` で v2-baseline を `--base=./` で dist-sample/test へビルド（workflow変更はGitHub App権限外のため）。配信後の実機確認は未実施。
