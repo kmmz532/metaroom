@@ -205,7 +205,7 @@ Occlusion Cullingは、カメラから見て遮蔽物の後ろに完全に隠れ
 
 この段階では計測ロジックの単体テストまで。実際のRoomでの数値確認と、開口形状を使う次段階のPrototypeは未実施。
 
-### 3.3 Three.jsだけでは提供されない、またはアプリ側の責務になるもの
+### 3.4 Three.jsだけでは提供されない、またはアプリ側の責務になるもの
 
 - **Occlusion Culling**: 上記のとおり、汎用の自動遮蔽カリングは提供されない。Portal/Roomグラフ、CPUの簡易遮蔽、GPU Query/Hi-Z等の方式を選び、誤って見える物を消さない仕組みが必要。
 - **Texture Atlasの生成・管理**: Atlas画像・UV再配置・Material統合・更新を行うAsset Pipelineは別途必要。
@@ -214,7 +214,7 @@ Occlusion Cullingは、カメラから見て遮蔽物の後ろに完全に隠れ
 - **Workerへの仕事の分割**: Worker APIはブラウザー機能。Scene Objectをそのまま安全に共有できるわけではないため、データ形式・所有権・キャンセル・転送コストを設計する。
 - **オンデマンド実行**: Three.jsのRendererは描画を実行する。何をもって描画が必要と判断し、Loopを止めて再開するかはアプリ側の責務。
 
-## 3.3 Static Batching と BatchedMesh の置き換え評価
+### 3.5 Static Batching と BatchedMesh の置き換え評価
 
 現行コードを呼び出し元・テストまで追った結果、**一括置き換えはしない。現行Static Batchingを基本として維持し、BatchedMeshは別用途で比較する**のが妥当。
 
@@ -266,6 +266,38 @@ BatchedMeshは、個別Geometryの変換や表示切替を残したまま描画�
 
 現時点の判断は、**Static Batchingの置き換えではなく、BatchedMeshの適用対象を追加できるかを小さく実験する**こと。
 
+### 3.6 実際のSample Portalを使った適用可否の確認
+
+SampleのPortal実装も確認した。sample/plugins/portal-gate/index.js は、楕円状のSurfaceに行き先の景色Textureを表示する演出であり、接続先AreaのSceneを開口部越しに描画するものではない。したがって、Gateの幅・高さ・向きをそのまま「接続先Areaが見える開口部」として扱うのは誤りになる。
+
+また、sample/main.js のPortal定義は areas と移動用 anchor を持つが、視覚的な開口面・開口状態・遮蔽物との関係は定義していない。Portal Gateは現在のArea Group内に配置され、別AreaのGroupをGate越しに描画する機能はない。
+
+この確認により、Sampleの既存Portalへ aperture 情報を付けてそのまま可視Area探索に使う案は採用しない。見た目上のGateを通して別Areaが見えると誤認し、誤カリングにつながるためである。
+
+#### 次の実験の進め方
+
+- 既存SampleのPortal Gateは移動案内・演出として維持し、Occlusion Cullingの入力には使わない。
+- apertureを実際に持つ小さな室内Fixtureを別途用意する。壁に実際の開口を設け、隣室が開口越しに見える構成とする。
+- Fixtureでは最初に固定開口だけを扱い、カメラ位置・向き・Projectionから開口の視認候補を計算する。開口越しのAreaを「候補」とするだけで、壁やドアの状態を根拠に描画を止めない。
+- 開閉扉、カメラが開口面に接近した場合、開口が画面外の場合、複数Portalを連続して見る場合をテストする。
+- 計測値と実際の描画結果が一致することを確認できてから、限定的なArea Visibility Prototypeを検討する。
+
+現段階では、既存Sampleに対するカリング実装は行わない。次のコード作業は、専用Fixtureと可視Portal候補の計測に限定する。
+
+#### 独立Fixtureの実装状況
+
+既存Sampleとは分離した `experiments/portal-visibility/` を追加した。2つの実開口を持つ室内と、その先にある2つのAreaを描画し、カメラの視錐台に開口面が重なるかを計測する。
+
+- `visibility.js` は開口面の4頂点をClip Spaceへ変換し、左右・上下・Near・Farの6平面でポリゴンをクリップする。
+- 現在Areaから直接つながるPortalだけを対象とする。親Portalで切り詰めた視錐台を次のPortalへ伝播する再帰探索は、まだ行わない。
+- 開口情報が欠けている場合は未知として別カウントし、候補Areaには保守的に含める。
+- Area Groupの `visible` は一切変更しない。候補の枠線色だけを診断表示する。
+- 自動テストは `test/portal-visibility.test.mjs` に追加した。実行は `npm test` または `node --test test/portal-visibility.test.mjs`。
+- 起動は `npm run portal:visibility`。
+
+この計測値が示すのは「Portal開口がカメラの視錐台と交差するか」であり、「遮蔽されず実際に見えるか」ではない。室内の壁、家具、ドア、Portalより先の開口による遮蔽は判定していない。したがって、このFixtureもOcclusion Cullingの実装完了を意味しない。
+
+
 ## 4. 未実装・追加調査候補
 
 優先度は現時点の仮評価であり、採用決定ではない。
@@ -307,22 +339,3 @@ BatchedMeshは、個別Geometryの変換や表示切替を残したまま描画�
 - [Three.js GLTFLoader](https://threejs.org/docs/#examples/en/loaders/GLTFLoader)
 
 Three.jsのオンラインAPI資料は現行版の内容を含む。Metaroomは現在 `^0.168.0` を指定しているため、現行版にあるAPIをそのまま使えると判断せず、r168の実装・型定義・Addonを確認すること。
-
-
-### 3.4 実際のSample Portalを使った適用可否の確認
-
-SampleのPortal実装も確認した。sample/plugins/portal-gate/index.js は、楕円状のSurfaceに行き先の景色Textureを表示する演出であり、接続先AreaのSceneを開口部越しに描画するものではない。したがって、Gateの幅・高さ・向きをそのまま「接続先Areaが見える開口部」として扱うのは誤りになる。
-
-また、sample/main.js のPortal定義は areas と移動用 anchor を持つが、視覚的な開口面・開口状態・遮蔽物との関係は定義していない。Portal Gateは現在のArea Group内に配置され、別AreaのGroupをGate越しに描画する機能はない。
-
-この確認により、Sampleの既存Portalへ aperture 情報を付けてそのまま可視Area探索に使う案は採用しない。見た目上のGateを通して別Areaが見えると誤認し、誤カリングにつながるためである。
-
-#### 次の実験の進め方
-
-- 既存SampleのPortal Gateは移動案内・演出として維持し、Occlusion Cullingの入力には使わない。
-- apertureを実際に持つ小さな室内Fixtureを別途用意する。壁に実際の開口を設け、隣室が開口越しに見える構成とする。
-- Fixtureでは最初に固定開口だけを扱い、カメラ位置・向き・Projectionから開口の視認候補を計算する。開口越しのAreaを「候補」とするだけで、壁やドアの状態を根拠に描画を止めない。
-- 開閉扉、カメラが開口面に接近した場合、開口が画面外の場合、複数Portalを連続して見る場合をテストする。
-- 計測値と実際の描画結果が一致することを確認できてから、限定的なArea Visibility Prototypeを検討する。
-
-現段階では、既存Sampleに対するカリング実装は行わない。次のコード作業は、専用Fixtureと可視Portal候補の計測に限定する。
