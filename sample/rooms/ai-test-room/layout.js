@@ -149,5 +149,15 @@ export function buildLayout({ x, z, box, material }) {
       box(6 + side * 0.145, 2.85, openingZ, 0.012, 0.12, 2.6, accent);
     }
   }
+  // Match the north-south lintel faces to the destination gallery floor.
+  for (const [centerX, floors] of [[0, roomFloors], [12, eastFloors]]) {
+    for (let row = 0; row < 3; row++) {
+      const boundaryZ = -ROOM_SIZE * (row + 0.5);
+      const width = centerX === 0 && row === 0 ? 3.6 : 5;
+      for (const [side, accent] of [[1, floors[row + 1]], [-1, floors[row]]]) {
+        box(centerX, 2.85, boundaryZ + side * 0.145, width - 0.4, 0.12, 0.012, accent);
+      }
+    }
+  }
   return partitions;
 }
