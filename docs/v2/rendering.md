@@ -30,7 +30,7 @@ GitHub上の登録箇所を検索し、少なくとも次の利用を確認し�
 
 | 区分 | 確認したconsumer | 初期判断 |
 | --- | --- | --- |
-| Core Plugin | `ball`、`daylight`、`gamepad`、`screen`、`video-player`、`vr`、`debug` | 機能ごとにSimulation/Network・Presentation・UIを分ける。VRはXRのAnimation Loopを維持する。 |
+| Core Plugin | `ball`、`daylight`、`gamepad`、`screen`、`video-player`、`vr`、`debug` | `daylight` は `simulation:tick` へ移行済みで、状態が変わったときだけinvalidateする。`gamepad` は接続中だけ継続描画Leaseを保持し、接続/切断イベントで再評価する。ほかは機能ごとにSimulation/Network・Presentation・UIを分ける。VRはXRのAnimation Loopを維持する。 |
 | Sample Plugin / Room | `portal-gate`、`Which Shoji`、`member-board`、`ai-companion`、Garden、Fambia Factory、AI Test Roomの各展示/ゲーム | 非表示Areaで処理を止めるだけでは不十分。表示中の動作・ゲーム進行・音声/ネットワークを個別に分類する。 |
 | Player関連Hook | `player:update`、`player:before-update`、`player:render` | Player本体のupdateを一括停止しない。`src/plugins/multiplayer/local-player.js` は `player:update` から `multiplayer.update(dt)` を呼び、`ai-companion` やGardenの動作も同Hookを使う。カメラ/姿勢/補間/描画前処理と、送信・ゲーム進行を分ける。 |
 | 描画Pipeline | `render:frame` filters、鏡・Shader・Screen | 画面描画だけでなくRenderTarget等の独立描画もあるため、通常Frameの停止条件と分離する。 |
