@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mediaSource } from '../src/plugins/video-player/media-source.js';
-import { daylightAt } from '../src/plugins/daylight/index.js';
+import daylight, { daylightAt } from '../src/plugins/daylight/index.js';
 
 test('video player accepts YouTube and HTTPS video URLs only', () => {
   const embed = 'https://www.youtube-nocookie.com/embed/abcdefghijk?autoplay=1&playsinline=1';
@@ -20,6 +20,33 @@ test('daylight is day at noon, night at midnight and dusky at sunset', () => {
   assert.equal(daylightAt(23).night, 1);
   assert.equal(daylightAt(18).dusk, 1);
   assert.equal(daylightAt(12).dusk, 0);
+});
+
+test('daylight follows the simulation clock and invalidates only when lighting changes', () => {
+  let hour = 12;
+  const handlers = new Map();
+  const changes = [];
+  let invalidations = 0;
+  const plugin = daylight({ now: () => new Date(2026, 5, 21, hour) });
+  const api = plugin.setup({
+    on(name, fn) { handlers.set(name, fn); },
+    emit(name, state) { if (name === 'daylight:change') changes.push(state); },
+    invalidate() { invalidations++; }
+  });
+
+  assert.equal(handlers.has('frame'), false);
+  assert.equal(handlers.has('simulation:tick'), true);
+  assert.equal(api.state().night, 0);
+  assert.equal(invalidations, 1);
+
+  handlers.get('simulation:tick')(1);
+  assert.equal(invalidations, 1);
+
+  hour = 18;
+  handlers.get('simulation:tick')(1);
+  assert.equal(api.state().night, 1);
+  assert.equal(changes.length, 2);
+  assert.equal(invalidations, 2);
 });
 
 test('choicePref stores a choice, matches select strings and lists one settings item', async () => {
