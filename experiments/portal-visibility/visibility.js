@@ -59,7 +59,12 @@ export function apertureIntersectsFrustum(camera, aperture) {
   const width = bounds.max.x - bounds.min.x;
   const height = bounds.max.y - bounds.min.y;
   const depth = bounds.max.z - bounds.min.z;
-  if (width <= 1e-8 || height <= 1e-8 || depth > 1e-8) return null;
+  if (
+    ![bounds.min.x, bounds.min.y, bounds.min.z, bounds.max.x, bounds.max.y, bounds.max.z].every(Number.isFinite) ||
+    width <= 1e-8 ||
+    height <= 1e-8 ||
+    depth > 1e-8
+  ) return null;
 
   camera.updateMatrixWorld(true);
   aperture.updateWorldMatrix(true, false);
@@ -75,7 +80,7 @@ export function apertureIntersectsFrustum(camera, aperture) {
 
   if (polygon.some(point => !Number.isFinite(point.x + point.y + point.z + point.w))) return null;
   for (const distance of CLIP_PLANES) polygon = clipPolygon(polygon, distance);
-  return projectedArea(polygon) > 1e-12;
+  return projectedArea(polygon) > 0;
 }
 
 /**
