@@ -144,6 +144,8 @@ export function applyShape(model, definition, value, readView, append) {
         if (mesh.primitives.every((p) => Object.entries(p.targets?.[index] ?? {})
           .every(([attribute, accessor]) =>
             ['POSITION', 'NORMAL', 'TANGENT'].includes(attribute) &&
+            (attribute === 'POSITION' ||
+              (model.accessors[accessor]?.bufferView !== undefined && !model.accessors[accessor]?.sparse)) &&
             (attribute === 'TANGENT'
               ? model.accessors[accessor]?.componentType === 5126 && model.accessors[accessor]?.type === 'VEC4'
               : isFloatVec3(accessor)))))
