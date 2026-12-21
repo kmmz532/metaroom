@@ -44,8 +44,8 @@ export function createKeyedRegistry({ validate } = {}) {
 function createOrderedList() {
   let items = [];
   return {
-    add(fn, priority = 0) {
-      const item = { fn, priority };
+    add(fn, priority = 0, metadata = {}) {
+      const item = { fn, priority, ...metadata };
       const index = items.findIndex((other) => other.priority > priority);
       items = index < 0 ? [...items, item] : [...items.slice(0, index), item, ...items.slice(index)];
       return () => {
@@ -68,8 +68,11 @@ export function createHooks() {
     return kinds[kind].get(name);
   };
   const items = (kind, name) => kinds[kind].get(name)?.snapshot() || [];
+  const activityErrors = new WeakSet();
   return {
-    on(name, fn, { priority = 0, once = false } = {}) {
+    on(name, fn, { priority = 0, once = false, active } = {}) {
+      if (active !== undefined && typeof active !== 'function')
+        throw new TypeError('Hook activity predicate must be a function');
       let off = null;
       const handler = once
         ? (...args) => {
@@ -77,11 +80,27 @@ export function createHooks() {
             return fn(...args);
           }
         : fn;
-      off = listOf('on', name).add(handler, priority);
+      off = listOf('on', name).add(handler, priority, { active });
       return off;
     },
     emit(name, ...args) {
       for (const { fn } of items('on', name)) fn(...args);
+    },
+    // A missing predicate is a legacy listener and must keep the loop alive.
+    // Predicate errors also fail safe so a bug cannot freeze a live feature.
+    needsContinuous(name) {
+      return items('on', name).some(({ active }) => {
+        if (typeof active !== 'function') return true;
+        try {
+          return active() !== false;
+        } catch (error) {
+          if (!activityErrors.has(active)) {
+            activityErrors.add(active);
+            console.error(`Hook activity predicate failed for "${name}"`, error);
+          }
+          return true;
+        }
+      });
     },
     filter: (name, fn, { priority = 0 } = {}) => listOf('filter', name).add(fn, priority),
     applyFilters(name, value, ...args) {
