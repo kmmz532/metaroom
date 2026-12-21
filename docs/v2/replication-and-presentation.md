@@ -143,6 +143,16 @@ JavaScriptの `Math.random()` のように実装間で系列が保証されな�
 
 「誰が状態を確定するか」と「どのデータ表現で送るか」は別の設計事項である。Seedを共有すること自体は、送信者にAuthorityを与えない。
 
+### 単一Host共有の契約（V2-08、実装中）
+
+論理状態の共有は、transport非依存の共有層（`src/world/world-sharing.js`）と、multiplayerの `multiplayer:send` / `multiplayer:event` 形のメッセージへ写すendpoint（`src/world/world-sharing-endpoint.js`）で扱う。現行Sampleへは未接続であり、実P2P・実2 Clientは未検証。
+
+- メッセージは `world:join` / `world:snapshot` / `world:request` / `world:response` / `world:event` の5種。宛先指定は `to`、送信元はtransportが付けるIDを正とし、本文中の自己申告を信用しない。
+- HostだけがWorldActionを確定し、確定ごとに連番を振ってEventを配信する。GuestはSnapshotで途中参加し、連番順にEventを適用する。
+- 要求は `requestId` で重複排除する。再送は同じ応答の再生となり、二重適用しない。応答が届かない場合の再試行は同じ `requestId` を使う。
+- 連番の欠落を検出したらGuestは黙って進めず、Snapshotを再要求する。既に状態を適用済みのReplicaは初期化専用の復元を使えないため、呼び出し側がReplicaを作り直してSnapshotを適用する（`onResyncNeeded`）。
+- Host離脱時は自動移譲しない。Sessionを終了として通知し、保存済みSnapshotから再開できる状態を保つ（MVP方針）。離脱検出と通知の接続は未実装。
+
 ## 9. 計測項目
 
 方式を決める際は、少なくとも次を比較する。

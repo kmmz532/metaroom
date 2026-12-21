@@ -51,6 +51,7 @@ export { createObjects, defineRoom } from './world/objects.js';
 export { WorldObject } from './world/world-object.js';
 export { WorldRuntime } from './world/world-runtime.js';
 export { createWorldHost, createWorldReplica } from './world/world-sharing.js';
+export { createWorldSharingEndpoint, WORLD_SHARING_MESSAGES } from './world/world-sharing-endpoint.js';
 export { createAreas } from './world/areas.js';
 export { createShaders } from './shaders.js';
 export { createElement, wrapAngle } from './util.js';

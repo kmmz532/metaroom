@@ -9,8 +9,9 @@ function validRequestId(value) {
   return typeof value === 'string' && value.length > 0 && value.length <= 128;
 }
 
-// Host side. `members` is a Set of sender IDs allowed to act; the host's
-// own local actions go through request() with the host ID included.
+// Host side. `members` is a Set of sender IDs allowed to act, or a
+// function returning one (for sessions whose membership changes); the
+// host's own local actions go through request() with the host ID included.
 export function createWorldHost(runtime, { members = new Set(), broadcast = () => {} } = {}) {
   let sequence = 0;
   const seen = new Map(); // senderId + '\n' + requestId -> response
@@ -24,7 +25,8 @@ export function createWorldHost(runtime, { members = new Set(), broadcast = () =
     },
 
     request(senderId, envelope) {
-      if (!members.has(senderId)) return refused('not-a-member');
+      const allowed = typeof members === 'function' ? members() : members;
+      if (!allowed.has(senderId)) return refused('not-a-member');
       if (!envelope || envelope.kind !== 'world-action-request' ||
           !validRequestId(envelope.requestId)) return refused('invalid-request');
       const key = senderId + '\n' + envelope.requestId;
