@@ -591,6 +591,7 @@ export function createMetaroom({
       attempt(() => services.player?.dispose?.());
       // Plugin unload runs before renderer disposal so plugins can release GPU resources.
       attempt(() => menu.dispose?.());
+      attempt(() => dialog.closeDialog());
       attempt(() => host.dispose?.());
       renderScheduler.dispose();
       for (const remove of lifecycleListeners.splice(0).reverse()) attempt(remove);
