@@ -2,13 +2,13 @@
 
 ## 1. 目的
 
-コンテンツが増えても MetaRoom Core の配布容量・初回ロード・メモリ・GPU 負荷が無制限に増えないようにする。ワールド・アバター・プラグインを利用者や運営者が管理できる形を目指す。
+コンテンツが増えても Metaroom Core の配布容量・初回ロード・メモリ・GPU 負荷が無制限に増えないようにする。ワールド・アバター・プラグインを利用者や運営者が管理できる形を目指す。
 
 ## 2. 配布単位
 
 | Package | 内容 |
 | --- | --- |
-| MetaRoom Core | World Runtime、共通Asset Lifecycle、描画・入力基盤、Plugin Host等。特定形式のLoaderを全て内蔵するとは限らない |
+| Metaroom Core | World Runtime、共通Asset Lifecycle、描画・入力基盤、Plugin Host等。特定形式のLoaderを全て内蔵するとは限らない |
 | World Package | ワールド定義、Object / Group 構成、ルール、依存アセット |
 | Asset Package | モデル、テクスチャ、音声など |
 | Avatar Package | アバターのモデル、メタデータ、表現設定 |
@@ -60,9 +60,9 @@ World Package が Avatar Package や Model Package を要求する場合に備�
 
 ## 6. 分散運営
 
-MetaRoom が全ワールドや全アセットをホストする必要はない。個人・コミュニティ・組織が独自ワールド、サーバー、アセット配布元を運営できる方向を目指す。
+Metaroom が全ワールドや全アセットをホストする必要はない。個人・コミュニティ・組織が独自ワールド、サーバー、アセット配布元を運営できる方向を目指す。
 
-MetaRoom は発見、接続、互換性確認を支援できるが、全てのコンテンツを中央集約しない。
+Metaroom は発見、接続、互換性確認を支援できるが、全てのコンテンツを中央集約しない。
 
 ## 7. セキュリティと信頼
 
