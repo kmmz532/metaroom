@@ -142,6 +142,17 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture }) 
         ctx.fillText('FROM ' + from, 105, 105);
         ctx.font = 'bold 20px sans-serif';
         ctx.fillText('N ↑', 320, 24);
+        // Explain the map colours directly on every doorway sign.
+        ctx.font = '16px sans-serif';
+        for (const [label, color, py] of [
+          ['HERE', '#8ab8c1', 65],
+          ['TO', '#eac77b', 105]
+        ]) {
+          ctx.fillStyle = color;
+          ctx.fillRect(320, py - 8, 14, 16);
+          ctx.fillStyle = '#d5e9e9';
+          ctx.fillText(label, 340, py);
+        }
         for (const [roomId, room] of Object.entries(ROOMS)) {
           const px = 390 + (room.x / ROOM_SIZE) * 76;
           const py = 12 + (3 + room.z / ROOM_SIZE) * 37;
@@ -172,7 +183,7 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture }) 
       ctx.fillText(heading, w / 2, 58);
       ctx.fillStyle = '#d5e9e9';
       ctx.font = '28px sans-serif';
-      ctx.fillText(detail, w / 2, 116);
+      ctx.fillText(detail, w / 2, 116, w - 40);
     });
     const sign = new THREE.Mesh(directoryGeometry, new THREE.MeshBasicMaterial({ map: texture }));
     sign.position.set(x + dx, 2.76, z - 12);
