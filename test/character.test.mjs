@@ -52,6 +52,22 @@ test('送った状態を受け取ると、同じ位置・姿勢・動作にな�
   assert.equal(remote.actor.position.x, 30);
 });
 
+test('Remoteの補間中だけ継続描画が必要になる', () => {
+  const remote = createCharacter();
+  remote.receive({ p: [0, 0, 0, 0], pose: [0, 0, 0, 0, 0, 0, 0, 0], action: {}, time: 0 });
+  assert.equal(remote.follow(1 / 60), false);
+  remote.receive({ p: [1, 0, 0, 0], pose: [0, 0, 0, 0, 1, 0, 0, 1], action: {}, time: 100 });
+  let wasInterpolating = false;
+  let settled = false;
+  for (let i = 0; i < 240; i++) {
+    const active = remote.follow(1 / 60);
+    wasInterpolating ||= active;
+    if (wasInterpolating && !active) { settled = true; break; }
+  }
+  assert.equal(wasInterpolating, true);
+  assert.equal(settled, true);
+});
+
 test('続けて頼まれた動作は一度だけ行い、頼み直すとまた始める', () => {
   const ai = createCharacter({ resolveEmote: () => bow });
   for (let i = 0; i < 15; i++) {
