@@ -92,6 +92,37 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
   let last = null;
   let renderMs = 0;
   let second = null;
+  const longTasks = [];
+  let longTaskObserver = null;
+  let longTaskStatus = 'inactive';
+
+  function setDetailedEnabled(enabled) {
+    if (!enabled) {
+      longTaskObserver?.disconnect();
+      longTaskObserver = null;
+      longTaskStatus = 'inactive';
+      return;
+    }
+    if (longTaskObserver) return;
+    if (typeof PerformanceObserver === 'undefined' || !PerformanceObserver.supportedEntryTypes?.includes('longtask')) {
+      longTaskStatus = 'unsupported';
+      return;
+    }
+    try {
+      longTaskObserver = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          longTasks.push({ at: round(entry.startTime), duration: round(entry.duration) });
+          if (longTasks.length > 100) longTasks.shift();
+        }
+      });
+      longTaskObserver.observe({ type: 'longtask', buffered: true });
+      longTaskStatus = 'active';
+    } catch {
+      longTaskObserver?.disconnect();
+      longTaskObserver = null;
+      longTaskStatus = 'unavailable';
+    }
+  }
 
   const push = (list, value) => {
     list.push(value);
@@ -212,8 +243,10 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
         }
       },
     latest: () => seconds.at(-1) ?? null,
+    setDetailedEnabled,
     data: () => ({
       gpuTimer: gpu.supported,
+      longTasks: { status: longTaskStatus, entries: [...longTasks] },
       places: Object.fromEntries(
         [...places].map(([name, p]) => [
           name || '-',
@@ -245,6 +278,8 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
         const tris = p.triangles && `${Math.round(p.triangles.avg / 1000)}/${Math.round(p.triangles.max / 1000)}`;
         lines.push([name, `${p.frames}(${p.paced})`, cell(p.interval), cell(p.cpu), cell(p.render), cell(p.gpu), p.calls ? `${Math.round(p.calls.avg)}/${p.calls.max}` : '-', tris || '-', cell(p.renderScopes)].join(' | '));
       }
+      lines.push(`[longtasks] ${data.longTasks.status} ${data.longTasks.entries.length}`);
+      for (const task of data.longTasks.entries.slice(-10)) lines.push(`  ${task.at} ${task.duration}ms`);
       lines.push('[plugins] ms/frame (p95/max; callMax)', data.plugins.slice(0, 15).map((p) => `${p.id} ${p.perFrame} (${p.p95}/${p.max}; ${p.maxCall})`).join(', ') || '-');
       lines.push(`[hitches] ${data.hitches.length}: at gap work +programs +textures +error`);
       for (const h of data.hitches.slice(-20)) lines.push([h.at, h.gap, h.work, h.programs, h.textures, h.error ? `${h.error.name}: ${h.error.message}` : '-'].join(' '));
@@ -258,6 +293,7 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
       places = new Map();
       plugins = new Map();
       seconds = [];
+      longTasks.length = 0;
       frames = 0;
       monitor.skip();
     }
