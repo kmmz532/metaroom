@@ -30,10 +30,10 @@ export function measurePortalAreaCandidates({
   const areaLimit = Number.isFinite(maxAreas) ? Math.max(1, Math.floor(maxAreas)) : 64;
   const queue = [];
   const candidateIds = new Set();
-  for (const id of [currentId, nextId]) {
+  for (const [id, depth] of [[currentId, 0], [nextId, currentId === null ? 0 : 1]]) {
     if (known.has(id) && !candidateIds.has(id)) {
       candidateIds.add(id);
-      queue.push({ id, depth: 0 });
+      queue.push({ id, depth });
     }
   }
 
