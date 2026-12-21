@@ -104,6 +104,8 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   for (const dz of [-14.7, -9.3]) {
     box(-6.75, 1.75, dz, 0.48, 3.5, 0.48, gateMat);
     box(-6.75, 0.2, dz, 0.82, 0.4, 0.82, brass);
+    solid(-7.16, dz - 0.41, -6.34, dz + 0.41, 0.4);
+    solid(-6.99, dz - 0.24, -6.51, dz + 0.24, 3.5);
   }
   box(-6.75, 3.5, -12, 0.5, 0.42, 5.8, brass);
   box(-6.75, 3.18, -12, 0.54, 0.12, 5.45, dark);
@@ -132,11 +134,16 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   gateTexture.colorSpace = THREE.SRGBColorSpace;
   const gateSign = new THREE.Mesh(
     new THREE.PlaneGeometry(4.8, 1.28),
-    new THREE.MeshBasicMaterial({ map: gateTexture, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ map: gateTexture })
   );
   gateSign.position.set(x - 6.47, 3.5, z - 12);
   gateSign.rotation.y = Math.PI / 2;
   group.add(gateSign);
+  // A separate outward-facing surface keeps the lettering readable on departure.
+  const gateSignBack = new THREE.Mesh(gateSign.geometry, gateSign.material);
+  gateSignBack.position.set(x - 7.03, 3.5, z - 12);
+  gateSignBack.rotation.y = -Math.PI / 2;
+  group.add(gateSignBack);
 
   // The threshold pad bridges the gallery's west doorway to the new site paving.
   box(-7.0, 0.018, -12, 2.4, 0.036, 3.6, inset);
