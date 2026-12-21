@@ -55,7 +55,7 @@ test('いるエリアを送り、表示していないエリアの参加者を�
   assert.equal(hooks.applyFilters('player:seat-occupied', false, 'free'), false);
 });
 
-test('Remote補間の間だけ描画Leaseを保持し、停止・破棄で解放する', () => {
+test('Remoteの補間・Presentation活動中だけ描画Leaseを保持し、停止・破棄で解放する', () => {
   const hooks = createHooks();
   const disposers = [];
   const active = new Set();
@@ -68,7 +68,7 @@ test('Remote補間の間だけ描画Leaseを保持し、停止・破棄で解放
     keepRendering(reason) {
       const id = ++nextLease;
       active.add(id);
-      assert.equal(reason, 'remote-interpolation');
+      assert.equal(reason, 'remote-presentation');
       return () => active.delete(id);
     },
     onDispose(fn) { disposers.push(fn); }
