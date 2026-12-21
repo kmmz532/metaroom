@@ -65,7 +65,7 @@ export function connectPlayer(context, player, multiplayer) {
       releaseRemoteRendering = null;
     }
     updateRemoteBlinkWakeup();
-  });
+  }, { active: () => Boolean(releaseRemoteRendering) });
   updateRemoteBlinkWakeup();
   context.onDispose?.(() => {
     cancelRemoteBlinkWakeup?.();
