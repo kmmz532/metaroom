@@ -13,6 +13,10 @@ const STEP_MS = 12; // 待つ間、1フレームで続けて準備する時間�
 
 // 画面に出さない描画（シェーダーの準備など）を行う。この間は待たせない
 let background = 0;
+export function isDrawingInBackground() {
+  return background > 0;
+}
+
 export function drawInBackground(draw) {
   background++;
   try {

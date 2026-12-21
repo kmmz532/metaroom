@@ -34,7 +34,7 @@ import { createSimulationClock } from './simulation-clock.js';
 import { loadPref, savePref } from './prefs.js';
 import './reduced-motion.js';
 import { createHitchLog } from './hitch-log.js';
-import { createShaderReadiness } from './shader-readiness.js';
+import { createShaderReadiness, isDrawingInBackground } from './shader-readiness.js';
 import { DEBUG_ENABLED } from './debug.js';
 import { createPerformanceMonitor } from './performance-monitor.js';
 import { loadArea } from './world/area-build.js';
@@ -357,7 +357,9 @@ export function createMetaroom({
         return (debugActive ? measured : run).apply(this, args);
       };
     };
-    hooks.filter('render:frame', (draw) => () => debugActive ? monitor.render(draw) : draw(), { priority: 1000 });
+    hooks.filter('render:frame', (draw) => () => debugActive
+      ? monitor.render(draw, { background: isDrawingInBackground() })
+      : draw(), { priority: 1000 });
   }
 
   // ---- 毎フレーム ----

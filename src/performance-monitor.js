@@ -88,9 +88,11 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
   let stack = []; // 計測中の処理。中で呼んだ分の時間を引く
   let activePluginTimes = null;
   let renderScopes = 0;
+  let warmupScopes = 0;
   let frames = 0;
   let last = null;
   let renderMs = 0;
+  let warmupMs = 0;
   let second = null;
   const longTasks = [];
   let longTaskObserver = null;
@@ -129,7 +131,7 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
     if (list.length > FRAMES) list.shift();
   };
   const here = (name) => {
-    if (!places.has(name)) places.set(name, { frames: 0, paced: 0, interval: [], cpu: [], render: [], gpu: [], calls: [], triangles: [], renderScopes: [] });
+    if (!places.has(name)) places.set(name, { frames: 0, paced: 0, interval: [], cpu: [], render: [], warmup: [], gpu: [], calls: [], triangles: [], renderScopes: [], warmupScopes: [] });
     return places.get(name);
   };
   const gpu = createGpuTimer(renderer.getContext?.(), (ms, target) => {
@@ -150,10 +152,12 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
         cpu: round(statistics(second.cpu).avg),
         cpuMax: round(Math.max(...second.cpu)),
         render: round(statistics(second.render).avg),
+        warmup: round(statistics(second.warmup).avg),
         gpu: round(statistics(second.gpu)?.avg),
         calls: second.calls,
         triangles: second.triangles,
         renderScopes: second.renderScopes,
+        warmupScopes: second.warmupScopes,
         programs: info.programs?.length ?? 0,
         textures: info.memory.textures,
         geometries: info.memory.geometries,
@@ -162,7 +166,7 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
       });
       if (seconds.length > SECONDS) seconds.shift();
     }
-    second = { start: time, name, paced: 0, interval: [], cpu: [], render: [], gpu: [], calls: 0, triangles: 0, renderScopes: 0 };
+    second = { start: time, name, paced: 0, interval: [], cpu: [], render: [], warmup: [], gpu: [], calls: 0, triangles: 0, renderScopes: 0, warmupScopes: 0 };
   }
 
   const monitor = {
@@ -173,7 +177,9 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
       closeSecond(start, name);
       info.reset();
       renderMs = 0;
+      warmupMs = 0;
       renderScopes = 0;
+      warmupScopes = 0;
       activePluginTimes = new Map();
       stack = [];
       gpu.begin(target);
@@ -194,9 +200,11 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
         last = start;
         push(target.cpu, cpu);
         push(target.render, renderMs);
+        push(target.warmup, warmupMs);
         push(target.calls, info.render.calls);
         push(target.triangles, info.render.triangles);
         push(target.renderScopes, renderScopes);
+        push(target.warmupScopes, warmupScopes);
         for (const [id, entry] of plugins) {
           entry.frames.push(activePluginTimes.get(id) ?? 0);
           if (entry.frames.length > FRAMES) entry.frames.shift();
@@ -204,22 +212,27 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
         activePluginTimes = null;
         second.cpu.push(cpu);
         second.render.push(renderMs);
+        second.warmup.push(warmupMs);
         second.calls = Math.max(second.calls, info.render.calls);
         second.triangles = Math.max(second.triangles, info.render.triangles);
         second.renderScopes += renderScopes;
+        second.warmupScopes += warmupScopes;
       }
     },
     skip() {
       last = null;
       second = null;
     },
-    render(draw) {
-      renderScopes++;
+    render(draw, { background = false } = {}) {
+      if (background) warmupScopes++;
+      else renderScopes++;
       const start = now();
       try {
         return draw();
       } finally {
-        renderMs += now() - start;
+        const spent = now() - start;
+        if (background) warmupMs += spent;
+        else renderMs += spent;
       }
     },
     measure: (id, fn) =>
@@ -253,7 +266,7 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
           {
             frames: p.frames,
             paced: p.paced,
-            ...Object.fromEntries(['interval', 'cpu', 'render', 'gpu', 'calls', 'triangles', 'renderScopes'].map((key) => [key, statistics(p[key])]))
+            ...Object.fromEntries(['interval', 'cpu', 'render', 'warmup', 'gpu', 'calls', 'triangles', 'renderScopes', 'warmupScopes'].map((key) => [key, statistics(p[key])]))
           }
         ])
       ),
@@ -273,10 +286,10 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
     report({ recent = 20 } = {}) {
       const data = monitor.data();
       const cell = (s) => (s ? `${s.avg}/${s.p95}/${s.max}` : '-');
-      const lines = ['[perf] avg/p95/max  ms', 'place | frames(paced) | interval | cpu | render | gpu | calls | ktris | renderScopes(avg/max)'];
+      const lines = ['[perf] avg/p95/max  ms', 'place | frames(paced) | interval | cpu | render | warmup | gpu | calls | ktris | renderScopes(avg/max) | warmupScopes(avg/max)'];
       for (const [name, p] of Object.entries(data.places)) {
         const tris = p.triangles && `${Math.round(p.triangles.avg / 1000)}/${Math.round(p.triangles.max / 1000)}`;
-        lines.push([name, `${p.frames}(${p.paced})`, cell(p.interval), cell(p.cpu), cell(p.render), cell(p.gpu), p.calls ? `${Math.round(p.calls.avg)}/${p.calls.max}` : '-', tris || '-', p.renderScopes ? `${p.renderScopes.avg}/${p.renderScopes.max}` : '-'].join(' | '));
+        lines.push([name, `${p.frames}(${p.paced})`, cell(p.interval), cell(p.cpu), cell(p.render), cell(p.warmup), cell(p.gpu), p.calls ? `${Math.round(p.calls.avg)}/${p.calls.max}` : '-', tris || '-', p.renderScopes ? `${p.renderScopes.avg}/${p.renderScopes.max}` : '-', p.warmupScopes ? `${p.warmupScopes.avg}/${p.warmupScopes.max}` : '-'].join(' | '));
       }
       lines.push(`[longtasks] ${data.longTasks.status} ${data.longTasks.entries.length}`);
       for (const task of data.longTasks.entries.slice(-10)) lines.push(`  ${task.at} ${task.duration}ms`);

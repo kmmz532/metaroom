@@ -52,6 +52,20 @@ test('summarises frames per place and per second', () => {
   assert.deepEqual(monitor.data().places, {});
 });
 
+test('separates normal rendering from background warm-up work', () => {
+  const { monitor, state } = setup();
+  monitor.frame(() => {
+    monitor.render(() => { state.time += 2; });
+    monitor.render(() => { state.time += 7; }, { background: true });
+  });
+  const place = monitor.data().places.room;
+  assert.equal(place.render.avg, 2);
+  assert.equal(place.warmup.avg, 7);
+  assert.equal(place.renderScopes.avg, 1);
+  assert.equal(place.warmupScopes.avg, 1);
+  assert.match(monitor.report(), /warmup/);
+});
+
 test('charges time to the plugin that spent it, not to the caller', () => {
   const { monitor, state } = setup();
   const host = createPluginHost({ measure: monitor.measure });
