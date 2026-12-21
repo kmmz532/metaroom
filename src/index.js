@@ -1,7 +1,6 @@
 // metaroom の入口。構成は docs/architecture.md、プラグインの API は docs/plugin-api.md を参照
 export {
   CORE_REGISTRIES,
-  createBlockers,
   createHooks,
   createKeyedRegistry,
   createPluginHost,

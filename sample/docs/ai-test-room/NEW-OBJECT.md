@@ -143,7 +143,6 @@ hooks.on('frame', dt => {
 | `context.onDispose(fn)` | 解除時の後始末 |
 | `context.use(plugin, options)` | 別プラグインを組み込む |
 | `context.shared.define(key, { read, apply, validate })` | マルチプレイ共有状態 |
-| `context.colliders.add(fn)` | 当たり判定を追加 |
 | `context.menu.add(group, item)` | アクションメニュー項目を追加 |
 
 主な登録先は `interactable`、`area`、`command`、`keybind`、`emote`、`movement`。新しい登録先も定義できる。

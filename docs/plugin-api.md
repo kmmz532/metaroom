@@ -87,8 +87,6 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 | `scheduleIn(delay, reason)` | 指定したミリ秒後に1回だけ描画を要求する。単調時計を使い、取消関数を返す |
 | `use(plugin, options)` | ほかのプラグインを登録する。metaroom のプラグインに、このプラグインの設定を渡して使うときなどに使用する。登録したプラグインは、このプラグインを外すときに一緒に外す |
 | `menu.add(group, item)` | アクションメニューに項目を追加する。最上位は `root`。項目の `menu` に別のグループ名を指定すると、そのグループの項目を子の階層に並べる。`order`（既定 50）の順に並ぶ。関数を登録すると、開くたびに呼んで項目を得る。`range: { min, max, step?, value(), onChange(value), format?(value) }` を指定すると、選択後に円周のドラッグで数値を調整できる。`value()` は現在値を返し、`onChange` は範囲内に丸めて刻みに揃えた値を受け取る。矢印キー・Home・Endでも操作できる |
-| `colliders.add(fn)` | 当たり判定を返す関数を追加する |
-| `blockers.add(kind, condition)` | 移動やダイアログを止める条件を追加する |
 | `shared.define(key, { read, apply, validate })` | マルチプレイで共有する状態を定義する |
 | `settings.addSection(section)` | 設定画面に節を追加する。`order`（既定 50）の順に並ぶ |
 | `player` | createPlayer の戻り値。createPlayer を呼ぶ前は `undefined` のため、setup の中ではなく、毎フレームの処理などで参照する |

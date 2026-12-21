@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createBlockers, createPluginHost, loadPlugins } from '../src/plugins.js';
+import { createPluginHost, loadPlugins } from '../src/plugins.js';
 
 test('a stale unregister function never removes a new registration of the same value', () => {
   const host = createPluginHost();
@@ -130,26 +130,12 @@ test('通知を受け取り、取り消せる', () => {
   assert.deepEqual(calls, [0.1]);
 });
 
-test('止める条件は、どれか1つでも真なら止める', () => {
-  const blockers = createBlockers();
-  let busy = false;
-  blockers.add('movement', () => false);
-  const remove = blockers.add('movement', () => busy);
-  assert.equal(blockers.isBlocked('movement'), false);
-  busy = true;
-  assert.equal(blockers.isBlocked('movement'), true);
-  assert.equal(blockers.isBlocked('dialog'), false);
-  remove();
-  assert.equal(blockers.isBlocked('movement'), false);
-});
-
-test('メニュー・当たり判定・共有状態を登録できる', () => {
+test('メニュー・共有状態を登録できる', () => {
   const host = createPluginHost();
   host.use({
     id: 'furniture',
     setup(context) {
       context.menu.add('tools', { label: '家具配置' });
-      context.colliders.add(() => []);
       context.shared.define('furniture', { read: () => 1, apply() {} });
     }
   });
@@ -157,7 +143,6 @@ test('メニュー・当たり判定・共有状態を登録できる', () => {
     host.menu.list('tools').map((item) => item.label),
     ['家具配置']
   );
-  assert.equal(host.colliders.list().length, 1);
   assert.deepEqual(host.shared.keys(), ['furniture']);
   assert.equal(host.shared.get('furniture').validate(), true);
   assert.throws(() => host.shared.get('x').read());

@@ -3,7 +3,6 @@
 
 import { orderPlugins } from './plugin-order.js';
 import { checkManifest } from './plugin-manifest.js';
-import { auditColliderHeights } from './world/placement.js';
 
 // 登録した項目の一覧。add は登録を取り消す関数を返す
 export function createRegistry() {
@@ -133,19 +132,6 @@ export function createHooks() {
   };
 }
 
-// 移動・姿勢の変更・ダイアログなどを止める条件。種類ごとに、どれか1つでも真なら止める
-export function createBlockers() {
-  const byKind = new Map();
-  return {
-    add(kind, condition) {
-      if (!byKind.has(kind)) byKind.set(kind, new Set());
-      byKind.get(kind).add(condition);
-      return () => byKind.get(kind)?.delete(condition);
-    },
-    isBlocked: (kind) => [...(byKind.get(kind) || [])].some((condition) => condition())
-  };
-}
-
 // マルチプレイで共有する状態。key ごとに read（送る値）・apply（受け取った値）・validate（検証）を持つ
 export function createSharedStates() {
   const states = new Map();
@@ -257,9 +243,6 @@ export function createPluginHost(services = {}) {
     hooks,
     events: { on: hooks.on, emit: hooks.emit },
     registries,
-    actions: createRegistry(),
-    colliders: createRegistry(),
-    blockers: createBlockers(),
     shared: createSharedStates(),
     menu: createMenuRegistry(),
     settings: createRegistry(),
@@ -341,9 +324,6 @@ export function createPluginHost(services = {}) {
         disposers.push(() => host.unload(plugin.id));
         return host;
       },
-      actions: { add: track(host.actions.add) },
-      colliders: { add: track(host.colliders.add) },
-      blockers: { add: track(host.blockers.add) },
       shared: { define: track(host.shared.define), get: host.shared.get, keys: host.shared.keys },
       menu: { add: track(host.menu.add) },
       settings: { addSection: track(host.settings.add) }
@@ -409,9 +389,6 @@ export function createPluginHost(services = {}) {
     registrations: record.disposers.length
   }));
 
-  // 高さ無指定の当たり判定の監査（physics-and-collision.md）。
-  // 強制の前に実数を出すための診断で、登録自体は止めない。
-  host.colliderHeightAudit = () => auditColliderHeights(host.colliders.list());
 
   // 非同期の setup がすべて終わるまで待つ
   host.ready = () => Promise.all(pending).then(() => host);
