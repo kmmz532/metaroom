@@ -26,7 +26,7 @@ v2の設計方針・候補・タスクを管理する。個別仕様の正本は
 | 文書 | 担当範囲 |
 | --- | --- |
 | [vision.md](vision.md) | ビジョン、原則、判断基準 |
-| [architecture.md](architecture.md) | Client / World Runtime、Local / Remote、State、Command、Authority |
+| [architecture.md](architecture.md) | Client / World Runtime、Local / Remote、State、WorldAction、Authority |
 | [object-model.md](object-model.md) | World / Room / Area、Object、Entity、ObjectGroup、Prefab |
 | [core-boundaries.md](core-boundaries.md) | Core・Plugin・外部サービスの責務、Avatar Runtimeの配置 |
 | [extensions.md](extensions.md) | Plugin API、依存関係、Runtime Extension、Plugin Pack |
