@@ -52,14 +52,15 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, ne
   function* settled(id, load) {
     let result;
     let failure = null;
+    let failed = false;
     let ready = false;
     Promise.resolve()
       .then(load)
       .then((value) => (result = value))
-      .catch((error) => (failure = error))
+      .catch((error) => { failed = true; failure = error; })
       .then(() => (ready = true));
     while (!ready) yield;
-    if (failure) throw failure;
+    if (failed) throw failure;
     return result;
   }
 
