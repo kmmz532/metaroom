@@ -1,12 +1,12 @@
 # Fambia Factory (sample room)
 
-Fambia Factory is an evolving factory/automation playground inside the MetaRoom sample. Keep this folder easy to extend in small, independent tasks; this is guidance, not a fixed architecture.
+Fambia Factory is an evolving factory/automation playground inside the Metaroom sample. Keep this folder easy to extend in small, independent tasks; this is guidance, not a fixed architecture.
 
 ## Current code map
 
 - `index.js`: world footprint, spawn, bounds and collision/support integration. Keep factory game rules out of this file.
-- `gameplay.js`: MetaRoom integration, Three.js presentation, interaction registration and frame-loop wiring.
-- `state.js`: pure production state and transitions, including recipes with multiple inputs and outputs. No DOM, Three.js, MetaRoom host, storage or network access.
+- `gameplay.js`: Metaroom integration, Three.js presentation, interaction registration and frame-loop wiring.
+- `state.js`: pure production state and transitions, including recipes with multiple inputs and outputs. No DOM, Three.js, Metaroom host, storage or network access.
 - `layout.js`: pure grid placement, footprint collision checks, machine removal and four-way conveyor pathfinding.
 - `../plugins/fambia-factory/index.js`: data registries and starter item/recipe/machine definitions. The room reads these definitions when creating its simulation state.
 
@@ -22,10 +22,10 @@ Recipe inputs, outputs and durations come from the item/recipe/machine registrie
 
 ## Working on this feature
 
-- Read this file, `AGENTS.md`, the relevant MetaRoom API docs, and the current code before changing behavior.
-- Prefer small modules with one obvious responsibility. Keep simulation rules in `state.js`; keep rendering and MetaRoom integration at the edge.
+- Read this file, `AGENTS.md`, the relevant Metaroom API docs, and the current code before changing behavior.
+- Prefer small modules with one obvious responsibility. Keep simulation rules in `state.js`; keep rendering and Metaroom integration at the edge.
 - Add or update pure state tests in `sample/test/fambia-factory-state.test.mjs` when changing production rules.
-- Use existing MetaRoom registries, hooks and interaction contracts; do not invent APIs or duplicate core features.
+- Use existing Metaroom registries, hooks and interaction contracts; do not invent APIs or duplicate core features.
 - Keep item IDs stable (`raw-ore`, `metal-ingot`, `metal-plate`) unless a migration is intentional.
 - Update both `sample/lang/ja_jp.json` and `sample/lang/en_us.json` when adding visible text.
 - Keep the registry plugin initialized before constructing the room; gameplay consumes its `getDefinitions()` API. Registry definitions are data, while live inventory and machine progress remain separate local state.
