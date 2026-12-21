@@ -590,6 +590,7 @@ export function createMetaroom({
       // Player owns its input devices, presentation leases and local scene group.
       attempt(() => services.player?.dispose?.());
       // Plugin unload runs before renderer disposal so plugins can release GPU resources.
+      attempt(() => menu.dispose?.());
       attempt(() => host.dispose?.());
       renderScheduler.dispose();
       for (const remove of lifecycleListeners.splice(0).reverse()) attempt(remove);
