@@ -286,13 +286,13 @@ SampleのPortal実装も確認した。sample/plugins/portal-gate/index.js は�
 
 #### 独立Fixtureの実装状況
 
-既存Sampleとは分離した `experiments/portal-visibility/` を追加した。2つの実開口を持つ室内と、その先にある2つのAreaを描画し、カメラの視錐台に開口面が重なるかを計測する。
+既存Sampleとは分離した `experiments/portal-visibility/` を追加した。実開口を持つ室内と、その先に連なるAreaを描画し、親Portalの開口面で切り詰めた視錐台を使って多段Portal候補を計測する。
 
 - `visibility.js` は開口面の4頂点をClip Spaceへ変換し、左右・上下・Near・Farの6平面でポリゴンをクリップする。
-- 現在Areaから直接つながるPortalだけを対象とする。親Portalで切り詰めた視錐台を次のPortalへ伝播する再帰探索は、まだ行わない。
+- 現在AreaからPortalを再帰探索し、各開口部の平面と側面で子の視錐台を切り詰める。探索深度・Portal traversal数・候補Area数に上限を設ける。
 - 開口情報が欠けている場合は未知として別カウントし、候補Areaには保守的に含める。
 - Area Groupの `visible` は一切変更しない。候補の枠線色だけを診断表示する。
-- 自動テストは `test/portal-visibility.test.mjs` に追加した。実行は `npm test` または `node --test test/portal-visibility.test.mjs`。
+- 自動テストは `test/portal-visibility.test.mjs` に追加した。単一開口、部分交差、背面・画角外、親開口の外にある子Portal、親開口越しに見える子Portal、未知形状、循環接続、深度上限を確認する。実行は `node --test test/portal-visibility.test.mjs`。
 - 起動は `npm run portal:visibility`。
 
 この計測値が示すのは「Portal開口がカメラの視錐台と交差するか」であり、「遮蔽されず実際に見えるか」ではない。室内の壁、家具、ドア、Portalより先の開口による遮蔽は判定していない。したがって、このFixtureもOcclusion Cullingの実装完了を意味しない。
