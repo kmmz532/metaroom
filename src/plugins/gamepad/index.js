@@ -77,6 +77,7 @@ export default function gamepad({
             merge: (current, carried) => ({ ...current, ...carried })
           })
         : {};
+      let releaseGamepadRendering = null;
       const input = createGamepadInput({
         bindings: loadGamepadBindings(bindings, saved),
         onPress: (id) => {
@@ -85,7 +86,26 @@ export default function gamepad({
         onConnect: (connected, pad) => {
           context.emit('gamepad:connect', { connected, pad });
           if (defaults) context.showToast?.(t(connected ? 'gamepad.connected' : 'gamepad.disconnected'));
+          if (connected && !releaseGamepadRendering)
+            releaseGamepadRendering = context.keepRendering?.('gamepad-input') ?? null;
+          else if (!connected && releaseGamepadRendering) {
+            releaseGamepadRendering();
+            releaseGamepadRendering = null;
+          }
+          context.invalidate?.();
         }
+      });
+      const refreshGamepads = () => {
+        input.poll();
+        context.invalidate?.();
+      };
+      window.addEventListener('gamepadconnected', refreshGamepads);
+      window.addEventListener('gamepaddisconnected', refreshGamepads);
+      context.onDispose(() => {
+        window.removeEventListener('gamepadconnected', refreshGamepads);
+        window.removeEventListener('gamepaddisconnected', refreshGamepads);
+        releaseGamepadRendering?.();
+        releaseGamepadRendering = null;
       });
       context.on('frame', (dt) => {
         const { look, connected } = input.poll();
