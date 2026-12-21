@@ -6,11 +6,11 @@ import portal from 'metaroom/plugins/portal';
 import { BaselineSnapshots } from './snapshot-controls.js';
 import { createBaselineWorld, registerBaselineAreas, baselineDevice, portalDefinitions, PORTALS, SPAWNS, PROBES } from './world.js';
 import { createBaselineSharing, createBaselineP2pSharing } from './sharing.js';
-import multiplayer from 'metaroom/plugins/multiplayer';
+import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
 import { createBaselineRuntime } from './device-state.js';
 
 async function start() {
-  const app = createMetaroom({ title: 'MetaRoom v2 baseline', background: 0x94a3b8,
+  const app = createMetaroom({ title: 'MetaRoom v2 baseline', background: 0x94a3b8, lang: [multiplayerLang],
     help: 'WASD / touch joystick: move. E / right click: interact. X: sit. V: change view.' });
   const { scene, host, frame } = app;
   const snapshots = new BaselineSnapshots(app);
