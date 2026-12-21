@@ -84,11 +84,26 @@ export default function debug({ log: sharedLog = null } = {}) {
         ].filter(Boolean).join(' / ');
       };
       const gpu = `gpu: ${gpuName(renderer)}`;
-      const report = () => [gpu, monitor.report({ recent: 120 }), portalAreaLine(), sceneLines()].join('\n');
+      const renderLine = () => {
+        const leases = rendering?.activeReasons?.join(', ') || 'none';
+        const hooks = rendering?.activeHookDetails?.map(({ owner, name, legacy, error }) =>
+          `${owner}:${name}${legacy ? '(legacy)' : ''}${error ? '(predicate-error)' : ''}`
+        ).join(', ') || 'none';
+        return `[render] ${rendering?.running ? 'running' : 'stopped'} / requested ${rendering?.requested ? 'yes' : 'no'} / leases ${leases} / hooks ${hooks}`;
+      };
+      const report = () => [gpu, renderLine(), monitor.report({ recent: 120 }), portalAreaLine(), sceneLines()].join('\n');
       // 表示中の文は毎秒作り直す。Portal候補の探索は計測のみで、group.visible は変更しない。
-      log.sections.push(({ live }) => (live ? [gpu, monitor.report(), portalAreaLine()].join('\n') : report()));
+      log.sections.push(({ live }) => (live ? [gpu, renderLine(), monitor.report(), portalAreaLine()].join('\n') : report()));
       log.details.push(() => ({
         gpu,
+        rendering: {
+          running: rendering?.running ?? false,
+          requested: rendering?.requested ?? false,
+          activeReasons: rendering?.activeReasons ?? [],
+          scheduledReasons: rendering?.scheduledReasons ?? [],
+          activeHooks: rendering?.activeHooks ?? [],
+          activeHookDetails: rendering?.activeHookDetails ?? []
+        },
         performance: monitor.data(),
         scene: sceneStatistics(scene, 50),
         portalAreaVisibility: portalAreaVisibility()
@@ -136,7 +151,9 @@ export default function debug({ log: sharedLog = null } = {}) {
         const s = monitor.latest();
         if (!s) return;
         const leaseReasons = rendering?.activeReasons?.join(', ') || 'none';
-        const hookReasons = rendering?.activeHooks?.join(', ') || 'none';
+        const hookReasons = rendering?.activeHookDetails?.map(({ owner, name, legacy, error }) =>
+          `${owner}:${name}${legacy ? '(legacy)' : ''}${error ? '(error)' : ''}`
+        ).join(', ') || 'none';
         live.textContent = `${s.fps} fps${s.paced ? ' (idle)' : ''} / loop ${rendering?.running ? 'running' : 'stopped'} / leases ${leaseReasons} / hooks ${hookReasons} / max ${s.frameMax} ms / cpu ${s.cpu} ms / render ${s.render} ms / gpu ${s.gpu ?? '-'} ms / ${s.calls} calls / ${Math.round(s.triangles / 1000)}k tris / ${s.heapMB ?? '-'} MB`;
         log.refresh();
       }, { active: () => enabled });
