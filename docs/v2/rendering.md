@@ -1,0 +1,118 @@
+# Rendering — オンデマンド描画と部分更新
+
+**状態: 方針採用・実装前の調査中。** この文書は描画方式の移行方針を定める。ここに記載したAPI例は候補であり、実装済み・安定APIではない。
+
+## 目的
+
+画面に変化がないときは描画フレームを実行しない。入力、ネットワーク受信、アニメーション、オブジェクト変更など、画面を更新する理由があるときだけ描画する。
+
+「入力がない」ことを「描画が不要」と同一視しない。他プレイヤー、物理オブジェクト、アバター表情、環境アニメーション、UIなどが変化していれば描画は必要。
+
+優先順位は次のとおり。
+
+1. 不要なフレーム処理とGPU描画を止める。
+2. 描画が必要な間は滑らかさを保つ。
+3. 描画以外のSimulation・Network処理を描画周期から切り離す。
+4. その後、効果が測定できる範囲で部分更新・キャッシュを検討する。
+
+## 現行実装で確認したこと
+
+- `src/app.js` は `renderer.setAnimationLoop()` を継続し、`createRenderPacer()` の `due()` がfalseのときだけフレーム処理をreturnする。30/15 FPSへの低下はループ自体の停止ではない。
+- 描画対象フレームでは `update(dt)`、`frame` Hook、`render:frame` を同じ経路で実行する。このため単純に描画ループを止めると、プレイヤー更新や既存Pluginのアニメーションも止まる。
+- `src/simulation-clock.js` は描画とは別のタイマーで `simulation:tick` を発火する。Multiplayer PluginはこのHookでネットワーク更新を行う。
+- `src/player/player.js` の更新は移動・姿勢・カメラなどをまとめている。描画停止と同時に無条件で止めてよい処理ではない。
+- 既存Pluginには `frame` Hookで時間経過やアニメーションを進めるものがある。例: ball、portal-gate、garden、Which Shojiなど。
+- `render:frame` は鏡、画面全体のShader、準備中の描画抑止などを包む。通常描画と別経路の描画（撮影、RenderTarget、Shader warmup等）を調査せずに止めてはならない。
+
+## 基本モデル
+
+描画のスケジューラーは「描画要求」と「継続描画の理由」を管理する。
+
+- **invalidate**: 状態が変わったので、少なくとも1回描画する。
+- **continuous activity**: 移動・補間・アニメーションなど、次のフレームでも状態が変わる間だけ描画を継続する。
+- **idle**: 描画要求も継続活動もない。Animation Loopを停止し、次の要求を待つ。
+- **force continuous**: 開発・ベンチマーク用。通常のアイドル停止を無効にする。ユーザー指定FPSやXRなど別の制約は別途尊重する。
+
+API候補（最終形は既存コードの移行結果を見て決める）:
+
+```js
+app.invalidate(); // 次の描画を1回要求
+
+const release = app.keepRendering('avatar-animation');
+// アニメーション終了時に解放する
+release();
+```
+
+継続理由は解放関数を返すLease方式を候補とする。二重解放に安全で、Plugin unload時にも解放できるようにする。理由文字列はデバッグ表示用であり、正しさの判定には使わない。Leaseの解放漏れを調べられる診断を用意する。
+
+API名・配置・引数は未確定。個々のObjectに汎用ComponentやInterfaceを一律追加しない。実際に必要なRuntime/Plugin consumerを確認してから契約を決める。
+
+## 処理の分離
+
+少なくとも次の責務を分ける。
+
+| 処理 | 役割 | 描画停止中 |
+| --- | --- | --- |
+| Simulation | ゲーム進行、物理、ゲーム内Clock | 要件に応じて継続。描画と同じFPSにしない |
+| Network | 送受信、Timeout、State受信 | 継続。受信状態が表示に影響すればinvalidate |
+| Presentation update | 受信したRemote Stateの補間、Avatar Pose、カメラ、表示用Animation | 活動中だけフレームを要求。静止後は停止 |
+| Rendering | Scene、Shadow、Mirror、Post Processingを画面へ反映 | invalidateまたは継続活動があるときだけ実行 |
+
+Simulation/NetworkのタイマーがブラウザーやOSにより遅延・停止される可能性は残る。描画スケジューラーはバックグラウンド実行を保証する仕組みではない。
+
+## 移行方針
+
+既存の `frame` Hookをいきなり停止しない。Hook consumerを分類し、次のいずれかへ移す。
+
+1. Simulation/Networkの更新なら `simulation:tick` 等へ移す。
+2. 状態変更時だけ必要ならイベントから `invalidate` する。
+3. 毎フレーム進行するアニメーションなら、開始時に継続描画Leaseを取得し、終了・キャンセル・Plugin unload時に解放する。
+4. プレイヤー移動・カメラ補間・Remote補間などは、停止条件と再開条件を明示する。
+5. 毎フレーム実行が本当に必要な既存拡張は、移行期間中の互換経路として扱い、暗黙に永久稼働させない。
+
+すべての既存consumerと別描画経路を確認するまで、オンデマンド停止を既定に切り替えない。移行中は従来の連続描画モードを保持し、機能単位で比較できるようにする。
+
+## 部分更新について
+
+「部分更新」は別の最適化として扱い、オンデマンド化と混同しない。
+
+### 現実的な候補
+
+- **オブジェクト更新の局所化**: 変化したObjectのTransform、Pose、Geometry等だけを更新する。これは導入価値が高い。ただし最終画面のScene描画が不要になるわけではない。
+- **RenderTarget/テクスチャキャッシュ**: 静的な背景や独立した表示を一度描いて再利用する。カメラ・ライト・素材・可視性などの無効化条件が必要。
+- **Scissorによる領域制限**: 指定矩形のピクセル書き込みを制限できる。ただし通常の3Dシーンのオブジェクト探索・Draw Call・深度関係を自動で差分化しない。残りの画面を正しく保持する仕組みも必要。
+- **静的チャンク/領域のキャッシュ**: 遠景や独立した背景など、視点・照明・遮蔽の条件が安定した場所で比較する。
+
+### 注意点
+
+3Dカメラが動くと画面全体の投影・遮蔽が変わるため、通常は画面全体を描き直す必要がある。オブジェクトが動く場合も、その背後に現れる面、影、反射、透明物、ポストプロセスへ影響する。鏡Pluginや画面全体のShaderを使うMetaRoomでは、単純なDirty Rectangle方式を全Sceneに適用しない。
+
+部分更新の採用は、静的背景など限定した用途でPrototypeを作り、GPU時間・CPU時間・メモリ・画質の比較で判断する。RenderTargetの追加がメモリと帯域を増やす場合は採用しない。
+
+## 段階的な実装と受入条件
+
+1. **棚卸し**: `frame`、`player:update`、`player:before-update`、`player:render`、`render:frame`、独自Animation Loop、撮影・鏡・RenderTargetの全consumerを列挙。各処理の停止可能条件と再開イベントを記録する。
+2. **Scheduler単体**: invalidateの重複統合、Lease取得/解放、二重解放、停止中の再要求、stop/unload、XR/visibilitychangeをテストする。
+3. **局所移行**: 静的UI・設定変更など安全な経路から移す。既存Pluginの毎フレーム依存を明示的に移行する。
+4. **Player/Remote**: 入力中、慣性移動、カメラ移動、表情/まばたき、Remote補間の開始・終了を確認する。
+5. **既定化**: すべての必要経路が移行し、停止・再開・Context復帰・XR・撮影の試験が通った後にオンデマンドを既定にする。
+6. **部分更新の実験**: 独立した静的領域で比較し、効果がある場合だけ限定採用する。
+
+受入条件:
+
+- 完全に静止したSceneでは、一定時間後にAnimation Loopと描画・Presentation updateが停止する。
+- 自分の入力、Remote State受信、アニメーション開始、UI変更、Asset/Texture準備完了で必要な描画が再開する。
+- アニメーション終了後にLeaseが解放され、描画が再び停止する。
+- Network/Simulationは描画停止に引きずられない。
+- Plugin unload、Scene切替、Context Loss/Restore、ページ表示復帰でLeaseや要求が残留・消失しない。
+- XR、写真撮影、鏡、Shader warmup、RenderTarget経由の描画を壊さない。
+- 通常描画・連続描画の両モードで既存機能と画質を維持する。
+- 省電力効果はFPS表示だけで判断せず、CPU時間、GPU時間、Wakeup頻度、消費電力/端末発熱を実機で比較する。
+
+## 参考資料
+
+- [Three.js: Rendering on Demand](https://threejs.org/manual/pages/rendering-on-demand.html) — 変更時の描画要求、要求の重複統合、Damping中の継続描画。
+- [Three.js: WebGLRenderer](https://threejs.org/docs/pages/WebGLRenderer.html) — setAnimationLoop、RenderTarget、Scissor、Viewport。
+- [Three.js: Cameras](https://threejs.org/manual/pages/cameras.html) — Scissor/Viewportを使った複数領域描画の例。
+
+これらは実装パターンの参考であり、MetaRoomのPlugin/Playerライフサイクルにそのまま適用できることを意味しない。
