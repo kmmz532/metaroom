@@ -148,9 +148,19 @@ export function createPlayer(
     camera,
     areas: host.registries.of('area'),
     currentId: areas.currentId,
-    busy: () => Boolean(portal()?.current()) || app.isPreparing() || Boolean(avatar?.isLoading()),
+    busy: () =>
+      Boolean(portal()?.current()) ||
+      app.isPreparing() ||
+      Boolean(avatar?.isLoading()) ||
+      recentlyHitched(),
     wrap: (draw) => hooks.applyFilters('render:frame', draw, camera)
   });
+  // 直近で大きなフレーム停止があれば、バックグラウンド準備を一時停止する。
+  // シェーダー準備自身がヒッチを起こした場合も、連続して処理を積み重ねない。
+  const recentlyHitched = () => {
+    const latest = app.hitches?.().at(-1);
+    return Boolean(latest && performance.now() - latest.at < 2000);
+  };
   const bounds = boundsOption ?? (() => areas.bounds());
 
   // ---- プレイヤーとアバター ----

@@ -53,6 +53,29 @@ test('waits for startup work to finish before warming hidden areas', async () =>
   assert.ok(compiled.length > 0);
 });
 
+test('pauses an active warm-up while the app is busy and resumes afterward', async () => {
+  let busy = false;
+  const garden = new THREE.Group();
+  garden.visible = false;
+  garden.add(box(), box(), box(), box());
+  const { compiled, run } = setup((scene) => {
+    scene.add(garden);
+    return [['garden', { group: garden }]];
+  }, { busy: () => busy });
+
+  await run(12);
+  const before = compiled.length;
+  assert.ok(before > 0);
+
+  busy = true;
+  await run(12);
+  assert.equal(compiled.length, before);
+
+  busy = false;
+  await run(12);
+  assert.ok(compiled.length > before);
+});
+
 test('compiles a hidden area as it will be shown and restores the current one', async () => {
   const garden = new THREE.Group();
   garden.visible = false;
