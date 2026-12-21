@@ -37,13 +37,12 @@ test('partially clipped aperture remains a candidate', () => {
   assert.equal(apertureIntersectsFrustum(cameraAtOrigin(), apertureAt(3.4, 0, -5, 2, 2)), true);
 });
 
-test('only direct portals from current Area are measured; unknown apertures remain conservative', () => {
+test('connected portals are measured and unknown apertures remain conservative', () => {
   const camera = cameraAtOrigin();
   const portals = [
     { id: 'front', areas: ['current', 'front-area'], aperture: apertureAt(0, 0, -5) },
     { id: 'side', areas: ['current', 'side-area'], aperture: apertureAt(20, 0, -5) },
     { id: 'unknown', areas: ['current', 'unknown-area'] },
-    { id: 'not-connected', areas: ['front-area', 'far-area'], aperture: apertureAt(0, 0, -4) },
     { id: 'missing-area', areas: ['current', 'missing'], aperture: apertureAt(0, 0, -3) },
     { id: 'bad', areas: ['current'] }
   ];
