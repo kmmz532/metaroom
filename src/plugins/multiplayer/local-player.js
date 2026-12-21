@@ -47,7 +47,7 @@ export function connectPlayer(context, player, multiplayer) {
       releaseRemoteRendering = null;
     }
   });
-  context.onDispose(() => {
+  context.onDispose?.(() => {
     releaseRemoteRendering?.();
     releaseRemoteRendering = null;
   });
