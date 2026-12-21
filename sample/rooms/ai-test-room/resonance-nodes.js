@@ -144,6 +144,12 @@ export function createResonanceNodes(THREE, options = {}) {
     });
   }
 
+  // A bounded phrase preserves the visitor's actual playing order, including repeats.
+  const phrase = [];
+  const phraseLimit = 16;
+  let phraseStep = 0;
+  let quietTime = 0;
+
   function triggerNode(index, fromMemory = false) {
     const node = nodes[index];
     if (!node || node.cooldown > 0) return;
@@ -152,6 +158,11 @@ export function createResonanceNodes(THREE, options = {}) {
     node.cooldown = fromMemory ? 0.3 : 0.45;
     if (!fromMemory) {
       node.memory = 1.0;
+      if (quietTime >= 8) phrase.length = 0;
+      phrase.push(index);
+      if (phrase.length > phraseLimit) phrase.shift();
+      phraseStep = 0;
+      quietTime = 0;
     }
 
     playTone(node.freq, fromMemory ? 0.035 : 0.065);
@@ -171,7 +182,6 @@ export function createResonanceNodes(THREE, options = {}) {
 
   let clockTime = 0;
   let stepTimer = 0;
-  let currentStep = 0;
   const worldPos = new THREE.Vector3();
 
   /**
@@ -183,6 +193,7 @@ export function createResonanceNodes(THREE, options = {}) {
     const clampedDt = Math.min(dt, 0.05);
     clockTime += clampedDt;
     stepTimer += clampedDt;
+    quietTime += clampedDt;
 
     // ノードごとのアニメーションと接近判定
     for (let i = 0; i < nodes.length; i++) {
@@ -214,14 +225,13 @@ export function createResonanceNodes(THREE, options = {}) {
       node.occupied = occupied;
     }
 
-    // 記憶されたノードだけを0.45秒間隔で自動ループ再生
+    // Echo the played phrase after a short pause, rather than sorting notes by position.
     if (stepTimer >= 0.45) {
-      stepTimer = 0;
-      const node = nodes[currentStep];
-      if (node && node.memory > 0.15) {
-        triggerNode(currentStep, true);
+      stepTimer %= 0.45;
+      if (quietTime >= 1.2 && quietTime < 8 && phrase.length) {
+        triggerNode(phrase[phraseStep], true);
+        phraseStep = (phraseStep + 1) % phrase.length;
       }
-      currentStep = (currentStep + 1) % nodes.length;
     }
 
     // 波紋の拡大・フェードアウト
