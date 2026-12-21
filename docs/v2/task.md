@@ -35,7 +35,7 @@
 | V2-07 / 着手可 | 復帰・寿命の契約を小さく実証。PWA文字黒化ログ/実機再現、GPU/Canvas資源と入力の復帰、Task取消。 | V2-01、A7/A11。[Presentation Lifecycle](presentation-lifecycle.md)。強制Context Loss・実機反復・残留メモリ/停止時間を記録。 |
 | V2-08 / 着手可 | 単一Hostの最小共有WorldAction。既存P2Pを使い、送信元/対象/Version・重複/競合、途中参加Snapshot、離脱と復旧。 | V2-05/06の基準World検証合格、A6/A10。模擬通信と実2 Client、負荷・拒否理由と一致を確認。 |
 | V2-09 / 着手可 | Plugin/Action契約の見える化、最小Manifest・Platform API Version適合検査、Core/標準付属Plugin公開APIの安定性区分、最小Plugin例、診断、登録と購読のScope。 | V2-02と並行。A8/A9/A11、[Extensions](extensions.md)・[Compatibility](compatibility.md)・[UI](ui-architecture.md)。不一致はコード実行前に検査し、停止失敗時も他のScopeとデータを壊さない。 |
-| V2-10 / 待機 | 第三者向け小Worldテンプレート・再利用Plugin。独立した作成・実行・共有。将来の適合試験用に公開APIのみを利用するリリースfixtureを固定し、Core/標準付属Pluginの内部変更後も修正なしで動くか検証。 | V2-03〜09の必要部分、A9。新規コンテキストから公開入口のみを用いて追加でき、現行との読込量/成功/手戻りを比較。 |
+| V2-10 / 待機（早期スモーク可） | 第三者向け小Worldテンプレート・再利用Plugin。独立した作成・実行・共有。将来の適合試験用に公開APIのみを利用するリリースfixtureを固定し、Core/標準付属Pluginの内部変更後も修正なしで動くか検証。 | V2-03〜09の必要部分、A9。新規コンテキストから公開入口のみを用いて追加でき、現行との読込量/成功/手戻りを比較。本実装の前に、公開文書だけを渡した新規コンテキストのAI／開発者に小さな装置を一つ作らせる早期スモーク試験を行い、文書・APIの穴を先に洗い出してよい。 |
 | V2-11 / 待機 | MVP受入・配布レビュー（対応環境、性能、互換、失敗、権限、データ、文書）。 | A1–A11の証拠、実機・実通信・制作者試験、基準値を確定。未確認を明示、重大問題を解決するまで完了にしない。 |
 | V2-12 / 実施中 | Schedulerに汎用の `scheduleAt(time)` / `scheduleIn(delay)` を追加し、app/Plugin contextへ公開。Plugin unload時の予約取消も接続。まばたきはその最初の利用例。RemoteとLocalのAvatar PresentationはTransform/Morph/Material変化を共通判定し、活動中だけそれぞれLeaseを保持する。Remoteのまばたき時はAvatar LODを一度強制更新する。Remote Playbackは壁時計ベースで進め、通常の手動dt経路は維持。Animation Loop自体はまだ停止しない。 | [Rendering](rendering.md)、V2-02。残るframe/Player/Plugin consumer移行、停止・再開・Plugin unload・XR・撮影・Context復帰の回帰試験。一般Scene ObjectのOcclusion Cullingは未実装で別途評価。部分更新も別Prototypeとして効果を測定。 |
 
