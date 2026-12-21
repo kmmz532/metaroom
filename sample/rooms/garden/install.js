@@ -192,7 +192,7 @@ export function installGarden(app, group) {
         setHeldAppleVisible(player, false);
       }
       if (eating && eatingTime >= 2.25) { eating = false; appleInventory.eat(); setHeldAppleVisible(player, false); }
-    });
+    }, { active: () => eating || picking || returning });
     host.registries.register('interactable', 'garden-apple-basket', {
       action: () => {
         if (!inGarden() || host.plugins.get('portal')?.area() !== GARDEN_AREA || eating || picking || returning) return null;
