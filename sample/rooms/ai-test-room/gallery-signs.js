@@ -142,7 +142,10 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture }) 
         ctx.fillText('FROM ' + from, 105, 105);
         ctx.fillStyle = '#a9e2c0';
         ctx.font = 'bold 18px sans-serif';
-        ctx.fillText('GARDEN EXIT VIA A', 105, 140, 205);
+        ctx.fillText('GARDEN EXIT VIA A', 105, 132, 205);
+        ctx.fillStyle = '#d9b9f2';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('WEST WING VIA B', 105, 153, 205);
         ctx.fillStyle = '#d5e9e9';
         ctx.font = 'bold 20px sans-serif';
         ctx.fillText('N ↑', 320, 24);
@@ -165,6 +168,15 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture }) 
           ctx.fillStyle = roomId === id || roomId === from ? '#172932' : '#f0f7f7';
           ctx.font = 'bold 22px sans-serif';
           ctx.fillText(roomId, px + 25, py + 16);
+          if (roomId === 'B') {
+            ctx.fillStyle = '#d9b9f2';
+            ctx.beginPath();
+            ctx.moveTo(px + 5, py + 15);
+            ctx.lineTo(px + 17, py + 7);
+            ctx.lineTo(px + 17, py + 23);
+            ctx.closePath();
+            ctx.fill();
+          }
           if (roomId === 'A') {
             ctx.fillStyle = '#a9e2c0';
             ctx.fillRect(px + 49, py + 8, 12, 15);
