@@ -1,0 +1,106 @@
+const supportedExtensions = new Set([
+  'VRM', 'VRMC_vrm', 'VRMC_materials_mtoon', 'VRMC_springBone', 'VRMC_node_constraint',
+  'VRMC_materials_hdr_emissiveMultiplier', 'KHR_materials_unlit', 'KHR_texture_transform',
+  'KHR_mesh_quantization', 'KHR_texture_basisu', 'EXT_texture_webp'
+]);
+
+function compact(model, name, references) {
+  if (!model[name]) return;
+  const used = new Set(references.map(([object, key]) => object?.[key]));
+  const indices = new Map();
+  model[name] = model[name].filter((_, index) => {
+    if (!used.has(index)) return false;
+    indices.set(index, indices.size);
+    return true;
+  });
+  for (const [object, key] of references) {
+    if (indices.has(object?.[key])) object[key] = indices.get(object[key]);
+  }
+  return indices;
+}
+
+const refs = (objects, key) => (objects ?? []).map((object) => [object, key]);
+
+function materialTextures(material) {
+  const pbr = material.pbrMetallicRoughness;
+  const mtoon = material.extensions?.VRMC_materials_mtoon;
+  return refs([
+    pbr?.baseColorTexture, pbr?.metallicRoughnessTexture, material.normalTexture,
+    material.occlusionTexture, material.emissiveTexture, mtoon?.shadeMultiplyTexture,
+    mtoon?.shadingShiftTexture, mtoon?.matcapTexture, mtoon?.rimMultiplyTexture,
+    mtoon?.outlineWidthMultiplyTexture, mtoon?.uvAnimationMaskTexture
+  ], 'index');
+}
+
+// Preserve VRM node indices for bones and colliders. Compact the tables referenced by the remaining meshes.
+export function compactVrm(model, readView) {
+  if (model.extensionsUsed?.some((extension) => !supportedExtensions.has(extension))) return null;
+  const vrm = model.extensions.VRM;
+  const vrm1 = model.extensions.VRMC_vrm;
+  const meshRefs = refs(model.nodes, 'mesh');
+  const worn = new Set(meshRefs.map(([node]) => node.mesh));
+  if (vrm?.firstPerson?.meshAnnotations) {
+    const firstPerson = vrm.firstPerson;
+    firstPerson.meshAnnotations = firstPerson.meshAnnotations.filter(({ mesh }) => worn.has(mesh));
+    meshRefs.push(...refs(firstPerson.meshAnnotations, 'mesh'));
+  }
+  for (const group of vrm?.blendShapeMaster?.blendShapeGroups ?? []) {
+    if (!group.binds) continue;
+    group.binds = group.binds.filter(({ mesh }) => worn.has(mesh));
+    meshRefs.push(...refs(group.binds, 'mesh'));
+  }
+  compact(model, 'meshes', meshRefs);
+
+  const primitives = model.meshes.flatMap(({ primitives }) => primitives);
+  const materials = compact(model, 'materials', refs(primitives, 'material'));
+  if (vrm?.materialProperties) {
+    vrm.materialProperties = vrm.materialProperties.filter((_, index) => materials?.has(index));
+    const names = new Set(model.materials.map(({ name }) => name));
+    for (const group of vrm.blendShapeMaster?.blendShapeGroups ?? []) {
+      if (group.materialValues) group.materialValues = group.materialValues.filter(({ materialName }) => names.has(materialName));
+    }
+  }
+
+  const textureRefs = (model.materials ?? []).flatMap(materialTextures);
+  for (const material of vrm?.materialProperties ?? []) {
+    const properties = material.textureProperties ?? {};
+    textureRefs.push(...Object.keys(properties).map((key) => [properties, key]));
+  }
+  compact(model, 'textures', [...textureRefs, [vrm?.meta, 'texture']]);
+  const textures = model.textures ?? [];
+  compact(model, 'samplers', refs(textures, 'sampler'));
+  compact(model, 'images', [
+    ...refs(textures, 'source'),
+    ...refs(textures.map((texture) => texture.extensions?.KHR_texture_basisu), 'source'),
+    ...refs(textures.map((texture) => texture.extensions?.EXT_texture_webp), 'source'),
+    [vrm1?.meta, 'thumbnailImage']
+  ]);
+
+  const accessors = [...refs(model.skins, 'inverseBindMatrices')];
+  for (const primitive of primitives) {
+    accessors.push([primitive, 'indices']);
+    for (const attributes of [primitive.attributes, ...(primitive.targets ?? [])])
+      accessors.push(...Object.keys(attributes).map((key) => [attributes, key]));
+  }
+  for (const { samplers } of model.animations ?? []) {
+    accessors.push(...refs(samplers, 'input'), ...refs(samplers, 'output'));
+  }
+  compact(model, 'accessors', accessors);
+  const views = compact(model, 'bufferViews', [
+    ...refs(model.images, 'bufferView'),
+    ...refs(model.accessors, 'bufferView'),
+    ...refs(model.accessors.map((accessor) => accessor.sparse?.indices), 'bufferView'),
+    ...refs(model.accessors.map((accessor) => accessor.sparse?.values), 'bufferView')
+  ]);
+  const chunks = [];
+  let length = 0;
+  for (const [original, index] of views) {
+    const data = readView(original);
+    model.bufferViews[index].byteOffset = length;
+    chunks.push(data);
+    const pad = (4 - data.byteLength % 4) % 4;
+    if (pad) chunks.push(new Uint8Array(pad));
+    length += data.byteLength + pad;
+  }
+  return { chunks, length };
+}

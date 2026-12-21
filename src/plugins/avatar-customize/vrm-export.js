@@ -1,4 +1,6 @@
-import { cleanCustomValue, customizationMorphs, customizationPalette, recolorPixels, visibleNodes } from './model.js';
+import { cleanCustomValue, customizationPalette, recolorPixels } from './model.js';
+import { compactVrm } from './vrm-compact.js';
+import { applyShape } from './vrm-shape.js';
 
 const GLB = 0x46546c67;
 const JSON_CHUNK = 0x4e4f534a;
@@ -40,29 +42,6 @@ function packVrm(model, chunks, length) {
   return new Blob([
     header.buffer, chunkHeader(jsonLength, JSON_CHUNK), json, spaces, chunkHeader(length, BIN_CHUNK), ...chunks
   ], { type: 'model/gltf-binary' });
-}
-
-function applyShape(model, definition, value) {
-  const visible = visibleNodes(definition, value);
-  const morphs = customizationMorphs(definition, value.choices);
-  const changeWeights = (names, weights) => names.map((name, i) => morphs[name] ?? weights?.[i] ?? 0);
-  for (const mesh of model.meshes) {
-    const names = mesh.extras?.targetNames;
-    if (names?.some((name) => Object.hasOwn(morphs, name))) mesh.weights = changeWeights(names, mesh.weights);
-  }
-  // Leave node and mesh indices intact for the humanoid, spring bones and expression references.
-  for (const node of model.nodes) {
-    if (visible.get(node.name) === false && node.mesh !== undefined) {
-      delete node.mesh;
-      delete node.skin;
-      delete node.weights;
-    } else if (node.mesh !== undefined) {
-      const mesh = model.meshes[node.mesh];
-      const names = mesh.extras?.targetNames;
-      if (names?.some((name) => Object.hasOwn(morphs, name)))
-        node.weights = changeWeights(names, node.weights ?? mesh.weights);
-    }
-  }
 }
 
 function useFloatUvs(model, binary, append) {
@@ -126,9 +105,12 @@ async function bakeColors(model, binary, definition, colors, append, encodeTextu
     const { byteOffset = 0, byteLength } = model.bufferViews[index];
     return new Blob([binary.subarray(byteOffset, byteOffset + byteLength)], { type });
   };
+  const worn = new Set(model.nodes.flatMap(({ mesh }) =>
+    model.meshes[mesh]?.primitives.map(({ material }) => material) ?? []
+  ));
   for (const [index, material] of (model.materials ?? []).entries()) {
     const layer = definition.masks?.[material.name];
-    if (!layer?.zones.some((zone) => colors[zone])) continue;
+    if (!worn.has(index) || !layer?.zones.some((zone) => colors[zone])) continue;
     const legacy = model.extensions.VRM?.materialProperties?.[index]?.textureProperties;
     const baseColor = material.pbrMetallicRoughness?.baseColorTexture;
     const shade = material.extensions?.VRMC_materials_mtoon?.shadeMultiplyTexture;
@@ -140,7 +122,7 @@ async function bakeColors(model, binary, definition, colors, append, encodeTextu
     const source = model.images.length;
     model.images.push({ name: image.name, mimeType: 'image/png', bufferView: append(new Uint8Array(await png.arrayBuffer())) });
     const texture = model.textures.length;
-    model.textures.push({ ...original, source });
+    model.textures.push({ sampler: original.sampler, source });
     if (baseColor) baseColor.index = texture;
     if (shade) shade.index = texture;
     if (legacy) {
@@ -157,19 +139,22 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
   if (!source?.zones) throw new Error('VRM has no customization');
   const definition = { choices: [], toggles: [], ...source };
   const settings = cleanCustomValue(definition, value);
+  const views = model.bufferViews.map(({ byteOffset = 0, byteLength }) => binary.subarray(byteOffset, byteOffset + byteLength));
   const chunks = [binary];
   let length = binary.byteLength;
   function append(data, target) {
     const index = model.bufferViews.length;
     model.bufferViews.push({ buffer: 0, byteOffset: length, byteLength: data.byteLength, ...(target && { target }) });
+    views.push(data);
     const pad = padding(data.byteLength);
     chunks.push(data, new Uint8Array(pad));
     length += data.byteLength + pad;
     return index;
   }
-  applyShape(model, definition, settings);
+  applyShape(model, definition, settings, (index) => views[index], append);
   useFloatUvs(model, binary, append);
   await bakeColors(model, binary, definition, settings.colors, append, encodeTexture);
   delete model.extras.customize;
-  return packVrm(model, chunks, length);
+  const compact = compactVrm(model, (index) => views[index]);
+  return packVrm(model, compact?.chunks ?? chunks, compact?.length ?? length);
 }
