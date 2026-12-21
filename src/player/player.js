@@ -119,6 +119,12 @@ export function createPlayer(
 ) {
   const { t, scene, camera, renderer, host, hooks, showToast, controls } = app;
   const pref = (key) => prefPrefix + key;
+  const lifecycleListeners = [];
+  const listen = (target, type, handler, options) => {
+    target.addEventListener(type, handler, options);
+    lifecycleListeners.push(() => target.removeEventListener(type, handler, options));
+  };
+  let disposed = false;
   let heldItem = null;
   const handItems = {
     available: id => heldItem === null || heldItem === id,
@@ -271,7 +277,7 @@ export function createPlayer(
   };
   const view = createViewCamera({ camera, actor: group, ceiling: ceilingAt, firstPersonFovKey: pref('first-person-fov') });
   const firstPerson = () => view.state.mode === VIEW.FIRST;
-  addEventListener('resize', () => view.updateFov());
+  listen(globalThis, 'resize', () => view.updateFov());
   // dx は右、dy は下へ向ける量（ラジアン）
   function rotateView(dx, dy) {
     view.setYaw(view.state.yaw - dx);
@@ -307,7 +313,7 @@ export function createPlayer(
       ? document.body.appendChild(Object.assign(document.createElement('div'), { className: 'crosshair' }))
       : null;
   const touchUi = createTouchUi();
-  renderer.domElement.addEventListener('wheel', (e) => view.zoom(Math.exp(e.deltaY * 0.0012)), { passive: true });
+  listen(renderer.domElement, 'wheel', (e) => view.zoom(Math.exp(e.deltaY * 0.0012)), { passive: true });
   hooks.on('look:rotate', ({ dx, dy }) => rotateView(dx, dy));
   // 透け眉（前髪越しに眉毛を見せる）と、1人称の腕の表示
   const display = {
@@ -860,6 +866,7 @@ export function createPlayer(
   // player:update（通知）は移動の後に呼ぶ。camera:update（判定）が false の間はカメラを置かない（VR など）。
   // render:camera（書き換え）で描画に使うカメラを変え、player:render（通知）は描画の直前に呼ぶ
   function update(dt) {
+    if (disposed) return;
     hooks.emit('player:before-update', dt);
     heldAim.update(dt);
     const move = readMove();
@@ -967,7 +974,28 @@ export function createPlayer(
     updateBrows,
     render,
     update,
-    stopPresentationActivity
+    stopPresentationActivity,
+    dispose() {
+      if (disposed) return false;
+      disposed = true;
+      stopPresentationActivity();
+      areaWarmup.dispose?.();
+      playerInput?.dispose?.();
+      joystick?.dispose?.();
+      keyboard.dispose?.();
+      look.dispose?.();
+      touchUi.dispose?.();
+      keyboardLock.dispose?.();
+      faceTracking.dispose?.();
+      interaction?.dispose?.();
+      facePreview.dispose?.();
+      avatar.dispose?.();
+      for (const remove of lifecycleListeners.splice(0).reverse()) remove();
+      crosshair?.remove();
+      group.removeFromParent();
+      app.provide?.('player', null);
+      return true;
+    }
   };
   // プラグインの context から context.player で使えるようにする
   app.provide?.('player', api);
