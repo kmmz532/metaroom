@@ -49,6 +49,8 @@ export function createRenderScheduler({
     keepRendering(reason = 'unspecified') {
       const id = ++nextLeaseId;
       leases.set(id, String(reason));
+      // A newly acquired lease must wake a stopped renderer before it can continue.
+      invalidate();
       let active = true;
       const release = () => {
         if (!active) return false;
