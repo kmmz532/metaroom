@@ -1,3 +1,5 @@
+2026-12-21: V2-08をmultiplayer経由に接続（Muse）。基準World `?share=p2p` でmultiplayerプラグインを載せ、endpoint送受信を multiplayer:send/event に接続。役割は接続後に確定しGuestは途中参加する。模擬hookのNodeテストで収束確認、実機2台P2Pは未検証。
+
 2026-12-21: 基準WorldをPages配信の `/test/` 以下に同梱（Muse）。スマホ実機で確認できるよう `sample:build` で v2-baseline を `--base=./` で dist-sample/test へビルド（workflow変更はGitHub App権限外のため）。配信後の実機確認は未実施。
 
 2026-12-21: V2-08を基準Worldへ接続（Muse）。`?share=host` / `?share=guest` の2タブ共有（BroadcastChannel、`experiments/v2-baseline/sharing.js`）を追加し、扉操作をHost権限経由に切替可能にした。Guestは保存Snapshotを読まず途中参加し、保存UIも出さない。Nodeテストで途中参加・両側収束を確認。実ブラウザ2タブと実P2Pは未検証。

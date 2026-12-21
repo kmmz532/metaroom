@@ -40,3 +40,47 @@ export function createBaselineSharing({ runtime, role, channel, selfId }) {
     })
   };
 }
+
+// P2P sharing over the multiplayer plugin (?share=p2p). The role is only
+// known once the session connects, so the endpoint is created lazily on
+// first connection; a guest then late-joins from the host snapshot.
+// Both sides start from a fresh runtime in this mode (see main.js).
+export function createBaselineP2pSharing({ runtime, hooks, multiplayer }) {
+  let endpoint = null;
+  function ensureEndpoint() {
+    const mp = multiplayer();
+    if (endpoint || !mp?.isConnected() || !mp.selfId()) return endpoint;
+    const selfId = mp.selfId();
+    endpoint = createWorldSharingEndpoint({
+      runtime,
+      selfId,
+      isHost: mp.isHost(),
+      members: () => [selfId, ...mp.members()],
+      send: (name, data) => hooks.emit('multiplayer:send', name, data),
+      onResyncNeeded: () => globalThis.location?.reload()
+    });
+    endpoint.join();
+    return endpoint;
+  }
+  hooks.on('multiplayer:event', (name, data, meta) => {
+    if (typeof name === 'string' && name.startsWith('world:'))
+      ensureEndpoint()?.handleMessage(name, data, meta);
+  });
+  return {
+    // Call periodically (or before acting) so a guest joins as soon as
+    // the session is up, without waiting for the first door toggle.
+    poll: ensureEndpoint,
+    get connected() { return endpoint !== null; },
+    toggleDoor: () => {
+      const ready = ensureEndpoint();
+      if (!ready) return Promise.resolve({ ok: false, code: 'not-connected' });
+      return ready.requestAction({
+        worldId: runtime.id,
+        objectId: DOOR_ID,
+        actionType: 'toggle',
+        expectedVersion: runtime.read(DOOR_ID).version,
+        payload: null
+      });
+    }
+  };
+}

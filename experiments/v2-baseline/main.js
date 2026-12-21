@@ -5,7 +5,8 @@ import { restoreCanvasDrawing, staticCanvasTexture } from 'metaroom/canvas-textu
 import portal from 'metaroom/plugins/portal';
 import { BaselineSnapshots } from './snapshot-controls.js';
 import { createBaselineWorld, registerBaselineAreas, baselineDevice, portalDefinitions, PORTALS, SPAWNS, PROBES } from './world.js';
-import { createBaselineSharing } from './sharing.js';
+import { createBaselineSharing, createBaselineP2pSharing } from './sharing.js';
+import multiplayer from 'metaroom/plugins/multiplayer';
 import { createBaselineRuntime } from './device-state.js';
 
 async function start() {
@@ -16,7 +17,7 @@ async function start() {
   const shareRole = new URLSearchParams(location.search).get('share');
   // A guest replica must start unrestored so the host snapshot can land;
   // the host keeps the saved-snapshot behaviour.
-  const runtime = shareRole === 'guest' ? createBaselineRuntime() : await snapshots.load();
+  const runtime = shareRole === 'guest' || shareRole === 'p2p' ? createBaselineRuntime() : await snapshots.load();
   const sharing = shareRole === 'host' || shareRole === 'guest'
     ? createBaselineSharing({
         runtime, role: shareRole,
@@ -25,7 +26,7 @@ async function start() {
       })
     : null;
   const world = createBaselineWorld(scene, runtime);
-  if (shareRole !== 'guest') snapshots.addControls(runtime);
+  if (shareRole !== 'guest' && shareRole !== 'p2p') snapshots.addControls(runtime);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 2));
   registerBaselineAreas(host, world);
   host.registries.register('keybind', 'interact', { key: 'KeyE', label: 'Interact', group: 'Controls' });
@@ -47,6 +48,21 @@ async function start() {
       isProne: () => player.movement.isProne() }
   }));
   const portals = host.plugins.get('portal');
+  let p2pSharing = null;
+  if (shareRole === 'p2p') {
+    host.use(multiplayer({
+      idPrefix: 'metaroom-v2-baseline-',
+      bounds: { x: 64, yMin: -8, yMax: 16, z: 64 },
+      nameStorageKey: 'metaroom-v2-baseline:player-name',
+      sharePreferenceKey: 'metaroom-v2-baseline:avatar-sharing:v1',
+      toolbar: document.querySelector('.toolbar')
+    }));
+    p2pSharing = createBaselineP2pSharing({
+      runtime, hooks: host.hooks,
+      multiplayer: () => host.plugins.get('multiplayer')
+    });
+    setInterval(() => p2pSharing.poll(), 500);
+  }
 
   // Labels cover the two reported resource types: immutable pixel source and
   // dynamic Canvas with redraw callback. Neither requires external assets.
@@ -83,7 +99,7 @@ async function start() {
   }
   host.use(baselineDevice(world, portals.area,
     (open, count) => updateBoard((open ? 'OPEN' : 'CLOSED') + ' · ' + count),
-    { requestToggle: sharing ? () => sharing.toggleDoor() : null }));
+    { requestToggle: sharing ? () => sharing.toggleDoor() : p2pSharing ? () => p2pSharing.toggleDoor() : null }));
 
   // Deliberately exercise the separate current menu route; no new navigation
   // abstraction here. Both routes use the same destination definitions.

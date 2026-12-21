@@ -38,3 +38,40 @@ test('two baseline tabs converge through the host authority', async () => {
   await host.toggleDoor();
   assert.deepEqual(guestRuntime.read(DOOR_ID), hostRuntime.read(DOOR_ID));
 });
+
+import { createBaselineP2pSharing } from '../experiments/v2-baseline/sharing.js';
+
+test('p2p sharing joins on connection and converges through multiplayer hooks', async () => {
+  // Fake multiplayer hooks: send on one side is event on the other.
+  const sides = [{ handlers: [] }, { handlers: [] }];
+  const hooksFor = index => ({
+    on: (name, handler) => sides[index].handlers.push([name, handler]),
+    emit: (name, eventName, data) => {
+      if (name !== 'multiplayer:send') return;
+      const from = index === 0 ? 'host-peer' : 'guest-peer';
+      for (const [hook, handler] of sides[1 - index].handlers)
+        if (hook === 'multiplayer:event')
+          handler(eventName, JSON.parse(JSON.stringify(data)), { id: from });
+    }
+  });
+  const mpFor = (selfId, isHost) => () => ({
+    isConnected: () => true, isHost: () => isHost, selfId: () => selfId,
+    members: () => ['host-peer', 'guest-peer']
+  });
+  const hostRuntime = createBaselineRuntime();
+  const host = createBaselineP2pSharing({
+    runtime: hostRuntime, hooks: hooksFor(0), multiplayer: mpFor('host-peer', true)
+  });
+  host.poll();
+  await host.toggleDoor();
+
+  const guestRuntime = createBaselineRuntime();
+  const guest = createBaselineP2pSharing({
+    runtime: guestRuntime, hooks: hooksFor(1), multiplayer: mpFor('guest-peer', false)
+  });
+  guest.poll(); // late join from host snapshot
+  assert.equal(guestRuntime.read(DOOR_ID).state.open, true);
+  const response = await guest.toggleDoor();
+  assert.equal(response.ok, true);
+  assert.deepEqual(guestRuntime.read(DOOR_ID), hostRuntime.read(DOOR_ID));
+});
