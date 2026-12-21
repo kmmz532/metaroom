@@ -189,6 +189,78 @@ The boundary between replaceable behavior and non-bypassable runtime responsibil
 
 This document describes the behavioral design principle; those documents own the detailed contracts for their respective systems.
 
+
+## Abstraction guidelines
+
+Interfaces, classes, components, and other abstractions should be introduced to express a real contract or a real variation point—not simply because a concept can be named.
+
+### When an interface is useful
+
+An interface is a good candidate when multiple kinds of objects expose the same capability and a consumer, usually the runtime or an extension, needs to treat them uniformly.
+
+For example, an interaction contract could be expressed as:
+
+```ts
+interface Interactable {
+  canInteract?(context: InteractionContext): boolean;
+  onInteract(context: InteractionContext): void;
+}
+```
+
+An object definition could then satisfy that contract without requiring a particular class hierarchy:
+
+```ts
+const switchType: Interactable = {
+  onInteract({ state }) {
+    state.powered = !state.powered;
+  }
+};
+```
+
+These are TypeScript design sketches, not finalized MetaRoom APIs. The important distinction is that the interface defines the contract, while the object definition owns the object-specific implementation.
+
+An interface is especially justified when:
+
+- multiple unrelated object types implement the same capability;
+- runtime code or plugins consume that capability through a shared contract;
+- compile-time checking prevents meaningful integration mistakes;
+- there may be multiple valid implementations behind the same contract.
+
+An interface is less useful when there is only one implementation and no independent consumer that needs the abstraction. In that case, a direct object definition or function may be clearer. The design can be generalized later when a second real use case appears.
+
+### Optional capabilities should remain optional
+
+Not every object is interactable, serializable, animated, or otherwise capable in the same way. Do not create one large mandatory object interface that requires every object to provide unrelated methods.
+
+Prefer small, capability-oriented contracts where there is a real shared need. An object should only declare or implement the capabilities it actually supports. Avoid splitting a single coherent behavior into many tiny interfaces when doing so makes the implementation harder to understand.
+
+### Compile-time contracts are not runtime discovery
+
+TypeScript interfaces are erased at runtime. An interface such as `Interactable` can help validate code during development, but it does not by itself let the runtime discover whether an arbitrary loaded object supports interaction.
+
+If runtime capability discovery is required—for example, for dynamically registered plugins—the design must provide an explicit runtime mechanism such as registration metadata, a definition schema, or validated capability descriptors. Do not assume a TypeScript interface alone provides runtime information.
+
+The runtime mechanism should be chosen based on actual loading and extension requirements; it should not be added pre-emptively if static definitions are sufficient.
+
+### A practical decision test
+
+Before introducing an abstraction, ask:
+
+1. **Who consumes this contract?** Identify the runtime, plugin, or other code that needs to use it.
+2. **What is genuinely shared?** Look for behavior or data that multiple implementations must expose, not merely similar names.
+3. **Is uniform treatment needed?** If no consumer needs to handle the implementations uniformly, a shared interface may add little value.
+4. **Does the abstraction preserve locality?** Object-specific behavior should remain close to the object definition even when it satisfies a shared contract.
+5. **Does it reduce complexity overall?** Consider implementation, registration, testing, and extension costs—not just the number of duplicated lines.
+6. **Can it be introduced when needed?** If there is no current use case, keep the design simple and leave room to extract a contract later.
+
+A useful rule is: **create an abstraction when there is a real shared contract and a consumer for it, not merely because two pieces of code look similar.**
+
+### Keep the abstraction reversible
+
+The initial design should avoid locking MetaRoom into a broad class hierarchy or a large set of mandatory interfaces. Start with the smallest representation that supports the current use cases. Extract shared contracts when repeated implementations and their consumers make the boundary clear.
+
+This is not a ban on interfaces or components. It is a requirement that each abstraction have a clear purpose, owner, and consumer.
+
 ## Open questions
 
 The following are intentionally not finalized:
