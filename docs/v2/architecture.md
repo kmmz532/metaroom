@@ -9,7 +9,7 @@ Clientの表示・入力と、Worldの論理状態・ルールを分離する。
 ## 構成
 
 ```text
-MetaRoom
+Metaroom
 ├── Client Runtime
 │   ├── Rendering / Three.js
 │   ├── Input / Camera / UI / Audio
