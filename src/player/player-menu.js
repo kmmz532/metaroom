@@ -177,9 +177,8 @@ export function registerPlayerMenu({
           }
         ]
       : [])
-  ]);
-  // メニューからはその場の床に座る
   ]));
+  // メニューからはその場の床に座る
   disposers.push(host.menu.add('tools', () => [
     {
       label: label('facePreview'),
