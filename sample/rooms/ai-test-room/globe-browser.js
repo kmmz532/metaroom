@@ -243,8 +243,10 @@ export function installGlobeBrowser({ x, z, group, box, material, canvasTexture,
     run: () => shared ? shared.toggle('globe-browser', 'spinning') : (spinning = !spinning,
       spinLamp.color.setHex(spinning ? 0x75d9e8 : 0xf5bd68))
   }));
+  const globePosition = { x: x - 4.92, z: z + panelZ };
+  const globeActive = () => group.visible && isNearby(globePosition);
   hooks.on('frame', dt => {
-    if (!group.visible) return;
+    if (!globeActive()) return;
     orbitTime += dt;
     satellite.position.set(x - 4.92, 1.42 + Math.sin(orbitTime * 0.7) * 0.88,
       z + panelZ + Math.cos(orbitTime * 0.7) * 0.88);
@@ -258,6 +260,6 @@ export function installGlobeBrowser({ x, z, group, box, material, canvasTexture,
       spin.rotation.y += dt * 0.45;
       clouds.rotation.y += dt * 0.58;
     }
-  }, { active: () => group.visible });
+  }, { active: globeActive });
   nameplate(-5.76, 0.52, roomPoint('D').z, Math.PI / 2);
 }
