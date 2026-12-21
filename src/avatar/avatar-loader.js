@@ -396,6 +396,10 @@ export function createAvatarLoader({
         return false;
       }
     } catch (error) {
+      if (disposed) {
+        parent.remove(wrapper);
+        return false;
+      }
       // 前のアバターは片付けているため、標準アバターを表示する
       parent.remove(wrapper);
       state.root = wrapper;
