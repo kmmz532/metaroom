@@ -63,6 +63,7 @@ async function start() {
       onSessionEnd: () => app.showToast('Host left. The shared session has ended; reload to rejoin.')
     });
     setInterval(() => p2pSharing.poll(), 500);
+    frame.addButton({ label: 'マルチ', onClick: () => host.plugins.get('multiplayer')?.openPanel() });
   }
 
   // Labels cover the two reported resource types: immutable pixel source and
