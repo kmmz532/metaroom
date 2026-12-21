@@ -54,7 +54,7 @@ export default function surprised({ player }) {
         }
         if(getActiveExpression()!==CUSTOM_EXPRESSION||!ownsCustom())return;
         time+=Math.max(0,Number.isFinite(dt)?dt:0);apply();
-      });
+      }, { active: () => previous !== null });
       context.hooks.filter('render:rate',rate=>isActive()?Math.max(rate,30):rate);
       context.hooks.filter('player:pose-context',pose=>({...pose,anxiousGaze:Math.max(pose.anxiousGaze??0,gaze()*(reducedMotion.matches?.35:1))}));
       context.hooks.filter('multiplayer:action',action=>gaze()>(action.hotelGaze??0)
