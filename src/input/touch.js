@@ -148,6 +148,12 @@ export function createJoystick(base, knob, { reach = 0.36, target = window, bloc
 export function createPinchZoom(element, onZoom, { onEnd, blocked = () => false } = {}) {
   let pair = null;
   let startDist = 0;
+  let disposed = false;
+  const listeners = [];
+  const listen = (type, fn) => {
+    element.addEventListener(type, fn, { passive: true });
+    listeners.push(() => element.removeEventListener(type, fn, { passive: true }));
+  };
   const distance = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   function reset() {
     if (!pair) return;
@@ -156,6 +162,7 @@ export function createPinchZoom(element, onZoom, { onEnd, blocked = () => false 
     onEnd?.();
   }
   function sample(e, move = false) {
+    if (disposed) return;
     const touches = Array.from(e.targetTouches);
     if (blocked() || touches.length !== 2) { reset(); return; }
     const ids = touches.map(t => t.identifier).sort((a, b) => a - b);
@@ -170,9 +177,19 @@ export function createPinchZoom(element, onZoom, { onEnd, blocked = () => false 
     if (move && startDist > 0) onZoom(startDist / d);
     startDist = d;
   }
-  element.addEventListener('touchstart', e => sample(e), { passive: true });
-  element.addEventListener('touchmove', e => sample(e, true), { passive: true });
-  element.addEventListener('touchend', e => sample(e), { passive: true });
-  element.addEventListener('touchcancel', reset, { passive: true });
-  return { isPinching: () => pair !== null, reset };
+  listen('touchstart', e => sample(e));
+  listen('touchmove', e => sample(e, true));
+  listen('touchend', e => sample(e));
+  listen('touchcancel', reset);
+  return {
+    isPinching: () => pair !== null,
+    reset,
+    dispose() {
+      if (disposed) return false;
+      disposed = true;
+      reset();
+      for (const remove of listeners.splice(0)) remove();
+      return true;
+    }
+  };
 }
