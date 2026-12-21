@@ -67,6 +67,13 @@ export function createMetaroom({
   settings: settingsOptions = {},
   maxDelta = 0.05
 } = {}) {
+  const lifecycleListeners = [];
+  const listen = (target, type, handler, options) => {
+    target.addEventListener(type, handler, options);
+    lifecycleListeners.push(() => target.removeEventListener(type, handler, options));
+  };
+  let disposed = false;
+
   // ---- 言語 ----
   const translator = createTranslator(localeFromLanguage(navigator.language, locales));
   const { t } = translator;
@@ -178,7 +185,7 @@ export function createMetaroom({
   };
   brightness.set(brightness.value);
   container.append(renderer.domElement);
-  addEventListener('resize', () => {
+  listen(globalThis, 'resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     quality.apply();
@@ -231,13 +238,13 @@ export function createMetaroom({
     isMovementKey: (code) => hooks.applyFilters('menu:movement-key', false, code),
     ...radialOptions
   });
-  addEventListener('pointermove', (e) => {
+  listen(globalThis, 'pointermove', (e) => {
     if (menu.state.open) menu.moveCursor(e);
   });
   host.registries.register('command', 'menu', () => menu.toggle());
   // ボタンはこの後に追加されることが多いため、押されたときに探す
   if (menuButton)
-    document.addEventListener('click', (e) => {
+    listen(document, 'click', (e) => {
       if (e.target.closest?.(`#${CSS.escape(menuButton)}`)) menu.toggle();
     });
   host.registries.register('command', 'help', () => frame.toggleHelp());
@@ -406,20 +413,20 @@ export function createMetaroom({
     monitor?.skip();
     textureRecovery.request();
   }
-  document.addEventListener('visibilitychange', () => {
+  listen(document, 'visibilitychange', () => {
     if (!document.hidden) resumePresentation();
     else {
       simulation.wake();
       renderLoop?.sleep();
     }
   });
-  addEventListener('pageshow', event => { if (event.persisted) resumePresentation(); });
-  renderer.domElement.addEventListener('webglcontextlost', event => {
+  listen(globalThis, 'pageshow', event => { if (event.persisted) resumePresentation(); });
+  listen(renderer.domElement, 'webglcontextlost', event => {
     event.preventDefault();
     contextLost = true;
     renderLoop?.sleep();
   });
-  renderer.domElement.addEventListener('webglcontextrestored', () => {
+  listen(renderer.domElement, 'webglcontextrestored', () => {
     contextLost = false;
     readiness.invalidate();
     resumePresentation();
@@ -429,8 +436,8 @@ export function createMetaroom({
     'keydown', 'keyup', 'touchstart', 'touchmove', 'touchend', 'touchcancel',
     'resize', 'gamepadconnected', 'gamepaddisconnected'
   ])
-    addEventListener(event, invalidate, { capture: true, passive: true });
-  addEventListener('blur', invalidate);
+    listen(globalThis, event, invalidate, { capture: true, passive: true });
+  listen(globalThis, 'blur', invalidate);
   let renderUpdate = () => {};
 
   function step(time, rate) {
@@ -499,10 +506,11 @@ export function createMetaroom({
     onFrame: onRenderFrame,
     shouldContinue: shouldContinueRendering
   });
-  renderer.xr.addEventListener('sessionstart', () => renderLoop?.wake());
-  renderer.xr.addEventListener('sessionend', resumePresentation);
+  listen(renderer.xr, 'sessionstart', () => renderLoop?.wake());
+  listen(renderer.xr, 'sessionend', resumePresentation);
 
   function start(update = () => {}) {
+    if (disposed) throw new Error('Cannot start a disposed Metaroom app');
     renderUpdate = update;
     simulation.start();
     renderLoop.start();
@@ -564,7 +572,34 @@ export function createMetaroom({
     // シェーダーなどが揃うのを待って、前の画面のままにしているか
     isPreparing: readiness.waiting,
     start,
-    stop(){simulation.stop();renderLoop.stop();},
+    stop() {
+      if (disposed) return false;
+      simulation.stop();
+      renderLoop.stop();
+      return true;
+    },
+    dispose() {
+      if (disposed) return false;
+      disposed = true;
+      const failures = [];
+      const attempt = (fn) => {
+        try { fn(); } catch (error) { failures.push(error); }
+      };
+      simulation.stop();
+      renderLoop.stop();
+      // Player owns its input devices, presentation leases and local scene group.
+      attempt(() => services.player?.dispose?.());
+      // Plugin unload runs before renderer disposal so plugins can release GPU resources.
+      attempt(() => host.dispose?.());
+      renderScheduler.dispose();
+      for (const remove of lifecycleListeners.splice(0).reverse()) attempt(remove);
+      attempt(() => frame.dispose?.());
+      attempt(() => dialog.element.remove());
+      attempt(() => renderer.domElement.remove());
+      attempt(() => renderer.dispose());
+      if (failures.length) throw new AggregateError(failures, 'Metaroom app disposal was incomplete');
+      return true;
+    },
     // プラグインの context に機能を追加する（createPlayer が player を渡すなど）。この後に使うプラグインから見える
     provide: (name, value) => {
       services[name] = value;
