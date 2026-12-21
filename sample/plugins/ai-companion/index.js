@@ -770,10 +770,13 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
       // ---- 毎フレーム ----
       const visible = () => Boolean(body?.isVisible() || guest?.body.isVisible());
       hooks.filter('render:rate', (rate) => (visible() ? Math.max(rate, 30) : rate));
-      hooks.on('player:update', frame);
-      // 画面が裏にある間も、ホストの仲間はほかの参加者と一緒に動き続ける
+      hooks.on('player:update', frame, { active: visible });
+      // Hidden companions still advance on the independent simulation clock:
+      // their state is needed when an area becomes visible again, but they
+      // must not keep the renderer's Animation Loop alive.
       hooks.on('simulation:tick', (dt) => {
-        if (document.hidden && crowded()) frame(Math.min(dt, 0.25));
+        if ((!visible() && (body || guest)) || (document.hidden && crowded()))
+          frame(Math.min(dt, 0.25));
       });
       function cancellationReason(job) {
         if (job.cancelReason) return job.cancelReason;
