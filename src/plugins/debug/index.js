@@ -42,6 +42,7 @@ export default function debug({ log: sharedLog = null } = {}) {
       const { t, showToast, renderer, scene } = context;
       const log = sharedLog ?? createDebugLog({ renderer });
       const { performance: monitor } = context.app;
+      const rendering = context.app.rendering;
       let enabled = DEBUG_ENABLED && Boolean(monitor);
       let panelPreference = enabled;
       let panel = null;
@@ -134,7 +135,8 @@ export default function debug({ log: sharedLog = null } = {}) {
         clock = 0;
         const s = monitor.latest();
         if (!s) return;
-        live.textContent = `${s.fps} fps${s.paced ? ' (idle)' : ''} / max ${s.frameMax} ms / cpu ${s.cpu} ms / render ${s.render} ms / gpu ${s.gpu ?? '-'} ms / ${s.calls} calls / ${Math.round(s.triangles / 1000)}k tris / ${s.heapMB ?? '-'} MB`;
+        const leaseReasons = rendering?.activeReasons?.join(', ') || 'none';
+        live.textContent = `${s.fps} fps${s.paced ? ' (idle)' : ''} / loop ${rendering?.running ? 'running' : 'stopped'} / leases ${leaseReasons} / max ${s.frameMax} ms / cpu ${s.cpu} ms / render ${s.render} ms / gpu ${s.gpu ?? '-'} ms / ${s.calls} calls / ${Math.round(s.triangles / 1000)}k tris / ${s.heapMB ?? '-'} MB`;
         log.refresh();
       }, { active: () => enabled });
       return api;
