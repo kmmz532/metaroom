@@ -123,7 +123,7 @@ export default function worldLink({
         const now = new Set(links.filter((link) => call(link.auto) && inReach(link)).map((link) => link.id));
         for (const id of now) if (!inside.has(id)) use(id);
         inside = now;
-      });
+      }, { active: () => false });
       context.register('interactable', 'world-link', {
         stage: 'first',
         action: () => {
