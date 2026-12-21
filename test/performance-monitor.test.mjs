@@ -41,6 +41,7 @@ test('summarises frames per place and per second', () => {
   assert.equal(places.room.frames, 70);
   assert.equal(places.room.cpu.avg, 4);
   assert.equal(places.room.render.avg, 1);
+  assert.equal(places.room.renderScopes.avg, 1);
   assert.equal(places.room.interval.p50, 20);
   assert.equal(places.garden.cpu.max, 50);
   assert.equal(places.garden.calls.max, 50);
@@ -68,6 +69,43 @@ test('charges time to the plugin that spent it, not to the caller', () => {
     { id: 'inner', perFrame: 5, p95: 5, max: 5, maxCall: 5 },
     { id: 'outer', perFrame: 2, p95: 2, max: 2, maxCall: 2 }
   ]);
+});
+
+test('observes Long Tasks only while detailed diagnostics are enabled', (t) => {
+  const original = globalThis.PerformanceObserver;
+  class FakePerformanceObserver {
+    static supportedEntryTypes = ['longtask'];
+    static instance;
+    constructor(callback) {
+      this.callback = callback;
+      this.disconnected = false;
+      FakePerformanceObserver.instance = this;
+    }
+    observe(options) {
+      this.options = options;
+    }
+    disconnect() {
+      this.disconnected = true;
+    }
+  }
+  globalThis.PerformanceObserver = FakePerformanceObserver;
+  t.after(() => {
+    if (original === undefined) delete globalThis.PerformanceObserver;
+    else globalThis.PerformanceObserver = original;
+  });
+
+  const { monitor } = setup();
+  monitor.setDetailedEnabled(true);
+  const observer = FakePerformanceObserver.instance;
+  assert.deepEqual(observer.options, { type: 'longtask', buffered: true });
+  observer.callback({ getEntries: () => [{ startTime: 12.34, duration: 75.67 }] });
+  assert.deepEqual(monitor.data().longTasks, {
+    status: 'active',
+    entries: [{ at: 12.3, duration: 75.7 }]
+  });
+  monitor.setDetailedEnabled(false);
+  assert.equal(observer.disconnected, true);
+  assert.equal(monitor.data().longTasks.status, 'inactive');
 });
 
 test('counts only visible objects in the scene breakdown', () => {
