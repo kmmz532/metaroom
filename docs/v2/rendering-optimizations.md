@@ -288,9 +288,9 @@ SampleのPortal実装も確認した。sample/plugins/portal-gate/index.js は�
 
 既存Sampleとは分離した `experiments/portal-visibility/` を追加した。実開口を持つ室内と、その先に連なるAreaを描画し、親Portalの開口面で切り詰めた視錐台を使って多段Portal候補を計測する。
 
-- `visibility.js` は開口面の4頂点をClip Spaceへ変換し、左右・上下・Near・Farの6平面でポリゴンをクリップする。
+- `visibility.js` は開口面をワールド空間のポリゴンとして扱い、カメラ視錐台と祖先Portalの開口面・側面でクリップする。
 - 現在AreaからPortalを再帰探索し、各開口部の平面と側面で子の視錐台を切り詰める。探索深度・Portal traversal数・候補Area数に上限を設ける。
-- 開口情報が欠けている場合は未知として別カウントし、候補Areaには保守的に含める。
+- 開口情報が欠けている場合は未知として別カウントし、候補Areaには保守的に含める。未知Portalの先は親開口による追加制限なしで探索するため、候補が増える方向に倒れる。
 - Area Groupの `visible` は一切変更しない。候補の枠線色だけを診断表示する。
 - 自動テストは `test/portal-visibility.test.mjs` に追加した。単一開口、部分交差、背面・画角外、親開口の外にある子Portal、親開口越しに見える子Portal、未知形状、循環接続、深度上限を確認する。実行は `node --test test/portal-visibility.test.mjs`。
 - 起動は `npm run portal:visibility`。
