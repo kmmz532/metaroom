@@ -139,13 +139,16 @@ export function createPlayer(
     current: () => portal()?.area(),
     next: () => portal()?.current()?.to ?? portal()?.area()
   });
+  // アバターの復元・初期化中は、別エリアの先行準備を重ねない。
+  // createPlayer の初期化後に update() が呼ばれるため、遅延参照で読み込み状態を確認できる。
+  let avatar = null;
   const areaWarmup = createAreaWarmup({
     renderer,
     scene,
     camera,
     areas: host.registries.of('area'),
     currentId: areas.currentId,
-    busy: () => Boolean(portal()?.current()) || app.isPreparing(),
+    busy: () => Boolean(portal()?.current()) || app.isPreparing() || Boolean(avatar?.isLoading()),
     wrap: (draw) => hooks.applyFilters('render:frame', draw, camera)
   });
   const bounds = boundsOption ?? (() => areas.bounds());
@@ -154,7 +157,7 @@ export function createPlayer(
   const group = new THREE.Group();
   group.position.set(...spawn);
   scene.add(group);
-  const avatar = createAvatarLoader({
+  avatar = createAvatarLoader({
     scene,
     camera,
     renderer,

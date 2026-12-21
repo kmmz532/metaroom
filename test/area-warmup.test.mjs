@@ -5,7 +5,7 @@ import { createAreaWarmup } from '../src/world/area-warmup.js';
 
 const box = () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
 
-function setup(extra) {
+function setup(extra, { busy = () => false } = {}) {
   const scene = new THREE.Scene();
   const lobby = new THREE.Group();
   lobby.add(box());
@@ -25,7 +25,7 @@ function setup(extra) {
     }
   };
   const state = { current: 'lobby' };
-  const warmup = createAreaWarmup({ renderer, scene, camera: null, areas: { entries: () => areas }, currentId: () => state.current });
+  const warmup = createAreaWarmup({ renderer, scene, camera: null, areas: { entries: () => areas }, currentId: () => state.current, busy });
   const run = async (frames) => {
     for (let i = 0; i < frames; i++) {
       warmup.update(0.5);
@@ -34,6 +34,24 @@ function setup(extra) {
   };
   return { scene, lobby, compiled, state, run };
 }
+
+test('waits for startup work to finish before warming hidden areas', async () => {
+  let busy = true;
+  const garden = new THREE.Group();
+  garden.visible = false;
+  garden.add(box());
+  const { compiled, run } = setup((scene) => {
+    scene.add(garden);
+    return [['garden', { group: garden }]];
+  }, { busy: () => busy });
+
+  await run(30);
+  assert.equal(compiled.length, 0);
+
+  busy = false;
+  await run(30);
+  assert.ok(compiled.length > 0);
+});
 
 test('compiles a hidden area as it will be shown and restores the current one', async () => {
   const garden = new THREE.Group();
@@ -85,7 +103,7 @@ test('prepares an area built on entry through its preview and disposes it once',
 test('drops the preview when the player enters that area first', async () => {
   const events = [];
   const { compiled, state, run } = setup((scene) => [['hotel', previewArea(scene, events)]]);
-  await run(10);
+  await run(20);
   const before = compiled.length;
   state.current = 'hotel';
   await run(10);

@@ -10,10 +10,10 @@ import { compileSample, drawInBackground, settleSteps, shaderJobs, shaderSamples
 import { buildArea, loadArea } from './area-build.js';
 import { compileShadows, resetLights } from '../shader-warmup.js';
 
-const START_SECONDS = 3; // 起動の処理と重ならないよう、始めるまでに空ける時間
+const START_SECONDS = 8; // 初期表示・素材読み込みの直後は避ける
 const READY_SECONDS = 20; // コンパイルを待つ時間の上限
-const COMPILE_PROGRAMS = 2; // 1フレームで作り始めるシェーダーの数。まとめて頼むと GPU の側が詰まり、描画が止まる
-const STEP_MS = 4; // 1フレームで続けて処理する時間の目安
+const COMPILE_PROGRAMS = 1; // 1フレームで作り始めるシェーダーは1つまで
+const STEP_MS = 2; // 起動中の描画を優先し、1フレームの準備時間を短くする
 
 // options
 //   areas: 登録先 area / currentId(): 今いるエリア / busy(): エリアを移る途中など、準備を休むときか
