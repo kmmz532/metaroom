@@ -13,7 +13,7 @@ const ORBITS = [
   { radius: 1.08, tilt: [-0.68, 0.9, 0.18], speed: 0.34, color: 0xc4a8ff },
 ];
 
-export function installTidalOrrery({ x, z, group, material, exhibit, hooks, text, colliders, nameplate }) {
+export function installTidalOrrery({ x, z, group, material, exhibit, hooks, text, colliders, nameplate, shared }) {
   // A室の東寄り。中央彫刻・壁面展示・通路から距離を取った配置。
   const site = roomPoint('A', 3.0, -1.6);
   const cx = x + site.x;
@@ -137,17 +137,27 @@ export function installTidalOrrery({ x, z, group, material, exhibit, hooks, text
   const mode = () => MODES[modeIndex];
   const controlTarget = (offsetX) => ({ x: cx + offsetX, z: cz + 1.03 });
 
+  const applyMode = index => {
+    modeIndex = index;
+    modeButtonMaterial.color.setHex(mode().tint);
+    modeButtonMaterial.emissive.setHex(mode().tint);
+    coreMaterial.color.setHex(mode().tint);
+    coreMaterial.emissive.setHex(mode().tint);
+  };
+  const applyDirection = value => {
+    direction = value;
+    directionButtonMaterial.color.setHex(direction > 0 ? 0xf4c46d : 0xe88a9a);
+    directionButtonMaterial.emissive.setHex(direction > 0 ? 0x8b5a20 : 0x8b2639);
+  };
+  shared?.bind('tidal-orrery', state => {
+    applyMode(state.mode);
+    applyDirection(state.forward ? 1 : -1);
+  });
   exhibit('ai-test-tidal-orrery-mode', () => ({
     target: controlTarget(-0.48), reach: 0.9,
     name: text('tidalOrrery.mode', { mode: text('tidalOrrery.mode.' + (modeIndex + 1)) }),
     verb: text('tidalOrrery.mode.verb'),
-    run: () => {
-      modeIndex = (modeIndex + 1) % MODES.length;
-      modeButtonMaterial.color.setHex(mode().tint);
-      modeButtonMaterial.emissive.setHex(mode().tint);
-      coreMaterial.color.setHex(mode().tint);
-      coreMaterial.emissive.setHex(mode().tint);
-    },
+    run: () => shared ? shared.cycle('tidal-orrery', 'mode') : applyMode((modeIndex + 1) % MODES.length),
   }));
 
   exhibit('ai-test-tidal-orrery-direction', () => ({
@@ -156,11 +166,7 @@ export function installTidalOrrery({ x, z, group, material, exhibit, hooks, text
       direction: text(direction > 0 ? 'tidalOrrery.direction.forward' : 'tidalOrrery.direction.reverse'),
     }),
     verb: text('tidalOrrery.direction.verb'),
-    run: () => {
-      direction *= -1;
-      directionButtonMaterial.color.setHex(direction > 0 ? 0xf4c46d : 0xe88a9a);
-      directionButtonMaterial.emissive.setHex(direction > 0 ? 0x8b5a20 : 0x8b2639);
-    },
+    run: () => shared ? shared.toggle('tidal-orrery', 'forward') : applyDirection(-direction),
   }));
 
   exhibit('ai-test-tidal-orrery-pulse', () => ({

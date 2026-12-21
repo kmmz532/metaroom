@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 
-export function installCommonExhibits({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, wood, frame, colliders, partitions, credit }) {
+export function installCommonExhibits({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, wood, frame, colliders, partitions, credit, shared }) {
   // A small story corner: visitors turn the pages of a stranded explorer's diary.
   const { x: diaryX, z: diaryZ } = roomPoint('B', -4.5, 0);
   const diaryPages = 3;
@@ -77,14 +77,16 @@ export function installCommonExhibits({ x, z, group, box, material, canvasTextur
   group.add(readingLight);
   let readingLampOn = true;
   const lampTarget = { x: x + diaryX, z: z + diaryZ - 1.05 };
+  const applyLamp = on => {
+    readingLampOn = on;
+    readingLight.visible = on;
+    lampShade.emissiveIntensity = on ? 0.65 : 0;
+  };
+  shared?.bind('reading-lamp', state => applyLamp(state.on));
   exhibit('ai-test-reading-lamp', () => ({
     target: lampTarget, reach: 0.65,
     name: text('lamp'), verb: text(readingLampOn ? 'lamp.off' : 'lamp.on'),
-    run: () => {
-      readingLampOn = !readingLampOn;
-      readingLight.visible = readingLampOn;
-      lampShade.emissiveIntensity = readingLampOn ? 0.65 : 0;
-    }
+    run: () => shared ? shared.toggle('reading-lamp', 'on') : applyLamp(!readingLampOn)
   }));
   // A little indoor nursery: visitors can plant, water and harvest a flower.
   const { x: nurseryX, z: nurseryZ } = roomPoint('B', 4.4, 0);
