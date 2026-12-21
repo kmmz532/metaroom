@@ -349,6 +349,7 @@ export function createMetaroom({
         place: () => host.plugins.get('portal')?.area?.() ?? shownAreas()[0]?.[0] ?? '',
         hitches: hitchLog.entries
       });
+  monitor.setDetailedEnabled(debugActive);
   if (monitor) {
     services.measure = (name, run) => {
       const measured = monitor.measure(name, run);
@@ -469,7 +470,7 @@ export function createMetaroom({
     timer,
     hitches: hitchLog.entries,
     performance: monitor,
-    setDebugActive(value) { debugActive = Boolean(value); monitor.skip(); },
+    setDebugActive(value) { debugActive = Boolean(value); monitor.setDetailedEnabled(debugActive); monitor.skip(); },
     // シェーダーなどが揃うのを待って、前の画面のままにしているか
     isPreparing: readiness.waiting,
     start,
