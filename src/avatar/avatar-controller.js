@@ -74,15 +74,76 @@ function hasFiniteTransformTree(root) {
   return valid;
 }
 
+const MOTION_EPSILON = 1e-5;
+const UV_ANIMATION_SPEEDS = [
+  'uvAnimationScrollXSpeedFactor',
+  'uvAnimationScrollYSpeedFactor',
+  'uvAnimationRotationSpeedFactor'
+];
+
+// Capture visible transforms and expression outputs to know when a remote avatar has settled.
+function createMotionTracker(root, animatedMaterials = []) {
+  const objects = [];
+  const morphs = [];
+  const materials = new Set(animatedMaterials);
+  root?.traverse((object) => {
+    objects.push(object);
+    if (object.morphTargetInfluences) morphs.push(object.morphTargetInfluences);
+    for (const material of [].concat(object.material || [])) if (material) materials.add(material);
+  });
+  const valueCount =
+    objects.length * 10 +
+    morphs.reduce((count, influences) => count + influences.length, 0) +
+    materials.size;
+  const previous = new Float64Array(valueCount);
+
+  const sample = (compare) => {
+    let index = 0;
+    let changed = false;
+    const record = (value) => {
+      const current = Number.isFinite(value) ? value : 0;
+      if (compare && Math.abs(current - previous[index]) > MOTION_EPSILON) changed = true;
+      previous[index++] = current;
+    };
+    for (const object of objects) {
+      record(object.position.x);
+      record(object.position.y);
+      record(object.position.z);
+      record(object.quaternion.x);
+      record(object.quaternion.y);
+      record(object.quaternion.z);
+      record(object.quaternion.w);
+      record(object.scale.x);
+      record(object.scale.y);
+      record(object.scale.z);
+    }
+    for (const influences of morphs) for (const weight of influences) record(weight);
+    for (const material of materials) record(material.opacity);
+    return changed;
+  };
+
+  sample(false);
+  return () => sample(true);
+}
+
+function hasAnimatedUv(materials) {
+  for (const material of materials) {
+    for (const key of UV_ANIMATION_SPEEDS)
+      if (Number.isFinite(material[key]) && Math.abs(material[key]) > MOTION_EPSILON) return true;
+  }
+  return false;
+}
+
 // ほかの参加者・AIのアバターの AvatarController を作る関数を返す。エモートの定義と姿勢の付け方は、自分のもの（createPlayer の戻り値）を使う
 export const createControllerFactory = ({ resolveEmote, applyPose, remotePoseContext }) =>
-  ({ root, actor, rig, height, humanoid }) =>
+  ({ root, actor, rig, height, humanoid, animatedMaterials }) =>
     new AvatarController({
       root,
       actor: actor || root,
       rig,
       height,
       humanoid,
+      animatedMaterials,
       resolveEmote,
       applyPose,
       remoteContext: remotePoseContext
@@ -98,7 +159,8 @@ export class AvatarController {
     resolveEmote = () => null,
     local = null,
     applyPose = applyBodyPose,
-    remoteContext = (context) => context
+    remoteContext = (context) => context,
+    animatedMaterials = []
   } = {}) {
     this.root = root;
     this.actor = actor;
@@ -122,6 +184,8 @@ export class AvatarController {
     this.springModel = null;
     this.expressionTargets = local ? null : this.sharedExpressions?.targets || collectMorphTargets(root);
     this.expression = local ? null : createExpressionController(this.expressionTargets, this.sharedExpressions);
+    this.animatedMaterials = [...animatedMaterials];
+    this.trackMotion = createMotionTracker(root, this.animatedMaterials);
   }
 
   getPoseContext(action, pose, actionAge) {
@@ -195,6 +259,12 @@ export class AvatarController {
       facialAction.def.facePose(facialAction.t, context);
     // スキンと揺れものを反映した後に測る
     this.floorLift = context?.root && context.prone ? keepAboveFloor(context.root, context.actor) : 0;
+    const emoteActive = Boolean(
+      facialAction?.def && Number.isFinite(facialAction.t) && facialAction.t < facialAction.def.duration
+    );
+    const gazeActive =
+      !this.local && gazeStrength(action.hotelGaze ?? action.hotelFear ?? 0, reducedMotion.matches) > 0;
+    return this.trackMotion() || emoteActive || gazeActive || hasAnimatedUv(this.animatedMaterials);
   }
 
   // 自分のアバター。VRM が持つ視線・表情・揺れものの処理に任せる
