@@ -251,3 +251,38 @@ Placement Validation の問い合わせと結果の形）だけとする。
 - 部屋・イベントは、必要なら物理プロファイル（重力、柔らかい当たりの強さ等）を
   宣言できる。エンジンの内部APIを部屋コードに直接露出しない。
 - 方式の比較・測定は、この境界の内側の実装同士で行う。
+
+## アバター当たり判定プロファイルの形（2026-12-21 方針）
+
+部屋・イベント（Plugin）が宣言するのは、エンジン固有の設定ではなく
+次の論理プロファイルだけとする。実装（独自方式／物理エンジン）は
+この形を自分の内部表現へ写す。
+
+```ts
+type AvatarCollisionProfile = {
+  id: string;
+  shape:
+    | { kind: "capsule"; radius: number; height: number }
+    | { kind: "box"; size: [number, number, number] }
+    | { kind: "none" };
+  stepHeight?: number;      // 登れる段差。未指定は既定値
+  slopeLimitDeg?: number;   // 歩ける坂の上限。未指定は既定値
+  collideWith?: string[];   // 当たるレイヤー。未指定は既定レイヤー全部
+  entityCollision?: {
+    mode: "off" | "soft" | "hard";
+    pushStrength?: number;  // soft のときの押し合いの強さ
+  };
+};
+```
+
+- **部分上書き**: 宣言は既定プロファイルへの部分上書きとし、
+  書かなかった項目は既定値のまま。全部書かせない。
+- **重なり**: 部屋とイベントが同時に宣言したら、後から入った
+  （内側の）宣言が優先。退出で1段ずつ戻り、最後は必ず既定へ戻る。
+  戻し忘れを契約違反として検出できるよう、適用は登録の形にする。
+- **検証**: shape の寸法が欠けた・0以下・未知のレイヤー名は
+  登録時にエラー。黙って既定に倒さない（高さ必須の原則と同じ）。
+- **例**: 通常歩行 = capsule＋soft。着席中 = shape none＋entity off。
+  ゲーム = box を大きく＋hard、collideWith を対象レイヤーだけに。
+  飛行・泳ぎ = capsule のまま stepHeight/slope を無効化する項目を
+  別途検討（移動側の話なのでここでは決めない）。
