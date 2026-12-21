@@ -18,7 +18,6 @@ import { createFaceTracking } from '../avatar/face-tracking.js';
 import { createFirstPersonArms } from '../avatar/first-person.js';
 import { createFacePreview } from './face-preview.js';
 import { AVATAR_ACTION_IDS, createAvatarActions } from '../avatar/actions.js';
-import { createBlinkWakeup } from '../avatar/blink-schedule.js';
 import { AvatarController } from '../avatar/avatar-controller.js';
 import {
   applyBodyPose,
