@@ -156,3 +156,29 @@ test('届く間隔が揺れて一部が欠けても、歩いている人は一�
   const at = (share) => speeds[Math.floor(speeds.length * share)];
   assert.ok(at(0.03) > 2 && at(0.97) < 2.7, `${at(0.03)}〜${at(0.97)}`);
 });
+
+test('Realtime remote playback advances while presentation frames are idle', () => {
+  let time = 1000;
+  const makeState = () => ({
+    p: [0, 0, 0, 0],
+    pose: [0, 0, 0, 0, 0, 0, 0, 0],
+    action: { id: 'bow', t: 0 },
+    time: 700
+  });
+  const realtime = createCharacter({ now: () => time });
+  realtime.receive(makeState());
+  realtime.follow(0, true);
+  const initialAge = realtime.actionAge();
+  time += 500;
+  assert.ok(realtime.actionAge() - initialAge >= 0.49, String(realtime.actionAge()));
+  realtime.follow(0, true);
+  assert.ok(realtime.actionAge() >= 0.4, String(realtime.actionAge()));
+
+  let manualTime = 1000;
+  const manual = createCharacter({ now: () => manualTime });
+  manual.receive(makeState());
+  manual.follow(0, false);
+  const manualAge = manual.actionAge();
+  manualTime += 500;
+  assert.equal(manual.actionAge(), manualAge, 'the legacy dt-based path does not read wall-clock time');
+});
