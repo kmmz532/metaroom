@@ -41,6 +41,15 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   group.visible = false;
   scene.add(group);
   const { x, z } = AI_TEST_ORIGIN;
+  // Ambient exhibit animation is only needed while a visitor is nearby.
+  // Keep the legacy behavior when no local player is available (e.g. isolated previews).
+  const isNearby = (position, radius = 12) => {
+    const playerPosition = localPlayer?.group?.position;
+    if (!playerPosition) return true;
+    const dx = playerPosition.x - position.x;
+    const dz = playerPosition.z - position.z;
+    return dx * dx + dz * dz <= radius * radius;
+  };
 
   // Logic & Gravity Sandbox: a standalone instrument in the open centre of room G.
   // Keep it inside this room group so it follows the gallery's visibility lifecycle.
@@ -89,7 +98,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   const seats = [];
   const { credit, nameplate } = createGalleryCredits({ x, z, group, wood, canvasTexture });
   const shared = createSharedExhibits({ hooks, multiplayer: () => host.plugins.get('multiplayer'), invalidate });
-  const context = { x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, trim, wood, frame, colliders, partitions, seats, host, localPlayer, credit, nameplate, shared };
+  const context = { x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, trim, wood, frame, colliders, partitions, seats, host, localPlayer, isNearby, credit, nameplate, shared };
   const { sculpture, display } = installCommonExhibits(context);
   installScienceExhibits({ ...context, sculpture, display });
   installWorkshopExhibits(context);
