@@ -587,12 +587,13 @@ export function createMetaroom({
       };
       simulation.stop();
       renderLoop.stop();
-      // Player owns its input devices, presentation leases and local scene group.
-      attempt(() => services.player?.dispose?.());
-      // Plugin unload runs before renderer disposal so plugins can release GPU resources.
+      // Close transient UI while Plugin callbacks are still available.
       attempt(() => menu.dispose?.());
       attempt(() => dialog.closeDialog());
+      // Unload Plugins before Player resources: multiplayer and other consumers may still use Player APIs.
       attempt(() => host.dispose?.());
+      // Player owns its input devices, presentation leases and local scene group.
+      attempt(() => services.player?.dispose?.());
       attempt(() => showToast.dispose?.());
       attempt(() => waitingNotice.dispose?.());
       renderScheduler.dispose();
