@@ -350,6 +350,13 @@ export function createRadialMenu({
       if (disposed) return false;
       disposed = true;
       close();
+      if (radial.rangePointerId !== null) {
+        const pointerId = radial.rangePointerId;
+        radial.rangePointerId = null;
+        try {
+          if (menu.hasPointerCapture?.(pointerId)) menu.releasePointerCapture(pointerId);
+        } catch { /* The pointer may already have been released. */ }
+      }
       window.removeEventListener('keydown', onKeyDown, true);
       menu.remove();
       return true;
