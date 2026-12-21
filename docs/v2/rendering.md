@@ -191,3 +191,15 @@ Simulation/NetworkのタイマーがブラウザーやOSにより遅延・停止
 まばたきはこの共通機構の最初の利用例である。`src/avatar/blink-schedule.js` は既存の `sampleAutoBlink()` を再利用して次の開始時刻を求め、乱数・周期・閉じる/開くカーブを二重実装しない。AvatarControllerは開始時刻をキャッシュし、ローカルAvatarは `app.scheduleAt()`、Remote AvatarはPlugin contextの `scheduleAt()` を使う。まばたきが始まった後は、Morph/Transformの変化を共通の活動判定で検出し、ローカルは `local-presentation`、Remoteは `remote-presentation` Leaseを必要な間だけ保持する。ローカルのMToon UVアニメーションもモデル側のMaterialから検出する。
 
 Remote Characterは通常のAI/手動シミュレーションとの互換性を保つため、従来の `follow(dt)` を維持する。Multiplayerだけが `follow(dt, true)` を使い、実時間の経過に追従する。これにより、描画フレームが止まっている間もRemoteの補間/動作時刻を進められる。
+
+## 視点はプラグイン（2026-12-22 方針）
+
+視点（一人称・三人称・俯瞰・固定カメラ等）はCoreに固定せず、
+プラグインとして実装する。部屋・イベントごとに切り替え可能とする。
+
+- Coreは契約だけを持つ：カメラの最終姿勢（位置・向き）を誰が
+  決めるか、入力をどう渡すか。
+- 視点プラグインは入力を受け取り、カメラ姿勢を返す。入力を
+  直接奪う形にはしない。
+- 既定の視点は標準プラグインとして提供し、差し替え・無効化
+  できる。物理エンジン・アバタープロファイルと同じ形。
