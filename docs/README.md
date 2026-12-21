@@ -1,6 +1,7 @@
 # 開発資料
 
 - [Metaroom v2 設計資料](v2/README.md) — 次世代アーキテクチャ、Object / World Model、Runtime、コンテンツ配布、移行計画。
+- [描画・軽量化技術の現状調査](v2/rendering-optimizations.md) — 現行実装、Three.js標準機能、未実装候補。
 
 - [内部設計](architecture.md) / [プラグインAPI](plugin-api.md) — 現行ライブラリの責務と契約。
 - [開発ナレッジ](knowledge/README.md) — 必要時に参照する汎用手順。
