@@ -41,7 +41,7 @@ export function connectPlayer(context, player, multiplayer) {
   hooks.on('player:update', (dt) => {
     const interpolating = multiplayer.update(dt);
     if (interpolating && !releaseRemoteRendering)
-      releaseRemoteRendering = context.keepRendering?.('remote-interpolation') ?? null;
+      releaseRemoteRendering = context.keepRendering?.('remote-presentation') ?? null;
     else if (!interpolating && releaseRemoteRendering) {
       releaseRemoteRendering();
       releaseRemoteRendering = null;
