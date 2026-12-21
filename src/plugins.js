@@ -395,11 +395,17 @@ export function createPluginHost(services = {}) {
     if (!records.has(id)) return false;
     const dependents = [...records].filter(([, record]) => record.requires.includes(id)).map(([other]) => other);
     if (dependents.length) throw new Error(`${dependents.join('・')} が ${id} を必要としています`);
-    hooks.emit('plugin:unload', id);
+    const failures = [];
+    try {
+      hooks.emit('plugin:unload', id);
+    } catch (error) {
+      failures.push(error);
+    }
     const failure = runDisposers(records.get(id).disposers);
+    if (failure) failures.push(failure.error);
     records.delete(id);
     host.plugins.delete(id);
-    if (failure) throw failure.error;
+    if (failures.length) throw new AggregateError(failures, `Plugin ${id} failed to unload cleanly`);
     return true;
   };
 
