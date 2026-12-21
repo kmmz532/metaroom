@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 
-export function installWeatherDome({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, trim, colliders, nameplate }) {
+export function installWeatherDome({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, trim, colliders, nameplate, shared }) {
   // C: a weather dome in the north-east corner, opposite the rest alcove.
   // Four seasons share one terrarium: falling petals, rain, leaves or snow
   // change the tree and ground with them, and the wind can be raised or the
@@ -227,19 +227,23 @@ export function installWeatherDome({ x, z, group, box, material, canvasTexture, 
     weatherButton.color.setHex(current.particle);
   };
   updateWeather();
+  shared?.bind('weather-dome', state => {
+    weather = state.weather; wind = state.wind; precipitating = state.precipitating;
+    updateWeather();
+  });
   const controls = [
     ['ai-test-weather-dome', -0.8, weatherButton,
       () => text('weather', { season: text('weather.season.' + (weather + 1)) }),
       () => text('weather.verb'),
-      () => { weather = (weather + 1) % weathers.length; updateWeather(); }],
+      () => shared ? shared.cycle('weather-dome', 'weather') : (weather = (weather + 1) % weathers.length, updateWeather())],
     ['ai-test-weather-wind', 0, new THREE.MeshBasicMaterial({ color: 0x75d9e8 }),
       () => text('weatherWind', { wind: text('weatherWind.' + (wind + 1)) }),
       () => text('weatherWind.verb'),
-      () => { wind = (wind + 1) % winds.length; }],
+      () => shared ? shared.cycle('weather-dome', 'wind') : (wind = (wind + 1) % winds.length)],
     ['ai-test-weather-pause', 0.8, new THREE.MeshBasicMaterial({ color: 0x76c98b }),
       () => text(precipitating ? 'weatherPause.running' : 'weatherPause.held'),
       () => text(precipitating ? 'weatherPause.hold' : 'weatherPause.resume'),
-      () => { precipitating = !precipitating; }]
+      () => shared ? shared.toggle('weather-dome', 'precipitating') : (precipitating = !precipitating)]
   ];
   for (const [id, offset, buttonMaterial, name, verb, run] of controls) {
     box(dome.x + offset, 0.79, dome.z + 1.05, 0.26, 0.14, 0.26, buttonMaterial);

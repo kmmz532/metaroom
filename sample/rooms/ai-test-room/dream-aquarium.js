@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 
-export function installDreamAquarium({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, trim, colliders, nameplate }) {
+export function installDreamAquarium({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, trim, colliders, nameplate, shared }) {
   // B: a dream aquarium in the north-east corner, beside the nursery.
   // A school of procedural fish circles the tank with jellyfish, bubbles
   // and swaying seaweed; visitors can recolor the whole tank, raise the
@@ -228,19 +228,23 @@ export function installDreamAquarium({ x, z, group, box, material, canvasTexture
     themeButton.color.setHex(themes[theme].fish[0]);
   };
   updateTheme();
+  shared?.bind('aquarium', state => {
+    theme = state.theme; current = state.current; feeding = state.feeding;
+    food.visible = feeding; updateTheme();
+  });
   const controls = [
     ['ai-test-aquarium', -0.8, themeButton,
       () => text('aquarium', { theme: text('aquarium.theme.' + (theme + 1)) }),
       () => text('aquarium.verb'),
-      () => { theme = (theme + 1) % themes.length; updateTheme(); }],
+      () => shared ? shared.cycle('aquarium', 'theme') : (theme = (theme + 1) % themes.length, updateTheme())],
     ['ai-test-aquarium-current', 0, new THREE.MeshBasicMaterial({ color: 0x75d9e8 }),
       () => text('aquariumCurrent', { current: text('aquariumCurrent.' + (current + 1)) }),
       () => text('aquariumCurrent.verb'),
-      () => { current = (current + 1) % currents.length; }],
+      () => shared ? shared.cycle('aquarium', 'current') : (current = (current + 1) % currents.length)],
     ['ai-test-aquarium-feed', 0.8, new THREE.MeshBasicMaterial({ color: 0xf5bd68 }),
       () => text(feeding ? 'aquariumFeed.feeding' : 'aquariumFeed.idle'),
       () => text(feeding ? 'aquariumFeed.stop' : 'aquariumFeed.scatter'),
-      () => { feeding = !feeding; food.visible = feeding; }]
+      () => shared ? shared.toggle('aquarium', 'feeding') : (feeding = !feeding, food.visible = feeding)]
   ];
   for (const [id, offset, buttonMaterial, name, verb, run] of controls) {
     box(tank.x + offset, 0.79, tank.z + 0.68, 0.26, 0.14, 0.26, buttonMaterial);

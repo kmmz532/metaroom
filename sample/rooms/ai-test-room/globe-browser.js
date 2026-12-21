@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 
-export function installGlobeBrowser({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, frame, trim, display, colliders, nameplate }) {
+export function installGlobeBrowser({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, frame, trim, display, colliders, nameplate, shared }) {
   // D: a globe inside a browser window, mounted on the solid west wall.
   // The doorway to H and the spectrum wall stay clear. Visitors can change
   // the season, move a city marker around the graticule, or hold the spin.
@@ -216,7 +216,7 @@ export function installGlobeBrowser({ x, z, group, box, material, canvasTexture,
       city: text('globe.city.' + (city + 1))
     }),
     verb: text('globe.verb'),
-    run: () => { season = (season + 1) % seasons.length; updateSeason(); }
+    run: () => shared ? shared.cycle('globe-browser', 'season') : (season = (season + 1) % seasons.length, updateSeason())
   }));
   box(-5.84, 1.25, panelZ - 1.62, 0.12, 0.38, 0.48, frame);
   box(-5.75, 1.25, panelZ - 1.62, 0.06, 0.22, 0.32,
@@ -225,20 +225,23 @@ export function installGlobeBrowser({ x, z, group, box, material, canvasTexture,
     target: { x: x - 4.65, z: z + panelZ - 1.62 }, reach: 0.65,
     name: text('globeCity', { city: text('globe.city.' + (city + 1)) }),
     verb: text('globeCity.verb'),
-    run: () => { city = (city + 1) % cities.length; updateCity(); }
+    run: () => shared ? shared.cycle('globe-browser', 'city') : (city = (city + 1) % cities.length, updateCity())
   }));
   let spinning = true, orbitTime = 0;
   const spinLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
   box(-5.84, 1.25, panelZ + 1.62, 0.12, 0.38, 0.48, frame);
   box(-5.75, 1.25, panelZ + 1.62, 0.06, 0.22, 0.32, spinLamp);
+  shared?.bind('globe-browser', state => {
+    season = state.season; city = state.city; spinning = state.spinning;
+    updateSeason(); updateCity();
+    spinLamp.color.setHex(spinning ? 0x75d9e8 : 0xf5bd68);
+  });
   exhibit('ai-test-globe-spin', () => ({
     target: { x: x - 4.65, z: z + panelZ + 1.62 }, reach: 0.65,
     name: text(spinning ? 'globeSpin.spinning' : 'globeSpin.held'),
     verb: text(spinning ? 'globeSpin.hold' : 'globeSpin.resume'),
-    run: () => {
-      spinning = !spinning;
-      spinLamp.color.setHex(spinning ? 0x75d9e8 : 0xf5bd68);
-    }
+    run: () => shared ? shared.toggle('globe-browser', 'spinning') : (spinning = !spinning,
+      spinLamp.color.setHex(spinning ? 0x75d9e8 : 0xf5bd68))
   }));
   hooks.on('frame', dt => {
     if (!group.visible) return;

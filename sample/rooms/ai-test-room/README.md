@@ -12,6 +12,7 @@
 | workshop-exhibits.js | モザイク、石庭、記憶ゲーム、劇場、休憩所 |
 | globe-browser.js | 地球儀ブラウザ |
 | weather-dome.js | 天気ドーム |
+| shared-exhibits.js | 天気ドーム・水族館・地球儀の共有状態（Host権限のWorldAction同期。展示側はbindとcycle/toggleだけ） |
 | dream-aquarium.js | 夢の水槽 |
 | meteor-strike.js | 流星ストライク（対戦同期を含む） |
 | resonance-nodes.js | Logic & Gravity Sandbox |

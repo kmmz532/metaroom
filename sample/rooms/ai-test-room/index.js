@@ -19,6 +19,7 @@ import { installCasino } from './casino.js';
 import { installNetworkLab } from './network-lab.js';
 import { installNetworkCampus } from './network-campus.js';
 import { createGalleryCredits, installGallerySigns } from './gallery-signs.js';
+import { createSharedExhibits } from './shared-exhibits.js';
 
 export const AI_TEST_AREA = 'ai-test-room';
 export const AI_TEST_ORIGIN = { x: 80, z: -40 };
@@ -87,7 +88,8 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   const colliders = [];
   const seats = [];
   const { credit, nameplate } = createGalleryCredits({ x, z, group, wood, canvasTexture });
-  const context = { x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, trim, wood, frame, colliders, partitions, seats, host, localPlayer, credit, nameplate };
+  const shared = createSharedExhibits({ hooks, multiplayer: () => host.plugins.get('multiplayer') });
+  const context = { x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, trim, wood, frame, colliders, partitions, seats, host, localPlayer, credit, nameplate, shared };
   const { sculpture, display } = installCommonExhibits(context);
   installScienceExhibits({ ...context, sculpture, display });
   installWorkshopExhibits(context);
