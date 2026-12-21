@@ -86,7 +86,6 @@ export function registerPlayerSettings({
         }
       }
     ]
-  });
   }));
   disposers.push(host.settings.add({
     id: 'avatar',
@@ -120,7 +119,6 @@ export function registerPlayerSettings({
         set: () => faceTracking.toggle()
       }
     ]
-  });
   }));
   disposers.push(host.settings.add({
     id: 'controls',
