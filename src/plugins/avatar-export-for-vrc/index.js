@@ -5,38 +5,18 @@ import exporterSource from './MetaroomVrcExporter.cs?raw';
 import vccTemplateInstaller from './Install-MetaroomVccTemplate.ps1?raw';
 import vccTemplateLauncher from './Install-MetaroomVccTemplate.bat?raw';
 
-const packageManifest = `{
-  "name": "com.metaroom.vrchat-exporter",
-  "version": "0.2.1",
-  "displayName": "Metaroom VRChat Exporter",
-  "description": "Generates a VRChat-ready avatar directly in the current VCC Unity project and opens the SDK Builder.",
-  "unity": "2022.3",
-  "author": {
-    "name": "Metaroom"
-  },
-  "documentationUrl": "https://github.com/kmmz532/metaroom/tree/main/src/plugins/avatar-export-for-vrc",
-  "dependencies": {}
-}`;
+const setupReadme = `Metaroom VRChat avatar setup
 
-const packageReadme = `# Metaroom VRChat Exporter
+1. Run Install-MetaroomVccTemplate.bat once to add the Metaroom Avatar Project template to VCC.
+2. Create or reuse a VCC Avatar project with Unity 2022.3.22f1.
+3. In Unity, choose MetaRoom > Generate VRChat Avatar and select the .metaroom-vrc.json file.
+4. The avatar scene opens, the avatar is selected, and the VRChat SDK Control Panel opens.
+5. Sign in and choose Build & Publish.
 
-## Recommended first-time setup
+For an existing VCC Avatar project, close Unity and run:
+Install-MetaroomVccTemplate.bat -ProjectPath "C:\\path\\to\\UnityProject"
 
-1. Extract this ZIP.
-2. Double-click Install-MetaroomVccTemplate.bat. It copies the official VCC Avatar template, adds the Metaroom exporter and configures UniVRM 0.128.1 in the new project's manifest.
-3. Restart VRChat Creator Companion and create a project using **Metaroom Avatar Project**.
-4. Open the project in Unity 2022.3.22f1. VCC supplies the VRChat Avatars SDK; the project manifest installs UniVRM.
-
-## Generate and upload
-
-1. Choose **MetaRoom → Generate VRChat Avatar**.
-2. Select the .metaroom-vrc.json file from the Unity setup ZIP.
-3. The exporter creates the prefab and scene under Assets/Metaroom/Avatars/<AvatarName>, opens the scene, selects the avatar and opens the VRChat SDK Control Panel.
-4. Sign in if needed, check the avatar, then use **Build & Publish**.
-
-For an existing VCC Avatar project, run this script with -ProjectPath <UnityProjectFolder>. It adds the UniVRM 0.128.1 project dependencies and installs the exporter into Assets/Editor.
-
-The exporter creates project assets directly. No intermediate FBX or unitypackage is needed for VRChat upload.
+The installer adds UniVRM 0.128.1 and the Metaroom exporter. Git for Windows must be available on PATH.
 `;
 
 export const lang = {
@@ -103,12 +83,10 @@ export default function avatarExportForVrc({ player: { avatar } }) {
             const files = [
               { name: `${folder}/${basename}${quest ? '-quest' : ''}.metaroom-vrc.json`, data: JSON.stringify(result) },
               { name: `${folder}/Avatar.vrm`, data: vrmBinary },
-              { name: `${folder}/UnityPackage/package.json`, data: packageManifest },
-              { name: `${folder}/UnityPackage/README.md`, data: packageReadme },
               { name: `${folder}/Install-MetaroomVccTemplate.ps1`, data: vccTemplateInstaller },
               { name: `${folder}/Install-MetaroomVccTemplate.bat`, data: vccTemplateLauncher },
-              { name: `${folder}/UnityPackage/Editor/MetaroomVrcExporter.cs`, data: exporterSource },
-              { name: `${folder}/README.txt`, data: packageReadme }
+              { name: `${folder}/MetaroomExporter/Editor/MetaroomVrcExporter.cs`, data: exporterSource },
+              { name: `${folder}/README.txt`, data: setupReadme }
             ];
             const archive = await createZip(files);
             const link = el('a', '', {
