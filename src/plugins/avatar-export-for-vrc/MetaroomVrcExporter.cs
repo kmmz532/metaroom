@@ -347,6 +347,15 @@ namespace MetaRoom
 
         private const string ManualFaceParameter = "MetaRoom/Face/Manual";
 
+        private sealed class FaceMaterialBinding
+        {
+            public Renderer renderer;
+            public int materialIndex;
+            public string propertyName;
+            public ShaderUtil.ShaderPropertyType propertyType;
+            public Vector4 baseValue;
+        }
+
         private static void AddFaceLayer(AnimatorController controller, GameObject root, Input data,
             VRMBlendShapeProxy proxy)
         {
@@ -397,6 +406,79 @@ namespace MetaRoom
                     shapeBindings[binding.RelativePath + "\0" + binding.Index] = (renderer, shape);
                 }
 
+            // VRM MaterialValueBindings use a material name and shader
+            // property, not a renderer path. Resolve every matching material
+            // slot and animate its scalar/vector channels alongside shapes.
+            var allRenderers = root.GetComponentsInChildren<Renderer>(true);
+            var materialBindings = new Dictionary<string, FaceMaterialBinding>();
+            var materialValuesByExpression = new Dictionary<string, Dictionary<string, Vector4>>();
+            foreach (var entry in expressions)
+            {
+                var expressionValues = new Dictionary<string, Vector4>();
+                foreach (var binding in entry.clip.MaterialValues ?? new MaterialValueBinding[0])
+                {
+                    var foundMaterial = false;
+                    var foundProperty = false;
+                    foreach (var renderer in allRenderers)
+                    {
+                        var materials = renderer.sharedMaterials;
+                        for (var materialIndex = 0; materialIndex < materials.Length; materialIndex++)
+                        {
+                            var material = materials[materialIndex];
+                            if (!material || !string.Equals(material.name, binding.MaterialName, StringComparison.Ordinal))
+                                continue;
+                            foundMaterial = true;
+                            if (!material.HasProperty(binding.ValueName))
+                                continue;
+                            var propertyIndex = -1;
+                            for (var i = 0; i < ShaderUtil.GetPropertyCount(material.shader); i++)
+                                if (string.Equals(ShaderUtil.GetPropertyName(material.shader, i), binding.ValueName,
+                                    StringComparison.Ordinal))
+                                {
+                                    propertyIndex = i;
+                                    break;
+                                }
+                            if (propertyIndex < 0) continue;
+                            var propertyType = ShaderUtil.GetPropertyType(material.shader, propertyIndex);
+                            if (propertyType != ShaderUtil.ShaderPropertyType.Color &&
+                                propertyType != ShaderUtil.ShaderPropertyType.Vector &&
+                                propertyType != ShaderUtil.ShaderPropertyType.Float &&
+                                propertyType != ShaderUtil.ShaderPropertyType.Range)
+                            {
+                                Debug.LogWarning("VRM expression material property is not animatable as a numeric value: " +
+                                    binding.MaterialName + "." + binding.ValueName);
+                                continue;
+                            }
+                            foundProperty = true;
+                            var path = AnimationUtility.CalculateTransformPath(renderer.transform, root.transform);
+                            var key = path + "\0" + materialIndex + "\0" + binding.ValueName;
+                            if (materialBindings.TryGetValue(key, out var existing))
+                            {
+                                if ((existing.baseValue - binding.BaseValue).sqrMagnitude > 0.000001f)
+                                    throw new InvalidDataException("VRM expressions disagree on the base value for material property: " +
+                                        binding.MaterialName + "." + binding.ValueName);
+                            }
+                            else
+                            {
+                                materialBindings.Add(key, new FaceMaterialBinding
+                                {
+                                    renderer = renderer, materialIndex = materialIndex,
+                                    propertyName = binding.ValueName, propertyType = propertyType,
+                                    baseValue = binding.BaseValue
+                                });
+                            }
+                            expressionValues[key] = binding.TargetValue;
+                        }
+                    }
+                    if (!foundMaterial)
+                        throw new InvalidDataException("VRM face material binding material is missing: " + binding.MaterialName);
+                    if (!foundProperty)
+                        Debug.LogWarning("VRM expression material property could not be animated: " +
+                            binding.MaterialName + "." + binding.ValueName);
+                }
+                materialValuesByExpression[entry.expression.id] = expressionValues;
+            }
+
             var machine = new AnimatorStateMachine { name = "Face Expressions" };
             AssetDatabase.AddObjectToAsset(machine, controller);
             controller.AddLayer(new AnimatorControllerLayer
@@ -422,6 +504,17 @@ namespace MetaRoom
                             typeof(SkinnedMeshRenderer), "blendShape." + target.shape,
                             AnimationCurve.Constant(0, 1, binding.Weight));
                     }
+                var selectedValues = selected == null ? null : expressions
+                    .First(entry => ReferenceEquals(entry.clip, selected)).expression.id;
+                materialValuesByExpression.TryGetValue(selectedValues ?? "", out var selectedMaterialValues);
+                foreach (var pair in materialBindings)
+                {
+                    var target = pair.Value;
+                    var value = selectedMaterialValues != null && selectedMaterialValues.TryGetValue(pair.Key, out var targetValue)
+                        ? targetValue : target.baseValue;
+                    BindMaterialValue(animation, root.transform, target.renderer, target.materialIndex,
+                        target.propertyName, target.propertyType, value);
+                }
                 AssetDatabase.AddObjectToAsset(animation, controller);
                 return animation;
             }
@@ -535,6 +628,27 @@ namespace MetaRoom
             state.timeParameterActive = true;
             state.timeParameter = color.name;
             machine.defaultState = state;
+        }
+
+        private static void BindMaterialValue(AnimationClip clip, Transform root, Renderer renderer,
+            int materialIndex, string propertyName, ShaderUtil.ShaderPropertyType propertyType, Vector4 value)
+        {
+            var prefix = materialIndex == 0 ? "material." : "material[" + materialIndex + "].";
+            var component = renderer.GetType();
+            void Channel(string suffix, float channel) =>
+                BindCurve(clip, root, renderer.transform, component, prefix + propertyName + suffix,
+                    AnimationCurve.Constant(0, 1, channel));
+            if (propertyType == ShaderUtil.ShaderPropertyType.Color)
+            {
+                Channel(".r", value.x); Channel(".g", value.y);
+                Channel(".b", value.z); Channel(".a", value.w);
+            }
+            else if (propertyType == ShaderUtil.ShaderPropertyType.Vector)
+            {
+                Channel(".x", value.x); Channel(".y", value.y);
+                Channel(".z", value.z); Channel(".w", value.w);
+            }
+            else Channel("", value.x);
         }
 
         private static void BindCurve(AnimationClip clip, Transform root, Transform target, Type component, string property, AnimationCurve curve)
