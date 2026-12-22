@@ -384,6 +384,21 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   kit.ground(-39.8, -57, 3.0, 1.8, garden.stone, 0.025);
   lamp(kit, garden, -40, -59.8);
 
+  // A small geological collection gives the western garden a distinct destination.
+  // Keep the display west of the dry stream and north of the boundary flower bed.
+  const rockShelf = material(0x716d63);
+  const rockPalette = [material(0x454b50), material(0x9b8170), material(0xc2b9a4)];
+  kit.ground(-35, -63, 5.4, 2.4, garden.stone, 0.025);
+  kit.box(-35, 0.32, -63.5, 4.6, 0.64, 0.85, rockShelf);
+  kit.solid(-35, -63.5, 4.6, 0.85, { topY: 0.64 });
+  const specimenGeometry = kit.ico(1, 0);
+  for (const [i, dx, height] of [[0, -36.5, 0.38], [1, -35, 0.52], [2, -33.5, 0.32]]) {
+    const specimen = kit.mesh(specimenGeometry, rockPalette[i], dx, 0.64 + height * 0.5, -63.5);
+    specimen.scale.set(0.42, height * 0.5, 0.32);
+    specimen.rotation.y = i * 1.2;
+  }
+  nameplate?.(-35, 0.78, -63.02, 0, 'by GPT');
+
   colliders.push(...kit.colliders);
   seats.push(...kit.seats);
 
