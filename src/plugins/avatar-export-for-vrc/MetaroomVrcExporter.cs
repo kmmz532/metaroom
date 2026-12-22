@@ -44,6 +44,16 @@ namespace MetaRoom
             public Parameter[] parameters; public Layer[] layers;
             public ColorParameter[] colors; public MaterialMask[] materials;
             public PhysBone[] physBones; public PhysBoneCollider[] physBoneColliders;
+            // Optional version-2 metadata. Kept declarative until the face FX builder is implemented.
+            public FacePlan facePlan; public GesturePlan gesturePlan;
+        }
+        [Serializable] private class FacePlan { public Expression[] expressions; }
+        [Serializable] private class GesturePlan { public GestureMapping[] mappings; }
+        [Serializable] private class Expression
+        {
+            public string id, name, preset; public bool custom; public int bindCount, materialValueCount;
+        }
+        [Serializable] private class GestureMapping { public string preset; public int gesture; }
         }
 
         [MenuItem("MetaRoom/Generate VRChat Avatar Package")]
