@@ -1,21 +1,13 @@
 # Metaroom VRChat Exporter
 
-This package generates VRChat-ready avatar assets directly inside an existing VCC Avatar project.
+This package generates VRChat-ready avatar assets directly inside a VCC Avatar project.
 
-## Requirements
-
-- Unity 2022.3.22f1
-- VRChat Creator Companion Avatar project with VRChat Avatars SDK 3.10.7
-- UniVRM 0.128.1 (installed automatically as a package dependency)
-
-## Install
+## Recommended first-time setup
 
 1. Extract the Metaroom Unity setup ZIP.
-2. Open the VCC Avatar project in Unity.
-3. Open **Window → Package Manager → + → Add package from disk...**.
-4. Select the package's `UnityPackage/package.json`. UniVRM dependencies are resolved automatically.
-
-No manual C# copying or FBX Exporter installation is required.
+2. Run `Install-MetaroomVccTemplate.ps1` with PowerShell.
+3. Restart VRChat Creator Companion and create a project using **Metaroom Avatar Project**.
+4. Open it in Unity 2022.3.22f1. The VCC template includes the exporter and declares UniVRM 0.128.1 as project-level Git dependencies; VCC manages the VRChat Avatars SDK.
 
 ## Generate and upload
 
@@ -25,4 +17,11 @@ No manual C# copying or FBX Exporter installation is required.
 4. The generated scene is opened, the avatar is selected, and the VRChat SDK Control Panel is opened.
 5. Sign in if needed, check the avatar, then choose **Build & Publish**.
 
-The exporter prepares the avatar directly in the VCC project. An intermediate FBX or `.unitypackage` is not required for VRChat upload.
+## Existing projects
+
+The UPM package manifest intentionally has no Git dependencies because Unity does not support Git dependencies between packages. In an existing project, add these two UniVRM 0.128.1 URLs to the project's `Packages/manifest.json` before adding this package from disk:
+
+- `https://github.com/vrm-c/UniVRM.git?path=/Assets/UniGLTF#v0.128.1`
+- `https://github.com/vrm-c/UniVRM.git?path=/Assets/VRM#v0.128.1`
+
+The exporter creates project assets directly. An intermediate FBX or `.unitypackage` is not required for VRChat upload.
