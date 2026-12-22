@@ -457,7 +457,12 @@ export function createResonanceNodes(THREE, options = {}) {
       }
       activeVoices.clear();
     },
-    replayPhrase: restartEcho,
+    replayPhrase() {
+      if (!phrase.length) return;
+      restartEcho();
+      // Explicit replay should start on the next frame, not after the idle delay.
+      quietTime = 1.2;
+    },
     getInteractionPoints() {
       return nodes.map((node, index) => ({
         index,
