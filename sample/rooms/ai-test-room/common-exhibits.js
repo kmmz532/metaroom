@@ -160,6 +160,22 @@ export function installCommonExhibits({ x, z, group, box, material, canvasTextur
     return seed;
   });
   box(nurseryX, 0.725, nurseryZ + 0.43, 0.82, 0.05, 0.19, frame);
+  // Numbered archive slots make the harvest record identifiable at a glance.
+  const archiveLabel = canvasTexture(512, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#182b38';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#f0dfb9';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('SEED ARCHIVE', w / 2, 38);
+    ctx.font = '24px sans-serif';
+    for (let i = 0; i < 4; i++) ctx.fillText(String(i + 1), (i + 0.5) * w / 4, 100);
+  });
+  const archiveSign = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.205),
+    new THREE.MeshBasicMaterial({ map: archiveLabel, side: THREE.DoubleSide }));
+  archiveSign.rotation.x = -Math.PI / 2;
+  archiveSign.position.set(x + nurseryX, 0.752, z + nurseryZ + 0.23);
+  group.add(archiveSign);
   let harvestCount = 0;
   // A harvest leaves a seed for the next visitor; successive blooms vary in colour.
   const bloomColors = [0xf2b65c, 0xd88ebc, 0x9ac7ed, 0xf1e2a4];
