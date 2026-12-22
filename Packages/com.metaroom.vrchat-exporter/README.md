@@ -19,6 +19,6 @@ This package generates VRChat-ready avatar assets directly inside a VCC Avatar p
 
 ## Existing projects
 
-For an existing VCC Avatar project, close Unity and run `Install-MetaroomVccTemplate.bat` with `-ProjectPath "C:\\path\\to\\UnityProject"`. It adds both UniVRM 0.128.1 Git dependencies to the project's `Packages/manifest.json` and installs the exporter into `Assets/Editor`. Close Unity before running the installer, then reopen the project so Unity can resolve packages and compile scripts.
+For an existing VCC Avatar project, close Unity and run `Install-MetaroomVccTemplate.bat` with `-ProjectPath "C:/path/to/UnityProject"`. It adds both UniVRM 0.128.1 Git dependencies to the project's `Packages/manifest.json` and installs the exporter into `Assets/Editor`. Close Unity before running the installer, then reopen the project so Unity can resolve packages and compile scripts.
 
 The exporter creates project assets directly. An intermediate FBX or `.unitypackage` is not required for VRChat upload.
