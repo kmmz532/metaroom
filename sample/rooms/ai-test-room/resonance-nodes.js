@@ -86,7 +86,9 @@ export function createResonanceNodes(THREE, options = {}) {
         if (!AudioCtx) return;
         audioCtx = new AudioCtx();
       }
-      if (audioCtx.state === 'suspended') audioCtx.resume();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
 
       const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
@@ -154,10 +156,10 @@ export function createResonanceNodes(THREE, options = {}) {
 
   function triggerNode(index, fromMemory = false) {
     const node = nodes[index];
-    if (!node || node.cooldown > 0) return;
+    if (!node || (!fromMemory && node.cooldown > 0)) return;
 
     node.energy = 1.0;
-    node.cooldown = fromMemory ? 0.3 : 0.45;
+    if (!fromMemory) node.cooldown = 0.45;
     if (!fromMemory) {
       node.memory = 1.0;
       if (quietTime >= 8) phrase.length = 0;
