@@ -203,6 +203,15 @@ export function createResonanceNodes(THREE, options = {}) {
 
   // A floor score makes the recorded melody readable even with audio muted.
   const scoreGeo = new THREE.CircleGeometry(0.085, 3);
+  // Connect successive notes in the score, including the turn between rows.
+  const scorePathGeo = new THREE.BufferGeometry();
+  const scorePathPositions = new Float32Array((phraseLimit - 1) * 6);
+  scorePathGeo.setAttribute('position', new THREE.BufferAttribute(scorePathPositions, 3));
+  scorePathGeo.setDrawRange(0, 0);
+  const scorePathMat = new THREE.LineBasicMaterial({ color: 0x8ab8c1, transparent: true, opacity: 0.55 });
+  const scorePath = new THREE.LineSegments(scorePathGeo, scorePathMat);
+  scorePath.frustumCulled = false;
+  group.add(scorePath);
   scoreGeo.rotateX(-Math.PI / 2);
   const score = Array.from({ length: phraseLimit }, (_, i) => {
     const mat = new THREE.MeshBasicMaterial({ color: 0x263238 });
@@ -235,6 +244,13 @@ export function createResonanceNodes(THREE, options = {}) {
   group.add(pulse);
 
   function refreshScore(active = -1) {
+    for (let i = 1; i < phrase.length; i++) {
+      const a = score[i - 1].position;
+      const b = score[i].position;
+      scorePathPositions.set([a.x, 0.03, a.z, b.x, 0.03, b.z], (i - 1) * 6);
+    }
+    scorePathGeo.attributes.position.needsUpdate = true;
+    scorePathGeo.setDrawRange(0, Math.max(0, phrase.length - 1) * 2);
     score.forEach((mesh, i) => {
       const note = phrase[i];
       mesh.material.color.setHex(note ? nodes[note.index].color : 0x263238);
@@ -464,6 +480,8 @@ export function createResonanceNodes(THREE, options = {}) {
       trailGeo.dispose();
       trailMat.dispose();
       scoreGeo.dispose();
+      scorePathGeo.dispose();
+      scorePathMat.dispose();
       markerGeo.dispose();
       pulseGeo.dispose();
       pulseMat.dispose();
