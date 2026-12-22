@@ -557,6 +557,7 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(launcher.includes('ExecutionPolicy Bypass'));
   assert.ok(launcher.includes('Install-MetaroomVccTemplate.ps1'));
   assert.ok(installer.includes('Assets') && installer.includes('Editor') && installer.includes('MetaroomVrcExporter.cs'));
+  assert.ok(installer.includes('MetaroomExporter\\\\Editor'));
   assert.ok(source.includes('Assets/Metaroom/Avatars'));
   assert.ok(source.includes('if (openSdkUi && !SaveScenesBeforeExport()) return;'));
   assert.ok(source.includes('SaveCurrentModifiedScenesIfUserWantsTo'));
