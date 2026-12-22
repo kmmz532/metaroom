@@ -9,6 +9,7 @@ const packageManifest = `{
   "displayName": "Metaroom VRChat Exporter",
   "description": "Builds VRChat avatar scenes and unitypackages from Metaroom generation data.",
   "unity": "2022.3",
+  "dependencies": { "com.unity.formats.fbx": "5.1.1" },
   "author": { "name": "Metaroom" },
   "documentationUrl": "https://github.com/kmmz532/metaroom/tree/main/src/plugins/avatar-export-for-vrc"
 }
@@ -22,7 +23,7 @@ const packageReadme = `# Metaroom VRChat Exporter
 - VRChat Avatars SDK 3.10.7
 - UniVRM 0.x (target version: 0.128.1)
 
-The VRChat SDK and UniVRM are not bundled. Install them in your VCC Avatar project first.
+The VRChat SDK and UniVRM are not bundled. Install them in your VCC Avatar project first. Unity FBX Exporter 5.1.1 is installed automatically as a package dependency.
 
 ## Install
 
