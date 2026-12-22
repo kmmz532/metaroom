@@ -434,6 +434,18 @@ test('VRChat exporter preserves UniVRM MToon outline companion materials', async
   assert.match(source, /Keep it on its original MToon shader/);
 });
 
+test('VRChat exporter warns when converting MToon surface materials', async () => {
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  assert.match(source, /private static void WarnMToonCompatibility\(Material material\)/);
+  assert.match(source, /Texture\("_ShadeTexture", "Shade Texture"\)/);
+  assert.match(source, /Texture\("_BumpMap", "Normal Map"\)/);
+  assert.match(source, /Texture\("_RimTexture", "Rim Texture"\)/);
+  assert.match(source, /Texture\("_EmissionMap", "Emission Map"\)/);
+  assert.match(source, /Texture\("_SphereAdd", "Sphere Add \/ MatCap"\)/);
+  assert.match(source, /WarnMToonCompatibility\(material\);\s*material\.shader = shader/);
+  assert.match(source, /MToon lighting and shading are not equivalent/);
+});
+
 test('VRChat plans for every default avatar stay inside the parameter budget', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   // Colour layers animate _ZoneColor<index>, which only the surface
