@@ -97,7 +97,12 @@ export function createResonanceNodes(THREE, options = {}) {
       // when autoplay is unlocked, and could exhaust the voice budget.
       if (audioCtx.state !== 'running') return;
 
-      if (activeVoices.size >= voiceLimit) return;
+      if (activeVoices.size >= voiceLimit) {
+        // Prefer the visitor's newest note over the quiet tail of the oldest.
+        const oldest = activeVoices.values().next().value;
+        oldest.stop();
+        activeVoices.delete(oldest);
+      }
       const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
@@ -332,7 +337,9 @@ export function createResonanceNodes(THREE, options = {}) {
 
       for (const n of nodes) n.mesh.material.dispose();
       for (const r of ripples) r.mesh.material.dispose();
-      for (const voice of activeVoices) voice.stop();
+      for (const voice of activeVoices) {
+        try { voice.stop(); } catch { /* already stopped */ }
+      }
       activeVoices.clear();
       if (audioCtx) audioCtx.close().catch(() => {});
     },
