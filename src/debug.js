@@ -138,9 +138,10 @@ export function createDebugPanel({ log, t, bars = [] }) {
     flash(fullButton, t('metaroom.debug.fullCopied'), t('metaroom.debug.full'));
   });
   const hideButton = button(t('metaroom.debug.close'), () => {
-    const hidden = area.style.display === 'none';
-    area.style.display = hidden ? '' : 'none';
-    hideButton.textContent = t(hidden ? 'metaroom.debug.close' : 'metaroom.debug.open');
+    const hidden = area.style.display !== 'none';
+    area.style.display = hidden ? 'none' : '';
+    hideButton.textContent = t(hidden ? 'metaroom.debug.open' : 'metaroom.debug.close');
+    if (!hidden) log.refresh();
   });
   bar.append(title, copyButton, fullButton, hideButton);
   const rows = bars.map((items) => {

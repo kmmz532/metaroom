@@ -714,6 +714,8 @@ body.photo-mode > *:not(#canvas-container):not(#photo-bar):not(#joystick-base):n
   right: 12px;
   z-index: 50;
   width: min(460px, calc(calc(100vw / var(--ui-scale, 1)) - 32px));
+  max-height: calc(100dvh - 76px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -754,6 +756,8 @@ body.photo-mode > *:not(#canvas-container):not(#photo-bar):not(#joystick-base):n
 .debug-panel textarea {
   width: 100%;
   height: calc(40vh / var(--ui-scale, 1));
+  min-height: 120px;
+  flex: none;
   padding: 6px;
   border-radius: 8px;
   border: 0;
