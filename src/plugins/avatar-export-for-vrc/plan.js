@@ -187,6 +187,28 @@ export function createVrcFacePlan(model) {
   return { expressions };
 }
 
+// Report what this exporter actually configures, not what a VRM format could
+// theoretically represent. Five VRM vowel presets are not the 15 Oculus
+// visemes, and the current exporter deliberately does not enable OSC/UE full
+// tracking keys.
+export function summarizeVrcFaceCapabilities(facePlan) {
+  const presets = new Set((facePlan?.expressions ?? [])
+    .filter(({ bindCount }) => bindCount > 0)
+    .map(({ preset }) => preset));
+  const vowels = ['a', 'i', 'u', 'e', 'o'].filter((preset) => presets.has(preset));
+  return {
+    vrmVowelPresets: vowels,
+    lipSync: presets.has('a') ? 'jaw-flap-blendshape' : 'unavailable',
+    visemes: { configured: 0, required: 15, mode: 'not-configured' },
+    oscFaceTracking: { enabled: false, reason: 'Use All Tracking Keys is intentionally disabled.' },
+    unifiedExpressions: {
+      useAllTrackingKeys: false,
+      configuredKeys: ['EyeClosedLeft', 'EyeClosedRight']
+    },
+    eyeLook: { mode: 'humanoid-bone-rotation', requiredBones: ['LeftEye', 'RightEye'] }
+  };
+}
+
 const GESTURE_EXPRESSION_PRESETS = Object.freeze([
   { preset: 'joy', gesture: 4 },
   { preset: 'angry', gesture: 6 },
@@ -424,6 +446,7 @@ export async function createVrcInput({ source, value, definition, name, label, e
   // Additive metadata: version remains 2; older Unity tools ignore these optional fields.
   return {
     version: 2, name, vrm: base64(new Uint8Array(await model.arrayBuffer())),
-    ...plan, ...springs, facePlan, gesturePlan
+    ...plan, ...springs, facePlan, gesturePlan,
+    faceCapabilities: summarizeVrcFaceCapabilities(facePlan)
   };
 }
