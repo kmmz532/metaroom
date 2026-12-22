@@ -174,6 +174,15 @@ export function createResonanceNodes(THREE, options = {}) {
   let wasEchoing = false;
   let echoRemaining = 0;
 
+  // A single reusable light traces the next note during the echo.
+  const trailGeo = new THREE.SphereGeometry(0.075, 12, 8);
+  const trailMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const trail = new THREE.Mesh(trailGeo, trailMat);
+  trail.visible = false;
+  group.add(trail);
+  let trailFrom = -1;
+  let trailDuration = 0;
+
   // A floor score makes the recorded melody readable even with audio muted.
   const scoreGeo = new THREE.CircleGeometry(0.085, 3);
   scoreGeo.rotateX(-Math.PI / 2);
@@ -211,6 +220,8 @@ export function createResonanceNodes(THREE, options = {}) {
       phraseStep = 0;
       echoTimer = 0;
       wasEchoing = false;
+      trail.visible = false;
+      trailFrom = -1;
       echoRemaining = phrase.length * 2;
       quietTime = 0;
       refreshScore(phrase.length - 1);
@@ -283,14 +294,25 @@ export function createResonanceNodes(THREE, options = {}) {
       echoTimer -= clampedDt;
       if (echoTimer <= 0) {
         refreshScore(phraseStep);
-        triggerNode(phrase[phraseStep].index, true);
+        trailFrom = phrase[phraseStep].index;
+        triggerNode(trailFrom, true);
         echoRemaining--;
         phraseStep = (phraseStep + 1) % phrase.length;
-        echoTimer += phraseStep === 0 ? 0.65 : phrase[phraseStep].interval;
+        trailDuration = phraseStep === 0 ? 0.65 : phrase[phraseStep].interval;
+        echoTimer += trailDuration;
       }
     } else if (wasEchoing && (echoTimer -= clampedDt) <= 0) {
       wasEchoing = false;
       refreshScore();
+    }
+
+    trail.visible = wasEchoing && echoRemaining > 0 && trailFrom >= 0;
+    if (trail.visible) {
+      const next = nodes[phrase[phraseStep].index];
+      const progress = Math.max(0, Math.min(1, 1 - echoTimer / trailDuration));
+      trail.position.copy(nodes[trailFrom].mesh.position).lerp(next.mesh.position, progress);
+      trail.position.y += Math.sin(progress * Math.PI) * 0.45;
+      trailMat.color.setHex(next.color);
     }
 
     // 波紋の拡大・フェードアウト
@@ -333,6 +355,8 @@ export function createResonanceNodes(THREE, options = {}) {
       plateMat.dispose();
       standGeo.dispose();
       standMat.dispose();
+      trailGeo.dispose();
+      trailMat.dispose();
       scoreGeo.dispose();
       for (const mesh of score) mesh.material.dispose();
 
