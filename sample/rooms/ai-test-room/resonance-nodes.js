@@ -54,7 +54,7 @@ export function createResonanceNodes(THREE, options = {}) {
     ctx.font = '28px sans-serif';
     ctx.fillText('by Gemini', plateCanvas.width / 2, 110);
     ctx.font = '20px sans-serif';
-    ctx.fillText('Walk to play; floor dots show the echo', plateCanvas.width / 2, 140);
+    ctx.fillText('Walk to play; hear your melody twice', plateCanvas.width / 2, 140);
   }
 
   const plateTexture = staticCanvasTexture(plateCanvas);
@@ -155,6 +155,7 @@ export function createResonanceNodes(THREE, options = {}) {
   let quietTime = 0;
   let echoTimer = 0;
   let wasEchoing = false;
+  let echoRemaining = 0;
 
   // A floor score makes the recorded melody readable even with audio muted.
   const scoreGeo = new THREE.CircleGeometry(0.085, 16);
@@ -182,13 +183,14 @@ export function createResonanceNodes(THREE, options = {}) {
     if (!fromMemory) node.cooldown = 0.45;
     if (!fromMemory) {
       node.memory = 1.0;
-      if (quietTime >= 8) phrase.length = 0;
+      if (quietTime >= 8 && !wasEchoing) phrase.length = 0;
       // Preserve the interval from the previous note, bounded for a playable loop.
       phrase.push({ index, interval: phrase.length ? Math.max(0.45, Math.min(1.5, quietTime)) : 0.65 });
       if (phrase.length > phraseLimit) phrase.shift();
       phraseStep = 0;
       echoTimer = 0;
       wasEchoing = false;
+      echoRemaining = phrase.length * 2;
       quietTime = 0;
       refreshScore(phrase.length - 1);
     }
@@ -252,7 +254,7 @@ export function createResonanceNodes(THREE, options = {}) {
     }
 
     // Echo both the order and rhythm of the visitor's phrase.
-    if (quietTime >= 1.2 && quietTime < 8 && phrase.length) {
+    if (quietTime >= 1.2 && echoRemaining > 0 && phrase.length) {
       if (!wasEchoing) {
         wasEchoing = true;
         echoTimer = 0;
@@ -261,10 +263,11 @@ export function createResonanceNodes(THREE, options = {}) {
       if (echoTimer <= 0) {
         refreshScore(phraseStep);
         triggerNode(phrase[phraseStep].index, true);
+        echoRemaining--;
         phraseStep = (phraseStep + 1) % phrase.length;
         echoTimer += phraseStep === 0 ? 0.65 : phrase[phraseStep].interval;
       }
-    } else if (wasEchoing) {
+    } else if (wasEchoing && (echoTimer -= clampedDt) <= 0) {
       wasEchoing = false;
       refreshScore();
     }
