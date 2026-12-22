@@ -7,7 +7,7 @@ This package generates VRChat-ready avatar assets directly inside a VCC Avatar p
 1. Extract the Metaroom Unity setup ZIP.
 2. Double-click `Install-MetaroomVccTemplate.bat`.
 3. Restart VRChat Creator Companion and create a project using **Metaroom Avatar Project**.
-4. Open it in Unity 2022.3.22f1. The VCC template includes the exporter and declares UniVRM 0.128.1 as project-level Git dependencies; VCC manages the VRChat Avatars SDK.
+4. Open it in Unity 2022.3.22f1. The VCC template includes the exporter and declares UniVRM 0.128.1 as project-level Git dependencies; VCC manages the VRChat Avatars SDK. Git for Windows must be installed and available on PATH.
 
 ## Generate and upload
 
