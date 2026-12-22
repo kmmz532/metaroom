@@ -116,10 +116,13 @@ test('服装を変えた後の塗り直しが終わった時点で再描画を�
     document: {
       createElement() {
         let source;
-        return { getContext: () => ({
+        const canvas = { width: 0, height: 0, imageData: null };
+        canvas.getContext = () => ({
           drawImage: (image) => { source = image; },
-          getImageData: () => ({ data: source.data })
-        }) };
+          getImageData: () => ({ data: source.data }),
+          putImageData: (imageData) => { canvas.imageData = imageData; }
+        });
+        return canvas;
       }
     },
     ImageData: class {
@@ -148,7 +151,7 @@ test('服装を変えた後の塗り直しが終わった時点で再描画を�
   const customizer = createCustomizer({
     ...definition,
     layers: new Map([['wardrobe', { zones: ['coat'], mask: async () => new Uint8Array() }]])
-  }, root, { invalidate: () => frames.push({ short: short.visible, color: [...material.map.image.data] }) });
+  }, root, { invalidate: () => frames.push({ short: short.visible, color: [...material.map.image.imageData.data] }) });
   t.after(() => customizer.dispose());
   customizer.set({ colors: { coat: '#ff0000' } });
   const finished = customizer.set({ choices: { legs: 'short' }, colors: { coat: '#336699' } });
