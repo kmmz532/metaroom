@@ -210,7 +210,7 @@ export function createVrcGesturePlan(facePlan, { customExpression = null } = {})
 
 export function resolveVrcGestureExpression(left, right, gesturePlan) {
   const byGesture = new Map((gesturePlan?.mappings ?? [])
-    .map(({ preset, gesture }) => [gesture, preset]));
+    .map(({ id, preset, gesture }) => [gesture, id ?? preset]));
   return byGesture.get(right) ?? byGesture.get(left) ?? null;
 }
 
