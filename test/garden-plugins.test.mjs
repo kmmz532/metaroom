@@ -29,8 +29,10 @@ test('daylight follows the simulation clock and invalidates only when lighting c
   let invalidations = 0;
   const plugin = daylight({ now: () => new Date(2026, 5, 21, hour) });
   const api = plugin.setup({
-    on(name, fn) { handlers.set(name, fn); },
-    emit(name, state) { if (name === 'daylight:change') changes.push(state); },
+    hooks: {
+      on(name, fn) { handlers.set(name, fn); },
+      emit(name, state) { if (name === 'daylight:change') changes.push(state); }
+    },
     invalidate() { invalidations++; }
   });
 

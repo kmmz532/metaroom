@@ -70,7 +70,7 @@ export default function gamepad({
           if (!context.registry('command').has(id)) context.register('command', id, run);
       }
       const allowPress = (id) => (!modalOpen() || id === 'back' || id === 'settings') && canPress(id);
-      const allowMove = () => !modalOpen() && !context.menu.state.open && canMove();
+      const allowMove = () => !modalOpen() && !context.menu?.state?.open && canMove();
       const saved = settings
         ? loadPref('gamepad-bindings', {}, (v) => v !== null && !Array.isArray(v), {
             share: 'gamepad-bindings',

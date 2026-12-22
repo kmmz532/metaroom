@@ -86,7 +86,7 @@ export default function daylight({ now = () => new Date(), ...range } = {}) {
         if (Math.abs(next.night - state.night) < 0.001 && Math.abs(next.dusk - state.dusk) < 0.001) return false;
         state = next;
         for (const sky of skies) sky.apply(state);
-        context.hooks.emit('daylight:change', state);
+        context.hooks?.emit('daylight:change', state);
         context.invalidate?.();
         return true;
       }

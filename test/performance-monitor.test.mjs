@@ -69,13 +69,13 @@ test('separates normal rendering from background warm-up work', () => {
 test('charges time to the plugin that spent it, not to the caller', () => {
   const { monitor, state } = setup();
   const host = createPluginHost({ measure: monitor.measure });
-  host.use({ id: 'inner', setup: ({ on }) => on('inner', () => (state.time += 5)) });
+  host.use({ id: 'inner', setup: ({ hooks }) => hooks.on('inner', () => (state.time += 5)) });
   host.use({
     id: 'outer',
-    setup: ({ on, emit }) =>
-      on('tick', () => {
+    setup: ({ hooks }) =>
+      hooks.on('tick', () => {
         state.time += 2;
-        emit('inner');
+        hooks.emit('inner');
       })
   });
   monitor.frame(() => host.hooks.emit('tick'));
