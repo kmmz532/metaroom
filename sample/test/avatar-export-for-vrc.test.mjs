@@ -573,6 +573,8 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(source.includes('MetaRoom/Generate VRChat Avatar'));
   assert.ok(source.includes('MetaRoom/Generate PC + Quest Avatars'));
   assert.ok(source.includes('Generate(pcInput, true, false)'));
+  assert.ok(source.includes('if (!Generate(pcInput, true, false)) return;'));
+  assert.ok(source.includes('private static bool Generate('));
   assert.ok(source.includes('Generate(questInput, true, true)'));
   assert.ok(source.includes('if (showCompletionDialog)'));
   assert.ok(source.includes('MetaRoom → Upload Selected Avatar (Current Platform)'));
