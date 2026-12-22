@@ -108,17 +108,30 @@ namespace MetaRoom
             return string.IsNullOrEmpty(value) ? "Avatar" : value;
         }
 
-        private static void Generate(string inputPath, bool openSdkUi = true)
+        private static bool SaveScenesBeforeExport()
         {
-            // Unity cannot create an additive scene while an untitled scene is
-            // open. Check before importing assets so the user gets an actionable
-            // message instead of Unity's low-level scene-management exception.
             var activeScene = SceneManager.GetActiveScene();
             if (activeScene.IsValid() && string.IsNullOrEmpty(activeScene.path))
-                throw new InvalidOperationException(
-                    "Save the current Unity scene before generating the VRChat avatar. " +
-                    "Unity cannot create the generated avatar scene additively while an untitled scene is open. " +
-                    "Your current scene will not be modified by this exporter.");
+            {
+                // An untitled scene needs an explicit Save As dialog; Unity's
+                // modified-scenes prompt does not reliably offer one for it.
+                var path = EditorUtility.SaveFilePanelInProject(
+                    "Save current scene before VRChat export",
+                    SafeAssetName(activeScene.name),
+                    "unity",
+                    "Save the current scene so the exporter can create its avatar scene additively.");
+                if (string.IsNullOrEmpty(path)) return false;
+                if (!EditorSceneManager.SaveScene(activeScene, path))
+                    throw new IOException("Could not save the current Unity scene.");
+            }
+
+            // Preserve any other open scenes with unsaved changes as well.
+            return EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo();
+        }
+
+        private static void Generate(string inputPath, bool openSdkUi = true)
+        {
+            if (!SaveScenesBeforeExport()) return;
 
             var data = JsonUtility.FromJson<Input>(File.ReadAllText(inputPath));
             if (data == null || (data.version != 1 && data.version != 2) || data.parameters == null || data.layers == null ||
@@ -1005,7 +1018,15 @@ namespace MetaRoom
                     .Where(pair => pair.Key == entry.name)
                     .SelectMany(pair => pair.Value).Distinct().ToArray();
                 if (targets.Length == 0)
-                    throw new InvalidDataException("Avatar material is missing: " + entry.name);
+                {
+                    var importedNames = string.Join(", ", materials.Keys.OrderBy(name => name).ToArray());
+                    throw new InvalidDataException(
+                        "Avatar material is missing: " + entry.name +
+                        ". Materials imported from the VRM: " +
+                        (string.IsNullOrEmpty(importedNames) ? "(none)" : importedNames) +
+                        ". This usually means the material names in the Metaroom colour-mask data " +
+                        "do not match the material names in the exported VRM.");
+                }
                 var maskPath = folder + "/Mask-" + entry.name + ".png";
                 File.WriteAllBytes(Path.Combine(Application.dataPath, maskPath.Substring("Assets/".Length)),
                     Convert.FromBase64String(entry.mask));
