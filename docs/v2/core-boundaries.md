@@ -99,7 +99,7 @@ Plugin本体の停止・削除と、そのPluginが作成したWorld / User Data
 
 ## 8. 未決定事項
 
-- Coreに残す最低限のClient / Avatar Runtime範囲
+- Coreに残す最低限のClient / Avatar Runtime範囲（移動は契約をCore、実装をPluginとする。視点もPluginでCoreは契約のみ）
 - Session / Instanceの正式な境界とLifecycle
 - Format Providerの登録・優先順位・競合解決
 - Avatar中間表現、Rig / Expression / Springの共通契約
