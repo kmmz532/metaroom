@@ -3,6 +3,7 @@ import { createVrcInput } from './plan.js';
 import { createZip } from './zip.js';
 import exporterSource from './MetaroomVrcExporter.cs?raw';
 import vccTemplateInstaller from './Install-MetaroomVccTemplate.ps1?raw';
+import vccTemplateLauncher from './Install-MetaroomVccTemplate.bat?raw';
 
 const packageManifest = `{
   "name": "com.metaroom.vrchat-exporter",
@@ -50,7 +51,7 @@ export const lang = {
   },
   en_us: {
     'avatarExportForVrc.title': 'Export for VRChat',
-    'avatarExportForVrc.instructions': 'Save a PC or Quest Unity setup ZIP. Run the included PowerShell installer once to add the Metaroom Avatar Project template to VCC, or pass -ProjectPath to install into an existing project. Generate the avatar scene and open the VRChat SDK Control Panel.',
+    'avatarExportForVrc.instructions': 'Save a PC or Quest Unity setup ZIP. Double-click Install-MetaroomVccTemplate.bat once to add the Metaroom Avatar Project template to VCC, or pass -ProjectPath to install into an existing project. Generate the avatar scene and open the VRChat SDK Control Panel.',
     'avatarExportForVrc.save': 'Save PC Unity setup ZIP',
     'avatarExportForVrc.saveQuest': 'Save Quest Unity setup ZIP (fixed appearance)',
     'avatarExportForVrc.busy': 'Preparing ZIP…',
@@ -105,6 +106,7 @@ export default function avatarExportForVrc({ player: { avatar } }) {
               { name: `${folder}/UnityPackage/package.json`, data: packageManifest },
               { name: `${folder}/UnityPackage/README.md`, data: packageReadme },
               { name: `${folder}/Install-MetaroomVccTemplate.ps1`, data: vccTemplateInstaller },
+              { name: `${folder}/Install-MetaroomVccTemplate.bat`, data: vccTemplateLauncher },
               { name: `${folder}/UnityPackage/Editor/MetaroomVrcExporter.cs`, data: exporterSource },
               { name: `${folder}/README.txt`, data: packageReadme }
             ];
