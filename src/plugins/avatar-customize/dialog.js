@@ -248,8 +248,16 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
         ? entry.object.material[entry.face?.materialIndex ?? 0] : entry.object.material;
       return (material?.name || '').replace(/ \(Outline\)$/, '');
     };
-    // 対象を選んでいるときは、手前の別の部位をすり抜けてその材質に描く
-    const hits = raycaster.intersectObject(avatar.root, true);
+    // 対象を選んでいるときは、その材質のメッシュだけに当てる（全体の判定は重い）
+    let targets = [avatar.root];
+    if (paintTarget) {
+      targets = [];
+      avatar.root.traverse((object) => {
+        if (object.isMesh && [object.material].flat().some((m) => materialName({ object, face: null }) === paintTarget ||
+            (m?.name || '').replace(/ \(Outline\)$/, '') === paintTarget)) targets.push(object);
+      });
+    }
+    const hits = raycaster.intersectObjects(targets, true);
     const hit = hits
       .find((entry) => entry.uv && entry.object.visible && definition.layers.has(materialName(entry)) &&
         (!paintTarget || materialName(entry) === paintTarget));
@@ -263,7 +271,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
       stroke.points.push(point);
       // 反映は間引く（毎回テクスチャ全体を塗り直すと重い）
       const now = performance.now();
-      if (now - lastPaintChange > 80) {
+      if (now - lastPaintChange > 120) {
         lastPaintChange = now;
         change((value) => { value.paint = [...value.paint.slice(0, -1), stroke]; });
       }
