@@ -151,7 +151,7 @@ test('服装を変えた後の塗り直しが終わった時点で再描画を�
   const customizer = createCustomizer({
     ...definition,
     layers: new Map([['wardrobe', { zones: ['coat'], mask: async () => new Uint8Array() }]])
-  }, root, { invalidate: () => frames.push({ short: short.visible, color: [...material.map.image.imageData.data] }) });
+  }, root, { invalidate: () => frames.push({ short: short.visible, color: [...(material.map.image?.imageData?.data ?? material.map.image?.data ?? [])] }) });
   t.after(() => customizer.dispose());
   customizer.set({ colors: { coat: '#ff0000' } });
   const finished = customizer.set({ choices: { legs: 'short' }, colors: { coat: '#336699' } });
