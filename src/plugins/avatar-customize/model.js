@@ -382,9 +382,21 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       recolorPixels(layer.basePixels, pixels, mask, base, target, changed);
       layer.baseKey = colorKey;
     }
-    layer.data.data.set(layer.basePixels);
     const basePixels = layer.basePixels;
-    for (const stroke of strokes) stampStroke(layer.data.data, width, height, stroke, basePixels);
+    // 最後のストロークが伸びただけなら、増えた分だけ描く（塗りながら見えるように）
+    const last = strokes.at(-1);
+    const prefixKey = JSON.stringify(strokes.slice(0, -1)) +
+      (last ? JSON.stringify({ ...last, points: last.points.slice(0, 1) }) : '');
+    const incremental = !fresh && layer.stamped?.key === prefixKey &&
+      layer.stamped.colorKey === colorKey && last && layer.stamped.points <= last.points.length;
+    if (incremental) {
+      const tail = { ...last, points: last.points.slice(Math.max(0, layer.stamped.points - 1)) };
+      stampStroke(layer.data.data, width, height, tail, basePixels);
+    } else {
+      layer.data.data.set(basePixels);
+      for (const stroke of strokes) stampStroke(layer.data.data, width, height, stroke, basePixels);
+    }
+    layer.stamped = { key: prefixKey, colorKey, points: last?.points.length ?? 0 };
     layer.texture.needsUpdate = true;
     layer.colors = { ...colors };
     layer.strokes = strokes;
