@@ -4,7 +4,7 @@ import { createVrcInput } from './plan.js';
 export const lang = {
   ja_jp: {
     'avatarExportForVrc.title': 'VRChat向けに書き出す',
-    'avatarExportForVrc.instructions': 'VCCのAvatarプロジェクトにUniVRM 0.xを入れ、ツールをAssets/Editorに置きます。Unityの「MetaRoom → Generate VRChat Avatar Package」で保存したデータを開きます。',
+    'avatarExportForVrc.instructions': '① VRChat Creator CompanionでAvatarプロジェクトを作成し、UniVRM 0.xを導入。② 下の2つのファイルを保存し、MetaroomVrcExporter.csをAssets/Editorへ配置。③ UnityでMetaRoom → Generate VRChat Avatar Packageを選び、生成用JSONと保存先を指定。④ 出力されたunitypackageをAvatarプロジェクトへ取り込み、Avatar.unityを開いてSDKのBuild & Testを実行します。',
     'avatarExportForVrc.save': '生成用データを保存',
     'avatarExportForVrc.saveQuest': 'Quest向け生成用データを保存（見た目固定）',
     'avatarExportForVrc.tool': 'Unity Editorツールを保存',
@@ -14,7 +14,7 @@ export const lang = {
   },
   en_us: {
     'avatarExportForVrc.title': 'Export for VRChat',
-    'avatarExportForVrc.instructions': 'Install UniVRM 0.x in a VCC Avatar project and place the tool in Assets/Editor. Open the saved data from MetaRoom → Generate VRChat Avatar Package in Unity.',
+    'avatarExportForVrc.instructions': '1. Create a VRChat Avatar project in VRChat Creator Companion and install UniVRM 0.x. 2. Save both files below and place MetaroomVrcExporter.cs in Assets/Editor. 3. In Unity, choose MetaRoom → Generate VRChat Avatar Package, then select the generation JSON and output path. 4. Import the generated unitypackage into the Avatar project, open Avatar.unity, and run the SDK Build & Test.',
     'avatarExportForVrc.save': 'Save generation data',
     'avatarExportForVrc.saveQuest': 'Save Quest generation data (fixed appearance)',
     'avatarExportForVrc.tool': 'Save Unity Editor tool',
