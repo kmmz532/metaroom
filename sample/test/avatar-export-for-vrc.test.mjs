@@ -571,6 +571,14 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(source.includes('Selection.activeGameObject = generatedScene.GetRootGameObjects()'));
   assert.ok(source.includes('EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel")'));
   assert.ok(source.includes('MetaRoom/Generate VRChat Avatar'));
+  assert.ok(source.includes('MetaRoom/Upload Selected Avatar (Current Platform)'));
+  assert.ok(source.includes('IVRCSdkAvatarBuilderApi'));
+  assert.ok(source.includes('VRCApi.CreateAvatarRecord'));
+  assert.ok(source.includes('builder.BuildAndUpload(root, avatar'));
+  assert.ok(source.includes('SaveLinkedBlueprintId(linkId, pipeline.blueprintId)'));
+  assert.ok(source.includes('LoadLinkedBlueprintId(data.avatarLinkId)'));
+  assert.ok(source.includes('WriteAvatarLinkInfo(folder, data.avatarLinkId)'));
+  assert.ok(source.includes('Pipeline Manager Blueprint ID differs'));
   assert.ok(!source.includes('ModelExporter'));
   assert.ok(!source.includes('AssetDatabase.ExportPackage'));
   assert.ok(!source.includes('.complete.zip'));
@@ -588,4 +596,12 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.equal(bytes.readUInt16LE(centralOffset + 10), 0, 'entries use STORE compression for browser portability');
   assert.ok(bytes.includes(Buffer.from('MetaroomExporter/Editor/MetaroomVrcExporter.cs')));
   assert.ok(bytes.includes(Buffer.from('Install-MetaroomVccTemplate.bat')));
+
+  const paired = await createZip([
+    { name: 'Avatar/avatar.metaroom-vrc.json', data: JSON.stringify({ version: 2, quest: false, avatarLinkId: 'pair-123' }) },
+    { name: 'Avatar/avatar-quest.metaroom-vrc.json', data: JSON.stringify({ version: 2, quest: true, avatarLinkId: 'pair-123' }) }
+  ]);
+  const pairedBytes = Buffer.from(await paired.arrayBuffer());
+  assert.ok(pairedBytes.includes(Buffer.from('avatar-quest.metaroom-vrc.json')));
+  assert.equal((pairedBytes.toString().match(/pair-123/g) || []).length, 2);
 });

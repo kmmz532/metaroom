@@ -25,6 +25,7 @@ export const lang = {
     'avatarExportForVrc.instructions': 'PC版またはQuest版のUnity導入ZIPを保存します。付属のインストーラーを実行してVCCにMetaroom Avatarテンプレートを追加できます。テンプレートから作成したプロジェクトでは、SDKとUniVRMの準備が済んだ状態でアバターを書き出せます。',
     'avatarExportForVrc.save': 'PC版 Unity導入ZIPを保存',
     'avatarExportForVrc.saveQuest': 'Quest版 Unity導入ZIPを保存（見た目固定）',
+    'avatarExportForVrc.savePair': 'PC + Quest版をまとめて保存',
     'avatarExportForVrc.busy': 'ZIPを準備しています…',
     'avatarExportForVrc.saved': 'Unity導入ZIPを保存しました。',
     'avatarExportForVrc.failed': 'VRChat向けのZIPを書き出せませんでした。'
@@ -34,6 +35,7 @@ export const lang = {
     'avatarExportForVrc.instructions': 'Save a PC or Quest Unity setup ZIP. Double-click Install-MetaroomVccTemplate.bat once to add the Metaroom Avatar Project template to VCC, or pass -ProjectPath to install into an existing project. Generate the avatar scene and open the VRChat SDK Control Panel.',
     'avatarExportForVrc.save': 'Save PC Unity setup ZIP',
     'avatarExportForVrc.saveQuest': 'Save Quest Unity setup ZIP (fixed appearance)',
+    'avatarExportForVrc.savePair': 'Save PC + Quest bundle',
     'avatarExportForVrc.busy': 'Preparing ZIP…',
     'avatarExportForVrc.saved': 'Unity setup ZIP saved.',
     'avatarExportForVrc.failed': 'Could not export the VRChat ZIP.'
@@ -63,6 +65,8 @@ export default function avatarExportForVrc({ player: { avatar } }) {
         status.setAttribute('role', 'status');
         const save = el('button', 'btn', { type: 'button', textContent: text('save') });
         const saveQuest = el('button', 'btn', { type: 'button', textContent: text('saveQuest') });
+        const savePair = el('button', 'btn', { type: 'button', textContent: text('savePair') });
+        const avatarLinkId = crypto.randomUUID();
         const label = (kind, item) => item.label ?? (kind === 'toggle'
           ? t(`metaroom.avatar.part.${item.id}`)
           : t(`avatarCustomize.${kind}.${item.id}`));
@@ -77,6 +81,7 @@ export default function avatarExportForVrc({ player: { avatar } }) {
               source, value, definition, label, quest,
               name: quest ? `${name} Quest` : name
             });
+            result.avatarLinkId = avatarLinkId;
             const basename = safeName(name);
             const folder = `Metaroom_${basename}`;
             const files = [
@@ -103,7 +108,44 @@ export default function avatarExportForVrc({ player: { avatar } }) {
         };
         save.addEventListener('click', saveData(false));
         saveQuest.addEventListener('click', saveData(true));
-        body.append(el('p', '', { textContent: text('instructions') }), save, saveQuest, status);
+        const savePairData = async () => {
+          if (avatar.customization?.definition !== definition) return;
+          const { value } = customization;
+          save.disabled = saveQuest.disabled = savePair.disabled = true;
+          status.textContent = text('busy');
+          try {
+            const [pcResult, questResult] = await Promise.all([
+              createVrcInput({ source, value, definition, label, quest: false, name }),
+              createVrcInput({ source, value, definition, label, quest: true, name: `${name} Quest` })
+            ]);
+            pcResult.avatarLinkId = questResult.avatarLinkId = avatarLinkId;
+            const basename = safeName(name);
+            const folder = `Metaroom_${basename}`;
+            const files = [
+              { name: `${folder}/${basename}.metaroom-vrc.json`, data: JSON.stringify(pcResult) },
+              { name: `${folder}/${basename}-quest.metaroom-vrc.json`, data: JSON.stringify(questResult) },
+              { name: `${folder}/Install-MetaroomVccTemplate.ps1`, data: vccTemplateInstaller },
+              { name: `${folder}/Install-MetaroomVccTemplate.bat`, data: vccTemplateLauncher },
+              { name: `${folder}/MetaroomExporter/Editor/MetaroomVrcExporter.cs`, data: exporterSource },
+              { name: `${folder}/README.txt`, data: setupReadme }
+            ];
+            const archive = await createZip(files);
+            const link = el('a', '', {
+              href: URL.createObjectURL(archive),
+              download: `${folder}-PC-Quest.zip`
+            });
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+            status.textContent = text('saved');
+          } catch (error) {
+            console.warn('VRChat paired avatar export failed', error);
+            status.textContent = text('failed');
+          } finally {
+            save.disabled = saveQuest.disabled = savePair.disabled = false;
+          }
+        };
+        savePair.addEventListener('click', savePairData);
+        body.append(el('p', '', { textContent: text('instructions') }), save, saveQuest, savePair, status);
         return dialog.openDialog('avatar-export-for-vrc', text('title'), body);
       }
       menu.add('avatar', () => ({

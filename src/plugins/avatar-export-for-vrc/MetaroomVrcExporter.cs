@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using UniGLTF;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -14,6 +16,10 @@ using VRC.SDK3.Avatars.ScriptableObjects;
 using VRC.SDK3.Dynamics.PhysBone.Components;
 using VRC.Dynamics;
 using VRC.SDKBase;
+using VRC.Core;
+using VRC.SDK3A.Editor;
+using VRC.SDKBase.Editor;
+using VRC.SDKBase.Editor.Api;
 using VRM;
 using Menu = VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu;
 using Control = VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu.Control;
@@ -41,7 +47,7 @@ namespace MetaRoom
         }
         [Serializable] private class Input
         {
-            public int version; public string name, vrm; public bool quest;
+            public int version; public string name, vrm, avatarLinkId; public bool quest;
             public Parameter[] parameters; public Layer[] layers;
             public ColorParameter[] colors; public MaterialMask[] materials;
             public PhysBone[] physBones; public PhysBoneCollider[] physBoneColliders;
@@ -84,6 +90,161 @@ namespace MetaRoom
             if (index < 0 || index + 1 >= args.Length)
                 throw new ArgumentException("Missing -metaroomInput");
             Generate(args[index + 1], false);
+        }
+
+        [MenuItem("MetaRoom/Upload Selected Avatar (Current Platform)")]
+        public static async void UploadSelectedAvatar()
+        {
+            var selected = Selection.activeGameObject;
+            var descriptor = selected ? selected.GetComponentInParent<VRCAvatarDescriptor>() : null;
+            if (!descriptor)
+            {
+                EditorUtility.DisplayDialog("Metaroom VRChat Upload",
+                    "Select the generated avatar root or one of its children first.", "OK");
+                return;
+            }
+
+            var root = descriptor.gameObject;
+            var platform = EditorUserBuildSettings.activeBuildTarget == BuildTarget.Android
+                ? "Quest / Android" : "PC / Windows";
+            if (!EditorUtility.DisplayDialog("Metaroom VRChat Upload",
+                "Build and upload '" + root.name + "' for " + platform + "?\n\n" +
+                "The paired PC / Quest version will use the same Blueprint ID.",
+                "Build & Upload", "Cancel")) return;
+            if (!SaveScenesBeforeExport()) return;
+
+            if (!VRCSdkControlPanel.TryGetBuilder<IVRCSdkAvatarBuilderApi>(out var builder))
+            {
+                EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
+                EditorUtility.DisplayDialog("Metaroom VRChat Upload",
+                    "Open the VRChat SDK Control Panel, sign in, then run this command again.", "OK");
+                return;
+            }
+
+            try
+            {
+                var pipeline = root.GetComponent<PipelineManager>();
+                if (!pipeline) pipeline = root.AddComponent<PipelineManager>();
+                var linkId = ReadAvatarLinkId(root);
+                var linkedBlueprintId = LoadLinkedBlueprintId(linkId);
+                if (!string.IsNullOrEmpty(linkedBlueprintId))
+                {
+                    if (!string.IsNullOrEmpty(pipeline.blueprintId) && pipeline.blueprintId != linkedBlueprintId)
+                        throw new InvalidOperationException(
+                            "This avatar's Pipeline Manager Blueprint ID differs from its Metaroom PC/Quest link record. Upload stopped to prevent creating a duplicate avatar.");
+                    pipeline.blueprintId = linkedBlueprintId;
+                }
+
+                VRCAvatar avatar;
+                if (string.IsNullOrEmpty(pipeline.blueprintId))
+                {
+                    avatar = await VRCApi.CreateAvatarRecord(new VRCAvatar
+                    {
+                        Name = root.name,
+                        Description = "",
+                        Tags = new List<string>(),
+                        ReleaseStatus = "private"
+                    }, cancellationToken: CancellationToken.None);
+                    if (string.IsNullOrEmpty(avatar.ID))
+                        throw new InvalidOperationException("VRChat did not reserve a Blueprint ID for this avatar.");
+                    pipeline.blueprintId = avatar.ID;
+                    EditorUtility.SetDirty(pipeline);
+                    if (!string.IsNullOrEmpty(linkId)) SaveLinkedBlueprintId(linkId, pipeline.blueprintId);
+                    PersistPipelineManager(root, pipeline);
+                }
+                else
+                {
+                    avatar = await VRCApi.GetAvatar(pipeline.blueprintId, forceRefresh: true,
+                        cancellationToken: CancellationToken.None);
+                    if (string.IsNullOrEmpty(avatar.ID))
+                        throw new InvalidOperationException("The linked VRChat avatar could not be found.");
+                    if (APIUser.CurrentUser == null || avatar.AuthorId != APIUser.CurrentUser.id)
+                        throw new InvalidOperationException("The signed-in VRChat account does not own this avatar.");
+                }
+
+                await builder.BuildAndUpload(root, avatar, null, CancellationToken.None);
+                EditorUtility.SetDirty(pipeline);
+                if (!string.IsNullOrEmpty(linkId)) SaveLinkedBlueprintId(linkId, pipeline.blueprintId);
+                PersistPipelineManager(root, pipeline);
+                AssetDatabase.SaveAssets();
+                EditorUtility.DisplayDialog("Metaroom VRChat Upload",
+                    "Upload completed for " + platform + ".\n\nBlueprint ID: " + pipeline.blueprintId +
+                    "\n\nSwitch the Unity build target to Android and repeat this command for Quest, or switch back to Windows for PC.",
+                    "OK");
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+                EditorUtility.DisplayDialog("Metaroom VRChat Upload", error.Message, "OK");
+            }
+        }
+
+        [Serializable] private class AvatarLinkInfo { public string avatarLinkId; }
+        [Serializable] private class BlueprintLinkInfo { public string blueprintId; }
+
+        private static string GetBlueprintLinkPath(string linkId)
+        {
+            return "Assets/Metaroom/AvatarLinks/" + SafeAssetName(linkId) + ".json";
+        }
+
+        private static string LoadLinkedBlueprintId(string linkId)
+        {
+            if (string.IsNullOrWhiteSpace(linkId)) return null;
+            var path = Path.GetFullPath(GetBlueprintLinkPath(linkId));
+            if (!File.Exists(path)) return null;
+            var record = JsonUtility.FromJson<BlueprintLinkInfo>(File.ReadAllText(path));
+            return record != null ? record.blueprintId : null;
+        }
+
+        private static void SaveLinkedBlueprintId(string linkId, string blueprintId)
+        {
+            if (string.IsNullOrWhiteSpace(linkId) || string.IsNullOrWhiteSpace(blueprintId)) return;
+            const string folder = "Assets/Metaroom/AvatarLinks";
+            EnsureAssetFolder(folder);
+            File.WriteAllText(Path.GetFullPath(GetBlueprintLinkPath(linkId)),
+                JsonUtility.ToJson(new BlueprintLinkInfo { blueprintId = blueprintId }, true));
+            AssetDatabase.ImportAsset(GetBlueprintLinkPath(linkId));
+        }
+
+        private static string ReadAvatarLinkId(GameObject root)
+        {
+            var prefabPath = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(root);
+            if (string.IsNullOrEmpty(prefabPath)) return null;
+            var path = Path.GetFullPath(Path.GetDirectoryName(prefabPath).Replace('\\', '/') + "/AvatarLink.json");
+            if (!File.Exists(path)) return null;
+            var record = JsonUtility.FromJson<AvatarLinkInfo>(File.ReadAllText(path));
+            return record != null ? record.avatarLinkId : null;
+        }
+
+        private static void WriteAvatarLinkInfo(string folder, string linkId)
+        {
+            if (string.IsNullOrWhiteSpace(linkId)) return;
+            var path = folder + "/AvatarLink.json";
+            File.WriteAllText(Path.GetFullPath(path),
+                JsonUtility.ToJson(new AvatarLinkInfo { avatarLinkId = linkId }, true));
+            AssetDatabase.ImportAsset(path);
+        }
+
+        private static void PersistPipelineManager(GameObject root, PipelineManager pipeline)
+        {
+            var prefabPath = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(root);
+            if (!string.IsNullOrEmpty(prefabPath))
+            {
+                var prefabRoot = PrefabUtility.LoadPrefabContents(prefabPath);
+                try
+                {
+                    var prefabPipeline = prefabRoot.GetComponent<PipelineManager>();
+                    if (!prefabPipeline) prefabPipeline = prefabRoot.AddComponent<PipelineManager>();
+                    prefabPipeline.blueprintId = pipeline.blueprintId;
+                    PrefabUtility.SaveAsPrefabAsset(prefabRoot, prefabPath);
+                }
+                finally
+                {
+                    PrefabUtility.UnloadPrefabContents(prefabRoot);
+                }
+            }
+            EditorSceneManager.MarkSceneDirty(root.scene);
+            EditorSceneManager.SaveScene(root.scene);
         }
 
         private static void EnsureAssetFolder(string path)
@@ -163,6 +324,11 @@ namespace MetaRoom
                     });
 
                     var descriptor = SetupAvatar(root, data, folder);
+                    var pipelineManager = root.GetComponent<PipelineManager>();
+                    if (!pipelineManager) pipelineManager = root.AddComponent<PipelineManager>();
+                    var linkedBlueprintId = LoadLinkedBlueprintId(data.avatarLinkId);
+                    if (!string.IsNullOrEmpty(linkedBlueprintId)) pipelineManager.blueprintId = linkedBlueprintId;
+                    WriteAvatarLinkInfo(folder, data.avatarLinkId);
                     if (data.quest) WriteQuestAudit(root, folder);
                     EditorUtility.SetDirty(descriptor);
                     foreach (var component in root.GetComponentsInChildren<MonoBehaviour>(true))
