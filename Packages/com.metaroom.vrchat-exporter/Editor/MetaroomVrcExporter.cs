@@ -102,7 +102,7 @@ namespace MetaRoom
         private static string SafeAssetName(string value)
         {
             if (string.IsNullOrWhiteSpace(value)) return "Avatar";
-            foreach (char invalid in new[] { '<', '>', ':', '"', '/', '\\\\', '|', '?', '*' })
+            foreach (char invalid in new[] { '<', '>', ':', '"', '/', '\\', '|', '?', '*' })
                 value = value.Replace(invalid, '_');
             value = value.Trim().Trim('.');
             return string.IsNullOrEmpty(value) ? "Avatar" : value;
