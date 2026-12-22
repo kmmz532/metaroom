@@ -394,8 +394,8 @@ export async function createVrcInput({ source, value, definition, name, label, e
   const sourceBytes = await source.arrayBuffer();
   const sourceModel = parseModel(sourceBytes).model;
   const facePlan = createVrcFacePlan(sourceModel);
-  const manualExpressions = facePlan.expressions.filter(({ custom, preset, bindCount }) =>
-    bindCount > 0 && (custom || ['joy', 'angry', 'sorrow', 'fun'].includes(preset)));
+  const manualExpressions = facePlan.expressions.filter(({ custom, preset, bindCount, materialValueCount }) =>
+    (bindCount > 0 || materialValueCount > 0) && (custom || ['joy', 'angry', 'sorrow', 'fun'].includes(preset)));
   const faceParameter = manualExpressions.length ? {
     name: 'MetaRoom/Face/Manual', label: '表情 / Expressions', toggle: false, initial: 0,
     items: manualExpressions.map((expression) => ({
