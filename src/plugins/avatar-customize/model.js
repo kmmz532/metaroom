@@ -396,12 +396,15 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       for (const [name, attribute] of Object.entries(originalGeometry.attributes))
         attributes[name] = { array: attribute.array, itemSize: attribute.itemSize };
       const cut = cutHairGeometry(
-        originalGeometry.attributes.position.array, originalGeometry.index.array, attributes);
+        originalGeometry.attributes.position.array, originalGeometry.index.array, attributes,
+        originalGeometry.groups);
       cutGeometry = new THREE.BufferGeometry();
       for (const [name, { array, itemSize }] of Object.entries(cut.attributes))
         cutGeometry.setAttribute(name, new THREE.BufferAttribute(
           name === 'skinIndex' ? new Uint16Array(array) : array, itemSize));
       cutGeometry.setIndex(new THREE.BufferAttribute(cut.index, 1));
+      // 輪郭線の材質があると材質が配列になり、グループがないと何も描かれない
+      for (const group of cut.groups) cutGeometry.addGroup(group.start, group.count, group.materialIndex);
       // Remap morph targets onto the cut vertices so expressions still work.
       for (const [kind, targets] of Object.entries(originalGeometry.morphAttributes)) {
         cutGeometry.morphAttributes[kind] = targets.map((target) => {

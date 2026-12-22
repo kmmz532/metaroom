@@ -42,7 +42,10 @@ const isFront = (z, { min }) => z < min[2] + 0.17;
 
 // Clip the front hair triangles at the cut line, keeping strand notches.
 // attributes: { name: { array, itemSize } }; returns the same shape plus index.
-export function cutHairGeometry(positions, indices, attributes) {
+// groups are ranges over the input index (the MToon outline adds a second
+// full-range group for its material); they are remapped onto the output
+// index, because a mesh with a material array and no groups draws nothing.
+export function cutHairGeometry(positions, indices, attributes, groups = []) {
   const bounds = boundsOf(positions);
   const out = {};
   for (const [name, { array, itemSize }] of Object.entries(attributes))
@@ -66,7 +69,10 @@ export function cutHairGeometry(positions, indices, attributes) {
     seen.set(key, id);
     return id;
   };
+  // Output index offset before each input triangle, for remapping groups.
+  const offsets = [];
   for (let i = 0; i + 2 < indices.length; i += 3) {
+    offsets.push(index.length);
     const tri = [indices[i], indices[i + 1], indices[i + 2]];
     if (!tri.some((v) => isFront(positions[v * 3 + 2], bounds))) {
       for (const v of tri) { vertex.t = 0; index.push(vertex(v, v)); }
@@ -122,9 +128,15 @@ export function cutHairGeometry(positions, indices, attributes) {
       index.push(a, bIn, b, a, aIn, bIn);
     }
   }
+  offsets.push(index.length);
   for (const attribute of Object.values(out)) {
     attribute.array = attribute.Type.from(attribute.array);
     delete attribute.Type;
   }
-  return { attributes: out, index: new Uint32Array(index), mapping };
+  const remapped = groups.flatMap(({ start, count, materialIndex }) => {
+    const from = offsets[Math.floor(start / 3)] ?? index.length;
+    const to = offsets[Math.ceil((start + count) / 3)] ?? index.length;
+    return to > from ? [{ start: from, count: to - from, materialIndex }] : [];
+  });
+  return { attributes: out, index: new Uint32Array(index), mapping, groups: remapped };
 }
