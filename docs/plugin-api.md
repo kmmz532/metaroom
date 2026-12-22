@@ -26,7 +26,7 @@ export default function myPlugin(options = {}) {
 ## ホスト
 
 ```js
-import { createPluginHost } from 'metaroom';
+import { createPluginHost } from 'metaroom/plugin-host'; // Nodeでも使える入口
 
 const host = createPluginHost({ scene, camera, t });
 host.use(chat()).use(emotes(), { enabled: ['wave'] });
@@ -79,7 +79,6 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 | `defineRegistry(type, { validate })` | 登録先の種類を追加する。ほかのプラグインが登録できるようになる |
 | `plugin(id, { optional })` | ほかのプラグインの API を取得する。読み込まれていなければ例外とする。`optional: true` なら `undefined` を返す |
 | `hooks` | フック（後述） |
-| `on(name, fn, options?)`・`emit(name, ...args)` | `hooks.on`・`hooks.emit` と同じ。通知の options は `priority`・`once`・`active`（同期関数）を指定できる |
 | `onDispose(fn)` | プラグインを外すときに呼ぶ処理を追加する |
 | `invalidate()` | 画面に変更があったことを知らせ、停止中のAnimation Loopを起こして次の描画を要求する。重複要求はまとめられる |
 | `keepRendering(reason)` | アニメーションなどが続く間、Animation Loopを継続するLeaseを取得する。解放関数を返し、Plugin unload時には自動で解放する |
@@ -90,7 +89,7 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 | `shared.define(key, { read, apply, validate })` | マルチプレイで共有する状態を定義する |
 | `settings.addSection(section)` | 設定画面に節を追加する。`order`（既定 50）の順に並ぶ |
 | `player` | createPlayer の戻り値。createPlayer を呼ぶ前は `undefined` のため、setup の中ではなく、毎フレームの処理などで参照する |
-| そのほか | `t`・`assets`・`shaders`・`dialog`・`modal`・`showToast`・`frame`・`scene`・`camera`・`renderer`・`controls`・`app`。`app.rendering` はLoop稼働状態、描画要求、Lease / 予約描画の理由を読む診断用API。アプリは createMetaroom の戻り値の `provide(name, value)` で項目を追加できる |
+| そのほか | `t`・`assets`・`shaders`・`dialog`・`modal`・`showToast`・`frame`・`scene`・`camera`・`renderer`・`controls`・`rendering`。`rendering` はLoop稼働状態、描画要求、Lease / 予約描画の理由を読む診断用API。アプリは createMetaroom の戻り値の `provide(name, value)` で項目を追加できる |
 
 ### フレーム更新Hookとオンデマンド描画
 

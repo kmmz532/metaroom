@@ -205,3 +205,24 @@ ObjectGroup は通常 Entity ではなく、編集・構造・Transform の単�
 初期方針では ObjectGroup の子孫は同一 Room 内とし、Room をまたぐ Group は作らない。RoomGroup と ObjectGroup を統合しない。Prefab / Assembly は再利用テンプレートとして別概念にし、Group を作るだけで Prefab 扱いにはしない。
 
 この構造が毎フレームの独立処理を増やさないようにする。静的な親子関係はロード時に解決し、必要な変更だけを同期する。ネスト数・子数・循環・孤立 ID などの検証も必要になる。
+
+## 共有（host / guest）
+
+```js
+import { createWorldSharingEndpoint } from 'metaroom/world';
+
+// host側: members() は参加者IDの一覧を返す
+const host = createWorldSharingEndpoint({
+  runtime: hostRuntime, selfId: 'host', isHost: true,
+  members: () => ['host', 'guest'],
+  send: (type, data) => transport.send(type, data)
+});
+// guest側
+const guest = createWorldSharingEndpoint({
+  runtime: guestRuntime, selfId: 'guest', isHost: false,
+  send: (type, data) => transport.send(type, data)
+});
+// 受信は handleMessage(type, data, { from: 送信者ID })
+guest.join(); // snapshotを受け取る
+const result = await guest.requestAction(action); // hostが確定し結果が返る
+```

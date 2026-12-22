@@ -8,7 +8,8 @@
     "./plugins/*.js": "./src/plugins/*.js",
     "./plugins/*": "./src/plugins/*/index.js",
     "./*": "./src/*",
-    "./world": "./src/world/index.js"
+    "./world": "./src/world/index.js",
+    "./plugin-host": "./src/plugins.js"
   },
   "files": [
     "src"
