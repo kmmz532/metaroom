@@ -19,9 +19,6 @@ This package generates VRChat-ready avatar assets directly inside a VCC Avatar p
 
 ## Existing projects
 
-The UPM package manifest intentionally has no Git dependencies because Unity does not support Git dependencies between packages. In an existing project, add these two UniVRM 0.128.1 URLs to the project's `Packages/manifest.json` before adding this package from disk:
-
-- `https://github.com/vrm-c/UniVRM.git?path=/Assets/UniGLTF#v0.128.1`
-- `https://github.com/vrm-c/UniVRM.git?path=/Assets/VRM#v0.128.1`
+For an existing VCC Avatar project, run the included PowerShell installer with `-ProjectPath "C:\\path\\to\\UnityProject"`. It adds both UniVRM 0.128.1 Git dependencies to the project's `Packages/manifest.json` and installs the exporter into `Assets/Editor`. Close Unity before running the installer, then reopen the project so Unity can resolve packages and compile scripts.
 
 The exporter creates project assets directly. An intermediate FBX or `.unitypackage` is not required for VRChat upload.
