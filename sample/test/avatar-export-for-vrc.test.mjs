@@ -299,12 +299,12 @@ test('VRChat face capability summary distinguishes VRM vowels from 15 visemes an
   ] };
   assert.deepEqual(summarizeVrcFaceCapabilities(face), {
     vrmVowelPresets: ['a', 'i', 'u', 'e', 'o'],
-    lipSync: 'jaw-flap-blendshape',
+    lipSync: { configuredMode: 'jaw-flap-blendshape', blendShapeName: 'a' },
     visemes: { configured: 0, required: 15, mode: 'not-configured' },
     oscFaceTracking: { enabled: false, reason: 'Use All Tracking Keys is intentionally disabled.' },
     unifiedExpressions: {
       useAllTrackingKeys: false,
-      configuredKeys: ['EyeClosedLeft', 'EyeClosedRight']
+      candidateKeys: ['EyeClosedLeft', 'EyeClosedRight']
     },
     eyeLook: { mode: 'humanoid-bone-rotation', requiredBones: ['LeftEye', 'RightEye'] }
   });
