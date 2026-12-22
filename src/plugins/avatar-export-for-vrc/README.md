@@ -3,15 +3,15 @@
 標準アバター4体（Kernel / Shell / Pixel / Voxel）が対象で、PC 向けと Quest（Android）向けの2種類を書き出せる。MetaRoom で選んだ衣装・目・部位・色を初期状態にする。VRChat の Expressions Menu では上半身、下半身、目、前髪、部位の表示を切り替えられ、「Colors / 色」から各色の部分の色相をラジアルで回せる（初期位置が MetaRoom の色）。各選択は保存・同期される。色のパラメータは 256 ビットの予算内に収め、着ている部分を優先する。ペイントは部分の色に染まる。
 
 1. Metaroom の「アバター → VRChat向けに書き出す」から PC版またはQuest版の **Unity導入ZIP** を保存する。
-2. ZIPを展開し、付属の `Install-MetaroomVccTemplate.ps1` をPowerShellで実行する。既存のVCC Avatarテンプレートを元に、Metaroom ExporterとUniVRM 0.128.1の依存関係を組み込んだユーザーテンプレートを作成する。
+2. ZIPを展開し、付属の `Install-MetaroomVccTemplate.bat` をダブルクリックする。既存のVCC Avatarテンプレートを元に、Metaroom ExporterとUniVRM 0.128.1の依存関係を組み込んだユーザーテンプレートを作成する。
 3. VRChat Creator Companionを再起動し、新規プロジェクト作成時に **Metaroom Avatar Project** を選ぶ。VCCがVRChat Avatars SDKを、UnityのプロジェクトマニフェストがUniVRMを導入する。同じプロジェクトを以後のアバターにも使い回せる。Unity 2022.3.22f1を使用する。
 4. Unity の **MetaRoom → Generate VRChat Avatar** を選び、ZIP内の `.metaroom-vrc.json` を指定する。アバターのPrefabとSceneが `Assets/Metaroom/Avatars/<アバター名>/` に生成され、既存のSceneを閉じずに生成Sceneを追加で開いてアバターを選択し、VRChat SDK Control Panelも開く。
 5. VRChatにログインし、SDK Builderで内容を確認して **Build & Publish** を実行する。Quest版も公開する場合は、PC版のアップロード後に同じBlueprint IDを指定してAndroid向けにアップロードする。
 
-既存のVCC Avatarプロジェクトを使う場合は、Unityを閉じてからPowerShellで次を実行する。プロジェクトのmanifestへUniVRM 0.128.1の依存関係を追加し、ExporterをAssets/Editorへ自動配置する。完了後にUnityを再起動する。
+既存のVCC Avatarプロジェクトを使う場合は、Unityを閉じてからコマンドプロンプトで次を実行する（またはPowerShellスクリプトを直接実行する）。プロジェクトのmanifestへUniVRM 0.128.1の依存関係を追加し、ExporterをAssets/Editorへ自動配置する。完了後にUnityを再起動する。
 
 ```powershell
-.\\Install-MetaroomVccTemplate.ps1 -ProjectPath "C:\\path\\to\\UnityProject"
+.\\Install-MetaroomVccTemplate.bat -ProjectPath "C:\\path\\to\\UnityProject"
 ```
 
 同じVCCプロジェクトは使い回せる。別のアバターを書き出すと、Assets/Metaroom/Avatars以下に別フォルダとして追加される。
