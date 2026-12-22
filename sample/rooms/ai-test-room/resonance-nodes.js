@@ -213,6 +213,8 @@ export function createResonanceNodes(THREE, options = {}) {
     if (!fromMemory) node.cooldown = 0.45;
     if (!fromMemory) {
       node.memory = 1.0;
+      // Start a fresh phrase after eight seconds of silence following the echo,
+      // rather than counting the echo itself as silence.
       if (quietTime >= 8 && echoRemaining === 0 && !wasEchoing) phrase.length = 0;
       // Preserve the interval from the previous note, bounded for a playable loop.
       phrase.push({ index, interval: phrase.length ? Math.max(0.45, Math.min(1.5, quietTime)) : 0.65 });
@@ -303,6 +305,7 @@ export function createResonanceNodes(THREE, options = {}) {
       }
     } else if (wasEchoing && (echoTimer -= clampedDt) <= 0) {
       wasEchoing = false;
+      quietTime = 0;
       refreshScore();
     }
 
