@@ -93,6 +93,11 @@ export default function debug({ log: sharedLog = null } = {}) {
         ].filter(Boolean).join(' / ');
       };
       const gpu = `gpu: ${gpuName(renderer)}`;
+      const positionLine = () => {
+        const pos = context.player?.position;
+        const area = context.plugin('portal', { optional: true })?.area?.() ?? '-';
+        return pos ? `pos: x ${pos.x.toFixed(2)} y ${pos.y.toFixed(2)} z ${pos.z.toFixed(2)} / area ${area}` : 'pos: -';
+      };
       const renderLine = () => {
         const leases = rendering?.activeReasons?.join(', ') || 'none';
         const hooks = rendering?.activeHookDetails?.map(({ owner, name, legacy, error }) =>
@@ -100,9 +105,9 @@ export default function debug({ log: sharedLog = null } = {}) {
         ).join(', ') || 'none';
         return `[render] ${rendering?.running ? 'running' : 'stopped'} / requested ${rendering?.requested ? 'yes' : 'no'} / leases ${leases} / hooks ${hooks}`;
       };
-      const report = () => [gpu, renderLine(), monitor.report({ recent: 120 }), portalAreaLine(), sceneLines()].join('\n');
+      const report = () => [positionLine(), gpu, renderLine(), monitor.report({ recent: 120 }), portalAreaLine(), sceneLines()].join('\n');
       // 表示中の文は毎秒作り直す。Portal候補の探索は計測のみで、group.visible は変更しない。
-      log.sections.push(({ live }) => (live ? [gpu, renderLine(), monitor.report(), portalAreaLine()].join('\n') : report()));
+      log.sections.push(({ live }) => (live ? [positionLine(), gpu, renderLine(), monitor.report(), portalAreaLine()].join('\n') : report()));
       log.details.push(() => ({
         gpu,
         rendering: {
