@@ -5,7 +5,7 @@ import { PORTAL_VIEWS } from '../portal-views.js';
 
 test('every picture used by a portal is listed and has been taken', () => {
   const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
-  const used = [read('../main.js'), read('../rooms/ai-test-room/index.js')]
+  const used = [read('../main.js'), read('../rooms/ai-test-room/index.js'), read('../rooms/lobby/portals.js'), read('../rooms/garden/portals.js'), read('../rooms/fambia-factory/portals.js')]
     .flatMap(source => [...source.matchAll(/view: '([^']+)'/g)].map(([, name]) => name));
   assert.ok(used.length >= 6);
   assert.deepEqual([...new Set(used)].sort(), Object.keys(PORTAL_VIEWS).sort());

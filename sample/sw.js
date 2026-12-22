@@ -26,6 +26,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
     let ok=false;
     for(let attempt=0;attempt<3&&!ok;attempt++){
      await wait(2000);
+     if(!globalThis.fetch)break;
      const retry=await fetch(new Request(new URL(path,SCOPE).href,{cache:'reload'}));
      if(!retry.ok)continue;
      const body=await retry.clone().arrayBuffer();
