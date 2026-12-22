@@ -547,6 +547,11 @@ test('VRChat Complete ZIP includes a UPM package and keeps its exporter source i
   assert.equal(packaged, source, 'UPM package must ship the canonical exporter source');
   assert.equal(manifest.name, 'com.metaroom.vrchat-exporter');
   assert.equal(manifest.unity, '2022.3');
+  assert.equal(manifest.dependencies['com.unity.formats.fbx'], '5.1.1');
+  const exporter = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  assert.ok(exporter.includes('using UnityEditor.Formats.Fbx.Exporter;'));
+  assert.ok(exporter.includes('ModelExporter.ExportObject(fbxPath, prefab)'));
+  assert.ok(exporter.includes('folder + "/Avatar.fbx"'));
   const archive = await createZip([
     { name: 'Avatar/UnityPackage/package.json', data: JSON.stringify(manifest) },
     { name: 'Avatar/UnityPackage/Editor/MetaroomVrcExporter.cs', data: packaged },
