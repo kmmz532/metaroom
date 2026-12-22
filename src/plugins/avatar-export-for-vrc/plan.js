@@ -96,7 +96,7 @@ function combinations(parameters) {
 // order, because VRChat syncs cross-platform parameters by list position
 // and type, not by name; dropping entries would misalign every toggle
 // after them for PC viewers.
-export function createVrcPlan(definition, value, label, { quest = false } = {}) {
+export function createVrcPlan(definition, value, label, { quest = false, reservedBits = 0 } = {}) {
   definition = withHairstyle(definition);
   const initial = cleanCustomValue(definition, value);
   const choices = definition.choices.map((choice) => ({
@@ -150,7 +150,7 @@ export function createVrcPlan(definition, value, label, { quest = false } = {}) 
       };
     })
   }));
-  const usedBits = choices.length * 8 + toggles.length;
+  const usedBits = choices.length * 8 + toggles.length + reservedBits;
   if (usedBits > PARAMETER_BUDGET_BITS)
     throw new RangeError(
       `Avatar appearance controls need ${usedBits} expression-parameter bits; VRChat allows ${PARAMETER_BUDGET_BITS}.`
@@ -389,10 +389,25 @@ async function maskImages(definition, sourceBytes, materials) {
 
 export async function createVrcInput({ source, value, definition, name, label, encodeTexture, quest = false }) {
   const { exportCustomizedVrm } = await import('../avatar-customize/vrm-export.js');
-  const plan = createVrcPlan(definition, value, label, { quest });
+  // Read the VRM face inventory before planning appearance parameters so
+  // its manual-expression selector can reserve its 8-bit sync budget.
+  const sourceBytes = await source.arrayBuffer();
+  const sourceModel = parseModel(sourceBytes).model;
+  const facePlan = createVrcFacePlan(sourceModel);
+  const manualExpressions = facePlan.expressions.filter(({ custom, preset, bindCount }) =>
+    bindCount > 0 && (custom || ['joy', 'angry', 'sorrow', 'fun'].includes(preset)));
+  const faceParameter = manualExpressions.length ? {
+    name: 'MetaRoom/Face/Manual', label: '表情 / Expressions', toggle: false, initial: 0,
+    items: manualExpressions.map((expression) => ({
+      id: expression.id,
+      label: ({ joy: '喜び / Joy', angry: '怒り / Angry', sorrow: '悲しみ / Sorrow', fun: '楽しみ / Fun' })[expression.preset]
+        ?? expression.name
+    }))
+  } : null;
+  const plan = createVrcPlan(definition, value, label, { quest, reservedBits: faceParameter ? 8 : 0 });
+  if (faceParameter) plan.parameters.push(faceParameter);
   // Bake every zone neutral (shade only); the Unity material colour per
   // zone restores the initial colour and the radial menu rotates it.
-  const sourceBytes = await source.arrayBuffer();
   // Quest bakes the current appearance (choices, toggles, colours and
   // paint) and drops the unused wardrobe meshes; PC keeps every variant
   // switchable and bakes zones neutral for the radial colour menu.
@@ -404,8 +419,6 @@ export async function createVrcInput({ source, value, definition, name, label, e
     if (!mask) throw new Error(`Colour mask is missing for material ${material.name}`);
     material.mask = base64(mask);
   }
-  const sourceModel = parseModel(sourceBytes).model;
-  const facePlan = createVrcFacePlan(sourceModel);
   const gesturePlan = createVrcGesturePlan(facePlan);
   const springs = quest ? questSpringBonePlan(sourceModel) : springBonePlan(sourceModel);
   // Additive metadata: version remains 2 because the current Unity importer
