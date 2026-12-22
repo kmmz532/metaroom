@@ -224,7 +224,7 @@ namespace MetaRoom
             if (rightBlink == null && leftBlink == null) return;
 
             var keyCount = (int)VRCAvatarDescriptor.FaceTrackingKey.Max;
-            var names = new string[keyCount];
+            var names = Enumerable.Repeat(string.Empty, keyCount).ToArray();
             var multipliers = Enumerable.Repeat(1f, keyCount).ToArray();
             if (rightBlink != null)
                 names[(int)VRCAvatarDescriptor.FaceTrackingKey.EyeClosedRight] = rightBlink;
@@ -244,7 +244,7 @@ namespace MetaRoom
                         setWeight = 1f,
                         faceTrackingBlendshapeNames = names,
                         faceTrackingBlendshapeMultipliers = multipliers,
-                        visemeBlendshapeNames = new string[visemeCount],
+                        visemeBlendshapeNames = Enumerable.Repeat(string.Empty, visemeCount).ToArray(),
                         visemeBlendshapeMultipliers = Enumerable.Repeat(1f, visemeCount).ToArray()
                     }
                 };
