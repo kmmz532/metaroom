@@ -345,6 +345,8 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     },
     dispose() {
       disposed = true;
+      if (hair?.morphTargetDictionary?.bangs_parallel !== undefined)
+        hair.morphTargetInfluences[hair.morphTargetDictionary.bangs_parallel] = 0;
       for (const layer of painted.values()) restoreLayer(layer);
       for (const material of owned) material.dispose();
     }
