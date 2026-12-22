@@ -54,7 +54,6 @@ namespace MetaRoom
             public string id, name, preset; public bool custom; public int bindCount, materialValueCount;
         }
         [Serializable] private class GestureMapping { public string preset; public int gesture; }
-        }
 
         [MenuItem("MetaRoom/Generate VRChat Avatar Package")]
         public static void GenerateFromMenu()
