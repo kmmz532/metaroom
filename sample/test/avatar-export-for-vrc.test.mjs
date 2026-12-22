@@ -474,7 +474,7 @@ test('VRChat exporter warns when converting MToon surface materials', async () =
   assert.match(source, /_BumpMap \(""Normal Map"", 2D\)/);
   assert.match(source, /UnpackScaleNormal\(tex2D\(_BumpMap, bumpUv\), _BumpScale\)/);
   assert.match(source, /var emissionMap = material\.HasProperty\("_EmissionMap"\)/);
-  assert.match(source, /material\.SetTexture\("_EmissionMap", emissionMap\)/);
+  assert.match(source, /_EmissionMap \(""Emission Map""/);
   assert.match(source, /material\.SetTexture\("_ShadeTexture", shadeTexture\)/);
   assert.match(source, /material\.SetColor\("_ShadeColor", shadeColor\)/);
   assert.match(source, /struct SurfaceOutputToon/);
