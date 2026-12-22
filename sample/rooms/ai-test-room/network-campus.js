@@ -360,6 +360,23 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   kit.ground(-46.25, -57, 4.7, 1.8, garden.stone, 0.025);
   nameplate?.(-43, 0.65, -59.5, 0, 'by GPT');
 
+  // A dry stream of stepping stones links the rain garden to the eastern
+  // edge of the grove, giving the quiet court a second walking route.
+  const streamBed = material(0x52665f);
+  kit.ground(-37, -53, 2.6, 12, streamBed, 0.016);
+  const steppingStone = kit.cylinder(0.48, 0.52, 0.045, 7);
+  for (let i = 0; i < 10; i++) {
+    const stone = kit.mesh(steppingStone, rainStone,
+      -37 + Math.sin(i * 1.4) * 0.35, 0.04, -47.6 - i * 1.2);
+    stone.rotation.y = i * 0.8;
+  }
+  // Low planting frames the route without blocking the walking surface.
+  for (const dz of [-49, -54, -59]) {
+    shrub(kit, garden, -38.7, dz, 1);
+    shrub(kit, garden, -35.3, dz + 0.5, 2);
+  }
+  nameplate?.(-38.7, 0.65, -59.8, 0, 'by GPT');
+
   colliders.push(...kit.colliders);
   seats.push(...kit.seats);
 
