@@ -176,7 +176,7 @@ export function createVrcFacePlan(model) {
     if (seen.has(key)) throw new Error(`Duplicate VRM expression: ${key}`);
     seen.add(key);
     return {
-      id: preset === 'unknown' ? name : preset,
+      id: preset === 'unknown' ? `custom:${name}` : preset,
       name,
       preset,
       custom: preset === 'unknown',
