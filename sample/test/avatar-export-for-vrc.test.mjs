@@ -301,7 +301,7 @@ test('VRChat gesture plan maps only available presets and resolves right-hand pr
   assert.deepEqual(plan.mappings, [
     { preset: 'joy', gesture: 4 },
     { preset: 'angry', gesture: 6 },
-    { preset: 'custom:customSmile', gesture: 3 }
+    { id: 'custom:customSmile', gesture: 3 }
   ]);
   assert.equal(resolveVrcGestureExpression(4, 6, plan), 'angry');
   assert.equal(resolveVrcGestureExpression(6, 4, plan), 'joy');
