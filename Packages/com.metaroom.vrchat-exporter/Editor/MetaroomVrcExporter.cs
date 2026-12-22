@@ -34,7 +34,7 @@ namespace MetaRoom
         [Serializable] private class Layer { public string[] names, nodes, shapes; public State[] states; }
         [Serializable] private class ColorParameter { public string name, label, color; public int index; public string[] materials; }
         [Serializable] private class MaterialZone { public string id, color; public int index; }
-        [Serializable] private class MaterialMask { public string name, mask; public MaterialZone[] zones; }
+        [Serializable] private class MaterialMask { public string name, mask; public int materialIndex; public MaterialZone[] zones; }
         [Serializable] private class PhysBone
         {
             public string root;
@@ -1214,28 +1214,26 @@ namespace MetaRoom
         private static void SetupZoneMaterials(GameObject root, Input data, string folder)
         {
             var shaders = new Dictionary<string, Shader>();
-            var materials = root.GetComponentsInChildren<Renderer>(true)
-                .SelectMany(renderer => renderer.sharedMaterials)
-                .Where(material => material)
-                .GroupBy(material => material.name)
-                .ToDictionary(group => group.Key, group => group.ToArray());
             foreach (var entry in data.materials)
             {
-                // UniVRM imports MToon outlines as a separate companion material.
-                // Keep it on its original MToon shader; only the surface material
-                // needs the zone mask. Replacing both loses MToon's outline pass.
-                var targets = materials
-                    .Where(pair => pair.Key == entry.name)
-                    .SelectMany(pair => pair.Value).Distinct().ToArray();
+                // Resolve by the original VRM material slot, not its display name:
+                // UniVRM may rename imported materials to "Model N".
+                var importedMaterials = root.GetComponentsInChildren<Renderer>(true)
+                    .SelectMany(renderer => renderer.sharedMaterials)
+                    .Where(material => material).Distinct().ToArray();
+                var generatedName = "Model " + entry.materialIndex;
+                var targets = importedMaterials.Where(material =>
+                    material.name == entry.name || material.name == generatedName).ToArray();
                 if (targets.Length == 0)
                 {
-                    var importedNames = string.Join(", ", materials.Keys.OrderBy(name => name).ToArray());
+                    var importedNames = string.Join(", ", importedMaterials
+                        .Select(material => material.name).Distinct().OrderBy(name => name).ToArray());
                     throw new InvalidDataException(
                         "Avatar material is missing: " + entry.name +
-                        ". Materials imported from the VRM: " +
-                        (string.IsNullOrEmpty(importedNames) ? "(none)" : importedNames) +
-                        ". This usually means the material names in the Metaroom colour-mask data " +
-                        "do not match the material names in the exported VRM.");
+                        " (VRM material index " + entry.materialIndex +
+                        ", expected imported name '" + generatedName + "'). " +
+                        "Materials imported from the VRM: " +
+                        (string.IsNullOrEmpty(importedNames) ? "(none)" : importedNames));
                 }
                 var maskPath = folder + "/Mask-" + entry.name + ".png";
                 File.WriteAllBytes(Path.Combine(Application.dataPath, maskPath.Substring("Assets/".Length)),
