@@ -205,7 +205,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
   }));
   interact('fambia-furnace', at(10, 5.15), () => {
     const status = getMachineRecipeStatus(state, 'furnace', 'smelt-ore');
-    const missing = status?.missingInputs.map(input => `${input.item} ×${input.amount}`).join(', ');
+    const missing = status?.missingInputs.map(input => `${t('sample.factory.item.' + input.item.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()))} ×${input.amount}`).join('、');
     return {
     name: t('sample.factory.furnace'),
     verb: furnace.output ? t('sample.factory.collectIngot') :
@@ -225,7 +225,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
   });
   interact('fambia-press', at(16, 5.15), () => {
     const status = getMachineRecipeStatus(state, 'press', 'press-plate', { fromInventory: true });
-    const missing = status?.missingInputs.map(input => `${input.item} ×${input.amount}`).join(', ');
+    const missing = status?.missingInputs.map(input => `${t('sample.factory.item.' + input.item.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()))} ×${input.amount}`).join('、');
     return {
     name: t('sample.factory.press'),
     verb: press.output ? t('sample.factory.collectPlate') :
