@@ -67,22 +67,25 @@ export function createDebugLog({ enabled = DEBUG_ENABLED, renderer = null, forma
   log.sections = [];
   log.details = [];
   // 表示を新しくする。隠れている間と、文を選んでいる間は書き換えない
-  log.errorsOnly = false;
+  log.view = 'all'; // all / errors / diag
   log.refresh = () => {
     if (!area || area.style.display === 'none' || document.activeElement === area) return;
     const { scrollTop } = area;
-    area.value = log.summary({ live: true, errorsOnly: log.errorsOnly });
+    area.value = log.summary({ live: true, view: log.view });
     area.scrollTop = scrollTop;
   };
   log.attach = (textarea) => {
     area = textarea;
     log.refresh();
   };
-  log.summary = ({ live = false, errorsOnly = false } = {}) => {
+  log.summary = ({ live = false, view = 'all' } = {}) => {
     const lines = [`env: ${environment()}`];
-    if (!errorsOnly) for (const section of log.sections) lines.push(section({ live }));
-    const shown = errorsOnly
-      ? entries.filter((e) => ['console', 'error', 'textureError'].includes(e.kind)) : entries;
+    if (view === 'all') for (const section of log.sections) lines.push(section({ live }));
+    const shown = view === 'errors'
+      ? entries.filter((e) => ['console', 'error', 'textureError'].includes(e.kind))
+      : view === 'diag'
+        ? entries.filter((e) => e.kind === 'console' && /^\[(bangs|paint)\]/.test(e.message))
+        : entries;
     for (const e of shown) lines.push(...(formats[e.kind] || formatJson)(e));
     return ['```', ...lines, '```'].join(NL);
   };
@@ -130,12 +133,12 @@ export function createDebugPanel({ log, t, bars = [] }) {
     setTimeout(() => (b.textContent = label), 1500);
   };
   const errorsButton = button(t('metaroom.debug.errors'), () => {
-    log.errorsOnly = !log.errorsOnly;
-    errorsButton.textContent = t(log.errorsOnly ? 'metaroom.debug.all' : 'metaroom.debug.errors');
+    log.view = log.view === 'all' ? 'errors' : log.view === 'errors' ? 'diag' : 'all';
+    errorsButton.textContent = t(`metaroom.debug.${log.view === 'all' ? 'errors' : log.view === 'errors' ? 'diag' : 'all'}`);
     log.refresh();
   });
   const copyButton = button(t('metaroom.debug.copy'), async () => {
-    area.value = log.summary({ errorsOnly: log.errorsOnly });
+    area.value = log.summary({ view: log.view });
     await copy(area.value, area);
     flash(copyButton, t('metaroom.debug.copied'), t('metaroom.debug.copy'));
   });

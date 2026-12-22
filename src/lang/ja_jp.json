@@ -78,6 +78,7 @@
   "metaroom.photo.saved": "写真を保存しました",
   "metaroom.debug.title": "デバッグログ",
   "metaroom.debug.errors": "エラー",
+  "metaroom.debug.diag": "診断",
   "metaroom.debug.all": "すべて",
   "metaroom.debug.copy": "コピー",
   "metaroom.debug.copied": "コピー済み",
