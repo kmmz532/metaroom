@@ -204,7 +204,7 @@ export function createVrcGesturePlan(facePlan, { customExpression = null } = {})
     available.has(preset) ? [{ preset, gesture }] : []);
   if (customExpression && (facePlan?.expressions ?? []).some(({ id, custom }) =>
     custom && id === customExpression))
-    mappings.push({ preset: customExpression, gesture: 3 });
+    mappings.push({ id: customExpression, gesture: 3 });
   return { mappings };
 }
 
