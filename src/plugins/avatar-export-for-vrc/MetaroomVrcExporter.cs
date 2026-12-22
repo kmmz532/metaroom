@@ -217,7 +217,7 @@ namespace MetaRoom
                 physBone.gravityFalloff = entry.gravityFalloff;
                 physBone.immobile = 0;
                 physBone.radius = entry.radius;
-                physBone.allowCollision = VRCPhysBoneBase.AdvancedBool.False;
+                physBone.allowCollision = VRCPhysBoneBase.AdvancedBool.True;
                 physBone.allowGrabbing = VRCPhysBoneBase.AdvancedBool.False;
                 physBone.allowPosing = VRCPhysBoneBase.AdvancedBool.False;
                 physBone.colliders = (entry.colliders ?? new int[0]).Select(index =>
