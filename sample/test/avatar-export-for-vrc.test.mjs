@@ -354,7 +354,8 @@ test('VRChat exporter generates manual and gesture expression states without rep
   assert.match(source, /faceTrackingBlendshapesSetList/);
   assert.match(source, /faceTrackingBlendshapeNames = names/);
   assert.match(source, /faceTrackingBlendshapeMultipliers = multipliers/);
-  assert.match(source, /new string\[keyCount\]/);
+  assert.match(source, /Enumerable\.Repeat\(string\.Empty, keyCount\)/);
+  assert.match(source, /visemeBlendshapeNames = Enumerable\.Repeat\(string\.Empty, visemeCount\)/);
   assert.match(source, /EyelidType\.FaceTracking/);
   assert.match(source, /EyeGazeMode\.BoneRotation/);
   assert.match(source, /LipSyncStyle\.JawFlapBlendShape/);
