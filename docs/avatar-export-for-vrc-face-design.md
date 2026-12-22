@@ -127,7 +127,7 @@ VRChat の Eye Look を基本とし、VRM の視線設定・眼球ボーンを�
 - VRM A/I/U/E/O は母音プリセットの一覧として扱う。15 Visemesの割り当て数には加算しない。
 - 現在の Lip Sync は `a` BlendShape 1個の Jaw Flap。15 Visemes の個別割り当ては0/15。
 - `Use All Tracking Keys` は false。OSC Face Tracking / 全 Unified Expressions を有効にしたアバターとして扱わない。
-- Face Tracking Blendshapes Set は左右まぶたの基本キーを対象とする。
+- Face Tracking Blendshapes Set は左右まぶたの基本キーを候補として設定する。実際に割り当てられるBlendShape名はUnity側で読み込んだMeshから決まる。
 - Eye Look は Humanoid LeftEye / RightEye の両方が必要な Bone Rotation。
 - Quest は固定外見であり、PC の表情・Gesture・OSC 機能を提供しない。
 
