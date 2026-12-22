@@ -4,6 +4,10 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    throw "Git for Windows is required to download UniVRM. Install Git and ensure git.exe is available on PATH, then run this installer again."
+}
+
 $localAppData = [Environment]::GetFolderPath("LocalApplicationData")
 $vccRoot = Join-Path $localAppData "VRChatCreatorCompanion"
 $sourceTemplate = Join-Path $vccRoot "VRCTemplates\Avatar"
