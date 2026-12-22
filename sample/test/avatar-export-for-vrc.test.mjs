@@ -458,13 +458,18 @@ test('VRChat Quest export emits a static performance audit artifact', async () =
 test('VRChat exporter warns when converting MToon surface materials', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /private static void WarnMToonCompatibility\(Material material\)/);
-  assert.match(source, /Texture\("_ShadeTexture", "Shade Texture"\)/);
+  assert.match(source, /var shadeTexture = material\.HasProperty\("_ShadeTexture"\)/);
   assert.match(source, /var bumpMap = material\.HasProperty\("_BumpMap"\)/);
   assert.match(source, /material\.SetTexture\("_BumpMap", bumpMap\)/);
   assert.match(source, /_BumpMap \(""Normal Map"", 2D\)/);
   assert.match(source, /UnpackScaleNormal\(tex2D\(_BumpMap, IN\.uv_BumpMap\), _BumpScale\)/);
   assert.match(source, /var emissionMap = material\.HasProperty\("_EmissionMap"\)/);
   assert.match(source, /material\.SetTexture\("_EmissionMap", emissionMap\)/);
+  assert.match(source, /material\.SetTexture\("_ShadeTexture", shadeTexture\)/);
+  assert.match(source, /material\.SetColor\("_ShadeColor", shadeColor\)/);
+  assert.match(source, /struct SurfaceOutputToon/);
+  assert.match(source, /o\.Shade = tex2D\(_ShadeTexture, IN\.uv_ShadeTexture\)\.rgb \* _ShadeColor\.rgb/);
+  assert.match(source, /half3 shade = lerp\(s\.Shade, fixed3\(1,1,1\), toon\)/);
   assert.match(source, /o\.Emission = tex2D\(_EmissionMap, IN\.uv_EmissionMap\)\.rgb \* _EmissionColor\.rgb/);
   assert.match(source, /Texture\("_RimTexture", "Rim Texture"\)/);
   assert.match(source, /Texture\("_EmissionMap", "Emission Map"\)/);
