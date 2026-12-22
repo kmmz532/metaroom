@@ -1,7 +1,7 @@
 import { cleanCustomValue, customizationPalette, recolorPixels } from './model.js';
 import { compactVrm } from './vrm-compact.js';
 import { applyShape } from './vrm-shape.js';
-import { HAIRSTYLE_MORPHS, cutBangsGeometry, hairstyleChoice, hairstyleDeltas } from './hairstyle.js';
+import { cutHairGeometry, hairstyleChoice } from './hairstyle.js';
 
 const GLB = 0x46546c67;
 const JSON_CHUNK = 0x4e4f534a;
@@ -205,36 +205,34 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
       count: data.length / ({ SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[type]),
       type
     }) - 1;
-    // Morph tucking the original fringe below the cut line into the head.
-    primitive.targets = [
-      ...(primitive.targets ?? []),
-      ...hairstyleDeltas(positions).map((delta) => ({
-        POSITION: appendAccessor(delta.position),
-        NORMAL: appendAccessor(delta.normal)
-      }))
-    ];
-    mesh.extras = { ...mesh.extras, targetNames: [...(mesh.extras?.targetNames ?? []), ...HAIRSTYLE_MORPHS] };
-    mesh.weights = [...(mesh.weights ?? []), ...HAIRSTYLE_MORPHS.map(() => 0)];
-    hairNode.weights = [...(hairNode.weights ?? []), ...HAIRSTYLE_MORPHS.map(() => 0)];
-    // Separate bangs mesh clipped from the original fringe.
-    const cut = cutBangsGeometry(positions, indices, attributes);
-    const bangsAttributes = {};
+    // Replace the hair geometry with the fringe actually cut.
+    const cut = cutHairGeometry(positions, indices, attributes);
     for (const [name, { array, itemSize }] of Object.entries(cut.attributes))
-      bangsAttributes[name] = appendAccessor(array, ['SCALAR', 'VEC2', 'VEC3', 'VEC4'][itemSize - 1]);
-    const bangsMesh = model.meshes.push({
-      name: 'Bangs',
-      primitives: [{
-        attributes: bangsAttributes,
-        indices: appendAccessor(cut.index, 'SCALAR', 5125),
-        material: primitive.material
-      }]
-    }) - 1;
-    const bangsNode = model.nodes.push({
-      name: 'Bangs', mesh: bangsMesh, skin: hairNode.skin
-    }) - 1;
-    const parent = model.nodes.find((node) => node.children?.includes(model.nodes.indexOf(hairNode)));
-    if (parent) parent.children.push(bangsNode);
-    else model.scenes[model.scene ?? 0].nodes.push(bangsNode);
+      primitive.attributes[name] = appendAccessor(
+        array, ['SCALAR', 'VEC2', 'VEC3', 'VEC4'][itemSize - 1]);
+    primitive.indices = appendAccessor(cut.index, 'SCALAR', 5125);
+    if (primitive.targets) {
+      primitive.targets = primitive.targets.map((target) => {
+        const remapped = {};
+        for (const [name, accessorIndex] of Object.entries(target)) {
+          const accessor = model.accessors[accessorIndex];
+          const view = model.bufferViews[accessor.bufferView];
+          const offset = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+          const itemSize = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[accessor.type];
+          const stride = view.byteStride ?? itemSize * 4;
+          const array = new Float32Array(cut.mapping.length * itemSize);
+          cut.mapping.forEach(([source, end, t], i) => {
+            for (let k = 0; k < itemSize; k++) {
+              const from = sourceView.getFloat32(offset + source * stride + k * 4, true);
+              const to = sourceView.getFloat32(offset + end * stride + k * 4, true);
+              array[i * itemSize + k] = from + (to - from) * t;
+            }
+          });
+          remapped[name] = appendAccessor(array, accessor.type);
+        }
+        return remapped;
+      });
+    }
   }
   const hidden = applyShape(model, definition, settings, (index) => views[index], append);
   useFloatUvs(model, binary, append);

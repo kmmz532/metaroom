@@ -11,7 +11,7 @@
 // 設定は { colors: { 部分: '#rrggbb' }, choices: { 項目: 選択肢 }, hidden: [項目] } とし、標準と異なるものだけを持つ
 import * as THREE from 'three';
 import { materialsOf } from '@metaroom/avatar/avatar-textures.js';
-import { HAIRSTYLE_MORPHS, cutBangsGeometry, hairstyleChoice, hairstyleDeltas } from './hairstyle.js';
+import { cutHairGeometry, hairstyleChoice } from './hairstyle.js';
 
 const COLOR = /^#[0-9a-f]{6}$/;
 const MAX_LENGTH = 2000;
@@ -309,59 +309,41 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     }
   }
 
-  // Generated hairstyle morphs live on a clone of the Hair geometry, so a
-  // shared geometry does not carry them into other avatars.
+  // Blunt bangs swap the Hair geometry for one with the fringe actually
+  // cut, so nothing below the line remains to sway into view.
   const hair = findNode('Hair');
   const originalGeometry = hair?.geometry;
-  if (hair?.isMesh && !hair.morphTargetDictionary?.bangs_parallel) {
-    hair.geometry = originalGeometry.clone();
-    const position = hair.geometry.attributes.position;
-    const deltas = hairstyleDeltas(position.array, hair.geometry.attributes.normal?.array);
-    hair.geometry.morphAttributes.position = [
-      ...(hair.geometry.morphAttributes.position ?? []),
-      ...deltas.map((delta) => new THREE.BufferAttribute(delta.position, 3))
-    ];
-    hair.geometry.morphAttributes.normal = [
-      ...(hair.geometry.morphAttributes.normal ?? []),
-      ...deltas.map((delta) => new THREE.BufferAttribute(delta.normal, 3))
-    ];
-    hair.geometry.morphTargetsRelative = true;
-    hair.updateMorphTargets();
-    HAIRSTYLE_MORPHS.forEach((name, i) => {
-      hair.morphTargetDictionary[name] = hair.morphTargetInfluences.length - HAIRSTYLE_MORPHS.length + i;
-    });
-    // The material program may already be compiled without morphs.
-    for (const material of materialsOf(hair)) material.needsUpdate = true;
-  }
-  // Blunt bangs are a separate mesh clipped from the original fringe.
-  // It is only created while the style is selected, so the standard
-  // hairstyle never carries it.
-  let bangs = null;
+  let cutGeometry = null;
   const applyBangs = (next) => {
-    const wanted = (next.choices.hair ?? 'standardHair') === 'parallelHair' &&
-      hair?.isMesh && definition.choices.some((choice) => choice.id === 'hair');
-    if (wanted && !bangs) {
-      const geometry = originalGeometry;
+    if (!hair?.isMesh || !definition.choices.some((choice) => choice.id === 'hair')) return;
+    const wanted = (next.choices.hair ?? 'standardHair') === 'parallelHair';
+    if (wanted && !cutGeometry) {
       const attributes = {};
-      for (const [name, attribute] of Object.entries(geometry.attributes))
+      for (const [name, attribute] of Object.entries(originalGeometry.attributes))
         attributes[name] = { array: attribute.array, itemSize: attribute.itemSize };
-      const cut = cutBangsGeometry(
-        geometry.attributes.position.array, geometry.index.array, attributes);
-      const bangsGeometry = new THREE.BufferGeometry();
+      const cut = cutHairGeometry(
+        originalGeometry.attributes.position.array, originalGeometry.index.array, attributes);
+      cutGeometry = new THREE.BufferGeometry();
       for (const [name, { array, itemSize }] of Object.entries(cut.attributes))
-        bangsGeometry.setAttribute(name, new THREE.BufferAttribute(
+        cutGeometry.setAttribute(name, new THREE.BufferAttribute(
           name === 'skinIndex' ? new Uint16Array(array) : array, itemSize));
-      bangsGeometry.setIndex(new THREE.BufferAttribute(cut.index, 1));
-      bangs = new THREE.SkinnedMesh(bangsGeometry, hair.material);
-      bangs.name = 'Bangs';
-      bangs.frustumCulled = false;
-      if (hair.isSkinnedMesh) bangs.bind(hair.skeleton, hair.bindMatrix);
-      hair.parent?.add(bangs);
-    } else if (!wanted && bangs) {
-      bangs.parent?.remove(bangs);
-      bangs.geometry.dispose();
-      bangs = null;
+      cutGeometry.setIndex(new THREE.BufferAttribute(cut.index, 1));
+      // Remap morph targets onto the cut vertices so expressions still work.
+      for (const [kind, targets] of Object.entries(originalGeometry.morphAttributes)) {
+        cutGeometry.morphAttributes[kind] = targets.map((target) => {
+          const array = new Float32Array(cut.mapping.length * target.itemSize);
+          cut.mapping.forEach(([source, end, t], i) => {
+            for (let k = 0; k < target.itemSize; k++)
+              array[i * target.itemSize + k] = target.array[source * target.itemSize + k] +
+                (target.array[end * target.itemSize + k] - target.array[source * target.itemSize + k]) * t;
+          });
+          return new THREE.BufferAttribute(array, target.itemSize);
+        });
+      }
+      cutGeometry.morphTargetsRelative = originalGeometry.morphTargetsRelative;
     }
+    hair.geometry = wanted ? cutGeometry : originalGeometry;
+    hair.updateMorphTargets();
   };
   applyShape(value);
   applyBangs(value);
@@ -387,17 +369,11 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     },
     dispose() {
       disposed = true;
-      if (hair?.morphTargetDictionary?.bangs_parallel !== undefined)
-        hair.morphTargetInfluences[hair.morphTargetDictionary.bangs_parallel] = 0;
-      if (bangs) {
-        bangs.parent?.remove(bangs);
-        bangs.geometry.dispose();
-      }
-      if (hair && originalGeometry && hair.geometry !== originalGeometry) {
-        hair.geometry.dispose();
+      if (hair && originalGeometry) {
         hair.geometry = originalGeometry;
         hair.updateMorphTargets();
       }
+      cutGeometry?.dispose();
       for (const layer of painted.values()) restoreLayer(layer);
       for (const material of owned) material.dispose();
     }
