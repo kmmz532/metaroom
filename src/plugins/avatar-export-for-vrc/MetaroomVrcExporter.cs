@@ -531,9 +531,8 @@ namespace MetaRoom
                                     propertyType != ShaderUtil.ShaderPropertyType.Float &&
                                     propertyType != ShaderUtil.ShaderPropertyType.Range)
                                 {
-                                    Debug.LogWarning("VRM expression material property is not animatable as a numeric value: " +
-                                        binding.MaterialName + "." + binding.ValueName);
-                                    continue;
+                                    throw new NotSupportedException("VRM expression material property is not supported by the exporter: " +
+                                        binding.MaterialName + "." + binding.ValueName + " (" + propertyType + ").");
                                 }
                             }
                             foundProperty = true;
@@ -579,7 +578,7 @@ namespace MetaRoom
                     if (!foundMaterial)
                         throw new InvalidDataException("VRM face material binding material is missing: " + binding.MaterialName);
                     if (!foundProperty)
-                        Debug.LogWarning("VRM expression material property could not be animated: " +
+                        throw new InvalidDataException("VRM expression material property could not be animated: " +
                             binding.MaterialName + "." + binding.ValueName);
                 }
                 materialValuesByExpression[entry.expression.id] = expressionValues;
