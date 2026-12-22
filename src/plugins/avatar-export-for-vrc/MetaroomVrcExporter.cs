@@ -163,8 +163,9 @@ namespace MetaRoom
 
                     if (openSdkUi)
                     {
-                        EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
-                        Selection.activeGameObject = GameObject.Find(rootName);
+                        var generatedScene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
+                        SceneManager.SetActiveScene(generatedScene);
+                        Selection.activeGameObject = generatedScene.GetRootGameObjects().FirstOrDefault(item => item.name == rootName);
                         if (Selection.activeGameObject) EditorGUIUtility.PingObject(Selection.activeGameObject);
 
                         bool builderOpened = EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
