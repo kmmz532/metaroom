@@ -5,6 +5,14 @@
 1. MetaRoom の「アバター → VRChat向けに書き出す」から生成用 JSON と Unity Editor ツールを保存する。
 2. VRChat Creator Companion の Avatar プロジェクトに UniVRM 0.x を入れる。Editor ツールを `Assets/Editor/MetaroomVrcExporter.cs` として置く。参照環境は Unity 2022.3.22f1、VRChat Avatars SDK 3.10.7、UniVRM 0.128.1。
 3. Unity の **MetaRoom → Generate VRChat Avatar Package** を選び、生成用 JSON と出力先を指定する。生成先のフォルダに `Avatar.unity` と `Avatar.prefab` が配置される。
+
+Unity Editor のバッチ実行にも対応する。SDK と UniVRM を導入済みの VCC プロジェクトにツールを置き、次の形式で実行する（Windows の例）。
+
+```powershell
+Unity.exe -batchmode -quit -projectPath "C:\\VCC\\AvatarProject" -executeMethod MetaRoom.VrcExporter.GenerateFromCommandLine -metaroomInput "C:\\input\\avatar.metaroom-vrc.json" -metaroomOutput "C:\\output\\avatar.unitypackage" -logFile "C:\\output\\unity-export.log"
+```
+
+このコマンドは Unity Editor で C# をコンパイルした後に Exporter を実行する。現行リポジトリの GitHub Actions は Node の lint / test のみで、Unity Editor・VCC・SDK のライセンス環境を持たないため、Unity コンパイルや SDK Builder を CI で実行したとは扱わない。外部の VCC 検証プロジェクトと Unity ライセンスを用意できた場合に、上記コマンドを専用 CI に接続する。
 4. 別の VCC Avatar プロジェクトで使う場合は、UniVRM 0.x を入れてから生成した `.unitypackage` を取り込む。シーンを開き、SDK Builder でエラーと警告を確認し、**Build & Test** で服装・目・前髪の切り替え、色の変更、髪・スカートの揺れを確認する。
 
 色の部分を持つマテリアルは、生成時に作るマスク付きシェーダー（MetaRoom/ZoneColor）を使う。MToon の互換性は次のとおり。
