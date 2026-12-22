@@ -64,16 +64,17 @@ export function connectFactoryConveyor(layout, id, from, to) {
   if (!layout?.machines || !Array.isArray(layout.conveyors) || !id || !from || !to ||
       layout.conveyors.some(route => route.id === id) || !layout.machines[from.machine] ||
       !layout.machines[to.machine] || from.machine === to.machine || !validCell(from.port) || !validCell(to.port)) return false;
-  // A port belongs to the machine only when it touches one of its footprint cells.
   if (!isMachinePort(layout.machines[from.machine], from.port) ||
       !isMachinePort(layout.machines[to.machine], to.port)) return false;
+  // A route endpoint must not reuse a cell already occupied by another conveyor.
+  const occupiedPorts = new Set(layout.conveyors.flatMap(route => route.path ?? []).map(keyOf));
+  if (occupiedPorts.has(keyOf(from.port)) || occupiedPorts.has(keyOf(to.port))) return false;
   const path = findConveyorPath(layout, from.port, to.port);
   if (!path) return false;
   const route = { id, from: JSON.parse(JSON.stringify(from)), to: JSON.parse(JSON.stringify(to)), path };
   layout.conveyors.push(route);
   return route;
 }
-// Resolve a grid cell to its occupying machine. Useful for hover/selection tools.
 export function getFactoryMachineAt(layout, cell) {
   if (!layout?.machines || !layout?.occupied || !validCell(cell)) return null;
   const machineId = layout.occupied[keyOf(cell)];
