@@ -11,7 +11,9 @@
 既存のVCC Avatarプロジェクトを使う場合は、先に以下2つのUniVRM 0.128.1 Git URLを `Packages/manifest.json` に追加してから、ZIP内のUnity PackageをPackage Managerの「Add package from disk」で追加する。
 
 - `https://github.com/vrm-c/UniVRM.git?path=/Assets/UniGLTF#v0.128.1`
-- `https://github.com/vrm-c/UniVRM.git?path=/Assets/VRM#v0.128.1`Unity Packageの依存関係にGit URLを記述することはUnityがサポートしていないため、テンプレートではプロジェクト側のmanifestに設定する。
+- `https://github.com/vrm-c/UniVRM.git?path=/Assets/VRM#v0.128.1`
+
+Unity Packageの依存関係にGit URLを記述することはUnityがサポートしていないため、テンプレートではプロジェクト側のmanifestに設定する。
 
 生成処理はVCCプロジェクト内で完結する。VRChatアップロードに不要な中間FBX・unitypackage・Complete ZIPは生成しない。
 
