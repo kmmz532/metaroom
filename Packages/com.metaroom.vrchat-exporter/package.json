@@ -1,0 +1,11 @@
+{
+  "name": "com.metaroom.vrchat-exporter",
+  "version": "0.1.0",
+  "displayName": "Metaroom VRChat Exporter",
+  "description": "Builds VRChat avatar scenes and unitypackages from Metaroom generation data.",
+  "unity": "2022.3",
+  "author": {
+    "name": "Metaroom"
+  },
+  "documentationUrl": "https://github.com/kmmz532/metaroom/tree/main/src/plugins/avatar-export-for-vrc"
+}
