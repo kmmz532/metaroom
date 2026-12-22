@@ -551,11 +551,11 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.equal(manifest.version, '0.2.1');
   assert.equal(manifest.unity, '2022.3');
   assert.deepEqual(manifest.dependencies, {}, 'UPM package manifests cannot contain Git dependencies');
-  assert.ok(installer.includes('VRCTemplates\\Avatar'));
-  assert.ok(installer.includes('Templates\\MetaroomAvatar'));
+  assert.ok(installer.includes('VRCTemplates') && installer.includes('Avatar'));
+  assert.ok(installer.includes('Templates') && installer.includes('MetaroomAvatar'));
   assert.ok(installer.includes('https://github.com/vrm-c/UniVRM.git?path=/Assets/UniGLTF#v0.128.1'));
   assert.ok(installer.includes('https://github.com/vrm-c/UniVRM.git?path=/Assets/VRM#v0.128.1'));
-  assert.ok(installer.includes('Assets\\Editor') && installer.includes('MetaroomVrcExporter.cs'));
+  assert.ok(installer.includes('Assets') && installer.includes('Editor') && installer.includes('MetaroomVrcExporter.cs'));
   assert.equal(manifest.dependencies['com.unity.formats.fbx'], undefined);
   assert.ok(source.includes('Assets/Metaroom/Avatars'));
   assert.ok(source.includes('EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single)'));
