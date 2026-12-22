@@ -54,5 +54,9 @@
   "avatarCustomize.zone.clipFace": "Hair clip (face)",
   "avatarCustomize.zone.clipWindow": "Hair clip (window)",
   "avatarCustomize.zone.clipBase": "Hair clip base",
-  "avatarCustomize.zone.clipLine": "Hair clip edge"
+  "avatarCustomize.zone.clipLine": "Hair clip edge",
+  "avatarCustomize.choice.hair": "Bangs",
+  "avatarCustomize.option.standardHair": "Standard",
+  "avatarCustomize.option.girlHair": "Girl",
+  "avatarCustomize.option.boyHair": "Boy"
 }
