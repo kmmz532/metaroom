@@ -3,12 +3,14 @@
 import * as THREE from 'three';
 import { loadPref } from 'metaroom/prefs.js';
 import { createLobby } from '../../rooms/lobby/index.js';
-import { GARDEN } from '../../rooms/garden/index.js';
 import { installGarden } from '../../rooms/garden/install.js';
-import { GATE_SITES } from '../../rooms/garden/gate-sites.js';
-import { createFambiaFactoryRoom, FAMBIA_FACTORY_AREA, FAMBIA_FACTORY_BOUNDS, FAMBIA_FACTORY_ORIGIN } from '../../rooms/fambia-factory/index.js';
+import { createFambiaFactoryRoom, FAMBIA_FACTORY_AREA, FAMBIA_FACTORY_BOUNDS } from '../../rooms/fambia-factory/index.js';
 import fambiaFactory from '../fambia-factory/index.js';
 import portalGate from '../portal-gate/index.js';
+import { resolveRoomPortals } from 'metaroom/world/room-portals.js';
+import { LOBBY_PORTALS } from '../../rooms/lobby/portals.js';
+import { GARDEN_PORTALS } from '../../rooms/garden/portals.js';
+import { FAMBIA_FACTORY_PORTALS } from '../../rooms/fambia-factory/portals.js';
 
 export default function sampleWorld() {
   return {
@@ -54,38 +56,9 @@ export default function sampleWorld() {
         supports: () => colliders.filter((box) => box.topY !== undefined)
       });
 
-      // ---- ポータル（portal プラグイン。入ると、もう一方のエリアのポータルの前へ移る） ----
-      const gates = [
-        { id: 'to-garden', pair: 'to-room', areas: ['room', 'garden'], at: [-2.5, -HALF + 0.3], rotation: 0, color: 0x38bdf8,
-          name: t('sample.portal.garden'), view: 'garden/portal-view' },
-        {
-          id: 'to-room', pair: 'to-garden',
-          areas: ['garden', 'room'],
-          at: [GARDEN.x + GATE_SITES.lobby.x, GARDEN.z + GATE_SITES.lobby.z],
-          rotation: GATE_SITES.lobby.yaw,
-          color: 0xf472b6,
-          name: t('sample.portal.room'),
-          view: 'lobby/portal-view'
-        },
-        {
-          id: 'to-fambia-factory', pair: 'to-fambia-garden',
-          areas: ['garden', FAMBIA_FACTORY_AREA],
-          at: [GARDEN.x + GATE_SITES['fambia-factory'].x, GARDEN.z + GATE_SITES['fambia-factory'].z],
-          rotation: GATE_SITES['fambia-factory'].yaw,
-          color: 0xf59e0b,
-          name: 'Fambia Factory',
-          view: 'fambia-factory/portal-view'
-        },
-        {
-          id: 'to-fambia-garden', pair: 'to-fambia-factory',
-          areas: [FAMBIA_FACTORY_AREA, 'garden'],
-          at: [FAMBIA_FACTORY_ORIGIN.x, FAMBIA_FACTORY_ORIGIN.z],
-          rotation: Math.PI,
-          color: 0x34d399,
-          name: 'Garden',
-          view: 'garden/portal-view'
-        }
-      ];
+      // ---- ポータル（各部屋の宣言を対にして、移動先は自動で決まる） ----
+      const gates = resolveRoomPortals([...LOBBY_PORTALS, ...GARDEN_PORTALS, ...FAMBIA_FACTORY_PORTALS])
+        .map((gate) => ({ ...gate, name: gate.name ?? t(gate.nameKey) }));
       host.use(portalGate({ showView: loadPref('sample:portal-view', true, (value) => typeof value === 'boolean') }));
       for (const def of gates) {
         def.gate = host.plugins.get('portal-gate').create({
