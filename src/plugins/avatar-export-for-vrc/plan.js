@@ -421,8 +421,7 @@ export async function createVrcInput({ source, value, definition, name, label, e
   }
   const gesturePlan = createVrcGesturePlan(facePlan);
   const springs = quest ? questSpringBonePlan(sourceModel) : springBonePlan(sourceModel);
-  // Additive metadata: version remains 2 because the current Unity importer
-  // ignores these optional fields until the face Animator integration lands.
+  // Additive metadata: version remains 2; older Unity tools ignore these optional fields.
   return {
     version: 2, name, vrm: base64(new Uint8Array(await model.arrayBuffer())),
     ...plan, ...springs, facePlan, gesturePlan
