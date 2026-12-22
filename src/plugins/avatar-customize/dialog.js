@@ -153,6 +153,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   let brushColor = '#ff5577';
   let brushSize = 0.02;
   let erasing = false;
+  let blendMode = null;
   const paintWheel = createColorWheel({
     labels: { hue: text('hue'), tone: text('tone'), code: text('code') },
     onInput: (color) => { brushColor = color; erasing = false; refresh(); }
@@ -161,13 +162,17 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   const paintTools = el('div', 'side-dialog-choices');
   addButton(paintTools, [text('paint.brush')], () => { erasing = false; refresh(); }, () => !erasing);
   addButton(paintTools, [text('paint.eraser')], () => { erasing = true; refresh(); }, () => erasing);
-  const sizeInput = el('input', '', { type: 'range', min: '0.005', max: '0.06', step: '0.005' });
+  const paintModes = el('div', 'side-dialog-choices');
+  for (const mode of [null, 'multiply', 'screen', 'overlay'])
+    addButton(paintModes, [text(`paint.mode.${mode ?? 'normal'}`)],
+      () => { blendMode = mode; erasing = false; refresh(); }, () => blendMode === mode && !erasing);
+  const sizeInput = el('input', '', { type: 'range', min: '0.005', max: '0.1', step: '0.005' });
   sizeInput.value = String(brushSize);
   sizeInput.setAttribute('aria-label', text('paint.size'));
   sizeInput.addEventListener('input', () => { brushSize = Number(sizeInput.value); });
   const clearPaint = el('button', 'btn', { type: 'button', textContent: text('paint.clear') });
   clearPaint.addEventListener('click', () => change((value) => { value.paint = []; }));
-  paintPanel.append(el('p', '', { textContent: text('paint.help') }), paintTargets, paintTools, sizeInput, paintWheel.element, clearPaint);
+  paintPanel.append(el('p', '', { textContent: text('paint.help') }), paintTargets, paintTools, paintModes, sizeInput, paintWheel.element, clearPaint);
 
   // ---- 「服装」と「色」の切り替え ----
   const tabs = el('div', 'side-dialog-tabs');
@@ -245,7 +250,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     const name = materialName(hit);
     const point = [hit.uv.x, hit.uv.y];
     if (!stroke || stroke.material !== name) {
-      stroke = { material: name, color: erasing ? null : brushColor, size: brushSize, points: [point] };
+      stroke = { material: name, color: erasing ? null : brushColor, size: brushSize, ...(blendMode && !erasing ? { mode: blendMode } : {}), points: [point] };
       change((value) => { value.paint = [...value.paint, stroke]; });
     } else {
       stroke.points.push(point);
@@ -257,17 +262,29 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     if (shown !== paintPanel || event.button !== 0) return;
     if (event.target.closest?.('.side-dialog, button, input')) return;
     if (paintAt(event)) {
+      lastPaintAt = { x: event.clientX, y: event.clientY };
       event.preventDefault();
       event.stopPropagation();
     }
   };
+  let lastPaintAt = null;
   const onPaintMove = (event) => {
     if (!stroke || !(event.buttons & 1)) return;
+    // 細い部位（髪など）でも途切れないよう、画面上で細かく補間する
+    if (lastPaintAt) {
+      const steps = Math.ceil(Math.hypot(event.clientX - lastPaintAt.x, event.clientY - lastPaintAt.y) / 4);
+      for (let step = 1; step < steps; step++)
+        paintAt({
+          clientX: lastPaintAt.x + (event.clientX - lastPaintAt.x) * step / steps,
+          clientY: lastPaintAt.y + (event.clientY - lastPaintAt.y) * step / steps
+        });
+    }
     paintAt(event);
+    lastPaintAt = { x: event.clientX, y: event.clientY };
     event.preventDefault();
     event.stopPropagation();
   };
-  const onPaintUp = () => { stroke = null; };
+  const onPaintUp = () => { stroke = null; lastPaintAt = null; };
   window.addEventListener('pointerdown', onPaintDown, true);
   window.addEventListener('pointermove', onPaintMove, true);
   window.addEventListener('pointerup', onPaintUp, true);

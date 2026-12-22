@@ -61,7 +61,8 @@ export function cleanPaint(paint) {
     const points = stroke.points.slice(0, 500)
       .filter((point) => Array.isArray(point) && point.every((n) => Number.isFinite(n)))
       .map(([u, v]) => [Math.round(u * 1000) / 1000, Math.round(v * 1000) / 1000]);
-    if (points.length) result.push({ material: stroke.material, color, size, points });
+    const mode = ['multiply', 'screen', 'overlay'].includes(stroke.mode) ? stroke.mode : undefined;
+    if (points.length) result.push({ material: stroke.material, color, size, ...(mode ? { mode } : {}), points });
   }
   return result;
 }
@@ -70,6 +71,17 @@ export function cleanPaint(paint) {
 export function stampStroke(data, width, height, stroke, base) {
   const radius = Math.max(1, stroke.size * width);
   const color = stroke.color ? rgb(stroke.color) : null;
+  const blend = (baseValue, paintValue) => {
+    const b = baseValue / 255;
+    const p = paintValue / 255;
+    const result = stroke.mode === 'multiply' ? b * p
+      : stroke.mode === 'screen' ? 1 - (1 - b) * (1 - p)
+      : stroke.mode === 'overlay' ? (b < 0.5 ? 2 * b * p : 1 - 2 * (1 - b) * (1 - p))
+      : p;
+    return Math.round(result * 255);
+  };
+  // 同じ画素に何度も重ねない（乗算などが濃くなりすぎないように）
+  const painted = new Set();
   const stamp = (u, v) => {
     const cx = u * width;
     const cy = (1 - v) * height;
@@ -81,10 +93,12 @@ export function stampStroke(data, width, height, stroke, base) {
         const dy = y - cy;
         if (dx * dx + dy * dy > radius * radius) continue;
         const i = (y * width + x) * 4;
+        if (painted.has(i)) continue;
+        painted.add(i);
         if (color) {
-          data[i] = color[0];
-          data[i + 1] = color[1];
-          data[i + 2] = color[2];
+          data[i] = blend(data[i], color[0]);
+          data[i + 1] = blend(data[i + 1], color[1]);
+          data[i + 2] = blend(data[i + 2], color[2]);
           data[i + 3] = 255;
         } else if (base) {
           data[i] = base[i];
