@@ -320,6 +320,8 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     HAIRSTYLE_MORPHS.forEach((name, i) => {
       hair.morphTargetDictionary[name] = hair.morphTargetInfluences.length - HAIRSTYLE_MORPHS.length + i;
     });
+    // The material program may already be compiled without morphs.
+    for (const material of materialsOf(hair)) material.needsUpdate = true;
   }
   applyShape(value);
   return {
