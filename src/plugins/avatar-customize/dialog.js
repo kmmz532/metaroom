@@ -166,13 +166,18 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   for (const mode of [null, 'multiply', 'screen', 'overlay'])
     addButton(paintModes, [text(`paint.mode.${mode ?? 'normal'}`)],
       () => { blendMode = mode; erasing = false; refresh(); }, () => blendMode === mode && !erasing);
-  const sizeInput = el('input', '', { type: 'range', min: '0.005', max: '0.1', step: '0.005' });
+  const sizeInput = el('input', '', { type: 'range', min: '0.002', max: '0.15', step: '0.002' });
   sizeInput.value = String(brushSize);
   sizeInput.setAttribute('aria-label', text('paint.size'));
-  sizeInput.addEventListener('input', () => { brushSize = Number(sizeInput.value); });
+  const sizePreview = el('span', '', { textContent: '●' });
+  const showSize = () => { sizePreview.style.fontSize = `${8 + brushSize * 220}px`; };
+  sizeInput.addEventListener('input', () => { brushSize = Number(sizeInput.value); showSize(); });
+  showSize();
+  const sizeRow = el('div', 'side-dialog-row');
+  sizeRow.append(el('span', '', { textContent: text('paint.size') }), sizeInput, sizePreview);
   const clearPaint = el('button', 'btn', { type: 'button', textContent: text('paint.clear') });
   clearPaint.addEventListener('click', () => change((value) => { value.paint = []; }));
-  paintPanel.append(el('p', '', { textContent: text('paint.help') }), paintTargets, paintTools, paintModes, sizeInput, paintWheel.element, clearPaint);
+  paintPanel.append(el('p', '', { textContent: text('paint.help') }), paintTargets, paintTools, paintModes, sizeRow, paintWheel.element, clearPaint);
 
   // ---- 「服装」と「色」の切り替え ----
   const tabs = el('div', 'side-dialog-tabs');
