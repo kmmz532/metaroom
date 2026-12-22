@@ -73,7 +73,16 @@ function colorPlan(definition, initial, label, usedBits) {
   return { colors, materials };
 }
 
+// Keep pathological dependency groups from producing an unbounded Animator
+// state machine. This is an exporter safety limit, not a VRChat SDK limit.
+const MAX_STATES_PER_LAYER = 256;
+
 function combinations(parameters) {
+  const count = parameters.reduce((total, parameter) => total * parameter.items.length, 1);
+  if (count > MAX_STATES_PER_LAYER)
+    throw new RangeError(
+      `Avatar appearance layer needs ${count} Animator states; the exporter limit is ${MAX_STATES_PER_LAYER}. Reduce the number of controls that affect the same parts.`
+    );
   return parameters.reduce((rows, parameter) =>
     rows.flatMap((row) => parameter.items.map((_, i) => [...row, i])), [[]]);
 }
@@ -142,6 +151,10 @@ export function createVrcPlan(definition, value, label, { quest = false } = {}) 
     })
   }));
   const usedBits = choices.length * 8 + toggles.length;
+  if (usedBits > PARAMETER_BUDGET_BITS)
+    throw new RangeError(
+      `Avatar appearance controls need ${usedBits} expression-parameter bits; VRChat allows ${PARAMETER_BUDGET_BITS}.`
+    );
   const { colors, materials } = colorPlan(definition, initial, label, usedBits);
   if (quest) return { quest: true, parameters: [...choices, ...toggles], layers: [], colors, materials: [] };
   return { parameters: [...choices, ...toggles], layers, colors, materials };
