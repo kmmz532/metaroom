@@ -243,7 +243,21 @@ export function createResonanceNodes(THREE, options = {}) {
   pulse.visible = false;
   group.add(pulse);
 
+  // A moving cursor identifies the active score slot without relying on pitch color.
+  const cursorGeo = new THREE.RingGeometry(0.105, 0.125, 24);
+  cursorGeo.rotateX(-Math.PI / 2);
+  const cursorMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthWrite: false });
+  const cursor = new THREE.Mesh(cursorGeo, cursorMat);
+  cursor.visible = false;
+  group.add(cursor);
+
   function refreshScore(active = -1) {
+    cursor.visible = active >= 0 && active < phrase.length;
+    if (cursor.visible) {
+      cursor.position.copy(score[active].position);
+      cursor.position.y += 0.012;
+      cursor.scale.setScalar(1.6);
+    }
     for (let i = 1; i < phrase.length; i++) {
       const a = score[i - 1].position;
       const b = score[i].position;
@@ -484,6 +498,8 @@ export function createResonanceNodes(THREE, options = {}) {
       standMat.dispose();
       trailGeo.dispose();
       trailMat.dispose();
+      cursorGeo.dispose();
+      cursorMat.dispose();
       scoreGeo.dispose();
       scorePathGeo.dispose();
       scorePathMat.dispose();
