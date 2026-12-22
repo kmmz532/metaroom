@@ -75,6 +75,40 @@ namespace MetaRoom
             }
         }
 
+        [MenuItem("MetaRoom/Generate PC + Quest Avatars")]
+        public static void GeneratePairedFromMenu()
+        {
+            var pcInput = EditorUtility.OpenFilePanel("Select the PC Metaroom VRChat data", "", "json");
+            if (string.IsNullOrEmpty(pcInput)) return;
+            const string suffix = ".metaroom-vrc.json";
+            var fileName = Path.GetFileName(pcInput);
+            if (!fileName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ||
+                fileName.EndsWith("-quest" + suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                EditorUtility.DisplayDialog("Metaroom VRChat Export",
+                    "Choose the PC .metaroom-vrc.json file from the paired PC + Quest ZIP.", "OK");
+                return;
+            }
+            var questInput = Path.Combine(Path.GetDirectoryName(pcInput),
+                fileName.Substring(0, fileName.Length - suffix.Length) + "-quest" + suffix);
+            if (!File.Exists(questInput))
+            {
+                EditorUtility.DisplayDialog("Metaroom VRChat Export",
+                    "The matching Quest JSON was not found next to the PC JSON. Extract the complete PC + Quest ZIP first.", "OK");
+                return;
+            }
+            try
+            {
+                Generate(pcInput, true, false);
+                Generate(questInput, true, true);
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+                EditorUtility.DisplayDialog("Metaroom VRChat Export", error.Message, "OK");
+            }
+        }
+
         [MenuItem("MetaRoom/Open VRChat SDK Builder")]
         public static void OpenVrchatSdkBuilder()
         {
@@ -299,7 +333,7 @@ namespace MetaRoom
             return EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo();
         }
 
-        private static void Generate(string inputPath, bool openSdkUi = true)
+        private static void Generate(string inputPath, bool openSdkUi = true, bool showCompletionDialog = true)
         {
             if (openSdkUi && !SaveScenesBeforeExport()) return;
 

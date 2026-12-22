@@ -6,7 +6,7 @@
 2. ZIPを展開し、付属の `Install-MetaroomVccTemplate.bat` をダブルクリックする。既存のVCC Avatarテンプレートを元に、Metaroom ExporterとUniVRM 0.128.1の依存関係を組み込んだユーザーテンプレートを作成する。
 3. VRChat Creator Companionを再起動し、新規プロジェクト作成時に **Metaroom Avatar Project** を選ぶ。VCCがVRChat Avatars SDKを、UnityのプロジェクトマニフェストがUniVRMを導入する。同じプロジェクトを以後のアバターにも使い回せる。Unity 2022.3.22f1を使用する。UniVRMの取得にはGit for Windows（git.exeがPATHに登録済み）が必要。
 4. Unity の **MetaRoom → Generate VRChat Avatar** を選び、ZIP内の `.metaroom-vrc.json` を指定する。アバターのPrefabとSceneが `Assets/Metaroom/Avatars/<アバター名>/` に生成され、未保存のSceneがあれば先に保存を促し、既存のSceneを閉じずに生成Sceneを追加で開いてアバターを選択し、VRChat SDK Control Panelも開く。
-5. PC版とQuest版の両方のJSONを同じプロジェクトでそれぞれ生成する。生成フォルダ内の `AvatarLink.json` と `Assets/Metaroom/AvatarLinks/` が共通Blueprint IDを管理する。
+5. **MetaRoom → Generate PC + Quest Avatars** を選び、PC版JSONを1回指定する。隣にあるQuest版JSONも自動検出され、両方のPrefabとSceneを生成する。生成フォルダ内の `AvatarLink.json` と `Assets/Metaroom/AvatarLinks/` が共通Blueprint IDを管理する。
 6. VRChat SDK Control Panelでログインし、アバターを選択して **MetaRoom → Upload Selected Avatar (Current Platform)** を実行する。VRChat SDK公開APIでBuild & Uploadし、初回に予約したBlueprint IDをプロジェクト内に保存する。アップロードは明示確認後に開始する。
 7. PC版はWindows、Quest版はAndroidにUnityのBuild Targetを切り替え、同じアップロードコマンドを実行する。Quest版は同じBlueprint IDへアップロードされる。Android Build Supportが必要。
 

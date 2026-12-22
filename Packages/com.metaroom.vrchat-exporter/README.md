@@ -15,7 +15,7 @@ This package generates VRChat-ready avatar assets directly inside a VCC Avatar p
 2. Select the `.metaroom-vrc.json` file from the extracted ZIP.
 3. The exporter creates the avatar prefab and scene under `Assets/Metaroom/Avatars/<AvatarName>`.
 4. If you have unsaved scenes, Unity asks you to save them first. The generated scene is then opened additively (your current scenes are preserved), the avatar is selected, and the VRChat SDK Control Panel is opened.
-5. Generate both the PC and Quest JSON files in the same Unity project. Their `AvatarLink.json` files share a pairing key.
+5. Choose **MetaRoom → Generate PC + Quest Avatars** and select the PC JSON once. The matching Quest JSON is found automatically; both prefabs and scenes are generated with a shared pairing key.
 6. Select the avatar and run **MetaRoom → Upload Selected Avatar (Current Platform)**. The exporter uses the VRChat SDK public Build & Upload API after an explicit confirmation and stores the reserved Blueprint ID in the project.
 7. Upload the PC avatar with the Windows build target, switch Unity to Android, then run the same command on the Quest avatar. Both versions reuse the same Blueprint ID.
 

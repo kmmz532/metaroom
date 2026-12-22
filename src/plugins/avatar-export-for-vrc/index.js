@@ -9,7 +9,7 @@ const setupReadme = `Metaroom VRChat avatar setup
 
 1. Run Install-MetaroomVccTemplate.bat once to add the Metaroom Avatar Project template to VCC.
 2. Create or reuse a VCC Avatar project with Unity 2022.3.22f1.
-3. Extract the PC + Quest ZIP and generate both .metaroom-vrc.json files in the same project.
+3. Extract the PC + Quest ZIP and choose MetaRoom > Generate PC + Quest Avatars. Select the PC JSON once; Unity automatically generates both variants.
 4. The PC and Quest prefabs share an avatarLinkId; the project stores their common VRChat Blueprint ID in Assets/Metaroom/AvatarLinks.
 5. Select the generated avatar and choose MetaRoom > Upload Selected Avatar (Current Platform). Sign in through the VRChat SDK Control Panel first.
 6. Upload the PC prefab with the Windows target, switch Unity to Android, then upload the Quest prefab with the same command. Both update the same VRChat avatar.
