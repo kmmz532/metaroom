@@ -12,8 +12,8 @@ Unity Editor のバッチ実行にも対応する。SDK と UniVRM を導入済�
 Unity.exe -batchmode -quit -projectPath "C:\VCC\AvatarProject" -executeMethod MetaRoom.VrcExporter.GenerateFromCommandLine -metaroomInput "C:\input\avatar.metaroom-vrc.json" -metaroomOutput "C:\output\avatar.unitypackage" -logFile "C:\output\unity-export.log"
 ```
 
-このコマンドは Unity Editor で C# をコンパイルした後に Exporter を実行する。現行リポジトリの GitHub Actions は Node の lint / test のみで、Unity Editor・VCC・SDK のライセンス環境を持たないため、Unity コンパイルや SDK Builder を CI で実行したとは扱わない。外部の VCC 検証プロジェクトと Unity ライセンスを用意できた場合に、上記コマンドを専用 CI に接続する。
-4. 別の VCC Avatar プロジェクトで使う場合は、UniVRM 0.x を入れてから生成した `.unitypackage` を取り込む。シーンを開き、SDK Builder でエラーと警告を確認し、**Build & Test** で服装・目・前髪の切り替え、色の変更、髪・スカートの揺れを確認する。
+UPM package はソース形式で同梱され、VRChat SDK と UniVRM はライセンス・配布形態の都合で同梱しない。Complete ZIP はUnityでの生成に必要な入力とExporterをまとめたもので、完成済みのSceneや `.unitypackage` そのものではない。これらはUnity Editorで生成する。このコマンドは Unity Editor で C# をコンパイルした後に Exporter を実行する。現行リポジトリの GitHub Actions は Node の lint / test のみで、Unity Editor・VCC・SDK のライセンス環境を持たないため、Unity コンパイルや SDK Builder を CI で実行したとは扱わない。外部の VCC 検証プロジェクトと Unity ライセンスを用意できた場合に、上記コマンドを専用 CI に接続する。
+5. 別の VCC Avatar プロジェクトで使う場合は、UniVRM 0.x を入れてから生成した `.unitypackage` を取り込む。シーンを開き、SDK Builder でエラーと警告を確認し、**Build & Test** で服装・目・前髪の切り替え、色の変更、髪・スカートの揺れを確認する。
 
 色の部分を持つマテリアルは、生成時に作るマスク付きシェーダー（MetaRoom/ZoneColor）を使う。MToon の互換性は次のとおり。
 
