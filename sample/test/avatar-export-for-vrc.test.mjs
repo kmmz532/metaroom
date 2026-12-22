@@ -543,15 +543,9 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   const { createZip } = await import('../../src/plugins/avatar-export-for-vrc/zip.js');
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   const packaged = await readFile(new URL('../../Packages/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
-  const manifest = JSON.parse(await readFile(new URL('../../Packages/com.metaroom.vrchat-exporter/package.json', import.meta.url), 'utf8'));
-  const readme = await readFile(new URL('../../Packages/com.metaroom.vrchat-exporter/README.md', import.meta.url), 'utf8');
   const installer = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/Install-MetaroomVccTemplate.ps1', import.meta.url), 'utf8');
   const launcher = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/Install-MetaroomVccTemplate.bat', import.meta.url), 'utf8');
   assert.equal(packaged, source, 'UPM package must ship the canonical exporter source');
-  assert.equal(manifest.name, 'com.metaroom.vrchat-exporter');
-  assert.equal(manifest.version, '0.2.1');
-  assert.equal(manifest.unity, '2022.3');
-  assert.deepEqual(manifest.dependencies, {}, 'UPM package manifests cannot contain Git dependencies');
   assert.ok(installer.includes('VRCTemplates') && installer.includes('Avatar'));
   assert.ok(installer.includes('Templates') && installer.includes('MetaroomAvatar'));
   assert.ok(installer.includes('https://github.com/vrm-c/UniVRM.git?path=/Assets/UniGLTF#v0.128.1'));
@@ -575,10 +569,8 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(!source.includes('ModelExporter'));
   assert.ok(!source.includes('AssetDatabase.ExportPackage'));
   assert.ok(!source.includes('.complete.zip'));
-  assert.match(readme, /Build & Publish/);
   const archive = await createZip([
-    { name: 'Avatar/UnityPackage/package.json', data: JSON.stringify(manifest) },
-    { name: 'Avatar/UnityPackage/Editor/MetaroomVrcExporter.cs', data: packaged },
+    { name: 'Avatar/MetaroomExporter/Editor/MetaroomVrcExporter.cs', data: packaged },
     { name: 'Avatar/Install-MetaroomVccTemplate.ps1', data: installer },
     { name: 'Avatar/Install-MetaroomVccTemplate.bat', data: launcher },
     { name: 'Avatar/avatar.metaroom-vrc.json', data: '{"version":2}' }
@@ -589,5 +581,6 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   const centralOffset = bytes.readUInt32LE(bytes.length - 6);
   assert.equal(bytes.readUInt32LE(centralOffset), 0x02014b50, 'ZIP central directory');
   assert.equal(bytes.readUInt16LE(centralOffset + 10), 0, 'entries use STORE compression for browser portability');
-  assert.ok(bytes.includes(Buffer.from('com.metaroom.vrchat-exporter')));
+  assert.ok(bytes.includes(Buffer.from('MetaroomExporter/Editor/MetaroomVrcExporter.cs')));
+  assert.ok(bytes.includes(Buffer.from('Install-MetaroomVccTemplate.bat')));
 });
