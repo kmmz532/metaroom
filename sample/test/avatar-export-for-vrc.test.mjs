@@ -457,7 +457,7 @@ test('VRChat exporter preserves UniVRM MToon outline companion materials', async
   assert.match(source, /material\.name == entry\.name \|\| material\.name == generatedName/);
   assert.doesNotMatch(source, /material\.name == entry\.name \|\| material\.name == entry\.name \+ " \(Outline\)"/);
   assert.doesNotMatch(source, /Name ""OUTLINE""/);
-  assert.match(source, /Keep it on its original MToon shader/);
+  assert.match(source, /The separate UniVRM outline companion is retained/);
 });
 
 test('VRChat Quest export emits a static performance audit artifact', async () => {
@@ -565,7 +565,7 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(installer.includes('Assets') && installer.includes('Editor') && installer.includes('MetaroomVrcExporter.cs'));
   assert.ok(installer.includes('MetaroomExporter') && installer.includes('Editor'));
   assert.ok(source.includes('Assets/Metaroom/Avatars'));
-  assert.ok(source.includes('if (openSdkUi && !SaveScenesBeforeExport()) return;'));
+  assert.ok(source.includes('if (openSdkUi && !SaveScenesBeforeExport()) return false;'));
   assert.ok(source.includes('SaveCurrentModifiedScenesIfUserWantsTo'));
   assert.ok(source.includes('openSdkUi ? NewSceneMode.Additive : NewSceneMode.Single'));
   assert.ok(source.includes('EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive)'));
