@@ -107,19 +107,78 @@ Plugin本体の停止・削除と、そのPluginが作成したWorld / User Data
 - Plugin Sandbox、Capability、Resource Limit
 - Update ManagerとCore側の互換性検証の分担
 
-## 9. 具体機能はCoreに置かない（2026-12-22 決定）
+## 9. Core / Plugin / Rooms の定義（2026-12-22 決定）
 
-Coreに残すのは契約と土台だけ。具体機能はPluginへ置く。ポータルはその例で、対の解決はportalプラグインが担い、Coreにポータルの概念は置かない。行き先の宣言は部屋（rooms）が持ち、組み立ては自動で行う。sample/main.js は「何を使うか」の宣言だけにし、配線を書かない。
+MinecraftのMOD構造を参考にしつつ、設計思想はPukiWikiに近い。基本はPlugin Firstで、Room側の機能実装は例外として許容する。RoomでもPluginに似た機能を実装できるが、Pluginと対等な仕組みではない。
 
-現行実装で境界が曖昧なもの（移行候補。一気に直さず、一覧から順に移す）:
+### Core（最小基盤）
 
-| 具体機能 | 現行の場所 | 移行先の候補 |
+PukiWiki本体に相当する。
+
+- アプリケーションの起動・実行基盤
+- Pluginの読み込み・管理
+- Roomの読み込み・管理
+- 共通API、ライフサイクル、権限など
+- できる限り機能を持たない
+
+### Plugin（基本はこちら）
+
+MinecraftのMOD、PukiWikiのプラグインに相当する。
+
+- オブジェクト・家具・アイテム
+- インタラクション・アニメーション
+- ゲームシステム・AI
+- UI・各種サービス
+- 複数のRoomで再利用できる機能
+
+### Rooms
+
+Minecraftのワールドに相当する単位。
+
+- 複数のRoomを収容する
+- Roomの空間・配置・設定
+- 利用するPluginの指定
+- Room固有の体験やコンテンツ
+- 必要ならRoom固有の機能も実装可能
+
+### Room固有機能（例外的な仕組み）
+
+Minecraftのデータパックに近い。
+
+- 特定のRoomだけで必要な仕掛け
+- そのRoom独自のイベントやルール
+- Pluginに似た処理も実装できる
+- ただし再利用するならPlugin化を推奨
+
+### 設計原則
+
+- 再利用可能な機能は原則Pluginにする。
+- RoomでもPluginに近い機能を実装できるようにする。
+- Room固有の機能は、再利用する必要がない場合に限ってRoom側に置ける。
+- Roomに実装できるからといって、Plugin化を避ける理由にはならない。
+- CoreはPluginやRoomを成立させるための最小限の基盤に徹する。
+- 「Roomでもできる」と「Roomでやるべき」を分離する。
+
+例（ドアの開閉）:
+
+- Plugin: 汎用的なドアシステム
+- Room: ドアの配置、モデル、開閉設定
+- Room固有機能: その部屋だけにある特殊な暗号式ドア
+
+誰かが作ったPluginを別の人が作ったRoomで使えることが、この構造の狙いである。
+
+### 現行実装との差
+
+境界が曖昧なもの（移行候補。一気に直さず、一覧から順に移す）:
+
+| 機能 | 現行の場所 | 移行先の候補 |
 | --- | --- | --- |
+| ポータルの対解決 | portalプラグイン | 移行済み（2026-12-22）。行き先の宣言は部屋が持つ |
 | 持つ（carry） | `src/carry.js` | Plugin |
 | 座る（sitting） | `src/player/sitting.js` | Plugin |
 | 写真（photo） | `src/player/photo.js` | Plugin |
 | 視点（view-camera） | `src/player/view-camera.js` | Plugin（Coreは契約のみ。決定済み） |
-| 移動先（destination） | `src/world/destination.js` | portal系Plugin（ポータルに近い概念） |
+| 移動先（destination） | `src/world/destination.js` | portal系Plugin |
 | 音声 | `src/audio.js`（Pluginもある） | Pluginへ寄せる |
 | シェーダ | `src/shaders.js`（Pluginもある） | Pluginへ寄せる |
 | デバッグ | `src/debug.js`（Pluginもある） | Pluginへ寄せる |
@@ -127,4 +186,4 @@ Coreに残すのは契約と土台だけ。具体機能はPluginへ置く。ポ�
 | XR | `src/xr/` | Plugin |
 | マルチプレイ | `src/multiplayer/`（Pluginもある） | 契約はCore、具体はPlugin |
 
-判定基準: その機能を使わないWorldでもCoreが成立するか。成立するなら具体機能であり、Pluginへ置く。Coreに残すのは、Plugin同士が共有する契約と、どのWorldでも要る土台だけ。
+sample/main.js は「何を使うか」の宣言だけにし、配線を書かない。組み立ては宣言から自動で行う。
