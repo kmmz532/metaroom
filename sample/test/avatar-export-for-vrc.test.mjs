@@ -553,6 +553,8 @@ test('VRChat Complete ZIP includes a UPM package and keeps its exporter source i
   assert.ok(exporter.includes('ModelExporter.ExportObject(Path.GetFullPath(fbxPath), fbxSource)'));
   assert.ok(exporter.includes('DestroyImmediate(fbxAnimator)'));
   assert.ok(exporter.includes('temporary Generic skeleton copy'));
+  assert.ok(exporter.includes('ExportFormat = ExportFormat.Binary'));
+  assert.ok(exporter.includes('EmbedTextures = true'));
   assert.ok(exporter.includes('folder + "/Avatar.fbx"'));
   assert.ok(exporter.includes('using System.IO.Compression;'));
   assert.ok(exporter.includes('Path.ChangeExtension(outputPath, ".complete.zip")'));
