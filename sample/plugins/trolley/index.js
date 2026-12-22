@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { surface, surfaceUV } from '../../rooms/surfaces.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
+import './style.css';
 
 export const lang = { ja_jp, en_us };
 
@@ -64,32 +65,90 @@ export default function trolley({ group }) {
         minZ: TRACK_Z - 0.55, maxZ: TRACK_Z + 0.55, height: 0.95
       }]);
       let running = false;
+      let toggleRunning = false;
       let seatedHere = false;
-      const keys = new Set();
-      context.hooks.on('player:seated', seat => { seatedHere = cartSeats.some(({ seat: s }) => s === seat); });
-      context.hooks.on('player:stood', () => { seatedHere = false; keys.clear(); running = false; });
-      const onKey = down => e => {
-        if (!seatedHere) return;
-        if (DRIVE_KEYS.has(e.code)) {
-          if (down) keys.add(e.code); else keys.delete(e.code);
-          running = keys.size > 0;
-          // W: 前へ、S: 後ろへ。A/Dも左右として同じ向きに割り当てる
-          if (keys.has('KeyW') || keys.has('KeyD')) dir = 1;
-          if (keys.has('KeyS') || keys.has('KeyA')) dir = -1;
-        }
-      };
-      // 座っている間は移動入力を乗っ取る（Wで立ってしまわないように）
-      context.hooks.filter('input:move', move => seatedHere ? { ...move, forward: 0, right: 0 } : move);
-      addEventListener('keydown', onKey(true));
-      addEventListener('keyup', onKey(false));
       let dir = 1;
+      const keys = new Set();
+      const held = new Set(); // 'forward' | 'back'（画面ボタン）
+      let stick = 0; // バーチャルスティックの前後（スマホ）
+      const drive = () => {
+        const forward = keys.has('KeyW') || keys.has('KeyD') || held.has('forward') || stick > 0;
+        const back = keys.has('KeyS') || keys.has('KeyA') || held.has('back') || stick < 0;
+        if (forward !== back) dir = forward ? 1 : -1;
+        running = toggleRunning || forward !== back;
+      };
+      // スマホでも運転できるよう、座っている間だけ前後ボタンを出す。
+      // 押している間だけ進み、離す・立つ・画面を離れるで止まる。
+      const panel = document.createElement('div');
+      panel.className = 'trolley-drive';
+      panel.hidden = true;
+      const buttons = [['back', '◀', 'trolley.back'], ['forward', '▶', 'trolley.forward']].map(([name, glyph, label]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'trolley-drive-button';
+        button.textContent = `${glyph} ${t(label)}`;
+        button.setAttribute('aria-label', t(label));
+        const press = e => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!seatedHere) return;
+          try { button.setPointerCapture(e.pointerId); } catch { /* captureなしでもup/cancelで止める */ }
+          held.add(name);
+          button.classList.add('is-held');
+          drive();
+        };
+        const release = e => {
+          e.stopPropagation();
+          held.delete(name);
+          button.classList.remove('is-held');
+          drive();
+        };
+        button.addEventListener('pointerdown', press);
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, release);
+        button.addEventListener('contextmenu', e => e.preventDefault());
+        panel.append(button);
+        return button;
+      });
+      document.body.append(panel);
+      const stopDrive = () => {
+        keys.clear();
+        held.clear();
+        stick = 0;
+        for (const button of buttons) button.classList.remove('is-held');
+        drive();
+      };
+      context.hooks.on('player:seated', seat => {
+        seatedHere = cartSeats.some(({ seat: s }) => s === seat);
+        panel.hidden = !seatedHere;
+        if (!seatedHere) stopDrive();
+      });
+      context.hooks.on('player:stood', () => { seatedHere = false; panel.hidden = true; toggleRunning = false; stopDrive(); });
+      const onKey = down => e => {
+        if (!seatedHere || !DRIVE_KEYS.has(e.code)) return;
+        if (down) keys.add(e.code); else keys.delete(e.code);
+        drive();
+      };
+      // 座っている間は移動入力を乗っ取る（Wで立ってしまわないように）。
+      // スティックの前後はそのままトロッコの前後として読む。
+      context.hooks.filter('input:move', move => {
+        if (!seatedHere) return move;
+        const next = move.forward > 0.35 ? 1 : move.forward < -0.35 ? -1 : 0;
+        if (next !== stick) { stick = next; drive(); }
+        return { ...move, forward: 0, right: 0 };
+      });
+      const keyDown = onKey(true);
+      const keyUp = onKey(false);
+      addEventListener('keydown', keyDown);
+      addEventListener('keyup', keyUp);
+      addEventListener('blur', stopDrive);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) stopDrive(); });
       context.register('interactable', 'trolley', {
         action: () => ({
           target: cart.position,
           reach: 2.2,
           verb: t(running ? 'trolley.stop' : 'trolley.start'),
           name: t('trolley.name'),
-          run: () => { running = !running; }
+          run: () => { toggleRunning = !toggleRunning; drive(); }
         })
       });
       context.hooks.on('frame', dt => {
@@ -105,11 +164,15 @@ export default function trolley({ group }) {
         context.invalidate();
       });
       context.onDispose(() => {
+        panel.remove();
+        removeEventListener('keydown', keyDown);
+        removeEventListener('keyup', keyUp);
+        removeEventListener('blur', stopDrive);
         group.remove(track, cart);
       });
       context.shared.define('trolley', {
         read: () => ({ running, x: cart.position.x, dir }),
-        apply: value => { running = value.running; cart.position.x = value.x; dir = value.dir; },
+        apply: value => { toggleRunning = value.running; cart.position.x = value.x; dir = value.dir; drive(); },
         validate: v => v && typeof v.running === 'boolean' && Number.isFinite(v.x) && (v.dir === 1 || v.dir === -1)
       });
       return { isRunning: () => running, position: () => cart.position.x };
