@@ -13,8 +13,19 @@ export class WorldObject {
     this.colliders = [];
   }
 
-  addSeat(seat) { this.seats.push(seat); return seat; }
-  addCollider(collider) { this.colliders.push(collider); return collider; }
+  addSeat(seat) {
+    if (!seat || ![seat.x, seat.wz, seat.seatY].every(Number.isFinite))
+      throw new Error(`seat needs finite x, wz, seatY (object ${this.id})`);
+    seat.floorY ??= 0;
+    this.seats.push(seat);
+    return seat;
+  }
+  addCollider(collider) {
+    if (!collider || typeof collider !== 'object')
+      throw new Error(`collider must be an object (object ${this.id})`);
+    this.colliders.push(collider);
+    return collider;
+  }
 
   get active() { return this.#phase === 'active'; }
   get disposed() { return this.#phase === 'disposed'; }
