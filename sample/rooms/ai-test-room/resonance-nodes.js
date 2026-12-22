@@ -54,7 +54,7 @@ export function createResonanceNodes(THREE, options = {}) {
     ctx.font = '28px sans-serif';
     ctx.fillText('by Gemini', plateCanvas.width / 2, 110);
     ctx.font = '20px sans-serif';
-    ctx.fillText('Walk to play; hear your melody twice', plateCanvas.width / 2, 140);
+    ctx.fillText('Walk to play; watch your melody echo', plateCanvas.width / 2, 140);
   }
 
   const plateTexture = staticCanvasTexture(plateCanvas);
@@ -93,6 +93,9 @@ export function createResonanceNodes(THREE, options = {}) {
       if (audioCtx.state === 'suspended') {
         audioCtx.resume().catch(() => {});
       }
+      // Do not queue notes on a suspended clock: they would all sound at once
+      // when autoplay is unlocked, and could exhaust the voice budget.
+      if (audioCtx.state !== 'running') return;
 
       if (activeVoices.size >= voiceLimit) return;
       const now = audioCtx.currentTime;
@@ -180,7 +183,10 @@ export function createResonanceNodes(THREE, options = {}) {
     score.forEach((mesh, i) => {
       const note = phrase[i];
       mesh.material.color.setHex(note ? nodes[note.index].color : 0x263238);
-      mesh.scale.setScalar(i === active ? 1.65 : 1);
+      // Longer pauses leave elongated marks, so the score conveys rhythm
+      // as well as pitch even when sound is unavailable.
+      const emphasis = i === active ? 1.65 : 1;
+      mesh.scale.set(emphasis, emphasis, emphasis * (note ? 0.7 + note.interval * 0.55 : 1));
     });
   }
 
