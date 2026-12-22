@@ -930,8 +930,6 @@ namespace MetaRoom
                     features.Add(label);
             }
 
-            Texture("_RimTexture", "Rim Texture");
-                        ColorValue("_RimColor", "Rim Color");
             FloatValue("_UvAnimScrollX", "UV Animation X");
             FloatValue("_UvAnimScrollY", "UV Animation Y");
             FloatValue("_UvAnimRotation", "UV Animation Rotation");
@@ -1093,7 +1091,7 @@ namespace MetaRoom
         half _RimLightingMix;
         half _BumpScale;
         float _Cutoff;
-{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; float2 uv_RimTexture; float3 viewDir; float3 worldPos; }};
+{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; float2 uv_RimTexture; float3 viewDir; }};
         struct SurfaceOutputToon
         {{
             fixed3 Albedo;
