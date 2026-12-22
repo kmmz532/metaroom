@@ -116,7 +116,8 @@ test('hidden wardrobe hides its subtree and dangling springs are dropped', () =>
       { name: 'KimonoCharm', mesh: 1 },
       { name: 'Body', mesh: 2 }
     ],
-    meshes: [{ primitives: [{}] }, { primitives: [{}] }, { primitives: [{}] }]
+    meshes: [{ primitives: [{ attributes: {} }] }, { primitives: [{ attributes: {} }] }, { primitives: [{ attributes: {} }] }],
+    accessors: [], bufferViews: []
   };
   const definition = { choices: [], toggles: [{ id: 'kimono', nodes: ['Kimono'] }] };
   const hidden = applyShape(model, definition, { choices: {}, hidden: ['kimono'] }, () => new Uint8Array(), () => 0);
@@ -154,7 +155,7 @@ test('morph bake also bakes normals', () => {
   applyShape(model, definition, { choices: { eyes: 'narrow' }, hidden: [] },
     (index) => views[index], (data) => { appended.push(data); return views.length + appended.length - 1; });
   const primitive = model.meshes[0].primitives[0];
-  const bakedNormal = new Float32Array(appended[1].buffer);
+  const bakedNormal = new Float32Array(appended[model.accessors[primitive.attributes.NORMAL].bufferView - views.length].buffer);
   assert.ok(Math.abs(bakedNormal[0] - Math.SQRT1_2) < 1e-6, 'normal delta is baked and normalized');
   assert.notEqual(primitive.attributes.NORMAL, 1);
 });
