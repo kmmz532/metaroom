@@ -366,7 +366,7 @@ test('VRChat exporter generates manual and gesture expression states without rep
   assert.match(source, /materialValuesByExpression/);
   assert.doesNotMatch(source, /VRM expression material bindings are not animated yet/);
   assert.match(source, /private static void SetupNativeFaceTracking/);
-  assert.match(source, /SetupNativeFaceTracking\(descriptor, face\)/);
+  assert.match(source, /SetupNativeFaceTracking\(descriptor, eyelidRenderers\)/);
   assert.match(source, /var useNativeEyelids = !data\.quest/);
   assert.match(source, /if \(useNativeEyelids\) SetupNativeFaceTracking/);
   assert.match(source, /EyelidType\.Blendshapes/);
@@ -375,7 +375,7 @@ test('VRChat exporter generates manual and gesture expression states without rep
   assert.match(source, /FaceTrackingKey\.EyeClosedRight/);
   assert.match(source, /FaceTrackingKey\.EyeClosedLeft/);
   assert.match(source, /FaceTrackingBlendshapesSet/);
-  assert.match(source, /faceTrackingMeshes = new List<SkinnedMeshRenderer>/);
+  assert.match(source, /faceTrackingMeshes = eyelidRenderers\.Distinct\(\)\.ToList\(\)/);
   assert.match(source, /faceTrackingBlendshapesSetList/);
   assert.match(source, /faceTrackingBlendshapeNames = names/);
   assert.match(source, /faceTrackingBlendshapeMultipliers = multipliers/);
@@ -384,6 +384,20 @@ test('VRChat exporter generates manual and gesture expression states without rep
   assert.match(source, /EyelidType\.FaceTracking/);
   assert.match(source, /EyeGazeMode\.BoneRotation/);
   assert.match(source, /LipSyncStyle\.JawFlapBlendShape/);
+});
+
+test('VRChat face setup resolves eyelids, mouth and eye bones independently', async () => {
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  assert.match(source, /FindBlendShapeRenderers\(root, "blink", "blink_l", "blink_r"\)/);
+  assert.match(source, /FindBlendShapeRenderers\(root, "blink"\)\.FirstOrDefault\(\)/);
+  assert.match(source, /FindBlendShapeRenderers\(root, "a"\)\.FirstOrDefault\(\)/);
+  assert.match(source, /if \(leftEye && rightEye\)/);
+  assert.match(source, /both Humanoid LeftEye and RightEye bones are required/);
+  assert.match(source, /HasBlendShape\(eyelidRenderers, "blink_r"\)/);
+  assert.match(source, /HasBlendShape\(eyelidRenderers, "blink_l"\)/);
+  assert.match(source, /Quest eyelids need a shared 'blink' BlendShape/);
+  assert.match(source, /descriptor\.VisemeSkinnedMesh = mouthRenderer/);
+  assert.doesNotMatch(source, /var face = root\.GetComponentsInChildren<SkinnedMeshRenderer>/);
 });
 
 test('VRChat exporter preserves UniVRM MToon outline companion materials', async () => {
