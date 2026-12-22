@@ -161,7 +161,9 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
   }
   // Generated hairstyles: add the choice and morph targets the runtime uses.
   const hairNode = model.nodes.find((node) => node.name === 'Hair' && node.mesh !== undefined);
-  if (hairNode && settings.choices.hair === 'parallelHair' &&
+  const isDefault = ['top', 'bottom', 'eyes'].every((id) =>
+    definition.choices.some((choice) => choice.id === id));
+  if (hairNode && isDefault && settings.choices.hair === 'parallelHair' &&
       !definition.choices.some((choice) => choice.id === 'hair')) {
     definition.choices = [...definition.choices, hairstyleChoice()];
     const mesh = model.meshes[hairNode.mesh];

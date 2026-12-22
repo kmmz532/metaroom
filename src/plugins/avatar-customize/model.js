@@ -53,7 +53,10 @@ export function readCustomization(parser) {
   const choices = [...(source.choices ?? [])];
   // Default avatars get generated hairstyles unless the model defines its own.
   const hairNode = parser.json.nodes?.find((node) => node.name === 'Hair' && node.mesh !== undefined);
-  if (hairNode && !choices.some((choice) => choice.id === 'hair')) choices.push(hairstyleChoice());
+  // Generated bangs are for the default avatars, identified by their wardrobe.
+  const isDefault = ['top', 'bottom', 'eyes'].every((id) => choices.some((choice) => choice.id === id));
+  if (hairNode && isDefault && !choices.some((choice) => choice.id === 'hair'))
+    choices.push(hairstyleChoice());
   return { zones: source.zones, choices, toggles: source.toggles ?? [], layers };
 }
 
