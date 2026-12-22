@@ -252,14 +252,15 @@ export function createResonanceNodes(THREE, options = {}) {
    * @param {THREE.Vector3[]} actorPositions プレイヤーやAIのワールド座標配列
    */
   function update(dt, actorPositions = []) {
-    const clampedDt = Math.min(dt, 0.05);
+    const elapsed = Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.25));
+    const clampedDt = Math.min(elapsed, 0.05);
     clockTime += clampedDt;
-    quietTime += clampedDt;
+    quietTime += elapsed;
 
     // ノードごとのアニメーションと接近判定
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i];
-      if (node.cooldown > 0) node.cooldown -= clampedDt;
+      if (node.cooldown > 0) node.cooldown -= elapsed;
       if (node.energy > 0) node.energy = Math.max(0, node.energy - clampedDt * 1.4);
       if (node.memory > 0) node.memory = Math.max(0, node.memory - clampedDt * 0.06);
 
@@ -292,7 +293,7 @@ export function createResonanceNodes(THREE, options = {}) {
         wasEchoing = true;
         echoTimer = 0;
       }
-      echoTimer -= clampedDt;
+      echoTimer -= elapsed;
       if (echoTimer <= 0) {
         refreshScore(phraseStep);
         trailFrom = phrase[phraseStep].index;
@@ -302,7 +303,7 @@ export function createResonanceNodes(THREE, options = {}) {
         trailDuration = phraseStep === 0 ? 0.65 : phrase[phraseStep].interval;
         echoTimer += trailDuration;
       }
-    } else if (wasEchoing && (echoTimer -= clampedDt) <= 0) {
+    } else if (wasEchoing && (echoTimer -= elapsed) <= 0) {
       wasEchoing = false;
       quietTime = 0;
       refreshScore();
