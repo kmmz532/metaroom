@@ -11,7 +11,7 @@
 // 設定は { colors: { 部分: '#rrggbb' }, choices: { 項目: 選択肢 }, hidden: [項目] } とし、標準と異なるものだけを持つ
 import * as THREE from 'three';
 import { materialsOf } from '@metaroom/avatar/avatar-textures.js';
-import { HAIRSTYLE_MORPHS, hairstyleChoice, hairstyleDeltas } from './hairstyle.js';
+import { HAIRSTYLE_MORPHS, cutBangsGeometry, hairstyleChoice, hairstyleDeltas } from './hairstyle.js';
 
 const COLOR = /^#[0-9a-f]{6}$/;
 const MAX_LENGTH = 2000;
@@ -333,7 +333,30 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     // The material program may already be compiled without morphs.
     for (const material of materialsOf(hair)) material.needsUpdate = true;
   }
+  // Blunt bangs are a separate mesh clipped from the original fringe.
+  let bangs = null;
+  if (hair?.isMesh && definition.choices.some((choice) => choice.id === 'hair')) {
+    const geometry = originalGeometry;
+    const attributes = {};
+    for (const [name, attribute] of Object.entries(geometry.attributes))
+      attributes[name] = { array: attribute.array, itemSize: attribute.itemSize };
+    const cut = cutBangsGeometry(
+      geometry.attributes.position.array, geometry.index.array, attributes);
+    const bangsGeometry = new THREE.BufferGeometry();
+    for (const [name, { array, itemSize }] of Object.entries(cut.attributes))
+      bangsGeometry.setAttribute(name, new THREE.BufferAttribute(array, itemSize));
+    bangsGeometry.setIndex(new THREE.BufferAttribute(cut.index, 1));
+    bangs = new THREE.SkinnedMesh(bangsGeometry, hair.material);
+    bangs.name = 'Bangs';
+    bangs.frustumCulled = false;
+    if (hair.isSkinnedMesh) bangs.bind(hair.skeleton, hair.bindMatrix);
+    hair.parent?.add(bangs);
+  }
+  const applyBangs = (next) => {
+    if (bangs) bangs.visible = (next.choices.hair ?? 'standardHair') === 'parallelHair';
+  };
   applyShape(value);
+  applyBangs(value);
   return {
     get value() {
       return value;
@@ -342,6 +365,7 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     set(next) {
       value = cleanCustomValue(definition, next);
       applyShape(value);
+      applyBangs(value);
       invalidate();
       running ??= paint()
         .catch((error) => {
@@ -357,6 +381,10 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       disposed = true;
       if (hair?.morphTargetDictionary?.bangs_parallel !== undefined)
         hair.morphTargetInfluences[hair.morphTargetDictionary.bangs_parallel] = 0;
+      if (bangs) {
+        bangs.parent?.remove(bangs);
+        bangs.geometry.dispose();
+      }
       if (hair && originalGeometry && hair.geometry !== originalGeometry) {
         hair.geometry.dispose();
         hair.geometry = originalGeometry;

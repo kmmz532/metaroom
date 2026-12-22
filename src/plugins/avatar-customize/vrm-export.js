@@ -1,7 +1,7 @@
 import { cleanCustomValue, customizationPalette, recolorPixels } from './model.js';
 import { compactVrm } from './vrm-compact.js';
 import { applyShape } from './vrm-shape.js';
-import { HAIRSTYLE_MORPHS, hairstyleChoice, hairstyleDeltas } from './hairstyle.js';
+import { HAIRSTYLE_MORPHS, cutBangsGeometry, hairstyleChoice, hairstyleDeltas } from './hairstyle.js';
 
 const GLB = 0x46546c67;
 const JSON_CHUNK = 0x4e4f534a;
@@ -146,6 +146,10 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
   const source = model.extras?.customize;
   if (!source?.zones) throw new Error('VRM has no customization');
   const definition = { choices: [], toggles: [], ...source };
+  const isDefault = ['top', 'bottom', 'eyes'].every((id) =>
+    definition.choices.some((choice) => choice.id === id));
+  if (isDefault && !definition.choices.some((choice) => choice.id === 'hair'))
+    definition.choices = [...definition.choices, hairstyleChoice()];
   const settings = cleanCustomValue(definition, value);
   const views = model.bufferViews.map(({ byteOffset = 0, byteLength }) => binary.subarray(byteOffset, byteOffset + byteLength));
   const chunks = [binary];
@@ -161,42 +165,50 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
   }
   // Generated hairstyles: add the choice and morph targets the runtime uses.
   const hairNode = model.nodes.find((node) => node.name === 'Hair' && node.mesh !== undefined);
-  const isDefault = ['top', 'bottom', 'eyes'].every((id) =>
-    definition.choices.some((choice) => choice.id === id));
-  if (hairNode && isDefault && settings.choices.hair === 'parallelHair' &&
-      !definition.choices.some((choice) => choice.id === 'hair')) {
-    definition.choices = [...definition.choices, hairstyleChoice()];
+  if (hairNode && isDefault && settings.choices.hair === 'parallelHair') {
     const mesh = model.meshes[hairNode.mesh];
     const primitive = mesh.primitives[0];
-    const accessor = model.accessors[primitive.attributes.POSITION];
-    const view = model.bufferViews[accessor.bufferView];
-    const offset = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
-    const stride = view.byteStride ?? 12;
-    const positions = new Float32Array(accessor.count * 3);
     const sourceView = new DataView(binary.buffer, binary.byteOffset);
-    for (let i = 0; i < accessor.count; i++)
-      for (let axis = 0; axis < 3; axis++)
-        positions[i * 3 + axis] = sourceView.getFloat32(offset + i * stride + axis * 4, true);
-    const normalAccessor = model.accessors[primitive.attributes.NORMAL];
-    const normals = new Float32Array(accessor.count * 3);
-    if (normalAccessor) {
-      const normalView = model.bufferViews[normalAccessor.bufferView];
-      const normalOffset = (normalView.byteOffset ?? 0) + (normalAccessor.byteOffset ?? 0);
-      const normalStride = normalView.byteStride ?? 12;
+    const readAttribute = (name) => {
+      const accessor = model.accessors[primitive.attributes[name]];
+      const view = model.bufferViews[accessor.bufferView];
+      const offset = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+      const itemSize = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[accessor.type];
+      const componentSize = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }[accessor.componentType];
+      const stride = view.byteStride ?? itemSize * componentSize;
+      const array = new Float32Array(accessor.count * itemSize);
       for (let i = 0; i < accessor.count; i++)
-        for (let axis = 0; axis < 3; axis++)
-          normals[i * 3 + axis] =
-            sourceView.getFloat32(normalOffset + i * normalStride + axis * 4, true);
-    }
-    const appendAccessor = (data) => model.accessors.push({
-      bufferView: append(new Uint8Array(data.buffer)),
-      componentType: 5126,
-      count: accessor.count,
-      type: 'VEC3'
+        for (let k = 0; k < itemSize; k++) {
+          const at = offset + i * stride + k * componentSize;
+          array[i * itemSize + k] = accessor.componentType === 5126
+            ? sourceView.getFloat32(at, true)
+            : accessor.componentType === 5121
+              ? sourceView.getUint8(at) / (accessor.normalized ? 255 : 1)
+              : sourceView.getUint16(at, true);
+        }
+      return { array, itemSize, count: accessor.count };
+    };
+    const attributes = {};
+    for (const name of Object.keys(primitive.attributes)) attributes[name] = readAttribute(name);
+    const positions = attributes.POSITION.array;
+    const indexAccessor = model.accessors[primitive.indices];
+    const indexView = model.bufferViews[indexAccessor.bufferView];
+    const indexOffset = (indexView.byteOffset ?? 0) + (indexAccessor.byteOffset ?? 0);
+    const indices = new Uint32Array(indexAccessor.count);
+    for (let i = 0; i < indexAccessor.count; i++)
+      indices[i] = indexAccessor.componentType === 5125
+        ? sourceView.getUint32(indexOffset + i * 4, true)
+        : sourceView.getUint16(indexOffset + i * 2, true);
+    const appendAccessor = (data, type = 'VEC3', componentType = 5126) => model.accessors.push({
+      bufferView: append(new Uint8Array(data.buffer, data.byteOffset, data.byteLength)),
+      componentType,
+      count: data.length / ({ SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[type]),
+      type
     }) - 1;
+    // Morph tucking the original fringe below the cut line into the head.
     primitive.targets = [
       ...(primitive.targets ?? []),
-      ...hairstyleDeltas(positions, normals).map((delta) => ({
+      ...hairstyleDeltas(positions).map((delta) => ({
         POSITION: appendAccessor(delta.position),
         NORMAL: appendAccessor(delta.normal)
       }))
@@ -204,6 +216,25 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
     mesh.extras = { ...mesh.extras, targetNames: [...(mesh.extras?.targetNames ?? []), ...HAIRSTYLE_MORPHS] };
     mesh.weights = [...(mesh.weights ?? []), ...HAIRSTYLE_MORPHS.map(() => 0)];
     hairNode.weights = [...(hairNode.weights ?? []), ...HAIRSTYLE_MORPHS.map(() => 0)];
+    // Separate bangs mesh clipped from the original fringe.
+    const cut = cutBangsGeometry(positions, indices, attributes);
+    const bangsAttributes = {};
+    for (const [name, { array, itemSize }] of Object.entries(cut.attributes))
+      bangsAttributes[name] = appendAccessor(array, ['SCALAR', 'VEC2', 'VEC3', 'VEC4'][itemSize - 1]);
+    const bangsMesh = model.meshes.push({
+      name: 'Bangs',
+      primitives: [{
+        attributes: bangsAttributes,
+        indices: appendAccessor(cut.index, 'SCALAR', 5125),
+        material: primitive.material
+      }]
+    }) - 1;
+    const bangsNode = model.nodes.push({
+      name: 'Bangs', mesh: bangsMesh, skin: hairNode.skin
+    }) - 1;
+    const parent = model.nodes.find((node) => node.children?.includes(model.nodes.indexOf(hairNode)));
+    if (parent) parent.children.push(bangsNode);
+    else model.scenes[model.scene ?? 0].nodes.push(bangsNode);
   }
   const hidden = applyShape(model, definition, settings, (index) => views[index], append);
   useFloatUvs(model, binary, append);
