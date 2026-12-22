@@ -342,8 +342,18 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     const distance = from.distanceTo(centre);
     const ray = new THREE.Raycaster(from, centre.clone().sub(from).normalize(), 0, distance - 0.3);
     ray.camera = view.camera;
+    // 近くのメッシュだけ判定する（全シーン判定は重い）
+    if (!hiddenOccluders.meshes) {
+      hiddenOccluders.meshes = [];
+      scene.traverse((object) => { if (object.isMesh) hiddenOccluders.meshes.push(object); });
+    }
+    const near = hiddenOccluders.meshes.filter((object) => {
+      const at = new THREE.Vector3();
+      object.getWorldPosition(at);
+      return at.distanceTo(centre) < distance + 2;
+    });
     const now = new Set();
-    for (const hit of ray.intersectObject(scene, true)) {
+    for (const hit of ray.intersectObjects(near, false)) {
       let node = hit.object;
       let own = false;
       while (node) { if (node === avatar.root) { own = true; break; } node = node.parent; }
@@ -351,7 +361,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     }
     for (const object of hiddenOccluders) if (!now.has(object)) { object.visible = true; hiddenOccluders.delete(object); }
     for (const object of now) { object.visible = false; hiddenOccluders.add(object); }
-  }, 250);
+  }, 500);
   dialog.onDialogClose(() => {
     clearInterval(occluderTimer);
     for (const object of hiddenOccluders) object.visible = true;
