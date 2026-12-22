@@ -2,19 +2,13 @@
 
 標準アバター4体（Kernel / Shell / Pixel / Voxel）が対象で、PC 向けと Quest（Android）向けの2種類を書き出せる。MetaRoom で選んだ衣装・目・部位・色を初期状態にする。VRChat の Expressions Menu では上半身、下半身、目、前髪、部位の表示を切り替えられ、「Colors / 色」から各色の部分の色相をラジアルで回せる（初期位置が MetaRoom の色）。各選択は保存・同期される。色のパラメータは 256 ビットの予算内に収め、着ている部分を優先する。ペイントは部分の色に染まる。
 
-1. Metaroom の「アバター → VRChat向けに書き出す」から PC版またはQuest版の **Unity導入ZIP** を保存する。ZIPにはVRM、生成用JSON、Metaroom専用Unity Packageが入る。
-2. ZIPを展開し、VRChat Creator Companion の Avatar プロジェクトに VRChat Avatars SDK 3.10.7 と UniVRM 0.128.1 を導入する（Unity 2022.3.22f1）。
-3. Unity の **Window → Package Manager → + → Add package from disk...** から、展開先の `UnityPackage/package.json` を選ぶ。Unity FBX Exporter 5.1.1 はパッケージ依存として導入される。手動で `Assets/Editor` にC#ファイルをコピーする必要はない。
-4. Unity の **MetaRoom → Generate VRChat Avatar Package** を選び、ZIP内の生成用JSONと出力先の `.unitypackage` を指定する。生成先に `Avatar.unity`、`Avatar.prefab`、`Avatar.fbx` が作成され、出力先の隣に完成版 `.complete.zip` が作成される。完成版ZIPにはVRM、生成JSON、FBX、unitypackageが含まれる。FBXはUnity FBX ExporterのHumanoid非対応を避けるため、Humanoid Animatorを外したGenericスケルトンとしてバイナリ形式・テクスチャ埋め込みで書き出す。VRChat用のHumanoid設定・表情・PhysBone等はunitypackage側に保持され、FBX単体をVRChat用完成アバターとして扱うものではない。
+1. Metaroom の「アバター → VRChat向けに書き出す」から PC版またはQuest版の **Unity導入ZIP** を保存する。VRMと生成用JSON、Metaroom専用Unity Packageが入る。
+2. VRChat Creator Companion で **Avatarプロジェクト** を作成し、Unity 2022.3.22f1で開く。VRChat Avatars SDK 3.10.7 はVCCが管理する。
+3. Unity の **Window → Package Manager → + → Add package from disk...** から、展開先の `UnityPackage/package.json` を選ぶ。UniVRM 0.128.1 はパッケージ依存として自動導入される。C#ファイルの手動配置やFBX Exporterの追加は不要。
+4. Unity の **MetaRoom → Generate VRChat Avatar** を選び、ZIP内の `.metaroom-vrc.json` を指定する。アバターのPrefabとSceneが `Assets/Metaroom/Avatars/<アバター名>/` に直接生成され、Sceneが開き、アバターが選択され、VRChat SDK Control Panelも開く。
+5. VRChatにログインし、SDK Builderで内容を確認して **Build & Publish** を実行する。Quest版も公開する場合は、同じBlueprint IDを使ってAndroid向けにアップロードする。
 
-Unity Editor のバッチ実行にも対応する。SDK と UniVRM を導入済みの VCC プロジェクトにツールを置き、次の形式で実行する（Windows の例）。
-
-```powershell
-Unity.exe -batchmode -quit -projectPath "C:\VCC\AvatarProject" -executeMethod MetaRoom.VrcExporter.GenerateFromCommandLine -metaroomInput "C:\input\avatar.metaroom-vrc.json" -metaroomOutput "C:\output\avatar.unitypackage" -logFile "C:\output\unity-export.log"
-```
-
-UPM package はソース形式で同梱され、VRChat SDK と UniVRM はライセンス・配布形態の都合で同梱しない。Unity導入ZIPはUnityでの生成に必要な入力とExporterをまとめたもの。Unity Editorで生成後、FBX・unitypackage・VRM・生成JSONをまとめた完成版 `.complete.zip` が出力される。FBXはGenericリグで、Humanoid Avatar設定は含まない。このコマンドは Unity Editor で C# をコンパイルした後に Exporter を実行する。現行リポジトリの GitHub Actions は Node の lint / test のみで、Unity Editor・VCC・SDK のライセンス環境を持たないため、Unity コンパイルや SDK Builder を CI で実行したとは扱わない。外部の VCC 検証プロジェクトと Unity ライセンスを用意できた場合に、上記コマンドを専用 CI に接続する。
-5. 別の VCC Avatar プロジェクトで使う場合は、VRChat SDK と UniVRM を導入したうえで生成した `.unitypackage` を取り込む。シーンを開き、SDK Builder でエラーと警告を確認し、**Build & Test** で服装・目・前髪の切り替え、色の変更、髪・スカートの揺れを確認する。
+生成処理はVCCプロジェクト内で完結する。VRChatアップロードに不要な中間FBX・unitypackage・Complete ZIPは生成しない。これらを手作業で取り込む工程も不要。
 
 色の部分を持つマテリアルは、生成時に作るマスク付きシェーダー（MetaRoom/ZoneColor）を使う。MToon の互換性は次のとおり。
 
