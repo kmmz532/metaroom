@@ -73,6 +73,11 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
 
   const bundle = await createVrcInput({ source: new Blob([bytes]), value, definition: source, name: 'Voxel', label, encodeTexture });
   const exported = readModel(Buffer.from(bundle.vrm, 'base64'));
+  // Unity/UniVRM uses generic "Model N" names when VRM 0.x glTF material
+  // names are absent; the exporter must restore the canonical VRM names.
+  for (const { name } of bundle.materials)
+    assert.ok(exported.materials.some((material) => material.name === name),
+      `exported VRM keeps customization material name: ${name}`);
   assert.ok(exported.nodes.some(({ name, mesh }) => name === 'Jacket' && Number.isInteger(mesh)));
   assert.ok(exported.nodes.some(({ name, mesh }) => name === 'Kimono' && Number.isInteger(mesh)));
   assert.ok(exported.meshes.find(({ name }) => name === 'Face').extras.targetNames.includes('eyes_narrower'));
