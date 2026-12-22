@@ -249,7 +249,10 @@ async function loadPixels(layer, texture) {
     colorSpaceConversion: 'none',
     premultiplyAlpha: 'none'
   });
-  const { width, height } = image;
+  // 大きいテクスチャの再アップロードで固まらないよう、上限を設ける
+  const scale = Math.min(1, 1024 / Math.max(image.width, image.height));
+  const width = Math.max(1, Math.round(image.width * scale));
+  const height = Math.max(1, Math.round(image.height * scale));
   const mask = readPixels(image, width, height);
   image.close();
   return { width, height, mask, pixels: readPixels(texture.image, width, height) };

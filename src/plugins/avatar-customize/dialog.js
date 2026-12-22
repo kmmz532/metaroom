@@ -258,7 +258,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
       stroke.points.push(point);
       // 反映は間引く（毎回テクスチャ全体を塗り直すと重い）
       const now = performance.now();
-      if (now - lastPaintChange > 33) {
+      if (now - lastPaintChange > 80) {
         lastPaintChange = now;
         change((value) => { value.paint = [...value.paint.slice(0, -1), stroke]; });
       }
