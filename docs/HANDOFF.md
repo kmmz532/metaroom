@@ -1,3 +1,5 @@
+2026-12-22: VRM→VRChat の MaterialValueBinding 監査を継続。UniVRM の `_ST_S` / `_ST_T` を Unity のテクスチャプロパティ `.scale.x/y`・`.offset.x/y` カーブへ変換する実装と回帰チェックを追加し、CI（lint / core / sample）と Pages deploy が成功。Unity Editor のコンパイル・SDK Builder・Build & Test は未実施で、実アバターでの見た目/再生は未検証。
+
 2026-12-21: V2-08のHost離脱処理を実装（Muse）。endpointに close を追加し未応答要求を host-left で確定、以後の要求を拒否。基準World P2Pでは切断・Host変更を検出してトースト通知。Nodeテストで確認、実機離脱は未検証。
 
 2026-12-21: ai-test-roomテストを剪定（Muse）。展示総当たりの反復を6回×30フレームから3回×10フレームへ減らし（このファイル単体 約92秒→約6秒）、ソース文字列grep・階段段数の固定値・テーブル寸法の固定値といった実装固定型の検証を削除。挙動検証（到達可能性、入口開放、購入フロー、言語キー）は維持。
