@@ -179,8 +179,12 @@ namespace MetaRoom
                 }
 
                 VRCAvatar avatar;
+                string thumbnailPath = null;
                 if (string.IsNullOrEmpty(pipeline.blueprintId))
                 {
+                    thumbnailPath = EditorUtility.OpenFilePanel(
+                        "Choose a square VRChat avatar thumbnail (required for the first upload)", "", "png,jpg,jpeg");
+                    if (string.IsNullOrEmpty(thumbnailPath)) return;
                     avatar = await VRCApi.CreateAvatarRecord(new VRCAvatar
                     {
                         Name = root.name,
@@ -205,7 +209,7 @@ namespace MetaRoom
                         throw new InvalidOperationException("The signed-in VRChat account does not own this avatar.");
                 }
 
-                await builder.BuildAndUpload(root, avatar, null, CancellationToken.None);
+                await builder.BuildAndUpload(root, avatar, thumbnailPath, CancellationToken.None);
                 EditorUtility.SetDirty(pipeline);
                 if (!string.IsNullOrEmpty(linkId)) SaveLinkedBlueprintId(linkId, pipeline.blueprintId);
                 PersistPipelineManager(root, pipeline);
