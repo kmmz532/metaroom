@@ -460,10 +460,12 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       cutGeometry.boundingBox = originalGeometry.boundingBox?.clone() ?? null;
       cutGeometry.boundingSphere = originalGeometry.boundingSphere?.clone() ?? null;
     }
-    hair.geometry = wanted ? cutGeometry : originalGeometry;
-    hair.frustumCulled = false;
-    for (const material of [hair.material].flat()) material.needsUpdate = true;
-    hair.updateMorphTargets();
+    const target = wanted ? cutGeometry : originalGeometry;
+    if (hair.geometry !== target) {
+      hair.geometry = target;
+      hair.frustumCulled = false;
+      hair.updateMorphTargets();
+    }
   };
   applyShape(value);
   applyBangs(value);
