@@ -54,7 +54,7 @@ export function createResonanceNodes(THREE, options = {}) {
     ctx.font = '28px sans-serif';
     ctx.fillText('by Gemini', plateCanvas.width / 2, 110);
     ctx.font = '20px sans-serif';
-    ctx.fillText('Walk to play; listen twice, then start anew', plateCanvas.width / 2, 140);
+    ctx.fillText('Walk to play; extend within 8s after echo', plateCanvas.width / 2, 140);
   }
 
   const plateTexture = staticCanvasTexture(plateCanvas);
@@ -100,8 +100,8 @@ export function createResonanceNodes(THREE, options = {}) {
       if (activeVoices.size >= voiceLimit) {
         // Prefer the visitor's newest note over the quiet tail of the oldest.
         const oldest = activeVoices.values().next().value;
-        oldest.stop();
         activeVoices.delete(oldest);
+        try { oldest.stop(); } catch { /* already stopped */ }
       }
       const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
@@ -213,9 +213,8 @@ export function createResonanceNodes(THREE, options = {}) {
     if (!fromMemory) node.cooldown = 0.45;
     if (!fromMemory) {
       node.memory = 1.0;
-      // Once the echo has finished, a new note begins a new composition.
-      // During playback, visitors can still interrupt and extend the phrase.
-      if (echoRemaining === 0 && !wasEchoing) phrase.length = 0;
+      // Allow a short editing window after the echo; longer pauses start anew.
+      if (echoRemaining === 0 && !wasEchoing && quietTime >= 8) phrase.length = 0;
       // Preserve the interval from the previous note, bounded for a playable loop.
       phrase.push({ index, interval: phrase.length ? Math.max(0.45, Math.min(1.5, quietTime)) : 0.65 });
       if (phrase.length > phraseLimit) phrase.shift();
