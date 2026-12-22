@@ -178,5 +178,19 @@ export function buildLayout({ x, z, box, material }) {
       }
     }
   }
+  // Botanical frieze at the entrance: a glimpse of the garden carried indoors.
+  // Wall-mounted relief stays above the walking space and clear of the portal.
+  const botanicalStem = material(0x718d70);
+  const botanicalLeaf = material(0x9ab58a);
+  for (const centerX of [-3.8, 3.8]) {
+    box(centerX, 2.15, 5.91, 2.4, 0.86, 0.06, plaque);
+    box(centerX, 2.15, 5.86, 0.045, 0.62, 0.035, botanicalStem);
+    for (let i = 0; i < 4; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const leaf = box(centerX + side * 0.22, 1.94 + i * 0.14,
+        5.84, 0.42, 0.10, 0.035, botanicalLeaf);
+      leaf.rotation.z = side * 0.48;
+    }
+  }
   return partitions;
 }
