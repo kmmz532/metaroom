@@ -24,6 +24,7 @@ import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplay
 import surprised from './plugins/surprised/index.js';
 import pwaUpdate from './plugins/pwa-update/index.js';
 import sampleWorld from './plugins/sample-world/index.js';
+import trolley, { lang as trolleyLang } from './plugins/trolley/index.js';
 import { GATE_SITES } from './rooms/garden/gate-sites.js';
 import { FAMBIA_FACTORY_AREA, FAMBIA_FACTORY_ORIGIN } from './rooms/fambia-factory/index.js';
 import assets, { shaders } from 'virtual:metaroom-assets';
@@ -54,7 +55,8 @@ const app = createMetaroom({
     worldLinkLang,
     aiCompanionLang,
     hotelLang,
-    paintLang
+    paintLang,
+    trolleyLang
   ],
   background: 0x1f2937,
   keys: { load: () => loadPref('sample:keys', {}), save: (value) => savePref('sample:keys', value) }
@@ -96,6 +98,7 @@ for (const element of document.querySelectorAll('[data-t-placeholder]'))
 
 host.use(sampleWorld());
 const { roomGroup, gardenGroup, garden, gates, exitOf, seats, surfaceAt, CEILING } = host.plugins.get('sample-world');
+host.use(trolley({ group: gardenGroup, seats: garden.seats }));
 // ---- エモート（emotes プラグイン。メニューから選ぶ） ----
 host.use(emotes());
 // 自分と参加者の足音（audio プラグイン）

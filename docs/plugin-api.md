@@ -559,7 +559,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | `spawn` | 初期位置 `[x, y, z]` |
 | `ceiling` | 天井の高さ（m） |
 | `world` | `createMovement` の `world`（`clampToArea`・`colliders`・`supports`） |
-| `seats` | 座れる椅子の一覧を返す関数 |
+| `seats` | 座れる椅子の一覧を返す関数。座席の `x` / `wz` / `faceYaw` を毎フレーム書き換えると、座ったアバターが追従する（乗り物用。例: sample/plugins/trolley） |
 | `bounds` | 写真のカメラとカメラを収める範囲 `{ minX, maxX, minZ, maxZ }` を返す関数 |
 | `clampCamera` | カメラの位置を収める処理。省略すると `bounds` と天井から求める |
 | `blocked` | 部屋の操作を止める間（メニューなど）に `true` を返す関数。`app.modal` で画面を開いている間（ダイアログを含む）は常に止める |

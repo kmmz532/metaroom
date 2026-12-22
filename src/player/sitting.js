@@ -201,6 +201,7 @@ export function createSitting({
       }
       case 'seated':
         if (wantsToMove) standUp();
+        else placeOnSitCurve(1); // 動く座席（乗り物）に追従する
         return false;
       case 'rise':
         sitState.t = Math.min(1, sitState.t + dt / RISE_DURATION);
