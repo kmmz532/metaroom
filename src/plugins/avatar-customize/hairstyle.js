@@ -35,7 +35,7 @@ function cutLine(x, { min, max }) {
   const width = max[0] - min[0];
   const centre = (min[0] + max[0]) / 2;
   const side = smooth(width * 0.19, width * 0.31, Math.abs(x - centre));
-  return max[1] - 0.23 - 0.07 * side;
+  return max[1] - 0.23 - 0.18 * side;
 }
 
 const isFront = (z, { min }) => z < min[2] + 0.17;
