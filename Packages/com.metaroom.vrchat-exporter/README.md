@@ -1,27 +1,28 @@
-# Metaroom VRChat Exporter (Unity package)
+# Metaroom VRChat Exporter
 
-This package installs the Metaroom Editor exporter menu and command-line entry point.
+This package generates VRChat-ready avatar assets directly inside an existing VCC Avatar project.
 
 ## Requirements
 
 - Unity 2022.3.22f1
-- VRChat Avatars SDK 3.10.7
-- UniVRM 0.x (tested target: 0.128.1)
-
-The VRChat SDK and UniVRM are intentionally not bundled. Install them in the VCC Avatar project first. Unity FBX Exporter 5.1.1 is installed automatically as a package dependency.
+- VRChat Creator Companion Avatar project with VRChat Avatars SDK 3.10.7
+- UniVRM 0.128.1 (installed automatically as a package dependency)
 
 ## Install
 
-1. Extract the Complete ZIP.
-2. In Unity, open **Window → Package Manager**.
-3. Click **+ → Add package from disk...**.
-4. Select this package's `package.json`.
-5. Select **MetaRoom → Generate VRChat Avatar Package**.
+1. Extract the Metaroom Unity setup ZIP.
+2. Open the VCC Avatar project in Unity.
+3. Open **Window → Package Manager → + → Add package from disk...**.
+4. Select the package's `UnityPackage/package.json`. UniVRM dependencies are resolved automatically.
 
-No manual copying into `Assets/Editor` is required.
+No manual C# copying or FBX Exporter installation is required.
 
-## Generate
+## Generate and upload
 
-Choose the `.metaroom-vrc.json` file from the ZIP and an output path for the generated `.unitypackage`. The exporter creates an Avatar scene and prefab in the Unity project.
+1. Choose **MetaRoom → Generate VRChat Avatar**.
+2. Select the `.metaroom-vrc.json` file from the extracted ZIP.
+3. The exporter creates the avatar prefab and scene under `Assets/Metaroom/Avatars/<AvatarName>`.
+4. The generated scene is opened, the avatar is selected, and the VRChat SDK Control Panel is opened.
+5. Sign in if needed, check the avatar, then choose **Build & Publish**.
 
-The ZIP contains generation data and the installer package; it does not contain a prebuilt Unity scene or final `.unitypackage`. Those require Unity Editor, VRChat SDK and UniVRM to generate.
+The exporter prepares the avatar directly in the VCC project. An intermediate FBX or `.unitypackage` is not required for VRChat upload.
