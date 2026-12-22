@@ -8,7 +8,9 @@ const KEY_SPEED = 350; // WASD で動かす速さ（px/秒）
 const KEYS = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [1, 0], KeyD: [-1, 0] };
 
 // 背景での操作を受け付ける。戻り値は取り消す関数
-function bindViewControls(element, { view, rotate }) {
+// claimPointer(e) が { move, up, cancel } を返したら、その1本指は回転ではなく
+// そちらが使う（ペイントなど）。2本目が触れたら cancel してピンチに切り替える
+function bindViewControls(element, { view, rotate, claimPointer = null }) {
   const abort = new AbortController();
   const listen = (target, type, fn, options) => target.addEventListener(type, fn, { signal: abort.signal, ...options });
   const outside = (e) => {
@@ -18,12 +20,25 @@ function bindViewControls(element, { view, rotate }) {
   const pointers = new Map();
   listen(element, 'pointerdown', (e) => {
     if (e.target !== element || !outside(e)) return;
+    e.preventDefault();
     element.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: e.button === 2 });
+    // 2本目が触れたら、1本目の占有（ペイントなど）は取り消してピンチにする
+    for (const pointer of pointers.values()) {
+      pointer.claim?.cancel();
+      pointer.claim = null;
+    }
+    const claim = pointers.size === 0 ? claimPointer?.(e) : null;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: e.button === 2, claim });
   });
   listen(element, 'pointermove', (e) => {
     const pointer = pointers.get(e.pointerId);
     if (!pointer) return;
+    if (pointer.claim) {
+      pointer.claim.move(e);
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      return;
+    }
     const dx = e.clientX - pointer.x;
     const dy = e.clientY - pointer.y;
     const other = [...pointers.values()].find((p) => p !== pointer);
@@ -38,7 +53,13 @@ function bindViewControls(element, { view, rotate }) {
     pointer.y = e.clientY;
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
-    listen(element, type, (e) => pointers.delete(e.pointerId));
+    listen(element, type, (e) => {
+      const pointer = pointers.get(e.pointerId);
+      if (!pointer) return;
+      pointers.delete(e.pointerId);
+      if (type === 'pointerup') pointer.claim?.up(e);
+      else pointer.claim?.cancel();
+    });
   listen(element, 'contextmenu', (e) => {
     if (outside(e)) e.preventDefault();
   });
@@ -86,7 +107,7 @@ function bindViewControls(element, { view, rotate }) {
 }
 
 // part: 最初に見る部分（view-camera.js の BODY_PARTS）
-export function openBesideAvatar({ dialog, t, title, body, view, rotate, part = 'full', target = null }) {
+export function openBesideAvatar({ dialog, t, title, body, view, rotate, part = 'full', target = null, claimPointer = null }) {
   const { mode, yaw, pitch } = view.state;
   const text = (key) => t(`metaroom.bodyView.${key}`);
   const parts = el('div', 'side-dialog-parts');
@@ -113,7 +134,7 @@ export function openBesideAvatar({ dialog, t, title, body, view, rotate, part = 
   fit();
   view.focusBody(part);
   window.addEventListener('resize', fit);
-  const unbind = bindViewControls(dialog.element, { view, rotate });
+  const unbind = bindViewControls(dialog.element, { view, rotate, claimPointer });
   dialog.onDialogClose(() => {
     unbind();
     window.removeEventListener('resize', fit);

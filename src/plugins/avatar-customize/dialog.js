@@ -324,61 +324,62 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, h
     }
     return true;
   };
-  const activePointers = new Set();
-  const onPaintDown = (event) => {
-    activePointers.add(event.pointerId);
-    if (activePointers.size > 1) { stroke = null; return; } // ピンチ拡大を優先
-    if (shown !== paintPanel || event.button !== 0) return;
-    if (event.target.closest?.('.side-dialog, button, input')) return;
-    if (paintAt(event)) {
-      lastPaintAt = { x: event.clientX, y: event.clientY };
-      event.preventDefault();
-      event.stopPropagation();
-    }
-  };
+  // ペイントタブでは、背景の1本指は回転ではなくペイントが使う。
+  // 回転側（side-dialog）がポインタを所有し、2本目が触れたら cancel して
+  // ピンチ拡大に切り替える。window の capture で取り合うと、回転側の
+  // setPointerCapture と競合してタッチで塗れなくなる
   let lastPaintAt = null;
   let pendingMove = null;
-  const onPaintMove = (event) => {
-    if (!stroke || !(event.buttons & 1)) return;
-    // フレーム単位にまとめる（moveごとの判定は重い）
-    pendingMove = event;
-    if (onPaintMove.scheduled) { event.preventDefault(); return; }
-    onPaintMove.scheduled = true;
-    requestAnimationFrame(() => {
-      onPaintMove.scheduled = false;
-      const event = pendingMove;
-      pendingMove = null;
-      if (!event || !stroke) return;
-    // 細い部位（髪など）でも途切れないよう、画面上で細かく補間する
-    if (lastPaintAt) {
-      const steps = Math.ceil(Math.hypot(event.clientX - lastPaintAt.x, event.clientY - lastPaintAt.y) / 24);
-      for (let step = 1; step < steps; step++)
-        paintAt({
-          clientX: lastPaintAt.x + (event.clientX - lastPaintAt.x) * step / steps,
-          clientY: lastPaintAt.y + (event.clientY - lastPaintAt.y) * step / steps
-        });
-    }
-    paintAt(event);
+  let moveScheduled = false;
+  const claimPaintPointer = (event) => {
+    if (shown !== paintPanel || event.button !== 0) return null;
+    const pickingOnly = picking;
+    paintAt.targets = null; // 髪型変更などでメッシュが替わっていることがある
+    const hit = paintAt(event);
+    console.warn('[paint] down', hit ? 'hit' : 'miss', pickingOnly ? 'eyedropper' : 'brush');
     lastPaintAt = { x: event.clientX, y: event.clientY };
-    });
-    event.preventDefault();
-    event.stopPropagation();
+    const strokesBefore = customization.value.paint?.length ?? 0;
+    return {
+      move: (event) => {
+        if (pickingOnly || !(event.buttons & 1)) return;
+        // フレーム単位にまとめる（moveごとの判定は重い）
+        pendingMove = event;
+        if (moveScheduled) return;
+        moveScheduled = true;
+        requestAnimationFrame(() => {
+          moveScheduled = false;
+          const event = pendingMove;
+          pendingMove = null;
+          if (!event) return;
+          // 細い部位（髪など）でも途切れないよう、画面上で細かく補間する
+          if (lastPaintAt) {
+            const steps = Math.ceil(Math.hypot(event.clientX - lastPaintAt.x, event.clientY - lastPaintAt.y) / 24);
+            for (let step = 1; step < steps; step++)
+              paintAt({
+                clientX: lastPaintAt.x + (event.clientX - lastPaintAt.x) * step / steps,
+                clientY: lastPaintAt.y + (event.clientY - lastPaintAt.y) * step / steps
+              });
+          }
+          paintAt(event);
+          lastPaintAt = { x: event.clientX, y: event.clientY };
+        });
+      },
+      up: () => {
+        if (stroke) {
+          console.warn('[paint] stroke', stroke.material, stroke.color, stroke.mode ?? 'normal', stroke.points.length);
+          change((value) => { value.paint = [...value.paint.slice(0, -1), stroke]; });
+        }
+        stroke = null;
+        lastPaintAt = null;
+      },
+      // ピンチに切り替わったときは、この指で引いた分を取り消す
+      cancel: () => {
+        if (stroke) change((value) => { value.paint = value.paint.slice(0, strokesBefore); });
+        stroke = null;
+        lastPaintAt = null;
+      }
+    };
   };
-  const onPaintUp = (event) => {
-    activePointers.delete(event?.pointerId);
-    if (stroke) {
-      console.warn('[paint] stroke', stroke.material, stroke.color, stroke.mode ?? 'normal', stroke.points.length);
-      change((value) => { value.paint = [...value.paint.slice(0, -1), stroke]; });
-    }
-    stroke = null;
-    lastPaintAt = null;
-  };
-  window.addEventListener('pointerdown', onPaintDown, true);
-  window.addEventListener('pointermove', onPaintMove, true);
-  window.addEventListener('pointerup', onPaintUp, true);
-  // タッチが中断されると pointerup が来ない。残すと次のタッチが
-  // ピンチ扱いになって塗れなくなる
-  window.addEventListener('pointercancel', onPaintUp, true);
   // 対象より手前にある家具・壁・他アバターを隠す（閉じたら戻す）
   const hiddenOccluders = new Set();
   const occluderTimer = setInterval(() => {
@@ -416,15 +417,11 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, h
   dialog.onDialogClose(() => {
     clearInterval(occluderTimer);
     for (const object of hiddenOccluders) object.visible = true;
-    window.removeEventListener('pointerdown', onPaintDown, true);
-    window.removeEventListener('pointermove', onPaintMove, true);
-    window.removeEventListener('pointerup', onPaintUp, true);
-    window.removeEventListener('pointercancel', onPaintUp, true);
   });
 
   const title=t('avatarCustomize.title', { name: avatar.name });
   const opened = !view ? dialog.openDialog('avatar-customize',title,body)
-    : openBesideAvatar({ dialog, t, title, body, view, rotate, target });
+    : openBesideAvatar({ dialog, t, title, body, view, rotate, target, claimPointer: claimPaintPointer });
   // ペイント中は頭がカメラに追従すると塗りにくいので止める（閉じたら戻す）
   if (opened && hooks) {
     const releaseHeadLook = hooks.guard('player:head-look', () => shown !== paintPanel);
