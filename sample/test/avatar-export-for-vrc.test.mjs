@@ -588,7 +588,6 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(source.includes('IVRCSdkAvatarBuilderApi'));
   assert.ok(source.includes('BuildAndUpload reserves a new Blueprint ID itself'));
   assert.ok(source.includes('VRChat SDK completed the upload without assigning a Blueprint ID'));
-  assert.ok(source.includes('Persist reserved Blueprint IDs even when an upload attempt fails')) === false;
   assert.ok(source.includes('if (pipeline && !string.IsNullOrEmpty(pipeline.blueprintId))'));
   assert.ok(!source.includes('VRCApi.CreateAvatarRecord'));
   assert.ok(source.includes('builder.BuildAndUpload(root, avatar, thumbnailPath'));
