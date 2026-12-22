@@ -1,4 +1,4 @@
-import { cleanCustomValue, customizationPalette, recolorPixels, stampStroke } from './model.js';
+import { cleanCustomValue, createUvIslandMask, customizationPalette, recolorPixels, stampStroke } from './model.js';
 import { compactVrm } from './vrm-compact.js';
 import { applyShape } from './vrm-shape.js';
 import { cutHairGeometry, hairstyleChoice, PARALLEL_HAIR_NODE } from './hairstyle.js';
@@ -118,7 +118,44 @@ function recolorNeutral(pixels, mask, base) {
   }
 }
 
-async function bakeColors(model, binary, definition, colors, paint, append, encodeTexture, neutral = false) {
+// 材質を使うプリミティブの UV 三角形（ペイントを同じ島に閉じ込めるため）
+function uvTriangles(model, views, materialIndex) {
+  const read = (accessorIndex) => {
+    const accessor = model.accessors[accessorIndex];
+    const view = views[accessor.bufferView];
+    const itemSize = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[accessor.type];
+    const componentSize = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }[accessor.componentType];
+    const stride = model.bufferViews[accessor.bufferView].byteStride ?? itemSize * componentSize;
+    const data = new DataView(view.buffer, view.byteOffset, view.byteLength);
+    const values = new Float64Array(accessor.count * itemSize);
+    for (let i = 0; i < accessor.count; i++)
+      for (let k = 0; k < itemSize; k++) {
+        const at = (accessor.byteOffset ?? 0) + i * stride + k * componentSize;
+        values[i * itemSize + k] = accessor.componentType === 5126 ? data.getFloat32(at, true)
+          : accessor.componentType === 5125 ? data.getUint32(at, true)
+          : accessor.componentType === 5123
+            ? data.getUint16(at, true) / (accessor.normalized ? 65535 : 1)
+            : data.getUint8(at) / (accessor.normalized ? 255 : 1);
+      }
+    return values;
+  };
+  const triangles = [];
+  for (const mesh of model.meshes ?? [])
+    for (const primitive of mesh.primitives ?? []) {
+      if (primitive.material !== materialIndex || primitive.attributes?.TEXCOORD_0 === undefined) continue;
+      const uv = read(primitive.attributes.TEXCOORD_0);
+      const index = primitive.indices !== undefined ? read(primitive.indices) : null;
+      const total = index ? index.length : uv.length / 2;
+      for (let i = 0; i + 2 < total; i += 3)
+        for (let k = 0; k < 3; k++) {
+          const vertex = index ? index[i + k] : i + k;
+          triangles.push(uv[vertex * 2], uv[vertex * 2 + 1]);
+        }
+    }
+  return triangles;
+}
+
+async function bakeColors(model, binary, views, definition, colors, paint, append, encodeTexture, neutral = false) {
   const { base, target, changed } = customizationPalette(definition.zones, colors);
   const readImage = (index, type) => {
     const { byteOffset = 0, byteLength } = model.bufferViews[index];
@@ -144,7 +181,9 @@ async function bakeColors(model, binary, definition, colors, paint, append, enco
         if (neutral) recolorNeutral(pixels, mask, base);
         else recolorPixels(pixels, pixels.slice(), mask, base, target, changed);
         const basePixels = pixels.slice();
-        for (const stroke of strokes) stampStroke(pixels, width, height, stroke, basePixels);
+        const triangles = strokes.length ? uvTriangles(model, views, index) : [];
+        const uvMask = triangles.length ? createUvIslandMask(triangles, width, height) : null;
+        for (const stroke of strokes) stampStroke(pixels, width, height, stroke, basePixels, uvMask);
       });
     const source = model.images.length;
     model.images.push({ name: image.name, mimeType: 'image/png', bufferView: append(new Uint8Array(await png.arrayBuffer())) });
@@ -323,7 +362,7 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
   }
   const hidden = preserveChoices ? null : applyShape(model, definition, settings, (index) => views[index], append);
   useFloatUvs(model, binary, append);
-  await bakeColors(model, binary, definition, settings.colors, settings.paint, append, encodeTexture, neutralColors);
+  await bakeColors(model, binary, views, definition, settings.colors, settings.paint, append, encodeTexture, neutralColors);
   if (preserveChoices) return packVrm(model, chunks, length);
   delete model.extras.customize;
   // The thumbnail shows the original outfit; drop it when anything changed.

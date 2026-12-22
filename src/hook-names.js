@@ -69,6 +69,7 @@ export const KNOWN_HOOKS = new Set([
   'player:crouch-speed',
   'player:expression-items',
   'player:footstep',
+  'player:head-look',
   'player:height',
   'player:lie-down',
   'player:low-clearance',

@@ -414,6 +414,8 @@ export function createPlayer(
   function lookTarget() {
     const bones = avatar.bones;
     if (!bones?.head) return { yaw: 0, pitch: 0 };
+    // フック player:head-look（判定）で、カメラへの頭の追従を止められる（ペイント中など）
+    if (!hooks.check('player:head-look')) return { yaw: 0, pitch: 0 };
     if (firstPerson()) return sharedLook();
     if (movement.state.proneBlend > 0) return { yaw: 0, pitch: 0 };
     const point = poseOptions.lookAt?.() ?? null;
@@ -431,8 +433,8 @@ export function createPlayer(
     if (!firstPerson()) return { yaw: headLook.yaw, pitch: headLook.pitch };
     if (!avatar.bones?.head || movement.state.proneBlend > 0) return { yaw: 0, pitch: 0 };
     const wrap = (a) => THREE.MathUtils.euclideanModulo(a + Math.PI, Math.PI * 2) - Math.PI;
-    const yaw = tracked.head ? tracked.head.yaw : display.headLook ? wrap(view.state.yaw - group.rotation.y) : 0;
-    const pitch = tracked.head ? tracked.head.pitch : display.headLook ? view.state.pitch : 0;
+    const yaw = tracked.head ? tracked.head.yaw : display.headLook && hooks.check('player:head-look') ? wrap(view.state.yaw - group.rotation.y) : 0;
+    const pitch = tracked.head ? tracked.head.pitch : display.headLook && hooks.check('player:head-look') ? view.state.pitch : 0;
     return clampHeadLook(yaw, pitch);
   }
   // しゃがみ・走りのキーを、押している間だけ有効にするか（hold）、押すたびに切り替えるか（toggle）

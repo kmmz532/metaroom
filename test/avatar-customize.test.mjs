@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {
   cleanCustomValue,
   createCustomizer,
+  createUvIslandMask,
   readCustomValue,
   recolorPixels,
   stampStroke,
@@ -220,6 +221,30 @@ test('ペイントは UV の v が小さい側（画像の上側）に描く', (
   const at = (x, y) => data[(y * width + x) * 4];
   assert.equal(at(50, 10), 255);
   assert.equal(at(50, 90), 0);
+});
+
+test('ペイントは近くの別の UV 島（後ろ髪や小さい島）へにじまない', () => {
+  // 左の島と、ブラシ半径の内側に置かれた右の島
+  const square = (x0, y0, x1, y1) => [x0, y0, x1, y0, x0, y1, x1, y0, x1, y1, x0, y1];
+  const triangles = [...square(0.40, 0.40, 0.50, 0.60), ...square(0.53, 0.40, 0.63, 0.60)];
+  const width = 100;
+  const height = 100;
+  const mask = createUvIslandMask(triangles, width, height);
+  const data = new Uint8ClampedArray(width * height * 4);
+  // 左の島の右端を、右の島まで届く太さで塗る
+  stampStroke(data, width, height,
+    { material: 'hair', color: '#ff0000', size: 0.08, points: [[0.49, 0.5]] }, null, mask);
+  const at = (x, y) => data[(y * width + x) * 4];
+  assert.equal(at(49, 50), 255); // 中心の島は塗れる
+  assert.equal(at(51, 50), 255); // 島の外の余白は2画素まで塗れる
+  assert.equal(at(55, 50), 0); // 別の島は塗れない
+  // 島をまたぐ補間もしない（補間点が別の島に落ちない）
+  const crossed = new Uint8ClampedArray(width * height * 4);
+  stampStroke(crossed, width, height,
+    { material: 'hair', color: '#ff0000', size: 0.01, points: [[0.49, 0.5], [0.54, 0.5]] }, null, mask);
+  assert.equal(crossed[(50 * width + 54) * 4], 255); // 実際に触れた点は塗れる
+  assert.equal(mask.reachable(0.49, 0.5, 0.54, 0.5, 0.1), false);
+  assert.equal(mask.reachable(0.41, 0.5, 0.49, 0.5, 0.1), true);
 });
 
 test('色環の色は、カラーコードと相互に変換できる', () => {

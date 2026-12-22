@@ -24,7 +24,7 @@ function drawTextureImage(context, image) {
   context.drawImage(image, 0, 0);
 }
 
-export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target }) {
+export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, hooks }) {
   const customization = avatar.customization;
   if (!customization) return false;
   const { definition } = customization;
@@ -419,6 +419,12 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   });
 
   const title=t('avatarCustomize.title', { name: avatar.name });
-  if(!view)return dialog.openDialog('avatar-customize',title,body);
-  return openBesideAvatar({ dialog, t, title, body, view, rotate, target });
+  const opened = !view ? dialog.openDialog('avatar-customize',title,body)
+    : openBesideAvatar({ dialog, t, title, body, view, rotate, target });
+  // ペイント中は頭がカメラに追従すると塗りにくいので止める（閉じたら戻す）
+  if (opened && hooks) {
+    const releaseHeadLook = hooks.guard('player:head-look', () => shown !== paintPanel);
+    dialog.onDialogClose(() => releaseHeadLook());
+  }
+  return opened;
 }

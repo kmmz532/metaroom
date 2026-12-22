@@ -30,7 +30,7 @@ export default function avatarCustomize({ player: { avatar, view }, storageKey =
       hooks.filter('avatar:appearance', () => appearance);
       let edited = null; // 開いている画面が対象とするアバターの定義
       const open = () => {
-        if (!openCustomizeDialog({ dialog, t, avatar, view, rotate })) return false;
+        if (!openCustomizeDialog({ dialog, t, avatar, view, rotate, hooks })) return false;
         edited = avatar.customization.definition;
         dialog.onDialogClose(() => {
           edited = null;

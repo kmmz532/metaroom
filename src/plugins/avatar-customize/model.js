@@ -74,8 +74,162 @@ export function cleanPaint(paint) {
   return result;
 }
 
-// ストロークを画像に描く。base は消しゴムで戻す元の画素
-export function stampStroke(data, width, height, stroke, base) {
+
+// UV 三角形から、ブラシが届いてよい画素の集合を作る。
+// ブラシを UV 平面の円でそのまま描くと、近くに置かれた別の島
+// （前髪のそばの後ろ髪や六角形の小さい島）まで塗ってしまう。
+// 中心の三角形から UV の辺でつながった範囲だけを、つながりに沿った
+// 距離がブラシ半径以内のところまでたどり、その三角形に含まれる
+// 画素だけを許可する。島の外の余白は、にじみ防止に2画素だけ許す
+// （ほかの島の画素は含めない）。同じ画素を共有する島同士は
+// テクスチャ上分離できないため、その画素は両方に効く。
+export function createUvIslandMask(triangles, width, height) {
+  const seen = new Map();
+  const tris = [];
+  for (let i = 0; i + 5 < triangles.length; i += 6) {
+    const tri = [...triangles.slice(i, i + 6)];
+    if (!tri.every(Number.isFinite)) continue;
+    let key = 0;
+    for (const n of tri) key = (key * 1000003 + Math.round(n * 100000)) % 9007199254740991;
+    const bucket = seen.get(key) ?? [];
+    if (bucket.some((other) => other.every((n, k) => Math.round(n * 100000) === Math.round(tri[k] * 100000)))) continue;
+    bucket.push(tri);
+    seen.set(key, bucket);
+    tris.push(tri);
+  }
+  const centroids = tris.map((t) => [(t[0] + t[2] + t[4]) / 3, (t[1] + t[3] + t[5]) / 3]);
+  const triRadius = tris.map((t, i) => Math.max(...[0, 1, 2].map((k) =>
+    Math.hypot(t[k * 2] - centroids[i][0], t[k * 2 + 1] - centroids[i][1]))));
+  // UV の辺を共有する三角形同士をつなぐ（継ぎ目では辺の UV が違うので切れる）
+  const neighbours = tris.map(() => new Set());
+  const edges = new Map();
+  const pointIds = new Map();
+  const pointId = (t, k) => {
+    const key = Math.round(t[k * 2] * 100000) * 1000001 + Math.round(t[k * 2 + 1] * 100000);
+    if (!pointIds.has(key)) pointIds.set(key, pointIds.size);
+    return pointIds.get(key);
+  };
+  tris.forEach((t, i) => {
+    for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+      const [pa, pb] = [pointId(t, a), pointId(t, b)].sort((x, y) => x - y);
+      const key = pa * 1000000 + pb;
+      const other = edges.get(key);
+      if (other === undefined) edges.set(key, i);
+      else if (other !== i) { neighbours[i].add(other); neighbours[other].add(i); }
+    }
+  });
+  // 中心点を含む三角形を探すための格子
+  const CELL = 1 / 32;
+  const grid = new Map();
+  tris.forEach((t, i) => {
+    const xs = [t[0], t[2], t[4]];
+    const ys = [t[1], t[3], t[5]];
+    for (let gx = Math.floor(Math.min(...xs) / CELL); gx <= Math.floor(Math.max(...xs) / CELL); gx++)
+      for (let gy = Math.floor(Math.min(...ys) / CELL); gy <= Math.floor(Math.max(...ys) / CELL); gy++) {
+        const key = gx * 1000 + gy;
+        if (!grid.has(key)) grid.set(key, []);
+        grid.get(key).push(i);
+      }
+  });
+  const contains = (t, u, v) => {
+    const [ax, ay, bx, by, cx, cy] = t;
+    const den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    if (Math.abs(den) < 1e-12) return false;
+    const a = ((by - cy) * (u - cx) + (cx - bx) * (v - cy)) / den;
+    const b = ((cy - ay) * (u - cx) + (ax - cx) * (v - cy)) / den;
+    return a >= -1e-6 && b >= -1e-6 && a + b <= 1 + 1e-6;
+  };
+  const triangleAt = (u, v) => {
+    const candidates = grid.get(Math.floor(u / CELL) * 1000 + Math.floor(v / CELL)) ?? [];
+    return candidates.find((i) => contains(tris[i], u, v)) ?? -1;
+  };
+  // 画素がどれかの三角形に含まれるか（余白の判定用）
+  const covered = new Uint8Array(width * height);
+  const rasterize = (i, visit) => {
+    const t = tris[i];
+    const x0 = Math.max(0, Math.floor(Math.min(t[0], t[2], t[4]) * width));
+    const x1 = Math.min(width - 1, Math.ceil(Math.max(t[0], t[2], t[4]) * width));
+    const y0 = Math.max(0, Math.floor(Math.min(t[1], t[3], t[5]) * height));
+    const y1 = Math.min(height - 1, Math.ceil(Math.max(t[1], t[3], t[5]) * height));
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++)
+        if (contains(t, (x + 0.5) / width, (y + 0.5) / height)) visit(x, y);
+  };
+  tris.forEach((_, i) => rasterize(i, (x, y) => { covered[y * width + x] = 1; }));
+  // 中心からつながりに沿って届く三角形（距離は重心同士の UV 距離）
+  const visitedCache = new Map();
+  const visitedFrom = (start, limit) => {
+    const key = `${start}:${Math.round(limit * 1000)}`;
+    if (visitedCache.has(key)) return visitedCache.get(key);
+    const distance = new Map([[start, 0]]);
+    const queue = [[0, start]];
+    const visited = [];
+    while (queue.length) {
+      let best = 0;
+      for (let i = 1; i < queue.length; i++) if (queue[i][0] < queue[best][0]) best = i;
+      const [d, i] = queue.splice(best, 1)[0];
+      if (d > distance.get(i)) continue;
+      if (d > limit + triRadius[i]) continue;
+      visited.push(i);
+      for (const next of neighbours[i]) {
+        const nd = d + Math.hypot(centroids[next][0] - centroids[i][0], centroids[next][1] - centroids[i][1]);
+        if (nd < (distance.get(next) ?? Infinity) && nd <= limit + triRadius[next]) {
+          distance.set(next, nd);
+          queue.push([nd, next]);
+        }
+      }
+    }
+    visitedCache.set(key, visited);
+    return visited;
+  };
+  return {
+    triangleAt,
+    // 2点が UV のつながりに沿って limit 以内で結ばれるか（島をまたぐ補間の禁止用）
+    reachable(u1, v1, u2, v2, limit) {
+      const from = triangleAt(u1, v1);
+      const to = triangleAt(u2, v2);
+      if (from < 0 || to < 0) return false;
+      return visitedFrom(from, limit).includes(to);
+    },
+    // 中心 (u, v)・半径 radiusPx のブラシで塗ってよい画素（y * width + x）
+    allowed(u, v, radiusPx) {
+      const result = new Set();
+      const start = triangleAt(u, v);
+      if (start < 0) return result;
+      const cx = u * width;
+      const cy = v * height;
+      const radiusUv = radiusPx / width;
+      for (const i of visitedFrom(start, radiusUv))
+        rasterize(i, (x, y) => {
+          if (Math.hypot(x - cx, y - cy) <= radiusPx) result.add(y * width + x);
+        });
+      // 島の外の余白を2画素だけ含める（縮小表示で縁がにじまないように）。
+      // ほかの島の画素（covered）は含めない
+      let frontier = [...result];
+      for (let step = 0; step < 2; step++) {
+        const next = [];
+        for (const index of frontier) {
+          const x = index % width;
+          const y = Math.floor(index / width);
+          for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+            if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+            const at = ny * width + nx;
+            if (covered[at] || result.has(at)) continue;
+            if (Math.hypot(nx - cx, ny - cy) > radiusPx + 2) continue;
+            result.add(at);
+            next.push(at);
+          }
+        }
+        frontier = next;
+      }
+      return result;
+    }
+  };
+}
+
+// ストロークを画像に描く。base は消しゴムで戻す元の画素。
+// mask（createUvIslandMask）があるときは、中心の UV 島につながった画素だけを描く
+export function stampStroke(data, width, height, stroke, base, mask = null) {
   const radius = Math.max(1, stroke.size * width);
   const color = stroke.color ? rgb(stroke.color) : null;
   const blend = (baseValue, paintValue) => {
@@ -94,13 +248,16 @@ export function stampStroke(data, width, height, stroke, base) {
     // glTF の UV は左上が原点で、画素の並びも上から。反転すると
     // 前髪に描いたものが後ろ髪の島に落ちて、描けていないように見える
     const cy = v * height;
-    for (let y = Math.floor(cy - radius); y <= cy + radius; y++) {
+    const allowed = mask ? mask.allowed(u, v, radius) : null;
+    if (allowed && !allowed.size) return;
+    const reach = radius + (mask ? 2 : 0);
+    for (let y = Math.floor(cy - reach); y <= cy + reach; y++) {
       if (y < 0 || y >= height) continue;
-      for (let x = Math.floor(cx - radius); x <= cx + radius; x++) {
+      for (let x = Math.floor(cx - reach); x <= cx + reach; x++) {
         if (x < 0 || x >= width) continue;
         const dx = x - cx;
         const dy = y - cy;
-        if (dx * dx + dy * dy > radius * radius) continue;
+        if (allowed ? !allowed.has(y * width + x) : dx * dx + dy * dy > radius * radius) continue;
         const i = (y * width + x) * 4;
         if (painted.has(i)) continue;
         painted.add(i);
@@ -121,7 +278,10 @@ export function stampStroke(data, width, height, stroke, base) {
   let previous = null;
   for (const point of stroke.points) {
     // UV の島をまたいだ移動は補間しない（間の島＝後ろ髪などを塗ってしまう）
-    if (previous && Math.hypot(point[0] - previous[0], point[1] - previous[1]) < 0.08) {
+    const jump = previous ? Math.hypot(point[0] - previous[0], point[1] - previous[1]) : 0;
+    // 島をまたぐ移動は補間しない（補間点が別の島に落ちて塗ってしまう）
+    if (previous && jump < 0.08 &&
+        (!mask || mask.reachable(previous[0], previous[1], point[0], point[1], jump + stroke.size))) {
       const steps = Math.max(1, Math.ceil(Math.hypot(point[0] - previous[0], point[1] - previous[1]) / (stroke.size / 2)));
       for (let step = 1; step < steps; step++)
         stamp(previous[0] + (point[0] - previous[0]) * step / steps,
@@ -353,6 +513,35 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     return targets;
   }
 
+  // 材質を使うメッシュの UV 三角形（ペイントを同じ島に閉じ込めるため）
+  function uvTriangles(name) {
+    const triangles = [];
+    const signature = [];
+    root.traverse((mesh) => {
+      if (!mesh.isMesh || !mesh.geometry?.attributes?.uv) return;
+      const materials = [mesh.material].flat();
+      const groups = mesh.geometry.groups?.length
+        ? mesh.geometry.groups
+        : [{ start: 0, count: Infinity, materialIndex: 0 }];
+      const uv = mesh.geometry.attributes.uv;
+      const index = mesh.geometry.index;
+      const total = index ? index.count : uv.count;
+      let used = false;
+      for (const group of groups) {
+        if (layerName(materials[group.materialIndex] ?? materials[0]) !== name) continue;
+        used = true;
+        const end = Math.min(total, group.start + group.count);
+        for (let i = group.start; i + 2 < end; i += 3)
+          for (let k = 0; k < 3; k++) {
+            const vertex = index ? index.getX(i + k) : i + k;
+            triangles.push(uv.getX(vertex), uv.getY(vertex));
+          }
+      }
+      if (used) signature.push(mesh.geometry.uuid);
+    });
+    return { triangles, signature: signature.join('|') };
+  }
+
   function restoreLayer(layer) {
     for (const { material, key, original } of layer.targets) material[key] = original;
     layer.texture?.dispose();
@@ -405,6 +594,17 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       layer.baseKey = colorKey;
     }
     const basePixels = layer.basePixels;
+    // UV 島マスクはジオメトリ（前髪の差し替え等）が変わったら作り直す
+    let uvMask = null;
+    if (strokes.length) {
+      const { triangles, signature } = uvTriangles(name);
+      const key = `${width}x${height}:${signature}`;
+      if (layer.uvMaskKey !== key) {
+        layer.uvMask = triangles.length ? createUvIslandMask(triangles, width, height) : null;
+        layer.uvMaskKey = key;
+      }
+      uvMask = layer.uvMask;
+    }
     // 最後のストロークが伸びただけなら、増えた分だけ描く（塗りながら見えるように）
     const last = strokes.at(-1);
     // 同一性で判定する（全ストロークのJSON化は塗るほど重くなる）
@@ -413,10 +613,10 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       layer.stamped.colorKey === colorKey && last && layer.stamped.points <= last.points.length;
     if (incremental) {
       const tail = { ...last, points: last.points.slice(Math.max(0, layer.stamped.points - 1)) };
-      stampStroke(layer.data.data, width, height, tail, basePixels);
+      stampStroke(layer.data.data, width, height, tail, basePixels, uvMask);
     } else {
       layer.data.data.set(basePixels);
-      for (const stroke of strokes) stampStroke(layer.data.data, width, height, stroke, basePixels);
+      for (const stroke of strokes) stampStroke(layer.data.data, width, height, stroke, basePixels, uvMask);
     }
     layer.stamped = { stroke: last, count: strokes.length, colorKey, points: last?.points.length ?? 0 };
     layer.context.putImageData(layer.data, 0, 0);
