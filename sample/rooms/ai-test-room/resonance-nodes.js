@@ -205,6 +205,17 @@ export function createResonanceNodes(THREE, options = {}) {
     return marker;
   });
 
+  // A central pulse shows the current echo tempo independently of pitch.
+  const pulseGeo = new THREE.RingGeometry(0.12, 0.17, 32);
+  pulseGeo.rotateX(-Math.PI / 2);
+  const pulseMat = new THREE.MeshBasicMaterial({
+    color: 0xffb74d, transparent: true, opacity: 0, depthWrite: false,
+  });
+  const pulse = new THREE.Mesh(pulseGeo, pulseMat);
+  pulse.position.set(0, 0.045, 0.48);
+  pulse.visible = false;
+  group.add(pulse);
+
   function refreshScore(active = -1) {
     score.forEach((mesh, i) => {
       const note = phrase[i];
@@ -332,6 +343,14 @@ export function createResonanceNodes(THREE, options = {}) {
       trailMat.color.setHex(next.color);
     }
 
+    // Expand once per beat, then hide when the phrase is no longer playing.
+    pulse.visible = wasEchoing && trailDuration > 0;
+    if (pulse.visible) {
+      const beat = Math.max(0, Math.min(1, 1 - echoTimer / trailDuration));
+      pulse.scale.setScalar(1 + beat * 2.4);
+      pulseMat.opacity = 0.8 * (1 - beat);
+    }
+
     // The existing floor ring communicates the phrase lifecycle without audio.
     // Blue fades through the eight-second editing window; amber marks playback.
     if (wasEchoing) {
@@ -389,6 +408,8 @@ export function createResonanceNodes(THREE, options = {}) {
       trailMat.dispose();
       scoreGeo.dispose();
       markerGeo.dispose();
+      pulseGeo.dispose();
+      pulseMat.dispose();
       for (const marker of markers) marker.material.dispose();
       for (const mesh of score) mesh.material.dispose();
 
