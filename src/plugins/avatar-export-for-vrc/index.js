@@ -19,24 +19,24 @@ const packageManifest = `{
 
 const packageReadme = `# Metaroom VRChat Exporter
 
-## Recommended setup
+## Recommended first-time setup
 
 1. Extract this ZIP.
-2. Run `Install-MetaroomVccTemplate.ps1` with PowerShell. It copies the official VCC Avatar template, adds the Metaroom exporter and pins UniVRM 0.128.1 in the new project's manifest.
+2. Run Install-MetaroomVccTemplate.ps1 with PowerShell. It copies the official VCC Avatar template, adds the Metaroom exporter and configures UniVRM 0.128.1 in the new project's manifest.
 3. Restart VRChat Creator Companion and create a project using **Metaroom Avatar Project**.
-4. Open the generated project in Unity 2022.3.22f1. VCC supplies the VRChat Avatars SDK; the project manifest installs UniVRM.
+4. Open the project in Unity 2022.3.22f1. VCC supplies the VRChat Avatars SDK; the project manifest installs UniVRM.
 
 ## Generate and upload
 
 1. Choose **MetaRoom → Generate VRChat Avatar**.
-2. Select the `.metaroom-vrc.json` file from the Unity setup ZIP.
-3. The exporter creates the prefab and scene under `Assets/Metaroom/Avatars/<AvatarName>`, opens the scene, selects the avatar and opens the VRChat SDK Control Panel.
+2. Select the .metaroom-vrc.json file from the Unity setup ZIP.
+3. The exporter creates the prefab and scene under Assets/Metaroom/Avatars/<AvatarName>, opens the scene, selects the avatar and opens the VRChat SDK Control Panel.
 4. Sign in if needed, check the avatar, then use **Build & Publish**.
 
-For an existing VCC Avatar project, add UniVRM 0.128.1 to the project's `Packages/manifest.json` using the two Git URLs in the installer script, then add this package via Package Manager → Add package from disk.
+For an existing VCC Avatar project, add both UniVRM 0.128.1 Git URLs from the installer script to the project's Packages/manifest.json, then add this package via Package Manager → Add package from disk.
 
-The exporter creates project assets directly. No intermediate FBX or `.unitypackage` is needed for VRChat upload.
-`;;
+The exporter creates project assets directly. No intermediate FBX or unitypackage is needed for VRChat upload.
+`;;;
 
 export const lang = {
   ja_jp: {
@@ -50,7 +50,7 @@ export const lang = {
   },
   en_us: {
     'avatarExportForVrc.title': 'Export for VRChat',
-    'avatarExportForVrc.instructions': 'Save a PC or Quest Unity setup ZIP. Add UnityPackage/package.json to an existing VCC Avatar project via Package Manager; UniVRM is installed automatically. Generation opens the avatar scene and VRChat SDK Control Panel.',
+    'avatarExportForVrc.instructions': 'Save a PC or Quest Unity setup ZIP. Run the included PowerShell installer once to add the Metaroom Avatar Project template to VCC. Create a project from that template, then generate the avatar scene and open the VRChat SDK Control Panel.',
     'avatarExportForVrc.save': 'Save PC Unity setup ZIP',
     'avatarExportForVrc.saveQuest': 'Save Quest Unity setup ZIP (fixed appearance)',
     'avatarExportForVrc.busy': 'Preparing ZIP…',
