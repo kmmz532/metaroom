@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { createVrcInput, createVrcPlan, springBonePlan } from '../../src/plugins/avatar-export-for-vrc/plan.js';
+import { createVrcInput, createVrcPlan, questSpringBonePlan, springBonePlan } from '../../src/plugins/avatar-export-for-vrc/plan.js';
 import { customizationMorphs, visibleNodes } from '../../src/plugins/avatar-customize/model.js';
 import sharp from 'sharp';
 
@@ -168,4 +168,61 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   assert.ok(skirt.pull > fringe.pull);
   assert.deepEqual(springBonePlan({ nodes: [] }), { physBones: [], physBoneColliders: [] });
   assert.deepEqual(springBonePlan(null), { physBones: [], physBoneColliders: [] });
+
+  // Quest: appearance is baked, so no layers or mask materials, but the
+  // parameter list (choices, toggles, colours) stays identical to PC in
+  // order and type because VRChat syncs cross-platform parameters by
+  // position. PhysBones merge per spring group with no colliders, inside
+  // the mobile hard caps (8 components, 64 affected transforms,
+  // 16 colliders, 64 checks).
+  const quest = await createVrcInput({
+    source: new Blob([bytes]), value, definition: source, name: 'Voxel Quest', label, encodeTexture, quest: true
+  });
+  assert.equal(quest.quest, true);
+  assert.deepEqual(quest.parameters, bundle.parameters);
+  assert.deepEqual(quest.colors, bundle.colors);
+  assert.deepEqual(quest.layers, []);
+  assert.deepEqual(quest.materials, []);
+  assert.equal(quest.physBones.length, secondary.boneGroups.length);
+  assert.ok(quest.physBones.length <= 8);
+  assert.deepEqual(quest.physBoneColliders, []);
+  assert.ok(quest.physBones.every(({ colliders }) => colliders.length === 0));
+  assert.deepEqual(quest.physBones.map(({ root }) => root), ['Head', 'Head', 'Head', 'Hips', 'Tie']);
+  const parentOf = new Map();
+  model.nodes.forEach((node, i) => (node.children ?? []).forEach((child) => parentOf.set(child, i)));
+  let affected = 0;
+  for (const [i, group] of secondary.boneGroups.entries()) {
+    const ignored = new Set(quest.physBones[i].ignore);
+    // Every non-root sibling subtree and every chain node below the first
+    // child is ignored; roots and their first children stay simulated.
+    for (const bone of group.bones) {
+      assert.ok(!ignored.has(model.nodes[bone].name));
+      affected++;
+      for (const child of model.nodes[bone].children ?? []) {
+        assert.ok(!ignored.has(model.nodes[child].name));
+        affected++;
+        for (const grandchild of model.nodes[child].children ?? [])
+          assert.ok(ignored.has(model.nodes[grandchild].name), model.nodes[grandchild].name);
+      }
+    }
+    const parent = parentOf.get(group.bones[0]);
+    for (const sibling of model.nodes[parent].children)
+      if (!group.bones.includes(sibling))
+        assert.ok(ignored.has(model.nodes[sibling].name), model.nodes[sibling].name);
+  }
+  assert.ok(affected <= 64, `quest affected transforms ${affected}`);
+  // The baked Quest model drops the unselected wardrobe variants and the
+  // alternate hairstyle mesh, keeping only the chosen appearance.
+  const questModel = readModel(Buffer.from(quest.vrm, 'base64'));
+  const questNodes = new Set(questModel.nodes.filter(({ mesh }) => mesh !== undefined).map(({ name }) => name));
+  for (const dropped of ['Jacket', 'Shirt', 'Skirt', 'Shorts', 'Maid Blouse', 'Hakama Skirt', 'Maid Skirt', 'HairParallel'])
+    assert.ok(!questNodes.has(dropped), dropped);
+  for (const kept of ['Kimono', 'Hakama Pants', 'Hair'])
+    assert.ok(questNodes.has(kept), kept);
+  const triangles = (m) => m.meshes.reduce((sum, mesh) => sum + mesh.primitives.reduce(
+    (part, primitive) => part + m.accessors[primitive.indices].count / 3, 0), 0);
+  assert.ok(triangles(questModel) < triangles(exported) / 2,
+    `quest triangles ${triangles(questModel)} vs pc ${triangles(exported)}`);
+  assert.deepEqual(questSpringBonePlan({ nodes: [] }), { physBones: [], physBoneColliders: [] });
+  assert.deepEqual(questSpringBonePlan(null), { physBones: [], physBoneColliders: [] });
 });

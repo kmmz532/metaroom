@@ -1,18 +1,19 @@
 # MetaRoom から VRChat へ書き出す
 
-PC 向けの Voxel と Shell が対象。MetaRoom で選んだ衣装・目・部位・色を初期状態にする。VRChat の Expressions Menu では上半身、下半身、目、前髪、部位の表示を切り替えられ、「Colors / 色」から各色の部分の色相をラジアルで回せる（初期位置が MetaRoom の色）。各選択は保存・同期される。色のパラメータは 256 ビットの予算内に収め、着ている部分を優先する。ペイントは部分の色に染まる。
+Voxel と Shell が対象で、PC 向けと Quest（Android）向けの2種類を書き出せる。MetaRoom で選んだ衣装・目・部位・色を初期状態にする。VRChat の Expressions Menu では上半身、下半身、目、前髪、部位の表示を切り替えられ、「Colors / 色」から各色の部分の色相をラジアルで回せる（初期位置が MetaRoom の色）。各選択は保存・同期される。色のパラメータは 256 ビットの予算内に収め、着ている部分を優先する。ペイントは部分の色に染まる。
 
 1. MetaRoom の「アバター → VRChat向けに書き出す」から生成用 JSON と Unity Editor ツールを保存する。
 2. VRChat Creator Companion の Avatar プロジェクトに UniVRM 0.x を入れる。Editor ツールを `Assets/Editor/MetaroomVrcExporter.cs` として置く。参照環境は Unity 2022.3.22f1、VRChat Avatars SDK 3.10.7、UniVRM 0.128.1。
 3. Unity の **MetaRoom → Generate VRChat Avatar Package** を選び、生成用 JSON と出力先を指定する。生成先のフォルダに `Avatar.unity` と `Avatar.prefab` が配置される。
 4. 別の VCC Avatar プロジェクトで使う場合は、UniVRM 0.x を入れてから生成した `.unitypackage` を取り込む。シーンを開き、SDK Builder でエラーと警告を確認し、**Build & Test** で服装・目・前髪の切り替え、色の変更、髪・スカートの揺れを確認する。
 
-色の部分を持つマテリアルは、生成時に作るマスク付きシェーダー（MetaRoom/ZoneColor）を使う。その他は UniVRM 同梱のシェーダーを参照する。VRM の spring bone（髪・スカート・ネクタイ）は PhysBone に変換する。spring のルートボーンごとに PhysBone を1つ付け、コライダー球もコピーする。力の対応は近似で、stiffiness→Pull、dragForce→Momentum/Stiffness、gravityPower→Gravity、hitRadius→Radius。掴む・ポーズは VRM に無いので無効、衝突は指定コライダーのみ。Voxel/Shell では PhysBone 29個・コライダー37個になるため、PC でも性能ランクは下がる。Quest 向けの出力は未実装。
+色の部分を持つマテリアルは、生成時に作るマスク付きシェーダー（MetaRoom/ZoneColor）を使う。その他は UniVRM 同梱のシェーダーを参照する。VRM の spring bone（髪・スカート・ネクタイ）は PhysBone に変換する。spring のルートボーンごとに PhysBone を1つ付け、コライダー球もコピーする。力の対応は近似で、stiffiness→Pull、dragForce→Momentum/Stiffness、gravityPower→Gravity、hitRadius→Radius。掴む・ポーズは VRM に無いので無効、衝突は指定コライダーのみ。Voxel/Shell では PhysBone 29個・コライダー37個になるため、PC でも性能ランクは下がる。Quest 向けは「Quest向け生成用データを保存（見た目固定）」から書き出す。Android アバターは SDK 同梱の VRChat/Mobile シェーダーしか使えないため、色のラジアル変更と衣装・部位・前髪の切り替えは無く、書き出し時点の見た目（色・ペイント含む）を焼き込む。パラメータ一覧だけは PC 版と同一の並びで残す（VRChat はプラットフォーム間のパラメータを名前ではなく位置と型で同期するため）。マテリアルは VRChat/Mobile/Toon Lit（半透明は Standard Lite）に置き換え、輪郭線のマテリアル枠を外し、テクスチャは最大512・Android 向け ASTC 圧縮にする。PhysBone は spring グループごとに1つへ統合し（5個）、コライダーを無くし、揺れるボーンを各チェーンの先頭2つまでに減らす（約57 transform）。モバイルの強制上限（PhysBone 8個・影響 transform 64・コライダー16・衝突チェック64）は満たすが、コライダーが無いので髪・スカートが体にめり込むことがある。三角形数（固定した衣装でも約6万）、skinned mesh 数、ボーン数（171）はモバイルの性能ランク上限（Poor でも三角形2万・skinned mesh 2・ボーン150）を大きく超えるため、Quest 版のランクは Very Poor になり、モバイルでは既定で表示されず「Show Avatar」が必要になる。Medium 以下にするにはメッシュ統合・ポリゴン削減・ボーン削減が別途必要で、未実装。Quest 版は PC 版と同じ Blueprint ID で Android 向けにアップロードする。
 
 ## 参照
 
 - [VRChat Expressions Menu](https://creators.vrchat.com/avatars/expression-menu-and-controls/)
 - [VRChat FX レイヤー](https://creators.vrchat.com/avatars/playable-layers/)
 - [VRChat PhysBones](https://creators.vrchat.com/avatars/avatar-dynamics/physbones)
+- [VRChat Performance Ranks（モバイル上限）](https://creators.vrchat.com/avatars/avatar-performance-ranking-system)
 - [UniVRM 0.x のインストール](https://vrm.dev/en/univrm/install/univrm_install/)
 - [Unity AssetDatabase.ExportPackage](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/AssetDatabase.ExportPackage.html)

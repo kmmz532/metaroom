@@ -78,7 +78,16 @@ function combinations(parameters) {
     rows.flatMap((row) => parameter.items.map((_, i) => [...row, i])), [[]]);
 }
 
-export function createVrcPlan(definition, value, label) {
+// Quest (Android) avatars may only use VRChat's mobile shaders, so the
+// mask/zone-colour shader and the radial colour menu cannot run there,
+// and the wardrobe variants alone exceed the mobile triangle, mesh and
+// material budgets many times over. The Quest plan therefore bakes the
+// current appearance at export time: no FX layers, no menu controls.
+// The parameter list itself stays identical to the PC plan, in the same
+// order, because VRChat syncs cross-platform parameters by list position
+// and type, not by name; dropping entries would misalign every toggle
+// after them for PC viewers.
+export function createVrcPlan(definition, value, label, { quest = false } = {}) {
   definition = withHairstyle(definition);
   const initial = cleanCustomValue(definition, value);
   const choices = definition.choices.map((choice) => ({
@@ -134,6 +143,7 @@ export function createVrcPlan(definition, value, label) {
   }));
   const usedBits = choices.length * 8 + toggles.length;
   const { colors, materials } = colorPlan(definition, initial, label, usedBits);
+  if (quest) return { quest: true, parameters: [...choices, ...toggles], layers: [], colors, materials: [] };
   return { parameters: [...choices, ...toggles], layers, colors, materials };
 }
 
@@ -209,6 +219,70 @@ export function springBonePlan(model) {
   return { physBones, physBoneColliders: colliders };
 }
 
+// Quest PhysBones: mobile hard caps are 8 components, 64 affected
+// transforms, 16 colliders and 64 collision checks; exceeding any cap
+// removes every PhysBone on the avatar. The PC conversion (one component
+// per spring root, 29 components / 114 affected transforms / 37 colliders
+// on Voxel/Shell) is far over. The Quest plan merges each spring group
+// into one component on the roots' common parent, ignores every other
+// subtree under that parent, truncates each chain after its first child
+// (deeper bones follow rigidly), and drops colliders entirely, so hair
+// and skirt can clip the body. That lands at 5 components and about 57
+// affected transforms: inside the hard caps, still Poor rank for the
+// transform count (Medium allows 32).
+export function questSpringBonePlan(model) {
+  const secondary = model?.extensions?.VRM?.secondaryAnimation;
+  const nodes = model?.nodes ?? [];
+  if (!secondary?.boneGroups?.length) return { physBones: [], physBoneColliders: [] };
+  const parent = new Map();
+  nodes.forEach((node, i) => (node.children ?? []).forEach((child) => parent.set(child, i)));
+  const nameOf = (index, what) => {
+    const name = nodes[index]?.name;
+    if (!name) throw new Error(`Spring bone ${what} node ${index} has no name`);
+    return name;
+  };
+  const physBones = secondary.boneGroups.map((group) => {
+    const roots = group.bones ?? [];
+    if (!roots.length) throw new Error('Spring bone group has no bones');
+    const parents = new Set(roots.map((bone) => parent.get(bone)));
+    if (parents.size !== 1 || parents.has(undefined))
+      throw new Error('Spring bone roots do not share a parent; cannot merge for Quest');
+    const [rootParent] = parents;
+    const rootSet = new Set(roots);
+    const ignore = (nodes[rootParent].children ?? [])
+      .filter((child) => !rootSet.has(child))
+      .map((child) => nameOf(child, 'ignored'));
+    for (const bone of roots)
+      for (const child of nodes[bone].children ?? [])
+        for (const grandchild of nodes[child].children ?? [])
+          ignore.push(nameOf(grandchild, 'ignored'));
+    const stiffiness = Math.max(0, group.stiffiness ?? 1);
+    const drag = clamp01(group.dragForce ?? 0.4);
+    const dir = group.gravityDir ?? { x: 0, y: -1, z: 0 };
+    const length = Math.hypot(dir.x ?? 0, dir.y ?? 0, dir.z ?? 0) || 1;
+    const entry = {
+      root: nameOf(rootParent, 'parent'),
+      ignore,
+      pull: stiffiness / (stiffiness + 6),
+      momentum: (1 - drag) * 0.9,
+      stiffness: drag * 0.5,
+      gravity: clamp01(group.gravityPower ?? 0) * (-(dir.y ?? 0) / length),
+      gravityFalloff: 0.5,
+      radius: group.hitRadius ?? 0,
+      colliders: []
+    };
+    if (roots.length === 1 && !nodes[roots[0]].children?.length) {
+      const [x = 0, y = 0, z = 0] = nodes[roots[0]].translation ?? [];
+      const distance = Math.hypot(x, y, z);
+      entry.endpoint = distance > 0
+        ? [x / distance * 0.07, y / distance * 0.07, z / distance * 0.07]
+        : [0, 0.07, 0];
+    }
+    return entry;
+  });
+  return { physBones, physBoneColliders: [] };
+}
+
 function parseModel(sourceBytes) {
   const view = new DataView(sourceBytes);
   const jsonEnd = 20 + view.getUint32(12, true);
@@ -246,20 +320,23 @@ async function maskImages(definition, sourceBytes, materials) {
   return masks;
 }
 
-export async function createVrcInput({ source, value, definition, name, label, encodeTexture }) {
+export async function createVrcInput({ source, value, definition, name, label, encodeTexture, quest = false }) {
   const { exportCustomizedVrm } = await import('../avatar-customize/vrm-export.js');
-  const plan = createVrcPlan(definition, value, label);
+  const plan = createVrcPlan(definition, value, label, { quest });
   // Bake every zone neutral (shade only); the Unity material colour per
   // zone restores the initial colour and the radial menu rotates it.
   const sourceBytes = await source.arrayBuffer();
+  // Quest bakes the current appearance (choices, toggles, colours and
+  // paint) and drops the unused wardrobe meshes; PC keeps every variant
+  // switchable and bakes zones neutral for the radial colour menu.
   const model = await exportCustomizedVrm(sourceBytes, value,
-    { preserveChoices: true, neutralColors: true, encodeTexture });
+    { preserveChoices: !quest, neutralColors: !quest, encodeTexture });
   const masks = await maskImages(definition, sourceBytes, plan.materials);
   for (const material of plan.materials) {
     const mask = masks.get(material.name);
     if (!mask) throw new Error(`Colour mask is missing for material ${material.name}`);
     material.mask = base64(mask);
   }
-  const springs = springBonePlan(parseModel(sourceBytes).model);
+  const springs = quest ? questSpringBonePlan(parseModel(sourceBytes).model) : springBonePlan(parseModel(sourceBytes).model);
   return { version: 2, name, vrm: base64(new Uint8Array(await model.arrayBuffer())), ...plan, ...springs };
 }

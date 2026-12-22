@@ -32,7 +32,7 @@ namespace MetaRoom
         {
             public string root;
             public float pull, momentum, stiffness, gravity, gravityFalloff, radius;
-            public int[] colliders; public float[] endpoint;
+            public int[] colliders; public float[] endpoint; public string[] ignore;
         }
         [Serializable] private class PhysBoneCollider
         {
@@ -40,7 +40,7 @@ namespace MetaRoom
         }
         [Serializable] private class Input
         {
-            public int version; public string name, vrm;
+            public int version; public string name, vrm; public bool quest;
             public Parameter[] parameters; public Layer[] layers;
             public ColorParameter[] colors; public MaterialMask[] materials;
             public PhysBone[] physBones; public PhysBoneCollider[] physBoneColliders;
@@ -144,7 +144,8 @@ namespace MetaRoom
                     descriptor.MouthOpenBlendShapeName = "a";
                 }
             }
-            if (data.materials != null) SetupZoneMaterials(root, data, folder);
+            if (data.quest) SetupQuestMaterials(root, folder);
+            else if (data.materials != null) SetupZoneMaterials(root, data, folder);
             SetupPhysBones(root, data);
             var fx = BuildController(root, data, folder);
             descriptor.customizeAnimationLayers = true;
@@ -227,6 +228,9 @@ namespace MetaRoom
                 }).ToList();
                 if (entry.endpoint != null && entry.endpoint.Length == 3)
                     physBone.endpointPosition = new Vector3(entry.endpoint[0], entry.endpoint[1], entry.endpoint[2]);
+                // Quest merges a spring group into one component on the
+                // roots' parent; everything else under it is ignored.
+                physBone.ignoreTransforms = (entry.ignore ?? new string[0]).Select(Find).ToList();
             }
         }
 
@@ -248,7 +252,7 @@ namespace MetaRoom
             var transforms = root.GetComponentsInChildren<Transform>(true).ToLookup(transform => transform.name);
             var renderers = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             controller.RemoveLayer(0);
-            foreach (var layer in data.layers)
+            foreach (var layer in data.quest ? new Layer[0] : data.layers)
             {
                 var machine = new AnimatorStateMachine { name = "Appearance " + controller.layers.Length };
                 AssetDatabase.AddObjectToAsset(machine, controller);
@@ -298,8 +302,18 @@ namespace MetaRoom
                     }
                 }
             }
-            foreach (var color in data.colors ?? new ColorParameter[0])
-                AddColorLayer(controller, root, color);
+            // Quest keeps the parameter list identical to PC (VRChat syncs
+            // cross-platform parameters by position) but animates none of
+            // them: the appearance is baked at export time.
+            if (!data.quest)
+                foreach (var color in data.colors ?? new ColorParameter[0])
+                    AddColorLayer(controller, root, color);
+            if (controller.layers.Length == 0)
+            {
+                var machine = new AnimatorStateMachine { name = "Quest" };
+                AssetDatabase.AddObjectToAsset(machine, controller);
+                controller.AddLayer(new AnimatorControllerLayer { name = machine.name, defaultWeight = 1, stateMachine = machine });
+            }
             return controller;
         }
 
@@ -368,6 +382,57 @@ namespace MetaRoom
             AnimationUtility.SetEditorCurve(clip, binding, AnimationCurve.Constant(0, 1f / 60, value));
         }
 
+
+        // Quest (Android) avatars may only use the VRChat/Mobile shaders
+        // shipped with the SDK; custom shaders are rejected. Appearance is
+        // baked into the textures at export time, so every material moves
+        // to a mobile shader keeping its main texture and colour, outline
+        // material slots are dropped (mobile toon has no outline pass),
+        // and textures are capped at 512 with an ASTC Android override to
+        // fit the mobile texture-memory budget. Transparent materials use
+        // Standard Lite, which keeps alpha blending; the rest use Toon Lit.
+        private static void SetupQuestMaterials(GameObject root, string folder)
+        {
+            var toon = Shader.Find("VRChat/Mobile/Toon Lit");
+            var lite = Shader.Find("VRChat/Mobile/Standard Lite");
+            if (!toon || !lite)
+                throw new InvalidDataException(
+                    "VRChat mobile shaders are missing. Install the VRChat Avatars SDK (VRChat/Mobile/Toon Lit, VRChat/Mobile/Standard Lite).");
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                var materials = renderer.sharedMaterials
+                    .Where(material => material && !material.name.EndsWith(" (Outline)")).ToArray();
+                foreach (var material in materials)
+                {
+                    var mainTex = material.HasProperty("_MainTex") ? material.GetTexture("_MainTex") : null;
+                    var color = material.HasProperty("_Color") ? material.GetColor("_Color") : Color.white;
+                    var cutoff = material.HasProperty("_Cutoff") ? material.GetFloat("_Cutoff") : 0.5f;
+                    var blend = material.HasProperty("_BlendMode") ? material.GetFloat("_BlendMode")
+                        : material.renderQueue >= 3000 ? 2 : material.renderQueue >= 2450 ? 1 : 0;
+                    var queue = material.renderQueue;
+                    material.shader = blend >= 2 ? lite : toon;
+                    material.renderQueue = queue;
+                    if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", mainTex);
+                    if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+                    if (material.HasProperty("_Cutoff")) material.SetFloat("_Cutoff", cutoff);
+                    EditorUtility.SetDirty(material);
+                }
+                renderer.sharedMaterials = materials;
+            }
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { folder }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!(AssetImporter.GetAtPath(path) is TextureImporter importer)) continue;
+                importer.maxTextureSize = 512;
+                importer.npotScale = TextureImporterNPOTScale.ToNearest;
+                importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+                {
+                    name = "Android", overridden = true, maxTextureSize = 512,
+                    format = TextureImporterFormat.ASTC_6x6
+                });
+                importer.SaveAndReimport();
+            }
+        }
 
         // Colour zones share material textures, so per-zone colour needs the
         // mask in the shader: the exported texture is neutral shade, and each
@@ -547,6 +612,7 @@ namespace MetaRoom
                 AssetDatabase.CreateAsset(asset, AssetDatabase.GenerateUniqueAssetPath(folder + "/Expressions.asset"));
                 return asset;
             }
+            if (input.quest) return Page(new Control[0]);
             var root = input.parameters.Where(parameter => !parameter.toggle).Select(parameter => Link(parameter.label,
                 Page(parameter.items.Select((item, index) => Toggle(item.label, parameter.name, index)).ToArray()))).ToList();
             var parts = input.parameters.Where(parameter => parameter.toggle)

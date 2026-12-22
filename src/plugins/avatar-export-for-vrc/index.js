@@ -6,6 +6,7 @@ export const lang = {
     'avatarExportForVrc.title': 'VRChat向けに書き出す',
     'avatarExportForVrc.instructions': 'VCCのAvatarプロジェクトにUniVRM 0.xを入れ、ツールをAssets/Editorに置きます。Unityの「MetaRoom → Generate VRChat Avatar Package」で保存したデータを開きます。',
     'avatarExportForVrc.save': '生成用データを保存',
+    'avatarExportForVrc.saveQuest': 'Quest向け生成用データを保存（見た目固定）',
     'avatarExportForVrc.tool': 'Unity Editorツールを保存',
     'avatarExportForVrc.busy': '生成用データを準備しています…',
     'avatarExportForVrc.saved': '生成用データを保存しました。',
@@ -15,6 +16,7 @@ export const lang = {
     'avatarExportForVrc.title': 'Export for VRChat',
     'avatarExportForVrc.instructions': 'Install UniVRM 0.x in a VCC Avatar project and place the tool in Assets/Editor. Open the saved data from MetaRoom → Generate VRChat Avatar Package in Unity.',
     'avatarExportForVrc.save': 'Save generation data',
+    'avatarExportForVrc.saveQuest': 'Save Quest generation data (fixed appearance)',
     'avatarExportForVrc.tool': 'Save Unity Editor tool',
     'avatarExportForVrc.busy': 'Preparing generation data…',
     'avatarExportForVrc.saved': 'Generation data saved.',
@@ -41,21 +43,28 @@ export default function avatarExportForVrc({ player: { avatar } }) {
         const status = el('p');
         status.setAttribute('role', 'status');
         const save = el('button', 'btn', { type: 'button', textContent: text('save') });
+        const saveQuest = el('button', 'btn', { type: 'button', textContent: text('saveQuest') });
         const tool = el('a', 'btn', { href: editorScript, download: 'MetaroomVrcExporter.cs', textContent: text('tool') });
         const label = (kind, item) => item.label ?? (kind === 'toggle'
           ? t(`metaroom.avatar.part.${item.id}`)
           : t(`avatarCustomize.${kind}.${item.id}`));
         const { definition } = customization;
-        save.addEventListener('click', async () => {
+        const saveData = (quest) => async () => {
           if (avatar.customization?.definition !== definition) return;
           const { value } = customization;
-          save.disabled = true;
+          save.disabled = saveQuest.disabled = true;
           status.textContent = text('busy');
           try {
-            const result = await createVrcInput({ source, value, definition, name, label });
+            const result = await createVrcInput({
+              source, value, definition, label, quest,
+              name: quest ? `${name} Quest` : name
+            });
             const file = new Blob([JSON.stringify(result)], { type: 'application/json' });
             const basename = name.replace(/[\\/:*?"<>|]/g, '_').trim() || 'avatar';
-            const link = el('a', '', { href: URL.createObjectURL(file), download: `${basename}.metaroom-vrc.json` });
+            const link = el('a', '', {
+              href: URL.createObjectURL(file),
+              download: `${basename}${quest ? '-quest' : ''}.metaroom-vrc.json`
+            });
             link.click();
             setTimeout(() => URL.revokeObjectURL(link.href), 2000);
             status.textContent = text('saved');
@@ -63,10 +72,12 @@ export default function avatarExportForVrc({ player: { avatar } }) {
             console.warn('VRChat avatar export failed', error);
             status.textContent = text('failed');
           } finally {
-            save.disabled = false;
+            save.disabled = saveQuest.disabled = false;
           }
-        });
-        body.append(el('p', '', { textContent: text('instructions') }), save, tool, status);
+        };
+        save.addEventListener('click', saveData(false));
+        saveQuest.addEventListener('click', saveData(true));
+        body.append(el('p', '', { textContent: text('instructions') }), save, saveQuest, tool, status);
         return dialog.openDialog('avatar-export-for-vrc', text('title'), body);
       }
       menu.add('avatar', () => ({
