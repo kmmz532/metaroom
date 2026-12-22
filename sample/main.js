@@ -97,7 +97,13 @@ for (const element of document.querySelectorAll('[data-t-placeholder]'))
   element.placeholder = t(element.dataset.tPlaceholder);
 
 // ---- 描画 ----
-const samplePwa=import.meta.env.PROD?startSamplePwa({onUpdate:()=>showToast(t('sample.update.available'))}):null;
+const samplePwa=import.meta.env.PROD?startSamplePwa({onUpdate:()=>{
+  // 読み込み直後に更新が来たら、そのまま適用して最新版で開き直す（1回だけ）
+  if(performance.now()<20000&&!sessionStorage.getItem('metaroom-auto-update')){
+    sessionStorage.setItem('metaroom-auto-update','1');
+    samplePwa.update().catch(()=>showToast(t('sample.update.available')));
+  }else showToast(t('sample.update.available'));
+}}):null;
 // 天井からの光は、影を付ける見た目（shaders プラグイン）のときだけ点ける
 const ceilingLight = new THREE.DirectionalLight(0xffffff, 0);
 ceilingLight.userData.shadowIntensity = 1;
