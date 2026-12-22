@@ -1,6 +1,6 @@
 {
   "name": "com.metaroom.vrchat-exporter",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "displayName": "Metaroom VRChat Exporter",
   "description": "Generates a VRChat-ready avatar directly in the current VCC Unity project and opens the SDK Builder.",
   "unity": "2022.3",
@@ -8,8 +8,5 @@
     "name": "Metaroom"
   },
   "documentationUrl": "https://github.com/kmmz532/metaroom/tree/main/src/plugins/avatar-export-for-vrc",
-  "dependencies": {
-    "com.vrmc.gltf": "https://github.com/vrm-c/UniVRM.git?path=/Assets/UniGLTF#v0.128.1",
-    "com.vrmc.univrm": "https://github.com/vrm-c/UniVRM.git?path=/Assets/VRM#v0.128.1"
-  }
+  "dependencies": {}
 }
