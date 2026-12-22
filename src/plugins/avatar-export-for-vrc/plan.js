@@ -198,7 +198,7 @@ export function summarizeVrcFaceCapabilities(facePlan) {
   const vowels = ['a', 'i', 'u', 'e', 'o'].filter((preset) => presets.has(preset));
   return {
     vrmVowelPresets: vowels,
-    lipSync: { configuredMode: 'jaw-flap-blendshape', blendShapeName: 'a' },
+    lipSync: { requestedMode: 'jaw-flap-blendshape', blendShapeName: 'a' },
     visemes: { configured: 0, required: 15, mode: 'not-configured' },
     oscFaceTracking: { enabled: false, reason: 'Use All Tracking Keys is intentionally disabled.' },
     unifiedExpressions: {
