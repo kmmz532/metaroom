@@ -243,7 +243,10 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
       return (material?.name || '').replace(/ \(Outline\)$/, '');
     };
     // 対象を選んでいるときは、手前の別の部位をすり抜けてその材質に描く
-    const hit = raycaster.intersectObject(avatar.root, true)
+    const hits = raycaster.intersectObject(avatar.root, true);
+    if (!stroke) console.warn('[paint] target', paintTarget, 'hits',
+      hits.slice(0, 6).map((entry) => `${entry.object.name}/${materialName(entry)}/${entry.uv ? 'uv' : 'no-uv'}`));
+    const hit = hits
       .find((entry) => entry.uv && entry.object.visible && definition.layers.has(materialName(entry)) &&
         (!paintTarget || materialName(entry) === paintTarget));
     if (!hit) return false;
