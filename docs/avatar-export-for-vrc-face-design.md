@@ -1,6 +1,6 @@
 # VRChat 出力の顔制御設計
 
-この文書は、VRM アバターを VRChat 向けに書き出す際の表情・ジェスチャー制御の設計を定める。記載した機能は、実装と Unity / VRChat の Build & Test が完了するまでは **未実装** とする。
+この文書は、VRM アバターを VRChat 向けに書き出す際の表情・ジェスチャー制御の設計と検証状況を記録する。コード実装済みであっても、Unity Editor でのコンパイル・SDK Builder・Build & Test が未確認の機能は、Unity 上で動作確認済みとは扱わない。
 
 ## 目的と基本方針
 
@@ -173,4 +173,4 @@ VRM Converter for VRChat の公開コードは挙動・設計の参照に限る�
 - [ ] Unity SDK Builder と Build & Test で、まばたき・視線・口パクの実動作と二重制御がないことを確認する。
 - [ ] Lip Sync / Eye Look / Blink の合成、SDK Builder、PC Build & Test を検証する。Node CI は Unity C# コンパイルを実行しない。
 
-手動表情は 8-bit の Int パラメーター 1 個で管理し、Expressions Menu の Toggle を同じパラメーターへ割り当てる。選択中の項目を再度 Toggle すると 0 に戻り、手動優先が解除されて現在の Gesture 表情へ復帰する。FX Animator は VRM の表情専用 BlendShape を扱い、Blink・Eye Look・LipSync の担当シェイプを操作しない。MaterialValueBinding は未対応であり、該当表情のマテリアル変更は反映されない。ネイティブ Face Tracking はまぶたの基本キーのみ設定し、フルトラッキング対応を示す `Use All Tracking Keys` は有効にしない。Unity SDK Builder と Build & Test は未検証であり、Node CI の成功を Unity compile / 実機成功とみなさない。
+手動表情は 8-bit の Int パラメーター 1 個で管理し、Expressions Menu の Toggle を同じパラメーターへ割り当てる。選択中の項目を再度 Toggle すると 0 に戻り、手動優先が解除されて現在の Gesture 表情へ復帰する。FX Animator は VRM の表情専用 BlendShape と MaterialValueBinding を扱い、Blink・Eye Look・LipSync の担当シェイプを操作しない。MaterialValueBinding は Color / Vector / Float / Range の AnimationClip 曲線生成まで実装済み。複数マテリアルスロットの Unity binding path は Unity 公式仕様に合わせて修正したが、Editor 上のカーブ解決・再生結果は未検証である。ネイティブ Face Tracking はまぶたの基本キーのみ設定し、フルトラッキング対応を示す `Use All Tracking Keys` は有効にしない。Unity SDK Builder と Build & Test は未検証であり、Node CI の成功を Unity compile / 実機成功とみなさない。
