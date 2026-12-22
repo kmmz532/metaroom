@@ -1,8 +1,8 @@
-$ErrorActionPreference = "Stop"
-
 param(
     [string]$ProjectPath
 )
+
+$ErrorActionPreference = "Stop"
 
 $localAppData = [Environment]::GetFolderPath("LocalApplicationData")
 $vccRoot = Join-Path $localAppData "VRChatCreatorCompanion"
