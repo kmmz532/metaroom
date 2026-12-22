@@ -682,7 +682,7 @@ namespace MetaRoom
         private static void BindMaterialValue(AnimationClip clip, Transform root, Renderer renderer,
             int materialIndex, string propertyName, ShaderUtil.ShaderPropertyType propertyType, Vector4 value)
         {
-            var prefix = materialIndex == 0 ? "material." : "material[" + materialIndex + "].";
+            var prefix = materialIndex == 0 ? "material." : "[" + materialIndex + "].";
             var component = renderer.GetType();
             void Channel(string suffix, float channel) =>
                 BindCurve(clip, root, renderer.transform, component, prefix + propertyName + suffix,
