@@ -557,6 +557,7 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(installer.includes('https://github.com/vrm-c/UniVRM.git?path=/Assets/UniGLTF#v0.128.1'));
   assert.ok(installer.includes('https://github.com/vrm-c/UniVRM.git?path=/Assets/VRM#v0.128.1'));
   assert.ok(installer.includes('[string]$ProjectPath'));
+  assert.ok(installer.includes('Get-Command git'));
   assert.ok(installer.includes('Packages\\manifest.json'));
   assert.ok(installer.includes('exit 0'));
   assert.ok(launcher.includes('ExecutionPolicy Bypass'));
