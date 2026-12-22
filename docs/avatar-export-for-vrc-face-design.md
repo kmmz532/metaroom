@@ -156,6 +156,8 @@ OSC対応は「外部アプリが送信できる」ことだけでは完了と�
 8. Menu の階層と各ページ8 Controls、Expression Parameters の256-bit予算、PC / Quest の配列一致を検証する。
 9. SDK Builder の警告・エラー、Build & Test、PC / Quest 実機で確認する。Unity Editor / VRChat SDK が必要な検証を Node テストだけで完了扱いにしない。
 
+Unity Exporter は `-batchmode -executeMethod MetaRoom.VrcExporter.GenerateFromCommandLine` で実行できる。CI に組み込むには、Unity 2022.3、VCC Avatar プロジェクト、対応 SDK / UniVRM、Unity ライセンスを持つ専用 runner が必要。本リポジトリの Node CI だけでは C# コンパイルや SDK Builder を検証できないため、Unity 専用 runner がない段階では自動検証済みと表示しない。
+
 ## 参照
 
 - [VRChat Animator Parameters](https://creators.vrchat.com/avatars/animator-parameters/)
