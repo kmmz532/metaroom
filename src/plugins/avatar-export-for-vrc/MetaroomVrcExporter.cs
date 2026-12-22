@@ -136,23 +136,23 @@ namespace MetaRoom
             var head = animator.GetBoneTransform(HumanBodyBones.Head);
             descriptor.ViewPosition = root.transform.InverseTransformPoint(firstPerson && firstPerson.FirstPersonBone
                 ? firstPerson.FirstPersonBone.TransformPoint(firstPerson.FirstPersonOffset) : head.position);
-            var face = root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
-                .FirstOrDefault(renderer => renderer.sharedMesh &&
-                    new[] { "blink", "blink_l", "blink_r" }.Any(name => renderer.sharedMesh.GetBlendShapeIndex(name) >= 0));
-            if (face)
+            // Face functions may live on different meshes. Never assume the
+            // first eyelid mesh also contains the mouth or every eye channel.
+            var eyelidRenderers = FindBlendShapeRenderers(root, "blink", "blink_l", "blink_r");
+            var questEyelidRenderer = FindBlendShapeRenderers(root, "blink").FirstOrDefault();
+            var mouthRenderer = FindBlendShapeRenderers(root, "a").FirstOrDefault();
+            var leftEye = animator.GetBoneTransform(HumanBodyBones.LeftEye);
+            var rightEye = animator.GetBoneTransform(HumanBodyBones.RightEye);
+            if (leftEye && rightEye)
             {
                 descriptor.enableEyeLook = true;
-                var leftEye = animator.GetBoneTransform(HumanBodyBones.LeftEye);
-                var rightEye = animator.GetBoneTransform(HumanBodyBones.RightEye);
-                // Simulated eye movement needs the eye bones and rotation
-                // states, not just eyelid blendshapes. States are offsets
-                // from each bone's rest rotation (linked L/R states in the
-                // descriptor use one quaternion for both eyes, so use the
-                // left eye's rest as the base; Voxel/Shell eyes share it).
-                var straight = leftEye ? leftEye.localRotation : Quaternion.identity;
+                // Simulated eye movement needs both eye bones. A partial
+                // Humanoid eye rig is not a valid Eye Look configuration.
+                var straight = leftEye.localRotation;
                 Quaternion Offset(float pitch, float yaw) => straight * Quaternion.Euler(pitch, yaw, 0);
-                var blinkIndex = face.sharedMesh.GetBlendShapeIndex("blink");
-                var useNativeEyelids = !data.quest;
+                var blinkIndex = questEyelidRenderer
+                    ? questEyelidRenderer.sharedMesh.GetBlendShapeIndex("blink") : -1;
+                var useNativeEyelids = !data.quest && eyelidRenderers.Length > 0;
                 descriptor.customEyeLookSettings = new VRCAvatarDescriptor.CustomEyeLookSettings
                 {
                     leftEye = leftEye, rightEye = rightEye,
@@ -162,17 +162,26 @@ namespace MetaRoom
                     eyeGazeMode = VRCAvatarDescriptor.CustomEyeLookSettings.EyeGazeMode.BoneRotation,
                     eyelidType = useNativeEyelids ? VRCAvatarDescriptor.EyelidType.FaceTracking :
                         (blinkIndex >= 0 ? VRCAvatarDescriptor.EyelidType.Blendshapes : VRCAvatarDescriptor.EyelidType.None),
-                    eyelidsSkinnedMesh = !useNativeEyelids && blinkIndex >= 0 ? face : null,
+                    eyelidsSkinnedMesh = !useNativeEyelids && blinkIndex >= 0 ? questEyelidRenderer : null,
                     eyelidsBlendshapes = !useNativeEyelids && blinkIndex >= 0
                         ? new[] { blinkIndex, -1, -1 } : new int[0]
                 };
-                if (useNativeEyelids) SetupNativeFaceTracking(descriptor, face);
-                if (face.sharedMesh.GetBlendShapeIndex("a") >= 0)
-                {
-                    descriptor.lipSync = VRC_AvatarDescriptor.LipSyncStyle.JawFlapBlendShape;
-                    descriptor.VisemeSkinnedMesh = face;
-                    descriptor.MouthOpenBlendShapeName = "a";
-                }
+                if (useNativeEyelids) SetupNativeFaceTracking(descriptor, eyelidRenderers);
+                if (data.quest && eyelidRenderers.Length > 0 && blinkIndex < 0)
+                    Debug.LogWarning("Quest eyelids need a shared 'blink' BlendShape; separate blink_l/blink_r shapes cannot be assigned to the single legacy eyelid slot.");
+            }
+            else
+            {
+                Debug.LogWarning("VRChat Eye Look was disabled because both Humanoid LeftEye and RightEye bones are required.");
+            }
+
+            // Lip Sync is independent of eyelids and can be assigned to a
+            // different renderer when the avatar separates its face meshes.
+            if (mouthRenderer && mouthRenderer.sharedMesh.GetBlendShapeIndex("a") >= 0)
+            {
+                descriptor.lipSync = VRC_AvatarDescriptor.LipSyncStyle.JawFlapBlendShape;
+                descriptor.VisemeSkinnedMesh = mouthRenderer;
+                descriptor.MouthOpenBlendShapeName = "a";
             }
             if (data.quest) SetupQuestMaterials(root, folder);
             else if (data.materials != null) SetupZoneMaterials(root, data, folder);
@@ -207,20 +216,33 @@ namespace MetaRoom
         }
 
 
+        private static SkinnedMeshRenderer[] FindBlendShapeRenderers(GameObject root, params string[] names)
+        {
+            return root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Where(renderer => renderer.sharedMesh &&
+                    names.Any(name => renderer.sharedMesh.GetBlendShapeIndex(name) >= 0))
+                .ToArray();
+        }
+
+        private static bool HasBlendShape(IEnumerable<SkinnedMeshRenderer> renderers, string name)
+        {
+            return renderers.Any(renderer => renderer && renderer.sharedMesh &&
+                renderer.sharedMesh.GetBlendShapeIndex(name) >= 0);
+        }
+
         // Use VRChat's native Face Tracking pipeline for automatic eyelids.
         // This deliberately maps only the two basic EyeClosed keys: the avatar
         // does not contain a complete Unified Expressions face, so advertising
         // full hardware tracking (Use All Tracking Keys) would be misleading.
         // Eye gaze remains the descriptor's bone-rotation mode and speech keeps
         // the existing Jaw Flap BlendShape mode.
-        private static void SetupNativeFaceTracking(VRCAvatarDescriptor descriptor, SkinnedMeshRenderer face)
+        private static void SetupNativeFaceTracking(VRCAvatarDescriptor descriptor, SkinnedMeshRenderer[] eyelidRenderers)
         {
-            if (!descriptor || !face || !face.sharedMesh) return;
+            if (!descriptor || eyelidRenderers == null || eyelidRenderers.Length == 0) return;
 
-            var mesh = face.sharedMesh;
-            var sharedBlink = mesh.GetBlendShapeIndex("blink") >= 0 ? "blink" : null;
-            var rightBlink = mesh.GetBlendShapeIndex("blink_r") >= 0 ? "blink_r" : sharedBlink;
-            var leftBlink = mesh.GetBlendShapeIndex("blink_l") >= 0 ? "blink_l" : sharedBlink;
+            var sharedBlink = HasBlendShape(eyelidRenderers, "blink") ? "blink" : null;
+            var rightBlink = HasBlendShape(eyelidRenderers, "blink_r") ? "blink_r" : sharedBlink;
+            var leftBlink = HasBlendShape(eyelidRenderers, "blink_l") ? "blink_l" : sharedBlink;
             if (rightBlink == null && leftBlink == null) return;
 
             var keyCount = (int)VRCAvatarDescriptor.FaceTrackingKey.Max;
@@ -234,7 +256,7 @@ namespace MetaRoom
             var visemeCount = (int)VRC_AvatarDescriptor.Viseme.Count;
             descriptor.enableFaceTracking = true;
             descriptor.useAllTrackingKeys = false;
-            descriptor.faceTrackingMeshes = new List<SkinnedMeshRenderer> { face };
+            descriptor.faceTrackingMeshes = eyelidRenderers.Distinct().ToList();
             descriptor.faceTrackingBlendshapesSetList =
                 new List<VRCAvatarDescriptor.FaceTrackingBlendshapesSet>
                 {
