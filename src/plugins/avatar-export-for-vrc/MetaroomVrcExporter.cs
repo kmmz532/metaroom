@@ -329,7 +329,7 @@ namespace MetaRoom
             // synced Int parameter; GestureLeft/Right are built-in read-only
             // inputs and are never added to Expression Parameters.
             if (!data.quest && data.facePlan != null)
-                AddFaceLayer(controller, root, data, blendShapeProxy, folder);
+                AddFaceLayer(controller, root, data, blendShapeProxy);
             // Quest keeps the parameter list identical to PC (VRChat syncs
             // cross-platform parameters by position) but animates none of
             // them: the appearance is baked at export time.
@@ -349,7 +349,7 @@ namespace MetaRoom
         private const string ManualFaceParameter = "MetaRoom/Face/Manual";
 
         private static void AddFaceLayer(AnimatorController controller, GameObject root, Input data,
-            VRMBlendShapeProxy proxy, string folder)
+            VRMBlendShapeProxy proxy)
         {
             var manual = data.parameters.FirstOrDefault(parameter => parameter.name == ManualFaceParameter);
             if (manual == null || manual.items == null || manual.items.Length == 0) return;
@@ -381,8 +381,8 @@ namespace MetaRoom
                 .GroupBy(renderer => AnimationUtility.CalculateTransformPath(renderer.transform, root.transform))
                 .ToDictionary(group => group.Key, group => group.ToArray());
             var shapeBindings = new Dictionary<string, (SkinnedMeshRenderer renderer, string shape)>();
-            foreach (var (_, clip, _) in expressions)
-                foreach (var binding in clip.Values ?? new BlendShapeBinding[0])
+            foreach (var entry in expressions)
+                foreach (var binding in entry.clip.Values ?? new BlendShapeBinding[0])
                 {
                     if (!renderers.TryGetValue(binding.RelativePath ?? "", out var targets) || targets.Length != 1)
                         throw new InvalidDataException("VRM face binding renderer path is missing or ambiguous: " + binding.RelativePath);
@@ -409,8 +409,6 @@ namespace MetaRoom
                 var animation = new AnimationClip { name = name };
                 foreach (var pair in shapeBindings)
                 {
-                    var binding = pair.Key.Split('\0');
-                    var index = int.Parse(binding[1]);
                     var target = pair.Value;
                     BindCurve(animation, root.transform, target.renderer.transform,
                         typeof(SkinnedMeshRenderer), "blendShape." + target.shape,
