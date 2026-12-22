@@ -341,6 +341,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     const from = view.camera.position;
     const distance = from.distanceTo(centre);
     const ray = new THREE.Raycaster(from, centre.clone().sub(from).normalize(), 0, distance - 0.3);
+    ray.camera = view.camera;
     const now = new Set();
     for (const hit of ray.intersectObject(scene, true)) {
       let node = hit.object;
