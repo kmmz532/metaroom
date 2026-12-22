@@ -731,6 +731,7 @@ chat 自身は `chat:input` フィルター（文字列を変換し、null で�
 | `multiplayer` | P2P参加者、アバター・状態同期、共有状態、ロック |
 | `object-move` | 対象オブジェクトの配置変更・持ち運びと位置共有 |
 | `paint` | キャンバスへの描画。設定によりPNG画像を共有 |
+| `hologram` | 浮かぶ半透明パネルへの文字・選択肢表示と、パネル上の選択肢の直接クリック |
 | `portal` | Area間の出入口、移動、エリア切り替え |
 | `screen` | 物体表面への映像・HTML要素・URLの表示 |
 | `spatial-pen` | 3D空間へのペン描画。multiplayer があれば描画状態を共有 |
@@ -754,6 +755,7 @@ chat 自身は `chat:input` フィルター（文字列を変換し、null で�
 
 - `object-move` は指定したオブジェクトの移動・配置を行い、共有状態とロックを利用して参加者間で位置を同期する。
 - `paint` は2Dキャンバスへの描画を提供する。`sharedKey` を指定した場合はPNGデータURLを共有する。
+- `hologram` は浮かぶパネルに題・本文・選択肢を描き、選択肢を直接クリック／タップして選べる。簡単な使い方は `createHologram({ group, position, hooks })` の戻り値に `setContent({ title, body, choices })` と `onSelect(index, choice)`。状態で色を変える等、自分で描く場合は `redraw` と `addButton` を使う。クリックは `input:primary-start` フックで受けるので、ポインターロック中は画面中心、マウス・タッチはその位置で判定し、`reach` の範囲内・パネルの表側だけが反応する。内容の共有は使う側が共有状態から `setContent` を呼ぶ。
 - `spatial-pen` は3D空間に線を描く。Areaと範囲を指定し、multiplayer が利用可能なら描画やペンの所持状態を共有する。
 - `ball` はArea内のボール挙動を扱い、multiplayer / audio は任意で連携する。
 - `achievements` は解除済みIDを保存し、初回解除時に通知する。

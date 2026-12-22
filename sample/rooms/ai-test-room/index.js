@@ -15,6 +15,7 @@ import { installFlockLantern } from './flock-lantern.js';
 import { installPegDrop } from './peg-drop.js';
 import { installModularSandbox } from './modular-sandbox.js';
 import { installTidalOrrery } from './tidal-orrery.js';
+import { installStudyQuiz } from './study-quiz.js';
 import { installCasino } from './casino.js';
 import { installNetworkLab } from './network-lab.js';
 import { installNetworkCampus } from './network-campus.js';
@@ -152,6 +153,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installPegDrop(context);
   installModularSandbox(context);
   installTidalOrrery(context);
+  installStudyQuiz(context);
   installNetworkCampus(context);
   const casinoShift = -35;
   const casinoContext = {
