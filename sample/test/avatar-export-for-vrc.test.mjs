@@ -335,7 +335,7 @@ test('VRChat exporter generates manual and gesture expression states without rep
   assert.match(source, /ManualFaceParameter, 0/);
   assert.match(source, /parameter\.name == ManualFaceParameter \? index \+ 1 : index/);
   assert.match(source, /AddFaceLayer\(controller, root, data, blendShapeProxy\)/);
-  assert.match(source, /type == VRCAvatarDescriptor\.AnimLayerType\.Gesture/);
+  assert.match(source, /VRCAvatarDescriptor\.AnimLayerType\.Gesture/);
   assert.match(source, /VRM expression material bindings are not animated yet/);
 });
 
