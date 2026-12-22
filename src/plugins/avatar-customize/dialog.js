@@ -244,8 +244,6 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     };
     // 対象を選んでいるときは、手前の別の部位をすり抜けてその材質に描く
     const hits = raycaster.intersectObject(avatar.root, true);
-    if (!stroke) console.warn('[paint] target', paintTarget, 'hits',
-      hits.slice(0, 6).map((entry) => `${entry.object.name}/${materialName(entry)}/${entry.uv ? 'uv' : 'no-uv'}`));
     const hit = hits
       .find((entry) => entry.uv && entry.object.visible && definition.layers.has(materialName(entry)) &&
         (!paintTarget || materialName(entry) === paintTarget));
@@ -262,7 +260,6 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     return true;
   };
   const onPaintDown = (event) => {
-    console.warn('[paint] down', shown === paintPanel, event.button, event.target?.className);
     if (shown !== paintPanel || event.button !== 0) return;
     if (event.target.closest?.('.side-dialog, button, input')) return;
     if (paintAt(event)) {

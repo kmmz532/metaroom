@@ -84,7 +84,9 @@ export function stampStroke(data, width, height, stroke, base) {
   const painted = new Set();
   const stamp = (u, v) => {
     const cx = u * width;
-    const cy = (1 - v) * height;
+    // glTF の UV は左上が原点で、画素の並びも上から。反転すると
+    // 前髪に描いたものが後ろ髪の島に落ちて、描けていないように見える
+    const cy = v * height;
     for (let y = Math.floor(cy - radius); y <= cy + radius; y++) {
       if (y < 0 || y >= height) continue;
       for (let x = Math.floor(cx - radius); x <= cx + radius; x++) {
@@ -408,14 +410,19 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     if (wanted && !cutGeometry) {
       const attributes = {};
       for (const [name, attribute] of Object.entries(originalGeometry.attributes))
-        attributes[name] = { array: attribute.array, itemSize: attribute.itemSize };
+        attributes[name] = {
+          array: attribute.array, itemSize: attribute.itemSize, normalized: attribute.normalized
+        };
       const cut = cutHairGeometry(
         originalGeometry.attributes.position.array, originalGeometry.index.array, attributes,
         originalGeometry.groups);
       cutGeometry = new THREE.BufferGeometry();
       for (const [name, { array, itemSize }] of Object.entries(cut.attributes))
+        // skinWeight は 0〜255 の正規化属性。normalized を落とすと重みが
+        // 255 倍になって頂点が飛び、描画も当たり判定も髪に届かなくなる
         cutGeometry.setAttribute(name, new THREE.BufferAttribute(
-          name === 'skinIndex' ? new Uint16Array(array) : array, itemSize));
+          name === 'skinIndex' ? new Uint16Array(array) : array, itemSize,
+          attributes[name].normalized));
       cutGeometry.setIndex(new THREE.BufferAttribute(cut.index, 1));
       // 輪郭線の材質があると材質が配列になり、グループがないと何も描かれない
       for (const group of cut.groups) cutGeometry.addGroup(group.start, group.count, group.materialIndex);
@@ -437,13 +444,6 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       cutGeometry.boundingSphere = originalGeometry.boundingSphere?.clone() ?? null;
     }
     hair.geometry = wanted ? cutGeometry : originalGeometry;
-    console.warn('[bangs] apply', wanted, {
-      material: [hair.material].flat().map((material) => material.name),
-      groups: hair.geometry.groups,
-      index: hair.geometry.index?.count,
-      visible: hair.visible,
-      layers: hair.layers.mask
-    });
     hair.frustumCulled = false;
     for (const material of [hair.material].flat()) material.needsUpdate = true;
     hair.updateMorphTargets();
