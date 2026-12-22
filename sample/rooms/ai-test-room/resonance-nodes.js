@@ -193,6 +193,18 @@ export function createResonanceNodes(THREE, options = {}) {
     group.add(mesh);
     return mesh;
   });
+  // Radial pitch markers let visitors read the instrument from any approach.
+  const markerGeo = new THREE.RingGeometry(0.27, 0.32, 24);
+  markerGeo.rotateX(-Math.PI / 2);
+  const markers = nodes.map(node => {
+    const marker = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({
+      color: node.color, transparent: true, opacity: 0.35, side: THREE.DoubleSide,
+    }));
+    marker.position.set(node.mesh.position.x, 0.035, node.mesh.position.z);
+    group.add(marker);
+    return marker;
+  });
+
   function refreshScore(active = -1) {
     score.forEach((mesh, i) => {
       const note = phrase[i];
@@ -271,6 +283,8 @@ export function createResonanceNodes(THREE, options = {}) {
       const scale = 1.0 + node.energy * 0.45 + node.memory * 0.12;
       node.mesh.scale.setScalar(scale);
       node.mesh.material.emissiveIntensity = 0.2 + node.energy * 1.6 + node.memory * 0.4;
+      markers[i].material.opacity = 0.35 + node.energy * 0.6;
+      markers[i].scale.setScalar(1 + node.energy * 0.35);
 
       // プレイヤー・AIの接近でトリガー
       node.mesh.getWorldPosition(worldPos);
@@ -374,6 +388,8 @@ export function createResonanceNodes(THREE, options = {}) {
       trailGeo.dispose();
       trailMat.dispose();
       scoreGeo.dispose();
+      markerGeo.dispose();
+      for (const marker of markers) marker.material.dispose();
       for (const mesh of score) mesh.material.dispose();
 
       for (const n of nodes) n.mesh.material.dispose();
