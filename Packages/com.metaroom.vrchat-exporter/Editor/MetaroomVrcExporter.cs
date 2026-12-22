@@ -99,7 +99,7 @@ namespace MetaRoom
             }
             try
             {
-                Generate(pcInput, true, false);
+                if (!Generate(pcInput, true, false)) return;
                 Generate(questInput, true, true);
             }
             catch (Exception error)
@@ -337,9 +337,9 @@ namespace MetaRoom
             return EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo();
         }
 
-        private static void Generate(string inputPath, bool openSdkUi = true, bool showCompletionDialog = true)
+        private static bool Generate(string inputPath, bool openSdkUi = true, bool showCompletionDialog = true)
         {
-            if (openSdkUi && !SaveScenesBeforeExport()) return;
+            if (openSdkUi && !SaveScenesBeforeExport()) return false;
 
             var data = JsonUtility.FromJson<Input>(File.ReadAllText(inputPath));
             if (data == null || (data.version != 1 && data.version != 2) || data.parameters == null || data.layers == null ||
@@ -425,6 +425,7 @@ namespace MetaRoom
                         EditorSceneManager.CloseScene(scene, true);
                 }
             }
+            return true;
         }
 
         private static VRCAvatarDescriptor SetupAvatar(GameObject root, Input data, string folder)
