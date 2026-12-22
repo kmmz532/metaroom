@@ -245,6 +245,27 @@ test('VRChat plan rejects appearance layers that would explode into too many Ani
     /needs 512 Animator states; the exporter limit is 256/);
 });
 
+
+test('VRChat plan reserves face-expression sync budget before allocating colour controls', () => {
+  const definition = {
+    zones: [{ id: 'hair', color: '#ffffff' }, { id: 'skin', color: '#ffffff' }],
+    choices: Array.from({ length: 30 }, (_, i) => ({
+      id: `choice${i}`, value: 'a', options: [{ id: 'a' }, { id: 'b' }]
+    })),
+    toggles: [], masks: {}
+  };
+  const withoutFace = createVrcPlan(definition, {}, (_, item) => item.id);
+  const withFace = createVrcPlan(definition, {}, (_, item) => item.id, { reservedBits: 8 });
+  assert.equal(withoutFace.colors.length, 2);
+  assert.equal(withFace.colors.length, 1);
+  assert.throws(() => createVrcPlan({
+    ...definition,
+    choices: Array.from({ length: 32 }, (_, i) => ({
+      id: `choice${i}`, value: 'a', options: [{ id: 'a' }, { id: 'b' }]
+    }))
+  }, {}, (_, item) => item.id, { reservedBits: 8 }), /need 264 expression-parameter bits/);
+});
+
 test('VRChat plan rejects expression parameters over the 256-bit budget', () => {
   const definition = {
     zones: [], choices: [],
