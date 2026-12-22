@@ -63,6 +63,22 @@ export default function trolley({ group }) {
         minZ: TRACK_Z - 0.55, maxZ: TRACK_Z + 0.55, height: 0.95
       }]);
       let running = false;
+      let seatedHere = false;
+      const keys = new Set();
+      context.hooks.on('player:seated', seat => { seatedHere = cartSeats.some(({ seat: s }) => s === seat); });
+      const onKey = down => e => {
+        if (!seatedHere) return;
+        if (['KeyW','KeyA','KeyS','KeyD'].includes(e.code)) {
+          if (down) keys.add(e.code); else keys.delete(e.code);
+          running = keys.size > 0;
+          if (keys.has('KeyA')) dir = -1;
+          if (keys.has('KeyD')) dir = 1;
+          if (keys.has('KeyS')) dir = -Math.abs(dir);
+          if (keys.has('KeyW')) dir = Math.abs(dir);
+        }
+      };
+      addEventListener('keydown', onKey(true));
+      addEventListener('keyup', onKey(false));
       let dir = 1;
       context.register('interactable', 'trolley', {
         action: () => ({
