@@ -9,10 +9,14 @@ Voxel と Shell が対象で、PC 向けと Quest（Android）向けの2種類�
 
 色の部分を持つマテリアルは、生成時に作るマスク付きシェーダー（MetaRoom/ZoneColor）を使う。その他は UniVRM 同梱のシェーダーを参照する。VRM の spring bone（髪・スカート・ネクタイ）は PhysBone に変換する。spring のルートボーンごとに PhysBone を1つ付け、コライダー球もコピーする。力の対応は近似で、stiffiness→Pull、dragForce→Momentum/Stiffness、gravityPower→Gravity、hitRadius→Radius。掴む・ポーズは VRM に無いので無効、衝突は指定コライダーのみ。Voxel/Shell では PhysBone 29個・コライダー37個になるため、PC でも性能ランクは下がる。Quest 向けは「Quest向け生成用データを保存（見た目固定）」から書き出す。Android アバターは SDK 同梱の VRChat/Mobile シェーダーしか使えないため、色のラジアル変更と衣装・部位・前髪の切り替えは無く、書き出し時点の見た目（色・ペイント含む）を焼き込む。パラメータ一覧だけは PC 版と同一の並びで残す（VRChat はプラットフォーム間のパラメータを名前ではなく位置と型で同期するため）。マテリアルは VRChat/Mobile/Toon Lit（半透明は Standard Lite）に置き換え、輪郭線のマテリアル枠を外し、テクスチャは最大512・Android 向け ASTC 圧縮にする。PhysBone は spring グループごとに1つへ統合し（5個）、コライダーを無くし、揺れるボーンを各チェーンの先頭2つまでに減らす（約57 transform）。モバイルの強制上限（PhysBone 8個・影響 transform 64・コライダー16・衝突チェック64）は満たすが、コライダーが無いので髪・スカートが体にめり込むことがある。三角形数（固定した衣装でも約6万）、skinned mesh 数、ボーン数（171）はモバイルの性能ランク上限（Poor でも三角形2万・skinned mesh 2・ボーン150）を大きく超えるため、Quest 版のランクは Very Poor になり、モバイルでは既定で表示されず「Show Avatar」が必要になる。Medium 以下にするにはメッシュ統合・ポリゴン削減・ボーン削減が別途必要で、未実装。Quest 版は PC 版と同じ Blueprint ID で Android 向けにアップロードする。
 
+目線は Eye Look（シミュレートされた視線移動）で、左右の目ボーンと回転状態（正面・上下左右）を設定し、まばたきは blink ブレンドシェイプを使う。口は単一の `a` ブレンドシェイプによる Jaw Flap で、15個の viseme ブレンドシェイプは無い。Face Tracking（Unified Expressions）は、対応するブレンドシェイプがモデルに無いため有効化していない。Eye Look の視線は眼球追跡があればそれに従い、無ければシミュレートされる。
+
 ## 参照
 
 - [VRChat Expressions Menu](https://creators.vrchat.com/avatars/expression-menu-and-controls/)
 - [VRChat FX レイヤー](https://creators.vrchat.com/avatars/playable-layers/)
+- [VRChat Avatars（Simulated Eye Movement / Visemes）](https://creators.vrchat.com/avatars)
+- [VRChat Face Tracking（Eye Gaze Mode / Eyelids Type）](https://creators.vrchat.com/avatars/face-tracking)
 - [VRChat PhysBones](https://creators.vrchat.com/avatars/avatar-dynamics/physbones)
 - [VRChat Performance Ranks（モバイル上限）](https://creators.vrchat.com/avatars/avatar-performance-ranking-system)
 - [UniVRM 0.x のインストール](https://vrm.dev/en/univrm/install/univrm_install/)

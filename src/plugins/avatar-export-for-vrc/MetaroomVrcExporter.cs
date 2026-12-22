@@ -132,8 +132,21 @@ namespace MetaRoom
             if (face)
             {
                 descriptor.enableEyeLook = true;
+                var leftEye = animator.GetBoneTransform(HumanBodyBones.LeftEye);
+                var rightEye = animator.GetBoneTransform(HumanBodyBones.RightEye);
+                // Simulated eye movement needs the eye bones and rotation
+                // states, not just eyelid blendshapes. States are offsets
+                // from each bone's rest rotation (linked L/R states in the
+                // descriptor use one quaternion for both eyes, so use the
+                // left eye's rest as the base; Voxel/Shell eyes share it).
+                var straight = leftEye ? leftEye.localRotation : Quaternion.identity;
+                Quaternion Offset(float pitch, float yaw) => straight * Quaternion.Euler(pitch, yaw, 0);
                 descriptor.customEyeLookSettings = new VRCAvatarDescriptor.CustomEyeLookSettings
                 {
+                    leftEye = leftEye, rightEye = rightEye,
+                    eyesLookingStraight = straight,
+                    eyesLookingUp = Offset(-12, 0), eyesLookingDown = Offset(12, 0),
+                    eyesLookingLeft = Offset(0, -15), eyesLookingRight = Offset(0, 15),
                     eyelidType = VRCAvatarDescriptor.EyelidType.Blendshapes, eyelidsSkinnedMesh = face,
                     eyelidsBlendshapes = new[] { face.sharedMesh.GetBlendShapeIndex("blink"), -1, -1 }
                 };
