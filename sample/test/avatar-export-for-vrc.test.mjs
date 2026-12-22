@@ -326,6 +326,19 @@ test('VRM face plan rejects duplicate standard presets and unnamed custom expres
   } } } }), /has no name/);
 });
 
+
+test('VRChat exporter generates manual and gesture expression states without replacing the Gesture layer', async () => {
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  assert.match(source, /private static void AddFaceLayer/);
+  assert.match(source, /GestureRight/);
+  assert.match(source, /GestureLeft/);
+  assert.match(source, /ManualFaceParameter, 0/);
+  assert.match(source, /parameter\.name == ManualFaceParameter \? index \+ 1 : index/);
+  assert.match(source, /AddFaceLayer\(controller, root, data, blendShapeProxy\)/);
+  assert.match(source, /type == VRCAvatarDescriptor\.AnimLayerType\.Gesture/);
+  assert.match(source, /VRM expression material bindings are not animated yet/);
+});
+
 test('VRChat exporter preserves UniVRM MToon outline companion materials', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /\.Where\(pair => pair\.Key == entry\.name\)/);
