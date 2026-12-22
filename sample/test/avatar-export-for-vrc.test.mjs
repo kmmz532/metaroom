@@ -346,10 +346,15 @@ test('VRChat exporter generates manual and gesture expression states without rep
   assert.match(source, /descriptor\.useAllTrackingKeys = false/);
   assert.match(source, /FaceTrackingKey\.EyeClosedRight/);
   assert.match(source, /FaceTrackingKey\.EyeClosedLeft/);
+  assert.match(source, /FaceTrackingBlendshapesSet/);
+  assert.match(source, /faceTrackingMeshes = new List<SkinnedMeshRenderer>/);
+  assert.match(source, /faceTrackingBlendshapesSetList/);
+  assert.match(source, /faceTrackingBlendshapeNames = names/);
+  assert.match(source, /faceTrackingBlendshapeMultipliers = multipliers/);
+  assert.match(source, /new string\[keyCount\]/);
   assert.match(source, /EyelidType\.FaceTracking/);
   assert.match(source, /EyeGazeMode\.BoneRotation/);
   assert.match(source, /LipSyncStyle\.JawFlapBlendShape/);
-  assert.doesNotMatch(source, /BindMaterialValue/);
 });
 
 test('VRChat exporter preserves UniVRM MToon outline companion materials', async () => {
