@@ -12,7 +12,7 @@ const TRACK_Z = -30;
 const TRACK_HALF = 6;
 const SPEED = 1.2;
 
-export default function trolley({ group, seats }) {
+export default function trolley({ group }) {
   return {
     id: 'trolley',
     setup(context) {
@@ -52,11 +52,16 @@ export default function trolley({ group, seats }) {
       }
       group.add(cart);
       // 2人分の座席（横並び、前向き）。車体と一緒に動く
-      const cartSeats = [-0.24, 0.24].map(dz => {
-        const seat = { x: cart.position.x - 0.35, wz: TRACK_Z + dz, seatY: 0.66, faceYaw: Math.PI / 2, approachYaw: Math.PI / 2, approachDistance: 1.1 };
-        seats.push(seat);
+      const cartSeats = [-0.24, 0.24].map((dz, i) => {
+        const seat = { area: 'garden', x: cart.position.x - 0.35, wz: TRACK_Z + dz, seatY: 0.66, faceYaw: Math.PI / 2, approachYaw: Math.PI / 2, approachDistance: 1.1 };
+        context.register('seat', `trolley-${i}`, { seat });
         return { seat, dz };
       });
+      // 車体の当たり判定（動く箱）
+      context.hooks.filter('player:colliders', colliders => [...colliders, {
+        minX: cart.position.x - 0.8, maxX: cart.position.x + 0.8,
+        minZ: TRACK_Z - 0.55, maxZ: TRACK_Z + 0.55, height: 0.95
+      }]);
       let running = false;
       let dir = 1;
       context.register('interactable', 'trolley', {
@@ -82,7 +87,11 @@ export default function trolley({ group, seats }) {
       });
       context.onDispose(() => {
         group.remove(track, cart);
-        for (const { seat } of cartSeats) seats.splice(seats.indexOf(seat), 1);
+      });
+      context.shared.define('trolley', {
+        read: () => ({ running, x: cart.position.x, dir }),
+        apply: value => { running = value.running; cart.position.x = value.x; dir = value.dir; },
+        validate: v => v && typeof v.running === 'boolean' && Number.isFinite(v.x) && (v.dir === 1 || v.dir === -1)
       });
       return { isRunning: () => running, position: () => cart.position.x };
     }

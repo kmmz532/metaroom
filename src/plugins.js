@@ -180,6 +180,7 @@ export const CORE_REGISTRIES = [
   'keybind',
   'setting',
   'interactable',
+  'seat',
   'lang',
   'movement',
   // 物と部屋（createObjects より前に読み込むプラグインも、物の種類と性質を登録できるようにする）

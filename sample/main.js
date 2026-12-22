@@ -98,7 +98,7 @@ for (const element of document.querySelectorAll('[data-t-placeholder]'))
 
 host.use(sampleWorld());
 const { roomGroup, gardenGroup, garden, gates, exitOf, seats, surfaceAt, CEILING } = host.plugins.get('sample-world');
-host.use(trolley({ group: gardenGroup, seats: garden.seats }));
+host.use(trolley({ group: gardenGroup }));
 // ---- エモート（emotes プラグイン。メニューから選ぶ） ----
 host.use(emotes());
 // 自分と参加者の足音（audio プラグイン）
@@ -113,7 +113,8 @@ const clothButton = document.getElementById('btn-cloth');
 let aiTestSeats = [];
 const areaSeats = () => {
   const area = host.plugins.get('portal')?.area() ?? 'room';
-  return area === 'garden' ? garden.seats : area === AI_TEST_AREA ? aiTestSeats : area === 'room' ? seats : [];
+  const registered = host.registries.of('seat').values().map(entry => entry.seat ?? entry).filter(seat => seat.area === area) ?? [];
+  return [...(area === 'garden' ? garden.seats : area === AI_TEST_AREA ? aiTestSeats : area === 'room' ? seats : []), ...registered];
 };
 hooks.filter('floor:surface', (surface, { x, z }) =>
   (host.plugins.get('portal')?.area() ?? 'room') === 'room' ? surfaceAt(x, z) : surface
