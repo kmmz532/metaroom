@@ -228,6 +228,25 @@ export function createResonanceNodes(THREE, options = {}) {
     });
   }
 
+  function restartEcho() {
+    phraseStep = 0;
+    echoTimer = 0;
+    wasEchoing = false;
+    trail.visible = false;
+    trailFrom = -1;
+    trailDuration = 0;
+    pulse.visible = false;
+    echoRemaining = phrase.length * 2;
+    quietTime = 0;
+    refreshScore();
+  }
+
+  function undoNote() {
+    if (!phrase.length) return;
+    phrase.pop();
+    restartEcho();
+  }
+
   function triggerNode(index, fromMemory = false) {
     const node = nodes[index];
     if (!node || (!fromMemory && node.cooldown > 0)) return;
@@ -385,6 +404,12 @@ export function createResonanceNodes(THREE, options = {}) {
     group,
     update,
     triggerNode,
+    undoNote,
+    clearPhrase() {
+      phrase.length = 0;
+      restartEcho();
+    },
+    replayPhrase: restartEcho,
     getInteractionPoints() {
       return nodes.map((node, index) => ({
         index,
