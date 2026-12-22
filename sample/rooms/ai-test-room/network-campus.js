@@ -1,7 +1,7 @@
 import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import * as THREE from 'three';
 import { createGardenMaterials } from '../garden/materials.js';
-import { bench, createKit, flowerBed, lamp, shrub } from '../garden/kit.js';
+import { bench, createKit, flowerBed, lamp, shrub, tree } from '../garden/kit.js';
 
 const rectHole = (minX, minZ, maxX, maxZ) => {
   const hole = new THREE.Path();
@@ -324,6 +324,20 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   flowerBed(kit, garden, -33.5, -38, { width: 4.4, depth: 1.5, columns: 4, rows: 1 });
   lamp(kit, garden, -30.8, -38);
   nameplate?.(-33.5, 0.65, -37.18, 0, 'by GPT');
+  // A grove in the unused western court: two planted islands frame a
+  // walkable clearing, with a bench facing the trees rather than the fountain.
+  for (const [dx, dz, leaves] of [[-45, -34, 0], [-45, -48, 2]]) {
+    kit.ground(dx, dz, 8, 6, garden.grass, 0.012);
+    tree(kit, garden, dx - 1.6, dz, { height: 2.8, crown: 1.6, leaves });
+    tree(kit, garden, dx + 1.6, dz + 0.8, { height: 2.3, crown: 1.25, leaves: leaves + 1 });
+    shrub(kit, garden, dx - 2.5, dz + 1.9, leaves);
+    shrub(kit, garden, dx + 2.5, dz - 1.9, leaves + 1);
+  }
+  bench(kit, garden, -45, -40, { faceYaw: Math.PI, length: 2.4 });
+  // Connect the clearing to the existing pergola without crossing its posts.
+  box(-38.5, 0.018, -41, 7, 0.036, 2.2, inset);
+  nameplate?.(-45, 0.65, -37.2, 0, 'by GPT');
+
   colliders.push(...kit.colliders);
   seats.push(...kit.seats);
 
