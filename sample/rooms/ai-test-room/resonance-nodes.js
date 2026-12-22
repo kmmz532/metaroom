@@ -54,7 +54,7 @@ export function createResonanceNodes(THREE, options = {}) {
     ctx.font = '28px sans-serif';
     ctx.fillText('by Gemini', plateCanvas.width / 2, 110);
     ctx.font = '20px sans-serif';
-    ctx.fillText('Walk to play; watch your melody echo', plateCanvas.width / 2, 140);
+    ctx.fillText('Walk to play; arrows show pitch and rhythm', plateCanvas.width / 2, 140);
   }
 
   const plateTexture = staticCanvasTexture(plateCanvas);
@@ -175,7 +175,7 @@ export function createResonanceNodes(THREE, options = {}) {
   let echoRemaining = 0;
 
   // A floor score makes the recorded melody readable even with audio muted.
-  const scoreGeo = new THREE.CircleGeometry(0.085, 16);
+  const scoreGeo = new THREE.CircleGeometry(0.085, 3);
   scoreGeo.rotateX(-Math.PI / 2);
   const score = Array.from({ length: phraseLimit }, (_, i) => {
     const mat = new THREE.MeshBasicMaterial({ color: 0x263238 });
@@ -192,6 +192,7 @@ export function createResonanceNodes(THREE, options = {}) {
       // as well as pitch even when sound is unavailable.
       const emphasis = i === active ? 1.65 : 1;
       mesh.scale.set(emphasis, emphasis, emphasis * (note ? 0.7 + note.interval * 0.55 : 1));
+      mesh.rotation.y = note ? (note.index % 7) * 2 * Math.PI / 21 : 0;
     });
   }
 
