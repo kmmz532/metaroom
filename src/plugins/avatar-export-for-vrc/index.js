@@ -46,17 +46,17 @@ export const lang = {
   ja_jp: {
     'avatarExportForVrc.title': 'VRChat向けに書き出す',
     'avatarExportForVrc.instructions': 'PC版またはQuest版のComplete ZIPを保存します。ZIPにはアバター生成データとMetaroom専用Unity Packageが入っています。展開後、UnityのPackage ManagerでUnityPackage/package.jsonを「Add package from disk」から追加してください。VRChat SDKとUniVRMはVCCプロジェクトに別途インストールしてください。',
-    'avatarExportForVrc.save': 'PC版 Complete ZIPを保存',
-    'avatarExportForVrc.saveQuest': 'Quest版 Complete ZIPを保存（見た目固定）',
+    'avatarExportForVrc.save': 'PC版 Unity導入ZIPを保存',
+    'avatarExportForVrc.saveQuest': 'Quest版 Unity導入ZIPを保存（見た目固定）',
     'avatarExportForVrc.busy': 'ZIPを準備しています…',
     'avatarExportForVrc.saved': 'Complete ZIPを保存しました。',
     'avatarExportForVrc.failed': 'VRChat向けのZIPを書き出せませんでした。'
   },
   en_us: {
     'avatarExportForVrc.title': 'Export for VRChat',
-    'avatarExportForVrc.instructions': 'Save a PC or Quest Complete ZIP. It contains avatar generation data and the Metaroom Unity package. Extract it, then add UnityPackage/package.json via Unity Package Manager → Add package from disk. Install the VRChat SDK and UniVRM separately in your VCC project.',
-    'avatarExportForVrc.save': 'Save PC Complete ZIP',
-    'avatarExportForVrc.saveQuest': 'Save Quest Complete ZIP (fixed appearance)',
+    'avatarExportForVrc.instructions': 'Save a PC or Quest Unity setup ZIP. It contains avatar generation data and the Metaroom Unity package. Extract it, then add UnityPackage/package.json via Unity Package Manager → Add package from disk. Install the VRChat SDK and UniVRM separately in your VCC project.',
+    'avatarExportForVrc.save': 'Save PC Unity setup ZIP',
+    'avatarExportForVrc.saveQuest': 'Save Quest Unity setup ZIP (fixed appearance)',
     'avatarExportForVrc.busy': 'Preparing ZIP…',
     'avatarExportForVrc.saved': 'Complete ZIP saved.',
     'avatarExportForVrc.failed': 'Could not export the VRChat ZIP.'
