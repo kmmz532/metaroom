@@ -397,9 +397,11 @@ export function createResonanceNodes(THREE, options = {}) {
       });
       if (!occupied) {
         node.occupied = false;
-      } else if (!node.occupied && node.cooldown <= 0) {
-        triggerNode(i, false);
+      } else if (!node.occupied) {
+        // Consume the entry even during cooldown: standing still must not
+        // produce a delayed note after a quick exit and re-entry.
         node.occupied = true;
+        if (node.cooldown <= 0) triggerNode(i, false);
       }
     }
 
