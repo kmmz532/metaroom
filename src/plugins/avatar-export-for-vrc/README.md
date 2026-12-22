@@ -9,7 +9,7 @@
 Unity Editor のバッチ実行にも対応する。SDK と UniVRM を導入済みの VCC プロジェクトにツールを置き、次の形式で実行する（Windows の例）。
 
 ```powershell
-Unity.exe -batchmode -quit -projectPath "C:\\VCC\\AvatarProject" -executeMethod MetaRoom.VrcExporter.GenerateFromCommandLine -metaroomInput "C:\\input\\avatar.metaroom-vrc.json" -metaroomOutput "C:\\output\\avatar.unitypackage" -logFile "C:\\output\\unity-export.log"
+Unity.exe -batchmode -quit -projectPath "C:\VCC\AvatarProject" -executeMethod MetaRoom.VrcExporter.GenerateFromCommandLine -metaroomInput "C:\input\avatar.metaroom-vrc.json" -metaroomOutput "C:\output\avatar.unitypackage" -logFile "C:\output\unity-export.log"
 ```
 
 このコマンドは Unity Editor で C# をコンパイルした後に Exporter を実行する。現行リポジトリの GitHub Actions は Node の lint / test のみで、Unity Editor・VCC・SDK のライセンス環境を持たないため、Unity コンパイルや SDK Builder を CI で実行したとは扱わない。外部の VCC 検証プロジェクトと Unity ライセンスを用意できた場合に、上記コマンドを専用 CI に接続する。
