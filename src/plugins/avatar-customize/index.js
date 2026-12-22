@@ -7,6 +7,7 @@
 import { loadPref, savePref } from '../../prefs.js';
 import { openCustomizeDialog } from './dialog.js';
 import { createAppearanceProvider } from './model.js';
+import { addPreset, cleanPresets, mergePresets, removePreset } from './presets.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 import './style.css';
@@ -25,12 +26,31 @@ export default function avatarCustomize({ player: { avatar, view }, storageKey =
         });
       // 標準アバターを使っていなくても、引き継ぎの対象として登録する
       saved();
+      // プリセット（名前付きの設定）。設定と同じくほかのワールドへ引き継ぐ
+      const presetKey = `${storageKey}-presets`;
+      const loadPresets = () =>
+        cleanPresets(loadPref(presetKey, [], undefined, {
+          share: 'avatar-custom-presets',
+          merge: mergePresets
+        }));
+      loadPresets();
+      const presets = {
+        list: loadPresets,
+        // 保存できたら true。名前が空・上限超過などは false
+        save: (name, value) => {
+          const next = addPreset(loadPresets(), name, value);
+          if (!next) return false;
+          savePref(presetKey, next);
+          return true;
+        },
+        remove: (name) => savePref(presetKey, removePreset(loadPresets(), name))
+      };
       const rotate = (dx, dy) => hooks.emit('look:rotate', { dx, dy });
       const appearance = createAppearanceProvider(() => context.invalidate());
       hooks.filter('avatar:appearance', () => appearance);
       let edited = null; // 開いている画面が対象とするアバターの定義
       const open = () => {
-        if (!openCustomizeDialog({ dialog, t, avatar, view, rotate, hooks })) return false;
+        if (!openCustomizeDialog({ dialog, t, avatar, view, rotate, hooks, presets })) return false;
         edited = avatar.customization.definition;
         dialog.onDialogClose(() => {
           edited = null;

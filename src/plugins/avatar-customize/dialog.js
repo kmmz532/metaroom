@@ -24,11 +24,11 @@ function drawTextureImage(context, image) {
   context.drawImage(image, 0, 0);
 }
 
-export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, hooks }) {
+export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, hooks, presets }) {
   const customization = avatar.customization;
   if (!customization) return false;
   const { definition } = customization;
-  const text = (key) => t(`avatarCustomize.${key}`);
+  const text = (key, params) => t(`avatarCustomize.${key}`, params);
   const label = (type, item) => item.label ?? text(`${type}.${item.id}`);
   const body = el('div', 'side-dialog');
   const outfit = el('div', 'side-dialog-panel');
@@ -203,13 +203,73 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, h
   undoPaint.addEventListener('click', () => change((value) => { value.paint = value.paint.slice(0, -1); }));
   paintPanel.append(el('p', '', { textContent: text('paint.help') }), paintTargets, paintTools, paintModes, sizeRow, paintWheel.element, undoPaint, clearPaint);
 
+  // ---- プリセット ----
+  const presetPanel = el('div', 'side-dialog-panel');
+  const presetName = el('input', 'avatar-customize-preset-name', {
+    type: 'text', maxLength: 40, placeholder: text('preset.name')
+  });
+  presetName.setAttribute('aria-label', text('preset.name'));
+  const presetStatus = el('div');
+  presetStatus.setAttribute('role', 'status');
+  const presetList = el('div', 'avatar-customize-presets');
+  const renderPresets = () => {
+    presetList.replaceChildren();
+    const list = presets?.list() ?? [];
+    if (!list.length) presetList.append(el('p', '', { textContent: text('preset.empty') }));
+    for (const preset of list) {
+      const row = el('div', 'avatar-customize-preset');
+      const apply = el('button', 'btn', { type: 'button', textContent: preset.name });
+      apply.setAttribute('aria-label', text('preset.apply', { name: preset.name }));
+      apply.addEventListener('click', () => {
+        // 値は複製して渡す（プリセット側と参照を共有しない）。定義にない項目は set 側で落ちる
+        change((value) => Object.assign(value,
+          { colors: {}, choices: {}, hidden: [], paint: [] },
+          JSON.parse(JSON.stringify(preset.value))));
+        presetStatus.textContent = text('preset.applied', { name: preset.name });
+      });
+      const remove = el('button', 'btn', { type: 'button', textContent: text('preset.delete') });
+      remove.setAttribute('aria-label', text('preset.deleteName', { name: preset.name }));
+      remove.addEventListener('click', () => {
+        presets.remove(preset.name);
+        presetStatus.textContent = text('preset.deleted', { name: preset.name });
+        renderPresets();
+      });
+      row.append(apply, remove);
+      presetList.append(row);
+    }
+  };
+  const savePreset = el('button', 'btn', { type: 'button', textContent: text('preset.save') });
+  savePreset.addEventListener('click', () => {
+    const name = presetName.value.trim();
+    if (!name) {
+      presetStatus.textContent = text('preset.nameRequired');
+      presetName.focus();
+      return;
+    }
+    if (!presets?.save(name, customization.value)) {
+      presetStatus.textContent = text('preset.saveFailed');
+      return;
+    }
+    presetName.value = '';
+    presetStatus.textContent = text('preset.saved', { name });
+    renderPresets();
+  });
+  presetName.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') savePreset.click();
+  });
+  const presetSaveRow = el('div', 'avatar-customize-preset');
+  presetSaveRow.append(presetName, savePreset);
+  presetPanel.append(el('p', '', { textContent: text('preset.help') }), presetSaveRow, presetStatus, presetList);
+  renderPresets();
+
   // ---- 「服装」と「色」の切り替え ----
   const tabs = el('div', 'side-dialog-tabs');
   let shown = colors;
   for (const [key, panel] of [
     ['tab.colors', colors],
     ['tab.outfit', outfit],
-    ['tab.paint', paintPanel]
+    ['tab.paint', paintPanel],
+    ...(presets ? [['tab.preset', presetPanel]] : [])
   ]) {
     addButton(
       tabs,
@@ -255,7 +315,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, h
     });
     actions.append(save, status);
   }
-  body.append(tabs, colors, outfit, paintPanel, actions);
+  body.append(tabs, colors, outfit, paintPanel, presetPanel, actions);
   refresh();
 
   const raycaster = new THREE.Raycaster();

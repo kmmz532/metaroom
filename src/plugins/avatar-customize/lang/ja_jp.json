@@ -70,5 +70,18 @@
   "avatarCustomize.paint.clear": "ペイントを消す",
   "avatarCustomize.paint.help": "アバターをなぞって描く",
   "avatarCustomize.paint.eyedropper": "スポイト",
-  "avatarCustomize.paint.undo": "元に戻す"
+  "avatarCustomize.paint.undo": "元に戻す",
+  "avatarCustomize.tab.preset": "プリセット",
+  "avatarCustomize.preset.help": "今の見た目に名前を付けて保存する",
+  "avatarCustomize.preset.name": "プリセット名",
+  "avatarCustomize.preset.save": "保存",
+  "avatarCustomize.preset.empty": "保存したプリセットはない",
+  "avatarCustomize.preset.apply": "{name}を適用",
+  "avatarCustomize.preset.applied": "{name}を適用した",
+  "avatarCustomize.preset.delete": "削除",
+  "avatarCustomize.preset.deleteName": "{name}を削除",
+  "avatarCustomize.preset.deleted": "{name}を削除した",
+  "avatarCustomize.preset.saved": "{name}を保存した",
+  "avatarCustomize.preset.nameRequired": "名前を入力してほしい",
+  "avatarCustomize.preset.saveFailed": "保存できなかった（上限か、値が大きすぎる）"
 }

@@ -70,5 +70,18 @@
   "avatarCustomize.paint.clear": "Clear paint",
   "avatarCustomize.paint.help": "Drag on the avatar to paint",
   "avatarCustomize.paint.eyedropper": "Eyedropper",
-  "avatarCustomize.paint.undo": "Undo"
+  "avatarCustomize.paint.undo": "Undo",
+  "avatarCustomize.tab.preset": "Presets",
+  "avatarCustomize.preset.help": "Save the current look with a name",
+  "avatarCustomize.preset.name": "Preset name",
+  "avatarCustomize.preset.save": "Save",
+  "avatarCustomize.preset.empty": "No saved presets",
+  "avatarCustomize.preset.apply": "Apply {name}",
+  "avatarCustomize.preset.applied": "Applied {name}",
+  "avatarCustomize.preset.delete": "Delete",
+  "avatarCustomize.preset.deleteName": "Delete {name}",
+  "avatarCustomize.preset.deleted": "Deleted {name}",
+  "avatarCustomize.preset.saved": "Saved {name}",
+  "avatarCustomize.preset.nameRequired": "Enter a name",
+  "avatarCustomize.preset.saveFailed": "Could not save (limit reached or value too large)"
 }
