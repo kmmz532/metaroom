@@ -404,6 +404,7 @@ namespace MetaRoom
             public int materialIndex;
             public string propertyName;
             public ShaderUtil.ShaderPropertyType propertyType;
+            public bool textureTransform;
             public Vector4 baseValue;
         }
 
@@ -486,8 +487,8 @@ namespace MetaRoom
                             var propertyType = ShaderUtil.ShaderPropertyType.Vector;
                             if (isTextureScale || isTextureOffset)
                             {
-                                var textureProperty = propertyName.Substring(0, propertyName.Length - 3);
-                                if (!material.HasProperty(textureProperty)) continue;
+                                propertyName = propertyName.Substring(0, propertyName.Length - 3);
+                                if (!material.HasProperty(propertyName)) continue;
                             }
                             else
                             {
@@ -527,6 +528,7 @@ namespace MetaRoom
                                 {
                                     renderer = renderer, materialIndex = materialIndex,
                                     propertyName = propertyName, propertyType = propertyType,
+                                    textureTransform = isTextureScale || isTextureOffset,
                                     baseValue = binding.BaseValue
                                 });
                             }
@@ -594,7 +596,7 @@ namespace MetaRoom
                     var value = selectedMaterialValues != null && selectedMaterialValues.TryGetValue(pair.Key, out var targetValue)
                         ? targetValue : target.baseValue;
                     BindMaterialValue(animation, root.transform, target.renderer, target.materialIndex,
-                        target.propertyName, target.propertyType, value);
+                        target.propertyName, target.propertyType, value, target.textureTransform);
                 }
                 AssetDatabase.AddObjectToAsset(animation, controller);
                 return animation;
@@ -712,14 +714,22 @@ namespace MetaRoom
         }
 
         private static void BindMaterialValue(AnimationClip clip, Transform root, Renderer renderer,
-            int materialIndex, string propertyName, ShaderUtil.ShaderPropertyType propertyType, Vector4 value)
+            int materialIndex, string propertyName, ShaderUtil.ShaderPropertyType propertyType, Vector4 value,
+            bool textureTransform = false)
         {
             var prefix = materialIndex == 0 ? "material." : "[" + materialIndex + "].";
             var component = renderer.GetType();
             void Channel(string suffix, float channel) =>
                 BindCurve(clip, root, renderer.transform, component, prefix + propertyName + suffix,
                     AnimationCurve.Constant(0, 1, channel));
-            if (propertyType == ShaderUtil.ShaderPropertyType.Color)
+            if (textureTransform)
+            {
+                // Unity animates texture transforms through the texture property path,
+                // not the serialized <texture>_ST vector property name.
+                Channel(".scale.x", value.x); Channel(".scale.y", value.y);
+                Channel(".offset.x", value.z); Channel(".offset.y", value.w);
+            }
+            else if (propertyType == ShaderUtil.ShaderPropertyType.Color)
             {
                 Channel(".r", value.x); Channel(".g", value.y);
                 Channel(".b", value.z); Channel(".a", value.w);
