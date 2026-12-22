@@ -343,6 +343,8 @@ test('VRChat material expressions merge UniVRM texture scale and offset bindings
   assert.match(source, /value\.y \+= offset\.y/);
   assert.match(source, /value\.w \+= offset\.w/);
   assert.match(source, /textureTransform = isTextureScale \|\| isTextureOffset/);
+  assert.match(source, /renderer\\.transform, typeof\\(Renderer\\), prefix \\+ propertyName \\+ suffix/);
+  assert.doesNotMatch(source, /var component = renderer\\.GetType\\(\\)/);
   assert.match(source, /Channel\("\.scale\.x", value\.x\)/);
   assert.match(source, /Channel\("\.scale\.y", value\.y\)/);
   assert.match(source, /Channel\("\.offset\.x", value\.z\)/);
