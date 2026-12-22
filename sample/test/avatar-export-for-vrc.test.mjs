@@ -488,6 +488,15 @@ test('VRChat exporter warns when converting MToon surface materials', async () =
   assert.match(source, /half3 worldNormalForMatcap = normalize\(WorldNormalVector\(IN, o\.Normal\)\)/);
   assert.match(source, /half2 matcapUv = viewNormalForMatcap\.xy \* 0\.5 \+ 0\.5/);
   assert.match(source, /o\.Emission \+= tex2D\(_SphereAdd, matcapUv\)\.rgb/);
+  assert.match(source, /var uvAnimMask = material\.HasProperty\("_UvAnimMaskTexture"\)/);
+  assert.match(source, /material\.SetTexture\("_UvAnimMaskTexture", uvAnimMask\)/);
+  assert.match(source, /material\.SetFloat\("_UvAnimScrollX", uvAnimScrollX\)/);
+  assert.match(source, /material\.SetFloat\("_UvAnimScrollY", uvAnimScrollY\)/);
+  assert.match(source, /material\.SetFloat\("_UvAnimRotation", uvAnimRotation\)/);
+  assert.match(source, /tex2D\(_UvAnimMaskTexture, IN\.uv_MainTex\)\.b/);
+  assert.match(source, /centered\.x \* cosine \+ centered\.y \* sine/);
+  assert.match(source, /-centered\.x \* sine \+ centered\.y \* cosine/);
+  assert.match(source, /float2\(_UvAnimScrollX, _UvAnimScrollY\) \* _Time\.y \* mask/);
   assert.match(source, /material\.SetColor\("_RimColor", rimColor\)/);
   assert.match(source, /pow\(saturate\(1\.0 - dot\(normalize\(o\.Normal\), normalize\(IN\.viewDir\)\) \+ _RimLift\)/);
   assert.match(source, /o\.Emission \+= tex2D\(_RimTexture, IN\.uv_RimTexture\)/);
