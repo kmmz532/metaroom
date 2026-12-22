@@ -1,13 +1,13 @@
 # MetaRoom から VRChat へ書き出す
 
-PC 向けの Voxel と Shell が対象。MetaRoom で選んだ衣装・目・部位を初期状態にし、色をテクスチャに焼き込む。VRChat の Expressions Menu では上半身、下半身、目、部位の表示を切り替えられる。各選択は保存・同期される。
+PC 向けの Voxel と Shell が対象。MetaRoom で選んだ衣装・目・部位を初期状態にし、色をテクスチャに焼き込む。VRChat の Expressions Menu では上半身、下半身、目、前髪、部位の表示を切り替えられる。各選択は保存・同期される。
 
 1. MetaRoom の「アバター → VRChat向けに書き出す」から生成用 JSON と Unity Editor ツールを保存する。
 2. VRChat Creator Companion の Avatar プロジェクトに UniVRM 0.x を入れる。Editor ツールを `Assets/Editor/MetaroomVrcExporter.cs` として置く。参照環境は Unity 2022.3.22f1、VRChat Avatars SDK 3.10.7、UniVRM 0.128.1。
 3. Unity の **MetaRoom → Generate VRChat Avatar Package** を選び、生成用 JSON と出力先を指定する。生成先のフォルダに `Avatar.unity` と `Avatar.prefab` が配置される。
-4. 別の VCC Avatar プロジェクトで使う場合は、UniVRM 0.x を入れてから生成した `.unitypackage` を取り込む。シーンを開き、SDK Builder でエラーと警告を確認し、**Build & Test** で服装と目の切り替えを確認する。
+4. 別の VCC Avatar プロジェクトで使う場合は、UniVRM 0.x を入れてから生成した `.unitypackage` を取り込む。シーンを開き、SDK Builder でエラーと警告を確認し、**Build & Test** で服装・目・前髪の切り替えを確認する。
 
-マテリアルは UniVRM 同梱のシェーダーを参照する。髪型の切り替え、VRChat 内での色変更、PhysBone への変換、Quest 向けの出力は未実装。
+マテリアルは UniVRM 同梱のシェーダーを参照する。VRChat 内での色変更、PhysBone への変換、Quest 向けの出力は未実装。
 
 ## 参照
 

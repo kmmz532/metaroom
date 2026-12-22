@@ -7,6 +7,11 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
+// Node name for the cut-bangs duplicate in exports that keep both styles
+// as separate meshes (VRChat). The runtime swaps geometry on 'Hair'
+// instead, so hairstyleChoice() itself carries no nodes.
+export const PARALLEL_HAIR_NODE = 'HairParallel';
+
 export function hairstyleChoice() {
   return {
     id: 'hair',

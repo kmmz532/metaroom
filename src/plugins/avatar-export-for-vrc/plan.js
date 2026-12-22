@@ -1,6 +1,36 @@
 import { cleanCustomValue, customizationMorphs, visibleNodes } from '../avatar-customize/model.js';
+import { hairstyleChoice, PARALLEL_HAIR_NODE } from '../avatar-customize/hairstyle.js';
 
-const supportedChoices = new Set(['top', 'bottom', 'eyes']);
+const supportedChoices = new Set(['top', 'bottom', 'eyes', 'hair']);
+
+// The generated bangs choice carries no nodes at runtime (geometry is
+// swapped on the Hair node), but the exported VRM keeps both styles as
+// separate meshes, so the plan maps each option to its node. The hair
+// part toggle must hide both meshes, not just the standard one.
+function withHairstyle(definition) {
+  const choices = definition.choices.filter(({ id }) => supportedChoices.has(id));
+  const isDefault = ['top', 'bottom', 'eyes'].every((id) =>
+    definition.choices.some((choice) => choice.id === id));
+  const existing = choices.find(({ id }) => id === 'hair');
+  if (!isDefault && !existing) return { ...definition, choices };
+  if (existing?.options.some(({ nodes }) => nodes?.length))
+    return { ...definition, choices };
+  const generated = hairstyleChoice();
+  const hair = {
+    ...generated,
+    options: generated.options.map((option) => ({
+      ...option,
+      nodes: [option.id === 'parallelHair' ? PARALLEL_HAIR_NODE : 'Hair']
+    }))
+  };
+  return {
+    ...definition,
+    choices: existing ? choices.map((choice) => (choice.id === 'hair' ? hair : choice)) : [...choices, hair],
+    toggles: definition.toggles.map((toggle) => toggle.id === 'hair' && !toggle.nodes.includes(PARALLEL_HAIR_NODE)
+      ? { ...toggle, nodes: [...toggle.nodes, PARALLEL_HAIR_NODE] }
+      : toggle)
+  };
+}
 
 function combinations(parameters) {
   return parameters.reduce((rows, parameter) =>
@@ -8,7 +38,7 @@ function combinations(parameters) {
 }
 
 export function createVrcPlan(definition, value, label) {
-  definition = { ...definition, choices: definition.choices.filter(({ id }) => supportedChoices.has(id)) };
+  definition = withHairstyle(definition);
   const initial = cleanCustomValue(definition, value);
   const choices = definition.choices.map((choice) => ({
     name: 'MetaRoom/Choice/' + choice.id, id: choice.id, label: label('choice', choice),
