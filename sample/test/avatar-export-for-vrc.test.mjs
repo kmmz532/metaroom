@@ -497,15 +497,17 @@ test('VRChat exporter warns when converting MToon surface materials', async () =
   assert.match(source, /centered\.x \* cosine \+ centered\.y \* sine/);
   assert.match(source, /-centered\.x \* sine \+ centered\.y \* cosine/);
   assert.match(source, /float2\(_UvAnimScrollX, _UvAnimScrollY\) \* _Time\.y \* mask/);
+  assert.match(source, /_UvAnimRotation \* TwoPi \* _Time\.y \* mask/);
+  assert.match(source, /if \(!uvAnimMask\) uvAnimMask = Texture2D\.whiteTexture/);
   assert.match(source, /material\.SetColor\("_RimColor", rimColor\)/);
   assert.match(source, /pow\(saturate\(1\.0 - dot\(normalize\(o\.Normal\), normalize\(IN\.viewDir\)\) \+ _RimLift\)/);
-  assert.match(source, /o\.Emission \+= tex2D\(_RimTexture, IN\.uv_RimTexture\)/);
+  assert.match(source, /o\.Emission \+= tex2D\(_RimTexture, rimUv\)/);
   assert.match(source, /o\.Emission = tex2D\(_EmissionMap, IN\.uv_EmissionMap\)\.rgb \* _EmissionColor\.rgb/);
   assert.match(source, /Texture\("_RimTexture", "Rim Texture"\)/);
   assert.match(source, /Texture\("_EmissionMap", "Emission Map"\)/);
   assert.doesNotMatch(source, /Texture\("_SphereAdd", "Sphere Add \/ MatCap"\)/);
   assert.match(source, /WarnMToonCompatibility\(material\);\s*material\.shader = shader/);
-  assert.match(source, /MToon lighting and shading are not equivalent/);
+  assert.match(source, /complete MToon lighting model is not/);
 });
 
 test('VRChat plans for every default avatar stay inside the parameter budget', async () => {
