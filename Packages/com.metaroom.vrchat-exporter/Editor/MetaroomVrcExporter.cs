@@ -1,14 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Text;
 using System.Linq;
 using UniGLTF;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
-using UnityEditor.Formats.Fbx.Exporter;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using VRC.SDK3.Avatars.Components;
@@ -58,39 +56,65 @@ namespace MetaRoom
         }
         [Serializable] private class GestureMapping { public string id, preset; public int gesture; }
 
-        [MenuItem("MetaRoom/Generate VRChat Avatar Package")]
+        [MenuItem("MetaRoom/Generate VRChat Avatar")]
         public static void GenerateFromMenu()
         {
-            var input = EditorUtility.OpenFilePanel("MetaRoom VRChat generation data", "", "json");
+            var input = EditorUtility.OpenFilePanel("Select Metaroom VRChat generation data", "", "json");
             if (string.IsNullOrEmpty(input)) return;
-            var output = EditorUtility.SaveFilePanel("Save VRChat avatar package", "", "MetaRoom Avatar", "unitypackage");
-            if (string.IsNullOrEmpty(output)) return;
-            try { Generate(input, output); }
+            try { Generate(input); }
             catch (Exception error)
             {
                 Debug.LogException(error);
-                EditorUtility.DisplayDialog("MetaRoom", error.Message, "OK");
+                EditorUtility.DisplayDialog("Metaroom VRChat Export", error.Message, "OK");
             }
+        }
+
+        [MenuItem("MetaRoom/Open VRChat SDK Builder")]
+        public static void OpenVrchatSdkBuilder()
+        {
+            if (!EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel"))
+                EditorUtility.DisplayDialog("Metaroom VRChat Export",
+                    "Could not open the VRChat SDK Control Panel. Open it from the VRChat SDK menu.", "OK");
         }
 
         public static void GenerateFromCommandLine()
         {
             var args = Environment.GetCommandLineArgs();
-            string Argument(string flag)
-            {
-                int i = Array.IndexOf(args, flag);
-                if (i < 0 || i + 1 >= args.Length) throw new ArgumentException("Missing " + flag);
-                return args[i + 1];
-            }
-            Generate(Argument("-metaroomInput"), Argument("-metaroomOutput"));
+            int index = Array.IndexOf(args, "-metaroomInput");
+            if (index < 0 || index + 1 >= args.Length)
+                throw new ArgumentException("Missing -metaroomInput");
+            Generate(args[index + 1]);
         }
 
-        private static void Generate(string inputPath, string outputPath)
+        private static void EnsureAssetFolder(string path)
+        {
+            var parts = path.Split('/');
+            string current = parts[0];
+            for (int i = 1; i < parts.Length; i++)
+            {
+                string next = current + "/" + parts[i];
+                if (!AssetDatabase.IsValidFolder(next))
+                    AssetDatabase.CreateFolder(current, parts[i]);
+                current = next;
+            }
+        }
+
+        private static string SafeAssetName(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return "Avatar";
+            foreach (char invalid in new[] { '<', '>', ':', '"', '/', '\\\\', '|', '?', '*' })
+                value = value.Replace(invalid, '_');
+            value = value.Trim().Trim('.');
+            return string.IsNullOrEmpty(value) ? "Avatar" : value;
+        }
+
+        private static void Generate(string inputPath)
         {
             var data = JsonUtility.FromJson<Input>(File.ReadAllText(inputPath));
             if (data == null || (data.version != 1 && data.version != 2) || data.parameters == null || data.layers == null ||
                 (data.version == 2 && (data.colors == null || data.materials == null)))
-                throw new InvalidDataException("Unsupported MetaRoom avatar generation data.");
+                throw new InvalidDataException("Unsupported Metaroom avatar generation data.");
+
             using (var glb = new GlbBinaryParser(Convert.FromBase64String(data.vrm), "").Parse())
             using (var importer = new VRMImporterContext(new VRMData(glb)))
             {
@@ -98,99 +122,64 @@ namespace MetaRoom
                 var root = loaded.Root;
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
                 SceneManager.MoveGameObjectToScene(root, scene);
+                bool sceneClosed = false;
+                string rootName = SafeAssetName(data.name);
                 try
                 {
-                    root.name = string.IsNullOrEmpty(data.name) ? "MetaRoom Avatar" : data.name;
-                    string folder = AssetDatabase.GenerateUniqueAssetPath("Assets/MetaRoomAvatar");
-                    AssetDatabase.CreateFolder("Assets", Path.GetFileName(folder));
+                    root.name = rootName;
+                    const string baseFolder = "Assets/Metaroom/Avatars";
+                    EnsureAssetFolder(baseFolder);
+                    string folder = AssetDatabase.GenerateUniqueAssetPath(baseFolder + "/" + rootName);
+                    AssetDatabase.CreateFolder(baseFolder, Path.GetFileName(folder));
+
                     loaded.ShowMeshes();
                     loaded.TransferOwnership((_, asset) =>
                     {
                         if (!AssetDatabase.Contains(asset))
                             AssetDatabase.CreateAsset(asset, AssetDatabase.GenerateUniqueAssetPath(folder + "/Model.asset"));
                     });
+
                     var descriptor = SetupAvatar(root, data, folder);
                     if (data.quest) WriteQuestAudit(root, folder);
                     EditorUtility.SetDirty(descriptor);
                     foreach (var component in root.GetComponentsInChildren<MonoBehaviour>(true))
                         if (component == loaded || component.GetType().Namespace == "VRM")
                             UnityEngine.Object.DestroyImmediate(component);
-                    var prefab = PrefabUtility.SaveAsPrefabAsset(root, folder + "/Avatar.prefab");
-                    string fbxPath = folder + "/Avatar.fbx";
-                    // Unity FBX Exporter does not support Humanoid rigs. Export a temporary
-                    // Generic skeleton copy by removing the Humanoid Animator and VRChat
-                    // descriptor; the VRChat prefab and scene retain their original rig.
-                    var fbxSource = PrefabUtility.InstantiatePrefab(prefab, scene) as GameObject;
-                    if (!fbxSource) throw new IOException("Could not create the temporary FBX source.");
-                    string fbxResult;
-                    try
-                    {
-                        var fbxAnimator = fbxSource.GetComponent<Animator>();
-                        if (fbxAnimator) UnityEngine.Object.DestroyImmediate(fbxAnimator);
-                        var fbxDescriptor = fbxSource.GetComponent<VRCAvatarDescriptor>();
-                        if (fbxDescriptor) UnityEngine.Object.DestroyImmediate(fbxDescriptor);
-                        var fbxOptions = new ExportModelOptions
-                        {
-                            ExportFormat = ExportFormat.Binary,
-                            EmbedTextures = true
-                        };
-                        fbxResult = ModelExporter.ExportObject(Path.GetFullPath(fbxPath), fbxSource, fbxOptions);
-                    }
-                    finally { UnityEngine.Object.DestroyImmediate(fbxSource); }
-                    if (string.IsNullOrEmpty(fbxResult) || !File.Exists(fbxPath))
-                        throw new IOException("The avatar FBX was not written.");
-                    AssetDatabase.Refresh();
+
+                    var prefab = PrefabUtility.SaveAsPrefabAsset(root, folder + "/" + rootName + ".prefab");
+                    if (!prefab) throw new IOException("Could not save the generated avatar prefab.");
                     UnityEngine.Object.DestroyImmediate(root);
-                    PrefabUtility.InstantiatePrefab(prefab, scene);
-                    string scenePath = folder + "/Avatar.unity";
-                    if (!EditorSceneManager.SaveScene(scene, scenePath)) throw new IOException("Could not save the avatar scene.");
+
+                    var sceneAvatar = PrefabUtility.InstantiatePrefab(prefab, scene) as GameObject;
+                    if (!sceneAvatar) throw new IOException("Could not place the generated avatar in its scene.");
+                    string scenePath = folder + "/" + rootName + ".unity";
+                    if (!EditorSceneManager.SaveScene(scene, scenePath))
+                        throw new IOException("Could not save the generated avatar scene.");
+
                     AssetDatabase.SaveAssets();
-                    var paths = AssetDatabase.GetDependencies(scenePath, true)
-                        .Where(path => path.StartsWith(folder + "/", StringComparison.Ordinal))
-                        .Concat(new[] { folder + "/Avatar.fbx" })
-                        .Concat(data.quest ? new[] { folder + "/QuestAudit.txt" } : new string[0])
-                        .Distinct().ToArray();
-                    AssetDatabase.ExportPackage(paths, outputPath, ExportPackageOptions.Default);
-                    if (!File.Exists(outputPath)) throw new IOException("The avatar package was not written.");
-                    string completeZipPath = Path.ChangeExtension(outputPath, ".complete.zip");
-                    using (var zipStream = new FileStream(completeZipPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
-                    using (var archive = new ZipArchive(zipStream, ZipArchiveMode.Create))
-                    {
-                        AddFileToArchive(archive, fbxPath, "Avatar.fbx");
-                        AddFileToArchive(archive, outputPath, "Avatar.unitypackage");
-                        AddBytesToArchive(archive, Convert.FromBase64String(data.vrm), "Avatar.vrm");
-                        AddFileToArchive(archive, inputPath, "generation.metaroom-vrc.json");
-                        AddTextToArchive(archive, "README.txt",
-                            "Metaroom VRChat avatar export\\n\\n" +
-                            "Contents: Avatar.vrm, generation.metaroom-vrc.json, Avatar.fbx and Avatar.unitypackage.\\n" +
-                            "The unitypackage contains the generated Avatar scene, prefab and project assets.\\n" +
-                            "Install the VRChat SDK and UniVRM in a compatible VCC project before importing it.\\n");
-                    }
-                    if (!File.Exists(completeZipPath)) throw new IOException("The Complete ZIP was not written.");
-                    Debug.Log($"MetaRoom exported {paths.Length} assets, FBX and Complete ZIP to {completeZipPath}");
+                    AssetDatabase.Refresh();
+                    EditorSceneManager.CloseScene(scene, true);
+                    sceneClosed = true;
+
+                    EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+                    Selection.activeGameObject = GameObject.Find(rootName);
+                    if (Selection.activeGameObject) EditorGUIUtility.PingObject(Selection.activeGameObject);
+
+                    bool builderOpened = EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
+                    Debug.Log("Metaroom generated the VRChat avatar at " + folder +
+                        (builderOpened ? " and opened the VRChat SDK Control Panel." :
+                        ". Open VRChat SDK Control Panel from the VRChat SDK menu to upload."));
+                    EditorUtility.DisplayDialog("Metaroom VRChat Export",
+                        "Avatar generated. The scene is open and the avatar is selected.\\n\\n" +
+                        "Next: sign in to VRChat in the SDK Control Panel, check the avatar, then choose Build & Publish.",
+                        "OK");
                 }
-                finally { EditorSceneManager.CloseScene(scene, true); }
+                finally
+                {
+                    if (!sceneClosed && scene.IsValid() && scene.isLoaded)
+                        EditorSceneManager.CloseScene(scene, true);
+                }
             }
-        }
-
-        private static void AddFileToArchive(ZipArchive archive, string sourcePath, string entryName)
-        {
-            var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
-            using (var source = File.OpenRead(sourcePath))
-            using (var destination = entry.Open())
-                source.CopyTo(destination);
-        }
-
-        private static void AddBytesToArchive(ZipArchive archive, byte[] bytes, string entryName)
-        {
-            var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
-            using (var destination = entry.Open())
-                destination.Write(bytes, 0, bytes.Length);
-        }
-
-        private static void AddTextToArchive(ZipArchive archive, string entryName, string value)
-        {
-            AddBytesToArchive(archive, Encoding.UTF8.GetBytes(value), entryName);
         }
 
         private static VRCAvatarDescriptor SetupAvatar(GameObject root, Input data, string folder)
