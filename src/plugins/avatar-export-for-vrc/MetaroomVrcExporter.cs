@@ -129,7 +129,12 @@ namespace MetaRoom
                         if (fbxAnimator) UnityEngine.Object.DestroyImmediate(fbxAnimator);
                         var fbxDescriptor = fbxSource.GetComponent<VRCAvatarDescriptor>();
                         if (fbxDescriptor) UnityEngine.Object.DestroyImmediate(fbxDescriptor);
-                        fbxResult = ModelExporter.ExportObject(Path.GetFullPath(fbxPath), fbxSource);
+                        var fbxOptions = new ExportModelOptions
+                        {
+                            ExportFormat = ExportFormat.Binary,
+                            EmbedTextures = true
+                        };
+                        fbxResult = ModelExporter.ExportObject(Path.GetFullPath(fbxPath), fbxSource, fbxOptions);
                     }
                     finally { UnityEngine.Object.DestroyImmediate(fbxSource); }
                     if (string.IsNullOrEmpty(fbxResult) || !File.Exists(fbxPath))
