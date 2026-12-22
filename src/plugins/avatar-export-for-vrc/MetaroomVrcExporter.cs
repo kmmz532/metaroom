@@ -1115,7 +1115,8 @@ namespace MetaRoom
             o.Shade = tex2D(_ShadeTexture, IN.uv_ShadeTexture).rgb * _ShadeColor.rgb;
             half fresnel = pow(saturate(1.0 - dot(normalize(o.Normal), normalize(IN.viewDir)) + _RimLift),
                 max(0.01, _RimFresnelPower));
-            half lighting = smoothstep(0.0, 0.1, dot(normalize(o.Normal), normalize(_WorldSpaceLightPos0.xyz)));
+            float3 worldNormal = WorldNormalVector(IN, o.Normal);
+            half lighting = smoothstep(0.0, 0.1, dot(normalize(worldNormal), normalize(_WorldSpaceLightPos0.xyz)));
             half rimLight = lerp(1.0, lighting, saturate(_RimLightingMix));
             o.Emission += tex2D(_RimTexture, IN.uv_RimTexture).rgb * _RimColor.rgb * fresnel * rimLight;
             o.Alpha = main.a * _Color.a;
