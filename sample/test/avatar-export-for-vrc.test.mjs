@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { createVrcInput, createVrcPlan, questSpringBonePlan, springBonePlan } from '../../src/plugins/avatar-export-for-vrc/plan.js';
+import { createVrcFacePlan, createVrcGesturePlan, createVrcInput, createVrcPlan, questSpringBonePlan, resolveVrcGestureExpression, springBonePlan } from '../../src/plugins/avatar-export-for-vrc/plan.js';
 import { customizationMorphs, visibleNodes } from '../../src/plugins/avatar-customize/model.js';
 import sharp from 'sharp';
 
@@ -248,6 +248,55 @@ test('VRChat plan rejects expression parameters over the 256-bit budget', () => 
     /need 257 expression-parameter bits; VRChat allows 256/);
 });
 
+
+
+test('VRM face plan preserves standard presets and custom expression identities', async () => {
+  const bytes = await readFile(new URL('../avatars/voxel.vrm', import.meta.url));
+  const model = readModel(bytes);
+  const face = createVrcFacePlan(model);
+  assert.deepEqual(face.expressions.filter(({ preset }) =>
+    ['joy', 'angry', 'sorrow', 'fun', 'blink', 'a'].includes(preset)).map(({ preset }) => preset),
+  ['a', 'blink', 'joy', 'angry', 'sorrow', 'fun']);
+  assert.ok(face.expressions.some(({ id, custom, bindCount }) =>
+    id === 'eyeSmile' && custom && bindCount > 0));
+  assert.ok(face.expressions.some(({ id, materialValueCount }) =>
+    id === 'blush' && materialValueCount === 1));
+});
+
+test('VRChat gesture plan maps only available presets and resolves right-hand priority', () => {
+  const face = { expressions: [
+    { id: 'joy', preset: 'joy', custom: false },
+    { id: 'angry', preset: 'angry', custom: false },
+    { id: 'customSmile', preset: 'unknown', custom: true }
+  ] };
+  const plan = createVrcGesturePlan(face, { customExpression: 'customSmile' });
+  assert.deepEqual(plan.mappings, [
+    { preset: 'joy', gesture: 4 },
+    { preset: 'angry', gesture: 6 },
+    { preset: 'customSmile', gesture: 3 }
+  ]);
+  assert.equal(resolveVrcGestureExpression(4, 6, plan), 'angry');
+  assert.equal(resolveVrcGestureExpression(6, 4, plan), 'angry');
+  assert.equal(resolveVrcGestureExpression(4, 0, plan), 'joy');
+  assert.equal(resolveVrcGestureExpression(0, 6, plan), 'angry');
+  assert.equal(resolveVrcGestureExpression(1, 2, plan), null);
+  assert.equal(resolveVrcGestureExpression(3, 0, plan), 'customSmile');
+  const withoutCustom = createVrcGesturePlan(face);
+  assert.equal(resolveVrcGestureExpression(3, 0, withoutCustom), null);
+  assert.deepEqual(createVrcGesturePlan({ expressions: [{ id: 'fun', preset: 'fun', custom: false }] }).mappings,
+    [{ preset: 'fun', gesture: 5 }]);
+});
+
+test('VRM face plan rejects duplicate standard presets and unnamed custom expressions', () => {
+  assert.throws(() => createVrcFacePlan({ extensions: { VRM: { blendShapeMaster: {
+    blendShapeGroups: [
+      { name: 'joy', presetName: 'joy' }, { name: 'happy', presetName: 'joy' }
+    ]
+  } } } }), /Duplicate VRM expression/);
+  assert.throws(() => createVrcFacePlan({ extensions: { VRM: { blendShapeMaster: {
+    blendShapeGroups: [{ presetName: 'unknown' }]
+  } } } }), /has no name/);
+});
 
 test('VRChat exporter preserves UniVRM MToon outline companion materials', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
