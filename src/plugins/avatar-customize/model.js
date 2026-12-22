@@ -421,17 +421,6 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       // スキニングで形が変わるので、元の範囲を引き継いでカリングで消えないようにする
       cutGeometry.boundingBox = originalGeometry.boundingBox?.clone() ?? null;
       cutGeometry.boundingSphere = originalGeometry.boundingSphere?.clone() ?? null;
-      cutGeometry.groups = originalGeometry.groups.map((group) => ({ ...group }));
-      console.warn('[bangs] cut geometry', {
-        vertices: cutGeometry.attributes.position.count,
-        index: cutGeometry.index.count,
-        attributes: Object.fromEntries(Object.entries(cutGeometry.attributes)
-          .map(([name, attribute]) => [name, `${attribute.array.constructor.name}x${attribute.itemSize}`])),
-        morphs: Object.fromEntries(Object.entries(cutGeometry.morphAttributes)
-          .map(([kind, targets]) => [kind, targets.map((target) => target.count)])),
-        groups: cutGeometry.groups,
-        material: [hair.material].flat().map((material) => material.name)
-      });
     }
     hair.geometry = wanted ? cutGeometry : originalGeometry;
     hair.frustumCulled = false;
