@@ -106,3 +106,25 @@ Plugin本体の停止・削除と、そのPluginが作成したWorld / User Data
 - glTF等の基本形式をCore標準にするか
 - Plugin Sandbox、Capability、Resource Limit
 - Update ManagerとCore側の互換性検証の分担
+
+## 9. 具体機能はCoreに置かない（2026-12-22 決定）
+
+Coreに残すのは契約と土台だけ。具体機能はPluginへ置く。ポータルはその例で、対の解決はportalプラグインが担い、Coreにポータルの概念は置かない。行き先の宣言は部屋（rooms）が持ち、組み立ては自動で行う。sample/main.js は「何を使うか」の宣言だけにし、配線を書かない。
+
+現行実装で境界が曖昧なもの（移行候補。一気に直さず、一覧から順に移す）:
+
+| 具体機能 | 現行の場所 | 移行先の候補 |
+| --- | --- | --- |
+| 持つ（carry） | `src/carry.js` | Plugin |
+| 座る（sitting） | `src/player/sitting.js` | Plugin |
+| 写真（photo） | `src/player/photo.js` | Plugin |
+| 視点（view-camera） | `src/player/view-camera.js` | Plugin（Coreは契約のみ。決定済み） |
+| 移動先（destination） | `src/world/destination.js` | portal系Plugin（ポータルに近い概念） |
+| 音声 | `src/audio.js`（Pluginもある） | Pluginへ寄せる |
+| シェーダ | `src/shaders.js`（Pluginもある） | Pluginへ寄せる |
+| デバッグ | `src/debug.js`（Pluginもある） | Pluginへ寄せる |
+| PWA更新 | `src/pwa/`、`sample/pwa.js` | Plugin（sample側は移行済み） |
+| XR | `src/xr/` | Plugin |
+| マルチプレイ | `src/multiplayer/`（Pluginもある） | 契約はCore、具体はPlugin |
+
+判定基準: その機能を使わないWorldでもCoreが成立するか。成立するなら具体機能であり、Pluginへ置く。Coreに残すのは、Plugin同士が共有する契約と、どのWorldでも要る土台だけ。
