@@ -137,7 +137,8 @@ namespace MetaRoom
             descriptor.ViewPosition = root.transform.InverseTransformPoint(firstPerson && firstPerson.FirstPersonBone
                 ? firstPerson.FirstPersonBone.TransformPoint(firstPerson.FirstPersonOffset) : head.position);
             var face = root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
-                .FirstOrDefault(renderer => renderer.sharedMesh && renderer.sharedMesh.GetBlendShapeIndex("blink") >= 0);
+                .FirstOrDefault(renderer => renderer.sharedMesh &&
+                    new[] { "blink", "blink_l", "blink_r" }.Any(name => renderer.sharedMesh.GetBlendShapeIndex(name) >= 0));
             if (face)
             {
                 descriptor.enableEyeLook = true;
@@ -158,8 +159,8 @@ namespace MetaRoom
                     eyesLookingLeft = Offset(0, -15), eyesLookingRight = Offset(0, 15),
                     eyeGazeMode = VRCAvatarDescriptor.CustomEyeLookSettings.EyeGazeMode.BoneRotation,
                     eyelidType = VRCAvatarDescriptor.EyelidType.FaceTracking,
-                    eyelidsSkinnedMesh = face,
-                    eyelidsBlendshapes = new[] { face.sharedMesh.GetBlendShapeIndex("blink"), -1, -1 }
+                    eyelidsSkinnedMesh = null,
+                    eyelidsBlendshapes = new int[0]
                 };
                 SetupNativeFaceTracking(descriptor, face);
                 if (face.sharedMesh.GetBlendShapeIndex("a") >= 0)
@@ -202,12 +203,6 @@ namespace MetaRoom
         }
 
 
-        // VRM spring bones converted by plan.js: one PhysBone per spring
-        // root bone (Advanced integration, so momentum and stiffness both
-        // apply), sphere colliders copied from the VRM collider groups.
-        // Collision is limited to the listed colliders and grabbing/posing
-        // are off, matching VRM, which has neither. The VRM components
-        // themselves are removed after SetupAvatar returns.
         // Use VRChat's native Face Tracking pipeline for automatic eyelids.
         // This deliberately maps only the two basic EyeClosed keys: the avatar
         // does not contain a complete Unified Expressions face, so advertising
@@ -251,6 +246,12 @@ namespace MetaRoom
                 };
         }
 
+        // VRM spring bones converted by plan.js: one PhysBone per spring
+        // root bone (Advanced integration, so momentum and stiffness both
+        // apply), sphere colliders copied from the VRM collider groups.
+        // Collision is limited to the listed colliders and grabbing/posing
+        // are off, matching VRM, which has neither. The VRM components
+        // themselves are removed after SetupAvatar returns.
         private static void SetupPhysBones(GameObject root, Input data)
         {
             if (data.physBones == null || data.physBones.Length == 0) return;
