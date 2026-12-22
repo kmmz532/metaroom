@@ -11,6 +11,7 @@
 // 設定は { colors: { 部分: '#rrggbb' }, choices: { 項目: 選択肢 }, hidden: [項目] } とし、標準と異なるものだけを持つ
 import * as THREE from 'three';
 import { materialsOf } from '@metaroom/avatar/avatar-textures.js';
+import { HAIRSTYLE_MORPHS, hairstyleChoice, hairstyleDeltas } from './hairstyle.js';
 
 const COLOR = /^#[0-9a-f]{6}$/;
 const MAX_LENGTH = 2000;
@@ -49,7 +50,11 @@ export function readCustomization(parser) {
   const layers = new Map();
   for (const [material, { view, zones }] of Object.entries(source.masks ?? {}))
     layers.set(material, { zones, mask: () => parser.getDependency('bufferView', view) });
-  return { zones: source.zones, choices: source.choices ?? [], toggles: source.toggles ?? [], layers };
+  const choices = [...(source.choices ?? [])];
+  // Default avatars get generated hairstyles unless the model defines its own.
+  const hairNode = parser.json.nodes?.find((node) => node.name === 'Hair' && node.mesh !== undefined);
+  if (hairNode && !choices.some((choice) => choice.id === 'hair')) choices.push(hairstyleChoice());
+  return { zones: source.zones, choices, toggles: source.toggles ?? [], layers };
 }
 
 export function createAppearanceProvider(invalidate) {
@@ -291,6 +296,21 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     }
   }
 
+  // Generated hairstyle morphs live on the Hair mesh geometry.
+  const hair = findNode('Hair');
+  if (hair?.isMesh && !hair.morphTargetDictionary?.bangs_parallel) {
+    const position = hair.geometry.attributes.position;
+    const deltas = hairstyleDeltas(position.array);
+    hair.geometry.morphAttributes.position = [
+      ...(hair.geometry.morphAttributes.position ?? []),
+      ...deltas.map((delta) => new THREE.BufferAttribute(delta, 3))
+    ];
+    hair.geometry.morphTargetsRelative = true;
+    hair.updateMorphTargets();
+    HAIRSTYLE_MORPHS.forEach((name, i) => {
+      hair.morphTargetDictionary[name] = hair.morphTargetInfluences.length - HAIRSTYLE_MORPHS.length + i;
+    });
+  }
   applyShape(value);
   return {
     get value() {

@@ -1,6 +1,7 @@
 import { cleanCustomValue, customizationPalette, recolorPixels } from './model.js';
 import { compactVrm } from './vrm-compact.js';
 import { applyShape } from './vrm-shape.js';
+import { HAIRSTYLE_MORPHS, hairstyleChoice, hairstyleDeltas } from './hairstyle.js';
 
 const GLB = 0x46546c67;
 const JSON_CHUNK = 0x4e4f534a;
@@ -157,6 +158,36 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
     chunks.push(data, new Uint8Array(pad));
     length += data.byteLength + pad;
     return index;
+  }
+  // Generated hairstyles: add the choice and morph targets the runtime uses.
+  const hairNode = model.nodes.find((node) => node.name === 'Hair' && node.mesh !== undefined);
+  if (hairNode && !definition.choices.some((choice) => choice.id === 'hair')) {
+    definition.choices = [...definition.choices, hairstyleChoice()];
+    const mesh = model.meshes[hairNode.mesh];
+    const primitive = mesh.primitives[0];
+    const accessor = model.accessors[primitive.attributes.POSITION];
+    const view = model.bufferViews[accessor.bufferView];
+    const offset = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+    const stride = view.byteStride ?? 12;
+    const positions = new Float32Array(accessor.count * 3);
+    const sourceView = new DataView(binary.buffer, binary.byteOffset);
+    for (let i = 0; i < accessor.count; i++)
+      for (let axis = 0; axis < 3; axis++)
+        positions[i * 3 + axis] = sourceView.getFloat32(offset + i * stride + axis * 4, true);
+    primitive.targets = [
+      ...(primitive.targets ?? []),
+      ...hairstyleDeltas(positions).map((delta) => ({
+        POSITION: model.accessors.push({
+          bufferView: append(new Uint8Array(delta.buffer)),
+          componentType: 5126,
+          count: accessor.count,
+          type: 'VEC3'
+        }) - 1
+      }))
+    ];
+    mesh.extras = { ...mesh.extras, targetNames: [...(mesh.extras?.targetNames ?? []), ...HAIRSTYLE_MORPHS] };
+    mesh.weights = [...(mesh.weights ?? []), 0, 0, 0];
+    hairNode.weights = [...(hairNode.weights ?? []), 0, 0, 0];
   }
   const hidden = applyShape(model, definition, settings, (index) => views[index], append);
   useFloatUvs(model, binary, append);
