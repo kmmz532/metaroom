@@ -5,7 +5,7 @@
 1. Metaroom の「アバター → VRChat向けに書き出す」から PC版またはQuest版の **Unity導入ZIP** を保存する。ZIPにはVRM、生成用JSON、Metaroom専用Unity Packageが入る。
 2. ZIPを展開し、VRChat Creator Companion の Avatar プロジェクトに VRChat Avatars SDK 3.10.7 と UniVRM 0.128.1 を導入する（Unity 2022.3.22f1）。
 3. Unity の **Window → Package Manager → + → Add package from disk...** から、展開先の `UnityPackage/package.json` を選ぶ。Unity FBX Exporter 5.1.1 はパッケージ依存として導入される。手動で `Assets/Editor` にC#ファイルをコピーする必要はない。
-4. Unity の **MetaRoom → Generate VRChat Avatar Package** を選び、ZIP内の生成用JSONと出力先の `.unitypackage` を指定する。生成先に `Avatar.unity`、`Avatar.prefab`、`Avatar.fbx` が作成され、出力先の隣に完成版 `.complete.zip` が作成される。完成版ZIPにはVRM、生成JSON、FBX、unitypackageが含まれる。FBXはUnity FBX ExporterのHumanoid非対応を避けるため、Humanoid Animatorを外したGenericスケルトンとして書き出す。VRChat用のHumanoid設定・表情・PhysBone等はunitypackage側に保持され、FBX単体をVRChat用完成アバターとして扱うものではない。
+4. Unity の **MetaRoom → Generate VRChat Avatar Package** を選び、ZIP内の生成用JSONと出力先の `.unitypackage` を指定する。生成先に `Avatar.unity`、`Avatar.prefab`、`Avatar.fbx` が作成され、出力先の隣に完成版 `.complete.zip` が作成される。完成版ZIPにはVRM、生成JSON、FBX、unitypackageが含まれる。FBXはUnity FBX ExporterのHumanoid非対応を避けるため、Humanoid Animatorを外したGenericスケルトンとしてバイナリ形式・テクスチャ埋め込みで書き出す。VRChat用のHumanoid設定・表情・PhysBone等はunitypackage側に保持され、FBX単体をVRChat用完成アバターとして扱うものではない。
 
 Unity Editor のバッチ実行にも対応する。SDK と UniVRM を導入済みの VCC プロジェクトにツールを置き、次の形式で実行する（Windows の例）。
 
