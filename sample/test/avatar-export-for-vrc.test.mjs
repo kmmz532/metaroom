@@ -565,6 +565,9 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(installer.includes('Assets') && installer.includes('Editor') && installer.includes('MetaroomVrcExporter.cs'));
   assert.equal(manifest.dependencies['com.unity.formats.fbx'], undefined);
   assert.ok(source.includes('Assets/Metaroom/Avatars'));
+  assert.ok(source.includes('if (openSdkUi && !SaveScenesBeforeExport()) return;'));
+  assert.ok(source.includes('SaveCurrentModifiedScenesIfUserWantsTo'));
+  assert.ok(source.includes('openSdkUi ? NewSceneMode.Additive : NewSceneMode.Single'));
   assert.ok(source.includes('EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive)'));
   assert.ok(source.includes('Selection.activeGameObject = generatedScene.GetRootGameObjects()'));
   assert.ok(source.includes('EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel")'));
