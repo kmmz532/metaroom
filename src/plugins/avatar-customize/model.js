@@ -14,7 +14,8 @@ import { materialsOf } from '@metaroom/avatar/avatar-textures.js';
 import { cutHairGeometry, hairstyleChoice } from './hairstyle.js';
 
 const COLOR = /^#[0-9a-f]{6}$/;
-const MAX_LENGTH = 20000;
+const MAX_LENGTH = 2000;
+const MAX_PAINT_LENGTH = 18000;
 const CACHE_TIME = 30000;
 
 // 定義との照合の前に、形式と大きさを確かめる（ほかの参加者から届いた値に使用する）
@@ -25,7 +26,8 @@ export function readCustomValue(value) {
       !Array.isArray(hidden) || !Array.isArray(paint))
     return null;
   const clean = { colors, choices, hidden, paint };
-  return JSON.stringify(clean).length <= MAX_LENGTH ? clean : null;
+  return JSON.stringify({ colors, choices, hidden }).length <= MAX_LENGTH &&
+    JSON.stringify(paint).length <= MAX_PAINT_LENGTH ? clean : null;
 }
 
 // 定義にない項目と、標準と同じ値を除く
