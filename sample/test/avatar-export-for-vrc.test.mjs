@@ -550,7 +550,10 @@ test('VRChat Complete ZIP includes a UPM package and keeps its exporter source i
   assert.equal(manifest.dependencies['com.unity.formats.fbx'], '5.1.1');
   const exporter = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.ok(exporter.includes('using UnityEditor.Formats.Fbx.Exporter;'));
-  assert.ok(exporter.includes('ModelExporter.ExportObject(Path.GetFullPath(fbxPath), fbxSource)'));
+  assert.ok(exporter.includes('var fbxOptions = new ExportModelOptions'));
+  assert.ok(exporter.includes('ExportFormat = ExportFormat.Binary'));
+  assert.ok(exporter.includes('EmbedTextures = true'));
+  assert.ok(exporter.includes('ModelExporter.ExportObject(Path.GetFullPath(fbxPath), fbxSource, fbxOptions)'));
   assert.ok(exporter.includes('DestroyImmediate(fbxAnimator)'));
   assert.ok(exporter.includes('temporary Generic skeleton copy'));
   assert.ok(exporter.includes('ExportFormat = ExportFormat.Binary'));
