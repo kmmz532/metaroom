@@ -117,9 +117,24 @@ namespace MetaRoom
                             UnityEngine.Object.DestroyImmediate(component);
                     var prefab = PrefabUtility.SaveAsPrefabAsset(root, folder + "/Avatar.prefab");
                     string fbxPath = folder + "/Avatar.fbx";
-                    string fbxResult = ModelExporter.ExportObject(fbxPath, prefab);
+                    // Unity FBX Exporter does not support Humanoid rigs. Export a temporary
+                    // Generic skeleton copy by removing the Humanoid Animator and VRChat
+                    // descriptor; the VRChat prefab and scene retain their original rig.
+                    var fbxSource = PrefabUtility.InstantiatePrefab(prefab, scene) as GameObject;
+                    if (!fbxSource) throw new IOException("Could not create the temporary FBX source.");
+                    string fbxResult;
+                    try
+                    {
+                        var fbxAnimator = fbxSource.GetComponent<Animator>();
+                        if (fbxAnimator) UnityEngine.Object.DestroyImmediate(fbxAnimator);
+                        var fbxDescriptor = fbxSource.GetComponent<VRCAvatarDescriptor>();
+                        if (fbxDescriptor) UnityEngine.Object.DestroyImmediate(fbxDescriptor);
+                        fbxResult = ModelExporter.ExportObject(Path.GetFullPath(fbxPath), fbxSource);
+                    }
+                    finally { UnityEngine.Object.DestroyImmediate(fbxSource); }
                     if (string.IsNullOrEmpty(fbxResult) || !File.Exists(fbxPath))
                         throw new IOException("The avatar FBX was not written.");
+                    AssetDatabase.Refresh();
                     UnityEngine.Object.DestroyImmediate(root);
                     PrefabUtility.InstantiatePrefab(prefab, scene);
                     string scenePath = folder + "/Avatar.unity";
