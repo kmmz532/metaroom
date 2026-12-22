@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createPluginHost, loadPlugins } from '../src/plugins.js';
+import { createHooks, createPluginHost, loadPlugins } from '../src/plugins.js';
 
 test('a stale unregister function never removes a new registration of the same value', () => {
   const host = createPluginHost();
@@ -387,4 +387,47 @@ test('scheduled render callbacks are released when their plugin unloads', () => 
   assert.equal(active, true);
   host.unload('delayed-ui');
   assert.equal(active, false);
+});
+
+test('hooks.wrap: before/after/replace, priority, dispose restores original', () => {
+  const hooks = createHooks();
+  const obj = { base: 10, add(x) { return this.base + x; } };
+  const original = obj.add;
+  const order = [];
+  const offAfter = hooks.wrap(obj, 'add', {
+    before(x) { order.push('before2'); return [x + 1]; },
+    after(result) { order.push('after2'); return result * 2; }
+  }, { priority: 2 });
+  const offReplace = hooks.wrap(obj, 'add', (next, x) => { order.push('replace1'); return next(x) + 100; }, { priority: 1 });
+  assert.equal(obj.add(1), (10 + 2) * 2 + 100);
+  assert.deepEqual(order, ['replace1', 'before2', 'after2']);
+  offReplace();
+  assert.equal(obj.add(1), (10 + 2) * 2);
+  offAfter();
+  assert.equal(obj.add, original);
+  assert.equal(obj.add(1), 11);
+});
+
+test('hooks.wrap: conflict detection and validation with reasons', () => {
+  const hooks = createHooks();
+  const obj = { f() { return 1; } };
+  const off = hooks.wrap(obj, 'f', { after: (r) => r + 1 });
+  obj.f = () => 99; // external replacement
+  assert.throws(() => hooks.wrap(obj, 'f', { after: (r) => r }), /競合/);
+  assert.equal(off(), false);
+  assert.equal(obj.f(), 99);
+  assert.throws(() => hooks.wrap(obj, 'missing', { after: (r) => r }), /関数ではありません/);
+  assert.throws(() => hooks.wrap(obj, 'f', {}), /before \/ after \/ replace/);
+  const frozen = Object.freeze({ g() { return 1; } });
+  assert.throws(() => hooks.wrap(frozen, 'g', { after: (r) => r }), /差し替えできません/);
+});
+
+test('hooks.wrap via plugin context is restored on unload', () => {
+  const host = createPluginHost();
+  const obj = { f() { return 1; } };
+  const original = obj.f;
+  host.use({ id: 'wrapper', setup(context) { context.hooks.wrap(obj, 'f', { after: (r) => r + 1 }); } });
+  assert.equal(obj.f(), 2);
+  host.unload('wrapper');
+  assert.equal(obj.f, original);
 });

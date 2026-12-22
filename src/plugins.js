@@ -97,7 +97,106 @@ export function createHooks() {
       }
     });
   };
+  // 関数フック（wrap）: 既存メソッドを差し替えて割り込む最後の手段。
+  // 公式フックが無い所でも使えるが、内部実装に依存して壊れやすい。
+  const wraps = new WeakMap(); // target -> Map(method -> record)
+  const wrapRecords = new Set();
+  const wrapDisposers = new Set();
+  const runEntry = (entry, next, thisArg, args) => {
+    const { handler } = entry;
+    if (typeof handler === 'function') return handler.call(thisArg, next, ...args);
+    let current = args;
+    if (handler.before) {
+      const changed = handler.before.apply(thisArg, current);
+      if (changed === false) return undefined;
+      if (Array.isArray(changed)) current = changed;
+    }
+    const result = next(...current);
+    if (handler.after) {
+      const changed = handler.after.call(thisArg, result, ...current);
+      if (changed !== undefined) return changed;
+    }
+    return result;
+  };
+  const wrap = (target, method, handler, { priority = 0 } = {}) => {
+    if (disposed) throw new Error('hooks は破棄済みです');
+    if (!target || (typeof target !== 'object' && typeof target !== 'function'))
+      throw new TypeError('wrap の対象はオブジェクトが必要です');
+    if (typeof method !== 'string' && typeof method !== 'symbol')
+      throw new TypeError('wrap のメソッド名が必要です');
+    const isFn = typeof handler === 'function';
+    if (!isFn && (!handler || typeof handler !== 'object'))
+      throw new TypeError('wrap の handler は関数か { before, after, replace } が必要です');
+    if (!isFn) {
+      for (const key of ['before', 'after', 'replace'])
+        if (handler[key] !== undefined && typeof handler[key] !== 'function')
+          throw new TypeError(`wrap の ${key} は関数が必要です`);
+      if (!handler.before && !handler.after && !handler.replace)
+        throw new TypeError('wrap の handler には before / after / replace のどれかが必要です');
+      if (handler.replace && (handler.before || handler.after))
+        throw new TypeError('wrap の replace は before / after と併用できません');
+    }
+    let byMethod = wraps.get(target);
+    if (!byMethod) wraps.set(target, byMethod = new Map());
+    let record = byMethod.get(method);
+    if (record) {
+      if (target[method] !== record.wrapped)
+        throw new Error(`wrap 競合: ${String(method)} は外部で差し替えられています`);
+    } else {
+      const original = target[method];
+      if (typeof original !== 'function')
+        throw new TypeError(`wrap 対象 ${String(method)} は関数ではありません`);
+      const own = Object.getOwnPropertyDescriptor(target, method);
+      if (own && !own.writable && !own.configurable)
+        throw new TypeError(`wrap 対象 ${String(method)} は差し替えできません`);
+      record = { target, method, original, own: own ?? null, entries: [], wrapped: null };
+      record.wrapped = function (...args) {
+        const entries = [...record.entries].sort((a, b) => a.priority - b.priority || a.seq - b.seq);
+        let next = (...a) => record.original.apply(this, a);
+        for (let i = entries.length - 1; i >= 0; i--) {
+          const entry = entries[i];
+          const inner = next;
+          next = (...a) => entry.handler?.replace
+            ? entry.handler.replace.call(this, inner, ...a)
+            : runEntry(entry, inner, this, a);
+        }
+        return next(...args);
+      };
+      Object.defineProperty(record.wrapped, 'name', { value: original.name });
+      record.wrapped.original = original;
+      try {
+        target[method] = record.wrapped;
+      } catch {
+        throw new TypeError(`wrap 対象 ${String(method)} は差し替えできません`);
+      }
+      if (target[method] !== record.wrapped)
+        throw new TypeError(`wrap 対象 ${String(method)} は差し替えできません`);
+      byMethod.set(method, record);
+      wrapRecords.add(record);
+    }
+    const entry = { handler, priority, seq: (wrap.seq = (wrap.seq ?? 0) + 1) };
+    record.entries.push(entry);
+    let active = true;
+    const dispose = () => {
+      if (!active) return false;
+      active = false;
+      record.entries = record.entries.filter((e) => e !== entry);
+      if (record.entries.length) return true;
+      wrapRecords.delete(record);
+      byMethod.delete(method);
+      if (target[method] !== record.wrapped) {
+        console.warn(`wrap 競合: ${String(method)} は外部で差し替えられたため元に戻しません`);
+        return false;
+      }
+      if (record.own) Object.defineProperty(target, method, record.own);
+      else delete target[method];
+      return true;
+    };
+    wrapDisposers.add(dispose);
+    return dispose;
+  };
   return {
+    wrap,
     on(name, fn, { priority = 0, once = false, active, owner = null } = {}) {
       warnUnknown(name);
       if (disposed) return noop;
@@ -135,6 +234,8 @@ export function createHooks() {
     dispose() {
       if (disposed) return false;
       disposed = true;
+      for (const dispose of [...wrapDisposers]) dispose();
+      wrapDisposers.clear();
       for (const kind of Object.values(kinds)) kind.clear();
       return true;
     }
@@ -302,7 +403,8 @@ export function createPluginHost(services = {}) {
         filter: track(timed(hooks.filter)),
         applyFilters: hooks.applyFilters,
         guard: track(timed(hooks.guard)),
-        check: hooks.check
+        check: hooks.check,
+        wrap: track(hooks.wrap)
       },
       register: track(registries.register),
       registry: (type) => {

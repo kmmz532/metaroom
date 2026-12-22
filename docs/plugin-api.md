@@ -201,6 +201,23 @@ setup(context) {
 | 書き換え | `filter(name, fn)` | `applyFilters(name, value, ...args)` | 値を順に渡して書き換える |
 | 判定 | `guard(name, fn)` | `check(name, ...args)` | 1つでも `false` を返せば、処理を取りやめる |
 
+### 関数フック `hooks.wrap`（最後の手段）
+
+公式フックが用意されていない処理へ割り込むため、既存メソッドを差し替える `context.hooks.wrap(target, method, handler, { priority })` がある。`console.log` の乗っ取りと同じ仕組みで、内部実装に依存するため壊れやすい。公式フックで済む場合はそちらを使うこと。
+
+```js
+// before: 引数を書き換える（配列を返す）/ false で取りやめる
+// after: 戻り値を書き換える（undefined 以外を返す）
+// replace・関数: 次の処理 next を受け取り、呼ぶかどうかも含めて置き換える
+const off = context.hooks.wrap(console, 'log', {
+  before: (...args) => args,
+  after: (result) => result
+});
+off(); // 元に戻す。プラグインを外すときも自動で戻る
+```
+
+複数登録した場合は `priority` が小さいものが外側（before が先、after が後）。外部で差し替えられた場合は競合として理由付きで失敗し、元に戻すときも外部の差し替えを上書きしない。差し替えできない対象（凍結・関数でない）も理由付きで失敗する。
+
 コアとプラグインが使用するフックの名前は次のとおりとする。
 
 | 名前 | 種類 | 引数 |
