@@ -307,12 +307,20 @@ export function createResonanceNodes(THREE, options = {}) {
     node.energy = 1.0;
     if (!fromMemory) node.cooldown = 0.45;
     if (!fromMemory) {
-      node.memory = 1.0;
       // Allow a short editing window after the echo; longer pauses start anew.
-      if (echoRemaining === 0 && !wasEchoing && quietTime >= 8) phrase.length = 0;
+      if (echoRemaining === 0 && !wasEchoing && quietTime >= 8) {
+        phrase.length = 0;
+        for (const entry of nodes) entry.memory = 0;
+      }
+      node.memory = 1.0;
       // Preserve the interval from the previous note, bounded for a playable loop.
       phrase.push({ index, interval: phrase.length ? Math.max(0.45, Math.min(1.5, quietTime)) : 0.65 });
-      if (phrase.length > phraseLimit) phrase.shift();
+      if (phrase.length > phraseLimit) {
+        const removed = phrase.shift();
+        if (!phrase.some(note => note.index === removed.index)) {
+          nodes[removed.index].memory = 0;
+        }
+      }
       phraseStep = 0;
       echoTimer = 0;
       replayRequested = false;
