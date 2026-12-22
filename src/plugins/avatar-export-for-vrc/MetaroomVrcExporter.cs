@@ -918,12 +918,9 @@ namespace MetaRoom
             }
 
             Texture("_ShadeTexture", "Shade Texture");
-            Texture("_BumpMap", "Normal Map");
             Texture("_RimTexture", "Rim Texture");
-            Texture("_EmissionMap", "Emission Map");
             Texture("_SphereAdd", "Sphere Add / MatCap");
             ColorValue("_RimColor", "Rim Color");
-            ColorValue("_EmissionColor", "Emission Color");
             FloatValue("_UvAnimScrollX", "UV Animation X");
             FloatValue("_UvAnimScrollY", "UV Animation Y");
             FloatValue("_UvAnimRotation", "UV Animation Rotation");
@@ -976,6 +973,10 @@ namespace MetaRoom
                     var mainTexScale = material.HasProperty("_MainTex") ? material.GetTextureScale("_MainTex") : Vector2.one;
                     var mainTexOffset = material.HasProperty("_MainTex") ? material.GetTextureOffset("_MainTex") : Vector2.zero;
                     var baseColor = material.HasProperty("_Color") ? material.GetColor("_Color") : Color.white;
+                    var bumpMap = material.HasProperty("_BumpMap") ? material.GetTexture("_BumpMap") : null;
+                    var bumpScale = material.HasProperty("_BumpScale") ? material.GetFloat("_BumpScale") : 1f;
+                    var emissionMap = material.HasProperty("_EmissionMap") ? material.GetTexture("_EmissionMap") : null;
+                    var emissionColor = material.HasProperty("_EmissionColor") ? material.GetColor("_EmissionColor") : Color.black;
                     var cutoff = material.HasProperty("_Cutoff") ? material.GetFloat("_Cutoff") : 0.5f;
                     var cull = material.HasProperty("_CullMode") ? material.GetFloat("_CullMode") : 2;
                     var queue = material.renderQueue;
@@ -987,6 +988,10 @@ namespace MetaRoom
                     material.SetTextureOffset("_MainTex", mainTexOffset);
                     material.SetTexture("_MaskTex", mask);
                     material.SetColor("_Color", baseColor);
+                    material.SetTexture("_BumpMap", bumpMap);
+                    material.SetFloat("_BumpScale", bumpScale);
+                    material.SetTexture("_EmissionMap", emissionMap);
+                    material.SetColor("_EmissionColor", emissionColor);
                     material.SetFloat("_Cutoff", cutoff);
                     material.SetFloat("_CullMode", cull);
                     material.SetColor("_ZoneColor0", Color.white);
@@ -1023,6 +1028,10 @@ namespace MetaRoom
         _MainTex (""Texture"", 2D) = ""white"" {{}}
         _MaskTex (""Zone Mask"", 2D) = ""black"" {{}}
         _Color (""Color"", Color) = (1,1,1,1)
+        _BumpMap (""Normal Map"", 2D) = ""bump"" {{}}
+        _BumpScale (""Normal Scale"", Float) = 1
+        _EmissionMap (""Emission Map"", 2D) = ""black"" {{}}
+        _EmissionColor (""Emission Color"", Color) = (0,0,0,1)
         _Cutoff (""Alpha Cutoff"", Range(0,1)) = 0.5
         [Enum(Off,0,Front,1,Back,2)] _CullMode (""Cull Mode"", Float) = 2
 {properties}    }}
@@ -1035,9 +1044,13 @@ namespace MetaRoom
         #pragma target 3.0
         sampler2D _MainTex;
         sampler2D _MaskTex;
+        sampler2D _BumpMap;
+        sampler2D _EmissionMap;
         fixed4 _Color;
+        fixed4 _EmissionColor;
+        half _BumpScale;
         float _Cutoff;
-{uniforms}        struct Input {{ float2 uv_MainTex; }};
+{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; }};
         fixed4 ZoneColor(float value)
         {{
             int index = (int)round(value * 255.0);
@@ -1061,6 +1074,8 @@ namespace MetaRoom
             fixed4 mask = tex2D(_MaskTex, IN.uv_MainTex);
             fixed3 zone = lerp(ZoneColor(mask.r).rgb, ZoneColor(mask.g).rgb, mask.b);
             o.Albedo = main.rgb * zone * _Color.rgb;
+            o.Normal = UnpackScaleNormal(tex2D(_BumpMap, IN.uv_BumpMap), _BumpScale);
+            o.Emission = tex2D(_EmissionMap, IN.uv_EmissionMap).rgb * _EmissionColor.rgb;
             o.Alpha = main.a * _Color.a;
         }}
         ENDCG
