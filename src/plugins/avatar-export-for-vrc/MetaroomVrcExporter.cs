@@ -164,11 +164,13 @@ namespace MetaRoom
                 return;
             }
 
+            PipelineManager pipeline = null;
+            string linkId = null;
             try
             {
-                var pipeline = root.GetComponent<PipelineManager>();
+                pipeline = root.GetComponent<PipelineManager>();
                 if (!pipeline) pipeline = root.AddComponent<PipelineManager>();
-                var linkId = ReadAvatarLinkId(root);
+                linkId = ReadAvatarLinkId(root);
                 var linkedBlueprintId = LoadLinkedBlueprintId(linkId);
                 if (!string.IsNullOrEmpty(linkedBlueprintId))
                 {
@@ -219,6 +221,19 @@ namespace MetaRoom
             }
             catch (Exception error)
             {
+                if (pipeline && !string.IsNullOrEmpty(pipeline.blueprintId))
+                {
+                    try
+                    {
+                        if (!string.IsNullOrEmpty(linkId)) SaveLinkedBlueprintId(linkId, pipeline.blueprintId);
+                        PersistPipelineManager(root, pipeline);
+                        AssetDatabase.SaveAssets();
+                    }
+                    catch (Exception persistenceError)
+                    {
+                        Debug.LogException(persistenceError);
+                    }
+                }
                 Debug.LogException(error);
                 EditorUtility.DisplayDialog("Metaroom VRChat Upload", error.Message, "OK");
             }
