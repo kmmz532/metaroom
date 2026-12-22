@@ -327,6 +327,12 @@ test('VRM face plan rejects duplicate standard presets and unnamed custom expres
 });
 
 
+test('VRChat material expression curves use Unity indexed material binding paths', async () => {
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  assert.match(source, /var prefix = materialIndex == 0 \? "material\." : "\[" \+ materialIndex \+ "\]\."/);
+  assert.doesNotMatch(source, /"material\[" \+ materialIndex \+ "\]\."/);
+});
+
 test('VRChat exporter generates manual and gesture expression states without replacing the Gesture layer', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /private static void AddFaceLayer/);
