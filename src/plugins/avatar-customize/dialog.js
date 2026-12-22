@@ -282,7 +282,10 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     }
     return true;
   };
+  const activePointers = new Set();
   const onPaintDown = (event) => {
+    activePointers.add(event.pointerId);
+    if (activePointers.size > 1) { stroke = null; return; } // ピンチ拡大を優先
     if (shown !== paintPanel || event.button !== 0) return;
     if (event.target.closest?.('.side-dialog, button, input')) return;
     if (paintAt(event)) {
@@ -319,7 +322,8 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     event.preventDefault();
     event.stopPropagation();
   };
-  const onPaintUp = () => {
+  const onPaintUp = (event) => {
+    activePointers.delete(event?.pointerId);
     if (stroke) {
       console.warn('[paint] stroke', stroke.material, stroke.color, stroke.mode ?? 'normal', stroke.points.length);
       change((value) => { value.paint = [...value.paint.slice(0, -1), stroke]; });

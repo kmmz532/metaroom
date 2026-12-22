@@ -50,19 +50,26 @@ export function cleanCustomValue(definition, value) {
 
 // ペイントのストローク: { material, color, size, points: [[u, v], ...] }
 // color が null のストロークは消しゴム（下の色に戻す）
+const cleanedStrokes = new WeakMap();
 export function cleanPaint(paint) {
   if (!Array.isArray(paint)) return [];
   const result = [];
   for (const stroke of paint.slice(0, 200)) {
+    const cached = stroke && typeof stroke === 'object' ? cleanedStrokes.get(stroke) : null;
+    if (cached && cached.points.length === Math.min(500, stroke.points?.length ?? 0)) { result.push(cached); continue; }
     if (!stroke || typeof stroke.material !== 'string' || !Array.isArray(stroke.points)) continue;
     const color = typeof stroke.color === 'string' ? stroke.color.toLowerCase() : stroke.color;
     if (color !== null && !COLOR.test(color ?? '')) continue;
-    const size = Math.max(0.002, Math.min(0.1, Number(stroke.size) || 0.02));
+    const size = Math.max(0.002, Math.min(0.15, Number(stroke.size) || 0.02));
     const points = stroke.points.slice(0, 500)
       .filter((point) => Array.isArray(point) && point.every((n) => Number.isFinite(n)))
       .map(([u, v]) => [Math.round(u * 1000) / 1000, Math.round(v * 1000) / 1000]);
     const mode = ['multiply', 'screen', 'overlay'].includes(stroke.mode) ? stroke.mode : undefined;
-    if (points.length) result.push({ material: stroke.material, color, size, ...(mode ? { mode } : {}), points });
+    if (points.length) {
+      const cleaned = { material: stroke.material, color, size, ...(mode ? { mode } : {}), points };
+      cleanedStrokes.set(stroke, cleaned);
+      result.push(cleaned);
+    }
   }
   return result;
 }
