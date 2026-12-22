@@ -80,6 +80,7 @@
   "metaroom.debug.errors": "エラー",
   "metaroom.debug.diag": "診断",
   "metaroom.debug.all": "すべて",
+  "metaroom.debug.clearCache": "キャッシュ削除",
   "metaroom.debug.copy": "コピー",
   "metaroom.debug.copied": "コピー済み",
   "metaroom.debug.full": "詳細",

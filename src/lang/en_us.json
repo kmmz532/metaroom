@@ -80,6 +80,7 @@
   "metaroom.debug.errors": "Errors",
   "metaroom.debug.diag": "Diag",
   "metaroom.debug.all": "All",
+  "metaroom.debug.clearCache": "Clear cache",
   "metaroom.debug.copy": "Copy",
   "metaroom.debug.copied": "Copied",
   "metaroom.debug.full": "Details",

@@ -148,13 +148,24 @@ export function createDebugPanel({ log, t, bars = [] }) {
     await copy(area.value, area);
     flash(fullButton, t('metaroom.debug.fullCopied'), t('metaroom.debug.full'));
   });
+  const cacheButton = button(t('metaroom.debug.clearCache'), async () => {
+    // Service Worker とキャッシュだけ消して開き直す（保存データは残す）
+    try {
+      const registrations = await navigator.serviceWorker?.getRegistrations() ?? [];
+      await Promise.all(registrations.map((registration) => registration.unregister()));
+      const keys = await caches.keys();
+      await Promise.all(keys.map((key) => caches.delete(key)));
+    } finally {
+      location.reload();
+    }
+  });
   const hideButton = button(t('metaroom.debug.close'), () => {
     const hidden = area.style.display !== 'none';
     area.style.display = hidden ? 'none' : '';
     hideButton.textContent = t(hidden ? 'metaroom.debug.open' : 'metaroom.debug.close');
     if (!hidden) log.refresh();
   });
-  bar.append(title, errorsButton, copyButton, fullButton, hideButton);
+  bar.append(title, errorsButton, copyButton, fullButton, cacheButton, hideButton);
   const rows = bars.map((items) => {
     const row = document.createElement('div');
     row.className = 'debug-panel-bar';
