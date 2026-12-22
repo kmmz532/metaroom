@@ -48,6 +48,7 @@ export function createSitting({
   canStand = () => true,
   isSeatOccupied = () => false,
   onSeated = () => {},
+  onStood = () => {},
   showToast = () => {},
   t = (key) => key
 }) {
@@ -209,7 +210,9 @@ export function createSitting({
         if (sitState.t >= 1) {
           actor.position.copy(sitState.front);
           sitState.blend = 0;
+          const seat = sitState.seat;
           cancel();
+          onStood(seat);
         }
         return false;
       default:

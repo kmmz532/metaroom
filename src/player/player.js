@@ -531,6 +531,7 @@ export function createPlayer(
     t,
     ...sittingOptions,
     onSeated: (seat) => hooks.emit('player:seated', seat, group.position.clone()),
+    onStood: (seat) => hooks.emit('player:stood', seat, group.position.clone()),
     // 座れるか（椅子なら player:sit、床なら seat が null）・立てるかはフック（判定）、
     // ほかの参加者が座っている椅子かはフック player:seat-occupied（書き換え）でも決められる
     canSit: (seat) => (sittingOptions.canSit?.(seat) ?? true) && hooks.check('player:sit', seat),
