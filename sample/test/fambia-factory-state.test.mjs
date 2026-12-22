@@ -33,6 +33,17 @@ test('ore can be mined and loaded onto a conveyor up to its capacity', () => {
   assert.equal(loadOreOntoConveyor(state, CONVEYOR_CAPACITY), false);
 });
 
+test('conveyor loading rejects invalid queue counts without consuming ore', () => {
+  const state = createFactoryState();
+  mineOre(state);
+  assert.equal(loadOreOntoConveyor(state, -1), false);
+  assert.equal(loadOreOntoConveyor(state, 1.5), false);
+  assert.equal(loadOreOntoConveyor(state, NaN), false);
+  assert.equal(state.inventory['raw-ore'], 1);
+  assert.equal(loadOreOntoConveyor(state, 0), true);
+  assert.equal(state.inventory['raw-ore'], 0);
+});
+
 test('delivered ore is buffered and smelting consumes exactly two units', () => {
   const state = createFactoryState();
   deliverOreToFurnace(state);
