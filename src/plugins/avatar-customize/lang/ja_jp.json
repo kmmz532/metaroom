@@ -68,5 +68,7 @@
   "avatarCustomize.paint.eraser": "消しゴム",
   "avatarCustomize.paint.size": "太さ",
   "avatarCustomize.paint.clear": "ペイントを消す",
-  "avatarCustomize.paint.help": "アバターをなぞって描く"
+  "avatarCustomize.paint.help": "アバターをなぞって描く",
+  "avatarCustomize.paint.eyedropper": "スポイト",
+  "avatarCustomize.paint.undo": "元に戻す"
 }

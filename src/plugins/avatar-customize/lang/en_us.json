@@ -68,5 +68,7 @@
   "avatarCustomize.paint.eraser": "Eraser",
   "avatarCustomize.paint.size": "Size",
   "avatarCustomize.paint.clear": "Clear paint",
-  "avatarCustomize.paint.help": "Drag on the avatar to paint"
+  "avatarCustomize.paint.help": "Drag on the avatar to paint",
+  "avatarCustomize.paint.eyedropper": "Eyedropper",
+  "avatarCustomize.paint.undo": "Undo"
 }

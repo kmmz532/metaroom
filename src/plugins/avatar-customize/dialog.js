@@ -153,6 +153,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   let brushColor = '#ff5577';
   let brushSize = 0.02;
   let erasing = false;
+  let picking = false;
   let blendMode = null;
   const paintWheel = createColorWheel({
     labels: { hue: text('hue'), tone: text('tone'), code: text('code') },
@@ -160,8 +161,9 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   });
   paintWheel.set(brushColor);
   const paintTools = el('div', 'side-dialog-choices');
-  addButton(paintTools, [text('paint.brush')], () => { erasing = false; refresh(); }, () => !erasing);
-  addButton(paintTools, [text('paint.eraser')], () => { erasing = true; refresh(); }, () => erasing);
+  addButton(paintTools, [text('paint.brush')], () => { erasing = false; picking = false; refresh(); }, () => !erasing && !picking);
+  addButton(paintTools, [text('paint.eraser')], () => { erasing = true; picking = false; refresh(); }, () => erasing);
+  addButton(paintTools, [text('paint.eyedropper')], () => { picking = true; erasing = false; refresh(); }, () => picking);
   const paintModes = el('div', 'side-dialog-choices');
   for (const mode of [null, 'multiply', 'screen', 'overlay'])
     addButton(paintModes, [text(`paint.mode.${mode ?? 'normal'}`)],
@@ -176,8 +178,12 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   const sizeRow = el('div', 'side-dialog-row');
   sizeRow.append(el('span', '', { textContent: text('paint.size') }), sizeInput, sizePreview);
   const clearPaint = el('button', 'btn', { type: 'button', textContent: text('paint.clear') });
-  clearPaint.addEventListener('click', () => change((value) => { value.paint = []; }));
-  paintPanel.append(el('p', '', { textContent: text('paint.help') }), paintTargets, paintTools, paintModes, sizeRow, paintWheel.element, clearPaint);
+  clearPaint.addEventListener('click', () => change((value) => {
+    value.paint = paintTarget ? value.paint.filter((stroke) => stroke.material !== paintTarget) : [];
+  }));
+  const undoPaint = el('button', 'btn', { type: 'button', textContent: text('paint.undo') });
+  undoPaint.addEventListener('click', () => change((value) => { value.paint = value.paint.slice(0, -1); }));
+  paintPanel.append(el('p', '', { textContent: text('paint.help') }), paintTargets, paintTools, paintModes, sizeRow, paintWheel.element, undoPaint, clearPaint);
 
   // ---- 「服装」と「色」の切り替え ----
   const tabs = el('div', 'side-dialog-tabs');
@@ -266,6 +272,24 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
       .find((entry) => entry.uv && entry.object.visible && definition.layers.has(materialName(entry)) &&
         (!paintTarget || materialName(entry) === paintTarget));
     if (!hit) return false;
+    if (picking) {
+      const material = Array.isArray(hit.object.material) ? hit.object.material[hit.face?.materialIndex ?? 0] : hit.object.material;
+      const image = material?.map?.image;
+      if (image?.width) {
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width; canvas.height = image.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        const [r, g, b] = ctx.getImageData(
+          Math.min(image.width - 1, Math.floor(hit.uv.x * image.width)),
+          Math.min(image.height - 1, Math.floor((1 - hit.uv.y) * image.height)), 1, 1).data;
+        brushColor = '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+        paintWheel.set(brushColor);
+        picking = false;
+        refresh();
+      }
+      return true;
+    }
     const name = materialName(hit);
     const point = [hit.uv.x, hit.uv.y];
     if (!stroke || stroke.material !== name) {
