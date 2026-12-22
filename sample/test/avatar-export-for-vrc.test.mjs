@@ -353,6 +353,16 @@ test('VRChat material expression curves use Unity indexed material binding paths
   assert.doesNotMatch(source, /"material\[" \+ materialIndex \+ "\]\."/);
 });
 
+test('VRChat exporter validates generated Unity material animation curves', async () => {
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  assert.match(source, /private static void ValidateMaterialAnimationBindings\(/);
+  assert.match(source, /AnimationUtility\.GetCurveBindings\(clip\)/);
+  assert.match(source, /binding\.type == typeof\(Renderer\)/);
+  assert.match(source, /binding\.propertyName\.StartsWith\(expected/);
+  assert.match(source, /AnimationUtility\.GetEditorCurve\(clip, binding\) == null/);
+  assert.match(source, /ValidateMaterialAnimationBindings\(animation, root\.transform, materialBindings\.Values\)/);
+});
+
 test('VRChat material expressions merge UniVRM texture scale and offset bindings', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /binding\.ValueName\.EndsWith\("_ST_S"/);
