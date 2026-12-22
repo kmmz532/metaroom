@@ -418,12 +418,12 @@ test('VRChat exporter generates manual and gesture expression states without rep
 
 test('VRChat exporter uses SDK 3.10.7 EyeRotations and Dynamics API types', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
-  assert.match(source, /using VRC\\.Dynamics;/);
-  assert.match(source, /CustomEyeLookSettings\\.EyeRotations/);
+  assert.match(source, /using VRC\.Dynamics;/);
+  assert.match(source, /CustomEyeLookSettings\.EyeRotations/);
   assert.match(source, /linked = false/);
-  assert.match(source, /VRCPhysBoneColliderBase\\.ShapeType\\.Sphere/);
-  assert.match(source, /VRCPhysBoneBase\\.AdvancedBool\\.False/);
-  assert.match(source, /VRCPhysBoneBase\\.AdvancedBool\\.True/);
+  assert.match(source, /VRCPhysBoneColliderBase\.ShapeType\.Sphere/);
+  assert.match(source, /VRCPhysBoneBase\.AdvancedBool\.False/);
+  assert.match(source, /VRCPhysBoneBase\.AdvancedBool\.True/);
 });
 
 test('VRChat face setup resolves eyelids, mouth and eye bones independently', async () => {
