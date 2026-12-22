@@ -107,6 +107,11 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   // initial colour from the MetaRoom value, mask per material, and the
   // exported texture baked neutral so the material colour restores it.
   assert.equal(bundle.version, 2);
+  assert.ok(bundle.facePlan.expressions.some(({ preset }) => preset === 'joy'));
+  assert.deepEqual(bundle.gesturePlan.mappings, [
+    { preset: 'joy', gesture: 4 }, { preset: 'angry', gesture: 6 },
+    { preset: 'sorrow', gesture: 7 }, { preset: 'fun', gesture: 5 }
+  ]);
   const bits = bundle.parameters.reduce((sum, parameter) => sum + (parameter.toggle ? 1 : 8), 0) + bundle.colors.length * 8;
   assert.ok(bits <= 256, `parameter budget ${bits}`);
   assert.equal(bundle.colors.length, source.zones.length);
@@ -181,6 +186,8 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   assert.equal(quest.quest, true);
   assert.deepEqual(quest.parameters, bundle.parameters);
   assert.deepEqual(quest.colors, bundle.colors);
+  assert.deepEqual(quest.facePlan, bundle.facePlan);
+  assert.deepEqual(quest.gesturePlan, bundle.gesturePlan);
   assert.deepEqual(quest.layers, []);
   assert.deepEqual(quest.materials, []);
   assert.equal(quest.physBones.length, secondary.boneGroups.length);
