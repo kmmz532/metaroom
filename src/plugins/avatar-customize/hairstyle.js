@@ -74,7 +74,11 @@ export function cutHairGeometry(positions, indices, attributes, groups = []) {
   for (let i = 0; i + 2 < indices.length; i += 3) {
     offsets.push(index.length);
     const tri = [indices[i], indices[i + 1], indices[i + 2]];
-    if (!tri.some((v) => isFront(positions[v * 3 + 2], bounds))) {
+    const centreX = tri.reduce((sum, v) => sum + positions[v * 3], 0) / 3;
+    const width = bounds.max[0] - bounds.min[0];
+    // 左右のもみあげは切らない（中央の前髪だけ切る）
+    if (!tri.some((v) => isFront(positions[v * 3 + 2], bounds)) ||
+        Math.abs(centreX - (bounds.min[0] + bounds.max[0]) / 2) > width * 0.24) {
       for (const v of tri) { vertex.t = 0; index.push(vertex(v, v)); }
       continue;
     }
@@ -112,8 +116,8 @@ export function cutHairGeometry(positions, indices, attributes, groups = []) {
         }
         const position = out.position ?? out.POSITION;
         const at = position.array.length - 3;
-        position.array[at] *= 0.82;
-        position.array[at + 2] = position.array[at + 2] * 0.82 + 0.01;
+        position.array[at] *= 0.94;
+        position.array[at + 2] = position.array[at + 2] * 0.94 + 0.005;
         const normal = out.normal ?? out.NORMAL;
         if (normal) {
           const nAt = normal.array.length - 3;
