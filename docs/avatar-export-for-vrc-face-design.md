@@ -153,4 +153,6 @@ VRM Converter for VRChat の公開コードは挙動・設計の参照に限る�
 - [ ] MaterialValueBinding をアニメーション化する。現状は警告を出し、該当表情の BlendShape 部分のみ反映する。
 - [ ] Blink / Lip Sync / Eye Look との合成、SDK Builder、PC Build & Test を検証する。Node CI は Unity C# コンパイルを実行しない。
 
-この進捗で完了したのはデータ抽出と入力解決のみ。アバターの表情を実際に動かす機能ではない。
+手動表情は 8-bit の Int パラメーター 1 個で管理し、Expressions Menu の Toggle を同じパラメーターへ割り当てる。選択中の項目を再度 Toggle すると 0 に戻り、手動優先が解除されて現在の Gesture 表情へ復帰する。PC 用 FX Animator では VRMBlendShapeClip の BlendShape バインディングをパスとインデックスで特定し、表情状態ごとに対象シェイプをゼロリセットしてから値を適用する。GestureLeft / GestureRight は組み込み Animator パラメーターとして読む。
+
+Unity 側の Animator / Menu 生成コードまで実装したが、Node CI は C# をコンパイルしない。MaterialValueBinding は未対応で、Blink / Lip Sync / Eye Look の実機での合成、SDK Builder、PC Build & Test は未検証。
