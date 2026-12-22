@@ -357,6 +357,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
       if (own) continue;
       if (!object.geometry.boundingSphere) object.geometry.computeBoundingSphere();
       sphere.copy(object.geometry.boundingSphere).applyMatrix4(object.matrixWorld);
+      if (sphere.radius > 3) continue; // 床・壁全体のような大きなものは隠さない
       if (sphere.center.distanceTo(centre) > distance + sphere.radius) continue;
       if (ray.ray.intersectsSphere(sphere)) now.add(object);
     }
