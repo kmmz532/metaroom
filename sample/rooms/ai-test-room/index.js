@@ -80,6 +80,25 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     );
     button.position.set((i - 1) * 0.65, 0.85, -3.3);
     resonance.group.add(button);
+    const labelCanvas = document.createElement('canvas');
+    labelCanvas.width = 256;
+    labelCanvas.height = 96;
+    const labelContext = labelCanvas.getContext('2d');
+    labelContext.fillStyle = '#182b38';
+    labelContext.fillRect(0, 0, 256, 96);
+    labelContext.fillStyle = '#ffffff';
+    labelContext.font = 'bold 48px sans-serif';
+    labelContext.textAlign = 'center';
+    labelContext.textBaseline = 'middle';
+    labelContext.fillText(verb, 128, 48);
+    const labelTexture = new THREE.CanvasTexture(labelCanvas);
+    labelTexture.colorSpace = THREE.SRGBColorSpace;
+    const label = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.58, 0.22),
+      new THREE.MeshBasicMaterial({ map: labelTexture, side: THREE.DoubleSide })
+    );
+    label.position.set(button.position.x, 1.12, button.position.z);
+    resonance.group.add(label);
     exhibit('ai-test-resonance-' + id, () => ({
       target: { x: resonance.group.position.x + button.position.x, z: resonance.group.position.z + button.position.z },
       reach: 1.1, name, verb, run,
