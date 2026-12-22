@@ -185,19 +185,15 @@ namespace MetaRoom
                     thumbnailPath = EditorUtility.OpenFilePanel(
                         "Choose a square VRChat avatar thumbnail (required for the first upload)", "", "png,jpg,jpeg");
                     if (string.IsNullOrEmpty(thumbnailPath)) return;
-                    avatar = await VRCApi.CreateAvatarRecord(new VRCAvatar
+                    // BuildAndUpload reserves a new Blueprint ID itself on current SDK versions.
+                    // Keep the metadata object ID-less so the SDK owns the complete create/upload flow.
+                    avatar = new VRCAvatar
                     {
                         Name = root.name,
                         Description = "",
                         Tags = new List<string>(),
                         ReleaseStatus = "private"
-                    }, cancellationToken: CancellationToken.None);
-                    if (string.IsNullOrEmpty(avatar.ID))
-                        throw new InvalidOperationException("VRChat did not reserve a Blueprint ID for this avatar.");
-                    pipeline.blueprintId = avatar.ID;
-                    EditorUtility.SetDirty(pipeline);
-                    if (!string.IsNullOrEmpty(linkId)) SaveLinkedBlueprintId(linkId, pipeline.blueprintId);
-                    PersistPipelineManager(root, pipeline);
+                    };
                 }
                 else
                 {
@@ -210,6 +206,8 @@ namespace MetaRoom
                 }
 
                 await builder.BuildAndUpload(root, avatar, thumbnailPath, CancellationToken.None);
+                if (string.IsNullOrEmpty(pipeline.blueprintId))
+                    throw new InvalidOperationException("VRChat SDK completed the upload without assigning a Blueprint ID to the avatar.");
                 EditorUtility.SetDirty(pipeline);
                 if (!string.IsNullOrEmpty(linkId)) SaveLinkedBlueprintId(linkId, pipeline.blueprintId);
                 PersistPipelineManager(root, pipeline);
