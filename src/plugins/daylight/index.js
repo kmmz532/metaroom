@@ -86,14 +86,14 @@ export default function daylight({ now = () => new Date(), ...range } = {}) {
         if (Math.abs(next.night - state.night) < 0.001 && Math.abs(next.dusk - state.dusk) < 0.001) return false;
         state = next;
         for (const sky of skies) sky.apply(state);
-        context.emit('daylight:change', state);
+        context.hooks.emit('daylight:change', state);
         context.invalidate?.();
         return true;
       }
       update();
       // 時刻の変化は緩やかなため、描画フレームではなくSimulation clockで1秒ごとに見る
       let elapsed = 0;
-      context.on('simulation:tick', (dt = 0) => {
+      context.hooks.on('simulation:tick', (dt = 0) => {
         elapsed += dt;
         if (elapsed < 1) return;
         elapsed = 0;

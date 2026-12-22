@@ -294,8 +294,6 @@ export function createPluginHost(services = {}) {
         guard: track(timed(hooks.guard)),
         check: hooks.check
       },
-      on: track(timed(hooks.on)),
-      emit: hooks.emit,
       register: track(registries.register),
       registry: (type) => {
         const { get, has, entries, values } = registries.of(type);

@@ -87,7 +87,7 @@ export default function gamepad({
           }
         },
         onConnect: (connected, pad) => {
-          context.emit('gamepad:connect', { connected, pad });
+          context.hooks.emit('gamepad:connect', { connected, pad });
           if (defaults) context.showToast?.(t(connected ? 'gamepad.connected' : 'gamepad.disconnected'));
           if (!connected && releaseGamepadRendering) {
             releaseGamepadRendering();
@@ -122,7 +122,7 @@ export default function gamepad({
         }
         if (!connected || !allowMove()) return;
         if (look.x || look.y)
-          context.emit('look:rotate', { dx: look.x * lookSpeed * dt, dy: look.y * lookSpeed * dt });
+          context.hooks.emit('look:rotate', { dx: look.x * lookSpeed * dt, dy: look.y * lookSpeed * dt });
       });
       context.hooks.filter('input:move', (move) => {
         if (!input.state.connected || !allowMove()) return move;

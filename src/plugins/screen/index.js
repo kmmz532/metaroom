@@ -313,7 +313,7 @@ export default function screen(options = {}) {
               if (currentUrl(id) === url) return;
               if (url) api.showUrl(id, url);
               else api.clear(id);
-              context.emit('screen:url', { id, url });
+              context.hooks.emit('screen:url', { id, url });
             },
             validate: (v) => v === null || safeUrl(v) === v
           });
@@ -446,8 +446,8 @@ export default function screen(options = {}) {
       });
       // Project DOM-backed screens before the main render; keep the legacy
       // post-frame callback for custom app loops that do not use createPlayer.
-      context.on('player:render', api.update, { active: () => false });
-      context.on('frame', api.update, { active: () => false });
+      context.hooks.on('player:render', api.update, { active: () => false });
+      context.hooks.on('frame', api.update, { active: () => false });
       return api;
     }
   };

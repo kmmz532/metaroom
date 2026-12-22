@@ -64,7 +64,7 @@ test('continuous hook diagnostics identify the owning plugin and legacy listener
   host.use({
     id: 'lobby-animation',
     setup(context) {
-      context.on('frame', () => {}, { active: () => active });
+      context.hooks.on('frame', () => {}, { active: () => active });
     }
   });
   assert.deepEqual(host.hooks.continuousListeners('frame'), []);
@@ -121,8 +121,8 @@ test('通知を受け取り、取り消せる', () => {
   host.use({
     id: 'a',
     setup(context) {
-      const off = context.on('frame', (dt) => calls.push(dt));
-      context.on('frame', () => off());
+      const off = context.hooks.on('frame', (dt) => calls.push(dt));
+      context.hooks.on('frame', () => off());
     }
   });
   host.events.emit('frame', 0.1);
@@ -193,7 +193,7 @@ test('unload で、そのプラグインが登録したものを取り消す。�
     id: 'base',
     setup(context) {
       context.register('command', 'hello', () => 'hi');
-      context.on('frame', () => calls.push('frame'));
+      context.hooks.on('frame', () => calls.push('frame'));
       context.onDispose(() => calls.push('dispose'));
       return { greet: () => 'hi' };
     }

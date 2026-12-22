@@ -355,7 +355,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
       }
       let inferenceStart = null;
       let decisionCount=0, acceptedCount=0, lastDecision='—';
-      context.on('frame', () => {
+      context.hooks.on('frame', () => {
         const active = brain.inferring();
         if (active && inferenceStart === null) inferenceStart = performance.now();
         if (!active) inferenceStart = null;

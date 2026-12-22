@@ -129,7 +129,7 @@ export default function monitor(options = {}) {
         remoteDisplays.set(id, peerId);
         return true;
       }
-      context.on('multiplayer:screen', ({ id, stream }) => {
+      context.hooks.on('multiplayer:screen', ({ id, stream }) => {
         if (stream) remoteStreams.set(id, stream);
         for (const [screenId, peerId] of remoteDisplays) {
           if (peerId !== id) continue;

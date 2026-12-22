@@ -46,7 +46,7 @@ export default function lamp({ scene, position, sharedKey = 'lamp' }) {
         on = next;
         light.visible = on;
         shadeMaterial.emissiveIntensity = on ? 1 : 0;
-        context.emit('lamp:change', on);
+        context.hooks.emit('lamp:change', on);
       }
       context.register('interactable', 'lamp', {
         action: () => ({

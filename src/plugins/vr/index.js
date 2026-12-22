@@ -41,18 +41,18 @@ export default function vr({
       const t = context.t ?? ((key) => key);
       const rig = new THREE.Group();
       scene.add(rig);
-      const api = createVr({ renderer, camera, rig, onChange: (active) => context.emit('vr:change', { active }) });
+      const api = createVr({ renderer, camera, rig, onChange: (active) => context.hooks.emit('vr:change', { active }) });
       // VR の間は、カメラを VR が動かす（createPlayer はカメラを置かない）
       context.hooks.guard('camera:update', () => !api.isPresenting());
       const previous = {};
       let snapped = false;
       let move = { x: 0, y: 0 };
-      context.on('frame', () => {
+      context.hooks.on('frame', () => {
         if (!api.isPresenting()) return;
         const state = api.controllers();
         move = state.move;
         if (Math.abs(state.look.x) > 0.6 && !snapped)
-          context.emit('look:rotate', { dx: Math.sign(state.look.x) * snapAngle, dy: 0 });
+          context.hooks.emit('look:rotate', { dx: Math.sign(state.look.x) * snapAngle, dy: 0 });
         snapped = Math.abs(state.look.x) > 0.6;
         for (const [name, id] of Object.entries(bindings)) {
           if (state.buttons[name] && !previous[name]) runCommand(context.registry('command'), id);

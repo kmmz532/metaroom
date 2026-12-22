@@ -539,7 +539,7 @@ export default function videoPlayer() {
         }
       });
       // A visible playing screen needs a rendered frame to refresh its video texture.
-      context.on('frame', () => {}, { active: hasVisiblePlayback });
+      context.hooks.on('frame', () => {}, { active: hasVisiblePlayback });
       context.onDispose(() => {
         exitOperation();
         window.removeEventListener('keydown', escapeOperation);
