@@ -77,6 +77,8 @@
   "metaroom.photo.moveCamera": "Move: camera",
   "metaroom.photo.saved": "Photo saved",
   "metaroom.debug.title": "Debug log",
+  "metaroom.debug.errors": "Errors",
+  "metaroom.debug.all": "All",
   "metaroom.debug.copy": "Copy",
   "metaroom.debug.copied": "Copied",
   "metaroom.debug.full": "Details",

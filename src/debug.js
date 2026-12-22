@@ -67,20 +67,23 @@ export function createDebugLog({ enabled = DEBUG_ENABLED, renderer = null, forma
   log.sections = [];
   log.details = [];
   // 表示を新しくする。隠れている間と、文を選んでいる間は書き換えない
+  log.errorsOnly = false;
   log.refresh = () => {
     if (!area || area.style.display === 'none' || document.activeElement === area) return;
     const { scrollTop } = area;
-    area.value = log.summary({ live: true });
+    area.value = log.summary({ live: true, errorsOnly: log.errorsOnly });
     area.scrollTop = scrollTop;
   };
   log.attach = (textarea) => {
     area = textarea;
     log.refresh();
   };
-  log.summary = ({ live = false } = {}) => {
+  log.summary = ({ live = false, errorsOnly = false } = {}) => {
     const lines = [`env: ${environment()}`];
-    for (const section of log.sections) lines.push(section({ live }));
-    for (const e of entries) lines.push(...(formats[e.kind] || formatJson)(e));
+    if (!errorsOnly) for (const section of log.sections) lines.push(section({ live }));
+    const shown = errorsOnly
+      ? entries.filter((e) => ['console', 'error', 'textureError'].includes(e.kind)) : entries;
+    for (const e of shown) lines.push(...(formats[e.kind] || formatJson)(e));
     return ['```', ...lines, '```'].join(NL);
   };
   log.data = () => {
@@ -126,8 +129,13 @@ export function createDebugPanel({ log, t, bars = [] }) {
     b.textContent = done;
     setTimeout(() => (b.textContent = label), 1500);
   };
+  const errorsButton = button(t('metaroom.debug.errors'), () => {
+    log.errorsOnly = !log.errorsOnly;
+    errorsButton.textContent = t(log.errorsOnly ? 'metaroom.debug.all' : 'metaroom.debug.errors');
+    log.refresh();
+  });
   const copyButton = button(t('metaroom.debug.copy'), async () => {
-    area.value = log.summary();
+    area.value = log.summary({ errorsOnly: log.errorsOnly });
     await copy(area.value, area);
     flash(copyButton, t('metaroom.debug.copied'), t('metaroom.debug.copy'));
   });
@@ -143,7 +151,7 @@ export function createDebugPanel({ log, t, bars = [] }) {
     hideButton.textContent = t(hidden ? 'metaroom.debug.open' : 'metaroom.debug.close');
     if (!hidden) log.refresh();
   });
-  bar.append(title, copyButton, fullButton, hideButton);
+  bar.append(title, errorsButton, copyButton, fullButton, hideButton);
   const rows = bars.map((items) => {
     const row = document.createElement('div');
     row.className = 'debug-panel-bar';

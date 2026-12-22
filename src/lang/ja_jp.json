@@ -77,6 +77,8 @@
   "metaroom.photo.moveCamera": "移動: カメラ",
   "metaroom.photo.saved": "写真を保存しました",
   "metaroom.debug.title": "デバッグログ",
+  "metaroom.debug.errors": "エラー",
+  "metaroom.debug.all": "すべて",
   "metaroom.debug.copy": "コピー",
   "metaroom.debug.copied": "コピー済み",
   "metaroom.debug.full": "詳細",
