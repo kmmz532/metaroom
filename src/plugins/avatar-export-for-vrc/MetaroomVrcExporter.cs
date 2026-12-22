@@ -620,6 +620,9 @@ namespace MetaRoom
                     BindMaterialValue(animation, root.transform, target.renderer, target.materialIndex,
                         target.propertyName, target.propertyType, value, target.textureTransform);
                 }
+                // Validate the actual Unity AnimationClip curves at export time,
+                // including Renderer path, indexed material slot and texture transforms.
+                ValidateMaterialAnimationBindings(animation, root.transform, materialBindings.Values);
                 AssetDatabase.AddObjectToAsset(animation, controller);
                 return animation;
             }
@@ -733,6 +736,27 @@ namespace MetaRoom
             state.timeParameterActive = true;
             state.timeParameter = color.name;
             machine.defaultState = state;
+        }
+
+        private static void ValidateMaterialAnimationBindings(AnimationClip clip, Transform root,
+            IEnumerable<FaceMaterialBinding> bindings)
+        {
+            var curves = AnimationUtility.GetCurveBindings(clip);
+            foreach (var target in bindings)
+            {
+                var path = AnimationUtility.CalculateTransformPath(target.renderer.transform, root);
+                var prefix = target.materialIndex == 0 ? "material." : "[" + target.materialIndex + "].";
+                var expected = prefix + target.propertyName;
+                var matches = curves.Where(binding => binding.path == path &&
+                    binding.type == typeof(Renderer) &&
+                    binding.propertyName.StartsWith(expected, StringComparison.Ordinal)).ToArray();
+                if (matches.Length == 0)
+                    throw new InvalidDataException("Generated AnimationClip is missing a material curve: " +
+                        path + " / " + expected);
+                if (matches.Any(binding => AnimationUtility.GetEditorCurve(clip, binding) == null))
+                    throw new InvalidDataException("Generated AnimationClip contains an unreadable material curve: " +
+                        path + " / " + expected);
+            }
         }
 
         private static void BindMaterialValue(AnimationClip clip, Transform root, Renderer renderer,
