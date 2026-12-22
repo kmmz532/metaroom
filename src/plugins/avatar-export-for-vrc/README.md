@@ -4,16 +4,17 @@
 
 1. Metaroom の「アバター → VRChat向けに書き出す」から PC版またはQuest版の **Unity導入ZIP** を保存する。
 2. ZIPを展開し、付属の `Install-MetaroomVccTemplate.ps1` をPowerShellで実行する。既存のVCC Avatarテンプレートを元に、Metaroom ExporterとUniVRM 0.128.1の依存関係を組み込んだユーザーテンプレートを作成する。
-3. VRChat Creator Companionを再起動し、新規プロジェクト作成時に **Metaroom Avatar Project** を選ぶ。VCCがVRChat Avatars SDKを、UnityのプロジェクトマニフェストがUniVRMを導入する。Unity 2022.3.22f1を使用する。
+3. VRChat Creator Companionを再起動し、新規プロジェクト作成時に **Metaroom Avatar Project** を選ぶ。VCCがVRChat Avatars SDKを、UnityのプロジェクトマニフェストがUniVRMを導入する。同じプロジェクトを以後のアバターにも使い回せる。Unity 2022.3.22f1を使用する。
 4. Unity の **MetaRoom → Generate VRChat Avatar** を選び、ZIP内の `.metaroom-vrc.json` を指定する。アバターのPrefabとSceneが `Assets/Metaroom/Avatars/<アバター名>/` に生成され、Sceneが開き、アバターが選択され、VRChat SDK Control Panelも開く。
 5. VRChatにログインし、SDK Builderで内容を確認して **Build & Publish** を実行する。Quest版も公開する場合は、同じBlueprint IDを使ってAndroid向けにアップロードする。
 
-既存のVCC Avatarプロジェクトを使う場合は、先に以下2つのUniVRM 0.128.1 Git URLを `Packages/manifest.json` に追加してから、ZIP内のUnity PackageをPackage Managerの「Add package from disk」で追加する。
+既存のVCC Avatarプロジェクトを使う場合は、Unityを閉じてからPowerShellで次を実行する。プロジェクトのmanifestへUniVRM 0.128.1の依存関係を追加し、ExporterをAssets/Editorへ自動配置する。完了後にUnityを再起動する。
 
-- `https://github.com/vrm-c/UniVRM.git?path=/Assets/UniGLTF#v0.128.1`
-- `https://github.com/vrm-c/UniVRM.git?path=/Assets/VRM#v0.128.1`
+```powershell
+.\\Install-MetaroomVccTemplate.ps1 -ProjectPath "C:\\path\\to\\UnityProject"
+```
 
-Unity Packageの依存関係にGit URLを記述することはUnityがサポートしていないため、テンプレートではプロジェクト側のmanifestに設定する。
+同じVCCプロジェクトは使い回せる。別のアバターを書き出すと、Assets/Metaroom/Avatars以下に別フォルダとして追加される。
 
 生成処理はVCCプロジェクト内で完結する。VRChatアップロードに不要な中間FBX・unitypackage・Complete ZIPは生成しない。
 
