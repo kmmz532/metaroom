@@ -179,13 +179,13 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
         ctx.fillStyle = '#b4c7c9';
         for (const [roomId, room] of Object.entries(ROOMS)) {
           const px = 390 + (room.x / ROOM_SIZE) * 76;
-          const py = 12 + (-room.z / ROOM_SIZE) * 37;
+          const py = 12 + (3 + room.z / ROOM_SIZE) * 37;
           if ('ABCD'.includes(roomId)) ctx.fillRect(px + 68, py + 13, 8, 5);
-          if (room.z > -3 * ROOM_SIZE) ctx.fillRect(px + 31, py + 31, 6, 6);
+          if (room.z < 0) ctx.fillRect(px + 31, py + 31, 6, 6);
         }
         for (const [roomId, room] of Object.entries(ROOMS)) {
           const px = 390 + (room.x / ROOM_SIZE) * 76;
-          const py = 12 + (-room.z / ROOM_SIZE) * 37;
+          const py = 12 + (3 + room.z / ROOM_SIZE) * 37;
           ctx.fillStyle = roomId === id ? '#eac77b' : roomId === from ? '#8ab8c1' : '#526a72';
           ctx.fillRect(px, py, 68, 31);
           ctx.fillStyle = roomId === id || roomId === from ? '#172932' : '#f0f7f7';
@@ -205,6 +205,8 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
           if (roomId === 'A') {
             ctx.fillStyle = '#a9e2c0';
             ctx.fillRect(px + 49, py + 8, 12, 15);
+            // The garden portal lies south of gallery A.
+            ctx.fillRect(px + 52, py + 31, 6, 10);
             ctx.fillStyle = '#172932';
             ctx.fillRect(px + 52, py + 11, 6, 12);
           }
