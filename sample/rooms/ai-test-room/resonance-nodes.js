@@ -408,6 +408,19 @@ export function createResonanceNodes(THREE, options = {}) {
     clearPhrase() {
       phrase.length = 0;
       restartEcho();
+      for (const node of nodes) {
+        node.memory = 0;
+        node.energy = 0;
+      }
+      for (const ripple of ripples) {
+        group.remove(ripple.mesh);
+        ripple.mesh.material.dispose();
+      }
+      ripples.length = 0;
+      for (const voice of activeVoices) {
+        try { voice.stop(); } catch { /* already stopped */ }
+      }
+      activeVoices.clear();
     },
     replayPhrase: restartEcho,
     getInteractionPoints() {
