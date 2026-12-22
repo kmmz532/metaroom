@@ -332,6 +332,8 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
   async function paintLayer(name, source, colors, strokes) {
     let layer = painted.get(name);
     const before = layer?.colors ?? {};
+    // 何も変えていない層には触らない。材質の複製だけでも描画が壊れる
+    if (!layer && !strokes.length && source.zones.every((zone) => !colors[zone])) return;
     if (layer && layer.strokes === strokes &&
         source.zones.every((zone) => colors[zone] === before[zone])) return;
     if (!layer) {
