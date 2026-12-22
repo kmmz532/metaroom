@@ -395,10 +395,12 @@ export function createResonanceNodes(THREE, options = {}) {
         const dz = pos.z - worldPos.z;
         return dx * dx + dz * dz < proximityRadius * proximityRadius;
       });
-      if (occupied && !node.occupied && node.cooldown <= 0) {
+      if (!occupied) {
+        node.occupied = false;
+      } else if (!node.occupied && node.cooldown <= 0) {
         triggerNode(i, false);
+        node.occupied = true;
       }
-      node.occupied = occupied;
     }
 
     // Echo both the order and rhythm of the visitor's phrase.
@@ -484,7 +486,7 @@ export function createResonanceNodes(THREE, options = {}) {
       }
       for (const ripple of ripples) ripple.mesh.visible = false;
       for (const voice of voiceGains.keys()) {
-        try { voice.stop(); } catch { /* already stopped */ }
+        try { releaseVoice(voice, audioCtx.currentTime); } catch { /* already stopped */ }
       }
       activeVoices.clear();
     },
