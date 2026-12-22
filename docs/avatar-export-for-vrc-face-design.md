@@ -148,8 +148,9 @@ VRM Converter for VRChat の公開コードは挙動・設計の参照に限る�
 - [x] 左右同一マッピング、右手優先、片手 Neutral／未割り当て時の反対側フォールバックを決定的に解決する。
 - [x] 表情一覧と Gesture 計画を生成用 JSON に追加（version 2 の既存形式は維持）。
 - [x] カスタム表情を FingerPoint に割り当てる場合、対象を明示指定し、複数 Unknown 表情から勝手に選ばない。
-- [ ] Unity 側で追加メタデータを読み取り、VRMBlendShapeClip の Renderer / BlendShape / MaterialValueBinding と照合してアニメーションへ変換する。
-- [ ] 手動表情メニュー、Gesture FX Animator、手動解除時の Gesture 復帰を生成する。
-- [ ] Blink / Lip Sync / Eye Look との合成、SDK Builder、PC Build & Test を検証する。
+- [x] Unity 側で追加メタデータを読み取り、VRMBlendShapeClip の Renderer / BlendShape バインディングをアニメーションクリップへ変換する。
+- [x] 手動表情メニュー、Gesture FX Animator、手動解除時の Gesture 復帰を生成する。
+- [ ] MaterialValueBinding をアニメーション化する。現状は警告を出し、該当表情の BlendShape 部分のみ反映する。
+- [ ] Blink / Lip Sync / Eye Look との合成、SDK Builder、PC Build & Test を検証する。Node CI は Unity C# コンパイルを実行しない。
 
 この進捗で完了したのはデータ抽出と入力解決のみ。アバターの表情を実際に動かす機能ではない。
