@@ -342,7 +342,12 @@ test('VRChat material expressions merge UniVRM texture scale and offset bindings
   assert.match(source, /value\.z \+= offset\.z/);
   assert.match(source, /value\.y \+= offset\.y/);
   assert.match(source, /value\.w \+= offset\.w/);
-  assert.match(source, /target\.propertyName, target\.propertyType, value/);
+  assert.match(source, /textureTransform = isTextureScale \\|\\| isTextureOffset/);
+  assert.match(source, /Channel\\("\\.scale\\.x", value\\.x\\)/);
+  assert.match(source, /Channel\\("\\.scale\\.y", value\\.y\\)/);
+  assert.match(source, /Channel\\("\\.offset\\.x", value\\.z\\)/);
+  assert.match(source, /Channel\\("\\.offset\\.y", value\\.w\\)/);
+  assert.match(source, /target\\.propertyName, target\\.propertyType, value, target\\.textureTransform/);
 });
 
 test('VRChat exporter generates manual and gesture expression states without replacing the Gesture layer', async () => {
