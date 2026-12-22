@@ -1,4 +1,4 @@
-import { cleanCustomValue, customizationMorphs, visibleNodes } from '../avatar-customize/model.js';
+import { cleanCustomValue, customizationMorphs, visibleNodes, wornZones } from '../avatar-customize/model.js';
 import { hairstyleChoice, PARALLEL_HAIR_NODE } from '../avatar-customize/hairstyle.js';
 
 const supportedChoices = new Set(['top', 'bottom', 'eyes', 'hair']);
@@ -30,6 +30,47 @@ function withHairstyle(definition) {
       ? { ...toggle, nodes: [...toggle.nodes, PARALLEL_HAIR_NODE] }
       : toggle)
   };
+}
+
+// Colour zones live inside shared material textures, split by a mask image
+// (red channel = zone index + 1, green = mixed zone, blue = mix ratio).
+// The exported texture is baked neutral (white zones, shade only) and the
+// Unity side multiplies each zone by a material colour, so a radial menu
+// parameter per zone can rotate its hue in VRChat. Expression parameters
+// have a 256-bit budget: int/float cost 8 bits, bool 1. Zones worn at
+// export time get a parameter first; the rest follow in definition order
+// until the budget runs out. Zones without a parameter keep their initial
+// colour as a constant material colour.
+const PARAMETER_BUDGET_BITS = 256;
+
+function materialZones(definition) {
+  if (definition.layers instanceof Map)
+    return [...definition.layers.entries()].map(([name, { zones }]) => ({ name, zones }));
+  return Object.entries(definition.masks ?? {}).map(([name, { zones }]) => ({ name, zones }));
+}
+
+function colorPlan(definition, initial, label, usedBits) {
+  const zones = definition.zones ?? [];
+  const materialsOf = new Map(zones.map(({ id }) => [id, []]));
+  const materials = materialZones(definition).map(({ name, zones: ids }) => ({
+    name,
+    zones: ids.flatMap((id) => {
+      const index = zones.findIndex((zone) => zone.id === id);
+      if (index < 0) return [];
+      materialsOf.get(id)?.push(name);
+      return [{ id, index: index + 1, color: initial.colors[id] ?? zones[index].color }];
+    })
+  })).filter(({ zones: list }) => list.length);
+  const worn = new Set(wornZones(definition, initial).map(({ id }) => id));
+  const capacity = Math.max(0, Math.floor((PARAMETER_BUDGET_BITS - usedBits) / 8));
+  const ordered = [...zones].sort((a, b) => Number(worn.has(b.id)) - Number(worn.has(a.id)));
+  const selected = new Set(ordered.slice(0, capacity).map(({ id }) => id));
+  const colors = zones.flatMap((zone, i) => selected.has(zone.id) && materialsOf.get(zone.id)?.length ? [{
+    name: 'MetaRoom/Color/' + zone.id, id: zone.id, label: label('zone', zone),
+    index: i + 1, color: initial.colors[zone.id] ?? zone.color,
+    materials: materialsOf.get(zone.id)
+  }] : []);
+  return { colors, materials };
 }
 
 function combinations(parameters) {
@@ -91,14 +132,55 @@ export function createVrcPlan(definition, value, label) {
       };
     })
   }));
-  return { parameters: [...choices, ...toggles], layers };
+  const usedBits = choices.length * 8 + toggles.length;
+  const { colors, materials } = colorPlan(definition, initial, label, usedBits);
+  return { parameters: [...choices, ...toggles], layers, colors, materials };
+}
+
+const base64 = (bytes) => {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x4000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x4000));
+  return btoa(binary);
+};
+
+// Mask images come from the runtime definition when available; the source
+// definition only has bufferView numbers into the VRM binary.
+async function maskImages(definition, sourceBytes, materials) {
+  const wanted = new Set(materials.map(({ name }) => name));
+  const masks = new Map();
+  if (definition.layers instanceof Map) {
+    for (const [name, layer] of definition.layers) {
+      if (!wanted.has(name)) continue;
+      const data = await layer.mask();
+      masks.set(name, new Uint8Array(data instanceof Blob ? await data.arrayBuffer() : data));
+    }
+    return masks;
+  }
+  const view = new DataView(sourceBytes);
+  const jsonEnd = 20 + view.getUint32(12, true);
+  const model = JSON.parse(new TextDecoder().decode(new Uint8Array(sourceBytes, 20, jsonEnd - 20)));
+  const binary = new Uint8Array(sourceBytes, jsonEnd + 8);
+  for (const [name, { view: index }] of Object.entries(definition.masks ?? {})) {
+    if (!wanted.has(name)) continue;
+    const { byteOffset = 0, byteLength } = model.bufferViews[index];
+    masks.set(name, binary.subarray(byteOffset, byteOffset + byteLength));
+  }
+  return masks;
 }
 
 export async function createVrcInput({ source, value, definition, name, label, encodeTexture }) {
   const { exportCustomizedVrm } = await import('../avatar-customize/vrm-export.js');
-  const model = await exportCustomizedVrm(await source.arrayBuffer(), value, { preserveChoices: true, encodeTexture });
-  const bytes = new Uint8Array(await model.arrayBuffer());
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x4000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x4000));
-  return { version: 1, name, vrm: btoa(binary), ...createVrcPlan(definition, value, label) };
+  const plan = createVrcPlan(definition, value, label);
+  // Bake every zone neutral (shade only); the Unity material colour per
+  // zone restores the initial colour and the radial menu rotates it.
+  const sourceBytes = await source.arrayBuffer();
+  const model = await exportCustomizedVrm(sourceBytes, value,
+    { preserveChoices: true, neutralColors: true, encodeTexture });
+  const masks = await maskImages(definition, sourceBytes, plan.materials);
+  for (const material of plan.materials) {
+    const mask = masks.get(material.name);
+    if (!mask) throw new Error(`Colour mask is missing for material ${material.name}`);
+    material.mask = base64(mask);
+  }
+  return { version: 2, name, vrm: base64(new Uint8Array(await model.arrayBuffer())), ...plan };
 }

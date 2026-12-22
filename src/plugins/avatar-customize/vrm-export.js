@@ -101,7 +101,24 @@ async function bakePng(image, mask, recolor) {
   }
 }
 
-async function bakeColors(model, binary, definition, colors, paint, append, encodeTexture) {
+// Neutral shade for VRChat zone colours: grey by the original luminance
+// relative to the zone's base colour, so multiplying by the zone colour in
+// Unity restores the initial appearance without double tinting pale zones.
+function recolorNeutral(pixels, mask, base) {
+  const luminance = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const zone = mask[i];
+    if (!zone) continue;
+    const mixed = mask[i + 1];
+    const ratio = mixed ? mask[i + 2] / 255 : 0;
+    const a = base[zone].map((channel, c) => channel + ((base[mixed]?.[c] ?? channel) - channel) * ratio);
+    const shade = luminance(pixels[i], pixels[i + 1], pixels[i + 2]) / Math.max(1, luminance(a[0], a[1], a[2]));
+    const grey = shade <= 1 ? 255 * shade : 255;
+    pixels[i] = pixels[i + 1] = pixels[i + 2] = grey;
+  }
+}
+
+async function bakeColors(model, binary, definition, colors, paint, append, encodeTexture, neutral = false) {
   const { base, target, changed } = customizationPalette(definition.zones, colors);
   const readImage = (index, type) => {
     const { byteOffset = 0, byteLength } = model.bufferViews[index];
@@ -114,7 +131,7 @@ async function bakeColors(model, binary, definition, colors, paint, append, enco
     const layer = definition.masks?.[material.name];
     const strokes = (paint ?? []).filter((stroke) => stroke.material === material.name);
     if (!worn.has(index) || !layer ||
-        (!layer.zones.some((zone) => colors[zone]) && !strokes.length)) continue;
+        (!neutral && !layer.zones.some((zone) => colors[zone]) && !strokes.length)) continue;
     const legacy = model.extensions.VRM?.materialProperties?.[index]?.textureProperties;
     const baseColor = material.pbrMetallicRoughness?.baseColorTexture;
     const original = model.textures[legacy?._MainTex ?? baseColor?.index];
@@ -124,7 +141,8 @@ async function bakeColors(model, binary, definition, colors, paint, append, enco
       throw new Error('KTX2 textures cannot be recoloured for VRM export');
     const png = await encodeTexture(readImage(image.bufferView, image.mimeType), readImage(layer.view, 'image/png'),
       (pixels, mask, width, height) => {
-        recolorPixels(pixels, pixels.slice(), mask, base, target, changed);
+        if (neutral) recolorNeutral(pixels, mask, base);
+        else recolorPixels(pixels, pixels.slice(), mask, base, target, changed);
         const basePixels = pixels.slice();
         for (const stroke of strokes) stampStroke(pixels, width, height, stroke, basePixels);
       });
@@ -147,7 +165,7 @@ async function bakeColors(model, binary, definition, colors, paint, append, enco
 }
 
 // Bake directly into the source VRM so its expressions, springs and license metadata survive.
-export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePng, preserveChoices = false } = {}) {
+export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePng, preserveChoices = false, neutralColors = false } = {}) {
   const { model, binary } = readVrm(bytes);
   const source = model.extras?.customize;
   if (!source?.zones) throw new Error('VRM has no customization');
@@ -279,7 +297,7 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
   }
   const hidden = preserveChoices ? null : applyShape(model, definition, settings, (index) => views[index], append);
   useFloatUvs(model, binary, append);
-  await bakeColors(model, binary, definition, settings.colors, settings.paint, append, encodeTexture);
+  await bakeColors(model, binary, definition, settings.colors, settings.paint, append, encodeTexture, neutralColors);
   if (preserveChoices) return packVrm(model, chunks, length);
   delete model.extras.customize;
   // The thumbnail shows the original outfit; drop it when anything changed.

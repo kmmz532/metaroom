@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Linq;
 using UniGLTF;
 using UnityEditor;
@@ -22,7 +24,15 @@ namespace MetaRoom
         [Serializable] private class Parameter { public string name, label; public bool toggle; public int initial; public Item[] items; }
         [Serializable] private class State { public int[] values; public bool[] active; public float[] weights; public bool initial; }
         [Serializable] private class Layer { public string[] names, nodes, shapes; public State[] states; }
-        [Serializable] private class Input { public int version; public string name, vrm; public Parameter[] parameters; public Layer[] layers; }
+        [Serializable] private class ColorParameter { public string name, label, color; public int index; public string[] materials; }
+        [Serializable] private class MaterialZone { public string id, color; public int index; }
+        [Serializable] private class MaterialMask { public string name, mask; public MaterialZone[] zones; }
+        [Serializable] private class Input
+        {
+            public int version; public string name, vrm;
+            public Parameter[] parameters; public Layer[] layers;
+            public ColorParameter[] colors; public MaterialMask[] materials;
+        }
 
         [MenuItem("MetaRoom/Generate VRChat Avatar Package")]
         public static void GenerateFromMenu()
@@ -54,7 +64,8 @@ namespace MetaRoom
         private static void Generate(string inputPath, string outputPath)
         {
             var data = JsonUtility.FromJson<Input>(File.ReadAllText(inputPath));
-            if (data == null || data.version != 1 || data.parameters == null || data.layers == null)
+            if (data == null || (data.version != 1 && data.version != 2) || data.parameters == null || data.layers == null ||
+                (data.version == 2 && (data.colors == null || data.materials == null)))
                 throw new InvalidDataException("Unsupported MetaRoom avatar generation data.");
             using (var glb = new GlbBinaryParser(Convert.FromBase64String(data.vrm), "").Parse())
             using (var importer = new VRMImporterContext(new VRMData(glb)))
@@ -121,6 +132,7 @@ namespace MetaRoom
                     descriptor.MouthOpenBlendShapeName = "a";
                 }
             }
+            if (data.materials != null) SetupZoneMaterials(root, data, folder);
             var fx = BuildController(root, data, folder);
             descriptor.customizeAnimationLayers = true;
             var layers = new[] {
@@ -138,7 +150,11 @@ namespace MetaRoom
             {
                 name = parameter.name, valueType = parameter.toggle ? VRCExpressionParameters.ValueType.Bool : VRCExpressionParameters.ValueType.Int,
                 defaultValue = parameter.initial, saved = true, networkSynced = true
-            }).ToArray();
+            }).Concat((data.colors ?? new ColorParameter[0]).Select(color => new VRCExpressionParameters.Parameter
+            {
+                name = color.name, valueType = VRCExpressionParameters.ValueType.Float,
+                defaultValue = 0, saved = true, networkSynced = true
+            })).ToArray();
             AssetDatabase.CreateAsset(asset, folder + "/Parameters.asset");
             descriptor.customExpressions = true;
             descriptor.expressionParameters = asset;
@@ -154,6 +170,11 @@ namespace MetaRoom
                 {
                     name = entry.name, type = entry.toggle ? AnimatorControllerParameterType.Bool : AnimatorControllerParameterType.Int,
                     defaultBool = entry.initial != 0, defaultInt = entry.initial
+                });
+            foreach (var color in data.colors ?? new ColorParameter[0])
+                controller.AddParameter(new AnimatorControllerParameter
+                {
+                    name = color.name, type = AnimatorControllerParameterType.Float, defaultFloat = 0
                 });
             var parameters = data.parameters.ToDictionary(parameter => parameter.name);
             var transforms = root.GetComponentsInChildren<Transform>(true).ToLookup(transform => transform.name);
@@ -209,13 +230,237 @@ namespace MetaRoom
                     }
                 }
             }
+            foreach (var color in data.colors ?? new ColorParameter[0])
+                AddColorLayer(controller, root, color);
             return controller;
+        }
+
+        // One FX layer per colour zone. The radial menu parameter is the
+        // state's motion time, so turning it rotates the zone colour's hue
+        // away from the initial colour (parameter 0) and back at 1.
+        // Saturation/value rise away from 0 so pale zones still change.
+        private static void AddColorLayer(AnimatorController controller, GameObject root, ColorParameter color)
+        {
+            var machine = new AnimatorStateMachine { name = "Color " + color.label };
+            AssetDatabase.AddObjectToAsset(machine, controller);
+            controller.AddLayer(new AnimatorControllerLayer { name = machine.name, defaultWeight = 1, stateMachine = machine });
+            var clip = new AnimationClip { name = color.name };
+            if (!ColorUtility.TryParseHtmlString(color.color, out var initial))
+                throw new InvalidDataException("Invalid zone colour: " + color.color);
+            Color.RGBToHSV(initial, out var hue, out var saturation, out var value);
+            const int steps = 12;
+            var channels = new[] { new float[steps + 1], new float[steps + 1], new float[steps + 1] };
+            for (var i = 0; i <= steps; i++)
+            {
+                var t = (float)i / steps;
+                var distance = Math.Min(t, 1 - t);
+                var rgb = Color.HSVToRGB((hue + t) % 1,
+                    Math.Max(saturation, Math.Min(0.65f, saturation + distance * 4)),
+                    Math.Max(value, Math.Min(0.85f, value + distance * 2)));
+                channels[0][i] = rgb.r; channels[1][i] = rgb.g; channels[2][i] = rgb.b;
+            }
+            var targets = root.GetComponentsInChildren<Renderer>(true)
+                .Where(renderer => renderer.sharedMaterials.Any(material => material &&
+                    color.materials.Any(name => material.name == name || material.name == name + " (Outline)")))
+                .ToArray();
+            if (targets.Length == 0)
+                throw new InvalidDataException("No renderer uses the materials of colour zone " + color.label);
+            foreach (var renderer in targets)
+                for (var channel = 0; channel < 3; channel++)
+                {
+                    var keys = new Keyframe[steps + 1];
+                    for (var i = 0; i <= steps; i++)
+                    {
+                        var before = channels[channel][Math.Max(0, i - 1)];
+                        var after = channels[channel][Math.Min(steps, i + 1)];
+                        var slope = (after - before) * steps / (i == 0 || i == steps ? 1 : 2);
+                        keys[i] = new Keyframe((float)i / steps, channels[channel][i], slope, slope);
+                    }
+                    BindCurve(clip, root.transform, renderer.transform, renderer.GetType(),
+                        "material._ZoneColor" + color.index + "." + "rgb"[channel], new AnimationCurve(keys));
+                }
+            AssetDatabase.AddObjectToAsset(clip, controller);
+            var state = machine.AddState(clip.name);
+            state.motion = clip;
+            state.writeDefaultValues = false;
+            state.timeParameterActive = true;
+            state.timeParameter = color.name;
+            machine.defaultState = state;
+        }
+
+        private static void BindCurve(AnimationClip clip, Transform root, Transform target, Type component, string property, AnimationCurve curve)
+        {
+            var binding = EditorCurveBinding.FloatCurve(AnimationUtility.CalculateTransformPath(target, root), component, property);
+            AnimationUtility.SetEditorCurve(clip, binding, curve);
         }
 
         private static void Bind(AnimationClip clip, Transform root, Transform target, Type component, string property, float value)
         {
             var binding = EditorCurveBinding.FloatCurve(AnimationUtility.CalculateTransformPath(target, root), component, property);
             AnimationUtility.SetEditorCurve(clip, binding, AnimationCurve.Constant(0, 1f / 60, value));
+        }
+
+
+        // Colour zones share material textures, so per-zone colour needs the
+        // mask in the shader: the exported texture is neutral shade, and each
+        // zone is multiplied by its _ZoneColor<index> material colour.
+        private static void SetupZoneMaterials(GameObject root, Input data, string folder)
+        {
+            var shaders = new Dictionary<string, Shader>();
+            var materials = root.GetComponentsInChildren<Renderer>(true)
+                .SelectMany(renderer => renderer.sharedMaterials)
+                .Where(material => material)
+                .GroupBy(material => material.name)
+                .ToDictionary(group => group.Key, group => group.ToArray());
+            foreach (var entry in data.materials)
+            {
+                var targets = materials
+                    .Where(pair => pair.Key == entry.name || pair.Key == entry.name + " (Outline)")
+                    .SelectMany(pair => pair.Value).Distinct().ToArray();
+                if (targets.Length == 0)
+                    throw new InvalidDataException("Avatar material is missing: " + entry.name);
+                var maskPath = folder + "/Mask-" + entry.name + ".png";
+                File.WriteAllBytes(Path.Combine(Application.dataPath, maskPath.Substring("Assets/".Length)),
+                    Convert.FromBase64String(entry.mask));
+                AssetDatabase.ImportAsset(maskPath);
+                var importer = (TextureImporter)AssetImporter.GetAtPath(maskPath);
+                importer.sRGBTexture = false;
+                importer.mipmapEnabled = false;
+                importer.filterMode = FilterMode.Point;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.npotScale = TextureImporterNPOTScale.None;
+                importer.SaveAndReimport();
+                var mask = AssetDatabase.LoadAssetAtPath<Texture2D>(maskPath);
+                foreach (var material in targets)
+                {
+                    var blend = material.HasProperty("_BlendMode") ? material.GetFloat("_BlendMode")
+                        : material.renderQueue >= 3000 ? 2 : material.renderQueue >= 2450 ? 1 : 0;
+                    var variant = blend >= 2 ? "Transparent" : blend >= 1 ? "Cutout" : "Opaque";
+                    if (!shaders.TryGetValue(variant, out var shader))
+                        shaders[variant] = shader = WriteZoneShader(folder, variant);
+                    var mainTex = material.HasProperty("_MainTex") ? material.GetTexture("_MainTex") : null;
+                    var cutoff = material.HasProperty("_Cutoff") ? material.GetFloat("_Cutoff") : 0.5f;
+                    var cull = material.HasProperty("_CullMode") ? material.GetFloat("_CullMode") : 2;
+                    var outlineColor = material.HasProperty("_OutlineColor") ? material.GetColor("_OutlineColor") : Color.black;
+                    var outlineWidth = material.HasProperty("_OutlineWidth") ? material.GetFloat("_OutlineWidth") : 0;
+                    var queue = material.renderQueue;
+                    material.shader = shader;
+                    material.renderQueue = queue;
+                    material.SetTexture("_MainTex", mainTex);
+                    material.SetTexture("_MaskTex", mask);
+                    material.SetColor("_Color", Color.white);
+                    material.SetFloat("_Cutoff", cutoff);
+                    material.SetFloat("_CullMode", cull);
+                    material.SetColor("_OutlineColor", outlineColor);
+                    material.SetFloat("_OutlineWidth", outlineWidth);
+                    material.SetColor("_ZoneColor0", Color.white);
+                    foreach (var zone in entry.zones)
+                    {
+                        if (!ColorUtility.TryParseHtmlString(zone.color, out var zoneColor))
+                            throw new InvalidDataException("Invalid zone colour: " + zone.color);
+                        material.SetColor("_ZoneColor" + zone.index, zoneColor);
+                    }
+                    EditorUtility.SetDirty(material);
+                }
+            }
+        }
+
+        private static Shader WriteZoneShader(string folder, string variant)
+        {
+            var properties = new StringBuilder();
+            var uniforms = new StringBuilder();
+            var zoneColors = new StringBuilder();
+            for (var i = 0; i <= 32; i++)
+            {
+                properties.AppendLine($"        _ZoneColor{i} (\"Zone {i}\", Color) = (1,1,1,1)");
+                uniforms.AppendLine($"        fixed4 _ZoneColor{i};");
+                if (i > 0) zoneColors.AppendLine($"            if (index == {i}) return _ZoneColor{i};");
+            }
+            var pragma = variant == "Transparent" ? "surface surf Toon alpha:fade"
+                : variant == "Cutout" ? "surface surf Toon alphatest:_Cutoff" : "surface surf Toon";
+            var tags = variant == "Transparent" ? "\"RenderType\"=\"Transparent\" \"Queue\"=\"Transparent\""
+                : variant == "Cutout" ? "\"RenderType\"=\"TransparentCutout\"" : "\"RenderType\"=\"Opaque\"";
+            var outline = variant == "Opaque" ? @"
+        Pass
+        {
+            Name ""OUTLINE""
+            Cull Front
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include ""UnityCG.cginc""
+            float _OutlineWidth;
+            fixed4 _OutlineColor;
+            struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; };
+            float4 vert(appdata v) : SV_POSITION
+            {
+                v.vertex.xyz += v.normal * _OutlineWidth * 0.01;
+                return UnityObjectToClipPos(v.vertex);
+            }
+            fixed4 frag() : SV_Target { return _OutlineColor; }
+            ENDCG
+        }" : "";
+            var text = $@"Shader ""MetaRoom/ZoneColor{variant}""
+{{
+    Properties
+    {{
+        _MainTex (""Texture"", 2D) = ""white"" {{}}
+        _MaskTex (""Zone Mask"", 2D) = ""black"" {{}}
+        _Color (""Color"", Color) = (1,1,1,1)
+        _Cutoff (""Alpha Cutoff"", Range(0,1)) = 0.5
+        [Enum(Off,0,Front,1,Back,2)] _CullMode (""Cull Mode"", Float) = 2
+        _OutlineColor (""Outline Color"", Color) = (0,0,0,1)
+        _OutlineWidth (""Outline Width"", Float) = 0
+{properties}    }}
+    SubShader
+    {{
+        Tags {{ {tags} }}
+        Cull [_CullMode]
+{outline}
+        CGPROGRAM
+        #pragma {pragma} fullforwardshadows
+        #pragma target 3.0
+        sampler2D _MainTex;
+        sampler2D _MaskTex;
+        fixed4 _Color;
+        float _Cutoff;
+{uniforms}        struct Input {{ float2 uv_MainTex; }};
+        fixed4 ZoneColor(float value)
+        {{
+            int index = (int)round(value * 255.0);
+{zoneColors}            return fixed4(1,1,1,1);
+        }}
+        half4 LightingToon(SurfaceOutput s, half3 lightDir, half atten)
+        {{
+            half toon = smoothstep(0.0, 0.1, dot(s.Normal, lightDir));
+            half4 c;
+            c.rgb = s.Albedo * _LightColor0.rgb * toon * atten;
+            c.a = s.Alpha;
+            return c;
+        }}
+        void LightingToon_GI(SurfaceOutput s, UnityGIInput data, inout UnityGI gi)
+        {{
+            gi = UnityGlobalIllumination(data, 1.0, s.Normal);
+        }}
+        void surf(Input IN, inout SurfaceOutput o)
+        {{
+            fixed4 main = tex2D(_MainTex, IN.uv_MainTex);
+            fixed4 mask = tex2D(_MaskTex, IN.uv_MainTex);
+            fixed3 zone = lerp(ZoneColor(mask.r).rgb, ZoneColor(mask.g).rgb, mask.b);
+            o.Albedo = main.rgb * zone * _Color.rgb;
+            o.Alpha = main.a * _Color.a;
+        }}
+        ENDCG
+    }}
+    FallBack ""Diffuse""
+}}
+";
+            var path = folder + "/ZoneColor" + variant + ".shader";
+            File.WriteAllText(Path.Combine(Application.dataPath, path.Substring("Assets/".Length)), text);
+            AssetDatabase.ImportAsset(path);
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
+            if (!shader) throw new InvalidDataException("Could not create the zone colour shader.");
+            return shader;
         }
 
         private static Menu BuildMenus(Input input, string folder)
@@ -239,6 +484,12 @@ namespace MetaRoom
             var parts = input.parameters.Where(parameter => parameter.toggle)
                 .Select(parameter => Toggle(parameter.label, parameter.name, 1)).ToArray();
             if (parts.Length > 0) root.Add(Link("Parts / パーツ", Page(parts)));
+            var colors = (input.colors ?? new ColorParameter[0]).Select(color => new Control
+            {
+                name = color.label, type = Control.ControlType.RadialPuppet,
+                parameter = new Control.Parameter { name = color.name }
+            }).ToArray();
+            if (colors.Length > 0) root.Add(Link("Colors / 色", Page(colors)));
             return Page(root.ToArray());
         }
     }

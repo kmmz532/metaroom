@@ -3,6 +3,16 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { createVrcInput, createVrcPlan } from '../../src/plugins/avatar-export-for-vrc/plan.js';
 import { customizationMorphs, visibleNodes } from '../../src/plugins/avatar-customize/model.js';
+import sharp from 'sharp';
+
+async function encodeTexture(image, mask, recolor) {
+  const { data, info } = await sharp(Buffer.from(await image.arrayBuffer())).ensureAlpha().raw()
+    .toBuffer({ resolveWithObject: true });
+  const maskPixels = await sharp(Buffer.from(await mask.arrayBuffer())).ensureAlpha().raw().toBuffer();
+  const pixels = new Uint8ClampedArray(data);
+  recolor(pixels, maskPixels);
+  return new Blob([await sharp(pixels, { raw: info }).png().toBuffer()], { type: 'image/png' });
+}
 
 function readModel(bytes) {
   return JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
@@ -12,7 +22,7 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   const bytes = await readFile(new URL('../avatars/voxel.vrm', import.meta.url));
   const model = readModel(bytes);
   const source = model.extras.customize;
-  const value = { choices: { top: 'kimono', bottom: 'hakamaPants', eyes: 'narrower', hair: 'parallelHair' }, hidden: ['ears'] };
+  const value = { colors: { hair: '#ff0000' }, choices: { top: 'kimono', bottom: 'hakamaPants', eyes: 'narrower', hair: 'parallelHair' }, hidden: ['ears'] };
   const label = (_, item) => item.id;
   const plan = createVrcPlan(source, value, label);
   const parameters = new Map(plan.parameters.map((parameter) => [parameter.name, parameter]));
@@ -61,7 +71,7 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   }
   walk(new Map(initial), 0);
 
-  const bundle = await createVrcInput({ source: new Blob([bytes]), value, definition: source, name: 'Voxel', label });
+  const bundle = await createVrcInput({ source: new Blob([bytes]), value, definition: source, name: 'Voxel', label, encodeTexture });
   const exported = readModel(Buffer.from(bundle.vrm, 'base64'));
   assert.ok(exported.nodes.some(({ name, mesh }) => name === 'Jacket' && Number.isInteger(mesh)));
   assert.ok(exported.nodes.some(({ name, mesh }) => name === 'Kimono' && Number.isInteger(mesh)));
@@ -93,4 +103,41 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   // The standard style is the initial state when it is selected in MetaRoom.
   const standard = createVrcPlan(source, { choices: {} }, label);
   assert.equal(standard.parameters.find(({ id }) => id === 'hair').initial, 0);
+  // Colour zones: one radial parameter per zone within the 256-bit budget,
+  // initial colour from the MetaRoom value, mask per material, and the
+  // exported texture baked neutral so the material colour restores it.
+  assert.equal(bundle.version, 2);
+  const bits = bundle.parameters.reduce((sum, parameter) => sum + (parameter.toggle ? 1 : 8), 0) + bundle.colors.length * 8;
+  assert.ok(bits <= 256, `parameter budget ${bits}`);
+  assert.equal(bundle.colors.length, source.zones.length);
+  const hairColor = bundle.colors.find(({ id }) => id === 'hair');
+  assert.equal(hairColor.color, '#ff0000');
+  assert.equal(hairColor.index, 1);
+  assert.deepEqual(hairColor.materials, ['hair']);
+  assert.equal(bundle.colors.find(({ id }) => id === 'skin').materials.length, 3);
+  const hairMask = bundle.materials.find(({ name }) => name === 'hair');
+  assert.ok(Buffer.from(hairMask.mask, 'base64').length > 0);
+  assert.deepEqual(hairMask.zones.map(({ id }) => id), source.masks.hair.zones);
+  assert.equal(hairMask.zones.find(({ id }) => id === 'hair').color, '#ff0000');
+  const exportedBytes = Buffer.from(bundle.vrm, 'base64');
+  const hairMaterial = exported.materials.find(({ name }) => name === 'hair');
+  const image = exported.images[exported.textures[hairMaterial.pbrMetallicRoughness.baseColorTexture.index].source];
+  const view = exported.bufferViews[image.bufferView];
+  const binary = exportedBytes.subarray(20 + exportedBytes.readUInt32LE(12) + 8);
+  const texture = await sharp(binary.subarray(view.byteOffset, view.byteOffset + view.byteLength))
+    .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const mask = await sharp(Buffer.from(hairMask.mask, 'base64')).ensureAlpha().raw()
+    .toBuffer({ resolveWithObject: true });
+  let sampled = 0;
+  for (let i = 0; i < mask.data.length; i += 4) {
+    if (mask.data[i] !== hairColor.index || mask.data[i + 2] !== 0) continue;
+    const x = (i / 4) % mask.info.width;
+    const y = Math.floor(i / 4 / mask.info.width);
+    const at = (Math.floor(y * texture.info.height / mask.info.height) * texture.info.width +
+      Math.floor(x * texture.info.width / mask.info.width)) * 4;
+    const [r, g, b] = texture.data.subarray(at, at + 3);
+    assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 2, `neutral shade ${r},${g},${b}`);
+    if (++sampled >= 200) break;
+  }
+  assert.ok(sampled > 0);
 });
