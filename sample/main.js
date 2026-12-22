@@ -290,7 +290,7 @@ const { travelTo } = createSampleNavigation({
   isUsing: () => portalApi.isUsing(),
   apply: ({ destination, arrival }) => {
     leaveStages();
-    portalApi.setArea(destination.areaId);
+    portalApi.setArea(destination.roomId);
     player.position.set(...arrival.position);
     player.rotation.y = arrival.yaw;
     me.view.setYaw(arrival.yaw);

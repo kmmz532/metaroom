@@ -48,7 +48,7 @@ async function start() {
     worldId: world.runtime.id, spawns: SPAWNS, currentArea: 'lab',
     apply: ({ destination, arrival }) => {
       player.interaction.cancelApproach();
-      portals.setArea(destination.areaId);
+      portals.setArea(destination.roomId);
       player.group.position.set(...arrival.position);
       player.group.rotation.y = arrival.yaw;
       player.view.setYaw(arrival.yaw);

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDestinationRegistry, createTransition } from '../src/world/destination.js';
 
-const lobby = { worldId: 'w', areaId: 'lobby', spawnId: 'entrance' };
-const annex = { worldId: 'w', areaId: 'annex', spawnId: 'door' };
+const lobby = { worldId: 'w', roomId: 'lobby', spawnId: 'entrance' };
+const annex = { worldId: 'w', roomId: 'annex', spawnId: 'door' };
 
 function setup(apply = () => {}) {
   const registry = createDestinationRegistry();
@@ -26,7 +26,7 @@ test('portal and menu requests resolve to the same arrival', async () => {
 
 test('unknown destination and failure keep the current location', async () => {
   const transition = setup(() => { throw new Error('load failed'); });
-  assert.equal((await transition.request({ worldId: 'w', areaId: 'x', spawnId: 'y' })).code,
+  assert.equal((await transition.request({ worldId: 'w', roomId: 'x', spawnId: 'y' })).code,
     'unknown-destination');
   const failed = await transition.request(annex);
   assert.equal(failed.code, 'transition-failed');
@@ -57,7 +57,7 @@ test('baseline menu navigation resolves through the destination registry', async
   });
   assert.equal((await navigation.visit('annex')).ok, true);
   assert.deepEqual(applied[0].arrival, { position: [18, 0, 0], yaw: 3 });
-  assert.equal(navigation.current().areaId, 'annex');
+  assert.equal(navigation.current().roomId, 'annex');
   assert.equal((await navigation.visit('nowhere')).code, 'unknown-destination');
-  assert.equal(navigation.current().areaId, 'annex');
+  assert.equal(navigation.current().roomId, 'annex');
 });

@@ -1,15 +1,15 @@
 // Local Destination + transition contract (V2-04).
 // Portal, place menu, respawn and invites all issue the same request:
-// Destination { worldId, areaId, spawnId }. The arrival side resolves
+// Destination { worldId, roomId, spawnId }. The arrival side resolves
 // position/facing/initial state; presentation (door animation, loading
 // UI) stays with the caller. A failed or cancelled transition keeps the
 // current safe location instead of dropping the player nowhere.
 
 export function destinationKey(destination) {
   if (!destination || typeof destination !== 'object') return null;
-  const { worldId, areaId, spawnId } = destination;
-  if (![worldId, areaId, spawnId].every(value => typeof value === 'string' && value)) return null;
-  return `${worldId}/${areaId}/${spawnId}`;
+  const { worldId, roomId, spawnId } = destination;
+  if (![worldId, roomId, spawnId].every(value => typeof value === 'string' && value)) return null;
+  return `${worldId}/${roomId}/${spawnId}`;
 }
 
 export function createDestinationRegistry() {
@@ -18,7 +18,7 @@ export function createDestinationRegistry() {
     register(destination, resolve) {
       const key = destinationKey(destination);
       if (!key || typeof resolve !== 'function') {
-        throw new Error('destination needs worldId/areaId/spawnId and a resolve function');
+        throw new Error('destination needs worldId/roomId/spawnId and a resolve function');
       }
       if (destinations.has(key)) throw new Error(`duplicate destination: ${key}`);
       destinations.set(key, { destination: { ...destination }, resolve });

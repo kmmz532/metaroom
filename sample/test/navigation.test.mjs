@@ -17,5 +17,5 @@ test('sample navigation travels, refuses duplicates and unknown areas', async ()
   assert.deepEqual(applied[0].arrival, { position: [10, 0, 5], yaw: 1 });
   assert.equal((await navigation.travelTo('nowhere')).ok, false);
   assert.equal(unavailable, 1);
-  assert.equal(navigation.current().areaId, 'garden');
+  assert.equal(navigation.current().roomId, 'garden');
 });
