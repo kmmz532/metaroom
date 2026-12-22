@@ -544,7 +544,6 @@ namespace MetaRoom
     {{
         Tags {{ {tags} }}
         Cull [_CullMode]
-{outline}
         CGPROGRAM
         #pragma {pragma} fullforwardshadows
         #pragma target 3.0
