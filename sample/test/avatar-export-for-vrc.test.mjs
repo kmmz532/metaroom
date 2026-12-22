@@ -586,7 +586,9 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(plugin.includes('-quest.metaroom-vrc.json'));
   assert.ok(plugin.includes('Upload Selected Avatar (Current Platform)'));
   assert.ok(source.includes('IVRCSdkAvatarBuilderApi'));
-  assert.ok(source.includes('VRCApi.CreateAvatarRecord'));
+  assert.ok(source.includes('BuildAndUpload reserves a new Blueprint ID itself'));
+  assert.ok(source.includes('VRChat SDK completed the upload without assigning a Blueprint ID'));
+  assert.ok(!source.includes('VRCApi.CreateAvatarRecord'));
   assert.ok(source.includes('builder.BuildAndUpload(root, avatar, thumbnailPath'));
   assert.ok(source.includes('Choose a square VRChat avatar thumbnail'));
   assert.ok(source.includes('if (string.IsNullOrEmpty(thumbnailPath)) return;'));
