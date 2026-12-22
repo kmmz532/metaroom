@@ -917,7 +917,6 @@ namespace MetaRoom
                     features.Add(label);
             }
 
-            Texture("_ShadeTexture", "Shade Texture");
             Texture("_RimTexture", "Rim Texture");
             Texture("_SphereAdd", "Sphere Add / MatCap");
             ColorValue("_RimColor", "Rim Color");
@@ -977,6 +976,8 @@ namespace MetaRoom
                     var bumpScale = material.HasProperty("_BumpScale") ? material.GetFloat("_BumpScale") : 1f;
                     var emissionMap = material.HasProperty("_EmissionMap") ? material.GetTexture("_EmissionMap") : null;
                     var emissionColor = material.HasProperty("_EmissionColor") ? material.GetColor("_EmissionColor") : Color.black;
+                    var shadeTexture = material.HasProperty("_ShadeTexture") ? material.GetTexture("_ShadeTexture") : null;
+                    var shadeColor = material.HasProperty("_ShadeColor") ? material.GetColor("_ShadeColor") : Color.white;
                     var cutoff = material.HasProperty("_Cutoff") ? material.GetFloat("_Cutoff") : 0.5f;
                     var cull = material.HasProperty("_CullMode") ? material.GetFloat("_CullMode") : 2;
                     var queue = material.renderQueue;
@@ -992,6 +993,8 @@ namespace MetaRoom
                     material.SetFloat("_BumpScale", bumpScale);
                     material.SetTexture("_EmissionMap", emissionMap);
                     material.SetColor("_EmissionColor", emissionColor);
+                    material.SetTexture("_ShadeTexture", shadeTexture);
+                    material.SetColor("_ShadeColor", shadeColor);
                     material.SetFloat("_Cutoff", cutoff);
                     material.SetFloat("_CullMode", cull);
                     material.SetColor("_ZoneColor0", Color.white);
@@ -1032,6 +1035,8 @@ namespace MetaRoom
         _BumpScale (""Normal Scale"", Float) = 1
         _EmissionMap (""Emission Map"", 2D) = ""black"" {{}}
         _EmissionColor (""Emission Color"", Color) = (0,0,0,1)
+        _ShadeTexture (""Shade Texture"", 2D) = ""white"" {{}}
+        _ShadeColor (""Shade Color"", Color) = (1,1,1,1)
         _Cutoff (""Alpha Cutoff"", Range(0,1)) = 0.5
         [Enum(Off,0,Front,1,Back,2)] _CullMode (""Cull Mode"", Float) = 2
 {properties}    }}
@@ -1046,29 +1051,40 @@ namespace MetaRoom
         sampler2D _MaskTex;
         sampler2D _BumpMap;
         sampler2D _EmissionMap;
+        sampler2D _ShadeTexture;
         fixed4 _Color;
         fixed4 _EmissionColor;
+        fixed4 _ShadeColor;
         half _BumpScale;
         float _Cutoff;
-{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; }};
+{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; }};
+        struct SurfaceOutputToon
+        {{
+            fixed3 Albedo;
+            fixed3 Normal;
+            fixed3 Emission;
+            half Alpha;
+            fixed3 Shade;
+        }};
         fixed4 ZoneColor(float value)
         {{
             int index = (int)round(value * 255.0);
 {zoneColors}            return fixed4(1,1,1,1);
         }}
-        half4 LightingToon(SurfaceOutput s, half3 lightDir, half atten)
+        half4 LightingToon(SurfaceOutputToon s, half3 lightDir, half atten)
         {{
             half toon = smoothstep(0.0, 0.1, dot(s.Normal, lightDir));
+            half3 shade = lerp(s.Shade, fixed3(1,1,1), toon);
             half4 c;
-            c.rgb = s.Albedo * _LightColor0.rgb * toon * atten;
+            c.rgb = s.Albedo * shade * _LightColor0.rgb * atten;
             c.a = s.Alpha;
             return c;
         }}
-        void LightingToon_GI(SurfaceOutput s, UnityGIInput data, inout UnityGI gi)
+        void LightingToon_GI(SurfaceOutputToon s, UnityGIInput data, inout UnityGI gi)
         {{
             gi = UnityGlobalIllumination(data, 1.0, s.Normal);
         }}
-        void surf(Input IN, inout SurfaceOutput o)
+        void surf(Input IN, inout SurfaceOutputToon o)
         {{
             fixed4 main = tex2D(_MainTex, IN.uv_MainTex);
             fixed4 mask = tex2D(_MaskTex, IN.uv_MainTex);
@@ -1076,6 +1092,7 @@ namespace MetaRoom
             o.Albedo = main.rgb * zone * _Color.rgb;
             o.Normal = UnpackScaleNormal(tex2D(_BumpMap, IN.uv_BumpMap), _BumpScale);
             o.Emission = tex2D(_EmissionMap, IN.uv_EmissionMap).rgb * _EmissionColor.rgb;
+            o.Shade = tex2D(_ShadeTexture, IN.uv_ShadeTexture).rgb * _ShadeColor.rgb;
             o.Alpha = main.a * _Color.a;
         }}
         ENDCG
