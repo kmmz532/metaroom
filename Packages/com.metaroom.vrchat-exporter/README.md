@@ -14,7 +14,7 @@ This package generates VRChat-ready avatar assets directly inside a VCC Avatar p
 1. Choose **MetaRoom → Generate VRChat Avatar**.
 2. Select the `.metaroom-vrc.json` file from the extracted ZIP.
 3. The exporter creates the avatar prefab and scene under `Assets/Metaroom/Avatars/<AvatarName>`.
-4. The generated scene is opened additively (your current scenes are preserved), the avatar is selected, and the VRChat SDK Control Panel is opened.
+4. If you have unsaved scenes, Unity asks you to save them first. The generated scene is then opened additively (your current scenes are preserved), the avatar is selected, and the VRChat SDK Control Panel is opened.
 5. Sign in if needed, check the avatar, then choose **Build & Publish**.
 
 ## Existing projects
