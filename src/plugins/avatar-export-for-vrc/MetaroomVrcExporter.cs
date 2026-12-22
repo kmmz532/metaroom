@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 using System.Linq;
 using UniGLTF;
@@ -131,10 +132,45 @@ namespace MetaRoom
                         .Distinct().ToArray();
                     AssetDatabase.ExportPackage(paths, outputPath, ExportPackageOptions.Default);
                     if (!File.Exists(outputPath)) throw new IOException("The avatar package was not written.");
-                    Debug.Log($"MetaRoom exported {paths.Length} assets to {outputPath}");
+                    string completeZipPath = Path.ChangeExtension(outputPath, ".complete.zip");
+                    using (var zipStream = new FileStream(completeZipPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                    using (var archive = new ZipArchive(zipStream, ZipArchiveMode.Create))
+                    {
+                        AddFileToArchive(archive, fbxPath, "Avatar.fbx");
+                        AddFileToArchive(archive, outputPath, "Avatar.unitypackage");
+                        AddBytesToArchive(archive, Convert.FromBase64String(data.vrm), "Avatar.vrm");
+                        AddFileToArchive(archive, inputPath, "generation.metaroom-vrc.json");
+                        AddTextToArchive(archive, "README.txt",
+                            "Metaroom VRChat avatar export\\n\\n" +
+                            "Contents: Avatar.vrm, generation.metaroom-vrc.json, Avatar.fbx and Avatar.unitypackage.\\n" +
+                            "The unitypackage contains the generated Avatar scene, prefab and project assets.\\n" +
+                            "Install the VRChat SDK and UniVRM in a compatible VCC project before importing it.\\n");
+                    }
+                    if (!File.Exists(completeZipPath)) throw new IOException("The Complete ZIP was not written.");
+                    Debug.Log($"MetaRoom exported {paths.Length} assets, FBX and Complete ZIP to {completeZipPath}");
                 }
                 finally { EditorSceneManager.CloseScene(scene, true); }
             }
+        }
+
+        private static void AddFileToArchive(ZipArchive archive, string sourcePath, string entryName)
+        {
+            var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
+            using (var source = File.OpenRead(sourcePath))
+            using (var destination = entry.Open())
+                source.CopyTo(destination);
+        }
+
+        private static void AddBytesToArchive(ZipArchive archive, byte[] bytes, string entryName)
+        {
+            var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
+            using (var destination = entry.Open())
+                destination.Write(bytes, 0, bytes.Length);
+        }
+
+        private static void AddTextToArchive(ZipArchive archive, string entryName, string value)
+        {
+            AddBytesToArchive(archive, Encoding.UTF8.GetBytes(value), entryName);
         }
 
         private static VRCAvatarDescriptor SetupAvatar(GameObject root, Input data, string folder)
