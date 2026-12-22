@@ -235,6 +235,7 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
 
   updateFov();
   return {
+    camera,
     state,
     setMode,
     cycle: () => setMode((state.mode % 3) + 1),

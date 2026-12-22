@@ -57,5 +57,11 @@
   "avatarCustomize.zone.clipLine": "Hair clip edge",
   "avatarCustomize.choice.hair": "Bangs",
   "avatarCustomize.option.standardHair": "Standard",
-  "avatarCustomize.option.parallelHair": "Blunt bangs"
+  "avatarCustomize.option.parallelHair": "Blunt bangs",
+  "avatarCustomize.tab.paint": "Paint",
+  "avatarCustomize.paint.brush": "Brush",
+  "avatarCustomize.paint.eraser": "Eraser",
+  "avatarCustomize.paint.size": "Size",
+  "avatarCustomize.paint.clear": "Clear paint",
+  "avatarCustomize.paint.help": "Drag on the avatar to paint"
 }

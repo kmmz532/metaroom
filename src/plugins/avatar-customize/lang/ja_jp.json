@@ -57,5 +57,11 @@
   "avatarCustomize.zone.clipLine": "髪飾りの縁",
   "avatarCustomize.choice.hair": "前髪",
   "avatarCustomize.option.standardHair": "標準",
-  "avatarCustomize.option.parallelHair": "ぱっつん前髪"
+  "avatarCustomize.option.parallelHair": "ぱっつん前髪",
+  "avatarCustomize.tab.paint": "ペイント",
+  "avatarCustomize.paint.brush": "ブラシ",
+  "avatarCustomize.paint.eraser": "消しゴム",
+  "avatarCustomize.paint.size": "太さ",
+  "avatarCustomize.paint.clear": "ペイントを消す",
+  "avatarCustomize.paint.help": "アバターをなぞって描く"
 }

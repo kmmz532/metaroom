@@ -1,4 +1,4 @@
-import { cleanCustomValue, customizationPalette, recolorPixels } from './model.js';
+import { cleanCustomValue, customizationPalette, recolorPixels, stampStroke } from './model.js';
 import { compactVrm } from './vrm-compact.js';
 import { applyShape } from './vrm-shape.js';
 import { cutHairGeometry, hairstyleChoice } from './hairstyle.js';
@@ -90,7 +90,7 @@ async function bakePng(image, mask, recolor) {
     context.imageSmoothingEnabled = true;
     context.drawImage(sourceImage, 0, 0, width, height);
     const pixels = context.getImageData(0, 0, width, height);
-    recolor(pixels.data, maskPixels);
+    recolor(pixels.data, maskPixels, width, height);
     context.putImageData(pixels, 0, 0);
     return await new Promise((resolve, reject) => canvas.toBlob(
       (png) => png ? resolve(png) : reject(new Error('Could not encode VRM texture')), 'image/png'
@@ -101,7 +101,7 @@ async function bakePng(image, mask, recolor) {
   }
 }
 
-async function bakeColors(model, binary, definition, colors, append, encodeTexture) {
+async function bakeColors(model, binary, definition, colors, paint, append, encodeTexture) {
   const { base, target, changed } = customizationPalette(definition.zones, colors);
   const readImage = (index, type) => {
     const { byteOffset = 0, byteLength } = model.bufferViews[index];
@@ -112,7 +112,9 @@ async function bakeColors(model, binary, definition, colors, append, encodeTextu
   ));
   for (const [index, material] of (model.materials ?? []).entries()) {
     const layer = definition.masks?.[material.name];
-    if (!worn.has(index) || !layer?.zones.some((zone) => colors[zone])) continue;
+    const strokes = paint.filter((stroke) => stroke.material === material.name);
+    if (!worn.has(index) || !layer ||
+        (!layer.zones.some((zone) => colors[zone]) && !strokes.length)) continue;
     const legacy = model.extensions.VRM?.materialProperties?.[index]?.textureProperties;
     const baseColor = material.pbrMetallicRoughness?.baseColorTexture;
     const original = model.textures[legacy?._MainTex ?? baseColor?.index];
@@ -121,7 +123,11 @@ async function bakeColors(model, binary, definition, colors, append, encodeTextu
     if (image.mimeType === 'image/ktx2')
       throw new Error('KTX2 textures cannot be recoloured for VRM export');
     const png = await encodeTexture(readImage(image.bufferView, image.mimeType), readImage(layer.view, 'image/png'),
-      (pixels, mask) => recolorPixels(pixels, pixels.slice(), mask, base, target, changed));
+      (pixels, mask, width, height) => {
+        recolorPixels(pixels, pixels.slice(), mask, base, target, changed);
+        const basePixels = pixels.slice();
+        for (const stroke of strokes) stampStroke(pixels, width, height, stroke, basePixels);
+      });
     const source = model.images.length;
     model.images.push({ name: image.name, mimeType: 'image/png', bufferView: append(new Uint8Array(await png.arrayBuffer())) });
     const texture = model.textures.length;
@@ -240,7 +246,7 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
   }
   const hidden = applyShape(model, definition, settings, (index) => views[index], append);
   useFloatUvs(model, binary, append);
-  await bakeColors(model, binary, definition, settings.colors, append, encodeTexture);
+  await bakeColors(model, binary, definition, settings.colors, settings.paint, append, encodeTexture);
   delete model.extras.customize;
   // The thumbnail shows the original outfit; drop it when anything changed.
   if (Object.keys(settings.colors).length || Object.keys(settings.choices).length || settings.hidden.length) {

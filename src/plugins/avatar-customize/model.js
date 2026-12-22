@@ -14,23 +14,25 @@ import { materialsOf } from '@metaroom/avatar/avatar-textures.js';
 import { cutHairGeometry, hairstyleChoice } from './hairstyle.js';
 
 const COLOR = /^#[0-9a-f]{6}$/;
-const MAX_LENGTH = 2000;
+const MAX_LENGTH = 20000;
 const CACHE_TIME = 30000;
 
 // 定義との照合の前に、形式と大きさを確かめる（ほかの参加者から届いた値に使用する）
 export function readCustomValue(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const { colors = {}, choices = {}, hidden = [] } = value;
-  if (!colors || typeof colors !== 'object' || !choices || typeof choices !== 'object' || !Array.isArray(hidden))
+  const { colors = {}, choices = {}, hidden = [], paint = [] } = value;
+  if (!colors || typeof colors !== 'object' || !choices || typeof choices !== 'object' ||
+      !Array.isArray(hidden) || !Array.isArray(paint))
     return null;
-  const clean = { colors, choices, hidden };
+  const clean = { colors, choices, hidden, paint };
   return JSON.stringify(clean).length <= MAX_LENGTH ? clean : null;
 }
 
 // 定義にない項目と、標準と同じ値を除く
 export function cleanCustomValue(definition, value) {
-  const { colors, choices, hidden } = readCustomValue(value) ?? { colors: {}, choices: {}, hidden: [] };
-  const result = { colors: {}, choices: {}, hidden: [] };
+  const { colors, choices, hidden, paint } =
+    readCustomValue(value) ?? { colors: {}, choices: {}, hidden: [], paint: [] };
+  const result = { colors: {}, choices: {}, hidden: [], paint: cleanPaint(paint) };
   for (const { id, color } of definition.zones) {
     const next = Object.hasOwn(colors, id) ? String(colors[id]).toLowerCase() : color;
     if (COLOR.test(next) && next !== color) result.colors[id] = next;
@@ -41,6 +43,66 @@ export function cleanCustomValue(definition, value) {
   }
   result.hidden = definition.toggles.map((t) => t.id).filter((id) => hidden.includes(id));
   return result;
+}
+
+// ペイントのストローク: { material, color, size, points: [[u, v], ...] }
+// color が null のストロークは消しゴム（下の色に戻す）
+export function cleanPaint(paint) {
+  if (!Array.isArray(paint)) return [];
+  const result = [];
+  for (const stroke of paint.slice(0, 200)) {
+    if (!stroke || typeof stroke.material !== 'string' || !Array.isArray(stroke.points)) continue;
+    const color = typeof stroke.color === 'string' ? stroke.color.toLowerCase() : stroke.color;
+    if (color !== null && !COLOR.test(color ?? '')) continue;
+    const size = Math.max(0.002, Math.min(0.1, Number(stroke.size) || 0.02));
+    const points = stroke.points.slice(0, 500)
+      .filter((point) => Array.isArray(point) && point.every((n) => Number.isFinite(n)))
+      .map(([u, v]) => [Math.round(u * 1000) / 1000, Math.round(v * 1000) / 1000]);
+    if (points.length) result.push({ material: stroke.material, color, size, points });
+  }
+  return result;
+}
+
+// ストロークを画像に描く。base は消しゴムで戻す元の画素
+export function stampStroke(data, width, height, stroke, base) {
+  const radius = Math.max(1, stroke.size * width);
+  const color = stroke.color ? rgb(stroke.color) : null;
+  const stamp = (u, v) => {
+    const cx = u * width;
+    const cy = (1 - v) * height;
+    for (let y = Math.floor(cy - radius); y <= cy + radius; y++) {
+      if (y < 0 || y >= height) continue;
+      for (let x = Math.floor(cx - radius); x <= cx + radius; x++) {
+        if (x < 0 || x >= width) continue;
+        const dx = x - cx;
+        const dy = y - cy;
+        if (dx * dx + dy * dy > radius * radius) continue;
+        const i = (y * width + x) * 4;
+        if (color) {
+          data[i] = color[0];
+          data[i + 1] = color[1];
+          data[i + 2] = color[2];
+          data[i + 3] = 255;
+        } else if (base) {
+          data[i] = base[i];
+          data[i + 1] = base[i + 1];
+          data[i + 2] = base[i + 2];
+          data[i + 3] = base[i + 3];
+        }
+      }
+    }
+  };
+  let previous = null;
+  for (const point of stroke.points) {
+    if (previous) {
+      const steps = Math.max(1, Math.ceil(Math.hypot(point[0] - previous[0], point[1] - previous[1]) / (stroke.size / 2)));
+      for (let step = 1; step < steps; step++)
+        stamp(previous[0] + (point[0] - previous[0]) * step / steps,
+          previous[1] + (point[1] - previous[1]) * step / steps);
+    }
+    stamp(point[0], point[1]);
+    previous = point;
+  }
 }
 
 // GLTFLoader の parser から定義を読む。対応していないモデルでは null を返す
@@ -264,19 +326,21 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     layer.texture = null;
     layer.data = null;
     layer.colors = {};
+    layer.strokes = null;
   }
 
-  async function paintLayer(name, source, colors) {
+  async function paintLayer(name, source, colors, strokes) {
     let layer = painted.get(name);
     const before = layer?.colors ?? {};
-    if (source.zones.every((zone) => colors[zone] === before[zone])) return;
+    if (layer && layer.strokes === strokes &&
+        source.zones.every((zone) => colors[zone] === before[zone])) return;
     if (!layer) {
       layer = { colors: {}, data: null, texture: null, targets: collectTargets(name) };
       painted.set(name, layer);
     }
     const original = layer.targets[0]?.original;
     if (!original) return;
-    if (source.zones.every((zone) => !colors[zone])) {
+    if (source.zones.every((zone) => !colors[zone]) && !strokes.length) {
       restoreLayer(layer);
       return;
     }
@@ -289,10 +353,15 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       layer.texture = original.clone();
       layer.texture.source = new THREE.Source(layer.data);
     }
-    const { base, target, changed } = customizationPalette(definition.zones, colors, layer.colors);
+    // 塗り直しとペイントは、元の画素から毎回重ね直す
+    layer.data.data.set(pixels);
+    const { base, target, changed } = customizationPalette(definition.zones, colors, {});
     recolorPixels(layer.data.data, pixels, mask, base, target, changed);
+    const basePixels = new Uint8ClampedArray(layer.data.data);
+    for (const stroke of strokes) stampStroke(layer.data.data, width, height, stroke, basePixels);
     layer.texture.needsUpdate = true;
     layer.colors = { ...colors };
+    layer.strokes = strokes;
     if (fresh) for (const { material, key } of layer.targets) material[key] = layer.texture;
   }
 
@@ -301,7 +370,7 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       const next = value;
       for (const [name, source] of definition.layers) {
         if (disposed) return;
-        await paintLayer(name, source, next.colors);
+        await paintLayer(name, source, next.colors, next.paint.filter((stroke) => stroke.material === name));
       }
       shown = next;
       // Texture decoding can finish after the input frame has been rendered.

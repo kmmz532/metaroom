@@ -1,5 +1,6 @@
 // 標準アバターのカスタマイズの画面。画面の端に開き、アバターを正面から見ながら変更する。
 // 背景のドラッグで視点を回せる。変更はその場で反映・保存する
+import * as THREE from 'three';
 import { createColorWheel } from './color-wheel.js';
 import { wornZones } from './model.js';
 import { createElement as el } from '../../util.js';
@@ -23,7 +24,10 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   function change(edit) {
     if (avatar.customization?.definition !== definition) return;
     const { value } = customization;
-    const next = { colors: { ...value.colors }, choices: { ...value.choices }, hidden: [...value.hidden] };
+    const next = {
+      colors: { ...value.colors }, choices: { ...value.choices },
+      hidden: [...value.hidden], paint: [...(value.paint ?? [])]
+    };
     edit(next);
     customization.set(next);
     refresh();
@@ -128,7 +132,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     delete value.colors[selected.id];
   });
   const resetAll = resetButton('resetAll', (value) => {
-    Object.assign(value, { colors: {}, choices: {}, hidden: [] });
+    Object.assign(value, { colors: {}, choices: {}, hidden: [], paint: [] });
   });
   refreshers.push(() => {
     const { value } = customization;
@@ -139,12 +143,34 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   wheel.element.append(resetColor);
   colors.append(zones, wheel.element);
 
+  // ---- ペイント ----
+  const paintPanel = el('div', 'side-dialog-panel');
+  let brushColor = '#ff5577';
+  let brushSize = 0.02;
+  let erasing = false;
+  const paintWheel = createColorWheel({
+    labels: { hue: text('hue'), tone: text('tone'), code: text('code') },
+    onInput: (color) => { brushColor = color; erasing = false; refresh(); }
+  });
+  paintWheel.set(brushColor);
+  const paintTools = el('div', 'side-dialog-choices');
+  addButton(paintTools, [text('paint.brush')], () => { erasing = false; refresh(); }, () => !erasing);
+  addButton(paintTools, [text('paint.eraser')], () => { erasing = true; refresh(); }, () => erasing);
+  const sizeInput = el('input', '', { type: 'range', min: '0.005', max: '0.06', step: '0.005' });
+  sizeInput.value = String(brushSize);
+  sizeInput.setAttribute('aria-label', text('paint.size'));
+  sizeInput.addEventListener('input', () => { brushSize = Number(sizeInput.value); });
+  const clearPaint = el('button', 'btn', { type: 'button', textContent: text('paint.clear') });
+  clearPaint.addEventListener('click', () => change((value) => { value.paint = []; }));
+  paintPanel.append(el('p', '', { textContent: text('paint.help') }), paintTools, sizeInput, paintWheel.element, clearPaint);
+
   // ---- 「服装」と「色」の切り替え ----
   const tabs = el('div', 'side-dialog-tabs');
   let shown = colors;
   for (const [key, panel] of [
     ['tab.colors', colors],
-    ['tab.outfit', outfit]
+    ['tab.outfit', outfit],
+    ['tab.paint', paintPanel]
   ]) {
     addButton(
       tabs,
@@ -190,8 +216,56 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     });
     actions.append(save, status);
   }
-  body.append(tabs, colors, outfit, actions);
+  body.append(tabs, colors, outfit, paintPanel, actions);
   refresh();
+
+  const raycaster = new THREE.Raycaster();
+  let stroke = null;
+  const paintAt = (event) => {
+    if (!view?.camera || !avatar.root) return false;
+    const pointer = new THREE.Vector2(
+      (event.clientX / window.innerWidth) * 2 - 1,
+      -(event.clientY / window.innerHeight) * 2 + 1);
+    raycaster.setFromCamera(pointer, view.camera);
+    const hit = raycaster.intersectObject(avatar.root, true)
+      .find((entry) => entry.uv && entry.object.visible);
+    if (!hit) return false;
+    const material = Array.isArray(hit.object.material)
+      ? hit.object.material[hit.face?.materialIndex ?? 0] : hit.object.material;
+    const name = (material?.name || '').replace(/ \(Outline\)$/, '');
+    if (!definition.layers.has(name)) return false;
+    const point = [hit.uv.x, hit.uv.y];
+    if (!stroke || stroke.material !== name) {
+      stroke = { material: name, color: erasing ? null : brushColor, size: brushSize, points: [point] };
+      change((value) => { value.paint = [...value.paint, stroke]; });
+    } else {
+      stroke.points.push(point);
+      change((value) => { value.paint = [...value.paint.slice(0, -1), stroke]; });
+    }
+    return true;
+  };
+  const onPaintDown = (event) => {
+    if (shown !== paintPanel || event.button !== 0) return;
+    if (event.target.closest?.('.side-dialog, button, input')) return;
+    if (paintAt(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  const onPaintMove = (event) => {
+    if (!stroke || !(event.buttons & 1)) return;
+    paintAt(event);
+    event.stopPropagation();
+  };
+  const onPaintUp = () => { stroke = null; };
+  window.addEventListener('pointerdown', onPaintDown, true);
+  window.addEventListener('pointermove', onPaintMove, true);
+  window.addEventListener('pointerup', onPaintUp, true);
+  dialog.onDialogClose(() => {
+    window.removeEventListener('pointerdown', onPaintDown, true);
+    window.removeEventListener('pointermove', onPaintMove, true);
+    window.removeEventListener('pointerup', onPaintUp, true);
+  });
 
   const title=t('avatarCustomize.title', { name: avatar.name });
   if(!view)return dialog.openDialog('avatar-customize',title,body);
