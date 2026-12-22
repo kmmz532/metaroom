@@ -22,7 +22,7 @@ The installer adds UniVRM 0.128.1 and the Metaroom exporter. Git for Windows mus
 export const lang = {
   ja_jp: {
     'avatarExportForVrc.title': 'VRChat向けに書き出す',
-    'avatarExportForVrc.instructions': 'PC版またはQuest版のUnity導入ZIPを保存します。付属のPowerShellインストーラーでVCCにMetaroom Avatarテンプレートを追加できます。テンプレートから作成したプロジェクトでは、SDKとUniVRMの準備が済んだ状態でアバターを書き出せます。',
+    'avatarExportForVrc.instructions': 'PC版またはQuest版のUnity導入ZIPを保存します。付属のインストーラーを実行してVCCにMetaroom Avatarテンプレートを追加できます。テンプレートから作成したプロジェクトでは、SDKとUniVRMの準備が済んだ状態でアバターを書き出せます。',
     'avatarExportForVrc.save': 'PC版 Unity導入ZIPを保存',
     'avatarExportForVrc.saveQuest': 'Quest版 Unity導入ZIPを保存（見た目固定）',
     'avatarExportForVrc.busy': 'ZIPを準備しています…',
