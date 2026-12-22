@@ -968,7 +968,9 @@ namespace MetaRoom
                     var shadeColor = material.HasProperty("_ShadeColor") ? material.GetColor("_ShadeColor") : Color.white;
                     var rimTexture = material.HasProperty("_RimTexture") ? material.GetTexture("_RimTexture") : null;
                     var sphereAdd = material.HasProperty("_SphereAdd") ? material.GetTexture("_SphereAdd") : null;
-                    var uvAnimMask = material.HasProperty("_UvAnimMaskTexture") ? material.GetTexture("_UvAnimMaskTexture") : null;
+                    var uvAnimMask = material.HasProperty("_UvAnimMaskTexture")
+                        ? material.GetTexture("_UvAnimMaskTexture") : null;
+                    if (!uvAnimMask) uvAnimMask = Texture2D.whiteTexture;
                     var uvAnimScrollX = material.HasProperty("_UvAnimScrollX") ? material.GetFloat("_UvAnimScrollX") : 0f;
                     var uvAnimScrollY = material.HasProperty("_UvAnimScrollY") ? material.GetFloat("_UvAnimScrollY") : 0f;
                     var uvAnimRotation = material.HasProperty("_UvAnimRotation") ? material.GetFloat("_UvAnimRotation") : 0f;
@@ -1096,7 +1098,9 @@ namespace MetaRoom
         }};
         float2 AnimateMToonUv(float2 uv, float mask)
         {{
-            float angle = _UvAnimRotation * _Time.y * mask;
+            // MToon stores rotation speed in turns per second.
+            const float TwoPi = 6.28318530718;
+            float angle = _UvAnimRotation * TwoPi * _Time.y * mask;
             float sine = sin(angle);
             float cosine = cos(angle);
             float2 centered = uv - 0.5;
