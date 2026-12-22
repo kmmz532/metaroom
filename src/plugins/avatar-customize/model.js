@@ -334,27 +334,34 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     for (const material of materialsOf(hair)) material.needsUpdate = true;
   }
   // Blunt bangs are a separate mesh clipped from the original fringe.
+  // It is only created while the style is selected, so the standard
+  // hairstyle never carries it.
   let bangs = null;
-  if (hair?.isMesh && definition.choices.some((choice) => choice.id === 'hair')) {
-    const geometry = originalGeometry;
-    const attributes = {};
-    for (const [name, attribute] of Object.entries(geometry.attributes))
-      attributes[name] = { array: attribute.array, itemSize: attribute.itemSize };
-    const cut = cutBangsGeometry(
-      geometry.attributes.position.array, geometry.index.array, attributes);
-    const bangsGeometry = new THREE.BufferGeometry();
-    for (const [name, { array, itemSize }] of Object.entries(cut.attributes))
-      bangsGeometry.setAttribute(name, new THREE.BufferAttribute(
-        name === 'skinIndex' ? new Uint16Array(array) : array, itemSize));
-    bangsGeometry.setIndex(new THREE.BufferAttribute(cut.index, 1));
-    bangs = new THREE.SkinnedMesh(bangsGeometry, hair.material);
-    bangs.name = 'Bangs';
-    bangs.frustumCulled = false;
-    if (hair.isSkinnedMesh) bangs.bind(hair.skeleton, hair.bindMatrix);
-    hair.parent?.add(bangs);
-  }
   const applyBangs = (next) => {
-    if (bangs) bangs.visible = (next.choices.hair ?? 'standardHair') === 'parallelHair';
+    const wanted = (next.choices.hair ?? 'standardHair') === 'parallelHair' &&
+      hair?.isMesh && definition.choices.some((choice) => choice.id === 'hair');
+    if (wanted && !bangs) {
+      const geometry = originalGeometry;
+      const attributes = {};
+      for (const [name, attribute] of Object.entries(geometry.attributes))
+        attributes[name] = { array: attribute.array, itemSize: attribute.itemSize };
+      const cut = cutBangsGeometry(
+        geometry.attributes.position.array, geometry.index.array, attributes);
+      const bangsGeometry = new THREE.BufferGeometry();
+      for (const [name, { array, itemSize }] of Object.entries(cut.attributes))
+        bangsGeometry.setAttribute(name, new THREE.BufferAttribute(
+          name === 'skinIndex' ? new Uint16Array(array) : array, itemSize));
+      bangsGeometry.setIndex(new THREE.BufferAttribute(cut.index, 1));
+      bangs = new THREE.SkinnedMesh(bangsGeometry, hair.material);
+      bangs.name = 'Bangs';
+      bangs.frustumCulled = false;
+      if (hair.isSkinnedMesh) bangs.bind(hair.skeleton, hair.bindMatrix);
+      hair.parent?.add(bangs);
+    } else if (!wanted && bangs) {
+      bangs.parent?.remove(bangs);
+      bangs.geometry.dispose();
+      bangs = null;
+    }
   };
   applyShape(value);
   applyBangs(value);
