@@ -194,25 +194,47 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
   // same way.
   const hairNode = model.nodes.find((node) => node.name === 'Hair' && node.mesh !== undefined);
   const cutPrimitive = (primitive) => {
-    const sourceView = new DataView(binary.buffer, binary.byteOffset);
-    const readAttribute = (name) => {
-      const accessor = model.accessors[primitive.attributes[name]];
-      const view = model.bufferViews[accessor.bufferView];
-      const offset = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+    const sourceView = new DataView(binary.buffer, binary.byteOffset, binary.byteLength);
+    const readAccessor = (accessor, { floatOnly = false } = {}) => {
       const itemSize = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[accessor.type];
-      const componentSize = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }[accessor.componentType];
+      const componentSize = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 }[accessor.componentType];
+      if (!itemSize || !componentSize || accessor.sparse)
+        throw new Error('Unsupported sparse or invalid hair vertex accessor');
+      if (floatOnly && accessor.componentType !== 5126)
+        throw new Error('Hair morph target accessors must use Float32');
+      const view = model.bufferViews[accessor.bufferView];
       const stride = view.byteStride ?? itemSize * componentSize;
+      if (stride < itemSize * componentSize)
+        throw new Error('Invalid hair vertex attribute byteStride');
+      const offset = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
       const array = new Float32Array(accessor.count * itemSize);
+      const read = {
+        5120: (at) => sourceView.getInt8(at),
+        5121: (at) => sourceView.getUint8(at),
+        5122: (at) => sourceView.getInt16(at, true),
+        5123: (at) => sourceView.getUint16(at, true),
+        5125: (at) => sourceView.getUint32(at, true),
+        5126: (at) => sourceView.getFloat32(at, true)
+      }[accessor.componentType];
+      const max = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535, 5125: 4294967295 }[accessor.componentType];
       for (let i = 0; i < accessor.count; i++)
         for (let k = 0; k < itemSize; k++) {
           const at = offset + i * stride + k * componentSize;
-          array[i * itemSize + k] = accessor.componentType === 5126
-            ? sourceView.getFloat32(at, true)
-            : accessor.componentType === 5121
-              ? sourceView.getUint8(at) / (accessor.normalized ? 255 : 1)
-              : sourceView.getUint16(at, true);
+          let value = read(at);
+          if (accessor.normalized && accessor.componentType !== 5126)
+            value = accessor.componentType === 5120 || accessor.componentType === 5122
+              ? Math.max(value / max, -1)
+              : value / max;
+          array[i * itemSize + k] = value;
         }
       return { array, itemSize, count: accessor.count };
+    };
+    const readAttribute = (name) => {
+      const accessor = model.accessors[primitive.attributes[name]];
+      if (name.startsWith('JOINTS_') &&
+          (![5121, 5123].includes(accessor.componentType) || accessor.normalized))
+        throw new Error('Hair joint indices must use non-normalized Uint8 or Uint16');
+      return readAccessor(accessor);
     };
     const attributes = {};
     for (const name of Object.keys(primitive.attributes)) attributes[name] = readAttribute(name);
@@ -220,11 +242,18 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
     const indexAccessor = model.accessors[primitive.indices];
     const indexView = model.bufferViews[indexAccessor.bufferView];
     const indexOffset = (indexView.byteOffset ?? 0) + (indexAccessor.byteOffset ?? 0);
+    const indexReaders = {
+      5121: (at) => sourceView.getUint8(at),
+      5123: (at) => sourceView.getUint16(at, true),
+      5125: (at) => sourceView.getUint32(at, true)
+    };
+    const readIndex = indexReaders[indexAccessor.componentType];
+    if (!readIndex || indexAccessor.sparse)
+      throw new Error('Unsupported hair index accessor');
+    const indexSize = { 5121: 1, 5123: 2, 5125: 4 }[indexAccessor.componentType];
     const indices = new Uint32Array(indexAccessor.count);
     for (let i = 0; i < indexAccessor.count; i++)
-      indices[i] = indexAccessor.componentType === 5125
-        ? sourceView.getUint32(indexOffset + i * 4, true)
-        : sourceView.getUint16(indexOffset + i * 2, true);
+      indices[i] = readIndex(indexOffset + i * indexSize);
     const appendAccessor = (data, type = 'VEC3', componentType = 5126, bounds = false) => {
       const accessor = {
         bufferView: append(new Uint8Array(data.buffer, data.byteOffset, data.byteLength)),
@@ -259,15 +288,12 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
         const remapped = {};
         for (const [name, accessorIndex] of Object.entries(target)) {
           const accessor = model.accessors[accessorIndex];
-          const view = model.bufferViews[accessor.bufferView];
-          const offset = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
-          const itemSize = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[accessor.type];
-          const stride = view.byteStride ?? itemSize * 4;
+          const { array: sourceValues, itemSize } = readAccessor(accessor, { floatOnly: true });
           const array = new Float32Array(cut.mapping.length * itemSize);
           cut.mapping.forEach(([source, end, t], i) => {
             for (let k = 0; k < itemSize; k++) {
-              const from = sourceView.getFloat32(offset + source * stride + k * 4, true);
-              const to = sourceView.getFloat32(offset + end * stride + k * 4, true);
+              const from = sourceValues[source * itemSize + k];
+              const to = sourceValues[end * itemSize + k];
               array[i * itemSize + k] = from + (to - from) * t;
             }
           });
