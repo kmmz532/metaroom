@@ -404,10 +404,11 @@ namespace MetaRoom
                         Debug.Log("Metaroom generated the VRChat avatar at " + folder +
                             (builderOpened ? " and opened the VRChat SDK Control Panel." :
                             ". Open VRChat SDK Control Panel from the VRChat SDK menu to upload."));
-                        EditorUtility.DisplayDialog("Metaroom VRChat Export",
-                            "Avatar generated. The scene is open and the avatar is selected.\\n\\n" +
-                            "Next: sign in to VRChat in the SDK Control Panel, check the avatar, then choose Build & Publish.",
-                            "OK");
+                        if (showCompletionDialog)
+                            EditorUtility.DisplayDialog("Metaroom VRChat Export",
+                                "Avatar generated. The scene is open and the avatar is selected.\\n\\n" +
+                                "Next: sign in to VRChat in the SDK Control Panel, then use MetaRoom → Upload Selected Avatar (Current Platform).",
+                                "OK");
                     }
                     else
                     {

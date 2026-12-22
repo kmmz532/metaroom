@@ -574,6 +574,8 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(source.includes('MetaRoom/Generate PC + Quest Avatars'));
   assert.ok(source.includes('Generate(pcInput, true, false)'));
   assert.ok(source.includes('Generate(questInput, true, true)'));
+  assert.ok(source.includes('if (showCompletionDialog)'));
+  assert.ok(source.includes('MetaRoom → Upload Selected Avatar (Current Platform)'));
   assert.ok(source.includes('The matching Quest JSON was not found'));
   assert.ok(source.includes('MetaRoom/Upload Selected Avatar (Current Platform)'));
   const plugin = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/index.js', import.meta.url), 'utf8');
