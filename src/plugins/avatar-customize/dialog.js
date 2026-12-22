@@ -292,7 +292,10 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     event.stopPropagation();
   };
   const onPaintUp = () => {
-    if (stroke) change((value) => { value.paint = [...value.paint.slice(0, -1), stroke]; });
+    if (stroke) {
+      console.warn('[paint] stroke', stroke.material, stroke.color, stroke.mode ?? 'normal', stroke.points.length);
+      change((value) => { value.paint = [...value.paint.slice(0, -1), stroke]; });
+    }
     stroke = null;
     lastPaintAt = null;
   };

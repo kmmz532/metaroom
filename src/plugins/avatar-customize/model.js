@@ -398,6 +398,7 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     }
     layer.stamped = { key: prefixKey, colorKey, points: last?.points.length ?? 0 };
     layer.texture.needsUpdate = true;
+    if (strokes.length) console.warn('[paint] layer', name, layer.targets.map(({key}) => key), strokes.length);
     layer.colors = { ...colors };
     layer.strokes = strokes;
     if (fresh) for (const { material, key } of layer.targets) material[key] = layer.texture;
