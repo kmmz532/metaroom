@@ -23,7 +23,7 @@ const packageReadme = `# Metaroom VRChat Exporter
 ## Recommended first-time setup
 
 1. Extract this ZIP.
-2. Run Install-MetaroomVccTemplate.ps1 with PowerShell. It copies the official VCC Avatar template, adds the Metaroom exporter and configures UniVRM 0.128.1 in the new project's manifest.
+2. Double-click Install-MetaroomVccTemplate.bat. It copies the official VCC Avatar template, adds the Metaroom exporter and configures UniVRM 0.128.1 in the new project's manifest.
 3. Restart VRChat Creator Companion and create a project using **Metaroom Avatar Project**.
 4. Open the project in Unity 2022.3.22f1. VCC supplies the VRChat Avatars SDK; the project manifest installs UniVRM.
 
