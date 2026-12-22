@@ -79,10 +79,8 @@ export default function avatarExportForVrc({ player: { avatar } }) {
             });
             const basename = safeName(name);
             const folder = `Metaroom_${basename}`;
-            const vrmBinary = Uint8Array.from(atob(result.vrm), (character) => character.charCodeAt(0));
             const files = [
               { name: `${folder}/${basename}${quest ? '-quest' : ''}.metaroom-vrc.json`, data: JSON.stringify(result) },
-              { name: `${folder}/Avatar.vrm`, data: vrmBinary },
               { name: `${folder}/Install-MetaroomVccTemplate.ps1`, data: vccTemplateInstaller },
               { name: `${folder}/Install-MetaroomVccTemplate.bat`, data: vccTemplateLauncher },
               { name: `${folder}/MetaroomExporter/Editor/MetaroomVrcExporter.cs`, data: exporterSource },
