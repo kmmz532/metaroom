@@ -55,8 +55,7 @@
   "avatarCustomize.zone.clipWindow": "髪飾り（窓）",
   "avatarCustomize.zone.clipBase": "髪飾りの地色",
   "avatarCustomize.zone.clipLine": "髪飾りの縁",
-  "avatarCustomize.choice.hair": "髪型",
+  "avatarCustomize.choice.hair": "前髪",
   "avatarCustomize.option.standardHair": "標準",
-  "avatarCustomize.option.girlHair": "女の子",
-  "avatarCustomize.option.boyHair": "男の子"
-}\n
+  "avatarCustomize.option.parallelHair": "平行前髪"
+}

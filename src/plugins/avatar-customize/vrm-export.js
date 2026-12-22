@@ -186,8 +186,8 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
       }))
     ];
     mesh.extras = { ...mesh.extras, targetNames: [...(mesh.extras?.targetNames ?? []), ...HAIRSTYLE_MORPHS] };
-    mesh.weights = [...(mesh.weights ?? []), 0, 0, 0];
-    hairNode.weights = [...(hairNode.weights ?? []), 0, 0, 0];
+    mesh.weights = [...(mesh.weights ?? []), ...HAIRSTYLE_MORPHS.map(() => 0)];
+    hairNode.weights = [...(hairNode.weights ?? []), ...HAIRSTYLE_MORPHS.map(() => 0)];
   }
   const hidden = applyShape(model, definition, settings, (index) => views[index], append);
   useFloatUvs(model, binary, append);
