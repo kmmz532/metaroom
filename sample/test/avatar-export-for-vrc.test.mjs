@@ -249,10 +249,9 @@ test('VRChat plan rejects appearance layers that would explode into too many Ani
 test('VRChat plan reserves face-expression sync budget before allocating colour controls', () => {
   const definition = {
     zones: [{ id: 'hair', color: '#ffffff' }, { id: 'skin', color: '#ffffff' }],
-    choices: Array.from({ length: 30 }, (_, i) => ({
-      id: `choice${i}`, value: 'a', options: [{ id: 'a' }, { id: 'b' }]
-    })),
-    toggles: [], masks: { material: { zones: ['hair', 'skin'] } }
+    choices: [],
+    toggles: Array.from({ length: 240 }, (_, i) => ({ id: `part${i}`, nodes: [] })),
+    masks: { material: { zones: ['hair', 'skin'] } }
   };
   const withoutFace = createVrcPlan(definition, {}, (_, item) => item.id);
   const withFace = createVrcPlan(definition, {}, (_, item) => item.id, { reservedBits: 8 });
@@ -260,10 +259,8 @@ test('VRChat plan reserves face-expression sync budget before allocating colour 
   assert.equal(withFace.colors.length, 1);
   assert.throws(() => createVrcPlan({
     ...definition,
-    choices: Array.from({ length: 32 }, (_, i) => ({
-      id: `choice${i}`, value: 'a', options: [{ id: 'a' }, { id: 'b' }]
-    }))
-  }, {}, (_, item) => item.id, { reservedBits: 8 }), /need 264 expression-parameter bits/);
+    toggles: Array.from({ length: 249 }, (_, i) => ({ id: `part${i}`, nodes: [] }))
+  }, {}, (_, item) => item.id, { reservedBits: 8 }), /need 257 expression-parameter bits/);
 });
 
 test('VRChat plan rejects expression parameters over the 256-bit budget', () => {
