@@ -472,7 +472,7 @@ test('VRChat exporter warns when converting MToon surface materials', async () =
   assert.match(source, /var bumpMap = material\.HasProperty\("_BumpMap"\)/);
   assert.match(source, /material\.SetTexture\("_BumpMap", bumpMap\)/);
   assert.match(source, /_BumpMap \(""Normal Map"", 2D\)/);
-  assert.match(source, /UnpackScaleNormal\(tex2D\(_BumpMap, IN\.uv_BumpMap\), _BumpScale\)/);
+  assert.match(source, /UnpackScaleNormal\(tex2D\(_BumpMap, bumpUv\), _BumpScale\)/);
   assert.match(source, /var emissionMap = material\.HasProperty\("_EmissionMap"\)/);
   assert.match(source, /material\.SetTexture\("_EmissionMap", emissionMap\)/);
   assert.match(source, /material\.SetTexture\("_ShadeTexture", shadeTexture\)/);
@@ -480,7 +480,7 @@ test('VRChat exporter warns when converting MToon surface materials', async () =
   assert.match(source, /struct SurfaceOutputToon/);
   assert.match(source, /float3 viewDir; INTERNAL_DATA/);
   assert.match(source, /WorldNormalVector\(IN, o\.Normal\)/);
-  assert.match(source, /o\.Shade = tex2D\(_ShadeTexture, IN\.uv_ShadeTexture\)\.rgb \* _ShadeColor\.rgb/);
+  assert.match(source, /o\.Shade = tex2D\(_ShadeTexture, shadeUv\)\.rgb \* _ShadeColor\.rgb/);
   assert.match(source, /half3 shade = lerp\(s\.Shade, fixed3\(1,1,1\), toon\)/);
   assert.match(source, /var rimTexture = material\.HasProperty\("_RimTexture"\)/);
   assert.match(source, /material\.SetTexture\("_RimTexture", rimTexture\)/);
