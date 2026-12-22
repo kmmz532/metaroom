@@ -249,23 +249,19 @@ test('ペイントは近くの別の UV 島（後ろ髪や小さい島）へに�
   assert.equal(mask.reachable(0.41, 0.5, 0.49, 0.5, 0.1), true);
 });
 
-test('UV が線や点に潰れた部品も塗れる', () => {
-  // 高さだけで色を決める髪の房は UV が縦線に、一色の破片は点に潰れる。
-  // 面積がないため中心判定から外れ、その部品だけ塗れなくなっていた
-  const line = [0.91, 0.83, 0.91, 0.87, 0.91, 0.85];
-  const point = [0.2, 0.2, 0.2, 0.2, 0.2, 0.2];
+test('共有画素と潰れた部品は塗らない（別の場所まで色がつくため）', () => {
+  const square = (x0, y0, x1, y1) => [x0, y0, x1, y0, x0, y1, x1, y0, x1, y1, x0, y1];
+  // 同じ場所を共有する2つの部品と、点に潰れた部品
+  const triangles = [...square(0.4, 0.4, 0.6, 0.6), ...square(0.45, 0.45, 0.65, 0.65),
+    0.2, 0.2, 0.2, 0.2, 0.2, 0.2];
   const width = 100;
   const height = 100;
-  const mask = createUvIslandMask([...line, ...point], width, height);
+  const mask = createUvIslandMask(triangles, width, height);
   const data = new Uint8ClampedArray(width * height * 4);
   stampStroke(data, width, height,
-    { material: 'hair', color: '#ff0000', size: 0.02, points: [[0.91, 0.85]] }, null, mask);
-  stampStroke(data, width, height,
-    { material: 'hair', color: '#0000ff', size: 0.02, points: [[0.2, 0.2]] }, null, mask);
-  const at = (x, y, channel) => data[(y * width + x) * 4 + channel];
-  assert.equal(at(91, 85, 0), 255); // 線の上の画素が塗れる
-  assert.equal(at(20, 20, 2), 255); // 点の画素が塗れる
-  assert.equal(mask.reachable(0.91, 0.84, 0.91, 0.86), true);
+    { material: 'hair', color: '#ff0000', size: 0.05, points: [[0.5, 0.5], [0.2, 0.2]] }, null, mask);
+  assert.equal(data[(50 * width + 50) * 4], 0); // 共有画素は塗らない
+  assert.equal(data[(20 * width + 20) * 4], 0); // 潰れた部品も塗らない
 });
 
 test('色環の色は、カラーコードと相互に変換できる', () => {

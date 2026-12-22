@@ -81,8 +81,9 @@ export function cleanPaint(paint) {
 // 島（UV の辺でつながった三角形のまとまり）ごとに画素を色分けして
 // おき、塗るときは中心と同じ島の画素だけを許可する。島の外の余白は
 // にじみ防止に2画素だけ許す（ほかの島の画素は含めない）。
-// 同じ画素を共有する島同士はテクスチャ上分離できないため、その画素は
-// 両方に効く。
+// 同じ画素を共有する島同士はテクスチャ上分離できない。そこを塗ると
+// 別の場所まで色がつくため、共有画素は塗らない（再生成したアバターで
+// 場所が分かれるまでの安全策）。線や点に潰れた部品も同じ理由で塗らない。
 // 画素の色分けは最初に一度だけ行う。塗るたびに島をたどると、髪の
 // ように三角形が多い材質ではスマホで固まってしまう。
 export function createUvIslandMask(triangles, width, height) {
@@ -152,57 +153,22 @@ export function createUvIslandMask(triangles, width, height) {
         grid.get(key).push(i);
       }
   });
-  // UV が線や点に潰れた三角形（高さだけで色を決める髪の房など）は
-  // 面積がなく contains では見つからない。そのままだとその部品だけ
-  // 塗れなくなるので、線分・点の上にある点も当たったことにする
-  const onCollapsed = (t, u, v) => {
-    const [ax, ay, bx, by, cx, cy] = t;
-    const den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
-    if (Math.abs(den) >= 1e-12) return false;
-    const px = u * width;
-    const py = v * height;
-    for (const [x1, y1, x2, y2] of [[ax, ay, bx, by], [bx, by, cx, cy], [cx, cy, ax, ay]]) {
-      const dx = (x2 - x1) * width;
-      const dy = (y2 - y1) * height;
-      const length2 = dx * dx + dy * dy;
-      const s = length2 ? Math.max(0, Math.min(1, ((px - x1 * width) * dx + (py - y1 * height) * dy) / length2)) : 0;
-      if (Math.hypot(px - (x1 * width + dx * s), py - (y1 * height + dy * s)) <= 1.5) return true;
-    }
-    return false;
-  };
   const triangleAt = (u, v) => {
     const candidates = grid.get(Math.floor(u / CELL) * 1000 + Math.floor(v / CELL)) ?? [];
-    return candidates.find((i) => contains(tris[i], u, v)) ??
-      candidates.find((i) => onCollapsed(tris[i], u, v)) ?? -1;
+    return candidates.find((i) => contains(tris[i], u, v)) ?? -1;
   };
   const islandAt = (u, v) => {
     const i = triangleAt(u, v);
     return i < 0 ? -1 : islandOf[i];
   };
   // 画素ごとの島番号。-1 はどの島にも属さない余白、-2 は複数の島が
-  // 同じ画素を共有している（分離できないので両方から塗れる）
+  // 同じ画素を共有している（分離できないので塗らない）
   const pixelIsland = new Int32Array(width * height).fill(-1);
   // 三角形を1行ずつ塗る（画素ごとに内外判定するとスマホで固まる）
   tris.forEach((t, i) => {
     const island = islandOf[i];
     const px = [t[0] * width, t[2] * width, t[4] * width];
     const py = [t[1] * height, t[3] * height, t[5] * height];
-    // 線や点に潰れた三角形は行の塗りでは画素が残らないことがある。
-    // 辺の上の画素をその島のものとして登録する
-    const area2 = Math.abs((px[1] - px[0]) * (py[2] - py[0]) - (py[1] - py[0]) * (px[2] - px[0]));
-    if (area2 < 1) {
-      for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
-        const steps = Math.max(1, Math.ceil(Math.hypot(px[b] - px[a], py[b] - py[a])));
-        for (let s = 0; s <= steps; s++) {
-          const x = Math.floor(px[a] + (px[b] - px[a]) * s / steps);
-          const y = Math.floor(py[a] + (py[b] - py[a]) * s / steps);
-          if (x < 0 || x >= width || y < 0 || y >= height) continue;
-          const at = y * width + x;
-          if (pixelIsland[at] === -1) pixelIsland[at] = island;
-          else if (pixelIsland[at] !== island) pixelIsland[at] = -2;
-        }
-      }
-    }
     const y0 = Math.max(0, Math.floor(Math.min(...py)));
     const y1 = Math.min(height - 1, Math.ceil(Math.max(...py)));
     for (let y = y0; y <= y1; y++) {
@@ -250,7 +216,7 @@ export function createUvIslandMask(triangles, width, height) {
         for (let x = x0; x <= x1; x++) {
           if (Math.hypot(x - cx, y - cy) > radiusPx) continue;
           const at = y * width + x;
-          if (pixelIsland[at] === island || pixelIsland[at] === -2) result.add(at);
+          if (pixelIsland[at] === island) result.add(at);
         }
       // 島の外の余白を2画素だけ含める（縮小表示で縁がにじまないように）。
       // ほかの島の画素は含めない
