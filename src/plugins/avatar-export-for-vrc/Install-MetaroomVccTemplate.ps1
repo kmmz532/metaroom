@@ -11,9 +11,6 @@ $templatesRoot = Join-Path $vccRoot "Templates"
 $templatePath = Join-Path $templatesRoot "MetaroomAvatar"
 $exporterSource = Join-Path $PSScriptRoot "UnityPackage\Editor\MetaroomVrcExporter.cs"
 
-if (-not (Test-Path $sourceTemplate -PathType Container)) {
-    throw "VCC Avatar template was not found. Launch VRChat Creator Companion once and install or update the Avatar template, then run this installer again. Expected: $sourceTemplate"
-}
 if (-not (Test-Path $exporterSource -PathType Leaf)) {
     throw "Metaroom exporter source was not found next to this installer: $exporterSource"
 }
@@ -42,6 +39,10 @@ if (-not [string]::IsNullOrWhiteSpace($ProjectPath)) {
     Write-Host "Project: $projectRoot"
     Write-Host "Open or restart Unity so it can resolve UniVRM 0.128.1 and compile the exporter."
     exit 0
+}
+
+if (-not (Test-Path $sourceTemplate -PathType Container)) {
+    throw "VCC Avatar template was not found. Launch VRChat Creator Companion once and install or update the Avatar template, then run this installer again. Expected: $sourceTemplate"
 }
 
 New-Item -ItemType Directory -Force -Path $templatesRoot | Out-Null
