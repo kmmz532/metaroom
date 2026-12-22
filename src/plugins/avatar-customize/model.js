@@ -389,9 +389,9 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     const basePixels = layer.basePixels;
     // 最後のストロークが伸びただけなら、増えた分だけ描く（塗りながら見えるように）
     const last = strokes.at(-1);
-    const prefixKey = JSON.stringify(strokes.slice(0, -1)) +
-      (last ? JSON.stringify({ ...last, points: last.points.slice(0, 1) }) : '');
-    const incremental = !fresh && layer.stamped?.key === prefixKey &&
+    // 同一性で判定する（全ストロークのJSON化は塗るほど重くなる）
+    const incremental = !fresh && layer.stamped?.stroke === last &&
+      layer.stamped.count === strokes.length &&
       layer.stamped.colorKey === colorKey && last && layer.stamped.points <= last.points.length;
     if (incremental) {
       const tail = { ...last, points: last.points.slice(Math.max(0, layer.stamped.points - 1)) };
@@ -400,7 +400,7 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       layer.data.data.set(basePixels);
       for (const stroke of strokes) stampStroke(layer.data.data, width, height, stroke, basePixels);
     }
-    layer.stamped = { key: prefixKey, colorKey, points: last?.points.length ?? 0 };
+    layer.stamped = { stroke: last, count: strokes.length, colorKey, points: last?.points.length ?? 0 };
     layer.texture.needsUpdate = true;
     if (strokes.length) console.warn('[paint] layer', name, layer.targets.map(({key}) => key), strokes.length);
     layer.colors = { ...colors };

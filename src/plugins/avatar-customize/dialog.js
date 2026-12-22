@@ -292,8 +292,18 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     }
   };
   let lastPaintAt = null;
+  let pendingMove = null;
   const onPaintMove = (event) => {
     if (!stroke || !(event.buttons & 1)) return;
+    // フレーム単位にまとめる（moveごとの判定は重い）
+    pendingMove = event;
+    if (onPaintMove.scheduled) { event.preventDefault(); return; }
+    onPaintMove.scheduled = true;
+    requestAnimationFrame(() => {
+      onPaintMove.scheduled = false;
+      const event = pendingMove;
+      pendingMove = null;
+      if (!event || !stroke) return;
     // 細い部位（髪など）でも途切れないよう、画面上で細かく補間する
     if (lastPaintAt) {
       const steps = Math.ceil(Math.hypot(event.clientX - lastPaintAt.x, event.clientY - lastPaintAt.y) / 24);
@@ -305,6 +315,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     }
     paintAt(event);
     lastPaintAt = { x: event.clientX, y: event.clientY };
+    });
     event.preventDefault();
     event.stopPropagation();
   };
