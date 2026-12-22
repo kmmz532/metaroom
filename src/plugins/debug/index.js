@@ -49,6 +49,15 @@ export default function debug({ log: sharedLog = null } = {}) {
       const setEnabled = value => { panelPreference = enabled = Boolean(value); savePref('debug-panel', enabled); log.enabled = enabled; context.app.setDebugActive(enabled); if (panel) panel.style.display = enabled ? '' : 'none'; };
       context.settings.addSection({ id: 'debug', order: 999, label: t('metaroom.debug.settings'), items: () => [
         { type: 'toggle', label: t('metaroom.debug.panel'), value: () => panelPreference, set: setEnabled },
+        { type: 'button', label: t('metaroom.debug.clearCache'), button: t('metaroom.debug.clearCache'),
+          run: async () => {
+            try {
+              const registrations = await navigator.serviceWorker?.getRegistrations() ?? [];
+              await Promise.all(registrations.map((registration) => registration.unregister()));
+              const keys = await caches.keys();
+              await Promise.all(keys.map((key) => caches.delete(key)));
+            } finally { location.reload(); }
+          } },
         ...context.hooks.applyFilters('settings:debug', [])
       ] });
       if (!monitor) return { log, enabled, report: () => '' };
