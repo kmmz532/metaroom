@@ -30,7 +30,7 @@ export function hairstyleDeltas(positions, normals) {
       max[axis] = Math.max(max[axis], positions[i + axis]);
     }
   const width = max[0] - min[0];
-  const line = max[1] - 0.22; // fringe edge, below the top of the head
+  const line = max[1] - 0.17; // fringe edge, below the top of the head
   const position = new Float32Array(positions.length);
   const normal = new Float32Array(positions.length);
   for (let i = 0; i < positions.length; i += 3) {
@@ -39,7 +39,7 @@ export function hairstyleDeltas(positions, normals) {
     const z = positions[i + 2];
     const front = 1 - smooth(min[2] + 0.05, min[2] + 0.17, z); // face side is -Z
     const band = (1 - smooth(line + 0.08, line + 0.18, y)) * smooth(line - 0.18, line - 0.08, y);
-    const center = 1 - smooth(width * 0.24, width * 0.41, Math.abs(x - (min[0] + max[0]) / 2));
+    const center = 1 - smooth(width * 0.3, width * 0.45, Math.abs(x - (min[0] + max[0]) / 2));
     const weight = front * band * center;
     // Blunt bangs: pull the fringe edge to one straight line, replacing
     // the standard fringe shape instead of adding below it.
