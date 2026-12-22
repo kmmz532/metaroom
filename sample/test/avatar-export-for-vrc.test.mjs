@@ -444,6 +444,17 @@ test('VRChat exporter preserves UniVRM MToon outline companion materials', async
   assert.match(source, /Keep it on its original MToon shader/);
 });
 
+test('VRChat Quest export emits a static performance audit artifact', async () => {
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  assert.match(source, /WriteQuestAudit\(root, folder\)/);
+  assert.match(source, /QuestAudit\.txt/);
+  assert.match(source, /GetIndexCount\(index\)/);
+  assert.match(source, /Distinct\(\)\.Count\(\)/);
+  assert.match(source, /PhysBone components exceed the mobile limit of 8/);
+  assert.match(source, /Affected PhysBone transforms and collision checks: not computed/);
+  assert.match(source, /not a VRChat SDK Performance Rank result/);
+});
+
 test('VRChat exporter warns when converting MToon surface materials', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /private static void WarnMToonCompatibility\(Material material\)/);
