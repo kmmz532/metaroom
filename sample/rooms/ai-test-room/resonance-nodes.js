@@ -54,7 +54,7 @@ export function createResonanceNodes(THREE, options = {}) {
     ctx.font = '28px sans-serif';
     ctx.fillText('by Gemini', plateCanvas.width / 2, 110);
     ctx.font = '20px sans-serif';
-    ctx.fillText('Walk to play; extend within 8s after echo', plateCanvas.width / 2, 140);
+    ctx.fillText('Walk to play; blue ring = extend melody', plateCanvas.width / 2, 140);
   }
 
   const plateTexture = staticCanvasTexture(plateCanvas);
@@ -316,6 +316,19 @@ export function createResonanceNodes(THREE, options = {}) {
       trail.position.copy(nodes[trailFrom].mesh.position).lerp(next.mesh.position, progress);
       trail.position.y += Math.sin(progress * Math.PI) * 0.45;
       trailMat.color.setHex(next.color);
+    }
+
+    // The existing floor ring communicates the phrase lifecycle without audio.
+    // Blue fades through the eight-second editing window; amber marks playback.
+    if (wasEchoing) {
+      baseMat.color.setHex(0xffb74d);
+      baseMat.opacity = 0.45 + 0.15 * Math.sin(clockTime * 5);
+    } else if (phrase.length && (echoRemaining > 0 || quietTime < 8)) {
+      baseMat.color.setHex(0x4fc3f7);
+      baseMat.opacity = 0.18 + 0.42 * (echoRemaining > 0 ? 1 : Math.max(0, 1 - quietTime / 8));
+    } else {
+      baseMat.color.setHex(0xffffff);
+      baseMat.opacity = 0.18;
     }
 
     // 波紋の拡大・フェードアウト
