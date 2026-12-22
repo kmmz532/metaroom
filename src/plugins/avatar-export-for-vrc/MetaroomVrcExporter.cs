@@ -459,7 +459,7 @@ namespace MetaRoom
             // VRM MaterialValueBindings identify materials by name. Texture
             // transform bindings are split into _ST_S (scale.x / offset.x)
             // and _ST_T (scale.y / offset.y) by UniVRM; merge both halves
-            // back into Unity's animatable _Texture_ST vector property.
+            // back into Unity's texture-property scale/offset animation paths.
             var allRenderers = root.GetComponentsInChildren<Renderer>(true);
             var materialBindings = new Dictionary<string, FaceMaterialBinding>();
             var materialValuesByExpression = new Dictionary<string, Dictionary<string, Vector4>>();
