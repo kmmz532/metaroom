@@ -40,8 +40,8 @@ No manual C# copying or FBX Exporter installation is required.
 ## Generate and upload
 
 1. Choose MetaRoom → Generate VRChat Avatar.
-2. Select the `.metaroom-vrc.json` file from the extracted ZIP.
-3. The exporter creates a prefab and scene under `Assets/Metaroom/Avatars/<AvatarName>`, opens that scene, selects the avatar and opens the VRChat SDK Control Panel.
+2. Select the \`.metaroom-vrc.json\` file from the extracted ZIP.
+3. The exporter creates a prefab and scene under \`Assets/Metaroom/Avatars/<AvatarName>\`, opens that scene, selects the avatar and opens the VRChat SDK Control Panel.
 4. Sign in if needed, check the avatar, then use Build & Publish.
 
 The exporter prepares the avatar project in place. It does not create an intermediate .unitypackage or FBX because neither is needed for uploading the avatar to VRChat.
