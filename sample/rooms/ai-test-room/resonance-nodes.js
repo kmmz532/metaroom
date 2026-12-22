@@ -32,7 +32,7 @@ export function createResonanceNodes(THREE, options = {}) {
   baseRing.position.y = 0.02;
   group.add(baseRing);
 
-    // --- 名札（プレート）の作成 ---
+  // --- 名札（プレート）の作成 ---
   const plateCanvas = document.createElement('canvas');
   plateCanvas.width = 512;
   plateCanvas.height = 160;
@@ -54,7 +54,7 @@ export function createResonanceNodes(THREE, options = {}) {
     ctx.font = '28px sans-serif';
     ctx.fillText('by Gemini', plateCanvas.width / 2, 110);
     ctx.font = '20px sans-serif';
-    ctx.fillText('Walk between crystals to create an echo', plateCanvas.width / 2, 140);
+    ctx.fillText('Walk to play; floor dots show the echo', plateCanvas.width / 2, 140);
   }
 
   const plateTexture = staticCanvasTexture(plateCanvas);
@@ -156,6 +156,24 @@ export function createResonanceNodes(THREE, options = {}) {
   let echoTimer = 0;
   let wasEchoing = false;
 
+  // A floor score makes the recorded melody readable even with audio muted.
+  const scoreGeo = new THREE.CircleGeometry(0.085, 16);
+  scoreGeo.rotateX(-Math.PI / 2);
+  const score = Array.from({ length: phraseLimit }, (_, i) => {
+    const mat = new THREE.MeshBasicMaterial({ color: 0x263238 });
+    const mesh = new THREE.Mesh(scoreGeo, mat);
+    mesh.position.set((i % 8 - 3.5) * 0.23, 0.035, (Math.floor(i / 8) - 0.5) * 0.28);
+    group.add(mesh);
+    return mesh;
+  });
+  function refreshScore(active = -1) {
+    score.forEach((mesh, i) => {
+      const note = phrase[i];
+      mesh.material.color.setHex(note ? nodes[note.index].color : 0x263238);
+      mesh.scale.setScalar(i === active ? 1.65 : 1);
+    });
+  }
+
   function triggerNode(index, fromMemory = false) {
     const node = nodes[index];
     if (!node || (!fromMemory && node.cooldown > 0)) return;
@@ -172,6 +190,7 @@ export function createResonanceNodes(THREE, options = {}) {
       echoTimer = 0;
       wasEchoing = false;
       quietTime = 0;
+      refreshScore(phrase.length - 1);
     }
 
     playTone(node.freq, fromMemory ? 0.035 : 0.065);
@@ -240,12 +259,14 @@ export function createResonanceNodes(THREE, options = {}) {
       }
       echoTimer -= clampedDt;
       if (echoTimer <= 0) {
+        refreshScore(phraseStep);
         triggerNode(phrase[phraseStep].index, true);
         phraseStep = (phraseStep + 1) % phrase.length;
         echoTimer += phraseStep === 0 ? 0.65 : phrase[phraseStep].interval;
       }
-    } else {
+    } else if (wasEchoing) {
       wasEchoing = false;
+      refreshScore();
     }
 
     // 波紋の拡大・フェードアウト
@@ -288,6 +309,8 @@ export function createResonanceNodes(THREE, options = {}) {
       plateMat.dispose();
       standGeo.dispose();
       standMat.dispose();
+      scoreGeo.dispose();
+      for (const mesh of score) mesh.material.dispose();
 
       for (const n of nodes) n.mesh.material.dispose();
       for (const r of ripples) r.mesh.material.dispose();
