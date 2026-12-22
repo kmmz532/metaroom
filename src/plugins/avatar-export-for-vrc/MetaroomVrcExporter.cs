@@ -931,8 +931,7 @@ namespace MetaRoom
             }
 
             Texture("_RimTexture", "Rim Texture");
-            Texture("_SphereAdd", "Sphere Add / MatCap");
-            ColorValue("_RimColor", "Rim Color");
+                        ColorValue("_RimColor", "Rim Color");
             FloatValue("_UvAnimScrollX", "UV Animation X");
             FloatValue("_UvAnimScrollY", "UV Animation Y");
             FloatValue("_UvAnimRotation", "UV Animation Rotation");
@@ -992,6 +991,7 @@ namespace MetaRoom
                     var shadeTexture = material.HasProperty("_ShadeTexture") ? material.GetTexture("_ShadeTexture") : null;
                     var shadeColor = material.HasProperty("_ShadeColor") ? material.GetColor("_ShadeColor") : Color.white;
                     var rimTexture = material.HasProperty("_RimTexture") ? material.GetTexture("_RimTexture") : null;
+                    var sphereAdd = material.HasProperty("_SphereAdd") ? material.GetTexture("_SphereAdd") : null;
                     var rimColor = material.HasProperty("_RimColor") ? material.GetColor("_RimColor") : Color.black;
                     var rimFresnelPower = material.HasProperty("_RimFresnelPower") ? material.GetFloat("_RimFresnelPower") : 1f;
                     var rimLift = material.HasProperty("_RimLift") ? material.GetFloat("_RimLift") : 0f;
@@ -1014,6 +1014,7 @@ namespace MetaRoom
                     material.SetTexture("_ShadeTexture", shadeTexture);
                     material.SetColor("_ShadeColor", shadeColor);
                     material.SetTexture("_RimTexture", rimTexture);
+                    material.SetTexture("_SphereAdd", sphereAdd);
                     material.SetColor("_RimColor", rimColor);
                     material.SetFloat("_RimFresnelPower", rimFresnelPower);
                     material.SetFloat("_RimLift", rimLift);
@@ -1061,6 +1062,7 @@ namespace MetaRoom
         _ShadeTexture (""Shade Texture"", 2D) = ""white"" {{}}
         _ShadeColor (""Shade Color"", Color) = (1,1,1,1)
         _RimTexture (""Rim Texture"", 2D) = ""white"" {{}}
+        _SphereAdd (""Sphere Add / MatCap"", 2D) = ""black"" {{}}
         _RimColor (""Rim Color"", Color) = (0,0,0,1)
         _RimFresnelPower (""Rim Fresnel Power"", Float) = 1
         _RimLift (""Rim Lift"", Float) = 0
@@ -1081,6 +1083,7 @@ namespace MetaRoom
         sampler2D _EmissionMap;
         sampler2D _ShadeTexture;
         sampler2D _RimTexture;
+        sampler2D _SphereAdd;
         fixed4 _Color;
         fixed4 _EmissionColor;
         fixed4 _ShadeColor;
@@ -1090,7 +1093,7 @@ namespace MetaRoom
         half _RimLightingMix;
         half _BumpScale;
         float _Cutoff;
-{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; float2 uv_RimTexture; float3 viewDir; }};
+{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; float2 uv_RimTexture; float3 viewDir; float3 worldPos; }};
         struct SurfaceOutputToon
         {{
             fixed3 Albedo;
@@ -1132,6 +1135,10 @@ namespace MetaRoom
             half lighting = smoothstep(0.0, 0.1, dot(normalize(worldNormal), normalize(_WorldSpaceLightPos0.xyz)));
             half rimLight = lerp(1.0, lighting, saturate(_RimLightingMix));
             o.Emission += tex2D(_RimTexture, IN.uv_RimTexture).rgb * _RimColor.rgb * fresnel * rimLight;
+            half3 worldNormalForMatcap = normalize(WorldNormalVector(IN, o.Normal));
+            half3 viewNormalForMatcap = normalize(mul((float3x3)UNITY_MATRIX_V, worldNormalForMatcap));
+            half2 matcapUv = viewNormalForMatcap.xy * 0.5 + 0.5;
+            o.Emission += tex2D(_SphereAdd, matcapUv).rgb;
             o.Alpha = main.a * _Color.a;
         }}
         ENDCG
