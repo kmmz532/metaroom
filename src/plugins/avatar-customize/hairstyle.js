@@ -72,6 +72,7 @@ export function cutHairGeometry(positions, indices, attributes) {
       continue;
     }
     const clipped = [];
+    const onCut = [];
     for (let e = 0; e < 3; e++) {
       const a = tri[e];
       const b = tri[(e + 1) % 3];
@@ -80,13 +81,45 @@ export function cutHairGeometry(positions, indices, attributes) {
       if (da >= 0) {
         vertex.t = 0;
         clipped.push(vertex(a, a));
+        onCut.push(false);
       }
       if ((da >= 0) !== (db >= 0)) {
         vertex.t = da / (da - db);
         clipped.push(vertex(a, b));
+        onCut.push(true);
       }
     }
     for (let e = 1; e + 1 < clipped.length; e++) index.push(clipped[0], clipped[e], clipped[e + 1]);
+    // Cap the cut edge: extrude boundary segments toward the head axis so
+    // the hollow strand interior is not visible.
+    for (let e = 0; e < clipped.length; e++) {
+      const a = clipped[e];
+      const b = clipped[(e + 1) % clipped.length];
+      if (!onCut[e] || !onCut[(e + 1) % clipped.length] || a === b) continue;
+      const cap = (id) => {
+        const [source, target, t] = mapping[id];
+        mapping.push([source, target, t]);
+        for (const [name, { itemSize }] of Object.entries(attributes)) {
+          const from = out[name].array;
+          for (let k = 0; k < itemSize; k++) from.push(from[id * itemSize + k]);
+        }
+        const position = out.position ?? out.POSITION;
+        const at = position.array.length - 3;
+        position.array[at] *= 0.82;
+        position.array[at + 2] = position.array[at + 2] * 0.82 + 0.01;
+        const normal = out.normal ?? out.NORMAL;
+        if (normal) {
+          const nAt = normal.array.length - 3;
+          normal.array[nAt] = 0;
+          normal.array[nAt + 1] = -1;
+          normal.array[nAt + 2] = 0;
+        }
+        return position.array.length / 3 - 1;
+      };
+      const aIn = cap(a);
+      const bIn = cap(b);
+      index.push(a, bIn, b, a, aIn, bIn);
+    }
   }
   for (const attribute of Object.values(out)) attribute.array = new Float32Array(attribute.array);
   return { attributes: out, index: new Uint32Array(index), mapping };
