@@ -1,6 +1,6 @@
 # MetaRoom から VRChat へ書き出す
 
-Voxel と Shell が対象で、PC 向けと Quest（Android）向けの2種類を書き出せる。MetaRoom で選んだ衣装・目・部位・色を初期状態にする。VRChat の Expressions Menu では上半身、下半身、目、前髪、部位の表示を切り替えられ、「Colors / 色」から各色の部分の色相をラジアルで回せる（初期位置が MetaRoom の色）。各選択は保存・同期される。色のパラメータは 256 ビットの予算内に収め、着ている部分を優先する。ペイントは部分の色に染まる。
+標準アバター4体（Kernel / Shell / Pixel / Voxel）が対象で、PC 向けと Quest（Android）向けの2種類を書き出せる。MetaRoom で選んだ衣装・目・部位・色を初期状態にする。VRChat の Expressions Menu では上半身、下半身、目、前髪、部位の表示を切り替えられ、「Colors / 色」から各色の部分の色相をラジアルで回せる（初期位置が MetaRoom の色）。各選択は保存・同期される。色のパラメータは 256 ビットの予算内に収め、着ている部分を優先する。ペイントは部分の色に染まる。
 
 1. MetaRoom の「アバター → VRChat向けに書き出す」から生成用 JSON と Unity Editor ツールを保存する。
 2. VRChat Creator Companion の Avatar プロジェクトに UniVRM 0.x を入れる。Editor ツールを `Assets/Editor/MetaroomVrcExporter.cs` として置く。参照環境は Unity 2022.3.22f1、VRChat Avatars SDK 3.10.7、UniVRM 0.128.1。
@@ -11,13 +11,11 @@ Voxel と Shell が対象で、PC 向けと Quest（Android）向けの2種類�
 
 目線は Eye Look（シミュレートされた視線移動）で、左右の目ボーンと回転状態（正面・上下左右）を設定し、まばたきは blink ブレンドシェイプを使う。口は単一の `a` ブレンドシェイプによる Jaw Flap で、15個の viseme ブレンドシェイプは無い。Face Tracking（Unified Expressions）は、対応するブレンドシェイプがモデルに無いため有効化していない。Eye Look の視線は眼球追跡があればそれに従い、無ければシミュレートされる。
 
-## 顔制御の設計と実装状況
+## 顔制御の今後の設計
 
-顔制御は VRChat 標準機能と FX Animator のハイブリッド方式にする。自動まばたき・まぶた・Eye Look・Lip Sync は VRChat 標準機能を優先し、Joy / Angry / Sorrow / Fun などの静的な表情選択とジェスチャー競合解決は FX Animator が担当する。両者が同じ BlendShape を同時に操作しないよう、VRM のバインディングをチャンネル別に分類する。
+VRM 0.x の Joy / Angry / Sorrow / Fun と BlendShape を持つ Unknown 表情を、Expressions Menu の手動選択と左右 Gesture から切り替える FX Animator を生成する。手動選択は最優先で、同じ項目を再度切り替えて解除すると現在の Gesture に戻る。両手が異なる表情を要求した場合は右手を優先する。Quest は従来どおり見た目固定で、顔制御は PC のみ。VRM 表情の MaterialValueBinding は現時点でアニメーション化せず、該当表情は BlendShape 部分のみ反映される。Unity SDK Builder と Build & Test は別途確認が必要。Unity 側の生成と Build & Test が完了するまでは、手動表情・ジェスチャー表情は未対応。
 
-現行コードには手動表情・左右 Gesture を扱う FX Animator の生成処理があるが、SDK 3.10.7 の Face Tracking 設定生成と Unity 上での動作は未検証。VRM 表情の MaterialValueBinding も現行 C# 実装ではまだアニメーション化されていない。README の説明と実コードが一致するまで、MaterialValueBinding 対応済みとは扱わない。Unity SDK Builder と Build & Test が完了するまでは、手動表情・ジェスチャー表情を動作確認済みと案内しない。
-
-Quest は従来どおり見た目固定で、顔制御は PC のみ。詳細なチャンネル分担と検証条件は [VRChat 出力の顔制御設計](../../../docs/avatar-export-for-vrc-face-design.md) を参照。
+手動表情・左右の手ジェスチャー・まばたき・リップシンクを統合する設計は、[VRChat 出力の顔制御設計](../../../docs/avatar-export-for-vrc-face-design.md) を参照。記載された機能は実装・検証が完了するまで未対応として扱う。
 
 ## 参照
 

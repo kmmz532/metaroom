@@ -26,7 +26,7 @@ export const lang = {
 
 const editorScript = new URL('./MetaroomVrcExporter.cs', import.meta.url).href;
 const sourceOf = (customization) => customization?.sourceFiles?.find(({ name }) => /\.vrm$/i.test(name))?.blob;
-const supported = (avatar) => /^(voxel|shell)$/.test(avatar.modelId ?? '') && Boolean(sourceOf(avatar.customization));
+const supported = (avatar) => /^(kernel|shell|pixel|voxel)$/.test(avatar.modelId ?? '') && Boolean(sourceOf(avatar.customization));
 
 export default function avatarExportForVrc({ player: { avatar } }) {
   return {
