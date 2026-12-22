@@ -552,6 +552,10 @@ test('VRChat Complete ZIP includes a UPM package and keeps its exporter source i
   assert.ok(exporter.includes('using UnityEditor.Formats.Fbx.Exporter;'));
   assert.ok(exporter.includes('ModelExporter.ExportObject(fbxPath, prefab)'));
   assert.ok(exporter.includes('folder + "/Avatar.fbx"'));
+  assert.ok(exporter.includes('using System.IO.Compression;'));
+  assert.ok(exporter.includes('Path.ChangeExtension(outputPath, ".complete.zip")'));
+  assert.ok(exporter.includes('AddFileToArchive(archive, outputPath, "Avatar.unitypackage")'));
+  assert.ok(exporter.includes('AddBytesToArchive(archive, Convert.FromBase64String(data.vrm), "Avatar.vrm")'));
   const archive = await createZip([
     { name: 'Avatar/UnityPackage/package.json', data: JSON.stringify(manifest) },
     { name: 'Avatar/UnityPackage/Editor/MetaroomVrcExporter.cs', data: packaged },
