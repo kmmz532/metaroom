@@ -415,6 +415,48 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   bench(kit, garden, -43, -28.75, { faceYaw: Math.PI, length: 2.8 });
   nameplate?.(-40.5, 1.25, -30.8, Math.PI, 'by GPT');
 
+  // A small outdoor map makes the woodland destinations legible from the
+  // central court. North is up (positive local Z).
+  const mapTexture = canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#172630';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#f3e8cf';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('WOODLAND WALK', 256, 42);
+    const point = (dx, dz) => [55 + (dx + 52) * 10, 85 + (-dz - 28) * 10];
+    ctx.strokeStyle = '#a9d6d0';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    for (const [i, p] of [[0, [-29, -32.5]], [1, [-29, -41]], [2, [-40, -41]], [3, [-40, -47.5]], [4, [-37, -47.5]], [5, [-37, -57]], [6, [-40, -57]]]) {
+      const [px, py] = point(...p);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.font = '20px sans-serif';
+    ctx.textAlign = 'left';
+    for (const [dx, dz, label] of [[-43, -29.5, 'Shelter'], [-45, -40, 'Grove'], [-43, -57, 'Rain garden'], [-35, -63, 'Rock display'], [-29, -38, 'Pergola']]) {
+      const [px, py] = point(dx, dz);
+      ctx.fillStyle = '#d7b777';
+      ctx.beginPath();
+      ctx.arc(px, py, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f3e8cf';
+      ctx.fillText(label, px + 10, py + 7);
+    }
+    ctx.fillStyle = '#a9d6d0';
+    ctx.fillText('N ↑', 32, 82);
+  });
+  const mapBoard = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.45),
+    new THREE.MeshBasicMaterial({ map: mapTexture }));
+  mapBoard.position.set(x - 34, 1.55, z - 32.8);
+  group.add(mapBoard);
+  kit.box(-34, 1.55, -32.86, 1.53, 1.53, 0.1, dark);
+  kit.box(-34, 0.65, -32.86, 0.16, 1.3, 0.16, dark);
+  kit.solid(-34, -32.86, 1.53, 0.18, { minY: 0.78, height: 2.32 });
+  kit.solid(-34, -32.86, 0.16, 0.16, { height: 1.3 });
+  nameplate?.(-34, 0.68, -32.75, 0, 'by GPT');
+
   colliders.push(...kit.colliders);
   seats.push(...kit.seats);
 
