@@ -470,6 +470,11 @@ test('VRChat exporter warns when converting MToon surface materials', async () =
   assert.match(source, /struct SurfaceOutputToon/);
   assert.match(source, /o\.Shade = tex2D\(_ShadeTexture, IN\.uv_ShadeTexture\)\.rgb \* _ShadeColor\.rgb/);
   assert.match(source, /half3 shade = lerp\(s\.Shade, fixed3\(1,1,1\), toon\)/);
+  assert.match(source, /var rimTexture = material\.HasProperty\("_RimTexture"\)/);
+  assert.match(source, /material\.SetTexture\("_RimTexture", rimTexture\)/);
+  assert.match(source, /material\.SetColor\("_RimColor", rimColor\)/);
+  assert.match(source, /pow\(saturate\(1\.0 - dot\(normalize\(o\.Normal\), normalize\(IN\.viewDir\)\) \+ _RimLift\)/);
+  assert.match(source, /o\.Emission \+= tex2D\(_RimTexture, IN\.uv_RimTexture\)/);
   assert.match(source, /o\.Emission = tex2D\(_EmissionMap, IN\.uv_EmissionMap\)\.rgb \* _EmissionColor\.rgb/);
   assert.match(source, /Texture\("_RimTexture", "Rim Texture"\)/);
   assert.match(source, /Texture\("_EmissionMap", "Emission Map"\)/);
