@@ -230,7 +230,7 @@ namespace MetaRoom
                 physBone.gravityFalloff = entry.gravityFalloff;
                 physBone.immobile = 0;
                 physBone.radius = entry.radius;
-                physBone.allowCollision = VRCPhysBoneBase.AdvancedBool.False;
+                physBone.allowCollision = VRCPhysBoneBase.AdvancedBool.True;
                 physBone.allowGrabbing = VRCPhysBoneBase.AdvancedBool.False;
                 physBone.allowPosing = VRCPhysBoneBase.AdvancedBool.False;
                 physBone.colliders = (entry.colliders ?? new int[0]).Select(index =>
@@ -485,6 +485,9 @@ namespace MetaRoom
                     if (!shaders.TryGetValue(variant, out var shader))
                         shaders[variant] = shader = WriteZoneShader(folder, variant);
                     var mainTex = material.HasProperty("_MainTex") ? material.GetTexture("_MainTex") : null;
+                    var mainTexScale = material.HasProperty("_MainTex") ? material.GetTextureScale("_MainTex") : Vector2.one;
+                    var mainTexOffset = material.HasProperty("_MainTex") ? material.GetTextureOffset("_MainTex") : Vector2.zero;
+                    var baseColor = material.HasProperty("_Color") ? material.GetColor("_Color") : Color.white;
                     var cutoff = material.HasProperty("_Cutoff") ? material.GetFloat("_Cutoff") : 0.5f;
                     var cull = material.HasProperty("_CullMode") ? material.GetFloat("_CullMode") : 2;
                     var outlineColor = material.HasProperty("_OutlineColor") ? material.GetColor("_OutlineColor") : Color.black;
@@ -493,8 +496,10 @@ namespace MetaRoom
                     material.shader = shader;
                     material.renderQueue = queue;
                     material.SetTexture("_MainTex", mainTex);
+                    material.SetTextureScale("_MainTex", mainTexScale);
+                    material.SetTextureOffset("_MainTex", mainTexOffset);
                     material.SetTexture("_MaskTex", mask);
-                    material.SetColor("_Color", Color.white);
+                    material.SetColor("_Color", baseColor);
                     material.SetFloat("_Cutoff", cutoff);
                     material.SetFloat("_CullMode", cull);
                     material.SetColor("_OutlineColor", outlineColor);

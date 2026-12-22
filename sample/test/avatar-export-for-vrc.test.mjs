@@ -226,3 +226,24 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   assert.deepEqual(questSpringBonePlan({ nodes: [] }), { physBones: [], physBoneColliders: [] });
   assert.deepEqual(questSpringBonePlan(null), { physBones: [], physBoneColliders: [] });
 });
+
+
+test('VRChat plan rejects appearance layers that would explode into too many Animator states', () => {
+  const definition = {
+    zones: [], choices: [],
+    toggles: Array.from({ length: 9 }, (_, i) => ({ id: `part${i}`, nodes: ['Body'] })),
+    masks: {}
+  };
+  assert.throws(() => createVrcPlan(definition, {}, (_, item) => item.id),
+    /needs 512 Animator states; the exporter limit is 256/);
+});
+
+test('VRChat plan rejects expression parameters over the 256-bit budget', () => {
+  const definition = {
+    zones: [], choices: [],
+    toggles: Array.from({ length: 257 }, (_, i) => ({ id: `part${i}`, nodes: [] })),
+    masks: {}
+  };
+  assert.throws(() => createVrcPlan(definition, {}, (_, item) => item.id),
+    /need 257 expression-parameter bits; VRChat allows 256/);
+});
