@@ -77,6 +77,8 @@ export default function trolley({ group }) {
           if (keys.has('KeyS') || keys.has('KeyA')) dir = -1;
         }
       };
+      // 座っている間は移動入力を乗っ取る（Wで立ってしまわないように）
+      context.hooks.filter('input:move', move => seatedHere ? { ...move, forward: 0, right: 0 } : move);
       addEventListener('keydown', onKey(true));
       addEventListener('keyup', onKey(false));
       let dir = 1;
