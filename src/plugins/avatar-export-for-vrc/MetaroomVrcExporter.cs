@@ -1087,7 +1087,7 @@ namespace MetaRoom
         half _RimLightingMix;
         half _BumpScale;
         float _Cutoff;
-{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; float2 uv_RimTexture; float3 viewDir; }};
+{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; float2 uv_RimTexture; float3 viewDir; INTERNAL_DATA }};
         struct SurfaceOutputToon
         {{
             fixed3 Albedo;
