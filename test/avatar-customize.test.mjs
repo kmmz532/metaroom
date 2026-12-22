@@ -160,6 +160,8 @@ test('服装を変えた後の塗り直しが終わった時点で再描画を�
   startMask.resolve();
   await finished;
   assert.deepEqual(frames.at(-1), { short: true, color: [51, 102, 153, 255] });
+  assert.equal(material.map.isDataTexture, true);
+  assert.equal(material.map.userData.refreshOnResume, true);
 });
 
 test('ぱっつん前髪でも輪郭線のグループを引き継ぐ', async () => {

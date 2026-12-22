@@ -591,15 +591,17 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     const fresh = !layer.texture;
     if (fresh) {
       layer.data = new ImageData(new Uint8ClampedArray(pixels), width, height);
-      // WebGL の画像ソースには ImageData を直接渡せないため、Canvas に転写する。
-      layer.canvas = document.createElement('canvas');
-      layer.canvas.width = width;
-      layer.canvas.height = height;
-      layer.context = layer.canvas.getContext('2d');
-      layer.context.putImageData(layer.data, 0, 0);
-      // clone は画像の入れ物を元のテクスチャと共有するため、分ける
-      layer.texture = original.clone();
-      layer.texture.source = new THREE.Source(layer.canvas);
+      // Canvas 経由だとスマホ復帰時に GPU 側だけ捨てられて黒くなる。
+      // 画素を CPU 側に持つ DataTexture にし、復帰時の再アップロード対象にする。
+      layer.texture = new THREE.DataTexture(layer.data.data, width, height);
+      for (const key of ['wrapS', 'wrapT', 'magFilter', 'minFilter', 'generateMipmaps',
+        'colorSpace', 'flipY', 'anisotropy', 'format', 'type'])
+        layer.texture[key] = original[key];
+      layer.texture.offset.copy(original.offset);
+      layer.texture.repeat.copy(original.repeat);
+      layer.texture.center.copy(original.center);
+      layer.texture.rotation = original.rotation;
+      layer.texture.userData.refreshOnResume = true;
     }
     // 色の塗り直し結果はキャッシュし、ペイントだけ重ね直す
     const colorKey = JSON.stringify(colors);
@@ -635,7 +637,6 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       for (const stroke of strokes) stampStroke(layer.data.data, width, height, stroke, basePixels, uvMask);
     }
     layer.stamped = { stroke: last, count: strokes.length, colorKey, points: last?.points.length ?? 0 };
-    layer.context.putImageData(layer.data, 0, 0);
     layer.texture.needsUpdate = true;
     if (strokes.length) console.warn('[paint] layer', name, layer.targets.map(({key}) => key), strokes.length);
     layer.colors = { ...colors };
