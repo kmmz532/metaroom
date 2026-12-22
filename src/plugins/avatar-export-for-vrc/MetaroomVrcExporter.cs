@@ -455,9 +455,10 @@ namespace MetaRoom
                     shapeBindings[binding.RelativePath + "\0" + binding.Index] = (renderer, shape);
                 }
 
-            // VRM MaterialValueBindings use a material name and shader
-            // property, not a renderer path. Resolve every matching material
-            // slot and animate its scalar/vector channels alongside shapes.
+            // VRM MaterialValueBindings identify materials by name. Texture
+            // transform bindings are split into _ST_S (scale.x / offset.x)
+            // and _ST_T (scale.y / offset.y) by UniVRM; merge both halves
+            // back into Unity's animatable _Texture_ST vector property.
             var allRenderers = root.GetComponentsInChildren<Renderer>(true);
             var materialBindings = new Dictionary<string, FaceMaterialBinding>();
             var materialValuesByExpression = new Dictionary<string, Dictionary<string, Vector4>>();
@@ -466,6 +467,11 @@ namespace MetaRoom
                 var expressionValues = new Dictionary<string, Vector4>();
                 foreach (var binding in entry.clip.MaterialValues ?? new MaterialValueBinding[0])
                 {
+                    var isTextureScale = binding.ValueName.EndsWith("_ST_S", StringComparison.Ordinal);
+                    var isTextureOffset = binding.ValueName.EndsWith("_ST_T", StringComparison.Ordinal);
+                    var propertyName = isTextureScale || isTextureOffset
+                        ? binding.ValueName.Substring(0, binding.ValueName.Length - 2)
+                        : binding.ValueName;
                     var foundMaterial = false;
                     var foundProperty = false;
                     foreach (var renderer in allRenderers)
@@ -477,30 +483,38 @@ namespace MetaRoom
                             if (!material || !string.Equals(material.name, binding.MaterialName, StringComparison.Ordinal))
                                 continue;
                             foundMaterial = true;
-                            if (!material.HasProperty(binding.ValueName))
-                                continue;
-                            var propertyIndex = -1;
-                            for (var i = 0; i < ShaderUtil.GetPropertyCount(material.shader); i++)
-                                if (string.Equals(ShaderUtil.GetPropertyName(material.shader, i), binding.ValueName,
-                                    StringComparison.Ordinal))
-                                {
-                                    propertyIndex = i;
-                                    break;
-                                }
-                            if (propertyIndex < 0) continue;
-                            var propertyType = ShaderUtil.GetPropertyType(material.shader, propertyIndex);
-                            if (propertyType != ShaderUtil.ShaderPropertyType.Color &&
-                                propertyType != ShaderUtil.ShaderPropertyType.Vector &&
-                                propertyType != ShaderUtil.ShaderPropertyType.Float &&
-                                propertyType != ShaderUtil.ShaderPropertyType.Range)
+                            var propertyType = ShaderUtil.ShaderPropertyType.Vector;
+                            if (isTextureScale || isTextureOffset)
                             {
-                                Debug.LogWarning("VRM expression material property is not animatable as a numeric value: " +
-                                    binding.MaterialName + "." + binding.ValueName);
-                                continue;
+                                var textureProperty = propertyName.Substring(0, propertyName.Length - 3);
+                                if (!material.HasProperty(textureProperty)) continue;
+                            }
+                            else
+                            {
+                                if (!material.HasProperty(propertyName)) continue;
+                                var propertyIndex = -1;
+                                for (var i = 0; i < ShaderUtil.GetPropertyCount(material.shader); i++)
+                                    if (string.Equals(ShaderUtil.GetPropertyName(material.shader, i), propertyName,
+                                        StringComparison.Ordinal))
+                                    {
+                                        propertyIndex = i;
+                                        break;
+                                    }
+                                if (propertyIndex < 0) continue;
+                                propertyType = ShaderUtil.GetPropertyType(material.shader, propertyIndex);
+                                if (propertyType != ShaderUtil.ShaderPropertyType.Color &&
+                                    propertyType != ShaderUtil.ShaderPropertyType.Vector &&
+                                    propertyType != ShaderUtil.ShaderPropertyType.Float &&
+                                    propertyType != ShaderUtil.ShaderPropertyType.Range)
+                                {
+                                    Debug.LogWarning("VRM expression material property is not animatable as a numeric value: " +
+                                        binding.MaterialName + "." + binding.ValueName);
+                                    continue;
+                                }
                             }
                             foundProperty = true;
                             var path = AnimationUtility.CalculateTransformPath(renderer.transform, root.transform);
-                            var key = path + "\0" + materialIndex + "\0" + binding.ValueName;
+                            var key = path + "\0" + materialIndex + "\0" + propertyName;
                             if (materialBindings.TryGetValue(key, out var existing))
                             {
                                 if ((existing.baseValue - binding.BaseValue).sqrMagnitude > 0.000001f)
@@ -512,11 +526,29 @@ namespace MetaRoom
                                 materialBindings.Add(key, new FaceMaterialBinding
                                 {
                                     renderer = renderer, materialIndex = materialIndex,
-                                    propertyName = binding.ValueName, propertyType = propertyType,
+                                    propertyName = propertyName, propertyType = propertyType,
                                     baseValue = binding.BaseValue
                                 });
                             }
-                            expressionValues[key] = binding.TargetValue;
+
+                            if (isTextureScale || isTextureOffset)
+                            {
+                                var value = expressionValues.TryGetValue(key, out var current)
+                                    ? current : binding.BaseValue;
+                                var offset = binding.TargetValue - binding.BaseValue;
+                                if (isTextureScale)
+                                {
+                                    value.x += offset.x;
+                                    value.z += offset.z;
+                                }
+                                else
+                                {
+                                    value.y += offset.y;
+                                    value.w += offset.w;
+                                }
+                                expressionValues[key] = value;
+                            }
+                            else expressionValues[key] = binding.TargetValue;
                         }
                     }
                     if (!foundMaterial)
