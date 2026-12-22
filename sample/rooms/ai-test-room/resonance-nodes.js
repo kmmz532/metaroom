@@ -295,6 +295,9 @@ export function createResonanceNodes(THREE, options = {}) {
     if (!phrase.length) return;
     phrase.pop();
     restartEcho();
+    // Rebuild pitch memory from the remaining score, including repeated notes.
+    for (const node of nodes) node.memory = 0;
+    for (const note of phrase) nodes[note.index].memory = 1;
   }
 
   function triggerNode(index, fromMemory = false) {
