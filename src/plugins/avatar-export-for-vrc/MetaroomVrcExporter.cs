@@ -83,7 +83,7 @@ namespace MetaRoom
             int index = Array.IndexOf(args, "-metaroomInput");
             if (index < 0 || index + 1 >= args.Length)
                 throw new ArgumentException("Missing -metaroomInput");
-            Generate(args[index + 1]);
+            Generate(args[index + 1], false);
         }
 
         private static void EnsureAssetFolder(string path)
@@ -108,7 +108,7 @@ namespace MetaRoom
             return string.IsNullOrEmpty(value) ? "Avatar" : value;
         }
 
-        private static void Generate(string inputPath)
+        private static void Generate(string inputPath, bool openSdkUi = true)
         {
             var data = JsonUtility.FromJson<Input>(File.ReadAllText(inputPath));
             if (data == null || (data.version != 1 && data.version != 2) || data.parameters == null || data.layers == null ||
@@ -161,18 +161,25 @@ namespace MetaRoom
                     EditorSceneManager.CloseScene(scene, true);
                     sceneClosed = true;
 
-                    EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
-                    Selection.activeGameObject = GameObject.Find(rootName);
-                    if (Selection.activeGameObject) EditorGUIUtility.PingObject(Selection.activeGameObject);
+                    if (openSdkUi)
+                    {
+                        EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+                        Selection.activeGameObject = GameObject.Find(rootName);
+                        if (Selection.activeGameObject) EditorGUIUtility.PingObject(Selection.activeGameObject);
 
-                    bool builderOpened = EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
-                    Debug.Log("Metaroom generated the VRChat avatar at " + folder +
-                        (builderOpened ? " and opened the VRChat SDK Control Panel." :
-                        ". Open VRChat SDK Control Panel from the VRChat SDK menu to upload."));
-                    EditorUtility.DisplayDialog("Metaroom VRChat Export",
-                        "Avatar generated. The scene is open and the avatar is selected.\\n\\n" +
-                        "Next: sign in to VRChat in the SDK Control Panel, check the avatar, then choose Build & Publish.",
-                        "OK");
+                        bool builderOpened = EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
+                        Debug.Log("Metaroom generated the VRChat avatar at " + folder +
+                            (builderOpened ? " and opened the VRChat SDK Control Panel." :
+                            ". Open VRChat SDK Control Panel from the VRChat SDK menu to upload."));
+                        EditorUtility.DisplayDialog("Metaroom VRChat Export",
+                            "Avatar generated. The scene is open and the avatar is selected.\\n\\n" +
+                            "Next: sign in to VRChat in the SDK Control Panel, check the avatar, then choose Build & Publish.",
+                            "OK");
+                    }
+                    else
+                    {
+                        Debug.Log("Metaroom generated the VRChat avatar at " + folder + " (batch mode).");
+                    }
                 }
                 finally
                 {
