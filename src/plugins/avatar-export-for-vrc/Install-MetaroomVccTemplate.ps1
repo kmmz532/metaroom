@@ -13,7 +13,7 @@ $vccRoot = Join-Path $localAppData "VRChatCreatorCompanion"
 $sourceTemplate = Join-Path $vccRoot "VRCTemplates\Avatar"
 $templatesRoot = Join-Path $vccRoot "Templates"
 $templatePath = Join-Path $templatesRoot "MetaroomAvatar"
-$exporterSource = Join-Path $PSScriptRoot "UnityPackage\Editor\MetaroomVrcExporter.cs"
+$exporterSource = Join-Path $PSScriptRoot "MetaroomExporter\Editor\MetaroomVrcExporter.cs"
 
 if (-not (Test-Path $exporterSource -PathType Leaf)) {
     throw "Metaroom exporter source was not found next to this installer: $exporterSource"
