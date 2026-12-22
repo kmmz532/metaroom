@@ -333,6 +333,18 @@ test('VRChat material expression curves use Unity indexed material binding paths
   assert.doesNotMatch(source, /"material\[" \+ materialIndex \+ "\]\."/);
 });
 
+test('VRChat material expressions merge UniVRM texture scale and offset bindings', async () => {
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  assert.match(source, /binding\.ValueName\.EndsWith\("_ST_S"/);
+  assert.match(source, /binding\.ValueName\.EndsWith\("_ST_T"/);
+  assert.match(source, /Substring\(0, propertyName\.Length - 3\)/);
+  assert.match(source, /value\.x \+= offset\.x/);
+  assert.match(source, /value\.z \+= offset\.z/);
+  assert.match(source, /value\.y \+= offset\.y/);
+  assert.match(source, /value\.w \+= offset\.w/);
+  assert.match(source, /propertyName, propertyType, value/);
+});
+
 test('VRChat exporter generates manual and gesture expression states without replacing the Gesture layer', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /private static void AddFaceLayer/);
