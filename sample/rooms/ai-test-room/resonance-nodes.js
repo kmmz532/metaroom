@@ -81,6 +81,8 @@ export function createResonanceNodes(THREE, options = {}) {
 
   // Web Audio API（ユーザー操作後に遅延初期化）
   let audioCtx = null;
+  const activeVoices = new Set();
+  const voiceLimit = 8;
   function playTone(freq, gainValue = 0.06) {
     try {
       if (!audioCtx) {
@@ -92,6 +94,7 @@ export function createResonanceNodes(THREE, options = {}) {
         audioCtx.resume().catch(() => {});
       }
 
+      if (activeVoices.size >= voiceLimit) return;
       const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
@@ -104,7 +107,13 @@ export function createResonanceNodes(THREE, options = {}) {
 
       osc.connect(gain);
       gain.connect(audioCtx.destination);
+      osc.onended = () => {
+        activeVoices.delete(osc);
+        osc.disconnect();
+        gain.disconnect();
+      };
       osc.start(now);
+      activeVoices.add(osc);
       osc.stop(now + 1.15);
     } catch {
       // 音声がブロックされている環境では視覚効果のみで続行
@@ -317,6 +326,8 @@ export function createResonanceNodes(THREE, options = {}) {
 
       for (const n of nodes) n.mesh.material.dispose();
       for (const r of ripples) r.mesh.material.dispose();
+      for (const voice of activeVoices) voice.stop();
+      activeVoices.clear();
       if (audioCtx) audioCtx.close().catch(() => {});
     },
   };
