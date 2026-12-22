@@ -44,7 +44,7 @@ namespace MetaRoom
             public Parameter[] parameters; public Layer[] layers;
             public ColorParameter[] colors; public MaterialMask[] materials;
             public PhysBone[] physBones; public PhysBoneCollider[] physBoneColliders;
-            // Optional version-2 metadata. Kept declarative until the face FX builder is implemented.
+            // Optional version-2 metadata consumed by the face FX builder.
             public FacePlan facePlan; public GesturePlan gesturePlan;
         }
         [Serializable] private class FacePlan { public Expression[] expressions; }
