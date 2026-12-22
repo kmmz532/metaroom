@@ -22,7 +22,7 @@ export default function trolley({ group }) {
       const metal = new THREE.MeshStandardMaterial({ color: 0x8a8f98, metalness: 0.7, roughness: 0.35 });
       const box = (parent, mat, w, h, d, x, y, z) => {
         const geo = new THREE.BoxGeometry(w, h, d);
-        surfaceUV(geo, mat);
+        if (mat.userData.surface) surfaceUV(geo, mat);
         const mesh = new THREE.Mesh(geo, mat);
         mesh.position.set(x, y, z);
         parent.add(mesh);
