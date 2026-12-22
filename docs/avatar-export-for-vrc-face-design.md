@@ -120,6 +120,19 @@ VRChat の Eye Look を基本とし、VRM の視線設定・眼球ボーンを�
 - 現行 Quest 出力は外見を焼き込み、FX レイヤーを持たない。したがって本設計の手動表情・ジェスチャー顔制御は初期段階では PC のみとし、Quest で利用できると案内しない。
 - Quest へ顔制御を追加する場合は、モバイル SDK の Face Tracking 対応、性能、PC との同期互換性を別途確認する。
 
+## 対応範囲の明示
+
+現行の生成 JSON は `faceCapabilities` に次の制約を記録する。
+
+- VRM A/I/U/E/O は母音プリセットの一覧として扱う。15 Visemesの割り当て数には加算しない。
+- 現在の Lip Sync は `a` BlendShape 1個の Jaw Flap。15 Visemes の個別割り当ては0/15。
+- `Use All Tracking Keys` は false。OSC Face Tracking / 全 Unified Expressions を有効にしたアバターとして扱わない。
+- Face Tracking Blendshapes Set は左右まぶたの基本キーを対象とする。
+- Eye Look は Humanoid LeftEye / RightEye の両方が必要な Bone Rotation。
+- Quest は固定外見であり、PC の表情・Gesture・OSC 機能を提供しない。
+
+OSC対応は「外部アプリが送信できる」ことだけでは完了としない。SDK設定、Blendshapes Set、Use All Tracking Keys、必要キー、Build & Test、実機の受信を一通り検証する。15 Visemes対応も、VRMの5母音を単純に重複割当てするのではなく、モデル側の15形状または品質を検証した生成形状が揃った場合に限る。
+
 ## 実装構成
 
 既存の衣装・部位・色の `createVrcPlan()` に顔制御を混在させない。
