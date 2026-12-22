@@ -376,6 +376,9 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, h
   window.addEventListener('pointerdown', onPaintDown, true);
   window.addEventListener('pointermove', onPaintMove, true);
   window.addEventListener('pointerup', onPaintUp, true);
+  // タッチが中断されると pointerup が来ない。残すと次のタッチが
+  // ピンチ扱いになって塗れなくなる
+  window.addEventListener('pointercancel', onPaintUp, true);
   // 対象より手前にある家具・壁・他アバターを隠す（閉じたら戻す）
   const hiddenOccluders = new Set();
   const occluderTimer = setInterval(() => {
@@ -416,6 +419,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, h
     window.removeEventListener('pointerdown', onPaintDown, true);
     window.removeEventListener('pointermove', onPaintMove, true);
     window.removeEventListener('pointerup', onPaintUp, true);
+    window.removeEventListener('pointercancel', onPaintUp, true);
   });
 
   const title=t('avatarCustomize.title', { name: avatar.name });
