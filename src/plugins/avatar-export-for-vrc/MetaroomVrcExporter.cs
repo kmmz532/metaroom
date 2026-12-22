@@ -719,9 +719,10 @@ namespace MetaRoom
             bool textureTransform = false)
         {
             var prefix = materialIndex == 0 ? "material." : "[" + materialIndex + "].";
-            var component = renderer.GetType();
+            // Material animation bindings belong to Renderer, regardless of
+            // whether the concrete component is MeshRenderer or SkinnedMeshRenderer.
             void Channel(string suffix, float channel) =>
-                BindCurve(clip, root, renderer.transform, component, prefix + propertyName + suffix,
+                BindCurve(clip, root, renderer.transform, typeof(Renderer), prefix + propertyName + suffix,
                     AnimationCurve.Constant(0, 1, channel));
             if (textureTransform)
             {
