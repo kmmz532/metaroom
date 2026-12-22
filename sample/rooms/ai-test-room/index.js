@@ -67,6 +67,24 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       run: () => resonance.triggerNode(index),
     }));
   }
+  // Separate controls outside the pitch ring avoid accidental notes while editing.
+  const controls = [
+    ['undo', 'Undo last note', 'Undo', resonance.undoNote, 0x4fc3f7],
+    ['replay', 'Replay melody', 'Replay', resonance.replayPhrase, 0x81c784],
+    ['clear', 'Clear melody', 'Clear', resonance.clearPhrase, 0xffb74d],
+  ];
+  controls.forEach(([id, name, verb, run, color], i) => {
+    const button = new THREE.Mesh(
+      new THREE.BoxGeometry(0.36, 0.18, 0.36),
+      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.25 })
+    );
+    button.position.set((i - 1) * 0.65, 0.85, -3.3);
+    resonance.group.add(button);
+    exhibit('ai-test-resonance-' + id, () => ({
+      target: { x: resonance.group.position.x + button.position.x, z: resonance.group.position.z + button.position.z },
+      reach: 1.1, name, verb, run,
+    }));
+  });
   hooks.on('frame', dt => {
     if (group.visible) {
       const position = localPlayer?.group?.position;
