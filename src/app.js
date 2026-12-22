@@ -364,7 +364,7 @@ export function createMetaroom({
     info: renderer.info,
     onHitch: (entry) => {
       hooks.emit('frame:hitch', entry);
-      if (DEBUG_ENABLED) console.warn('[hitch]', entry);
+      if (DEBUG_ENABLED) console.log('[hitch]', entry);
     }
   });
 
