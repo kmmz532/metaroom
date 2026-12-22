@@ -8,7 +8,11 @@ const OLD_ASSET=/\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.[^/]+$/;
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  try{
-  await cache.addAll([...CORE].map(url=>new Request(url,{cache:'reload'})));
+  // デプロイ直後は CDN が世代の混ざったファイルを返すことがあるので、少し待って再試行する
+  for(let attempt=0;;attempt++){
+   try{await cache.addAll([...CORE].map(url=>new Request(url,{cache:'reload'})));break;}
+   catch(error){if(attempt>=2)throw error;await new Promise(resolve=>setTimeout(resolve,2000));}
+  }
   // A CDN may serve an older HTML file or an error page with status 200.
   // Reject a mixed generation before it replaces the last working worker.
   for(const [path,expected] of INTEGRITY){
@@ -16,7 +20,20 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
    if(!response)throw Error('Missing sample asset: '+path);
    const hash=await crypto.subtle.digest('SHA-256',await response.arrayBuffer());
    const actual=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
-   if(actual!==expected)throw Error('Sample asset integrity mismatch: '+path);
+   if(actual!==expected){
+    // 世代が混ざっていたら、そのファイルだけ取り直して確かめる
+    let ok=false;
+    for(let attempt=0;attempt<3&&!ok;attempt++){
+     await new Promise(resolve=>setTimeout(resolve,2000));
+     const retry=await fetch(new Request(new URL(path,SCOPE).href,{cache:'reload'}));
+     if(!retry.ok)continue;
+     const body=await retry.clone().arrayBuffer();
+     const retryHash=await crypto.subtle.digest('SHA-256',body);
+     ok=Array.from(new Uint8Array(retryHash),b=>b.toString(16).padStart(2,'0')).join('')===expected;
+     if(ok)await cache.put(new URL(path,SCOPE).href,retry);
+    }
+    if(!ok)throw Error('Sample asset integrity mismatch: '+path);
+   }
   }
  }catch(error){await caches.delete(CACHE);throw error;}
  // Optional core UI font assets; game assets are bundled.
