@@ -377,6 +377,13 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   }
   nameplate?.(-38.7, 0.65, -59.8, 0, 'by GPT');
 
+  // Join the grove and dry stream with flush stone paths, keeping the
+  // planted islands and seating clear.
+  kit.ground(-40, -44.8, 2.0, 5.4, garden.stone, 0.025);
+  kit.ground(-38.5, -47.5, 3.0, 2.0, garden.stone, 0.026);
+  kit.ground(-39.8, -57, 3.0, 1.8, garden.stone, 0.025);
+  lamp(kit, garden, -40, -59.8);
+
   colliders.push(...kit.colliders);
   seats.push(...kit.seats);
 
