@@ -11,6 +11,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
+using VRC.SDK3.Dynamics.PhysBone.Components;
 using VRC.SDKBase;
 using VRM;
 using Menu = VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu;
@@ -27,11 +28,22 @@ namespace MetaRoom
         [Serializable] private class ColorParameter { public string name, label, color; public int index; public string[] materials; }
         [Serializable] private class MaterialZone { public string id, color; public int index; }
         [Serializable] private class MaterialMask { public string name, mask; public MaterialZone[] zones; }
+        [Serializable] private class PhysBone
+        {
+            public string root;
+            public float pull, momentum, stiffness, gravity, gravityFalloff, radius;
+            public int[] colliders; public float[] endpoint;
+        }
+        [Serializable] private class PhysBoneCollider
+        {
+            public string node; public float[] position; public float radius;
+        }
         [Serializable] private class Input
         {
             public int version; public string name, vrm;
             public Parameter[] parameters; public Layer[] layers;
             public ColorParameter[] colors; public MaterialMask[] materials;
+            public PhysBone[] physBones; public PhysBoneCollider[] physBoneColliders;
         }
 
         [MenuItem("MetaRoom/Generate VRChat Avatar Package")]
@@ -133,6 +145,7 @@ namespace MetaRoom
                 }
             }
             if (data.materials != null) SetupZoneMaterials(root, data, folder);
+            SetupPhysBones(root, data);
             var fx = BuildController(root, data, folder);
             descriptor.customizeAnimationLayers = true;
             var layers = new[] {
@@ -160,6 +173,61 @@ namespace MetaRoom
             descriptor.expressionParameters = asset;
             descriptor.expressionsMenu = BuildMenus(data, folder);
             return descriptor;
+        }
+
+
+        // VRM spring bones converted by plan.js: one PhysBone per spring
+        // root bone (Advanced integration, so momentum and stiffness both
+        // apply), sphere colliders copied from the VRM collider groups.
+        // Collision is limited to the listed colliders and grabbing/posing
+        // are off, matching VRM, which has neither. The VRM components
+        // themselves are removed after SetupAvatar returns.
+        private static void SetupPhysBones(GameObject root, Input data)
+        {
+            if (data.physBones == null || data.physBones.Length == 0) return;
+            var transforms = root.GetComponentsInChildren<Transform>(true).ToLookup(transform => transform.name);
+            Transform Find(string name)
+            {
+                if (transforms[name].Count() != 1)
+                    throw new InvalidDataException("Expected one avatar node named " + name);
+                return transforms[name].Single();
+            }
+            var colliders = (data.physBoneColliders ?? new PhysBoneCollider[0]).Select(entry =>
+            {
+                var collider = Find(entry.node).gameObject.AddComponent<VRCPhysBoneCollider>();
+                collider.shapeType = VRCPhysBoneColliderBase.ShapeType.Sphere;
+                collider.radius = entry.radius;
+                collider.position = entry.position != null && entry.position.Length == 3
+                    ? new Vector3(entry.position[0], entry.position[1], entry.position[2])
+                    : Vector3.zero;
+                collider.globalCollision = false;
+                return (VRCPhysBoneColliderBase)collider;
+            }).ToArray();
+            foreach (var entry in data.physBones)
+            {
+                var bone = Find(entry.root);
+                var physBone = bone.gameObject.AddComponent<VRCPhysBone>();
+                physBone.rootTransform = bone;
+                physBone.integrationType = VRCPhysBoneBase.IntegrationType.Advanced;
+                physBone.pull = entry.pull;
+                physBone.spring = entry.momentum;
+                physBone.stiffness = entry.stiffness;
+                physBone.gravity = entry.gravity;
+                physBone.gravityFalloff = entry.gravityFalloff;
+                physBone.immobile = 0;
+                physBone.radius = entry.radius;
+                physBone.allowCollision = VRCPhysBoneBase.AdvancedBool.False;
+                physBone.allowGrabbing = VRCPhysBoneBase.AdvancedBool.False;
+                physBone.allowPosing = VRCPhysBoneBase.AdvancedBool.False;
+                physBone.colliders = (entry.colliders ?? new int[0]).Select(index =>
+                {
+                    if (index < 0 || index >= colliders.Length)
+                        throw new InvalidDataException("PhysBone collider index out of range: " + index);
+                    return colliders[index];
+                }).ToList();
+                if (entry.endpoint != null && entry.endpoint.Length == 3)
+                    physBone.endpointPosition = new Vector3(entry.endpoint[0], entry.endpoint[1], entry.endpoint[2]);
+            }
         }
 
         private static AnimatorController BuildController(GameObject root, Input data, string folder)

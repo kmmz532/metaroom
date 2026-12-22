@@ -137,6 +137,87 @@ export function createVrcPlan(definition, value, label) {
   return { parameters: [...choices, ...toggles], layers, colors, materials };
 }
 
+// VRM spring bones (secondaryAnimation) become VRChat PhysBones. The two
+// solvers differ, so the mapping is an approximation, not an equivalence:
+// stiffiness (a force, roughly 0-4) maps to pull, dragForce (0-1 damping)
+// maps to momentum (inertia kept) and stiffness (orientation kept),
+// gravityPower maps to gravity along the vertical component of gravityDir
+// (horizontal gravity has no PhysBone equivalent and is dropped), and
+// hitRadius is the collision radius. One PhysBone per spring root bone;
+// collider spheres are copied as-is, deduplicated across groups. A root
+// with no children (a single bone) needs an endpoint for PhysBone to
+// simulate it, so it gets the VRM 0.x virtual tail: 7 cm along the
+// direction from its parent.
+const clamp01 = (value) => Math.min(1, Math.max(0, value));
+
+export function springBonePlan(model) {
+  const secondary = model?.extensions?.VRM?.secondaryAnimation;
+  const nodes = model?.nodes ?? [];
+  if (!secondary?.boneGroups?.length) return { physBones: [], physBoneColliders: [] };
+  const nameOf = (index, what) => {
+    const name = nodes[index]?.name;
+    if (!name) throw new Error(`Spring bone ${what} node ${index} has no name`);
+    return name;
+  };
+  const colliders = [];
+  const colliderIndex = new Map();
+  const groups = (secondary.colliderGroups ?? []).map((group) =>
+    (group.colliders ?? []).map((collider) => {
+      const entry = {
+        node: nameOf(group.node, 'collider'),
+        position: [collider.offset?.x ?? 0, collider.offset?.y ?? 0, collider.offset?.z ?? 0],
+        radius: collider.radius ?? 0
+      };
+      const key = JSON.stringify(entry);
+      if (!colliderIndex.has(key)) {
+        colliderIndex.set(key, colliders.length);
+        colliders.push(entry);
+      }
+      return colliderIndex.get(key);
+    }));
+  const physBones = [];
+  for (const group of secondary.boneGroups) {
+    const stiffiness = Math.max(0, group.stiffiness ?? 1);
+    const drag = clamp01(group.dragForce ?? 0.4);
+    const dir = group.gravityDir ?? { x: 0, y: -1, z: 0 };
+    const length = Math.hypot(dir.x ?? 0, dir.y ?? 0, dir.z ?? 0) || 1;
+    const forces = {
+      pull: stiffiness / (stiffiness + 6),
+      momentum: (1 - drag) * 0.9,
+      stiffness: drag * 0.5,
+      gravity: clamp01(group.gravityPower ?? 0) * (-(dir.y ?? 0) / length),
+      gravityFalloff: 0.5,
+      radius: group.hitRadius ?? 0
+    };
+    const assigned = [...new Set((group.colliderGroups ?? []).flatMap((index) => {
+      if (!groups[index]) throw new Error(`Spring bone collider group ${index} is missing`);
+      return groups[index];
+    }))];
+    for (const bone of group.bones ?? []) {
+      const node = nodes[bone];
+      const entry = { root: nameOf(bone, 'root'), ...forces, colliders: assigned };
+      if (!node.children?.length) {
+        const [x = 0, y = 0, z = 0] = node.translation ?? [];
+        const distance = Math.hypot(x, y, z);
+        entry.endpoint = distance > 0
+          ? [x / distance * 0.07, y / distance * 0.07, z / distance * 0.07]
+          : [0, 0.07, 0];
+      }
+      physBones.push(entry);
+    }
+  }
+  return { physBones, physBoneColliders: colliders };
+}
+
+function parseModel(sourceBytes) {
+  const view = new DataView(sourceBytes);
+  const jsonEnd = 20 + view.getUint32(12, true);
+  return {
+    model: JSON.parse(new TextDecoder().decode(new Uint8Array(sourceBytes, 20, jsonEnd - 20))),
+    binary: new Uint8Array(sourceBytes, jsonEnd + 8)
+  };
+}
+
 const base64 = (bytes) => {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 0x4000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x4000));
@@ -156,10 +237,7 @@ async function maskImages(definition, sourceBytes, materials) {
     }
     return masks;
   }
-  const view = new DataView(sourceBytes);
-  const jsonEnd = 20 + view.getUint32(12, true);
-  const model = JSON.parse(new TextDecoder().decode(new Uint8Array(sourceBytes, 20, jsonEnd - 20)));
-  const binary = new Uint8Array(sourceBytes, jsonEnd + 8);
+  const { model, binary } = parseModel(sourceBytes);
   for (const [name, { view: index }] of Object.entries(definition.masks ?? {})) {
     if (!wanted.has(name)) continue;
     const { byteOffset = 0, byteLength } = model.bufferViews[index];
@@ -182,5 +260,6 @@ export async function createVrcInput({ source, value, definition, name, label, e
     if (!mask) throw new Error(`Colour mask is missing for material ${material.name}`);
     material.mask = base64(mask);
   }
-  return { version: 2, name, vrm: base64(new Uint8Array(await model.arrayBuffer())), ...plan };
+  const springs = springBonePlan(parseModel(sourceBytes).model);
+  return { version: 2, name, vrm: base64(new Uint8Array(await model.arrayBuffer())), ...plan, ...springs };
 }

@@ -465,7 +465,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 
 ## avatar-export-for-vrc プラグイン
 
-`avatar-export-for-vrc` は `avatar-customize` を使い、Voxel と Shell の VRChat 向け生成データを保存する。Unity Editor ツールは、切り替え可能な衣装・目・部位と、ラジアルで色相を回せる色の部分を持つ Prefab、シーン、Expressions Menu、FX Animator を `.unitypackage` にまとめる。[導入手順](../src/plugins/avatar-export-for-vrc/README.md)。
+`avatar-export-for-vrc` は `avatar-customize` を使い、Voxel と Shell の VRChat 向け生成データを保存する。Unity Editor ツールは、切り替え可能な衣装・目・部位、ラジアルで色相を回せる色の部分、spring bone から変換した PhysBone を持つ Prefab、シーン、Expressions Menu、FX Animator を `.unitypackage` にまとめる。[導入手順](../src/plugins/avatar-export-for-vrc/README.md)。
 
 ## カスタマイズの画面の操作
 

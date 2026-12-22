@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { createVrcInput, createVrcPlan } from '../../src/plugins/avatar-export-for-vrc/plan.js';
+import { createVrcInput, createVrcPlan, springBonePlan } from '../../src/plugins/avatar-export-for-vrc/plan.js';
 import { customizationMorphs, visibleNodes } from '../../src/plugins/avatar-customize/model.js';
 import sharp from 'sharp';
 
@@ -140,4 +140,32 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
     if (++sampled >= 200) break;
   }
   assert.ok(sampled > 0);
+  // PhysBones: every VRM spring root becomes one PhysBone, collider
+  // spheres are copied and shared, and forces stay in PhysBone range.
+  const secondary = model.extensions.VRM.secondaryAnimation;
+  const roots = secondary.boneGroups.flatMap(({ bones }) => bones.map((bone) => model.nodes[bone].name));
+  assert.deepEqual(bundle.physBones.map(({ root }) => root), roots);
+  const spheres = secondary.colliderGroups.reduce((sum, { colliders }) => sum + colliders.length, 0);
+  assert.equal(bundle.physBoneColliders.length, spheres);
+  for (const bone of bundle.physBones) {
+    for (const key of ['pull', 'momentum', 'stiffness', 'gravityFalloff'])
+      assert.ok(bone[key] >= 0 && bone[key] <= 1, `${bone.root} ${key} ${bone[key]}`);
+    assert.ok(bone.gravity >= 0 && bone.gravity <= 1, `${bone.root} gravity ${bone.gravity}`);
+    assert.ok(bone.radius > 0, bone.root);
+    for (const index of bone.colliders)
+      assert.ok(bundle.physBoneColliders[index], `${bone.root} collider ${index}`);
+  }
+  const fringe = bundle.physBones.find(({ root }) => root === 'Hair Fringe 1');
+  assert.deepEqual(fringe.colliders.map((index) => bundle.physBoneColliders[index].node),
+    ['Head', 'Head', 'Head', 'Head']);
+  assert.equal(fringe.radius, 0.012);
+  // The single-bone Tie Tip chain gets a 7 cm endpoint; chained roots do not.
+  const tie = bundle.physBones.find(({ root }) => root === 'Tie Tip');
+  assert.ok(Math.abs(Math.hypot(...tie.endpoint) - 0.07) < 1e-9);
+  assert.equal(fringe.endpoint, undefined);
+  // Stiffer VRM groups pull harder; no spring data means no PhysBones.
+  const skirt = bundle.physBones.find(({ root }) => root === 'Skirt 01');
+  assert.ok(skirt.pull > fringe.pull);
+  assert.deepEqual(springBonePlan({ nodes: [] }), { physBones: [], physBoneColliders: [] });
+  assert.deepEqual(springBonePlan(null), { physBones: [], physBoneColliders: [] });
 });
