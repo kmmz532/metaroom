@@ -428,6 +428,16 @@ export async function createVrcInput({ source, value, definition, name, label, e
   } : null;
   const plan = createVrcPlan(definition, value, label, { quest, reservedBits: faceParameter ? 8 : 0 });
   if (faceParameter) plan.parameters.push(faceParameter);
+  // Carry the original VRM material slot through the JSON. Unity/UniVRM may
+  // rename imported materials (for example, "Model 75"), so names are not
+  // a stable cross-tool identifier.
+  const vrmMaterials = sourceModel.extensions?.VRM?.materialProperties ?? [];
+  for (const material of plan.materials) {
+    const materialIndex = vrmMaterials.findIndex(({ name }) => name === material.name);
+    if (materialIndex < 0)
+      throw new Error(`VRM material slot is missing for colour mask ${material.name}`);
+    material.materialIndex = materialIndex;
+  }
   // Bake every zone neutral (shade only); the Unity material colour per
   // zone restores the initial colour and the radial menu rotates it.
   // Quest bakes the current appearance (choices, toggles, colours and
