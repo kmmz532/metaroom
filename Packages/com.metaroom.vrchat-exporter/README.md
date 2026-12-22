@@ -8,7 +8,7 @@ This package installs the Metaroom Editor exporter menu and command-line entry p
 - VRChat Avatars SDK 3.10.7
 - UniVRM 0.x (tested target: 0.128.1)
 
-The VRChat SDK and UniVRM are intentionally not bundled. Install them in the VCC Avatar project first.
+The VRChat SDK and UniVRM are intentionally not bundled. Install them in the VCC Avatar project first. Unity FBX Exporter 5.1.1 is installed automatically as a package dependency.
 
 ## Install
 
