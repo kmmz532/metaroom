@@ -165,7 +165,8 @@ VRM Converter for VRChat の公開コードは挙動・設計の参照に限る�
 - [x] カスタム表情を FingerPoint に割り当てる場合、対象を明示指定し、複数 Unknown 表情から勝手に選ばない。
 - [x] Unity 側で追加メタデータを読み取り、VRMBlendShapeClip の Renderer / BlendShape バインディングをアニメーションクリップへ変換する。
 - [x] 手動表情メニュー、Gesture FX Animator、手動解除時の Gesture 復帰を生成する。
-- [ ] MaterialValueBinding の Color / Vector / Float / Range を含め、VRM 0.x の全対象プロパティを正しくアニメーション化する。現状の Unity 実装・README の記述に差があるため、実コードと照合する。
+- [x] MaterialValueBinding の Color / Vector / Float / Range を FX AnimationClip へ変換する処理を実装する。
+- [ ] MaterialValueBinding の Unity Animation binding path と実際の再生結果を Unity Editor / Build & Test で検証する。
 - [x] SDK 3.10.7 の公開 API と Blendshapes Set の配列形式を確認する。
 - [x] ネイティブ Face Tracking に `EyeClosedLeft` / `EyeClosedRight` を登録し、`Use All Tracking Keys` は無効のままにする。
 - [x] Eye Look は Bone Rotation、Lip Sync は既存の Jaw Flap とし、FX 側では Blink / Eye Look / LipSync のシェイプを除外する。
