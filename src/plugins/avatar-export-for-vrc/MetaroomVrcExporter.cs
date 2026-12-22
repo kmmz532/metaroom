@@ -978,6 +978,11 @@ namespace MetaRoom
                     var emissionColor = material.HasProperty("_EmissionColor") ? material.GetColor("_EmissionColor") : Color.black;
                     var shadeTexture = material.HasProperty("_ShadeTexture") ? material.GetTexture("_ShadeTexture") : null;
                     var shadeColor = material.HasProperty("_ShadeColor") ? material.GetColor("_ShadeColor") : Color.white;
+                    var rimTexture = material.HasProperty("_RimTexture") ? material.GetTexture("_RimTexture") : null;
+                    var rimColor = material.HasProperty("_RimColor") ? material.GetColor("_RimColor") : Color.black;
+                    var rimFresnelPower = material.HasProperty("_RimFresnelPower") ? material.GetFloat("_RimFresnelPower") : 1f;
+                    var rimLift = material.HasProperty("_RimLift") ? material.GetFloat("_RimLift") : 0f;
+                    var rimLightingMix = material.HasProperty("_RimLightingMix") ? material.GetFloat("_RimLightingMix") : 0f;
                     var cutoff = material.HasProperty("_Cutoff") ? material.GetFloat("_Cutoff") : 0.5f;
                     var cull = material.HasProperty("_CullMode") ? material.GetFloat("_CullMode") : 2;
                     var queue = material.renderQueue;
@@ -995,6 +1000,11 @@ namespace MetaRoom
                     material.SetColor("_EmissionColor", emissionColor);
                     material.SetTexture("_ShadeTexture", shadeTexture);
                     material.SetColor("_ShadeColor", shadeColor);
+                    material.SetTexture("_RimTexture", rimTexture);
+                    material.SetColor("_RimColor", rimColor);
+                    material.SetFloat("_RimFresnelPower", rimFresnelPower);
+                    material.SetFloat("_RimLift", rimLift);
+                    material.SetFloat("_RimLightingMix", rimLightingMix);
                     material.SetFloat("_Cutoff", cutoff);
                     material.SetFloat("_CullMode", cull);
                     material.SetColor("_ZoneColor0", Color.white);
@@ -1037,6 +1047,11 @@ namespace MetaRoom
         _EmissionColor (""Emission Color"", Color) = (0,0,0,1)
         _ShadeTexture (""Shade Texture"", 2D) = ""white"" {{}}
         _ShadeColor (""Shade Color"", Color) = (1,1,1,1)
+        _RimTexture (""Rim Texture"", 2D) = ""white"" {{}}
+        _RimColor (""Rim Color"", Color) = (0,0,0,1)
+        _RimFresnelPower (""Rim Fresnel Power"", Float) = 1
+        _RimLift (""Rim Lift"", Float) = 0
+        _RimLightingMix (""Rim Lighting Mix"", Range(0,1)) = 0
         _Cutoff (""Alpha Cutoff"", Range(0,1)) = 0.5
         [Enum(Off,0,Front,1,Back,2)] _CullMode (""Cull Mode"", Float) = 2
 {properties}    }}
@@ -1052,12 +1067,17 @@ namespace MetaRoom
         sampler2D _BumpMap;
         sampler2D _EmissionMap;
         sampler2D _ShadeTexture;
+        sampler2D _RimTexture;
         fixed4 _Color;
         fixed4 _EmissionColor;
         fixed4 _ShadeColor;
+        fixed4 _RimColor;
+        half _RimFresnelPower;
+        half _RimLift;
+        half _RimLightingMix;
         half _BumpScale;
         float _Cutoff;
-{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; }};
+{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; float2 uv_RimTexture; float3 viewDir; }};
         struct SurfaceOutputToon
         {{
             fixed3 Albedo;
@@ -1093,6 +1113,11 @@ namespace MetaRoom
             o.Normal = UnpackScaleNormal(tex2D(_BumpMap, IN.uv_BumpMap), _BumpScale);
             o.Emission = tex2D(_EmissionMap, IN.uv_EmissionMap).rgb * _EmissionColor.rgb;
             o.Shade = tex2D(_ShadeTexture, IN.uv_ShadeTexture).rgb * _ShadeColor.rgb;
+            half fresnel = pow(saturate(1.0 - dot(normalize(o.Normal), normalize(IN.viewDir)) + _RimLift),
+                max(0.01, _RimFresnelPower));
+            half lighting = smoothstep(0.0, 0.1, dot(normalize(o.Normal), normalize(_WorldSpaceLightPos0.xyz)));
+            half rimLight = lerp(1.0, lighting, saturate(_RimLightingMix));
+            o.Emission += tex2D(_RimTexture, IN.uv_RimTexture).rgb * _RimColor.rgb * fresnel * rimLight;
             o.Alpha = main.a * _Color.a;
         }}
         ENDCG
