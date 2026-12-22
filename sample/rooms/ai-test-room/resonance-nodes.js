@@ -149,6 +149,8 @@ export function createResonanceNodes(THREE, options = {}) {
   const phraseLimit = 16;
   let phraseStep = 0;
   let quietTime = 0;
+  let echoTimer = 0;
+  let wasEchoing = false;
 
   function triggerNode(index, fromMemory = false) {
     const node = nodes[index];
@@ -159,9 +161,12 @@ export function createResonanceNodes(THREE, options = {}) {
     if (!fromMemory) {
       node.memory = 1.0;
       if (quietTime >= 8) phrase.length = 0;
-      phrase.push(index);
+      // Preserve the interval from the previous note, bounded for a playable loop.
+      phrase.push({ index, interval: phrase.length ? Math.max(0.45, Math.min(1.5, quietTime)) : 0.65 });
       if (phrase.length > phraseLimit) phrase.shift();
       phraseStep = 0;
+      echoTimer = 0;
+      wasEchoing = false;
       quietTime = 0;
     }
 
@@ -181,7 +186,6 @@ export function createResonanceNodes(THREE, options = {}) {
   }
 
   let clockTime = 0;
-  let stepTimer = 0;
   const worldPos = new THREE.Vector3();
 
   /**
@@ -192,7 +196,6 @@ export function createResonanceNodes(THREE, options = {}) {
   function update(dt, actorPositions = []) {
     const clampedDt = Math.min(dt, 0.05);
     clockTime += clampedDt;
-    stepTimer += clampedDt;
     quietTime += clampedDt;
 
     // ノードごとのアニメーションと接近判定
@@ -225,13 +228,20 @@ export function createResonanceNodes(THREE, options = {}) {
       node.occupied = occupied;
     }
 
-    // Echo the played phrase after a short pause, rather than sorting notes by position.
-    if (stepTimer >= 0.45) {
-      stepTimer %= 0.45;
-      if (quietTime >= 1.2 && quietTime < 8 && phrase.length) {
-        triggerNode(phrase[phraseStep], true);
-        phraseStep = (phraseStep + 1) % phrase.length;
+    // Echo both the order and rhythm of the visitor's phrase.
+    if (quietTime >= 1.2 && quietTime < 8 && phrase.length) {
+      if (!wasEchoing) {
+        wasEchoing = true;
+        echoTimer = 0;
       }
+      echoTimer -= clampedDt;
+      if (echoTimer <= 0) {
+        triggerNode(phrase[phraseStep].index, true);
+        phraseStep = (phraseStep + 1) % phrase.length;
+        echoTimer += phraseStep === 0 ? 0.65 : phrase[phraseStep].interval;
+      }
+    } else {
+      wasEchoing = false;
     }
 
     // 波紋の拡大・フェードアウト
