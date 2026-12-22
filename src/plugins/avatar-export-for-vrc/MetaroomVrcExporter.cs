@@ -1123,8 +1123,8 @@ namespace MetaRoom
             float cosine = cos(angle);
             float2 centered = uv - 0.5;
             float2 rotated = float2(
-                centered.x * cosine - centered.y * sine,
-                centered.x * sine + centered.y * cosine);
+                centered.x * cosine + centered.y * sine,
+                -centered.x * sine + centered.y * cosine);
             return rotated + 0.5 + float2(_UvAnimScrollX, _UvAnimScrollY) * _Time.y * mask;
         }}
         fixed4 ZoneColor(float value)
@@ -1147,7 +1147,7 @@ namespace MetaRoom
         }}
         void surf(Input IN, inout SurfaceOutputToon o)
         {{
-            half uvAnimationMask = tex2D(_UvAnimMaskTexture, IN.uv_MainTex).a;
+            half uvAnimationMask = tex2D(_UvAnimMaskTexture, IN.uv_MainTex).b;
             float2 mainUv = AnimateMToonUv(IN.uv_MainTex, uvAnimationMask);
             float2 bumpUv = AnimateMToonUv(IN.uv_BumpMap, uvAnimationMask);
             float2 emissionUv = AnimateMToonUv(IN.uv_EmissionMap, uvAnimationMask);
