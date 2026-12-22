@@ -272,17 +272,23 @@ export function createResonanceNodes(THREE, options = {}) {
 
     playTone(node.freq, fromMemory ? 0.035 : 0.065);
 
-    // 波紋エフェクト
-    const rMat = new THREE.MeshBasicMaterial({
-      color: node.color,
-      transparent: true,
-      opacity: 0.7,
-      side: THREE.DoubleSide,
-    });
-    const rMesh = new THREE.Mesh(rippleGeo, rMat);
-    rMesh.position.set(node.mesh.position.x, node.mesh.position.y, node.mesh.position.z);
-    group.add(rMesh);
-    ripples.push({ mesh: rMesh, life: 0, maxLife: 0.9 });
+    // Reuse expired wave meshes; recycle the oldest if all slots are active.
+    let ripple = ripples.find(entry => !entry.mesh.visible);
+    if (!ripple && ripples.length < 24) {
+      const mesh = new THREE.Mesh(rippleGeo, new THREE.MeshBasicMaterial({
+        transparent: true, side: THREE.DoubleSide, depthWrite: false,
+      }));
+      group.add(mesh);
+      ripple = { mesh, life: 0, maxLife: 0.9 };
+      ripples.push(ripple);
+    }
+    if (!ripple) ripple = ripples.reduce((a, b) => a.life >= b.life ? a : b);
+    ripple.life = 0;
+    ripple.mesh.position.copy(node.mesh.position);
+    ripple.mesh.scale.setScalar(1);
+    ripple.mesh.material.color.setHex(node.color);
+    ripple.mesh.material.opacity = 0.7;
+    ripple.mesh.visible = true;
   }
 
   let clockTime = 0;
@@ -386,12 +392,11 @@ export function createResonanceNodes(THREE, options = {}) {
     // 波紋の拡大・フェードアウト
     for (let i = ripples.length - 1; i >= 0; i--) {
       const r = ripples[i];
+      if (!r.mesh.visible) continue;
       r.life += clampedDt;
       const t = r.life / r.maxLife;
       if (t >= 1) {
-        group.remove(r.mesh);
-        r.mesh.material.dispose();
-        ripples.splice(i, 1);
+        r.mesh.visible = false;
       } else {
         const s = 1 + t * 3.2;
         r.mesh.scale.set(s, s, s);
@@ -412,11 +417,7 @@ export function createResonanceNodes(THREE, options = {}) {
         node.memory = 0;
         node.energy = 0;
       }
-      for (const ripple of ripples) {
-        group.remove(ripple.mesh);
-        ripple.mesh.material.dispose();
-      }
-      ripples.length = 0;
+      for (const ripple of ripples) ripple.mesh.visible = false;
       for (const voice of activeVoices) {
         try { voice.stop(); } catch { /* already stopped */ }
       }
