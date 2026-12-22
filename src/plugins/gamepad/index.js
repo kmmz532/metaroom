@@ -62,7 +62,7 @@ export default function gamepad({
           action: () => runCommand(context.registry('command'), 'interact'),
           back: () => {
             if (context.dialog?.isDialogOpen()) context.dialog.closeDialog();
-            else window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+            else context.hooks.applyFilters('escape', false);
           },
           settings: () => context.settings.open()
         };

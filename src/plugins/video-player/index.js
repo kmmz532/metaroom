@@ -307,10 +307,8 @@ export default function videoPlayer() {
       context.hooks.filter('player:posture', ok => ok && !operating);
       context.hooks.filter('player:swing', ok => ok && !operating);
       context.hooks.filter('action:enabled', ok => ok && !operating);
-      function escapeOperation(event) {
-        if (operating && event.key === 'Escape') { event.preventDefault(); exitOperation(); }
-      }
-      window.addEventListener('keydown', escapeOperation);
+      // Esc は優先度付きフック escape で受ける（メニューより手前で閉じる）
+      context.hooks.filter('escape', done => done || (operating && (exitOperation(), true)), { priority: 10 });
       const ray = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
       function opaqueHit(hit, screen) {
@@ -542,7 +540,6 @@ export default function videoPlayer() {
       context.hooks.on('frame', () => {}, { active: hasVisiblePlayback });
       context.onDispose(() => {
         exitOperation();
-        window.removeEventListener('keydown', escapeOperation);
         document.removeEventListener('fullscreenchange', fullscreenChanged);
         for (const id of [...playing]) stopLocal(id);
         for (const shared of sharedVideos.values()) shared.dispose();

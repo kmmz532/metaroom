@@ -88,8 +88,7 @@ export default function trolley({ group }) {
         if (next !== axis) { axis = next; drive(); }
         return { ...move, forward: 0, right: 0 };
       });
-      addEventListener('blur', stopDrive);
-      document.addEventListener('visibilitychange', () => { if (document.hidden) stopDrive(); });
+      context.hooks.on('input:cancel', stopDrive);
       context.register('interactable', 'trolley', {
         action: () => ({
           target: cart.position,

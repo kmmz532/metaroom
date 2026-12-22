@@ -43,3 +43,19 @@ test('カメラの範囲は margin だけ広げ、次のエリアへ滑らかに
   for (let i = 0; i < 300; i++) areas.cameraBounds(0.1);
   assert.ok(Math.abs(areas.cameraBounds(0).minX - 5) < 1e-3);
 });
+
+test('エリアが変わると area:leave と area:enter を対で知らせる', () => {
+  const host = createPluginHost();
+  let here = 'room';
+  const areas = createAreas(host, { current: () => here });
+  host.registries.register('area', 'room', room);
+  host.registries.register('area', 'hall', hall);
+  const seen = [];
+  host.hooks.on('area:enter', (e) => seen.push(['enter', e.id, e.from]));
+  host.hooks.on('area:leave', (e) => seen.push(['leave', e.id, e.to]));
+  areas.updateVisibility();
+  areas.updateVisibility();
+  here = 'hall';
+  areas.updateVisibility();
+  assert.deepEqual(seen, [['enter', 'room', null], ['leave', 'room', 'hall'], ['enter', 'hall', 'room']]);
+});

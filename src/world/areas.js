@@ -63,8 +63,20 @@ export function createAreas(host, { current, next = current } = {}) {
     return camera;
   }
 
+  // 今いるエリアが変わったら、対で知らせる（area:leave → area:enter）
+  let announced = undefined;
+  function announceArea() {
+    const id = currentId() ?? null;
+    if (id === announced) return;
+    const from = announced ?? null;
+    if (from != null) hooks?.emit('area:leave', { id: from, to: id });
+    announced = id;
+    if (id != null) hooks?.emit('area:enter', { id, from });
+  }
+
   // group を持つエリアの表示を切り替える。毎フレーム呼ぶ
   function updateVisibility() {
+    announceArea();
     const shown = new Set([currentId(), next?.()]);
     for (const [id, area] of areas.entries()) {
       if (!area.group) continue;

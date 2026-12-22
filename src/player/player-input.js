@@ -73,9 +73,17 @@ export function bindPlayerInput(
     onEnd: () => look.cancel(),
     blocked: () => app.modal.isOpen() || app.menu.state.open
   });
-  listen(globalThis, 'blur', pinch.reset);
+  // 入力が途切れたら（ウィンドウのフォーカス喪失・タブ非表示）、
+  // 押しっぱなしの後始末をフック input:cancel（理由付き）で知らせる。
+  // 乗り物・ペイントなどは各自で blur を聞かず、これを受ける
+  const cancelInput = (reason) => {
+    pinch.reset();
+    keyboard.releaseKeys();
+    hooks.emit('input:cancel', { reason });
+  };
+  listen(globalThis, 'blur', () => cancelInput('blur'));
   listen(document, 'visibilitychange', () => {
-    if (document.hidden) pinch.reset();
+    if (document.hidden) cancelInput('hidden');
   });
   const isRoomClick = (e) => e.target === canvas || document.pointerLockElement === canvas;
   const unbindRoomRightClick = bindRoomRightClick(globalThis, {

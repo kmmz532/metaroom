@@ -296,6 +296,9 @@ setup(context) {
 | `dialog:open` | 判定 | ダイアログの種類。`false` を返すと開かない |
 | `dialog:open` | 通知 | ダイアログの種類 |
 | `dialog:close` | 通知 | ダイアログの種類 |
+| `input:cancel` | 通知 | `{ reason }`（`blur`／`hidden`）。入力が途切れたとき。押しっぱなしの後始末に使う |
+| `escape` | 書き換え | 閉じたか。優先度（小さい順）で呼ばれ、手前のものが `true` を返す |
+| `area:enter`・`area:leave` | 通知 | `{ id, from }`・`{ id, to }`。今いるエリアが変わったとき（対で知らせる） |
 
 ## 素材（assets）
 
