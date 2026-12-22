@@ -481,7 +481,6 @@ export function createPlayer(
     hooks.emit('player:footstep', run, side, hooks.applyFilters('floor:surface', null, group.position));
   const spatial = createSpatialQuery({
     actor: group,
-    surfaces: () => hooks.applyFilters('player:surfaces', [...(world?.surfaces?.() ?? []), ...areas.supports()]),
     supports: () => hooks.applyFilters('player:supports', [...(world?.supports?.() ?? []), ...areas.supports()])
   });
   const characterMovement = {

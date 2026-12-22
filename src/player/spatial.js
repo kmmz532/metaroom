@@ -8,7 +8,6 @@ import * as THREE from 'three';
 import { coversXZ } from '../physics/collision.js';
 
 // 既存の world.supports() の { minX, maxX, minZ, maxZ, topY } もそのまま利用できる。
-// surfaces が未定義の場合は supports を床面として扱う。
 const EPSILON = 1e-6;
 
 function containsXZ(position, surface, contactRadius = 0) {
@@ -36,14 +35,11 @@ function heightAt(position, surface) {
 
 export function createSpatialQuery({
   actor = null,
-  surfaces = () => [],
   supports = () => [],
   maxStepHeight = 0.12
 } = {}) {
   function allSurfaces() {
-    const declared = surfaces?.() ?? [];
-    const legacy = supports?.() ?? [];
-    return declared.length ? [...legacy, ...declared] : legacy;
+    return supports?.() ?? [];
   }
 
   const targetPosition = new THREE.Vector3();

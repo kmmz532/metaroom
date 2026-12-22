@@ -12,7 +12,7 @@ const floors = [
 test('重なった平面でも現在位置の高さから正しい床面を選ぶ', () => {
   const actor = new THREE.Group();
   actor.position.set(0, 3, 0);
-  const spatial = createSpatialQuery({ actor, surfaces: () => floors });
+  const spatial = createSpatialQuery({ actor, supports: () => floors });
   assert.equal(spatial.getCurrentSurface().id, 'mezzanine');
   actor.position.y = 0;
   assert.equal(spatial.getCurrentSurface().id, 'ground');
@@ -21,7 +21,7 @@ test('重なった平面でも現在位置の高さから正しい床面を選�
 test('床面IDで同じ階を判定し、吹き抜け越しの別階を区別する', () => {
   const actor = new THREE.Group();
   actor.position.set(0, 3, 0);
-  const spatial = createSpatialQuery({ actor, surfaces: () => floors });
+  const spatial = createSpatialQuery({ actor, supports: () => floors });
   assert.equal(spatial.isSameSurface(actor.position, { x: 2, y: 3, z: 2 }), true);
   assert.equal(spatial.isSameSurface(actor.position, { x: 2, y: 0, z: 2 }), false);
 });
@@ -29,7 +29,7 @@ test('床面IDで同じ階を判定し、吹き抜け越しの別階を区別す
 test('椅子の利用可能性は水平距離だけでなく支持面も確認する', () => {
   const actor = new THREE.Group();
   actor.position.set(0, 3, 0);
-  const spatial = createSpatialQuery({ actor, surfaces: () => floors });
+  const spatial = createSpatialQuery({ actor, supports: () => floors });
   assert.equal(spatial.canReachSeat({ x: 0.5, wz: 0, seatY: 3.45 }), true);
   assert.equal(spatial.canReachSeat({ x: 0.5, wz: 0, seatY: 0.45 }), false);
 });
@@ -38,7 +38,7 @@ test('床座りと立ち上がりは現在の床面高さを維持する', () =>
   const actor = new THREE.Group();
   actor.position.set(0, 3, 0);
   const state = createSitState();
-  const spatial = createSpatialQuery({ actor, surfaces: () => floors });
+  const spatial = createSpatialQuery({ actor, supports: () => floors });
   const sitting = createSitting({
     state,
     actor,
@@ -66,7 +66,7 @@ test('床座りと立ち上がりは現在の床面高さを維持する', () =>
 test('foot contact can extend to a low adjacent tread without changing exact surface identity', () => {
   const tread = { id: 'step', minX: 1, maxX: 2, minZ: 1, maxZ: 2, topY: 0.1 };
   const high = { ...tread, id: 'high', topY: 0.3 };
-  const spatial = createSpatialQuery({ surfaces: () => [floors[0], tread, high] });
+  const spatial = createSpatialQuery({ supports: () => [floors[0], tread, high] });
   const position = { x: 0.91, y: 0, z: 1.5 };
   assert.equal(spatial.getSurfaceAt(position).id, 'ground');
   assert.equal(spatial.getSupportHeight(position, 0.12, 0.12), 0.1);
@@ -76,7 +76,7 @@ test('foot contact can extend to a low adjacent tread without changing exact sur
 
 test('round support surfaces do not support actors in the open middle', () => {
   const rim = { minX: -2, maxX: 2, minZ: -2, maxZ: 2, round: true, inner: 1, topY: 0.1 };
-  const spatial = createSpatialQuery({ surfaces: () => [floors[0], rim] });
+  const spatial = createSpatialQuery({ supports: () => [floors[0], rim] });
   assert.equal(spatial.getSupportHeight({ x: 0, y: 0, z: 0 }), 0);
   assert.equal(spatial.getSupportHeight({ x: 1.5, y: 0, z: 0 }), 0.1);
   assert.equal(spatial.getSupportHeight({ x: 0.91, y: 0, z: 0 }, 0.12, 0.12), 0.1);
