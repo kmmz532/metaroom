@@ -113,7 +113,8 @@ export function stampStroke(data, width, height, stroke, base) {
   };
   let previous = null;
   for (const point of stroke.points) {
-    if (previous) {
+    // UV の島をまたいだ移動は補間しない（間の島＝後ろ髪などを塗ってしまう）
+    if (previous && Math.hypot(point[0] - previous[0], point[1] - previous[1]) < 0.08) {
       const steps = Math.max(1, Math.ceil(Math.hypot(point[0] - previous[0], point[1] - previous[1]) / (stroke.size / 2)));
       for (let step = 1; step < steps; step++)
         stamp(previous[0] + (point[0] - previous[0]) * step / steps,
