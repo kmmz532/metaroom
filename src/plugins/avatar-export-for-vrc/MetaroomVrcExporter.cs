@@ -156,9 +156,12 @@ namespace MetaRoom
                     eyesLookingStraight = straight,
                     eyesLookingUp = Offset(-12, 0), eyesLookingDown = Offset(12, 0),
                     eyesLookingLeft = Offset(0, -15), eyesLookingRight = Offset(0, 15),
-                    eyelidType = VRCAvatarDescriptor.EyelidType.Blendshapes, eyelidsSkinnedMesh = face,
+                    eyeGazeMode = VRCAvatarDescriptor.CustomEyeLookSettings.EyeGazeMode.BoneRotation,
+                    eyelidType = VRCAvatarDescriptor.EyelidType.FaceTracking,
+                    eyelidsSkinnedMesh = face,
                     eyelidsBlendshapes = new[] { face.sharedMesh.GetBlendShapeIndex("blink"), -1, -1 }
                 };
+                SetupNativeFaceTracking(descriptor, face);
                 if (face.sharedMesh.GetBlendShapeIndex("a") >= 0)
                 {
                     descriptor.lipSync = VRC_AvatarDescriptor.LipSyncStyle.JawFlapBlendShape;
@@ -205,6 +208,49 @@ namespace MetaRoom
         // Collision is limited to the listed colliders and grabbing/posing
         // are off, matching VRM, which has neither. The VRM components
         // themselves are removed after SetupAvatar returns.
+        // Use VRChat's native Face Tracking pipeline for automatic eyelids.
+        // This deliberately maps only the two basic EyeClosed keys: the avatar
+        // does not contain a complete Unified Expressions face, so advertising
+        // full hardware tracking (Use All Tracking Keys) would be misleading.
+        // Eye gaze remains the descriptor's bone-rotation mode and speech keeps
+        // the existing Jaw Flap BlendShape mode.
+        private static void SetupNativeFaceTracking(VRCAvatarDescriptor descriptor, SkinnedMeshRenderer face)
+        {
+            if (!descriptor || !face || !face.sharedMesh) return;
+
+            var mesh = face.sharedMesh;
+            var sharedBlink = mesh.GetBlendShapeIndex("blink") >= 0 ? "blink" : null;
+            var rightBlink = mesh.GetBlendShapeIndex("blink_r") >= 0 ? "blink_r" : sharedBlink;
+            var leftBlink = mesh.GetBlendShapeIndex("blink_l") >= 0 ? "blink_l" : sharedBlink;
+            if (rightBlink == null && leftBlink == null) return;
+
+            var keyCount = (int)VRCAvatarDescriptor.FaceTrackingKey.Max;
+            var names = new string[keyCount];
+            var multipliers = Enumerable.Repeat(1f, keyCount).ToArray();
+            if (rightBlink != null)
+                names[(int)VRCAvatarDescriptor.FaceTrackingKey.EyeClosedRight] = rightBlink;
+            if (leftBlink != null)
+                names[(int)VRCAvatarDescriptor.FaceTrackingKey.EyeClosedLeft] = leftBlink;
+
+            var visemeCount = (int)VRC_AvatarDescriptor.Viseme.Count;
+            descriptor.enableFaceTracking = true;
+            descriptor.useAllTrackingKeys = false;
+            descriptor.faceTrackingMeshes = new List<SkinnedMeshRenderer> { face };
+            descriptor.faceTrackingBlendshapesSetList =
+                new List<VRCAvatarDescriptor.FaceTrackingBlendshapesSet>
+                {
+                    new VRCAvatarDescriptor.FaceTrackingBlendshapesSet
+                    {
+                        setName = "MetaRoom Eyelids",
+                        setWeight = 1f,
+                        faceTrackingBlendshapeNames = names,
+                        faceTrackingBlendshapeMultipliers = multipliers,
+                        visemeBlendshapeNames = new string[visemeCount],
+                        visemeBlendshapeMultipliers = Enumerable.Repeat(1f, visemeCount).ToArray()
+                    }
+                };
+        }
+
         private static void SetupPhysBones(GameObject root, Input data)
         {
             if (data.physBones == null || data.physBones.Length == 0) return;
