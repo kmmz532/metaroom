@@ -41,12 +41,12 @@ export default function debug({ log: sharedLog = null } = {}) {
       context.defineRegistry('debug-pick');
       const { t, showToast, renderer, scene } = context;
       const log = sharedLog ?? createDebugLog({ renderer });
-      const { performance: monitor } = context.app;
-      const rendering = context.app.rendering;
+      const { performance: monitor } = context;
+      const rendering = context.rendering;
       let enabled = DEBUG_ENABLED && Boolean(monitor);
       let panelPreference = enabled;
       let panel = null;
-      const setEnabled = value => { panelPreference = enabled = Boolean(value); savePref('debug-panel', enabled); log.enabled = enabled; context.app.setDebugActive(enabled); if (panel) panel.style.display = enabled ? '' : 'none'; };
+      const setEnabled = value => { panelPreference = enabled = Boolean(value); savePref('debug-panel', enabled); log.enabled = enabled; context.setDebugActive(enabled); if (panel) panel.style.display = enabled ? '' : 'none'; };
       context.settings.addSection({ id: 'debug', order: 999, label: t('metaroom.debug.settings'), items: () => [
         { type: 'toggle', label: t('metaroom.debug.panel'), value: () => panelPreference, set: setEnabled },
         { type: 'button', label: t('metaroom.debug.clearCache'), button: t('metaroom.debug.clearCache'),
@@ -71,7 +71,7 @@ export default function debug({ log: sharedLog = null } = {}) {
       };
       const portalAreaVisibility = () => {
         const portal = context.plugin('portal', { optional: true });
-        const registries = context.app.host?.registries;
+        const registries = context.host?.registries;
         if (!portal || !registries?.has('area')) return null;
         const currentId = portal.area();
         return measurePortalAreaCandidates({

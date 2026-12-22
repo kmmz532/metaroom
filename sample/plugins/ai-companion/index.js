@@ -182,7 +182,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
         const rotate=(dx,dy)=>hooks.emit('look:rotate',{dx,dy});
         if(openCustomizeDialog({dialog:context.dialog,t,avatar,view:player.view,rotate,target:focus})){
           editingAvatar=valid;
-          context.dialog.onDialogClose(()=>{editingAvatar=null;context.app.settings.open();});
+          context.dialog.onDialogClose(()=>{editingAvatar=null;context.settings.open();});
         }
       }
       function setAvatar(id) {
@@ -313,8 +313,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
                 name: displayName(),
                 opensUi: true,
                 run: () => {
-                  context.app.settings.show('ai-companion');
-                  context.app.settings.open();
+                  context.settings.show('ai-companion');
+                  context.settings.open();
                 }
               }
             : null
@@ -395,7 +395,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
             set: (value) => savePref(pref('face'), (face = value))
           },
           { type: 'toggle', label: t('aiCompanion.settings.talk'), note: t('aiCompanion.settings.talkNote'), value: () => talk, set: setTalk },
-          {type:'button',label:t('aiCompanion.model.manage'),button:t('aiCompanion.model.manage'),run:()=>context.app.settings.show('ai-models')},
+          {type:'button',label:t('aiCompanion.model.manage'),button:t('aiCompanion.model.manage'),run:()=>context.settings.show('ai-models')},
           { type: 'select', label: 'LLM decision format (experimental)', options: { free: 'Free text', choice: 'Numbered choice', json: 'JSON' }, value: () => decisionMode, set: value => savePref(pref('decisionMode'), (decisionMode = value)) },
           { type: 'select', label: t('aiCompanion.settings.decisionPolicy'), options: { fast: t('aiCompanion.settings.decisionFast'), bounded: t('aiCompanion.settings.decisionBounded'), deep: t('aiCompanion.settings.decisionDeep') }, value: () => decisionPolicy, set: value => savePref(pref('decisionPolicy'), (decisionPolicy = value)), disabled: () => !brain.model().thinkingTemplate },
           { type: 'toggle', label: t('aiCompanion.settings.reasoning'), value: () => useReasoning, set: value => savePref(pref('useReasoning'), (useReasoning = value)), disabled: () => !brain.model().thinkingTemplate },

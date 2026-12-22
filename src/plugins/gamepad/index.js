@@ -64,13 +64,13 @@ export default function gamepad({
             if (context.dialog?.isDialogOpen()) context.dialog.closeDialog();
             else window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
           },
-          settings: () => context.app?.settings.open()
+          settings: () => context.settings.open()
         };
         for (const [id, run] of Object.entries(defaultsList))
           if (!context.registry('command').has(id)) context.register('command', id, run);
       }
       const allowPress = (id) => (!modalOpen() || id === 'back' || id === 'settings') && canPress(id);
-      const allowMove = () => !modalOpen() && !context.app?.menu.state.open && canMove();
+      const allowMove = () => !modalOpen() && !context.menu.state.open && canMove();
       const saved = settings
         ? loadPref('gamepad-bindings', {}, (v) => v !== null && !Array.isArray(v), {
             share: 'gamepad-bindings',

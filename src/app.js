@@ -88,7 +88,6 @@ export function createMetaroom({
   const assets = {};
   const shaders = {};
   // プラグインの context には、下で作る画面の部品（dialog・modal・showToast・frame・scene など）も渡す。
-  // 設定画面とアクションメニューは context.app.settings・context.app.menu で使う
   const services = { t, addLang, assets, shaders };
   const host = createPluginHost(services);
   Object.assign(assets, createAssets({ files: assetFiles, registries: host.registries }));
@@ -525,6 +524,14 @@ export function createMetaroom({
     renderLoop.start();
   }
 
+  const metaroomRendering = () => ({
+    get running() { return renderLoop?.running ?? false; },
+    get requested() { return renderScheduler.requested; },
+    get activeReasons() { return renderScheduler.activeReasons; },
+    get scheduledReasons() { return renderScheduler.scheduledReasons; },
+    get activeHooks() { return activeContinuousHooks(); },
+    get activeHookDetails() { return activeContinuousHookDetails(); }
+  });
   Object.assign(services, {
     dialog,
     modal,
@@ -538,7 +545,13 @@ export function createMetaroom({
     invalidate,
     keepRendering,
     scheduleAt,
-    scheduleIn
+    scheduleIn,
+    host,
+    settingsUi: settings,
+    menuUi: menu,
+    performance: monitor,
+    rendering: metaroomRendering(),
+    setDebugActive: (value) => { debugActive = Boolean(value); monitor.setDetailedEnabled(debugActive); monitor.skip(); }
   });
 
   const metaroom = {
@@ -632,7 +645,5 @@ export function createMetaroom({
       services[name] = value;
     }
   };
-  // プラグインの context.app は、createMetaroom が返すもの全体（createPlayer(context.app, …) のように使う）
-  services.app = metaroom;
   return metaroom;
 }

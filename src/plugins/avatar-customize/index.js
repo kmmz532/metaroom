@@ -26,7 +26,7 @@ export default function avatarCustomize({ player: { avatar, view }, storageKey =
       // 標準アバターを使っていなくても、引き継ぎの対象として登録する
       saved();
       const rotate = (dx, dy) => hooks.emit('look:rotate', { dx, dy });
-      const appearance = createAppearanceProvider(() => context.app.invalidate());
+      const appearance = createAppearanceProvider(() => context.invalidate());
       hooks.filter('avatar:appearance', () => appearance);
       let edited = null; // 開いている画面が対象とするアバターの定義
       const open = () => {

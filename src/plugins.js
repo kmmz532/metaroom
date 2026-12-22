@@ -323,8 +323,8 @@ export function createPluginHost(services = {}) {
         return host;
       },
       shared: { define: track(host.shared.define), get: host.shared.get, keys: host.shared.keys },
-      menu: { add: track(host.menu.add) },
-      settings: { addSection: track(host.settings.add) }
+      menu: { add: track(host.menu.add), get state() { return services.menuUi?.state; } },
+      settings: { addSection: track(host.settings.add), open: (...a) => services.settingsUi?.open(...a), show: (...a) => services.settingsUi?.show(...a) }
     });
   };
 

@@ -16,8 +16,7 @@ export default function sampleWorld() {
   return {
     id: 'sample-world',
     setup(context) {
-      const app = context.app;
-      const { t, scene, host } = app;
+      const { t, scene, host } = context;
       // ---- 描画 ----
       // 天井からの光は、影を付ける見た目（shaders プラグイン）のときだけ点ける
       const ceilingLight = new THREE.DirectionalLight(0xffffff, 0);
@@ -35,10 +34,10 @@ export default function sampleWorld() {
       const { colliders, seats, surfaceAt } = createLobby(roomGroup, HALF, CEILING);
 
       // ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 48 m × 奥行き 48 m） ----
-      const garden = installGarden(app, gardenGroup);
+      const garden = installGarden(context, gardenGroup);
       // Register factory definitions before constructing the room that consumes them.
       host.use(fambiaFactory());
-      const fambiaFactoryWorld = createFambiaFactoryRoom(fambiaFactoryRoot, app);
+      const fambiaFactoryWorld = createFambiaFactoryRoom(fambiaFactoryRoot, context);
       fambiaFactoryRoot.visible = false;
 
       // ---- エリア（歩ける空間。createPlayer が今いるエリアの範囲にプレイヤーとカメラを収める） ----

@@ -130,7 +130,7 @@ export default function whichShoji() {
         container: progressItems, emptyLabel: t('hotel.emptySlot'), onUse: useItem,
         onDiscard: itemAction('discard', index => run.discardItem(index))
       });
-      registerSlotKeys({ hooks, app: context.app, enabled: () => active() && Boolean(run) && !localFailure(), press: useItem });
+      registerSlotKeys({ hooks, app: context, enabled: () => active() && Boolean(run) && !localFailure(), press: useItem });
       const effects = document.createElement('div'); effects.className = 'night-hotel-status';
       const glowEffect = document.createElement('div'); glowEffect.dataset.effect = ''; glowEffect.hidden = true;
       effects.append(glowEffect);
@@ -140,9 +140,9 @@ export default function whichShoji() {
       gameHud.className = 'night-hotel-hud which-shoji-hud'; gameHud.hidden = true;
       const vignette = document.createElement('div'); vignette.className = 'night-hotel-vignette';
       gameHud.append(vignette, curtain, progress, objectivePanel, guide, progressItems, effects); document.body.append(gameHud);
-      const touchUi = createHotelTouchUi({ hud: gameHud, app: context.app, hooks, player, t });
+      const touchUi = createHotelTouchUi({ hud: gameHud, app: context, hooks, player, t });
       let touchActive = false, lastUnease = -1, rattleClock = 0, shakeClock = 0;
-      const ledger = createSurfaceView({ camera, modal: context.app.modal, hooks, id: 'which-shoji-ledger',
+      const ledger = createSurfaceView({ camera, modal: context.modal, hooks, id: 'which-shoji-ledger',
         label: t('sample.shoji.ledger'), closeLabel: t('metaroom.dialog.close'), className: 'hotel-monitor which-shoji-ledger' });
       const currentRoom = () => Math.max(0, world.roomAt(player.group.position));
       function startRun(value, start = 0, mode = difficulty) {
@@ -554,7 +554,7 @@ export default function whichShoji() {
       if (companion) context.register('ai-game', SHOJI_AREA, createShojiCompanion({
         session: () => active() && authority() ? run : null,
         world,
-        paused: () => context.app.modal.isOpen(),
+        paused: () => context.modal.isOpen(),
         join: id => { aiId = id; },
         leave: id => { aiId = null; remoteMotion.delete(id); },
         partyId,
@@ -624,7 +624,7 @@ export default function whichShoji() {
       // the saved view or aim. No camera shake in reduced motion, photos or XR.
       const originalRotation = new THREE.Quaternion();
       hooks.filter('render:frame', (draw, renderCamera) => () => {
-        if (!active() || !run || reducedMotion.matches || ledger.active() || context.app.modal.isOpen() ||
+        if (!active() || !run || reducedMotion.matches || ledger.active() || context.modal.isOpen() ||
             player.photo.state.active || context.renderer.xr?.isPresenting || (localFailure() && !spectating())) return draw();
         const watched = spectating() ? spectatorTarget() : null;
         const strength = shojiVibration(run.encounter, watched ? world.roomAt(watched.position) : currentRoom());
@@ -657,7 +657,7 @@ export default function whichShoji() {
         return true;
       }
       function toggleLantern() {
-        if (!active() || !run || localFailure() || run.complete || occupiedShelter() || hiding || pending || context.app.modal.isOpen()) return;
+        if (!active() || !run || localFailure() || run.complete || occupiedShelter() || hiding || pending || context.modal.isOpen()) return;
         if (requestAction('lantern', currentRoom())) return;
         if (run.toggleLantern('local')) { playSound('switch', .35); publish(); }
       }
