@@ -399,6 +399,22 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   }
   nameplate?.(-35, 0.78, -63.02, 0, 'by GPT');
 
+  // A sheltered reading nook between the lab and the woodland clearing.
+  // The open south side faces the grove; the north wall is the windbreak.
+  kit.ground(-43, -29.5, 5.6, 3.2, garden.stone, 0.027);
+  const shelterWood = material(0x68513d);
+  for (const dx of [-45.5, -40.5]) {
+    for (const dz of [-30.9, -28.1]) {
+      kit.box(dx, 1.3, dz, 0.18, 2.6, 0.18, shelterWood);
+      kit.solid(dx, dz, 0.18, 0.18, { height: 2.6 });
+    }
+  }
+  kit.box(-43, 2.65, -29.5, 5.6, 0.18, 3.4, pergolaCap);
+  kit.box(-43, 1.15, -28.1, 4.8, 2.3, 0.12, shelterWood);
+  kit.solid(-43, -28.1, 4.8, 0.12, { height: 2.3 });
+  bench(kit, garden, -43, -28.75, { faceYaw: Math.PI, length: 2.8 });
+  nameplate?.(-40.5, 1.25, -30.8, Math.PI, 'by GPT');
+
   colliders.push(...kit.colliders);
   seats.push(...kit.seats);
 
