@@ -54,7 +54,7 @@ export function createResonanceNodes(THREE, options = {}) {
     ctx.font = '28px sans-serif';
     ctx.fillText('by Gemini', plateCanvas.width / 2, 110);
     ctx.font = '20px sans-serif';
-    ctx.fillText('Walk to play; blue ring = extend melody', plateCanvas.width / 2, 140);
+    ctx.fillText('Walk to play; blue = edit, amber = replay', plateCanvas.width / 2, 140);
   }
 
   const plateTexture = staticCanvasTexture(plateCanvas);
@@ -83,6 +83,17 @@ export function createResonanceNodes(THREE, options = {}) {
   let audioCtx = null;
   const activeVoices = new Set();
   const voiceLimit = 8;
+  const voiceGains = new Map();
+  function releaseVoice(osc, now) {
+    const param = voiceGains.get(osc);
+    if (param && typeof param.cancelAndHoldAtTime === 'function') {
+      param.cancelAndHoldAtTime(now);
+      param.linearRampToValueAtTime(0, now + 0.02);
+      osc.stop(now + 0.025);
+    } else {
+      osc.stop();
+    }
+  }
   function playTone(freq, gainValue = 0.06) {
     try {
       if (!audioCtx) {
@@ -101,7 +112,12 @@ export function createResonanceNodes(THREE, options = {}) {
         // Prefer the visitor's newest note over the quiet tail of the oldest.
         const oldest = activeVoices.values().next().value;
         activeVoices.delete(oldest);
-        try { oldest.stop(); } catch { /* already stopped */ }
+        for (const retiring of voiceGains.keys()) {
+          if (retiring !== oldest && !activeVoices.has(retiring)) {
+            try { retiring.stop(); } catch { /* already stopped */ }
+          }
+        }
+        try { releaseVoice(oldest, audioCtx.currentTime); } catch { /* already stopped */ }
       }
       const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
@@ -117,11 +133,13 @@ export function createResonanceNodes(THREE, options = {}) {
       gain.connect(audioCtx.destination);
       osc.onended = () => {
         activeVoices.delete(osc);
+        voiceGains.delete(osc);
         osc.disconnect();
         gain.disconnect();
       };
       osc.start(now);
       activeVoices.add(osc);
+      voiceGains.set(osc, gain.gain);
       osc.stop(now + 1.15);
     } catch {
       // 音声がブロックされている環境では視覚効果のみで続行
@@ -418,7 +436,7 @@ export function createResonanceNodes(THREE, options = {}) {
         node.energy = 0;
       }
       for (const ripple of ripples) ripple.mesh.visible = false;
-      for (const voice of activeVoices) {
+      for (const voice of voiceGains.keys()) {
         try { voice.stop(); } catch { /* already stopped */ }
       }
       activeVoices.clear();
@@ -454,7 +472,7 @@ export function createResonanceNodes(THREE, options = {}) {
 
       for (const n of nodes) n.mesh.material.dispose();
       for (const r of ripples) r.mesh.material.dispose();
-      for (const voice of activeVoices) {
+      for (const voice of voiceGains.keys()) {
         try { voice.stop(); } catch { /* already stopped */ }
       }
       activeVoices.clear();
