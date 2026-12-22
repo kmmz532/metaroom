@@ -9,13 +9,13 @@
 
 色の部分を持つマテリアルは、生成時に作るマスク付きシェーダー（MetaRoom/ZoneColor）を使う。その他は UniVRM 同梱のシェーダーを参照する。 MToon の輪郭線は UniVRM が分離した `(Outline)` マテリアルを元の `VRM/MToon` のまま保持して描画する。色変更対象の表面マテリアルは現在 `MetaRoom/ZoneColor` に置き換えるため、MToon の Shade Texture、Normal Map、Rim、Emission、Sphere Add（MatCap）、UV Animation などの機能は完全には引き継がれない。これらを含む MToon の完全互換は未対応であり、輪郭線の保持だけを今回改善した。VRM の spring bone（髪・スカート・ネクタイ）は PhysBone に変換する。spring のルートボーンごとに PhysBone を1つ付け、コライダー球もコピーする。力の対応は近似で、stiffiness→Pull、dragForce→Momentum/Stiffness、gravityPower→Gravity、hitRadius→Radius。掴む・ポーズは VRM に無いので無効、衝突は指定コライダーのみ。Voxel/Shell では PhysBone 29個・コライダー37個になるため、PC でも性能ランクは下がる。Quest 向けは「Quest向け生成用データを保存（見た目固定）」から書き出す。Android アバターは SDK 同梱の VRChat/Mobile シェーダーしか使えないため、色のラジアル変更と衣装・部位・前髪の切り替えは無く、書き出し時点の見た目（色・ペイント含む）を焼き込む。パラメータ一覧だけは PC 版と同一の並びで残す（VRChat はプラットフォーム間のパラメータを名前ではなく位置と型で同期するため）。マテリアルは VRChat/Mobile/Toon Lit（半透明は Standard Lite）に置き換え、輪郭線のマテリアル枠を外し、テクスチャは最大512・Android 向け ASTC 圧縮にする。PhysBone は spring グループごとに1つへ統合し（5個）、コライダーを無くし、揺れるボーンを各チェーンの先頭2つまでに減らす（約57 transform）。モバイルの強制上限（PhysBone 8個・影響 transform 64・コライダー16・衝突チェック64）は満たすが、コライダーが無いので髪・スカートが体にめり込むことがある。三角形数（固定した衣装でも約6万）、skinned mesh 数、ボーン数（171）はモバイルの性能ランク上限（Poor でも三角形2万・skinned mesh 2・ボーン150）を大きく超えるため、Quest 版のランクは Very Poor になり、モバイルでは既定で表示されず「Show Avatar」が必要になる。Medium 以下にするにはメッシュ統合・ポリゴン削減・ボーン削減が別途必要で、未実装。Quest 版は PC 版と同じ Blueprint ID で Android 向けにアップロードする。
 
-目線は Eye Look（シミュレートされた視線移動）で、左右の目ボーンと回転状態（正面・上下左右）を設定し、まばたきは blink ブレンドシェイプを使う。口は単一の `a` ブレンドシェイプによる Jaw Flap で、15個の viseme ブレンドシェイプは無い。Face Tracking（Unified Expressions）は、対応するブレンドシェイプがモデルに無いため有効化していない。Eye Look の視線は眼球追跡があればそれに従い、無ければシミュレートされる。
+目線は VRChat Eye Look の Bone Rotation（シミュレートされた視線移動）で、左右の目ボーンと回転状態（正面・上下左右）を設定する。まぶたは SDK 3.10.7 のネイティブ Face Tracking を有効にし、`EyeClosedLeft` / `EyeClosedRight` を VRM の `blink_l` / `blink_r`（無い場合は共通 `blink`）へ割り当てる。`Use All Tracking Keys` は無効のままなので、フルトラッキング対応を表明せず、自動まばたき用の基本キーだけを使う。口は単一の `a` ブレンドシェイプによる VRChat Jaw Flap で、15個の viseme ブレンドシェイプは無い。Eye Look の視線は眼球追跡があればそれに従い、無ければシミュレートされる。
 
 ## 顔制御の設計と実装状況
 
 顔制御は VRChat 標準機能と FX Animator のハイブリッド方式にする。自動まばたき・まぶた・Eye Look・Lip Sync は VRChat 標準機能を優先し、Joy / Angry / Sorrow / Fun などの静的な表情選択とジェスチャー競合解決は FX Animator が担当する。両者が同じ BlendShape を同時に操作しないよう、VRM のバインディングをチャンネル別に分類する。
 
-現行コードには手動表情・左右 Gesture を扱う FX Animator の生成処理があるが、SDK 3.10.7 の Face Tracking 設定生成と Unity 上での動作は未検証。VRM 表情の MaterialValueBinding も現行 C# 実装ではまだアニメーション化されていない。Unity SDK Builder と Build & Test が完了するまでは、手動表情・ジェスチャー表情を動作確認済みと案内しない。
+現行コードには手動表情・左右 Gesture を扱う FX Animator の生成処理があるが、SDK 3.10.7 のネイティブ Face Tracking にまぶた用の基本キーを設定する処理を追加した。Unity SDK Builder と Build & Test での動作は未検証。VRM 表情の MaterialValueBinding も現行 C# 実装ではまだアニメーション化されていない。Unity SDK Builder と Build & Test が完了するまでは、手動表情・ジェスチャー表情を動作確認済みと案内しない。
 
 Quest は従来どおり見た目固定で、顔制御は PC のみ。詳細なチャンネル分担と検証条件は [VRChat 出力の顔制御設計](../../../docs/avatar-export-for-vrc-face-design.md) を参照。
 
