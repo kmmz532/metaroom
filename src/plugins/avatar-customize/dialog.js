@@ -249,14 +249,18 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
       return (material?.name || '').replace(/ \(Outline\)$/, '');
     };
     // 対象を選んでいるときは、その材質のメッシュだけに当てる（全体の判定は重い）
-    let targets = [avatar.root];
-    if (paintTarget) {
-      targets = [];
-      avatar.root.traverse((object) => {
-        if (object.isMesh && [object.material].flat().some((m) => materialName({ object, face: null }) === paintTarget ||
-            (m?.name || '').replace(/ \(Outline\)$/, '') === paintTarget)) targets.push(object);
-      });
+    if (!paintAt.targets || paintAt.targetFor !== paintTarget) {
+      paintAt.targetFor = paintTarget;
+      paintAt.targets = [avatar.root];
+      if (paintTarget) {
+        paintAt.targets = [];
+        avatar.root.traverse((object) => {
+          if (object.isMesh && [object.material].flat().some((m) =>
+              (m?.name || '').replace(/ \(Outline\)$/, '') === paintTarget)) paintAt.targets.push(object);
+        });
+      }
     }
+    const targets = paintAt.targets;
     const hits = raycaster.intersectObjects(targets, true);
     const hit = hits
       .find((entry) => entry.uv && entry.object.visible && definition.layers.has(materialName(entry)) &&
@@ -292,7 +296,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     if (!stroke || !(event.buttons & 1)) return;
     // 細い部位（髪など）でも途切れないよう、画面上で細かく補間する
     if (lastPaintAt) {
-      const steps = Math.ceil(Math.hypot(event.clientX - lastPaintAt.x, event.clientY - lastPaintAt.y) / 8);
+      const steps = Math.ceil(Math.hypot(event.clientX - lastPaintAt.x, event.clientY - lastPaintAt.y) / 24);
       for (let step = 1; step < steps; step++)
         paintAt({
           clientX: lastPaintAt.x + (event.clientX - lastPaintAt.x) * step / steps,
