@@ -1,4 +1,4 @@
-# MetaRoom から VRChat へ書き出す
+# Metaroom から VRChat へ書き出す
 
 標準アバター4体（Kernel / Shell / Pixel / Voxel）が対象で、PC 向けと Quest（Android）向けの2種類を書き出せる。MetaRoom で選んだ衣装・目・部位・色を初期状態にする。VRChat の Expressions Menu では上半身、下半身、目、前髪、部位の表示を切り替えられ、「Colors / 色」から各色の部分の色相をラジアルで回せる（初期位置が MetaRoom の色）。各選択は保存・同期される。色のパラメータは 256 ビットの予算内に収め、着ている部分を優先する。ペイントは部分の色に染まる。
 
@@ -8,7 +8,10 @@
 4. Unity の **MetaRoom → Generate VRChat Avatar** を選び、ZIP内の `.metaroom-vrc.json` を指定する。アバターのPrefabとSceneが `Assets/Metaroom/Avatars/<アバター名>/` に生成され、Sceneが開き、アバターが選択され、VRChat SDK Control Panelも開く。
 5. VRChatにログインし、SDK Builderで内容を確認して **Build & Publish** を実行する。Quest版も公開する場合は、同じBlueprint IDを使ってAndroid向けにアップロードする。
 
-既存のVCC Avatarプロジェクトを使う場合は、先にUniVRM 0.128.1のGit URLを `Packages/manifest.json` に追加してから、ZIP内のUnity PackageをPackage Managerの「Add package from disk」で追加する。Unity Packageの依存関係にGit URLを記述することはUnityがサポートしていないため、テンプレートではプロジェクト側のmanifestに設定する。
+既存のVCC Avatarプロジェクトを使う場合は、先に以下2つのUniVRM 0.128.1 Git URLを `Packages/manifest.json` に追加してから、ZIP内のUnity PackageをPackage Managerの「Add package from disk」で追加する。
+
+- `https://github.com/vrm-c/UniVRM.git?path=/Assets/UniGLTF#v0.128.1`
+- `https://github.com/vrm-c/UniVRM.git?path=/Assets/VRM#v0.128.1`Unity Packageの依存関係にGit URLを記述することはUnityがサポートしていないため、テンプレートではプロジェクト側のmanifestに設定する。
 
 生成処理はVCCプロジェクト内で完結する。VRChatアップロードに不要な中間FBX・unitypackage・Complete ZIPは生成しない。
 
