@@ -25,12 +25,12 @@ export function hairstyleDeltas(positions) {
     const x = positions[i];
     const y = positions[i + 1];
     const z = positions[i + 2];
-    const front = smooth(0.08, 0.2, z);
+    const front = 1 - smooth(-0.14, -0.02, z); // face side is -Z in these models
     const band = (1 - smooth(1.18, 1.28, y)) * smooth(0.92, 1.02, y);
     const center = 1 - smooth(0.14, 0.24, Math.abs(x));
     // Parallel straight bangs.
     deltas[0][i + 1] = -0.055 * front * band * center;
-    deltas[0][i + 2] = 0.012 * front * band * center;
+    deltas[0][i + 2] = -0.012 * front * band * center;
   }
   return deltas;
 }
