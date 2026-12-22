@@ -206,7 +206,17 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
   let disposed = false;
 
   function applyShape(next) {
-    for (const [name, weight] of Object.entries(customizationMorphs(definition, next.choices)))
+    const morphs = customizationMorphs(definition, next.choices);
+    // Reset every known morph first, or switching back to a morph-less
+    // option (standard bangs) would leave the previous weight applied.
+    const names = new Set(definition.choices.flatMap((choice) =>
+      choice.options.flatMap((option) => Object.keys(option.morphs ?? {}))));
+    for (const name of names)
+      root.traverse((mesh) => {
+        const index = mesh.morphTargetDictionary?.[name];
+        if (index !== undefined) mesh.morphTargetInfluences[index] = morphs[name] ?? 0;
+      });
+    for (const [name, weight] of Object.entries(morphs))
       root.traverse((mesh) => {
         const index = mesh.morphTargetDictionary?.[name];
         if (index !== undefined) mesh.morphTargetInfluences[index] = weight;
