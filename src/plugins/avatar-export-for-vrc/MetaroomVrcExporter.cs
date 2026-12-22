@@ -7,6 +7,7 @@ using UniGLTF;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
+using UnityEditor.Formats.Fbx.Exporter;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using VRC.SDK3.Avatars.Components;
@@ -114,6 +115,10 @@ namespace MetaRoom
                         if (component == loaded || component.GetType().Namespace == "VRM")
                             UnityEngine.Object.DestroyImmediate(component);
                     var prefab = PrefabUtility.SaveAsPrefabAsset(root, folder + "/Avatar.prefab");
+                    string fbxPath = folder + "/Avatar.fbx";
+                    string fbxResult = ModelExporter.ExportObject(fbxPath, prefab);
+                    if (string.IsNullOrEmpty(fbxResult) || !File.Exists(fbxPath))
+                        throw new IOException("The avatar FBX was not written.");
                     UnityEngine.Object.DestroyImmediate(root);
                     PrefabUtility.InstantiatePrefab(prefab, scene);
                     string scenePath = folder + "/Avatar.unity";
@@ -121,6 +126,7 @@ namespace MetaRoom
                     AssetDatabase.SaveAssets();
                     var paths = AssetDatabase.GetDependencies(scenePath, true)
                         .Where(path => path.StartsWith(folder + "/", StringComparison.Ordinal))
+                        .Concat(new[] { folder + "/Avatar.fbx" })
                         .Concat(data.quest ? new[] { folder + "/QuestAudit.txt" } : new string[0])
                         .Distinct().ToArray();
                     AssetDatabase.ExportPackage(paths, outputPath, ExportPackageOptions.Default);
