@@ -121,7 +121,8 @@ export function mineOre(state) {
 }
 export function loadOreOntoConveyor(state, queuedCount) {
   const input = recipeFor(state, 'smelt-ore')?.inputs?.[0];
-  if (!input || queuedCount >= CONVEYOR_CAPACITY || (state.inventory[input.item] ?? 0) < 1) return false;
+  if (!input || !Number.isInteger(queuedCount) || queuedCount < 0 || queuedCount >= CONVEYOR_CAPACITY ||
+      (state.inventory[input.item] ?? 0) < 1) return false;
   state.inventory[input.item]--;
   return true;
 }
