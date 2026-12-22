@@ -13,7 +13,7 @@ Voxel と Shell が対象で、PC 向けと Quest（Android）向けの2種類�
 
 ## 顔制御の今後の設計
 
-現在、VRM 0.x の表情プリセット／カスタム表情の一覧と、左右 Gesture の競合解決計画を生成用 JSON に含めるところまで実装済み。Unity 側はこの追加メタデータをまだ利用せず、従来どおりのアバターを生成する。制御用 Animator・Expressions Menu への接続前段階であり、アバター上での表情切り替え機能が実装済みという意味ではない。Unity 側の生成と Build & Test が完了するまでは、手動表情・ジェスチャー表情は未対応。
+VRM 0.x の Joy / Angry / Sorrow / Fun と BlendShape を持つ Unknown 表情を、Expressions Menu の手動選択と左右 Gesture から切り替える FX Animator を生成する。手動選択は最優先で、同じ項目を再度切り替えて解除すると現在の Gesture に戻る。両手が異なる表情を要求した場合は右手を優先する。Quest は従来どおり見た目固定で、顔制御は PC のみ。VRM 表情の MaterialValueBinding は現時点でアニメーション化せず、該当表情は BlendShape 部分のみ反映される。Unity SDK Builder と Build & Test は別途確認が必要。Unity 側の生成と Build & Test が完了するまでは、手動表情・ジェスチャー表情は未対応。
 
 手動表情・左右の手ジェスチャー・まばたき・リップシンクを統合する設計は、[VRChat 出力の顔制御設計](../../../docs/avatar-export-for-vrc-face-design.md) を参照。記載された機能は実装・検証が完了するまで未対応として扱う。
 
