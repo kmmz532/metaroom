@@ -14,7 +14,7 @@ const setupReadme = `Metaroom VRChat avatar setup
 5. Sign in and choose Build & Publish.
 
 For an existing VCC Avatar project, close Unity and run:
-Install-MetaroomVccTemplate.bat -ProjectPath "C:\\path\\to\\UnityProject"
+Install-MetaroomVccTemplate.bat -ProjectPath "C:/path/to/UnityProject"
 
 The installer adds UniVRM 0.128.1 and the Metaroom exporter. Git for Windows must be available on PATH.
 `;
