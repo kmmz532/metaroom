@@ -131,7 +131,7 @@ namespace MetaRoom
 
         private static void Generate(string inputPath, bool openSdkUi = true)
         {
-            if (!SaveScenesBeforeExport()) return;
+            if (openSdkUi && !SaveScenesBeforeExport()) return;
 
             var data = JsonUtility.FromJson<Input>(File.ReadAllText(inputPath));
             if (data == null || (data.version != 1 && data.version != 2) || data.parameters == null || data.layers == null ||
@@ -143,7 +143,7 @@ namespace MetaRoom
             {
                 var loaded = importer.Load();
                 var root = loaded.Root;
-                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, openSdkUi ? NewSceneMode.Additive : NewSceneMode.Single);
                 SceneManager.MoveGameObjectToScene(root, scene);
                 bool sceneClosed = false;
                 string rootName = SafeAssetName(data.name);
