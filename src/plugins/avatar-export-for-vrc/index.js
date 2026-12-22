@@ -36,7 +36,7 @@ const packageReadme = `# Metaroom VRChat Exporter
 For an existing VCC Avatar project, add both UniVRM 0.128.1 Git URLs from the installer script to the project's Packages/manifest.json, then add this package via Package Manager → Add package from disk.
 
 The exporter creates project assets directly. No intermediate FBX or unitypackage is needed for VRChat upload.
-`;;;
+`;;
 
 export const lang = {
   ja_jp: {
