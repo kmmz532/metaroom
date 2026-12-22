@@ -112,7 +112,7 @@ async function bakeColors(model, binary, definition, colors, paint, append, enco
   ));
   for (const [index, material] of (model.materials ?? []).entries()) {
     const layer = definition.masks?.[material.name];
-    const strokes = paint.filter((stroke) => stroke.material === material.name);
+    const strokes = (paint ?? []).filter((stroke) => stroke.material === material.name);
     if (!worn.has(index) || !layer ||
         (!layer.zones.some((zone) => colors[zone]) && !strokes.length)) continue;
     const legacy = model.extensions.VRM?.materialProperties?.[index]?.textureProperties;
