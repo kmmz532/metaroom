@@ -13,6 +13,22 @@
 
 ## 顔制御の設計と実装状況
 
+### 顔機能の対応範囲（現行）
+
+| 機能 | 現行の出力 | 対応状況 |
+|---|---|---|
+| 手動表情 / Gesture | FX Animator、手動 Int Toggle、右手優先・左手 fallback | 実装済み・Unity実機未検証 |
+| Blink | PC は Face Tracking の EyeClosedLeft/Right、Quest は共通 `blink` のみ | 部分対応 |
+| Eye Look | Humanoid の左右 Eye ボーンによる Bone Rotation | 両ボーンがある場合のみ |
+| Lip Sync | `a` 1形状の Jaw Flap | 簡易対応 |
+| VRM A/I/U/E/O | VRM側の母音プリセットとして保持 | 15 Visemesへの変換には未使用 |
+| VRChat 15 Visemes | 15個の個別 BlendShape と Face Tracking Viseme mapping | 未対応（現在0/15） |
+| OSC Face Tracking | Use All Tracking Keys を無効化 | 未対応。フルトラッキング対応を表明しない |
+| Unified Expressions | まぶたの EyeClosedLeft/Right のみを登録 | 部分対応。全キー対応ではない |
+
+生成 JSON にも `faceCapabilities` を含め、現行エクスポーターが設定する範囲を明示する。VRM の A/I/U/E/O は15 Visemesと同一ではないため、母音5個を15個に複製して対応済みとは扱わない。OSC Face Tracking を追加する場合は、Use All Tracking Keys を有効にすることによるアバター表示上の意味、対応キーの実在、Build & Test を先に検証する。
+
+
 顔制御は VRChat 標準機能と FX Animator のハイブリッド方式にする。自動まばたき・まぶた・Eye Look・Lip Sync は VRChat 標準機能を優先し、Joy / Angry / Sorrow / Fun などの静的な表情選択とジェスチャー競合解決は FX Animator が担当する。両者が同じ BlendShape を同時に操作しないよう、VRM のバインディングをチャンネル別に分類する。
 
 現行コードには手動表情・左右 Gesture を扱う FX Animator の生成処理があり、SDK 3.10.7 のネイティブ Face Tracking にはまぶた用の基本キーを設定する。VRM 表情の MaterialValueBinding（Color / Vector / Float / Range / テクスチャ UV の Scale・Offset）も FX AnimationClip へ変換する処理を実装している。テクスチャ UV は UniVRM の `_ST_S` / `_ST_T` を統合し、Unity の `material._Texture.scale/offset` カーブへ変換する。対応する数値プロパティ以外、またはマテリアル／プロパティを解決できない MaterialValueBinding が含まれる場合は、表情効果を黙って欠落させないよう書き出しをエラーで停止する。ただし、これらの Unity C# 実装は Unity Editor でのコンパイル、SDK Builder、Build & Test をまだ通していないため、Unity 上での動作確認済みとは扱わない。
