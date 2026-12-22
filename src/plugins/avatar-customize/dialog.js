@@ -6,6 +6,24 @@ import { wornZones } from './model.js';
 import { createElement as el } from '../../util.js';
 import { openBesideAvatar } from '../../ui/side-dialog.js';
 
+// Three.js の Texture.image は HTMLImageElement だけでなく、
+// DataTexture の { data, width, height } や ImageData の場合もある。
+// CanvasRenderingContext2D.drawImage が受け付ける型に限定して渡す。
+function drawTextureImage(context, image) {
+  if (image?.data && ArrayBuffer.isView(image.data) && image.width > 0 && image.height > 0) {
+    const pixels = new ImageData(
+      new Uint8ClampedArray(image.data.buffer, image.data.byteOffset, image.data.byteLength),
+      image.width, image.height);
+    context.putImageData(pixels, 0, 0);
+    return;
+  }
+  if (image instanceof ImageData) {
+    context.putImageData(image, 0, 0);
+    return;
+  }
+  context.drawImage(image, 0, 0);
+}
+
 export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target }) {
   const customization = avatar.customization;
   if (!customization) return false;
@@ -278,8 +296,8 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
       if (image?.width) {
         const canvas = document.createElement('canvas');
         canvas.width = image.width; canvas.height = image.height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(image, 0, 0);
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        drawTextureImage(ctx, image);
         const [r, g, b] = ctx.getImageData(
           Math.min(image.width - 1, Math.floor(hit.uv.x * image.width)),
           Math.min(image.height - 1, Math.floor((1 - hit.uv.y) * image.height)), 1, 1).data;
