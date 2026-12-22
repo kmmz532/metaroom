@@ -11,6 +11,10 @@ Voxel と Shell が対象で、PC 向けと Quest（Android）向けの2種類�
 
 目線は Eye Look（シミュレートされた視線移動）で、左右の目ボーンと回転状態（正面・上下左右）を設定し、まばたきは blink ブレンドシェイプを使う。口は単一の `a` ブレンドシェイプによる Jaw Flap で、15個の viseme ブレンドシェイプは無い。Face Tracking（Unified Expressions）は、対応するブレンドシェイプがモデルに無いため有効化していない。Eye Look の視線は眼球追跡があればそれに従い、無ければシミュレートされる。
 
+## 顔制御の今後の設計
+
+手動表情・左右の手ジェスチャー・まばたき・リップシンクを統合する設計は、[VRChat 出力の顔制御設計](../../../docs/avatar-export-for-vrc-face-design.md) を参照。記載された機能は実装・検証が完了するまで未対応として扱う。
+
 ## 参照
 
 - [VRChat Expressions Menu](https://creators.vrchat.com/avatars/expression-menu-and-controls/)
