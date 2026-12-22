@@ -139,3 +139,16 @@ VRChat の Eye Look を基本とし、VRM の視線設定・眼球ボーンを�
 - [UniVRM 0.x のインストール](https://vrm.dev/en/univrm/install/univrm_install/)
 
 VRM Converter for VRChat の公開コードは挙動・設計の参照に限る。コードやアセットをコピーする場合は当該ファイルと依存物のライセンスを個別に確認する。
+
+
+## 実装進捗
+
+- [x] VRM 0.x の BlendShapeMaster から標準表情・Unknown 表情の一覧を抽出する純粋関数。
+- [x] Joy / Angry / Sorrow / Fun の Gesture 対応を、VRM に存在するプリセットだけに限定する。
+- [x] 左右同一マッピング、右手優先、片手 Neutral／未割り当て時の反対側フォールバックを決定的に解決する。
+- [x] カスタム表情を FingerPoint に割り当てる場合、対象を明示指定し、複数 Unknown 表情から勝手に選ばない。
+- [ ] 抽出結果を Unity 側の VRMBlendShapeClip と照合し、BlendShape / MaterialValueBinding をアニメーションへ変換する。
+- [ ] 手動表情メニュー、Gesture FX Animator、手動解除時の Gesture 復帰を生成する。
+- [ ] Blink / Lip Sync / Eye Look との合成、SDK Builder、PC Build & Test を検証する。
+
+この進捗で完了したのはデータ抽出と入力解決のみ。アバターの表情を実際に動かす機能ではない。
