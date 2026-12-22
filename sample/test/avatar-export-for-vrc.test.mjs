@@ -342,6 +342,9 @@ test('VRChat exporter generates manual and gesture expression states without rep
   assert.doesNotMatch(source, /VRM expression material bindings are not animated yet/);
   assert.match(source, /private static void SetupNativeFaceTracking/);
   assert.match(source, /SetupNativeFaceTracking\(descriptor, face\)/);
+  assert.match(source, /var useNativeEyelids = !data\.quest/);
+  assert.match(source, /if \(useNativeEyelids\) SetupNativeFaceTracking/);
+  assert.match(source, /EyelidType\.Blendshapes/);
   assert.match(source, /descriptor\.enableFaceTracking = true/);
   assert.match(source, /descriptor\.useAllTrackingKeys = false/);
   assert.match(source, /FaceTrackingKey\.EyeClosedRight/);
