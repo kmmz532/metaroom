@@ -1,4 +1,4 @@
-2026-12-22: VRM→VRChat の MaterialValueBinding 監査を継続。UniVRM の `_ST_S` / `_ST_T` を Unity のテクスチャプロパティ `.scale.x/y`・`.offset.x/y` カーブへ変換する実装と回帰チェックを追加し、CI（lint / core / sample）と Pages deploy が成功。Unity Editor のコンパイル・SDK Builder・Build & Test は未実施で、実アバターでの見た目/再生は未検証。
+2026-12-22: VRM→VRChat の MaterialValueBinding を追加監査。UniVRM の `_ST_S` / `_ST_T` を統合し、Unity のテクスチャプロパティ `.scale.x/y`・`.offset.x/y` に変換。マテリアルカーブの型も派生Renderer型ではなく `typeof(Renderer)` に修正し、回帰チェックを追加。CI（lint / core / sample）は成功。Unity Editor のコンパイル・SDK Builder・Build & Test は未実施で、実アバターの見た目/再生は未検証。
 
 2026-12-21: V2-08のHost離脱処理を実装（Muse）。endpointに close を追加し未応答要求を host-left で確定、以後の要求を拒否。基準World P2Pでは切断・Host変更を検出してトースト通知。Nodeテストで確認、実機離脱は未検証。
 
