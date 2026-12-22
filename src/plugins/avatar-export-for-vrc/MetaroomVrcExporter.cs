@@ -151,6 +151,8 @@ namespace MetaRoom
                 // left eye's rest as the base; Voxel/Shell eyes share it).
                 var straight = leftEye ? leftEye.localRotation : Quaternion.identity;
                 Quaternion Offset(float pitch, float yaw) => straight * Quaternion.Euler(pitch, yaw, 0);
+                var blinkIndex = face.sharedMesh.GetBlendShapeIndex("blink");
+                var useNativeEyelids = !data.quest;
                 descriptor.customEyeLookSettings = new VRCAvatarDescriptor.CustomEyeLookSettings
                 {
                     leftEye = leftEye, rightEye = rightEye,
@@ -158,11 +160,13 @@ namespace MetaRoom
                     eyesLookingUp = Offset(-12, 0), eyesLookingDown = Offset(12, 0),
                     eyesLookingLeft = Offset(0, -15), eyesLookingRight = Offset(0, 15),
                     eyeGazeMode = VRCAvatarDescriptor.CustomEyeLookSettings.EyeGazeMode.BoneRotation,
-                    eyelidType = VRCAvatarDescriptor.EyelidType.FaceTracking,
-                    eyelidsSkinnedMesh = null,
-                    eyelidsBlendshapes = new int[0]
+                    eyelidType = useNativeEyelids ? VRCAvatarDescriptor.EyelidType.FaceTracking :
+                        (blinkIndex >= 0 ? VRCAvatarDescriptor.EyelidType.Blendshapes : VRCAvatarDescriptor.EyelidType.None),
+                    eyelidsSkinnedMesh = !useNativeEyelids && blinkIndex >= 0 ? face : null,
+                    eyelidsBlendshapes = !useNativeEyelids && blinkIndex >= 0
+                        ? new[] { blinkIndex, -1, -1 } : new int[0]
                 };
-                SetupNativeFaceTracking(descriptor, face);
+                if (useNativeEyelids) SetupNativeFaceTracking(descriptor, face);
                 if (face.sharedMesh.GetBlendShapeIndex("a") >= 0)
                 {
                     descriptor.lipSync = VRC_AvatarDescriptor.LipSyncStyle.JawFlapBlendShape;
