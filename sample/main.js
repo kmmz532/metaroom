@@ -14,6 +14,7 @@ import { loadPref, savePref } from 'metaroom/prefs.js';
 import { bindFileDrop, bindFileInputs } from 'metaroom/ui/file-drop.js';
 import aiCompanion, { lang as aiCompanionLang } from './plugins/ai-companion/index.js';
 import avatarCustomize, { lang as avatarCustomizeLang } from 'metaroom/plugins/avatar-customize';
+import avatarExportForVrc, { lang as avatarExportForVrcLang } from 'metaroom/plugins/avatar-export-for-vrc';
 import chat, { lang as chatLang } from 'metaroom/plugins/chat';
 import chatMarkdown from 'metaroom/plugins/chat-markdown';
 import command from 'metaroom/plugins/command';
@@ -51,6 +52,7 @@ const app = createMetaroom({
     emoteCustomizeLang,
     expressionCustomizeLang,
     avatarCustomizeLang,
+    avatarExportForVrcLang,
     multiplayerLang,
     worldLinkLang,
     aiCompanionLang,
@@ -145,6 +147,7 @@ const player = me.group;
 host.registries.register('debug-pick', 'avatar', () => avatar.root);
 if (globalThis.metaroomSample) globalThis.metaroomSample.player = me;
 host.use(avatarCustomize({ player: me, storageKey: 'sample:avatar-custom' }));
+host.use(avatarExportForVrc({ player: me }));
 // エモートと表情のカスタマイズ（メニューの「エモート」「表情」に項目を加える）
 host.use(emoteCustomize({ player: me }));
 host.use(expressionCustomize({ player: me }));

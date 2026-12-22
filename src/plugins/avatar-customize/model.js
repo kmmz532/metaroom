@@ -173,7 +173,10 @@ export function visibleNodes(definition, { choices, hidden }) {
   const worn = [];
   for (const choice of definition.choices) {
     const selected = choice.options.find((o) => o.id === (choices[choice.id] ?? choice.value));
-    for (const option of choice.options) for (const name of option.nodes ?? []) need(name, option === selected);
+    for (const option of choice.options) {
+      for (const name of option.nodes ?? []) need(name, option === selected);
+      for (const name of option.covers ?? []) need(name, true);
+    }
     if (selected) worn.push(selected);
   }
   for (const { id, nodes, covers = [] } of definition.toggles) {

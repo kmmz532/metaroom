@@ -147,7 +147,7 @@ async function bakeColors(model, binary, definition, colors, paint, append, enco
 }
 
 // Bake directly into the source VRM so its expressions, springs and license metadata survive.
-export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePng } = {}) {
+export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePng, preserveChoices = false } = {}) {
   const { model, binary } = readVrm(bytes);
   const source = model.extras?.customize;
   if (!source?.zones) throw new Error('VRM has no customization');
@@ -171,7 +171,7 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
   }
   // Generated hairstyles: add the choice and morph targets the runtime uses.
   const hairNode = model.nodes.find((node) => node.name === 'Hair' && node.mesh !== undefined);
-  if (hairNode && isDefault && settings.choices.hair === 'parallelHair') {
+  if (!preserveChoices && hairNode && isDefault && settings.choices.hair === 'parallelHair') {
     const mesh = model.meshes[hairNode.mesh];
     const primitive = mesh.primitives[0];
     const sourceView = new DataView(binary.buffer, binary.byteOffset);
@@ -244,9 +244,10 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
       });
     }
   }
-  const hidden = applyShape(model, definition, settings, (index) => views[index], append);
+  const hidden = preserveChoices ? null : applyShape(model, definition, settings, (index) => views[index], append);
   useFloatUvs(model, binary, append);
   await bakeColors(model, binary, definition, settings.colors, settings.paint, append, encodeTexture);
+  if (preserveChoices) return packVrm(model, chunks, length);
   delete model.extras.customize;
   // The thumbnail shows the original outfit; drop it when anything changed.
   if (Object.keys(settings.colors).length || Object.keys(settings.choices).length || settings.hidden.length) {

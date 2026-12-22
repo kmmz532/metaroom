@@ -1,0 +1,79 @@
+import { createElement as el } from '../../util.js';
+import { createVrcInput } from './plan.js';
+
+export const lang = {
+  ja_jp: {
+    'avatarExportForVrc.title': 'VRChat向けに書き出す',
+    'avatarExportForVrc.instructions': 'VCCのAvatarプロジェクトにUniVRM 0.xを入れ、ツールをAssets/Editorに置きます。Unityの「MetaRoom → Generate VRChat Avatar Package」で保存したデータを開きます。',
+    'avatarExportForVrc.save': '生成用データを保存',
+    'avatarExportForVrc.tool': 'Unity Editorツールを保存',
+    'avatarExportForVrc.busy': '生成用データを準備しています…',
+    'avatarExportForVrc.saved': '生成用データを保存しました。',
+    'avatarExportForVrc.failed': 'VRChat向けのデータを書き出せませんでした。'
+  },
+  en_us: {
+    'avatarExportForVrc.title': 'Export for VRChat',
+    'avatarExportForVrc.instructions': 'Install UniVRM 0.x in a VCC Avatar project and place the tool in Assets/Editor. Open the saved data from MetaRoom → Generate VRChat Avatar Package in Unity.',
+    'avatarExportForVrc.save': 'Save generation data',
+    'avatarExportForVrc.tool': 'Save Unity Editor tool',
+    'avatarExportForVrc.busy': 'Preparing generation data…',
+    'avatarExportForVrc.saved': 'Generation data saved.',
+    'avatarExportForVrc.failed': 'Could not export VRChat avatar data.'
+  }
+};
+
+const editorScript = new URL('./MetaroomVrcExporter.cs', import.meta.url).href;
+const sourceOf = (customization) => customization?.sourceFiles?.find(({ name }) => /\.vrm$/i.test(name))?.blob;
+const supported = (avatar) => /^(voxel|shell)$/.test(avatar.modelId ?? '') && Boolean(sourceOf(avatar.customization));
+
+export default function avatarExportForVrc({ player: { avatar } }) {
+  return {
+    id: 'avatar-export-for-vrc',
+    requires: ['avatar-customize'],
+    setup({ t, menu, dialog }) {
+      const text = (key) => t(`avatarExportForVrc.${key}`);
+      function open() {
+        if (!supported(avatar)) return false;
+        const customization = avatar.customization;
+        const source = sourceOf(customization);
+        const name = avatar.name;
+        const body = el('div');
+        const status = el('p');
+        status.setAttribute('role', 'status');
+        const save = el('button', 'btn', { type: 'button', textContent: text('save') });
+        const tool = el('a', 'btn', { href: editorScript, download: 'MetaroomVrcExporter.cs', textContent: text('tool') });
+        const label = (kind, item) => item.label ?? (kind === 'toggle'
+          ? t(`metaroom.avatar.part.${item.id}`)
+          : t(`avatarCustomize.${kind}.${item.id}`));
+        const { definition } = customization;
+        save.addEventListener('click', async () => {
+          if (avatar.customization?.definition !== definition) return;
+          const { value } = customization;
+          save.disabled = true;
+          status.textContent = text('busy');
+          try {
+            const result = await createVrcInput({ source, value, definition, name, label });
+            const file = new Blob([JSON.stringify(result)], { type: 'application/json' });
+            const basename = name.replace(/[\\/:*?"<>|]/g, '_').trim() || 'avatar';
+            const link = el('a', '', { href: URL.createObjectURL(file), download: `${basename}.metaroom-vrc.json` });
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+            status.textContent = text('saved');
+          } catch (error) {
+            console.warn('VRChat avatar export failed', error);
+            status.textContent = text('failed');
+          } finally {
+            save.disabled = false;
+          }
+        });
+        body.append(el('p', '', { textContent: text('instructions') }), save, tool, status);
+        return dialog.openDialog('avatar-export-for-vrc', text('title'), body);
+      }
+      menu.add('avatar', () => ({
+        label: text('title'), icon: 'download', order: 31,
+        visible: () => supported(avatar), dialog: true, run: open
+      }));
+      return { open };
+    }
+  };
+}

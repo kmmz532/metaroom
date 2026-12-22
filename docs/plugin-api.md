@@ -463,6 +463,10 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | `choices` | 1つを選ぶ項目 `{ id, value, label, options }` の配列。`value` は標準の選択肢、`options` の要素は `{ id, label, nodes, covers, morphs }` とし、選ばれた選択肢の `nodes` だけを表示して `morphs`（名前と重み）を適用する。`covers` は、`nodes` を表示している間だけ隠すメッシュとする（省略可） |
 | `toggles` | 外せる部位 `{ id, nodes, covers, label }` の配列。`covers` は、着けている間だけ隠すメッシュとする（省略可）。メニューの「パーツ表示」にも表示する |
 
+## avatar-export-for-vrc プラグイン
+
+`avatar-export-for-vrc` は `avatar-customize` を使い、Voxel と Shell の VRChat 向け生成データを保存する。Unity Editor ツールは、切り替え可能な衣装・目・部位を持つ Prefab、シーン、Expressions Menu、FX Animator を `.unitypackage` にまとめる。[導入手順](../src/plugins/avatar-export-for-vrc/README.md)。
+
 ## カスタマイズの画面の操作
 
 `avatar-customize`・`expression-customize`・`emote-customize` の画面では、見る部分（全身・上半身・顔・足元・左手・右手）をボタンで選べる。背景では次の操作ができる。
