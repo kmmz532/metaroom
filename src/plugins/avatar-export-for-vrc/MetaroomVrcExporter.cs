@@ -832,6 +832,46 @@ namespace MetaRoom
         // Colour zones share material textures, so per-zone colour needs the
         // mask in the shader: the exported texture is neutral shade, and each
         // zone is multiplied by its _ZoneColor<index> material colour.
+        private static void WarnMToonCompatibility(Material material)
+        {
+            if (!material || material.shader == null ||
+                material.shader.name.IndexOf("MToon", StringComparison.OrdinalIgnoreCase) < 0) return;
+
+            var features = new List<string>();
+            void Texture(string property, string label)
+            {
+                if (material.HasProperty(property) && material.GetTexture(property))
+                    features.Add(label);
+            }
+            void ColorValue(string property, string label)
+            {
+                if (material.HasProperty(property) && material.GetColor(property).maxColorComponent > 0.001f)
+                    features.Add(label);
+            }
+            void FloatValue(string property, string label)
+            {
+                if (material.HasProperty(property) && Mathf.Abs(material.GetFloat(property)) > 0.0001f)
+                    features.Add(label);
+            }
+
+            Texture("_ShadeTexture", "Shade Texture");
+            Texture("_BumpMap", "Normal Map");
+            Texture("_RimTexture", "Rim Texture");
+            Texture("_EmissionMap", "Emission Map");
+            Texture("_SphereAdd", "Sphere Add / MatCap");
+            ColorValue("_RimColor", "Rim Color");
+            ColorValue("_EmissionColor", "Emission Color");
+            FloatValue("_UvAnimScrollX", "UV Animation X");
+            FloatValue("_UvAnimScrollY", "UV Animation Y");
+            FloatValue("_UvAnimRotation", "UV Animation Rotation");
+
+            var detail = features.Count == 0 ? "no non-default optional feature properties were detected"
+                : "detected features not preserved: " + string.Join(", ", features);
+            Debug.LogWarning("MetaRoom VRChat export converts the MToon surface material '" +
+                material.name + "' to MetaRoom/ZoneColor. MToon lighting and shading are not equivalent; " +
+                detail + ". The separate UniVRM outline companion is retained.");
+        }
+
         private static void SetupZoneMaterials(GameObject root, Input data, string folder)
         {
             var shaders = new Dictionary<string, Shader>();
@@ -876,6 +916,7 @@ namespace MetaRoom
                     var cutoff = material.HasProperty("_Cutoff") ? material.GetFloat("_Cutoff") : 0.5f;
                     var cull = material.HasProperty("_CullMode") ? material.GetFloat("_CullMode") : 2;
                     var queue = material.renderQueue;
+                    WarnMToonCompatibility(material);
                     material.shader = shader;
                     material.renderQueue = queue;
                     material.SetTexture("_MainTex", mainTex);
