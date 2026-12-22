@@ -505,7 +505,7 @@ test('VRChat exporter warns when converting MToon surface materials', async () =
   assert.match(source, /pow\(saturate\(1\.0 - dot\(normalize\(o\.Normal\), normalize\(IN\.viewDir\)\) \+ _RimLift\)/);
   assert.match(source, /o\.Emission \+= tex2D\(_RimTexture, rimUv\)/);
   assert.match(source, /o\.Emission = tex2D\(_EmissionMap, emissionUv\)\.rgb \* _EmissionColor\.rgb/);
-  assert.match(source, /Texture\("_EmissionMap", "Emission Map"\)/);
+  assert.match(source, /_EmissionMap \(""Emission Map""/);
   assert.match(source, /WarnMToonCompatibility\(material\);\s*material\.shader = shader/);
   assert.match(source, /complete MToon lighting model is not/);
 });
