@@ -990,6 +990,10 @@ namespace MetaRoom
                     var shadeColor = material.HasProperty("_ShadeColor") ? material.GetColor("_ShadeColor") : Color.white;
                     var rimTexture = material.HasProperty("_RimTexture") ? material.GetTexture("_RimTexture") : null;
                     var sphereAdd = material.HasProperty("_SphereAdd") ? material.GetTexture("_SphereAdd") : null;
+                    var uvAnimMask = material.HasProperty("_UvAnimMaskTexture") ? material.GetTexture("_UvAnimMaskTexture") : null;
+                    var uvAnimScrollX = material.HasProperty("_UvAnimScrollX") ? material.GetFloat("_UvAnimScrollX") : 0f;
+                    var uvAnimScrollY = material.HasProperty("_UvAnimScrollY") ? material.GetFloat("_UvAnimScrollY") : 0f;
+                    var uvAnimRotation = material.HasProperty("_UvAnimRotation") ? material.GetFloat("_UvAnimRotation") : 0f;
                     var rimColor = material.HasProperty("_RimColor") ? material.GetColor("_RimColor") : Color.black;
                     var rimFresnelPower = material.HasProperty("_RimFresnelPower") ? material.GetFloat("_RimFresnelPower") : 1f;
                     var rimLift = material.HasProperty("_RimLift") ? material.GetFloat("_RimLift") : 0f;
@@ -1013,6 +1017,10 @@ namespace MetaRoom
                     material.SetColor("_ShadeColor", shadeColor);
                     material.SetTexture("_RimTexture", rimTexture);
                     material.SetTexture("_SphereAdd", sphereAdd);
+                    material.SetTexture("_UvAnimMaskTexture", uvAnimMask);
+                    material.SetFloat("_UvAnimScrollX", uvAnimScrollX);
+                    material.SetFloat("_UvAnimScrollY", uvAnimScrollY);
+                    material.SetFloat("_UvAnimRotation", uvAnimRotation);
                     material.SetColor("_RimColor", rimColor);
                     material.SetFloat("_RimFresnelPower", rimFresnelPower);
                     material.SetFloat("_RimLift", rimLift);
@@ -1061,6 +1069,10 @@ namespace MetaRoom
         _ShadeColor (""Shade Color"", Color) = (1,1,1,1)
         _RimTexture (""Rim Texture"", 2D) = ""white"" {{}}
         _SphereAdd (""Sphere Add / MatCap"", 2D) = ""black"" {{}}
+        _UvAnimMaskTexture (""UV Animation Mask"", 2D) = ""white"" {{}}
+        _UvAnimScrollX (""UV Animation Scroll X"", Float) = 0
+        _UvAnimScrollY (""UV Animation Scroll Y"", Float) = 0
+        _UvAnimRotation (""UV Animation Rotation"", Float) = 0
         _RimColor (""Rim Color"", Color) = (0,0,0,1)
         _RimFresnelPower (""Rim Fresnel Power"", Float) = 1
         _RimLift (""Rim Lift"", Float) = 0
@@ -1082,6 +1094,10 @@ namespace MetaRoom
         sampler2D _ShadeTexture;
         sampler2D _RimTexture;
         sampler2D _SphereAdd;
+        sampler2D _UvAnimMaskTexture;
+        float _UvAnimScrollX;
+        float _UvAnimScrollY;
+        float _UvAnimRotation;
         fixed4 _Color;
         fixed4 _EmissionColor;
         fixed4 _ShadeColor;
@@ -1100,6 +1116,17 @@ namespace MetaRoom
             half Alpha;
             fixed3 Shade;
         }};
+        float2 AnimateMToonUv(float2 uv, float mask)
+        {{
+            float angle = _UvAnimRotation * _Time.y * mask;
+            float sine = sin(angle);
+            float cosine = cos(angle);
+            float2 centered = uv - 0.5;
+            float2 rotated = float2(
+                centered.x * cosine - centered.y * sine,
+                centered.x * sine + centered.y * cosine);
+            return rotated + 0.5 + float2(_UvAnimScrollX, _UvAnimScrollY) * _Time.y * mask;
+        }}
         fixed4 ZoneColor(float value)
         {{
             int index = (int)round(value * 255.0);
@@ -1120,19 +1147,25 @@ namespace MetaRoom
         }}
         void surf(Input IN, inout SurfaceOutputToon o)
         {{
-            fixed4 main = tex2D(_MainTex, IN.uv_MainTex);
+            half uvAnimationMask = tex2D(_UvAnimMaskTexture, IN.uv_MainTex).a;
+            float2 mainUv = AnimateMToonUv(IN.uv_MainTex, uvAnimationMask);
+            float2 bumpUv = AnimateMToonUv(IN.uv_BumpMap, uvAnimationMask);
+            float2 emissionUv = AnimateMToonUv(IN.uv_EmissionMap, uvAnimationMask);
+            float2 shadeUv = AnimateMToonUv(IN.uv_ShadeTexture, uvAnimationMask);
+            float2 rimUv = AnimateMToonUv(IN.uv_RimTexture, uvAnimationMask);
+            fixed4 main = tex2D(_MainTex, mainUv);
             fixed4 mask = tex2D(_MaskTex, IN.uv_MainTex);
             fixed3 zone = lerp(ZoneColor(mask.r).rgb, ZoneColor(mask.g).rgb, mask.b);
             o.Albedo = main.rgb * zone * _Color.rgb;
-            o.Normal = UnpackScaleNormal(tex2D(_BumpMap, IN.uv_BumpMap), _BumpScale);
-            o.Emission = tex2D(_EmissionMap, IN.uv_EmissionMap).rgb * _EmissionColor.rgb;
-            o.Shade = tex2D(_ShadeTexture, IN.uv_ShadeTexture).rgb * _ShadeColor.rgb;
+            o.Normal = UnpackScaleNormal(tex2D(_BumpMap, bumpUv), _BumpScale);
+            o.Emission = tex2D(_EmissionMap, emissionUv).rgb * _EmissionColor.rgb;
+            o.Shade = tex2D(_ShadeTexture, shadeUv).rgb * _ShadeColor.rgb;
             half fresnel = pow(saturate(1.0 - dot(normalize(o.Normal), normalize(IN.viewDir)) + _RimLift),
                 max(0.01, _RimFresnelPower));
             float3 worldNormal = WorldNormalVector(IN, o.Normal);
             half lighting = smoothstep(0.0, 0.1, dot(normalize(worldNormal), normalize(_WorldSpaceLightPos0.xyz)));
             half rimLight = lerp(1.0, lighting, saturate(_RimLightingMix));
-            o.Emission += tex2D(_RimTexture, IN.uv_RimTexture).rgb * _RimColor.rgb * fresnel * rimLight;
+            o.Emission += tex2D(_RimTexture, rimUv).rgb * _RimColor.rgb * fresnel * rimLight;
             half3 worldNormalForMatcap = normalize(WorldNormalVector(IN, o.Normal));
             half3 viewNormalForMatcap = normalize(mul((float3x3)UNITY_MATRIX_V, worldNormalForMatcap));
             half2 matcapUv = viewNormalForMatcap.xy * 0.5 + 0.5;
