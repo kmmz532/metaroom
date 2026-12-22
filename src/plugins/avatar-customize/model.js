@@ -415,8 +415,13 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
         });
       }
       cutGeometry.morphTargetsRelative = originalGeometry.morphTargetsRelative;
+      // スキニングで形が変わるので、元の範囲を引き継いでカリングで消えないようにする
+      cutGeometry.boundingBox = originalGeometry.boundingBox?.clone() ?? null;
+      cutGeometry.boundingSphere = originalGeometry.boundingSphere?.clone() ?? null;
     }
     hair.geometry = wanted ? cutGeometry : originalGeometry;
+    hair.frustumCulled = false;
+    for (const material of [hair.material].flat()) material.needsUpdate = true;
     hair.updateMorphTargets();
   };
   applyShape(value);

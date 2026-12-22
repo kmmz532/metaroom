@@ -145,6 +145,11 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
 
   // ---- ペイント ----
   const paintPanel = el('div', 'side-dialog-panel');
+  let paintTarget = null; // null は当たった材質すべて
+  const paintTargets = el('div', 'side-dialog-choices');
+  addButton(paintTargets, [text('paint.all')], () => { paintTarget = null; refresh(); }, () => !paintTarget);
+  for (const name of definition.layers.keys())
+    addButton(paintTargets, [name], () => { paintTarget = name; refresh(); }, () => paintTarget === name);
   let brushColor = '#ff5577';
   let brushSize = 0.02;
   let erasing = false;
@@ -162,7 +167,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   sizeInput.addEventListener('input', () => { brushSize = Number(sizeInput.value); });
   const clearPaint = el('button', 'btn', { type: 'button', textContent: text('paint.clear') });
   clearPaint.addEventListener('click', () => change((value) => { value.paint = []; }));
-  paintPanel.append(el('p', '', { textContent: text('paint.help') }), paintTools, sizeInput, paintWheel.element, clearPaint);
+  paintPanel.append(el('p', '', { textContent: text('paint.help') }), paintTargets, paintTools, sizeInput, paintWheel.element, clearPaint);
 
   // ---- 「服装」と「色」の切り替え ----
   const tabs = el('div', 'side-dialog-tabs');
@@ -227,13 +232,17 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
       (event.clientX / window.innerWidth) * 2 - 1,
       -(event.clientY / window.innerHeight) * 2 + 1);
     raycaster.setFromCamera(pointer, view.camera);
+    const materialName = (entry) => {
+      const material = Array.isArray(entry.object.material)
+        ? entry.object.material[entry.face?.materialIndex ?? 0] : entry.object.material;
+      return (material?.name || '').replace(/ \(Outline\)$/, '');
+    };
+    // 対象を選んでいるときは、手前の別の部位をすり抜けてその材質に描く
     const hit = raycaster.intersectObject(avatar.root, true)
-      .find((entry) => entry.uv && entry.object.visible);
+      .find((entry) => entry.uv && entry.object.visible && definition.layers.has(materialName(entry)) &&
+        (!paintTarget || materialName(entry) === paintTarget));
     if (!hit) return false;
-    const material = Array.isArray(hit.object.material)
-      ? hit.object.material[hit.face?.materialIndex ?? 0] : hit.object.material;
-    const name = (material?.name || '').replace(/ \(Outline\)$/, '');
-    if (!definition.layers.has(name)) return false;
+    const name = materialName(hit);
     const point = [hit.uv.x, hit.uv.y];
     if (!stroke || stroke.material !== name) {
       stroke = { material: name, color: erasing ? null : brushColor, size: brushSize, points: [point] };
@@ -255,6 +264,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   const onPaintMove = (event) => {
     if (!stroke || !(event.buttons & 1)) return;
     paintAt(event);
+    event.preventDefault();
     event.stopPropagation();
   };
   const onPaintUp = () => { stroke = null; };
