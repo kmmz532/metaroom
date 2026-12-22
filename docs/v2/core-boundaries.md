@@ -107,7 +107,7 @@ Plugin本体の停止・削除と、そのPluginが作成したWorld / User Data
 - Plugin Sandbox、Capability、Resource Limit
 - Update ManagerとCore側の互換性検証の分担
 
-## 9. Core / Plugin / Rooms の定義（2026-12-22 決定）
+## 9. Core / Plugin / Room の定義（2026-12-22 決定）
 
 MinecraftのMOD構造を参考にしつつ、設計思想はPukiWikiに近い。基本はPlugin Firstで、Room側の機能実装は例外として許容する。RoomでもPluginに似た機能を実装できるが、Pluginと対等な仕組みではない。
 
@@ -131,9 +131,9 @@ MinecraftのMOD、PukiWikiのプラグインに相当する。
 - UI・各種サービス
 - 複数のRoomで再利用できる機能
 
-### Rooms
+### Room（roomsフォルダ）
 
-Minecraftのワールドに相当する単位。
+Minecraftのワールドに相当する単位。Roomsという言い方は、roomsフォルダを指す例えであり、独立した概念ではない。
 
 - 複数のRoomを収容する
 - Roomの空間・配置・設定
