@@ -15,7 +15,7 @@
 
 顔制御は VRChat 標準機能と FX Animator のハイブリッド方式にする。自動まばたき・まぶた・Eye Look・Lip Sync は VRChat 標準機能を優先し、Joy / Angry / Sorrow / Fun などの静的な表情選択とジェスチャー競合解決は FX Animator が担当する。両者が同じ BlendShape を同時に操作しないよう、VRM のバインディングをチャンネル別に分類する。
 
-現行コードには手動表情・左右 Gesture を扱う FX Animator の生成処理があるが、SDK 3.10.7 のネイティブ Face Tracking にまぶた用の基本キーを設定する処理を追加した。Unity SDK Builder と Build & Test での動作は未検証。VRM 表情の MaterialValueBinding も現行 C# 実装ではまだアニメーション化されていない。Unity SDK Builder と Build & Test が完了するまでは、手動表情・ジェスチャー表情を動作確認済みと案内しない。
+現行コードには手動表情・左右 Gesture を扱う FX Animator の生成処理があり、SDK 3.10.7 のネイティブ Face Tracking にはまぶた用の基本キーを設定する。VRM 表情の MaterialValueBinding（Color / Vector / Float / Range）も FX AnimationClip へ変換する処理を実装している。ただし、これらの Unity C# 実装は Unity Editor でのコンパイル、SDK Builder、Build & Test をまだ通していないため、Unity 上での動作確認済みとは扱わない。
 
 Quest は従来どおり見た目固定で、顔制御は PC のみ。詳細なチャンネル分担と検証条件は [VRChat 出力の顔制御設計](../../../docs/avatar-export-for-vrc-face-design.md) を参照。
 
