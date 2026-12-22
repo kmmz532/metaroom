@@ -536,3 +536,27 @@ test('VRChat plans for every default avatar stay inside the parameter budget', a
     }
   }
 });
+
+
+test('VRChat Complete ZIP includes a UPM package and keeps its exporter source in sync', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { createZip } = await import('../../src/plugins/avatar-export-for-vrc/zip.js');
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  const packaged = await readFile(new URL('../../Packages/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  const manifest = JSON.parse(await readFile(new URL('../../Packages/com.metaroom.vrchat-exporter/package.json', import.meta.url), 'utf8'));
+  assert.equal(packaged, source, 'UPM package must ship the canonical exporter source');
+  assert.equal(manifest.name, 'com.metaroom.vrchat-exporter');
+  assert.equal(manifest.unity, '2022.3');
+  const archive = await createZip([
+    { name: 'Avatar/UnityPackage/package.json', data: JSON.stringify(manifest) },
+    { name: 'Avatar/UnityPackage/Editor/MetaroomVrcExporter.cs', data: packaged },
+    { name: 'Avatar/avatar.metaroom-vrc.json', data: '{"version":2}' }
+  ]);
+  const bytes = Buffer.from(await archive.arrayBuffer());
+  assert.equal(bytes.readUInt32LE(0), 0x04034b50, 'ZIP local file header');
+  assert.equal(bytes.readUInt32LE(bytes.length - 22), 0x06054b50, 'ZIP end of central directory');
+  const centralOffset = bytes.readUInt32LE(bytes.length - 6);
+  assert.equal(bytes.readUInt32LE(centralOffset), 0x02014b50, 'ZIP central directory');
+  assert.equal(bytes.readUInt16LE(centralOffset + 10), 0, 'entries use STORE compression for browser portability');
+  assert.ok(bytes.includes(Buffer.from('com.metaroom.vrchat-exporter')));
+});
