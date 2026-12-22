@@ -32,7 +32,8 @@ export function readCustomValue(value) {
 export function cleanCustomValue(definition, value) {
   const { colors, choices, hidden, paint } =
     readCustomValue(value) ?? { colors: {}, choices: {}, hidden: [], paint: [] };
-  const result = { colors: {}, choices: {}, hidden: [], paint: cleanPaint(paint) };
+  const strokes = cleanPaint(paint);
+  const result = { colors: {}, choices: {}, hidden: [], ...(strokes.length ? { paint: strokes } : {}) };
   for (const { id, color } of definition.zones) {
     const next = Object.hasOwn(colors, id) ? String(colors[id]).toLowerCase() : color;
     if (COLOR.test(next) && next !== color) result.colors[id] = next;
@@ -372,7 +373,7 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       const next = value;
       for (const [name, source] of definition.layers) {
         if (disposed) return;
-        await paintLayer(name, source, next.colors, next.paint.filter((stroke) => stroke.material === name));
+        await paintLayer(name, source, next.colors, (next.paint ?? []).filter((stroke) => stroke.material === name));
       }
       shown = next;
       // Texture decoding can finish after the input frame has been rendered.

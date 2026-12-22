@@ -45,7 +45,8 @@ const isFront = (z, { min }) => z < min[2] + 0.17;
 export function cutHairGeometry(positions, indices, attributes) {
   const bounds = boundsOf(positions);
   const out = {};
-  for (const [name, { itemSize }] of Object.entries(attributes)) out[name] = { array: [], itemSize };
+  for (const [name, { array, itemSize }] of Object.entries(attributes))
+    out[name] = { array: [], itemSize, Type: array.constructor }; // skinIndex の整数型を保つ
   const index = [];
   const mapping = [];
   const seen = new Map();
@@ -121,6 +122,9 @@ export function cutHairGeometry(positions, indices, attributes) {
       index.push(a, bIn, b, a, aIn, bIn);
     }
   }
-  for (const attribute of Object.values(out)) attribute.array = new Float32Array(attribute.array);
+  for (const attribute of Object.values(out)) {
+    attribute.array = attribute.Type.from(attribute.array);
+    delete attribute.Type;
+  }
   return { attributes: out, index: new Uint32Array(index), mapping };
 }
