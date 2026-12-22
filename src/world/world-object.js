@@ -8,8 +8,13 @@ export class WorldObject {
   constructor(id, typeId) {
     this.id = id;
     this.typeId = typeId;
-    Object.freeze(this);
+    // 座席と当たり判定はObjectが持つ。部屋は集めて管理する側。
+    this.seats = [];
+    this.colliders = [];
   }
+
+  addSeat(seat) { this.seats.push(seat); return seat; }
+  addCollider(collider) { this.colliders.push(collider); return collider; }
 
   get active() { return this.#phase === 'active'; }
   get disposed() { return this.#phase === 'disposed'; }
@@ -40,3 +45,14 @@ export class WorldObject {
     return resource?.[OBJECT];
   }
 }
+
+// 継承階層: 物の種類と共通責務を表す。
+export class StaticObject extends WorldObject {}
+export class Entity extends WorldObject {
+  constructor(id, typeId) {
+    super(id, typeId);
+    Object.defineProperty(this, 'state', { value: null, writable: true, enumerable: true });
+  }
+}
+export class EntityObject extends Entity {}
+export class AvatarEntity extends Entity {}

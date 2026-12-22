@@ -47,7 +47,7 @@ export { menuItems, menuRoot, settingSections } from './ui/menu-tree.js';
 export { createActionFinder, createActions } from './interaction/actions.js';
 export { keyCapIcon, mouseRightIcon, renderActionPrompt } from './ui/action-prompt.js';
 export { createObjects, defineRoom } from './world/objects.js';
-export { WorldObject } from './world/world-object.js';
+export { WorldObject, StaticObject, Entity, EntityObject, AvatarEntity } from './world/world-object.js';
 export { WorldRuntime } from './world/world-runtime.js';
 export { createWorldHost, createWorldReplica } from './world/world-sharing.js';
 export { createWorldSharingEndpoint, WORLD_SHARING_MESSAGES } from './world/world-sharing-endpoint.js';

@@ -106,7 +106,7 @@ WorldObject
 
 Static / Entityは動くかどうかだけで分けない。固定ドアでも、独立した状態・同期・権限が必要ならEntityの候補になる。
 
-**初期実装**: `src/world/world-object.js` の `WorldObject` は配置個体のID、型IDと生成・有効・破棄を表す。既存 `createObjects` の配置レコードが個体を保持し、標準TraitのCollider・座席・可動物を `instance.bind(resource)` で同じ個体に結び付ける。これは同一プロセス内の資源所属であり、ユーザー所有権、ネットワークの世代ID、保存用状態ではない。描画物・Traitの正本化はV2-05以降の検証対象とする。現段階でStaticObject/Entity等の継承階層は導入しない。
+**初期実装**: `src/world/world-object.js` の `WorldObject` は配置個体のID、型IDと生成・有効・破棄を表す。既存 `createObjects` の配置レコードが個体を保持し、標準TraitのCollider・座席・可動物を `instance.bind(resource)` で同じ個体に結び付ける。これは同一プロセス内の資源所属であり、ユーザー所有権、ネットワークの世代ID、保存用状態ではない。描画物・Traitの正本化はV2-05以降の検証対象とする。StaticObject/Entity/EntityObject/AvatarEntityの継承階層は `src/world/world-object.js` に導入済み。座席・当たり判定はObjectが持ち（`addSeat` / `addCollider`）、部屋は集めて管理する。
 
 共有状態を変更する操作は、必要に応じてWorldActionを発行し、RuntimeまたはAuthorityが検証・確定する。Entityメソッドが表示や共有状態を直接書き換えることを前提にしない。
 
