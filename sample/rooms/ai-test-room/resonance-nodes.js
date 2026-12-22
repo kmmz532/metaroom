@@ -190,6 +190,7 @@ export function createResonanceNodes(THREE, options = {}) {
   let quietTime = 0;
   let echoTimer = 0;
   let wasEchoing = false;
+  let replayRequested = false;
   let echoRemaining = 0;
 
   // A single reusable light traces the next note during the echo.
@@ -279,6 +280,7 @@ export function createResonanceNodes(THREE, options = {}) {
   function restartEcho() {
     phraseStep = 0;
     echoTimer = 0;
+    replayRequested = false;
     wasEchoing = false;
     trail.visible = false;
     trailFrom = -1;
@@ -310,9 +312,12 @@ export function createResonanceNodes(THREE, options = {}) {
       if (phrase.length > phraseLimit) phrase.shift();
       phraseStep = 0;
       echoTimer = 0;
+      replayRequested = false;
       wasEchoing = false;
       trail.visible = false;
       trailFrom = -1;
+      trailDuration = 0;
+      pulse.visible = false;
       echoRemaining = phrase.length * 2;
       quietTime = 0;
       refreshScore(phrase.length - 1);
@@ -386,9 +391,10 @@ export function createResonanceNodes(THREE, options = {}) {
     }
 
     // Echo both the order and rhythm of the visitor's phrase.
-    if (quietTime >= 1.2 && echoRemaining > 0 && phrase.length) {
+    if ((replayRequested || wasEchoing || quietTime >= 1.2) && echoRemaining > 0 && phrase.length) {
       if (!wasEchoing) {
         wasEchoing = true;
+        replayRequested = false;
         echoTimer = 0;
       }
       echoTimer -= elapsed;
@@ -475,7 +481,7 @@ export function createResonanceNodes(THREE, options = {}) {
       if (!phrase.length) return;
       restartEcho();
       // Explicit replay should start on the next frame, not after the idle delay.
-      quietTime = 1.2;
+      replayRequested = true;
     },
     getInteractionPoints() {
       return nodes.map((node, index) => ({
