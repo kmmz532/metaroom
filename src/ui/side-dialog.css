@@ -29,7 +29,7 @@
 }
 .side-dialog-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border-radius: 10px;
@@ -135,9 +135,14 @@
   .game-dialog[data-kind="side-dialog"] {
     width: calc(100% - 16px);
     max-width: none;
-    max-height: 52%;
+    max-height: 48dvh;
     margin: auto 8px 8px;
+    padding: 10px 12px;
   }
+  .side-dialog { gap: 8px; }
+  .side-dialog-parts { grid-template-columns: repeat(6, 1fr); }
+  .side-dialog-parts button { font-size: 11px; min-height: 28px; }
+  .side-dialog-panel { gap: 8px; }
 }
 /* 「すべて戻す」は、下の「閉じる」と同じ行の左に置く */
 .side-dialog > .btn {
