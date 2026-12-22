@@ -21,7 +21,7 @@ namespace MetaRoom
 {
     public static class VrcExporter
     {
-        [Serializable] private class Item { public string label; }
+        [Serializable] private class Item { public string id, label; }
         [Serializable] private class Parameter { public string name, label; public bool toggle; public int initial; public Item[] items; }
         [Serializable] private class State { public int[] values; public bool[] active; public float[] weights; public bool initial; }
         [Serializable] private class Layer { public string[] names, nodes, shapes; public State[] states; }
@@ -44,7 +44,7 @@ namespace MetaRoom
             public Parameter[] parameters; public Layer[] layers;
             public ColorParameter[] colors; public MaterialMask[] materials;
             public PhysBone[] physBones; public PhysBoneCollider[] physBoneColliders;
-            // Optional version-2 metadata. Kept declarative until the face FX builder is implemented.
+            // Optional version-2 metadata consumed by the face FX builder.
             public FacePlan facePlan; public GesturePlan gesturePlan;
         }
         [Serializable] private class FacePlan { public Expression[] expressions; }
@@ -53,8 +53,7 @@ namespace MetaRoom
         {
             public string id, name, preset; public bool custom; public int bindCount, materialValueCount;
         }
-        [Serializable] private class GestureMapping { public string preset; public int gesture; }
-        }
+        [Serializable] private class GestureMapping { public string id, preset; public int gesture; }
 
         [MenuItem("MetaRoom/Generate VRChat Avatar Package")]
         public static void GenerateFromMenu()
@@ -170,7 +169,7 @@ namespace MetaRoom
             if (data.quest) SetupQuestMaterials(root, folder);
             else if (data.materials != null) SetupZoneMaterials(root, data, folder);
             SetupPhysBones(root, data);
-            var fx = BuildController(root, data, folder);
+            var fx = BuildController(root, data, folder, root.GetComponent<VRMBlendShapeProxy>());
             descriptor.customizeAnimationLayers = true;
             var layers = new[] {
                 VRCAvatarDescriptor.AnimLayerType.Base, VRCAvatarDescriptor.AnimLayerType.Additive,
@@ -257,7 +256,7 @@ namespace MetaRoom
             }
         }
 
-        private static AnimatorController BuildController(GameObject root, Input data, string folder)
+        private static AnimatorController BuildController(GameObject root, Input data, string folder, VRMBlendShapeProxy blendShapeProxy)
         {
             var controller = AnimatorController.CreateAnimatorControllerAtPath(folder + "/FX.controller");
             foreach (var entry in data.parameters)
@@ -325,6 +324,11 @@ namespace MetaRoom
                     }
                 }
             }
+            // Face expressions share one FX layer. Manual selection is one
+            // synced Int parameter; GestureLeft/Right are built-in read-only
+            // inputs and are never added to Expression Parameters.
+            if (!data.quest && data.facePlan != null)
+                AddFaceLayer(controller, root, data, blendShapeProxy);
             // Quest keeps the parameter list identical to PC (VRChat syncs
             // cross-platform parameters by position) but animates none of
             // them: the appearance is baked at export time.
@@ -338,6 +342,146 @@ namespace MetaRoom
                 controller.AddLayer(new AnimatorControllerLayer { name = machine.name, defaultWeight = 1, stateMachine = machine });
             }
             return controller;
+        }
+
+
+        private const string ManualFaceParameter = "MetaRoom/Face/Manual";
+
+        private static void AddFaceLayer(AnimatorController controller, GameObject root, Input data,
+            VRMBlendShapeProxy proxy)
+        {
+            var manual = data.parameters.FirstOrDefault(parameter => parameter.name == ManualFaceParameter);
+            if (manual == null || manual.items == null || manual.items.Length == 0) return;
+            if (!proxy || proxy.BlendShapeAvatar == null)
+                throw new InvalidDataException("VRM BlendShapeAvatar is missing; cannot build face expressions.");
+
+            var clips = proxy.BlendShapeAvatar.Clips.Where(clip => clip != null).ToArray();
+            BlendShapeClip FindClip(Expression expression) => expression.custom
+                ? clips.FirstOrDefault(clip => clip.Preset == BlendShapePreset.Unknown &&
+                    string.Equals(clip.BlendShapeName, expression.name, StringComparison.Ordinal))
+                : clips.FirstOrDefault(clip => string.Equals(clip.Preset.ToString(), expression.preset,
+                    StringComparison.OrdinalIgnoreCase));
+            var expressions = manual.items.Select((item, index) =>
+            {
+                var expression = (data.facePlan.expressions ?? new Expression[0])
+                    .FirstOrDefault(entry => entry.id == item.id);
+                if (expression == null)
+                    throw new InvalidDataException("Face expression metadata is missing: " + item.id);
+                var clip = FindClip(expression);
+                if (clip == null)
+                    throw new InvalidDataException("VRM face expression clip is missing: " + expression.name);
+                if (clip.MaterialValues != null && clip.MaterialValues.Length > 0)
+                    Debug.LogWarning("VRM expression material bindings are not animated yet: " + expression.name);
+                return (expression, clip, value: index + 1);
+            }).ToArray();
+
+            var renderers = root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Where(renderer => renderer.sharedMesh)
+                .GroupBy(renderer => AnimationUtility.CalculateTransformPath(renderer.transform, root.transform))
+                .ToDictionary(group => group.Key, group => group.ToArray());
+            var shapeBindings = new Dictionary<string, (SkinnedMeshRenderer renderer, string shape)>();
+            foreach (var entry in expressions)
+                foreach (var binding in entry.clip.Values ?? new BlendShapeBinding[0])
+                {
+                    if (!renderers.TryGetValue(binding.RelativePath ?? "", out var targets) || targets.Length != 1)
+                        throw new InvalidDataException("VRM face binding renderer path is missing or ambiguous: " + binding.RelativePath);
+                    var renderer = targets[0];
+                    if (binding.Index < 0 || binding.Index >= renderer.sharedMesh.blendShapeCount)
+                        throw new InvalidDataException("VRM face blendshape index is out of range: " + binding.Index);
+                    var shape = renderer.sharedMesh.GetBlendShapeName(binding.Index);
+                    // Speech, eyelids and eye direction stay on their own
+                    // VRChat channels and must not be reset by expressions.
+                    if (new[] { "a", "i", "u", "e", "o", "blink", "blink_l", "blink_r",
+                        "lookup", "lookdown", "lookleft", "lookright" }.Contains(shape.ToLowerInvariant()))
+                        continue;
+                    shapeBindings[binding.RelativePath + "\0" + binding.Index] = (renderer, shape);
+                }
+
+            var machine = new AnimatorStateMachine { name = "Face Expressions" };
+            AssetDatabase.AddObjectToAsset(machine, controller);
+            controller.AddLayer(new AnimatorControllerLayer
+            {
+                name = machine.name, defaultWeight = 1, stateMachine = machine
+            });
+            AnimationClip MakeClip(string name, BlendShapeClip selected)
+            {
+                var animation = new AnimationClip { name = name };
+                foreach (var pair in shapeBindings)
+                {
+                    var target = pair.Value;
+                    BindCurve(animation, root.transform, target.renderer.transform,
+                        typeof(SkinnedMeshRenderer), "blendShape." + target.shape,
+                        AnimationCurve.Constant(0, 1, 0));
+                }
+                if (selected != null)
+                    foreach (var binding in selected.Values ?? new BlendShapeBinding[0])
+                    {
+                        var key = (binding.RelativePath ?? "") + "\0" + binding.Index;
+                        if (!shapeBindings.TryGetValue(key, out var target)) continue;
+                        BindCurve(animation, root.transform, target.renderer.transform,
+                            typeof(SkinnedMeshRenderer), "blendShape." + target.shape,
+                            AnimationCurve.Constant(0, 1, binding.Weight));
+                    }
+                AssetDatabase.AddObjectToAsset(animation, controller);
+                return animation;
+            }
+
+            var neutral = machine.AddState("Neutral");
+            neutral.motion = MakeClip("Face Neutral", null);
+            neutral.writeDefaultValues = false;
+            machine.defaultState = neutral;
+            var states = new Dictionary<string, AnimatorState>();
+            foreach (var (expression, clip, _) in expressions)
+            {
+                var state = machine.AddState(expression.id);
+                state.motion = MakeClip(expression.name, clip);
+                state.writeDefaultValues = false;
+                states.Add(expression.id, state);
+            }
+
+            void AddTransition(AnimatorState target, params (string name, int value)[] conditions)
+            {
+                var transition = machine.AddAnyStateTransition(target);
+                transition.hasExitTime = false;
+                transition.duration = 0;
+                transition.canTransitionToSelf = false;
+                foreach (var (name, value) in conditions)
+                    transition.AddCondition(AnimatorConditionMode.Equals, value, name);
+            }
+
+            foreach (var (expression, _, value) in expressions)
+                AddTransition(states[expression.id], (ManualFaceParameter, value));
+
+            var gestureMappings = (data.gesturePlan?.mappings ?? new GestureMapping[0])
+                .Select(mapping => (mapping, expression: expressions.FirstOrDefault(entry =>
+                    (mapping.id != null && entry.expression.id == mapping.id) ||
+                    (mapping.preset != null && entry.expression.preset == mapping.preset))))
+                .Where(entry => entry.expression.expression != null).ToArray();
+            if (gestureMappings.Length > 0)
+            {
+                foreach (var parameter in new[] { "GestureLeft", "GestureRight" })
+                    controller.AddParameter(new AnimatorControllerParameter
+                    {
+                        name = parameter, type = AnimatorControllerParameterType.Int, defaultInt = 0
+                    });
+                var mappedValues = new HashSet<int>(gestureMappings.Select(entry => entry.mapping.gesture));
+                foreach (var entry in gestureMappings)
+                {
+                    AddTransition(states[entry.expression.expression.id],
+                        (ManualFaceParameter, 0), ("GestureRight", entry.mapping.gesture));
+                    foreach (var rightValue in Enumerable.Range(0, 8).Where(value => !mappedValues.Contains(value)))
+                        AddTransition(states[entry.expression.expression.id],
+                            (ManualFaceParameter, 0), ("GestureLeft", entry.mapping.gesture), ("GestureRight", rightValue));
+                }
+                foreach (var leftValue in Enumerable.Range(0, 8).Where(value => !mappedValues.Contains(value)))
+                    foreach (var rightValue in Enumerable.Range(0, 8).Where(value => !mappedValues.Contains(value)))
+                        AddTransition(neutral, (ManualFaceParameter, 0),
+                            ("GestureLeft", leftValue), ("GestureRight", rightValue));
+            }
+            else
+            {
+                AddTransition(neutral, (ManualFaceParameter, 0));
+            }
         }
 
         // One FX layer per colour zone. The radial menu parameter is the
@@ -618,7 +762,8 @@ namespace MetaRoom
             }
             if (input.quest) return Page(new Control[0]);
             var root = input.parameters.Where(parameter => !parameter.toggle).Select(parameter => Link(parameter.label,
-                Page(parameter.items.Select((item, index) => Toggle(item.label, parameter.name, index)).ToArray()))).ToList();
+                Page(parameter.items.Select((item, index) => Toggle(item.label, parameter.name,
+                    parameter.name == ManualFaceParameter ? index + 1 : index)).ToArray()))).ToList();
             var parts = input.parameters.Where(parameter => parameter.toggle)
                 .Select(parameter => Toggle(parameter.label, parameter.name, 1)).ToArray();
             if (parts.Length > 0) root.Add(Link("Parts / パーツ", Page(parts)));

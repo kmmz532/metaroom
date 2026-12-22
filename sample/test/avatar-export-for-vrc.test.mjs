@@ -245,6 +245,27 @@ test('VRChat plan rejects appearance layers that would explode into too many Ani
     /needs 512 Animator states; the exporter limit is 256/);
 });
 
+
+test('VRChat plan reserves face-expression sync budget before allocating colour controls', () => {
+  const definition = {
+    zones: [{ id: 'hair', color: '#ffffff' }, { id: 'skin', color: '#ffffff' }],
+    choices: Array.from({ length: 30 }, (_, i) => ({
+      id: `choice${i}`, value: 'a', options: [{ id: 'a' }, { id: 'b' }]
+    })),
+    toggles: [], masks: { material: { zones: ['hair', 'skin'] } }
+  };
+  const withoutFace = createVrcPlan(definition, {}, (_, item) => item.id);
+  const withFace = createVrcPlan(definition, {}, (_, item) => item.id, { reservedBits: 8 });
+  assert.equal(withoutFace.colors.length, 2);
+  assert.equal(withFace.colors.length, 1);
+  assert.throws(() => createVrcPlan({
+    ...definition,
+    choices: Array.from({ length: 32 }, (_, i) => ({
+      id: `choice${i}`, value: 'a', options: [{ id: 'a' }, { id: 'b' }]
+    }))
+  }, {}, (_, item) => item.id, { reservedBits: 8 }), /need 264 expression-parameter bits/);
+});
+
 test('VRChat plan rejects expression parameters over the 256-bit budget', () => {
   const definition = {
     zones: [], choices: [],
@@ -265,29 +286,29 @@ test('VRM face plan preserves standard presets and custom expression identities'
     ['joy', 'angry', 'sorrow', 'fun', 'blink', 'a'].includes(preset)).map(({ preset }) => preset),
   ['a', 'blink', 'joy', 'angry', 'sorrow', 'fun']);
   assert.ok(face.expressions.some(({ id, custom, bindCount }) =>
-    id === 'eyeSmile' && custom && bindCount > 0));
+    id === 'custom:eyeSmile' && custom && bindCount > 0));
   assert.ok(face.expressions.some(({ id, materialValueCount }) =>
-    id === 'blush' && materialValueCount === 1));
+    id === 'custom:blush' && materialValueCount === 1));
 });
 
 test('VRChat gesture plan maps only available presets and resolves right-hand priority', () => {
   const face = { expressions: [
     { id: 'joy', preset: 'joy', custom: false },
     { id: 'angry', preset: 'angry', custom: false },
-    { id: 'customSmile', preset: 'unknown', custom: true }
+    { id: 'custom:customSmile', preset: 'unknown', custom: true }
   ] };
-  const plan = createVrcGesturePlan(face, { customExpression: 'customSmile' });
+  const plan = createVrcGesturePlan(face, { customExpression: 'custom:customSmile' });
   assert.deepEqual(plan.mappings, [
     { preset: 'joy', gesture: 4 },
     { preset: 'angry', gesture: 6 },
-    { preset: 'customSmile', gesture: 3 }
+    { id: 'custom:customSmile', gesture: 3 }
   ]);
   assert.equal(resolveVrcGestureExpression(4, 6, plan), 'angry');
   assert.equal(resolveVrcGestureExpression(6, 4, plan), 'joy');
   assert.equal(resolveVrcGestureExpression(4, 0, plan), 'joy');
   assert.equal(resolveVrcGestureExpression(0, 6, plan), 'angry');
   assert.equal(resolveVrcGestureExpression(1, 2, plan), null);
-  assert.equal(resolveVrcGestureExpression(3, 0, plan), 'customSmile');
+  assert.equal(resolveVrcGestureExpression(3, 0, plan), 'custom:customSmile');
   const withoutCustom = createVrcGesturePlan(face);
   assert.equal(resolveVrcGestureExpression(3, 0, withoutCustom), null);
   assert.deepEqual(createVrcGesturePlan({ expressions: [{ id: 'fun', preset: 'fun', custom: false }] }).mappings,
@@ -303,6 +324,19 @@ test('VRM face plan rejects duplicate standard presets and unnamed custom expres
   assert.throws(() => createVrcFacePlan({ extensions: { VRM: { blendShapeMaster: {
     blendShapeGroups: [{ presetName: 'unknown' }]
   } } } }), /has no name/);
+});
+
+
+test('VRChat exporter generates manual and gesture expression states without replacing the Gesture layer', async () => {
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  assert.match(source, /private static void AddFaceLayer/);
+  assert.match(source, /GestureRight/);
+  assert.match(source, /GestureLeft/);
+  assert.match(source, /ManualFaceParameter, 0/);
+  assert.match(source, /parameter\.name == ManualFaceParameter \? index \+ 1 : index/);
+  assert.match(source, /AddFaceLayer\(controller, root, data, blendShapeProxy\)/);
+  assert.match(source, /VRCAvatarDescriptor\.AnimLayerType\.Gesture/);
+  assert.match(source, /VRM expression material bindings are not animated yet/);
 });
 
 test('VRChat exporter preserves UniVRM MToon outline companion materials', async () => {

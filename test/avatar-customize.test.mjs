@@ -11,6 +11,7 @@ import {
   wornZones
 } from '../src/plugins/avatar-customize/model.js';
 import { hexToHsv, hsvToHex } from '../src/plugins/avatar-customize/color-wheel.js';
+import { addPreset, cleanPresets, mergePresets, removePreset } from '../src/plugins/avatar-customize/presets.js';
 
 const definition = {
   zones: [
@@ -267,4 +268,21 @@ test('共有画素と潰れた部品は塗らない（別の場所まで色が�
 test('色環の色は、カラーコードと相互に変換できる', () => {
   for (const hex of ['#000000', '#ffffff', '#ff0000', '#3c9a5f', '#276fd8', '#fabec4'])
     assert.equal(hsvToHex(hexToHsv(hex)), hex);
+});
+
+test('プリセットは名前で保存・上書き・削除でき、壊れた値は落ちる', () => {
+  const value = { colors: { cap: '#ff0000' }, choices: { legs: 'short' }, hidden: ['pin'] };
+  let presets = addPreset([], ' 赤い帽子 ', value);
+  assert.equal(presets[0].name, '赤い帽子');
+  value.colors.cap = '#00ff00'; // 保存後に編集してもプリセットは変わらない
+  assert.equal(presets[0].value.colors.cap, '#ff0000');
+  presets = addPreset(presets, '赤い帽子', { colors: { cap: '#0000ff' }, choices: {}, hidden: [] });
+  assert.equal(presets.length, 1); // 同じ名前は上書き
+  assert.equal(presets[0].value.colors.cap, '#0000ff');
+  assert.equal(addPreset(presets, '  ', value), null); // 名前なしは保存しない
+  assert.deepEqual(removePreset(presets, '赤い帽子'), []);
+  assert.deepEqual(cleanPresets([{ name: 'x' }, null, { name: 'y', value }]).map((p) => p.name), ['y']);
+  const merged = mergePresets(presets, [{ name: '赤い帽子', value }, { name: '別', value }]);
+  assert.deepEqual(merged.map((p) => p.name), ['赤い帽子', '別']);
+  assert.equal(merged[0].value.colors.cap, '#00ff00'); // 引き継いだ側が優先
 });
