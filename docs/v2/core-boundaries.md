@@ -178,7 +178,7 @@ Minecraftのデータパックに近い。
 | 座る（sitting） | `src/player/sitting.js` | Plugin |
 | 写真（photo） | `src/player/photo.js` | Plugin |
 | 視点（view-camera） | `src/player/view-camera.js` | Plugin（Coreは契約のみ。決定済み） |
-| 移動先（destination） | `src/world/destination.js` | portal系Plugin |
+| 移動先（destination） | `src/world/destination.js` | Coreに残す（移動要求の契約のみ）。到着位置の宣言はRoom、ドア演出はPlugin。areaId→roomId改名は別途 |
 | 音声 | `src/audio.js`（Pluginもある） | Pluginへ寄せる |
 | シェーダ | `src/shaders.js`（Pluginもある） | Pluginへ寄せる |
 | デバッグ | `src/debug.js`（Pluginもある） | Pluginへ寄せる |
