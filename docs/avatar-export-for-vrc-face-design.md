@@ -166,8 +166,10 @@ VRM Converter for VRChat の公開コードは挙動・設計の参照に限る�
 - [x] Unity 側で追加メタデータを読み取り、VRMBlendShapeClip の Renderer / BlendShape バインディングをアニメーションクリップへ変換する。
 - [x] 手動表情メニュー、Gesture FX Animator、手動解除時の Gesture 復帰を生成する。
 - [ ] MaterialValueBinding の Color / Vector / Float / Range を含め、VRM 0.x の全対象プロパティを正しくアニメーション化する。現状の Unity 実装・README の記述に差があるため、実コードと照合する。
-- [ ] SDK 3.10.7 の Face Tracking API / シリアライズ形式を確認し、Blink / Eye Look の標準経路を生成する。
-- [ ] Face Tracking と FX Animator の対象 BlendShape が重複しないことを検証する。
+- [x] SDK 3.10.7 の公開 API と Blendshapes Set の配列形式を確認する。
+- [x] ネイティブ Face Tracking に `EyeClosedLeft` / `EyeClosedRight` を登録し、`Use All Tracking Keys` は無効のままにする。
+- [x] Eye Look は Bone Rotation、Lip Sync は既存の Jaw Flap とし、FX 側では Blink / Eye Look / LipSync のシェイプを除外する。
+- [ ] Unity SDK Builder と Build & Test で、まばたき・視線・口パクの実動作と二重制御がないことを確認する。
 - [ ] Lip Sync / Eye Look / Blink の合成、SDK Builder、PC Build & Test を検証する。Node CI は Unity C# コンパイルを実行しない。
 
-手動表情は 8-bit の Int パラメーター 1 個で管理し、Expressions Menu の Toggle を同じパラメーターへ割り当てる。選択中の項目を再度 Toggle すると 0 に戻り、手動優先が解除されて現在の Gesture 表情へ復帰する。FX Animator は VRM の表情専用 BlendShape / MaterialValueBinding を扱い、Blink・Eye Look・LipSync の担当シェイプを操作しない。VRChat Face Tracking の生成設定は SDK 3.10.7 の型と serialized field を確認後に追加する。Unity SDK Builder と Build & Test は未検証であり、Node CI の成功を Unity compile / 実機成功とみなさない。
+手動表情は 8-bit の Int パラメーター 1 個で管理し、Expressions Menu の Toggle を同じパラメーターへ割り当てる。選択中の項目を再度 Toggle すると 0 に戻り、手動優先が解除されて現在の Gesture 表情へ復帰する。FX Animator は VRM の表情専用 BlendShape を扱い、Blink・Eye Look・LipSync の担当シェイプを操作しない。MaterialValueBinding は未対応であり、該当表情のマテリアル変更は反映されない。ネイティブ Face Tracking はまぶたの基本キーのみ設定し、フルトラッキング対応を示す `Use All Tracking Keys` は有効にしない。Unity SDK Builder と Build & Test は未検証であり、Node CI の成功を Unity compile / 実機成功とみなさない。
