@@ -53,7 +53,7 @@ namespace MetaRoom
         {
             public string id, name, preset; public bool custom; public int bindCount, materialValueCount;
         }
-        [Serializable] private class GestureMapping { public string preset; public int gesture; }
+        [Serializable] private class GestureMapping { public string id, preset; public int gesture; }
 
         [MenuItem("MetaRoom/Generate VRChat Avatar Package")]
         public static void GenerateFromMenu()
@@ -454,7 +454,8 @@ namespace MetaRoom
 
             var gestureMappings = (data.gesturePlan?.mappings ?? new GestureMapping[0])
                 .Select(mapping => (mapping, expression: expressions.FirstOrDefault(entry =>
-                    entry.expression.preset == mapping.preset)))
+                    (mapping.id != null && entry.expression.id == mapping.id) ||
+                    (mapping.preset != null && entry.expression.preset == mapping.preset))))
                 .Where(entry => entry.expression.expression != null).ToArray();
             if (gestureMappings.Length > 0)
             {
