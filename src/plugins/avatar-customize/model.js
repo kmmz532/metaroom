@@ -306,14 +306,21 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     }
   }
 
-  // Generated hairstyle morphs live on the Hair mesh geometry.
+  // Generated hairstyle morphs live on a clone of the Hair geometry, so a
+  // shared geometry does not carry them into other avatars.
   const hair = findNode('Hair');
+  const originalGeometry = hair?.geometry;
   if (hair?.isMesh && !hair.morphTargetDictionary?.bangs_parallel) {
+    hair.geometry = originalGeometry.clone();
     const position = hair.geometry.attributes.position;
-    const deltas = hairstyleDeltas(position.array);
+    const deltas = hairstyleDeltas(position.array, hair.geometry.attributes.normal?.array);
     hair.geometry.morphAttributes.position = [
       ...(hair.geometry.morphAttributes.position ?? []),
-      ...deltas.map((delta) => new THREE.BufferAttribute(delta, 3))
+      ...deltas.map((delta) => new THREE.BufferAttribute(delta.position, 3))
+    ];
+    hair.geometry.morphAttributes.normal = [
+      ...(hair.geometry.morphAttributes.normal ?? []),
+      ...deltas.map((delta) => new THREE.BufferAttribute(delta.normal, 3))
     ];
     hair.geometry.morphTargetsRelative = true;
     hair.updateMorphTargets();
@@ -347,6 +354,11 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       disposed = true;
       if (hair?.morphTargetDictionary?.bangs_parallel !== undefined)
         hair.morphTargetInfluences[hair.morphTargetDictionary.bangs_parallel] = 0;
+      if (hair && originalGeometry && hair.geometry !== originalGeometry) {
+        hair.geometry.dispose();
+        hair.geometry = originalGeometry;
+        hair.updateMorphTargets();
+      }
       for (const layer of painted.values()) restoreLayer(layer);
       for (const material of owned) material.dispose();
     }

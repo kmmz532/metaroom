@@ -175,15 +175,28 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
     for (let i = 0; i < accessor.count; i++)
       for (let axis = 0; axis < 3; axis++)
         positions[i * 3 + axis] = sourceView.getFloat32(offset + i * stride + axis * 4, true);
+    const normalAccessor = model.accessors[primitive.attributes.NORMAL];
+    const normals = new Float32Array(accessor.count * 3);
+    if (normalAccessor) {
+      const normalView = model.bufferViews[normalAccessor.bufferView];
+      const normalOffset = (normalView.byteOffset ?? 0) + (normalAccessor.byteOffset ?? 0);
+      const normalStride = normalView.byteStride ?? 12;
+      for (let i = 0; i < accessor.count; i++)
+        for (let axis = 0; axis < 3; axis++)
+          normals[i * 3 + axis] =
+            sourceView.getFloat32(normalOffset + i * normalStride + axis * 4, true);
+    }
+    const appendAccessor = (data) => model.accessors.push({
+      bufferView: append(new Uint8Array(data.buffer)),
+      componentType: 5126,
+      count: accessor.count,
+      type: 'VEC3'
+    }) - 1;
     primitive.targets = [
       ...(primitive.targets ?? []),
-      ...hairstyleDeltas(positions).map((delta) => ({
-        POSITION: model.accessors.push({
-          bufferView: append(new Uint8Array(delta.buffer)),
-          componentType: 5126,
-          count: accessor.count,
-          type: 'VEC3'
-        }) - 1
+      ...hairstyleDeltas(positions, normals).map((delta) => ({
+        POSITION: appendAccessor(delta.position),
+        NORMAL: appendAccessor(delta.normal)
       }))
     ];
     mesh.extras = { ...mesh.extras, targetNames: [...(mesh.extras?.targetNames ?? []), ...HAIRSTYLE_MORPHS] };
