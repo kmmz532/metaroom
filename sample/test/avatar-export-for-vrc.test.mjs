@@ -256,7 +256,7 @@ test('VRChat plan reserves face-expression sync budget before allocating colour 
   const withoutFace = createVrcPlan(definition, {}, (_, item) => item.id);
   const withFace = createVrcPlan(definition, {}, (_, item) => item.id, { reservedBits: 8 });
   assert.equal(withoutFace.colors.length, 2);
-  assert.equal(withFace.colors.length, 1);
+  assert.equal(withFace.colors.length, 1, 'manual face selection must reserve 8 sync bits before allocating colour parameters');
   assert.throws(() => createVrcPlan({
     ...definition,
     toggles: Array.from({ length: 249 }, (_, i) => ({ id: `part${i}`, nodes: [] }))
