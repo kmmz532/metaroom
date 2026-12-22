@@ -101,8 +101,10 @@ export default function avatarExportForVrc({ player: { avatar } }) {
             });
             const basename = safeName(name);
             const folder = `Metaroom_${basename}`;
+            const vrmBinary = Uint8Array.from(atob(result.vrm), (character) => character.charCodeAt(0));
             const files = [
               { name: `${folder}/${basename}${quest ? '-quest' : ''}.metaroom-vrc.json`, data: JSON.stringify(result) },
+              { name: `${folder}/Avatar.vrm`, data: vrmBinary },
               { name: `${folder}/UnityPackage/package.json`, data: packageManifest },
               { name: `${folder}/UnityPackage/README.md`, data: packageReadme },
               { name: `${folder}/UnityPackage/Editor/MetaroomVrcExporter.cs`, data: exporterSource },
