@@ -160,6 +160,60 @@ export function createVrcPlan(definition, value, label, { quest = false } = {}) 
   return { parameters: [...choices, ...toggles], layers, colors, materials };
 }
 
+
+// VRM 0.x expression inventory. Keep preset identity separate from the
+// display name: Unknown clips are custom expressions and may share neither
+// names nor bindings. The Unity importer remains the authority for actual
+// Renderer paths and BlendShape indices.
+export function createVrcFacePlan(model) {
+  const groups = model?.extensions?.VRM?.blendShapeMaster?.blendShapeGroups ?? [];
+  const seen = new Set();
+  const expressions = groups.map((group, index) => {
+    const preset = String(group.presetName ?? 'unknown').toLowerCase();
+    const name = String(group.name ?? '').trim();
+    if (!name) throw new Error(`VRM expression ${index} has no name`);
+    const key = preset === 'unknown' ? `custom:${name}` : `preset:${preset}`;
+    if (seen.has(key)) throw new Error(`Duplicate VRM expression: ${key}`);
+    seen.add(key);
+    return {
+      id: preset === 'unknown' ? name : preset,
+      name,
+      preset,
+      custom: preset === 'unknown',
+      bindCount: (group.binds ?? []).length,
+      materialValueCount: (group.materialValues ?? []).length
+    };
+  });
+  return { expressions };
+}
+
+const GESTURE_EXPRESSION_PRESETS = Object.freeze([
+  { preset: 'joy', gesture: 4 },
+  { preset: 'angry', gesture: 6 },
+  { preset: 'sorrow', gesture: 7 },
+  { preset: 'fun', gesture: 5 }
+]);
+
+// This is a pure input resolver used by the exporter and its tests. A
+// mapped right-hand gesture wins; otherwise the left hand is considered.
+// Unmapped gestures and Neutral are deliberately treated as no expression.
+export function createVrcGesturePlan(facePlan, { customExpression = null } = {}) {
+  const available = new Set((facePlan?.expressions ?? [])
+    .filter(({ custom }) => !custom).map(({ preset }) => preset));
+  const mappings = GESTURE_EXPRESSION_PRESETS.flatMap(({ preset, gesture }) =>
+    available.has(preset) ? [{ preset, gesture }] : []);
+  if (customExpression && (facePlan?.expressions ?? []).some(({ id, custom }) =>
+    custom && id === customExpression))
+    mappings.push({ preset: customExpression, gesture: 3 });
+  return { mappings };
+}
+
+export function resolveVrcGestureExpression(left, right, gesturePlan) {
+  const byGesture = new Map((gesturePlan?.mappings ?? [])
+    .map(({ preset, gesture }) => [gesture, preset]));
+  return byGesture.get(right) ?? byGesture.get(left) ?? null;
+}
+
 // VRM spring bones (secondaryAnimation) become VRChat PhysBones. The two
 // solvers differ, so the mapping is an approximation, not an equivalence:
 // stiffiness (a force, roughly 0-4) maps to pull, dragForce (0-1 damping)
