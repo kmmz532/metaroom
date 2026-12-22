@@ -473,6 +473,7 @@ namespace MetaRoom
                     var propertyName = isTextureScale || isTextureOffset
                         ? binding.ValueName.Substring(0, binding.ValueName.Length - 2)
                         : binding.ValueName;
+                    var animationPropertyName = propertyName;
                     var foundMaterial = false;
                     var foundProperty = false;
                     foreach (var renderer in allRenderers)
@@ -487,8 +488,8 @@ namespace MetaRoom
                             var propertyType = ShaderUtil.ShaderPropertyType.Vector;
                             if (isTextureScale || isTextureOffset)
                             {
-                                propertyName = propertyName.Substring(0, propertyName.Length - 3);
-                                if (!material.HasProperty(propertyName)) continue;
+                                animationPropertyName = propertyName.Substring(0, propertyName.Length - 3);
+                                if (!material.HasProperty(animationPropertyName)) continue;
                             }
                             else
                             {
@@ -515,7 +516,7 @@ namespace MetaRoom
                             }
                             foundProperty = true;
                             var path = AnimationUtility.CalculateTransformPath(renderer.transform, root.transform);
-                            var key = path + "\0" + materialIndex + "\0" + propertyName;
+                            var key = path + "\0" + materialIndex + "\0" + animationPropertyName;
                             if (materialBindings.TryGetValue(key, out var existing))
                             {
                                 if ((existing.baseValue - binding.BaseValue).sqrMagnitude > 0.000001f)
@@ -527,7 +528,7 @@ namespace MetaRoom
                                 materialBindings.Add(key, new FaceMaterialBinding
                                 {
                                     renderer = renderer, materialIndex = materialIndex,
-                                    propertyName = propertyName, propertyType = propertyType,
+                                    propertyName = animationPropertyName, propertyType = propertyType,
                                     textureTransform = isTextureScale || isTextureOffset,
                                     baseValue = binding.BaseValue
                                 });
