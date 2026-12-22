@@ -585,7 +585,9 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(plugin.includes('Upload Selected Avatar (Current Platform)'));
   assert.ok(source.includes('IVRCSdkAvatarBuilderApi'));
   assert.ok(source.includes('VRCApi.CreateAvatarRecord'));
-  assert.ok(source.includes('builder.BuildAndUpload(root, avatar'));
+  assert.ok(source.includes('builder.BuildAndUpload(root, avatar, thumbnailPath'));
+  assert.ok(source.includes('Choose a square VRChat avatar thumbnail'));
+  assert.ok(source.includes('if (string.IsNullOrEmpty(thumbnailPath)) return;'));
   assert.ok(source.includes('SaveLinkedBlueprintId(linkId, pipeline.blueprintId)'));
   assert.ok(source.includes('LoadLinkedBlueprintId(data.avatarLinkId)'));
   assert.ok(source.includes('WriteAvatarLinkInfo(folder, data.avatarLinkId)'));
