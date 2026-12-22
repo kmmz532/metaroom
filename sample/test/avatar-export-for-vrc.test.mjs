@@ -252,7 +252,7 @@ test('VRChat plan reserves face-expression sync budget before allocating colour 
     choices: Array.from({ length: 30 }, (_, i) => ({
       id: `choice${i}`, value: 'a', options: [{ id: 'a' }, { id: 'b' }]
     })),
-    toggles: [], masks: {}
+    toggles: [], masks: { material: { zones: ['hair', 'skin'] } }
   };
   const withoutFace = createVrcPlan(definition, {}, (_, item) => item.id);
   const withFace = createVrcPlan(definition, {}, (_, item) => item.id, { reservedBits: 8 });
@@ -288,7 +288,7 @@ test('VRM face plan preserves standard presets and custom expression identities'
   assert.ok(face.expressions.some(({ id, custom, bindCount }) =>
     id === 'custom:eyeSmile' && custom && bindCount > 0));
   assert.ok(face.expressions.some(({ id, materialValueCount }) =>
-    id === 'blush' && materialValueCount === 1));
+    id === 'custom:blush' && materialValueCount === 1));
 });
 
 test('VRChat gesture plan maps only available presets and resolves right-hand priority', () => {
