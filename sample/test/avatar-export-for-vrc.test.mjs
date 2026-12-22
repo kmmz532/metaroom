@@ -108,6 +108,9 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   // exported texture baked neutral so the material colour restores it.
   assert.equal(bundle.version, 2);
   assert.ok(bundle.facePlan.expressions.some(({ preset }) => preset === 'joy'));
+  const manualFace = bundle.parameters.find(({ name }) => name === 'MetaRoom/Face/Manual');
+  assert.ok(manualFace.items.some(({ id }) => id === 'custom:blush'),
+    'material-only custom expressions must remain selectable');
   assert.deepEqual(bundle.gesturePlan.mappings, [
     { preset: 'joy', gesture: 4 }, { preset: 'angry', gesture: 6 },
     { preset: 'sorrow', gesture: 7 }, { preset: 'fun', gesture: 5 }
@@ -333,7 +336,10 @@ test('VRChat exporter generates manual and gesture expression states without rep
   assert.match(source, /parameter\.name == ManualFaceParameter \? index \+ 1 : index/);
   assert.match(source, /AddFaceLayer\(controller, root, data, blendShapeProxy\)/);
   assert.match(source, /VRCAvatarDescriptor\.AnimLayerType\.Gesture/);
-  assert.match(source, /VRM expression material bindings are not animated yet/);
+  assert.match(source, /MaterialValueBinding/);
+  assert.match(source, /BindMaterialValue/);
+  assert.match(source, /materialValuesByExpression/);
+  assert.doesNotMatch(source, /VRM expression material bindings are not animated yet/);
 });
 
 test('VRChat exporter preserves UniVRM MToon outline companion materials', async () => {
@@ -342,12 +348,13 @@ test('VRChat exporter preserves UniVRM MToon outline companion materials', async
   assert.doesNotMatch(source, /pair\.Key == entry\.name \|\| pair\.Key == entry\.name \+ " \(Outline\)"/);
   assert.doesNotMatch(source, /Name ""OUTLINE""/);
   assert.match(source, /Keep it on its original MToon shader/);
-  // Colour layers animate _ZoneColor<index>, which only the surface
-  // material has; the outline companion must not be a target.
-  assert.doesNotMatch(source, /material\.name == name \+ " \(Outline\)"/);
 });
 
 test('VRChat plans for every default avatar stay inside the parameter budget', async () => {
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  // Colour layers animate _ZoneColor<index>, which only the surface
+  // material has; the outline companion must not be a target.
+  assert.doesNotMatch(source, /material\.name == name \+ " \(Outline\)"/);
   const value = {
     colors: { hair: '#2244ff' },
     choices: { top: 'kimono', bottom: 'hakamaPants', eyes: 'narrower', hair: 'parallelHair' },
