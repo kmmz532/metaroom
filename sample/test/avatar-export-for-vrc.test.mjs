@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { createVrcFacePlan, createVrcGesturePlan, createVrcInput, createVrcPlan, questSpringBonePlan, resolveVrcGestureExpression, springBonePlan } from '../../src/plugins/avatar-export-for-vrc/plan.js';
+import { createVrcFacePlan, createVrcGesturePlan, createVrcInput, createVrcPlan, questSpringBonePlan, resolveVrcGestureExpression, springBonePlan, summarizeVrcFaceCapabilities } from '../../src/plugins/avatar-export-for-vrc/plan.js';
 import { customizationMorphs, visibleNodes } from '../../src/plugins/avatar-customize/model.js';
 import sharp from 'sharp';
 
@@ -289,6 +289,26 @@ test('VRM face plan preserves standard presets and custom expression identities'
     id === 'custom:eyeSmile' && custom && bindCount > 0));
   assert.ok(face.expressions.some(({ id, materialValueCount }) =>
     id === 'custom:blush' && materialValueCount === 1));
+});
+
+test('VRChat face capability summary distinguishes VRM vowels from 15 visemes and OSC tracking', () => {
+  const face = { expressions: [
+    { preset: 'a', bindCount: 1 }, { preset: 'i', bindCount: 1 },
+    { preset: 'u', bindCount: 1 }, { preset: 'e', bindCount: 1 },
+    { preset: 'o', bindCount: 1 }, { preset: 'blink', bindCount: 1 }
+  ] };
+  assert.deepEqual(summarizeVrcFaceCapabilities(face), {
+    vrmVowelPresets: ['a', 'i', 'u', 'e', 'o'],
+    lipSync: 'jaw-flap-blendshape',
+    visemes: { configured: 0, required: 15, mode: 'not-configured' },
+    oscFaceTracking: { enabled: false, reason: 'Use All Tracking Keys is intentionally disabled.' },
+    unifiedExpressions: {
+      useAllTrackingKeys: false,
+      configuredKeys: ['EyeClosedLeft', 'EyeClosedRight']
+    },
+    eyeLook: { mode: 'humanoid-bone-rotation', requiredBones: ['LeftEye', 'RightEye'] }
+  });
+  assert.equal(summarizeVrcFaceCapabilities({ expressions: [] }).lipSync, 'unavailable');
 });
 
 test('VRChat gesture plan maps only available presets and resolves right-hand priority', () => {
