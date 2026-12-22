@@ -12,6 +12,7 @@ using UnityEngine.SceneManagement;
 using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
 using VRC.SDK3.Dynamics.PhysBone.Components;
+using VRC.Dynamics;
 using VRC.SDKBase;
 using VRM;
 using Menu = VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu;
@@ -151,15 +152,27 @@ namespace MetaRoom
                 descriptor.enableEyeLook = true;
                 // Simulated eye movement needs both eye bones. A partial
                 // Humanoid eye rig is not a valid Eye Look configuration.
-                var straight = leftEye.localRotation;
-                Quaternion Offset(float pitch, float yaw) => straight * Quaternion.Euler(pitch, yaw, 0);
+                var leftStraight = leftEye.localRotation;
+                var rightStraight = rightEye.localRotation;
+                VRCAvatarDescriptor.CustomEyeLookSettings.EyeRotations EyeRotation(
+                    Quaternion left, Quaternion right) =>
+                    new VRCAvatarDescriptor.CustomEyeLookSettings.EyeRotations
+                    {
+                        linked = false,
+                        left = left,
+                        right = right
+                    };
+                VRCAvatarDescriptor.CustomEyeLookSettings.EyeRotations Offset(float pitch, float yaw) =>
+                    EyeRotation(
+                        leftStraight * Quaternion.Euler(pitch, yaw, 0),
+                        rightStraight * Quaternion.Euler(pitch, yaw, 0));
                 var blinkIndex = questEyelidRenderer
                     ? questEyelidRenderer.sharedMesh.GetBlendShapeIndex("blink") : -1;
                 var useNativeEyelids = !data.quest && eyelidRenderers.Length > 0;
                 descriptor.customEyeLookSettings = new VRCAvatarDescriptor.CustomEyeLookSettings
                 {
                     leftEye = leftEye, rightEye = rightEye,
-                    eyesLookingStraight = straight,
+                    eyesLookingStraight = EyeRotation(leftStraight, rightStraight),
                     eyesLookingUp = Offset(-12, 0), eyesLookingDown = Offset(12, 0),
                     eyesLookingLeft = Offset(0, -15), eyesLookingRight = Offset(0, 15),
                     eyeGazeMode = VRCAvatarDescriptor.CustomEyeLookSettings.EyeGazeMode.BoneRotation,
@@ -299,7 +312,7 @@ namespace MetaRoom
                 collider.position = entry.position != null && entry.position.Length == 3
                     ? new Vector3(entry.position[0], entry.position[1], entry.position[2])
                     : Vector3.zero;
-                collider.globalCollision = false;
+                collider.globalCollision = VRCPhysBoneBase.AdvancedBool.False;
                 return (VRCPhysBoneColliderBase)collider;
             }).ToArray();
             foreach (var entry in data.physBones)
