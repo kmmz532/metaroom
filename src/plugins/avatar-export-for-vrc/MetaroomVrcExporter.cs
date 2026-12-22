@@ -460,8 +460,11 @@ namespace MetaRoom
                 .ToDictionary(group => group.Key, group => group.ToArray());
             foreach (var entry in data.materials)
             {
+                // UniVRM imports MToon outlines as a separate companion material.
+                // Keep it on its original MToon shader; only the surface material
+                // needs the zone mask. Replacing both loses MToon's outline pass.
                 var targets = materials
-                    .Where(pair => pair.Key == entry.name || pair.Key == entry.name + " (Outline)")
+                    .Where(pair => pair.Key == entry.name)
                     .SelectMany(pair => pair.Value).Distinct().ToArray();
                 if (targets.Length == 0)
                     throw new InvalidDataException("Avatar material is missing: " + entry.name);
@@ -490,8 +493,6 @@ namespace MetaRoom
                     var baseColor = material.HasProperty("_Color") ? material.GetColor("_Color") : Color.white;
                     var cutoff = material.HasProperty("_Cutoff") ? material.GetFloat("_Cutoff") : 0.5f;
                     var cull = material.HasProperty("_CullMode") ? material.GetFloat("_CullMode") : 2;
-                    var outlineColor = material.HasProperty("_OutlineColor") ? material.GetColor("_OutlineColor") : Color.black;
-                    var outlineWidth = material.HasProperty("_OutlineWidth") ? material.GetFloat("_OutlineWidth") : 0;
                     var queue = material.renderQueue;
                     material.shader = shader;
                     material.renderQueue = queue;
@@ -502,8 +503,6 @@ namespace MetaRoom
                     material.SetColor("_Color", baseColor);
                     material.SetFloat("_Cutoff", cutoff);
                     material.SetFloat("_CullMode", cull);
-                    material.SetColor("_OutlineColor", outlineColor);
-                    material.SetFloat("_OutlineWidth", outlineWidth);
                     material.SetColor("_ZoneColor0", Color.white);
                     foreach (var zone in entry.zones)
                     {
@@ -531,26 +530,6 @@ namespace MetaRoom
                 : variant == "Cutout" ? "surface surf Toon alphatest:_Cutoff" : "surface surf Toon";
             var tags = variant == "Transparent" ? "\"RenderType\"=\"Transparent\" \"Queue\"=\"Transparent\""
                 : variant == "Cutout" ? "\"RenderType\"=\"TransparentCutout\"" : "\"RenderType\"=\"Opaque\"";
-            var outline = variant == "Opaque" ? @"
-        Pass
-        {
-            Name ""OUTLINE""
-            Cull Front
-            CGPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-            #include ""UnityCG.cginc""
-            float _OutlineWidth;
-            fixed4 _OutlineColor;
-            struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; };
-            float4 vert(appdata v) : SV_POSITION
-            {
-                v.vertex.xyz += v.normal * _OutlineWidth * 0.01;
-                return UnityObjectToClipPos(v.vertex);
-            }
-            fixed4 frag() : SV_Target { return _OutlineColor; }
-            ENDCG
-        }" : "";
             var text = $@"Shader ""MetaRoom/ZoneColor{variant}""
 {{
     Properties
@@ -560,8 +539,6 @@ namespace MetaRoom
         _Color (""Color"", Color) = (1,1,1,1)
         _Cutoff (""Alpha Cutoff"", Range(0,1)) = 0.5
         [Enum(Off,0,Front,1,Back,2)] _CullMode (""Cull Mode"", Float) = 2
-        _OutlineColor (""Outline Color"", Color) = (0,0,0,1)
-        _OutlineWidth (""Outline Width"", Float) = 0
 {properties}    }}
     SubShader
     {{
