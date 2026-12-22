@@ -572,6 +572,11 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(source.includes('EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel")'));
   assert.ok(source.includes('MetaRoom/Generate VRChat Avatar'));
   assert.ok(source.includes('MetaRoom/Upload Selected Avatar (Current Platform)'));
+  const plugin = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/index.js', import.meta.url), 'utf8');
+  assert.ok(plugin.includes('avatarExportForVrc.savePair'));
+  assert.ok(plugin.includes('pcResult.avatarLinkId = questResult.avatarLinkId = avatarLinkId'));
+  assert.ok(plugin.includes('avatar-quest.metaroom-vrc.json'));
+  assert.ok(plugin.includes('Upload Selected Avatar (Current Platform)'));
   assert.ok(source.includes('IVRCSdkAvatarBuilderApi'));
   assert.ok(source.includes('VRCApi.CreateAvatarRecord'));
   assert.ok(source.includes('builder.BuildAndUpload(root, avatar'));

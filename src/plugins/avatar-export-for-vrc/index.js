@@ -9,9 +9,10 @@ const setupReadme = `Metaroom VRChat avatar setup
 
 1. Run Install-MetaroomVccTemplate.bat once to add the Metaroom Avatar Project template to VCC.
 2. Create or reuse a VCC Avatar project with Unity 2022.3.22f1.
-3. In Unity, choose MetaRoom > Generate VRChat Avatar and select the .metaroom-vrc.json file.
-4. The avatar scene opens, the avatar is selected, and the VRChat SDK Control Panel opens.
-5. Sign in and choose Build & Publish.
+3. Extract the PC + Quest ZIP and generate both .metaroom-vrc.json files in the same project.
+4. The PC and Quest prefabs share an avatarLinkId; the project stores their common VRChat Blueprint ID in Assets/Metaroom/AvatarLinks.
+5. Select the generated avatar and choose MetaRoom > Upload Selected Avatar (Current Platform). Sign in through the VRChat SDK Control Panel first.
+6. Upload the PC prefab with the Windows target, switch Unity to Android, then upload the Quest prefab with the same command. Both update the same VRChat avatar.
 
 For an existing VCC Avatar project, close Unity and run:
 Install-MetaroomVccTemplate.bat -ProjectPath "C:/path/to/UnityProject"
@@ -22,7 +23,7 @@ The installer adds UniVRM 0.128.1 and the Metaroom exporter. Git for Windows mus
 export const lang = {
   ja_jp: {
     'avatarExportForVrc.title': 'VRChat向けに書き出す',
-    'avatarExportForVrc.instructions': 'PC版またはQuest版のUnity導入ZIPを保存します。付属のインストーラーを実行してVCCにMetaroom Avatarテンプレートを追加できます。テンプレートから作成したプロジェクトでは、SDKとUniVRMの準備が済んだ状態でアバターを書き出せます。',
+    'avatarExportForVrc.instructions': 'PC版・Quest版をまとめたZIPを保存できます。両方を同じUnityプロジェクトに生成するとBlueprint IDを共有し、VRChat SDK公開APIから現在のプラットフォーム向けにアップロードできます。',
     'avatarExportForVrc.save': 'PC版 Unity導入ZIPを保存',
     'avatarExportForVrc.saveQuest': 'Quest版 Unity導入ZIPを保存（見た目固定）',
     'avatarExportForVrc.savePair': 'PC + Quest版をまとめて保存',
@@ -32,7 +33,7 @@ export const lang = {
   },
   en_us: {
     'avatarExportForVrc.title': 'Export for VRChat',
-    'avatarExportForVrc.instructions': 'Save a PC or Quest Unity setup ZIP. Double-click Install-MetaroomVccTemplate.bat once to add the Metaroom Avatar Project template to VCC, or pass -ProjectPath to install into an existing project. Generate the avatar scene and open the VRChat SDK Control Panel.',
+    'avatarExportForVrc.instructions': 'Save a combined PC + Quest ZIP. Generate both variants in the same Unity project to share one Blueprint ID, then upload the current platform through the VRChat SDK public API.',
     'avatarExportForVrc.save': 'Save PC Unity setup ZIP',
     'avatarExportForVrc.saveQuest': 'Save Quest Unity setup ZIP (fixed appearance)',
     'avatarExportForVrc.savePair': 'Save PC + Quest bundle',
