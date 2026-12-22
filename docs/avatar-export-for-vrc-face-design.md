@@ -85,7 +85,7 @@ VRM の Blink / Look / A-I-U-E-O が表情クリップにも含まれている�
 
 VRChat の Blendshapes Sets は複数セットを重ねられるが、同一 BlendShape への寄与は加算ではなく最大値で解決される。Animator state behavior はステート進入時にセットのウェイトを設定する。これらの特性を、静的表情を連続的に加算する仕組みと誤認しない。
 
-SDK の Face Tracking 設定は SDK 3.10.7 の実際の型・シリアライズ形式を確認してから生成する。未確認の内部フィールド名を推測して Descriptor に書き込まない。
+PC 版では SDK 3.10.7 の公開 API を使い、`FaceTrackingKey.Max` の長さで Blendshapes Set を作る。`EyeClosedRight` / `EyeClosedLeft` に `blink_r` / `blink_l` を割り当て、無い側は共通 `blink` にフォールバックする。Face Tracking Meshes は対象の顔 Renderer だけを登録し、`Use All Tracking Keys` は false のままにする。Eye Look は Bone Rotation、Lip Sync は既存の Jaw Flap BlendShape を維持する。Quest は従来の Blendshapes eyelid 設定を維持し、ネイティブ Face Tracking を有効にしない。
 ### Expression
 
 手動表情またはジェスチャー表情を一つの Expression 選択結果に解決してから、対応する Blendshapes Set / 表情クリップへ反映する。各入力元が直接同じ BlendShape を書き換える構成にしない。
