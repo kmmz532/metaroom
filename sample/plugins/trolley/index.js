@@ -53,7 +53,7 @@ export default function trolley({ group }) {
       group.add(cart);
       // 2人分の座席（横並び、前向き）。車体と一緒に動く
       const cartSeats = [-0.24, 0.24].map((dz, i) => {
-        const seat = { area: 'garden', x: cart.position.x - 0.35, wz: TRACK_Z + dz, seatY: 0.66, faceYaw: Math.PI / 2, approachYaw: Math.PI / 2, approachDistance: 1.1 };
+        const seat = { area: 'garden', x: cart.position.x - 0.35, wz: TRACK_Z + dz, seatY: 0.66, floorY: 0, faceYaw: Math.PI / 2, approachYaw: Math.PI / 2, approachDistance: 1.1 };
         context.register('seat', `trolley-${i}`, { seat });
         return { seat, dz };
       });
