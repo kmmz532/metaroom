@@ -15,7 +15,7 @@
 
 顔制御は VRChat 標準機能と FX Animator のハイブリッド方式にする。自動まばたき・まぶた・Eye Look・Lip Sync は VRChat 標準機能を優先し、Joy / Angry / Sorrow / Fun などの静的な表情選択とジェスチャー競合解決は FX Animator が担当する。両者が同じ BlendShape を同時に操作しないよう、VRM のバインディングをチャンネル別に分類する。
 
-現行コードには手動表情・左右 Gesture を扱う FX Animator の生成処理があり、SDK 3.10.7 のネイティブ Face Tracking にはまぶた用の基本キーを設定する。VRM 表情の MaterialValueBinding（Color / Vector / Float / Range / テクスチャ UV の Scale・Offset）も FX AnimationClip へ変換する処理を実装している。テクスチャ UV は UniVRM の `_ST_S` / `_ST_T` を統合し、Unity の `material._Texture.scale/offset` カーブへ変換する。ただし、これらの Unity C# 実装は Unity Editor でのコンパイル、SDK Builder、Build & Test をまだ通していないため、Unity 上での動作確認済みとは扱わない。
+現行コードには手動表情・左右 Gesture を扱う FX Animator の生成処理があり、SDK 3.10.7 のネイティブ Face Tracking にはまぶた用の基本キーを設定する。VRM 表情の MaterialValueBinding（Color / Vector / Float / Range / テクスチャ UV の Scale・Offset）も FX AnimationClip へ変換する処理を実装している。テクスチャ UV は UniVRM の `_ST_S` / `_ST_T` を統合し、Unity の `material._Texture.scale/offset` カーブへ変換する。対応する数値プロパティ以外、またはマテリアル／プロパティを解決できない MaterialValueBinding が含まれる場合は、表情効果を黙って欠落させないよう書き出しをエラーで停止する。ただし、これらの Unity C# 実装は Unity Editor でのコンパイル、SDK Builder、Build & Test をまだ通していないため、Unity 上での動作確認済みとは扱わない。
 
 Quest は従来どおり見た目固定で、顔制御は PC のみ。詳細なチャンネル分担と検証条件は [VRChat 出力の顔制御設計](../../../docs/avatar-export-for-vrc-face-design.md) を参照。
 
