@@ -62,7 +62,7 @@ export const lang = {
   }
 };
 
-const sourceOf = (customization) => customization?.sourceFiles?.find(({ name }) => /\\.vrm$/i.test(name))?.blob;
+const sourceOf = (customization) => customization?.sourceFiles?.find(({ name }) => /\.vrm$/i.test(name))?.blob;
 const supported = (avatar) => /^(kernel|shell|pixel|voxel)$/.test(avatar.modelId ?? '') && Boolean(sourceOf(avatar.customization));
 
 function safeName(name) {
