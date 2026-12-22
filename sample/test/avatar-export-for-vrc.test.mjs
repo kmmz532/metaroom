@@ -400,6 +400,12 @@ test('VRChat face setup resolves eyelids, mouth and eye bones independently', as
   assert.doesNotMatch(source, /var face = root\.GetComponentsInChildren<SkinnedMeshRenderer>/);
 });
 
+test('VRChat exporter fails explicitly for unsupported or missing material expression properties', async () => {
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  assert.match(source, /throw new NotSupportedException\("VRM expression material property is not supported by the exporter/);
+  assert.match(source, /if \(!foundProperty\)\s*throw new InvalidDataException\("VRM expression material property could not be animated/);
+});
+
 test('VRChat exporter preserves UniVRM MToon outline companion materials', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /\.Where\(pair => pair\.Key == entry\.name\)/);
