@@ -545,12 +545,17 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   const packaged = await readFile(new URL('../../Packages/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   const manifest = JSON.parse(await readFile(new URL('../../Packages/com.metaroom.vrchat-exporter/package.json', import.meta.url), 'utf8'));
   const readme = await readFile(new URL('../../Packages/com.metaroom.vrchat-exporter/README.md', import.meta.url), 'utf8');
+  const installer = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/Install-MetaroomVccTemplate.ps1', import.meta.url), 'utf8');
   assert.equal(packaged, source, 'UPM package must ship the canonical exporter source');
   assert.equal(manifest.name, 'com.metaroom.vrchat-exporter');
-  assert.equal(manifest.version, '0.2.0');
+  assert.equal(manifest.version, '0.2.1');
   assert.equal(manifest.unity, '2022.3');
-  assert.ok(manifest.dependencies['com.vrmc.gltf'].includes('UniVRM.git?path=/Assets/UniGLTF#v0.128.1'));
-  assert.ok(manifest.dependencies['com.vrmc.univrm'].includes('UniVRM.git?path=/Assets/VRM#v0.128.1'));
+  assert.deepEqual(manifest.dependencies, {}, 'UPM package manifests cannot contain Git dependencies');
+  assert.ok(installer.includes('VRCTemplates\\\\Avatar'));
+  assert.ok(installer.includes('Templates\\\\MetaroomAvatar'));
+  assert.ok(installer.includes('https://github.com/vrm-c/UniVRM.git?path=/Assets/UniGLTF#v0.128.1'));
+  assert.ok(installer.includes('https://github.com/vrm-c/UniVRM.git?path=/Assets/VRM#v0.128.1'));
+  assert.ok(installer.includes('Assets\\\\Editor\\\\MetaroomVrcExporter.cs'));
   assert.equal(manifest.dependencies['com.unity.formats.fbx'], undefined);
   assert.ok(source.includes('Assets/Metaroom/Avatars'));
   assert.ok(source.includes('EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single)'));
@@ -564,6 +569,7 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   const archive = await createZip([
     { name: 'Avatar/UnityPackage/package.json', data: JSON.stringify(manifest) },
     { name: 'Avatar/UnityPackage/Editor/MetaroomVrcExporter.cs', data: packaged },
+    { name: 'Avatar/Install-MetaroomVccTemplate.ps1', data: installer },
     { name: 'Avatar/avatar.metaroom-vrc.json', data: '{"version":2}' }
   ]);
   const bytes = Buffer.from(await archive.arrayBuffer());
