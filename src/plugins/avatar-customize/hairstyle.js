@@ -48,7 +48,10 @@ export function cutHairGeometry(positions, indices, attributes) {
   for (const [name, { itemSize }] of Object.entries(attributes)) out[name] = { array: [], itemSize };
   const index = [];
   const mapping = [];
+  const seen = new Map();
   const vertex = (source, target) => {
+    const key = source === target ? `${source}` : `${source}:${target}:${vertex.t}`;
+    if (seen.has(key)) return seen.get(key);
     mapping.push([source, target, vertex.t]);
     for (const [name, { array, itemSize }] of Object.entries(attributes)) {
       // Skinning attributes copy the nearer endpoint instead of blending.
@@ -58,7 +61,9 @@ export function cutHairGeometry(positions, indices, attributes) {
           (array[target * itemSize + k] - array[source * itemSize + k]) * t);
     }
     const position = out.position ?? out.POSITION;
-    return position.array.length / 3 - 1;
+    const id = position.array.length / 3 - 1;
+    seen.set(key, id);
+    return id;
   };
   for (let i = 0; i + 2 < indices.length; i += 3) {
     const tri = [indices[i], indices[i + 1], indices[i + 2]];

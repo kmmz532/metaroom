@@ -207,9 +207,13 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
     }) - 1;
     // Replace the hair geometry with the fringe actually cut.
     const cut = cutHairGeometry(positions, indices, attributes);
-    for (const [name, { array, itemSize }] of Object.entries(cut.attributes))
+    for (const [name, { array, itemSize }] of Object.entries(cut.attributes)) {
+      // JOINTS must stay an integer accessor in glTF.
+      const data = name.startsWith('JOINTS') ? new Uint16Array(array) : array;
       primitive.attributes[name] = appendAccessor(
-        array, ['SCALAR', 'VEC2', 'VEC3', 'VEC4'][itemSize - 1]);
+        data, ['SCALAR', 'VEC2', 'VEC3', 'VEC4'][itemSize - 1],
+        name.startsWith('JOINTS') ? 5123 : 5126);
+    }
     primitive.indices = appendAccessor(cut.index, 'SCALAR', 5125);
     if (primitive.targets) {
       primitive.targets = primitive.targets.map((target) => {
