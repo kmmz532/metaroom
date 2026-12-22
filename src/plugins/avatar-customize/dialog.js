@@ -231,6 +231,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
 
   const raycaster = new THREE.Raycaster();
   let stroke = null;
+  let lastPaintChange = 0;
   const paintAt = (event) => {
     if (!view?.camera || !avatar.root) return false;
     const pointer = new THREE.Vector2(
@@ -255,7 +256,12 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
       change((value) => { value.paint = [...value.paint, stroke]; });
     } else {
       stroke.points.push(point);
-      change((value) => { value.paint = [...value.paint.slice(0, -1), stroke]; });
+      // 反映は間引く（毎回テクスチャ全体を塗り直すと重い）
+      const now = performance.now();
+      if (now - lastPaintChange > 80) {
+        lastPaintChange = now;
+        change((value) => { value.paint = [...value.paint.slice(0, -1), stroke]; });
+      }
     }
     return true;
   };
@@ -273,7 +279,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     if (!stroke || !(event.buttons & 1)) return;
     // 細い部位（髪など）でも途切れないよう、画面上で細かく補間する
     if (lastPaintAt) {
-      const steps = Math.ceil(Math.hypot(event.clientX - lastPaintAt.x, event.clientY - lastPaintAt.y) / 4);
+      const steps = Math.ceil(Math.hypot(event.clientX - lastPaintAt.x, event.clientY - lastPaintAt.y) / 8);
       for (let step = 1; step < steps; step++)
         paintAt({
           clientX: lastPaintAt.x + (event.clientX - lastPaintAt.x) * step / steps,
@@ -285,7 +291,11 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     event.preventDefault();
     event.stopPropagation();
   };
-  const onPaintUp = () => { stroke = null; lastPaintAt = null; };
+  const onPaintUp = () => {
+    if (stroke) change((value) => { value.paint = [...value.paint.slice(0, -1), stroke]; });
+    stroke = null;
+    lastPaintAt = null;
+  };
   window.addEventListener('pointerdown', onPaintDown, true);
   window.addEventListener('pointermove', onPaintMove, true);
   window.addEventListener('pointerup', onPaintUp, true);

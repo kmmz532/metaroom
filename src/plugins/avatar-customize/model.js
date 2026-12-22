@@ -374,11 +374,16 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       layer.texture = original.clone();
       layer.texture.source = new THREE.Source(layer.data);
     }
-    // 塗り直しとペイントは、元の画素から毎回重ね直す
-    layer.data.data.set(pixels);
-    const { base, target, changed } = customizationPalette(definition.zones, colors, {});
-    recolorPixels(layer.data.data, pixels, mask, base, target, changed);
-    const basePixels = new Uint8ClampedArray(layer.data.data);
+    // 色の塗り直し結果はキャッシュし、ペイントだけ重ね直す
+    const colorKey = JSON.stringify(colors);
+    if (layer.baseKey !== colorKey || !layer.basePixels) {
+      layer.basePixels = new Uint8ClampedArray(pixels);
+      const { base, target, changed } = customizationPalette(definition.zones, colors, {});
+      recolorPixels(layer.basePixels, pixels, mask, base, target, changed);
+      layer.baseKey = colorKey;
+    }
+    layer.data.data.set(layer.basePixels);
+    const basePixels = layer.basePixels;
     for (const stroke of strokes) stampStroke(layer.data.data, width, height, stroke, basePixels);
     layer.texture.needsUpdate = true;
     layer.colors = { ...colors };
