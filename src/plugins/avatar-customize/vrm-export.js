@@ -203,9 +203,24 @@ async function bakeColors(model, binary, views, definition, colors, paint, appen
   }
 }
 
+// VRM 0.x stores the authoritative material name in the VRM extension.
+// Some source files omit glTF material.name, causing Unity/UniVRM to import
+// those slots as generic "Model N" materials. Restore the names before packing
+// the customized VRM so Unity's imported material names still match the
+// customization masks and colour plan.
+function restoreVrmMaterialNames(model) {
+  const legacyMaterials = model.extensions?.VRM?.materialProperties ?? [];
+  for (const [index, material] of (model.materials ?? []).entries()) {
+    const legacyName = legacyMaterials[index]?.name;
+    if (typeof legacyName === 'string' && legacyName.trim())
+      material.name = legacyName.trim();
+  }
+}
+
 // Bake directly into the source VRM so its expressions, springs and license metadata survive.
 export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePng, preserveChoices = false, neutralColors = false } = {}) {
   const { model, binary } = readVrm(bytes);
+  restoreVrmMaterialNames(model);
   const source = model.extras?.customize;
   if (!source?.zones) throw new Error('VRM has no customization');
   const definition = { choices: [], toggles: [], ...source };
