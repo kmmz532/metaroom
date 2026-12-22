@@ -1218,16 +1218,23 @@ namespace MetaRoom
             {
                 // Resolve by the original VRM material slot, not its display name:
                 // UniVRM may rename imported materials to "Model N".
-                var targets = root.GetComponentsInChildren<Renderer>(true)
-                    .SelectMany(renderer => renderer.sharedMaterials
-                        .Select((material, index) => new { material, index }))
-                    .Where(slot => slot.material && slot.index == entry.materialIndex)
-                    .Select(slot => slot.material).Distinct().ToArray();
+                var importedMaterials = root.GetComponentsInChildren<Renderer>(true)
+                    .SelectMany(renderer => renderer.sharedMaterials)
+                    .Where(material => material).Distinct().ToArray();
+                var generatedName = "Model " + entry.materialIndex;
+                var targets = importedMaterials.Where(material =>
+                    material.name == entry.name || material.name == generatedName).ToArray();
                 if (targets.Length == 0)
+                {
+                    var importedNames = string.Join(", ", importedMaterials
+                        .Select(material => material.name).Distinct().OrderBy(name => name).ToArray());
                     throw new InvalidDataException(
-                        "Avatar material slot is missing: " + entry.name +
-                        " (VRM material index " + entry.materialIndex + "). " +
-                        "Check whether the VRM importer preserves material slot ordering.");
+                        "Avatar material is missing: " + entry.name +
+                        " (VRM material index " + entry.materialIndex +
+                        ", expected imported name '" + generatedName + "'). " +
+                        "Materials imported from the VRM: " +
+                        (string.IsNullOrEmpty(importedNames) ? "(none)" : importedNames));
+                }
                 var maskPath = folder + "/Mask-" + entry.name + ".png";
                 File.WriteAllBytes(Path.Combine(Application.dataPath, maskPath.Substring("Assets/".Length)),
                     Convert.FromBase64String(entry.mask));
