@@ -330,7 +330,30 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
   window.addEventListener('pointerdown', onPaintDown, true);
   window.addEventListener('pointermove', onPaintMove, true);
   window.addEventListener('pointerup', onPaintUp, true);
+  // 対象より手前にある家具・壁・他アバターを隠す（閉じたら戻す）
+  const hiddenOccluders = new Set();
+  const occluderTimer = setInterval(() => {
+    if (!view?.camera || !avatar.root) return;
+    let scene = avatar.root;
+    while (scene.parent) scene = scene.parent;
+    const centre = new THREE.Vector3();
+    new THREE.Box3().setFromObject(avatar.root).getCenter(centre);
+    const from = view.camera.position;
+    const distance = from.distanceTo(centre);
+    const ray = new THREE.Raycaster(from, centre.clone().sub(from).normalize(), 0, distance - 0.3);
+    const now = new Set();
+    for (const hit of ray.intersectObject(scene, true)) {
+      let node = hit.object;
+      let own = false;
+      while (node) { if (node === avatar.root) { own = true; break; } node = node.parent; }
+      if (!own && hit.object.visible) now.add(hit.object);
+    }
+    for (const object of hiddenOccluders) if (!now.has(object)) { object.visible = true; hiddenOccluders.delete(object); }
+    for (const object of now) { object.visible = false; hiddenOccluders.add(object); }
+  }, 250);
   dialog.onDialogClose(() => {
+    clearInterval(occluderTimer);
+    for (const object of hiddenOccluders) object.visible = true;
     window.removeEventListener('pointerdown', onPaintDown, true);
     window.removeEventListener('pointermove', onPaintMove, true);
     window.removeEventListener('pointerup', onPaintUp, true);
