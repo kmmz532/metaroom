@@ -52,7 +52,9 @@ export function createResonanceNodes(THREE, options = {}) {
     ctx.fillText('Resonance Nodes', plateCanvas.width / 2, 72);
     ctx.fillStyle = '#81d4fa';
     ctx.font = '28px sans-serif';
-    ctx.fillText('by Gemini', plateCanvas.width / 2, 122);
+    ctx.fillText('by Gemini', plateCanvas.width / 2, 110);
+    ctx.font = '20px sans-serif';
+    ctx.fillText('Walk between crystals to create an echo', plateCanvas.width / 2, 140);
   }
 
   const plateTexture = staticCanvasTexture(plateCanvas);
