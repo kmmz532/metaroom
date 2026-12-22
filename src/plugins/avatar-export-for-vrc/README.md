@@ -2,13 +2,15 @@
 
 標準アバター4体（Kernel / Shell / Pixel / Voxel）が対象で、PC 向けと Quest（Android）向けの2種類を書き出せる。MetaRoom で選んだ衣装・目・部位・色を初期状態にする。VRChat の Expressions Menu では上半身、下半身、目、前髪、部位の表示を切り替えられ、「Colors / 色」から各色の部分の色相をラジアルで回せる（初期位置が MetaRoom の色）。各選択は保存・同期される。色のパラメータは 256 ビットの予算内に収め、着ている部分を優先する。ペイントは部分の色に染まる。
 
-1. Metaroom の「アバター → VRChat向けに書き出す」から PC版またはQuest版の **Unity導入ZIP** を保存する。VRMと生成用JSON、Metaroom専用Unity Packageが入る。
-2. VRChat Creator Companion で **Avatarプロジェクト** を作成し、Unity 2022.3.22f1で開く。VRChat Avatars SDK 3.10.7 はVCCが管理する。
-3. Unity の **Window → Package Manager → + → Add package from disk...** から、展開先の `UnityPackage/package.json` を選ぶ。UniVRM 0.128.1 はパッケージ依存として自動導入される。C#ファイルの手動配置やFBX Exporterの追加は不要。
-4. Unity の **MetaRoom → Generate VRChat Avatar** を選び、ZIP内の `.metaroom-vrc.json` を指定する。アバターのPrefabとSceneが `Assets/Metaroom/Avatars/<アバター名>/` に直接生成され、Sceneが開き、アバターが選択され、VRChat SDK Control Panelも開く。
+1. Metaroom の「アバター → VRChat向けに書き出す」から PC版またはQuest版の **Unity導入ZIP** を保存する。
+2. ZIPを展開し、付属の `Install-MetaroomVccTemplate.ps1` をPowerShellで実行する。既存のVCC Avatarテンプレートを元に、Metaroom ExporterとUniVRM 0.128.1の依存関係を組み込んだユーザーテンプレートを作成する。
+3. VRChat Creator Companionを再起動し、新規プロジェクト作成時に **Metaroom Avatar Project** を選ぶ。VCCがVRChat Avatars SDKを、UnityのプロジェクトマニフェストがUniVRMを導入する。Unity 2022.3.22f1を使用する。
+4. Unity の **MetaRoom → Generate VRChat Avatar** を選び、ZIP内の `.metaroom-vrc.json` を指定する。アバターのPrefabとSceneが `Assets/Metaroom/Avatars/<アバター名>/` に生成され、Sceneが開き、アバターが選択され、VRChat SDK Control Panelも開く。
 5. VRChatにログインし、SDK Builderで内容を確認して **Build & Publish** を実行する。Quest版も公開する場合は、同じBlueprint IDを使ってAndroid向けにアップロードする。
 
-生成処理はVCCプロジェクト内で完結する。VRChatアップロードに不要な中間FBX・unitypackage・Complete ZIPは生成しない。これらを手作業で取り込む工程も不要。
+既存のVCC Avatarプロジェクトを使う場合は、先にUniVRM 0.128.1のGit URLを `Packages/manifest.json` に追加してから、ZIP内のUnity PackageをPackage Managerの「Add package from disk」で追加する。Unity Packageの依存関係にGit URLを記述することはUnityがサポートしていないため、テンプレートではプロジェクト側のmanifestに設定する。
+
+生成処理はVCCプロジェクト内で完結する。VRChatアップロードに不要な中間FBX・unitypackage・Complete ZIPは生成しない。
 
 色の部分を持つマテリアルは、生成時に作るマスク付きシェーダー（MetaRoom/ZoneColor）を使う。MToon の互換性は次のとおり。
 
