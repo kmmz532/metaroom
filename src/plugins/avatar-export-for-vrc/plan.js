@@ -404,6 +404,14 @@ export async function createVrcInput({ source, value, definition, name, label, e
     if (!mask) throw new Error(`Colour mask is missing for material ${material.name}`);
     material.mask = base64(mask);
   }
-  const springs = quest ? questSpringBonePlan(parseModel(sourceBytes).model) : springBonePlan(parseModel(sourceBytes).model);
-  return { version: 2, name, vrm: base64(new Uint8Array(await model.arrayBuffer())), ...plan, ...springs };
+  const sourceModel = parseModel(sourceBytes).model;
+  const facePlan = createVrcFacePlan(sourceModel);
+  const gesturePlan = createVrcGesturePlan(facePlan);
+  const springs = quest ? questSpringBonePlan(sourceModel) : springBonePlan(sourceModel);
+  // Additive metadata: version remains 2 because the current Unity importer
+  // ignores these optional fields until the face Animator integration lands.
+  return {
+    version: 2, name, vrm: base64(new Uint8Array(await model.arrayBuffer())),
+    ...plan, ...springs, facePlan, gesturePlan
+  };
 }
