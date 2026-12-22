@@ -459,7 +459,13 @@ test('VRChat exporter warns when converting MToon surface materials', async () =
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /private static void WarnMToonCompatibility\(Material material\)/);
   assert.match(source, /Texture\("_ShadeTexture", "Shade Texture"\)/);
-  assert.match(source, /Texture\("_BumpMap", "Normal Map"\)/);
+  assert.match(source, /var bumpMap = material\.HasProperty\("_BumpMap"\)/);
+  assert.match(source, /material\.SetTexture\("_BumpMap", bumpMap\)/);
+  assert.match(source, /_BumpMap \(""Normal Map"", 2D\)/);
+  assert.match(source, /UnpackScaleNormal\(tex2D\(_BumpMap, IN\.uv_BumpMap\), _BumpScale\)/);
+  assert.match(source, /var emissionMap = material\.HasProperty\("_EmissionMap"\)/);
+  assert.match(source, /material\.SetTexture\("_EmissionMap", emissionMap\)/);
+  assert.match(source, /o\.Emission = tex2D\(_EmissionMap, IN\.uv_EmissionMap\)\.rgb \* _EmissionColor\.rgb/);
   assert.match(source, /Texture\("_RimTexture", "Rim Texture"\)/);
   assert.match(source, /Texture\("_EmissionMap", "Emission Map"\)/);
   assert.match(source, /Texture\("_SphereAdd", "Sphere Add \/ MatCap"\)/);
