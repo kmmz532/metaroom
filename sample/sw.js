@@ -4,6 +4,7 @@ const CACHE=PREFIX+BUILD;
 const SHELL=new URL('index.html',SCOPE).href;
 const CORE=new Set(PRECACHE.map(path=>new URL(path,SCOPE).href));
 const CDN=new Set(['cdnjs.cloudflare.com','cdn.jsdelivr.net']);
+const wait=ms=>new Promise(resolve=>globalThis.setTimeout?setTimeout(resolve,ms):resolve());
 const OLD_ASSET=/\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.[^/]+$/;
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
@@ -11,7 +12,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
   // デプロイ直後は CDN が世代の混ざったファイルを返すことがあるので、少し待って再試行する
   for(let attempt=0;;attempt++){
    try{await cache.addAll([...CORE].map(url=>new Request(url,{cache:'reload'})));break;}
-   catch(error){if(attempt>=2)throw error;await new Promise(resolve=>setTimeout(resolve,2000));}
+   catch(error){if(attempt>=2)throw error;await wait(2000);}
   }
   // A CDN may serve an older HTML file or an error page with status 200.
   // Reject a mixed generation before it replaces the last working worker.
@@ -24,7 +25,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
     // 世代が混ざっていたら、そのファイルだけ取り直して確かめる
     let ok=false;
     for(let attempt=0;attempt<3&&!ok;attempt++){
-     await new Promise(resolve=>setTimeout(resolve,2000));
+     await wait(2000);
      const retry=await fetch(new Request(new URL(path,SCOPE).href,{cache:'reload'}));
      if(!retry.ok)continue;
      const body=await retry.clone().arrayBuffer();
