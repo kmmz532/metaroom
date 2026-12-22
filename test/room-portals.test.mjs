@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolveRoomPortals } from '../src/world/room-portals.js';
+import { resolveRoomPortals } from '../src/plugins/portal/room-portals.js';
 
 test('room portals pair up and resolve exits', () => {
   const gates = resolveRoomPortals([

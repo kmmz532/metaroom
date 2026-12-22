@@ -7,7 +7,7 @@ import { installGarden } from '../../rooms/garden/install.js';
 import { createFambiaFactoryRoom, FAMBIA_FACTORY_AREA, FAMBIA_FACTORY_BOUNDS } from '../../rooms/fambia-factory/index.js';
 import fambiaFactory from '../fambia-factory/index.js';
 import portalGate from '../portal-gate/index.js';
-import { resolveRoomPortals } from 'metaroom/world/room-portals.js';
+import { resolveRoomPortals } from 'metaroom/plugins/portal/room-portals.js';
 import { LOBBY_PORTALS } from '../../rooms/lobby/portals.js';
 import { GARDEN_PORTALS } from '../../rooms/garden/portals.js';
 import { FAMBIA_FACTORY_PORTALS } from '../../rooms/fambia-factory/portals.js';
