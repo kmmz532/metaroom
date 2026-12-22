@@ -110,6 +110,16 @@ namespace MetaRoom
 
         private static void Generate(string inputPath, bool openSdkUi = true)
         {
+            // Unity cannot create an additive scene while an untitled scene is
+            // open. Check before importing assets so the user gets an actionable
+            // message instead of Unity's low-level scene-management exception.
+            var activeScene = SceneManager.GetActiveScene();
+            if (activeScene.IsValid() && string.IsNullOrEmpty(activeScene.path))
+                throw new InvalidOperationException(
+                    "Save the current Unity scene before generating the VRChat avatar. " +
+                    "Unity cannot create the generated avatar scene additively while an untitled scene is open. " +
+                    "Your current scene will not be modified by this exporter.");
+
             var data = JsonUtility.FromJson<Input>(File.ReadAllText(inputPath));
             if (data == null || (data.version != 1 && data.version != 2) || data.parameters == null || data.layers == null ||
                 (data.version == 2 && (data.colors == null || data.materials == null)))
