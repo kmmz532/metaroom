@@ -307,6 +307,20 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   for (const dz of [-35.8, -40.2]) {
     bench(kit, garden, -29, dz, { faceYaw: Math.PI / 2, length: 2.2 });
   }
+  // Open-sided timber pergola over the quiet seating pocket. The roof
+  // filters the sky into alternating bands while leaving the fountain view open.
+  const pergolaWood = material(0x79583e);
+  const pergolaCap = material(0x394d46);
+  for (const dx of [-31.1, -27.2]) {
+    for (const dz of [-43, -33.8]) {
+      box(dx, 1.45, dz, 0.22, 2.9, 0.22, pergolaWood);
+      solid(dx - 0.11, dz - 0.11, dx + 0.11, dz + 0.11, 2.9);
+    }
+    box(dx, 2.94, -38.4, 0.24, 0.24, 9.6, pergolaCap);
+  }
+  for (let i = 0; i < 12; i++) {
+    box(-29.15, 3.12, -43 + i * 0.84, 4.3, 0.16, 0.15, pergolaWood);
+  }
   flowerBed(kit, garden, -33.5, -38, { width: 4.4, depth: 1.5, columns: 4, rows: 1 });
   lamp(kit, garden, -30.8, -38);
   nameplate?.(-33.5, 0.65, -37.18, 0, 'by GPT');
