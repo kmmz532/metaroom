@@ -71,10 +71,9 @@ export default function trolley({ group }) {
         if (['KeyW','KeyA','KeyS','KeyD'].includes(e.code)) {
           if (down) keys.add(e.code); else keys.delete(e.code);
           running = keys.size > 0;
-          if (keys.has('KeyA')) dir = -1;
-          if (keys.has('KeyD')) dir = 1;
-          if (keys.has('KeyS')) dir = -Math.abs(dir);
-          if (keys.has('KeyW')) dir = Math.abs(dir);
+          // W: 前へ、S: 後ろへ。A/Dも左右として同じ向きに割り当てる
+          if (keys.has('KeyW') || keys.has('KeyD')) dir = 1;
+          if (keys.has('KeyS') || keys.has('KeyA')) dir = -1;
         }
       };
       addEventListener('keydown', onKey(true));
