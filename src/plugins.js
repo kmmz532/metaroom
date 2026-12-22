@@ -3,6 +3,7 @@
 
 import { orderPlugins } from './plugin-order.js';
 import { checkManifest } from './plugin-manifest.js';
+import { KNOWN_HOOKS } from './hook-names.js';
 
 // 登録した項目の一覧。add は登録を取り消す関数を返す
 export function createRegistry() {
@@ -64,6 +65,13 @@ function createOrderedList() {
 // - guard / check: 処理の前に呼び、どれか1つでも false を返せば取りやめる（着席・家具の移動など）
 export function createHooks() {
   const kinds = { on: new Map(), filter: new Map(), guard: new Map() };
+  const warned = new Set();
+  const warnUnknown = (name) => {
+    if (!KNOWN_HOOKS.has(name) && !warned.has(name)) {
+      warned.add(name);
+      console.warn(`Unknown hook "${name}" (add it to src/hook-names.js if intended)`);
+    }
+  };
   const listOf = (kind, name) => {
     if (!kinds[kind].has(name)) kinds[kind].set(name, createOrderedList());
     return kinds[kind].get(name);
@@ -91,6 +99,7 @@ export function createHooks() {
   };
   return {
     on(name, fn, { priority = 0, once = false, active, owner = null } = {}) {
+      warnUnknown(name);
       if (disposed) return noop;
       if (active !== undefined && typeof active !== 'function')
         throw new TypeError('Hook activity predicate must be a function');
@@ -114,14 +123,14 @@ export function createHooks() {
     needsContinuous(name) {
       return continuousListeners(name).length > 0;
     },
-    filter: (name, fn, { priority = 0 } = {}) => disposed ? noop : listOf('filter', name).add(fn, priority),
+    filter: (name, fn, { priority = 0 } = {}) => { warnUnknown(name); return disposed ? noop : listOf('filter', name).add(fn, priority); },
     applyFilters(name, value, ...args) {
       if (disposed) return value;
       let result = value;
       for (const { fn } of items('filter', name)) result = fn(result, ...args);
       return result;
     },
-    guard: (name, fn, { priority = 0 } = {}) => disposed ? noop : listOf('guard', name).add(fn, priority),
+    guard: (name, fn, { priority = 0 } = {}) => { warnUnknown(name); return disposed ? noop : listOf('guard', name).add(fn, priority); },
     check: (name, ...args) => disposed || items('guard', name).every(({ fn }) => fn(...args) !== false),
     dispose() {
       if (disposed) return false;
