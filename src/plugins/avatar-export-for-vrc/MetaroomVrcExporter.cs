@@ -107,6 +107,7 @@ namespace MetaRoom
                             AssetDatabase.CreateAsset(asset, AssetDatabase.GenerateUniqueAssetPath(folder + "/Model.asset"));
                     });
                     var descriptor = SetupAvatar(root, data, folder);
+                    if (data.quest) WriteQuestAudit(root, folder);
                     EditorUtility.SetDirty(descriptor);
                     foreach (var component in root.GetComponentsInChildren<MonoBehaviour>(true))
                         if (component == loaded || component.GetType().Namespace == "VRM")
@@ -118,7 +119,9 @@ namespace MetaRoom
                     if (!EditorSceneManager.SaveScene(scene, scenePath)) throw new IOException("Could not save the avatar scene.");
                     AssetDatabase.SaveAssets();
                     var paths = AssetDatabase.GetDependencies(scenePath, true)
-                        .Where(path => path.StartsWith(folder + "/", StringComparison.Ordinal)).ToArray();
+                        .Where(path => path.StartsWith(folder + "/", StringComparison.Ordinal))
+                        .Concat(data.quest ? new[] { folder + "/QuestAudit.txt" } : new string[0])
+                        .Distinct().ToArray();
                     AssetDatabase.ExportPackage(paths, outputPath, ExportPackageOptions.Default);
                     if (!File.Exists(outputPath)) throw new IOException("The avatar package was not written.");
                     Debug.Log($"MetaRoom exported {paths.Length} assets to {outputPath}");
@@ -810,6 +813,42 @@ namespace MetaRoom
         // and textures are capped at 512 with an ASTC Android override to
         // fit the mobile texture-memory budget. Transparent materials use
         // Standard Lite, which keeps alpha blending; the rest use Toon Lit.
+        private static void WriteQuestAudit(GameObject root, string folder)
+        {
+            var renderers = root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Where(renderer => renderer && renderer.sharedMesh).ToArray();
+            long triangles = renderers.Sum(renderer => Enumerable.Range(0, renderer.sharedMesh.subMeshCount)
+                .Sum(index => (long)renderer.sharedMesh.GetIndexCount(index) / 3));
+            var bones = renderers.SelectMany(renderer => renderer.bones)
+                .Where(bone => bone).Distinct().Count();
+            var physBones = root.GetComponentsInChildren<VRCPhysBone>(true).Length;
+            var colliders = root.GetComponentsInChildren<VRCPhysBoneCollider>(true).Length;
+            var warnings = new List<string>();
+            if (triangles > 20000) warnings.Add("Triangles exceed the 20,000 mobile Poor threshold.");
+            if (renderers.Length > 2) warnings.Add("Skinned Mesh Renderers exceed the mobile limit of 2.");
+            if (bones > 150) warnings.Add("Bones exceed the 150 mobile Poor threshold.");
+            if (physBones > 8) warnings.Add("PhysBone components exceed the mobile limit of 8.");
+            if (colliders > 16) warnings.Add("PhysBone colliders exceed the mobile limit of 16.");
+
+            var report = new StringBuilder();
+            report.AppendLine("MetaRoom Quest avatar audit");
+            report.AppendLine("This is a static preflight report, not a VRChat SDK Performance Rank result.");
+            report.AppendLine("Triangles: " + triangles);
+            report.AppendLine("Skinned Mesh Renderers: " + renderers.Length);
+            report.AppendLine("Distinct skinned bones: " + bones);
+            report.AppendLine("PhysBone components: " + physBones);
+            report.AppendLine("PhysBone colliders: " + colliders);
+            report.AppendLine("Affected PhysBone transforms and collision checks: not computed");
+            report.AppendLine();
+            report.AppendLine(warnings.Count == 0 ? "No checked thresholds exceeded." :
+                "Warnings:\n- " + string.Join("\n- ", warnings));
+            var path = folder + "/QuestAudit.txt";
+            File.WriteAllText(Path.Combine(Application.dataPath, path.Substring("Assets/".Length)), report.ToString());
+            AssetDatabase.ImportAsset(path);
+            foreach (var warning in warnings) Debug.LogWarning("MetaRoom Quest audit: " + warning);
+            Debug.Log("MetaRoom Quest audit:\n" + report);
+        }
+
         private static void SetupQuestMaterials(GameObject root, string folder)
         {
             var toon = Shader.Find("VRChat/Mobile/Toon Lit");
