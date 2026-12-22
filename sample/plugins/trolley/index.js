@@ -11,6 +11,7 @@ export const lang = { ja_jp, en_us };
 const TRACK_Z = -30;
 const TRACK_HALF = 6;
 const SPEED = 1.2;
+const DRIVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
 
 export default function trolley({ group }) {
   return {
@@ -68,7 +69,7 @@ export default function trolley({ group }) {
       context.hooks.on('player:seated', seat => { seatedHere = cartSeats.some(({ seat: s }) => s === seat); });
       const onKey = down => e => {
         if (!seatedHere) return;
-        if (['KeyW','KeyA','KeyS','KeyD'].includes(e.code)) {
+        if (DRIVE_KEYS.has(e.code)) {
           if (down) keys.add(e.code); else keys.delete(e.code);
           running = keys.size > 0;
           // W: 前へ、S: 後ろへ。A/Dも左右として同じ向きに割り当てる
