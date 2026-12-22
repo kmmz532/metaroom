@@ -578,7 +578,7 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
     { name: 'Avatar/MetaroomExporter/Editor/MetaroomVrcExporter.cs', data: packaged },
     { name: 'Avatar/Install-MetaroomVccTemplate.ps1', data: installer },
     { name: 'Avatar/Install-MetaroomVccTemplate.bat', data: launcher },
-    { name: 'Avatar/avatar.metaroom-vrc.json', data: '{"version":2}' }
+    { name: 'Avatar/avatar.metaroom-vrc.json', data: '{"version":2,"vrm":"embedded-base64"}' }
   ]);
   const bytes = Buffer.from(await archive.arrayBuffer());
   assert.equal(bytes.readUInt32LE(0), 0x04034b50, 'ZIP local file header');
