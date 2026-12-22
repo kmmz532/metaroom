@@ -1,76 +1,141 @@
 # VRChat 出力の顔制御設計
 
-この文書は、VRM アバターを VRChat 向けに書き出す際の表情・ジェスチャー制御の設計を定める。ここに記載する機能は、実装・Unity 実機検証が完了するまでは **未実装の設計仕様** とする。
+この文書は、VRM アバターを VRChat 向けに書き出す際の表情・ジェスチャー制御の設計を定める。記載した機能は、実装と Unity / VRChat の Build & Test が完了するまでは **未実装** とする。
 
-## 目的
+## 目的と基本方針
 
-VRM の表情を VRChat の Expressions Menu と手のジェスチャーから自然に操作できるようにする。手動表情・ジェスチャー・まばたき・リップシンクが同じ BlendShape を奪い合わない構成にする。
+VRM の表情を VRChat の Expressions Menu と左右の手のジェスチャーから操作できるようにする。顔の各機能が同じ BlendShape を奪い合わず、PC / Quest のパラメーター互換性を壊さないことを優先する。
 
-## 入力
+設計上の決定:
 
-- VRM 0.x の標準表情（Neutral / Joy / Angry / Sorrow / Fun）を認識する。
-- Blink / Blink_L / Blink_R と Look 系、A / I / U / E / O の表情も識別する。
-- 標準名以外の表情は、名前を保持したカスタム表情として扱う。
-- 表情の BlendShape バインディングは名前だけでなく、対象 Renderer と Mesh を特定できる情報を保持する。同名 BlendShape が複数 Renderer にある場合に誤って一括制御しない。
-- VRM 0.x の実データ構造・UniVRM API に合わせて取得する。VRM 1.0 は別途対応範囲を確認し、未対応のまま暗黙に読み込まない。
+- 手動表情を最優先する。手動表情を解除した時点で有効なジェスチャー表情へ戻し、ジェスチャー入力自体は止めない。
+- 左右どちらの手でも表情を切り替えられる。左右は同じマッピングを使う。
+- 片手が Neutral / 未割り当てなら、もう片方の有効な入力を使う。
+- 両手が異なる有効な表情を要求した場合は右手を優先する。これは VRChat の仕様ではなく、Metaroom の競合解決ルール。
+- 両手に有効な入力がなければ Neutral にする。
+- Gesture Playable Layer は置き換えず、FX 側で VRChat の組み込み Gesture パラメーターを読む。
+- 表情・まばたき・リップシンク・視線の責務を分離し、同じ BlendShape に複数の Animator Layer が独立して書き込む構成を避ける。
 
-## 表情の操作
+## 入力と VRM 対応範囲
 
-### 手動表情
+初期対応は現行エクスポーターと同じ **VRM 0.x / Humanoid** とする。VRM 1.0 は API と Expression の差異を確認してから別途対応し、暗黙に VRM 0.x として扱わない。
 
-- Expressions Menu から選択する。
-- 手動表情が選択されている間は、ジェスチャー表情より手動表情を優先する。
-- 手動表情を解除すると、その時点で有効なジェスチャー表情に戻る。ジェスチャー入力自体は停止・リセットしない。
-- 手動表情がなく、ジェスチャーも有効でない場合は Neutral に戻す。
+VRM 0.x の `VRMBlendShapeProxy` / `VRMBlendShapeClip` から以下を取得する。
 
-### ジェスチャー表情
+- 標準表情: Neutral / Joy / Angry / Sorrow / Fun
+- まばたき: Blink / Blink_L / Blink_R
+- 視線: LookUp / LookDown / LookLeft / LookRight
+- 口形状: A / I / U / E / O
+- Unknown を含む標準外の表情: カスタム表情として名前を保持
 
-- 左右両方の手を対象にする。左右で同じ表情マッピングを使う。
-- 左右のジェスチャー入力は独立して評価する。
-- 片手が Neutral（またはジェスチャー表情に割り当てられていない状態）なら、もう片方の有効な入力を採用する。
-- 両手に異なる有効な表情が割り当てられている場合は、右手を優先する。これは VRChat の規定ではなく、Metaroom 内の競合を決定的に解決するためのルール。
-- 両手とも有効な表情入力がない場合は Neutral とする。
-- Gesture Layer 自体は置き換えない。FX 側で VRChat の Gesture パラメーターを読み、顔の表情だけを制御する。
+BlendShape の参照は名前だけで識別しない。少なくとも Renderer の階層パス、Mesh、BlendShape 名を組にして保持する。同名 BlendShape が複数 Renderer に存在する場合、VRM のバインディング対象以外まで誤って操作しない。VRM の MaterialValueBinding も表情データに含まれるため、BlendShape だけを取得して完了とみなさない。
 
-## 顔の制御チャンネル
+## 表情の優先順位
 
-顔の制御を次の論理チャンネルに分ける。
+顔の Expression チャンネルは次の順で一つだけ選ぶ。
 
-1. **Expression**: 手動表情またはジェスチャー表情。優先順位は「手動 > ジェスチャー > Neutral」。
-2. **Blink**: 通常のまばたき、および VRChat の OSC Blink との連携を検討する。
-3. **Lip Sync**: VRChat のリップシンク入力。15 Visemes 対応を目標とする。
-4. **Eye Look**: VRChat の Eye Look 機能を使う。
+1. 手動表情
+2. ジェスチャー表情
+3. Neutral
 
-同じ BlendShape に複数の Animator Layer が独立して書き込む設計にしない。Expression / Blink / Lip Sync の BlendShape が重複する場合の合成方法を明示し、単純な Layer 順序に依存しない。特に VRM の A/I/U/E/O と VRChat Viseme の対応・重複は実装前に検証する。
+手動表情が選択されている間も左右の Gesture パラメーターは評価し続ける。手動表情を解除した瞬間に、その時点の左右入力から選ばれるジェスチャー表情へ戻る。ジェスチャーが Neutral / 未割り当てなら Neutral に戻る。
 
-## Expressions Menu
+Expressions Menu の手動表情 UI は、複数の表情が同時に選択状態にならないこと、明示的に解除できること、選択解除後にジェスチャーへ戻ることを満たす必要がある。VRChat の Button は値が自動リセットされるため、押した瞬間だけの Button を持続表情の選択に流用しない。Toggle / Parameter Driver 等の具体的な制御方式は、SDK 3.10.7 の Animator 挙動と同期を使った Unity プロトタイプで確認してから決める。
 
-- 標準表情は Expressions メニューから選択できるようにする。
-- カスタム表情は専用サブメニューにまとめ、ルートメニューを肥大化させない。
-- Gesture Settings は表情選択とは分離する。初期実装では左右共通マッピングとし、将来の左右別設定を妨げないデータ構造にする。
-- 既存の衣装・部位・色の操作を維持する。
-- Menu の1ページあたりの Control 数、階層制限、Expression Parameters の 256-bit 予算を検証する。不要な同期パラメーターを増やさない。
+## ジェスチャー表情
 
-## PC / Quest と互換性
+VRChat の組み込みパラメーターを使用する。
 
-- PC と Quest の Expression Parameters は名前・型・並びを一致させる。既存実装と同じく、プラットフォーム間同期の位置・型の互換性を壊さない。
-- Quest は現在、見た目を焼き込むため FX の表情制御は実行できない。Quest で顔制御を提供する場合は、モバイル向け制約と表情の焼き込み・同期仕様を別途設計する。PC の機能をそのまま使えると扱わない。
-- Expression Parameters の追加は既存の衣装・部位・色パラメーターを含めて予算計算する。
+- `GestureLeft` / `GestureRight`: Int。各手のジェスチャー番号。
+- `GestureLeftWeight` / `GestureRightWeight`: Float。各手のアナログトリガー値。
 
-## 実装前に確定・検証する項目
+これらは組み込みの読み取り専用パラメーターであり、Expression Parameters に追加しない。ジェスチャー値は左右独立で評価する。GestureWeight はジェスチャー値そのものではなくトリガー量なので、手の種類を判定する値と混同しない。実機で必要性を確認せずに Weight をジェスチャー成立条件へ追加しない。
 
-- UniVRM 0.x の VRMBlendShapeProxy / VRMBlendShapeClip から、プリセット・カスタム表情と BlendShape バインディングを正しく取得する API。
-- VRChat SDK の Gesture / GestureWeight、OSC Blink、Viseme の実際のパラメーター・制御方法。
-- 手動表情の選択・解除を同期可能なパラメーター構成と、保存状態の扱い。
-- 両手入力の Neutral 判定、左右競合、遷移時のちらつき・スムージング。
-- Blink / Eye Look / Lip Sync と Expression が同じ BlendShape を参照する場合の合成方法。
-- 15 Visemes と VRM A/I/U/E/O の対応、および元アバターの口形状を壊さない方法。
-- VRChat Expressions Menu の階層・Control 制限、Animator Layer 数、Expression Parameters 予算。
-- PC / Quest 間でのパラメーター互換性。
-- VRChat SDK Builder、Build & Test、実機での動作。
+初期マッピングは VRM Converter for VRChat の公開実装で使われている対応を参考にする。
 
-## 実装方針
+| VRM 表情 | VRChat Gesture 値 | Gesture |
+|---|---:|---|
+| Joy | 4 | Victory |
+| Angry | 6 | HandGun |
+| Sorrow | 7 | ThumbsUp |
+| Fun | 5 | RockNRoll |
+| Unknown / Custom | 3 | FingerPoint |
 
-顔制御は既存の衣装・部位・色の `createVrcPlan()` に混在させず、独立した Face Plan と Gesture Plan として構築し、Unity 側で一つの顔制御 Animator に統合する。生成 JSON の version を拡張する場合は version 2 を読み込める後方互換性を維持する。
+VRM Converter for VRChat の `BlendShapeReplacer` で確認できる対応を設計参考として採用する。外部コードをコピーせず、Metaroom のデータ構造と制御方式で実装する。標準表情が VRM に存在しない場合、その Gesture は未割り当てとして扱い、Neutral にフォールバックする。カスタム表情の Gesture 割り当ては初期版では自動で一つに限定し、将来の左右別設定を妨げない構造にする。
 
-参考実装の設計・挙動は調査するが、外部プロジェクトのコードやアセットをライセンス確認なしにコピーしない。
+## 顔チャンネルと VRChat SDK
+
+### SDK の Face Tracking 機能を優先して検証する
+
+現在の参照 SDK は VRChat Avatars SDK 3.10.7。SDK 3.10.6 以降には Avatar Descriptor の Face Tracking セクションがあり、Blendshapes Sets、Parameter Behaviors、Viseme Dampen を使って、複数 Mesh の顔 BlendShape、音声 Viseme、Eye Look、Eyelids を統合できる。
+
+従来の Animator Layer だけで Viseme / Blink / Expression を重ねる方式を最初から実装しない。SDK の Face Tracking / Blendshapes Sets を使い、表情セットの切り替えと顔チャンネルの合成を SDK に委ねられるかを先に検証する。Use All Tracking Keys はフルトラッキング対応を宣言する設定であり、通常の Viseme / 自動 Eye Look / eyelid だけを使う場合は有効化が必須ではない。未対応の Unified Expressions キーをすべて実装したように見せない。
+
+### Expression
+
+手動表情またはジェスチャー表情を一つの Expression 選択結果に解決してから、対応する Blendshapes Set / 表情クリップへ反映する。各入力元が直接同じ BlendShape を書き換える構成にしない。
+
+### Blink / Eyelids
+
+VRM の Blink / Blink_L / Blink_R を読み取る。VRChat の Eyelids 機能、Face Tracking の EyeClosedLeft / EyeClosedRight、OSC Eye Tracking の入力経路を区別して扱う。
+
+OSC のまぶた入力は `/tracking/eye/EyesClosedAmount`（0〜1）で、現行仕様では左右の目を同時に閉じる単一値である。これは任意のカスタム OSC Expression Parameter ではない。OSC Eye Tracking の受信が途切れると 10 秒後に自動まばたきへ戻る。VRM の左右別 Blink をこの単一値へ無理に同一視しない。
+
+### Lip Sync / Visemes
+
+VRChat の組み込み `Viseme` は 0〜14 の口形状インデックスで、Speech 同期される。15 Viseme BlendShape を利用できる場合は Descriptor の Viseme Blend Shape または Face Tracking の Viseme Blend Shape Face Tracking を使用する。Face Tracking 経由なら個別の `Viseme_*` 入力と Viseme Dampen を利用できる。
+
+VRM の A / I / U / E / O は Oculus 15 Visemes と同じ集合ではない。VRM の口形状をそのまま15個の Viseme として登録しない。必要なら Neutral 差分を基に追加形状を生成する方式を検討するが、元の口形状を壊さないこと、頂点数・法線・タンジェント・複数 Renderer・MaterialValueBinding を含めて検証する。単一 `a` BlendShape の Jaw Flap は現状の簡易互換として残し、15 Visemes 対応と混同しない。
+
+### Eye Look
+
+VRChat の Eye Look を基本とし、VRM の視線設定・眼球ボーンを対応づける。Eye Look 用の BlendShape を Animator から別途書き込む場合は、Face Tracking の EyeLook* キーとの二重制御を避ける。追跡入力がない場合のシミュレート動作も Build & Test で確認する。
+
+## Expressions Menu とパラメーター予算
+
+- 標準表情とカスタム表情を分け、カスタム表情はサブメニューにまとめる。
+- 1 メニューあたり最大 8 Controls。必要に応じてサブメニュー化し、既存の衣装・部位・色メニューを維持する。
+- GestureLeft / GestureRight / GestureWeight / Viseme 等の組み込みパラメーターは Expression Parameters に追加しない。
+- 手動表情に必要なカスタムパラメーターだけを追加し、同期ビット数を計算する。同期パラメーターの上限は 256 bits。Bool は 1 bit、Int / Float は既定 8 bits（SDK の詳細設定で縮小可能）。
+- 既存の衣装・部位・色パラメーターと合わせて予算を検証する。メニュー表示用の制御値と Animator 内部の状態値を無条件にすべて同期しない。
+
+## PC / Quest
+
+- PC と Quest の Expression Parameters は、既存設計どおり同じ名前・型・順序にする。VRChat はクロスプラットフォームの同期でパラメーターの位置と型を使用するため、片方だけ項目を削除しない。
+- 現行 Quest 出力は外見を焼き込み、FX レイヤーを持たない。したがって本設計の手動表情・ジェスチャー顔制御は初期段階では PC のみとし、Quest で利用できると案内しない。
+- Quest へ顔制御を追加する場合は、モバイル SDK の Face Tracking 対応、性能、PC との同期互換性を別途確認する。
+
+## 実装構成
+
+既存の衣装・部位・色の `createVrcPlan()` に顔制御を混在させない。
+
+- `createVrcFacePlan()`: VRM の表情クリップと Renderer / Mesh / BlendShape バインディング、Blink、Viseme、Eye Look 情報を抽出する。
+- `createVrcGesturePlan()`: 左右共通マッピング、未割り当て判定、右手優先の競合規則を定義する。
+- `createVrcInput()`: 既存 Appearance Plan / Spring Plan と Face Plan / Gesture Plan を統合する。
+- Unity 側: VRM 0.x のデータを読み、SDK の Face Tracking / Blendshapes Sets を使えるか検証したうえで Descriptor、Animator、Menu を生成する。
+
+生成 JSON の version を拡張する場合は version 1 / 2 の既存データを引き続き読み込めるようにする。PC / Quest のパラメーター配列は共通の生成元から作る。
+
+## 実装前後の検証項目
+
+1. VRM 0.x の実データで標準表情・Unknown・左右 Blink・Look・A/I/U/E/O・MaterialValueBinding を取得できる。
+2. 同じ BlendShape 名が複数 Renderer にあるモデルでも、正しい対象だけを制御する。
+3. 左右どちらか一方、両手同じ表情、両手異なる表情、片手 Neutral、両手 Neutral の全ケースで決定規則どおりになる。
+4. 手動表情がジェスチャーに勝ち、解除後に現在のジェスチャーへ戻る。複数手動表情の同時選択・保存・同期も検証する。
+5. Gesture の遷移中、トラッキング方式変更中、ジェスチャー値が連続変化する状況でちらつきや状態の残留がない。
+6. Blink / OSC Eyelids / Viseme / Eye Look が Expression と競合しない。OSC 入力停止後の自動復帰も確認する。
+7. Viseme 15形状の生成・割り当てを行う場合、無音・全 Viseme・VRM A/I/U/E/O の組み合わせを確認する。
+8. Menu の階層と各ページ8 Controls、Expression Parameters の256-bit予算、PC / Quest の配列一致を検証する。
+9. SDK Builder の警告・エラー、Build & Test、PC / Quest 実機で確認する。Unity Editor / VRChat SDK が必要な検証を Node テストだけで完了扱いにしない。
+
+## 参照
+
+- [VRChat Animator Parameters](https://creators.vrchat.com/avatars/animator-parameters/)
+- [VRChat Expressions Menu and Controls](https://creators.vrchat.com/avatars/expression-menu-and-controls/)
+- [VRChat Face Tracking](https://creators.vrchat.com/avatars/face-tracking/)
+- [VRChat OSC Eye Tracking](https://docs.vrchat.com/docs/osc-eye-tracking)
+- [VRChat Playable Layers](https://creators.vrchat.com/avatars/playable-layers/)
+- [VRM Converter for VRChat - BlendShapeReplacer.cs](https://github.com/esperecyan/VRMConverterForVRChat/blob/master/Editor/Components/BlendShapeReplacer.cs)
+- [UniVRM 0.x のインストール](https://vrm.dev/en/univrm/install/univrm_install/)
+
+VRM Converter for VRChat の公開コードは挙動・設計の参照に限る。コードやアセットをコピーする場合は当該ファイルと依存物のライセンスを個別に確認する。
