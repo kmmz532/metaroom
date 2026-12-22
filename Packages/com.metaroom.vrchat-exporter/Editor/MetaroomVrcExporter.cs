@@ -1,0 +1,1202 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Linq;
+using UniGLTF;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using VRC.SDK3.Avatars.Components;
+using VRC.SDK3.Avatars.ScriptableObjects;
+using VRC.SDK3.Dynamics.PhysBone.Components;
+using VRC.Dynamics;
+using VRC.SDKBase;
+using VRM;
+using Menu = VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu;
+using Control = VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu.Control;
+
+namespace MetaRoom
+{
+    public static class VrcExporter
+    {
+        [Serializable] private class Item { public string id, label; }
+        [Serializable] private class Parameter { public string name, label; public bool toggle; public int initial; public Item[] items; }
+        [Serializable] private class State { public int[] values; public bool[] active; public float[] weights; public bool initial; }
+        [Serializable] private class Layer { public string[] names, nodes, shapes; public State[] states; }
+        [Serializable] private class ColorParameter { public string name, label, color; public int index; public string[] materials; }
+        [Serializable] private class MaterialZone { public string id, color; public int index; }
+        [Serializable] private class MaterialMask { public string name, mask; public MaterialZone[] zones; }
+        [Serializable] private class PhysBone
+        {
+            public string root;
+            public float pull, momentum, stiffness, gravity, gravityFalloff, radius;
+            public int[] colliders; public float[] endpoint; public string[] ignore;
+        }
+        [Serializable] private class PhysBoneCollider
+        {
+            public string node; public float[] position; public float radius;
+        }
+        [Serializable] private class Input
+        {
+            public int version; public string name, vrm; public bool quest;
+            public Parameter[] parameters; public Layer[] layers;
+            public ColorParameter[] colors; public MaterialMask[] materials;
+            public PhysBone[] physBones; public PhysBoneCollider[] physBoneColliders;
+            // Optional version-2 metadata consumed by the face FX builder.
+            public FacePlan facePlan; public GesturePlan gesturePlan;
+        }
+        [Serializable] private class FacePlan { public Expression[] expressions; }
+        [Serializable] private class GesturePlan { public GestureMapping[] mappings; }
+        [Serializable] private class Expression
+        {
+            public string id, name, preset; public bool custom; public int bindCount, materialValueCount;
+        }
+        [Serializable] private class GestureMapping { public string id, preset; public int gesture; }
+
+        [MenuItem("MetaRoom/Generate VRChat Avatar Package")]
+        public static void GenerateFromMenu()
+        {
+            var input = EditorUtility.OpenFilePanel("MetaRoom VRChat generation data", "", "json");
+            if (string.IsNullOrEmpty(input)) return;
+            var output = EditorUtility.SaveFilePanel("Save VRChat avatar package", "", "MetaRoom Avatar", "unitypackage");
+            if (string.IsNullOrEmpty(output)) return;
+            try { Generate(input, output); }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+                EditorUtility.DisplayDialog("MetaRoom", error.Message, "OK");
+            }
+        }
+
+        public static void GenerateFromCommandLine()
+        {
+            var args = Environment.GetCommandLineArgs();
+            string Argument(string flag)
+            {
+                int i = Array.IndexOf(args, flag);
+                if (i < 0 || i + 1 >= args.Length) throw new ArgumentException("Missing " + flag);
+                return args[i + 1];
+            }
+            Generate(Argument("-metaroomInput"), Argument("-metaroomOutput"));
+        }
+
+        private static void Generate(string inputPath, string outputPath)
+        {
+            var data = JsonUtility.FromJson<Input>(File.ReadAllText(inputPath));
+            if (data == null || (data.version != 1 && data.version != 2) || data.parameters == null || data.layers == null ||
+                (data.version == 2 && (data.colors == null || data.materials == null)))
+                throw new InvalidDataException("Unsupported MetaRoom avatar generation data.");
+            using (var glb = new GlbBinaryParser(Convert.FromBase64String(data.vrm), "").Parse())
+            using (var importer = new VRMImporterContext(new VRMData(glb)))
+            {
+                var loaded = importer.Load();
+                var root = loaded.Root;
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+                SceneManager.MoveGameObjectToScene(root, scene);
+                try
+                {
+                    root.name = string.IsNullOrEmpty(data.name) ? "MetaRoom Avatar" : data.name;
+                    string folder = AssetDatabase.GenerateUniqueAssetPath("Assets/MetaRoomAvatar");
+                    AssetDatabase.CreateFolder("Assets", Path.GetFileName(folder));
+                    loaded.ShowMeshes();
+                    loaded.TransferOwnership((_, asset) =>
+                    {
+                        if (!AssetDatabase.Contains(asset))
+                            AssetDatabase.CreateAsset(asset, AssetDatabase.GenerateUniqueAssetPath(folder + "/Model.asset"));
+                    });
+                    var descriptor = SetupAvatar(root, data, folder);
+                    if (data.quest) WriteQuestAudit(root, folder);
+                    EditorUtility.SetDirty(descriptor);
+                    foreach (var component in root.GetComponentsInChildren<MonoBehaviour>(true))
+                        if (component == loaded || component.GetType().Namespace == "VRM")
+                            UnityEngine.Object.DestroyImmediate(component);
+                    var prefab = PrefabUtility.SaveAsPrefabAsset(root, folder + "/Avatar.prefab");
+                    UnityEngine.Object.DestroyImmediate(root);
+                    PrefabUtility.InstantiatePrefab(prefab, scene);
+                    string scenePath = folder + "/Avatar.unity";
+                    if (!EditorSceneManager.SaveScene(scene, scenePath)) throw new IOException("Could not save the avatar scene.");
+                    AssetDatabase.SaveAssets();
+                    var paths = AssetDatabase.GetDependencies(scenePath, true)
+                        .Where(path => path.StartsWith(folder + "/", StringComparison.Ordinal))
+                        .Concat(data.quest ? new[] { folder + "/QuestAudit.txt" } : new string[0])
+                        .Distinct().ToArray();
+                    AssetDatabase.ExportPackage(paths, outputPath, ExportPackageOptions.Default);
+                    if (!File.Exists(outputPath)) throw new IOException("The avatar package was not written.");
+                    Debug.Log($"MetaRoom exported {paths.Length} assets to {outputPath}");
+                }
+                finally { EditorSceneManager.CloseScene(scene, true); }
+            }
+        }
+
+        private static VRCAvatarDescriptor SetupAvatar(GameObject root, Input data, string folder)
+        {
+            var animator = root.GetComponent<Animator>();
+            if (!animator || !animator.isHuman) throw new InvalidDataException("Expected a Humanoid VRM 0.x avatar.");
+            var descriptor = root.AddComponent<VRCAvatarDescriptor>();
+            var firstPerson = root.GetComponent<VRMFirstPerson>();
+            var head = animator.GetBoneTransform(HumanBodyBones.Head);
+            descriptor.ViewPosition = root.transform.InverseTransformPoint(firstPerson && firstPerson.FirstPersonBone
+                ? firstPerson.FirstPersonBone.TransformPoint(firstPerson.FirstPersonOffset) : head.position);
+            // Face functions may live on different meshes. Never assume the
+            // first eyelid mesh also contains the mouth or every eye channel.
+            var eyelidRenderers = FindBlendShapeRenderers(root, "blink", "blink_l", "blink_r");
+            var questEyelidRenderer = FindBlendShapeRenderers(root, "blink").FirstOrDefault();
+            var mouthRenderer = FindBlendShapeRenderers(root, "a").FirstOrDefault();
+            var leftEye = animator.GetBoneTransform(HumanBodyBones.LeftEye);
+            var rightEye = animator.GetBoneTransform(HumanBodyBones.RightEye);
+            if (leftEye && rightEye)
+            {
+                descriptor.enableEyeLook = true;
+                // Simulated eye movement needs both eye bones. A partial
+                // Humanoid eye rig is not a valid Eye Look configuration.
+                var leftStraight = leftEye.localRotation;
+                var rightStraight = rightEye.localRotation;
+                VRCAvatarDescriptor.CustomEyeLookSettings.EyeRotations EyeRotation(
+                    Quaternion left, Quaternion right) =>
+                    new VRCAvatarDescriptor.CustomEyeLookSettings.EyeRotations
+                    {
+                        linked = false,
+                        left = left,
+                        right = right
+                    };
+                VRCAvatarDescriptor.CustomEyeLookSettings.EyeRotations Offset(float pitch, float yaw) =>
+                    EyeRotation(
+                        leftStraight * Quaternion.Euler(pitch, yaw, 0),
+                        rightStraight * Quaternion.Euler(pitch, yaw, 0));
+                var blinkIndex = questEyelidRenderer
+                    ? questEyelidRenderer.sharedMesh.GetBlendShapeIndex("blink") : -1;
+                var useNativeEyelids = !data.quest && eyelidRenderers.Length > 0;
+                descriptor.customEyeLookSettings = new VRCAvatarDescriptor.CustomEyeLookSettings
+                {
+                    leftEye = leftEye, rightEye = rightEye,
+                    eyesLookingStraight = EyeRotation(leftStraight, rightStraight),
+                    eyesLookingUp = Offset(-12, 0), eyesLookingDown = Offset(12, 0),
+                    eyesLookingLeft = Offset(0, -15), eyesLookingRight = Offset(0, 15),
+                    eyeGazeMode = VRCAvatarDescriptor.CustomEyeLookSettings.EyeGazeMode.BoneRotation,
+                    eyelidType = useNativeEyelids ? VRCAvatarDescriptor.EyelidType.FaceTracking :
+                        (blinkIndex >= 0 ? VRCAvatarDescriptor.EyelidType.Blendshapes : VRCAvatarDescriptor.EyelidType.None),
+                    eyelidsSkinnedMesh = !useNativeEyelids && blinkIndex >= 0 ? questEyelidRenderer : null,
+                    eyelidsBlendshapes = !useNativeEyelids && blinkIndex >= 0
+                        ? new[] { blinkIndex, -1, -1 } : new int[0]
+                };
+                if (useNativeEyelids) SetupNativeFaceTracking(descriptor, eyelidRenderers);
+                if (data.quest && eyelidRenderers.Length > 0 && blinkIndex < 0)
+                    Debug.LogWarning("Quest eyelids need a shared 'blink' BlendShape; separate blink_l/blink_r shapes cannot be assigned to the single legacy eyelid slot.");
+            }
+            else
+            {
+                Debug.LogWarning("VRChat Eye Look was disabled because both Humanoid LeftEye and RightEye bones are required.");
+            }
+
+            // Lip Sync is independent of eyelids and can be assigned to a
+            // different renderer when the avatar separates its face meshes.
+            if (mouthRenderer && mouthRenderer.sharedMesh.GetBlendShapeIndex("a") >= 0)
+            {
+                descriptor.lipSync = VRC_AvatarDescriptor.LipSyncStyle.JawFlapBlendShape;
+                descriptor.VisemeSkinnedMesh = mouthRenderer;
+                descriptor.MouthOpenBlendShapeName = "a";
+            }
+            if (data.quest) SetupQuestMaterials(root, folder);
+            else if (data.materials != null) SetupZoneMaterials(root, data, folder);
+            SetupPhysBones(root, data);
+            var fx = BuildController(root, data, folder, root.GetComponent<VRMBlendShapeProxy>());
+            descriptor.customizeAnimationLayers = true;
+            var layers = new[] {
+                VRCAvatarDescriptor.AnimLayerType.Base, VRCAvatarDescriptor.AnimLayerType.Additive,
+                VRCAvatarDescriptor.AnimLayerType.Gesture, VRCAvatarDescriptor.AnimLayerType.Action,
+                VRCAvatarDescriptor.AnimLayerType.FX
+            };
+            descriptor.baseAnimationLayers = layers.Select(type => new VRCAvatarDescriptor.CustomAnimLayer
+            {
+                type = type, isDefault = type != VRCAvatarDescriptor.AnimLayerType.FX,
+                animatorController = type == VRCAvatarDescriptor.AnimLayerType.FX ? fx : null
+            }).ToArray();
+            var asset = ScriptableObject.CreateInstance<VRCExpressionParameters>();
+            asset.parameters = data.parameters.Select(parameter => new VRCExpressionParameters.Parameter
+            {
+                name = parameter.name, valueType = parameter.toggle ? VRCExpressionParameters.ValueType.Bool : VRCExpressionParameters.ValueType.Int,
+                defaultValue = parameter.initial, saved = true, networkSynced = true
+            }).Concat((data.colors ?? new ColorParameter[0]).Select(color => new VRCExpressionParameters.Parameter
+            {
+                name = color.name, valueType = VRCExpressionParameters.ValueType.Float,
+                defaultValue = 0, saved = true, networkSynced = true
+            })).ToArray();
+            AssetDatabase.CreateAsset(asset, folder + "/Parameters.asset");
+            descriptor.customExpressions = true;
+            descriptor.expressionParameters = asset;
+            descriptor.expressionsMenu = BuildMenus(data, folder);
+            return descriptor;
+        }
+
+
+        private static SkinnedMeshRenderer[] FindBlendShapeRenderers(GameObject root, params string[] names)
+        {
+            return root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Where(renderer => renderer.sharedMesh &&
+                    names.Any(name => renderer.sharedMesh.GetBlendShapeIndex(name) >= 0))
+                .ToArray();
+        }
+
+        private static bool HasBlendShape(IEnumerable<SkinnedMeshRenderer> renderers, string name)
+        {
+            return renderers.Any(renderer => renderer && renderer.sharedMesh &&
+                renderer.sharedMesh.GetBlendShapeIndex(name) >= 0);
+        }
+
+        // Use VRChat's native Face Tracking pipeline for automatic eyelids.
+        // This deliberately maps only the two basic EyeClosed keys: the avatar
+        // does not contain a complete Unified Expressions face, so advertising
+        // full hardware tracking (Use All Tracking Keys) would be misleading.
+        // Eye gaze remains the descriptor's bone-rotation mode and speech keeps
+        // the existing Jaw Flap BlendShape mode.
+        private static void SetupNativeFaceTracking(VRCAvatarDescriptor descriptor, SkinnedMeshRenderer[] eyelidRenderers)
+        {
+            if (!descriptor || eyelidRenderers == null || eyelidRenderers.Length == 0) return;
+
+            var sharedBlink = HasBlendShape(eyelidRenderers, "blink") ? "blink" : null;
+            var rightBlink = HasBlendShape(eyelidRenderers, "blink_r") ? "blink_r" : sharedBlink;
+            var leftBlink = HasBlendShape(eyelidRenderers, "blink_l") ? "blink_l" : sharedBlink;
+            if (rightBlink == null && leftBlink == null) return;
+
+            var keyCount = (int)VRCAvatarDescriptor.FaceTrackingKey.Max;
+            var names = Enumerable.Repeat(string.Empty, keyCount).ToArray();
+            var multipliers = Enumerable.Repeat(1f, keyCount).ToArray();
+            if (rightBlink != null)
+                names[(int)VRCAvatarDescriptor.FaceTrackingKey.EyeClosedRight] = rightBlink;
+            if (leftBlink != null)
+                names[(int)VRCAvatarDescriptor.FaceTrackingKey.EyeClosedLeft] = leftBlink;
+
+            var visemeCount = (int)VRC_AvatarDescriptor.Viseme.Count;
+            descriptor.enableFaceTracking = true;
+            descriptor.useAllTrackingKeys = false;
+            descriptor.faceTrackingMeshes = eyelidRenderers.Distinct().ToList();
+            descriptor.faceTrackingBlendshapesSetList =
+                new List<VRCAvatarDescriptor.FaceTrackingBlendshapesSet>
+                {
+                    new VRCAvatarDescriptor.FaceTrackingBlendshapesSet
+                    {
+                        setName = "MetaRoom Eyelids",
+                        setWeight = 1f,
+                        faceTrackingBlendshapeNames = names,
+                        faceTrackingBlendshapeMultipliers = multipliers,
+                        visemeBlendshapeNames = Enumerable.Repeat(string.Empty, visemeCount).ToArray(),
+                        visemeBlendshapeMultipliers = Enumerable.Repeat(1f, visemeCount).ToArray()
+                    }
+                };
+        }
+
+        // VRM spring bones converted by plan.js: one PhysBone per spring
+        // root bone (Advanced integration, so momentum and stiffness both
+        // apply), sphere colliders copied from the VRM collider groups.
+        // Collision is limited to the listed colliders and grabbing/posing
+        // are off, matching VRM, which has neither. The VRM components
+        // themselves are removed after SetupAvatar returns.
+        private static void SetupPhysBones(GameObject root, Input data)
+        {
+            if (data.physBones == null || data.physBones.Length == 0) return;
+            var transforms = root.GetComponentsInChildren<Transform>(true).ToLookup(transform => transform.name);
+            Transform Find(string name)
+            {
+                if (transforms[name].Count() != 1)
+                    throw new InvalidDataException("Expected one avatar node named " + name);
+                return transforms[name].Single();
+            }
+            var colliders = (data.physBoneColliders ?? new PhysBoneCollider[0]).Select(entry =>
+            {
+                var collider = Find(entry.node).gameObject.AddComponent<VRCPhysBoneCollider>();
+                collider.shapeType = VRCPhysBoneColliderBase.ShapeType.Sphere;
+                collider.radius = entry.radius;
+                collider.position = entry.position != null && entry.position.Length == 3
+                    ? new Vector3(entry.position[0], entry.position[1], entry.position[2])
+                    : Vector3.zero;
+                collider.globalCollision = VRCPhysBoneBase.AdvancedBool.False;
+                return (VRCPhysBoneColliderBase)collider;
+            }).ToArray();
+            foreach (var entry in data.physBones)
+            {
+                var bone = Find(entry.root);
+                var physBone = bone.gameObject.AddComponent<VRCPhysBone>();
+                physBone.rootTransform = bone;
+                physBone.integrationType = VRCPhysBoneBase.IntegrationType.Advanced;
+                physBone.pull = entry.pull;
+                physBone.spring = entry.momentum;
+                physBone.stiffness = entry.stiffness;
+                physBone.gravity = entry.gravity;
+                physBone.gravityFalloff = entry.gravityFalloff;
+                physBone.immobile = 0;
+                physBone.radius = entry.radius;
+                physBone.allowCollision = VRCPhysBoneBase.AdvancedBool.True;
+                physBone.allowGrabbing = VRCPhysBoneBase.AdvancedBool.False;
+                physBone.allowPosing = VRCPhysBoneBase.AdvancedBool.False;
+                physBone.colliders = (entry.colliders ?? new int[0]).Select(index =>
+                {
+                    if (index < 0 || index >= colliders.Length)
+                        throw new InvalidDataException("PhysBone collider index out of range: " + index);
+                    return colliders[index];
+                }).ToList();
+                if (entry.endpoint != null && entry.endpoint.Length == 3)
+                    physBone.endpointPosition = new Vector3(entry.endpoint[0], entry.endpoint[1], entry.endpoint[2]);
+                // Quest merges a spring group into one component on the
+                // roots' parent; everything else under it is ignored.
+                physBone.ignoreTransforms = (entry.ignore ?? new string[0]).Select(Find).ToList();
+            }
+        }
+
+        private static AnimatorController BuildController(GameObject root, Input data, string folder, VRMBlendShapeProxy blendShapeProxy)
+        {
+            var controller = AnimatorController.CreateAnimatorControllerAtPath(folder + "/FX.controller");
+            foreach (var entry in data.parameters)
+                controller.AddParameter(new AnimatorControllerParameter
+                {
+                    name = entry.name, type = entry.toggle ? AnimatorControllerParameterType.Bool : AnimatorControllerParameterType.Int,
+                    defaultBool = entry.initial != 0, defaultInt = entry.initial
+                });
+            foreach (var color in data.colors ?? new ColorParameter[0])
+                controller.AddParameter(new AnimatorControllerParameter
+                {
+                    name = color.name, type = AnimatorControllerParameterType.Float, defaultFloat = 0
+                });
+            var parameters = data.parameters.ToDictionary(parameter => parameter.name);
+            var transforms = root.GetComponentsInChildren<Transform>(true).ToLookup(transform => transform.name);
+            var renderers = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            controller.RemoveLayer(0);
+            foreach (var layer in data.quest ? new Layer[0] : data.layers)
+            {
+                var machine = new AnimatorStateMachine { name = "Appearance " + controller.layers.Length };
+                AssetDatabase.AddObjectToAsset(machine, controller);
+                controller.AddLayer(new AnimatorControllerLayer { name = machine.name, defaultWeight = 1, stateMachine = machine });
+                var nodes = layer.nodes.Select(name =>
+                {
+                    if (transforms[name].Count() != 1) throw new InvalidDataException("Expected one avatar node named " + name);
+                    return transforms[name].Single();
+                }).ToArray();
+                var targets = layer.shapes.Select(name => renderers.Where(renderer =>
+                    renderer.sharedMesh && renderer.sharedMesh.GetBlendShapeIndex(name) >= 0).ToArray()).ToArray();
+                foreach (var entry in layer.states)
+                {
+                    var clip = new AnimationClip { name = string.Join("-", entry.values) };
+                    for (var i = 0; i < nodes.Length; i++)
+                    {
+                        Bind(clip, root.transform, nodes[i], typeof(GameObject), "m_IsActive", entry.active[i] ? 1 : 0);
+                        if (entry.initial) nodes[i].gameObject.SetActive(entry.active[i]);
+                    }
+                    for (var i = 0; i < targets.Length; i++)
+                    {
+                        var name = layer.shapes[i];
+                        if (targets[i].Length == 0) throw new InvalidDataException("Avatar shape is missing: " + name);
+                        foreach (var renderer in targets[i])
+                        {
+                            Bind(clip, root.transform, renderer.transform, typeof(SkinnedMeshRenderer), "blendShape." + name, entry.weights[i] * 100);
+                            if (entry.initial) renderer.SetBlendShapeWeight(renderer.sharedMesh.GetBlendShapeIndex(name), entry.weights[i] * 100);
+                        }
+                    }
+                    AssetDatabase.AddObjectToAsset(clip, controller);
+                    var state = machine.AddState(clip.name);
+                    state.motion = clip;
+                    state.writeDefaultValues = false;
+                    if (entry.initial) machine.defaultState = state;
+                    var transition = machine.AddAnyStateTransition(state);
+                    transition.hasExitTime = false;
+                    transition.duration = 0;
+                    transition.canTransitionToSelf = false;
+                    for (var i = 0; i < layer.names.Length; i++)
+                    {
+                        var name = layer.names[i];
+                        var value = entry.values[i];
+                        var mode = parameters[name].toggle
+                            ? (value == 0 ? AnimatorConditionMode.IfNot : AnimatorConditionMode.If)
+                            : AnimatorConditionMode.Equals;
+                        transition.AddCondition(mode, value, name);
+                    }
+                }
+            }
+            // Face expressions share one FX layer. Manual selection is one
+            // synced Int parameter; GestureLeft/Right are built-in read-only
+            // inputs and are never added to Expression Parameters.
+            if (!data.quest && data.facePlan != null)
+                AddFaceLayer(controller, root, data, blendShapeProxy);
+            // Quest keeps the parameter list identical to PC (VRChat syncs
+            // cross-platform parameters by position) but animates none of
+            // them: the appearance is baked at export time.
+            if (!data.quest)
+                foreach (var color in data.colors ?? new ColorParameter[0])
+                    AddColorLayer(controller, root, color);
+            if (controller.layers.Length == 0)
+            {
+                var machine = new AnimatorStateMachine { name = "Quest" };
+                AssetDatabase.AddObjectToAsset(machine, controller);
+                controller.AddLayer(new AnimatorControllerLayer { name = machine.name, defaultWeight = 1, stateMachine = machine });
+            }
+            return controller;
+        }
+
+
+        private const string ManualFaceParameter = "MetaRoom/Face/Manual";
+
+        private sealed class FaceMaterialBinding
+        {
+            public Renderer renderer;
+            public int materialIndex;
+            public string propertyName;
+            public ShaderUtil.ShaderPropertyType propertyType;
+            public bool textureTransform;
+            public Vector4 baseValue;
+        }
+
+        private static void AddFaceLayer(AnimatorController controller, GameObject root, Input data,
+            VRMBlendShapeProxy proxy)
+        {
+            var manual = data.parameters.FirstOrDefault(parameter => parameter.name == ManualFaceParameter);
+            if (manual == null || manual.items == null || manual.items.Length == 0) return;
+            if (!proxy || proxy.BlendShapeAvatar == null)
+                throw new InvalidDataException("VRM BlendShapeAvatar is missing; cannot build face expressions.");
+
+            var clips = proxy.BlendShapeAvatar.Clips.Where(clip => clip != null).ToArray();
+            BlendShapeClip FindClip(Expression expression) => expression.custom
+                ? clips.FirstOrDefault(clip => clip.Preset == BlendShapePreset.Unknown &&
+                    string.Equals(clip.BlendShapeName, expression.name, StringComparison.Ordinal))
+                : clips.FirstOrDefault(clip => string.Equals(clip.Preset.ToString(), expression.preset,
+                    StringComparison.OrdinalIgnoreCase));
+            var expressions = manual.items.Select((item, index) =>
+            {
+                var expression = (data.facePlan.expressions ?? new Expression[0])
+                    .FirstOrDefault(entry => entry.id == item.id);
+                if (expression == null)
+                    throw new InvalidDataException("Face expression metadata is missing: " + item.id);
+                var clip = FindClip(expression);
+                if (clip == null)
+                    throw new InvalidDataException("VRM face expression clip is missing: " + expression.name);
+                return (expression, clip, value: index + 1);
+            }).ToArray();
+
+            var renderers = root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Where(renderer => renderer.sharedMesh)
+                .GroupBy(renderer => AnimationUtility.CalculateTransformPath(renderer.transform, root.transform))
+                .ToDictionary(group => group.Key, group => group.ToArray());
+            var shapeBindings = new Dictionary<string, (SkinnedMeshRenderer renderer, string shape)>();
+            foreach (var entry in expressions)
+                foreach (var binding in entry.clip.Values ?? new BlendShapeBinding[0])
+                {
+                    if (!renderers.TryGetValue(binding.RelativePath ?? "", out var targets) || targets.Length != 1)
+                        throw new InvalidDataException("VRM face binding renderer path is missing or ambiguous: " + binding.RelativePath);
+                    var renderer = targets[0];
+                    if (binding.Index < 0 || binding.Index >= renderer.sharedMesh.blendShapeCount)
+                        throw new InvalidDataException("VRM face blendshape index is out of range: " + binding.Index);
+                    var shape = renderer.sharedMesh.GetBlendShapeName(binding.Index);
+                    // Speech, eyelids and eye direction stay on their own
+                    // VRChat channels and must not be reset by expressions.
+                    if (new[] { "a", "i", "u", "e", "o", "blink", "blink_l", "blink_r",
+                        "lookup", "lookdown", "lookleft", "lookright" }.Contains(shape.ToLowerInvariant()))
+                        continue;
+                    shapeBindings[binding.RelativePath + "\0" + binding.Index] = (renderer, shape);
+                }
+
+            // VRM MaterialValueBindings identify materials by name. Texture
+            // transform bindings are split into _ST_S (scale.x / offset.x)
+            // and _ST_T (scale.y / offset.y) by UniVRM; merge both halves
+            // back into Unity's texture-property scale/offset animation paths.
+            var allRenderers = root.GetComponentsInChildren<Renderer>(true);
+            var materialBindings = new Dictionary<string, FaceMaterialBinding>();
+            var materialValuesByExpression = new Dictionary<string, Dictionary<string, Vector4>>();
+            foreach (var entry in expressions)
+            {
+                var expressionValues = new Dictionary<string, Vector4>();
+                foreach (var binding in entry.clip.MaterialValues ?? new MaterialValueBinding[0])
+                {
+                    var isTextureScale = binding.ValueName.EndsWith("_ST_S", StringComparison.Ordinal);
+                    var isTextureOffset = binding.ValueName.EndsWith("_ST_T", StringComparison.Ordinal);
+                    var propertyName = isTextureScale || isTextureOffset
+                        ? binding.ValueName.Substring(0, binding.ValueName.Length - 2)
+                        : binding.ValueName;
+                    var animationPropertyName = propertyName;
+                    var foundMaterial = false;
+                    var foundProperty = false;
+                    foreach (var renderer in allRenderers)
+                    {
+                        var materials = renderer.sharedMaterials;
+                        for (var materialIndex = 0; materialIndex < materials.Length; materialIndex++)
+                        {
+                            var material = materials[materialIndex];
+                            if (!material || !string.Equals(material.name, binding.MaterialName, StringComparison.Ordinal))
+                                continue;
+                            foundMaterial = true;
+                            var propertyType = ShaderUtil.ShaderPropertyType.Vector;
+                            if (isTextureScale || isTextureOffset)
+                            {
+                                animationPropertyName = propertyName.Substring(0, propertyName.Length - 3);
+                                if (!material.HasProperty(animationPropertyName)) continue;
+                            }
+                            else
+                            {
+                                if (!material.HasProperty(propertyName)) continue;
+                                var propertyIndex = -1;
+                                for (var i = 0; i < ShaderUtil.GetPropertyCount(material.shader); i++)
+                                    if (string.Equals(ShaderUtil.GetPropertyName(material.shader, i), propertyName,
+                                        StringComparison.Ordinal))
+                                    {
+                                        propertyIndex = i;
+                                        break;
+                                    }
+                                if (propertyIndex < 0) continue;
+                                propertyType = ShaderUtil.GetPropertyType(material.shader, propertyIndex);
+                                if (propertyType != ShaderUtil.ShaderPropertyType.Color &&
+                                    propertyType != ShaderUtil.ShaderPropertyType.Vector &&
+                                    propertyType != ShaderUtil.ShaderPropertyType.Float &&
+                                    propertyType != ShaderUtil.ShaderPropertyType.Range)
+                                {
+                                    throw new NotSupportedException("VRM expression material property is not supported by the exporter: " +
+                                        binding.MaterialName + "." + binding.ValueName + " (" + propertyType + ").");
+                                }
+                            }
+                            foundProperty = true;
+                            var path = AnimationUtility.CalculateTransformPath(renderer.transform, root.transform);
+                            var key = path + "\0" + materialIndex + "\0" + animationPropertyName;
+                            if (materialBindings.TryGetValue(key, out var existing))
+                            {
+                                if ((existing.baseValue - binding.BaseValue).sqrMagnitude > 0.000001f)
+                                    throw new InvalidDataException("VRM expressions disagree on the base value for material property: " +
+                                        binding.MaterialName + "." + binding.ValueName);
+                            }
+                            else
+                            {
+                                materialBindings.Add(key, new FaceMaterialBinding
+                                {
+                                    renderer = renderer, materialIndex = materialIndex,
+                                    propertyName = animationPropertyName, propertyType = propertyType,
+                                    textureTransform = isTextureScale || isTextureOffset,
+                                    baseValue = binding.BaseValue
+                                });
+                            }
+
+                            if (isTextureScale || isTextureOffset)
+                            {
+                                var value = expressionValues.TryGetValue(key, out var current)
+                                    ? current : binding.BaseValue;
+                                var offset = binding.TargetValue - binding.BaseValue;
+                                if (isTextureScale)
+                                {
+                                    value.x += offset.x;
+                                    value.z += offset.z;
+                                }
+                                else
+                                {
+                                    value.y += offset.y;
+                                    value.w += offset.w;
+                                }
+                                expressionValues[key] = value;
+                            }
+                            else expressionValues[key] = binding.TargetValue;
+                        }
+                    }
+                    if (!foundMaterial)
+                        throw new InvalidDataException("VRM face material binding material is missing: " + binding.MaterialName);
+                    if (!foundProperty)
+                        throw new InvalidDataException("VRM expression material property could not be animated: " +
+                            binding.MaterialName + "." + binding.ValueName);
+                }
+                materialValuesByExpression[entry.expression.id] = expressionValues;
+            }
+
+            var machine = new AnimatorStateMachine { name = "Face Expressions" };
+            AssetDatabase.AddObjectToAsset(machine, controller);
+            controller.AddLayer(new AnimatorControllerLayer
+            {
+                name = machine.name, defaultWeight = 1, stateMachine = machine
+            });
+            AnimationClip MakeClip(string name, BlendShapeClip selected)
+            {
+                var animation = new AnimationClip { name = name };
+                foreach (var pair in shapeBindings)
+                {
+                    var target = pair.Value;
+                    BindCurve(animation, root.transform, target.renderer.transform,
+                        typeof(SkinnedMeshRenderer), "blendShape." + target.shape,
+                        AnimationCurve.Constant(0, 1, 0));
+                }
+                if (selected != null)
+                    foreach (var binding in selected.Values ?? new BlendShapeBinding[0])
+                    {
+                        var key = (binding.RelativePath ?? "") + "\0" + binding.Index;
+                        if (!shapeBindings.TryGetValue(key, out var target)) continue;
+                        BindCurve(animation, root.transform, target.renderer.transform,
+                            typeof(SkinnedMeshRenderer), "blendShape." + target.shape,
+                            AnimationCurve.Constant(0, 1, binding.Weight));
+                    }
+                var selectedValues = selected == null ? null : expressions
+                    .First(entry => ReferenceEquals(entry.clip, selected)).expression.id;
+                materialValuesByExpression.TryGetValue(selectedValues ?? "", out var selectedMaterialValues);
+                foreach (var pair in materialBindings)
+                {
+                    var target = pair.Value;
+                    var value = selectedMaterialValues != null && selectedMaterialValues.TryGetValue(pair.Key, out var targetValue)
+                        ? targetValue : target.baseValue;
+                    BindMaterialValue(animation, root.transform, target.renderer, target.materialIndex,
+                        target.propertyName, target.propertyType, value, target.textureTransform);
+                }
+                // Validate the actual Unity AnimationClip curves at export time,
+                // including Renderer path, indexed material slot and texture transforms.
+                ValidateMaterialAnimationBindings(animation, root.transform, materialBindings.Values);
+                AssetDatabase.AddObjectToAsset(animation, controller);
+                return animation;
+            }
+
+            var neutral = machine.AddState("Neutral");
+            neutral.motion = MakeClip("Face Neutral", null);
+            neutral.writeDefaultValues = false;
+            machine.defaultState = neutral;
+            var states = new Dictionary<string, AnimatorState>();
+            foreach (var (expression, clip, _) in expressions)
+            {
+                var state = machine.AddState(expression.id);
+                state.motion = MakeClip(expression.name, clip);
+                state.writeDefaultValues = false;
+                states.Add(expression.id, state);
+            }
+
+            void AddTransition(AnimatorState target, params (string name, int value)[] conditions)
+            {
+                var transition = machine.AddAnyStateTransition(target);
+                transition.hasExitTime = false;
+                transition.duration = 0;
+                transition.canTransitionToSelf = false;
+                foreach (var (name, value) in conditions)
+                    transition.AddCondition(AnimatorConditionMode.Equals, value, name);
+            }
+
+            foreach (var (expression, _, value) in expressions)
+                AddTransition(states[expression.id], (ManualFaceParameter, value));
+
+            var gestureMappings = (data.gesturePlan?.mappings ?? new GestureMapping[0])
+                .Select(mapping => (mapping, expression: expressions.FirstOrDefault(entry =>
+                    (mapping.id != null && entry.expression.id == mapping.id) ||
+                    (mapping.preset != null && entry.expression.preset == mapping.preset))))
+                .Where(entry => entry.expression.expression != null).ToArray();
+            if (gestureMappings.Length > 0)
+            {
+                foreach (var parameter in new[] { "GestureLeft", "GestureRight" })
+                    controller.AddParameter(new AnimatorControllerParameter
+                    {
+                        name = parameter, type = AnimatorControllerParameterType.Int, defaultInt = 0
+                    });
+                var mappedValues = new HashSet<int>(gestureMappings.Select(entry => entry.mapping.gesture));
+                foreach (var entry in gestureMappings)
+                {
+                    AddTransition(states[entry.expression.expression.id],
+                        (ManualFaceParameter, 0), ("GestureRight", entry.mapping.gesture));
+                    foreach (var rightValue in Enumerable.Range(0, 8).Where(value => !mappedValues.Contains(value)))
+                        AddTransition(states[entry.expression.expression.id],
+                            (ManualFaceParameter, 0), ("GestureLeft", entry.mapping.gesture), ("GestureRight", rightValue));
+                }
+                foreach (var leftValue in Enumerable.Range(0, 8).Where(value => !mappedValues.Contains(value)))
+                    foreach (var rightValue in Enumerable.Range(0, 8).Where(value => !mappedValues.Contains(value)))
+                        AddTransition(neutral, (ManualFaceParameter, 0),
+                            ("GestureLeft", leftValue), ("GestureRight", rightValue));
+            }
+            else
+            {
+                AddTransition(neutral, (ManualFaceParameter, 0));
+            }
+        }
+
+        // One FX layer per colour zone. The radial menu parameter is the
+        // state's motion time, so turning it rotates the zone colour's hue
+        // away from the initial colour (parameter 0) and back at 1.
+        // Saturation/value rise away from 0 so pale zones still change.
+        private static void AddColorLayer(AnimatorController controller, GameObject root, ColorParameter color)
+        {
+            var machine = new AnimatorStateMachine { name = "Color " + color.label };
+            AssetDatabase.AddObjectToAsset(machine, controller);
+            controller.AddLayer(new AnimatorControllerLayer { name = machine.name, defaultWeight = 1, stateMachine = machine });
+            var clip = new AnimationClip { name = color.name };
+            if (!ColorUtility.TryParseHtmlString(color.color, out var initial))
+                throw new InvalidDataException("Invalid zone colour: " + color.color);
+            Color.RGBToHSV(initial, out var hue, out var saturation, out var value);
+            const int steps = 12;
+            var channels = new[] { new float[steps + 1], new float[steps + 1], new float[steps + 1] };
+            for (var i = 0; i <= steps; i++)
+            {
+                var t = (float)i / steps;
+                var distance = Math.Min(t, 1 - t);
+                var rgb = Color.HSVToRGB((hue + t) % 1,
+                    Math.Max(saturation, Math.Min(0.65f, saturation + distance * 4)),
+                    Math.Max(value, Math.Min(0.85f, value + distance * 2)));
+                channels[0][i] = rgb.r; channels[1][i] = rgb.g; channels[2][i] = rgb.b;
+            }
+            var targets = root.GetComponentsInChildren<Renderer>(true)
+                .Where(renderer => renderer.sharedMaterials.Any(material => material &&
+                    color.materials.Any(name => material.name == name)))
+                .ToArray();
+            if (targets.Length == 0)
+                throw new InvalidDataException("No renderer uses the materials of colour zone " + color.label);
+            foreach (var renderer in targets)
+                for (var channel = 0; channel < 3; channel++)
+                {
+                    var keys = new Keyframe[steps + 1];
+                    for (var i = 0; i <= steps; i++)
+                    {
+                        var before = channels[channel][Math.Max(0, i - 1)];
+                        var after = channels[channel][Math.Min(steps, i + 1)];
+                        var slope = (after - before) * steps / (i == 0 || i == steps ? 1 : 2);
+                        keys[i] = new Keyframe((float)i / steps, channels[channel][i], slope, slope);
+                    }
+                    BindCurve(clip, root.transform, renderer.transform, renderer.GetType(),
+                        "material._ZoneColor" + color.index + "." + "rgb"[channel], new AnimationCurve(keys));
+                }
+            AssetDatabase.AddObjectToAsset(clip, controller);
+            var state = machine.AddState(clip.name);
+            state.motion = clip;
+            state.writeDefaultValues = false;
+            state.timeParameterActive = true;
+            state.timeParameter = color.name;
+            machine.defaultState = state;
+        }
+
+        private static void ValidateMaterialAnimationBindings(AnimationClip clip, Transform root,
+            IEnumerable<FaceMaterialBinding> bindings)
+        {
+            var curves = AnimationUtility.GetCurveBindings(clip);
+            foreach (var target in bindings)
+            {
+                var path = AnimationUtility.CalculateTransformPath(target.renderer.transform, root);
+                var prefix = target.materialIndex == 0 ? "material." : "[" + target.materialIndex + "].";
+                var expected = prefix + target.propertyName;
+                var matches = curves.Where(binding => binding.path == path &&
+                    binding.type == typeof(Renderer) &&
+                    binding.propertyName.StartsWith(expected, StringComparison.Ordinal)).ToArray();
+                if (matches.Length == 0)
+                    throw new InvalidDataException("Generated AnimationClip is missing a material curve: " +
+                        path + " / " + expected);
+                if (matches.Any(binding => AnimationUtility.GetEditorCurve(clip, binding) == null))
+                    throw new InvalidDataException("Generated AnimationClip contains an unreadable material curve: " +
+                        path + " / " + expected);
+            }
+        }
+
+        private static void BindMaterialValue(AnimationClip clip, Transform root, Renderer renderer,
+            int materialIndex, string propertyName, ShaderUtil.ShaderPropertyType propertyType, Vector4 value,
+            bool textureTransform = false)
+        {
+            var prefix = materialIndex == 0 ? "material." : "[" + materialIndex + "].";
+            // Material animation bindings belong to Renderer, regardless of
+            // whether the concrete component is MeshRenderer or SkinnedMeshRenderer.
+            void Channel(string suffix, float channel) =>
+                BindCurve(clip, root, renderer.transform, typeof(Renderer), prefix + propertyName + suffix,
+                    AnimationCurve.Constant(0, 1, channel));
+            if (textureTransform)
+            {
+                // Unity animates texture transforms through the texture property path,
+                // not the serialized <texture>_ST vector property name.
+                Channel(".scale.x", value.x); Channel(".scale.y", value.y);
+                Channel(".offset.x", value.z); Channel(".offset.y", value.w);
+            }
+            else if (propertyType == ShaderUtil.ShaderPropertyType.Color)
+            {
+                Channel(".r", value.x); Channel(".g", value.y);
+                Channel(".b", value.z); Channel(".a", value.w);
+            }
+            else if (propertyType == ShaderUtil.ShaderPropertyType.Vector)
+            {
+                Channel(".x", value.x); Channel(".y", value.y);
+                Channel(".z", value.z); Channel(".w", value.w);
+            }
+            else Channel("", value.x);
+        }
+
+        private static void BindCurve(AnimationClip clip, Transform root, Transform target, Type component, string property, AnimationCurve curve)
+        {
+            var binding = EditorCurveBinding.FloatCurve(AnimationUtility.CalculateTransformPath(target, root), component, property);
+            AnimationUtility.SetEditorCurve(clip, binding, curve);
+        }
+
+        private static void Bind(AnimationClip clip, Transform root, Transform target, Type component, string property, float value)
+        {
+            var binding = EditorCurveBinding.FloatCurve(AnimationUtility.CalculateTransformPath(target, root), component, property);
+            AnimationUtility.SetEditorCurve(clip, binding, AnimationCurve.Constant(0, 1f / 60, value));
+        }
+
+
+        // Quest (Android) avatars may only use the VRChat/Mobile shaders
+        // shipped with the SDK; custom shaders are rejected. Appearance is
+        // baked into the textures at export time, so every material moves
+        // to a mobile shader keeping its main texture and colour, outline
+        // material slots are dropped (mobile toon has no outline pass),
+        // and textures are capped at 512 with an ASTC Android override to
+        // fit the mobile texture-memory budget. Transparent materials use
+        // Standard Lite, which keeps alpha blending; the rest use Toon Lit.
+        private static void WriteQuestAudit(GameObject root, string folder)
+        {
+            var renderers = root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Where(renderer => renderer && renderer.sharedMesh).ToArray();
+            long triangles = renderers.Sum(renderer => Enumerable.Range(0, renderer.sharedMesh.subMeshCount)
+                .Sum(index => (long)renderer.sharedMesh.GetIndexCount(index) / 3));
+            var bones = renderers.SelectMany(renderer => renderer.bones)
+                .Where(bone => bone).Distinct().Count();
+            var physBones = root.GetComponentsInChildren<VRCPhysBone>(true).Length;
+            var colliders = root.GetComponentsInChildren<VRCPhysBoneCollider>(true).Length;
+            var warnings = new List<string>();
+            if (triangles > 20000) warnings.Add("Triangles exceed the 20,000 mobile Poor threshold.");
+            if (renderers.Length > 2) warnings.Add("Skinned Mesh Renderers exceed the mobile limit of 2.");
+            if (bones > 150) warnings.Add("Bones exceed the 150 mobile Poor threshold.");
+            if (physBones > 8) warnings.Add("PhysBone components exceed the mobile limit of 8.");
+            if (colliders > 16) warnings.Add("PhysBone colliders exceed the mobile limit of 16.");
+
+            var report = new StringBuilder();
+            report.AppendLine("MetaRoom Quest avatar audit");
+            report.AppendLine("This is a static preflight report, not a VRChat SDK Performance Rank result.");
+            report.AppendLine("Triangles: " + triangles);
+            report.AppendLine("Skinned Mesh Renderers: " + renderers.Length);
+            report.AppendLine("Distinct skinned bones: " + bones);
+            report.AppendLine("PhysBone components: " + physBones);
+            report.AppendLine("PhysBone colliders: " + colliders);
+            report.AppendLine("Affected PhysBone transforms and collision checks: not computed");
+            report.AppendLine();
+            report.AppendLine(warnings.Count == 0 ? "No checked thresholds exceeded." :
+                "Warnings:\n- " + string.Join("\n- ", warnings));
+            var path = folder + "/QuestAudit.txt";
+            File.WriteAllText(Path.Combine(Application.dataPath, path.Substring("Assets/".Length)), report.ToString());
+            AssetDatabase.ImportAsset(path);
+            foreach (var warning in warnings) Debug.LogWarning("MetaRoom Quest audit: " + warning);
+            Debug.Log("MetaRoom Quest audit:\n" + report);
+        }
+
+        private static void SetupQuestMaterials(GameObject root, string folder)
+        {
+            var toon = Shader.Find("VRChat/Mobile/Toon Lit");
+            var lite = Shader.Find("VRChat/Mobile/Standard Lite");
+            if (!toon || !lite)
+                throw new InvalidDataException(
+                    "VRChat mobile shaders are missing. Install the VRChat Avatars SDK (VRChat/Mobile/Toon Lit, VRChat/Mobile/Standard Lite).");
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                var materials = renderer.sharedMaterials
+                    .Where(material => material && !material.name.EndsWith(" (Outline)")).ToArray();
+                foreach (var material in materials)
+                {
+                    var mainTex = material.HasProperty("_MainTex") ? material.GetTexture("_MainTex") : null;
+                    var color = material.HasProperty("_Color") ? material.GetColor("_Color") : Color.white;
+                    var cutoff = material.HasProperty("_Cutoff") ? material.GetFloat("_Cutoff") : 0.5f;
+                    var blend = material.HasProperty("_BlendMode") ? material.GetFloat("_BlendMode")
+                        : material.renderQueue >= 3000 ? 2 : material.renderQueue >= 2450 ? 1 : 0;
+                    var queue = material.renderQueue;
+                    material.shader = blend >= 2 ? lite : toon;
+                    material.renderQueue = queue;
+                    if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", mainTex);
+                    if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+                    if (material.HasProperty("_Cutoff")) material.SetFloat("_Cutoff", cutoff);
+                    EditorUtility.SetDirty(material);
+                }
+                renderer.sharedMaterials = materials;
+            }
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { folder }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!(AssetImporter.GetAtPath(path) is TextureImporter importer)) continue;
+                importer.maxTextureSize = 512;
+                importer.npotScale = TextureImporterNPOTScale.ToNearest;
+                importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+                {
+                    name = "Android", overridden = true, maxTextureSize = 512,
+                    format = TextureImporterFormat.ASTC_6x6
+                });
+                importer.SaveAndReimport();
+            }
+        }
+
+        // Colour zones share material textures, so per-zone colour needs the
+        // mask in the shader: the exported texture is neutral shade, and each
+        // zone is multiplied by its _ZoneColor<index> material colour.
+        private static void WarnMToonCompatibility(Material material)
+        {
+            if (!material || material.shader == null ||
+                material.shader.name.IndexOf("MToon", StringComparison.OrdinalIgnoreCase) < 0) return;
+
+            Debug.LogWarning("MetaRoom VRChat export converts the MToon surface material '" +
+                material.name + "' to MetaRoom/ZoneColor. Basic Normal, Emission, Shade, Rim, Sphere Add " +
+                "and UV Animation properties are transferred, but the complete MToon lighting model is not. " +
+                "The separate UniVRM outline companion is retained.");
+        }
+
+        private static void SetupZoneMaterials(GameObject root, Input data, string folder)
+        {
+            var shaders = new Dictionary<string, Shader>();
+            var materials = root.GetComponentsInChildren<Renderer>(true)
+                .SelectMany(renderer => renderer.sharedMaterials)
+                .Where(material => material)
+                .GroupBy(material => material.name)
+                .ToDictionary(group => group.Key, group => group.ToArray());
+            foreach (var entry in data.materials)
+            {
+                // UniVRM imports MToon outlines as a separate companion material.
+                // Keep it on its original MToon shader; only the surface material
+                // needs the zone mask. Replacing both loses MToon's outline pass.
+                var targets = materials
+                    .Where(pair => pair.Key == entry.name)
+                    .SelectMany(pair => pair.Value).Distinct().ToArray();
+                if (targets.Length == 0)
+                    throw new InvalidDataException("Avatar material is missing: " + entry.name);
+                var maskPath = folder + "/Mask-" + entry.name + ".png";
+                File.WriteAllBytes(Path.Combine(Application.dataPath, maskPath.Substring("Assets/".Length)),
+                    Convert.FromBase64String(entry.mask));
+                AssetDatabase.ImportAsset(maskPath);
+                var importer = (TextureImporter)AssetImporter.GetAtPath(maskPath);
+                importer.sRGBTexture = false;
+                importer.mipmapEnabled = false;
+                importer.filterMode = FilterMode.Point;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.npotScale = TextureImporterNPOTScale.None;
+                importer.SaveAndReimport();
+                var mask = AssetDatabase.LoadAssetAtPath<Texture2D>(maskPath);
+                foreach (var material in targets)
+                {
+                    var blend = material.HasProperty("_BlendMode") ? material.GetFloat("_BlendMode")
+                        : material.renderQueue >= 3000 ? 2 : material.renderQueue >= 2450 ? 1 : 0;
+                    var variant = blend >= 2 ? "Transparent" : blend >= 1 ? "Cutout" : "Opaque";
+                    if (!shaders.TryGetValue(variant, out var shader))
+                        shaders[variant] = shader = WriteZoneShader(folder, variant);
+                    var mainTex = material.HasProperty("_MainTex") ? material.GetTexture("_MainTex") : null;
+                    var mainTexScale = material.HasProperty("_MainTex") ? material.GetTextureScale("_MainTex") : Vector2.one;
+                    var mainTexOffset = material.HasProperty("_MainTex") ? material.GetTextureOffset("_MainTex") : Vector2.zero;
+                    var baseColor = material.HasProperty("_Color") ? material.GetColor("_Color") : Color.white;
+                    var bumpMap = material.HasProperty("_BumpMap") ? material.GetTexture("_BumpMap") : null;
+                    var bumpScale = material.HasProperty("_BumpScale") ? material.GetFloat("_BumpScale") : 1f;
+                    var emissionMap = material.HasProperty("_EmissionMap") ? material.GetTexture("_EmissionMap") : null;
+                    var emissionColor = material.HasProperty("_EmissionColor") ? material.GetColor("_EmissionColor") : Color.black;
+                    var shadeTexture = material.HasProperty("_ShadeTexture") ? material.GetTexture("_ShadeTexture") : null;
+                    var shadeColor = material.HasProperty("_ShadeColor") ? material.GetColor("_ShadeColor") : Color.white;
+                    var rimTexture = material.HasProperty("_RimTexture") ? material.GetTexture("_RimTexture") : null;
+                    var sphereAdd = material.HasProperty("_SphereAdd") ? material.GetTexture("_SphereAdd") : null;
+                    var uvAnimMask = material.HasProperty("_UvAnimMaskTexture")
+                        ? material.GetTexture("_UvAnimMaskTexture") : null;
+                    if (!uvAnimMask) uvAnimMask = Texture2D.whiteTexture;
+                    var uvAnimScrollX = material.HasProperty("_UvAnimScrollX") ? material.GetFloat("_UvAnimScrollX") : 0f;
+                    var uvAnimScrollY = material.HasProperty("_UvAnimScrollY") ? material.GetFloat("_UvAnimScrollY") : 0f;
+                    var uvAnimRotation = material.HasProperty("_UvAnimRotation") ? material.GetFloat("_UvAnimRotation") : 0f;
+                    var rimColor = material.HasProperty("_RimColor") ? material.GetColor("_RimColor") : Color.black;
+                    var rimFresnelPower = material.HasProperty("_RimFresnelPower") ? material.GetFloat("_RimFresnelPower") : 1f;
+                    var rimLift = material.HasProperty("_RimLift") ? material.GetFloat("_RimLift") : 0f;
+                    var rimLightingMix = material.HasProperty("_RimLightingMix") ? material.GetFloat("_RimLightingMix") : 0f;
+                    var cutoff = material.HasProperty("_Cutoff") ? material.GetFloat("_Cutoff") : 0.5f;
+                    var cull = material.HasProperty("_CullMode") ? material.GetFloat("_CullMode") : 2;
+                    var queue = material.renderQueue;
+                    WarnMToonCompatibility(material);
+                    material.shader = shader;
+                    material.renderQueue = queue;
+                    material.SetTexture("_MainTex", mainTex);
+                    material.SetTextureScale("_MainTex", mainTexScale);
+                    material.SetTextureOffset("_MainTex", mainTexOffset);
+                    material.SetTexture("_MaskTex", mask);
+                    material.SetColor("_Color", baseColor);
+                    material.SetTexture("_BumpMap", bumpMap);
+                    material.SetFloat("_BumpScale", bumpScale);
+                    material.SetTexture("_EmissionMap", emissionMap);
+                    material.SetColor("_EmissionColor", emissionColor);
+                    material.SetTexture("_ShadeTexture", shadeTexture);
+                    material.SetColor("_ShadeColor", shadeColor);
+                    material.SetTexture("_RimTexture", rimTexture);
+                    material.SetTexture("_SphereAdd", sphereAdd);
+                    material.SetTexture("_UvAnimMaskTexture", uvAnimMask);
+                    material.SetFloat("_UvAnimScrollX", uvAnimScrollX);
+                    material.SetFloat("_UvAnimScrollY", uvAnimScrollY);
+                    material.SetFloat("_UvAnimRotation", uvAnimRotation);
+                    material.SetColor("_RimColor", rimColor);
+                    material.SetFloat("_RimFresnelPower", rimFresnelPower);
+                    material.SetFloat("_RimLift", rimLift);
+                    material.SetFloat("_RimLightingMix", rimLightingMix);
+                    material.SetFloat("_Cutoff", cutoff);
+                    material.SetFloat("_CullMode", cull);
+                    material.SetColor("_ZoneColor0", Color.white);
+                    foreach (var zone in entry.zones)
+                    {
+                        if (!ColorUtility.TryParseHtmlString(zone.color, out var zoneColor))
+                            throw new InvalidDataException("Invalid zone colour: " + zone.color);
+                        material.SetColor("_ZoneColor" + zone.index, zoneColor);
+                    }
+                    EditorUtility.SetDirty(material);
+                }
+            }
+        }
+
+        private static Shader WriteZoneShader(string folder, string variant)
+        {
+            var properties = new StringBuilder();
+            var uniforms = new StringBuilder();
+            var zoneColors = new StringBuilder();
+            for (var i = 0; i <= 32; i++)
+            {
+                properties.AppendLine($"        _ZoneColor{i} (\"Zone {i}\", Color) = (1,1,1,1)");
+                uniforms.AppendLine($"        fixed4 _ZoneColor{i};");
+                if (i > 0) zoneColors.AppendLine($"            if (index == {i}) return _ZoneColor{i};");
+            }
+            var pragma = variant == "Transparent" ? "surface surf Toon alpha:fade"
+                : variant == "Cutout" ? "surface surf Toon alphatest:_Cutoff" : "surface surf Toon";
+            var tags = variant == "Transparent" ? "\"RenderType\"=\"Transparent\" \"Queue\"=\"Transparent\""
+                : variant == "Cutout" ? "\"RenderType\"=\"TransparentCutout\"" : "\"RenderType\"=\"Opaque\"";
+            var text = $@"Shader ""MetaRoom/ZoneColor{variant}""
+{{
+    Properties
+    {{
+        _MainTex (""Texture"", 2D) = ""white"" {{}}
+        _MaskTex (""Zone Mask"", 2D) = ""black"" {{}}
+        _Color (""Color"", Color) = (1,1,1,1)
+        _BumpMap (""Normal Map"", 2D) = ""bump"" {{}}
+        _BumpScale (""Normal Scale"", Float) = 1
+        _EmissionMap (""Emission Map"", 2D) = ""black"" {{}}
+        _EmissionColor (""Emission Color"", Color) = (0,0,0,1)
+        _ShadeTexture (""Shade Texture"", 2D) = ""white"" {{}}
+        _ShadeColor (""Shade Color"", Color) = (1,1,1,1)
+        _RimTexture (""Rim Texture"", 2D) = ""white"" {{}}
+        _SphereAdd (""Sphere Add / MatCap"", 2D) = ""black"" {{}}
+        _UvAnimMaskTexture (""UV Animation Mask"", 2D) = ""white"" {{}}
+        _UvAnimScrollX (""UV Animation Scroll X"", Float) = 0
+        _UvAnimScrollY (""UV Animation Scroll Y"", Float) = 0
+        _UvAnimRotation (""UV Animation Rotation"", Float) = 0
+        _RimColor (""Rim Color"", Color) = (0,0,0,1)
+        _RimFresnelPower (""Rim Fresnel Power"", Float) = 1
+        _RimLift (""Rim Lift"", Float) = 0
+        _RimLightingMix (""Rim Lighting Mix"", Range(0,1)) = 0
+        _Cutoff (""Alpha Cutoff"", Range(0,1)) = 0.5
+        [Enum(Off,0,Front,1,Back,2)] _CullMode (""Cull Mode"", Float) = 2
+{properties}    }}
+    SubShader
+    {{
+        Tags {{ {tags} }}
+        Cull [_CullMode]
+        CGPROGRAM
+        #pragma {pragma} fullforwardshadows
+        #pragma target 3.0
+        sampler2D _MainTex;
+        sampler2D _MaskTex;
+        sampler2D _BumpMap;
+        sampler2D _EmissionMap;
+        sampler2D _ShadeTexture;
+        sampler2D _RimTexture;
+        sampler2D _SphereAdd;
+        sampler2D _UvAnimMaskTexture;
+        float _UvAnimScrollX;
+        float _UvAnimScrollY;
+        float _UvAnimRotation;
+        fixed4 _Color;
+        fixed4 _EmissionColor;
+        fixed4 _ShadeColor;
+        fixed4 _RimColor;
+        half _RimFresnelPower;
+        half _RimLift;
+        half _RimLightingMix;
+        half _BumpScale;
+        float _Cutoff;
+{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; float2 uv_RimTexture; float3 viewDir; }};
+        struct SurfaceOutputToon
+        {{
+            fixed3 Albedo;
+            fixed3 Normal;
+            fixed3 Emission;
+            half Alpha;
+            fixed3 Shade;
+        }};
+        float2 AnimateMToonUv(float2 uv, float mask)
+        {{
+            // MToon stores rotation speed in turns per second.
+            const float TwoPi = 6.28318530718;
+            float angle = _UvAnimRotation * TwoPi * _Time.y * mask;
+            float sine = sin(angle);
+            float cosine = cos(angle);
+            float2 centered = uv - 0.5;
+            float2 rotated = float2(
+                centered.x * cosine + centered.y * sine,
+                -centered.x * sine + centered.y * cosine);
+            return rotated + 0.5 + float2(_UvAnimScrollX, _UvAnimScrollY) * _Time.y * mask;
+        }}
+        fixed4 ZoneColor(float value)
+        {{
+            int index = (int)round(value * 255.0);
+{zoneColors}            return fixed4(1,1,1,1);
+        }}
+        half4 LightingToon(SurfaceOutputToon s, half3 lightDir, half atten)
+        {{
+            half toon = smoothstep(0.0, 0.1, dot(s.Normal, lightDir));
+            half3 shade = lerp(s.Shade, fixed3(1,1,1), toon);
+            half4 c;
+            c.rgb = s.Albedo * shade * _LightColor0.rgb * atten;
+            c.a = s.Alpha;
+            return c;
+        }}
+        void LightingToon_GI(SurfaceOutputToon s, UnityGIInput data, inout UnityGI gi)
+        {{
+            gi = UnityGlobalIllumination(data, 1.0, s.Normal);
+        }}
+        void surf(Input IN, inout SurfaceOutputToon o)
+        {{
+            half uvAnimationMask = tex2D(_UvAnimMaskTexture, IN.uv_MainTex).b;
+            float2 mainUv = AnimateMToonUv(IN.uv_MainTex, uvAnimationMask);
+            float2 bumpUv = AnimateMToonUv(IN.uv_BumpMap, uvAnimationMask);
+            float2 emissionUv = AnimateMToonUv(IN.uv_EmissionMap, uvAnimationMask);
+            float2 shadeUv = AnimateMToonUv(IN.uv_ShadeTexture, uvAnimationMask);
+            float2 rimUv = AnimateMToonUv(IN.uv_RimTexture, uvAnimationMask);
+            fixed4 main = tex2D(_MainTex, mainUv);
+            fixed4 mask = tex2D(_MaskTex, IN.uv_MainTex);
+            fixed3 zone = lerp(ZoneColor(mask.r).rgb, ZoneColor(mask.g).rgb, mask.b);
+            o.Albedo = main.rgb * zone * _Color.rgb;
+            o.Normal = UnpackScaleNormal(tex2D(_BumpMap, bumpUv), _BumpScale);
+            o.Emission = tex2D(_EmissionMap, emissionUv).rgb * _EmissionColor.rgb;
+            o.Shade = tex2D(_ShadeTexture, shadeUv).rgb * _ShadeColor.rgb;
+            half fresnel = pow(saturate(1.0 - dot(normalize(o.Normal), normalize(IN.viewDir)) + _RimLift),
+                max(0.01, _RimFresnelPower));
+            float3 worldNormal = WorldNormalVector(IN, o.Normal);
+            half lighting = smoothstep(0.0, 0.1, dot(normalize(worldNormal), normalize(_WorldSpaceLightPos0.xyz)));
+            half rimLight = lerp(1.0, lighting, saturate(_RimLightingMix));
+            o.Emission += tex2D(_RimTexture, rimUv).rgb * _RimColor.rgb * fresnel * rimLight;
+            half3 worldNormalForMatcap = normalize(WorldNormalVector(IN, o.Normal));
+            half3 viewNormalForMatcap = normalize(mul((float3x3)UNITY_MATRIX_V, worldNormalForMatcap));
+            half2 matcapUv = viewNormalForMatcap.xy * 0.5 + 0.5;
+            o.Emission += tex2D(_SphereAdd, matcapUv).rgb;
+            o.Alpha = main.a * _Color.a;
+        }}
+        ENDCG
+    }}
+    FallBack ""Diffuse""
+}}
+";
+            var path = folder + "/ZoneColor" + variant + ".shader";
+            File.WriteAllText(Path.Combine(Application.dataPath, path.Substring("Assets/".Length)), text);
+            AssetDatabase.ImportAsset(path);
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
+            if (!shader) throw new InvalidDataException("Could not create the zone colour shader.");
+            return shader;
+        }
+
+        private static Menu BuildMenus(Input input, string folder)
+        {
+            Control Link(string label, Menu target) => new Control { name = label, type = Control.ControlType.SubMenu, subMenu = target };
+            Control Toggle(string label, string parameter, int value) => new Control
+            {
+                name = label, type = Control.ControlType.Toggle, value = value,
+                parameter = new Control.Parameter { name = parameter }
+            };
+            Menu Page(Control[] controls)
+            {
+                var asset = ScriptableObject.CreateInstance<Menu>();
+                asset.controls = (controls.Length <= 8 ? controls :
+                    controls.Take(7).Append(Link("…", Page(controls.Skip(7).ToArray())))).ToList();
+                AssetDatabase.CreateAsset(asset, AssetDatabase.GenerateUniqueAssetPath(folder + "/Expressions.asset"));
+                return asset;
+            }
+            if (input.quest) return Page(new Control[0]);
+            var root = input.parameters.Where(parameter => !parameter.toggle).Select(parameter => Link(parameter.label,
+                Page(parameter.items.Select((item, index) => Toggle(item.label, parameter.name,
+                    parameter.name == ManualFaceParameter ? index + 1 : index)).ToArray()))).ToList();
+            var parts = input.parameters.Where(parameter => parameter.toggle)
+                .Select(parameter => Toggle(parameter.label, parameter.name, 1)).ToArray();
+            if (parts.Length > 0) root.Add(Link("Parts / パーツ", Page(parts)));
+            var colors = (input.colors ?? new ColorParameter[0]).Select(color => new Control
+            {
+                name = color.label, type = Control.ControlType.RadialPuppet,
+                parameter = new Control.Parameter { name = color.name }
+            }).ToArray();
+            if (colors.Length > 0) root.Add(Link("Colors / 色", Page(colors)));
+            return Page(root.ToArray());
+        }
+    }
+}
