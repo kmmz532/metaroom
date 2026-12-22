@@ -437,6 +437,13 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       cutGeometry.boundingSphere = originalGeometry.boundingSphere?.clone() ?? null;
     }
     hair.geometry = wanted ? cutGeometry : originalGeometry;
+    console.warn('[bangs] apply', wanted, {
+      material: [hair.material].flat().map((material) => material.name),
+      groups: hair.geometry.groups,
+      index: hair.geometry.index?.count,
+      visible: hair.visible,
+      layers: hair.layers.mask
+    });
     hair.frustumCulled = false;
     for (const material of [hair.material].flat()) material.needsUpdate = true;
     hair.updateMorphTargets();

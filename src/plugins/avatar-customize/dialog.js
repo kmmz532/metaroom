@@ -262,6 +262,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     return true;
   };
   const onPaintDown = (event) => {
+    console.warn('[paint] down', shown === paintPanel, event.button, event.target?.className);
     if (shown !== paintPanel || event.button !== 0) return;
     if (event.target.closest?.('.side-dialog, button, input')) return;
     if (paintAt(event)) {
