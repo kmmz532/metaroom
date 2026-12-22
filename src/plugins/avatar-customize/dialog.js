@@ -342,22 +342,23 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target })
     const distance = from.distanceTo(centre);
     const ray = new THREE.Raycaster(from, centre.clone().sub(from).normalize(), 0, distance - 0.3);
     ray.camera = view.camera;
-    // 近くのメッシュだけ判定する（全シーン判定は重い）
+    // 三角形判定ではなく境界球で判定する（家具・壁を隠すには十分）
     if (!hiddenOccluders.meshes) {
       hiddenOccluders.meshes = [];
-      scene.traverse((object) => { if (object.isMesh) hiddenOccluders.meshes.push(object); });
+      scene.traverse((object) => { if (object.isMesh && object.geometry) hiddenOccluders.meshes.push(object); });
     }
-    const near = hiddenOccluders.meshes.filter((object) => {
-      const at = new THREE.Vector3();
-      object.getWorldPosition(at);
-      return at.distanceTo(centre) < distance + 2;
-    });
     const now = new Set();
-    for (const hit of ray.intersectObjects(near, false)) {
-      let node = hit.object;
+    const sphere = new THREE.Sphere();
+    for (const object of hiddenOccluders.meshes) {
+      if (!object.visible && !hiddenOccluders.has(object)) continue;
+      let node = object;
       let own = false;
       while (node) { if (node === avatar.root) { own = true; break; } node = node.parent; }
-      if (!own && hit.object.visible) now.add(hit.object);
+      if (own) continue;
+      if (!object.geometry.boundingSphere) object.geometry.computeBoundingSphere();
+      sphere.copy(object.geometry.boundingSphere).applyMatrix4(object.matrixWorld);
+      if (sphere.center.distanceTo(centre) > distance + sphere.radius) continue;
+      if (ray.ray.intersectsSphere(sphere)) now.add(object);
     }
     for (const object of hiddenOccluders) if (!now.has(object)) { object.visible = true; hiddenOccluders.delete(object); }
     for (const object of now) { object.visible = false; hiddenOccluders.add(object); }
