@@ -1,5 +1,9 @@
 $ErrorActionPreference = "Stop"
 
+param(
+    [string]$ProjectPath
+)
+
 $localAppData = [Environment]::GetFolderPath("LocalApplicationData")
 $vccRoot = Join-Path $localAppData "VRChatCreatorCompanion"
 $sourceTemplate = Join-Path $vccRoot "VRCTemplates\Avatar"
@@ -12,6 +16,32 @@ if (-not (Test-Path $sourceTemplate -PathType Container)) {
 }
 if (-not (Test-Path $exporterSource -PathType Leaf)) {
     throw "Metaroom exporter source was not found next to this installer: $exporterSource"
+}
+
+if (-not [string]::IsNullOrWhiteSpace($ProjectPath)) {
+    $projectRoot = (Resolve-Path -LiteralPath $ProjectPath).Path
+    $manifestPath = Join-Path $projectRoot "Packages\manifest.json"
+    if (-not (Test-Path $manifestPath -PathType Leaf)) {
+        throw "This folder is not a Unity project (Packages/manifest.json is missing): $projectRoot"
+    }
+
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    if ($null -eq $manifest.dependencies) {
+        $manifest | Add-Member -MemberType NoteProperty -Name dependencies -Value ([pscustomobject]@{})
+    }
+    $manifest.dependencies | Add-Member -MemberType NoteProperty -Name "com.vrmc.gltf" -Value "https://github.com/vrm-c/UniVRM.git?path=/Assets/UniGLTF#v0.128.1" -Force
+    $manifest.dependencies | Add-Member -MemberType NoteProperty -Name "com.vrmc.univrm" -Value "https://github.com/vrm-c/UniVRM.git?path=/Assets/VRM#v0.128.1" -Force
+    [IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 100), [Text.UTF8Encoding]::new($false))
+
+    $editorFolder = Join-Path $projectRoot "Assets\Editor"
+    New-Item -ItemType Directory -Force -Path $editorFolder | Out-Null
+    Copy-Item -LiteralPath $exporterSource -Destination (Join-Path $editorFolder "MetaroomVrcExporter.cs") -Force
+
+    Write-Host ""
+    Write-Host "Metaroom exporter installed into the existing Unity project."
+    Write-Host "Project: $projectRoot"
+    Write-Host "Open or restart Unity so it can resolve UniVRM 0.128.1 and compile the exporter."
+    exit 0
 }
 
 New-Item -ItemType Directory -Force -Path $templatesRoot | Out-Null
@@ -54,3 +84,4 @@ Write-Host "Metaroom Avatar template installed successfully."
 Write-Host "Template folder: $templatePath"
 Write-Host "Restart VRChat Creator Companion and create a project using 'Metaroom Avatar Project'."
 Write-Host "The template includes the VRChat Avatar SDK requirements and installs UniVRM through the project manifest."
+Write-Host "For an existing project, rerun this script with -ProjectPath <UnityProjectFolder>."
