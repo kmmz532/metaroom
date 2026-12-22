@@ -88,7 +88,7 @@ export function createSitting({
   // 床に座る。その場で、今の向きのまま腰を下ろす
   function sitOnFloor({ faceYaw = actor.rotation.y, back = 0.08 } = {}) {
     // 空中では座らない（着地までジャンプの処理が高さを動かすため）
-    const floorY = movement.getSupportHeight?.(actor.position, 0.12) ?? spatial?.getCurrentSurface()?.y ?? 0;
+    const floorY = movement.getSupportHeight?.(actor.position, 0.12) ?? spatial?.getCurrentSupport()?.y ?? 0;
     if (movement.jumping() || !canSit(null) || Math.abs(actor.position.y - floorY) > 0.12) return null;
     const fromProne = movement.isProne();
     if (fromProne) movement.leaveProne();

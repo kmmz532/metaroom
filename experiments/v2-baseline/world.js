@@ -61,10 +61,10 @@ export function createBaselineWorld(scene = new THREE.Scene(), runtime = createB
   box('lab', 'upper-rail-west', -4.55, -4.4, 3, 4, -5, -1, 0x475569, { solid: true });
   box('lab', 'upper-rail-front', -4.5, 2.5, 3, 4, -1.1, -1, 0x475569, { solid: true });
   // Two identical seats at the same XZ on different floors.
-  for (const [floorY, surfaceId] of [[0, 'lab-floor'], [3, 'lab-deck']]) {
+  for (const [floorY, supportId] of [[0, 'lab-floor'], [3, 'lab-deck']]) {
     const id = floorY ? 'upper-seat' : 'ground-seat';
     box('lab', id, -2.45, -1.55, floorY, floorY + .45, -3.35, -2.65, 0x36816d, { solid: true });
-    areas.lab.seats.push({ x: -2, z: -3, wz: -3, seatY: floorY + .45, floorY, surfaceId, faceYaw: 0, approachDistance: .65, label: id });
+    areas.lab.seats.push({ x: -2, z: -3, wz: -3, seatY: floorY + .45, floorY, supportId, faceYaw: 0, approachDistance: .65, label: id });
   }
   // A large face, a small switch behind the dividing wall, and a crate.
   const board = box('lab', 'board', -4.4, -.4, .5, 1.7, 5.15, 5.25, 0x244256, { solid: true });

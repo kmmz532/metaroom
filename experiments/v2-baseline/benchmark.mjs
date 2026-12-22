@@ -52,7 +52,7 @@ const result = {
   environment: { node: process.version, platform: platform(), release: release(), arch: arch(), cpu: cpus()[0]?.model },
   objects: { colliders: world.areas.lab.colliders.length, surfaces: world.areas.lab.supports.length, seats: world.areas.lab.seats.length },
   operations: {
-    surface: measure(() => spatial.getCurrentSurface()?.y ?? 0),
+    surface: measure(() => spatial.getCurrentSupport()?.y ?? 0),
     action: measure(() => interaction.find() ? 1 : 0),
     collision: measure(() => { movement.resolveCollisions(actor.position, actor.position.y); return actor.position.x; }),
     doorAction: measure(() => {
@@ -65,7 +65,7 @@ const result = {
   stairs: { finalPosition: climbBaselineStairs(createHeadlessBaseline()), expectedY: 3 },
   observations: Object.fromEntries(Object.entries(PROBES).slice(0, 7).map(([id, pos]) => {
     actor.position.set(...pos);
-    return [id, { surface: spatial.getCurrentSurface()?.id ?? null, action: interaction.find()?.name ?? null }];
+    return [id, { surface: spatial.getCurrentSupport()?.id ?? null, action: interaction.find()?.name ?? null }];
   }))
 };
 process.stdout.write(JSON.stringify(result, null, 2) + '\n');

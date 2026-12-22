@@ -8,7 +8,7 @@ test('baseline picks the correct floor and seat with overlapping XZ', () => {
   const { actor, spatial, interaction, world } = createHeadlessBaseline();
   for (const [probe, id] of [['groundSeat', 'lab-floor'], ['upperSeat', 'lab-deck']]) {
     actor.position.set(...PROBES[probe]);
-    assert.equal(spatial.getCurrentSurface().id, id);
+    assert.equal(spatial.getCurrentSupport().id, id);
     assert.deepEqual(world.areas.lab.seats.map(seat => spatial.canReachSeat(seat)), [id === 'lab-floor', id === 'lab-deck']);
     assert.equal(interaction.find()?.name, id === 'lab-floor' ? 'ground-seat' : 'upper-seat');
   }
@@ -138,11 +138,11 @@ test('baseline normal walking reaches the upper floor and returns by the stairs'
   const baseline = createHeadlessBaseline();
   const [, y] = climbBaselineStairs(baseline);
   assert.ok(y >= 2.95);
-  assert.equal(baseline.spatial.getCurrentSurface()?.id, 'lab-deck');
+  assert.equal(baseline.spatial.getCurrentSupport()?.id, 'lab-deck');
   for (let tick = 0; tick < 550; tick++) {
     baseline.movement.updateCrouchJump(1 / 60);
     baseline.movement.updatePlayerMovement(1 / 60, { forward: 1, right: 0, speed: 1 });
   }
   assert.ok(Math.abs(baseline.actor.position.y) < 1e-6);
-  assert.equal(baseline.spatial.getCurrentSurface()?.id, 'lab-floor');
+  assert.equal(baseline.spatial.getCurrentSupport()?.id, 'lab-floor');
 });

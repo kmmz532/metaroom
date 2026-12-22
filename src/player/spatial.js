@@ -1,6 +1,6 @@
 // 共通の床面・支持面問い合わせ。プレイヤー、NPC、インタラクションで同じ空間情報を使う。
 //
-// Surface 定義:
+// support 定義:
 // { id, minX, maxX, minZ, maxZ, topY } または
 // { id, contains(position), heightAt(position) }
 //
@@ -10,26 +10,26 @@ import { coversXZ } from '../physics/collision.js';
 // 既存の world.supports() の { minX, maxX, minZ, maxZ, topY } もそのまま利用できる。
 const EPSILON = 1e-6;
 
-function containsXZ(position, surface, contactRadius = 0) {
-  if (typeof surface.contains === 'function') return Boolean(surface.contains(position));
-  if (!Number.isFinite(surface.minX) || !Number.isFinite(surface.maxX) ||
-      !Number.isFinite(surface.minZ) || !Number.isFinite(surface.maxZ)) return false;
-  const reach = typeof surface.heightAt === 'function' ? 0 : contactRadius;
-  if (surface.round) return coversXZ(position, surface, reach + EPSILON);
+function containsXZ(position, support, contactRadius = 0) {
+  if (typeof support.contains === 'function') return Boolean(support.contains(position));
+  if (!Number.isFinite(support.minX) || !Number.isFinite(support.maxX) ||
+      !Number.isFinite(support.minZ) || !Number.isFinite(support.maxZ)) return false;
+  const reach = typeof support.heightAt === 'function' ? 0 : contactRadius;
+  if (support.round) return coversXZ(position, support, reach + EPSILON);
   if (reach === 0) {
-    return position.x >= surface.minX - EPSILON && position.x <= surface.maxX + EPSILON &&
-      position.z >= surface.minZ - EPSILON && position.z <= surface.maxZ + EPSILON;
+    return position.x >= support.minX - EPSILON && position.x <= support.maxX + EPSILON &&
+      position.z >= support.minZ - EPSILON && position.z <= support.maxZ + EPSILON;
   }
-  const dx = Math.max(surface.minX - position.x, 0, position.x - surface.maxX);
-  const dz = Math.max(surface.minZ - position.z, 0, position.z - surface.maxZ);
+  const dx = Math.max(support.minX - position.x, 0, position.x - support.maxX);
+  const dz = Math.max(support.minZ - position.z, 0, position.z - support.maxZ);
   const limit = reach + EPSILON;
   return dx * dx + dz * dz <= limit * limit;
 }
 
-function heightAt(position, surface) {
-  const value = typeof surface.heightAt === 'function'
-    ? surface.heightAt(position)
-    : surface.topY;
+function heightAt(position, support) {
+  const value = typeof support.heightAt === 'function'
+    ? support.heightAt(position)
+    : support.topY;
   return Number.isFinite(value) ? value : null;
 }
 
@@ -38,13 +38,13 @@ export function createSpatialQuery({
   supports = () => [],
   maxStepHeight = 0.12
 } = {}) {
-  function allSurfaces() {
+  function allSupports() {
     return supports?.() ?? [];
   }
 
   const targetPosition = new THREE.Vector3();
 
-  function getSurfaceAt(position, {
+  function getSupportAt(position, {
     maxRise = maxStepHeight,
     maxDrop = Infinity,
     contactRadius = 0,
@@ -54,44 +54,44 @@ export function createSpatialQuery({
     const contact = Number.isFinite(contactRadius) ? Math.max(0, contactRadius) : 0;
     let best = null;
     let bestY = -Infinity;
-    for (const surface of allSurfaces()) {
-      if (!surface || !containsXZ(position, surface, contact)) continue;
-      const y = heightAt(position, surface);
+    for (const support of allSupports()) {
+      if (!support || !containsXZ(position, support, contact)) continue;
+      const y = heightAt(position, support);
       if (y === null || y > position.y + maxRise + EPSILON || y < position.y - maxDrop - EPSILON) continue;
-      if (preferredId !== null && surface.id === preferredId) return { surface, id: surface.id ?? null, y };
+      if (preferredId !== null && support.id === preferredId) return { support, id: support.id ?? null, y };
       if (y > bestY) {
-        best = { surface, id: surface.id ?? null, levelId: surface.levelId ?? null, y };
+        best = { support, id: support.id ?? null, levelId: support.levelId ?? null, y };
         bestY = y;
       }
     }
     return best;
   }
 
-  function getCurrentSurface(options) {
-    return getSurfaceAt(actor?.position, options);
+  function getCurrentSupport(options) {
+    return getSupportAt(actor?.position, options);
   }
 
   function getSupportHeight(position, maxRise = maxStepHeight, contactRadius = 0) {
-    return getSurfaceAt(position, { maxRise, contactRadius })?.y ?? 0;
+    return getSupportAt(position, { maxRise, contactRadius })?.y ?? 0;
   }
 
-  function isSameSurface(a, b, {
+  function isSameSupport(a, b, {
     verticalTolerance = 0.12,
     maxRise = verticalTolerance,
     maxDrop = verticalTolerance
   } = {}) {
-    const left = getSurfaceAt(a, { maxRise, maxDrop });
-    const right = getSurfaceAt(b, { maxRise, maxDrop });
+    const left = getSupportAt(a, { maxRise, maxDrop });
+    const right = getSupportAt(b, { maxRise, maxDrop });
     if (!left || !right) return false;
     if (left.id !== null && right.id !== null) return left.id === right.id ||
       (left.levelId !== null && right.levelId !== null && left.levelId === right.levelId);
-    return left.surface === right.surface || Math.abs(left.y - right.y) <= verticalTolerance;
+    return left.support === right.support || Math.abs(left.y - right.y) <= verticalTolerance;
   }
 
   function canReach(target, {
     horizontalRange = 1.5,
     verticalRange = 1.1,
-    requireSameSurface = true
+    requireSameSupport = true
   } = {}) {
     const origin = actor?.position;
     const point = target?.getWorldPosition
@@ -100,7 +100,7 @@ export function createSpatialQuery({
     if (!origin || !point || ![point.x, point.y, point.z].every(Number.isFinite)) return false;
     if (Math.hypot(point.x - origin.x, point.z - origin.z) > horizontalRange) return false;
     if (Math.abs(point.y - origin.y) > verticalRange) return false;
-    return !requireSameSurface || isSameSurface(origin, point, { verticalTolerance: 0.12, maxRise: verticalRange, maxDrop: verticalRange });
+    return !requireSameSupport || isSameSupport(origin, point, { verticalTolerance: 0.12, maxRise: verticalRange, maxDrop: verticalRange });
   }
 
   function canReachSeat(seat, {
@@ -121,27 +121,27 @@ export function createSpatialQuery({
 
     const seatFloorY = Number.isFinite(seat.floorY)
       ? seat.floorY
-      : Number.isFinite(seat.surfaceY)
-        ? seat.surfaceY
+      : Number.isFinite(seat.supportY)
+        ? seat.supportY
         : seatY - (seat.cushionHeight ?? seatHeight);
     const targetFloorPoint = { x, y: seatFloorY + 0.02, z };
-    const current = getSurfaceAt(origin, { maxRise: 0.12, maxDrop: 0.35 });
-    const target = getSurfaceAt(targetFloorPoint, { maxRise: 0.12, maxDrop: 0.12 });
+    const current = getSupportAt(origin, { maxRise: 0.12, maxDrop: 0.35 });
+    const target = getSupportAt(targetFloorPoint, { maxRise: 0.12, maxDrop: 0.12 });
     // 床面メタデータがある場合は面の同一性を優先。旧形式の部屋では高さ差で互換判定する。
-    if (current && seat.surfaceId !== undefined && seat.surfaceId !== null) return current.id === seat.surfaceId;
+    if (current && seat.supportId !== undefined && seat.supportId !== null) return current.id === seat.supportId;
     if (current && target) {
       if (current.id !== null && target.id !== null) return current.id === target.id ||
         (current.levelId !== null && target.levelId !== null && current.levelId === target.levelId);
-      return current.surface === target.surface || Math.abs(current.y - target.y) <= 0.12;
+      return current.support === target.support || Math.abs(current.y - target.y) <= 0.12;
     }
     return Math.abs((current?.y ?? origin.y) - seatFloorY) <= 0.12;
   }
 
   return {
-    getSurfaceAt,
-    getCurrentSurface,
+    getSupportAt,
+    getCurrentSupport,
     getSupportHeight,
-    isSameSurface,
+    isSameSupport,
     canReach,
     canReachSeat
   };

@@ -13,17 +13,17 @@ test('重なった平面でも現在位置の高さから正しい床面を選�
   const actor = new THREE.Group();
   actor.position.set(0, 3, 0);
   const spatial = createSpatialQuery({ actor, supports: () => floors });
-  assert.equal(spatial.getCurrentSurface().id, 'mezzanine');
+  assert.equal(spatial.getCurrentSupport().id, 'mezzanine');
   actor.position.y = 0;
-  assert.equal(spatial.getCurrentSurface().id, 'ground');
+  assert.equal(spatial.getCurrentSupport().id, 'ground');
 });
 
 test('床面IDで同じ階を判定し、吹き抜け越しの別階を区別する', () => {
   const actor = new THREE.Group();
   actor.position.set(0, 3, 0);
   const spatial = createSpatialQuery({ actor, supports: () => floors });
-  assert.equal(spatial.isSameSurface(actor.position, { x: 2, y: 3, z: 2 }), true);
-  assert.equal(spatial.isSameSurface(actor.position, { x: 2, y: 0, z: 2 }), false);
+  assert.equal(spatial.isSameSupport(actor.position, { x: 2, y: 3, z: 2 }), true);
+  assert.equal(spatial.isSameSupport(actor.position, { x: 2, y: 0, z: 2 }), false);
 });
 
 test('椅子の利用可能性は水平距離だけでなく支持面も確認する', () => {
@@ -68,7 +68,7 @@ test('foot contact can extend to a low adjacent tread without changing exact sur
   const high = { ...tread, id: 'high', topY: 0.3 };
   const spatial = createSpatialQuery({ supports: () => [floors[0], tread, high] });
   const position = { x: 0.91, y: 0, z: 1.5 };
-  assert.equal(spatial.getSurfaceAt(position).id, 'ground');
+  assert.equal(spatial.getSupportAt(position).id, 'ground');
   assert.equal(spatial.getSupportHeight(position, 0.12, 0.12), 0.1);
   assert.equal(spatial.getSupportHeight(position, 0, 0.12), 0);
   assert.equal(spatial.getSupportHeight({ x: 0.91, y: 0, z: 0.91 }, 0.12, 0.12), 0);
