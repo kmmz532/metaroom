@@ -106,12 +106,21 @@ namespace MetaRoom
 
             var root = descriptor.gameObject;
             var platform = EditorUserBuildSettings.activeBuildTarget == BuildTarget.Android
-                ? "Quest / Android" : "PC / Windows";
+                ? "Quest / Android" : "PC / " + EditorUserBuildSettings.activeBuildTarget;
             if (!EditorUtility.DisplayDialog("Metaroom VRChat Upload",
                 "Build and upload '" + root.name + "' for " + platform + "?\n\n" +
                 "The paired PC / Quest version will use the same Blueprint ID.",
                 "Build & Upload", "Cancel")) return;
-            if (!SaveScenesBeforeExport()) return;
+            try
+            {
+                if (!SaveScenesBeforeExport()) return;
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+                EditorUtility.DisplayDialog("Metaroom VRChat Upload", error.Message, "OK");
+                return;
+            }
 
             if (!VRCSdkControlPanel.TryGetBuilder<IVRCSdkAvatarBuilderApi>(out var builder))
             {
