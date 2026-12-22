@@ -166,8 +166,8 @@ export function buildLayout({ x, z, box, material }) {
   const glyph = material(0xc4dce0);
   for (let row = 0; row < 4; row++) {
     for (const column of [0, 1]) {
-      if (column === 0 && row === 1) continue;
       const edgeX = column === 0 ? -5.88 : 17.88;
+      // Room B's plaque sits on the solid wall beside the west-wing doorway.
       const centerZ = -ROOM_SIZE * row + 3.6;
       box(edgeX, 2.62, centerZ, 0.06, 0.42, 0.72, plaque);
       const faceX = edgeX + (column === 0 ? 0.035 : -0.035);
