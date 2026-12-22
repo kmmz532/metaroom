@@ -2,10 +2,11 @@ import { createElement as el } from '../../util.js';
 import { createVrcInput } from './plan.js';
 import { createZip } from './zip.js';
 import exporterSource from './MetaroomVrcExporter.cs?raw';
+import vccTemplateInstaller from './Install-MetaroomVccTemplate.ps1?raw';
 
 const packageManifest = `{
   "name": "com.metaroom.vrchat-exporter",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "displayName": "Metaroom VRChat Exporter",
   "description": "Generates a VRChat-ready avatar directly in the current VCC Unity project and opens the SDK Builder.",
   "unity": "2022.3",
@@ -13,44 +14,34 @@ const packageManifest = `{
     "name": "Metaroom"
   },
   "documentationUrl": "https://github.com/kmmz532/metaroom/tree/main/src/plugins/avatar-export-for-vrc",
-  "dependencies": {
-    "com.vrmc.gltf": "https://github.com/vrm-c/UniVRM.git?path=/Assets/UniGLTF#v0.128.1",
-    "com.vrmc.univrm": "https://github.com/vrm-c/UniVRM.git?path=/Assets/VRM#v0.128.1"
-  }
-}
-`;
+  "dependencies": {}
+}`;
 
 const packageReadme = `# Metaroom VRChat Exporter
 
-## Requirements
+## Recommended setup
 
-- Unity 2022.3.22f1
-- VRChat Creator Companion Avatar project with VRChat Avatars SDK 3.10.7
-- UniVRM 0.128.1 (installed automatically through this package)
-
-## Install
-
-1. Extract the Metaroom Unity setup ZIP.
-2. Open the existing VCC Avatar project in Unity.
-3. Open Window → Package Manager → + → Add package from disk...
-4. Select UnityPackage/package.json. Unity resolves UniVRM automatically.
-
-No manual C# copying or FBX Exporter installation is required.
+1. Extract this ZIP.
+2. Run `Install-MetaroomVccTemplate.ps1` with PowerShell. It copies the official VCC Avatar template, adds the Metaroom exporter and pins UniVRM 0.128.1 in the new project's manifest.
+3. Restart VRChat Creator Companion and create a project using **Metaroom Avatar Project**.
+4. Open the generated project in Unity 2022.3.22f1. VCC supplies the VRChat Avatars SDK; the project manifest installs UniVRM.
 
 ## Generate and upload
 
-1. Choose MetaRoom → Generate VRChat Avatar.
-2. Select the \`.metaroom-vrc.json\` file from the extracted ZIP.
-3. The exporter creates a prefab and scene under \`Assets/Metaroom/Avatars/<AvatarName>\`, opens that scene, selects the avatar and opens the VRChat SDK Control Panel.
-4. Sign in if needed, check the avatar, then use Build & Publish.
+1. Choose **MetaRoom → Generate VRChat Avatar**.
+2. Select the `.metaroom-vrc.json` file from the Unity setup ZIP.
+3. The exporter creates the prefab and scene under `Assets/Metaroom/Avatars/<AvatarName>`, opens the scene, selects the avatar and opens the VRChat SDK Control Panel.
+4. Sign in if needed, check the avatar, then use **Build & Publish**.
 
-The exporter prepares the avatar project in place. It does not create an intermediate .unitypackage or FBX because neither is needed for uploading the avatar to VRChat.
+For an existing VCC Avatar project, add UniVRM 0.128.1 to the project's `Packages/manifest.json` using the two Git URLs in the installer script, then add this package via Package Manager → Add package from disk.
+
+The exporter creates project assets directly. No intermediate FBX or `.unitypackage` is needed for VRChat upload.
 `;;
 
 export const lang = {
   ja_jp: {
     'avatarExportForVrc.title': 'VRChat向けに書き出す',
-    'avatarExportForVrc.instructions': 'PC版またはQuest版のUnity導入ZIPを保存します。VCCのAvatarプロジェクトでUnityPackage/package.jsonをPackage Managerから追加すると、UniVRMも自動導入されます。生成後はシーンを開き、VRChat SDK Builderを表示します。',
+    'avatarExportForVrc.instructions': 'PC版またはQuest版のUnity導入ZIPを保存します。付属のPowerShellインストーラーでVCCにMetaroom Avatarテンプレートを追加できます。テンプレートから作成したプロジェクトでは、SDKとUniVRMの準備が済んだ状態でアバターを書き出せます。',
     'avatarExportForVrc.save': 'PC版 Unity導入ZIPを保存',
     'avatarExportForVrc.saveQuest': 'Quest版 Unity導入ZIPを保存（見た目固定）',
     'avatarExportForVrc.busy': 'ZIPを準備しています…',
@@ -113,6 +104,7 @@ export default function avatarExportForVrc({ player: { avatar } }) {
               { name: `${folder}/Avatar.vrm`, data: vrmBinary },
               { name: `${folder}/UnityPackage/package.json`, data: packageManifest },
               { name: `${folder}/UnityPackage/README.md`, data: packageReadme },
+              { name: `${folder}/Install-MetaroomVccTemplate.ps1`, data: vccTemplateInstaller },
               { name: `${folder}/UnityPackage/Editor/MetaroomVrcExporter.cs`, data: exporterSource },
               { name: `${folder}/README.txt`, data: packageReadme }
             ];
