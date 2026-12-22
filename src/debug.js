@@ -26,7 +26,8 @@ export const AVATAR_DEBUG_FORMATS = {
   meshes: (e) => ['meshes: ' + e.list.join(', ')],
   loaded: (e) => [`loaded: ${e.file} / pool: ${e.texturePool.join(', ')}`],
   error: formatError,
-  textureError: formatError
+  textureError: formatError,
+  console: (e) => [`${e.level.toUpperCase()} ${e.message}`]
 };
 
 export function createDebugLog({ enabled = DEBUG_ENABLED, renderer = null, formats = AVATAR_DEBUG_FORMATS } = {}) {
@@ -48,6 +49,20 @@ export function createDebugLog({ enabled = DEBUG_ENABLED, renderer = null, forma
     }
   }
   log.enabled = enabled;
+  // コンソールの警告・エラーと未処理の例外もパネルに出す（実機でコンソールを開けないときのため）
+  if (enabled && typeof addEventListener === 'function') {
+    const show = (value) => value instanceof Error ? `${value.message}\n${value.stack ?? ''}`
+      : typeof value === 'string' ? value : (() => { try { return JSON.stringify(value); } catch { return String(value); } })();
+    for (const level of ['warn', 'error']) {
+      const original = console[level].bind(console);
+      console[level] = (...args) => {
+        original(...args);
+        log('console', { level, message: args.map(show).join(' ') });
+      };
+    }
+    addEventListener('error', (e) => log('error', { message: e.message, at: `${e.filename}:${e.lineno}:${e.colno}` }));
+    addEventListener('unhandledrejection', (e) => log('console', { level: 'error', message: show(e.reason) }));
+  }
   log.entries = entries;
   log.sections = [];
   log.details = [];
@@ -139,7 +154,6 @@ export function createDebugPanel({ log, t, bars = [] }) {
     panel.addEventListener(type, (e) => e.stopPropagation());
   panel.append(bar, ...rows, area);
   document.body.append(panel);
-  addEventListener('error', (e) => log('error', { message: e.message, at: `${e.filename}:${e.lineno}:${e.colno}` }));
   log.attach(area);
   return panel;
 }
