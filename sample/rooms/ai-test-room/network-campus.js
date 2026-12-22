@@ -338,6 +338,28 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   box(-38.5, 0.018, -41, 7, 0.036, 2.2, inset);
   nameplate?.(-45, 0.65, -37.2, 0, 'by GPT');
 
+  // A small rain garden gives the grove a second destination. The shallow
+  // basin is recessed visually into a stone surround, not into the walkable floor.
+  const rainStone = material(0x65736a);
+  const rainWater = material(0x476d68);
+  const rainCentre = { x: -43, z: -57 };
+  const rainBasin = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.25, 0.32, 24), rainStone);
+  rainBasin.position.set(x + rainCentre.x, 0.16, z + rainCentre.z);
+  group.add(rainBasin);
+  const rainSurface = new THREE.Mesh(new THREE.CircleGeometry(1.88, 32), rainWater);
+  rainSurface.rotation.x = -Math.PI / 2;
+  rainSurface.position.set(x + rainCentre.x, 0.325, z + rainCentre.z);
+  group.add(rainSurface);
+  kit.round(rainCentre.x, rainCentre.z, 2.25, { topY: 0.32 });
+  for (const [dx, dz, variant] of [[-2.8, -1.5, 0], [2.8, -1.5, 1], [0, -3, 2]]) {
+    shrub(kit, garden, rainCentre.x + dx, rainCentre.z + dz, variant);
+  }
+  bench(kit, garden, -43, -53.5, { faceYaw: Math.PI, length: 2.2 });
+  // The west-side approach leaves the existing southern grove and bench clear.
+  kit.ground(-49.5, -53.5, 1.8, 9, garden.stone, 0.025);
+  kit.ground(-46.25, -57, 4.7, 1.8, garden.stone, 0.025);
+  nameplate?.(-43, 0.65, -59.5, 0, 'by GPT');
+
   colliders.push(...kit.colliders);
   seats.push(...kit.seats);
 
