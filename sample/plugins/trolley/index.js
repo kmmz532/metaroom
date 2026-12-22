@@ -92,6 +92,11 @@ export default function trolley({ group }) {
         })
       });
       context.hooks.on('frame', dt => {
+        // 立ったことを知る手段がないので、離れたら座っていない扱いにする
+        const pos = context.player?.position;
+        if (seatedHere && pos && Math.hypot(pos.x - cart.position.x, pos.z - TRACK_Z) > 2) {
+          seatedHere = false; keys.clear(); running = false;
+        }
         if (!running) return;
         cart.position.x += dir * SPEED * dt;
         if (cart.position.x > TRACK_HALF) { cart.position.x = TRACK_HALF; dir = -1; }
