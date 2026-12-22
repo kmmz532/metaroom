@@ -453,8 +453,9 @@ test('VRChat exporter fails explicitly for unsupported or missing material expre
 
 test('VRChat exporter preserves UniVRM MToon outline companion materials', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
-  assert.match(source, /\.Where\(pair => pair\.Key == entry\.name\)/);
-  assert.doesNotMatch(source, /pair\.Key == entry\.name \|\| pair\.Key == entry\.name \+ " \(Outline\)"/);
+  assert.match(source, /var generatedName = "Model " \+ entry\.materialIndex;/);
+  assert.match(source, /material\.name == entry\.name \|\| material\.name == generatedName/);
+  assert.doesNotMatch(source, /material\.name == entry\.name \|\| material\.name == entry\.name \+ " \(Outline\)"/);
   assert.doesNotMatch(source, /Name ""OUTLINE""/);
   assert.match(source, /Keep it on its original MToon shader/);
 });
