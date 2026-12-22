@@ -538,31 +538,29 @@ test('VRChat plans for every default avatar stay inside the parameter budget', a
 });
 
 
-test('VRChat Complete ZIP includes a UPM package and keeps its exporter source in sync', async () => {
+test('VRChat Unity setup ZIP includes an installer that generates assets directly for SDK upload', async () => {
   const { readFile } = await import('node:fs/promises');
   const { createZip } = await import('../../src/plugins/avatar-export-for-vrc/zip.js');
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   const packaged = await readFile(new URL('../../Packages/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   const manifest = JSON.parse(await readFile(new URL('../../Packages/com.metaroom.vrchat-exporter/package.json', import.meta.url), 'utf8'));
+  const readme = await readFile(new URL('../../Packages/com.metaroom.vrchat-exporter/README.md', import.meta.url), 'utf8');
   assert.equal(packaged, source, 'UPM package must ship the canonical exporter source');
   assert.equal(manifest.name, 'com.metaroom.vrchat-exporter');
+  assert.equal(manifest.version, '0.2.0');
   assert.equal(manifest.unity, '2022.3');
-  assert.equal(manifest.dependencies['com.unity.formats.fbx'], '5.1.1');
-  const exporter = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
-  assert.ok(exporter.includes('using UnityEditor.Formats.Fbx.Exporter;'));
-  assert.ok(exporter.includes('var fbxOptions = new ExportModelOptions'));
-  assert.ok(exporter.includes('ExportFormat = ExportFormat.Binary'));
-  assert.ok(exporter.includes('EmbedTextures = true'));
-  assert.ok(exporter.includes('ModelExporter.ExportObject(Path.GetFullPath(fbxPath), fbxSource, fbxOptions)'));
-  assert.ok(exporter.includes('DestroyImmediate(fbxAnimator)'));
-  assert.match(exporter, /Export a temporary\\s*\\/\\/ Generic skeleton copy/);
-  assert.ok(exporter.includes('ExportFormat = ExportFormat.Binary'));
-  assert.ok(exporter.includes('EmbedTextures = true'));
-  assert.ok(exporter.includes('folder + "/Avatar.fbx"'));
-  assert.ok(exporter.includes('using System.IO.Compression;'));
-  assert.ok(exporter.includes('Path.ChangeExtension(outputPath, ".complete.zip")'));
-  assert.ok(exporter.includes('AddFileToArchive(archive, outputPath, "Avatar.unitypackage")'));
-  assert.ok(exporter.includes('AddBytesToArchive(archive, Convert.FromBase64String(data.vrm), "Avatar.vrm")'));
+  assert.ok(manifest.dependencies['com.vrmc.gltf'].includes('UniVRM.git?path=/Assets/UniGLTF#v0.128.1'));
+  assert.ok(manifest.dependencies['com.vrmc.univrm'].includes('UniVRM.git?path=/Assets/VRM#v0.128.1'));
+  assert.equal(manifest.dependencies['com.unity.formats.fbx'], undefined);
+  assert.ok(source.includes('Assets/Metaroom/Avatars'));
+  assert.ok(source.includes('EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single)'));
+  assert.ok(source.includes('Selection.activeGameObject = GameObject.Find(rootName)'));
+  assert.ok(source.includes('EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel")'));
+  assert.ok(source.includes('MetaRoom/Generate VRChat Avatar'));
+  assert.ok(!source.includes('ModelExporter'));
+  assert.ok(!source.includes('AssetDatabase.ExportPackage'));
+  assert.ok(!source.includes('.complete.zip'));
+  assert.match(readme, /Build & Publish/);
   const archive = await createZip([
     { name: 'Avatar/UnityPackage/package.json', data: JSON.stringify(manifest) },
     { name: 'Avatar/UnityPackage/Editor/MetaroomVrcExporter.cs', data: packaged },
