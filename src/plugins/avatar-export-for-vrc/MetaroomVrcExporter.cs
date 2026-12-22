@@ -913,32 +913,10 @@ namespace MetaRoom
             if (!material || material.shader == null ||
                 material.shader.name.IndexOf("MToon", StringComparison.OrdinalIgnoreCase) < 0) return;
 
-            var features = new List<string>();
-            void Texture(string property, string label)
-            {
-                if (material.HasProperty(property) && material.GetTexture(property))
-                    features.Add(label);
-            }
-            void ColorValue(string property, string label)
-            {
-                if (material.HasProperty(property) && material.GetColor(property).maxColorComponent > 0.001f)
-                    features.Add(label);
-            }
-            void FloatValue(string property, string label)
-            {
-                if (material.HasProperty(property) && Mathf.Abs(material.GetFloat(property)) > 0.0001f)
-                    features.Add(label);
-            }
-
-            FloatValue("_UvAnimScrollX", "UV Animation X");
-            FloatValue("_UvAnimScrollY", "UV Animation Y");
-            FloatValue("_UvAnimRotation", "UV Animation Rotation");
-
-            var detail = features.Count == 0 ? "no non-default optional feature properties were detected"
-                : "detected features not preserved: " + string.Join(", ", features);
             Debug.LogWarning("MetaRoom VRChat export converts the MToon surface material '" +
-                material.name + "' to MetaRoom/ZoneColor. MToon lighting and shading are not equivalent; " +
-                detail + ". The separate UniVRM outline companion is retained.");
+                material.name + "' to MetaRoom/ZoneColor. Basic Normal, Emission, Shade, Rim, Sphere Add " +
+                "and UV Animation properties are transferred, but the complete MToon lighting model is not. " +
+                "The separate UniVRM outline companion is retained.");
         }
 
         private static void SetupZoneMaterials(GameObject root, Input data, string folder)
