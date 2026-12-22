@@ -344,7 +344,8 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       geometry.attributes.position.array, geometry.index.array, attributes);
     const bangsGeometry = new THREE.BufferGeometry();
     for (const [name, { array, itemSize }] of Object.entries(cut.attributes))
-      bangsGeometry.setAttribute(name, new THREE.BufferAttribute(array, itemSize));
+      bangsGeometry.setAttribute(name, new THREE.BufferAttribute(
+        name === 'skinIndex' ? new Uint16Array(array) : array, itemSize));
     bangsGeometry.setIndex(new THREE.BufferAttribute(cut.index, 1));
     bangs = new THREE.SkinnedMesh(bangsGeometry, hair.material);
     bangs.name = 'Bangs';
