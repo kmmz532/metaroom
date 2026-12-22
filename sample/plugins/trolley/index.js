@@ -11,7 +11,6 @@ export const lang = { ja_jp, en_us };
 const TRACK_Z = -30;
 const TRACK_HALF = 6;
 const SPEED = 1.2;
-const DRIVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
 
 export default function trolley({ group }) {
   return {
@@ -67,41 +66,28 @@ export default function trolley({ group }) {
       let toggleRunning = false;
       let seatedHere = false;
       let dir = 1;
-      const keys = new Set();
-      let stick = 0; // 歩行入力（スティック等）の前後。座っている間はトロッコを動かす
+      // 運転は共通の移動入力（input:move の forward 軸）だけを読む。
+      // W/S・スマホのスティック・ゲームパッド・VRはCore側で同じ軸に合成済みで、
+      // 乗り物側がデバイスごとに読み分けない。
+      let axis = 0;
       const drive = () => {
-        const forward = keys.has('KeyW') || keys.has('KeyD') || stick > 0;
-        const back = keys.has('KeyS') || keys.has('KeyA') || stick < 0;
-        if (forward !== back) dir = forward ? 1 : -1;
-        running = toggleRunning || forward !== back;
+        if (axis) dir = axis;
+        running = toggleRunning || axis !== 0;
       };
-      const stopDrive = () => {
-        keys.clear();
-        stick = 0;
-        drive();
-      };
+      const stopDrive = () => { axis = 0; drive(); };
       context.hooks.on('player:seated', seat => {
         seatedHere = cartSeats.some(({ seat: s }) => s === seat);
         if (!seatedHere) stopDrive();
       });
       context.hooks.on('player:stood', () => { seatedHere = false; toggleRunning = false; stopDrive(); });
-      const onKey = down => e => {
-        if (!seatedHere || !DRIVE_KEYS.has(e.code)) return;
-        if (down) keys.add(e.code); else keys.delete(e.code);
-        drive();
-      };
-      // 座っている間は移動入力を乗っ取る（Wで立ってしまわないように）。
-      // スティックの前後はそのままトロッコの前後として読む。
+      // 座っている間は移動入力を乗っ取る（前進で立ってしまわないように）。
+      // 前後軸をそのままトロッコの前後として読み、歩行へは渡さない。
       context.hooks.filter('input:move', move => {
         if (!seatedHere) return move;
         const next = move.forward > 0.35 ? 1 : move.forward < -0.35 ? -1 : 0;
-        if (next !== stick) { stick = next; drive(); }
+        if (next !== axis) { axis = next; drive(); }
         return { ...move, forward: 0, right: 0 };
       });
-      const keyDown = onKey(true);
-      const keyUp = onKey(false);
-      addEventListener('keydown', keyDown);
-      addEventListener('keyup', keyUp);
       addEventListener('blur', stopDrive);
       document.addEventListener('visibilitychange', () => { if (document.hidden) stopDrive(); });
       context.register('interactable', 'trolley', {
@@ -126,8 +112,6 @@ export default function trolley({ group }) {
         context.invalidate();
       });
       context.onDispose(() => {
-        removeEventListener('keydown', keyDown);
-        removeEventListener('keyup', keyUp);
         removeEventListener('blur', stopDrive);
         group.remove(track, cart);
       });
