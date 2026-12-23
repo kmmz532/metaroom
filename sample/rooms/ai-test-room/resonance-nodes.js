@@ -273,7 +273,7 @@ export function createResonanceNodes(THREE, options = {}) {
       mesh.material.color.setHex(note ? nodes[note.index].color : 0x263238);
       // Longer pauses leave elongated marks, so the score conveys rhythm
       // as well as pitch even when sound is unavailable.
-      const emphasis = i === active ? 1.65 : 1;
+      const emphasis = i === active ? 1.25 : 1;
       mesh.scale.set(emphasis, emphasis, emphasis * (note ? 0.7 + note.interval * 0.55 : 1));
       mesh.rotation.y = note ? (note.index % 7) * 2 * Math.PI / 21 : 0;
     });
