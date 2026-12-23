@@ -45,7 +45,7 @@ function setup(t, colliders = [], storage = { x: 0, y: 0.6, z: 1 }, resolveColli
       handItems: { available: id => !holder || holder === id, claim: id => ((holder ??= id) === id), release: id => { if (holder === id) holder = null; } }
     },
     hooks: { filter: (name, fn) => { filters[name] = fn; }, on: (_name, fn) => frames.push(fn), emit() {} },
-    shared: { define() {} },
+    shared: { value() {} },
     register: (_kind, id, item) => { items[id] = item; },
     onDispose() {}
   };

@@ -1,7 +1,7 @@
 // マルチプレイ。@metaroom/p2p で部屋をつなぎ、次のものを参加者と共有する。
 //   - 参加者の位置・向き・姿勢・動作（変化がある間は毎秒15回、ない間は毎秒2回。ホストが中継する）
 //   - アバター（@metaroom/avatar で GLB に変換し、分割して送る。Private は暗号化する。共有の設定は保存する）
-//   - プラグインが context.shared.define で定義した状態（StateSync）と、同時に1人だけが操作するためのロック
+//   - プラグインが context.shared.value / define で定義した状態（StateSync）と、同時に1人だけが操作するためのロック
 //   - 表示名とチャット（chat プラグインの createChatRelay）・画面共有
 //
 // options
@@ -139,7 +139,7 @@ export function createMultiplayer({
         : !sharedLocks.owner(key) || sharedLocks.owner(key) === sender,
     isConnected: () => !!session.selfId && session.anyOpen()
   });
-  // 共有状態は、持ち主のプラグインが context.shared.define で定義する。
+  // 共有状態は、持ち主のプラグインが context.shared.value（宣言形）で定義する。
   // 後から定義されたものの登録と、取り消されたものの除去を、毎フレーム行う
   const registeredStates = new Map(); // キー → 登録した spec
   function registerSharedStates() {

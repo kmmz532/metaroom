@@ -115,11 +115,11 @@ export default function spatialPen({ group, room, bounds, spawn = { x: bounds.mi
       const remoteRotation = new THREE.Quaternion();
       let remotePose = false;
       const self = () => mp?.selfId() || 'local';
-      context.shared.define(possessionKey, {
+      context.shared.value(possessionKey, {
         lock: true,
-        read: () => equippedOwner ? { owner: equippedOwner, pose: [...pen.position.toArray(), ...pen.quaternion.toArray()], color } : null,
+        get: () => equippedOwner ? { owner: equippedOwner, pose: [...pen.position.toArray(), ...pen.quaternion.toArray()], color } : null,
         validate: v => v === null || (typeof v?.owner === 'string' && v.owner.length <= 128 && Array.isArray(v.pose) && v.pose.length === 7 && v.pose.every(Number.isFinite) && validPoint(v.pose.slice(0, 3)) && Number.isInteger(v.color) && v.color >= 0 && v.color < colors.length),
-        apply: v => {
+        onChange: v => {
           equippedOwner = v?.owner ?? null;
           if (equippedOwner !== self()) {
             equipped = false;
@@ -203,14 +203,15 @@ export default function spatialPen({ group, room, bounds, spawn = { x: bounds.mi
         (s.width === undefined || (Number.isInteger(s.width) && s.width >= 0 && s.width < widths.length)) &&
         Array.isArray(s.points) && s.points.length <= 256 && s.points.every(validPoint);
       for (const [index, chunkKey] of chunkKeys.entries()) {
-        context.shared.define(chunkKey, {
+        context.shared.value(chunkKey, {
           lock: true,
-          read: () => (owns ? published[index] : receivedChunks[index]).map(s => ({ id: s.id, color: s.color, width: s.width ?? 0, data: encodePoints(s.points) })),
+          notifyOnEqual: true,
+          get: () => (owns ? published[index] : receivedChunks[index]).map(s => ({ id: s.id, color: s.color, width: s.width ?? 0, data: encodePoints(s.points) })),
           validate: v => {
             try { return Array.isArray(v) && v.length <= 32 && v.every(s => chunkOf(s) === index && validStroke({ ...s, points: decodePoints(s.data) })); }
             catch { return false; }
           },
-          apply: v => {
+          onChange: v => {
             if (owns) return;
             stop();
             const incoming = new Map(v.map(s => [s.id, decodePoints(s.data).length]));

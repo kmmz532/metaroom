@@ -17,8 +17,8 @@ PluginやRoomの作者が、マルチプレイのことを考えずに作れる�
 - Pluginは状態と操作を宣言するだけにする。同期・権威（誰の状態が正か）・再接続時の復元はCoreが担う。
 - 状態を共有するために、作者が毎回手書きの同期コード（現行の `shared.define` のような read/apply/validate）を書く形は、移行期の手段であって完成形ではない。
 - クライアントとサーバを分離しても、同じ宣言で済むようにする。状態と操作はサーバ側、見た目はクライアント側、という分け方は宣言から決まるもので、作者が二度書くものではない。
-- 例: トロッコ（sample/plugins/trolley）は位置と運行状態を手書きで共有している。これは現行APIの不足を示す例であり、宣言だけで済む形への移行対象。
-- 進捗: 宣言形 `shared.value(key, { initial, get, validate, accept, onChange, equal, lock })` を用意し、lamp・monitorのURL共有に加え、値の持ち主が別にあるscreenのURL共有・paint・gardenのりんご籠も移行済み（持ち主が別にある場合は `get` で現在値を読む）。`onChange(value, 'local'|'remote')` で自分の変更と届いた値を区別でき、宣言ミス（不明な項目・初期値不正・initial/get併用）は定義時点で理由付きで弾く。届いた値の反映が持ち主の状態で分岐するもの（ball・spatial-pen・object-move・トロッコ・ai-companion等）は手書きのまま残る。
+- 例: トロッコ（sample/plugins/trolley）は位置と運行状態を宣言形で共有する（`get` で現在位置を読み、`onChange` で届いた位置へ寄せる）。
+- 進捗: 宣言形 `shared.value(key, { initial, get, validate, accept, onChange, equal, lock, notifyOnEqual })` を用意し、lamp・monitor/screenのURL共有・paint・gardenのりんご籠に加え、持ち主の状態で反映が分岐するball・spatial-pen・object-move・トロッコ・ai-companionも移行済み（持ち主が別にある場合は `get` で現在値を読む。同じ値でも到着自体が要るball・spatial-penの塊は `notifyOnEqual`）。`onChange(value, 'local'|'remote')` で自分の変更と届いた値を区別でき、宣言ミス（不明な項目・初期値不正・initial/get併用）は定義時点で理由付きで弾く。手書き `shared.define` が残るのは、ロック付きトランザクションとして編集し失敗時に巻き戻す video-player だけ。
 
 ## 2. 同期方式を用途に応じて選ぶ
 

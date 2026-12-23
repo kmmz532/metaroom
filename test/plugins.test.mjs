@@ -212,6 +212,16 @@ test('shared.value は get で値の持ち主が別にある場合も宣言形�
   handle.set(5);
   handle.set(1);
   assert.deepEqual(seen, [[5, 'remote'], [1, 'local']]);
+  const arrivals = [];
+  const ball = host.shared.value('ball', {
+    get: () => owner,
+    equal: (a, b) => Math.abs(a - b) < 0.5,
+    notifyOnEqual: true,
+    onChange: (v) => arrivals.push(v)
+  });
+  host.shared.get('ball').apply(owner); // 同じ値でも「届いたこと」で分岐する持ち主には通知する
+  assert.deepEqual(arrivals, [owner]);
+  ball.dispose();
   assert.throws(() => host.shared.value('both', { initial: 0, get: () => 0 }), /両方/);
   assert.throws(() => host.shared.value('bad', { get: 0 }), /関数/);
   handle.dispose();

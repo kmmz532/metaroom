@@ -268,10 +268,10 @@ export function createSharedStates() {
     // 宣言形の共有値。read/apply/validate を手書きせず、初期値と検証と変化時の処理だけ書く。
     // 戻り値 { get, set, dispose }。set は検証に通れば値を変えて onChange を呼ぶ（通らなければ理由付きで失敗）
     value(key, spec = {}) {
-      const VALUE_KEYS = ['initial', 'get', 'validate', 'accept', 'onChange', 'equal', 'lock'];
+      const VALUE_KEYS = ['initial', 'get', 'validate', 'accept', 'onChange', 'equal', 'lock', 'notifyOnEqual'];
       for (const name of Object.keys(spec))
         if (!VALUE_KEYS.includes(name)) throw new Error(`共有状態 ${key} の宣言に不明な項目 ${name} があります`);
-      const { initial, get, validate = () => true, accept, onChange = () => {}, equal, lock } = spec;
+      const { initial, get, validate = () => true, accept, onChange = () => {}, equal, lock, notifyOnEqual = false } = spec;
       if (get !== undefined && typeof get !== 'function')
         throw new Error(`共有状態 ${key} の get は関数で指定してください`);
       if (get && 'initial' in spec)
@@ -284,7 +284,8 @@ export function createSharedStates() {
       const readCurrent = () => (get ? get() : current);
       // source は 'local'（自分の set）か 'remote'（ほかの参加者から届いた値）
       const apply = (next, source = 'remote') => {
-        if (same(readCurrent(), next)) return readCurrent();
+        // notifyOnEqual: 値が同じでも「届いたこと」自体で分岐する持ち主（ball等）向け
+        if (!notifyOnEqual && same(readCurrent(), next)) return readCurrent();
         current = next;
         onChange(next, source);
         return readCurrent();

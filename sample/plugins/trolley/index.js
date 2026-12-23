@@ -174,9 +174,9 @@ export default function trolley({ group }) {
         removeEventListener('blur', stopDrive);
         group.remove(track, cart);
       });
-      context.shared.define('trolley', {
-        read: () => ({ running, x: cart.position.x, dir }),
-        apply: value => { toggleRunning = value.running; rollWheels(value.x - cart.position.x); cart.position.x = value.x; dir = value.dir; drive(); },
+      context.shared.value('trolley', {
+        get: () => ({ running, x: cart.position.x, dir }),
+        onChange: value => { toggleRunning = value.running; rollWheels(value.x - cart.position.x); cart.position.x = value.x; dir = value.dir; drive(); },
         validate: v => v && typeof v.running === 'boolean' && Number.isFinite(v.x) && (v.dir === 1 || v.dir === -1)
       });
       return { isRunning: () => running, position: () => cart.position.x, wheelAngle: () => wheels[0].rotation.z };

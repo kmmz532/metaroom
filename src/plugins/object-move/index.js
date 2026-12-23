@@ -20,10 +20,10 @@ export default function objectMove(options) {
       const mover = createObjectMover({ t: context.t, hooks: context.hooks, facing, ...options });
       const prefix = options.keyPrefix ?? 'object.';
       for (const id of options.objects.keys())
-        context.shared.define(prefix + id, {
-          read: () => mover.read(id),
+        context.shared.value(prefix + id, {
+          get: () => mover.read(id),
           // 重なりは、書き換えを受け付けるとき（ホストの validate）にだけ確かめる
-          apply: (v) => mover.apply(id, v, { overlap: false }),
+          onChange: (v) => mover.apply(id, v, { overlap: false }),
           validate: (v) => mover.validate(id, v),
           accept: (v) => mover.validate(id, v, { overlap: false }),
           equal: sameList,

@@ -120,13 +120,14 @@ export default function ball({ group, room, storage, bounds, colliders = () => [
         try { if (online()) await mp.flush(key); }
         finally { mp.locks.release(key); owns = false; }
       }
-      context.shared.define(key, {
+      context.shared.value(key, {
         lock: true,
-        read: () => [...mesh.position.toArray(), ...velocity.toArray(), stored ? 1 : 0],
+        notifyOnEqual: true,
+        get: () => [...mesh.position.toArray(), ...velocity.toArray(), stored ? 1 : 0],
         validate: v => Array.isArray(v) && v.length === 7 && (v[6] === 0 || v[6] === 1) && v.every(Number.isFinite) &&
           v[0] >= bounds.minX && v[0] <= bounds.maxX && v[2] >= bounds.minZ && v[2] <= bounds.maxZ &&
           v[1] >= 0 && v[1] <= 20 && v.slice(3, 6).every(n => Math.abs(n) <= 30),
-        apply: v => { remoteTarget.fromArray(v); received = true; if (!owns) { velocity.fromArray(v, 3); stored = v[6] === 1; } },
+        onChange: v => { remoteTarget.fromArray(v); received = true; if (!owns) { velocity.fromArray(v, 3); stored = v[6] === 1; } },
         equal: (a,b) => a?.length === b?.length && a.every((n,i) => Math.abs(n-b[i]) < 0.005)
       });
       function reset() {

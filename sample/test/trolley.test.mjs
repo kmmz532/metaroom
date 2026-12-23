@@ -32,7 +32,7 @@ function setup() {
       on: (name, fn) => hooks.on.set(name, fn),
       filter: (name, fn) => hooks.filter.set(name, fn)
     },
-    shared: { define() {} },
+    shared: { value() {} },
     invalidate() {},
     onDispose() {}
   };
