@@ -26,6 +26,7 @@ import { createTranslator, localeFromLanguage } from './i18n.js';
 import { createControls, updateKeyHints } from './input/controls.js';
 import { lang as coreLang } from './lang/index.js';
 import { createPluginHost } from './plugins.js';
+import { VERSION_INFO } from './version.js';
 import { createCanvasTextureRecovery } from './canvas-texture.js';
 import { createAssets } from './assets.js';
 import { createShaders } from './shaders.js';
@@ -90,7 +91,7 @@ export function createMetaroom({
   const assets = {};
   const shaders = {};
   // プラグインの context には、下で作る画面の部品（dialog・modal・showToast・frame・scene など）も渡す。
-  const services = { t, addLang, assets, shaders };
+  const services = { t, addLang, assets, shaders, version: VERSION_INFO };
   const host = createPluginHost(services);
   Object.assign(assets, createAssets({ files: assetFiles, registries: host.registries }));
   const { hooks } = host;
@@ -583,6 +584,10 @@ export function createMetaroom({
   });
 
   const metaroom = {
+    // 版情報 { version, commit }。config としても同じものが見える
+    version: VERSION_INFO.version,
+    commit: VERSION_INFO.commit,
+    config: VERSION_INFO,
     translator,
     t,
     addLang,

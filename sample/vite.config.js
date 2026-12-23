@@ -5,6 +5,7 @@ import { samplePwaWorker } from './pwa-build.js';
 import { metaroomAssets } from '../src/vite/assets.js';
 import { metaroomAvatars } from '../src/vite/avatars.js';
 import { libraryChunks } from '../src/vite/chunks.js';
+import { commitHash } from '../scripts/commit-hash.mjs';
 
 // サンプルは、このリポジトリの src/ を metaroom として直接読み込む
 const src = fileURLToPath(new URL('../src/', import.meta.url));
@@ -13,6 +14,7 @@ const p2p = fileURLToPath(new URL('../../metaroom-p2p/src/', import.meta.url));
 const avatar = fileURLToPath(new URL('../../metaroom-avatar/src/', import.meta.url));
 
 export default defineConfig({
+  define: { __METAROOM_COMMIT__: JSON.stringify(commitHash()) },
   root: fileURLToPath(new URL('.', import.meta.url)),
   base: './',
   resolve: {

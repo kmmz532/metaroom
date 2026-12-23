@@ -6,8 +6,10 @@
 // sample:build からも呼ばれ、dist-sample/ に出て配信される。
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { commitHash } from './scripts/commit-hash.mjs';
 
 export default defineConfig({
+  define: { __METAROOM_COMMIT__: JSON.stringify(commitHash()) },
   build: {
     outDir: 'dist-bundle',
     emptyOutDir: false,

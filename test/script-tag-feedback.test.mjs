@@ -67,8 +67,13 @@ test('ensureTouchControls creates only the missing elements', () => {
 test('VERSION matches package.json for cache checks', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   const entry = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
-  assert.match(entry, new RegExp(`export const VERSION = '${pkg.version.replaceAll('.', '\\.')}'`));
+  const version = readFileSync(new URL('../src/version.js', import.meta.url), 'utf8');
+  assert.match(version, new RegExp(`export const VERSION = '${pkg.version.replaceAll('.', '\\.')}'`));
+  assert.match(entry, /COMMIT, VERSION, VERSION_INFO, VERSION_LABEL/);
+  assert.match(version, /VERSION_LABEL = `v\$\{VERSION\} \(\$\{COMMIT\.slice\(0, 8\)\}\)`/);
   assert.match(entry, /colliderFromObject/);
+  const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.match(app, /config: VERSION_INFO/);
 });
 
 test('colliderFromObject follow tracks a moving and turning mesh', () => {

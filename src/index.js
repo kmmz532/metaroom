@@ -9,9 +9,7 @@ export {
   loadPlugins
 } from './plugins.js';
 export { createMetaroom } from './app.js';
-// 配信ファイルの版。キャッシュで古い metaroom.min.js を掴んでいないかの確認用
-// （package.json の version と同じ値に保つ。test/bundle.test.mjs が食い違いを検出する）
-export const VERSION = '0.0.1';
+export { COMMIT, VERSION, VERSION_INFO, VERSION_LABEL } from './version.js';
 export { colliderFromObject } from './world/collider.js';
 export { fetchJson, loadPluginConfig, mergeConfig } from './config.js';
 export { createTranslator, DEFAULT_LOCALE, localeFromLanguage } from './i18n.js';

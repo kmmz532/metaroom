@@ -30,6 +30,10 @@
     {
       "includes": ["sample/sw.js"],
       "javascript": { "globals": ["BUILD", "PRECACHE", "INTEGRITY"] }
+    },
+    {
+      "includes": ["src/version.js"],
+      "javascript": { "globals": ["__METAROOM_COMMIT__"] }
     }
   ],
   "assist": {

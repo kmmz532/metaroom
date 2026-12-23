@@ -110,6 +110,16 @@ z-index は 20（スティック 30、ダイアログ 50）。自前のCSS（Tai
 3. そのコミットに `v<版番号>` の git tag を付けて push する
    （例: `git tag v0.0.1 && git push origin v0.0.1`）。
    tag は後から動かさない。直しが要る場合は次の版番号を上げる。
+4. tag を push すると GitHub Actions（`.github/workflows/release.yml`）が
+   tag と `package.json` / `src/version.js` の版番号が揃っているか確かめ、
+   配布物（JS・CSS・デフォルトアバター別タグ）を GitHub Release に公開する。
+   版番号フォルダへの配信は通常のデプロイ（main への push）で行われる。
+
+版情報は実行時にも見える。`Metaroom.VERSION`（版番号）、
+`Metaroom.COMMIT`（ビルドしたコミットハッシュ。開発時は `dev`）、
+`Metaroom.VERSION_INFO` と `app.config`（どちらも `{ version, commit, label }`）。
+表示用ラベルは `Metaroom.VERSION_LABEL` / `app.config.label` で、
+`v0.0.1 (36b46a61)` の形（コミットハッシュは先頭8文字）。
 
 版フォルダ（例: `0.0.1/`）の中身は、その版番号でビルドされた最新になる。
 固定として効かせるには、配布物が変わる変更では版番号を上げて tag を付ける。
