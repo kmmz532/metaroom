@@ -48,7 +48,7 @@ export default function whichShoji() {
   return {
     id: SHOJI_ROOM, requires: ['portal', 'audio', 'multiplayer'], optional: ['ai-companion'],
     setup(context) {
-      const { scene, player, camera, hooks, t, ui: { showToast } } = context;
+      const { render: { scene, camera }, player, hooks, t, ui: { showToast } } = context;
       const portal = context.plugin('portal');
       const mp = context.plugin('multiplayer');
       const authority = () => !disconnectedGuest && (!mp.selfId() || mp.isHost());

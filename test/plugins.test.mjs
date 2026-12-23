@@ -521,14 +521,16 @@ test('no plugin uses the removed flat context entries (including destructuring)'
       const text = await readFile(`${root}/${entry}`, 'utf8');
       if (new RegExp(`context\\.(${flat})\\b`).test(text)) stale.push(`${root}/${entry} (context.<name>)`);
       // setup({ dialog }) / const { scene } = context のような分割代入の取り残しも拾う。
-      // ui: { dialog } のような担当API経由は対象外
-      for (const match of text.matchAll(/(?:setup\(\{|=\s*context(?![\w.])[^;]*?\{)([^}]*)\}/g)) {
-        if (match[1].includes(': {')) continue;
-        if (new RegExp(`\\b(${flat})\\b`).test(match[1])) stale.push(`${root}/${entry} (destructured: ${match[1].trim()})`);
+      // ui: { dialog } のような担当API経由（入れ子）だけを除いて、直下の名前を見る。
+      // 入れ子があるからと丸ごと飛ばすと、{ renderer, ui: { dialog } } を見逃す。
+      const topLevel = (body) => body.replace(/\w+:\s*\{[^{}]*\}/g, '');
+      for (const match of text.matchAll(/(?:setup\(|= context(?![\w.])[^;]*?)\{((?:[^{}]|\{[^{}]*\})*)\}/g)) {
+        if (new RegExp(`\\b(${flat})\\b`).test(topLevel(match[1])))
+          stale.push(`${root}/${entry} (destructured: ${match[1].trim()})`);
       }
-      for (const match of text.matchAll(/const \{([^}]*)\} = context(?![\w.])/g)) {
-        if (match[1].includes(': {')) continue;
-        if (new RegExp(`\\b(${flat})\\b`).test(match[1])) stale.push(`${root}/${entry} (destructured: ${match[1].trim()})`);
+      for (const match of text.matchAll(/const \{((?:[^{}]|\{[^{}]*\})*)\} = context(?![\w.])/g)) {
+        if (new RegExp(`\\b(${flat})\\b`).test(topLevel(match[1])))
+          stale.push(`${root}/${entry} (destructured: ${match[1].trim()})`);
       }
     }
   }
