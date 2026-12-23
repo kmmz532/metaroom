@@ -56,12 +56,18 @@ export function resolvePluginGroup(group, availablePlugins, {
     .filter(member => !selected.has(typeof member === 'string' ? member : member.id))
     .map(member => typeof member === 'string' ? member : member.id);
   const ordered = [];
+  const includedOrder = [];
   const visited = new Set();
   const visiting = [];
   const problems = [];
 
   const visit = id => {
-    if (installed.has(id) || visited.has(id)) return;
+    if (visited.has(id)) return;
+    if (installed.has(id)) {
+      visited.add(id);
+      includedOrder.push(id);
+      return;
+    }
     const cycleAt = visiting.indexOf(id);
     if (cycleAt >= 0) {
       const cycle = [...visiting.slice(cycleAt), id].join(' -> ');
@@ -85,6 +91,7 @@ export function resolvePluginGroup(group, availablePlugins, {
     visiting.pop();
     if (!visited.has(id)) {
       visited.add(id);
+      includedOrder.push(id);
       ordered.push(plugin);
     }
   };
@@ -95,6 +102,7 @@ export function resolvePluginGroup(group, availablePlugins, {
     problems,
     plugins: problems.length ? [] : ordered,
     pluginIds: problems.length ? [] : ordered.map(plugin => plugin.id),
+    allPluginIds: problems.length ? [] : includedOrder,
     skipped
   };
 }
@@ -146,15 +154,7 @@ export function createPluginGroupManager(host) {
         throw error;
       }
 
-      const pluginIds = group.plugins
-        .filter(member => {
-          const role = typeof member === 'string' ? 'required' : member.role ?? 'required';
-          return role === 'required' ||
-            (role === 'optional' && (options.includeOptional ?? []).includes(member.id)) ||
-            (role === 'recommended' && (options.includeRecommended ?? []).includes(member.id));
-        })
-        .map(member => typeof member === 'string' ? member : member.id);
-      const allIds = [...new Set([...resolved.pluginIds, ...pluginIds])];
+      const allIds = resolved.allPluginIds;
       const newlyManaged = [];
 
       for (const id of allIds) {
