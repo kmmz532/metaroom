@@ -109,7 +109,40 @@ Pack削除時は、他Packや個別導入から参照されているPluginを削
 
 公式Plugin PackはCoreとは独立して提供できる任意の配布物とする。名称やブランドは未定で、「ExtraPack」は正式名称として扱わない。
 
-## 7. 未決定事項
+
+
+## 7. PluginGroup の最小Runtime API
+
+`src/plugin-group.js` は、配布元やUIに依存しないPluginGroupの検証・依存解決・導入管理を提供する。
+
+```js
+import { createPluginGroupManager } from 'metaroom/plugin-group';
+
+const manager = createPluginGroupManager(host);
+await manager.install({
+  id: 'creator-tools',
+  version: '1.0.0',
+  plugins: [
+    'metaroom.object-editor',
+    { id: 'metaroom.material-library', role: 'optional' },
+    { id: 'community.blueprints', role: 'recommended' }
+  ]
+}, availablePlugins, { includeOptional: ['metaroom.material-library'] });
+
+manager.uninstall('creator-tools');
+```
+
+- Requiredは常に対象。Optional / Recommendedは利用側が明示選択する。
+- Plugin自身の`requires`とManifest依存を再帰解決し、依存順に導入する。
+- 欠落・循環・不正な依存はsetup実行前に拒否する。
+- 複数Groupで共有するPluginは参照数で管理し、最後のGroupが外れるまで停止しない。
+- Group導入に失敗した場合は、その導入で追加したPluginをロールバックする。
+- Group外のPluginが依存し始めたPluginは、Group削除時に停止せず保持する。
+- Pluginの停止とWorld / User Dataの削除は連動しない。
+
+これはローカルに既に解決済みのPlugin実体をまとめて管理するRuntime基盤であり、ネットワーク配布・署名・Version選択・更新・Rollback UIはまだ提供しない。
+
+## 8. 未決定事項
 
 - Core / デフォルト付属Pluginの公開契約とPlatform API Version
 - Provider停止時のConsumer停止・縮退動作
