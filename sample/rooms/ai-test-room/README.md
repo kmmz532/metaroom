@@ -54,7 +54,7 @@ for (let i = 0; i < 8; i++) {
 }
 ```
 
-オブジェクトハンドルは `color(hex)` / `opacity(0..1)` / `emissive(hex, intensity)` / `visible(boolean)` も提供する。例えば `const orb = objects.sphere(); await orb.emissive(0x44aaff, 2); await orb.opacity(0.6);` のように、生成した物の見た目を実行中に変更できる。
+オブジェクトハンドルは `color(hex)` / `opacity(0..1)` / `emissive(hex, intensity)` / `visible(boolean)` / `animate(properties, options)` / `stopAnimation()` も提供する。`animate` は `position`（絶対座標）、`rotation`（度）、`scale` を `duration` 秒で補間し、`easing` は `linear` / `easeIn` / `easeOut` / `easeInOut`、`loop` と `yoyo` にも対応する。例えば `const orb = objects.sphere(); await orb.emissive(0x44aaff, 2); await orb.opacity(0.6);` のように、生成した物の見た目を実行中に変更できる。
 
 ### Metaroom本体APIへのアクセス
 
