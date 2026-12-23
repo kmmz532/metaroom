@@ -8,9 +8,16 @@ export function createCodeLabPhysics({ clampNumber, invalidate }) {
     y: clampNumber(value.y ?? 0, -1000, 1000, label + '.y'),
     z: clampNumber(value.z ?? 0, -1000, 1000, label + '.z')
   });
+  const hasActiveBodies = () => {
+    for (const body of bodies.values()) {
+      if (body.enabled && body.mass !== 0 && !body.sleeping) return true;
+    }
+    return false;
+  };
   const stepPhysics = (dt) => {
     const step = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), 0.05) : 0;
-    if (!step || !bodies.size) return;
+    // すべての物体が静止している間は、配列確保や衝突候補の準備を行わない。
+    if (!step || !hasActiveBodies()) return;
     let moved = false;
     // 1フレーム内で変化しない形状情報を先にまとめ、衝突候補の走査中に
     // Map の再検索や iterator の生成を繰り返さない。
@@ -69,5 +76,5 @@ export function createCodeLabPhysics({ clampNumber, invalidate }) {
     }
     if (moved) invalidate();
   };
-  return { bodies, halfOf, vectorValue, stepPhysics };
+  return { bodies, halfOf, vectorValue, stepPhysics, hasActiveBodies };
 }

@@ -31,7 +31,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   globalThis.addEventListener?.('keyup', onKeyUp);
   globalThis.addEventListener?.('blur', onWindowBlur);
   const animations = createCodeLabAnimations({ clampNumber, invalidate, hasObject: mesh => objects.has(mesh) });
-  const { bodies, halfOf, vectorValue, stepPhysics } = createCodeLabPhysics({ clampNumber, invalidate });
+  const { bodies, halfOf, vectorValue, stepPhysics, hasActiveBodies } = createCodeLabPhysics({ clampNumber, invalidate });
   const offMove = hooks?.filter?.('input:move', (input) => canExecute() && moveRemaining > 0
     ? { forward: input.forward + move.forward, right: input.right + move.right }
     : input, { priority: -100 });
@@ -48,7 +48,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       moveReject = null;
       resolve?.();
     }
-  });
+  }, { active: () => moveRemaining > 0 || animations.size > 0 || hasActiveBodies() });
 
   const wait = (seconds) => new Promise((resolve, reject) => {
     if (!canExecute() || cancelled) return reject(new Error('Execution stopped'));
