@@ -214,9 +214,14 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
   };
   const execute = makeButton('▶ 実行', '#176b63');
   const halt = makeButton('■ 停止', '#70452c');
-  const reset = makeButton('↺ サンプル', '#29465a');
+  const reset = makeButton('コード例を読み込む', 'transparent');
   reset.style.flex = '0 0 auto';
-  reset.style.padding = '8px';
+  reset.style.padding = '7px 9px';
+  reset.style.borderColor = '#426174';
+  reset.style.color = '#b9d8e5';
+  reset.style.fontWeight = 'normal';
+  reset.hidden = true;
+  reset.title = '現在のコードを最初のコード例に置き換えます';
   const shortcut = document.createElement('span');
   shortcut.textContent = 'Ctrl + Enter で実行';
   Object.assign(shortcut.style, { color: '#9bbac7', fontSize: '11px', whiteSpace: 'nowrap' });
@@ -226,10 +231,18 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
     flex: '0 0 auto', minHeight: '18px', color: '#a8f5df',
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
   });
+  halt.disabled = true;
+  halt.style.opacity = '0.45';
+  halt.setAttribute('aria-label', '実行を停止');
+  execute.setAttribute('aria-label', 'JavaScriptを実行');
   controls.append(execute, halt);
   toolbar.append(controls, reset);
   editor.append(area, toolbar, shortcut, output);
-  area.addEventListener('input', () => { draft.code = area.value; });
+  const syncDraft = () => {
+    draft.code = area.value;
+    reset.hidden = draft.code === SAMPLE;
+  };
+  area.addEventListener('input', syncDraft);
   // キー入力をゲーム側へ流さない。エディター操作中の移動・ショートカット誤爆を防ぐ。
   for (const type of ['keydown', 'keyup', 'keypress']) area.addEventListener(type, event => event.stopPropagation());
   for (const control of [execute, halt, reset]) {
@@ -239,7 +252,8 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
   reset.addEventListener('click', () => {
     area.value = SAMPLE;
     draft.code = SAMPLE;
-    output.textContent = 'サンプルを読み込みました';
+    reset.hidden = true;
+    output.textContent = 'コード例を読み込みました';
     area.focus();
   });
   area.addEventListener('keydown', (event) => {
@@ -247,7 +261,7 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
       event.preventDefault();
       const from = area.selectionStart, to = area.selectionEnd;
       area.setRangeText('  ', from, to, 'end');
-      draft.code = area.value;
+      syncDraft();
     } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       execute.click();
@@ -263,6 +277,8 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
     if (runtime.running) runtime.stop();
     draft.code = area.value;
     execute.disabled = true;
+    halt.disabled = false;
+    halt.style.opacity = '1';
     execute.textContent = '実行中…';
     output.textContent = '実行中…';
     status('実行中…');
@@ -271,6 +287,8 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
       ? (error.message === 'Execution stopped' ? '停止しました' : 'エラー: ' + String(error.message || error).slice(0, 90))
       : '実行完了';
     execute.disabled = false;
+    halt.disabled = true;
+    halt.style.opacity = '0.45';
     execute.textContent = '▶ 実行';
     output.textContent = message;
     status(message);
@@ -279,6 +297,8 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
   function stop() {
     runtime.stop();
     execute.disabled = false;
+    halt.disabled = true;
+    halt.style.opacity = '0.45';
     execute.textContent = '▶ 実行';
     output.textContent = '停止しました';
     status('停止しました');
