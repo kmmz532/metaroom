@@ -433,6 +433,13 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
     ctx.stroke();
+    // Show the western overlook approach as a branch of the woodland walk.
+    ctx.beginPath();
+    for (const [i, dx] of [-40, -47.5, -51.15, -53].entries()) {
+      const [px, py] = point(dx, -41);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
     ctx.font = '20px sans-serif';
     ctx.textAlign = 'left';
     for (const [dx, dz, label] of [[-43, -29.5, 'Shelter'], [-45, -40, 'Grove'], [-43, -57, 'Rain garden'], [-35, -63, 'Rock display'], [-29, -38, 'Pergola'], [-53, -41, 'Overlook']]) {
@@ -442,7 +449,8 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
       ctx.arc(px, py, 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#f3e8cf';
-      ctx.fillText(label, px + 10, py + 7);
+      // Keep adjacent grove and overlook labels on separate rows.
+      ctx.fillText(label, px + 10, py + (label === 'Overlook' ? 29 : 7));
     }
     ctx.fillStyle = '#a9d6d0';
     ctx.fillText('N ↑', 32, 82);
