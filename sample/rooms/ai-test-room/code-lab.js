@@ -88,6 +88,40 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   let moveResolve = null;
   let moveReject = null;
   const objects = new Set();
+  const activeAnimations = new Map();
+  const easingFunctions = {
+    linear: t => t, easeIn: t => t * t,
+    easeOut: t => 1 - (1 - t) ** 2,
+    easeInOut: t => t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2
+  };
+  const updateAnimations = (dt) => {
+    for (const [mesh, animation] of activeAnimations) {
+      if (!objects.has(mesh)) { activeAnimations.delete(mesh); animation.resolve(); continue; }
+      animation.elapsed += Math.min(Math.max(dt, 0), 0.1);
+      const raw = Math.min(1, animation.elapsed / animation.duration), t = animation.easing(raw);
+      const mix = (from, to) => from + (to - from) * t;
+      for (const key of ['x', 'y', 'z']) {
+        if (animation.to.position[key] !== undefined) mesh.position[key] = mix(animation.from.position[key], animation.to.position[key]);
+        if (animation.to.rotation[key] !== undefined) mesh.rotation[key] = mix(animation.from.rotation[key], animation.to.rotation[key]);
+      }
+      if (animation.to.scale !== undefined) {
+        const target = typeof animation.to.scale === 'number' ? { x: animation.to.scale, y: animation.to.scale, z: animation.to.scale } : animation.to.scale;
+        for (const key of ['x', 'y', 'z']) if (target[key] !== undefined) mesh.scale[key] = mix(animation.from.scale[key], target[key]);
+      }
+      invalidate();
+      if (raw >= 1) {
+        if (animation.loop) {
+          animation.elapsed = 0;
+          if (animation.yoyo) { const previous = animation.from; animation.from = animation.to; animation.to = previous; }
+          else {
+            mesh.position.set(animation.from.position.x, animation.from.position.y, animation.from.position.z);
+            mesh.rotation.set(animation.from.rotation.x, animation.from.rotation.y, animation.from.rotation.z);
+            mesh.scale.set(animation.from.scale.x, animation.from.scale.y, animation.from.scale.z);
+          }
+        } else { activeAnimations.delete(mesh); animation.resolve(); }
+      }
+    }
+  };
   // 簡易物理: 重力・床・物の上に乗る・中心が外れたら滑って崩れる。
   const bodies = new Map(); // mesh -> {kind, half, vx, vy, vz, spin, sleeping}
   const halfOf = (mesh) => 0.325 * mesh.scale.x * (bodies.get(mesh)?.kind === 'sphere' ? 1.08 : 1);
@@ -149,6 +183,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     : input, { priority: -100 });
   const offTick = hooks?.on?.('simulation:tick', (dt) => {
     stepPhysics(dt);
+    updateAnimations(dt);
     if (!running || moveRemaining <= 0) return;
     const elapsed = Math.min(dt, 0.1);
     moveRemaining = moveRemaining <= elapsed + 1e-9 ? 0 : moveRemaining - elapsed;
@@ -222,6 +257,26 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     objects.add(mesh);
     bodies.set(mesh, { kind, vx: 0, vy: 0, vz: 0, spin: 0, sleeping: false });
     const handle = {
+      animate: (properties = {}, options = {}) => {
+        const duration = clampNumber(options.duration ?? 1, 0.01, 60, 'animation duration');
+        const easing = easingFunctions[options.easing || 'easeInOut'];
+        if (!easing) throw new Error('easing must be linear, easeIn, easeOut or easeInOut');
+        const from = { position: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z }, rotation: { x: mesh.rotation.x, y: mesh.rotation.y, z: mesh.rotation.z }, scale: { x: mesh.scale.x, y: mesh.scale.y, z: mesh.scale.z } };
+        const to = { position: {}, rotation: {}, scale: undefined };
+        for (const key of ['x', 'y', 'z']) {
+          if (properties.position?.[key] !== undefined) to.position[key] = clampNumber(properties.position[key], -20, 20, 'position.' + key);
+          if (properties.rotation?.[key] !== undefined) to.rotation[key] = clampNumber(properties.rotation[key], -3600, 3600, 'rotation.' + key) * Math.PI / 180;
+        }
+        if (typeof properties.scale === 'number') to.scale = clampNumber(properties.scale, 0.1, 5, 'scale');
+        else if (properties.scale && typeof properties.scale === 'object') {
+          to.scale = {};
+          for (const key of ['x', 'y', 'z']) if (properties.scale[key] !== undefined) to.scale[key] = clampNumber(properties.scale[key], 0.1, 5, 'scale.' + key);
+        }
+        activeAnimations.get(mesh)?.resolve();
+        const body = bodies.get(mesh); if (body) body.sleeping = true;
+        return new Promise(resolve => activeAnimations.set(mesh, { from, to, duration, elapsed: 0, easing, loop: Boolean(options.loop), yoyo: Boolean(options.yoyo), resolve }));
+      },
+      stopAnimation: () => { const animation = activeAnimations.get(mesh); if (animation) { activeAnimations.delete(mesh); animation.resolve(); } },
       move: (p = {}) => { const b = bodies.get(mesh); if (b) b.sleeping = false; mesh.position.add(new three.Vector3(
         clampNumber(p.x ?? 0, -10, 10, 'x'),
         clampNumber(p.y ?? 0, -10, 10, 'y'),
@@ -248,6 +303,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       },
       visible: (value = true) => { mesh.visible = Boolean(value); invalidate(); },
       remove: () => {
+        handle.stopAnimation();
         group.remove(mesh);
         mesh.geometry.dispose();
         mesh.material.dispose();
@@ -307,6 +363,8 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
             workerObjects.set(args.id, handle);
             return true;
           }
+          case 'objects.animate': return workerObjects.get(args.id)?.animate(args.properties, args.options);
+          case 'objects.stopAnimation': return workerObjects.get(args.id)?.stopAnimation();
           case 'objects.move': return workerObjects.get(args.id)?.move(args.position);
           case 'objects.rotate': return workerObjects.get(args.id)?.rotate(args.degrees);
           case 'objects.scale': return workerObjects.get(args.id)?.scale(args.value);
@@ -692,6 +750,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     ['ドーナツ', "objects.torus({ x: 0, y: 0.8, z: -2 });\n"],
     ['待つ', 'await wait(0.5);\n'],
     ['表示', "console.log('');\n"],
+    ['アニメ', "const orb = objects.sphere({ x: 0, y: 1, z: -3 });\nawait orb.animate({ position: { x: 2, y: 1, z: -3 }, rotation: { y: 360 }, scale: 1.5 }, { duration: 2, easing: 'easeInOut' });\n"],
     ['本体API', "const portal = metaroom.plugins.get('portal');\nconsole.log(await portal.area());\n"]
   ]) {
     const chip = makeButton(label, 'rgba(23, 107, 99, 0.35)');
