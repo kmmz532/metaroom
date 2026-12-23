@@ -24,7 +24,7 @@ export {
 } from '../screen/surface.js';
 
 export function createHologram(options = {}) {
-  return createScreen({
+  const api = createScreen({
     opacity: 0.92,
     background: 'rgba(8, 32, 48, 0.82)',
     floating: true,
@@ -32,6 +32,19 @@ export function createHologram(options = {}) {
     pedestal: true,
     ...options
   });
+  // Holograms share the transparent render pass with translucent avatar parts.
+  // Render the panel first and write its depth so nearer avatar fragments can
+  // cover it, while fragments behind the panel remain occluded.
+  api.panel.renderOrder = -1;
+  api.panel.material.depthTest = true;
+  api.panel.material.depthWrite = true;
+  if (api.backPanel) {
+    api.backPanel.renderOrder = -1;
+    api.backPanel.material.depthTest = true;
+    api.backPanel.material.depthWrite = true;
+  }
+  api.panel.material.needsUpdate = true;
+  return api;
 }
 
 export default function hologram(options = {}) {
