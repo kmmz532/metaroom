@@ -60,6 +60,15 @@ export function evaluateCodeLabChallenge(id, snap) {
 }
 const DRAFT_KEY = 'metaroom.code-lab.draft';
 
+export function getCodeLabErrorLine(error) {
+  const stack = String(error?.stack || '');
+  for (const pattern of [/metaroom-code-lab-user\.js:(\d+):\d+/, /<anonymous>:(\d+):\d+/]) {
+    const match = stack.match(pattern);
+    if (match) return Math.max(1, Number(match[1]) - 2);
+  }
+  return null;
+}
+
 const clampNumber = (value, min, max, label) => {
   const n = Number(value);
   if (!Number.isFinite(n) || n < min || n > max) throw new Error(label + ' is out of range');
@@ -336,7 +345,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         level, (...values) => onLog({ level, text: values.map(format).join(' ') })
       ]));
       try {
-        const execute = new Function('avatar', 'objects', 'wait', 'console', '"use strict"; return (async () => {\n' + String(code) + '\n})();');
+        const execute = new Function('avatar', 'objects', 'wait', 'console', '"use strict"; return (async () => {\n' + String(code) + '\n})();\\n//# sourceURL=metaroom-code-lab-user.js');
         await execute(avatar, this.objects, wait, output);
         return null;
       } catch (error) {
@@ -671,8 +680,7 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, namepl
       output.textContent = lines.slice(-31).join('\n');
       output.scrollTop = output.scrollHeight;
     }});
-    const lineMatch = error && String(error.stack || '').match(/<anonymous>:(\d+):\d+/);
-    const line = lineMatch ? Math.max(1, Number(lineMatch[1]) - 1) : null;
+    const line = getCodeLabErrorLine(error);
     const message = error
       ? (error.message === 'Execution stopped' ? '停止しました'
         : 'エラー' + (line ? ' (' + line + '行目)' : '') + ': ' + String(error.message || error).slice(0, 80))
