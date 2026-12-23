@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  hologramLayout, hitRect, normalizeHologramContent
+  createHologram, hologramLayout, hitRect, normalizeHologramContent
 } from '../src/plugins/hologram/index.js';
 
 const quizElements = () => [
@@ -98,4 +98,70 @@ test('hologram caller customization: padding, width, style, custom draw', () => 
   assert.throws(() => normalizeHologramContent({ elements: [
     { type: 'button', label: 'X', draw: 'no', onClick: () => {} }
   ]}), /draw/);
+});
+
+test('hologram long text reserves height for wrapped lines', () => {
+  const short = hologramLayout([{ type: 'text', text: '短い' }]);
+  const long = hologramLayout([
+    { type: 'text', text: 'これは長い説明文です。'.repeat(12) },
+    { type: 'button', label: '次へ', onClick: () => {} }
+  ]);
+  assert.ok(long[0].rect.height > short[0].rect.height * 2);
+  assert.ok(long[1].rect.y >= long[0].rect.y + long[0].rect.height);
+  // 狭い幅（rowの中）ではさらに行数が増えて高くなる
+  const narrow = hologramLayout([{ type: 'row', children: [
+    { type: 'text', text: 'これは長い説明文です。'.repeat(6) },
+    { type: 'spacer' }
+  ]}]);
+  const wide = hologramLayout([{ type: 'text', text: 'これは長い説明文です。'.repeat(6) }]);
+  assert.ok(narrow[0].rect.height > wide[0].rect.height);
+});
+
+test('hologram unknown keys are rejected with reasons', () => {
+  assert.throws(() => normalizeHologramContent({ elements: [
+    { type: 'button', label: 'A', tonee: 'success', onClick: () => {} }
+  ]}), /unknown.*tonee/);
+  assert.throws(() => normalizeHologramContent({ elements: [
+    { type: 'text', text: 'x', colour: '#fff' }
+  ]}), /unknown.*colour/);
+  assert.throws(() => normalizeHologramContent({ elements: [
+    { type: 'button', label: 'A', onClick: () => {}, style: { filll: '#123' } }
+  ]}), /unknown.*filll/);
+  assert.throws(() => normalizeHologramContent({ elements: [
+    { type: 'row', children: [{ type: 'text', text: 'x', onClick: () => {} }] }
+  ]}), /unknown.*onClick/);
+  assert.throws(() => createHologram({ widht: 3 }), /unknown.*widht/);
+});
+
+test('hologram nested row and column stack vertically inside a row', () => {
+  const entries = hologramLayout([{ type: 'row', children: [
+    { type: 'column', children: [
+      { type: 'text', text: '上' },
+      { type: 'button', id: 'lower', label: '下', onClick: () => {} }
+    ]},
+    { type: 'row', children: [
+      { type: 'button', id: 'r1', label: '右1', onClick: () => {} },
+      { type: 'button', id: 'r2', label: '右2', onClick: () => {} }
+    ]}
+  ]}]);
+  const byId = Object.fromEntries(entries.filter((e) => e.element.id)
+    .map((e) => [e.element.id, e.rect]));
+  const top = entries.find((e) => e.element.type === 'text');
+  assert.ok(byId.lower.y > top.rect.y);
+  assert.equal(byId.lower.x, top.rect.x);
+  assert.ok(byId.r1.x > byId.lower.x);
+  assert.ok(byId.r2.x > byId.r1.x);
+  for (const { rect } of entries) {
+    assert.ok(rect.x >= 0 && rect.x + rect.width <= 1.001);
+    assert.ok(rect.y >= 0 && rect.y + rect.height <= 1.001);
+  }
+});
+
+test('hologram long button label wraps into taller button', () => {
+  const entries = hologramLayout([{ type: 'row', children: [
+    { type: 'button', id: 'long', label: 'とても長い選択肢のラベルですこれは折り返します', onClick: () => {} },
+    { type: 'button', id: 'short', label: '短い', onClick: () => {} }
+  ]}]);
+  const long = entries.find((e) => e.element.id === 'long');
+  assert.ok(long.rect.height > 0.12);
 });

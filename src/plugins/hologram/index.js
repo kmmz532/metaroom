@@ -18,10 +18,13 @@
 //     { type: 'button', label: '次へ', onClick: () => next() }
 //   ]});
 //
-// 要素は text / button / row / spacer / divider。row の中は text と
-// button と spacer（flex で幅の比率を指定）。button は tone
+// 要素は text / button / row / column / spacer / divider。row は横並び、
+// column は縦積みで、どちらも入れ子にできる（横並びの中に縦積み等）。
+// 子は flex で幅の比率を指定。button は tone
 // （normal / success / warning / muted）と accent（枠色）、disabled を
 // 持てる。height はパネル高さに対する割合で、省略時は要素ごとの既定。
+// text と button のラベルは幅で折り返し、折り返した行数ぶんの高さを
+// 自動で確保する。未知のキーは打ち間違いとして理由付きで弾く。
 //
 // カスタマイズは呼び出し側が持つ:
 // - 配置: setContent({ elements, padding, gap })、要素の width /
@@ -41,14 +44,35 @@
 // apply から呼ぶ。
 import * as THREE from 'three';
 
-const ELEMENT_TYPES = new Set(['text', 'button', 'row', 'spacer', 'divider']);
+const ELEMENT_TYPES = new Set(['text', 'button', 'row', 'column', 'spacer', 'divider']);
 const TEXT_SIZES = new Set(['title', 'body', 'small']);
 const BUTTON_TONES = new Set(['normal', 'success', 'warning', 'muted']);
 const TEXT_HEIGHT = { title: 0.085, body: 0.068, small: 0.05 };
+const TEXT_FONT = { title: 0.07, body: 0.055, small: 0.038 };
+const BUTTON_FONT = 0.05;
+const COMMON_KEYS = ['type', 'height', 'flex', 'width', 'alignSelf', 'style', 'draw'];
+const ELEMENT_KEYS = {
+  text: [...COMMON_KEYS, 'text', 'size', 'align', 'weight', 'color'],
+  button: [...COMMON_KEYS, 'id', 'label', 'tone', 'accent', 'disabled', 'onClick'],
+  row: [...COMMON_KEYS, 'children', 'gap'],
+  column: [...COMMON_KEYS, 'children', 'gap'],
+  spacer: COMMON_KEYS,
+  divider: [...COMMON_KEYS, 'color']
+};
+const STYLE_KEYS = ['fill', 'stroke', 'color', 'fontScale', 'radius'];
+const OPTION_KEYS = ['group', 'position', 'rotationY', 'width', 'height', 'hooks',
+  'camera', 'reach', 'canClick', 'accent', 'onElement'];
+
+function rejectUnknownKeys(object, allowed, what) {
+  for (const key of Object.keys(object))
+    if (!allowed.includes(key))
+      throw new Error(`hologram: unknown ${what} key ${key}, allowed: ${allowed.join('/')}`);
+}
 
 function normalizeElement(element, path, ids) {
-  if (!element || typeof element !== 'object' || !ELEMENT_TYPES.has(element.type))
-    throw new Error(`hologram: element ${path} type must be text/button/row/spacer/divider, got ${element?.type}`);
+  if (!element || typeof element !== 'object' || Array.isArray(element) || !ELEMENT_TYPES.has(element.type))
+    throw new Error(`hologram: element ${path} type must be text/button/row/column/spacer/divider, got ${element?.type}`);
+  rejectUnknownKeys(element, ELEMENT_KEYS[element.type], `element ${path} (${element.type})`);
   const out = { type: element.type };
   if (element.height !== undefined) {
     if (!(element.height > 0) || element.height > 1)
@@ -73,6 +97,7 @@ function normalizeElement(element, path, ids) {
   if (element.style !== undefined) {
     if (!element.style || typeof element.style !== 'object' || Array.isArray(element.style))
       throw new Error(`hologram: element ${path} style must be an object`);
+    rejectUnknownKeys(element.style, STYLE_KEYS, `element ${path} style`);
     const style = {};
     for (const key of ['fill', 'stroke', 'color'])
       if (element.style[key] !== undefined) style[key] = String(element.style[key]);
@@ -127,18 +152,15 @@ function normalizeElement(element, path, ids) {
       id: element.id ?? null, label: element.label, tone, onClick: element.onClick,
       accent: element.accent ?? null, disabled: element.disabled === true
     });
-  } else if (out.type === 'row') {
+  } else if (out.type === 'row' || out.type === 'column') {
     if (!Array.isArray(element.children) || !element.children.length)
-      throw new Error(`hologram: row element ${path} needs non-empty children`);
-    const gap = element.gap ?? 0.02;
+      throw new Error(`hologram: ${out.type} element ${path} needs non-empty children`);
+    const gap = element.gap ?? (out.type === 'row' ? 0.02 : 0.015);
     if (!(gap >= 0) || gap > 0.2)
-      throw new Error(`hologram: row element ${path} gap must be in [0, 0.2], got ${gap}`);
+      throw new Error(`hologram: ${out.type} element ${path} gap must be in [0, 0.2], got ${gap}`);
     out.gap = gap;
-    out.children = element.children.map((child, i) => {
-      if (child?.type === 'row' || child?.type === 'divider')
-        throw new Error(`hologram: row element ${path} cannot contain ${child.type}`);
-      return normalizeElement(child, `${path}.${i}`, ids);
-    });
+    out.children = element.children.map((child, i) =>
+      normalizeElement(child, `${path}.${i}`, ids));
   } else if (out.type === 'divider') {
     out.color = element.color ?? null;
   }
@@ -165,18 +187,100 @@ export function normalizeHologramContent(next = {}) {
   return { elements: elements.map((el, i) => normalizeElement(el, String(i), ids)), padding, gap };
 }
 
-function naturalHeight(element) {
+// 文字幅の見積もり（em単位）。canvasが無いレイアウト計算でも折り返し
+// 行数を数えられるよう、全角は1、半角は0.55、空白は0.3とする。
+// 実際の描画はcanvasの実測で折り返すので、ここは高さ確保のための近似。
+function charEm(ch) {
+  if (ch === ' ' || ch === '\u3000') return ch === ' ' ? 0.3 : 1;
+  return /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]/.test(ch) ? 1 : 0.55;
+}
+
+// 幅（UV）と文字サイズから折り返し行数を数える。aspectはパネルの
+// 高さ/幅。文字の横幅はパネル高さ基準のフォントサイズにaspectを
+// 掛けたものがUV幅になる。
+export function wrappedLineCount(text, width, fontSize, aspect = 0.625) {
+  const capacity = Math.max(1, width / (aspect * fontSize));
+  let lines = 0;
+  for (const paragraph of String(text).split('\n')) {
+    lines += 1;
+    let used = 0;
+    for (const ch of paragraph) {
+      const w = charEm(ch);
+      if (used + w > capacity && used > 0) { lines += 1; used = w; }
+      else used += w;
+    }
+  }
+  return lines;
+}
+
+function measureHeight(element, width, aspect) {
   if (element.height) return element.height;
-  if (element.type === 'text')
-    return TEXT_HEIGHT[element.size] * Math.max(1, element.text.split('\n').length);
-  if (element.type === 'button') return 0.12;
-  if (element.type === 'row') return Math.max(...element.children.map(naturalHeight));
+  const fontScale = element.style?.fontScale ?? 1;
+  if (element.type === 'text') {
+    const lines = wrappedLineCount(element.text, width,
+      TEXT_FONT[element.size] * fontScale, aspect);
+    return TEXT_HEIGHT[element.size] * fontScale * lines;
+  }
+  if (element.type === 'button') {
+    const lines = wrappedLineCount(element.label, width * 0.94,
+      BUTTON_FONT * fontScale, aspect);
+    return Math.max(0.12, lines * BUTTON_FONT * fontScale * 1.24 + 0.035);
+  }
+  if (element.type === 'row') {
+    const widths = rowChildWidths(element, width);
+    return Math.max(...element.children.map((c, i) => measureHeight(c, widths[i], aspect)));
+  }
+  if (element.type === 'column') {
+    return element.children.reduce((sum, c) =>
+      sum + measureHeight(c, columnChildWidth(c, width), aspect), 0)
+      + element.gap * Math.max(0, element.children.length - 1);
+  }
   return 0.02; // spacer / divider
+}
+
+function rowChildWidths(element, width) {
+  const flexTotal = element.children.reduce((a, c) => a + (c.flex ?? 1), 0);
+  const inner = width - element.gap * (element.children.length - 1);
+  return element.children.map((c) => inner * ((c.flex ?? 1) / flexTotal));
+}
+
+function columnChildWidth(child, width) {
+  return child.width ? Math.min(width, child.width) : width;
+}
+
+function place(element, x, y, width, height, entries, aspect) {
+  if (element.type === 'row') {
+    const widths = rowChildWidths(element, width);
+    let cx = x;
+    element.children.forEach((child, i) => {
+      place(child, cx, y, widths[i], height, entries, aspect);
+      cx += widths[i] + element.gap;
+    });
+    return;
+  }
+  if (element.type === 'column') {
+    const measured = element.children.map((c) =>
+      measureHeight(c, columnChildWidth(c, width), aspect));
+    const total = measured.reduce((a, b) => a + b, 0)
+      + element.gap * Math.max(0, element.children.length - 1);
+    const scale = total > 0 ? height / total : 1;
+    let cy = y;
+    element.children.forEach((child, i) => {
+      const cw = columnChildWidth(child, width);
+      const cx = child.alignSelf === 'center' ? x + (width - cw) / 2
+        : child.alignSelf === 'right' ? x + width - cw : x;
+      place(child, cx, cy, cw, measured[i] * scale, entries, aspect);
+      cy += (measured[i] + element.gap) * scale;
+    });
+    return;
+  }
+  entries.push({ element, rect: { x, y, width, height } });
 }
 
 // 要素の矩形（UV座標、v は上から）を平らな一覧で返す。描画と当たり
 // 判定で同じ配置を使う。入りきらない場合は全体を比例縮小する。
-export function hologramLayout(content) {
+// aspect（高さ/幅）は折り返し行数の見積もりに使う。
+export function hologramLayout(content, aspect = 0.625) {
   const normalizedContent = normalizeHologramContent(
     Array.isArray(content) ? { elements: content } : content);
   const normalized = normalizedContent.elements;
@@ -184,29 +288,19 @@ export function hologramLayout(content) {
   const padding = normalizedContent.padding;
   const top = 0.04;
   const available = 0.92;
-  const heights = normalized.map(naturalHeight);
+  const full = 1 - padding * 2;
+  const widths = normalized.map((el) => columnChildWidth(el, full));
+  const heights = normalized.map((el, i) => measureHeight(el, widths[i], aspect));
   const total = heights.reduce((a, b) => a + b, 0) + gap * Math.max(0, normalized.length - 1);
   const scale = total > available ? available / total : 1;
   const entries = [];
   let y = top;
   normalized.forEach((element, i) => {
     const height = heights[i] * scale;
-    if (element.type === 'row') {
-      const flexTotal = element.children.reduce((a, c) => a + (c.flex ?? 1), 0);
-      const inner = (1 - padding * 2) - element.gap * (element.children.length - 1);
-      let x = padding;
-      for (const child of element.children) {
-        const width = inner * ((child.flex ?? 1) / flexTotal);
-        entries.push({ element: child, rect: { x, y, width, height } });
-        x += width + element.gap;
-      }
-    } else {
-      const full = 1 - padding * 2;
-      const width = element.width ? Math.min(full, element.width) : full;
-      const x = element.alignSelf === 'center' ? padding + (full - width) / 2
-        : element.alignSelf === 'right' ? padding + full - width : padding;
-      entries.push({ element, rect: { x, y, width, height } });
-    }
+    const width = widths[i];
+    const x = element.alignSelf === 'center' ? padding + (full - width) / 2
+      : element.alignSelf === 'right' ? padding + full - width : padding;
+    place(element, x, y, width, height, entries, aspect);
     y += height + gap * scale;
   });
   return entries;
@@ -226,20 +320,28 @@ const toVector3 = (position) => {
   return v;
 };
 
-export function createHologram({
-  group,
-  position = [0, 1.6, 0],
-  rotationY = 0,
-  width = 2.4,
-  height = 1.5,
-  hooks = null,
-  camera = null,
-  reach = 4.5,
-  canClick = () => true,
-  accent = '#39d5ff',
-  onElement = null
-} = {}) {
+export function createHologram(options = {}) {
+  if (!options || typeof options !== 'object' || Array.isArray(options))
+    throw new Error('hologram: options must be an object');
+  rejectUnknownKeys(options, OPTION_KEYS, 'option');
+  const {
+    group,
+    position = [0, 1.6, 0],
+    rotationY = 0,
+    width = 2.4,
+    height = 1.5,
+    hooks = null,
+    camera = null,
+    reach = 4.5,
+    canClick = () => true,
+    accent = '#39d5ff',
+    onElement = null
+  } = options;
   if (!group?.add) throw new Error('hologram: group is required');
+  if (!Number.isFinite(rotationY))
+    throw new Error(`hologram: rotationY must be finite, got ${rotationY}`);
+  if (typeof accent !== 'string' || !accent)
+    throw new Error('hologram: accent must be a non-empty string');
   if (!(width > 0) || !(height > 0))
     throw new Error(`hologram: width and height must be positive, got ${width} x ${height}`);
   if (!(reach > 0)) throw new Error(`hologram: reach must be positive, got ${reach}`);
@@ -320,7 +422,7 @@ export function createHologram({
 
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
-  const layout = () => hologramLayout(content);
+  const layout = () => hologramLayout(content, height / width);
   // NDC（-1..1）から当たったものを返す。外れたら null。
   // テストや VR 入力からも使える。disabled は当たらない。
   const pick = (ndc, cam = currentCamera) => {
@@ -362,8 +464,6 @@ export function createHologram({
     warning: 'rgba(190, 140, 40, 0.9)',
     muted: 'rgba(70, 90, 105, 0.55)'
   };
-  const TEXT_FONT = { title: 0.07, body: 0.055, small: 0.038 };
-
   const drawContent = () => {
     const w = canvas.width;
     const h = canvas.height;
@@ -387,20 +487,21 @@ export function createHologram({
         continue;
       }
       if (element.type === 'text') {
-        const fontPx = Math.round(h * TEXT_FONT[element.size] * (element.style?.fontScale ?? 1));
+        let fontPx = h * TEXT_FONT[element.size] * (element.style?.fontScale ?? 1);
+        const fontOf = (px) => `${element.weight === 'bold' ? 'bold ' : ''}${Math.round(px)}px sans-serif`;
+        let lines = wrap(element.text, rw, fontOf(fontPx));
+        // 明示heightが折り返し行数に足りない場合は切らずに文字を縮める。
+        if (lines.length * fontPx * 1.24 > rh && rh > 0) {
+          fontPx = rh / (lines.length * 1.24);
+          lines = wrap(element.text, rw, fontOf(fontPx));
+        }
         ctx.fillStyle = element.style?.color ?? element.color ?? (element.size === 'small' ? '#bfe9ff' : '#ffffff');
         ctx.textAlign = element.align;
         ctx.textBaseline = 'top';
         const textX = element.align === 'center' ? x + rw / 2
           : element.align === 'right' ? x + rw : x;
-        let lineY = y;
-        const font = `${element.weight === 'bold' ? 'bold ' : ''}${fontPx}px sans-serif`;
-        for (const line of wrap(element.text, rw, font)) {
-          if (lineY + fontPx > y + rh + fontPx * 0.4) break;
-          ctx.font = font;
-          ctx.fillText(line, textX, lineY, rw);
-          lineY += fontPx * 1.24;
-        }
+        ctx.font = fontOf(fontPx);
+        lines.forEach((line, i) => ctx.fillText(line, textX, y + i * fontPx * 1.24, rw));
       } else if (element.type === 'button') {
         ctx.fillStyle = element.style?.fill
           ?? (element.disabled && element.tone === 'normal' ? TONE_FILL.muted : TONE_FILL[element.tone]);
@@ -411,10 +512,20 @@ export function createHologram({
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = element.style?.color ?? (element.disabled ? 'rgba(255, 255, 255, 0.55)' : '#ffffff');
-        ctx.font = `bold ${Math.round(rh * 0.42 * (element.style?.fontScale ?? 1))}px sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(element.label, x + rw / 2, y + rh / 2, rw * 0.94);
+        // ラベルは折り返し、行数が高さに収まらない場合は文字を縮める。
+        let fontPx = Math.min(rh * 0.42, h * BUTTON_FONT) * (element.style?.fontScale ?? 1);
+        let lines = wrap(element.label, rw * 0.94, `bold ${Math.round(fontPx)}px sans-serif`);
+        if (lines.length * fontPx * 1.24 > rh * 0.92) {
+          fontPx = (rh * 0.92) / (lines.length * 1.24);
+          lines = wrap(element.label, rw * 0.94, `bold ${Math.round(fontPx)}px sans-serif`);
+        }
+        ctx.font = `bold ${Math.max(1, Math.round(fontPx))}px sans-serif`;
+        lines.forEach((line, i) => {
+          const lineY = y + rh / 2 + (i - (lines.length - 1) / 2) * fontPx * 1.24;
+          ctx.fillText(line, x + rw / 2, lineY, rw * 0.94);
+        });
         ctx.textBaseline = 'top';
       } else if (element.type === 'divider') {
         ctx.strokeStyle = element.color ?? accent;
