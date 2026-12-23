@@ -48,6 +48,7 @@ test('物理処理は無効・固定ボディと不正なdtを安全に扱う', 
   assert.equal(disabled.position.y, 1);
   physics.stepPhysics(-1);
   physics.stepPhysics(Number.NaN);
+  physics.stepPhysics(Number.POSITIVE_INFINITY);
   assert.equal(fixed.position.y, 1);
 });
 
