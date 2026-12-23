@@ -647,7 +647,16 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
           onLog({ level: data.level, text: data.text });
         } else if (data.type === 'call') {
           Promise.resolve().then(() => dispatch(data.method, data.args || {})).then((value) => {
-            if (data.id !== undefined) worker.postMessage({ type: 'response', id: data.id, value });
+            if (data.id === undefined) return;
+            try {
+              worker.postMessage({ type: 'response', id: data.id, value });
+            } catch (error) {
+              worker.postMessage({
+                type: 'response',
+                id: data.id,
+                error: 'API result cannot be transferred to Code Lab: ' + String(error?.message || error)
+              });
+            }
           }).catch((error) => {
             if (data.id !== undefined) worker.postMessage({ type: 'response', id: data.id, error: String(error?.message || error) });
             else worker.postMessage({ type: 'command-error', error: String(error?.message || error) });
