@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_AREA, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
@@ -57,6 +58,25 @@ test('Code Lab runs JavaScript against the local avatar and creates disposable o
   runtime.dispose();
 });
 
+
+test('Code Lab worker bridges avatar calls and console output', async () => {
+  const messages = [];
+  const workerScope = { postMessage: message => messages.push(message) };
+  const source = readFileSync(new URL('../rooms/ai-test-room/code-lab.worker.js', import.meta.url), 'utf8');
+  runInNewContext(source, { self: workerScope });
+  workerScope.onmessage({ data: {
+    type: 'start',
+    runId: 7,
+    code: "console.log('worker ready'); const position = await avatar.position(); console.log(position.join(','));"
+  } });
+  assert.deepEqual(messages[0], { type: 'log', level: 'log', text: 'worker ready' });
+  const call = messages.find(message => message.type === 'call');
+  assert.equal(call.method, 'avatar.position');
+  workerScope.onmessage({ data: { type: 'response', id: call.id, value: [1, 2, 3] } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(messages.some(message => message.type === 'log' && message.text === '1,2,3'));
+  assert.deepEqual(messages.at(-1), { type: 'complete', error: null });
+});
 
 test('Code Lab captures console output without exposing the host console', async () => {
   const group = new THREE.Group();
