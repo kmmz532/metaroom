@@ -32,6 +32,11 @@ async function side() {
 }
 for (let i = 0; i < 4; i++) await side();
 console.log('一周した');
+` },
+  { title: 'UIパネル', code: `// ワールド内にパネルを置いて、ボタンで操作しよう
+const panel = ui.panel({ title: 'マイゲーム' });
+await panel.text('スコア: 0');
+await panel.button('スタート', () => console.log('ゲーム開始！'));
 ` }
 ];
 const SAMPLE = CODE_LAB_EXAMPLES[0].code;
