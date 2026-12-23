@@ -346,8 +346,14 @@ function place(element, x, y, width, height, entries, aspect) {
 // 判定で同じ配置を使う。入りきらない場合は全体を比例縮小する。
 // aspect（高さ/幅）は折り返し行数の見積もりに使う。
 export function screenLayout(content, aspect = 0.625) {
-  const normalizedContent = normalizeScreenContent(
-    Array.isArray(content) ? { elements: content } : content);
+  return layoutNormalized(normalizeScreenContent(
+    Array.isArray(content) ? { elements: content } : content), aspect);
+}
+
+// 正規化済み内容の配置。createScreen は setContent のときに1回だけ
+// 計算してキャッシュし、毎フレームの update / pick / render:rate では
+// 再正規化も再配置もしない（静止スクリーンの毎フレーム処理をほぼゼロに）。
+function layoutNormalized(normalizedContent, aspect) {
   const normalized = normalizedContent.elements;
   const gap = normalizedContent.gap;
   const padding = normalizedContent.padding;
@@ -463,7 +469,9 @@ export function createScreen(options = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = Math.round((1024 * height) / width);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  // 読み戻し（getImageData）はしないので willReadFrequently は付けない。
+  // 付けるとブラウザによってはCPU側バッキングを強制しアップロードが遅くなる。
+  const ctx = canvas.getContext('2d');
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const panel = new THREE.Mesh(
@@ -527,6 +535,11 @@ export function createScreen(options = {}) {
 
   let content = normalizeScreenContent();
   let contentKey = null;
+  // 配置は setContent 時に1回だけ計算してキャッシュする。
+  let cachedLayout = layoutNormalized(content, height / width);
+  let hasVideo = false;
+  let hasHtml = false;
+  let htmlEntries = [];
   let currentCamera = camera;
   let disposed = false;
   let elapsed = 0;
@@ -543,7 +556,7 @@ export function createScreen(options = {}) {
 
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
-  const layout = () => screenLayout(content, height / width);
+  const layout = () => cachedLayout;
   // NDC（-1..1）から当たったものを返す。外れたら null。
   // テストや VR 入力からも使える。disabled は当たらない。
   const pick = (ndc, cam = currentCamera) => {
@@ -725,7 +738,7 @@ export function createScreen(options = {}) {
   // 既存 screen の showElement と同じ matrix3d 射影を区画単位で行う。
   let htmlProjectionKey = null;
   function projectHtml() {
-    const entries = layout().filter(({ element }) => element.type === 'html');
+    const entries = htmlEntries;
     if (!entries.length) return;
     // カメラも面も動いていなければ射影し直さない。
     const key = [currentCamera?.matrixWorld?.elements?.join(','),
@@ -859,10 +872,8 @@ export function createScreen(options = {}) {
   // 有効なときは指定があっても止める（設定は実行中に変わりうるので毎回見る）。
   const effectiveFloating = () => floating && !reducedMotion.matches;
   const update = (dt) => {
+    if (!effectiveFloating() && !hasHtml && !hasVideo) return;
     const entries = layout();
-    const hasHtml = entries.some(({ element }) => element.type === 'html');
-    if (!effectiveFloating() && !hasHtml
-      && !entries.some(({ element }) => element.type === 'video')) return;
     elapsed += dt;
     if (effectiveFloating()) {
       root.position.y = origin.y + Math.sin(elapsed * 1.4) * 0.045;
@@ -898,6 +909,12 @@ export function createScreen(options = {}) {
       const changed = key !== contentKey;
       content = normalized;
       contentKey = key;
+      // onClick 等の新しいクロージャを指すよう、内容が同じでも
+      // 配置キャッシュは setContent のたびに作り直す（毎フレームではない）。
+      cachedLayout = layoutNormalized(content, height / width);
+      hasVideo = cachedLayout.some(({ element }) => element.type === 'video');
+      htmlEntries = cachedLayout.filter(({ element }) => element.type === 'html');
+      hasHtml = htmlEntries.length > 0;
       syncResources();
       if (changed) drawContent();
       htmlProjectionKey = null;
@@ -935,7 +952,7 @@ export function createScreen(options = {}) {
   }
   if (hooks?.filter) {
     const offRate = hooks.filter('render:rate', (rate) =>
-      layout().some(({ element }) => element.type === 'video') ? Math.max(rate, 30) : rate);
+      hasVideo ? Math.max(rate, 30) : rate);
     if (typeof offRate === 'function') offs.push(offRate);
     const off = hooks.filter('input:primary-start', (handled, event) => {
       if (handled || disposed || !currentCamera || !group.visible || !canClick()) return handled;

@@ -36,8 +36,9 @@ function setup() {
     invalidate() {},
     onDispose() {}
   };
-  const api = trolley({ group: new THREE.Group() }).setup(context);
-  return { api, hooks, seats };
+  const group = new THREE.Group();
+  const api = trolley({ group }).setup(context);
+  return { api, hooks, seats, group };
 }
 
 test('座っている間、歩行入力の前後でトロッコが進み、入力を戻すと止まる', () => {
@@ -75,4 +76,12 @@ test('立つと歩行入力で動かなくなる', () => {
   assert.equal(api.isRunning(), false);
   assert.deepEqual(move({ forward: 1, right: 0 }), { forward: 1, right: 0 });
   assert.equal(api.isRunning(), false);
+});
+
+test('枕木はInstancedMeshでまとめて描く', () => {
+  const { group } = setup();
+  const instanced = [];
+  group.traverse((obj) => { if (obj.isInstancedMesh) instanced.push(obj); });
+  assert.equal(instanced.length, 1);
+  assert.ok(instanced[0].count > 20);
 });

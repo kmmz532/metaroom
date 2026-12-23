@@ -65,7 +65,20 @@ export default function trolley({ group }) {
       const track = new THREE.Group();
       track.position.set(0, 0, TRACK_Z);
       for (const dz of [-0.35, 0.35]) box(track, metal, TRACK_HALF * 2 + 1, 0.06, 0.08, 0, 0.09, dz);
-      for (let x = -TRACK_HALF - 0.4; x <= TRACK_HALF + 0.4; x += 0.55) box(track, darkWood, 0.28, 0.05, 1.1, x, 0.025, 0);
+      // 枕木は同じ形の繰り返しなので InstancedMesh で1ドローコールに。
+      // 個別メッシュ24個だと三角形数よりドローコールが重さの正体になる。
+      const sleeperXs = [];
+      for (let x = -TRACK_HALF - 0.4; x <= TRACK_HALF + 0.4; x += 0.55) sleeperXs.push(x);
+      const sleeperGeo = new THREE.BoxGeometry(0.28, 0.05, 1.1);
+      if (darkWood.userData.surface) surfaceUV(sleeperGeo, darkWood);
+      const sleepers = new THREE.InstancedMesh(sleeperGeo, darkWood, sleeperXs.length);
+      const sleeperMatrix = new THREE.Matrix4();
+      sleeperXs.forEach((x, i) => {
+        sleeperMatrix.makeTranslation(x, 0.025, 0);
+        sleepers.setMatrixAt(i, sleeperMatrix);
+      });
+      sleepers.instanceMatrix.needsUpdate = true;
+      track.add(sleepers);
       group.add(track);
       // 車体: 木の箱、座席板、車輪、取っ手
       const cart = new THREE.Group();
