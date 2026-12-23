@@ -1240,7 +1240,7 @@ body:not(.touch-ui) #help-card .help-touch {
   }
 }
 
-/* 右下 */
+/* 右下。ボタンが1つも無いとき（script版の最小構成など）は、空のパネルが丸点に見えるので出さない */
 #view-bar {
   position: fixed;
   right: 16px;
@@ -1251,6 +1251,9 @@ body:not(.touch-ui) #help-card .help-touch {
   gap: 4px;
   padding: 6px;
   border-radius: 16px;
+}
+#view-bar:empty {
+  display: none;
 }
 #view-bar button {
   padding: 8px 12px;

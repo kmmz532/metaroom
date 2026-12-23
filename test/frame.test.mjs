@@ -1,6 +1,12 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createFrame } from '../src/ui/frame.js';
+
+test('empty view bar is not rendered as a dot in the bottom-right corner', async () => {
+  const css = await readFile(new URL('../src/ui/style.css', import.meta.url), 'utf8');
+  assert.match(css, /#view-bar:empty\s*\{\s*display:\s*none;\s*\}/);
+});
 
 test('top-bar suppression persists across mouse events until every owner releases it', () => {
   const events = new Map();
