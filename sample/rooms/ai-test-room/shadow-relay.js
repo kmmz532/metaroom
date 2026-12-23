@@ -54,6 +54,12 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
   clock.rotation.y = -Math.PI / 2;
   clock.visible = false;
   group.add(clock);
+  // A completed relay links the two pads with a persistent floor-level light.
+  const link = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.035, 2.5),
+    new THREE.MeshBasicMaterial({ color: 0x80ffb0 }));
+  link.position.set(origin.x, 0.075, origin.z);
+  link.visible = false;
+  group.add(link);
   const duration = 8;
   let phase = 'idle', elapsed = 0, samples = [], cursor = 0, held = 0;
   const inside = p => p && Math.abs(p.y) < 0.8 &&
@@ -64,6 +70,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     phase = 'idle'; elapsed = 0; samples = []; cursor = 0; held = 0; ghost.visible = false;
     updateRoute(samples);
     clock.visible = false;
+    link.visible = false;
     pads.forEach(pad => pad.material.emissive.setHex(0));
   };
   const start = () => {
@@ -149,6 +156,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       held = paired ? held + step : 0;
       if (held >= 1) phase = 'won';
     }
+    link.visible = phase === 'won';
     clock.visible = phase === 'record' || phase === 'replay';
     if (clock.visible) {
       const fraction = elapsed / duration;
