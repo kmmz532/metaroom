@@ -35,7 +35,7 @@ export function createResonanceNodes(THREE, options = {}) {
   // --- 名札（プレート）の作成 ---
   const plateCanvas = document.createElement('canvas');
   plateCanvas.width = 512;
-  plateCanvas.height = 160;
+  plateCanvas.height = 224;
   const ctx = plateCanvas.getContext('2d', { willReadFrequently: true });
   if (ctx) {
     // 背景
@@ -55,10 +55,14 @@ export function createResonanceNodes(THREE, options = {}) {
     ctx.fillText('by Gemini', plateCanvas.width / 2, 110);
     ctx.font = '20px sans-serif';
     ctx.fillText('Walk to play; use Undo, Replay or Clear', plateCanvas.width / 2, 140);
+    ctx.fillStyle = '#4fc3f7';
+    ctx.fillText('Blue ring: phrase recorded', plateCanvas.width / 2, 170);
+    ctx.fillStyle = '#ffb74d';
+    ctx.fillText('Amber ring: replaying', plateCanvas.width / 2, 198);
   }
 
   const plateTexture = staticCanvasTexture(plateCanvas);
-  const plateGeo = new THREE.PlaneGeometry(1.1, 0.34);
+  const plateGeo = new THREE.PlaneGeometry(1.1, 0.48125);
   const plateMat = new THREE.MeshBasicMaterial({
     map: plateTexture,
     side: THREE.DoubleSide,
