@@ -45,3 +45,37 @@ test('最後のUIパネルが閉じられたら完了済みWorkerを終了する
     globalThis.Worker = OriginalWorker;
   }
 });
+
+
+test('UI破棄が失敗してもWorker終了処理と実行状態の解放を完了する', async () => {
+  const OriginalWorker = globalThis.Worker;
+  let worker;
+  class FakeWorker {
+    constructor() { worker = this; this.terminated = false; }
+    postMessage() {}
+    terminate() { this.terminated = true; }
+    emit(data) { this.onmessage?.({ data }); }
+  }
+  globalThis.Worker = FakeWorker;
+  const runtime = createCodeLabRuntime({
+    group: { add() {}, remove() {} },
+    player: { group: { position: { x: 0, z: 0 }, rotation: { y: 0 } } },
+    hooks: { filter: () => () => {}, on: () => () => {} },
+    uiHost: {
+      hasPanels: () => false,
+      dispose() { throw new Error('UI dispose failed'); }
+    }
+  });
+
+  try {
+    const result = runtime.run('');
+    worker.emit({ type: 'complete', error: { message: 'Execution failed', stack: '' } });
+    const error = await result;
+    assert.equal(error.message, 'Execution failed');
+    assert.equal(runtime.running, false);
+    assert.equal(worker.terminated, true);
+  } finally {
+    runtime.dispose();
+    globalThis.Worker = OriginalWorker;
+  }
+});
