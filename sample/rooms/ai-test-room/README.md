@@ -53,3 +53,5 @@ for (let i = 0; i < 8; i++) {
   await wait(0.1);
 }
 ```
+
+オブジェクトハンドルは `color(hex)` / `opacity(0..1)` / `emissive(hex, intensity)` / `visible(boolean)` も提供する。例えば `const orb = objects.sphere(); await orb.emissive(0x44aaff, 2); await orb.opacity(0.6);` のように、生成した物の見た目を実行中に変更できる。
