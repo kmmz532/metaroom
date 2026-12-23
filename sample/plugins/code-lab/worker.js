@@ -24,6 +24,18 @@ let executeCode;
 const uiCallbacks = new Map();
 let activeUiCallbacks = 0;
 const panelCallbackIds = new Map();
+const pendingUiOperations = new Set();
+const trackUiOperation = (promise) => {
+  pendingUiOperations.add(promise);
+  promise.then(
+    () => pendingUiOperations.delete(promise),
+    () => pendingUiOperations.delete(promise)
+  );
+  return promise;
+};
+const waitForUiOperations = async () => {
+  while (pendingUiOperations.size) await Promise.all([...pendingUiOperations]);
+};
 let nextUiCallback = 0;
 let nextPanelId = 0;
 
@@ -75,10 +87,15 @@ const input = { isKeyDown: key => request('input.isKeyDown', { key }) };
 const ui = {
   panel: (options = {}) => {
     const id = objectPrefix + 'panel-' + (++nextPanelId);
-    let queue = request('ui.create', { id, options });
-    panelCallbackIds.set(id, new Set());
+    const callbackIds = new Set();
+    panelCallbackIds.set(id, callbackIds);
+    let queue = trackUiOperation(request('ui.create', { id, options }).catch((error) => {
+      panelCallbackIds.delete(id);
+      for (const callbackId of callbackIds) uiCallbacks.delete(callbackId);
+      throw error;
+    }));
     const enqueue = (method, args = {}) => {
-      queue = queue.then(() => request(method, { id, ...args }));
+      queue = trackUiOperation(queue.then(() => request(method, { id, ...args })));
       return queue;
     };
     return {
@@ -87,15 +104,24 @@ const ui = {
         if (typeof callback !== 'function') throw new Error('ui.button needs a callback');
         const callbackId = 'callback-' + (++nextUiCallback);
         uiCallbacks.set(callbackId, callback);
-        panelCallbackIds.get(id)?.add(callbackId);
+        callbackIds.add(callbackId);
         return enqueue('ui.add', { element: { type: 'button', label: String(label), callbackId } });
       },
-      clear: () => { for (const callbackId of panelCallbackIds.get(id) || []) uiCallbacks.delete(callbackId); panelCallbackIds.set(id, new Set()); return enqueue('ui.clear'); },
+      clear: () => {
+        for (const callbackId of callbackIds) uiCallbacks.delete(callbackId);
+        callbackIds.clear();
+        return enqueue('ui.clear');
+      },
       remove: () => {
-        for (const callbackId of panelCallbackIds.get(id) || []) uiCallbacks.delete(callbackId);
+        for (const callbackId of callbackIds) uiCallbacks.delete(callbackId);
+        callbackIds.clear();
         panelCallbackIds.delete(id);
-        return enqueue('ui.remove').then(() => {
+        return enqueue('ui.remove').then((value) => {
           if (panelCallbackIds.size === 0 && activeUiCallbacks === 0) send({ type: 'ui-panels-idle' });
+          return value;
+        }, (error) => {
+          if (panelCallbackIds.size === 0 && activeUiCallbacks === 0) send({ type: 'ui-panels-idle' });
+          throw error;
         });
       }
     };
@@ -151,6 +177,7 @@ executeCode = async (source) => {
     const wait = (seconds = 1) => request('wait', { seconds });
     const execute = new Function('avatar', 'objects', 'wait', 'console', 'metaroom', 'input', 'ui', '"use strict"; return (async () => {\n' + String(source) + '\n})();\n//# sourceURL=metaroom-code-lab-user.js');
     await execute(avatar, objects, wait, consoleProxy, metaroom, input, ui);
+    await waitForUiOperations();
     send({ type: 'complete', error: null });
   } catch (error) {
     send({ type: 'complete', error: { message: String(error?.message || error), stack: String(error?.stack || '') } });
