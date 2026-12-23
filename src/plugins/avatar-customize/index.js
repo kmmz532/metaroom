@@ -6,7 +6,7 @@
 //   storageKey: 設定を保存する名前（prefs.js。既定 avatar-custom）
 import { loadPref, savePref } from '../../prefs.js';
 import { openCustomizeDialog } from './dialog.js';
-import { createAppearanceProvider } from './model.js';
+import { createAppearanceProvider } from '../../avatar/appearance-model.js';
 import { addPreset, cleanPresets, mergePresets, removePreset } from './presets.js';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';

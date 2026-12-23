@@ -3,8 +3,8 @@
 // createViewCamera・createLookInput・createTouchUi・createKeyboardInput・createJoystick・createPhotoMode・
 // createFaceTracking）を組み合わせる。部品ごとのオプションは、同じ名前のオプションで上書きできる。
 //
-//   const player = createPlayer(app, { world, seats, bounds, ceiling });
-//   app.start((dt) => player.update(dt));
+//   const player = createPlayer(app, { world, seats, bounds, ceiling, autoUpdate: true });
+//   app.start(); // autoUpdate なしなら app.start((dt) => player.update(dt))
 //
 // 操作は command・keybind のレジストリに登録する（commands: false で登録しない）。
 // 設定画面には「表示」「アバター」の項目を加える（settings: false で加えない）。
@@ -34,7 +34,7 @@ import { matchesBinding } from '../input/key-bindings.js';
 import { createKeyboardLock, createLookInput, createTouchUi } from '../input/look.js';
 import { createJoystick } from '../input/touch.js';
 import { ensureTouchControls } from '../input/touch-controls.js';
-import { createAppearanceProvider } from '../plugins/avatar-customize/model.js';
+import { createAppearanceProvider } from '../avatar/appearance-model.js';
 import { loadPref, savePref } from '../prefs.js';
 import { createCharacter } from './character.js';
 import { createSpatialQuery } from './spatial.js';
@@ -105,6 +105,8 @@ export function createPlayer(
     joystick: joystickOption,
     // スマホ用スティックとタッチボタンの要素が無ければ作る（HTMLに書く代わり）
     touchControls = false,
+    // true で毎フレームの更新を app に登録する（app.start((dt) => player.update(dt)) が不要になる）
+    autoUpdate = false,
     avatar: avatarOptions = {},
     movement: movementOptions = {},
     sitting: sittingOptions = {},
@@ -1027,6 +1029,11 @@ export function createPlayer(
       return true;
     }
   };
+  if (autoUpdate) {
+    if (typeof app.onUpdate !== 'function')
+      throw new Error('createPlayer: autoUpdate needs app.onUpdate (use createMetaroom app)');
+    hookDisposers.push(app.onUpdate((dt) => update(dt)));
+  }
   // プラグインの context から context.player で使えるようにする
   app.provide?.('player', api);
   return api;

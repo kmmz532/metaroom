@@ -1,5 +1,5 @@
-import { cleanCustomValue, customizationMorphs, visibleNodes, wornZones } from '../avatar-customize/model.js';
-import { hairstyleChoice, PARALLEL_HAIR_NODE } from '../avatar-customize/hairstyle.js';
+import { cleanCustomValue, customizationMorphs, visibleNodes, wornZones } from '../../avatar/appearance-model.js';
+import { hairstyleChoice, PARALLEL_HAIR_NODE } from '../../avatar/hairstyle.js';
 
 const supportedChoices = new Set(['top', 'bottom', 'eyes', 'hair']);
 

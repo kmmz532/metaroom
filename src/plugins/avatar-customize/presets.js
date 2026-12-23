@@ -1,7 +1,7 @@
 // カスタマイズのプリセット。名前と設定値（model.js の value）の組を並べたもの。
 // 値はアバターの定義で掃除してから使うので、別のアバターに適用しても
 // 定義にない色・選択肢は落ちるだけ。保存は index.js が prefs で行う
-import { readCustomValue } from './model.js';
+import { readCustomValue } from '../../avatar/appearance-model.js';
 
 export const MAX_PRESETS = 50;
 const MAX_NAME = 40;

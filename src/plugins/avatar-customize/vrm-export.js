@@ -1,7 +1,7 @@
-import { cleanCustomValue, createUvIslandMask, customizationPalette, recolorPixels, stampStroke } from './model.js';
+import { cleanCustomValue, createUvIslandMask, customizationPalette, recolorPixels, stampStroke } from '../../avatar/appearance-model.js';
 import { compactVrm } from './vrm-compact.js';
 import { applyShape } from './vrm-shape.js';
-import { cutHairGeometry, hairstyleChoice, PARALLEL_HAIR_NODE } from './hairstyle.js';
+import { cutHairGeometry, hairstyleChoice, PARALLEL_HAIR_NODE } from '../../avatar/hairstyle.js';
 
 const GLB = 0x46546c67;
 const JSON_CHUNK = 0x4e4f534a;

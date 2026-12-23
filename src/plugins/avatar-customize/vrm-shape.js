@@ -1,4 +1,4 @@
-import { customizationMorphs, visibleNodes } from './model.js';
+import { customizationMorphs, visibleNodes } from '../../avatar/appearance-model.js';
 
 function floatPositions(model, index, readView, output, weight = 1) {
   const accessor = model.accessors[index];

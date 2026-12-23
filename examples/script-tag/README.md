@@ -7,8 +7,8 @@
 <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room' });
-  const player = Metaroom.createPlayer(app, { touchControls: true });
-  app.start((dt) => player.update(dt)); // createPlayer の更新は start に渡す
+  const player = Metaroom.createPlayer(app, { touchControls: true, autoUpdate: true });
+  app.start();
 </script>
 ```
 
@@ -24,13 +24,14 @@
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room' });
   const player = Metaroom.createPlayer(app, {
+    autoUpdate: true,
     avatar: { defaultModels: [
       { id: 'mine', name: 'Mine', height: 1.545,
         url: 'https://example.com/my-avatar.vrm' }
     ] }
   });
   Metaroom.installAvatarBar(app, player);
-  app.start((dt) => player.update(dt));
+  app.start();
 </script>
 ```
 
@@ -38,4 +39,4 @@
 `metaroom-default-avatars.min.js` を追加で読み込み、
 `MetaroomDefaultAvatars.DEFAULT_AVATAR_MODELS` を渡す。
 
-スマホ用スティックとタッチボタンは `createPlayer(app, { touchControls: true })` で自動で作られる（HTMLに同じidの要素を書いておけばそれが使われる）。
+スマホ用スティックとタッチボタンは `createPlayer(app, { touchControls: true, autoUpdate: true })` で自動で作られる（HTMLに同じidの要素を書いておけばそれが使われる）。

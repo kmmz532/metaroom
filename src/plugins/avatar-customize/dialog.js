@@ -2,7 +2,7 @@
 // 背景のドラッグで視点を回せる。変更はその場で反映・保存する
 import * as THREE from 'three';
 import { createColorWheel } from './color-wheel.js';
-import { wornZones } from './model.js';
+import { wornZones } from '../../avatar/appearance-model.js';
 import { createElement as el } from '../../util.js';
 import { openBesideAvatar } from '../../ui/side-dialog.js';
 

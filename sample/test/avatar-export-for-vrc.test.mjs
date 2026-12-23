@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { createVrcFacePlan, createVrcGesturePlan, createVrcInput, createVrcPlan, questSpringBonePlan, resolveVrcGestureExpression, springBonePlan, summarizeVrcFaceCapabilities } from '../../src/plugins/avatar-export-for-vrc/plan.js';
-import { customizationMorphs, visibleNodes } from '../../src/plugins/avatar-customize/model.js';
+import { customizationMorphs, visibleNodes } from '../../src/avatar/appearance-model.js';
 import sharp from 'sharp';
 
 async function encodeTexture(image, mask, recolor) {

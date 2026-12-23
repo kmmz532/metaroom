@@ -69,3 +69,19 @@ test('VERSION matches package.json for cache checks', () => {
   assert.match(entry, new RegExp(`export const VERSION = '${pkg.version.replaceAll('.', '\\.')}'`));
   assert.match(entry, /colliderFromObject/);
 });
+
+test('colliderFromObject follow tracks a moving and turning mesh', () => {
+  const door = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 0.2));
+  door.position.set(0, 1, 0);
+  const collider = colliderFromObject(door, { follow: true });
+  assert.equal(collider.minX, -1);
+  assert.equal(collider.topY, 2);
+  door.position.set(5, 1.5, -2);
+  assert.equal(collider.minX, 4);
+  assert.ok(Math.abs(collider.maxZ - -1.9) < 1e-6);
+  assert.equal(collider.topY, 2.5);
+  door.rotation.y = Math.PI / 2;
+  assert.ok(Math.abs(collider.minX - 4.9) < 1e-6);
+  assert.ok(Math.abs(collider.maxZ - -1) < 1e-6);
+  assert.equal(colliderFromObject(door, { follow: true, top: false }).topY, undefined);
+});

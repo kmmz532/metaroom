@@ -3,17 +3,17 @@
 ビルド環境なしで使える版。JS は依存（three など）込みで1ファイルに固めてあり、
 見た目（標準HUDの topbar・ダイアログ・設定画面など）は別ファイルの CSS で配信する。
 
-最小の形（歩けるプレイヤー付き）。`createPlayer` を使う場合は、毎フレームの
-更新を `app.start((dt) => player.update(dt))` と渡す必要がある（`app.start()`
-だけだとアバターも移動も更新されない）。
+最小の形（歩けるプレイヤー付き）。`createPlayer` に `autoUpdate: true` を
+渡すと毎フレームの更新が自動で登録されるので、`app.start()` だけでよい。
+付けない場合は `app.start((dt) => player.update(dt))` と自分で渡す。
 
 ```html
 <link rel="stylesheet" href="https://kmmz.jp/metaroom/metaroom.min.css">
 <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room' });
-  const player = Metaroom.createPlayer(app, { touchControls: true });
-  app.start((dt) => player.update(dt));
+  const player = Metaroom.createPlayer(app, { touchControls: true, autoUpdate: true });
+  app.start();
 </script>
 ```
 
@@ -69,7 +69,9 @@ app.hooks.filter('player:colliders', (list) => [...list, Metaroom.colliderFromOb
 ```
 
 `colliderFromObject(object, { top: false })` で乗れない壁に、
-`{ margin: 0.05 }` で少し広げられる。物を動かしたら作り直す。
+`{ margin: 0.05 }` で少し広げられる。動く足場や扉は
+`colliderFromObject(door, { follow: true })` で、メッシュの動きに
+当たり判定が追従する（作り直し不要）。
 
 ## topbar（標準HUD）の見た目
 
@@ -95,13 +97,14 @@ VRMのURLを直接指定できる。`createPlayer` の `avatar.defaultModels` �
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room' });
   const player = Metaroom.createPlayer(app, {
+    autoUpdate: true,
     avatar: { defaultModels: [
       { id: 'mine', name: 'Mine', height: 1.545,
         url: 'https://example.com/my-avatar.vrm' }
     ] }
   });
   Metaroom.installAvatarBar(app, player);
-  app.start((dt) => player.update(dt));
+  app.start();
 </script>
 ```
 
@@ -113,6 +116,7 @@ VRMのURLを直接指定できる。`createPlayer` の `avatar.defaultModels` �
 <script src="https://kmmz.jp/metaroom/metaroom-default-avatars.min.js"></script>
 <script>
   const player = Metaroom.createPlayer(app, {
+    autoUpdate: true,
     avatar: { defaultModels: MetaroomDefaultAvatars.DEFAULT_AVATAR_MODELS }
   });
 </script>

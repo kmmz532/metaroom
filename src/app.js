@@ -455,6 +455,15 @@ export function createMetaroom({
     listen(globalThis, event, invalidate, { capture: true, passive: true });
   listen(globalThis, 'blur', invalidate);
   let renderUpdate = () => {};
+  const updateHandlers = new Set();
+  // 毎フレームの更新を登録する（createPlayer の autoUpdate など）。
+  // app.start(update) の update の後に呼ばれ、戻り値 {camera, rendered} は描画に使われる。
+  function onUpdate(handler) {
+    if (typeof handler !== 'function')
+      throw new Error('app.onUpdate: a function (dt) => {} is required');
+    updateHandlers.add(handler);
+    return () => updateHandlers.delete(handler);
+  }
 
   function step(time, rate) {
     renderScheduler.consume();
@@ -469,7 +478,11 @@ export function createMetaroom({
       ? Math.min(rawDelta, deltaLimit)
       : 0;
     // update の戻り値: true は描画済み。{ camera, rendered } は使ったカメラと、描画済みかどうか
-    const result = renderUpdate(dt);
+    let result = renderUpdate(dt);
+    for (const handler of [...updateHandlers]) {
+      const next = handler(dt);
+      if (next) result = next;
+    }
     const view = result?.camera ?? camera;
     pacer.watch(view.matrixWorld.elements, time);
     const rendered = result === true || result?.rendered === true;
@@ -612,6 +625,7 @@ export function createMetaroom({
     // シェーダーなどが揃うのを待って、前の画面のままにしているか
     isPreparing: readiness.waiting,
     start,
+    onUpdate,
     stop() {
       if (disposed) return false;
       simulation.stop();

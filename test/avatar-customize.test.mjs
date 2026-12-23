@@ -9,7 +9,7 @@ import {
   recolorPixels,
   stampStroke,
   wornZones
-} from '../src/plugins/avatar-customize/model.js';
+} from '../src/avatar/appearance-model.js';
 import { hexToHsv, hsvToHex } from '../src/plugins/avatar-customize/color-wheel.js';
 import { addPreset, cleanPresets, mergePresets, removePreset } from '../src/plugins/avatar-customize/presets.js';
 
