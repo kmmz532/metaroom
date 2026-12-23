@@ -772,7 +772,9 @@ export function createScreen(options = {}) {
       if (!wrapper || wrapper.style.visibility !== 'visible') continue;
       const pw = 640;
       const ph = Math.max(1, Math.round((pw * rect.height * height) / (rect.width * width)));
-      const columns = 18, rows = 10;
+      // 画面全体を細かく分割しすぎると、各セルのレイキャストが重くなる。
+      // 12×7でも壁の遮蔽形状を十分に保ちつつ、従来の180回から84回へ減らせる。
+      const columns = 12, rows = 7;
       const commands = [];
       for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) {
         const u = rect.x + (x + 0.5) / columns * rect.width;
@@ -1010,7 +1012,7 @@ export function createScreen(options = {}) {
     const off = hooks.on('frame', (dt, frameCamera) => {
       if (frameCamera) currentCamera = frameCamera;
       if (!disposed && group.visible) update(dt);
-    });
+    }, { active: () => !disposed && group.visible && effectiveFloating() });
     if (typeof off === 'function') offs.push(off);
   }
   if (hooks?.filter) {
