@@ -50,7 +50,13 @@ export function createLookInput({
   // iPad などはポインターロックが使いにくいため、ドラッグで動かす
   const prefersDrag = navigator.maxTouchPoints > 1 && /iPad|Mac/i.test(navigator.platform);
   let pointer = null;
+  let pointerType = '';
   let primary = false;
+  // CSS（#canvas-container の touch-action: none）が無い置き方でも、
+  // ブラウザのスクロール／ジェスチャー判定にスワイプを横取りされて
+  // pointercancel で止まらないよう、キャンバス自体に付ける
+  const previousTouchAction = canvas.style?.touchAction;
+  if (canvas.style) canvas.style.touchAction = 'none';
   let disposed = false;
   function endPrimary() {
     if (!primary) return;
@@ -81,14 +87,23 @@ export function createLookInput({
   const locked = () => document.pointerLockElement === canvas;
   listen(document, 'pointerlockerror', () => hideCursor(true));
   listen(canvas, 'pointerdown', (e) => {
-    if (blocked() || pointer !== null || e.button !== 0) return;
+    if (blocked() || e.button !== 0) return;
+    // 同じ種類の新しい主ポインターが来た＝前の接触は終わっている。
+    // pointerup を取りこぼして pointer が残ると、次のスワイプが
+    // まるごと無視されて「連続で回すと止まる」になるので、ここで回復する
+    if (pointer !== null && e.isPrimary && e.pointerType === pointerType) {
+      endPrimary();
+      pointer = null;
+    }
+    if (pointer !== null) return;
     pointer = e.pointerId;
+    pointerType = e.pointerType;
     last = { x: e.clientX, y: e.clientY };
     down = { ...last };
     primary = !e.altKey && onPrimaryStart(e) === true;
     if (!locked()) canvas.setPointerCapture(e.pointerId);
   });
-  listen(canvas, 'pointerup', (e) => {
+  const onPointerUp = (e) => {
     if (e.pointerId !== pointer) return;
     pointer = null;
     if (primary) { endPrimary(); return; }
@@ -99,7 +114,10 @@ export function createLookInput({
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_DISTANCE) return;
     if (!locked()) void requestLock();
     onClick(e);
-  });
+  };
+  listen(canvas, 'pointerup', onPointerUp);
+  // キャプチャが外れる等で canvas に pointerup が届かなくても解放する
+  listen(globalThis, 'pointerup', onPointerUp);
   listen(document, 'pointerlockchange', () => {
     if (locked() && blocked()) document.exitPointerLock();
     endPrimary();
@@ -115,15 +133,29 @@ export function createLookInput({
       return;
     }
     if (locked() && e.pointerType === 'mouse') return turn(e.movementX, e.movementY, SENSITIVITY_LOCKED);
-    if (pointer !== e.pointerId || isPinching()) return;
+    if (pointer !== e.pointerId) return;
+    if (e.pointerType !== 'touch' && e.buttons === 0) {
+      // 離したのに pointerup を取りこぼした状態。残すと次のドラッグが死ぬ
+      endPrimary();
+      pointer = null;
+      return;
+    }
+    if (isPinching()) {
+      // ピンチ中は回さないが位置だけ追う（終わった直後に視点が跳ばない）
+      last = { x: e.clientX, y: e.clientY };
+      return;
+    }
     if (e.pointerType === 'mouse' && prefersDrag) hideCursor(true);
     turn(e.clientX - last.x, e.clientY - last.y, e.pointerType === 'touch' ? SENSITIVITY_TOUCH : SENSITIVITY_DRAG);
     last = { x: e.clientX, y: e.clientY };
   });
-  for (const type of ['pointercancel', 'lostpointercapture'])
-    listen(canvas, type, (e) => {
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    const onCancel = (e) => {
       if (e.pointerId === pointer) { endPrimary(); pointer = null; }
-    });
+    };
+    listen(canvas, type, onCancel);
+    listen(globalThis, type, onCancel);
+  }
   listen(globalThis, 'blur', () => {
     endPrimary();
     pointer = null;
@@ -147,6 +179,7 @@ export function createLookInput({
         try { if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id); } catch { /* Pointer already ended. */ }
       }
       if (locked()) document.exitPointerLock();
+      if (canvas.style) canvas.style.touchAction = previousTouchAction ?? '';
       hideCursor(false);
       for (const remove of listeners.splice(0).reverse()) remove();
       return true;

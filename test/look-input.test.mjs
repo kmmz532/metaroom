@@ -33,7 +33,7 @@ const { createLookInput } = await import('../src/input/look.js');
 function setup(options = {}) {
   listeners.clear();
   const rotations = [];
-  const canvas = { ...fakeTarget(), setPointerCapture() {}, hasPointerCapture: () => false };
+  const canvas = { ...fakeTarget(), style: {}, setPointerCapture() {}, hasPointerCapture: () => false };
   const look = createLookInput({ canvas, rotate: (dx, dy) => rotations.push([dx, dy]), ...options });
   const fire = (type, event) => {
     for (const handler of listeners.get(type) ?? []) handler(event);
@@ -43,7 +43,7 @@ function setup(options = {}) {
     fire('pointermove', { pointerId: 1, pointerType, clientX: dx, clientY: 0, movementX: dx, movementY: 0 });
     fire('pointerup', { pointerId: 1, pointerType, button: 0, clientX: dx, clientY: 0 });
   };
-  return { look, rotations, swipe };
+  return { look, rotations, swipe, fire, canvas };
 }
 
 test('タッチのスワイプはマウスドラッグより大きく回る（画面幅で約190°）', () => {
@@ -84,4 +84,38 @@ test('範囲外の sensitivity は理由付きエラー', () => {
   const { look } = setup();
   assert.throws(() => look.setSensitivity(0), /sensitivity must be between/);
   look.dispose();
+});
+
+test('pointerup を取りこぼしても次のスワイプで回る（連続スワイプ）', () => {
+  store.clear();
+  const { look, rotations, fire } = setup();
+  // 1回目: pointerup が届かないまま指が離れた想定
+  fire('pointerdown', { pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0, clientX: 0, clientY: 0 });
+  fire('pointermove', { pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 0 });
+  // 2回目: 新しい主ポインターで再開できる
+  fire('pointerdown', { pointerId: 2, pointerType: 'touch', isPrimary: true, button: 0, clientX: 0, clientY: 0 });
+  fire('pointermove', { pointerId: 2, pointerType: 'touch', clientX: 100, clientY: 0 });
+  fire('pointerup', { pointerId: 2, pointerType: 'touch', button: 0, clientX: 100, clientY: 0 });
+  assert.equal(rotations.length, 2);
+  assert.ok(rotations[1][0] > 0);
+  look.dispose();
+});
+
+test('pointercancel のあとも次のスワイプで回る', () => {
+  store.clear();
+  const { look, rotations, fire } = setup();
+  fire('pointerdown', { pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0, clientX: 0, clientY: 0 });
+  fire('pointercancel', { pointerId: 1, pointerType: 'touch' });
+  fire('pointerdown', { pointerId: 2, pointerType: 'touch', isPrimary: true, button: 0, clientX: 0, clientY: 0 });
+  fire('pointermove', { pointerId: 2, pointerType: 'touch', clientX: 100, clientY: 0 });
+  assert.equal(rotations.length, 1);
+  look.dispose();
+});
+
+test('キャンバスに touch-action: none が付き、dispose で戻る', () => {
+  store.clear();
+  const { look, canvas } = setup();
+  assert.equal(canvas.style.touchAction, 'none');
+  look.dispose();
+  assert.equal(canvas.style.touchAction, '');
 });
