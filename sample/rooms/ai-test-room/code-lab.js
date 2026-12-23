@@ -319,6 +319,12 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         body.sleeping = false;
         return true;
       },
+      clearForce: () => {
+        const body = bodies.get(mesh);
+        if (!body) return false;
+        body.force = { x: 0, y: 0, z: 0 };
+        return true;
+      },
       velocity: (value) => {
         const body = bodies.get(mesh);
         if (!body) return null;
@@ -452,6 +458,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
           case 'objects.physics': return workerObjects.get(args.id)?.physics(args.options);
           case 'objects.applyForce': return workerObjects.get(args.id)?.applyForce(args.force);
           case 'objects.applyImpulse': return workerObjects.get(args.id)?.applyImpulse(args.impulse);
+          case 'objects.clearForce': return workerObjects.get(args.id)?.clearForce();
           case 'objects.velocity': return workerObjects.get(args.id)?.velocity(args.value);
           case 'objects.move': return workerObjects.get(args.id)?.move(args.position);
           case 'objects.rotate': return workerObjects.get(args.id)?.rotate(args.degrees);
