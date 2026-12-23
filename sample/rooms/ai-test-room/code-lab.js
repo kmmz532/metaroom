@@ -499,8 +499,8 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         level, (...values) => onLog({ level, text: values.map(format).join(' ') })
       ]));
       try {
-        const execute = new Function('avatar', 'objects', 'wait', 'console', 'metaroom', 'input', '"use strict"; return (async () => {\n' + String(code) + '\n})();\n//# sourceURL=metaroom-code-lab-user.js');
-        await execute(avatar, this.objects, wait, output, metaroom, this.input);
+        const execute = new Function('avatar', 'objects', 'wait', 'console', 'metaroom', 'input', 'ui', '"use strict"; return (async () => {\n' + String(code) + '\n})();\n//# sourceURL=metaroom-code-lab-user.js');
+        await execute(avatar, this.objects, wait, output, metaroom, this.input, ui);
         return null;
       } catch (error) {
         return error;
@@ -854,6 +854,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     ['表示', "console.log('');\n"],
     ['アニメ', "const orb = objects.sphere({ x: 0, y: 1, z: -3 });\nawait orb.animate({ position: { x: 2, y: 1, z: -3 }, rotation: { y: 360 }, scale: 1.5 }, { duration: 2, easing: 'easeInOut' });\n"],
     ['キー入力', "if (await input.isKeyDown('Space')) console.log('Space!');\n"],
+    ['UIパネル', "const panel = ui.panel({ title: 'マイゲーム' });\nawait panel.text('スコア: 0');\nawait panel.button('スタート', () => console.log('ゲーム開始！'));\n"],
     ['本体API', "const portal = metaroom.plugins.get('portal');\nconsole.log(await portal.area());\n"]
   ]) {
     const chip = makeButton(label, 'rgba(23, 107, 99, 0.35)');
