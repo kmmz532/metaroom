@@ -791,8 +791,9 @@ export function createScreen(options = {}) {
       if (globalThis.CSS?.supports?.('clip-path', 'path("M0 0H1V1Z")')) {
         wrapper.style.clipPath = commands.length ? `path("${commands.join(' ')}")` : 'inset(100%)';
       } else if (commands.length !== columns * rows) {
-        // 古いブラウザーでは部分マスクを再現できないため、壁越し表示を優先して防ぐ。
-        wrapper.style.visibility = 'hidden';
+        // 部分マスク非対応環境では、隠した状態を維持して壁越し表示を防ぐ。
+        // visibility は projectHtml() が毎フレーム更新するため、ここでは変更しない。
+        wrapper.style.clipPath = 'inset(100%)';
       } else {
         wrapper.style.clipPath = 'none';
       }
