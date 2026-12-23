@@ -124,7 +124,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         level, (...values) => onLog({ level, text: values.map(format).join(' ') })
       ]));
       try {
-        const execute = new Function('avatar', 'objects', 'wait', 'console', '"use strict"; return (async () => {\\n' + String(code) + '\\n})();');
+        const execute = new Function('avatar', 'objects', 'wait', 'console', '"use strict"; return (async () => {\n' + String(code) + '\n})();');
         await execute(avatar, this.objects, wait, output);
         return null;
       } catch (error) {
@@ -296,13 +296,13 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
     execute.textContent = '■ 停止';
     execute.style.background = '#70452c';
     execute.setAttribute('aria-label', '実行を停止');
-    output.textContent = '実行ログ\\n';
+    output.textContent = '実行ログ\n';
     statusLine.textContent = '実行中…';
     status('実行中…');
     const error = await runtime.run(draft.code, { onLog: ({ level, text }) => {
       const prefix = level === 'log' || level === 'info' ? '' : '[' + level.toUpperCase() + '] ';
-      const lines = (output.textContent + prefix + text + '\\n').split('\\n');
-      output.textContent = lines.slice(-31).join('\\n');
+      const lines = (output.textContent + prefix + text + '\n').split('\n');
+      output.textContent = lines.slice(-31).join('\n');
       output.scrollTop = output.scrollHeight;
     }});
     const message = error
@@ -314,8 +314,8 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
     execute.setAttribute('aria-label', 'JavaScriptを実行');
     statusLine.textContent = message;
     if (error && error.message !== 'Execution stopped') {
-      const detail = String(error.stack || error.message || error).split('\\n').slice(0, 3).join('\\n');
-      output.textContent = (output.textContent + '\\n' + detail).slice(-2400);
+      const detail = String(error.stack || error.message || error).split('\n').slice(0, 3).join('\n');
+      output.textContent = (output.textContent + '\n' + detail).slice(-2400);
     }
     status(message);
     return error;
