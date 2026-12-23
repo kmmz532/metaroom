@@ -352,7 +352,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     }
     if (moved) invalidate();
   };
-  const offMove = hooks?.filter?.('input:move', (input) => running && moveRemaining > 0
+  const offMove = hooks?.filter?.('input:move', (input) => canExecute() && moveRemaining > 0
     ? { forward: input.forward + move.forward, right: input.right + move.right }
     : input, { priority: -100 });
   const offTick = hooks?.on?.('simulation:tick', (dt) => {
@@ -392,7 +392,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       const startedAt = Date.now();
       await new Promise((resolve, reject) => {
         const step = () => {
-          if (cancelled || !running) return reject(new Error('Execution stopped'));
+          if (cancelled || !canExecute()) return reject(new Error('Execution stopped'));
           const t = Math.min(1, (Date.now() - startedAt) / duration);
           player.group.rotation.y = from - angle * (1 - (1 - t) ** 3);
           invalidate();
@@ -735,8 +735,8 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       }
     },
     async run(code, { onLog = () => {} } = {}) {
-      if (running) this.stop();
-      else if (!activeWorker && uiHost?.hasPanels?.()) uiHost.dispose?.();
+      if (running || activeWorker) this.stop();
+      else if (uiHost?.hasPanels?.()) uiHost.dispose?.();
       if (typeof Worker === 'function') return runInWorker(code, onLog);
       running = true;
       cancelled = false;
