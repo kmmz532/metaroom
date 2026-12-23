@@ -1114,6 +1114,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     b.style.borderColor = '#426174'; b.style.color = '#b9d8e5'; b.style.fontWeight = 'normal';
   }
   let challengeIndex = -1;
+  let challengeJudgeTimer = null;
   let sharedCode = null;
   const cleared = new Set();
   try { for (const id of JSON.parse(globalThis.localStorage?.getItem('metaroom.code-lab.cleared') || '[]')) cleared.add(id); } catch { /* 任意 */ }
@@ -1139,6 +1140,8 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   };
   challengeButton.addEventListener('click', (event) => {
     event.stopPropagation();
+    if (challengeJudgeTimer !== null) clearTimeout(challengeJudgeTimer);
+    challengeJudgeTimer = null;
     challengeIndex = (challengeIndex + 1) % (CODE_LAB_CHALLENGES.length + 1);
     if (challengeIndex === CODE_LAB_CHALLENGES.length) {
       challengeIndex = -1;
@@ -1184,7 +1187,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     statusLine.textContent = message;
     status(message);
   });
-  hooks?.on?.('multiplayer:event', (name, data) => {
+  const offMultiplayer = hooks?.on?.('multiplayer:event', (name, data) => {
     if (name !== 'code-lab:share' || typeof data?.code !== 'string' || !data.code || data.code.length > 8000) return;
     sharedCode = data.code;
     sharedButton.disabled = false;
@@ -1296,7 +1299,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     });
     snippets.append(chip);
   }
-  editor.append(toolbar, codeSurface, signatureHelp, completionList, snippets, output);
+  editor.append(toolbar, codeSurface, signatureHelp, completionList, snippets, statusLine, output);
   // モバイルでは実行ボタンを常にコード欄の上に表示する。
   area.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.code === 'Space') {
@@ -1325,6 +1328,8 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     { type: 'html', element: editor, safety: false, interactive: true, height: 0.976 }
   ]});
   async function run() {
+    if (challengeJudgeTimer !== null) clearTimeout(challengeJudgeTimer);
+    challengeJudgeTimer = null;
     if (runtime.running) runtime.stop();
     draft.code = area.value;
     execute.disabled = false;
@@ -1359,7 +1364,8 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     if (!error && challengeIndex >= 0) {
       statusLine.textContent = '物が落ち着くのを待って判定します…';
       const judgedChallenge = challengeIndex;
-      setTimeout(() => {
+      challengeJudgeTimer = setTimeout(() => {
+        challengeJudgeTimer = null;
         if (!runtime.running && challengeIndex === judgedChallenge) judge();
       }, 1600);
     }
@@ -1384,6 +1390,9 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   return {
     hologram, docsHologram, runtime,
     dispose() {
+      if (challengeJudgeTimer !== null) clearTimeout(challengeJudgeTimer);
+      challengeJudgeTimer = null;
+      offMultiplayer?.();
       runtime.dispose();
       hologram.dispose();
       docsHologram.dispose();
