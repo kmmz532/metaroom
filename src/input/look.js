@@ -1,20 +1,29 @@
 // 視点の操作。マウスでクリックするとポインターロックし、タッチや対応しない端末ではドラッグで視点を動かす。
 // 感度と上下反転は設定として保存する（look-sensitivity・invert-look-y）
 //
-//   const look = createLookInput({ canvas, rotate(dx, dy), blocked(), isPinching(), onClick(e), onAltClick(e), onLockChange(locked) })
+//   const look = createLookInput({ canvas, rotate(dx, dy), sensitivity, blocked(), isPinching(), onClick(e), onAltClick(e), onLockChange(locked) })
 //     rotate(dx, dy): 視点を回す量（ラジアン。dx は左右、dy は上下）
+//     sensitivity: 感度の倍率（0.2〜3、既定 1）。保存済みのユーザー設定があればそちらが優先される
 //     blocked(): 視点を動かさない間（メニューやダイアログを開いている間）は true
 //     onClick(e): 動かさずにクリックしたとき（マウスのみ）
 //   look.state: { sensitivity, invertY } / look.setSensitivity(v) / look.toggleInvertY() / look.requestLock() / look.cancel()
 import { loadPref, savePref } from '../prefs.js';
 
 const SENSITIVITY_LOCKED = 0.003; // ポインターロック中（1 px あたりのラジアン）
-const SENSITIVITY_DRAG = 0.0055; // ドラッグ・タッチ操作中
+const SENSITIVITY_DRAG = 0.0055; // マウスドラッグ中
+// タッチは指の移動範囲が画面幅までしかない。マウスドラッグと同じだと
+// 画面幅いっぱいのスワイプ（約390px）で約123°しか回らず渋いので高くする
+// （0.0085 なら同じスワイプで約190°、半分のスワイプで約95°）
+const SENSITIVITY_TOUCH = 0.0085;
 const CLICK_DISTANCE = 5;
+export const LOOK_SENSITIVITY_RANGE = { min: 0.2, max: 3 };
+const validSensitivity = (v) =>
+  Number.isFinite(v) && v >= LOOK_SENSITIVITY_RANGE.min && v <= LOOK_SENSITIVITY_RANGE.max;
 
 export function createLookInput({
   canvas,
   rotate,
+  sensitivity,
   blocked = () => false,
   isPinching = () => false,
   onClick = () => {},
@@ -23,13 +32,19 @@ export function createLookInput({
   onPrimaryEnd = () => {},
   onLockChange = () => {}
 }) {
+  if (sensitivity !== undefined && !validSensitivity(sensitivity))
+    throw new Error(
+      `look: sensitivity must be between ${LOOK_SENSITIVITY_RANGE.min} and ${LOOK_SENSITIVITY_RANGE.max}, got ${sensitivity}`
+    );
   const listeners = [];
   const listen = (target, type, handler, options) => {
     target.addEventListener(type, handler, options);
     listeners.push(() => target.removeEventListener(type, handler, options));
   };
   const state = {
-    sensitivity: loadPref('look-sensitivity', 1, (v) => v >= 0.2 && v <= 3, { share: 'look-sensitivity' }),
+    // sensitivity オプションは「ユーザーがまだ設定していないときの既定値」。
+    // 設定画面で変えた保存値があればそちらを優先し、開発者指定で上書きしない
+    sensitivity: loadPref('look-sensitivity', sensitivity ?? 1, validSensitivity, { share: 'look-sensitivity' }),
     invertY: loadPref('invert-look-y', false, undefined, { share: 'invert-look-y' })
   };
   // iPad などはポインターロックが使いにくいため、ドラッグで動かす
@@ -102,7 +117,7 @@ export function createLookInput({
     if (locked() && e.pointerType === 'mouse') return turn(e.movementX, e.movementY, SENSITIVITY_LOCKED);
     if (pointer !== e.pointerId || isPinching()) return;
     if (e.pointerType === 'mouse' && prefersDrag) hideCursor(true);
-    turn(e.clientX - last.x, e.clientY - last.y, SENSITIVITY_DRAG);
+    turn(e.clientX - last.x, e.clientY - last.y, e.pointerType === 'touch' ? SENSITIVITY_TOUCH : SENSITIVITY_DRAG);
     last = { x: e.clientX, y: e.clientY };
   });
   for (const type of ['pointercancel', 'lostpointercapture'])
@@ -137,6 +152,10 @@ export function createLookInput({
       return true;
     },
     setSensitivity(value) {
+      if (!validSensitivity(value))
+        throw new Error(
+          `look: sensitivity must be between ${LOOK_SENSITIVITY_RANGE.min} and ${LOOK_SENSITIVITY_RANGE.max}, got ${value}`
+        );
       state.sensitivity = value;
       savePref('look-sensitivity', value);
     },

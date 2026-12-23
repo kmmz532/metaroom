@@ -107,6 +107,9 @@ export function createPlayer(
     touchControls = false,
     // true で毎フレームの更新を app に登録する（app.start((dt) => player.update(dt)) が不要になる）
     autoUpdate = false,
+    // 視点回転の感度の倍率（0.2〜3、既定 1）。ユーザーが設定画面で変えた保存値があればそちら優先。
+    // look: { sensitivity } でも同じ（両方書いたら lookSensitivity を使う）
+    lookSensitivity,
     avatar: avatarOptions = {},
     movement: movementOptions = {},
     sitting: sittingOptions = {},
@@ -321,6 +324,7 @@ export function createPlayer(
     onPrimaryStart: (e) => hooks.applyFilters('input:primary-start', false, e),
     onPrimaryEnd: () => hooks.emit('input:primary-end'),
     ...lookOptions,
+    sensitivity: lookSensitivity ?? lookOptions.sensitivity,
     // フック look:enabled（判定）で、視点を回さない間を決められる（モニターや選択画面を開いている間など）
     blocked: () => isBlocked() || app.menu.state.open || lookOptions.blocked?.() || !hooks.check('look:enabled'),
     onLockChange(locked) {

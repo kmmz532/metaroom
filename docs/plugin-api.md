@@ -327,6 +327,14 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 
 `metaroom/vite/chunks.js` の `libraryChunks` を `vite.config.js` の `build.rollupOptions.output.manualChunks` に指定すると、three.jsとthree-vrmを別のファイルに分割する。アプリの更新時に、閲覧者が再取得する量が減る。
 
+## 視点の感度
+
+`createPlayer(app, { lookSensitivity: 1.5 })` で視点回転の感度の倍率
+（0.2〜3、既定 1）を指定できる（`look: { sensitivity: 1.5 }` でも同じ）。
+これはユーザーがまだ設定していないときの既定値で、設定画面で変えた
+保存値があればそちらが優先される。タッチのスワイプは指の移動範囲が
+画面幅までしかないため、マウスドラッグより高い感度が既定になっている。
+
 ## 標準アバター
 
 `createPlayer` の `avatar.defaultModels` には、VRMのURLを直接指定した
