@@ -698,3 +698,38 @@ test('Code Lab object mutations invalidate rendering and removal is idempotent',
   assert.ok(invalidations >= 5);
   runtime.dispose();
 });
+
+test('Code Lab UI callbacks can use avatar APIs after the main program completes', async () => {
+  const hooks = createHooks();
+  let emit;
+  const uiHost = {
+    panels: new Set(),
+    createPanel(id, options, onEvent) { this.panels.add(id); emit = onEvent; },
+    addElement() {},
+    clearPanel() { return true; },
+    removePanel(id) { this.panels.delete(id); return true; },
+    hasPanels() { return this.panels.size > 0; },
+    dispose() { this.panels.clear(); }
+  };
+  const logs = [];
+  const runtime = createCodeLabRuntime({
+    group: new THREE.Group(),
+    player: { group: new THREE.Group() },
+    hooks,
+    uiHost
+  });
+  const error = await runtime.run(`
+    const panel = ui.panel({ title: 'Controls' });
+    await panel.button('Walk', async () => {
+      await avatar.walk(0.1);
+      console.log('walked');
+    });
+  `, { onLog: entry => logs.push(entry) });
+  assert.equal(error, null);
+  assert.equal(runtime.running, false);
+  const callback = emit('fallback-callback-0');
+  hooks.emit('simulation:tick', 0.1);
+  await callback;
+  assert.equal(logs.at(-1).text, 'walked');
+  runtime.dispose();
+});
