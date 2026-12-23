@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, hooks, localPlayer }) {
+export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, hooks, localPlayer, credit }) {
   const origin = { x: x + 15.6, z: z - 20.1 };
   const pads = [-1.25, 1.25].map(offset => box(origin.x - x, 0.025, origin.z - z + offset,
     0.95, 0.05, 0.95, new THREE.MeshStandardMaterial({ color: 0x345565 })));
@@ -38,6 +38,22 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
   sign.position.set(x + 17.85, 1.65, origin.z);
   sign.rotation.y = -Math.PI / 2;
   group.add(sign);
+  credit?.(17.85, 1.02, -20.1, -Math.PI / 2);
+  // Pre-render status faces so the countdown never uploads a canvas every frame.
+  const labels = ['READY', ...Array.from({ length: 8 }, (_, i) => 'RECORD ' + (i + 1) + 's'), 'REPLAY', 'HOLD BOTH', 'SOLVED'];
+  const faces = new Map(labels.map(label => [label, canvasTexture(512, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#142c40'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = label === 'SOLVED' ? '#80ffb0' : '#e1f5ff';
+    ctx.font = 'bold 48px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(label, w / 2, 82);
+  })]));
+  const status = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45),
+    new THREE.MeshBasicMaterial({ map: faces.get('READY') }));
+  status.position.copy(sign.position);
+  status.position.y += 0.72;
+  status.rotation.copy(sign.rotation);
+  group.add(status);
+  const showStatus = label => { status.material.map = faces.get(label); };
   exhibit('ai-test-shadow-relay', () => ({
     target: origin, reach: 1.4, name: 'Shadow Relay',
     verb: phase === 'record' ? 'Recording ' + Math.ceil(duration - elapsed) + 's / Restart' :
@@ -46,7 +62,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
   }));
   hooks.on('frame', dt => {
     const p = localPlayer?.group?.position;
-    if (!group.visible || !inside(p)) { if (phase !== 'idle') reset(); return; }
+    if (!group.visible || !inside(p)) { if (phase !== 'idle') reset(); showStatus('READY'); return; }
     const step = Math.min(0.1, Math.max(0, dt));
     if (phase === 'record') {
       elapsed = Math.min(duration, elapsed + step);
@@ -70,6 +86,8 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       held = paired ? held + step : 0;
       if (held >= 1) phase = 'won';
     }
+    showStatus(phase === 'record' ? 'RECORD ' + Math.ceil(duration - elapsed) + 's' :
+      phase === 'won' ? 'SOLVED' : phase === 'replay' ? (held > 0 ? 'HOLD BOTH' : 'REPLAY') : 'READY');
     pads.forEach(pad => pad.material.emissive.setHex(phase === 'won' ? 0x36c878 :
       onPad(p, pad) || (ghost.visible && onPad(ghost.position, pad)) ? 0x287fbb : 0));
   });
