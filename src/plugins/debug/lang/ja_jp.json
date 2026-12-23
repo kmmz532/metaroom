@@ -1,5 +1,7 @@
 {
   "metaroom.debug.reset": "計測をやり直す",
+  "metaroom.debug.performance": "重さ調査",
+  "metaroom.debug.all": "通常表示",
   "metaroom.debug.save": "保存",
   "metaroom.debug.settings": "デバッグ",
   "metaroom.debug.panel": "デバッグ表示",
