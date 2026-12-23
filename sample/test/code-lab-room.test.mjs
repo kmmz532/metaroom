@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { installCodeLabRoom, CODE_LAB_ROOM, CODE_LAB_ORIGIN, CODE_LAB_BOUNDS } from '../rooms/code-lab-room/index.js';
+import { AI_TEST_ORIGIN } from '../rooms/ai-test-room/index.js';
 
 test('Code Lab is isolated in a lightweight room with two-way portals', () => {
   const scene = new THREE.Scene(), rooms = new Map(), portals = [];
@@ -34,5 +35,5 @@ test('Code Lab is isolated in a lightweight room with two-way portals', () => {
     ['ai-test-room', CODE_LAB_ROOM], [CODE_LAB_ROOM, 'ai-test-room']
   ]);
   assert.deepEqual(portals[0].destination(), { x: CODE_LAB_ORIGIN.x + 22, z: CODE_LAB_ORIGIN.z - 2.5 });
-  assert.deepEqual(portals[1].destination(), { x: -27 + 22, z: -42.5 });
+  assert.deepEqual(portals[1].destination(), { x: AI_TEST_ORIGIN.x + 22, z: AI_TEST_ORIGIN.z - 2.5 });
 });
