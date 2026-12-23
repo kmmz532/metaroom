@@ -34,5 +34,5 @@ test('Code Lab is isolated in a lightweight room with two-way portals', () => {
     ['ai-test-room', CODE_LAB_ROOM], [CODE_LAB_ROOM, 'ai-test-room']
   ]);
   assert.deepEqual(portals[0].destination(), { x: CODE_LAB_ORIGIN.x + 22, z: CODE_LAB_ORIGIN.z - 2.5 });
-  assert.deepEqual(portals[1].destination(), { x: 102, z: -42.5 });
+  assert.deepEqual(portals[1].destination(), { x: -27 + 22, z: -42.5 });
 });

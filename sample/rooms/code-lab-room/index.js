@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { installCodeLab } from '../ai-test-room/code-lab.js';
+import { AI_TEST_ROOM, AI_TEST_ORIGIN } from '../ai-test-room/index.js';
 
 export const CODE_LAB_ROOM = 'code-lab-room';
 export const CODE_LAB_ORIGIN = { x: -27, z: 0 };
@@ -67,22 +68,22 @@ export function installCodeLabRoom(app, aiTestGroup, auto = true, localPlayer = 
     color: 0x5de3c1,
     sign: { name: t('sample.portal.codeLab'), note }
   });
-  exit.position.set(102, 0, -42.5);
+  exit.position.set(AI_TEST_ORIGIN.x + 22, 0, AI_TEST_ORIGIN.z - 2.5);
   exit.rotation.y = Math.PI / 2;
   aiTestGroup.add(exit);
 
   portal.add({
-    id: 'ai-test-room-to-code-lab', rooms: ['ai-test-room', CODE_LAB_ROOM],
+    id: 'ai-test-room-to-code-lab', rooms: [AI_TEST_ROOM, CODE_LAB_ROOM],
     anchor: exit, reach: 0.5, auto, teleport: true,
     name: t('sample.portal.codeLab'),
     destination: () => ({ x: x + 22, z: z - 2.5 }),
     facing: () => -Math.PI / 2
   });
   portal.add({
-    id: 'code-lab-to-ai-test-room', rooms: [CODE_LAB_ROOM, 'ai-test-room'],
+    id: 'code-lab-to-ai-test-room', rooms: [CODE_LAB_ROOM, AI_TEST_ROOM],
     anchor: entrance, reach: 0.5, auto, teleport: true,
     name: t('sample.portal.aiTest'),
-    destination: () => ({ x: 102, z: -42.5 }),
+    destination: () => ({ x: AI_TEST_ORIGIN.x + 22, z: AI_TEST_ORIGIN.z - 2.5 }),
     facing: () => Math.PI / 2
   });
   return { group, bounds: CODE_LAB_BOUNDS, colliders, codeLab: true };
