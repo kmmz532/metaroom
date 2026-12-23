@@ -17,6 +17,7 @@ const request = (method, args = {}, waitForResult = true) => {
 let started = false;
 let executeCode;
 const uiCallbacks = new Map();
+let activeUiCallbacks = 0;
 const panelCallbackIds = new Map();
 let nextUiCallback = 0;
 let nextPanelId = 0;
@@ -37,8 +38,13 @@ self.onmessage = ({ data }) => {
   } else if (data.type === 'ui-event') {
     const callback = uiCallbacks.get(data.callbackId);
     if (callback) {
-      try { Promise.resolve(callback()).catch(error => send({ type: 'log', level: 'error', text: String(error?.message || error) })); }
+      activeUiCallbacks++;
+      try { await callback(); }
       catch (error) { send({ type: 'log', level: 'error', text: String(error?.message || error) }); }
+      finally {
+        activeUiCallbacks--;
+        if (activeUiCallbacks === 0) send({ type: 'ui-callbacks-idle' });
+      }
     }
   } else if (data.type === 'command-error') {
     send({ type: 'log', level: 'error', text: data.error });
