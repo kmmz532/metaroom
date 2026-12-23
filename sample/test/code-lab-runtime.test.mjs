@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCodeLabRuntime } from '../plugins/code-lab/runtime.js';
+
+test('最後のUIパネルが閉じられたら完了済みWorkerを終了する', async () => {
+  const OriginalWorker = globalThis.Worker;
+  let worker;
+  class FakeWorker {
+    constructor() { worker = this; this.terminated = false; this.messages = []; }
+    postMessage(message) { this.messages.push(message); }
+    terminate() { this.terminated = true; }
+    emit(data) { this.onmessage?.({ data }); }
+  }
+  globalThis.Worker = FakeWorker;
+
+  let hasPanels = true;
+  const uiHost = {
+    hasPanels: () => hasPanels,
+    removePanel: () => { hasPanels = false; return true; },
+    dispose() { hasPanels = false; }
+  };
+  const runtime = createCodeLabRuntime({
+    group: { add() {}, remove() {} },
+    player: { group: { position: { x: 0, z: 0 }, rotation: { y: 0 } } },
+    hooks: { filter: () => () => {}, on: () => () => {} },
+    uiHost
+  });
+
+  try {
+    const result = runtime.run('');
+    worker.emit({ type: 'complete', error: null });
+    assert.equal(await result, null);
+    assert.equal(runtime.running, false);
+    assert.equal(worker.terminated, false, 'パネルが残っている間はWorkerを維持する');
+
+    worker.emit({ type: 'ui-panels-idle' });
+    assert.equal(worker.terminated, false, 'パネルが残っている場合は終了しない');
+
+    hasPanels = false;
+    worker.emit({ type: 'ui-panels-idle' });
+    assert.equal(worker.terminated, true, '最後のパネルが閉じられたらWorkerを終了する');
+  } finally {
+    runtime.dispose();
+    globalThis.Worker = OriginalWorker;
+  }
+});
