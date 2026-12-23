@@ -108,6 +108,49 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       reach: 1.1, name, verb, run,
     }));
   });
+  // Memory controls occupy a second row, outside the pitch ring.
+  for (let slot = 0; slot < 3; slot++) {
+    for (const save of [true, false]) {
+      const verb = save ? 'Save' : 'Load';
+      const color = save ? 0x9575cd : 0x80cbc4;
+      const button = new THREE.Mesh(
+        new THREE.BoxGeometry(0.36, 0.18, 0.36),
+        new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.25 })
+      );
+      button.position.set((slot - 1) * 1.35 + (save ? -0.31 : 0.31), 0.85, -2.65);
+      resonance.group.add(button);
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 96;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#182b38';
+      ctx.fillRect(0, 0, 256, 96);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 42px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(verb + ' ' + (slot + 1), 128, 48);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const label = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.58, 0.22),
+        new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
+      );
+      label.position.set(button.position.x, 1.12, button.position.z);
+      resonance.group.add(label);
+      exhibit('ai-test-resonance-memory-' + slot + '-' + verb.toLowerCase(), () => {
+        const filled = resonance.hasMemory(slot);
+        button.material.emissiveIntensity = filled ? 0.8 : 0.25;
+        return {
+          target: { x: resonance.group.position.x + button.position.x, z: resonance.group.position.z + button.position.z },
+          reach: 0.8,
+          name: 'Melody ' + (slot + 1) + (filled ? ' (saved)' : ' (empty)'),
+          verb,
+          run: () => save ? resonance.savePhrase(slot) : resonance.loadPhrase(slot),
+        };
+      });
+    }
+  }
   hooks.on('frame', dt => {
     if (group.visible) {
       const position = localPlayer?.group?.position;
