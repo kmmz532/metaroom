@@ -8,7 +8,7 @@ import { isKnownHook } from './hook-names.js';
 // Node制作者向け入口（metaroom/plugin-host）から、コード実行前の検査も使えるようにする
 export { PLATFORM_API_VERSION, checkManifest, satisfiesApiRange } from './plugin-manifest.js';
 export { checkPluginGroup, createPluginGroupManager, resolvePluginGroup } from './plugin-group.js';
-export { createPluginUrlLoader, normalizePluginUrlSpec } from './plugin-url.js';
+export { createPluginUrlLoader, normalizePluginsOption, normalizePluginUrlSpec } from './plugin-url.js';
 
 // 登録した項目の一覧。add は登録を取り消す関数を返す
 export function createRegistry() {
@@ -416,7 +416,10 @@ export function runDisposers(disposers) {
 // プラグインを管理する。services には、コアが用意した機能（scene・dialog など）を渡す。
 // プラグインは { id, requires?, setup(context, options) } の形。setup の戻り値（API）は host.plugins に保持し、
 // ほかのプラグインからは context.plugin(id) で使う
-export function createPluginHost(services = {}) {
+export function createPluginHost(services = {}, { exclude = [] } = {}) {
+  if (!Array.isArray(exclude) || exclude.some((id) => typeof id !== 'string' || !id.trim()))
+    throw new Error('createPluginHost: exclude はプラグインid（文字列）の配列で指定してください');
+  const excludedPlugins = new Set(exclude.map((id) => id.trim()));
   const hooks = createHooks();
   const registries = createRegistries(hooks);
   const host = {
@@ -426,7 +429,10 @@ export function createPluginHost(services = {}) {
     shared: createSharedStates(),
     menu: createMenuRegistry(),
     settings: createRegistry(),
-    plugins: new Map()
+    plugins: new Map(),
+    // exclude で除外されたプラグインid。登録しようとすると理由付きエラーになる
+    excludedPlugins: Object.freeze([...excludedPlugins]),
+    isExcluded: (id) => excludedPlugins.has(id)
   };
   const records = new Map(); // プラグインの id → { requires, disposers }
   const pending = [];
@@ -531,6 +537,7 @@ export function createPluginHost(services = {}) {
     if (disposed) throw new Error('Cannot register a plugin on a disposed host');
     if (!plugin?.id || typeof plugin.setup !== 'function') throw new Error('プラグインには id と setup が必要です');
     const { id, requires = [] } = plugin;
+    if (excludedPlugins.has(id)) throw new Error(`プラグイン ${id} は exclude で除外されています`);
     if (host.plugins.has(id)) throw new Error(`プラグイン ${id} はすでに登録されています`);
     const missing = requires.filter((other) => !host.plugins.has(other));
     if (missing.length) throw new Error(`プラグイン ${id} には ${missing.join('・')} が必要です`);
@@ -657,7 +664,11 @@ export function loadPlugins(host, modules, { config = {}, addLang } = {}) {
     if (typeof module?.default !== 'function') continue;
     const options = config[name] ?? {};
     if (options.enabled === false) continue;
-    entries.push({ plugin: module.default(options), lang: module.lang });
+    // exclude された既定プラグインは、生成も登録もしない
+    if (host.isExcluded?.(name)) continue;
+    const plugin = module.default(options);
+    if (host.isExcluded?.(plugin.id)) continue;
+    entries.push({ plugin, lang: module.lang });
   }
   const useAll = (items) => {
     for (const { plugin, lang } of items) {

@@ -14,7 +14,9 @@
 //     shaders: シェーダーの一覧（virtual:metaroom-assets の shaders）。app.shaders.material(名前, 既定) で使う
 //     settings: { keys, quality } 設定画面に「キー設定」「画質」の節を加えるか（既定はどちらも true）
 //     keys: { load(), save(bindings), onChange(bindings) }（createControls に渡す）
-//     plugins: URLで読み込むプラグインの配列（文字列URLか { url, options }。書いた順に読み込む）
+//     plugins: URLで読み込むプラグインの配列（文字列URLか { url, options }。書いた順に読み込む）。
+//       { load: [...], exclude: ['chat'] } と書くと、exclude の id のプラグインは登録できない
+//       （既定で入るプラグインを外す指定。除外だけなら { exclude: [...] }）
 //   app.loadPlugin(url, options) / app.loadPlugins([...]): URLのプラグインを読み込む（Promise<{ id, url, api }>）
 //   app.pluginsReady: plugins 指定分の読み込み完了（プラグインidの配列。失敗すると理由付きでreject）
 //   app.start(update): 描画ループを始める。毎フレーム update(dt) の後に emit('frame', dt, camera) を呼び、描画する。
@@ -28,7 +30,7 @@ import { Timer } from 'three/addons/misc/Timer.js';
 import { createTranslator, localeFromLanguage } from './i18n.js';
 import { createControls, updateKeyHints } from './input/controls.js';
 import { lang as coreLang } from './lang/index.js';
-import { createPluginHost, createPluginUrlLoader, normalizePluginUrlSpec } from './plugins.js';
+import { createPluginHost, createPluginUrlLoader, normalizePluginsOption, normalizePluginUrlSpec } from './plugins.js';
 import { VERSION_INFO } from './version.js';
 import { createCanvasTextureRecovery } from './canvas-texture.js';
 import { createAssets } from './assets.js';
@@ -69,7 +71,7 @@ export function createMetaroom({
   assets: assetFiles = {},
   shaders: shaderFiles = {},
   settings: settingsOptions = {},
-  plugins: pluginUrls = [],
+  plugins: pluginOptions = [],
   // 既定の明るさ（半球光＋平行光）。部屋側で照明を持つ場合は false
   lighting = true,
   maxDelta = 0.05
@@ -81,8 +83,7 @@ export function createMetaroom({
   };
   let disposed = false;
   // URLプラグインの指定ミスは、画面を作る前に理由付きで知らせる
-  if (!Array.isArray(pluginUrls))
-    throw new Error('createMetaroom: plugins はURL（文字列か { url, options }）の配列で指定してください');
+  const { load: pluginUrls, exclude: excludedPlugins } = normalizePluginsOption(pluginOptions);
   for (const spec of pluginUrls) normalizePluginUrlSpec(spec);
 
   // ---- 言語 ----
@@ -100,7 +101,7 @@ export function createMetaroom({
   const shaders = {};
   // プラグインの context には、下で作る画面の部品（dialog・modal・showToast・frame・scene など）も渡す。
   const services = { t, addLang, assets, shaders, version: VERSION_INFO };
-  const host = createPluginHost(services);
+  const host = createPluginHost(services, { exclude: excludedPlugins });
   Object.assign(assets, createAssets({ files: assetFiles, registries: host.registries }));
   const { hooks } = host;
   // シェーダーはプラグインの context.shaders からも引ける。登録先 shader と .vsh・.fsh で上書きできる
@@ -615,6 +616,7 @@ export function createMetaroom({
     loadPlugin: (url, options) => pluginUrlLoader.loadPlugin(url, options),
     loadPlugins: (specs) => pluginUrlLoader.loadPlugins(specs),
     pluginsReady,
+    excludedPlugins: host.excludedPlugins,
     frame,
     showToast,
     dialog,

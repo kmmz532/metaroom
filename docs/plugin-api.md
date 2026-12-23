@@ -102,6 +102,8 @@ script版では、プラグインをURLで指定できる。
 ```js
 const app = Metaroom.createMetaroom({ plugins: ['./my-plugin.js'] });
 await app.pluginsReady; // 完了（プラグインidの配列）。失敗は理由付きでreject
+// 既定プラグインの除外は plugins: { load: [...], exclude: ['chat'] }
+// （除外だけなら { exclude: ['chat'] }。除外した id は登録できない）
 const { id, api } = await app.loadPlugin('https://example.com/other.js', { /* options */ });
 ```
 

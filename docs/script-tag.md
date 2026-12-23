@@ -83,6 +83,11 @@
   待たない場合も、失敗はコンソールに理由付きで出る。
 - 同じURLは1回だけ読み込む。失敗したURLは覚えないので、直して再試行できる。
 - 外す場合は `app.host.unload(id)`。
+- 既定で入るプラグインを外したい場合は、`plugins` を
+  `{ load: [...], exclude: ['chat'] }` の形で書く。`exclude` に書いた
+  id のプラグインは登録できなくなる（登録しようとすると理由付きエラー）。
+  除外だけなら `plugins: { exclude: ['chat'] }` でよい。
+  除外した一覧は `app.excludedPlugins` で見える。
 
 プラグイン側はESモジュールで、default export にプラグインそのもの
 （`{ id, setup }`）か、それを返す関数を置く（名前付き export の

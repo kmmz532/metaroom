@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createPluginHost } from '../src/plugins.js';
-import { createPluginUrlLoader, normalizePluginUrlSpec } from '../src/plugin-url.js';
+import { createPluginHost, loadPlugins } from '../src/plugins.js';
+import { createPluginUrlLoader, normalizePluginsOption, normalizePluginUrlSpec } from '../src/plugin-url.js';
 
 const baseUrl = 'https://example.com/room/index.html';
 
@@ -151,4 +151,37 @@ test('取得失敗・形の不正・重複idはURLと理由付きで失敗し、
     default: { id: 'found', setup: () => ({}) }
   };
   assert.equal((await loader.loadPlugin('https://example.com/missing.js')).id, 'found');
+});
+
+test('plugins指定は配列形と { load, exclude } 形の両方を受け付ける', () => {
+  assert.deepEqual(normalizePluginsOption(['./a.js']), { load: ['./a.js'], exclude: [] });
+  assert.deepEqual(normalizePluginsOption({ exclude: ['chat', 'chat'] }), { load: [], exclude: ['chat'] });
+  assert.deepEqual(
+    normalizePluginsOption({ load: ['./a.js'], exclude: ['chat'] }),
+    { load: ['./a.js'], exclude: ['chat'] }
+  );
+  assert.throws(() => normalizePluginsOption({ excludes: [] }), /不明な項目/);
+  assert.throws(() => normalizePluginsOption({ exclude: [1] }), /plugins\.exclude/);
+  assert.throws(() => normalizePluginsOption('chat'), /plugins は/);
+});
+
+test('excludeしたプラグインは登録できず、既定一覧からは黙って外れる', async () => {
+  const host = createPluginHost({}, { exclude: ['chat'] });
+  assert.deepEqual(host.excludedPlugins, ['chat']);
+  assert.equal(host.isExcluded('chat'), true);
+  assert.throws(() => host.use({ id: 'chat', setup: () => ({}) }), /exclude で除外/);
+  // まとめて読み込む既定一覧では、除外分は生成も登録もしない
+  let generated = 0;
+  const ids = loadPlugins(host, [
+    { name: 'chat', module: { default: () => { generated++; return { id: 'chat', setup: () => ({}) }; } } },
+    { name: 'hello', module: { default: () => ({ id: 'hello', setup: () => ({}) }) } }
+  ]);
+  assert.deepEqual(ids, ['hello']);
+  assert.equal(generated, 0);
+  // URLで明示指定しても、除外した id は理由付きで失敗する
+  const { loader } = loaderWith(
+    { 'https://example.com/chat.js': { default: { id: 'chat', setup: () => ({}) } } },
+    host
+  );
+  await assert.rejects(loader.loadPlugin('https://example.com/chat.js'), /exclude で除外/);
 });
