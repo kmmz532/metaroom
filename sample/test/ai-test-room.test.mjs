@@ -68,6 +68,29 @@ test('Code Lab runs JavaScript against the local avatar and creates disposable o
 });
 
 
+test('Code Lab animates object position, rotation and scale on simulation ticks', async () => {
+  const hooks = createHooks();
+  const group = new THREE.Group();
+  const runtime = createCodeLabRuntime({ group, player: { group: new THREE.Group() }, hooks });
+  const execution = runtime.run(`
+    const orb = objects.sphere({ x: 0, y: 1, z: -2 });
+    await orb.animate({
+      position: { x: 2, y: 1, z: -2 },
+      rotation: { y: 90 },
+      scale: 2
+    }, { duration: 1, easing: 'linear' });
+  `);
+  assert.equal(group.children.length, 1);
+  hooks.emit('simulation:tick', 0.5);
+  assert.ok(Math.abs(group.children[0].position.x - 1) < 1e-6);
+  hooks.emit('simulation:tick', 0.5);
+  assert.equal(await execution, null);
+  assert.ok(Math.abs(group.children[0].position.x - 2) < 1e-6);
+  assert.ok(Math.abs(group.children[0].rotation.y - Math.PI / 2) < 1e-6);
+  assert.ok(Math.abs(group.children[0].scale.x - 2) < 1e-6);
+  runtime.dispose();
+});
+
 test('Code Lab worker bridges avatar calls and console output', async () => {
   const messages = [];
   const workerScope = { postMessage: message => messages.push(message) };
