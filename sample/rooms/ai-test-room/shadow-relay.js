@@ -4,8 +4,23 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
   const origin = { x: x + 15.6, z: z - 20.1 };
   const pads = [-1.25, 1.25].map(offset => box(origin.x - x, 0.025, origin.z - z + offset,
     0.95, 0.05, 0.95, new THREE.MeshStandardMaterial({ color: 0x345565 })));
-  const ghost = new THREE.Mesh(new THREE.CapsuleGeometry(0.23, 0.85, 4, 8),
-    new THREE.MeshBasicMaterial({ color: 0x76d9ff, transparent: true, opacity: 0.45, depthWrite: false }));
+  const ghost = new THREE.Group();
+  const ghostMaterial = new THREE.MeshBasicMaterial({
+    color: 0x76d9ff, transparent: true, opacity: 0.45, depthWrite: false
+  });
+  const limbGeometry = new THREE.CapsuleGeometry(0.075, 0.30, 4, 8);
+  const part = (geometry, px, py, pz) => {
+    const mesh = new THREE.Mesh(geometry, ghostMaterial);
+    mesh.position.set(px, py, pz);
+    ghost.add(mesh);
+    return mesh;
+  };
+  part(new THREE.SphereGeometry(0.15, 12, 8), 0, 0.53, 0);
+  part(new THREE.CapsuleGeometry(0.17, 0.26, 4, 8), 0, 0.13, 0);
+  const arms = [-1, 1].map(side => part(limbGeometry, side * 0.24, 0.10, 0));
+  const legs = [-1, 1].map(side => part(limbGeometry, side * 0.10, -0.38, 0));
+  // The forward marker distinguishes facing even when the silhouette is stationary.
+  part(new THREE.SphereGeometry(0.045, 8, 6), 0, 0.53, 0.15);
   ghost.visible = false;
   group.add(ghost);
   // A bounded floor trace reveals the recorded route without extra objects per sample.
@@ -94,6 +109,8 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       if (elapsed === duration) {
         phase = 'replay'; elapsed = 0; cursor = 0;
         ghost.position.set(samples[0].x, 0.72, samples[0].z);
+        ghost.rotation.y = 0;
+        [...arms, ...legs].forEach(limb => { limb.rotation.x = 0; });
         ghost.visible = true;
       }
     } else if (phase === 'replay') {
@@ -103,6 +120,12 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       const a = samples[cursor], b = samples[cursor + 1];
       const k = Math.max(0, Math.min(1, (elapsed - a.t) / Math.max(0.001, b.t - a.t)));
       ghost.position.set(a.x + (b.x - a.x) * k, 0.72, a.z + (b.z - a.z) * k);
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const speed = Math.hypot(dx, dz) / Math.max(0.001, b.t - a.t);
+      if (speed > 0.08) ghost.rotation.y = Math.atan2(dx, dz);
+      const swing = Math.sin(elapsed * 12) * Math.min(0.55, speed * 0.25);
+      arms.forEach((limb, i) => { limb.rotation.x = i === 0 ? swing : -swing; });
+      legs.forEach((limb, i) => { limb.rotation.x = i === 0 ? -swing : swing; });
       const paired = (onPad(p, pads[0]) && onPad(ghost.position, pads[1])) ||
         (onPad(p, pads[1]) && onPad(ghost.position, pads[0]));
       held = paired ? held + step : 0;
