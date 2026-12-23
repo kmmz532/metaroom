@@ -75,7 +75,7 @@ const objects = {
 executeCode = async (source) => {
   try {
     const wait = (seconds = 1) => request('wait', { seconds });
-    const execute = new Function('avatar', 'objects', 'wait', 'console', '"use strict"; return (async () => {\n' + String(source) + '\n})();');
+    const execute = new Function('avatar', 'objects', 'wait', 'console', '"use strict"; return (async () => {\n' + String(source) + '\n})();\\n//# sourceURL=metaroom-code-lab-user.js');
     await execute(avatar, objects, wait, consoleProxy);
     send({ type: 'complete', error: null });
   } catch (error) {
