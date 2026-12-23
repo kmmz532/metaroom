@@ -115,7 +115,6 @@ export function applyCodeLabEditorKey(area, event) {
   };
   if (event.key === 'Tab') {
     event.preventDefault();
-    const lineStart = value.lastIndexOf('\\n', Math.max(0, start - 1)) + 1;
     if (start !== end || event.shiftKey) {
       const blockStart = value.lastIndexOf('\\n', Math.max(0, start - 1)) + 1;
       const blockEndIndex = value.indexOf('\\n', end);
