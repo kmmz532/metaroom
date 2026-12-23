@@ -298,11 +298,29 @@ export function createResonanceNodes(THREE, options = {}) {
     refreshScore(active);
   }
 
-  // Three session-local memory slots preserve both pitch and rhythm.
+  // Keep saved melodies on this browser, with session-only fallback.
+  const memoryKey = 'metaroom:ai-test:resonance:v1:' + nodeCount;
   const memories = Array.from({ length: 3 }, () => null);
+  try {
+    const saved = JSON.parse(globalThis.localStorage.getItem(memoryKey) || 'null');
+    if (Array.isArray(saved)) {
+      for (let slot = 0; slot < memories.length; slot++) {
+        const notes = saved[slot];
+        if (Array.isArray(notes) && notes.length > 0 && notes.length <= phraseLimit &&
+          notes.every(note => note && Number.isInteger(note.index) &&
+            note.index >= 0 && note.index < nodes.length &&
+            Number.isFinite(note.interval) && note.interval >= 0.45 && note.interval <= 1.5)) {
+          memories[slot] = notes.map(({ index, interval }) => ({ index, interval }));
+        }
+      }
+    }
+  } catch { /* Storage unavailable or invalid: retain empty session slots. */ }
   function savePhrase(slot) {
     if (!Number.isInteger(slot) || slot < 0 || slot >= memories.length || !phrase.length) return false;
     memories[slot] = phrase.map(note => ({ ...note }));
+    try {
+      globalThis.localStorage.setItem(memoryKey, JSON.stringify(memories));
+    } catch { /* Keep the session copy when persistence is unavailable. */ }
     return true;
   }
   function loadPhrase(slot) {
