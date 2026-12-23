@@ -1,0 +1,76 @@
+import * as THREE from 'three';
+
+export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, hooks, localPlayer }) {
+  const origin = { x: x + 15.6, z: z - 20.1 };
+  const pads = [-1.25, 1.25].map(offset => box(origin.x - x, 0.025, origin.z - z + offset,
+    0.95, 0.05, 0.95, new THREE.MeshStandardMaterial({ color: 0x345565 })));
+  const ghost = new THREE.Mesh(new THREE.CapsuleGeometry(0.23, 0.85, 4, 8),
+    new THREE.MeshBasicMaterial({ color: 0x76d9ff, transparent: true, opacity: 0.45, depthWrite: false }));
+  ghost.visible = false;
+  group.add(ghost);
+  const duration = 8;
+  let phase = 'idle', elapsed = 0, samples = [], cursor = 0, held = 0;
+  const inside = p => p && Math.abs(p.y) < 0.8 &&
+    Math.abs(p.x - origin.x) < 2 && Math.abs(p.z - origin.z) < 2.2;
+  const onPad = (p, pad) => p && Math.abs(p.x - pad.position.x) < 0.48 &&
+    Math.abs(p.z - pad.position.z) < 0.48;
+  const reset = () => {
+    phase = 'idle'; elapsed = 0; samples = []; cursor = 0; held = 0; ghost.visible = false;
+    pads.forEach(pad => pad.material.emissive.setHex(0));
+  };
+  const start = () => {
+    reset();
+    const p = localPlayer?.group?.position;
+    if (!inside(p)) return;
+    samples.push({ t: 0, x: p.x, z: p.z });
+    phase = 'record';
+  };
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.9),
+    new THREE.MeshBasicMaterial({ map: canvasTexture(512, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#142c40'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#e1f5ff'; ctx.textAlign = 'center';
+      ctx.font = 'bold 48px sans-serif'; ctx.fillText('Shadow Relay', w / 2, 58);
+      ctx.font = '28px sans-serif';
+      ctx.fillText('Record 8 seconds on one pad.', w / 2, 116);
+      ctx.fillText('Stand on the other during replay.', w / 2, 158);
+      ctx.fillText('Hold both for 1 second.', w / 2, 200);
+    }) }));
+  sign.position.set(x + 17.85, 1.65, origin.z);
+  sign.rotation.y = -Math.PI / 2;
+  group.add(sign);
+  exhibit('ai-test-shadow-relay', () => ({
+    target: origin, reach: 1.4, name: 'Shadow Relay',
+    verb: phase === 'record' ? 'Recording ' + Math.ceil(duration - elapsed) + 's / Restart' :
+      phase === 'won' ? 'Solved! Play again' : 'Record 8s',
+    run: start
+  }));
+  hooks.on('frame', dt => {
+    const p = localPlayer?.group?.position;
+    if (!group.visible || !inside(p)) { if (phase !== 'idle') reset(); return; }
+    const step = Math.min(0.1, Math.max(0, dt));
+    if (phase === 'record') {
+      elapsed = Math.min(duration, elapsed + step);
+      if (elapsed - samples[samples.length - 1].t >= 0.05 || elapsed === duration) {
+        samples.push({ t: elapsed, x: p.x, z: p.z });
+      }
+      if (elapsed === duration) {
+        phase = 'replay'; elapsed = 0; cursor = 0;
+        ghost.position.set(samples[0].x, 0.72, samples[0].z);
+        ghost.visible = true;
+      }
+    } else if (phase === 'replay') {
+      elapsed += step;
+      if (elapsed >= duration) { elapsed %= duration; cursor = 0; held = 0; }
+      while (cursor + 1 < samples.length - 1 && samples[cursor + 1].t <= elapsed) cursor++;
+      const a = samples[cursor], b = samples[cursor + 1];
+      const k = Math.max(0, Math.min(1, (elapsed - a.t) / Math.max(0.001, b.t - a.t)));
+      ghost.position.set(a.x + (b.x - a.x) * k, 0.72, a.z + (b.z - a.z) * k);
+      const paired = (onPad(p, pads[0]) && onPad(ghost.position, pads[1])) ||
+        (onPad(p, pads[1]) && onPad(ghost.position, pads[0]));
+      held = paired ? held + step : 0;
+      if (held >= 1) phase = 'won';
+    }
+    pads.forEach(pad => pad.material.emissive.setHex(phase === 'won' ? 0x36c878 :
+      onPad(p, pad) || (ghost.visible && onPad(ghost.position, pad)) ? 0x287fbb : 0));
+  });
+}
