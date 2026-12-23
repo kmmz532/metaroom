@@ -323,18 +323,19 @@ export default function screen(options = {}) {
           const off = api.add(id, { mesh, size: [value.width, value.height] });
           if (!options.sharedUrls) return off;
           // 開いた URL と、閉じたことを参加者と共有する
-          const offShared = context.shared.define(`screen.${id}.url`, {
-            read: () => currentUrl(id),
-            apply: (url) => {
-              if (currentUrl(id) === url) return;
+          const shared = context.shared.value(`screen.${id}.url`, {
+            get: () => currentUrl(id),
+            validate: (v) => v === null || safeUrl(v) === v,
+            // 自分が開いた画面はすでに表示されているので、開閉するのは届いた値のときだけ
+            onChange: (url, source) => {
+              if (source !== 'remote') return;
               if (url) api.showUrl(id, url);
               else api.clear(id);
               context.hooks.emit('screen:url', { id, url });
-            },
-            validate: (v) => v === null || safeUrl(v) === v
+            }
           });
           return () => {
-            offShared();
+            shared.dispose();
             off();
           };
         }

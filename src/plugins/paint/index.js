@@ -17,10 +17,10 @@ export default function paint({ id = 'paint', sharedKey, maxBytes, ...options })
     setup(context) {
       const api = createPaint({ t: context.t, ...options });
       if (sharedKey)
-        context.shared.define(sharedKey, {
-          read: api.read,
-          apply: api.apply,
-          validate: (value) => isPngDataUrl(value, maxBytes)
+        context.shared.value(sharedKey, {
+          get: api.read,
+          validate: (value) => isPngDataUrl(value, maxBytes),
+          onChange: (value, source) => { if (source === 'remote') api.apply(value); }
         });
       return api;
     }

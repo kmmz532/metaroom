@@ -195,6 +195,28 @@ test('shared.value は lock/accept を持ち、同じ値では onChange せず�
   handle.dispose();
 });
 
+test('shared.value は get で値の持ち主が別にある場合も宣言形で書ける', () => {
+  const host = createPluginHost();
+  let owner = 3;
+  const seen = [];
+  const handle = host.shared.value('basket', {
+    get: () => owner,
+    validate: (v) => Number.isInteger(v) && v >= 0,
+    onChange: (v, source) => { owner = v; seen.push([v, source]); }
+  });
+  owner = 2; // 持ち主側で直接変わっても、送る値は現在値を読む
+  assert.equal(host.shared.get('basket').read(), 2);
+  assert.equal(handle.get(), 2);
+  host.shared.get('basket').apply(2); // 現在値と同じなら onChange しない
+  host.shared.get('basket').apply(5);
+  handle.set(5);
+  handle.set(1);
+  assert.deepEqual(seen, [[5, 'remote'], [1, 'local']]);
+  assert.throws(() => host.shared.value('both', { initial: 0, get: () => 0 }), /両方/);
+  assert.throws(() => host.shared.value('bad', { get: 0 }), /関数/);
+  handle.dispose();
+});
+
 test('フックは優先度順に呼び、filter は値を書き換え、guard は取りやめを判定する', () => {
   const host = createPluginHost();
   const order = [];

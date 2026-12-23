@@ -772,7 +772,7 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 | `equal(a, b)` | 値が変わったかの比較（省略可。既定は `Object.is`）。配列などを値で比べる場合に指定する |
 | `lock` | `true` にすると、ロックを持っている参加者だけが書き換えられる（省略可） |
 
-単純な値は宣言形の `context.shared.value(key, { initial, validate, accept, onChange, equal, lock })` で定義できる。戻り値は `{ get, set, dispose }` で、`set` は検証に通らなければ理由付きで失敗し、通れば `onChange(value, 'local')` を呼ぶ。ほかの参加者から届いた値は `onChange(value, 'remote')` に流れる。同じ値（`equal` で比較）では `onChange` を呼ばない。初期値が `validate` に通らない場合と、宣言に不明な項目がある場合は、定義した時点で理由付きで失敗する。`define` 側も不明な項目と `read`/`apply` の欠けを定義時点で弾く。read/apply を手書きするのは、値の持ち主が別にある場合だけにする。
+単純な値は宣言形の `context.shared.value(key, { initial, get, validate, accept, onChange, equal, lock })` で定義できる。戻り値は `{ get, set, dispose }` で、`set` は検証に通らなければ理由付きで失敗し、通れば `onChange(value, 'local')` を呼ぶ。ほかの参加者から届いた値は `onChange(value, 'remote')` に流れる。同じ値（`equal` で比較）では `onChange` を呼ばない。初期値が `validate` に通らない場合と、宣言に不明な項目がある場合は、定義した時点で理由付きで失敗する。`define` 側も不明な項目と `read`/`apply` の欠けを定義時点で弾く。値の持ち主が別にある場合は `initial` の代わりに `get: () => 現在値` を渡す（送る値と比較はその都度 `get()` で読む。`initial` とは併用できない）。read/apply を手書きするのは、届いた値の反映が持ち主の状態で分岐する場合だけにする。
 
 ### 上部ツールバーの表示方法
 

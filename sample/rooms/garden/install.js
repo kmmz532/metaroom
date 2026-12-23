@@ -163,10 +163,10 @@ export function installGarden(app, group) {
     // Share one basket count across the room. The basket sits on an existing mirror-lounge table.
     const basket = createAppleBasket(group, at(15.5, -2.35, 0.4));
     const appleInventory = createAppleBasketInventory(basket);
-    host.shared.define('garden.apple-basket', {
-      read: () => basket.remaining,
-      apply: value => basket.setRemaining(value),
-      validate: value => Number.isInteger(value) && value >= 0 && value <= APPLE_COUNT
+    host.shared.value('garden.apple-basket', {
+      get: () => basket.remaining,
+      validate: value => Number.isInteger(value) && value >= 0 && value <= APPLE_COUNT,
+      onChange: value => basket.setRemaining(value)
     });
     host.registries.register('avatar-action', APPLE_EAT_ACTION_ID, () => createAppleEatingAction());
     host.registries.register('avatar-action', APPLE_PICKUP_ACTION_ID, () => createApplePickupAction(null, basket.root.position));

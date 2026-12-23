@@ -268,22 +268,29 @@ export function createSharedStates() {
     // 宣言形の共有値。read/apply/validate を手書きせず、初期値と検証と変化時の処理だけ書く。
     // 戻り値 { get, set, dispose }。set は検証に通れば値を変えて onChange を呼ぶ（通らなければ理由付きで失敗）
     value(key, spec = {}) {
-      const VALUE_KEYS = ['initial', 'validate', 'accept', 'onChange', 'equal', 'lock'];
+      const VALUE_KEYS = ['initial', 'get', 'validate', 'accept', 'onChange', 'equal', 'lock'];
       for (const name of Object.keys(spec))
         if (!VALUE_KEYS.includes(name)) throw new Error(`共有状態 ${key} の宣言に不明な項目 ${name} があります`);
-      const { initial, validate = () => true, accept, onChange = () => {}, equal, lock } = spec;
-      if (!validate(initial)) throw new Error(`共有状態 ${key} の初期値が不正です`);
+      const { initial, get, validate = () => true, accept, onChange = () => {}, equal, lock } = spec;
+      if (get !== undefined && typeof get !== 'function')
+        throw new Error(`共有状態 ${key} の get は関数で指定してください`);
+      if (get && 'initial' in spec)
+        throw new Error(`共有状態 ${key} は initial と get を両方指定できません`);
+      // get を渡すと、値の持ち主は別にある（画面の現在URL・描いた絵など）。
+      // 送る値はその都度 get() で読み、届いた値との比較も get() の現在値で行う
+      let current = get ? get() : initial;
+      if (!validate(current)) throw new Error(`共有状態 ${key} の初期値が不正です`);
       const same = equal ?? Object.is;
-      let current = initial;
+      const readCurrent = () => (get ? get() : current);
       // source は 'local'（自分の set）か 'remote'（ほかの参加者から届いた値）
       const apply = (next, source = 'remote') => {
-        if (same(current, next)) return current;
+        if (same(readCurrent(), next)) return readCurrent();
         current = next;
         onChange(next, source);
-        return current;
+        return readCurrent();
       };
       const dispose = define(key, {
-        read: () => current,
+        read: readCurrent,
         apply: (next) => apply(next, 'remote'),
         validate,
         ...(accept ? { accept } : {}),
@@ -291,7 +298,7 @@ export function createSharedStates() {
         ...(lock ? { lock } : {})
       });
       return {
-        get: () => current,
+        get: readCurrent,
         set(next) {
           if (!validate(next)) throw new Error(`共有状態 ${key} の値が不正です`);
           return apply(next, 'local');
