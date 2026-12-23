@@ -105,6 +105,10 @@ const createObject = (kind, options = {}) => {
   return {
     animate: (properties = {}, options = {}) => after('objects.animate', { properties, options }),
     stopAnimation: () => after('objects.stopAnimation', {}),
+    physics: (options = {}) => after('objects.physics', { options }),
+    applyForce: (force = {}) => after('objects.applyForce', { force }),
+    applyImpulse: (impulse = {}) => after('objects.applyImpulse', { impulse }),
+    velocity: value => after('objects.velocity', { value }),
     move: (position = {}) => after('objects.move', { position }),
     rotate: (degrees = 0) => after('objects.rotate', { degrees }),
     scale: (value = 1) => after('objects.scale', { value }),
