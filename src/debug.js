@@ -67,7 +67,7 @@ export function createDebugLog({ enabled = DEBUG_ENABLED, renderer = null, forma
   log.sections = [];
   log.details = [];
   // 表示を新しくする。隠れている間と、文を選んでいる間は書き換えない
-  log.view = 'all'; // all / errors / diag
+  log.view = 'all'; // all / errors / diag / perf
   log.refresh = () => {
     if (!area || area.style.display === 'none' || document.activeElement === area) return;
     const { scrollTop } = area;
@@ -80,7 +80,7 @@ export function createDebugLog({ enabled = DEBUG_ENABLED, renderer = null, forma
   };
   log.summary = ({ live = false, view = 'all' } = {}) => {
     const lines = [`env: ${environment()}`];
-    if (view === 'all') for (const section of log.sections) lines.push(section({ live }));
+    if (view === 'all' || view === 'perf') for (const section of log.sections) lines.push(section({ live }));
     const shown = view === 'errors'
       ? entries.filter((e) => ['console', 'error', 'textureError'].includes(e.kind))
       : view === 'diag'
@@ -132,6 +132,11 @@ export function createDebugPanel({ log, t, bars = [] }) {
     b.textContent = done;
     setTimeout(() => (b.textContent = label), 1500);
   };
+  const perfButton = button(t('metaroom.debug.performance'), () => {
+    log.view = log.view === 'perf' ? 'all' : 'perf';
+    perfButton.textContent = t(log.view === 'perf' ? 'metaroom.debug.all' : 'metaroom.debug.performance');
+    log.refresh();
+  });
   const errorsButton = button(t('metaroom.debug.errors'), () => {
     log.view = log.view === 'all' ? 'errors' : log.view === 'errors' ? 'diag' : 'all';
     errorsButton.textContent = t(`metaroom.debug.${log.view === 'all' ? 'errors' : log.view === 'errors' ? 'diag' : 'all'}`);
@@ -165,7 +170,7 @@ export function createDebugPanel({ log, t, bars = [] }) {
     hideButton.textContent = t(hidden ? 'metaroom.debug.open' : 'metaroom.debug.close');
     if (!hidden) log.refresh();
   });
-  bar.append(title, errorsButton, copyButton, fullButton, cacheButton, hideButton);
+  bar.append(title, perfButton, errorsButton, copyButton, fullButton, cacheButton, hideButton);
   const rows = bars.map((items) => {
     const row = document.createElement('div');
     row.className = 'debug-panel-bar';
