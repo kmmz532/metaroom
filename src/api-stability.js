@@ -10,7 +10,7 @@ export const API_STABILITY = Object.freeze({
   // 起動・版・プレイヤー
   createMetaroom: 'stable',
   createPlayer: 'stable',
-  playerPlugin: 'stable',
+  playerControlPlugin: 'stable',
   VERSION: 'stable',
   COMMIT: 'stable',
   VERSION_INFO: 'stable',

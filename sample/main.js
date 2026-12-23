@@ -34,7 +34,7 @@ import audio from 'metaroom/plugins/audio';
 import { lang as paintLang } from 'metaroom/plugins/paint';
 import debug from 'metaroom/plugins/debug';
 import portal from 'metaroom/plugins/portal';
-import playerPlugin from 'metaroom/plugins/player';
+import playerControl from 'metaroom/plugins/player-control';
 import shaderStyles from 'metaroom/plugins/shaders';
 import worldLink, { lang as worldLinkLang } from 'metaroom/plugins/world-link';
 import nightHotel, { lang as hotelLang } from './plugins/night-hotel/index.js';
@@ -124,7 +124,7 @@ const areaSeats = () => {
 hooks.filter('floor:surface', (surface, { x, z }) =>
   (host.plugins.get('portal')?.area() ?? 'room') === 'room' ? surfaceAt(x, z) : surface
 );
-host.use(playerPlugin(app, {
+host.use(playerControl(app, {
   spawn: SPAWN.toArray(),
   ceiling: CEILING,
   // 歩ける範囲と当たり判定は、上で登録したエリアから決まる
@@ -145,7 +145,7 @@ host.use(playerPlugin(app, {
   },
   photo: { filePrefix: 'metaroom-sample' }
 }));
-const me = host.plugins.get('player');
+const me = host.plugins.get('player-control');
 const { avatar, movement, sitState } = me;
 const player = me.group;
 host.registries.register('debug-pick', 'avatar', () => avatar.root);

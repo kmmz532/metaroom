@@ -459,15 +459,17 @@ context.hooks.filter('object:material', (material, { def }) =>
 
 字幕は設定画面の「サウンド」で表示する（既定はオフ）。`playSfx`・`playLoop`・参加者の効果音と足音で、言語ファイルに `subtitle.<音の名前>` の文がある音だけを表示する。足音は `subtitle.footstep` とする。`playFootstep` など、`playSfx` を通さずに鳴らす音には `caption(name, { gain, pan })` を呼ぶ。
 
-## multiplayer プラグイン
+## player-control プラグイン
 
-`player` はアバター・移動・視点・座るの標準プラグイン（`metaroom/plugins/player`）。optionsは `createPlayer` と同じで、登録すると `context.player` として提供され、`host.plugins.get('player')` がそのAPIになる。外すと `context.player` は取り下げられ、移動・視点も止まる。すでに提供されている状態で登録すると理由付きエラーになる（`createPlayer` 直接呼び出しとの併用不可）。script版などプラグインとして登録しない場合は、従来どおり `createPlayer(app, options)` を直接呼んでも同じ実体になる。
+`player-control` は自分のアバター・移動・視点・座るを操作する標準プラグイン（`metaroom/plugins/player-control`、script版では `Metaroom.playerControlPlugin`）。名前が `player` だけだと再生機と誤解されるため `player-control` とする。optionsは `createPlayer` と同じで、登録すると `context.player` として提供され、`host.plugins.get('player-control')` がそのAPIになる。外すと `context.player` は取り下げられ、移動・視点も止まる。すでに提供されている状態で登録すると理由付きエラーになる（`createPlayer` 直接呼び出しとの併用不可）。script版などプラグインとして登録しない場合は、従来どおり `createPlayer(app, options)` を直接呼んでも同じ実体になる（`createPlayer` は script版の既存APIとして残す）。
 
 ```js
-import player from 'metaroom/plugins/player';
-host.use(player(app, { autoUpdate: true }));
-const me = host.plugins.get('player');
+import playerControl from 'metaroom/plugins/player-control';
+host.use(playerControl(app, { autoUpdate: true }));
+const me = host.plugins.get('player-control');
 ```
+
+## multiplayer プラグイン
 
 `multiplayer` は、ルームの作成と参加、参加者の表示、アバターの共有、共有状態とロックを扱う。`createPlayer` の後に登録する。アバター・送信する姿勢と動作・座席・エリア・毎フレームの更新は `context.player` と、チャットの表示は `chat` プラグイン（登録済みの場合）と接続する。表示していないエリアにいる参加者は隠す。パネルの参加者の一覧では、参加者ごとに非表示（アバター・名前・吹き出し・足音）とミュート（チャット・効果音・足音）を切り替えられる。部屋にいる間だけ保持する。参加者に近づくと、登録先 `interactable` の操作でパネルのその参加者の行を開く。`hostCharacter(id, read)` は、ホストが動かす、参加者ではない人物（AIの仲間など）を登録する。`read()` はホストで今の `{ position, heading, pose, action }` を返し、いない間は `null` を返す。状態は参加者と同じ形式と検査で送り、ほかの参加者は戻り値の `received()` で最後に届いた状態を得る。人数・一覧・アバターの共有には含めない。全員が同じ `id` で登録する。オプションは `createMultiplayer`（`src/plugins/multiplayer/multiplayer.js` の先頭に一覧がある）と同じとし、指定した項目は既定の動作を置き換える。
 

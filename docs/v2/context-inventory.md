@@ -28,7 +28,7 @@ Pluginに渡す `context` の項目を、役割と安定性で分類する。
 | render（scene / camera / renderer / lights / performance / rendering） | 25 | 描画担当API（`context.render`） |
 | input（controls） | 3 | 入力担当API（`context.input`） |
 | debug（setActive） | 1 | デバッグ担当API（`context.debug`） |
-| player | 24 | player標準プラグイン（`src/plugins/player/`、Sampleは移行済み）が提供する担当API（`context.player`）。script版向けに `createPlayer` 直接呼び出しも同じ実体として残す |
+| player | 24 | player-control標準プラグイン（`src/plugins/player-control/`、Sampleは移行済み）が提供する担当API（`context.player`）。script版向けに `createPlayer` 直接呼び出しも同じ実体として残す |
 
 旧直下入口（`context.on/emit/app/dialog/showToast/modal/frame/scene/camera/renderer/controls/rendering/host/performance/setDebugActive`）は廃止した。
 使用ゼロは分割代入（`setup({ dialog })` や `const { scene } = context`）も含めて `test/plugins.test.mjs` で固定する。
