@@ -675,3 +675,26 @@ test('Code Lab syntax highlighting escapes source and marks JavaScript tokens', 
   assert.match(html, /&lt;tag&gt;/);
   assert.doesNotMatch(html, /<tag>/);
 });
+
+test('Code Lab object mutations invalidate rendering and removal is idempotent', async () => {
+  const group = new THREE.Group();
+  let invalidations = 0;
+  const runtime = createCodeLabRuntime({
+    group,
+    player: { group: new THREE.Group() },
+    invalidate: () => { invalidations++; }
+  });
+  const error = await runtime.run(`
+    const cube = objects.box();
+    cube.move({ x: 1, y: 0, z: 0 });
+    cube.rotate(45);
+    cube.scale(1.5);
+    cube.remove();
+    cube.remove();
+  `);
+  assert.equal(error, null);
+  assert.equal(runtime.objectCount, 0);
+  assert.equal(group.children.length, 0);
+  assert.ok(invalidations >= 5);
+  runtime.dispose();
+});
