@@ -644,7 +644,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
       });
       const state = { hologram: hologramPanel, title, elements: [], onEvent };
       const refresh = () => hologramPanel.setContent({ padding: 0.07, gap: 0.025, elements: [
-        { type: 'text', text: state.title, size: 'title', align: 'center', height: 0.14 },
+        { type: 'text', text: state.title, size: 'title', align: 'center', height: 0.11 },
         ...state.elements
       ] });
       state.refresh = refresh;
