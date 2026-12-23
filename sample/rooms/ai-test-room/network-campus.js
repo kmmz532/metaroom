@@ -457,6 +457,27 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   kit.solid(-34, -32.86, 0.16, 0.16, { height: 1.3 });
   nameplate?.(-34, 0.68, -32.75, 0, 'by GPT');
 
+  // A small terraced overlook turns the unused western strip into a place
+  // to look across the grove. Each tread is a separate walkable support.
+  const terraceStone = material(0x69766d);
+  const terraceDeck = material(0x8c8170);
+  for (let i = 0; i < 4; i++) {
+    const height = (i + 1) * 0.15;
+    const dx = -49.5 - i * 0.65;
+    kit.box(dx, height / 2, -41, 0.65, height, 2.4, terraceStone);
+    kit.solid(dx, -41, 0.65, 2.4, { topY: height });
+  }
+  kit.box(-53, 0.3, -41, 3.1, 0.6, 4.2, terraceDeck);
+  kit.solid(-53, -41, 3.1, 4.2, { topY: 0.6 });
+  // Low parapets protect the three outer edges; the stair remains open.
+  for (const dz of [-43, -39]) {
+    kit.box(-53, 0.88, dz, 3.1, 0.56, 0.2, terraceStone);
+    kit.solid(-53, dz, 3.1, 0.2, { minY: 0.6, topY: 1.16 });
+  }
+  kit.box(-54.45, 0.88, -41, 0.2, 0.56, 3.8, terraceStone);
+  kit.solid(-54.45, -41, 0.2, 3.8, { minY: 0.6, topY: 1.16 });
+  nameplate?.(-54.32, 0.95, -41, Math.PI / 2, 'by GPT');
+
   colliders.push(...kit.colliders);
   seats.push(...kit.seats);
 
