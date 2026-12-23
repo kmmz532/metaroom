@@ -75,7 +75,7 @@ const clampNumber = (value, min, max, label) => {
   return n;
 };
 
-export function createCodeLabRuntime({ THREE: three = THREE, group, player, hooks, invalidate = () => {} }) {
+export function createCodeLabRuntime({ THREE: three = THREE, group, player, hooks, host, invalidate = () => {} }) {
   let running = false;
   let cancelled = false;
   let activeWorker = null;
@@ -342,8 +342,25 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     }
   });
 
+  const metaroom = {
+    call: async (pluginName, methodName, ...args) => {
+      if (!host?.plugins?.get) throw new Error('Metaroom host API is unavailable');
+      if (typeof pluginName !== 'string' || typeof methodName !== 'string') throw new Error('plugin and method must be strings');
+      const plugin = host.plugins.get(pluginName);
+      const method = plugin?.[methodName];
+      if (typeof method !== 'function') throw new Error('Metaroom API not found: ' + pluginName + '.' + methodName);
+      return await method.apply(plugin, args);
+    },
+    plugins: {
+      get: (pluginName) => new Proxy({}, {
+        get: (_target, methodName) => methodName === 'then' ? undefined
+          : (...args) => metaroom.call(pluginName, String(methodName), ...args)
+      })
+    }
+  };
   const api = {
     avatar,
+    metaroom,
     objects: {
       box: (options) => createPrimitive('box', options),
       sphere: (options) => createPrimitive('sphere', options),
@@ -376,8 +393,8 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         level, (...values) => onLog({ level, text: values.map(format).join(' ') })
       ]));
       try {
-        const execute = new Function('avatar', 'objects', 'wait', 'console', '"use strict"; return (async () => {\n' + String(code) + '\n})();\n//# sourceURL=metaroom-code-lab-user.js');
-        await execute(avatar, this.objects, wait, output);
+        const execute = new Function('avatar', 'objects', 'wait', 'console', 'metaroom', '"use strict"; return (async () => {\n' + String(code) + '\n})();\n//# sourceURL=metaroom-code-lab-user.js');
+        await execute(avatar, this.objects, wait, output, metaroom);
         return null;
       } catch (error) {
         return error;
@@ -470,7 +487,7 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, namepl
   originMark.position.set(0, 0.03, 0);
   sandbox.add(originMark);
   nameplate?.(29.45, 0.62, -2.15, 0);
-  const runtime = createCodeLabRuntime({ group: sandbox, player: localPlayer, hooks, invalidate });
+  const runtime = createCodeLabRuntime({ group: sandbox, player: localPlayer, hooks, host, invalidate });
   let saved = null;
   try { saved = globalThis.localStorage?.getItem(DRAFT_KEY); } catch { /* 保存できない環境では初期例 */ }
   const draft = { code: saved || SAMPLE };
