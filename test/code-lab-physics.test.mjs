@@ -11,8 +11,9 @@ const clampNumber = (value, min, max, label) => {
 function mesh(x = 0, y = 1, z = 0) {
   return {
     position: { x, y, z },
-    rotation: { z: 0 }
-  , scale: { x: 1 }};
+    rotation: { z: 0 },
+    scale: { x: 1 }
+  };
 }
 
 function body(overrides = {}) {
@@ -54,4 +55,15 @@ test('物理ベクトルの値域を検証する', () => {
   const physics = createCodeLabPhysics({ clampNumber, invalidate() {} });
   assert.deepEqual(physics.vectorValue({ x: 1, y: -2, z: 3 }), { x: 1, y: -2, z: 3 });
   assert.throws(() => physics.vectorValue({ x: 1001 }), /out of range/);
+});
+
+
+test('物理処理は静止したボディを支えとして再利用する', () => {
+  const physics = createCodeLabPhysics({ clampNumber, invalidate() {} });
+  const support = mesh(0, 0.5);
+  const falling = mesh(0, 1);
+  physics.bodies.set(support, body({ mass: 0 }));
+  physics.bodies.set(falling, body());
+  physics.stepPhysics(0.05);
+  assert.ok(Math.abs(falling.position.y - 1.15) < 1e-9);
 });
