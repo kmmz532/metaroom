@@ -259,7 +259,8 @@ export function createResonanceNodes(THREE, options = {}) {
     if (cursor.visible) {
       cursor.position.copy(score[active].position);
       cursor.position.y += 0.012;
-      cursor.scale.setScalar(1.6);
+      // Keep the cursor close to its own slot on the 0.23 m score grid.
+      cursor.scale.setScalar(1);
     }
     for (let i = 1; i < phrase.length; i++) {
       const a = score[i - 1].position;
