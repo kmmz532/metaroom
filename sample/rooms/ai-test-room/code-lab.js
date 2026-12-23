@@ -283,7 +283,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         }
         activeAnimations.get(mesh)?.resolve();
         const body = bodies.get(mesh); if (body) body.sleeping = true;
-        return new Promise(resolve => activeAnimations.set(mesh, { from, to, duration, elapsed: 0, easing, loop: Boolean(options.loop), yoyo: Boolean(options.yoyo), resolve }));
+        return new Promise((resolve, reject) => activeAnimations.set(mesh, { from, to, duration, elapsed: 0, easing, loop: Boolean(options.loop), yoyo: Boolean(options.yoyo), resolve, reject }));
       },
       stopAnimation: () => { const animation = activeAnimations.get(mesh); if (animation) { activeAnimations.delete(mesh); animation.resolve(); } },
       move: (p = {}) => { const b = bodies.get(mesh); if (b) b.sleeping = false; mesh.position.add(new three.Vector3(
@@ -508,6 +508,8 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       running = false;
       move = { forward: 0, right: 0 };
       moveRemaining = 0;
+      for (const animation of activeAnimations.values()) animation.reject(new Error('Execution stopped'));
+      activeAnimations.clear();
       const reject = moveReject;
       moveResolve = null;
       moveReject = null;
