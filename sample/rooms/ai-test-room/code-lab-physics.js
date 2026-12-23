@@ -26,7 +26,7 @@ export function createCodeLabPhysics({ clampNumber, invalidate }) {
       mesh.position.z += body.vz * step;
       mesh.rotation.z += body.spin * step;
       // 支え: 真下で重なる一番高い面（床 or 他の物の上面）
-      let supportTop = 0, support = null;
+      let supportTop = 0, support = null, supportHalf = 0;
       for (const entry of entries) {
         const other = entry.mesh;
         if (other === mesh) continue;
@@ -35,14 +35,14 @@ export function createCodeLabPhysics({ clampNumber, invalidate }) {
         const overlapZ = half + oh - Math.abs(mesh.position.z - other.position.z);
         const top = other.position.y + oh;
         if (overlapX > 0.05 && overlapZ > 0.05 && top <= mesh.position.y - half + 0.25 && top > supportTop) {
-          supportTop = top; support = other;
+          supportTop = top; support = other; supportHalf = oh;
         }
       }
       if (mesh.position.y - half <= supportTop) {
         mesh.position.y = supportTop + half;
         // 中心が支えの footprint から外れていたら滑って崩れる
         if (support) {
-          const oh = halfOf(support);
+          const oh = supportHalf;
           const dx = mesh.position.x - support.position.x;
           const dz = mesh.position.z - support.position.z;
           if (Math.abs(dx) > oh * 0.85 || Math.abs(dz) > oh * 0.85) {
