@@ -177,6 +177,11 @@ z-index は 20（スティック 30、ダイアログ 50）。自前のCSS（Tai
 `app.frame.setTopBarMode('always' | 'auto' | 'hidden')`、
 ボタン追加は `app.frame.addButton({ area: 'toolbar', label, icon, onClick })`。
 
+右下のボタン列（`#view-bar`）には、`createPlayer` が視点切替ボタン
+（1人称・2人称・3人称を順に切り替え、今の視点を表示）を自動で足す。
+HTMLに `btn-view` 要素を書く必要はない（既にあればそれを使う）。
+出したくない場合は `createPlayer(app, { input: { viewButton: null } })`。
+
 ## 版の指定とキャッシュ
 
 配信URLは3通りある（CSS・デフォルトアバター別タグも同じ並び）。

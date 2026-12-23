@@ -6,6 +6,17 @@ import { createPinchZoom } from '../input/touch.js';
 // メニューを開いている間と写真モードの間に使える操作
 const MENU_COMMANDS = ['menu', 'sit', 'crouch', 'jump', 'prone'];
 
+// 視点ボタンの要素を用意する。既にあればそれを使い、無ければ右下の
+// ボタン列（frame の view 領域）へ足す。script版のようにHTMLへ書かなくても
+// 視点切替が出る。id に null / false を渡すと作らない
+export function ensureViewButton(frame, id) {
+  if (!id) return { element: null, created: false };
+  const existing = document.getElementById(id);
+  if (existing) return { element: existing, created: false };
+  if (!frame?.addButton) return { element: null, created: false };
+  return { element: frame.addButton({ area: 'view', id }), created: true };
+}
+
 export function bindPlayerInput(
   { app, renderer, keyboard, look, view, photo, sitting, movement },
   { touchButtons = {}, viewButton = 'btn-view', photoButton = 'btn-photo' } = {}
@@ -25,9 +36,19 @@ export function bindPlayerInput(
     const button = document.getElementById(photoButton);
     if (button) listen(button, 'click', () => photo.toggle());
   }
-  // 視点のボタン。押すと視点を切り替え、今の視点を表示する（updateCamera で更新する）
-  const viewButtonElement = viewButton ? document.getElementById(viewButton) : null;
+  // 視点のボタン。押すと視点を切り替え、今の視点を表示する（updateCamera で更新する）。
+  // 要素が無ければ右下のボタン列へ自動で足す（input: { viewButton: null } で出さない）
+  const { element: viewButtonElement, created: createdViewButton } = ensureViewButton(app.frame, viewButton);
+  let shownViewMode = null;
+  const updateViewButton = () => {
+    if (!viewButtonElement || shownViewMode === view.state.mode) return;
+    shownViewMode = view.state.mode;
+    viewButtonElement.textContent = t('metaroom.player.viewButton', {
+      mode: t(`metaroom.player.view.${shownViewMode}`)
+    });
+  };
   if (viewButtonElement) listen(viewButtonElement, 'click', () => view.cycle());
+  updateViewButton();
   // Esc はフック escape（書き換え）で、手前に開いているものを1つだけ閉じる。閉じたら true を返す
   hookDisposers.push(hooks.filter('escape', (done) => done || (app.menu.state.open && (app.menu.back(), true)), { priority: 20 }));
   hookDisposers.push(hooks.filter('escape', (done) => done || (photo.state.active && (photo.toggle(), true)), { priority: 50 }));
@@ -112,7 +133,6 @@ export function bindPlayerInput(
   const proneButton = document.getElementById('btn-touch-prone');
   let checkedAt = 0;
 
-  let shownViewMode = null;
   return {
     isPinching: () => pinch.isPinching(),
     // 横になれるかを、タッチ用のボタンに表示する（毎フレーム呼ぶ。周りの当たり判定を調べるため、間隔を空けて確かめる）
@@ -124,13 +144,7 @@ export function bindPlayerInput(
       if (proneButton.getAttribute('aria-disabled') !== disabled) proneButton.setAttribute('aria-disabled', disabled);
     },
     // 視点のボタンに、今の視点を表示する（毎フレーム呼ぶ）
-    updateViewButton() {
-      if (!viewButtonElement || shownViewMode === view.state.mode) return;
-      shownViewMode = view.state.mode;
-      viewButtonElement.textContent = t('metaroom.player.viewButton', {
-        mode: t(`metaroom.player.view.${shownViewMode}`)
-      });
-    },
+    updateViewButton,
     dispose() {
       if (disposed) return false;
       disposed = true;
@@ -138,6 +152,7 @@ export function bindPlayerInput(
       unbindRoomRightClick();
       for (const remove of listeners.splice(0).reverse()) remove();
       for (const off of hookDisposers.splice(0).reverse()) off();
+      if (createdViewButton) viewButtonElement?.remove();
       return true;
     }
   };
