@@ -650,9 +650,20 @@ test('Code Lab missions teach concepts with incomplete starters and useful hints
   assert.match(CODE_LAB_CHALLENGES[0].starter, /i < 3/);
   assert.match(CODE_LAB_CHALLENGES[1].starter, /i < 4/);
   assert.match(CODE_LAB_CHALLENGES[2].starter, /i < 5/);
-  assert.equal(evaluateCodeLabChallenge('tower-5', { boxes: 5, maxTop: 3.2 }).passed, true);
-  assert.equal(evaluateCodeLabChallenge('tower-5', { boxes: 5, maxTop: 1 }).passed, false);
-  assert.equal(evaluateCodeLabChallenge('circle-8', { spheres: 8, spread: 3.6 }).passed, true);
+  const tower = Array.from({ length: 5 }, (_, i) => ({ x: 0, y: 0.33 + i * 0.66, z: -3 }));
+  assert.equal(evaluateCodeLabChallenge('tower-5', { boxes: 5, maxTop: 3.2, boxPositions: tower }).passed, true);
+  assert.equal(evaluateCodeLabChallenge('tower-5', {
+    boxes: 5, maxTop: 3.2, boxPositions: tower.map((point, i) => ({ ...point, x: i }))
+  }).passed, false);
+  const circle = Array.from({ length: 8 }, (_, i) => ({
+    x: Math.cos(i / 8 * Math.PI * 2) * 1.8,
+    y: 0.5,
+    z: -3 + Math.sin(i / 8 * Math.PI * 2) * 1.8
+  }));
+  assert.equal(evaluateCodeLabChallenge('circle-8', { spheres: 8, spread: 3.6, spherePositions: circle }).passed, true);
+  assert.equal(evaluateCodeLabChallenge('circle-8', {
+    spheres: 8, spread: 3.6, spherePositions: circle.map((point, i) => ({ ...point, z: -3 }))
+  }).passed, false);
   assert.equal(evaluateCodeLabChallenge('many-10', { objectCount: 10 }).passed, true);
   assert.equal(evaluateCodeLabChallenge('nope', {}).passed, false);
 });
