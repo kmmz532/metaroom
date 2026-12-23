@@ -35,6 +35,29 @@ console.log('一周した');
 ` }
 ];
 const SAMPLE = CODE_LAB_EXAMPLES[0].code;
+
+// 課題モード: 目標と判定。判定は物の状態（snapshot）だけで決まる純粋関数。
+export const CODE_LAB_CHALLENGES = [
+  { id: 'tower-5', title: '塔を5段積もう', goal: '箱を5個以上、崩れずに高さ2.5m以上積む',
+    starter: '// 課題: 箱を5段積もう。中心をそろえると崩れない\nfor (let i = 0; i < 5; i++) {\n  objects.box({ x: 0, y: 0.33 + i * 0.66, z: -3 });\n  await wait(0.3);\n}\n' },
+  { id: 'circle-8', title: '球で円を作ろう', goal: '球を8個以上、直径3m以上の円に並べる',
+    starter: '// 課題: 球を円に並べよう\nfor (let i = 0; i < 8; i++) {\n  const a = i / 8 * Math.PI * 2;\n  objects.sphere({ x: Math.cos(a) * 1.8, y: 0.4, z: -3 + Math.sin(a) * 1.8 });\n  await wait(0.15);\n}\n' },
+  { id: 'many-10', title: '物を10個置こう', goal: '箱と球を合わせて10個以上置く',
+    starter: '// 課題: 物を10個置こう\nfor (let i = 0; i < 10; i++) {\n  objects.box({ x: -2 + (i % 5), y: 0.33, z: -2 - Math.floor(i / 5) });\n  await wait(0.1);\n}\n' }
+];
+export function evaluateCodeLabChallenge(id, snap) {
+  const boxes = snap?.boxes ?? 0, spheres = snap?.spheres ?? 0;
+  const total = snap?.objectCount ?? (boxes + spheres);
+  const top = snap?.maxTop ?? 0, spread = snap?.spread ?? 0;
+  switch (id) {
+    case 'tower-5': return { passed: boxes >= 5 && top >= 2.5,
+      message: `箱 ${boxes}/5個・高さ ${top.toFixed(1)}/2.5m` };
+    case 'circle-8': return { passed: spheres >= 8 && spread >= 3,
+      message: `球 ${spheres}/8個・広がり ${spread.toFixed(1)}/3m` };
+    case 'many-10': return { passed: total >= 10, message: `物 ${total}/10個` };
+    default: return { passed: false, message: '未知の課題です' };
+  }
+}
 const DRAFT_KEY = 'metaroom.code-lab.draft';
 
 const clampNumber = (value, min, max, label) => {
@@ -56,10 +79,67 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   let moveResolve = null;
   let moveReject = null;
   const objects = new Set();
+  // 簡易物理: 重力・床・物の上に乗る・中心が外れたら滑って崩れる。
+  const bodies = new Map(); // mesh -> {kind, half, vx, vy, vz, spin, sleeping}
+  const halfOf = (mesh) => 0.325 * mesh.scale.x * (bodies.get(mesh)?.kind === 'sphere' ? 1.08 : 1);
+  const stepPhysics = (dt) => {
+    const step = Math.min(Math.max(dt, 0), 0.05);
+    if (!step || !bodies.size) return;
+    let moved = false;
+    for (const [mesh, body] of bodies) {
+      if (body.sleeping) continue;
+      moved = true;
+      const half = halfOf(mesh);
+      body.vy -= 9.8 * step;
+      mesh.position.x += body.vx * step;
+      mesh.position.y += body.vy * step;
+      mesh.position.z += body.vz * step;
+      mesh.rotation.z += body.spin * step;
+      // 支え: 真下で重なる一番高い面（床 or 他の物の上面）
+      let supportTop = 0, support = null;
+      for (const other of bodies.keys()) {
+        if (other === mesh) continue;
+        const oh = halfOf(other);
+        const overlapX = half + oh - Math.abs(mesh.position.x - other.position.x);
+        const overlapZ = half + oh - Math.abs(mesh.position.z - other.position.z);
+        const top = other.position.y + oh;
+        if (overlapX > 0.05 && overlapZ > 0.05 && top <= mesh.position.y - half + 0.25 && top > supportTop) {
+          supportTop = top; support = other;
+        }
+      }
+      if (mesh.position.y - half <= supportTop) {
+        mesh.position.y = supportTop + half;
+        // 中心が支えの footprint から外れていたら滑って崩れる
+        if (support) {
+          const oh = halfOf(support);
+          const dx = mesh.position.x - support.position.x;
+          const dz = mesh.position.z - support.position.z;
+          if (Math.abs(dx) > oh * 0.85 || Math.abs(dz) > oh * 0.85) {
+            body.vx += Math.sign(dx || 1) * 2.2 * step * 10;
+            body.vz += Math.sign(dz) * 2.2 * step * 10;
+            body.spin += Math.sign(dx || 1) * 3 * step;
+            body.vy = 0;
+            continue;
+          }
+        }
+        body.vy = Math.abs(body.vy) > 1.2 ? -body.vy * 0.25 : 0;
+        body.vx *= 0.6; body.vz *= 0.6; body.spin *= 0.5;
+        if (body.vy === 0 && Math.hypot(body.vx, body.vz) < 0.05) {
+          body.vx = body.vz = body.spin = 0;
+          body.sleeping = true;
+          mesh.rotation.z = Math.round(mesh.rotation.z / (Math.PI / 2)) * (Math.PI / 2);
+        }
+      }
+      mesh.position.x = Math.max(-5.5, Math.min(5.5, mesh.position.x));
+      mesh.position.z = Math.max(-8.5, Math.min(2.5, mesh.position.z));
+    }
+    if (moved) invalidate();
+  };
   const offMove = hooks?.filter?.('input:move', (input) => running && moveRemaining > 0
     ? { forward: input.forward + move.forward, right: input.right + move.right }
     : input, { priority: -100 });
   const offTick = hooks?.on?.('simulation:tick', (dt) => {
+    stepPhysics(dt);
     if (!running || moveRemaining <= 0) return;
     const elapsed = Math.min(dt, 0.1);
     moveRemaining = moveRemaining <= elapsed + 1e-9 ? 0 : moveRemaining - elapsed;
@@ -124,22 +204,25 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     mesh.receiveShadow = true;
     group.add(mesh);
     objects.add(mesh);
+    bodies.set(mesh, { kind, vx: 0, vy: 0, vz: 0, spin: 0, sleeping: false });
     const handle = {
-      move: (p = {}) => mesh.position.add(new three.Vector3(
+      move: (p = {}) => { const b = bodies.get(mesh); if (b) b.sleeping = false; mesh.position.add(new three.Vector3(
         clampNumber(p.x ?? 0, -10, 10, 'x'),
         clampNumber(p.y ?? 0, -10, 10, 'y'),
         clampNumber(p.z ?? 0, -10, 10, 'z')
-      )),
+      )); },
       rotate: (degrees = 0) => { mesh.rotation.y += clampNumber(degrees, -3600, 3600, 'degrees') * Math.PI / 180; },
       scale: (value = 1) => {
         const s = clampNumber(value, 0.1, 5, 'scale');
         mesh.scale.setScalar(s);
+        const b = bodies.get(mesh); if (b) b.sleeping = false;
       },
       remove: () => {
         group.remove(mesh);
         mesh.geometry.dispose();
         mesh.material.dispose();
         objects.delete(mesh);
+        bodies.delete(mesh);
       }
     };
     invalidate();
@@ -229,7 +312,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       sphere: (options) => createPrimitive('sphere', options),
       clear: () => {
         for (const object of [...objects]) {
-          group.remove(object); object.geometry.dispose(); object.material.dispose(); objects.delete(object);
+          group.remove(object); object.geometry.dispose(); object.material.dispose(); objects.delete(object); bodies.delete(object);
         }
         for (const handle of workerObjects.values()) handle.remove();
         workerObjects.clear();
@@ -299,7 +382,20 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       offTick?.();
     },
     get running() { return running; },
-    get objectCount() { return objects.size; }
+    get objectCount() { return objects.size; },
+    stepPhysics,
+    snapshot() {
+      let boxes = 0, spheres = 0, maxTop = 0;
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const [mesh, body] of bodies) {
+        if (body.kind === 'sphere') spheres++; else boxes++;
+        maxTop = Math.max(maxTop, mesh.position.y + halfOf(mesh));
+        minX = Math.min(minX, mesh.position.x); maxX = Math.max(maxX, mesh.position.x);
+        minZ = Math.min(minZ, mesh.position.z); maxZ = Math.max(maxZ, mesh.position.z);
+      }
+      const spread = bodies.size ? Math.max(maxX - minX, maxZ - minZ) : 0;
+      return { objectCount: objects.size, boxes, spheres, maxTop, spread };
+    }
   };
   return api;
 }
@@ -379,6 +475,75 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, namepl
     return button;
   };
   const execute = makeButton('▶ 実行', '#176b63');
+  const challengeButton = makeButton('課題', 'transparent');
+  const shareButton = makeButton('共有する', 'transparent');
+  const sharedButton = makeButton('みんなのコード', 'transparent');
+  sharedButton.disabled = true;
+  for (const b of [challengeButton, shareButton, sharedButton]) {
+    b.style.flex = '0 0 auto'; b.style.padding = '7px 9px';
+    b.style.borderColor = '#426174'; b.style.color = '#b9d8e5'; b.style.fontWeight = 'normal';
+  }
+  let challengeIndex = -1;
+  let sharedCode = null;
+  const cleared = new Set();
+  try { for (const id of JSON.parse(globalThis.localStorage?.getItem('metaroom.code-lab.cleared') || '[]')) cleared.add(id); } catch { /* 任意 */ }
+  const judge = () => {
+    if (challengeIndex < 0) return null;
+    const challenge = CODE_LAB_CHALLENGES[challengeIndex];
+    const result = evaluateCodeLabChallenge(challenge.id, runtime.snapshot());
+    if (result.passed && !cleared.has(challenge.id)) {
+      cleared.add(challenge.id);
+      try { globalThis.localStorage?.setItem('metaroom.code-lab.cleared', JSON.stringify([...cleared])); } catch { /* 任意 */ }
+    }
+    const message = (result.passed ? '★ 課題クリア！ ' : '課題「' + challenge.title + '」 ') + result.message;
+    statusLine.textContent = message;
+    status(message);
+    return result;
+  };
+  challengeButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    challengeIndex = (challengeIndex + 1) % (CODE_LAB_CHALLENGES.length + 1);
+    if (challengeIndex === CODE_LAB_CHALLENGES.length) {
+      challengeIndex = -1;
+      challengeButton.textContent = '課題';
+      statusLine.textContent = '課題モードを終わりました';
+      status('課題モードを終わりました');
+      return;
+    }
+    const challenge = CODE_LAB_CHALLENGES[challengeIndex];
+    challengeButton.textContent = '課題 ' + (challengeIndex + 1) + '/' + CODE_LAB_CHALLENGES.length + (cleared.has(challenge.id) ? ' ★' : '');
+    area.value = challenge.starter;
+    syncDraft();
+    const message = '課題「' + challenge.title + '」: ' + challenge.goal;
+    output.textContent = message + '\n実行すると、物が落ち着いたあと自動で判定します';
+    statusLine.textContent = message;
+    status(message);
+  });
+  shareButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const code = area.value.slice(0, 8000);
+    hooks?.emit?.('multiplayer:send', 'code-lab:share', { code });
+    const message = 'コードを共有しました（受け取った人は「みんなのコード」で読み込めます）';
+    statusLine.textContent = message;
+    status(message);
+  });
+  sharedButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (!sharedCode) return;
+    area.value = sharedCode;
+    syncDraft();
+    const message = '共有されたコードを読み込みました。内容を見てから実行してね';
+    statusLine.textContent = message;
+    status(message);
+  });
+  hooks?.on?.('multiplayer:event', (name, data) => {
+    if (name !== 'code-lab:share' || typeof data?.code !== 'string' || !data.code || data.code.length > 8000) return;
+    sharedCode = data.code;
+    sharedButton.disabled = false;
+    sharedButton.style.color = '#a8f5df';
+    statusLine.textContent = 'コードが共有されました。「みんなのコード」で読み込めます';
+    status('コードが共有されました');
+  });
   const nextExample = makeButton('次の例', 'transparent');
   const clearObjects = makeButton('物を消す', 'transparent');
   const reset = makeButton('コード例を読み込む', 'transparent');
@@ -413,7 +578,7 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, namepl
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
   });
   execute.setAttribute('aria-label', 'JavaScriptを実行');
-  controls.append(execute, nextExample, clearObjects);
+  controls.append(execute, nextExample, clearObjects, challengeButton, shareButton, sharedButton);
   toolbar.append(controls, reset);
   editor.append(area, toolbar, shortcut, output, statusLine);
   const syncDraft = () => {
@@ -424,7 +589,7 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, namepl
   area.addEventListener('input', syncDraft);
   // キー入力をゲーム側へ流さない。エディター操作中の移動・ショートカット誤爆を防ぐ。
   for (const type of ['keydown', 'keyup', 'keypress']) area.addEventListener(type, event => event.stopPropagation());
-  for (const control of [execute, reset, nextExample, clearObjects]) {
+  for (const control of [execute, reset, nextExample, clearObjects, challengeButton, shareButton, sharedButton]) {
     control.addEventListener('pointerdown', event => event.stopPropagation());
     control.addEventListener('click', event => event.stopPropagation());
   }
@@ -522,6 +687,10 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, namepl
       output.textContent = (output.textContent + '\n' + detail).slice(-2400);
     }
     status(message);
+    if (!error && challengeIndex >= 0) {
+      statusLine.textContent = '物が落ち着くのを待って判定します…';
+      setTimeout(() => { if (!runtime.running) judge(); }, 1600);
+    }
     return error;
   }
   function stop() {

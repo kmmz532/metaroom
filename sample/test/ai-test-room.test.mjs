@@ -5,7 +5,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_AREA, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
 import { ROOMS, roomPoint } from '../rooms/ai-test-room/layout.js';
-import { createCodeLabRuntime } from '../rooms/ai-test-room/code-lab.js';
+import { createCodeLabRuntime, evaluateCodeLabChallenge } from '../rooms/ai-test-room/code-lab.js';
 import { createHooks } from '../../src/plugins.js';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
@@ -397,4 +397,35 @@ test('Code Lab worker exposes wait and surfaces object creation errors', async (
   const complete = messages.at(-1);
   assert.equal(complete.type, 'complete');
   assert.match(complete.error.message, /out of range/);
+});
+
+
+test('Code Lab physics drops objects, stacks, and collapses offset stacks', async () => {
+  const hooks = createHooks();
+  const group = new THREE.Group();
+  const runtime = createCodeLabRuntime({ group, player: { group: new THREE.Group() }, hooks });
+  await runtime.run(`
+    objects.box({ x: -2, y: 2, z: -3 });
+    objects.box({ x: 0, y: 0.33, z: -3 });
+    objects.box({ x: 0, y: 0.99, z: -3 });
+    objects.box({ x: 2, y: 0.33, z: -3 });
+    objects.box({ x: 2.55, y: 0.99, z: -3 });
+  `);
+  for (let i = 0; i < 240; i++) hooks.emit('simulation:tick', 1 / 60);
+  const ys = group.children.map(m => m.position.y).sort((a, b) => a - b);
+  // 落ちた箱と崩れた箱は床（中心0.325）、そろった塔の上段だけ高い
+  assert.ok(ys.filter(y => Math.abs(y - 0.325) < 0.05).length >= 4, JSON.stringify(ys));
+  assert.ok(ys.at(-1) > 0.9, JSON.stringify(ys));
+  const snap = runtime.snapshot();
+  assert.equal(snap.boxes, 5);
+  assert.ok(snap.maxTop > 1.2);
+  runtime.dispose();
+});
+
+test('Code Lab challenges judge tower, circle and count from snapshot', () => {
+  assert.equal(evaluateCodeLabChallenge('tower-5', { boxes: 5, maxTop: 3.2 }).passed, true);
+  assert.equal(evaluateCodeLabChallenge('tower-5', { boxes: 5, maxTop: 1 }).passed, false);
+  assert.equal(evaluateCodeLabChallenge('circle-8', { spheres: 8, spread: 3.6 }).passed, true);
+  assert.equal(evaluateCodeLabChallenge('many-10', { objectCount: 10 }).passed, true);
+  assert.equal(evaluateCodeLabChallenge('nope', {}).passed, false);
 });
