@@ -93,7 +93,7 @@ const CODE_LAB_COMPLETIONS = ['const', 'let', 'for', 'while', 'if', 'else', 'fun
 
 export function getCodeLabCompletions(code, caret = String(code).length) {
   const before = String(code).slice(0, caret);
-  const match = before.match(/(?:^|[^\\w$])((?:objects|avatar|input|ui|console|Math)\\.)?([A-Za-z_$][\\w$]*)?$/);
+  const match = before.match(/(?:^|[^\w$])((?:objects|avatar|input|ui|console|Math)\.)?([A-Za-z_$][\w$]*)?$/);
   if (!match) return [];
   const group = match[1] || '';
   const prefix = match[2] || '';
@@ -121,14 +121,14 @@ const CODE_LAB_SIGNATURES = {
 
 export function getCodeLabSignatureHelp(code, caret = String(code).length) {
   const before = String(code).slice(0, caret);
-  const match = before.match(/([A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*)\\s*\\([^()]*$/);
+  const match = before.match(/([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\([^()]*$/);
   if (!match) return null;
   return CODE_LAB_SIGNATURES[match[1]] || null;
 }
 
 export function highlightCodeLabSyntax(code) {
   const source = String(code);
-  const tokenPattern = /(\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*|"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'|`(?:\\\\.|[^`\\\\])*`|\\b(?:const|let|var|function|return|if|else|for|while|do|break|continue|async|await|new|class|extends|try|catch|finally|throw|switch|case|default|typeof|instanceof|in|of|this|true|false|null|undefined)\\b|\\b(?:objects|avatar|input|ui|console|Math|metaroom|wait)\\b|\\b\\d+(?:\\.\\d+)?(?:e[+-]?\\d+)?\\b)/g;
+  const tokenPattern = /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:const|let|var|function|return|if|else|for|while|do|break|continue|async|await|new|class|extends|try|catch|finally|throw|switch|case|default|typeof|instanceof|in|of|this|true|false|null|undefined)\b|\b(?:objects|avatar|input|ui|console|Math|metaroom|wait)\b|\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b)/g;
   let html = '', last = 0, match;
   const escape = value => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   while ((match = tokenPattern.exec(source))) {
@@ -136,7 +136,7 @@ export function highlightCodeLabSyntax(code) {
     const token = match[0];
     const type = token.startsWith('//') || token.startsWith('/*') ? 'comment'
       : /^["'`]/.test(token) ? 'string'
-      : /^\\d/.test(token) ? 'number'
+      : /^\d/.test(token) ? 'number'
       : /^(objects|avatar|input|ui|console|Math|metaroom|wait)$/.test(token) ? 'api'
       : /^(const|let|var|function|return|if|else|for|while|do|break|continue|async|await|new|class|extends|try|catch|finally|throw|switch|case|default|typeof|instanceof|in|of|this|true|false|null|undefined)$/.test(token) ? 'keyword' : 'plain';
     html += type === 'plain' ? escape(token) : '<span class="cl-' + type + '">' + escape(token) + '</span>';
@@ -159,12 +159,12 @@ export function applyCodeLabEditorKey(area, event) {
   if (event.key === 'Tab') {
     event.preventDefault();
     if (start !== end || event.shiftKey) {
-      const blockStart = value.lastIndexOf('\\n', Math.max(0, start - 1)) + 1;
-      const blockEndIndex = value.indexOf('\\n', end);
+      const blockStart = value.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+      const blockEndIndex = value.indexOf('\n', end);
       const blockEnd = blockEndIndex < 0 ? value.length : blockEndIndex;
       const block = value.slice(blockStart, blockEnd);
-      const lines = block.split('\\n');
-      const changed = lines.map(line => event.shiftKey ? line.replace(/^ {1,2}/, '') : '  ' + line).join('\\n');
+      const lines = block.split('\n');
+      const changed = lines.map(line => event.shiftKey ? line.replace(/^ {1,2}/, '') : '  ' + line).join('\n');
       area.setRangeText(changed, blockStart, blockEnd, 'end');
       area.setSelectionRange(blockStart, blockStart + changed.length);
     } else {
@@ -193,19 +193,19 @@ export function applyCodeLabEditorKey(area, event) {
   }
   if (event.key === 'Enter') {
     event.preventDefault();
-    const lineStart = value.lastIndexOf('\\n', Math.max(0, start - 1)) + 1;
-    const indent = (value.slice(lineStart, start).match(/^\\s*/) || [''])[0];
+    const lineStart = value.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+    const indent = (value.slice(lineStart, start).match(/^\s*/) || [''])[0];
     const before = value[start - 1] || '';
     const after = value[end] || '';
     const inner = indent + (before === '{' ? '  ' : '');
     if (before === '{' && after === '}') {
-      const text = '\\n' + inner + '\\n' + indent;
+      const text = '\n' + inner + '\n' + indent;
       area.setRangeText(text, start, end, 'end');
       const cursor = start + 1 + inner.length;
       area.setSelectionRange(cursor, cursor);
     } else {
       const nextIndent = before === '{' ? inner : after === '}' ? indent.slice(0, Math.max(0, indent.length - 2)) : indent;
-      const text = '\\n' + nextIndent;
+      const text = '\n' + nextIndent;
       area.setRangeText(text, start, end, 'end');
       const cursor = start + text.length;
       area.setSelectionRange(cursor, cursor);
