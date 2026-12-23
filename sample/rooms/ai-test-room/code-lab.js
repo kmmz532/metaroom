@@ -27,7 +27,8 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     : input, { priority: -100 });
   const offTick = hooks.on('simulation:tick', (dt) => {
     if (!running || moveRemaining <= 0) return;
-    moveRemaining = Math.max(0, moveRemaining - Math.min(dt, 0.1));
+    const elapsed = Math.min(dt, 0.1);
+    moveRemaining = moveRemaining <= elapsed + 1e-9 ? 0 : moveRemaining - elapsed;
     if (moveRemaining === 0) {
       move = { forward: 0, right: 0 };
       const resolve = moveResolve;
