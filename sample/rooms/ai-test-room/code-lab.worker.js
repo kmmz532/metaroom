@@ -20,6 +20,7 @@ let executeCode;
 self.onmessage = ({ data }) => {
   if (data.type === 'start' && !started) {
     started = true;
+    objectPrefix = String(data.runId || 'run') + '-';
     executeCode(data.code);
     return;
   }
@@ -50,8 +51,9 @@ const avatar = {
   position: () => request('avatar.position')
 };
 let nextObjectId = 0;
+let objectPrefix = '';
 const createObject = (kind, options = {}) => {
-  const id = 'object-' + (++nextObjectId);
+  const id = objectPrefix + 'object-' + (++nextObjectId);
   request('objects.create', { id, kind, options }, false);
   return {
     move: (position = {}) => request('objects.move', { id, position }),
