@@ -27,7 +27,13 @@ export function createCodeLabUIHost({ group, hooks, camera, localPlayer, bx, bz 
         ] });
         state.refresh = refresh;
         uiPanels.set(id, state);
-        refresh();
+        try {
+          refresh();
+        } catch (error) {
+          uiPanels.delete(id);
+          try { hologramPanel.dispose(); } catch {}
+          throw error;
+        }
         return true;
       },
       addElement(id, element) {
@@ -41,21 +47,32 @@ export function createCodeLabUIHost({ group, hooks, camera, localPlayer, bx, bz 
           if (!callbackId) throw new Error('UI button callback is required');
           state.elements.push({ type: 'button', label: String(element.label ?? 'Button').slice(0, 40), tone: 'success', height: 0.11, onClick: () => state.onEvent(callbackId) });
         } else throw new Error('Unsupported Code Lab UI element');
-        state.refresh();
+        try {
+          state.refresh();
+        } catch (error) {
+          state.elements.pop();
+          throw error;
+        }
         return true;
       },
       clearPanel(id) {
         const state = uiPanels.get(id);
         if (!state) return false;
+        const previousElements = state.elements;
         state.elements = [];
-        state.refresh();
+        try {
+          state.refresh();
+        } catch (error) {
+          state.elements = previousElements;
+          throw error;
+        }
         return true;
       },
       removePanel(id) {
         const state = uiPanels.get(id);
         if (!state) return false;
-        state.hologram.dispose();
         uiPanels.delete(id);
+        state.hologram.dispose();
         return true;
       },
       hasPanels() { return uiPanels.size > 0; },
