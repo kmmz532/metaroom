@@ -550,6 +550,7 @@
   "sample.factory.plateReady": "A metal plate is ready.",
   "sample.factory.collectedPlate": "Collected a metal plate.",
   "sample.factory.furnaceBuffer": "Furnace input: {count}",
+  "sample.factory.pressBuffer": "Press input: {count}",
   "sample.factory.beltQueue": "Ore on belt: {count}",
   "sample.factory.conveyor": "Conveyor belt",
   "sample.factory.loadBelt": "Load ore onto belt",
