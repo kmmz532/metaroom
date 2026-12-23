@@ -4,3 +4,4 @@ dist-v2-baseline/
 
 # Poly Haven textures downloaded at build time (npm run sample:assets)
 sample/public/garden-materials/
+dist-bundle/

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>metaroom script tag example</title>
+<style>html,body{margin:0;height:100%;overflow:hidden}#canvas-container{position:fixed;inset:0}</style>
+</head>
+<body>
+<div id="canvas-container"></div>
+<script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
+<script>
+  const app = Metaroom.createMetaroom({ title: 'my room' });
+  const { THREE } = Metaroom;
+  const box = new THREE.Mesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0x39d5ff })
+  );
+  box.position.set(0, 1.4, -3);
+  app.scene.add(box);
+  app.scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 2));
+  app.camera.position.set(0, 1.6, 0);
+  app.start((dt) => { box.rotation.y += dt; });
+</script>
+</body>
+</html>

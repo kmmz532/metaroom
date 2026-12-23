@@ -35,6 +35,16 @@ Metaroomが目指す方向や将来の設計案は [v2設計資料](docs/v2/READ
 
 サンプル内の探索ホラーゲーム [Night Hotel](sample/rooms/night-hotel/README.md) はロビーの HOTEL 扉から遊べる。
 
+ビルドなしで使う場合は script タグ版（[docs/script-tag.md](docs/script-tag.md)）:
+
+```html
+<script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
+<script>
+  const app = Metaroom.createMetaroom({ title: 'my room' });
+  app.start();
+</script>
+```
+
 ```sh
 npm install
 npm run sample        # 開発用サーバーで起動
