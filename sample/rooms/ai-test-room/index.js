@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { installShadowRelay } from './shadow-relay.js';
 import { buildLayout } from './layout.js';
 import { GATE_SITES, sitePoint } from '../garden/gate-sites.js';
 import { GARDEN } from '../garden/layout.js';
@@ -171,6 +172,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   };
   installNetworkLab(context);
   installCasino(casinoContext);
+  installShadowRelay(context);
   installGallerySigns(context);
   host.registries.register('area', AI_TEST_AREA, {
     group, bounds: AI_TEST_BOUNDS,
