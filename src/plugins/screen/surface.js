@@ -385,9 +385,11 @@ export function hitRect(rects, u, v) {
 const toVector3 = (position) => {
   const v = Array.isArray(position)
     ? new THREE.Vector3(position[0], position[1], position[2])
-    : position?.clone?.();
+    : position && typeof position === 'object' && 'x' in position && 'y' in position && 'z' in position
+      ? new THREE.Vector3(position.x, position.y, position.z)
+      : position?.clone?.();
   if (!v || ![v.x, v.y, v.z].every(Number.isFinite))
-    throw new Error('screen: position must be [x, y, z] or a Vector3 with finite values');
+    throw new Error('screen: position must be [x, y, z], { x, y, z } or a Vector3 with finite values');
   return v;
 };
 

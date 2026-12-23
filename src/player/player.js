@@ -33,6 +33,8 @@ import { createKeyboardInput } from '../input/keyboard.js';
 import { matchesBinding } from '../input/key-bindings.js';
 import { createKeyboardLock, createLookInput, createTouchUi } from '../input/look.js';
 import { createJoystick } from '../input/touch.js';
+import { ensureTouchControls } from '../input/touch-controls.js';
+import { createAppearanceProvider } from '../plugins/avatar-customize/model.js';
 import { loadPref, savePref } from '../prefs.js';
 import { createCharacter } from './character.js';
 import { createSpatialQuery } from './spatial.js';
@@ -100,10 +102,9 @@ export function createPlayer(
     input: inputOptions = {},
     // 操作の案内・実行・自動接近（false で行わない）。{ button, standButton, reach, seatedReach, approachRange, seats }
     interaction: interactionOptions = {},
-    joystick: joystickElements = {
-      base: document.getElementById('joystick-base'),
-      knob: document.getElementById('joystick-knob')
-    },
+    joystick: joystickOption,
+    // スマホ用スティックとタッチボタンの要素が無ければ作る（HTMLに書く代わり）
+    touchControls = false,
     avatar: avatarOptions = {},
     movement: movementOptions = {},
     sitting: sittingOptions = {},
@@ -141,6 +142,12 @@ export function createPlayer(
     current: () => heldItem
   };
   const isBlocked = () => app.modal.isOpen() || blocked();
+
+  const touchControlElements = touchControls ? ensureTouchControls(t) : null;
+  const joystickElements = joystickOption ?? {
+    base: touchControlElements?.base ?? document.getElementById('joystick-base'),
+    knob: touchControlElements?.knob ?? document.getElementById('joystick-knob')
+  };
 
   // ---- エリア ----
   // 登録先 area のエリアの範囲に収める。今いるエリアは portal プラグインがあればそのエリア、なければ最初のエリア
@@ -200,7 +207,11 @@ export function createPlayer(
     choiceKey: pref('default-avatar'),
     heightScaleKey: pref('avatar-height-scale'),
     // 標準アバターのカスタマイズは、プラグイン（avatar-customize）がフックで設定を渡し、変更を保存する
-    appearance: () => hooks.applyFilters('avatar:appearance', null),
+    // カスタマイズプラグインが無くても、モデル定義の初期の衣装だけは適用する
+    // （URLだけ指定したときに全衣装が重なって出ないように）。avatar.appearance で上書き可
+    appearance: () =>
+      hooks.applyFilters('avatar:appearance', null) ??
+      createAppearanceProvider(() => app.invalidate?.()),
     customValue: (id) => hooks.applyFilters('avatar:custom', null, id),
     onCustomize: (id, value) => hooks.emit('avatar:customize', id, value),
     // 影や画面全体の効果が変えるライトの設定もシェーダーの一部のため、実際の描画と同じフックを通して準備する
@@ -1003,6 +1014,7 @@ export function createPlayer(
       attempt(() => keyboard.dispose?.());
       attempt(() => look.dispose?.());
       attempt(() => touchUi.dispose?.());
+      attempt(() => touchControlElements?.dispose?.());
       attempt(() => keyboardLock.dispose?.());
       attempt(() => interaction?.dispose?.());
       attempt(() => facePreview.dispose?.());

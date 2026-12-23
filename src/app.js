@@ -65,6 +65,8 @@ export function createMetaroom({
   assets: assetFiles = {},
   shaders: shaderFiles = {},
   settings: settingsOptions = {},
+  // 既定の明るさ（半球光＋平行光）。部屋側で照明を持つ場合は false
+  lighting = true,
   maxDelta = 0.05
 } = {}) {
   const lifecycleListeners = [];
@@ -117,6 +119,18 @@ export function createMetaroom({
   // ---- 描画 ----
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(background);
+  // 何も置かなくてもアバターや物が見える明るさ。照明を自分で持つ部屋は
+  // createMetaroom({ lighting: false }) で切る。app.lights から後で調整もできる
+  const lights = lighting
+    ? {
+        hemisphere: new THREE.HemisphereLight(0xffffff, 0x64748b, 1.9),
+        directional: new THREE.DirectionalLight(0xffffff, 1.6)
+      }
+    : null;
+  if (lights) {
+    lights.directional.position.set(3, 6, 4);
+    scene.add(lights.hemisphere, lights.directional);
+  }
   const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.02, 30);
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -538,6 +552,7 @@ export function createMetaroom({
     showToast,
     frame,
     scene,
+    lights,
     camera,
     renderer,
     controls,
@@ -565,6 +580,7 @@ export function createMetaroom({
     dialog,
     modal,
     scene,
+    lights,
     camera,
     renderer,
     quality,

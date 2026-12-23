@@ -43,6 +43,8 @@ import { SHOJI_AREA } from './rooms/which-shoji/layout.js';
 // ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ・キー操作・設定画面。metaroom の createMetaroom） ----
 const app = createMetaroom({
   title: 'metaroom sample',
+  // 照明は sample-world プラグインが持つので、既定の明るさは切る
+  lighting: false,
   assets,
   shaders,
   lang: [

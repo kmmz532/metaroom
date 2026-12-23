@@ -3,14 +3,22 @@
 ビルド環境なしで使える版。JS は依存（three など）込みで1ファイルに固めてあり、
 見た目（標準HUDの topbar・ダイアログ・設定画面など）は別ファイルの CSS で配信する。
 
+最小の形（歩けるプレイヤー付き）。`createPlayer` を使う場合は、毎フレームの
+更新を `app.start((dt) => player.update(dt))` と渡す必要がある（`app.start()`
+だけだとアバターも移動も更新されない）。
+
 ```html
 <link rel="stylesheet" href="https://kmmz.jp/metaroom/metaroom.min.css">
 <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room' });
-  app.start();
+  const player = Metaroom.createPlayer(app, { touchControls: true });
+  app.start((dt) => player.update(dt));
 </script>
 ```
+
+既定で半球光＋平行光が入るので、何も置かなくても暗くならない
+（`createMetaroom({ lighting: false })` で切り、`app.lights` で調整できる）。
 
 - グローバル `Metaroom` に、通常の入口 `src/index.js` の公開API
   （`createMetaroom`、`createPlayer`、プラグインホストなど）が入る
@@ -20,6 +28,63 @@
 - CSS を読み込まないと topbar などの標準HUDは素の見た目になる。CSS には
   アイコン（Font Awesome）とフォントの読み込みも含まれる
 - 例: [examples/script-tag](../examples/script-tag/README.md)
+
+## スクリーン／ホログラム
+
+どちらも第1引数はオプションオブジェクト1つだけ（`app` は渡さない）。
+置き場所は `group`（入れる先の `THREE.Group`。普通は `app.scene`）と
+`position`（`[x, y, z]`・`{ x, y, z }`・`THREE.Vector3` のどれでもよい）。
+クリックと浮遊アニメーションには `hooks: app.hooks` を渡す。
+
+```js
+const hologram = Metaroom.createHologram({
+  group: app.scene, hooks: app.hooks, position: [0, 1.6, -3], width: 2.4, height: 1.5
+});
+hologram.setContent({ elements: [
+  { type: 'text', text: '問題', size: 'title', align: 'center' },
+  { type: 'button', label: 'A. …', onClick: () => choose(0) }
+]});
+// 素の面が要るときは createScreen（引数は同じ。opacity / sides / floating 等で見た目を決める）
+const screen = Metaroom.createScreen({ group: app.scene, hooks: app.hooks, position: { x: 2, y: 1.6, z: -3 } });
+```
+
+主なオプション: `group`（必須）・`position`・`rotationY`・`width`・`height`・
+`hooks`・`reach`（クリックが届く距離）・`opacity`・`sides`
+（`'both'` 両面で読める／`'front'` 表だけ／`'double'` 裏は鏡像）・
+`floating`（上下動。ホログラム既定オン、スクリーン既定オフ）。
+未知のキーは理由付きエラーになる。
+
+## 当たり判定
+
+メッシュから箱を作るヘルパーがある。手で座標を計算しなくてよい。
+
+```js
+const box = new Metaroom.THREE.Mesh(
+  new Metaroom.THREE.BoxGeometry(1, 1, 1),
+  new Metaroom.THREE.MeshStandardMaterial({ color: 0x39d5ff })
+);
+box.position.set(0, 0.5, -3);
+app.scene.add(box);
+app.hooks.filter('player:colliders', (list) => [...list, Metaroom.colliderFromObject(box)]);
+```
+
+`colliderFromObject(object, { top: false })` で乗れない壁に、
+`{ margin: 0.05 }` で少し広げられる。物を動かしたら作り直す。
+
+## topbar（標準HUD）の見た目
+
+topbar 本体は `#top-bar`（包む `#top-area`、表示ボタン `#top-bar-handle`）。
+表示中は `body` に `top-bar-visible`、固定中は `top-bar-pinned` が付く。
+z-index は 20（スティック 30、ダイアログ 50）。自前のCSS（Tailwind等）と
+重なる場合はこの値を基準に調整する。表示の仕方は
+`app.frame.setTopBarMode('always' | 'auto' | 'hidden')`、
+ボタン追加は `app.frame.addButton({ area: 'toolbar', label, icon, onClick })`。
+
+## キャッシュ
+
+配信ファイルは更新されるので、ブラウザキャッシュで古い版を掴むことがある。
+`Metaroom.VERSION` で読み込めた版を確認できる。最新を確実に読ませたい場合は
+URL に版や日付を付ける（例: `metaroom.min.js?v=20261223`。CSSも同じ値を付ける）。
 
 ## アバター
 
@@ -68,10 +133,11 @@ HTML に要素を書く必要はない。自分のモデルは topbar の「モ�
 
 ## スマホ用スティックとタッチボタン
 
-スティックとタッチボタンは自動では作られない。`createPlayer` を使う場合は、
-次の要素を `<body>` の中（初期化の `<script>` より前）に書く。見た目は
-`metaroom.min.css` に含まれていて、タッチで操作しているときだけ表示される。
-要素が無いと、スティックとボタン無しで動く。
+`createPlayer(app, { touchControls: true })` で、スティックとタッチボタン
+（座る／立つ・横になる・しゃがむ・ジャンプ）の要素が無ければ自動で作られる。
+見た目は `metaroom.min.css` に含まれていて、タッチで操作しているときだけ
+表示される。自分でHTMLに書きたい場合は、次の要素を `<body>` の中
+（初期化の `<script>` より前）に書く（既にある要素はそのまま使われる）。
 
 ```html
 <div id="joystick-base" aria-hidden="true"><div id="joystick-knob"></div></div>

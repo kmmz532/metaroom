@@ -9,14 +9,6 @@
 </head>
 <body>
 <div id="canvas-container"></div>
-<!-- スマホ用スティックとタッチボタン。createPlayer が拾う（無いと出ない） -->
-<div id="joystick-base" aria-hidden="true"><div id="joystick-knob"></div></div>
-<div id="touch-actions" class="touch-controls">
-  <button id="btn-touch-sit" class="btn" type="button">座る／立つ</button>
-  <button id="btn-touch-prone" class="btn" type="button" aria-pressed="false">横になる</button>
-  <button id="btn-touch-crouch" class="btn" type="button" aria-pressed="false">しゃがむ</button>
-  <button id="btn-touch-jump" class="btn" type="button">ジャンプ</button>
-</div>
 <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room' });
@@ -27,9 +19,14 @@
   );
   box.position.set(0, 1.4, -3);
   app.scene.add(box);
-  app.scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 2));
+  // 既定の明るさが入るので、ライトを足さなくても見える
+  // 箱に当たり判定を付ける（メッシュから箱を作る）
+  app.hooks.filter('player:colliders', (list) => [...list, Metaroom.colliderFromObject(box)]);
+  const hologram = Metaroom.createHologram({ group: app.scene, hooks: app.hooks, position: [1.8, 1.6, -3] });
+  hologram.setContent({ elements: [{ type: 'text', text: 'hello', size: 'title', align: 'center' }] });
   // アバター付きプレイヤー。VRMのURLを直接指定する
   const player = Metaroom.createPlayer(app, {
+    touchControls: true, // スティックとタッチボタンを自動で作る
     avatar: { defaultModels: [
       { id: 'mine', name: 'Mine', height: 1.545,
         url: 'https://kmmz.jp/metaroom/avatars/pixel.vrm' }

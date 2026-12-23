@@ -231,5 +231,8 @@
   "metaroom.bodyView.feet": "足元",
   "metaroom.bodyView.leftHand": "左手",
   "metaroom.bodyView.rightHand": "右手",
-  "metaroom.bodyView.help": "ドラッグ: 回転 / Alt+ドラッグ・WASD・2本指: 移動 / ホイール・ピンチ: 拡大"
+  "metaroom.bodyView.help": "ドラッグ: 回転 / Alt+ドラッグ・WASD・2本指: 移動 / ホイール・ピンチ: 拡大",
+  "metaroom.player.touch.sit": "座る／立つ",
+  "metaroom.player.touch.crouch": "しゃがむ",
+  "metaroom.player.touch.jump": "ジャンプ"
 }

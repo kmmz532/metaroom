@@ -231,5 +231,8 @@
   "metaroom.bodyView.feet": "Feet",
   "metaroom.bodyView.leftHand": "L hand",
   "metaroom.bodyView.rightHand": "R hand",
-  "metaroom.bodyView.help": "Drag: rotate / Alt+drag, WASD, two fingers: move / Wheel, pinch: zoom"
+  "metaroom.bodyView.help": "Drag: rotate / Alt+drag, WASD, two fingers: move / Wheel, pinch: zoom",
+  "metaroom.player.touch.sit": "Sit / stand",
+  "metaroom.player.touch.crouch": "Crouch",
+  "metaroom.player.touch.jump": "Jump"
 }
