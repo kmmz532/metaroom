@@ -391,12 +391,16 @@ export function createMetaroom({
       });
   monitor.setDetailedEnabled(debugActive);
   if (monitor) {
-    services.measure = (name, run) => {
-      const measured = monitor.measure(name, run);
+    services.measure = (name, run, label) => {
+      const measured = monitor.measure(name, run, label);
       return function (...args) {
         return (debugActive ? measured : run).apply(this, args);
       };
     };
+    hooks.setMeasure((owner, name, run) => {
+      const measured = monitor.measure(owner, run, name);
+      return function (...args) { return (debugActive ? measured : run).apply(this, args); };
+    });
     hooks.filter('render:frame', (draw) => () => debugActive
       ? monitor.render(draw, { background: isDrawingInBackground() })
       : draw(), { priority: 1000 });
@@ -416,7 +420,8 @@ export function createMetaroom({
   const keepRendering = (reason) => renderScheduler.keepRendering(reason);
   const scheduleAt = (time, reason) => renderScheduler.scheduleAt(time, reason);
   const scheduleIn = (delay, reason) => renderScheduler.scheduleIn(delay, reason);
-  const simulation = createSimulationClock((dt, info) => hooks.emit('simulation:tick', dt, info));
+  const emitSimulationTick = monitor.measure('core', (dt, info) => hooks.emit('simulation:tick', dt, info), 'simulation:tick');
+  const simulation = createSimulationClock((dt, info) => debugActive ? emitSimulationTick(dt, info) : hooks.emit('simulation:tick', dt, info));
   const textureRecovery = createCanvasTextureRecovery(scene);
   let contextLost = false;
   function resumePresentation() {
@@ -459,6 +464,10 @@ export function createMetaroom({
   const updateHandlers = new Set();
   // 毎フレームの更新を登録する（createPlayer の autoUpdate など）。
   // app.start(update) の update の後に呼ばれ、戻り値 {camera, rendered} は描画に使われる。
+  const measuredRenderUpdate = monitor.measure('core', (dt) => renderUpdate(dt), 'app.update');
+  const measuredUpdateHandlers = monitor.measure('core', (dt, accept) => {
+    for (const handler of [...updateHandlers]) accept(handler(dt));
+  }, 'app.onUpdate');
   function onUpdate(handler) {
     if (typeof handler !== 'function')
       throw new Error('app.onUpdate: a function (dt) => {} is required');
@@ -479,8 +488,9 @@ export function createMetaroom({
       ? Math.min(rawDelta, deltaLimit)
       : 0;
     // update の戻り値: true は描画済み。{ camera, rendered } は使ったカメラと、描画済みかどうか
-    let result = renderUpdate(dt);
-    for (const handler of [...updateHandlers]) {
+    let result = debugActive ? measuredRenderUpdate(dt) : renderUpdate(dt);
+    if (debugActive) measuredUpdateHandlers(dt, (next) => { if (next) result = next; });
+    else for (const handler of [...updateHandlers]) {
       const next = handler(dt);
       if (next) result = next;
     }

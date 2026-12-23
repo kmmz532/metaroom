@@ -82,6 +82,8 @@ export function createHooks() {
   };
   const items = (kind, name) => kinds[kind].get(name)?.snapshot() || [];
   const activityErrors = new WeakSet();
+  let measureCore = null;
+  let measuredCore = new WeakMap();
   let disposed = false;
   const noop = () => false;
   const continuousListeners = (name) => {
@@ -216,9 +218,24 @@ export function createHooks() {
       off = listOf('on', name).add(handler, priority, { active, owner });
       return off;
     },
+    setMeasure(fn) {
+      measureCore = typeof fn === 'function' ? fn : null;
+      measuredCore = new WeakMap();
+    },
     emit(name, ...args) {
       if (disposed) return;
-      for (const { fn } of items('on', name)) fn(...args);
+      for (const entry of items('on', name)) {
+        const { fn, owner } = entry;
+        if (owner && owner !== 'core') { fn(...args); continue; }
+        let byName = measuredCore.get(fn);
+        if (!byName) measuredCore.set(fn, byName = new Map());
+        let run = byName.get(name);
+        if (!run) {
+          run = measureCore ? measureCore(owner || 'core', name, fn) : fn;
+          byName.set(name, run);
+        }
+        run(...args);
+      }
     },
     // A missing predicate is a legacy listener and must keep the loop alive.
     // Expose the owner so diagnostics can identify the plugin blocking idle.
@@ -436,7 +453,7 @@ export function createPluginHost(services = {}) {
       };
     // 計測するとき（?debug）は、フックの処理をプラグインごとに測る。render:frame は描く関数を包むだけのため除く
     const timed = (add) => (name, fn, options) =>
-      add(name, services.measure && name !== 'render:frame' ? services.measure(id, fn) : fn, {
+      add(name, services.measure && name !== 'render:frame' ? services.measure(id, fn, name) : fn, {
         ...options,
         owner: id
       });

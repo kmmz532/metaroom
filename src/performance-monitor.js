@@ -84,9 +84,11 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
   info.autoReset = false;
   let places = new Map();
   let plugins = new Map();
+  let scopes = new Map();
   let seconds = [];
   let stack = []; // 計測中の処理。中で呼んだ分の時間を引く
   let activePluginTimes = null;
+  let activeScopeTimes = null;
   let renderScopes = 0;
   let warmupScopes = 0;
   let frames = 0;
@@ -181,6 +183,7 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
       renderScopes = 0;
       warmupScopes = 0;
       activePluginTimes = new Map();
+      activeScopeTimes = new Map();
       stack = [];
       gpu.begin(target);
       try {
@@ -209,7 +212,12 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
           entry.frames.push(activePluginTimes.get(id) ?? 0);
           if (entry.frames.length > FRAMES) entry.frames.shift();
         }
+        for (const [id, entry] of scopes) {
+          entry.frames.push(activeScopeTimes.get(id) ?? 0);
+          if (entry.frames.length > FRAMES) entry.frames.shift();
+        }
         activePluginTimes = null;
+        activeScopeTimes = null;
         second.cpu.push(cpu);
         second.render.push(renderMs);
         second.warmup.push(warmupMs);
@@ -235,7 +243,7 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
         else renderMs += spent;
       }
     },
-    measure: (id, fn) =>
+    measure: (id, fn, label = 'callback') =>
       function measured(...args) {
         const item = { child: 0 };
         stack.push(item);
@@ -253,6 +261,12 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
           entry.maxCall = Math.max(entry.maxCall, own);
           if (activePluginTimes) activePluginTimes.set(id, (activePluginTimes.get(id) ?? 0) + own);
           plugins.set(id, entry);
+          const scopeId = `${id}:${label}`;
+          const scope = scopes.get(scopeId) ?? { id: scopeId, total: 0, maxCall: 0, frames: Array(frames).fill(0) };
+          scope.total += own;
+          scope.maxCall = Math.max(scope.maxCall, own);
+          if (activeScopeTimes) activeScopeTimes.set(scopeId, (activeScopeTimes.get(scopeId) ?? 0) + own);
+          scopes.set(scopeId, scope);
         }
       },
     latest: () => seconds.at(-1) ?? null,
@@ -270,6 +284,15 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
           }
         ])
       ),
+      scopes: [...scopes.values()]
+        .map((entry) => ({
+          id: entry.id,
+          perFrame: round(entry.total / Math.max(1, frames), 3),
+          p95: statistics(entry.frames)?.p95 ?? 0,
+          max: statistics(entry.frames)?.max ?? 0,
+          maxCall: round(entry.maxCall)
+        }))
+        .sort((a, b) => b.perFrame - a.perFrame),
       plugins: [...plugins]
         .map(([id, entry]) => ({
           id,
@@ -294,6 +317,7 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
       lines.push(`[longtasks] ${data.longTasks.status} ${data.longTasks.entries.length}`);
       for (const task of data.longTasks.entries.slice(-10)) lines.push(`  ${task.at} ${task.duration}ms`);
       lines.push('[plugins] ms/frame (p95/max; callMax)', data.plugins.slice(0, 15).map((p) => `${p.id} ${p.perFrame} (${p.p95}/${p.max}; ${p.maxCall})`).join(', ') || '-');
+      lines.push('[hooks/phases] ms/frame (p95/max; callMax)', data.scopes.slice(0, 30).map((p) => `${p.id} ${p.perFrame} (${p.p95}/${p.max}; ${p.maxCall})`).join(', ') || '-');
       lines.push(`[hitches] ${data.hitches.length}: at gap work +programs +textures +error`);
       for (const h of data.hitches.slice(-20)) lines.push([h.at, h.gap, h.work, h.programs, h.textures, h.error ? `${h.error.name}: ${h.error.message}` : '-'].join(' '));
       if (recent && data.seconds.length) {
@@ -305,6 +329,7 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
     reset() {
       places = new Map();
       plugins = new Map();
+      scopes = new Map();
       seconds = [];
       longTasks.length = 0;
       frames = 0;
