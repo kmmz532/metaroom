@@ -1,6 +1,6 @@
 {
   "name": "metaroom",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "ブラウザーで動く3Dの部屋を作るための土台。部屋の形状はワールド、仕掛けはプラグインとして渡す",
   "type": "module",
   "exports": {

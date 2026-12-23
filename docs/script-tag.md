@@ -90,13 +90,30 @@ z-index は 20（スティック 30、ダイアログ 50）。自前のCSS（Tai
 
 - `https://kmmz.jp/metaroom/metaroom.min.js` … ルート。常に最新
 - `https://kmmz.jp/metaroom/latest/metaroom.min.js` … 最新であることを明示
-- `https://kmmz.jp/metaroom/0.1.0/metaroom.min.js` … 版番号で固定
+- `https://kmmz.jp/metaroom/0.0.1/metaroom.min.js` … 版番号で固定
   （番号は `package.json` の `version`。現在の版は `Metaroom.VERSION` で確認できる）
 
 版を固定したい場合は、JS・CSS・別タグすべて同じ版番号フォルダから読む。
 配信ファイルは更新されるので、ルート／latest ではブラウザキャッシュで
 古い版を掴むことがある。最新を確実に読ませたい場合は URL に版や日付を
 付ける（例: `latest/metaroom.min.js?v=20261223`。CSSも同じ値を付ける）。
+
+### 版上げと git tag の運用
+
+版番号は `0.0.1` から数える。配布物を固定できる版として出すときは、
+次の順で上げる。
+
+1. `package.json` と `package-lock.json` の `version`、`src/index.js` の
+   `VERSION`、この文書の版URLを同じ番号に揃える
+   （テストが `package.json` と `VERSION` の食い違いを検出する）。
+2. その変更を `main` に入れる。
+3. そのコミットに `v<版番号>` の git tag を付けて push する
+   （例: `git tag v0.0.1 && git push origin v0.0.1`）。
+   tag は後から動かさない。直しが要る場合は次の版番号を上げる。
+
+版フォルダ（例: `0.0.1/`）の中身は、その版番号でビルドされた最新になる。
+固定として効かせるには、配布物が変わる変更では版番号を上げて tag を付ける。
+ルートと `latest/` は常時最新で、tag の有無によらず更新される。
 
 ## アバター
 
