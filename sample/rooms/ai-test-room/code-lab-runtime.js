@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createCodeLabPhysics } from './code-lab-physics.js';
+import { createCodeLabAnimations } from './code-lab-animations.js';
 
 export const clampNumber = (value, min, max, label) => {
   const n = Number(value);
@@ -29,47 +30,14 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   globalThis.addEventListener?.('keydown', onKeyDown);
   globalThis.addEventListener?.('keyup', onKeyUp);
   globalThis.addEventListener?.('blur', onWindowBlur);
-  const activeAnimations = new Map();
-  const easingFunctions = {
-    linear: t => t, easeIn: t => t * t,
-    easeOut: t => 1 - (1 - t) ** 2,
-    easeInOut: t => t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2
-  };
-  const updateAnimations = (dt) => {
-    for (const [mesh, animation] of activeAnimations) {
-      if (!objects.has(mesh)) { activeAnimations.delete(mesh); animation.resolve(); continue; }
-      animation.elapsed += Math.min(Math.max(dt, 0), 0.1);
-      const raw = Math.min(1, (animation.elapsed + 1e-9) / animation.duration), t = animation.easing(raw);
-      const mix = (from, to) => from + (to - from) * t;
-      for (const key of ['x', 'y', 'z']) {
-        if (animation.to.position[key] !== undefined) mesh.position[key] = mix(animation.from.position[key], animation.to.position[key]);
-        if (animation.to.rotation[key] !== undefined) mesh.rotation[key] = mix(animation.from.rotation[key], animation.to.rotation[key]);
-      }
-      if (animation.to.scale !== undefined) {
-        const target = typeof animation.to.scale === 'number' ? { x: animation.to.scale, y: animation.to.scale, z: animation.to.scale } : animation.to.scale;
-        for (const key of ['x', 'y', 'z']) if (target[key] !== undefined) mesh.scale[key] = mix(animation.from.scale[key], target[key]);
-      }
-      invalidate();
-      if (raw >= 1) {
-        if (animation.loop) {
-          animation.elapsed = 0;
-          if (animation.yoyo) { const previous = animation.from; animation.from = animation.to; animation.to = previous; }
-          else {
-            mesh.position.set(animation.from.position.x, animation.from.position.y, animation.from.position.z);
-            mesh.rotation.set(animation.from.rotation.x, animation.from.rotation.y, animation.from.rotation.z);
-            mesh.scale.set(animation.from.scale.x, animation.from.scale.y, animation.from.scale.z);
-          }
-        } else { activeAnimations.delete(mesh); animation.resolve(); }
-      }
-    }
-  };
+  const animations = createCodeLabAnimations({ clampNumber, invalidate, hasObject: mesh => objects.has(mesh) });
   const { bodies, halfOf, vectorValue, stepPhysics } = createCodeLabPhysics({ clampNumber, invalidate });
   const offMove = hooks?.filter?.('input:move', (input) => canExecute() && moveRemaining > 0
     ? { forward: input.forward + move.forward, right: input.right + move.right }
     : input, { priority: -100 });
   const offTick = hooks?.on?.('simulation:tick', (dt) => {
     stepPhysics(dt);
-    updateAnimations(dt);
+    animations.update(dt);
     if (!canExecute() || moveRemaining <= 0) return;
     const elapsed = Math.min(dt, 0.1);
     moveRemaining = moveRemaining <= elapsed + 1e-9 ? 0 : moveRemaining - elapsed;
@@ -198,27 +166,8 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         invalidate();
         return true;
       },
-      animate: (properties = {}, options = {}) => {
-        const duration = clampNumber(options.duration ?? 1, 0.01, 60, 'animation duration');
-        const easing = easingFunctions[options.easing || 'easeInOut'];
-        if (!easing) throw new Error('easing must be linear, easeIn, easeOut or easeInOut');
-        const from = { position: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z }, rotation: { x: mesh.rotation.x, y: mesh.rotation.y, z: mesh.rotation.z }, scale: { x: mesh.scale.x, y: mesh.scale.y, z: mesh.scale.z } };
-        const to = { position: { ...from.position }, rotation: { ...from.rotation }, scale: { ...from.scale } };
-        for (const key of ['x', 'y', 'z']) {
-          if (properties.position?.[key] !== undefined) to.position[key] = clampNumber(properties.position[key], -20, 20, 'position.' + key);
-          if (properties.rotation?.[key] !== undefined) to.rotation[key] = clampNumber(properties.rotation[key], -3600, 3600, 'rotation.' + key) * Math.PI / 180;
-        }
-        if (typeof properties.scale === 'number') {
-          const scale = clampNumber(properties.scale, 0.1, 5, 'scale');
-          to.scale = { x: scale, y: scale, z: scale };
-        } else if (properties.scale && typeof properties.scale === 'object') {
-          for (const key of ['x', 'y', 'z']) if (properties.scale[key] !== undefined) to.scale[key] = clampNumber(properties.scale[key], 0.1, 5, 'scale.' + key);
-        }
-        activeAnimations.get(mesh)?.resolve();
-        const body = bodies.get(mesh); if (body) body.sleeping = true;
-        return new Promise((resolve, reject) => activeAnimations.set(mesh, { from, to, duration, elapsed: 0, easing, loop: Boolean(options.loop), yoyo: Boolean(options.yoyo), resolve, reject }));
-      },
-      stopAnimation: () => { const animation = activeAnimations.get(mesh); if (animation) { activeAnimations.delete(mesh); animation.resolve(); } },
+      animate: (properties = {}, options = {}) => animations.animate(mesh, properties, options, bodies.get(mesh)),
+      stopAnimation: () => animations.stop(mesh),
       move: (p = {}) => {
         const b = bodies.get(mesh); if (b) b.sleeping = false;
         mesh.position.x += clampNumber(p.x ?? 0, -10, 10, 'x');
@@ -449,8 +398,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       cone: (options) => createPrimitive('cone', options),
       torus: (options) => createPrimitive('torus', options),
       clear: () => {
-        for (const animation of activeAnimations.values()) animation.resolve();
-        activeAnimations.clear();
+        animations.clear();
         for (const object of [...objects]) {
           group.remove(object); object.geometry.dispose(); object.material.dispose(); objects.delete(object); bodies.delete(object);
         }
@@ -510,8 +458,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       running = false;
       move = { forward: 0, right: 0 };
       moveRemaining = 0;
-      for (const animation of activeAnimations.values()) animation.reject(new Error('Execution stopped'));
-      activeAnimations.clear();
+      animations.clear(new Error('Execution stopped'));
       const reject = moveReject;
       moveResolve = null;
       moveReject = null;
