@@ -49,6 +49,11 @@ test('Code Lab runs JavaScript against the local avatar and creates disposable o
   assert.ok(Math.abs(player.group.rotation.y + Math.PI / 2) < 1e-6);
   runtime.objects.clear();
   assert.equal(group.children.length, 0);
+  const walking = runtime.run('await avatar.walk(0.5);');
+  assert.equal(hooks.applyFilters('input:move', { forward: 0, right: 0 }).forward, 1);
+  for (let i = 0; i < 5; i++) hooks.emit('simulation:tick', 0.1);
+  assert.equal(await walking, null);
+  assert.equal(hooks.applyFilters('input:move', { forward: 0, right: 0 }).forward, 0);
   runtime.dispose();
 });
 
