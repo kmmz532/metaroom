@@ -691,7 +691,8 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     ['円すい', "objects.cone({ x: 0, y: 0.5, z: -2 });\n"],
     ['ドーナツ', "objects.torus({ x: 0, y: 0.8, z: -2 });\n"],
     ['待つ', 'await wait(0.5);\n'],
-    ['表示', "console.log('');\n"]
+    ['表示', "console.log('');\n"],
+    ['本体API', "const portal = metaroom.plugins.get('portal');\nconsole.log(await portal.area());\n"]
   ]) {
     const chip = makeButton(label, 'rgba(23, 107, 99, 0.35)');
     chip.style.flex = '0 0 auto';
