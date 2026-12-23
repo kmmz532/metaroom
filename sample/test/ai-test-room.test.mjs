@@ -129,6 +129,33 @@ test('Code Lab worker bridges avatar calls and console output', async () => {
   assert.equal(messages.at(-1).error, null);
 });
 
+test('Code Lab UI host creates text and routes button callbacks in fallback runtime', async () => {
+  const calls = [];
+  let emit;
+  const uiHost = {
+    createPanel(id, options, onEvent) { calls.push(['create', id, options]); emit = onEvent; },
+    addElement(id, element) { calls.push(['add', id, element]); },
+    clearPanel(id) { calls.push(['clear', id]); },
+    removePanel(id) { calls.push(['remove', id]); },
+    dispose() { calls.push(['dispose']); }
+  };
+  const logs = [];
+  const runtime = createCodeLabRuntime({
+    group: new THREE.Group(), player: { group: new THREE.Group() }, uiHost
+  });
+  const error = await runtime.run(`
+    const panel = ui.panel({ title: 'Score' });
+    await panel.text('Score: 0');
+    await panel.button('Start', () => console.log('started'));
+  `, { onLog: entry => logs.push(entry) });
+  assert.equal(error, null);
+  assert.equal(calls.filter(call => call[0] === 'add').length, 2);
+  emit('fallback-callback-0');
+  assert.equal(logs.at(-1).text, 'started');
+  runtime.dispose();
+  assert.ok(calls.some(call => call[0] === 'dispose'));
+});
+
 test('Code Lab UI buttons call callbacks after the program completes', async () => {
   const messages = [];
   const workerScope = { postMessage: message => messages.push(message) };
