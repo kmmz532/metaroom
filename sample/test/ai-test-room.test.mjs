@@ -129,6 +129,30 @@ test('Code Lab worker bridges avatar calls and console output', async () => {
   assert.equal(messages.at(-1).error, null);
 });
 
+test('Code Lab UI buttons call callbacks after the program completes', async () => {
+  const messages = [];
+  const workerScope = { postMessage: message => messages.push(message) };
+  const source = readFileSync(new URL('../rooms/ai-test-room/code-lab.worker.js', import.meta.url), 'utf8');
+  runInNewContext(source, { self: workerScope });
+  workerScope.onmessage({ data: {
+    type: 'start', runId: 10,
+    code: "const panel = ui.panel({ title: 'Test' }); await panel.button('Go', () => console.log('clicked'));"
+  } });
+  await new Promise(resolve => setImmediate(resolve));
+  const create = messages.find(message => message.type === 'call' && message.method === 'ui.create');
+  assert.ok(create);
+  workerScope.onmessage({ data: { type: 'response', id: create.id, value: true } });
+  await new Promise(resolve => setImmediate(resolve));
+  const add = messages.find(message => message.type === 'call' && message.method === 'ui.add');
+  assert.ok(add);
+  assert.equal(add.args.element.label, 'Go');
+  workerScope.onmessage({ data: { type: 'response', id: add.id, value: true } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(messages.at(-1).type, 'complete');
+  workerScope.onmessage({ data: { type: 'ui-event', panelId: create.args.id, callbackId: 'callback-1' } });
+  assert.ok(messages.some(message => message.type === 'log' && message.text === 'clicked'));
+});
+
 test('Code Lab worker exposes keyboard state through the input bridge', async () => {
   const messages = [];
   const workerScope = { postMessage: message => messages.push(message) };
