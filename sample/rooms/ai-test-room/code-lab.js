@@ -202,9 +202,16 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     const y = clampNumber(options.y ?? 0.5, 0.05, 5, 'y');
     const z = clampNumber(options.z ?? -2, -8, 2, 'z');
     const color = Number.isInteger(options.color) ? options.color : 0x39d5ff;
-    const geometry = kind === 'sphere'
-      ? new three.SphereGeometry(0.35, 20, 14)
-      : new three.BoxGeometry(0.65, 0.65, 0.65);
+    const geometryFactories = {
+      box: () => new three.BoxGeometry(0.65, 0.65, 0.65),
+      sphere: () => new three.SphereGeometry(0.35, 20, 14),
+      cylinder: () => new three.CylinderGeometry(0.35, 0.35, 0.7, 20),
+      cone: () => new three.ConeGeometry(0.4, 0.8, 20),
+      torus: () => new three.TorusGeometry(0.35, 0.12, 12, 24)
+    };
+    const geometryFactory = geometryFactories[kind];
+    if (!geometryFactory) throw new Error('Unsupported object type: ' + kind);
+    const geometry = geometryFactory();
     const mesh = new three.Mesh(geometry, new three.MeshStandardMaterial({
       color, roughness: 0.48, metalness: 0.12
     }));
@@ -322,6 +329,9 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     objects: {
       box: (options) => createPrimitive('box', options),
       sphere: (options) => createPrimitive('sphere', options),
+      cylinder: (options) => createPrimitive('cylinder', options),
+      cone: (options) => createPrimitive('cone', options),
+      torus: (options) => createPrimitive('torus', options),
       clear: () => {
         for (const object of [...objects]) {
           group.remove(object); object.geometry.dispose(); object.material.dispose(); objects.delete(object); bodies.delete(object);
@@ -632,6 +642,9 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, namepl
     ['回る', 'await avatar.turn(90);\n'],
     ['箱', "objects.box({ x: 0, y: 0.5, z: -2 });\n"],
     ['球', "objects.sphere({ x: 0, y: 0.5, z: -2 });\n"],
+    ['円柱', "objects.cylinder({ x: 0, y: 0.5, z: -2 });\n"],
+    ['円すい', "objects.cone({ x: 0, y: 0.5, z: -2 });\n"],
+    ['ドーナツ', "objects.torus({ x: 0, y: 0.8, z: -2 });\n"],
     ['待つ', 'await wait(0.5);\n'],
     ['表示', "console.log('');\n"]
   ]) {
