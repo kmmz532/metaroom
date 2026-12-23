@@ -393,8 +393,16 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
           callbacks.set(callbackId, callback);
           return uiHost.addElement(id, { type: 'button', label: String(label), callbackId, onClick: callback });
         },
-        clear: () => { callbacks.clear(); return uiHost.clearPanel(id); },
-        remove: () => { callbacks.clear(); return uiHost.removePanel(id); }
+        clear: () => {
+          const result = uiHost.clearPanel(id);
+          callbacks.clear();
+          return result;
+        },
+        remove: () => {
+          const result = uiHost.removePanel(id);
+          callbacks.clear();
+          return result;
+        }
       };
     }
   };
