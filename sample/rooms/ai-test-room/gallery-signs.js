@@ -86,7 +86,7 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
   // The curves are a stylised orbital artwork, not an astronomical map.
   {
     const atlas = roomPoint('G', 5.78, 0);
-    const atlasModes = ['ORBITAL ATLAS', 'POLAR BLOOM', 'WAVE FIELD'];
+    const atlasModes = ['ORBITAL ATLAS', 'POLAR BLOOM', 'WAVE FIELD', 'WAVE FIELD: LONG', 'WAVE FIELD: WIDE'];
     const textures = atlasModes.map((mode, variant) => canvasTexture(768, 512, (ctx, w, h) => {
       ctx.fillStyle = '#101e2d';
       ctx.fillRect(0, 0, w, h);
@@ -95,19 +95,21 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
       ctx.strokeRect(12, 12, w - 24, h - 24);
       ctx.save();
       ctx.translate(w / 2, h / 2 - 12);
-      if (variant === 2) {
-        // Two coherent point sources: visualize stationary interference fringes.
+      if (variant >= 2) {
+        // Two coherent point sources: compare wavelength and source separation.
+        const halfSeparation = variant === 4 ? 165 : 105;
+        const waveNumber = variant === 3 ? 0.0475 : 0.095;
         for (let py = -180; py <= 180; py += 6) {
           for (let px = -300; px <= 300; px += 6) {
-            const phaseA = Math.hypot(px + 105, py) * 0.095;
-            const phaseB = Math.hypot(px - 105, py) * 0.095;
+            const phaseA = Math.hypot(px + halfSeparation, py) * waveNumber;
+            const phaseB = Math.hypot(px - halfSeparation, py) * waveNumber;
             // Time-averaged intensity, normalized to the constructive maximum.
             const intensity = (1 + Math.cos(phaseA - phaseB)) / 2;
             ctx.fillStyle = `rgba(111, 211, 224, ${intensity * 0.85})`;
             ctx.fillRect(px, py, 5, 5);
           }
         }
-        for (const sourceX of [-105, 105]) {
+        for (const sourceX of [-halfSeparation, halfSeparation]) {
           ctx.fillStyle = '#f5dc75';
           ctx.beginPath();
           ctx.arc(sourceX, 0, 6, 0, Math.PI * 2);
@@ -135,9 +137,10 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
       ctx.font = '24px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(mode + '  /  by GPT', w / 2, h - 30);
-      if (variant === 2) {
+      if (variant >= 2) {
         ctx.font = '16px sans-serif';
-        ctx.fillText('Bright: constructive   /   Dark: destructive', w / 2, h - 58);
+        ctx.fillText('Bright: constructive / Dark: destructive', w / 2, h - 58);
+        ctx.fillText(variant === 3 ? 'Double wavelength' : variant === 4 ? 'Wider source spacing' : 'Reference wavelength and spacing', w / 2, 34);
       }
     }));
     box(atlas.x + 0.07, 1.55, atlas.z, 0.12, 1.65, 2.45, frame);
@@ -150,7 +153,7 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
     exhibit('ai-test-orbital-atlas', () => ({
       target: panel.position,
       reach: 2,
-      name: text('orbitalAtlas.' + (modeIndex + 1)),
+      name: modeIndex < 3 ? text('orbitalAtlas.' + (modeIndex + 1)) : atlasModes[modeIndex],
       verb: text('orbitalAtlas.verb'),
       run: () => {
         modeIndex = (modeIndex + 1) % textures.length;
