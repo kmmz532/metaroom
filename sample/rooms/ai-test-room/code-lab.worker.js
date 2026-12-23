@@ -50,6 +50,15 @@ const avatar = {
   turn: (degrees = 90) => request('avatar.turn', { degrees }),
   position: () => request('avatar.position')
 };
+const metaroom = {
+  call: (plugin, method, ...args) => request('metaroom.call', { plugin, method, args }),
+  plugins: {
+    get: (plugin) => new Proxy({}, {
+      get: (_target, method) => method === 'then' ? undefined
+        : (...args) => metaroom.call(plugin, String(method), ...args)
+    })
+  }
+};
 let nextObjectId = 0;
 let objectPrefix = '';
 const createObject = (kind, options = {}) => {
@@ -82,8 +91,8 @@ const objects = {
 executeCode = async (source) => {
   try {
     const wait = (seconds = 1) => request('wait', { seconds });
-    const execute = new Function('avatar', 'objects', 'wait', 'console', '"use strict"; return (async () => {\n' + String(source) + '\n})();\n//# sourceURL=metaroom-code-lab-user.js');
-    await execute(avatar, objects, wait, consoleProxy);
+    const execute = new Function('avatar', 'objects', 'wait', 'console', 'metaroom', '"use strict"; return (async () => {\n' + String(source) + '\n})();\n//# sourceURL=metaroom-code-lab-user.js');
+    await execute(avatar, objects, wait, consoleProxy, metaroom);
     send({ type: 'complete', error: null });
   } catch (error) {
     send({ type: 'complete', error: { message: String(error?.message || error), stack: String(error?.stack || '') } });
