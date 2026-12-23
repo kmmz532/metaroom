@@ -53,7 +53,7 @@ test('Code Lab editor auto-pairs brackets and quotes, skips closing pairs and in
   const quote = createArea('const name = ');
   press(quote, "'");
   assert.equal(quote.value, "const name = ''");
-  assert.equal(quote.selectionStart, 13);
+  assert.equal(quote.selectionStart, 14);
   const block = createArea('if (true) {}', 11);
   press(block, 'Enter');
   assert.equal(block.value, 'if (true) {\n  \n}');
