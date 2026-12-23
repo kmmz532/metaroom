@@ -740,17 +740,67 @@ export function createScreen(options = {}) {
   // html区画をパネル上の矩形へ射影する（表側から見えるときだけ）。
   // 既存 screen の showElement と同じ matrix3d 射影を区画単位で行う。
   let htmlProjectionKey = null;
+  let lastOcclusionCheck = 0;
+  const occlusionRay = new THREE.Raycaster();
+  const occlusionOrigin = new THREE.Vector3();
+  const occlusionTarget = new THREE.Vector3();
+  const occlusionDirection = new THREE.Vector3();
+  const occlusionPlane = new THREE.Plane();
+  const occlusionNormal = new THREE.Vector3();
+  const occlusionHits = [];
+  function updateHtmlOcclusion() {
+    if (!currentCamera || !htmlEntries.length) return;
+    const now = globalThis.performance?.now?.() ?? Date.now();
+    if (now - lastOcclusionCheck < 110) return;
+    lastOcclusionCheck = now;
+    const sceneRoot = group;
+    const blockers = [];
+    sceneRoot.traverse?.((object) => {
+      if (!object.isMesh || !object.visible) return;
+      for (let node = object; node; node = node.parent) if (node === root) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      if (materials.length && materials.every((material) => material?.transparent && (material.opacity ?? 1) < 0.95)) return;
+      blockers.push(object);
+    });
+    currentCamera.updateMatrixWorld?.();
+    root.updateWorldMatrix?.(true, false);
+    const normal = occlusionNormal.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
+    occlusionPlane.setFromNormalAndCoplanarPoint(normal, root.localToWorld(new THREE.Vector3(0, 0, 0)));
+    occlusionOrigin.setFromMatrixPosition(currentCamera.matrixWorld);
+    for (const { element, rect } of htmlEntries) {
+      const wrapper = resourceOf(element)?.wrapper;
+      if (!wrapper || wrapper.style.visibility !== 'visible') continue;
+      const pw = 640;
+      const ph = Math.max(1, Math.round((pw * rect.height * height) / (rect.width * width)));
+      const columns = 24, rows = 14;
+      const commands = [];
+      for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) {
+        const u = rect.x + (x + 0.5) / columns * rect.width;
+        const v = rect.y + (y + 0.5) / rows * rect.height;
+        occlusionTarget.set((u - 0.5) * width, (0.5 - v) * height, 0.001).applyMatrix4(root.matrixWorld);
+        occlusionDirection.copy(occlusionTarget).sub(occlusionOrigin).normalize();
+        occlusionRay.set(occlusionOrigin, occlusionDirection);
+        const panelDistance = occlusionRay.ray.intersectPlane(occlusionPlane, occlusionHits.length ? new THREE.Vector3() : new THREE.Vector3())?.distanceTo(occlusionOrigin) ?? occlusionOrigin.distanceTo(occlusionTarget);
+        const hit = occlusionRay.intersectObjects(blockers, false).find((entry) => entry.distance < panelDistance - 0.025);
+        if (!hit) {
+          const x0 = x * pw / columns, x1 = (x + 1) * pw / columns;
+          const y0 = y * ph / rows, y1 = (y + 1) * ph / rows;
+          commands.push(`M${x0} ${y0}H${x1}V${y1}H${x0}Z`);
+        }
+      }
+      wrapper.style.clipPath = commands.length ? `path("${commands.join(' ')}")` : 'inset(100%)';
+    }
+  }
   function projectHtml() {
     const entries = htmlEntries;
     if (!entries.length) return;
-    // カメラも面も動いていなければ射影し直さない。
     const key = [currentCamera?.matrixWorld?.elements?.join(','),
       root.matrixWorld.elements.join(','), globalThis.innerWidth,
       globalThis.innerHeight, group.visible,
       entries.map(({ rect }) => [rect.x, rect.y, rect.width, rect.height].join(':')).join('|')
     ].join(';');
-    if (key === htmlProjectionKey) return;
-    htmlProjectionKey = key;
+    const changed = key !== htmlProjectionKey;
+    if (changed) htmlProjectionKey = key;
     const viewport = { width: globalThis.innerWidth ?? 0, height: globalThis.innerHeight ?? 0 };
     root.updateWorldMatrix?.(true, false);
     for (const { element, rect } of entries) {
@@ -759,6 +809,7 @@ export function createScreen(options = {}) {
       const show = currentCamera && viewport.width && facingCamera(currentCamera) && group.visible;
       resource.wrapper.style.visibility = show ? 'visible' : 'hidden';
       if (!show) continue;
+      if (!changed) continue;
       const pw = 640;
       const ph = Math.max(1, Math.round((pw * rect.height * height) / (rect.width * width)));
       resource.wrapper.style.width = `${pw}px`;
@@ -772,6 +823,7 @@ export function createScreen(options = {}) {
         });
       resource.wrapper.style.transform = quadTransform(pw, ph, corners);
     }
+    updateHtmlOcclusion();
   }
 
   const TONE_FILL = {
