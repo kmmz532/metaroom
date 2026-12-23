@@ -115,7 +115,13 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       }
     } else if (phase === 'replay') {
       elapsed += step;
-      if (elapsed >= duration) { elapsed %= duration; cursor = 0; held = 0; }
+      if (elapsed >= duration) {
+        elapsed %= duration; cursor = 0;
+        // A stationary echo can hold a pad across the loop boundary.
+        // A discontinuous jump between pads must not carry progress.
+        const first = samples[0], last = samples[samples.length - 1];
+        if (!pads.some(pad => onPad(first, pad) && onPad(last, pad))) held = 0;
+      }
       while (cursor + 1 < samples.length - 1 && samples[cursor + 1].t <= elapsed) cursor++;
       const a = samples[cursor], b = samples[cursor + 1];
       const k = Math.max(0, Math.min(1, (elapsed - a.t) / Math.max(0.001, b.t - a.t)));
