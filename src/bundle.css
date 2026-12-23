@@ -1,0 +1,6 @@
+/* script タグ版の見た目（metaroom.min.css）。JS とは別ファイルで配信し、
+   使う側が <link rel="stylesheet"> で読み込む。標準HUD（topbar・ダイアログ・
+   設定画面など）のスタイルと、アイコン（Font Awesome）を含む。 */
+@import url("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css");
+@import "./ui/style.css";
+@import "./ui/side-dialog.css";

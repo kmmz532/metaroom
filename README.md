@@ -38,6 +38,7 @@ Metaroomが目指す方向や将来の設計案は [v2設計資料](docs/v2/READ
 ビルドなしで使う場合は script タグ版（[docs/script-tag.md](docs/script-tag.md)）:
 
 ```html
+<link rel="stylesheet" href="https://kmmz.jp/metaroom/metaroom.min.css">
 <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room' });

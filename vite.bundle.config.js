@@ -1,7 +1,8 @@
 // 単一ファイル版 metaroom.min.js のビルド設定。
 // 依存（three など）込みで1ファイルに固め、グローバル Metaroom として公開する。
-//   npm run bundle:build   → dist-bundle/metaroom.min.js
-// sample:build からも呼ばれ、dist-sample/metaroom.min.js として配信される。
+// 見た目は metaroom.min.css として別ファイルで出す（JS には埋め込まない）。
+//   npm run bundle:build   → dist-bundle/metaroom.min.js + metaroom.min.css
+// sample:build からも呼ばれ、dist-sample/ に出て配信される。
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
@@ -16,7 +17,8 @@ export default defineConfig({
       entry: fileURLToPath(new URL('./src/bundle.js', import.meta.url)),
       name: 'Metaroom',
       formats: ['iife'],
-      fileName: () => 'metaroom.min.js'
+      fileName: () => 'metaroom.min.js',
+      cssFileName: 'metaroom.min'
     }
   }
 });
