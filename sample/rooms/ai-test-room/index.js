@@ -34,7 +34,7 @@ export const AI_TEST_BOUNDS = {
 };
 
 export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = null) {
-  const { host, scene, hooks, t, invalidate, camera } = app;
+  const { host, scene, hooks, t, invalidate } = app;
   const text = (key, values) => t('sample.aiTest.' + key, values);
   // An exhibit the visitor can operate. describe() returns the target, reach, name, verb and run.
   const exhibit = (id, describe) => host.registries.register('interactable', id, {
