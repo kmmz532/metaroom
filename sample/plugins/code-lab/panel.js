@@ -256,7 +256,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     const code = area.value;
     if (code !== decoratedCode) {
       decoratedCode = code;
-      lineNumbers.textContent = code.split('\\n').map((_, i) => i + 1).join('\\n');
+      lineNumbers.textContent = code.split('\n').map((_, i) => i + 1).join('\n');
       highlight.innerHTML = highlightCodeLabSyntax(code) + (code.endsWith('\\n') ? ' ' : '');
     }
     lineNumbers.scrollTop = area.scrollTop;
