@@ -1,0 +1,45 @@
+name: Publish release on version tag
+# v<版番号> の tag を push すると、その版の配布物を GitHub Release に公開する。
+# 版番号は tag の前に package.json / src/version.js で上げておくこと
+# （docs/script-tag.md「版上げと git tag の運用」）。食い違うと失敗する。
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Verify tag matches package version
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          const tag = process.env.GITHUB_REF_NAME;
+          const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+          const version = readFileSync('src/version.js', 'utf8')
+            .match(/export const VERSION = '([^']+)'/)?.[1];
+          if (tag !== `v${pkg.version}` || version !== pkg.version)
+            throw new Error(`tag ${tag} / package.json ${pkg.version} / src/version.js ${version} が食い違っています`);
+          console.log(`version ${pkg.version} (${process.env.GITHUB_SHA})`);
+          JS
+      - run: npm run lint
+      - run: node --test test/bundle.test.mjs test/script-tag-feedback.test.mjs
+      - run: npm run bundle:build
+      - name: Publish GitHub Release with bundle files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist-bundle/metaroom.min.js \
+            dist-bundle/metaroom.min.css \
+            dist-bundle/metaroom-default-avatars.min.js \
+            --title "metaroom $GITHUB_REF_NAME" \
+            --notes "script タグ版の配布物。版番号フォルダ配信: https://kmmz.jp/metaroom/${GITHUB_REF_NAME#v}/metaroom.min.js （commit $GITHUB_SHA）"
