@@ -108,15 +108,24 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         group.remove(object); object.geometry.dispose(); object.material.dispose(); objects.delete(object);
       } invalidate(); }
     },
-    async run(code) {
+    async run(code, { onLog = () => {} } = {}) {
       if (running) this.stop();
       running = true;
       cancelled = false;
       const token = {};
       this.token = token;
+      const format = (value) => {
+        if (typeof value === 'string') return value;
+        if (value instanceof Error) return value.stack || value.message;
+        if (typeof value === 'undefined') return 'undefined';
+        try { return JSON.stringify(value); } catch { return String(value); }
+      };
+      const output = Object.fromEntries(['log', 'info', 'warn', 'error'].map((level) => [
+        level, (...values) => onLog({ level, text: values.map(format).join(' ') })
+      ]));
       try {
-        const execute = new Function('avatar', 'objects', 'wait', '"use strict"; return (async () => {\n' + String(code) + '\n})();');
-        await execute(avatar, this.objects, wait);
+        const execute = new Function('avatar', 'objects', 'wait', 'console', '"use strict"; return (async () => {\\n' + String(code) + '\\n})();');
+        await execute(avatar, this.objects, wait, output);
         return null;
       } catch (error) {
         return error;
@@ -224,16 +233,26 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
   const shortcut = document.createElement('span');
   shortcut.textContent = 'Ctrl + Enter で実行';
   Object.assign(shortcut.style, { color: '#9bbac7', fontSize: '11px', whiteSpace: 'nowrap' });
-  const output = document.createElement('output');
-  output.textContent = 'JavaScriptを編集して実行できます';
+  const output = document.createElement('pre');
+  output.textContent = '実行結果はここに表示されます';
   Object.assign(output.style, {
-    flex: '0 0 auto', minHeight: '18px', color: '#a8f5df',
+    boxSizing: 'border-box', flex: '0 0 58px', minHeight: '58px',
+    margin: '0', padding: '7px 9px', overflow: 'auto',
+    color: '#b8d9e8', background: '#06111b',
+    border: '1px solid #24485a', borderRadius: '5px',
+    font: '11px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace',
+    whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'
+  });
+  const statusLine = document.createElement('output');
+  statusLine.textContent = 'JavaScriptを編集して実行できます';
+  Object.assign(statusLine.style, {
+    flex: '0 0 auto', minHeight: '16px', color: '#a8f5df',
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
   });
   execute.setAttribute('aria-label', 'JavaScriptを実行');
   controls.append(execute);
   toolbar.append(controls, reset);
-  editor.append(area, toolbar, shortcut, output);
+  editor.append(area, toolbar, shortcut, output, statusLine);
   const syncDraft = () => {
     draft.code = area.value;
     reset.hidden = draft.code === SAMPLE;
@@ -250,6 +269,7 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
     draft.code = SAMPLE;
     reset.hidden = true;
     output.textContent = 'コード例を読み込みました';
+    statusLine.textContent = 'コード例を読み込みました';
     area.focus();
   });
   area.addEventListener('keydown', (event) => {
@@ -276,9 +296,15 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
     execute.textContent = '■ 停止';
     execute.style.background = '#70452c';
     execute.setAttribute('aria-label', '実行を停止');
-    output.textContent = '実行中…';
+    output.textContent = '実行ログ\\n';
+    statusLine.textContent = '実行中…';
     status('実行中…');
-    const error = await runtime.run(draft.code);
+    const error = await runtime.run(draft.code, { onLog: ({ level, text }) => {
+      const prefix = level === 'log' || level === 'info' ? '' : '[' + level.toUpperCase() + '] ';
+      const lines = (output.textContent + prefix + text + '\\n').split('\\n');
+      output.textContent = lines.slice(-31).join('\\n');
+      output.scrollTop = output.scrollHeight;
+    }});
     const message = error
       ? (error.message === 'Execution stopped' ? '停止しました' : 'エラー: ' + String(error.message || error).slice(0, 90))
       : '実行完了';
@@ -286,7 +312,11 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
     execute.textContent = '▶ 実行';
     execute.style.background = '#176b63';
     execute.setAttribute('aria-label', 'JavaScriptを実行');
-    output.textContent = message;
+    statusLine.textContent = message;
+    if (error && error.message !== 'Execution stopped') {
+      const detail = String(error.stack || error.message || error).split('\\n').slice(0, 3).join('\\n');
+      output.textContent = (output.textContent + '\\n' + detail).slice(-2400);
+    }
     status(message);
     return error;
   }
@@ -296,7 +326,7 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
     execute.textContent = '▶ 実行';
     execute.style.background = '#176b63';
     execute.setAttribute('aria-label', 'JavaScriptを実行');
-    output.textContent = '停止しました';
+    statusLine.textContent = '停止しました';
     status('停止しました');
   }
   execute.addEventListener('click', () => {
