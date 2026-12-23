@@ -84,11 +84,19 @@ z-index は 20（スティック 30、ダイアログ 50）。自前のCSS（Tai
 `app.frame.setTopBarMode('always' | 'auto' | 'hidden')`、
 ボタン追加は `app.frame.addButton({ area: 'toolbar', label, icon, onClick })`。
 
-## キャッシュ
+## 版の指定とキャッシュ
 
-配信ファイルは更新されるので、ブラウザキャッシュで古い版を掴むことがある。
-`Metaroom.VERSION` で読み込めた版を確認できる。最新を確実に読ませたい場合は
-URL に版や日付を付ける（例: `metaroom.min.js?v=20261223`。CSSも同じ値を付ける）。
+配信URLは3通りある（CSS・デフォルトアバター別タグも同じ並び）。
+
+- `https://kmmz.jp/metaroom/metaroom.min.js` … ルート。常に最新
+- `https://kmmz.jp/metaroom/latest/metaroom.min.js` … 最新であることを明示
+- `https://kmmz.jp/metaroom/0.1.0/metaroom.min.js` … 版番号で固定
+  （番号は `package.json` の `version`。現在の版は `Metaroom.VERSION` で確認できる）
+
+版を固定したい場合は、JS・CSS・別タグすべて同じ版番号フォルダから読む。
+配信ファイルは更新されるので、ルート／latest ではブラウザキャッシュで
+古い版を掴むことがある。最新を確実に読ませたい場合は URL に版や日付を
+付ける（例: `latest/metaroom.min.js?v=20261223`。CSSも同じ値を付ける）。
 
 ## アバター
 

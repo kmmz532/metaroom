@@ -95,3 +95,26 @@ test('default-avatars build is a separate tag and copies VRMs to avatars/', () =
   assert.match(config, /copyDefaultAvatars/);
   assert.match(config, /join\(outDir, 'avatars'\)/);
 });
+
+test('versioned bundle URLs copy js/css/default-avatars to latest and version dirs', async () => {
+  const { mkdtempSync, writeFileSync, readFileSync: readFs } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { copyVersionedBundle, BUNDLE_FILES } = await import(
+    '../scripts/copy-versioned-bundle.mjs'
+  );
+  const pkg = JSON.parse(read('package.json'));
+  assert.match(pkg.scripts['bundle:build'], /copy-versioned-bundle\.mjs dist-bundle/);
+  assert.match(pkg.scripts['sample:build'], /copy-versioned-bundle\.mjs dist-sample/);
+  const dir = mkdtempSync(join(tmpdir(), 'metaroom-bundle-'));
+  for (const file of BUNDLE_FILES) writeFileSync(join(dir, file), file);
+  const copied = copyVersionedBundle(dir, pkg.version);
+  assert.equal(copied.length, BUNDLE_FILES.length * 2);
+  for (const sub of ['latest', pkg.version])
+    for (const file of BUNDLE_FILES)
+      assert.equal(readFs(join(dir, sub, file), 'utf8'), file);
+  // ルートのファイルはそのまま残る
+  for (const file of BUNDLE_FILES)
+    assert.equal(readFs(join(dir, file), 'utf8'), file);
+  assert.throws(() => copyVersionedBundle(dir, '../evil'), /invalid version/);
+});
