@@ -149,8 +149,8 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   return api;
 }
 
-export function installCodeLab({ x, z, group, hooks, localPlayer, dialog, camera, invalidate = () => {} }) {
-  if (!localPlayer?.group || !dialog) return null;
+export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invalidate = () => {} }) {
+  if (!localPlayer?.group) return null;
   const bx = x + 27, bz = z - 2.5;
   const hologram = createHologram({
     group, hooks, camera, width: 3.6, height: 2.5, reach: 5,
@@ -167,60 +167,98 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, dialog, camera
   group.add(sandbox);
   const runtime = createCodeLabRuntime({ group: sandbox, player: localPlayer, hooks, invalidate });
   const draft = { code: SAMPLE };
-  const status = (message, tone = 'normal') => hologram.setContent({ elements: [
-    { type: 'text', text: 'CODE LAB', size: 'title', align: 'center' },
-    { type: 'text', text: message, size: 'small', align: 'center', color: '#a8f5df' },
-    { type: 'row', children: [
-      { type: 'button', label: 'エディターを開く', onClick: openEditor, tone: 'success' },
-      { type: 'button', label: '実行', onClick: run, tone: 'normal' },
-      { type: 'button', label: '停止', onClick: stop, tone: 'warning' }
-    ]},
-    { type: 'text', text: 'JavaScriptでアバターと3Dオブジェクトを操作しよう', size: 'small', align: 'center' }
+
+  // エディター本体をDOMで作り、ホログラムのhtml領域へそのまま投影する。
+  // ダイアログは使わず、パネル上で編集・実行・停止まで完結させる。
+  const editor = document.createElement('div');
+  editor.className = 'code-lab-hologram-editor';
+  Object.assign(editor.style, {
+    boxSizing: 'border-box', width: '100%', height: '100%', padding: '10px',
+    display: 'flex', flexDirection: 'column', gap: '8px',
+    color: '#e8fbff', background: 'rgba(5, 18, 29, 0.96)',
+    font: '13px/1.4 sans-serif', pointerEvents: 'auto'
+  });
+  const area = document.createElement('textarea');
+  area.value = draft.code;
+  area.spellcheck = false;
+  area.autocapitalize = 'off';
+  area.setAttribute('aria-label', 'JavaScript code');
+  Object.assign(area.style, {
+    boxSizing: 'border-box', width: '100%', minHeight: '0', flex: '1',
+    resize: 'none', padding: '10px', color: '#d9f7ff',
+    background: '#071521', border: '1px solid #39758a',
+    borderRadius: '6px', outline: 'none',
+    font: '13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace',
+    tabSize: '2', whiteSpace: 'pre', overflow: 'auto'
+  });
+  const controls = document.createElement('div');
+  Object.assign(controls.style, { display: 'flex', gap: '8px', flex: '0 0 auto' });
+  const makeButton = (label, background) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    Object.assign(button.style, {
+      flex: '1', padding: '8px 12px', border: '1px solid #5de3c1',
+      borderRadius: '5px', color: '#fff', background,
+      font: 'bold 13px sans-serif', cursor: 'pointer'
+    });
+    return button;
+  };
+  const execute = makeButton('▶ 実行', '#176b63');
+  const halt = makeButton('■ 停止', '#70452c');
+  const output = document.createElement('output');
+  output.textContent = 'JavaScriptを編集して実行できます';
+  Object.assign(output.style, {
+    flex: '0 0 auto', minHeight: '18px', color: '#a8f5df',
+    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
+  });
+  controls.append(execute, halt);
+  editor.append(area, controls, output);
+  area.addEventListener('input', () => { draft.code = area.value; });
+  area.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const from = area.selectionStart, to = area.selectionEnd;
+      area.setRangeText('  ', from, to, 'end');
+      draft.code = area.value;
+    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      execute.click();
+    }
+  });
+
+  const status = (message) => hologram.setContent({ padding: 0.035, gap: 0.012, elements: [
+    { type: 'text', text: 'CODE LAB  /  JAVASCRIPT', size: 'title', align: 'center', height: 0.085 },
+    { type: 'html', element: editor, safety: false, interactive: true, height: 0.78 },
+    { type: 'text', text: message, size: 'small', align: 'center', color: '#a8f5df', height: 0.055 }
   ]});
   async function run() {
     if (runtime.running) runtime.stop();
+    draft.code = area.value;
+    output.textContent = '実行中…';
     status('実行中…');
     const error = await runtime.run(draft.code);
-    status(error ? 'エラー: ' + String(error.message || error).slice(0, 90) : '実行完了');
+    const message = error ? 'エラー: ' + String(error.message || error).slice(0, 90) : '実行完了';
+    output.textContent = message;
+    status(message);
     return error;
   }
   function stop() {
     runtime.stop();
+    output.textContent = '停止しました';
     status('停止しました');
   }
-  function openEditor() {
-    const body = document.createElement('div');
-    body.className = 'code-lab-editor';
-    const area = document.createElement('textarea');
-    area.value = draft.code;
-    area.spellcheck = false;
-    area.autocapitalize = 'off';
-    area.setAttribute('aria-label', 'JavaScript code');
-    area.style.cssText = 'width:min(80vw,760px);height:min(55vh,520px);font:14px/1.5 monospace;tab-size:2;white-space:pre;overflow:auto;';
-    const output = document.createElement('output');
-    output.style.display = 'block';
-    const buttons = document.createElement('div');
-    const execute = document.createElement('button');
-    execute.type = 'button'; execute.className = 'btn'; execute.textContent = '実行';
-    const halt = document.createElement('button');
-    halt.type = 'button'; halt.className = 'btn'; halt.textContent = '停止';
-    const save = () => { draft.code = area.value; };
-    execute.addEventListener('click', async () => {
-      save();
-      dialog.closeDialog();
-      output.textContent = '実行中…';
-      const error = await run();
-      output.textContent = error ? String(error.message || error) : '実行完了';
-    });
-    halt.addEventListener('click', () => { stop(); output.textContent = '停止しました'; });
-    area.addEventListener('input', save);
-    area.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); execute.click(); }
-    });
-    buttons.append(execute, halt);
-    body.append(area, output, buttons);
-    if (dialog.openDialog('code-lab-editor', 'Code Lab - JavaScript', body)) area.focus();
-  }
-  status('JavaScriptでアバターとオブジェクトを動かそう');
-  return { hologram, runtime, dispose() { runtime.dispose(); hologram.dispose(); group.remove(sandbox); } };
+  execute.addEventListener('click', run);
+  halt.addEventListener('click', stop);
+
+  status('パネル上でコードを編集して実行しよう');
+  return {
+    hologram, runtime,
+    dispose() {
+      runtime.dispose();
+      hologram.dispose();
+      group.remove(sandbox);
+      editor.remove();
+    }
+  };
 }
