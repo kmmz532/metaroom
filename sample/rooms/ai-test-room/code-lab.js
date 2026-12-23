@@ -1430,6 +1430,11 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
       hologram.dispose();
       docsHologram.dispose();
       group.remove(sandbox);
+      sandbox.traverse(object => {
+        object.geometry?.dispose?.();
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) material?.dispose?.();
+      });
       editor.remove();
       docs.remove();
     }
