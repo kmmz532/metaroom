@@ -588,11 +588,13 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   };
   const finishWorker = (error) => {
     const worker = activeWorker;
+    const keepWorkerForUi = !error && Boolean(uiHost?.hasPanels?.());
     activeWorker = null;
     if (workerTimeout !== null) clearTimeout(workerTimeout);
     workerTimeout = null;
     worker?.terminate();
     if (error) uiHost?.dispose?.();
+    if (!keepWorkerForUi) workerObjects.clear();
     running = false;
     move = { forward: 0, right: 0 };
     moveRemaining = 0;
