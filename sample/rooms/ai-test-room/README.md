@@ -70,6 +70,21 @@ await panel.button('スタート', () => console.log('ゲーム開始！'));
 
 オブジェクトハンドルは `color(hex)` / `opacity(0..1)` / `emissive(hex, intensity)` / `visible(boolean)` / `animate(properties, options)` / `stopAnimation()` も提供する。`animate` は `position`（絶対座標）、`rotation`（度）、`scale` を `duration` 秒で補間し、`easing` は `linear` / `easeIn` / `easeOut` / `easeInOut`、`loop` と `yoyo` にも対応する。例えば `const orb = objects.sphere(); await orb.emissive(0x44aaff, 2); await orb.opacity(0.6);` のように、生成した物の見た目を実行中に変更できる。
 
+
+### Physics API
+
+各オブジェクトは簡易物理シミュレーションに参加する。ハンドルの `physics(options)` で `mass`（0は固定）、`gravity`（重力倍率）、`restitution`（反発 0〜1）、`friction`（摩擦 0〜1）、`enabled` を調整できる。`applyForce(vector)` は継続的な力、`applyImpulse(vector)` は瞬間的な力積、`velocity()` は速度の取得、`velocity(vector)` は速度の設定。`applyForce` は必要に応じて `clearForce()` を呼ぶまで継続する。
+
+```js
+const ball = objects.sphere({ x: 0, y: 3, z: -3 });
+ball.physics({ mass: 1, restitution: 0.7, friction: 0.3 });
+ball.applyImpulse({ x: 1, y: 3, z: 0 });
+
+// 速度を確認・変更
+console.log(ball.velocity());
+ball.velocity({ x: 0, y: 2, z: 0 });
+```
+
 ### Metaroom本体APIへのアクセス
 
 Code Labには `metaroom` ブリッジも用意している。`metaroom.plugins.get('プラグインID')` で本体のPlugin APIを取得し、そのメソッドを呼び出せる。引数と戻り値はWorkerとのメッセージで受け渡すため、プレーンな値・配列・オブジェクトを使うAPIが適している。Three.jsのMeshや関数など、複雑なオブジェクトを直接Workerへ返す用途には使えない。
