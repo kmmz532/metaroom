@@ -15,9 +15,45 @@
 - グローバル `Metaroom` に、通常の入口 `src/index.js` の公開API
   （`createMetaroom`、`createPlayer`、プラグインホストなど）が入る
 - 加えて `Metaroom.THREE`、`Metaroom.createScreen`、`Metaroom.createHologram` を同梱する
+- アバター読み込み（`createAvatarLoader`、`DEFAULT_AVATAR_MODELS`、
+  `installAvatarBar`）も入っている（下の「アバター」）
 - CSS を読み込まないと topbar などの標準HUDは素の見た目になる。CSS には
   アイコン（Font Awesome）とフォントの読み込みも含まれる
 - 例: [examples/script-tag](../examples/script-tag/README.md)
+
+## アバター
+
+デフォルトVRMは安定したURLで配信している。
+
+- https://kmmz.jp/metaroom/avatars/pixel.vrm （紬）
+- https://kmmz.jp/metaroom/avatars/voxel.vrm （凪）
+- https://kmmz.jp/metaroom/avatars/kernel.vrm （カーネル）
+- https://kmmz.jp/metaroom/avatars/shell.vrm （シェル）
+
+一覧は `Metaroom.DEFAULT_AVATAR_MODELS`（`[{ id, name, height, url }]`）で、
+`createPlayer` の `avatar.defaultModels` にそのまま渡せる。別の場所に置いた
+場合は `Metaroom.defaultAvatarModels('https://example.com/avatars/')` で
+置き場所だけ差し替えられる。
+
+上部のバー（topbar）のアバター読み込みボタン（モデル読込・フォルダ・
+衣装切替・標準に戻す・アバター名）は `installAvatarBar` で足せる。
+HTML に要素を書く必要はない。
+
+```html
+<script>
+  const app = Metaroom.createMetaroom({ title: 'my room' });
+  const player = Metaroom.createPlayer(app, {
+    avatar: { defaultModels: Metaroom.DEFAULT_AVATAR_MODELS }
+  });
+  Metaroom.installAvatarBar(app, player);
+  app.start((dt) => player.update(dt));
+</script>
+```
+
+自分のモデルは topbar の「モデル読込」から選ぶか、
+`player.avatar.pickFiles()` / `player.avatar.loadFiles(files)` で読み込む。
+アバターだけ単体で使う場合は `Metaroom.createAvatarLoader({ scene, camera,
+renderer, parent, t, showToast, defaultModels })` も使える。
 
 ## スマホ用スティックとタッチボタン
 
@@ -42,11 +78,13 @@
 ## ビルド
 
 ```sh
-npm run bundle:build   # dist-bundle/metaroom.min.js + metaroom.min.css
+npm run bundle:build   # dist-bundle/metaroom.min.js + metaroom.min.css + avatars/*.vrm
 ```
 
 入口は `src/bundle.js`（見た目は `src/bundle.css`）、設定は
-`vite.bundle.config.js`（IIFE、minify済み）。
+`vite.bundle.config.js`（IIFE、minify済み）。デフォルトVRM
+（`sample/avatars/*.vrm`）は同じ出力先の `avatars/` へコピーされる。
 `npm run sample:build` でも同じものを `dist-sample/` に出し、サンプルと
 同じ場所（https://kmmz.jp/metaroom/metaroom.min.js と
-https://kmmz.jp/metaroom/metaroom.min.css）で配信される。
+https://kmmz.jp/metaroom/metaroom.min.css、
+https://kmmz.jp/metaroom/avatars/pixel.vrm など）で配信される。

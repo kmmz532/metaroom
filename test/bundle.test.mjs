@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import {
+  DEFAULT_AVATAR_MODELS,
+  defaultAvatarModels
+} from '../src/avatar/default-models.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -35,4 +39,48 @@ test('script-tag example uses the published single file', () => {
   assert.match(html, /<link rel="stylesheet" href="https:\/\/kmmz\.jp\/metaroom\/metaroom\.min\.css">/);
   assert.match(html, /<script src="https:\/\/kmmz\.jp\/metaroom\/metaroom\.min\.js"><\/script>/);
   assert.match(html, /Metaroom\.createMetaroom/);
+  // アバター（デフォルトVRM＋topbarの読み込みボタン）も例に入っている
+  assert.match(html, /defaultModels: Metaroom\.DEFAULT_AVATAR_MODELS/);
+  assert.match(html, /Metaroom\.installAvatarBar\(app, player\)/);
+});
+
+test('avatar loading is part of the public entry (and so of the bundle)', () => {
+  const index = read('src/index.js');
+  assert.match(index, /createAvatarLoader/);
+  assert.match(index, /createDefaultAvatars/);
+  assert.match(index, /DEFAULT_AVATAR_MODELS/);
+  assert.match(index, /installAvatarBar/);
+});
+
+test('default avatar models point at stable URLs and match sample/avatars', () => {
+  const settings = JSON.parse(read('sample/avatars/avatars.json'));
+  assert.deepEqual(
+    DEFAULT_AVATAR_MODELS.map(({ id }) => id),
+    Object.keys(settings)
+  );
+  for (const model of DEFAULT_AVATAR_MODELS) {
+    assert.equal(model.url, `https://kmmz.jp/metaroom/avatars/${model.id}.vrm`);
+    assert.equal(model.name, settings[model.id].name);
+    assert.equal(model.height, settings[model.id].height);
+    assert.ok(
+      existsSync(new URL(`../sample/avatars/${model.id}.vrm`, import.meta.url)),
+      `${model.id}.vrm exists`
+    );
+  }
+  // 置き場所の差し替え（末尾の / はあってもなくてもよい）
+  assert.equal(
+    defaultAvatarModels('https://example.com/avatars')[0].url,
+    'https://example.com/avatars/pixel.vrm'
+  );
+  assert.equal(
+    defaultAvatarModels('https://example.com/avatars/')[0].url,
+    'https://example.com/avatars/pixel.vrm'
+  );
+});
+
+test('bundle build copies default VRMs to avatars/ in the output', () => {
+  const config = read('vite.bundle.config.js');
+  assert.match(config, /sample\/avatars/);
+  assert.match(config, /copyDefaultAvatars/);
+  assert.match(config, /join\(outDir, 'avatars'\)/);
 });

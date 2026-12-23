@@ -28,8 +28,13 @@
   box.position.set(0, 1.4, -3);
   app.scene.add(box);
   app.scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 2));
-  app.camera.position.set(0, 1.6, 0);
-  app.start((dt) => { box.rotation.y += dt; });
+  // アバター付きプレイヤー。デフォルトVRMは配信URLから読み込む
+  const player = Metaroom.createPlayer(app, {
+    avatar: { defaultModels: Metaroom.DEFAULT_AVATAR_MODELS }
+  });
+  // 上部のバーにモデル読込などのボタンを足す
+  Metaroom.installAvatarBar(app, player);
+  app.start((dt) => { box.rotation.y += dt; player.update(dt); });
 </script>
 </body>
 </html>
