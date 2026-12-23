@@ -77,37 +77,18 @@ PluginのLifecycleは、発見、依存解決、ロード、初期化、有効�
 
 Platform APIのVersionとPlugin本体のVersionは区別する。依存先の欠落・停止、Platform APIの非対応、ロード失敗を診断できるようにする。互換性の対象・安定性区分・データ移行は [compatibility.md](compatibility.md) を正本とする。一般Plugin間の関数接続に追加のVersion管理を強制しない。
 
-## 6. Plugin Pack
+## 6. PluginGroup
 
-**Plugin Packは複数Pluginの発見・配布・導入・更新・削除をまとめる単位**とする。Pluginの実行単位やPlugin間API依存とは別の概念。
+PluginGroupは複数Pluginをまとめて分類・導入・配布・更新する管理単位であり、Runtime上のPlugin実行単位や依存関係とは別の概念とする。まとまりを表す概念はGroupに統一し、Plugin Packという別概念は設けない。
 
-### Manifest
+- Group ManifestはID・Version・Plugin一覧を持つ。
+- メンバーはRequired / Optional / Recommendedを指定できる。
+- Plugin自身の `requires` と Manifest依存がRuntime上の依存関係を定義する。Groupに含まれるだけでは依存関係は成立しない。
+- 複数Groupが同じPluginを参照できる。Groupを削除しても、別Groupや個別Pluginが参照するPluginは停止しない。
+- Pluginの停止・削除とWorld / User Dataの削除は分離する。
+- 公式・Community・Personalなど、配布元や運営主体はGroupの属性として扱い、Coreの必須サービスにしない。
 
-Pack Manifestに含める候補：
-
-- Pack ID、名前、発行者、Version
-- 対応Core / API Version
-- Plugin IDとVersion条件
-- Required / Optional / Recommendedの区別
-- Runtime Scopeと必要権限
-- ライセンス、署名、Hash、配布元
-- 更新・互換性・Migration情報
-
-Plugin本体をPackに同梱せず、IDとVersionを参照して個別取得する方式も可能とする。複数Packで同じPluginを共有できるようにする。
-
-### Plugin dependencyとの違い
-
-- **Plugin dependency**：Pluginが動作するために必要な別Pluginとの関係。
-- **Plugin Pack**：利用者がPlugin群をまとめて管理するための配布単位。
-- **Plugin Group**：UI上の分類・コレクションを指す可能性があり、Packと同一概念にするかは未決定。
-
-例えば、Avatar PackにAvatar Library ProviderとAvatar Selection UIが含まれる場合、Selection UIがLibrary APIをRequired dependencyとして宣言する。Packは両方を一括導入するためのまとまりであり、API依存はSelection UIとProviderの間にある。別のPackが同じProviderを利用することもできる。
-
-つまり、Plugin dependencyは「動作時に何を必要とするか」、Plugin Packは「利用者へ何をまとめて配布するか」を表す。Packに含まれていることだけではAPI依存は成立しない。各PluginのManifestに依存を宣言する。
-
-Pack削除時は、他Packや個別導入から参照されているPluginを削除しない。Pluginの削除・停止によってWorld / User Dataも自動削除しない。
-
-公式Plugin PackはCoreとは独立して提供できる任意の配布物とする。名称やブランドは未定で、「ExtraPack」は正式名称として扱わない。
+GroupのVersion解決、署名、取得元、更新・Rollbackは段階的に追加する。初期Runtime APIは既に解決済みのローカルPlugin実体を管理する。
 
 
 
@@ -149,7 +130,7 @@ manager.uninstall('creator-tools');
 - Runtime Extensionの具体的な拡張ポイント
 - Patch Point、適用順、競合解決、互換性
 - Sandbox、Capability、Resource Limit
-- Pack内Version解決、部分更新、Rollback
+- PluginGroup内Version解決、部分更新、Rollback
 - Plugin更新時のMigrationと失敗時の復旧
 - UI Provider API、UI ID / Slot / Region、Full Shell Replacementの契約
 
