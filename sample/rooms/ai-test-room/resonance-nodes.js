@@ -54,9 +54,9 @@ export function createResonanceNodes(THREE, options = {}) {
     ctx.font = '28px sans-serif';
     ctx.fillText('by Gemini', plateCanvas.width / 2, 110);
     ctx.font = '20px sans-serif';
-    ctx.fillText('Walk to play; Save / Load 1–3 to keep melodies', plateCanvas.width / 2, 140);
+    ctx.fillText('Walk (auto) or interact; Save / Load 1–3', plateCanvas.width / 2, 140);
     ctx.fillStyle = '#4fc3f7';
-    ctx.fillText('Blue ring: add notes to your phrase', plateCanvas.width / 2, 170);
+    ctx.fillText('Blue: auto / Violet: manual composition', plateCanvas.width / 2, 170);
     ctx.fillStyle = '#ffb74d';
     ctx.fillText('Amber ring: replaying', plateCanvas.width / 2, 198);
   }
@@ -428,7 +428,10 @@ export function createResonanceNodes(THREE, options = {}) {
         const dz = pos.z - worldPos.z;
         return dx * dx + dz * dz < proximityRadius * proximityRadius;
       });
-      if (!occupied) {
+      if (!autoEcho) {
+        // Track occupancy without recording accidental notes in manual mode.
+        node.occupied = occupied;
+      } else if (!occupied) {
         node.occupied = false;
       } else if (!node.occupied) {
         // Keep a quick re-entry pending only while the visitor remains nearby.
@@ -485,6 +488,9 @@ export function createResonanceNodes(THREE, options = {}) {
     if (wasEchoing) {
       baseMat.color.setHex(0xffb74d);
       baseMat.opacity = 0.45 + 0.15 * Math.sin(clockTime * 5);
+    } else if (!autoEcho) {
+      baseMat.color.setHex(0xb39ddb);
+      baseMat.opacity = 0.45;
     } else if (phrase.length && (echoRemaining > 0 || quietTime < 8)) {
       baseMat.color.setHex(0x4fc3f7);
       baseMat.opacity = 0.18 + 0.42 * (echoRemaining > 0 ? 1 : Math.max(0, 1 - quietTime / 8));
