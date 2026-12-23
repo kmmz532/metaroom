@@ -35,7 +35,7 @@ test('Code Lab maps generated worker stack traces to editor source lines', () =>
   assert.equal(getCodeLabErrorLine({ stack: 'Error: boom\n    at eval (metaroom-code-lab-user.js:5:9)' }), 2);
   assert.equal(getCodeLabErrorLine({ stack: 'Error: boom\n    at eval (<anonymous>:7:2)' }), 4);
   assert.equal(getCodeLabErrorLine(new Error('no stack location')), null);
-  const execute = new Function('"use strict"; return (async () => {\\nconsole.log("first");\\nthrow new Error("boom");\\n})();\\n//# sourceURL=metaroom-code-lab-user.js');
+  const execute = new Function('"use strict"; return (async () => {\nconsole.log("first");\nthrow new Error("boom");\n})();\n//# sourceURL=metaroom-code-lab-user.js');
   return assert.rejects(execute(), (error) => getCodeLabErrorLine(error) === 2);
 });
 
