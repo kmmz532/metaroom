@@ -327,7 +327,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
             if (data.id !== undefined) worker.postMessage({ type: 'response', id: data.id, error: String(error?.message || error) });
             else worker.postMessage({ type: 'command-error', error: String(error?.message || error) });
           });
-        } else if (data.type === 'ui-callbacks-idle') {
+        } else if (data.type === 'ui-callbacks-idle' || data.type === 'ui-panels-idle') {
           if (!running && !uiHost?.hasPanels?.()) finishWorker(null);
         } else if (data.type === 'complete') {
           const error = data.error ? Object.assign(new Error(data.error.message), { stack: data.error.stack }) : null;
