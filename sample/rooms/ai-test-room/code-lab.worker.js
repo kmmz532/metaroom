@@ -69,6 +69,9 @@ const createObject = (kind, options = {}) => {
 const objects = {
   box: (options) => createObject('box', options),
   sphere: (options) => createObject('sphere', options),
+  cylinder: (options) => createObject('cylinder', options),
+  cone: (options) => createObject('cone', options),
+  torus: (options) => createObject('torus', options),
   clear: () => request('objects.clear', {}, false)
 };
 
