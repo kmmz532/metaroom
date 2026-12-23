@@ -5,7 +5,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_AREA, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
 import { ROOMS, roomPoint } from '../rooms/ai-test-room/layout.js';
-import { createCodeLabRuntime, evaluateCodeLabChallenge } from '../rooms/ai-test-room/code-lab.js';
+import { createCodeLabRuntime, evaluateCodeLabChallenge, getCodeLabErrorLine } from '../rooms/ai-test-room/code-lab.js';
 import { createHooks } from '../../src/plugins.js';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
@@ -29,6 +29,13 @@ test('AI test room extends the existing two columns with rooms I-L', () => {
   assert.equal(AI_TEST_BOUNDS.maxX, AI_TEST_ORIGIN.x + 30);
 });
 
+
+
+test('Code Lab maps generated worker stack traces to editor source lines', () => {
+  assert.equal(getCodeLabErrorLine({ stack: 'Error: boom\n    at eval (metaroom-code-lab-user.js:5:9)' }), 3);
+  assert.equal(getCodeLabErrorLine({ stack: 'Error: boom\n    at eval (<anonymous>:7:2)' }), 5);
+  assert.equal(getCodeLabErrorLine(new Error('no stack location')), null);
+});
 
 test('Code Lab runs JavaScript against the local avatar and creates disposable objects', async () => {
   const hooks = createHooks();
