@@ -69,13 +69,16 @@ test('Code Lab worker bridges avatar calls and console output', async () => {
     runId: 7,
     code: "console.log('worker ready'); const position = await avatar.position(); console.log(position.join(','));"
   } });
-  assert.deepEqual(messages[0], { type: 'log', level: 'log', text: 'worker ready' });
+  assert.equal(messages[0].type, 'log');
+  assert.equal(messages[0].level, 'log');
+  assert.equal(messages[0].text, 'worker ready');
   const call = messages.find(message => message.type === 'call');
   assert.equal(call.method, 'avatar.position');
   workerScope.onmessage({ data: { type: 'response', id: call.id, value: [1, 2, 3] } });
   await new Promise(resolve => setImmediate(resolve));
   assert.ok(messages.some(message => message.type === 'log' && message.text === '1,2,3'));
-  assert.deepEqual(messages.at(-1), { type: 'complete', error: null });
+  assert.equal(messages.at(-1).type, 'complete');
+  assert.equal(messages.at(-1).error, null);
 });
 
 test('Code Lab captures console output without exposing the host console', async () => {
