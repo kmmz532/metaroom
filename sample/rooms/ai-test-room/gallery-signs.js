@@ -175,12 +175,12 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
           ctx.fillText(label, 340, py);
         }
         // Draw the actual gallery links in the gaps between cells so the
-        // directory reads as a connected floor plan, not eight isolated tiles.
+        // directory reads as a connected floor plan, not isolated tiles.
         ctx.fillStyle = '#b4c7c9';
         for (const [roomId, room] of Object.entries(ROOMS)) {
           const px = 390 + (room.x / ROOM_SIZE) * 76;
           const py = 12 + (3 + room.z / ROOM_SIZE) * 37;
-          if ('ABCD'.includes(roomId)) ctx.fillRect(px + 68, py + 13, 8, 5);
+          if (room.x < ROOM_SIZE * 2) ctx.fillRect(px + 68, py + 13, 8, 5);
           if (room.z < 0) ctx.fillRect(px + 31, py + 31, 6, 6);
         }
         for (const [roomId, room] of Object.entries(ROOMS)) {
@@ -219,7 +219,7 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
     sign.rotation.y = yaw;
     group.add(sign);
   };
-  // The campus entrance is not part of the eight-room grid. Label both
+  // The campus entrance is not part of the twelve-room grid. Label both
   // faces explicitly rather than pretending it is another gallery cell.
   const wingSign = (heading, detail, dx, yaw) => {
     const texture = canvasTexture(620, 168, (ctx, w, h) => {
@@ -240,15 +240,17 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
     group.add(sign);
   };
   wingSign('WEST WING', 'CASINO / NETWORK LAB', -5.90, Math.PI / 2);
-  wingSign('GALLERY B', 'GALLERIES A–H / GARDEN EXIT VIA A', -6.20, -Math.PI / 2);
+  wingSign('GALLERY B', 'GALLERIES A–L / GARDEN EXIT VIA A', -6.20, -Math.PI / 2);
   for (let row = 0; row < 4; row++) {
     const openingZ = -12 * row + (row < 2 ? 3.8 : 0);
     directory('EFGH'[row], 'ABCD'[row], 5.85, openingZ, -Math.PI / 2);
     directory('ABCD'[row], 'EFGH'[row], 6.15, openingZ, Math.PI / 2);
+    directory('IJKL'[row], 'EFGH'[row], 17.85, openingZ, -Math.PI / 2);
+    directory('EFGH'[row], 'IJKL'[row], 18.15, openingZ, Math.PI / 2);
   }
   for (let row = 0; row < 3; row++) {
     const boundaryZ = -6 - row * 12;
-    for (const [centerX, ids] of [[0, 'ABCD'], [12, 'EFGH']]) {
+    for (const [centerX, ids] of [[0, 'ABCD'], [12, 'EFGH'], [24, 'IJKL']]) {
       directory(ids[row + 1], ids[row], centerX, boundaryZ + 0.15, 0);
       directory(ids[row], ids[row + 1], centerX, boundaryZ - 0.15, Math.PI);
     }
