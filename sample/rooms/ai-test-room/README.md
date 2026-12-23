@@ -106,3 +106,8 @@ const area = await metaroom.call('portal', 'area');
 ```
 
 本体APIの一覧と各メソッドの引数は、各PluginのAPI定義を参照すること。既存の `avatar` / `objects` / `wait` は初心者向けのCode Lab専用APIとして引き続き利用できる。
+
+
+## Code Lab エディターとDocs
+
+Code Labの横には独立したDocsホログラムを表示し、オブジェクト・アバター・入力・UI・JavaScriptの基本APIを確認できる。エディターは括弧・角括弧・引用符の自動ペア入力、閉じ記号の二重入力防止、対応する閉じ括弧がある場合の複数行ブロック整形、インデント付き改行、Tab / Shift+Tabによるインデント調整に対応する。API補完は `objects.` / `avatar.` / `input.` / `ui.` / `console.` / `Math.` などの入力に応じて候補を表示する。
