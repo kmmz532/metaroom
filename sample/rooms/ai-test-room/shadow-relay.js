@@ -8,6 +8,26 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     new THREE.MeshBasicMaterial({ color: 0x76d9ff, transparent: true, opacity: 0.45, depthWrite: false }));
   ghost.visible = false;
   group.add(ghost);
+  // A bounded floor trace reveals the recorded route without extra objects per sample.
+  const routeGeometry = new THREE.BufferGeometry();
+  const routePositions = new Float32Array(256 * 3);
+  routeGeometry.setAttribute('position', new THREE.BufferAttribute(routePositions, 3).setUsage(THREE.DynamicDrawUsage));
+  routeGeometry.setDrawRange(0, 0);
+  const route = new THREE.Line(routeGeometry, new THREE.LineBasicMaterial({
+    color: 0x76d9ff, transparent: true, opacity: 0.65, depthWrite: false
+  }));
+  route.frustumCulled = false;
+  group.add(route);
+  const updateRoute = samples => {
+    const count = Math.min(samples.length, 256);
+    for (let i = 0; i < count; i++) {
+      routePositions[i * 3] = samples[i].x;
+      routePositions[i * 3 + 1] = 0.065;
+      routePositions[i * 3 + 2] = samples[i].z;
+    }
+    routeGeometry.attributes.position.needsUpdate = true;
+    routeGeometry.setDrawRange(0, count);
+  };
   const duration = 8;
   let phase = 'idle', elapsed = 0, samples = [], cursor = 0, held = 0;
   const inside = p => p && Math.abs(p.y) < 0.8 &&
@@ -16,6 +36,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     Math.abs(p.z - pad.position.z) < 0.48;
   const reset = () => {
     phase = 'idle'; elapsed = 0; samples = []; cursor = 0; held = 0; ghost.visible = false;
+    updateRoute(samples);
     pads.forEach(pad => pad.material.emissive.setHex(0));
   };
   const start = () => {
@@ -57,7 +78,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
   exhibit('ai-test-shadow-relay', () => ({
     target: origin, reach: 1.4, name: 'Shadow Relay',
     verb: phase === 'record' ? 'Recording ' + Math.ceil(duration - elapsed) + 's / Restart' :
-      phase === 'won' ? 'Solved! Play again' : 'Record 8s',
+      phase === 'won' ? 'Solved! Play again' : phase === 'replay' ? 'Restart recording' : 'Record 8s',
     run: start
   }));
   hooks.on('frame', dt => {
@@ -70,6 +91,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
         samples.push({ t: elapsed, x: p.x, z: p.z });
       }
       if (elapsed === duration) {
+        updateRoute(samples);
         phase = 'replay'; elapsed = 0; cursor = 0;
         ghost.position.set(samples[0].x, 0.72, samples[0].z);
         ghost.visible = true;
