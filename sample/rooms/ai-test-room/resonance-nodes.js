@@ -217,7 +217,9 @@ export function createResonanceNodes(THREE, options = {}) {
   const score = Array.from({ length: phraseLimit }, (_, i) => {
     const mat = new THREE.MeshBasicMaterial({ color: 0x263238 });
     const mesh = new THREE.Mesh(scoreGeo, mat);
-    mesh.position.set((i % 8 - 3.5) * 0.23, 0.035, (Math.floor(i / 8) - 0.5) * 0.28);
+    const row = Math.floor(i / 8);
+    const column = row % 2 === 0 ? i % 8 : 7 - i % 8;
+    mesh.position.set((column - 3.5) * 0.23, 0.035, (row - 0.5) * 0.28);
     group.add(mesh);
     return mesh;
   });
