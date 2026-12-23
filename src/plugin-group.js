@@ -122,9 +122,12 @@ export function resolvePluginGroup(group, availablePlugins, {
   };
 }
 
+const managers = new WeakMap();
+
 export function createPluginGroupManager(host) {
   if (!host || typeof host.use !== 'function' || typeof host.unload !== 'function' || !host.plugins)
     throw new TypeError('A compatible Plugin Host is required');
+  if (managers.has(host)) return managers.get(host);
 
   const groups = new Map();
   const installing = new Set();
@@ -151,7 +154,7 @@ export function createPluginGroupManager(host) {
     }
   };
 
-  return {
+  const manager = {
     list: () => [...groups.values()].map(group => ({
       id: group.id,
       version: group.version,
@@ -232,4 +235,6 @@ export function createPluginGroupManager(host) {
       return { id, unloaded: [...group.pluginIds].reverse().filter(pluginId => !host.plugins.has(pluginId)), retained };
     }
   };
+  managers.set(host, manager);
+  return manager;
 }
