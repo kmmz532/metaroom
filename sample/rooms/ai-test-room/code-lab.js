@@ -21,6 +21,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   let move = { forward: 0, right: 0 };
   let moveRemaining = 0;
   let moveResolve = null;
+  let moveReject = null;
   const objects = new Set();
   const offMove = hooks.filter('input:move', (input) => running && moveRemaining > 0
     ? { forward: input.forward + move.forward, right: input.right + move.right }
@@ -33,6 +34,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       move = { forward: 0, right: 0 };
       const resolve = moveResolve;
       moveResolve = null;
+      moveReject = null;
       resolve?.();
     }
   });
@@ -41,6 +43,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     if (!running || cancelled) return reject(new Error('Execution stopped'));
     moveRemaining = clampNumber(seconds, 0.01, 30, 'duration');
     moveResolve = resolve;
+    moveReject = reject;
   });
   const avatar = {
     walk: async (seconds = 1) => { move = { forward: 1, right: 0 }; await wait(seconds); },
@@ -124,6 +127,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
           moveRemaining = 0;
           moveResolve?.();
           moveResolve = null;
+          moveReject = null;
           invalidate();
         }
       }
@@ -134,8 +138,10 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       running = false;
       move = { forward: 0, right: 0 };
       moveRemaining = 0;
-      moveResolve?.();
+      const reject = moveReject;
       moveResolve = null;
+      moveReject = null;
+      reject?.(new Error('Execution stopped'));
       this.objects.clear();
     },
     dispose() {
@@ -153,7 +159,7 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
   if (!localPlayer?.group) return null;
   const bx = x + 27, bz = z - 2.5;
   const hologram = createHologram({
-    group, hooks, camera, width: 3.6, height: 2.5, reach: 5,
+    group, hooks, camera, width: 4.2, height: 2.9, reach: 5,
     position: new THREE.Vector3(bx, 1.85, bz),
     rotationY: 0,
     accent: '#5de3c1',
@@ -176,7 +182,7 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
     boxSizing: 'border-box', width: '100%', height: '100%', padding: '10px',
     display: 'flex', flexDirection: 'column', gap: '8px',
     color: '#e8fbff', background: 'rgba(5, 18, 29, 0.96)',
-    font: '13px/1.4 sans-serif', pointerEvents: 'auto'
+    font: '13px/1.4 sans-serif', pointerEvents: 'auto', minWidth: '0'
   });
   const area = document.createElement('textarea');
   area.value = draft.code;
@@ -188,11 +194,13 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
     resize: 'none', padding: '10px', color: '#d9f7ff',
     background: '#071521', border: '1px solid #39758a',
     borderRadius: '6px', outline: 'none',
-    font: '13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace',
+    font: '16px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace',
     tabSize: '2', whiteSpace: 'pre', overflow: 'auto'
   });
+  const toolbar = document.createElement('div');
+  Object.assign(toolbar.style, { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flex: '0 0 auto' });
   const controls = document.createElement('div');
-  Object.assign(controls.style, { display: 'flex', gap: '8px', flex: '0 0 auto' });
+  Object.assign(controls.style, { display: 'flex', gap: '8px', flex: '0 0 auto', minWidth: '0' });
   const makeButton = (label, background) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -206,6 +214,12 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
   };
   const execute = makeButton('▶ 実行', '#176b63');
   const halt = makeButton('■ 停止', '#70452c');
+  const reset = makeButton('↺ サンプル', '#29465a');
+  reset.style.flex = '0 0 auto';
+  reset.style.padding = '8px';
+  const shortcut = document.createElement('span');
+  shortcut.textContent = 'Ctrl + Enter で実行';
+  Object.assign(shortcut.style, { color: '#9bbac7', fontSize: '11px', whiteSpace: 'nowrap' });
   const output = document.createElement('output');
   output.textContent = 'JavaScriptを編集して実行できます';
   Object.assign(output.style, {
@@ -213,8 +227,21 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
   });
   controls.append(execute, halt);
-  editor.append(area, controls, output);
+  toolbar.append(controls, reset);
+  editor.append(area, toolbar, shortcut, output);
   area.addEventListener('input', () => { draft.code = area.value; });
+  // キー入力をゲーム側へ流さない。エディター操作中の移動・ショートカット誤爆を防ぐ。
+  for (const type of ['keydown', 'keyup', 'keypress']) area.addEventListener(type, event => event.stopPropagation());
+  for (const control of [execute, halt, reset]) {
+    control.addEventListener('pointerdown', event => event.stopPropagation());
+    control.addEventListener('click', event => event.stopPropagation());
+  }
+  reset.addEventListener('click', () => {
+    area.value = SAMPLE;
+    draft.code = SAMPLE;
+    output.textContent = 'サンプルを読み込みました';
+    area.focus();
+  });
   area.addEventListener('keydown', (event) => {
     if (event.key === 'Tab') {
       event.preventDefault();
@@ -229,22 +256,30 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
 
   const status = (message) => hologram.setContent({ padding: 0.035, gap: 0.012, elements: [
     { type: 'text', text: 'CODE LAB  /  JAVASCRIPT', size: 'title', align: 'center', height: 0.085 },
-    { type: 'html', element: editor, safety: false, interactive: true, height: 0.78 },
+    { type: 'html', element: editor, safety: false, interactive: true, height: 0.80 },
     { type: 'text', text: message, size: 'small', align: 'center', color: '#a8f5df', height: 0.055 }
   ]});
   async function run() {
     if (runtime.running) runtime.stop();
     draft.code = area.value;
+    execute.disabled = true;
+    execute.textContent = '実行中…';
     output.textContent = '実行中…';
     status('実行中…');
     const error = await runtime.run(draft.code);
-    const message = error ? 'エラー: ' + String(error.message || error).slice(0, 90) : '実行完了';
+    const message = error
+      ? (error.message === 'Execution stopped' ? '停止しました' : 'エラー: ' + String(error.message || error).slice(0, 90))
+      : '実行完了';
+    execute.disabled = false;
+    execute.textContent = '▶ 実行';
     output.textContent = message;
     status(message);
     return error;
   }
   function stop() {
     runtime.stop();
+    execute.disabled = false;
+    execute.textContent = '▶ 実行';
     output.textContent = '停止しました';
     status('停止しました');
   }
