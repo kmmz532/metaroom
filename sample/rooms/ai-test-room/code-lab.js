@@ -48,12 +48,24 @@ const SAMPLE = CODE_LAB_EXAMPLES[0].code;
 
 // 課題モード: 目標と判定。判定は物の状態（snapshot）だけで決まる純粋関数。
 export const CODE_LAB_CHALLENGES = [
-  { id: 'tower-5', title: '塔を5段積もう', goal: '箱を5個以上、崩れずに高さ2.5m以上積む',
-    starter: '// 課題: 箱を5段積もう。中心をそろえると崩れない\nfor (let i = 0; i < 5; i++) {\n  objects.box({ x: 0, y: 0.33 + i * 0.66, z: -3 });\n  await wait(0.3);\n}\n' },
-  { id: 'circle-8', title: '球で円を作ろう', goal: '球を8個以上、直径3m以上の円に並べる',
-    starter: '// 課題: 球を円に並べよう\nfor (let i = 0; i < 8; i++) {\n  const a = i / 8 * Math.PI * 2;\n  objects.sphere({ x: Math.cos(a) * 1.8, y: 0.4, z: -3 + Math.sin(a) * 1.8 });\n  await wait(0.15);\n}\n' },
-  { id: 'many-10', title: '物を10個置こう', goal: '箱と球を合わせて10個以上置く',
-    starter: '// 課題: 物を10個置こう\nfor (let i = 0; i < 10; i++) {\n  objects.box({ x: -2 + (i % 5), y: 0.33, z: -2 - Math.floor(i / 5) });\n  await wait(0.1);\n}\n' }
+  {
+    id: 'tower-5', title: '塔を5段積もう', concept: '繰り返し（for）',
+    goal: '箱を5個以上、崩れずに高さ2.5m以上積む',
+    hint: 'for の条件を探そう。i < 3 を i < 5 に変えると、繰り返す回数が増えるよ。',
+    starter: '// ミッション: まずは3段。5段にするにはどこを変える？\nfor (let i = 0; i < 3; i++) {\n  objects.box({ x: 0, y: 0.33 + i * 0.66, z: -3 });\n  await wait(0.3);\n}\n'
+  },
+  {
+    id: 'circle-8', title: '球で円を作ろう', concept: '変数と計算',
+    goal: '球を8個以上、直径3m以上の円に並べる',
+    hint: 'i は今何個目か、a は角度。i < 4 を i < 8 にして、角度の計算はそのまま使ってみよう。',
+    starter: '// ミッション: まずは4個。円を完成させるには？\nfor (let i = 0; i < 4; i++) {\n  const a = i / 8 * Math.PI * 2;\n  objects.sphere({ x: Math.cos(a) * 1.8, y: 0.4, z: -3 + Math.sin(a) * 1.8 });\n  await wait(0.15);\n}\n'
+  },
+  {
+    id: 'many-10', title: '物を10個置こう', concept: '繰り返しと座標',
+    goal: '箱と球を合わせて10個以上置く',
+    hint: 'i < 5 の数字を10にしてみよう。i % 5 と Math.floor(i / 5) は、物を2段に並べる計算だよ。',
+    starter: '// ミッション: まずは5個。10個に増やしてみよう\nfor (let i = 0; i < 5; i++) {\n  objects.box({ x: -2 + (i % 5), y: 0.33, z: -2 - Math.floor(i / 5) });\n  await wait(0.1);\n}\n'
+  }
 ];
 export function evaluateCodeLabChallenge(id, snap) {
   const boxes = snap?.boxes ?? 0, spheres = snap?.spheres ?? 0;
@@ -797,11 +809,13 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     return button;
   };
   const execute = makeButton('▶ 実行', '#176b63');
-  const challengeButton = makeButton('課題', 'transparent');
+  const challengeButton = makeButton('ミッション 0/3', 'transparent');
+  const hintButton = makeButton('ヒント', 'transparent');
+  hintButton.hidden = true;
   const shareButton = makeButton('共有する', 'transparent');
   const sharedButton = makeButton('みんなのコード', 'transparent');
   sharedButton.disabled = true;
-  for (const b of [challengeButton, shareButton, sharedButton]) {
+  for (const b of [challengeButton, hintButton, shareButton, sharedButton]) {
     b.style.flex = '0 0 auto'; b.style.padding = '7px 9px';
     b.style.borderColor = '#426174'; b.style.color = '#b9d8e5'; b.style.fontWeight = 'normal';
   }
@@ -809,6 +823,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   let sharedCode = null;
   const cleared = new Set();
   try { for (const id of JSON.parse(globalThis.localStorage?.getItem('metaroom.code-lab.cleared') || '[]')) cleared.add(id); } catch { /* 任意 */ }
+  challengeButton.textContent = 'ミッション ' + cleared.size + '/' + CODE_LAB_CHALLENGES.length;
   const judge = () => {
     if (challengeIndex < 0) return null;
     const challenge = CODE_LAB_CHALLENGES[challengeIndex];
@@ -817,7 +832,13 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
       cleared.add(challenge.id);
       try { globalThis.localStorage?.setItem('metaroom.code-lab.cleared', JSON.stringify([...cleared])); } catch { /* 任意 */ }
     }
-    const message = (result.passed ? '★ 課題クリア！ ' : '課題「' + challenge.title + '」 ') + result.message;
+    const message = (result.passed ? '★ ミッションクリア！ ' : 'ミッション「' + challenge.title + '」 ') + result.message;
+    if (result.passed) {
+      challengeButton.textContent = 'ミッション ' + cleared.size + '/' + CODE_LAB_CHALLENGES.length + ' ★';
+      output.textContent += '\n\nクリア！ ' + challenge.concept + ' を使えたね。次のミッションにも挑戦しよう。';
+    } else {
+      output.textContent += '\n\nヒントが必要なら「ヒント」を押してみよう。';
+    }
     statusLine.textContent = message;
     status(message);
     return result;
@@ -827,19 +848,30 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     challengeIndex = (challengeIndex + 1) % (CODE_LAB_CHALLENGES.length + 1);
     if (challengeIndex === CODE_LAB_CHALLENGES.length) {
       challengeIndex = -1;
-      challengeButton.textContent = '課題';
-      statusLine.textContent = '課題モードを終わりました';
-      status('課題モードを終わりました');
+      challengeButton.textContent = 'ミッション ' + cleared.size + '/' + CODE_LAB_CHALLENGES.length;
+      hintButton.hidden = true;
+      statusLine.textContent = 'ミッションを終了しました';
+      status('ミッションを終了しました');
       return;
     }
     const challenge = CODE_LAB_CHALLENGES[challengeIndex];
-    challengeButton.textContent = '課題 ' + (challengeIndex + 1) + '/' + CODE_LAB_CHALLENGES.length + (cleared.has(challenge.id) ? ' ★' : '');
+    runtime.objects.clear();
+    hintButton.hidden = false;
+    challengeButton.textContent = 'ミッション ' + (challengeIndex + 1) + '/' + CODE_LAB_CHALLENGES.length + ' · ' + cleared.size + '★';
     area.value = challenge.starter;
     syncDraft();
-    const message = '課題「' + challenge.title + '」: ' + challenge.goal;
-    output.textContent = message + '\n実行すると、物が落ち着いたあと自動で判定します';
+    const message = challenge.concept + ' · ' + challenge.title + ': ' + challenge.goal;
+    output.textContent = message + '\nコードを少し変えて実行しよう。できたかどうかは自動でチェックするよ。';
     statusLine.textContent = message;
     status(message);
+  });
+  hintButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (challengeIndex < 0) return;
+    const challenge = CODE_LAB_CHALLENGES[challengeIndex];
+    output.textContent = challenge.concept + '\nヒント: ' + challenge.hint;
+    statusLine.textContent = challenge.concept + ' のヒント';
+    status(challenge.concept + ' のヒント');
   });
   shareButton.addEventListener('click', (event) => {
     event.stopPropagation();
@@ -900,7 +932,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
   });
   execute.setAttribute('aria-label', 'JavaScriptを実行');
-  controls.append(execute, nextExample, clearObjects, challengeButton, shareButton, sharedButton);
+  controls.append(execute, nextExample, clearObjects, challengeButton, hintButton, shareButton, sharedButton);
   toolbar.append(controls, reset);
   editor.append(area, toolbar, shortcut, output, statusLine);
   const syncDraft = () => {
@@ -911,7 +943,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   area.addEventListener('input', syncDraft);
   // キー入力をゲーム側へ流さない。エディター操作中の移動・ショートカット誤爆を防ぐ。
   for (const type of ['keydown', 'keyup', 'keypress']) area.addEventListener(type, event => event.stopPropagation());
-  for (const control of [execute, reset, nextExample, clearObjects, challengeButton, shareButton, sharedButton]) {
+  for (const control of [execute, reset, nextExample, clearObjects, challengeButton, hintButton, shareButton, sharedButton]) {
     control.addEventListener('pointerdown', event => event.stopPropagation());
     control.addEventListener('click', event => event.stopPropagation());
   }
@@ -921,7 +953,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     area.value = example.code;
     syncDraft();
     const message = '例「' + example.title + '」(' + (exampleIndex + 1) + '/' + CODE_LAB_EXAMPLES.length + ')';
-    output.textContent = message;
+    output.textContent = (example.lesson || message) + '\n\nコードを変えて、実行結果の違いを観察してみよう。';
     statusLine.textContent = message;
     status(message);
     area.focus();
@@ -1017,8 +1049,12 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     }
     status(message);
     if (!error && challengeIndex >= 0) {
+      runtime.objects.clear();
       statusLine.textContent = '物が落ち着くのを待って判定します…';
-      setTimeout(() => { if (!runtime.running) judge(); }, 1600);
+      const judgedChallenge = challengeIndex;
+      setTimeout(() => {
+        if (!runtime.running && challengeIndex === judgedChallenge) judge();
+      }, 1600);
     }
     return error;
   }
