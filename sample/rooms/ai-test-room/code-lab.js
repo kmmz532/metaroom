@@ -37,6 +37,11 @@ console.log('一周した');
 const panel = ui.panel({ title: 'マイゲーム' });
 await panel.text('スコア: 0');
 await panel.button('スタート', () => console.log('ゲーム開始！'));
+` },
+  { title: '物理', code: `// ボールに弾む力を加えてみよう
+const ball = objects.sphere({ x: 0, y: 3, z: -3 });
+ball.physics({ mass: 1, restitution: 0.7, friction: 0.3 });
+ball.applyImpulse({ x: 1, y: 3, z: 0 });
 ` }
 ];
 const SAMPLE = CODE_LAB_EXAMPLES[0].code;
@@ -138,15 +143,22 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   // 簡易物理: 重力・床・物の上に乗る・中心が外れたら滑って崩れる。
   const bodies = new Map(); // mesh -> {kind, half, vx, vy, vz, spin, sleeping}
   const halfOf = (mesh) => 0.325 * mesh.scale.x * (bodies.get(mesh)?.kind === 'sphere' ? 1.08 : 1);
+  const vectorValue = (value = {}, label = 'vector') => ({
+    x: clampNumber(value.x ?? 0, -1000, 1000, label + '.x'),
+    y: clampNumber(value.y ?? 0, -1000, 1000, label + '.y'),
+    z: clampNumber(value.z ?? 0, -1000, 1000, label + '.z')
+  });
   const stepPhysics = (dt) => {
     const step = Math.min(Math.max(dt, 0), 0.05);
     if (!step || !bodies.size) return;
     let moved = false;
     for (const [mesh, body] of bodies) {
-      if (body.sleeping) continue;
+      if (!body.enabled || body.mass === 0 || body.sleeping) continue;
       moved = true;
       const half = halfOf(mesh);
-      body.vy -= 9.8 * step;
+      body.vx += body.force.x / body.mass * step;
+      body.vy += (body.force.y / body.mass - 9.8 * body.gravity) * step;
+      body.vz += body.force.z / body.mass * step;
       mesh.position.x += body.vx * step;
       mesh.position.y += body.vy * step;
       mesh.position.z += body.vz * step;
@@ -178,8 +190,9 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
             continue;
           }
         }
-        body.vy = Math.abs(body.vy) > 1.2 ? -body.vy * 0.25 : 0;
-        body.vx *= 0.6; body.vz *= 0.6; body.spin *= 0.5;
+        body.vy = Math.abs(body.vy) > 1.2 ? -body.vy * body.restitution : 0;
+        const drag = Math.max(0, 1 - body.friction * step * 8);
+        body.vx *= drag; body.vz *= drag; body.spin *= drag;
         if (body.vy === 0 && Math.hypot(body.vx, body.vz) < 0.05) {
           body.vx = body.vz = body.spin = 0;
           body.sleeping = true;
@@ -268,8 +281,53 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     mesh.receiveShadow = true;
     group.add(mesh);
     objects.add(mesh);
-    bodies.set(mesh, { kind, vx: 0, vy: 0, vz: 0, spin: 0, sleeping: false });
+    bodies.set(mesh, {
+      kind, vx: 0, vy: 0, vz: 0, spin: 0, sleeping: false,
+      mass: 1, gravity: 1, restitution: 0.25, friction: 0.4,
+      enabled: true, force: { x: 0, y: 0, z: 0 }
+    });
     const handle = {
+      physics: (options = {}) => {
+        const body = bodies.get(mesh);
+        if (!body) return false;
+        if (options.mass !== undefined) body.mass = clampNumber(options.mass, 0, 1000, 'physics.mass');
+        if (options.gravity !== undefined) body.gravity = clampNumber(options.gravity, 0, 5, 'physics.gravity');
+        if (options.restitution !== undefined) body.restitution = clampNumber(options.restitution, 0, 1, 'physics.restitution');
+        if (options.friction !== undefined) body.friction = clampNumber(options.friction, 0, 1, 'physics.friction');
+        if (options.enabled !== undefined) body.enabled = Boolean(options.enabled);
+        body.sleeping = false;
+        invalidate();
+        return true;
+      },
+      applyForce: (value = {}) => {
+        const body = bodies.get(mesh);
+        if (!body) return false;
+        const force = vectorValue(value, 'force');
+        body.force.x += force.x; body.force.y += force.y; body.force.z += force.z;
+        body.sleeping = false;
+        return true;
+      },
+      applyImpulse: (value = {}) => {
+        const body = bodies.get(mesh);
+        if (!body) return false;
+        const impulse = vectorValue(value, 'impulse');
+        if (body.mass > 0) {
+          body.vx += impulse.x / body.mass;
+          body.vy += impulse.y / body.mass;
+          body.vz += impulse.z / body.mass;
+        }
+        body.sleeping = false;
+        return true;
+      },
+      velocity: (value) => {
+        const body = bodies.get(mesh);
+        if (!body) return null;
+        if (value === undefined) return { x: body.vx, y: body.vy, z: body.vz };
+        const velocity = vectorValue(value, 'velocity');
+        body.vx = velocity.x; body.vy = velocity.y; body.vz = velocity.z;
+        body.sleeping = false;
+        return true;
+      },
       animate: (properties = {}, options = {}) => {
         const duration = clampNumber(options.duration ?? 1, 0.01, 60, 'animation duration');
         const easing = easingFunctions[options.easing || 'easeInOut'];
@@ -391,6 +449,10 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
           }
           case 'objects.animate': return workerObjects.get(args.id)?.animate(args.properties, args.options);
           case 'objects.stopAnimation': return workerObjects.get(args.id)?.stopAnimation();
+          case 'objects.physics': return workerObjects.get(args.id)?.physics(args.options);
+          case 'objects.applyForce': return workerObjects.get(args.id)?.applyForce(args.force);
+          case 'objects.applyImpulse': return workerObjects.get(args.id)?.applyImpulse(args.impulse);
+          case 'objects.velocity': return workerObjects.get(args.id)?.velocity(args.value);
           case 'objects.move': return workerObjects.get(args.id)?.move(args.position);
           case 'objects.rotate': return workerObjects.get(args.id)?.rotate(args.degrees);
           case 'objects.scale': return workerObjects.get(args.id)?.scale(args.value);
@@ -881,6 +943,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     ['アニメ', "const orb = objects.sphere({ x: 0, y: 1, z: -3 });\nawait orb.animate({ position: { x: 2, y: 1, z: -3 }, rotation: { y: 360 }, scale: 1.5 }, { duration: 2, easing: 'easeInOut' });\n"],
     ['キー入力', "if (await input.isKeyDown('Space')) console.log('Space!');\n"],
     ['UIパネル', "const panel = ui.panel({ title: 'マイゲーム' });\nawait panel.text('スコア: 0');\nawait panel.button('スタート', () => console.log('ゲーム開始！'));\n"],
+    ['物理', "const ball = objects.sphere({ x: 0, y: 3, z: -3 });\nball.physics({ mass: 1, restitution: 0.7, friction: 0.3 });\nball.applyImpulse({ x: 1, y: 3, z: 0 });\n"],
     ['本体API', "const portal = metaroom.plugins.get('portal');\nconsole.log(await portal.area());\n"]
   ]) {
     const chip = makeButton(label, 'rgba(23, 107, 99, 0.35)');
