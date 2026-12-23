@@ -1,0 +1,50 @@
+name: Create release tag
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '公開するバージョン（package.json / src/version.js と一致させる。例: 0.0.1）'
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  create-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Verify version and tag
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          const input = process.env.VERSION_INPUT;
+          if (!/^\\d+\\.\\d+\\.\\d+$/.test(input)) {
+            throw new Error(`不正なバージョン形式です: ${input}`);
+          }
+          const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+          const source = readFileSync('src/version.js', 'utf8');
+          const version = source.match(/export const VERSION = '([^']+)'/)?.[1];
+          if (pkg.version !== input || version !== input) {
+            throw new Error(`入力 ${input} / package.json ${pkg.version} / src/version.js ${version} が一致しません`);
+          }
+          JS
+          if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION_INPUT}" >/dev/null 2>&1; then
+            echo "Tag v${VERSION_INPUT} already exists"
+            exit 1
+          fi
+      - name: Create and push tag
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v${VERSION_INPUT}" -m "Release v${VERSION_INPUT}"
+          git push origin "v${VERSION_INPUT}"
