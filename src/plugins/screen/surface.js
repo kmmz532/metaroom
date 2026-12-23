@@ -747,7 +747,7 @@ export function createScreen(options = {}) {
   const occlusionDirection = new THREE.Vector3();
   const occlusionPlane = new THREE.Plane();
   const occlusionNormal = new THREE.Vector3();
-  const occlusionHits = [];
+  const occlusionIntersection = new THREE.Vector3();
   function updateHtmlOcclusion() {
     if (!currentCamera || !htmlEntries.length) return;
     const now = globalThis.performance?.now?.() ?? Date.now();
@@ -772,7 +772,7 @@ export function createScreen(options = {}) {
       if (!wrapper || wrapper.style.visibility !== 'visible') continue;
       const pw = 640;
       const ph = Math.max(1, Math.round((pw * rect.height * height) / (rect.width * width)));
-      const columns = 24, rows = 14;
+      const columns = 18, rows = 10;
       const commands = [];
       for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) {
         const u = rect.x + (x + 0.5) / columns * rect.width;
@@ -780,7 +780,7 @@ export function createScreen(options = {}) {
         occlusionTarget.set((u - 0.5) * width, (0.5 - v) * height, 0.001).applyMatrix4(root.matrixWorld);
         occlusionDirection.copy(occlusionTarget).sub(occlusionOrigin).normalize();
         occlusionRay.set(occlusionOrigin, occlusionDirection);
-        const panelDistance = occlusionRay.ray.intersectPlane(occlusionPlane, occlusionHits.length ? new THREE.Vector3() : new THREE.Vector3())?.distanceTo(occlusionOrigin) ?? occlusionOrigin.distanceTo(occlusionTarget);
+        const panelDistance = occlusionRay.ray.intersectPlane(occlusionPlane, occlusionIntersection)?.distanceTo(occlusionOrigin) ?? occlusionOrigin.distanceTo(occlusionTarget);
         const hit = occlusionRay.intersectObjects(blockers, false).find((entry) => entry.distance < panelDistance - 0.025);
         if (!hit) {
           const x0 = x * pw / columns, x1 = (x + 1) * pw / columns;
@@ -788,7 +788,14 @@ export function createScreen(options = {}) {
           commands.push(`M${x0} ${y0}H${x1}V${y1}H${x0}Z`);
         }
       }
-      wrapper.style.clipPath = commands.length ? `path("${commands.join(' ')}")` : 'inset(100%)';
+      if (globalThis.CSS?.supports?.('clip-path', 'path("M0 0H1V1Z")')) {
+        wrapper.style.clipPath = commands.length ? `path("${commands.join(' ')}")` : 'inset(100%)';
+      } else if (commands.length !== columns * rows) {
+        // 古いブラウザーでは部分マスクを再現できないため、壁越し表示を優先して防ぐ。
+        wrapper.style.visibility = 'hidden';
+      } else {
+        wrapper.style.clipPath = 'none';
+      }
     }
   }
   function projectHtml() {
