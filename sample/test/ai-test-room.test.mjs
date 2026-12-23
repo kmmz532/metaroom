@@ -5,7 +5,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_AREA, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
 import { ROOMS, roomPoint } from '../rooms/ai-test-room/layout.js';
-import { createCodeLabRuntime, evaluateCodeLabChallenge, getCodeLabErrorLine, getCodeLabCompletions, applyCodeLabEditorKey } from '../rooms/ai-test-room/code-lab.js';
+import { createCodeLabRuntime, evaluateCodeLabChallenge, getCodeLabErrorLine, getCodeLabCompletions, getCodeLabSignatureHelp, highlightCodeLabSyntax, applyCodeLabEditorKey } from '../rooms/ai-test-room/code-lab.js';
 import { createHooks } from '../../src/plugins.js';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
@@ -652,4 +652,25 @@ test('Code Lab missions teach concepts with incomplete starters and useful hints
   assert.equal(evaluateCodeLabChallenge('circle-8', { spheres: 8, spread: 3.6 }).passed, true);
   assert.equal(evaluateCodeLabChallenge('many-10', { objectCount: 10 }).passed, true);
   assert.equal(evaluateCodeLabChallenge('nope', {}).passed, false);
+});
+
+
+test('Code Lab editor offers API completions and signature help', async () => {
+  assert.ok(getCodeLabCompletions('objects.bo').some(item => item.label === 'box'));
+  assert.ok(getCodeLabCompletions('avatar.tu').some(item => item.label === 'turn'));
+  assert.ok(getCodeLabCompletions('Math.co').some(item => item.label === 'cos'));
+  assert.equal(getCodeLabCompletions('objects.unknown').length, 0);
+  assert.match(getCodeLabSignatureHelp('objects.box('), /options/);
+  assert.match(getCodeLabSignatureHelp('avatar.turn('), /degrees/);
+  assert.match(getCodeLabSignatureHelp('input.isKeyDown('), /key/);
+  assert.equal(getCodeLabSignatureHelp('const value = 1;'), null);
+});
+
+test('Code Lab syntax highlighting escapes source and marks JavaScript tokens', async () => {
+  const { html } = { html: highlightCodeLabSyntax('const box = objects.box({ x: 1 }); // <tag>') };
+  assert.match(html, /cl-keyword/);
+  assert.match(html, /cl-api/);
+  assert.match(html, /cl-number/);
+  assert.match(html, /&lt;tag&gt;/);
+  assert.doesNotMatch(html, /<tag>/);
 });
