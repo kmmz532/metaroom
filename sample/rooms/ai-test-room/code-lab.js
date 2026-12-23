@@ -233,6 +233,20 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         mesh.scale.setScalar(s);
         const b = bodies.get(mesh); if (b) b.sleeping = false;
       },
+      color: (value = 0x39d5ff) => { mesh.material.color.set(Number(value)); invalidate(); },
+      opacity: (value = 1) => {
+        const opacity = clampNumber(value, 0, 1, 'opacity');
+        mesh.material.opacity = opacity;
+        mesh.material.transparent = opacity < 1;
+        mesh.material.needsUpdate = true;
+        invalidate();
+      },
+      emissive: (value = 0x000000, intensity = 1) => {
+        mesh.material.emissive.set(Number(value));
+        mesh.material.emissiveIntensity = clampNumber(intensity, 0, 5, 'emissive intensity');
+        invalidate();
+      },
+      visible: (value = true) => { mesh.visible = Boolean(value); invalidate(); },
       remove: () => {
         group.remove(mesh);
         mesh.geometry.dispose();
@@ -286,6 +300,10 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
           case 'objects.move': return workerObjects.get(args.id)?.move(args.position);
           case 'objects.rotate': return workerObjects.get(args.id)?.rotate(args.degrees);
           case 'objects.scale': return workerObjects.get(args.id)?.scale(args.value);
+          case 'objects.color': return workerObjects.get(args.id)?.color(args.value);
+          case 'objects.opacity': return workerObjects.get(args.id)?.opacity(args.value);
+          case 'objects.emissive': return workerObjects.get(args.id)?.emissive(args.value, args.intensity);
+          case 'objects.visible': return workerObjects.get(args.id)?.visible(args.value);
           case 'objects.remove': {
             const handle = workerObjects.get(args.id);
             handle?.remove();
