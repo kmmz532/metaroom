@@ -202,7 +202,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installStudyQuiz(context);
   installSpiQuiz(context);
   installNetworkCampus(context);
-  installCodeLab({ x, z, group, hooks, localPlayer, camera, nameplate, invalidate });
+  installCodeLab({ x, z, group, hooks, host, localPlayer, camera, nameplate, invalidate });
   const casinoShift = -35;
   const casinoContext = {
     ...context,
