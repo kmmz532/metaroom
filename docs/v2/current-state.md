@@ -10,7 +10,7 @@
 | Plugin | `src/plugins.js`：登録、Hook/Filter/Guard/Wrap、依存順、setup、Unload・取り消し、診断（`host.diagnostics()`）。contextは担当API（ui/render/input/player）へ整理済み。`src/plugin-group.js`：PluginGroup Manifest検証、依存解決、共有Plugin参照数、導入失敗時Rollback、Group単位のUninstall | 名前とpayload、実行Scope、Provider契約、資源追跡・例外隔離・非信頼コードの扱いが部分的。PluginGroupは解決済みのローカルPlugin実体を管理する段階で、配布元・署名・Version選択・更新UIは未実装 |
 | 空間・移動 | `src/player/{character,movement,spatial,sitting}.js` と移行後の `src/physics/{collision,collider-query}.js`：歩行・衝突・階段・着席・Surface Query・線分問い合わせ、人とAIで共有するCharacter | 共通の論理Collider/Transform正本、異なる形状・床・到達性の適合試験、物理方式の比較実測 |
 | 操作 | `src/interaction/{actions,geometry,interaction-reach}.js` と `src/player/player-interaction.js`：代表点・明示Shape・距離・自動接近、各種操作登録。移行後は基本遮蔽を候補・接近・実行で確認 | 全対象共通の操作面、形状の所有関係、経路・寿命・Authority再検証は未完成。Shapeは一部対象に導入済み |
-| 遷移 | `src/plugins/portal/`、`sample/main.js`、Which Shoji入口：歩入/操作Portal、場所選択、個別の入退場初期化 | Named Destination・準備/確定/取消・安全復旧の共通契約は未完成。直接World間Handoff/Federationは別課題 |
+| 遷移 | `src/plugins/portal/`（`destinationRef`でDestination解決、失敗時は留まって理由通知）、`sample/navigation.js`（場所メニュー/再スポーン）、sample-worldのゲート到着登録 | 準備/確定/取消の共通化は場所メニュー側のみ。直接World間Handoff/Federationは別課題 |
 | 状態・同期 | SharedStates、StateSync/SharedLocks、ゲームの個別State。V2-05の `WorldRuntime` で基準扉のState/Version・WorldAction検証・確定Eventを実証 | 他の個別Stateの移行、動的ObjectのSnapshot、送信元/権限/Authority、通信競合・再接続の統一契約は未完成 |
 | 保存 | `src/prefs.js`、既存機能ごとの保存、ゲームSnapshot、V2-06の固定Object集合用 `world-snapshot.js` とIndexedDB Store | 基準WorldにSave/Export/Importを実装。基準Worldの再読み込み・複数タブ・Export/ImportはHeadless Chromeで合格。動的Object、Version移行・破損復旧は未検証・未実装 |
 | P2P | `@metaroom/p2p` とmultiplayer Plugin：接続・参加者・アバター・機能ごとの状態同期/ロック | 単一Hostでのv2 WorldAction適合、状態の復元、Host終了方針、通信劣化時の比較実測が必要。Remote Runtime、Sub-Hostは未実装 |

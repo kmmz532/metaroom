@@ -8,6 +8,7 @@ import { createFambiaFactoryRoom, FAMBIA_FACTORY_AREA, FAMBIA_FACTORY_BOUNDS } f
 import fambiaFactory from '../fambia-factory/index.js';
 import portalGate from '../portal-gate/index.js';
 import { resolveRoomPortals } from 'metaroom/plugins/portal/room-portals.js';
+import { createDestinationRegistry } from 'metaroom/world';
 import { LOBBY_PORTALS } from '../../rooms/lobby/portals.js';
 import { GARDEN_PORTALS } from '../../rooms/garden/portals.js';
 import { FAMBIA_FACTORY_PORTALS } from '../../rooms/fambia-factory/portals.js';
@@ -73,7 +74,15 @@ export default function sampleWorld() {
         const { at, rotation } = gates.find((g) => g.id === id);
         return { x: at[0] + Math.sin(rotation) * 1.2, z: at[1] + Math.cos(rotation) * 1.2, facing: rotation };
       };
-      return { roomGroup, gardenGroup, fambiaFactoryRoot, garden, gates, exitOf, seats, surfaceAt, CEILING };
+      // 到着地点は Destination として登録する（V2-04）。ポータルは参照だけを渡し、
+      // 位置・向きはここ（到着側）が決める
+      const destinations = createDestinationRegistry();
+      for (const gate of gates) {
+        destinations.register(
+          { worldId: 'sample', roomId: gate.areas[0], spawnId: `gate:${gate.id}` },
+          () => { const exit = exitOf(gate.id); return { position: [exit.x, 0, exit.z], yaw: exit.facing }; });
+      }
+      return { roomGroup, gardenGroup, fambiaFactoryRoot, garden, gates, exitOf, destinations, seats, surfaceAt, CEILING };
     }
   };
 }

@@ -78,3 +78,43 @@ test('portal approach defaults to 2.5m and uses an explicit per-portal range', (
   long.player.position.z = -3;
   assert.equal(long.portals.approachable().id, 'door');
 });
+
+test('destinationRef は Destination 登録から到着位置と向きを解決する', async () => {
+  const { createDestinationRegistry } = await import('../src/world/destination.js');
+  const destinations = createDestinationRegistry();
+  destinations.register({ worldId: 'w', roomId: 'hall', spawnId: 'gate:door' },
+    () => ({ position: [3, 0, 4], yaw: 1.5 }));
+  const player = { position: vec(0, 0, 0), rotation: { y: 0 } };
+  const portals = createPortals({
+    area: 'room', player: { group: player }, destinations,
+    view: { setYaw: (yaw) => { player.yaw = yaw; } },
+    portals: [{
+      id: 'door', areas: ['room', 'hall'], anchor: { x: 0, z: 0.5 }, teleport: true,
+      destinationRef: () => ({ worldId: 'w', roomId: 'hall', spawnId: 'gate:door' })
+    }]
+  });
+  assert.ok(portals.use('door'));
+  portals.controller.update(0.05);
+  assert.equal(portals.area(), 'hall');
+  assert.deepEqual([player.position.x, player.position.z, player.rotation.y, player.yaw], [3, 4, 1.5, 1.5]);
+});
+
+test('destinationRef が解決できないとその場に留まり portal:failed を通知する', () => {
+  const player = { position: vec(0, 0, 0), rotation: { y: 0 } };
+  const hooks = createHooks();
+  const failed = [];
+  hooks.on('portal:failed', (e) => failed.push(e));
+  const portals = createPortals({
+    area: 'room', player: { group: player }, hooks,
+    portals: [{
+      id: 'door', areas: ['room', 'hall'], anchor: { x: 0, z: 0.5 }, teleport: true,
+      destinationRef: () => ({ worldId: 'w', roomId: 'hall', spawnId: 'missing' })
+    }]
+  });
+  assert.ok(portals.use('door'));
+  portals.controller.update(0.05);
+  assert.equal(portals.area(), 'room');
+  assert.deepEqual([player.position.x, player.position.z], [0, 0]);
+  assert.equal(portals.isUsing(), false);
+  assert.deepEqual(failed, [{ id: 'door', from: 'room', to: 'hall', code: 'no-destination-registry' }]);
+});

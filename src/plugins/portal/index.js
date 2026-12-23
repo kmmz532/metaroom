@@ -7,6 +7,9 @@
 //     anchor: 近づく位置の three.js のオブジェクト（ドアノブなど）/ reach: 使える距離（既定 0.62 m）
 //     name・verb: 操作の案内の文言（文字列か、文字列を返す関数）
 //     destination(from): 通り抜けた先の位置 { x, z }。from は出発したエリア
+//     destinationRef(from): 省略可。Destination { worldId, roomId, spawnId }。options.destinations
+//       （createDestinationRegistry）で解決し、到着位置・向きは登録側が決める。解決できなければ
+//       その場に留まり portal:failed { id, from, to, code } を通知する（destination より優先）
 //     waypoint(from, position, destination): 省略可。次に向かう位置 { x, z }（既定は destination）。
 //       開口部へ斜めに寄るなど、まっすぐ歩けない場合に指定する
 //     canUse(): 省略可。そのときに使えるか
@@ -24,7 +27,7 @@
 //   advanceGait(dt, speed): 歩く動きを進める / speed: 通るときの速さ（既定 1.6 m/s）
 //   actions: false にすると、操作（interactable）を登録しない
 //
-// フック: 判定 portal:use（出入口の id）、通知 portal:enter（{ id, from, to }）
+// フック: 判定 portal:use（出入口の id）、通知 portal:enter（{ id, from, to }）/ portal:failed（{ id, from, to, code }）
 import { wrapAngle } from '../../util.js';
 
 const call = (value) => (typeof value === 'function' ? value() : value);
@@ -39,6 +42,7 @@ export function createPortals({
   advanceGait = () => {},
   speed = 1.6,
   approachRange = 2.5,
+  destinations,
   hooks
 }) {
   let area = initialArea;
@@ -137,11 +141,27 @@ export function createPortals({
         current.phase = 'crossing';
       }
       if (current.phase === 'crossing') {
-        const destination = current.portal.destination(current.from);
+        let destination = current.portal.destination?.(current.from);
+        let arrivalYaw;
+        if (current.portal.destinationRef) {
+          const resolved = destinations?.resolveSync(current.portal.destinationRef(current.from))
+            ?? { ok: false, code: 'no-destination-registry' };
+          const pos = resolved.arrival?.position;
+          destination = Array.isArray(pos) ? { x: pos[0], z: pos[2] } : pos;
+          arrivalYaw = resolved.arrival?.yaw;
+          if (!resolved.ok || !destination || !Number.isFinite(destination.x) || !Number.isFinite(destination.z)) {
+            active = null;
+            hooks?.emit('portal:failed', {
+              id: current.portal.id, from: current.from, to: current.to,
+              code: resolved.ok ? 'invalid-arrival' : resolved.code
+            });
+            return false;
+          }
+        }
         if (current.portal.teleport) {
           player.position.x = destination.x;
           player.position.z = destination.z;
-          const facing = current.portal.facing?.(current.from);
+          const facing = arrivalYaw ?? current.portal.facing?.(current.from);
           if (facing !== undefined) {
             player.rotation.y = facing;
             view.setYaw?.(facing);

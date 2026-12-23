@@ -102,7 +102,7 @@ for (const element of document.querySelectorAll('[data-t-placeholder]'))
   element.placeholder = t(element.dataset.tPlaceholder);
 
 host.use(sampleWorld());
-const { roomGroup, gardenGroup, garden, gates, exitOf, seats, surfaceAt, CEILING } = host.plugins.get('sample-world');
+const { roomGroup, gardenGroup, garden, gates, destinations, seats, surfaceAt, CEILING } = host.plugins.get('sample-world');
 host.use(trolley({ group: gardenGroup }));
 // ---- エモート（emotes プラグイン。メニューから選ぶ） ----
 host.use(emotes());
@@ -166,20 +166,21 @@ host.use(
       isJumping: () => movement.jump.active,
       isProne: () => movement.isProne()
     },
-    portals: gates.map(({ id, pair, areas, gate, name }) => {
-      const other = pair;
-      return {
-        id,
-        areas,
-        anchor: gate,
-        name,
-        reach: 0.5,
-        auto: () => autoPortal,
-        teleport: true,
-        destination: () => exitOf(other),
-        facing: () => exitOf(other).facing
-      };
-    })
+    destinations,
+    portals: gates.map(({ id, pair, areas, gate, name }) => ({
+      id,
+      areas,
+      anchor: gate,
+      name,
+      reach: 0.5,
+      auto: () => autoPortal,
+      teleport: true,
+      destinationRef: () => ({
+        worldId: 'sample',
+        roomId: gates.find((g) => g.id === pair).areas[0],
+        spawnId: `gate:${pair}`
+      })
+    }))
   })
 );
 

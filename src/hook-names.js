@@ -97,6 +97,7 @@ export const KNOWN_HOOKS = new Set([
   'plugin:ready',
   'plugin:unload',
   'portal:enter',
+  'portal:failed',
   'portal:use',
   'registry:object',
   'render:camera',
