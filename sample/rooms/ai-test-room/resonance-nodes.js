@@ -85,6 +85,9 @@ export function createResonanceNodes(THREE, options = {}) {
 
   // Web Audio API（ユーザー操作後に遅延初期化）
   let audioCtx = null;
+  let resumePending = null;
+  let pendingTone = null;
+  let disposed = false;
   const activeVoices = new Set();
   const voiceLimit = 8;
   const voiceGains = new Map();
@@ -99,18 +102,30 @@ export function createResonanceNodes(THREE, options = {}) {
     }
   }
   function playTone(freq, gainValue = 0.06) {
+    if (disposed) return;
     try {
       if (!audioCtx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
         audioCtx = new AudioCtx();
       }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
+      if (audioCtx.state !== 'running') {
+        if (audioCtx.state === 'closed') return;
+        // Keep only the newest note, and never replay a stale autoplay request.
+        pendingTone = { freq, gainValue, time: performance.now() };
+        if (!resumePending) {
+          resumePending = audioCtx.resume().then(() => {
+            const note = pendingTone;
+            pendingTone = null;
+            if (!disposed && note && audioCtx.state === 'running' &&
+                performance.now() - note.time <= 300) {
+              playTone(note.freq, note.gainValue);
+            }
+          }).catch(() => { pendingTone = null; }).finally(() => { resumePending = null; });
+        }
+        return;
       }
-      // Do not queue notes on a suspended clock: they would all sound at once
-      // when autoplay is unlocked, and could exhaust the voice budget.
-      if (audioCtx.state !== 'running') return;
+      pendingTone = null;
 
       if (activeVoices.size >= voiceLimit) {
         // Prefer the visitor's newest note over the quiet tail of the oldest.
@@ -530,6 +545,7 @@ export function createResonanceNodes(THREE, options = {}) {
     loadPhrase,
     hasMemory: slot => Number.isInteger(slot) && Boolean(memories[slot]),
     clearPhrase() {
+      pendingTone = null;
       phrase.length = 0;
       restartEcho();
       for (const node of nodes) {
@@ -558,6 +574,8 @@ export function createResonanceNodes(THREE, options = {}) {
       }));
     },
     dispose() {
+      disposed = true;
+      pendingTone = null;
       baseGeo.dispose();
       baseMat.dispose();
       nodeGeo.dispose();
