@@ -1,7 +1,7 @@
 // metaroom のサンプルの部屋。metaroom の部品だけで、歩ける部屋とプラグインを組み立てる
 import 'metaroom/ui/style.css';
 import './style.css';
-import { createPlayer, createMetaroom } from 'metaroom';
+import { createMetaroom } from 'metaroom';
 import { createSampleNavigation } from './navigation.js';
 import * as THREE from 'three';
 import help from './plugins/help/index.js';
@@ -34,6 +34,7 @@ import audio from 'metaroom/plugins/audio';
 import { lang as paintLang } from 'metaroom/plugins/paint';
 import debug from 'metaroom/plugins/debug';
 import portal from 'metaroom/plugins/portal';
+import playerPlugin from 'metaroom/plugins/player';
 import shaderStyles from 'metaroom/plugins/shaders';
 import worldLink, { lang as worldLinkLang } from 'metaroom/plugins/world-link';
 import nightHotel, { lang as hotelLang } from './plugins/night-hotel/index.js';
@@ -123,7 +124,7 @@ const areaSeats = () => {
 hooks.filter('floor:surface', (surface, { x, z }) =>
   (host.plugins.get('portal')?.area() ?? 'room') === 'room' ? surfaceAt(x, z) : surface
 );
-const me = createPlayer(app, {
+host.use(playerPlugin(app, {
   spawn: SPAWN.toArray(),
   ceiling: CEILING,
   // 歩ける範囲と当たり判定は、上で登録したエリアから決まる
@@ -143,7 +144,8 @@ const me = createPlayer(app, {
     }
   },
   photo: { filePrefix: 'metaroom-sample' }
-});
+}));
+const me = host.plugins.get('player');
 const { avatar, movement, sitState } = me;
 const player = me.group;
 host.registries.register('debug-pick', 'avatar', () => avatar.root);

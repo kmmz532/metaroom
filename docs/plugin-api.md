@@ -118,7 +118,7 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 | `menu.add(group, item)` | アクションメニューに項目を追加する。最上位は `root`。項目の `menu` に別のグループ名を指定すると、そのグループの項目を子の階層に並べる。`order`（既定 50）の順に並ぶ。関数を登録すると、開くたびに呼んで項目を得る。`range: { min, max, step?, value(), onChange(value), format?(value) }` を指定すると、選択後に円周のドラッグで数値を調整できる。`value()` は現在値を返し、`onChange` は範囲内に丸めて刻みに揃えた値を受け取る。矢印キー・Home・Endでも操作できる |
 | `shared.define(key, { read, apply, validate })` | マルチプレイで共有する状態を定義する |
 | `settings.addSection(section)` | 設定画面に節を追加する。`order`（既定 50）の順に並ぶ |
-| `player` | createPlayer の戻り値。createPlayer を呼ぶ前は `undefined` のため、setup の中ではなく、毎フレームの処理などで参照する |
+| `player` | playerプラグイン（または createPlayer）が提供する担当API。提供前は `undefined` のため、setup の中ではなく、毎フレームの処理などで参照する。視点・移動はアバター由来なのでPlugin側に置き、Coreはプラグイン0個でもカメラだけで動く |
 | `ui` | UI担当API（`ui.dialog`・`ui.modal`・`ui.showToast`・`ui.frame`） |
 | `render` | 描画担当API（`render.scene`・`render.camera`・`render.renderer`・`render.lights`・`render.performance`・`render.rendering`）。`rendering` はLoop稼働状態、描画要求、Lease / 予約描画の理由を読む診断用API |
 | `input` | 入力担当API（`input.controls`） |
@@ -458,6 +458,14 @@ context.hooks.filter('object:material', (material, { def }) =>
 字幕は設定画面の「サウンド」で表示する（既定はオフ）。`playSfx`・`playLoop`・参加者の効果音と足音で、言語ファイルに `subtitle.<音の名前>` の文がある音だけを表示する。足音は `subtitle.footstep` とする。`playFootstep` など、`playSfx` を通さずに鳴らす音には `caption(name, { gain, pan })` を呼ぶ。
 
 ## multiplayer プラグイン
+
+`player` はアバター・移動・視点・座るの標準プラグイン（`metaroom/plugins/player`）。optionsは `createPlayer` と同じで、登録すると `context.player` として提供され、`host.plugins.get('player')` がそのAPIになる。外すと `context.player` は取り下げられ、移動・視点も止まる。すでに提供されている状態で登録すると理由付きエラーになる（`createPlayer` 直接呼び出しとの併用不可）。script版などプラグインとして登録しない場合は、従来どおり `createPlayer(app, options)` を直接呼んでも同じ実体になる。
+
+```js
+import player from 'metaroom/plugins/player';
+host.use(player(app, { autoUpdate: true }));
+const me = host.plugins.get('player');
+```
 
 `multiplayer` は、ルームの作成と参加、参加者の表示、アバターの共有、共有状態とロックを扱う。`createPlayer` の後に登録する。アバター・送信する姿勢と動作・座席・エリア・毎フレームの更新は `context.player` と、チャットの表示は `chat` プラグイン（登録済みの場合）と接続する。表示していないエリアにいる参加者は隠す。パネルの参加者の一覧では、参加者ごとに非表示（アバター・名前・吹き出し・足音）とミュート（チャット・効果音・足音）を切り替えられる。部屋にいる間だけ保持する。参加者に近づくと、登録先 `interactable` の操作でパネルのその参加者の行を開く。`hostCharacter(id, read)` は、ホストが動かす、参加者ではない人物（AIの仲間など）を登録する。`read()` はホストで今の `{ position, heading, pose, action }` を返し、いない間は `null` を返す。状態は参加者と同じ形式と検査で送り、ほかの参加者は戻り値の `received()` で最後に届いた状態を得る。人数・一覧・アバターの共有には含めない。全員が同じ `id` で登録する。オプションは `createMultiplayer`（`src/plugins/multiplayer/multiplayer.js` の先頭に一覧がある）と同じとし、指定した項目は既定の動作を置き換える。
 

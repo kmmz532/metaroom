@@ -16,6 +16,7 @@ export { createTranslator, DEFAULT_LOCALE, localeFromLanguage } from './i18n.js'
 export { lang } from './lang/index.js';
 export { createMovement, SPEEDS } from './player/movement.js';
 export { createPlayer } from './player/player.js';
+export { default as playerPlugin } from './plugins/player/index.js';
 export { AVATAR_FILE_ACCEPT, createAvatarLoader } from './avatar/avatar-loader.js';
 export { createDefaultAvatars } from './avatar/default-avatars.js';
 export { installAvatarBar } from './avatar/avatar-bar.js';
