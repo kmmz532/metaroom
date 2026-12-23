@@ -864,6 +864,31 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   addDoc('wait / console', "await wait(秒) で待機。console.log() で実行ログを表示。");
   addDoc('JavaScript', 'const / let / if / else / for / while / function / async / await が使える。配列・Math・文字列も利用可能。');
   addDoc('例', 'objects.sphere({ x: 0, y: 1, z: -3 });');
+  const addDocInsert = (label, code) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = '＋ ' + label;
+    Object.assign(button.style, {
+      display: 'block', width: '100%', margin: '5px 0', padding: '7px',
+      border: '1px solid #426174', borderRadius: '5px',
+      color: '#d9f7ff', background: '#173448', textAlign: 'left',
+      font: '11px ui-monospace, monospace', cursor: 'pointer'
+    });
+    button.addEventListener('pointerdown', event => event.preventDefault());
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      const at = area.selectionStart ?? area.value.length;
+      area.setRangeText(code, at, area.selectionEnd ?? at, 'end');
+      syncDraft();
+      refreshEditorDecorations();
+      area.focus();
+    });
+    docs.append(button);
+  };
+  addDocInsert('箱を作る', "objects.box({ x: 0, y: 0.5, z: -2 });\\n");
+  addDocInsert('球を作る', "objects.sphere({ x: 0, y: 1, z: -3 });\\n");
+  addDocInsert('アバターを歩かせる', 'await avatar.walk(1);\\n');
+  addDocInsert('繰り返し', 'for (let i = 0; i < 5; i++) {\\n  objects.box({ x: i, y: 0.5, z: -3 });\\n}\\n');
   docsHologram.setContent({ padding: 0.04, gap: 0.02, elements: [
     { type: 'html', element: docs, safety: false, interactive: true, height: 0.94 }
   ] });
