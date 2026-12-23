@@ -34,7 +34,12 @@ const trackUiOperation = (promise) => {
   return promise;
 };
 const waitForUiOperations = async () => {
-  while (pendingUiOperations.size) await Promise.all([...pendingUiOperations]);
+  let failure;
+  while (pendingUiOperations.size) {
+    const results = await Promise.allSettled([...pendingUiOperations]);
+    failure ??= results.find((result) => result.status === 'rejected')?.reason;
+  }
+  if (failure) throw failure;
 };
 let nextUiCallback = 0;
 let nextPanelId = 0;
