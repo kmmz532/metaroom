@@ -55,3 +55,19 @@ for (let i = 0; i < 8; i++) {
 ```
 
 オブジェクトハンドルは `color(hex)` / `opacity(0..1)` / `emissive(hex, intensity)` / `visible(boolean)` も提供する。例えば `const orb = objects.sphere(); await orb.emissive(0x44aaff, 2); await orb.opacity(0.6);` のように、生成した物の見た目を実行中に変更できる。
+
+### Metaroom本体APIへのアクセス
+
+Code Labには `metaroom` ブリッジも用意している。`metaroom.plugins.get('プラグインID')` で本体のPlugin APIを取得し、そのメソッドを呼び出せる。引数と戻り値はWorkerとのメッセージで受け渡すため、プレーンな値・配列・オブジェクトを使うAPIが適している。Three.jsのMeshや関数など、複雑なオブジェクトを直接Workerへ返す用途には使えない。
+
+```js
+// 例: portal Pluginのarea APIを呼び出す
+const portal = metaroom.plugins.get('portal');
+const currentArea = await portal.area();
+console.log('現在のエリア:', currentArea);
+
+// 同じ呼び出しを汎用形式でも書ける
+const area = await metaroom.call('portal', 'area');
+```
+
+本体APIの一覧と各メソッドの引数は、各PluginのAPI定義を参照すること。既存の `avatar` / `objects` / `wait` は初心者向けのCode Lab専用APIとして引き続き利用できる。
