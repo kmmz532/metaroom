@@ -12,6 +12,38 @@ export const lang = { ja_jp, en_us };
 const TRACK_Z = -30;
 const TRACK_HALF = 6;
 const SPEED = 1.2;
+const WHEEL_RADIUS = 0.17;
+
+// 車輪の側面テクスチャ。無地の円柱だと回っているか分からないので、
+// リム・スポーク・ハブを描き、1本だけ色を変えて回転が見えるようにする。
+function wheelFaceTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const c = size / 2;
+  ctx.fillStyle = '#3c4048';
+  ctx.beginPath(); ctx.arc(c, c, c, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#23262c';
+  ctx.beginPath(); ctx.arc(c, c, c * 0.82, 0, Math.PI * 2); ctx.fill();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    ctx.strokeStyle = i === 0 ? '#f4bd68' : '#9aa1ad';
+    ctx.lineWidth = size * 0.09;
+    ctx.beginPath();
+    ctx.moveTo(c, c);
+    ctx.lineTo(c + Math.cos(a) * c * 0.8, c + Math.sin(a) * c * 0.8);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#c8ced8';
+  ctx.beginPath(); ctx.arc(c, c, c * 0.24, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#3c4048';
+  ctx.beginPath(); ctx.arc(c, c, c * 0.1, 0, Math.PI * 2); ctx.fill();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
 
 export default function trolley({ group }) {
   return {
@@ -45,12 +77,21 @@ export default function trolley({ group }) {
       box(cart, wood, 0.08, 0.45, 1.05, 0.72, 0.68, 0);
       box(cart, darkWood, 0.55, 0.08, 0.95, -0.35, 0.62, 0);
       box(cart, darkWood, 0.08, 0.5, 0.95, -0.62, 0.9, 0);
+      const wheelFace = new THREE.MeshStandardMaterial({ map: wheelFaceTexture(), metalness: 0.5, roughness: 0.45 });
+      const wheelSide = new THREE.MeshStandardMaterial({ color: 0x3c4048, metalness: 0.7, roughness: 0.4 });
+      const wheels = [];
       for (const [x, z] of [[-0.55, -0.35], [0.55, -0.35], [-0.55, 0.35], [0.55, 0.35]]) {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.07, 20), metal);
-        wheel.rotation.x = Math.PI / 2;
-        wheel.position.set(x, 0.17, z);
+        // ジオメトリ側で軸をz方向へ倒しておくと、mesh.rotation.z が
+        // そのまま車軸まわりの回転になる。
+        const geo = new THREE.CylinderGeometry(WHEEL_RADIUS, WHEEL_RADIUS, 0.07, 24);
+        geo.rotateX(Math.PI / 2);
+        const wheel = new THREE.Mesh(geo, [wheelSide, wheelFace, wheelFace]);
+        wheel.position.set(x, WHEEL_RADIUS, z);
         cart.add(wheel);
+        wheels.push(wheel);
       }
+      // 移動量ぶん転がす（符号: +xへ進むと車輪は時計回り = rotation.z減少）
+      const rollWheels = dx => { for (const wheel of wheels) wheel.rotation.z -= dx / WHEEL_RADIUS; };
       group.add(cart);
       // 2人分の座席（横並び、前向き）。車体と一緒に動く
       const cartSeats = [-0.24, 0.24].map((dz, i) => {
@@ -107,9 +148,11 @@ export default function trolley({ group }) {
       });
       context.hooks.on('frame', dt => {
         if (!running) return;
+        const beforeX = cart.position.x;
         cart.position.x += dir * SPEED * dt;
         if (cart.position.x > TRACK_HALF) { cart.position.x = TRACK_HALF; dir = -1; }
         if (cart.position.x < -TRACK_HALF) { cart.position.x = -TRACK_HALF; dir = 1; }
+        rollWheels(cart.position.x - beforeX);
         for (const { seat } of cartSeats)
           seat.attachment.localYaw = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         context.invalidate();
@@ -120,10 +163,10 @@ export default function trolley({ group }) {
       });
       context.shared.define('trolley', {
         read: () => ({ running, x: cart.position.x, dir }),
-        apply: value => { toggleRunning = value.running; cart.position.x = value.x; dir = value.dir; drive(); },
+        apply: value => { toggleRunning = value.running; rollWheels(value.x - cart.position.x); cart.position.x = value.x; dir = value.dir; drive(); },
         validate: v => v && typeof v.running === 'boolean' && Number.isFinite(v.x) && (v.dir === 1 || v.dir === -1)
       });
-      return { isRunning: () => running, position: () => cart.position.x };
+      return { isRunning: () => running, position: () => cart.position.x, wheelAngle: () => wheels[0].rotation.z };
     }
   };
 }

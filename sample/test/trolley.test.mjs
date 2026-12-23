@@ -52,6 +52,8 @@ test('座っている間、歩行入力の前後でトロッコが進み、入�
   assert.equal(api.isRunning(), true);
   hooks.on.get('frame')(1);
   assert.ok(api.position() > -6);
+  // 車輪は移動量ぶん転がる（前進で角度が減る）
+  assert.ok(Math.abs(api.wheelAngle() + 1.2 / 0.17) < 1e-9);
   // スティックを戻すと止まる
   move({ forward: 0, right: 0 });
   assert.equal(api.isRunning(), false);
