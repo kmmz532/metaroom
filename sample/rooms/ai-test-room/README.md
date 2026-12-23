@@ -60,6 +60,14 @@ for (let i = 0; i < 8; i++) {
 
 `ui.panel({ title, x, y, z, width, height })` でワールド内に操作パネルを作成できる。座標はCode Labの位置を基準とした相対値。パネルには `await panel.text('スコア: 0')` で文字、`await panel.button('スタート', () => { ... })` でボタンを追加する。ボタンのコールバックはWorker内で実行される。`panel.clear()` / `panel.remove()` で内容消去・パネル削除ができる。1回の実行で最大8パネル、各パネル8要素まで。
 
+```js
+const panel = ui.panel({ title: 'マイゲーム' });
+await panel.text('スコア: 0');
+await panel.button('スタート', () => console.log('ゲーム開始！'));
+```
+
+プログラムが完了しても、パネルが残っている間はボタンを操作できる。次のコードを実行すると前の実行で作ったUIパネルは片付けられる。
+
 オブジェクトハンドルは `color(hex)` / `opacity(0..1)` / `emissive(hex, intensity)` / `visible(boolean)` / `animate(properties, options)` / `stopAnimation()` も提供する。`animate` は `position`（絶対座標）、`rotation`（度）、`scale` を `duration` 秒で補間し、`easing` は `linear` / `easeIn` / `easeOut` / `easeInOut`、`loop` と `yoyo` にも対応する。例えば `const orb = objects.sphere(); await orb.emissive(0x44aaff, 2); await orb.opacity(0.6);` のように、生成した物の見た目を実行中に変更できる。
 
 ### Metaroom本体APIへのアクセス
