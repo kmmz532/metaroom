@@ -1027,6 +1027,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     output.textContent = '実行ログ\n';
     statusLine.textContent = '実行中…';
     status('実行中…');
+    if (challengeIndex >= 0) runtime.objects.clear();
     const error = await runtime.run(draft.code, { onLog: ({ level, text }) => {
       const prefix = level === 'log' || level === 'info' ? '' : '[' + level.toUpperCase() + '] ';
       const lines = (output.textContent + prefix + text + '\n').split('\n');
@@ -1049,7 +1050,6 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     }
     status(message);
     if (!error && challengeIndex >= 0) {
-      runtime.objects.clear();
       statusLine.textContent = '物が落ち着くのを待って判定します…';
       const judgedChallenge = challengeIndex;
       setTimeout(() => {
