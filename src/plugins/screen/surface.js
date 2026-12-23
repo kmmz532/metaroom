@@ -18,8 +18,15 @@
 //
 // 要素は text / button / row / column / spacer / divider / video / html。
 // video は video要素・MediaStream・URL文字列を canvas へ描く（fit: cover/contain）。
-// html は DOM要素か https URL（iframe）を要素の矩形へ射影して重ねる入口で、
-// 既存 screen の showElement/showUrl と同じ考え方を区画単位にしたもの。
+// html は DOM要素・HTML文字列・URL（iframe）を要素の矩形へ射影して重ねる
+// 入口で、既存 screen の showElement/showUrl と同じ考え方を区画単位にしたもの。
+// safety は既定 true: iframe は sandbox（スクリプト実行なし）で開き、
+// DOM要素は複製して script・イベント属性・javascript: URL等を取り除く。
+// その分スクリプトが要るページや生きたDOM要素は動かない。自由度が要る
+// ときだけ safety: false で対策を外す（信頼できる内容だけに使うこと）。
+// 名前は safety: sandbox は iframe の仕組み名でDOM側の対策まで指せず、
+// safe は形容詞で何が起きるか曖昧、trusted は内容への信頼を表し
+// true で対策が外れる向きが逆になるため。
 // 選択肢のような特定用途の概念は持たない。ボタンは各自 onClick を持ち、
 // id 文字列を解釈して振り分ける形にはしない。
 //
@@ -49,7 +56,7 @@ const ELEMENT_KEYS = {
   spacer: COMMON_KEYS,
   divider: [...COMMON_KEYS, 'color'],
   video: [...COMMON_KEYS, 'source', 'label', 'fit', 'onClick', 'disabled'],
-  html: [...COMMON_KEYS, 'element', 'url', 'label', 'interactive', 'onClick', 'disabled']
+  html: [...COMMON_KEYS, 'element', 'html', 'url', 'safety', 'label', 'interactive', 'onClick', 'disabled']
 };
 const STYLE_KEYS = ['fill', 'stroke', 'color', 'fontScale', 'radius'];
 const OPTION_KEYS = ['group', 'position', 'rotationY', 'width', 'height', 'hooks',
@@ -60,6 +67,37 @@ function rejectUnknownKeys(object, allowed, what) {
   for (const key of Object.keys(object))
     if (!allowed.includes(key))
       throw new Error(`screen: unknown ${what} key ${key}, allowed: ${allowed.join('/')}`);
+}
+
+// safety: true でDOM要素を複製して危険な部分を取り除く。元の要素は触らない。
+// script・埋め込み・フォーム送信・イベント属性・実行系URLを落とし、
+// 入れ子の iframe には sandbox を強制する。複製なので、元の要素の
+// その後の変更やイベントリスナーは反映されない（それが要るなら safety: false）。
+const UNSAFE_TAGS = new Set(['script', 'object', 'embed', 'base', 'form', 'meta', 'link', 'title']);
+export function sanitizeHtmlNode(node) {
+  const clone = node.cloneNode ? node.cloneNode(true) : node;
+  const walk = (current) => {
+    for (const child of [...(current.children ?? [])]) {
+      if (UNSAFE_TAGS.has(String(child.tagName ?? '').toLowerCase())) { child.remove?.(); continue; }
+      walk(child);
+    }
+    for (const attr of [...(current.attributes ?? [])]) {
+      const name = String(attr.name).toLowerCase();
+      const value = String(attr.value ?? '').trim().toLowerCase();
+      if (name.startsWith('on') || name === 'srcdoc' ||
+          (['href', 'src', 'action', 'xlink:href'].includes(name) &&
+            /^(javascript|vbscript|data\s*:\s*text\/html)/.test(value)))
+        current.removeAttribute?.(attr.name);
+    }
+    if (String(current.tagName ?? '').toLowerCase() === 'iframe')
+      current.setAttribute?.('sandbox', '');
+  };
+  if (UNSAFE_TAGS.has(String(clone.tagName ?? '').toLowerCase())) {
+    const empty = document.createElement('div');
+    return empty;
+  }
+  walk(clone);
+  return clone;
 }
 
 function normalizeElement(element, path, ids) {
@@ -165,16 +203,26 @@ function normalizeElement(element, path, ids) {
     Object.assign(out, { source: element.source, label: element.label ?? null, fit,
       onClick: element.onClick ?? null, disabled: element.disabled === true });
   } else if (out.type === 'html') {
-    if (!element.element && !element.url)
-      throw new Error(`screen: html element ${path} needs an element or a url`);
-    if (element.url !== undefined) {
-      let ok = false;
-      try { ok = new URL(element.url).protocol === 'https:'; } catch { ok = false; }
-      if (!ok) throw new Error(`screen: html element ${path} url must be https, got ${element.url}`);
+    const safety = element.safety ?? true;
+    if (typeof safety !== 'boolean')
+      throw new Error(`screen: html element ${path} safety must be true or false, got ${element.safety}`);
+    const sources = ['element', 'html', 'url'].filter((key) => element[key] !== undefined && element[key] !== null);
+    if (sources.length !== 1)
+      throw new Error(`screen: html element ${path} needs exactly one of element, html or url`);
+    if (element.html !== undefined && element.html !== null && typeof element.html !== 'string')
+      throw new Error(`screen: html element ${path} html must be a string`);
+    if (element.url !== undefined && element.url !== null) {
+      let protocol = null;
+      try { protocol = new URL(element.url).protocol; } catch { protocol = null; }
+      // safety 時は https のみ。false でも javascript: 等の実行系は受けない。
+      const allowed = safety ? ['https:'] : ['https:', 'http:'];
+      if (!allowed.includes(protocol))
+        throw new Error(`screen: html element ${path} url must be ${safety ? 'https' : 'http or https'}, got ${element.url}`);
     }
     if (element.onClick !== undefined && element.onClick !== null && typeof element.onClick !== 'function')
       throw new Error(`screen: html element ${path} onClick must be a function`);
-    Object.assign(out, { element: element.element ?? null, url: element.url ?? null,
+    Object.assign(out, { element: element.element ?? null, html: element.html ?? null,
+      url: element.url ?? null, safety,
       label: element.label ?? null, interactive: element.interactive === true,
       onClick: element.onClick ?? null, disabled: element.disabled === true });
   } else if (out.type === 'divider') {
@@ -536,7 +584,7 @@ export function createScreen(options = {}) {
   // 消えた区画の動画・DOMは後始末する。キーは source/element/url。
   const resources = new Map();
   const resourceKey = (element) => element.type === 'video'
-    ? ['video', element.source] : ['html', element.element ?? element.url];
+    ? ['video', element.source] : ['html', element.element ?? element.html ?? element.url];
   function makeResource(element) {
     if (element.type === 'video') {
       let video = element.source;
@@ -582,8 +630,18 @@ export function createScreen(options = {}) {
     if (!node) {
       node = document.createElement('iframe');
       owned = true;
-      node.src = element.url;
-      node.setAttribute?.('allow', 'fullscreen');
+      if (element.safety) {
+        // 空の sandbox = スクリプト・同一オリジン・フォーム・ポップアップ等を全て禁止。
+        node.setAttribute?.('sandbox', '');
+        node.setAttribute?.('referrerpolicy', 'no-referrer');
+      } else {
+        node.setAttribute?.('allow', 'fullscreen');
+      }
+      if (element.html !== null && element.html !== undefined) node.srcdoc = element.html;
+      else node.src = element.url;
+    } else if (element.safety) {
+      node = sanitizeHtmlNode(node);
+      owned = true;
     }
     const wrapper = document.createElement('div');
     wrapper.className = 'metaroom-screen-element';
@@ -595,7 +653,7 @@ export function createScreen(options = {}) {
     if (node.style) Object.assign(node.style, { width: '100%', height: '100%', border: '0' });
     wrapper.append?.(node);
     document.body?.append?.(wrapper);
-    return { wrapper, node, dispose() { wrapper.remove?.(); if (!owned && node.remove) node.remove(); } };
+    return { wrapper, node, safety: element.safety, dispose() { wrapper.remove?.(); if (!owned && node.remove) node.remove(); } };
   }
   // videoメッシュを区画へ合わせる。coverはテクスチャの切り取り、containは
   // メッシュ自体を映像の縦横比に縮める。映像の大きさが判明したら1回だけ直す。
@@ -646,6 +704,10 @@ export function createScreen(options = {}) {
       byIdentity.set(identity, element);
       let mine = resources.get(kind);
       if (!mine) resources.set(kind, mine = new Map());
+      // safety を切り替えたら作り直す（sandbox の付け外しは再読み込みが要る）。
+      if (mine.has(identity) && element.type === 'html' && mine.get(identity).safety !== element.safety) {
+        mine.get(identity).dispose(); mine.delete(identity);
+      }
       if (!mine.has(identity)) mine.set(identity, makeResource(element));
       if (element.type === 'video') placeVideo(mine.get(identity), element, rect);
     }
