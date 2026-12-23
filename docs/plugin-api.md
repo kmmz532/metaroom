@@ -2,6 +2,8 @@
 
 metaroom の機能は、プラグインから登録（register）とフック（hook）を通して拡張する。プラグインはコアの内部を直接 import せず、`setup` に渡される context だけを使用する。
 
+公開APIの安定性は名前ごとに決まっている。`Metaroom.apiStability('createPlayer')` のように引ける（`stable` / `experimental`、入口に無い名前は `internal` で互換性は保証しない）。分類の正本は `src/api-stability.js` で、入口から出る名前が未分類だとテストが落ちる。`experimental` を使う場合は版を固定すること（[版の指定](script-tag.md)）。
+
 ## プラグインの形式
 
 ```js

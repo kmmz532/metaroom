@@ -10,6 +10,7 @@ export {
 } from './plugins.js';
 export { createMetaroom } from './app.js';
 export { COMMIT, VERSION, VERSION_INFO, VERSION_LABEL } from './version.js';
+export { API_STABILITY, apiStability } from './api-stability.js';
 export { colliderFromObject } from './world/collider.js';
 export { fetchJson, loadPluginConfig, mergeConfig } from './config.js';
 export { createTranslator, DEFAULT_LOCALE, localeFromLanguage } from './i18n.js';

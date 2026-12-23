@@ -1,6 +1,6 @@
 # V2以降の互換性と更新
 
-**方針・候補（未実装）**。現行からv2へのAPI互換破壊は許容する。v2以降はRoom / World / Plugin制作者が更新に追従しやすくしつつ、Coreの再設計・最適化を妨げない。全バージョン・全Pluginの無変更動作を保証する方針ではない。互換性のための新しい仕組みを増やすより、Coreとデフォルト付属Pluginの変更が既存コンテンツへ波及しない構造を優先する。
+**方針（安定性区分は実装済み、残りは候補）**。現行からv2へのAPI互換破壊は許容する。v2以降はRoom / World / Plugin制作者が更新に追従しやすくしつつ、Coreの再設計・最適化を妨げない。全バージョン・全Pluginの無変更動作を保証する方針ではない。互換性のための新しい仕組みを増やすより、Coreとデフォルト付属Pluginの変更が既存コンテンツへ波及しない構造を優先する。
 
 ## 1. 何を安定させるか
 
@@ -16,14 +16,14 @@
 | Experimental | 試作中のAPI・Hook・Provider。変更・削除を許容し、安定APIとの差を公開する。 |
 | Internal | Coreの実装、内部Hook、内部ファイル、私的State。参照できる場合も互換性を保証しない。高度なPatchingも原則この扱い。 |
 
-現行の割り当て（候補、V2-09）: Stable候補は `createMetaroom` / `createPlayer`、WorldRuntime・WorldAction・Snapshot、共有endpoint、Manifest検査。Experimentalは基準Worldの共有接続（`?share=*`）と診断API。Internalは `src/` 配下の個別モジュール直接import（package exportsの `./*`）で、互換性を保証しない。
+現行の割り当て（V2-09、実施済み）: 入口（`src/index.js` とscript版）から出る全名前を `src/api-stability.js` で stable / experimental に分類し、未分類の公開はテストで弾く。`apiStability(name)` で引ける。Internalは `src/` 配下の個別モジュール直接import（package exportsの `./*`）で、互換性を保証しない。基準Worldの共有接続（`?share=*`）と診断APIは experimental 扱い。
 
 Stableの候補はRoom / Object登録、IDによる状態参照、WorldAction / Interaction、Portal Destination、基本Event、登録解除、必要な表示・UI Providerの入口。契約を先に小さく実証し、便利そうな内部関数をすべて安定化しない。APIの名前を維持しても挙動が変われば実質的に破壊となる（例: 操作距離の基準、座標系、Event順、非同期化）。ただし不正操作・データ損失・脆弱性を生む動作まで維持しない。
 
 ### 現行との違い
 
 - package.jsonの `./*` exportで内部モジュールまでimportできる。例えばWhich Shojiは `metaroom/static-batch.js` やUI内部モジュール、他SampleのAPI/実装を直接参照する。
-- `src/plugins.js` は `id`、`requires`、`setup`、登録解除とAPI参照を提供するが、version範囲や安定性の契約は統一されていない。contextはservicesも継承し、scene/player等の実装へ手軽にアクセスできる。
+- `src/plugins.js` は `id`、`requires`、`setup`、登録解除とAPI参照を提供し、Manifestのversion範囲検査と安定性区分は入った。contextは担当API（`context.ui` / `context.render` / `context.input` / `context.player`）へ整理済みで、内部項目は出さない。
 - 保存Versionが付く個別機能はあるが、共通のWorld/Pluginデータ移行は未完成。
 
 v2では公開入口を限定し、内部アクセスは明示的な非保証区分にする。動的拡張やThree.js直接利用を禁止するわけではない。描画専用拡張はRenderer固有APIに依存してよいが、論理Worldの永続データやルールまで特定Rendererに依存させない。Sample専用実装を横断してimportする場合も、それが再利用を想定した契約か、単なる内部共有かを区別する。

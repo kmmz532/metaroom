@@ -55,7 +55,7 @@ Metaroom は、ブラウザーだけで利用できることを維持する。�
 
 現在のコードには、Three.js の Scene / Object3D を中心にしたワールド構築、`object-type` / `object-trait` / `object` / `room` / `area` の登録機構、キャラクター生成関数、P2P の状態同期・ロックがある。
 
-一方、現時点で汎用的な `WorldObject` / `Entity` クラス階層、Component Runtime、ワールド全体の Command 実行基盤、LocalWorldServer / RemoteWorldServer は存在しない。既存の `object-trait` は将来の Component と同じものとして扱わない。
+`WorldObject` / `Entity` クラス階層（`src/world/world-object.js`、座席・colliderはObject所有）は実装済み。一方、Component Runtime、ワールド全体の Command 実行基盤、LocalWorldServer / RemoteWorldServer は存在しない。既存の `object-trait` は将来の Component と同じものとして扱わない。
 
 現在の P2P ホストは、参加者状態の中継、共有状態の同期、ロック、検証の一部を担う。しかし、全オブジェクトのシミュレーションや全ゲームルールを一元的に実行する権威サーバーではない。
 
