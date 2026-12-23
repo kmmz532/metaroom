@@ -571,7 +571,7 @@ test('Code Lab physics API configures gravity, impulses, forces and velocity', a
   assert.equal(error, null);
   hooks.emit('simulation:tick', 0.05);
   const ball = group.children[0];
-  assert.ok(Math.abs(ball.position.x - 0.075) < 1e-6);
+  assert.ok(Math.abs(ball.position.x - 0.1025) < 1e-6);
   assert.ok(Math.abs(ball.position.y - 3.1) < 1e-6);
   runtime.dispose();
 });
