@@ -95,20 +95,39 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
       ctx.strokeRect(12, 12, w - 24, h - 24);
       ctx.save();
       ctx.translate(w / 2, h / 2 - 12);
-      for (let i = 0; i < 7; i++) {
-        ctx.strokeStyle = i % 2 ? '#527c91' : '#a18c65';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 90 + i * 34, 30 + i * 13, i * Math.PI / 7 + variant * 0.4, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      for (let i = 0; i < 65; i++) {
-        const angle = i * 2.399963;
-        const radius = 20 + Math.sqrt(i / 65) * 205 * (variant === 1 ? 0.65 + 0.35 * Math.cos(angle * 5) : variant === 2 ? 0.8 + 0.2 * Math.sin(i * 0.7) : 1);
-        ctx.fillStyle = i % 5 === 0 ? '#f5dc75' : '#cfe8ff';
-        ctx.beginPath();
-        ctx.arc(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.76, i % 5 === 0 ? 4 : 2, 0, Math.PI * 2);
-        ctx.fill();
+      if (variant === 2) {
+        // Two coherent point sources: sample the summed wave amplitude.
+        for (let py = -180; py <= 180; py += 6) {
+          for (let px = -300; px <= 300; px += 6) {
+            const amplitude = (Math.cos(Math.hypot(px + 105, py) * 0.095) +
+              Math.cos(Math.hypot(px - 105, py) * 0.095)) / 2;
+            const intensity = amplitude * amplitude;
+            ctx.fillStyle = `rgba(111, 211, 224, ${intensity * 0.85})`;
+            ctx.fillRect(px, py, 5, 5);
+          }
+        }
+        for (const sourceX of [-105, 105]) {
+          ctx.fillStyle = '#f5dc75';
+          ctx.beginPath();
+          ctx.arc(sourceX, 0, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        for (let i = 0; i < 7; i++) {
+          ctx.strokeStyle = i % 2 ? '#527c91' : '#a18c65';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 90 + i * 34, 30 + i * 13, i * Math.PI / 7 + variant * 0.4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        for (let i = 0; i < 65; i++) {
+          const angle = i * 2.399963;
+          const radius = 20 + Math.sqrt(i / 65) * 205 * (variant === 1 ? 0.65 + 0.35 * Math.cos(angle * 5) : 1);
+          ctx.fillStyle = i % 5 === 0 ? '#f5dc75' : '#cfe8ff';
+          ctx.beginPath();
+          ctx.arc(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.76, i % 5 === 0 ? 4 : 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.restore();
       ctx.fillStyle = '#cfe8ff';
