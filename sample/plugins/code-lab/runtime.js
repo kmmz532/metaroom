@@ -478,18 +478,23 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       this.objects.clear();
     },
     dispose() {
-      this.stop();
-      if (activeWorker) { activeWorker.terminate(); activeWorker = null; }
+      const cleanup = (operation) => { try { operation(); } catch {} };
+      cleanup(() => this.stop());
+      if (activeWorker) {
+        const worker = activeWorker;
+        activeWorker = null;
+        cleanup(() => worker.terminate());
+      }
       if (workerTimeout !== null) clearTimeout(workerTimeout);
       workerTimeout = null;
-      this.objects.clear();
-      offMove?.();
-      offTick?.();
-      globalThis.removeEventListener?.('keydown', onKeyDown);
-      globalThis.removeEventListener?.('keyup', onKeyUp);
-      globalThis.removeEventListener?.('blur', onWindowBlur);
+      cleanup(() => this.objects.clear());
+      cleanup(() => offMove?.());
+      cleanup(() => offTick?.());
+      cleanup(() => globalThis.removeEventListener?.('keydown', onKeyDown));
+      cleanup(() => globalThis.removeEventListener?.('keyup', onKeyUp));
+      cleanup(() => globalThis.removeEventListener?.('blur', onWindowBlur));
       pressedKeys.clear();
-      uiHost?.dispose?.();
+      cleanup(() => uiHost?.dispose?.());
     },
     get running() { return running; },
     get objectCount() { return objects.size; },
