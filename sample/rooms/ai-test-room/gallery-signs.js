@@ -134,6 +134,37 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
       }
     }));
   }
+  // A complementary botanical artwork above the opposite entrance frieze.
+  // The branching pattern is generated once, with no frame-time work.
+  const botanicalTexture = canvasTexture(768, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#182b38';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#8ab8c1';
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.strokeStyle = '#9ab58a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(28, 64);
+    ctx.lineTo(w - 28, 64);
+    ctx.stroke();
+    for (let i = 0; i < 13; i++) {
+      const px = 48 + i * 56;
+      const side = i % 2 === 0 ? -1 : 1;
+      ctx.beginPath();
+      ctx.moveTo(px, 64);
+      ctx.quadraticCurveTo(px + 12, 64 + side * 28, px + 36, 64 + side * 32);
+      ctx.stroke();
+      ctx.fillStyle = '#b6c99d';
+      ctx.beginPath();
+      ctx.ellipse(px + 30, 64 + side * 26, 13, 5, side * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+  const botanicalPanel = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.4),
+    new THREE.MeshBasicMaterial({ map: botanicalTexture }));
+  botanicalPanel.position.set(x - 3.8, 2.72, z + 5.82);
+  botanicalPanel.rotation.y = Math.PI;
+  group.add(botanicalPanel);
   // A welcome inscription above the botanical frieze, clear of the portal.
   const welcomeTexture = canvasTexture(768, 128, (ctx, w, h) => {
     ctx.fillStyle = '#182b38';
