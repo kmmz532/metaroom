@@ -56,11 +56,11 @@ test('Code Lab editor auto-pairs brackets and quotes, skips closing pairs and in
   assert.equal(quote.selectionStart, 13);
   const block = createArea('if (true) {}', 11);
   press(block, 'Enter');
-  assert.equal(block.value, 'if (true) {\\n  \\n}');
+  assert.equal(block.value, 'if (true) {\n  \n}');
   assert.equal(block.selectionStart, 14);
   const nested = createArea('  work();', 9);
   press(nested, 'Enter');
-  assert.equal(nested.value, '  work();\\n  ');
+  assert.equal(nested.value, '  work();\n  ');
 });
 
 test('Code Lab completion suggests available APIs and filters by typed prefix', () => {
@@ -68,7 +68,8 @@ test('Code Lab completion suggests available APIs and filters by typed prefix', 
   assert.deepEqual(getCodeLabCompletions('avatar.w', 8).map(item => item.label), ['walk']);
   assert.ok(getCodeLabCompletions('con', 3).some(item => item.label === 'const'));
 });
-\ntest('Code Lab maps generated worker stack traces to editor source lines', () => {
+
+test('Code Lab maps generated worker stack traces to editor source lines', () => {
   assert.equal(getCodeLabErrorLine({ stack: 'Error: boom\n    at eval (metaroom-code-lab-user.js:5:9)' }), 2);
   assert.equal(getCodeLabErrorLine({ stack: 'Error: boom\n    at eval (<anonymous>:7:2)' }), 4);
   assert.equal(getCodeLabErrorLine(new Error('no stack location')), null);
