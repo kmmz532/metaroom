@@ -64,8 +64,8 @@ export default function videoPlayer() {
         screens.setOperationClip(operating.id, null);
         operating.exit.remove();
         if (operating.position) {
-          context.camera.position.copy(operating.position);
-          context.camera.quaternion.copy(operating.rotation);
+          context.render.camera.position.copy(operating.position);
+          context.render.camera.quaternion.copy(operating.rotation);
         }
         const id = operating.id;
         operating = null;
@@ -258,7 +258,7 @@ export default function videoPlayer() {
         const wrapper = screen?.element?.wrapper;
         if (wrapper) {
           exitOperation();
-          const camera = context.camera;
+          const camera = context.render.camera;
           const target = screen.mesh.getWorldPosition(new THREE.Vector3());
           const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(screen.mesh.getWorldQuaternion(new THREE.Quaternion()));
           const tan = Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV() / 2));
@@ -313,7 +313,7 @@ export default function videoPlayer() {
       const pointer = new THREE.Vector2();
       function opaqueHit(hit, screen) {
         if (hit.object === screen.mesh || !isShown(hit.object)) return false;
-        if (!hit.object.isMesh || !context.camera.layers.test(hit.object.layers)) return false;
+        if (!hit.object.isMesh || !context.render.camera.layers.test(hit.object.layers)) return false;
         const material = Array.isArray(hit.object.material)
           ? hit.object.material[hit.face?.materialIndex ?? 0] : hit.object.material;
         return !!material && material.visible !== false && material.depthWrite !== false &&
@@ -327,7 +327,7 @@ export default function videoPlayer() {
       }
       context.hooks.filter('input:primary-start', (handled, event) => {
         if (operating) return true;
-        if (handled || dialog.isOpen?.() || !context.camera) return handled;
+        if (handled || dialog.isOpen?.() || !context.render.camera) return handled;
         if (document.pointerLockElement) pointer.set(0, 0);
         else {
           const rect = event.target?.getBoundingClientRect?.();
@@ -335,7 +335,7 @@ export default function videoPlayer() {
           pointer.set((event.clientX - rect.left) / rect.width * 2 - 1,
             1 - (event.clientY - rect.top) / rect.height * 2);
         }
-        ray.setFromCamera(pointer, context.camera);
+        ray.setFromCamera(pointer, context.render.camera);
         const candidates = screens.ids().map(id => screens.get(id))
           .filter(screen => screen?.element?.interactive && isShown(screen.mesh));
         const hit = ray.intersectObjects(candidates.map(screen => screen.mesh), false)[0];

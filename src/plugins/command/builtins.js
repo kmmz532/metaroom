@@ -6,7 +6,7 @@ export function registerBuiltins(context, add, list) {
   const options = (ids) => ids.map((id) => ({ id, description: '' }));
   const allow = (id) => context.hooks.applyFilters('input:command', true, id) !== false;
   const runControl = (id, reply) => {
-    if (!allow(id) || !context.controls?.run(id)) unavailable(reply);
+    if (!allow(id) || !context.input.controls?.run(id)) unavailable(reply);
   };
   const register = (id, run, extra = {}) => add(id, { description: t('command.' + id), run, ...extra });
 
@@ -61,7 +61,7 @@ export function registerBuiltins(context, add, list) {
     reply(t('command.speedValue', { value: movement.SPEED_LEVELS[movement.state.speedLevel].label }));
   }, { acceptsArgs: true, suggest: speedOptions });
   register('topbar', (args, { reply }) => {
-    const frame = context.frame;
+    const frame = context.ui.frame;
     if (!frame?.topBarMode) return unavailable(reply);
     const mode = args.toLowerCase();
     if (mode) {

@@ -16,7 +16,7 @@ export default function sampleWorld() {
   return {
     id: 'sample-world',
     setup(context) {
-      const { t, scene, host } = context;
+      const { t, render: { scene } } = context;
       // ---- 描画 ----
       // 天井からの光は、影を付ける見た目（shaders プラグイン）のときだけ点ける
       const ceilingLight = new THREE.DirectionalLight(0xffffff, 0);
@@ -36,18 +36,18 @@ export default function sampleWorld() {
       // ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 48 m × 奥行き 48 m） ----
       const garden = installGarden(context, gardenGroup);
       // Register factory definitions before constructing the room that consumes them.
-      host.use(fambiaFactory());
+      context.use(fambiaFactory());
       const fambiaFactoryWorld = createFambiaFactoryRoom(fambiaFactoryRoot, context);
       fambiaFactoryRoot.visible = false;
 
       // ---- エリア（歩ける空間。createPlayer が今いるエリアの範囲にプレイヤーとカメラを収める） ----
-      host.registries.register('area', FAMBIA_FACTORY_AREA, {
+      context.register('area', FAMBIA_FACTORY_AREA, {
         bounds: FAMBIA_FACTORY_BOUNDS,
         group: fambiaFactoryRoot,
         colliders: () => fambiaFactoryWorld.colliders,
         supports: () => fambiaFactoryWorld.supports
       });
-      host.registries.register('area', 'room', {
+      context.register('area', 'room', {
         bounds: { minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF },
         group: roomGroup,
         camera: { bounds: { minX: -HALF, maxX: HALF, minZ: -HALF - 0.65, maxZ: HALF } },
@@ -58,9 +58,9 @@ export default function sampleWorld() {
       // ---- ポータル（各部屋の宣言を対にして、移動先は自動で決まる） ----
       const gates = resolveRoomPortals([...LOBBY_PORTALS, ...GARDEN_PORTALS, ...FAMBIA_FACTORY_PORTALS])
         .map((gate) => ({ ...gate, name: gate.name ?? t(gate.nameKey) }));
-      host.use(portalGate({ showView: loadPref('sample:portal-view', true, (value) => typeof value === 'boolean') }));
+      context.use(portalGate({ showView: loadPref('sample:portal-view', true, (value) => typeof value === 'boolean') }));
       for (const def of gates) {
-        def.gate = host.plugins.get('portal-gate').create({
+        def.gate = context.plugin('portal-gate').create({
           color: def.color, view: def.view, sign: { name: def.name, note: t('sample.portal.to') }
         });
         def.gate.position.set(def.at[0], 0, def.at[1]);

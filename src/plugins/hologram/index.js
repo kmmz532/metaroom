@@ -39,7 +39,7 @@ export default function hologram(options = {}) {
   return {
     id,
     setup(context) {
-      const api = createHologram({ hooks: context.hooks, camera: context.camera ?? null, ...rest });
+      const api = createHologram({ hooks: context.hooks, camera: context.render.camera ?? null, ...rest });
       context.onDispose?.(() => api.dispose());
       return api;
     }

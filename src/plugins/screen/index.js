@@ -9,7 +9,7 @@
 //     キャンバスの背景は透明にしておく
 //
 // options
-//   camera: 射影に使うカメラ（既定は context.camera）/ container: ページの要素を置く場所（既定は document.body）
+//   camera: 射影に使うカメラ（既定は context.render.camera）/ container: ページの要素を置く場所（既定は document.body）
 //   sharedUrls: true にすると、showUrl で開いた URL と、clear で閉じたことを参加者と共有する（キーは screen.<物の id>.url）
 // 要素を貼れる表示面は surface.js の createScreen（text/button/row/column/
 // video/html 等をレイアウトして1枚に貼る）。ホログラムはその派生。
@@ -311,10 +311,10 @@ export default function screen(options = {}) {
   return {
     id: 'screen',
     setup(context) {
-      const api = createScreens({ camera: context.camera, hooks: context.hooks, ...options });
+      const api = createScreens({ camera: context.render.camera, hooks: context.hooks, ...options });
       // 要素を貼れる表示面（空中・物体表面どちらでも）。ホログラムはこの派生。
       api.createSurface = (surfaceOptions = {}) => createScreen({
-        hooks: context.hooks, camera: context.camera ?? null, ...surfaceOptions
+        hooks: context.hooks, camera: context.render.camera ?? null, ...surfaceOptions
       });
       const currentUrl = (id) => api.get(id)?.url ?? null;
       context.register('object-trait', 'screen', {
@@ -364,7 +364,7 @@ export default function screen(options = {}) {
           lastResolutionChange = -Infinity;
           if (screen) api.setOperationClip(screen.id, 'inset(100%)');
         }
-        if (!screen || !context.renderer || context.renderer.getContext().isContextLost()) {
+        if (!screen || !context.render.renderer || context.render.renderer.getContext().isContextLost()) {
           if (screen) api.setOperationClip(screen.id, 'inset(100%)');
           generation++;
           capture?.dispose();
@@ -397,7 +397,7 @@ export default function screen(options = {}) {
         const sizeKey = maskWidth + ':' + maskHeight;
         if (captureSize !== sizeKey && !capture?.pending) {
           capture?.dispose();
-          capture = createVisibilityCapture(context.renderer, maskWidth, maskHeight);
+          capture = createVisibilityCapture(context.render.renderer, maskWidth, maskHeight);
           captureSize = sizeKey;
         }
         if (!capture) return draw();

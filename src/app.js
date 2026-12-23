@@ -561,25 +561,18 @@ export function createMetaroom({
     get activeHookDetails() { return activeContinuousHookDetails(); }
   });
   Object.assign(services, {
-    // dialog/modal/showToastはUI担当のAPIとしてまとめる（context.ui）
-    ui: { dialog, modal, showToast },
-    frame,
-    scene,
-    lights,
-    camera,
-    renderer,
-    controls,
-    renderScheduler,
+    // 実体は担当ごとにまとめる。context直下には契約（登録・購読・言語など）だけを置く
+    ui: { dialog, modal, showToast, frame },
+    render: { scene, lights, camera, renderer, performance: monitor, rendering: metaroomRendering() },
+    input: { controls },
+    debug: { setActive: (value) => { debugActive = Boolean(value); monitor.setDetailedEnabled(debugActive); monitor.skip(); } },
     invalidate,
     keepRendering,
     scheduleAt,
     scheduleIn,
-    host,
+    // 以下はcontextへ出さない内部項目（plugins.jsが公開項目だけを選ぶ）
     settingsUi: settings,
-    menuUi: menu,
-    performance: monitor,
-    rendering: metaroomRendering(),
-    setDebugActive: (value) => { debugActive = Boolean(value); monitor.setDetailedEnabled(debugActive); monitor.skip(); }
+    menuUi: menu
   });
 
   const metaroom = {
@@ -674,8 +667,12 @@ export function createMetaroom({
       if (failures.length) throw new AggregateError(failures, 'Metaroom app disposal was incomplete');
       return true;
     },
-    // プラグインの context に機能を追加する（createPlayer が player を渡すなど）。この後に使うプラグインから見える
+    // プラグインの context に機能を追加する（createPlayer が player を渡すなど）。
+    // 既存の公開項目を黙って上書きしない。nullを渡すと取り下げになる
     provide: (name, value) => {
+      if (typeof name !== 'string' || !name) throw new Error('provide: name が必要です');
+      if (value != null && services[name] != null && services[name] !== value)
+        throw new Error(`provide: ${name} はすでに提供されています`);
       services[name] = value;
     }
   };

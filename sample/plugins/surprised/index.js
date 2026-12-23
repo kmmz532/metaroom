@@ -45,7 +45,7 @@ export default function surprised({ player }) {
         previous=getCustomExpression();time=0;apply();
         if(getActiveExpression()!==CUSTOM_EXPRESSION)setExpression(CUSTOM_EXPRESSION);
       }
-      const breath = () => context.controls.run('surpriseBreath');
+      const breath = () => context.input.controls.run('surpriseBreath');
       const gaze=()=>isActive()?.8:0;
       context.hooks.on('player:update',dt=>{
         if(previous!==null&&!isActive()){

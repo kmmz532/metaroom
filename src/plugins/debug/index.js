@@ -39,14 +39,12 @@ export default function debug({ log: sharedLog = null } = {}) {
     setup(context) {
       context.defineRegistry('debug-bar');
       context.defineRegistry('debug-pick');
-      const { t, renderer, scene, ui: { showToast } } = context;
+      const { t, render: { renderer, scene, performance: monitor, rendering }, ui: { showToast } } = context;
       const log = sharedLog ?? createDebugLog({ renderer });
-      const { performance: monitor } = context;
-      const rendering = context.rendering;
       let enabled = DEBUG_ENABLED && Boolean(monitor);
       let panelPreference = enabled;
       let panel = null;
-      const setEnabled = value => { panelPreference = enabled = Boolean(value); savePref('debug-panel', enabled); log.enabled = enabled; context.setDebugActive(enabled); if (panel) panel.style.display = enabled ? '' : 'none'; };
+      const setEnabled = value => { panelPreference = enabled = Boolean(value); savePref('debug-panel', enabled); log.enabled = enabled; context.debug.setActive(enabled); if (panel) panel.style.display = enabled ? '' : 'none'; };
       context.settings.addSection({ id: 'debug', order: 999, label: t('metaroom.debug.settings'), items: () => [
         { type: 'toggle', label: t('metaroom.debug.panel'), value: () => panelPreference, set: setEnabled },
         { type: 'button', label: t('metaroom.debug.clearCache'), button: t('metaroom.debug.clearCache'),
@@ -71,11 +69,11 @@ export default function debug({ log: sharedLog = null } = {}) {
       };
       const portalAreaVisibility = () => {
         const portal = context.plugin('portal', { optional: true });
-        const registries = context.host?.registries;
-        if (!portal || !registries?.has('area')) return null;
+        const areas = context.registry('area');
+        if (!portal || areas.entries().length === 0) return null;
         const currentId = portal.area();
         return measurePortalAreaCandidates({
-          areas: registries.of('area').entries(),
+          areas: areas.entries(),
           portals: portal.list(),
           currentId,
           nextId: portal.current()?.to ?? currentId
@@ -129,7 +127,7 @@ export default function debug({ log: sharedLog = null } = {}) {
         if (done || !enabled) return done;
         for (const [, root] of context.registry('debug-pick').entries()) {
           const object = root();
-          if (object) pickObject({ root: object, camera: context.camera, event, log, showToast, t });
+          if (object) pickObject({ root: object, camera: context.render.camera, event, log, showToast, t });
         }
         return true;
       });

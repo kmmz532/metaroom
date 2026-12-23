@@ -91,7 +91,7 @@ export default function whichShoji() {
       roomCount.textContent = '/ ' + daijiNumber(ROOM_COUNT);
       progressNumber.append(roomName, roomCount);
       let images = {}, drawn = null;
-      const drawItems = () => drawn ??= createItemThumbnails(context.renderer, SHOJI_ITEMS).then(urls => { images = urls; });
+      const drawItems = () => drawn ??= createItemThumbnails(context.render.renderer, SHOJI_ITEMS).then(urls => { images = urls; });
       const objectivePanel = document.createElement('div'); objectivePanel.className = 'night-hotel-objective';
       const progressRule = document.createElement('p'); objectivePanel.append(progressRule);
       const guide = document.createElement('div'); guide.className = 'night-hotel-guide'; guide.hidden = true;
@@ -625,7 +625,7 @@ export default function whichShoji() {
       const originalRotation = new THREE.Quaternion();
       hooks.filter('render:frame', (draw, renderCamera) => () => {
         if (!active() || !run || reducedMotion.matches || ledger.active() || context.ui.modal.isOpen() ||
-            player.photo.state.active || context.renderer.xr?.isPresenting || (localFailure() && !spectating())) return draw();
+            player.photo.state.active || context.render.renderer.xr?.isPresenting || (localFailure() && !spectating())) return draw();
         const watched = spectating() ? spectatorTarget() : null;
         const strength = shojiVibration(run.encounter, watched ? world.roomAt(watched.position) : currentRoom());
         if (!strength || !renderCamera?.quaternion) return draw();

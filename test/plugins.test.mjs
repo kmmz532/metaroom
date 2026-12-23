@@ -21,7 +21,7 @@ test('a stale unregister function never removes a new registration of the same v
 });
 
 test('プラグインの setup に context を渡し、戻り値を保持する', () => {
-  const host = createPluginHost({ scene: 'scene' });
+  const host = createPluginHost({ render: { scene: 'scene' }, measure: () => {}, settingsUi: {}, menuUi: {} });
   let received;
   host.use({
     id: 'sample',
@@ -30,7 +30,11 @@ test('プラグインの setup に context を渡し、戻り値を保持する'
       return { value: 1 };
     }
   });
-  assert.equal(received.scene, 'scene');
+  assert.equal(received.render.scene, 'scene');
+  assert.equal(received.measure, undefined, 'internal services do not leak into context');
+  assert.equal(received.settingsUi, undefined);
+  assert.equal(received.menuUi, undefined);
+  assert.equal(received.host, undefined);
   assert.deepEqual(host.plugins.get('sample'), { value: 1 });
 });
 
@@ -432,17 +436,44 @@ test('hooks.wrap via plugin context is restored on unload', () => {
   assert.equal(obj.f, original);
 });
 
-test('no plugin uses the removed context.on/emit/app/dialog/showToast/modal entries', async () => {
+test('no plugin uses the removed flat context entries (including destructuring)', async () => {
   const { readdir, readFile } = await import('node:fs/promises');
+  const flat = 'on|emit|app|dialog|showToast|modal|frame|scene|camera|renderer|controls|rendering|host|performance|setDebugActive';
   const stale = [];
   for (const root of ['src', 'sample']) {
     for (const entry of await readdir(root, { recursive: true })) {
       if (!/\.(js|md)$/.test(entry)) continue;
       const text = await readFile(`${root}/${entry}`, 'utf8');
-      if (/context\.(on|emit|app|dialog|showToast|modal)\b/.test(text)) stale.push(`${root}/${entry}`);
+      if (new RegExp(`context\\.(${flat})\\b`).test(text)) stale.push(`${root}/${entry} (context.<name>)`);
+      // setup({ dialog }) / const { scene } = context のような分割代入の取り残しも拾う。
+      // ui: { dialog } のような担当API経由は対象外
+      for (const match of text.matchAll(/(?:setup\(\{|=\s*context\b[^;]*?\{)([^}]*)\}/g)) {
+        if (match[1].includes(': {')) continue;
+        if (new RegExp(`\\b(${flat})\\b`).test(match[1])) stale.push(`${root}/${entry} (destructured: ${match[1].trim()})`);
+      }
+      for (const match of text.matchAll(/const \{([^}]*)\} = context/g)) {
+        if (match[1].includes(': {')) continue;
+        if (new RegExp(`\\b(${flat})\\b`).test(match[1])) stale.push(`${root}/${entry} (destructured: ${match[1].trim()})`);
+      }
     }
   }
   assert.deepEqual(stale, []);
+});
+
+test('context exposes late-provided player and diagnostics report readiness', async () => {
+  const services = {};
+  const host = createPluginHost(services);
+  let received;
+  let release;
+  host.use({ id: 'early', setup(context) { received = context; } });
+  host.use({ id: 'slow', setup: () => new Promise((resolve) => { release = () => resolve({ ok: true }); }) });
+  assert.equal(received.player, undefined);
+  services.player = { name: 'p' };
+  assert.equal(received.player.name, 'p', 'player provided after setup is visible');
+  assert.equal(host.diagnostics().find((row) => row.id === 'slow').ready, false);
+  release();
+  await host.ready();
+  assert.equal(host.diagnostics().find((row) => row.id === 'slow').ready, true);
 });
 
 test('every hook name used in src/sample is registered in hook-names', async () => {

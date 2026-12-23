@@ -34,7 +34,7 @@ export default function mirror({ quality: initial, distance = 12, prefPrefix = '
     id: 'mirror',
     lang,
     setup(context) {
-      const { renderer, scene, hooks, t } = context;
+      const { render: { renderer, scene }, hooks, t } = context;
       const key = `${prefPrefix}mirror-quality`;
       const setting = choicePref({
         hooks,

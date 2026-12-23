@@ -54,7 +54,7 @@ export default function avatarExportForVrc({ player: { avatar } }) {
   return {
     id: 'avatar-export-for-vrc',
     requires: ['avatar-customize'],
-    setup({ t, menu, dialog }) {
+    setup({ t, menu, ui: { dialog } }) {
       const text = (key) => t(`avatarExportForVrc.${key}`);
       function open() {
         if (!supported(avatar)) return false;

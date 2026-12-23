@@ -119,7 +119,10 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 | `shared.define(key, { read, apply, validate })` | マルチプレイで共有する状態を定義する |
 | `settings.addSection(section)` | 設定画面に節を追加する。`order`（既定 50）の順に並ぶ |
 | `player` | createPlayer の戻り値。createPlayer を呼ぶ前は `undefined` のため、setup の中ではなく、毎フレームの処理などで参照する |
-| そのほか | `t`・`assets`・`shaders`・`ui`（`ui.dialog`・`ui.modal`・`ui.showToast`）・`frame`・`scene`・`camera`・`renderer`・`controls`・`rendering`。`rendering` はLoop稼働状態、描画要求、Lease / 予約描画の理由を読む診断用API。アプリは createMetaroom の戻り値の `provide(name, value)` で項目を追加できる |
+| `ui` | UI担当API（`ui.dialog`・`ui.modal`・`ui.showToast`・`ui.frame`） |
+| `render` | 描画担当API（`render.scene`・`render.camera`・`render.renderer`・`render.lights`・`render.performance`・`render.rendering`）。`rendering` はLoop稼働状態、描画要求、Lease / 予約描画の理由を読む診断用API |
+| `input` | 入力担当API（`input.controls`） |
+| そのほか | `t`・`addLang`・`assets`・`shaders`・`version`・`debug.setActive`。アプリは createMetaroom の戻り値の `provide(name, value)` で項目を追加できる。既存項目の上書きは例外とし、`null` で取り下げる |
 
 ### フレーム更新Hookとオンデマンド描画
 
@@ -748,14 +751,14 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 
 ### 上部ツールバーの表示方法
 
-設定「上部のバー」の既定値は「自動」である。マウス操作では画面の上端へ移動したときに、タッチ操作では起動直後と上端のつまみを押したときに表示し、タッチ操作では4秒間触れないと非表示にする。「常に表示」では固定表示とし、バーの下端の位置をCSS変数 `--top-bar-inset` に設定する（それ以外では `0px`）。「非表示」では上端のつまみも含めて表示せず、アクションメニューの「設定」から変更する。プログラムからは `context.frame.topBarMode()` と `context.frame.setTopBarMode('auto' | 'always' | 'hidden')` を使用する。
+設定「上部のバー」の既定値は「自動」である。マウス操作では画面の上端へ移動したときに、タッチ操作では起動直後と上端のつまみを押したときに表示し、タッチ操作では4秒間触れないと非表示にする。「常に表示」では固定表示とし、バーの下端の位置をCSS変数 `--top-bar-inset` に設定する（それ以外では `0px`）。「非表示」では上端のつまみも含めて表示せず、アクションメニューの「設定」から変更する。プログラムからは `context.ui.frame.topBarMode()` と `context.ui.frame.setTopBarMode('auto' | 'always' | 'hidden')` を使用する。
 
 ### 上部ツールバーの一時非表示
 
-`context.frame.suppressTopBar()` は端末やポインターの種類によらず上部バーを非表示にし、解除関数を返す。複数のプラグインが抑止している場合はすべてが解除されるまで非表示を維持する。退出時や `context.onDispose` で解除する。通知・下部の操作ボタンは対象外。`suppressTopBar({ allowHover: true })` ならマウスで上端に移動したときの表示は維持し、タッチ端末では非表示にする。従来の `hideTopBar()` はマウスによる一時表示を閉じるだけで、継続的な抑止は行わない。
+`context.ui.frame.suppressTopBar()` は端末やポインターの種類によらず上部バーを非表示にし、解除関数を返す。複数のプラグインが抑止している場合はすべてが解除されるまで非表示を維持する。退出時や `context.onDispose` で解除する。通知・下部の操作ボタンは対象外。`suppressTopBar({ allowHover: true })` ならマウスで上端に移動したときの表示は維持し、タッチ端末では非表示にする。従来の `hideTopBar()` はマウスによる一時表示を閉じるだけで、継続的な抑止は行わない。
 
 ```js
-const release = context.frame.suppressTopBar();
+const release = context.ui.frame.suppressTopBar();
 context.onDispose(release);
 ```
 

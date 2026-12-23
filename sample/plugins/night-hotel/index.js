@@ -54,7 +54,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
     requires: ['portal', 'audio', 'multiplayer'],
     optional: ['ai-companion', 'command'],
     setup(context) {
-      const { scene, player, hooks, t, camera } = context;
+      const { render: { scene, camera }, player, hooks, t } = context;
       const portal = context.plugin('portal');
       const mp = context.plugin('multiplayer');
       const sound = createHotelSound(context.plugin('audio'));
@@ -159,7 +159,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const forward = new THREE.Vector3();
       let savedMark = '';
 
-      const ui = createHotelHud(t, context.renderer, { press: (index) => selectSlot(index) });
+      const ui = createHotelHud(t, context.render.renderer, { press: (index) => selectSlot(index) });
       const {hud,title,retry,result:resultButton} = ui;
       document.body.append(hud);
       const staminaMeter = createStaminaMeter(hud.querySelector('.night-hotel-inventory'), t('hotel.stamina'));
@@ -290,7 +290,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (!inHotel() || spectating() || !isShopRoom(localRoom?.number)) return;
         if (!goodsRequested) {
           goodsRequested = true;
-          createItemThumbnails(context.renderer, ['battery','glowstick','lockpick','lighter','watch','salt','bandage'].map((kind) => [kind, () => displayModel(kind)]))
+          createItemThumbnails(context.render.renderer, ['battery','glowstick','lockpick','lighter','watch','salt','bandage'].map((kind) => [kind, () => displayModel(kind)]))
             .then((images) => { goodsImages = images; if (context.ui.dialog.isDialogOpen('night-hotel-shop')) openShop(); });
         }
         const focused = document.activeElement?.closest?.('.hotel-shop-goods button');
@@ -345,7 +345,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (event.button !== 0 || event.pointerType === 'touch' || context.ui.modal.isOpen() || context.menu.state.open || player.photo.state.active || travel || pending || (inHotel() && spectating())) return;
         const now = performance.now();
         if (now - lastKnock < 250) return;
-        const canvas = context.renderer.domElement;
+        const canvas = context.render.renderer.domElement;
         const rect = canvas.getBoundingClientRect();
         const pointer = document.pointerLockElement === canvas ? new THREE.Vector2() : new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1, 1-(event.clientY-rect.top)/rect.height*2);
         const doors = inHotel() ? rooms.flatMap(room => room ? [room.door, room.rear, ...(room.decoys ?? [room.decoy]), ...(room.sideDoors ?? [])] : []) : entrances.filter(entry => entry.area === portal.area()).map(entry => entry.gate);
@@ -600,7 +600,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       function beginView() {
         if (savedView) return;
         savedView = true;
-        context.frame.hideTopBar();
+        context.ui.frame.hideTopBar();
         if (player.photo.state.active) player.photo.toggle();
         atmosphere.enter();
         hud.hidden = false;
@@ -1222,7 +1222,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const runHotelCommand = (id, reply) => {
           if (!inHotel() || spectating() || localHidden || hideMotion || travel ||
               context.ui.modal.isOpen() || terminal(snapshot.phase) ||
-              !hooks.applyFilters('input:command', true, id) || !context.controls.run(id)) {
+              !hooks.applyFilters('input:command', true, id) || !context.input.controls.run(id)) {
             reply(t('command.unavailable'));
           }
         };

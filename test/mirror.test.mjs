@@ -22,7 +22,7 @@ function setup() {
     setRenderTarget() {},
     render: () => drawn.push(root.visible)
   };
-  const host = createPluginHost({ scene, renderer, t: (key) => key, player: { avatar: { root }, firstPerson: () => true } });
+  const host = createPluginHost({ render: { scene, renderer }, t: (key) => key, player: { avatar: { root }, firstPerson: () => true } });
   host.use(mirror({ quality: 'standard' }));
   const api = host.plugins.get('mirror');
   const group = api.create({ width: 1, height: 2 });

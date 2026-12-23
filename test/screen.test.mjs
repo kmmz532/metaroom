@@ -28,7 +28,7 @@ afterEach(() => Object.assign(globalThis, saved));
 
 const setup = () => {
   const camera = new THREE.PerspectiveCamera();
-  const host = createPluginHost({ camera });
+  const host = createPluginHost({ render: { camera } });
   host.use(screen({ sharedUrls: true }));
   const object = new THREE.Group();
   const apply = host.registries.of('object-trait').get('screen').apply;

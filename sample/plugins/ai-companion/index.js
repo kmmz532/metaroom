@@ -234,10 +234,10 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
         const fearFace = createFearFace();
         const made = createBody({
           id: ID,
-          scene: context.scene,
-          camera: context.camera,
+          scene: context.render.scene,
+          camera: context.render.camera,
           player,
-          renderer: context.renderer,
+          renderer: context.render.renderer,
           models,
           appearance,
           // ゲームが、動作（action）に合う表情 { expression, face } を返す

@@ -22,8 +22,8 @@ export default function multiplayer(options = {}) {
       const chat = context.plugin('chat', { optional: true });
       const { update, updateNetwork, ...api } = createMultiplayer({
         t: context.t,
-        scene: context.scene,
-        camera: context.camera,
+        scene: context.render.scene,
+        camera: context.render.camera,
         player: player.group,
         ...playerOptions(player),
         chat: chat && {

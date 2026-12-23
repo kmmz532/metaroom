@@ -361,6 +361,7 @@ export function createPluginHost(services = {}) {
   };
   const records = new Map(); // プラグインの id → { requires, disposers }
   const pending = [];
+  const pendingIds = new Set();
   let disposed = false;
 
   const createContext = (id) => {
@@ -388,8 +389,14 @@ export function createPluginHost(services = {}) {
         ...options,
         owner: id
       });
-    // services は後から追加されることがある（createPlayer の player など）ため、コピーせずに参照する
-    return Object.assign(Object.create(services), {
+    // servicesのうち公開項目だけをcontextへ出す。内部項目（measure・settingsUi・menuUi）は漏らさない。
+    // 後から追加される項目（createPlayer の player など）も見えるよう、値ではなくgetterで参照する
+    const INTERNAL_SERVICES = new Set(['measure', 'settingsUi', 'menuUi', 'keepRendering', 'invalidate', 'scheduleAt', 'scheduleIn']);
+    const publicServices = {};
+    const names = new Set(['t', 'addLang', 'assets', 'shaders', 'version', 'ui', 'render', 'input', 'debug', 'player',
+      ...Object.keys(services).filter((name) => !INTERNAL_SERVICES.has(name))]);
+    for (const name of names) Object.defineProperty(publicServices, name, { enumerable: true, get: () => services[name] });
+    return Object.assign(publicServices, {
       id,
       // Rendering activity is owned by the host. A plugin's continuous lease is
       // automatically released when the plugin is unloaded.
@@ -485,7 +492,8 @@ export function createPluginHost(services = {}) {
     };
     if (typeof result?.then === 'function') {
       host.plugins.set(id, {});
-      pending.push(result.then(ready, fail));
+      pendingIds.add(id);
+      pending.push(result.then(ready, fail).finally(() => pendingIds.delete(id)));
     } else ready(result);
     return host;
   };
@@ -496,7 +504,8 @@ export function createPluginHost(services = {}) {
     requires: [...record.requires],
     manifestVersion: record.manifest?.version ?? null,
     apiRange: record.manifest?.requires?.metaroomApi ?? null,
-    registrations: record.disposers.length
+    registrations: record.disposers.length,
+    ready: !pendingIds.has(id)
   }));
 
 

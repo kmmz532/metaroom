@@ -48,7 +48,7 @@ export default function emoteCustomize({ player, storageKey = 'emote-custom' }) 
           dialog,
           t,
           hooks,
-          canvas: context.renderer.domElement,
+          canvas: context.render.renderer.domElement,
           player,
           rotate,
           draft,

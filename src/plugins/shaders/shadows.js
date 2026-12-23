@@ -24,7 +24,7 @@ export function createShadows(
   context,
   { ambient: ambientScale, direct: directScale, size: baseSize, blur, range: getRange = () => DEFAULT_SHADOW_RANGE }
 ) {
-  const { renderer, scene } = context;
+  const { render: { renderer, scene } } = context;
   let direct = null;
   const ambient = [];
   for (const light of scene.children) {
