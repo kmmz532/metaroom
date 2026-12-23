@@ -71,7 +71,9 @@ app.hooks.filter('player:colliders', (list) => [...list, Metaroom.colliderFromOb
 `colliderFromObject(object, { top: false })` で乗れない壁に、
 `{ margin: 0.05 }` で少し広げられる。動く足場や扉は
 `colliderFromObject(door, { follow: true })` で、メッシュの動きに
-当たり判定が追従する（作り直し不要）。
+当たり判定が追従する（作り直し不要）。`topY` を持つコライダーは
+乗れる面としても扱われるので、この登録だけで箱や台座の上に
+ジャンプして乗れる（0.12m以下の段差は歩いたまま上がれる）。
 
 ## topbar（標準HUD）の見た目
 
@@ -92,6 +94,10 @@ URL に版や日付を付ける（例: `metaroom.min.js?v=20261223`。CSSも同�
 
 VRMのURLを直接指定できる。`createPlayer` の `avatar.defaultModels` に
 `[{ id, name, height, url }]` を渡す（先頭が初期のアバター）。
+読み込みは `createPlayer` が自動で始める（`avatar: { restore: false }` で止め、
+`player.avatar.restore()` を自分で呼ぶ形にもできる）。読み込み中は
+`player.avatar.isLoading()` が true、表示できたら `player.avatar.modelId` に
+モデルの id が入る（読み込み前は null）。
 
 ```html
 <script>

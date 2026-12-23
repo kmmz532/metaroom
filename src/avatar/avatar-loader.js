@@ -641,8 +641,10 @@ export function createAvatarLoader({
   }
 
   // 保管したアバターを復元する。なければ標準のモデルを表示する（レガシーアバターを選んでいるときを除く）
+  let restoreStarted = false;
   async function restore() {
-    if (disposed) return;
+    if (disposed || restoreStarted) return;
+    restoreStarted = true;
     if (await loadCarriedFiles() || disposed) return;
     if (carriedChoice) avatarSession?.clear();
     else if (!(await loadCarried()) && !disposed) await restoreSession();
@@ -835,7 +837,7 @@ export function createAvatarLoader({
     reset,
     cycleClothTexture,
     togglePart,
-    hasSource: (root) => sources.has(root),
+    hasSource: (root = state.root) => sources.has(root),
     sourceIdentity,
     // マルチプレイの共有で、パーツの表示状態や衣装の切り替え候補を送るために使用する
     partTargets: () => parts.map((part) => part.target),

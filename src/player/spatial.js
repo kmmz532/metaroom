@@ -33,6 +33,16 @@ function heightAt(position, support) {
   return Number.isFinite(value) ? value : null;
 }
 
+// topY を持つコライダーは乗れる面でもある。supports に自動で含める
+// （同じ箱が両方に登録されていても重複させない）
+export function withColliderSupports(supports, colliders) {
+  const list = [...supports];
+  const seen = new Set(list);
+  for (const c of colliders)
+    if (c && Number.isFinite(c.topY) && !seen.has(c)) { seen.add(c); list.push(c); }
+  return list;
+}
+
 export function createSpatialQuery({
   actor = null,
   supports = () => [],

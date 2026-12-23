@@ -4,6 +4,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { colliderFromObject } from '../src/world/collider.js';
 import { ensureTouchControls } from '../src/input/touch-controls.js';
+import { withColliderSupports } from '../src/player/spatial.js';
 import { createHologram } from '../src/plugins/hologram/index.js';
 
 test('colliderFromObject makes a player:colliders box from a mesh', () => {
@@ -84,4 +85,11 @@ test('colliderFromObject follow tracks a moving and turning mesh', () => {
   assert.ok(Math.abs(collider.minX - 4.9) < 1e-6);
   assert.ok(Math.abs(collider.maxZ - -1) < 1e-6);
   assert.equal(colliderFromObject(door, { follow: true, top: false }).topY, undefined);
+});
+
+test('topY colliders double as supports, without duplicates', () => {
+  const pedestal = { minX: -3.4, maxX: -1.0, minZ: -4.2, maxZ: -1.8, topY: 0.4 };
+  const wall = { minX: 0, maxX: 1, minZ: 0, maxZ: 1 };
+  assert.deepEqual(withColliderSupports([], [pedestal, wall]), [pedestal]);
+  assert.deepEqual(withColliderSupports([pedestal], [pedestal]), [pedestal]);
 });

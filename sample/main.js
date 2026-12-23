@@ -223,7 +223,7 @@ resetAvatar.addEventListener('click', () => avatar.reset());
 clothButton.addEventListener('click', () => avatar.cycleClothTexture());
 bindFileInputs([avatarInput, document.getElementById('avatar-folder')], (files) => avatar.loadFiles(files));
 bindFileDrop({ overlay: document.getElementById('drop-overlay'), onFiles: (files) => avatar.loadFiles(files) });
-void avatar.restore();
+// アバターの復元・標準モデルの読み込みは createPlayer が自動で始める
 
 // ---- プラグイン ----
 host.use(shaderStyles({ prefPrefix: 'sample:' }));

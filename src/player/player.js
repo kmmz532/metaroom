@@ -37,7 +37,7 @@ import { ensureTouchControls } from '../input/touch-controls.js';
 import { createAppearanceProvider } from '../avatar/appearance-model.js';
 import { loadPref, savePref } from '../prefs.js';
 import { createCharacter } from './character.js';
-import { createSpatialQuery } from './spatial.js';
+import { createSpatialQuery, withColliderSupports } from './spatial.js';
 import { createPhotoMode } from './photo.js';
 import { bindPlayerInput, showCrouchButton, showProneButton } from './player-input.js';
 import { createPlayerInteraction } from './player-interaction.js';
@@ -237,6 +237,10 @@ export function createPlayer(
       hooks.emit('avatar:change', state);
     }
   });
+
+  // 標準アバター（avatar.defaultModels）の読み込みと保管アバターの復元は自動で始める。
+  // avatar: { restore: false } で止めて、player.avatar.restore() を自分で呼ぶ形にもできる
+  if (avatarOptions.restore !== false) void avatar.restore();
 
   // ---- キー入力 ----
   if (commands) {
@@ -494,10 +498,14 @@ export function createPlayer(
   // 床の種類（足音を変える）は、フック floor:surface（書き換え）で部屋が答える
   const emitFootstep = (run, side) =>
     hooks.emit('player:footstep', run, side, hooks.applyFilters('floor:surface', null, group.position));
-  const spatial = createSpatialQuery({
-    actor: group,
-    supports: () => hooks.applyFilters('player:supports', [...(world?.supports?.() ?? []), ...areas.supports()])
-  });
+  // topY を持つコライダーは、そのまま乗れる面でもある。player:colliders に
+  // 足すだけで台座などに乗れるよう、supports 側にも自動で含める
+  // （同じ箱が両方に登録されていても重複させない）
+  const colliders = () =>
+    hooks.applyFilters('player:colliders', [...(world?.colliders?.() ?? []), ...areas.colliders()]);
+  const supports = () => hooks.applyFilters('player:supports',
+    withColliderSupports([...(world?.supports?.() ?? []), ...areas.supports()], colliders()));
+  const spatial = createSpatialQuery({ actor: group, supports });
   const characterMovement = {
     radius,
     spatial,
@@ -506,8 +514,8 @@ export function createPlayer(
       clampToArea: (pos, r) => (areas.clamp(pos, r), true),
       ...world,
       ceiling: ceilingAt,
-      colliders: () => hooks.applyFilters('player:colliders', [...(world?.colliders?.() ?? []), ...areas.colliders()]),
-      supports: () => hooks.applyFilters('player:supports', [...(world?.supports?.() ?? []), ...areas.supports()])
+      colliders,
+      supports
     },
     avatarHeight: () => avatar.height,
     view: { firstPerson, secondPerson: () => view.state.mode === VIEW.SECOND, yaw: () => view.state.yaw },
