@@ -885,10 +885,10 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     });
     docs.append(button);
   };
-  addDocInsert('箱を作る', "objects.box({ x: 0, y: 0.5, z: -2 });\\n");
-  addDocInsert('球を作る', "objects.sphere({ x: 0, y: 1, z: -3 });\\n");
-  addDocInsert('アバターを歩かせる', 'await avatar.walk(1);\\n');
-  addDocInsert('繰り返し', 'for (let i = 0; i < 5; i++) {\\n  objects.box({ x: i, y: 0.5, z: -3 });\\n}\\n');
+  addDocInsert('箱を作る', "objects.box({ x: 0, y: 0.5, z: -2 });\n");
+  addDocInsert('球を作る', "objects.sphere({ x: 0, y: 1, z: -3 });\n");
+  addDocInsert('アバターを歩かせる', 'await avatar.walk(1);\n');
+  addDocInsert('繰り返し', 'for (let i = 0; i < 5; i++) {\n  objects.box({ x: i, y: 0.5, z: -3 });\n}\n');
   docsHologram.setContent({ padding: 0.04, gap: 0.02, elements: [
     { type: 'html', element: docs, safety: false, interactive: true, height: 0.94 }
   ] });
