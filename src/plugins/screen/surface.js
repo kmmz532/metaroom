@@ -662,8 +662,9 @@ export function createScreen(options = {}) {
     wrapper.className = 'metaroom-screen-element';
     Object.assign(wrapper.style, {
       position: 'fixed', left: '0', top: '0', width: '640px', height: '360px',
-      transformOrigin: '0 0', zIndex: '-1', visibility: 'hidden',
-      pointerEvents: element.interactive ? 'auto' : 'none'
+      transformOrigin: '0 0', zIndex: element.interactive ? '30' : '-1', visibility: 'hidden',
+      pointerEvents: element.interactive ? 'auto' : 'none',
+      touchAction: element.interactive ? 'pan-y' : 'auto'
     });
     if (node.style) Object.assign(node.style, { width: '100%', height: '100%', border: '0' });
     wrapper.append?.(node);
