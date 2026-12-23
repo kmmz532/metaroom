@@ -23,6 +23,7 @@ import { installNetworkLab } from './network-lab.js';
 import { installNetworkCampus } from './network-campus.js';
 import { createGalleryCredits, installGallerySigns } from './gallery-signs.js';
 import { createSharedExhibits } from './shared-exhibits.js';
+import { installCodeLab } from './code-lab.js';
 
 export const AI_TEST_AREA = 'ai-test-room';
 export const AI_TEST_ORIGIN = { x: 80, z: -40 };
@@ -34,7 +35,7 @@ export const AI_TEST_BOUNDS = {
 };
 
 export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = null) {
-  const { host, scene, hooks, t, invalidate } = app;
+  const { host, scene, hooks, t, invalidate, dialog, camera } = app;
   const text = (key, values) => t('sample.aiTest.' + key, values);
   // An exhibit the visitor can operate. describe() returns the target, reach, name, verb and run.
   const exhibit = (id, describe) => host.registries.register('interactable', id, {
@@ -158,6 +159,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installStudyQuiz(context);
   installSpiQuiz(context);
   installNetworkCampus(context);
+  installCodeLab({ x, z, group, hooks, localPlayer, dialog, camera, invalidate });
   const casinoShift = -35;
   const casinoContext = {
     ...context,
