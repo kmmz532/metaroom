@@ -298,6 +298,23 @@ export function createResonanceNodes(THREE, options = {}) {
     refreshScore(active);
   }
 
+  // Three session-local memory slots preserve both pitch and rhythm.
+  const memories = Array.from({ length: 3 }, () => null);
+  function savePhrase(slot) {
+    if (!Number.isInteger(slot) || slot < 0 || slot >= memories.length || !phrase.length) return false;
+    memories[slot] = phrase.map(note => ({ ...note }));
+    return true;
+  }
+  function loadPhrase(slot) {
+    if (!Number.isInteger(slot) || !memories[slot]) return false;
+    phrase.splice(0, phrase.length, ...memories[slot].map(note => ({ ...note })));
+    for (const node of nodes) node.memory = 0;
+    for (const note of phrase) nodes[note.index].memory = 1;
+    restartEcho();
+    replayRequested = true;
+    return true;
+  }
+
   function undoNote() {
     if (!phrase.length) return;
     phrase.pop();
@@ -478,6 +495,9 @@ export function createResonanceNodes(THREE, options = {}) {
     update,
     triggerNode,
     undoNote,
+    savePhrase,
+    loadPhrase,
+    hasMemory: slot => Number.isInteger(slot) && Boolean(memories[slot]),
     clearPhrase() {
       phrase.length = 0;
       restartEcho();
