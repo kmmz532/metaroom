@@ -87,7 +87,23 @@ test('interaction reach is isolated by floor height', () => {
 
 test('every exhibit can be operated and has its text in both languages', () => {
   const old = globalThis.document;
-  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: context2d }) };
+  // Code Lab のエディターなど DOM 要素を作る展示もあるので、canvas 専用でなく
+  // style / append / addEventListener 等を持つ汎用の偽要素を返す。
+  const fakeElement = (tag = 'div') => ({
+    tagName: tag.toUpperCase(), width: 0, height: 0, style: {}, dataset: {},
+    attributes: {}, children: [], className: '', textContent: '', value: '',
+    hidden: false, disabled: false, getContext: context2d,
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    append(...nodes) { this.children.push(...nodes); },
+    appendChild(node) { this.children.push(node); return node; },
+    addEventListener() {}, removeEventListener() {},
+    setAttribute(key, value) { this.attributes[key] = value; },
+    getAttribute(key) { return this.attributes[key] ?? null; },
+    removeAttribute(key) { delete this.attributes[key]; },
+    remove() {}, focus() {}, click() {}, setRangeText() {},
+    querySelectorAll: () => [], cloneNode: () => fakeElement(tag)
+  });
+  globalThis.document = { createElement: fakeElement, body: fakeElement('body') };
   try {
     const exhibits = new Map(), aiGames = new Map(), frames = [], keys = new Set(), portals = [];
     let gallery;
