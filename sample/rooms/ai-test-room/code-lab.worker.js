@@ -16,6 +16,9 @@ const request = (method, args = {}, waitForResult = true) => {
 
 let started = false;
 let executeCode;
+const uiCallbacks = new Map();
+let nextUiCallback = 0;
+let nextPanelId = 0;
 
 self.onmessage = ({ data }) => {
   if (data.type === 'start' && !started) {
@@ -30,6 +33,11 @@ self.onmessage = ({ data }) => {
     pending.delete(data.id);
     if (data.error) task.reject(new Error(data.error));
     else task.resolve(data.value);
+  } else if (data.type === 'ui-event') {
+    const callback = uiCallbacks.get(data.callbackId);
+    if (callback) {
+      try { callback(); } catch (error) { send({ type: 'log', level: 'error', text: String(error?.message || error) }); }
+    }
   } else if (data.type === 'command-error') {
     send({ type: 'log', level: 'error', text: data.error });
   }
@@ -51,6 +59,27 @@ const avatar = {
   position: () => request('avatar.position')
 };
 const input = { isKeyDown: key => request('input.isKeyDown', { key }) };
+const ui = {
+  panel: (options = {}) => {
+    const id = objectPrefix + 'panel-' + (++nextPanelId);
+    let queue = request('ui.create', { id, options });
+    const enqueue = (method, args = {}) => {
+      queue = queue.then(() => request(method, { id, ...args }));
+      return queue;
+    };
+    return {
+      text: value => enqueue('ui.add', { element: { type: 'text', text: String(value) } }),
+      button: (label, callback) => {
+        if (typeof callback !== 'function') throw new Error('ui.button needs a callback');
+        const callbackId = 'callback-' + (++nextUiCallback);
+        uiCallbacks.set(callbackId, callback);
+        return enqueue('ui.add', { element: { type: 'button', label: String(label), callbackId } });
+      },
+      clear: () => { uiCallbacks.clear(); return enqueue('ui.clear'); },
+      remove: () => { uiCallbacks.clear(); return enqueue('ui.remove'); }
+    };
+  }
+};
 const metaroom = {
   call: (plugin, method, ...args) => request('metaroom.call', { plugin, method, args }),
   plugins: {
@@ -94,8 +123,8 @@ const objects = {
 executeCode = async (source) => {
   try {
     const wait = (seconds = 1) => request('wait', { seconds });
-    const execute = new Function('avatar', 'objects', 'wait', 'console', 'metaroom', 'input', '"use strict"; return (async () => {\n' + String(source) + '\n})();\n//# sourceURL=metaroom-code-lab-user.js');
-    await execute(avatar, objects, wait, consoleProxy, metaroom, input);
+    const execute = new Function('avatar', 'objects', 'wait', 'console', 'metaroom', 'input', 'ui', '"use strict"; return (async () => {\n' + String(source) + '\n})();\n//# sourceURL=metaroom-code-lab-user.js');
+    await execute(avatar, objects, wait, consoleProxy, metaroom, input, ui);
     send({ type: 'complete', error: null });
   } catch (error) {
     send({ type: 'complete', error: { message: String(error?.message || error), stack: String(error?.stack || '') } });
