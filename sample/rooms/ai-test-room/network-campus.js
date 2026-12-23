@@ -477,6 +477,12 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   }
   kit.box(-53, 0.3, -41, 3.1, 0.6, 4.2, terraceDeck);
   kit.solid(-53, -41, 3.1, 4.2, { topY: 0.6 });
+  // Bridge the final tread to the deck and keep the western edge inside the campus.
+  // The landing is level with both surfaces, so no jump is required.
+  kit.box(-51.15, 0.3, -41, 0.6, 0.6, 2.4, terraceDeck);
+  kit.solid(-51.15, -41, 0.6, 2.4, { topY: 0.6 });
+  // A flush approach makes the overlook a visible destination from the grove.
+  kit.ground(-47.5, -41, 3.35, 2.4, garden.stone, 0.025);
   // Low parapets protect the three outer edges; the stair remains open.
   for (const dz of [-43, -39]) {
     kit.box(-53, 0.88, dz, 3.1, 0.56, 0.2, terraceStone);
