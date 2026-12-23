@@ -8,21 +8,21 @@ const quizElements = () => [
   { type: 'text', text: '問題', size: 'title', align: 'center' },
   { type: 'text', text: '本文' },
   { type: 'row', children: [
-    { type: 'button', id: 'a', label: 'A' },
-    { type: 'button', id: 'b', label: 'B', tone: 'success', disabled: true }
+    { type: 'button', id: 'a', label: 'A', onClick: () => {} },
+    { type: 'button', id: 'b', label: 'B', tone: 'success', disabled: true, onClick: () => {} }
   ]},
   { type: 'row', children: [
-    { type: 'button', id: 'c', label: 'C', tone: 'warning' },
-    { type: 'button', id: 'd', label: 'D', disabled: true }
+    { type: 'button', id: 'c', label: 'C', tone: 'warning', onClick: () => {} },
+    { type: 'button', id: 'd', label: 'D', disabled: true, onClick: () => {} }
   ]},
   { type: 'spacer' },
-  { type: 'button', id: 'next', label: '次へ' }
+  { type: 'button', label: '次へ', onClick: () => {} }
 ];
 
 test('hologram generic elements are laid out without overlap', () => {
   const entries = hologramLayout(quizElements());
   const buttons = entries.filter((e) => e.element.type === 'button');
-  assert.deepEqual(buttons.map((b) => b.element.id), ['a', 'b', 'c', 'd', 'next']);
+  assert.deepEqual(buttons.map((b) => b.element.id), ['a', 'b', 'c', 'd', null]);
   // row の中は横並び、次の row は下
   assert.equal(buttons[0].rect.y, buttons[1].rect.y);
   assert.ok(buttons[1].rect.x > buttons[0].rect.x);
@@ -42,7 +42,7 @@ test('hologram row flex splits width by ratio', () => {
   const entries = hologramLayout([
     { type: 'row', children: [
       { type: 'spacer' },
-      { type: 'button', id: 'go', label: 'Go', flex: 2 },
+      { type: 'button', label: 'Go', flex: 2, onClick: () => {} },
       { type: 'spacer' }
     ]}
   ]);
@@ -56,12 +56,19 @@ test('hologram content rejects bad element declarations with reasons', () => {
   assert.equal(content.elements.length, 6);
   assert.throws(() => normalizeHologramContent({ choices: ['A'] }), /elements|type/);
   assert.throws(() => normalizeHologramContent({ elements: [{ type: 'choice', label: 'A' }] }), /type/);
-  assert.throws(() => normalizeHologramContent({ elements: [{ type: 'button', label: 'A' }] }), /id/);
+  // id は任意、onClick は必須
+  assert.equal(normalizeHologramContent({ elements: [
+    { type: 'button', label: 'A', onClick: () => {} }
+  ]}).elements[0].id, null);
+  assert.throws(() => normalizeHologramContent({ elements: [{ type: 'button', label: 'A' }] }), /onClick/);
   assert.throws(() => normalizeHologramContent({ elements: [
-    { type: 'button', id: 'a', label: 'A' }, { type: 'button', id: 'a', label: 'B' }
+    { type: 'button', id: 1, label: 'A', onClick: () => {} }
+  ]}), /id/);
+  assert.throws(() => normalizeHologramContent({ elements: [
+    { type: 'button', id: 'a', label: 'A', onClick: () => {} }, { type: 'button', id: 'a', label: 'B' }
   ]}), /duplicated/);
   assert.throws(() => normalizeHologramContent({ elements: [
-    { type: 'button', id: 'a', label: 'A', tone: 'correct' }
+    { type: 'button', label: 'A', tone: 'correct', onClick: () => {} }
   ]}), /tone/);
   assert.throws(() => normalizeHologramContent({ elements: [{ type: 'text' }] }), /text/);
   assert.throws(() => normalizeHologramContent({ elements: [{ type: 'row', children: [] }] }), /children/);
@@ -74,7 +81,7 @@ test('hologram caller customization: padding, width, style, custom draw', () => 
     elements: [
       { type: 'text', text: '題', size: 'title', weight: 'normal', color: '#ff0',
         style: { fontScale: 1.5 } },
-      { type: 'button', id: 'x', label: 'X', width: 0.4, alignSelf: 'center',
+      { type: 'button', label: 'X', width: 0.4, alignSelf: 'center', onClick: () => {},
         style: { fill: '#123', stroke: '#456', color: '#fff', radius: 4 }, draw }
     ]
   });
@@ -89,6 +96,6 @@ test('hologram caller customization: padding, width, style, custom draw', () => 
   assert.equal(entries[0].rect.x, 0.1);
   assert.throws(() => normalizeHologramContent({ padding: 0.6, elements: [] }), /padding/);
   assert.throws(() => normalizeHologramContent({ elements: [
-    { type: 'button', id: 'x', label: 'X', draw: 'no' }
+    { type: 'button', label: 'X', draw: 'no', onClick: () => {} }
   ]}), /draw/);
 });

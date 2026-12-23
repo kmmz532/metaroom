@@ -39,8 +39,7 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
     canClick: () => {
       const p = localPlayer?.group?.position;
       return !p || (p.x - bx) ** 2 + (p.z - bz) ** 2 < 4.5 ** 2;
-    },
-    onElement: id => (id.startsWith('choice-') ? choose(Number(id.slice(7))) : next())
+    }
   });
 
   const draw = () => {
@@ -48,7 +47,7 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
     const inQuestion = state.phase === 'question' || state.phase === 'reveal';
     const answered = state.answers[selfId()] !== undefined;
     const choiceButton = i => ({
-      type: 'button', id: 'choice-' + i,
+      type: 'button', onClick: () => choose(i),
       label: `${LETTERS[i]}. ${text('spi.q' + q + '.' + i)}`,
       accent: COLORS[i], height: 0.13,
       tone: state.phase === 'reveal' && ANSWERS[q] === i ? 'success'
@@ -84,7 +83,7 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
         { type: 'row', children: [
           { type: 'spacer' },
           { type: 'button', flex: 2, height: 0.08,
-            id: state.phase === 'reveal' ? 'next' : state.phase === 'finished' ? 'retry' : 'start',
+            onClick: () => next(),
             label: state.phase === 'reveal' ? text('spi.next')
               : state.phase === 'finished' ? text('spi.retry') : text('spi.start') },
           { type: 'spacer' }

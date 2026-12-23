@@ -4,20 +4,18 @@
 // 並べて作る。
 //
 // 使い方は宣言だけ。表示内容は setContent({ elements }) で渡し、
-// ボタンの押下は生成時の onElement(id, element) で受ける。
-//   const hologram = createHologram({
-//     group, position: [0, 1.6, -3], hooks,
-//     onElement: (id) => { … }
-//   });
+// ボタンは各自 onClick を持つ。id 文字列を解釈して振り分ける形には
+// しない（id は識別が要るときだけ付ける任意の名前）。
+//   const hologram = createHologram({ group, position: [0, 1.6, -3], hooks });
 //   hologram.setContent({ elements: [
 //     { type: 'text', text: '問題', size: 'title', align: 'center' },
 //     { type: 'text', text: '…', size: 'body' },
 //     { type: 'row', children: [
-//       { type: 'button', id: 'a', label: 'A. …' },
-//       { type: 'button', id: 'b', label: 'B. …', tone: 'success' }
+//       { type: 'button', label: 'A. …', onClick: () => choose(0) },
+//       { type: 'button', label: 'B. …', tone: 'success', onClick: () => choose(1) }
 //     ]},
 //     { type: 'spacer' },
-//     { type: 'button', id: 'next', label: '次へ' }
+//     { type: 'button', label: '次へ', onClick: () => next() }
 //   ]});
 //
 // 要素は text / button / row / spacer / divider。row の中は text と
@@ -109,18 +107,24 @@ function normalizeElement(element, path, ids) {
       throw new Error(`hologram: text element ${path} weight must be normal/bold, got ${weight}`);
     Object.assign(out, { text: element.text, size, align, weight, color: element.color ?? null });
   } else if (out.type === 'button') {
-    if (typeof element.id !== 'string' || !element.id)
-      throw new Error(`hologram: button element ${path} needs a string id`);
-    if (ids.has(element.id))
-      throw new Error(`hologram: button id ${element.id} is duplicated`);
-    ids.add(element.id);
+    // id は任意（識別が要るときだけ）。付けるなら文字列で重複なし。
+    if (element.id !== undefined && element.id !== null) {
+      if (typeof element.id !== 'string' || !element.id)
+        throw new Error(`hologram: button element ${path} id must be a non-empty string`);
+      if (ids.has(element.id))
+        throw new Error(`hologram: button id ${element.id} is duplicated`);
+      ids.add(element.id);
+    }
+    // 押しても何も起きないボタンを作れないよう onClick は必須。
+    if (typeof element.onClick !== 'function')
+      throw new Error(`hologram: button element ${path} needs an onClick function`);
     if (typeof element.label !== 'string')
       throw new Error(`hologram: button element ${path} needs a string label`);
     const tone = element.tone ?? 'normal';
     if (!BUTTON_TONES.has(tone))
       throw new Error(`hologram: button element ${path} tone must be normal/success/warning/muted, got ${tone}`);
     Object.assign(out, {
-      id: element.id, label: element.label, tone,
+      id: element.id ?? null, label: element.label, tone, onClick: element.onClick,
       accent: element.accent ?? null, disabled: element.disabled === true
     });
   } else if (out.type === 'row') {
@@ -239,9 +243,10 @@ export function createHologram({
   if (!(width > 0) || !(height > 0))
     throw new Error(`hologram: width and height must be positive, got ${width} x ${height}`);
   if (!(reach > 0)) throw new Error(`hologram: reach must be positive, got ${reach}`);
-  for (const [name, fn] of [['onElement', onElement], ['canClick', canClick]])
-    if (fn !== null && typeof fn !== 'function')
-      throw new Error(`hologram: ${name} must be a function`);
+  if (onElement !== null)
+    throw new Error('hologram: onElement is removed; put onClick on each button element');
+  if (typeof canClick !== 'function')
+    throw new Error('hologram: canClick must be a function');
   const origin = toVector3(position);
 
   const root = new THREE.Group();
@@ -330,7 +335,7 @@ export function createHologram({
       const { element, rect } = entries[i];
       if (element.type !== 'button' || element.disabled) continue;
       if (u >= rect.x && u <= rect.x + rect.width && v >= rect.y && v <= rect.y + rect.height)
-        return { id: element.id, element, rect };
+        return { element, rect };
     }
     return null;
   };
@@ -479,7 +484,7 @@ export function createHologram({
       }
       const hit = pick(pointer, currentCamera);
       if (!hit) return handled;
-      onElement?.(hit.id, hit.element);
+      hit.element.onClick();
       return true;
     });
     if (typeof off === 'function') offs.push(off);
