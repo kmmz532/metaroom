@@ -6,7 +6,7 @@ import { createShadows } from '../src/plugins/shaders/shadows.js';
 function setup(light) {
   const scene = new THREE.Scene();
   scene.add(light);
-  const context = { scene, renderer: { shadowMap: {} }, player: { group: new THREE.Group() } };
+  const context = { render: { scene, renderer: { shadowMap: {} } }, player: { group: new THREE.Group() } };
   return { scene, shadows: createShadows(context, { ambient: 1, direct: 2, size: 1024, blur: 1 }) };
 }
 
@@ -57,7 +57,7 @@ test('影の描画距離の変更を次の描画で反映し、影の画像は�
   const scene = new THREE.Scene();
   scene.add(light);
   let range = 6;
-  const context = { scene, renderer: { shadowMap: {} }, player: { group: new THREE.Group() } };
+  const context = { render: { scene, renderer: { shadowMap: {} } }, player: { group: new THREE.Group() } };
   const shadows = createShadows(context, { ambient: 1, direct: 1, size: 1024, blur: 1, range: () => range });
   for (const [value, size] of [[6, 1024], [12, 2048], [48, 4096], [6, 1024]]) {
     range = value;
