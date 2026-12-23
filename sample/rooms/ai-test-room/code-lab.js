@@ -1167,6 +1167,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   };
   challengeButton.addEventListener('click', (event) => {
     event.stopPropagation();
+    runtime.stop();
     if (challengeJudgeTimer !== null) clearTimeout(challengeJudgeTimer);
     challengeJudgeTimer = null;
     challengeIndex = (challengeIndex + 1) % (CODE_LAB_CHALLENGES.length + 1);
@@ -1210,6 +1211,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   sharedButton.addEventListener('click', (event) => {
     event.stopPropagation();
     if (!sharedCode) return;
+    runtime.stop();
     area.value = sharedCode;
     syncDraft();
     refreshEditorDecorations();
@@ -1278,6 +1280,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     control.addEventListener('click', event => event.stopPropagation());
   }
   const loadExample = (index) => {
+    runtime.stop();
     exampleIndex = ((index % CODE_LAB_EXAMPLES.length) + CODE_LAB_EXAMPLES.length) % CODE_LAB_EXAMPLES.length;
     const example = CODE_LAB_EXAMPLES[exampleIndex];
     area.value = example.code;
