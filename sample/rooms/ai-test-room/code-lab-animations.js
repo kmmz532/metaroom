@@ -51,13 +51,15 @@ export function createCodeLabAnimations({ clampNumber, invalidate, hasObject }) 
   }
 
   function update(dt) {
+    const delta = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), 0.1) : 0;
     for (const [mesh, animation] of active) {
       if (!hasObject(mesh)) {
         active.delete(mesh);
         animation.resolve();
         continue;
       }
-      animation.elapsed += Math.min(Math.max(dt, 0), 0.1);
+      if (!delta) continue;
+      animation.elapsed += delta;
       const raw = Math.min(1, (animation.elapsed + 1e-9) / animation.duration);
       const t = animation.easing(raw);
       const mix = (from, to) => from + (to - from) * t;
