@@ -63,6 +63,10 @@ const createObject = (kind, options = {}) => {
     move: (position = {}) => after('objects.move', { position }),
     rotate: (degrees = 0) => after('objects.rotate', { degrees }),
     scale: (value = 1) => after('objects.scale', { value }),
+    color: (value = 0x39d5ff) => after('objects.color', { value }),
+    opacity: (value = 1) => after('objects.opacity', { value }),
+    emissive: (value = 0x000000, intensity = 1) => after('objects.emissive', { value, intensity }),
+    visible: (value = true) => after('objects.visible', { value }),
     remove: () => after('objects.remove', {})
   };
 };
