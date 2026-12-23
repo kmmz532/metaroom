@@ -38,8 +38,8 @@ import { cleanReachMotion, motionDelay, UNLOCK_CONTACT, unlockTwist, reachTime }
 import { HOTEL_ENTRANCE } from '../../rooms/lobby/doorway.js';
 import './style.css';
 import './fonts.css';
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 
 export const lang = { ja_jp, en_us };
 

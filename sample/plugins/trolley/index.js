@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { surface, surfaceUV } from '../../rooms/surfaces.js';
 import { createAttachment } from 'metaroom';
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 
 export const lang = { ja_jp, en_us };
 

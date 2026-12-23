@@ -1,5 +1,5 @@
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 import { createCommandRouter } from './router.js';
 import { registerBuiltins } from './builtins.js';
 

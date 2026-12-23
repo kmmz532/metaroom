@@ -4,8 +4,8 @@
 //   - フック: 点け消しを知らせる（lamp:change）
 //   - 共有状態: 参加者と点灯の状態を共有する（マルチプレイを組み込んだときに使う）
 import * as THREE from 'three';
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 
 export const lang = { ja_jp, en_us };
 

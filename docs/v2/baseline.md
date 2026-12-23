@@ -28,7 +28,7 @@
 - 操作: Plugin Hostの `interactable` → `src/player/player-interaction.js` → `actions.js` / `geometry.js` → run()/Shape・Player位置。座席候補はSpatial Queryも利用する。
 - **座席高さの不一致**: 座席が持つ `seatY` を候補距離計算が読まず、`y` が無いと0扱い。共通座標読取が `seatY` を尊重するよう変更した。別の座席表現を追加するのでなく、同じ契約を利用する。
 - 動く装置: Plugin内の共有値 → SharedStates read/apply/validate → door mesh/collider更新。論理状態を表示なしにできる新しい契約はまだない。
-- Portal: `src/plugins/portal/index.js` が移動・Area正本を持つ一方、MenuはsetAreaと座標を直接更新する。共通Destinationの候補は [world-navigation.md](world-navigation.md)。
+- Portal: 移動先の宣言は各Roomの `portals.js`、解決はportalプラグイン、到着の契約はDestination（`src/world/destination.js`）。Sampleの場所メニュー/再スポーンも `sample/navigation.js` 経由で同じDestinationを使う。Portal本体の歩行遷移は別経路。詳細は [world-navigation.md](world-navigation.md)。
 
 ## 初回計測
 

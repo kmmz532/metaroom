@@ -11,8 +11,8 @@ import { createDebugLog, createDebugPanel, DEBUG_ENABLED, debugButton, pickObjec
 import { savePref } from '../../prefs.js';
 import { sceneStatistics } from '../../performance-monitor.js';
 import { measurePortalAreaCandidates } from '../../world/area-visibility-diagnostics.js';
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 
 export const lang = { ja_jp, en_us };
 

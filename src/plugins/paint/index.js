@@ -1,8 +1,8 @@
 // 絵を描くプラグイン。options は createPaint と同じ（paint.js の先頭に一覧がある）。
 // 複数の物に使う場合は、options.id でプラグインの id を変える。
 // options.sharedKey を指定すると、描いた絵を参加者と共有する（PNG の data URL、maxBytes まで）
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 import { createPaint } from './paint.js';
 
 export const lang = { ja_jp, en_us };

@@ -11,8 +11,8 @@ import { mediaSource } from './media-source.js';
 import { createSharedVideo, playbackState, positionAt, sharedSource } from './shared-video.js';
 import { createFollower, nativeControls, niconicoControls, youtubeControls } from './media-controls.js';
 import { isShown } from '../../util.js';
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 
 export const lang = { ja_jp, en_us };
 export { mediaSource };

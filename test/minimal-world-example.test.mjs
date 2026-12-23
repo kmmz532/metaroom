@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { checkManifest } from '../src/plugin-manifest.js';
+import { checkManifest, createPluginHost } from 'metaroom/plugin-host';
 import { counterAction, createCounterRuntime, COUNTER_ID } from '../examples/minimal-world/device.js';
 import counterPlugin from '../examples/minimal-world/plugin.js';
-import { createPluginHost } from '../src/plugins.js';
 
 test('minimal world example uses only the public entry and a valid manifest', () => {
   const source = readFileSync(new URL('../examples/minimal-world/device.js', import.meta.url), 'utf8');
@@ -19,6 +18,13 @@ test('minimal world example uses only the public entry and a valid manifest', ()
   assert.equal(runtime.read(COUNTER_ID).state.count, 10);
   counterAction(runtime, 'reset');
   assert.equal(runtime.read(COUNTER_ID).state.count, 0);
+});
+
+test('release fixture itself imports only public entries', () => {
+  const source = readFileSync(new URL(import.meta.url), 'utf8');
+  const imports = [...source.matchAll(/from '([^']+)'/g)].map(match => match[1]);
+  const internal = imports.filter(name => name.includes('/src/') || name.startsWith('../src'));
+  assert.deepEqual(internal, []);
 });
 
 test('minimal plugin example registers through the public context only', () => {

@@ -6,8 +6,8 @@
 //   storageKey: プリセットを保存する名前（prefs.js。既定 emote-custom）
 import { createPresetStore } from '../../ui/presets.js';
 import { openEmoteDialog } from './dialog.js';
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 import { decodeMotion, emptyMotion, motionDefinition } from './motion.js';
 import './style.css';
 

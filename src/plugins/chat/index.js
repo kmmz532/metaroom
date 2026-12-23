@@ -1,8 +1,8 @@
 // チャットのプラグイン。画面（chat-overlay.js）と吹き出し（chat-bubbles.js）を作る。
 // 送受信はマルチプレイ側が行い、返り値の overlay・bubbles を通して表示する
-import defaults from './config.json';
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import defaults from './config.json' with { type: 'json' };
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 import { mergeConfig } from '../../config.js';
 import { loadPref, savePref } from '../../prefs.js';
 import { createChatBubbles } from './chat-bubbles.js';

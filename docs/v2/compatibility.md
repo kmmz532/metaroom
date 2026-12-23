@@ -18,7 +18,7 @@
 
 現行の割り当て（V2-09、実施済み）: 入口（`src/index.js` とscript版）から出る全名前を `src/api-stability.js` で stable / experimental に分類し、未分類の公開はテストで弾く。`apiStability(name)` で引ける。Internalは `src/` 配下の個別モジュール直接import（package exportsの `./*`）で、互換性を保証しない。基準Worldの共有接続（`?share=*`）と診断APIは experimental 扱い。
 
-Stableの候補はRoom / Object登録、IDによる状態参照、WorldAction / Interaction、Portal Destination、基本Event、登録解除、必要な表示・UI Providerの入口。契約を先に小さく実証し、便利そうな内部関数をすべて安定化しない。APIの名前を維持しても挙動が変われば実質的に破壊となる（例: 操作距離の基準、座標系、Event順、非同期化）。ただし不正操作・データ損失・脆弱性を生む動作まで維持しない。
+Stableに割り当て済みなのは起動・player・プラグイン基盤（Manifest/PluginGroup含む）・Room/Object登録・共有の土台・アバター読み込みで、正本は `src/api-stability.js`。便利そうな内部関数はstableにしない。APIの名前を維持しても挙動が変われば実質的に破壊となる（例: 操作距離の基準、座標系、Event順、非同期化）。ただし不正操作・データ損失・脆弱性を生む動作まで維持しない。
 
 ### 現行との違い
 

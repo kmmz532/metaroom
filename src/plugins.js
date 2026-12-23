@@ -5,6 +5,10 @@ import { orderPlugins } from './plugin-order.js';
 import { checkManifest } from './plugin-manifest.js';
 import { isKnownHook } from './hook-names.js';
 
+// Node制作者向け入口（metaroom/plugin-host）から、コード実行前の検査も使えるようにする
+export { PLATFORM_API_VERSION, checkManifest, satisfiesApiRange } from './plugin-manifest.js';
+export { checkPluginGroup, createPluginGroupManager, resolvePluginGroup } from './plugin-group.js';
+
 // 登録した項目の一覧。add は登録を取り消す関数を返す
 export function createRegistry() {
   const items = new Set();

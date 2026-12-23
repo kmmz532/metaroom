@@ -14,8 +14,8 @@ import {
 import { loadPref, savePref } from '../../prefs.js';
 import { createPresetStore } from '../../ui/presets.js';
 import { openExpressionDialog } from './dialog.js';
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 import { sameWeights } from './weights.js';
 
 export const lang = { ja_jp, en_us };

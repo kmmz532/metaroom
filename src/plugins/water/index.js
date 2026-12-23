@@ -14,8 +14,8 @@ import * as THREE from 'three';
 import { Water } from 'three/addons/objects/Water2.js';
 import { choicePref } from '../../prefs.js';
 import { createRedrawBudget } from '../../redraw-budget.js';
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 
 export const lang = { ja_jp, en_us };
 

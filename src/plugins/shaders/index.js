@@ -12,8 +12,8 @@
 import { loadPref, savePref } from '../../prefs.js';
 import { checkCode, createCustomStyle, SAMPLE_CODE } from './custom.js';
 import { openCodeEditor } from './editor.js';
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 import { createRichStyle } from './rich.js';
 import { createShadows, DEFAULT_SHADOW_RANGE } from './shadows.js';
 

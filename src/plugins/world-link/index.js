@@ -18,8 +18,8 @@
 // フック: 判定 world-link:leave（出入口）、書き換え world-link:url（URL オブジェクト, 出入口）で送る値を足せる、
 //         通知 world-link:leave（{ link, url }）・world-link:arrive（{ spawn, from }）
 import { carryHash, offerLater } from '../../carry.js';
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 
 import { linkUrl, PARAMS, readArrival } from './link-url.js';
 

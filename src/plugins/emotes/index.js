@@ -1,10 +1,10 @@
 // エモートのプラグイン。config.json の enabled に挙げたエモートを、表示名（lang/）付きで返す。
 // 再生と姿勢への反映はコアの姿勢の処理が行う
 import { mergeConfig } from '../../config.js';
-import defaults from './config.json';
+import defaults from './config.json' with { type: 'json' };
 import { EMOTE_DEFINITIONS } from './emotes.js';
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 
 export const lang = { ja_jp, en_us };
 export { defaults, EMOTE_DEFINITIONS };

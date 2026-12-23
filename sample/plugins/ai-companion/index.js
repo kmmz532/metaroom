@@ -31,8 +31,8 @@ import { createStyle, DEFAULT_STYLE, ROAM_RADIUS, STYLES } from './style.js';
 import { openCustomizeDialog } from 'metaroom/plugins/avatar-customize/dialog.js';
 import { chooseSeat, nearbySeats, readSeatOrder, sequenceRequest } from './seating.js';
 import { answersChoice, buildConversationMessages, choiceOptions, wantsAction, worldQuestion } from './conversation.js';
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 
 export const lang = { ja_jp, en_us };
 

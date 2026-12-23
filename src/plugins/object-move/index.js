@@ -2,8 +2,8 @@
 // options は createObjectMover と同じ（object-move.js の先頭に一覧がある）。
 // 物の位置は参加者と共有する（キーは keyPrefix＋物の id）
 import { createObjectMover } from './object-move.js';
-import en_us from './lang/en_us.json';
-import ja_jp from './lang/ja_jp.json';
+import en_us from './lang/en_us.json' with { type: 'json' };
+import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 
 export const lang = { ja_jp, en_us };
 export { createObjectMover };

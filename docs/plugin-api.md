@@ -28,7 +28,7 @@ export default function myPlugin(options = {}) {
 ## ホスト
 
 ```js
-import { createPluginHost } from 'metaroom/plugin-host'; // Nodeでも使える入口
+import { createPluginHost, checkManifest } from 'metaroom/plugin-host'; // Nodeでも使える入口（Manifest/PluginGroup検査もここから）
 
 const host = createPluginHost({ scene, camera, t });
 host.use(chat()).use(emotes(), { enabled: ['wave'] });
