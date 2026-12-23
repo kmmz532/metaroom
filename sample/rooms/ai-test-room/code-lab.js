@@ -5,7 +5,7 @@ import {
   getCodeLabCompletions, getCodeLabSignatureHelp,
   highlightCodeLabSyntax, applyCodeLabEditorKey
 } from './code-lab-editor.js';
-import { createCodeLabRuntime } from './code-lab-runtime.js';
+import { createCodeLabRuntime, clampNumber } from './code-lab-runtime.js';
 
 export { CODE_LAB_EXAMPLES, CODE_LAB_CHALLENGES, evaluateCodeLabChallenge };
 export { getCodeLabCompletions, getCodeLabSignatureHelp, highlightCodeLabSyntax, applyCodeLabEditorKey };
