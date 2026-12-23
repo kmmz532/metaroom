@@ -37,6 +37,8 @@
 
 ## Code Lab API
 
+Code Lab は、コードを実行するだけでなく、短いミッションを通じて少しずつJavaScriptを学べる。最初から答えを見せるのではなく、動くコードの一部を変えて結果を確かめる形式にしている。ミッションの進捗はブラウザー内に保存される。
+
 Code Lab の JavaScript から、`avatar`（`walk` / `strafe` / `turn` / `position`）、`input.isKeyDown('Space')` などのキーボード入力API、`objects` を利用できる。オブジェクトは `box` / `sphere` / `cylinder` / `cone` / `torus` で生成し、返されたハンドルの `move` / `rotate` / `scale` / `remove` で操作する。`wait(seconds)` で演出の間隔を作れる。コードは Web Worker 上で実行され、表示オブジェクトの生成・更新だけをメインスレッドへ依頼する。
 
 例:
@@ -84,6 +86,10 @@ ball.applyImpulse({ x: 1, y: 3, z: 0 });
 console.log(ball.velocity());
 ball.velocity({ x: 0, y: 2, z: 0 });
 ```
+
+### ミッションで学ぶ
+
+「ミッション」ボタンから、繰り返し・変数と計算などを練習できる。最初のコードはあえて未完成にしてあり、数字や条件を自分で変えて実行する。クリア判定は生成したオブジェクトの数・配置などで行う。「ヒント」ボタンで考え方を確認でき、クリア状況はこのブラウザーに保存される。まずはコードの数字を変えるだけでも大丈夫。実行結果を見ながら少しずつ改造していこう。
 
 ### Metaroom本体APIへのアクセス
 
