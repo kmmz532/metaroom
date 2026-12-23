@@ -71,12 +71,20 @@ export function createCodeLabUIHost({ group, hooks, camera, localPlayer, bx, bz 
       removePanel(id) {
         const state = uiPanels.get(id);
         if (!state) return false;
-        uiPanels.delete(id);
+        // 破棄が失敗した場合は管理情報を残し、後続のdisposeで再試行できるようにする。
         state.hologram.dispose();
+        uiPanels.delete(id);
         return true;
       },
       hasPanels() { return uiPanels.size > 0; },
-      dispose() { for (const id of [...uiPanels.keys()]) this.removePanel(id); }
+      dispose() {
+        const errors = [];
+        for (const id of [...uiPanels.keys()]) {
+          try { this.removePanel(id); }
+          catch (error) { errors.push(error); }
+        }
+        if (errors.length) throw new AggregateError(errors, 'Code Lab UI panel cleanup failed');
+      }
     };
   return uiHost;
 }
