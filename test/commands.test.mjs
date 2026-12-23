@@ -17,7 +17,7 @@ function fixture() {
     t, hooks,
     registry: (id) => id === 'emote' ? emoteDefs : new Map(),
     plugin: (id) => plugins.get(id),
-    controls: { run(id) { runs.push(id); return true; } },
+    input: { controls: { run(id) { runs.push(id); return true; } } },
     player: { group: { position: { x: 1, y: 0, z: -2 } }, playEmote(id) { runs.push(id); } }
   };
   registerBuiltins(context, (id, def) => commands.set(id, def), list);
