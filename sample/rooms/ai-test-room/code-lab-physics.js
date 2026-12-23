@@ -12,10 +12,12 @@ export function createCodeLabPhysics({ clampNumber, invalidate }) {
     const step = Math.min(Math.max(dt, 0), 0.05);
     if (!step || !bodies.size) return;
     let moved = false;
-    for (const [mesh, body] of bodies) {
+    // 1フレーム内で変化しない形状情報を先にまとめ、衝突候補の走査中に
+    // Map の再検索や iterator の生成を繰り返さない。
+    const entries = Array.from(bodies, ([mesh, body]) => ({ mesh, body, half: halfOf(mesh) }));
+    for (const { mesh, body, half } of entries) {
       if (!body.enabled || body.mass === 0 || body.sleeping) continue;
       moved = true;
-      const half = halfOf(mesh);
       body.vx += body.force.x / body.mass * step;
       body.vy += (body.force.y / body.mass - 9.8 * body.gravity) * step;
       body.vz += body.force.z / body.mass * step;
@@ -25,9 +27,10 @@ export function createCodeLabPhysics({ clampNumber, invalidate }) {
       mesh.rotation.z += body.spin * step;
       // 支え: 真下で重なる一番高い面（床 or 他の物の上面）
       let supportTop = 0, support = null;
-      for (const other of bodies.keys()) {
+      for (const entry of entries) {
+        const other = entry.mesh;
         if (other === mesh) continue;
-        const oh = halfOf(other);
+        const oh = entry.half;
         const overlapX = half + oh - Math.abs(mesh.position.x - other.position.x);
         const overlapZ = half + oh - Math.abs(mesh.position.z - other.position.z);
         const top = other.position.y + oh;
