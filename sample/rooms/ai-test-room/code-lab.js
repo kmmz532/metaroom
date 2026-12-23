@@ -1228,7 +1228,6 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   execute.setAttribute('aria-label', '実行');
   controls.append(execute, nextExample, clearObjects, challengeButton, hintButton, shareButton, sharedButton);
   toolbar.append(controls, reset);
-  editor.append(toolbar, codeSurface, signatureHelp, completionList, snippets, output);
   const syncDraft = () => {
     draft.code = area.value;
     reset.hidden = draft.code === CODE_LAB_EXAMPLES[exampleIndex].code;
@@ -1292,10 +1291,12 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
       const at = area.selectionStart ?? area.value.length;
       area.setRangeText(text, at, area.selectionEnd ?? at, 'end');
       syncDraft();
+      refreshEditorDecorations();
       area.focus();
     });
     snippets.append(chip);
   }
+  editor.append(toolbar, codeSurface, signatureHelp, completionList, snippets, output);
   // モバイルでは実行ボタンを常にコード欄の上に表示する。
   area.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.code === 'Space') {
@@ -1369,7 +1370,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     execute.disabled = false;
     execute.textContent = '▶ 実行';
     execute.style.background = '#176b63';
-    execute.setAttribute('aria-label', 'JavaScriptを実行');
+    execute.setAttribute('aria-label', '実行');
     statusLine.textContent = '停止しました';
     status();
   }
