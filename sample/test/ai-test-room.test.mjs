@@ -58,6 +58,25 @@ test('Code Lab runs JavaScript against the local avatar and creates disposable o
 });
 
 
+test('Code Lab captures console output without exposing the host console', async () => {
+  const group = new THREE.Group();
+  const player = { group: new THREE.Group() };
+  const runtime = createCodeLabRuntime({ group, player });
+  const entries = [];
+  const error = await runtime.run(`
+    console.log('hello', 42);
+    console.warn('careful');
+    console.error({ ready: true });
+  `, { onLog: entry => entries.push(entry) });
+  assert.equal(error, null);
+  assert.deepEqual(entries, [
+    { level: 'log', text: 'hello 42' },
+    { level: 'warn', text: 'careful' },
+    { level: 'error', text: '{"ready":true}' }
+  ]);
+  runtime.dispose();
+});
+
 test('Code Lab stop rejects a pending movement and prevents later statements', async () => {
   const hooks = createHooks();
   const group = new THREE.Group();
