@@ -1,4 +1,5 @@
 import test from 'node:test';
+import * as THREE from 'three';
 import assert from 'node:assert/strict';
 import {
   createHologram, hologramLayout, hitRect, normalizeHologramContent
@@ -164,4 +165,65 @@ test('hologram long button label wraps into taller button', () => {
   ]}]);
   const long = entries.find((e) => e.element.id === 'long');
   assert.ok(long.rect.height > 0.12);
+});
+
+test('hologram sides: both readable/clickable, front only, double mirrored', () => {
+  const previous = globalThis.document;
+  const ctx = new Proxy({}, {
+    get: (target, key) => key === 'measureText'
+      ? (text) => ({ width: String(text).length * 10 })
+      : target[key] ?? (() => {}),
+    set: (target, key, value) => { target[key] = value; return true; }
+  });
+  globalThis.document = { createElement: () => ({
+    width: 0, height: 0, getContext: () => ctx
+  }) };
+  try {
+    const cameraAt = (z) => {
+      const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 50);
+      camera.position.set(0, 1.6, z);
+      camera.lookAt(0, 1.6, 0);
+      camera.updateMatrixWorld();
+      return camera;
+    };
+    const make = (sides) => {
+      const group = new THREE.Group();
+      const hologram = createHologram({
+        group, position: [0, 1.6, 0], ...(sides ? { sides } : {})
+      });
+      hologram.setContent({ elements: [
+        { type: 'button', id: 'go', label: 'Go', onClick: () => {} }
+      ] });
+      group.updateMatrixWorld(true);
+      return hologram;
+    };
+    const center = { x: 0, y: 0.35 }; // 上部のボタン位置
+
+    const both = make(); // 既定は both
+    assert.equal(both.sides, 'both');
+    assert.ok(both.backPanel);
+    assert.equal(both.panel.material.side, THREE.FrontSide);
+    assert.equal(both.pick(center, cameraAt(3))?.element.id, 'go');
+    assert.equal(both.pick(center, cameraAt(-3))?.element.id, 'go');
+    both.dispose();
+
+    const front = make('front');
+    assert.equal(front.backPanel, null);
+    assert.equal(front.panel.material.side, THREE.FrontSide);
+    assert.equal(front.pick(center, cameraAt(3))?.element.id, 'go');
+    assert.equal(front.pick(center, cameraAt(-3)), null);
+    front.dispose();
+
+    const dbl = make('double');
+    assert.equal(dbl.backPanel, null);
+    assert.equal(dbl.panel.material.side, THREE.DoubleSide);
+    assert.equal(dbl.pick(center, cameraAt(3))?.element.id, 'go');
+    assert.equal(dbl.pick(center, cameraAt(-3))?.element.id, 'go');
+    dbl.dispose();
+
+    assert.throws(() => make('back'), /sides must be both\/front\/double/);
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
 });

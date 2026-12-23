@@ -36,6 +36,11 @@
 // - カスタム描画: 要素に draw(ctx, rect, element) を渡すと、その要素の
 //   描画だけを差し替える（rect はピクセル座標）。当たり判定は通常通り。
 //
+// 裏表は sides で選ぶ:
+// - 'both'（既定）: 裏にも正向きのパネルを置き、どちらからも読めて押せる
+// - 'front': 表だけ。裏からは見えず、押せない
+// - 'double': 両面表示だが裏は鏡像のまま（裏向きを考慮しない）。押せる
+//
 // クリックは input:primary-start フックで受ける。マウス・タッチ・
 // ポインターロック中の画面中心が同じ経路になる。DOMへ直接リスナーを
 // 張らないので、メニュー表示中などの入力の扱いは既存の仕組みに従う。
@@ -61,7 +66,7 @@ const ELEMENT_KEYS = {
 };
 const STYLE_KEYS = ['fill', 'stroke', 'color', 'fontScale', 'radius'];
 const OPTION_KEYS = ['group', 'position', 'rotationY', 'width', 'height', 'hooks',
-  'camera', 'reach', 'canClick', 'accent', 'onElement'];
+  'camera', 'reach', 'canClick', 'accent', 'sides', 'onElement'];
 
 function rejectUnknownKeys(object, allowed, what) {
   for (const key of Object.keys(object))
@@ -335,6 +340,7 @@ export function createHologram(options = {}) {
     reach = 4.5,
     canClick = () => true,
     accent = '#39d5ff',
+    sides = 'both',
     onElement = null
   } = options;
   if (!group?.add) throw new Error('hologram: group is required');
@@ -345,6 +351,8 @@ export function createHologram(options = {}) {
   if (!(width > 0) || !(height > 0))
     throw new Error(`hologram: width and height must be positive, got ${width} x ${height}`);
   if (!(reach > 0)) throw new Error(`hologram: reach must be positive, got ${reach}`);
+  if (!['both', 'front', 'double'].includes(sides))
+    throw new Error(`hologram: sides must be both/front/double, got ${sides}`);
   if (onElement !== null)
     throw new Error('hologram: onElement is removed; put onClick on each button element');
   if (typeof canClick !== 'function')
@@ -368,22 +376,32 @@ export function createHologram(options = {}) {
       map: texture,
       transparent: true,
       opacity: 0.92,
-      side: THREE.DoubleSide,
+      side: sides === 'double' ? THREE.DoubleSide : THREE.FrontSide,
       depthWrite: false
     })
   );
   root.add(panel);
+  // 'both' は裏向きのパネルを重ねる。同じテクスチャを裏側から正向きに
+  // 読めるようにし、裏から押したボタンも見た目通りに当たる。
+  let backPanel = null;
+  if (sides === 'both') {
+    backPanel = new THREE.Mesh(panel.geometry, panel.material);
+    backPanel.rotation.y = Math.PI;
+    backPanel.position.z = -0.002;
+    root.add(backPanel);
+  }
   const glow = new THREE.Mesh(
     new THREE.PlaneGeometry(width + 0.12, height + 0.12),
     new THREE.MeshBasicMaterial({
       color: accent,
       transparent: true,
       opacity: 0.16,
-      side: THREE.DoubleSide,
+      side: sides === 'front' ? THREE.FrontSide : THREE.DoubleSide,
       depthWrite: false
     })
   );
   glow.position.z = -0.02;
+  glow.renderOrder = -1; // 裏から見てもパネルの下に描く
   root.add(glow);
   // 投影台座。浮いている表示だと分かるように、パネルの下に置く。
   const base = new THREE.Mesh(
@@ -411,8 +429,8 @@ export function createHologram(options = {}) {
   let elapsed = 0;
   const offs = [];
 
-  // パネルの表側（+Z側）から見ているときだけ選べる。裏側は文字が
-  // 鏡像で読めないので、クリックを受け付けない。
+  // カメラがパネルの表側（+Z側）にいるか。'front' のときだけ裏側の
+  // クリックを弾く材料にする（'both' / 'double' は裏からも押せる）。
   const facingCamera = (cam) => {
     if (!cam) return false;
     const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
@@ -426,9 +444,9 @@ export function createHologram(options = {}) {
   // NDC（-1..1）から当たったものを返す。外れたら null。
   // テストや VR 入力からも使える。disabled は当たらない。
   const pick = (ndc, cam = currentCamera) => {
-    if (!cam || !facingCamera(cam)) return null;
+    if (!cam || (sides === 'front' && !facingCamera(cam))) return null;
     ray.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), cam);
-    const hit = ray.intersectObject(panel, false)[0];
+    const hit = ray.intersectObjects(backPanel ? [panel, backPanel] : [panel], false)[0];
     if (!hit?.uv || hit.distance > reach) return null;
     const u = hit.uv.x;
     const v = 1 - hit.uv.y;
@@ -549,6 +567,8 @@ export function createHologram(options = {}) {
   const api = {
     root,
     panel,
+    backPanel,
+    sides,
     pick,
     setContent(next = {}) {
       content = normalizeHologramContent(next);
@@ -583,7 +603,6 @@ export function createHologram(options = {}) {
   if (hooks?.filter) {
     const off = hooks.filter('input:primary-start', (handled, event) => {
       if (handled || disposed || !currentCamera || !group.visible || !canClick()) return handled;
-      if (!facingCamera(currentCamera)) return handled;
       if (typeof document !== 'undefined' && document.pointerLockElement) pointer.set(0, 0);
       else {
         const rect = event?.target?.getBoundingClientRect?.();
