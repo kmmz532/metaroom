@@ -9,6 +9,14 @@
 </head>
 <body>
 <div id="canvas-container"></div>
+<!-- スマホ用スティックとタッチボタン。createPlayer が拾う（無いと出ない） -->
+<div id="joystick-base" aria-hidden="true"><div id="joystick-knob"></div></div>
+<div id="touch-actions" class="touch-controls">
+  <button id="btn-touch-sit" class="btn" type="button">座る／立つ</button>
+  <button id="btn-touch-prone" class="btn" type="button" aria-pressed="false">横になる</button>
+  <button id="btn-touch-crouch" class="btn" type="button" aria-pressed="false">しゃがむ</button>
+  <button id="btn-touch-jump" class="btn" type="button">ジャンプ</button>
+</div>
 <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room' });
