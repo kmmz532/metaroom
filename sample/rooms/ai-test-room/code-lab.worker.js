@@ -37,7 +37,8 @@ self.onmessage = ({ data }) => {
   } else if (data.type === 'ui-event') {
     const callback = uiCallbacks.get(data.callbackId);
     if (callback) {
-      try { callback(); } catch (error) { send({ type: 'log', level: 'error', text: String(error?.message || error) }); }
+      try { Promise.resolve(callback()).catch(error => send({ type: 'log', level: 'error', text: String(error?.message || error) })); }
+      catch (error) { send({ type: 'log', level: 'error', text: String(error?.message || error) }); }
     }
   } else if (data.type === 'command-error') {
     send({ type: 'log', level: 'error', text: data.error });
