@@ -13,7 +13,7 @@ test('最後のUIパネルが閉じられたら完了済みWorkerを終了する
   }
   globalThis.Worker = FakeWorker;
 
-  let hasPanels = true;
+  let hasPanels = false;
   const uiHost = {
     hasPanels: () => hasPanels,
     removePanel: () => { hasPanels = false; return true; },
@@ -28,6 +28,7 @@ test('最後のUIパネルが閉じられたら完了済みWorkerを終了する
 
   try {
     const result = runtime.run('');
+    hasPanels = true;
     worker.emit({ type: 'complete', error: null });
     assert.equal(await result, null);
     assert.equal(runtime.running, false);
