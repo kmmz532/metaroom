@@ -731,9 +731,9 @@ chat 自身は `chat:input` フィルター（文字列を変換し、null で�
 | `multiplayer` | P2P参加者、アバター・状態同期、共有状態、ロック |
 | `object-move` | 対象オブジェクトの配置変更・持ち運びと位置共有 |
 | `paint` | キャンバスへの描画。設定によりPNG画像を共有 |
-| `hologram` | 浮かぶ半透明パネルへの汎用要素（text / button / row 等）の表示と、パネル上のボタンの直接クリック |
+| `hologram` | screen 共通土台の派生（浮遊・半透明・発光・投影台座）。要素とクリックは screen と同じ |
 | `portal` | Area間の出入口、移動、エリア切り替え |
-| `screen` | 物体表面への映像・HTML要素・URLの表示 |
+| `screen` | 表示面の共通土台。物体表面への映像・HTML要素・URLの表示と、要素（text / button / row / column / video / html 等）を貼れる表示面（createScreen） |
 | `spatial-pen` | 3D空間へのペン描画。multiplayer があれば描画状態を共有 |
 | `shaders` | マテリアル・画面効果などのシェーダー登録と編集 |
 | `video-player` | screen 上での動画再生と再生状態の共有 |
@@ -755,7 +755,8 @@ chat 自身は `chat:input` フィルター（文字列を変換し、null で�
 
 - `object-move` は指定したオブジェクトの移動・配置を行い、共有状態とロックを利用して参加者間で位置を同期する。
 - `paint` は2Dキャンバスへの描画を提供する。`sharedKey` を指定した場合はPNGデータURLを共有する。
-- `hologram` は浮かぶパネルに汎用要素を描き、ボタン要素を直接クリック／タップできる。選択肢のような特定用途の概念は持たず、クイズの選択肢も使う側が button 要素を並べて作る。使い方は宣言だけ：`createHologram({ group, position, hooks })` で生成し、`setContent({ elements })` で表示を渡す。要素は `text`（size: title/body/small、align、color）/ `button`（label、onClick 必須、id は識別が要るときだけ付ける任意の名前、tone: normal/success/warning/muted、accent、disabled）/ `row`（横並び。children、gap。子は flex で幅比率）/ `column`（縦積み。row と入れ子にできる）/ `spacer` / `divider` で、height はパネル高さに対する割合。text と button のラベルは幅で折り返し、折り返した行数ぶんの高さを自動で確保する（明示 height が足りなければ文字を縮める）。要素・style・生成オプションの未知のキーは打ち間違いとして理由付きエラーになる。カスタマイズは呼び出し側が持ち、`setContent({ elements, padding, gap })` の配置、要素の width / alignSelf、button の tone / disabled と style（fill / stroke / color / fontScale / radius）による色・状態の上書き、text の size / weight / color、要素ごとの draw(ctx, rect, element) によるカスタム描画（当たり判定は通常通り）が使える。浮遊アニメーションは `frame` フックで自動で進み、使う側の update は無い。クリックは `input:primary-start` フックで受けるので、ポインターロック中は画面中心、マウス・タッチはその位置で判定し、`reach` の範囲内が反応する。裏表は生成時の `sides` で選ぶ：`'both'`（既定、裏にも正向きのパネルを置きどちらからも読めて押せる）/ `'front'`（表だけ、裏からは見えず押せない）/ `'double'`（両面表示だが裏は鏡像のまま、押せる）。内容の共有は使う側が共有状態から `setContent` を呼ぶ。
+- `screen` の表示面（`createScreen({ group, position, hooks, opacity, sides })`、`src/plugins/screen/surface.js`）は、空中にでも物体表面にでも置ける1枚の面に汎用要素を貼り付ける共通土台。要素は `text` / `button`（label、onClick 必須、tone、disabled）/ `row`（横並び、flex で幅比率）/ `column`（縦積み、入れ子可）/ `spacer` / `divider` / `video`（source は video要素・MediaStream・URL、fit: cover/contain。canvasへ描く）/ `html`（element か https の url を区画の矩形へ射影して重ねる入口。既存の物体表面screenの showElement/showUrl を区画単位にしたもの）で、1枚に動画だけ・文字だけ・両方・区画分けもできる。見た目は生成オプションの `opacity`（透過率）/ `background` / `accent` / `sides`（`'both'` どちらからも読めて押せる、`'front'` 表だけ、`'double'` 裏は鏡像）で決め、配置・色・文字・要素ごとの draw によるカスタマイズは呼び出し側が持つ。未知のキーは理由付きエラー。クリックは `input:primary-start` フックで受け、`reach` の範囲内が反応する。描画は内容が変わったときだけ行い、`video` は canvas へ描かず VideoTexture の別メッシュで貼る（再生中も canvas 再描画なし）。html区画の射影はカメラか面が動いたときだけ。浮遊（上下動）はホログラムの性質で `floating` オプションで on/off でき、動きを減らす設定（reduced-motion）が有効なときは指定があっても止まる。内容の共有は使う側が共有状態から `setContent` を呼ぶ。screenプラグインのAPIからは `createSurface({...})` でも作れる。
+- `hologram` はその派生で、浮遊・半透明（opacity 0.92）・発光・投影台座を既定にしたもの（`createHologram`）。要素・レイアウト・クリック・裏表は screen と同じで、既定値は生成オプションで上書きできる。勉強クイズとSPIクイズはこの派生を使っている。
 - `spatial-pen` は3D空間に線を描く。Areaと範囲を指定し、multiplayer が利用可能なら描画やペンの所持状態を共有する。
 - `ball` はArea内のボール挙動を扱い、multiplayer / audio は任意で連携する。
 - `achievements` は解除済みIDを保存し、初回解除時に通知する。

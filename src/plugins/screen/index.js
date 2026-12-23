@@ -11,10 +11,22 @@
 // options
 //   camera: 射影に使うカメラ（既定は context.camera）/ container: ページの要素を置く場所（既定は document.body）
 //   sharedUrls: true にすると、showUrl で開いた URL と、clear で閉じたことを参加者と共有する（キーは screen.<物の id>.url）
+// 要素を貼れる表示面は surface.js の createScreen（text/button/row/column/
+// video/html 等をレイアウトして1枚に貼る）。ホログラムはその派生。
 // フック: 通知 screen:url（{ id, url }）ほかの参加者が URL を共有したとき。閉じたときは url が null
 import * as THREE from 'three';
 import { createVisibilityCapture } from './visibility.js';
 import { maskClipPath, contourClipPath } from './clip-path.js';
+import { createScreen } from './surface.js';
+
+export {
+  createScreen,
+  createScreenSurface,
+  hitRect,
+  normalizeScreenContent,
+  screenLayout,
+  wrappedLineCount
+} from './surface.js';
 
 const DEG = Math.PI / 180;
 const OCCLUDER = new THREE.MeshBasicMaterial({ color: 0x000000 });
@@ -300,6 +312,10 @@ export default function screen(options = {}) {
     id: 'screen',
     setup(context) {
       const api = createScreens({ camera: context.camera, hooks: context.hooks, ...options });
+      // 要素を貼れる表示面（空中・物体表面どちらでも）。ホログラムはこの派生。
+      api.createSurface = (surfaceOptions = {}) => createScreen({
+        hooks: context.hooks, camera: context.camera ?? null, ...surfaceOptions
+      });
       const currentUrl = (id) => api.get(id)?.url ?? null;
       context.register('object-trait', 'screen', {
         apply({ id, value, object }) {
