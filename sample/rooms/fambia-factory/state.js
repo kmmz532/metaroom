@@ -81,6 +81,7 @@ export function addMachineInput(state, machineId, item, amount = 1) {
 export function startMachineRecipe(state, machineId, recipeId, { fromInventory = false } = {}) {
   const machine = state.machines[machineId], recipe = recipeFor(state, recipeId);
   if (!machine || !recipe || !machineAccepts(machine, recipeId) || machine.remaining > 0 ||
+      Object.values(machine.outputs).some(amount => amount > 0) ||
       !Number.isFinite(recipe.duration) || recipe.duration <= 0 || !recipe.inputs?.length || !recipe.outputs?.length) return false;
   const required = new Map();
   for (const input of recipe.inputs) {
