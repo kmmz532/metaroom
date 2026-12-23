@@ -150,7 +150,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
 
 export function installCodeLab({ x, z, group, hooks, localPlayer, dialog, camera, invalidate = () => {} }) {
   if (!localPlayer?.group || !dialog) return null;
-  const bx = x + 30, bz = z - 5.5;
+  const bx = x + 27, bz = z - 2.5;
   const hologram = createHologram({
     group, hooks, camera, width: 3.6, height: 2.5, reach: 5,
     position: new THREE.Vector3(bx, 1.85, bz),
@@ -162,7 +162,7 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, dialog, camera
     }
   });
   const sandbox = new THREE.Group();
-  sandbox.position.set(x + 30, 0, z - 5.5);
+  sandbox.position.set(x + 27, 0, z - 2.5);
   group.add(sandbox);
   const runtime = createCodeLabRuntime({ group: sandbox, player: localPlayer, hooks, invalidate });
   const draft = { code: SAMPLE };
