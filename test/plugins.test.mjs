@@ -431,3 +431,16 @@ test('hooks.wrap via plugin context is restored on unload', () => {
   host.unload('wrapper');
   assert.equal(obj.f, original);
 });
+
+test('no plugin uses the removed context.on/emit/app entries', async () => {
+  const { readdir, readFile } = await import('node:fs/promises');
+  const stale = [];
+  for (const root of ['src', 'sample']) {
+    for (const entry of await readdir(root, { recursive: true })) {
+      if (!/\.(js|md)$/.test(entry)) continue;
+      const text = await readFile(`${root}/${entry}`, 'utf8');
+      if (/context\.(on|emit|app)\b/.test(text)) stale.push(`${root}/${entry}`);
+    }
+  }
+  assert.deepEqual(stale, []);
+});

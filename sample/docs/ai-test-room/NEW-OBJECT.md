@@ -139,7 +139,7 @@ hooks.on('frame', dt => {
 | `context.registry(type)` | 登録済み機能を取得（`get/has/entries/values`） |
 | `context.defineRegistry(type, { validate })` | 登録先を定義 |
 | `context.plugin(id, { optional })` | 他プラグインのAPIを取得 |
-| `context.hooks` / `context.on(name, fn)` | イベント・フック |
+| `context.hooks.on(name, fn)` / `context.hooks.emit(name, ...)` | イベント・フック |
 | `context.onDispose(fn)` | 解除時の後始末 |
 | `context.use(plugin, options)` | 別プラグインを組み込む |
 | `context.shared.define(key, { read, apply, validate })` | マルチプレイ共有状態 |

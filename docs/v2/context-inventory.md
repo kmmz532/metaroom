@@ -20,12 +20,9 @@ Pluginに渡す `context` の項目を、役割と安定性で分類する。
 | keepRendering / invalidate / scheduleAt / scheduleIn | 2 / 7 / 1 / - | 描画・時間の契約 | Experimental |
 | assets / shaders | 3 / 3 | 素材の契約 | Experimental |
 
-## 入口が二重（統一する）
+## 入口の統一（実施済み）
 
-| 項目 | 使用数 | 方針 |
-| --- | ---: | --- |
-| on / emit（hooks.on/emitと重複） | 10 / 8 | hooks側を正とし、直下は消す |
-| app（modal/settings/menu等への二重入口） | 39 | 直下へ一括移行後に削除。無いもの（host・performance・rendering等）は診断用として切り分けるか担当Plugin経由にする |
+`context.on/emit/app` の直下入口は廃止し、`context.hooks` が正。旧入口の使用ゼロは `test/plugins.test.mjs` で固定する（2026-12-23にchatプラグインの取り残しを発見・修正）。
 
 ## 担当Pluginへ移す候補（描画/入力の実体）
 
@@ -40,6 +37,6 @@ Pluginに渡す `context` の項目を、役割と安定性で分類する。
 
 ## 順番
 
-1. on/emit の直下入口を消す（使用18箇所、一括移行）。
-2. context.app のうち直下にあるもの（modal等）を一括移行し、残りを切り分けてから app を削除。使用箇所ゼロをテストで固定する。
+1. ~~on/emit の直下入口を消す~~（実施済み）
+2. ~~context.app を削除し使用ゼロをテストで固定~~（実施済み）
 3. dialog/showToast/player等は担当PluginのAPIとして切り出し、contextからは消す。V2-10テンプレートがこれらに依存していないことを完了条件にする。

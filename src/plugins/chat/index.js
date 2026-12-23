@@ -27,7 +27,7 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
       const send = (text) => {
         const message = context.hooks ? context.hooks.applyFilters('chat:input', text, reply) : text;
         if (typeof message !== 'string' || !message) return;
-        context.emit?.('chat:send', message);
+        context.hooks?.emit('chat:send', message);
         onSend?.(message);
       };
       const renderMessage = (parent, text) => {
@@ -93,7 +93,7 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
           group: translate('metaroom.keys.group.other')
         });
       }
-      context.on?.('frame', (_dt, camera) => {
+      context.hooks?.on('frame', (_dt, camera) => {
         if (camera && !document.body.classList.contains('photo-mode')) bubbles.update(camera);
       });
       return { overlay, bubbles, display };
