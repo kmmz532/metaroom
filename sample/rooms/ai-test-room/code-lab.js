@@ -1007,6 +1007,9 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     signatureHelp.textContent = signature || '';
     signatureHelp.style.display = signature ? 'block' : 'none';
   };
+  const highlightTheme = document.createElement('style');
+  highlightTheme.textContent = '.cl-keyword{color:#c792ea}.cl-string{color:#c3e88d}.cl-number{color:#f78c6c}.cl-comment{color:#78909c}.cl-api{color:#82aaff;font-weight:600}';
+  codeSurface.append(highlightTheme);
   const completionList = document.createElement('div');
   Object.assign(completionList.style, {
     display: 'none', flex: '0 0 auto', maxHeight: '104px', overflowY: 'auto',
