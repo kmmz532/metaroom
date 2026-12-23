@@ -95,7 +95,7 @@ const ui = {
         for (const callbackId of panelCallbackIds.get(id) || []) uiCallbacks.delete(callbackId);
         panelCallbackIds.delete(id);
         return enqueue('ui.remove').then(() => {
-          if (panelCallbackIds.size === 0) send({ type: 'ui-panels-idle' });
+          if (panelCallbackIds.size === 0 && activeUiCallbacks === 0) send({ type: 'ui-panels-idle' });
         });
       }
     };
