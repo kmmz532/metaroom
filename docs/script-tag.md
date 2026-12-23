@@ -29,6 +29,32 @@
   アイコン（Font Awesome）とフォントの読み込みも含まれる
 - 例: [examples/script-tag](../examples/script-tag/README.md)
 
+## ブロック1個の部屋（最小のHTML）
+
+そのまま1ファイルに保存すれば動く最小形。当たり判定付きのブロックが
+1個置いてあり、歩いて近づいたりジャンプして乗ったりできる。
+
+```html
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://kmmz.jp/metaroom/metaroom.min.css">
+<div id="canvas-container"></div>
+<script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
+<script>
+  const app = Metaroom.createMetaroom({ title: 'my room' });
+  const block = new Metaroom.THREE.Mesh(
+    new Metaroom.THREE.BoxGeometry(1, 1, 1),
+    new Metaroom.THREE.MeshStandardMaterial({ color: 0x39d5ff })
+  );
+  block.position.set(0, 0.5, -3);
+  app.scene.add(block);
+  app.hooks.filter('player:colliders', (list) => [...list, Metaroom.colliderFromObject(block)]);
+  Metaroom.createPlayer(app, { touchControls: true, autoUpdate: true });
+  app.start();
+</script>
+```
+
 ## プラグインをURLで読み込む
 
 プラグインはURLで指定できる。`createMetaroom` の `plugins` に並べるか、
