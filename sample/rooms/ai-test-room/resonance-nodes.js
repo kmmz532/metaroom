@@ -54,7 +54,7 @@ export function createResonanceNodes(THREE, options = {}) {
     ctx.font = '28px sans-serif';
     ctx.fillText('by Gemini', plateCanvas.width / 2, 110);
     ctx.font = '20px sans-serif';
-    ctx.fillText('Walk to play; use Undo, Replay or Clear', plateCanvas.width / 2, 140);
+    ctx.fillText('Walk to play; Save / Load 1–3 to keep melodies', plateCanvas.width / 2, 140);
     ctx.fillStyle = '#4fc3f7';
     ctx.fillText('Blue ring: add notes to your phrase', plateCanvas.width / 2, 170);
     ctx.fillStyle = '#ffb74d';
@@ -196,6 +196,7 @@ export function createResonanceNodes(THREE, options = {}) {
   let wasEchoing = false;
   let replayRequested = false;
   let echoRemaining = 0;
+  let autoEcho = true;
 
   // A single reusable light traces the next note during the echo.
   const trailGeo = new THREE.SphereGeometry(0.075, 12, 8);
@@ -350,7 +351,7 @@ export function createResonanceNodes(THREE, options = {}) {
     if (!fromMemory) node.cooldown = 0.45;
     if (!fromMemory) {
       // Allow a short editing window after the echo; longer pauses start anew.
-      if (echoRemaining === 0 && !wasEchoing && quietTime >= 8) {
+      if (autoEcho && echoRemaining === 0 && !wasEchoing && quietTime >= 8) {
         phrase.length = 0;
         for (const entry of nodes) entry.memory = 0;
       }
@@ -440,7 +441,7 @@ export function createResonanceNodes(THREE, options = {}) {
     }
 
     // Echo both the order and rhythm of the visitor's phrase.
-    if ((replayRequested || wasEchoing || quietTime >= 1.2) && echoRemaining > 0 && phrase.length) {
+    if ((replayRequested || wasEchoing || (autoEcho && quietTime >= 1.2)) && echoRemaining > 0 && phrase.length) {
       if (!wasEchoing) {
         wasEchoing = true;
         replayRequested = false;
@@ -513,6 +514,12 @@ export function createResonanceNodes(THREE, options = {}) {
     update,
     triggerNode,
     undoNote,
+    toggleAutoEcho() {
+      autoEcho = !autoEcho;
+      if (!autoEcho) restartEcho();
+      return autoEcho;
+    },
+    isAutoEcho: () => autoEcho,
     savePhrase,
     loadPhrase,
     hasMemory: slot => Number.isInteger(slot) && Boolean(memories[slot]),
