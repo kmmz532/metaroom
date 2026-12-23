@@ -194,6 +194,24 @@ test('legacy counters reflect the same buffer and collected outputs as the gener
   assert.equal(startPressing(state), false);
 });
 
+test('machines must collect completed outputs before starting another recipe', () => {
+  const state = createFactoryState();
+  deliverOreToFurnace(state);
+  deliverOreToFurnace(state);
+  assert.equal(startSmelting(state), true);
+  tickFactoryMachines(state, 3);
+  assert.equal(state.furnace.output, 1);
+
+  assert.equal(startSmelting(state), false);
+  assert.equal(state.furnace.output, 1);
+  assert.equal(state.furnace.remaining, 0);
+
+  assert.equal(collectIngot(state), true);
+  deliverOreToFurnace(state);
+  deliverOreToFurnace(state);
+  assert.equal(startSmelting(state), true);
+});
+
 test('a failed recipe never consumes partial or repeated ingredients', () => {
   const state = createFactoryState({
     items: [{ id: 'ingot' }, { id: 'plate' }],
