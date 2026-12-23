@@ -79,3 +79,41 @@ test('UI破棄が失敗してもWorker終了処理と実行状態の解放を完
     globalThis.Worker = OriginalWorker;
   }
 });
+
+
+test('Worker非対応環境でUIのclear/removeが失敗した場合もコールバックを保持する', async () => {
+  const originalWorker = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
+  delete globalThis.Worker;
+  let onEvent;
+  let callbackId;
+  const logs = [];
+  const runtime = createCodeLabRuntime({
+    group: { add() {}, remove() {} },
+    player: { group: { position: { x: 0, z: 0 }, rotation: { y: 0 } } },
+    hooks: { filter: () => () => {}, on: () => () => {} },
+    uiHost: {
+      createPanel(_id, _options, callback) { onEvent = callback; },
+      addElement(_id, element) { callbackId = element.callbackId; },
+      clearPanel() { throw new Error('clear failed'); },
+      removePanel() { throw new Error('remove failed'); },
+      hasPanels: () => true,
+      dispose() {}
+    }
+  });
+
+  try {
+    const error = await runtime.run(`
+      const panel = ui.panel();
+      panel.button('Click', () => console.log('callback-kept'));
+      try { panel.clear(); } catch {}
+      try { panel.remove(); } catch {}
+    `, { onLog: entry => logs.push(entry) });
+    assert.equal(error, null);
+    assert.ok(callbackId);
+    onEvent(callbackId);
+    assert.ok(logs.some(entry => entry.text === 'callback-kept'));
+  } finally {
+    runtime.dispose();
+    if (originalWorker) Object.defineProperty(globalThis, 'Worker', originalWorker);
+  }
+});
