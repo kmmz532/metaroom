@@ -64,7 +64,7 @@ export function getCodeLabErrorLine(error) {
   const stack = String(error?.stack || '');
   for (const pattern of [/metaroom-code-lab-user\.js:(\d+):\d+/, /<anonymous>:(\d+):\d+/]) {
     const match = stack.match(pattern);
-    if (match) return Math.max(1, Number(match[1]) - 2);
+    if (match) return Math.max(1, Number(match[1]) - 3);
   }
   return null;
 }
