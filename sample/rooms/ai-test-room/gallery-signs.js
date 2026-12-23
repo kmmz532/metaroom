@@ -134,6 +134,23 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
       }
     }));
   }
+  // A welcome inscription above the botanical frieze, clear of the portal.
+  const welcomeTexture = canvasTexture(768, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#182b38';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#8ab8c1';
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.fillStyle = '#d5e9e9';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 48px sans-serif';
+    ctx.fillText('GALLERY A  /  WELCOME', w / 2, h / 2);
+  });
+  const welcome = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.4),
+    new THREE.MeshBasicMaterial({ map: welcomeTexture }));
+  welcome.position.set(x + 3.8, 2.72, z + 5.82);
+  welcome.rotation.y = Math.PI;
+  group.add(welcome);
   // A gallery directory above each doorway identifies the destination on both sides.
   // The map uses the same room grid as the physical layout.
   const directoryGeometry = new THREE.PlaneGeometry(1.55, 0.42);
