@@ -987,7 +987,12 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   area.value = draft.code;
   area.spellcheck = false;
   area.autocapitalize = 'off';
-  area.setAttribute('aria-label', 'JavaScript code');
+  area.setAttribute('aria-label', 'コード入力');
+  area.setAttribute('autocomplete', 'off');
+  area.setAttribute('autocorrect', 'off');
+  area.setAttribute('autocapitalize', 'off');
+  area.inputMode = 'text';
+  area.enterKeyHint = 'enter';
   Object.assign(area.style, {
     boxSizing: 'border-box', width: '100%', minHeight: '0', flex: '1',
     resize: 'none', padding: '10px', color: '#d9f7ff',
@@ -1023,6 +1028,10 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   area.style.overflow = 'auto';
   area.style.whiteSpace = 'pre';
   area.style.wordWrap = 'normal';
+  area.style.pointerEvents = 'auto';
+  area.style.touchAction = 'pan-y';
+  area.style.userSelect = 'text';
+  area.style.webkitUserSelect = 'text';
   codeSurface.append(highlight, area);
   const refreshEditorDecorations = () => {
     highlight.innerHTML = highlightCodeLabSyntax(area.value) + (area.value.endsWith('\\n') ? ' ' : '');
@@ -1075,9 +1084,9 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     completionList.style.flexWrap = 'wrap';
   };
   const toolbar = document.createElement('div');
-  Object.assign(toolbar.style, { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flex: '0 0 auto' });
+  Object.assign(toolbar.style, { display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', gap: '6px', flex: '0 0 auto' });
   const controls = document.createElement('div');
-  Object.assign(controls.style, { display: 'flex', gap: '8px', flex: '0 0 auto', minWidth: '0' });
+  Object.assign(controls.style, { display: 'flex', flexWrap: 'wrap', gap: '6px', flex: '0 0 auto', minWidth: '0', width: '100%' });
   const makeButton = (label, background) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -1090,6 +1099,10 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     return button;
   };
   const execute = makeButton('▶ 実行', '#176b63');
+  execute.style.flex = '1 1 100%';
+  execute.style.minHeight = '44px';
+  execute.style.fontSize = '16px';
+  execute.style.order = '-1';
   const challengeButton = makeButton('ミッション 0/3', 'transparent');
   const hintButton = makeButton('ヒント', 'transparent');
   hintButton.hidden = true;
@@ -1121,7 +1134,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
       output.textContent += '\n\nヒントが必要なら「ヒント」を押してみよう。';
     }
     statusLine.textContent = message;
-    status(message);
+    status();
     return result;
   };
   challengeButton.addEventListener('click', (event) => {
@@ -1144,7 +1157,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     const message = challenge.concept + ' · ' + challenge.title + ': ' + challenge.goal;
     output.textContent = message + '\nコードを少し変えて実行しよう。できたかどうかは自動でチェックするよ。';
     statusLine.textContent = message;
-    status(message);
+    status();
   });
   hintButton.addEventListener('click', (event) => {
     event.stopPropagation();
@@ -1212,10 +1225,10 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     flex: '0 0 auto', minHeight: '16px', color: '#a8f5df',
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
   });
-  execute.setAttribute('aria-label', 'JavaScriptを実行');
+  execute.setAttribute('aria-label', '実行');
   controls.append(execute, nextExample, clearObjects, challengeButton, hintButton, shareButton, sharedButton);
   toolbar.append(controls, reset);
-  editor.append(codeSurface, signatureHelp, completionList, toolbar, shortcut, output, statusLine);
+  editor.append(toolbar, codeSurface, signatureHelp, completionList, snippets, output);
   const syncDraft = () => {
     draft.code = area.value;
     reset.hidden = draft.code === CODE_LAB_EXAMPLES[exampleIndex].code;
@@ -1252,7 +1265,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   });
   // スマホで記号を打つのが大変なので、よく使う行をカーソル位置へ挿入できる。
   const snippets = document.createElement('div');
-  Object.assign(snippets.style, { display: 'flex', gap: '6px', flexWrap: 'wrap', flex: '0 0 auto' });
+  Object.assign(snippets.style, { display: 'flex', gap: '6px', flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden', flex: '0 0 auto', maxWidth: '100%', paddingBottom: '3px', touchAction: 'pan-x' });
   for (const [label, text] of [
     ['歩く', 'await avatar.walk(1);\n'],
     ['回る', 'await avatar.turn(90);\n'],
@@ -1283,8 +1296,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     });
     snippets.append(chip);
   }
-  editor.insertBefore?.(snippets, toolbar);
-  editor.insertBefore?.(completionList, toolbar);
+  // モバイルでは実行ボタンを常にコード欄の上に表示する。
   area.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.code === 'Space') {
       event.preventDefault();
@@ -1308,10 +1320,8 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     }
   });
 
-  const status = (message) => hologram.setContent({ padding: 0.035, gap: 0.012, elements: [
-    { type: 'text', text: 'CODE LAB  /  JAVASCRIPT', size: 'title', align: 'center', height: 0.085 },
-    { type: 'html', element: editor, safety: false, interactive: true, height: 0.80 },
-    { type: 'text', text: message, size: 'small', align: 'center', color: '#a8f5df', height: 0.055 }
+  const status = () => hologram.setContent({ padding: 0.012, gap: 0, elements: [
+    { type: 'html', element: editor, safety: false, interactive: true, height: 0.976 }
   ]});
   async function run() {
     if (runtime.running) runtime.stop();
@@ -1322,7 +1332,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     execute.setAttribute('aria-label', '実行を停止');
     output.textContent = '実行ログ\n';
     statusLine.textContent = '実行中…';
-    status('実行中…');
+    status();
     if (challengeIndex >= 0) runtime.objects.clear();
     const error = await runtime.run(draft.code, { onLog: ({ level, text }) => {
       const prefix = level === 'log' || level === 'info' ? '' : '[' + level.toUpperCase() + '] ';
@@ -1338,7 +1348,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     execute.disabled = false;
     execute.textContent = '▶ 実行';
     execute.style.background = '#176b63';
-    execute.setAttribute('aria-label', 'JavaScriptを実行');
+    execute.setAttribute('aria-label', '実行');
     statusLine.textContent = message;
     if (error && error.message !== 'Execution stopped') {
       const detail = String(error.stack || error.message || error).split('\n').slice(0, 3).join('\n');
@@ -1361,7 +1371,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     execute.style.background = '#176b63';
     execute.setAttribute('aria-label', 'JavaScriptを実行');
     statusLine.textContent = '停止しました';
-    status('停止しました');
+    status();
   }
   execute.addEventListener('click', () => {
     if (runtime.running) stop();
@@ -1369,7 +1379,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   });
 
   refreshEditorDecorations();
-  status('パネル上でコードを編集して実行しよう');
+  status();
   return {
     hologram, docsHologram, runtime,
     dispose() {
