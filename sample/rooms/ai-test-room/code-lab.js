@@ -246,9 +246,10 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     running = false;
     move = { forward: 0, right: 0 };
     moveRemaining = 0;
-    moveResolve?.();
+    const settleMove = error ? moveReject : moveResolve;
     moveResolve = null;
     moveReject = null;
+    settleMove?.(error ? new Error('Execution stopped') : undefined);
     invalidate();
     const resolve = workerResolve;
     workerResolve = null;
@@ -263,6 +264,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       workerResolve = resolve;
       workerTimeout = setTimeout(() => finishWorker(new Error('Execution timed out after 60 seconds')), 60_000);
       const dispatch = async (method, args) => {
+        if (activeWorker !== worker) throw new Error('Execution stopped');
         switch (method) {
           case 'avatar.walk': return avatar.walk(args.seconds);
           case 'avatar.strafe': return avatar.strafe(args.seconds, args.direction);
@@ -307,6 +309,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         }
       };
       worker.onerror = (event) => finishWorker(new Error(event.message || 'Code Lab worker failed'));
+      worker.onmessageerror = () => finishWorker(new Error('Code Lab worker message could not be deserialized'));
       worker.postMessage({ type: 'start', code: String(code), runId: ++workerRunId });
     } catch (error) {
       if (activeWorker) finishWorker(error);
@@ -323,7 +326,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         for (const object of [...objects]) {
           group.remove(object); object.geometry.dispose(); object.material.dispose(); objects.delete(object); bodies.delete(object);
         }
-        for (const handle of workerObjects.values()) handle.remove();
+        // objects Set 側ですべて破棄済み。handle.remove() を重ねて呼ばない。
         workerObjects.clear();
         invalidate();
       }
