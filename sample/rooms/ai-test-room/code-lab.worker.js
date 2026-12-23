@@ -108,6 +108,7 @@ const createObject = (kind, options = {}) => {
     physics: (options = {}) => after('objects.physics', { options }),
     applyForce: (force = {}) => after('objects.applyForce', { force }),
     applyImpulse: (impulse = {}) => after('objects.applyImpulse', { impulse }),
+    clearForce: () => after('objects.clearForce', {}),
     velocity: value => after('objects.velocity', { value }),
     move: (position = {}) => after('objects.move', { position }),
     rotate: (degrees = 0) => after('objects.rotate', { degrees }),
