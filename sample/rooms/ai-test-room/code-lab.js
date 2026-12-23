@@ -452,6 +452,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         const force = vectorValue(value, 'force');
         body.force.x += force.x; body.force.y += force.y; body.force.z += force.z;
         body.sleeping = false;
+        invalidate();
         return true;
       },
       applyImpulse: (value = {}) => {
@@ -464,12 +465,14 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
           body.vz += impulse.z / body.mass;
         }
         body.sleeping = false;
+        invalidate();
         return true;
       },
       clearForce: () => {
         const body = bodies.get(mesh);
         if (!body) return false;
         body.force = { x: 0, y: 0, z: 0 };
+        invalidate();
         return true;
       },
       velocity: (value) => {
@@ -479,6 +482,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         const velocity = vectorValue(value, 'velocity');
         body.vx = velocity.x; body.vy = velocity.y; body.vz = velocity.z;
         body.sleeping = false;
+        invalidate();
         return true;
       },
       animate: (properties = {}, options = {}) => {
@@ -502,16 +506,22 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         return new Promise((resolve, reject) => activeAnimations.set(mesh, { from, to, duration, elapsed: 0, easing, loop: Boolean(options.loop), yoyo: Boolean(options.yoyo), resolve, reject }));
       },
       stopAnimation: () => { const animation = activeAnimations.get(mesh); if (animation) { activeAnimations.delete(mesh); animation.resolve(); } },
-      move: (p = {}) => { const b = bodies.get(mesh); if (b) b.sleeping = false; mesh.position.add(new three.Vector3(
-        clampNumber(p.x ?? 0, -10, 10, 'x'),
-        clampNumber(p.y ?? 0, -10, 10, 'y'),
-        clampNumber(p.z ?? 0, -10, 10, 'z')
-      )); },
-      rotate: (degrees = 0) => { mesh.rotation.y += clampNumber(degrees, -3600, 3600, 'degrees') * Math.PI / 180; },
+      move: (p = {}) => {
+        const b = bodies.get(mesh); if (b) b.sleeping = false;
+        mesh.position.x += clampNumber(p.x ?? 0, -10, 10, 'x');
+        mesh.position.y += clampNumber(p.y ?? 0, -10, 10, 'y');
+        mesh.position.z += clampNumber(p.z ?? 0, -10, 10, 'z');
+        invalidate();
+      },
+      rotate: (degrees = 0) => {
+        mesh.rotation.y += clampNumber(degrees, -3600, 3600, 'degrees') * Math.PI / 180;
+        invalidate();
+      },
       scale: (value = 1) => {
         const s = clampNumber(value, 0.1, 5, 'scale');
         mesh.scale.setScalar(s);
         const b = bodies.get(mesh); if (b) b.sleeping = false;
+        invalidate();
       },
       color: (value = 0x39d5ff) => { mesh.material.color.set(Number(value)); invalidate(); },
       opacity: (value = 1) => {
@@ -528,12 +538,15 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       },
       visible: (value = true) => { mesh.visible = Boolean(value); invalidate(); },
       remove: () => {
+        if (!objects.has(mesh)) return false;
         handle.stopAnimation();
         group.remove(mesh);
         mesh.geometry.dispose();
         mesh.material.dispose();
         objects.delete(mesh);
         bodies.delete(mesh);
+        invalidate();
+        return true;
       }
     };
     invalidate();
