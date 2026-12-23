@@ -1088,6 +1088,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
         const from = match ? start - match[0].length : start;
         area.setRangeText(item.insertText, from, start, 'end');
         syncDraft();
+        refreshEditorDecorations();
         completionList.style.display = 'none';
         area.focus();
       });
@@ -1170,6 +1171,8 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     challengeButton.textContent = 'ミッション ' + (challengeIndex + 1) + '/' + CODE_LAB_CHALLENGES.length + ' · ' + cleared.size + '★';
     area.value = challenge.starter;
     syncDraft();
+    refreshEditorDecorations();
+    showCompletions();
     const message = challenge.concept + ' · ' + challenge.title + ': ' + challenge.goal;
     output.textContent = message + '\nコードを少し変えて実行しよう。できたかどうかは自動でチェックするよ。';
     statusLine.textContent = message;
@@ -1196,6 +1199,8 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     if (!sharedCode) return;
     area.value = sharedCode;
     syncDraft();
+    refreshEditorDecorations();
+    showCompletions();
     const message = '共有されたコードを読み込みました。内容を見てから実行してね';
     statusLine.textContent = message;
     status(message);
@@ -1264,6 +1269,8 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     const example = CODE_LAB_EXAMPLES[exampleIndex];
     area.value = example.code;
     syncDraft();
+    refreshEditorDecorations();
+    showCompletions();
     const message = '例「' + example.title + '」(' + (exampleIndex + 1) + '/' + CODE_LAB_EXAMPLES.length + ')';
     output.textContent = (example.lesson || message) + '\n\nコードを変えて、実行結果の違いを観察してみよう。';
     statusLine.textContent = message;
