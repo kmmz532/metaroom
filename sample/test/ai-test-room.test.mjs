@@ -57,6 +57,23 @@ test('Code Lab runs JavaScript against the local avatar and creates disposable o
   runtime.dispose();
 });
 
+
+test('Code Lab stop rejects a pending movement and prevents later statements', async () => {
+  const hooks = createHooks();
+  const group = new THREE.Group();
+  const player = { group: new THREE.Group() };
+  const runtime = createCodeLabRuntime({ group, player, hooks });
+  const execution = runtime.run('await avatar.walk(5); await avatar.turn(90);');
+  assert.equal(hooks.applyFilters('input:move', { forward: 0, right: 0 }).forward, 1);
+  runtime.stop();
+  const error = await execution;
+  assert.equal(error?.message, 'Execution stopped');
+  assert.equal(player.group.rotation.y, 0);
+  assert.equal(hooks.applyFilters('input:move', { forward: 0, right: 0 }).forward, 0);
+  assert.equal(runtime.running, false);
+  runtime.dispose();
+});
+
 test('interaction reach is isolated by floor height', () => {
   const groundPlayer = { x: 0, y: 0, z: 0 };
   const upperSeat = { x: 0.5, y: CASINO_UPPER_FLOOR_Y + 0.54, z: 0 };
