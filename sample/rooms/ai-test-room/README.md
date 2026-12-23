@@ -34,3 +34,22 @@
 ## 共有状態の境界
 
 単純な切り替え状態（cycle/toggleで表せる展示）は `shared-exhibits.js` のHost権限同期に寄せる。カジノ・ネットワーク・対戦ゲームなど複雑な状態は各自の同期を持ち、この境界を明記した上で混在を許容する。展示を触るとき、単純系はshared方式へ寄せる。モザイク（盤面変換）と記憶ゲーム（進行状態）も複雑系として各自の状態に残す。
+
+## Code Lab API
+
+Code Lab の JavaScript から、`avatar`（`walk` / `strafe` / `turn` / `position`）と `objects` を利用できる。オブジェクトは `box` / `sphere` / `cylinder` / `cone` / `torus` で生成し、返されたハンドルの `move` / `rotate` / `scale` / `remove` で操作する。`wait(seconds)` で演出の間隔を作れる。コードは Web Worker 上で実行され、表示オブジェクトの生成・更新だけをメインスレッドへ依頼する。
+
+例:
+
+```js
+for (let i = 0; i < 8; i++) {
+  const angle = i / 8 * Math.PI * 2;
+  objects.torus({
+    x: Math.cos(angle) * 2,
+    y: 0.8,
+    z: -3 + Math.sin(angle) * 2,
+    color: 0x5de3c1
+  });
+  await wait(0.1);
+}
+```
