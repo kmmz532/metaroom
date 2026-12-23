@@ -1,5 +1,7 @@
 # Metaroom から VRChat へ書き出す
 
+Unity側のUPMパッケージは `com.metaroom.vrchat-exporter/`（Exporter本体は `com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs` が唯一の正本）。
+
 標準アバター4体（Kernel / Shell / Pixel / Voxel）が対象で、PC 向けと Quest（Android）向けの2種類を書き出せる。MetaRoom で選んだ衣装・目・部位・色を初期状態にする。VRChat の Expressions Menu では上半身、下半身、目、前髪、部位の表示を切り替えられ、「Colors / 色」から各色の部分の色相をラジアルで回せる（初期位置が MetaRoom の色）。各選択は保存・同期される。色のパラメータは 256 ビットの予算内に収め、着ている部分を優先する。ペイントは部分の色に染まる。
 
 1. Metaroom の「アバター → VRChat向けに書き出す」から **PC + Quest版をまとめて保存** を選ぶ（両方に同じリンクIDが付く）。

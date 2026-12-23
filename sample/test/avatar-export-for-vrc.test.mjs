@@ -353,13 +353,13 @@ test('VRM face plan rejects duplicate standard presets and unnamed custom expres
 
 
 test('VRChat material expression curves use Unity indexed material binding paths', async () => {
-  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /var prefix = materialIndex == 0 \? "material\." : "\[" \+ materialIndex \+ "\]\."/);
   assert.doesNotMatch(source, /"material\[" \+ materialIndex \+ "\]\."/);
 });
 
 test('VRChat exporter validates generated Unity material animation curves', async () => {
-  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /private static void ValidateMaterialAnimationBindings\(/);
   assert.match(source, /AnimationUtility\.GetCurveBindings\(clip\)/);
   assert.match(source, /binding\.type == typeof\(Renderer\)/);
@@ -369,7 +369,7 @@ test('VRChat exporter validates generated Unity material animation curves', asyn
 });
 
 test('VRChat material expressions merge UniVRM texture scale and offset bindings', async () => {
-  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /binding\.ValueName\.EndsWith\("_ST_S"/);
   assert.match(source, /binding\.ValueName\.EndsWith\("_ST_T"/);
   assert.match(source, /Substring\(0, propertyName\.Length - 3\)/);
@@ -388,7 +388,7 @@ test('VRChat material expressions merge UniVRM texture scale and offset bindings
 });
 
 test('VRChat exporter generates manual and gesture expression states without replacing the Gesture layer', async () => {
-  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /private static void AddFaceLayer/);
   assert.match(source, /GestureRight/);
   assert.match(source, /GestureLeft/);
@@ -422,7 +422,7 @@ test('VRChat exporter generates manual and gesture expression states without rep
 });
 
 test('VRChat exporter uses SDK 3.10.7 EyeRotations and Dynamics API types', async () => {
-  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /using VRC\.Dynamics;/);
   assert.match(source, /CustomEyeLookSettings\.EyeRotations/);
   assert.match(source, /linked = false/);
@@ -432,7 +432,7 @@ test('VRChat exporter uses SDK 3.10.7 EyeRotations and Dynamics API types', asyn
 });
 
 test('VRChat face setup resolves eyelids, mouth and eye bones independently', async () => {
-  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /FindBlendShapeRenderers\(root, "blink", "blink_l", "blink_r"\)/);
   assert.match(source, /FindBlendShapeRenderers\(root, "blink"\)\.FirstOrDefault\(\)/);
   assert.match(source, /FindBlendShapeRenderers\(root, "a"\)\.FirstOrDefault\(\)/);
@@ -446,13 +446,13 @@ test('VRChat face setup resolves eyelids, mouth and eye bones independently', as
 });
 
 test('VRChat exporter fails explicitly for unsupported or missing material expression properties', async () => {
-  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /throw new NotSupportedException\("VRM expression material property is not supported by the exporter/);
   assert.match(source, /if \(!foundProperty\)\s*throw new InvalidDataException\("VRM expression material property could not be animated/);
 });
 
 test('VRChat exporter preserves UniVRM MToon outline companion materials', async () => {
-  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /var generatedName = "Model " \+ entry\.materialIndex;/);
   assert.match(source, /material\.name == entry\.name \|\| material\.name == generatedName/);
   assert.doesNotMatch(source, /material\.name == entry\.name \|\| material\.name == entry\.name \+ " \(Outline\)"/);
@@ -461,7 +461,7 @@ test('VRChat exporter preserves UniVRM MToon outline companion materials', async
 });
 
 test('VRChat Quest export emits a static performance audit artifact', async () => {
-  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /WriteQuestAudit\(root, folder\)/);
   assert.match(source, /QuestAudit\.txt/);
   assert.match(source, /GetIndexCount\(index\)/);
@@ -472,7 +472,7 @@ test('VRChat Quest export emits a static performance audit artifact', async () =
 });
 
 test('VRChat exporter warns when converting MToon surface materials', async () => {
-  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /private static void WarnMToonCompatibility\(Material material\)/);
   assert.match(source, /var shadeTexture = material\.HasProperty\("_ShadeTexture"\)/);
   assert.match(source, /var bumpMap = material\.HasProperty\("_BumpMap"\)/);
@@ -517,7 +517,7 @@ test('VRChat exporter warns when converting MToon surface materials', async () =
 });
 
 test('VRChat plans for every default avatar stay inside the parameter budget', async () => {
-  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   // Colour layers animate _ZoneColor<index>, which only the surface
   // material has; the outline companion must not be a target.
   assert.doesNotMatch(source, /material\.name == name \+ " \(Outline\)"/);
@@ -547,11 +547,9 @@ test('VRChat plans for every default avatar stay inside the parameter budget', a
 test('VRChat Unity setup ZIP includes an installer that generates assets directly for SDK upload', async () => {
   const { readFile } = await import('node:fs/promises');
   const { createZip } = await import('../../src/plugins/avatar-export-for-vrc/zip.js');
-  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
-  const packaged = await readFile(new URL('../../Packages/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   const installer = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/Install-MetaroomVccTemplate.ps1', import.meta.url), 'utf8');
   const launcher = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/Install-MetaroomVccTemplate.bat', import.meta.url), 'utf8');
-  assert.equal(packaged, source, 'UPM package must ship the canonical exporter source');
   assert.ok(installer.includes('VRCTemplates') && installer.includes('Avatar'));
   assert.ok(installer.includes('Templates') && installer.includes('MetaroomAvatar'));
   assert.ok(installer.includes('https://github.com/vrm-c/UniVRM.git?path=/Assets/UniGLTF#v0.128.1'));
@@ -602,7 +600,7 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(!source.includes('AssetDatabase.ExportPackage'));
   assert.ok(!source.includes('.complete.zip'));
   const archive = await createZip([
-    { name: 'Avatar/MetaroomExporter/Editor/MetaroomVrcExporter.cs', data: packaged },
+    { name: 'Avatar/MetaroomExporter/Editor/MetaroomVrcExporter.cs', data: source },
     { name: 'Avatar/Install-MetaroomVccTemplate.ps1', data: installer },
     { name: 'Avatar/Install-MetaroomVccTemplate.bat', data: launcher },
     { name: 'Avatar/avatar.metaroom-vrc.json', data: '{"version":2,"vrm":"embedded-base64"}' }

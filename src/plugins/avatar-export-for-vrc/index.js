@@ -1,7 +1,7 @@
 import { createElement as el } from '../../util.js';
 import { createVrcInput } from './plan.js';
 import { createZip } from './zip.js';
-import exporterSource from './MetaroomVrcExporter.cs?raw';
+import exporterSource from './com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs?raw';
 import vccTemplateInstaller from './Install-MetaroomVccTemplate.ps1?raw';
 import vccTemplateLauncher from './Install-MetaroomVccTemplate.bat?raw';
 
