@@ -221,7 +221,10 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     if (workerTimeout !== null) clearTimeout(workerTimeout);
     workerTimeout = null;
     worker?.terminate();
-    if (error) uiHost?.dispose?.();
+    if (error) {
+      animations.clear(error);
+      uiHost?.dispose?.();
+    }
     if (!keepWorkerForUi) workerObjects.clear();
     running = false;
     move = { forward: 0, right: 0 };
@@ -443,7 +446,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       }
     },
     stop() {
-      if (!running && !activeWorker) return;
+      if (!running && !activeWorker && animations.size === 0 && moveRemaining <= 0) return;
       cancelled = true;
       if (activeWorker) {
         const reject = moveReject;
