@@ -7,7 +7,7 @@
 | 領域 | 現行でできること（ソース） | 部分実装・未実装のv2課題 |
 | --- | --- | --- |
 | 実行・World | `src/app.js`、`src/world/{objects,areas}.js`：Scene/Room/Object/Area。移行後の `world-object.js` は個体識別・寿命、`world-runtime.js` はThree.js・DOM非依存の初期論理Runtime | 既存World全体のID・座標・状態・寿命の統一契約とLocal/Remote実行境界は未完成 |
-| Plugin | `src/plugins.js`：登録、Hook/Filter/Guard、依存順、setup、Unload・取り消し | 名前とpayload、実行Scope、Provider契約、資源追跡・例外隔離・非信頼コードの扱いが部分的。Pack管理は将来 |
+| Plugin | `src/plugins.js`：登録、Hook/Filter/Guard、依存順、setup、Unload・取り消し。`src/plugin-group.js`：PluginGroup Manifest検証、依存解決、共有Plugin参照数、導入失敗時Rollback、Group単位のUninstall | 名前とpayload、実行Scope、Provider契約、資源追跡・例外隔離・非信頼コードの扱いが部分的。PluginGroupは解決済みのローカルPlugin実体を管理する段階で、配布元・署名・Version選択・更新UIは未実装 |
 | 空間・移動 | `src/player/{character,movement,spatial,sitting}.js` と移行後の `src/physics/{collision,collider-query}.js`：歩行・衝突・階段・着席・Surface Query・線分問い合わせ、人とAIで共有するCharacter | 共通の論理Collider/Transform正本、異なる形状・床・到達性の適合試験、物理方式の比較実測 |
 | 操作 | `src/interaction/{actions,geometry,interaction-reach}.js` と `src/player/player-interaction.js`：代表点・明示Shape・距離・自動接近、各種操作登録。移行後は基本遮蔽を候補・接近・実行で確認 | 全対象共通の操作面、形状の所有関係、経路・寿命・Authority再検証は未完成。Shapeは一部対象に導入済み |
 | 遷移 | `src/plugins/portal/`、`sample/main.js`、Which Shoji入口：歩入/操作Portal、場所選択、個別の入退場初期化 | Named Destination・準備/確定/取消・安全復旧の共通契約は未完成。直接World間Handoff/Federationは別課題 |
