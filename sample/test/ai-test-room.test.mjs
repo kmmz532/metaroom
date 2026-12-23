@@ -113,6 +113,22 @@ test('Code Lab worker bridges avatar calls and console output', async () => {
   assert.equal(messages.at(-1).error, null);
 });
 
+test('Code Lab worker exposes keyboard state through the input bridge', async () => {
+  const messages = [];
+  const workerScope = { postMessage: message => messages.push(message) };
+  const source = readFileSync(new URL('../rooms/ai-test-room/code-lab.worker.js', import.meta.url), 'utf8');
+  runInNewContext(source, { self: workerScope });
+  workerScope.onmessage({ data: { type: 'start', runId: 8, code: "console.log(await input.isKeyDown('Space'));" } });
+  const call = messages.find(message => message.type === 'call');
+  assert.equal(call.method, 'input.isKeyDown');
+  assert.equal(call.args.key, 'Space');
+  workerScope.onmessage({ data: { type: 'response', id: call.id, value: true } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(messages.some(message => message.type === 'log' && message.text === 'true'));
+  assert.equal(messages.at(-1).type, 'complete');
+  assert.equal(messages.at(-1).error, null);
+});
+
 test('Code Lab captures console output without exposing the host console', async () => {
   const group = new THREE.Group();
   const player = { group: new THREE.Group() };
