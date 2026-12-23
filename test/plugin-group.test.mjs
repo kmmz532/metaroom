@@ -122,3 +122,21 @@ test('PluginGroup rejects a concurrent install of the same group', async () => {
   await first;
   assert.equal(manager.has('g'), true);
 });
+
+test('PluginGroup serializes concurrent installations that could share dependencies', async () => {
+  const host = createPluginHost();
+  const manager = createPluginGroupManager(host);
+  const slow = plugin('shared', [], async () => {
+    await new Promise(resolve => setTimeout(resolve, 10));
+    return {};
+  });
+  const first = manager.install(group('first', ['shared']), [slow]);
+  await assert.rejects(
+    manager.install(group('second', ['shared']), [slow]),
+    /plugin-group-install-in-progress/
+  );
+  await first;
+  assert.equal(manager.has('first'), true);
+  assert.equal(manager.has('second'), false);
+  assert.equal(host.plugins.has('shared'), true);
+});
