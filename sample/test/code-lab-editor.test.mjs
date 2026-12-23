@@ -54,8 +54,9 @@ test('括弧入力は閉じ括弧を補完してカーソルを内側に置く',
 });
 
 test('Enterはブロック内のインデントを継続する', () => {
-  const area = createArea('if (true) {');
+  const source = 'if (true) {}';
+  const area = createArea(source, source.length - 1);
   applyCodeLabEditorKey(area, { key: 'Enter', preventDefault() {} });
-  assert.equal(area.value, 'if (true) {\n  \n');
+  assert.equal(area.value, 'if (true) {\n  \n}');
   assert.equal(area.selectionStart, 'if (true) {\n  '.length);
 });
