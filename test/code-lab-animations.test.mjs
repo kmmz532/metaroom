@@ -33,11 +33,11 @@ test('アニメーションは位置・回転・スケールを補間して完�
     position: { x: 2 }, rotation: { y: 180 }, scale: 2
   }, { duration: 1, easing: 'linear' }, body);
   assert.equal(body.sleeping, true);
-  m.animations.update(0.5);
+  for (let i = 0; i < 5; i++) m.animations.update(0.1);
   assert.equal(object.position.x, 1);
   assert.ok(Math.abs(object.rotation.y - Math.PI / 2) < 1e-8);
   assert.equal(object.scale.x, 1.5);
-  m.animations.update(0.5);
+  for (let i = 0; i < 5; i++) m.animations.update(0.1);
   await done;
   assert.equal(object.position.x, 2);
   assert.equal(m.animations.size, 0);
@@ -65,8 +65,8 @@ test('不正なフレーム時間でアニメーション状態を壊さない',
   const done = m.animations.animate(object, { position: { x: 2 } }, { duration: 1, easing: 'linear' });
   m.animations.update(Number.NaN);
   assert.equal(object.position.x, 0);
-  m.animations.update(0.5);
-  assert.equal(object.position.x, 1);
+  m.animations.update(0.1);
+  assert.equal(object.position.x, 0.2);
   m.animations.clear();
   await done;
 });
