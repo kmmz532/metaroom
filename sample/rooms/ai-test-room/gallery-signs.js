@@ -177,7 +177,7 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
         // Draw the actual gallery links in the gaps between cells so the
         // directory reads as a connected floor plan, not isolated tiles.
         ctx.fillStyle = '#b4c7c9';
-        for (const [roomId, room] of Object.entries(ROOMS)) {
+        for (const room of Object.values(ROOMS)) {
           const px = 390 + (room.x / ROOM_SIZE) * 76;
           const py = 12 + (3 + room.z / ROOM_SIZE) * 37;
           if (room.x < ROOM_SIZE * 2) ctx.fillRect(px + 68, py + 13, 8, 5);
