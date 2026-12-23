@@ -112,23 +112,18 @@ const ui = {
         callbackIds.add(callbackId);
         return enqueue('ui.add', { element: { type: 'button', label: String(label), callbackId } });
       },
-      clear: () => {
+      clear: () => enqueue('ui.clear').then((value) => {
         for (const callbackId of callbackIds) uiCallbacks.delete(callbackId);
         callbackIds.clear();
-        return enqueue('ui.clear');
-      },
-      remove: () => {
+        return value;
+      }),
+      remove: () => enqueue('ui.remove').then((value) => {
         for (const callbackId of callbackIds) uiCallbacks.delete(callbackId);
         callbackIds.clear();
         panelCallbackIds.delete(id);
-        return enqueue('ui.remove').then((value) => {
-          if (panelCallbackIds.size === 0 && activeUiCallbacks === 0) send({ type: 'ui-panels-idle' });
-          return value;
-        }, (error) => {
-          if (panelCallbackIds.size === 0 && activeUiCallbacks === 0) send({ type: 'ui-panels-idle' });
-          throw error;
-        });
-      }
+        if (panelCallbackIds.size === 0 && activeUiCallbacks === 0) send({ type: 'ui-panels-idle' });
+        return value;
+      })
     };
   }
 };
