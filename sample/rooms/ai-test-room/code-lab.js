@@ -329,6 +329,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     if (workerTimeout !== null) clearTimeout(workerTimeout);
     workerTimeout = null;
     worker?.terminate();
+    if (error) uiHost?.dispose?.();
     running = false;
     move = { forward: 0, right: 0 };
     moveRemaining = 0;
