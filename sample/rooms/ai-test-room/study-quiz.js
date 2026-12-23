@@ -31,86 +31,51 @@ export function installStudyQuiz({ host, x, z, group, box, material, exhibit, ho
   let state = { phase: 'idle', level: 1, order: [], index: 0, players: [],
     scores: {}, streaks: {}, answers: {}, timeLeft: TIME_LIMIT };
   const questionId = () => state.order[state.index];
-  const wrap = (value, perLine) => {
-    const lines = [];
-    for (let i = 0; i < value.length; i += perLine) lines.push(value.slice(i, i + perLine));
-    return lines.slice(0, 3);
-  };
 
   const hologram = createHologram({
-    group, hooks, width: 3.4, height: 2.4, reach: 4.5,
+    group, hooks, width: 3.4, height: 2.4, reach: 4.5, accent: '#38e0d0',
     position: new THREE.Vector3(bx, 1.78, bz),
     canClick: () => {
       const p = localPlayer?.group?.position;
       return !p || (p.x - bx) ** 2 + (p.z - bz) ** 2 < 4.5 ** 2;
-    }
-  });
-  const choiceButtons = [0, 1, 2, 3].map(i => hologram.addButton({
-    x: (i % 2 ? 0.82 : -0.82), y: i < 2 ? -0.12 : -0.62, w: 1.52, h: 0.42,
-    onClick: () => choose(i)
-  }));
-  const actionButton = hologram.addButton({
-    x: 0, y: -1.02, w: 1.7, h: 0.3, onClick: () => next()
+    },
+    onSelect: i => choose(i),
+    onAction: () => next()
   });
 
   const draw = () => {
-    hologram.redraw((ctx, w, h) => {
-      ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = 'rgba(10, 34, 48, 0.82)';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#38e0d0'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, w - 16, h - 16);
-      ctx.textAlign = 'center'; ctx.fillStyle = '#dff8ff';
-      ctx.font = 'bold 54px sans-serif';
-      ctx.fillText(text('quiz.title'), w / 2, 74);
-      ctx.font = '30px sans-serif'; ctx.fillStyle = '#8fe8dc';
-      ctx.fillText(text('quiz.status', { level: state.level,
-        index: Math.min(state.index + 1, ROUND), total: ROUND }), w / 2, 120);
-      ctx.fillStyle = '#ffffff';
-      if (state.phase === 'idle') {
-        ctx.font = 'bold 42px sans-serif';
-        wrap(text('quiz.howto'), 22).forEach((line, i) => ctx.fillText(line, w / 2, 230 + i * 58));
-      } else if (state.phase === 'finished') {
-        ctx.font = 'bold 46px sans-serif';
-        ctx.fillText(text('quiz.finished'), w / 2, 210);
-        ctx.font = '36px sans-serif';
-        state.players.slice().sort((a, b) => state.scores[b] - state.scores[a])
-          .forEach((id, i) => ctx.fillText(`${i + 1}. ${label(id)}  ${state.scores[id]}`, w / 2, 280 + i * 50));
-      } else {
-        ctx.font = 'bold 46px sans-serif';
-        wrap(text('quiz.q' + questionId()), 20)
-          .forEach((line, i) => ctx.fillText(line, w / 2, 195 + i * 56));
-        ctx.font = '30px sans-serif'; ctx.fillStyle = '#8fe8dc';
-        ctx.fillText(state.phase === 'reveal' ? text('quiz.reveal')
+    const q = questionId();
+    const inQuestion = state.phase === 'question' || state.phase === 'reveal';
+    const answered = state.answers[selfId()] !== undefined;
+    hologram.setContent({
+      title: text('quiz.title'),
+      meta: text('quiz.status', { level: state.level,
+        index: Math.min(state.index + 1, ROUND), total: ROUND }),
+      align: 'center',
+      columns: 2,
+      body: state.phase === 'idle' ? text('quiz.howto')
+        : state.phase === 'finished' ? text('quiz.finished') + '\n' +
+            state.players.slice().sort((a, b) => state.scores[b] - state.scores[a])
+              .map((id, i) => `${i + 1}. ${label(id)}  ${state.scores[id]}`).join('\n')
+        : text('quiz.q' + q),
+      note: inQuestion
+        ? (state.phase === 'reveal' ? text('quiz.reveal')
           : text('quiz.answered', { answered: Object.keys(state.answers).length,
-            players: state.players.length, seconds: Math.ceil(state.timeLeft) }), w / 2, 372);
-        ctx.fillStyle = '#f4bd68'; ctx.font = '28px sans-serif';
-        ctx.fillText(state.players.map(id => `${label(id)} ${state.scores[id]}`).join('   '), w / 2, 158);
-      }
-    });
-    choiceButtons.forEach((button, i) => button.redraw((ctx, w, h) => {
-      ctx.clearRect(0, 0, w, h);
-      const q = questionId();
-      const correct = state.phase === 'reveal' && ANSWERS[q] === i;
-      const mine = state.answers[selfId()] === i;
-      ctx.fillStyle = correct ? 'rgba(46, 160, 90, 0.9)'
-        : mine ? 'rgba(190, 140, 40, 0.9)' : 'rgba(16, 60, 84, 0.85)';
-      ctx.beginPath(); ctx.roundRect?.(4, 4, w - 8, h - 8, 24); ctx.fill();
-      ctx.strokeStyle = COLORS[i]; ctx.lineWidth = 6; ctx.stroke();
-      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 44px sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const choice = state.phase === 'question' || state.phase === 'reveal'
-        ? text('quiz.q' + q + '.' + i) : '';
-      ctx.fillText(`${LETTERS[i]}. ${choice}`, w / 2, h / 2, w - 32);
-    }));
-    actionButton.redraw((ctx, w, h) => {
-      ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = 'rgba(20, 110, 110, 0.9)';
-      ctx.beginPath(); ctx.roundRect?.(4, 4, w - 8, h - 8, 20); ctx.fill();
-      ctx.strokeStyle = '#38e0d0'; ctx.lineWidth = 5; ctx.stroke();
-      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 40px sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(state.phase === 'reveal' ? text('quiz.next')
-        : state.phase === 'finished' ? text('quiz.levelUp') : text('quiz.start'), w / 2, h / 2, w - 24);
+            players: state.players.length, seconds: Math.ceil(state.timeLeft) })) +
+          '   ' + state.players.map(id => `${label(id)} ${state.scores[id]}`).join('   ')
+        : '',
+      choices: inQuestion ? LETTERS.map((letter, i) => ({
+        label: `${letter}. ${text('quiz.q' + q + '.' + i)}`,
+        accent: COLORS[i],
+        state: state.phase === 'reveal' && ANSWERS[q] === i ? 'correct'
+          : state.answers[selfId()] === i ? 'mine'
+          : state.phase === 'reveal' || answered ? 'disabled' : 'normal'
+      })) : [],
+      actions: state.phase === 'question' ? [] : [{
+        id: state.phase === 'reveal' ? 'next' : state.phase === 'finished' ? 'level-up' : 'start',
+        label: state.phase === 'reveal' ? text('quiz.next')
+          : state.phase === 'finished' ? text('quiz.levelUp') : text('quiz.start')
+      }]
     });
   };
   const broadcast = () => {
@@ -170,7 +135,6 @@ export function installStudyQuiz({ host, x, z, group, box, material, exhibit, ho
   }
   hooks.on('frame', dt => {
     if (!group.visible) return;
-    hologram.update(dt);
     if (!isHost() || state.phase !== 'question') return;
     state.timeLeft -= dt;
     if (state.timeLeft <= 0) reveal();

@@ -755,7 +755,7 @@ chat 自身は `chat:input` フィルター（文字列を変換し、null で�
 
 - `object-move` は指定したオブジェクトの移動・配置を行い、共有状態とロックを利用して参加者間で位置を同期する。
 - `paint` は2Dキャンバスへの描画を提供する。`sharedKey` を指定した場合はPNGデータURLを共有する。
-- `hologram` は浮かぶパネルに題・本文・選択肢を描き、選択肢を直接クリック／タップして選べる。簡単な使い方は `createHologram({ group, position, hooks })` の戻り値に `setContent({ title, body, choices })` と `onSelect(index, choice)`。状態で色を変える等、自分で描く場合は `redraw` と `addButton` を使う。クリックは `input:primary-start` フックで受けるので、ポインターロック中は画面中心、マウス・タッチはその位置で判定し、`reach` の範囲内・パネルの表側だけが反応する。内容の共有は使う側が共有状態から `setContent` を呼ぶ。
+- `hologram` は浮かぶパネルに題・本文・選択肢を描き、選択肢とアクションボタンを直接クリック／タップして選べる。使い方は宣言だけ：`createHologram({ group, position, hooks, onSelect, onAction })` で生成時に選択を受け、`setContent({ title, meta, body, note, columns, choices, actions })` で表示を渡す。選択肢は文字列か `{ label, state, accent }`（state は `normal` / `correct` / `mine` / `disabled`、disabled は反応しない）、アクションは `{ id, label, disabled }` で `onAction(id)` に届く。浮遊アニメーションは `frame` フックで自動で進み、使う側の update は無い。クリックは `input:primary-start` フックで受けるので、ポインターロック中は画面中心、マウス・タッチはその位置で判定し、`reach` の範囲内・パネルの表側だけが反応する。内容の共有は使う側が共有状態から `setContent` を呼ぶ。
 - `spatial-pen` は3D空間に線を描く。Areaと範囲を指定し、multiplayer が利用可能なら描画やペンの所持状態を共有する。
 - `ball` はArea内のボール挙動を扱い、multiplayer / audio は任意で連携する。
 - `achievements` は解除済みIDを保存し、初回解除時に通知する。
