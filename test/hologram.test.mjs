@@ -203,6 +203,10 @@ test('hologram sides: both readable/clickable, front only, double mirrored', () 
     assert.equal(both.sides, 'both');
     assert.ok(both.backPanel);
     assert.equal(both.panel.material.side, THREE.FrontSide);
+    assert.equal(both.panel.renderOrder, -1);
+    assert.equal(both.panel.material.depthTest, true);
+    assert.equal(both.panel.material.depthWrite, true);
+    assert.equal(both.backPanel.renderOrder, -1);
     assert.equal(both.pick(center, cameraAt(3))?.element.id, 'go');
     assert.equal(both.pick(center, cameraAt(-3))?.element.id, 'go');
     both.dispose();
@@ -210,6 +214,7 @@ test('hologram sides: both readable/clickable, front only, double mirrored', () 
     const front = make('front');
     assert.equal(front.backPanel, null);
     assert.equal(front.panel.material.side, THREE.FrontSide);
+    assert.equal(front.panel.material.depthWrite, true);
     assert.equal(front.pick(center, cameraAt(3))?.element.id, 'go');
     assert.equal(front.pick(center, cameraAt(-3)), null);
     front.dispose();
