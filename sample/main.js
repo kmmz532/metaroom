@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import help from './plugins/help/index.js';
 import { GARDEN, HOTEL_SITE } from './rooms/garden/index.js';
 import { installAiTestRoom, AI_TEST_ROOM, AI_TEST_ORIGIN } from './rooms/ai-test-room/index.js';
+import { installCodeLabRoom, CODE_LAB_ROOM, CODE_LAB_ORIGIN } from './rooms/code-lab-room/index.js';
 import en_us from './lang/en_us.json' with { type: 'json' };
 import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 import { AVATAR_FILE_ACCEPT } from 'metaroom/avatar/avatar-loader.js';
@@ -252,6 +253,7 @@ const balls = () => ['ball', 'garden-ball-2'].map((id) => host.plugins.get(id)).
 host.use(aiCompanion({ avatars, seats: roomSeats, balls }));
 // Register AI-test-room game adapters after ai-companion defines its ai-game registry.
 aiTestSeats = installAiTestRoom(app, gardenGroup, () => autoPortal, me);
+installCodeLabRoom(app, host.registries.of('room').get(AI_TEST_ROOM).group, () => autoPortal, me);
 garden.installPlay({ player: me });
 host.use(nightHotel({
   roomGroup,
@@ -294,6 +296,7 @@ const { travelTo } = createSampleNavigation({
     garden: { point: garden.spawnPoint('stage') },
     room: { point: SPAWN, yaw: 0 },
     [AI_TEST_ROOM]: { point: { x: AI_TEST_ORIGIN.x, z: AI_TEST_ORIGIN.z + 3.8 }, yaw: Math.PI },
+    [CODE_LAB_ROOM]: { point: { x: CODE_LAB_ORIGIN.x + 22, z: CODE_LAB_ORIGIN.z - 2.5 }, yaw: -Math.PI / 2 },
     [FAMBIA_FACTORY_ROOM]: {
       point: { x: FAMBIA_FACTORY_ORIGIN.x, z: FAMBIA_FACTORY_ORIGIN.z + 5 }, yaw: Math.PI }
   },
@@ -326,6 +329,7 @@ hooks.filter('menu:items', (items) => items.map((item) => item.icon !== 'video' 
     { label: t('sample.location.garden'), icon: 'trees', active: portalApi.room() === 'garden', run: () => travelTo('garden') },
     { label: t('sample.location.lobby'), icon: 'door-open', active: portalApi.room() === 'room', run: () => travelTo('room', { force: true }) },
     { label: t('sample.location.aiTest'), icon: 'flask-conical', active: portalApi.room() === AI_TEST_ROOM, run: () => travelTo(AI_TEST_ROOM) },
+    { label: t('sample.location.codeLab'), icon: 'code', active: portalApi.room() === CODE_LAB_ROOM, run: () => travelTo(CODE_LAB_ROOM) },
     { label: t('sample.location.factory'), icon: 'factory', active: portalApi.room() === FAMBIA_FACTORY_ROOM, run: () => travelTo(FAMBIA_FACTORY_ROOM) },
     { label: t('sample.location.hotel'), icon: 'moon', active: portalApi.room() === 'night-hotel', run: () => visitHorror('night-hotel') },
     { label: t('sample.location.shoji'), icon: 'door-open', active: portalApi.room() === SHOJI_ROOM, run: () => visitHorror(SHOJI_ROOM) },

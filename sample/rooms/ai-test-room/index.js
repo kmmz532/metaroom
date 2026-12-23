@@ -23,7 +23,6 @@ import { installNetworkLab } from './network-lab.js';
 import { installNetworkCampus } from './network-campus.js';
 import { createGalleryCredits, installGallerySigns } from './gallery-signs.js';
 import { createSharedExhibits } from './shared-exhibits.js';
-import { installCodeLab } from './code-lab.js';
 
 export const AI_TEST_ROOM = 'ai-test-room';
 export const AI_TEST_ORIGIN = { x: 80, z: -40 };
@@ -220,7 +219,6 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installStudyQuiz(context);
   installSpiQuiz(context);
   installNetworkCampus(context);
-  installCodeLab({ x, z, group, hooks, host, localPlayer, camera, nameplate, invalidate });
   const casinoShift = -35;
   const casinoContext = {
     ...context,

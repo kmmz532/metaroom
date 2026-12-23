@@ -35,9 +35,11 @@
 
 単純な切り替え状態（cycle/toggleで表せる展示）は `shared-exhibits.js` のHost権限同期に寄せる。カジノ・ネットワーク・対戦ゲームなど複雑な状態は各自の同期を持ち、この境界を明記した上で混在を許容する。展示を触るとき、単純系はshared方式へ寄せる。モザイク（盤面変換）と記憶ゲーム（進行状態）も複雑系として各自の状態に残す。
 
+Code Lab の部屋・ポータル実装は `sample/rooms/code-lab-room/index.js` が担当する。AIテストルーム側には Code Lab のエディターや実行環境を生成しない。
+
 ## Code Lab API
 
-Code Lab は、コードを実行するだけでなく、短いミッションを通じて少しずつJavaScriptを学べる。最初から答えを見せるのではなく、動くコードの一部を変えて結果を確かめる形式にしている。ミッションの進捗はブラウザー内に保存される。
+Code Lab は AIテストルームから独立した専用ルームに配置し、双方向ポータルで移動する。コードを実行するだけでなく、短いミッションを通じて少しずつJavaScriptを学べる。最初から答えを見せるのではなく、動くコードの一部を変えて結果を確かめる形式にしている。ミッションの進捗はブラウザー内に保存される。
 
 Code Lab の JavaScript から、`avatar`（`walk` / `strafe` / `turn` / `position`）、`input.isKeyDown('Space')` などのキーボード入力API、`objects` を利用できる。オブジェクトは `box` / `sphere` / `cylinder` / `cone` / `torus` で生成し、返されたハンドルの `move` / `rotate` / `scale` / `remove` で操作する。`wait(seconds)` で演出の間隔を作れる。コードは Web Worker 上で実行され、表示オブジェクトの生成・更新だけをメインスレッドへ依頼する。
 
