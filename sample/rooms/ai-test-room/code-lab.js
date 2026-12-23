@@ -18,6 +18,9 @@ const clampNumber = (value, min, max, label) => {
 export function createCodeLabRuntime({ THREE: three = THREE, group, player, hooks, invalidate = () => {} }) {
   let running = false;
   let cancelled = false;
+  let activeWorker = null;
+  let workerResolve = null;
+  const workerObjects = new Map();
   let move = { forward: 0, right: 0 };
   let moveRemaining = 0;
   let moveResolve = null;
@@ -99,6 +102,79 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     invalidate();
     return handle;
   };
+  const finishWorker = (error) => {
+    const worker = activeWorker;
+    activeWorker = null;
+    worker?.terminate();
+    running = false;
+    move = { forward: 0, right: 0 };
+    moveRemaining = 0;
+    moveResolve?.();
+    moveResolve = null;
+    moveReject = null;
+    workerObjects.clear();
+    invalidate();
+    const resolve = workerResolve;
+    workerResolve = null;
+    resolve?.(error || null);
+  };
+  const runInWorker = (code, onLog) => new Promise((resolve) => {
+    running = true;
+    cancelled = false;
+    try {
+      const worker = new Worker(new URL('./code-lab.worker.js', import.meta.url), { type: 'module' });
+      activeWorker = worker;
+      workerResolve = resolve;
+      const dispatch = async (method, args) => {
+        switch (method) {
+          case 'avatar.walk': return avatar.walk(args.seconds);
+          case 'avatar.strafe': return avatar.strafe(args.seconds, args.direction);
+          case 'avatar.turn': return avatar.turn(args.degrees);
+          case 'avatar.position': return avatar.position();
+          case 'objects.create': {
+            const handle = createPrimitive(args.kind, args.options);
+            workerObjects.set(args.id, handle);
+            return true;
+          }
+          case 'objects.move': return workerObjects.get(args.id)?.move(args.position);
+          case 'objects.rotate': return workerObjects.get(args.id)?.rotate(args.degrees);
+          case 'objects.scale': return workerObjects.get(args.id)?.scale(args.value);
+          case 'objects.remove': {
+            const handle = workerObjects.get(args.id);
+            handle?.remove();
+            workerObjects.delete(args.id);
+            return true;
+          }
+          case 'objects.clear':
+            for (const handle of workerObjects.values()) handle.remove();
+            workerObjects.clear();
+            return true;
+          default: throw new Error('Unknown Code Lab command: ' + method);
+        }
+      };
+      worker.onmessage = ({ data }) => {
+        if (activeWorker !== worker) return;
+        if (data.type === 'log') {
+          onLog({ level: data.level, text: data.text });
+        } else if (data.type === 'call') {
+          Promise.resolve().then(() => dispatch(data.method, data.args || {})).then((value) => {
+            if (data.id !== undefined) worker.postMessage({ type: 'response', id: data.id, value });
+          }).catch((error) => {
+            if (data.id !== undefined) worker.postMessage({ type: 'response', id: data.id, error: String(error?.message || error) });
+            else worker.postMessage({ type: 'command-error', error: String(error?.message || error) });
+          });
+        } else if (data.type === 'complete') {
+          const error = data.error ? Object.assign(new Error(data.error.message), { stack: data.error.stack }) : null;
+          finishWorker(error);
+        }
+      };
+      worker.onerror = (event) => finishWorker(new Error(event.message || 'Code Lab worker failed'));
+      worker.postMessage({ type: 'start', code: String(code) });
+    } catch (error) {
+      finishWorker(error);
+    }
+  });
+
   const api = {
     avatar,
     objects: {
@@ -110,6 +186,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     },
     async run(code, { onLog = () => {} } = {}) {
       if (running) this.stop();
+      if (typeof Worker === 'function') return runInWorker(code, onLog);
       running = true;
       cancelled = false;
       const token = {};
@@ -144,6 +221,16 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     stop() {
       if (!running) return;
       cancelled = true;
+      if (activeWorker) {
+        const reject = moveReject;
+        moveResolve = null;
+        moveReject = null;
+        reject?.(new Error('Execution stopped'));
+        for (const handle of workerObjects.values()) handle.remove();
+        workerObjects.clear();
+        finishWorker(new Error('Execution stopped'));
+        return;
+      }
       running = false;
       move = { forward: 0, right: 0 };
       moveRemaining = 0;
