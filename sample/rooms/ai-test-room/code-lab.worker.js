@@ -17,6 +17,7 @@ const request = (method, args = {}, waitForResult = true) => {
 let started = false;
 let executeCode;
 const uiCallbacks = new Map();
+const panelCallbackIds = new Map();
 let nextUiCallback = 0;
 let nextPanelId = 0;
 
@@ -63,6 +64,7 @@ const ui = {
   panel: (options = {}) => {
     const id = objectPrefix + 'panel-' + (++nextPanelId);
     let queue = request('ui.create', { id, options });
+    panelCallbackIds.set(id, new Set());
     const enqueue = (method, args = {}) => {
       queue = queue.then(() => request(method, { id, ...args }));
       return queue;
@@ -73,10 +75,11 @@ const ui = {
         if (typeof callback !== 'function') throw new Error('ui.button needs a callback');
         const callbackId = 'callback-' + (++nextUiCallback);
         uiCallbacks.set(callbackId, callback);
+        panelCallbackIds.get(id)?.add(callbackId);
         return enqueue('ui.add', { element: { type: 'button', label: String(label), callbackId } });
       },
-      clear: () => { uiCallbacks.clear(); return enqueue('ui.clear'); },
-      remove: () => { uiCallbacks.clear(); return enqueue('ui.remove'); }
+      clear: () => { for (const callbackId of panelCallbackIds.get(id) || []) uiCallbacks.delete(callbackId); panelCallbackIds.set(id, new Set()); return enqueue('ui.clear'); },
+      remove: () => { for (const callbackId of panelCallbackIds.get(id) || []) uiCallbacks.delete(callbackId); panelCallbackIds.delete(id); return enqueue('ui.remove'); }
     };
   }
 };
