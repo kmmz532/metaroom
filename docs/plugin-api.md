@@ -471,10 +471,10 @@ const me = host.plugins.get('player-control');
 
 ## code-lab プラグイン
 
-`code-lab` はワールド内でJavaScriptを書いて実行できる標準プラグイン（`metaroom/plugins/code-lab`）。エディタ（補完・署名ヘルプ・シンタックスハイライト）、worker実行系、簡易物理、アニメーション、実行中UIホスト、コード共有、課題判定の仕組みはプラグイン側にあり、例題・課題の中身は利用側が `examples` / `challenges` / `evaluateChallenge` で渡す。`storageKey` で下書き・クリア保存先、`shareChannel` で共有チャンネルを分けられる。部品だけ使う場合は `createCodeLabRuntime` / `createCodeLabPhysics` / `createCodeLabAnimations` / `createCodeLabUIHost` やエディタ関数を個別に import できる。
+`code-lab` はワールド内でJavaScriptを書いて実行できるsampleプラグイン（`sample/plugins/code-lab`、標準プラグインではない）。エディタ（補完・署名ヘルプ・シンタックスハイライト）、worker実行系、簡易物理、アニメーション、実行中UIホスト、コード共有、課題判定の仕組みはプラグイン側にあり、例題・課題の中身は利用側が `examples` / `challenges` / `evaluateChallenge` で渡す。`storageKey` で下書き・クリア保存先、`shareChannel` で共有チャンネルを分けられる。部品だけ使う場合は `createCodeLabRuntime` / `createCodeLabPhysics` / `createCodeLabAnimations` / `createCodeLabUIHost` やエディタ関数を個別に import できる。
 
 ```js
-import codeLab from 'metaroom/plugins/code-lab';
+import codeLab from '../plugins/code-lab/index.js'; // sample内での相対import例
 host.use(codeLab({ x, z, group, examples, challenges, evaluateChallenge }));
 ```
 

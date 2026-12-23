@@ -148,7 +148,7 @@ test('Code Lab stop cancels an active object animation', async () => {
 test('Code Lab worker bridges avatar calls and console output', async () => {
   const messages = [];
   const workerScope = { postMessage: message => messages.push(message) };
-  const source = readFileSync(new URL('../../src/plugins/code-lab/worker.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../plugins/code-lab/worker.js', import.meta.url), 'utf8');
   runInNewContext(source, { self: workerScope });
   workerScope.onmessage({ data: {
     type: 'start',
@@ -197,7 +197,7 @@ test('Code Lab UI host creates text and routes button callbacks in fallback runt
 test('Code Lab UI buttons call callbacks after the program completes', async () => {
   const messages = [];
   const workerScope = { postMessage: message => messages.push(message) };
-  const source = readFileSync(new URL('../../src/plugins/code-lab/worker.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../plugins/code-lab/worker.js', import.meta.url), 'utf8');
   runInNewContext(source, { self: workerScope });
   workerScope.onmessage({ data: {
     type: 'start', runId: 10,
@@ -223,7 +223,7 @@ test('Code Lab UI buttons call callbacks after the program completes', async () 
 test('Code Lab worker exposes keyboard state through the input bridge', async () => {
   const messages = [];
   const workerScope = { postMessage: message => messages.push(message) };
-  const source = readFileSync(new URL('../../src/plugins/code-lab/worker.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../plugins/code-lab/worker.js', import.meta.url), 'utf8');
   runInNewContext(source, { self: workerScope });
   workerScope.onmessage({ data: { type: 'start', runId: 8, code: "console.log(await input.isKeyDown('Space'));" } });
   const call = messages.find(message => message.type === 'call');
@@ -575,7 +575,7 @@ test('Code Lab examples all run and wait works without moving', async () => {
 test('Code Lab worker exposes wait and surfaces object creation errors', async () => {
   const messages = [];
   const workerScope = { postMessage: message => messages.push(message) };
-  const source = readFileSync(new URL('../../src/plugins/code-lab/worker.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../plugins/code-lab/worker.js', import.meta.url), 'utf8');
   runInNewContext(source, { self: workerScope });
   workerScope.onmessage({ data: {
     type: 'start', runId: 9,
@@ -755,7 +755,7 @@ test('Code Lab worker reports uncloneable API arguments instead of hanging', asy
       messages.push(message);
     }
   };
-  const source = readFileSync(new URL('../../src/plugins/code-lab/worker.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../plugins/code-lab/worker.js', import.meta.url), 'utf8');
   runInNewContext(source, { self: workerScope });
   await workerScope.onmessage({ data: {
     type: 'start',
