@@ -240,6 +240,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   let workerTimeout = null;
   let workerRunId = 0;
   const workerObjects = new Map();
+  const canExecute = () => running || Boolean(activeWorker) || Boolean(uiHost?.hasPanels?.());
   let move = { forward: 0, right: 0 };
   let moveRemaining = 0;
   let moveResolve = null;
@@ -357,7 +358,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   const offTick = hooks?.on?.('simulation:tick', (dt) => {
     stepPhysics(dt);
     updateAnimations(dt);
-    if (!running || moveRemaining <= 0) return;
+    if (!canExecute() || moveRemaining <= 0) return;
     const elapsed = Math.min(dt, 0.1);
     moveRemaining = moveRemaining <= elapsed + 1e-9 ? 0 : moveRemaining - elapsed;
     if (moveRemaining === 0) {
@@ -370,7 +371,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   });
 
   const wait = (seconds) => new Promise((resolve, reject) => {
-    if (!running || cancelled) return reject(new Error('Execution stopped'));
+    if (!canExecute() || cancelled) return reject(new Error('Execution stopped'));
     moveRemaining = clampNumber(seconds, 0.01, 30, 'duration');
     moveResolve = resolve;
     moveReject = reject;
@@ -383,7 +384,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       await wait(seconds);
     },
     turn: async (degrees = 90) => {
-      if (!running || cancelled) throw new Error('Execution stopped');
+      if (!canExecute() || cancelled) throw new Error('Execution stopped');
       const angle = clampNumber(degrees, -3600, 3600, 'degrees') * Math.PI / 180;
       // 瞬間移動だと向きが変わったことが分かりにくいので、少し時間をかけて回す。
       const from = player.group.rotation.y;
@@ -404,7 +405,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     position: () => player.group.position.toArray()
   };
   const createPrimitive = (kind, options = {}) => {
-    if (!running || cancelled) throw new Error('Execution stopped');
+    if (!canExecute() || cancelled) throw new Error('Execution stopped');
     if (objects.size >= 100) throw new Error('Code Lab object limit reached (100)');
     const x = clampNumber(options.x ?? 0, -5, 5, 'x');
     const y = clampNumber(options.y ?? 0.5, 0.05, 5, 'y');
@@ -735,6 +736,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     },
     async run(code, { onLog = () => {} } = {}) {
       if (running) this.stop();
+      else if (!activeWorker && uiHost?.hasPanels?.()) uiHost.dispose?.();
       if (typeof Worker === 'function') return runInWorker(code, onLog);
       running = true;
       cancelled = false;
