@@ -164,6 +164,7 @@ export function createPluginGroupManager(host) {
     async install(group, availablePlugins, options = {}) {
       if (groups.has(group?.id) || installing.has(group?.id))
         throw new Error('plugin-group-already-installed:' + group.id);
+      if (installing.size) throw new Error('plugin-group-install-in-progress');
       installing.add(group?.id);
       try {
         return await (async () => {
