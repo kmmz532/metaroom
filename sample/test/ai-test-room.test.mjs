@@ -598,7 +598,18 @@ test('Code Lab physics drops objects, stacks, and collapses offset stacks', asyn
   runtime.dispose();
 });
 
-test('Code Lab challenges judge tower, circle and count from snapshot', () => {
+test('Code Lab missions teach concepts with incomplete starters and useful hints', async () => {
+  const { CODE_LAB_CHALLENGES } = await import('../rooms/ai-test-room/code-lab.js');
+  assert.equal(CODE_LAB_CHALLENGES.length, 3);
+  for (const mission of CODE_LAB_CHALLENGES) {
+    assert.ok(mission.concept);
+    assert.ok(mission.goal);
+    assert.ok(mission.hint);
+    assert.ok(mission.starter.length > 0);
+  }
+  assert.match(CODE_LAB_CHALLENGES[0].starter, /i < 3/);
+  assert.match(CODE_LAB_CHALLENGES[1].starter, /i < 4/);
+  assert.match(CODE_LAB_CHALLENGES[2].starter, /i < 5/);
   assert.equal(evaluateCodeLabChallenge('tower-5', { boxes: 5, maxTop: 3.2 }).passed, true);
   assert.equal(evaluateCodeLabChallenge('tower-5', { boxes: 5, maxTop: 1 }).passed, false);
   assert.equal(evaluateCodeLabChallenge('circle-8', { spheres: 8, spread: 3.6 }).passed, true);
