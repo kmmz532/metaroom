@@ -91,7 +91,7 @@ export function buildLayout({ x, z, box, material }) {
       }
     }
   }
-  for (const centerX of [0, 12]) {
+  for (const centerX of [0, 12, 24]) {
     for (const boundaryZ of [-6, -18, -30]) {
       const halfOpening = centerX === 0 && boundaryZ === -6 ? 1.8 : 2.5;
       for (const side of [-1, 1]) {
