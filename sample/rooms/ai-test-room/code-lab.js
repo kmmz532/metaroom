@@ -106,7 +106,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     for (const [mesh, animation] of activeAnimations) {
       if (!objects.has(mesh)) { activeAnimations.delete(mesh); animation.resolve(); continue; }
       animation.elapsed += Math.min(Math.max(dt, 0), 0.1);
-      const raw = Math.min(1, animation.elapsed / animation.duration), t = animation.easing(raw);
+      const raw = Math.min(1, (animation.elapsed + 1e-9) / animation.duration), t = animation.easing(raw);
       const mix = (from, to) => from + (to - from) * t;
       for (const key of ['x', 'y', 'z']) {
         if (animation.to.position[key] !== undefined) mesh.position[key] = mix(animation.from.position[key], animation.to.position[key]);
