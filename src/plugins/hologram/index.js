@@ -43,7 +43,6 @@ export function createHologram(options = {}) {
     api.backPanel.material.depthTest = true;
     api.backPanel.material.depthWrite = true;
   }
-  api.panel.material.needsUpdate = true;
   return api;
 }
 
