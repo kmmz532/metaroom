@@ -43,6 +43,17 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     routeGeometry.attributes.position.needsUpdate = true;
     routeGeometry.setDrawRange(0, count);
   };
+  // A moving light on the route makes the replay clock visible in world space.
+  const clock = new THREE.Group();
+  const clockTrack = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.045, 0.035),
+    new THREE.MeshBasicMaterial({ color: 0x345565 }));
+  const clockFill = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.045, 0.04),
+    new THREE.MeshBasicMaterial({ color: 0x76d9ff }));
+  clock.add(clockTrack, clockFill);
+  clock.position.set(x + 17.82, 2.08, origin.z);
+  clock.rotation.y = -Math.PI / 2;
+  clock.visible = false;
+  group.add(clock);
   const duration = 8;
   let phase = 'idle', elapsed = 0, samples = [], cursor = 0, held = 0;
   const inside = p => p && Math.abs(p.y) < 0.8 &&
@@ -52,6 +63,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
   const reset = () => {
     phase = 'idle'; elapsed = 0; samples = []; cursor = 0; held = 0; ghost.visible = false;
     updateRoute(samples);
+    clock.visible = false;
     pads.forEach(pad => pad.material.emissive.setHex(0));
   };
   const start = () => {
@@ -136,6 +148,13 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
         (onPad(p, pads[1]) && onPad(ghost.position, pads[0]));
       held = paired ? held + step : 0;
       if (held >= 1) phase = 'won';
+    }
+    clock.visible = phase === 'record' || phase === 'replay';
+    if (clock.visible) {
+      const fraction = elapsed / duration;
+      clockFill.scale.x = Math.max(0.001, fraction);
+      clockFill.position.x = -0.9 + 0.9 * fraction;
+      clockFill.material.color.setHex(phase === 'record' ? 0xffb74d : 0x76d9ff);
     }
     showStatus(phase === 'record' ? 'RECORD ' + Math.ceil(duration - elapsed) + 's' :
       phase === 'won' ? 'SOLVED' : phase === 'replay' ? (held > 0 ? 'HOLD ' + Math.min(90, Math.floor(held * 10) * 10) + '%' : 'REPLAY') : 'READY');
