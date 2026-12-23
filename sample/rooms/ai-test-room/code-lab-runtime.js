@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const clampNumber = (value, min, max, label) => {
+export const clampNumber = (value, min, max, label) => {
   const n = Number(value);
   if (!Number.isFinite(n) || n < min || n > max) throw new Error(label + ' is out of range');
   return n;
