@@ -69,6 +69,8 @@ const createObject = (kind, options = {}) => {
   created.catch(() => {});
   const after = (method, args) => created.then(() => request(method, { id, ...args }));
   return {
+    animate: (properties = {}, options = {}) => after('objects.animate', { properties, options }),
+    stopAnimation: () => after('objects.stopAnimation', {}),
     move: (position = {}) => after('objects.move', { position }),
     rotate: (degrees = 0) => after('objects.rotate', { degrees }),
     scale: (value = 1) => after('objects.scale', { value }),
