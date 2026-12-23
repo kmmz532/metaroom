@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createHologram } from 'metaroom/plugins/hologram/index.js';
 import { clampNumber } from './runtime.js';
 
-export function createCodeLabUIHost({ group, hooks, camera, localPlayer, bx, bz }) {
+export function createCodeLabUIHost({ group, hooks, camera, localPlayer, bx, bz, createHologram: createHologramFactory = createHologram }) {
     const uiPanels = new Map();
     const uiHost = {
       createPanel(id, options = {}, onEvent = () => {}) {
@@ -14,7 +14,7 @@ export function createCodeLabUIHost({ group, hooks, camera, localPlayer, bx, bz 
         const width = clampNumber(options.width ?? 2.2, 1, 3.5, 'ui panel width');
         const height = clampNumber(options.height ?? 2.0, 0.8, 3, 'ui panel height');
         const title = String(options.title ?? 'Code Lab').slice(0, 50);
-        const hologramPanel = createHologram({
+        const hologramPanel = createHologramFactory({
           group, hooks, camera, width, height, reach: 5,
           position: new THREE.Vector3(bx + px, py, bz + pz),
           rotationY: 0, accent: '#5de3c1',
