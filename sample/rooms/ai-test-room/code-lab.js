@@ -534,7 +534,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       }
     },
     stop() {
-      if (!running) return;
+      if (!running && !activeWorker) return;
       cancelled = true;
       if (activeWorker) {
         const reject = moveReject;
@@ -650,13 +650,13 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     addElement(id, element) {
       const state = uiPanels.get(id);
       if (!state) throw new Error('Code Lab UI panel not found: ' + id);
-      if (state.elements.length >= 12) throw new Error('Code Lab UI element limit reached (12)');
+      if (state.elements.length >= 8) throw new Error('Code Lab UI element limit reached (8)');
       if (element?.type === 'text') {
-        state.elements.push({ type: 'text', text: String(element.text ?? '').slice(0, 200), size: 'body', height: 0.12 });
+        state.elements.push({ type: 'text', text: String(element.text ?? '').slice(0, 200), size: 'body', height: 0.10 });
       } else if (element?.type === 'button') {
         const callbackId = String(element.callbackId ?? '');
         if (!callbackId) throw new Error('UI button callback is required');
-        state.elements.push({ type: 'button', label: String(element.label ?? 'Button').slice(0, 40), tone: 'success', height: 0.14, onClick: () => state.onEvent(callbackId) });
+        state.elements.push({ type: 'button', label: String(element.label ?? 'Button').slice(0, 40), tone: 'success', height: 0.11, onClick: () => state.onEvent(callbackId) });
       } else throw new Error('Unsupported Code Lab UI element');
       state.refresh();
       return true;
