@@ -43,3 +43,32 @@ test('UIパネルの破棄失敗時は状態を保持し、他パネルの破棄
   assert.equal(panels[0].disposeCalls, 3);
   assert.equal(uiHost.hasPanels(), false);
 });
+
+
+test('生成時の描画と破棄が両方失敗した場合も孤立パネルを管理下に残す', () => {
+  let failDispose = true;
+  let disposeCalls = 0;
+  const uiHost = createCodeLabUIHost({
+    group: {},
+    hooks: {},
+    camera: {},
+    localPlayer: { group: { position: { x: 0, z: 0 } } },
+    bx: 0,
+    bz: 0,
+    createHologram: () => ({
+      setContent() { throw new Error('render failed'); },
+      dispose() {
+        disposeCalls++;
+        if (failDispose) throw new Error('dispose failed');
+      }
+    })
+  });
+
+  assert.throws(() => uiHost.createPanel('orphan'), AggregateError);
+  assert.equal(uiHost.hasPanels(), true, '破棄できなかったパネルを追跡し続ける');
+
+  failDispose = false;
+  uiHost.dispose();
+  assert.equal(disposeCalls, 2);
+  assert.equal(uiHost.hasPanels(), false);
+});
