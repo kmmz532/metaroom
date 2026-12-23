@@ -105,7 +105,9 @@ export default function debug({ log: sharedLog = null } = {}) {
       };
       const report = () => [positionLine(), gpu, renderLine(), monitor.report({ recent: 120 }), portalRoomLine(), sceneLines()].join('\n');
       // 表示中の文は毎秒作り直す。Portal候補の探索は計測のみで、group.visible は変更しない。
-      log.sections.push(({ live }) => (live ? [positionLine(), gpu, renderLine(), monitor.report(), portalRoomLine()].join('\n') : report()));
+      log.sections.push(({ live }) => (live
+        ? [positionLine(), gpu, renderLine(), monitor.report(), portalRoomLine(), sceneLines()].join('\n')
+        : report()));
       log.details.push(() => ({
         gpu,
         rendering: {
