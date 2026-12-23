@@ -3,7 +3,7 @@
 // script タグ版でも、HTML に要素を書かずにこの1行で出せる。
 //
 //   const player = Metaroom.createPlayer(app, {
-//     avatar: { defaultModels: Metaroom.DEFAULT_AVATAR_MODELS }
+//     avatar: { defaultModels: MetaroomDefaultAvatars.DEFAULT_AVATAR_MODELS }
 //   });
 //   Metaroom.installAvatarBar(app, player);
 //

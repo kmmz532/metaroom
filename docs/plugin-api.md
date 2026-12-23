@@ -329,6 +329,13 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 
 ## 標準アバター
 
+`createPlayer` の `avatar.defaultModels` には、VRMのURLを直接指定した
+`[{ id, name, height, url }]` を渡せる（先頭が初期のアバター）。
+デフォルトアバター一覧は本体入口に含まれず、npmでは
+`metaroom/default-avatars` 入口、scriptタグ版では任意の別タグ
+`metaroom-default-avatars.min.js`（`MetaroomDefaultAvatars.DEFAULT_AVATAR_MODELS`）
+から取得する。
+
 アプリの `avatars/` に置いた VRM は、Vite のプラグイン `metaroomAvatars({ dir })`（`metaroom/vite/avatars.js`。`dir` の既定は `avatars`）が検出し、仮想モジュール `virtual:metaroom-avatars`（`[{ id, name, height, url }]`）として返す。`createPlayer` の `avatar.defaultModels` に渡すと、アクションメニューの「アバター」で選択できる。
 
 ```js

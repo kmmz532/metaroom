@@ -46,6 +46,8 @@ Metaroomが目指す方向や将来の設計案は [v2設計資料](docs/v2/READ
 </script>
 ```
 
+デフォルトアバターは本体に含まれない。VRMのURLを直接指定するか、任意の別タグ `metaroom-default-avatars.min.js` を追加で読み込む（[docs/script-tag.md](docs/script-tag.md) の「アバター」）。
+
 ```sh
 npm install
 npm run sample        # 開発用サーバーで起動

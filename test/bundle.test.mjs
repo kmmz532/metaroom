@@ -32,6 +32,8 @@ test('bundle build is a single minified IIFE named Metaroom', () => {
   assert.match(pkg.scripts['bundle:build'], /vite\.bundle\.config\.js/);
   // 配信（sample:build）にも同じファイルが含まれる
   assert.match(pkg.scripts['sample:build'], /vite\.bundle\.config\.js --outDir dist-sample/);
+  assert.match(pkg.scripts['bundle:build'], /vite\.default-avatars\.config\.js/);
+  assert.match(pkg.scripts['sample:build'], /vite\.default-avatars\.config\.js --outDir dist-sample/);
 });
 
 test('script-tag example uses the published single file', () => {
@@ -39,8 +41,10 @@ test('script-tag example uses the published single file', () => {
   assert.match(html, /<link rel="stylesheet" href="https:\/\/kmmz\.jp\/metaroom\/metaroom\.min\.css">/);
   assert.match(html, /<script src="https:\/\/kmmz\.jp\/metaroom\/metaroom\.min\.js"><\/script>/);
   assert.match(html, /Metaroom\.createMetaroom/);
-  // アバター（デフォルトVRM＋topbarの読み込みボタン）も例に入っている
-  assert.match(html, /defaultModels: Metaroom\.DEFAULT_AVATAR_MODELS/);
+  // アバターはVRMのURLを直接指定する（デフォルト一覧は別タグ案内のみ）
+  assert.match(html, /url: 'https:\/\/kmmz\.jp\/metaroom\/avatars\/pixel\.vrm'/);
+  assert.match(html, /metaroom-default-avatars\.min\.js/);
+  assert.doesNotMatch(html, /defaultModels: Metaroom\.DEFAULT_AVATAR_MODELS/);
   assert.match(html, /Metaroom\.installAvatarBar\(app, player\)/);
 });
 
@@ -48,8 +52,12 @@ test('avatar loading is part of the public entry (and so of the bundle)', () => 
   const index = read('src/index.js');
   assert.match(index, /createAvatarLoader/);
   assert.match(index, /createDefaultAvatars/);
-  assert.match(index, /DEFAULT_AVATAR_MODELS/);
   assert.match(index, /installAvatarBar/);
+  // デフォルトアバター一覧は本体入口に含めず、別入口だけに置く
+  assert.doesNotMatch(index, /DEFAULT_AVATAR_MODELS/);
+  assert.match(read('src/bundle-default-avatars.js'), /default-models\.js/);
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.exports['./default-avatars'], './src/avatar/default-models.js');
 });
 
 test('default avatar models point at stable URLs and match sample/avatars', () => {
@@ -78,8 +86,11 @@ test('default avatar models point at stable URLs and match sample/avatars', () =
   );
 });
 
-test('bundle build copies default VRMs to avatars/ in the output', () => {
-  const config = read('vite.bundle.config.js');
+test('default-avatars build is a separate tag and copies VRMs to avatars/', () => {
+  const config = read('vite.default-avatars.config.js');
+  assert.match(config, /name: 'MetaroomDefaultAvatars'/);
+  assert.match(config, /metaroom-default-avatars\.min\.js/);
+  assert.doesNotMatch(read('vite.bundle.config.js'), /copyDefaultAvatars/);
   assert.match(config, /sample\/avatars/);
   assert.match(config, /copyDefaultAvatars/);
   assert.match(config, /join\(outDir, 'avatars'\)/);

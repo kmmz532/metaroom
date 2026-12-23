@@ -16,11 +16,6 @@ export { createMovement, SPEEDS } from './player/movement.js';
 export { createPlayer } from './player/player.js';
 export { AVATAR_FILE_ACCEPT, createAvatarLoader } from './avatar/avatar-loader.js';
 export { createDefaultAvatars } from './avatar/default-avatars.js';
-export {
-  DEFAULT_AVATAR_BASE_URL,
-  DEFAULT_AVATAR_MODELS,
-  defaultAvatarModels
-} from './avatar/default-models.js';
 export { installAvatarBar } from './avatar/avatar-bar.js';
 export { createDialog } from './ui/dialog.js';
 export { createFrame } from './ui/frame.js';

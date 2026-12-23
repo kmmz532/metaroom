@@ -5,7 +5,7 @@
 // 同じ値に保つ（test/bundle.test.mjs が食い違いを検出する）。
 //
 //   const player = Metaroom.createPlayer(app, {
-//     avatar: { defaultModels: Metaroom.DEFAULT_AVATAR_MODELS }
+//     avatar: { defaultModels: MetaroomDefaultAvatars.DEFAULT_AVATAR_MODELS }
 //   });
 //
 // 別の場所に置いた場合は defaultAvatarModels('https://example.com/avatars/') の

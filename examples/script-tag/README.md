@@ -15,21 +15,25 @@
 見た目は `metaroom.min.css` を `<link>` で読み込む。`Metaroom` には通常の入口
 （`createMetaroom` など）に加えて `THREE`、`createScreen`、`createHologram` が入っている。
 
-アバターも使える。デフォルトVRMは
-https://kmmz.jp/metaroom/avatars/pixel.vrm のような安定したURLで配信していて、
-一覧は `Metaroom.DEFAULT_AVATAR_MODELS`。上部のバーのモデル読込ボタンは
-`Metaroom.installAvatarBar(app, player)` で足せる。
+アバターも使える。VRMのURLを直接指定する:
 
 ```html
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room' });
   const player = Metaroom.createPlayer(app, {
-    avatar: { defaultModels: Metaroom.DEFAULT_AVATAR_MODELS }
+    avatar: { defaultModels: [
+      { id: 'mine', name: 'Mine', height: 1.545,
+        url: 'https://example.com/my-avatar.vrm' }
+    ] }
   });
   Metaroom.installAvatarBar(app, player);
   app.start((dt) => player.update(dt));
 </script>
 ```
+
+デフォルトアバターは本体に付属しない。使いたい場合だけ別タグ
+`metaroom-default-avatars.min.js` を追加で読み込み、
+`MetaroomDefaultAvatars.DEFAULT_AVATAR_MODELS` を渡す。
 
 スマホ用スティックとタッチボタンは自動では作られないので、`index.html` のように
 要素を書いておく（`createPlayer` が拾い、タッチ操作のときだけ表示される）。
