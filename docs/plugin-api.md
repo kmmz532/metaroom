@@ -46,6 +46,36 @@ host.hooks.emit('frame', dt, camera);
 
 `createPluginHost` に渡した値（`scene`・`camera`・`t` など）は、そのまま context に含まれる。
 
+### PluginGroup（まとめて導入・取り外し）
+
+PluginGroupは配布・管理の単位で、実行時の依存ではない。依存は各プラグインの
+`requires` / `manifest.requires.plugins` に書く。同じプラグインを複数の
+PluginGroupで共有でき、取り外し時はほかのGroupや個別導入から参照されている
+プラグインを残す。
+
+```js
+import { createPluginGroupManager } from 'metaroom';
+
+const groups = createPluginGroupManager(host);
+await groups.install(
+  { id: 'avatar-pack', version: '1.0.0',
+    plugins: ['avatar-ui', { id: 'avatar-extras', role: 'optional' }] },
+  availablePlugins,               // 候補プラグインの配列（または id→plugin の Map）
+  { includeOptional: ['avatar-extras'] }
+);
+groups.list();                    // [{ id, version, plugins }]
+groups.uninstall('avatar-pack');  // 参照が無くなった管理下プラグインだけ外す
+```
+
+- `role` は `required`（既定）/ `optional` / `recommended`。optional・recommendedは
+  `includeOptional` / `includeRecommended` で選んだものだけ入る。
+- 宣言の検査は `checkPluginGroup(group)`、依存順の解決だけなら
+  `resolvePluginGroup(group, availablePlugins, options)`。どちらも失敗理由を
+  `problems`（例: `missing-plugin:<id>`、`dependency-cycle:a -> b -> a`、
+  `unknown-key:<key>`）で返す。未知のキーは打ち間違いとして理由付きで弾く。
+- 導入に失敗したら、そのGroupで入れたプラグインは巻き戻す。導入前からあった
+  プラグインは取り外し時にも残す。
+
 ### プラグインの自動読み込み
 
 ```js

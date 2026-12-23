@@ -149,7 +149,6 @@ manager.uninstall('creator-tools');
 - Runtime Extensionの具体的な拡張ポイント
 - Patch Point、適用順、競合解決、互換性
 - Sandbox、Capability、Resource Limit
-- PackとPlugin Groupの用語・責務
 - Pack内Version解決、部分更新、Rollback
 - Plugin更新時のMigrationと失敗時の復旧
 - UI Provider API、UI ID / Slot / Region、Full Shell Replacementの契約

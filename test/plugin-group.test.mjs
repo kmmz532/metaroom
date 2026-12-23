@@ -93,3 +93,27 @@ test('PluginGroup keeps a dependency alive when a non-group plugin starts using 
   assert.equal(host.plugins.has('shared'), true);
   assert.equal(host.plugins.has('external-consumer'), true);
 });
+
+test('PluginGroup rejects unknown declaration keys and duplicate available plugins with reasons', () => {
+  assert.deepEqual(
+    checkPluginGroup({ id: 'pack', version: '1.0.0', name: 'x', plugins: [{ id: 'a', extra: 1 }] }).problems,
+    ['unknown-key:name', 'unknown-member-key:extra']
+  );
+  assert.deepEqual(
+    resolvePluginGroup(group('pack', ['a']), [plugin('a'), plugin('a')]).problems,
+    ['duplicate-available-plugin:a']
+  );
+});
+
+test('PluginGroup rejects a concurrent install of the same group', async () => {
+  const host = createPluginHost();
+  const manager = createPluginGroupManager(host);
+  const slow = plugin('slow', [], async () => {
+    await new Promise(resolve => setTimeout(resolve, 10));
+    return {};
+  });
+  const first = manager.install(group('g', ['slow']), [slow]);
+  await assert.rejects(manager.install(group('g', ['slow']), [slow]), /already-installed/);
+  await first;
+  assert.equal(manager.has('g'), true);
+});

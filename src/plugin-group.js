@@ -4,11 +4,15 @@
 const ID = /^[a-z0-9][a-z0-9._-]*$/i;
 const VERSION = /^\d+\.\d+\.\d+$/;
 const ROLES = new Set(['required', 'optional', 'recommended']);
+const GROUP_KEYS = new Set(['id', 'version', 'plugins']);
+const MEMBER_KEYS = new Set(['id', 'role']);
 
 export function checkPluginGroup(group) {
   const problems = [];
   if (!group || typeof group !== 'object' || Array.isArray(group))
     return { ok: false, problems: ['group-not-an-object'] };
+  for (const key of Object.keys(group))
+    if (!GROUP_KEYS.has(key)) problems.push('unknown-key:' + key);
   if (typeof group.id !== 'string' || !ID.test(group.id)) problems.push('invalid-id');
   if (typeof group.version !== 'string' || !VERSION.test(group.version)) problems.push('invalid-version');
   if (!Array.isArray(group.plugins)) {
@@ -16,6 +20,9 @@ export function checkPluginGroup(group) {
   } else {
     const seen = new Set();
     for (const member of group.plugins) {
+      if (member && typeof member === 'object' && !Array.isArray(member))
+        for (const key of Object.keys(member))
+          if (!MEMBER_KEYS.has(key)) problems.push('unknown-member-key:' + key);
       const id = typeof member === 'string' ? member : member?.id;
       const role = typeof member === 'string' ? 'required' : member?.role ?? 'required';
       if (typeof id !== 'string' || !ID.test(id)) {
@@ -30,10 +37,16 @@ export function checkPluginGroup(group) {
   return { ok: problems.length === 0, problems };
 }
 
-function pluginMap(available) {
+function pluginMap(available, problems) {
   if (available instanceof Map) return new Map(available);
   if (!Array.isArray(available)) throw new TypeError('availablePlugins must be an array or Map');
-  return new Map(available.filter(plugin => plugin?.id).map(plugin => [plugin.id, plugin]));
+  const map = new Map();
+  for (const plugin of available) {
+    if (!plugin?.id) { problems.push('invalid-available-plugin'); continue; }
+    if (map.has(plugin.id)) { problems.push('duplicate-available-plugin:' + plugin.id); continue; }
+    map.set(plugin.id, plugin);
+  }
+  return map;
 }
 
 export function resolvePluginGroup(group, availablePlugins, {
@@ -44,7 +57,8 @@ export function resolvePluginGroup(group, availablePlugins, {
   const checked = checkPluginGroup(group);
   if (!checked.ok) return { ok: false, problems: checked.problems, plugins: [], skipped: [] };
 
-  const available = pluginMap(availablePlugins);
+  const availableProblems = [];
+  const available = pluginMap(availablePlugins, availableProblems);
   const installed = new Set(installedPluginIds);
   const selected = new Set(group.plugins.filter(member => {
     const role = typeof member === 'string' ? 'required' : member.role ?? 'required';
@@ -59,7 +73,7 @@ export function resolvePluginGroup(group, availablePlugins, {
   const includedOrder = [];
   const visited = new Set();
   const visiting = [];
-  const problems = [];
+  const problems = [...availableProblems];
 
   const visit = id => {
     if (visited.has(id)) return;
@@ -113,6 +127,7 @@ export function createPluginGroupManager(host) {
     throw new TypeError('A compatible Plugin Host is required');
 
   const groups = new Map();
+  const installing = new Set();
   const owners = new Map();
 
   const releasePlugin = id => {
@@ -144,55 +159,63 @@ export function createPluginGroupManager(host) {
     })),
     has: id => groups.has(id),
     async install(group, availablePlugins, options = {}) {
-      if (groups.has(group?.id)) throw new Error('plugin-group-already-installed:' + group.id);
-      const resolved = resolvePluginGroup(group, availablePlugins, {
-        ...options,
-        installedPluginIds: host.plugins.keys()
-      });
-      if (!resolved.ok) {
-        const error = new Error('PluginGroup cannot be installed: ' + resolved.problems.join(', '));
-        error.problems = resolved.problems;
-        throw error;
-      }
-
-      const allIds = resolved.allPluginIds;
-      const newlyManaged = [];
-
-      for (const id of allIds) {
-        let owner = owners.get(id);
-        if (!owner) {
-          owner = { references: 0, managed: !host.plugins.has(id) };
-          owners.set(id, owner);
-        }
-        owner.references++;
-      }
-
+      if (groups.has(group?.id) || installing.has(group?.id))
+        throw new Error('plugin-group-already-installed:' + group.id);
+      installing.add(group?.id);
       try {
-        for (const plugin of resolved.plugins) {
-          if (!host.plugins.has(plugin.id)) {
-            host.use(plugin);
-            newlyManaged.push(plugin.id);
-          }
+        return await (async () => {
+        const resolved = resolvePluginGroup(group, availablePlugins, {
+          ...options,
+          installedPluginIds: host.plugins.keys()
+        });
+        if (!resolved.ok) {
+          const error = new Error('PluginGroup cannot be installed: ' + resolved.problems.join(', '));
+          error.problems = resolved.problems;
+          throw error;
         }
-        await host.ready();
-      } catch (error) {
+  
+        const allIds = resolved.allPluginIds;
+        const newlyManaged = [];
+  
         for (const id of allIds) {
-          const owner = owners.get(id);
-          if (owner) owner.references = Math.max(0, owner.references - 1);
+          let owner = owners.get(id);
+          if (!owner) {
+            owner = { references: 0, managed: !host.plugins.has(id) };
+            owners.set(id, owner);
+          }
+          owner.references++;
         }
-        for (const id of [...allIds].reverse()) releasePlugin(id);
-        throw error;
+  
+        try {
+          for (const plugin of resolved.plugins) {
+            if (!host.plugins.has(plugin.id)) {
+              host.use(plugin);
+              newlyManaged.push(plugin.id);
+            }
+          }
+          await host.ready();
+        } catch (error) {
+          for (const id of allIds) {
+            const owner = owners.get(id);
+            if (owner) owner.references = Math.max(0, owner.references - 1);
+          }
+          for (const id of [...allIds].reverse()) releasePlugin(id);
+          throw error;
+        }
+  
+        const record = { id: group.id, version: group.version, pluginIds: allIds };
+        groups.set(group.id, record);
+        return {
+          id: record.id,
+          version: record.version,
+          installed: newlyManaged,
+          reused: allIds.filter(id => !newlyManaged.includes(id)),
+          skipped: resolved.skipped
+        };
+        })();
+      } finally {
+        installing.delete(group?.id);
       }
-
-      const record = { id: group.id, version: group.version, pluginIds: allIds };
-      groups.set(group.id, record);
-      return {
-        id: record.id,
-        version: record.version,
-        installed: newlyManaged,
-        reused: allIds.filter(id => !newlyManaged.includes(id)),
-        skipped: resolved.skipped
-      };
     },
     uninstall(id) {
       const group = groups.get(id);
