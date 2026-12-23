@@ -1,7 +1,7 @@
-// Room IDs follow the original west column A-D, then east column E-H.
+// Room IDs run top-to-bottom in each column: A-D, E-H, then I-L.
 export const ROOM_SIZE = 12;
-export const ROOMS = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [
-  'ABCDEFGH'[i], { x: i < 4 ? 0 : 12, z: -12 * (i % 4) }
+export const ROOMS = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [
+  'ABCDEFGHIJKL'[i], { x: Math.floor(i / 4) * ROOM_SIZE, z: -ROOM_SIZE * (i % 4) }
 ]));
 export function roomPoint(id, dx = 0, dz = 0) {
   const room = ROOMS[id];
@@ -11,10 +11,11 @@ export function roomPoint(id, dx = 0, dz = 0) {
 
 export function buildLayout({ x, z, box, material }) {
   const wall = material(0x263746), trim = material(0x8ab8c1);
-  // Eight rooms in a rectangular grid. Partition geometry and collision
+  // Twelve rooms in a three-column rectangular grid. Partition geometry and collision
   // bounds share the same dimensions; openings form a connected loop network.
   const roomFloors = [material(0x435363), material(0x596b62), material(0x746b60), material(0x536775)];
   const eastFloors = [material(0x655b70), material(0x626d55), material(0x70665b), material(0x526e70)];
+  const learningFloors = [material(0x526b68), material(0x5c7168), material(0x536b78), material(0x657064)];
   const partitions = [];
   const partition = (dx, dz, w, d) => {
     box(dx, 1.5, dz, w, 3, d, wall);
@@ -25,6 +26,7 @@ export function buildLayout({ x, z, box, material }) {
     const centerZ = -12 * row;
     box(0, -0.1, centerZ, 12, 0.2, 12, roomFloors[row]);
     box(12, -0.1, centerZ, 12, 0.2, 12, eastFloors[row]);
+    box(24, -0.1, centerZ, 12, 0.2, 12, learningFloors[row]);
     if (row === 1) {
       // West doorway connects room B to the new casino wing.
       for (const side of [-1, 1]) {
@@ -36,16 +38,19 @@ export function buildLayout({ x, z, box, material }) {
       box(-6.05, 1.5, centerZ, 0.1, 3, 12, wall);
       box(-5.96, 0.12, centerZ, 0.08, 0.24, 12, trim);
     }
-    box(18.05, 1.5, centerZ, 0.1, 3, 12, wall);
-    box(17.96, 0.12, centerZ, 0.08, 0.24, 12, trim);
+    box(30.05, 1.5, centerZ, 0.1, 3, 12, wall);
+    box(29.96, 0.12, centerZ, 0.08, 0.24, 12, trim);
     // Offset the east-west openings away from existing wall exhibits and furniture.
     const openingZ = centerZ + (row < 2 ? 3.8 : 0);
     const low = centerZ - 6, high = centerZ + 6;
     for (const [from, to] of [[low, openingZ - 1.5], [openingZ + 1.5, high]]) {
-      if (to > from) partition(6, (from + to) / 2, 0.1, to - from);
+      if (to > from) {
+        partition(6, (from + to) / 2, 0.1, to - from);
+        partition(18, (from + to) / 2, 0.1, to - from);
+      }
     }
   }
-  for (const centerX of [0, 12]) {
+  for (const centerX of [0, 12, 24]) {
     for (const boundaryZ of [-6, -18, -30]) {
       const halfOpening = centerX === 0 && boundaryZ === -6 ? 1.8 : 2.5;
       const width = 6 - halfOpening;
@@ -58,13 +63,15 @@ export function buildLayout({ x, z, box, material }) {
   const threshold = material(0x344951);
   for (let row = 0; row < 4; row++) {
     const openingZ = -12 * row + (row < 2 ? 3.8 : 0);
-    box(6, 2.85, openingZ, 0.28, 0.3, 3, lintel);
-    box(6, 0.012, openingZ, 0.65, 0.024, 3, threshold);
-    for (const side of [-1, 1]) {
-      box(6 + side * 0.24, 0.026, openingZ, 0.035, 0.004, 3, trim);
+    for (const doorwayX of [6, 18]) {
+      box(doorwayX, 2.85, openingZ, 0.28, 0.3, 3, lintel);
+      box(doorwayX, 0.012, openingZ, 0.65, 0.024, 3, threshold);
+      for (const side of [-1, 1]) {
+        box(doorwayX + side * 0.24, 0.026, openingZ, 0.035, 0.004, 3, trim);
+      }
     }
   }
-  for (const centerX of [0, 12]) {
+  for (const centerX of [0, 12, 24]) {
     for (const boundaryZ of [-6, -18, -30]) {
       const width = centerX === 0 && boundaryZ === -6 ? 3.6 : 5;
       box(centerX, 2.85, boundaryZ, width, 0.3, 0.28, lintel);
@@ -78,8 +85,10 @@ export function buildLayout({ x, z, box, material }) {
   // Their opening-side edges align with the existing partition walls.
   for (let row = 0; row < 4; row++) {
     const openingZ = -ROOM_SIZE * row + (row < 2 ? 3.8 : 0);
-    for (const side of [-1, 1]) {
-      box(6, 1.35, openingZ + side * 1.56, 0.14, 2.7, 0.12, lintel);
+    for (const doorwayX of [6, 18]) {
+      for (const side of [-1, 1]) {
+        box(doorwayX, 1.35, openingZ + side * 1.56, 0.14, 2.7, 0.12, lintel);
+      }
     }
   }
   for (const centerX of [0, 12]) {
@@ -94,7 +103,7 @@ export function buildLayout({ x, z, box, material }) {
   // Keep them inside the perimeter and above the exhibit interaction height.
   const ceilingBand = material(0x526a72);
   const lightStrip = material(0xb4d4d8);
-  for (const edgeX of [-5.94, 17.94]) {
+  for (const edgeX of [-5.94, 17.94, 29.94]) {
     // The west wall has a 3.6 m opening to the campus promenade.
     const spans = edgeX < 0 ? [[-42, -13.8], [-10.2, 6]] : [[-42, 6]];
     for (const [from, to] of spans) {
@@ -104,14 +113,14 @@ export function buildLayout({ x, z, box, material }) {
     }
   }
   for (const edgeZ of [5.94, -41.94]) {
-    box(6, 2.91, edgeZ, 23.76, 0.18, 0.12, ceilingBand);
-    box(6, 2.83, edgeZ + (edgeZ > 0 ? -0.07 : 0.07), 23.76, 0.035, 0.025, lightStrip);
+    box(12, 2.91, edgeZ, 35.76, 0.18, 0.12, ceilingBand);
+    box(12, 2.83, edgeZ + (edgeZ > 0 ? -0.07 : 0.07), 35.76, 0.035, 0.025, lightStrip);
   }
   // Recessed-looking wall panels give each gallery a distinct colour landmark.
   // Keep the accents above exhibits and entirely inside the perimeter.
   for (let row = 0; row < 4; row++) {
     const centerZ = -ROOM_SIZE * row;
-    for (const [edgeX, accent] of [[-5.93, roomFloors[row]], [17.93, eastFloors[row]]]) {
+    for (const [edgeX, accent] of [[-5.93, roomFloors[row]], [17.93, eastFloors[row]], [29.93, learningFloors[row]]]) {
       if (row === 1 && edgeX < 0) continue;
       box(edgeX, 2.62, centerZ, 0.04, 0.22, 2.4, accent);
     }
@@ -131,7 +140,9 @@ export function buildLayout({ x, z, box, material }) {
   for (let row = 0; row < 4; row++) {
     const openingZ = -ROOM_SIZE * row + (row < 2 ? 3.8 : 0);
     for (const side of [-1, 1]) {
-      box(6 + side * 1.55, 0.002, openingZ, 2.4, 0.004, 0.075, route);
+      for (const doorwayX of [6, 18]) {
+        box(doorwayX + side * 1.55, 0.002, openingZ, 2.4, 0.004, 0.075, route);
+      }
     }
   }
   // Match the west-wing threshold to the gallery's internal door frames.
@@ -148,9 +159,12 @@ export function buildLayout({ x, z, box, material }) {
     for (const [side, accent] of [[-1, eastFloors[row]], [1, roomFloors[row]]]) {
       box(6 + side * 0.145, 2.85, openingZ, 0.012, 0.12, 2.6, accent);
     }
+    for (const [side, accent] of [[-1, learningFloors[row]], [1, eastFloors[row]]]) {
+      box(18 + side * 0.145, 2.85, openingZ, 0.012, 0.12, 2.6, accent);
+    }
   }
   // Match the north-south lintel faces to the destination gallery floor.
-  for (const [centerX, floors] of [[0, roomFloors], [12, eastFloors]]) {
+  for (const [centerX, floors] of [[0, roomFloors], [12, eastFloors], [24, learningFloors]]) {
     for (let row = 0; row < 3; row++) {
       const boundaryZ = -ROOM_SIZE * (row + 0.5);
       const width = centerX === 0 && row === 0 ? 3.6 : 5;
@@ -165,8 +179,8 @@ export function buildLayout({ x, z, box, material }) {
   const plaque = material(0x182b38);
   const glyph = material(0xc4dce0);
   for (let row = 0; row < 4; row++) {
-    for (const column of [0, 1]) {
-      const edgeX = column === 0 ? -5.88 : 17.88;
+    for (const column of [0, 1, 2]) {
+      const edgeX = [-5.88, 17.88, 29.88][column];
       // Room B's plaque sits on the solid wall beside the west-wing doorway.
       const centerZ = -ROOM_SIZE * row + 3.6;
       box(edgeX, 2.62, centerZ, 0.06, 0.42, 0.72, plaque);
