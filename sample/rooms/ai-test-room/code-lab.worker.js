@@ -70,7 +70,7 @@ const objects = {
 
 executeCode = async (source) => {
   try {
-    const execute = new Function('avatar', 'objects', 'console', '"use strict"; return (async () => {\\n' + String(source) + '\\n})();');
+    const execute = new Function('avatar', 'objects', 'console', '"use strict"; return (async () => {\n' + String(source) + '\n})();');
     await execute(avatar, objects, consoleProxy);
     send({ type: 'complete', error: null });
   } catch (error) {
