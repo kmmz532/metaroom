@@ -206,7 +206,7 @@ export function createPluginGroupManager(host) {
         if (owner.references === 0 && !releasePlugin(pluginId) && host.plugins.has(pluginId))
           retained.push(pluginId);
       }
-      return { id, unloaded: group.pluginIds.filter(pluginId => !host.plugins.has(pluginId)), retained };
+      return { id, unloaded: [...group.pluginIds].reverse().filter(pluginId => !host.plugins.has(pluginId)), retained };
     }
   };
 }
