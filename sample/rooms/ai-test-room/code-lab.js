@@ -102,6 +102,49 @@ export function getCodeLabCompletions(code, caret = String(code).length) {
     .map(label => ({ label, insertText: label }));
 }
 
+const CODE_LAB_SIGNATURES = {
+  'objects.box': 'objects.box(options?) — 箱を作成。options: x, y, z, color',
+  'objects.sphere': 'objects.sphere(options?) — 球を作成。options: x, y, z, color',
+  'objects.cylinder': 'objects.cylinder(options?) — 円柱を作成。options: x, y, z, color',
+  'objects.cone': 'objects.cone(options?) — 円すいを作成。options: x, y, z, color',
+  'objects.torus': 'objects.torus(options?) — ドーナツ形を作成。options: x, y, z, color',
+  'avatar.walk': 'avatar.walk(seconds = 1) — 前へ歩く時間（秒）',
+  'avatar.strafe': "avatar.strafe(seconds = 1, direction = 'right') — 横へ移動",
+  'avatar.turn': 'avatar.turn(degrees = 90) — 回転角度（度）',
+  'input.isKeyDown': "input.isKeyDown(key) — 'Space' などのキー状態を調べる",
+  'ui.panel': 'ui.panel({ title, x, y, z, width, height }) — ワールド内UIを作成',
+  'console.log': 'console.log(...values) — 実行ログへ表示',
+  'wait': 'wait(seconds) — 指定した秒数だけ待つ',
+  'Math.sin': 'Math.sin(radians) — サイン（ラジアン）',
+  'Math.cos': 'Math.cos(radians) — コサイン（ラジアン）'
+};
+
+export function getCodeLabSignatureHelp(code, caret = String(code).length) {
+  const before = String(code).slice(0, caret);
+  const match = before.match(/([A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*)\\s*\\([^()]*$/);
+  if (!match) return null;
+  return CODE_LAB_SIGNATURES[match[1]] || null;
+}
+
+export function highlightCodeLabSyntax(code) {
+  const source = String(code);
+  const tokenPattern = /(\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*|"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'|`(?:\\\\.|[^`\\\\])*`|\\b(?:const|let|var|function|return|if|else|for|while|do|break|continue|async|await|new|class|extends|try|catch|finally|throw|switch|case|default|typeof|instanceof|in|of|this|true|false|null|undefined)\\b|\\b(?:objects|avatar|input|ui|console|Math|metaroom|wait)\\b|\\b\\d+(?:\\.\\d+)?(?:e[+-]?\\d+)?\\b)/g;
+  let html = '', last = 0, match;
+  const escape = value => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  while ((match = tokenPattern.exec(source))) {
+    html += escape(source.slice(last, match.index));
+    const token = match[0];
+    const type = token.startsWith('//') || token.startsWith('/*') ? 'comment'
+      : /^["'`]/.test(token) ? 'string'
+      : /^\\d/.test(token) ? 'number'
+      : /^(objects|avatar|input|ui|console|Math|metaroom|wait)$/.test(token) ? 'api'
+      : /^(const|let|var|function|return|if|else|for|while|do|break|continue|async|await|new|class|extends|try|catch|finally|throw|switch|case|default|typeof|instanceof|in|of|this|true|false|null|undefined)$/.test(token) ? 'keyword' : 'plain';
+    html += type === 'plain' ? escape(token) : '<span class="cl-' + type + '">' + escape(token) + '</span>';
+    last = tokenPattern.lastIndex;
+  }
+  return html + escape(source.slice(last));
+}
+
 export function applyCodeLabEditorKey(area, event) {
   const value = area.value;
   const start = area.selectionStart ?? value.length;
@@ -928,16 +971,52 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     font: '16px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace',
     tabSize: '2', whiteSpace: 'pre', overflow: 'auto'
   });
+  const codeSurface = document.createElement('div');
+  Object.assign(codeSurface.style, { position: 'relative', flex: '1 1 0', minHeight: '0', overflow: 'hidden', borderRadius: '6px', background: '#071521' });
+  const highlight = document.createElement('pre');
+  highlight.setAttribute('aria-hidden', 'true');
+  Object.assign(highlight.style, {
+    position: 'absolute', inset: '0', boxSizing: 'border-box', margin: '0', padding: '10px',
+    overflow: 'hidden', pointerEvents: 'none', whiteSpace: 'pre', tabSize: '2',
+    font: '16px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace',
+    color: '#d9f7ff', zIndex: '1'
+  });
+  const signatureHelp = document.createElement('div');
+  Object.assign(signatureHelp.style, {
+    display: 'none', flex: '0 0 auto', padding: '5px 8px', border: '1px solid #426174',
+    borderRadius: '5px', background: '#102b3b', color: '#b9e7ff',
+    font: '11px/1.4 ui-monospace, monospace'
+  });
+  area.style.position = 'absolute';
+  area.style.inset = '0';
+  area.style.zIndex = '2';
+  area.style.height = '100%';
+  area.style.background = 'transparent';
+  area.style.color = 'transparent';
+  area.style.caretColor = '#ffffff';
+  area.style.webkitTextFillColor = 'transparent';
+  area.style.overflow = 'auto';
+  area.style.whiteSpace = 'pre';
+  area.style.wordWrap = 'normal';
+  codeSurface.append(highlight, area);
+  const refreshEditorDecorations = () => {
+    highlight.innerHTML = highlightCodeLabSyntax(area.value) + (area.value.endsWith('\\n') ? ' ' : '');
+    highlight.scrollTop = area.scrollTop;
+    highlight.scrollLeft = area.scrollLeft;
+    const signature = getCodeLabSignatureHelp(area.value, area.selectionStart ?? area.value.length);
+    signatureHelp.textContent = signature || '';
+    signatureHelp.style.display = signature ? 'block' : 'none';
+  };
   const completionList = document.createElement('div');
   Object.assign(completionList.style, {
     display: 'none', flex: '0 0 auto', maxHeight: '104px', overflowY: 'auto',
     padding: '4px', border: '1px solid #426174', borderRadius: '5px',
     background: '#0b2030', color: '#d9f7ff', font: '12px ui-monospace, monospace'
   });
-  const showCompletions = () => {
+  const showCompletions = (force = false) => {
     const items = getCodeLabCompletions(area.value, area.selectionStart ?? area.value.length);
     completionList.replaceChildren();
-    if (!items.length || !/[.\\w$]$/.test(area.value.slice(0, area.selectionStart ?? area.value.length))) {
+    if (!items.length || (!force && !/[.\\w$]$/.test(area.value.slice(0, area.selectionStart ?? area.value.length)))) {
       completionList.style.display = 'none';
       return;
     }
@@ -1108,13 +1187,16 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   execute.setAttribute('aria-label', 'JavaScriptを実行');
   controls.append(execute, nextExample, clearObjects, challengeButton, hintButton, shareButton, sharedButton);
   toolbar.append(controls, reset);
-  editor.append(area, toolbar, shortcut, output, statusLine);
+  editor.append(codeSurface, signatureHelp, completionList, toolbar, shortcut, output, statusLine);
   const syncDraft = () => {
     draft.code = area.value;
     reset.hidden = draft.code === CODE_LAB_EXAMPLES[exampleIndex].code;
     try { globalThis.localStorage?.setItem(DRAFT_KEY, draft.code); } catch { /* 保存は任意 */ }
   };
-  area.addEventListener('input', () => { syncDraft(); showCompletions(); });
+  area.addEventListener('input', () => { syncDraft(); refreshEditorDecorations(); showCompletions(); });
+  area.addEventListener('scroll', () => { highlight.scrollTop = area.scrollTop; highlight.scrollLeft = area.scrollLeft; });
+  area.addEventListener('click', refreshEditorDecorations);
+  area.addEventListener('keyup', refreshEditorDecorations);
   // キー入力をゲーム側へ流さない。エディター操作中の移動・ショートカット誤爆を防ぐ。
   for (const type of ['keydown', 'keyup', 'keypress']) area.addEventListener(type, event => event.stopPropagation());
   for (const control of [execute, reset, nextExample, clearObjects, challengeButton, hintButton, shareButton, sharedButton]) {
@@ -1176,6 +1258,11 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   editor.insertBefore?.(snippets, toolbar);
   editor.insertBefore?.(completionList, toolbar);
   area.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.code === 'Space') {
+      event.preventDefault();
+      showCompletions(true);
+      return;
+    }
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       execute.click();
@@ -1188,6 +1275,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     }
     if (applyCodeLabEditorKey(area, event)) {
       syncDraft();
+      refreshEditorDecorations();
       showCompletions();
     }
   });
@@ -1252,6 +1340,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     else run();
   });
 
+  refreshEditorDecorations();
   status('パネル上でコードを編集して実行しよう');
   return {
     hologram, docsHologram, runtime,
