@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_AREA, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
+import { ROOMS, roomPoint } from '../rooms/ai-test-room/layout.js';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 
@@ -11,6 +12,18 @@ const context2d = () => new Proxy({}, {
   get: (_, key) => (key === 'createRadialGradient' || key === 'createLinearGradient' ? () => ({ addColorStop() {} })
     : key === 'getImageData' || key === 'createImageData' ? () => ({ data: new Uint8ClampedArray(512 * 512 * 4) }) : () => {}),
   set: () => true
+});
+
+test('AI test room extends the existing two columns with rooms I-L', () => {
+  assert.deepEqual(Object.keys(ROOMS), [...'ABCDEFGHIJKL']);
+  assert.deepEqual(roomPoint('I'), { x: 24, z: 0 });
+  assert.deepEqual(roomPoint('J'), { x: 24, z: -12 });
+  assert.deepEqual(roomPoint('K'), { x: 24, z: -24 });
+  assert.deepEqual(roomPoint('L'), { x: 24, z: -36 });
+  assert.equal(ROOMS.A.x, 0);
+  assert.equal(ROOMS.E.x, 12);
+  assert.equal(ROOMS.H.z, -36);
+  assert.equal(AI_TEST_BOUNDS.maxX, AI_TEST_ORIGIN.x + 30);
 });
 
 test('interaction reach is isolated by floor height', () => {
