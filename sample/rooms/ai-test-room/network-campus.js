@@ -435,7 +435,7 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
     ctx.stroke();
     ctx.font = '20px sans-serif';
     ctx.textAlign = 'left';
-    for (const [dx, dz, label] of [[-43, -29.5, 'Shelter'], [-45, -40, 'Grove'], [-43, -57, 'Rain garden'], [-35, -63, 'Rock display'], [-29, -38, 'Pergola']]) {
+    for (const [dx, dz, label] of [[-43, -29.5, 'Shelter'], [-45, -40, 'Grove'], [-43, -57, 'Rain garden'], [-35, -63, 'Rock display'], [-29, -38, 'Pergola'], [-53, -41, 'Overlook']]) {
       const [px, py] = point(dx, dz);
       ctx.fillStyle = '#d7b777';
       ctx.beginPath();
@@ -456,6 +456,14 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   kit.solid(-34, -32.86, 1.53, 0.18, { minY: 0.78, height: 2.32 });
   kit.solid(-34, -32.86, 0.16, 0.16, { height: 1.3 });
   nameplate?.(-34, 0.68, -32.75, 0, 'by GPT');
+
+  // A planted understory softens the broad paved strip south of the lab.
+  // Keep the shelter, grove, and their approaches open on the eastern side.
+  kit.ground(-51, -30.5, 4.0, 4.2, garden.grass, 0.018);
+  tree(kit, garden, -51.7, -30.8, { height: 2.5, crown: 1.3, leaves: 1 });
+  shrub(kit, garden, -52.2, -29.2, 2);
+  shrub(kit, garden, -49.7, -31.7, 0);
+  nameplate?.(-49.2, 0.65, -29, 0, 'by GPT');
 
   // A small terraced overlook turns the unused western strip into a place
   // to look across the grove. Each tread is a separate walkable support.
