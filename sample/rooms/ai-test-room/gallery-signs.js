@@ -96,12 +96,13 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
       ctx.save();
       ctx.translate(w / 2, h / 2 - 12);
       if (variant === 2) {
-        // Two coherent point sources: sample the summed wave amplitude.
+        // Two coherent point sources: visualize stationary interference fringes.
         for (let py = -180; py <= 180; py += 6) {
           for (let px = -300; px <= 300; px += 6) {
-            const amplitude = (Math.cos(Math.hypot(px + 105, py) * 0.095) +
-              Math.cos(Math.hypot(px - 105, py) * 0.095)) / 2;
-            const intensity = amplitude * amplitude;
+            const phaseA = Math.hypot(px + 105, py) * 0.095;
+            const phaseB = Math.hypot(px - 105, py) * 0.095;
+            // Time-averaged intensity, normalized to the constructive maximum.
+            const intensity = (1 + Math.cos(phaseA - phaseB)) / 2;
             ctx.fillStyle = `rgba(111, 211, 224, ${intensity * 0.85})`;
             ctx.fillRect(px, py, 5, 5);
           }
@@ -134,6 +135,10 @@ export function installGallerySigns({ x, z, group, box, frame, canvasTexture, ex
       ctx.font = '24px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(mode + '  /  by GPT', w / 2, h - 30);
+      if (variant === 2) {
+        ctx.font = '16px sans-serif';
+        ctx.fillText('Bright: constructive   /   Dark: destructive', w / 2, h - 58);
+      }
     }));
     box(atlas.x + 0.07, 1.55, atlas.z, 0.12, 1.65, 2.45, frame);
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.34, 1.56),
