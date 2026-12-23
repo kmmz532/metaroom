@@ -262,14 +262,15 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         const easing = easingFunctions[options.easing || 'easeInOut'];
         if (!easing) throw new Error('easing must be linear, easeIn, easeOut or easeInOut');
         const from = { position: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z }, rotation: { x: mesh.rotation.x, y: mesh.rotation.y, z: mesh.rotation.z }, scale: { x: mesh.scale.x, y: mesh.scale.y, z: mesh.scale.z } };
-        const to = { position: {}, rotation: {}, scale: undefined };
+        const to = { position: { ...from.position }, rotation: { ...from.rotation }, scale: { ...from.scale } };
         for (const key of ['x', 'y', 'z']) {
           if (properties.position?.[key] !== undefined) to.position[key] = clampNumber(properties.position[key], -20, 20, 'position.' + key);
           if (properties.rotation?.[key] !== undefined) to.rotation[key] = clampNumber(properties.rotation[key], -3600, 3600, 'rotation.' + key) * Math.PI / 180;
         }
-        if (typeof properties.scale === 'number') to.scale = clampNumber(properties.scale, 0.1, 5, 'scale');
-        else if (properties.scale && typeof properties.scale === 'object') {
-          to.scale = {};
+        if (typeof properties.scale === 'number') {
+          const scale = clampNumber(properties.scale, 0.1, 5, 'scale');
+          to.scale = { x: scale, y: scale, z: scale };
+        } else if (properties.scale && typeof properties.scale === 'object') {
           for (const key of ['x', 'y', 'z']) if (properties.scale[key] !== undefined) to.scale[key] = clampNumber(properties.scale[key], 0.1, 5, 'scale.' + key);
         }
         activeAnimations.get(mesh)?.resolve();
@@ -436,6 +437,8 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       cone: (options) => createPrimitive('cone', options),
       torus: (options) => createPrimitive('torus', options),
       clear: () => {
+        for (const animation of activeAnimations.values()) animation.resolve();
+        activeAnimations.clear();
         for (const object of [...objects]) {
           group.remove(object); object.geometry.dispose(); object.material.dispose(); objects.delete(object); bodies.delete(object);
         }
