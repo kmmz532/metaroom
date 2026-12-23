@@ -59,6 +59,18 @@ test('停止・置換・削除時にアニメーションPromiseを解決する'
   assert.equal(m.animations.size, 0);
 });
 
+test('不正なフレーム時間でアニメーション状態を壊さない', async () => {
+  const m = manager(), object = mesh();
+  m.objects.add(object);
+  const done = m.animations.animate(object, { position: { x: 2 } }, { duration: 1, easing: 'linear' });
+  m.animations.update(Number.NaN);
+  assert.equal(object.position.x, 0);
+  m.animations.update(0.5);
+  assert.equal(object.position.x, 1);
+  m.animations.clear();
+  await done;
+});
+
 test('ループ・往復と不正な設定を処理する', async () => {
   const m = manager(), object = mesh();
   m.objects.add(object);
