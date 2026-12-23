@@ -215,7 +215,9 @@ test('Code Lab UI buttons call callbacks after the program completes', async () 
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(messages.at(-1).type, 'complete');
   workerScope.onmessage({ data: { type: 'ui-event', panelId: create.args.id, callbackId: 'callback-1' } });
+  await new Promise(resolve => setImmediate(resolve));
   assert.ok(messages.some(message => message.type === 'log' && message.text === 'clicked'));
+  assert.ok(messages.some(message => message.type === 'ui-callbacks-idle'));
 });
 
 test('Code Lab worker exposes keyboard state through the input bridge', async () => {
