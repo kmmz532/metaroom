@@ -291,6 +291,16 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
           case 'avatar.strafe': return avatar.strafe(args.seconds, args.direction);
           case 'avatar.turn': return avatar.turn(args.degrees);
           case 'avatar.position': return avatar.position();
+          case 'metaroom.call': {
+            if (!host?.plugins?.get) throw new Error('Metaroom host API is unavailable');
+            const pluginName = String(args.plugin || '');
+            const methodName = String(args.method || '');
+            if (!pluginName || !methodName) throw new Error('plugin and method are required');
+            const plugin = host.plugins.get(pluginName);
+            const method = plugin?.[methodName];
+            if (typeof method !== 'function') throw new Error('Metaroom API not found: ' + pluginName + '.' + methodName);
+            return await method.apply(plugin, Array.isArray(args.args) ? args.args : []);
+          }
           case 'wait': return wait(args.seconds);
           case 'objects.create': {
             const handle = createPrimitive(args.kind, args.options);
@@ -457,7 +467,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   return api;
 }
 
-export function installCodeLab({ x, z, group, hooks, localPlayer, camera, nameplate, invalidate = () => {} }) {
+export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, nameplate, invalidate = () => {} }) {
   if (!localPlayer?.group) return null;
   const bx = x + 27, bz = z - 2.5;
   const hologram = createHologram({
