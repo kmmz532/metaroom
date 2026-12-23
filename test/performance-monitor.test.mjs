@@ -85,6 +85,28 @@ test('charges time to the plugin that spent it, not to the caller', () => {
   ]);
 });
 
+
+test('breaks plugin timings down by hook and core timings down by event', () => {
+  const { monitor, state } = setup();
+  const host = createPluginHost({ measure: monitor.measure });
+  host.hooks.setMeasure((owner, name, fn) => monitor.measure(owner, fn, name));
+  host.hooks.on('frame', () => { state.time += 3; });
+  host.use({
+    id: 'code-lab',
+    setup: ({ hooks }) => hooks.on('simulation:tick', () => { state.time += 7; })
+  });
+  monitor.frame(() => {
+    host.hooks.emit('frame');
+    host.hooks.emit('simulation:tick');
+  });
+  const scopes = Object.fromEntries(monitor.data().scopes.map((entry) => [entry.id, entry]));
+  assert.equal(scopes['core:frame'].perFrame, 3);
+  assert.equal(scopes['code-lab:simulation:tick'].perFrame, 7);
+  assert.match(monitor.report(), /\[hooks\/phases\]/);
+  monitor.reset();
+  assert.deepEqual(monitor.data().scopes, []);
+});
+
 test('observes Long Tasks only while detailed diagnostics are enabled', (t) => {
   const original = globalThis.PerformanceObserver;
   class FakePerformanceObserver {
