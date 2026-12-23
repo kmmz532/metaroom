@@ -2,7 +2,7 @@
 
 ## この文書の位置付け
 
-この文書は、現在のコードを踏まえて将来のオブジェクトモデルを検討するための設計文書である。ここに示すクラス階層や Component は **設計候補であり、現在の main に実装済みではない**。
+この文書は、現在のコードを踏まえて将来のオブジェクトモデルを検討するための設計文書である。クラス階層（`WorldObject` / `StaticObject` / `Entity` / `EntityObject` / `AvatarEntity`）は `src/world/world-object.js` に実装済みで、座席・当たり判定はObjectが持つ。Componentは未導入の設計候補。
 
 現在の全体構成は [architecture.md](architecture.md)、将来の実行環境とサーバー境界は [world-runtime.md](world-runtime.md)、Git 履歴に基づく具体的な設計レビューは [design-review-and-history.md](design-review-and-history.md) を参照。
 
@@ -10,7 +10,7 @@
 
 ### 1.1 物の定義と生成
 
-`src/world/objects.js` は、現時点でクラスベースの `WorldObject` / `Entity` を管理していない。主な仕組みは次のとおり。
+`src/world/objects.js` は配置時に `WorldObject` 個体を作り、座席・collider等の資源を個体へ結び付ける。主な仕組みは次のとおり。
 
 | 登録先 | 現在の役割 |
 | --- | --- |
@@ -40,7 +40,7 @@
 
 `src/player/character.js` の `createCharacter()` は、ローカルプレイヤー、リモート参加者、AI に共通する移動・着席・姿勢・歩行・エモート・状態再生をまとめる関数である。入力はローカル操作や AI、通信受信に差し替え、出力は姿勢・動作データやアバター描画へ接続する。
 
-これは再利用可能なキャラクター処理だが、現時点で `AvatarEntity extends Entity` のような論理 Entity クラスではない。また、アバターの Three.js 表現とワールド上の論理状態が完全に分離された構造でもない。
+これは再利用可能なキャラクター処理であり、`AvatarEntity` クラス自体は存在するが、createCharacterはまだその個体として管理されていない。また、アバターの Three.js 表現とワールド上の論理状態が完全に分離された構造でもない。
 
 ### 1.4 プラグインの拡張機構
 
@@ -104,7 +104,7 @@ Component を実行時に追加・削除できることも前提にしない。�
 
 ## 4. オブジェクト分類の候補
 
-現在の実装に存在するクラス階層ではなく、将来の論理モデルの候補。
+`src/world/world-object.js` に実装済みの階層。分類の境界（特にStaticObjectとEntity）は運用で検証中。
 
 ```text
 WorldObject

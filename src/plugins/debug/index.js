@@ -39,7 +39,7 @@ export default function debug({ log: sharedLog = null } = {}) {
     setup(context) {
       context.defineRegistry('debug-bar');
       context.defineRegistry('debug-pick');
-      const { t, showToast, renderer, scene } = context;
+      const { t, renderer, scene, ui: { showToast } } = context;
       const log = sharedLog ?? createDebugLog({ renderer });
       const { performance: monitor } = context;
       const rendering = context.rendering;

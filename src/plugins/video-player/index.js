@@ -23,7 +23,7 @@ export default function videoPlayer() {
     requires: ['screen'],
     lang,
     setup(context) {
-      const { t, dialog, showToast } = context;
+      const { t, ui: { dialog, showToast } } = context;
       const screens = context.plugin('screen');
       const videos = new Map();
       const playing = new Set();

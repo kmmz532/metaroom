@@ -48,7 +48,7 @@ export default function whichShoji() {
   return {
     id: SHOJI_AREA, requires: ['portal', 'audio', 'multiplayer'], optional: ['ai-companion'],
     setup(context) {
-      const { scene, player, camera, hooks, t, showToast } = context;
+      const { scene, player, camera, hooks, t, ui: { showToast } } = context;
       const portal = context.plugin('portal');
       const mp = context.plugin('multiplayer');
       const authority = () => !disconnectedGuest && (!mp.selfId() || mp.isHost());
@@ -142,7 +142,7 @@ export default function whichShoji() {
       gameHud.append(vignette, curtain, progress, objectivePanel, guide, progressItems, effects); document.body.append(gameHud);
       const touchUi = createHotelTouchUi({ hud: gameHud, app: context, hooks, player, t });
       let touchActive = false, lastUnease = -1, rattleClock = 0, shakeClock = 0;
-      const ledger = createSurfaceView({ camera, modal: context.modal, hooks, id: 'which-shoji-ledger',
+      const ledger = createSurfaceView({ camera, modal: context.ui.modal, hooks, id: 'which-shoji-ledger',
         label: t('sample.shoji.ledger'), closeLabel: t('metaroom.dialog.close'), className: 'hotel-monitor which-shoji-ledger' });
       const currentRoom = () => Math.max(0, world.roomAt(player.group.position));
       function startRun(value, start = 0, mode = difficulty) {
@@ -174,12 +174,12 @@ export default function whichShoji() {
       function retry() {
         if (!active() || !run?.failure || !authority()) return;
         const { seed, checkpoint, difficulty: mode } = run;
-        context.dialog.closeDialog(); startRun(seed, checkpoint, mode); placePlayer(checkpoint);
+        context.ui.dialog.closeDialog(); startRun(seed, checkpoint, mode); placePlayer(checkpoint);
         showToast(t('sample.shoji.resumed', { room: roomKanji(checkpoint) }));
       }
       function leaveNow() {
         if (!active() || portal.isUsing()) return;
-        if (context.dialog.isDialogOpen('which-shoji-result')) context.dialog.closeDialog();
+        if (context.ui.dialog.isDialogOpen('which-shoji-result')) context.ui.dialog.closeDialog();
         ledger.close({ instant: true }); run = null; curtain.hidden = true;
         coveredShelter = hiding = pending = null;
         sound.stop(); atmosphere.leave();
@@ -196,7 +196,7 @@ export default function whichShoji() {
             { label: t('sample.shoji.leave'), run: leaveNow }
           ] : []
         });
-        return Boolean(context.dialog.openDialog('which-shoji-result', t(localFailure() ? 'sample.shoji.failed' : 'sample.shoji.cleared'), body));
+        return Boolean(context.ui.dialog.openDialog('which-shoji-result', t(localFailure() ? 'sample.shoji.failed' : 'sample.shoji.cleared'), body));
       }
       function resume(room, value) {
         if (!active() || currentRoom() !== 0 || run?.next !== 0 || !shojiCheckpoints(difficulty).includes(room)) return;
@@ -554,7 +554,7 @@ export default function whichShoji() {
       if (companion) context.register('ai-game', SHOJI_AREA, createShojiCompanion({
         session: () => active() && authority() ? run : null,
         world,
-        paused: () => context.modal.isOpen(),
+        paused: () => context.ui.modal.isOpen(),
         join: id => { aiId = id; },
         leave: id => { aiId = null; remoteMotion.delete(id); },
         partyId,
@@ -624,7 +624,7 @@ export default function whichShoji() {
       // the saved view or aim. No camera shake in reduced motion, photos or XR.
       const originalRotation = new THREE.Quaternion();
       hooks.filter('render:frame', (draw, renderCamera) => () => {
-        if (!active() || !run || reducedMotion.matches || ledger.active() || context.modal.isOpen() ||
+        if (!active() || !run || reducedMotion.matches || ledger.active() || context.ui.modal.isOpen() ||
             player.photo.state.active || context.renderer.xr?.isPresenting || (localFailure() && !spectating())) return draw();
         const watched = spectating() ? spectatorTarget() : null;
         const strength = shojiVibration(run.encounter, watched ? world.roomAt(watched.position) : currentRoom());
@@ -657,7 +657,7 @@ export default function whichShoji() {
         return true;
       }
       function toggleLantern() {
-        if (!active() || !run || localFailure() || run.complete || occupiedShelter() || hiding || pending || context.modal.isOpen()) return;
+        if (!active() || !run || localFailure() || run.complete || occupiedShelter() || hiding || pending || context.ui.modal.isOpen()) return;
         if (requestAction('lantern', currentRoom())) return;
         if (run.toggleLantern('local')) { playSound('switch', .35); publish(); }
       }
@@ -754,7 +754,7 @@ export default function whichShoji() {
         if (wasDead && !localFailure()) {
           placePlayer(Math.min(ROOM_COUNT - 1, run.checkpoint));
           stamina.reset(); failureClock = 0; resultShown = false;
-          if (context.dialog.isDialogOpen('which-shoji-result')) context.dialog.closeDialog();
+          if (context.ui.dialog.isDialogOpen('which-shoji-result')) context.ui.dialog.closeDialog();
         }
         world.markProgress(run.next, run.firstDoor);
         return true;
@@ -812,7 +812,7 @@ export default function whichShoji() {
         if (authority() && run.checkpoint !== previousCheckpoint) {
           if (run.revive('local')) {
             placePlayer(run.checkpoint); stamina.reset(); failureClock = 0; resultShown = false;
-            if (context.dialog.isDialogOpen('which-shoji-result')) context.dialog.closeDialog();
+            if (context.ui.dialog.isDialogOpen('which-shoji-result')) context.ui.dialog.closeDialog();
           }
           for (const peer of peers) run.revive(peer.id);
         }

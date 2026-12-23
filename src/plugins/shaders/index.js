@@ -30,7 +30,7 @@ export default function shaders({ style: initial = 'simple', prefPrefix = '' } =
     id: 'shaders',
     lang,
     setup(context) {
-      const { renderer, t, dialog, hooks } = context;
+      const { renderer, t, hooks, ui: { dialog } } = context;
       const styleKey = `${prefPrefix}shader-style`;
       const codeKey = `${prefPrefix}shader-code`;
       const rangeKey = `${prefPrefix}shadow-distance`;

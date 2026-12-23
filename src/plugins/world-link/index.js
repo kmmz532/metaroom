@@ -87,7 +87,7 @@ export default function worldLink({
         const button = (text, className, newTab) => {
           const element = Object.assign(document.createElement('button'), { type: 'button', className, textContent: text });
           element.addEventListener('click', () => {
-            context.dialog.closeDialog();
+            context.ui.dialog.closeDialog();
             go(link, newTab);
           });
           return element;
@@ -98,7 +98,7 @@ export default function worldLink({
           textContent: t('worldLink.confirm', { name: call(link.name) ?? link.url })
         });
         if (link.carry) body.append(document.createElement('br'), t('worldLink.carry'));
-        return context.dialog.openDialog('world-link', t('worldLink.title'), body, buttons);
+        return context.ui.dialog.openDialog('world-link', t('worldLink.title'), body, buttons);
       }
 
       // 着いたときは、最初の更新の前に着いた場所へ置き、URL から付けた値を外す

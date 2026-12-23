@@ -4,7 +4,7 @@
 
 この文書は **現在の実装** を説明する。将来の World Runtime 構想は [world-runtime.md](world-runtime.md)、オブジェクトの分類と抽象化の判断基準は [object-model.md](object-model.md)、状態の所有者・空間境界・Git 履歴に基づく改善点は [design-review-and-history.md](design-review-and-history.md) を参照。
 
-現在のコードに、まだ存在しない `WorldObject` / `Entity` / `Component` / `LocalWorldServer` などの概念を実装済みであるかのように当てはめない。これらは段階的な設計候補である。
+`WorldObject` / `Entity` の階層は実装済みだが、`Component` / `LocalWorldServer` など未導入の概念を実装済みであるかのように当てはめない。
 
 ## プロジェクトの構成
 
@@ -40,7 +40,7 @@ metaroom は Three.js を使ったブラウザー向けの 3D 空間基盤であ
 
 ## 現在の Object / Room / Area モデル
 
-現在の `src/world/objects.js` は、クラス階層としての `WorldObject` や `Entity` を管理していない。
+現在の `src/world/objects.js` は配置個体を `WorldObject` として管理し、座席・colliderを個体へ結び付ける。
 
 現状は主に次の登録データと生成処理で構成される。
 
@@ -60,7 +60,7 @@ metaroom は Three.js を使ったブラウザー向けの 3D 空間基盤であ
 
 現在の `createCharacter()` は、ローカルプレイヤー、リモート参加者、AI の仲間で共通する「1人分のキャラクター処理」を生成する関数である。Three.js の Actor を受け取り、移動・着席・姿勢・歩行・エモート・受信状態の再生をまとめる。
 
-これは将来の `AvatarEntity` クラスではない。現状はアバターの論理的な個体モデルと描画モデルが完全に分離された Entity Runtime ではなく、プレイヤー制御・Three.js 表現・通信状態が近い層で連携している。
+`AvatarEntity` クラスは存在するが、これはまだその個体として管理されていない。現状はアバターの論理的な個体モデルと描画モデルが完全に分離された Entity Runtime ではなく、プレイヤー制御・Three.js 表現・通信状態が近い層で連携している。
 
 ## プラグイン基盤
 

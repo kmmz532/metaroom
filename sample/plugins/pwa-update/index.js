@@ -6,7 +6,7 @@ export default function pwaUpdate() {
   return {
     id: 'pwa-update',
     setup(context) {
-      const { t, showToast } = context;
+      const { t, ui: { showToast } } = context;
       const pwa = import.meta.env.PROD ? startSamplePwa({
         onUpdate: () => {
           if (performance.now() < 20000 && !sessionStorage.getItem('metaroom-auto-update')) {

@@ -28,15 +28,13 @@ Pluginに渡す `context` の項目を、役割と安定性で分類する。
 
 | 項目 | 使用数 | 移行先の候補 |
 | --- | ---: | --- |
-| dialog | 32 | UI Plugin |
-| showToast | 28 | UI Plugin |
+| ui.dialog / ui.showToast / ui.modal | 移行済み | UI担当API（context.ui） |
 | player | 23 | player Plugin（視点・移動の契約はCore） |
 | camera / renderer / scene / frame | 11 / 10 / 2 / 2 | 描画Plugin（契約はCore） |
 | rig / controls | 7 / 2 | 入力・XR Plugin |
-| modal | 1 | UI Plugin（app経由17件も同じ） |
 
 ## 順番
 
 1. ~~on/emit の直下入口を消す~~（実施済み）
 2. ~~context.app を削除し使用ゼロをテストで固定~~（実施済み）
-3. dialog/showToast/player等は担当PluginのAPIとして切り出し、contextからは消す。V2-10テンプレートがこれらに依存していないことを完了条件にする。
+3. ~~dialog/showToast/modalをcontext.uiへまとめる~~（実施済み、旧入口ゼロをテストで固定）。player等は担当PluginのAPIとして切り出し、contextからは消す。V2-10テンプレートがこれらに依存していないことを完了条件にする。

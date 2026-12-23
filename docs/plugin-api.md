@@ -89,7 +89,7 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 | `shared.define(key, { read, apply, validate })` | マルチプレイで共有する状態を定義する |
 | `settings.addSection(section)` | 設定画面に節を追加する。`order`（既定 50）の順に並ぶ |
 | `player` | createPlayer の戻り値。createPlayer を呼ぶ前は `undefined` のため、setup の中ではなく、毎フレームの処理などで参照する |
-| そのほか | `t`・`assets`・`shaders`・`dialog`・`modal`・`showToast`・`frame`・`scene`・`camera`・`renderer`・`controls`・`rendering`。`rendering` はLoop稼働状態、描画要求、Lease / 予約描画の理由を読む診断用API。アプリは createMetaroom の戻り値の `provide(name, value)` で項目を追加できる |
+| そのほか | `t`・`assets`・`shaders`・`ui`（`ui.dialog`・`ui.modal`・`ui.showToast`）・`frame`・`scene`・`camera`・`renderer`・`controls`・`rendering`。`rendering` はLoop稼働状態、描画要求、Lease / 予約描画の理由を読む診断用API。アプリは createMetaroom の戻り値の `provide(name, value)` で項目を追加できる |
 
 ### フレーム更新Hookとオンデマンド描画
 

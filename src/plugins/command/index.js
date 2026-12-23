@@ -23,7 +23,7 @@ export default function command() {
       const router = createCommandRouter({
         list, t: context.t, onError: (error) => console.warn('Slash command failed', error)
       });
-      const execute = (text, { reply = (message) => context.showToast?.(message) } = {}) => router.execute(text, { reply });
+      const execute = (text, { reply = (message) => context.ui?.showToast?.(message) } = {}) => router.execute(text, { reply });
       context.hooks.filter('chat:input', (text, reply) => text === null ? null : execute(text, { reply }));
       context.hooks.filter('chat:suggestions', (items, text) => [...items, ...router.suggestions(text)]);
       return { list, execute, suggestions: router.suggestions };

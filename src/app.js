@@ -561,9 +561,8 @@ export function createMetaroom({
     get activeHookDetails() { return activeContinuousHookDetails(); }
   });
   Object.assign(services, {
-    dialog,
-    modal,
-    showToast,
+    // dialog/modal/showToastはUI担当のAPIとしてまとめる（context.ui）
+    ui: { dialog, modal, showToast },
     frame,
     scene,
     lights,

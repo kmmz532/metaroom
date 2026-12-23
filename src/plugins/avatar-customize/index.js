@@ -18,7 +18,7 @@ export default function avatarCustomize({ player: { avatar, view }, storageKey =
   return {
     id: 'avatar-customize',
     setup(context) {
-      const { t, hooks, dialog } = context;
+      const { t, hooks, ui: { dialog } } = context;
       const saved = () =>
         loadPref(storageKey, {}, undefined, {
           share: 'avatar-custom',

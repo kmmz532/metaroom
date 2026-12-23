@@ -58,7 +58,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
     id: ID,
     requires: ['chat', 'multiplayer'],
     setup(context) {
-      const { t, hooks, player, showToast } = context;
+      const { t, hooks, player, ui: { showToast } } = context;
       const appearance = () => hooks.applyFilters('avatar:appearance', null);
       const readCustomValue = (value) => appearance()?.readValue(value) ?? null;
       const chat = context.plugin('chat');
@@ -176,13 +176,13 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
           if(avatar.customization!==editor)return;
           original.set(value);customValues={...customValues,[id]:original.value};savePref(pref('customization'),customValues);
         }};
-        context.dialog.closeDialog();
+        context.ui.dialog.closeDialog();
         const valid=()=>avatar.customization===editor&&leads()&&target.isVisible();
         const focus=()=>valid()?target.viewTarget():null;
         const rotate=(dx,dy)=>hooks.emit('look:rotate',{dx,dy});
-        if(openCustomizeDialog({dialog:context.dialog,t,avatar,view:player.view,rotate,target:focus})){
+        if(openCustomizeDialog({dialog:context.ui.dialog,t,avatar,view:player.view,rotate,target:focus})){
           editingAvatar=valid;
-          context.dialog.onDialogClose(()=>{editingAvatar=null;context.settings.open();});
+          context.ui.dialog.onDialogClose(()=>{editingAvatar=null;context.settings.open();});
         }
       }
       function setAvatar(id) {
@@ -858,7 +858,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
       }
 
       function frame(dt) {
-        if(editingAvatar&&!editingAvatar())context.dialog.closeDialog();
+        if(editingAvatar&&!editingAvatar())context.ui.dialog.closeDialog();
         updateGuest(dt);
         if (!body) return;
         if (!leads()) {
@@ -1021,7 +1021,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
       const seenEmotes = new Map();
 
       context.onDispose(() => {
-        if(editingAvatar)context.dialog.closeDialog();
+        if(editingAvatar)context.ui.dialog.closeDialog();
         dropGuest();
         character.dispose();
         stop();

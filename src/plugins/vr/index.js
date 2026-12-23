@@ -67,12 +67,12 @@ export default function vr({
       );
       async function toggle() {
         // 先に設定画面を閉じる（VR を終えたときに、部屋へ戻れるようにする）
-        context.dialog?.closeDialog();
+        context.ui?.dialog?.closeDialog();
         try {
           await (api.isPresenting() ? api.exit() : api.enter());
         } catch (error) {
           console.warn('VR could not be started or ended', error);
-          context.showToast?.(t('vr.failed'));
+          context.ui?.showToast?.(t('vr.failed'));
         }
       }
       let disposed = false;

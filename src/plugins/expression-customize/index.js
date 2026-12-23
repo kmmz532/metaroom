@@ -24,7 +24,7 @@ export default function expressionCustomize({ player: { view }, storageKey = 'ex
   return {
     id: 'expression-customize',
     setup(context) {
-      const { t, hooks, dialog, showToast } = context;
+      const { t, hooks, ui: { dialog, showToast } } = context;
       const save = (value) => savePref(storageKey, value);
       setCustomExpression(loadPref(storageKey, {}, undefined, { share: 'expression-custom' }));
       const store = createPresetStore({

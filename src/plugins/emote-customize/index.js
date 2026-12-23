@@ -20,7 +20,7 @@ export default function emoteCustomize({ player, storageKey = 'emote-custom' }) 
   return {
     id: 'emote-customize',
     setup(context) {
-      const { t, hooks, dialog, showToast } = context;
+      const { t, hooks, ui: { dialog, showToast } } = context;
       const store = createPresetStore({
         storageKey,
         share: 'emote-presets',

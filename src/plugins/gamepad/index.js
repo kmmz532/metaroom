@@ -56,12 +56,12 @@ export default function gamepad({
     setup(context) {
       const t = context.t ?? ((key) => key);
       // 画面を開いている間は、戻る・設定のボタンだけを受け付け、スティックで動かない
-      const modalOpen = () => context.modal?.isOpen() ?? false;
+      const modalOpen = () => context.ui?.modal?.isOpen() ?? false;
       if (defaults) {
         const defaultsList = {
           action: () => runCommand(context.registry('command'), 'interact'),
           back: () => {
-            if (context.dialog?.isDialogOpen()) context.dialog.closeDialog();
+            if (context.ui?.dialog?.isDialogOpen()) context.ui.dialog.closeDialog();
             else context.hooks.applyFilters('escape', false);
           },
           settings: () => context.settings.open()
@@ -88,7 +88,7 @@ export default function gamepad({
         },
         onConnect: (connected, pad) => {
           context.hooks.emit('gamepad:connect', { connected, pad });
-          if (defaults) context.showToast?.(t(connected ? 'gamepad.connected' : 'gamepad.disconnected'));
+          if (defaults) context.ui?.showToast?.(t(connected ? 'gamepad.connected' : 'gamepad.disconnected'));
           if (!connected && releaseGamepadRendering) {
             releaseGamepadRendering();
             releaseGamepadRendering = null;
