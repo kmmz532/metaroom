@@ -29,6 +29,73 @@
   アイコン（Font Awesome）とフォントの読み込みも含まれる
 - 例: [examples/script-tag](../examples/script-tag/README.md)
 
+## プラグインをURLで読み込む
+
+プラグインはURLで指定できる。`createMetaroom` の `plugins` に並べるか、
+後から `app.loadPlugin(url, options)` で足す。
+
+```html
+<script>
+  const app = Metaroom.createMetaroom({
+    title: 'my room',
+    plugins: [
+      './my-plugin.js', // 相対URLはこのページ基準
+      { url: 'https://example.com/other-plugin.js', options: { /* 設定 */ } }
+    ]
+  });
+  app.pluginsReady.then((ids) => console.log('loaded', ids)); // 失敗は理由付きでreject
+  app.start();
+
+  // 後から足す場合（戻り値は { id, url, api }）
+  // const { id, api } = await app.loadPlugin('https://example.com/late-plugin.js');
+</script>
+```
+
+- `plugins` は書いた順に読み込むので、`requires` のあるプラグインは
+  依存先を先に書く。読み込みは非同期で `app.start()` を待たせない。
+  完了を待つ場合は `await app.pluginsReady`（プラグインidの配列）。
+  待たない場合も、失敗はコンソールに理由付きで出る。
+- 同じURLは1回だけ読み込む。失敗したURLは覚えないので、直して再試行できる。
+- 外す場合は `app.host.unload(id)`。
+
+プラグイン側はESモジュールで、default export にプラグインそのもの
+（`{ id, setup }`）か、それを返す関数を置く（名前付き export の
+`plugin` / `createPlugin` でもよい）。`options` は関数と `setup` の
+第2引数の両方に渡る。`setup` の中身は通常のプラグインと同じで、
+context（`context.ui`・`context.render`・`context.hooks` など）だけを使う。
+
+```js
+// my-plugin.js
+export default function myPlugin(options = {}) {
+  return {
+    id: 'my-plugin',
+    setup(context) {
+      context.ui.frame.addButton({
+        area: 'toolbar', label: options.label ?? 'hello',
+        onClick: () => context.ui.showToast('hello')
+      });
+      return { hello: () => 'hi' }; // ほかのプラグイン・読み込み側へのAPI
+    }
+  };
+}
+```
+
+安全面の注意:
+
+- 読み込んだコードはページと同じ権限で動く。サンドボックスではないので、
+  **信頼できるURLだけ**を指定すること。利用者が入力したURLをそのまま
+  渡す形にしない。
+- 読み込めるのは `https:` のURL（開発時の `localhost` の `http:` も可）と、
+  それに解決される相対URLだけ。`javascript:`・`data:`・認証情報を含むURLは
+  理由付きエラーになる。相対URLを使う場合はページ自体を https か
+  localhost で配信すること（`file://` では読み込めない）。
+- 別オリジンのプラグインには、配信側のCORS許可
+  （`Access-Control-Allow-Origin`）が要る。取得に失敗した場合は
+  URL・CORS・ネットワークの確認を促す理由付きエラーになる。
+
+例は [examples/script-tag](../examples/script-tag/README.md)
+（同梱の `plugin.js` を読み込む）。
+
 ## スクリーン／ホログラム
 
 どちらも第1引数はオプションオブジェクト1つだけ（`app` は渡さない）。

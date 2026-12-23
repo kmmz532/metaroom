@@ -40,3 +40,16 @@
 `MetaroomDefaultAvatars.DEFAULT_AVATAR_MODELS` を渡す。
 
 スマホ用スティックとタッチボタンは `createPlayer(app, { touchControls: true, autoUpdate: true })` で自動で作られる（HTMLに同じidの要素を書いておけばそれが使われる）。
+
+プラグインはURLで指定できる。`index.html` は同梱の `plugin.js`（topbarに
+helloボタンを足す例）を読み込んでいる:
+
+```js
+const app = Metaroom.createMetaroom({ title: 'my room', plugins: ['./plugin.js'] });
+await app.pluginsReady; // 読み込み完了（失敗は理由付きでreject）
+// 後から足す場合: await app.loadPlugin('https://example.com/my-plugin.js', { /* options */ });
+```
+
+プラグイン側はESモジュールで、default export にプラグイン
+（`{ id, setup }`）か、それを返す関数を置く。詳しくは
+[docs/script-tag.md](../../docs/script-tag.md)。

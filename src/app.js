@@ -14,6 +14,9 @@
 //     shaders: シェーダーの一覧（virtual:metaroom-assets の shaders）。app.shaders.material(名前, 既定) で使う
 //     settings: { keys, quality } 設定画面に「キー設定」「画質」の節を加えるか（既定はどちらも true）
 //     keys: { load(), save(bindings), onChange(bindings) }（createControls に渡す）
+//     plugins: URLで読み込むプラグインの配列（文字列URLか { url, options }。書いた順に読み込む）
+//   app.loadPlugin(url, options) / app.loadPlugins([...]): URLのプラグインを読み込む（Promise<{ id, url, api }>）
+//   app.pluginsReady: plugins 指定分の読み込み完了（プラグインidの配列。失敗すると理由付きでreject）
 //   app.start(update): 描画ループを始める。毎フレーム update(dt) の後に emit('frame', dt, camera) を呼び、描画する。
 //     update は描画済みなら true、別のカメラを使うなら { camera, rendered } を返す
 //     update が描画を自分で行う場合は true を返す
@@ -25,7 +28,7 @@ import { Timer } from 'three/addons/misc/Timer.js';
 import { createTranslator, localeFromLanguage } from './i18n.js';
 import { createControls, updateKeyHints } from './input/controls.js';
 import { lang as coreLang } from './lang/index.js';
-import { createPluginHost } from './plugins.js';
+import { createPluginHost, createPluginUrlLoader, normalizePluginUrlSpec } from './plugins.js';
 import { VERSION_INFO } from './version.js';
 import { createCanvasTextureRecovery } from './canvas-texture.js';
 import { createAssets } from './assets.js';
@@ -66,6 +69,7 @@ export function createMetaroom({
   assets: assetFiles = {},
   shaders: shaderFiles = {},
   settings: settingsOptions = {},
+  plugins: pluginUrls = [],
   // 既定の明るさ（半球光＋平行光）。部屋側で照明を持つ場合は false
   lighting = true,
   maxDelta = 0.05
@@ -76,6 +80,10 @@ export function createMetaroom({
     lifecycleListeners.push(() => target.removeEventListener(type, handler, options));
   };
   let disposed = false;
+  // URLプラグインの指定ミスは、画面を作る前に理由付きで知らせる
+  if (!Array.isArray(pluginUrls))
+    throw new Error('createMetaroom: plugins はURL（文字列か { url, options }）の配列で指定してください');
+  for (const spec of pluginUrls) normalizePluginUrlSpec(spec);
 
   // ---- 言語 ----
   const translator = createTranslator(localeFromLanguage(navigator.language, locales));
@@ -585,6 +593,14 @@ export function createMetaroom({
     menuUi: menu
   });
 
+  // URLで指定されたプラグイン。読み込みは非同期で、app.start() を待たせない。
+  // 完了・失敗は app.pluginsReady で受け取る（待たない場合も失敗はコンソールに出る）
+  const pluginUrlLoader = createPluginUrlLoader(host, { isDisposed: () => disposed });
+  const pluginsReady = pluginUrlLoader
+    .loadPlugins(pluginUrls)
+    .then((results) => results.map((result) => result.id));
+  pluginsReady.catch((error) => console.error('[metaroom] plugin load failed', error));
+
   const metaroom = {
     // 版情報 { version, commit }。config としても同じものが見える
     version: VERSION_INFO.version,
@@ -595,6 +611,10 @@ export function createMetaroom({
     addLang,
     host,
     hooks,
+    // URLのプラグインを読み込む。同じURLは1回だけ読み、{ id, url, api } を返す
+    loadPlugin: (url, options) => pluginUrlLoader.loadPlugin(url, options),
+    loadPlugins: (specs) => pluginUrlLoader.loadPlugins(specs),
+    pluginsReady,
     frame,
     showToast,
     dialog,

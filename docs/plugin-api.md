@@ -95,6 +95,22 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 
 `loadPlugins(host, modules, { config, addLang })` は、プラグインをまとめて読み込む。`modules` に配列を渡すとその順のまま読み込み、`import.meta.glob` の結果（`{ パス: モジュール }`）を渡すと実行時に順を決める。
 
+### URLから読み込む（script版）
+
+script版では、プラグインをURLで指定できる。
+
+```js
+const app = Metaroom.createMetaroom({ plugins: ['./my-plugin.js'] });
+await app.pluginsReady; // 完了（プラグインidの配列）。失敗は理由付きでreject
+const { id, api } = await app.loadPlugin('https://example.com/other.js', { /* options */ });
+```
+
+プラグイン側はESモジュールで、default export にプラグインか、それを返す関数を置く。
+読み込んだコードはページと同じ権限で動く（サンドボックスではない）ため、
+信頼できるURLだけを指定する。読み込めるのは https（開発時は localhost の http も可）
+だけで、別オリジンにはCORS許可が要る。詳しくは [script-tag.md](script-tag.md)。
+ホストを直接使う場合は `createPluginUrlLoader(host)` で同じ読み込み道具を作れる。
+
 - 設定の名前は、パスのフォルダー名（`plugins/<名前>/index.js`）とする。各モジュールの `default` を `config[名前]` のオプションで呼び、プラグインを作る。
 - `config[名前].enabled` が `false` のプラグインは読み込まない。
 - `requires` と `optional` に書いたプラグインを先に読み込む。依存が循環していれば例外とする。

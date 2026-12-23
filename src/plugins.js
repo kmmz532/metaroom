@@ -8,6 +8,7 @@ import { isKnownHook } from './hook-names.js';
 // Node制作者向け入口（metaroom/plugin-host）から、コード実行前の検査も使えるようにする
 export { PLATFORM_API_VERSION, checkManifest, satisfiesApiRange } from './plugin-manifest.js';
 export { checkPluginGroup, createPluginGroupManager, resolvePluginGroup } from './plugin-group.js';
+export { createPluginUrlLoader, normalizePluginUrlSpec } from './plugin-url.js';
 
 // 登録した項目の一覧。add は登録を取り消す関数を返す
 export function createRegistry() {
@@ -430,6 +431,7 @@ export function createPluginHost(services = {}) {
   const records = new Map(); // プラグインの id → { requires, disposers }
   const pending = [];
   const pendingIds = new Set();
+  const pendingById = new Map();
   let disposed = false;
 
   const createContext = (id) => {
@@ -570,7 +572,12 @@ export function createPluginHost(services = {}) {
     if (typeof result?.then === 'function') {
       host.plugins.set(id, {});
       pendingIds.add(id);
-      pending.push(result.then(ready, fail).finally(() => pendingIds.delete(id)));
+      const promise = result.then(ready, fail).finally(() => {
+        pendingIds.delete(id);
+        if (pendingById.get(id) === promise) pendingById.delete(id);
+      });
+      pendingById.set(id, promise);
+      pending.push(promise);
     } else ready(result);
     return host;
   };
@@ -586,8 +593,11 @@ export function createPluginHost(services = {}) {
   }));
 
 
-  // 非同期の setup がすべて終わるまで待つ
-  host.ready = () => Promise.all(pending).then(() => host);
+  // 非同期の setup が終わるまで待つ。id を渡すとそのプラグインだけを待つ
+  host.ready = (id) =>
+    id === undefined
+      ? Promise.all(pending).then(() => host)
+      : (pendingById.get(id) ?? Promise.resolve()).then(() => host);
 
   // プラグインを外し、そのプラグインが登録したものをすべて取り消す
   host.unload = (id) => {

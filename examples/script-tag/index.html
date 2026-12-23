@@ -11,7 +11,9 @@
 <div id="canvas-container"></div>
 <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
 <script>
-  const app = Metaroom.createMetaroom({ title: 'my room' });
+  // プラグインはURLで指定できる（相対URLはこのページ基準。httpsかlocalhostで配信すること）
+  const app = Metaroom.createMetaroom({ title: 'my room', plugins: ['./plugin.js'] });
+  app.pluginsReady.then((ids) => console.log('plugins loaded', ids));
   const { THREE } = Metaroom;
   const box = new THREE.Mesh(
     new THREE.BoxGeometry(1, 1, 1),

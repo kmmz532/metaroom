@@ -5,8 +5,10 @@ export {
   createKeyedRegistry,
   createPluginHost,
   createRegistries,
+  createPluginUrlLoader,
   createRegistry,
-  loadPlugins
+  loadPlugins,
+  normalizePluginUrlSpec
 } from './plugins.js';
 export { createMetaroom } from './app.js';
 export { COMMIT, VERSION, VERSION_INFO, VERSION_LABEL } from './version.js';
