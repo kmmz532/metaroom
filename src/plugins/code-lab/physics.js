@@ -9,12 +9,14 @@ export function createCodeLabPhysics({ clampNumber, invalidate }) {
     z: clampNumber(value.z ?? 0, -1000, 1000, label + '.z')
   });
   const stepPhysics = (dt) => {
-    const step = Math.min(Math.max(dt, 0), 0.05);
+    const step = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), 0.05) : 0;
     if (!step || !bodies.size) return;
     let moved = false;
     // 1フレーム内で変化しない形状情報を先にまとめ、衝突候補の走査中に
     // Map の再検索や iterator の生成を繰り返さない。
-    const entries = Array.from(bodies, ([mesh, body]) => ({ mesh, body, half: halfOf(mesh) }));
+    const entries = Array.from(bodies, ([mesh, body]) => ({
+      mesh, body, half: 0.325 * mesh.scale.x * (body.kind === 'sphere' ? 1.08 : 1)
+    }));
     for (const { mesh, body, half } of entries) {
       if (!body.enabled || body.mass === 0 || body.sleeping) continue;
       moved = true;
