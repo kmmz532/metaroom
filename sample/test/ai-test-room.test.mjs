@@ -520,7 +520,11 @@ test('Code Lab examples all run and wait works without moving', async () => {
     const hooks = createHooks();
     const group = new THREE.Group();
     const player = { group: new THREE.Group() };
-    const runtime = createCodeLabRuntime({ group, player, hooks });
+    const uiHost = {
+      createPanel() {}, addElement() {}, clearPanel() {}, removePanel() {},
+      hasPanels() { return false; }, dispose() {}
+    };
+    const runtime = createCodeLabRuntime({ group, player, hooks, uiHost });
     const ticking = setInterval(() => hooks.emit('simulation:tick', 0.1), 5);
     try {
       assert.equal(await runtime.run(example.code), null, example.title);
@@ -552,6 +556,25 @@ test('Code Lab worker exposes wait and surfaces object creation errors', async (
   assert.match(complete.error.message, /out of range/);
 });
 
+
+test('Code Lab physics API configures gravity, impulses, forces and velocity', async () => {
+  const hooks = createHooks();
+  const group = new THREE.Group();
+  const runtime = createCodeLabRuntime({ group, player: { group: new THREE.Group() }, hooks });
+  const error = await runtime.run(`
+    const ball = objects.sphere({ x: 0, y: 3, z: -3 });
+    ball.physics({ mass: 2, gravity: 0, restitution: 0.8, friction: 0.2 });
+    ball.velocity({ x: 1, y: 0, z: 0 });
+    ball.applyImpulse({ x: 2, y: 4, z: 0 });
+    ball.applyForce({ x: 2, y: 0, z: 0 });
+  `);
+  assert.equal(error, null);
+  hooks.emit('simulation:tick', 0.05);
+  const ball = group.children[0];
+  assert.ok(Math.abs(ball.position.x - 0.075) < 1e-6);
+  assert.ok(Math.abs(ball.position.y - 3.1) < 1e-6);
+  runtime.dispose();
+});
 
 test('Code Lab physics drops objects, stacks, and collapses offset stacks', async () => {
   const hooks = createHooks();
