@@ -75,7 +75,7 @@ const clampNumber = (value, min, max, label) => {
   return n;
 };
 
-export function createCodeLabRuntime({ THREE: three = THREE, group, player, hooks, host, invalidate = () => {} }) {
+export function createCodeLabRuntime({ THREE: three = THREE, group, player, hooks, host, uiHost, invalidate = () => {} }) {
   let running = false;
   let cancelled = false;
   let activeWorker = null;
@@ -357,6 +357,10 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
           case 'avatar.turn': return avatar.turn(args.degrees);
           case 'avatar.position': return avatar.position();
           case 'input.isKeyDown': return pressedKeys.has(String(args.key));
+          case 'ui.create': return uiHost?.createPanel(args.id, args.options, callbackId => worker.postMessage({ type: 'ui-event', panelId: args.id, callbackId }));
+          case 'ui.add': return uiHost?.addElement(args.id, args.element);
+          case 'ui.clear': return uiHost?.clearPanel(args.id);
+          case 'ui.remove': return uiHost?.removePanel(args.id);
           case 'metaroom.call': {
             if (!host?.plugins?.get) throw new Error('Metaroom host API is unavailable');
             const pluginName = String(args.plugin || '');
@@ -436,11 +440,31 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       })
     }
   };
+  let fallbackPanelId = 0;
+  const ui = {
+    panel: (options = {}) => {
+      if (!uiHost) throw new Error('Code Lab UI host is unavailable');
+      const id = 'fallback-ui-' + (++fallbackPanelId);
+      uiHost.createPanel(id, options, callbackId => callbacks.get(callbackId)?.());
+      const callbacks = new Map();
+      return {
+        text: value => uiHost.addElement(id, { type: 'text', text: String(value) }),
+        button: (label, callback) => {
+          if (typeof callback !== 'function') throw new Error('ui.button needs a callback');
+          const callbackId = 'fallback-callback-' + callbacks.size;
+          callbacks.set(callbackId, callback);
+          return uiHost.addElement(id, { type: 'button', label: String(label), callbackId, onClick: callback });
+        },
+        clear: () => { callbacks.clear(); return uiHost.clearPanel(id); },
+        remove: () => { callbacks.clear(); return uiHost.removePanel(id); }
+      };
+    }
+  };
   const api = {
     avatar,
     input: { isKeyDown: key => pressedKeys.has(String(key)) },
     metaroom,
-    input: { isKeyDown: key => pressedKeys.has(String(key)) },
+    ui,
     objects: {
       box: (options) => createPrimitive('box', options),
       sphere: (options) => createPrimitive('sphere', options),
@@ -525,6 +549,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       globalThis.removeEventListener?.('keyup', onKeyUp);
       globalThis.removeEventListener?.('blur', onWindowBlur);
       pressedKeys.clear();
+      uiHost?.dispose?.();
     },
     get running() { return running; },
     get objectCount() { return objects.size; },
@@ -575,7 +600,64 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   originMark.position.set(0, 0.03, 0);
   sandbox.add(originMark);
   nameplate?.(29.45, 0.62, -2.15, 0);
-  const runtime = createCodeLabRuntime({ group: sandbox, player: localPlayer, hooks, host, invalidate });
+  const uiPanels = new Map();
+  const uiHost = {
+    createPanel(id, options = {}, onEvent = () => {}) {
+      if (uiPanels.size >= 8) throw new Error('Code Lab UI panel limit reached (8)');
+      if (uiPanels.has(id)) throw new Error('Code Lab UI panel already exists: ' + id);
+      const px = clampNumber(options.x ?? 2.4, -5, 5, 'ui panel x');
+      const py = clampNumber(options.y ?? 2.0, 0.5, 4, 'ui panel y');
+      const pz = clampNumber(options.z ?? -3.5, -8, 2, 'ui panel z');
+      const width = clampNumber(options.width ?? 2.2, 1, 3.5, 'ui panel width');
+      const height = clampNumber(options.height ?? 2.0, 0.8, 3, 'ui panel height');
+      const title = String(options.title ?? 'Code Lab').slice(0, 50);
+      const hologramPanel = createHologram({
+        group, hooks, camera, width, height, reach: 5,
+        position: new THREE.Vector3(bx + px, py, bz + pz),
+        rotationY: 0, accent: '#5de3c1',
+        canClick: () => (localPlayer.group.position.x - (bx + px)) ** 2 + (localPlayer.group.position.z - (bz + pz)) ** 2 < 25
+      });
+      const state = { hologram: hologramPanel, title, elements: [], onEvent };
+      const refresh = () => hologramPanel.setContent({ padding: 0.07, gap: 0.025, elements: [
+        { type: 'text', text: state.title, size: 'title', align: 'center', height: 0.14 },
+        ...state.elements
+      ] });
+      state.refresh = refresh;
+      uiPanels.set(id, state);
+      refresh();
+      return true;
+    },
+    addElement(id, element) {
+      const state = uiPanels.get(id);
+      if (!state) throw new Error('Code Lab UI panel not found: ' + id);
+      if (state.elements.length >= 12) throw new Error('Code Lab UI element limit reached (12)');
+      if (element?.type === 'text') {
+        state.elements.push({ type: 'text', text: String(element.text ?? '').slice(0, 200), size: 'body', height: 0.12 });
+      } else if (element?.type === 'button') {
+        const callbackId = String(element.callbackId ?? '');
+        if (!callbackId) throw new Error('UI button callback is required');
+        state.elements.push({ type: 'button', label: String(element.label ?? 'Button').slice(0, 40), tone: 'success', height: 0.14, onClick: () => state.onEvent(callbackId) });
+      } else throw new Error('Unsupported Code Lab UI element');
+      state.refresh();
+      return true;
+    },
+    clearPanel(id) {
+      const state = uiPanels.get(id);
+      if (!state) return false;
+      state.elements = [];
+      state.refresh();
+      return true;
+    },
+    removePanel(id) {
+      const state = uiPanels.get(id);
+      if (!state) return false;
+      state.hologram.dispose();
+      uiPanels.delete(id);
+      return true;
+    },
+    dispose() { for (const id of [...uiPanels.keys()]) this.removePanel(id); }
+  };
+  const runtime = createCodeLabRuntime({ group: sandbox, player: localPlayer, hooks, host, uiHost, invalidate });
   let saved = null;
   try { saved = globalThis.localStorage?.getItem(DRAFT_KEY); } catch { /* 保存できない環境では初期例 */ }
   const draft = { code: saved || SAMPLE };
