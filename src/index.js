@@ -58,6 +58,7 @@ export { WorldRuntime } from './world/world-runtime.js';
 export { createWorldHost, createWorldReplica } from './world/world-sharing.js';
 export { createWorldSharingEndpoint, WORLD_SHARING_MESSAGES } from './world/world-sharing-endpoint.js';
 export { PLATFORM_API_VERSION, checkManifest, satisfiesApiRange } from './plugin-manifest.js';
+export { checkPluginGroup, createPluginGroupManager, resolvePluginGroup } from './plugin-group.js';
 export { createAreas } from './world/areas.js';
 export { createShaders } from './shaders.js';
 export { createElement, wrapAngle } from './util.js';
