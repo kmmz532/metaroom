@@ -37,7 +37,7 @@
 
 ## Code Lab API
 
-Code Lab の JavaScript から、`avatar`（`walk` / `strafe` / `turn` / `position`）と `objects` を利用できる。オブジェクトは `box` / `sphere` / `cylinder` / `cone` / `torus` で生成し、返されたハンドルの `move` / `rotate` / `scale` / `remove` で操作する。`wait(seconds)` で演出の間隔を作れる。コードは Web Worker 上で実行され、表示オブジェクトの生成・更新だけをメインスレッドへ依頼する。
+Code Lab の JavaScript から、`avatar`（`walk` / `strafe` / `turn` / `position`）、`input.isKeyDown('Space')` などのキーボード入力API、`objects` を利用できる。オブジェクトは `box` / `sphere` / `cylinder` / `cone` / `torus` で生成し、返されたハンドルの `move` / `rotate` / `scale` / `remove` で操作する。`wait(seconds)` で演出の間隔を作れる。コードは Web Worker 上で実行され、表示オブジェクトの生成・更新だけをメインスレッドへ依頼する。
 
 例:
 
@@ -53,6 +53,8 @@ for (let i = 0; i < 8; i++) {
   await wait(0.1);
 }
 ```
+
+キー入力は `input.isKeyDown('Space')` のように `KeyboardEvent.code` または `key` で照会する。コードエディターにフォーカスがある間は入力状態に含めない。
 
 オブジェクトハンドルは `color(hex)` / `opacity(0..1)` / `emissive(hex, intensity)` / `visible(boolean)` / `animate(properties, options)` / `stopAnimation()` も提供する。`animate` は `position`（絶対座標）、`rotation`（度）、`scale` を `duration` 秒で補間し、`easing` は `linear` / `easeIn` / `easeOut` / `easeInOut`、`loop` と `yoyo` にも対応する。例えば `const orb = objects.sphere(); await orb.emissive(0x44aaff, 2); await orb.opacity(0.6);` のように、生成した物の見た目を実行中に変更できる。
 
