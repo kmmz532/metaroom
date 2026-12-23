@@ -14,7 +14,15 @@ const request = (method, args = {}, waitForResult = true) => {
   return Promise.resolve();
 };
 
+let started = false;
+let executeCode;
+
 self.onmessage = ({ data }) => {
+  if (data.type === 'start' && !started) {
+    started = true;
+    executeCode(data.code);
+    return;
+  }
   if (data.type === 'response') {
     const task = pending.get(data.id);
     if (!task) return;
@@ -58,10 +66,12 @@ const objects = {
   clear: () => request('objects.clear', {}, false)
 };
 
-try {
-  const execute = new Function('avatar', 'objects', 'console', '"use strict"; return (async () => {\\n' + String(self.__codeLabSource || '') + '\\n})();');
-  await execute(avatar, objects, consoleProxy);
-  send({ type: 'complete', error: null });
-} catch (error) {
-  send({ type: 'complete', error: { message: String(error?.message || error), stack: String(error?.stack || '') } });
-}
+executeCode = async (source) => {
+  try {
+    const execute = new Function('avatar', 'objects', 'console', '"use strict"; return (async () => {\\n' + String(source) + '\\n})();');
+    await execute(avatar, objects, consoleProxy);
+    send({ type: 'complete', error: null });
+  } catch (error) {
+    send({ type: 'complete', error: { message: String(error?.message || error), stack: String(error?.stack || '') } });
+  }
+};
