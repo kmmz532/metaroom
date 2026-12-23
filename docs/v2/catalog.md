@@ -11,7 +11,7 @@
 | sample/rooms | 90 | 19,881 |
 | sample/plugins | 79 | 10,021 |
 
-## Hook一覧（109種）
+## Hook一覧（当時109種）
 
 使用数は src+sample の hooks.on/emit/filter/guard/check/applyFilters 出現数。
 上位は frame（31）、multiplayer:send（24）で、描画と同期が結合の中心。
@@ -130,7 +130,7 @@
 
 ## 所見
 
-- Hookは109種あり、名前の一覧が1箇所にない。タイプミスは実行時まで分からない（V2-09のhooks入口統一で一覧化する）。
+- Hookは当時109種あり、名前の一覧が1箇所になかった。現在は `src/hook-names.js` が正本で、未登録名は警告され、src+sampleの使用名が一覧に載っていることはテストで固定する（`registry:<種類>` は動的生成のため種類名は対象外）。
 - 共有Stateの define は少なく、状態の多くは各Plugin/Roomが個別に持つ。WorldRuntimeへの移行は展示単位で進んでいる。
 - src/world は1,296行と小さく、契約層としては健全。太いのは sample/rooms と src/plugins。
 - 未計測: 実行負荷（フレーム時間の内訳）、取得量（初期ロードのバイト数）。debugの計測で別途取る。

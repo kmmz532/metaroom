@@ -444,3 +444,22 @@ test('no plugin uses the removed context.on/emit/app/dialog/showToast/modal entr
   }
   assert.deepEqual(stale, []);
 });
+
+test('every hook name used in src/sample is registered in hook-names', async () => {
+  const { readdir, readFile } = await import('node:fs/promises');
+  const { isKnownHook } = await import('../src/hook-names.js');
+  const unknown = new Set();
+  for (const root of ['src', 'sample']) {
+    for (const entry of await readdir(root, { recursive: true })) {
+      if (!/\.js$/.test(entry)) continue;
+      const text = await readFile(`${root}/${entry}`, 'utf8');
+      for (const match of text.matchAll(/hooks\??\.(?:on|emit|filter|guard|check|applyFilters)\('([a-z][a-z0-9:_-]*)'/g)) {
+        if (!isKnownHook(match[1])) unknown.add(`${match[1]} (${root}/${entry})`);
+      }
+    }
+  }
+  assert.deepEqual([...unknown], []);
+  assert.equal(isKnownHook('registry:keybind'), true);
+  assert.equal(isKnownHook('registry:'), false);
+  assert.equal(isKnownHook('screen:show-url'), true);
+});

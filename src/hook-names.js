@@ -103,6 +103,7 @@ export const KNOWN_HOOKS = new Set([
   'render:frame',
   'render:key',
   'render:rate',
+  'screen:show-url',
   'screen:url',
   'settings:debug',
   'settings:quality',
@@ -116,3 +117,8 @@ export const KNOWN_HOOKS = new Set([
   'world-link:leave',
   'world-link:url',
 ]);
+
+// registry:<種類> は登録先の種類ごとに動的に作られる通知なので、種類名までは一覧に載せない
+export function isKnownHook(name) {
+  return KNOWN_HOOKS.has(name) || /^registry:[a-z][a-z0-9-]*$/.test(name);
+}

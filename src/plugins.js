@@ -3,7 +3,7 @@
 
 import { orderPlugins } from './plugin-order.js';
 import { checkManifest } from './plugin-manifest.js';
-import { KNOWN_HOOKS } from './hook-names.js';
+import { isKnownHook } from './hook-names.js';
 
 // 登録した項目の一覧。add は登録を取り消す関数を返す
 export function createRegistry() {
@@ -67,7 +67,7 @@ export function createHooks() {
   const kinds = { on: new Map(), filter: new Map(), guard: new Map() };
   const warned = new Set();
   const warnUnknown = (name) => {
-    if (!KNOWN_HOOKS.has(name) && !warned.has(name)) {
+    if (!isKnownHook(name) && !warned.has(name)) {
       warned.add(name);
       console.warn(`Unknown hook "${name}" (add it to src/hook-names.js if intended)`);
     }
